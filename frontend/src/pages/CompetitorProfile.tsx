@@ -2,7 +2,6 @@ import { CardMarkInTheAddress } from './profile/CardMarkInTheAddress'
 import { HisOwnRecord } from './profile/HisOwnRecord'
 import { InvitesToHim } from './profile/InvitesToHim'
 import { PlannedOf, PlannedRow, type Planned } from './profile/PlannedRaces'
-import { WriteToMember } from './profile/WriteToMember'
 import { memberNumberIn, redirectTo } from './profileAddress'
 import { useMemo } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router'
@@ -282,12 +281,7 @@ function ProfileBody({
            desno, istog formata i reda"); until then each stood under the head as a row of its own. Each
            draws nothing unless the reader may ask (profile/InviteToTeam.tsx, profile/InviteToPair.tsx). */
         acts={
-          <>
-            <InvitesToHim competitor={competitor} competitors={competitors} teams={teams} pairs={pairs} />
-            {/* A note to him, from here since 28.11.2026 (owner: the envelope beside a name of who is going
-                „otpada, piše se sa profila"; `profile/WriteToMember.tsx`). */}
-            <WriteToMember competitor={competitor} />
-          </>
+          <InvitesToHim competitor={competitor} competitors={competitors} teams={teams} pairs={pairs} />
         }
       />
 

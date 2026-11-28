@@ -1,0 +1,129 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { expect } from '@playwright/test'
+import { SLACK, label, notMeasured, test } from './support/harness.ts'
+import type { Answers, At } from './support/harness.ts'
+
+/*
+ * WHO IS GOING TO A RACE, AS CIRCLES IN THE ROW OF THE RACE, MEASURED WITH THIRTY OF THEM (owner, 28.11.2026, PDL
+ * P6: „u redu trke se pojavljuju kružići sa slikama ili inicijalima članova ko dolazi na tu trku"; „stoje svi
+ * kružići, prelamaju se u više redova kad ih je mnogo").
+ *
+ * What is measured at 360, 768 and 1280: the page never scrolls sideways; the circles wrap onto more than one line
+ * inside the row and never past the edge of the table's box; every circle is a target of at least 24px (WCAG 2.2
+ * SC 2.5.8); and on a telephone the row of who is going stands under its race and not beside it. And the tile of
+ * the calendar carries the small number of members going, inside its own day.
+ */
+
+test.use({ theDay: '2026-08-01' })
+
+function sample<T>(name: string): T {
+  const read: T = JSON.parse(readFileSync(fileURLToPath(new URL(`../src/test/mock/${name}.json`, import.meta.url)), 'utf-8'))
+
+  return read
+}
+
+type Member = Record<string, unknown> & { memberNumber: string; firstName: string; lastName: string }
+
+const EVERYBODY = sample<Member[]>('competitors').filter((one) => Reflect.get(one, 'active') !== false)
+
+/* Thirty members on the long race of Beogradski maraton (race 126), the first of them signed in; and three on
+   the short one, so the event has two races of different crowds. */
+const THIRTY = EVERYBODY.slice(0, 30)
+const READER = THIRTY[0]
+
+const ANSWERS: Answers = {
+  '/api/me': {
+    role: 'competitor',
+    account: 1,
+    member: { memberNumber: READER?.memberNumber, firstName: READER?.firstName, lastName: READER?.lastName, active: true },
+    seasonsOpenForAReport: [2027],
+  },
+  '/api/events': sample('events'),
+  '/api/races': sample('races'),
+  '/api/competitors': EVERYBODY,
+  '/api/results': [],
+  '/api/unscored-results': [],
+  '/api/comments': [],
+  '/api/frozen-seasons': [],
+  '/api/attendance': [
+    ...THIRTY.map((one) => ({ raceId: 126, memberNumber: one.memberNumber })),
+    ...THIRTY.slice(5, 8).map((one) => ({ raceId: 125, memberNumber: one.memberNumber })),
+  ],
+}
+
+const WIDTHS = [
+  { width: 360, text: 100 },
+  { width: 768, text: 100 },
+  { width: 1280, text: 100 },
+] satisfies At[]
+
+for (const at of WIDTHS) {
+  test(`thirty circles wrap inside the row of their race and the page does not move sideways, ${label(at)}`, async ({ open }) => {
+    if (THIRTY.length < 30 || READER === undefined) {
+      throw notMeasured(`the generated list has ${String(EVERYBODY.length)} active members, fewer than thirty`)
+    }
+
+    /* Short enough that the page scrolls, which is what a desktop reader has and what the harness asks for. */
+    const { page, probe } = await open({ ...at, height: 480 }, '/sr/kalendar/beogradski-maraton-2027', '.going__faces', ANSWERS)
+
+    const seen = await page.evaluate(() => {
+      const box = document.querySelector('.event-races')?.getBoundingClientRect()
+      const lists = [...document.querySelectorAll('.going__faces')]
+      const crowded = lists.find((one) => one.children.length >= 30)
+      const faces = [...(crowded?.querySelectorAll('.going__face') ?? [])].map((one) => one.getBoundingClientRect())
+      const row = crowded?.closest('tr')
+      const race = row?.previousElementSibling?.getBoundingClientRect()
+
+      return {
+        box: box === undefined ? null : { left: box.left, right: box.right },
+        count: faces.length,
+        lines: new Set(faces.map((one) => Math.round(one.top))).size,
+        smallest: Math.min(...faces.map((one) => Math.min(one.width, one.height))),
+        left: Math.min(...faces.map((one) => one.left)),
+        right: Math.max(...faces.map((one) => one.right)),
+        rowTop: row?.getBoundingClientRect().top ?? null,
+        raceBottom: race?.bottom ?? null,
+        switches: document.querySelectorAll('button[aria-pressed]').length,
+      }
+    })
+
+    if (seen.box === null || seen.count === 0 || seen.rowTop === null || seen.raceBottom === null) {
+      throw notMeasured(`the race table drew ${String(seen.count)} circles in a box of ${JSON.stringify(seen.box)}`)
+    }
+
+    expect(seen.count, 'every one of the thirty is drawn').toBe(30)
+    expect(seen.lines, 'thirty circles stand on one line, so they did not wrap').toBeGreaterThan(1)
+    expect(seen.left, 'a circle stands left of the box of the table').toBeGreaterThanOrEqual(seen.box.left - SLACK)
+    expect(seen.right, 'a circle stands right of the box of the table').toBeLessThanOrEqual(seen.box.right + SLACK)
+    expect(seen.smallest, 'a circle is smaller than the 24px a target owes').toBeGreaterThanOrEqual(24)
+    expect(seen.rowTop, 'who is going does not stand under its race').toBeGreaterThanOrEqual(seen.raceBottom - SLACK)
+    /* One switch per race still ahead, and the event has two. */
+    expect(seen.switches).toBe(2)
+    expect(probe.sideways).toBe(0)
+  })
+
+  test(`the tile of the calendar carries the number of members going inside its own day, ${label(at)}`, async ({ open }) => {
+    const { page, probe } = await open(at, '/sr/kalendar?mesec=2027-04', '.chip__going', ANSWERS)
+
+    const seen = await page.evaluate(() => {
+      const number = [...document.querySelectorAll('.chip__going')].find((one) => one.getBoundingClientRect().width > 0)
+      const chip = number?.closest('.chip')?.getBoundingClientRect()
+      const drawn = number?.getBoundingClientRect()
+
+      return {
+        text: number?.querySelector('[aria-hidden="true"]')?.textContent ?? null,
+        inside: chip !== undefined && drawn !== undefined && drawn.left >= chip.left - 0.5 && drawn.right <= chip.right + 0.5,
+      }
+    })
+
+    if (seen.text === null) {
+      throw notMeasured('no tile drew the number of members going')
+    }
+
+    /* Thirty on the long race and three of them on the short one: thirty different members. */
+    expect(seen.text).toBe('30')
+    expect(seen.inside, 'the number stands outside its tile').toBe(true)
+    expect(probe.sideways).toBe(0)
+  })
+}
