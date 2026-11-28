@@ -793,6 +793,7 @@ describe('the one choice of a member on a line, and the shape of the screen', ()
 
     expect(controlled?.closest('tr')).toBe(first)
     expect(controlled).toHaveTextContent(/Članarina za 2027\. godinu/)
+    expect(document.getElementById(other.getAttribute('aria-controls') ?? '')?.closest('tr')).toBe(second)
 
     await user.click(arrow)
 
