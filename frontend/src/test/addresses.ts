@@ -202,7 +202,9 @@ const ADMIN = '000001'
 export const BEHIND_DAY = '2026-10-15'
 
 export const BEHIND: [string, Role, string | null, string][] = [
-  ['/sr/administracija', 'superadmin', ADMIN, 'Administracija'],
+  /* Sends on to the first queue with something waiting (owner, 28.11.2026, PDL P21, O1): in the sample the
+     results are all decided, so it is the second queue. */
+  ['/sr/administracija', 'superadmin', ADMIN, 'Uplate i aktivacija članova'],
   ['/sr/administracija/entiteti', 'superadmin', ADMIN, 'Članovi'],
   ['/sr/administracija/verifikacija', 'superadmin', ADMIN, 'Red za proveru rezultata'],
   ['/sr/administracija/verifikacija/rezultati', 'superadmin', ADMIN, 'Red za proveru rezultata'],

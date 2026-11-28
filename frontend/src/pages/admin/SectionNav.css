@@ -298,7 +298,7 @@
     white-space: nowrap;
   }
 
-  /* The badge in the upper right corner of its field, inside the 0.375rem between
+  /* The tally in the upper right corner of its field, inside the 0.375rem between
      two fields and the 0.5rem beside the field, so it covers no other icon. */
   .adminsection__count {
     position: absolute;
@@ -311,7 +311,7 @@
     line-height: 1rem;
   }
 
-  /* At nought the badge is quiet and still there, ringed so it reads on the ground
+  /* At nought the tally is quiet and still there, ringed so it reads on the ground
      of the field it stands on. */
   .adminsection__count:not(.adminsection__count--waiting) {
     box-shadow: 0 0 0 1px var(--border);

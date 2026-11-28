@@ -20,7 +20,7 @@ import './SectionNav.css'
  *
  * The section stands beside the work. From 51.25em up it is a strip of icons,
  * one per screen, with the name of each in a box beside it and the number
- * waiting on each queue in a badge (owner, 28.11.2026, PDL P21, O10: „traka
+ * waiting on each queue in a tally (owner, 28.11.2026, PDL P21, O10: „traka
  * ikonica levo na desktopu (od 820 px): ne širi se; samo ikonice i oblačić sa
  * imenom”). That changes the shape of the decision of 30.07.2026 („Entiteti i
  * redovi verifikacije stoje u levoj navigaciji, uz svaki ekran svog odeljka”)
@@ -54,11 +54,11 @@ type Drawn = {
   alarm?: string
 }
 
-/** Above 99 the badge says „99+” and the name says the whole number. */
-const MOST_IN_A_BADGE = 99
+/** Above 99 the tally says „99+” and the name says the whole number. */
+const MOST_IN_A_TALLY = 99
 
 /**
- * One entry: a link with its drawing, its name and, on a queue, its badge, and the
+ * One entry: a link with its drawing, its name and, on a queue, its tally, and the
  * box with its name beside it in the strip.
  *
  * The name is said in words or not at all. An aria-label replaces everything inside
@@ -96,8 +96,8 @@ function Entry({ entry }: { entry: SectionItem }) {
               entry.count > 0 ? 'adminsection__count adminsection__count--waiting' : 'adminsection__count'
             }
           >
-            {entry.count > MOST_IN_A_BADGE
-              ? `${formatNumber(MOST_IN_A_BADGE, locale)}+`
+            {entry.count > MOST_IN_A_TALLY
+              ? `${formatNumber(MOST_IN_A_TALLY, locale)}+`
               : formatNumber(entry.count, locale)}
           </span>
         )}

@@ -17,7 +17,7 @@ export type QueueCounts = {
  * The numbers beside the queues, for the strip beside administration and for the way into it.
  *
  * Counted through `countFor`, one queue at a time (`queues.ts`), off the same two files the
- * counter in the header reads (`app/Shell.tsx`), so the badge, the list on a telephone, the
+ * counter in the header reads (`app/Shell.tsx`), so the tally, the list on a telephone, the
  * header and the choice of where administration opens are one number and cannot part
  * (owner, 30.07.2026: „Nijedan broj na portalu ne stoji na dva mesta", and the number beside
  * a queue „se broji kroz isto mesto kroz koje broji i brojač u zaglavlju").

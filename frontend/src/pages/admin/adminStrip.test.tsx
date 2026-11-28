@@ -20,7 +20,7 @@ import { whereAdministrationOpens } from './useQueueCounts'
  * what is held here is what they say and where they lead; how they are laid out at 360, 768, 820 and 1280
  * is asked of Chrome (`geometry/adminStrip.geometry.ts`).
  *
- * The numbers are set apart on purpose: every queue waits on a different number, so a badge that read the
+ * The numbers are set apart on purpose: every queue waits on a different number, so a tally that read the
  * number of the queue beside it cannot pass for the right one.
  */
 
@@ -147,7 +147,7 @@ describe('the strip', () => {
     SLOW * 6,
   )
 
-  it('puts a badge on every queue, nought included, and none on a record or the tool', async () => {
+  it('puts a tally on every queue, nought included, and none on a record or the tool', async () => {
     server = serve(waitingOf(3, 2, 1))
     renderAt('/sr/administracija/clanovi', 'superadmin')
 
@@ -162,11 +162,11 @@ describe('the strip', () => {
 
     for (const [name, count] of said) {
       const link = await queues().findByRole('link', { name: `${name}, ${String(count)} na čekanju` })
-      const badge = must(link.querySelector('.adminsection__count'), `the badge of ${name}`)
+      const tally = must(link.querySelector('.adminsection__count'), `the tally of ${name}`)
 
-      expect(badge.textContent).toBe(String(count))
-      expect(badge.getAttribute('aria-hidden')).toBe('true')
-      expect(badge.classList.contains('adminsection__count--waiting')).toBe(count > 0)
+      expect(tally.textContent).toBe(String(count))
+      expect(tally.getAttribute('aria-hidden')).toBe('true')
+      expect(tally.classList.contains('adminsection__count--waiting')).toBe(count > 0)
     }
 
     expect(records().getByRole('link', { name: 'Članovi' }).querySelector('.adminsection__count')).toBeNull()
@@ -181,7 +181,7 @@ describe('the strip', () => {
 
     const link = await queues().findByRole('link', { name: 'Komentari, 120 na čekanju' })
 
-    expect(must(link.querySelector('.adminsection__count'), 'the badge').textContent).toBe('99+')
+    expect(must(link.querySelector('.adminsection__count'), 'the tally').textContent).toBe('99+')
   })
 
   it('marks the screen in view, and only that one', async () => {

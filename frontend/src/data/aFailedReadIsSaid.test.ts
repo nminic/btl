@@ -303,9 +303,9 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     calls: [{ shape: 'dataOr', call: 'dataOr(membersState, [])' }],
   },
   {
-    file: 'pages/admin/SectionNav.tsx',
+    file: 'pages/admin/useQueueCounts.ts',
     how: 'says',
-    why: 'THE FILE\'S OWN: the alarm says `verification.shortCount` when the file of queues failed, and every queue it feeds counts as nought. The file records that a file still on its way raises nothing. HELD since 06.11.2026 by `pages/admin/resultsQueue.test.tsx` ("says the list could not be read rather than passing for an empty one"), which asks the navigation of the section for the alarm when the file of queues fails.',
+    why: 'THE FILE\'S OWN: read here for the strip beside administration and for the way into it since 28.11.2026 (PDL P21, O1 and O10), and said by the strip (`pages/admin/SectionNav.tsx`): the alarm says `verification.shortCount` when the file of queues failed, and every queue it feeds counts as nought. The file records that a file still on its way raises nothing. HELD since 06.11.2026 by `pages/admin/resultsQueue.test.tsx` ("says the list could not be read rather than passing for an empty one"), which asks the navigation of the section for the alarm when the file of queues fails.',
     calls: [{ shape: 'dataOr', call: 'dataOr(items, [])' }],
   },
   {

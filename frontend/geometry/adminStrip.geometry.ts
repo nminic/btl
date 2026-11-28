@@ -15,7 +15,7 @@ import type { At } from './support/harness.ts'
  * - The work takes the rest of the window: at 1280 the column beside the strip is the window less the
  *   scrollbar, the two gutters, the strip and the gap between (about 1161px), while a public screen keeps
  *   its column of 1100px.
- * - A badge stands in the corner of its field and over no other field.
+ * - A tally stands in the corner of its field and over no other field.
  * - The box with the name opens beside the icon on the pointer and on the keyboard, inside the window, and
  *   Escape puts it away.
  * - The lane of the dot is not drawn beside administration (MY derivation, `app/RaceInMotion.css`).
@@ -69,7 +69,7 @@ async function boxes(page: Page) {
         .map((one) => ({
           box: box(one),
           symbol: box([...one.querySelectorAll('svg')].find(shown) ?? null),
-          badge: box(one.querySelector('.adminsection__count')),
+          tally: box(one.querySelector('.adminsection__count')),
           current: one.getAttribute('aria-current') === 'page',
           ground: getComputedStyle(one).backgroundColor,
           bar: getComputedStyle(one).boxShadow,
@@ -135,25 +135,25 @@ for (const at of WIDE) {
       expect(body?.width, 'the work at 1280').toBeGreaterThanOrEqual(1150)
     }
 
-    /* Every badge in the corner of its own field and over no other field. */
+    /* Every tally in the corner of its own field and over no other field. */
     const fields = seen.links.map((one) => one.box)
 
-    for (const one of seen.links.filter((link) => link.badge !== null)) {
-      const badge = one.badge
+    for (const one of seen.links.filter((link) => link.tally !== null)) {
+      const tally = one.tally
 
       for (const other of fields.filter((field) => field !== one.box)) {
         const overlaps =
-          badge !== null &&
+          tally !== null &&
           other !== null &&
-          badge.left < other.right - SLACK &&
-          badge.right > other.left + SLACK &&
-          badge.top < other.bottom - SLACK &&
-          badge.bottom > other.top + SLACK
+          tally.left < other.right - SLACK &&
+          tally.right > other.left + SLACK &&
+          tally.top < other.bottom - SLACK &&
+          tally.bottom > other.top + SLACK
 
-        expect(overlaps, 'a badge over another field').toBe(false)
+        expect(overlaps, 'a tally over another field').toBe(false)
       }
 
-      expect((badge?.right ?? 0) <= (column?.right ?? 0) + SLACK, 'the badge inside the strip').toBe(true)
+      expect((tally?.right ?? 0) <= (column?.right ?? 0) + SLACK, 'the tally inside the strip').toBe(true)
     }
 
     /* The screen in view: a ground the others do not have, and the bar down its side. */
