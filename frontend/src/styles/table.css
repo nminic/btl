@@ -187,3 +187,14 @@
 .length-dot--marathon { background: var(--length-marathon); }
 .length-dot--ultra { background: var(--length-ultra); }
 .length-dot--unmeasured { background: var(--length-unmeasured); }
+
+/* THE COMPACT ROW (owner, 28.11.2026, plan of administration 7.2, approved with the drafts): one line of
+   text in about 40px, a rem of 0.88 for the words, and room for a control of `--row-control` in it. For the
+   tables of administration, which are worked through row after row; the public tables keep their air.
+   After every rule above that sets a cell's padding, so a tie with `:nth-child` (0,2,1) goes to this one. */
+.table.table--compact th,
+.table.table--compact td {
+  padding: var(--space-6) var(--space-8);
+  font-size: 0.88rem;
+  line-height: 1.35;
+}

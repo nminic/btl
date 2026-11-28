@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import { useRole } from '../../roles/useRole'
-import { ENTITY_FORMS, type EntityDef } from './entityForms'
+import { ENTITY_FORMS, type ListedEntity } from './entityForms'
 import { mayOpen, needFor } from './needs'
 import { QUEUES, type Queue } from './queues'
 import { useMay } from './rights'
@@ -59,7 +59,7 @@ export function usePermittedQueues(): Queue[] {
  * because nothing else did. The section is Podaci now, and a price list is
  * data.
  */
-export function usePermittedEntities(): EntityDef[] {
+export function usePermittedEntities(): ListedEntity[] {
   const open = useMayOpen()
 
   return useMemo(

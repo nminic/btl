@@ -174,8 +174,13 @@ describe('how it is laid out', () => {
        stars are (styles/goldBand.test.ts, `.stars__pick`). */
     const rule = ruleFor(sheet('components/ActionButton.css'), '.action.action', 'ActionButton.css')
 
-    expect(rule.getPropertyValue('inline-size')).toBe('2rem')
-    expect(rule.getPropertyValue('block-size')).toBe('2rem')
+    /* Through the token of a control in a row (owner, 28.11.2026, plan of administration: „Kontrole u
+       redu: 32 px (2rem)"), which is read here where it is set, so the square is two rem by the token. */
+    const row = /--row-control:\s*([^;]+);/.exec(sheet('styles/tokens.css'))?.[1]?.trim()
+
+    expect(rule.getPropertyValue('inline-size')).toBe('var(--row-control)')
+    expect(rule.getPropertyValue('block-size')).toBe('var(--row-control)')
+    expect(row).toBe('2rem')
     expect(rule.getPropertyValue('padding')).toBe('0px')
   })
 

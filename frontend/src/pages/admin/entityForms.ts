@@ -7,6 +7,7 @@ import { isoDate } from '../../forms/dateField'
 import { slugify } from '../rulebookToc'
 import { applyChanges, fieldValue, recordValue } from '../../forms/records'
 import type { DerivedField, FieldDef, FieldError, FormDef, FormValues } from '../../forms/types'
+import { ADMIN_SYMBOL, type AdminSymbol } from '../../app/adminSymbol'
 import { recordKey } from '../../session/context'
 import type { Created, Creations, Deletions, Edits } from '../../session/context'
 
@@ -116,8 +117,9 @@ export type DerivedValue = DerivedField & { value: string }
  * back into the list exactly what that change took out of it, so it is gone and
  * the flag is set here, where the shape of a record is decided.
  */
-export const MEMBERS: EntityDef = {
+export const MEMBERS: ListedEntity = {
   id: 'members',
+  symbol: ADMIN_SYMBOL.memberCard,
   labelKey: 'admin.members',
   path: 'administracija/clanovi',
   form: clan,
@@ -175,8 +177,9 @@ export const MEMBERS: EntityDef = {
   },
 }
 
-export const EVENTS: EntityDef = {
+export const EVENTS: ListedEntity = {
   id: 'events',
+  symbol: ADMIN_SYMBOL.eventFlag,
   labelKey: 'admin.events',
   path: 'administracija/dogadjaji',
   form: dogadjaj,
@@ -375,8 +378,9 @@ export const RACES: EntityDef = {
 }
 
 
-export const TEAMS: EntityDef = {
+export const TEAMS: ListedEntity = {
   id: 'teams',
+  symbol: ADMIN_SYMBOL.vest,
   labelKey: 'admin.teams',
   path: 'administracija/timovi',
   form: tim,
@@ -444,8 +448,9 @@ export const TEAMS: EntityDef = {
  * takes. `LeagueWriteApi.add` still holds the whole sentence and refuses everything else BY
  * NAME, which is what this screen says when a request loses a race against the turning year.
  */
-export const LEAGUES: EntityDef = {
+export const LEAGUES: ListedEntity = {
   id: 'leagues',
+  symbol: ADMIN_SYMBOL.medal,
   labelKey: 'admin.leagues',
   path: 'administracija/lige',
   form: liga,
@@ -482,8 +487,9 @@ export const LEAGUES: EntityDef = {
  * (`admin/AdminSponsors.tsx` says why), so nothing makes a record out of `blank` on that screen; the
  * blank is the record a new sponsor really is, all the same: no English description and no logo.
  */
-export const SPONSORS: EntityDef = {
+export const SPONSORS: ListedEntity = {
   id: 'sponsors',
+  symbol: ADMIN_SYMBOL.diamond,
   labelKey: 'admin.sponsors',
   path: 'administracija/sponzori',
   form: sponzor,
@@ -495,8 +501,9 @@ export const SPONSORS: EntityDef = {
  * repeat, plus the junior price that has none. Nothing is added and nothing is
  * removed (owner, 30.07.2026), so it is not in the section that is about
  * creating and removing; it is a screen of administration. */
-export const PRICING: EntityDef = {
+export const PRICING: ListedEntity = {
   id: 'pricing',
+  symbol: ADMIN_SYMBOL.priceTag,
   labelKey: 'admin.pricing',
   path: 'administracija/cenovnik',
   form: cena,
@@ -508,8 +515,9 @@ export const PRICING: EntityDef = {
 /** A written page is a title and a list of sections. The form reaches the first
  *  section, which is what a page starts with; the rest wait for the editor that
  *  arrives with the database. */
-export const PAGES: EntityDef = {
+export const PAGES: ListedEntity = {
   id: 'pages',
+  symbol: ADMIN_SYMBOL.page,
   labelKey: 'admin.pages',
   path: 'administracija/strane',
   form: strana,
@@ -532,8 +540,9 @@ export const PAGES: EntityDef = {
  * it is the one field on the form somebody may have to correct, and an identity
  * that changes takes every right hung off it with it.
  */
-export const MODERATORS: EntityDef = {
+export const MODERATORS: ListedEntity = {
   id: 'moderators',
+  symbol: ADMIN_SYMBOL.key,
   labelKey: 'admin.moderators',
   path: 'administracija/moderatori',
   superadminOnly: true,
@@ -555,7 +564,7 @@ export const MODERATORS: EntityDef = {
  * a profile (PDL P11), and the definitions behind them are not something
  * administration edits day to day.
  */
-export const ENTITY_FORMS: EntityDef[] = [
+export const ENTITY_FORMS: ListedEntity[] = [
   MEMBERS,
   EVENTS,
   TEAMS,
@@ -568,6 +577,17 @@ export const ENTITY_FORMS: EntityDef[] = [
   MODERATORS,
   PRICING,
 ]
+
+/**
+ * An entity with a screen of its own, and so with a place in the strip beside administration.
+ *
+ * Its drawing is asked of the type rather than of a list somewhere else (owner, 28.11.2026, PDL P21, O10:
+ * „samo ikonice i oblačić sa imenom”): an entity added to `ENTITY_FORMS` without one is a compilation
+ * error, never a blank square in the strip. The races have no such place, so they are a plain `EntityDef`.
+ */
+export type ListedEntity = EntityDef & {
+  symbol: AdminSymbol
+}
 
 /** What the editor is open on: a record being changed, or a new one. */
 export type Editing =

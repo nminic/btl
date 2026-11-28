@@ -1379,6 +1379,7 @@
   "admin": {
     "title": "Administration",
     "sectionNav": "The {name} section",
+    "sectionNow": "{section}, now showing {screen}",
     "members": "Members",
     "events": "Events",
     "memberColumns": {

@@ -1379,6 +1379,7 @@
   "admin": {
     "title": "Administracija",
     "sectionNav": "Odeljak {name}",
+    "sectionNow": "{section}, sada {screen}",
     "members": "Članovi",
     "events": "Događaji",
     "memberColumns": {

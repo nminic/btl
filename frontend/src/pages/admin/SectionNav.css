@@ -1,13 +1,13 @@
-/* The column that stands beside administrative work. Same shape as the
-   rulebook's list of articles, which is the one the owner asked for: folded
-   behind a button on a telephone, standing and staying put from 51.25em up.
+/* The column that stands beside administrative work. Below 51.25em the two
+   sections are two buttons in one row, each opening its list under the row
+   (owner, 28.11.2026, PDL P21, O5); from 51.25em up the column is a strip of
+   icons that stays put beside the work and does not widen (O10).
 
    In em, which is 820 pixels for a reader who has not touched the text size and
-   proportionally more for one who has: what decides this is whether the words
-   fit beside the work, and the words grow with the text (tokens.css). */
+   proportionally more for one who has: what decides this is whether the work fits
+   beside the strip, and both grow with the text (tokens.css). */
 
-/* The two sectors, one under the other, with the work beside them. They were
-   one navigation each wrapping its own screens until 06.08.2026; now one column
+/* The two sectors, one under the other, with the work beside them. One column
    carries both, so the space between them is written here rather than falling
    out of a grid that has one child. */
 .adminsection__sectors {
@@ -22,13 +22,33 @@
   align-items: start;
 }
 
+/* The two buttons in one row, each half of it; where only one section is drawn,
+   its button takes the row (MY reasoning: the drafts draw both). */
+.adminsection__toggles {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+}
+
+/* A section with its panel folded has nothing to draw, and the gap of the column
+   would stand under the row of buttons for nothing. */
+.adminsection__sector:not(:has(.adminsection__panel--open, .adminsection__alarm)) {
+  display: none;
+}
+
 .adminsection__toggle {
-  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  min-width: 0;
+  min-height: 2.5rem;
   font: inherit;
   font-weight: 700;
   font-size: 0.9rem;
   text-align: left;
-  padding: var(--space-12) var(--space-14);
+  padding: var(--space-8) var(--space-12);
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--control-border);
@@ -41,16 +61,32 @@
   border-color: var(--accent);
 }
 
-/* The other half of the button: one of the two is drawn at any width, never
-   both and never neither. Below 51.25em the button says it and this is not
-   there; from 51.25em up the button is gone and this says it. */
-.adminsection__title {
-  display: none;
+/* The name of a screen may be longer than half a telephone. It is said whole in
+   the button's name (`aria-label`, which carries the same words). */
+.adminsection__togglewords {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adminsection__chevron {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  transition: transform var(--fast);
+}
+
+.adminsection__toggle[aria-expanded='true'] .adminsection__chevron {
+  transform: rotate(180deg);
 }
 
 .adminsection__panel {
   display: none;
-  padding: var(--space-8) var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-8);
+  background: var(--surface);
 }
 
 .adminsection__panel--open {
@@ -66,7 +102,15 @@
   gap: var(--space-2);
 }
 
+/* The tool under the queues is set apart from them by a line: it is not a queue. */
+.adminsection__item--tool {
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+}
+
 .adminsection__link {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -86,13 +130,18 @@
 }
 
 /* The screen in view is marked three ways at once: the mark react-router puts
-   in the markup, a weight the eye catches, and a bar down the side. Colour
-   alone would not carry it. */
+   in the markup (`aria-current`), a ground the eye catches, and a bar down the
+   side. Colour alone would not carry it. */
 .adminsection__link.active {
   background: var(--surface-hover);
   border-left-color: var(--accent);
   color: var(--text);
   font-weight: 700;
+}
+
+/* On a telephone the list says its words, and the drawings belong to the strip. */
+.adminsection__symbol {
+  display: none;
 }
 
 .adminsection__name {
@@ -102,9 +151,6 @@
 .adminsection__count {
   flex: none;
   min-width: 1.8rem;
-  /* Under the smallest step the grid has. Two pixels here is two and a half
-     times what was measured, and the pill is the tallest thing in its row, so
-     the whole navigation would grow with it. */
   padding: 0.05rem var(--space-6);
   border-radius: var(--radius-round);
   background: var(--surface-hover);
@@ -112,6 +158,7 @@
   font-weight: 700;
   font-size: 0.78rem;
   text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Only while something is actually waiting. A queue that is done reads as a
@@ -122,12 +169,12 @@
 }
 
 /* Above the numbers, because a number that is quietly short is worse than an
-   error: six noughts read as work already done. Room on both sides of it: the
-   sector's own name is over it and the list of queues is under it, and it used
-   to be the last thing in the sector, where one top margin was the whole of what
-   it needed. */
+   error: five noughts read as work already done. */
 .adminsection__alarm {
-  margin: var(--space-10) 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+  margin: 0 0 var(--space-10);
   padding: var(--space-8) var(--space-10);
   border-radius: var(--radius-8);
   border: 1px solid var(--border);
@@ -136,48 +183,150 @@
   line-height: 1.35;
 }
 
+.adminsection__alarmsign {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
 .adminsection__body {
   min-width: 0;
 }
 
-/* From 51.25em up the section stands beside the work and follows it down the
-   page, and the button that opened it stops existing. */
+/* From 51.25em up the strip of icons (owner, 28.11.2026, O10): 3.5rem wide, a
+   field of 2.5rem for every screen with its drawing of 1.5rem, 0.375rem between
+   them, and the work beside it taking the rest of the window (O2). */
 @media (min-width: 51.25em) {
   .adminsection {
-    grid-template-columns: 15rem minmax(0, 1fr);
-    gap: var(--space-32);
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    gap: var(--space-16);
   }
 
-  .adminsection__toggle {
+  .adminsection__toggles {
     display: none;
   }
 
-  .adminsection__title {
-    display: block;
-    font-size: 0.9rem;
-    font-weight: 700;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    padding: 0 var(--space-4) var(--space-8);
-    border-bottom: 1px solid var(--border);
+  /* The column of both sectors together, not each of them: stuck separately they
+     share one containing block, so the second paints over the first as soon as
+     both are held. A column taller than a short window, or than one at 200% text,
+     scrolls inside itself; the boxes with the names are drawn into the body of the
+     page (`useTip`), so this does not cut them off. */
+  .adminsection__sectors {
+    position: sticky;
+    top: var(--space-16);
+    max-height: calc(100svh - 2rem);
+    overflow-y: auto;
+    gap: var(--space-6);
+    padding-top: var(--space-6);
+  }
+
+  .adminsection__sector,
+  .adminsection__sector:not(:has(.adminsection__panel--open, .adminsection__alarm)) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-6);
+  }
+
+  /* Records, then a line, then verification (owner, 29.08.2026). */
+  .adminsection__sector + .adminsection__sector::before {
+    content: '';
+    width: 2rem;
+    border-top: 1px solid var(--border);
+    margin-bottom: var(--space-6);
   }
 
   .adminsection__panel {
     display: block;
     padding: 0;
+    border: 0;
+    background: none;
   }
 
-  /* The column of both sectors together, not each of them. Written on the nav
-     itself it was one rule for one navigation, and there are two of them since
-     06.08.2026: stuck separately they share one containing block, so the second
-     paints over the first as soon as both are held. */
-  .adminsection__sectors {
-    position: sticky;
-    top: var(--space-16);
-    /* Two sectors of seven and eight entries are taller than a short window, so
-       the column scrolls inside itself rather than running off the screen. */
-    max-height: calc(100svh - 2rem);
-    overflow-y: auto;
+  .adminsection__list {
+    align-items: center;
+    gap: var(--space-6);
+  }
+
+  .adminsection__item--tool {
+    margin-top: 0;
+    padding-top: var(--space-6);
+    border-top-color: transparent;
+    position: relative;
+  }
+
+  .adminsection__item--tool::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: var(--space-4);
+    right: var(--space-4);
+    border-top: 1px solid var(--border);
+  }
+
+  .adminsection__link {
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border-left: 0;
+  }
+
+  /* The bar down the side of the screen in view, drawn inside the field rather
+     than as a border, which would push the drawing off its middle. */
+  .adminsection__link.active {
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
+
+  .adminsection__symbol {
+    display: block;
+    flex: none;
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  /* Out of sight and not out of the tree, with the declarations `.visually-hidden`
+     carries (index.css): the name is still the link's name, and the box beside the
+     icon says it on the pointer and on the keyboard. */
+  .adminsection__name,
+  .adminsection__alarmwords {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The tally in the upper right corner of its field, inside the 0.375rem between
+     two fields and the 0.5rem beside the field, so it covers no other icon. */
+  .adminsection__count {
+    position: absolute;
+    top: calc(-1 * var(--space-4));
+    right: calc(-1 * var(--space-6));
+    min-width: 1.1rem;
+    height: 1rem;
+    padding: 0 var(--space-4);
+    font-size: 0.7rem;
+    line-height: 1rem;
+  }
+
+  /* At nought the tally is quiet and still there, ringed so it reads on the ground
+     of the field it stands on. */
+  .adminsection__count:not(.adminsection__count--waiting) {
+    box-shadow: 0 0 0 1px var(--border);
+  }
+
+  .adminsection__alarm {
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    margin: 0;
+    padding: 0;
+  }
+
+  .adminsection__alarmsign {
+    width: 1.5rem;
+    height: 1.5rem;
   }
 }
