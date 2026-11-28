@@ -75,7 +75,12 @@ for (const at of WIDTHS) {
     }
 
     /* Short enough that the page scrolls, which is what a desktop reader has and what the harness asks for. */
-    const { page, probe } = await open({ ...at, height: 480 }, '/sr/kalendar/beogradski-maraton-2027', '.going__faces', ANSWERS)
+    /* Ready by the table, and the circles waited for as being there and not as being seen: a column squeezed to
+       nothing draws circles nobody sees, and that is a finding of the measurements below and not a page that did
+       not load. */
+    const { page, probe } = await open({ ...at, height: 480 }, '/sr/kalendar/beogradski-maraton-2027', '.table--races', ANSWERS)
+
+    await page.locator('.going__faces').first().waitFor({ state: 'attached', timeout: 10_000 })
 
     const seen = await page.evaluate(() => {
       const box = document.querySelector('.event-races')?.getBoundingClientRect()
@@ -91,6 +96,7 @@ for (const at of WIDTHS) {
         count: faces.length,
         lines: new Set(faces.map((one) => Math.round(one.top))).size,
         smallest: Math.min(...faces.map((one) => Math.min(one.width, one.height))),
+        listWidth: crowded?.getBoundingClientRect().width ?? 0,
         left: Math.min(...faces.map((one) => one.left)),
         right: Math.max(...faces.map((one) => one.right)),
         cell: cell === undefined ? null : { top: cell.top, bottom: cell.bottom, left: cell.left },
@@ -118,6 +124,8 @@ for (const at of WIDTHS) {
        column of who is going has no room left and its circles stand past the box inside the table's own scroll
        box. The page itself does not move, which is asked below of every width. */
     if (!(tableShape && at.text === 200)) {
+      /* Room for at least two circles side by side, or the column was squeezed to nothing. */
+      expect(seen.listWidth, 'the circles have no room in their cell').toBeGreaterThanOrEqual(2 * seen.smallest)
       expect(seen.right, 'a circle stands right of the box of the table').toBeLessThanOrEqual(seen.box.right + SLACK)
       expect(seen.tableRight, 'the table runs past its box').toBeLessThanOrEqual(seen.box.right + SLACK)
     }
