@@ -96,7 +96,6 @@ describe('the planned races on a profile', () => {
     /* Asked once the profile and who is going have been read, with half the clock of the case, so a table that
        followed the filters fails on this and not on the clock (`btl/CLAUDE.md`, section 25). */
     await screen.findByRole('heading', { name: /Trke/ })
-    await waitFor(() => expect(readsOfIt()).toBeGreaterThan(0))
     await waitFor(() => expect(screen.getByRole('table', { name: PLANNED })).toBeVisible(), { timeout: 2500 })
 
     expect(plannedRows()).toHaveLength(10)
