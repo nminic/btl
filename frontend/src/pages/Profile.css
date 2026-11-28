@@ -80,6 +80,22 @@
   overflow-wrap: anywhere;
 }
 
+/* WHO IS GOING TO A RACE, in a row of its own under it (owner, 28.11.2026, PDL P6): the whole width of
+   the block, and the foot of the race's block rather than a block of its own, so the line that parts two
+   races stands under it and not between a race and who is going to it. */
+.table--races tbody tr:has(+ .event-races__going-row) {
+  border-bottom-width: 0;
+  padding-block-end: 0;
+}
+
+.table--races tbody tr.event-races__going-row {
+  padding-block-start: var(--space-8);
+}
+
+.table--races .event-races__going {
+  grid-column: 1 / -1;
+}
+
 /* The name has the row, and gives a third of it to the day where there is one. */
 .table--races .event-races__name {
   grid-column: 1 / -1;
@@ -336,6 +352,15 @@
   .table.table--races .event-races__descent,
   .table.table--races .event-races__way-in {
     text-align: right;
+  }
+
+  /* The race and who is going to it are one row to the eye: the line goes under the second. */
+  .table.table--races tr:has(+ .event-races__going-row) td {
+    border-bottom-width: 0;
+  }
+
+  .table.table--races td.event-races__going {
+    padding-block-start: 0;
   }
 }
 
@@ -745,6 +770,23 @@
   box-sizing: border-box;
   border: 2px solid var(--text-muted);
   background: transparent;
+}
+
+/* A PLANNED RACE AT THE HEAD OF THE RESULTS, in another colour (owner, 28.11.2026: „Treba da bude istaknuto
+   drugacijom bojom, ili umesto BTL bodova da stoji Planirano / Planned labela"). A gold tint and a gold bar down
+   the leading edge, which is not the blue of the reader's own row (`.table__mine`, `styles/table.css`), and the
+   word „Planirano" where the points stand, so the colour is never the only thing that says it (WCAG 2.2 SC
+   1.4.1, ADL A7). The bar is an inset shadow for the reason `.table__mine` gives: a border on one cell moves
+   every cell of the row sideways. */
+.table tbody tr.profile__planned,
+.table tbody tr.profile__planned:hover {
+  background: color-mix(in srgb, var(--gold-figure) 12%, var(--surface));
+  box-shadow: inset 3px 0 0 0 var(--gold-figure);
+}
+
+.profile__planned-word {
+  color: var(--gold-text);
+  font-weight: 700;
 }
 
 /* The results table keeps the same columns whatever is filtered out of it.

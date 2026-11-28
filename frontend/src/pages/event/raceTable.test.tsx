@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { cleanup, getNodeText, screen, within } from '@testing-library/react'
+import { cleanup, getNodeText, screen, waitFor, within } from '@testing-library/react'
 import { at, must } from '../../test/at'
 import { renderAt } from '../../test/render'
 import { SLOW } from '../../test/slow'
@@ -57,7 +57,13 @@ async function openTable(
 }
 
 /** The rows of the body, which is every row but the one of headings. */
-const raceRows = (table: HTMLElement) => within(table).getAllByRole('row').slice(1)
+/* The rows of the races, and not the row of who is going under a race still ahead (owner, 28.11.2026), which is
+   one cell across the whole table and is asked about on its own below. */
+const raceRows = (table: HTMLElement) =>
+  within(table)
+    .getAllByRole('row')
+    .slice(1)
+    .filter((row) => !row.classList.contains('event-races__going-row'))
 
 /** What each column is headed by. */
 const headings = (table: HTMLElement) =>
@@ -181,6 +187,29 @@ describe('the table of races on an event, as it is written', () => {
     const hidden = [...table.querySelectorAll('*')].filter((one) => one.classList.contains('table__hide-phone'))
 
     expect(hidden, 'something in the table is taken off a telephone').toEqual([])
+  }, SLOW)
+
+  it('draws who is going to a race still ahead in one cell across every column of the table', async () => {
+    /* Owner, 28.11.2026: who is going stands in the row of each race. One cell that spans the table, so it is
+       never a column the sheet has to give a width to; a span one short leaves the last column of it empty, one
+       long stretches the table past its head. The weekend has a day column and the way in, so the count is the
+       widest this table has. Read on the Saturday: the Friday's two races have been run and get none, the
+       Saturday's two are run today and are still ahead (owner, 07.11.2026). */
+    const table = await openTable(TWO_DAYS, 'competitor', MEMBER, '2021-09-18')
+
+    await within(table).findAllByRole('link', { name: /^Unesi rezultat/ })
+    await waitFor(() => expect(table.querySelectorAll('.event-races__going').length).toBeGreaterThan(0))
+
+    const columns = within(table).getAllByRole('columnheader').length
+    const going = [...table.querySelectorAll('td.event-races__going')]
+
+    expect(columns).toBe(6)
+    expect(going).toHaveLength(2)
+
+    for (const cell of going) {
+      expect(cell.getAttribute('colspan')).toBe(String(columns))
+      expect(cell.parentElement?.children).toHaveLength(1)
+    }
   }, SLOW)
 
   it('carries no count of its own columns, which the sheet reads off the cells', async () => {

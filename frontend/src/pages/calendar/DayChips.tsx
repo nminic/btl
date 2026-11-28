@@ -4,6 +4,7 @@ import type { Drawn } from '../../data/derive'
 import type { BtlEvent, Race } from '../../data/types'
 import { formatDayInSentence } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
+import { useMembersGoing } from './MembersGoing'
 /* For the five colours of `.length-dot`, which live in the table sheet because
    the results table draws them too (styles/table.css). Asked for here rather
    than left to the screen, since this file has no sheet of its own to ask
@@ -74,6 +75,9 @@ function ChipBody({
 }) {
   const { t } = useI18n()
   const lengths = dotsAt(event, races)
+  /* How many members are going, for an active member and nobody else, and nothing where it is none (owner,
+     28.11.2026; `MembersGoing.tsx`). */
+  const going = useMembersGoing(event.id)
 
   return (
     <>
@@ -97,6 +101,14 @@ function ChipBody({
           a name with no more about it than a single day's tile carries. */}
       {said !== undefined && <span className="visually-hidden">, {said}</span>}
       <span className="chip__lengths">
+        {/* Small, and BEFORE the dots (owner, 28.11.2026: „pre tačaka ispisuje sitnim brojem"). The figure is
+            drawn and the sentence is said, so a reader who hears the tile hears what the figure counts. */}
+        {going > 0 && (
+          <span className="chip__going">
+            <span aria-hidden="true">{going}</span>
+            <span className="visually-hidden">{t('calendar.membersGoing', { count: going })}, </span>
+          </span>
+        )}
         {lengths.map((one) => (
           <span key={one} className={`length-dot length-dot--${one}`} aria-hidden="true" />
         ))}

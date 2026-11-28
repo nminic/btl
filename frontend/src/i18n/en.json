@@ -619,6 +619,11 @@
   },
   "calendar": {
     "title": "Calendar",
+    "membersGoing": {
+      "one": "{count} member is going",
+      "few": "{count} members are going",
+      "other": "{count} members are going"
+    },
     "today": "Today",
     "legend": "Legend:",
     "dayTitle": "Races, {date}",
@@ -718,11 +723,13 @@
     "notRanIt": "This event is rated by those who ran it",
     "notRanItWhy": "A rating is given by members who have a result from this event. You enter a result from the row of that race.",
     "going": "Who is going",
-    "goingOn": "I am going to this event",
+    "goingOn": "I am going",
+    "goingOnRace": "I am going to {race}",
+    "goingTo": "Going to {race}",
     "goingNobody": "Nobody has said so yet.",
-    "goingRunAlready": "This event has already taken place.",
+    "goingRunAlready": "This race has already taken place.",
     "writeTo": "Write to {name}",
-    "writeSubject": "Arrangements for {event}",
+    "writeSubject": "A message from a League member",
     "writeSend": "Send the message",
     "written": "The message has been sent to {name}, into Messages on the portal.",
     "someMember": "A League member",
@@ -850,6 +857,10 @@
       "other": "unscored"
     },
     "noPoints": "No points",
+    "planned": "Planned",
+    "write": "Write to the member",
+    "notRunYet": "The race has not been run yet",
+    "plannedUnreadable": "The planned races cannot be read.",
     "clearFilters": "Clear the filters",
     "parts": {
       "label": "Parts of the profile",

@@ -21,6 +21,7 @@ import { useI18n } from '../i18n/useI18n'
 import { EventChip, EventScale, HollowLane } from './calendar/DayChips'
 import { LengthLegend } from './calendar/LengthLegend'
 import './Calendar.css'
+import { MembersGoing } from './calendar/MembersGoing'
 import { useFilterParams } from '../app/useFilterParams'
 import { eventWasDeleted } from './eventDeleted'
 
@@ -206,6 +207,8 @@ export function Calendar() {
           its own page (PDL, 25.10.2026). Drawn only while there is something to say, for the reason `Teams.tsx` gives. */}
       {said !== '' && <DeletionSaid said={said} clear={setSaid} />}
 
+      {/* The number of members going on each tile, for an active member (owner, 28.11.2026). */}
+      <MembersGoing>
       <Resource state={state}>
         {([events, races]) => {
           const month = monthFrom(params.get('mesec'), defaultMonth(events, today))
@@ -309,6 +312,7 @@ export function Calendar() {
           )
         }}
       </Resource>
+      </MembersGoing>
     </div>
   )
 }

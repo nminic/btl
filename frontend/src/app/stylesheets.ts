@@ -80,3 +80,6 @@ import '../pages/event/MemberChoice.css'
 /* The sponsors' screen (24.11.2026): placed last, so it wins only the ties it is in, and it has none: every
    selector in it is its own (`sponsor-logo__`, `sponsor-row__`). */
 import '../pages/admin/Sponsors.css'
+/* The note to a member from his profile (28.11.2026): placed last, so it wins only the ties it is in, and it has
+   none: every selector in it is its own (`write-to`). */
+import '../pages/profile/WriteToMember.css'

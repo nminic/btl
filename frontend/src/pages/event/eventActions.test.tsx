@@ -228,7 +228,11 @@ describe('who is offered what on an event', () => {
     await screen.findByRole('heading', { level: 1 })
     await within(races()).findAllByRole('link', { name: /^Unesi rezultat/ })
 
-    const rows = within(races()).getAllByRole('row').slice(1)
+    /* The rows of the races, and not the row of who is going under a race still ahead (owner, 28.11.2026). */
+    const rows = within(races())
+      .getAllByRole('row')
+      .slice(1)
+      .filter((row) => !row.classList.contains('event-races__going-row'))
     const offered = rows.map((row) => within(row).queryByRole('link', { name: /^Unesi rezultat/ }))
 
     /* Two races on the Friday and two on the Saturday after it. */

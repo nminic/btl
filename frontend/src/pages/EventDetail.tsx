@@ -1,5 +1,5 @@
 import { ProfileLink } from './profile/ProfileLink'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { PageMeta } from '../app/PageMeta'
 import { useToday } from '../clock/useClock'
@@ -33,7 +33,9 @@ import { UNSCORED_RESULTS, useEveryResult, useUnscoredResults } from '../data/un
 import { useSession } from '../session/useSession'
 import { EventActions } from './event/EventActions'
 import { measureHeadingKey, measureKey } from './event/measureHeading'
-import { GoingToEvent } from './event/GoingToEvent'
+import { RaceGoingRow, readsWhoIsGoing, WhoIsGoing, type Going } from './event/GoingToEvent'
+import { isActiveMember } from '../roles/activeMemberOrAdministration'
+import { useRole } from '../roles/useRole'
 import { OverallMark } from './event/OverallMark'
 import { EventComments } from './event/EventComments'
 import { theLeagueDeleted, THE_LEAGUE_ENTERING } from './event/leagueResultWrites'
@@ -63,7 +65,12 @@ function RaceTable({ event }: { event: BtlEvent }) {
   const { locale, t } = useI18n()
   const races = useRaces()
   const today = useToday()
-  const { memberNumber } = useSession()
+  const { memberNumber, signedIn } = useSession()
+  const { role } = useRole()
+  /* WHO IS GOING TO EACH RACE, in a row under it, for an active member and the administration (owner,
+     28.11.2026, PDL P6, „Najava dolaska ide na nivo TRKE"; readers of 03.10.2026). Nobody else is drawn it
+     and nothing is asked of the server for him (`event/GoingToEvent.tsx`). */
+  const readsGoing = readsWhoIsGoing(role, signedIn)
   /* A moderator who checks results enters them for others from this row (PDL P9, 18.10.2026, the
      owner: „UKOLIKO SAM ULOGOVAN KAO MODERATOR / ADMINISTRATOR ... Klikom na unesi rezultat,
      očekivano je da unosim rezultate za takmičare koje potvrđujem automatski"), whether or not he
@@ -93,8 +100,10 @@ function RaceTable({ event }: { event: BtlEvent }) {
            empty cells would say the opposite. */
         const canEnter = (race: Race) => (forOthers || (memberNumber !== null && reports)) && race.date <= today
         const options = mine.some(canEnter)
+        /* How many cells a row of this table has, so the row of who is going spans all of them. */
+        const columns = 4 + Number(overDays) + Number(options)
 
-        return (
+        const table = (going: Going | null) => (
           /* One markup and two shapes (owner, 03.10.2026): „kad se otvara na
              mobilnom želim da bude Naziv trke a ispod nje tri podatka, pa onda naziv
              nove trke pa ispod nje njena tri podatka". A telephone gets a block per
@@ -200,7 +209,8 @@ function RaceTable({ event }: { event: BtlEvent }) {
                   const measure = raceMeasure(race, locale, 2)
 
                   return (
-                    <tr key={race.id}>
+                    <Fragment key={race.id}>
+                    <tr>
                       <td className="event-races__name">{race.name}</td>
                       {overDays && (
                         <td className="event-races__day">{formatShortDate(race.date, locale)}</td>
@@ -267,12 +277,28 @@ function RaceTable({ event }: { event: BtlEvent }) {
                         </td>
                       )}
                     </tr>
+                    {/* Who is going to it, under it, while it is still ahead by Belgrade's day (a race run
+                        today included, owner, 07.11.2026); a race that has been run has no switch and nobody
+                        going to it any more (PDL P6, „nestaje kad datum trke prođe"). */}
+                    {going !== null && race.date >= today && (
+                      <RaceGoingRow
+                        race={race}
+                        label={raceLabel(race, mine, locale)}
+                        going={going}
+                        me={memberNumber}
+                        mayGo={isActiveMember(signedIn)}
+                        columns={columns}
+                      />
+                    )}
+                    </Fragment>
                   )
                 })}
               </tbody>
             </table>
           </div>
         )
+
+        return <WhoIsGoing reads={readsGoing}>{table}</WhoIsGoing>
       }}
     </Resource>
   )
@@ -782,10 +808,9 @@ export function EventDetail() {
 
               <EventResults slug={event.slug} date={event.date} unscored={event.kind === 'unscored'} />
 
-              {/* Who is going, ahead of the race and for members only (owner,
-                  11.08.2026). Under the results and over the comments: what is
-                  still to come, then what was said about what has been. */}
-              <GoingToEvent event={event} />
+              {/* Who is going stood here, under the results and for the whole event, until 28.11.2026: it
+                  is in the row of each race since (owner, PDL P6, „Najava dolaska ide na nivo TRKE";
+                  `RaceTable` above). */}
 
               {/* At the foot of the event, which is where the owner put it
                   (06.08.2026): a reader looks at the races and the results
