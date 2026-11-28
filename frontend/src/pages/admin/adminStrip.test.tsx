@@ -34,11 +34,11 @@ configure({ asyncUtilTimeout: A_CASE / 2 })
 
 const SAMPLE: ServedPendingItem[] = JSON.parse(
   readFileSync(join(process.cwd(), 'src/test/mock/verification.json'), 'utf-8'),
-) as ServedPendingItem[]
+)
 
-const SERVED_PAYMENTS = JSON.parse(
+const SERVED_PAYMENTS: { season: unknown; accounts: unknown[] } = JSON.parse(
   readFileSync(join(process.cwd(), 'src/test/mock/payments.json'), 'utf-8'),
-) as { season: unknown; accounts: unknown[] }
+)
 
 /** The verification file with this many waiting in each queue, taken from the sample's own items. */
 function waitingOf(teams: number, profiles: number, comments: number): ServedPendingItem[] {
