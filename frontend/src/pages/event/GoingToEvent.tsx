@@ -59,8 +59,26 @@ export function readsWhoIsGoing(role: Role, signedIn: SignedIn | null): boolean 
 /** What every race of one table reads: one answer for all of them, and the way to ask for it again. */
 export type Going = {
   state: ResourceState<[Attending[], Competitor[]]>
+  /** The races somebody the reader can be shown is going to, once both lists are in, and `null` until then (or where
+   *  either cannot be read, which the cells say through `Resource`). */
+  somebody: ReadonlySet<number> | null
   /** Said once the server has answered a press with yes, so every race of the table reads again. */
   changed: () => void
+}
+
+/**
+ * WHETHER THE TABLE DRAWS THE COLUMN OF WHO IS GOING AT ALL, for a reader who reads it and on an event with a race
+ * still ahead.
+ *
+ * A reader with a switch has the column always, since the switch is in it. A reader with none (the administration)
+ * has it only where somebody is going to a race still ahead: owner, 28.11.2026, „Ne vidi ništa, ništa ne piše", so a
+ * heading over a column of empty cells is not drawn either. Until the two lists are in, the column stands, so the
+ * cells can say that they are read or that they cannot be.
+ */
+export function drawsWhoIsGoing(going: Going, mayGo: boolean, ahead: readonly Race[]): boolean {
+  const somebody = going.somebody
+
+  return mayGo || somebody === null || ahead.some((race) => somebody.has(race.id))
 }
 
 /**
@@ -102,6 +120,19 @@ function Read({ onRead }: { onRead: (going: Going | null) => void }) {
   const competitors = useCompetitors()
   /* Kept as one value while neither read changes, so the table is told only when there is something new. */
   const state = useMemo(() => combinePair(attendance, competitors), [attendance, competitors])
+  /* The races somebody is going to whom the reader is shown, which is somebody the list of members carries: the
+     same people the circles are drawn for. */
+  const somebody = useMemo(
+    () =>
+      state.status === 'ready'
+        ? new Set(
+            state.data[0]
+              .filter((one) => state.data[1].some((member) => member.memberNumber === one.memberNumber))
+              .map((one) => one.raceId),
+          )
+        : null,
+    [state],
+  )
   const changed = useCallback(() => {
     clearResourceCache('attendance')
     setRevision((was) => was + 1)
@@ -109,8 +140,8 @@ function Read({ onRead }: { onRead: (going: Going | null) => void }) {
 
   /* Before the paint, so the rows are drawn in the same frame as the answer. */
   useLayoutEffect(() => {
-    onRead({ state, changed })
-  }, [state, changed, onRead])
+    onRead({ state, somebody, changed })
+  }, [state, somebody, changed, onRead])
 
   /* And nothing is left behind for a reader who stops being one (a member signing out in place). */
   useLayoutEffect(() => () => onRead(null), [onRead])

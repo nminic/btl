@@ -350,6 +350,41 @@ describe('who is going to a race', () => {
     expect(screen.queryByText('Još se niko nije prijavio.')).toBeNull()
   })
 
+  it('draws the administration no column and no heading on an event nobody is going to', async () => {
+    /* Owner, 28.11.2026: „Ne vidi ništa, ništa ne piše". Nobody is going to either race, and the administration has
+       no switch, so there is nothing for the column to hold: no heading „Ko ide" over empty cells, and the table
+       keeps the half of its box it has without it. Asked once both lists have been read, and then at once, so a
+       column drawn anyway fails on this and not on the clock of the case. */
+    const event = await eventCalled(TWO_RACES)
+
+    kept = kept.filter((one) => one.raceId !== THE_SHORT_ONE && one.raceId !== THE_LONG_ONE)
+
+    renderAt(`/sr/kalendar/${event.slug}`, 'superadmin', null, undefined, DAY)
+
+    await screen.findByRole('table', { name: 'Trke' })
+    await waitFor(() => expect(readsOfTheList()).toBeGreaterThan(0))
+    await act(async () => {
+      await loadResource<Attending[]>('attendance')
+      await loadResource<Competitor[]>('competitors')
+    })
+
+    expect(document.querySelector('th.event-races__going')).toBeNull()
+    expect(document.querySelector('td.event-races__going')).toBeNull()
+  })
+
+  it('draws a member with a switch the column on an event nobody is going to, since the switch is in it', async () => {
+    const event = await eventCalled(TWO_RACES)
+    const long = await raceOf(THE_LONG_ONE)
+
+    kept = kept.filter((one) => one.raceId !== THE_SHORT_ONE && one.raceId !== THE_LONG_ONE)
+
+    renderAt(`/sr/kalendar/${event.slug}`, 'competitor', ME, undefined, DAY)
+
+    expect(await screen.findByRole('button', { name: `Idem na trku ${long.label}` })).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'Ko ide' })).toHaveClass('event-races__going')
+    expect(screen.queryByRole('list', { name: /^Na trku/ })).toBeNull()
+  })
+
   it('offers no switch beside a race that has been run, on an event whose other race is still ahead', async () => {
     /* Owner, 28.11.2026: „ne može se prijaviti na trke u prošlosti". Read on the Sunday of the weekend: the short
        race of Saturday has been run, the long race of Sunday is run today and is still ahead (07.11.2026). The

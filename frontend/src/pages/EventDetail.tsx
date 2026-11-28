@@ -33,7 +33,7 @@ import { UNSCORED_RESULTS, useEveryResult, useUnscoredResults } from '../data/un
 import { useSession } from '../session/useSession'
 import { EventActions } from './event/EventActions'
 import { measureHeadingKey, measureKey } from './event/measureHeading'
-import { RaceGoing, readsWhoIsGoing, WhoIsGoing, type Going } from './event/GoingToEvent'
+import { drawsWhoIsGoing, RaceGoing, readsWhoIsGoing, WhoIsGoing, type Going } from './event/GoingToEvent'
 import { isActiveMember } from '../roles/activeMemberOrAdministration'
 import { useRole } from '../roles/useRole'
 import { OverallMark } from './event/OverallMark'
@@ -103,9 +103,12 @@ function RaceTable({ event }: { event: BtlEvent }) {
         /* Who is going is a column only where some race of the event is still ahead: on an event that has been
            run nobody is going any more and nothing can be said (owner, 28.11.2026: „ne može se prijaviti na trke
            u prošlosti"), so a column of empty cells would say nothing. */
-        const ahead = mine.some((race) => race.date >= today)
+        const ahead = mine.filter((race) => race.date >= today)
 
-        const table = (going: Going | null) => (
+        const table = (going: Going | null) => {
+          const column = going !== null && ahead.length > 0 && drawsWhoIsGoing(going, isActiveMember(signedIn), ahead)
+
+          return (
           /* One markup and two shapes (owner, 03.10.2026): „kad se otvara na
              mobilnom želim da bude Naziv trke a ispod nje tri podatka, pa onda naziv
              nove trke pa ispod nje njena tri podatka". A telephone gets a block per
@@ -192,7 +195,7 @@ function RaceTable({ event }: { event: BtlEvent }) {
                   {/* WHO IS GOING, IN THE ROW OF THE RACE (owner, 28.11.2026: „Na desktopu u istom redu, na
                       mobilnom ispod"): the last column of the table shape, and on a telephone, where a race is
                       a block, the foot of the block (`Profile.css`). */}
-                  {going !== null && ahead && (
+                  {column && (
                     <th scope="col" className="event-races__going">
                       {t('event.going')}
                     </th>
@@ -290,7 +293,7 @@ function RaceTable({ event }: { event: BtlEvent }) {
                           „ne može se prijaviti na trke u prošlosti" (owner, 28.11.2026), and nobody going to it any
                           more (PDL P6, „nestaje kad datum trke prođe"). Empty and not a blank, so the sheet takes it
                           out of the block of a telephone (`:empty`). */}
-                      {going !== null && ahead && (
+                      {column && (
                         <td className="event-races__going">
                           {race.date >= today && (
                             <RaceGoing
@@ -309,7 +312,8 @@ function RaceTable({ event }: { event: BtlEvent }) {
               </tbody>
             </table>
           </div>
-        )
+          )
+        }
 
         return <WhoIsGoing reads={readsGoing}>{table}</WhoIsGoing>
       }}
