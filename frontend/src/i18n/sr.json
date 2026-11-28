@@ -1331,24 +1331,20 @@
         "amount": "Iznos",
         "purpose": "Svrha",
         "why": "Zašto čeka",
-        "suggestion": "Predlog",
+        "suggestion": "Predlog ili drugi član",
         "act": "Potvrda"
       },
       "payerAccount": "Račun {account}",
       "onTheStatement": "Izvod broj {number} od {dated}",
       "paymentCode": "Šifra plaćanja {code}",
       "reference": "Poziv na broj {reference}",
-      "confirm": "Potvrdi",
       "confirmFor": "Potvrdi: {whose}",
-      "another": "Drugi član",
-      "anotherNone": "Izaberi člana",
       "setAside": "Nije članarina",
       "setAsideRefused": {
         "theStatementLineIsSettled": "Ova stavka izvoda je već zatvorena. Osveži stranicu."
       },
       "opened": "Otvoren je red za uplatu sa izvoda: {payer}, {amount}. Proveri iznos i pritisni Aktiviraj.",
       "showEverybody": "Prikaži sve",
-      "noSuggestion": "Nema predloga",
       "why": {
         "noReference": "Uplata nema poziv na broj.",
         "unknownReference": "Poziv na broj ne imenuje nijednog člana.",
@@ -1362,6 +1358,21 @@
         "theStatementIsTooLarge": "Izvod je veći od 2 MB.",
         "theFileIsNotAStatement": "Ovo nije izvod AIK banke.",
         "theStatementIsOfAnotherAccount": "Ovo je izvod drugog računa. Portal čita samo izvod računa 105-0000000003284-71."
+      },
+      "member": "Član za ovu uplatu",
+      "confirmTip": "Potvrdi: otvara članov red sa upisanim iznosom",
+      "detailsShow": "Prikaži podatke uplate",
+      "detailsHide": "Sakrij podatke uplate",
+      "jumpStatement": "Izvod",
+      "choice": {
+        "byName": "predlog po imenu uplatioca",
+        "byReference": "predlog po pozivu na broj",
+        "another": "drugi član",
+        "none": "nema predloga",
+        "byNameNotChosen": "predlog po imenu uplatioca nije izabran",
+        "byReferenceNotChosen": "predlog po pozivu na broj nije izabran",
+        "severalNotChosen": "{count} predloga po imenu, nijedan nije izabran",
+        "unoffered": "predlog: {whose}"
       }
     },
     "reasonNeeded": "Upiši razlog."
@@ -1985,7 +1996,8 @@
     "teamTaken": "Tim pod ovim nazivom, ili pod nazivom koji daje istu adresu, već postoji u ligi. Ispravi naziv ili odbij predlog.",
     "teamNoAddress": "Od ovog naziva se ne može napraviti adresa strane tima. Ispravi naziv tako da ima bar jedno slovo naše abecede ili ćirilice, ili cifru, ili odbij predlog.",
     "teamIncomplete": "Naziv, mesto i država moraju biti popunjeni da bi tim mogao da nastane.",
-    "teamNoMember": "Ovaj predlog nema člana koji ga je poslao."
+    "teamNoMember": "Ovaj predlog nema člana koji ga je poslao.",
+    "paymentsJump": "Nisu članovi"
   },
   "rulebook": {
     "onThisPage": "Na ovoj strani",

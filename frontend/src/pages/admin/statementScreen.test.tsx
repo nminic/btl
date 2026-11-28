@@ -308,14 +308,23 @@ describe('the payments that wait', () => {
     expect(ana.getByText('Poziv na broj 2027999999')).toBeVisible()
     expect(ana.getByText('Šifra plaćanja 289')).toBeVisible()
     expect(ana.getByText('Izvod broj 1 od 23.10.2026.')).toBeVisible()
+    /* AND THE STATEMENT IN THE TITLE OF THE PURPOSE, where a desktop puts the words out of sight (the review of
+       the drafts, 28.11.2026: „broj izvoda prelazi u title"). */
+    expect(ana.getByText('Članarina za 2027. godinu').closest('td')).toHaveAttribute(
+      'title',
+      'Članarina za 2027. godinu\nIzvod broj 1 od 23.10.2026.',
+    )
     expect(ana.getByText('Poziv na broj ne imenuje nijednog člana.')).toBeVisible()
-    expect(ana.getByText('Ana Anić (000006), Beograd')).toBeVisible()
-    expect(ana.getByText('Ana Anić, Niš')).toBeVisible()
+    /* Neither namesake owes this season on the list the default answer serves, so neither can be chosen; both are
+       still named under the box, and nothing says there is no suggestion. */
+    expect(ana.getByText('predlog: Ana Anić (000006), Beograd')).toBeVisible()
+    expect(ana.getByText('predlog: Ana Anić, Niš')).toBeVisible()
+    expect(ana.queryByText('nema predloga')).not.toBeInTheDocument()
 
     const wife = within(rows[2] ?? table)
 
     expect(wife.getByText(/4\.100 RSD/)).toBeVisible()
-    expect(wife.getByText('Nema predloga')).toBeVisible()
+    expect(wife.getByText('nema predloga')).toBeVisible()
     expect(wife.getByText('Uplata nema poziv na broj.')).toBeVisible()
     expect(wife.queryByText(/^Račun /)).not.toBeInTheDocument()
     expect(wife.queryByText(/^Šifra plaćanja/)).not.toBeInTheDocument()
@@ -428,8 +437,20 @@ describe('a payment that waits, confirmed or set aside', () => {
     const user = setupUser()
     renderAt(PAYMENTS, 'superadmin')
 
-    await user.click(await screen.findByRole('button', { name: 'Potvrdi: Duško Kunić (000004), Beograd' }))
+    /* THE ONE SUGGESTED MEMBER WHO CAN BE CHOSEN IS IN THE BOX BEFORE ANYBODY TOUCHES IT (O9, 28.11.2026), said
+       to be the suggestion, and Ana, suggested and in euro, is named under it and is in no list. */
+    expect(await screen.findByRole('combobox', { name: 'Član za ovu uplatu' })).toHaveValue(
+      'Duško Kunić (000004), Beograd',
+    )
+    expect(screen.getByRole('combobox', { name: 'Član za ovu uplatu' })).toHaveAccessibleDescription(
+      'predlog po imenu uplatioca predlog: Ana Anić (000006), Zagreb',
+    )
 
+    await user.click(screen.getByRole('button', { name: 'Potvrdi: Duško Kunić (000004), Beograd' }))
+
+    /* „POTVRDI" OPENS AND BOOKS NOTHING (owner, 26.11.2026: „otvara članov red sa upisanim iznosom"): no payment
+       has gone to the server by the press, only by „Aktiviraj" below. */
+    expect(asked.filter((one) => one.path === '/api/payments' && one.init?.method === 'POST')).toHaveLength(0)
     expect(screen.queryByRole('button', { name: /Potvrdi: Ana Anić/ })).not.toBeInTheDocument()
     expect(
       screen.getByText(
@@ -497,7 +518,7 @@ describe('a payment that waits, confirmed or set aside', () => {
     expect(row.getByText('Već evidentirano: Duško Kunić (000004), Beograd, sezona 2027')).toBeVisible()
     expect(row.getByRole('button', { name: 'Nije članarina' })).toBeVisible()
     expect(row.queryByRole('button', { name: /Potvrdi/ })).not.toBeInTheDocument()
-    expect(row.queryByLabelText('Drugi član')).not.toBeInTheDocument()
+    expect(row.queryByRole('combobox')).not.toBeInTheDocument()
   })
 
   it('lets the opened row go and shows everybody again', async () => {
@@ -513,30 +534,35 @@ describe('a payment that waits, confirmed or set aside', () => {
   })
 
   /**
-   * „DRUGI ČLAN" OPENS ANOTHER MEMBER'S ROW BEHIND THE SAME TICK „POTVRDI" (owner, 26.11.2026): „isti znak i
-   * ista reč kao kod predloženog člana […]; neaktivno dok član nije izabran." Named for the member chosen,
-   * and the row it opens is his and not the suggested member's, whose tick stands on the same line.
+   * ANOTHER MEMBER IS CHOSEN IN THE SAME BOX AND OPENED BY THE SAME TICK (owner, 28.11.2026, O9: „predlog po imenu i
+   * „Drugi član” postaju jedan izbor člana sa jednom kvačicom „Potvrdi”"), which keeps what 26.11.2026 decided of
+   * it: „isti znak i ista reč kao kod predloženog člana […]; neaktivno dok član nije izabran." Named for the member
+   * chosen, the words under the box say he is another member, and the row it opens is his.
    */
-  it('opens another member’s row the same way, offering only those in dinars', async () => {
+  it('opens another member’s row by the same tick, chosen in the same box', async () => {
     aServerOfPayments([[WAITING]])
     const user = setupUser()
     renderAt(PAYMENTS, 'superadmin')
 
-    const another = await screen.findByLabelText('Drugi član')
+    const box = await screen.findByRole('combobox', { name: 'Član za ovu uplatu' })
+    const suggested = screen.getByRole('button', { name: 'Potvrdi: Duško Kunić (000004), Beograd' })
+    const drawing = suggested.innerHTML
 
-    expect(within(another).queryByText(/Ana Anić/)).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Potvrdi' })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Otvori red' })).not.toBeInTheDocument()
+    /* A NAME TYPED IS NOBODY UNTIL ONE IS CHOSEN, as on the panel of a team: the tick is off, and said so. */
+    await user.clear(box)
+    await user.type(box, 'Mar')
 
-    await user.selectOptions(another, 'Marko Marković (000027), Niš')
+    expect(screen.getByRole('button', { name: 'Potvrdi: otvara članov red sa upisanim iznosom' })).toBeDisabled()
+    expect(box).toHaveAccessibleDescription(/predlog po imenu uplatioca nije izabran/)
+
+    await user.click(await screen.findByRole('option', { name: 'Marko Marković (000027), Niš' }))
 
     const tick = screen.getByRole('button', { name: 'Potvrdi: Marko Marković (000027), Niš' })
 
     expect(tick).toBeEnabled()
-    expect(tick).toHaveTextContent('Potvrdi')
-    expect(tick.innerHTML).toBe(
-      screen.getByRole('button', { name: 'Potvrdi: Duško Kunić (000004), Beograd' }).innerHTML,
-    )
+    expect(tick.innerHTML).toBe(drawing)
+    expect(box).toHaveAccessibleDescription(/^drugi član/)
+    expect(screen.getAllByRole('button', { name: /^Potvrdi/ })).toHaveLength(1)
 
     await user.click(tick)
 
@@ -548,26 +574,21 @@ describe('a payment that waits, confirmed or set aside', () => {
   })
 
   /**
-   * A MEMBER THE LINE SUGGESTS HAS HIS OWN TICK AND IS NOT OFFERED AGAIN UNDER „DRUGI ČLAN" (PENDING, review of
-   * PR 843, 28.11.2026). Measured before the fix: choosing the suggested member in „Drugi član" put two ticks named
-   * „Potvrdi: Duško Kunić (000004), Beograd" on one line, two controls that open the same row. „Drugi član" is for
-   * somebody else (owner, 26.11.2026: it opens „anybody else's row"), so the list holds the members in dinars minus
-   * the ones the line already has a tick for. Ana, suggested and in euro, is on neither list, and Marko, in dinars
-   * and not suggested, is the only one left.
+   * ONE LIST, EVERY MEMBER IN IT ONCE, THE SUGGESTED ONES FIRST (the guard of the review of PR 843, 28.11.2026, kept
+   * in the shape of O9: one member, one row of the list). Ana, suggested and in euro, is in no list, because the line
+   * is dinars; Duško, suggested, comes before Marko, who is not.
    */
-  it('does not offer a suggested member under „Drugi član" again, so one member has one tick on a line', async () => {
+  it('offers every member who owes in the line’s money once, the suggested member first', async () => {
     aServerOfPayments([[WAITING]])
+    const user = setupUser()
     renderAt(PAYMENTS, 'superadmin')
 
-    const another = await screen.findByLabelText('Drugi član')
+    await user.click(await screen.findByRole('combobox', { name: 'Član za ovu uplatu' }))
 
-    expect(screen.getAllByRole('button', { name: 'Potvrdi: Duško Kunić (000004), Beograd' })).toHaveLength(1)
-    expect(
-      within(another)
-        .getAllByRole('option')
-        .slice(1)
-        .map((option) => option.textContent),
-    ).toEqual(['Marko Marković (000027), Niš'])
+    expect(within(await screen.findByRole('listbox', { name: 'Ponuđeni članovi' })).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Duško Kunić (000004), Beograd',
+      'Marko Marković (000027), Niš',
+    ])
   })
 
   it('sets a line aside, and the list that waits is read again without it', async () => {
@@ -620,6 +641,193 @@ describe('a payment that waits, confirmed or set aside', () => {
     answer(new Response(null, { status: 204 }))
     await waitFor(() => expect(press).not.toHaveAttribute('aria-disabled'))
     expect(server.asked.filter((one) => one.path.endsWith('/set-aside'))).toHaveLength(1)
+  })
+})
+
+/**
+ * THE SCREEN AS THE OWNER APPROVED IT ON 28.11.2026 (PDL, „Ekrani su odobreni i gradnja kreće"): one choice of a
+ * member on a line (O9), the words under it, the arrow of a line on a telephone, the two links to the parts of the
+ * screen, and the count in the heading of who is not a member yet.
+ *
+ * <p>Every axis of the box is set apart in the answer, so a right and a wrong source of the same value never give
+ * the same screen: two lines that suggest two different members, two namesakes who both owe, a reference that names
+ * the member and one that names nobody, and a member the search leaves alone among several.
+ */
+describe('the one choice of a member on a line, and the shape of the screen', () => {
+  const MARKO = { competitorId: 27, memberNumber: '000027', firstName: 'Marko', lastName: 'Marković', city: 'Niš' }
+  const KOSTA = { competitorId: 50, memberNumber: '', firstName: 'Konstantin', lastName: 'Obrenović', city: 'Kragujevac' }
+  const KOSTA_TOO = { competitorId: 17, memberNumber: '000017', firstName: 'Konstantin', lastName: 'Obrenović', city: 'Novi Sad' }
+
+  const owing = (one: typeof DUSKO) => ({ ...one, currency: 'RSD', expected: 4200, price: 4200, balance: 0 })
+
+  const DUE = { season: 2027, accounts: [owing(DUSKO), owing(MARKO), owing(KOSTA), owing(KOSTA_TOO)] }
+
+  function aServerOfLines(lines: unknown[]): Asked[] {
+    const server = serverThat((path, init) => {
+      if (path === '/api/payments' && (init?.method ?? 'GET') === 'GET') {
+        return json(DUE)
+      }
+
+      return path === STATEMENT_LINES ? json(lines) : null
+    })
+
+    stop = server.stop
+
+    return server.asked
+  }
+
+  const boxOf = (row: HTMLElement) => within(row).getByRole('combobox', { name: 'Član za ovu uplatu' })
+
+  async function linesOnTheScreen(): Promise<HTMLElement[]> {
+    const table = await screen.findByRole('table', { name: /Uplate sa izvoda koje čekaju potvrdu/ })
+
+    return within(table).getAllByRole('row').slice(1)
+  }
+
+  it('fills each box from its own line, and each tick opens its own line’s member', async () => {
+    /* Two lines, two suggestions: Duško's line first, Marko's second, so a box filled from the first line of the list
+       would show Duško twice. */
+    aServerOfLines([
+      aLine({ id: 1, candidates: [DUSKO] }),
+      aLine({ id: 2, payer: 'MARKOVIĆ MARKO', amount: 4100, candidates: [MARKO] }),
+    ])
+    const user = setupUser()
+    renderAt(PAYMENTS, 'superadmin')
+
+    const [duskos, markos] = await linesOnTheScreen()
+
+    expect(boxOf(duskos ?? document.body)).toHaveValue('Duško Kunić (000004), Beograd')
+    expect(boxOf(markos ?? document.body)).toHaveValue('Marko Marković (000027), Niš')
+
+    await user.click(within(markos ?? document.body).getByRole('button', { name: 'Potvrdi: Marko Marković (000027), Niš' }))
+
+    const rows = within(screen.getByRole('table', { name: 'Uplate i aktivacija članova' })).getAllByRole('row')
+
+    expect(rows).toHaveLength(2)
+    expect(within(rows[1] ?? document.body).getByText(/Marko Marković/)).toBeVisible()
+    expect(within(rows[1] ?? document.body).getByLabelText(/Uplaćeno/)).toHaveValue('4100')
+  })
+
+  it('chooses nobody for two namesakes who both owe, and offers both of them first', async () => {
+    aServerOfLines([aLine({ id: 5, payer: 'OBRENOVIĆ KONSTANTIN', candidates: [KOSTA, KOSTA_TOO] })])
+    const user = setupUser()
+    renderAt(PAYMENTS, 'superadmin')
+
+    const [line] = await linesOnTheScreen()
+    const box = boxOf(line ?? document.body)
+
+    expect(box).toHaveValue('')
+    expect(box).toHaveAccessibleDescription('2 predloga po imenu, nijedan nije izabran')
+    expect(within(line ?? document.body).getByRole('button', { name: /^Potvrdi/ })).toBeDisabled()
+
+    await user.click(box)
+
+    expect(within(await screen.findByRole('listbox', { name: 'Ponuđeni članovi' })).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Konstantin Obrenović, Kragujevac',
+      'Konstantin Obrenović (000017), Novi Sad',
+      'Duško Kunić (000004), Beograd',
+      'Marko Marković (000027), Niš',
+    ])
+
+    await user.click(screen.getByRole('option', { name: 'Konstantin Obrenović (000017), Novi Sad' }))
+
+    /* A namesake chosen by hand is still the line's suggestion, not another member. */
+    expect(box).toHaveAccessibleDescription('predlog po imenu uplatioca')
+  })
+
+  it('says where the member in the box came from by whom it holds, not by whether it was filled', async () => {
+    aServerOfLines([aLine({ id: 1, candidates: [DUSKO] })])
+    const user = setupUser()
+    renderAt(PAYMENTS, 'superadmin')
+
+    const [line] = await linesOnTheScreen()
+    const box = boxOf(line ?? document.body)
+
+    expect(box).toHaveAccessibleDescription('predlog po imenu uplatioca')
+
+    await user.click(box)
+    await user.click(await screen.findByRole('option', { name: 'Marko Marković (000027), Niš' }))
+
+    expect(box).toHaveAccessibleDescription('drugi član')
+
+    await user.click(box)
+    await user.click(await screen.findByRole('option', { name: 'Duško Kunić (000004), Beograd' }))
+
+    expect(box).toHaveAccessibleDescription('predlog po imenu uplatioca')
+  })
+
+  it('names the reference as the source where it names the member, and the name where it names nobody', async () => {
+    aServerOfLines([
+      aLine({ id: 1, reference: '2027000004', waitsBecause: 'notTheExpectedAmount', amount: 4000, candidates: [DUSKO] }),
+      aLine({ id: 2, reference: '2027999999', waitsBecause: 'unknownReference', candidates: [MARKO] }),
+    ])
+    renderAt(PAYMENTS, 'superadmin')
+
+    const [byReference, byName] = await linesOnTheScreen()
+
+    expect(boxOf(byReference ?? document.body)).toHaveAccessibleDescription('predlog po pozivu na broj')
+    expect(boxOf(byName ?? document.body)).toHaveAccessibleDescription('predlog po imenu uplatioca')
+  })
+
+  it('opens the details of one line by its arrow, and of no other', async () => {
+    aServerOfLines([aLine({ id: 1, candidates: [DUSKO] }), aLine({ id: 2, candidates: [MARKO] })])
+    const user = setupUser()
+    renderAt(PAYMENTS, 'superadmin')
+
+    const [first, second] = await linesOnTheScreen()
+    const arrow = within(first ?? document.body).getByRole('button', { name: 'Prikaži podatke uplate' })
+    const other = within(second ?? document.body).getByRole('button', { name: 'Prikaži podatke uplate' })
+
+    expect(arrow).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(arrow)
+
+    expect(arrow).toHaveAttribute('aria-expanded', 'true')
+    expect(arrow).toHaveAccessibleName('Sakrij podatke uplate')
+    expect(first).toHaveClass('statement__line--open')
+    expect(other).toHaveAttribute('aria-expanded', 'false')
+    expect(second).not.toHaveClass('statement__line--open')
+
+    /* And what it opens is this line's own purpose. */
+    const controlled = document.getElementById(arrow.getAttribute('aria-controls') ?? '')
+
+    expect(controlled?.closest('tr')).toBe(first)
+    expect(controlled).toHaveTextContent(/Članarina za 2027\. godinu/)
+
+    await user.click(arrow)
+
+    expect(arrow).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('leads its two links to the two headings of the screen', async () => {
+    aServerOfLines([aLine({ id: 1, candidates: [DUSKO] })])
+    renderAt(PAYMENTS, 'superadmin')
+
+    await linesOnTheScreen()
+
+    const statement = screen.getByRole('link', { name: 'Izvod' })
+    const due = screen.getByRole('link', { name: 'Nisu članovi' })
+
+    expect(document.querySelector(statement.getAttribute('href') ?? 'nothing')).toBe(
+      screen.getByRole('heading', { level: 2, name: /Uplate sa izvoda koje čekaju potvrdu/ }),
+    )
+    expect(document.querySelector(due.getAttribute('href') ?? 'nothing')).toBe(
+      screen.getByRole('heading', { level: 2, name: /Nisu članovi za sezonu 2027/ }),
+    )
+  })
+
+  it('counts in the heading the members the search leaves, once', async () => {
+    aServerOfLines([])
+    const user = setupUser()
+    renderAt(PAYMENTS, 'superadmin')
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Nisu članovi za sezonu 2027 4' })).toBeVisible()
+
+    await user.type(screen.getByLabelText('Pretraga po članskom broju, imenu ili prezimenu'), 'Obrenović')
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Nisu članovi za sezonu 2027 2' })).toBeVisible()
+    /* Said in the heading and nowhere else on the screen (the review of the drafts: „ostaje samo u naslovu celine"). */
+    expect(screen.getAllByText('2', { selector: '.member *' })).toHaveLength(1)
   })
 })
 
