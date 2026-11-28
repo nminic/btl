@@ -1,3 +1,4 @@
+import { ADMIN_SYMBOL, type AdminSymbol } from '../../app/adminSymbol'
 import type { Decisions } from '../../session/context'
 import { waitingIn } from './pending'
 import { PENDING_QUEUE_IDS, type ItemKind, type PendingItem, type PendingQueueId } from '../../data/types'
@@ -64,6 +65,9 @@ export type Queue = {
   labelKey: string
   sourceKey: string
   path: string
+  /** Its drawing in the strip beside administration (PDL P21, O10, 28.11.2026), asked of every queue
+   *  so that a sixth cannot arrive in the strip without one. */
+  symbol: AdminSymbol
   /** What happens to an item here that is not approved as it stands. Stated on
    *  every queue rather than defaulted, so a ninth arrives having answered the
    *  question instead of inheriting somebody else's answer. */
@@ -105,6 +109,7 @@ const ADDRESS = 'administracija/verifikacija'
 export const QUEUE: { [K in QueueId]: Queue & { id: K } } = {
   results: {
     id: 'results',
+    symbol: ADMIN_SYMBOL.stopwatch,
     returnedKey: 'verification.resultReturned',
     labelKey: 'verification.results',
     sourceKey: 'verification.fromResults',
@@ -126,6 +131,7 @@ export const QUEUE: { [K in QueueId]: Queue & { id: K } } = {
    */
   payments: {
     id: 'payments',
+    symbol: ADMIN_SYMBOL.wallet,
     labelKey: 'verification.payments',
     sourceKey: 'verification.fromPayments',
     path: `${ADDRESS}/uplate`,
@@ -133,6 +139,7 @@ export const QUEUE: { [K in QueueId]: Queue & { id: K } } = {
   },
   teams: {
     id: 'teams',
+    symbol: ADMIN_SYMBOL.vestSpark,
     returnedKey: 'verification.teamReturned',
     labelKey: 'verification.teams',
     sourceKey: 'verification.fromTeams',
@@ -141,6 +148,7 @@ export const QUEUE: { [K in QueueId]: Queue & { id: K } } = {
   },
   profiles: {
     id: 'profiles',
+    symbol: ADMIN_SYMBOL.picture,
     labelKey: 'verification.profiles',
     sourceKey: 'verification.fromProfiles',
     path: `${ADDRESS}/trkacki-profil`,
@@ -155,6 +163,7 @@ export const QUEUE: { [K in QueueId]: Queue & { id: K } } = {
   },
   comments: {
     id: 'comments',
+    symbol: ADMIN_SYMBOL.speech,
     labelKey: 'verification.comments',
     sourceKey: 'verification.fromComments',
     path: `${ADDRESS}/komentari`,

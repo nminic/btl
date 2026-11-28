@@ -270,8 +270,8 @@ describe('navigation', () => {
     await user.click(entry)
 
     // And it opens administration, whose navigation carries the two sectors.
-    expect(await screen.findByRole('button', { name: 'Verifikacija' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Podaci' })).toBeVisible()
+    expect(await screen.findByRole('button', { name: /^Verifikacija/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: /^Podaci/ })).toBeVisible()
   })
 
   it('no longer switches the theme from the header, and sends the cog to settings', async () => {

@@ -377,3 +377,12 @@
     display: none;
   }
 }
+
+/* NO LANE BESIDE ADMINISTRATION. Administration takes the whole width of the window (`app/Shell.css`, owner,
+   28.11.2026, O2), so the gutter the lane stands in holds the strip of icons there, and the route and the dot
+   would run over it (owner, 20.11.2026: „Jaka tačka, nikad ispod teksta"). MY derivation, by the rule already
+   written above: where there is no gutter beside the column, there is no lane. The dot is drawn inside it, so
+   it goes too. */
+.shell:has(.adminsection) .terrain--lane {
+  display: none;
+}

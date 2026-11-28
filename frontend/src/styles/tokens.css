@@ -75,6 +75,12 @@
      all of them rather than for some; it also keeps every control at least as
      tall as the 44px a pointer target is usually given. */
   --control-height: 3rem;
+  /* THE CONTROLS INSIDE A ROW OF A TABLE (owner, 28.11.2026, plan of administration, answers to the UI
+     agent: „Kontrole u redu: 32 px (2rem) u zbijenom redu na desktopu … Kao nov token reda u rem, ne kroz
+     --control-height; on ostaje 3rem za forme"). The square of an action symbol is that size already
+     (`components/ActionButton.css`), and reads it from here, so a compact row and the buttons in it are
+     one number. Over the 24px of WCAG 2.2 SC 2.5.8. */
+  --row-control: 2rem;
   --accent: #7aa8f0;
 
   /* One colour per race length: blue, green, yellow, orange, red, from the
