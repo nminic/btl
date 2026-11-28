@@ -211,9 +211,9 @@ class NoWriteTakesAMemberWhoHasNotPaidTest {
 			   does not stand, as `DELETE /api/results/{id}` below does not (see CommentWriteApi). */
 			entry("DELETE /api/comments/{id}", (f, owner) -> delete("/api/comments/" + f.ownComment(owner))),
 			/* „najave" */
-			entry("PUT /api/attendance/{id}", (f, owner) -> put("/api/attendance/" + f.futureEvent)),
+			entry("PUT /api/attendance/{id}", (f, owner) -> put("/api/attendance/" + f.futureRace)),
 			entry("DELETE /api/attendance/{id}", (f, owner) -> delete("/api/attendance/"
-					+ f.goingToTheFutureEvent(owner))),
+					+ f.goingToTheFutureRace(owner))),
 			/* „rezultate" */
 			entry("POST /api/results", (f, owner) -> json(post("/api/results"), "{\"raceId\":"
 					+ f.pastRace + ",\"seconds\":3600,\"link\":\"https://rezultati.rs/b257\"}")),
@@ -405,6 +405,9 @@ class NoWriteTakesAMemberWhoHasNotPaidTest {
 
 	private long futureEvent;
 
+	/** The one race of {@link #futureEvent}, which an announcement names since V119. */
+	private long futureRace;
+
 	@TestConfiguration(proxyBeanMethods = false)
 	static class TheClockThisFileUses {
 
@@ -456,6 +459,10 @@ class NoWriteTakesAMemberWhoHasNotPaidTest {
 						+ " date '2027-05-01', 'length', 0, 10.00, 50, 50) returning id")
 				.param(pastEvent).query(Long.class).single();
 		futureEvent = event("p8u-buduci", "2028-06-06");
+		futureRace = db.sql("insert into race (event_id, name, renamed, date, kind, limit_seconds,"
+						+ " distance_km, ascent_m, descent_m) values (?, 'Buduca trka', false,"
+						+ " date '2028-06-06', 'length', 0, 10.00, 50, 50) returning id")
+				.param(futureEvent).query(Long.class).single();
 	}
 
 	/* ------------------------------------------------------------------------------------
@@ -1019,13 +1026,13 @@ class NoWriteTakesAMemberWhoHasNotPaidTest {
 		return written;
 	}
 
-	long goingToTheFutureEvent(String owner) {
+	long goingToTheFutureRace(String owner) {
 		once("going", owner, () -> {
-			db.sql("insert into attending (event_id, competitor_id) values (?, ?)")
-					.params(futureEvent, memberOf.get(owner)).update();
-			return futureEvent;
+			db.sql("insert into attending (race_id, competitor_id) values (?, ?)")
+					.params(futureRace, memberOf.get(owner)).update();
+			return futureRace;
 		});
-		return futureEvent;
+		return futureRace;
 	}
 
 	/** His own published rating of the past event, written the way an approval writes one. */

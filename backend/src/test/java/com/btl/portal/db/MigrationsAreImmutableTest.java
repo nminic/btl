@@ -999,7 +999,17 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   (TheWrittenPagesAcceptACommentAsProofCarriedOverTest). 118 and no other: main stood at V117.
 
 			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
-			new Applied("118", "V118__the_rulebook_accepts_a_comment_as_proof_of_a_result.sql", 1215484529));
+			new Applied("118", "V118__the_rulebook_accepts_a_comment_as_proof_of_a_result.sql", 1215484529),
+
+			/* V119. A member says he is going to a RACE and no longer to an event (owner, 28.11.2026, PDL P6, „Najava
+			   dolaska ide na nivo TRKE”: „Želim da se takmicari prijavljuju ubuduće na nivou trke, a ne događaja”).
+			   `attending.event_id` becomes `race_id`, with `attending_race_fk` and `attending_said_once` over the race;
+			   the rows standing are carried where their event has one race still ahead and deleted otherwise, as the
+			   owner settled the twenty measured on production (PDL, „Izgled i zatečene najave”), measured over rows
+			   that stand (AnAnnouncementOfARaceCarriedOverTest). 119 and no other: main stood at V118.
+
+			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			new Applied("119", "V119__a_member_says_he_is_going_to_a_race.sql", -847643548));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

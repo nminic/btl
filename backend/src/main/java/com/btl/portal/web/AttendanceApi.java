@@ -50,14 +50,23 @@ import java.util.List;
  * administration a wider list, and a second shape of the same answer would be a second thing
  * to keep right.
  *
- * <p><b>ONLY A FUTURE EVENT, which is the noun the owner's decision is built on.</b>
+ * <p><b>A RACE AND NOT AN EVENT, SINCE 28.11.2026 (V119).</b> The owner: „Želim da se takmicari
+ * prijavljuju ubuduće na nivou trke, a ne događaja" (PDL P6, „Najava dolaska ide na nivo TRKE"). So
+ * a row names {@code raceId}, a member may stand on two races of one event, and the screen draws
+ * each race's own (PDL, „Izgled i zatečene najave": „svaka trka ima nezavisan prekidač"). The event
+ * a race belongs to is the race's to say ({@code /api/races} serves {@code eventId}), so it is not
+ * answered here a second time.
+ *
+ * <p><b>ONLY A RACE STILL AHEAD, which is the noun the owner's decision is built on.</b>
  * „Prijavljen član najavljuje odlazak na BUDUĆI događaj" (PDL P6, 11.08.2026, „Prijavljen član
- * najavljuje odlazak na budući"), and PDL P10 has said from the start that saying so is „samo
- * iskazana namera, ne obaveza" - an intention, not a memory. PDL P5, „DNF i nedolazak se ne
- * evidentiraju" is the other half of the same sentence: „DNF i nedolazak se ne evidentiraju", so
- * the portal never turns an intention into a record of what really happened. A row in {@code
- * attending} does not delete itself the day its event is run, so without this filter every event
- * ever held would keep answering with whoever last said they meant to go to it.
+ * najavljuje odlazak na budući"), and on 28.11.2026 the planned race on the profile „nestaje kad
+ * datum trke prođe": the day is THE RACE'S, so on an event of two mornings the race of the first
+ * stops answering while the race of the second still does. PDL P10 has said from the start that
+ * saying so is „samo iskazana namera, ne obaveza" - an intention, not a memory. PDL P5, „DNF i
+ * nedolazak se ne evidentiraju" is the other half of the same sentence, so the portal never turns
+ * an intention into a record of what really happened. A row in {@code attending} does not delete
+ * itself the day its race is run, so without this filter every race ever held would keep answering
+ * with whoever last said they meant to go to it.
  *
  * <p><b>The boundary is the database's schema and not `current_date`, and for the
  * reason {@code WhatTimeItIs} gives: a server kept in UTC is still living in yesterday
@@ -70,8 +79,9 @@ import java.util.List;
  * {@link AttendanceWriteApi} refuses to take or drop an announcement for an event this list
  * would no longer show, and it asks with the same words in the same zone rather than with a
  * comparison of its own: two spellings of one boundary are two boundaries the day one of them
- * is edited. {@code >=}, so an event running today is still ahead for this purpose - a member
- * can still say they are coming to something that has not finished being run.
+ * is edited. {@code >=}, so a race run today is still ahead for this purpose - a member
+ * can still say they are coming to something that has not finished being run (PDL, 07.11.2026,
+ * „Događaj zakazan za danas takođe „još predstoji”").
  *
  * <p><b>THE SCREEN DRAWS THE SAME COMPARISON ON THE SAME DAY, SINCE 20.10.2026.</b> This said
  * until then that the frontend „already draws this exact boundary, one field away", and the
@@ -131,12 +141,13 @@ import java.util.List;
  * because no second source exists to disagree with it.
  *
  * <p><b>The shapes are the schema's, not the file's</b> - the same decision
- * {@code CalendarApi} already took on 12.09.2026: {@code eventId} answers with
- * {@code btl_event.id}, a {@code bigserial}, and not with the text slugs
+ * {@code CalendarApi} already took on 12.09.2026: {@code raceId} answers with
+ * {@code race.id}, a {@code bigserial} (it was {@code eventId}, {@code btl_event.id}, until V119),
+ * and not with the text slugs
  * ({@code evt-beogradski-maraton-2027-04-03}) the prototype file used before a
  * schema existed to answer from.
  *
- * <p><b>In event order, and within an event by member number</b> - the last tie-break
+ * <p><b>In race order, and within a race by member number</b> - the last tie-break
  * so the order is total, the same shape {@code PairApi} orders by season and then by
  * the man's number. Nothing downstream depends on this order today (the screen that
  * draws it sorts its own copy by surname), but a list with no settled order is a
@@ -147,12 +158,12 @@ import java.util.List;
 class AttendanceApi {
 
 	/**
-	 * AN EVENT STILL AHEAD, as a condition over {@code btl_event e} with the day bound as
-	 * {@code :today}: „Prijavljen član najavljuje odlazak na budući događaj" (PDL P6, 11.08.2026).
-	 * {@link AttendanceWriteApi} asks it in these words as well; see the class note on why there
-	 * is one spelling of it.
+	 * A RACE STILL AHEAD, as a condition over {@code race r} with the day bound as {@code :today}:
+	 * „Prijavljen član najavljuje odlazak na budući događaj" (PDL P6, 11.08.2026), read over the race
+	 * since 28.11.2026 („nestaje kad datum trke prođe"). {@link AttendanceWriteApi} asks it in these
+	 * words as well; see the class note on why there is one spelling of it.
 	 */
-	static final String STILL_AHEAD = "e.date >= :today";
+	static final String STILL_AHEAD = "r.date >= :today";
 
 	private final JdbcClient db;
 
@@ -166,7 +177,7 @@ class AttendanceApi {
 		this.readers = readers;
 	}
 
-	record Attendance(long eventId, String memberNumber) {
+	record Attendance(long raceId, String memberNumber) {
 	}
 
 	/**
@@ -196,23 +207,23 @@ class AttendanceApi {
 			return null;
 		}
 
-		return db.sql("select a.event_id, c.member_number"
+		return db.sql("select a.race_id, c.member_number"
 						+ " from attending a"
 						/* INNER, safely: both of attending's foreign keys are `on delete
-						   cascade`, so a row here always names an event and a competitor
+						   cascade`, so a row here always names a race and a competitor
 						   that still exist. */
-						+ " join btl_event e on e.id = a.event_id"
+						+ " join race r on r.id = a.race_id"
 						+ " join competitor c on c.id = a.competitor_id"
-						/* ONLY A FUTURE EVENT (PDL P6, 11.08.2026, „Prijavljen član najavljuje odlazak na budući",
-						„budući događaj"), read in the
-						   league's own time and not the server's. */
+						/* ONLY A RACE STILL AHEAD (PDL P6, 11.08.2026, „Prijavljen član najavljuje odlazak na
+						   budući", and 28.11.2026, „nestaje kad datum trke prođe"), by the race's own day and
+						   read in the league's own time and not the server's. */
 						+ " where " + STILL_AHEAD
 						/* AND ONLY A MEMBERSHIP IN GOOD STANDING, for the reason PairApi
 						   already refuses the same leak: a number that left here and not
 						   /api/competitors would name, by subtraction, whoever has not
 						   renewed. */
 						+ " and " + AMemberIsActive.of("c.id", now)
-						+ " order by a.event_id, c.member_number")
+						+ " order by a.race_id, c.member_number")
 				.param("today", now.withZoneSameInstant(SeasonClock.ZONE).toLocalDate())
 				.query((row, one) -> new Attendance(row.getLong(1), row.getString(2)))
 				.list();
