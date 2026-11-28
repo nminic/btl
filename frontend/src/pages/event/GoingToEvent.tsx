@@ -119,19 +119,18 @@ function Read({ onRead }: { onRead: (going: Going | null) => void }) {
 }
 
 /**
- * THE ROW UNDER A RACE: its switch and its circles, spanning the whole width of the table.
+ * WHO IS GOING TO ONE RACE, for the cell of its row: its switch and its circles.
  *
- * A row of its own and not a column: the table's columns are shares of a box the figures of a race are
- * measured for (`Profile.css`), and thirty circles in one of them would widen the table they decide. On a
- * telephone, where every race is a block, this row is the foot of the race's block.
+ * The owner, 28.11.2026, on where it stands: „Na desktopu u istom redu, na mobilnom ispod". So it is the last cell
+ * of the race's row: in the table shape a column that takes the room the figures leave and wraps the circles
+ * inside it (`Profile.css`), and on a telephone, where every race is a block, the foot of the block.
  */
-export function RaceGoingRow({
+export function RaceGoing({
   race,
   label,
   going,
   me,
   mayGo,
-  columns,
 }: {
   race: Race
   /** How the race is said where it has to be told from the other races of the event (`data/raceLabel.ts`). */
@@ -140,28 +139,23 @@ export function RaceGoingRow({
   me: string | null
   /** Whether the reader is a member whose fee is standing, and so may say he is going. */
   mayGo: boolean
-  columns: number
 }) {
   const { t } = useI18n()
 
   return (
-    <tr className="event-races__going-row">
-      <td className="event-races__going" colSpan={columns}>
-        <Resource state={going.state} inline label={t('event.going')}>
-          {([attendance, competitors]) => (
-            <OnTheRace
-              race={race}
-              label={label}
-              attendance={attendance}
-              competitors={competitors}
-              me={me}
-              mayGo={mayGo}
-              onChanged={going.changed}
-            />
-          )}
-        </Resource>
-      </td>
-    </tr>
+    <Resource state={going.state} inline label={t('event.going')}>
+      {([attendance, competitors]) => (
+        <OnTheRace
+          race={race}
+          label={label}
+          attendance={attendance}
+          competitors={competitors}
+          me={me}
+          mayGo={mayGo}
+          onChanged={going.changed}
+        />
+      )}
+    </Resource>
   )
 }
 
@@ -232,6 +226,13 @@ function OnTheRace({
     setRefusal(answer)
   }
 
+  /* NOTHING AT ALL where nobody is going and the reader has no switch (the administration): owner, 28.11.2026,
+     „Ne vidi ništa, ništa ne piše". Nothing and not an empty box, so the cell is empty and a telephone does not
+     give it a line (`:empty`, `Profile.css`). */
+  if (!mayGo && named.length === 0) {
+    return null
+  }
+
   return (
     <div className="going">
       {/* A switch, not a press: pressing it again takes the name off (owner, 11.08.2026). `aria-pressed`
@@ -276,8 +277,6 @@ function OnTheRace({
         </ul>
       )}
 
-      {/* The administration has no switch, so a race nobody is going to would be an empty row: it is said. */}
-      {!mayGo && named.length === 0 && <p className="going__nobody">{t('event.goingNobody')}</p>}
 
       {saying && (
         <p className="going__note" role="status">

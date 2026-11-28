@@ -28,7 +28,6 @@
   border-radius: 50%;
 }
 
-.going__nobody,
 .going__note {
   margin: 0;
   color: var(--text-muted);

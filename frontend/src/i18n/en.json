@@ -725,8 +725,7 @@
     "going": "Who is going",
     "goingOn": "I am going",
     "goingOnRace": "I am going to {race}",
-    "goingTo": "Going to {race}",
-    "goingNobody": "Nobody has said so yet.",
+    "goingTo": "Going to {race}",
     "goingRunAlready": "This race has already taken place.",
     "writeTo": "Write to {name}",
     "writeSubject": "A message from a League member",
@@ -859,7 +858,7 @@
     "noPoints": "No points",
     "planned": "Planned",
     "write": "Write to the member",
-    "notRunYet": "The race has not been run yet",
+    "plannedHeading": "Planned races",
     "plannedUnreadable": "The planned races cannot be read.",
     "clearFilters": "Clear the filters",
     "parts": {

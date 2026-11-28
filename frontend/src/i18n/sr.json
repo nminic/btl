@@ -725,8 +725,7 @@
     "going": "Ko ide",
     "goingOn": "Idem",
     "goingOnRace": "Idem na trku {race}",
-    "goingTo": "Na trku {race} idu",
-    "goingNobody": "Još se niko nije prijavio.",
+    "goingTo": "Na trku {race} idu",
     "goingRunAlready": "Ova trka je već održana.",
     "writeTo": "Piši članu {name}",
     "writeSubject": "Poruka od člana lige",
@@ -859,7 +858,7 @@
     "noPoints": "Bez bodova",
     "planned": "Planirano",
     "write": "Piši članu",
-    "notRunYet": "Trka još nije istrčana",
+    "plannedHeading": "Planirane trke",
     "plannedUnreadable": "Planirane trke se ne mogu učitati.",
     "clearFilters": "Poništi filtere",
     "parts": {

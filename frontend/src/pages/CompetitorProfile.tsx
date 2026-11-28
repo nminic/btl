@@ -1,7 +1,7 @@
 import { CardMarkInTheAddress } from './profile/CardMarkInTheAddress'
 import { HisOwnRecord } from './profile/HisOwnRecord'
 import { InvitesToHim } from './profile/InvitesToHim'
-import { PlannedOf, PlannedRow, type Planned } from './profile/PlannedRaces'
+import { PlannedRaces } from './profile/PlannedRaces'
 import { memberNumberIn, redirectTo } from './profileAddress'
 import { useMemo } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router'
@@ -152,7 +152,6 @@ function ProfileBody({
   team,
   teams,
   pairs,
-  planned,
 }: {
   competitor: Competitor
   competitors: Competitor[]
@@ -166,8 +165,6 @@ function ProfileBody({
   teams: Team[]
   /** The pairs that hold now, the file and this visit together (`data/derive.ts`, `pairsNow`). */
   pairs: RacingPair[]
-  /** The races he said he is going to, for a reader who may be shown them (`profile/PlannedRaces.tsx`). */
-  planned: Planned
 }) {
   const { locale, t } = useI18n()
   const [params, setParams] = useFilterParams()
@@ -304,6 +301,12 @@ function ProfileBody({
         <Counters totals={totals} races={false} />
       </div>
 
+      {/* THE RACES HE SAID HE IS GOING TO, in a table of their own above the results (owner, 28.11.2026: „Da, ali
+          onda je mozda pametnije ipak ih izdvojiti u posebnu tabelicu"), because the season and the length chosen
+          below are about what has been run and do not narrow them. Nothing at all where there are none, or for a
+          reader who may not see them (`profile/PlannedRaces.tsx`). */}
+      <PlannedRaces memberNumber={competitor.memberNumber} />
+
       <section className="profile__results" aria-labelledby="profile-results">
         <h2 className="profile__section" id="profile-results">
           {t('profile.racesHeading')} <span className="profile__count">{shown.length}</span>
@@ -311,11 +314,20 @@ function ProfileBody({
 
         <LengthFilter fit value={length} onChange={changeLength} />
 
-        {/* Said above the table where who is going could not be read, with the way to ask again. */}
-        {planned.failure}
-
-        {/* The table stands for the planned races too, on a profile with none run yet (owner, 28.11.2026). */}
-        {(shown.length > 0 || planned.races.length > 0) && (
+        {shown.length === 0 ? (
+          <div className="profile__results-empty">
+            <p>{emptyText(t, mine.length + unscoredMine.length, season)}</p>
+            {(season !== ALL_SEASONS || length !== null) && (
+              <button
+                type="button"
+                className="button button--secondary"
+                onClick={() => setParams(new URLSearchParams())}
+              >
+                {t('profile.clearFilters')}
+              </button>
+            )}
+          </div>
+        ) : (
           <div className="table-scroll">
             <table className="table">
               <caption className="visually-hidden">{t('profile.racesHeading')}</caption>
@@ -349,12 +361,6 @@ function ProfileBody({
                 </tr>
               </thead>
               <tbody>
-                {/* THE PLANNED RACES FIRST (owner, 28.11.2026: „na vrhu … najbliža prva"), whatever the season
-                    and the length chosen: they are still ahead, and a filter of what has been run does not
-                    narrow them. */}
-                {planned.races.map(({ race, event }) => (
-                  <PlannedRow key={`planned-${String(race.id)}`} race={race} event={event} />
-                ))}
                 {shown.slice(0, grown).map(({ result, unscored }) => (
                   <tr key={`${unscored ? 'unscored' : 'scored'}-${result.id}`}>
                     <td>{formatShortDate(result.date, locale)}</td>
@@ -407,21 +413,6 @@ function ProfileBody({
                 ))}
               </tbody>
             </table>
-          </div>
-        )}
-
-        {shown.length === 0 && (
-          <div className="profile__results-empty">
-            <p>{emptyText(t, mine.length + unscoredMine.length, season)}</p>
-            {(season !== ALL_SEASONS || length !== null) && (
-              <button
-                type="button"
-                className="button button--secondary"
-                onClick={() => setParams(new URLSearchParams())}
-              >
-                {t('profile.clearFilters')}
-              </button>
-            )}
           </div>
         )}
 
@@ -641,21 +632,15 @@ function TheProfileOf({ memberNumber }: { memberNumber: string }) {
                 />
               )}
 
-              {/* The races he said he is going to, for a reader who may be shown them (owner, 28.11.2026). */}
-              <PlannedOf memberNumber={competitor.memberNumber}>
-                {(planned) => (
-                  <ProfileBody
-                    competitor={competitor}
-                    competitors={competitors}
-                    results={results}
-                    unscoredResults={unscoredResults}
-                    team={teams.find((one) => one.id === competitor.teamId)}
-                    teams={teams}
-                    pairs={pairsNow(fromFile, pairsMade, pairsBroken)}
-                    planned={planned}
-                  />
-                )}
-              </PlannedOf>
+              <ProfileBody
+                competitor={competitor}
+                competitors={competitors}
+                results={results}
+                unscoredResults={unscoredResults}
+                team={teams.find((one) => one.id === competitor.teamId)}
+                teams={teams}
+                pairs={pairsNow(fromFile, pairsMade, pairsBroken)}
+              />
             </>
           )
         }

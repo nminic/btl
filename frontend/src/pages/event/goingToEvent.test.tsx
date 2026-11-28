@@ -330,7 +330,9 @@ describe('who is going to a race', () => {
     }
   })
 
-  it('is read by the superadmin, who has no switch and is told where nobody is going', async () => {
+  it('is read by the superadmin, who has no switch and is shown nothing at all where nobody is going', async () => {
+    /* Owner, 28.11.2026: „Ne vidi ništa, ništa ne piše". The long race has nobody, the short one has its people,
+       so the empty cell is an empty cell and not a page that drew nothing anywhere. */
     const event = await eventCalled(TWO_RACES)
     const short = await raceOf(THE_SHORT_ONE)
 
@@ -339,8 +341,31 @@ describe('who is going to a race', () => {
     renderAt(`/sr/kalendar/${event.slug}`, 'superadmin', null, undefined, DAY)
 
     expect(await screen.findByRole('list', { name: `Na trku ${short.label} idu` })).toBeVisible()
-    expect(screen.getAllByText('Još se niko nije prijavio.')).toHaveLength(1)
     expect(screen.queryByRole('button', { name: /^Idem na trku/ })).toBeNull()
+
+    const cells = [...document.querySelectorAll('td.event-races__going')]
+
+    expect(cells).toHaveLength(2)
+    expect(cells.filter((one) => one.childNodes.length === 0)).toHaveLength(1)
+    expect(screen.queryByText('Još se niko nije prijavio.')).toBeNull()
+  })
+
+  it('offers no switch beside a race that has been run, on an event whose other race is still ahead', async () => {
+    /* Owner, 28.11.2026: „ne može se prijaviti na trke u prošlosti". Read on the Sunday of the weekend: the short
+       race of Saturday has been run, the long race of Sunday is run today and is still ahead (07.11.2026). The
+       short one has people in the file, so its empty cell is the day and not an empty race. */
+    const event = await eventCalled(TWO_RACES)
+    const short = await raceOf(THE_SHORT_ONE)
+    const long = await raceOf(THE_LONG_ONE)
+
+    expect(short.race.date < long.race.date).toBe(true)
+
+    renderAt(`/sr/kalendar/${event.slug}`, 'competitor', ME, undefined, long.race.date)
+
+    expect(await screen.findByRole('button', { name: `Idem na trku ${long.label}` })).toBeVisible()
+    expect(screen.queryByRole('button', { name: `Idem na trku ${short.label}` })).toBeNull()
+    expect(screen.queryByRole('list', { name: `Na trku ${short.label} idu` })).toBeNull()
+    expect(screen.getAllByRole('button', { name: /^Idem na trku/ })).toHaveLength(1)
   })
 })
 

@@ -1,5 +1,5 @@
 import { ProfileLink } from './profile/ProfileLink'
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { PageMeta } from '../app/PageMeta'
 import { useToday } from '../clock/useClock'
@@ -33,7 +33,7 @@ import { UNSCORED_RESULTS, useEveryResult, useUnscoredResults } from '../data/un
 import { useSession } from '../session/useSession'
 import { EventActions } from './event/EventActions'
 import { measureHeadingKey, measureKey } from './event/measureHeading'
-import { RaceGoingRow, readsWhoIsGoing, WhoIsGoing, type Going } from './event/GoingToEvent'
+import { RaceGoing, readsWhoIsGoing, WhoIsGoing, type Going } from './event/GoingToEvent'
 import { isActiveMember } from '../roles/activeMemberOrAdministration'
 import { useRole } from '../roles/useRole'
 import { OverallMark } from './event/OverallMark'
@@ -100,8 +100,10 @@ function RaceTable({ event }: { event: BtlEvent }) {
            empty cells would say the opposite. */
         const canEnter = (race: Race) => (forOthers || (memberNumber !== null && reports)) && race.date <= today
         const options = mine.some(canEnter)
-        /* How many cells a row of this table has, so the row of who is going spans all of them. */
-        const columns = 4 + Number(overDays) + Number(options)
+        /* Who is going is a column only where some race of the event is still ahead: on an event that has been
+           run nobody is going any more and nothing can be said (owner, 28.11.2026: „ne može se prijaviti na trke
+           u prošlosti"), so a column of empty cells would say nothing. */
+        const ahead = mine.some((race) => race.date >= today)
 
         const table = (going: Going | null) => (
           /* One markup and two shapes (owner, 03.10.2026): „kad se otvara na
@@ -187,6 +189,14 @@ function RaceTable({ event }: { event: BtlEvent }) {
                       {t('event.options')}
                     </th>
                   )}
+                  {/* WHO IS GOING, IN THE ROW OF THE RACE (owner, 28.11.2026: „Na desktopu u istom redu, na
+                      mobilnom ispod"): the last column of the table shape, and on a telephone, where a race is
+                      a block, the foot of the block (`Profile.css`). */}
+                  {going !== null && ahead && (
+                    <th scope="col" className="event-races__going">
+                      {t('event.going')}
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -209,8 +219,7 @@ function RaceTable({ event }: { event: BtlEvent }) {
                   const measure = raceMeasure(race, locale, 2)
 
                   return (
-                    <Fragment key={race.id}>
-                    <tr>
+                    <tr key={race.id}>
                       <td className="event-races__name">{race.name}</td>
                       {overDays && (
                         <td className="event-races__day">{formatShortDate(race.date, locale)}</td>
@@ -276,21 +285,25 @@ function RaceTable({ event }: { event: BtlEvent }) {
                           )}
                         </td>
                       )}
+                      {/* Who is going to it, while it is still ahead by Belgrade's day (a race run today
+                          included, owner, 07.11.2026). A race that has been run has an empty cell: no switch, for
+                          „ne može se prijaviti na trke u prošlosti" (owner, 28.11.2026), and nobody going to it any
+                          more (PDL P6, „nestaje kad datum trke prođe"). Empty and not a blank, so the sheet takes it
+                          out of the block of a telephone (`:empty`). */}
+                      {going !== null && ahead && (
+                        <td className="event-races__going">
+                          {race.date >= today && (
+                            <RaceGoing
+                              race={race}
+                              label={raceLabel(race, mine, locale)}
+                              going={going}
+                              me={memberNumber}
+                              mayGo={isActiveMember(signedIn)}
+                            />
+                          )}
+                        </td>
+                      )}
                     </tr>
-                    {/* Who is going to it, under it, while it is still ahead by Belgrade's day (a race run
-                        today included, owner, 07.11.2026); a race that has been run has no switch and nobody
-                        going to it any more (PDL P6, „nestaje kad datum trke prođe"). */}
-                    {going !== null && race.date >= today && (
-                      <RaceGoingRow
-                        race={race}
-                        label={raceLabel(race, mine, locale)}
-                        going={going}
-                        me={memberNumber}
-                        mayGo={isActiveMember(signedIn)}
-                        columns={columns}
-                      />
-                    )}
-                    </Fragment>
                   )
                 })}
               </tbody>
