@@ -106,11 +106,11 @@ describe('the panel', () => {
   })
 
   it.each([
-    ['queue:results', 'Verifikacija'],
+    ['queue:results', /^Verifikacija/],
     /* Both sides, because either sector on its own is enough: asked only about
        the queues, a moderator who keeps records and decides nothing was turned
        away from a screen with his own work standing on it. */
-    ['entity:members', 'Podaci'],
+    ['entity:members', /^Podaci/],
   ])('lets in a moderator who holds only %s', async (right, sector) => {
     renderAt('/sr/administracija', 'moderator', null, moderatorWith([right]))
 
@@ -129,15 +129,16 @@ describe('the panel', () => {
       moderatorWith(['queue:results']),
     )
 
-    expect(await screen.findByRole('button', { name: 'Verifikacija' })).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Podaci' })).toBeNull()
+    /* The button of the section says the screen in view as well (owner, 28.11.2026, O5). */
+    expect(await screen.findByRole('button', { name: 'Verifikacija, sada Rezultati' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /^Podaci/ })).toBeNull()
   })
 
   it('draws the other one alone for somebody who only keeps records', async () => {
     renderAt('/sr/administracija/clanovi', 'moderator', null, moderatorWith(['entity:members']))
 
-    expect(await screen.findByRole('button', { name: 'Podaci' })).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Verifikacija' })).toBeNull()
+    expect(await screen.findByRole('button', { name: 'Podaci, sada Članovi' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /^Verifikacija/ })).toBeNull()
   })
 
   it('puts the records above the verification, in that order', async () => {
@@ -191,21 +192,24 @@ describe('the panel', () => {
     expect(css).not.toMatch(/(^|[\s;{])order\s*:/m)
   })
 
-  it('carries no content of its own, and the work stands beside it', async () => {
+  it('carries no content of its own, and sends on to the work beside it', async () => {
     /* Four counts and three links stood here, and every one of them said again
-       what the navigation beside it says: the number waiting is on each queue
-       and on the bell in the header, and the links led to the two sectors, which
-       are the navigation itself (owner, 06.08.2026). */
+       what the navigation beside it says (owner, 06.08.2026). Since 28.11.2026 the
+       address sends on to the first queue with something waiting in it (O1), so
+       there is still nothing of its own: what is held is where it sends, and that
+       the navigation of both sectors stands beside the work there. The choice
+       itself is held in `admin/adminEntry.test.tsx`. */
     renderAt('/sr/administracija', 'moderator')
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Administracija' })).toBeVisible()
-    expect(screen.queryByText('Čeka proveru')).toBeNull()
-
-    /* What is here instead: one navigation of two sectors, on this address as on
-       every other administrative one, so nobody arrives at a dead end. The price
-       list is one of its entries now rather than a road of its own. */
-    expect(screen.getByRole('button', { name: 'Podaci' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Verifikacija' })).toBeVisible()
+    /* The results in the sample are all decided, so the first queue with something waiting is the
+       second one: what is held is the first one WAITING, not the first one. */
+    expect(
+      await screen.findByRole('link', { name: 'Uplate i aktivacija članova, 4 na čekanju', current: 'page' }),
+    ).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Rezultati, 0 na čekanju' })).not.toHaveAttribute('aria-current')
+    expect(screen.queryByRole('heading', { level: 1, name: 'Administracija' })).toBeNull()
+    expect(screen.getByRole('button', { name: /^Podaci/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: /^Verifikacija/ })).toBeVisible()
     expect(screen.getByRole('link', { name: 'Cenovnik' })).toBeVisible()
   })
 
@@ -1472,7 +1476,7 @@ describe('verification', () => {
 
          What folds is what the button opens, and the button says which that is,
          so this is read off the button rather than off a class name. */
-      const opens = nav.getByRole('button', { name: 'Verifikacija' }).getAttribute('aria-controls')
+      const opens = screen.getByRole('button', { name: /^Verifikacija/ }).getAttribute('aria-controls')
       const panel = opens === null ? null : document.getElementById(opens)
 
       expect(panel).not.toBeNull()
@@ -3087,7 +3091,7 @@ describe('the section of entities', () => {
        that the button says whether the list is open, and that following an
        entry closes it again rather than leaving it over the screen it just
        opened. */
-    const toggle = screen.getByRole('button', { name: 'Podaci' })
+    const toggle = screen.getByRole('button', { name: /^Podaci/ })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
 
     await user.click(toggle)
@@ -3099,7 +3103,7 @@ describe('the section of entities', () => {
 
     await user.click(toggle)
     await user.click(sectionNav().getByRole('link', { name: 'Lige' }))
-    expect(screen.getByRole('button', { name: 'Podaci' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /^Podaci/ })).toHaveAttribute(
       'aria-expanded',
       'false',
     )
@@ -3176,9 +3180,9 @@ describe('the section of entities', () => {
     const user = setupUser()
     await openSection()
 
-    await user.click(screen.getByRole('button', { name: 'Podaci' }))
+    await user.click(screen.getByRole('button', { name: /^Podaci/ }))
 
-    expect(screen.getByRole('button', { name: 'Podaci' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /^Podaci/ })).toHaveAttribute(
       'aria-expanded',
       'true',
     )
@@ -3187,7 +3191,7 @@ describe('the section of entities', () => {
     // used to leave it standing open.
     await user.click(await screen.findByRole('link', { name: /^Administracija/ }))
 
-    expect(await screen.findByRole('button', { name: 'Podaci' })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: /^Podaci/ })).toHaveAttribute(
       'aria-expanded',
       'false',
     )

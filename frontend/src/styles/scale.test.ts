@@ -460,7 +460,18 @@ describe('space and corners are chosen from the scale, not typed', () => {
 
     /* Read as `sheet selector`, each with why it costs the reader nothing. */
     const ALLOWED_TO_HIDE = new Map([
-      ['pages/admin/SectionNav.css .adminsection__toggle', 'the control that opens a panel that is now open'],
+      [
+        'pages/admin/SectionNav.css .adminsection__toggles',
+        'the two buttons that open the panels of administration on a telephone, taken off where the strip of icons stands with both panels always open (owner, 28.11.2026, PDL P21, O5 and O10), so what they opened is on the screen',
+      ],
+      [
+        'pages/admin/SectionNav.css .adminsection__name, .adminsection__alarmwords',
+        'the name of a screen in the strip of icons, and the warning that the numbers are short, MOVED OUT OF SIGHT and not taken away: the declarations `.visually-hidden` itself carries (index.css), so both stay in the accessibility tree at every width, and the box beside the icon says the same words on the pointer and on the keyboard (`useTip`, owner, 28.11.2026, O10: „samo ikonice i oblačić sa imenom”)',
+      ],
+      [
+        'components/ActionButton.css .action-tip--beside',
+        'the box with the name beside an icon of the strip, under the width where the strip is drawn: there the same links are a list that says its words, so the box would only say them twice, and it is aria-hidden either way',
+      ],
       ['pages/admin/Verification.css .pending__toggle', 'the same, on the queue of things to verify'],
       ['pages/Rulebook.css .rulebook__toggle', 'the same, on the table of contents'],
       [
