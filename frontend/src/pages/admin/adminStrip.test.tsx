@@ -9,6 +9,8 @@ import { serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
 import type { ServedPendingItem } from '../../data/types'
+import { QUEUE } from './queues'
+import { whereAdministrationOpens } from './useQueueCounts'
 
 /**
  * THE STRIP OF ICONS BESIDE ADMINISTRATION, AND THE TWO BUTTONS THAT TAKE ITS PLACE ON A TELEPHONE (owner,
@@ -345,5 +347,10 @@ describe('the way into administration', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/sr/administracija/verifikacija/timovi')
     })
+  })
+
+  it('answers the front page where it is handed nothing at all, which the door never lets reach it', () => {
+    expect(whereAdministrationOpens([], [])).toBe('')
+    expect(whereAdministrationOpens([{ queue: QUEUE.comments, count: 0 }], [])).toBe(QUEUE.comments.path)
   })
 })

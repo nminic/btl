@@ -64,13 +64,13 @@ export function useQueueCounts(): QueueCounts {
  * kad ne sme nijedan"), and not the owner's words. The members are the first of the records
  * (`ENTITY_FORMS`), so the first record he may open is the members whenever he may.
  *
- * `undefined` is the front page.
+ * The last step, the front page (`''`), is not reached through the portal: somebody who may open
+ * neither a record nor a queue is turned away by the door of administration before this is asked
+ * (`needs.ts`, `adminFlows.test.tsx`, „sends away a moderator who holds nothing at all"). It stands so
+ * the answer is an address whatever is handed in, and not a branch nobody can walk.
  */
-export function whereAdministrationOpens(
-  counted: QueueCounts['counted'],
-  entities: { path: string }[],
-): string | undefined {
+export function whereAdministrationOpens(counted: QueueCounts['counted'], entities: { path: string }[]): string {
   return (
-    counted.find(({ count }) => count > 0)?.queue.path ?? entities[0]?.path ?? counted[0]?.queue.path
+    counted.find(({ count }) => count > 0)?.queue.path ?? entities[0]?.path ?? counted[0]?.queue.path ?? ''
   )
 }

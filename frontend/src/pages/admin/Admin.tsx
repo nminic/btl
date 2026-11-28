@@ -29,7 +29,5 @@ export function Admin() {
     )
   }
 
-  const to = whereAdministrationOpens(counted, entities)
-
-  return <Navigate to={to === undefined ? `/${locale}` : `/${locale}/${to}`} replace />
+  return <Navigate to={`/${locale}/${whereAdministrationOpens(counted, entities)}`} replace />
 }
