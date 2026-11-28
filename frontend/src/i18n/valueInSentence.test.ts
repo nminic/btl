@@ -359,6 +359,10 @@ describe('a sentence with a value put into it', () => {
          after a colon as the thing named, and the name is the member's own as written. */
       'admin.seasonsOf',
       'admin.sectionNav',
+      /* „Verifikacija, sada Rezultati", the name of the button of a section on a telephone (owner, 28.11.2026,
+         PDL P21, O5). Both values are names of the portal's own screens, each after a comma as the thing
+         named, in the nominative they are written in, so neither has a case to be wrong in. */
+      'admin.sectionNow',
       'admin.showing',
       /* „Pomeri gore: {name}" and „Pomeri dole: {name}", the arrows on a sponsor's row (PDL 24.11.2026). The name
          stands after a colon as the thing named, a company's own name, which is not declined. */

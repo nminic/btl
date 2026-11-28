@@ -132,6 +132,14 @@
   outline: none;
 }
 
+/* ADMINISTRATION TAKES THE WHOLE WIDTH OF THE WINDOW (owner, 28.11.2026, PDL P21, O2: „administracija na
+   desktopu koristi punu širinu”), with the same gutter of a rem at each side; the header stays in its
+   column. Asked of the frame administration is drawn in (`pages/admin/SectionNav.tsx`), which every
+   administrative screen has and no other screen does, so a screen cannot be widened by its own sheet. */
+.shell__main:has(.adminsection) {
+  max-width: none;
+}
+
 .shell__main {
   flex: 1;
   padding-block-start: var(--space-20);

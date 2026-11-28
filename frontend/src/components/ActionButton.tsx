@@ -87,6 +87,10 @@ type Says = {
 }
 
 /** What this component answers itself and so does not take from the screen. */
+/** Where the box stands against what it names: over it (or under, where there is no room
+ *  above), or beside it on the right. */
+export type TipSide = 'over' | 'beside'
+
 type Answered = 'children' | 'aria-label' | 'onFocus' | 'onBlur' | 'onPointerOver' | 'onPointerOut'
 
 /** How far from the edge of the window the box is held, as `forms/DatePicker.tsx`
@@ -163,8 +167,13 @@ function Face({ symbol, word }: { symbol: ActionSymbol; word: string }) {
  * box is always placed against something that is really there: the button the
  * pointer is over, or the one the keyboard is on. With nothing held, nothing is
  * drawn.
+ *
+ * Exported for the strip of icons beside administration (`pages/admin/SectionNav.tsx`), whose
+ * icons are named the same way (PDL P21, O10, 28.11.2026: „samo ikonice i oblačić sa imenom”).
+ * There the box stands `beside` the icon rather than `over` it, because the icons are a column
+ * one under the other and a box above one of them would cover the one above it.
  */
-function useTip(word: string): {
+export function useTip(word: string, side: TipSide = 'over'): {
   held: {
     onPointerOver: (coming: PointerEvent<HTMLElement>) => void
     onPointerOut: (going: PointerEvent<HTMLElement>) => void
@@ -299,6 +308,7 @@ function useTip(word: string): {
         <Tip
           anchor={anchor}
           word={word}
+          side={side}
           drawn={drawn}
           draw={setDrawn}
         />
@@ -319,11 +329,13 @@ function useTip(word: string): {
 function Tip({
   anchor,
   word,
+  side,
   drawn,
   draw,
 }: {
   anchor: HTMLElement
   word: string
+  side: TipSide
   drawn: HTMLElement | null
   draw: (box: HTMLElement | null) => void
 }) {
@@ -349,9 +361,13 @@ function Tip({
       const at = anchor.getBoundingClientRect()
       const its = box.getBoundingClientRect()
       const above = at.top - its.height >= EDGE
-      const wanted = above ? at.top - its.height : at.bottom
+      /* Beside: level with the middle of the icon, its left edge on the icon's right
+         edge, the gap between the two covered by the box's own padding so the pointer
+         crosses it without leaving (`.action-tip--beside`). */
+      const wanted = side === 'beside' ? at.top + (at.height - its.height) / 2 : above ? at.top - its.height : at.bottom
+      const wantedLeft = side === 'beside' ? at.right : at.left + (at.width - its.width) / 2
       const top = Math.max(EDGE, Math.min(wanted, down - its.height - EDGE))
-      const left = Math.max(EDGE, Math.min(at.left + (at.width - its.width) / 2, across - its.width - EDGE))
+      const left = Math.max(EDGE, Math.min(wantedLeft, across - its.width - EDGE))
 
       box.style.top = `${String(top)}px`
       box.style.left = `${String(left)}px`
@@ -365,13 +381,13 @@ function Tip({
       window.removeEventListener('scroll', place, true)
       window.removeEventListener('resize', place)
     }
-  }, [anchor, drawn, word])
+  }, [anchor, drawn, word, side])
 
   return createPortal(
     /* Hidden from the tree: the button's name already says these words, and said
        twice they would be said once too often. */
     <span
-      className="action-tip"
+      className={side === 'beside' ? 'action-tip action-tip--beside' : 'action-tip'}
       aria-hidden="true"
       ref={draw}
     >

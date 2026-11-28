@@ -1,13 +1,15 @@
 import { useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
-import { dataOr, failed } from '../../data/useResource'
+import type { AdminSymbol } from '../../app/adminSymbol'
+import { ADMIN_SYMBOL } from '../../app/adminSymbol'
+import { SYMBOL } from '../../app/actionSymbol'
+import { ActionSymbolIcon, AdminSymbolIcon, AlarmIcon } from '../../app/icons'
+import { useTip } from '../../components/ActionButton'
 import { formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
-import { useSession } from '../../session/useSession'
-import { usePermittedEntities, usePermittedQueues } from './mayOpen'
-import { usePendingForTheCount } from './pending'
-import { usePaymentsDueForTheCount } from '../../data/useResource'
-import { countFor, notMembersYetIn, QUEUE } from './queues'
+import { usePermittedEntities } from './mayOpen'
+import { QUEUE } from './queues'
+import { useQueueCounts } from './useQueueCounts'
 import './SectionNav.css'
 
 /* The two administrative sections are worked through rather than visited: the
@@ -16,9 +18,15 @@ import './SectionNav.css'
  * was the only place that said how much was left anywhere else (owner,
  * 30.07.2026).
  *
- * The section now stands beside the work, the same shape the rulebook uses for
- * its articles: a column that stays put on a wide screen and folds behind a
- * button on a telephone.
+ * The section stands beside the work. From 51.25em up it is a strip of icons,
+ * one per screen, with the name of each in a box beside it and the number
+ * waiting on each queue in a badge (owner, 28.11.2026, PDL P21, O10: „traka
+ * ikonica levo na desktopu (od 820 px): ne širi se; samo ikonice i oblačić sa
+ * imenom”). That changes the shape of the decision of 30.07.2026 („Entiteti i
+ * redovi verifikacije stoje u levoj navigaciji, uz svaki ekran svog odeljka”)
+ * and not its place. Below 51.25em the two sections are two buttons in one row,
+ * „Podaci” and „Verifikacija”, and the button of the section the screen in view
+ * belongs to says which screen that is (O5).
  *
  * It is applied by the route table and not by the screens (routeObjects.tsx),
  * for the same reason the guard is: the eighteenth administrative screen must
@@ -30,139 +38,123 @@ export type SectionItem = {
   /** The address below the language. */
   path: string
   label: string
+  /** Its drawing in the strip. */
+  symbol: AdminSymbol
   /** How many things are waiting behind it, where that is a question worth
    *  asking. The entities have no such number; the queues are made of it. */
   count?: number
+  /** A tool rather than a record or a queue, set apart from the queues by a line. */
+  tool?: boolean
 }
 
-function Section({
-  /** Stands over the list and names the button that opens it. */
-  title,
-  id,
-  items,
-  /** Said above the numbers when they cannot be trusted, and nothing where the
-   *  section has no numbers. */
-  alarm,
-}: {
-  title: string
-  /** Names the panel the button opens, and nothing else. The section itself has
-   *  no entry: it has no screen any more, only the work in it (owner,
-   *  30.07.2026). */
+type Drawn = {
   id: string
+  title: string
   items: SectionItem[]
-  alarm?: ReactNode
-}) {
+  alarm?: string
+}
+
+/** Above 99 the badge says „99+” and the name says the whole number. */
+const MOST_IN_A_BADGE = 99
+
+/**
+ * One entry: a link with its drawing, its name and, on a queue, its badge, and the
+ * box with its name beside it in the strip.
+ *
+ * The name is said in words or not at all. An aria-label replaces everything inside
+ * the element, so the digit is hidden and the name carries it: a bare "0" read out
+ * after a name is a number with no unit. The box says the same words as the name.
+ */
+function Entry({ entry }: { entry: SectionItem }) {
   const { locale, t } = useI18n()
-  const { pathname } = useLocation()
-  /* Which address the folded list was opened on, rather than whether it is
-     open. Going anywhere closes it, and without an effect that has to remember
-     to: leaving the section by the header menu or by the browser's back button
-     used to leave the panel standing over whatever came next, because following
-     an entry was the only thing that closed it. */
-  const [openAt, setOpenAt] = useState<string | null>(null)
-  const open = openAt === pathname
-  const panelId = `section-${id}`
+  const named =
+    entry.count === undefined ? entry.label : `${entry.label}, ${t('shell.waiting', { count: entry.count })}`
+  const { held, tip } = useTip(named, 'beside')
+
+  return (
+    <li className={entry.tool === true ? 'adminsection__item--tool' : undefined}>
+      <NavLink
+        /* `end` so an entry is marked only on its own screen. No entry is a prefix
+           of another today, and this is what keeps that from mattering. */
+        end
+        to={`/${locale}/${entry.path}`}
+        className="adminsection__link"
+        aria-label={entry.count === undefined ? undefined : named}
+        {...held}
+      >
+        <AdminSymbolIcon of={entry.symbol} className="adminsection__symbol" />
+        <span className="adminsection__name">{entry.label}</span>
+        {entry.count !== undefined && (
+          /* Shown at nought as well, unlike the counter in the header (owner,
+             29.08.2026: „Neka ostane vidljiva i neka piše 0."). There it is a
+             counter and nothing is what nought looks like; here it is the answer
+             to "is there anything left", and the moderator is watching it come
+             down as they work. */
+          <span
+            aria-hidden="true"
+            className={
+              entry.count > 0 ? 'adminsection__count adminsection__count--waiting' : 'adminsection__count'
+            }
+          >
+            {entry.count > MOST_IN_A_BADGE
+              ? `${formatNumber(MOST_IN_A_BADGE, locale)}+`
+              : formatNumber(entry.count, locale)}
+          </span>
+        )}
+      </NavLink>
+      {tip}
+    </li>
+  )
+}
+
+/**
+ * The warning that the numbers cannot be trusted, above the numbers it is about.
+ *
+ * **Outside** the folded panel, because an alert that is `display: none` when it is
+ * drawn is not announced, and unfolding the list later does not announce it either.
+ *
+ * **Above** the list, because the strip is one column that scrolls inside itself and
+ * this sector is the second of the two: under the list it fell off the bottom of a
+ * short window (measured 673px of viewport, `alarmBottomAt=673` of a column of 641).
+ *
+ * In the strip the sentence has no room, so there it is a ring with a mark of
+ * exclamation, and the sentence is in the same box the icons have, on the pointer
+ * and on the keyboard. That shape is MY derivation and not the owner's: the drafts
+ * of 28.11.2026 do not draw the warning at all. The sentence stays in the element,
+ * so it is announced as it always was.
+ */
+function Alarm({ words }: { words: string }) {
+  const { held, tip } = useTip(words, 'beside')
+
+  return (
+    <>
+      {/* Reachable by the keyboard, because in the strip its words are only in the box. */}
+      <p className="adminsection__alarm" role="alert" tabIndex={0} {...held}>
+        <AlarmIcon className="adminsection__alarmsign" />
+        <span className="adminsection__alarmwords">{words}</span>
+      </p>
+      {tip}
+    </>
+  )
+}
+
+/** The panel of one section: on a telephone behind its button, in the strip always shown. */
+function Section({ section, open }: { section: Drawn; open: boolean }) {
+  const { t } = useI18n()
 
   return (
     /* The landmark is named apart from the entry that leads to the section, so
        somebody moving landmark by landmark does not hear the same word three
        times over. */
-    <nav aria-label={t('admin.sectionNav', { name: title })}>
-      {/* On a telephone the list would push the work off the first screen, so
-          there it sits behind a button. From 51.25em up the button goes away and
-          the list stands beside the work and follows it down. */}
-      <button
-        type="button"
-        className="adminsection__toggle"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpenAt(open ? null : pathname)}
-      >
-        {title}
-      </button>
-
-      {/* And the same word where the button is not drawn. From 51.25em up the
-          button goes away, and until this the two sectors were two runs of links
-          one under the other with nothing saying which was which and nothing
-          between them. Said once either way: the button carries it below that
-          width, this above it.
-
-          Not a heading. The landmark around it already carries the same word
-          (aria-label above), and this stands before the screen's own h1, which
-          is inside the work beside it: a heading here would put the sector above
-          the page it belongs to and level with the sections of that page. */}
-      <p className="adminsection__title">{title}</p>
-
-      {/* Above the list rather than under it, and outside the panel either way.
-
-          **Outside**, because the panel is folded on a telephone: an alert that
-          is `display: none` when it is drawn is not announced, and unfolding the
-          list later does not announce it either, because nothing new is
-          inserted. The one warning that the numbers cannot be trusted was
-          therefore both invisible and silent on the screen where the list is
-          folded.
-
-          **Above**, because the sectors are one column that scrolls inside
-          itself from 51.25em up (`max-height: calc(100svh - 2rem)`,
-          SectionNav.css), and this sector is the second of the two. Under the
-          list, the alarm was the last thing in the taller half of that column
-          and fell off the bottom of it: measured in Chrome over the built
-          stylesheet and the markup this component draws, at a viewport of 673
-          CSS pixels, which is what a 1366x768 laptop leaves under the browser's
-          own chrome, `visibleColumn=641 contentColumn=673 alarmBottomAt=673`,
-          so the alarm was out of view while all six queues read nought. The
-          same measurement above the list reads `alarmTopAt=306
-          alarmBottomAt=383`, inside the 641 that is on the screen.
-
-          The order of the sectors is not what to move (owner, 29.08.2026): the
-          records stand first. What moves is the alarm, to the top of the sector
-          whose numbers it is about, where it is also read before them rather
-          than after. */}
-      {alarm}
-
+    <nav aria-label={t('admin.sectionNav', { name: section.title })} className="adminsection__sector">
+      {section.alarm !== undefined && <Alarm words={section.alarm} />}
       <div
-        id={panelId}
+        id={`section-${section.id}`}
         className={open ? 'adminsection__panel adminsection__panel--open' : 'adminsection__panel'}
       >
         <ul className="adminsection__list">
-          {items.map((entry) => (
-            <li key={entry.path}>
-              <NavLink
-                /* `end` so an entry is marked only on its own screen. No entry
-                   is a prefix of another today, and this is what keeps that from
-                   mattering. */
-                end
-                to={`/${locale}/${entry.path}`}
-                className="adminsection__link"
-                /* The number is said in words or not at all. An aria-label
-                   replaces everything inside the element, so the digit is
-                   hidden and the name carries it: a bare "0" read out after a
-                   name is a number with no unit. */
-                aria-label={
-                  entry.count === undefined
-                    ? undefined
-                    : `${entry.label}, ${t('shell.waiting', { count: entry.count })}`
-                }
-              >
-                <span className="adminsection__name">{entry.label}</span>
-                {entry.count !== undefined && (
-                  /* Shown at nought as well, unlike the counter in the header.
-                     There it is a counter and nothing is what nought looks like;
-                     here it is the answer to "is there anything left", and the
-                     moderator is watching it come down as they work. */
-                  <span
-                    aria-hidden="true"
-                    className={
-                      entry.count > 0
-                        ? 'adminsection__count adminsection__count--waiting'
-                        : 'adminsection__count'
-                    }
-                  >
-                    {formatNumber(entry.count, locale)}
-                  </span>
-                )}
-              </NavLink>
-            </li>
+          {section.items.map((entry) => (
+            <Entry key={entry.path} entry={entry} />
           ))}
         </ul>
       </div>
@@ -171,198 +163,164 @@ function Section({
 }
 
 /**
+ * The button that opens one section on a telephone.
+ *
+ * It says the section, or, where the screen in view belongs to it, that screen
+ * (owner, 28.11.2026, O5: „tekući ekran piše u svom dugmetu”), and its name says
+ * both: „Verifikacija, sada Rezultati”. The words it shows are in its name, so
+ * somebody who speaks to the page says what they see (WCAG 2.2 SC 2.5.3).
+ */
+function Toggle({
+  section,
+  here,
+  open,
+  flip,
+}: {
+  section: Drawn
+  here: SectionItem | undefined
+  open: boolean
+  flip: () => void
+}) {
+  const { t } = useI18n()
+
+  return (
+    <button
+      type="button"
+      className="adminsection__toggle"
+      aria-expanded={open}
+      aria-controls={`section-${section.id}`}
+      aria-label={here === undefined ? undefined : t('admin.sectionNow', { section: section.title, screen: here.label })}
+      onClick={flip}
+    >
+      <span className="adminsection__togglewords">{here === undefined ? section.title : here.label}</span>
+      <ActionSymbolIcon of={SYMBOL.down} className="adminsection__chevron" />
+    </button>
+  )
+}
+
+/**
  * The frame the whole of administration is drawn in: the navigation of two
  * sectors on the left, and whatever screen is open beside it (owner,
  * 06.08.2026).
  *
- * It draws nothing of its own, because the landing page has nothing of its own:
- * what used to stand on it is either in the navigation or on the screen the
- * navigation opens.
+ * It draws nothing of its own, because the landing page has nothing of its own.
  */
 export function AdminSections({ children }: { children: ReactNode }) {
+  const { locale } = useI18n()
+  const { pathname } = useLocation()
+  const sections = useDrawnSections()
+  /* Which address each folded list was opened on, rather than whether it is open.
+     Going anywhere closes it, and without an effect that has to remember to:
+     leaving the section by the header menu or by the browser's back button used to
+     leave the panel standing over whatever came next. Each section for itself
+     (owner, 06.08.2026: „Na telefonu su oba odeljka sklopljena i otvaraju se
+     pritiskom, svaki za sebe"). */
+  const [openAt, setOpenAt] = useState<Record<string, string>>({})
+  const below = pathname.slice(`/${locale}/`.length)
+
   return (
     <div className="adminsection">
       <div className="adminsection__sectors">
-        {/* Records first, verification under them (owner, 29.08.2026: „Na strani
-            administracije prvo treba da idu Podaci (jer su sve stavke uvek tu),
-            pa tek onda boks sa verifikacijom"). The records are the half that is
-            always all there: every entity this person may open is listed
-            whatever the day holds, and nothing in it is ever worked off. The
-            queues are the half being worked through, so they stand under the
-            fixed one rather than above it. Until 29.08.2026 they were the other
-            way round.
-
-            A sector nobody may open is still not drawn at all. A moderator is
-            not to be aware that there are actions nobody gave him (owner,
-            30.07.2026): naming a sector to somebody who holds nothing in it is
-            telling him about a room he may not enter, and the button opened an
-            empty list, which is a control that answers nothing. */}
-        <RecordsSector />
-        <QueuesSector />
+        {/* The two buttons in one row (O5), before both panels, so a panel opens
+            under the row and not between the two buttons. */}
+        <div className="adminsection__toggles">
+          {sections.map((section) => (
+            <Toggle
+              key={section.id}
+              section={section}
+              here={section.items.find((entry) => entry.path === below)}
+              open={openAt[section.id] === pathname}
+              flip={() => {
+                setOpenAt((was) => ({ ...was, [section.id]: was[section.id] === pathname ? '' : pathname }))
+              }}
+            />
+          ))}
+        </div>
+        {sections.map((section) => (
+          <Section key={section.id} section={section} open={openAt[section.id] === pathname} />
+        ))}
       </div>
 
       {/* Keyed by the address, so moving from one screen to the next builds it
           again instead of handing the next one whatever the last one was in the
           middle of. React Router does not key what it renders, and these screens
-          are now the same element type in the same place in the tree: without
-          this, opening the box for a reason on one queue and leaving without
-          cancelling reopened it on the queue arrived at next, and took the focus
-          with it. */}
-      <div className="adminsection__body" key={usePathname()}>
+          are the same element type in the same place in the tree: without this,
+          opening the box for a reason on one queue and leaving without cancelling
+          reopened it on the queue arrived at next, and took the focus with it. */}
+      <div className="adminsection__body" key={pathname}>
         {children}
       </div>
     </div>
   )
 }
 
-/** The address in view, which is what keys the work beside the navigation. */
-function usePathname(): string {
-  return useLocation().pathname
-}
-
 /**
- * The queues this moderator may work in, each with what is waiting in it.
+ * The sections this person may open, records first and verification under them
+ * (owner, 29.08.2026: „Na strani administracije prvo treba da idu Podaci (jer su
+ * sve stavke uvek tu), pa tek onda boks sa verifikacijom").
  *
- * Only the ones he may open (owner, 30.07.2026). A moderator is not to be aware
- * that there are actions nobody gave him: naming five queues to somebody who
- * may work in one is telling him about four doors, and every one of them is an
- * invitation to ask what is behind it. The superadmin sees all five, because he
- * may open all five.
+ * A sector nobody may open is not drawn at all, and neither is its button. A
+ * moderator is not to be aware that there are actions nobody gave him (owner,
+ * 30.07.2026): naming a sector to somebody who holds nothing in it is telling him
+ * about a room he may not enter.
  *
- * Counted through countFor, one queue at a time (queues.ts). A decision taken
- * on the right is a decision written into the session, and the number beside the
- * queue on the left comes down with it.
+ * Every entry comes from the two lists the router's doors are built from
+ * (`ENTITY_FORMS`, `QUEUES`, through `mayOpen.ts`), so the strip cannot name a
+ * screen the router does not serve, and `adminStrip.test.tsx` holds the other
+ * direction against the route table.
  */
-function QueuesSector() {
-  const { t } = useI18n()
-  const { decisions } = useSession()
-  const items = usePendingForTheCount()
-  /* The Uplate tab is counted off the derived list and not off the file, because nothing
-     writes that queue any more (`queues.ts`, `notMembersYet`). Asked here beside the file so
-     the number beside a queue, the number on the screen and the number beside Verification
-     stay one number. */
-  const due = usePaymentsDueForTheCount()
-  const queues = usePermittedQueues()
-
-  if (queues.length === 0) {
-    return null
-  }
-
-  /* Read for what it is worth rather than waited for, exactly as the header
-     reads it: a section that waited for the file would hold up the screen behind
-     it, which is the work itself. */
-  const waiting = {
-    /* Read for what it is worth, like the file beside it: a derived list still on its way
-       counts as nought, which is the same reading every other queue gets while it waits and
-       is what keeps this section from holding up the work behind it. */
-    notMembersYet: notMembersYetIn(dataOr(due, null)),
-    items: dataOr(items, []),
-    decisions,
-  }
-
-  return (
-    <Section
-      title={t('verification.title')}
-      id="verifikacija"
-      /* Every queue this person may work in, whether anything is waiting in it
-         or not (owner, 29.08.2026: „Neka ipak ne nestaju stavke iz Verifikacije
-         kad se odobre. Neka ostane vidljiva i neka piše 0.").
-
-         It used to work the other way. A queue holding nothing was left out of
-         the list until something turned up in it, on the ground that a name
-         leading to "nothing is waiting" is a step taken for nothing (owner,
-         06.08.2026). Three exceptions hung off that rule and all three go with
-         it: whether the file had arrived, so that one still on its way did not
-         empty the whole column; the address in view, so that the last decision
-         on a queue did not take the entry out from under whoever had just made
-         it; and a fall back to the whole list where every queue was empty, so
-         that a moderator with no work this morning was not handed a section with
-         no way out of it. None of the three has anything left to guard.
-
-         What the owner is answering is what the hiding did while somebody
-         worked: the column changed length under them, so an approval was
-         followed by the list moving. The nought says "nothing left here" where
-         the moderator is already looking, and it says it without moving
-         anything. Nothing is filtered here now, which is the shape the records
-         beside it always had (RecordsSector). */
-      items={[
-        ...queues.map((queue) => ({
-          path: queue.path,
-          label: t(queue.labelKey),
-          /* Counted for this queue rather than looked up in a record of counts.
-             The lookup answered `number | undefined`, and the prop takes an
-             optional number, so a queue missing from the record drew no counter at
-             all, which is the one thing the note below says must not happen. */
-          count: countFor(waiting, queue),
-        })),
-        /* AND THE MODERATOR'S OWN SCREEN, „Unos rezultata za događaj” (PDL P9, the item approved
-           19.10.2026), under the queue whose right opens it and with no number, since nothing waits
-           behind it. */
-        ...(queues.includes(QUEUE.results)
-          ? [{ path: 'administracija/unos-rezultata', label: t('leagueResults.menu') }]
-          : []),
-      ]}
-      /* With the numbers, because that is where the numbers are now. A file that
-         failed counts every queue it feeds as nought, and five quiet noughts read
-         as an afternoon's work already done. This used to be said on the hub,
-         which was the only screen the numbers were on; the hub draws nothing of
-         its own now (owner, 06.08.2026), so the numbers stand in the navigation,
-         on every screen, and an alarm on one of them is an alarm nobody sees.
-
-         **It answers a file that failed, and only that.** `failed` is one of
-         three states, and while the file is still on its way the third is the
-         one holding: `dataOr(items, [])` counts every queue it feeds as nought
-         and this raises nothing, so the column reads five noughts with not a word
-         beside them. Measured on this branch, with the file left unanswered: five
-         rows at „0 na čekanju" and no alert in this sector at all. That is not
-         new and it is not what 29.08.2026 changed, but the sentence that used to
-         be here said the alarm covered it, and it does not.
-
-         What 29.08.2026 did change is what a nought means. Until then a queue
-         holding nothing was left out of the list, so a column full of noughts was
-         itself the odd sight; now a nought is the ordinary reading, and nothing
-         about the column says whether it was counted or merely never filled in.
-         The alarm says it for the one case it knows about. The gap above is the
-         other case, and it is written down here rather than guessed at again. */
-      alarm={
-        failed(items) ? (
-          <p className="adminsection__alarm" role="alert">
-            {t('verification.shortCount')}
-          </p>
-        ) : undefined
-      }
-    />
-  )
-}
-
-/**
- * The records this person may open: all seven for the superadmin, and for a
- * moderator only those he has been given.
- *
- * Moderators are the entity no moderator ever sees, and not because a tick is
- * missing: assigning rights is the single thing the superadmin cannot hand over
- * (PDL P21). The other six come and go with the boxes in the matrix.
- *
- * No numbers. How many members there are is not a thing waiting to be dealt
- * with, and a count beside every entity would mean loading all seven files to
- * draw a navigation.
- */
-function RecordsSector() {
+function useDrawnSections(): Drawn[] {
   const { t } = useI18n()
   const entities = usePermittedEntities()
+  const { counted, failed } = useQueueCounts()
+  const drawn: Drawn[] = []
 
-  if (entities.length === 0) {
-    return null
+  if (entities.length > 0) {
+    drawn.push({
+      id: 'entiteti',
+      title: t('entities.title'),
+      /* No numbers. How many members there are is not a thing waiting to be dealt
+         with, and a count beside every entity would mean loading all of their files
+         to draw a navigation (owner, 30.07.2026). */
+      items: entities.map((entity) => ({ path: entity.path, label: t(entity.labelKey), symbol: entity.symbol })),
+    })
   }
 
-  return (
-    <Section
-      title={t('entities.title')}
-      id="entiteti"
-      items={entities.map((entity) => ({
-        path: entity.path,
-        label: t(entity.labelKey),
-      }))}
-    />
-  )
+  if (counted.length > 0) {
+    drawn.push({
+      id: 'verifikacija',
+      title: t('verification.title'),
+      /* Every queue this person may work in, whether anything is waiting in it or
+         not (owner, 29.08.2026: „Neka ipak ne nestaju stavke iz Verifikacije kad se
+         odobre. Neka ostane vidljiva i neka piše 0."). */
+      items: [
+        ...counted.map(({ queue, count }) => ({
+          path: queue.path,
+          label: t(queue.labelKey),
+          symbol: queue.symbol,
+          count,
+        })),
+        /* AND THE MODERATOR'S OWN SCREEN, „Unos rezultata za događaj” (PDL P9, the
+           item approved 19.10.2026), under the queue whose right opens it, with no
+           number since nothing waits behind it, and set apart by a line because it
+           is a tool and not a queue. */
+        ...(counted.some(({ queue }) => queue === QUEUE.results)
+          ? [
+              {
+                path: 'administracija/unos-rezultata',
+                label: t('leagueResults.menu'),
+                symbol: ADMIN_SYMBOL.clipboard,
+                tool: true,
+              },
+            ]
+          : []),
+      ],
+      /* It answers a file that failed, and only that. While the file is still on
+         its way every queue it feeds reads nought and nothing is raised; that gap is
+         known and written down rather than guessed at again. */
+      alarm: failed ? t('verification.shortCount') : undefined,
+    })
+  }
+
+  return drawn
 }

@@ -5,6 +5,7 @@
  * (`components/markdownEditor/MarkdownEditor.tsx`, `components/ActionButton.tsx`). */
 
 import type { ActionSymbol } from './actionSymbol'
+import type { AdminSymbol } from './adminSymbol'
 import type { NavSymbol } from './navSymbol'
 
 type IconProps = { className?: string }
@@ -13,7 +14,7 @@ function Stroke({
   className,
   symbol,
   children,
-}: IconProps & { symbol?: ActionSymbol | NavSymbol; children: React.ReactNode }) {
+}: IconProps & { symbol?: ActionSymbol | NavSymbol | AdminSymbol; children: React.ReactNode }) {
   return (
     <svg
       className={className}
@@ -246,6 +247,111 @@ export function DataIcon({ className }: IconProps) {
     <Stroke className={className}>
       <rect x="3" y="4" width="18" height="16" rx="2.5" />
       <path d="M7 9h10M7 13h10M7 17h6" />
+    </Stroke>
+  )
+}
+
+/** What each symbol of the strip beside administration is drawn with (`app/adminSymbol.ts`), as approved in
+ *  `predlozi/admin/nacrti/ikonice.html` (owner, 28.11.2026), on the same grid of 24. */
+const ADMIN_DRAWN: Record<AdminSymbol, React.ReactNode> = {
+  memberCard: (
+    <>
+      <rect x="2.5" y="5" width="19" height="14" rx="2" />
+      <circle cx="8.5" cy="10.5" r="2.5" />
+      <path d="M5 16.5a3.5 3.5 0 0 1 7 0" />
+      <path d="M14.5 10h4M14.5 14h4" />
+    </>
+  ),
+  eventFlag: (
+    <>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+      <path d="M3.5 10h17M8 3v4M16 3v4" />
+      <path d="M10 18.5v-6h5.5l-1.5 1.5 1.5 1.5h-5.5" />
+    </>
+  ),
+  vest: <path d="M9 3.5c.4 1.8 1.5 2.8 3 2.8s2.6-1 3-2.8l3.5 1.5v3l1.5 1.5v11h-16v-11l1.5-1.5v-3z" />,
+  medal: (
+    <>
+      <path d="M7 3l3.2 7M17 3l-3.2 7" />
+      <circle cx="12" cy="15" r="5.5" />
+      <path d="M12 12.8v4.4" />
+    </>
+  ),
+  diamond: (
+    <>
+      <path d="M6 4.5h12l3 5-9 10-9-10z" />
+      <path d="M3 9.5h18M10 4.5l2 15 2-15" />
+    </>
+  ),
+  page: (
+    <>
+      <path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z" />
+      <path d="M14 3.5v5h5M8.5 13h7M8.5 16.5h5" />
+    </>
+  ),
+  key: (
+    <>
+      <circle cx="8" cy="15" r="4" />
+      <path d="M11 12l8.5-8.5M16.5 6.5l2.5 2.5M14 9l2 2" />
+    </>
+  ),
+  priceTag: (
+    <>
+      <path d="M3.5 12.5v-8a1 1 0 0 1 1-1h8l8 8-9 9z" />
+      <circle cx="8" cy="8" r="1.5" />
+    </>
+  ),
+  stopwatch: (
+    <>
+      <circle cx="12" cy="13.5" r="7" />
+      <path d="M12 13.5V10M10 2.5h4M18.5 6l1.5-1.5" />
+    </>
+  ),
+  wallet: (
+    <>
+      <path d="M16.5 7.5V4.5a1 1 0 0 0-1.3-1L5 6.5" />
+      <rect x="3.5" y="7.5" width="17" height="13" rx="2" />
+      <path d="M16.5 14h.01" />
+    </>
+  ),
+  vestSpark: (
+    <>
+      <path d="M8 4.5c.4 1.7 1.4 2.6 2.8 2.6s2.4-.9 2.8-2.6l3.2 1.4v2.8l1.4 1.4v10.4h-14.8v-10.4l1.4-1.4v-2.8z" />
+      <path d="M20 1.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" />
+    </>
+  ),
+  picture: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <circle cx="9" cy="10" r="1.8" />
+      <path d="M20.5 16l-5-5-8.5 8.5" />
+    </>
+  ),
+  speech: <path d="M20.5 15a2 2 0 0 1-2 2H8l-4.5 3.5V6a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z" />,
+  clipboard: (
+    <>
+      <rect x="5" y="4.5" width="14" height="16" rx="2" />
+      <path d="M9 3h6v3H9zM8.5 11h7M8.5 15h4" />
+    </>
+  ),
+}
+
+/** One of the symbols of the strip beside administration, drawn. */
+export function AdminSymbolIcon({ of, className }: IconProps & { of: AdminSymbol }) {
+  return (
+    <Stroke className={className} symbol={of}>
+      {ADMIN_DRAWN[of]}
+    </Stroke>
+  )
+}
+
+/** A ring with a mark of exclamation in it: the numbers beside the queues are short, where the strip has
+ *  no room for the sentence that says so (`pages/admin/SectionNav.tsx`). */
+export function AlarmIcon({ className }: IconProps) {
+  return (
+    <Stroke className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7.5v5.5M12 16.5h.01" />
     </Stroke>
   )
 }

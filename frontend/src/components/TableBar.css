@@ -1,0 +1,23 @@
+/* The bar over a table of administration, one row of 36px or so where it fits (`TableBar.tsx`). */
+.tablebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  margin: 0 0 var(--space-8);
+}
+
+/* The count and the button keep to the end of the row, together, also when the controls wrap. */
+.tablebar__end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin-inline-start: auto;
+}
+
+.tablebar__count {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}

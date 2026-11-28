@@ -36,8 +36,8 @@
 
 .action.action {
   position: relative;
-  inline-size: 2rem;
-  block-size: 2rem;
+  inline-size: var(--row-control);
+  block-size: var(--row-control);
   padding: 0;
   line-height: 1;
   vertical-align: middle;
@@ -105,6 +105,21 @@
   inline-size: max-content;
   padding-block: var(--space-4);
   pointer-events: none;
+}
+
+/* Beside what it names, for the strip of icons beside administration (`useTip`, `beside`): the
+   gap to the icon is the box's own, on its left, so the pointer crosses it without leaving. */
+.action-tip--beside {
+  padding-block: 0;
+  padding-inline-start: var(--space-8);
+}
+
+/* Only beside the strip, which is drawn from 51.25em up. Below it the same links are a list that says its
+   words, and a box saying them again would stand over the list. */
+@media (max-width: 51.24875em) {
+  .action-tip--beside {
+    display: none;
+  }
 }
 
 /* Small print, as the hint of a field is (forms/FieldHint.css), on the surface the
