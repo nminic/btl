@@ -19,7 +19,8 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  * <p><b>Why this exists.</b> V118 only edits text, and every other case in this suite starts from a database V118 has just
  * finished editing, so by the time a case can look the text is the new text whether the migration did its work or was never
  * there. What these cases ask is what no other can: given the text that stood immediately BEFORE V118, does V118 give the text the
- * portal serves, change nothing else, and REFUSE every text it was not written for, itself included? The refusal is the point:
+ * portal serves, change nothing outside its own list of edits (a change to a text it does not name is held by the chain over V71,
+ * not here), and REFUSE every text it was not written for, itself included? The refusal is the point:
  * the pages are not editable through any screen, but a database whose Article 33 or 35 is not the text V118 was written against
  * must stop the migration, not skip the edit and leave the rulebook saying that a link or a picture is the only proof.
  *
