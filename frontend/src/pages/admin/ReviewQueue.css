@@ -1,0 +1,324 @@
+/*
+ * THE QUEUE OF RESULTS (owner, 28.11.2026: „Odobravam ekrane", the draft `02-rezultati`, and O3, O6, O11, O13 of
+ * the plan of administration). One table in the page at every width, drawn in two shapes:
+ *
+ * - FROM 1000px, ONE ROW OF ABOUT 40px. The name of the member is never cut (O6: „ime se ne skraćuje"), so its
+ *   column is as wide as the longest name; the race takes whatever is left and the dots take its end first.
+ * - BELOW IT, A ROW THAT FOLDS (O3: „radnje ostaju vidljive u redu, red oko 96 px"): the name, a line of the
+ *   time, the distance, the day and the race, a line of the climb, the fall and the day it was sent, the
+ *   picture of the proof where there is one, and the buttons beside the words where they fit and under them
+ *   where they do not. The arrow opens the race with its address, the member's words and the town, and the
+ *   number.
+ *
+ * In pixels at 1000, the width the closed list already has, for the reason `AdminMembers.css` gives the same
+ * width: what it decides is which shape the table takes, and in em it would fold a 1280 screen at 200% text
+ * into the telephone's shape (`styles/scale.test.ts`). Every rule is under `.review-table` or a class of its
+ * own, so no other table of the portal changes (ADL A7), and every rule about a cell names three classes, one
+ * more than `.table.table--compact td`, so it wins in any order the sheets are read in.
+ */
+
+/* ----------------------------------------------------------------------- a telephone, and up to 1000px */
+
+/* The table, its body and its rows as boxes, so a row can wrap its buttons under its words. The roles of a table
+   stay: a browser keeps them for a table whatever its display (measured in Chrome, `geometry/resultsQueue`). */
+.table.table--compact.review-table,
+.review-table tbody {
+  display: block;
+}
+
+/* The heads name the columns, which a telephone does not draw: put out of sight and not taken away, with the
+   declarations `.visually-hidden` itself carries (index.css), so a reader still has them. */
+.review-table thead {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.table.table--compact.review-table tbody tr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6) var(--space-8);
+  padding-block: var(--space-6);
+  border-block-end: 1px solid var(--border);
+}
+
+.table.table--compact.review-table td {
+  display: none;
+  padding: 0;
+  border: 0;
+  text-align: start;
+}
+
+/* The words of the row: never narrower than its longest word, so a name that does not fit beside the buttons
+   sends the buttons under it rather than breaking (PDL, 20.10.2026: „Imena i nazivi trka se nikad ne lome usred
+   reči"). */
+.table.table--compact.review-table td.review-table__member {
+  display: block;
+  flex: 1 1 11rem;
+  min-inline-size: min-content;
+}
+
+.review-table .review__who {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* The number is under the arrow on a telephone, as the approved draft has it. */
+.review-table .review__member .table__member-number {
+  display: none;
+}
+
+.review-table__row--open .review__member .table__member-number {
+  display: block;
+}
+
+/* The two lines under the name. They never set how wide the row is (`contain`), and the first one cuts the race
+   at its end, which is why the race is last. */
+.review-table__line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  contain: inline-size;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.review-table__time {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* The picture of the proof is on the screen at every width and never behind the arrow (ReviewQueue.tsx says why),
+   so its cell is a line of its own where the run has one. The rest of the cell, the race, opens with the arrow. */
+.table.table--compact.review-table td.review-table__race--proof,
+.table.table--compact.review-table .review-table__row--open td.review-table__race {
+  display: block;
+  flex: 1 1 100%;
+}
+
+.review-table__trk {
+  display: none;
+}
+
+.review-table__row--open .review-table__trk {
+  display: block;
+  font-size: 0.88rem;
+}
+
+/* Opened, each part of the race on a line of its own, and long words of the member's wrap. */
+.review-table__row--open .review-table__name,
+.review-table__row--open .review-table__rest > * {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+/* The buttons: beside the words where they fit, under them where they do not, at the end of the row. */
+.table.table--compact.review-table td.review-table__act {
+  display: block;
+  margin-inline-start: auto;
+}
+
+.review-table .review__decide {
+  justify-content: flex-end;
+}
+
+/* 40px on a telephone (plan of administration: „Na telefonu 40 px"), out of the token of a row and a step of
+   the scale, so the two stay one number. */
+.review-table .review__decide .action.action {
+  inline-size: calc(var(--row-control) + var(--space-8));
+  block-size: calc(var(--row-control) + var(--space-8));
+}
+
+/* The row in focus, for the keys: the ring inside the row, so it is not cut by the box of the table. */
+.review-table tbody tr:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* ----------------------------------------------------------------------- 1000px and up: one row of 40px */
+
+@media (min-width: 1000px) {
+  .table.table--compact.review-table {
+    display: table;
+  }
+
+  .review-table thead {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    clip-path: none;
+    display: table-header-group;
+  }
+
+  .review-table tbody {
+    display: table-row-group;
+  }
+
+  .table.table--compact.review-table tbody tr {
+    display: table-row;
+    padding: 0;
+    border: 0;
+  }
+
+  /* Ten pixels above and below a line of words, four around a button of two rem: the words and the buttons share
+     one centre, and the row is about 40px. Every cell on one line. */
+  .table.table--compact.review-table td,
+  .table.table--compact.review-table td.review-table__member,
+  .table.table--compact.review-table td.review-table__race {
+    display: table-cell;
+    padding: var(--space-10) var(--space-8);
+    border-block-end: 1px solid var(--border);
+    white-space: nowrap;
+    text-align: end;
+  }
+
+  .table.table--compact.review-table td.review-table__act {
+    display: table-cell;
+    padding: var(--space-4) var(--space-8);
+  }
+
+  .table.table--compact.review-table td.review-table__day,
+  .table.table--compact.review-table td.review-table__member,
+  .table.table--compact.review-table td.review-table__race {
+    text-align: start;
+  }
+
+  /* The race takes what the other columns leave: as wide as the table lets it and never wider, which is what
+     lets its line be cut instead of the table growing. */
+  .table.table--compact.review-table td.review-table__race {
+    inline-size: 100%;
+    max-inline-size: 0;
+  }
+
+  .review-table .review__who {
+    font-size: inherit;
+    font-weight: 600;
+  }
+
+  .review-table .review__member .table__member-number {
+    display: inline;
+  }
+
+  .review-table__line,
+  .review-table__toggle.action.action {
+    display: none;
+  }
+
+  /* The name of the race keeps its width while it fits, and what follows it is cut first. */
+  .review-table__trk {
+    display: flex;
+    min-inline-size: 0;
+  }
+
+  .review-table__name {
+    flex: 0 0 auto;
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .review-table__rest {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Every part on the one line, and a quiet dot before each, which is drawn and not read. */
+  .review-table__trk .review__new,
+  .review-table__trk .outside-host,
+  .review-table__trk .review__said,
+  .review-table__trk .review__town {
+    display: inline;
+  }
+
+  .review-table__trk .review__new {
+    margin-inline: 0 var(--space-6);
+  }
+
+  .review-table__name .outside-host {
+    margin-inline: var(--space-6) 0;
+  }
+
+  .review-table__rest > *::before {
+    content: '·' / '';
+    margin-inline: var(--space-6);
+    color: var(--text-muted);
+  }
+
+  .review-table .review__decide {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+  }
+
+  .review-table .review__decide .action.action {
+    inline-size: var(--row-control);
+    block-size: var(--row-control);
+  }
+}
+
+/* ----------------------------------------------------------------------- the keys */
+
+/* The line of keys under the list, where there is a keyboard to press them: from the width where the strip of
+   icons stands beside the page (SectionNav.css). */
+.review-keys {
+  display: none;
+  margin: var(--space-8) 0 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+@media (min-width: 51.25em) {
+  .review-keys {
+    display: block;
+  }
+}
+
+.review-keys kbd,
+.review-keys__list kbd {
+  font-family: inherit;
+  font-size: 0.7rem;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-4);
+  color: var(--text);
+  background: var(--surface);
+}
+
+.review-keys__all {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.review-keys__list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-6) var(--space-14);
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.review-keys__list dt {
+  white-space: nowrap;
+}
+
+.review-keys__list dd {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.review-keys__note {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}

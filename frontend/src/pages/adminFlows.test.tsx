@@ -1312,7 +1312,7 @@ describe('an empty queue', () => {
     renderAt('/sr/administracija/verifikacija/rezultati', 'moderator')
 
     // Nothing is waiting, so the queue says so and offers no decisions.
-    expect(await screen.findByText('Nema nijednog rezultata na čekanju.')).toBeVisible()
+    expect(await screen.findByText('Ništa ne čeka.')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Odobri' })).not.toBeInTheDocument()
   })
 })

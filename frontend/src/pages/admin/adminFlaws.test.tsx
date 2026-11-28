@@ -8,7 +8,7 @@ import { at, must } from '../../test/at'
 import { moderatorWith, renderAt } from '../../test/render'
 import { serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
-import { everyRule } from '../../test/stylesheet'
+import { everyRule, rulesInMedia } from '../../test/stylesheet'
 import { QUEUE } from './queues'
 
 /**
@@ -183,7 +183,10 @@ describe('the entry of results of the moderator', () => {
 })
 
 describe('the member of a run in the queue of results', () => {
-  const css = read('pages/admin/Verification.css')
+  /* The sheet of the queue's own table since its screen was built after the approved draft (29.11.2026):
+     the name and the number on one line at the width of a desktop, and the number under the arrow on a
+     telephone. */
+  const css = read('pages/admin/ReviewQueue.css')
 
   const A_RUN = {
     queue: 'results' as const,
@@ -216,18 +219,29 @@ describe('the member of a run in the queue of results', () => {
     { ...A_RUN, id: 803, memberNumber: '000703', who: '', subject: 'Brdska trka' },
   ]
 
-  it('is a name over a number, each in a block of its own, by two rules written for this column', () => {
-    const rules = everyRule(css, 'Verification.css').filter((rule) => subjectsOf(rule.selectorText).includes('.review__who'))
+  it('is a name and a number on one line at the width of a desktop, and the name is never cut', () => {
+    const wide = rulesInMedia(css, '(min-width: 1000px)', 'ReviewQueue.css')
+    const number = wide.filter((rule) => rule.selectorText === '.review-table .review__member .table__member-number')
 
-    expect(rules.length).toBe(1)
+    expect(number.map((one) => one.style.getPropertyValue('display'))).toEqual(['inline'])
+    /* On one line: the cell of the member does not wrap where the row is one row of 40 px. */
+    expect(
+      wide.some(
+        (rule) =>
+          rule.selectorText.split(',').some((one) => one.trim() === '.table.table--compact.review-table td.review-table__member') &&
+          rule.style.getPropertyValue('white-space') === 'nowrap',
+      ),
+    ).toBe(true)
+    /* NEVER CUT: „ime se ne skraćuje". No rule of the sheet clips, hides or dots the name or its cell. */
+    const aboutTheName = everyRule(css, 'ReviewQueue.css').filter(
+      (each) =>
+        subjectsOf(each.selectorText).includes('.review__who') || each.selectorText.includes('td.review-table__member'),
+    )
 
-    const rule = must(rules[0], 'the rule')
+    expect(aboutTheName.length).toBeGreaterThan(2)
 
-    expect(rule.selectorText.split(',').map((one) => one.trim())).toContain('.review__member .table__member-number')
-    expect(rule.style.getPropertyValue('display')).toBe('block')
-    /* NEVER CUT: „ime se ne skraćuje". No rule of the sheet clips, hides or dots the name. */
-    for (const one of everyRule(css, 'Verification.css').filter((each) => each.selectorText.includes('.review__who'))) {
-      expect(one.cssText).not.toMatch(/text-overflow|overflow\s*:\s*hidden|-webkit-line-clamp|white-space\s*:\s*nowrap/)
+    for (const one of aboutTheName) {
+      expect(one.cssText).not.toMatch(/text-overflow|overflow\s*:\s*hidden|-webkit-line-clamp|display\s*:\s*none/)
     }
   })
 

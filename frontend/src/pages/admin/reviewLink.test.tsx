@@ -313,7 +313,8 @@ describe('the queue the moderator decides in', () => {
         table.queryByRole('link', { name: /Probna trka/ }),
         `${said} was drawn as a link`,
       ).toBeNull()
-      expect(table.getByText(/Probna trka/)).toBeVisible()
+      /* Asked of the cell of the race: the line under the name on a telephone says the race's name as well. */
+      expect(within(must(table.getAllByRole('cell')[2], 'the cell of the race')).getByText(/Probna trka/)).toBeVisible()
       /* And the moderator is told that something was sent, which is the half that
          was missing: without it a member who attached a picture and no address
          and a member who sent an address the portal refuses draw the same row. */
@@ -329,7 +330,8 @@ describe('the queue the moderator decides in', () => {
        would be complaining about every second result. */
     const table = await queueWith('')
 
-    expect(table.getByText(/Probna trka/)).toBeVisible()
+    /* Asked of the cell of the race: the line under the name on a telephone says the race's name as well. */
+    expect(within(must(table.getAllByRole('cell')[2], 'the cell of the race')).getByText(/Probna trka/)).toBeVisible()
     expect(table.queryByText(t('review.unusableLink'))).toBeNull()
   })
 

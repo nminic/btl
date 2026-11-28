@@ -4,7 +4,7 @@ import { configure, getConfig, screen, waitFor, within } from '@testing-library/
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { raceMeasure } from '../../data/raceLabel'
 import { NO_RATING, type BtlEvent, type ServedPendingItem } from '../../data/types'
-import { formatNumber, formatNumericDate, formatShortDate } from '../../i18n/format'
+import { formatDuration, formatNumber, formatNumericDate, formatShortDate } from '../../i18n/format'
 import sr from '../../i18n/sr.json'
 import { htmlElement, must } from '../../test/at'
 import { Decided } from '../../test/decided'
@@ -441,7 +441,13 @@ describe('what the queue says about a run on a race the calendar does not hold',
     }
   })
 
-  it('puts the figures and the day it was sent under the race’s name, in the box drawn on a telephone only', async () => {
+  /* THE FIGURES OF A TELEPHONE, WITHOUT A PRESS (the owner's answer of 10.10.2026: „Red za proveru na telefonu
+     pokazuje brojke (dužina, uspon, spust i „Poslato") ispod naziva trke"), in the two lines under the name that the
+     queue draws below the width of its table (`ReviewQueue.css`): the time, the distance, the day it was RUN and the
+     race, in that order (the plan of administration, 28.11.2026: „vreme · km · datum · trka"), and the climb, the
+     fall and the day it was SENT. The two days differ in every run here, so a line fed from the other day is a
+     different line. */
+  it('puts the figures and the day it was sent under the name, in the lines of a telephone', async () => {
     const server = serverWith()
 
     try {
@@ -452,34 +458,33 @@ describe('what the queue says about a run on a race the calendar does not hold',
         [RUNNER, FROM_THE_CALENDAR],
       ] as const) {
         const row = await rowOf(member)
-        const box = htmlElement(row.getAllByRole('cell')[2]?.querySelector('.table__phone-only'))
+        const lines = [...htmlElement(row.getAllByRole('cell')[1]).querySelectorAll('.review-table__line')].map(
+          (one) => one.textContent,
+        )
 
-        /* The figures of THIS run and the day it was SENT, not the day it was run. */
-        expect(within(box).getAllByRole('term').map((one) => one.textContent)).toEqual([
-          sr.profile.columns.distance,
-          sr.rankings.columns.ascent,
-          sr.rankings.columns.descent,
-          sr.review.sentOn,
+        expect(run.date).not.toBe(run.raceDate)
+        expect(lines).toEqual([
+          [
+            formatDuration(must(run.seconds, 'a time')),
+            `${formatNumber(must(run.distanceKm, 'a distance'), 'sr', 2)} km`,
+            formatShortDate(must(run.raceDate, 'a day'), 'sr'),
+            run.subject,
+          ].join(' · '),
+          [
+            `+ ${formatNumber(must(run.ascentM, 'a climb'), 'sr')} m`,
+            `− ${formatNumber(must(run.descentM, 'a drop'), 'sr')} m`,
+            `${sr.review.sentOn} ${formatShortDate(run.date, 'sr')}`,
+          ].join(' · '),
         ])
-        expect(within(box).getAllByRole('definition').map((one) => one.textContent)).toEqual([
-          formatNumber(must(run.distanceKm, 'a distance'), 'sr', 2),
-          formatNumber(must(run.ascentM, 'a climb'), 'sr'),
-          formatNumber(must(run.descentM, 'a drop'), 'sr'),
-          formatShortDate(run.date, 'sr'),
-        ])
-        /* And the columns the box stands in for are the ones a telephone does not draw. */
-        expect(
-          row
-            .getAllByRole('cell')
-            .slice(3, 7)
-            .every((one) => one.classList.contains('table__hide-phone')),
-        ).toBe(true)
       }
 
-      /* A row that names no run has no figures to show, and still the day it was sent. */
-      const none = htmlElement((await rowOf('000050')).getAllByRole('cell')[2]?.querySelector('.table__phone-only'))
+      /* A row that names no run has no figures and no day it was run to show, and still its race and the day
+         it was sent. */
+      const none = [
+        ...htmlElement((await rowOf('000050')).getAllByRole('cell')[1]).querySelectorAll('.review-table__line'),
+      ].map((one) => one.textContent)
 
-      expect(within(none).getAllByRole('term').map((one) => one.textContent)).toEqual([sr.review.sentOn])
+      expect(none).toEqual([NAMING_NO_RUN.subject, `${sr.review.sentOn} ${formatShortDate(NAMING_NO_RUN.date, 'sr')}`])
     } finally {
       server.stop()
     }
@@ -488,9 +493,10 @@ describe('what the queue says about a run on a race the calendar does not hold',
 
 describe('the box drawn on a telephone only', () => {
   it('is hidden everywhere and drawn under the same query, in the same unit, that takes the columns away', () => {
-    /* The other half of `table__hide-phone`, held where the two meet: the sheet. The markup is held
-       to the same name above (the box is found by it), so a name changed on one side only is a
-       case that fails, and never a box drawn twice or not at all. */
+    /* The other half of `table__hide-phone`, held where the two meet: the sheet. The queue of results
+       drew its figures in this box until its screen was built after the approved draft (29.11.2026); the
+       tables that still draw it (the members, the moderators, the public tables) are held by their own
+       cases. */
     const css = readFileSync(join(process.cwd(), 'src', 'styles', 'table.css'), 'utf-8')
     const named = (rules: CSSStyleRule[], selector: string): string[] =>
       rules.filter((one) => one.selectorText === selector).map((one) => one.style.display)
