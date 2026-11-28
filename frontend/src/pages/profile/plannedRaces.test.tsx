@@ -215,7 +215,12 @@ describe('the planned races on a profile', () => {
 
     renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
 
-    expect(await screen.findByText('Planirane trke se ne mogu učitati.')).toBeVisible()
+    /* Waited for by the profile and the failed read, and then asked once with half the clock of the case, so a
+       screen that drew the failure as nothing planned fails on this sentence and not on the clock of the case
+       (`btl/CLAUDE.md`, section 25). */
+    await screen.findByRole('heading', { name: /Trke/ })
+    await waitFor(() => expect(readsOfIt()).toBeGreaterThan(0))
+    await waitFor(() => expect(screen.getByText('Planirane trke se ne mogu učitati.')).toBeVisible(), { timeout: 2500 })
     expect(screen.queryByText('Planirano')).toBeNull()
 
     fails = false

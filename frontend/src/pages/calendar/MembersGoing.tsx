@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, type ReactNode } from 'react'
+import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { membersGoingByEvent } from '../../data/going'
 import { useAttendance, useRaces } from '../../data/useResource'
 import { isActiveMember } from '../../roles/activeMemberOrAdministration'
@@ -18,15 +18,30 @@ import { useSession } from '../../session/useSession'
  * member is handed nothing and nothing is asked of the server for him; the session says who that is
  * (`roles/activeMemberOrAdministration.ts`, the one home of the fact).
  */
-const Going = createContext<ReadonlyMap<number, number>>(new Map())
+const NOBODY: ReadonlyMap<number, number> = new Map()
 
+const Going = createContext<ReadonlyMap<number, number>>(NOBODY)
+
+/**
+ * <p><b>The counting is a sibling of the calendar and not its parent</b>, the shape `event/GoingToEvent.tsx`'s
+ * `WhoIsGoing` has and for its reason: put around the calendar, the component that asks would make the calendar a
+ * different tree for a visitor and for a member, and the whole month would be drawn anew the moment the server says
+ * who is reading.
+ */
 export function MembersGoing({ children }: { children: ReactNode }) {
   const { signedIn } = useSession()
+  const counts = isActiveMember(signedIn)
+  const [counted, setCounted] = useState<ReadonlyMap<number, number>>(NOBODY)
 
-  return isActiveMember(signedIn) ? <Counted>{children}</Counted> : children
+  return (
+    <Going.Provider value={counts ? counted : NOBODY}>
+      {children}
+      {counts && <Counted onCounted={setCounted} />}
+    </Going.Provider>
+  )
 }
 
-function Counted({ children }: { children: ReactNode }) {
+function Counted({ onCounted }: { onCounted: (counts: ReadonlyMap<number, number>) => void }) {
   const attendance = useAttendance()
   const races = useRaces()
 
@@ -36,11 +51,16 @@ function Counted({ children }: { children: ReactNode }) {
     () =>
       attendance.status === 'ready' && races.status === 'ready'
         ? membersGoingByEvent(attendance.data, races.data)
-        : new Map<number, number>(),
+        : NOBODY,
     [attendance, races],
   )
 
-  return <Going.Provider value={counts}>{children}</Going.Provider>
+  /* Before the paint, so the numbers are drawn in the same frame as the answer. */
+  useLayoutEffect(() => {
+    onCounted(counts)
+  }, [counts, onCounted])
+
+  return null
 }
 
 /** How many different members are going to this event, or zero for an event nobody is going to. */
