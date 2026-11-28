@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { configure, fireEvent, getConfig, screen, waitFor, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ROUTES } from '../../app/routes'
@@ -23,6 +23,14 @@ import { whereAdministrationOpens } from './useQueueCounts'
  * The numbers are set apart on purpose: every queue waits on a different number, so a badge that read the
  * number of the queue beside it cannot pass for the right one.
  */
+
+/* EVERY WAIT OF THIS FILE IS GIVEN LESS TIME THAN A CASE HAS (the shape of `saveWhileSaving.test.tsx`). The
+   global wait is `SLOW` (`test/setup.ts`) and a case here has the five seconds vitest gives it, so a wait that
+   never succeeded ended on the clock of the case (`Test timed out in 5000ms`), measured on four cases of the
+   way in under one mutation, and a series that does not tell the two apart counts it as caught. */
+const A_CASE = 5_000
+
+configure({ asyncUtilTimeout: A_CASE / 2 })
 
 const SAMPLE: ServedPendingItem[] = JSON.parse(
   readFileSync(join(process.cwd(), 'src/test/mock/verification.json'), 'utf-8'),
@@ -352,5 +360,11 @@ describe('the way into administration', () => {
   it('answers the front page where it is handed nothing at all, which the door never lets reach it', () => {
     expect(whereAdministrationOpens([], [])).toBe('')
     expect(whereAdministrationOpens([{ queue: QUEUE.comments, count: 0 }], [])).toBe(QUEUE.comments.path)
+  })
+})
+
+describe('what a case of this file may end in', () => {
+  it('is an assertion and never its own clock: every wait is given less time than a case has', () => {
+    expect(getConfig().asyncUtilTimeout).toBeLessThan(A_CASE)
   })
 })
