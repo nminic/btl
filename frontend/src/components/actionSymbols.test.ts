@@ -125,6 +125,8 @@ const SYMBOL_OF = new Map<string, { symbol: ActionSymbol; word: string }>([
      par” na profilu postaje dugme sa simbolom, kao „Pozovi u tim”): the person with the plus „Pozovi u tim” has
      been drawn as since 21.11.2026, and two people side by side for the pair. */
   ['pair.invite', { symbol: SYMBOL.twoPeople, word: 'Pozovi u trkački par' }],
+  /* The envelope on a profile, the way to write to its member (owner, 28.11.2026: „piše se sa profila”). */
+  ['profile.write', { symbol: SYMBOL.envelope, word: 'Piši članu' }],
   ['teams.invite', { symbol: SYMBOL.personPlus, word: 'Pozovi u tim' }],
   ['review.amend', { symbol: SYMBOL.pencil, word: 'Ispravi' }],
   ['review.approve', { symbol: SYMBOL.check, word: 'Odobri' }],

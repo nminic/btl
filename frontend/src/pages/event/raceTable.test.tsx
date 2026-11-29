@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { cleanup, getNodeText, screen, within } from '@testing-library/react'
+import { cleanup, getNodeText, screen, waitFor, within } from '@testing-library/react'
 import { at, must } from '../../test/at'
 import { renderAt } from '../../test/render'
 import { SLOW } from '../../test/slow'
@@ -181,6 +181,44 @@ describe('the table of races on an event, as it is written', () => {
     const hidden = [...table.querySelectorAll('*')].filter((one) => one.classList.contains('table__hide-phone'))
 
     expect(hidden, 'something in the table is taken off a telephone').toEqual([])
+  }, SLOW)
+
+  it('draws who is going as the last cell of the row of every race, and an empty one for a race that has been run', async () => {
+    /* Owner, 28.11.2026: „Na desktopu u istom redu, na mobilnom ispod", and „ne može se prijaviti na trke u
+       prošlosti". One markup: the last column of the table shape and the foot of a block on a telephone
+       (`Profile.css`). Read on the Saturday of the weekend: the Friday's two races have been run and their cells
+       are empty, so the sheet takes them out of a block (`:empty`); the Saturday's two are run today and are still
+       ahead (owner, 07.11.2026), each with its switch. */
+    const table = await openTable(TWO_DAYS, 'competitor', MEMBER, '2021-09-18')
+
+    await within(table).findAllByRole('link', { name: /^Unesi rezultat/ })
+    await waitFor(() => expect(within(table).getAllByRole('button', { name: /^Idem na trku/ })).toHaveLength(2))
+
+    const heads = within(table).getAllByRole('columnheader')
+
+    expect(heads.at(-1)?.className).toBe('event-races__going')
+    expect(heads.at(-1)).toHaveTextContent('Ko ide')
+
+    const cells = raceRows(table).map((row) => must(row.lastElementChild, 'the last cell'))
+
+    expect(cells.map((one) => one.className)).toEqual(Array(4).fill('event-races__going'))
+    expect(cells.map((one) => one.childNodes.length === 0)).toEqual(
+      raceRows(table).map((row) => within(row).queryByRole('button', { name: /^Idem na trku/ }) === null),
+    )
+    expect(cells.filter((one) => one.childNodes.length === 0)).toHaveLength(2)
+  }, SLOW)
+
+  it('draws no column of who is going on an event whose every race has been run, nor for a visitor', async () => {
+    const run = await openTable(TWO_DAYS, 'competitor', MEMBER, '2021-09-20')
+
+    await within(run).findAllByRole('link', { name: /^Unesi rezultat/ })
+    expect(run.querySelector('.event-races__going')).toBeNull()
+
+    cleanup()
+
+    const visited = await openTable(TWO_DAYS, 'visitor', null, '2021-09-17')
+
+    expect(visited.querySelector('.event-races__going')).toBeNull()
   }, SLOW)
 
   it('carries no count of its own columns, which the sheet reads off the cells', async () => {

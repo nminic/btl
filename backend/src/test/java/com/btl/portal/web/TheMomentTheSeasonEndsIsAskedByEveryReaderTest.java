@@ -143,8 +143,11 @@ class TheMomentTheSeasonEndsIsAskedByEveryReaderTest {
 		db.sql("insert into btl_event (slug, name, date, place_id, city, country_id, kind, featured, description,"
 				+ " link) values ('dogadjaj-b312', 'Dogadjaj b312', date '2028-02-01',"
 				+ " (select id from place where rank = 1), null, null, 'race', false, '', '')").update();
-		db.sql("insert into attending (event_id, competitor_id)"
-				+ " values ((select id from btl_event where slug = 'dogadjaj-b312'), ?)").param(aca).update();
+		db.sql("insert into race (event_id, name, renamed, date, kind, limit_seconds, distance_km, ascent_m,"
+				+ " descent_m) values ((select id from btl_event where slug = 'dogadjaj-b312'), 'Trka b312', false,"
+				+ " date '2028-02-01', 'length', 0, 10.00, 0, 0)").update();
+		db.sql("insert into attending (race_id, competitor_id)"
+				+ " values ((select id from race where name = 'Trka b312'), ?)").param(aca).update();
 		db.sql("insert into event_comment (event_id, competitor_id, who, published_at, rating_organisation,"
 				+ " rating_value, rating_ambience, body) values ((select id from btl_event where slug ="
 				+ " 'dogadjaj-b312'), ?, 'Aca Probic', timestamptz '2027-12-01 10:00:00+00', 5, 5, 5, 'Dobro')")

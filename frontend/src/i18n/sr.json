@@ -619,6 +619,11 @@
   },
   "calendar": {
     "title": "Kalendar",
+    "membersGoing": {
+      "one": "ide {count} član",
+      "few": "idu {count} člana",
+      "other": "ide {count} članova"
+    },
     "today": "Danas",
     "legend": "Legenda:",
     "dayTitle": "Trke, {date}",
@@ -718,11 +723,12 @@
     "notRanIt": "Ovaj događaj ocenjuju oni koji su ga istrčali",
     "notRanItWhy": "Ocenu daju članovi koji imaju rezultat sa ovog događaja. Rezultat unosiš sa reda te trke.",
     "going": "Ko ide",
-    "goingOn": "Idem na ovaj događaj",
-    "goingNobody": "Još se niko nije prijavio.",
-    "goingRunAlready": "Ovaj događaj je već održan.",
+    "goingOn": "Idem",
+    "goingOnRace": "Idem na trku {race}",
+    "goingTo": "Na trku {race} idu",
+    "goingRunAlready": "Ova trka je već održana.",
     "writeTo": "Piši članu {name}",
-    "writeSubject": "Dogovor za {event}",
+    "writeSubject": "Poruka od člana lige",
     "writeSend": "Pošalji poruku",
     "written": "Poruka je poslata članu {name}, u Poruke na portalu.",
     "someMember": "Član lige",
@@ -850,6 +856,10 @@
       "other": "nebodovanih"
     },
     "noPoints": "Bez bodova",
+    "planned": "Planirano",
+    "write": "Piši članu",
+    "plannedHeading": "Planirane trke",
+    "plannedUnreadable": "Planirane trke se ne mogu učitati.",
     "clearFilters": "Poništi filtere",
     "parts": {
       "label": "Delovi profila",

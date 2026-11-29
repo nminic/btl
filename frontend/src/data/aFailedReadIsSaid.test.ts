@@ -401,6 +401,21 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'THE FILE\'S OWN, and held by `pages/member/newResult.test.tsx` („says the seasons cannot be read, with a way to ask again, and draws no form"): `useAReportIsOpen` draws the links into the form only once `/api/me` answered and named a season, so while the read is on its way or failed it draws no link, which is not a list that looks empty. The screen the links lead to (`WhileAReportIsOpen`, through `Resource`) says the failure, with the button that asks again, and never draws the form. MY REASONING: the links say nothing themselves, because a link that is absent is not a claim, and the one place that says it is the form\'s own.',
   },
   {
+    file: 'pages/event/GoingToEvent.tsx',
+    how: 'hands on',
+    why: 'MY REASONING: `WhoIsGoing` works out which races somebody is going to only once who is going and the members are both in (`somebody`), and hands the state of the pair on as it is, the failure with its way to ask again, to every cell of the table, which says it through `Resource` (`RaceGoing`). Until then the column stands, so the failure is never a column that is simply not drawn (`drawsWhoIsGoing`).',
+  },
+  {
+    file: 'pages/calendar/MembersGoing.tsx',
+    how: 'boundary',
+    why: 'MY REASONING: a COUNT laid over a tile of the calendar and not a list (owner, 28.11.2026, PDL P6: „Na kalendaru hoću da se pre tačaka ispisuje sitnim brojem koliko BTL članova se prijavilo"). While `/api/attendance` or `/api/races` is read, or where either failed, every tile is drawn as every other reader sees it, with no number; the calendar itself says its own failure of `/api/races` through `Resource` on the screen. Held by `pages/calendar/membersGoing.test.tsx` for what it draws when the read lands; nothing there holds the failure, and a sentence or a button on a tile for a number nobody asked to be told about is a question for the owner, not a gap this file decides.',
+  },
+  {
+    file: 'pages/profile/PlannedRaces.tsx',
+    how: 'says',
+    why: 'THE FILE\'S OWN, and held by `pages/profile/plannedRaces.test.tsx` („says so when who is going cannot be read, with a way to ask again, and draws no planned row"): the planned races at the head of the results of a profile (owner, 28.11.2026, PDL P6) are read off `/api/attendance`, `/api/races` and `/api/events`; a failure says `profile.plannedUnreadable` above the table through `Unreadable` with the button that asks again, and is never drawn as a member who plans nothing. While it is read the results stand alone and the planned rows arrive when it lands, because the profile is not held back for the one part of it that is an addition.',
+  },
+  {
     file: 'pages/profile/InviteToPair.tsx',
     how: 'says',
     why: 'THE FILE\'S OWN, and held by `pages/pairInviteOnTheServer.test.tsx` („says so when what the reader waits on cannot be read, offers no button over it, and asks again"): what the reader waits on, read off `/api/me/applications` for „Pozovi u trkački par" on somebody else\'s profile, says `data.error` where the button would stand, through `Unreadable` with the button that asks again, and draws no button over it, because the button is a claim that no question stands between the two (decision of 02.10.2026, PENDING stavka 368). While it is read, nothing, which is `profile/InviteToTeam.tsx`\'s answer directly above it. Written 10.10.2026 with P2.',

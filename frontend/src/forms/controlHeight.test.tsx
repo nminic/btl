@@ -476,7 +476,6 @@ describe('how tall a control in a form is', () => {
          boxes), and nothing scrolls sideways. The first draft drew the member's box without the dress
          of a box and it came out 21px tall; that is what this list is for. */
       'pages/event/EnterResults.tsx',
-      'pages/event/GoingToEvent.tsx',
       /* THE GROUP OF TWO RADIOS FOR THE LANGUAGE OF A MEMBER'S MAIL (JM-B, 17.10.2026), written as
          the choice of the theme on the same screen was until 24.11.2026: a `.field--radio` with a
          `.field__confirm` a radio. Measured in Chrome over the built package at 360, 768 and 1280, for a member whose
@@ -502,6 +501,10 @@ describe('how tall a control in a form is', () => {
          scrolls sideways. Held there by `geometry/dataCard.geometry.ts`, which fails the day a radio of
          this box is not square or is given half the height of a text box. */
       'pages/profile/TheMembersCategory.tsx',
+      /* THE NOTE TO A MEMBER, moved on 28.11.2026 from beside his name on the page of an event to his profile
+         (owner: „piše se sa profila"), the same one box in the same dress (`.field`, `.field__control`) it had
+         there, where it stood on this list as `event/GoingToEvent.tsx`. */
+      'pages/profile/WriteToMember.tsx',
     ])
   })
 

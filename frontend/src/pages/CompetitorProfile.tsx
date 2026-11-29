@@ -1,6 +1,7 @@
 import { CardMarkInTheAddress } from './profile/CardMarkInTheAddress'
 import { HisOwnRecord } from './profile/HisOwnRecord'
 import { InvitesToHim } from './profile/InvitesToHim'
+import { PlannedRaces } from './profile/PlannedRaces'
 import { memberNumberIn, redirectTo } from './profileAddress'
 import { useMemo } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router'
@@ -299,6 +300,12 @@ function ProfileBody({
 
         <Counters totals={totals} races={false} />
       </div>
+
+      {/* THE RACES HE SAID HE IS GOING TO, in a table of their own above the results (owner, 28.11.2026: „Da, ali
+          onda je mozda pametnije ipak ih izdvojiti u posebnu tabelicu"), because the season and the length chosen
+          below are about what has been run and do not narrow them. Nothing at all where there are none, or for a
+          reader who may not see them (`profile/PlannedRaces.tsx`). */}
+      <PlannedRaces memberNumber={competitor.memberNumber} />
 
       <section className="profile__results" aria-labelledby="profile-results">
         <h2 className="profile__section" id="profile-results">

@@ -43,8 +43,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * <p>A visitor is refused by the chain, the way {@link CommentApiTest} measures it for
  * {@code /api/comments}; somebody signed in who is neither an active member nor the
  * administration is refused by the route itself (owner, 03.10.2026). Beside who reads, the two
- * questions that are this resource's own: only a FUTURE event answers, and only a member in good
- * standing does.
+ * questions that are this resource's own: only a race STILL AHEAD answers, by the race's own day and
+ * not its event's, and only a member in good standing does. A row names a race and not an event since
+ * V119 (owner, 28.11.2026: „Želim da se takmicari prijavljuju ubuduće na nivou trke, a ne događaja").
  *
  * <p><b>The superadmin named by an address is in the settings of this file on purpose.</b> His
  * row says {@code competitor}, so the one case about him tells the role {@link WhoIsAsking}
@@ -134,6 +135,20 @@ class AttendanceApiTest {
 
 	private static final String CLEARLY_FUTURE_TWO = "2027-06-06";
 
+	/** An event of two mornings that BEGAN yesterday in Belgrade: its first race is run, its second is today. */
+	private static final String TWO_MORNINGS = "dva-jutra";
+
+	private static final String TWO_MORNINGS_FIRST = "dva-jutra-prva";
+
+	private static final String TWO_MORNINGS_SECOND = "dva-jutra-druga";
+
+	/** An event still ahead with two races on one morning, and one member on both. */
+	private static final String TWO_RACES = "dve-trke";
+
+	private static final String TWO_RACES_HALF = "dve-trke-polumaraton";
+
+	private static final String TWO_RACES_FULL = "dve-trke-maraton";
+
 	@Autowired
 	private MockMvc http;
 
@@ -191,6 +206,12 @@ class AttendanceApiTest {
 		event("danasnji-dogadjaj", BELGRADE_TODAY);
 		event("buduci-dogadjaj-jedan", CLEARLY_FUTURE_ONE);
 		event("buduci-dogadjaj-dva", CLEARLY_FUTURE_TWO);
+		eventOfItsOwn(TWO_MORNINGS, BELGRADE_YESTERDAY);
+		race(TWO_MORNINGS, TWO_MORNINGS_FIRST, BELGRADE_YESTERDAY);
+		race(TWO_MORNINGS, TWO_MORNINGS_SECOND, BELGRADE_TODAY);
+		eventOfItsOwn(TWO_RACES, CLEARLY_FUTURE_ONE);
+		race(TWO_RACES, TWO_RACES_HALF, CLEARLY_FUTURE_ONE);
+		race(TWO_RACES, TWO_RACES_FULL, CLEARLY_FUTURE_ONE);
 
 		member(ACTIVE_ONE, "Nikola", "Jovic", "M", true);
 		member(ACTIVE_TWO, "Sofija", "Lukic", "F", true);
@@ -209,6 +230,16 @@ class AttendanceApiTest {
 		   yesterday: if this one is missing from the answer, the date filter cannot be
 		   why. */
 		attending("buduci-dogadjaj-jedan", LAPSED);
+		/* THE RACE AND NOT THE EVENT. The event of two mornings began yesterday in Belgrade, so its
+		   day says it has been run; its second race is today and still answers, and its first race is
+		   yesterday and does not. Different members on the two, so a row answered for the wrong race
+		   is a wrong pair and not only a wrong count. */
+		attending(TWO_MORNINGS_FIRST, ACTIVE_ONE);
+		attending(TWO_MORNINGS_SECOND, ACTIVE_THREE);
+		/* ONE MEMBER ON TWO RACES OF ONE EVENT, which the owner allows (28.11.2026, „član sme da
+		   najavi više trka istog događaja"): two rows, not one. */
+		attending(TWO_RACES_FULL, ACTIVE_TWO);
+		attending(TWO_RACES_HALF, ACTIVE_TWO);
 
 		/* THE READERS, and none of them is a row of the answer except the lapsed one, whose
 		   row is filtered out for everybody. */
@@ -298,12 +329,18 @@ class AttendanceApiTest {
 				.andReturn().getResponse().getContentAsString();
 		List<Row> out = new ArrayList<>();
 		for (JsonNode one : new ObjectMapper().readTree(whole)) {
-			out.add(new Row(one.path("eventId").asLong(), one.path("memberNumber").asString()));
+			out.add(new Row(one.path("raceId").asLong(), one.path("memberNumber").asString()));
 		}
 		return out;
 	}
 
+	/** An event of one race, both named by the slug and run on the one day. */
 	private void event(String slug, String day) {
+		eventOfItsOwn(slug, day);
+		race(slug, slug, day);
+	}
+
+	private void eventOfItsOwn(String slug, String day) {
 		db.sql("insert into btl_event (slug, name, date, place_id, city, country_id, kind,"
 						+ " featured, description, link)"
 						+ " values (?, ?, date '" + day + "', (select id from place where rank = 1),"
@@ -311,8 +348,16 @@ class AttendanceApiTest {
 				.params(slug, "Dogadjaj " + slug).update();
 	}
 
-	private long eventId(String slug) {
-		return db.sql("select id from btl_event where slug = ?").param(slug)
+	/** A race of the event the slug names, called by its own name and run on its own day. */
+	private void race(String eventSlug, String name, String day) {
+		db.sql("insert into race (event_id, name, renamed, date, kind, limit_seconds, distance_km,"
+						+ " ascent_m, descent_m) values ((select id from btl_event where slug = ?), ?, false,"
+						+ " date '" + day + "', 'length', 0, 10.00, 0, 0)")
+				.params(eventSlug, name).update();
+	}
+
+	private long raceId(String name) {
+		return db.sql("select id from race where name = ?").param(name)
 				.query(Long.class).single();
 	}
 
@@ -340,11 +385,11 @@ class AttendanceApiTest {
 		}
 	}
 
-	private void attending(String eventSlug, String memberNumber) {
-		db.sql("insert into attending (event_id, competitor_id)"
-						+ " values ((select id from btl_event where slug = ?),"
+	private void attending(String race, String memberNumber) {
+		db.sql("insert into attending (race_id, competitor_id)"
+						+ " values ((select id from race where name = ?),"
 						+ " (select id from competitor where member_number = ?))")
-				.params(eventSlug, memberNumber).update();
+				.params(race, memberNumber).update();
 	}
 
 	/**
@@ -359,12 +404,12 @@ class AttendanceApiTest {
 	 * because nothing had asked the database whether the row it expects to be filtering
 	 * OUT was ever really there to filter.
 	 */
-	private boolean announced(String eventSlug, String memberNumber) {
+	private boolean announced(String race, String memberNumber) {
 		return db.sql("select count(*) from attending a"
-						+ " join btl_event e on e.id = a.event_id"
+						+ " join race r on r.id = a.race_id"
 						+ " join competitor c on c.id = a.competitor_id"
-						+ " where e.slug = ? and c.member_number = ?")
-				.params(eventSlug, memberNumber)
+						+ " where r.name = ? and c.member_number = ?")
+				.params(race, memberNumber)
 				.query(Integer.class).single() == 1;
 	}
 
@@ -381,11 +426,11 @@ class AttendanceApiTest {
 		return http.perform(asking()).andReturn().getResponse().getContentAsString();
 	}
 
-	private record Row(long eventId, String memberNumber) {
+	private record Row(long raceId, String memberNumber) {
 
 		@Override
 		public String toString() {
-			return new StringJoiner(", ", "(", ")").add("event " + eventId)
+			return new StringJoiner(", ", "(", ")").add("race " + raceId)
 					.add(memberNumber).toString();
 		}
 	}
@@ -393,7 +438,7 @@ class AttendanceApiTest {
 	private List<Row> rows() throws Exception {
 		List<Row> out = new ArrayList<>();
 		for (JsonNode one : answer()) {
-			out.add(new Row(one.path("eventId").asLong(), one.path("memberNumber").asString()));
+			out.add(new Row(one.path("raceId").asLong(), one.path("memberNumber").asString()));
 		}
 		return out;
 	}
@@ -614,18 +659,18 @@ class AttendanceApiTest {
 				.as("the clearly past event answered, and"
 						+ " PDL P5, „DNF i nedolazak se ne evidentiraju\" keeps a past intention from"
 						+ " becoming a record of what happened")
-				.doesNotContain(new Row(eventId("prosli-dogadjaj"), ACTIVE_ONE));
+				.doesNotContain(new Row(raceId("prosli-dogadjaj"), ACTIVE_ONE));
 
 		assertThat(rows)
 				.as("an event that is still \"today\" by the server's own UTC zone, and by London's,"
 						+ " and already YESTERDAY in Belgrade, answered - so this read a zone other"
 						+ " than the league's own")
-				.doesNotContain(new Row(eventId("juce-u-beogradu"), ACTIVE_ONE));
+				.doesNotContain(new Row(raceId("juce-u-beogradu"), ACTIVE_ONE));
 
 		assertThat(rows)
 				.as("the event exactly on the boundary did not answer, so the comparison is `>` and"
 						+ " not `>=`; a member may still say they are coming to something run today")
-				.contains(new Row(eventId("danasnji-dogadjaj"), ACTIVE_ONE));
+				.contains(new Row(raceId("danasnji-dogadjaj"), ACTIVE_ONE));
 	}
 
 	/**
@@ -659,7 +704,7 @@ class AttendanceApiTest {
 				.isTrue();
 
 		List<Row> rows = rows();
-		long future = eventId("buduci-dogadjaj-jedan");
+		long future = raceId("buduci-dogadjaj-jedan");
 
 		assertThat(rows)
 				.as("a member whose fee has lapsed was announced as going, and leaving him in would"
@@ -685,10 +730,13 @@ class AttendanceApiTest {
 	@Test
 	void theWholeSetOfSurvivingAnnouncementsIsAnsweredExactly() throws Exception {
 		assertThat(rows()).containsExactlyInAnyOrder(
-				new Row(eventId("danasnji-dogadjaj"), ACTIVE_ONE),
-				new Row(eventId("danasnji-dogadjaj"), ACTIVE_TWO),
-				new Row(eventId("buduci-dogadjaj-jedan"), ACTIVE_TWO),
-				new Row(eventId("buduci-dogadjaj-dva"), ACTIVE_THREE));
+				new Row(raceId("danasnji-dogadjaj"), ACTIVE_ONE),
+				new Row(raceId("danasnji-dogadjaj"), ACTIVE_TWO),
+				new Row(raceId("buduci-dogadjaj-jedan"), ACTIVE_TWO),
+				new Row(raceId("buduci-dogadjaj-dva"), ACTIVE_THREE),
+				new Row(raceId(TWO_MORNINGS_SECOND), ACTIVE_THREE),
+				new Row(raceId(TWO_RACES_FULL), ACTIVE_TWO),
+				new Row(raceId(TWO_RACES_HALF), ACTIVE_TWO));
 	}
 
 	/**
@@ -701,19 +749,68 @@ class AttendanceApiTest {
 	 * whatever order the rows happen to sit in rather than in this one.
 	 */
 	@Test
-	void theAnswerIsOrderedByEventThenByMemberNumber() throws Exception {
+	void theAnswerIsOrderedByRaceThenByMemberNumber() throws Exception {
 		List<Row> rows = rows();
 
 		assertThat(rows).as("fewer than two rows compares nothing about order")
 				.hasSizeGreaterThan(1);
 
 		List<Row> sorted = rows.stream()
-				.sorted(Comparator.comparingLong(Row::eventId).thenComparing(Row::memberNumber))
+				.sorted(Comparator.comparingLong(Row::raceId).thenComparing(Row::memberNumber))
 				.toList();
 
 		assertThat(rows)
-				.as("the answer is not in order by event and then by member number")
+				.as("the answer is not in order by race and then by member number")
 				.containsExactlyElementsOf(sorted);
+	}
+
+	/**
+	 * THE DAY IS THE RACE'S AND NOT ITS EVENT'S, and the row is the race's and not another race's
+	 * of the same event.
+	 *
+	 * <p>Owner, 28.11.2026 (PDL P6): the planned race „nestaje kad datum trke prođe", and each race of an
+	 * event is a switch of its own. The event of two mornings began yesterday in Belgrade, so read off
+	 * the EVENT its second race (today) would be gone; read off the race it stands. Its first race is
+	 * yesterday and is gone either way. The two members are different, so an answer that put the row of
+	 * one race on the other is a pair that is not in the table.
+	 */
+	@Test
+	void theDayIsTheRacesAndTheRowIsTheRacesOwn() throws Exception {
+		assertThat(db.sql("select e.date < r.date from race r join btl_event e on e.id = r.event_id"
+						+ " where r.name = ?").param(TWO_MORNINGS_SECOND).query(Boolean.class).single())
+				.as("the second race is not later than its event, so the case cannot tell the race's day from"
+						+ " the event's")
+				.isTrue();
+		assertThat(announced(TWO_MORNINGS_FIRST, ACTIVE_ONE))
+				.as("the first morning's row was never written, so its absence below proves nothing")
+				.isTrue();
+
+		List<Row> rows = rows();
+
+		assertThat(rows)
+				.as("the race run today in Belgrade did not answer, so the day was read off its event, which"
+						+ " began yesterday")
+				.contains(new Row(raceId(TWO_MORNINGS_SECOND), ACTIVE_THREE));
+		assertThat(rows)
+				.as("the race run yesterday in Belgrade answered")
+				.doesNotContain(new Row(raceId(TWO_MORNINGS_FIRST), ACTIVE_ONE));
+		assertThat(rows)
+				.as("a row was answered for the other race of the event of two mornings")
+				.doesNotContain(new Row(raceId(TWO_MORNINGS_FIRST), ACTIVE_THREE),
+						new Row(raceId(TWO_MORNINGS_SECOND), ACTIVE_ONE));
+	}
+
+	/**
+	 * ONE MEMBER ON TWO RACES OF ONE EVENT IS TWO ROWS (owner, 28.11.2026, „član sme da najavi više trka
+	 * istog događaja"), each naming its own race.
+	 */
+	@Test
+	void oneMemberOnTwoRacesOfOneEventIsTwoRows() throws Exception {
+		long half = raceId(TWO_RACES_HALF);
+		long full = raceId(TWO_RACES_FULL);
+
+		assertThat(rows().stream().filter((row) -> row.raceId() == half || row.raceId() == full))
+				.containsExactlyInAnyOrder(new Row(half, ACTIVE_TWO), new Row(full, ACTIVE_TWO));
 	}
 
 	/**

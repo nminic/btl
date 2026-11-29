@@ -81,6 +81,9 @@ import '../pages/event/MemberChoice.css'
 /* The sponsors' screen (24.11.2026): placed last, so it wins only the ties it is in, and it has none: every
    selector in it is its own (`sponsor-logo__`, `sponsor-row__`). */
 import '../pages/admin/Sponsors.css'
+/* The note to a member from his profile (28.11.2026): placed last, so it wins only the ties it is in, and it has
+   none: every selector in it is its own (`write-to`). */
+import '../pages/profile/WriteToMember.css'
 /* The queue of results (29.11.2026): placed last, so it wins only the ties it is in. Its rules about a cell name
    three classes, one more than the compact table's (`styles/table.css`), so they win wherever this stands. */
 import '../pages/admin/ReviewQueue.css'

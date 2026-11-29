@@ -1,0 +1,21 @@
+/* The note to a member, under the head of his profile: the head's own rule puts it on the line under the name
+   and the symbols (`.profile__acts > :not(.profile__act)`, `Profile.css`), so it is never squeezed beside them. */
+.write-to {
+  text-align: start;
+}
+
+.write-to__sent {
+  color: var(--text-muted);
+}
+
+/* The way out of the confirmation: a word in a sentence and not a button of the portal's own kind. Without a
+   rule of its own it would be drawn by the browser, a grey box in the middle of a line of prose. */
+.write-to__done {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
