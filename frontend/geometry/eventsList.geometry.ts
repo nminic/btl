@@ -16,7 +16,12 @@ import type { At, Geometry } from './support/harness.ts'
  *   redu"), about 53px, eight rows on a first screen of 360×740 where two stood before; the buttons are 40px.
  * - At 200% text a name is never broken inside a word (PDL, 20.10.2026), and where a word and the buttons do not
  *   fit side by side the buttons go under the words.
- * - Nothing scrolls sideways, neither the page nor the box of the table, at 360, 768 and 1280, at 100% and 200%.
+ * - Nothing scrolls sideways, neither the page nor the box of the table, at 360, 768 and 1280, at 100% and 200%,
+ *   but for one exception the owner made: a word of the name of an event that is longer than the box is never
+ *   broken and may hang out of it by up to 12px, on a telephone at enlarged text only (owner, 29.11.2026, PDL
+ *   „Ekran Događaji (PR 859): isti izuzetak važi i za naziv događaja", the exception of 28.11.2026 for the surname
+ *   of a moderator). The allowance is the shape `adminFlaws.geometry.ts` gives the surnames, and it is held to the
+ *   name: whatever else of a row comes out of the box (the buttons, the line under the name) is still nought.
  *
  * On the second day the suite is read as the list is searched for „a" before it is read, so it holds sixty events (the
  * list starts from the day it is read, and on the second day only three are still ahead).
@@ -51,15 +56,53 @@ type Box = { left: number; right: number; top: number; bottom: number; width: nu
 /** The day on which the list, as it opens, holds forty nine events ahead (`src/test/theDay.ts`). */
 const THE_DAY = '2026-09-30'
 
+/** The longest word of a name in the sample the list draws on that day („Trka Samoprevazilaženja"), the word the
+ *  allowance is for: wider than the box of a telephone at 200% in the typeface of the CI runner (8px). */
+const LONGEST = 'Samoprevazilaženja'
+
+/**
+ * AND A WORD LONGER THAN THE ALLOWANCE, a real name the review of PR 591 used (`resultsRow.geometry.ts`), added as one
+ * more event later than both days, so that the list carries it as it opens on either day. Its word „Weihnachtsmarathon"
+ * is wider than the box at 200% in any typeface, so it is the one case where a word that is not broken has to be
+ * shown to be not broken; how far it hangs out is not asked of it, since no word wider than the box and the allowance
+ * together can be both whole and inside them, and the owner's rule puts whole first (PDL, 20.10.2026).
+ */
+const LONG_NAME = 'Langenzersdorfer Weihnachtsmarathon'
+const SAMPLE_EVENTS: Record<string, unknown>[] = JSON.parse(readFileSync(join(MOCK, 'events.json'), 'utf-8'))
+const WITH_A_LONG_NAME = {
+  ...ANSWERS,
+  '/api/events': [
+    ...SAMPLE_EVENTS,
+    {
+      id: 99001,
+      slug: 'langenzersdorfer-weihnachtsmarathon-2027',
+      name: LONG_NAME,
+      date: '2027-12-26',
+      city: 'Langenzersdorf',
+      country: 'AT',
+      kind: 'race',
+      featured: false,
+      highlighted: false,
+      description: '',
+      link: '',
+      copiedFrom: null,
+    },
+  ],
+}
+
+/** How far a name may hang out of the box of the table: up to 12px on a telephone at enlarged text, nought anywhere
+ *  else (owner, 29.11.2026), in the shape `adminFlaws.geometry.ts` gives the surname of a moderator. */
+const allowed = (at: At) => (at.width < 1000 && at.text === 200 ? 12 : 0)
+
 /**
  * Opens the list and reads every row's boxes at once. On the day the list holds forty nine events as it opens,
  * which is what the first screen is measured on; on the other day only three are still ahead, so the list is
  * searched for „a" first and holds sixty (the sentence of the count is then longer, and is measured too).
  */
-async function opened(open: Geometry['open'], at: At, theDay: string) {
-  const { page, probe } = await open(at, SCREEN, ROW, ANSWERS)
+async function opened(open: Geometry['open'], at: At, theDay: string, answers: Record<string, unknown> = ANSWERS) {
+  const { page, probe } = await open(at, SCREEN, ROW, answers)
 
-  if (theDay !== THE_DAY) {
+  if (theDay !== THE_DAY && answers === ANSWERS) {
     await page.getByRole('searchbox', { name: 'Pretraga' }).fill('a')
     await expect(page.getByText(/^Prikazano: 60 /)).toBeVisible()
   }
@@ -80,7 +123,15 @@ async function rows(page: Page) {
     return {
       sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       tableDisplay: table === null ? 'none' : getComputedStyle(table).display,
-      scroll: scroll === null || scroll === undefined ? null : { width: scroll.clientWidth, scrollWidth: scroll.scrollWidth },
+      scroll:
+        scroll === null || scroll === undefined
+          ? null
+          : {
+              width: scroll.clientWidth,
+              scrollWidth: scroll.scrollWidth,
+              /* The right edge of what the box shows, without its scrollbar. */
+              edge: scroll.getBoundingClientRect().left + scroll.clientLeft + scroll.clientWidth,
+            },
       head: (() => {
         const head = document.querySelector('thead')
 
@@ -93,6 +144,7 @@ async function rows(page: Page) {
         /* The line under the name is the one child of the cell that is not the title. */
         const line = name === undefined ? null : ([...name.children].find((one) => one !== title) ?? null)
         const buttons = [...row.querySelectorAll('button')]
+        const act = cells[5]
 
         /* How many lines each word of the name stands on: one, or it was broken inside the word. A word joined by a
            hyphen may break at its hyphen and nowhere else, as a double barrelled surname does on the portal
@@ -125,11 +177,36 @@ async function rows(page: Page) {
           title: title === null ? null : box(title),
           line: line === null ? null : { box: box(line), shown: getComputedStyle(line).display !== 'none' },
           buttons: buttons.map(box),
+          act: act === undefined ? null : box(act),
+          words: (title?.textContent ?? '').split(/[ -]/),
           broken,
         }
       }),
     }
   })
+}
+
+type Seen = Awaited<ReturnType<typeof rows>>
+
+/**
+ * What comes out of the box of the table, and from where: how far the box scrolls, how far the furthest name hangs
+ * out of it, and how far anything else of a row does (the buttons and their cell past the box, the line under the
+ * name past the name it stands under). The allowance of the owner's exception is for the NAME; every other part is
+ * held at nought, so a box that scrolls by 12px for a button is caught even though 12px is allowed.
+ */
+function overhang(seen: Seen) {
+  const edge = seen.scroll?.edge ?? 0
+  const name = Math.max(0, ...seen.rows.map((one) => (one.title?.right ?? 0) - edge))
+  const others = Math.max(
+    0,
+    ...seen.rows.flatMap((one) => [
+      ...one.buttons.map((button) => button.right - edge),
+      (one.act?.right ?? 0) - edge,
+      one.line?.shown === true ? (one.line.box.right ?? 0) - Math.max(edge, one.title?.right ?? 0) : 0,
+    ]),
+  )
+
+  return { box: (seen.scroll?.scrollWidth ?? 0) - (seen.scroll?.width ?? 0), name, others }
 }
 
 const median = (values: number[]) => {
@@ -247,7 +324,21 @@ for (const at of [
     expect(probe.sideways, 'sideways').toBe(0)
     expect(seen.sideways, 'sideways with sixty rows').toBeLessThanOrEqual(0)
     expect(probe.widened, 'widened').toBe(0)
-    expect(seen.scroll?.scrollWidth, 'the box of the table does not scroll').toBeLessThanOrEqual((seen.scroll?.width ?? 0) + SLACK)
+    /* THE BOX SCROLLS BY NO MORE THAN THE OWNER ALLOWS A NAME (29.11.2026), AND ONLY BECAUSE OF A NAME: up to 12px on a
+       telephone, nought at 1280; the box scrolls no further than the furthest name hangs out, and nothing else of a row
+       hangs out at all. Asked with the word the allowance is for in the list, on the day the list carries it. */
+    const out = overhang(seen)
+
+    console.log(`MEASURED ${String(at.width)} at 200%: box scrolls ${String(out.box)}px, a name hangs out ${String(out.name)}px, the rest ${String(out.others)}px`)
+
+    if (theDay === THE_DAY) {
+      expect(seen.rows.some((one) => one.words.includes(LONGEST)), `the list carries „${LONGEST}"`).toBe(true)
+    }
+
+    expect(out.box, 'the box of the table scrolls by more than the owner allows a name').toBeLessThanOrEqual(allowed(at) + SLACK)
+    expect(out.name, 'a name hangs out of the box by more than the owner allows').toBeLessThanOrEqual(allowed(at) + SLACK)
+    expect(out.box, 'the box scrolls for something that is not a name').toBeLessThanOrEqual(out.name + SLACK)
+    expect(out.others, 'something of a row other than its name hangs out of the box').toBeLessThanOrEqual(SLACK)
     /* In pixels: a 1280 screen keeps its table at 200% text (`styles/scale.test.ts`). */
     expect(seen.tableDisplay).toBe(at.width >= 1000 ? 'table' : 'block')
 
@@ -269,5 +360,27 @@ for (const at of [
         }
       }
     }
+  })
+}
+
+for (const at of [
+  { width: 360, text: 200, height: 740 },
+  { width: 768, text: 200, height: 1024 },
+] satisfies At[]) {
+  test(`a word of a name wider than the box is never broken, and only the name hangs out, at ${label(at)}`, async ({ open, theDay }) => {
+    const { probe, seen } = await opened(open, at, theDay, WITH_A_LONG_NAME)
+    const long = seen.rows.find((one) => one.words.join(' ') === LONG_NAME)
+    const out = overhang(seen)
+
+    console.log(`MEASURED ${String(at.width)} at 200%, „${LONG_NAME}": a name hangs out ${String(out.name)}px, the rest ${String(out.others)}px`)
+
+    expect(long, `the list carries „${LONG_NAME}"`).toBeDefined()
+    expect(probe.sideways, 'sideways').toBe(0)
+    expect(seen.sideways, 'sideways with the long name').toBeLessThanOrEqual(0)
+    /* Whole, whatever it costs the box: the owner's rule puts the word first (PDL, 20.10.2026). */
+    expect(seen.rows.flatMap((one) => one.broken), 'a word of a name broken').toEqual([])
+    /* And what comes out of the box is the name and nothing else. */
+    expect(out.box, 'the box scrolls for something that is not a name').toBeLessThanOrEqual(out.name + SLACK)
+    expect(out.others, 'something of a row other than its name hangs out of the box').toBeLessThanOrEqual(SLACK)
   })
 }
