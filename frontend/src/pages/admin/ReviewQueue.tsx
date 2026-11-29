@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Link } from 'react-router'
 import { AddressesAsLinks } from '../../components/AddressesAsLinks'
+import { Prompt } from '../../components/Prompt'
 import { Resource } from '../../components/Resource'
+import { TableBar } from '../../components/TableBar'
 import { clearResourceCache } from '../../data/client'
 import { countryName } from '../../data/countryName'
 import { outsideHost, outsideLink } from '../../data/outsideLink'
@@ -10,11 +13,13 @@ import { AskedLabel } from '../../forms/AskedLabel'
 import { inBoxes, noTime } from '../../forms/clock'
 import { validateField } from '../../forms/validate'
 import { formatDuration, formatNumber, formatShortDate } from '../../i18n/format'
+import type { Translate } from '../../i18n/context'
 import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { amendedFrom, figuresAsked, type Figure } from './amendFields'
 import { useWaitingRuns, waitingIn } from './pending'
+import { useQueueCounts } from './useQueueCounts'
 import { QueueMeta } from './QueueMeta'
 import { QUEUE, refusalTo } from './queues'
 import { RaceForTheRun } from './RaceForTheRun'
@@ -39,6 +44,7 @@ import '../member/Member.css'
    without the import; the import is what says where the class comes from, so
    deleting the sheet breaks the build rather than the screen (ADL A7). */
 import './Verification.css'
+import './ReviewQueue.css'
 import { SYMBOL } from '../../app/actionSymbol'
 import { ActionButton } from '../../components/ActionButton'
 
@@ -65,6 +71,30 @@ import { ActionButton } from '../../components/ActionButton'
  * the four figures with those the race fixes taken off the race. So the moderator decides on
  * the numbers his approval writes.
  */
+
+/**
+ * THE KEYS OF THE LIST (owner, 28.11.2026, O11), each said once: in the box of its control, in the line under the
+ * list and in the box of keys, and heard on the row (`onRowKey`). The same letters in both languages, since a
+ * moderator's hand learns the key and not the word.
+ */
+const KEY = {
+  approve: 'O',
+  refuse: 'V',
+  amend: 'I',
+  picture: 'S',
+  up: '↑',
+  down: '↓',
+  upToo: 'K',
+  downToo: 'J',
+  enter: 'Enter',
+  list: '?',
+} as const
+
+/** The letters that press a control of the row in focus, each the control that carries it as `data-key`. */
+const KEYED = new Set([KEY.approve, KEY.refuse, KEY.amend, KEY.picture].map((one) => one.toLowerCase()))
+
+/** Everything in a row that takes the focus of its own accord, or was given it. */
+const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]'
 
 /** A row the route would not settle, and what it said about it. Carried with the row's
  *  identity because the sentence belongs on the row it is about. */
@@ -288,6 +318,66 @@ export function ReviewQueue() {
     }
   }, [focusBackTo])
 
+  /** The numbers beside the queues, for the queue to go to when nothing waits here. */
+  const { counted } = useQueueCounts()
+  /** The one row of a telephone whose race is open under it, and nothing while none is. */
+  const [unfolded, setUnfolded] = useState<string | null>(null)
+  /** The row the focus was last in, which is the one Tab stops at. */
+  const [current, setCurrent] = useState<string | null>(null)
+  /** Whether the box that lists the keys is open. */
+  const [keysShown, setKeysShown] = useState(false)
+  /** Every row drawn, by its run, so the arrows and a decision can give one the focus. */
+  const rowElements = useRef(new Map<string, HTMLTableRowElement>())
+  /** The runs of the list in the order they are drawn, as the last render drew them. */
+  const listed = useRef<string[]>([])
+  /** The run of the row Tab stops at, as the last render chose it. */
+  const tabStop = useRef<string | null>(null)
+  /** The row to give the focus to once it is drawn: the next one, after a decision took this one away. */
+  const [focusRow, setFocusRow] = useState<string | null>(null)
+
+  const rowFor = (id: string) => (row: HTMLTableRowElement | null): void => {
+    if (row === null) {
+      rowElements.current.delete(id)
+    } else {
+      rowElements.current.set(id, row)
+    }
+  }
+
+  /* EVERY CONTROL OF EVERY ROW BUT ONE OUT OF THE ORDER OF TAB, after every drawing, because what a row holds
+     changes with the run (a link, the member's words with their addresses, a picture): asked of the page and not
+     listed, so a control added to the row tomorrow is taken out with the rest. The row Tab stops at gets its
+     controls back. */
+  useLayoutEffect(() => {
+    for (const [id, row] of rowElements.current) {
+      for (const one of row.querySelectorAll<HTMLElement>(FOCUSABLE)) {
+        if (id === tabStop.current) {
+          one.removeAttribute('tabindex')
+        } else {
+          one.setAttribute('tabindex', '-1')
+        }
+      }
+    }
+  })
+
+  /* AFTER A DECISION THE FOCUS GOES TO THE NEXT ROW (plan of administration 14.4, approved with the drafts): the
+     row decided is gone, and without this the focus fell to the top of the page.
+
+     ONLY WHERE THE FOCUS WENT WITH THE ROW, which is the page's body once the element that held it has left the
+     document: on the decided row itself, on one of its controls, or in a box over it that closed with the answer. A
+     decision is out for as long as the server takes, and meanwhile the moderator may have gone on: typing a reason
+     in the box of another row, or moving down the list with the arrows. Taken from there, the next letter he typed
+     was a key of the row it landed on, and in the review of PR 858 a reason typed for one run sent a decision about
+     another. */
+  useEffect(() => {
+    if (focusRow !== null) {
+      if (document.activeElement === document.body) {
+        rowElements.current.get(focusRow)?.focus()
+      }
+
+      setFocusRow(null)
+    }
+  }, [focusRow])
+
   /** Both panels close over a row once its answer is in, whichever answer it was: the owner's
    *  choice of 02.10.2026 among the outcomes offered, in the record's wording (PDL „Odbijanje
    *  zatvara pitanje kao i uspeh"): „na svaki odgovor servera pitanje se zatvara, a razlog
@@ -374,9 +464,15 @@ export function ReviewQueue() {
     setDeciding(true)
     setOutFor(one.id)
 
+    /* The row after this one, or the one before where this is the last: read before the request goes, while
+       this row is still in the list. */
+    const at = listed.current.indexOf(one.id)
+    const after = listed.current[at + 1] ?? listed.current[at - 1] ?? null
+
     try {
       if (await sendOne(one, answered)) {
         setSaid(null)
+        setFocusRow(after)
         clearResourceCache('verification')
 
         if (answered.approved) {
@@ -490,6 +586,56 @@ export function ReviewQueue() {
   const panelIsWorking = fixing !== null && fixing.id === outFor
   const placingIsWorking = placing !== null && placing.id === outFor
 
+  /**
+   * ONE KEY PRESSED WHILE THE FOCUS IS IN A ROW OF THE LIST (owner, 28.11.2026, O11: „rade samo dok je fokus u
+   * spisku"), and so heard on the row and nowhere else: a letter typed in the reason box or anywhere else on the
+   * page reaches no row, which is what WCAG 2.2 SC 2.1.4 asks of a shortcut of one letter.
+   *
+   * <p>The arrows (and J and K) move to the row above and below, Enter opens and folds the row in focus where a
+   * row folds, „?" opens the list of keys, and the four letters press the row's OWN control, the one that says the
+   * letter in its box: O the approval (or, on a race the calendar does not hold, the panel that is the only road
+   * to one), V the refusal, I the correction and S the picture of the proof. So a key is never a second door with
+   * rules of its own: whatever that control refuses (a picture not yet seen, a decision already out), the key
+   * refuses with it. X is gone with the choice of rows (owner, 28.11.2026, O13), and „/" with the search.
+   */
+  const onRowKey = (pressed: KeyboardEvent<HTMLTableRowElement>, id: string): void => {
+    if (pressed.altKey || pressed.ctrlKey || pressed.metaKey) {
+      return
+    }
+
+    const key = pressed.key.toLowerCase()
+    const step = key === 'arrowdown' || key === 'j' ? 1 : key === 'arrowup' || key === 'k' ? -1 : 0
+
+    if (step !== 0) {
+      pressed.preventDefault()
+      rowElements.current.get(listed.current[listed.current.indexOf(id) + step] ?? '')?.focus()
+
+      return
+    }
+
+    /* Enter on the row itself; on a button in it, Enter is that button's own press. */
+    if (key === 'enter' && pressed.target === pressed.currentTarget) {
+      pressed.preventDefault()
+      setUnfolded((was) => (was === id ? null : id))
+
+      return
+    }
+
+    if (key === '?') {
+      pressed.preventDefault()
+      setKeysShown(true)
+
+      return
+    }
+
+    const control = KEYED.has(key) ? pressed.currentTarget.querySelector<HTMLElement>(`[data-key="${key}"]`) : null
+
+    if (control !== null) {
+      pressed.preventDefault()
+      control.click()
+    }
+  }
+
   return (
     <div className="member">
       <QueueMeta queue={QUEUE.results} />
@@ -505,7 +651,8 @@ export function ReviewQueue() {
              whether the sweep is offered, the number it asks about and the rows it walks
              are one list. */
           /* And whose picture, where it was sent one, has been seen: the sweep is a door to the same
-             approval as a row's own Odobri, so it does not approve what that button may not. */
+             approval as a row's own Odobri, so it does not approve what that button may not (owner,
+             28.11.2026, O13: „Odobri sve" „preskače red čiji sadržaj nije viđen"). */
           const sweepable = waiting.filter((one) => one.raceId !== null && mayApprove(cardPictureOf(one, proofs)))
           const leftOver = waiting.filter(onARaceNotInTheCalendar).length
           const fixingRow = waiting.find((one) => one.id === fixing?.id)
@@ -515,351 +662,424 @@ export function ReviewQueue() {
              somebody else is gone, and without this the moderator would watch it go with no word
              about why. Said over the table, where the row stood is no longer anywhere. */
           const saidOfNoRow = said !== null && !waiting.some((one) => one.id === said.id) ? said : null
+          /* THE ONE ROW THE TAB KEY STOPS AT: the row last in focus while it is still in the list, and the first
+             row otherwise. Held for the keys and for the effect that takes every other row out of the order of
+             Tab, and the order of the rows for the arrows and for the row the focus goes to after a decision. */
+          const stop = waiting.some((one) => one.id === current) ? current : (waiting[0]?.id ?? null)
+
+          tabStop.current = stop
+          listed.current = waiting.map((one) => one.id)
+
+          /* WHERE TO GO WHEN NOTHING WAITS HERE (plan of administration 7.7, approved with the drafts on
+             28.11.2026): the next queue with something in it, by its name and without its number, and only among
+             the queues this reader may open (`useQueueCounts`). Where none has, the sentence alone. */
+          const next = counted.find(({ queue, count }) => queue.id !== QUEUE.results.id && count > 0)
 
           return (
             <>
-              <div className="pending__bar">
-                <h2 className="profile__section">
+              <TableBar
+                action={
+                  /* One decision for the whole queue (owner, 01.08.2026), offered only
+                     where there is something for it to do: asked of everything waiting it
+                     stood over a queue it would step over whole, and asked „Odobriti 0
+                     stavki?" (review, 31.08.2026). It asks first, because an approval puts a
+                     result into the standings and nothing undoes it. NO CHOICE OF ROWS beside
+                     it (owner, 28.11.2026, O13: „ne treba da postoji opcija Odobri izabrane ...
+                     A odobri sve treba da postoji"). */
+                  sweepable.length > 0 ? (
+                    <button
+                      type="button"
+                      className="button button--secondary"
+                      aria-disabled={deciding}
+                      onClick={() => {
+                        if (deciding || !window.confirm(t('verification.approveAllAsk', { count: sweepable.length }))) {
+                          return
+                        }
+
+                        void sweep(sweepable)
+                      }}
+                    >
+                      {t('verification.approveAll')}
+                    </button>
+                  ) : undefined
+                }
+              >
+                <h2 className="profile__section review-bar__title">
                   {t('review.waiting')} <span className="profile__count">{waiting.length}</span>
                 </h2>
+              </TableBar>
 
-                {/* One decision for the whole queue (owner, 01.08.2026), offered only
-                    where there is something for it to do: asked of everything waiting it
-                    stood over a queue it would step over whole, and asked „Odobriti 0
-                    stavki?" (review, 31.08.2026). It asks first, because an approval puts a
-                    result into the standings and nothing undoes it. */}
-                {sweepable.length > 0 && (
-                  <button
-                    type="button"
-                    className="button button--secondary"
-                    aria-disabled={deciding}
-                    onClick={() => {
-                      if (
-                        deciding ||
-                        !window.confirm(t('verification.approveAllAsk', { count: sweepable.length }))
-                      ) {
-                        return
-                      }
+              <Swept count={swept} />
 
-                      void sweep(sweepable)
-                    }}
-                  >
-                    {t('verification.approveAll')}
-                  </button>
-                )}
+              {/* And how many the sweep stepped over, said where it says what it did:
+                  without it the queue simply does not empty and nothing says why (owner,
+                  31.08.2026). Only after a sweep, since before one there is nothing to
+                  explain. */}
+              {swept !== null && leftOver > 0 && <p className="profile__empty">{t('review.sweptLeft', { count: leftOver })}</p>}
 
-                <Swept count={swept} />
-
-                {/* And how many the sweep stepped over, said where it says what it did:
-                    without it the queue simply does not empty and nothing says why (owner,
-                    31.08.2026). Only after a sweep, since before one there is nothing to
-                    explain. */}
-                {swept !== null && leftOver > 0 && (
-                  <p className="profile__empty">{t('review.sweptLeft', { count: leftOver })}</p>
-                )}
-
-                {saidOfNoRow !== null && <WhatTheServerSaid answer={saidOfNoRow.answer} />}
-              </div>
+              {saidOfNoRow !== null && <WhatTheServerSaid answer={saidOfNoRow.answer} />}
 
               {waiting.length === 0 ? (
-                <p className="profile__empty">{t('review.empty')}</p>
+                <p className="profile__empty">
+                  <span>{t('review.empty')}</span>
+                  {next !== undefined && (
+                    <>
+                      {' '}
+                      {t('review.next')} <Link to={`/${locale}/${next.queue.path}`}>{t(next.queue.labelKey)}</Link>
+                    </>
+                  )}
+                </p>
               ) : (
-                <div className="table-scroll">
-                  <table className="table">
-                    <caption className="visually-hidden">{t('review.waiting')}</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">{t('newResult.date')}</th>
-                        <th scope="col">{t('competitors.columns.member')}</th>
-                        {/* „Trka" and not „Događaj": what stands in this column is the race
-                            (owner, 23.08.2026). */}
-                        <th scope="col">{t('profile.columns.race')}</th>
-                        {/* The day it was sent, in a column of its own and never in place of
-                            the day it was run (owner, 18.09.2026: „Odnosno verifikator vidi kad
-                            je rezultat poslat"): two days in one column would be read as one.
-                            Fourth and not second, because the shared table reads its first
-                            three columns from the left by position (`styles/table.css`), and
-                            the race is words: placed second, this column pushed the race to
-                            the fourth place and right-aligned it, measured at 360 and 1280. */}
-                        <th scope="col" className="table__hide-phone">
-                          {t('review.sentOn')}
-                        </th>
-                        <th scope="col" className="table__hide-phone">
-                          {t('profile.columns.distance')}
-                        </th>
-                        <th scope="col" className="table__hide-phone">
-                          {t('rankings.columns.ascent')}
-                        </th>
-                        <th scope="col" className="table__hide-phone">
-                          {t('rankings.columns.descent')}
-                        </th>
-                        <th scope="col">{t('profile.columns.time')}</th>
-                        {/* NO POINTS, at any width: the owner's answer of 10.10.2026 (question 22),
-                            „Bodovi izlaze iz reda za proveru", because points before an approval
-                            count for nothing and the moderator decides the figures, not the points
-                            (his decision of 28.09.2026 keeps them from being written „bilo kome
-                            prilikom unosa parametara"). */}
-                        <th scope="col">{t('review.decision')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {waiting.map((one) => {
-                        const counted = countedOf(one)
+                <>
+                  <div className="table-scroll">
+                    <table className="table table--compact review-table">
+                      <caption className="visually-hidden">{t('review.waiting')}</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">{t('newResult.date')}</th>
+                          <th scope="col">{t('competitors.columns.member')}</th>
+                          {/* „Trka" and not „Događaj": what stands in this column is the race
+                              (owner, 23.08.2026). */}
+                          <th scope="col">{t('profile.columns.race')}</th>
+                          <th scope="col">{t('profile.columns.distance')}</th>
+                          <th scope="col">{t('rankings.columns.ascent')}</th>
+                          <th scope="col">{t('rankings.columns.descent')}</th>
+                          <th scope="col">{t('profile.columns.time')}</th>
+                          {/* The day it was sent, in a column of its own and never in place of
+                              the day it was run (owner, 18.09.2026: „Odnosno verifikator vidi kad
+                              je rezultat poslat"): two days in one column would be read as one.
+                              After the time, as the approved draft has it (28.11.2026): this table
+                              aligns its own columns (`ReviewQueue.css`), so the place of a column
+                              no longer decides which side it reads from. */}
+                          <th scope="col">{t('review.sentOn')}</th>
+                          {/* NO POINTS, at any width: the owner's answer of 10.10.2026 (question 22),
+                              „Bodovi izlaze iz reda za proveru", because points before an approval
+                              count for nothing and the moderator decides the figures, not the points
+                              (his decision of 28.09.2026 keeps them from being written „bilo kome
+                              prilikom unosa parametara"). */}
+                          <th scope="col">{t('review.decision')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {waiting.map((one) => {
+                          const counted = countedOf(one)
+                          const opened = unfolded === one.id
+                          const proof = cardPictureOf(one, proofs)
+                          const day = one.raceDate === null ? '' : formatShortDate(one.raceDate, locale)
+                          const named = one.who === '' ? one.memberNumber : one.who
 
-                        return (
-                          <tr key={one.id}>
-                            <td>{one.raceDate === null ? '' : formatShortDate(one.raceDate, locale)}</td>
-                            <td className="review__member">
-                              {/* THE NAME AND THE NUMBER (owner, 28.11.2026, O6 of the plan of the
-                                  administration: „kolona Član nosi ime i broj; ime se ne skraćuje"). The
-                                  name is the one the server already serves on every row of every queue
-                                  (`VerificationApi.Waiting.who`, off the member's own record and never
-                                  behind the choice to hide a profile: the administration reads a hidden
-                                  profile, PDL P23), whole, and the number under it as it stands under the
-                                  name on the rows of the members. A row naming nobody has the number only. */}
-                              {one.who !== '' && <span className="review__who">{one.who}</span>}
-                              <span className="table__member-number">{one.memberNumber}</span>
-                            </td>
-                            <td>
-                              {/* That the calendar does not hold this race, said in the corner
-                                  of the row (owner, 31.08.2026: „te trke treba da imaju posebnu
-                                  naznaku NOVO negde u ćošku"). A run with a day and no race is
-                                  what that is; a row naming no run has neither and is not one. */}
-                              {onARaceNotInTheCalendar(one) && (
-                                <span className="review__new">
-                                  {t('review.newRace')}
-                                  {/* And what it means, for whoever cannot see a corner. */}
-                                  <span className="visually-hidden">{t('review.newRaceTitle')}</span>
-                                </span>
-                              )}
-                              {/* A link only where the address is one this portal is willing to
-                                  hand a browser (`data/outsideLink.ts` says why both sides ask),
-                                  and the name alone otherwise, saying that something was sent
-                                  which the portal will not open. The race and not the event it
-                                  was run at (owner, 23.08.2026), as it is named today. */}
-                              {outsideLink(one.link) === undefined ? (
-                                <>
-                                  {one.subject}
-                                  {one.link !== '' && (
-                                    <span className="outside-host">{t('review.unusableLink')}</span>
-                                  )}
-                                </>
-                              ) : (
-                                /* `noreferrer` because the host is one the member chose, and
-                                   without it the address of this administrative screen travels
-                                   there in the `Referer`; `noopener` is written out rather than
-                                   left to a browser's default. */
-                                <a href={outsideLink(one.link)} rel="noreferrer noopener" target="_blank">
-                                  {one.subject}
-                                  <span className="outside-host">{outsideHost(one.link)}</span>
-                                </a>
-                              )}
-                              {/* That this corrects a result already counted, and nothing about
-                                  what changed (owner, 27.08.2026: „samo labela, ne šta je
-                                  ispravljano"). */}
-                              {one.kind === 'correction' && (
-                                <span className="tag tag--corrected">{t('admin.corrected')}</span>
-                              )}
-                              {/* THAT THE MEMBER SENT IT AS A RUN OF AN UNSCORED RACE, as a fact and never
-                                  as a choice (PDL, 15.11.2026, „moderator vrstu ne menja. Vrsta je onakva
-                                  kakvu je član izabrao; ako je pogrešio, moderator odbija prijavu uz
-                                  razlog"). A scored race is the ordinary case and carries no word. */}
-                              {one.eventKind === 'unscored' && (
-                                <span className="tag">{t('event.kind.unscored')}</span>
-                              )}
-                              {/* What the member wrote in his own words: a start number, a watch
-                                  that stopped. Its own line and never the link under the name,
-                                  which it once was, and became an address made of his sentence.
-                                  An address IN the words is a link the moderator may press, and
-                                  only one that `addressesIn` accepts (owner, 03.10.2026, PDL P9:
-                                  „prepoznavanje linka kao u opisu lige"); every other word stays
-                                  as it was typed. */}
-                              {one.body !== '' && (
-                                <span className="review__said">
-                                  <AddressesAsLinks text={one.body} />
-                                </span>
-                              )}
-                              {/* THE PICTURE SENT AS PROOF, beside the run it proves (owner, 28.09.2026:
-                                  „moderator ih vidi uz rezultat u redu za proveru"), drawn small in the row
-                                  and opened whole by a press, because a proof is never cut (PDL P11). */}
-                              <ProofPicture
-                                one={one}
-                                broken={cardPictureOf(one, proofs) === 'failed'}
-                                onOutcome={reportTheProof}
-                              />
-                              {/* WHERE THE MEMBER SAID THE RACE WAS RUN, on a run on a race the
-                                  calendar does not hold, and its country: the owner's answer of
-                                  10.10.2026, „moderator u redu vidi mesto koje je član upisao", the
-                                  town the event his approval makes will stand in. Typed by a member,
-                                  so it stands in its own direction (`bdi`): a letter that turns the
-                                  direction of writing stays inside it rather than turning the
-                                  words around it. A run from the calendar is answered with no
-                                  town (`VerificationApi`). */}
-                              {one.city !== '' && (
-                                <span className="review__town">
-                                  {t('newResult.city')}: <bdi>{one.city}</bdi>
-                                  {one.country !== '' && ` (${countryName(one.country)})`}
-                                </span>
-                              )}
-                              {/* THE FIGURES AND THE DAY IT WAS SENT, UNDER THE NAME, ON A TELEPHONE
-                                  ONLY: the owner's answer of 10.10.2026 (question 20), in the
-                                  record's wording, „Red za proveru na telefonu pokazuje brojke
-                                  (dužina, uspon, spust i „Poslato") ispod naziva trke", so the
-                                  moderator sees what he approves. The columns that carry them on a
-                                  wider screen are `table__hide-phone`, and this is their other half
-                                  (`styles/table.css`), so one of the two is drawn and never both.
-                                  The time has a column of its own on a telephone already. */}
-                              <div className="table__phone-only">
-                                <dl className="review__figures">
+                          return (
+                            <tr
+                              key={one.id}
+                              ref={rowFor(one.id)}
+                              data-run={one.id}
+                              className={opened ? 'review-table__row review-table__row--open' : 'review-table__row'}
+                              /* THE LIST IS ONE STOP FOR TAB (plan of administration 14.4, derived from WCAG 2.2
+                                 and approved with the drafts): the row in focus is reached by Tab and the others
+                                 by the arrows, and the controls of every other row are taken out of the order of
+                                 Tab by the effect above, so Tab from the row walks its own controls and then
+                                 leaves the list. */
+                              tabIndex={one.id === stop ? 0 : -1}
+                              onFocus={() => {
+                                setCurrent(one.id)
+                              }}
+                              onKeyDown={(pressed) => {
+                                onRowKey(pressed, one.id)
+                              }}
+                            >
+                              <td className="review-table__day">{day}</td>
+                              <td className="review__member review-table__member">
+                                {/* THE NAME AND THE NUMBER (owner, 28.11.2026, O6 of the plan of the
+                                    administration: „kolona Član nosi ime i broj; ime se ne skraćuje"). The
+                                    name is the one the server already serves on every row of every queue
+                                    (`VerificationApi.Waiting.who`, off the member's own record and never
+                                    behind the choice to hide a profile: the administration reads a hidden
+                                    profile, PDL P23), whole and on one line beside the number at the width of
+                                    a desktop, as the approved draft draws it. A row naming nobody has the
+                                    number only. */}
+                                {one.who !== '' && (
+                                  <>
+                                    <span className="review__who">{one.who}</span>{' '}
+                                  </>
+                                )}
+                                <span className="table__member-number">{one.memberNumber}</span>
+                                {/* THE ROW OF A TELEPHONE, under the name, and drawn only below the width of the
+                                    table (`ReviewQueue.css`): the time, the distance, the day and the race, in that
+                                    order so the dots cut the race and never the day (plan of administration,
+                                    remark of 28.11.2026: „drugi red ide redom vreme · km · datum · trka").
+                                    And the climb, the fall and the day it was sent on a line of their own
+                                    under it, because a telephone shows the figures without a press (the owner's
+                                    answer of 10.10.2026: „Red za proveru na telefonu pokazuje brojke (dužina,
+                                    uspon, spust i „Poslato") ispod naziva trke"). Words only, no link: the
+                                    links of the row are in its race, which the arrow opens. */}
+                                <span className="review-table__line">
                                   {counted !== null && (
                                     <>
-                                      <div>
-                                        <dt>{t('profile.columns.distance')}</dt>
-                                        <dd>{formatNumber(counted.distanceKm, locale, 2)}</dd>
-                                      </div>
-                                      <div>
-                                        <dt>{t('rankings.columns.ascent')}</dt>
-                                        <dd>{formatNumber(counted.ascentM, locale)}</dd>
-                                      </div>
-                                      <div>
-                                        <dt>{t('rankings.columns.descent')}</dt>
-                                        <dd>{formatNumber(counted.descentM, locale)}</dd>
-                                      </div>
+                                      <span className="review-table__time">{formatDuration(counted.seconds)}</span>
+                                      {' · '}
+                                      {t('units.kilometers', { value: formatNumber(counted.distanceKm, locale, 2) })}
+                                      {' · '}
                                     </>
                                   )}
-                                  <div>
-                                    <dt>{t('review.sentOn')}</dt>
-                                    <dd>{formatShortDate(one.date, locale)}</dd>
-                                  </div>
-                                </dl>
-                              </div>
-                            </td>
-                            <td className="table__hide-phone">{formatShortDate(one.date, locale)}</td>
-                            <td className="table__hide-phone">
-                              {counted === null ? '' : formatNumber(counted.distanceKm, locale, 2)}
-                            </td>
-                            <td className="table__hide-phone">
-                              {counted === null ? '' : formatNumber(counted.ascentM, locale)}
-                            </td>
-                            <td className="table__hide-phone">
-                              {counted === null ? '' : formatNumber(counted.descentM, locale)}
-                            </td>
-                            <td>{counted === null ? '' : formatDuration(counted.seconds)}</td>
-                            <td>
-                              {/* The buttons in a box inside the cell, never on the cell itself:
-                                  a `td` laid out as a flex container leaves the table and stops
-                                  lining up with the row (Member.css). */}
-                              <div className="review__decide">
-                                {/* A run on a race the calendar does not hold is approved through
-                                    the panel that names its race and in no other way (the owner's
-                                    answer of 10.10.2026, „red NOVO se odobrava samo kroz panel u kom
-                                    se upisuje ili bira trka"): a plain „Odobri" on it is not drawn,
-                                    and the route refuses one anyway. Opening the panel decides
-                                    nothing, so, like every button that opens a box, it is never
-                                    told off. */}
-                                {onARaceNotInTheCalendar(one) && counted !== null ? (
-                                  <button
-                                    type="button"
-                                    ref={buttonFor(one.id, 'race')}
-                                    /* `review__place` lets its four words wrap where the other buttons
-                                       of the cell keep to one line (Verification.css says why). */
-                                    className="button button--primary review__place"
-                                    onClick={() => {
-                                      openedFrom(one.id, 'race')
-                                      setOpen(null)
-                                      setFixing(null)
-                                      setOpening((was) => was + 1)
-                                      setPlacing({
-                                        id: one.id,
-                                        day: one.raceDate,
-                                        raceName: one.subject,
-                                        chosen: null,
-                                        /* THE EVENT THE MEMBER NAMED (V66): the one he chose, linked by
-                                           its key, or the name he typed; a run sent before V66 named
-                                           none, and its race's name stands in, as it did. */
-                                        eventName: one.eventName ?? one.subject,
-                                        /* A run that names its event by its key names it by its name as
-                                           well, the name it has now (`VerificationApi.Waiting`). */
-                                        event:
-                                          one.eventId === null ? null : { eventId: one.eventId, said: String(one.eventName) },
-                                        /* The run's own town, to start a new event's place from
-                                           (approved 19.10.2026: „popunjeno mestom prijave”). */
-                                        city: one.city,
-                                        country: one.country,
-                                        /* What came with the run was written by nobody here. */
-                                        countryWrote: null,
-                                        kind: raceKind(one.raceKind),
-                                        scored: one.eventKind !== 'unscored',
-                                        written: writtenFrom(counted),
-                                      })
-                                    }}
-                                  >
-                                    {t('review.placeRace')}
-                                  </button>
-                                ) : (
+                                  {day !== '' && (
+                                    <>
+                                      {day}
+                                      {' · '}
+                                    </>
+                                  )}
+                                  {one.subject}
+                                </span>
+                                <span className="review-table__line">
+                                  {counted !== null && (
+                                    <>
+                                      {t('review.ascentLine', { value: formatNumber(counted.ascentM, locale) })}
+                                      {' · '}
+                                      {t('review.descentLine', { value: formatNumber(counted.descentM, locale) })}
+                                      {' · '}
+                                    </>
+                                  )}
+                                  {t('review.sentLine', { day: formatShortDate(one.date, locale) })}
+                                </span>
+                              </td>
+                              <td
+                                id={`review-${one.id}-race`}
+                                className={
+                                  one.photoId === null ? 'review-table__race' : 'review-table__race review-table__race--proof'
+                                }
+                                /* THE WHOLE OF WHAT THE CELL CUTS, for the pointer: the row is one line at the width
+                                   of a desktop and the dots take the town first, then the address or the note, then
+                                   the race's name (plan of administration, 28.11.2026). A reader is read the cell's
+                                   own words, which the dots never take out of the page. */
+                                title={raceInWords(one, t)}
+                              >
+                                <RaceLine one={one} />
+                                {/* THE PICTURE SENT AS PROOF, beside the run it proves (owner, 28.09.2026:
+                                    „moderator ih vidi uz rezultat u redu za proveru"), drawn small in the row
+                                    and opened whole by a press, because a proof is never cut (PDL P11). Drawn at
+                                    every width, a telephone's included, and never folded away: a picture that is
+                                    not on the screen still loads, and would open „Odobri" for a picture nobody
+                                    saw (PDL, 27.09.2026: „Moderator mora da vidi sliku koju odobrava"). */}
+                                <ProofPicture one={one} broken={proof === 'failed'} onOutcome={reportTheProof} />
+                              </td>
+                              <td>{counted === null ? '' : formatNumber(counted.distanceKm, locale, 2)}</td>
+                              <td>{counted === null ? '' : formatNumber(counted.ascentM, locale)}</td>
+                              <td>{counted === null ? '' : formatNumber(counted.descentM, locale)}</td>
+                              <td>{counted === null ? '' : formatDuration(counted.seconds)}</td>
+                              <td>{formatShortDate(one.date, locale)}</td>
+                              <td className="review-table__act">
+                                {/* The buttons in a box inside the cell, never on the cell itself:
+                                    a `td` laid out as a flex container leaves the table and stops
+                                    lining up with the row (Member.css). On a telephone they stay in the
+                                    row, beside the words where they fit and under them where they do not
+                                    (owner, 28.11.2026, O3: „radnje ostaju vidljive u redu"). */}
+                                <div className="review__decide">
+                                  {/* A run on a race the calendar does not hold is approved through
+                                      the panel that names its race and in no other way (the owner's
+                                      answer of 10.10.2026, „red NOVO se odobrava samo kroz panel u kom
+                                      se upisuje ili bira trka"): a plain „Odobri" on it is not drawn,
+                                      and the route refuses one anyway. Opening the panel decides
+                                      nothing, so, like every button that opens a box, it is never
+                                      told off. */}
+                                  {onARaceNotInTheCalendar(one) && counted !== null ? (
+                                    <button
+                                      type="button"
+                                      ref={buttonFor(one.id, 'race')}
+                                      data-key={KEY.approve.toLowerCase()}
+                                      aria-keyshortcuts={KEY.approve}
+                                      /* `review__place` lets its four words wrap where the other buttons
+                                         of the cell keep to one line (ReviewQueue.css says why). */
+                                      className="button button--primary review__place"
+                                      onClick={() => {
+                                        openedFrom(one.id, 'race')
+                                        setOpen(null)
+                                        setFixing(null)
+                                        setOpening((was) => was + 1)
+                                        setPlacing({
+                                          id: one.id,
+                                          day: one.raceDate,
+                                          raceName: one.subject,
+                                          chosen: null,
+                                          /* THE EVENT THE MEMBER NAMED (V66): the one he chose, linked by
+                                             its key, or the name he typed; a run sent before V66 named
+                                             none, and its race's name stands in, as it did. */
+                                          eventName: one.eventName ?? one.subject,
+                                          /* A run that names its event by its key names it by its name as
+                                             well, the name it has now (`VerificationApi.Waiting`). */
+                                          event:
+                                            one.eventId === null ? null : { eventId: one.eventId, said: String(one.eventName) },
+                                          /* The run's own town, to start a new event's place from
+                                             (approved 19.10.2026: „popunjeno mestom prijave”). */
+                                          city: one.city,
+                                          country: one.country,
+                                          /* What came with the run was written by nobody here. */
+                                          countryWrote: null,
+                                          kind: raceKind(one.raceKind),
+                                          scored: one.eventKind !== 'unscored',
+                                          written: writtenFrom(counted),
+                                        })
+                                      }}
+                                    >
+                                      {t('review.placeRace')}
+                                    </button>
+                                  ) : (
+                                    <ActionButton
+                                      symbol={SYMBOL.check}
+                                      word={t('review.approve')}
+                                      tipped={t('review.keyed', { word: t('review.approve'), key: KEY.approve })}
+                                      data-key={KEY.approve.toLowerCase()}
+                                      aria-keyshortcuts={KEY.approve}
+                                      className="button button--primary"
+                                      aria-disabled={deciding || !mayApprove(proof)}
+                                      onClick={() => {
+                                        void decide(one, anApproval())
+                                      }}
+                                    />
+                                  )}
+                                  {/* Opening a box decides nothing, so it is never told off; what
+                                      the box sends is, while a decision is out (`decide`). */}
                                   <ActionButton
-                                    symbol={SYMBOL.check}
-                                    word={t('review.approve')}
-                                    className="button button--primary"
-                                    aria-disabled={deciding || !mayApprove(cardPictureOf(one, proofs))}
-                                    onClick={() => {
-                                      void decide(one, anApproval())
-                                    }}
-                                  />
-                                )}
-                                {/* Opening a box decides nothing, so it is never told off; what
-                                    the box sends is, while a decision is out (`decide`). */}
-                                <ActionButton
-                                  symbol={SYMBOL.back}
-                                  word={t('review.sendBack')}
-                                  className="button button--secondary"
-                                  aria-disabled={!mayRefuse(cardPictureOf(one, proofs))}
-                                  ref={buttonFor(one.id, 'reason')}
-                                  onClick={() => {
-                                    if (!mayRefuse(cardPictureOf(one, proofs))) {
-                                      return
-                                    }
-
-                                    openedFrom(one.id, 'reason')
-                                    setFixing(null)
-                                    setPlacing(null)
-                                    setOpen({ id: one.id, memberNumber: one.memberNumber })
-                                    setNote('')
-                                  }}
-                                />
-                                {/* The figures alone are set only on a race the calendar holds: there
-                                    the race answers which of them it fixes, and the route counts
-                                    the rest at the moderator's numbers. On a race it does not hold
-                                    they are set in the panel that names the race, and a row naming
-                                    no run has no figures to set. */}
-                                {one.raceId !== null && counted !== null && (
-                                  <ActionButton
-                                    symbol={SYMBOL.pencil}
-                                    word={t('review.amend')}
+                                    symbol={SYMBOL.back}
+                                    word={t('review.sendBack')}
+                                    tipped={t('review.keyed', { word: t('review.sendBack'), key: KEY.refuse })}
+                                    data-key={KEY.refuse.toLowerCase()}
+                                    aria-keyshortcuts={KEY.refuse}
                                     className="button button--secondary"
-                                    ref={buttonFor(one.id, 'figures')}
+                                    aria-disabled={!mayRefuse(proof)}
+                                    ref={buttonFor(one.id, 'reason')}
                                     onClick={() => {
-                                      openedFrom(one.id, 'figures')
-                                      setOpen(null)
+                                      if (!mayRefuse(cardPictureOf(one, proofs))) {
+                                        return
+                                      }
+
+                                      openedFrom(one.id, 'reason')
+                                      setFixing(null)
                                       setPlacing(null)
-                                      setFixing({
-                                        id: one.id,
-                                        kind: raceKind(one.raceKind),
-                                        scored: one.eventKind !== 'unscored',
-                                        written: writtenFrom(counted),
-                                      })
+                                      setOpen({ id: one.id, memberNumber: one.memberNumber })
+                                      setNote('')
                                     }}
                                   />
-                                )}
-                              </div>
-                              {said?.id === one.id && <WhatTheServerSaid answer={said.answer} />}
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                                  {/* The figures alone are set only on a race the calendar holds: there
+                                      the race answers which of them it fixes, and the route counts
+                                      the rest at the moderator's numbers. On a race it does not hold
+                                      they are set in the panel that names the race, and a row naming
+                                      no run has no figures to set. */}
+                                  {one.raceId !== null && counted !== null && (
+                                    <ActionButton
+                                      symbol={SYMBOL.pencil}
+                                      word={t('review.amend')}
+                                      tipped={t('review.keyed', { word: t('review.amend'), key: KEY.amend })}
+                                      data-key={KEY.amend.toLowerCase()}
+                                      aria-keyshortcuts={KEY.amend}
+                                      className="button button--secondary"
+                                      ref={buttonFor(one.id, 'figures')}
+                                      onClick={() => {
+                                        openedFrom(one.id, 'figures')
+                                        setOpen(null)
+                                        setPlacing(null)
+                                        setFixing({
+                                          id: one.id,
+                                          kind: raceKind(one.raceKind),
+                                          scored: one.eventKind !== 'unscored',
+                                          written: writtenFrom(counted),
+                                        })
+                                      }}
+                                    />
+                                  )}
+                                  {/* THE ARROW AT THE END OF THE ROW OF A TELEPHONE (owner, 28.11.2026, O3 and the
+                                      approved draft): it opens what the two lines under the name do not carry,
+                                      the race with its address or the member's words and the town, and the
+                                      number. Named by the row, so a reader's list of controls tells them apart;
+                                      not drawn from the width of the table up, where the row carries all of it. */}
+                                  <ActionButton
+                                    symbol={opened ? SYMBOL.up : SYMBOL.down}
+                                    word={t(opened ? 'verification.foldCard' : 'verification.openCard')}
+                                    name={t(opened ? 'verification.foldCardNamed' : 'verification.openCardNamed', { name: named })}
+                                    className="button button--secondary review-table__toggle"
+                                    aria-expanded={opened}
+                                    aria-controls={`review-${one.id}-race`}
+                                    onClick={() => {
+                                      setUnfolded(opened ? null : one.id)
+                                    }}
+                                  />
+                                </div>
+                                {said?.id === one.id && <WhatTheServerSaid answer={said.answer} />}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* THE KEYS, SAID UNDER THE LIST where there is a keyboard to press them (O11), and every one of
+                      them in the box that opens on „?" or on the press of the last of these words. */}
+                  <p className="review-keys">
+                    <kbd>{KEY.up}</kbd>
+                    <kbd>{KEY.down}</kbd> {t('review.keys.lineRow')}
+                    {' · '}
+                    <kbd>{KEY.approve}</kbd> {t('review.keys.lineApprove')}
+                    {' · '}
+                    <kbd>{KEY.refuse}</kbd> {t('review.keys.lineRefuse')}
+                    {' · '}
+                    <kbd>{KEY.amend}</kbd> {t('review.keys.lineAmend')}
+                    {' · '}
+                    <kbd>{KEY.enter}</kbd> {t('review.keys.lineOpen')}
+                    {' · '}
+                    <button
+                      type="button"
+                      className="review-keys__all"
+                      onClick={() => {
+                        setKeysShown(true)
+                      }}
+                    >
+                      <kbd>{KEY.list}</kbd> {t('review.keys.lineAll')}
+                    </button>
+                  </p>
+                </>
+              )}
+
+              {keysShown && (
+                <Prompt
+                  title={t('review.keys.title')}
+                  choices={[]}
+                  decline={t('review.keys.close')}
+                  onDecline={() => {
+                    setKeysShown(false)
+                  }}
+                >
+                  <dl className="review-keys__list">
+                    <dt>
+                      <kbd>{KEY.up}</kbd> <kbd>{KEY.down}</kbd> {t('review.keys.or')} <kbd>{KEY.upToo}</kbd>{' '}
+                      <kbd>{KEY.downToo}</kbd>
+                    </dt>
+                    <dd>{t('review.keys.rows')}</dd>
+                    <dt>
+                      <kbd>{KEY.enter}</kbd>
+                    </dt>
+                    <dd>{t('review.keys.open')}</dd>
+                    <dt>
+                      <kbd>{KEY.approve}</kbd>
+                    </dt>
+                    <dd>{t('review.keys.approve')}</dd>
+                    <dt>
+                      <kbd>{KEY.refuse}</kbd>
+                    </dt>
+                    <dd>{t('review.keys.refuse')}</dd>
+                    <dt>
+                      <kbd>{KEY.amend}</kbd>
+                    </dt>
+                    <dd>{t('review.keys.amend')}</dd>
+                    <dt>
+                      <kbd>{KEY.picture}</kbd>
+                    </dt>
+                    <dd>{t('review.keys.picture')}</dd>
+                    <dt>
+                      <kbd>{KEY.list}</kbd>
+                    </dt>
+                    <dd>{t('review.keys.list')}</dd>
+                  </dl>
+                  <p className="review-keys__note">{t('review.keys.note')}</p>
+                </Prompt>
               )}
 
               {fixing !== null && fixingRow !== undefined && (
@@ -1169,7 +1389,8 @@ function ProofPicture({
   const address = photoPath(one.id, photoId)
 
   return (
-    <a className="review__proof" href={address} target="_blank" rel="noopener">
+    /* S opens it whole from the keyboard, as a press does (O11: „S slika"). */
+    <a className="review__proof" href={address} target="_blank" rel="noopener" data-key={KEY.picture.toLowerCase()}>
       <img
         key={photoId}
         className="review__proof-picture"
@@ -1180,4 +1401,95 @@ function ProofPicture({
       />
     </a>
   )
+}
+
+/**
+ * THE RACE OF A RUN, ON ONE LINE AT THE WIDTH OF A DESKTOP (owner, 28.11.2026, the approved draft: one row of
+ * 40 px at 1280), in two parts: the race's name, which keeps its whole width while it fits, and after it what
+ * the run carries besides, which the dots take first, from its end: the town, then the member's words or the
+ * address, then the marks (plan of administration, 28.11.2026: „tri tačke prvo dobija mesto trke, pa veza, pa
+ * naziv trke"). On a telephone the arrow opens it, a part to a line (`ReviewQueue.css`).
+ */
+function RaceLine({ one }: { one: WaitingRun }) {
+  const { t } = useI18n()
+  const link = outsideLink(one.link)
+
+  return (
+    <span className="review-table__trk">
+      <span className="review-table__name">
+        {/* That the calendar does not hold this race, said before its name (owner, 31.08.2026: „te trke
+            treba da imaju posebnu naznaku NOVO negde u ćošku"). A run with a day and no race is what that
+            is; a row naming no run has neither and is not one. */}
+        {onARaceNotInTheCalendar(one) && (
+          <span className="review__new">
+            {t('review.newRace')}
+            {/* And what it means, for whoever cannot see a corner. */}
+            <span className="visually-hidden">{t('review.newRaceTitle')}</span>
+          </span>
+        )}
+        {/* A link only where the address is one this portal is willing to hand a browser
+            (`data/outsideLink.ts` says why both sides ask), and the name alone otherwise. The race and
+            not the event it was run at (owner, 23.08.2026), as it is named today. `noreferrer` because
+            the host is one the member chose, and without it the address of this administrative screen
+            travels there in the `Referer`; `noopener` is written out rather than left to a browser's
+            default. */}
+        {link === undefined ? (
+          one.subject
+        ) : (
+          <a href={link} rel="noreferrer noopener" target="_blank">
+            {one.subject}
+            <span className="outside-host">{outsideHost(one.link)}</span>
+          </a>
+        )}
+      </span>
+      <span className="review-table__rest">
+        {/* That this corrects a result already counted, and nothing about what changed (owner,
+            27.08.2026: „samo labela, ne šta je ispravljano"). */}
+        {one.kind === 'correction' && <span className="tag tag--corrected">{t('admin.corrected')}</span>}
+        {/* THAT THE MEMBER SENT IT AS A RUN OF AN UNSCORED RACE, as a fact and never as a choice (PDL,
+            15.11.2026, „moderator vrstu ne menja. Vrsta je onakva kakvu je član izabrao; ako je pogrešio,
+            moderator odbija prijavu uz razlog"). A scored race is the ordinary case and carries no word. */}
+        {one.eventKind === 'unscored' && <span className="tag">{t('event.kind.unscored')}</span>}
+        {/* That something was sent which the portal will not open. */}
+        {link === undefined && one.link !== '' && <span className="outside-host">{t('review.unusableLink')}</span>}
+        {/* What the member wrote in his own words: a start number, a watch that stopped. Its own part
+            and never the link under the name, which it once was, and became an address made of his
+            sentence. An address IN the words is a link the moderator may press, and only one that
+            `addressesIn` accepts (owner, 03.10.2026, PDL P9: „prepoznavanje linka kao u opisu lige");
+            every other word stays as it was typed. */}
+        {one.body !== '' && (
+          <span className="review__said">
+            <AddressesAsLinks text={one.body} />
+          </span>
+        )}
+        {/* WHERE THE MEMBER SAID THE RACE WAS RUN, and its country: the owner's answer of 10.10.2026,
+            „moderator u redu vidi mesto koje je član upisao", the town the event his approval makes will
+            stand in. Typed by a member, so it stands in its own direction (`bdi`). A run from the
+            calendar is answered with no town (`VerificationApi`). */}
+        {one.city !== '' && (
+          <span className="review__town">
+            {t('newResult.city')}: <bdi>{one.city}</bdi>
+            {one.country !== '' && ` (${countryName(one.country)})`}
+          </span>
+        )}
+      </span>
+    </span>
+  )
+}
+
+/** The words of the race's cell, whole, in the order it draws them: what the pointer is shown over a cut line. */
+function raceInWords(one: WaitingRun, t: Translate): string {
+  const link = outsideLink(one.link)
+
+  return [
+    onARaceNotInTheCalendar(one) ? t('review.newRace') : '',
+    link === undefined ? one.subject : `${one.subject} ${outsideHost(one.link)}`,
+    one.kind === 'correction' ? t('admin.corrected') : '',
+    one.eventKind === 'unscored' ? t('event.kind.unscored') : '',
+    link === undefined && one.link !== '' ? t('review.unusableLink') : '',
+    one.body,
+    one.city === '' ? '' : `${t('newResult.city')}: ${one.city}${one.country === '' ? '' : ` (${countryName(one.country)})`}`,
+  ]
+    .filter((part) => part !== '')
+    .join(' · ')
 }

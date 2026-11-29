@@ -241,6 +241,14 @@ const IN_PIXELS = new Map([
        column is drawn: in em it would take the column off a 1280 screen at 200% text. */
     'draws the column „Mesto", which below it folds under the name (22.10.2026)',
   ],
+  [
+    'pages/admin/ReviewQueue.css 1000',
+    /* The queue of results is one row of 40px from 1000px and the row of a telephone below it (owner,
+       28.11.2026, the approved draft), and below it the climb, the fall, the day it was sent and the race
+       fold under the name and behind the arrow. The width the closed list already has, and in pixels for the
+       reason the members' column gives above: in em it would fold a 1280 screen at 200% text. */
+    'draws the queue of results as a table, which below it folds the figures and the race under the name (29.11.2026)',
+  ],
 ])
 
 describe('space and corners are chosen from the scale, not typed', () => {
