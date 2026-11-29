@@ -1,9 +1,9 @@
-import { configure, fireEvent, screen, within } from '@testing-library/react'
+import { configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { timesDropped } from '../../data/client'
 import sr from '../../i18n/sr.json'
 import { must } from '../../test/at'
-import { measurePicture } from '../../test/picture'
+import { measurePicture, theMeasuringPicture } from '../../test/picture'
 import { renderAt } from '../../test/render'
 import { refused, serverThat, type Asked } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
@@ -97,6 +97,21 @@ async function moveTheCircle(box: ReturnType<typeof within>) {
   fireEvent.change(await box.findByLabelText('Veličina isečka'), { target: { value: '0.4' } })
 }
 
+/**
+ * MEASURES THE FILE JUST CHOSEN, and not the logo that stood before it. The file is read off the disc a turn
+ * after the choice (`FileReader`), and until that read ends the measuring picture still carries the old
+ * address, so a measurement taken at once measured THAT; the file arriving afterwards then undid whatever
+ * the case did in between (a field emptied, a press). The reader's own end is what is waited for: the
+ * measuring picture's address becomes the one it read (a data URL). Measured 29.11.2026 with a reader that
+ * answers 120 ms late (`pages/profile/theMembersPictureAndWords.test.tsx` fails the same way).
+ */
+async function measureTheFileChosen(): Promise<void> {
+  await waitFor(() => {
+    expect(theMeasuringPicture().getAttribute('src'), 'the file has not been read yet').toMatch(/^data:/)
+  })
+  await measurePicture()
+}
+
 describe('the logo of a team, on the page that changes the team', () => {
   it('says the team has none, and offers neither a send nor a removal of what is not there', async () => {
     const user = setupUser()
@@ -125,7 +140,7 @@ describe('the logo of a team, on the page that changes the team', () => {
     expect(await box.findByAltText(sr.teamLogo.currentAlt)).toBeVisible()
 
     await user.upload(box.getByLabelText(sr.teamLogo.choose), new File(['logo'], 'logo.png', { type: 'image/png' }))
-    await measurePicture()
+    await measureTheFileChosen()
     expect(await box.findByAltText(sr.teamLogo.chosenAlt)).toBeVisible()
 
     const dropped = timesDropped('verification')
@@ -208,7 +223,7 @@ describe('the logo of a team, on the page that changes the team', () => {
 
     await box.findByText(sr.teamLogo.none)
     await user.upload(box.getByLabelText(sr.teamLogo.choose), new File(['logo'], 'logo.png', { type: 'image/png' }))
-    await measurePicture()
+    await measureTheFileChosen()
     await user.click(box.getByRole('button', { name: sr.teamLogo.send }))
 
     expect(await box.findByText(sr.picture.sendRefused.thePictureIsTooBig)).toBeVisible()
@@ -224,7 +239,7 @@ describe('the logo of a team, on the page that changes the team', () => {
 
     await box.findByText(sr.teamLogo.standingNote)
     await user.upload(box.getByLabelText(sr.teamLogo.choose), new File(['logo'], 'logo.png', { type: 'image/png' }))
-    await measurePicture()
+    await measureTheFileChosen()
     fireEvent.change(box.getByLabelText(sr.teamLogo.choose), { target: { files: [] } })
     await measurePicture()
 

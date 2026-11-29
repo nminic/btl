@@ -29,6 +29,25 @@ configure({ asyncUtilTimeout: SLOW / 2 })
 const HIS = '000004'
 const LAPSED = '000032'
 
+/**
+ * MEASURES THE FILE JUST CHOSEN, and not the picture that stood before it.
+ *
+ * The card draws the picture that stands through the same hidden measuring picture a chosen file is
+ * measured by, so `measurePicture()` finds one the moment the card opens. The file is read off the disc a
+ * turn after the choice (`FileReader`), and until that read ends the element still carries the old address:
+ * a measurement taken before it measured THAT, nothing was picked yet, and the press that followed was a
+ * press with nothing to send (`aria-disabled`), so „Sačuvano" never came. Measured 29.11.2026: a reader
+ * that answers 120 ms late fails every case that chooses a file here; on the runner a busy turn does the same
+ * at random, which is the five red gates on branches that never touched the profile. The reader's own end is
+ * what is waited for: the measuring picture's address becomes the one it read (a data URL).
+ */
+async function measureTheFileChosen(): Promise<void> {
+  await waitFor(() => {
+    expect(theMeasuringPicture().getAttribute('src'), 'the file has not been read yet').toMatch(/^data:/)
+  })
+  await measurePicture()
+}
+
 const stops: (() => void)[] = []
 
 afterEach(() => {
@@ -127,7 +146,7 @@ describe('his picture, changed by the administration', () => {
       await panel.findByLabelText(sr.picture.choose),
       new File(['slika'], 'nova.jpg', { type: 'image/jpeg' }),
     )
-    await measurePicture()
+    await measureTheFileChosen()
     await panel.findByLabelText('Veličina isečka')
     await user.click(save)
 
@@ -157,7 +176,7 @@ describe('his picture, changed by the administration', () => {
       await panel.findByLabelText(sr.picture.choose),
       new File(['slika'], 'nova.jpg', { type: 'image/jpeg' }),
     )
-    await measurePicture()
+    await measureTheFileChosen()
     await panel.findByLabelText('Veličina isečka')
     await user.click(panel.getByRole('button', { name: sr.theirBoxes.pictureSave }))
 
@@ -232,7 +251,7 @@ describe('what each box opens with, and a press that cannot send', () => {
       await panel.findByLabelText(sr.picture.choose),
       new File(['slika'], 'nova.jpg', { type: 'image/jpeg' }),
     )
-    await measurePicture()
+    await measureTheFileChosen()
     await panel.findByLabelText('Veličina isečka')
     await user.click(save)
     await user.click(save)
@@ -358,7 +377,7 @@ describe('the circle of his picture, moved by the administration', () => {
       await panel.findByLabelText(sr.picture.choose),
       new File(['slika'], 'nova.jpg', { type: 'image/jpeg' }),
     )
-    await measurePicture()
+    await measureTheFileChosen()
     await panel.findByLabelText('Veličina isečka')
     await user.click(save)
     expect(await panel.findByText(sr.theirBoxes.saved)).toBeVisible()
@@ -661,7 +680,7 @@ describe('a member the public list does not carry', () => {
       await picture.findByLabelText(sr.picture.choose),
       new File(['slika'], 'nova.jpg', { type: 'image/jpeg' }),
     )
-    await measurePicture()
+    await measureTheFileChosen()
     await picture.findByLabelText('Veličina isečka')
     await user.click(picture.getByRole('button', { name: sr.theirBoxes.pictureSave }))
     expect(await picture.findByText(sr.theirBoxes.saved)).toBeVisible()
