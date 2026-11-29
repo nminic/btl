@@ -794,13 +794,16 @@ describe('the columns of the results table on a profile', () => {
        the event's column and is a judgement, narrower cuts a value in half and
        is a fault. */
     const css = readFileSync(join(process.cwd(), 'src/pages/Profile.css'), 'utf-8')
+    /* The figures (columns 3 to 7) are measured with 4 and 4 of padding since 29.11.2026, the wide layout's
+       `--space-4`, so each is the number above less 8, and the heads, which no longer break there, are in the
+       count: „Dužina (km)" is 78,9 and „Uspon (m)" 65,7 of letters. */
     const floors = [
       { column: 1, need: 104.17, of: 'a date in full' },
-      { column: 3, need: 97.48, of: 'a dot and 1.000,00 kilometres, in bold' },
-      { column: 4, need: 62.59, of: 'a climb of 88.888' },
-      { column: 5, need: 62.59, of: 'a fall of 88.888' },
-      { column: 6, need: 83.31, of: '888:59:59' },
-      { column: 7, need: 66.36, of: '200,00 in bold, wider than the word Bodovi' },
+      { column: 3, need: 89.48, of: 'a dot and 1.000,00 kilometres, in bold' },
+      { column: 4, need: 73.7, of: 'the head „Uspon (m)" in one line, and a climb of 88.888' },
+      { column: 5, need: 69.2, of: 'the head „Spust (m)" in one line, and a fall of 88.888' },
+      { column: 6, need: 75.31, of: '888:59:59' },
+      { column: 7, need: 58.36, of: '200,00 in bold, wider than the word Bodovi' },
     ]
     /* And the same column again on a telephone, where the dot is gone and the
        number is all that is left to hold: 16 of padding and 63,89 of „1.000,00"

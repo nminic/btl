@@ -105,10 +105,10 @@ const EVENT_FLOOR_REM = 4.25
  */
 const MEASURED: Record<string, number> = {
   'profile.columns.date': 6.75,
-  'profile.columns.length': 6.25,
-  'profile.columns.ascent': 4,
-  'profile.columns.descent': 4,
-  'profile.columns.time': 5.25,
+  'profile.columns.length': 5.625,
+  'profile.columns.ascent': 4.75,
+  'profile.columns.descent': 4.75,
+  'profile.columns.time': 4.75,
   'profile.columns.points': 4.25,
 }
 
