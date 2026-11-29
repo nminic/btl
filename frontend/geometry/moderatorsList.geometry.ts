@@ -274,12 +274,12 @@ for (const at of [
   })
 }
 
-/* A NAME OF ONE LONG WORD, at a width where the buttons would just fit beside eleven rem of words (the case of the
+/* A NAME OF ONE LONG WORD, at a width where the buttons fit beside eleven rem of words and not beside the word (the case of the
    queue of results, `resultsQueue.geometry.ts`): the words of a row are never narrower than their longest word, so
    the buttons go under the name rather than the name running under them. */
-test('a name of one long word sends the buttons under it rather than running under them, at 440px', async ({ open }) => {
+test('a name of one long word sends the buttons under it rather than running under them, at 380px', async ({ open }) => {
   const WORD = 'Hadživukašinovićkonstantinović'
-  const { page, probe } = await open({ width: 440, text: 100, height: 800 }, PATH, ROWS, {
+  const { page, probe } = await open({ width: 380, text: 100, height: 800 }, PATH, ROWS, {
     ...ME,
     '/api/moderators': [{ id: 91, firstName: 'Ana', lastName: WORD, email: 'ana@primer.rs', rights: [] }],
   })
