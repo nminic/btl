@@ -180,6 +180,26 @@ describe('the entry of results of the moderator', () => {
 
     expect(heading.classList.contains('visually-hidden')).toBe(false)
   }, SLOW)
+
+  it('and the change of a result on the page of an event draws its title as well', async () => {
+    const results: { id: number; raceId: number }[] = JSON.parse(read('test/mock/results.json'))
+    const race = at(racesOfEvent(), 3)
+    const result = must(
+      results.find((one) => one.raceId === race),
+      'a result of the race',
+    )
+
+    renderAt(
+      `/sr/kalendar/${EVENT}/rezultati?trka=${String(race)}&rezultat=${String(result.id)}`,
+      'moderator',
+      null,
+      moderatorWith(['queue:results']),
+    )
+
+    const heading = await screen.findByRole('heading', { level: 1, name: /^Izmena rezultata: / })
+
+    expect(heading.classList.contains('visually-hidden')).toBe(false)
+  }, SLOW)
 })
 
 describe('the member of a run in the queue of results', () => {
