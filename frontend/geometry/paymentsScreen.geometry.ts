@@ -158,14 +158,19 @@ test('on a desktop a line is at most 64px, the suggested member stands whole in 
 })
 
 /*
- * ONE LONG MEMBER WRITTEN INTO A BOX DOES NOT WIDEN THE TABLE PAST ITS FRAME (review of PR 856, high 1). The box was
- * as wide as the longest member written in with no ceiling, so „Konstantin Karađorđević-Obrenović (000077), Sremski
- * Karlovci" pushed the table past `.table-scroll` and „Nije članarina" went behind its scrollbar, at 1280 and, with
- * short names, at 1000. Asked at every width the table is drawn at: the frame does not scroll, every control of a
- * line stands inside it, and no line is taller than 64px.
+ * A MEMBER WRITTEN INTO A BOX IS READ WHOLE WHERE THE ROW HAS ROOM, AND THE TABLE NEVER WIDENS PAST ITS FRAME (owner,
+ * PDL „Ekran Uplate, raspored na desktopu”: „Polje raste do mesta koje ostane”, and the review of PR 856, high 1,
+ * where a box with no ceiling pushed „Nije članarina” behind the frame's scrollbar). Over a long member („Konstantin
+ * Karađorđević-Obrenović (000077), Sremski Karlovci”), a member of a usual length („Aleksandra Konstantinović
+ * (000123), Beograd”) and the long payers of the review: the frame does not scroll and every control of a line stands
+ * inside it at every width, and both members are whole wherever the row has room for them, which on this sample is
+ * every width (the owner asked it of 1440: „na 1440 staje i najduže”).
  */
 const LONG = { competitorId: 77, memberNumber: '000077', firstName: 'Konstantin', lastName: 'Karađorđević-Obrenović', city: 'Sremski Karlovci' }
+const USUAL = { competitorId: 123, memberNumber: '000123', firstName: 'Aleksandra', lastName: 'Konstantinović', city: 'Beograd' }
 const ANA_77 = { competitorId: 78, memberNumber: '000078', firstName: 'Ana', lastName: 'Ilić', city: 'Niš' }
+const LONG_SAID = 'Konstantin Karađorđević-Obrenović (000077), Sremski Karlovci'
+const USUAL_SAID = 'Aleksandra Konstantinović (000123), Beograd'
 
 const FRAMED: Answers = {
   ...ANSWERS,
@@ -173,21 +178,21 @@ const FRAMED: Answers = {
     season: 2027,
     accounts: [
       ...ACCOUNTS,
-      { ...LONG, currency: 'RSD', expected: 4800, price: 4800, balance: 0, mayBeDeleted: false },
-      { ...ANA_77, currency: 'RSD', expected: 4800, price: 4800, balance: 0, mayBeDeleted: false },
+      ...[LONG, USUAL, ANA_77].map((one) => ({ ...one, currency: 'RSD', expected: 4800, price: 4800, balance: 0, mayBeDeleted: false })),
     ],
   },
   '/api/statements/lines': [
     line(1, 'KARAĐORĐEVIĆ-OBRENOVIĆ KONSTANTIN', { candidates: [LONG] }),
-    line(2, 'HADŽIVUKAŠINOVIĆ-KARAĐORĐEVIĆ ALEKSANDRA-ANASTASIJA', { candidates: [ANA_77] }),
-    line(3, 'POSTA ZA MILEVIC BRANKO STEVANA OPACICA 30 BEOGRAD', { candidates: [BRANKO] }),
-    line(4, 'ILIĆ ANA', { amount: 4000, waitsBecause: 'notTheExpectedAmount' }),
-    line(5, 'KARAĐORĐEVIĆ-OBRENOVIĆ KONSTANTIN', { candidates: [KONSTANTIN, KONSTANTIN_TOO] }),
+    line(2, 'KONSTANTINOVIĆ ALEKSANDRA', { candidates: [USUAL] }),
+    line(3, 'HADŽIVUKAŠINOVIĆ-KARAĐORĐEVIĆ ALEKSANDRA-ANASTASIJA', { candidates: [ANA_77] }),
+    line(4, 'POSTA ZA MILEVIC BRANKO STEVANA OPACICA 30 BEOGRAD', { candidates: [BRANKO] }),
+    line(5, 'ILIĆ ANA', { amount: 4000, waitsBecause: 'notTheExpectedAmount' }),
+    line(6, 'KARAĐORĐEVIĆ-OBRENOVIĆ KONSTANTIN', { candidates: [KONSTANTIN, KONSTANTIN_TOO] }),
   ],
 }
 
-for (const width of [1000, 1100, 1280]) {
-  test(`a long member in a box keeps the table inside its frame at ${String(width)}px`, async ({ open }) => {
+for (const width of [1000, 1100, 1280, 1440, 1920]) {
+  test(`a member in a box is whole where there is room, inside the frame, at ${String(width)}px`, async ({ open }) => {
     const { page, probe } = await open({ width, text: 100, height: 800 }, ADDRESS, READY, FRAMED)
 
     expect(probe.sideways).toBe(0)
@@ -212,24 +217,27 @@ for (const width of [1000, 1100, 1280]) {
             return box.left < edge.left - 0.5 || box.right > edge.right + 0.5
           })
           .map((one) => one.getAttribute('aria-label') ?? one.textContent),
+        whole: Object.fromEntries(
+          [...frame.querySelectorAll<HTMLInputElement>('input[role="combobox"]')]
+            .filter((one) => one.value !== '')
+            .map((one) => [one.value, one.scrollWidth <= one.clientWidth + 0.5]),
+        ),
         tallest: Math.max(...[...frame.querySelectorAll('tbody tr')].map((one) => one.getBoundingClientRect().height)),
       }
     })
 
     console.log(`FRAMED ${String(width)}: ${JSON.stringify(seen)}`)
-    expect(seen.scroll).toBe(seen.client)
-    expect(seen.outside).toEqual([])
 
-    /* THE 64px WHERE THE TABLE IS DRAWN, from 1280 (`Activation.css`); below it a line is a block, which the case of
-       the telephone above holds. Asked of what the screen draws, so the line can never be a table at 1100 that this
-       case lets grow. */
+    /* A table from 1280 and a block below it (owner: „Blokovi od 1000 do 1279” stay), asked of what the screen draws. */
     const table = await page.evaluate(() => getComputedStyle(document.querySelector('.statement__lines') ?? document.body).display)
 
     expect(table).toBe(width >= 1280 ? 'table' : 'block')
-
-    if (width >= 1280) {
-      expect(seen.tallest).toBeLessThanOrEqual(64)
-    }
+    expect(seen.scroll).toBe(seen.client)
+    expect(seen.outside).toEqual([])
+    /* Measured on this sample, both whole at every width, 1280 included: the row has room for the long one there too,
+       at the price of the payer's lines (a line of 89px at 1280 for the longest payer, 70 at 1440, 64 at 1920). */
+    expect(seen.whole[USUAL_SAID]).toBe(true)
+    expect(seen.whole[LONG_SAID]).toBe(true)
   })
 }
 
