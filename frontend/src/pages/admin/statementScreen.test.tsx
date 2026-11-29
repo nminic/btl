@@ -767,6 +767,11 @@ describe('the one choice of a member on a line, and the shape of the screen', ()
 
     expect(boxOf(byReference ?? document.body)).toHaveAccessibleDescription('predlog po pozivu na broj')
     expect(boxOf(byName ?? document.body)).toHaveAccessibleDescription('predlog po imenu uplatioca')
+
+    /* And a name typed over it, chosen by nobody yet, says the same source and that it is not chosen. */
+    await setupUser().type(boxOf(byReference ?? document.body), 'x')
+
+    expect(boxOf(byReference ?? document.body)).toHaveAccessibleDescription('predlog po pozivu na broj nije izabran')
   })
 
   it('opens the details of one line by its arrow, and of no other', async () => {

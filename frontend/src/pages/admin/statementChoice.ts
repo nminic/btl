@@ -54,7 +54,7 @@ export function choiceOf(
   return {
     offered: [...suggested.map(offer), ...others.map(offer)],
     suggested,
-    first: suggested.length === 1 ? (suggested[0] ?? null) : null,
+    first: suggested.find(() => suggested.length === 1) ?? null,
     unoffered: line.candidates.filter((candidate) => !suggested.includes(candidate)),
   }
 }
