@@ -181,8 +181,12 @@ describe('the screen of the members', () => {
 
     expect(arrowOf(first, 'Prikaži', 'Ana Aktivna')).toHaveAttribute('aria-expanded', 'false')
 
+    expect(arrowOf(first, 'Prikaži', 'Ana Aktivna')).toHaveTextContent(/^Prikaži$/)
+
     await user.click(arrowOf(first, 'Prikaži', 'Ana Aktivna'))
     expect(arrowOf(first, 'Sakrij', 'Ana Aktivna')).toHaveAttribute('aria-expanded', 'true')
+    /* And its word, which its box shows on the pointer and on the keyboard, says what a press does now. */
+    expect(arrowOf(first, 'Sakrij', 'Ana Aktivna')).toHaveTextContent(/^Sakrij$/)
 
     /* What it opens is in its own row: the country and the list of seasons of this member. */
     const parts = (arrowOf(first, 'Sakrij', 'Ana Aktivna').getAttribute('aria-controls') ?? '')
