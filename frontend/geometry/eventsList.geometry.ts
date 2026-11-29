@@ -398,24 +398,28 @@ for (const at of [
  * od 41 px)."). The exception for a word of a name (12px) is for a telephone only, so from 1000px the box scrolls by
  * nought.
  */
-/** The widths at which whole words fit. At 1000, 1080, 1120 and 1160 they do not (measured 29.11.2026: the words of the
- *  row need 1065px in the typeface of this machine and the box has 921, 1001, 1041 and 1081; on the runner, whose
- *  typeface is wider, 1160 scrolls 11px), which is the owner's to decide and is not guarded here. */
-const FIT = [1199, 1200, 1280]
-const DO_NOT_FIT = [1000, 1080, 1120, 1160]
+/**
+ * FROM 1199px THE TABLE KEEPS ITS SHAPE AT 200% AND WRAPS BY WHOLE WORDS; UNDER IT, FROM 1000px, WHERE WHOLE WORDS DO
+ * NOT FIT THE BOX EITHER (the words of the row need 1065px, the box has 921 at 1000px), THE ROW TAKES THE SHAPE OF TWO
+ * LINES IT HAS ON A TELEPHONE (owner, 29.11.2026, PDL „Gde ni prelamanje po rečima ne staje"). The exception of 12px for
+ * a name is for a telephone only (`allowed`), so in neither shape does the box scroll at all.
+ */
+const TABLE = [1199, 1200, 1280]
+const TWO_LINES = [1000, 1080, 1120, 1160, 1198]
 
-for (const width of [...FIT, ...DO_NOT_FIT]) {
+for (const width of [...TWO_LINES, ...TABLE]) {
   const at: At = { width, text: 200, height: 900 }
-  const run = DO_NOT_FIT.includes(width) ? test.fixme : test
+  const table = TABLE.includes(width)
 
-  run(`from 1000px at 200% text the box does not scroll, no name is cut to three dots or broken, at ${label(at)}`, async ({ open, theDay }) => {
+  test(`at 200% text from 1000px the box does not scroll, no name is cut to three dots or broken, ${table ? 'the table stays' : 'the row has two lines'}, at ${label(at)}`, async ({ open, theDay }) => {
     const { probe, seen } = await opened(open, at, theDay)
     const out = overhang(seen)
     const cut = seen.rows.filter((one) => one.cut > SLACK).length
 
-    console.log(`MEASURED ${String(width)} at 200%: box scrolls ${String(out.box)}px, ${String(cut)} of ${String(seen.rows.length)} names cut, the rest ${String(out.others)}px`)
+    console.log(`MEASURED ${String(width)} at 200%: ${seen.tableDisplay}, box scrolls ${String(out.box)}px, ${String(cut)} of ${String(seen.rows.length)} names cut, the rest ${String(out.others)}px`)
 
-    expect(seen.tableDisplay).toBe('table')
+    expect(seen.tableDisplay).toBe(table ? 'table' : 'block')
+    expect(seen.head).toBe(table ? 'table-header-group' : 'none')
     expect(probe.sideways, 'sideways').toBe(0)
     expect(seen.sideways, 'sideways with sixty rows').toBeLessThanOrEqual(0)
     expect(out.box, 'the box of the table scrolls').toBeLessThanOrEqual(SLACK)
@@ -424,12 +428,21 @@ for (const width of [...FIT, ...DO_NOT_FIT]) {
     expect(cut, 'names cut to three dots').toBe(0)
 
     for (const one of seen.rows) {
+      expect(one.line?.shown, 'the line under the name').toBe(!table)
       expect(one.broken, 'a word of the name broken').toEqual([])
       expect(one.buttons).toHaveLength(2)
 
       for (const button of one.buttons) {
         expect(button.right <= one.row.right + SLACK, 'the button inside its row').toBe(true)
         expect(button.top >= one.row.top - SLACK && button.bottom <= one.row.bottom + SLACK, 'the button inside its row').toBe(true)
+
+        if (!table) {
+          /* Beside the words where they fit, under them where they do not; never over them. */
+          const beside = button.left >= (one.name?.right ?? 0) - SLACK
+          const under = button.top >= (one.name?.bottom ?? 0) - SLACK
+
+          expect(beside || under, 'a button over the words').toBe(true)
+        }
       }
     }
   })
