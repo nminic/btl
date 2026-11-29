@@ -454,6 +454,12 @@ describe('the queue of results as the owner approved it', () => {
       expect(arrow()).toHaveAttribute('aria-expanded', 'true')
       await user.click(within(rowOf(screen.getAllByRole('row'), '000702')).getByRole('button', { name: /: Bojan Bojić$/ }))
       expect(arrow()).toHaveAttribute('aria-expanded', 'false')
+      /* And a second press of the open row's own arrow folds it. */
+      const theOther = within(rowOf(screen.getAllByRole('row'), '000702')).getByRole('button', { name: /: Bojan Bojić$/ })
+
+      expect(theOther).toHaveAttribute('aria-expanded', 'true')
+      await user.click(theOther)
+      expect(theOther).toHaveAttribute('aria-expanded', 'false')
     } finally {
       server.stop()
     }
@@ -536,7 +542,8 @@ describe('the queue of results as the owner approved it', () => {
   }, SLOW)
 
   it('holds the whole of the race in the title of its cell, in the order the cell draws it', async () => {
-    const server = serverWith([FIRST, SECOND, NEW_RACE])
+    /* A town with no country on the run off the calendar, so the town is said with and without one. */
+    const server = serverWith([FIRST, SECOND, { ...NEW_RACE, city: 'Negde' }])
 
     try {
       renderAt(PATH, 'superadmin', '000001')
@@ -549,7 +556,10 @@ describe('the queue of results as the owner approved it', () => {
         `Brdska trka primer.rs · ${sr.admin.corrected} · Startni broj 77 · ${sr.newResult.city}: Valjevo (Srbija)`,
       )
       expect(race(rowOf(rows, '000701'))).toHaveAttribute('title', 'Beogradska desetka')
-      expect(race(rowOf(rows, '000704'))).toHaveAttribute('title', `${sr.review.newRace} · Trka van kalendara`)
+      expect(race(rowOf(rows, '000704'))).toHaveAttribute(
+        'title',
+        `${sr.review.newRace} · Trka van kalendara · ${sr.newResult.city}: Negde`,
+      )
     } finally {
       server.stop()
     }
