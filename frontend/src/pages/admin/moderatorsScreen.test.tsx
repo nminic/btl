@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { configure, getConfig, screen, waitFor, within } from '@testing-library/react'
 import { clearResourceCache } from '../../data/client'
 import sr from '../../i18n/sr.json'
 import { translate } from '../../i18n/translate'
@@ -22,6 +22,12 @@ import { RIGHT_GROUPS, RIGHTS } from './rights'
  * groups (Aleksandra, last, and the one with the long surname). The row opened is never the first one served, so a
  * screen that opened the first row whatever was pressed fails here; and a second row is always there to stay closed.
  */
+
+/* EVERY WAIT OF THIS FILE IS GIVEN HALF OF THE TIME A CASE HAS, as `saveWhileSaving.test.tsx` does: a wait that
+   never comes true then fails on its own assertion and never on the clock of the case, which reads as nothing
+   measured (measured on this branch: a box that read the record instead of the confirmed answer ran every case
+   that waits for it to the clock). */
+configure({ asyncUtilTimeout: SLOW / 2 })
 
 function t(key: string, params?: Record<string, string | number>): string {
   return translate(sr, 'sr', key, params)
@@ -65,6 +71,10 @@ async function rowOf(surname: string): Promise<HTMLTableRowElement> {
 }
 
 describe('the screen of the moderators', () => {
+  it('waits half of the time a case has, so a wait that never comes true fails on its own words', () => {
+    expect(getConfig().asyncUtilTimeout).toBeLessThan(SLOW)
+  })
+
   it('says over the list that a box writes when it is pressed, and has no title anyone sees', async () => {
     clearResourceCache()
     renderAt(AT, 'superadmin')
