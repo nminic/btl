@@ -298,8 +298,9 @@ for (const at of WIDTHS) {
     expect(seen.text.join('|')).toContain('000010')
     expect(seen.said).toContain('Karađorđević')
     expect(seen.broken).toEqual([])
-    /* THE BOX IS NOT ASKED TO FIT HERE: at 360 this table was already wider than its box with the number
-       alone in the column (382 against 328, measured 28.11.2026), a fault of its own that is not one of these
-       five. What is asked is that the name is whole, and that the page does not move (`probe`, above). */
+    /* AND THE BOX FITS, since the screen was built after the approved draft (29.11.2026): until then this table was
+       wider than its box at 360 with the number alone in the column (382 against 328, measured 28.11.2026), a fault
+       that was not one of these five. `geometry/resultsQueue.geometry.ts` asks the same of fourteen runs. */
+    expect(seen.inside, JSON.stringify(seen)).toBeLessThanOrEqual(seen.outside)
   })
 }
