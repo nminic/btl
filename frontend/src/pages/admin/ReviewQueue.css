@@ -26,15 +26,17 @@
   display: block;
 }
 
-/* The heads name the columns, which a telephone does not draw: put out of sight and not taken away, with the
-   declarations `.visually-hidden` itself carries (index.css), so a reader still has them. */
+/* The heads name the columns, which a telephone does not draw, and are not drawn either. Not put out of sight
+   for a reader: the cells a telephone does not draw are not in his tree (Chrome drops them with their box), so
+   nine heads over two cells would name the second cell „Trka". Each cell a telephone draws says what it is
+   (measured in Chrome, `geometry/resultsQueue.geometry.ts`). */
 .review-table thead {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  display: none;
+}
+
+/* The count over the list, on the line of the bar and with no space of its own above it. */
+.review-bar__title.profile__section {
+  margin: 0;
 }
 
 .table.table--compact.review-table tbody tr {
@@ -148,12 +150,14 @@
   }
 
   .review-table thead {
-    position: static;
-    inline-size: auto;
-    block-size: auto;
-    overflow: visible;
-    clip-path: none;
     display: table-header-group;
+  }
+
+  /* A head breaks between its words, so „Datum trke" over a column of days is no wider than the days: at 1000px
+     the race keeps the room (measured, 912 in 881 with the heads on one line). Written against `.table th` with
+     two classes more. */
+  .table.table--compact.review-table th {
+    white-space: normal;
   }
 
   .review-table tbody {
@@ -216,9 +220,11 @@
     min-inline-size: 0;
   }
 
+  /* Its own width while that fits and less only when nothing of the rest is left (the rest starts from nought),
+     and never a width the table has to make room for: what the cell would ask of its column is nought. */
   .review-table__name {
-    flex: 0 0 auto;
-    max-inline-size: 100%;
+    flex: 0 1 auto;
+    min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
   }

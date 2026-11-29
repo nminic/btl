@@ -385,7 +385,15 @@ for (const at of WIDTHS) {
 
             return {
               name: one.getAttribute('aria-label') ?? one.textContent,
-              owed: one.closest('.members-actions') === null ? 32 : 28,
+              /* 28 on the row of a member; 40 on the row of the queue of results below the width of its table,
+                 where it is the row of a telephone (plan of administration: „Na telefonu 40 px"); two rem
+                 everywhere else. */
+              owed:
+                one.closest('.members-actions') !== null
+                  ? 28
+                  : one.closest('.review-table') !== null && document.documentElement.clientWidth < 1000
+                    ? 40
+                    : 32,
               size: [Math.round(square.width), Math.round(square.height)],
               off:
                 drawing === undefined
@@ -405,7 +413,7 @@ for (const at of WIDTHS) {
       const members = screen.path === '/sr/administracija/clanovi'
 
       expect(seen.some((one) => one.owed === 28), 'a symbol of the row of a member is drawn').toBe(members)
-      expect(members || seen.some((one) => one.owed === 32), 'a symbol of two rem is drawn').toBe(true)
+      expect(members || seen.some((one) => one.owed !== 28), 'a symbol of two rem is drawn').toBe(true)
       expect(seen.filter((one) => one.off > 1)).toEqual([])
       expect(probe.sideways).toBe(0)
     })
