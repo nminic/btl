@@ -298,14 +298,8 @@
   gap: var(--space-6);
 }
 
-/* The controls of a row a finger's size on a telephone (the drafts: 40px), the square a symbol stands in on a
-   desktop (`--row-control`). */
-.statement__lines .action.action,
-.table.activate .action.action {
-  inline-size: var(--space-40);
-  block-size: var(--space-40);
-}
-
+/* The squares of the controls stay `--row-control` at every width, the one number the strip and every row share
+   (`components/ActionButton.css`, `geometry/actionTip.geometry.ts`); the box of a member is 40px on a telephone. */
 .statement__lines .member-choice > .field__control {
   block-size: var(--space-40);
   padding-block: 0;
@@ -452,12 +446,6 @@
 
   .statement__more {
     display: none;
-  }
-
-  .statement__lines .action.action,
-  .table.activate .action.action {
-    inline-size: var(--row-control);
-    block-size: var(--row-control);
   }
 
   .statement__lines .member-choice > .field__control {
