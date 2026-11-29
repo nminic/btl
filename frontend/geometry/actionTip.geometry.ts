@@ -385,13 +385,13 @@ for (const at of WIDTHS) {
 
             return {
               name: one.getAttribute('aria-label') ?? one.textContent,
-              /* 28 on the row of a member; 40 on the row of the list of events below the width of its table,
-                 where it is the row of a telephone (plan of administration: „Na telefonu 40 px"); two rem
-                 everywhere else. */
+              /* 28 on the row of a member; 40 on the row of the queue of results and of the list of events below the
+                 width of its table, where it is the row of a telephone (plan of administration: „Na telefonu 40 px");
+                 two rem everywhere else. */
               owed:
                 one.closest('.members-actions') !== null
                   ? 28
-                  : one.closest('.events-table') !== null && document.documentElement.clientWidth < 1000
+                  : one.closest('.review-table, .events-table') !== null && document.documentElement.clientWidth < 1000
                     ? 40
                     : 32,
               size: [Math.round(square.width), Math.round(square.height)],

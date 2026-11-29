@@ -216,6 +216,9 @@ const STAYS_A_WORD = new Map([
   ['review.amendSave', FORM],
   ['review.cancel', FORM],
   ['review.confirmSendBack', FORM],
+  /* „? sve prečice" under the queue of results (O11, 28.11.2026): it opens the box that lists the keys, and acts on
+     no run. */
+  ['review.keys.lineAll', NOT_AN_ACTION],
   ['review.placeRace', LISTED],
   ['review.placeSave', FORM],
   ['rulebook.openSections', NOT_AN_ACTION],
