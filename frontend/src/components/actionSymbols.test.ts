@@ -116,8 +116,12 @@ const SYMBOL_OF = new Map<string, { symbol: ActionSymbol; word: string }>([
   /* A line of a bank statement on the Payments screen (owner, 25.10.2026, PDL „Učitavanje izvoda: dva
      odgovora od 25.10.2026"): „Potvrdi" opens the suggested member's row, and since 26.11.2026 another
      member's as well („isti znak i ista reč", owner), „Nije članarina" closes the line, and „Prikaži sve"
-     lets the opened row go. */
-  ['review.statement.confirm', { symbol: SYMBOL.check, word: 'Potvrdi' }],
+     lets the opened row go. Since 28.11.2026 one tick for both (O9), whose word says what it does, as the
+     review of the drafts asked of its tip („Potvrdi: otvara članov red sa upisanim iznosom”), and the arrow
+     of a line on a telephone opens and shuts what does not stand in a column there, as a card's does. */
+  ['review.statement.confirmTip', { symbol: SYMBOL.check, word: 'Potvrdi: otvara članov red sa upisanim iznosom' }],
+  ['review.statement.detailsShow', { symbol: SYMBOL.down, word: 'Prikaži podatke uplate' }],
+  ['review.statement.detailsHide', { symbol: SYMBOL.up, word: 'Sakrij podatke uplate' }],
   ['review.statement.setAside', { symbol: SYMBOL.cross, word: 'Nije članarina' }],
   ['review.statement.showEverybody', { symbol: SYMBOL.back, word: 'Prikaži sve' }],
   ['pair.refuse', { symbol: SYMBOL.cross, word: 'Odbij' }],

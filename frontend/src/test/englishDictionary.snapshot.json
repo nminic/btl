@@ -1365,24 +1365,20 @@
         "amount": "Amount",
         "purpose": "Purpose",
         "why": "Why it waits",
-        "suggestion": "Suggestion",
+        "suggestion": "Suggestion or another member",
         "act": "Confirmation"
       },
       "payerAccount": "Account {account}",
       "onTheStatement": "Statement number {number} of {dated}",
       "paymentCode": "Payment code {code}",
       "reference": "Reference {reference}",
-      "confirm": "Confirm",
       "confirmFor": "Confirm: {whose}",
-      "another": "Another member",
-      "anotherNone": "Choose a member",
       "setAside": "Not a membership fee",
       "setAsideRefused": {
         "theStatementLineIsSettled": "This line of the statement is already closed. Refresh the page."
       },
       "opened": "The row is open for the payment from the statement: {payer}, {amount}. Check the amount and press Activate.",
       "showEverybody": "Show everybody",
-      "noSuggestion": "No suggestion",
       "why": {
         "noReference": "The payment carries no reference number.",
         "unknownReference": "The reference number names no member.",
@@ -1396,6 +1392,21 @@
         "theStatementIsTooLarge": "The statement is larger than 2 MB.",
         "theFileIsNotAStatement": "This is not an AIK banka statement.",
         "theStatementIsOfAnotherAccount": "This is a statement of another account. The portal reads only statements of account 105-0000000003284-71."
+      },
+      "member": "Member for this payment",
+      "confirmTip": "Confirm: opens the member's row with the amount written in",
+      "detailsShow": "Show the details of the payment",
+      "detailsHide": "Hide the details of the payment",
+      "jumpStatement": "Statement",
+      "choice": {
+        "byName": "suggested by the payer's name",
+        "byReference": "suggested by the reference number",
+        "another": "another member",
+        "none": "no suggestion",
+        "byNameNotChosen": "suggested by the payer's name, not chosen",
+        "byReferenceNotChosen": "suggested by the reference number, not chosen",
+        "severalNotChosen": "{count} suggestions by name, none chosen",
+        "unoffered": "suggested: {whose}"
       }
     },
     "reasonNeeded": "Enter a reason."
@@ -2022,7 +2033,8 @@
     "teamTaken": "A team under this name, or under a name that gives the same address, already exists in the League. Correct the name or refuse the proposal.",
     "teamNoAddress": "No page address can be made from this name. Correct the name so that it has at least one letter of our alphabet or of Cyrillic, or a digit, or refuse the proposal.",
     "teamIncomplete": "The name, the town and the country must all be filled in for the team to come into being.",
-    "teamNoMember": "This proposal has no member who sent it."
+    "teamNoMember": "This proposal has no member who sent it.",
+    "paymentsJump": "Not members"
   },
   "rulebook": {
     "onThisPage": "On this page",
