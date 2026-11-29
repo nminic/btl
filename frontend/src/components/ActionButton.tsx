@@ -104,10 +104,17 @@ export function ActionButton({
   symbol,
   word,
   name,
+  tipped,
   className,
   ...rest
-}: Says & Omit<ComponentProps<'button'>, Answered | 'type'>) {
-  const { held, tip } = useTip(word)
+}: Says & {
+  /** What the box says where it says more than the word: the word and the key that presses the button, on the
+   *  rows of a queue that is worked from the keyboard (owner, 28.11.2026, O11: the letter „stoji u oblačiću uz
+   *  simbol („Odobri (O)”)"). Left out, the box says the word. Never the name: the key is said to a reader by
+   *  `aria-keyshortcuts`, which the screen sets. */
+  tipped?: string
+} & Omit<ComponentProps<'button'>, Answered | 'type'>) {
+  const { held, tip } = useTip(tipped ?? word)
 
   return (
     <>

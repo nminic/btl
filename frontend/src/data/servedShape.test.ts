@@ -291,7 +291,7 @@ const anUnscoredResultOfNobody = { ...anUnscoredResult, id: 278, memberNumber: n
 
 /* ---- off the record the server declares --------------------------------- */
 
-const anAttendance = { eventId: 273, memberNumber: '000001' }
+const anAttendance = { raceId: 273, memberNumber: '000001' }
 
 const aComment = {
   id: 1,
@@ -799,7 +799,7 @@ describe('the answer the backend gives', () => {
     expect(readAsDucat.bottom).toBe('')
     expect(readAsTown).toHaveLength(3)
     expect(readAsEnglishTown).toHaveLength(4)
-    expect(readAsAttendance.eventId).toBe(273)
+    expect(readAsAttendance.raceId).toBe(273)
     expect(readAsComment.eventId).toBe(273)
     expect(readAsModerator.id).toBe(4)
     expect(readAsMember.seasons.at(-1)?.season).toBe(2028)

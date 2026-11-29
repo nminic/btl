@@ -29,15 +29,18 @@ import java.util.function.BiConsumer;
  *
  * <p><b>TWO VERBS ON ONE ADDRESS, AND BOTH ARE A STATE RATHER THAN AN ACT.</b> {@code PUT} says
  * „I am going", {@code DELETE} says „I am not", and each leaves the same row behind however
- * often it is sent: {@code attending_said_once} (V7) holds one row per member and event, the
+ * often it is sent: {@code attending_said_once} (V119) holds one row per member and race, the
  * {@code insert} steps aside from a row already there in the shape {@link InboxReadApi} marks a
  * message read, and a {@code delete} of nothing deletes nothing. A switch pressed twice from two
  * tabs therefore ends where the last press put it, never in a fault. 204 either way: a state
  * changed, and nothing new stands that the caller could not name himself (the shape
  * {@code askTheServer.ts} reads beside 200 and 201).
  *
- * <p><b>THE ADDRESS NAMES THE EVENT AND NOTHING NAMES THE MEMBER.</b> „Na nivou događaja" is the
- * owner's word, and {@code attending} is keyed by the event and not by a race. The member is read
+ * <p><b>THE ADDRESS NAMES THE RACE AND NOTHING NAMES THE MEMBER.</b> „Na nivou događaja" was the
+ * owner's word of 11.08.2026 and it was overturned on 28.11.2026: „Želim da se takmicari prijavljuju
+ * ubuduće na nivou trke, a ne događaja" (PDL P6), each race of an event its own switch. So since V119
+ * the key in the path is {@code race.id}, and a press on one race of an event touches no other race
+ * of it. The member is read
  * off the session through {@link ActiveMemberOrAdministration#activeMember} and never off the
  * request, so „his own" is the only thing these two routes can express rather than a check that
  * could be forgotten - the reason {@code RightsAtTheDoorTest} gives for {@code GET
@@ -66,9 +69,9 @@ import java.util.function.BiConsumer;
  * across midnight, before the clock's next look, and is said in words there.
  *
  * <p><b>THE ORDER OF THE QUESTIONS IS PART OF THE ANSWER.</b> The member first, so somebody this
- * address is not for learns nothing about any event from it; then whether the event exists, which
- * is the same 404 an address that maps nothing gives; then the day. Events are public
- * ({@code /api/events} is on the open list), so a 400 that says an event has been run tells an
+ * address is not for learns nothing about any race from it; then whether the race exists, which
+ * is the same 404 an address that maps nothing gives; then the day. Races are public
+ * ({@code /api/races} is on the open list), so a 400 that says a race has been run tells an
  * active member nothing he could not read off the calendar.
  *
  * <p><b>NOTHING HERE IS TOLD TO ANYBODY.</b> No message and no mail: an intention is „samo
@@ -103,29 +106,29 @@ class AttendanceWriteApi {
 	/**
 	 * „I am going."
 	 *
-	 * @param id     {@code btl_event.id}
+	 * @param id     {@code race.id}
 	 * @param asking read off the session, never off anything the caller sent
 	 */
 	@PutMapping("/api/attendance/{id}")
 	ResponseEntity<?> going(@PathVariable AKey id, @AuthenticationPrincipal WhoIsAsking.Member asking) {
-		return said(id, asking, (event, member) -> db.sql("insert into attending (event_id, competitor_id)"
-						+ " values (?, ?) on conflict (event_id, competitor_id) do nothing")
-				.params(event, member)
+		return said(id, asking, (race, member) -> db.sql("insert into attending (race_id, competitor_id)"
+						+ " values (?, ?) on conflict (race_id, competitor_id) do nothing")
+				.params(race, member)
 				.update());
 	}
 
 	/**
-	 * „I am not going any more", which takes his name and nobody else's off the list.
+	 * „I am not going any more", which takes his name and nobody else's off the race.
 	 *
-	 * @param id     {@code btl_event.id}
+	 * @param id     {@code race.id}
 	 * @param asking read off the session, never off anything the caller sent
 	 */
 	@DeleteMapping("/api/attendance/{id}")
 	ResponseEntity<?> notGoing(@PathVariable AKey id,
 			@AuthenticationPrincipal WhoIsAsking.Member asking) {
-		return said(id, asking, (event, member) -> db.sql("delete from attending"
-						+ " where event_id = ? and competitor_id = ?")
-				.params(event, member)
+		return said(id, asking, (race, member) -> db.sql("delete from attending"
+						+ " where race_id = ? and competitor_id = ?")
+				.params(race, member)
 				.update());
 	}
 
@@ -137,7 +140,7 @@ class AttendanceWriteApi {
 	 * turned on by somebody who may not turn it off, or the other way round, would be two rules
 	 * where the owner gave one.
 	 *
-	 * @param writing the statement, handed the event and the member in that order
+	 * @param writing the statement, handed the race and the member in that order
 	 */
 	private ResponseEntity<?> said(AKey id, WhoIsAsking.Member asking,
 			BiConsumer<Long, Long> writing) {
@@ -154,15 +157,15 @@ class AttendanceWriteApi {
 	}
 
 	/**
-	 * Whether this event is still ahead, or nothing where the key names no event at all.
+	 * Whether this race is still ahead, or nothing where the key names no race at all.
 	 *
 	 * <p>Asked of the row and in the list's own words, {@link AttendanceApi#STILL_AHEAD} over
-	 * {@code btl_event e}, so the day this refuses on is the day the list stops showing.
+	 * {@code race r}, so the day this refuses on is the day the list stops showing.
 	 */
-	private Optional<Boolean> stillAhead(long event) {
-		return db.sql("select " + AttendanceApi.STILL_AHEAD + " from btl_event e where e.id = :id")
+	private Optional<Boolean> stillAhead(long race) {
+		return db.sql("select " + AttendanceApi.STILL_AHEAD + " from race r where r.id = :id")
 				.param("today", AttendanceApi.today(clock))
-				.param("id", event)
+				.param("id", race)
 				.query(Boolean.class)
 				.optional();
 	}

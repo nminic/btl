@@ -75,8 +75,8 @@ final class ThingsOfTheLeague {
 					+ " distance_km, ascent_m, descent_m, seconds, link, comment) values (?, date '2027-06-06',"
 					+ " 'Trka kroz sumu', 'free', 'race', " + A_TOWN_IN_SERBIA + ", null, null, 10.00, 100,"
 					+ " 100, 3600, '', '')").param(m).update()),
-			entry("an announcement", (f, m) -> f.db().sql("insert into attending (event_id, competitor_id)"
-					+ " values (?, ?)").params(f.anEvent(), m).update()),
+			entry("an announcement", (f, m) -> f.db().sql("insert into attending (race_id, competitor_id)"
+					+ " values (?, ?)").params(f.aRace(), m).update()),
 			entry("a place in a team", (f, m) -> f.db().sql("insert into team_membership (competitor_id, team_id,"
 					+ " season_from, season_to, left_reason) values (?, ?, 2027, null, null)")
 					.params(m, f.aTeam()).update()),

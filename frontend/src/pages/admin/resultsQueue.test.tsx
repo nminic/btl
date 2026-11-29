@@ -332,24 +332,24 @@ describe('the queue of results as the server answers it', () => {
         sr.newResult.date,
         sr.competitors.columns.member,
         sr.profile.columns.race,
-        sr.review.sentOn,
         sr.profile.columns.distance,
         sr.rankings.columns.ascent,
         sr.rankings.columns.descent,
         sr.profile.columns.time,
+        sr.review.sentOn,
         sr.review.decision,
       ])
 
       const cells = row.getAllByRole('cell').map((one) => one.textContent)
 
       /* Two days and never one: the day it was run (6 March) and the day it was sent (8 March),
-         so a column fed from the other's value is a different row (owner, 18.09.2026). The race
-         stays among the first three columns, the ones the shared table reads from the left. */
+         so a column fed from the other's value is a different row (owner, 18.09.2026). The day it was
+         sent stands after the time, as the approved draft of 28.11.2026 has it. */
       expect(cells[0]).toBe(formatShortDate('2027-03-06', 'sr'))
-      /* The name the row carries and the number under it (owner, 28.11.2026, O6: „kolona Član nosi ime i
-         broj"), which the last block of `adminFlaws.test.tsx` reads one block at a time. */
-      expect(cells[1]).toBe(`${OF_A_LENGTH.who}${RUNNER}`)
-      expect(cells[3]).toBe(formatShortDate('2027-03-08', 'sr'))
+      /* The name the row carries and the number beside it (owner, 28.11.2026, O6: „kolona Član nosi ime i
+         broj"), which the last block of `adminFlaws.test.tsx` reads one part at a time. */
+      expect(cells[1]?.startsWith(`${OF_A_LENGTH.who} ${RUNNER}`)).toBe(true)
+      expect(cells[7]).toBe(formatShortDate('2027-03-08', 'sr'))
       /* The race by the name the server answers, which is its name today, as an address the
          moderator can follow; and the member's own words on a line of their own. */
       expect(row.getByRole('link', { name: /Beogradska desetka/ })).toHaveAttribute(
@@ -357,7 +357,7 @@ describe('the queue of results as the server answers it', () => {
         'https://primer.rs/desetka',
       )
       expect(row.getByText('Startni broj 412')).toBeVisible()
-      expect(cells.slice(4, 8)).toEqual(['10,00', '50', '40', '55:00'])
+      expect(cells.slice(3, 7)).toEqual(['10,00', '50', '40', '55:00'])
       /* And no points anywhere on the row, which a cell of its own carried until question 22:
          10 km, 50 m up, 40 m down in 55:00 is worth this, and the row does not say it. */
       expect(row.queryByText(formatPoints(pointsOf(10, 50, 40, 3300, 'length'), 'sr'))).toBeNull()
@@ -399,7 +399,7 @@ describe('the queue of results as the server answers it', () => {
       const cells = none.getAllByRole('cell').map((one) => one.textContent)
 
       expect(cells[0]).toBe('')
-      expect(cells.slice(4, 8)).toEqual(['', '', '', ''])
+      expect(cells.slice(3, 7)).toEqual(['', '', '', ''])
     } finally {
       server.stop()
     }

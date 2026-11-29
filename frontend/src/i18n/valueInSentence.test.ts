@@ -390,6 +390,9 @@ describe('a sentence with a value put into it', () => {
       /* „Trke, {date}": the date stands after a comma as the thing being named, which is
          the nominative, and that is what this formatter gives. */
       'calendar.dayTitle <- formatDate',
+      /* How many members are going, on a tile of the calendar (owner, 28.11.2026): a count, whose word follows
+         the number through the plural forms of the dictionary. */
+      'calendar.membersGoing',
       'calendar.more',
       /* „od {from} do {to}", the range a bar across several days says out loud
          (PDL P35, 21.09.2026). Both prepositions govern the genitive, so both dates
@@ -417,9 +420,12 @@ describe('a sentence with a value put into it', () => {
       'ducats.stepUp <- formatNumber',
       'event.enterResultNamed',
       'event.fromEdition',
+      /* The switch of one race and the circles of who is going to it (owner, 28.11.2026): the race said the way
+         every screen says it (`data/raceLabel.ts`), after „trku", where it stands as a name and has no case. */
+      'event.goingOnRace',
+      'event.goingTo',
       'event.ratedBy',
       'event.rating.stars',
-      'event.writeSubject',
       'event.writeTo',
       'event.written',
       'form.pasteCut',
@@ -573,6 +579,10 @@ describe('a sentence with a value put into it', () => {
          constant, the call would leave this list, and so would a real sentence written the same
          way, which is the blind spot the note over this file already names. */
       'results',
+      /* „+ {value} m" and „− {value} m" (29.11.2026), the climb and the fall of a run on the second line under
+         the member's name on a telephone, in the queue of results: a figure after a sign, where nothing asks a case
+         of it. */
+      'review.ascentLine <- formatNumber',
       /* „Izabran događaj: {event}" (approved 19.10.2026): the event as the list over the box offered
          it, its name, day and town joined by dashes (`member/eventsToOffer.ts`), or the name the
          member chose it by, after a colon, where nothing asks a case of it. */
@@ -581,6 +591,10 @@ describe('a sentence with a value put into it', () => {
          measure joined by dashes (`member/racesToOffer.ts`), after a colon, where nothing asks a
          case of it. */
       'review.chosenRace',
+      'review.descentLine <- formatNumber',
+      /* „{word} ({key})" (29.11.2026), the word in the box of a control of the queue of results and the key that
+         presses it (O11): a word and a letter in brackets, where nothing asks a case of either. */
+      'review.keyed',
       /* „Slika dokaza uz rezultat: {who}" (28.11.2026), the alternative text of the picture sent as the proof of a
          run in the queue of results: the member's name as the queue serves it, after a colon, where nothing asks a
          case or a gender of it. */
@@ -591,6 +605,9 @@ describe('a sentence with a value put into it', () => {
          {amount}", „{whose} ({number}), {city}", „Izvod broj {number} od {dated}", „Račun {account}",
          „Šifra plaćanja {code}", „Poziv na broj {reference}", the counts after the colons of „Izvod broj …
          je učitan", and the name of the file in „Čitam izvod {name}…". None has a case to be wrong in. */
+      /* „Poslato {day}" (29.11.2026), the day a run was sent, on the second line under the name on a telephone: a
+         day after the word, where nothing asks a case of it. */
+      'review.sentLine <- formatShortDate',
       'review.statement.alreadyLine',
       'review.statement.bookedLine <- money',
       'review.statement.candidate',
@@ -718,6 +735,9 @@ describe('a sentence with a value put into it', () => {
          A plural, so the number decides which of the three Serbian forms the sentence takes. */
       'topBoards.sharedRaces',
       'units.btlPoints <- formatPoints',
+      /* „{value} km", the distance of a run on the line under the member's name on a telephone in the queue of
+         results (29.11.2026): a figure before its unit. */
+      'units.kilometers <- formatNumber',
       'units.memberCount <- formatNumber',
       /* NOT A SENTENCE, and written here because the guard reads names and cannot tell: the queue
          of results (R3b, `useWaitingRuns`) and the queue of cards (after a refusal of a decision about

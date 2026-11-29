@@ -8,6 +8,7 @@ import { useI18n } from '../i18n/useI18n'
 import { EventChip } from './calendar/DayChips'
 import { LengthLegend } from './calendar/LengthLegend'
 import './Calendar.css'
+import { MembersGoing } from './calendar/MembersGoing'
 
 /** A date, as the address writes it: four digits, a dash, two, a dash, two. */
 const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -71,6 +72,8 @@ export function CalendarDay() {
           : t('calendar.dayTitle', { date: formatDate(asked, locale) })}
       </h1>
 
+      {/* The number of members going on each tile, for an active member (owner, 28.11.2026). */}
+      <MembersGoing>
       <Resource state={state}>
         {([events, races]) => {
           /* Every event RUN on that day and not only the ones entered under it
@@ -99,6 +102,7 @@ export function CalendarDay() {
           )
         }}
       </Resource>
+      </MembersGoing>
     </div>
   )
 }

@@ -82,13 +82,15 @@ export function kindHasRaces(kind: string): boolean {
 }
 
 /**
- * One member saying they are going to one event (owner, 11.08.2026).
+ * One member saying they are going to one RACE (owner, 28.11.2026: „Želim da se takmicari
+ * prijavljuju ubuduće na nivou trke, a ne događaja"; one event until then, 11.08.2026). The event
+ * is the race's to say (`Race.eventId`), so it is not served here a second time.
  *
  * A stated intention and nothing more: PDL P10 has said since the beginning that
  * signing up through the portal is „samo iskazana namera, ne obaveza".
  */
 export type Attending = {
-  eventId: number
+  raceId: number
   memberNumber: string
 }
 

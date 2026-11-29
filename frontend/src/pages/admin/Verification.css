@@ -315,16 +315,6 @@
   gap: var(--space-6);
 }
 
-/* THE MEMBER OF A RUN IN THE QUEUE OF RESULTS: the name, whole, and the number under it, smaller and
-   quieter (`table__member-number`), as on the rows of the members (owner, 28.11.2026, O6: „kolona Član
-   nosi ime i broj; ime se ne skraćuje"). The name breaks between its words and never inside one
-   (PDL, 20.10.2026: „Imena i nazivi trka se nikad ne lome usred reči") and is never cut with dots; a
-   double barrelled surname breaks at its hyphen. */
-.review__who,
-.review__member .table__member-number {
-  display: block;
-}
-
 /* The town the member gave for a race the calendar does not hold, under the race's name in the
    queue of results (the owner's answer of 10.10.2026: the moderator sees it there). Anybody may
    type it, so it wraps wherever it has to rather than push the table sideways (PDL P24), the way
@@ -360,33 +350,6 @@
   color: var(--text-muted);
   font-size: 0.85rem;
   overflow-wrap: anywhere;
-}
-
-/* The figures and the day a run was sent, under the race's name on a telephone, where their
-   columns are not drawn (the owner's answer of 10.10.2026: „pokazuje brojke ... ispod naziva
-   trke"). Whether it is drawn at all is `table__phone-only`'s on the box around it, never this
-   rule's: a `display` written here would win over that one wherever this sheet comes later. Each
-   figure keeps its name beside it and the pairs wrap as a row, so four of them take two short
-   lines rather than a column of eight. */
-.review__figures {
-  margin: var(--space-4) 0 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-12);
-  font-size: 0.85rem;
-}
-
-.review__figures div {
-  display: flex;
-  gap: var(--space-4);
-}
-
-.review__figures dt {
-  color: var(--text-muted);
-}
-
-.review__figures dd {
-  margin: 0;
 }
 
 /* The button that opens the panel naming the race is four words, where the other buttons of the

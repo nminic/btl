@@ -11,10 +11,10 @@ import type { Answers, At } from './support/harness.ts'
  * table no wider than the same table without it, and the page does not move sideways (PDL P24); and where the
  * picture cannot be loaded, the sentence that stands in for it does neither either.
  *
- * <p><b>Why „no wider than without it" and not „the table's box does not scroll"</b>: measured on 28.11.2026, the
- * queue of results at 360 scrolls inside its own box with no picture on any row, 398 pixels inside 328 with the
- * runs of this file, so the stronger question would be about a width this branch does not own. It is written in
- * the PR as a finding of its own.
+ * <p><b>„No wider than without it" and „the table's box does not scroll" both</b>: measured on 28.11.2026, the
+ * queue of results at 360 scrolled inside its own box with no picture on any row, 398 pixels inside 328 with the
+ * runs of this file, so only the first was asked; since the screen was built after the approved draft
+ * (29.11.2026) the box fits, and the second is asked too.
  */
 
 const TALL = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="2400" viewBox="0 0 1080 2400"><rect width="1080" height="2400" fill="rgb(40,120,200)"/></svg>`
@@ -145,6 +145,7 @@ for (const at of WIDTHS) {
     expect(drawn.loaded).toBe(true)
     expect(drawn.sideways).toBe(0)
     expect(drawn.inside, `the picture widens the table: ${JSON.stringify(drawn)}`).toBeLessThanOrEqual(drawn.without)
+    expect(drawn.inside, JSON.stringify(drawn)).toBeLessThanOrEqual(drawn.outside)
     expect(drawn.picture.left).toBeGreaterThanOrEqual(drawn.cell.left - 0.5)
     expect(drawn.picture.right).toBeLessThanOrEqual(Math.min(drawn.cell.right, drawn.viewport) + 0.5)
     /* Small, as the sheet says, and the tall photograph keeps its shape: at most 6rem by 6rem. */

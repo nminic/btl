@@ -129,6 +129,8 @@ const SYMBOL_OF = new Map<string, { symbol: ActionSymbol; word: string }>([
      par” na profilu postaje dugme sa simbolom, kao „Pozovi u tim”): the person with the plus „Pozovi u tim” has
      been drawn as since 21.11.2026, and two people side by side for the pair. */
   ['pair.invite', { symbol: SYMBOL.twoPeople, word: 'Pozovi u trkački par' }],
+  /* The envelope on a profile, the way to write to its member (owner, 28.11.2026: „piše se sa profila”). */
+  ['profile.write', { symbol: SYMBOL.envelope, word: 'Piši članu' }],
   ['teams.invite', { symbol: SYMBOL.personPlus, word: 'Pozovi u tim' }],
   ['review.amend', { symbol: SYMBOL.pencil, word: 'Ispravi' }],
   ['review.approve', { symbol: SYMBOL.check, word: 'Odobri' }],
@@ -218,6 +220,9 @@ const STAYS_A_WORD = new Map([
   ['review.amendSave', FORM],
   ['review.cancel', FORM],
   ['review.confirmSendBack', FORM],
+  /* „? sve prečice" under the queue of results (O11, 28.11.2026): it opens the box that lists the keys, and acts on
+     no run. */
+  ['review.keys.lineAll', NOT_AN_ACTION],
   ['review.placeRace', LISTED],
   ['review.placeSave', FORM],
   ['rulebook.openSections', NOT_AN_ACTION],
