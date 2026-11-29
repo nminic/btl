@@ -102,6 +102,8 @@ const measured = (page: Page) =>
     }
 
     const matrix = document.querySelector('table.rights')?.closest('.table-scroll') ?? null
+    const note = document.querySelector('.moderators-bar__note')?.getBoundingClientRect()
+    const add = document.querySelector('.entity-bar__new')?.getBoundingClientRect()
 
     return {
       inside: box.scrollWidth,
@@ -115,6 +117,11 @@ const measured = (page: Page) =>
       broken,
       matrix: matrix === null || !drawn(matrix) ? null : { inside: matrix.scrollWidth, outside: matrix.clientWidth },
       arrows: [...document.querySelectorAll('table.moderators .moderators__toggle')].filter(drawn).length,
+      matrixRows: [...document.querySelectorAll('table.rights tbody tr')]
+        .filter(drawn)
+        .map((one) => one.getBoundingClientRect().height),
+      /* The sentence of the bar and „Nov moderator" on one line: the button starts above the sentence's foot. */
+      barOneLine: note !== undefined && add !== undefined && add.top < note.bottom && note.top < add.bottom,
       buttons: [...document.querySelectorAll<HTMLElement>('table.moderators .moderators__buttons .action')]
         .filter(drawn)
         .map((one) => Math.round(one.getBoundingClientRect().width)),
@@ -160,9 +167,16 @@ for (const at of WIDTHS) {
         expect(seen.buttons.every((one) => one === (40 * at.text) / 100), JSON.stringify(seen.buttons)).toBe(true)
       }
 
+      if (at.text === 100) {
+        /* The bar is one line at the ordinary text, a telephone included (the approved draft). */
+        expect(seen.barOneLine, 'the sentence and „Nov moderator" on one line').toBe(true)
+      }
+
       if (at.text === 100 && at.width >= 1000) {
-        /* One row of about 40px, and the matrix in its box at the ordinary text. */
+        /* One row of about 40px in the list and in the matrix, and the matrix in its box at the ordinary text. */
         expect(seen.tallest, JSON.stringify(seen.heights)).toBeLessThanOrEqual(42)
+        expect(seen.matrixRows.length).toBe(seen.heights.length)
+        expect(Math.max(...seen.matrixRows), JSON.stringify(seen.matrixRows)).toBeLessThanOrEqual(42)
         expect(seen.matrix?.inside, JSON.stringify(seen.matrix)).toBeLessThanOrEqual(seen.matrix?.outside ?? 0)
       }
 
@@ -203,6 +217,8 @@ for (const at of [
       }
 
       const row = open.getBoundingClientRect()
+      const who = open.querySelector('.moderators__who')?.getBoundingClientRect()
+      const act = open.querySelector('.moderators__act')?.getBoundingClientRect()
       const out = [...open.querySelectorAll('input[type="checkbox"]')]
         .map((one) => one.getBoundingClientRect())
         .filter((one) => one.left < row.left - 0.5 || one.right > row.right + 0.5)
@@ -215,6 +231,8 @@ for (const at of [
         outside: box.clientWidth,
         out: out.length,
         sideways: Math.max(0, page.scrollWidth - page.clientWidth),
+        /* The buttons stand beside the words, on the same top, as they did while the row was closed. */
+        beside: who !== undefined && act !== undefined && Math.abs(act.top - who.top) < 1 && act.left >= who.right,
       }
     })
 
@@ -227,5 +245,11 @@ for (const at of [
     expect(seen.sideways).toBe(0)
     expect(seen.out).toBe(0)
     expect(seen.inside).toBeLessThanOrEqual(seen.outside)
+
+    if (at.text === 100) {
+      /* Opening a row moves nothing in it: the buttons stay beside the name (measured at 360 with a step of padding
+         at the sides of the open row: they went under it). */
+      expect(seen.beside, 'the buttons beside the name in the open row').toBe(true)
+    }
   })
 }

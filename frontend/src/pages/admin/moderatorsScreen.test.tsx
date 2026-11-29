@@ -100,6 +100,22 @@ describe('the screen of the moderators', () => {
     const first = must(row.getAllByRole('cell')[0], 'the first cell')
 
     expect(first.textContent).toMatch(/^Milena Šarić/)
+
+    /* Every row's line is its own: each count and each address differ, so a line read off another row or off a
+       fixed word does not pass. */
+    const served = [
+      ['Radulović', 'Jelena Radulović', t('rights.granted', { count: 12 }), 'jelena.radulovic@primer.rs'],
+      ['Vujačić', 'Nenad Vujačić', t('rights.granted', { count: 1 }), 'nenad.vujacic@primer.me'],
+      ['Milovanović-Stefanović', 'Aleksandra Milovanović-Stefanović', t('rights.granted', { count: 3 }), 'aleksandra.milovanovic@primer.ba'],
+    ] as const
+
+    for (const [surname, whole, count, address] of served) {
+      const each = within(await rowOf(surname))
+      const line = must(each.getByText(count, { selector: 'b' }).parentElement, 'the line')
+
+      expect(line.textContent).toBe(`${count} · ${address}`)
+      expect(must(each.getAllByRole('cell')[0], 'the first cell').textContent).toBe(`${whole}${count} · ${address}`)
+    }
   })
 
   it('keeps every row closed until its arrow is pressed, with no box in the list', async () => {
