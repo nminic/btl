@@ -157,6 +157,82 @@ test('on a desktop a line is at most 64px, the suggested member stands whole in 
   await expect(page.locator('.payments__jump')).toBeHidden()
 })
 
+/*
+ * ONE LONG MEMBER WRITTEN INTO A BOX DOES NOT WIDEN THE TABLE PAST ITS FRAME (review of PR 856, high 1). The box was
+ * as wide as the longest member written in with no ceiling, so „Konstantin Karađorđević-Obrenović (000077), Sremski
+ * Karlovci" pushed the table past `.table-scroll` and „Nije članarina" went behind its scrollbar, at 1280 and, with
+ * short names, at 1000. Asked at every width the table is drawn at: the frame does not scroll, every control of a
+ * line stands inside it, and no line is taller than 64px.
+ */
+const LONG = { competitorId: 77, memberNumber: '000077', firstName: 'Konstantin', lastName: 'Karađorđević-Obrenović', city: 'Sremski Karlovci' }
+const ANA_77 = { competitorId: 78, memberNumber: '000078', firstName: 'Ana', lastName: 'Ilić', city: 'Niš' }
+
+const FRAMED: Answers = {
+  ...ANSWERS,
+  '/api/payments': {
+    season: 2027,
+    accounts: [
+      ...ACCOUNTS,
+      { ...LONG, currency: 'RSD', expected: 4800, price: 4800, balance: 0, mayBeDeleted: false },
+      { ...ANA_77, currency: 'RSD', expected: 4800, price: 4800, balance: 0, mayBeDeleted: false },
+    ],
+  },
+  '/api/statements/lines': [
+    line(1, 'KARAĐORĐEVIĆ-OBRENOVIĆ KONSTANTIN', { candidates: [LONG] }),
+    line(2, 'HADŽIVUKAŠINOVIĆ-KARAĐORĐEVIĆ ALEKSANDRA-ANASTASIJA', { candidates: [ANA_77] }),
+    line(3, 'POSTA ZA MILEVIC BRANKO STEVANA OPACICA 30 BEOGRAD', { candidates: [BRANKO] }),
+    line(4, 'ILIĆ ANA', { amount: 4000, waitsBecause: 'notTheExpectedAmount' }),
+    line(5, 'KARAĐORĐEVIĆ-OBRENOVIĆ KONSTANTIN', { candidates: [KONSTANTIN, KONSTANTIN_TOO] }),
+  ],
+}
+
+for (const width of [1000, 1100, 1280]) {
+  test(`a long member in a box keeps the table inside its frame at ${String(width)}px`, async ({ open }) => {
+    const { page, probe } = await open({ width, text: 100, height: 800 }, ADDRESS, READY, FRAMED)
+
+    expect(probe.sideways).toBe(0)
+
+    const seen = await page.evaluate(() => {
+      const frame = document.querySelector('.statement .table-scroll')
+
+      if (frame === null) {
+        throw new Error('the frame of the lines is not on the page')
+      }
+
+      const edge = frame.getBoundingClientRect()
+
+      return {
+        scroll: frame.scrollWidth,
+        client: frame.clientWidth,
+        outside: [...frame.querySelectorAll('tbody button')]
+          .filter((one) => getComputedStyle(one).display !== 'none')
+          .filter((one) => {
+            const box = one.getBoundingClientRect()
+
+            return box.left < edge.left - 0.5 || box.right > edge.right + 0.5
+          })
+          .map((one) => one.getAttribute('aria-label') ?? one.textContent),
+        tallest: Math.max(...[...frame.querySelectorAll('tbody tr')].map((one) => one.getBoundingClientRect().height)),
+      }
+    })
+
+    console.log(`FRAMED ${String(width)}: ${JSON.stringify(seen)}`)
+    expect(seen.scroll).toBe(seen.client)
+    expect(seen.outside).toEqual([])
+
+    /* THE 64px WHERE THE TABLE IS DRAWN, from 1280 (`Activation.css`); below it a line is a block, which the case of
+       the telephone above holds. Asked of what the screen draws, so the line can never be a table at 1100 that this
+       case lets grow. */
+    const table = await page.evaluate(() => getComputedStyle(document.querySelector('.statement__lines') ?? document.body).display)
+
+    expect(table).toBe(width >= 1280 ? 'table' : 'block')
+
+    if (width >= 1280) {
+      expect(seen.tallest).toBeLessThanOrEqual(64)
+    }
+  })
+}
+
 test('on a telephone every control of a line and of a row is in the row, and the arrow opens the details', async ({ open }) => {
   const { page } = await open({ width: 360, text: 100, height: 740 }, ADDRESS, READY, ANSWERS)
   const window = await page.evaluate(() => document.documentElement.clientWidth)

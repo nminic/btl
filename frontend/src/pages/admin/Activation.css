@@ -218,9 +218,17 @@
   min-inline-size: 0;
 }
 
+/* The payer takes the row less the three controls (three squares and two gaps, 6,75rem, and the gap before them), so
+   the amount always starts the next line, also where a block is wide; a word longer than that sends the controls
+   down instead. */
 .statement__payer {
-  flex: 1 1 10rem;
+  flex: 1 1 calc(100% - 7.5rem);
   font-weight: 600;
+}
+
+/* And never narrower than its longest word, so it is the controls that go down and never the word that is cut. */
+.statement .table.statement__lines .statement__line .statement__payer {
+  min-inline-size: min-content;
 }
 
 .statement__decide {
@@ -305,6 +313,11 @@
   padding-block: 0;
 }
 
+/* Across the line on a telephone, and no wider than a long name needs where a line is a block on a wider screen. */
+.statement__lines .member-choice {
+  max-inline-size: 30rem;
+}
+
 /* ---------------------------------------------------------------- who is not a member yet, on a telephone */
 
 .table.activate,
@@ -369,9 +382,57 @@
   flex: 1 1 100%;
 }
 
-/* ---------------------------------------------------------------- both, on a desktop */
+/* ---------------------------------------------------------------- who is not a member yet, on a desktop */
 
+/* FROM 1000px, where the five columns of a row fit beside the strip of icons (the drafts: 44px a row at 1000). */
 @media (min-width: 62.5em) {
+  .table.activate {
+    display: table;
+  }
+
+  .table.activate thead {
+    display: table-header-group;
+  }
+
+  .table.activate tbody {
+    display: table-row-group;
+  }
+
+  .table.activate .activate__row {
+    display: table-row;
+    padding: 0;
+    border-block-end: 0;
+  }
+
+  .table.activate .activate__row td {
+    display: table-cell;
+    padding: var(--space-6) var(--space-8);
+    border-block-end-width: 1px;
+  }
+
+  .activate__label {
+    display: none;
+  }
+
+  /* The heading over the amount expected stands where the figures under it end. */
+  .table.activate th:nth-child(2) {
+    text-align: end;
+  }
+
+  .table.activate .activate__field {
+    padding-block: var(--space-4);
+  }
+}
+
+/* ---------------------------------------------------------------- the lines of a statement, on a desktop */
+
+/* FROM 1280px, AND NOT FROM 1000 (review of PR 856, high 1): the six columns of a line, its box of a member and its
+   two controls fit inside the frame of the table, with no line over 64px, from 1280 (the review of the drafts puts the
+   64px there: „03 Uplate, 1280: … Najviši red izvoda najviše 64 px"). Measured in Chrome with the long payers of the
+   drafts: at 1000 the frame was 889 wide for 881 and a line 89px even with the box held to 18rem; at 1100, 70px. Below
+   1280 a line is the block of a telephone, wide enough to read everything, and the box no wider than 30rem. In `em`,
+   for the reason above: at 200% text the blocks reflow and nothing is cut. */
+@media (min-width: 80em) {
   .payments__jump {
     display: none;
   }
@@ -431,13 +492,21 @@
     white-space: nowrap;
   }
 
-  /* As wide as the longest suggested member of the list, so he is read whole in the box (the review of the drafts:
-     „ime mu se ne skraćuje"): the count is the table's (`--statement-widest`, `Payments.tsx`), in `ch` of the box's
-     own text, 1,2 of them a letter and the room of the arrow beside, the measure `.member-choice--fitted` keeps for
-     the same reason (`MemberChoice.css`). Never under 14rem, so a list with no suggestion still has a box one can
-     read a name in. */
+  /* As wide as the longest member written into a box, so a name and a number of the usual length are read whole
+     (the review of the drafts: „ime mu se ne skraćuje"): the count is the table's (`--statement-widest`,
+     `Payments.tsx`), in `ch` of the box's own text, 1,2 of them a letter and the room of the arrow beside, the
+     measure `.member-choice--fitted` keeps (`MemberChoice.css`). NEVER OVER 22rem (review of PR 856, high 1): with no
+     ceiling one long member („Konstantin Karađorđević-Obrenović (000077), Sremski Karlovci") pushed the table past its
+     frame and „Nije članarina" behind its scrollbar. A longer name is cut in the box and read whole in its list,
+     which wraps, as in the box of a team. Never under 10rem, so a box with nobody in it still reads a name. */
+  .statement__lines .member-choice {
+    max-inline-size: none;
+  }
+
   .statement__lines .member-choice > .field__control {
-    min-inline-size: max(14rem, calc(var(--statement-widest, 0) * 1.2ch + 3.5rem));
+    min-inline-size: clamp(10rem, calc(var(--statement-widest, 0) * 1.2ch + 3.5rem), 22rem);
+    block-size: var(--row-control);
+    font-size: 0.88rem;
   }
 
   .statement .table.statement__lines .statement__amount {
@@ -446,47 +515,5 @@
 
   .statement__more {
     display: none;
-  }
-
-  .statement__lines .member-choice > .field__control {
-    block-size: var(--row-control);
-    font-size: 0.88rem;
-  }
-
-  .table.activate {
-    display: table;
-  }
-
-  .table.activate thead {
-    display: table-header-group;
-  }
-
-  .table.activate tbody {
-    display: table-row-group;
-  }
-
-  .table.activate .activate__row {
-    display: table-row;
-    padding: 0;
-    border-block-end: 0;
-  }
-
-  .table.activate .activate__row td {
-    display: table-cell;
-    padding: var(--space-6) var(--space-8);
-    border-block-end-width: 1px;
-  }
-
-  .activate__label {
-    display: none;
-  }
-
-  /* The heading over the amount expected stands where the figures under it end. */
-  .table.activate th:nth-child(2) {
-    text-align: end;
-  }
-
-  .table.activate .activate__field {
-    padding-block: var(--space-4);
   }
 }
