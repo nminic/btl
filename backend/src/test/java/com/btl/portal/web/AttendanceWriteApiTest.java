@@ -42,6 +42,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * lapsed member or a past event would never show there, and a case resting on the list would
  * be satisfied by the very fault it is about.
  *
+ * <p><b>A row names a race since V119</b> (owner, 28.11.2026: „Želim da se takmicari prijavljuju ubuduće na
+ * nivou trke, a ne događaja"), so the key in the path is {@code race.id}. Most events of the fixture have one
+ * race named after them; two have two, which is where „this race and no other of its event" is asked.
+ *
  * <p><b>The clock is {@link AttendanceApiTest}'s</b>: half past ten at night in UTC on 14
  * September, which is already the 15th in Belgrade and still the 14th in UTC and in London. So
  * the event of the 14th is the one a write reading any zone but the league's would take.
@@ -85,6 +89,20 @@ class AttendanceWriteApiTest {
 
 	/** Lapsed, and the member behind another moderator's account. */
 	private static final String MODERATORS_LAPSED = "000070";
+
+	/** An event still ahead with two races on one morning. */
+	private static final String TWO_RACES = "dve-trke";
+
+	private static final String TWO_RACES_HALF = "dve-trke-polumaraton";
+
+	private static final String TWO_RACES_FULL = "dve-trke-maraton";
+
+	/** An event of two mornings that BEGAN yesterday in Belgrade: its first race is run, its second is today. */
+	private static final String TWO_MORNINGS = "dva-jutra";
+
+	private static final String TWO_MORNINGS_FIRST = "dva-jutra-prva";
+
+	private static final String TWO_MORNINGS_SECOND = "dva-jutra-druga";
 
 	private static final String THE_ASKER = "takmicar@primer.rs";
 
@@ -137,11 +155,20 @@ class AttendanceWriteApiTest {
 	 */
 	@BeforeEach
 	void fiveEventsSevenPeopleFiveAnnouncements() {
+		/* AN EVENT WITH NO RACE, written first, so no event shares its key with the race of the same
+		   name: a write that read the key in the path as an event's would land on another one. */
+		eventOfItsOwn("bez-trke", "2027-01-01");
 		event(PAST, "2020-01-01");
 		event(BELGRADE_YESTERDAY, "2026-09-14");
 		event(BELGRADE_TODAY, "2026-09-15");
 		event(FUTURE_ONE, "2027-03-03");
 		event(FUTURE_TWO, "2027-06-06");
+		eventOfItsOwn(TWO_RACES, "2027-09-09");
+		race(TWO_RACES, TWO_RACES_HALF, "2027-09-09");
+		race(TWO_RACES, TWO_RACES_FULL, "2027-09-09");
+		eventOfItsOwn(TWO_MORNINGS, "2026-09-14");
+		race(TWO_MORNINGS, TWO_MORNINGS_FIRST, "2026-09-14");
+		race(TWO_MORNINGS, TWO_MORNINGS_SECOND, "2026-09-15");
 
 		member(FIRST_ACTIVE, true);
 		member(ASKER, true);
@@ -160,6 +187,9 @@ class AttendanceWriteApiTest {
 		attending(PAST, ASKER);
 		attending(FUTURE_TWO, ALSO_GOING);
 		attending(FUTURE_TWO, LAPSED);
+		/* THE OTHER RACE OF THE EVENT HE IS ABOUT TO SAY SOMETHING ON, held by him and by another. */
+		attending(TWO_RACES_FULL, ASKER);
+		attending(TWO_RACES_FULL, ALSO_GOING);
 
 		account(THE_ASKER, "competitor");
 		belongsTo(THE_ASKER, ASKER);
@@ -177,12 +207,26 @@ class AttendanceWriteApiTest {
 		account(SUPERADMIN, "superadmin");
 	}
 
+	/** An event of one race, both named by the slug and run on the one day. */
 	private void event(String slug, String day) {
+		eventOfItsOwn(slug, day);
+		race(slug, slug, day);
+	}
+
+	private void eventOfItsOwn(String slug, String day) {
 		db.sql("insert into btl_event (slug, name, date, place_id, city, country_id, kind,"
 						+ " featured, description, link)"
 						+ " values (?, ?, date '" + day + "', (select id from place where rank = 1),"
 						+ " null, null, 'race', false, '', '')")
 				.params(slug, "Dogadjaj " + slug).update();
+	}
+
+	/** A race of the event the slug names, called by its own name and run on its own day. */
+	private void race(String eventSlug, String name, String day) {
+		db.sql("insert into race (event_id, name, renamed, date, kind, limit_seconds, distance_km,"
+						+ " ascent_m, descent_m) values ((select id from btl_event where slug = ?), ?, false,"
+						+ " date '" + day + "', 'length', 0, 10.00, 0, 0)")
+				.params(eventSlug, name).update();
 	}
 
 	private void member(String number, boolean feeStanding) {
@@ -227,11 +271,11 @@ class AttendanceWriteApiTest {
 				.params(memberNumber, season).update();
 	}
 
-	private void attending(String eventSlug, String memberNumber) {
-		db.sql("insert into attending (event_id, competitor_id)"
-						+ " values ((select id from btl_event where slug = ?),"
+	private void attending(String race, String memberNumber) {
+		db.sql("insert into attending (race_id, competitor_id)"
+						+ " values ((select id from race where name = ?),"
 						+ " (select id from competitor where member_number = ?))")
-				.params(eventSlug, memberNumber).update();
+				.params(race, memberNumber).update();
 	}
 
 	private void account(String email, String role) {
@@ -255,8 +299,8 @@ class AttendanceWriteApiTest {
 				+ " where email = ?").params(memberNumber, email).update();
 	}
 
-	private long eventId(String slug) {
-		return db.sql("select id from btl_event where slug = ?").param(slug)
+	private long raceId(String name) {
+		return db.sql("select id from race where name = ?").param(name)
 				.query(Long.class).single();
 	}
 
@@ -265,20 +309,20 @@ class AttendanceWriteApiTest {
 				.query(Long.class).single();
 	}
 
-	/** Who is going to this event, by member number, read off the table and nothing else. */
-	private List<String> goingTo(String slug) {
+	/** Who is going to this race, by member number, read off the table and nothing else. */
+	private List<String> goingTo(String race) {
 		return db.sql("select c.member_number from attending a"
 						+ " join competitor c on c.id = a.competitor_id"
-						+ " where a.event_id = ? order by c.member_number")
-				.param(eventId(slug))
+						+ " where a.race_id = ? order by c.member_number")
+				.param(raceId(race))
 				.query(String.class)
 				.list();
 	}
 
-	/** Every row the table holds, as event and member keys, so nothing can move unseen. */
+	/** Every row the table holds, as race and member keys, so nothing can move unseen. */
 	private List<String> everyRow() {
-		return db.sql("select event_id || ':' || competitor_id from attending"
-						+ " order by event_id, competitor_id")
+		return db.sql("select race_id || ':' || competitor_id from attending"
+						+ " order by race_id, competitor_id")
 				.query(String.class)
 				.list();
 	}
@@ -288,12 +332,12 @@ class AttendanceWriteApiTest {
 	}
 
 	private MockHttpServletResponse going(String email, String slug) throws Exception {
-		return http.perform(as(put("/api/attendance/" + eventId(slug)), email)).andReturn()
+		return http.perform(as(put("/api/attendance/" + raceId(slug)), email)).andReturn()
 				.getResponse();
 	}
 
 	private MockHttpServletResponse notGoing(String email, String slug) throws Exception {
-		return http.perform(as(delete("/api/attendance/" + eventId(slug)), email)).andReturn()
+		return http.perform(as(delete("/api/attendance/" + raceId(slug)), email)).andReturn()
 				.getResponse();
 	}
 
@@ -310,8 +354,8 @@ class AttendanceWriteApiTest {
 
 		assertThat(going(THE_ASKER, FUTURE_TWO).getStatus()).isEqualTo(204);
 
-		assertThat(db.sql("select count(*) from attending where event_id = ? and competitor_id = ?")
-				.params(eventId(FUTURE_TWO), competitorId(ASKER)).query(Integer.class).single())
+		assertThat(db.sql("select count(*) from attending where race_id = ? and competitor_id = ?")
+				.params(raceId(FUTURE_TWO), competitorId(ASKER)).query(Integer.class).single())
 				.as("no row names the asker and the event in the path")
 				.isEqualTo(1);
 		assertThat(goingTo(FUTURE_TWO))
@@ -538,6 +582,57 @@ class AttendanceWriteApiTest {
 	}
 
 	/**
+	 * A PRESS ON ONE RACE OF AN EVENT IS ABOUT THAT RACE, AND NO OTHER RACE OF THE SAME EVENT MOVES.
+	 *
+	 * <p>Owner, 28.11.2026 (PDL P6): „član sme da najavi više trka istog događaja, svaka trka ima nezavisan
+	 * prekidač". He already stands on the full marathon with another member; saying he goes to the half
+	 * adds one row on the half and leaves the full as it was, and taking the full back leaves the half.
+	 */
+	@Test
+	void aPressOnOneRaceOfAnEventLeavesItsOtherRaceAsItWas() throws Exception {
+		assertThat(goingTo(TWO_RACES_FULL)).as("the fixture does not carry two on the full marathon")
+				.containsExactly(ASKER, ALSO_GOING);
+		assertThat(goingTo(TWO_RACES_HALF)).as("somebody is already on the half").isEmpty();
+
+		assertThat(going(THE_ASKER, TWO_RACES_HALF).getStatus()).isEqualTo(204);
+
+		assertThat(goingTo(TWO_RACES_HALF)).containsExactly(ASKER);
+		assertThat(goingTo(TWO_RACES_FULL))
+				.as("saying he goes to the half moved the full marathon of the same event")
+				.containsExactly(ASKER, ALSO_GOING);
+
+		assertThat(notGoing(THE_ASKER, TWO_RACES_FULL).getStatus()).isEqualTo(204);
+
+		assertThat(goingTo(TWO_RACES_FULL))
+				.as("taking back the full marathon took somebody else's row, or left his")
+				.containsExactly(ALSO_GOING);
+		assertThat(goingTo(TWO_RACES_HALF))
+				.as("taking back the full marathon took his half with it, so the row was read by the event")
+				.containsExactly(ASKER);
+	}
+
+	/**
+	 * THE DAY IS THE RACE'S AND NOT ITS EVENT'S: on an event of two mornings that began yesterday in
+	 * Belgrade, the race of today still takes an announcement and the race of yesterday refuses it.
+	 *
+	 * <p>Owner, 28.11.2026: the planned race „nestaje kad datum trke prođe", and the write keeps the day the
+	 * list stops showing a race on ({@link AttendanceApi#STILL_AHEAD}).
+	 */
+	@Test
+	void theDayIsTheRacesAndNotItsEvents() throws Exception {
+		assertThat(going(THE_ASKER, TWO_MORNINGS_SECOND).getStatus())
+				.as("the race of today was refused, so the day was read off its event, which began yesterday")
+				.isEqualTo(204);
+		assertThat(goingTo(TWO_MORNINGS_SECOND)).containsExactly(ASKER);
+
+		MockHttpServletResponse first = going(THE_ASKER, TWO_MORNINGS_FIRST);
+
+		assertThat(first.getStatus()).as("the race of yesterday in Belgrade was taken").isEqualTo(400);
+		assertThat(first.getContentAsString()).isEqualTo("{\"reason\":\"theEventHasBeenRun\"}");
+		assertThat(goingTo(TWO_MORNINGS_FIRST)).isEmpty();
+	}
+
+	/**
 	 * A MODERATOR WHOSE MEMBER IS IN GOOD STANDING SAYS IT AS THAT MEMBER.
 	 *
 	 * <p>The anchor of the case above: being the administration takes nothing away either.
@@ -560,9 +655,9 @@ class AttendanceWriteApiTest {
 	void nobodyWhoIsNotSignedInReachesEitherVerb() throws Exception {
 		List<String> before = everyRow();
 
-		assertThat(http.perform(put("/api/attendance/" + eventId(FUTURE_TWO)).with(csrf()))
+		assertThat(http.perform(put("/api/attendance/" + raceId(FUTURE_TWO)).with(csrf()))
 				.andReturn().getResponse().getStatus()).isEqualTo(401);
-		assertThat(http.perform(delete("/api/attendance/" + eventId(FUTURE_ONE)).with(csrf()))
+		assertThat(http.perform(delete("/api/attendance/" + raceId(FUTURE_ONE)).with(csrf()))
 				.andReturn().getResponse().getStatus()).isEqualTo(401);
 		assertThat(everyRow()).isEqualTo(before);
 	}

@@ -390,6 +390,9 @@ describe('a sentence with a value put into it', () => {
       /* „Trke, {date}": the date stands after a comma as the thing being named, which is
          the nominative, and that is what this formatter gives. */
       'calendar.dayTitle <- formatDate',
+      /* How many members are going, on a tile of the calendar (owner, 28.11.2026): a count, whose word follows
+         the number through the plural forms of the dictionary. */
+      'calendar.membersGoing',
       'calendar.more',
       /* „od {from} do {to}", the range a bar across several days says out loud
          (PDL P35, 21.09.2026). Both prepositions govern the genitive, so both dates
@@ -417,9 +420,12 @@ describe('a sentence with a value put into it', () => {
       'ducats.stepUp <- formatNumber',
       'event.enterResultNamed',
       'event.fromEdition',
+      /* The switch of one race and the circles of who is going to it (owner, 28.11.2026): the race said the way
+         every screen says it (`data/raceLabel.ts`), after „trku", where it stands as a name and has no case. */
+      'event.goingOnRace',
+      'event.goingTo',
       'event.ratedBy',
       'event.rating.stars',
-      'event.writeSubject',
       'event.writeTo',
       'event.written',
       'form.pasteCut',

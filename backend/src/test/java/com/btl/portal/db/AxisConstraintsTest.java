@@ -154,8 +154,8 @@ class AxisConstraintsTest extends DatabaseTest {
 	private static final String GOOD_RESULT_IMPORTED = "insert into result (" + RESULT_COLUMNS + ", brought_at, brought_by)"
 			+ " values (" + OTHER_COMPETITOR + ", " + PROBE_RACE + ", " + PROBE_RACE_DAY + ", 10.00, 120, 120, 3600, 12.34,"
 			+ " timestamptz '2027-05-06 10:00:00+00', 'import')";
-	private static final String GOOD_ATTENDING = "insert into attending (event_id, competitor_id) values ("
-			+ PROBE_EVENT + ", " + OTHER_COMPETITOR + ")";
+	private static final String GOOD_ATTENDING = "insert into attending (race_id, competitor_id) values ("
+			+ PROBE_RACE + ", " + OTHER_COMPETITOR + ")";
 	private static final String GOOD_COMMENT = "insert into event_comment (" + COMMENT_COLUMNS + ") values ("
 			+ PROBE_EVENT + ", " + OTHER_COMPETITOR + ", 'Druga Proba', " + AN_INSTANT + ", 0, 5, 3, '')";
 
@@ -185,7 +185,7 @@ class AxisConstraintsTest extends DatabaseTest {
 		db.sql(result(PROBE_COMPETITOR + ", " + PROBE_RACE + ", " + PROBE_RACE_DAY
 				+ ", 10.00, 100, 100, 3600, 12.34")).update();
 
-		db.sql("insert into attending (event_id, competitor_id) values (" + PROBE_EVENT + ", " + PROBE_COMPETITOR + ")")
+		db.sql("insert into attending (race_id, competitor_id) values (" + PROBE_RACE + ", " + PROBE_COMPETITOR + ")")
 				.update();
 
 		db.sql("insert into event_comment (" + COMMENT_COLUMNS + ") values (" + PROBE_EVENT + ", " + PROBE_COMPETITOR
@@ -681,21 +681,22 @@ class AxisConstraintsTest extends DatabaseTest {
 								+ ", 10.00, 100, 100, 3600, null")),
 
 				// -------------------------------------------------------------- attending
+				/* V119: the race, and no longer the event (owner, 28.11.2026). */
 				Violation.of("attending_pk",
-						"insert into attending (id, event_id, competitor_id) select id, event_id, competitor_id"
+						"insert into attending (id, race_id, competitor_id) select id, race_id, competitor_id"
 								+ " from attending"),
-				Violation.of("attending_event_fk", attending("(select max(id) + 1 from btl_event), "
+				Violation.of("attending_race_fk", attending("(select max(id) + 1 from race), "
 						+ OTHER_COMPETITOR)),
-				Violation.of("attending_competitor_fk", attending(PROBE_EVENT
+				Violation.of("attending_competitor_fk", attending(PROBE_RACE
 						+ ", (select max(id) + 1 from competitor)")),
 				/* Saying it twice is the same intention. */
-				Violation.of("attending_said_once", attending(PROBE_EVENT + ", " + PROBE_COMPETITOR)),
+				Violation.of("attending_said_once", attending(PROBE_RACE + ", " + PROBE_COMPETITOR)),
 				Violation.notNull("attending_id_not_null", "id",
-						"insert into attending (id, event_id, competitor_id) values (null, " + PROBE_EVENT + ", "
+						"insert into attending (id, race_id, competitor_id) values (null, " + PROBE_RACE + ", "
 								+ OTHER_COMPETITOR + ")"),
-				Violation.notNull("attending_event_id_not_null", "event_id", attending("null, " + OTHER_COMPETITOR)),
+				Violation.notNull("attending_race_id_not_null", "race_id", attending("null, " + OTHER_COMPETITOR)),
 				Violation.notNull("attending_competitor_id_not_null", "competitor_id",
-						attending(PROBE_EVENT + ", null")),
+						attending(PROBE_RACE + ", null")),
 
 				// ---------------------------------------------------------- event_comment
 				Violation.of("event_comment_pk",
@@ -781,7 +782,7 @@ class AxisConstraintsTest extends DatabaseTest {
 	}
 
 	private static String attending(String values) {
-		return "insert into attending (event_id, competitor_id) values (" + values + ")";
+		return "insert into attending (race_id, competitor_id) values (" + values + ")";
 	}
 
 	private static String comment(String values) {

@@ -102,8 +102,8 @@ final class TheDayOfAnEvent {
 	 * <li><b>Still ahead</b> is {@code event.date() >= today} in the league's day, so the event dated today
 	 * is ahead too (owner, 07.11.2026, „Događaj zakazan za danas takođe „još predstoji”, pa se u prozoru
 	 * odbija i trka od 31.12. na događaju od 1.1. (najave dolaska ne nestaju)"; offered and not chosen:
-	 * only an event after today). It is the reading {@code AttendanceApi.STILL_AHEAD} has, where an event
-	 * dated today still takes announcements.
+	 * only an event after today). It is the reading {@code AttendanceApi.STILL_AHEAD} had over an event until
+	 * 28.11.2026, and has over a race since (V119): a race dated today still takes announcements.
 	 * <li><b>A race of an earlier year</b> is the day the event WOULD BEGIN ON falling in a year strictly
 	 * before the year the event now begins in. PDL P9, owner, 07.11.2026, „„Prošla godina” znači svaka godina
 	 * ranija od one u kojoj događaj sada počinje: odbija se i trka iz 2026. na događaju iz 2028, i trka od

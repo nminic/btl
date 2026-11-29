@@ -184,7 +184,7 @@ export const WHEN_RATING_AN_EVENT: Record<string, string> = {
 
 /**
  * `InboxWriteApi`, which names two, and answers one member writing to another about a
- * race they are both going to (`event/GoingToEvent.tsx`, PDL P10).
+ * race they are both going to (`profile/WriteToMember.tsx` since 28.11.2026, PDL P10).
  *
  * <p><b>BOTH GET A SENTENCE OF THEIR OWN, AND THAT IS THE ONE PLACE THIS DICTIONARY
  * DIFFERS FROM THE ONE ABOVE IT.</b> `WHEN_RATING_AN_EVENT` points two of its three at
@@ -227,7 +227,7 @@ export const WHEN_WRITING_TO_A_MEMBER: Record<string, string> = {
 
 /**
  * `AttendanceWriteApi`, which names one, and answers the switch that says a member is going to
- * an event (`event/GoingToEvent.tsx`, PDL P6).
+ * a race (`event/GoingToEvent.tsx`, by the race since 28.11.2026, PDL P6).
  *
  * <p><b>IT IS REACHABLE FROM THE SCREEN, AND THAT IS WHY IT HAS A SENTENCE.</b> The page hides
  * the switch once the event is past by its own day, and its day is the Belgrade one

@@ -70,6 +70,9 @@ const HER = '000030'
 
 const HER_PAGE = '/sr/takmicar/000030-isidora-zivkovic'
 
+/** Her name, as the envelope to her is called. */
+const HER_NAME = 'Isidora Živković'
+
 /** A man with no team and no pair: offered „Pozovi u trkački par" alone. */
 const ONE_BUTTON = '000002'
 
@@ -441,6 +444,9 @@ for (const at of WIDTHS) {
           ...(dataAsIcon ? ['Podaci'] : []),
           ...(reader.team ? ['Pozovi u tim'] : []),
           ...(reader.pair ? ['Pozovi u trkački par'] : []),
+          /* The envelope, last, for every member in good standing on somebody else's profile (owner, 28.11.2026:
+             a note to a member „piše se sa profila"; `profile/WriteToMember.tsx`), on both parts. */
+          ...(reader.pair || reader.team ? [`Piši članu ${HER_NAME}`] : []),
         ])
         expect(wordsOfActs, 'how many buttons with words stand in the row of the name').toHaveLength(0)
 
@@ -457,8 +463,11 @@ for (const at of WIDTHS) {
           expect(icon.radius, `„${icon.name}" has square corners`).toBeGreaterThan(0)
           expect(icon.radius, `„${icon.name}" is a circle and not a rounded square`).toBeLessThanOrEqual(icon.width / 4)
           /* At 200% the name wraps and the icon may fall under it, still at the right: the row breaks, it does not
-             overflow. */
-          if (at.text === 100) {
+             overflow. And on a telephone the same holds for the fourth symbol, which only the administration that is
+             also a member is offered since the envelope joined the row on 28.11.2026 (owner: a note to a member „piše
+             se sa profila"): four squares and a name do not share 360px, and the last one goes to the line under the
+             name, at its end, which the case below still asks. */
+          if (at.text === 100 && !(icons.length > 3 && at.width < 560)) {
             expect(overlapsVertically(icon, measured.name), `„${icon.name}" is not level with the name`).toBe(true)
           }
           expect(

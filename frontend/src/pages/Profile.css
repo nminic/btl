@@ -80,6 +80,17 @@
   overflow-wrap: anywhere;
 }
 
+/* WHO IS GOING TO A RACE, on a telephone UNDER it (owner, 28.11.2026: „Na desktopu u istom redu, na mobilnom
+   ispod"): the last cell of the race's block, across its whole width, and nothing where it is empty (a race
+   that has been run, or the administration on a race nobody is going to), the shape of the way in above. */
+.table--races .event-races__going {
+  grid-column: 1 / -1;
+}
+
+.table--races .event-races__going:not(:empty) {
+  margin-block-start: var(--space-8);
+}
+
 /* The name has the row, and gives a third of it to the day where there is one. */
 .table--races .event-races__name {
   grid-column: 1 / -1;
@@ -336,6 +347,19 @@
   .table.table--races .event-races__descent,
   .table.table--races .event-races__way-in {
     text-align: right;
+  }
+
+  /* WHO IS GOING, IN THE SAME ROW AS ITS RACE (owner, 28.11.2026: „Na desktopu u istom redu"). The last
+     column, and the one column with no width of its own: the table takes all twelve twelfths of its box where it has
+     this column, and what the figures leave is this column's, so the circles wrap inside it and never widen
+     the table past its box. Where the column is not drawn (a visitor, a reader who may not see who is going, an
+     event that has been run) the table is the half it always was. Read from the left, like the name. */
+  .table.table--races:has(.event-races__going) {
+    inline-size: calc(12 * var(--event-races-twelfth));
+  }
+
+  .table.table--races .event-races__going {
+    text-align: left;
   }
 }
 
@@ -745,6 +769,21 @@
   box-sizing: border-box;
   border: 2px solid var(--text-muted);
   background: transparent;
+}
+
+/* THE PLANNED RACES, in a small table of their own above the results (owner, 28.11.2026: „Treba da bude istaknuto
+   drugacijom bojom, ili umesto BTL bodova da stoji Planirano / Planned labela", and „ipak ih izdvojiti u posebnu
+   tabelicu"). A gold bar down the leading edge of each row and the word „Planirano" in gold where the points
+   stand: another colour than the blue of the reader's own row (`.table__mine`, `styles/table.css`), and never
+   the colour alone, since the heading and the word say it (WCAG 2.2 SC 1.4.1, ADL A7). The bar is an inset
+   shadow for the reason `.table__mine` gives: a border on one cell moves every cell of the row sideways. */
+.profile__planned-table tbody tr {
+  box-shadow: inset 3px 0 0 0 var(--gold-figure);
+}
+
+.profile__planned-word {
+  color: var(--gold-text);
+  font-weight: 700;
 }
 
 /* The results table keeps the same columns whatever is filtered out of it.

@@ -177,7 +177,8 @@ describe('every form definition in the portal', () => {
       'forms/FormRenderer.tsx',
       'forms/LongBox.tsx',
       'pages/admin/PendingQueue.tsx',
-      'pages/event/GoingToEvent.tsx',
+      /* The note to a member, on his profile since 28.11.2026 (it was `event/GoingToEvent.tsx`). */
+      'pages/profile/WriteToMember.tsx',
     ])
     expect(loose).toEqual([])
 

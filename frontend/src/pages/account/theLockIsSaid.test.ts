@@ -443,7 +443,7 @@ const OPENING: { file: string; how: How; why: string }[] = [
   {
     file: 'pages/event/GoingToEvent.tsx',
     how: 'says',
-    why: 'MY REASONING, read off the code on 25.10.2026: „Idem” and a message to a runner each keep the answer and draw it through `ServerSaid`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
+    why: 'MY REASONING, read off the code on 25.10.2026, and again on 28.11.2026 when the switch moved into the row of each race and the message moved to the profile (`profile/WriteToMember.tsx`): „Idem” keeps the answer and draws it through `ServerSaid`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
   },
   {
     file: 'pages/event/RateEvent.tsx',
@@ -594,6 +594,11 @@ const OPENING: { file: string; how: How; why: string }[] = [
     file: 'pages/member/useMyCategory.ts',
     how: 'hands on',
     why: 'Owner, 25.10.2026 (PDL, „Izbor kategorije kaže svaki neuspeh”): every answer that is not done is kept, a refusal as its reason and everything else whole as `failure`, for `Membership.tsx` to draw; held by `member/categoryLocked.test.tsx`.',
+  },
+  {
+    file: 'pages/profile/WriteToMember.tsx',
+    how: 'says',
+    why: 'MY REASONING, read off the code on 28.11.2026: the message to a member, moved here that day from beside his name on the page of an event (owner: „piše se sa profila”), keeps the answer and draws it through `ServerSaid` under the box, which keeps every word. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
   },
   {
     file: 'pages/profile/InviteToPair.tsx',
