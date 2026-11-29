@@ -242,7 +242,8 @@
      leaves the box 57em or more at 1000px and up, so the row above is drawn as it was (one line, 41px, a name cut
      to three dots where it is too long); at 200% text the same box is 29 to 38em, and a name cut to three dots is a
      name lost, so there every cell goes onto a second line by whole words instead, and the table is as wide as its
-     words need and no wider (WCAG 1.4.4, 1.4.10). The query is on the box and not on the window, so the breakpoint
+     words need and no wider, so the box does not scroll where whole words fit in it (WCAG 1.4.4, 1.4.10); at 1000
+     to 1119px they do not, which is measured and not decided here (`eventsList.geometry.ts`, `DO_NOT_FIT`). The query is on the box and not on the window, so the breakpoint
      above stays at 1000 in pixels and no second width is added to the closed list of the portal
      (`styles/scale.test.ts`). */
   .admin-events .table-scroll {
