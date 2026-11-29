@@ -118,8 +118,11 @@ class TheWrittenPagesAcceptACommentAsProofTest extends DatabaseTest {
 	}
 
 	/**
-	 * V118 TOUCHES NOTHING ELSE, asked as behaviour: with V118 undone, every heading and body of both tables is what it is with it
-	 * applied, except section 9 and section 19 of the rulebook in both languages, and those differ only by the three edits.
+	 * V118 TOUCHES NOTHING OUTSIDE ITS OWN LIST OF EDITS, asked as behaviour: with V118 undone (by the reverse of the edits it names),
+	 * every heading and body of both tables is what it is with it applied, except section 9 and section 19 of the rulebook in both
+	 * languages, and those differ only by the three edits. THE LIMIT, known: a change V118 made to a text it does not name has no
+	 * reverse here, so it is the same in both readings and passes; that "nothing else" is held by the chain over V71, which reads
+	 * every later migration against the text V71 left and fails where one changed a text it was not written for.
 	 */
 	@Test
 	void everyOtherTextIsTheSameWithV118UndoneAsWithItApplied() {
