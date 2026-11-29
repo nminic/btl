@@ -520,6 +520,20 @@
   flex-shrink: 0;
 }
 
+/* HOW MANY MEMBERS ARE GOING, small and before the dots (owner, 28.11.2026: „pre tačaka ispisuje sitnim
+   brojem"), for an active member only (`calendar/MembersGoing.tsx`). An item of the row of dots and centred
+   on it, in the ink of the tile so it keeps the contrast the name has on every kind of tile. It is a flex
+   item of that row and so it wraps with it: a figure beside five dots asks for more than the ceiling the
+   row is held to, and the row then takes a second line rather than more width, which is the direction the
+   ceiling was written for (the width of a day is spoken for, its height is not). */
+.chip__going {
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: var(--length-dot-size);
+  align-self: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .day__more {
   display: block;
   width: 100%;

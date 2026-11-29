@@ -134,8 +134,7 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Key("competitor_referral_code_unique", false,
 					"a member is looked up by the code the link carries, and one code is one member"),
 			new Key("btl_event_pk", false,
-					"a surrogate key nothing outside the portal sees, and the race, the comment and the attending "
-							+ "row all point at it"),
+					"a surrogate key nothing outside the portal sees, and the race and the comment point at it"),
 			new Key("btl_event_slug_unique", false, "an event is looked up by its address, which is the mark O7 makes"),
 			new Key("race_pk", false, "a surrogate key nothing outside the portal sees, so nothing moves it"),
 			new Key("race_day_unique", false,
@@ -154,7 +153,8 @@ class KeysAndIndexesTest extends DatabaseTest {
 					"one member, one race, one result; a pair is looked up as it is written and carries no order"),
 			new Key("attending_pk", false, "a surrogate key nothing outside the portal sees, so nothing moves it"),
 			new Key("attending_said_once", false,
-					"one member says once that he is going to one event; a pair is looked up, and it carries no order"),
+					"one member says once that he is going to one race (V119; one event until then); a pair is looked"
+							+ " up, and it carries no order"),
 			new Key("event_comment_pk", false, "a surrogate key nothing outside the portal sees, so nothing moves it"),
 			/* V8. The first two are the member's own id borrowed as a key, which is what says a
 			   member has at most one of each: one document number, one consent. The third is a
@@ -478,7 +478,7 @@ class KeysAndIndexesTest extends DatabaseTest {
 					+ " season_points_at_freeze_competitor_fk"),
 			new Index("result_race_idx", "the results of one race, and the other end of result_race_fk, which is "
 					+ "over two columns and so is this"),
-			new Index("attending_competitor_idx", "the events one member said he is going to"),
+			new Index("attending_competitor_idx", "the races one member said he is going to"),
 			new Index("event_comment_event_idx", "the comments under one event, which is how they are drawn"),
 			new Index("event_comment_competitor_idx", "what one member wrote, and the other end of "
 					+ "event_comment_competitor_fk"),

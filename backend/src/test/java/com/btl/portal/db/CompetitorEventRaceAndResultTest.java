@@ -118,7 +118,8 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				/* V97: when and how the result came in, empty for the history. */
 				"brought_at", "brought_by");
 
-		assertThat(columnsOf("attending")).containsExactlyInAnyOrder("id", "event_id", "competitor_id");
+		/* V119: an announcement is for a race and no longer for an event (owner, 28.11.2026). */
+		assertThat(columnsOf("attending")).containsExactlyInAnyOrder("id", "race_id", "competitor_id");
 
 		assertThat(columnsOf("event_comment")).containsExactlyInAnyOrder("id", "event_id", "competitor_id", "who",
 				"published_at", "rating_organisation", "rating_value", "rating_ambience", "body");
@@ -350,8 +351,8 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 
 		result(goes, race, "10.00");
 		result(stays, race, "10.00");
-		attend(event, goes);
-		attend(event, stays);
+		attend(race, goes);
+		attend(race, stays);
 		comment(event, goes, "Odlazi Trkac");
 		comment(event, stays, "Ostaje Trkac");
 
@@ -394,15 +395,20 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 		long runner = member("Prvi", "Trkac", A_TOWN_IN_SERBIA + ", null, null");
 
 		for (long event : List.of(goes, stays)) {
-			result(runner, race(event, "Trka " + event, "10.00"), "10.00");
-			attend(event, runner);
+			long race = race(event, "Trka " + event, "10.00");
+
+			result(runner, race, "10.00");
+			attend(race, runner);
 			comment(event, runner, "Prvi Trkac");
 		}
 
 		db.sql("delete from btl_event where id = " + goes).update();
 
 		assertThat(slugsBehind("race", "event_id")).containsExactly("ostaje-2027");
-		assertThat(slugsBehind("attending", "event_id")).containsExactly("ostaje-2027");
+		/* V119: the intention goes with its race, and the race with its event. */
+		assertThat(db.sql("select e.slug from attending a join race ra on ra.id = a.race_id"
+				+ " join btl_event e on e.id = ra.event_id order by e.slug").query(String.class).list())
+				.containsExactly("ostaje-2027");
 		assertThat(slugsBehind("event_comment", "event_id")).containsExactly("ostaje-2027");
 		assertThat(db.sql("select e.slug from result r join race ra on ra.id = r.race_id"
 				+ " join btl_event e on e.id = ra.event_id order by e.slug").query(String.class).list())
@@ -534,7 +540,8 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				"account_session.account_session_account_fk cascade",
 				// mine: an intention is nothing once either end of it is gone
 				"attending.attending_competitor_fk cascade",
-				"attending.attending_event_fk cascade",
+				// V119: the race, which goes with its event, for the same reason
+				"attending.attending_race_fk cascade",
 				/* V38, UNTIL V79. The book of balance goes with the member it is about: a liability of the
 				   association towards somebody who is gone is not a liability, which is the direction
 				   `membership_competitor_fk` takes for the same reason. But the CREDIT survives the
@@ -989,8 +996,8 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				+ " from race where id = " + race).update();
 	}
 
-	private void attend(long event, long competitor) {
-		db.sql("insert into attending (event_id, competitor_id) values (" + event + ", " + competitor + ")").update();
+	private void attend(long race, long competitor) {
+		db.sql("insert into attending (race_id, competitor_id) values (" + race + ", " + competitor + ")").update();
 	}
 
 	private void comment(long event, long competitor, String who) {

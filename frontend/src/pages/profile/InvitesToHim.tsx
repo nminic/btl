@@ -1,6 +1,7 @@
 import type { Competitor, RacingPair, Team } from '../../data/types'
 import { InviteToPair } from './InviteToPair'
 import { InviteToTeam } from './InviteToTeam'
+import { WriteToMember } from './WriteToMember'
 
 /**
  * „POZOVI U TIM" AND „POZOVI U TRKAČKI PAR", AS ONE THING THE PARTS OF A PROFILE HAND THEIR HEAD.
@@ -33,6 +34,9 @@ export function InvitesToHim({
     <>
       <InviteToTeam competitor={competitor} competitors={competitors} teams={teams} />
       <InviteToPair competitor={competitor} competitors={competitors} pairs={pairs} />
+      {/* A note to him, last, since 28.11.2026 (owner: the envelope beside a name of who is going „otpada, piše
+          se sa profila"; `WriteToMember.tsx`), on both parts of the profile that carry these symbols. */}
+      <WriteToMember competitor={competitor} />
     </>
   )
 }

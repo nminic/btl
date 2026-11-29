@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import { loadResource } from '../data/client'
 import { inYearlyWindow, seasonRunning } from '../data/season'
-import type { BtlEvent } from '../data/types'
+import type { BtlEvent, Race } from '../data/types'
 import { ageOn } from '../forms/dateField'
 import { must } from '../test/at'
 import { renderAt } from '../test/render'
@@ -230,14 +230,25 @@ describe('the shared clock', () => {
 
 describe('the announcement of arrival on an event page, read on the real clock', () => {
   const ME = '000007'
-  const theSwitch = () => screen.queryByRole('button', { name: 'Idem na ovaj događaj' })
+  /* The switch is in the row of each race since 28.11.2026 (owner, PDL P6), and the day it is asked by is the
+     race's own. */
+  const theSwitch = () => screen.queryByRole('button', { name: /^Idem na trku/ })
 
-  /** An event on a day of the given months, so one case is a winter day and one a summer one. */
+  /** An event on a day of the given months whose every race is run on that day, so one case is a winter day and
+   *  one a summer one, and the day of the event is the day of its races. */
   async function eventIn(months: string[]): Promise<BtlEvent> {
     const events = await loadResource<BtlEvent[]>('events')
+    const races = await loadResource<Race[]>('races')
+    const itsRaces = (event: BtlEvent) => races.filter((race) => race.eventId === event.id)
 
     return must(
-      events.find((one) => months.includes(one.date.slice(5, 7)) && Number(one.date.slice(8)) > 3),
+      events.find(
+        (one) =>
+          months.includes(one.date.slice(5, 7)) &&
+          Number(one.date.slice(8)) > 3 &&
+          itsRaces(one).length > 0 &&
+          itsRaces(one).every((race) => race.date === one.date),
+      ),
       `an event in month ${months.join('/')}`,
     )
   }
@@ -263,7 +274,7 @@ describe('the announcement of arrival on an event page, read on the real clock',
         const first = renderAt(`/sr/kalendar/${event.slug}`, 'competitor', ME)
 
         await screen.findByRole('heading', { level: 1, name: event.name })
-        expect(await screen.findByRole('button', { name: 'Idem na ovaj događaj' })).toBeVisible()
+        expect((await screen.findAllByRole('button', { name: /^Idem na trku/ }))[0]).toBeVisible()
         first.unmount()
 
         vi.setSystemTime(new Date(late))
