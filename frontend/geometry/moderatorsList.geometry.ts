@@ -122,6 +122,24 @@ const measured = (page: Page) =>
         .map((one) => one.getBoundingClientRect().height),
       /* The sentence of the bar and „Nov moderator" on one line: the button starts above the sentence's foot. */
       barOneLine: note !== undefined && add !== undefined && add.top < note.bottom && note.top < add.bottom,
+      /* The names in the matrix are read as the list reads them: from the start of their cell, at the size of the
+         list's words, and not as a heading of a column. */
+      matrixNames: [...document.querySelectorAll<HTMLElement>('table.rights .rights__name')].filter(drawn).map((one) => {
+        const cell = one.closest('th')?.getBoundingClientRect()
+        const words = document.createRange()
+
+        words.selectNodeContents(one)
+
+        return {
+          fromStart: Math.round(words.getBoundingClientRect().left - (cell?.left ?? 0)),
+          size: getComputedStyle(one).fontSize,
+        }
+      }),
+      listSize: (() => {
+        const one = document.querySelector('table.moderators td.moderators__last')
+
+        return one === null ? '' : getComputedStyle(one).fontSize
+      })(),
       buttons: [...document.querySelectorAll<HTMLElement>('table.moderators .moderators__buttons .action')]
         .filter(drawn)
         .map((one) => Math.round(one.getBoundingClientRect().width)),
@@ -177,6 +195,8 @@ for (const at of WIDTHS) {
         expect(seen.tallest, JSON.stringify(seen.heights)).toBeLessThanOrEqual(42)
         expect(seen.matrixRows.length).toBe(seen.heights.length)
         expect(Math.max(...seen.matrixRows), JSON.stringify(seen.matrixRows)).toBeLessThanOrEqual(42)
+        expect(seen.matrixNames.length).toBe(seen.heights.length)
+        expect(seen.matrixNames.every((one) => one.fromStart <= 10 && one.size === seen.listSize), JSON.stringify(seen)).toBe(true)
         expect(seen.matrix?.inside, JSON.stringify(seen.matrix)).toBeLessThanOrEqual(seen.matrix?.outside ?? 0)
       }
 
@@ -253,3 +273,36 @@ for (const at of [
     }
   })
 }
+
+/* A NAME OF ONE LONG WORD, at a width where the buttons would just fit beside eleven rem of words (the case of the
+   queue of results, `resultsQueue.geometry.ts`): the words of a row are never narrower than their longest word, so
+   the buttons go under the name rather than the name running under them. */
+test('a name of one long word sends the buttons under it rather than running under them, at 440px', async ({ open }) => {
+  const WORD = 'Hadživukašinovićkonstantinović'
+  const { page, probe } = await open({ width: 440, text: 100, height: 800 }, PATH, ROWS, {
+    ...ME,
+    '/api/moderators': [{ id: 91, firstName: 'Ana', lastName: WORD, email: 'ana@primer.rs', rights: [] }],
+  })
+
+  const seen = await page.evaluate(() => {
+    const row = document.querySelector('table.moderators tbody tr')
+    const name = row?.querySelector('.moderators__name')
+    const act = row?.querySelector('.moderators__act')?.getBoundingClientRect()
+
+    if (name === null || name === undefined || act === undefined) {
+      throw new Error('the row is not on the page')
+    }
+
+    const words = document.createRange()
+
+    words.selectNodeContents(name)
+
+    const drawn = words.getBoundingClientRect()
+
+    return { wordsRight: drawn.right, wordsBottom: drawn.bottom, actLeft: act.left, actTop: act.top }
+  })
+
+  expect(probe.sideways).toBe(0)
+  /* Under the words, or beside them and clear of them: never over them. */
+  expect(seen.actTop >= seen.wordsBottom - 1 || seen.actLeft >= seen.wordsRight, JSON.stringify(seen)).toBe(true)
+})
