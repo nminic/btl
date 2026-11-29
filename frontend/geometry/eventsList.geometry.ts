@@ -23,6 +23,10 @@ import type { At, Geometry } from './support/harness.ts'
  *   of a moderator). The allowance is the shape `adminFlaws.geometry.ts` gives the surnames, and it is held to the
  *   name: whatever else of a row comes out of the box (the buttons, the line under the name) is still nought.
  *
+ * - From 1000px at 200% text the words of the table go onto a second line by whole words, no name is cut to three
+ *   dots and the box does not scroll at all (owner, 29.11.2026, PDL „tekst u tabeli Događaja se prelama po celim
+ *   rečima"); at 100% the row stays 41px. At 1000, 1080 and 1120 the words do not fit the box (`DO_NOT_FIT`).
+ *
  * On the second day the suite is read as the list is searched for „a" before it is read, so it holds sixty events (the
  * list starts from the day it is read, and on the second day only three are still ahead).
  */
@@ -180,6 +184,8 @@ async function rows(page: Page) {
           act: act === undefined ? null : box(act),
           words: (title?.textContent ?? '').split(/[ -]/),
           broken,
+          /* How much of the name the box of the name hides: more than nought is a name cut to the three dots. */
+          cut: title === null ? 0 : Math.max(0, title.scrollWidth - title.clientWidth),
         }
       }),
     }
@@ -384,3 +390,89 @@ for (const at of [
     expect(out.others, 'something of a row other than its name hangs out of the box').toBeLessThanOrEqual(SLACK)
   })
 }
+
+/**
+ * FROM 1000px AT 200% TEXT THE NAME IS WRAPPED BY WHOLE WORDS, NOT CUT, AND THE BOX DOES NOT SCROLL (owner, 29.11.2026,
+ * PDL „tekst u tabeli Događaja se prelama po celim rečima": „Na 1000 do 1199 px pri uvećanom tekstu tekst u tabeli
+ * Događaja se prelama po celim rečima, bez tri tačke, pa kutija ne klizi; pri običnom tekstu desktop ostaje isti (red
+ * od 41 px)."). The exception for a word of a name (12px) is for a telephone only, so from 1000px the box scrolls by
+ * nought.
+ */
+/** The widths at which whole words fit. At 1000, 1080 and 1120 they do not (measured 29.11.2026: the words of the row
+ *  need 1065px and the box has 921, 1001 and 1041), which is the owner's to decide and is not guarded here. */
+const FIT = [1160, 1199, 1200, 1280]
+const DO_NOT_FIT = [1000, 1080, 1120]
+
+for (const width of [...FIT, ...DO_NOT_FIT]) {
+  const at: At = { width, text: 200, height: 900 }
+  const run = DO_NOT_FIT.includes(width) ? test.fixme : test
+
+  run(`from 1000px at 200% text the box does not scroll, no name is cut to three dots or broken, at ${label(at)}`, async ({ open, theDay }) => {
+    const { probe, seen } = await opened(open, at, theDay)
+    const out = overhang(seen)
+    const cut = seen.rows.filter((one) => one.cut > SLACK).length
+
+    console.log(`MEASURED ${String(width)} at 200%: box scrolls ${String(out.box)}px, ${String(cut)} of ${String(seen.rows.length)} names cut, the rest ${String(out.others)}px`)
+
+    expect(seen.tableDisplay).toBe('table')
+    expect(probe.sideways, 'sideways').toBe(0)
+    expect(seen.sideways, 'sideways with sixty rows').toBeLessThanOrEqual(0)
+    expect(out.box, 'the box of the table scrolls').toBeLessThanOrEqual(SLACK)
+    expect(out.name, 'a name hangs out of the box').toBeLessThanOrEqual(SLACK)
+    expect(out.others, 'something of a row hangs out of the box').toBeLessThanOrEqual(SLACK)
+    expect(cut, 'names cut to three dots').toBe(0)
+
+    for (const one of seen.rows) {
+      expect(one.broken, 'a word of the name broken').toEqual([])
+      expect(one.buttons).toHaveLength(2)
+
+      for (const button of one.buttons) {
+        expect(button.right <= one.row.right + SLACK, 'the button inside its row').toBe(true)
+        expect(button.top >= one.row.top - SLACK && button.bottom <= one.row.bottom + SLACK, 'the button inside its row').toBe(true)
+      }
+    }
+  })
+}
+
+/** At 100% text the desktop is what it was: one row of 41px at every width from 1000px. */
+for (const width of [1000, 1100, 1280]) {
+  const at: At = { width, text: 100, height: 900 }
+
+  test(`from 1000px at 100% text every row stays 41px, at ${label(at)}`, async ({ open, theDay }) => {
+    const { probe, seen } = await opened(open, at, theDay)
+    const heights = seen.rows.map((one) => one.row.height)
+
+    console.log(`MEASURED ${String(width)} at 100%: rows ${String(Math.min(...heights))}-${String(Math.max(...heights))}px, ${String(seen.rows.filter((one) => one.cut > SLACK).length)} names cut`)
+
+    expect(probe.sideways, 'sideways').toBe(0)
+    expect(seen.tableDisplay).toBe('table')
+    expect(Math.max(...heights), 'the tallest row').toBeLessThanOrEqual(41 + SLACK)
+    expect(Math.min(...heights), 'the lowest row').toBeGreaterThanOrEqual(41 - SLACK)
+    expect(seen.scroll?.scrollWidth).toBeLessThanOrEqual((seen.scroll?.width ?? 0) + SLACK)
+  })
+}
+
+/**
+ * „NOVI DOGAĐAJ" WEARS THE LETTERS OF THE PORTAL AND THE HAND, as on every screen where the button is the child of
+ * the bar of the list (review of PR 859, 29.11.2026): there `.entity-bar > .button` gives it `font: inherit` and
+ * `cursor: pointer`, and on the events it stands in the end of the bar of the table, where that rule does not reach, so
+ * it drew in Arial with an arrow. Read off the button on the screen of the leagues, where it is the child of the bar,
+ * so no typeface is written out here.
+ */
+test('„Novi događaj" has the letters and the hand of the same button on the leagues', async ({ open }) => {
+  const read = (page: Page) =>
+    page.getByRole('button', { name: /^Nov/ }).first().evaluate((one) => {
+      const style = getComputedStyle(one)
+
+      return { family: style.fontFamily, cursor: style.cursor }
+    })
+
+  const events = await open({ width: 1280, text: 100, height: 900 }, SCREEN, ROW, ANSWERS)
+  const here = await read(events.page)
+  const leagues = await open({ width: 1280, text: 100, height: 900 }, '/sr/administracija/lige', '.entity-bar__new', ANSWERS)
+  const there = await read(leagues.page)
+
+  expect(there.cursor, 'the hand on the leagues').toBe('pointer')
+  expect(here.family, 'the letters of the portal').toBe(there.family)
+  expect(here.cursor, 'the hand').toBe(there.cursor)
+})

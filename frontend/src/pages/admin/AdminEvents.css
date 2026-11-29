@@ -4,7 +4,9 @@
  * queue of results already has (`ReviewQueue.css`):
  *
  * - FROM 1000px, ONE ROW OF ABOUT 40px (plan 7.2): the day, the name, the town, the races, the kind, and the pencil
- *   and the x. The name takes whatever the other columns leave and is cut to an ellipsis, whole in its title.
+ *   and the x. The name takes whatever the other columns leave and is cut to an ellipsis, whole in its title, at a
+ *   text the size the reader's browser starts from; at 200% text no word is cut and every cell goes onto a second
+ *   line by whole words (the last block of this sheet).
  * - BELOW IT, A ROW OF TWO LINES (O3: „radnje ostaju vidljive u redu"): the name, and under it the day, the town,
  *   the races and the kind; the two buttons stand beside the words where they fit and drop under them where they do
  *   not, so a name is never broken inside a word (PDL, 20.10.2026: „Imena i nazivi trka se nikad ne lome usred
@@ -77,7 +79,12 @@
   block-size: calc(var(--row-control) + var(--space-4));
   padding-block: 0;
   padding-inline: var(--space-14);
+  /* The letters of the portal and the hand over it, which `.entity-bar > .button` gives the button where it is the
+     child of the bar (`Entity.css`) and this one, a child of the end of `.tablebar`, is not. In this order, so the
+     size below is not taken back by `inherit`. */
+  font: inherit;
   font-size: 0.88rem;
+  cursor: pointer;
   white-space: nowrap;
 }
 
@@ -228,5 +235,41 @@
   .events-table .entity-row-actions .action.action {
     inline-size: var(--row-control);
     block-size: var(--row-control);
+  }
+
+  /* THE BOX OF THE TABLE IS WHAT ASKS HOW MUCH TEXT FITS IN IT (owner, 29.11.2026, PDL „tekst u tabeli Događaja se
+     prelama po celim rečima"): its width in em of its own text. A text the size the reader's browser starts from
+     leaves the box 57em or more at 1000px and up, so the row above is drawn as it was (one line, 41px, a name cut
+     to three dots where it is too long); at 200% text the same box is 29 to 38em, and a name cut to three dots is a
+     name lost, so there every cell goes onto a second line by whole words instead, and the table is as wide as its
+     words need and no wider (WCAG 1.4.4, 1.4.10). The query is on the box and not on the window, so the breakpoint
+     above stays at 1000 in pixels and no second width is added to the closed list of the portal
+     (`styles/scale.test.ts`). */
+  .admin-events .table-scroll {
+    container-type: inline-size;
+  }
+
+  @container (max-width: 50em) {
+    .table.table--compact.events-table th,
+    .table.table--compact.events-table td,
+    .table.table--compact.events-table td.events-table__name {
+      white-space: normal;
+    }
+
+    /* The figure and the buttons never break. */
+    .table.table--compact.events-table td.events-table__races,
+    .table.table--compact.events-table td.events-table__act {
+      white-space: nowrap;
+    }
+
+    .table.table--compact.events-table td.events-table__name {
+      inline-size: auto;
+      max-inline-size: none;
+    }
+
+    .events-table__title {
+      overflow: visible;
+      text-overflow: clip;
+    }
   }
 }
