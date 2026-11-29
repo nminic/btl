@@ -227,7 +227,11 @@ for (const at of [WIDTHS[2], WIDTHS[3]].flatMap((one) => (one === undefined ? []
         throw new Error('the race of the long run is not in two parts')
       }
 
+      const box = document.querySelector('.table-scroll')
+
       return {
+        inside: box?.scrollWidth ?? 0,
+        outside: box?.clientWidth ?? 0,
         off: Math.max(...off),
         nameCut: name.scrollWidth > name.clientWidth + 0.5,
         restCut: rest.scrollWidth > rest.clientWidth + 0.5,
@@ -237,6 +241,9 @@ for (const at of [WIDTHS[2], WIDTHS[3]].flatMap((one) => (one === undefined ? []
     })
 
     expect(seen.off).toBeLessThanOrEqual(1.5)
+    /* And a race longer than its column is cut and never makes the table wider than its box: the name of the race
+       asks its column for nothing (`ReviewQueue.css`). */
+    expect(seen.inside, JSON.stringify(seen)).toBeLessThanOrEqual(seen.outside)
     /* What follows the name is cut, and cut first: while any of it shows, the name is whole. */
     expect(seen.restCut).toBe(true)
     expect(seen.nameCut && seen.restShown > 0).toBe(false)
@@ -355,3 +362,31 @@ for (const width of [360, 1280]) {
     expect(count('columnheader')).toBe(wide ? 9 : 0)
   })
 }
+
+/* A NAME OF ONE LONG WORD, at a width where the buttons would just fit beside eleven rem of words: the words of a
+   row are never narrower than their longest word, so the buttons go under the name rather than the name running
+   under the buttons (the approved draft: „Tekst nikad uži od svoje najduže reči"). */
+test('a name of one long word sends the buttons under it rather than running under them, at 440px', async ({ open }) => {
+  const WORD = 'Hadživukašinovićkonstantinović'
+  const { page, probe } = await open({ width: 440, text: 100, height: 800 }, PATH, '.review-table tbody tr', {
+    ...ANSWERS,
+    '/api/verification': [{ ...RUNS[1], id: 998, memberNumber: '000098', who: WORD }],
+  })
+
+  const seen = await page.evaluate(() => {
+    const row = document.querySelector<HTMLElement>('.review-table tbody tr')
+    const name = row?.querySelector('.review__who')?.getBoundingClientRect()
+    const act = row?.querySelector('.review__decide')?.getBoundingClientRect()
+
+    if (name === undefined || act === undefined) {
+      throw new Error('the row is not drawn')
+    }
+
+    return { name: [name.left, name.right, name.top, name.bottom], act: [act.left, act.right, act.top, act.bottom] }
+  })
+  const [, nameRight = 0, , nameBottom = 0] = seen.name
+  const [actLeft = 0, , actTop = 0] = seen.act
+
+  expect(nameRight <= actLeft + 0.5 || actTop >= nameBottom - 0.5, JSON.stringify(seen)).toBe(true)
+  expect(probe.sideways).toBe(0)
+})
