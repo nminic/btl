@@ -1,0 +1,223 @@
+/*
+ * THE LIST OF EVENTS IN ADMINISTRATION (owner, 28.11.2026: „Odobravam ekrane", the draft `05-dogadjaji`, and O2 and
+ * O3 of the plan of administration). One table in the page at every width, drawn in two shapes, the shape the
+ * queue of results already has (`ReviewQueue.css`):
+ *
+ * - FROM 1000px, ONE ROW OF ABOUT 40px (plan 7.2): the day, the name, the town, the races, the kind, and the pencil
+ *   and the x. The name takes whatever the other columns leave and is cut to an ellipsis, whole in its title.
+ * - BELOW IT, A ROW OF TWO LINES (O3: „radnje ostaju vidljive u redu"): the name, and under it the day, the town,
+ *   the races and the kind; the two buttons stand beside the words where they fit and drop under them where they do
+ *   not, so a name is never broken inside a word (PDL, 20.10.2026: „Imena i nazivi trka se nikad ne lome usred
+ *   reči").
+ *
+ * In pixels at 1000, the width the closed list already has, for the reason `AdminMembers.css` gives the same width:
+ * what it decides is which shape the table takes, and in em it would fold a 1280 screen at 200% text into the
+ * telephone's shape (`styles/scale.test.ts`). Every rule is under a class of its own, so no other table of the portal
+ * changes (ADL A7), and every rule about a cell names three classes, one more than `.table.table--compact td`, so it
+ * wins in any order the sheets are read in.
+ */
+
+/* ----------------------------------------------------------------------- the bar over the table */
+
+/* The bar and the table as one block: the column of the screen spaces its parts a rem apart (`.member`), and the
+   sentence of a deletion stands between these two even while it says nothing. */
+.events-list {
+  display: block;
+}
+
+/* The search takes the rest of the row, with the magnifier inside the box at its start. */
+.events-search {
+  position: relative;
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+
+.events-search input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: calc(var(--row-control) + var(--space-4));
+  padding-block: 0;
+  padding-inline: var(--space-32) var(--space-10);
+  font: inherit;
+  font-size: 0.88rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+}
+
+.events-search input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.events-search__icon {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--space-10);
+  margin-block: auto;
+  inline-size: 1rem;
+  block-size: 1rem;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+/* „Novi događaj" as tall as the box beside it, so the bar is one row of one height. */
+.admin-events .tablebar .entity-bar__new {
+  display: inline-flex;
+  align-items: center;
+  block-size: calc(var(--row-control) + var(--space-4));
+  padding-block: 0;
+  padding-inline: var(--space-14);
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+/* ----------------------------------------------------------------------- a telephone, and up to 1000px */
+
+/* The table, its body and its rows as boxes, so a row can wrap its buttons under its words. The roles of a table
+   stay: a browser keeps them for a table whatever its display (`ReviewQueue.css`, measured in Chrome). */
+.table.table--compact.events-table,
+.events-table tbody {
+  display: block;
+}
+
+/* The heads name the columns, which a telephone does not draw, and are not drawn either; each line under a name
+   says what it is. */
+.events-table thead {
+  display: none;
+}
+
+.table.table--compact.events-table tbody tr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6) var(--space-8);
+  padding-block: var(--space-6);
+  border-block-end: 1px solid var(--border);
+}
+
+.table.table--compact.events-table td {
+  display: none;
+  padding: 0;
+  border: 0;
+  text-align: start;
+}
+
+/* The words of the row: never narrower than the longest word of the name, so a name that does not fit beside the
+   buttons sends the buttons under it rather than breaking. */
+.table.table--compact.events-table td.events-table__name {
+  display: block;
+  flex: 1 1 11rem;
+  min-inline-size: min-content;
+}
+
+.events-table__title {
+  display: block;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* The line under the name never sets how wide the row is (`contain`), and cuts its end, which is the kind. */
+.events-table__line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  contain: inline-size;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.events-table__line b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* The pencil and the x at the end of the row, beside the words or under them. */
+.table.table--compact.events-table td.events-table__act {
+  display: block;
+  margin-inline-start: auto;
+}
+
+/* A box and not a line, so the buttons are as tall as themselves and no line of text is added under them; and the
+   x stands a step further from the pencil than a gap (plan of administration 7.4: „brisanje (krstić) uvek poslednje
+   i odvojeno razmakom od 8 px"). */
+.events-table .entity-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-8);
+}
+
+/* 40px on a telephone (plan of administration: „Na telefonu 40 px"), out of the token of a row and a step of the
+   scale, so the two stay one number. */
+.events-table .entity-row-actions .action.action {
+  inline-size: calc(var(--row-control) + var(--space-8));
+  block-size: calc(var(--row-control) + var(--space-8));
+}
+
+/* ----------------------------------------------------------------------- 1000px and up: one row of 40px */
+
+@media (min-width: 1000px) {
+  .table.table--compact.events-table {
+    display: table;
+  }
+
+  .events-table thead {
+    display: table-header-group;
+  }
+
+  .events-table tbody {
+    display: table-row-group;
+  }
+
+  .table.table--compact.events-table tbody tr {
+    display: table-row;
+    padding: 0;
+    border: 0;
+  }
+
+  /* Ten pixels above and below a line of words, four around a button of two rem: the words and the buttons share
+     one centre, and the row is about 40px. Every cell on one line. */
+  .table.table--compact.events-table td,
+  .table.table--compact.events-table td.events-table__name {
+    display: table-cell;
+    padding: var(--space-10) var(--space-8);
+    border-block-end: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  .table.table--compact.events-table td.events-table__act {
+    display: table-cell;
+    padding: var(--space-4) var(--space-8);
+  }
+
+  /* The figures and the buttons to the right, under their heads. */
+  .table.table--compact.events-table .events-table__races,
+  .table.table--compact.events-table .events-table__act {
+    text-align: end;
+  }
+
+  /* The name takes what the other columns leave: as wide as the table lets it and never wider, which is what lets
+     it be cut instead of the table growing. */
+  .table.table--compact.events-table td.events-table__name {
+    inline-size: 100%;
+    max-inline-size: 0;
+  }
+
+  .events-table__title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  .events-table__line {
+    display: none;
+  }
+
+  .events-table .entity-row-actions .action.action {
+    inline-size: var(--row-control);
+    block-size: var(--row-control);
+  }
+}

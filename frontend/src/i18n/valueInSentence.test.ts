@@ -719,6 +719,10 @@ describe('a sentence with a value put into it', () => {
       'topBoards.sharedRaces',
       'units.btlPoints <- formatPoints',
       'units.memberCount <- formatNumber',
+      /* „{count} trka" (29.11.2026), how many races an event has, on the line under its name in the list of events
+         in administration on a telephone: a figure before its noun, where the plural chooses the form and nothing
+         asks a case of it. */
+      'units.raceCount',
       /* NOT A SENTENCE, and written here because the guard reads names and cannot tell: the queue
          of results (R3b, `useWaitingRuns`) and the queue of cards (after a refusal of a decision about
          a picture, OS, `usePending`) are each read again with a revision

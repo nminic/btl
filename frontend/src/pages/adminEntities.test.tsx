@@ -2087,7 +2087,9 @@ describe('the races of an event', () => {
 
     const rows = await table('Događaji')
     const first = at(rows.getAllByRole('row'), 1)
-    const named = must(within(first).getAllByRole('cell')[1]?.textContent, 'the event')
+    /* The cell of the name carries the line a telephone reads under it (the day, the town, the races and
+       the kind), so the name is read off the cell's title rather than off all of its text. */
+    const named = must(within(first).getAllByRole('cell')[1]?.querySelector('[title]')?.textContent, 'the event')
 
     await user.click(within(first).getByRole('button', { name: `Otvori: ${named}` }))
 
