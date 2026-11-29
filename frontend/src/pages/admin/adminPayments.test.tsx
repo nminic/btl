@@ -154,14 +154,17 @@ describe('the payments screen', () => {
     /* AND WHAT IS DRAWN IN THE SECOND CELL IS THE AMOUNT EXPECTED, which is the other half and is
        what keeps the lines above from passing by drawing nothing at all. It used to be the town,
        until the owner took the column away on 10.11.2026 („Obriši kolonu Mesto iz tabele"); the
-       town is served still and drawn nowhere on the row (`paymentsRowCleanup.test.tsx`). */
+       town is served still and drawn nowhere on the row (`paymentsRowCleanup.test.tsx`). Since 28.11.2026
+       the cell also carries the column's own heading for a telephone, where the row is a block and the head of
+       the table is not drawn (`Activation.css`, `.activate__label`); the heading is a word of the portal, not a
+       field of the answer, so it is all that stands before the figure. */
     const row = (await screen.findAllByRole('row')).slice(1)
 
     expect(row.map((one) => within(one).getAllByRole('cell')[1]?.textContent)).toEqual([
-      '4.800 RSD',
-      '4.800 RSD',
-      '43 EUR',
-      '4.800 RSD',
+      'Očekivan iznos 4.800 RSD',
+      'Očekivan iznos 4.800 RSD',
+      'Očekivan iznos 43 EUR',
+      'Očekivan iznos 4.800 RSD',
     ])
 
     server.stop()
