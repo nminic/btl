@@ -830,18 +830,18 @@
      the table is wider than the page and scrolls inside its own box, which is
      what it did before the columns were pinned and what `.table-scroll` is for.
 
-     6,75 + 6,25 + 4 + 4 + 5,25 + 4,25 = 30,5, and eight for the event. */
-  min-inline-size: 38.5rem;
+     6,75 + 5,625 + 4,75 + 4,75 + 4,75 + 4,25 = 30,875, and eight for the event. */
+  min-inline-size: 39rem;
 }
 
-/* The heads break at their spaces. They are „Dužina (km)", „Uspon (m)" and „Spust (m)" since
-   16.10.2026 (owner: „SAMO TREBA PREIMENOVATI POSTOJEĆE D + i - na profilu"), and the shared
-   head does not break (`white-space: nowrap`, styles/table.css) while these columns are pinned:
-   „USPON (M)" is wider than the 48px a pinned 4rem column leaves it, and ran under the column
-   beside it. Broken at the space, the unit goes under the name and each half fits. The pinned
-   widths are the widest VALUE the league can hold and are not touched. */
+/* The heads do not break where the five columns of figures are drawn (from 700px), as the shared head does not
+   (`white-space: nowrap`, styles/table.css). They are „Dužina (km)", „Uspon (m)" and „Spust (m)" since 16.10.2026
+   (owner: „SAMO TREBA PREIMENOVATI POSTOJEĆE D + i - na profilu"); until 29.11.2026 they broke at their spaces
+   because „USPON (M)" was wider than the 48px of a pinned 4rem column, and the owner saw it in two lines. The floors
+   below are wide enough for the heads in one line, and a telephone, which draws three columns, breaks them again
+   (the query at the end). */
 .profile__results .table th {
-  white-space: normal;
+  white-space: nowrap;
 }
 
 .profile__results .table th:nth-child(1),
@@ -851,24 +851,60 @@
 
 .profile__results .table th:nth-child(3),
 .profile__results .table td:nth-child(3) {
-  inline-size: 6.25rem;
+  inline-size: 5.625rem;
 }
 
 .profile__results .table th:nth-child(4),
 .profile__results .table td:nth-child(4),
 .profile__results .table th:nth-child(5),
 .profile__results .table td:nth-child(5) {
-  inline-size: 4rem;
+  inline-size: 4.75rem;
 }
 
 .profile__results .table th:nth-child(6),
 .profile__results .table td:nth-child(6) {
-  inline-size: 5.25rem;
+  inline-size: 4.75rem;
 }
 
 .profile__results .table th:nth-child(7),
 .profile__results .table td:nth-child(7) {
   inline-size: 4.25rem;
+}
+
+/* **THE HEADS OF THE FIGURES ARE ONE LINE, AND THE FIGURES ARE ONE WIDTH** (owner, 29.11.2026, from the screenshot
+   of a profile on a wide screen: „Pogledaj koliko je bezrazložno široka kolona za naziv trke, a zaglavlje za uspon
+   i spust se prelomilo u dva reda. Možeš li to lepo rešiti?"). Where the five columns of figures are drawn (from
+   700px; a telephone says its own below) the head does not break, so the floors below are what the heads need
+   with 4px at each side (`--space-4`, as in the table of results of an event): „Dužina (km)" 79px of letters
+   (and 89,5px for a dot and 1.000,00 in bold), „Uspon (m)" 66, „Spust (m)" 61. The race keeps what is left, which
+   at 700px is 174px against the 166 that
+   „Samoprevazilaženja" and „Weihnachtsmarathon" (150px each in the link) need: a name is not broken inside a
+   word (PDL 20.10.2026). [My reasoning, not the owner's: between 700 and 780px the five floors differ by up to
+   22px, because five equal columns of 90px leave the race 110px there.]
+
+   From 780px the five figures are one width, 12,5% of the table each (5,625rem, which a thousand kilometres in bold with its dot needs, at the narrowest),
+   and the race takes what is left; the date keeps its pinned 6,75rem. */
+.profile__results .table th:nth-child(n + 3),
+.profile__results .table td:nth-child(n + 3) {
+  padding-inline: var(--space-4);
+  /* The length reads from the right with the other four (owner, 20.10.2026: „Dužina (km)" is right-aligned like
+     the other columns of figures). `styles/table.css` aligns the first three columns to the left, at (0,2,1);
+     this is (0,3,1). */
+  text-align: right;
+}
+
+@media (min-width: 48.75em) {
+  /* A share and nothing but a share: a fixed table does not read `max(5.5rem, 11%)` as a share (measured in
+     Chrome 154: it made the race and the five figures six equal columns of 160px), and a share has no floor
+     in rem, so the floor is the table's: 12,5% of 45rem is 5,625rem, at any size of text. */
+  .profile__results .table {
+    min-inline-size: 45rem;
+  }
+
+  .profile__results .table th:nth-child(n + 3),
+  .profile__results .table td:nth-child(n + 3) {
+    inline-size: 12.5%;
+  }
 }
 
 /* **THE FIGURES OF THE TABLE OF RESULTS ARE ONE WIDTH, AND THE TWO COLUMNS OF WORDS TAKE WHAT IS LEFT**
@@ -984,9 +1020,21 @@
     display: none;
   }
 
+  /* The heads of a telephone break at their spaces and the cells keep 8px, as before 29.11.2026. */
+  .profile__results .table th {
+    white-space: normal;
+  }
+
+  .profile__results .table th:nth-child(n + 3),
+  .profile__results .table td:nth-child(n + 3) {
+    padding-inline: var(--space-8);
+  }
+
   .profile__results .table th:nth-child(3),
   .profile__results .table td:nth-child(3) {
     inline-size: 5.25rem;
+    /* Left, as before 29.11.2026: the right alignment of the length is the wide layout's. */
+    text-align: left;
   }
 
   /* And its own floor, over the three columns a telephone keeps: 6,75 + 5,25 +
