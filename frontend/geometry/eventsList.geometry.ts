@@ -399,13 +399,13 @@ for (const at of [
  * nought.
  */
 /**
- * FROM 1199px THE TABLE KEEPS ITS SHAPE AT 200% AND WRAPS BY WHOLE WORDS; UNDER IT, FROM 1000px, WHERE WHOLE WORDS DO
- * NOT FIT THE BOX EITHER (the words of the row need 1065px, the box has 921 at 1000px), THE ROW TAKES THE SHAPE OF TWO
+ * FROM 1263px (A BOX OF 37em) THE TABLE KEEPS ITS SHAPE AT 200% AND WRAPS BY WHOLE WORDS; UNDER IT, FROM 1000px, WHERE WHOLE WORDS DO
+ * NOT FIT THE BOX EITHER (the words of the real row of event 866 need 1141px, the box has 921 at 1000px), THE ROW TAKES THE SHAPE OF TWO
  * LINES IT HAS ON A TELEPHONE (owner, 29.11.2026, PDL „Gde ni prelamanje po rečima ne staje"). The exception of 12px for
  * a name is for a telephone only (`allowed`), so in neither shape does the box scroll at all.
  */
-const TABLE = [1199, 1200, 1280]
-const TWO_LINES = [1000, 1080, 1120, 1160, 1198]
+const TABLE = [1263, 1280]
+const TWO_LINES = [1000, 1080, 1120, 1160, 1198, 1199, 1200, 1262]
 
 for (const width of [...TWO_LINES, ...TABLE]) {
   const at: At = { width, text: 200, height: 900 }
@@ -445,6 +445,36 @@ for (const width of [...TWO_LINES, ...TABLE]) {
         }
       }
     }
+  })
+}
+
+/**
+ * THE LONGEST REAL ROW (review of the fix, 30.11.2026). Of the 1366 events on production (read 30.11.2026) the longest
+ * unbreakable words are in event 866: „Langenzersdorfer Weihnachtsmarathon" in „Langenzersdorf" (18 and 14 letters, the
+ * next row has 13 and 13), which is `WITH_A_LONG_NAME` above. The line between the table and the two lines is drawn for
+ * THIS row, not for the sample: its words need 1141px in the typeface of this machine and about 1170px in the runner's,
+ * and the box at 200% is 1184px from a window of 1263px (37em). Below that window the row has two lines; from it the
+ * table does not scroll even with this row. At 1280px, the widest screen at 200%, the table is kept (the box is 1201px).
+ */
+for (const width of [1000, 1198, 1199, 1262, 1263, 1280]) {
+  const at: At = { width, text: 200, height: 900 }
+  const table = width >= 1263
+
+  test(`the longest real row (event 866) does not scroll the box, ${table ? 'in the table' : 'in two lines'}, at ${label(at)}`, async ({ open, theDay }) => {
+    const { probe, seen } = await opened(open, at, theDay, WITH_A_LONG_NAME)
+    const long = seen.rows.find((one) => one.words.join(' ') === LONG_NAME)
+    const out = overhang(seen)
+
+    console.log(`MEASURED ${String(width)} at 200%, event 866: ${seen.tableDisplay}, box scrolls ${String(out.box)}px, the rest ${String(out.others)}px`)
+
+    expect(long, `the list carries „${LONG_NAME}"`).toBeDefined()
+    expect(seen.tableDisplay).toBe(table ? 'table' : 'block')
+    expect(probe.sideways, 'sideways').toBe(0)
+    expect(out.box, 'the box of the table scrolls').toBeLessThanOrEqual(SLACK)
+    expect(out.name, 'a name hangs out of the box').toBeLessThanOrEqual(SLACK)
+    expect(out.others, 'something of a row hangs out of the box').toBeLessThanOrEqual(SLACK)
+    expect(seen.rows.flatMap((one) => one.broken), 'a word of a name broken').toEqual([])
+    expect(seen.rows.filter((one) => one.cut > SLACK), 'names cut to three dots').toHaveLength(0)
   })
 }
 

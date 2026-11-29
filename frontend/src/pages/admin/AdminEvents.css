@@ -175,7 +175,7 @@
 /* ----------------------------------------------------------------------- 1000px and up: one row of 40px */
 
 @media (min-width: 1000px) {
-  @container (width >= 35em) {
+  @container (width >= 37em) {
     .table.table--compact.events-table {
       display: table;
     }
@@ -243,17 +243,22 @@
      prelama po celim rečima" and „Gde ni prelamanje po rečima ne staje"): its width in em of its own text. A text
      the size the reader's browser starts from leaves the box 57em or more at 1000px and up, so the table is drawn
      as it was (one line, 41px, a name cut to three dots where it is too long). At 200% text the same box is 29 to
-     38em: from 35em (a window of 1199px) every cell goes onto a second line by whole words, without three dots,
-     and the box does not scroll; under 35em (1000 to 1198px) whole words do not fit the box either (the words of
-     the row need 1065px, the box has 921 at 1000px), so the row takes the shape of two lines it has on a telephone
-     (the rules above the query), with the pencil and the x beside the words or under them. The query is on the box
+     38em: from 37em (a window of 1263px) every cell goes onto a second line by whole words, without three dots,
+     and the box does not scroll; under 37em (1000 to 1262px) whole words do not fit the box either, so the row takes
+     the shape of two lines it has on a telephone (the rules above the query), with the pencil and the x beside the words or under them. The query is on the box
      and not on the window, so the breakpoint stays at 1000 in pixels and no second width is added to the closed
-     list of the portal (`styles/scale.test.ts`). */
+     list of the portal (`styles/scale.test.ts`).
+
+     37em is the box the WORST REAL ROW needs, and not a number picked from the sample: of the 1366 events on
+     production (read 30.11.2026) the longest unbreakable words are in event 866, „Langenzersdorfer
+     Weihnachtsmarathon” in „Langenzersdorf” (18 and 14 letters), and its words need 1141px (35.7em) in the
+     typeface of the machine this was measured on and about 1170px (36.6em) in the wider one of the runner; 37em is
+     1184px, and the 1280px screen at 200% has a box of 1201px, so it keeps its table (`eventsList.geometry.ts`). */
   .admin-events .table-scroll {
     container-type: inline-size;
   }
 
-  @container (width >= 35em) and (width <= 50em) {
+  @container (width >= 37em) and (width <= 50em) {
     .table.table--compact.events-table th,
     .table.table--compact.events-table td,
     .table.table--compact.events-table td.events-table__name {
