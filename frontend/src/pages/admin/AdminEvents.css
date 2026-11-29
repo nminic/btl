@@ -62,6 +62,14 @@
   pointer-events: none;
 }
 
+/* The count and the button keep to the end of the row, and where the two do not fit side by side (a telephone at
+   200% text, measured in Chrome) the button goes under the count rather than past the edge of the window. */
+.admin-events .tablebar__end {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-inline-size: 0;
+}
+
 /* „Novi događaj" as tall as the box beside it, so the bar is one row of one height. */
 .admin-events .tablebar .entity-bar__new {
   display: inline-flex;
@@ -145,6 +153,7 @@
    i odvojeno razmakom od 8 px"). */
 .events-table .entity-row-actions {
   display: flex;
+  flex-wrap: nowrap;
   justify-content: flex-end;
   gap: var(--space-8);
 }
