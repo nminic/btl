@@ -193,12 +193,10 @@ const WIDTH = /\(\s*(?:(?:min|max)-width\s*:\s*|width\s*[<>]=?\s*)([\d.]+)([a-z]
  * as many letters as one that is not drawn. The test below this one reads for
  * that shape rather than for the declaration.
  *
- * A hidden control is not content taken away, which is why five sheets hide
- * something behind a query that is in em: the button that folds the navigation,
- * the three that fold a panel open, and the words beside each checkbox in the
- * rights matrix. What goes there is a control whose whole job is to reach a
- * layout that is now on the screen anyway, or a label the column heading now
- * carries.
+ * A hidden control is not content taken away, which is why sheets hide
+ * something behind a query that is in em: the button that folds the navigation
+ * and the ones that fold a panel open. What goes there is a control whose whole
+ * job is to reach a layout that is now on the screen anyway.
  */
 const IN_PIXELS = new Map([
   [
@@ -248,6 +246,14 @@ const IN_PIXELS = new Map([
        fold under the name and behind the arrow. The width the closed list already has, and in pixels for the
        reason the members' column gives above: in em it would fold a 1280 screen at 200% text. */
     'draws the queue of results as a table, which below it folds the figures and the race under the name (29.11.2026)',
+  ],
+  [
+    'pages/admin/Rights.css 1000',
+    /* The list of moderators is one row of 40px from 1000px with the matrix of rights under it, and a row that
+       folds below it, where the arrow opens a moderator's boxes in his own row (owner, 28.11.2026, the approved
+       draft `06-moderatori`). The width the closed lists already have, and in pixels for the reason the members'
+       column gives above: in em it would fold a 1280 screen at 200% text and take the matrix off it. */
+    'draws the list of moderators as a table and the matrix of rights under it, which below it fold into a row whose arrow opens the boxes (29.11.2026)',
   ],
 ])
 
@@ -411,7 +417,7 @@ describe('space and corners are chosen from the scale, not typed', () => {
       // The wide layout, and the navigation stops folding away, with its half.
       780, 819.98, 820,
       // Set by their own content, each said where it is written: the front page
-      // at 860, the rights table and the Top liste at 900.
+      // at 860 and the Top liste at 900.
       860, 900, 1000,
       // Where the gutter beside the column holds the runner of the header beside
       // the tools, as the owner's reference draws him (app/RaceInMotion.css).
@@ -486,7 +492,6 @@ describe('space and corners are chosen from the scale, not typed', () => {
         'app/RaceInMotion.css .terrain--narrow',
         'the drawing of the ground made for a telephone, taken off where the wide drawing takes its place; both are pictures that say nothing and are hidden from every reader (`aria-hidden`), so nothing readable goes with it',
       ],
-      ['pages/admin/Rights.css .rights__inline', 'the words beside a checkbox, which the column heading now carries and which are aria-hidden either way'],
       [
         'pages/Profile.css .table--races .event-races__label',
         'the word over a figure of a race, which is the only name the figure has on a telephone and is taken off from the wide layout up, where the head of the table is drawn over the column and says the same word. It is real text in the cell and not generated content, so on a telephone it is read with the figure; and the head is not drawn there (`display: none`, written outside every query), so the two are never both exposed (`pages/event/raceTable.test.tsx`, `pages/eventTableStyle.test.ts`)',

@@ -54,6 +54,9 @@ export type Right = {
 export type RightGroup = {
   id: RightGroupId
   headingKey: string
+  /** The short name of the group over its boxes in the open row of a telephone, where every box under it
+   *  already begins with the same word (the approved draft `06-moderatori`: „Uređivanje”, „Odlučivanje”). */
+  legendKey: string
   rights: Right[]
 }
 
@@ -104,14 +107,18 @@ const ENTITY_RIGHTS: Right[] = ENTITY_FORMS.filter(
 
 const QUEUE_RIGHTS: Right[] = QUEUES.map(queueRight)
 
-/* A group carries its heading and nothing else. It used to carry a note as well,
- * under two keys that were never written into the dictionary and never rendered;
- * the first person to draw them would have got the text of the key on screen.
- * What the two groups are and why they are two is said once, over the whole
- * table, in rights.intro. */
+/* A group carries its heading over the matrix and its short name over the boxes of an open row, and nothing
+ * else. It used to carry a note as well, under two keys that were never written into the dictionary and never
+ * rendered; the first person to draw them would have got the text of the key on screen. What the two groups
+ * are and why they are two is said once, over the whole table, in rights.intro. */
 export const RIGHT_GROUPS: RightGroup[] = [
-  { id: 'entities', headingKey: 'rights.groupEntities', rights: ENTITY_RIGHTS },
-  { id: 'queues', headingKey: 'rights.groupQueues', rights: QUEUE_RIGHTS },
+  {
+    id: 'entities',
+    headingKey: 'rights.groupEntities',
+    legendKey: 'rights.legendEntities',
+    rights: ENTITY_RIGHTS,
+  },
+  { id: 'queues', headingKey: 'rights.groupQueues', legendKey: 'rights.legendQueues', rights: QUEUE_RIGHTS },
 ]
 
 /** Every box in the matrix, in the order it is drawn. */

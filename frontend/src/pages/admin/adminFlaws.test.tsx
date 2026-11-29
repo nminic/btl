@@ -70,8 +70,10 @@ describe('the names of the moderators', () => {
     for (const row of rows) {
       const [first, last, address] = within(row).getAllByRole('cell')
 
-      expect(must(first, 'the given name').className).toBe('')
-      expect(must(last, 'the surname').className).toBe('')
+      /* Each wears a class of its own (the row folds below 1000px, `Rights.css`), and never the address's. */
+      expect(must(first, 'the given name').classList.contains('moderators__email')).toBe(false)
+      expect(must(last, 'the surname').classList.contains('moderators__email')).toBe(false)
+      expect(must(first, 'the given name').querySelector('.moderators__email')).toBeNull()
       expect(must(address, 'the address').classList.contains('moderators__email')).toBe(true)
       expect(must(address, 'the address').textContent).toContain('@')
     }

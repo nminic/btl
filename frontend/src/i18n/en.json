@@ -1851,7 +1851,8 @@
   },
   "rights": {
     "title": "Moderators' rights",
-    "intro": "A row is a moderator, a column is a right. A box is remembered the moment it is pressed.",
+    "intro": "A row is a moderator, a column is a right.",
+    "savedAtOnce": "A box is remembered the moment it is pressed.",
     "superadminNote": "The Superadmin has all rights and is not in this table.",
     "moderator": "Moderator",
     "given": "Rights",
@@ -1864,6 +1865,8 @@
     "box": "{who}, {action}",
     "groupEntities": "Editing records",
     "groupQueues": "Deciding in the verification queues",
+    "legendEntities": "Editing",
+    "legendQueues": "Deciding",
     "column": {
       "entity": {
         "members": "Members",
