@@ -1,140 +1,394 @@
 /*
- * THE TABLE OF THE MODERATION OF THE MEMBERS FITS ITS BOX AT EVERY WIDTH (PDL P24, „Tabele na
- * telefonu nemaju horizontalni skrol"), IN FIVE COLUMNS (owner, 22.10.2026, „Red na ekranu članova ima
- * pet kolona"): Ime i prezime, Mesto, Osnov, Sezone, Opcije.
+ * THE MODERATION OF THE MEMBERS (owner, 28.11.2026: „Odobravam ekrane", the approved draft `04-clanovi`, and O2,
+ * O3 and O7 of the plan of administration), IN FIVE COLUMNS (owner, 22.10.2026, „Red na ekranu članova ima pet
+ * kolona"): Ime i prezime, Mesto, Osnov, Sezone, Opcije. One table in the page at every width, drawn in two shapes,
+ * the shape the queue of results already has (`ReviewQueue.css`):
  *
- * Where they do not fit they fold under the name (the coordinator's answer of 22.10.2026, P2, from P24),
- * at the two widths the portal already changes shape at and at no new one (`styles/scale.test.ts`):
- * below 1000px the town and the country, below 700px the basis and the seasons as well
- * (`table__hide-phone` and `table__phone-only`, the two halves of one query in `styles/table.css`).
- * „Poslednja sezona" and its width of 1100px went with the seventh column: the fact is the last ticked
- * box of the list of seasons.
+ * - FROM 1000px, THE FIVE COLUMNS IN A ROW OF ABOUT 52px (O7: „broj i kategorija ostaju ispod imena (red 52 px)").
+ *   The name is never cut and never broken (owner, 20.10.2026: „Imena i nazivi trka se nikad ne lome usred
+ *   reči"), so its column is as wide as the longest name; the town takes what is left and the dots take its end.
+ * - BELOW IT, THE ROW OF A TELEPHONE (O3: „radnje ostaju vidljive u redu, red oko 96 px"): the name, a line of the
+ *   number, the category, the basis, the season and the town, the symbols beside the words where they fit and
+ *   under them where they do not, and the arrow that opens the country, the mark Viber and the list of seasons.
  *
- * Every rule here is under `.members-table` or the row's own classes, so the pills and the heads of
- * every other table are as they were. Words break BETWEEN words only: the names of the members never
- * break inside a word (owner, 20.10.2026), which `geometry/membersTable.geometry.ts` asks of Chrome.
+ * IN em AT 62.5 (1000px at the browser's own text size), the width the closed list already has, and in em ON PURPOSE,
+ * which is the other way round from the queue of results: at 200% text a 1280 screen takes the telephone's shape,
+ * so neither the page nor the table's box ever scrolls sideways (WCAG 2.2 SC 1.4.10; the five columns at double size
+ * stood 226px out of their box at 1280, measured in Chrome). The payments screen sets its tables in em at the same
+ * width (`Activation.css`). Every rule is
+ * under `.members-table`, the row's own classes or the bar's, so no other table of the portal changes (ADL A7), and
+ * every rule about a cell names three classes, one more than `.table.table--compact td`, so it wins in any order
+ * the sheets are read in.
  */
 
-/* The heads of this table break between their words. Written against `.table th` with one class more,
-   because the two are otherwise equal and `styles/table.css` comes later. */
-.table.members-table th {
-  white-space: normal;
-}
+/* ----------------------------------------------------------------------- the bar over the table */
 
-/* And so does the pill of the basis. */
-.members-table .tag {
-  white-space: normal;
-}
-
-/* The small line under the name and under the town: the number and the category, and the country
-   (owner, 22.10.2026: „ispod malim fontom ... članski broj, pa " - ", pa kategorija", „ispod malim
-   fontom kao ovo sa leve strane Država"). The size and the colour are `.table__member-number`'s. */
-.members-table__under {
+/* The bar, the sentence of a deletion and the table as one block (`AdminMembers.tsx`). */
+.members-list {
   display: block;
 }
 
-/* The word „Viber" before his number (PDL P36, 20.11.2026), in the text's own colour so the mark reads as a
-   mark beside a muted number, and never by colour alone: it is a word. */
+/* The filter as tall as the search beside it, so the bar is one row of one height (plan of administration 7.1). */
+.members-bar__filter {
+  flex: none;
+  block-size: calc(var(--row-control) + var(--space-4));
+  padding-block: 0;
+  padding-inline-start: var(--space-10);
+  font: inherit;
+  font-size: 0.88rem;
+  color: var(--text);
+  background-color: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+}
+
+/* The search takes the rest of the row, with the magnifier inside the box at its start. It may be narrower than its
+   own field (PDL P24: „sama strana se ne pomera bočno"): at 360 with the text at 200% a field that would not shrink
+   moved the page 32px sideways. */
+.members-bar__search {
+  position: relative;
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+}
+
+.members-bar__search input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: calc(var(--row-control) + var(--space-4));
+  padding-block: 0;
+  padding-inline: var(--space-32) var(--space-10);
+  font: inherit;
+  font-size: 0.88rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+}
+
+.members-bar__search input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.members-bar__icon {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--space-10);
+  margin-block: auto;
+  inline-size: 1rem;
+  block-size: 1rem;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+/* ----------------------------------------------------------------------- a telephone, and up to 1000px */
+
+/* The table, its body and its rows as boxes, so a row can wrap its symbols under its words. The roles of a table
+   stay: a browser keeps them for a table whatever its display (`ReviewQueue.css`, measured in Chrome). */
+.table.table--compact.members-table,
+.members-table tbody {
+  display: block;
+}
+
+/* The heads name the columns, which a telephone does not draw. Each part a telephone draws says what it is. */
+.members-table thead {
+  display: none;
+}
+
+.table.table--compact.members-table tbody tr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6) var(--space-8);
+  padding-block: var(--space-6);
+  border-block-end: 1px solid var(--border);
+}
+
+.table.table--compact.members-table td {
+  display: none;
+  padding: 0;
+  border: 0;
+  text-align: start;
+}
+
+/* The words of the row: never narrower than the longest word, so a name that does not fit beside the symbols
+   sends the symbols under it rather than breaking (PDL, 20.10.2026). */
+.table.table--compact.members-table td.members-row__who {
+  display: block;
+  flex: 1 1 11rem;
+  min-inline-size: min-content;
+}
+
+.members-row__name {
+  display: block;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* The line under the name, cut at its end, which is why the town is last; it never sets how wide the row is. */
+.members-row__line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  contain: inline-size;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+/* The mark Viber is in what the arrow opens on a telephone, and in the line of the number on a desktop. */
+.members-row__wide {
+  display: none;
+}
+
+/* The word „Viber" before his number (PDL P36, 20.11.2026), in the text's own colour so the mark reads as a mark
+   beside a muted number, and never by colour alone: it is a word. */
 .members-table__viber-mark {
   color: var(--text);
   font-weight: 600;
 }
 
-/* THE TOWN AS A COLUMN FROM 1000px, AND UNDER THE NAME BELOW IT. Hidden outside every query and
-   shown from 1000, the width the closed list already has; in pixels, because what it decides is
-   whether a column is drawn (`styles/scale.test.ts`). Both halves in one query, so the column and the
-   copy under the name are never drawn together nor both missing. */
-.members-table__wide {
-  display: none;
-}
-
-@media (min-width: 1000px) {
-  .members-table__wide {
-    display: table-cell;
-  }
-
-  .members-table__narrow {
-    display: none;
-  }
-}
-
-/* What is folded under the name, each under the name of its column: the shape of `.review__figures`
-   (`pages/admin/Verification.css`). Whether a part is drawn at all is the query's, never this rule's. */
-.members-table__held {
-  margin: 0;
-  font-size: 0.85rem;
-}
-
-.members-table__held > div {
-  margin-block-start: var(--space-4);
-}
-
-/* The name of the part and what it says on one line, which wraps between words where it must. */
-.members-table__held dt,
-.members-table__held dd {
-  display: inline;
-  margin: 0;
-}
-
-.members-table__held dt {
-  margin-inline-end: var(--space-4);
-  color: var(--text-muted);
+/* The symbols: beside the words where they fit, under them where they do not, at the end of the row. */
+.table.table--compact.members-table td.members-table__options {
+  display: block;
+  margin-inline-start: auto;
 }
 
 /*
- * THE SYMBOLS OF THE ROW STAND IN PLACES THAT NEVER MOVE (the coordinator's answer of 22.10.2026, P3):
- * the place kept for „Edit", „Upiši uplatu", „Storniraj", and „Obriši" held apart from them (owner,
- * 22.10.2026, „ikonica za brisanje ostaje u redu, odvojena od ostalih"). One line, never broken, so the
- * deletion is at the same place on every row; the cell is as wide as the line.
+ * THE SYMBOLS OF THE ROW STAND IN PLACES THAT NEVER MOVE (the coordinator's answer of 22.10.2026, P3): „Izmeni
+ * podatke", „Upiši uplatu", „Storniraj", the envelope, and „Obriši" held apart from them (owner, 22.10.2026,
+ * „ikonica za brisanje ostaje u redu, odvojena od ostalih"), and on a telephone the arrow at the end.
  */
 .members-actions {
-  display: inline-flex;
-  flex-wrap: nowrap;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  /* Two pixels between the squares that may stand together, which is room enough to tell them apart
-     (each is 32px, over the 24 WCAG 2.2 SC 2.5.8 asks), and four pixels a gap less across the row: on
-     the runner of CI, whose fonts are not this machine's, the table stood 1px over its box at 820px
-     (PR 638, the first run), and the distance that matters is the one before „Obriši", below. */
-  gap: var(--space-2);
+  /* Where the symbols wrap onto a second line (200% text on a telephone), the line above „Obriši" is a finger's
+     slop away from it too, as the symbol before it is (below). */
+  gap: var(--space-16) var(--space-6);
 }
 
-/* FIVE SQUARES SINCE 25.10.2026, with the envelope of „Pošalji novu pozivnicu", and they are 1.75rem here
-   (owner, 25.10.2026, chosen with the recommendation: „kvadrati u redu člana su 1.75rem (28px), samo u tom
-   redu, a ostali ekrani ostaju na 2rem"). At the portal's 2rem the line was 34px longer and the table
-   stood out of its box at 360 (337 inside 328) and at 820 (533 inside 516), measured by
-   `geometry/membersTable.geometry.ts` with the longest names of the sample. 28px is still over the 24 of
-   WCAG 2.2 SC 2.5.8, and the 16px before „Obriši" below is kept whole. Written against `.action.action`
-   with one class more, so no other row of symbols on the portal changes, which
-   `geometry/actionTip.geometry.ts` asks of every screen. */
+/* 40px on a telephone (plan of administration: „Na telefonu 40 px"), out of the token of a row and a step of the
+   scale, as the queue of results has it, so the two stay one number. */
 .members-actions .action.action {
-  inline-size: 1.75rem;
-  block-size: 1.75rem;
+  inline-size: calc(var(--row-control) + var(--space-8));
+  block-size: calc(var(--row-control) + var(--space-8));
 }
 
-/* AND THE CELL THAT HOLDS THEM KEEPS FOUR PIXELS A SIDE, not the eight of `styles/table.css`. Measured
-   25.10.2026: with the squares at 28px the table needed 514px of the 516 its box has at 820 on this
-   machine, and on the runner of CI, whose fonts are wider, 521, so the first push stood 5px over. Four is
-   what the ring of a focused square takes beyond it (`index.css`, 2px wide and 2px off), so the last
-   square's ring is not cut by the edge of the table's box. Written on the cell's own class, with the
-   table's two, so no other cell of any table moves. */
-.table.members-table td.members-table__options {
-  padding-inline: var(--space-4);
-}
-
-/* The distance that keeps a press meant for „Storniraj" off „Obriši": a finger's slop, 16px (PR 632
-   measured the press that deleted a member at 3px from the action beside it). Not the 20 that PR kept
-   under the actions: at 820px, where the navigation stands beside the page, four more pixels pushed the
-   longest names of the sample out of the table's box (`geometry/membersTable.geometry.ts`). */
+/* The distance that keeps a press meant for „Storniraj" off „Obriši": a finger's slop, 16px (PR 632 measured the
+   press that deleted a member at 3px from the action beside it; owner, 25.10.2026: „razmak od 16px pre „Obriši"
+   ostaje ceo"). */
 .members-actions .members-actions__delete {
   margin-inline-start: var(--space-16);
 }
 
-/* THE LIST OF SEASONS, which opens in the row (`MemberSeasons.tsx`). */
+/* The arrow keeps to the end of the row, so on the line where it stands it is as far from „Obriši" as the row
+   allows. A press meant for it that lands on „Obriši" opens the sheet that asks first, and nothing more. */
+.members-actions .members-row__toggle {
+  margin-inline-start: auto;
+}
+
+/* THE ROW THE ARROW OPENED: the country with its name, the mark Viber, and the list of seasons, each on a line of
+   the whole width, and not the town, the basis or the season, which the closed row already says (the remark of
+   28.11.2026 on the draft). */
+.members-table .members-row--open {
+  background: var(--surface);
+}
+
+.table.table--compact.members-table .members-row--open td.members-row__town,
+.table.table--compact.members-table .members-row--open td.members-row__seasons {
+  display: flex;
+  flex: 1 1 100%;
+  gap: var(--space-12);
+  align-items: baseline;
+}
+
+.members-row__city {
+  display: none;
+}
+
+.members-row__facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2) var(--space-12);
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.members-row__facts > div {
+  display: contents;
+}
+
+.members-row__facts dt,
+.members-row__label {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.members-row__facts dd {
+  margin: 0;
+}
+
+/* ON A TELEPHONE THE OPEN ROW SHOWS THE LIST WHOLE, with no button of its own (the approved draft): one press
+   opens the row and its seasons together. Written against the browser's own rule for `hidden`, which is the
+   button's on a desktop (`MemberSeasons.tsx`), and undone from the width of the table up below. */
+.members-row--open .members-seasons__toggle {
+  display: none;
+}
+
+.members-row--open .members-seasons__list,
+.members-row--open .members-seasons__list[hidden] {
+  display: flex;
+  flex-flow: row wrap;
+  margin: 0;
+}
+
+.members-row--open .members-seasons__unreadable[hidden] {
+  display: block;
+}
+
+/* ----------------------------------------------------------------------- 1000px and up: the five columns */
+
+@media (min-width: 62.5em) {
+  .table.table--compact.members-table {
+    display: table;
+  }
+
+  .members-table thead {
+    display: table-header-group;
+  }
+
+  .members-table tbody {
+    display: table-row-group;
+  }
+
+  .table.table--compact.members-table tbody tr {
+    display: table-row;
+    padding: 0;
+    border: 0;
+  }
+
+  .members-table .members-row--open {
+    background: none;
+  }
+
+  .table.table--compact.members-table th {
+    text-align: start;
+  }
+
+  .table.table--compact.members-table th:last-child {
+    text-align: end;
+  }
+
+  /* Eight pixels above and below the two lines of words, and every cell on its own line: the row is about 52px. */
+  .table.table--compact.members-table td,
+  .table.table--compact.members-table td.members-row__who,
+  .table.table--compact.members-table td.members-table__options,
+  .table.table--compact.members-table .members-row--open td.members-row__town,
+  .table.table--compact.members-table .members-row--open td.members-row__seasons {
+    display: table-cell;
+    padding: var(--space-8);
+    border-block-end: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  .table.table--compact.members-table td.members-table__options {
+    text-align: end;
+  }
+
+  .members-row__name {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  /* The line under the name is never cut on a desktop: with the mark Viber it is longer than most names, and the
+     telephone in it is what the owner reads it for (PDL P36), so it is as wide as it is and the town gives way. */
+  .members-row__line {
+    overflow: visible;
+    contain: none;
+  }
+
+  .members-row__wide {
+    display: inline;
+  }
+
+  .members-row__narrow {
+    display: none;
+  }
+
+  /* The town takes what the other columns leave: as wide as the table lets it and never wider, which is what lets
+     its lines be cut instead of the table growing. Whole in the cell's title on the row. */
+  .table.table--compact.members-table td.members-row__town {
+    inline-size: 100%;
+    max-inline-size: 0;
+  }
+
+  .members-row__city,
+  .members-row__facts dd {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .members-row__facts {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+
+  .members-row__facts > div {
+    display: block;
+  }
+
+  .members-row__facts dt,
+  .members-row__facts > .members-row__viber-fact,
+  .members-row__label {
+    display: none;
+  }
+
+  .members-row--open .members-seasons__toggle {
+    display: inline-flex;
+  }
+
+  .members-row--open .members-seasons__list[hidden],
+  .members-row--open .members-seasons__unreadable[hidden] {
+    display: none;
+  }
+
+  .members-row--open .members-seasons__list:not([hidden]) {
+    flex-direction: column;
+    margin: var(--space-8) 0 0;
+  }
+
+  .members-actions {
+    flex-wrap: nowrap;
+    gap: var(--space-4);
+  }
+
+  .members-actions .action.action {
+    inline-size: var(--row-control);
+    block-size: var(--row-control);
+  }
+
+  .members-actions .members-row__toggle.action.action {
+    display: none;
+  }
+}
+
+/* ----------------------------------------------------------------------- the list of seasons */
+
+/* THE BOX OF THE SEASON ON SALE, with an arrow, as a list that drops down (owner, 22.10.2026: „checkbox dropdown
+   list gde je odabrana poslednja sezona"; the approved draft). It opens in the row (`MemberSeasons.tsx`). */
 .members-seasons__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
   font: inherit;
-  padding: var(--space-4) var(--space-8);
+  font-size: 0.8rem;
+  padding: var(--space-2) var(--space-6) var(--space-2) var(--space-8);
   border: 1px solid var(--control-border);
-  border-radius: var(--radius-8);
+  border-radius: var(--radius-6);
   background: transparent;
   color: var(--text);
   cursor: pointer;
@@ -144,6 +398,12 @@
 .members-seasons__toggle:hover {
   background: var(--surface-hover);
   border-color: var(--accent);
+}
+
+.members-seasons__arrow {
+  inline-size: 0.9rem;
+  block-size: 0.9rem;
+  color: var(--text-muted);
 }
 
 /* LAID OUT ONLY WHILE IT IS OPEN. A `display` written on the class weighs more than the browser's own
@@ -169,11 +429,8 @@
   gap: var(--space-8);
 }
 
-/* „Promeni osnov u oslobođenje" breaks between its words: on a telephone it stands in the column of the
-   name, and one line of it would be wider than the whole of that column. Its sides are a step narrower
-   than `.entity-open`'s, because its longest word sets how narrow the column „Sezone" can be, and at
-   820px the table needs every pixel (`geometry/membersTable.geometry.ts`; on the runner of CI, whose
-   fonts are not this machine's, the table stood 1px over its box with two steps more). */
+/* „Promeni osnov u oslobođenje" breaks between its words, so its longest word and not the whole sentence sets how
+   narrow the column „Sezone" can be. */
 .members-seasons__list .entity-open {
   padding-inline: var(--space-4);
   white-space: normal;
@@ -186,6 +443,7 @@
   margin: var(--space-8) 0 0;
   max-inline-size: 28ch;
   color: var(--text);
+  white-space: normal;
 }
 
 .members-seasons__season {
@@ -194,14 +452,7 @@
   gap: var(--space-4);
 }
 
-/* The search beside the filter may be narrower than its own field (PDL P24: „Skrol je unutar kutije
-   tabele, a sama strana se ne pomera bočno"). At 360 with the text at 200% it ended at 392 and moved
-   the page 32px sideways: `.rankings__field--wide` grows from 14rem and, as a flex item, would not
-   shrink below its field. Only this screen's, so the six other screens that draw the class are as
-   they were. */
-.members__search {
-  min-inline-size: 0;
-}
+/* ----------------------------------------------------------------------- what the screen says */
 
 /* „Član je obrisan.", drawn while it is true and nothing at all while it is not: the box is on the page
    all the time so the words, when they arrive, are read (`AdminMembers.tsx`), and an empty one takes no

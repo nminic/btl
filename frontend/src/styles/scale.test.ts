@@ -232,21 +232,13 @@ const IN_PIXELS = new Map([
     'shrinks the circle so the name in the frozen column keeps its letters',
   ],
   [
-    'pages/admin/AdminMembers.css 1000',
-    /* The column „Mesto" of the moderation of the members is drawn from 1000px and folds under the name
-       below it (the coordinator's answer of 22.10.2026, P2, from P24; the five columns of the owner's
-       decision of the same day), because from 820, where the navigation stands beside the page, the box
-       is 516 to 596. Hidden outside every query and shown from here, the width the list already has, and
-       the copy under the name hidden from here in the same query. In pixels because it decides whether a
-       column is drawn: in em it would take the column off a 1280 screen at 200% text. */
-    'draws the column „Mesto", which below it folds under the name (22.10.2026)',
-  ],
-  [
     'pages/admin/ReviewQueue.css 1000',
     /* The queue of results is one row of 40px from 1000px and the row of a telephone below it (owner,
        28.11.2026, the approved draft), and below it the climb, the fall, the day it was sent and the race
-       fold under the name and behind the arrow. The width the closed list already has, and in pixels for the
-       reason the members' column gives above: in em it would fold a 1280 screen at 200% text. */
+       fold under the name and behind the arrow. The width the closed list already has, and in pixels because
+       in em it would fold a 1280 screen at 200% text. (The moderation of the members, which stood here in
+       pixels at the same width until 29.11.2026, is in em since: there the five columns at 200% text did not
+       fit their box at 1280, and the telephone's shape does, `pages/admin/AdminMembers.css`.) */
     'draws the queue of results as a table, which below it folds the figures and the race under the name (29.11.2026)',
   ],
 ])
@@ -494,6 +486,26 @@ describe('space and corners are chosen from the scale, not typed', () => {
       [
         'pages/admin/Activation.css .payments__jump',
         'two links to the two headings of the Payments screen, drawn where the rows are blocks so the search is within reach (review of the drafts, 28.11.2026); the headings they lead to stay on the screen at every width',
+      ],
+      [
+        'pages/admin/AdminMembers.css .members-row__narrow',
+        'the basis, the season and the town in the line under the name of a telephone (the approved draft `04-clanovi`, 28.11.2026), taken off where the columns Osnov, Sezone and Mesto are drawn and say the same words',
+      ],
+      [
+        'pages/admin/AdminMembers.css .members-row__city, .members-row__facts dd',
+        'the town and the country in the column Mesto, which takes what the other columns leave and is cut at its end; both are whole in the title of the cell, and at 200% text the table is the row of a telephone, where nothing is cut but the line under the name',
+      ],
+      [
+        'pages/admin/AdminMembers.css .members-row__facts dt, .members-row__facts > .members-row__viber-fact, .members-row__label',
+        'the words „Država" and „Sezone" before what the arrow of a telephone opens, which the heads of the columns say where the table is drawn, and the second copy of the mark Viber, which the line of the number carries there',
+      ],
+      [
+        'pages/admin/AdminMembers.css .members-row--open .members-seasons__list[hidden], .members-row--open .members-seasons__unreadable[hidden]',
+        'gives `hidden` back to the browser where the table is drawn: a list of seasons shut under its own button, which is on the screen, as it is on every row there',
+      ],
+      [
+        'pages/admin/AdminMembers.css .members-actions .members-row__toggle.action.action',
+        'the arrow of a row of a telephone, taken off where the table draws every part of the row in its column',
       ],
       [
         'pages/admin/Activation.css .statement__more',

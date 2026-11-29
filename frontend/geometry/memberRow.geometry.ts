@@ -120,6 +120,19 @@ for (const at of WIDTHS) {
         const far = own.getBoundingClientRect()
         /* Three pixels past the edge of „Storniraj", on its middle: where a press meant for it lands. */
         const hit = document.elementFromPoint(near.right + 3, near.top + near.height / 2)
+        /* THE DISTANCE TO EVERY SYMBOL BESIDE IT, ACROSS AND DOWN (28.11.2026): at 200% text on a telephone the
+           symbols wrap onto two lines (`AdminMembers.css`), so the one above „Obriši" is a neighbour as much as
+           the one before it. Measured between the two boxes, in whichever direction they stand apart. Not to the
+           arrow at the end of a telephone's row: a press meant for it that lands on „Obriši" opens the sheet that
+           asks first, and the arrow keeps to the far end of its line (`AdminMembers.css` says so). */
+        const apart = (other: Element) => {
+          const box = other.getBoundingClientRect()
+
+          return Math.max(box.left - far.right, far.left - box.right, box.top - far.bottom, far.top - box.bottom)
+        }
+        const others = buttons.filter(
+          (one) => one !== own && one.getClientRects().length > 0 && !(one.getAttribute('aria-label') ?? '').startsWith('Prikaži: '),
+        )
 
         /* Where each of the symbols stands across, by its word: the places never move. */
         const place = (word: string) =>
@@ -127,7 +140,7 @@ for (const at of WIDTHS) {
 
         return {
           name: own.getAttribute('aria-label') ?? '',
-          gap: far.left - near.right,
+          gap: Math.min(...others.map(apart)),
           landsOnIt: hit !== null && (hit === own || own.contains(hit)),
           left: Math.round(far.left),
           payment: place('Upiši uplatu'),
@@ -291,8 +304,10 @@ for (const at of WIDTHS.filter((one) => one.text === 100)) {
     const rows = page.locator('table.members-table tbody tr')
 
     for (let index = 0; index < 4; index += 1) {
+      /* The button that opens this row's list: its own on a desktop, and on a telephone the arrow of the row, which
+         opens the list together with the rest of the row (`AdminMembers.css`). */
       const toggle = rows.nth(index).locator('button[aria-expanded]').filter({ visible: true }).first()
-      const list = page.locator(`[id="${(await toggle.getAttribute('aria-controls')) ?? ''}"]`)
+      const list = rows.nth(index).locator('ul.members-seasons__list')
       const height = async () => (await list.evaluate((one) => one.getBoundingClientRect().height))
 
       await expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -325,20 +340,25 @@ for (const at of SWEEP) {
 
     for (let index = 0; index < 4; index += 1) {
       const row = rows.nth(index)
-      /* The list of seasons this width draws, opened, so its box can be pressed. */
+      /* The list of seasons this width draws is opened before its box is pressed, and after the symbols: on a
+         telephone it opens with the arrow of the row, which opens the row and closes the row above it, and the
+         symbols are pressed where a reader meets them, on the closed row. */
       const toggle = row.locator('button[aria-expanded]').filter({ visible: true }).first()
-
-      await toggle.scrollIntoViewIfNeeded()
-      await toggle.click()
-
       const controls = [
         row.getByRole('button', { name: /^Obriši: / }),
         row.getByRole('button', { name: 'Storniraj' }),
         row.getByRole('button', { name: 'Upiši uplatu' }),
+        'open',
         row.getByRole('checkbox').filter({ visible: true }).last(),
-      ]
+      ] as const
 
       for (const control of controls) {
+        if (control === 'open') {
+          await toggle.scrollIntoViewIfNeeded()
+          await toggle.click()
+          continue
+        }
+
         if ((await control.getAttribute('aria-disabled')) === 'true' || (await control.isDisabled())) {
           continue
         }

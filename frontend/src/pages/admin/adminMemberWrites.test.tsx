@@ -178,9 +178,9 @@ describe('the members screen', () => {
          accessible name ends in the word that opens it, so the town being a button at all
          is the whole of what this refuses. */
       expect(within(table).queryByRole('button', { name: /Niš/ })).not.toBeInTheDocument()
-      /* Twice for each of the two who live there: the column, and the copy under the name that a
-         narrower screen draws instead (jsdom lays nothing out, so both are in the document). */
-      expect(within(table).getAllByText('Niš')).toHaveLength(4)
+      /* Once for each of the two who live there, in the column (since 28.11.2026 the line of a telephone says
+         the town among the other words of the row, so it is not an element of its own there). */
+      expect(within(table).getAllByText('Niš')).toHaveLength(2)
       /* And the one control a row does still carry, so this case cannot pass by the table
          being empty or unread. */
       expect(within(table).getAllByRole('button', { name: /^Obriši:/ })).toHaveLength(3)
@@ -254,10 +254,12 @@ describe('the members screen', () => {
     expect(row.getByText('Početnice')).toHaveClass('table__category')
     expect(row.queryByText('Ž 25-39')).not.toBeInTheDocument()
     expect(row.queryByText('Ž25-39')).not.toBeInTheDocument()
-    /* The town and, under it in small type, the country (owner, 22.10.2026), in the column and in
-       the copy under the name. */
-    expect(row.getAllByText('Kraljevo')).toHaveLength(2)
-    expect(row.getAllByText('Srbija')).toHaveLength(2)
+    /* The town and, under it in small type, the country (owner, 22.10.2026), in the column; the line of a
+       telephone says the town among the other words of the row (28.11.2026), and the country is what its
+       arrow opens, the same element as the column's. */
+    expect(row.getAllByText('Kraljevo')).toHaveLength(1)
+    expect(row.getAllByText('Srbija')).toHaveLength(1)
+    expect(row.getByText('Kraljevo').closest('td')).toHaveAttribute('title', 'Kraljevo, Srbija')
 
     /* In the column of the basis, by its header: the copy under the name says the same word again. */
     const basisColumn = within(table).getAllByRole('columnheader')

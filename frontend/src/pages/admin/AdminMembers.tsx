@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
+import { SearchIcon } from '../../app/icons'
 import { Resource } from '../../components/Resource'
+import { TableBar } from '../../components/TableBar'
 import { clearResourceCache } from '../../data/client'
 import type { Member } from '../../data/types'
 import { combinePair, theInboxHasChanged, useCompetitors, useMembers } from '../../data/useResource'
@@ -20,6 +22,9 @@ import './AdminMembers.css'
  *  more, so the search field is the anchor and carries an id for it. */
 const SEARCH_ID = 'members-search'
 
+/** Where the filter is, so its label points at it. */
+const FILTER_ID = 'members-filter'
+
 /**
  * THE THREE VALUES OF THE FILTER, and the first is what the screen opens on.
  *
@@ -35,6 +40,29 @@ type MemberFilter = (typeof MEMBER_FILTERS)[number]
 
 function passes(one: Member, filter: MemberFilter): boolean {
   return filter === 'all' || one.active === (filter === 'active')
+}
+
+/**
+ * THE WIDTH FROM WHICH THE SEARCH SAYS ALL IT SEARCHES BY, the width from which the strip of icons stands beside the
+ * page (`SectionNav.css`), as the approved draft `04-clanovi` switches it (owner, 28.11.2026). Below it the box is
+ * too narrow for „Ime, prezime ili članski broj", which was cut to „…članski bro", so it says „Ime ili broj" (the
+ * remark on the draft, approved with it). In em, as the strip's own query is.
+ */
+const WIDE_BAR = '(min-width: 51.25em)'
+
+function subscribeToTheBar(changed: () => void): () => void {
+  const query = window.matchMedia(WIDE_BAR)
+
+  query.addEventListener('change', changed)
+
+  return () => {
+    query.removeEventListener('change', changed)
+  }
+}
+
+/** Whether the bar is wide enough for the long words in the search box (`useTwoColumns.ts` is the shape). */
+function useWideBar(): boolean {
+  return useSyncExternalStore(subscribeToTheBar, () => window.matchMedia(WIDE_BAR).matches)
 }
 
 /* The list of members, with the one thing that is not public about them: on what
@@ -110,6 +138,11 @@ export function AdminMembers() {
   const { remove, memberNumber: mine } = useSession()
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<MemberFilter>('active')
+  const wideBar = useWideBar()
+  /* WHICH ROW THE ARROW HAS OPENED, by its number, and never more than one (plan of administration 7.3, approved
+     with the drafts: „Jedan otvoren red u isto vreme"). It matters below the width of the table only; the arrow
+     is not drawn above it (`AdminMembers.css`). */
+  const [unfolded, setUnfolded] = useState<string | null>(null)
   /* TWO ANSWERS, AND EACH IS READ FOR ONE THING. The rows are `members`, everybody ever given a
      number with his seasons (`MembersApi`). The link to a profile is `competitors`, the public list:
      a member is linked exactly when that list has him, which is the one place the portal says a
@@ -344,45 +377,52 @@ export function AdminMembers() {
 
           return (
             <>
-              {/* Not `EntityBar`, which always draws a „Nov …" button beside the
-                  filter and there is nothing behind one here - the same reason
-                  `AdminModerators.tsx` cannot use `RowActions`. */}
-              <div className="entity-bar">
-                <div className="entity-bar__filters">
-                  <div className="rankings__filters">
-                    <label className="rankings__field">
-                      <span>{t('admin.memberFilter')}</span>
-                      <select
-                        value={filter}
-                        onChange={(event) => {
-                          const chosen = MEMBER_FILTERS.find((one) => one === event.target.value)
+              {/* The bar, the sentence of a deletion and the table as one block: the column of the screen spaces its
+                  parts a rem apart (`.member`), and the sentence stands between these two even while it says
+                  nothing (`AdminEvents.css` keeps the same block for the same reason). */}
+              <div className="members-list">
+              {/* THE BAR OVER THE TABLE, IN ONE ROW (owner, 28.11.2026, the approved draft `04-clanovi` and plan
+                  of administration 7.1): the filter, the search, and how many are shown as quiet words at the end.
+                  No „Nov član": the entry of a member is the group entry that sends invitations, a screen of its
+                  own (PDL P8b, 25.09.2026). Both controls keep their labels for a reader and say what they are in
+                  the box itself (plan 7.1: „Labela ostaje vezana za polje (WCAG 3.3.2), samo nije vidljiva iznad
+                  njega ako polje već nosi natpis i ikonu lupe"); the filter's value is its own word. */}
+              <TableBar count={t('competitors.count', { count: rows.length })}>
+                <label className="visually-hidden" htmlFor={FILTER_ID}>
+                  {t('admin.memberFilter')}
+                </label>
+                <select
+                  id={FILTER_ID}
+                  className="members-bar__filter"
+                  value={filter}
+                  onChange={(event) => {
+                    const chosen = MEMBER_FILTERS.find((one) => one === event.target.value)
 
-                          if (chosen !== undefined) {
-                            setFilter(chosen)
-                          }
-                        }}
-                      >
-                        {MEMBER_FILTERS.map((one) => (
-                          <option key={one} value={one}>
-                            {t(`admin.memberFilterValue.${one}`)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="rankings__field rankings__field--wide members__search" htmlFor={SEARCH_ID}>
-                      <span>{t('competitors.search')}</span>
-                      <input
-                        id={SEARCH_ID}
-                        type="search"
-                        value={search}
-                        onChange={(event) => setSearch(event.target.value)}
-                      />
-                    </label>
-                  </div>
+                    if (chosen !== undefined) {
+                      setFilter(chosen)
+                    }
+                  }}
+                >
+                  {MEMBER_FILTERS.map((one) => (
+                    <option key={one} value={one}>
+                      {t(`admin.memberFilterValue.${one}`)}
+                    </option>
+                  ))}
+                </select>
+                <div className="members-bar__search">
+                  <label className="visually-hidden" htmlFor={SEARCH_ID}>
+                    {t('competitors.search')}
+                  </label>
+                  <SearchIcon className="members-bar__icon" />
+                  <input
+                    id={SEARCH_ID}
+                    type="search"
+                    value={search}
+                    placeholder={t(wideBar ? 'competitors.searchPlaceholder' : 'admin.searchMembersShort')}
+                    onChange={(event) => setSearch(event.target.value)}
+                  />
                 </div>
-              </div>
-
-              <p className="rankings__count">{t('competitors.count', { count: rows.length })}</p>
+              </TableBar>
 
               {/* DRAWN ALWAYS AND FILLED WHEN IT IS TRUE: a live region that appears with its words in it
                   is often not read, one that is already on the page and then gets them is. Nothing is
@@ -393,26 +433,19 @@ export function AdminMembers() {
 
               {/* NO SIDEWAYS SCROLL OF THE TABLE AT ANY WIDTH (PDL P24, „Tabele na telefonu nemaju
                   horizontalni skrol"). FIVE COLUMNS since 22.10.2026 (owner, „Red na ekranu članova ima pet
-                  kolona"), folded under the name where they do not fit (the coordinator's answer of
-                  22.10.2026, P2): from 1000px all five; from 700px the name, the basis, the seasons and the
-                  actions, with the town under the name; below it the name and the actions, with the town,
-                  the basis and the seasons under the name. What does it is in `AdminMembers.css` and in the
-                  two queries of `styles/table.css`, and the row is `MemberRow.tsx`. */}
+                  kolona"), in ONE TABLE OF TWO SHAPES since 28.11.2026 (owner, „Odobravam ekrane", the approved
+                  draft `04-clanovi`): from 1000px the five columns in a row of about 52px, below it the row of a
+                  telephone with its symbols in it and an arrow that opens the rest. What does it is
+                  `AdminMembers.css`, and the row is `MemberRow.tsx`. */}
               <div className="table-scroll">
-                <table className="table members-table">
+                <table className="table table--compact members-table">
                   <caption className="visually-hidden">{t('admin.members')}</caption>
                   <thead>
                     <tr>
                       <th scope="col">{t('admin.memberColumns.name')}</th>
-                      <th scope="col" className="members-table__wide">
-                        {t('admin.memberColumns.town')}
-                      </th>
-                      <th scope="col" className="table__hide-phone">
-                        {t('admin.memberColumns.basis')}
-                      </th>
-                      <th scope="col" className="table__hide-phone">
-                        {t('admin.memberColumns.seasons')}
-                      </th>
+                      <th scope="col">{t('admin.memberColumns.town')}</th>
+                      <th scope="col">{t('admin.memberColumns.basis')}</th>
+                      <th scope="col">{t('admin.memberColumns.seasons')}</th>
                       <th scope="col">{t('admin.memberColumns.options')}</th>
                     </tr>
                   </thead>
@@ -422,6 +455,10 @@ export function AdminMembers() {
                         key={one.memberNumber}
                         one={one}
                         listed={onTheList.get(one.memberNumber)}
+                        opened={unfolded === one.memberNumber}
+                        onFold={() => {
+                          setUnfolded((was) => (was === one.memberNumber ? null : one.memberNumber))
+                        }}
                         /* HOW MANY ACTIONS ON THIS ROW HAVE GONE THROUGH, which is what ends a
                            refusal beside it (`useRowRefusal`) and counts no other row's. */
                         settled={succeededOn.filter((number) => number === one.memberNumber).length}
@@ -433,6 +470,7 @@ export function AdminMembers() {
                     ))}
                   </tbody>
                 </table>
+              </div>
               </div>
 
               {/* Said once and politely, the same shape `AdminLeagues.tsx` uses: the
