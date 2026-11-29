@@ -22,7 +22,7 @@ import type { Answers, At } from './support/harness.ts'
  * 3. **The rows are as tall as the owner chose** (O7: „red 52 px"; O3: „red oko 96 px"), with a margin for the
  *    fonts of the runner of CI: at most 56px at 1000 and 1280, at most 104px at 360.
  * 4. **No word of a name, a town, a head or a word of the row is broken inside the word** (owner, 20.10.2026), at
- *    every width and at 200%.
+ *    every width and at 200%, and the line under the name is one line (cut at its end on a telephone).
  * 5. **The mark Viber is in the line of the number on a desktop, never a third line** (plan of administration 8.3,
  *    approved with the drafts), and on a telephone only in the row its arrow opened.
  * 6. **What the arrow opens is seen whole**: the country, the mark Viber and the list of seasons, with no button of
@@ -137,10 +137,13 @@ async function openTheScreen(open: (at: At, path: string, ready: string, answers
 
 /** Opens what a row shows only when asked: the list of seasons on a desktop, the row itself on a telephone. The row
  *  is found by its number, which the sample gives one member each. */
-async function openRowOf(page: Page, at: At, memberNumber: string) {
+async function openRowOf(page: Page, memberNumber: string) {
   const row = page.locator('table.members-table tbody tr').filter({ hasText: memberNumber })
+  /* Whichever of the two the page draws, found by being drawn and not by the width asked for, so a page that drew
+     the wrong shape fails the assertions about the shape below and not a wait for a button that is not there. */
+  const arrow = row.getByRole('button', { name: /^Prikaži: / })
 
-  await row.getByRole('button', { name: wide(at) ? /^Sezone, / : /^Prikaži: / }).click()
+  await ((await arrow.isVisible()) ? arrow : row.getByRole('button', { name: /^Sezone, / })).click()
   await page.mouse.move(1, 1)
 }
 
@@ -256,6 +259,35 @@ async function readTheTable(page: Page) {
         .join(' '),
     )
     const heights = rows.map((one) => one.getBoundingClientRect().height).sort((left, right) => left - right)
+    /* THE LINE UNDER THE NAME IS ONE LINE (the approved draft: „drugi red ... da se seče mesto"), cut at its end on a
+       telephone and whole on a desktop, never two lines: counted by the line boxes of its words. */
+    const lines = [...table.querySelectorAll('tbody tr td:first-child > span:nth-child(2)')]
+      .filter(drawn)
+      .filter((line) => {
+        /* Its words as they are drawn, not the ones put out of sight for a reader (`.visually-hidden`), which stand
+           in a box of one pixel and so on a line of their own each. */
+        const tops: number[] = []
+        const walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT)
+
+        for (let node = walk.nextNode(); node !== null; node = walk.nextNode()) {
+          const parent = node.parentElement
+
+          if (parent === null || !drawn(parent) || parent.closest('.visually-hidden') !== null || (node.textContent ?? '').trim() === '') {
+            continue
+          }
+
+          const range = document.createRange()
+
+          range.selectNodeContents(node)
+
+          for (const one of range.getClientRects()) {
+            tops.push(one.top)
+          }
+        }
+
+        /* Two lines stand a line apart; words of one line differ in their tops by a pixel or two at most. */
+        return tops.length > 0 && Math.max(...tops) - Math.min(...tops) > 8
+      }).length
 
     return {
       rows: rows.length,
@@ -269,6 +301,11 @@ async function readTheTable(page: Page) {
       acting: [...new Set(acting)],
       countries: [...table.querySelectorAll('tbody tr')].filter((row) => [...row.querySelectorAll('dd')].some((one) => drawn(one))).length,
       median: heights[Math.floor(heights.length / 2)] ?? 0,
+      lines,
+      /* Lines under a name that are cut: wider inside than the box that shows them. */
+      cut: [...table.querySelectorAll('tbody tr td:first-child > span:nth-child(2)')]
+        .filter((line) => drawn(line) && line.scrollWidth > line.clientWidth + 0.5)
+        .map((line) => (line.textContent ?? '').trim()),
       inside: box.scrollWidth,
       outside: box.clientWidth,
       said,
@@ -291,7 +328,7 @@ for (const at of [...WIDTHS, ...LARGE]) {
 
       /* The row of the member who asked for Viber in the sample, and in the long ones the row of a payment, which holds
          „Promeni osnov u oslobođenje": the two widest things an open row can carry. */
-      await openRowOf(page, at, what === 'the members of the sample' ? '000006' : '000027')
+      await openRowOf(page, what === 'the members of the sample' ? '000006' : '000027')
 
       const seen = await readTheTable(page)
 
@@ -300,6 +337,7 @@ for (const at of [...WIDTHS, ...LARGE]) {
       expect(seen.rows).toBe(MEMBERS.length)
       expect(seen.inside, `the table's box scrolls: ${String(seen.inside)} inside ${String(seen.outside)}`).toBeLessThanOrEqual(seen.outside)
       expect(seen.broken, 'words broken inside the word').toEqual([])
+      expect(seen.lines, 'lines under a name that stand on more than one line').toBe(0)
       expect(seen.said.length).toBeGreaterThan(MEMBERS.length * 2)
 
       if (what !== 'the members of the sample') {
@@ -311,6 +349,9 @@ for (const at of [...WIDTHS, ...LARGE]) {
         expect(seen.heads).toEqual(ALL)
         expect(seen.misplaced, 'cells that do not stand under their own head').toEqual([])
         expect(seen.arrows, 'arrows drawn on a desktop').toBe(0)
+        /* On a desktop the line under the name is never cut: the mark Viber and the telephone in it are what the owner
+           reads it for (PDL P36), and the town gives way instead (`AdminMembers.css`). */
+        expect(seen.cut, 'lines under a name cut on a desktop').toEqual([])
         expect(seen.seasonButtons).toBe(MEMBERS.length)
       } else {
         expect(seen.heads).toEqual([])

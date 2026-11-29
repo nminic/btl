@@ -231,14 +231,14 @@
 }
 
 /* ON A TELEPHONE THE OPEN ROW SHOWS THE LIST WHOLE, with no button of its own (the approved draft): one press
-   opens the row and its seasons together. Written against the browser's own rule for `hidden`, which is the
-   button's on a desktop (`MemberSeasons.tsx`), and undone from the width of the table up below. */
+   opens the row and its seasons together. A `display` written by the page outweighs the browser's own rule for
+   `hidden`, which is the button's on a desktop (`MemberSeasons.tsx`), so the list shows whatever the attribute
+   says; from the width of the table up the attribute is given back below. */
 .members-row--open .members-seasons__toggle {
   display: none;
 }
 
-.members-row--open .members-seasons__list,
-.members-row--open .members-seasons__list[hidden] {
+.members-row--open .members-seasons__list {
   display: flex;
   flex-flow: row wrap;
   margin: 0;
