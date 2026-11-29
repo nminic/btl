@@ -118,16 +118,33 @@ const THE_OTHER_TABS: unknown[] = JSON.parse(
 const answering = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
-function serverWith(runs: ServedPendingItem[], others: unknown[] = THE_OTHER_TABS): { asked: Asked[]; stop: () => void } {
+function serverWith(
+  runs: ServedPendingItem[],
+  others: unknown[] = THE_OTHER_TABS,
+  /** What a decision about each run waits for before it is answered: nothing, unless a case holds one back. */
+  held: (id: string) => Promise<void> = () => Promise.resolve(),
+): { asked: Asked[]; stop: () => void } {
   return serverThat((path, init) => {
     if (path === '/api/verification' && (init?.method ?? 'GET') === 'GET') {
       return answering([...runs, ...others])
     }
 
-    return /^\/api\/verification\/[^/]+\/decision$/.test(path) && init?.method === 'POST'
-      ? answering({ id: 1, state: 'approved' })
+    const decision = /^\/api\/verification\/([^/]+)\/decision$/.exec(path)
+
+    return decision !== null && init?.method === 'POST'
+      ? held(decision[1] ?? '').then(() => answering({ id: 1, state: 'approved' }))
       : null
   })
+}
+
+/** An answer about one run held back until the case lets it go. */
+function holding(run: number): { held: (id: string) => Promise<void>; release: () => void } {
+  let release: () => void = () => undefined
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+
+  return { held: (id) => (id === String(run) ? gate : Promise.resolve()), release: () => release() }
 }
 
 const decisionsIn = (asked: Asked[]): string[] =>
@@ -560,6 +577,79 @@ describe('the queue of results as the owner approved it', () => {
         'title',
         `${sr.review.newRace} · Trka van kalendara · ${sr.newResult.city}: Negde`,
       )
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+})
+
+/**
+ * THE FOCUS AFTER A DECISION GOES TO THE NEXT ROW ONLY WHERE IT WENT WITH THE DECIDED ROW (review of PR 858, V1).
+ * The answer of the server arrives late, and the moderator does not wait for it: he opens the reason box of another
+ * row and types, or moves down the list. A focus taken from there turned the letters he typed next into keys of the
+ * row it landed on, and in the review a reason typed for 903 sent a decision about 902 as well. Each answer here is
+ * held back and let go while the moderator is somewhere else, and what is asked is that nothing but the decision he
+ * made was sent, and that his focus is where he left it.
+ */
+describe('a late answer about one row', () => {
+  const PLAIN: ServedPendingItem = { ...THIRD, photoId: null, crop: null }
+
+  it('leaves the focus in the reason box of another row, so the words typed after it are words', async () => {
+    const user = setupUser()
+    const late = holding(901)
+    const server = serverWith([FIRST, SECOND, PLAIN], THE_OTHER_TABS, late.held)
+
+    try {
+      renderAt(PATH, 'superadmin', '000001')
+
+      const rows = await theRows()
+
+      await user.click(within(rowOf(rows, '000701')).getByRole('button', { name: sr.review.approve }))
+      await user.click(within(rowOf(rows, '000703')).getByRole('button', { name: sr.review.sendBack }))
+
+      const reason = screen.getByLabelText(new RegExp(sr.review.reason))
+
+      await user.type(reason, 'Ne')
+      late.release()
+      await waitFor(() => {
+        expect(screen.queryByText('000701')).toBeNull()
+      })
+      await user.keyboard(' o dokazu')
+
+      expect(reason).toHaveFocus()
+      expect(reason).toHaveValue('Ne o dokazu')
+      expect(decisionsIn(server.asked)).toEqual(['/api/verification/901/decision'])
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  it('leaves the focus on the row the arrows moved it to, so the next O approves that row', async () => {
+    const user = setupUser()
+    const late = holding(901)
+    const server = serverWith([FIRST, SECOND, PLAIN], THE_OTHER_TABS, late.held)
+
+    try {
+      renderAt(PATH, 'superadmin', '000001')
+
+      const rows = await theRows()
+
+      act(() => {
+        rowOf(rows, '000701').focus()
+      })
+      await user.keyboard('o{ArrowDown}{ArrowDown}')
+      expect(rowOf(rows, '000703')).toHaveFocus()
+
+      late.release()
+      await waitFor(() => {
+        expect(screen.queryByText('000701')).toBeNull()
+      })
+      expect(rowOf(screen.getAllByRole('row'), '000703')).toHaveFocus()
+
+      await user.keyboard('o')
+      await waitFor(() => {
+        expect(decisionsIn(server.asked)).toEqual(['/api/verification/901/decision', '/api/verification/903/decision'])
+      })
     } finally {
       server.stop()
     }

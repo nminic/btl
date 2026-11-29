@@ -360,10 +360,20 @@ export function ReviewQueue() {
   })
 
   /* AFTER A DECISION THE FOCUS GOES TO THE NEXT ROW (plan of administration 14.4, approved with the drafts): the
-     row decided is gone, and without this the focus fell to the top of the page. */
+     row decided is gone, and without this the focus fell to the top of the page.
+
+     ONLY WHERE THE FOCUS WENT WITH THE ROW, which is the page's body once the element that held it has left the
+     document: on the decided row itself, on one of its controls, or in a box over it that closed with the answer. A
+     decision is out for as long as the server takes, and meanwhile the moderator may have gone on: typing a reason
+     in the box of another row, or moving down the list with the arrows. Taken from there, the next letter he typed
+     was a key of the row it landed on, and in the review of PR 858 a reason typed for one run sent a decision about
+     another. */
   useEffect(() => {
     if (focusRow !== null) {
-      rowElements.current.get(focusRow)?.focus()
+      if (document.activeElement === document.body) {
+        rowElements.current.get(focusRow)?.focus()
+      }
+
       setFocusRow(null)
     }
   }, [focusRow])
