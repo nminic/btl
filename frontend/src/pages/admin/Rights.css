@@ -152,6 +152,16 @@
   padding-block-end: var(--space-6);
 }
 
+/* The whole address of the open row, over his boxes (PDL, 30.11.2026: „na telefonu otvoren red moderatora nosi celu
+   adresu iznad kućica prava"): never cut, and since an address is one long word to a browser it breaks where it must, as
+   the address column does from 1000px (an address is not a name: „Imena i nazivi trka se nikad ne lome usred reči"). */
+.moderators__address {
+  margin: 0 0 var(--space-8);
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
 /* The boxes of one moderator, in his open row. */
 .rights-one {
   display: grid;

@@ -186,6 +186,47 @@ describe('the screen of the moderators', () => {
     expect(within(await rowOf('Radulović')).queryAllByRole('checkbox')).toEqual([])
   })
 
+  it('puts the whole address of the moderator whose row is open over his boxes, and says it once', async () => {
+    clearResourceCache()
+    const user = setupUser()
+    renderAt(AT, 'superadmin')
+
+    /* Third served, never the first: the address of the first moderator is the other source the same words could
+       come from, and the one beside him (`jelena`) must not stand in for this one. */
+    const row = await rowOf('Milovanović-Stefanović')
+    const address = 'aleksandra.milovanovic@primer.ba'
+
+    await user.click(within(row).getByRole('button', { name: 'Prikaži: Aleksandra Milovanović-Stefanović' }))
+
+    const arrow = within(row).getByRole('button', { name: 'Sakrij: Aleksandra Milovanović-Stefanović' })
+    const open = within(must(document.getElementById(must(arrow.getAttribute('aria-controls'), 'controls')), 'open'))
+    const shown = open.getByText(address)
+    const first = must(open.getAllByRole('checkbox')[0], 'a box')
+
+    /* Over the boxes, in a box of its own that is not one of them, and whole. */
+    expect(shown.textContent).toBe(address)
+    expect(shown.contains(first)).toBe(false)
+    expect(shown.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(open.queryByText('jelena.radulovic@primer.rs')).toBeNull()
+
+    /* The line under the name says the count and no longer the cut address: once for a reader, not twice. */
+    const line = must(within(row).getByText(t('rights.granted', { count: 3 }), { selector: 'b' }).parentElement, 'the line')
+
+    expect(line.textContent).toBe(t('rights.granted', { count: 3 }))
+
+    /* Closed, and in every row that is not open, there is no such paragraph and the line keeps its address. */
+    expect(within(await rowOf('Šarić')).getByText(t('rights.none'), { selector: 'b' }).parentElement?.textContent).toBe(
+      `${t('rights.none')} · milena.saric@primer.rs`,
+    )
+
+    await user.click(within(row).getByRole('button', { name: 'Sakrij: Aleksandra Milovanović-Stefanović' }))
+
+    expect(document.querySelectorAll('.moderators__address')).toHaveLength(0)
+    expect(must(within(row).getByText(t('rights.granted', { count: 3 }), { selector: 'b' }).parentElement, 'the line').textContent).toBe(
+      `${t('rights.granted', { count: 3 })} · ${address}`,
+    )
+  })
+
   it('keeps one row open at a time, and the open row closes on its own arrow', async () => {
     clearResourceCache()
     const user = setupUser()

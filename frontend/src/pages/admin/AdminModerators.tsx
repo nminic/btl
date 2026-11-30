@@ -508,8 +508,9 @@ export function AdminModerators() {
                             </span>
                             <span className="moderators__line">
                               <b>{count}</b>
-                              {' · '}
-                              {one.email}
+                              {/* Open, the whole address stands over his boxes (PDL, 30.11.2026), so the cut one is not
+                                  said twice. */}
+                              {!opened && ` · ${one.email}`}
                             </span>
                           </td>
                           <td className="moderators__last">{one.lastName}</td>
@@ -556,6 +557,9 @@ export function AdminModerators() {
                           {/* His boxes, only while his row is open: the closed list carries one box per right and
                               moderator, the matrix's (`RightsMatrix.tsx` says why the two never meet). */}
                           <td id={`moderator-${String(one.id)}-rights`} className="moderators__rights">
+                            {opened && (
+                              <p className="moderators__address">{one.email}</p>
+                            )}
                             {opened && (
                               <RightsOfOne
                                 moderator={one}
