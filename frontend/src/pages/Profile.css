@@ -792,10 +792,11 @@
    font decides it, and it turns a quarter when the block opens; the turn is not animated for a reader who
    asked for no motion. The state is in `aria-expanded` and the chevron only shows it. */
 .profile__planned-toggle {
-  display: inline-flex;
+  position: relative;
+  display: flex;
+  inline-size: fit-content;
   align-items: center;
   gap: var(--space-8);
-  min-block-size: 2.75rem;
   margin: 0;
   padding: 0;
   border: 0;
@@ -805,6 +806,19 @@
   letter-spacing: inherit;
   text-transform: inherit;
   cursor: pointer;
+}
+
+/* THE FINGER'S HEIGHT IS NOT THE BUTTON'S (owner, 30.11.2026, „Uz naslov „Planirane trke” stoji broj", on the
+   distances between the blocks of the profile). The button used to be 2.75rem high, which made its heading
+   twice the height of every other heading and put the words 12px lower than the words of „Trke"; the distances
+   could not be equal while the heading was taller than its words. The button is the height of its words now, and
+   the area that answers a press is a box laid over it, 2.75rem high and centred on it (WCAG 2.2 SC 2.5.8): it
+   takes no room, so it moves nothing. */
+.profile__planned-toggle::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block: calc((100% - 2.75rem) / 2);
 }
 
 .profile__planned-chevron {
@@ -823,6 +837,44 @@
   .profile__planned-chevron {
     transition: transform 0.15s;
   }
+}
+
+/* THE SAME DISTANCE BETWEEN THE BLOCKS OF A PROFILE (owner, 30.11.2026, PDL „Uz naslov „Planirane trke” stoji
+   broj": „Rastojanje vertikalno između boksa za Svojim rečima i Planiranih trka treba da bude isto kao od
+   dugmića Rezultati / Priznanja do Svojim rečima, a da toliko bude i od Planirane trke do Trke").
+
+   The distance he points at is the one from the foot of the parts to the box of the words: the gap of the page
+   (`gap` of `.profile--competitor`, 20px) and the 2.27px by which the parts stand above the foot of their row,
+   because the season beside them is taller and the row centres both. That is the distance the other two take,
+   from the foot of the block above to the top of the heading below: the heading no longer brings a margin of
+   its own above it (it was 24px, so the words of „Planirane trke" and of „Trke" stood 44px from what is
+   above), the block brings the 2.27px, and the gap of the page brings the rest. The distance under a heading
+   is the panel's, not the heading's: a folded block has no panel, so it ends where its heading ends, and the
+   distance to the heading of the results is the same one as under an open table.
+
+   `--profile-belt-drop` is measured (`geometry/profileSections.geometry.ts` asks Chrome for all three
+   distances at 360, 768 and 1280 and fails when they differ), and is in `rem` because what makes the season
+   taller than the parts is the size of their words. */
+.profile--competitor {
+  --profile-belt-drop: 0.14rem;
+}
+
+.profile--competitor > .profile__planned,
+.profile--competitor > .profile__results {
+  margin-block-start: var(--profile-belt-drop);
+}
+
+.profile--competitor > .profile__planned > .profile__section,
+.profile--competitor > .profile__results > .profile__section {
+  margin-block-start: 0;
+}
+
+.profile--competitor > .profile__planned > .profile__section {
+  margin-block-end: 0;
+}
+
+.profile--competitor > .profile__planned > :not(.profile__section) {
+  margin-block-start: var(--space-8);
 }
 
 /* The results table keeps the same columns whatever is filtered out of it.

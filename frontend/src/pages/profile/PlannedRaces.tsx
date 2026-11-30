@@ -79,7 +79,7 @@ function Read({ memberNumber }: { memberNumber: string }) {
   }
 
   return (
-    <Folded>
+    <Folded count={planned.length}>
       <div className="table-scroll">
         <table className="table profile__planned-table">
           <caption className="visually-hidden">{t('profile.plannedHeading')}</caption>
@@ -118,7 +118,7 @@ function Read({ memberNumber }: { memberNumber: string }) {
  * out of the tab order and the reading order as well as out of sight. Headed the way every block of the
  * profile is (`profile__section`).
  */
-function Folded({ children }: { children: ReactNode }) {
+function Folded({ count, children }: { count: number; children: ReactNode }) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const panel = useId()
@@ -134,7 +134,13 @@ function Folded({ children }: { children: ReactNode }) {
           onClick={() => setOpen((was) => !was)}
         >
           <span className="profile__planned-chevron" aria-hidden="true" />
-          {t('profile.plannedHeading')}
+          {/* The number of the planned races beside the heading, in the shape the heading of the results has it,
+              „Trke 283" (`profile__count`, `CompetitorProfile.tsx`): said as one phrase, „Planirane trke 3", and
+              drawn while the block is folded as well (owner, 30.11.2026, PDL „Uz naslov „Planirane trke” stoji
+              broj"). It counts the rows the table draws, so a race the calendar does not serve is in neither. */}
+          <span>
+            {t('profile.plannedHeading')} <span className="profile__count">{count}</span>
+          </span>
         </button>
       </h2>
       <div id={panel} hidden={!open}>
