@@ -186,8 +186,9 @@ export function Prompt({
   const bodyId = useId()
 
   /* WHEN THE SHEET OPENED AND FROM WHERE: the moment it was put on the page, and the box of what the last
-     press of a pointer landed on. Read in a layout effect, which runs before the browser hands the page
-     another event, so a second press can never arrive before the sheet knows where it was opened from. */
+     press of a pointer landed on. Read in a layout effect, which runs as the sheet is put on the page and
+     before it is painted. A plain effect reads the same in React 19, which runs the effects of a press before
+     it takes the next one, and no case here tells the two apart; the layout effect does not lean on that. */
   const openedAt = useRef(0)
   const openedFrom = useRef<DOMRect | null>(null)
 

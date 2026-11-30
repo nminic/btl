@@ -272,8 +272,13 @@ describe('the question sheet', () => {
       return screen.getByRole('dialog', { name: 'Obriši člana?' })
     }
 
+    /* A press on a button of the sheet as the browser makes it: the pointer lands on the button, then the click.
+       The landing is a press of its own, which the sheet must not take for the one that opened it. */
     const press = (sheet: HTMLElement, name: string, at: { clientX: number; clientY: number }) => {
-      fireEvent.click(within(sheet).getByRole('button', { name }), { detail: 1, ...at })
+      const button = within(sheet).getByRole('button', { name })
+
+      fireEvent.pointerDown(button, at)
+      fireEvent.click(button, { detail: 1, ...at })
     }
 
     it('answers neither button when the press lands on the cross at once', () => {
