@@ -43,9 +43,17 @@ import { useMay } from './rights'
 import { unnumberedDataPath } from '../../app/routes'
 import { clearResourceCache } from '../../data/client'
 import { DeletionSaid } from './DeletionSaid'
+import { TableBar } from '../../components/TableBar'
+import { MemberChoice } from '../event/MemberChoice'
+import { choiceOf, choiceSaid, type ChoiceSaid } from './statementChoice'
 
 /** Where the search box is, so its label points at it. */
 const SEARCH_ID = 'payments-search'
+
+/** The heading of the statement's box and the heading of who is not a member yet, which the two links of a
+ *  telephone lead to and the two tables are named by. */
+const STATEMENT_HEADING = 'statement-heading'
+const DUE_HEADING = 'payments-due-heading'
 
 /**
  * WHERE A REGISTRATION IS DELETED: by `competitor.id`, the key this row already holds and the pencil
@@ -84,9 +92,8 @@ type Opened = { line: StatementLine; competitorId: number }
  * payment whose reference names the member and the season with exactly the expected amount „se
  * evidentira sama", and everything else „ide na ručnu potvrdu". So this box sends the file and says what
  * the server did with it, and the list under it shows every payment of every statement that still
- * waits, with whom it may be about. The row by row confirmation below the list is untouched and is
- * still what settles a payment that waits; how a waiting payment is confirmed from here is a question
- * put to the owner and is not drawn yet.
+ * waits, with whom it may be about. A line that waits is settled by the row of its member below, which
+ * its „Potvrdi" opens (`WaitingLine`).
  *
  * <p>It refuses anything that is not a PDF by reading the first five bytes rather than by believing
  * what the operating system called the file, and sends nothing in that case. A statement saved without
@@ -186,19 +193,34 @@ function Statement({
         })
 
   return (
-    <section className="statement" aria-labelledby="statement-heading">
-      <h2 className="profile__section" id="statement-heading">
-        {t('review.statement.title')}
-      </h2>
-      <label className="statement__pick">
-        <span className="button button--secondary">{t('review.statement.choose')}</span>
-        <input
-          type="file"
-          accept="application/pdf"
-          className="visually-hidden"
-          onChange={(event) => void look(event.target.files?.[0])}
-        />
-      </label>
+    <section className="statement" aria-labelledby={STATEMENT_HEADING}>
+      {/* ONE HEADING AND THE BUTTON AT THE END OF ITS ROW (the plan of administration, 8.2, approved with the
+          drafts on 28.11.2026: „dugme „Izaberi PDF izvoda” prelazi u traku, desno od naslova celine”). The heading
+          is the list that waits, with its count, once the list has been read; until then, and where it could not
+          be read, it is the box's own name, so the button never stands under no heading at all. */}
+      <TableBar
+        action={
+          <label className="statement__pick">
+            <span className="button button--secondary">{t('review.statement.choose')}</span>
+            <input
+              type="file"
+              accept="application/pdf"
+              className="visually-hidden"
+              onChange={(event) => void look(event.target.files?.[0])}
+            />
+          </label>
+        }
+      >
+        <h2 className="profile__section statement__heading" id={STATEMENT_HEADING} tabIndex={-1}>
+          {waiting === null ? (
+            t('review.statement.title')
+          ) : (
+            <>
+              {t('review.statement.waitingTitle')} <span className="profile__count">{waiting.length}</span>
+            </>
+          )}
+        </h2>
+      </TableBar>
 
       {/* One region, always on the page, and only its text changes. A region that is added to the
           page together with its text is one that a screen reader often misses, because there was
@@ -238,21 +260,35 @@ function Statement({
 
       {waiting === null ? null : (
         <>
-          <h3 className="profile__section" id="statement-waiting-heading">
-            {t('review.statement.waitingTitle')}{' '}
-            <span className="profile__count">{waiting.length}</span>
-          </h3>
-
           {waiting.length === 0 ? (
             <p className="profile__empty">{t('review.statement.waitingNone')}</p>
           ) : (
             <div className="table-scroll">
-              <table className="table statement__lines" aria-labelledby="statement-waiting-heading">
+              <table
+                className="table table--compact statement__lines"
+                aria-labelledby={STATEMENT_HEADING}
+                /* THE LONGEST MEMBER WRITTEN INTO A BOX BEFORE ANYBODY TOUCHES IT, IN LETTERS, so the box of a
+                   member on a desktop is wide enough to show him whole (the review of the drafts, 28.11.2026:
+                   „Predložen član je unapred upisan i ime mu se ne skraćuje"), counted the way the box of a team
+                   counts its longest name (`.member-choice--fitted`, `MemberChoice.css`). Asked of the same
+                   function the boxes are filled by (`statementChoice.ts`, `first`), so the count and what stands
+                   in the boxes cannot part; two namesakes write in nobody. */
+                style={{
+                  '--statement-widest': Math.max(
+                    0,
+                    ...waiting.map((one) => {
+                      const first = choiceOf(one, due, whose).first
+
+                      return first === null ? 0 : whose(first).length
+                    }),
+                  ),
+                }}
+              >
                 <thead>
                   <tr>
                     <th scope="col">{t('review.statement.columns.payer')}</th>
-                    <th scope="col">{t('review.statement.columns.amount')}</th>
                     <th scope="col">{t('review.statement.columns.purpose')}</th>
+                    <th scope="col">{t('review.statement.columns.amount')}</th>
                     <th scope="col">{t('review.statement.columns.why')}</th>
                     <th scope="col">{t('review.statement.columns.suggestion')}</th>
                     <th scope="col">{t('review.statement.columns.act')}</th>
@@ -314,10 +350,11 @@ function statementSentence(
  *
  * <p><b>„Potvrdi"</b> opens the member's row with the line's amount written in, and the booking goes
  * through that row's own question (manjak, balans, višak), never from here. It stands on every line that
- * waits, with a reference or without (coordinator, 25.10.2026), once for each suggested member who owes
- * this season, and „Drugi član" opens anybody else's row the same way, behind the same tick „Potvrdi"
- * (owner, 26.11.2026). A member who pays in euro is not
- * offered: the line is dinars, and the route refuses it anyway (`theMemberDoesNotPayInDinars`).
+ * waits, with a reference or without (coordinator, 25.10.2026). Since 28.11.2026 it is ONE tick beside ONE
+ * box of a member (O9: „predlog po imenu i „Drugi član” postaju jedan izbor člana sa jednom kvačicom
+ * „Potvrdi”"): the suggested member who owes is in the box to begin with, anybody else who owes can be chosen
+ * in it, and the words under it say which of the two it holds (`statementChoice.ts`). A member who pays in
+ * euro is not offered: the line is dinars, and the route refuses it anyway (`theMemberDoesNotPayInDinars`).
  *
  * <p><b>„Nije članarina"</b> closes the line without a booking, and the server keeps who and when.
  */
@@ -335,30 +372,35 @@ function WaitingLine({
   onSetAside: () => void
 }) {
   const { locale, t } = useI18n()
-  const [another, setAnother] = useState('')
+  /* THE ONE LIST AND WHO IS IN IT BEFORE ANYBODY TOUCHES THE LINE (`statementChoice.ts`). Read off THIS line's
+     own suggestion, so a member suggested for one line is never the first choice of another. */
+  const choice = choiceOf(one, due, whose)
+  const [typed, setTyped] = useState(() => (choice.first === null ? '' : whose(choice.first)))
+  /* WHOM THE BOX HOLDS: the suggested member to begin with, and nobody from the moment a name is typed until one
+     is chosen from the list, as on the panel of a team (`TeamMembers.tsx`), so a half typed name opens nobody. */
+  const [chosen, setChosen] = useState<number | null>(() => choice.first?.competitorId ?? null)
+  /* THE LINE'S OWN DETAILS, OPEN OR SHUT, on a telephone only (the draft approved on 28.11.2026: „Strelica na kraju
+     otvara samo podatke koji ne staju u dva reda”). Each line its own: opening one opens no other. */
+  const [open, setOpen] = useState(false)
   const [refused, setRefused] = useState<Exclude<Answer, { got: 'done' }> | null>(null)
   /* ONE REQUEST AT A TIME FROM THIS LINE, the ref `Row` keeps and for its reason: a second press fired
      before the render the first would cause must find the first still out. */
   const outstanding = useRef(false)
   const [settingAside, setSettingAside] = useState(false)
 
-  /* IN DINARS ONLY, because the line is: a member billed in euro cannot be booked from it. */
-  const owing = due.filter((member) => member.currency === one.currency)
-  const confirmable = one.candidates.filter((candidate) =>
-    owing.some((member) => member.competitorId === candidate.competitorId),
-  )
-  /* THE MEMBERS „DRUGI ČLAN" OFFERS ARE THOSE WHO OWE AND HAVE NO TICK OF THEIR OWN ON THIS LINE: a suggested
-     member chosen there too would put two ticks named for the same member on one line, two controls for one
-     row (PENDING, review of PR 843, 28.11.2026). It is for somebody else (owner, 26.11.2026). */
-  const others = owing.filter(
-    (member) => !confirmable.some((candidate) => candidate.competitorId === member.competitorId),
-  )
   /* ALREADY RECORDED, AND STILL HERE (owner, 26.10.2026): „ostaje na spisku sa oznakom „Već evidentirano"
-     i dugmetom „Nije članarina"". Nothing to book, so no „Potvrdi" and no other member; only the closing. */
+     i dugmetom „Nije članarina"". Nothing to book, so no choice of a member and no „Potvrdi"; only the closing. */
   const recorded = one.state === 'alreadyRecorded' ? one.member : null
-  const anotherId = `another-${one.id}`
-  /* WHOM „DRUGI ČLAN" HOLDS, read off the same list its options are drawn from. */
-  const chosen = others.find((member) => String(member.competitorId) === another)
+  const boxId = `line-member-${one.id}`
+  const saidId = `line-member-said-${one.id}`
+  const detailsId = `line-details-${one.id}`
+  /* WHOM „POTVRDI" OPENS, read off the same list the box offers, so it can only ever be somebody the box shows. */
+  const opens = choice.offered.find((offered) => offered.id === String(chosen))
+  const said = choiceSaid(one, choice, chosen)
+  const onTheStatement = t('review.statement.onTheStatement', {
+    number: one.statement,
+    dated: formatNumericDate(one.dated),
+  })
 
   async function setAside() {
     if (outstanding.current) {
@@ -386,98 +428,100 @@ function WaitingLine({
   }
 
   return (
-    <tr>
-      <td>
-        {one.payer}
-        {one.payerAccount === '' ? null : (
-          <span className="table__member-number">
-            {t('review.statement.payerAccount', { account: one.payerAccount })}
-          </span>
-        )}
-      </td>
-      <td>
-        {`${money(one.amount, locale)} ${one.currency}`}
-        <span className="table__member-number">
-          {t('review.statement.onTheStatement', {
-            number: one.statement,
-            dated: formatNumericDate(one.dated),
-          })}
+    <tr className={open ? 'statement__line statement__line--open' : 'statement__line'}>
+      {/* THE PAYER WHOLE, on two lines where one does not hold him, because he is how a moderator knows who
+          paid (the review of the drafts, 28.11.2026: „uplatilac se ne skraćuje"). */}
+      <td className="statement__payer">{one.payer}</td>
+
+      {/* THE PURPOSE CUT TO AN ELLIPSIS ON A DESKTOP, and the number of the statement in its title (the same
+          review: „Tri tačke dobija svrha, a broj izvoda prelazi u title"). Every word of it is still in the cell,
+          so a screen reader reads it whole, and on a telephone the arrow of the line shows it whole. */}
+      <td className="statement__purpose" id={detailsId} title={`${one.purpose}\n${onTheStatement}`}>
+        <span className="statement__clip">{one.purpose}</span>
+        <span className="statement__clip statement__under">
+          {one.reference === '' ? null : (
+            <span className="statement__part">{t('review.statement.reference', { reference: one.reference })}</span>
+          )}
+          {one.paymentCode === '' ? null : (
+            <span className="statement__part">{t('review.statement.paymentCode', { code: one.paymentCode })}</span>
+          )}
+          {one.payerAccount === '' ? null : (
+            <span className="statement__part">
+              {t('review.statement.payerAccount', { account: one.payerAccount })}
+            </span>
+          )}
         </span>
+        <span className="statement__onthe">{onTheStatement}</span>
       </td>
-      <td>
-        {one.purpose}
-        {one.paymentCode === '' ? null : (
-          <span className="table__member-number">
-            {t('review.statement.paymentCode', { code: one.paymentCode })}
-          </span>
-        )}
-        {one.reference === '' ? null : (
-          <span className="table__member-number">
-            {t('review.statement.reference', { reference: one.reference })}
-          </span>
-        )}
-      </td>
-      <td>
+
+      <td className="statement__amount">{`${money(one.amount, locale)} ${one.currency}`}</td>
+
+      <td className="statement__why">
         {recorded === null
           ? t(WHY_IT_WAITS[one.waitsBecause] ?? 'review.statement.why.notBooked')
           : t('review.statement.alreadyLine', { whose: whose(recorded), season: one.season })}
       </td>
-      <td>
+
+      <td className="statement__choice">
         {recorded !== null ? (
           whose(recorded)
-        ) : one.candidates.length === 0 ? (
-          t('review.statement.noSuggestion')
         ) : (
-          <ul className="statement__candidates">
-            {one.candidates.map((candidate) => (
-              <li key={candidate.competitorId}>{whose(candidate)}</li>
-            ))}
-          </ul>
+          <>
+            {/* THE ONE CHOICE (O9), a box that takes typing because the list is everybody who owes, and the
+                portal's box of a member that takes typing is this one (`event/MemberChoice.tsx`). The label is
+                not seen: the column says what the box is for, over every line. */}
+            <label htmlFor={boxId} className="visually-hidden">
+              {t('review.statement.member')}
+            </label>
+            <MemberChoice
+              id={boxId}
+              name={boxId}
+              value={typed}
+              suggestions={choice.offered}
+              invalid={false}
+              describedBy={saidId}
+              onType={(next) => {
+                setTyped(next)
+                setChosen(null)
+              }}
+              onChoose={(picked) => {
+                setTyped(picked.value)
+                setChosen(Number(picked.id))
+              }}
+            />
+            {/* WHERE THE MEMBER IN THE BOX CAME FROM (O9: „ispod „predlog po imenu uplatioca” ili „drugi
+                član”"), read off whom the box holds (`statementChoice.ts#choiceSaid`). */}
+            <div className="statement__said" id={saidId}>
+              {said.said === 'onlyUnoffered' ? null : <p>{choiceSentence(said, t)}</p>}
+              {/* AND WHOM THE LINE SUGGESTS WHO CANNOT BE CHOSEN, by name, as the column „Predlog" named every
+                  suggested member until 28.11.2026: a member who holds the season already, or pays in euro. */}
+              {choice.unoffered.map((candidate) => (
+                <p key={candidate.competitorId}>
+                  {t('review.statement.choice.unoffered', { whose: whose(candidate) })}
+                </p>
+              ))}
+            </div>
+          </>
         )}
       </td>
-      <td>
-        <div className="statement__act">
-          {confirmable.map((candidate) => (
-            <ActionButton
-              key={candidate.competitorId}
-              symbol={SYMBOL.check}
-              word={t('review.statement.confirm')}
-              name={t('review.statement.confirmFor', { whose: whose(candidate) })}
-              className="button"
-              onClick={() => onOpen({ line: one, competitorId: candidate.competitorId })}
-            />
-          ))}
 
+      <td className="statement__decide">
+        <div className="statement__act">
           {recorded !== null ? null : (
-            <>
-              <div className="rankings__field">
-                <label htmlFor={anotherId}>{t('review.statement.another')}</label>
-                <select
-                  id={anotherId}
-                  value={another}
-                  onChange={(event) => setAnother(event.target.value)}
-                >
-                  <option value="">{t('review.statement.anotherNone')}</option>
-                  {others.map((member) => (
-                    <option key={member.competitorId} value={String(member.competitorId)}>
-                      {whose(member)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {/* THE TICK „POTVRDI" AND NOT A PENCIL (owner, 26.11.2026): „isti znak i ista reč kao kod
-                  predloženog člana, jer je radnja ista (otvara članov red sa upisanim iznosom); neaktivno
-                  dok član nije izabran." Named for the member chosen, as the suggested member's tick is,
-                  so the two ticks on one line are told apart by ear and the word stays in the name. */}
-              <ActionButton
-                symbol={SYMBOL.check}
-                word={t('review.statement.confirm')}
-                name={chosen === undefined ? undefined : t('review.statement.confirmFor', { whose: whose(chosen) })}
-                className="button button--secondary"
-                disabled={another === ''}
-                onClick={() => onOpen({ line: one, competitorId: Number(another) })}
-              />
-            </>
+            /* THE ONE TICK „POTVRDI" (O9), which OPENS the member's row with the line's amount written in and
+               books nothing (owner, 26.11.2026: „otvara članov red sa upisanim iznosom"), and its tip says so
+               (the review of the drafts, 28.11.2026: „oblačić to mora reći"). Named for the member it opens, so
+               the word and the man are both in the name; off while nobody is chosen (owner, 26.11.2026:
+               „neaktivno dok član nije izabran"). No key of its own on the keyboard: on this screen nothing is
+               pressed by one key (O11). */
+            <ActionButton
+              symbol={SYMBOL.check}
+              word={t('review.statement.confirmTip')}
+              name={opens === undefined ? undefined : t('review.statement.confirmFor', { whose: opens.said })}
+              className="button"
+              disabled={opens === undefined}
+              onClick={opens === undefined ? undefined : () => onOpen({ line: one, competitorId: Number(opens.id) })}
+            />
           )}
 
           <ActionButton
@@ -488,13 +532,47 @@ function WaitingLine({
             onClick={() => void setAside()}
           />
 
-          <div className="activate__said" role="status">
-            {refused === null ? null : <ServerSaid answer={refused} refusals={WHEN_SETTING_A_LINE_ASIDE} />}
-          </div>
+          {/* THE ARROW OF THE LINE, drawn on a telephone only, where the purpose, the code, the account and the
+              statement do not stand in a column of their own. */}
+          <ActionButton
+            symbol={open ? SYMBOL.up : SYMBOL.down}
+            word={open ? t('review.statement.detailsHide') : t('review.statement.detailsShow')}
+            className="button button--secondary statement__more"
+            aria-expanded={open}
+            aria-controls={detailsId}
+            onClick={() => setOpen((was) => !was)}
+          />
+        </div>
+
+        <div className="activate__said" role="status">
+          {refused === null ? null : <ServerSaid answer={refused} refusals={WHEN_SETTING_A_LINE_ASIDE} />}
         </div>
       </td>
     </tr>
   )
+}
+
+/** The words under the box of a member, for every state `choiceSaid` names that has words of its own. */
+function choiceSentence(
+  said: Exclude<ChoiceSaid, { said: 'onlyUnoffered' }>,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  switch (said.said) {
+    case 'byName':
+      return t('review.statement.choice.byName')
+    case 'byReference':
+      return t('review.statement.choice.byReference')
+    case 'another':
+      return t('review.statement.choice.another')
+    case 'none':
+      return t('review.statement.choice.none')
+    case 'notChosen':
+      return said.source === 'byName'
+        ? t('review.statement.choice.byNameNotChosen')
+        : t('review.statement.choice.byReferenceNotChosen')
+    case 'severalNotChosen':
+      return t('review.statement.choice.severalNotChosen', { count: said.count })
+  }
 }
 
 /**
@@ -742,8 +820,8 @@ function Row({
   }
 
   return (
-    <tr>
-      <td>
+    <tr className="activate__row">
+      <td className="activate__who">
         {one.firstName} {one.lastName}
         {/* Under the name because the owner named it as one of the three things he searches by,
             so a hit has to be confirmable by eye. Blank for most of this list, which since V16
@@ -759,9 +837,14 @@ function Row({
 
       {/* „Ocekivan iznos: IZNOS", the first thing on the owner's list. The currency is his
           country's and is never chosen. */}
-      <td className="activate__expected">{inHisCurrency(one.expected)}</td>
+      <td className="activate__expected">
+        {/* THE COLUMN'S HEADING BESIDE THE FIGURE ON A TELEPHONE, where the head of the table is not drawn and the
+            row is a block (the shape of `.table--races`, `Profile.css`); not drawn where the heading is. */}
+        <span className="activate__label">{t('verification.expected')}</span>{' '}
+        <span className="activate__figure">{inHisCurrency(one.expected)}</span>
+      </td>
 
-      <td>
+      <td className="activate__paid">
         {/* THE LABEL IS A SIBLING OF THE FIELD AND NOT ITS PARENT, AND THE CURRENCY IS IN THE
             LABEL'S OWN WORDS. Measured, not preferred: with the currency mark standing INSIDE the
             label, the label's text became „Uplaćeno EUR" whatever `aria-hidden` said about the
@@ -826,7 +909,7 @@ function Row({
         ) : null}
       </td>
 
-      <td>
+      <td className="activate__balance-cell">
         {/* „Kucica „ukljuci balans (iznos balansa)"", with the amount in the label itself, which
             is the owner's own shape. Ticked to begin with. It is a real checkbox with a real
             label, so the space bar works and the words are the hit area. */}
@@ -854,7 +937,7 @@ function Row({
           that stops being navigable by a screen reader's own table commands. The sheet is
           `position: fixed`, so where it sits in the markup decides nothing about where it is
           drawn. */}
-      <td>
+      <td className="activate__act">
         <span className="activate__actions">
           {/* THE PENCIL, BEFORE THE TICK: owner, 10.11.2026, „Dodaj ikonicu olovkice kao na redu
               članova, na poziciji pre štikle na kraju", and, chosen with the recommendation, it opens
@@ -1341,6 +1424,14 @@ function TheList({
 
           return (
             <>
+              {/* TWO LINKS TO THE TWO PARTS OF THE SCREEN, on a telephone only (the review of the drafts,
+                  28.11.2026: „iznad izvoda dve veze na skok, „Izvod” i „Nisu članovi”, da pretraga neplatiša ne
+                  bude ispod prvog ekrana”). Links to the headings, so the keyboard lands where the eye does. */}
+              <p className="payments__jump">
+                <a href={`#${STATEMENT_HEADING}`}>{t('review.statement.jumpStatement')}</a>
+                <a href={`#${DUE_HEADING}`}>{t('verification.paymentsJump')}</a>
+              </p>
+
               <Statement
                 said={statementSaid}
                 onSaid={onStatementSaid}
@@ -1349,21 +1440,17 @@ function TheList({
                 onOpen={setOpened}
               />
 
-              <div className="pending__bar">
-                {/* The season is named because the screen is about one, and it comes off the
-                    ANSWER: `data/season.ts` cannot work it out (`Outstanding` says why), so a
-                    heading that computed it would name a different year from the list under
-                    it. */}
-                <h2 className="profile__section">
+              {/* THE HEADING AND THE SEARCH IN ONE ROW (`TableBar`), and the count only in the heading (the review
+                  of the drafts, 28.11.2026: „Na Uplatama se 26 u nacrtu vidi dvaput na istom ekranu; ostaje samo u
+                  naslovu celine”). The season is named because the screen is about one, and it comes off the
+                  ANSWER: `data/season.ts` cannot work it out (`Outstanding` says why), so a heading that computed
+                  it would name a different year from the list under it. */}
+              <TableBar>
+                <h2 className="profile__section payments__heading" id={DUE_HEADING} tabIndex={-1}>
                   {t('verification.paymentsSeason', { season: outstanding.season })}{' '}
                   <span className="profile__count">{rows.length}</span>
                 </h2>
-              </div>
-
-              <div className="entity-bar">
-                <div className="entity-bar__filters">
-                  <div className="rankings__filters">
-                    <label className="rankings__field rankings__field--wide" htmlFor={SEARCH_ID}>
+                    <label className="rankings__field payments__search" htmlFor={SEARCH_ID}>
                       <span>{t('verification.paymentsSearch')}</span>
                       {/* WHERE THE FOCUS GOES WHEN THE ROW IT WAS ON HAS LEFT THE LIST (WCAG 2.2
                           AA, 2.4.3). A success remounts the whole list (`key` above), so the
@@ -1387,9 +1474,7 @@ function TheList({
                         onChange={(event) => setSearch(event.target.value)}
                       />
                     </label>
-                  </div>
-                </div>
-              </div>
+              </TableBar>
 
               {opened === null ? null : (
                 <div className="member__note statement__opened">
@@ -1423,7 +1508,7 @@ function TheList({
                 </p>
               ) : (
                 <div className="table-scroll">
-                  <table className="table activate">
+                  <table className="table table--compact activate">
                     <caption className="visually-hidden">{t(queue.labelKey)}</caption>
                     <thead>
                       <tr>

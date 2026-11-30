@@ -134,3 +134,397 @@
 .activate__actions .activate__delete {
   margin-inline-start: var(--space-16);
 }
+
+/*
+ * THE SCREEN AS THE OWNER APPROVED IT ON 28.11.2026 (PDL, „Ekrani su odobreni i gradnja kreće", and the drafts in
+ * `predlozi/admin/nacrti/03-uplate.html`): two parts on one page, the statement over who is not a member yet, each
+ * a compact table on a desktop and a block per row on a telephone.
+ *
+ * One table and two shapes, never two copies of the markup. The shape of the races of an event (`.table--races`,
+ * `Profile.css`) is the precedent: below the width the head of the table is not drawn, a row is a grid, and the
+ * words that stand over a column stand beside its figure instead (`.activate__label`). A copy of the row for each
+ * width would be two of every control, and a press that books a payment must have one door.
+ *
+ * The width is 1000px, in `em`, because that is where the six columns of a line and their box of a member first fit
+ * beside the strip of icons (the drafts measured the table at 1000 and the block at 768); in `em`, so a reader at
+ * 200 per cent text on a desktop gets the blocks, which reflow, rather than a table cut to ellipses.
+ *
+ * Every rule here is under `.statement__lines`, `table.activate` or `.payments__*`: the classes above this comment
+ * are read by the members' screen as well (`MemberPaymentSheet.tsx`, `MemberRow.tsx`), and so is the box of a member
+ * (`event/MemberChoice.tsx`, on the entry of results and the panel of a team).
+ */
+
+/* The two links of a telephone, to the two parts of the screen (the review of the drafts, 28.11.2026). */
+.payments__jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-16);
+  margin: 0 0 var(--space-12);
+}
+
+.statement > .tablebar {
+  align-self: stretch;
+  margin-block-end: 0;
+}
+
+/* The heading of a part stands in the bar beside its control, so it keeps no room under itself; the bar has its
+   own. */
+.statement__heading,
+.payments__heading {
+  margin: 0;
+}
+
+/* The search takes the rest of the row beside the heading, and wraps under it where the row is short. */
+.payments__search {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+}
+
+.payments__search input {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+/* ---------------------------------------------------------------- the lines of a statement, on a telephone */
+
+.statement .table.statement__lines,
+.statement .table.statement__lines tbody {
+  display: block;
+}
+
+.statement .table.statement__lines thead {
+  display: none;
+}
+
+/* A LINE: the payer and its three controls, then the amount and why it waits, then the box of a member across the
+   whole width, then what the arrow opens. A box that wraps and not a grid of fixed tracks, so where the payer's
+   longest word and the three controls do not fit side by side (a long surname, or the text at 200%), the controls go
+   down a line instead of the word running out of its cell (WCAG 2.2 SC 1.4.10; the review of the drafts: „Kad reč ne
+   staje, radnje silaze u drugi red ispod teksta"). The payer's share is in `rem`, so it grows with the text. */
+.statement .table.statement__lines .statement__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: var(--space-8);
+  row-gap: var(--space-4);
+  padding: var(--space-10) 0;
+  border-block-end: 1px solid var(--border);
+}
+
+.statement .table.statement__lines .statement__line td {
+  display: block;
+  padding: 0;
+  border-block-end-width: 0;
+  min-inline-size: 0;
+}
+
+/* The payer takes the row less the three controls (three squares and two gaps, 6,75rem, and the gap before them), so
+   the amount always starts the next line, also where a block is wide; a word longer than that sends the controls
+   down instead. */
+.statement__payer {
+  flex: 1 1 calc(100% - 7.5rem);
+  font-weight: 600;
+}
+
+/* And never narrower than its longest word, so it is the controls that go down and never the word that is cut. */
+.statement .table.statement__lines .statement__line .statement__payer {
+  min-inline-size: min-content;
+}
+
+.statement__decide {
+  order: 1;
+  margin-inline-start: auto;
+}
+
+.statement__amount {
+  order: 2;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Why it waits, on the amount's line and cut where it does not fit; whole once the line is open. */
+.statement__why {
+  order: 3;
+  flex: 1 1 0;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.statement__why::before {
+  content: '· ' / '';
+}
+
+.statement__line--open .statement__why {
+  white-space: normal;
+}
+
+.statement__choice {
+  order: 4;
+  flex: 1 1 100%;
+}
+
+/* What the arrow opens: the purpose, the code, the reference, the payer's account and the statement. */
+.statement .table.statement__lines .statement__line .statement__purpose {
+  order: 5;
+  flex: 1 1 100%;
+  display: none;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.statement .table.statement__lines .statement__line--open .statement__purpose {
+  display: block;
+}
+
+.statement__clip,
+.statement__onthe {
+  display: block;
+}
+
+.statement__part + .statement__part::before {
+  content: ' · ' / '';
+}
+
+/* The words under the box: where the member in it came from. */
+.statement__said {
+  margin-block-start: var(--space-2);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.statement__said p {
+  margin: 0;
+}
+
+/* The three controls in one row, the tick first. */
+.statement .statement__act {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+/* The squares of the controls stay `--row-control` at every width, the one number the strip and every row share
+   (`components/ActionButton.css`, `geometry/actionTip.geometry.ts`); the box of a member is 40px on a telephone. */
+.statement__lines .member-choice > .field__control {
+  block-size: var(--space-40);
+  padding-block: 0;
+}
+
+/* Across the line on a telephone, and no wider than a long name needs where a line is a block on a wider screen. */
+.statement__lines .member-choice {
+  max-inline-size: 30rem;
+}
+
+/* ---------------------------------------------------------------- who is not a member yet, on a telephone */
+
+.table.activate,
+.table.activate tbody {
+  display: block;
+}
+
+.table.activate thead {
+  display: none;
+}
+
+/* A ROW: the name and the amount expected, then the field and the three controls, then the balance. Every control
+   is in the row (owner, 28.11.2026, O3: „radnje ostaju vidljive u redu"), „Aktiviraj" with an empty field too
+   (owner, 28.11.2026: „kvačica „Aktiviraj” kod neplatiše ostaje vidljiva i uz prazno polje iznosa"). A box that wraps,
+   for the reason the line of a statement gives above: what does not fit beside the name goes down a line. */
+.table.activate .activate__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-8);
+  row-gap: var(--space-6);
+  padding: var(--space-10) 0;
+  border-block-end: 1px solid var(--border);
+}
+
+.table.activate .activate__row td {
+  display: block;
+  padding: 0;
+  border-block-end-width: 0;
+  text-align: start;
+  min-inline-size: 0;
+}
+
+.activate__who {
+  flex: 1 1 10rem;
+  align-self: flex-start;
+  font-weight: 600;
+}
+
+.table.activate .activate__row .activate__expected {
+  align-self: flex-start;
+  margin-inline-start: auto;
+  text-align: end;
+  white-space: normal;
+}
+
+.activate__figure {
+  white-space: nowrap;
+}
+
+.activate__label {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.activate__act {
+  margin-inline-start: auto;
+}
+
+.activate__balance-cell {
+  order: 1;
+  flex: 1 1 100%;
+}
+
+/* ---------------------------------------------------------------- who is not a member yet, on a desktop */
+
+/* FROM 1000px, where the five columns of a row fit beside the strip of icons (the drafts: 44px a row at 1000). */
+@media (min-width: 62.5em) {
+  .table.activate {
+    display: table;
+  }
+
+  .table.activate thead {
+    display: table-header-group;
+  }
+
+  .table.activate tbody {
+    display: table-row-group;
+  }
+
+  .table.activate .activate__row {
+    display: table-row;
+    padding: 0;
+    border-block-end: 0;
+  }
+
+  .table.activate .activate__row td {
+    display: table-cell;
+    padding: var(--space-6) var(--space-8);
+    border-block-end-width: 1px;
+  }
+
+  .activate__label {
+    display: none;
+  }
+
+  /* The heading over the amount expected stands where the figures under it end. */
+  .table.activate th:nth-child(2) {
+    text-align: end;
+  }
+
+  .table.activate .activate__field {
+    padding-block: var(--space-4);
+  }
+}
+
+/* ---------------------------------------------------------------- the lines of a statement, on a desktop */
+
+/* FROM 1280px, AND NOT FROM 1000 (review of PR 856, high 1): the six columns of a line, its box of a member and its
+   two controls fit inside the frame of the table, with no line over 64px, from 1280 (the review of the drafts puts the
+   64px there: „03 Uplate, 1280: … Najviši red izvoda najviše 64 px"). Measured in Chrome with the long payers of the
+   drafts: at 1000 the frame was 889 wide for 881 and a line 89px even with the box held to 18rem; at 1100, 70px. Below
+   1280 a line is the block of a telephone, wide enough to read everything, and the box no wider than 30rem. In `em`,
+   for the reason above: at 200% text the blocks reflow and nothing is cut. */
+@media (min-width: 80em) {
+  .payments__jump {
+    display: none;
+  }
+
+  .statement .table.statement__lines {
+    display: table;
+  }
+
+  .statement .table.statement__lines thead {
+    display: table-header-group;
+  }
+
+  .statement .table.statement__lines tbody {
+    display: table-row-group;
+  }
+
+  .statement .table.statement__lines .statement__line {
+    display: table-row;
+    padding: 0;
+    border-block-end: 0;
+  }
+
+  .statement .table.statement__lines .statement__line td,
+  .statement .table.statement__lines .statement__line .statement__purpose {
+    display: table-cell;
+    padding: var(--space-6) var(--space-8);
+    border-block-end-width: 1px;
+  }
+
+  .statement__why {
+    white-space: normal;
+  }
+
+  .statement__why::before {
+    content: none;
+  }
+
+  /* THE PURPOSE AND WHAT STANDS UNDER IT, each on one line cut to an ellipsis, and the statement out of sight and
+     still in the cell for a reader (its title carries it for the eye). */
+  .statement__clip {
+    max-inline-size: 20ch;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .statement__purpose {
+    position: relative;
+  }
+
+  .statement__onthe {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* THE BOX GROWS INTO WHAT THE ROW LEAVES (owner, PDL „Ekran Uplate, raspored na desktopu”: „Polje raste do mesta
+     koje ostane”), up to the longest member written into a box, so his name is never cut where there is room for it,
+     and the two controls never leave the frame of the table (review of PR 856, high 1, where a box with no ceiling
+     pushed „Nije članarina” behind the frame's scrollbar).
+   *
+     How the table does it, and nothing is worked out here: the column of the box is given the width the longest
+     member needs (the table's count, `--statement-widest`, `Payments.tsx`, in `ch` of the box's text, 1,2 of them a
+     letter and the room of the arrow and the padding beside, the measure `.member-choice--fitted` keeps), and the box
+     is as wide as its column and asks for no width of its own (a box of a form sized by a percentage gives up its
+     own: it is a „compressible” control in the sense of CSS Sizing). Chrome's table gives every column its least
+     first, then a column with a width up to that width, then the rest to the others, so where the row is short the
+     column gets what is left and never more, and the frame does not scroll. Never under 10rem, so a box with nobody
+     in it still reads a name; a name longer than the room is read whole in its list, which wraps. */
+  .statement__lines .member-choice {
+    max-inline-size: none;
+  }
+
+  .statement .table.statement__lines .statement__line .statement__choice {
+    inline-size: calc(var(--statement-widest, 0) * 1.2ch + 3.5rem + var(--space-16));
+  }
+
+  .statement__lines .member-choice > .field__control {
+    inline-size: 100%;
+    min-inline-size: 10rem;
+    block-size: var(--row-control);
+    font-size: 0.88rem;
+  }
+
+  .statement .table.statement__lines .statement__amount {
+    text-align: end;
+  }
+
+  .statement__more {
+    display: none;
+  }
+}

@@ -612,6 +612,12 @@ describe('a sentence with a value put into it', () => {
       'review.statement.bookedLine <- money',
       'review.statement.candidate',
       'review.statement.candidateWithoutNumber',
+      /* Under the box of a member on a line (28.11.2026, O9): „{count} predloga po imenu, nijedan nije
+         izabran", a count of namesakes before „predloga", which is the word for every count from two to twenty
+         (the count after two and after five takes the same form of this noun), and „predlog: {whose}", a member
+         after a colon. */
+      'review.statement.choice.severalNotChosen',
+      'review.statement.choice.unoffered',
       /* „Potvrdi: {whose}", the name of a member after a colon, and „Otvoren je red za uplatu sa izvoda:
          {payer}, {amount}." (25.10.2026), the payer as printed and an amount in figures, after a colon. */
       'review.statement.confirmFor',

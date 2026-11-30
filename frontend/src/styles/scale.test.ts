@@ -496,6 +496,26 @@ describe('space and corners are chosen from the scale, not typed', () => {
       ],
       ['pages/admin/Rights.css .rights__inline', 'the words beside a checkbox, which the column heading now carries and which are aria-hidden either way'],
       [
+        'pages/admin/Activation.css .activate__label',
+        'the word over the amount expected on the Payments screen, the same shape as `.event-races__label`: real text in the cell, the only name the figure has where a row is a block, and taken off where the head of the table is drawn over the column and says the same word',
+      ],
+      [
+        'pages/admin/Activation.css .payments__jump',
+        'two links to the two headings of the Payments screen, drawn where the rows are blocks so the search is within reach (review of the drafts, 28.11.2026); the headings they lead to stay on the screen at every width',
+      ],
+      [
+        'pages/admin/Activation.css .statement__more',
+        'the arrow of a line of a statement, which opens what has no column of its own where a line is a block; where the table is drawn every one of those words stands in its column',
+      ],
+      [
+        'pages/admin/Activation.css .statement__clip',
+        'the purpose of a payment and the code and account under it, cut to an ellipsis in the compact table (review of the drafts, 28.11.2026: „Tri tačke dobija svrha”), every word still in the cell for a reader and in its title; the width is in `em`, so a reader who enlarges the text gets the line as a block, with nothing cut, behind its arrow',
+      ],
+      [
+        'pages/admin/Activation.css .statement__onthe',
+        'the number and day of the statement a payment is on, MOVED OUT OF SIGHT and not taken away in the compact table (the declarations `.visually-hidden` carries), so it stays in the accessibility tree, and the title of the cell says it for the eye (review of the drafts: „broj izvoda prelazi u title”)',
+      ],
+      [
         'pages/Profile.css .table--races .event-races__label',
         'the word over a figure of a race, which is the only name the figure has on a telephone and is taken off from the wide layout up, where the head of the table is drawn over the column and says the same word. It is real text in the cell and not generated content, so on a telephone it is read with the figure; and the head is not drawn there (`display: none`, written outside every query), so the two are never both exposed (`pages/event/raceTable.test.tsx`, `pages/eventTableStyle.test.ts`)',
       ],
@@ -782,13 +802,16 @@ describe('the columns of the results table on a profile', () => {
        the event's column and is a judgement, narrower cuts a value in half and
        is a fault. */
     const css = readFileSync(join(process.cwd(), 'src/pages/Profile.css'), 'utf-8')
+    /* The figures (columns 3 to 7) are measured with 4 and 4 of padding since 29.11.2026, the wide layout's
+       `--space-4`, so each is the number above less 8, and the heads, which no longer break there, are in the
+       count: „Dužina (km)" is 78,9 and „Uspon (m)" 65,7 of letters. */
     const floors = [
       { column: 1, need: 104.17, of: 'a date in full' },
-      { column: 3, need: 97.48, of: 'a dot and 1.000,00 kilometres, in bold' },
-      { column: 4, need: 62.59, of: 'a climb of 88.888' },
-      { column: 5, need: 62.59, of: 'a fall of 88.888' },
-      { column: 6, need: 83.31, of: '888:59:59' },
-      { column: 7, need: 66.36, of: '200,00 in bold, wider than the word Bodovi' },
+      { column: 3, need: 89.48, of: 'a dot and 1.000,00 kilometres, in bold' },
+      { column: 4, need: 73.7, of: 'the head „Uspon (m)" in one line, and a climb of 88.888' },
+      { column: 5, need: 69.2, of: 'the head „Spust (m)" in one line, and a fall of 88.888' },
+      { column: 6, need: 75.31, of: '888:59:59' },
+      { column: 7, need: 58.36, of: '200,00 in bold, wider than the word Bodovi' },
     ]
     /* And the same column again on a telephone, where the dot is gone and the
        number is all that is left to hold: 16 of padding and 63,89 of „1.000,00"

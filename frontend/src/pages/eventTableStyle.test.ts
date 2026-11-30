@@ -998,9 +998,18 @@ describe('the results table on a profile and on an event, headed in full', () =>
        not break (`white-space: nowrap`), so „USPON (M)" ran past the 48px a pinned column of 4rem leaves
        it and under the column beside it (`scrollWidth` over `clientWidth`, measured in Chrome 154 at 768
        and 1280). Broken at the space the unit goes under the name. The pinned widths are not touched. */
+    /* Since 29.11.2026 (owner: „zaglavlje za uspon i spust se prelomilo u dva reda") the heads are one line
+       wherever the five figures are drawn, and break only on a telephone, which draws three and says so in
+       its own query. */
     expect(ruleFor(profile, '.profile__results .table th', 'Profile.css').getPropertyValue('white-space')).toBe(
-      'normal',
+      'nowrap',
     )
+    expect(
+      /@media \(max-width: 699\.98px\)[\s\S]*\.profile__results \.table th \{\s*white-space: normal;/.test(
+        readFileSync(join(process.cwd(), 'src/pages/Profile.css'), 'utf-8'),
+      ),
+      'a telephone breaks the heads at their spaces',
+    ).toBe(true)
     expect(
       ruleFor(shared, '.table th', 'table.css').getPropertyValue('white-space'),
       'the shared head no longer holds its words together, so this rule is a rule for nothing',
