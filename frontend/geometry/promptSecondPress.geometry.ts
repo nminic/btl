@@ -474,6 +474,45 @@ for (const sheet of SHEETS) {
           await expect(dialog, `„${out.text}" pressed elsewhere at once did not answer`).toHaveCount(0)
         }
 
+        /* 4. THE WORDS OF THE PAGE PRESSED, THEN THE SHEET OPENED FROM THE KEYBOARD, THEN A PRESS AT ONCE ON THE WAY
+           OUT. The words stand inside the `main` of the shell, which takes the focus from a script (`tabindex="-1"`) and
+           covers the whole page: a press on them must be the box of the words and not of the `main`, or every press
+           above it is taken for the hand that opened the sheet. Where the way out stands within a finger's slop of the
+           words, the press would be a second press from there with the right box too, and nothing is asked. */
+        let afterWords = 'none'
+
+        if (away !== undefined) {
+          const heading = page.getByRole('heading', { level: 1 }).first()
+
+          await heading.scrollIntoViewIfNeeded()
+
+          const words = await boxOf(heading)
+          const wordsAt = middle(words)
+          const onWords = await heading.evaluate((element, { x, y }) => element.contains(document.elementFromPoint(x, y)), wordsAt)
+          const nearWords =
+            away.x >= words.left - 16 && away.x <= words.right + 16 && away.y >= words.top - 16 && away.y <= words.bottom + 16
+
+          if (onWords && !nearWords) {
+            await pressAt(page, at, wordsAt)
+            await opener.scrollIntoViewIfNeeded()
+            await opener.focus()
+            await page.keyboard.press('Enter')
+
+            const pressed = performance.now()
+
+            await dialog.waitFor({ state: 'visible' })
+            await pressAt(page, at, away)
+
+            if (performance.now() - pressed >= 450) {
+              throw notMeasured('the press after the words came later than half a second after the sheet opened')
+            }
+
+            await expect(dialog, `„${out.text}" pressed at once after the words of the page did not answer`).toHaveCount(0)
+            afterWords = 'pressed'
+          }
+        }
+
+        test.info().annotations.push({ type: 'afterWords', description: afterWords })
         test.info().annotations.push({ type: 'elsewhere', description: away === undefined ? 'none' : 'pressed' })
         test.info().annotations.push({ type: 'reached', description: reached.join(', ') || 'none' })
 
