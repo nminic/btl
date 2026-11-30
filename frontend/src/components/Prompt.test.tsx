@@ -227,14 +227,14 @@ describe('the question sheet', () => {
     })
 
     /** A screen with the cross that opens the sheet, a symbol inside it, a button elsewhere and a line of words. */
-    function aScreen() {
+    function aScreen({ wrapped = false }: { wrapped?: boolean } = {}) {
       const answers = { yes: vi.fn(), no: vi.fn() }
 
       function Screen() {
         const [asking, setAsking] = useState(false)
 
         return (
-          <>
+          <div tabIndex={wrapped ? -1 : undefined}>
             <p>Spisak članova.</p>
             <button type="button" onClick={() => setAsking(true)}>
               <span aria-hidden="true">x</span> Obriši: Ana Ilić
@@ -245,7 +245,7 @@ describe('the question sheet', () => {
                 <p>Ana Ilić</p>
               </Prompt>
             )}
-          </>
+          </div>
         )
       }
 
@@ -394,6 +394,31 @@ describe('the question sheet', () => {
       press(screen.getByRole('dialog'), 'Obriši', { clientX: 50, clientY: 30 })
 
       expect(answers.yes).not.toHaveBeenCalled()
+    })
+
+    it('takes the box of the words and not of a wrapper that only a script focuses, as the main of the shell is', () => {
+      const { answers, cross } = aScreen({ wrapped: true })
+      const words = screen.getByText('Spisak članova.')
+
+      /* The wrapper covers the whole page, the cross and the place where the sheet puts its buttons included. */
+      boxes.set(words.parentElement ?? words, new DOMRect(0, 0, 1280, 900))
+      boxes.set(words, new DOMRect(10, 20, 200, 24))
+      now = 1000
+      fireEvent.pointerDown(words)
+      /* Opened from the keyboard, which leaves no box of its own. */
+      fireEvent.click(cross)
+
+      /* At once, with the mouse, on a button far from the words: nothing of the second press from where the sheet
+         was opened, which was nowhere. */
+      now = 1001
+      press(screen.getByRole('dialog'), 'Obriši', { clientX: 340, clientY: 622 })
+
+      expect(answers.yes).toHaveBeenCalledTimes(1)
+
+      /* And the words still are the place a second press is refused from. */
+      press(screen.getByRole('dialog'), 'Obriši', { clientX: 50, clientY: 30 })
+
+      expect(answers.yes).toHaveBeenCalledTimes(1)
     })
 
     it('knows no place where the last press named no element or landed on one that draws no box', () => {

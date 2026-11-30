@@ -109,8 +109,13 @@ const SECOND_PRESS_WITHIN = 500
  */
 const A_FINGERS_SLOP = 16
 
-/** What a press was meant for: the control it landed on, or the element itself where it landed on none. */
-const PRESSED = `${TAKES_THE_FOCUS}, label, [role="button"]`
+/**
+ * What a press was meant for: the control it landed on, or the element itself where it landed on none. The shape of
+ * `ActionButton`'s `PRESSABLE`, and for the same reason: a `tabindex="-1"` takes the focus from a script and not from
+ * a hand, and the `main` of the shell carries one, so a press on the words of any page would otherwise be the box of the
+ * whole page, and every press above it a second press from where the sheet was opened.
+ */
+const PRESSED = 'a[href], button, input, select, textarea, summary, label, [role="button"], [tabindex]:not([tabindex="-1"])'
 
 /**
  * THE BOX OF WHAT THE LAST PRESS OF A POINTER LANDED ON, read when it lands, or nothing.
