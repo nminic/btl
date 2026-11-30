@@ -293,8 +293,11 @@
     white-space: nowrap;
   }
 
+  /* The cell of the symbols is the one cell that holds sentences (the server's word under a refused symbol, the sheets of
+     the questions), which are cut at their spaces: only the symbols themselves keep to one line (`.members-actions`). */
   .table.table--compact.members-table td.members-table__options {
     text-align: end;
+    white-space: normal;
   }
 
   .members-row__name {

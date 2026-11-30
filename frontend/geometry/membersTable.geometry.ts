@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, type Page } from '@playwright/test'
-import { label, test } from './support/harness.ts'
+import { answer, label, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 
 /**
@@ -391,5 +391,72 @@ for (const [at, most] of [
     const seen = await readTheTable(page)
 
     expect(seen.median, JSON.stringify({ median: seen.median })).toBeLessThanOrEqual(most)
+  })
+}
+
+/* WHAT THE CELL OF THE SYMBOLS HOLDS IS CUT AT ITS SPACES (review of PR 861, round 2, high): the rule that keeps every
+   cell of the row to one line (`AdminMembers.css`, from 62.5em) was written on that cell too, and the server's word
+   under a refused symbol and the sheets of the questions stand inside it, so on 1000 and 1280 they drew on one line
+   (179px of box, 345px of words) and pushed the table's box 145px sideways. Asked here by the refusal of a deletion
+   (`DELETE` answered 409, the member's account administering the portal), and by the sheet itself. */
+const REFUSAL = 'Nalog ovog člana administrira portal, pa se član ne može obrisati odavde.'
+const SAID = 'Ovaj nalog je administrator portala i ne briše se odavde.'
+
+for (const width of [1000, 1280]) {
+  const at: At = { width, text: 100 }
+
+  test(`a refused deletion is said in more than one line and moves nothing sideways, at ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, '/sr/administracija/clanovi', 'table.members-table tbody tr', SAMPLE)
+
+    await page.route('**/api/**', (route) =>
+      route.request().method() === 'GET'
+        ? route.fallback()
+        : route.fulfill({ status: 409, json: { reason: REFUSAL } }),
+    )
+    await page.getByRole('combobox').first().selectOption('all')
+    await page.waitForLoadState('networkidle')
+
+    const cross = page.getByRole('button', { name: /^Obriši: / }).nth(2)
+
+    await cross.scrollIntoViewIfNeeded()
+    await cross.click()
+
+    const sheet = page.getByRole('dialog', { name: 'Obriši člana?' })
+
+    await sheet.waitFor({ state: 'visible' })
+
+    /* The sheet standing in the cell, read while it is open: its words are cut at spaces like any sentence. */
+    const sheetSpaces = await sheet.evaluate((one) => ({
+      own: getComputedStyle(one).whiteSpace,
+      words: [...one.querySelectorAll('p, h1, h2, h3, span')].map((word) => getComputedStyle(word).whiteSpace),
+    }))
+
+    expect(sheetSpaces.own).toBe('normal')
+    expect(sheetSpaces.words.filter((one) => one !== 'normal')).toEqual([])
+
+    await answer(sheet.getByRole('button', { name: 'Obriši' }))
+
+    const said = page.getByText(SAID)
+
+    await expect(said, 'the refusal is not said on the screen').toBeVisible({ timeout: 15_000 })
+
+    const seen = await said.evaluate((one) => {
+      const box = one.closest('.table-scroll')
+      const root = document.documentElement
+      const lineHeight = Number.parseFloat(getComputedStyle(one).lineHeight)
+
+      return {
+        whiteSpace: getComputedStyle(one).whiteSpace,
+        lines: Math.round(one.getBoundingClientRect().height / (Number.isNaN(lineHeight) ? 16 : lineHeight)),
+        boxInside: box?.scrollWidth ?? -1,
+        boxOutside: box?.clientWidth ?? -1,
+        pageSideways: Math.max(0, root.scrollWidth - root.clientWidth),
+      }
+    })
+
+    expect(seen.whiteSpace).toBe('normal')
+    expect(seen.lines, 'the sentence stands on one line').toBeGreaterThan(1)
+    expect(seen.boxInside, `the table's box scrolls: ${String(seen.boxInside)} inside ${String(seen.boxOutside)}`).toBeLessThanOrEqual(seen.boxOutside)
+    expect(seen.pageSideways).toBe(0)
   })
 }
