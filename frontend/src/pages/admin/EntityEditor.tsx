@@ -599,20 +599,32 @@ export function EntityBar({
   /** What narrows the list, where the list has anything to narrow it by. */
   children?: ReactNode
 }) {
-  const { t } = useI18n()
-
   return (
     <div className="entity-bar">
       <div className="entity-bar__filters">{children}</div>
-      <button
-        type="button"
-        id={NEW_RECORD_ID}
-        className="button button--secondary entity-bar__new"
-        onClick={onNew}
-      >
-        {t(`admin.form.new.${entity.id}`)}
-      </button>
+      <NewRecord entity={entity} onNew={onNew} />
     </div>
+  )
+}
+
+/**
+ * THE BUTTON THAT STARTS A RECORD, on its own, for a screen that draws its bar through `components/TableBar`
+ * (owner, 28.11.2026, the approved drafts of administration: „Novi događaj" at the end of the row of the
+ * search). The same button `EntityBar` draws, with the same identity, so the focus still lands on it when a
+ * row is deleted (`RowActions`), and the same name, which carries the thing being created.
+ */
+export function NewRecord({ entity, onNew }: { entity: EntityDef; onNew: () => void }) {
+  const { t } = useI18n()
+
+  return (
+    <button
+      type="button"
+      id={NEW_RECORD_ID}
+      className="button button--secondary entity-bar__new"
+      onClick={onNew}
+    >
+      {t(`admin.form.new.${entity.id}`)}
+    </button>
   )
 }
 

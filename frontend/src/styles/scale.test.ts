@@ -232,6 +232,14 @@ const IN_PIXELS = new Map([
     'shrinks the circle so the name in the frozen column keeps its letters',
   ],
   [
+    'pages/admin/AdminEvents.css 1000',
+    /* The list of events in administration is one row of 40px from 1000px and a row of two lines below it (owner,
+       28.11.2026, the approved draft `05-dogadjaji`), and below it the day, the town, the races and the kind fold
+       under the name. The width the closed list already has, and in pixels for the reason the members' column gives
+       below: in em it would fold a 1280 screen at 200% text. */
+    'draws the list of events as a table, which below it folds the day, the town, the races and the kind under the name (29.11.2026)',
+  ],
+  [
     'pages/admin/AdminMembers.css 1000',
     /* The column „Mesto" of the moderation of the members is drawn from 1000px and folds under the name
        below it (the coordinator's answer of 22.10.2026, P2, from P24; the five columns of the owner's
