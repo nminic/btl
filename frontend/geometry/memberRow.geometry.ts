@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, type Page } from '@playwright/test'
-import { label, test } from './support/harness.ts'
+import { answer, label, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 
 /**
@@ -207,11 +207,16 @@ for (const at of WIDTHS) {
     expect(asked.sideways).toBe(0)
     expect(asked.inside, 'both buttons of the sheet are inside the window').toBe(true)
 
-    await sheet.getByRole('button', { name: 'Obriši' }).click()
+    /* AN ANSWER, SO MORE THAN HALF A SECOND AFTER THE OPENING (`answer`, `support/harness.ts`): pressed at once, this
+       „Obriši" fell 1px inside a finger's slop of the cross that opened the sheet, in Chrome on Linux at 200% text,
+       and the sheet rightly took it for the opening hand pressing again (CI of PR 861, 30.11.2026). */
+    await answer(sheet.getByRole('button', { name: 'Obriši' }))
 
     const said = page.getByText('Član je obrisan.')
 
-    await said.waitFor({ state: 'visible' })
+    /* Half the clock of the case, so a press the sheet did not take fails here, by name, and not on the clock of the
+       case (`btl/CLAUDE.md`, section 25). */
+    await expect(said, 'the press on the sheet\'s „Obriši" deleted nothing').toBeVisible({ timeout: 15_000 })
 
     const drawn = await said.evaluate((one) => {
       const box = one.getBoundingClientRect()
@@ -278,7 +283,8 @@ for (const at of WIDTHS) {
     expect(asked.inside, 'both buttons of the sheet are inside the window').toBe(true)
     expect(writes, 'the press that opened the sheet wrote something').toHaveLength(0)
 
-    await sheet.getByRole('button', { name: 'Ne' }).click()
+    /* An answer as well, so pressed as one (`answer`, `support/harness.ts`). */
+    await answer(sheet.getByRole('button', { name: 'Ne' }))
     await expect(page.getByRole('dialog')).toHaveCount(0)
 
     /* WHAT „NE” SENDS IS NOT ASKED HERE (review of PR 805, low 2): an empty list read the instant the sheet is gone

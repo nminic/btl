@@ -5,7 +5,7 @@ import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { whoDraws } from '../src/test/whoDraws.ts'
 import { whoIAm } from '../src/test/theAnswer.ts'
-import { label, notMeasured, test } from './support/harness.ts'
+import { label, LATER_THAN_THE_SECOND_PRESS, notMeasured, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 
 /**
@@ -279,8 +279,8 @@ const SCREENS: At[] = [
   { width: 1280, text: 100 },
 ]
 
-/** More than the half second the sheet gives a second press (`SECOND_PRESS_WITHIN`, `components/Prompt.tsx`). */
-const LATER = 650
+/** More than the half second the sheet gives a second press: one number for every guard (`support/harness.ts`). */
+const LATER = LATER_THAN_THE_SECOND_PRESS
 
 test('every file that draws the sheet of a question has a row here', () => {
   const found = whoDraws('components/Prompt.tsx', 'Prompt')

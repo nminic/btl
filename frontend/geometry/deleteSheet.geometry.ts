@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { SLACK, label, test } from './support/harness.ts'
+import { SLACK, answer, label, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 
 /**
@@ -368,7 +368,8 @@ for (const screen of SCREENS) {
           route.request().method() === 'DELETE' ? route.fulfill({ status: 204 }) : route.fallback(),
         )
         await (await crossOf(page, screen)).click()
-        await page.getByRole('dialog', { name: screen.asks }).getByRole('button', { name: 'Obriši', exact: true }).click()
+        /* An answer, so pressed as one: more than half a second after the sheet opened (`answer`, `support/harness.ts`). */
+        await answer(page.getByRole('dialog', { name: screen.asks }).getByRole('button', { name: 'Obriši', exact: true }))
 
         const said = page.getByText(screen.gone ?? '', { exact: true })
 
