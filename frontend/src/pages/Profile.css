@@ -786,6 +786,45 @@
   font-weight: 700;
 }
 
+/* The heading of the planned races is the button that opens them (owner, 30.11.2026: folded until opened). The
+   button wears the heading's own look, so the block reads as every other block of the profile, and it is as
+   high as a finger needs (WCAG 2.2 SC 2.5.8). The chevron is drawn from two borders, not a glyph, so no
+   font decides it, and it turns a quarter when the block opens; the turn is not animated for a reader who
+   asked for no motion. The state is in `aria-expanded` and the chevron only shows it. */
+.profile__planned-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-block-size: 2.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.profile__planned-chevron {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-inline-end: 2px solid currentcolor;
+  border-block-end: 2px solid currentcolor;
+  transform: rotate(-45deg);
+}
+
+.profile__planned-toggle[aria-expanded='true'] .profile__planned-chevron {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .profile__planned-chevron {
+    transition: transform 0.15s;
+  }
+}
+
 /* The results table keeps the same columns whatever is filtered out of it.
  *
  * Owner, 12.08.2026: „Kad se na strani takmičara klikće po filterima za dužinu
