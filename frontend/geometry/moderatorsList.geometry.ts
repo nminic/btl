@@ -274,6 +274,113 @@ for (const at of [
   })
 }
 
+/* THE WHOLE ADDRESS IN THE OPEN ROW (PDL, 30.11.2026, „na telefonu otvoren red moderatora nosi celu adresu iznad kućica
+   prava"): over his boxes, every letter of it drawn, not cut with three dots, inside the row, and the row and the page
+   not moved by it. An address of one very long word, so a width at which it does not fit on one line is asked too: it
+   then breaks where it must (an address is not a name, PDL, 20.10.2026) and is still all there. */
+const ADDRESS = 'konstantin.hadziantonovic.hadziantonovic@primer-hadziantonovic.rs'
+
+for (const at of [
+  { width: 360, text: 100, height: 740 },
+  { width: 360, text: 200, height: 740 },
+  { width: 768, text: 100, height: 1024 },
+  { width: 768, text: 200, height: 1024 },
+  { width: 999, text: 100, height: 800 },
+] as const) {
+  test(`an open row carries the whole address over the boxes, not cut, at ${label(at)}`, async ({ open }, info) => {
+    const { page, probe } = await open(at, PATH, ROWS, {
+      ...ME,
+      '/api/moderators': [
+        ...SAMPLE_OF<Record<string, unknown>[]>('moderators'),
+        { id: 90, firstName: 'Konstantin', lastName: 'Hadžiantonović', email: ADDRESS, rights: [] },
+      ],
+    })
+
+    /* Closed: the address is the line's, cut at its end, and there is no paragraph of it. */
+    const closed = await page.evaluate(
+      () => ({
+        paragraphs: document.querySelectorAll('.moderators__address').length,
+        cut: (() => {
+          const line = [...document.querySelectorAll<HTMLElement>('.moderators__line')].find((one) =>
+            (one.textContent ?? '').includes('hadziantonovic'),
+          )
+
+          return line !== undefined && getComputedStyle(line).textOverflow === 'ellipsis' && line.scrollWidth > line.clientWidth
+        })(),
+      }),
+    )
+
+    expect(closed.paragraphs).toBe(0)
+
+    await page.getByRole('button', { name: 'Prikaži: Konstantin Hadžiantonović' }).click()
+    await page.getByRole('button', { name: 'Sakrij: Konstantin Hadžiantonović' }).waitFor()
+
+    const seen = await page.evaluate((address) => {
+      const row = document.querySelector<HTMLElement>('.moderators__row--open')
+      const shown = row?.querySelector<HTMLElement>('.moderators__address') ?? null
+      const first = row?.querySelector('input[type="checkbox"]') ?? null
+
+      if (row === null || shown === null || first === null) {
+        throw new Error('the open row carries no address and boxes')
+      }
+
+      const frame = row.getBoundingClientRect()
+      const words = document.createRange()
+
+      words.selectNodeContents(shown)
+
+      const lines = [...words.getClientRects()]
+      const page = document.documentElement
+
+      return {
+        text: shown.textContent,
+        same: shown.textContent === address,
+        cutWithDots: getComputedStyle(shown).textOverflow === 'ellipsis',
+        hidden: shown.scrollWidth > shown.clientWidth,
+        outside: lines.filter((one) => one.left < frame.left - 0.5 || one.right > frame.right + 0.5).length,
+        lines: new Set(lines.map((one) => Math.round(one.top))).size,
+        over: shown.getBoundingClientRect().bottom <= first.getBoundingClientRect().top + 0.5,
+        sideways: Math.max(0, page.scrollWidth - page.clientWidth),
+        line: [...row.querySelectorAll('.moderators__line')].map((one) => one.textContent ?? '').join(''),
+      }
+    }, ADDRESS)
+
+    info.annotations.push({
+      type: 'measured',
+      description: `${label(at)}: address on ${String(seen.lines)} line(s), over the boxes ${String(seen.over)}`,
+    })
+
+    expect(probe.sideways).toBe(0)
+    expect(seen.sideways).toBe(0)
+    expect(seen.same, seen.text ?? '').toBe(true)
+    expect(seen.cutWithDots, 'the address is cut with three dots').toBe(false)
+    expect(seen.hidden, 'a part of the address is clipped').toBe(false)
+    expect(seen.outside, 'a line of the address outside the row').toBe(0)
+    expect(seen.over, 'the address over the first box').toBe(true)
+    expect(seen.line, 'the cut address is not said again in the line').not.toContain('@')
+
+    if (at.text === 200) {
+      expect(seen.lines, 'at 200% on a telephone one long word cannot stand on one line').toBeGreaterThan(1)
+    }
+
+    /* From 1000px nothing changes (PDL, 30.11.2026): the same open row, the page widened to 1000px, draws no address
+       of its own and no box of his, since the address column and the matrix carry them. */
+    if (at.width === 999) {
+      await page.setViewportSize({ width: 1000, height: at.height })
+      await page.waitForFunction(() => document.querySelector('.moderators__address')?.getClientRects().length === 0)
+
+      const wide = await page.evaluate(() => ({
+        address: [...document.querySelectorAll('.moderators__address')].filter((one) => one.getClientRects().length > 0).length,
+        boxes: [...document.querySelectorAll('.moderators__row--open input[type="checkbox"]')].filter(
+          (one) => one.getClientRects().length > 0,
+        ).length,
+      }))
+
+      expect(wide).toEqual({ address: 0, boxes: 0 })
+    }
+  })
+}
+
 /* A NAME OF ONE LONG WORD, at a width where the buttons fit beside eleven rem of words and not beside the word (the case of the
    queue of results, `resultsQueue.geometry.ts`): the words of a row are never narrower than their longest word, so
    the buttons go under the name rather than the name running under them. */
