@@ -116,8 +116,9 @@ describe('the planned races on a profile', () => {
     renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
 
     /* Folded: the number is there, in the name of the button and in what is drawn, as „Trke 180" has it. */
-    const toggle = await screen.findByRole('button', { name: 'Planirane trke 10' })
+    const toggle = await screen.findByRole('button', { name: ANY_HEADING })
 
+    expect(toggle).toHaveAccessibleName('Planirane trke 10')
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(within(toggle).getByText('10')).toBeVisible()
 

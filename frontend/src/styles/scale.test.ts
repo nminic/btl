@@ -143,6 +143,10 @@ const ALLOWED = new Map([
   ['app/Shell.css | right | -0.35rem', 'the same, sideways'],
   ['pages/Profile.css | right | 0.85rem', 'a mark set in from the corner of a card'],
   [
+    'pages/Profile.css | inset-block | calc((100% - 2.75rem) / 2)',
+    'the reach of the heading button of the planned races: a box 2.75rem high laid over words that are lower than that, centred on them, so it is the height of a finger and not a step of the scale, and it takes no room',
+  ],
+  [
     'components/ColumnChart.css | inset-inline | -0.5rem',
     'the name over a bar reaches past it on both sides, because a name is wider than a bar',
   ],
