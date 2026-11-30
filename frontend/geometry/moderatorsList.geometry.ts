@@ -367,7 +367,8 @@ for (const at of [
        of its own and no box of his, since the address column and the matrix carry them. */
     if (at.width === 999) {
       await page.setViewportSize({ width: 1000, height: at.height })
-      await page.waitForFunction(() => document.querySelector('.moderators__address')?.getClientRects().length === 0)
+      /* Two frames, so the width has been laid out; a wait on the outcome would end on the clock and read as nothing measured. */
+      await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 
       const wide = await page.evaluate(() => ({
         address: [...document.querySelectorAll('.moderators__address')].filter((one) => one.getClientRects().length > 0).length,
