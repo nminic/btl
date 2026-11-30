@@ -417,6 +417,21 @@ describe('the question sheet', () => {
       expect(again.answers.yes).toHaveBeenCalledTimes(1)
     })
 
+    it('sees the press that opened it even where a handler of the page stopped that press', () => {
+      const { answers, cross } = aScreen()
+
+      /* A handler under the cross that stops the press before it reaches the document, as a screen that keeps a
+         press to itself does. */
+      cross.parentElement?.addEventListener('pointerdown', (pressed) => pressed.stopPropagation())
+
+      const sheet = open(cross)
+
+      now = 1001
+      press(sheet, 'Obriši', ON_IT)
+
+      expect(answers.yes).not.toHaveBeenCalled()
+    })
+
     it('still answers the keyboard at once, whose click carries no point of its own', () => {
       const { answers, cross } = aScreen()
       const sheet = open(cross)
