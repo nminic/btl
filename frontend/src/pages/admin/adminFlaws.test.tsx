@@ -51,10 +51,16 @@ describe('the names of the moderators', () => {
 
     expect(breaking.length, 'a rule that lets the address break, which is the one cell that must').toBeGreaterThan(0)
 
+    /* The address stands in two places, each with a rule that names it: its column from 1000px, and the line over the
+       boxes of an open row below it (PDL, 30.11.2026). Both are drawn by some rule, and no rule breaks anything else. */
+    const subjects = breaking.flatMap((rule) => subjectsOf(rule.selectorText))
+
+    expect([...new Set(subjects)].sort()).toEqual(['.moderators__address', '.moderators__email'])
+
     for (const rule of breaking) {
-      expect(subjectsOf(rule.selectorText), `${rule.selectorText} breaks more than the address`).toEqual([
-        '.moderators__email',
-      ])
+      for (const one of subjectsOf(rule.selectorText)) {
+        expect(['.moderators__email', '.moderators__address'], `${rule.selectorText} breaks more than the address`).toContain(one)
+      }
     }
   })
 
