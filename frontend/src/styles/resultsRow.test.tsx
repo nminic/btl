@@ -143,7 +143,7 @@ describe('the sheet of the event page', () => {
        `Profile.css`, scoped by `.table--results`, and no other sheet of the portal was touched. */
     for (const rule of unconditionalRules(PROFILE, 'Profile.css')) {
       if (rule.style.getPropertyValue('text-align') === 'right' && /nth-child\((n \+ )?3\)/.test(rule.selectorText)) {
-        expect(rule.selectorText, 'a right-aligned third column outside the table of results').toMatch(/\.table--results/)
+        expect(rule.selectorText, 'a right-aligned third column outside the table of results').toMatch(/\.table--results|\.profile__results \.table/)
       }
     }
   })

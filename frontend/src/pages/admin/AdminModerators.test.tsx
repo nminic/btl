@@ -203,7 +203,7 @@ describe('the moderators screen', () => {
     const listed = within(await screen.findByRole('table', { name: 'Moderatori' }))
 
     expect(listed.getByText('Zorana')).toBeVisible()
-    expect(listed.getByText('Vukić')).toBeVisible()
+    expect(listed.getByRole('cell', { name: 'Vukić' })).toBeVisible()
     /* Read off the list, untouched - nothing on the form this save just submitted
        could have moved it. */
     expect(listed.getByText('zoran.vukovic@primer.rs')).toBeVisible()

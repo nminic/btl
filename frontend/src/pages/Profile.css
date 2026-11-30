@@ -786,6 +786,97 @@
   font-weight: 700;
 }
 
+/* The heading of the planned races is the button that opens them (owner, 30.11.2026: folded until opened). The
+   button wears the heading's own look, so the block reads as every other block of the profile, and it is as
+   high as a finger needs (WCAG 2.2 SC 2.5.8). The chevron is drawn from two borders, not a glyph, so no
+   font decides it, and it turns a quarter when the block opens; the turn is not animated for a reader who
+   asked for no motion. The state is in `aria-expanded` and the chevron only shows it. */
+.profile__planned-toggle {
+  position: relative;
+  display: flex;
+  inline-size: fit-content;
+  align-items: center;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+/* THE FINGER'S HEIGHT IS NOT THE BUTTON'S (owner, 30.11.2026, „Uz naslov „Planirane trke” stoji broj", on the
+   distances between the blocks of the profile). The button used to be 2.75rem high, which made its heading
+   twice the height of every other heading and put the words 12px lower than the words of „Trke"; the distances
+   could not be equal while the heading was taller than its words. The button is the height of its words now, and
+   the area that answers a press is a box laid over it, 2.75rem high and centred on it (WCAG 2.2 SC 2.5.8): it
+   takes no room, so it moves nothing. */
+.profile__planned-toggle::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block: calc((100% - 2.75rem) / 2);
+}
+
+.profile__planned-chevron {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-inline-end: 2px solid currentcolor;
+  border-block-end: 2px solid currentcolor;
+  transform: rotate(-45deg);
+}
+
+.profile__planned-toggle[aria-expanded='true'] .profile__planned-chevron {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .profile__planned-chevron {
+    transition: transform 0.15s;
+  }
+}
+
+/* THE SAME DISTANCE BETWEEN THE BLOCKS OF A PROFILE (owner, 30.11.2026, PDL „Uz naslov „Planirane trke” stoji
+   broj": „Rastojanje vertikalno između boksa za Svojim rečima i Planiranih trka treba da bude isto kao od
+   dugmića Rezultati / Priznanja do Svojim rečima, a da toliko bude i od Planirane trke do Trke").
+
+   The distance he points at is the one from the foot of the parts to the box of the words: the gap of the page
+   (`gap` of `.profile--competitor`, 20px) and the 2.27px by which the parts stand above the foot of their row,
+   because the season beside them is taller and the row centres both. That is the distance the other two take,
+   from the foot of the block above to the top of the heading below: the heading no longer brings a margin of
+   its own above it (it was 24px, so the words of „Planirane trke" and of „Trke" stood 44px from what is
+   above), the block brings the 2.27px, and the gap of the page brings the rest. The distance under a heading
+   is the panel's, not the heading's: a folded block has no panel, so it ends where its heading ends, and the
+   distance to the heading of the results is the same one as under an open table.
+
+   `--profile-belt-drop` is measured (`geometry/profileSections.geometry.ts` asks Chrome for all three
+   distances at 360, 768 and 1280 and fails when they differ), and is in `rem` because what makes the season
+   taller than the parts is the size of their words. */
+.profile--competitor {
+  --profile-belt-drop: 0.14rem;
+}
+
+.profile--competitor > .profile__planned,
+.profile--competitor > .profile__results {
+  margin-block-start: var(--profile-belt-drop);
+}
+
+.profile--competitor > .profile__planned > .profile__section,
+.profile--competitor > .profile__results > .profile__section {
+  margin-block-start: 0;
+}
+
+.profile--competitor > .profile__planned > .profile__section {
+  margin-block-end: 0;
+}
+
+.profile--competitor > .profile__planned > :not(.profile__section) {
+  margin-block-start: var(--space-8);
+}
+
 /* The results table keeps the same columns whatever is filtered out of it.
  *
  * Owner, 12.08.2026: „Kad se na strani takmičara klikće po filterima za dužinu
@@ -830,18 +921,18 @@
      the table is wider than the page and scrolls inside its own box, which is
      what it did before the columns were pinned and what `.table-scroll` is for.
 
-     6,75 + 6,25 + 4 + 4 + 5,25 + 4,25 = 30,5, and eight for the event. */
-  min-inline-size: 38.5rem;
+     6,75 + 5,625 + 4,75 + 4,75 + 4,75 + 4,25 = 30,875, and eight for the event. */
+  min-inline-size: 39rem;
 }
 
-/* The heads break at their spaces. They are „Dužina (km)", „Uspon (m)" and „Spust (m)" since
-   16.10.2026 (owner: „SAMO TREBA PREIMENOVATI POSTOJEĆE D + i - na profilu"), and the shared
-   head does not break (`white-space: nowrap`, styles/table.css) while these columns are pinned:
-   „USPON (M)" is wider than the 48px a pinned 4rem column leaves it, and ran under the column
-   beside it. Broken at the space, the unit goes under the name and each half fits. The pinned
-   widths are the widest VALUE the league can hold and are not touched. */
+/* The heads do not break where the five columns of figures are drawn (from 700px), as the shared head does not
+   (`white-space: nowrap`, styles/table.css). They are „Dužina (km)", „Uspon (m)" and „Spust (m)" since 16.10.2026
+   (owner: „SAMO TREBA PREIMENOVATI POSTOJEĆE D + i - na profilu"); until 29.11.2026 they broke at their spaces
+   because „USPON (M)" was wider than the 48px of a pinned 4rem column, and the owner saw it in two lines. The floors
+   below are wide enough for the heads in one line, and a telephone, which draws three columns, breaks them again
+   (the query at the end). */
 .profile__results .table th {
-  white-space: normal;
+  white-space: nowrap;
 }
 
 .profile__results .table th:nth-child(1),
@@ -851,24 +942,60 @@
 
 .profile__results .table th:nth-child(3),
 .profile__results .table td:nth-child(3) {
-  inline-size: 6.25rem;
+  inline-size: 5.625rem;
 }
 
 .profile__results .table th:nth-child(4),
 .profile__results .table td:nth-child(4),
 .profile__results .table th:nth-child(5),
 .profile__results .table td:nth-child(5) {
-  inline-size: 4rem;
+  inline-size: 4.75rem;
 }
 
 .profile__results .table th:nth-child(6),
 .profile__results .table td:nth-child(6) {
-  inline-size: 5.25rem;
+  inline-size: 4.75rem;
 }
 
 .profile__results .table th:nth-child(7),
 .profile__results .table td:nth-child(7) {
   inline-size: 4.25rem;
+}
+
+/* **THE HEADS OF THE FIGURES ARE ONE LINE, AND THE FIGURES ARE ONE WIDTH** (owner, 29.11.2026, from the screenshot
+   of a profile on a wide screen: „Pogledaj koliko je bezrazložno široka kolona za naziv trke, a zaglavlje za uspon
+   i spust se prelomilo u dva reda. Možeš li to lepo rešiti?"). Where the five columns of figures are drawn (from
+   700px; a telephone says its own below) the head does not break, so the floors below are what the heads need
+   with 4px at each side (`--space-4`, as in the table of results of an event): „Dužina (km)" 79px of letters
+   (and 89,5px for a dot and 1.000,00 in bold), „Uspon (m)" 66, „Spust (m)" 61. The race keeps what is left, which
+   at 700px is 174px against the 166 that
+   „Samoprevazilaženja" and „Weihnachtsmarathon" (150px each in the link) need: a name is not broken inside a
+   word (PDL 20.10.2026). [My reasoning, not the owner's: between 700 and 780px the five floors differ by up to
+   22px, because five equal columns of 90px leave the race 110px there.]
+
+   From 780px the five figures are one width, 12,5% of the table each (5,625rem, which a thousand kilometres in bold with its dot needs, at the narrowest),
+   and the race takes what is left; the date keeps its pinned 6,75rem. */
+.profile__results .table th:nth-child(n + 3),
+.profile__results .table td:nth-child(n + 3) {
+  padding-inline: var(--space-4);
+  /* The length reads from the right with the other four (owner, 20.10.2026: „Dužina (km)" is right-aligned like
+     the other columns of figures). `styles/table.css` aligns the first three columns to the left, at (0,2,1);
+     this is (0,3,1). */
+  text-align: right;
+}
+
+@media (min-width: 48.75em) {
+  /* A share and nothing but a share: a fixed table does not read `max(5.5rem, 11%)` as a share (measured in
+     Chrome 154: it made the race and the five figures six equal columns of 160px), and a share has no floor
+     in rem, so the floor is the table's: 12,5% of 45rem is 5,625rem, at any size of text. */
+  .profile__results .table {
+    min-inline-size: 45rem;
+  }
+
+  .profile__results .table th:nth-child(n + 3),
+  .profile__results .table td:nth-child(n + 3) {
+    inline-size: 12.5%;
+  }
 }
 
 /* **THE FIGURES OF THE TABLE OF RESULTS ARE ONE WIDTH, AND THE TWO COLUMNS OF WORDS TAKE WHAT IS LEFT**
@@ -984,9 +1111,21 @@
     display: none;
   }
 
+  /* The heads of a telephone break at their spaces and the cells keep 8px, as before 29.11.2026. */
+  .profile__results .table th {
+    white-space: normal;
+  }
+
+  .profile__results .table th:nth-child(n + 3),
+  .profile__results .table td:nth-child(n + 3) {
+    padding-inline: var(--space-8);
+  }
+
   .profile__results .table th:nth-child(3),
   .profile__results .table td:nth-child(3) {
     inline-size: 5.25rem;
+    /* Left, as before 29.11.2026: the right alignment of the length is the wide layout's. */
+    text-align: left;
   }
 
   /* And its own floor, over the three columns a telephone keeps: 6,75 + 5,25 +

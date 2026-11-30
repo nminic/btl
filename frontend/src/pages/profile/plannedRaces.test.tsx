@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { clearResourceCache } from '../../data/client'
-import type { Attending } from '../../data/types'
+import type { Attending, Race } from '../../data/types'
 import { must } from '../../test/at'
 import { hisPageAsServed } from '../../test/hisPage'
 import { renderAt } from '../../test/render'
@@ -27,7 +27,14 @@ const HIS = '/sr/takmicar/000001'
 /** Somebody signed in who is not the member whose profile it is, and who plans nothing in the file. */
 const ME = '000007'
 
+/** The table of the planned races, which is named by the words alone. */
 const PLANNED = 'Planirane trke'
+
+/** The heading and its button, which say the number of the planned races after the words, as „Trke 283" does. */
+const HEADED = /^Planirane trke \d+$/
+
+/** Whatever the heading of the planned races says, with a number or without: for a block that is not there. */
+const ANY_HEADING = /^Planirane trke/
 
 /** The rows of the table of the planned races, as the words of each row. */
 function plannedRows(): string[] {
@@ -35,6 +42,17 @@ function plannedRows(): string[] {
     .getAllByRole('row')
     .slice(1)
     .map((one) => one.textContent ?? '')
+}
+
+/** Opens the folded block (it stands folded, owner 30.11.2026) and answers its table. */
+async function opened(timeout?: number): Promise<HTMLElement> {
+  const toggle = await screen.findByRole('button', { name: HEADED }, timeout === undefined ? undefined : { timeout })
+
+  if (toggle.getAttribute('aria-expanded') === 'false') {
+    await setupUser().click(toggle)
+  }
+
+  return screen.findByRole('table', { name: PLANNED })
 }
 
 let attendance: { asked: Asked[]; stop: () => void } | null = null
@@ -66,14 +84,125 @@ afterEach(() => {
 })
 
 describe('the planned races on a profile', () => {
+  it('stand FOLDED until the heading is pressed, and the heading is the button that says whether they are open', async () => {
+    served()
+    const user = setupUser()
+
+    renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
+
+    const toggle = await screen.findByRole('button', { name: HEADED })
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('heading', { level: 2, name: HEADED })).toContainElement(toggle)
+    expect(screen.queryByRole('table', { name: PLANNED })).toBeNull()
+
+    await user.click(toggle)
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+
+    const table = screen.getByRole('table', { name: PLANNED })
+
+    expect(table).toBeVisible()
+    expect(toggle.getAttribute('aria-controls')).toBe(must(table.closest('[id]'), 'the panel').id)
+
+    await user.click(toggle)
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('table', { name: PLANNED })).toBeNull()
+  })
+
+  it('says how many races are planned beside the heading, folded and open, and counts the planned ones and nothing else', async () => {
+    served()
+    renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
+
+    /* Folded: the number is there, in the name of the button and in what is drawn, as „Trke 180" has it. */
+    const toggle = await screen.findByRole('button', { name: ANY_HEADING })
+
+    expect(toggle).toHaveAccessibleName('Planirane trke 10')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(within(toggle).getByText('10')).toBeVisible()
+
+    /* Not the number of his results, which stands beside the other heading and is another number. */
+    const results = screen.getByRole('heading', { level: 2, name: /^Trke \d+$/ })
+    const ran = Number(within(results).getByText(/^\d+$/).textContent)
+
+    expect(ran).toBeGreaterThan(10)
+
+    await setupUser().click(toggle)
+
+    expect(toggle).toHaveAccessibleName('Planirane trke 10')
+    expect(plannedRows()).toHaveLength(10)
+  })
+
+  it('opens and closes from the keyboard', async () => {
+    served()
+    const user = setupUser()
+
+    renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
+
+    const toggle = await screen.findByRole('button', { name: HEADED })
+
+    toggle.focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('table', { name: PLANNED })).toBeVisible()
+    await user.keyboard(' ')
+    expect(screen.queryByRole('table', { name: PLANNED })).toBeNull()
+  })
+
+  it('says a failed read at once, not folded away', async () => {
+    attendance = serverThat((path) => (path === '/api/attendance' ? new Response('', { status: 500 }) : null))
+    renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
+
+    await waitFor(() => expect(screen.getByText('Planirane trke se ne mogu učitati.')).toBeVisible(), { timeout: 2500 })
+    expect(screen.queryByRole('button', { name: ANY_HEADING })).toBeNull()
+  })
+
+  it('names a race of a time by its dot alone, with no hours, as a free race stands, while a race of a length keeps its length', async () => {
+    served()
+    const races: Race[] = JSON.parse(readFileSync(join(process.cwd(), 'src', 'test', 'mock', 'races.json'), 'utf-8'))
+    const changed = serverThat((path) =>
+      path === '/api/races'
+        ? new Response(
+            JSON.stringify(
+              races.map((one) =>
+                one.id === 957
+                  ? { ...one, kind: 'time', limitSeconds: 3600, distanceKm: 0 }
+                  : one.id === 51
+                    ? { ...one, kind: 'free', limitSeconds: 0, distanceKm: 0 }
+                    : one,
+              ),
+            ),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          )
+        : null,
+    )
+
+    try {
+      renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
+
+      await opened()
+
+      const rows = plannedRows()
+      const time = must(rows.find((one) => one.startsWith('30. 1. 2027.')), 'the race of a time')
+      const free = must(rows.find((one) => one.startsWith('27. 2. 2027.') && one.includes('Avala')), 'the free race')
+      const length = must(rows.find((one) => one.startsWith('3. 4. 2027.')), 'a race of a length')
+
+      expect(time).toBe('30. 1. 2027.Podgorička desetkaKraća trka: 157157Planirano')
+      expect(free).toBe("27. 2. 2027.Avala Trail 2023Kraća trka: 310310Planirano")
+      expect(length).toBe('3. 4. 2027.Beogradski maratonKraća trka: 2,47 km1116Planirano')
+    } finally {
+      changed.stop()
+    }
+  })
+
   it('stand in a table of their own under a heading, nearest first, each saying „Planirano" where the points stand', async () => {
     served()
     renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
 
-    const table = await screen.findByRole('table', { name: PLANNED })
+    const table = await opened()
     const planned = plannedRows()
 
-    expect(screen.getByRole('heading', { level: 2, name: PLANNED })).toBeVisible()
+    expect(screen.getByRole('heading', { level: 2, name: HEADED })).toBeVisible()
     expect(planned).toHaveLength(10)
     expect(planned.every((one) => one.endsWith('Planirano'))).toBe(true)
     /* Nearest first: the race of 30 January, then 27 February, and the two races of one event apart, by day. */
@@ -96,7 +225,7 @@ describe('the planned races on a profile', () => {
     /* Asked once the profile and who is going have been read, with half the clock of the case, so a table that
        followed the filters fails on this and not on the clock (`btl/CLAUDE.md`, section 25). */
     await screen.findByRole('heading', { name: /Trke/ })
-    await waitFor(() => expect(screen.getByRole('table', { name: PLANNED })).toBeVisible(), { timeout: 2500 })
+    await opened(2500)
 
     expect(plannedRows()).toHaveLength(10)
   })
@@ -105,7 +234,7 @@ describe('the planned races on a profile', () => {
     served()
     renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
 
-    const table = await screen.findByRole('table', { name: PLANNED })
+    const table = await opened()
     const heads = within(table).getAllByRole('columnheader')
     const row = must(within(table).getAllByRole('row')[1], 'a planned row')
     const hiddenOf = (cells: Element[]) =>
@@ -120,7 +249,7 @@ describe('the planned races on a profile', () => {
     served()
     renderAt(HIS, 'competitor', ME, undefined, '2027-02-01')
 
-    await screen.findByRole('table', { name: PLANNED })
+    await opened()
 
     const planned = plannedRows()
 
@@ -133,7 +262,7 @@ describe('the planned races on a profile', () => {
     served((rows) => [...rows, { raceId: 1292, memberNumber: ME }, { raceId: 95, memberNumber: '000002' }])
     renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
 
-    await screen.findByRole('table', { name: PLANNED })
+    await opened()
 
     expect(plannedRows()).toHaveLength(10)
   })
@@ -155,10 +284,12 @@ describe('the planned races on a profile', () => {
     try {
       renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
 
-      await screen.findByRole('table', { name: PLANNED })
+      await opened()
 
       expect(plannedRows()).toHaveLength(9)
       expect(plannedRows().some((one) => one.includes('Podgorička desetka'))).toBe(false)
+      /* The number counts what is drawn: a race with no event is in neither the rows nor the count. */
+      expect(screen.getByRole('button', { name: 'Planirane trke 9' })).toBeVisible()
     } finally {
       calendar.stop()
     }
@@ -176,7 +307,7 @@ describe('the planned races on a profile', () => {
       })
     })
 
-    expect(screen.queryByRole('heading', { name: PLANNED })).toBeNull()
+    expect(screen.queryByRole('heading', { name: ANY_HEADING })).toBeNull()
     expect(screen.queryByRole('table', { name: PLANNED })).toBeNull()
   })
 
@@ -184,7 +315,7 @@ describe('the planned races on a profile', () => {
     served()
     renderAt(HIS, 'superadmin', null, undefined, '2026-08-01')
 
-    await screen.findByRole('table', { name: PLANNED })
+    await opened()
 
     expect(plannedRows()).toHaveLength(10)
   })
@@ -194,7 +325,7 @@ describe('the planned races on a profile', () => {
     renderAt(HIS, 'visitor', null, undefined, '2026-08-01')
 
     await screen.findByRole('heading', { name: /Trke/ })
-    expect(screen.queryByRole('heading', { name: PLANNED })).toBeNull()
+    expect(screen.queryByRole('heading', { name: ANY_HEADING })).toBeNull()
     expect(readsOfIt()).toBe(0)
   })
 
@@ -213,7 +344,7 @@ describe('the planned races on a profile', () => {
         })
       })
 
-      expect(screen.queryByRole('heading', { name: PLANNED })).toBeNull()
+      expect(screen.queryByRole('heading', { name: ANY_HEADING })).toBeNull()
       expect(readsOfIt()).toBe(0)
     } finally {
       session.stop()
@@ -244,7 +375,7 @@ describe('the planned races on a profile', () => {
     fails = false
     await user.click(screen.getByRole('button', { name: 'Pokušaj ponovo' }))
 
-    await screen.findByRole('table', { name: PLANNED })
+    await opened()
     expect(plannedRows()).toHaveLength(10)
   })
 })

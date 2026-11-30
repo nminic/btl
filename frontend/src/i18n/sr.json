@@ -1863,7 +1863,8 @@
   },
   "rights": {
     "title": "Prava moderatora",
-    "intro": "Red je moderator, kolona je pravo. Kućica se pamti čim se pritisne.",
+    "intro": "Red je moderator, kolona je pravo.",
+    "savedAtOnce": "Kućica se pamti čim se pritisne.",
     "superadminNote": "Superadmin ima sva prava i ne stoji u ovoj tabeli.",
     "moderator": "Moderator",
     "given": "Prava",
@@ -1876,6 +1877,8 @@
     "box": "{who}, {action}",
     "groupEntities": "Uređivanje entiteta",
     "groupQueues": "Odlučivanje u redovima verifikacije",
+    "legendEntities": "Uređivanje",
+    "legendQueues": "Odlučivanje",
     "column": {
       "entity": {
         "members": "Članovi",

@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { setupUser } from '../test/user'
 import { Prompt } from './Prompt'
 
@@ -188,6 +189,323 @@ describe('the question sheet', () => {
       expect(answers.yes).toHaveBeenCalledTimes(1)
       expect(answers.balance).toHaveBeenCalledTimes(1)
       expect(answers.no).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  /**
+   * A SECOND PRESS FROM WHERE THE SHEET WAS OPENED, MADE AT ONCE, IS NOT AN ANSWER (owner, 30.11.2026, PDL
+   * „Ekrani Moderatori i Članovi (PR 860 i 861)", item 4: „drugi pritisak koji stigne odmah posle otvaranja,
+   * sa mesta dugmeta koje je prozor otvorilo, ne sme da aktivira dugme prozora"). Measured in Chrome at 360px
+   * and 200% text: two separate presses, each of `detail` 1, put the second on „Odustani", which stood over
+   * the cross that opened the sheet.
+   *
+   * <p>jsdom draws no boxes, so each case here gives the boxes it is about, and the clock of the page is
+   * given as well: the opening and the second press are two readings of it, and a case that read them as one
+   * would measure nothing. The cross stands at 100-144 across and 200-244 down; grown by a finger's slop
+   * (16px) that is 84-160 and 184-260, and the half second is counted from the moment the sheet opened.
+   */
+  describe('with a second press from where it was opened', () => {
+    const CROSS = new DOMRect(100, 200, 44, 44)
+    const ELSEWHERE = new DOMRect(300, 600, 80, 44)
+    /* The middle of the cross, where a thumb that pressed it presses again. */
+    const ON_IT = { clientX: 122, clientY: 222 }
+
+    let now = 0
+    const boxes = new Map<Element, DOMRect>()
+
+    beforeEach(() => {
+      now = 0
+      boxes.clear()
+      vi.spyOn(performance, 'now').mockImplementation(() => now)
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        return boxes.get(this) ?? new DOMRect(0, 0, 0, 0)
+      })
+    })
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    /** A screen with the cross that opens the sheet, a symbol inside it, a button elsewhere and a line of words. */
+    function aScreen({ wrapped = false }: { wrapped?: boolean } = {}) {
+      const answers = { yes: vi.fn(), no: vi.fn() }
+
+      function Screen() {
+        const [asking, setAsking] = useState(false)
+
+        return (
+          <div tabIndex={wrapped ? -1 : undefined}>
+            <p>Spisak članova.</p>
+            <button type="button" onClick={() => setAsking(true)}>
+              <span aria-hidden="true">x</span> Obriši: Ana Ilić
+            </button>
+            <button type="button">Drugo dugme</button>
+            {asking && (
+              <Prompt title="Obriši člana?" choices={[{ label: 'Obriši', onChoose: answers.yes }]} decline="Odustani" onDecline={answers.no}>
+                <p>Ana Ilić</p>
+              </Prompt>
+            )}
+          </div>
+        )
+      }
+
+      render(<Screen />)
+
+      const cross = screen.getByRole('button', { name: 'Obriši: Ana Ilić' })
+
+      boxes.set(cross, CROSS)
+      boxes.set(screen.getByRole('button', { name: 'Drugo dugme' }), ELSEWHERE)
+
+      return { answers, cross, symbol: cross.querySelector('span') ?? cross }
+    }
+
+    /** The press that opens the sheet: the pointer lands on `on` at `pressedAt`, the click opens it at `openedAt`. */
+    function open(
+      cross: HTMLElement,
+      { on = cross, pressedAt = 1000, openedAt = pressedAt }: { on?: Element; pressedAt?: number; openedAt?: number } = {},
+    ) {
+      now = pressedAt
+      fireEvent.pointerDown(on)
+      now = openedAt
+      fireEvent.click(cross)
+
+      return screen.getByRole('dialog', { name: 'Obriši člana?' })
+    }
+
+    /* A press on a button of the sheet as the browser makes it: the pointer lands on the button, then the click.
+       The landing is a press of its own, which the sheet must not take for the one that opened it. */
+    const press = (sheet: HTMLElement, name: string, at: { clientX: number; clientY: number }) => {
+      const button = within(sheet).getByRole('button', { name })
+
+      fireEvent.pointerDown(button, at)
+      fireEvent.click(button, { detail: 1, ...at })
+    }
+
+    it('answers neither button when the press lands on the cross at once', () => {
+      const { answers, cross } = aScreen()
+      const sheet = open(cross)
+
+      now = 1499
+      press(sheet, 'Obriši', ON_IT)
+      press(sheet, 'Odustani', ON_IT)
+
+      expect(answers.yes).not.toHaveBeenCalled()
+      expect(answers.no).not.toHaveBeenCalled()
+    })
+
+    it('answers the same press once half a second has gone since the sheet opened', () => {
+      const { answers, cross } = aScreen()
+      const sheet = open(cross)
+
+      now = 1500
+      press(sheet, 'Obriši', ON_IT)
+
+      expect(answers.yes).toHaveBeenCalledTimes(1)
+    })
+
+    it('counts the half second from the sheet opening and not from the press that asked for it', () => {
+      const { answers, cross } = aScreen()
+      /* Pressed at 0 and opened at 400, as a sheet that opens on a server's answer does. */
+      const sheet = open(cross, { pressedAt: 0, openedAt: 400 })
+
+      now = 800
+      press(sheet, 'Obriši', ON_IT)
+
+      expect(answers.yes).not.toHaveBeenCalled()
+
+      now = 900
+      press(sheet, 'Obriši', ON_IT)
+
+      expect(answers.yes).toHaveBeenCalledTimes(1)
+    })
+
+    it('ends the place a finger’s slop past each edge of the cross, at once', () => {
+      const { answers, cross } = aScreen()
+      const sheet = open(cross)
+
+      now = 1001
+
+      for (const at of [
+        { clientX: 84, clientY: 222 },
+        { clientX: 160, clientY: 222 },
+        { clientX: 122, clientY: 184 },
+        { clientX: 122, clientY: 260 },
+      ]) {
+        press(sheet, 'Obriši', at)
+      }
+
+      expect(answers.yes).not.toHaveBeenCalled()
+
+      for (const at of [
+        { clientX: 83.5, clientY: 222 },
+        { clientX: 160.5, clientY: 222 },
+        { clientX: 122, clientY: 183.5 },
+        { clientX: 122, clientY: 260.5 },
+      ]) {
+        press(sheet, 'Obriši', at)
+      }
+
+      expect(answers.yes).toHaveBeenCalledTimes(4)
+    })
+
+    it('takes the place from what the pointer pressed, and not from what had the focus', () => {
+      const { answers, cross } = aScreen()
+
+      /* Safari gives a pressed button no focus: the focus stays on another button while the cross is pressed. */
+      screen.getByRole('button', { name: 'Drugo dugme' }).focus()
+
+      const sheet = open(cross)
+
+      now = 1001
+      press(sheet, 'Obriši', ON_IT)
+
+      expect(answers.yes).not.toHaveBeenCalled()
+
+      press(sheet, 'Obriši', { clientX: 340, clientY: 622 })
+
+      expect(answers.yes).toHaveBeenCalledTimes(1)
+    })
+
+    it('takes the box of the button pressed, and not of the symbol inside it the finger landed on', () => {
+      const { answers, cross, symbol } = aScreen()
+
+      boxes.set(symbol, new DOMRect(110, 210, 10, 10))
+
+      const sheet = open(cross, { on: symbol })
+
+      now = 1001
+      /* Inside the cross and 20px past the symbol, more than a slop from it. */
+      press(sheet, 'Obriši', { clientX: 140, clientY: 240 })
+
+      expect(answers.yes).not.toHaveBeenCalled()
+    })
+
+    it('takes the box of the words pressed where the press landed on no control', () => {
+      const { answers, cross } = aScreen()
+      const words = screen.getByText('Spisak članova.')
+
+      boxes.set(words, new DOMRect(10, 20, 200, 24))
+      now = 1000
+      fireEvent.pointerDown(words)
+      /* Opened from the keyboard, which leaves no box of its own. */
+      fireEvent.click(cross)
+
+      now = 1001
+      press(screen.getByRole('dialog'), 'Obriši', { clientX: 50, clientY: 30 })
+
+      expect(answers.yes).not.toHaveBeenCalled()
+    })
+
+    it('takes the box of the words and not of a wrapper that only a script focuses, as the main of the shell is', () => {
+      const { answers, cross } = aScreen({ wrapped: true })
+      const words = screen.getByText('Spisak članova.')
+
+      /* The wrapper covers the whole page, the cross and the place where the sheet puts its buttons included. */
+      boxes.set(words.parentElement ?? words, new DOMRect(0, 0, 1280, 900))
+      boxes.set(words, new DOMRect(10, 20, 200, 24))
+      now = 1000
+      fireEvent.pointerDown(words)
+      /* Opened from the keyboard, which leaves no box of its own. */
+      fireEvent.click(cross)
+
+      /* At once, with the mouse, on a button far from the words: nothing of the second press from where the sheet
+         was opened, which was nowhere. */
+      now = 1001
+      press(screen.getByRole('dialog'), 'Obriši', { clientX: 340, clientY: 622 })
+
+      expect(answers.yes).toHaveBeenCalledTimes(1)
+
+      /* And the words still are the place a second press is refused from. */
+      press(screen.getByRole('dialog'), 'Obriši', { clientX: 50, clientY: 30 })
+
+      expect(answers.yes).toHaveBeenCalledTimes(1)
+    })
+
+    it('knows no place where the last press named no element or landed on one that draws no box', () => {
+      const { answers, cross } = aScreen()
+
+      now = 1000
+      fireEvent.pointerDown(document)
+      fireEvent.click(cross)
+      now = 1001
+      press(screen.getByRole('dialog'), 'Obriši', ON_IT)
+
+      expect(answers.yes).toHaveBeenCalledTimes(1)
+
+      /* And a box of no size, which is every box jsdom draws: the point 0,0 would otherwise be inside it. */
+      boxes.delete(cross)
+      fireEvent.click(screen.getByRole('button', { name: 'Odustani' }), { detail: 1 })
+      cleanup()
+
+      const again = aScreen()
+
+      boxes.delete(again.cross)
+      open(again.cross)
+      now = 1001
+      press(screen.getByRole('dialog'), 'Obriši', { clientX: 0, clientY: 0 })
+
+      expect(again.answers.yes).toHaveBeenCalledTimes(1)
+    })
+
+    it('sees the press that opened it even where a handler of the page stopped that press', () => {
+      const { answers, cross } = aScreen()
+
+      /* A handler under the cross that stops the press before it reaches the document, as a screen that keeps a
+         press to itself does. */
+      cross.parentElement?.addEventListener('pointerdown', (pressed) => pressed.stopPropagation())
+
+      const sheet = open(cross)
+
+      now = 1001
+      press(sheet, 'Obriši', ON_IT)
+
+      expect(answers.yes).not.toHaveBeenCalled()
+    })
+
+    it('still answers the keyboard at once, whose click carries no point of its own', () => {
+      const { answers, cross } = aScreen()
+      const sheet = open(cross)
+
+      now = 1001
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Obriši' }), { detail: 0, ...ON_IT })
+
+      expect(answers.yes).toHaveBeenCalledTimes(1)
+    })
+
+    it('answers nothing to an Enter held on the cross that opened it, and a fresh Enter on a button at once', async () => {
+      const user = setupUser()
+      const { answers, cross } = aScreen()
+
+      cross.focus()
+      /* Four presses of Enter without a release: the first opens the sheet, which puts the focus on its
+         question, and the other three land there. */
+      await user.keyboard('{Enter>4}')
+
+      const sheet = screen.getByRole('dialog', { name: 'Obriši člana?' })
+
+      expect(screen.getByRole('heading', { name: 'Obriši člana?' })).toHaveFocus()
+      expect(answers.yes).not.toHaveBeenCalled()
+      expect(answers.no).not.toHaveBeenCalled()
+
+      await user.keyboard('{/Enter}')
+      within(sheet).getByRole('button', { name: 'Obriši' }).focus()
+      await user.keyboard('{Enter}')
+
+      expect(answers.yes).toHaveBeenCalledTimes(1)
+    })
+
+    /* user-event marks no keydown as a repeat, so the repeat is dispatched as the browser sends it, and what
+       is asked is whether its default, the press of the button, was prevented. */
+    it('refuses a repeat of Enter on a button only, and leaves the space bar and a field their keys', () => {
+      const { cross } = aScreen()
+      const sheet = open(cross)
+      const yes = within(sheet).getByRole('button', { name: 'Obriši' })
+
+      /* `false` is what dispatching answers when the default was prevented. */
+      expect(fireEvent.keyDown(yes, { key: 'Enter', repeat: true })).toBe(false)
+      expect(fireEvent.keyDown(yes, { key: 'Enter', repeat: false })).toBe(true)
+      expect(fireEvent.keyDown(yes, { key: ' ', repeat: true })).toBe(true)
+      expect(fireEvent.keyDown(within(sheet).getByText('Ana Ilić'), { key: 'Enter', repeat: true })).toBe(true)
     })
   })
 

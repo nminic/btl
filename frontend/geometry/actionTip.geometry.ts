@@ -387,13 +387,14 @@ for (const at of WIDTHS) {
 
             return {
               name: one.getAttribute('aria-label') ?? one.textContent,
-              /* 40 on the row of the queue of results below 1000px, and on the row of a member below 62.5em, where
-                 each is the row of a telephone (plan of administration: „Na telefonu 40 px"); two rem everywhere
-                 else. */
+              /* 40 on the row of a member below 62.5em, and on the row of the queue of results, of the list of events
+                 and of the list of moderators below 1000px, where each is the row of a telephone (plan of
+                 administration: „Na telefonu 40 px"); two rem everywhere else. */
               owed:
                 (one.closest('.members-actions') !== null &&
                   document.documentElement.clientWidth < 62.5 * parseFloat(getComputedStyle(document.documentElement).fontSize)) ||
-                (one.closest('.review-table') !== null && document.documentElement.clientWidth < 1000)
+                ((one.closest('.review-table, .events-table') !== null || one.closest('.moderators__buttons') !== null) &&
+                  document.documentElement.clientWidth < 1000)
                   ? 40
                   : 32,
               size: [Math.round(square.width), Math.round(square.height)],

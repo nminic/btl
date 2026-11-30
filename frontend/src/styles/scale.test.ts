@@ -143,6 +143,10 @@ const ALLOWED = new Map([
   ['app/Shell.css | right | -0.35rem', 'the same, sideways'],
   ['pages/Profile.css | right | 0.85rem', 'a mark set in from the corner of a card'],
   [
+    'pages/Profile.css | inset-block | calc((100% - 2.75rem) / 2)',
+    'the reach of the heading button of the planned races: a box 2.75rem high laid over words that are lower than that, centred on them, so it is the height of a finger and not a step of the scale, and it takes no room',
+  ],
+  [
     'components/ColumnChart.css | inset-inline | -0.5rem',
     'the name over a bar reaches past it on both sides, because a name is wider than a bar',
   ],
@@ -193,12 +197,10 @@ const WIDTH = /\(\s*(?:(?:min|max)-width\s*:\s*|width\s*[<>]=?\s*)([\d.]+)([a-z]
  * as many letters as one that is not drawn. The test below this one reads for
  * that shape rather than for the declaration.
  *
- * A hidden control is not content taken away, which is why five sheets hide
- * something behind a query that is in em: the button that folds the navigation,
- * the three that fold a panel open, and the words beside each checkbox in the
- * rights matrix. What goes there is a control whose whole job is to reach a
- * layout that is now on the screen anyway, or a label the column heading now
- * carries.
+ * A hidden control is not content taken away, which is why sheets hide
+ * something behind a query that is in em: the button that folds the navigation
+ * and the ones that fold a panel open. What goes there is a control whose whole
+ * job is to reach a layout that is now on the screen anyway.
  */
 const IN_PIXELS = new Map([
   [
@@ -232,6 +234,14 @@ const IN_PIXELS = new Map([
     'shrinks the circle so the name in the frozen column keeps its letters',
   ],
   [
+    'pages/admin/AdminEvents.css 1000',
+    /* The list of events in administration is one row of 40px from 1000px and a row of two lines below it (owner,
+       28.11.2026, the approved draft `05-dogadjaji`), and below it the day, the town, the races and the kind fold
+       under the name. The width the closed list already has, and in pixels for the reason the queue of results gives
+       below: in em it would fold a 1280 screen at 200% text. */
+    'draws the list of events as a table, which below it folds the day, the town, the races and the kind under the name (29.11.2026)',
+  ],
+  [
     'pages/admin/ReviewQueue.css 1000',
     /* The queue of results is one row of 40px from 1000px and the row of a telephone below it (owner,
        28.11.2026, the approved draft), and below it the climb, the fall, the day it was sent and the race
@@ -240,6 +250,14 @@ const IN_PIXELS = new Map([
        pixels at the same width until 29.11.2026, is in em since: there the five columns at 200% text did not
        fit their box at 1280, and the telephone's shape does, `pages/admin/AdminMembers.css`.) */
     'draws the queue of results as a table, which below it folds the figures and the race under the name (29.11.2026)',
+  ],
+  [
+    'pages/admin/Rights.css 1000',
+    /* The list of moderators is one row of 40px from 1000px with the matrix of rights under it, and a row that
+       folds below it, where the arrow opens a moderator's boxes in his own row (owner, 28.11.2026, the approved
+       draft `06-moderatori`). The width the closed lists already have, and in pixels for the reason the members'
+       column gives above: in em it would fold a 1280 screen at 200% text and take the matrix off it. */
+    'draws the list of moderators as a table and the matrix of rights under it, which below it fold into a row whose arrow opens the boxes (29.11.2026)',
   ],
 ])
 
@@ -403,7 +421,7 @@ describe('space and corners are chosen from the scale, not typed', () => {
       // The wide layout, and the navigation stops folding away, with its half.
       780, 819.98, 820,
       // Set by their own content, each said where it is written: the front page
-      // at 860, the rights table and the Top liste at 900.
+      // at 860 and the Top liste at 900.
       860, 900, 1000,
       // Where the gutter beside the column holds the runner of the header beside
       // the tools, as the owner's reference draws him (app/RaceInMotion.css).
@@ -478,7 +496,6 @@ describe('space and corners are chosen from the scale, not typed', () => {
         'app/RaceInMotion.css .terrain--narrow',
         'the drawing of the ground made for a telephone, taken off where the wide drawing takes its place; both are pictures that say nothing and are hidden from every reader (`aria-hidden`), so nothing readable goes with it',
       ],
-      ['pages/admin/Rights.css .rights__inline', 'the words beside a checkbox, which the column heading now carries and which are aria-hidden either way'],
       [
         'pages/admin/Activation.css .activate__label',
         'the word over the amount expected on the Payments screen, the same shape as `.event-races__label`: real text in the cell, the only name the figure has where a row is a block, and taken off where the head of the table is drawn over the column and says the same word',
@@ -806,13 +823,16 @@ describe('the columns of the results table on a profile', () => {
        the event's column and is a judgement, narrower cuts a value in half and
        is a fault. */
     const css = readFileSync(join(process.cwd(), 'src/pages/Profile.css'), 'utf-8')
+    /* The figures (columns 3 to 7) are measured with 4 and 4 of padding since 29.11.2026, the wide layout's
+       `--space-4`, so each is the number above less 8, and the heads, which no longer break there, are in the
+       count: „Dužina (km)" is 78,9 and „Uspon (m)" 65,7 of letters. */
     const floors = [
       { column: 1, need: 104.17, of: 'a date in full' },
-      { column: 3, need: 97.48, of: 'a dot and 1.000,00 kilometres, in bold' },
-      { column: 4, need: 62.59, of: 'a climb of 88.888' },
-      { column: 5, need: 62.59, of: 'a fall of 88.888' },
-      { column: 6, need: 83.31, of: '888:59:59' },
-      { column: 7, need: 66.36, of: '200,00 in bold, wider than the word Bodovi' },
+      { column: 3, need: 89.48, of: 'a dot and 1.000,00 kilometres, in bold' },
+      { column: 4, need: 73.7, of: 'the head „Uspon (m)" in one line, and a climb of 88.888' },
+      { column: 5, need: 69.2, of: 'the head „Spust (m)" in one line, and a fall of 88.888' },
+      { column: 6, need: 75.31, of: '888:59:59' },
+      { column: 7, need: 58.36, of: '200,00 in bold, wider than the word Bodovi' },
     ]
     /* And the same column again on a telephone, where the dot is gone and the
        number is all that is left to hold: 16 of padding and 63,89 of „1.000,00"

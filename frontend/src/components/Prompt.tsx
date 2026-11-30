@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 import './Prompt.css'
 
 /**
@@ -51,7 +51,29 @@ import './Prompt.css'
  * double press carries `detail` 2 and is refused on every button of the sheet. (The deletion of a
  * member had its own refusal of it in `admin/EntityEditor.tsx`, `againstDoublePress`, from PR 632 until
  * 22.10.2026, when that deletion became a sheet of this component and the prop had no screen left.)
- * The keyboard (`detail` 0) and a single press or touch (`detail` 1) answer as they always did.
+ * The keyboard (`detail` 0) answers as it always did, and so does a single press or touch (`detail` 1), but
+ * for the one below.
+ *
+ * <p><b>NOR IS A SECOND PRESS FROM WHERE THE SHEET WAS OPENED, MADE AT ONCE (30.11.2026).</b> Measured in
+ * Chrome on the members' screen at 360px with the text at 200% (PR 861): two SEPARATE presses on the same
+ * spot, each a click of `detail` 1 and so no double press, put the second on „Odustani", because the buttons
+ * of the sheet stood over the cross that opened it; where a way of saying yes stood there, a member would
+ * have been deleted. The owner, 30.11.2026 (PDL, „Ekrani Moderatori i Članovi (PR 860 i 861)", item 4):
+ * „drugi pritisak koji stigne odmah posle otvaranja, sa mesta dugmeta koje je prozor otvorilo, ne sme da
+ * aktivira dugme prozora, i to važi za sve prozore portala". So a press of a pointer on any button of the
+ * sheet answers nothing when it lands, within {@link SECOND_PRESS_WITHIN} of the sheet opening, inside the
+ * box of what the last press of a pointer before the opening landed on, grown by a finger's slop
+ * ({@link A_FINGERS_SLOP}). Either condition alone lets it through: a press made later, or made at once
+ * somewhere else, is somebody answering. Mouse, finger and pen are one here, because the box is read off
+ * `pointerdown`, which all three make. And a held Enter repeats a press of the key without a hand doing
+ * anything again, so a repeat of Enter on a button of the sheet answers nothing either: the first press
+ * of a key does, and the space bar answers on its release, once, however long it is held.
+ *
+ * <p><b>WHY THE BOX OF WHAT WAS PRESSED AND NOT OF WHAT HAS THE FOCUS.</b> Safari, on a telephone and on
+ * a desktop, gives a button no focus when it is pressed, so the element that had the focus when the sheet
+ * opened is not the one the finger was on: read from the focus, the sheet would know no place on an
+ * iPhone, which is the telephone this was measured for. The box is read when the press lands and kept,
+ * so a row that is drawn again behind the sheet takes nothing of it away.
  *
  * <p><b>A FIELD IS PART OF THE SHEET (22.10.2026)</b>, for the questions that ask for a number as well
  * as a yes: Tab walks every field and every button and cannot leave, which is the ring
@@ -68,6 +90,55 @@ import './Prompt.css'
  */
 /** What a press inside the sheet may give the focus to: anything that takes it of its own accord. */
 const TAKES_THE_FOCUS = 'button, input, select, textarea, a[href], [tabindex]'
+
+/**
+ * HOW LONG AFTER THE SHEET OPENS A PRESS FROM WHERE IT WAS OPENED IS STILL THE HAND THAT OPENED IT, in
+ * milliseconds: half a second, which is the interval Windows gives a double click unless its reader
+ * changes it, and what the other systems give it as well. Two separate presses that a hand makes as one
+ * gesture fall inside it; a reader who has read the question and means to answer it does not, because the
+ * question alone is more than half a second of reading. Measured from the sheet opening and not from the
+ * first press, because a sheet can open later than the press that asked for it (after a server's answer)
+ * and the press that then lands on it is just as much a second press.
+ */
+const SECOND_PRESS_WITHIN = 500
+
+/**
+ * THE SLOP OF A FINGER, in pixels, by which the box of what was pressed is grown on every side: two presses
+ * „on the same place" are not on the same pixel. The portal's own measure of it (`AdminMembers.css`, the
+ * distance between „Storniraj" and „Obriši", PR 632).
+ */
+const A_FINGERS_SLOP = 16
+
+/**
+ * What a press was meant for: the control it landed on, or the element itself where it landed on none. The shape of
+ * `ActionButton`'s `PRESSABLE`, and for the same reason: a `tabindex="-1"` takes the focus from a script and not from
+ * a hand, and the `main` of the shell carries one, so a press on the words of any page would otherwise be the box of the
+ * whole page, and every press above it a second press from where the sheet was opened.
+ */
+const PRESSED = 'a[href], button, input, select, textarea, summary, label, [role="button"], [tabindex]:not([tabindex="-1"])'
+
+/**
+ * THE BOX OF WHAT THE LAST PRESS OF A POINTER LANDED ON, read when it lands, or nothing.
+ *
+ * <p>Kept for the whole page and not by a sheet, because the press that opens a sheet lands before there
+ * is a sheet to listen for it. Nothing where the press named no element, or landed on one that draws no
+ * box: a press in a browser always lands on something drawn, so that is a page with no layout (jsdom, in
+ * which every case that does not draw a box therefore meets the sheet as it was before this).
+ */
+let lastPressed: DOMRect | null = null
+
+document.addEventListener(
+  'pointerdown',
+  (pressed) => {
+    const on = pressed.target instanceof Element ? (pressed.target.closest(PRESSED) ?? pressed.target) : null
+    const box = on?.getBoundingClientRect()
+
+    lastPressed = box !== undefined && box.width > 0 && box.height > 0 ? box : null
+  },
+  /* In the capture phase, so no handler of the page that stops the press can keep it from being seen;
+     passive, because it only reads. */
+  { capture: true, passive: true },
+)
 
 export function Prompt({
   title,
@@ -119,11 +190,40 @@ export function Prompt({
   /* AND ONE FOR THE BODY, which the dialog is DESCRIBED by (below). */
   const bodyId = useId()
 
+  /* WHEN THE SHEET OPENED AND FROM WHERE: the moment it was put on the page, and the box of what the last
+     press of a pointer landed on. Read in a layout effect, which runs as the sheet is put on the page and
+     before it is painted. A plain effect reads the same in React 19, which runs the effects of a press before
+     it takes the next one, and no case here tells the two apart; the layout effect does not lean on that. */
+  const openedAt = useRef(0)
+  const openedFrom = useRef<DOMRect | null>(null)
+
+  useLayoutEffect(() => {
+    openedAt.current = performance.now()
+    openedFrom.current = lastPressed
+  }, [])
+
+  /** Whether a press of a pointer is the hand that opened the sheet pressing again (see the note on this component). */
+  function fromWhereItWasOpened(pressed: MouseEvent<HTMLButtonElement>): boolean {
+    const box = openedFrom.current
+
+    return (
+      box !== null &&
+      performance.now() - openedAt.current < SECOND_PRESS_WITHIN &&
+      pressed.clientX >= box.left - A_FINGERS_SLOP &&
+      pressed.clientX <= box.right + A_FINGERS_SLOP &&
+      pressed.clientY >= box.top - A_FINGERS_SLOP &&
+      pressed.clientY <= box.bottom + A_FINGERS_SLOP
+    )
+  }
+
   /**
-   * WHETHER A PRESS ON A BUTTON OF THE SHEET IS ONE IT ANSWERS: never while a request is out, and never
-   * the second click of a double press (see the note on this component).
+   * WHETHER A PRESS ON A BUTTON OF THE SHEET IS ONE IT ANSWERS: never while a request is out, never the
+   * second click of a double press, and never a press of a pointer from where the sheet was opened, made at
+   * once (see the note on this component). The keyboard (`detail` 0) is asked none of the pointer's
+   * questions: its click carries no point of its own.
    */
-  const answers = (pressed: MouseEvent<HTMLButtonElement>): boolean => !busy && pressed.detail <= 1
+  const answers = (pressed: MouseEvent<HTMLButtonElement>): boolean =>
+    !busy && (pressed.detail === 0 || (pressed.detail === 1 && !fromWhereItWasOpened(pressed)))
   /* WHERE THE FOCUS WAS, so it can be put back. WCAG 2.2 AA, 2.4.3: a dialog that closes
      leaving the focus on the body puts a keyboard reader back at the top of a table of six
      rows, having to count down to the one he was working on. Read at mount rather than at
@@ -176,6 +276,16 @@ export function Prompt({
    * here.
    */
   function onKeyDown(pressed: React.KeyboardEvent<HTMLDivElement>) {
+    /* A HELD ENTER IS ONE PRESS, NOT ONE PER REPEAT: a button presses itself on every repeat of Enter, so
+       the repeat is refused on the buttons and nowhere else (a field keeps its own keys). The sheet opens with
+       the focus on its heading, so an Enter held on the button that opened it repeats on the heading and
+       answers nothing already; this is for a hand still holding it when the focus reaches a button. */
+    if (pressed.repeat && pressed.key === 'Enter' && pressed.target instanceof HTMLButtonElement) {
+      pressed.preventDefault()
+
+      return
+    }
+
     if (pressed.key === 'Escape') {
       /* STOPPED WHETHER OR NOT IT ANSWERS. With a request out it answers nothing, but it is
          still a press this sheet took: letting it through would shut a menu the reader left

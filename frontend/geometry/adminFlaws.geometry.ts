@@ -8,9 +8,8 @@ import type { Answers, At } from './support/harness.ts'
  * FOUR SMALL FAULTS OF THE ADMINISTRATION, ASKED OF CHROME (the UX agent's survey of 28.11.2026, over the
  * screens as they stand): jsdom lays nothing out, so none of the four can be seen anywhere else.
  *
- * 1. **The names of the moderators are never broken inside a word** (PDL, 20.10.2026: „Imena i nazivi trka se
- *    nikad ne lome usred reči"), and the table does not scroll sideways in its box on a telephone (PDL P24).
- *    The address may break anywhere, as it is one long word to a browser.
+ * 1. **The names of the moderators are never broken inside a word**: moved to `moderatorsList.geometry.ts` with
+ *    the screen of the approved draft (29.11.2026).
  * 2. **The box of the description of a proposed team is dressed as the boxes beside it** (the portal has one
  *    theme, the dark one): the same border, ground, colour and typeface as the input of the name.
  * 3. **On the screen of payments the member number stands UNDER the name**, on a line of its own, at every
@@ -36,87 +35,11 @@ const WIDTHS: At[] = [
 
 const ME: Answers = { '/api/me': { role: 'superadmin', account: 41, membershipBasis: null } }
 
-/* ---------------------------------------------------------------- 1. the moderators */
+/* ---------------------------------------------------------------- 1. the moderators
 
-const THE_SAMPLE: Answers = { ...ME, '/api/moderators': SAMPLE_OF<Record<string, unknown>[]>('moderators') }
-
-/* And the sample with one more moderator, whose surname is fourteen letters long. */
-const MODERATORS: Answers = {
-  ...ME,
-  '/api/moderators': [
-    ...SAMPLE_OF<Record<string, unknown>[]>('moderators'),
-    {
-      id: 90,
-      firstName: 'Konstantin',
-      lastName: 'Hadžiantonović',
-      email: 'konstantin.hadziantonovic@primer.rs',
-      rights: [],
-    },
-  ],
-}
-
-/* The sample as served must fit its box to the pixel at every width; the sample with the long surname must too,
-   but for the few pixels a wider typeface takes on a telephone (see the sheet, `Rights.css`). */
-const MODERATOR_CASES = [
-  ['the moderators of the sample', THE_SAMPLE, 'Aleksandra', () => 0],
-  ['with a surname of fourteen letters', MODERATORS, 'Hadžiantonović', (at: At) => (at.width < 700 ? 12 : 0)],
-] as const
-
-for (const at of WIDTHS) {
-  for (const [what, answers, longest, allowed] of MODERATOR_CASES) {
-  test(`no name of a moderator is broken inside a word, and the table fits its box, ${what}, at ${label(at)}`, async ({ open }) => {
-    const { page, probe } = await open(at, '/sr/administracija/moderatori', 'table.moderators tbody tr', answers)
-
-    expect(probe.sideways).toBe(0)
-    expect(probe.widened).toBe(0)
-
-    const seen = await page.evaluate(() => {
-      const table = document.querySelector('table.moderators')
-      const box = table?.closest('.table-scroll')
-
-      if (table === null || table === undefined || box === null || box === undefined) {
-        throw new Error('the table of the moderators is not on the page in a box of its own')
-      }
-
-      const broken: string[] = []
-      const said: string[] = []
-
-      for (const row of table.querySelectorAll('tbody tr')) {
-        /* The first two cells: the given name and the surname. */
-        for (const cell of [...row.children].slice(0, 2)) {
-          const node = cell.firstChild
-
-          if (node === null || node.nodeType !== Node.TEXT_NODE) {
-            continue
-          }
-
-          for (const word of (node.textContent ?? '').matchAll(/[^\s-]+/g)) {
-            const range = document.createRange()
-
-            range.setStart(node, word.index)
-            range.setEnd(node, word.index + word[0].length)
-
-            said.push(word[0])
-
-            if (new Set([...range.getClientRects()].map((one) => Math.round(one.top / 4))).size > 1) {
-              broken.push(word[0])
-            }
-          }
-        }
-      }
-
-      return { broken, said, inside: box.scrollWidth, outside: box.clientWidth }
-    })
-
-    expect(seen.said).toContain(longest)
-    expect(seen.broken).toEqual([])
-    /* NO SCROLL IN THE BOX; the allowance of the case with the long surname is mine and not the owner's for this list
-       ([IZVEDENO]: his rule for the table of results, PDL 20.10.2026, „osim kod moderatora na telefonu sa vrlo dugim
-       prezimenom, gde smeju da odstupe za nekoliko piksela", is about another table). */
-    expect(seen.inside - seen.outside).toBeLessThanOrEqual(allowed(at))
-  })
-  }
-}
+   Asked since 29.11.2026 in `moderatorsList.geometry.ts`, with the screen the owner approved (draft `06-moderatori`):
+   the same two samples, the same words that may never break, the box that may not slide, and the owner's allowance
+   for the long surname (PDL, 28.11.2026, „Uz kvarove administracije (PR 850)"), at more widths and sizes of text. */
 
 /* ---------------------------------------------------------------- 2. the box of a team's description */
 
