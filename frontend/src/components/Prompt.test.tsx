@@ -260,7 +260,10 @@ describe('the question sheet', () => {
     }
 
     /** The press that opens the sheet: the pointer lands on `on` at `pressedAt`, the click opens it at `openedAt`. */
-    function open(cross: HTMLElement, { on = cross, pressedAt = 1000, openedAt = pressedAt } = {}) {
+    function open(
+      cross: HTMLElement,
+      { on = cross, pressedAt = 1000, openedAt = pressedAt }: { on?: Element; pressedAt?: number; openedAt?: number } = {},
+    ) {
       now = pressedAt
       fireEvent.pointerDown(on)
       now = openedAt

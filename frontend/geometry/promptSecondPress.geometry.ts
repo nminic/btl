@@ -1,0 +1,490 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { expect } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+import { whoDraws } from '../src/test/whoDraws.ts'
+import { whoIAm } from '../src/test/theAnswer.ts'
+import { label, notMeasured, test } from './support/harness.ts'
+import type { Answers, At } from './support/harness.ts'
+
+/**
+ * A SECOND PRESS FROM WHERE A SHEET WAS OPENED, MADE AT ONCE, ANSWERS NO BUTTON OF IT, ON EVERY SHEET OF THE
+ * PORTAL, ASKED OF CHROME (owner, 30.11.2026, PDL „Ekrani Moderatori i Članovi (PR 860 i 861)", item 4: „drugi
+ * pritisak koji stigne odmah posle otvaranja, sa mesta dugmeta koje je prozor otvorilo, ne sme da aktivira dugme
+ * prozora, i to važi za sve prozore portala").
+ *
+ * Measured on the members' screen of PR 861 at 360px and 200% text: two separate presses on the cross, each a
+ * click of `detail` 1, put the second on „Odustani", which stood over the cross once the sheet was open. Vitest
+ * asks `components/Prompt.tsx` the rule with boxes and a clock it is given (`Prompt.test.tsx`); what only Chrome
+ * can answer is whether a second press really lands on a button of the sheet, and what comes of it.
+ *
+ * <p><b>THE SECOND PRESS IS PUT ON A BUTTON OF THE SHEET ON PURPOSE, not left to where the layout happens to put
+ * it.</b> The sheet stands fixed at the top of the window, so the page is scrolled until the middle of the button
+ * that opens the sheet stands under the middle of a button of the sheet; where no scroll does that (the two are
+ * not across from each other at that width, or the page cannot scroll that far), the case presses on the opener's
+ * middle all the same and names what it reached (`reached`). **Each row names one screen on which the press must
+ * land on a button of the sheet** (`reaches`, chosen where it was measured to), or the row would ask nothing that
+ * a sheet without the rule would not pass. Then, for each button of the sheet the press could be put on:
+ *
+ * 1. **Two presses on that spot**, separate, as a mouse and as a finger: one sheet stays open, nothing is sent.
+ * 2. **The same two presses with more than half a second between them**: the second is an answer, and the one way
+ *    out closes the sheet.
+ * 3. **And a press at once somewhere else on the sheet** answers as it always did.
+ *
+ * <p><b>Which sheets: every file of `src` that draws `Prompt`</b>, found through the import (`test/whoDraws.ts`),
+ * each with one screen and one button that opens it. The rule lives in `Prompt` and reads nothing of the caller,
+ * so one opener per file measures the file; the floor below fails the day a file draws `Prompt` with no row here.
+ */
+
+test.use({ theDay: '2026-10-20' })
+
+const MOCK = fileURLToPath(new URL('../src/test/mock/', import.meta.url))
+
+function sample<T>(name: string): T {
+  const read: T = JSON.parse(readFileSync(join(MOCK, `${name}.json`), 'utf-8'))
+
+  return read
+}
+
+/** Every answer of the sample, under the address it answers (`/api/results/runners` from `results/runners.json`). */
+function everyAnswer(dir = MOCK, prefix = ''): Record<string, unknown> {
+  return Object.fromEntries(
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry): [string, unknown][] => {
+      const at = join(dir, entry.name)
+
+      if (entry.isDirectory()) {
+        return Object.entries(everyAnswer(at, `${prefix}${entry.name}/`))
+      }
+
+      return entry.name.endsWith('.json')
+        ? [[`/api/${prefix}${entry.name.slice(0, -'.json'.length)}`, JSON.parse(readFileSync(at, 'utf-8'))]]
+        : []
+    }),
+  )
+}
+
+const ADMIN = { role: 'superadmin', account: 41, membershipBasis: null }
+
+/** Somebody who registered and never paid, who is the one the page of his fee offers „Obriši nalog" to. */
+const {
+  memberNumber: _number,
+  teamId: _team,
+  teamSince: _since,
+  photo: _photo,
+  crop: _crop,
+  membershipBasis: _basis,
+  membershipSeason: _season,
+  ...unpaid
+} = whoIAm.member
+
+/** What somebody who has never paid sends for the season on sale (`paySlip.geometry.ts`): without it the page of
+ *  his fee says the amount did not arrive and draws nothing under it. */
+const dinars = (amount: number) => ({ amount, currency: 'RSD' })
+const OWED = {
+  season: 2027,
+  alreadyAMember: false,
+  priceKey: 'early',
+  fee: dinars(4200),
+  balance: dinars(0),
+  fromTheBalance: dinars(0),
+  toTransfer: dinars(4200),
+  processingFeeEur: 0,
+  coveredByTheBalance: false,
+  payer: 'Žarko Čačić',
+}
+
+/** Six runs waiting in the queue of results (`resultsQueue.geometry.ts`), which is what draws the line of keys. */
+const RUNS = Array.from({ length: 6 }, (_, at) => ({
+  queue: 'results',
+  id: 950 + at,
+  subjectId: '',
+  who: `Član ${String(at + 1)}`,
+  memberNumber: String(at + 1).padStart(6, '0'),
+  subject: `Trka ${String(at + 1)}`,
+  kind: '',
+  date: `2027-0${String(at + 1)}-10`,
+  raceId: 100 + at,
+  raceDate: `2027-0${String(at + 1)}-01`,
+  raceKind: 'length',
+  distanceKm: 10,
+  ascentM: 20,
+  descentM: 20,
+  seconds: 3300 + at * 977,
+  link: 'https://primer.rs/rezultati',
+  body: '',
+  city: '',
+  country: '',
+  photoId: null,
+  crop: null,
+  rating: { organisation: 0, value: 0, ambience: 0 },
+  eventId: null,
+  eventName: null,
+  eventKind: null,
+}))
+
+/** The first member of the sample, who holds the team of the sample's first team page. */
+const THE_FIRST_MEMBER = {
+  role: 'competitor',
+  account: 1,
+  mailLanguage: 'sr',
+  seasonsOpenForAReport: [2027],
+  member: sample<Record<string, unknown>[]>('competitors').find((one) => one.memberNumber === '000001'),
+}
+
+type Sheet = {
+  /** The file under `src` that draws `Prompt` for this sheet. */
+  draws: string
+  path: string
+  /** Something only that screen has, to wait for. */
+  ready: string
+  answers: Answers
+  /** The question the sheet asks, which names the dialog. */
+  asks: string | RegExp
+  /** The button that opens the sheet. */
+  opener: (page: Page) => Locator
+  /** What is done on the screen before the opener can be pressed. */
+  before?: (page: Page) => Promise<void>
+  /** The screens it is asked on, where it is not on every one of them. */
+  at?: At[]
+  /** The screen on which the press MUST land on a button of the sheet, measured: without one, the row would ask
+   *  nothing a sheet without the rule would not pass. */
+  reaches: At
+}
+
+const SHEETS: Sheet[] = [
+  {
+    draws: 'pages/admin/DeleteSheet.tsx',
+    reaches: { width: 360, text: 100 },
+    path: '/sr/tim/dunavski-trkaci',
+    ready: 'h1.profile__name',
+    answers: { ...everyAnswer(), '/api/frozen-seasons': [], '/api/me': THE_FIRST_MEMBER },
+    asks: 'Obriši tim?',
+    opener: (page) => page.getByRole('button', { name: /^Obriši: / }).filter({ visible: true }).first(),
+  },
+  {
+    draws: 'pages/admin/EntityEditor.tsx',
+    reaches: { width: 360, text: 200 },
+    path: '/sr/administracija/dogadjaji?izmena=309',
+    ready: '.entity-editor',
+    answers: { '/api/me': ADMIN, '/api/events': sample('events'), '/api/races': sample('races'), '/api/results': sample('results') },
+    asks: 'Sačuvati događaj?',
+    /* An event with two races made a gathering: saving it takes its races away, so the form asks first. */
+    before: async (page) => {
+      await page.getByLabel(/^Vrsta događaja/).selectOption('gathering')
+    },
+    opener: (page) => page.getByRole('button', { name: 'Sačuvaj', exact: true }),
+  },
+  {
+    draws: 'pages/admin/MemberPaymentSheet.tsx',
+    reaches: { width: 360, text: 100 },
+    path: '/sr/administracija/clanovi',
+    ready: 'table.members-table tbody tr',
+    answers: { '/api/me': ADMIN, '/api/members': sample('members'), '/api/competitors': sample('competitors') },
+    asks: 'Upiši uplatu',
+    opener: (page) => page.getByRole('button', { name: 'Upiši uplatu' }).filter({ visible: true }).nth(1),
+  },
+  {
+    draws: 'pages/admin/MemberRow.tsx',
+    reaches: { width: 360, text: 200 },
+    path: '/sr/administracija/clanovi',
+    ready: 'table.members-table tbody tr',
+    answers: { '/api/me': ADMIN, '/api/members': sample('members'), '/api/competitors': sample('competitors') },
+    asks: /^Storniraj /,
+    opener: (page) => page.getByRole('button', { name: 'Storniraj', exact: true }).filter({ visible: true }).first(),
+  },
+  {
+    draws: 'pages/admin/Payments.tsx',
+    reaches: { width: 360, text: 200 },
+    path: '/sr/administracija/verifikacija/uplate',
+    ready: 'table.activate',
+    answers: {
+      '/api/me': ADMIN,
+      '/api/payments': {
+        season: 2027,
+        accounts: [
+          { competitorId: 41, memberNumber: '', firstName: 'Ana', lastName: 'Ilić', city: 'Novi Sad',
+            currency: 'RSD', expected: 4800, price: 4800, balance: 0, mayBeDeleted: true },
+          { competitorId: 23, memberNumber: '000031', firstName: 'Jovana', lastName: 'Ilić', city: 'Beograd',
+            currency: 'RSD', expected: 4800, price: 4800, balance: 6000, mayBeDeleted: false },
+        ],
+      },
+    },
+    asks: /./,
+    opener: (page) =>
+      page
+        .getByRole('row')
+        .filter({ has: page.getByRole('button', { name: 'Obriši: Ana Ilić' }) })
+        .getByRole('button', { name: 'Aktiviraj' }),
+  },
+  {
+    draws: 'pages/admin/ReviewQueue.tsx',
+    reaches: { width: 1280, text: 100, height: 500 },
+    path: '/sr/administracija/verifikacija/rezultati',
+    ready: '.review-table tbody tr',
+    answers: { '/api/me': ADMIN, '/api/competitors': [], '/api/teams': [], '/api/races': [], '/api/events': [], '/api/verification': RUNS },
+    asks: 'Prečice',
+    opener: (page) => page.getByRole('button', { name: /sve prečice/ }),
+    /* The line of keys is drawn only where the strip of icons stands beside the page (`ReviewQueue.css`, 51.25em),
+       and under a short list: a window 500px high is what lets the page scroll the line up under „Zatvori"
+       (measured: at 900px high the page scrolls 69px and the line stands 300px below the button). */
+    at: [
+      { width: 900, text: 100, height: 500 },
+      { width: 1280, text: 100, height: 500 },
+    ],
+  },
+  {
+    draws: 'pages/admin/TeamMembers.tsx',
+    reaches: { width: 360, text: 200 },
+    path: '/sr/administracija/timovi',
+    ready: '.entity-open',
+    answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [] },
+    asks: 'Izbaci člana iz tima?',
+    before: async (page) => {
+      await page.locator('.entity-open[aria-controls$="-members"]').first().click()
+    },
+    opener: (page) => page.getByRole('button', { name: /^Izbaci/ }).filter({ visible: true }).first(),
+  },
+  {
+    draws: 'pages/member/LeaveThePortal.tsx',
+    reaches: { width: 360, text: 200 },
+    path: '/sr/moja-clanarina',
+    ready: '.member__leave',
+    answers: {
+      '/api/me/membership': OWED,
+      '/api/pricing': sample('pricing'),
+      '/api/results': [],
+      '/api/teams': [],
+      '/api/competitors': [],
+      '/api/pairs': [],
+      '/api/me/category': { season: 2027, firstSeason: false, firstSeasonAllowed: true, category: 'M25-39', open: true },
+      /* `memberNumber: null`, which is how the page knows he never paid (`Membership.tsx`). */
+      '/api/me': { ...whoIAm, mayLeave: true, member: { ...unpaid, memberNumber: null, active: false, firstSeason: 2027 } },
+    },
+    asks: 'Obriši nalog?',
+    /* The first of its name: the sheet's own way of saying yes is called the same and stands after it. */
+    opener: (page) => page.getByRole('button', { name: 'Obriši nalog', exact: true }).first(),
+  },
+]
+
+/** The telephone at the reader's own text and at 200%, the tablet and the desktop (CLAUDE.md, UI standards). */
+const SCREENS: At[] = [
+  { width: 360, text: 100 },
+  { width: 360, text: 200 },
+  { width: 768, text: 100 },
+  { width: 1280, text: 100 },
+]
+
+/** More than the half second the sheet gives a second press (`SECOND_PRESS_WITHIN`, `components/Prompt.tsx`). */
+const LATER = 650
+
+test('every file that draws the sheet of a question has a row here', () => {
+  const found = whoDraws('components/Prompt.tsx', 'Prompt')
+
+  expect(found.reExports).toEqual([])
+  expect(SHEETS.map((one) => one.draws).sort()).toEqual(found.draws)
+})
+
+/** Every request that is not a read, as the page sent it. */
+async function writesOf(page: Page): Promise<string[]> {
+  const writes: string[] = []
+
+  await page.route('**/api/**', (route) => {
+    if (route.request().method() !== 'GET') {
+      writes.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`)
+
+      return route.fulfill({ status: 200, json: {} })
+    }
+
+    return route.fallback()
+  })
+
+  return writes
+}
+
+type Box = { left: number; right: number; top: number; bottom: number; text: string }
+
+const middle = (box: Box) => ({ x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 })
+
+/** The box of an element, in the window. */
+const boxOf = (one: Locator): Promise<Box> =>
+  one.evaluate((element) => {
+    const box = element.getBoundingClientRect()
+
+    return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, text: (element.textContent ?? '').trim() }
+  })
+
+/** The buttons of the open sheet, in the window. */
+const buttonsOf = (page: Page): Promise<Box[]> =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('[role="dialog"].prompt__sheet button')].map((element) => {
+      const box = element.getBoundingClientRect()
+
+      return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, text: (element.textContent ?? '').trim() }
+    }),
+  )
+
+/** The words of the button of the sheet standing at a point, or nothing. */
+const sheetButtonAt = (page: Page, point: { x: number; y: number }) =>
+  page.evaluate(({ x, y }) => {
+    const button = document.elementFromPoint(x, y)?.closest('[role="dialog"].prompt__sheet button')
+
+    return button === null || button === undefined ? null : (button.textContent ?? '').trim()
+  }, point)
+
+async function pressAt(page: Page, at: At, point: { x: number; y: number }) {
+  if (at.touch === true) {
+    await page.touchscreen.tap(point.x, point.y)
+  } else {
+    await page.mouse.click(point.x, point.y)
+  }
+}
+
+/** Waits for the sheet's arrival to end, so a box read off it is where it stays. */
+const settled = (page: Page) => page.waitForFunction(() => document.getAnimations().length === 0)
+
+for (const sheet of SHEETS) {
+  for (const base of sheet.at ?? SCREENS) {
+    for (const at of [base, ...(base.width === 360 ? [{ ...base, touch: true }] : [])]) {
+      const how = at.touch === true ? 'a finger' : 'a mouse'
+
+      test(`${sheet.draws}: a second press from the opener at once answers nothing, later it does, by ${how}, at ${label(at)}`, async ({
+        open,
+      }) => {
+        /* Up to three openings of the page's sheet for each of its buttons, with a wait of more than half a second. */
+        test.setTimeout(90_000)
+
+        const { page } = await open(at, sheet.path, sheet.ready, sheet.answers)
+        const writes = await writesOf(page)
+        const dialog = page.getByRole('dialog', { name: sheet.asks })
+
+        await sheet.before?.(page)
+
+        const opener = sheet.opener(page)
+
+        await opener.scrollIntoViewIfNeeded()
+
+        /* WHERE THE BUTTONS OF THE SHEET STAND, read off it once: it stands fixed in the window, so it stands
+           there however the page under it is scrolled. */
+        await opener.click()
+        await dialog.waitFor({ state: 'visible' })
+        await settled(page)
+
+        const buttons = await buttonsOf(page)
+
+        await page.keyboard.press('Escape')
+        await expect(dialog).toHaveCount(0)
+
+        if (buttons.length === 0) {
+          throw notMeasured(`the sheet „${sheet.asks}" has no button`)
+        }
+
+        const reached: string[] = []
+
+        for (const target of buttons) {
+          /* THE PAGE SCROLLED SO THE OPENER'S MIDDLE STANDS UNDER THE MIDDLE OF THIS BUTTON, where a scroll can
+             do that: across, the two must already overlap, and down, the page must be able to move that far. */
+          await opener.scrollIntoViewIfNeeded()
+
+          const from = await boxOf(opener)
+          const aim = middle(target)
+          const across = middle(from).x >= target.left + 2 && middle(from).x <= target.right - 2
+
+          if (across) {
+            await page.evaluate((by) => window.scrollBy(0, by), middle(from).y - aim.y)
+          }
+
+          const point = middle(await boxOf(opener))
+
+          /* Where the scroll put the opener under something that stands fixed over the page (the head of the page on
+             a telephone), a press there is not a press on the opener, so this button cannot be reached from it. */
+          if (!(await opener.evaluate((element, { x, y }) => element.contains(document.elementFromPoint(x, y)), point))) {
+            continue
+          }
+
+          /* 1. TWO PRESSES ON THAT SPOT, the first opening the sheet. */
+          await pressAt(page, at, point)
+          await dialog.waitFor({ state: 'visible' })
+
+          const under = await sheetButtonAt(page, point)
+
+          await pressAt(page, at, point)
+          await page.waitForTimeout(150)
+
+          await expect(dialog, `a second press on „${String(under)}" put the sheet away`).toHaveCount(1)
+          expect(writes, `a second press on „${String(under)}" sent something`).toEqual([])
+
+          await page.keyboard.press('Escape')
+          await expect(dialog).toHaveCount(0)
+
+          if (under !== target.text) {
+            continue
+          }
+
+          reached.push(target.text)
+
+          /* 2. THE SAME TWO PRESSES, MORE THAN HALF A SECOND APART: the second is an answer. Asked of the one way
+             out, whose answer is the same on every sheet and writes nothing: it puts the sheet away. */
+          if (target === buttons[buttons.length - 1]) {
+            await pressAt(page, at, point)
+            await dialog.waitFor({ state: 'visible' })
+            await page.waitForTimeout(LATER)
+            await pressAt(page, at, point)
+
+            await expect(dialog, `„${target.text}" pressed later did not answer`).toHaveCount(0)
+          }
+        }
+
+        /* 3. A PRESS AT ONCE SOMEWHERE ELSE ON THE SHEET: the one way out, at its middle or at the middle of one of its
+           ends a quarter of its width in (never a corner, which a round button does not cover and Chrome does not count
+           as the button's), wherever that is more than a finger's slop from the opener. Worked out before the sheet is
+           opened, from where its buttons were read, so the press is made at once and not after a reading of the page;
+           and timed, because a press made later is an answer wherever it lands and would ask nothing of the place. */
+        const out = buttons[buttons.length - 1]
+
+        if (out === undefined) {
+          throw notMeasured('the sheet has no way out')
+        }
+
+        await opener.scrollIntoViewIfNeeded()
+
+        const from = await boxOf(opener)
+        const height = await page.evaluate(() => innerHeight)
+        const quarter = (out.right - out.left) / 4
+        const away = [
+          middle(out),
+          { x: out.left + quarter, y: middle(out).y },
+          { x: out.right - quarter, y: middle(out).y },
+        ].find(
+          (one) =>
+            one.y < height && (one.x < from.left - 16 || one.x > from.right + 16 || one.y < from.top - 16 || one.y > from.bottom + 16),
+        )
+
+        if (away !== undefined) {
+          const pressed = performance.now()
+
+          await pressAt(page, at, middle(from))
+          await dialog.waitFor({ state: 'visible' })
+          await pressAt(page, at, away)
+
+          if (performance.now() - pressed >= 450) {
+            throw notMeasured('the press elsewhere came later than half a second after the opening one')
+          }
+
+          await expect(dialog, `„${out.text}" pressed elsewhere at once did not answer`).toHaveCount(0)
+        }
+
+        test.info().annotations.push({ type: 'elsewhere', description: away === undefined ? 'none' : 'pressed' })
+        test.info().annotations.push({ type: 'reached', description: reached.join(', ') || 'none' })
+
+        if (label(base) === label(sheet.reaches) && base.height === sheet.reaches.height) {
+          /* The way out among them, so the press made later (2) was asked on this screen as well. */
+          expect(reached, 'no press of this screen landed on the way out of the sheet, so it measured nothing').toContain(
+            out.text,
+          )
+        }
+        expect(writes).toEqual([])
+      })
+    }
+  }
+}
