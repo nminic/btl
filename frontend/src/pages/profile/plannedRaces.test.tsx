@@ -27,7 +27,14 @@ const HIS = '/sr/takmicar/000001'
 /** Somebody signed in who is not the member whose profile it is, and who plans nothing in the file. */
 const ME = '000007'
 
+/** The table of the planned races, which is named by the words alone. */
 const PLANNED = 'Planirane trke'
+
+/** The heading and its button, which say the number of the planned races after the words, as „Trke 283" does. */
+const HEADED = /^Planirane trke \d+$/
+
+/** Whatever the heading of the planned races says, with a number or without: for a block that is not there. */
+const ANY_HEADING = /^Planirane trke/
 
 /** The rows of the table of the planned races, as the words of each row. */
 function plannedRows(): string[] {
@@ -39,7 +46,7 @@ function plannedRows(): string[] {
 
 /** Opens the folded block (it stands folded, owner 30.11.2026) and answers its table. */
 async function opened(timeout?: number): Promise<HTMLElement> {
-  const toggle = await screen.findByRole('button', { name: PLANNED }, timeout === undefined ? undefined : { timeout })
+  const toggle = await screen.findByRole('button', { name: HEADED }, timeout === undefined ? undefined : { timeout })
 
   if (toggle.getAttribute('aria-expanded') === 'false') {
     await setupUser().click(toggle)
@@ -83,10 +90,10 @@ describe('the planned races on a profile', () => {
 
     renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
 
-    const toggle = await screen.findByRole('button', { name: PLANNED })
+    const toggle = await screen.findByRole('button', { name: HEADED })
 
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByRole('heading', { level: 2, name: PLANNED })).toContainElement(toggle)
+    expect(screen.getByRole('heading', { level: 2, name: HEADED })).toContainElement(toggle)
     expect(screen.queryByRole('table', { name: PLANNED })).toBeNull()
 
     await user.click(toggle)
@@ -104,13 +111,36 @@ describe('the planned races on a profile', () => {
     expect(screen.queryByRole('table', { name: PLANNED })).toBeNull()
   })
 
+  it('says how many races are planned beside the heading, folded and open, and counts the planned ones and nothing else', async () => {
+    served()
+    renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
+
+    /* Folded: the number is there, in the name of the button and in what is drawn, as „Trke 180" has it. */
+    const toggle = await screen.findByRole('button', { name: ANY_HEADING })
+
+    expect(toggle).toHaveAccessibleName('Planirane trke 10')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(within(toggle).getByText('10')).toBeVisible()
+
+    /* Not the number of his results, which stands beside the other heading and is another number. */
+    const results = screen.getByRole('heading', { level: 2, name: /^Trke \d+$/ })
+    const ran = Number(within(results).getByText(/^\d+$/).textContent)
+
+    expect(ran).toBeGreaterThan(10)
+
+    await setupUser().click(toggle)
+
+    expect(toggle).toHaveAccessibleName('Planirane trke 10')
+    expect(plannedRows()).toHaveLength(10)
+  })
+
   it('opens and closes from the keyboard', async () => {
     served()
     const user = setupUser()
 
     renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
 
-    const toggle = await screen.findByRole('button', { name: PLANNED })
+    const toggle = await screen.findByRole('button', { name: HEADED })
 
     toggle.focus()
     await user.keyboard('{Enter}')
@@ -124,7 +154,7 @@ describe('the planned races on a profile', () => {
     renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
 
     await waitFor(() => expect(screen.getByText('Planirane trke se ne mogu učitati.')).toBeVisible(), { timeout: 2500 })
-    expect(screen.queryByRole('button', { name: PLANNED })).toBeNull()
+    expect(screen.queryByRole('button', { name: ANY_HEADING })).toBeNull()
   })
 
   it('names a race of a time by its dot alone, with no hours, as a free race stands, while a race of a length keeps its length', async () => {
@@ -172,7 +202,7 @@ describe('the planned races on a profile', () => {
     const table = await opened()
     const planned = plannedRows()
 
-    expect(screen.getByRole('heading', { level: 2, name: PLANNED })).toBeVisible()
+    expect(screen.getByRole('heading', { level: 2, name: HEADED })).toBeVisible()
     expect(planned).toHaveLength(10)
     expect(planned.every((one) => one.endsWith('Planirano'))).toBe(true)
     /* Nearest first: the race of 30 January, then 27 February, and the two races of one event apart, by day. */
@@ -258,6 +288,8 @@ describe('the planned races on a profile', () => {
 
       expect(plannedRows()).toHaveLength(9)
       expect(plannedRows().some((one) => one.includes('Podgorička desetka'))).toBe(false)
+      /* The number counts what is drawn: a race with no event is in neither the rows nor the count. */
+      expect(screen.getByRole('button', { name: 'Planirane trke 9' })).toBeVisible()
     } finally {
       calendar.stop()
     }
@@ -275,7 +307,7 @@ describe('the planned races on a profile', () => {
       })
     })
 
-    expect(screen.queryByRole('heading', { name: PLANNED })).toBeNull()
+    expect(screen.queryByRole('heading', { name: ANY_HEADING })).toBeNull()
     expect(screen.queryByRole('table', { name: PLANNED })).toBeNull()
   })
 
@@ -293,7 +325,7 @@ describe('the planned races on a profile', () => {
     renderAt(HIS, 'visitor', null, undefined, '2026-08-01')
 
     await screen.findByRole('heading', { name: /Trke/ })
-    expect(screen.queryByRole('heading', { name: PLANNED })).toBeNull()
+    expect(screen.queryByRole('heading', { name: ANY_HEADING })).toBeNull()
     expect(readsOfIt()).toBe(0)
   })
 
@@ -312,7 +344,7 @@ describe('the planned races on a profile', () => {
         })
       })
 
-      expect(screen.queryByRole('heading', { name: PLANNED })).toBeNull()
+      expect(screen.queryByRole('heading', { name: ANY_HEADING })).toBeNull()
       expect(readsOfIt()).toBe(0)
     } finally {
       session.stop()

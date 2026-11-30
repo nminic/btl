@@ -63,6 +63,13 @@ async function matrix() {
   return within(await screen.findByRole('table', { name: MATRIX }))
 }
 
+/** The row of the list above the matrix that carries a surname in its own cell. */
+async function listRowOf(surname: string) {
+  const list = within(await screen.findByRole('table', { name: t('admin.moderators') }))
+
+  return within(must(list.getByRole('cell', { name: surname }).closest('tr'), `the row of ${surname}`))
+}
+
 describe('every box in the matrix', () => {
   it('carries a name that says whose it is and what it does', async () => {
     renderAt('/sr/administracija/moderatori', 'superadmin')
@@ -146,9 +153,12 @@ describe('a moderator with no right at all', () => {
     const table = await matrix()
 
     /* The state of every moderator the moment he is entered, so the row has to
-       read as deliberate rather than as a row that failed to load. */
-    const row = within(table.getByRole('rowheader', { name: /Milena Šarić/ }))
-    expect(row.getByText(t('rights.none'))).toBeVisible()
+       read as deliberate rather than as a row that failed to load. Said in his row
+       of the list, which stands over the matrix at every width (the approved draft
+       `06-moderatori`: the column „Prava", and the line under the name below
+       1000px), and not repeated beside the boxes. */
+    const row = await listRowOf('Šarić')
+    expect(row.getByRole('cell', { name: t('rights.none') })).toBeVisible()
 
     const boxes = within(
       must(table.getByRole('rowheader', { name: /Milena Šarić/ }).closest('tr'), 'tr'),
@@ -171,9 +181,9 @@ describe('a moderator with no right at all', () => {
     /* Not counted until the route confirms it (`AdminModerators.tsx`). */
     await waitFor(() => expect(box).toBeChecked())
 
-    const row = within((await matrix()).getByRole('rowheader', { name: /Milena Šarić/ }))
-    expect(row.queryByText(t('rights.none'))).not.toBeInTheDocument()
-    expect(row.getByText(t('rights.granted', { count: 1 }))).toBeVisible()
+    const row = await listRowOf('Šarić')
+    expect(row.queryByRole('cell', { name: t('rights.none') })).not.toBeInTheDocument()
+    expect(row.getByRole('cell', { name: t('rights.granted', { count: 1 }) })).toBeVisible()
 
     server.stop()
   })
@@ -304,9 +314,9 @@ describe('the columns of the matrix', () => {
     )
 
     expect(keys.filter((key) => t(key) === key)).toEqual([])
-    // One heading each and nothing beside it, so a dead field cannot hide among
-    // live ones.
-    expect(keys).toHaveLength(RIGHT_GROUPS.length)
+    // A heading over the matrix and a short name over the boxes of an open row,
+    // and nothing beside them, so a dead field cannot hide among live ones.
+    expect(keys).toHaveLength(2 * RIGHT_GROUPS.length)
   })
 
   it('have words for every one of them, and no two of them read the same', () => {
@@ -347,8 +357,8 @@ describe('the screen behind the matrix', () => {
     expect(list.getByRole('button', { name: 'Obriši: Milena Šarić' })).toBeVisible()
     // All sixteen there are. Making moderators is not among them and cannot
     // be: it is the one thing the superadmin keeps to himself (PDL P21).
-    expect(list.getByText(t('rights.granted', { count: RIGHTS.length }))).toBeVisible()
-    expect(list.getByText(t('rights.none'))).toBeVisible()
+    expect(list.getByRole('cell', { name: t('rights.granted', { count: RIGHTS.length }) })).toBeVisible()
+    expect(list.getByRole('cell', { name: t('rights.none') })).toBeVisible()
   })
 
   it('asks a new moderator for three things and never for his rights', async () => {
@@ -378,9 +388,10 @@ describe('the screen behind the matrix', () => {
     /* He joins the matrix holding nothing, which is what a moderator who has
        just been made is, and the row says so rather than looking unfinished. */
     const table = await matrix()
-    const row = within(table.getByRole('rowheader', { name: /Radoslav Petrović/ }))
+    const row = await listRowOf('Petrović')
 
-    expect(row.getByText(t('rights.none'))).toBeVisible()
+    expect(table.getByRole('rowheader', { name: /Radoslav Petrović/ })).toBeVisible()
+    expect(row.getByRole('cell', { name: t('rights.none') })).toBeVisible()
     expect(
       table.getByRole('checkbox', { name: 'Radoslav Petrović, uređivanje članova' }),
     ).not.toBeChecked()

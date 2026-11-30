@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react'
+import { SYMBOL } from '../../app/actionSymbol'
+import { ActionButton } from '../../components/ActionButton'
 import { Resource } from '../../components/Resource'
 import { clearResourceCache } from '../../data/client'
 import type { Moderator } from '../../data/types'
@@ -22,7 +24,7 @@ import {
   WHEN_WRITING_A_MODERATOR,
 } from './moderatorWrites'
 import { allowed, grantedCount, RIGHTS } from './rights'
-import { RightsMatrix } from './RightsMatrix'
+import { RightsMatrix, RightsOfOne } from './RightsMatrix'
 import '../member/Member.css'
 import './Rights.css'
 
@@ -182,6 +184,13 @@ export function AdminModerators() {
   /** Why the last tick of one row did not save, beside that row's own name. */
   const [rightsRefused, setRightsRefused] = useState<{ id: number; node: ReactNode } | null>(null)
 
+  /**
+   * THE ONE ROW WHOSE BOXES ARE OPEN UNDER IT, below 1000px, and nothing while none is (the approved draft
+   * `06-moderatori`, and the one open row of the queue of results, `ReviewQueue.tsx`). One at a time: the arrow
+   * of another row opens that row and closes this one, and the open row's own arrow closes it.
+   */
+  const [unfolded, setUnfolded] = useState<number | null>(null)
+
   /** The words for an answer that was not „it was done". */
   function saying(answer: Exclude<Answer, { got: 'done' }>) {
     return <ServerSaid answer={answer} refusals={WHEN_WRITING_A_MODERATOR} />
@@ -328,7 +337,7 @@ export function AdminModerators() {
    * CHANGING WHAT ONE MODERATOR MAY DO, ONE BOX AT A TIME BUT THE WHOLE ROW SENT
    * (`ModeratorWriteApi.change`, `PUT`).
    *
-   * There is no save button on the matrix (`rights.intro`), so a box writes the
+   * There is no save button on the matrix (`rights.savedAtOnce`), so a box writes the
    * moment it is pressed - but the route takes the whole set a moderator should
    * hold, not the one box that changed (`Ticks.rights`), so what is sent is every
    * right this screen already believes he holds, with the pressed one flipped.
@@ -440,80 +449,154 @@ export function AdminModerators() {
 
           return (
             <>
-              <EntityBar entity={MODERATORS} onNew={() => setEditing({ mode: 'new' })} />
+              {/* THE BAR OVER THE LIST: what a box does, and „Nov moderator" at its end (the approved draft). There
+                  is no save button anywhere on the screen, so this is the one sentence that says a press writes. */}
+              <EntityBar entity={MODERATORS} onNew={() => setEditing({ mode: 'new' })}>
+                <p className="moderators-bar__note">{t('rights.savedAtOnce')}</p>
+              </EntityBar>
 
               {/* What the deletion said, DRAWN and not only said (owner, 23.10.2026: the deletion asks and
                   answers as the member's row does, `DeletionSaid.tsx`). */}
               <DeletionSaid said={said} clear={setSaid} />
 
+              {/* THE LIST, ONE TABLE IN TWO SHAPES (the approved draft `06-moderatori`; `Rights.css` says
+                  which, where): from 1000px a row of about 40px with the given name, the surname, the address,
+                  the number of rights and the two buttons; below it a row of the whole name, a line of the
+                  number and the address, and the two buttons and the arrow beside the words where they fit
+                  (owner, 28.11.2026, O3: „radnje ostaju vidljive u redu"). The arrow opens the moderator's
+                  boxes in his own row, which is where a telephone sets his rights (PDL, 30.07.2026). */}
               <div className="table-scroll">
-                <table className="table moderators">
+                <table className="table table--compact moderators">
                   <caption className="visually-hidden">{t('admin.moderators')}</caption>
                   <thead>
                     <tr>
                       <th scope="col">{t('admin.field.firstName')}</th>
                       <th scope="col">{t('admin.field.lastName')}</th>
                       <th scope="col">{t('admin.field.email')}</th>
-                      {/* Off the telephone, where four columns are what fits and
-                          the number is on every row of the matrix below anyway. */}
-                      <th scope="col" className="table__hide-phone">
+                      <th scope="col" className="moderators__count">
                         {t('rights.given')}
                       </th>
-                      <th scope="col">{t('admin.form.record')}</th>
+                      <th scope="col" className="moderators__act">
+                        {t('admin.form.record')}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((one) => (
-                      <tr key={one.id}>
-                        {/* Read here, and changed on the form behind „Otvori" -
-                            the same division `AdminLeagues.tsx` keeps for its
-                            own name. The address beside it stays read-only
-                            everywhere: there is no form on this screen, new or
-                            open, that ever asks for a change to one. */}
-                        <td>{one.firstName}</td>
-                        <td>{one.lastName}</td>
-                        <td className="moderators__email">{one.email}</td>
-                        <td className="table__hide-phone">
-                          {grantedCount(one, rightsOverlay) === 0
-                            ? t('rights.none')
-                            : t('rights.granted', { count: grantedCount(one, rightsOverlay) })}
-                        </td>
-                        <td>
-                          <RowActions
-                            entity={MODERATORS}
-                            asks={t('admin.moderatorDeleteAsk')}
-                            asksWith={t('admin.moderatorDeleteNote')}
-                            record={one}
-                            name={`${one.firstName} ${one.lastName}`}
-                            onOpen={() => {
-                              setEditingModerator(one)
-                              setEditing({ mode: 'one', record: one })
-                            }}
-                            deleteRecord={() => deleteOne(one)}
-                            /* The sentence of an earlier refusal of THIS row goes when the reader
-                               puts the question away (registry item 311). */
-                            onKeep={() => setRefused((was) => (was !== null && was.id === one.id ? null : was))}
-                          />
-                          {refused !== null && refused.id === one.id && saying(refused.answer)}
-                        </td>
-                      </tr>
-                    ))}
+                    {rows.map((one) => {
+                      const named = `${one.firstName} ${one.lastName}`
+                      const granted = grantedCount(one, rightsOverlay)
+                      const count = granted === 0 ? t('rights.none') : t('rights.granted', { count: granted })
+                      const opened = unfolded === one.id
+
+                      return (
+                        <tr key={one.id} className={opened ? 'moderators__row moderators__row--open' : 'moderators__row'}>
+                          {/* Read here, and changed on the form behind „Otvori" - the same division
+                              `AdminLeagues.tsx` keeps for its own name. The address beside it stays read-only
+                              everywhere: there is no form on this screen, new or open, that ever asks for a
+                              change to one. */}
+                          <td className="moderators__who">
+                            {/* The given name, alone from 1000px, where the surname has a column of its own; below
+                                it the surname follows it here, one piece: it goes to the next line whole and breaks
+                                at its hyphen only when it does not fit even alone (PDL, 20.10.2026: „Imena i nazivi
+                                trka se nikad ne lome usred reči"). */}
+                            <span className="moderators__name">
+                              {one.firstName}
+                              <span className="moderators__then">
+                                {' '}
+                                <span className="moderators__surname">{one.lastName}</span>
+                              </span>
+                            </span>
+                            <span className="moderators__line">
+                              <b>{count}</b>
+                              {/* Open, the whole address stands over his boxes (PDL, 30.11.2026), so the cut one is not
+                                  said twice. */}
+                              {!opened && ` · ${one.email}`}
+                            </span>
+                          </td>
+                          <td className="moderators__last">{one.lastName}</td>
+                          <td className="moderators__email" title={one.email}>
+                            {one.email}
+                          </td>
+                          <td className="moderators__count">{count}</td>
+                          <td className="moderators__act">
+                            <div className="moderators__buttons">
+                              <RowActions
+                                entity={MODERATORS}
+                                asks={t('admin.moderatorDeleteAsk')}
+                                asksWith={t('admin.moderatorDeleteNote')}
+                                record={one}
+                                name={named}
+                                onOpen={() => {
+                                  setEditingModerator(one)
+                                  setEditing({ mode: 'one', record: one })
+                                }}
+                                deleteRecord={() => deleteOne(one)}
+                                /* The sentence of an earlier refusal of THIS row goes when the reader
+                                   puts the question away (registry item 311). */
+                                onKeep={() => setRefused((was) => (was !== null && was.id === one.id ? null : was))}
+                              />
+                              {/* THE ARROW AT THE END OF THE ROW, below 1000px (the approved draft): it opens his
+                                  boxes in his own row. Named by the row, so a reader's list of controls tells
+                                  them apart; not drawn from 1000px, where the matrix carries the boxes. */}
+                              <ActionButton
+                                symbol={opened ? SYMBOL.up : SYMBOL.down}
+                                word={t(opened ? 'verification.foldCard' : 'verification.openCard')}
+                                name={t(opened ? 'verification.foldCardNamed' : 'verification.openCardNamed', {
+                                  name: named,
+                                })}
+                                className="button button--secondary moderators__toggle"
+                                aria-expanded={opened}
+                                aria-controls={`moderator-${String(one.id)}-rights`}
+                                onClick={() => {
+                                  setUnfolded(opened ? null : one.id)
+                                }}
+                              />
+                            </div>
+                            {refused !== null && refused.id === one.id && saying(refused.answer)}
+                          </td>
+                          {/* His boxes, only while his row is open: the closed list carries one box per right and
+                              moderator, the matrix's (`RightsMatrix.tsx` says why the two never meet). */}
+                          <td id={`moderator-${String(one.id)}-rights`} className="moderators__rights">
+                            {opened && (
+                              <p className="moderators__address">{one.email}</p>
+                            )}
+                            {opened && (
+                              <RightsOfOne
+                                moderator={one}
+                                rights={rightsOverlay}
+                                busy={savingRights}
+                                onToggle={(moderator, right, granted) => void toggleRight(moderator, right, granted)}
+                                refusal={rightsRefused !== null && rightsRefused.id === one.id ? rightsRefused.node : null}
+                              />
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>
 
-              <h2 className="entity-heading">{t('rights.title')}</h2>
-              <p className="member__note">{t('rights.intro')}</p>
-              <p className="member__note">{t('rights.superadminNote')}</p>
+              {/* THE MATRIX, FROM 1000px. Its heading and the sentence under it go with it; the sentence about the
+                  superadmin stays at every width, under the list where the matrix is not drawn. */}
+              <div className="moderators-rights">
+                <h2 className="moderators-rights__title">
+                  {t('rights.title')}
+                </h2>
+                <p className="moderators-rights__note">
+                  <span className="moderators-rights__intro">{t('rights.intro')} </span>
+                  {t('rights.superadminNote')}
+                </p>
 
-              <RightsMatrix
-                moderators={rows}
-                rights={rightsOverlay}
-                busy={savingRights}
-                onToggle={(moderator, right, granted) => void toggleRight(moderator, right, granted)}
-                refusal={rightsRefused}
-              />
-            </>
+                <RightsMatrix
+                  moderators={rows}
+                  rights={rightsOverlay}
+                  busy={savingRights}
+                  onToggle={(moderator, right, granted) => void toggleRight(moderator, right, granted)}
+                  refusal={rightsRefused}
+                />
+              </div>
+</>
           )
         }}
       </Resource>
