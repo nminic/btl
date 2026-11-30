@@ -355,3 +355,15 @@ export function AlarmIcon({ className }: IconProps) {
     </Stroke>
   )
 }
+
+/** A magnifier: the search box over a table of administration, inside the box beside the words it searches by
+ *  (the approved draft `predlozi/admin/nacrti/05-dogadjaji.html`, owner 28.11.2026). The box keeps its label for
+ *  a reader (`pages/admin/AdminEvents.tsx`). */
+export function SearchIcon({ className }: IconProps) {
+  return (
+    <Stroke className={className}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-4-4" />
+    </Stroke>
+  )
+}

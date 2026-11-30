@@ -1,9 +1,10 @@
-import { useMemo, type ReactNode } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useToday } from '../../clock/useClock'
 import { Unreadable } from '../../components/Unreadable'
 import { plannedBy } from '../../data/going'
 import { raceMeasure } from '../../data/raceLabel'
+import { raceKind } from '../../data/raceKind'
 import type { BtlEvent, Race } from '../../data/types'
 import { combinePair, useAttendance, useEvents, useRaces } from '../../data/useResource'
 import { formatNumber, formatShortDate } from '../../i18n/format'
@@ -51,9 +52,12 @@ function Read({ memberNumber }: { memberNumber: string }) {
      not held back for the one part of it that is an addition. */
   if (state.status === 'error') {
     return (
-      <Section>
+      <section className="profile__planned" aria-labelledby="profile-planned">
+        <h2 className="profile__section" id="profile-planned">
+          {t('profile.plannedHeading')}
+        </h2>
         <Unreadable said={t('profile.plannedUnreadable')} reading={state.reading} onRetry={state.readAgain} />
-      </Section>
+      </section>
     )
   }
 
@@ -75,7 +79,7 @@ function Read({ memberNumber }: { memberNumber: string }) {
   }
 
   return (
-    <Section>
+    <Folded count={planned.length}>
       <div className="table-scroll">
         <table className="table profile__planned-table">
           <caption className="visually-hidden">{t('profile.plannedHeading')}</caption>
@@ -100,20 +104,48 @@ function Read({ memberNumber }: { memberNumber: string }) {
           </tbody>
         </table>
       </div>
-    </Section>
+    </Folded>
   )
 }
 
-/** The block of the planned races, headed the way every block of the profile is (`profile__section`). */
-function Section({ children }: { children: ReactNode }) {
+/**
+ * The block of the planned races, FOLDED until the member opens it.
+ *
+ * Owner, 30.11.2026 (PDL, „Planirane trke na profilu su podrazumevano sklopljene"): „Zelim da na profilu
+ * Planirane trke budu po default-u collapsed". The heading holds the button that opens it, the pattern of
+ * a disclosure (`aria-expanded` on the button, `aria-controls` naming the panel), so the keyboard and a screen
+ * reader get it from the element and nothing else. The panel is `hidden` while folded, which takes the table
+ * out of the tab order and the reading order as well as out of sight. Headed the way every block of the
+ * profile is (`profile__section`).
+ */
+function Folded({ count, children }: { count: number; children: ReactNode }) {
   const { t } = useI18n()
+  const [open, setOpen] = useState(false)
+  const panel = useId()
 
   return (
     <section className="profile__planned" aria-labelledby="profile-planned">
       <h2 className="profile__section" id="profile-planned">
-        {t('profile.plannedHeading')}
+        <button
+          type="button"
+          className="profile__planned-toggle"
+          aria-expanded={open}
+          aria-controls={panel}
+          onClick={() => setOpen((was) => !was)}
+        >
+          <span className="profile__planned-chevron" aria-hidden="true" />
+          {/* The number of the planned races beside the heading, in the shape the heading of the results has it,
+              „Trke 283" (`profile__count`, `CompetitorProfile.tsx`): said as one phrase, „Planirane trke 3", and
+              drawn while the block is folded as well (owner, 30.11.2026, PDL „Uz naslov „Planirane trke” stoji
+              broj"). It counts the rows the table draws, so a race the calendar does not serve is in neither. */}
+          <span>
+            {t('profile.plannedHeading')} <span className="profile__count">{count}</span>
+          </span>
+        </button>
       </h2>
-      {children}
+      <div id={panel} hidden={!open}>
+        {children}
+      </div>
     </section>
   )
 }
@@ -134,9 +166,11 @@ function PlannedRow({ race, event }: { race: Race; event: BtlEvent }) {
           {t(`category.${race.category}`)}
           {': '}
         </span>
-        {/* What the race is measured by, from the one place that answers it: a length, how long it lasts, or
-            nothing for a free race (`data/raceLabel.ts`), and never a length of nought for a race of a time. */}
-        {raceMeasure(race, locale, 2)}
+        {/* Only a race of a length says its length. A race of a time, which has no length fixed in advance and
+            only a limit in hours, stands as the dot alone, the way a free race does, and not as „1 h" (owner,
+            30.11.2026, PDL „Planirane trke na profilu su podrazumevano sklopljene": „neka bude plava tacka
+            kao na BTL RnA"). A free race has nothing to say there already (`data/raceLabel.ts`). */}
+        {raceKind(race.kind) === 'length' ? raceMeasure(race, locale, 2) : null}
       </td>
       <td className="table__hide-phone">{formatNumber(race.ascentM, locale)}</td>
       <td className="table__hide-phone">{formatNumber(race.descentM, locale)}</td>

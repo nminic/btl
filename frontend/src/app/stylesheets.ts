@@ -87,3 +87,6 @@ import '../pages/profile/WriteToMember.css'
 /* The queue of results (29.11.2026): placed last, so it wins only the ties it is in. Its rules about a cell name
    three classes, one more than the compact table's (`styles/table.css`), so they win wherever this stands. */
 import '../pages/admin/ReviewQueue.css'
+/* The list of events in administration (29.11.2026): placed last, so it wins only the ties it is in. Its rules about
+   a cell name three classes, one more than the compact table's (`styles/table.css`), so they win wherever this stands. */
+import '../pages/admin/AdminEvents.css'

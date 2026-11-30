@@ -21,7 +21,7 @@ import { askTheServer, type Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
 import { wordsFor } from '../account/serverWords'
 import { DeletionSaid } from './DeletionSaid'
-import { EntityBar, EntityEditor, RowActions, type Saving } from './EntityEditor'
+import { EntityEditor, NewRecord, RowActions, type Saving } from './EntityEditor'
 import {
   EVENTS,
   RACES,
@@ -49,10 +49,16 @@ import {
   writtenIn,
 } from './eventWrites'
 import '../member/Member.css'
+import './AdminEvents.css'
+import { TableBar } from '../../components/TableBar'
+import { SearchIcon } from '../../app/icons'
 import { useFilterParams } from '../../app/useFilterParams'
 
 /** An overlay holding nothing, which is what this screen starts every visit with. */
 const NOTHING_YET: Overlay = { edits: {}, creations: {}, deletions: {} }
+
+/** Where the search box is, so its label points at it. */
+const SEARCH_ID = 'events-search'
 
 /**
  * ONE RACE A PRESS DID NOT SAVE, AND THE ANSWER THAT SAID SO.
@@ -418,7 +424,7 @@ export function AdminEvents() {
   }
 
   return (
-    <div className="member">
+    <div className="member admin-events">
       {/* The name of the screen is in the navigation beside it and in the
           browser tab (owner, 30.07.2026). It stays in the markup so the page
           has a name for anyone who cannot see which entry is marked. */}
@@ -1456,93 +1462,137 @@ export function AdminEvents() {
           const rows = found.slice(0, 60)
 
           return (
-            <>
-              <EntityBar
-                entity={EVENTS}
-                onNew={() => {
-                  /* Same reason as `onDone`, and reachable without it: a form opened from
-                     the address (`?kopija=`, `?izmena=`) goes away when the address does - the
-                     browser's Back, a link to this list - and `onDone` is never called. A fresh
-                     "new" editor must then inherit nothing of it: not the event whose races
-                     waited, or its first press would send only races, under that event, and make
-                     nothing; and not the table the form held, or it would write the rows of a
-                     copy under the new event. */
-                  forgetTheForm()
-                  setChosen({ mode: 'new' })
-                }}
+            <div className="events-list">
+              {/* THE BAR OVER THE TABLE, IN ONE ROW (owner, 28.11.2026, the approved draft `05-dogadjaji`):
+                  the search, how many are shown as quiet words, and „Novi događaj" at the end of the row
+                  the search is in (owner, 30.07.2026, PDL P21). The search says what it searches in the box
+                  itself and beside a magnifier, and keeps its label for a reader (plan of administration
+                  7.1: „Labela ostaje vezana za polje (WCAG 3.3.2), samo nije vidljiva iznad njega ako polje
+                  već nosi natpis i ikonu lupe"). */}
+              <TableBar
+                count={
+                  /* And how many were left out, which used to be said only on the
+                     screen of races. That screen is gone since 06.08.2026 and this
+                     one is the way to every race, so a search that matches five
+                     hundred events drew sixty of them, the earliest sixty, and said
+                     nothing: everything from this season on was behind a cut with
+                     no sign of it. */
+                  <>
+                    {t('admin.showing', { count: rows.length })}
+                    {found.length > rows.length ? ` ${t('admin.ofMany', { count: found.length })}` : ''}
+                  </>
+                }
+                action={
+                  <NewRecord
+                    entity={EVENTS}
+                    onNew={() => {
+                      /* Same reason as `onDone`, and reachable without it: a form opened from
+                         the address (`?kopija=`, `?izmena=`) goes away when the address does - the
+                         browser's Back, a link to this list - and `onDone` is never called. A fresh
+                         "new" editor must then inherit nothing of it: not the event whose races
+                         waited, or its first press would send only races, under that event, and make
+                         nothing; and not the table the form held, or it would write the rows of a
+                         copy under the new event. */
+                      forgetTheForm()
+                      setChosen({ mode: 'new' })
+                    }}
+                  />
+                }
               >
-                <div className="rankings__filters">
-                  <label className="rankings__field rankings__field--wide">
-                    <span>{t('competitors.search')}</span>
-                    <input
-                      type="search"
-                      value={search}
-                      placeholder={t('admin.searchEvents')}
-                      onChange={(event) => setSearch(event.target.value)}
-                    />
+                <div className="events-search">
+                  <label className="visually-hidden" htmlFor={SEARCH_ID}>
+                    {t('competitors.search')}
                   </label>
+                  <SearchIcon className="events-search__icon" />
+                  <input
+                    id={SEARCH_ID}
+                    type="search"
+                    value={search}
+                    placeholder={t('admin.searchEvents')}
+                    onChange={(event) => setSearch(event.target.value)}
+                  />
                 </div>
-              </EntityBar>
-
-              {/* And how many were left out, which used to be said only on the
-                  screen of races. That screen is gone since 06.08.2026 and this
-                  one is the way to every race, so a search that matches five
-                  hundred events drew sixty of them, the earliest sixty, and said
-                  nothing: everything from this season on was behind a cut with
-                  no sign of it. */}
-              <p className="rankings__count">
-                {t('admin.showing', { count: rows.length })}
-                {found.length > rows.length ? ` ${t('admin.ofMany', { count: found.length })}` : ''}
-              </p>
+              </TableBar>
 
               {/* What the deletion said, DRAWN and not only said (owner, 23.10.2026: the deletion asks and
                   answers as the member's row does, `DeletionSaid.tsx`). */}
               <DeletionSaid said={said} clear={setSaid} />
 
+              {/* ONE TABLE AT EVERY WIDTH, IN TWO SHAPES (owner, 28.11.2026, the approved draft `05-dogadjaji`,
+                  and O3 of the plan of administration): from 1000px a compact row of about 40px, below it a
+                  row of two lines, the name over the day, the town, the races and the kind, with the pencil
+                  and the x beside the words where they fit and under them where they do not
+                  (`AdminEvents.css`). */}
               <div className="table-scroll">
-                <table className="table">
+                <table className="table table--compact events-table">
                   <caption className="visually-hidden">{t('admin.events')}</caption>
                   <thead>
                     <tr>
                       <th scope="col">{t('profile.columns.date')}</th>
                       <th scope="col">{t('profile.columns.event')}</th>
                       <th scope="col">{t('event.place')}</th>
-                      <th scope="col">{t('event.races')}</th>
+                      <th scope="col" className="events-table__races">
+                        {t('event.races')}
+                      </th>
                       <th scope="col">{t('admin.field.kind')}</th>
-                      <th scope="col">{t('admin.form.record')}</th>
+                      <th scope="col" className="events-table__act">
+                        {t('admin.form.record')}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((one) => (
+                    {rows.map((one) => {
+                      /* The day in full and the kind in words, at every width (owner, 28.11.2026, the
+                         drafts as approved: „datumi i vrste događaja pune"). */
+                      const day = formatShortDate(one.date, locale)
+                      /* Counted from the races themselves rather than from
+                         a list the event carries. The list is filled by the
+                         generator and by nothing else, so an event entered or
+                         copied here said it had none while its races were in
+                         the next screen along. */
+                      const racesOfIt = allRaces.filter((race) => race.eventId === one.id).length
+                      /* What is being put on, in words. Every event has a
+                         kind: the type requires it, the form opens on Trka,
+                         and the copy carries it (owner, 10.08.2026). There
+                         is no fallback here, and the day a backend answers
+                         without the field this cell prints the name of the
+                         key, which is the loudest way to find out. */
+                      const kind = t(`event.kind.${one.kind}`)
+
+                      return (
                       <tr key={one.id}>
-                        <td>{formatShortDate(one.date, locale)}</td>
+                        <td>{day}</td>
                         {/* Read here and changed on the form, unlike the town
                             beside it: the address an event answers at is made
                             out of its name and its year (entityForms.ts), and a
                             cell writes one field and cannot put the address
                             right after it. Renamed in a cell, an event kept the
                             address of the name it used to have. */}
-                        <td>{one.name}</td>
+                        <td className="events-table__name">
+                          {/* Cut to an ellipsis where the compact row has no room for all of it, and
+                              whole in the title and for a reader (plan of administration 7.2). */}
+                          <span className="events-table__title" title={one.name}>
+                            {one.name}
+                          </span>{' '}
+                          {/* THE SECOND LINE OF A TELEPHONE (the approved draft): the day, the town, the
+                              races and the kind under the name, the kind last so the ellipsis takes it
+                              first. Drawn below 1000px only, where the cells that say the same are not
+                              drawn and so are not read (`AdminEvents.css`). One run of text after the day,
+                              so it says each fact once to whatever reads the text of the row. */}
+                          <span className="events-table__line">
+                            <b>{day}</b>
+                            {` · ${one.city} · ${t('units.raceCount', { count: racesOfIt })} · ${kind}`}
+                          </span>
+                        </td>
                         {/* Read here and changed on the form, like the name
                             beside it. A town carries the country it is in and a
                             cell writes one field, so a town corrected here left
                             the event in the country of the town it used to be
                             in, and nothing on any screen shows a country. */}
                         <td>{one.city}</td>
-                        {/* Counted from the races themselves rather than from
-                            a list the event carries. The list is filled by the
-                            generator and by nothing else, so an event entered or
-                            copied here said it had none while its races were in
-                            the next screen along. */}
-                        <td>{allRaces.filter((race) => race.eventId === one.id).length}</td>
-                        {/* What is being put on, in words. Every event has a
-                            kind: the type requires it, the form opens on Trka,
-                            and the copy carries it (owner, 10.08.2026). There
-                            is no fallback here, and the day a backend answers
-                            without the field this cell prints the name of the
-                            key, which is the loudest way to find out. */}
-                        <td>{t(`event.kind.${one.kind}`)}</td>
-                        <td>
+                        <td className="events-table__races">{racesOfIt}</td>
+                        <td>{kind}</td>
+                        <td className="events-table__act">
                           <RowActions
                             entity={EVENTS}
                             asks={t('admin.eventDeleteAsk')}
@@ -1597,12 +1647,13 @@ export function AdminEvents() {
                             saying(refusedDelete.answer, WHEN_WRITING_AN_EVENT)}
                         </td>
                       </tr>
-                    ))}
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>
 
-            </>
+            </div>
           )
         }}
       </Resource>

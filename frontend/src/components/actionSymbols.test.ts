@@ -213,6 +213,12 @@ const STAYS_A_WORD = new Map([
   ['pair.breakUp', LISTED],
   ['picture.send', FORM],
   ['profile.clearFilters', LISTED],
+  /* `profile.plannedHeading` stood here as NOT_AN_ACTION from 30.11.2026, the heading of the planned races that is
+     the button opening the folded block. It left on the same day the number came to stand beside it (owner, PDL „Uz
+     naslov „Planirane trke” stoji broj"): the words are then one span with the number in it, `{t(...)} <span>{n}</span>`,
+     and a text that is not a direct child of the button is outside this floor (see the note at the top of the file).
+     Held both ways, so an entry the floor cannot read any more goes with it; the button is still a heading that
+     opens a box and is no action. */
   ['rankings.men', NOT_AN_ACTION],
   ['rankings.women', NOT_AN_ACTION],
   ['registration.resend', FORM],
