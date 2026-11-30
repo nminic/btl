@@ -77,10 +77,19 @@ type Refused = {
  *    switches the symbol off takes it out of the order of focus, so the focus the sheet hands back after
  *    a payment does not stay on it once the row is read again.
  *
- * **On a narrow screen the columns fold under the name** (the coordinator's answer of 22.10.2026, P2,
- * from PDL P24): below 1000px the town and the country, below 700px the basis and the seasons as well,
- * each under the name of its column (`AdminMembers.css`, the two queries of `styles/table.css`). The
- * folded copy is drawn by the same component as the column, so the two cannot say different things.
+ * **ONE ROW IN TWO SHAPES** (owner, 28.11.2026: „Odobravam ekrane", the approved draft `04-clanovi`, and O3 and
+ * O7 of the plan of administration), laid out by `AdminMembers.css`:
+ *
+ * - **From 1000px the five columns, in a row of about 52px** (O7: „broj i kategorija ostaju ispod imena (red 52
+ *   px)"). Under the name the number, „ - " and the category, and the mark Viber with his telephone where he
+ *   asked for it (plan of administration 8.3, approved with the drafts: „Viber se ne crta kao treći red ispod
+ *   imena"; the draft draws it in the line of the number).
+ * - **Below it, the row of a telephone** (O3: „radnje ostaju vidljive u redu, red oko 96 px"): the name, and
+ *   under it the number - the category · the basis · the season · the town, in that order so the dots cut the
+ *   town (the remark of 28.11.2026 on the draft); the symbols beside the words where they fit and under them
+ *   where they do not; and the arrow, which opens what the two lines do not carry: the country, the mark Viber
+ *   and the list of seasons („otvoren red ne ponavlja mesto, osnov i sezonu koje zatvoren red već nosi").
+ *   One row is open at a time (plan 7.3), which the screen holds (`AdminMembers.tsx`).
  *
  * **ONE QUESTION AT A TIME, AND ONE GUARD FOR ALL OF THEM.** The row holds which question is open, and
  * every request it sends goes through `send`: a ref set before the request goes out and read before any
@@ -96,6 +105,8 @@ export function MemberRow({
   one,
   listed,
   settled,
+  opened,
+  onFold,
   onPaid,
   onChanged,
   onInvited,
@@ -105,6 +116,10 @@ export function MemberRow({
   /** The member as the public list has him, or nothing where it does not: the name links to a profile
    *  only where there is one to open. */
   listed: Competitor | undefined
+  /** Whether this row is the one opened by its arrow, which matters below the width of the table only. */
+  opened: boolean
+  /** The arrow was pressed: open this row, or close it where it is the open one. */
+  onFold: () => void
   /** How many actions on this row have succeeded this visit (`useRowRefusal`). */
   settled: number
   /** A payment was booked on a season that held nothing. */
@@ -296,54 +311,83 @@ export function MemberRow({
   const invitable = one.invitation === 'due'
   const unreachable = one.invitation === 'noAccount'
   const country = countryName(one.country)
-  const seasons = <MemberSeasons one={one} onAsk={setAsking} />
+  const category = categoryLabel(categoryCodeFor(one.gender, one.ageBand, one.beginner), t)
+  /* Where the parts the arrow opens are, by the row's own number, so the arrow names this row's and no other's. */
+  const own = `member-${one.memberNumber}`
+  /* THE MARK VIBER BESIDE HIS TELEPHONE, for a member who asked to join the league's community on Viber and for
+     nobody else (owner, PDL P36, 20.11.2026: „Ko je štiklirao, vidi se na ekranu Moderacija članova, oznakom Viber
+     uz broj telefona, a vlasnik ga ručno dodaje u zajednicu"). The server sends the number only for him
+     (`MembersApi.viberPhone`). Drawn in one of two places by the width (`AdminMembers.css`): in the line of the
+     number on a desktop, and in what the arrow opens on a telephone, never as a third line under the name (plan
+     of administration 8.3, approved with the drafts). */
+  const viber =
+    one.viberPhone === undefined ? null : (
+      <>
+        <span className="members-table__viber-mark">{t('admin.memberColumns.viber')}</span> {one.viberPhone}
+      </>
+    )
+  /* The basis and the season it is the basis of, as the second line of a telephone says them: one word each,
+     and a dash where he holds nothing of the season on sale (owner, 22.10.2026: „a bez članstva te sezone
+     crtica"). The season is the one HE holds, never the season the screen is read in, so a member with nothing of
+     it is a dash and not „2027". Said once for a reader, by the basis; the second dash is drawn only. */
+  const dash = <span aria-hidden="true">–</span>
 
   return (
-    <tr>
-      <td>
-        {listed === undefined ? <span>{whose}</span> : <ProfileLink competitor={listed}>{whose}</ProfileLink>}
-        <span className="table__member-number members-table__under">
-          {/* The number and the category in elements of their own, so each can be found by itself. */}
-          <span>{one.memberNumber}</span> -{' '}
-          <span className="table__category">
-            {categoryLabel(categoryCodeFor(one.gender, one.ageBand, one.beginner), t)}
+    <tr className={opened ? 'members-row members-row--open' : 'members-row'}>
+      <td className="members-row__who">
+        <span className="members-row__name">
+          {listed === undefined ? <span>{whose}</span> : <ProfileLink competitor={listed}>{whose}</ProfileLink>}
+        </span>
+        {/* THE LINE UNDER THE NAME (owner, 22.10.2026: „ispod malim fontom (kao trenutnim) članski broj, pa " - ",
+            pa kategorija"), cut at its end where it does not fit and never setting how wide the column is. The
+            number and the category in elements of their own, so each can be found by itself. */}
+        <span className="members-row__line">
+          <span>{one.memberNumber}</span> - <span className="table__category">{category}</span>
+          {viber !== null && (
+            <span className="members-row__wide">
+              <span aria-hidden="true"> · </span>
+              <span className="members-row__viber">{viber}</span>
+            </span>
+          )}
+          <span className="members-row__narrow">
+            {' · '}
+            {word === null ? (
+              <>
+                {dash}
+                <span className="visually-hidden">{t('admin.basisNone')}</span>
+              </>
+            ) : (
+              word
+            )}
+            {' · '}
+            {basis === undefined ? dash : season}
+            {' · '}
+            {one.city}
           </span>
         </span>
-        {/* THE MARK VIBER BESIDE HIS TELEPHONE, for a member who asked to join the league's community on Viber
-            and for nobody else (owner, PDL P36, 20.11.2026: „Ko je štiklirao, vidi se na ekranu Moderacija
-            članova, oznakom Viber uz broj telefona, a vlasnik ga ručno dodaje u zajednicu"). A line of its own
-            under the number and at every width, so the owner reads the number on a telephone as well, and not
-            among the parts below, which are the columns this width folds and say what those columns say
-            (`geometry/membersTable.geometry.ts`). The server sends the number only for him
-            (`MembersApi.viberPhone`). */}
-        {one.viberPhone !== undefined && (
-          <span className="table__member-number members-table__under">
-            <span className="members-table__viber-mark">{t('admin.memberColumns.viber')}</span> {one.viberPhone}
-          </span>
-        )}
-        <dl className="members-table__held">
-          <div className="members-table__narrow">
-            <dt>{t('admin.memberColumns.town')}</dt>
-            <dd>
-              {one.city} <span className="table__member-number">{country}</span>
-            </dd>
+      </td>
+      {/* THE TOWN AND UNDER IT THE COUNTRY (owner, 22.10.2026: „Druga kolona Mesto, a ispod malim fontom kao ovo sa
+          leve strane Država"). On a telephone the town is in the line under the name and this cell is what the
+          arrow opens: the country, named, and the mark Viber. */}
+      <td className="members-row__town" id={`${own}-town`} title={`${one.city}, ${country}`}>
+        <span className="members-row__city">{one.city}</span>
+        <dl className="members-row__facts">
+          <div>
+            <dt>{t('admin.field.country')}</dt> <dd>{country}</dd>
           </div>
-          <div className="table__phone-only">
-            <dt>{t('admin.memberColumns.basis')}</dt>
-            <dd>{basisCell}</dd>
-          </div>
-          <div className="table__phone-only">
-            <dt>{t('admin.memberColumns.seasons')}</dt>
-            <dd>{seasons}</dd>
-          </div>
+          {one.viberPhone !== undefined && (
+            <div className="members-row__viber-fact">
+              <dt>{t('admin.memberColumns.viber')}</dt> <dd>{one.viberPhone}</dd>
+            </div>
+          )}
         </dl>
       </td>
-      <td className="members-table__wide">
-        {one.city}
-        <span className="table__member-number members-table__under">{country}</span>
+      <td className="members-row__basis">{basisCell}</td>
+      <td className="members-row__seasons" id={`${own}-seasons`}>
+        {/* On a telephone the open row names the list, as the draft draws it; a desktop has the column's head. */}
+        <span className="members-row__label">{t('admin.memberColumns.seasons')}</span>
+        <MemberSeasons one={one} onAsk={setAsking} />
       </td>
-      <td className="table__hide-phone">{basisCell}</td>
-      <td className="table__hide-phone">{seasons}</td>
       <td className="members-table__options">
         <span className="members-actions">
           {/* „IZMENI PODATKE", A LINK AND NOT A BUTTON: it goes to a page, the card „Podaci" of his profile,
@@ -401,6 +445,19 @@ export function MemberRow({
             name={t('admin.form.deleteNamed', { name: whose })}
             className="entity-open entity-delete members-actions__delete"
             onClick={() => setAsking({ act: 'delete' })}
+          />
+          {/* THE ARROW AT THE END OF THE ROW OF A TELEPHONE (owner, 28.11.2026, O3 and the approved draft), the shape
+              of the queue of results (`ReviewQueue.tsx`): it opens the country, the mark Viber and the list of
+              seasons, named by the row so a reader's list of controls tells the rows apart. Not drawn from the
+              width of the table up, where the row carries all of it (`AdminMembers.css`). */}
+          <ActionButton
+            symbol={opened ? SYMBOL.up : SYMBOL.down}
+            word={t(opened ? 'verification.foldCard' : 'verification.openCard')}
+            name={t(opened ? 'verification.foldCardNamed' : 'verification.openCardNamed', { name: whose })}
+            className="button button--secondary members-row__toggle"
+            aria-expanded={opened}
+            aria-controls={`${own}-town ${own}-seasons`}
+            onClick={onFold}
           />
         </span>
         <div className="activate__said" role="status">

@@ -103,14 +103,14 @@ for (const at of WIDTHS) {
 
     expect(word, 'the cross carries its word as text').toBe('Obriši')
 
-    /* A SQUARE OF 1.75rem ON THIS ROW, 28px at the size the browser starts from (owner, 25.10.2026: „kvadrati
-       u redu člana su 1.75rem (28px), samo u tom redu, a ostali ekrani ostaju na 2rem"), whatever the look it
-       wears gives a button of padding or height: the rule that makes it one has to win, and only a browser
-       says whether it does. Until that day this asked 32px here; the two rem the rest of the portal keeps
-       are asked of every other screen below („every symbol stands in the middle of its square"). */
+    /* THE PORTAL'S TWO REM ON THIS ROW FROM 1000px AND 40px BELOW IT (the approved draft `04-clanovi`, 28.11.2026,
+       and the plan of administration: „Na telefonu 40 px"), whatever the look it wears gives a button of padding
+       or height: the rule that makes it one has to win, and only a browser says whether it does. From 25.10.2026
+       to that day it was 1.75rem, 28px, on this row only. */
     const square = await cross.boundingBox()
+    const owed = at.width < 1000 ? 40 : 32
 
-    expect(square === null ? null : [Math.round(square.width), Math.round(square.height)]).toEqual([28, 28])
+    expect(square === null ? null : [Math.round(square.width), Math.round(square.height)]).toEqual([owed, owed])
 
     for (const how of ['the pointer', 'the keyboard'] as const) {
       if (how === 'the pointer') {
@@ -259,11 +259,13 @@ for (const at of WIDTHS) {
 /**
  * EVERY SYMBOL STANDS IN THE MIDDLE OF ITS SQUARE, ON EVERY SCREEN THAT DRAWS ONE (review of PR 593).
  *
- * **Two sizes since 25.10.2026, and which one is read off the page, not off a list**: 28px for a symbol on
- * the row of a member (`.members-actions`, `pages/admin/AdminMembers.css`, owner's decision of that day)
- * and 32px, the two rem of `components/ActionButton.css`, for every other. Each size must be drawn
- * somewhere, so neither half can pass by having nothing to ask: the screen of the members draws the
- * smaller, and every other screen the larger.
+ * **Two sizes, and which one is read off the page, not off a list**: 40px on the rows that are drawn as the row of
+ * a telephone (plan of administration, approved with the drafts on 28.11.2026: „Na telefonu 40 px"), the queue of
+ * results and the members below the width of their tables, and 32px, the two rem of `components/ActionButton.css`,
+ * for every other. (The row of a member drew 28px from 25.10.2026, when five symbols did not fit its column; the
+ * approved draft `04-clanovi` draws them at the portal's two rem from 1000px and 40px below, and they fit,
+ * `pages/admin/AdminMembers.css`.) Each size must be drawn somewhere, so neither half can pass by having nothing
+ * to ask.
  *
  * The square is laid out by `components/ActionButton.css`, but the look it wears is each screen's, and
  * a screen's rule of two classes is as heavy as the square's: `.review__decide .button` and
@@ -385,16 +387,16 @@ for (const at of WIDTHS) {
 
             return {
               name: one.getAttribute('aria-label') ?? one.textContent,
-              /* 28 on the row of a member; 40 on the row of the queue of results, of the list of events and of the
-                 list of moderators below the width of their tables, where each is the row of a telephone (plan of
+              /* 40 on the row of a member below 62.5em, and on the row of the queue of results, of the list of events
+                 and of the list of moderators below 1000px, where each is the row of a telephone (plan of
                  administration: „Na telefonu 40 px"); two rem everywhere else. */
               owed:
-                one.closest('.members-actions') !== null
-                  ? 28
-                  : (one.closest('.review-table, .events-table') !== null || one.closest('.moderators__buttons') !== null) &&
-                      document.documentElement.clientWidth < 1000
-                    ? 40
-                    : 32,
+                (one.closest('.members-actions') !== null &&
+                  document.documentElement.clientWidth < 62.5 * parseFloat(getComputedStyle(document.documentElement).fontSize)) ||
+                ((one.closest('.review-table, .events-table') !== null || one.closest('.moderators__buttons') !== null) &&
+                  document.documentElement.clientWidth < 1000)
+                  ? 40
+                  : 32,
               size: [Math.round(square.width), Math.round(square.height)],
               off:
                 drawing === undefined
@@ -409,12 +411,11 @@ for (const at of WIDTHS) {
 
       expect(seen.length, 'the symbols this screen draws').toBeGreaterThanOrEqual(screen.least)
       expect(seen.filter((one) => one.size[0] !== one.owed || one.size[1] !== one.owed)).toEqual([])
-      /* The row of a member draws the smaller square on its screen and nowhere else; every other screen
-         draws the two rem the portal keeps. */
+      /* The screen of the members draws its symbols at forty below the width of its table and at two rem from it
+         (`pages/admin/AdminMembers.css`), so each of the two sizes is drawn somewhere on it across the widths. */
       const members = screen.path === '/sr/administracija/clanovi'
 
-      expect(seen.some((one) => one.owed === 28), 'a symbol of the row of a member is drawn').toBe(members)
-      expect(members || seen.some((one) => one.owed !== 28), 'a symbol of two rem is drawn').toBe(true)
+      expect(!members || seen.some((one) => one.owed === (at.width < 1000 ? 40 : 32)), 'a symbol of the row of a member is drawn').toBe(true)
       expect(seen.filter((one) => one.off > 1)).toEqual([])
       expect(probe.sideways).toBe(0)
     })

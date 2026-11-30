@@ -1,58 +1,60 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { expect } from '@playwright/test'
-import { label, test } from './support/harness.ts'
-import type { Answers, At, Geometry } from './support/harness.ts'
+import { expect, type Page } from '@playwright/test'
+import { answer, label, test } from './support/harness.ts'
+import type { Answers, At } from './support/harness.ts'
 
 /**
- * THE TABLE OF THE MODERATION OF THE MEMBERS DOES NOT SCROLL SIDEWAYS IN ITS BOX, AT ANY WIDTH (PDL P24,
- * „Tabele na telefonu nemaju horizontalni skrol"; owner, 20.10.2026: „Tabela članova u moderaciji članova
- * (klizi bočno u svom okviru na svim širinama, protiv P24) popravlja se pre puštanja").
+ * THE SCREEN „ČLANOVI" OF THE NEW ADMINISTRATION, ASKED OF CHROME (owner, 28.11.2026: „Odobravam ekrane", the approved
+ * draft `04-clanovi`, and O3 and O7 of the plan of administration): one table in two shapes (`AdminMembers.css`).
  *
- * Measured before the change, with the sample: 936px inside a box of 328 at 360, of 736 at 768 and of
- * 796 at 1280 (`pages/admin/AdminMembers.css` says what held it there and what lets it go).
+ * Measured before the change, with the sample, on the same widths: the row was 70px at 1280 (5 in the first screen),
+ * 95px at 768 and 999, and 199px at 360 (none in the first screen); at 360 with the text at 200% the table stood
+ * 590px inside a box of 296.
  *
- * **Asked in Chrome**, because jsdom lays nothing out:
- *
- * **FIVE COLUMNS SINCE 22.10.2026** (owner, „Red na ekranu članova ima pet kolona"): Ime i prezime,
- * Mesto, Osnov, Sezone, Opcije, folded under the name where they do not fit (the coordinator's answer of
- * 22.10.2026, P2). Every list of seasons on the screen is OPENED before anything is measured, because an
- * open list, with „Promeni osnov u oslobođenje" beside the season on sale, is the widest a row can be.
- *
- * 1. **The table's own box is not wider inside than outside**, and the page does not scroll sideways,
- *    at 360, at 700 and 720 (the narrowest a table is drawn with its middle columns), at 768, at 820,
- *    860 and 912 (the navigation stands beside the page from 820, so the box is narrower there than at
- *    768), at 1000 (where „Mesto" comes back as a column) and at 1100 and 1280. **And at every tenth
- *    pixel from 700 to 1100** with the widest rows, because the bands where it did not fit were found
- *    between the widths that were asked.
- * 2. **With the names of the sample, with long ones, and with the widest rows**: the real names the
- *    review of PR 591 used and the longest surname of the sample, every member a member of four
- *    seasons with the fourth on sale, and the town and the country of the sample with the longest
- *    names. A row of the sample holds „Promeni osnov u oslobođenje", and the case asks that it was on
- *    the screen.
- * 3. **The columns each width draws, by their heads**: the name and the options on a telephone, with the
- *    town, the basis and the seasons under the name; from 700 the basis and the seasons as columns as
- *    well, the town still under the name; from 1000 all five. A table that fits because a column is
- *    missing that the owner did not take away would otherwise pass. **And what is folded under the name
- *    says what its column says**, at every width where it is drawn, and nothing is folded where the
- *    column is drawn.
- * 3a. **Every drawn cell stands under its own head, and a row draws as many cells as the head does**:
- *    a cell whose column is hidden in the head and drawn in the body passes every count of heads and
- *    every width, and puts the year of the last season under the record's head (review of PR 594).
- * 4. **No word of a name, a town, a head or a pill is broken inside the word** (owner, 20.10.2026,
- *    „imena ostaju cela"), at every width.
- * 5. **At 200% text the page does not scroll sideways**, at 360, 768 and 1280. The table's box may
- *    there: PDL P24, „[DOPUNJENO 12.08.2026] … Kad čitalac uveća tekst … Skrol je unutar kutije tabele,
- *    a sama strana se ne pomera bočno." At 360 the search beside the filter moved the page 32px.
+ * 1. **Neither the page nor the table's box scrolls sideways, at any width and at 200% text** (PDL P24; the
+ *    coordinator's measure for this screen: „ni strana ni kutija tabele ne smeju bočno da klize"): 360, 768, 820,
+ *    912, 999, 1000, 1100 and 1280, and 360, 768, 999, 1000 and 1280 at 200%, with the members of the sample, with
+ *    long names, and with the widest rows.
+ * 2. **The shape each width draws**: the five heads over five cells a row from 62.5em (1000px at the ordinary text),
+ *    every cell under its own head; below it no head and the row of a telephone, with its arrow.
+ * 3. **The rows are as tall as the owner chose** (O7: „red 52 px"; O3: „red oko 96 px"), with a margin for the
+ *    fonts of the runner of CI: at most 56px at 1000 and 1280, at most 104px at 360.
+ * 4. **No word of a name, a town, a head or a word of the row is broken inside the word** (owner, 20.10.2026), at
+ *    every width and at 200%, and the line under the name is one line (cut at its end on a telephone).
+ * 5. **The mark Viber is in the line of the number on a desktop, never a third line** (plan of administration 8.3,
+ *    approved with the drafts), and on a telephone only in the row its arrow opened.
+ * 6. **What the arrow opens is seen whole**: the country, the mark Viber and the list of seasons, with no button of
+ *    its own, every season inside the box; and on a desktop the list opens under its button and is seen whole too.
+ *    Which boxes act is the frozen seasons' (owner, 24.11.2026).
  */
 
 /** The day the moderation of the members is read on. */
 test.use({ theDay: '2026-10-20' })
 
-function sample<T>(name: string): T {
-  const read: T = JSON.parse(
-    readFileSync(fileURLToPath(new URL(`../src/test/mock/${name}.json`, import.meta.url)), 'utf-8'),
+const MOCK = fileURLToPath(new URL('../src/test/mock/', import.meta.url))
+
+/** Every answer of the sample, under the address it answers, so no counter of the strip says a source is down and
+ *  draws its alarm over the screen being measured (`actionTip.geometry.ts` is the shape). */
+function everyAnswer(dir = MOCK, prefix = ''): Record<string, unknown> {
+  return Object.fromEntries(
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry): [string, unknown][] => {
+      const at = join(dir, entry.name)
+
+      if (entry.isDirectory()) {
+        return Object.entries(everyAnswer(at, `${prefix}${entry.name}/`))
+      }
+
+      return entry.name.endsWith('.json')
+        ? [[`/api/${prefix}${entry.name.slice(0, -'.json'.length)}`, JSON.parse(readFileSync(at, 'utf-8'))]]
+        : []
+    }),
   )
+}
+
+function sample<T>(name: string): T {
+  const read: T = JSON.parse(readFileSync(join(MOCK, `${name}.json`), 'utf-8'))
 
   return read
 }
@@ -61,15 +63,12 @@ const MEMBERS = sample<Record<string, unknown>[]>('members')
 
 /** Somebody who moderates the members: a superadmin, who may do everything (`useMay`). */
 const SAMPLE: Answers = {
+  ...everyAnswer(),
+  '/api/frozen-seasons': [],
   '/api/me': { role: 'superadmin', account: 41, membershipBasis: null },
-  '/api/members': MEMBERS,
-  '/api/competitors': sample('competitors'),
 }
 
-/**
- * THE NAMES THE REVIEW OF PR 591 USED, which are real ones, and the longest surname of the sample
- * (22 letters, a hyphen in it). Cycled over every member, so the table carries each of them.
- */
+/** The names the review of PR 591 used, which are real ones, and the longest surname of the sample. */
 const REAL_NAMES = [
   ['Ana', 'Hadživukašinović'],
   ['Aleksandra', 'Konstantinović'],
@@ -85,50 +84,33 @@ const FOUR_SEASONS = [
   { season: 2030, basis: 'feeExempt' },
 ]
 
-/**
- * 2027 and 2028 FROZEN, 2029 ENDED AND NOT, 2030 ON SALE: the three states of a box in one open list (owner,
- * 24.11.2026, „posle zamrzavanja se sme štiklirati i odštiklirati", and the box of a season that ended is
- * switched off until its freeze).
- */
+/** 2027 and 2028 frozen, 2029 ended and not, 2030 on sale: the three states of a box in one open list. */
 const FROZEN = [{ season: 2027 }, { season: 2028 }]
+
+function renamed(one: Record<string, unknown>, index: number) {
+  const [firstName, lastName] = REAL_NAMES[index % REAL_NAMES.length] ?? REAL_NAMES[0]
+
+  return { ...one, firstName, lastName, city: 'Sremski Karlovci', country: 'BA', seasonOnSale: 2030 }
+}
 
 const LONG: Answers = {
   ...SAMPLE,
   '/api/frozen-seasons': FROZEN,
-  '/api/members': MEMBERS.map((one, index) => {
-    const [firstName, lastName] = REAL_NAMES[index % REAL_NAMES.length] ?? REAL_NAMES[0]
-
-    return { ...one, firstName, lastName, city: 'Sremski Karlovci', country: 'BA', seasons: FOUR_SEASONS, seasonOnSale: 2030 }
-  }),
+  '/api/members': MEMBERS.map((one, index) => ({ ...renamed(one, index), seasons: FOUR_SEASONS })),
 }
 
-/**
- * THE WIDEST ROWS (review of PR 594): the long names and the long town, the four seasons and the basis
- * all on „Oslobođen članarine", the longest pill (but the one row paid, which keeps the widest record),
- * and the basis of 2028.
- */
+/** The widest rows: the long names and town, four seasons on the exemption, and the basis of the season on sale on
+ *  the exemption but the one row paid, which keeps „Promeni osnov u oslobođenje" in its list. */
 const WORST: Answers = {
   ...SAMPLE,
   '/api/frozen-seasons': FROZEN,
-  '/api/members': MEMBERS.map((one, index) => {
-    const [firstName, lastName] = REAL_NAMES[index % REAL_NAMES.length] ?? REAL_NAMES[0]
-
-    return {
-      ...one,
-      firstName,
-      lastName,
-      city: 'Sremski Karlovci',
-      country: 'BA',
-      seasonOnSale: 2030,
-      seasons: FOUR_SEASONS.map((held) => ({ ...held, basis: 'feeExempt' })),
-      /* Every basis on the exemption but the one paid: that row keeps „Promeni osnov u oslobođenje", the
-         widest the record can be, and its pill is the shorter one, so the column of the basis is still
-         set by the longest. */
-      ...(one.membershipBasis === undefined || one.membershipBasis === 'payment'
-        ? {}
-        : { membershipBasis: 'feeExempt', membershipSeason: 2030 }),
-    }
-  }),
+  '/api/members': MEMBERS.map((one, index) => ({
+    ...renamed(one, index),
+    seasons: FOUR_SEASONS.map((held) => ({ ...held, basis: 'feeExempt' })),
+    ...(one.membershipBasis === undefined || one.membershipBasis === 'payment'
+      ? { seasons: FOUR_SEASONS.map((held) => ({ ...held, basis: held.season === 2030 ? 'payment' : 'feeExempt' })), membershipBasis: 'payment', membershipSeason: 2030 }
+      : { membershipBasis: 'feeExempt', membershipSeason: 2030 }),
+  })),
 }
 
 const CASES = [
@@ -140,54 +122,34 @@ const CASES = [
 /** The heads of the five columns, in order. */
 const ALL = ['Ime i prezime', 'Mesto', 'Osnov', 'Sezone', 'Opcije']
 
-/** What a width draws (the coordinator's answer of 22.10.2026, P2). */
-function drawnAt(width: number): string[] {
-  if (width < 700) {
-    return ['Ime i prezime', 'Opcije']
-  }
+/** Whether a width draws the table's shape: from 62.5em, which moves with the text. */
+const wide = (at: At) => at.width / (at.text / 100) >= 1000
 
-  return width < 1000 ? ['Ime i prezime', 'Osnov', 'Sezone', 'Opcije'] : ALL
-}
-
-/** What a width folds under the name, by the column it stands for. */
-function foldedAt(width: number): string[] {
-  if (width < 700) {
-    return ['Mesto', 'Osnov', 'Sezone']
-  }
-
-  return width < 1000 ? ['Mesto'] : []
-}
-
-const WIDTHS = [360, 700, 720, 768, 820, 860, 912, 1000, 1100, 1280]
-
-/** Opens the moderation of the members with every member on it, and reads the table. */
-async function readTheTable(open: Geometry['open'], at: At, answers: Answers) {
+/** Opens the screen with every member on it. */
+async function openTheScreen(open: (at: At, path: string, ready: string, answers: Answers) => Promise<{ page: Page; probe: { sideways: number; widened: number } }>, at: At, answers: Answers) {
   const { page, probe } = await open(at, '/sr/administracija/clanovi', 'table.members-table tbody tr', answers)
 
-  /* Everybody ever given a number, so the rows that record a payment are among them as well. */
   await page.getByRole('combobox').first().selectOption('all')
-
-  /* EVERY LIST OF SEASONS THE WIDTH DRAWS, OPENED: the copy the stylesheet hides is not pressed. */
-  const toggles = page.locator('table.members-table button[aria-expanded]')
-
-  for (let index = 0; index < (await toggles.count()); index += 1) {
-    const toggle = toggles.nth(index)
-
-    if (await toggle.isVisible()) {
-      await toggle.click()
-    }
-  }
-
-  await page.getByText('Promeni osnov u oslobođenje').filter({ visible: true }).first().waitFor({ state: 'visible' })
-
-  /* The list is read once every answer has arrived, `/api/frozen-seasons` among them: a frozen box acts only
-     then. Waited on the network and not on a box that acts, so a box that never acts fails the assertion below
-     and not a wait that runs out. */
   await page.waitForLoadState('networkidle')
-  /* The pointer is parked off the table again: the last press left it over a control. */
-  await page.mouse.move(1, 1)
 
-  const seen = await page.evaluate(() => {
+  return { page, probe }
+}
+
+/** Opens what a row shows only when asked: the list of seasons on a desktop, the row itself on a telephone. The row
+ *  is found by its number, which the sample gives one member each. */
+async function openRowOf(page: Page, memberNumber: string) {
+  const row = page.locator('table.members-table tbody tr').filter({ hasText: memberNumber })
+  /* Whichever of the two the page draws, found by being drawn and not by the width asked for, so a page that drew
+     the wrong shape fails the assertions about the shape below and not a wait for a button that is not there. */
+  const arrow = row.getByRole('button', { name: /^Prikaži: / })
+
+  await ((await arrow.isVisible()) ? arrow : row.getByRole('button', { name: /^Sezone, / })).click()
+  await page.mouse.move(1, 1)
+}
+
+/** What the table says of itself, read once everything asked for is open. */
+async function readTheTable(page: Page) {
+  return page.evaluate(() => {
     const table = document.querySelector('table.members-table')
     const box = table?.closest('.table-scroll')
 
@@ -197,71 +159,41 @@ async function readTheTable(open: Geometry['open'], at: At, answers: Answers) {
 
     const drawn = (one: Element) => getComputedStyle(one).display !== 'none' && one.getClientRects().length > 0
     const rows = [...table.querySelectorAll('tbody tr')]
+    const heads = [...table.querySelectorAll('thead th')]
+    const drawnHeads = heads.filter(drawn)
+    const named = (one: Element | undefined) => (one?.textContent ?? '').trim()
 
-    /* Every word of every drawn cell but the record's, cut where the portal may cut it (a space, a
-       hyphen), and the ones whose letters stand on more than one line: those were broken inside the
-       word. The record holds symbols whose words are text clipped to a pixel (`visually-hidden`), which
-       a range would answer for where the letters WOULD stand unclipped. */
+    /* Every word drawn in the table but the symbols' (their words are clipped to a pixel), cut where the portal may
+       cut it (a space, a hyphen), and the ones whose letters stand on more than one line. */
     const said: string[] = []
     const broken: string[] = []
-    const cells = [...table.querySelectorAll('thead th, tbody td')].filter(
-      (cell) => drawn(cell) && cell !== cell.parentElement?.lastElementChild,
-    )
+    const walk = document.createTreeWalker(table, NodeFilter.SHOW_TEXT)
 
-    for (const cell of cells) {
-      const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+    for (let node = walk.nextNode(); node !== null; node = walk.nextNode()) {
+      const parent = node.parentElement
 
-      for (let node = walk.nextNode(); node !== null; node = walk.nextNode()) {
-        const parent = node.parentElement
+      if (parent === null || !drawn(parent) || parent.closest('.members-actions') !== null || parent.closest('.visually-hidden') !== null) {
+        continue
+      }
 
-        if (parent === null || !drawn(parent)) {
-          continue
-        }
+      for (const word of (node.textContent ?? '').matchAll(/[^\s-]+/g)) {
+        const range = document.createRange()
 
-        for (const word of (node.textContent ?? '').matchAll(/[^\s-]+/g)) {
-          const range = document.createRange()
+        range.setStart(node, word.index)
+        range.setEnd(node, word.index + word[0].length)
 
-          range.setStart(node, word.index)
-          range.setEnd(node, word.index + word[0].length)
+        const lines = new Set([...range.getClientRects()].map((one) => Math.round(one.top / 4)))
 
-          const lines = new Set([...range.getClientRects()].map((one) => Math.round(one.top / 4)))
+        said.push(word[0])
 
-          said.push(word[0])
-
-          if (lines.size > 1) {
-            broken.push(word[0])
-          }
+        if (lines.size > 1) {
+          broken.push(word[0])
         }
       }
     }
 
-    /* WHAT EACH ROW FOLDS UNDER THE NAME, found by being drawn in that cell and not by the class of the box
-       that holds it (a box that lost its class is drawn at every width, and a guard that looked for the
-       class would not see it), each said as its column says it: the list of seasons by the words on its
-       button, everything else by its text. */
-    const heads = [...table.querySelectorAll('thead th')]
-    const named = (one: Element | undefined) => (one?.textContent ?? '').trim()
-    const says = (one: Element) => {
-      const toggle = one.querySelector('button[aria-expanded]')
-
-      return (toggle === null ? one.textContent ?? '' : toggle.textContent ?? '').replace(/\s+/g, '')
-    }
-    const folded = rows.map((row) => {
-      const first = row.children[0]
-      const parts = first === undefined ? [] : [...first.querySelectorAll('dd')].filter(drawn)
-
-      return parts.map((part) => {
-        const name = named(part.previousElementSibling ?? undefined)
-        const column = [...row.children][heads.findIndex((head) => named(head) === name)]
-
-        return { name, here: says(part), there: column === undefined ? '' : says(column) }
-      })
-    })
-
-    /* Every drawn cell against the head drawn over it, found by where the two stand and not by their
-       order: the head over the middle of the cell must be the cell's own (the head at its index). */
-    const drawnHeads = heads.filter(drawn)
-    const misplaced = rows.flatMap((row, index) => {
+    /* Every drawn cell against the head drawn over it, found by where the two stand and not by their order. */
+    const misplaced = drawnHeads.length === 0 ? [] : rows.flatMap((row, index) => {
       const all = [...row.children]
       const shown = all.filter(drawn)
       const wrong: string[] = []
@@ -278,27 +210,35 @@ async function readTheTable(open: Geometry['open'], at: At, answers: Answers) {
 
           return middle >= edges.left && middle <= edges.right
         })
-        const own = heads[all.indexOf(cell)]
 
-        if (over !== own) {
-          wrong.push(`row ${String(index)}: the cell of „${named(own)}" stands under „${named(over)}"`)
+        if (over !== heads[all.indexOf(cell)]) {
+          wrong.push(`row ${String(index)}: the cell of „${named(heads[all.indexOf(cell)])}" stands under „${named(over)}"`)
         }
       }
 
       return wrong
     })
 
-    /* EVERY OPENED LIST OF SEASONS IS SEEN WHOLE (the coordinator's measurement of 24.11.2026, „spisak se vidi
-       ceo, bez klizača i bez bočnog klizanja"): it scrolls in neither direction inside itself, and each of its
-       seasons stands inside the list and inside the table's box, side to side. And which of its boxes ACT,
-       by season, which is what the browser draws off `/api/frozen-seasons` (`pages/admin/MemberSeasons.tsx`). */
+    /* The mark Viber where it is drawn, and whether it stands on the line of the number. */
+    const vibers = [...table.querySelectorAll('tbody tr')].flatMap((row) =>
+      [...row.querySelectorAll('*')]
+        .filter((one) => one.children.length === 0 && one.textContent === 'Viber' && drawn(one))
+        .map((mark) => {
+          const number = [...row.querySelectorAll('span')].find((one) => /^\d{6}$/.test(one.textContent ?? ''))
+          const top = (one: Element | undefined) => Math.round(one?.getBoundingClientRect().top ?? -1)
+
+          return { onTheLineOfTheNumber: top(mark) === top(number), open: row.className.includes('--open') }
+        }),
+    )
+
+    /* Every opened list of seasons is seen whole, and which of its boxes act. */
     const outer = box.getBoundingClientRect()
     const lists = [...table.querySelectorAll('.members-seasons__list')].filter(drawn)
     const clipped = lists.flatMap((list, index) => {
       const own = list.getBoundingClientRect()
       const wrong: string[] = []
 
-      if (list.scrollHeight > list.clientHeight || list.scrollWidth > list.clientWidth) {
+      if (list.scrollHeight > list.clientHeight + 0.5 || list.scrollWidth > list.clientWidth + 0.5) {
         wrong.push(`list ${String(index)} scrolls inside itself`)
       }
 
@@ -318,47 +258,86 @@ async function readTheTable(open: Geometry['open'], at: At, answers: Answers) {
         .map((one) => (one.closest('label')?.textContent ?? '').trim())
         .join(' '),
     )
+    const heights = rows.map((one) => one.getBoundingClientRect().height).sort((left, right) => left - right)
+    /* THE LINE UNDER THE NAME IS ONE LINE (the approved draft: „drugi red ... da se seče mesto"), cut at its end on a
+       telephone and whole on a desktop, never two lines: counted by the line boxes of its words. */
+    const lines = [...table.querySelectorAll('tbody tr td:first-child > span:nth-child(2)')]
+      .filter(drawn)
+      .filter((line) => {
+        /* Its words as they are drawn, not the ones put out of sight for a reader (`.visually-hidden`), which stand
+           in a box of one pixel and so on a line of their own each. */
+        const tops: number[] = []
+        const walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT)
+
+        for (let node = walk.nextNode(); node !== null; node = walk.nextNode()) {
+          const parent = node.parentElement
+
+          if (parent === null || !drawn(parent) || parent.closest('.visually-hidden') !== null || (node.textContent ?? '').trim() === '') {
+            continue
+          }
+
+          const range = document.createRange()
+
+          range.selectNodeContents(node)
+
+          for (const one of range.getClientRects()) {
+            tops.push(one.top)
+          }
+        }
+
+        /* Two lines stand a line apart; words of one line differ in their tops by a pixel or two at most. */
+        return tops.length > 0 && Math.max(...tops) - Math.min(...tops) > 8
+      }).length
 
     return {
+      rows: rows.length,
+      heads: drawnHeads.map((one) => named(one)),
+      misplaced: misplaced.slice(0, 6),
+      arrows: [...table.querySelectorAll('button[aria-label^="Prikaži: "], button[aria-label^="Sakrij: "]')].filter(drawn).length,
+      seasonButtons: [...table.querySelectorAll('button[aria-label^="Sezone, "]')].filter(drawn).length,
+      vibers,
       lists: lists.length,
       clipped: clipped.slice(0, 6),
       acting: [...new Set(acting)],
-      misplaced: misplaced.slice(0, 6),
+      countries: [...table.querySelectorAll('tbody tr')].filter((row) => [...row.querySelectorAll('dd')].some((one) => drawn(one))).length,
+      median: heights[Math.floor(heights.length / 2)] ?? 0,
+      lines,
+      /* Lines under a name that are cut: wider inside than the box that shows them. */
+      cut: [...table.querySelectorAll('tbody tr td:first-child > span:nth-child(2)')]
+        .filter((line) => drawn(line) && line.scrollWidth > line.clientWidth + 0.5)
+        .map((line) => (line.textContent ?? '').trim()),
       inside: box.scrollWidth,
       outside: box.clientWidth,
-      heads: [...table.querySelectorAll('thead th')].filter(drawn).map((one) => (one.textContent ?? '').trim()),
-      rows: rows.length,
-      words: [...table.querySelectorAll('tbody button')].filter(drawn).map((one) => (one.textContent ?? '').trim()),
-      folded,
       said,
       broken,
     }
   })
-
-  return { probe, seen }
 }
 
-for (const width of WIDTHS) {
-  const at: At = { width, text: 100 }
+const WIDTHS: At[] = [360, 768, 820, 912, 999, 1000, 1100, 1280].map((width) => ({ width, text: 100 }))
+const LARGE: At[] = [360, 768, 999, 1000, 1280].map((width) => ({ width, text: 200 }))
 
+for (const at of [...WIDTHS, ...LARGE]) {
   for (const [what, answers] of CASES) {
-    test(`the table of the members fits its box, with ${what}, at ${label(at)}`, async ({ open }) => {
-      const { probe, seen } = await readTheTable(open, at, answers)
+    if (at.text === 200 && what === 'the members of the sample') {
+      continue
+    }
+
+    test(`the screen of the members fits, in the shape its width draws, with ${what}, at ${label(at)}`, async ({ open }) => {
+      const { page, probe } = await openTheScreen(open, at, answers)
+
+      /* The row of the member who asked for Viber in the sample, and in the long ones the row of a payment, which holds
+         „Promeni osnov u oslobođenje": the two widest things an open row can carry. */
+      await openRowOf(page, what === 'the members of the sample' ? '000006' : '000027')
+
+      const seen = await readTheTable(page)
 
       expect(probe.sideways).toBe(0)
-
-      /* Measured is not assumed: every member of the sample is a row, and the widest record is drawn. */
+      expect(probe.widened).toBe(0)
       expect(seen.rows).toBe(MEMBERS.length)
-      expect(seen.words).toContain('Promeni osnov u oslobođenje')
-
-      expect(seen.heads).toEqual(drawnAt(width))
-      expect(seen.misplaced, 'cells that do not stand under their own head').toEqual([])
-
-      /* Under the name, on every row, exactly the columns this width folds, each saying what its column
-         says. */
-      expect(seen.folded.filter((parts) => parts.map((one) => one.name).join() !== foldedAt(width).join())).toEqual([])
-      expect(seen.folded.flat().filter((one) => one.here !== one.there)).toEqual([])
-
+      expect(seen.inside, `the table's box scrolls: ${String(seen.inside)} inside ${String(seen.outside)}`).toBeLessThanOrEqual(seen.outside)
+      expect(seen.broken, 'words broken inside the word').toEqual([])
+      expect(seen.lines, 'lines under a name that stand on more than one line').toBe(0)
       expect(seen.said.length).toBeGreaterThan(MEMBERS.length * 2)
 
       if (what !== 'the members of the sample') {
@@ -366,56 +345,118 @@ for (const width of WIDTHS) {
         expect(seen.said).toContain('Karađorđević')
       }
 
-      expect(seen.broken, 'words broken inside the word').toEqual([])
+      if (wide(at)) {
+        expect(seen.heads).toEqual(ALL)
+        expect(seen.misplaced, 'cells that do not stand under their own head').toEqual([])
+        expect(seen.arrows, 'arrows drawn on a desktop').toBe(0)
+        /* On a desktop the line under the name is never cut: the mark Viber and the telephone in it are what the owner
+           reads it for (PDL P36), and the town gives way instead (`AdminMembers.css`). */
+        expect(seen.cut, 'lines under a name cut on a desktop').toEqual([])
+        expect(seen.seasonButtons).toBe(MEMBERS.length)
+      } else {
+        expect(seen.heads).toEqual([])
+        expect(seen.arrows).toBe(MEMBERS.length)
+        /* On a telephone the list has no button: the arrow opened it. */
+        expect(seen.seasonButtons).toBe(0)
+        expect(seen.countries, 'rows that show the country').toBe(1)
+      }
 
-      /* Every list this width draws was opened and is seen whole; with four seasons, 2027 and 2028 frozen,
-         2029 ended and not frozen and 2030 on sale, exactly the frozen two and the one on sale act. */
-      expect(seen.lists).toBe(MEMBERS.length)
-      expect(seen.clipped, 'opened lists of seasons not seen whole').toEqual([])
+      /* One list open, seen whole; with four seasons, 2027 and 2028 frozen, 2029 ended and 2030 on sale, exactly the
+         frozen two and the one on sale act. */
+      expect(seen.lists).toBe(1)
+      expect(seen.clipped, 'the opened list of seasons is not seen whole').toEqual([])
 
       if (what !== 'the members of the sample') {
         expect(seen.acting).toEqual(['2027 2028 2030'])
+        await expect(page.getByRole('button', { name: 'Promeni osnov u oslobođenje' })).toBeVisible()
       }
 
-      expect(seen.inside, `the table's box scrolls: ${String(seen.inside)} inside ${String(seen.outside)}`).toBeLessThanOrEqual(
-        seen.outside,
-      )
+      if (what === 'the members of the sample') {
+        /* The mark Viber: on the line of the number on a desktop, and only in the open row on a telephone. */
+        expect(seen.vibers.length).toBe(1)
+        expect(seen.vibers.every((one) => (wide(at) ? one.onTheLineOfTheNumber : one.open))).toBe(true)
+      }
     })
   }
 }
 
-for (const width of [360, 768, 1280]) {
-  const at: At = { width, text: 200 }
+/* THE HEIGHT OF A ROW, closed, with the sample (O7: 52px; O3: about 96px). */
+for (const [at, most] of [
+  [{ width: 1280, text: 100, height: 800 }, 56],
+  [{ width: 1000, text: 100, height: 800 }, 56],
+  [{ width: 360, text: 100, height: 740 }, 104],
+] as const) {
+  test(`a closed row of the members is as tall as the owner chose, at ${label(at)}`, async ({ open }) => {
+    const { page } = await openTheScreen(open, at, SAMPLE)
+    const seen = await readTheTable(page)
 
-  test(`the page with the table of the members does not scroll sideways, with long names, at ${label(at)}`, async ({
-    open,
-  }) => {
-    const { probe, seen } = await readTheTable(open, at, LONG)
-
-    /* Measured is not assumed: the long names are on the screen. */
-    expect(seen.said).toContain('Hadživukašinović')
-    expect(probe.widened).toBe(0)
-    expect(probe.sideways).toBe(0)
-    expect(seen.broken, 'words broken inside the word').toEqual([])
+    expect(seen.median, JSON.stringify({ median: seen.median })).toBeLessThanOrEqual(most)
   })
 }
 
-/* EVERY TENTH PIXEL FROM 700 TO 1100, with the widest rows (review of PR 594): the bands where the table
-   did not fit, 700 to 722, 820 to 910 and 1000 to 1025, lay between the widths that were asked. */
-for (let width = 700; width <= 1100; width += 10) {
+/* WHAT THE CELL OF THE SYMBOLS HOLDS IS CUT AT ITS SPACES (review of PR 861, round 2, high): the rule that keeps every
+   cell of the row to one line (`AdminMembers.css`, from 62.5em) was written on that cell too, and the server's word
+   under a refused symbol and the sheets of the questions stand inside it, so on 1000 and 1280 they drew on one line
+   (179px of box, 345px of words) and pushed the table's box 145px sideways. Asked here by the refusal of a deletion
+   (`DELETE` answered 409, the member's account administering the portal), and by the sheet itself. */
+const REFUSAL = 'Nalog ovog člana administrira portal, pa se član ne može obrisati odavde.'
+const SAID = 'Ovaj nalog je administrator portala i ne briše se odavde.'
+
+for (const width of [1000, 1280]) {
   const at: At = { width, text: 100 }
 
-  test(`the table of the members fits its box, with the widest rows, at ${label(at)} (the sweep)`, async ({ open }) => {
-    const { probe, seen } = await readTheTable(open, at, WORST)
+  test(`a refused deletion is said in more than one line and moves nothing sideways, at ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, '/sr/administracija/clanovi', 'table.members-table tbody tr', SAMPLE)
 
-    expect(probe.sideways).toBe(0)
-    expect(seen.rows).toBe(MEMBERS.length)
-    expect(seen.said).toContain('Hadživukašinović')
-    expect(seen.heads).toEqual(drawnAt(width))
-    expect(seen.misplaced, 'cells that do not stand under their own head').toEqual([])
-    expect(seen.broken, 'words broken inside the word').toEqual([])
-    expect(seen.inside, `the table's box scrolls: ${String(seen.inside)} inside ${String(seen.outside)}`).toBeLessThanOrEqual(
-      seen.outside,
+    await page.route('**/api/**', (route) =>
+      route.request().method() === 'GET'
+        ? route.fallback()
+        : route.fulfill({ status: 409, json: { reason: REFUSAL } }),
     )
+    await page.getByRole('combobox').first().selectOption('all')
+    await page.waitForLoadState('networkidle')
+
+    const cross = page.getByRole('button', { name: /^Obriši: / }).nth(2)
+
+    await cross.scrollIntoViewIfNeeded()
+    await cross.click()
+
+    const sheet = page.getByRole('dialog', { name: 'Obriši člana?' })
+
+    await sheet.waitFor({ state: 'visible' })
+
+    /* The sheet standing in the cell, read while it is open: its words are cut at spaces like any sentence. */
+    const sheetSpaces = await sheet.evaluate((one) => ({
+      own: getComputedStyle(one).whiteSpace,
+      words: [...one.querySelectorAll('p, h1, h2, h3, span')].map((word) => getComputedStyle(word).whiteSpace),
+    }))
+
+    expect(sheetSpaces.own).toBe('normal')
+    expect(sheetSpaces.words.filter((one) => one !== 'normal')).toEqual([])
+
+    await answer(sheet.getByRole('button', { name: 'Obriši' }))
+
+    const said = page.getByText(SAID)
+
+    await expect(said, 'the refusal is not said on the screen').toBeVisible({ timeout: 15_000 })
+
+    const seen = await said.evaluate((one) => {
+      const box = one.closest('.table-scroll')
+      const root = document.documentElement
+      const lineHeight = Number.parseFloat(getComputedStyle(one).lineHeight)
+
+      return {
+        whiteSpace: getComputedStyle(one).whiteSpace,
+        lines: Math.round(one.getBoundingClientRect().height / (Number.isNaN(lineHeight) ? 16 : lineHeight)),
+        boxInside: box?.scrollWidth ?? -1,
+        boxOutside: box?.clientWidth ?? -1,
+        pageSideways: Math.max(0, root.scrollWidth - root.clientWidth),
+      }
+    })
+
+    expect(seen.whiteSpace).toBe('normal')
+    expect(seen.lines, 'the sentence stands on one line').toBeGreaterThan(1)
+    expect(seen.boxInside, `the table's box scrolls: ${String(seen.boxInside)} inside ${String(seen.boxOutside)}`).toBeLessThanOrEqual(seen.boxOutside)
+    expect(seen.pageSideways).toBe(0)
   })
 }

@@ -5,7 +5,7 @@ import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { whoDraws } from '../src/test/whoDraws.ts'
 import { whoIAm } from '../src/test/theAnswer.ts'
-import { label, notMeasured, test } from './support/harness.ts'
+import { label, LATER_THAN_THE_SECOND_PRESS, notMeasured, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 
 /**
@@ -177,7 +177,9 @@ const SHEETS: Sheet[] = [
   },
   {
     draws: 'pages/admin/MemberPaymentSheet.tsx',
-    reaches: { width: 360, text: 100 },
+    /* Measured again on the members' screen of PR 861 (30.11.2026): the cross of a row stands across from the way out of
+       the sheet at 360px and 200% text, not at 100%, where it reaches only the first button. */
+    reaches: { width: 360, text: 200 },
     path: '/sr/administracija/clanovi',
     ready: 'table.members-table tbody tr',
     answers: { '/api/me': ADMIN, '/api/members': sample('members'), '/api/competitors': sample('competitors') },
@@ -186,7 +188,9 @@ const SHEETS: Sheet[] = [
   },
   {
     draws: 'pages/admin/MemberRow.tsx',
-    reaches: { width: 360, text: 200 },
+    /* Measured again on the members' screen of PR 861 (30.11.2026): of the four screens, the way out of the sheet is
+       reached from a symbol of a row only at 768px; at 360px, at either text size, the press lands on the first button. */
+    reaches: { width: 768, text: 100 },
     path: '/sr/administracija/clanovi',
     ready: 'table.members-table tbody tr',
     answers: { '/api/me': ADMIN, '/api/members': sample('members'), '/api/competitors': sample('competitors') },
@@ -275,8 +279,8 @@ const SCREENS: At[] = [
   { width: 1280, text: 100 },
 ]
 
-/** More than the half second the sheet gives a second press (`SECOND_PRESS_WITHIN`, `components/Prompt.tsx`). */
-const LATER = 650
+/** More than the half second the sheet gives a second press: one number for every guard (`support/harness.ts`). */
+const LATER = LATER_THAN_THE_SECOND_PRESS
 
 test('every file that draws the sheet of a question has a row here', () => {
   const found = whoDraws('components/Prompt.tsx', 'Prompt')

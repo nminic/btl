@@ -8,10 +8,10 @@ import type { setupUser } from './user'
  *
  * Every query is by role and by name. Two things about the row are said here once:
  *
- * - **The list of seasons is drawn twice**, under the name for a telephone and as a column from 700px;
- *   the stylesheet shows one of them, and jsdom lays nothing out, so both are in the document. The two are
- *   the same component, so a case presses the first; `geometry/membersTable.geometry.ts` asks Chrome
- *   which one is shown at which width.
+ * - **The list of seasons is drawn once** since 28.11.2026: one table in two shapes (`AdminMembers.css`),
+ *   a column from 1000px and what the arrow of the row opens below it, where the stylesheet shows the list
+ *   without its button. jsdom lays nothing out, so a case opens it by its button at every width;
+ *   `geometry/membersTable.geometry.ts` asks Chrome which shape is drawn at which width.
  * - **A sheet stands inside the row's last cell**, so the button that opened it and the sheet's own may
  *   carry the same words („Upiši uplatu"). A case reads the sheet through its dialog.
  */

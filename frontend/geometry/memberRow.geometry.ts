@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, type Page } from '@playwright/test'
-import { label, test } from './support/harness.ts'
+import { answer, label, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 
 /**
@@ -120,6 +120,19 @@ for (const at of WIDTHS) {
         const far = own.getBoundingClientRect()
         /* Three pixels past the edge of „Storniraj", on its middle: where a press meant for it lands. */
         const hit = document.elementFromPoint(near.right + 3, near.top + near.height / 2)
+        /* THE DISTANCE TO EVERY SYMBOL BESIDE IT, ACROSS AND DOWN (28.11.2026): at 200% text on a telephone the
+           symbols wrap onto two lines (`AdminMembers.css`), so the one above „Obriši" is a neighbour as much as
+           the one before it. Measured between the two boxes, in whichever direction they stand apart. Not to the
+           arrow at the end of a telephone's row: a press meant for it that lands on „Obriši" opens the sheet that
+           asks first, and the arrow keeps to the far end of its line (`AdminMembers.css` says so). */
+        const apart = (other: Element) => {
+          const box = other.getBoundingClientRect()
+
+          return Math.max(box.left - far.right, far.left - box.right, box.top - far.bottom, far.top - box.bottom)
+        }
+        const others = buttons.filter(
+          (one) => one !== own && one.getClientRects().length > 0 && !(one.getAttribute('aria-label') ?? '').startsWith('Prikaži: '),
+        )
 
         /* Where each of the symbols stands across, by its word: the places never move. */
         const place = (word: string) =>
@@ -127,7 +140,7 @@ for (const at of WIDTHS) {
 
         return {
           name: own.getAttribute('aria-label') ?? '',
-          gap: far.left - near.right,
+          gap: Math.min(...others.map(apart)),
           landsOnIt: hit !== null && (hit === own || own.contains(hit)),
           left: Math.round(far.left),
           payment: place('Upiši uplatu'),
@@ -194,11 +207,16 @@ for (const at of WIDTHS) {
     expect(asked.sideways).toBe(0)
     expect(asked.inside, 'both buttons of the sheet are inside the window').toBe(true)
 
-    await sheet.getByRole('button', { name: 'Obriši' }).click()
+    /* AN ANSWER, SO MORE THAN HALF A SECOND AFTER THE OPENING (`answer`, `support/harness.ts`): pressed at once, this
+       „Obriši" fell 1px inside a finger's slop of the cross that opened the sheet, in Chrome on Linux at 200% text,
+       and the sheet rightly took it for the opening hand pressing again (CI of PR 861, 30.11.2026). */
+    await answer(sheet.getByRole('button', { name: 'Obriši' }))
 
     const said = page.getByText('Član je obrisan.')
 
-    await said.waitFor({ state: 'visible' })
+    /* Half the clock of the case, so a press the sheet did not take fails here, by name, and not on the clock of the
+       case (`btl/CLAUDE.md`, section 25). */
+    await expect(said, 'the press on the sheet\'s „Obriši" deleted nothing').toBeVisible({ timeout: 15_000 })
 
     const drawn = await said.evaluate((one) => {
       const box = one.getBoundingClientRect()
@@ -265,7 +283,8 @@ for (const at of WIDTHS) {
     expect(asked.inside, 'both buttons of the sheet are inside the window').toBe(true)
     expect(writes, 'the press that opened the sheet wrote something').toHaveLength(0)
 
-    await sheet.getByRole('button', { name: 'Ne' }).click()
+    /* An answer as well, so pressed as one (`answer`, `support/harness.ts`). */
+    await answer(sheet.getByRole('button', { name: 'Ne' }))
     await expect(page.getByRole('dialog')).toHaveCount(0)
 
     /* WHAT „NE” SENDS IS NOT ASKED HERE (review of PR 805, low 2): an empty list read the instant the sheet is gone
@@ -291,8 +310,10 @@ for (const at of WIDTHS.filter((one) => one.text === 100)) {
     const rows = page.locator('table.members-table tbody tr')
 
     for (let index = 0; index < 4; index += 1) {
+      /* The button that opens this row's list: its own on a desktop, and on a telephone the arrow of the row, which
+         opens the list together with the rest of the row (`AdminMembers.css`). */
       const toggle = rows.nth(index).locator('button[aria-expanded]').filter({ visible: true }).first()
-      const list = page.locator(`[id="${(await toggle.getAttribute('aria-controls')) ?? ''}"]`)
+      const list = rows.nth(index).locator('ul.members-seasons__list')
       const height = async () => (await list.evaluate((one) => one.getBoundingClientRect().height))
 
       await expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -325,20 +346,25 @@ for (const at of SWEEP) {
 
     for (let index = 0; index < 4; index += 1) {
       const row = rows.nth(index)
-      /* The list of seasons this width draws, opened, so its box can be pressed. */
+      /* The list of seasons this width draws is opened before its box is pressed, and after the symbols: on a
+         telephone it opens with the arrow of the row, which opens the row and closes the row above it, and the
+         symbols are pressed where a reader meets them, on the closed row. */
       const toggle = row.locator('button[aria-expanded]').filter({ visible: true }).first()
-
-      await toggle.scrollIntoViewIfNeeded()
-      await toggle.click()
-
       const controls = [
         row.getByRole('button', { name: /^Obriši: / }),
         row.getByRole('button', { name: 'Storniraj' }),
         row.getByRole('button', { name: 'Upiši uplatu' }),
+        'open',
         row.getByRole('checkbox').filter({ visible: true }).last(),
-      ]
+      ] as const
 
       for (const control of controls) {
+        if (control === 'open') {
+          await toggle.scrollIntoViewIfNeeded()
+          await toggle.click()
+          continue
+        }
+
         if ((await control.getAttribute('aria-disabled')) === 'true' || (await control.isDisabled())) {
           continue
         }

@@ -31,7 +31,22 @@ describe('the mark Viber on a member’s row', () => {
 
     const his = await rowOf('000006')
 
-    expect(within(his).getByText('Viber').parentElement).toHaveTextContent(/^Viber \+381 64 123 4567$/)
+    /* TWICE, ONE FOR EACH SHAPE OF THE ROW (28.11.2026, the approved draft `04-clanovi`): in the line of the
+       number on a desktop, and in what the arrow opens on a telephone (`AdminMembers.css` shows one of them;
+       jsdom lays nothing out). Each says the mark and his own number, and nothing else. */
+    const marks = within(his).getAllByText('Viber')
+
+    expect(marks).toHaveLength(2)
+
+    for (const mark of marks) {
+      expect(mark.parentElement).toHaveTextContent(/^Viber \+381 64 123 4567$/)
+    }
+
+    /* The second is what the arrow opens, so the arrow names it. */
+    const arrow = within(his).getByRole('button', { name: 'Prikaži: Ivona Stamenkovska' })
+    const opened = (arrow.getAttribute('aria-controls') ?? '').split(' ').map((id) => document.getElementById(id))
+
+    expect(opened.some((part) => part?.contains(marks[1] ?? null) === true)).toBe(true)
 
     for (const number of ['000001', '000005', '000007']) {
       expect(within(await rowOf(number)).queryByText('Viber'), `the row of ${number} carries the mark`).toBeNull()
@@ -85,7 +100,13 @@ describe('the mark Viber on a member’s row', () => {
       await router.navigate(-1)
     })
 
-    expect(within(await rowOf('000001')).getByText('Viber').parentElement).toHaveTextContent(/^Viber 060111222$/)
+    const now = within(await rowOf('000001')).getAllByText('Viber')
+
+    expect(now).toHaveLength(2)
+
+    for (const mark of now) {
+      expect(mark.parentElement).toHaveTextContent(/^Viber 060111222$/)
+    }
     expect(asked.filter((one) => one.path === '/api/members' && (one.init?.method ?? 'GET') === 'GET')).toHaveLength(2)
     stop()
   }, SLOW)

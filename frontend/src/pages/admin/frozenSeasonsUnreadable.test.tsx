@@ -135,16 +135,15 @@ describe('the list of seasons when the frozen seasons could not be read', () => 
     const row = await rowOf(THE_MEMBER)
     const list = await seasonsOf(user, row)
 
-    /* UNDER THE LIST, which is to say the very next thing after it, and not in it or above it. The row draws
-       its list twice (`test/memberRow.ts`), so the sentence is looked for by its place and not by its words. */
+    /* UNDER THE LIST, which is to say the very next thing after it, and not in it or above it. */
     await waitFor(() => expect(list.nextElementSibling).toHaveTextContent(SENTENCE))
     expect(list.nextElementSibling).toBeVisible()
-    /* The row's other copy of the list stays shut, and its sentence with it: it is about the boxes of a list that is open.
-       Two sentences are in the row, and one of them is seen. */
+    /* One list in the row since 28.11.2026 (one table in two shapes, `AdminMembers.css`), so one sentence, and
+       it is seen while the list is open. */
     const said = within(row).getAllByText(SENTENCE)
 
-    expect(said).toHaveLength(2)
-    expect(said.filter((one) => one.hidden)).toHaveLength(1)
+    expect(said).toHaveLength(1)
+    expect(said.filter((one) => one.hidden)).toHaveLength(0)
     expect(await seasonBox(user, row, 2027)).toBeDisabled()
     expect(await seasonBox(user, row, 2028)).toBeEnabled()
 

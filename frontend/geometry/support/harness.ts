@@ -54,7 +54,7 @@ import { createServer } from 'node:http'
 import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test as base } from '@playwright/test'
-import type { BrowserContext, Page } from '@playwright/test'
+import type { BrowserContext, Locator, Page } from '@playwright/test'
 import { THE_DAY_THE_SUITE_IS_READ_AS } from '../../src/test/theDay.ts'
 
 /** Where `npm run build` puts the portal, which is what is measured. */
@@ -124,6 +124,31 @@ export const notMeasured = (why: string) => new Error(`NOT MEASURED: ${why}`)
 
 /** A name for a screen, in the title of every case read on it. */
 export const label = (at: At) => `${at.width}px, text ${at.text}%`
+
+/**
+ * MORE THAN THE HALF SECOND A SHEET GIVES A SECOND PRESS, in milliseconds (`SECOND_PRESS_WITHIN`,
+ * `components/Prompt.tsx`, which cannot be imported here: it brings React and a stylesheet with it).
+ */
+export const LATER_THAN_THE_SECOND_PRESS = 650
+
+/**
+ * PRESSES A BUTTON OF AN OPEN SHEET AS SOMEBODY ANSWERING IT: more than half a second after the sheet opened.
+ *
+ * <p>A press made at once, inside a finger's slop of what opened the sheet, is the hand that opened it pressing
+ * again and answers nothing (owner, 30.11.2026, PDL „Ekrani Moderatori i Članovi (PR 860 i 861)", item 4).
+ * Whether a press of a case falls inside that box is geometry, and geometry moves with the fonts: measured on
+ * the members' screen at 360px and 200% text (PR 861), the cross that opened the sheet stood at y 410 to 490 and
+ * the sheet's „Obriši" was pressed at y 395, 57 ms after the opening, in Chrome on Linux, whose fonts wrap the
+ * heading and the name onto two lines each; on Windows the same „Obriši" stood at y 308 to 384, outside the box.
+ * So a case that means an answer waits first, and is no longer an answer only on the machine whose fonts happen to
+ * push the button away. The wait starts once the button is visible, which is after the sheet opened, so it is
+ * counted from no earlier than the opening, also on a sheet that opens after a server's answer.
+ */
+export async function answer(button: Locator): Promise<void> {
+  await button.waitFor({ state: 'visible' })
+  await button.page().waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
+  await button.click()
+}
 
 const TYPES: Readonly<Record<string, string>> = {
   '.html': 'text/html; charset=utf-8',

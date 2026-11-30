@@ -1464,6 +1464,7 @@
       "notDeleted": "The race {name} ({date}) was not deleted"
     },
     "searchEvents": "A name or a town",
+    "searchMembersShort": "A name or a number",
     "showing": "Showing: {count}",
     "ofMany": "of {count} in all. Narrow the search to see the others.",
     "change": "Change",

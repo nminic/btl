@@ -1464,6 +1464,7 @@
       "notDeleted": "Trka {name} ({date}) nije obrisana"
     },
     "searchEvents": "Naziv ili mesto",
+    "searchMembersShort": "Ime ili broj",
     "showing": "Prikazano: {count}",
     "ofMany": "od {count} ukupno. Suzi pretragu da vidiš ostale.",
     "change": "Izmeni",

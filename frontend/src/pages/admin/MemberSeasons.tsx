@@ -1,4 +1,6 @@
 import { useId, useState } from 'react'
+import { SYMBOL } from '../../app/actionSymbol'
+import { ActionSymbolIcon } from '../../app/icons'
 import { FIRST_SEASON } from '../../data/season'
 import type { Member } from '../../data/types'
 import { dataOr, failed, useFrozenSeasons } from '../../data/useResource'
@@ -34,6 +36,10 @@ import { actsOn, heldIn, offeredFor, type SeasonAsk } from './memberMembership'
  * listener that closes it, so a question asked from one of its boxes hands the focus back to that box.
  * The shape is the card that opens in a row of the queues (`PendingQueue.tsx`, „Prikaži").
  *
+ * **On a telephone the button is not drawn** and the list is shown whole in the row the arrow opened, as the
+ * approved draft draws it (owner, 28.11.2026, `04-clanovi`): one press opens the row and its seasons together.
+ * That is the stylesheet's (`AdminMembers.css`), so the list here behaves the same at every width.
+ *
  * **The boxes never change by themselves.** Each shows what the server answered, and a press only asks:
  * „Ne" leaves the box as it was, and a box changes once the list is read again.
  */
@@ -61,6 +67,9 @@ export function MemberSeasons({ one, onAsk }: { one: Member; onAsk: (ask: Season
           {onSale === undefined ? '☐' : '☑'}
         </span>{' '}
         {one.seasonOnSale}
+        {/* The arrow of a list that drops down (the approved draft `04-clanovi`, 28.11.2026), turned while it is
+            open; a picture only, the button says it is open by `aria-expanded`. */}
+        <ActionSymbolIcon of={open ? SYMBOL.up : SYMBOL.down} className="members-seasons__arrow" />
       </button>
       <ul className="members-seasons__list" id={listId} hidden={!open}>
         {seasons.map((season) => {
