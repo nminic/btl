@@ -187,8 +187,8 @@ describe('the planned races on a profile', () => {
       const free = must(rows.find((one) => one.startsWith('27. 2. 2027.') && one.includes('Avala')), 'the free race')
       const length = must(rows.find((one) => one.startsWith('3. 4. 2027.')), 'a race of a length')
 
-      expect(time).toBe('30. 1. 2027.Podgorička desetkaKraća trka: 157157Planirano')
-      expect(free).toBe("27. 2. 2027.Avala Trail 2023Kraća trka: 310310Planirano")
+      expect(time).toBe('30. 1. 2027.Podgorička desetkaBez zadate dužine: 157157Planirano')
+      expect(free).toBe("27. 2. 2027.Avala Trail 2023Bez zadate dužine: 310310Planirano")
       expect(length).toBe('3. 4. 2027.Beogradski maratonKraća trka: 2,47 km1116Planirano')
     } finally {
       changed.stop()
@@ -231,6 +231,17 @@ describe('the planned races on a profile', () => {
       expect(dotOf('30. 1. 2027.')).toBe('profile__dot profile__dot--unmeasured')
       expect(dotOf('27. 2. 2027.', 'Avala')).toBe('profile__dot profile__dot--unmeasured')
       expect(dotOf('3. 4. 2027.')).toBe('profile__dot profile__dot--short')
+
+      const nameOf = (starts: string, also = ''): string =>
+        must(
+          rows.find((one) => (one.textContent ?? '').startsWith(starts) && (one.textContent ?? '').includes(also)),
+          `the row of ${starts}`,
+        ).textContent ?? ''
+
+      expect(nameOf('30. 1. 2027.')).toContain('Bez zadate dužine: ')
+      expect(nameOf('27. 2. 2027.', 'Avala')).toContain('Bez zadate dužine: ')
+      expect(nameOf('3. 4. 2027.')).toContain('Kraća trka: ')
+      expect(nameOf('3. 4. 2027.')).not.toContain('Bez zadate dužine')
     } finally {
       changed.stop()
     }

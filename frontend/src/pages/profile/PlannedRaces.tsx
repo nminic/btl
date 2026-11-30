@@ -167,7 +167,7 @@ function PlannedRow({ race, event }: { race: Race; event: BtlEvent }) {
           aria-hidden="true"
         />
         <span className="visually-hidden">
-          {t(`category.${race.category}`)}
+          {t(`category.${measured ? race.category : 'unmeasured'}`)}
           {': '}
         </span>
         {/* Only a race of a length says its length. A race of a time, which has no length fixed in advance and
