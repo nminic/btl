@@ -213,6 +213,9 @@ const STAYS_A_WORD = new Map([
   ['pair.breakUp', LISTED],
   ['picture.send', FORM],
   ['profile.clearFilters', LISTED],
+  /* The heading of the planned races on a profile, which is the button that opens the folded block (owner,
+     30.11.2026): a heading that opens a box, the kind NOT_AN_ACTION names. Derived, not a new decision. */
+  ['profile.plannedHeading', NOT_AN_ACTION],
   ['rankings.men', NOT_AN_ACTION],
   ['rankings.women', NOT_AN_ACTION],
   ['registration.resend', FORM],
