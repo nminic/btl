@@ -195,6 +195,47 @@ describe('the planned races on a profile', () => {
     }
   })
 
+  it('draws the dot of a race of a time or a free one violet, as the calendar does a race with no length, and a race of a length in its own colour (owner, 30.11.2026)', async () => {
+    served()
+    const races: Race[] = JSON.parse(readFileSync(join(process.cwd(), 'src', 'test', 'mock', 'races.json'), 'utf-8'))
+    const changed = serverThat((path) =>
+      path === '/api/races'
+        ? new Response(
+            JSON.stringify(
+              races.map((one) =>
+                one.id === 957
+                  ? { ...one, kind: 'time', limitSeconds: 3600, distanceKm: 0 }
+                  : one.id === 51
+                    ? { ...one, kind: 'free', limitSeconds: 0, distanceKm: 0 }
+                    : one,
+              ),
+            ),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          )
+        : null,
+    )
+
+    try {
+      renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
+
+      const table = await opened()
+      const rows = within(table).getAllByRole('row').slice(1)
+      const dotOf = (starts: string, also = ''): string => {
+        const row = must(
+          rows.find((one) => (one.textContent ?? '').startsWith(starts) && (one.textContent ?? '').includes(also)),
+          `the row of ${starts}`,
+        )
+        return must(row.querySelector('.profile__dot'), 'its dot').className
+      }
+
+      expect(dotOf('30. 1. 2027.')).toBe('profile__dot profile__dot--unmeasured')
+      expect(dotOf('27. 2. 2027.', 'Avala')).toBe('profile__dot profile__dot--unmeasured')
+      expect(dotOf('3. 4. 2027.')).toBe('profile__dot profile__dot--short')
+    } finally {
+      changed.stop()
+    }
+  })
+
   it('stand in a table of their own under a heading, nearest first, each saying „Planirano" where the points stand', async () => {
     served()
     renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
