@@ -153,6 +153,7 @@ function Folded({ count, children }: { count: number; children: ReactNode }) {
 /** One planned race: the cells of a result, „Planirano" where the points stand. */
 function PlannedRow({ race, event }: { race: Race; event: BtlEvent }) {
   const { locale, t } = useI18n()
+  const measured = raceKind(race.kind) === 'length'
 
   return (
     <tr>
@@ -161,16 +162,21 @@ function PlannedRow({ race, event }: { race: Race; event: BtlEvent }) {
         <Link to={`/${locale}/kalendar/${event.slug}`}>{race.name}</Link>
       </td>
       <td className="table__points">
-        <span className={`profile__dot profile__dot--${race.category}`} aria-hidden="true" />
+        <span
+          className={`profile__dot profile__dot--${measured ? race.category : 'unmeasured'}`}
+          aria-hidden="true"
+        />
         <span className="visually-hidden">
-          {t(`category.${race.category}`)}
+          {t(`category.${measured ? race.category : 'unmeasured'}`)}
           {': '}
         </span>
         {/* Only a race of a length says its length. A race of a time, which has no length fixed in advance and
             only a limit in hours, stands as the dot alone, the way a free race does, and not as „1 h" (owner,
-            30.11.2026, PDL „Planirane trke na profilu su podrazumevano sklopljene": „neka bude plava tacka
-            kao na BTL RnA"). A free race has nothing to say there already (`data/raceLabel.ts`). */}
-        {raceKind(race.kind) === 'length' ? raceMeasure(race, locale, 2) : null}
+            30.11.2026, PDL „Planirane trke na profilu su podrazumevano sklopljene"). Its dot is the violet of a
+            race with no length (owner, 30.11.2026, PDL „Tacka na profilu za duzinu planirane trke"), as in the
+            calendar, and not the blue of the short races. A free race has nothing to say there already
+            (`data/raceLabel.ts`). */}
+        {measured ? raceMeasure(race, locale, 2) : null}
       </td>
       <td className="table__hide-phone">{formatNumber(race.ascentM, locale)}</td>
       <td className="table__hide-phone">{formatNumber(race.descentM, locale)}</td>

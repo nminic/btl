@@ -187,9 +187,61 @@ describe('the planned races on a profile', () => {
       const free = must(rows.find((one) => one.startsWith('27. 2. 2027.') && one.includes('Avala')), 'the free race')
       const length = must(rows.find((one) => one.startsWith('3. 4. 2027.')), 'a race of a length')
 
-      expect(time).toBe('30. 1. 2027.Podgorička desetkaKraća trka: 157157Planirano')
-      expect(free).toBe("27. 2. 2027.Avala Trail 2023Kraća trka: 310310Planirano")
+      expect(time).toBe('30. 1. 2027.Podgorička desetkaBez zadate dužine: 157157Planirano')
+      expect(free).toBe("27. 2. 2027.Avala Trail 2023Bez zadate dužine: 310310Planirano")
       expect(length).toBe('3. 4. 2027.Beogradski maratonKraća trka: 2,47 km1116Planirano')
+    } finally {
+      changed.stop()
+    }
+  })
+
+  it('draws the dot of a race of a time or a free one violet, as the calendar does a race with no length, and a race of a length in its own colour (owner, 30.11.2026)', async () => {
+    served()
+    const races: Race[] = JSON.parse(readFileSync(join(process.cwd(), 'src', 'test', 'mock', 'races.json'), 'utf-8'))
+    const changed = serverThat((path) =>
+      path === '/api/races'
+        ? new Response(
+            JSON.stringify(
+              races.map((one) =>
+                one.id === 957
+                  ? { ...one, kind: 'time', limitSeconds: 3600, distanceKm: 0 }
+                  : one.id === 51
+                    ? { ...one, kind: 'free', limitSeconds: 0, distanceKm: 0 }
+                    : one,
+              ),
+            ),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          )
+        : null,
+    )
+
+    try {
+      renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
+
+      const table = await opened()
+      const rows = within(table).getAllByRole('row').slice(1)
+      const dotOf = (starts: string, also = ''): string => {
+        const row = must(
+          rows.find((one) => (one.textContent ?? '').startsWith(starts) && (one.textContent ?? '').includes(also)),
+          `the row of ${starts}`,
+        )
+        return must(row.querySelector('.profile__dot'), 'its dot').className
+      }
+
+      expect(dotOf('30. 1. 2027.')).toBe('profile__dot profile__dot--unmeasured')
+      expect(dotOf('27. 2. 2027.', 'Avala')).toBe('profile__dot profile__dot--unmeasured')
+      expect(dotOf('3. 4. 2027.')).toBe('profile__dot profile__dot--short')
+
+      const nameOf = (starts: string, also = ''): string =>
+        must(
+          rows.find((one) => (one.textContent ?? '').startsWith(starts) && (one.textContent ?? '').includes(also)),
+          `the row of ${starts}`,
+        ).textContent ?? ''
+
+      expect(nameOf('30. 1. 2027.')).toContain('Bez zadate dužine: ')
+      expect(nameOf('27. 2. 2027.', 'Avala')).toContain('Bez zadate dužine: ')
+      expect(nameOf('3. 4. 2027.')).toContain('Kraća trka: ')
+      expect(nameOf('3. 4. 2027.')).not.toContain('Bez zadate dužine')
     } finally {
       changed.stop()
     }
