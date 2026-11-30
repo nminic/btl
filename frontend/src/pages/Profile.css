@@ -762,6 +762,12 @@
   background: var(--length-ultra);
 }
 
+/* A planned race with no length fixed in advance, of a time or a free one: the violet of the calendar's
+   „bez zadate duzine" and not the blue of the short races (owner, 30.11.2026). */
+.profile__dot--unmeasured {
+  background: var(--length-unmeasured);
+}
+
 /* A race the league does not score has no length group, so it carries no one of the five hues: a
    hollow ring in the muted text colour, which is a different SHAPE from the filled dots and not only
    a different colour (WCAG 2.2 SC 1.4.1). The reading beside it says what it is. */
