@@ -51,10 +51,16 @@ describe('the names of the moderators', () => {
 
     expect(breaking.length, 'a rule that lets the address break, which is the one cell that must').toBeGreaterThan(0)
 
+    /* The address stands in two places, each with a rule that names it: its column from 1000px, and the line over the
+       boxes of an open row below it (PDL, 30.11.2026). Both are drawn by some rule, and no rule breaks anything else. */
+    const subjects = breaking.flatMap((rule) => subjectsOf(rule.selectorText))
+
+    expect([...new Set(subjects)].sort()).toEqual(['.moderators__address', '.moderators__email'])
+
     for (const rule of breaking) {
-      expect(subjectsOf(rule.selectorText), `${rule.selectorText} breaks more than the address`).toEqual([
-        '.moderators__email',
-      ])
+      for (const one of subjectsOf(rule.selectorText)) {
+        expect(['.moderators__email', '.moderators__address'], `${rule.selectorText} breaks more than the address`).toContain(one)
+      }
     }
   })
 
@@ -70,8 +76,10 @@ describe('the names of the moderators', () => {
     for (const row of rows) {
       const [first, last, address] = within(row).getAllByRole('cell')
 
-      expect(must(first, 'the given name').className).toBe('')
-      expect(must(last, 'the surname').className).toBe('')
+      /* Each wears a class of its own (the row folds below 1000px, `Rights.css`), and never the address's. */
+      expect(must(first, 'the given name').classList.contains('moderators__email')).toBe(false)
+      expect(must(last, 'the surname').classList.contains('moderators__email')).toBe(false)
+      expect(must(first, 'the given name').querySelector('.moderators__email')).toBeNull()
       expect(must(address, 'the address').classList.contains('moderators__email')).toBe(true)
       expect(must(address, 'the address').textContent).toContain('@')
     }

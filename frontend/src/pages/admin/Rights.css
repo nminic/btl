@@ -1,322 +1,432 @@
-/* The rights matrix, in its two shapes.
+/*
+ * THE SCREEN OF THE MODERATORS (owner, 28.11.2026: „Odobravam ekrane", the draft `06-moderatori`, and O2 and O3 of
+ * the plan of administration): the list of moderators, and the rights of each.
  *
- * Mobile first, and the phone shape is the one written here plainly: one block
- * per moderator with the boxes under each other, because sixteen columns do
- * not fit in 360 pixels and no table on this portal scrolls sideways (PDL P24).
- * The table shape is the exception and lives at the bottom, behind one query.
+ * - FROM 1000px, THE LIST IS ONE ROW OF ABOUT 40px (the given name, the surname, the address, the number of rights,
+ *   the pencil and the x), AND UNDER IT THE MATRIX: a row is a moderator, a column is a right (PDL, 30.07.2026,
+ *   „Prava se zadaju kućicama u tabeli: red je moderator, kolone su prava.").
+ * - BELOW IT, A ROW THAT FOLDS (O3: „radnje ostaju vidljive u redu"): the whole name, a line of the number of rights
+ *   and the address, and the pencil, the x and the arrow beside the words where they fit and under them where they
+ *   do not. The arrow opens the moderator's boxes in his own row, one under another in two groups, and from 560px
+ *   the two groups side by side (PDL, 30.07.2026: „Na telefonu matrica ne staje, pa se tamo prikazuje po moderator
+ *   jedan blok sa kućicama jednu ispod druge"). The matrix is not drawn there.
  *
- * One markup for both. Drawing the boxes twice and hiding one half would put a
- * second copy of every checkbox into the accessibility tree, where "hidden" is
- * something a screen reader has to be told rather than something it can see.
+ * In pixels at 1000, the width the closed lists of administration already have, for the reason `AdminMembers.css`
+ * gives the same width: what it decides is which shape the screen takes, and in em it would fold a 1280 screen at
+ * 200% text into the telephone's shape (`styles/scale.test.ts`). 1000 and not the 900 the matrix used to switch at:
+ * with the content as wide as the window (O2), twelve columns of boxes beside a column of names do not fit under
+ * 1000 (plan of administration, „Odgovori na pitanja UI agenta", 6). Every rule is under a class of this screen, so
+ * no other table of the portal changes (ADL A7), and every rule about a cell of the list names three classes, one
+ * more than `.table.table--compact td`, so it wins in any order the sheets are read in.
  */
 
-/* For `.table-scroll`, which the box around the matrix wears. Named here rather
-   than left to whoever renders the screen: the class is used in this file's
-   component, so the rule behind it is this file's business. The screen reaches
-   it today through Member.css as well, and that is an accident of what else it
-   draws, not a dependency this component should rest on.
+/* For `.table-scroll`, which the boxes around the list and the matrix wear. Named here rather than left to whoever
+   renders the screen: the class is used in this file's components, so the rule behind it is this file's business.
 
-   One import moves table.css in the built stylesheet, which is worth knowing
-   before adding another: the body of it is emitted once, at the last sheet that
-   asks for it, so it went eighty-odd rules later, past TopBoards.css and
-   Entity.css. Both builds were compared rule by rule, and no rule moved across
-   it: what precedes it either outranks it (`.boards .table th`,
-   `.league__grid tbody td.table__points`) or was already on that side of it, and
-   `.moderators` below is inside this file and therefore still after the import.
-
-   Once is the body. Two rules leave a copy at every place table.css is inlined,
-   `.podium .table__position/.table__points` and the `table__hide-phone` media
-   query, and the minifier drops the earlier duplicates of everything else and
-   keeps those two. That costs nothing, since a duplicate standing before an
-   identical rule decides nothing, but the count is what somebody checking this
-   by hand will be counting: ten copies on 13.08.2026.
-
-   Ten is not the number of sheets that ask, and guessing it from the asks is how
-   the count was got wrong once already. Profile.css asks and leaves none, since
-   Rankings.css inlined the sheet a line earlier; Calendar.css and Member.css
-   never ask and carry one each, re-inlined through the sheets they do ask for;
-   and one copy is no sheet at all but the table.css that five components now
-   import straight into the module graph. */
+   One import moves table.css in the built stylesheet, which is worth knowing before adding another: the body of it
+   is emitted once, at the last sheet that asks for it. Since 22.11.2026 the order of the sheets is the one
+   `app/stylesheets.ts` writes down, and this sheet keeps its place in it. */
 @import '../../styles/table.css';
 
-/* The box around the matrix, and the box the matrix scrolls in.
- *
- * The scroll is for the table shape only, and there it is not the ordinary case:
- * sixteen columns of boxes fit in the width the shape switches at, which is what
- * that width was picked to mean. What it does not survive is the gap between two
- * widths that used to be measured differently: the query was in pixels while
- * every width in here is in `rem`, so at 1280 with the text at 200 per cent the
- * matrix stood 214 pixels wider than the column it sits in and those pixels came
- * out of the page (PDL P24, and CLAUDE.md: the page itself never scrolls
- * sideways).
- *
- * The query is in em since 13.08.2026, so that particular reader now gets the
- * card layout instead. The box stays, because the gap is narrower rather than
- * closed: a reader at 125 per cent on this screen, or at 200 per cent on a
- * nineteen hundred pixel one, is past the threshold and still short of the width
- * the table wants.
- *
- * Nothing below fights it. `.rights` sets no `overflow` of its own in either
- * shape, and nothing in it is positioned, so there is no box in here that could
- * be measured against the page instead of against this one. The one thing that
- * would be is the caption, which is `visually-hidden` and therefore
- * `position: absolute`, and it stands at the near edge where the table starts
- * rather than past the far one. */
-.rights-wrap {
-  margin-block-start: var(--space-12);
+/* ----------------------------------------------------------------------- the bar over the list */
+
+/* What a box does, on the line of „Nov moderator" (the approved draft): a quiet sentence, on the button's centre. */
+.moderators-bar__note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
 }
 
-/* The list above the matrix, at 360 pixels.
- *
- * Headings on this portal do not wrap, which is right where a heading is one
- * word. "Adresa elektronske pošte" on one line is 189 of the 313 pixels a
- * telephone has, and with it the list scrolled sideways while the matrix under
- * it, the wide thing, did not. Here they wrap. */
-.moderators th {
-  white-space: normal;
+/* The sentence and the button on one line at 360 as the draft draws them: the part of the bar that holds the
+   sentence asks for less than the sixteen rem a search box needs (`Entity.css`), and the sentence wraps before the
+   button goes under it. Only this bar: the others hold a search. */
+.entity-bar__filters:has(> .moderators-bar__note) {
+  flex-basis: 8rem;
+  align-self: center;
 }
 
-/* AN ADDRESS IS ONE LONG WORD TO A BROWSER, AND ONLY AN ADDRESS BREAKS INSIDE ONE. It is the one cell of
-   this list that may: four columns come to 375 pixels of the 313 there are, and an address cannot be
-   cut between words because it has none. The names of the people do not: „Imena i nazivi trka se
-   nikad ne lome usred reči" (owner, 20.10.2026, PDL), so a given name and a surname stand whole and
-   a double barrelled surname breaks at its hyphen and nowhere else (`geometry/adminFlaws.geometry.ts`).
-   This used to be said of the whole row (`td`, `th` and `.editable`), which broke „Jelen|a" and
-   „Nena|d" at 360 and „Aleksandra" and „Konstantin" at 768 (measured 28.11.2026). */
-.moderators__email {
-  overflow-wrap: anywhere;
-}
+/* ----------------------------------------------------------------------- a telephone, and up to 1000px */
 
-/* WHAT THE NAMES TAKE, THE PADDING GIVES BACK, on a telephone. With the names whole, the four columns of
-   this list ask for 350 of the 328 pixels the box has at 360 (measured 28.11.2026; before, the names broke
-   inside a word and the list fitted to the pixel), so each cell keeps two pixels of side room and not eight,
-   which is 32 pixels back where 22 were missing. The list still reads as columns: a column of the words
-   is as far from the next as the hole the widest word leaves. A surname of fourteen letters
-   („Hadžiantonović", in the sample of `geometry/adminFlaws.geometry.ts`) still fits to the pixel here and
-   a few pixels over on a machine whose typeface is wider (the runner's Chrome, measured 28.11.2026: 20 over
-   with four pixels of room per side, so about 4 with two); that case never moves the page and only moves
-   the box it scrolls in. **[IZVEDENO, moje, ne vlasnikova reč]** Letting it do so is borrowed from the
-   owner's rule for the table of results on a telephone (PDL, 20.10.2026, „osim kod moderatora na telefonu sa
-   vrlo dugim prezimenom, gde smeju da odstupe za nekoliko piksela"), which is about another table; whether
-   it is his wish for this list is his to say. The query is the width `styles/table.css` ends the phone
-   shape of a table at (699.98px), written in `em` because it decides how much room a cell has and not
-   whether a column is drawn (`styles/scale.test.ts`). */
-@media (max-width: 43.74875em) {
-  .moderators td,
-  .moderators th {
-    padding-inline: var(--space-2);
-  }
-}
-
-.rights {
+/* The table, its body and its rows as boxes, so a row can wrap its buttons under its words. The roles of a table
+   stay: a browser keeps them for a table whatever its display (`ReviewQueue.css`, measured in Chrome). */
+.table.table--compact.moderators,
+.moderators tbody {
   display: block;
-  inline-size: 100%;
-  border-collapse: collapse;
 }
 
-/* On a telephone the head of the table has nothing to head: the words that
-   would stand over each column stand beside each box instead. */
-.rights thead {
+/* The heads name the columns, which a telephone does not draw, and are not drawn either; the cell a telephone
+   draws says what it is. */
+.moderators thead {
   display: none;
 }
 
-.rights tbody {
-  display: block;
-}
-
-.rights__row {
-  display: block;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-8);
-  padding: var(--space-12) var(--space-14) var(--space-6);
-  margin-block-end: var(--space-16);
-}
-
-.rights__who {
-  display: block;
-  text-align: left;
-  padding: 0 0 var(--space-8);
+.table.table--compact.moderators tbody tr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6) var(--space-8);
+  padding-block: var(--space-6);
   border-block-end: 1px solid var(--border);
-  margin-block-end: var(--space-6);
+}
+
+.table.table--compact.moderators td {
+  display: none;
+  padding: 0;
+  border: 0;
+  text-align: start;
+}
+
+/* The words of the row: never narrower than their longest word, so a name that does not fit beside the buttons
+   sends the buttons under it rather than breaking (PDL, 20.10.2026: „Imena i nazivi trka se nikad ne lome usred
+   reči"). */
+.table.table--compact.moderators td.moderators__who {
+  display: block;
+  flex: 1 1 11rem;
+  min-inline-size: min-content;
+}
+
+/* The whole name: the given name, and the surname after it (from 1000px the surname has a column of its own). */
+.moderators__name {
+  display: block;
   font-size: 1rem;
-  font-weight: 700;
-  text-transform: none;
-  letter-spacing: normal;
+  font-weight: 600;
+}
+
+/* A surname of two names is one piece: it goes to the next line whole, and breaks at its hyphen only where it does
+   not fit even alone. */
+.moderators__surname {
+  display: inline-block;
+  max-inline-size: 100%;
+}
+
+/* The line under the name: the number of rights, and the address cut at its end. It never sets how wide the row is
+   (`contain`), so a long address is cut rather than sending the buttons under the name. */
+.moderators__line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  contain: inline-size;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.moderators__line b {
   color: var(--text);
-  white-space: normal;
+  font-weight: 600;
 }
 
-.rights__name {
+/* The pencil, the x and the arrow at the end of the row, beside the words or under them. */
+.table.table--compact.moderators td.moderators__act {
   display: block;
-  /* A double barrelled surname is a real name, not an edge case somebody
-     invented, and it wraps rather than widening the column it sits in. */
+  margin-inline-start: auto;
+}
+
+/* A box and not a line, so the buttons are as tall as themselves and no line of text is added under them; and the
+   x stands a step further from the pencil than a gap (plan of administration 7.4). */
+.moderators__buttons,
+.moderators__buttons .entity-row-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: var(--space-8);
+}
+
+/* 40px on a telephone (plan of administration: „Na telefonu 40 px"), out of the token of a row and a step of the
+   scale, so the two stay one number. */
+.moderators__buttons .action.action {
+  inline-size: calc(var(--row-control) + var(--space-8));
+  block-size: calc(var(--row-control) + var(--space-8));
+}
+
+/* The open row: set off from the rows around it by its ground, and the boxes on a line of their own under the words.
+   No padding at its sides: the words and the buttons stand where they stood while it was closed, so opening it never
+   sends the buttons under the name nor breaks a surname at its hyphen (measured at 360, with a step of padding: both). */
+.table.table--compact.moderators tbody tr.moderators__row--open {
+  background: var(--surface);
+}
+
+.table.table--compact.moderators tr.moderators__row--open td.moderators__rights {
+  display: block;
+  flex: 1 1 100%;
+  padding-block-end: var(--space-6);
+}
+
+/* The whole address of the open row, over his boxes (PDL, 30.11.2026: „na telefonu otvoren red moderatora nosi celu
+   adresu iznad kućica prava"): never cut, and since an address is one long word to a browser it breaks where it must, as
+   the address column does from 1000px (an address is not a name: „Imena i nazivi trka se nikad ne lome usred reči"). */
+.moderators__address {
+  margin: 0 0 var(--space-8);
   overflow-wrap: anywhere;
+  color: var(--text-muted);
+  font-size: 0.8rem;
 }
 
-.rights__count {
-  display: block;
-  font-size: 0.78rem;
-  font-weight: 400;
+/* The boxes of one moderator, in his open row. */
+.rights-one {
+  display: grid;
+  gap: var(--space-12);
+}
+
+/* Two groups side by side from where a telephone stops being one (the plan of administration, 8.6: „u dve kolone
+   kućica od 560 px nadalje"); in em, since it only decides how the boxes are laid out, never whether one is drawn. */
+@media (min-width: 35em) {
+  .rights-one {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Why his last tick did not save, across both groups. */
+.rights-one > :not(fieldset) {
+  grid-column: 1 / -1;
+}
+
+.rights-one__group {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rights-one__legend {
+  margin-block-end: var(--space-4);
+  padding: 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   color: var(--text-muted);
 }
 
-.rights__cell {
-  display: block;
-  padding: 0;
-  border: 0;
-  text-align: left;
-}
-
-/* Where one group of rights stops and the next begins. On a telephone the two
-   groups are one list, so the line is the only thing that separates them, and
-   the wording beside each box carries the rest. */
-.rights__cell--group {
-  border-block-start: 1px solid var(--border);
-  margin-block-start: var(--space-8);
-  padding-block-start: var(--space-6);
-}
-
-.rights__box {
+/* The whole line is the target, not the square in it (WCAG 2.2 AA, 2.5.8), and as tall as a button of the row. */
+.rights-one .rights__box {
   display: flex;
   align-items: center;
   gap: var(--space-10);
-  /* The whole line is the target, not the fourteen pixel square in it
-     (WCAG 2.2 AA, 2.5.8). */
-  min-block-size: 2.75rem;
+  min-block-size: calc(var(--row-control) + var(--space-8));
+  font-size: 0.88rem;
   cursor: pointer;
 }
 
 .rights__input {
-  inline-size: 1.15rem;
-  block-size: 1.15rem;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
   flex: none;
+  margin: 0;
   accent-color: var(--accent);
   cursor: pointer;
 }
 
-.rights__inline {
-  font-size: 0.92rem;
-  overflow-wrap: anywhere;
-}
-
-/* Written in the dictionary as it is spoken inside the name of the box,
-   "uređivanje događaja", and shown here as a line begins. One string, two
-   places, no second wording to keep in step. */
-.rights__inline::first-letter {
+/* Written in the dictionary as it is spoken inside the name of the box, „uređivanje događaja", and shown here as a
+   line begins. One string, two places, no second wording to keep in step. */
+.rights__words::first-letter {
   text-transform: uppercase;
 }
 
-/* Nine hundred, not the eight hundred and twenty the rest of the portal switches
-   at. This one is set by its content: sixteen columns of checkboxes beside a
-   twelve rem column of names, with every heading turned on its side. It was not
-   moved onto the page scale because it cannot be checked from the outside
-   without signing in as a moderator, and a table that is one column too wide is
-   a worse outcome than a breakpoint that is eighty pixels off the scale. */
-@media (min-width: 56.25em) {
-  .rights {
+/* The matrix, its heading and the first half of the sentence under it are the wide screen's (from 1000px). The
+   sentence about the superadmin stays at every width, under the list. */
+.moderators-rights__title,
+.moderators-rights__intro,
+.moderators-rights .rights-wrap {
+  display: none;
+}
+
+.moderators-rights__note {
+  margin: var(--space-8) 0 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+/* ----------------------------------------------------------------------- 1000px and up: one row of 40px */
+
+@media (min-width: 1000px) {
+  .table.table--compact.moderators {
     display: table;
   }
 
-  .rights thead {
+  .moderators thead {
     display: table-header-group;
   }
 
-  .rights tbody {
+  .moderators tbody {
     display: table-row-group;
   }
 
-  .rights__row {
+  /* A head breaks between its words, so „Adresa elektronske pošte" over a column of addresses is no wider than the
+     addresses when the text is enlarged. Written against `.table th` with two classes more. */
+  .table.table--compact.moderators th {
+    white-space: normal;
+    text-align: start;
+  }
+
+  .table.table--compact.moderators th.moderators__count,
+  .table.table--compact.moderators th.moderators__act {
+    text-align: end;
+  }
+
+  .table.table--compact.moderators tbody tr,
+  .table.table--compact.moderators tbody tr.moderators__row--open {
     display: table-row;
-    border: 0;
     padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  /* Ten pixels above and below a line of words, four around a button of two rem: the words and the buttons share one
+     centre, and the row is about 40px. */
+  .table.table--compact.moderators td,
+  .table.table--compact.moderators td.moderators__who {
+    display: table-cell;
+    padding: var(--space-10) var(--space-8);
+    border-block-end: 1px solid var(--border);
+  }
+
+  .table.table--compact.moderators td.moderators__act {
+    display: table-cell;
+    padding: var(--space-4) var(--space-8);
+  }
+
+  .table.table--compact.moderators td.moderators__count,
+  .table.table--compact.moderators td.moderators__act {
+    text-align: end;
+  }
+
+  /* The open row's boxes are the matrix's here, and the matrix is drawn. */
+  .table.table--compact.moderators td.moderators__rights,
+  .table.table--compact.moderators tr.moderators__row--open td.moderators__rights {
+    display: none;
+  }
+
+  .moderators__name {
+    display: inline;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  .moderators__then,
+  .moderators__line,
+  .moderators__buttons .moderators__toggle {
+    display: none;
+  }
+
+  /* AN ADDRESS IS ONE LONG WORD TO A BROWSER, AND ONLY AN ADDRESS BREAKS INSIDE ONE, where the text is so large that
+     the columns do not fit: the names of the people never do (PDL, 20.10.2026), a given name and a surname stand
+     whole and a double barrelled surname breaks at its hyphen and nowhere else. */
+  .moderators .moderators__email {
+    overflow-wrap: anywhere;
+  }
+
+  .moderators__buttons .action.action {
+    inline-size: var(--row-control);
+    block-size: var(--row-control);
+  }
+
+  /* The pencil over the x where the text is so large that the two side by side would take the width the names
+     need (1000px at 200%, measured in Chrome: 16px past the box with a surname of fourteen letters); side by side
+     wherever they fit, which is every width at the ordinary text. */
+  .moderators__buttons .entity-row-actions {
+    flex-wrap: wrap;
+  }
+
+  .moderators-rights__title {
+    display: block;
+    margin: var(--space-24) 0 0;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .moderators-rights__intro {
+    display: inline;
+  }
+
+  .moderators-rights .rights-wrap {
+    display: block;
+    margin-block-start: var(--space-8);
+  }
+
+  /* THE MATRIX. The column of names is a fifth of the table and the twelve columns of boxes share the rest equally
+     (the approved draft: every column of boxes one width). Never narrower than its headings need, each on its words:
+     where the text is enlarged the table grows past its box and scrolls in it, and the page never does (PDL,
+     30.07.2026, dopuna 13.08.2026: „Na širem ekranu matrica skroluje unutar svoje kutije kad je tekst uvećan"). */
+  .rights {
+    inline-size: 100%;
+    min-inline-size: 53rem;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+
+  .rights th {
+    padding: var(--space-6) var(--space-2);
+    border-block-end: 2px solid var(--border);
+    vertical-align: bottom;
+    text-align: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--text-muted);
+  }
+
+  /* Each of the three below names its element with the class and the tag, one step over `.rights th`. */
+  .rights th.rights__corner {
+    inline-size: 20%;
+    padding-inline-start: var(--space-8);
+    text-align: start;
+  }
+
+  .rights th.rights__group {
+    padding-block-end: var(--space-4);
+    border-block-end: 1px solid var(--border);
+  }
+
+  /* The two groups are two different actions on two different things, so the eye is told where one stops. */
+  .rights__group + .rights__group,
+  .rights__column--group,
+  .rights__cell--group {
+    border-inline-start: 1px solid var(--border);
   }
 
   .rights__row:hover {
     background: var(--surface-hover);
   }
 
-  .rights__group {
-    padding: var(--space-6) var(--space-8);
+  .rights th.rights__who {
+    padding: var(--space-4) var(--space-2) var(--space-4) var(--space-8);
     border-block-end: 1px solid var(--border);
-    font-size: 0.7rem;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    font-weight: 700;
-    color: var(--text-muted);
-    text-align: center;
+    vertical-align: middle;
+    text-align: start;
+    font-size: inherit;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--text);
   }
 
-  /* The two groups are two different actions on two different things, so the
-     eye is told where one stops. */
-  .rights__group + .rights__group {
-    border-inline-start: 2px solid var(--border);
-  }
-
-  .rights__corner {
-    inline-size: 12rem;
-    vertical-align: bottom;
-    text-align: left;
-    padding: var(--space-6) var(--space-8);
-    font-size: 0.7rem;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-    border-block-end: 2px solid var(--border);
-  }
-
-  .rights__column {
-    vertical-align: bottom;
-    padding: var(--space-6) 0;
-    border-block-end: 2px solid var(--border);
-    font-weight: 700;
-    font-size: 0.75rem;
-    color: var(--text-muted);
-  }
-
-  /* Turned on its side rather than shortened. Sixteen headings written across
-     need about fourteen hundred pixels and a heading cut to "Stat..." is a
-     heading nobody can read; upright, a column is as wide as a box needs to be
-     and the words stay whole and selectable. */
-  .rights__column-text {
-    display: inline-block;
-    writing-mode: vertical-rl;
-    transform: rotate(180deg);
+  /* Cut at its end where the column is narrower than the name: the whole name stands in the list above, in the
+     title, and in the name of every box of the row. */
+  .rights__name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
-    padding-block-end: var(--space-6);
   }
 
-  .rights__who {
-    display: table-cell;
-    vertical-align: middle;
-    padding: var(--space-8) var(--space-8) var(--space-8) 0;
-    border-block-end: 1px solid var(--border);
-    border-inline-end: 1px solid var(--border);
-    font-size: 0.9rem;
-  }
-
+  /* Four pixels around a box of two rem: a row of about 40px, as the list above. */
   .rights__cell {
-    display: table-cell;
+    padding: var(--space-4) var(--space-2);
+    border-block-end: 1px solid var(--border);
     vertical-align: middle;
     text-align: center;
-    padding: var(--space-6) 0;
-    border-block-end: 1px solid var(--border);
-  }
-
-  .rights__cell--group {
-    border-block-start: 0;
-    border-inline-start: 2px solid var(--border);
-    margin-block-start: 0;
-    padding-block-start: var(--space-6);
   }
 
   .rights__box {
     display: inline-flex;
+    align-items: center;
     justify-content: center;
-    min-block-size: 2rem;
-    gap: 0;
-  }
-
-  .rights__inline {
-    display: none;
+    min-block-size: var(--row-control);
+    min-inline-size: var(--row-control);
+    cursor: pointer;
   }
 }
