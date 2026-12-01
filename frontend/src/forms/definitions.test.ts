@@ -27,6 +27,18 @@ const FORMS = readdirSync(HERE)
     form: formDef(JSON.parse(readFileSync(join(HERE, name), 'utf-8'))),
   }))
 
+describe('the description of an event', () => {
+  it('takes up to 5000 characters', () => {
+    /* Owner, 01.12.2026: „Skini mi granicu od 600 karaktera na opisu događaja - to svakako ja radim.
+       Neka bude 5000 simbola na primer". One pass of the translator takes 15000
+       (`btl.translator.characters-per-pass`), so 5000 still goes in one request. */
+    const form = FORMS.find(({ name }) => name === 'admin-dogadjaj.form.json')
+    const field = must(form?.form.fields.find((one) => one.name === 'description'))
+
+    expect(field.maxLength).toBe(5000)
+  })
+})
+
 describe('every form definition in the portal', () => {
   it('is there to be checked at all', () => {
     /* So the file cannot pass by finding nothing: not the forms, and not the

@@ -973,7 +973,7 @@ describe('what the organiser says the event is', () => {
        this the one paragraph on the portal that breaks early, and the comment
        justifying it claimed to match pages that measure nothing at all.
 
-       The field takes 600 characters and refuses nothing, so all 600 may arrive as
+       The field takes 5000 characters and refuses nothing, so all 5000 may arrive as
        one word, which is the single input that pushes a page sideways. That is
        what `overflow-wrap` is for, and it is the half of this rule a browser
        round would catch late and a reader would catch first. */

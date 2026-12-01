@@ -494,7 +494,7 @@ class TextsAreTranslatedTest {
 
 	/**
 	 * A TEXT LONGER THAN THE SERVICE TAKES IN ONE REQUEST IS NEVER SENT, and the rest are: no form of the portal
-	 * writes one (the description of an event is at most 600 characters), and the service would refuse it whole.
+	 * writes one (the description of an event is at most 5000 characters, a third of the 15000 one pass takes), and the service would refuse it whole.
 	 */
 	@Test
 	void aTextLongerThanOneRequestIsNeverSent() throws Exception {
