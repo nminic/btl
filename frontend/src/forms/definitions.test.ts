@@ -32,8 +32,13 @@ describe('the description of an event', () => {
     /* Owner, 01.12.2026: „Skini mi granicu od 600 karaktera na opisu događaja - to svakako ja radim.
        Neka bude 5000 simbola na primer". One pass of the translator takes 15000
        (`btl.translator.characters-per-pass`), so 5000 still goes in one request. */
-    const form = FORMS.find(({ name }) => name === 'admin-dogadjaj.form.json')
-    const field = must(form?.form.fields.find((one) => one.name === 'description'))
+    const field = must(
+      must(
+        FORMS.find(({ name }) => name === 'admin-dogadjaj.form.json'),
+        'the form an event is written on',
+      ).form.fields.find((one) => one.name === 'description'),
+      'the field that holds what the organiser says the event is',
+    )
 
     expect(field.maxLength).toBe(5000)
   })
