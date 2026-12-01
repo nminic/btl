@@ -2042,15 +2042,15 @@
     "openSections": "Rulebook sections"
   },
   "awards": {
-    "trophies": "Trophies",
+    "trophies": "BTL trophies",
     "ducats": "Ducats",
     "board": "Board",
     "place": "Place",
     "overall": "Overall placing",
     "category": "Category {category}",
     "position": "{position}. place",
-    "empty": "This competitor has no trophy yet.",
-    "noneInSeason": "No trophy was won in the season chosen.",
+    "empty": "This competitor has no BTL trophy yet.",
+    "noneInSeason": "No BTL trophy was won in the season chosen.",
     "noDucats": "No ducat yet.",
     "team": "Team standing, {team}",
     "pair": "Racing pair"

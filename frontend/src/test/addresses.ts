@@ -95,7 +95,7 @@ export const PUBLIC: [address: string, asVisitor: string, asMember: string, part
   ['/sr/takmicar/000001', 'Vladan Đurišić', 'Vladan Đurišić', 'Svojim rečima'],
   /* Nought since 17.10.2026: every place he took is in the imported history, and no season before
      2027 is a trophy (PDL P27). The count is still the sign that the part has been worked out. */
-  ['/sr/takmicar/000001/priznanja', 'Vladan Đurišić', 'Vladan Đurišić', 'Pehari 0'],
+  ['/sr/takmicar/000001/priznanja', 'Vladan Đurišić', 'Vladan Đurišić', 'BTL pehari 0'],
   /* THE CARD „PODACI" (PDL 22.10.2026), which only the administration opens since 07.11.2026: a visitor is
      sent to the front page, as from every profile he may not read, and the member these walks sign in as
      (000021) is sent from HIS OWN card to „Moji podaci", where his data are. No part is named, because a
@@ -271,5 +271,5 @@ export const BEHIND: [string, Role, string | null, string][] = [
 export const WITH_ROWS: [address: string, heading: string, part?: string][] = [
   [`/sr/tabela?sezona=${String(inLeague(2019))}`, 'BTL tabele'],
   [`/sr/top-liste?sezona=${String(inLeague(2019))}`, 'Top liste'],
-  ['/sr/takmicar/000001/priznanja', 'Vladan Đurišić', 'Pehari 7'],
+  ['/sr/takmicar/000001/priznanja', 'Vladan Đurišić', 'BTL pehari 7'],
 ]

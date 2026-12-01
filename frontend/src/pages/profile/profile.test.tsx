@@ -80,7 +80,7 @@ describe('what a competitor has won', () => {
   it('lists no season before the league, though the history has one she won', async () => {
     renderAt('/sr/takmicar/000021/priznanja?sezona=sve')
 
-    const table = await screen.findByRole('table', { name: 'Pehari' }, { timeout: SLOW / 2 })
+    const table = await screen.findByRole('table', { name: 'BTL pehari' }, { timeout: SLOW / 2 })
     const seasons = within(table)
       .getAllByRole('row')
       .slice(1)
@@ -100,14 +100,14 @@ describe('what a competitor has won', () => {
        numbered differently and was never meant here), and neither is
        here yet, so "no award at all" would have been a claim the screen cannot
        make. */
-    expect(await screen.findByText('Ovaj takmičar još nema nijedan pehar.')).toBeVisible()
+    expect(await screen.findByText('Ovaj takmičar još nema nijedan BTL pehar.')).toBeVisible()
     expect(screen.getByText('Još nijedan dukat.')).toBeVisible()
   })
 
   it('lists the seasons a place was taken in, newest first', async () => {
     renderAt('/sr/takmicar/000001/priznanja?sezona=sve')
 
-    const table = await screen.findByRole('table', { name: 'Pehari' })
+    const table = await screen.findByRole('table', { name: 'BTL pehari' })
     const seasons = within(table)
       .getAllByRole('row')
       .slice(1)
@@ -135,7 +135,7 @@ describe('what a competitor has won', () => {
        its own index. */
     renderAt('/sr/takmicar/000001/priznanja?sezona=sve')
 
-    const table = await screen.findByRole('table', { name: 'Pehari' })
+    const table = await screen.findByRole('table', { name: 'BTL pehari' })
     const rows = within(table).getAllByRole('row').slice(1)
     const places = rows.map((row) => at(within(row).getAllByRole('cell'), 2).textContent)
 
@@ -463,7 +463,7 @@ describe('the address stays as short as it can be', () => {
        now (owner, 31.07.2026), and the season now has none in it. */
     renderAt('/sr/takmicar/000005/priznanja?sezona=sve')
 
-    const table = await screen.findByRole('table', { name: 'Pehari' })
+    const table = await screen.findByRole('table', { name: 'BTL pehari' })
     const boards = within(table)
       .getAllByRole('row')
       .slice(1)
@@ -480,7 +480,7 @@ describe('the address stays as short as it can be', () => {
        text can say. Asked of the rows that name a category, which is what the label is of. */
     renderAt('/sr/takmicar/000005/priznanja?sezona=sve')
 
-    const table = await screen.findByRole('table', { name: 'Pehari' })
+    const table = await screen.findByRole('table', { name: 'BTL pehari' })
     const boards = within(table)
       .getAllByRole('row')
       .slice(1)
@@ -573,9 +573,9 @@ describe('the season, over both parts of the profile', () => {
     renderAt(`/sr/takmicar/000001/priznanja?sezona=${String(inLeague(2020))}`)
 
     expect(
-      await screen.findByText('U izabranoj sezoni nije osvojen nijedan pehar.'),
+      await screen.findByText('U izabranoj sezoni nije osvojen nijedan BTL pehar.'),
     ).toBeVisible()
-    expect(screen.queryByText('Ovaj takmičar još nema nijedan pehar.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Ovaj takmičar još nema nijedan BTL pehar.')).not.toBeInTheDocument()
   })
 
   /* The awards part holds the year from the address against its list exactly as the overview
@@ -589,8 +589,8 @@ describe('the season, over both parts of the profile', () => {
     await screen.findByRole('heading', { level: 1 })
 
     expect(selectElement(screen.getByLabelText('Godina')).value).toBe('sve')
-    expect(screen.getByRole('table', { name: 'Pehari' })).toBeVisible()
-    expect(screen.queryByText('U izabranoj sezoni nije osvojen nijedan pehar.')).not.toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'BTL pehari' })).toBeVisible()
+    expect(screen.queryByText('U izabranoj sezoni nije osvojen nijedan BTL pehar.')).not.toBeInTheDocument()
   })
 
   it('opens on all of them, which is what a profile is', async () => {
@@ -1139,7 +1139,7 @@ describe('who the profile is about, above everything else', () => {
        back the first time somebody reaches for a line to put over that heading. */
     renderAt('/sr/takmicar/000008/priznanja')
 
-    await screen.findByRole('heading', { name: /Pehari/ })
+    await screen.findByRole('heading', { name: /BTL pehari/ })
 
     expect(screen.queryByText(/Osvojeno se nikad ne skida/)).not.toBeInTheDocument()
     expect(JSON.stringify(sr)).not.toContain('Osvojeno se nikad')
