@@ -2042,15 +2042,15 @@
     "openSections": "Sekcije pravilnika"
   },
   "awards": {
-    "trophies": "Pehari",
+    "trophies": "BTL pehari",
     "ducats": "Dukati",
     "board": "Lista",
     "place": "Mesto",
     "overall": "Generalni plasman",
     "category": "Kategorija {category}",
     "position": "{position}. mesto",
-    "empty": "Ovaj takmičar još nema nijedan pehar.",
-    "noneInSeason": "U izabranoj sezoni nije osvojen nijedan pehar.",
+    "empty": "Ovaj takmičar još nema nijedan BTL pehar.",
+    "noneInSeason": "U izabranoj sezoni nije osvojen nijedan BTL pehar.",
     "noDucats": "Još nijedan dukat.",
     "team": "Timski plasman, {team}",
     "pair": "Trkački par"

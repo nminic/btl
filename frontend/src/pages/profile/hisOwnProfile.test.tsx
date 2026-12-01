@@ -224,7 +224,7 @@ describe('a member whose fee has lapsed, on his own page', () => {
     await screen.findByRole('heading', { level: 1, name: HIS_NAME })
     await user.click(within(screen.getByRole('navigation', { name: 'Delovi profila' })).getByRole('link', { name: 'Priznanja' }))
 
-    expect(await screen.findByRole('heading', { level: 2, name: /^Pehari \d+$/ })).toBeVisible()
+    expect(await screen.findByRole('heading', { level: 2, name: /^BTL pehari \d+$/ })).toBeVisible()
     expect(router.state.location.pathname).toBe(`${HIS_ADDRESS}/priznanja`)
     expect(screen.getByRole('heading', { level: 1, name: HIS_NAME })).toBeVisible()
   }, SLOW)
@@ -278,10 +278,10 @@ describe('a member whose fee has lapsed, on his own page', () => {
       )
       renderAt(`${HIS_ADDRESS}/priznanja`, 'competitor', '000032')
 
-      const table = await screen.findByRole('table', { name: 'Pehari' })
+      const table = await screen.findByRole('table', { name: 'BTL pehari' })
       const rows = within(table).getAllByRole('row').slice(1)
 
-      expect(screen.getByRole('heading', { level: 2, name: 'Pehari 2' })).toBeVisible()
+      expect(screen.getByRole('heading', { level: 2, name: 'BTL pehari 2' })).toBeVisible()
       expect(rows.map((row) => row.textContent)).toEqual([
         expect.stringContaining('2029Generalni plasman1. mesto'),
         expect.stringContaining('2029Kategorija M 40-541. mesto'),
@@ -336,9 +336,9 @@ describe('a member whose fee has lapsed, on his own page', () => {
       )
       renderAt(`${HIS_ADDRESS}/priznanja`, 'competitor', '000032')
 
-      const table = await screen.findByRole('table', { name: 'Pehari' })
+      const table = await screen.findByRole('table', { name: 'BTL pehari' })
 
-      expect(screen.getByRole('heading', { level: 2, name: 'Pehari 2' })).toBeVisible()
+      expect(screen.getByRole('heading', { level: 2, name: 'BTL pehari 2' })).toBeVisible()
       expect(within(table).getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual([
         expect.stringContaining('2029Generalni plasman1. mesto'),
         expect.stringContaining('2029Kategorija M 40-541. mesto'),
@@ -349,7 +349,7 @@ describe('a member whose fee has lapsed, on his own page', () => {
       stand(serverThat((path) => (path === '/api/results' ? json([aRun(9002, '000001', 50)]) : null)))
       renderAt(`${HIS_ADDRESS}/priznanja`, 'competitor', '000032')
 
-      expect(await screen.findByText('Ovaj takmičar još nema nijedan pehar.')).toBeVisible()
+      expect(await screen.findByText('Ovaj takmičar još nema nijedan BTL pehar.')).toBeVisible()
     }, SLOW)
   })
 

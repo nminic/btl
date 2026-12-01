@@ -831,7 +831,7 @@ describe('the third door writes the season the other two write', () => {
        the profile or on neither. */
     await router.navigate(`${FREE}/priznanja`)
 
-    expect(await screen.findByRole('heading', { name: /^Pehari/ })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: /^BTL pehari/ })).toBeVisible()
     expect(clubLine()).toContain('U timu Trkači Morave od 2028.')
   }, SEVERAL_SCREENS)
 })

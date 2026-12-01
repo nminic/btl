@@ -2486,7 +2486,7 @@ describe('CompetitorProfile', () => {
     await screen.findByRole('heading', { level: 1 })
     await user.click(within(screen.getByRole('navigation', { name: 'Delovi profila' })).getByRole('link', { name: 'Priznanja' }))
 
-    expect(await screen.findByRole('heading', { name: /^Pehari \d+$/ })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: /^BTL pehari \d+$/ })).toBeVisible()
     /* The season control stands on this part too, and narrows it (owner,
        31.07.2026): one choice at the top of the page governs both. */
     expect(screen.getByLabelText('Godina')).toBeVisible()
