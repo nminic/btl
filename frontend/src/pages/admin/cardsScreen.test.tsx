@@ -267,7 +267,7 @@ describe('the text on a card', () => {
   it('draws the line under the name of each sort: what a profile is, who wrote a comment, who sent a team', async () => {
     const server = serverThat((path) =>
       path === '/api/verification'
-        ? asTheList([MIRA, NEDA, aComment(41, 'Andrija Pavlović', '000017', 'Mrazaton', SHORT), TIMOK])
+        ? asTheList([MIRA, NEDA, aComment(41, 'Andrija Pavlović', '000017', 'Mrazaton', SHORT), TIMOK, { ...NISAVA, country: '' }])
         : null,
     )
 
@@ -292,6 +292,8 @@ describe('the text on a card', () => {
         cardOf('Timočki vukovi').getByText('Časlav Radenković 000004 · 20. 9. 2026. · Tim iz grada, Timočki vukovi.'),
       ).toBeVisible()
       expect(cardOf('Timočki vukovi').getByText('· Zaječar, Srbija')).toBeVisible()
+      /* A proposal that names no country says the town alone, with no comma and no empty name after it. */
+      expect(cardOf('Nišavski koraci').getByText('· Zaječar')).toBeVisible()
     } finally {
       server.stop()
     }

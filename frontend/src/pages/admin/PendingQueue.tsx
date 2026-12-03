@@ -223,7 +223,7 @@ function CutText({ id, text }: { id: string; text: string }) {
       <p id={id} ref={box} className={whole ? 'pending__body' : 'pending__body pending__body--cut'}>
         {text}
       </p>
-      {(longer || whole) && (
+      {longer && (
         <button
           type="button"
           className="pending__more"

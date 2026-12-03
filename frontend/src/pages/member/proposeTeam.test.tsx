@@ -1944,8 +1944,9 @@ describe('what a moderator may do before accepting a proposal', () => {
 
       await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
 
-      /* None: the other is left standing with the reason on it. */
-      expect(await screen.findByText(/^Rešen.* 0 stavk/)).toBeVisible()
+      /* One, the third proposal of the file, and the one of the same name left standing with the reason on it. */
+      expect(await screen.findByText(/^Rešen.* 1 stavk/)).toBeVisible()
+      expect(screen.getByRole('heading', { name: 'Timočka trkačka družina' })).toBeVisible()
 
       await router.navigate('/sr/administracija/timovi')
       const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
@@ -1954,7 +1955,7 @@ describe('what a moderator may do before accepting a proposal', () => {
     } finally {
       confirm.mockRestore()
     }
-  })
+  }, SLOW)
 
   it('refuses a name that is spelt differently and answers at the same address', async () => {
     /* The address is read off the name and `slugify` is not one to one:

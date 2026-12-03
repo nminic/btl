@@ -113,7 +113,7 @@ describe('the description of a proposed team', () => {
     clearResourceCache()
     renderAt(`/sr/${QUEUE.teams.path}`, 'superadmin')
 
-    /* The fields of a proposal are drawn on „Ispravi", one proposal at a time (approved draft 07c). */
+    /* The fields of a proposal are drawn on „Ispravi" (approved draft 07c), each on its own card. */
     const correct = await screen.findAllByRole('button', { name: 'Ispravi' })
     const user = setupUser()
 
@@ -122,7 +122,7 @@ describe('the description of a proposed team', () => {
     for (const press of correct) {
       await user.click(press)
 
-      const box = screen.getByLabelText(/^Opis tima/)
+      const box = within(must(press.closest('li'), 'the card of the proposal')).getByLabelText(/^Opis tima/)
 
       expect(box.tagName).toBe('TEXTAREA')
 
