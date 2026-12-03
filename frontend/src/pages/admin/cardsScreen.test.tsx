@@ -387,7 +387,7 @@ describe('the card of a picture', () => {
     }
   }, SLOW)
 
-  it('says in its head, above the actions and not inside the part that folds, that its picture cannot be loaded', async () => {
+  it('says in its head, under the row of its name and actions and not inside the part that folds, that its picture cannot be loaded', async () => {
     const server = aQueueOf([MIRA, NEDA, VESNA])
 
     try {
@@ -400,9 +400,12 @@ describe('the card of a picture', () => {
 
       expect(approve).toHaveAttribute('aria-disabled', 'true')
       expect(approve).toHaveAccessibleDescription(sr.verification.pictureUnavailable)
-      expect(must(document.getElementById('22-card'), 'the part that folds')).not.toContainElement(said)
+      const folding = must(document.getElementById('22-card'), 'the part that folds')
+
+      expect(folding).not.toContainElement(said)
       expect(said.contains(approve)).toBe(false)
-      expect(said.compareDocumentPosition(approve) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(approve.compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(said.compareDocumentPosition(folding) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     } finally {
       server.stop()
     }
