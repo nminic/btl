@@ -49,6 +49,7 @@ import {
   type Outcomes,
 } from './cardPicture'
 import type { PendingItem, Team } from '../../data/types'
+import type { Edits } from '../../session/context'
 import { MEMBERS, recordsOf, TEAMS } from './entityForms'
 import {
   addressesAgainst,
@@ -125,6 +126,9 @@ const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]'
 
 /** Where a control of a card keeps the `tabindex` it had before the list took it out of the order of Tab. */
 const TAB_WAS = 'data-tab-was'
+
+/** What a card reads where no correction is open on it: nothing, so the team is the member's. */
+const NO_CORRECTION: Edits = {}
 
 /** The five things a team is made of that a correction writes (`TeamFields`). */
 const TEAM_FIELDS = ['name', 'city', 'country', 'bio', 'link'] as const
@@ -703,17 +707,39 @@ export function PendingQueue({ queue }: { queue: Queue }) {
    * THE TEAMS WHOSE CORRECTION IS OPEN (approved draft 07c: the fields „tek na „Ispravi”"), each on its own card, so
    * that opening one never takes away what was typed in another.
    *
-   * <p><b>A correction exists only while it is open.</b> It is put away by „Odustani", by „Ispravi" pressed again
-   * and by „Odbij" on the same card, each of which writes the fields back to what the member sent
-   * (`putTheCorrectionAway`), and it leaves with the card on „Odobri sa ispravkom". So „Odobri" in the head of a
-   * card, which is drawn only while no correction is open on it, and „Odobri sve", which skips every card here,
-   * never send a correction (plan of administration, remark of 28.11.2026: „Dva dugmeta za odobravanje iste
+   * <p><b>A correction counts only while it is open</b> (`teamOn`). It is put away by „Odustani", by „Ispravi"
+   * pressed again and by „Odbij" on the same card (`putTheCorrectionAway`), it leaves with the card on „Odobri sa
+   * ispravkom", and it is never open on a screen drawn afresh. So „Odobri" in the head of a card, which is drawn
+   * only while no correction is open on it, and „Odobri sve", which skips every card here, never send a
+   * correction (plan of administration, remark of 28.11.2026: „Dva dugmeta za odobravanje iste
    * kartice, od kojih jedno ne šalje ispravku, su zamka"). Derived from that remark and the draft, not said by the
    * owner in these words.
    */
   const [correcting, setCorrecting] = useState<ReadonlySet<string>>(new Set())
-  const openTheCorrection = (id: string): void => {
-    setCorrecting((now) => new Set(now).add(id))
+  /**
+   * THE TEAM A CARD STANDS FOR: as the member sent it, and with what is typed into the correction only while that
+   * correction is open (review of PR 869, V1). The one place the corrections are read for a card, by its heading,
+   * its town and its line, by the reason it cannot be approved and by the approval itself.
+   *
+   * <p><b>Why the correction and not the edits alone.</b> What is typed is kept by the session (`edits`), which
+   * outlives this screen, and which correction is open is this screen's (`correcting`). Read off the edits alone, a
+   * correction left open while the moderator went to another screen came back on a card drawn closed: its heading
+   * said the corrected name with no word that it was one, and „Odobri" and „Odobri sve" sent words the card did not
+   * show. Asked of both, what is not on the screen is not sent.
+   */
+  const teamOn = (one: PendingItem): Proposed => teamFrom(one, correcting.has(one.id) ? edits : NO_CORRECTION)
+  /** The fields of a card written back to what the member sent, through the one door the fields write through. */
+  const writeTheProposalBack = (one: PendingItem): void => {
+    const said = proposed(one)
+
+    for (const field of TEAM_FIELDS) {
+      edit(editsKeyOf(one), field, String(said[field]))
+    }
+  }
+  /** The correction opened on a card, from the words the member sent and never from what an earlier visit typed. */
+  const openTheCorrection = (one: PendingItem): void => {
+    writeTheProposalBack(one)
+    setCorrecting((now) => new Set(now).add(one.id))
   }
   /** The card the focus was last in, which is the one Tab stops at. */
   const [current, setCurrent] = useState<string | null>(null)
@@ -1153,7 +1179,7 @@ export function PendingQueue({ queue }: { queue: Queue }) {
 
         /* A TEAM'S LOGO MAKES NO TEAM (V112): it is a picture, decided as a portrait is, and held only to the rule
            of who sent it (`logoRefusal`). */
-        const made = queue.id === 'teams' && !isTeamLogo(one) ? teamFrom(one, edits) : null
+        const made = queue.id === 'teams' && !isTeamLogo(one) ? teamOn(one) : null
 
         if (
           made !== null &&
@@ -1582,19 +1608,13 @@ export function PendingQueue({ queue }: { queue: Queue }) {
   })
 
   /**
-   * THE CORRECTION OF A TEAM PUT AWAY, and what was written in it with it (approved draft 07c: „Odustani"). The
-   * fields go back to what the member sent, so the „Odobri" in the head that comes back sends the proposal as it
-   * arrived and never a correction the moderator gave up (plan of administration, remark of 28.11.2026: „Dva dugmeta
-   * za odobravanje iste kartice, od kojih jedno ne šalje ispravku, su zamka"). Written back field by field, through
-   * the one door the fields write through.
+   * THE CORRECTION OF A TEAM PUT AWAY (approved draft 07c: „Odustani"). What was typed in it stops counting the
+   * moment it is closed (`teamOn`), so the „Odobri" in the head that comes back sends the proposal as it arrived and
+   * never a correction the moderator gave up (plan of administration, remark of 28.11.2026: „Dva dugmeta za
+   * odobravanje iste kartice, od kojih jedno ne šalje ispravku, su zamka"); the next one opened starts from the
+   * member's words (`openTheCorrection`).
    */
   const putTheCorrectionAway = (one: PendingItem): void => {
-    const said = proposed(one)
-
-    for (const field of TEAM_FIELDS) {
-      edit(editsKeyOf(one), field, String(said[field]))
-    }
-
     setCorrecting((now) => new Set([...now].filter((each) => each !== one.id)))
   }
 
@@ -1628,7 +1648,7 @@ export function PendingQueue({ queue }: { queue: Queue }) {
               ? logoRefusal(one, teams, allMembers)
               : queue.id === 'teams'
               ? refusal(
-                  teamFrom(one, edits),
+                  teamOn(one),
                   addressesAgainst(one, teams, addresses),
                   one,
                   organisers(allMembers, teams),
@@ -1648,7 +1668,7 @@ export function PendingQueue({ queue }: { queue: Queue }) {
            *  the subject for every other queue. One home for the heading of a card and for the sentence
            *  that names a card elsewhere (`refusedElsewhere`). */
           const headingOf = (one: PendingItem) =>
-            queue.id === 'teams' ? teamFrom(one, edits).name : one.subject
+            queue.id === 'teams' ? teamOn(one).name : one.subject
 
           /** THE CARD THE ROUTE REFUSED WHILE THE MODERATOR READS ANOTHER ONE (owner, 20.10.2026, PDL „Red za
            *  proveru: kad server odbije odgovor na kartici A dok moderator čita karticu B"; PENDING 28270):
@@ -1858,7 +1878,7 @@ export function PendingQueue({ queue }: { queue: Queue }) {
                       const picture = cardPictureOf(one, pictureOutcomes)
                       const folds = foldsAway(one)
                       const opened = !folds || shown === one.id
-                      const asTeam = queue.id === 'teams' && !isTeamLogo(one) ? teamFrom(one, edits) : null
+                      const asTeam = queue.id === 'teams' && !isTeamLogo(one) ? teamOn(one) : null
                       const isCorrecting = asTeam !== null && correcting.has(one.id)
                       const boxOpen = open === one.id
                       /* Approving cannot act, and why, said in one place for both doors that approve. */
@@ -1986,7 +2006,7 @@ export function PendingQueue({ queue }: { queue: Queue }) {
                                           putTheCorrectionAway(one)
                                         } else {
                                           setUnfolded({ card: one.id, by: 'moderator' })
-                                          openTheCorrection(one.id)
+                                          openTheCorrection(one)
                                         }
                                       }}
                                     />

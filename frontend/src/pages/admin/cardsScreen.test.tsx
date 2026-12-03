@@ -1022,3 +1022,133 @@ describe('the correction of a team', () => {
     }
   }, SLOW)
 })
+
+/**
+ * A CORRECTION LEFT OPEN WHEN THE MODERATOR LEAVES THE SCREEN (review of PR 869, V1). What is typed is kept by the
+ * session, which outlives the screen; which correction is open is the screen's, and the card comes back closed. What
+ * is not on the card is not sent and not shown: its heading is the member's name for the team, its town is the
+ * member's, „Odobri" and „Odobri sve" send the team as the member sent it, and what was typed does not refuse it.
+ */
+describe('a correction left open when the screen is left', () => {
+  const openTeams = () => renderAt(`/sr/${QUEUE.teams.path}`, 'superadmin')
+
+  /** „Ispravi" on Morava, a new name, a new town and a link typed, and the screen left for Rezultati and back. */
+  async function typedAndLeft(user: ReturnType<typeof setupUser>, router: { navigate: (to: string) => Promise<void> }) {
+    await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' }))
+
+    const card = cardOf('Moravski maratonci')
+    const name = card.getByLabelText('Naziv tima')
+    const town = card.getByLabelText('Mesto')
+    const link = card.getByLabelText('Link')
+
+    await user.clear(town)
+    await user.type(town, 'Bor')
+    await user.type(link, 'https://neko.example')
+    await user.clear(name)
+    await user.type(name, 'Moravski orlovi')
+
+    await router.navigate(`/sr/${QUEUE.results.path}`)
+    await screen.findByRole('heading', { name: 'Red za proveru rezultata', level: 1 })
+    await router.navigate(`/sr/${QUEUE.teams.path}`)
+    await screen.findByRole('heading', { name: 'Moravski maratonci' })
+    await theMembersAreRead()
+  }
+
+  it('comes back closed, under the name and in the town the member sent, and „Odobri" sends the team as sent', async () => {
+    const server = aQueueOf([TIMOK, MORAVA, NISAVA])
+
+    try {
+      const user = setupUser()
+      const { router } = openTeams()
+
+      await screen.findByRole('heading', { name: 'Moravski maratonci' })
+      await theMembersAreRead()
+      await typedAndLeft(user, router)
+
+      expect(screen.queryByRole('heading', { name: 'Moravski orlovi' })).toBeNull()
+      expect(screen.queryByLabelText('Naziv tima')).toBeNull()
+      expect(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' })).toHaveAttribute('aria-expanded', 'false')
+      expect(cardOf('Moravski maratonci').getByText('· Zaječar, Srbija')).toBeVisible()
+      expect(cardOf('Moravski maratonci').queryByText(/Bor/)).toBeNull()
+
+      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Odobri' }))
+
+      await waitFor(() => {
+        expect(decisionsIn(server.asked)).toHaveLength(1)
+      })
+      expect(decisionsIn(server.asked)[0]?.body.team).toEqual({
+        name: 'Moravski maratonci',
+        city: 'Zaječar',
+        country: 'RS',
+        bio: MORAVA.body,
+        link: '',
+      })
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  it('and „Odobri sve" sends it as sent as well', async () => {
+    const server = aQueueOf([TIMOK, MORAVA, NISAVA])
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+    try {
+      const user = setupUser()
+      const { router } = openTeams()
+
+      await screen.findByRole('heading', { name: 'Moravski maratonci' })
+      await theMembersAreRead()
+      await typedAndLeft(user, router)
+      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
+
+      await waitFor(() => {
+        expect(decisionsIn(server.asked)).toHaveLength(3)
+      })
+
+      const morava = decisionsIn(server.asked).find((one) => one.path === decisionPath('32'))
+
+      expect(morava?.body.team).toEqual({
+        name: 'Moravski maratonci',
+        city: 'Zaječar',
+        country: 'RS',
+        bio: MORAVA.body,
+        link: '',
+      })
+    } finally {
+      confirm.mockRestore()
+      server.stop()
+    }
+  }, SLOW)
+
+  it('is not a reason to refuse the card, and opened again it starts from what the member sent', async () => {
+    const server = aQueueOf([TIMOK, MORAVA, NISAVA])
+
+    try {
+      const user = setupUser()
+      const { router } = openTeams()
+
+      await screen.findByRole('heading', { name: 'Moravski maratonci' })
+      await theMembersAreRead()
+      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' }))
+      /* A town left empty, which a team cannot be made without (`refusal`). */
+      await user.clear(cardOf('Moravski maratonci').getByLabelText('Mesto'))
+
+      expect(cardOf('Moravski maratonci').getByRole('status')).toHaveTextContent(/moraju biti popunjeni/)
+
+      await router.navigate(`/sr/${QUEUE.results.path}`)
+      await screen.findByRole('heading', { name: 'Red za proveru rezultata', level: 1 })
+      await router.navigate(`/sr/${QUEUE.teams.path}`)
+      await screen.findByRole('heading', { name: 'Moravski maratonci' })
+      await theMembersAreRead()
+
+      expect(cardOf('Moravski maratonci').getByRole('status')).toBeEmptyDOMElement()
+      expect(cardOf('Moravski maratonci').getByRole('button', { name: 'Odobri' })).toHaveAttribute('aria-disabled', 'false')
+
+      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' }))
+
+      expect(cardOf('Moravski maratonci').getByLabelText('Mesto')).toHaveValue('Zaječar')
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+})
