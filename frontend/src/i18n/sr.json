@@ -1949,7 +1949,6 @@
     "teamChange": "Izmena postojećeg tima",
     "teamChangeOf": "Izmena tima \"{name}\"",
     "teamLogo": "Logo tima",
-    "sentBy": "Poslao {who}, član {memberNumber}",
     "sentByAnonymous": "Prijavio posetilac bez naloga",
     "paymentsSeason": "Nisu članovi za sezonu {season}",
     "paymentsSearch": "Pretraga po članskom broju, imenu ili prezimenu",
@@ -1993,13 +1992,8 @@
       "theMembershipCostsNothing": "Cenovnik za ovu sezonu ne traži ništa, pa uplata ne može da se proknjiži. Članstvo se u tom slučaju upisuje kao oslobođenje od članarine."
     },
     "body": {
-      "leagues": "Opis lige",
-      "teams": "Opis tima",
       "bio": "Tekst biografije",
-      "photo": "Datoteka",
-      "teamLogo": "Datoteka",
-      "teamEdit": "Opis tima",
-      "comments": "Komentar"
+      "photo": "Fotografija"
     },
     "results": "Rezultati",
     "payments": "Uplate i aktivacija članova",
@@ -2035,7 +2029,20 @@
     "teamNoAddress": "Od ovog naziva se ne može napraviti adresa strane tima. Ispravi naziv tako da ima bar jedno slovo naše abecede ili ćirilice, ili cifru, ili odbij predlog.",
     "teamIncomplete": "Naziv, mesto i država moraju biti popunjeni da bi tim mogao da nastane.",
     "teamNoMember": "Ovaj predlog nema člana koji ga je poslao.",
-    "paymentsJump": "Nisu članovi"
+    "paymentsJump": "Nisu članovi",
+    "wholeText": "Prikaži ceo tekst",
+    "foldText": "Sakrij ceo tekst",
+    "approveAllSkips": "Preskače kartice čiji sadržaj nije viđen",
+    "correcting": "Ispravka je otvorena: važi samo \"Odobri sa ispravkom\", a \"Odobri sve\" ovaj predlog preskače",
+    "keys": {
+      "lineCard": "kartica",
+      "linePicture": "slika",
+      "cards": "prethodna i sledeća kartica",
+      "open": "na računaru prikaži ili sakrij ceo tekst, na telefonu otvori ili zatvori karticu",
+      "approve": "odobri karticu u fokusu",
+      "amend": "ispravi (otvara polja tima)",
+      "picture": "fokus na krug na slici, a strelice ga pomeraju"
+    }
   },
   "rulebook": {
     "onThisPage": "Na ovoj strani",

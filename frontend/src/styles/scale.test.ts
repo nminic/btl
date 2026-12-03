@@ -491,6 +491,10 @@ describe('space and corners are chosen from the scale, not typed', () => {
         'the box with the name beside an icon of the strip, under the width where the strip is drawn: there the same links are a list that says its words, so the box would only say them twice, and it is aria-hidden either way',
       ],
       ['pages/admin/Verification.css .pending__toggle', 'the same, on the queue of things to verify'],
+      [
+        'pages/admin/Verification.css .pending__about',
+        'what a proposed team says about itself, drawn in the card on a telephone and taken off from the width where the line under the name carries the same words (approved draft 07c, 28.11.2026): the line holds the whole of them in the document and cuts them only to the eye, so a reader hears them there at every width',
+      ],
       ['pages/Rulebook.css .rulebook__toggle', 'the same, on the table of contents'],
       [
         'app/RaceInMotion.css .terrain--narrow',
