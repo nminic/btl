@@ -1897,6 +1897,126 @@ export function PendingQueue({ queue }: { queue: Queue }) {
                                 {asTeam !== null && placeOf(asTeam) !== '' && (
                                   <span className="pending__where">· {placeOf(asTeam)}</span>
                                 )}
+
+                                {/* THE ACTIONS IN THE HEAD OF THE CARD, at every width and in the same place on every
+                                    card (approved draft 07, and the plan's answer to the agent: „u zaglavlju kartice,
+                                    na istom mestu na svakoj kartici"), so on a telephone they are there with the card
+                                    folded (owner, 28.11.2026, O3: „radnje ostaju vidljive u redu"). Not while the box
+                                    of a reason is open on the card, whose own buttons decide then. */}
+                                <div className="pending__acts">
+                                  {!boxOpen && !isCorrecting && (
+                                    <ActionButton
+                                      symbol={SYMBOL.check}
+                                      word={t('review.approve')}
+                                      tipped={t('review.keyed', { word: t('review.approve'), key: KEY.approve })}
+                                      data-key={KEY.approve.toLowerCase()}
+                                      aria-keyshortcuts={KEY.approve}
+                                      className="button button--primary"
+                                      /* Not switched off: it says it cannot act and points at why. */
+                                      aria-disabled={approvalHeld}
+                                      aria-describedby={approvalSaidBy}
+                                      onClick={() => {
+                                        approveOne(one)
+                                      }}
+                                    />
+                                  )}
+
+                                  {/* Deleting opens the box the refusals open, and asks for a note that may be left
+                                      empty (owner, 06.08.2026). No key of its own, because it cannot be undone
+                                      (approved draft 07b). */}
+                                  {!boxOpen && outcomeFor(queue, one) === 'delete' && (
+                                    <ActionButton
+                                      symbol={SYMBOL.cross}
+                                      word={t('verification.delete')}
+                                      className="button button--secondary"
+                                      /* The visible word inside the name it is read by (WCAG 2.2 SC 2.5.3). */
+                                      name={t('verification.deleteNamed', { name: one.subject })}
+                                      autoFocus={one.id === closed}
+                                      onClick={() => {
+                                        setUnfolded({ card: one.id, by: 'moderator' })
+                                        setOpen(one.id)
+                                      }}
+                                    />
+                                  )}
+
+                                  {/* THE BUTTON THAT HANDS IT BACK, which waits for the picture as „Odobri" does (PDL,
+                                      11.10.2026: „Dok se slika učitava, oba dugmeta su neaktivna; kad se učita, oba
+                                      rade."), and is let through for a picture that never arrives („Slika koja se nije
+                                      učitala sme da se odbije"). The focus comes back to it with the box put away. */}
+                                  {!boxOpen && handsBack(queue, one) && canSendBack(queue, one) && (
+                                    <ActionButton
+                                      symbol={SYMBOL.back}
+                                      word={t('review.sendBack')}
+                                      tipped={t('review.keyed', { word: t('review.sendBack'), key: KEY.refuse })}
+                                      data-key={KEY.refuse.toLowerCase()}
+                                      aria-keyshortcuts={KEY.refuse}
+                                      className="button button--secondary"
+                                      aria-disabled={mayRefuse(picture) ? undefined : true}
+                                      autoFocus={one.id === closed}
+                                      onClick={() => {
+                                        if (mayRefuse(picture)) {
+                                          if (isCorrecting) {
+                                            putTheCorrectionAway(one)
+                                          }
+
+                                          setUnfolded({ card: one.id, by: 'moderator' })
+                                          setOpen(one.id)
+                                        }
+                                      }}
+                                    />
+                                  )}
+
+                                  {/* THE CORRECTION OF A TEAM, closed until it is asked for (owner, 28.11.2026, O4:
+                                      „predlog tima je zatvoren red"; approved draft 07c: the fields „tek na
+                                      „Ispravi”"). Pressed again it is put away as „Odustani" puts it. A logo makes no
+                                      team (V112) and has nothing to correct. */}
+                                  {!boxOpen && asTeam !== null && (
+                                    <ActionButton
+                                      ref={correctorFor(one.id)}
+                                      symbol={SYMBOL.pencil}
+                                      word={t('review.amend')}
+                                      tipped={t('review.keyed', { word: t('review.amend'), key: KEY.amend })}
+                                      data-key={KEY.amend.toLowerCase()}
+                                      aria-keyshortcuts={KEY.amend}
+                                      className="button button--secondary"
+                                      aria-expanded={isCorrecting}
+                                      aria-controls={`${one.id}-fields`}
+                                      onClick={() => {
+                                        if (isCorrecting) {
+                                          putTheCorrectionAway(one)
+                                        } else {
+                                          setUnfolded({ card: one.id, by: 'moderator' })
+                                          openTheCorrection(one.id)
+                                        }
+                                      }}
+                                    />
+                                  )}
+
+                                  {/* THE ARROW OF A TELEPHONE, which opens the card (owner, 06.08.2026: „Na mobilnom
+                                      je stavka reda harmonika"); not drawn from 51.25em up, where every card is open.
+                                      NOT ON A CARD OF A PICTURE, which never folds (owner, P1, „Kartice verifikacije,
+                                      pitanja P1 do P5"): the picture is always seen, as the proof beside a result is,
+                                      because „Moderator mora da vidi sliku koju odobrava" (owner, 27.09.2026). */}
+                                  {folds && (
+                                    <ActionButton
+                                      symbol={shown === one.id ? SYMBOL.up : SYMBOL.down}
+                                      word={t(shown === one.id ? 'verification.foldCard' : 'verification.openCard')}
+                                      className="pending__toggle"
+                                      aria-expanded={shown === one.id}
+                                      aria-controls={`${one.id}-card`}
+                                      /* Named after the card it opens. */
+                                      name={t(
+                                        shown === one.id
+                                          ? 'verification.foldCardNamed'
+                                          : 'verification.openCardNamed',
+                                        { name: one.subject },
+                                      )}
+                                      onClick={() => {
+                                        setUnfolded(shown === one.id ? null : { card: one.id, by: 'moderator' })
+                                      }}
+                                    />
+                                  )}
+                                </div>
                               </div>
 
                               {/* THE LINE UNDER THE NAME (plan of administration 8.7, approved with the drafts on
@@ -1946,126 +2066,6 @@ export function PendingQueue({ queue }: { queue: Queue }) {
                               {queue.id === 'teams' && <Refused why={why} id={`${one.id}-blocked`} />}
                               {handsBack(queue, one) && !canSendBack(queue, one) && (
                                 <p className="pending__blocked">{t('verification.noRecipient')}</p>
-                              )}
-                            </div>
-
-                            {/* THE ACTIONS IN THE HEAD OF THE CARD, at every width and in the same place on every
-                                card (approved draft 07, and the plan's answer to the agent: „u zaglavlju kartice,
-                                na istom mestu na svakoj kartici"), so on a telephone they are there with the card
-                                folded (owner, 28.11.2026, O3: „radnje ostaju vidljive u redu"). Not while the box
-                                of a reason is open on the card, whose own buttons decide then. */}
-                            <div className="pending__acts">
-                              {!boxOpen && !isCorrecting && (
-                                <ActionButton
-                                  symbol={SYMBOL.check}
-                                  word={t('review.approve')}
-                                  tipped={t('review.keyed', { word: t('review.approve'), key: KEY.approve })}
-                                  data-key={KEY.approve.toLowerCase()}
-                                  aria-keyshortcuts={KEY.approve}
-                                  className="button button--primary"
-                                  /* Not switched off: it says it cannot act and points at why. */
-                                  aria-disabled={approvalHeld}
-                                  aria-describedby={approvalSaidBy}
-                                  onClick={() => {
-                                    approveOne(one)
-                                  }}
-                                />
-                              )}
-
-                              {/* Deleting opens the box the refusals open, and asks for a note that may be left
-                                  empty (owner, 06.08.2026). No key of its own, because it cannot be undone
-                                  (approved draft 07b). */}
-                              {!boxOpen && outcomeFor(queue, one) === 'delete' && (
-                                <ActionButton
-                                  symbol={SYMBOL.cross}
-                                  word={t('verification.delete')}
-                                  className="button button--secondary"
-                                  /* The visible word inside the name it is read by (WCAG 2.2 SC 2.5.3). */
-                                  name={t('verification.deleteNamed', { name: one.subject })}
-                                  autoFocus={one.id === closed}
-                                  onClick={() => {
-                                    setUnfolded({ card: one.id, by: 'moderator' })
-                                    setOpen(one.id)
-                                  }}
-                                />
-                              )}
-
-                              {/* THE BUTTON THAT HANDS IT BACK, which waits for the picture as „Odobri" does (PDL,
-                                  11.10.2026: „Dok se slika učitava, oba dugmeta su neaktivna; kad se učita, oba
-                                  rade."), and is let through for a picture that never arrives („Slika koja se nije
-                                  učitala sme da se odbije"). The focus comes back to it with the box put away. */}
-                              {!boxOpen && handsBack(queue, one) && canSendBack(queue, one) && (
-                                <ActionButton
-                                  symbol={SYMBOL.back}
-                                  word={t('review.sendBack')}
-                                  tipped={t('review.keyed', { word: t('review.sendBack'), key: KEY.refuse })}
-                                  data-key={KEY.refuse.toLowerCase()}
-                                  aria-keyshortcuts={KEY.refuse}
-                                  className="button button--secondary"
-                                  aria-disabled={mayRefuse(picture) ? undefined : true}
-                                  autoFocus={one.id === closed}
-                                  onClick={() => {
-                                    if (mayRefuse(picture)) {
-                                      if (isCorrecting) {
-                                        putTheCorrectionAway(one)
-                                      }
-
-                                      setUnfolded({ card: one.id, by: 'moderator' })
-                                      setOpen(one.id)
-                                    }
-                                  }}
-                                />
-                              )}
-
-                              {/* THE CORRECTION OF A TEAM, closed until it is asked for (owner, 28.11.2026, O4:
-                                  „predlog tima je zatvoren red"; approved draft 07c: the fields „tek na
-                                  „Ispravi”"). Pressed again it is put away as „Odustani" puts it. A logo makes no
-                                  team (V112) and has nothing to correct. */}
-                              {!boxOpen && asTeam !== null && (
-                                <ActionButton
-                                  ref={correctorFor(one.id)}
-                                  symbol={SYMBOL.pencil}
-                                  word={t('review.amend')}
-                                  tipped={t('review.keyed', { word: t('review.amend'), key: KEY.amend })}
-                                  data-key={KEY.amend.toLowerCase()}
-                                  aria-keyshortcuts={KEY.amend}
-                                  className="button button--secondary"
-                                  aria-expanded={isCorrecting}
-                                  aria-controls={`${one.id}-fields`}
-                                  onClick={() => {
-                                    if (isCorrecting) {
-                                      putTheCorrectionAway(one)
-                                    } else {
-                                      setUnfolded({ card: one.id, by: 'moderator' })
-                                      openTheCorrection(one.id)
-                                    }
-                                  }}
-                                />
-                              )}
-
-                              {/* THE ARROW OF A TELEPHONE, which opens the card (owner, 06.08.2026: „Na mobilnom
-                                  je stavka reda harmonika"); not drawn from 51.25em up, where every card is open.
-                                  NOT ON A CARD OF A PICTURE, which never folds (owner, P1, „Kartice verifikacije,
-                                  pitanja P1 do P5"): the picture is always seen, as the proof beside a result is,
-                                  because „Moderator mora da vidi sliku koju odobrava" (owner, 27.09.2026). */}
-                              {folds && (
-                                <ActionButton
-                                  symbol={shown === one.id ? SYMBOL.up : SYMBOL.down}
-                                  word={t(shown === one.id ? 'verification.foldCard' : 'verification.openCard')}
-                                  className="pending__toggle"
-                                  aria-expanded={shown === one.id}
-                                  aria-controls={`${one.id}-card`}
-                                  /* Named after the card it opens. */
-                                  name={t(
-                                    shown === one.id
-                                      ? 'verification.foldCardNamed'
-                                      : 'verification.openCardNamed',
-                                    { name: one.subject },
-                                  )}
-                                  onClick={() => {
-                                    setUnfolded(shown === one.id ? null : { card: one.id, by: 'moderator' })
-                                  }}
-                                />
                               )}
                             </div>
                           </div>

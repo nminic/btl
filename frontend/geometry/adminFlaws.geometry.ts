@@ -47,7 +47,7 @@ test('the description of a proposed team is dressed as the boxes beside it', asy
   const { page } = await open(
     { width: 1280, text: 100 },
     '/sr/administracija/verifikacija/timovi',
-    '.pending__fields textarea',
+    '.pending__item',
     {
       ...ME,
       '/api/verification': SAMPLE_OF<Record<string, unknown>[]>('verification').filter((one) => one.queue === 'teams'),
@@ -55,6 +55,10 @@ test('the description of a proposed team is dressed as the boxes beside it', asy
       '/api/teams': [],
     },
   )
+
+  /* The fields of a proposal are drawn on „Ispravi" (owner, 28.11.2026, O4; approved draft 07c). */
+  await page.getByRole('button', { name: 'Ispravi' }).first().click()
+  await page.locator('.pending__fields textarea').waitFor()
 
   const dressed = await page.evaluate(() => {
     const look = (selector: string) => {

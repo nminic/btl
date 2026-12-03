@@ -139,12 +139,17 @@ function measuringTheLines(tallerThan = 100) {
   Object.defineProperty(globalThis, 'ResizeObserver', {
     configurable: true,
     writable: true,
+    /* Told about a change only once it was asked to watch a box, as a browser's is. */
     value: class {
+      changed: () => void
+
       constructor(changed: () => void) {
-        watchers.push(changed)
+        this.changed = changed
       }
 
-      observe(): void {}
+      observe(): void {
+        watchers.push(this.changed)
+      }
 
       disconnect(): void {}
     },
