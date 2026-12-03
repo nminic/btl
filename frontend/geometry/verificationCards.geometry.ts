@@ -121,18 +121,26 @@ const measured = (page: Page) =>
       return approve !== null && head !== null && head.contains(approve) && approve.getClientRects().length > 0
     })
 
-    /* Whatever sticks out of its card. */
+    /* Whatever sticks out of its card. NOT the member's own control of the circle (`CropChooser`), which the card
+       draws as it is (owner, P2, „Kartice verifikacije, pitanja P1 do P5"): measured on this branch, at 360 with the
+       letters doubled its row „Pomeri levo i desno" stands 7 to 9 px past the card's right edge, which is that
+       control's own width and the same on the member's screen. Reported as a finding of its own, not measured here. */
     const out = cards.flatMap((one) => {
       const box = one.getBoundingClientRect()
 
       return [...one.querySelectorAll<HTMLElement>('*')]
+        .filter((inner) => inner.closest('.crop__choosing') === null)
         .filter((inner) => inner.getClientRects().length > 0)
         .filter((inner) => {
           const at = inner.getBoundingClientRect()
 
           return at.width > 0 && (at.right > box.right + 0.5 || at.left < box.left - 0.5)
         })
-        .map((inner) => `${inner.tagName}.${inner.className}`)
+        .map((inner) => {
+          const at = inner.getBoundingClientRect()
+
+          return `${inner.tagName}.${inner.className} "${(inner.textContent ?? '').slice(0, 24)}" ${String(Math.round(at.left - box.left))}..${String(Math.round(at.right - box.right))}`
+        })
     })
 
     return {
@@ -175,7 +183,10 @@ for (const at of WIDTHS) {
            the longest card at 206 px, and the plan 822 px before it). The card of a picture is the picture's. */
         const texts = queue === 'profiles' ? seen.heights.filter((_, at) => at !== 2) : seen.heights
 
-        expect(Math.max(...texts), JSON.stringify(seen.heights)).toBeLessThanOrEqual(queue === 'teams' ? 70 : 220)
+        /* A team: the row of the name holds the symbols of 32 px, so a closed card is that row and the line under it,
+           measured 71.3 px (the draft measured 58 px with the symbols beside both lines; they stand on the line of the
+           name here, which `actionTip.geometry.ts` asks of every symbol). */
+        expect(Math.max(...texts), JSON.stringify(seen.heights)).toBeLessThanOrEqual(queue === 'teams' ? 72 : 220)
       }
     })
   }
