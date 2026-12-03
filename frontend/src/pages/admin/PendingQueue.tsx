@@ -699,8 +699,22 @@ export function PendingQueue({ queue }: { queue: Queue }) {
    * and the focus goes to the same place.
    */
   const [closed, setClosed] = useState<string | null>(null)
-  /** The team whose correction is open, one at a time (approved draft 07c: the fields „tek na „Ispravi”"). */
-  const [correcting, setCorrecting] = useState<string | null>(null)
+  /**
+   * THE TEAMS WHOSE CORRECTION IS OPEN (approved draft 07c: the fields „tek na „Ispravi”"), each on its own card, so
+   * that opening one never takes away what was typed in another.
+   *
+   * <p><b>A correction exists only while it is open.</b> It is put away by „Odustani", by „Ispravi" pressed again
+   * and by „Odbij" on the same card, each of which writes the fields back to what the member sent
+   * (`putTheCorrectionAway`), and it leaves with the card on „Odobri sa ispravkom". So „Odobri" in the head of a
+   * card, which is drawn only while no correction is open on it, and „Odobri sve", which skips every card here,
+   * never send a correction (plan of administration, remark of 28.11.2026: „Dva dugmeta za odobravanje iste
+   * kartice, od kojih jedno ne šalje ispravku, su zamka"). Derived from that remark and the draft, not said by the
+   * owner in these words.
+   */
+  const [correcting, setCorrecting] = useState<ReadonlySet<string>>(new Set())
+  const openTheCorrection = (id: string): void => {
+    setCorrecting((now) => new Set(now).add(id))
+  }
   /** The card the focus was last in, which is the one Tab stops at. */
   const [current, setCurrent] = useState<string | null>(null)
   /** Whether the box that lists the keys is open. */
@@ -1581,7 +1595,7 @@ export function PendingQueue({ queue }: { queue: Queue }) {
       edit(editsKeyOf(one), field, String(said[field]))
     }
 
-    setCorrecting((now) => (now === one.id ? null : now))
+    setCorrecting((now) => new Set([...now].filter((each) => each !== one.id)))
   }
 
   return (
@@ -1791,7 +1805,7 @@ export function PendingQueue({ queue }: { queue: Queue }) {
                       /* What it settled, not what it was asked to settle, and never the team whose correction
                          is open (above). */
                       void sweep(
-                        waiting.filter((one) => one.id !== correcting),
+                        waiting.filter((one) => !correcting.has(one.id)),
                         teams,
                       )
 
@@ -1845,7 +1859,7 @@ export function PendingQueue({ queue }: { queue: Queue }) {
                       const folds = foldsAway(one)
                       const opened = !folds || shown === one.id
                       const asTeam = queue.id === 'teams' && !isTeamLogo(one) ? teamFrom(one, edits) : null
-                      const isCorrecting = asTeam !== null && correcting === one.id
+                      const isCorrecting = asTeam !== null && correcting.has(one.id)
                       const boxOpen = open === one.id
                       /* Approving cannot act, and why, said in one place for both doors that approve. */
                       const approvalHeld =
@@ -1992,7 +2006,10 @@ export function PendingQueue({ queue }: { queue: Queue }) {
                                   autoFocus={one.id === closed}
                                   onClick={() => {
                                     if (mayRefuse(picture)) {
-                                      setCorrecting((now) => (now === one.id ? null : now))
+                                      if (isCorrecting) {
+                                        putTheCorrectionAway(one)
+                                      }
+
                                       setUnfolded({ card: one.id, by: 'moderator' })
                                       setOpen(one.id)
                                     }
@@ -2020,7 +2037,7 @@ export function PendingQueue({ queue }: { queue: Queue }) {
                                       putTheCorrectionAway(one)
                                     } else {
                                       setUnfolded({ card: one.id, by: 'moderator' })
-                                      setCorrecting(one.id)
+                                      openTheCorrection(one.id)
                                     }
                                   }}
                                 />

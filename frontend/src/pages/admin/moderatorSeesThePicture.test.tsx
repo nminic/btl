@@ -124,10 +124,9 @@ describe('the picture on a card the moderator is deciding about', () => {
       expect(picture).toHaveAccessibleName(
         'Slika koju je poslao Neda Nedić, sa uokvirenim delom koji će se videti',
       )
-      /* The row's own „Datoteka" field stays too, picture or not - empty here
-         because it always is for a photo row (`MePhotoApi.java` inserts `body: ''`
-         for every one it gives a `photo_id`), never a name to read. */
-      expect(cardOf('Neda Nedić').getByText('Datoteka')).toBeVisible()
+      /* The line under the name says what the card is (approved draft 07a, 28.11.2026), picture or not; the
+         row's `body` is empty for a photo row (`MePhotoApi.java` inserts `body: ''`), never a name to read. */
+      expect(cardOf('Neda Nedić').getByText(/^Fotografija · 000011 · /)).toBeVisible()
       /* THE OTHER STATE OF THE AXIS PDL.md "29." ADDS: a picture that DID load.
          Asserted here and not only where loading fails, or a mutation that disabled
          Odobri unconditionally - or read the wrong fact, `photoId === null` instead
@@ -239,7 +238,7 @@ describe('the picture on a card the moderator is deciding about', () => {
       /* The card itself, and the row's own fields on it, are untouched: a picture
          that cannot be shown is not a reason to lose the rest of the row. */
       expect(screen.getByRole('heading', { name: 'Neda Nedić' })).toBeVisible()
-      expect(cardOf('Neda Nedić').getByText('Datoteka')).toBeVisible()
+      expect(cardOf('Neda Nedić').getByText(/^Fotografija · 000011 · /)).toBeVisible()
     } finally {
       stop()
     }

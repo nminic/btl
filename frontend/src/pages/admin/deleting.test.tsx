@@ -319,7 +319,7 @@ describe('one decision for a whole queue', () => {
       const waiting = await screen.findByRole('list', { name: /Čeka/ })
       const cards = within(waiting)
         .getAllByRole('listitem')
-        .filter((one) => within(one).queryByText('Tekst biografije') !== null)
+        .filter((one) => within(one).queryByText(/^Tekst biografije · /) !== null)
 
       expect(cards.length).toBeGreaterThan(0)
 
@@ -337,15 +337,18 @@ describe('one decision for a whole queue', () => {
         .filter((one: { queue: string }) => one.queue === 'profiles')
         .map((one: { id: string }) => one.id)
 
-      const texts = cards.map((one) =>
-        must(
-          must(
-            within(one).getByText('Tekst biografije').nextElementSibling,
-            'the biography under the words that name it',
-          ).textContent,
-          'a waiting biography',
-        ),
-      )
+      /* The words of each waiting biography, as the queue serves them: the card draws them under a line that
+         says what the card is (approved draft 07a), and no longer under a label of their own. Each is asked to
+         be on its card, so they are the words the moderator read. */
+      const texts = queue
+        .filter((one: { queue: string; kind: string }) => one.queue === 'profiles' && one.kind === 'bio')
+        .map((one: { body: string }) => one.body)
+
+      expect(texts.length).toBe(cards.length)
+
+      for (const text of texts) {
+        expect(cards.some((one) => (one.textContent ?? '').includes(text))).toBe(true)
+      }
 
       await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
 

@@ -86,7 +86,8 @@ describe('a team’s logo on the queue of teams', () => {
 
       const card = within(must(screen.getByRole('heading', { name: 'Dunavski trkači' }).closest('li'), 'the card'))
 
-      expect(card.getByText(sr.verification.teamLogo)).toBeVisible()
+      /* Said in the line under the team's name (approved draft 07c), among who sent it and the day. */
+      expect(card.getByText(new RegExp(` · ${sr.verification.teamLogo}$`))).toBeVisible()
       expect(card.queryByLabelText(/Naziv/), 'the fields of a team were drawn on a logo').toBeNull()
 
       thePictureArrives(card)

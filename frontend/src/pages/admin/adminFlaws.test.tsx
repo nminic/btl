@@ -8,6 +8,7 @@ import { at, must } from '../../test/at'
 import { moderatorWith, renderAt } from '../../test/render'
 import { serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
+import { setupUser } from '../../test/user'
 import { everyRule, rulesInMedia } from '../../test/stylesheet'
 import { QUEUE } from './queues'
 
@@ -112,11 +113,17 @@ describe('the description of a proposed team', () => {
     clearResourceCache()
     renderAt(`/sr/${QUEUE.teams.path}`, 'superadmin')
 
-    const boxes = await screen.findAllByLabelText(/^Opis tima/)
+    /* The fields of a proposal are drawn on „Ispravi", one proposal at a time (approved draft 07c). */
+    const correct = await screen.findAllByRole('button', { name: 'Ispravi' })
+    const user = setupUser()
 
-    expect(boxes.length).toBeGreaterThan(1)
+    expect(correct.length).toBeGreaterThan(1)
 
-    for (const box of boxes) {
+    for (const press of correct) {
+      await user.click(press)
+
+      const box = screen.getByLabelText(/^Opis tima/)
+
       expect(box.tagName).toBe('TEXTAREA')
 
       const field = must(box.closest('.rankings__field'), 'the field the description stands in')

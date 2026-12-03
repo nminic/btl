@@ -1,0 +1,1014 @@
+import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { vi } from 'vitest'
+import sr from '../../i18n/sr.json'
+import { must } from '../../test/at'
+import { matchingMedia } from '../../test/media'
+import { renderAt } from '../../test/render'
+import { did, serverThat } from '../../test/serverAnswers'
+import { SLOW } from '../../test/slow'
+import { setupUser } from '../../test/user'
+import { pictureOn, thePictureFails } from '../../test/waitingPicture'
+import { decisionPath } from './verificationWrites'
+import { QUEUE } from './queues'
+
+/**
+ * THE CARDS OF VERIFICATION AFTER THE APPROVED DRAFT (owner, 28.11.2026: „Odobravam ekrane"; draft
+ * `predlozi/admin/nacrti/07-kartice.html`), on the three queues one screen draws: the racing profile, the comments
+ * and the new teams.
+ *
+ * <ul>
+ * <li><b>O4:</b> a text shows its first four lines and „Prikaži ceo tekst" where there is more; a proposal of a team
+ * is a closed card whose fields open on „Ispravi".
+ * <li><b>O13:</b> „Odobri sve" and no choice of cards; it skips what has not been seen (a picture that has not
+ * arrived, a correction that is open), and a text whose end was not opened is NOT unseen („Dva pitanja").
+ * <li><b>O11:</b> the keys of the list, heard only on a card in focus and never from a field in it.
+ * <li><b>P1 to P5</b> („Kartice verifikacije, pitanja P1 do P5", 03.12.2026): the card of a picture never folds on a
+ * telephone; S puts the focus on the circle; Enter shows the whole text at the width of a computer and folds the
+ * card on a telephone; the sentence of a picture that cannot be loaded stands in the head.
+ * </ul>
+ *
+ * <p>Every case serves the list itself (`serverThat`), and every list has its card of interest away from the top,
+ * so a screen that answered for the first card is told apart from one that answered for the right one.
+ */
+
+/* EVERY WAIT OF THIS FILE IS GIVEN HALF OF THE TIME A CASE HAS, so a wait that never succeeds fails on its own
+   assertion and not on the clock of its case (`saveWhileSaving.test.tsx`, the presedent). */
+configure({ asyncUtilTimeout: SLOW / 2 })
+
+const RATING = { organisation: 4, value: 3, ambience: 5 }
+
+const SHORT = 'Volim duge staze i društvo.'
+
+/** Long enough to be cut at four lines by the measure below, and none of it a prefix of the short one. */
+const LONG = `Trčim od 2009. godine. ${'Polumaraton sam istrčao više puta, maraton dvaput, a planine svake godine. '.repeat(6)}`
+
+function aBiography(id: number, who: string, memberNumber: string, body: string) {
+  return {
+    queue: 'profiles' as const,
+    id,
+    date: '2026-09-20',
+    memberNumber,
+    who,
+    subject: who,
+    subjectId: '',
+    body,
+    kind: 'bio' as const,
+    city: '',
+    country: '',
+    photoId: null,
+    crop: null,
+    rating: { organisation: 0, value: 0, ambience: 0 },
+  }
+}
+
+function aPicture(id: number, who: string, memberNumber: string, photoId: number) {
+  return {
+    ...aBiography(id, who, memberNumber, ''),
+    kind: 'photo' as const,
+    photoId,
+    crop: { x: 0.4, y: 0.6, size: 0.5 },
+  }
+}
+
+function aComment(id: number, who: string, memberNumber: string, event: string, body: string) {
+  return {
+    ...aBiography(id, who, memberNumber, body),
+    queue: 'comments' as const,
+    kind: '' as const,
+    subject: event,
+    subjectId: '7',
+    rating: RATING,
+  }
+}
+
+function aProposal(id: number, who: string, memberNumber: string, name: string) {
+  return {
+    ...aBiography(id, who, memberNumber, `Tim iz grada, ${name}.`),
+    queue: 'teams' as const,
+    kind: '' as const,
+    subject: name,
+    city: 'Zaječar',
+    country: 'RS',
+    link: '',
+  }
+}
+
+const MIRA = aBiography(21, 'Mira Mirić', '000013', SHORT)
+const NEDA = aPicture(22, 'Neda Nedić', '000011', 9)
+const VESNA = aBiography(23, 'Vesna Vesić', '000015', LONG)
+
+/* Three proposals by three members who are in no team (`test/mock/competitors.json`). */
+const TIMOK = aProposal(31, 'Časlav Radenković', '000004', 'Timočki vukovi')
+const MORAVA = aProposal(32, 'Ognjen Perišić', '000008', 'Moravski maratonci')
+const NISAVA = aProposal(33, 'Jovan Jović', '000006', 'Nišavski koraci')
+
+const asTheList = (rows: unknown[]): Response =>
+  new Response(JSON.stringify(rows), { status: 200, headers: { 'content-type': 'application/json' } })
+
+/** The card a heading names, as an element and as a scope to look in. */
+const cardElement = (name: string): HTMLElement =>
+  must(screen.getByRole('heading', { name }).closest('li'), `the card of ${name}`)
+
+const cardOf = (name: string) => within(cardElement(name))
+
+/** The decisions sent, by the address each went to and what it said. */
+function decisionsIn(asked: { path: string; init?: RequestInit }[]): { path: string; body: Record<string, unknown> }[] {
+  return asked
+    .filter((one) => one.path.endsWith('/decision'))
+    .map((one) => ({ path: one.path, body: JSON.parse(String(one.init?.body)) }))
+}
+
+/** A queue served from the list given, deciding every row it is asked about. */
+function aQueueOf(rows: unknown[]) {
+  return serverThat((path) =>
+    path === '/api/verification' ? asTheList(rows) : path.endsWith('/decision') ? did() : null,
+  )
+}
+
+/**
+ * THE FOUR LINES, AS A BROWSER WOULD MEASURE THEM. jsdom lays nothing out, so a box is given the two heights the
+ * clamp is asked about: what it holds is taller than four lines when the text is longer than a hundred characters,
+ * and a box of four lines is 80 px. The observer is kept, so a case can say the box changed size.
+ */
+function measuringTheLines(tallerThan = 100) {
+  const watchers: (() => void)[] = []
+  let longerThan = tallerThan
+  /* Put back by hand and not by `vi.unstubAllGlobals`, which would take the suite's own stubs with it. */
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver')
+
+  Object.defineProperty(globalThis, 'ResizeObserver', {
+    configurable: true,
+    writable: true,
+    value: class {
+      constructor(changed: () => void) {
+        watchers.push(changed)
+      }
+
+      observe(): void {}
+
+      disconnect(): void {}
+    },
+  })
+  const scroll = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return (this.textContent ?? '').length > longerThan ? 200 : 40
+  })
+  const client = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(80)
+
+  return {
+    /** The window changed, and every box is asked again; from now on a text this long is cut. */
+    resized(nowTallerThan: number): void {
+      longerThan = nowTallerThan
+      act(() => {
+        for (const one of watchers) {
+          one()
+        }
+      })
+    },
+    stop(): void {
+      scroll.mockRestore()
+      client.mockRestore()
+
+      if (had === undefined) {
+        Reflect.deleteProperty(globalThis, 'ResizeObserver')
+      } else {
+        Object.defineProperty(globalThis, 'ResizeObserver', had)
+      }
+    },
+  }
+}
+
+/** The width of a computer, or of a telephone (`51.25em`, the width from which every card is open). */
+function atTheWidth(wide: boolean): () => void {
+  const was = window.matchMedia
+
+  window.matchMedia = matchingMedia((query) => wide && query.includes('51.25em'))
+
+  return () => {
+    window.matchMedia = was
+  }
+}
+
+/** The picture of a card arrives, of a shape the circle can be moved over: the sliders come with it. */
+function thePictureArrivesWhole(name: string): void {
+  const picture = pictureOn(cardOf(name))
+
+  Object.defineProperty(picture, 'naturalWidth', { value: 800, configurable: true })
+  Object.defineProperty(picture, 'naturalHeight', { value: 800, configurable: true })
+  fireEvent.load(picture)
+}
+
+const openProfiles = () => renderAt(`/sr/${QUEUE.profiles.path}`, 'superadmin')
+
+/** The queue of teams decides nothing until it knows who is in a team (`whyNoDecision`), so a case waits for it. */
+async function theMembersAreRead(): Promise<void> {
+  await waitFor(() => {
+    expect(screen.getByRole('button', { name: 'Odobri sve' })).toHaveAttribute('aria-disabled', 'false')
+  })
+}
+
+describe('the text on a card', () => {
+  it('offers the whole text where it is cut, shows it on the press and hides it again, and nothing where it fits', async () => {
+    const lines = measuringTheLines()
+    const server = aQueueOf([MIRA, NEDA, VESNA])
+
+    try {
+      const user = setupUser()
+
+      openProfiles()
+      await screen.findByRole('list', { name: /Čeka/ })
+
+      expect(cardOf('Mira Mirić').queryByRole('button', { name: sr.verification.wholeText })).toBeNull()
+
+      const more = await waitFor(() => cardOf('Vesna Vesić').getByRole('button', { name: sr.verification.wholeText }))
+
+      /* It names the text it opens, and the text is all in the document, cut only to the eye. */
+      expect(more).toHaveAttribute('aria-expanded', 'false')
+      expect(must(document.getElementById(String(more.getAttribute('aria-controls'))), 'the text').textContent).toBe(LONG)
+
+      await user.click(more)
+
+      expect(cardOf('Vesna Vesić').getByRole('button', { name: sr.verification.foldText })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      )
+
+      await user.click(cardOf('Vesna Vesić').getByRole('button', { name: sr.verification.foldText }))
+
+      expect(cardOf('Vesna Vesić').getByRole('button', { name: sr.verification.wholeText })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      )
+    } finally {
+      server.stop()
+      lines.stop()
+    }
+  }, SLOW)
+
+  it('asks again when the box changes size, so a text that fit is offered whole once it is cut', async () => {
+    const lines = measuringTheLines(1000)
+    const server = aQueueOf([MIRA, NEDA, VESNA])
+
+    try {
+      openProfiles()
+      await screen.findByRole('list', { name: /Čeka/ })
+
+      expect(cardOf('Vesna Vesić').queryByRole('button', { name: sr.verification.wholeText })).toBeNull()
+
+      lines.resized(100)
+
+      expect(await cardOf('Vesna Vesić').findByRole('button', { name: sr.verification.wholeText })).toBeVisible()
+      expect(cardOf('Mira Mirić').queryByRole('button', { name: sr.verification.wholeText })).toBeNull()
+    } finally {
+      server.stop()
+      lines.stop()
+    }
+  }, SLOW)
+
+  it('draws the line under the name of each sort: what a profile is, who wrote a comment, who sent a team', async () => {
+    const server = serverThat((path) =>
+      path === '/api/verification'
+        ? asTheList([MIRA, NEDA, aComment(41, 'Andrija Pavlović', '000017', 'Mrazaton', SHORT), TIMOK])
+        : null,
+    )
+
+    try {
+      const { router } = openProfiles()
+      await screen.findByRole('list', { name: /Čeka/ })
+
+      expect(cardOf('Mira Mirić').getByText('Tekst biografije · 000013 · 20. 9. 2026.')).toBeVisible()
+      expect(cardOf('Neda Nedić').getByText('Fotografija · 000011 · 20. 9. 2026.')).toBeVisible()
+
+      await router.navigate(`/sr/${QUEUE.comments.path}`)
+      await screen.findByRole('heading', { name: 'Mrazaton' })
+
+      expect(cardOf('Mrazaton').getByText('Andrija Pavlović · 000017 · 20. 9. 2026.')).toBeVisible()
+      /* The three marks in one line, each said in words. */
+      expect(cardOf('Mrazaton').getByRole('img', { name: 'Ambijent: 5 od 5' })).toBeVisible()
+
+      await router.navigate(`/sr/${QUEUE.teams.path}`)
+      await screen.findByRole('heading', { name: 'Timočki vukovi' })
+
+      expect(
+        cardOf('Timočki vukovi').getByText('Časlav Radenković 000004 · 20. 9. 2026. · Tim iz grada, Timočki vukovi.'),
+      ).toBeVisible()
+      expect(cardOf('Timočki vukovi').getByText('· Zaječar, Srbija')).toBeVisible()
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+})
+
+describe('„Odobri sve" on the cards', () => {
+  it('takes a long text whose end was never opened, and skips a picture that has not been seen', async () => {
+    const lines = measuringTheLines()
+    const server = aQueueOf([MIRA, NEDA, VESNA])
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+    try {
+      const user = setupUser()
+
+      openProfiles()
+      await screen.findByRole('list', { name: /Čeka/ })
+      await cardOf('Vesna Vesić').findByRole('button', { name: sr.verification.wholeText })
+
+      const sweep = screen.getByRole('button', { name: 'Odobri sve' })
+
+      /* It says what it skips (approved draft 07). */
+      expect(sweep).toHaveAttribute('title', sr.verification.approveAllSkips)
+
+      await user.click(sweep)
+
+      await waitFor(() => {
+        expect(decisionsIn(server.asked).map((one) => one.path)).toEqual([decisionPath('21'), decisionPath('23')])
+      })
+    } finally {
+      confirm.mockRestore()
+      server.stop()
+      lines.stop()
+    }
+  }, SLOW)
+
+  it('takes the picture once it has arrived', async () => {
+    const server = aQueueOf([MIRA, NEDA, VESNA])
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+    try {
+      const user = setupUser()
+
+      openProfiles()
+      await screen.findByRole('list', { name: /Čeka/ })
+      thePictureArrivesWhole('Neda Nedić')
+
+      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
+
+      await waitFor(() => {
+        expect(decisionsIn(server.asked).map((one) => one.path)).toEqual([
+          decisionPath('21'),
+          decisionPath('22'),
+          decisionPath('23'),
+        ])
+      })
+    } finally {
+      confirm.mockRestore()
+      server.stop()
+    }
+  }, SLOW)
+})
+
+describe('the card of a picture', () => {
+  it('never folds on a telephone, so the picture is seen with the card, while a card of a text folds', async () => {
+    const server = aQueueOf([MIRA, NEDA, VESNA])
+
+    try {
+      openProfiles()
+      await screen.findByRole('list', { name: /Čeka/ })
+
+      /* No arrow on the picture, and its part of the card stands open; the text's arrow is there and its part
+         is shut until it is pressed (owner, P1, and 06.08.2026). */
+      expect(cardOf('Neda Nedić').queryByRole('button', { name: /^Prikaži: / })).toBeNull()
+      expect(must(document.getElementById('22-card'), 'the open part of the picture')).toHaveClass('pending__card--open')
+      expect(must(document.getElementById('22-card'), 'the open part of the picture')).toContainElement(
+        pictureOn(cardOf('Neda Nedić')),
+      )
+
+      const arrow = cardOf('Vesna Vesić').getByRole('button', { name: 'Prikaži: Vesna Vesić' })
+
+      expect(arrow).toHaveAttribute('aria-controls', '23-card')
+      expect(must(document.getElementById('23-card'), 'the part of the text')).not.toHaveClass('pending__card--open')
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  it('says in its head, above the actions and not inside the part that folds, that its picture cannot be loaded', async () => {
+    const server = aQueueOf([MIRA, NEDA, VESNA])
+
+    try {
+      openProfiles()
+      await screen.findByRole('list', { name: /Čeka/ })
+      thePictureFails(cardOf('Neda Nedić'))
+
+      const said = await cardOf('Neda Nedić').findByText(sr.verification.pictureUnavailable)
+      const approve = cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' })
+
+      expect(approve).toHaveAttribute('aria-disabled', 'true')
+      expect(approve).toHaveAccessibleDescription(sr.verification.pictureUnavailable)
+      expect(must(document.getElementById('22-card'), 'the part that folds')).not.toContainElement(said)
+      expect(said.contains(approve)).toBe(false)
+      expect(said.compareDocumentPosition(approve) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+})
+
+describe('the keys of the list of cards', () => {
+  it('O approves the card in focus, and the focus goes to the card after it', async () => {
+    const server = aQueueOf([MIRA, NEDA, VESNA])
+
+    try {
+      const user = setupUser()
+
+      openProfiles()
+      await screen.findByRole('list', { name: /Čeka/ })
+
+      act(() => {
+        cardElement('Neda Nedić').focus()
+      })
+      thePictureArrivesWhole('Neda Nedić')
+      await user.keyboard('o')
+
+      await waitFor(() => {
+        expect(decisionsIn(server.asked).map((one) => one.path)).toEqual([decisionPath('22')])
+      })
+      await waitFor(() => {
+        expect(cardElement('Vesna Vesić')).toHaveFocus()
+      })
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  it('leaves the focus where the moderator took it while the answer was out', async () => {
+    let answer: (response: Response) => void = () => {}
+    const server = serverThat((path) =>
+      path === '/api/verification'
+        ? asTheList([MIRA, NEDA, VESNA])
+        : path === decisionPath('21')
+          ? new Promise<Response>((resolve) => {
+              answer = resolve
+            })
+          : null,
+    )
+
+    try {
+      const user = setupUser()
+
+      openProfiles()
+      await screen.findByRole('list', { name: /Čeka/ })
+
+      act(() => {
+        cardElement('Mira Mirić').focus()
+      })
+      await user.keyboard('o')
+      await user.click(cardOf('Vesna Vesić').getByRole('button', { name: 'Odbij' }))
+
+      const reason = screen.getByLabelText('Razlog odbijanja')
+
+      await user.click(reason)
+      await act(async () => {
+        answer(did())
+      })
+      await waitFor(() => {
+        expect(screen.queryByRole('heading', { name: 'Mira Mirić' })).toBeNull()
+      })
+
+      expect(reason).toHaveFocus()
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  it('is not heard from a field in the card, nor with a key held beside it', async () => {
+    const server = aQueueOf([MIRA, NEDA, VESNA])
+
+    try {
+      const user = setupUser()
+
+      openProfiles()
+      await screen.findByRole('list', { name: /Čeka/ })
+      await user.click(cardOf('Vesna Vesić').getByRole('button', { name: 'Odbij' }))
+      await user.type(screen.getByLabelText('Razlog odbijanja'), 'o')
+
+      expect(screen.getByLabelText('Razlog odbijanja')).toHaveValue('o')
+
+      act(() => {
+        cardElement('Mira Mirić').focus()
+      })
+      await user.keyboard('{Control>}o{/Control}{Alt>}o{/Alt}{Meta>}o{/Meta}')
+
+      expect(decisionsIn(server.asked)).toEqual([])
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  it('walks the cards with the arrows and with J and K, and stops at either end', async () => {
+    const server = aQueueOf([MIRA, NEDA, VESNA])
+
+    try {
+      const user = setupUser()
+
+      openProfiles()
+      await screen.findByRole('list', { name: /Čeka/ })
+
+      act(() => {
+        cardElement('Mira Mirić').focus()
+      })
+      await user.keyboard('{ArrowUp}')
+      expect(cardElement('Mira Mirić')).toHaveFocus()
+      await user.keyboard('{ArrowDown}')
+      expect(cardElement('Neda Nedić')).toHaveFocus()
+      await user.keyboard('j')
+      expect(cardElement('Vesna Vesić')).toHaveFocus()
+      await user.keyboard('{ArrowDown}')
+      expect(cardElement('Vesna Vesić')).toHaveFocus()
+      await user.keyboard('k')
+      expect(cardElement('Neda Nedić')).toHaveFocus()
+      await user.keyboard('{ArrowUp}')
+      expect(cardElement('Mira Mirić')).toHaveFocus()
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  it('is one stop for Tab: only the card in focus is in its order, with its own controls', async () => {
+    const server = aQueueOf([MIRA, NEDA, VESNA])
+
+    try {
+      openProfiles()
+      await screen.findByRole('list', { name: /Čeka/ })
+
+      expect(cardElement('Mira Mirić')).toHaveAttribute('tabindex', '0')
+      expect(cardElement('Vesna Vesić')).toHaveAttribute('tabindex', '-1')
+      expect(cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' })).not.toHaveAttribute('tabindex')
+      expect(cardOf('Vesna Vesić').getByRole('button', { name: 'Odobri' })).toHaveAttribute('tabindex', '-1')
+
+      act(() => {
+        cardElement('Vesna Vesić').focus()
+      })
+
+      await waitFor(() => {
+        expect(cardElement('Vesna Vesić')).toHaveAttribute('tabindex', '0')
+      })
+      expect(cardOf('Vesna Vesić').getByRole('button', { name: 'Odobri' })).not.toHaveAttribute('tabindex')
+      expect(cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' })).toHaveAttribute('tabindex', '-1')
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  it('gives a control that had a place in the order of Tab of its own that place back', async () => {
+    const server = aQueueOf([MIRA, NEDA, VESNA])
+
+    try {
+      openProfiles()
+      await screen.findByRole('list', { name: /Čeka/ })
+
+      /* A control of the card that carries a place of its own, put there as a component would put it. */
+      const own = document.createElement('span')
+
+      own.setAttribute('tabindex', '0')
+      cardOf('Vesna Vesić').getByRole('button', { name: 'Odobri' }).after(own)
+
+      act(() => {
+        cardElement('Mira Mirić').focus()
+        cardElement('Vesna Vesić').focus()
+      })
+
+      await waitFor(() => {
+        expect(own).toHaveAttribute('tabindex', '0')
+      })
+
+      act(() => {
+        cardElement('Mira Mirić').focus()
+      })
+
+      await waitFor(() => {
+        expect(own).toHaveAttribute('tabindex', '-1')
+      })
+
+      /* And back: what it had is given back, not taken away. */
+      act(() => {
+        cardElement('Vesna Vesić').focus()
+      })
+
+      await waitFor(() => {
+        expect(own).toHaveAttribute('tabindex', '0')
+      })
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  it('V opens the box of the reason on the card in focus, and on the comments V opens nothing', async () => {
+    const server = aQueueOf([MIRA, NEDA, VESNA, aComment(41, 'Andrija Pavlović', '000017', 'Mrazaton', SHORT)])
+
+    try {
+      const user = setupUser()
+      const { router } = openProfiles()
+
+      await screen.findByRole('list', { name: /Čeka/ })
+
+      act(() => {
+        cardElement('Vesna Vesić').focus()
+      })
+      await user.keyboard('v')
+
+      expect(within(cardElement('Vesna Vesić')).getByLabelText('Razlog odbijanja')).toBeVisible()
+
+      await router.navigate(`/sr/${QUEUE.comments.path}`)
+      await screen.findByRole('heading', { name: 'Mrazaton' })
+
+      act(() => {
+        cardElement('Mrazaton').focus()
+      })
+      await user.keyboard('v')
+
+      expect(screen.queryByLabelText(/Napomena/)).toBeNull()
+      expect(decisionsIn(server.asked)).toEqual([])
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  it('S puts the focus on the circle over the picture, and on a card with no picture it stays', async () => {
+    const server = aQueueOf([MIRA, NEDA, VESNA])
+
+    try {
+      const user = setupUser()
+
+      openProfiles()
+      await screen.findByRole('list', { name: /Čeka/ })
+      thePictureArrivesWhole('Neda Nedić')
+
+      const sliders = await cardOf('Neda Nedić').findAllByRole('slider')
+
+      act(() => {
+        cardElement('Neda Nedić').focus()
+      })
+      await user.keyboard('s')
+
+      expect(sliders[0]).toHaveFocus()
+
+      /* And the arrows then move the circle and not the focus: the slider is a field. */
+      await user.keyboard('{ArrowDown}')
+      expect(sliders[0]).toHaveFocus()
+
+      act(() => {
+        cardElement('Vesna Vesić').focus()
+      })
+      await user.keyboard('s')
+
+      expect(cardElement('Vesna Vesić')).toHaveFocus()
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  it('Enter on a computer shows the whole text where it is cut and does nothing where it is not', async () => {
+    const lines = measuringTheLines()
+    const width = atTheWidth(true)
+    const server = aQueueOf([MIRA, NEDA, VESNA])
+
+    try {
+      const user = setupUser()
+
+      openProfiles()
+      await screen.findByRole('list', { name: /Čeka/ })
+      await cardOf('Vesna Vesić').findByRole('button', { name: sr.verification.wholeText })
+
+      act(() => {
+        cardElement('Vesna Vesić').focus()
+      })
+      await user.keyboard('{Enter}')
+
+      expect(cardOf('Vesna Vesić').getByRole('button', { name: sr.verification.foldText })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      )
+      /* Nothing folds at this width. */
+      expect(cardOf('Vesna Vesić').getByRole('button', { name: 'Prikaži: Vesna Vesić' })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      )
+
+      act(() => {
+        cardElement('Mira Mirić').focus()
+      })
+      await user.keyboard('{Enter}')
+
+      expect(cardOf('Mira Mirić').getByRole('button', { name: 'Prikaži: Mira Mirić' })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      )
+    } finally {
+      server.stop()
+      width()
+      lines.stop()
+    }
+  }, SLOW)
+
+  it('Enter on a telephone opens and folds the card, and the text stays cut', async () => {
+    const lines = measuringTheLines()
+    const width = atTheWidth(false)
+    const server = aQueueOf([MIRA, NEDA, VESNA])
+
+    try {
+      const user = setupUser()
+
+      openProfiles()
+      await screen.findByRole('list', { name: /Čeka/ })
+      await cardOf('Vesna Vesić').findByRole('button', { name: sr.verification.wholeText })
+
+      act(() => {
+        cardElement('Vesna Vesić').focus()
+      })
+      await user.keyboard('{Enter}')
+
+      expect(cardOf('Vesna Vesić').getByRole('button', { name: 'Sakrij: Vesna Vesić' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      )
+      expect(cardOf('Vesna Vesić').getByRole('button', { name: sr.verification.wholeText })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      )
+
+      await user.keyboard('{Enter}')
+
+      expect(cardOf('Vesna Vesić').getByRole('button', { name: 'Prikaži: Vesna Vesić' })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      )
+
+      /* On the card of a picture, which does not fold, Enter does nothing. */
+      act(() => {
+        cardElement('Neda Nedić').focus()
+      })
+      await user.keyboard('{Enter}')
+
+      expect(must(document.getElementById('22-card'), 'the part of the picture')).toHaveClass('pending__card--open')
+      expect(cardOf('Vesna Vesić').getByRole('button', { name: 'Prikaži: Vesna Vesić' })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      )
+    } finally {
+      server.stop()
+      width()
+      lines.stop()
+    }
+  }, SLOW)
+
+  it('? opens the list of the keys this queue has, and the line under the list says the same ones', async () => {
+    const server = aQueueOf([MIRA, NEDA, VESNA, aComment(41, 'Andrija Pavlović', '000017', 'Mrazaton', SHORT), TIMOK])
+
+    try {
+      const user = setupUser()
+      const { router } = openProfiles()
+
+      await screen.findByRole('list', { name: /Čeka/ })
+
+      act(() => {
+        cardElement('Neda Nedić').focus()
+      })
+      await user.keyboard('?')
+
+      const keys = within(await screen.findByRole('dialog', { name: 'Prečice' }))
+
+      expect(keys.getByText(sr.verification.keys.picture)).toBeVisible()
+      expect(keys.getByText(sr.review.keys.refuse)).toBeVisible()
+      expect(keys.queryByText(sr.verification.keys.amend)).toBeNull()
+
+      await user.click(keys.getByRole('button', { name: 'Zatvori' }))
+
+      const line = (): string => String(screen.getByRole('button', { name: /sve prečice/ }).closest('p')?.textContent)
+
+      expect(line()).toBe('↑↓ kartica · O odobri · V odbij · S slika · Enter otvori · ? sve prečice')
+
+      await router.navigate(`/sr/${QUEUE.comments.path}`)
+      await screen.findByRole('heading', { name: 'Mrazaton' })
+
+      expect(line()).toBe('↑↓ kartica · O odobri · Enter otvori · ? sve prečice')
+
+      await user.click(screen.getByRole('button', { name: /sve prečice/ }))
+
+      const commentKeys = within(await screen.findByRole('dialog', { name: 'Prečice' }))
+
+      expect(commentKeys.queryByText(sr.review.keys.refuse)).toBeNull()
+      expect(commentKeys.queryByText(sr.verification.keys.picture)).toBeNull()
+
+      await user.click(commentKeys.getByRole('button', { name: 'Zatvori' }))
+      await router.navigate(`/sr/${QUEUE.teams.path}`)
+      await screen.findByRole('heading', { name: 'Timočki vukovi' })
+
+      expect(line()).toBe('↑↓ kartica · O odobri · V odbij · I ispravi · Enter otvori · ? sve prečice')
+
+      await user.click(screen.getByRole('button', { name: /sve prečice/ }))
+
+      expect(within(await screen.findByRole('dialog', { name: 'Prečice' })).getByText(sr.verification.keys.amend)).toBeVisible()
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+})
+
+describe('the correction of a team', () => {
+  const openTeams = () => renderAt(`/sr/${QUEUE.teams.path}`, 'superadmin')
+
+  it('draws no field until „Ispravi", and while it is open the head has no Odobri and the sweep skips it', async () => {
+    const server = aQueueOf([TIMOK, MORAVA, NISAVA])
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+    try {
+      const user = setupUser()
+
+      openTeams()
+      await screen.findByRole('heading', { name: 'Moravski maratonci' })
+      await theMembersAreRead()
+
+      expect(screen.queryByLabelText('Naziv tima')).toBeNull()
+
+      const correct = cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' })
+
+      expect(correct).toHaveAttribute('aria-expanded', 'false')
+
+      await user.click(correct)
+
+      expect(correct).toHaveAttribute('aria-expanded', 'true')
+      expect(cardOf('Moravski maratonci').getByLabelText('Naziv tima')).toHaveValue('Moravski maratonci')
+      expect(cardOf('Moravski maratonci').queryByRole('button', { name: 'Odobri' })).toBeNull()
+      expect(cardOf('Moravski maratonci').getByText(sr.verification.correcting)).toBeVisible()
+      expect(cardOf('Timočki vukovi').getByRole('button', { name: 'Odobri' })).toBeVisible()
+
+      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
+
+      await waitFor(() => {
+        expect(decisionsIn(server.asked).map((one) => one.path)).toEqual([decisionPath('31'), decisionPath('33')])
+      })
+    } finally {
+      confirm.mockRestore()
+      server.stop()
+    }
+  }, SLOW)
+
+  it('sends what was corrected on „Odobri sa ispravkom", beside the words the card showed', async () => {
+    const server = aQueueOf([TIMOK, MORAVA, NISAVA])
+
+    try {
+      const user = setupUser()
+
+      openTeams()
+      await screen.findByRole('heading', { name: 'Moravski maratonci' })
+      await theMembersAreRead()
+      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' }))
+
+      const name = cardOf('Moravski maratonci').getByLabelText('Naziv tima')
+
+      await user.clear(name)
+      await user.type(name, 'Moravski orlovi')
+      await user.click(cardOf('Moravski orlovi').getByRole('button', { name: 'Odobri sa ispravkom' }))
+
+      await waitFor(() => {
+        expect(decisionsIn(server.asked)).toHaveLength(1)
+      })
+
+      const [sent] = decisionsIn(server.asked)
+
+      expect(sent?.path).toBe(decisionPath('32'))
+      expect(sent?.body.team).toMatchObject({ name: 'Moravski orlovi' })
+      expect(sent?.body.seenTeam).toMatchObject({ name: 'Moravski maratonci' })
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  it('gives up on „Odustani": the proposal is as it was sent, the focus is on „Ispravi", and Odobri sends it as sent', async () => {
+    const server = aQueueOf([TIMOK, MORAVA, NISAVA])
+
+    try {
+      const user = setupUser()
+
+      openTeams()
+      await screen.findByRole('heading', { name: 'Moravski maratonci' })
+      await theMembersAreRead()
+      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' }))
+
+      const name = cardOf('Moravski maratonci').getByLabelText('Naziv tima')
+
+      await user.clear(name)
+      await user.type(name, 'Moravski orlovi')
+      await user.click(cardOf('Moravski orlovi').getByRole('button', { name: 'Odustani' }))
+
+      expect(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' })).toHaveFocus()
+      expect(screen.queryByLabelText('Naziv tima')).toBeNull()
+
+      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Odobri' }))
+
+      await waitFor(() => {
+        expect(decisionsIn(server.asked)).toHaveLength(1)
+      })
+      expect(decisionsIn(server.asked)[0]?.body.team).toMatchObject({ name: 'Moravski maratonci' })
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  it('gives up the same way on „Ispravi" pressed again, and on „Odbij" on the same card', async () => {
+    const server = aQueueOf([TIMOK, MORAVA, NISAVA])
+
+    try {
+      const user = setupUser()
+
+      openTeams()
+      await screen.findByRole('heading', { name: 'Moravski maratonci' })
+      await theMembersAreRead()
+
+      for (const away of ['Ispravi', 'Odbij']) {
+        await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' }))
+
+        const name = cardOf('Moravski maratonci').getByLabelText('Naziv tima')
+
+        await user.clear(name)
+        await user.type(name, 'Moravski orlovi')
+        await user.click(cardOf('Moravski orlovi').getByRole('button', { name: away }))
+
+        expect(screen.getByRole('heading', { name: 'Moravski maratonci' })).toBeVisible()
+        expect(screen.queryByLabelText('Naziv tima')).toBeNull()
+      }
+
+      await user.click(screen.getByRole('button', { name: 'Odustani' }))
+      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Odobri' }))
+
+      await waitFor(() => {
+        expect(decisionsIn(server.asked)).toHaveLength(1)
+      })
+      expect(decisionsIn(server.asked)[0]?.body.team).toMatchObject({ name: 'Moravski maratonci' })
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  it('keeps each correction open on its own card, with what was typed in it', async () => {
+    const server = aQueueOf([TIMOK, MORAVA, NISAVA])
+
+    try {
+      const user = setupUser()
+
+      openTeams()
+      await screen.findByRole('heading', { name: 'Moravski maratonci' })
+      await theMembersAreRead()
+      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' }))
+
+      const name = cardOf('Moravski maratonci').getByLabelText('Naziv tima')
+
+      await user.clear(name)
+      await user.type(name, 'Moravski orlovi')
+      await user.click(cardOf('Nišavski koraci').getByRole('button', { name: 'Ispravi' }))
+
+      expect(cardOf('Moravski orlovi').getByLabelText('Naziv tima')).toHaveValue('Moravski orlovi')
+      expect(cardOf('Nišavski koraci').getByLabelText('Naziv tima')).toHaveValue('Nišavski koraci')
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  it('I opens the correction of the card in focus, and a letter typed in its fields is a letter', async () => {
+    const server = aQueueOf([TIMOK, MORAVA, NISAVA])
+
+    try {
+      const user = setupUser()
+
+      openTeams()
+      await screen.findByRole('heading', { name: 'Moravski maratonci' })
+      await theMembersAreRead()
+
+      act(() => {
+        cardElement('Moravski maratonci').focus()
+      })
+      await user.keyboard('i')
+
+      const name = cardOf('Moravski maratonci').getByLabelText('Naziv tima')
+
+      await user.type(name, 'o')
+      await user.selectOptions(cardOf('Moravski maratonci' + 'o').getByLabelText(/^Država/), 'BA')
+
+      expect(name).toHaveValue('Moravski maratoncio')
+      expect(decisionsIn(server.asked)).toEqual([])
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  it('lets no two proposals of one name through in one sweep: the second sees the team the first made', async () => {
+    const server = aQueueOf([TIMOK, { ...MORAVA, subject: 'Timočki vukovi' }])
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+    try {
+      const user = setupUser()
+
+      openTeams()
+      await waitFor(() => {
+        expect(screen.getAllByRole('heading', { name: 'Timočki vukovi' })).toHaveLength(2)
+      })
+      await theMembersAreRead()
+      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
+
+      expect(await screen.findByText(/^Rešen.* 1 stavk/)).toBeVisible()
+      expect(decisionsIn(server.asked).map((one) => one.path)).toEqual([decisionPath('31')])
+    } finally {
+      confirm.mockRestore()
+      server.stop()
+    }
+  }, SLOW)
+})

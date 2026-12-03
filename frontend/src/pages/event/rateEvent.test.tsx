@@ -1184,7 +1184,7 @@ describe('a comment a moderator lets out', () => {
        record instead while the member is still there, so a name left blank by
        the form is invisible on the only screen that would show it. */
     expect(
-      within(mineHere).getByText(`Poslao ${me.firstName} ${me.lastName}, član ${ME}`),
+      within(mineHere).getByText(new RegExp(`^${me.firstName} ${me.lastName} · ${ME} · `)),
     ).toBeInTheDocument()
     /* And the marks the moderator is deciding about, so what is approved here
        can be compared with what appears under the event. */
