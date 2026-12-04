@@ -437,6 +437,39 @@ describe('the entry of several members', () => {
     expect(rowsDrawn()).toEqual([])
   }, SLOW)
 
+  it('describes each refused row by its own sentence, when two rows are refused for two reasons', async () => {
+    /* Both rows wrong at once, each for a reason of its own: a row whose boxes were described by another row's
+       sentence reads that row's reason, which one wrong row alone cannot tell from its own. */
+    const user = setupUser()
+    const server = serving(
+      () =>
+        new Response(
+          JSON.stringify({
+            reason: 'aRowIsWrong',
+            rows: [
+              { row: 0, reason: 'theMemberIsNamedTwice' },
+              { row: 1, reason: 'heHasAResultOnThisRace' },
+            ],
+          }),
+          { status: 400, headers: { 'content-type': 'application/json' } },
+        ),
+    )
+
+    renderAt(`/sr/kalendar/${EVENT}/rezultati?trka=${String(OF_A_LENGTH)}`, 'superadmin')
+
+    await screen.findByRole('heading', { level: 1, name: /^Unos rezultata: / })
+    await choose(user, 0, 'Momčilo', /Relja Momčilović \(000002\)/)
+    await user.type(box('Sati', 0), '3')
+    await user.click(screen.getByRole('button', { name: /Dodaj člana/ }))
+    await choose(user, 1, 'Đurišić', /Vladan Đurišić \(000001\)/)
+    await user.type(box('Sati', 1), '4')
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+
+    await waitFor(() => expect(sentenceOf(1)).toHaveTextContent('Član već ima rezultat na ovoj trci.'))
+    expect(sentenceOf(0)).toHaveTextContent('Isti član je unet u više redova.')
+    server.stop()
+  }, SLOW)
+
   it('says a refusal of the whole save under the form, and a reason it does not know in the server’s word', async () => {
     const user = setupUser()
     const server = serving(
