@@ -150,6 +150,7 @@ for (const at of WIDTHS) {
 
       return {
         width: style?.outlineWidth ?? '',
+        offset: style?.outlineOffset ?? '',
         style: style?.outlineStyle ?? '',
         left: at?.left ?? Number.NEGATIVE_INFINITY,
         right: at?.right ?? Number.POSITIVE_INFINITY,
@@ -161,6 +162,8 @@ for (const at of WIDTHS) {
 
     expect(ring.style).toBe('solid')
     expect(ring.width).toBe('2px')
+    /* Inside the line, which is what `Activation.css` adds to the ring every focused element has (`index.css`). */
+    expect(ring.offset).toBe('-2px')
     expect(ring.left).toBeGreaterThanOrEqual(ring.boxLeft - 0.5)
     expect(ring.right).toBeLessThanOrEqual(ring.boxRight + 0.5)
     expect(ring.right).toBeLessThanOrEqual(ring.window + 0.5)
