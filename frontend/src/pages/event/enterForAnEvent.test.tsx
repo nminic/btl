@@ -168,7 +168,7 @@ async function aRowFor(user: ReturnType<typeof setupUser>, seconds: string[] = [
     ['Minuti', seconds[1]],
     ['Sekunde', seconds[2]],
   ] as const) {
-    const all = screen.queryAllByLabelText(label)
+    const all = screen.queryAllByLabelText(`${label}, 1. red`)
     const last = all[all.length - 1]
 
     if (last !== undefined) {
@@ -423,7 +423,7 @@ describe('the event and the race the screen names first', () => {
         'true',
       )
 
-      await user.type(must(screen.getAllByLabelText('Sati').at(-1), 'the hours'), '1')
+      await user.type(must(screen.getAllByLabelText('Sati, 1. red').at(-1), 'the hours'), '1')
       await save(user)
 
       await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
@@ -454,7 +454,7 @@ describe('the event and the race the screen names first', () => {
       await user.type(member, '000002')
       await user.click(await screen.findByRole('option', { name: /Relja/ }))
       await user.type(must(screen.getAllByLabelText(/^Dužina/).at(-1), 'the length of the row'), '3')
-      await user.type(must(screen.getAllByLabelText('Sati').at(-1), 'the hours'), '1')
+      await user.type(must(screen.getAllByLabelText('Sati, 1. red').at(-1), 'the hours'), '1')
       await save(user)
 
       expect(must(screen.getAllByLabelText(/^Uspon/).at(-1), 'the climb of the row')).toHaveAttribute(
@@ -1138,6 +1138,169 @@ describe('the town of a new event on the moderator\'s own screen', () => {
 
       expect(screen.getByLabelText(/^Mesto/)).toHaveValue('Xqzrtgrad pod brdom')
       expect(screen.getByLabelText(/^Država/)).toHaveValue('BA')
+    } finally {
+      server.stop()
+    }
+  })
+})
+
+/**
+ * THE MEMBERS AS THE ROWS OF A TABLE (owner, 28.11.2026: „Odobravam ekrane", the approved draft `08-unos-rezultata`;
+ * 04.12.2026, PDL „Ekran „Unos rezultata za događaj” po nacrtu 08”). Where the rows stand is asked of Chrome
+ * (`geometry/enterResults.geometry.ts`); what is asked here is what each row SAYS and does.
+ *
+ * <p><b>Nothing in a case is the only one of its kind:</b> three rows with three different members before the row
+ * a case acts on, which is the middle one; the cursor is asked for on a fourth row added after two that already
+ * hold a member; and the race to a limit has a limit of its own in the block, named with the same word as a box of
+ * a row („Sati"), so a case that read the block would read a box of the same name.
+ */
+describe('the members as the rows of a table', () => {
+  /** One member chosen in one row, by his number and the line of the list that names him. */
+  async function chooseIn(user: ReturnType<typeof setupUser>, row: number, number: string, name: RegExp) {
+    await user.type(screen.getByLabelText(`Član, ${String(row + 1)}. red`), number)
+    await user.click(await screen.findByRole('option', { name }))
+  }
+
+  /** Three rows, „Vladan", „Relja" and „Anđelija" in that order. */
+  async function threeMembers(user: ReturnType<typeof setupUser>) {
+    await user.click(screen.getByRole('button', { name: /Dodaj člana/ }))
+    await user.click(screen.getByRole('button', { name: /Dodaj člana/ }))
+    await chooseIn(user, 0, '000001', /Vladan/)
+    await chooseIn(user, 1, '000002', /Relja/)
+    await chooseIn(user, 2, '000003', /Anđelija/)
+  }
+
+  const members = () => screen.getAllByLabelText(/^Član, \d+\. red$/).map((one) => one.getAttribute('value'))
+
+  /** The names of the heads of the table, without the star the asked ones carry. */
+  const heads = () =>
+    within(screen.getByRole('table'))
+      .getAllByRole('columnheader')
+      .map((one) => (one.textContent ?? '').replace(/\*$/, ''))
+
+  it('stands under „Rezultati", and names its columns by what the kind of the race asks, apart from the block’s limit', async () => {
+    const user = setupUser()
+    const server = serving()
+
+    try {
+      await open(user)
+
+      const results = screen.getByRole('group', { name: 'Rezultati' })
+
+      expect(results).toContainElement(screen.getByRole('table'))
+      expect(heads()).toEqual(['Član', 'Sati', 'Minuti', 'Sekunde'])
+
+      await user.selectOptions(screen.getByLabelText(/^Vrsta trke/), 'time')
+
+      expect(heads()).toEqual(['Član', 'Dužina (km)', 'Uspon (m)', 'Spust (m)'])
+      /* The limit of the race is the block's, named „Sati" as the box of a row on a race of a length would be,
+         and it is not in the table. */
+      expect(results).not.toContainElement(screen.getByLabelText('Sati'))
+      expect(within(results).getByLabelText('Dužina (km), 1. red')).toBeVisible()
+
+      await user.selectOptions(screen.getByLabelText(/^Vrsta trke/), 'free')
+
+      expect(heads()).toEqual(['Član', 'Dužina (km)', 'Uspon (m)', 'Spust (m)', 'Sati', 'Minuti', 'Sekunde'])
+    } finally {
+      server.stop()
+    }
+  })
+
+  it('gives every box the number of its row, and takes the middle row away with the others in their order', async () => {
+    const user = setupUser()
+    const server = serving()
+
+    try {
+      await open(user)
+      await threeMembers(user)
+
+      const second = must(screen.getByRole('rowheader', { name: '2.' }).closest('tr'), 'the second row')
+
+      expect(within(second).getByLabelText('Član, 2. red')).toHaveValue('Relja Momčilović (000002)')
+      expect(within(second).getByLabelText('Sekunde, 2. red')).toBeVisible()
+
+      await user.click(screen.getByRole('button', { name: 'Ukloni 2. red' }))
+
+      expect(members()).toEqual(['Vladan Đurišić (000001)', 'Anđelija Vukotić (000003)'])
+      expect(screen.getAllByRole('rowheader').map((one) => one.textContent)).toEqual(['1.', '2.'])
+    } finally {
+      server.stop()
+    }
+  })
+
+  it.each([
+    ['a press', async (user: ReturnType<typeof setupUser>, add: HTMLElement) => user.click(add)],
+    [
+      'Enter on the button',
+      async (user: ReturnType<typeof setupUser>, add: HTMLElement) => {
+        add.focus()
+        await user.keyboard('{Enter}')
+      },
+    ],
+  ])('puts the cursor on the member of the row it adds, after %s, and sends nothing', async (_, press) => {
+    const user = setupUser()
+    const server = serving()
+
+    try {
+      await open(user)
+      await threeMembers(user)
+
+      const add = screen.getByRole('button', { name: /Dodaj člana/ })
+
+      await press(user, add)
+
+      expect(members()).toEqual(['Vladan Đurišić (000001)', 'Relja Momčilović (000002)', 'Anđelija Vukotić (000003)', ''])
+      expect(screen.getByLabelText('Član, 4. red')).toHaveFocus()
+      expect(writes(server.asked)).toEqual([])
+    } finally {
+      server.stop()
+    }
+  })
+
+  it('saves on Enter in a box of a row, the seconds of the middle one, and adds no row', async () => {
+    const user = setupUser()
+    const server = serving()
+
+    try {
+      await open(user)
+      await user.type(eventBox(), 'Gradska')
+      await user.click(await screen.findByRole('button', { name: eventSaid(AN_EVENT) }))
+      await user.type(raceBox(), 'Gradska liga')
+      await user.click(await screen.findByRole('button', { name: /^Gradska liga, prvo kolo – / }))
+      await threeMembers(user)
+
+      for (const row of [1, 2, 3]) {
+        await user.type(screen.getByLabelText(`Sati, ${String(row)}. red`), String(row))
+      }
+
+      await user.type(screen.getByLabelText('Sekunde, 2. red'), '5{Enter}')
+
+      await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+
+      expect(writes(server.asked)[0]?.path).toBe(`/api/races/${String(OF_A_LENGTH.id)}/results`)
+      expect(writes(server.asked)[0]?.body).toEqual({
+        rows: [
+          { memberNumber: '000001', distanceKm: null, ascentM: null, descentM: null, seconds: 3600 },
+          { memberNumber: '000002', distanceKm: null, ascentM: null, descentM: null, seconds: 7205 },
+          { memberNumber: '000003', distanceKm: null, ascentM: null, descentM: null, seconds: 10800 },
+        ],
+      })
+    } finally {
+      server.stop()
+    }
+  })
+
+  it('says what the box of a member takes while it is empty, on every row', async () => {
+    const user = setupUser()
+    const server = serving()
+
+    try {
+      await open(user)
+      await user.click(screen.getByRole('button', { name: /Dodaj člana/ }))
+
+      for (const one of screen.getAllByLabelText(/^Član, \d+\. red$/)) {
+        expect(one).toHaveAttribute('placeholder', sr.leagueResults.memberPlaceholder)
+      }
     } finally {
       server.stop()
     }

@@ -1,0 +1,301 @@
+/*
+ * THE ENTRY OF RESULTS BY THE LEAGUE: the moderator's own screen „Unos rezultata za događaj" and the entry on an
+ * event's page, which draw the same rows (`EnterResults.tsx`, `Rows`). Owner, 28.11.2026: „Odobravam ekrane", the
+ * approved draft `08-unos-rezultata`; 04.12.2026, PDL „Ekran „Unos rezultata za događaj” po nacrtu 08”.
+ *
+ * - THE BLOCK OF THE EVENT AND THE RACE IN THREE LINES FROM 51.25em (820px, where administration puts its strip of
+ *   icons beside the work): one grid of twelve, each box the share the draft gives it (Događaj 6, Datum 3, Vrsta
+ *   događaja 3 | Mesto i Država 7, Naziv trke 5 | Vrsta trke 3 and the three figures 3 each). The boxes keep the
+ *   height every form has (`--control-height`, 04.12.2026, (1): „polja gornjeg bloka ... ostaju 3rem kao svuda u
+ *   formama"); a box the block does not draw leaves no hole, because the grid places what is there.
+ * - THE MEMBERS AS THE ROWS OF ONE TABLE, in two shapes: from 62.5em (1000px at the browser's own text size) a row
+ *   of about 44px, the number, the member, the figures and the cross; below it the member on a line of his own and
+ *   the figures and the cross under him (O3: „radnje ostaju vidljive u redu"). In `em`, as the members' screen sets
+ *   its table (`pages/admin/AdminMembers.css`): at 200% text a 1280 window takes the shape of a telephone, so
+ *   neither the page nor the box of the table scrolls sideways (WCAG 2.2 SC 1.4.10). The boxes of a row are
+ *   2.25rem, the measure of a box in the bar over a table (`calc(var(--row-control) + var(--space-4))`, the draft:
+ *   „Polja u redu su 2,25 rem; --control-height (3 rem) ostaje za forme").
+ *
+ * Every rule is under a class of this screen, so the races of an event (`pages/admin/EventRaces.tsx`), which wear
+ * `.race` and `.race__row` from `pages/admin/Entity.css`, are not touched (ADL A7). The table wears no `.table`,
+ * so nothing of `styles/table.css` argues with a cell here.
+ */
+
+.league-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+/* ----------------------------------------------------------------------------------------- the block */
+
+/* `min-inline-size: 0`, because a fieldset carries `min-content` from the browser and the widest control would
+   otherwise set a floor under the whole block and a telephone would scroll sideways (`pages/admin/Entity.css`,
+   `.race`, says the same of the same element). */
+.league-block,
+.league-rows-set {
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-12) var(--space-16) var(--space-16);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-10);
+}
+
+/* The name of the group, in the full colour of the text (WCAG 2.2 SC 1.4.3). */
+.league-block__legend,
+.league-rows-set__legend {
+  padding-inline: var(--space-6);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.league-block__boxes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+  align-items: start;
+}
+
+/* A box may be narrower than what it holds: the control takes the share it was given. */
+.league-block__boxes > .league-block__box {
+  min-inline-size: 0;
+}
+
+@media (min-width: 51.25em) {
+  .league-block__boxes {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: var(--space-8) var(--space-10);
+  }
+
+  /* The share of each box is handed by the screen (`shareOf`, `EnterResults.tsx`). */
+  .league-block__boxes > .league-block__box {
+    grid-column: span var(--league-box-share, 3);
+  }
+
+  /* The sentence of a race of a time stands across the block, before the limit it is about. */
+  .league-block__boxes > .league-block__note {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  /* THE TOWN AND THE COUNTRY SIDE BY SIDE IN THEIR SEVEN TWELFTHS, four to three, as the draft draws „Mesto" and
+     „Država". The areas are the ones `forms/PlaceField.css` gives the town, the country and its name; the town's
+     own name stands in this box and not in a `.field__head`, so it is given its area here. The box is the one that
+     holds the place (`:has(> .place)`), and the rule outranks `.field` (`forms/FormRenderer.css`) whichever sheet
+     comes last. */
+  .league-block__boxes > .field.league-block__box:has(> .place) {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 3fr);
+    grid-template-areas:
+      'townName countryName'
+      'town country';
+    gap: var(--space-4) var(--space-10);
+  }
+
+  .league-block__box:has(> .place) > .asked {
+    grid-area: townName;
+  }
+
+  /* On one line the country's name is at the top of its column like the town's, with nothing above it. */
+  .league-block__box:has(> .place) .place__country-pick > .asked {
+    margin-block-start: 0;
+  }
+
+  /* What is wrong with the town or the country, under both. */
+  .league-block__box:has(> .place) > .field__error {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ----------------------------------------------------------------------------- the rows, on a telephone */
+
+.league-rows {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+
+.league-rows,
+.league-rows thead,
+.league-rows tbody {
+  display: block;
+}
+
+/* A ROW: the member across it, and under him the figures, three to a line, and the cross beside the last of them.
+   The cross is given the fourth column and the grid puts it on the line the figures before it ended on, so a free
+   race, whose six figures are two lines, has it beside the second. The heads are laid out the same way, so each
+   name stands over its box. */
+.league-rows .league-rows__heads,
+.league-rows .league-rows__row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) calc(var(--row-control) + var(--space-8));
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.league-rows .league-rows__heads {
+  padding-block: var(--space-6);
+  border-block-end: 2px solid var(--border);
+}
+
+.league-rows .league-rows__row {
+  padding-block: var(--space-4);
+  border-block-end: 1px solid var(--border);
+}
+
+/* A row with its sentence under it: the line is drawn under the sentence, so the two read as one. */
+.league-rows .league-rows__row--said {
+  border-block-end-width: 0;
+}
+
+.league-rows .league-rows__said {
+  display: block;
+  padding-block-end: var(--space-4);
+  border-block-end: 1px solid var(--border);
+}
+
+.league-rows .league-rows__said > td {
+  display: block;
+  padding: 0;
+}
+
+.league-rows th,
+.league-rows td {
+  min-inline-size: 0;
+  padding: 0;
+  text-align: start;
+  font-weight: 400;
+}
+
+/* The names of the columns, in the dress of the heads of every table of the portal (`styles/table.css`), and
+   broken only between words. */
+.league-rows .league-rows__heads th {
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.league-rows .league-rows__heads .league-rows__figure {
+  text-align: end;
+}
+
+/* The number of a row says itself in the name of every box of the row on a telephone, and is drawn from 62.5em. */
+.league-rows .league-rows__number {
+  display: none;
+}
+
+.league-rows .league-rows__member {
+  grid-column: 1 / -1;
+}
+
+.league-rows .league-rows__act {
+  grid-column: 4;
+}
+
+/* Every box of a row: one height, the member's included, and as wide as its cell. */
+.league-rows .field__control {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: calc(var(--row-control) + var(--space-4));
+  padding-block: 0;
+  padding-inline-start: var(--space-8);
+  font-size: 0.88rem;
+}
+
+.league-rows .league-rows__figure .field__control {
+  padding-inline-end: var(--space-8);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The cross as tall as the boxes beside it and a finger wide (the draft: 40 by 36 on a telephone). */
+.league-rows .league-rows__act .action.action {
+  inline-size: calc(var(--row-control) + var(--space-8));
+  block-size: calc(var(--row-control) + var(--space-4));
+}
+
+.league-rows-set__more,
+.league-entry__save {
+  margin: 0;
+}
+
+.league-rows-set__more {
+  margin-block-start: var(--space-12);
+}
+
+/* ------------------------------------------------------------------------------- the rows, on a desktop */
+
+@media (min-width: 62.5em) {
+  .league-rows {
+    display: table;
+    table-layout: fixed;
+  }
+
+  .league-rows thead {
+    display: table-header-group;
+  }
+
+  .league-rows tbody {
+    display: table-row-group;
+  }
+
+  .league-rows .league-rows__heads,
+  .league-rows .league-rows__row,
+  .league-rows .league-rows__said {
+    display: table-row;
+    padding: 0;
+    border-block-end: 0;
+  }
+
+  .league-rows .league-rows__heads > *,
+  .league-rows .league-rows__row > *,
+  .league-rows .league-rows__said > td {
+    display: table-cell;
+    padding: var(--space-4);
+    vertical-align: top;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .league-rows .league-rows__heads > * {
+    padding-block: var(--space-6);
+    border-block-end-width: 2px;
+  }
+
+  .league-rows .league-rows__row--said > * {
+    border-block-end-width: 0;
+  }
+
+  .league-rows .league-rows__said > td {
+    padding-block: 0 var(--space-6);
+  }
+
+  /* The widths of the draft: the number 34px, a figure 84px, the cross 48px, and the member what is left. */
+  .league-rows .league-rows__number {
+    inline-size: calc(var(--space-32) + var(--space-2));
+  }
+
+  .league-rows .league-rows__figure {
+    inline-size: calc(var(--space-48) + var(--space-32) + var(--space-4));
+  }
+
+  .league-rows .league-rows__act {
+    inline-size: var(--space-48);
+  }
+
+  .league-rows .league-rows__row .league-rows__number {
+    display: table-cell;
+    padding-block-start: var(--space-12);
+    padding-inline-end: var(--space-8);
+    color: var(--text-muted);
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .league-rows .league-rows__act .action.action {
+    inline-size: calc(var(--row-control) + var(--space-4));
+  }
+}

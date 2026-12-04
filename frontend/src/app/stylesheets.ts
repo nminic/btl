@@ -90,3 +90,6 @@ import '../pages/admin/ReviewQueue.css'
 /* The list of events in administration (29.11.2026): placed last, so it wins only the ties it is in. Its rules about
    a cell name three classes, one more than the compact table's (`styles/table.css`), so they win wherever this stands. */
 import '../pages/admin/AdminEvents.css'
+/* The entry of results by the league (04.12.2026): placed last, so it wins only the ties it is in. Every selector in it
+   is its own (`league-`), and its table wears no `.table`, so nothing of `styles/table.css` argues with it. */
+import '../pages/event/EnterResults.css'

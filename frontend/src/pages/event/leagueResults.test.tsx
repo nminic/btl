@@ -125,9 +125,20 @@ function askedAfterTheWrite(asked: Asked[], method: string): string[] {
 /** The readers of a result that are asked again once the league has written one (`leagueResultWrites.ts`). */
 const EVERY_READER_OF_A_RESULT = ['/api/results', '/api/races', '/api/events']
 
-/** The box of one figure in one row. */
-const box = (label: string, row: number): HTMLElement =>
-  must(screen.getAllByLabelText(label)[row], `${label} of row ${String(row + 1)}`)
+/** The box of one figure in one row, by the name it carries with the number of its row („Sati, 2. red”, PDL,
+ *  04.12.2026: „sakrivene labele kontrola u redu nose broj reda kao u nacrtu"). */
+const box = (label: string, row: number): HTMLElement => screen.getByLabelText(`${label}, ${String(row + 1)}. red`)
+
+/** The rows the table draws: each has a header of its own, its number. */
+const rowsDrawn = (): HTMLElement[] => screen.queryAllByRole('rowheader')
+
+/** The sentence a row is described by, read through the box of its member: the link the screen draws, and not
+ *  where the sentence happens to stand. */
+function sentenceOf(row: number): HTMLElement | null {
+  const said = box('Član', row).getAttribute('aria-describedby')
+
+  return said === null ? null : document.getElementById(said)
+}
 
 /** Chooses a member in the box of one row by typing part of him and pressing his row of the list (`MemberChoice`). */
 async function choose(user: ReturnType<typeof setupUser>, row: number, typed: string, line: RegExp) {
@@ -215,14 +226,14 @@ describe('the entry of several members', () => {
     renderAt(`/sr/kalendar/${EVENT}/rezultati?trka=${String(OF_A_LENGTH)}`, 'moderator', null, CHECKS_RESULTS)
 
     expect(await screen.findByRole('heading', { level: 1, name: /^Unos rezultata: / })).toBeVisible()
-    expect(screen.getAllByRole('group', { name: /\. red$/ })).toHaveLength(1)
+    expect(rowsDrawn()).toHaveLength(1)
   }, SLOW)
 
   it('sends a moderator who holds another right only to the front page, with no row drawn', async () => {
     renderAt(`/sr/kalendar/${EVENT}/rezultati?trka=${String(OF_A_LENGTH)}`, 'moderator', null, ANOTHER_RIGHT)
 
     await expectFrontPage()
-    expect(screen.queryAllByRole('group', { name: /\. red$/ })).toEqual([])
+    expect(rowsDrawn()).toEqual([])
   }, SLOW)
 
   it.each([
@@ -236,11 +247,16 @@ describe('the entry of several members', () => {
 
     await screen.findByRole('heading', { level: 1, name: /^Unos rezultata: / })
 
-    const asked = ['Dužina (km)', 'Uspon (m)', 'Spust (m)', 'Sati', 'Minuti', 'Sekunde'].filter(
-      (one) => screen.queryAllByLabelText(one).length > 0,
-    )
+    const every = ['Dužina (km)', 'Uspon (m)', 'Spust (m)', 'Sati', 'Minuti', 'Sekunde']
+    /* The boxes of the row, and the heads of the columns over them: the two must name the same figures, in the
+       same order, because a head that the kind does not follow would stand over the wrong box. */
+    const asked = every.filter((one) => screen.queryAllByLabelText(`${one}, 1. red`).length > 0)
+    const heads = screen
+      .getAllByRole('columnheader')
+      .map((one) => (one.textContent ?? '').replace(/\*$/, ''))
 
     expect(asked).toEqual(boxes)
+    expect(heads).toEqual(['Član', ...boxes])
     server.stop()
   }, SLOW)
 
@@ -396,13 +412,13 @@ describe('the entry of several members', () => {
       'Ništa nije sačuvano. Ispravi redove označene ispod pa sačuvaj ponovo.',
     )
 
-    const rows = screen.getAllByRole('group', { name: /\. red$/ })
     const said = 'Član nema aktivno članstvo za sezonu ove trke.'
 
-    expect(within(must(rows[1], 'the second row')).getByText(said)).toBeVisible()
-    expect(within(must(rows[0], 'the first row')).queryByText(said)).toBeNull()
-    expect(screen.getAllByLabelText('Sati')[1]).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getAllByLabelText('Sati')[0]).toHaveAttribute('aria-invalid', 'false')
+    expect(sentenceOf(1)).toHaveTextContent(said)
+    expect(sentenceOf(1)).toBeVisible()
+    expect(sentenceOf(0)).toBeNull()
+    expect(box('Sati', 1)).toHaveAttribute('aria-invalid', 'true')
+    expect(box('Sati', 0)).toHaveAttribute('aria-invalid', 'false')
     server.stop()
   }, SLOW)
 
@@ -418,7 +434,7 @@ describe('the entry of several members', () => {
     renderAt(address, 'superadmin')
 
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeVisible()
-    expect(screen.queryAllByRole('group', { name: /\. red$/ })).toEqual([])
+    expect(rowsDrawn()).toEqual([])
   }, SLOW)
 
   it('says a refusal of the whole save under the form, and a reason it does not know in the server’s word', async () => {
@@ -438,9 +454,8 @@ describe('the entry of several members', () => {
     await user.type(box('Sati', 0), '3')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
 
-    const row = must(screen.getAllByRole('group', { name: /\. red$/ })[0], 'the row')
-
-    expect(await within(row).findByText(/somethingNew/)).toBeVisible()
+    await waitFor(() => expect(sentenceOf(0)).toHaveTextContent(/somethingNew/))
+    expect(sentenceOf(0)).toBeVisible()
     server.stop()
   }, SLOW)
 
@@ -496,7 +511,7 @@ describe('the entry of several members', () => {
     renderAt(`/sr/kalendar/${EVENT}/rezultati?trka=${String(OF_A_LENGTH)}`, 'superadmin', null, undefined, '2000-01-01')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Maraton maratona' })).toBeVisible()
-    expect(screen.queryAllByRole('group', { name: /\. red$/ })).toEqual([])
+    expect(rowsDrawn()).toEqual([])
   }, SLOW)
 
   it('says an answer that is no refusal in the portal’s words for a number, and marks no row', async () => {
@@ -538,11 +553,11 @@ describe('the entry of several members', () => {
 
     renderAt(`/sr/kalendar/${EVENT}/rezultati?trka=${String(OF_A_LENGTH)}`, 'superadmin')
 
-    const box = await screen.findByLabelText(/^Član/)
+    const member = await screen.findByLabelText(/^Član/)
 
     /* Typed and not chosen: a name typed is nobody until it is chosen. */
-    await user.type(box, 'Relja Momčilović')
-    await user.type(screen.getByLabelText('Sati'), '3')
+    await user.type(member, 'Relja Momčilović')
+    await user.type(box('Sati', 0), '3')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
 
     expect(await screen.findByText('Izaberi člana sa spiska.')).toBeVisible()
@@ -561,15 +576,15 @@ describe('the entry of several members', () => {
 
     await user.click(screen.getByRole('button', { name: /Dodaj člana/ }))
     await user.click(screen.getByRole('button', { name: /Dodaj člana/ }))
-    expect(screen.getAllByRole('group', { name: /\. red$/ })).toHaveLength(3)
+    expect(rowsDrawn()).toHaveLength(3)
 
     await user.type(box('Sati', 0), '1')
     await user.type(box('Sati', 1), '2')
     await user.type(box('Sati', 2), '3')
     await user.click(screen.getByRole('button', { name: 'Ukloni 2. red' }))
-    expect(screen.getAllByRole('group', { name: /\. red$/ })).toHaveLength(2)
+    expect(rowsDrawn()).toHaveLength(2)
     /* The second went, and the first and the third stand, in their order. */
-    expect(screen.getAllByLabelText('Sati').map((one) => one.getAttribute('value'))).toEqual(['1', '3'])
+    expect(screen.getAllByLabelText(/^Sati, \d+\. red$/).map((one) => one.getAttribute('value'))).toEqual(['1', '3'])
     server.stop()
   }, SLOW)
 })
@@ -658,15 +673,15 @@ describe('what the server said about a row, when a row is taken away', () => {
     const said = 'Član nema aktivno članstvo za sezonu ove trke.'
 
     expect(await screen.findByText(said)).toBeVisible()
-    expect(screen.getAllByLabelText('Sati')[1]).toHaveAttribute('aria-invalid', 'true')
+    expect(box('Sati', 1)).toHaveAttribute('aria-invalid', 'true')
 
     await user.click(screen.getByRole('button', { name: 'Ukloni 1. red' }))
 
     expect(screen.queryByText(said)).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.getAllByRole('group', { name: /\. red$/ })).toHaveLength(2)
+    expect(rowsDrawn()).toHaveLength(2)
 
-    for (const one of screen.getAllByLabelText('Sati')) {
+    for (const one of screen.getAllByLabelText(/^Sati, \d+\. red$/)) {
       expect(one).toHaveAttribute('aria-invalid', 'false')
     }
 
@@ -805,11 +820,8 @@ describe('a press the screen refuses itself', () => {
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Ništa nije sačuvano.')
-    expect(
-      within(must(screen.getAllByRole('group', { name: /\. red$/ })[1], 'the second row')).getByText(
-        'Član nema aktivno članstvo za sezonu ove trke.',
-      ),
-    ).toBeVisible()
+    expect(sentenceOf(1)).toHaveTextContent('Član nema aktivno članstvo za sezonu ove trke.')
+    expect(sentenceOf(1)).toBeVisible()
     expect(screen.getByRole('button', { name: 'Sačuvaj' })).toHaveFocus()
     server.stop()
   }, SLOW)
@@ -828,7 +840,7 @@ describe('a press the screen refuses itself', () => {
        account of the earlier press. */
     await user.click(screen.getByRole('button', { name: 'Ukloni 1. red' }))
     expect(screen.queryByText(SAID)).toBeNull()
-    expect(screen.getAllByRole('group', { name: /\. red$/ })).toHaveLength(1)
+    expect(rowsDrawn()).toHaveLength(1)
     expect(screen.getByLabelText(/^Član/)).not.toHaveFocus()
 
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
@@ -850,7 +862,7 @@ describe('the pencil and the x', () => {
     )
 
     expect(await screen.findByRole('heading', { level: 1, name: /^Izmena rezultata: / })).toBeVisible()
-    expect(screen.getAllByRole('group', { name: /\. red$/ })).toHaveLength(1)
+    expect(rowsDrawn()).toHaveLength(1)
     expect(screen.getByLabelText(/^Član/)).toHaveAttribute('readonly')
     expect(screen.getByLabelText(/^Član/)).toHaveDisplayValue(
       must(
@@ -862,7 +874,7 @@ describe('the pencil and the x', () => {
     )
     expect(screen.queryByRole('button', { name: /Dodaj člana/ })).toBeNull()
 
-    const hours = screen.getByLabelText('Sati')
+    const hours = box('Sati', 0)
 
     expect(hours).toHaveValue(String(Math.floor(SECOND.seconds / 3600)))
 
@@ -925,7 +937,7 @@ describe('the pencil and the x', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Član već ima prijavu koja čeka za ovu trku. Prvo je odobri ili odbij u redu za proveru.',
     )
-    expect(screen.getByLabelText('Sati')).toHaveAttribute('aria-invalid', 'false')
+    expect(box('Sati', 0)).toHaveAttribute('aria-invalid', 'false')
     globalThis.fetch = real
     server.stop()
   }, SLOW)
