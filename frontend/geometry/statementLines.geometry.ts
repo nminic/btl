@@ -127,3 +127,49 @@ for (const at of WIDTHS) {
     await expect(page.getByLabel(/Uplaćeno/)).toHaveValue('4200')
   })
 }
+
+/**
+ * THE ARROWS BETWEEN THE LINES (`paymentsRowKeys.test.tsx` asks jsdom what is heard): what Chrome is asked is that the
+ * ring of the line in focus is drawn, lies inside the window and inside the box of the table, and makes no sideways
+ * scroll, in the table of 1280 and in the blocks below it.
+ */
+for (const at of WIDTHS) {
+  test(`the line the arrow moved to shows its ring inside the window at ${label(at)}`, async ({ open }) => {
+    const { page, probe } = await open(at, ADDRESS, READY, ANSWERS)
+    const lines = page.locator('.statement__line')
+
+    await lines.first().focus()
+    await page.keyboard.press('ArrowDown')
+    await expect(lines.nth(1)).toBeFocused()
+
+    const ring = await page.evaluate(() => {
+      const line = document.activeElement
+      const box = line?.closest('.table-scroll')?.getBoundingClientRect()
+      const at = line?.getBoundingClientRect()
+      const style = line === null || line === undefined ? null : getComputedStyle(line)
+
+      return {
+        width: style?.outlineWidth ?? '',
+        offset: style?.outlineOffset ?? '',
+        style: style?.outlineStyle ?? '',
+        left: at?.left ?? Number.NEGATIVE_INFINITY,
+        right: at?.right ?? Number.POSITIVE_INFINITY,
+        boxLeft: box?.left ?? Number.POSITIVE_INFINITY,
+        boxRight: box?.right ?? Number.NEGATIVE_INFINITY,
+        window: document.documentElement.clientWidth,
+      }
+    })
+
+    expect(ring.style).toBe('solid')
+    expect(ring.width).toBe('2px')
+    /* Inside the line, which is what `Activation.css` adds to the ring every focused element has (`index.css`). */
+    expect(ring.offset).toBe('-2px')
+    expect(ring.left).toBeGreaterThanOrEqual(ring.boxLeft - 0.5)
+    expect(ring.right).toBeLessThanOrEqual(ring.boxRight + 0.5)
+    expect(ring.right).toBeLessThanOrEqual(ring.window + 0.5)
+
+    if (at.text === 100) {
+      expect(probe.sideways).toBe(0)
+    }
+  })
+}
