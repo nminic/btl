@@ -479,3 +479,91 @@ for (const at of WIDTHS) {
     }
   })
 }
+
+/**
+ * THE STRIP OF SLIDERS STANDS INSIDE THE BOX THAT HOLDS IT, AT EVERY WIDTH AND TEXT SIZE (review of PR 869, NIZAK; PDL
+ * P2, 03.12.2026, „kontrola kruga ostaje kao danas": what is asked here changes nothing of what the control does, only
+ * whether it stays within its box): at 360px and 200% text the row „Pomeri levo i desno" ran past the right edge of the
+ * card of a picture (7 to 9px as the review measured it; 2px in the sample here, on every screen alike, which was the
+ * 2px margin a browser gives a range control). The strip is on the screen only while the focus is in it, so the focus is
+ * put in a slider first, and then everything of the control must end where its box ends. Asked on the four screens that
+ * `components/oneFace.test.ts` holds to one control.
+ */
+const SIZES: At[] = [
+  { width: 360, text: 100, height: 640 },
+  { width: 360, text: 200, height: 640 },
+  { width: 768, text: 100 },
+  { width: 768, text: 200 },
+  { width: 1280, text: 100 },
+  { width: 1280, text: 200 },
+]
+
+async function insideItsBox(page: Page, within: string, where: string): Promise<void> {
+  await page.locator(`${within} .crop__slider input`).first().focus()
+  await page.waitForTimeout(150)
+
+  const seen = await page.evaluate((selector) => {
+    const root = document.querySelector(selector)
+
+    if (root === null) {
+      return null
+    }
+
+    const edge = root.getBoundingClientRect().right
+    const past = [...root.querySelectorAll('.crop__choosing, .crop__choosing *')]
+      .filter((one) => one.getClientRects().length > 0 && one.closest('.crop__shade') === null)
+      .map((one) => ({ name: `${one.tagName.toLowerCase()}.${String(one.className)}`, over: one.getBoundingClientRect().right - edge }))
+      .filter((one) => one.over > 0.5)
+
+    return { past, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth }
+  }, within)
+
+  if (seen === null) {
+    throw notMeasured(`${where} has no box ${within}`)
+  }
+
+  expect(seen.past, `something of the control of ${where} runs past the right edge of its box`).toEqual([])
+  expect(seen.sideways, `the page of ${where} moves sideways`).toBeLessThanOrEqual(0)
+}
+
+for (const at of SIZES) {
+  test(`the strip of sliders stays inside the box of his own picture, ${label(at)}`, async ({ open }) => {
+    const box = 'section[aria-labelledby="settings-picture"]'
+    const { page } = await open(at, `/sr/takmicar/${NUMBER}-vladan-durisic/podaci`, box, HIS_OWN)
+
+    await servedAPictureAt(page, '**/api/photos/**', `${box} .crop__slider`)
+    await insideItsBox(page, box, 'his own picture')
+  })
+
+  test(`the strip of sliders stays inside the box of the picture on his data, ${label(at)}`, async ({ open }) => {
+    const box = 'section[aria-labelledby="their-picture"]'
+    const { page } = await open(at, `/sr/takmicar/${NUMBER}-vladan-durisic/podaci`, `${box} .crop__slider`, HIS_DATA)
+
+    await insideItsBox(page, box, 'the box of his data')
+  })
+
+  test(`the strip of sliders stays inside the box of a league's mark, ${label(at)}`, async ({ open }) => {
+    const box = 'section[aria-labelledby="league-mark-1"]'
+    const { page } = await open(at, '/sr/administracija/lige?izmena=1', box, THE_LEAGUES)
+
+    await page
+      .locator(`${box} input[type="file"]`)
+      .setInputFiles({ name: 'znak.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(TALL) })
+    await insideItsBox(page, box, "the league's mark")
+  })
+
+  test(`the strip of sliders stays inside the card of a waiting picture, ${label(at)}`, async ({ open }) => {
+    const card = `[id="${CARD}-card"]`
+    const { page } = await open(at, '/sr/administracija/verifikacija/trkacki-profil', '.submissions', THE_QUEUE)
+
+    await servedAPictureAt(page, '**/api/verification/*/photo*', '.submissions')
+
+    const toggle = page.locator(`button[aria-controls="${CARD}-card"]`)
+
+    if (await toggle.isVisible()) {
+      await toggle.click()
+    }
+
+    await insideItsBox(page, card, 'the card of a waiting picture')
+  })
+}

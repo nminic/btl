@@ -175,6 +175,11 @@
   /* The full width of the panel: a slider is dragged, and a short one on a
      phone is a target a thumb covers entirely. */
   inline-size: 100%;
+  /* And no margin: a range control carries the browser's own two pixels on every side, which put it two pixels to the
+     right of its box and past the right edge of the card it stands in, at every width
+     (`geometry/adminCircle.geometry.ts`, „the strip of sliders stays inside"). Nothing of what the control does moves
+     with it. */
+  margin: 0;
   /* Its own colour, so the handle is visible on both themes rather than the
      browser's default blue on a dark panel. */
   accent-color: var(--accent);

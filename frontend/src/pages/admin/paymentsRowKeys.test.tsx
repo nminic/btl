@@ -323,6 +323,35 @@ describe('the arrows between the lines of a statement', () => {
     expect(box).toHaveFocus()
   }, SLOW)
 
+  /* THE FOCUS IS GIVEN TO THE NEXT LINE ONLY WHERE IT WENT WITH THE LINE (review of PR 870): the case above takes the
+     moderator to the box of ANOTHER LINE, which is still in the table, so a rule that gave the focus away whenever it
+     was outside the line set aside would pass it. Here he goes to the search of the list under the table, outside it
+     altogether, and the line leaving must not take him from there. */
+  it('leaves the focus in the search under the table while the line was being set aside', async () => {
+    let release: (answer: Response) => void = () => undefined
+    const gate = new Promise<Response>((resolve) => {
+      release = resolve
+    })
+    const user = setupUser()
+    serving(() => gate)
+    renderAt(PAYMENTS, 'superadmin')
+
+    const lines = await theLines()
+    const search = await screen.findByRole('searchbox')
+
+    expect(lines.every((one) => !one.contains(search))).toBe(true)
+
+    await user.click(within(lineOf(lines, 'DRUGI PLATIŠA')).getByRole('button', { name: 'Nije članarina' }))
+    focus(search)
+    release(new Response(null, { status: 204 }))
+
+    await waitFor(() => {
+      expect(screen.queryByText('DRUGI PLATIŠA')).toBeNull()
+    })
+    expect(search).toHaveFocus()
+    expect(lineOf(screen.getAllByRole('row'), 'TREĆI PLATIŠA')).not.toHaveFocus()
+  }, SLOW)
+
   it('keeps the focus on the button of a line the server refused to set aside', async () => {
     const user = setupUser()
     serving(() => refused('theStatementLineIsSettled', 409))

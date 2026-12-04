@@ -351,11 +351,86 @@ const sheetButtonAt = (page: Page, point: { x: number; y: number }) =>
     return button === null || button === undefined ? null : (button.textContent ?? '').trim()
   }, point)
 
-async function pressAt(page: Page, at: At, point: { x: number; y: number }) {
+/** What stands at a point and where the page is scrolled, said in words (for the sentence of a press that opened nothing). */
+const sceneAt = (page: Page, point: { x: number; y: number }): Promise<string> =>
+  page.evaluate(({ x, y }) => {
+    const one = document.elementFromPoint(x, y)
+    const words = one === null ? 'nothing' : `${one.tagName.toLowerCase()} "${(one.textContent ?? '').trim().slice(0, 30)}"`
+
+    return `${words} at (${String(Math.round(x))}, ${String(Math.round(y))}), the page scrolled ${String(Math.round(scrollY))}px`
+  }, point)
+
+/** Presses at a point, and says what stood there at that instant. */
+async function pressAt(page: Page, at: At, point: { x: number; y: number }): Promise<string> {
+  const scene = await sceneAt(page, point)
+
   if (at.touch === true) {
     await page.touchscreen.tap(point.x, point.y)
   } else {
     await page.mouse.click(point.x, point.y)
+  }
+
+  return scene
+}
+
+/**
+ * THE SHEET MUST OPEN WITHIN ITS OWN TIME, and say what was pressed when it did not (review of PR 871, the case that
+ * closed the page at 360px: it waited for the sheet until the 90 s of the whole case ran out, and what Playwright said
+ * was „Target page, context or browser has been closed", which names nothing). 15 s is far longer than the sheet takes to
+ * arrive on the slowest runner measured and far shorter than the case, so the wait that never comes fails on this
+ * sentence and not on the clock of the case.
+ */
+const OPENS_WITHIN = 15_000
+
+async function opened(page: Page, dialog: Locator, pressed: string, point: { x: number; y: number }): Promise<void> {
+  try {
+    await dialog.waitFor({ state: 'visible', timeout: OPENS_WITHIN })
+  } catch {
+    const now = await sceneAt(page, point).catch(() => 'the page is gone')
+
+    throw new Error(`the press opened no sheet within ${String(OPENS_WITHIN)} ms. At the press: ${pressed}. Afterwards: ${now}`)
+  }
+}
+
+/**
+ * WAITS FOR AN ELEMENT TO STAND STILL BEFORE A POINT IS TAKEN OFF IT (review of PR 871: the case that closed the page).
+ * The editor of an event lays out late - on a loaded runner the box of its description is drawn after the page has been
+ * read - so a point taken off the opener a moment too early is, by the time of the press, a point on the box above it,
+ * which a finger focuses and no sheet opens. Measured under ten workers at once: the press landed on an `input` at
+ * 449px of scroll, and the sentence below says so. Ten frames in a row with the same box and the same scroll; where they
+ * never come the case is not measured.
+ */
+const standsStill = (one: Locator): Promise<boolean> =>
+  one.evaluate(
+    (element) =>
+      new Promise<boolean>((resolve) => {
+        const started = performance.now()
+        let last = ''
+        let same = 0
+
+        const look = () => {
+          const box = element.getBoundingClientRect()
+          const now = `${String(box.left)},${String(box.top)},${String(box.width)},${String(box.height)},${String(scrollY)}`
+
+          same = now === last ? same + 1 : 0
+          last = now
+
+          if (same >= 10) {
+            resolve(true)
+          } else if (performance.now() - started > 5000) {
+            resolve(false)
+          } else {
+            requestAnimationFrame(look)
+          }
+        }
+
+        look()
+      }),
+  )
+
+async function standStill(one: Locator, what: string): Promise<void> {
+  if (!(await standsStill(one))) {
+    throw notMeasured(`${what} kept moving for five seconds`)
   }
 }
 
@@ -413,6 +488,8 @@ for (const sheet of SHEETS) {
             await page.evaluate((by) => window.scrollBy(0, by), middle(from).y - aim.y)
           }
 
+          await standStill(opener, 'the opener')
+
           const point = middle(await boxOf(opener))
 
           /* Where the scroll put the opener under something that stands fixed over the page (the head of the page on
@@ -422,8 +499,7 @@ for (const sheet of SHEETS) {
           }
 
           /* 1. TWO PRESSES ON THAT SPOT, the first opening the sheet. */
-          await pressAt(page, at, point)
-          await dialog.waitFor({ state: 'visible' })
+          await opened(page, dialog, await pressAt(page, at, point), point)
 
           const under = await sheetButtonAt(page, point)
 
@@ -445,8 +521,7 @@ for (const sheet of SHEETS) {
           /* 2. THE SAME TWO PRESSES, MORE THAN HALF A SECOND APART: the second is an answer. Asked of the one way
              out, whose answer is the same on every sheet and writes nothing: it puts the sheet away. */
           if (target === buttons[buttons.length - 1]) {
-            await pressAt(page, at, point)
-            await dialog.waitFor({ state: 'visible' })
+            await opened(page, dialog, await pressAt(page, at, point), point)
             await page.waitForTimeout(LATER)
             await pressAt(page, at, point)
 
@@ -466,6 +541,7 @@ for (const sheet of SHEETS) {
         }
 
         await opener.scrollIntoViewIfNeeded()
+        await standStill(opener, 'the opener')
 
         const from = await boxOf(opener)
         const height = await page.evaluate(() => innerHeight)
@@ -482,8 +558,7 @@ for (const sheet of SHEETS) {
         if (away !== undefined) {
           const pressed = performance.now()
 
-          await pressAt(page, at, middle(from))
-          await dialog.waitFor({ state: 'visible' })
+          await opened(page, dialog, await pressAt(page, at, middle(from)), middle(from))
           await pressAt(page, at, away)
 
           if (performance.now() - pressed >= 450) {
@@ -504,6 +579,7 @@ for (const sheet of SHEETS) {
           const heading = page.getByRole('heading', { level: 1 }).first()
 
           await heading.scrollIntoViewIfNeeded()
+          await standStill(heading, 'the heading')
 
           const words = await boxOf(heading)
           const wordsAt = middle(words)
@@ -519,7 +595,7 @@ for (const sheet of SHEETS) {
 
             const pressed = performance.now()
 
-            await dialog.waitFor({ state: 'visible' })
+            await opened(page, dialog, 'Enter on the opener', away)
             await pressAt(page, at, away)
 
             if (performance.now() - pressed >= 450) {

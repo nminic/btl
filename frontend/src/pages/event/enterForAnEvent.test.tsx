@@ -183,6 +183,13 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+/** The head of a column of the table of rows, by the word it starts with. */
+const headOf = (word: string): HTMLElement =>
+  must(
+    screen.getAllByRole('columnheader').find((one) => (one.textContent ?? '').startsWith(word)),
+    `the head of the column ${word}`,
+  )
+
 describe('the door of the moderator’s own screen', () => {
   it('opens to the right that checks results, and to nobody with another right', async () => {
     const server = serving()
@@ -422,6 +429,11 @@ describe('the event and the race the screen names first', () => {
         'aria-required',
         'true',
       )
+      /* THE HEAD OF THE COLUMN SAYS IT TOO, and it is the only place that does (the boxes' own labels no longer
+         carry „(neobavezno)", PDL 14.11.2026, review of PR 871): the climb and the fall, and not the length. */
+      expect(headOf('Uspon')).toHaveTextContent('(neobavezno)')
+      expect(headOf('Spust')).toHaveTextContent('(neobavezno)')
+      expect(headOf('Dužina')).not.toHaveTextContent('(neobavezno)')
 
       await user.type(must(screen.getAllByLabelText('Sati, 1. red').at(-1), 'the hours'), '1')
       await save(user)
@@ -457,6 +469,7 @@ describe('the event and the race the screen names first', () => {
       await user.type(must(screen.getAllByLabelText('Sati, 1. red').at(-1), 'the hours'), '1')
       await save(user)
 
+      expect(headOf('Uspon')).not.toHaveTextContent('(neobavezno)')
       expect(must(screen.getAllByLabelText(/^Uspon/).at(-1), 'the climb of the row')).toHaveAttribute(
         'aria-required',
         'true',

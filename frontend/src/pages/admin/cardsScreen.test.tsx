@@ -439,6 +439,33 @@ describe('the keys of the list of cards', () => {
     }
   }, SLOW)
 
+  it('O on the last card gives the focus to the card above it, and not to the first', async () => {
+    const server = aQueueOf([MIRA, VESNA, NEDA])
+
+    try {
+      const user = setupUser()
+
+      openProfiles()
+      await screen.findByRole('list', { name: /Čeka/ })
+
+      act(() => {
+        cardElement('Neda Nedić').focus()
+      })
+      thePictureArrivesWhole('Neda Nedić')
+      await user.keyboard('o')
+
+      await waitFor(() => {
+        expect(decisionsIn(server.asked).map((one) => one.path)).toEqual([decisionPath('22')])
+      })
+      await waitFor(() => {
+        expect(cardElement('Vesna Vesić')).toHaveFocus()
+      })
+      expect(cardElement('Mira Mirić')).not.toHaveFocus()
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
   it('leaves the focus where the moderator took it while the answer was out', async () => {
     let answer: (response: Response) => void = () => {}
     const server = serverThat((path) =>
@@ -702,6 +729,42 @@ describe('the keys of the list of cards', () => {
         'aria-expanded',
         'false',
       )
+    } finally {
+      server.stop()
+      width()
+      lines.stop()
+    }
+  }, SLOW)
+
+  /* ENTER ON A BUTTON OF THE CARD PRESSES THAT BUTTON (owner, P4: Enter on the card ITSELF; WCAG 2.1.1; review of PR
+     869): the key is heard by the card from every control in it, and the card answers only to a press aimed at itself, so
+     „Odbij” in the head opens its box of the reason, and the card neither shows its text nor folds. */
+  it.each([
+    ['a computer', true],
+    ['a telephone', false],
+  ])('Enter on „Odbij” in the head of a card opens the box of the reason, and does not show the text, on %s', async (_where, wide) => {
+    const lines = measuringTheLines()
+    const width = atTheWidth(wide)
+    const server = aQueueOf([MIRA, NEDA, VESNA])
+
+    try {
+      const user = setupUser()
+
+      openProfiles()
+      await screen.findByRole('list', { name: /Čeka/ })
+      await cardOf('Vesna Vesić').findByRole('button', { name: sr.verification.wholeText })
+
+      act(() => {
+        cardOf('Vesna Vesić').getByRole('button', { name: 'Odbij' }).focus()
+      })
+      await user.keyboard('{Enter}')
+
+      expect(within(cardElement('Vesna Vesić')).getByLabelText('Razlog odbijanja')).toBeVisible()
+      expect(cardOf('Vesna Vesić').getByRole('button', { name: sr.verification.wholeText })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      )
+      expect(decisionsIn(server.asked)).toEqual([])
     } finally {
       server.stop()
       width()
@@ -993,7 +1056,15 @@ describe('the correction of a team', () => {
       await user.type(name, 'o')
       await user.selectOptions(cardOf('Moravski maratonci' + 'o').getByLabelText(/^Država/), 'BA')
 
+      /* THE BOX OF THE DESCRIPTION IS A BOX TO TYPE IN TOO (`typedInto`, review of PR 869): „v” there is the letter of
+         „Odbij” and „i” the letter of „Ispravi”, and neither is pressed. */
+      const bio = cardOf('Moravski maratonci' + 'o').getByLabelText('Opis tima')
+
+      await user.type(bio, 'vi')
+
       expect(name).toHaveValue('Moravski maratoncio')
+      expect(bio).toHaveValue('Tim iz grada, Moravski maratonci.vi')
+      expect(screen.queryByLabelText('Razlog odbijanja')).toBeNull()
       expect(decisionsIn(server.asked)).toEqual([])
     } finally {
       server.stop()
