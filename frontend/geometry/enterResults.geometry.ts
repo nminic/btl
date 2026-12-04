@@ -13,8 +13,8 @@ import type { Answers, At } from './support/harness.ts'
  * jsdom lays nothing out, so `pages/event/enterForAnEvent.test.tsx` holds what a row says and does, and this holds
  * where it stands:
  *
- * 1. **Neither the page nor the box of the table scrolls sideways** (PDL P24), at 360, 768, 1000 and 1280 and at
- *    360 and 1280 with the text at 200%, with four rows, on a race of a length and on a free one (six figures).
+ * 1. **Neither the page nor the box of the table scrolls sideways** (PDL P24), at 360, 768, 900, 1000 and 1280, at
+ *    360 with the text at 125%, 150% and 200%, and at 768 and 1280 at 200%, with four rows, on a race of a length and on a free one (six figures).
  * 2. **The shape each width draws**: from 62.5em one row a member, the member, his figures and the cross on one
  *    line; below it the member on a line of his own and the figures and the cross on the line under him, the cross
  *    beside the figures (O3: „radnje ostaju vidljive u redu").
@@ -83,6 +83,8 @@ function theRace(): number {
 const WIDTHS: At[] = [
   { width: 360, text: 100 },
   { width: 768, text: 100 },
+  /* Between the two queries: the block in three lines and the rows still in the shape of a telephone. */
+  { width: 900, text: 100 },
   { width: 1000, text: 100 },
   { width: 1280, text: 100 },
   { width: 360, text: 125 },
