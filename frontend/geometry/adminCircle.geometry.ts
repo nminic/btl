@@ -349,7 +349,9 @@ for (const at of WIDTHS) {
       await toggle.click()
     }
 
-    const button = page.locator(card).getByRole('button', { name: 'Odobri', exact: true })
+    /* The buttons stand in the head of the card since the approved draft 07 (28.11.2026), above the part the
+       picture is in, so they are found in the card's item and not in that part. */
+    const button = page.locator('li', { has: page.locator(card) }).getByRole('button', { name: 'Odobri', exact: true })
 
     await button.evaluate((one) => {
       Reflect.set(window, 'pressesOfTheCase', 0)
@@ -404,7 +406,7 @@ for (const at of WIDTHS) {
         await toggle.click()
       }
 
-      const button = page.locator(card).getByRole('button', { name: 'Odobri', exact: true })
+      const button = page.locator('li', { has: page.locator(card) }).getByRole('button', { name: 'Odobri', exact: true })
 
       await button.evaluate((one) => {
         Reflect.set(window, 'tapsOfTheCase', 0)
@@ -460,7 +462,7 @@ for (const at of WIDTHS) {
     expect(seen.innerHeight - seen.picture.height, 'the picture leaves no page to scroll on').toBeGreaterThan(0.3 * seen.innerHeight)
 
     for (const name of ['Odobri', 'Odbij']) {
-      const button = page.locator(card).getByRole('button', { name, exact: true })
+      const button = page.locator('li', { has: page.locator(card) }).getByRole('button', { name, exact: true })
 
       await button.scrollIntoViewIfNeeded()
 

@@ -992,9 +992,11 @@ describe('a decision on a queue served by the pending screen', () => {
           must(waiting.getAllByRole('listitem')[1], 'the second card, which is ver-kom-2'),
         )
 
-        /* B is the one he reads, and A is the one he sends back. */
+        /* B is the one he reads, and A is the one he sends back. „Obriši" stands in the head of A since the
+           approved draft 07, and opens A, where its box is drawn; so he opens B again before the answer comes. */
         await user.click(toggleOf('ver-kom-4'))
         await user.click(second.getByRole('button', { name: /^Obriši: / }))
+        await user.click(toggleOf('ver-kom-4'))
         await user.click(screen.getByRole('button', { name: 'Obriši komentar' }))
         await screen.findByRole('alert')
 
@@ -1002,9 +1004,12 @@ describe('a decision on a queue served by the pending screen', () => {
 
         expect(lineOverTheCards()).toHaveTextContent(sentence)
 
+        await user.click(second.getByRole('button', { name: /^Obriši: / }))
+        await user.click(toggleOf('ver-kom-4'))
+
+        /* Watched from here: opening A and B again moved the line as well, and what is measured is the press. */
         const line = watchTheLine()
 
-        await user.click(second.getByRole('button', { name: /^Obriši: / }))
         await user.click(screen.getByRole('button', { name: 'Obriši komentar' }))
         await waitFor(() => {
           expect(line.seen.at(-1)).toBe(sentence)

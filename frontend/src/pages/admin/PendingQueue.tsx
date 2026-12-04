@@ -1,4 +1,11 @@
-import { useRef, useState } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+} from 'react'
 import { tim } from '../../forms/definitions'
 import { limitOf } from '../../forms/records'
 import { useToday } from '../../clock/useClock'
@@ -12,6 +19,8 @@ import type { EventRating } from '../../data/types'
 import { formatNumber, formatShortDate } from '../../i18n/format'
 import { overall, rated } from '../event/overall'
 import countries from '../../data/countries.json'
+import { countryName } from '../../data/countryName'
+import { Prompt } from '../../components/Prompt'
 import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
 import { askTheServer, type Answer } from '../account/askTheServer'
@@ -40,6 +49,7 @@ import {
   type Outcomes,
 } from './cardPicture'
 import type { PendingItem, Team } from '../../data/types'
+import type { Edits } from '../../session/context'
 import { MEMBERS, recordsOf, TEAMS } from './entityForms'
 import {
   addressesAgainst,
@@ -89,6 +99,151 @@ import { ActionButton } from '../../components/ActionButton'
  * comparison down a column of thirty; here it is reading one thing at a time, and
  * a biography of three and a half thousand characters has no column it fits in.
  */
+
+/**
+ * THE KEYS OF THE LIST OF CARDS (owner, 28.11.2026, O11: „strelice, Enter, O odobri, V odbij, I ispravi, S slika ...
+ * ? spisak prečica; rade samo dok je fokus u spisku"), the letters of the queue of results (`ReviewQueue.tsx`) and
+ * the same in both languages. X is gone with the choice of cards (O13).
+ */
+const KEY = {
+  approve: 'O',
+  refuse: 'V',
+  amend: 'I',
+  picture: 'S',
+  up: '↑',
+  down: '↓',
+  upToo: 'K',
+  downToo: 'J',
+  enter: 'Enter',
+  list: '?',
+} as const
+
+/** The letters that press a control of the card in focus, each the control that carries it as `data-key`. */
+const KEYED = new Set([KEY.approve, KEY.refuse, KEY.amend].map((one) => one.toLowerCase()))
+
+/** Everything in a card that takes the focus of its own accord, or was given it. */
+const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]'
+
+/** Where a control of a card keeps the `tabindex` it had before the list took it out of the order of Tab. */
+const TAB_WAS = 'data-tab-was'
+
+/** What a card reads where no correction is open on it: nothing, so the team is the member's. */
+const NO_CORRECTION: Edits = {}
+
+/** The five things a team is made of that a correction writes (`TeamFields`). */
+const TEAM_FIELDS = ['name', 'city', 'country', 'bio', 'link'] as const
+
+/** The width from which every card is open and the strip of icons stands beside the page (`Verification.css`,
+ *  `SectionNav.css`), in em as their own queries are. */
+const WIDE = '(min-width: 51.25em)'
+
+function subscribeToTheWidth(changed: () => void): () => void {
+  const query = window.matchMedia(WIDE)
+
+  query.addEventListener('change', changed)
+
+  return () => {
+    query.removeEventListener('change', changed)
+  }
+}
+
+/** Whether the cards stand at the width of a computer (`AdminMembers.tsx`, `useWideBar`, is the shape). */
+function useWide(): boolean {
+  return useSyncExternalStore(subscribeToTheWidth, () => window.matchMedia(WIDE).matches)
+}
+
+/**
+ * WHETHER A CARD FOLDS ON A TELEPHONE: every card but one that carries a picture (owner, P1, „Kartice verifikacije,
+ * pitanja P1 do P5": on a telephone the card of a picture does not fold and the picture is always seen, as the proof
+ * beside a result is). A folded picture still loads, so a folded card of one would let „Odobri" in its head approve
+ * a picture nobody looked at, against „Moderator mora da vidi sliku koju odobrava" (owner, 27.09.2026).
+ */
+function foldsAway(one: PendingItem): boolean {
+  return one.photoId === null
+}
+
+/** Whether a key was pressed in something that is typed into, where a letter is a letter and an arrow moves what
+ *  the field holds (the sliders over a picture among them). */
+function typedInto(at: EventTarget): boolean {
+  return at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement || at instanceof HTMLSelectElement
+}
+
+/** The pieces of the line under a card's name that there are, with the dot between them (approved draft 07). */
+function inOneLine(parts: string[]): string {
+  return parts.filter((one) => one !== '').join(' · ')
+}
+
+/** The town and the country of a team, as the line beside its name says them (approved draft 07c). */
+function placeOf(team: Proposed): string {
+  return [team.city, team.country === '' ? '' : countryName(team.country)].filter((one) => one !== '').join(', ')
+}
+
+/**
+ * THE TEXT A MODERATOR READS, ITS FIRST FOUR LINES AND „PRIKAŽI CEO TEKST" WHERE THERE IS MORE (owner, 28.11.2026,
+ * O4: „profil i komentari pokazuju prva četiri reda teksta i „Prikaži ceo tekst”").
+ *
+ * <p><b>Whether there is more is measured, not guessed.</b> Four lines are four lines at the width the card has,
+ * so a comment that fits at 1280 is cut at 360; the box clamped to four lines is asked whether what it holds is
+ * taller than itself, and again whenever its size changes (a telephone turned, the card opened, the letters made
+ * larger). Where nothing is cut nothing is offered, so a press never shows what is already there. jsdom lays nothing
+ * out, so the cases give the box its two heights.
+ *
+ * <p><b>A card whose end has not been opened is not an unseen card</b> (owner, 28.11.2026, „Dva pitanja": „ne
+ * računa se kao neviđena"), so nothing here reports to „Odobri sve".
+ *
+ * <p>The button carries `data-more`, so Enter on the card at the width of a computer is this press and no second
+ * door (owner, P4, „Kartice verifikacije, pitanja P1 do P5").
+ */
+function CutText({ id, text }: { id: string; text: string }) {
+  const { t } = useI18n()
+  const box = useRef<HTMLParagraphElement>(null)
+  const [longer, setLonger] = useState(false)
+  const [whole, setWhole] = useState(false)
+
+  useLayoutEffect(() => {
+    const at = box.current
+
+    if (whole || at === null || typeof ResizeObserver === 'undefined') {
+      return
+    }
+
+    const measure = (): void => {
+      setLonger(at.scrollHeight > at.clientHeight)
+    }
+
+    measure()
+
+    const watching = new ResizeObserver(measure)
+
+    watching.observe(at)
+
+    return () => {
+      watching.disconnect()
+    }
+  }, [whole, text])
+
+  return (
+    <>
+      <p id={id} ref={box} className={whole ? 'pending__body' : 'pending__body pending__body--cut'}>
+        {text}
+      </p>
+      {longer && (
+        <button
+          type="button"
+          className="pending__more"
+          data-more=""
+          aria-controls={id}
+          aria-expanded={whole}
+          onClick={() => {
+            setWhole(!whole)
+          }}
+        >
+          {t(whole ? 'verification.foldText' : 'verification.wholeText')}
+        </button>
+      )}
+    </>
+  )
+}
 
 /** Where a moved circle is kept: the card, its picture and the circle the queue served over it. */
 function circleKeyOf(one: PendingItem): string {
@@ -374,12 +529,11 @@ function WaitingPicture({
     return null
   }
 
+  /* THE SENTENCE THAT STANDS FOR A PICTURE WHICH CANNOT BE LOADED IS IN THE HEAD OF THE CARD, not here (owner, P5,
+     „Kartice verifikacije, pitanja P1 do P5": the sentence of today, moved to the head), beside the „Odobri" it
+     explains, so it is the same fact read in one place. */
   if (broken) {
-    return (
-      <p className="pending__unavailable" id={`${item.id}-picture-unavailable`}>
-        {t('verification.pictureUnavailable')}
-      </p>
-    )
+    return null
   }
 
   const picture = photoPath(item.id, photoId)
@@ -524,7 +678,7 @@ function TeamFields({ item }: { item: PendingItem }) {
 
 export function PendingQueue({ queue }: { queue: Queue }) {
   const { locale, t } = useI18n()
-  const { decisions, edits, notify, settle } = useSession()
+  const { decisions, edit, edits, notify, settle } = useSession()
   const overlay = useOverlay()
   /* The message carries the day the portal is being read as, so a walk through
      a simulated October is dated in October and not in the day it was walked. */
@@ -549,6 +703,75 @@ export function PendingQueue({ queue }: { queue: Queue }) {
    * and the focus goes to the same place.
    */
   const [closed, setClosed] = useState<string | null>(null)
+  /**
+   * THE TEAMS WHOSE CORRECTION IS OPEN (approved draft 07c: the fields „tek na „Ispravi”"), each on its own card, so
+   * that opening one never takes away what was typed in another.
+   *
+   * <p><b>A correction counts only while it is open</b> (`teamOn`). It is put away by „Odustani", by „Ispravi"
+   * pressed again and by „Odbij" on the same card (`putTheCorrectionAway`), it leaves with the card on „Odobri sa
+   * ispravkom", and it is never open on a screen drawn afresh. So „Odobri" in the head of a card, which is drawn
+   * only while no correction is open on it, and „Odobri sve", which skips every card here, never send a
+   * correction (plan of administration, remark of 28.11.2026: „Dva dugmeta za odobravanje iste
+   * kartice, od kojih jedno ne šalje ispravku, su zamka"). Derived from that remark and the draft, not said by the
+   * owner in these words.
+   */
+  const [correcting, setCorrecting] = useState<ReadonlySet<string>>(new Set())
+  /**
+   * THE TEAM A CARD STANDS FOR: as the member sent it, and with what is typed into the correction only while that
+   * correction is open (review of PR 869, V1). The one place the corrections are read for a card, by its heading,
+   * its town and its line, by the reason it cannot be approved and by the approval itself.
+   *
+   * <p><b>Why the correction and not the edits alone.</b> What is typed is kept by the session (`edits`), which
+   * outlives this screen, and which correction is open is this screen's (`correcting`). Read off the edits alone, a
+   * correction left open while the moderator went to another screen came back on a card drawn closed: its heading
+   * said the corrected name with no word that it was one, and „Odobri" and „Odobri sve" sent words the card did not
+   * show. Asked of both, what is not on the screen is not sent.
+   */
+  const teamOn = (one: PendingItem): Proposed => teamFrom(one, correcting.has(one.id) ? edits : NO_CORRECTION)
+  /** The fields of a card written back to what the member sent, through the one door the fields write through. */
+  const writeTheProposalBack = (one: PendingItem): void => {
+    const said = proposed(one)
+
+    for (const field of TEAM_FIELDS) {
+      edit(editsKeyOf(one), field, String(said[field]))
+    }
+  }
+  /** The correction opened on a card, from the words the member sent and never from what an earlier visit typed. */
+  const openTheCorrection = (one: PendingItem): void => {
+    writeTheProposalBack(one)
+    setCorrecting((now) => new Set(now).add(one.id))
+  }
+  /** The card the focus was last in, which is the one Tab stops at. */
+  const [current, setCurrent] = useState<string | null>(null)
+  /** Whether the box that lists the keys is open. */
+  const [keysShown, setKeysShown] = useState(false)
+  /** The card to give the focus to once it is drawn: the next one, after a decision took this one away. */
+  const [focusCard, setFocusCard] = useState<string | null>(null)
+  /** Every card drawn, by its item, so the arrows and a decision can give one the focus. */
+  const cardElements = useRef(new Map<string, HTMLLIElement>())
+  /** The items of the list in the order they are drawn, as the last render drew them. */
+  const listed = useRef<string[]>([])
+  /** The item of the card Tab stops at, as the last render chose it. */
+  const tabStop = useRef<string | null>(null)
+  /** Each team's „Ispravi", so „Odustani" can give it the focus back. */
+  const correctors = useRef(new Map<string, HTMLButtonElement>())
+  const wide = useWide()
+
+  const cardFor = (id: string) => (card: HTMLLIElement | null): void => {
+    if (card === null) {
+      cardElements.current.delete(id)
+    } else {
+      cardElements.current.set(id, card)
+    }
+  }
+
+  const correctorFor = (id: string) => (button: HTMLButtonElement | null): void => {
+    if (button === null) {
+      correctors.current.delete(id)
+    } else {
+      correctors.current.set(id, button)
+    }
+  }
   /** How many the last sweep settled, and null until there has been one. */
   const [swept, setSwept] = useState<number | null>(null)
   /**
@@ -956,7 +1179,7 @@ export function PendingQueue({ queue }: { queue: Queue }) {
 
         /* A TEAM'S LOGO MAKES NO TEAM (V112): it is a picture, decided as a portrait is, and held only to the rule
            of who sent it (`logoRefusal`). */
-        const made = queue.id === 'teams' && !isTeamLogo(one) ? teamFrom(one, edits) : null
+        const made = queue.id === 'teams' && !isTeamLogo(one) ? teamOn(one) : null
 
         if (
           made !== null &&
@@ -1221,6 +1444,8 @@ export function PendingQueue({ queue }: { queue: Queue }) {
 
     /* AND THE DECISION IS THE SERVER'S FOR EVERY ROW, since there is no card made up in this visit any
        more (see `approveAll`). */
+    /* The card after this one, read while it is still in the list (`nextAfter`). */
+    const after = nextAfter(one)
     const answer = await askTheServer(decisionPath(one.id), refusalOf(one, reason))
 
     if (answer.got !== 'done') {
@@ -1288,6 +1513,7 @@ export function PendingQueue({ queue }: { queue: Queue }) {
     }
 
     putTheBoxAway(one)
+    setFocusCard(after)
   }
 
   /**
@@ -1331,11 +1557,66 @@ export function PendingQueue({ queue }: { queue: Queue }) {
     }
   }
 
-  /** What the text on the card is called: the comment, the reason given, the
-   *  biography, or the file name of a picture. Off the sort of thing rather than
-   *  off the queue where one queue holds two sorts (queues.ts, `outcomeFor`). */
-  const bodyLabelFor = (one: PendingItem) =>
-    t(queue.id === 'profiles' ? `verification.body.${one.kind}` : `verification.body.${queue.id}`)
+  /**
+   * THE CARD WHOSE DECISION JUST LEFT, AND THE FOCUS GOES TO THE NEXT ONE (plan of administration 14.4, approved
+   * with the drafts on 28.11.2026), as on the queue of results (`ReviewQueue.tsx`): read before the request goes,
+   * while the card is still in the list, and given only where the focus went with the card - which is the page's
+   * body once the element that held it has left (the review of PR 858, V1: a reason typed for one card while the
+   * answer for another was out must not be taken away from under the moderator).
+   */
+  /** Who sent a card, by name: a row may be about nobody in the record at all (V9), and then it says so. */
+  const senderOf = (one: PendingItem): string => (one.who === '' ? t('verification.sentByAnonymous') : one.who)
+
+  const nextAfter = (one: PendingItem): string | null => {
+    const at = listed.current.indexOf(one.id)
+
+    return listed.current[at + 1] ?? listed.current[at - 1] ?? null
+  }
+
+  useEffect(() => {
+    if (focusCard !== null) {
+      if (document.activeElement === document.body) {
+        cardElements.current.get(focusCard)?.focus()
+      }
+
+      setFocusCard(null)
+    }
+  }, [focusCard])
+
+  /* EVERY CONTROL OF EVERY CARD BUT ONE OUT OF THE ORDER OF TAB, as `ReviewQueue.tsx` does it for its rows (plan of
+     administration 14.4: the list is one stop for Tab, and the arrows walk it). Unlike a row of results, a card
+     holds controls that carry a `tabindex` of their own (the circle over a picture), so what each had is kept on it
+     and given back rather than taken away. */
+  useLayoutEffect(() => {
+    for (const [id, card] of cardElements.current) {
+      for (const one of card.querySelectorAll<HTMLElement>(FOCUSABLE)) {
+        if (!one.hasAttribute(TAB_WAS)) {
+          one.setAttribute(TAB_WAS, one.getAttribute('tabindex') ?? '')
+        }
+
+        const was = one.getAttribute(TAB_WAS)
+
+        if (id !== tabStop.current) {
+          one.setAttribute('tabindex', '-1')
+        } else if (was === '') {
+          one.removeAttribute('tabindex')
+        } else {
+          one.setAttribute('tabindex', String(was))
+        }
+      }
+    }
+  })
+
+  /**
+   * THE CORRECTION OF A TEAM PUT AWAY (approved draft 07c: „Odustani"). What was typed in it stops counting the
+   * moment it is closed (`teamOn`), so the „Odobri" in the head that comes back sends the proposal as it arrived and
+   * never a correction the moderator gave up (plan of administration, remark of 28.11.2026: „Dva dugmeta za
+   * odobravanje iste kartice, od kojih jedno ne šalje ispravku, su zamka"); the next one opened starts from the
+   * member's words (`openTheCorrection`).
+   */
+  const putTheCorrectionAway = (one: PendingItem): void => {
+    setCorrecting((now) => new Set([...now].filter((each) => each !== one.id)))
+  }
 
   return (
     <div className="member">
@@ -1350,8 +1631,8 @@ export function PendingQueue({ queue }: { queue: Queue }) {
       <h1 className="visually-hidden">{t(queue.labelKey)}</h1>
 
       <Resource state={state}>
-        {([items, listed]) => {
-          const teams = recordsOf(TEAMS, listed, overlay)
+        {([items, listedTeams]) => {
+          const teams = recordsOf(TEAMS, listedTeams, overlay)
           /* The addresses once for the screen rather than once per card, and the
              reason for one card off them. */
           const addresses = addressesIn(teams)
@@ -1367,7 +1648,7 @@ export function PendingQueue({ queue }: { queue: Queue }) {
               ? logoRefusal(one, teams, allMembers)
               : queue.id === 'teams'
               ? refusal(
-                  teamFrom(one, edits),
+                  teamOn(one),
                   addressesAgainst(one, teams, addresses),
                   one,
                   organisers(allMembers, teams),
@@ -1376,12 +1657,18 @@ export function PendingQueue({ queue }: { queue: Queue }) {
                 )
               : null
           const waiting = waitingIn(items, decisions, queue.id)
+          /* THE ONE CARD THE TAB KEY STOPS AT: the card last in focus while it is still in the list, and the first
+             card otherwise (`ReviewQueue.tsx`, the same words). */
+          const stop = waiting.some((one) => one.id === current) ? current : (waiting[0]?.id ?? null)
+
+          tabStop.current = stop
+          listed.current = waiting.map((one) => one.id)
 
           /** What a card is called on the screen: the team's name as it will be if the card is taken,
            *  the subject for every other queue. One home for the heading of a card and for the sentence
            *  that names a card elsewhere (`refusedElsewhere`). */
           const headingOf = (one: PendingItem) =>
-            queue.id === 'teams' ? teamFrom(one, edits).name : one.subject
+            queue.id === 'teams' ? teamOn(one).name : one.subject
 
           /** THE CARD THE ROUTE REFUSED WHILE THE MODERATOR READS ANOTHER ONE (owner, 20.10.2026, PDL „Red za
            *  proveru: kad server odbije odgovor na kartici A dok moderator čita karticu B"; PENDING 28270):
@@ -1393,6 +1680,103 @@ export function PendingQueue({ queue }: { queue: Queue }) {
               ? undefined
               : waiting.find((one) => one.id === said.id)
 
+          /**
+           * ONE PRESS OF A CARD'S OWN „ODOBRI", from the head or from the correction of a team.
+           *
+           * <p>Approving a proposed team without the members would risk a second team for somebody who already
+           * has one, so until they are here there is nothing safe to decide (`whyNoDecision`). Held back while a
+           * walk is already out (`outstanding`), the sweep's own or another card's. And asked of
+           * `pictureOutcomesRef`, the ref and not the render, whether the picture can be seen at the press (PDL.md
+           * „29.", owner 27.09.2026, and 11.10.2026): `approveAll` reports what it settled through `sayIt`
+           * unconditionally, so a walk started here over a card it will skip would clear another card's refusal.
+           * NOT asked here: `why` (a team it cannot decide), which the walk already skips (`refusal`).
+           */
+          const approveOne = (one: PendingItem): void => {
+            if (
+              !decisionUnknown &&
+              !outstanding.current &&
+              mayApprove(cardPictureOf(one, pictureOutcomesRef.current))
+            ) {
+              const after = nextAfter(one)
+
+              void approveAll([one], teams).then((done) => {
+                if (done > 0) {
+                  setFocusCard(after)
+                }
+              })
+            }
+          }
+
+          /**
+           * ONE KEY PRESSED WHILE THE FOCUS IS IN A CARD OF THE LIST (owner, 28.11.2026, O11: „rade samo dok je fokus
+           * u spisku"), and so heard on the card and nowhere else - and not from a field IN the card either: the
+           * correction of a team and the box of a reason are typed into inside the card, and a letter typed there is
+           * a letter, never a decision (WCAG 2.2 SC 2.1.4). A slider is a field too, so the arrows over the circle
+           * move the circle and not the focus.
+           *
+           * <p>The arrows (and J and K) move to the card above and below, „?" opens the list of keys, O, V and I press
+           * the card's OWN control that says the letter in its box, so a key is never a second door with rules of
+           * its own. S puts the focus on the circle over the picture, whose arrows move it (owner, P3, „Kartice
+           * verifikacije, pitanja P1 do P5"). Enter on the card itself (owner, P4): at the width of a computer it
+           * shows or hides the whole text where the text is cut, by pressing the card's own „Prikaži ceo tekst",
+           * and on a telephone it opens or folds the card. Nothing for deleting a comment, which cannot be undone
+           * (approved draft 07b).
+           */
+          const onCardKey = (pressed: KeyboardEvent<HTMLLIElement>, one: PendingItem): void => {
+            if (pressed.altKey || pressed.ctrlKey || pressed.metaKey || typedInto(pressed.target)) {
+              return
+            }
+
+            const key = pressed.key.toLowerCase()
+            const step = key === 'arrowdown' || key === 'j' ? 1 : key === 'arrowup' || key === 'k' ? -1 : 0
+
+            if (step !== 0) {
+              pressed.preventDefault()
+              cardElements.current.get(listed.current[listed.current.indexOf(one.id) + step] ?? '')?.focus()
+
+              return
+            }
+
+            if (key === 'enter' && pressed.target === pressed.currentTarget) {
+              pressed.preventDefault()
+
+              if (wide) {
+                pressed.currentTarget.querySelector<HTMLElement>('[data-more]')?.click()
+              } else if (foldsAway(one)) {
+                setUnfolded(shown === one.id ? null : { card: one.id, by: 'moderator' })
+              }
+
+              return
+            }
+
+            if (key === '?') {
+              pressed.preventDefault()
+              setKeysShown(true)
+
+              return
+            }
+
+            if (key === KEY.picture.toLowerCase()) {
+              const circle = pressed.currentTarget.querySelector<HTMLElement>('.crop__choosing input')
+
+              if (circle !== null) {
+                pressed.preventDefault()
+                circle.focus()
+              }
+
+              return
+            }
+
+            const control = KEYED.has(key)
+              ? pressed.currentTarget.querySelector<HTMLElement>(`[data-key="${key}"]`)
+              : null
+
+            if (control !== null) {
+              pressed.preventDefault()
+              control.click()
+            }
+          }
+
           return (
             <>
               <div className="pending__bar">
@@ -1400,46 +1784,25 @@ export function PendingQueue({ queue }: { queue: Queue }) {
                   {t('review.waiting')} <span className="profile__count">{waiting.length}</span>
                 </h2>
 
-                {/* One decision for the whole queue (owner, 01.08.2026). It asks
-                    first, because there is nothing to undo: approving is what
-                    puts a thing on the portal, and a queue of forty approved by
-                    a misplaced click is forty things to find again by hand.
+                {/* One decision for the whole queue (owner, 01.08.2026), and the only one: no choice of cards
+                    beside it (owner, 28.11.2026, O13: „ne treba da postoji opcija Odobri izabrane ... A odobri sve
+                    treba da postoji"). It asks first, because there is nothing to undo.
 
-                    On the queue of teams it asks how many are waiting and
-                    promises no number, because a proposal the sweep cannot take
-                    is left standing: promising two and settling one is the same
-                    lie in the question that the line under the button was
-                    written to avoid. On the other four nothing is left standing
-                    while every card is one the sweep may take, so there the
-                    question says the number, and a hedge on all four would be a
-                    hedge that means nothing.
+                    It SKIPS A CARD WHOSE CONTENT HAS NOT BEEN SEEN (O13: „preskače red čiji sadržaj nije viđen"),
+                    and says so in its box (approved draft 07: „Preskače kartice čiji sadržaj nije viđen"): a picture
+                    that has not arrived or failed (the walk, `sweepable`) and a team whose correction is open, whose
+                    only approval is „Odobri sa ispravkom" (approved draft 07c). A biography whose end is not opened
+                    is NOT one of them (owner, 28.11.2026, „Dva pitanja": „ne računa se kao neviđena").
 
-                    EXCEPT WHERE A CARD HAS A PICTURE THAT HAS NOT ARRIVED OR HAS
-                    FAILED: the sweep leaves that card standing as well (the walk,
-                    `sweepable`), so a question promising all of them is the same
-                    lie. PDL, 16.10.2026 (owner, between the outcomes he was
-                    offered, against the recommendation): the question before
-                    „Odobri sve" on the queue of profiles „nema broj kad ijedna
-                    kartica ima sliku koja nije stigla: tada glasi „Odobriti sve što
-                    se može odobriti?" (rečenica već postoji za timove)". So it
-                    reads the sentence the queue of teams already has, and no new
-                    word is added. Asked of the ref, at the press, as the walk is,
-                    so the question and the walk cannot disagree about which cards
-                    are in. */}
+                    On the queue of teams it asks how many are waiting and promises no number, because a proposal
+                    the sweep cannot take is left standing; and so where a card has a picture that has not arrived
+                    or has failed (PDL, 16.10.2026). Asked of the ref, at the press, as the walk is. */}
                 {waiting.length > 0 && (
                   <button
                     type="button"
                     className="button button--secondary"
-                    /* Held back for the same reason one card is: the sweep is
-                       the same decision taken forty times, and taken without the
-                       members it is forty guesses at whether each one already
-                       has a team. And held back while a walk is already out
-                       (`outstanding`, `deciding` above), the same as a single
-                       card's own button just below: two presses on this one
-                       button before the first has answered is the shape that
-                       was measured, and a press on this one while a single
-                       card's walk is still out is the same race the other way
-                       round. */
+                    title={t('verification.approveAllSkips')}
+                    /* Held back while the members are not known, and while a walk is already out. */
                     aria-disabled={decisionUnknown || deciding}
                     aria-describedby={decisionUnknown ? `${waitingId}-blocked` : undefined}
                     onClick={() => {
@@ -1459,29 +1822,23 @@ export function PendingQueue({ queue }: { queue: Queue }) {
                         return
                       }
 
-                      /* What it settled, not what it was asked to settle. A
-                         proposal whose name is already in the league is left
-                         standing, and so is one the route refused, so the count
-                         has to be the ones that went through or the line under
-                         the button would say a number the queue disagrees with. */
-                      void sweep(waiting, teams)
+                      /* What it settled, not what it was asked to settle, and never the team whose correction
+                         is open (above). */
+                      void sweep(
+                        waiting.filter((one) => !correcting.has(one.id)),
+                        teams,
+                      )
 
-                      /* And whatever card had its reason open goes with them:
-                         the sweep may settle the very card that box belongs to,
-                         and a box open over a card that is no longer there is a
-                         reason waiting to be written about nothing. */
+                      /* And whatever card had its reason open goes with them: the sweep may settle the very
+                         card that box belongs to. */
                       setOpen(null)
-
-
                     }}
                   >
                     {t('verification.approveAll')}
                   </button>
                 )}
 
-                {/* Said once for the whole queue rather than on every card: the
-                    same sentence under forty cards is the noise a screen reader
-                    reads forty times. */}
+                {/* Said once for the whole queue rather than on every card. */}
                 {whyNoDecision !== null && (
                   <p className="pending__blocked" id={`${waitingId}-blocked`}>
                     {whyNoDecision}
@@ -1492,18 +1849,8 @@ export function PendingQueue({ queue }: { queue: Queue }) {
               </div>
 
               {/* THE REFUSAL ON A CARD THE MODERATOR IS NOT LOOKING AT, named over the cards (owner, 20.10.2026,
-                  PDL „Red za proveru: kad server odbije odgovor na kartici A dok moderator čita karticu B":
-                  „B ostaje otvorena, a iznad kartica stoji jedan red koji imenuje odbijanje na A i najavljuje
-                  se čitaču ekrana"). The sentence the route gave is drawn in A (`WhatTheServerSaid`), and
-                  below 51.25em A is folded (`display: none`), so on a telephone it was neither seen nor
-                  announced until A was opened. This line says only THAT A was refused and where to look, in
-                  the words the owner approved, and never repeats the reason: that is A's own.
-
-                  Standing in the document with nothing in it when there is nothing to say, the way `Refused`
-                  does and for its reason: a live region that arrives with its words is one nobody is told
-                  about (WCAG 2.2 SC 4.1.3). It goes when A is opened (`shown`), when A is answered and leaves
-                  (`waiting`), when the next press starts (`putTheLineAway`, so that a card refused again is
-                  said again), or when the next answer replaces the sentence (`said`). */}
+                  PDL „Red za proveru: kad server odbije odgovor na kartici A dok moderator čita karticu B"),
+                  standing in the document with nothing in it when there is nothing to say (WCAG 2.2 SC 4.1.3). */}
               <p className="pending__elsewhere" role="status">
                 {refusedElsewhere === undefined
                   ? ''
@@ -1511,13 +1858,7 @@ export function PendingQueue({ queue }: { queue: Queue }) {
               </p>
 
               {/* A SENTENCE ABOUT A CARD THE LIST NO LONGER HOLDS, said over the list where the card
-                  stood. It is what a refusal that read the list again leaves when the card it was
-                  about was decided by somebody else (`readTheQueueAgain`): the card goes with the
-                  list it was in, and without this the moderator would watch it go with no word about
-                  why - the shape `ReviewQueue.tsx` gives the same case (`saidOfNoRow`). Nothing here
-                  keeps it from following the moderator to another queue, because nothing has to: this
-                  screen is mounted afresh for each queue (measured, and held by a case in
-                  `decidingOnThePictureHeSaw.test.tsx`), so what it was saying is gone with it. */}
+                  stood (`readTheQueueAgain`; `ReviewQueue.tsx` has the same, `saidOfNoRow`). */}
               {said !== null && !waiting.some((one) => one.id === said.id) && (
                 <WhatTheServerSaid answer={said.answer} />
               )}
@@ -1525,448 +1866,443 @@ export function PendingQueue({ queue }: { queue: Queue }) {
               {waiting.length === 0 ? (
                 <p className="profile__empty">{t('verification.empty')}</p>
               ) : (
-                /* Named after the heading above it. The screen now carries the
-                   navigation of the whole section as well (SectionNav), so a
-                   list with no name is one of two lists on the screen and
-                   neither says which. */
-                <ul className="submissions" aria-labelledby={waitingId}>
-                  {waiting.map((one) => {
-                    /* Worked out once for the card, rather than by the button,
-                       by what the button points at, and by the line itself. */
-                    const why = refusedFor(one)
-                    /* The team this card is about, where it is about one, so the two
-                       places that ask do not ask twice. */
-                    const about = teamOf(one)
-                    /* Read off the state `WaitingPicture` reports into rather than
-                       kept a second time here - see `pictureOutcomes` above and
-                       `WaitingPicture`'s own doc for why there is exactly one copy
-                       of this fact. What it says is one of four (`./cardPicture.ts`):
-                       no picture, one on its way, one that arrived, one that did not. */
-                    const picture = cardPictureOf(one, pictureOutcomes)
+                <>
+                  {/* Named after the heading above it, so the list is told apart from the navigation. */}
+                  <ul className="submissions" aria-labelledby={waitingId}>
+                    {waiting.map((one) => {
+                      /* Worked out once for the card. */
+                      const why = refusedFor(one)
+                      const about = teamOf(one)
+                      /* One of four (`./cardPicture.ts`): no picture, one on its way, one that arrived, one
+                         that did not; read off the state `WaitingPicture` reports into. */
+                      const picture = cardPictureOf(one, pictureOutcomes)
+                      const folds = foldsAway(one)
+                      const opened = !folds || shown === one.id
+                      const asTeam = queue.id === 'teams' && !isTeamLogo(one) ? teamOn(one) : null
+                      const isCorrecting = asTeam !== null && correcting.has(one.id)
+                      const boxOpen = open === one.id
+                      /* Approving cannot act, and why, said in one place for both doors that approve. */
+                      const approvalHeld =
+                        why !== null || decisionUnknown || deciding || !mayApprove(picture)
+                      const approvalSaidBy =
+                        why !== null
+                          ? `${one.id}-blocked`
+                          : decisionUnknown
+                            ? `${waitingId}-blocked`
+                            : picture === 'failed'
+                              ? `${one.id}-picture-unavailable`
+                              : undefined
 
-                    return (
-                      <li key={one.id} className="submissions__item">
-                        <div className="submissions__head">
-                          {/* What it will be called if it is taken, not what it
-                              arrived as. A moderator who has just corrected a name
-                              in the field below should not read the old one at the
-                              top of the same card. */}
-                          <h3 className="pending__subject">{headingOf(one)}</h3>
-                          {/* And which of the two decisions this is, said on the
-                              card rather than left to be worked out from the name
-                              (owner, 04.09.2026: „uz oznaku šta je šta"). A new
-                              team carries no mark, because a queue called „Novi
-                              timovi" is what it is by default. */}
-                          {/* A team's logo, by the team it is for (V112): the heading is the team's name
-                              as it is now, and this says what the card is about. */}
-                          {isTeamLogo(one) && (
-                            <span className="submissions__meta">{t('verification.teamLogo')}</span>
-                          )}
-                          {isChange(one) && (
-                            <span className="submissions__meta">
-                              {/* **Which team**, by the name it carries now. „Izmena
-                                  postojećeg tima" said that this is a change and left
-                                  the moderator to guess which one: a change of name
-                                  put the new name in the heading and the old one
-                                  nowhere on the card, so the decision was taken blind
-                                  (review, 05.09.2026). Where the team is gone the
-                                  card says so instead, and the decision is refused
-                                  above for the same reason. */}
-                              {about === undefined
-                                ? t('verification.teamChange')
-                                : t('verification.teamChangeOf', { name: about.name })}
-                            </span>
-                          )}
-                          <span className="submissions__meta">
-                            {formatShortDate(one.date, locale)}
-                          </span>
-
-                          {/* On a telephone a card is a screenful, so five of
-                              them mean scrolling through four to reach the
-                              third: the card opens on a press and the rest are
-                              a list of names (owner, 06.08.2026). From 51.25em up
-                              this control is not drawn and every card is open,
-                              exactly as the sectors of the navigation work
-                              (SectionNav). */}
-                          <ActionButton
-                            symbol={shown === one.id ? SYMBOL.up : SYMBOL.down}
-                            word={t(shown === one.id ? 'verification.foldCard' : 'verification.openCard')}
-                            className="pending__toggle"
-                            aria-expanded={shown === one.id}
-                            aria-controls={`${one.id}-card`}
-                            /* Named after the card it opens: five buttons called
-                               "Prikaži" are five controls a screen reader cannot
-                               tell apart, which is the rule the rest of the
-                               portal keeps. */
-                            name={t(
-                              shown === one.id
-                                ? 'verification.foldCardNamed'
-                                : 'verification.openCardNamed',
-                              { name: one.subject },
-                            )}
-                            onClick={() =>
-                              setUnfolded(shown === one.id ? null : { card: one.id, by: 'moderator' })
-                            }
-                          />
-                        </div>
-
-                        <div
-                          id={`${one.id}-card`}
-                          className={
-                            shown === one.id
-                              ? 'pending__card pending__card--open'
-                              : 'pending__card'
-                          }
+                      return (
+                        <li
+                          key={one.id}
+                          ref={cardFor(one.id)}
+                          className="submissions__item pending__item"
+                          /* THE LIST IS ONE STOP FOR TAB, the arrows walk it (the shape of `ReviewQueue.tsx`). */
+                          tabIndex={one.id === stop ? 0 : -1}
+                          onFocus={() => {
+                            setCurrent(one.id)
+                          }}
+                          onKeyDown={(pressed) => {
+                            onCardKey(pressed, one)
+                          }}
                         >
-                        <p className="submissions__meta">
-                          {/* A row may be about nobody in the record at all (V9:
-                              „A payment waiting to be recognised may be about a
-                              person who is not one yet"), so the sender is a name
-                              and a number, or nobody. */}
-                          {one.who === ''
-                            ? t('verification.sentByAnonymous')
-                            : t('verification.sentBy', {
-                                who: one.who,
-                                memberNumber: one.memberNumber,
-                              })}
-                        </p>
+                          <div className="pending__head">
+                            <div className="pending__who">
+                              {/* What it will be called if it is taken, and for a team where it is: the town
+                                  beside the name, quieter (approved draft 07c). Beside the heading and not in it,
+                                  so the card is still named by its name alone, as every other card is. */}
+                              <div className="pending__title">
+                                <h3 className="pending__subject">{headingOf(one)}</h3>
+                                {asTeam !== null && placeOf(asTeam) !== '' && (
+                                  <span className="pending__where">· {placeOf(asTeam)}</span>
+                                )}
 
-                        {/* The three things the team will be made of, before it
-                            is made (owner, 03.08.2026). Only here: the other four
-                            queues decide about something that already exists. */}
-                        {queue.id === 'teams' && !isTeamLogo(one) && <TeamFields item={one} />}
+                                {/* THE ACTIONS IN THE HEAD OF THE CARD, at every width and in the same place on every
+                                    card (approved draft 07, and the plan's answer to the agent: „u zaglavlju kartice,
+                                    na istom mestu na svakoj kartici"), so on a telephone they are there with the card
+                                    folded (owner, 28.11.2026, O3: „radnje ostaju vidljive u redu"). Not while the box
+                                    of a reason is open on the card, whose own buttons decide then. */}
+                                <div className="pending__acts">
+                                  {!boxOpen && !isCorrecting && (
+                                    <ActionButton
+                                      symbol={SYMBOL.check}
+                                      word={t('review.approve')}
+                                      tipped={t('review.keyed', { word: t('review.approve'), key: KEY.approve })}
+                                      data-key={KEY.approve.toLowerCase()}
+                                      aria-keyshortcuts={KEY.approve}
+                                      className="button button--primary"
+                                      /* Not switched off: it says it cannot act and points at why. */
+                                      aria-disabled={approvalHeld}
+                                      aria-describedby={approvalSaidBy}
+                                      onClick={() => {
+                                        approveOne(one)
+                                      }}
+                                    />
+                                  )}
 
-                        {/* What the member thought of it, which is the half of a
-                            comment the moderator was deciding about without
-                            seeing (owner, 06.08.2026). Only here: a rating is
-                            about an event and the other four queues are not. */}
-                        {queue.id === 'comments' && <RatingGiven rating={one.rating} />}
+                                  {/* Deleting opens the box the refusals open, and asks for a note that may be left
+                                      empty (owner, 06.08.2026). No key of its own, because it cannot be undone
+                                      (approved draft 07b). */}
+                                  {!boxOpen && outcomeFor(queue, one) === 'delete' && (
+                                    <ActionButton
+                                      symbol={SYMBOL.cross}
+                                      word={t('verification.delete')}
+                                      className="button button--secondary"
+                                      /* The visible word inside the name it is read by (WCAG 2.2 SC 2.5.3). */
+                                      name={t('verification.deleteNamed', { name: one.subject })}
+                                      autoFocus={one.id === closed}
+                                      onClick={() => {
+                                        setUnfolded({ card: one.id, by: 'moderator' })
+                                        setOpen(one.id)
+                                      }}
+                                    />
+                                  )}
 
-                        {/* Not on the queue of teams since 23.11.2026, where the text is the
-                            team's description and stands in its own box among the fields the
-                            moderator may correct (`TeamFields`); drawn here as well it would be
-                            the same words twice under one label. */}
-                        {queue.id !== 'teams' && (
-                        <dl className="pending__facts">
-                          <div className="pending__text">
-                            <dt>{bodyLabelFor(one)}</dt>
-                            {/* Read, not edited. A biography used to be
-                                changeable in place here and published as the
-                                moderator left it; the owner withdrew that on
-                                06.08.2026 (PDL P22), and what a member wrote
-                                about themselves now goes out as they wrote it
-                                or comes back with a reason. */}
-                            <dd className="pending__body">{one.body}</dd>
-                          </div>
-                        </dl>
-                        )}
+                                  {/* THE BUTTON THAT HANDS IT BACK, which waits for the picture as „Odobri" does (PDL,
+                                      11.10.2026: „Dok se slika učitava, oba dugmeta su neaktivna; kad se učita, oba
+                                      rade."), and is let through for a picture that never arrives („Slika koja se nije
+                                      učitala sme da se odbije"). The focus comes back to it with the box put away. */}
+                                  {!boxOpen && handsBack(queue, one) && canSendBack(queue, one) && (
+                                    <ActionButton
+                                      symbol={SYMBOL.back}
+                                      word={t('review.sendBack')}
+                                      tipped={t('review.keyed', { word: t('review.sendBack'), key: KEY.refuse })}
+                                      data-key={KEY.refuse.toLowerCase()}
+                                      aria-keyshortcuts={KEY.refuse}
+                                      className="button button--secondary"
+                                      aria-disabled={mayRefuse(picture) ? undefined : true}
+                                      autoFocus={one.id === closed}
+                                      onClick={() => {
+                                        if (mayRefuse(picture)) {
+                                          if (isCorrecting) {
+                                            putTheCorrectionAway(one)
+                                          }
 
-                        {/* THE PICTURE, where this row still holds one.
+                                          setUnfolded({ card: one.id, by: 'moderator' })
+                                          setOpen(one.id)
+                                        }
+                                      }}
+                                    />
+                                  )}
 
-                            Owner, 12.08.2026: „Administrator kad odobrava i
-                            timsku sliku (unutar odobravanja tima) i profilnu
-                            sliku učesnika... treba da vidi isto fokus na vidljiv
-                            deo slike i zatamnjen ali dovoljno vidljiv ostatak."
-                            That requirement stood UNMET on this card between
-                            27.09.2026 and the day it drew the circle again: the block that used to
-                            draw here was the very component the member arranges
-                            his circle in, and it was removed the same day because
-                            it was fed by a session row no route could decide
-                            (`member/pictureIsOneRow.test.tsx`), never by this one.
+                                  {/* THE CORRECTION OF A TEAM, closed until it is asked for (owner, 28.11.2026, O4:
+                                      „predlog tima je zatvoren red"; approved draft 07c: the fields „tek na
+                                      „Ispravi”"). Pressed again it is put away as „Odustani" puts it. A logo makes no
+                                      team (V112) and has nothing to correct. */}
+                                  {!boxOpen && asTeam !== null && (
+                                    <ActionButton
+                                      ref={correctorFor(one.id)}
+                                      symbol={SYMBOL.pencil}
+                                      word={t('review.amend')}
+                                      tipped={t('review.keyed', { word: t('review.amend'), key: KEY.amend })}
+                                      data-key={KEY.amend.toLowerCase()}
+                                      aria-keyshortcuts={KEY.amend}
+                                      className="button button--secondary"
+                                      aria-expanded={isCorrecting}
+                                      aria-controls={`${one.id}-fields`}
+                                      onClick={() => {
+                                        if (isCorrecting) {
+                                          putTheCorrectionAway(one)
+                                        } else {
+                                          setUnfolded({ card: one.id, by: 'moderator' })
+                                          openTheCorrection(one)
+                                        }
+                                      }}
+                                    />
+                                  )}
 
-                            WHAT THE COMPONENT BELOW DRAWS: THE CIRCLE THE MEMBER
-                            CHOSE, FROM `one.crop`, WITH THE REST DIMMED AND STILL
-                            VISIBLE. PDL.md, „Odobravanje slike" (owner, 27.09.2026),
-                            confirms 12.08.2026's „isto" the way it was always meant,
-                            and `WaitingPicture`'s own doc says what it draws, from
-                            where, and why through the member's own `CropWindow`.
+                                  {/* THE ARROW OF A TELEPHONE, which opens the card (owner, 06.08.2026: „Na mobilnom
+                                      je stavka reda harmonika"); not drawn from 51.25em up, where every card is open.
+                                      NOT ON A CARD OF A PICTURE, which never folds (owner, P1, „Kartice verifikacije,
+                                      pitanja P1 do P5"): the picture is always seen, as the proof beside a result is,
+                                      because „Moderator mora da vidi sliku koju odobrava" (owner, 27.09.2026). */}
+                                  {folds && (
+                                    <ActionButton
+                                      symbol={shown === one.id ? SYMBOL.up : SYMBOL.down}
+                                      word={t(shown === one.id ? 'verification.foldCard' : 'verification.openCard')}
+                                      className="pending__toggle"
+                                      aria-expanded={shown === one.id}
+                                      aria-controls={`${one.id}-card`}
+                                      /* Named after the card it opens. */
+                                      name={t(
+                                        shown === one.id
+                                          ? 'verification.foldCardNamed'
+                                          : 'verification.openCardNamed',
+                                        { name: one.subject },
+                                      )}
+                                      onClick={() => {
+                                        setUnfolded(shown === one.id ? null : { card: one.id, by: 'moderator' })
+                                      }}
+                                    />
+                                  )}
+                                </div>
+                              </div>
 
-                            Unaffected either way is everything else this row
-                            draws, whatever it holds: this paragraph used to say a
-                            moderator reads a file name here when a picture 404s,
-                            and that was never true of a photo row -
-                            `MePhotoApi.java` inserts `body: ''` for every one it
-                            gives a `photo_id`, so what a photo row shows under
-                            „Datoteka" is an empty `<dd>` whether the picture loads
-                            or not. Corrected rather than left standing for the
-                            next reader to repeat. */}
-                        <WaitingPicture
-                          item={one}
-                          moved={circles.get(circleKeyOf(one)) ?? null}
-                          onMove={(crop) => moveTheCircle(one, crop)}
-                          broken={picture === 'failed'}
-                          /* Both homes of the fact are written at one place
-                             (`settlePicture`, which also says why there is no
-                             guard against being told twice), under the picture
-                             the element was drawn for. */
-                          onOutcome={(outcome, photoId) =>
-                            settlePicture(pictureKey(one.id, photoId), outcome)
-                          }
-                        />
-
-                        {/* WHAT THE ROUTE SAID WHEN IT WOULD NOT TAKE THE DECISION,
-                            on the card it is about and above both the box and the
-                            buttons rather than inside either.
-
-                            Above them because it has to be readable in both states,
-                            and a refusal met while handing work back now arrives in the
-                            second of them: the box closes with the answer (owner,
-                            02.10.2026), so the sentence is what stands over the buttons
-                            it leaves behind, beside the one that asked. Put inside the
-                            box it would have gone when the box went, which is the very
-                            moment a refusal about a reason („Uz odbijanje je razlog
-                            obavezan.") arrives. */}
-                        {said !== null && said.id === one.id && (
-                          <WhatTheServerSaid answer={said.answer} />
-                        )}
-
-                        {open === one.id ? (
-                          <SendBack
-                            /* Same box, same words, on every queue that hands work
-                               back. What the pictures ask for is a reason precise
-                               enough to work from, because that reason is what the
-                               member reads and changes the picture by.
-
-                               And the comments, which are not handed back at all:
-                               there the box asks for a note nobody has to write,
-                               a trace for whoever reads the queue next rather
-                               than a reason given to anybody (owner,
-                               06.08.2026). */
-                            placeholderKey={
-                              outcomeFor(queue, one) === 'delete'
-                                ? 'verification.deleteNotePlaceholder'
-                                : outcomeFor(queue, one) === 'instruct'
-                                  ? 'review.instructionPlaceholder'
-                                  : /* And everything else on this screen promises
-                                       the message, because everything else sends
-                                       one. There is no third case here, and that
-                                       is a fact about the screen rather than about
-                                       the rule: the box opens from a „Odbij" that
-                                       is only drawn where `canSendBack` says there
-                                       is somebody to write to, so an item with no
-                                       member never reaches this box at all. It is
-                                       told why instead, in words of its own
-                                       (`verification.noRecipient` below). The
-                                       queues whose screens are elsewhere ask
-                                       `refusalTo` for this, because there the box
-                                       does open either way (Payments.tsx). */
-                                    'review.reasonPlaceholder'
-                            }
-                            optional={outcomeFor(queue, one) === 'delete'}
-                            aboutKey={
-                              outcomeFor(queue, one) === 'delete'
-                                ? 'verification.deleteBox'
-                                : 'review.sendBackNamed'
-                            }
-                            /* Named after what it decides, which is what the box
-                               is for: without it the group around the words for
-                               deleting a comment was called "Odbij", the one
-                               word this queue must not use (queues.ts). */
-                            subject={one.subject}
-                            labelKey={
-                              outcomeFor(queue, one) === 'delete'
-                                ? 'verification.deleteNote'
-                                : 'review.reason'
-                            }
-                            confirmKey={
-                              outcomeFor(queue, one) === 'delete'
-                                ? 'verification.confirmDelete'
-                                : 'review.confirmSendBack'
-                            }
-                            /* The whole of it is `handBack`, above, because it now
-                               waits for the route before it changes anything, and
-                               what it does after that answer is eleven lines of
-                               consequence. `void` is the shape the portal already
-                               uses for a press that speaks to the server
-                               (`admin/AdminLeagues.tsx`,
-                               `admin/LeagueRaceModeration.tsx`). */
-                            onConfirm={(reason) => void handBackGuarded(one, reason)}
-                            working={handingBack.has(one.id)}
-                            /* AND THE THIRD DOOR TO THE REFUSAL waits for the picture as the two
-                               buttons beside it do (PDL, 11.10.2026: „Dok se slika učitava, oba
-                               dugmeta su neaktivna; kad se učita, oba rade."; DERIVED for this
-                               one, as for the sweep). The box is opened by an Odbij that was
-                               pressed over a picture that had arrived or failed, and it STAYS
-                               open when the list is read again because a decision about another
-                               card was refused: if this card's member has sent another picture
-                               meanwhile, the card now names the new key over a reason written
-                               about the old picture, and the press would refuse what nobody
-                               has seen. The reason he typed stays, and „Odustani" still works. */
-                            held={!mayRefuse(picture)}
-                            onCancel={() => {
-                              setOpen(null)
-                              setClosed(one.id)
-                            }}
-                          />
-                        ) : (
-                          <div className="member__links">
-                            <ActionButton
-                              symbol={SYMBOL.check}
-                              word={t('review.approve')}
-                              className="button button--primary"
-                              /* Not switched off: a control that leaves the row
-                                 takes the keyboard with it, and this one is meant
-                                 to be reachable so its reason can be read. It says
-                                 it cannot act and points at why - except while it
-                                 waits for a picture that has not arrived, which has
-                                 no sentence to point at, the way `deciding` has
-                                 none (this decision adds no line to the
-                                 dictionary). */
-                              aria-disabled={
-                                why !== null ||
-                                decisionUnknown ||
-                                deciding ||
-                                !mayApprove(picture)
-                              }
-                              aria-describedby={
-                                why !== null
-                                  ? `${one.id}-blocked`
-                                  : decisionUnknown
-                                    ? `${waitingId}-blocked`
-                                    : picture === 'failed'
-                                      ? `${one.id}-picture-unavailable`
-                                      : undefined
-                              }
-                              onClick={() => {
-                                /* Approving a proposed team without the members
-                                   would risk a second team for somebody who
-                                   already has one, so until they are here there
-                                   is nothing safe to decide (whyNoDecision). And
-                                   held back while a walk is already out
-                                   (`outstanding` above) - the sweep's own or
-                                   another card's - which is the same guard the
-                                   sweep button carries, checked here so a press on
-                                   one door while the other is out cannot start a
-                                   second walk over an identity or address the
-                                   first has already carried past this point.
-
-                                   NOT checked here: `why !== null` (a team it
-                                   cannot decide). `approveAll`'s loop already
-                                   skips it through `refusal(...)` without
-                                   stopping the walk or counting the skip, and a
-                                   second copy of that check here would be a
-                                   second home for a fact the loop already owns.
-
-                                   CHECKED here, unlike `why`, since PDL.md "29."
-                                   (owner 27.09.2026): `pictureOutcomesRef` (a
-                                   picture this row cannot show), and since the
-                                   owner's sentence of 11.10.2026 a picture that
-                                   has not arrived either. Not for
-                                   symmetry with the walk's own set -
-                                   `approveAll` reports
-                                   what it settled through `sayIt`
-                                   UNCONDITIONALLY, including "nothing" when the
-                                   one row it was handed was skipped, so a press
-                                   that started a walk here would clear whatever
-                                   OTHER card's refusal `sayIt` last set (measured:
-                                   it did, exactly that, for a picture that failed).
-                                   Refusing to start the
-                                   walk at all is the fix that leaves `sayIt`
-                                   untouched, and it reads the ref rather than
-                                   the `picture` this render drew the button from
-                                   so this check and the walk's own set
-                                   (`sweepable`) can never disagree about what has
-                                   come of the picture at the press
-                                   (`pictureOutcomesRef`'s own doc, above). */
-                                if (
-                                  !decisionUnknown &&
-                                  !outstanding.current &&
-                                  mayApprove(cardPictureOf(one, pictureOutcomesRef.current))
-                                ) {
-                                  void approveAll([one], teams)
+                              {/* THE LINE UNDER THE NAME (plan of administration 8.7, approved with the drafts on
+                                  28.11.2026): the name is said once, so a racing profile says what it is, the
+                                  number and the day („Tekst biografije · 000010 · 26. 7. 2026."), a comment
+                                  who wrote it under the event, and a team who sent it, the day and what it says
+                                  about itself, on one line that the dots cut. */}
+                              <p
+                                className={
+                                  queue.id === 'teams' ? 'pending__meta pending__meta--one' : 'pending__meta'
                                 }
-                              }}
+                              >
+                                {inOneLine(
+                                  queue.id === 'profiles'
+                                    ? [t(`verification.body.${one.kind}`), one.memberNumber, formatShortDate(one.date, locale)]
+                                    : queue.id === 'comments'
+                                      ? [senderOf(one), one.memberNumber, formatShortDate(one.date, locale)]
+                                      : [
+                                          `${senderOf(one)} ${one.memberNumber}`.trim(),
+                                          formatShortDate(one.date, locale),
+                                          /* Which of the decisions this is, where it is not a new team (owner,
+                                             04.09.2026: „uz oznaku šta je šta"), by the name the team carries
+                                             now; the logo by the team it is for (V112). */
+                                          isTeamLogo(one)
+                                            ? t('verification.teamLogo')
+                                            : isChange(one)
+                                              ? about === undefined
+                                                ? t('verification.teamChange')
+                                                : t('verification.teamChangeOf', { name: about.name })
+                                              : '',
+                                          asTeam === null ? '' : asTeam.bio,
+                                        ],
+                                )}
+                              </p>
+
+                              {/* WHY APPROVING CANNOT ACT, in the head, so it is read with the card folded as well
+                                  as open: the picture that could not be loaded, in the sentence it had (owner, P5,
+                                  „Kartice verifikacije, pitanja P1 do P5"), the correction that is open (approved
+                                  draft 07c), the team that cannot be made (`Refused`, a live region that stands
+                                  with nothing in it), and the card with nobody to hand it back to. */}
+                              {picture === 'failed' && (
+                                <p className="pending__skip" id={`${one.id}-picture-unavailable`}>
+                                  {t('verification.pictureUnavailable')}
+                                </p>
+                              )}
+                              {isCorrecting && <p className="pending__skip">{t('verification.correcting')}</p>}
+                              {queue.id === 'teams' && <Refused why={why} id={`${one.id}-blocked`} />}
+                              {handsBack(queue, one) && !canSendBack(queue, one) && (
+                                <p className="pending__blocked">{t('verification.noRecipient')}</p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div
+                            id={`${one.id}-card`}
+                            className={opened ? 'pending__card pending__card--open' : 'pending__card'}
+                          >
+                            {/* What the member thought of the event, in one line (plan 8.7). Only here. */}
+                            {queue.id === 'comments' && <RatingGiven rating={one.rating} />}
+
+                            {/* THE TEXT BEING JUDGED, its first four lines and „Prikaži ceo tekst" where there is
+                                more (owner, 28.11.2026, O4). Read, not edited (PDL P22, 06.08.2026). A card of a
+                                picture carries no text. */}
+                            {queue.id !== 'teams' && one.body !== '' && (
+                              <CutText id={`${one.id}-text`} text={one.body} />
+                            )}
+
+                            {/* What the team says about itself, under the name on a telephone, where the line
+                                above cuts it (approved draft 07c); from 51.25em it is that line's. */}
+                            {asTeam !== null && asTeam.bio !== '' && !isCorrecting && (
+                              <p className="pending__about">{asTeam.bio}</p>
+                            )}
+
+                            {isCorrecting && (
+                              <div className="pending__correction" id={`${one.id}-fields`}>
+                                <TeamFields item={one} />
+                                <div className="member__links">
+                                  {/* THE ONE APPROVAL WHILE THE CORRECTION IS OPEN (approved draft 07c): the head's
+                                      „Odobri" is not drawn, so no door approves the card without what is written
+                                      here. Held back for the reasons the head's is. */}
+                                  <button
+                                    type="button"
+                                    className="button button--primary"
+                                    aria-disabled={approvalHeld}
+                                    aria-describedby={approvalSaidBy}
+                                    onClick={() => {
+                                      approveOne(one)
+                                    }}
+                                  >
+                                    {t('review.amendSave')}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="button button--secondary"
+                                    onClick={() => {
+                                      putTheCorrectionAway(one)
+                                      correctors.current.get(one.id)?.focus()
+                                    }}
+                                  >
+                                    {t('review.amendCancel')}
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* THE PICTURE, where this row still holds one: the circle the member chose, which the
+                                moderator moves as she does (owner, 24.11.2026; P2, „Kartice verifikacije, pitanja
+                                P1 do P5": the control stays as it is). `WaitingPicture`'s own doc says the rest. */}
+                            <WaitingPicture
+                              item={one}
+                              moved={circles.get(circleKeyOf(one)) ?? null}
+                              onMove={(crop) => moveTheCircle(one, crop)}
+                              broken={picture === 'failed'}
+                              onOutcome={(outcome, photoId) =>
+                                settlePicture(pictureKey(one.id, photoId), outcome)
+                              }
                             />
 
-                            {/* Deleting opens the same box the refusals open,
-                                and asks for a note that may be left empty
-                                (owner, 06.08.2026). Nothing is sent to the
-                                member either way. The note is not read on any
-                                screen since the tables of settled items were
-                                taken away (owner, 06.08.2026); it is written
-                                down because it is what the database will be
-                                given when there is one, and because a deletion
-                                that records nothing about itself cannot be
-                                answered for. */}
-                            {outcomeFor(queue, one) === 'delete' && (
-                              <ActionButton
-                                symbol={SYMBOL.cross}
-                                word={t('verification.delete')}
-                                className="button button--secondary"
-                                /* The visible word is inside the name it is
-                                   read by, which is what speech input works
-                                   from (WCAG 2.2 SC 2.5.3): "Obriši: X" and not
-                                   "Brisanje komentara: X", which does not
-                                   contain the word on the button. Every other
-                                   named control on the portal is written this
-                                   way. */
-                                name={t('verification.deleteNamed', { name: one.subject })}
-                                autoFocus={one.id === closed}
-                                onClick={() => setOpen(one.id)}
-                              />
+                            {/* WHAT THE ROUTE SAID WHEN IT WOULD NOT TAKE THE DECISION, on the card it is about
+                                (owner, 02.10.2026: the box closes with the answer, the reason stands). */}
+                            {said !== null && said.id === one.id && (
+                              <WhatTheServerSaid answer={said.answer} />
                             )}
 
-                            {/* The focus comes back to this button with it, on the
-                                render that brings it back and on no other: nothing
-                                is autofocused when the page first draws. A
-                                biography has one of these now, since 15.08.2026:
-                                the sentence that used to stand here said it never
-                                goes back, directly above the code drawing the
-                                button that hands it back. */}
-                            {handsBack(queue, one) && canSendBack(queue, one) && (
-                              <ActionButton
-                                symbol={SYMBOL.back}
-                                word={t('review.sendBack')}
-                                className="button button--secondary"
-                                /* THE OTHER BUTTON THAT WAITS FOR THE PICTURE (PDL,
-                                   11.10.2026: „Dok se slika učitava, oba dugmeta su
-                                   neaktivna; kad se učita, oba rade."), and the one the
-                                   owner let through when it never arrives („Slika koja se
-                                   nije učitala sme da se odbije"). Told off with
-                                   `aria-disabled` and refused in the handler as well,
-                                   because `aria-disabled` stops nothing by itself: the same
-                                   two halves the Odobri beside it has. This one reads the
-                                   state its render drew and not the live ref: there is no
-                                   walk for this press to disagree with, and what it opens
-                                   is a box whose own button waits for the picture again
-                                   (`SendBack`, `held`). The attribute is there only while
-                                   it is true, so a card that waits for nothing draws this
-                                   button as it always did. */
-                                aria-disabled={mayRefuse(picture) ? undefined : true}
-                                autoFocus={one.id === closed}
-                                onClick={() => {
-                                  if (mayRefuse(picture)) {
-                                    setOpen(one.id)
-                                  }
+                            {boxOpen && (
+                              <SendBack
+                                /* Same box, same words, on every queue that hands work back; a note nobody
+                                   has to write where a comment is deleted (owner, 06.08.2026). */
+                                placeholderKey={
+                                  outcomeFor(queue, one) === 'delete'
+                                    ? 'verification.deleteNotePlaceholder'
+                                    : outcomeFor(queue, one) === 'instruct'
+                                      ? 'review.instructionPlaceholder'
+                                      : 'review.reasonPlaceholder'
+                                }
+                                optional={outcomeFor(queue, one) === 'delete'}
+                                aboutKey={
+                                  outcomeFor(queue, one) === 'delete'
+                                    ? 'verification.deleteBox'
+                                    : 'review.sendBackNamed'
+                                }
+                                subject={one.subject}
+                                labelKey={
+                                  outcomeFor(queue, one) === 'delete'
+                                    ? 'verification.deleteNote'
+                                    : 'review.reason'
+                                }
+                                confirmKey={
+                                  outcomeFor(queue, one) === 'delete'
+                                    ? 'verification.confirmDelete'
+                                    : 'review.confirmSendBack'
+                                }
+                                onConfirm={(reason) => void handBackGuarded(one, reason)}
+                                working={handingBack.has(one.id)}
+                                /* AND THE THIRD DOOR TO THE REFUSAL waits for the picture as the two buttons
+                                   do (PDL, 11.10.2026; derived for this one, as for the sweep). */
+                                held={!mayRefuse(picture)}
+                                onCancel={() => {
+                                  setOpen(null)
+                                  setClosed(one.id)
                                 }}
                               />
                             )}
-
-                            {/* Why approving would do nothing, said on the card
-                                rather than left to a press that changes nothing.
-                                The moderator has the fields above to put it right,
-                                or the way back to hand it to whoever sent it. */}
-                            {queue.id === 'teams' && (
-                              <Refused why={why} id={`${one.id}-blocked`} />
-                            )}
-
-                            {/* And where it cannot go back, the button is gone and
-                                the reason is on screen in its place. A control
-                                that quietly does nothing teaches a moderator that
-                                the screen is broken; this one says which fact is
-                                missing and that it is not his to fix. */}
-                            {handsBack(queue, one) && !canSendBack(queue, one) && (
-                              <p className="pending__blocked">{t('verification.noRecipient')}</p>
-                            )}
                           </div>
-                        )}
-                        </div>
-                      </li>
-                    )
-                  })}
-                </ul>
+                        </li>
+                      )
+                    })}
+                  </ul>
+
+                  {/* THE KEYS, SAID UNDER THE LIST where there is a keyboard to press them (O11, approved draft
+                      07), only those this queue has: no V on the comments, whose other decision is deleting, I on
+                      the teams alone, S where the cards carry pictures. */}
+                  <p className="review-keys">
+                    <kbd>{KEY.up}</kbd>
+                    <kbd>{KEY.down}</kbd> {t('verification.keys.lineCard')}
+                    {' · '}
+                    <kbd>{KEY.approve}</kbd> {t('review.keys.lineApprove')}
+                    {queue.id !== 'comments' && (
+                      <>
+                        {' · '}
+                        <kbd>{KEY.refuse}</kbd> {t('review.keys.lineRefuse')}
+                      </>
+                    )}
+                    {queue.id === 'teams' && (
+                      <>
+                        {' · '}
+                        <kbd>{KEY.amend}</kbd> {t('review.keys.lineAmend')}
+                      </>
+                    )}
+                    {queue.id === 'profiles' && (
+                      <>
+                        {' · '}
+                        <kbd>{KEY.picture}</kbd> {t('verification.keys.linePicture')}
+                      </>
+                    )}
+                    {' · '}
+                    <kbd>{KEY.enter}</kbd> {t('review.keys.lineOpen')}
+                    {' · '}
+                    <button
+                      type="button"
+                      className="review-keys__all"
+                      onClick={() => {
+                        setKeysShown(true)
+                      }}
+                    >
+                      <kbd>{KEY.list}</kbd> {t('review.keys.lineAll')}
+                    </button>
+                  </p>
+                </>
               )}
 
+              {keysShown && (
+                <Prompt
+                  title={t('review.keys.title')}
+                  choices={[]}
+                  decline={t('review.keys.close')}
+                  onDecline={() => {
+                    setKeysShown(false)
+                  }}
+                >
+                  <dl className="review-keys__list">
+                    <dt>
+                      <kbd>{KEY.up}</kbd> <kbd>{KEY.down}</kbd> {t('review.keys.or')} <kbd>{KEY.upToo}</kbd>{' '}
+                      <kbd>{KEY.downToo}</kbd>
+                    </dt>
+                    <dd>{t('verification.keys.cards')}</dd>
+                    <dt>
+                      <kbd>{KEY.enter}</kbd>
+                    </dt>
+                    <dd>{t('verification.keys.open')}</dd>
+                    <dt>
+                      <kbd>{KEY.approve}</kbd>
+                    </dt>
+                    <dd>{t('verification.keys.approve')}</dd>
+                    {queue.id !== 'comments' && (
+                      <>
+                        <dt>
+                          <kbd>{KEY.refuse}</kbd>
+                        </dt>
+                        <dd>{t('review.keys.refuse')}</dd>
+                      </>
+                    )}
+                    {queue.id === 'teams' && (
+                      <>
+                        <dt>
+                          <kbd>{KEY.amend}</kbd>
+                        </dt>
+                        <dd>{t('verification.keys.amend')}</dd>
+                      </>
+                    )}
+                    {queue.id === 'profiles' && (
+                      <>
+                        <dt>
+                          <kbd>{KEY.picture}</kbd>
+                        </dt>
+                        <dd>{t('verification.keys.picture')}</dd>
+                      </>
+                    )}
+                    <dt>
+                      <kbd>{KEY.list}</kbd>
+                    </dt>
+                    <dd>{t('review.keys.list')}</dd>
+                  </dl>
+                  <p className="review-keys__note">{t('review.keys.note')}</p>
+                </Prompt>
+              )}
             </>
           )
         }}

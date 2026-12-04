@@ -222,6 +222,21 @@ const SHEETS: Sheet[] = [
         .getByRole('button', { name: 'Aktiviraj' }),
   },
   {
+    /* The list of keys of the cards of verification (owner, 28.11.2026, O11; approved draft 07), opened by the same
+       words under the list as on the queue of results, and measured in the same short window. */
+    draws: 'pages/admin/PendingQueue.tsx',
+    reaches: { width: 1280, text: 100, height: 500 },
+    path: '/sr/administracija/verifikacija/trkacki-profil',
+    ready: '.pending__item',
+    answers: { '/api/me': ADMIN, '/api/competitors': [], '/api/teams': [], '/api/verification': sample('verification') },
+    asks: 'Prečice',
+    opener: (page) => page.getByRole('button', { name: /sve prečice/ }),
+    at: [
+      { width: 900, text: 100, height: 500 },
+      { width: 1280, text: 100, height: 500 },
+    ],
+  },
+  {
     draws: 'pages/admin/ReviewQueue.tsx',
     reaches: { width: 1280, text: 100, height: 500 },
     path: '/sr/administracija/verifikacija/rezultati',

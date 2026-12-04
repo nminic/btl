@@ -1503,6 +1503,9 @@ describe('the queue of new teams', () => {
        drawn in a box of its own that a moderator may correct like the rest, and the town is not
        built into it - it is on the card as its own two fields, which `TeamFields` draws as
        inputs a moderator may still correct (owner, 03.08.2026). */
+    /* Drawn on „Ispravi" since the approved draft 07c (owner, 28.11.2026, O4: „predlog tima je zatvoren red"). */
+    await user.click(card.getByRole('button', { name: 'Ispravi' }))
+
     expect(card.getByLabelText('Opis tima')).toHaveValue('Trčimo zajedno već tri godine.')
     expect(card.getByLabelText('Mesto')).toHaveValue('Čačak')
     expect(card.getByLabelText(/^Država/)).toHaveValue('RS')
@@ -1542,6 +1545,8 @@ describe('the queue of new teams', () => {
        code the form sent and drawn as the name the select already shows it under -
        never composed into a sentence here, which is what answered `country.SI`
        when the select was asked for a code it had no name for. */
+    await user.click(card.getByRole('button', { name: 'Ispravi' }))
+
     expect(card.getByLabelText(/^Država/)).toHaveValue('SI')
     expect(within(waiting).queryByText(/country\./)).toBeNull()
   })
@@ -1703,9 +1708,15 @@ describe('what a moderator may do before accepting a proposal', () => {
     )
 
   it('offers the three things the team will be made of', async () => {
+    const user = setupUser()
     await open()
 
     const mine = within(card(/Timočka/))
+
+    /* On „Ispravi", and not before it (owner, 28.11.2026, O4: „predlog tima je zatvoren red"). */
+    expect(mine.queryByLabelText('Naziv tima')).toBeNull()
+
+    await user.click(mine.getByRole('button', { name: 'Ispravi' }))
 
     expect(mine.getByLabelText('Naziv tima')).toHaveValue('Timočka trkačka družina')
     expect(mine.getByLabelText('Mesto')).toHaveValue('Zaječar')
@@ -1716,11 +1727,12 @@ describe('what a moderator may do before accepting a proposal', () => {
     const user = setupUser()
     const { router } = await open()
 
+    await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Ispravi' }))
     const name = within(card(/Timočka/)).getByLabelText('Naziv tima')
     await user.clear(name)
     await user.type(name, 'Timočka družina')
 
-    await user.click(within(card(/Timočka družina/)).getByRole('button', { name: 'Odobri' }))
+    await user.click(within(card(/Timočka družina/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
     await router.navigate('/sr/administracija/timovi')
     const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
@@ -1751,11 +1763,12 @@ describe('what a moderator may do before accepting a proposal', () => {
     const user = setupUser()
     const { router } = await open()
 
+    await user.click(within(card(/dunavski trkači/)).getByRole('button', { name: 'Ispravi' }))
     const name = within(card(/dunavski trkači/)).getByLabelText('Naziv tima')
     await user.clear(name)
     await user.type(name, 'Dunavski trkači Novi Sad')
 
-    await user.click(within(card(/Dunavski trkači Novi Sad/)).getByRole('button', { name: 'Odobri' }))
+    await user.click(within(card(/Dunavski trkači Novi Sad/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
     await router.navigate('/sr/administracija/timovi')
     const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
@@ -1767,10 +1780,11 @@ describe('what a moderator may do before accepting a proposal', () => {
     const user = setupUser()
     const { router } = await open()
 
+    await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Ispravi' }))
     const city = within(card(/Timočka/)).getByLabelText('Mesto')
     await user.clear(city)
 
-    await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Odobri' }))
+    await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
     expect(card(/Timočka/)).toBeVisible()
 
@@ -1786,8 +1800,9 @@ describe('what a moderator may do before accepting a proposal', () => {
     const user = setupUser()
     const { router } = await open()
 
+    await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Ispravi' }))
     await user.selectOptions(within(card(/Timočka/)).getByLabelText(/^Država/), 'BA')
-    await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Odobri' }))
+    await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
     /* Read on the team's own form, because the list of teams has no column for
        a country: the record is what has to carry it. */
@@ -1844,7 +1859,7 @@ describe('what a moderator may do before accepting a proposal', () => {
     expect(inbox.queryByText(/Timočka trkačka družina.*prihvaćen|prihvaćen.*Timočka/)).toBeNull()
   })
 
-  it('gives two teams approved in one sweep two identities', async () => {
+  it('gives two teams approved in one visit two identities, the one corrected and the one the sweep took', async () => {
     /* The fault a call per item walks into. What identity is free is read out of
        the session, and the session does not change while a loop runs, so forty
        approvals in one click were forty teams under one identity: the list draws
@@ -1857,14 +1872,22 @@ describe('what a moderator may do before accepting a proposal', () => {
       const { router } = await open()
 
       /* Renamed so both go through, since the second carries a name the league
-         already has. */
+         already has. Approved with its correction by the correction's own button, because the sweep never
+         sends a correction (approved draft 07c: it skips the proposal whose correction is open), and the
+         sweep then takes the other. */
+      await user.click(within(card(/dunavski trkači/)).getByRole('button', { name: 'Ispravi' }))
+
       const name = within(card(/dunavski trkači/)).getByLabelText('Naziv tima')
       await user.clear(name)
       await user.type(name, 'Dunavski trkači Novi Sad')
+      await user.click(within(card(/Dunavski trkači Novi Sad/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
+      await waitFor(() => {
+        expect(screen.queryByRole('heading', { name: 'Dunavski trkači Novi Sad' })).toBeNull()
+      })
 
       await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
 
-      expect(await screen.findByText(/^Rešen.* 2 stavk/)).toBeVisible()
+      expect(await screen.findByText(/^Rešen.* 1 stavk/)).toBeVisible()
 
       await router.navigate('/sr/administracija/timovi')
       const listed = () => within(screen.getByRole('table', { name: 'Timovi' }))
@@ -1899,23 +1922,31 @@ describe('what a moderator may do before accepting a proposal', () => {
     }
   })
 
-  it('lets no two proposals of one name through in the same sweep', async () => {
-    /* What a team may be called is read out of the same session, so the second
-       item of a sweep could not see the team the first had just made. */
+  it('lets no two proposals of one name through one after the other', async () => {
+    /* The second card has to see the team the first approval has just made. Two proposals of one name in ONE
+       sweep are held by `pages/admin/cardsScreen.test.tsx`, since the sweep never sends a correction (approved
+       draft 07c) and the served files hold no two proposals of one name. */
     const user = setupUser()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
 
     try {
       const { router } = await open()
 
+      await user.click(within(card(/dunavski trkači/)).getByRole('button', { name: 'Ispravi' }))
+
       const name = within(card(/dunavski trkači/)).getByLabelText('Naziv tima')
       await user.clear(name)
       await user.type(name, 'Timočka trkačka družina')
+      await user.click(within(card(/Novi Sad/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
+      await waitFor(() => {
+        expect(screen.getAllByRole('heading', { name: 'Timočka trkačka družina' })).toHaveLength(1)
+      })
 
       await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
 
-      /* One of the two, and the other left standing with the reason on it. */
+      /* One, the third proposal of the file, and the one of the same name left standing with the reason on it. */
       expect(await screen.findByText(/^Rešen.* 1 stavk/)).toBeVisible()
+      expect(screen.getByRole('heading', { name: 'Timočka trkačka družina' })).toBeVisible()
 
       await router.navigate('/sr/administracija/timovi')
       const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
@@ -1924,7 +1955,7 @@ describe('what a moderator may do before accepting a proposal', () => {
     } finally {
       confirm.mockRestore()
     }
-  })
+  }, SLOW)
 
   it('refuses a name that is spelt differently and answers at the same address', async () => {
     /* The address is read off the name and `slugify` is not one to one:
@@ -1933,13 +1964,14 @@ describe('what a moderator may do before accepting a proposal', () => {
     const user = setupUser()
     const { router } = await open()
 
+    await user.click(within(card(/dunavski trkači/)).getByRole('button', { name: 'Ispravi' }))
     const name = within(card(/dunavski trkači/)).getByLabelText('Naziv tima')
     await user.clear(name)
     await user.type(name, 'Dunavski Trkaci')
 
     expect(within(card(/Dunavski Trkaci/)).getByText(/istu adresu/)).toBeVisible()
 
-    await user.click(within(card(/Dunavski Trkaci/)).getByRole('button', { name: 'Odobri' }))
+    await user.click(within(card(/Dunavski Trkaci/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
     await router.navigate('/sr/administracija/timovi')
     const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
@@ -1956,6 +1988,7 @@ describe('what a moderator may do before accepting a proposal', () => {
 
     expect(within(card(/dunavski trkači/)).getByText(/već postoji u ligi/)).toBeVisible()
 
+    await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Ispravi' }))
     const city = within(card(/Timočka/)).getByLabelText('Mesto')
     await user.clear(city)
 
@@ -1994,6 +2027,7 @@ describe('what a moderator may do before accepting a proposal', () => {
     /* Said as it changes, over a line that was already standing: emptying the
        name fills it. Found by the town, since the name it was found by is what
        has just been cleared. */
+    await user.click(fine.getByRole('button', { name: 'Ispravi' }))
     await user.clear(fine.getByLabelText('Naziv tima'))
 
     expect(within(card(/Zaječar/)).getByRole('status')).toHaveTextContent(/moraju biti popunjeni/)
@@ -2007,10 +2041,11 @@ describe('what a moderator may do before accepting a proposal', () => {
     const user = setupUser()
     const { router } = await open()
 
+    await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Ispravi' }))
     const name = within(card(/Timočka/)).getByLabelText('Naziv tima')
     await user.clear(name)
     await user.type(name, 'Timočka družina')
-    await user.click(within(card(/Timočka družina/)).getByRole('button', { name: 'Odobri' }))
+    await user.click(within(card(/Timočka družina/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
     await router.navigate('/sr/administracija/timovi')
 
@@ -2030,10 +2065,11 @@ describe('what a moderator may do before accepting a proposal', () => {
 
     await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Odobri' }))
 
+    await user.click(within(card(/dunavski trkači/)).getByRole('button', { name: 'Ispravi' }))
     const name = within(card(/dunavski trkači/)).getByLabelText('Naziv tima')
     await user.clear(name)
     await user.type(name, 'Dunavski trkači Novi Sad')
-    await user.click(within(card(/Dunavski trkači Novi Sad/)).getByRole('button', { name: 'Odobri' }))
+    await user.click(within(card(/Dunavski trkači Novi Sad/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
     await router.navigate('/sr/administracija/timovi')
     const listed = () => within(screen.getByRole('table', { name: 'Timovi' }))

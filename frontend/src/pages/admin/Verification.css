@@ -10,11 +10,38 @@
    and a file name from a telephone can be one word sixty characters long. Both
    have to wrap inside the card rather than push the page sideways. */
 .pending__body {
-  margin: 0;
+  margin: var(--space-6) 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+/* THE FIRST FOUR LINES OF THE TEXT (owner, 28.11.2026, O4: „prva četiri reda teksta i „Prikaži ceo tekst”"). The
+   box is clamped and asked by `CutText` whether what it holds is taller than itself, so „Prikaži ceo tekst" is
+   offered only where there is more. Nothing is cut for a reader: the clamp hides the rest from the eye only, and the
+   whole text stays in the document. */
+.pending__body--cut {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+}
+
+/* „Prikaži ceo tekst", right under the text (plan of administration, answer to the agent: „odmah ispod teksta"),
+   in the colour of a link because it opens something on the same card and decides nothing. */
+.pending__more {
+  margin-block-start: var(--space-2);
+  padding: var(--space-4) 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 /* Where the button that hands work back cannot be there, because there is
@@ -61,38 +88,6 @@
   font-size: 0.8rem;
 }
 
-.pending__facts {
-  margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-20);
-}
-
-.pending__facts div {
-  display: flex;
-  flex-direction: column;
-}
-
-/* The text being judged takes the whole width, however short it is. A comment of
-   one word must not end up in a column beside two dates. */
-.pending__facts .pending__text {
-  flex: 1 0 100%;
-  gap: var(--space-2);
-}
-
-.pending__facts dt {
-  color: var(--text-muted);
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  font-weight: 700;
-}
-
-.pending__facts dd {
-  margin: 0;
-  font-weight: 600;
-}
-
 /* The place the picture a moderator is deciding about stands in (`WaitingPicture`
    in `PendingQueue.tsx`): the member's own `CropWindow`, which draws the circle he
    chose with the rest dimmed and still there to be made out (PDL.md, „Odobravanje
@@ -114,18 +109,6 @@
    window (`moderatorSeesTheCircle.test.tsx` holds that out). */
 .pending__picture {
   margin-block: var(--space-8);
-}
-
-/* Where the picture above stands when its file cannot be loaded (PDL.md, "29.
-   Slika koja ne moze da se ucita", owner 27.09.2026): muted the same way every
-   other sentence standing in for something else on this screen is
-   (.pending__blocked, .pending__swept), because it explains an absence rather
-   than reporting a decision. Same block spacing as .pending__picture, so
-   swapping one for the other does not shift anything else on the card. */
-.pending__unavailable {
-  margin-block: var(--space-8);
-  color: var(--text-muted);
-  font-size: 0.9rem;
 }
 
 /* The bank statement, above the queue it is meant to empty. */
@@ -235,23 +218,25 @@
 }
 
 /* The three marks a comment carries, drawn for the moderator who is deciding
-   about it (owner, 06.08.2026). The same shape as the facts above them, so a
-   queue reads as one list rather than as two. */
+   about it (owner, 06.08.2026), in one line that wraps where it must (plan of
+   administration 8.7: „Ocene komentara u jednom redu"), each mark beside its word. */
 .pending__marks {
-  margin: var(--space-12) 0 0;
-  display: grid;
-  gap: var(--space-8);
+  margin: var(--space-4) 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-12);
+  font-size: 0.8rem;
+  line-height: 1.35;
 }
 
-@media (min-width: 35em) {
-  .pending__marks {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+.pending__marks div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
 }
 
 .pending__marks dt {
   color: var(--text-muted);
-  font-size: 0.8rem;
 }
 
 .pending__marks dd {
@@ -263,6 +248,96 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* THE CARD (approved draft 07, 28.11.2026): its head carries the name, the line under it and the actions, at every
+   width and in the same place on every card (O3: „radnje ostaju vidljive u redu"). The actions keep to the right
+   and go under the words, whole, where both do not fit; the words never go under a width of their own longest word. */
+.pending__item {
+  padding: var(--space-10) var(--space-12);
+  gap: 0;
+}
+
+.pending__who {
+  min-inline-size: 0;
+}
+
+/* THE ROW OF THE NAME: the name, for a team its town beside it and quieter (approved draft 07c), and the actions at
+   the end, all on the middle of one line, so a symbol stands on the line of the name beside it
+   (`geometry/actionTip.geometry.ts`). Where they do not fit, the town and then the actions go to a line of their
+   own, whole; a name never goes under the width of its own longest word, as names on the portal do not break. */
+.pending__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.pending__who .pending__subject,
+.pending__where {
+  flex: 0 1 auto;
+  min-inline-size: min-content;
+  max-inline-size: 100%;
+  overflow-wrap: break-word;
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+
+.pending__where {
+  font-weight: 400;
+}
+
+.pending__meta {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* The line of a team on one line, which the dots cut (approved draft 07c); the whole of what it says about itself
+   is in the card on a telephone and in the correction on a computer. */
+.pending__meta--one {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  contain: inline-size;
+}
+
+/* Why „Odobri" cannot act on this card, under its name where it is read with the card folded. */
+.pending__skip {
+  margin: var(--space-4) 0 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.pending__acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-4);
+  margin-inline-start: auto;
+}
+
+/* On a telephone the symbols are the size a finger finds (approved draft 07: 40 px), as on the queue of results
+   (ReviewQueue.css); from 51.25em the size of a compact row. */
+.pending__acts .action.action {
+  inline-size: calc(var(--row-control) + var(--space-8));
+  block-size: calc(var(--row-control) + var(--space-8));
+}
+
+/* What a team says about itself, on a telephone, where the line under its name cuts it (approved draft 07c). From
+   51.25em it is not drawn (below), because the line under the name carries it there. */
+.pending__about {
+  margin: var(--space-6) 0 0;
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.pending__correction {
+  margin-block-start: var(--space-8);
+}
+
 /* The card as a fold, on the width where a card is a screenful.
 
    Five cards on a telephone mean scrolling through four to reach the third, so
@@ -270,7 +345,8 @@
    (owner, 06.08.2026). Above that width every card is open and the control is
    not drawn at all, which is how the two sectors of the navigation work
    (SectionNav.css): a control that is not there cannot say the wrong thing about
-   what is on screen. */
+   what is on screen. The card of a picture is drawn open at every width (owner,
+   P1, „Kartice verifikacije, pitanja P1 do P5"), by `--open` from the screen. */
 .pending__card {
   display: none;
 }
@@ -301,6 +377,16 @@
   }
 
   .pending__toggle {
+    display: none;
+  }
+
+  /* The symbols of a card at the size of a compact row (approved draft 07: 32 px). */
+  .pending__acts .action.action {
+    inline-size: var(--row-control);
+    block-size: var(--row-control);
+  }
+
+  .pending__about {
     display: none;
   }
 }

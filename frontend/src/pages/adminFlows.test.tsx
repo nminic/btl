@@ -1978,8 +1978,9 @@ describe('the five queues read from the file', () => {
     await open('profiles', 'Trkački profil')
 
     const cards = within(waitingList()).getAllByRole('listitem')
-    const texts = cards.filter((one) => within(one).queryByText('Tekst biografije') !== null)
-    const pictures = cards.filter((one) => within(one).queryByText('Datoteka') !== null)
+    /* Told apart by the line under the name, which says what the card is (approved draft 07a, 28.11.2026). */
+    const texts = cards.filter((one) => within(one).queryByText(/^Tekst biografije · /) !== null)
+    const pictures = cards.filter((one) => within(one).queryByText(/^Fotografija · /) !== null)
 
     expect(texts).toHaveLength(2)
     expect(pictures).toHaveLength(2)
@@ -2016,7 +2017,7 @@ describe('the five queues read from the file', () => {
       must(
         within(waitingList())
           .getAllByRole('listitem')
-          .find((one) => within(one).queryByText('Tekst biografije') !== null),
+          .find((one) => within(one).queryByText(/^Tekst biografije · /) !== null),
         'a card carrying a biography',
       ),
     )
@@ -2107,17 +2108,17 @@ describe('the five queues read from the file', () => {
   it('asks the picture for an instruction and the biography for a reason', async () => {
     const user = await open('profiles', 'Trkački profil')
 
-    const cardFor = (words: string) =>
+    const cardFor = (words: RegExp) =>
       within(
         must(
           within(waitingList())
             .getAllByRole('listitem')
             .find((one) => within(one).queryByText(words) !== null),
-          `a card carrying ${words}`,
+          `a card carrying ${String(words)}`,
         ),
       )
 
-    await user.click(cardFor('Datoteka').getByRole('button', { name: 'Odbij' }))
+    await user.click(cardFor(/^Fotografija · /).getByRole('button', { name: 'Odbij' }))
 
     /* The name of the field is the one every queue uses, so a member is never
        told about two different things. */
@@ -2133,7 +2134,7 @@ describe('the five queues read from the file', () => {
        refused and the member writes another. Until 15.08.2026 this could not be
        compared at all, because a biography had no way back. */
     await user.click(screen.getByRole('button', { name: 'Odustani' }))
-    await user.click(cardFor('Tekst biografije').getByRole('button', { name: 'Odbij' }))
+    await user.click(cardFor(/^Tekst biografije · /).getByRole('button', { name: 'Odbij' }))
 
     expect(screen.getByLabelText('Razlog odbijanja')).toHaveAttribute(
       'placeholder',
@@ -2613,6 +2614,9 @@ describe('the five queues read from the file', () => {
 
     expect(screen.queryByText('Polja sa zvezdicom su obavezna.')).not.toBeInTheDocument()
 
+    /* The fields of a proposal are drawn on „Ispravi" (owner, 28.11.2026, O4: „predlog tima je zatvoren red"). */
+    await user.click(first(screen.getAllByRole('button', { name: 'Ispravi' })))
+
     for (const name of ['Naziv tima', 'Mesto', /^Država/]) {
       const field = screen.getAllByLabelText(name)[0]
 
@@ -2655,8 +2659,13 @@ describe('the five queues read from the file', () => {
     const asked = vi.spyOn(window, 'confirm').mockReturnValue(true)
 
     try {
+      /* The fields are drawn on „Ispravi", and put away again before the sweep, which skips a proposal whose
+         correction is open (approved draft 07c). */
+      await user.click(first(screen.getAllByRole('button', { name: 'Ispravi' })))
+
       expect(document.querySelectorAll('.field__required').length).toBeGreaterThan(0)
 
+      await user.click(screen.getByRole('button', { name: 'Odustani' }))
       await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
 
       /* The sweep leaves the proposals it cannot take, so they are refused by hand
@@ -2768,7 +2777,7 @@ describe('the five queues read from the file', () => {
     // People really do write this much about themselves, and the card wraps it
     // rather than pushing the page sideways.
     expect(longest.length).toBeGreaterThan(3000)
-    expect(screen.getAllByText('Tekst biografije')).toHaveLength(2)
+    expect(screen.getAllByText(/^Tekst biografije · /)).toHaveLength(2)
   })
 
   it('shows a comment of one word, and the name it is clearly a copy of', async () => {

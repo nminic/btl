@@ -7,7 +7,6 @@ import {
   DOTS,
   EVENT_KINDS,
   ITEM_KINDS,
-  PENDING_QUEUE_IDS,
   RACE_KINDS,
   RATING_MARKS,
 } from '../data/types'
@@ -171,20 +170,11 @@ describe('the names the portal composes out of a list', () => {
       each: [...ENTITY_FORMS, RACES].filter((one) => one.fixed !== true).map((one) => one.id),
     },
     { of: 'admin.form.edit', each: [...ENTITY_FORMS, RACES].map((one) => one.id) },
-    /* What the text on a card is called, asked for by PendingQueue. Not one per
-       queue: the results and the payments have screens written for them and
-       neither shows a card with text, and the racing profile holds two sorts of
-       thing and asks by the sort (`bodyLabelFor`). */
-    {
-      of: 'verification.body',
-      each: [
-        ...PENDING_QUEUE_IDS.filter((id) => id !== 'results' && id !== 'payments' && id !== 'profiles'),
-        /* And one per sort of thing the racing profile and the teams hold, off the same
-           list the screen reads (data/types.ts). Not the correction: it is a sort on the
-           results, whose screen is a table and draws no card with text. */
-        ...ITEM_KINDS.filter((kind) => kind !== '' && kind !== 'correction'),
-      ],
-    },
+    /* What a card of the racing profile is, said first in the line under its name (approved draft 07a,
+       28.11.2026: „Tekst biografije · 000010 · 26. 7. 2026."), asked for by PendingQueue by the sort of thing
+       the card holds. Only the racing profile: a comment and a team say who sent them there instead, and the
+       label over the text („Komentar", „Opis tima") left the cards with the draft. */
+    { of: 'verification.body', each: ITEM_KINDS.filter((kind) => kind === 'bio' || kind === 'photo') },
     { of: 'pricing.rows', each: [...PRICES, JUNIOR].map((row) => row.key) },
     { of: 'event.kind', each: EVENT_KINDS },
     { of: 'race.kind', each: RACE_KINDS },

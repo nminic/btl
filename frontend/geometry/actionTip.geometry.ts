@@ -387,12 +387,15 @@ for (const at of WIDTHS) {
 
             return {
               name: one.getAttribute('aria-label') ?? one.textContent,
-              /* 40 on the row of a member below 62.5em, and on the row of the queue of results, of the list of events
-                 and of the list of moderators below 1000px, where each is the row of a telephone (plan of
-                 administration: „Na telefonu 40 px"); two rem everywhere else. */
+              /* 40 on the row of a member below 62.5em, on the row of the queue of results, of the list of events
+                 and of the list of moderators below 1000px, and in the head of a card of verification below
+                 51.25em, where each is the row of a telephone (plan of administration: „Na telefonu 40 px";
+                 approved draft 07); two rem everywhere else. */
               owed:
                 (one.closest('.members-actions') !== null &&
                   document.documentElement.clientWidth < 62.5 * parseFloat(getComputedStyle(document.documentElement).fontSize)) ||
+                (one.closest('.pending__acts') !== null &&
+                  document.documentElement.clientWidth < 51.25 * parseFloat(getComputedStyle(document.documentElement).fontSize)) ||
                 ((one.closest('.review-table, .events-table') !== null || one.closest('.moderators__buttons') !== null) &&
                   document.documentElement.clientWidth < 1000)
                   ? 40
@@ -713,11 +716,15 @@ for (const path of QUEUES) {
 
       /* Measured, not assumed: at least one toggle stands beside words, so the case is never passed
          for having nothing to ask. Not every one does: at 360 a long heading takes the line and the
-         head wraps (`flex-wrap`, Member.css), and the toggle then stands on a line of its own. */
+         head wraps (`flex-wrap`, Verification.css), and the toggle then stands on a line of its own.
+         On the queue of teams at 360 NONE does, and that is the approved draft (07c, 28.11.2026: on a
+         telephone the actions „kad ih je više, silaze u red ispod teksta"): four symbols of 40 px leave no
+         room beside a name. There the toggles are asked to stand on a line of their own, every one. */
       const measured = seen.filter((one) => one.off !== null)
+      const below = path.endsWith('/timovi') && width === 360
 
       expect(seen.length, 'the toggles drawn').toBeGreaterThan(0)
-      expect(measured.length, 'toggles with words on their line').toBeGreaterThan(0)
+      expect(measured.length, 'toggles with words on their line')[below ? 'toBe' : 'toBeGreaterThan'](0)
       expect(measured.filter((one) => Math.abs(one.off ?? 0) > ON_THE_LINE)).toEqual([])
     })
   }

@@ -272,6 +272,7 @@ describe('the form a team is changed on', () => {
       const heading = await screen.findByRole('heading', { name: 'Dunavski trkači' })
       const card = within(must(heading.closest('li'), 'the card the heading stands in'))
 
+      await user.click(card.getByRole('button', { name: 'Ispravi' }))
       expect(card.getByLabelText('Mesto')).toHaveValue('Kranj')
       expect(card.getByLabelText(/^Država/)).toHaveValue('HR')
     } finally {
@@ -301,6 +302,7 @@ describe('the form a team is changed on', () => {
       const heading = await screen.findByRole('heading', { name: 'Dunavski trkači' })
       const card = within(must(heading.closest('li'), 'the card the heading stands in'))
 
+      await user.click(card.getByRole('button', { name: 'Ispravi' }))
       expect(card.getByLabelText('Mesto')).toHaveValue('Kranj')
       expect(card.getByLabelText(/^Država/)).toHaveValue('SI')
     } finally {
@@ -472,9 +474,11 @@ describe('a change waiting on the queue of teams', () => {
        left the moderator to guess: a change of name puts the new one in the heading
        and the old one nowhere on the card, so the decision was taken blind (review,
        05.09.2026). */
-    expect(card.getByText('Izmena tima "Dunavski trkači"')).toBeVisible()
+    expect(card.getByText(/ · Izmena tima "Dunavski trkači"( · |$)/)).toBeVisible()
     /* And the reason a moderator reads carries the new town, which is the thing
        being decided about. */
+    expect(card.getByText(/^· Sremski Karlovci, /)).toBeVisible()
+    await user.click(card.getByRole('button', { name: 'Ispravi' }))
     expect(card.getByLabelText('Mesto')).toHaveValue('Sremski Karlovci')
   })
 
@@ -693,6 +697,7 @@ describe('a change waiting on the queue of teams', () => {
     const heading = await screen.findByRole('heading', { name: 'Timočka trkačka družina' })
     const card = within(must(heading.closest('li'), 'the proposal of the new team'))
 
+    await user.click(card.getByRole('button', { name: 'Ispravi' }))
     expect(card.getByLabelText('Mesto')).toHaveValue('Zaječar')
   }, SLOW)
 
@@ -813,9 +818,10 @@ describe('a change waiting on the queue of teams', () => {
     const heading = await screen.findByRole('heading', { name: 'Dunavska družina' })
     const card = within(must(heading.closest('li'), 'the card of the change'))
 
+    await user.click(card.getByRole('button', { name: 'Ispravi' }))
     await user.clear(card.getByLabelText('Naziv tima'))
     await user.type(card.getByLabelText('Naziv tima'), 'Dunavski ispravljen')
-    await user.click(card.getByRole('button', { name: 'Odobri' }))
+    await user.click(card.getByRole('button', { name: 'Odobri sa ispravkom' }))
 
     await waitFor(() => {
       expect(decisionsSent()).toHaveLength(1)
@@ -846,6 +852,7 @@ describe('a change waiting on the queue of teams', () => {
     const card = within(must(first.closest('li'), 'the card of the first change'))
 
     /* He corrects every box he is given, so every one of them can show the old correction. */
+    await user.click(card.getByRole('button', { name: 'Ispravi' }))
     await user.clear(card.getByLabelText('Naziv tima'))
     await user.type(card.getByLabelText('Naziv tima'), 'Dunavska Družina')
     await user.clear(card.getByLabelText('Mesto'))
@@ -856,7 +863,7 @@ describe('a change waiting on the queue of teams', () => {
     await user.type(card.getByLabelText('Link'), 'https://moj.example')
 
     await sendBehindHisBack('Dunavski klub', THE_NEW_WORDS)
-    await user.click(card.getByRole('button', { name: 'Odobri' }))
+    await user.click(card.getByRole('button', { name: 'Odobri sa ispravkom' }))
 
     expect(await screen.findByText(THE_CHANGE_WAS_CHANGED)).toBeVisible()
 
@@ -880,16 +887,20 @@ describe('a change waiting on the queue of teams', () => {
     const first = await screen.findByRole('heading', { name: 'Dunavska družina' })
     const card = within(must(first.closest('li'), 'the card of the first change'))
 
+    await user.click(card.getByRole('button', { name: 'Ispravi' }))
     await user.clear(card.getByLabelText('Naziv tima'))
     await user.type(card.getByLabelText('Naziv tima'), 'Dunavska Družina')
     await sendBehindHisBack('Dunavski klub', THE_NEW_WORDS)
-    await user.click(card.getByRole('button', { name: 'Odobri' }))
+    await user.click(card.getByRole('button', { name: 'Odobri sa ispravkom' }))
     await screen.findByText(THE_CHANGE_WAS_CHANGED)
 
     const heading = await screen.findByRole('heading', { name: 'Dunavski klub' })
 
+    /* The correction is still open over the card read again, so its own button is the one approval. */
     await user.click(
-      within(must(heading.closest('li'), 'the card he reads now')).getByRole('button', { name: 'Odobri' }),
+      within(must(heading.closest('li'), 'the card he reads now')).getByRole('button', {
+        name: 'Odobri sa ispravkom',
+      }),
     )
     await waitFor(() => {
       expect(decisionsSent()).toHaveLength(2)
@@ -912,13 +923,14 @@ describe('a change waiting on the queue of teams', () => {
     const first = await screen.findByRole('heading', { name: 'Dunavska družina' })
     const card = within(must(first.closest('li'), 'the card of the change'))
 
+    await user.click(card.getByRole('button', { name: 'Ispravi' }))
     await user.clear(card.getByLabelText('Mesto'))
     await user.type(card.getByLabelText('Mesto'), 'Zemun')
     await user.clear(card.getByLabelText('Opis tima'))
     await user.type(card.getByLabelText('Opis tima'), 'Moj opis.')
     await user.clear(card.getByLabelText('Link'))
     await user.type(card.getByLabelText('Link'), 'https://moj.example')
-    await user.click(card.getByRole('button', { name: 'Odobri' }))
+    await user.click(card.getByRole('button', { name: 'Odobri sa ispravkom' }))
 
     await waitFor(() => {
       expect(decisionsSent()).toHaveLength(1)
@@ -940,6 +952,7 @@ describe('a change waiting on the queue of teams', () => {
     const other = await screen.findByRole('heading', { name: 'Timočka trkačka družina' })
     const theirs = within(must(other.closest('li'), 'the card of another proposal'))
 
+    await user.click(theirs.getByRole('button', { name: 'Ispravi' }))
     await user.clear(theirs.getByLabelText('Mesto'))
     await user.type(theirs.getByLabelText('Mesto'), 'Bor')
 
