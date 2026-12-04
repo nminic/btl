@@ -195,6 +195,20 @@
   grid-column: 4;
 }
 
+/* Each figure in its third, so none is put in the column of the cross: a figure is the second cell of its kind in
+   a row and after it (the member is the first; `th` in the heads, `td` in a row), and three go to a line. */
+.league-rows .league-rows__figure:nth-of-type(3n + 2) {
+  grid-column: 1;
+}
+
+.league-rows .league-rows__figure:nth-of-type(3n + 3) {
+  grid-column: 2;
+}
+
+.league-rows .league-rows__figure:nth-of-type(3n + 4) {
+  grid-column: 3;
+}
+
 /* Every box of a row: one height, the member's included, and as wide as its cell. */
 .league-rows .field__control {
   box-sizing: border-box;
@@ -216,6 +230,47 @@
 .league-rows .league-rows__act .action.action {
   inline-size: calc(var(--row-control) + var(--space-8));
   block-size: calc(var(--row-control) + var(--space-4));
+}
+
+/* A ROW THAT IS NARROW FOR ITS TEXT. The heads stand in a line of their own over the rows, each over its third of
+   the row, as the draft draws them, while a third holds the longest of them with its star („SEKUNDE*"). Measured in
+   Chrome at 360px: it does at the browser's own text size, and from 125% it does not, and the heads ran into each
+   other („SATIMINUTISEKUNDE" at 200%); at 150% not even the word alone fits a third. A word is never broken (owner,
+   20.10.2026), so there each figure takes the line of the three, its head over it for the eye (`.league-rows__word`,
+   the box is named by its own label), and the cross stays beside the last of them (O3). Asked of the width of the
+   rows in their own `em`, which moves with the text, as the list of events in administration asks of its own width
+   (`pages/admin/AdminEvents.css`); never where the rows are a table, which needs 62.5em of window. */
+.league-rows-set {
+  container: league-rows / inline-size;
+}
+
+.league-rows .league-rows__word {
+  display: none;
+}
+
+@container league-rows (width < 15.5em) {
+  .league-rows .league-rows__heads .league-rows__figure {
+    display: none;
+  }
+
+  .league-rows .league-rows__row .league-rows__figure {
+    grid-column: 1 / 4;
+  }
+
+  .league-rows .league-rows__word {
+    display: block;
+    margin-block-end: var(--space-2);
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  /* The cross beside the box and not beside the word over it. */
+  .league-rows .league-rows__row .league-rows__act {
+    align-self: end;
+  }
 }
 
 .league-rows-set__more,

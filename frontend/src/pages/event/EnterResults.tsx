@@ -469,6 +469,12 @@ function Rows({
                         </td>
                         {figuresAskedOn(kind).map((figure: Figure) => (
                           <td className="league-rows__figure" key={figure}>
+                            {/* The head of the column again, over the box, for the eye alone, drawn only where the
+                                heads cannot stand in a line of their own over a narrow row (`EnterResults.css`): the
+                                box is named by its label below whatever is drawn. */}
+                            <span className="league-rows__word" aria-hidden="true">
+                              {t(`newResult.${figure}`)}
+                            </span>
                             <label className="visually-hidden" htmlFor={`league-row-${which}-${figure}`}>
                               {inRow(t(`newResult.${figure}`))}
                             </label>

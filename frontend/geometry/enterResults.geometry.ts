@@ -23,13 +23,15 @@ import type { Answers, At } from './support/harness.ts'
  * 4. **One height in a row and another in the block** (04.12.2026, (1)): every box of a row and the cross are one
  *    height, 2.25rem; every box of the block is the height of every form, 3rem.
  * 5. **The block in three lines from 820px** (the draft: „Gornji deo forme u tri reda"), when it draws every box.
- * 6. **Each head stands over its box**, at every width.
+ * 6. **Each head stands over its box, whole, and clear of the next**, at every width and text size: in a line over the
+ *    rows while a third of a row holds the longest head, and over each box where it does not (`EnterResults.css`).
  * 7. **The order the keyboard goes in is the order the eye reads in** (WCAG 2.2 SC 2.4.3): the cursor's own trip
  *    through a row (`owed`, `added`, `EnterResults.tsx`) follows the document, so the document must read left to
  *    right and line by line.
  *
  * <p><b>The mutations that fell it</b>: the table taken from 62.5em down to 51.25em (2, and 1 at 1280 and 200%);
- * the boxes of a row given `--control-height` (3 and 4); the grid of twelve taken from the block (5); the cross
+ * the boxes of a row given `--control-height` (3 and 4); the heads kept in their line at every width, the container
+ * query taken away (6, at 360 and 125% and more); the grid of twelve taken from the block (5); the cross
  * given the whole width of a line (2 and 7); the column of the member given a width of 30rem (1).
  */
 
@@ -83,7 +85,10 @@ const WIDTHS: At[] = [
   { width: 768, text: 100 },
   { width: 1000, text: 100 },
   { width: 1280, text: 100 },
+  { width: 360, text: 125 },
+  { width: 360, text: 150 },
   { width: 360, text: 200 },
+  { width: 768, text: 200 },
   { width: 1280, text: 200 },
 ]
 
@@ -119,7 +124,15 @@ async function readTheScreen(page: Page) {
       /* Everything the keyboard stops on in the row, in the order of the document. */
       stops: [...row.querySelectorAll('input, button')].filter(drawn).map(rect),
     }))
-    const heads = [...table.querySelectorAll('thead th.league-rows__figure')].map(rect)
+    /* The heads of the figures the eye is shown, in the line over the rows or over each box of the first row. */
+    const shownHeads = [...table.querySelectorAll('thead th.league-rows__figure')].filter(drawn)
+    const words = [...(table.querySelector('tbody tr.league-rows__row')?.querySelectorAll('.league-rows__word') ?? [])].filter(drawn)
+    const heads = (shownHeads.length > 0 ? shownHeads : words).map(rect)
+    /* Every word over a box, drawn anywhere in the table, that is wider than the room it is given. */
+    const cramped = [...table.querySelectorAll('thead th, .league-rows__word')]
+      .filter(drawn)
+      .filter((one) => one.scrollWidth > one.clientWidth + 1)
+      .map((one) => (one.textContent ?? '').trim())
     const block = [...document.querySelectorAll('.league-block__boxes > .league-block__box')]
     const blockControls = [...document.querySelectorAll('.league-block__boxes input, .league-block__boxes select')]
       .filter(drawn)
@@ -131,6 +144,7 @@ async function readTheScreen(page: Page) {
       shape: getComputedStyle(table).display,
       rows,
       heads,
+      cramped,
       /* The lines of the block: the tops its boxes start on, a pixel apart counted as one. */
       blockLines: new Set(block.map((one) => Math.round(one.getBoundingClientRect().top))).size,
       blockHeights: blockControls.map((one) => one.getBoundingClientRect().height),
@@ -196,7 +210,9 @@ for (const at of WIDTHS) {
         } else {
           expect(one.figures[0]?.top ?? 0, `${where}: the figures under the member`).toBeGreaterThanOrEqual(one.member.bottom)
           expect(near(cross.top, last.top), `${where}: the cross beside the last line of figures`).toBe(true)
-          expect(cross.left, `${where}: the cross after the figures`).toBeGreaterThanOrEqual(last.right)
+          for (const figure of one.figures) {
+            expect(figure.right, `${where}: a figure left of the column of the cross`).toBeLessThanOrEqual(cross.left + 1)
+          }
 
           if (kind === 'length' && at.text === 100) {
             /* 3 */
@@ -223,6 +239,16 @@ for (const at of WIDTHS) {
       }
 
       /* 6 */
+      expect(seen.cramped, 'a head wider than the room it is given').toEqual([])
+
+      for (const [index, head] of seen.heads.entries()) {
+        const next = seen.heads[index + 1]
+
+        if (next !== undefined && near(next.top, head.top)) {
+          expect(next.left, `the head of figure ${String(index + 2)} after the one before it`).toBeGreaterThanOrEqual(head.right - 1)
+        }
+      }
+
       const first = seen.rows[0]
 
       expect(seen.heads, 'a head for every figure').toHaveLength(first?.figures.length ?? -1)
@@ -237,7 +263,7 @@ for (const at of WIDTHS) {
         const middle = (head.left + head.right) / 2
 
         expect(middle >= figure.left - 1 && middle <= figure.right + 1, `the head of figure ${String(index + 1)} over its box`).toBe(true)
-        expect(head.bottom, `the head of figure ${String(index + 1)} above the first row`).toBeLessThanOrEqual(figure.top + 1)
+        expect(head.bottom, `the head of figure ${String(index + 1)} above its box`).toBeLessThanOrEqual(figure.top + 1)
       }
 
       /* 4 and 5 */
