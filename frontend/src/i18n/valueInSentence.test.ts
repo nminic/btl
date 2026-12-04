@@ -446,8 +446,8 @@ describe('a sentence with a value put into it', () => {
          ordinal figures. */
       'leagueResults.editNamed',
       'leagueResults.editTitle',
+      'leagueResults.inRow',
       'leagueResults.removeRow',
-      'leagueResults.rowNumber',
       'leagueResults.title',
       /* „Izmeni ligu: {name}", the name of the pencil in the head of the sheet of a competition
          (owner, 21.11.2026). After a colon, so nothing governs the name and it stands as it is

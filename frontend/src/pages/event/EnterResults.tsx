@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useFilterParams } from '../../app/useFilterParams'
 import { useToday } from '../../clock/useClock'
@@ -9,7 +9,7 @@ import { inEventOrder } from '../../data/raceOrder'
 import { combineFour, useEvents, useRaces, useRunners } from '../../data/useResource'
 import { useEveryResult } from '../../data/unscoredResults'
 import type { RaceKind, Result, Runner } from '../../data/types'
-import { AskedLabel } from '../../forms/AskedLabel'
+import { AskedLabel, RequiredMark } from '../../forms/AskedLabel'
 import { DatePicker } from '../../forms/DatePicker'
 import { dogadjaj, unosRezultata } from '../../forms/definitions'
 import { heldControl } from '../../forms/held'
@@ -71,6 +71,7 @@ import '../member/Member.css'
 import { SYMBOL } from '../../app/actionSymbol'
 import { MemberChoice } from './MemberChoice'
 import { ActionButton } from '../../components/ActionButton'
+import './EnterResults.css'
 
 /**
  * THE LEAGUE ENTERS THE RESULTS OF SEVERAL MEMBERS ON ONE RACE, OR CHANGES ONE, FROM THE EVENT PAGE.
@@ -267,6 +268,25 @@ function Rows({
    *  to the first control that is wrong. Set on the press and spent by the effect below, so a redraw
    *  for any other reason (typing, a row taken away, the server's refusal) never moves the cursor. */
   const owed = useRef(false)
+  /** Whether „+ Dodaj člana" was just pressed, and the cursor is therefore owed to the box of the member of
+   *  the row it added. Set by the press, by a mouse or by Enter alike, and spent by the effect below. */
+  const added = useRef(false)
+
+  /**
+   * THE CURSOR GOES TO THE BOX OF THE MEMBER OF THE ROW „+ DODAJ ČLANA" HAS JUST ADDED (owner, 04.12.2026, PDL
+   * „Ekran „Unos rezultata za događaj” po nacrtu 08”, (4): „posle pritiska na „+ Dodaj člana” (mišem ili Enterom)
+   * fokus ide na polje Član novog reda”). The row is added at the end, so it is the last one; asked of the form by
+   * its id after the draw that carries it. Nothing else moves the cursor here: typing, a row taken away and a
+   * refusal leave `added` alone.
+   */
+  useEffect(() => {
+    if (!added.current) {
+      return
+    }
+
+    added.current = false
+    sheet.current?.querySelector<HTMLElement>(`#league-row-${String(rows.length)}-member`)?.focus()
+  })
 
   /**
    * THE CURSOR GOES TO THE FIRST CONTROL THAT IS WRONG, AFTER A PRESS THIS SCREEN REFUSED ITSELF.
@@ -364,116 +384,167 @@ function Rows({
   return (
     <>
       <h1 className={headingIsHidden ? 'visually-hidden' : undefined}>{heading}</h1>
-      <form noValidate onSubmit={onSubmit} ref={sheet}>
+      <form noValidate onSubmit={onSubmit} ref={sheet} className="league-entry">
         {above}
-        <div className="races">
-          {rows.map((row, at) => {
-            const words = wordsFor(at)
-            const said = words === undefined ? undefined : problemId(at)
-            const which = String(at + 1)
-
-            return (
-              /* Keyed by place: a row has no identity of its own until it is written, and the
-                 rows are taken away from wherever the reader presses, which re-draws the ones
-                 after it with what they hold. */
-              <fieldset className="race" key={`league-row-${which}`}>
-                <legend className="race__legend">{t('leagueResults.rowNumber', { which })}</legend>
-                <div className="race__row">
-                  <div className="field">
-                    <AskedLabel id={`league-row-${which}-member`} className="field__label">
-                      {t('leagueResults.member')}
-                    </AskedLabel>
-                    {editing === null ? (
-                      /* A LIST TO CHOOSE FROM THAT TAKES TYPING, opened over the boxes below (owner,
-                         23.11.2026, PDL „Tri brze izmene administracije": „polje za člana postaje padajući
-                         izbor u koji se kuca. Spisak predloga se otvara preko sadržaja ispod, ne gura ga
-                         nadole."). It was a `Suggesting` box, whose list pushes the figures down. */
-                      <MemberChoice
-                        id={`league-row-${which}-member`}
-                        name={`member-${which}`}
-                        invalid={words !== undefined}
-                        describedBy={said}
-                        value={row.typed}
-                        suggestions={offered}
-                        /* Typing over a chosen member lets go of him, as typing over a chosen race
-                           does on the member's own form: a name typed is nobody until chosen. */
-                        onType={(next) => change(at, { typed: next, memberNumber: '' })}
-                        onChoose={(one) => change(at, { typed: one.value, memberNumber: one.id })}
-                      />
-                    ) : (
-                      <input
-                        id={`league-row-${which}-member`}
-                        className={heldControl(true)}
-                        type="text"
-                        readOnly
-                        aria-disabled
-                        value={row.typed}
-                      />
-                    )}
-                  </div>
-                </div>
-                <div className="race__row">
+        {/* THE MEMBERS AS THE ROWS OF A TABLE (owner, 28.11.2026: „Odobravam ekrane", the approved draft
+            `08-unos-rezultata`; 04.12.2026, PDL „Ekran „Unos rezultata za događaj” po nacrtu 08”, (2): „tabela
+            članova važi i za unos sa strane događaja u Kalendaru, a olovka postaje tabela od jednog reda sa
+            zaključanim članom"). One table at every width, drawn in two shapes by `EnterResults.css`: a row of
+            about 44px from 62.5em, and below it the member on a line of his own with the figures and the cross
+            under him (O3: „radnje ostaju vidljive u redu"). The heads of the columns are the words the boxes
+            always had, and every box carries its own name with the number of its row, unseen, as in the draft
+            („Član, 1. red"), because the legend that said the row for it went with the group of fields. */}
+        <fieldset className="league-rows-set">
+          <legend className="league-rows-set__legend">{t('leagueResults.results')}</legend>
+          <div className="table-scroll">
+            <table className="league-rows">
+              <thead>
+                <tr className="league-rows__heads">
+                  <td className="league-rows__number" />
+                  <th scope="col" className="league-rows__member">
+                    {t('leagueResults.member')}
+                    <RequiredMark />
+                  </th>
                   {figuresAskedOn(kind).map((figure: Figure) => (
-                    <div className="field" key={figure}>
-                      <AskedLabel
-                        id={`league-row-${which}-${figure}`}
-                        className="field__label"
-                        asked={!mayBeLeftOut(figure, scored)}
-                      >
-                        {t(`newResult.${figure}`)}
-                      </AskedLabel>
-                      <input
-                        id={`league-row-${which}-${figure}`}
-                        className={heldControl(false)}
-                        type="text"
-                        inputMode={figure === 'distanceKm' ? 'decimal' : 'numeric'}
-                        value={row[figure]}
-                        aria-required={!mayBeLeftOut(figure, scored)}
-                        aria-invalid={words !== undefined}
-                        aria-describedby={said}
-                        onChange={(typed) => change(at, { [figure]: typed.target.value })}
-                      />
-                    </div>
+                    <th scope="col" className="league-rows__figure" key={figure}>
+                      {t(`newResult.${figure}`)}
+                      {mayBeLeftOut(figure, scored) ? (
+                        <span className="field__optional"> ({t('form.optional')})</span>
+                      ) : (
+                        <RequiredMark />
+                      )}
+                    </th>
                   ))}
-                </div>
-                {words !== undefined && (
-                  <p className="field__error" id={said}>
-                    {words}
-                  </p>
-                )}
-                {editing === null && rows.length > 1 && (
-                  <div className="race__actions">
-                    <ActionButton
-                      symbol={SYMBOL.cross}
-                      word={t('leagueResults.remove')}
-                      className="entity-open entity-delete"
-                      name={t('leagueResults.removeRow', { which })}
-                      onClick={() => {
-                        setRows((were) => were.filter((_, one) => one !== at))
-                        setChecked([])
-                        setRefusal(null)
-                      }}
-                    />
-                  </div>
-                )}
-              </fieldset>
-            )
-          })}
-        </div>
-        {/* Side by side and always the same distance apart, wrapping on a narrow page: the row of
-            controls the administration already draws (`admin/Entity.css`). */}
-        <p className="entity-row-actions">
+                  <td className="league-rows__act" />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, at) => {
+                  const words = wordsFor(at)
+                  const said = words === undefined ? undefined : problemId(at)
+                  const which = String(at + 1)
+                  const inRow = (field: string) => t('leagueResults.inRow', { field, which })
+
+                  return (
+                    /* Keyed by place: a row has no identity of its own until it is written, and the
+                       rows are taken away from wherever the reader presses, which re-draws the ones
+                       after it with what they hold. */
+                    <Fragment key={`league-row-${which}`}>
+                      <tr className={words === undefined ? 'league-rows__row' : 'league-rows__row league-rows__row--said'}>
+                        <th scope="row" className="league-rows__number">
+                          {which}.
+                        </th>
+                        <td className="league-rows__member">
+                          <label className="visually-hidden" htmlFor={`league-row-${which}-member`}>
+                            {inRow(t('leagueResults.member'))}
+                          </label>
+                          {editing === null ? (
+                            /* A LIST TO CHOOSE FROM THAT TAKES TYPING, opened over the boxes below (owner,
+                               23.11.2026, PDL „Tri brze izmene administracije": „polje za člana postaje padajući
+                               izbor u koji se kuca. Spisak predloga se otvara preko sadržaja ispod, ne gura ga
+                               nadole."). It was a `Suggesting` box, whose list pushes the figures down. */
+                            <MemberChoice
+                              id={`league-row-${which}-member`}
+                              name={`member-${which}`}
+                              invalid={words !== undefined}
+                              describedBy={said}
+                              value={row.typed}
+                              suggestions={offered}
+                              placeholder={t('leagueResults.memberPlaceholder')}
+                              /* Typing over a chosen member lets go of him, as typing over a chosen race
+                                 does on the member's own form: a name typed is nobody until chosen. */
+                              onType={(next) => change(at, { typed: next, memberNumber: '' })}
+                              onChoose={(one) => change(at, { typed: one.value, memberNumber: one.id })}
+                            />
+                          ) : (
+                            <input
+                              id={`league-row-${which}-member`}
+                              className={heldControl(true)}
+                              type="text"
+                              readOnly
+                              aria-disabled
+                              value={row.typed}
+                            />
+                          )}
+                        </td>
+                        {figuresAskedOn(kind).map((figure: Figure) => (
+                          <td className="league-rows__figure" key={figure}>
+                            {/* The head of the column again, over the box, for the eye alone, drawn only where the
+                                heads cannot stand in a line of their own over a narrow row (`EnterResults.css`): the
+                                box is named by its label below whatever is drawn. */}
+                            <span className="league-rows__word" aria-hidden="true">
+                              {t(`newResult.${figure}`)}
+                            </span>
+                            <label className="visually-hidden" htmlFor={`league-row-${which}-${figure}`}>
+                              {inRow(t(`newResult.${figure}`))}
+                            </label>
+                            <input
+                              id={`league-row-${which}-${figure}`}
+                              className={heldControl(false)}
+                              type="text"
+                              inputMode={figure === 'distanceKm' ? 'decimal' : 'numeric'}
+                              value={row[figure]}
+                              aria-required={!mayBeLeftOut(figure, scored)}
+                              aria-invalid={words !== undefined}
+                              aria-describedby={said}
+                              onChange={(typed) => change(at, { [figure]: typed.target.value })}
+                            />
+                          </td>
+                        ))}
+                        {/* The cell stays where there is no cross, so the columns of every row stand under
+                            their heads (PDL, 04.12.2026: „krstić samo kad ima više od jednog reda, a kolona mu
+                            ostaje"). */}
+                        <td className="league-rows__act">
+                          {editing === null && rows.length > 1 && (
+                            <ActionButton
+                              symbol={SYMBOL.cross}
+                              word={t('leagueResults.remove')}
+                              className="entity-open entity-delete"
+                              name={t('leagueResults.removeRow', { which })}
+                              onClick={() => {
+                                setRows((were) => were.filter((_, one) => one !== at))
+                                setChecked([])
+                                setRefusal(null)
+                              }}
+                            />
+                          )}
+                        </td>
+                      </tr>
+                      {/* What is wrong with the row, under the whole of it (PDL, 04.12.2026: „rečenica greške
+                          stoji ispod reda"). */}
+                      {words !== undefined && (
+                        <tr className="league-rows__said">
+                          <td colSpan={figuresAskedOn(kind).length + 3}>
+                            <p className="field__error" id={said}>
+                              {words}
+                            </p>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
           {editing === null && (
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => {
-                setRows((were) => [...were, newLeagueRow()])
-              }}
-            >
-              + {t('leagueResults.addRow')}
-            </button>
+            <p className="league-rows-set__more">
+              <button
+                type="button"
+                className="button button--secondary"
+                onClick={() => {
+                  /* Enter on the button presses it as a click does, so both arrive here (PDL, 04.12.2026, (3):
+                     „Enter na „+ Dodaj člana” dodaje red"); Enter in a box still saves, as the form's own. */
+                  added.current = true
+                  setRows((were) => [...were, newLeagueRow()])
+                }}
+              >
+                + {t('leagueResults.addRow')}
+              </button>
+            </p>
           )}
+        </fieldset>
+        <p className="league-entry__save">
           <button type="submit" className="button button--primary">
             {t('leagueResults.save')}
           </button>
@@ -530,6 +601,16 @@ const KINDS_OF_A_NEW_EVENT = dogadjaj.fields
 const EVENT_BOX = unosRezultata.fields
   .filter((one) => one.name === 'eventName')
   .map((one) => ({ ...one, hintKey: 'leagueResults.eventHint' }))
+
+/**
+ * HOW MANY OF THE TWELVE COLUMNS OF THE BLOCK A BOX TAKES FROM 51.25em, as the approved draft `08-unos-rezultata`
+ * gives them: Događaj 6, Datum 3, Vrsta događaja 3 | Mesto with Država 7, Naziv trke 5 | Vrsta trke 3 and each
+ * figure 3. Handed to the sheet as a number (`EnterResults.css`), so the box keeps the one class every hand written
+ * field of the portal is counted by (`forms/controlHeight.test.tsx`).
+ */
+function shareOf(box: string): number {
+  return box === 'eventName' ? 6 : box === 'city' ? 7 : box === 'raceName' ? 5 : 3
+}
 
 /** The id of the sentence under one box of the block, which that box is described by. */
 const blockProblemId = (box: string) => `league-block-${box}-problem`
@@ -599,7 +680,7 @@ function TheBlockAndTheRows() {
         .join(' ') || undefined
 
     return (
-      <div className="field" key={name}>
+      <div className="field league-block__box" key={name} style={{ '--league-box-share': shareOf(name) }}>
         <AskedLabel id={`league-block-${name}`} className="field__label">
           {label}
         </AskedLabel>
@@ -619,170 +700,169 @@ function TheBlockAndTheRows() {
     )
   }
 
+  /* THE BLOCK IN THREE LINES ON A DESKTOP (the approved draft `08-unos-rezultata`: „Gornji deo forme u tri reda"):
+     every box in one grid of twelve, each with the share the draft gives it (`EnterResults.css`), in the order the
+     screen has always drawn them, so a box the block does not draw leaves no hole (PDL, 04.12.2026: „polja bloka
+     kojih nema ne ostavljaju rupu"). The boxes keep the height of every form (04.12.2026, (1)). */
   const above = (
-    <div className="races">
-      <fieldset className="race">
-        <legend className="race__legend">{t('newResult.eventName')}</legend>
-        <div className="race__row">
-          {box(
-            'eventName',
-            t('newResult.eventName'),
-            (described) => (
-              <Suggesting
-                shared={{
-                  className: heldControl(false),
-                  id: 'league-block-eventName',
-                  name: 'eventName',
-                  maxLength: limitOf(dogadjaj, 'name'),
-                  'aria-required': true,
-                  'aria-invalid': said('eventName') !== undefined,
-                  'aria-describedby': described,
-                }}
-                value={block.eventName}
-                suggestions={offeredEvents}
-                unreadable={
-                  events.status === 'error' ? { said: t('data.error'), named: t('admin.events'), read: events } : undefined
-                }
-                onType={(next) => setBlock((now) => typingTheEvent(now, next, offeredEvents, calendar))}
-                onChoose={(one) => setBlock((now) => choosingTheEvent(now, one, calendar))}
-              />
-            ),
-            hintOf(EVENT_BOX),
-          )}
-          {/* A new event's one date, and a new race's own day on an event of the calendar, which starts
-              as the event's; a race of the calendar has its day, so none is asked. */}
-          {block.race === null &&
-            box('date', t(block.event === null ? 'admin.field.date' : 'newResult.date'), (described) => (
-              <DatePicker
-                id="league-block-date"
-                name="date"
+    <fieldset className="league-block">
+      <legend className="league-block__legend">{t('newResult.eventName')}</legend>
+      <div className="league-block__boxes">
+        {box(
+          'eventName',
+          t('newResult.eventName'),
+          (described) => (
+            <Suggesting
+              shared={{
+                className: heldControl(false),
+                id: 'league-block-eventName',
+                name: 'eventName',
+                maxLength: limitOf(dogadjaj, 'name'),
+                'aria-required': true,
+                'aria-invalid': said('eventName') !== undefined,
+                'aria-describedby': described,
+              }}
+              value={block.eventName}
+              suggestions={offeredEvents}
+              unreadable={
+                events.status === 'error' ? { said: t('data.error'), named: t('admin.events'), read: events } : undefined
+              }
+              onType={(next) => setBlock((now) => typingTheEvent(now, next, offeredEvents, calendar))}
+              onChoose={(one) => setBlock((now) => choosingTheEvent(now, one, calendar))}
+            />
+          ),
+          hintOf(EVENT_BOX),
+        )}
+        {/* A new event's one date, and a new race's own day on an event of the calendar, which starts
+            as the event's; a race of the calendar has its day, so none is asked. */}
+        {block.race === null &&
+          box('date', t(block.event === null ? 'admin.field.date' : 'newResult.date'), (described) => (
+            <DatePicker
+              id="league-block-date"
+              name="date"
+              required
+              value={block.date}
+              invalid={said('date') !== undefined}
+              describedBy={described}
+              within={yearsOfTheDay(block, seasons, offeredEvents)}
+              onChange={(next) => setBlock((now) => changingTheDay(now, next, ofTheBlock))}
+            />
+          ))}
+        {(block.event === null || edition) &&
+          box('eventKind', t('admin.field.kind'), () => (
+            <select
+              id="league-block-eventKind"
+              className={heldControl(false)}
+              aria-required="true"
+              value={block.eventKind}
+              onChange={(chosen) => setBlock((now) => ({ ...now, eventKind: chosen.target.value }))}
+            >
+              {KINDS_OF_A_NEW_EVENT.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {t(option.labelKey)}
+                </option>
+              ))}
+            </select>
+          ))}
+        {(block.event === null || edition) &&
+          box('city', t('newResult.city'), (described) => {
+            /* WHAT IS WRONG MAY BE THE COUNTRY AND NOT THE TOWN (`form.errors.countryMissing`): the field
+               has a control of its own for it, and the form of the member hands it the same four things
+               for the same case (`forms/FormRenderer.tsx`, `aboutCountry`). Handed only `invalid`, the
+               cursor went to the town, which is not wrong, and the country that is was not marked, so a
+               reader was told „Izaberi državu uz mesto." while standing on a box that had nothing to
+               choose. PENDING, review of PR 600, 20.10.2026. */
+            const aboutTheCountry = said('city')?.key === 'form.errors.countryMissing'
+            const problem = blockProblemId('city')
+
+            return (
+              <PlaceField
+                id="league-block-city"
+                name="city"
                 required
-                value={block.date}
-                invalid={said('date') !== undefined}
+                value={block.city}
+                country={block.country}
+                wrote={block.countryWrote}
+                invalid={said('city') !== undefined && !aboutTheCountry}
+                countryInvalid={aboutTheCountry}
                 describedBy={described}
-                within={yearsOfTheDay(block, seasons, offeredEvents)}
-                onChange={(next) => setBlock((now) => changingTheDay(now, next, ofTheBlock))}
+                /* The town keeps what says how it works and stops carrying the country's sentence. */
+                withoutError={
+                  (described ?? '')
+                    .split(' ')
+                    .filter((one) => one !== '' && one !== problem)
+                    .join(' ') || undefined
+                }
+                errorOnly={aboutTheCountry ? problem : undefined}
+                onChange={(city, country, wrote) => setBlock((now) => withThePlace(now, city, country, wrote))}
               />
-            ))}
-          {(block.event === null || edition) &&
-            box('eventKind', t('admin.field.kind'), () => (
-              <select
-                id="league-block-eventKind"
-                className={heldControl(false)}
-                aria-required="true"
-                value={block.eventKind}
-                onChange={(chosen) => setBlock((now) => ({ ...now, eventKind: chosen.target.value }))}
-              >
-                {KINDS_OF_A_NEW_EVENT.map((option) => (
+            )
+          })}
+        {box(
+          'raceName',
+          t('newResult.raceName'),
+          (described) => (
+            <Suggesting
+              shared={{
+                className: heldControl(false),
+                id: 'league-block-raceName',
+                name: 'raceName',
+                maxLength: limitOf(unosRezultata, 'raceName'),
+                'aria-required': true,
+                'aria-invalid': said('raceName') !== undefined,
+                'aria-describedby': described,
+              }}
+              value={block.raceName}
+              suggestions={offeredRaces}
+              unreadable={
+                races.status === 'error' ? { said: t('data.error'), named: t('event.races'), read: races } : undefined
+              }
+              onType={(next) => setBlock((now) => typingTheRace(now, next))}
+              onChoose={(one) => setBlock((now) => choosingTheRace(now, one, run))}
+            />
+          ),
+          hintOf(RACE_BOX),
+        )}
+        {block.race === null &&
+          box('raceKind', t('newResult.raceKind'), () => (
+            <select
+              id="league-block-raceKind"
+              className={heldControl(false)}
+              aria-required="true"
+              value={block.kind}
+              onChange={(chosen) => setBlock((now) => ({ ...now, kind: raceKind(chosen.target.value) }))}
+            >
+              {unosRezultata.fields
+                .filter((one) => one.name === 'raceKind')
+                .flatMap((field) => optionsFor(field, {}))
+                .map((option) => (
                   <option key={option.value} value={option.value}>
                     {t(option.labelKey)}
                   </option>
                 ))}
-              </select>
-            ))}
-          {(block.event === null || edition) &&
-            box('city', t('newResult.city'), (described) => {
-              /* WHAT IS WRONG MAY BE THE COUNTRY AND NOT THE TOWN (`form.errors.countryMissing`): the field
-                 has a control of its own for it, and the form of the member hands it the same four things
-                 for the same case (`forms/FormRenderer.tsx`, `aboutCountry`). Handed only `invalid`, the
-                 cursor went to the town, which is not wrong, and the country that is was not marked, so a
-                 reader was told „Izaberi državu uz mesto." while standing on a box that had nothing to
-                 choose. PENDING, review of PR 600, 20.10.2026. */
-              const aboutTheCountry = said('city')?.key === 'form.errors.countryMissing'
-              const problem = blockProblemId('city')
-
-              return (
-                <PlaceField
-                  id="league-block-city"
-                  name="city"
-                  required
-                  value={block.city}
-                  country={block.country}
-                  wrote={block.countryWrote}
-                  invalid={said('city') !== undefined && !aboutTheCountry}
-                  countryInvalid={aboutTheCountry}
-                  describedBy={described}
-                  /* The town keeps what says how it works and stops carrying the country's sentence. */
-                  withoutError={
-                    (described ?? '')
-                      .split(' ')
-                      .filter((one) => one !== '' && one !== problem)
-                      .join(' ') || undefined
-                  }
-                  errorOnly={aboutTheCountry ? problem : undefined}
-                  onChange={(city, country, wrote) => setBlock((now) => withThePlace(now, city, country, wrote))}
-                />
-              )
-            })}
-        </div>
-        <div className="race__row">
-          {box(
-            'raceName',
-            t('newResult.raceName'),
-            (described) => (
-              <Suggesting
-                shared={{
-                  className: heldControl(false),
-                  id: 'league-block-raceName',
-                  name: 'raceName',
-                  maxLength: limitOf(unosRezultata, 'raceName'),
-                  'aria-required': true,
-                  'aria-invalid': said('raceName') !== undefined,
-                  'aria-describedby': described,
-                }}
-                value={block.raceName}
-                suggestions={offeredRaces}
-                unreadable={
-                  races.status === 'error' ? { said: t('data.error'), named: t('event.races'), read: races } : undefined
-                }
-                onType={(next) => setBlock((now) => typingTheRace(now, next))}
-                onChoose={(one) => setBlock((now) => choosingTheRace(now, one, run))}
-              />
-            ),
-            hintOf(RACE_BOX),
-          )}
-          {block.race === null &&
-            box('raceKind', t('newResult.raceKind'), () => (
-              <select
-                id="league-block-raceKind"
-                className={heldControl(false)}
-                aria-required="true"
-                value={block.kind}
-                onChange={(chosen) => setBlock((now) => ({ ...now, kind: raceKind(chosen.target.value) }))}
-              >
-                {unosRezultata.fields
-                  .filter((one) => one.name === 'raceKind')
-                  .flatMap((field) => optionsFor(field, {}))
-                  .map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {t(option.labelKey)}
-                    </option>
-                  ))}
-              </select>
-            ))}
-        </div>
-        {block.race === null && block.kind === 'time' && <p className="rate__hint">{t('review.limitNote')}</p>}
-        {block.race === null && figuresOfANewRace(block.kind).length > 0 && (
-          <div className="race__row">
-            {figuresOfANewRace(block.kind).map((figure) =>
-              box(figure, t(`newResult.${figure}`), (described) => (
-                <input
-                  id={`league-block-${figure}`}
-                  className={heldControl(false)}
-                  type="text"
-                  inputMode={figure === 'distanceKm' ? 'decimal' : 'numeric'}
-                  aria-required="true"
-                  aria-invalid={said(figure) !== undefined}
-                  aria-describedby={described}
-                  value={block[figure]}
-                  onChange={(typed) => setBlock((now) => ({ ...now, [figure]: typed.target.value }))}
-                />
-              )),
-            )}
-          </div>
+            </select>
+          ))}
+        {block.race === null && block.kind === 'time' && (
+          <p className="rate__hint league-block__note">{t('review.limitNote')}</p>
         )}
-      </fieldset>
-    </div>
+        {block.race === null &&
+          figuresOfANewRace(block.kind).map((figure) =>
+            box(figure, t(`newResult.${figure}`), (described) => (
+              <input
+                id={`league-block-${figure}`}
+                className={heldControl(false)}
+                type="text"
+                inputMode={figure === 'distanceKm' ? 'decimal' : 'numeric'}
+                aria-required="true"
+                aria-invalid={said(figure) !== undefined}
+                aria-describedby={described}
+                value={block[figure]}
+                onChange={(typed) => setBlock((now) => ({ ...now, [figure]: typed.target.value }))}
+              />
+            )),
+          )}
+      </div>
+    </fieldset>
   )
 
   return (

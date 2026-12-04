@@ -86,6 +86,7 @@ export function MemberChoice({
   invalid,
   describedBy,
   fitted = false,
+  placeholder,
   onType,
   onChoose,
 }: {
@@ -98,6 +99,10 @@ export function MemberChoice({
   /** Where the box stands beside a button and not in a row of boxes of its own: it is as wide as the longest
    *  name it offers (`MemberChoice.css`), where it would otherwise take the whole width it is given. */
   fitted?: boolean
+  /** What the empty box says it takes, where the column over it is the only name it shows: the rows of results
+   *  (owner, 04.12.2026, PDL „Ekran „Unos rezultata za događaj” po nacrtu 08”: „polje izbora člana u redu dobija
+   *  opis „Ime ili članski broj” kao u nacrtu, samo na redovima rezultata”). Nothing anywhere else. */
+  placeholder?: string
   onType: (next: string) => void
   onChoose: (one: Suggestion) => void
 }) {
@@ -203,6 +208,7 @@ export function MemberChoice({
         role="combobox"
         /* The browser's own list of what was typed here before would stand over this one. */
         autoComplete="off"
+        placeholder={placeholder}
         aria-expanded={drawn}
         aria-controls={listId}
         aria-autocomplete="list"
