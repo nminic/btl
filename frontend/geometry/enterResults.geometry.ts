@@ -1,0 +1,282 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { expect, type Page } from '@playwright/test'
+import { label, notMeasured, test } from './support/harness.ts'
+import type { Answers, At } from './support/harness.ts'
+
+/**
+ * THE ENTRY OF RESULTS BY THE LEAGUE, ASKED OF CHROME (owner, 28.11.2026: „Odobravam ekrane", the approved draft
+ * `08-unos-rezultata`; 04.12.2026, PDL „Ekran „Unos rezultata za događaj” po nacrtu 08”): the block and the table of
+ * `pages/event/EnterResults.css`, on the moderator's own screen and on the entry of an event's page.
+ *
+ * jsdom lays nothing out, so `pages/event/enterForAnEvent.test.tsx` holds what a row says and does, and this holds
+ * where it stands:
+ *
+ * 1. **Neither the page nor the box of the table scrolls sideways** (PDL P24), at 360, 768, 1000 and 1280 and at
+ *    360 and 1280 with the text at 200%, with four rows, on a race of a length and on a free one (six figures).
+ * 2. **The shape each width draws**: from 62.5em one row a member, the member, his figures and the cross on one
+ *    line; below it the member on a line of his own and the figures and the cross on the line under him, the cross
+ *    beside the figures (O3: „radnje ostaju vidljive u redu").
+ * 3. **How tall a row is**: at most 48px on a desktop (the draft: „red 44 px"), at most 96px on a telephone for the
+ *    three figures of a race of a length (O3: „red oko 96 px"), with a margin for the fonts of the runner of CI.
+ * 4. **One height in a row and another in the block** (04.12.2026, (1)): every box of a row and the cross are one
+ *    height, 2.25rem; every box of the block is the height of every form, 3rem.
+ * 5. **The block in three lines from 820px** (the draft: „Gornji deo forme u tri reda"), when it draws every box.
+ * 6. **Each head stands over its box**, at every width.
+ * 7. **The order the keyboard goes in is the order the eye reads in** (WCAG 2.2 SC 2.4.3): the cursor's own trip
+ *    through a row (`owed`, `added`, `EnterResults.tsx`) follows the document, so the document must read left to
+ *    right and line by line.
+ *
+ * <p><b>The mutations that fell it</b>: the table taken from 62.5em down to 51.25em (2, and 1 at 1280 and 200%);
+ * the boxes of a row given `--control-height` (3 and 4); the grid of twelve taken from the block (5); the cross
+ * given the whole width of a line (2 and 7); the column of the member given a width of 30rem (1).
+ */
+
+const MOCK = fileURLToPath(new URL('../src/test/mock/', import.meta.url))
+
+/** Every answer of the sample, under the address it answers (the shape `memberChoice.geometry.ts` reads it in). */
+function everyAnswer(dir = MOCK, prefix = ''): Record<string, unknown> {
+  return Object.fromEntries(
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry): [string, unknown][] => {
+      const at = join(dir, entry.name)
+
+      if (entry.isDirectory()) {
+        return Object.entries(everyAnswer(at, `${prefix}${entry.name}/`))
+      }
+
+      return entry.name.endsWith('.json')
+        ? [[`/api/${prefix}${entry.name.slice(0, -'.json'.length)}`, JSON.parse(readFileSync(at, 'utf-8'))]]
+        : []
+    }),
+  )
+}
+
+const SAMPLE = everyAnswer()
+
+const ANSWERS: Answers = { ...SAMPLE, '/api/me': { role: 'superadmin', account: 41, membershipBasis: null } }
+
+/** The event of the entry on an event's page (`memberChoice.geometry.ts` measures the same one). */
+const EVENT = 'maraton-maratona-2015'
+
+function theRace(): number {
+  const events = SAMPLE['/api/events']
+  const races = SAMPLE['/api/races']
+
+  if (!Array.isArray(events) || !Array.isArray(races)) {
+    throw notMeasured('the sample carries no events or no races')
+  }
+
+  const event: unknown = events.find((one: unknown) => Reflect.get(Object(one), 'slug') === EVENT)
+  const id: unknown = Reflect.get(Object(event), 'id')
+  const race: unknown = Reflect.get(Object(races.filter((one: unknown) => Reflect.get(Object(one), 'eventId') === id).at(-1)), 'id')
+
+  if (typeof race !== 'number') {
+    throw notMeasured(`the sample has no race of ${EVENT}`)
+  }
+
+  return race
+}
+
+const WIDTHS: At[] = [
+  { width: 360, text: 100 },
+  { width: 768, text: 100 },
+  { width: 1000, text: 100 },
+  { width: 1280, text: 100 },
+  { width: 360, text: 200 },
+  { width: 1280, text: 200 },
+]
+
+/** Whether a width draws the shape of a table: from 62.5em, which moves with the text. */
+const wide = (at: At) => at.width / (at.text / 100) >= 1000
+
+/** Whether a width draws the block in three lines: from 51.25em. */
+const lined = (at: At) => at.width / (at.text / 100) >= 820
+
+type Box = { top: number; bottom: number; left: number; right: number }
+
+/** What the screen says of itself, read once the rows asked for are there. */
+async function readTheScreen(page: Page) {
+  return page.evaluate(() => {
+    const table = document.querySelector('table.league-rows')
+    const scroll = table?.closest('.table-scroll')
+
+    if (table === null || table === undefined || scroll === null || scroll === undefined) {
+      throw new Error('the table of the rows is not on the page in a box of its own')
+    }
+
+    const rect = (one: Element): Box => {
+      const found = one.getBoundingClientRect()
+
+      return { top: found.top, bottom: found.bottom, left: found.left, right: found.right }
+    }
+    const drawn = (one: Element) => getComputedStyle(one).display !== 'none' && one.getClientRects().length > 0
+    const rows = [...table.querySelectorAll('tbody tr.league-rows__row')].map((row) => ({
+      row: rect(row),
+      member: rect(row.querySelector('.league-rows__member input') ?? row),
+      figures: [...row.querySelectorAll('.league-rows__figure input')].map(rect),
+      cross: [...row.querySelectorAll('.league-rows__act button')].map(rect),
+      /* Everything the keyboard stops on in the row, in the order of the document. */
+      stops: [...row.querySelectorAll('input, button')].filter(drawn).map(rect),
+    }))
+    const heads = [...table.querySelectorAll('thead th.league-rows__figure')].map(rect)
+    const block = [...document.querySelectorAll('.league-block__boxes > .league-block__box')]
+    const blockControls = [...document.querySelectorAll('.league-block__boxes input, .league-block__boxes select')]
+      .filter(drawn)
+      .filter((one) => one.closest('.place__list') === null)
+
+    return {
+      sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      boxSideways: scroll.scrollWidth - scroll.clientWidth,
+      shape: getComputedStyle(table).display,
+      rows,
+      heads,
+      /* The lines of the block: the tops its boxes start on, a pixel apart counted as one. */
+      blockLines: new Set(block.map((one) => Math.round(one.getBoundingClientRect().top))).size,
+      blockHeights: blockControls.map((one) => one.getBoundingClientRect().height),
+      rem: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
+    }
+  })
+}
+
+/** Opens the moderator's own screen with four rows, and the kind of the new race chosen. */
+async function openTheScreen(open: (at: At, path: string, ready: string, answers: Answers) => Promise<{ page: Page }>, at: At, kind: 'length' | 'free') {
+  const { page } = await open(at, '/sr/administracija/unos-rezultata', 'table.league-rows', ANSWERS)
+
+  if (kind === 'free') {
+    await page.getByLabel(/^Vrsta trke/).selectOption('free')
+  }
+
+  for (let more = 0; more < 3; more += 1) {
+    await page.getByRole('button', { name: /Dodaj člana/ }).click()
+  }
+
+  await page.locator('tbody tr.league-rows__row').nth(3).waitFor({ state: 'visible' })
+  await page.mouse.move(1, 1)
+
+  return page
+}
+
+const near = (a: number, b: number) => Math.abs(a - b) <= 1
+
+for (const at of WIDTHS) {
+  for (const kind of ['length', 'free'] as const) {
+    test(`the rows of the moderator's screen, a race ${kind === 'length' ? 'of a length' : 'that is free'}, ${label(at)}`, async ({ open }) => {
+      const page = await openTheScreen(open, at, kind)
+      const seen = await readTheScreen(page)
+      const rowControl = 2.25 * seen.rem
+
+      /* 1 */
+      expect(seen.sideways, 'the page scrolls sideways').toBe(0)
+      expect(seen.boxSideways, 'the box of the table scrolls sideways').toBe(0)
+      expect(seen.rows, 'four rows were asked for').toHaveLength(4)
+
+      /* 2 */
+      expect(seen.shape, 'the shape the width draws').toBe(wide(at) ? 'table' : 'block')
+
+      for (const [index, one] of seen.rows.entries()) {
+        const where = `row ${String(index + 1)}`
+        const cross = one.cross[0]
+        const last = one.figures.at(-1)
+
+        if (cross === undefined || last === undefined) {
+          throw notMeasured(`${where} drew no cross or no figure`)
+        }
+
+        expect(one.figures, `${where}: its figures`).toHaveLength(kind === 'length' ? 3 : 6)
+
+        if (wide(at)) {
+          for (const figure of one.figures) {
+            expect(near(figure.top, one.member.top), `${where}: a figure on the member's line`).toBe(true)
+          }
+
+          expect(near(cross.top, one.member.top), `${where}: the cross on the member's line`).toBe(true)
+          /* 3 */
+          expect(one.row.bottom - one.row.top, `${where}: how tall the row is`).toBeLessThanOrEqual(48 * (at.text / 100))
+        } else {
+          expect(one.figures[0]?.top ?? 0, `${where}: the figures under the member`).toBeGreaterThanOrEqual(one.member.bottom)
+          expect(near(cross.top, last.top), `${where}: the cross beside the last line of figures`).toBe(true)
+          expect(cross.left, `${where}: the cross after the figures`).toBeGreaterThanOrEqual(last.right)
+
+          if (kind === 'length' && at.text === 100) {
+            /* 3 */
+            expect(one.row.bottom - one.row.top, `${where}: how tall the row is`).toBeLessThanOrEqual(96)
+          }
+        }
+
+        /* 4 */
+        for (const box of [one.member, ...one.figures, cross]) {
+          expect(Math.abs(box.bottom - box.top - rowControl), `${where}: a box of the row is 2.25rem`).toBeLessThanOrEqual(1)
+        }
+
+        /* 7 */
+        for (const [step, stop] of one.stops.entries()) {
+          const before = one.stops[step - 1]
+
+          if (before !== undefined) {
+            const nextLine = stop.top >= before.bottom - 1
+            const sameLineAfter = near(stop.top, before.top) && stop.left >= before.right - 1
+
+            expect(nextLine || sameLineAfter, `${where}: stop ${String(step + 1)} is read after stop ${String(step)}`).toBe(true)
+          }
+        }
+      }
+
+      /* 6 */
+      const first = seen.rows[0]
+
+      expect(seen.heads, 'a head for every figure').toHaveLength(first?.figures.length ?? -1)
+
+      for (const [index, head] of seen.heads.entries()) {
+        const figure = first?.figures[index]
+
+        if (figure === undefined) {
+          throw notMeasured('the first row drew fewer figures than there are heads')
+        }
+
+        const middle = (head.left + head.right) / 2
+
+        expect(middle >= figure.left - 1 && middle <= figure.right + 1, `the head of figure ${String(index + 1)} over its box`).toBe(true)
+        expect(head.bottom, `the head of figure ${String(index + 1)} above the first row`).toBeLessThanOrEqual(figure.top + 1)
+      }
+
+      /* 4 and 5 */
+      for (const height of seen.blockHeights) {
+        expect(Math.abs(height - 3 * seen.rem), 'a box of the block is the height of every form').toBeLessThanOrEqual(1)
+      }
+
+      if (lined(at) && kind === 'length') {
+        expect(seen.blockLines, 'the block in three lines').toBe(3)
+      }
+    })
+  }
+}
+
+/* The entry of an event's page is short, so the desktop is asked for a window shorter than it, where a desktop draws
+   the scrollbar every reader's has (`support/harness.ts`). */
+const OF_AN_EVENT: At[] = [
+  { width: 360, text: 100 },
+  { width: 1280, text: 100, height: 600 },
+  { width: 360, text: 200 },
+]
+
+for (const at of OF_AN_EVENT) {
+  test(`the entry on an event's page draws the same table, ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, `/sr/kalendar/${EVENT}/rezultati?trka=${String(theRace())}`, 'table.league-rows', ANSWERS)
+
+    await page.getByRole('button', { name: /Dodaj člana/ }).click()
+    await page.locator('tbody tr.league-rows__row').nth(1).waitFor({ state: 'visible' })
+
+    const seen = await readTheScreen(page)
+
+    expect(seen.sideways, 'the page scrolls sideways').toBe(0)
+    expect(seen.boxSideways, 'the box of the table scrolls sideways').toBe(0)
+    expect(seen.shape, 'the shape the width draws').toBe(wide(at) ? 'table' : 'block')
+
+    for (const one of seen.rows) {
+      for (const box of [one.member, ...one.figures, ...one.cross]) {
+        expect(Math.abs(box.bottom - box.top - 2.25 * seen.rem), 'a box of the row is 2.25rem').toBeLessThanOrEqual(1)
+      }
+    }
+  })
+}
