@@ -116,6 +116,10 @@ describe('members of a team moved by the administration', () => {
       expect(within(panel).getByRole('button', { name: 'Izbaci iz tima: Relja Momčilović (000002)' }))
         .toBeVisible()
 
+      /* NO DESCRIPTION IN THE EMPTY BOX: „Ime ili članski broj” is the rows of results' alone (PDL 04.12.2026,
+         review of PR 871). */
+      expect(within(panel).getByRole('combobox', { name: 'Član koga dodaješ' })).not.toHaveAttribute('placeholder')
+
       await user.click(within(panel).getByRole('combobox', { name: 'Član koga dodaješ' }))
 
       expect(within(screen.getByRole('listbox', { name: 'Ponuđeni članovi' })).getAllByRole('option').map((one) => one.textContent)).toEqual([

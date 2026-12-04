@@ -467,6 +467,12 @@ describe('the entry of several members', () => {
 
     await waitFor(() => expect(sentenceOf(1)).toHaveTextContent('Član već ima rezultat na ovoj trci.'))
     expect(sentenceOf(0)).toHaveTextContent('Isti član je unet u više redova.')
+    /* AND THE BOX OF A FIGURE IS DESCRIBED BY ITS OWN ROW'S SENTENCE TOO (review of PR 871): a screen reader on
+       „Sati, 2. red” reads the reason of the second row, not the first's, which a figure box pointed at the first
+       row's sentence would read while the member box beside it read the right one. */
+    expect(box('Sati', 0)).toHaveAccessibleDescription('Isti član je unet u više redova.')
+    expect(box('Sati', 1)).toHaveAccessibleDescription(/^Član već ima rezultat na ovoj trci\./)
+    expect(box('Sati', 1)).not.toHaveAccessibleDescription(/Isti član je unet/)
     server.stop()
   }, SLOW)
 

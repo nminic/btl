@@ -445,6 +445,9 @@ describe('a payment that waits, confirmed or set aside', () => {
     expect(screen.getByRole('combobox', { name: 'Član za ovu uplatu' })).toHaveAccessibleDescription(
       'predlog po imenu uplatioca predlog: Ana Anić (000006), Zagreb',
     )
+    /* AND NO DESCRIPTION OF THE EMPTY BOX BESIDE IT: „Ime ili članski broj” is the rows of results' alone (PDL
+       04.12.2026, review of PR 871). */
+    expect(screen.getByRole('combobox', { name: 'Član za ovu uplatu' })).not.toHaveAttribute('placeholder')
 
     await user.click(screen.getByRole('button', { name: 'Potvrdi: Duško Kunić (000004), Beograd' }))
 

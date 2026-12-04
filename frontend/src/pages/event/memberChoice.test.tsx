@@ -99,7 +99,36 @@ function drawn(members = MEMBERS) {
 const names = () => screen.getAllByRole('option').map((one) => one.textContent)
 
 describe('the box of a member', () => {
-  it('is shut at first, and a press on it opens a listbox of every member, which a second press shuts', async () => {
+  /* THE DESCRIPTION OF THE EMPTY BOX IS THE ROWS OF RESULTS' AND NOBODY ELSE'S (owner, 04.12.2026, PDL „Ekran „Unos
+     rezultata za događaj” po nacrtu 08”: „opis „Ime ili članski broj” ... samo na redovima rezultata”; review of PR
+     871): the box draws what it is given, and where it is given nothing it draws nothing, so the boxes on Uplate and on
+     the panel of a team, which are given nothing, carry no description. */
+  it('draws the description it is given, and none where it is given none', () => {
+    const none = drawn().box
+
+    expect(none).not.toHaveAttribute('placeholder')
+
+    render(
+      <I18nProvider locale="sr">
+        <label htmlFor="described">Član opisan</label>
+        <MemberChoice
+          id="described"
+          name="described"
+          value=""
+          suggestions={MEMBERS}
+          invalid={false}
+          describedBy={undefined}
+          placeholder="Ime ili članski broj"
+          onType={() => undefined}
+          onChoose={() => undefined}
+        />
+      </I18nProvider>,
+    )
+
+    expect(screen.getByRole('combobox', { name: 'Član opisan' })).toHaveAttribute('placeholder', 'Ime ili članski broj')
+  })
+
+  it('is shut at first,and a press on it opens a listbox of every member, which a second press shuts', async () => {
     const user = setupUser()
     const { box } = drawn()
 

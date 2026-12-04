@@ -411,3 +411,108 @@ for (const place of PLACEHOLDER_PLACES) {
     expect(ratio(laid, ground.rgb), `the description is ${ratio(laid, ground.rgb).toFixed(2)}:1 on its ground`).toBeGreaterThanOrEqual(4.5)
   })
 }
+
+/* THE SHARE EACH BOX OF THE BLOCK TAKES, ASKED OF THE DRAFT AND NOT OF THE SCREEN (review of PR 871, NIZAK 1): the draft
+   gives Događaj 6, Datum 3, Vrsta događaja 3 | Mesto i Država 7, Naziv trke 5 | Vrsta trke 3 and each figure 3, in twelfths
+   of the block. The guard above counts the lines (three), which two boxes that swapped their shares still make; here each
+   box is measured against its twelfths: a box of `s` twelfths is `s` columns and `s - 1` gaps wide. The shares are written
+   out HERE, from the draft, and are not read off `shareOf`, which is what is being asked. */
+const DRAFT_SHARES: [string, number][] = [
+  ['Događaj', 6],
+  ['Datum', 3],
+  ['Vrsta događaja', 3],
+  ['Mesto', 7],
+  ['Naziv trke', 5],
+  ['Vrsta trke', 3],
+]
+
+for (const at of WIDTHS.filter(lined)) {
+  test(`every box of the block takes the share of the draft at ${label(at)}`, async ({ open }) => {
+    const page = await openTheScreen(open, at, 'length')
+    const seen = await page.evaluate(() => {
+      const grid = document.querySelector('.league-block__boxes')
+
+      if (grid === null) {
+        throw new Error('the block of the event and the race is not on the page')
+      }
+
+      return {
+        width: grid.getBoundingClientRect().width,
+        gap: Number.parseFloat(getComputedStyle(grid).columnGap),
+        boxes: [...grid.querySelectorAll(':scope > .league-block__box')].map((one) => ({
+          label: (one.querySelector('label')?.textContent ?? '').trim(),
+          width: one.getBoundingClientRect().width,
+        })),
+      }
+    })
+    const unit = (seen.width - 11 * seen.gap) / 12
+    const named = new Set<string>()
+
+    expect(seen.boxes.length, 'the block draws its boxes').toBeGreaterThanOrEqual(6)
+
+    for (const box of seen.boxes) {
+      const share = DRAFT_SHARES.find(([name]) => box.label.startsWith(name))?.[1] ?? 3
+
+      named.add(box.label)
+      expect(box.width, `the box „${box.label}” is ${String(share)} twelfths`).toBeCloseTo(share * unit + (share - 1) * seen.gap, 0)
+    }
+
+    for (const [name] of DRAFT_SHARES) {
+      expect([...named].some((one) => one.startsWith(name)), `the block draws a box „${name}”`).toBe(true)
+    }
+  })
+}
+
+/* THE SENTENCE OF A ROW STANDS UNDER THE WHOLE OF IT (PDL, 04.12.2026: „rečenica greške stoji ispod reda"; review of
+   PR 871, SREDNJI 4): its cell spans every column, so on a desktop it is as wide as the table. With one column it would
+   be the width of the number, 34px, and the sentence would run down it a word to a line. */
+for (const at of WIDTHS) {
+  test(`the sentence of a wrong row is as wide as the table at ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, '/sr/administracija/unos-rezultata', 'table.league-rows', ANSWERS)
+
+    await page.getByRole('button', { name: 'Sačuvaj' }).click()
+    await page.locator('tr.league-rows__said td').first().waitFor({ state: 'visible' })
+
+    const seen = await page.evaluate(() => {
+      const cell = document.querySelector('tr.league-rows__said td')
+      const table = document.querySelector('table.league-rows')
+
+      if (cell === null || table === null) {
+        throw new Error('no sentence under a row, or no table')
+      }
+
+      return { cell: cell.getBoundingClientRect().width, table: table.getBoundingClientRect().width }
+    })
+
+    expect(seen.table, 'the table has a width').toBeGreaterThan(200)
+    expect(seen.cell, 'the cell of the sentence against the table').toBeGreaterThanOrEqual(seen.table - 1)
+  })
+}
+
+/* THE CELL OF THE CROSS STAYS WHERE THERE IS NO CROSS (PDL, 04.12.2026: „krstić samo kad ima više od jednog reda, a kolona
+   mu ostaje"; review of PR 871, SREDNJI 5): the columns of one row stand where they stand under two. The screen opens
+   with ONE row, which has no cross, and the figures of it are measured; a second row is added, which gives both a cross,
+   and the figures of the first are measured again. A cell that went with the cross would widen them. */
+for (const at of WIDTHS.filter((one) => one.text === 100)) {
+  test(`the figures of a row are as wide with no cross as with one at ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, '/sr/administracija/unos-rezultata', 'table.league-rows', ANSWERS)
+    const figures = () =>
+      page.evaluate(() => [...document.querySelectorAll('tbody tr.league-rows__row:first-child .league-rows__figure input')].map((one) => one.getBoundingClientRect().width))
+
+    expect(await page.locator('tr.league-rows__row .league-rows__act button').count(), 'one row has no cross').toBe(0)
+
+    const alone = await figures()
+
+    await page.getByRole('button', { name: /Dodaj člana/ }).click()
+    await expect(page.locator('tr.league-rows__row .league-rows__act button')).toHaveCount(2)
+
+    const withACross = await figures()
+
+    expect(alone.length, 'the figures of the row').toBeGreaterThanOrEqual(3)
+    expect(withACross).toHaveLength(alone.length)
+
+    for (const [index, width] of alone.entries()) {
+      expect(Math.abs(width - (withACross[index] ?? Number.NaN)), `figure ${String(index + 1)} with no cross and with one`).toBeLessThanOrEqual(1)
+    }
+  })
+}

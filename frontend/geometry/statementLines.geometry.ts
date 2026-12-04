@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { label, test } from './support/harness.ts'
+import { label, notMeasured, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 
 /**
@@ -171,5 +171,37 @@ for (const at of WIDTHS) {
     if (at.text === 100) {
       expect(probe.sideways).toBe(0)
     }
+  })
+}
+
+/**
+ * AN ARROW THAT MOVES NO LINE DOES NOT SCROLL THE PAGE EITHER (`onLineKey`, `preventDefault`; review of PR 870, the one
+ * claim of that call jsdom cannot hear): on the last line ArrowDown has no line to go to, and what Chrome does with a
+ * key nothing took is scroll the document. The window is made short so the page has somewhere to go, the last line is
+ * given the focus where it stands, and the page must be where it was after the key.
+ */
+for (const at of WIDTHS) {
+  test(`an arrow on the last line scrolls nothing at ${label(at)}`, async ({ open }) => {
+    const { page } = await open({ ...at, height: 400 }, ADDRESS, READY, ANSWERS)
+    const lines = page.locator('.statement__line')
+
+    await lines.last().evaluate((line) => {
+      line.focus({ preventScroll: true })
+    })
+    await expect(lines.last()).toBeFocused()
+
+    const room = await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight)
+
+    if (room < 100) {
+      throw notMeasured(`the page has ${String(room)}px to scroll, too little for a key to be seen scrolling it`)
+    }
+
+    const before = await page.evaluate(() => window.scrollY)
+
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(300)
+
+    expect(await page.evaluate(() => window.scrollY), 'the page scrolled under the arrow').toBe(before)
+    await expect(lines.last()).toBeFocused()
   })
 }
