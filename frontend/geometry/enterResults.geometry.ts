@@ -308,3 +308,26 @@ for (const at of OF_AN_EVENT) {
     }
   })
 }
+
+/* ENTER ON „+ DODAJ ČLANA" IN CHROME (owner, 04.12.2026, PDL „Ekran „Unos rezultata za događaj” po nacrtu 08”, (3) and
+   (4): „Enter na „+ Dodaj člana” dodaje red", and the cursor goes to the member of the new row). The button is a
+   button and not a submit, and Chrome presses it on Enter as it does on a click; jsdom is told how a browser behaves
+   (`user-event`), so it is asked of the browser itself: a row is added, the cursor is on its member, nothing is sent. */
+test('Enter on „+ Dodaj člana" adds a row, puts the cursor on its member and sends nothing, in Chrome', async ({ open }) => {
+  const { page } = await open({ width: 1280, text: 100 }, '/sr/administracija/unos-rezultata', 'table.league-rows', ANSWERS)
+  const sent: string[] = []
+
+  page.on('request', (request) => {
+    if (request.method() !== 'GET') {
+      sent.push(request.url())
+    }
+  })
+
+  await page.getByRole('button', { name: /Dodaj člana/ }).click()
+  await page.getByRole('button', { name: /Dodaj člana/ }).focus()
+  await page.keyboard.press('Enter')
+
+  await expect(page.locator('tbody tr.league-rows__row')).toHaveCount(3)
+  await expect(page.getByLabel('Član, 3. red')).toBeFocused()
+  expect(sent, 'what Enter on the button sent').toEqual([])
+})
