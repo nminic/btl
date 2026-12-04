@@ -405,7 +405,8 @@ for (const place of PLACEHOLDER_PLACES) {
     }
 
     const alpha = hint.alpha * Number(seen.opacity)
-    const laid = hint.rgb.map((channel, index) => channel * alpha + (ground.rgb[index] ?? 0) * (1 - alpha)) as Colour
+    const over = (channel: number, below: number) => channel * alpha + below * (1 - alpha)
+    const laid: Colour = [over(hint.rgb[0], ground.rgb[0]), over(hint.rgb[1], ground.rgb[1]), over(hint.rgb[2], ground.rgb[2])]
 
     expect(ratio(laid, ground.rgb), `the description is ${ratio(laid, ground.rgb).toFixed(2)}:1 on its ground`).toBeGreaterThanOrEqual(4.5)
   })
