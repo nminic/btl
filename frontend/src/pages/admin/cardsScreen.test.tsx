@@ -1151,4 +1151,80 @@ describe('a correction left open when the screen is left', () => {
       server.stop()
     }
   }, SLOW)
+
+  /**
+   * THE CORRECTION OPEN IS ANOTHER CARD'S (review of PR 869, round 2). „Odustani" does not take the typed name back
+   * from the session (that is done when a correction is opened), so what was typed on Morava stays there while the
+   * correction open is Nisava's. Only the card whose correction is open may read it.
+   */
+  it('what was typed on one card and given up is not read by it while another card is the one open', async () => {
+    const server = aQueueOf([TIMOK, MORAVA, NISAVA])
+
+    try {
+      const user = setupUser()
+
+      openTeams()
+      await screen.findByRole('heading', { name: 'Moravski maratonci' })
+      await theMembersAreRead()
+      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' }))
+
+      const name = cardOf('Moravski maratonci').getByLabelText('Naziv tima')
+
+      await user.clear(name)
+      await user.type(name, 'Moravski orlovi')
+      await user.click(cardOf('Moravski orlovi').getByRole('button', { name: 'Odustani' }))
+      await user.click(cardOf('Nišavski koraci').getByRole('button', { name: 'Ispravi' }))
+
+      expect(screen.queryByRole('heading', { name: 'Moravski orlovi' })).toBeNull()
+      expect(cardOf('Moravski maratonci').getByRole('button', { name: 'Odobri' })).toBeVisible()
+
+      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Odobri' }))
+
+      await waitFor(() => {
+        expect(decisionsIn(server.asked)).toHaveLength(1)
+      })
+      expect(decisionsIn(server.asked)[0]?.path).toBe(decisionPath('32'))
+      expect(decisionsIn(server.asked)[0]?.body.team).toMatchObject({ name: 'Moravski maratonci' })
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  it('and the same when the screen is left and come back to before the other card is opened', async () => {
+    const server = aQueueOf([TIMOK, MORAVA, NISAVA])
+
+    try {
+      const user = setupUser()
+      const { router } = openTeams()
+
+      await screen.findByRole('heading', { name: 'Moravski maratonci' })
+      await theMembersAreRead()
+      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' }))
+
+      const name = cardOf('Moravski maratonci').getByLabelText('Naziv tima')
+
+      await user.clear(name)
+      await user.type(name, 'Moravski orlovi')
+      await user.click(cardOf('Moravski orlovi').getByRole('button', { name: 'Odustani' }))
+
+      await router.navigate(`/sr/${QUEUE.results.path}`)
+      await screen.findByRole('heading', { name: 'Red za proveru rezultata', level: 1 })
+      await router.navigate(`/sr/${QUEUE.teams.path}`)
+      await screen.findByRole('heading', { name: 'Moravski maratonci' })
+      await theMembersAreRead()
+      await user.click(cardOf('Nišavski koraci').getByRole('button', { name: 'Ispravi' }))
+
+      expect(screen.queryByRole('heading', { name: 'Moravski orlovi' })).toBeNull()
+
+      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Odobri' }))
+
+      await waitFor(() => {
+        expect(decisionsIn(server.asked)).toHaveLength(1)
+      })
+      expect(decisionsIn(server.asked)[0]?.path).toBe(decisionPath('32'))
+      expect(decisionsIn(server.asked)[0]?.body.team).toMatchObject({ name: 'Moravski maratonci' })
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
 })
