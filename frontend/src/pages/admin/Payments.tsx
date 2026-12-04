@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Prompt } from '../../components/Prompt'
 import { Resource } from '../../components/Resource'
 import type { MembershipDue, Outstanding } from '../../data/types'
@@ -121,6 +121,64 @@ function Statement({
   /* WHAT WAITS, read as the box mounts, which is also after every statement that booked something,
      because that remounts it. Null while it is read and when it could not be. */
   const [waiting, setWaiting] = useState<StatementLine[] | null>(null)
+  /* THE LINE LAST IN FOCUS, the one stop of Tab among the lines, and the lines drawn by their id, so the arrows and a
+     line set aside can give another one the focus (the arrows of the queue of results, `ReviewQueue.tsx`). */
+  const [current, setCurrent] = useState<number | null>(null)
+  const lineElements = useRef(new Map<number, HTMLTableRowElement>())
+  const listed = useRef<number[]>([])
+  /** The line to give the focus to once it is drawn: the one after the line set aside, or before it for the last. */
+  const [focusLine, setFocusLine] = useState<number | null>(null)
+
+  const lineFor = (id: number) => (row: HTMLTableRowElement | null): void => {
+    if (row === null) {
+      lineElements.current.delete(id)
+    } else {
+      lineElements.current.set(id, row)
+    }
+  }
+
+  useEffect(() => {
+    if (focusLine !== null) {
+      /* Only where the focus went with the line, which is the body once the element that held it has left. */
+      if (document.activeElement === document.body) {
+        lineElements.current.get(focusLine)?.focus()
+      }
+
+      setFocusLine(null)
+    }
+  }, [focusLine])
+
+  /**
+   * THE ARROWS BETWEEN THE LINES (owner, 29.11.2026: kretanje strelicama od reda do reda, built with the queue of
+   * results; O11: on this screen NO KEY OF ONE LETTER, so neither J nor K nor any other, and no Home or End). Heard
+   * from the line and from its buttons, never from the box of a member, which takes the arrows itself: the box of a member opens and
+   * walks its own list with them (`MemberChoice.tsx`), and one press must not also move the line. No end wraps.
+   */
+  const onLineKey = (pressed: KeyboardEvent<HTMLTableRowElement>, id: number): void => {
+    if (pressed.altKey || pressed.ctrlKey || pressed.metaKey || pressed.shiftKey) {
+      return
+    }
+
+    const step = pressed.key === 'ArrowDown' ? 1 : pressed.key === 'ArrowUp' ? -1 : 0
+
+    if (step === 0 || pressed.target instanceof HTMLInputElement) {
+      return
+    }
+
+    pressed.preventDefault()
+    lineElements.current.get(listed.current[listed.current.indexOf(id) + step] ?? -1)?.focus()
+  }
+
+  /** After a line is set aside: read the list again, and hand the focus to the line after it, or before it. */
+  const afterSettingAside = (id: number): void => {
+    const at = listed.current.indexOf(id)
+    const heir = listed.current[at + 1] ?? listed.current[at - 1] ?? null
+
+    void whatWaits().then((lines) => {
+      setWaiting(lines)
+      setFocusLine(heir)
+    })
+  }
 
   useEffect(() => {
     let active = true
@@ -191,6 +249,10 @@ function Statement({
           number: one.memberNumber,
           city: one.city,
         })
+
+  const stop = waiting?.some((one) => one.id === current) ? current : (waiting?.[0]?.id ?? null)
+
+  listed.current = waiting === null ? [] : waiting.map((one) => one.id)
 
   return (
     <section className="statement" aria-labelledby={STATEMENT_HEADING}>
@@ -302,9 +364,11 @@ function Statement({
                       whose={whose}
                       due={due}
                       onOpen={onOpen}
-                      onSetAside={() => {
-                        void whatWaits().then(setWaiting)
-                      }}
+                      onSetAside={() => afterSettingAside(one.id)}
+                      rowRef={lineFor(one.id)}
+                      tabStop={one.id === stop}
+                      onFocusLine={() => setCurrent(one.id)}
+                      onLineKey={(pressed) => onLineKey(pressed, one.id)}
                     />
                   ))}
                 </tbody>
@@ -364,12 +428,22 @@ function WaitingLine({
   due,
   onOpen,
   onSetAside,
+  rowRef,
+  tabStop,
+  onFocusLine,
+  onLineKey,
 }: {
   one: StatementLine
   whose: (one: Candidate) => string
   due: MembershipDue[]
   onOpen: (opened: Opened) => void
   onSetAside: () => void
+  /** The line's own element, so the arrows can reach it. */
+  rowRef: (row: HTMLTableRowElement | null) => void
+  /** Whether Tab stops at the line itself: the line last in focus, and the first until one is. */
+  tabStop: boolean
+  onFocusLine: () => void
+  onLineKey: (pressed: KeyboardEvent<HTMLTableRowElement>) => void
 }) {
   const { locale, t } = useI18n()
   /* THE ONE LIST AND WHO IS IN IT BEFORE ANYBODY TOUCHES THE LINE (`statementChoice.ts`). Read off THIS line's
@@ -428,7 +502,15 @@ function WaitingLine({
   }
 
   return (
-    <tr className={open ? 'statement__line statement__line--open' : 'statement__line'}>
+    <tr
+      ref={rowRef}
+      className={open ? 'statement__line statement__line--open' : 'statement__line'}
+      /* THE LINE IS ONE STOP FOR TAB AMONG THE LINES, AND ITS CONTROLS STAY IN THE ORDER OF TAB (owner, 04.12.2026:
+         „Tab ostaje kakav je"; unlike the queue of results, where the controls of the other rows are taken out). */
+      tabIndex={tabStop ? 0 : -1}
+      onFocus={onFocusLine}
+      onKeyDown={onLineKey}
+    >
       {/* THE PAYER WHOLE, on two lines where one does not hold him, because he is how a moderator knows who
           paid (the review of the drafts, 28.11.2026: „uplatilac se ne skraćuje"). */}
       <td className="statement__payer">{one.payer}</td>
