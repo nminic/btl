@@ -491,13 +491,21 @@ for (const at of WIDTHS) {
 
 /* THE CELL OF THE CROSS STAYS WHERE THERE IS NO CROSS (PDL, 04.12.2026: „krstić samo kad ima više od jednog reda, a kolona
    mu ostaje"; review of PR 871, SREDNJI 5): the columns of one row stand where they stand under two. The screen opens
-   with ONE row, which has no cross, and the figures of it are measured; a second row is added, which gives both a cross,
-   and the figures of the first are measured again. A cell that went with the cross would widen them. */
+   with ONE row, which has no cross, and its figures are measured, each by where it stands in the table and how wide it is;
+   a second row is added, which gives both a cross, and the figures of the first are measured again. A column that went
+   with the cross would move them (on a desktop the figures keep their width and the column of the member takes what
+   the cross leaves, so it is the place that shows it; on a telephone the thirds widen). */
 for (const at of WIDTHS.filter((one) => one.text === 100)) {
   test(`the figures of a row are as wide with no cross as with one at ${label(at)}`, async ({ open }) => {
     const { page } = await open(at, '/sr/administracija/unos-rezultata', 'table.league-rows', ANSWERS)
     const figures = () =>
-      page.evaluate(() => [...document.querySelectorAll('tbody tr.league-rows__row:first-child .league-rows__figure input')].map((one) => one.getBoundingClientRect().width))
+      page.evaluate(() =>
+        [...document.querySelectorAll('tbody tr.league-rows__row:first-child .league-rows__figure input')].map((one) => {
+          const box = one.getBoundingClientRect()
+
+          return { left: box.left, width: box.width }
+        }),
+      )
 
     expect(await page.locator('tr.league-rows__row .league-rows__act button').count(), 'one row has no cross').toBe(0)
 
@@ -511,8 +519,11 @@ for (const at of WIDTHS.filter((one) => one.text === 100)) {
     expect(alone.length, 'the figures of the row').toBeGreaterThanOrEqual(3)
     expect(withACross).toHaveLength(alone.length)
 
-    for (const [index, width] of alone.entries()) {
-      expect(Math.abs(width - (withACross[index] ?? Number.NaN)), `figure ${String(index + 1)} with no cross and with one`).toBeLessThanOrEqual(1)
+    for (const [index, box] of alone.entries()) {
+      const other = withACross[index]
+
+      expect(Math.abs(box.width - (other?.width ?? Number.NaN)), `figure ${String(index + 1)}: its width with no cross and with one`).toBeLessThanOrEqual(1)
+      expect(Math.abs(box.left - (other?.left ?? Number.NaN)), `figure ${String(index + 1)}: its place with no cross and with one`).toBeLessThanOrEqual(1)
     }
   })
 }
