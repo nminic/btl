@@ -331,3 +331,82 @@ test('Enter on „+ Dodaj člana" adds a row, puts the cursor on its member and 
   await expect(page.getByLabel('Član, 3. red')).toBeFocused()
   expect(sent, 'what Enter on the button sent').toEqual([])
 })
+
+/* THE DESCRIPTION OF THE EMPTY MEMBER BOX IS READ (WCAG 2.2 SC 1.4.3, 4.5:1; ADL A7; review of PR 871): the browser's
+   own grey for a placeholder is 3.77:1 on the ground of the box, so the colour and the opacity of `::placeholder` are
+   asked of Chrome, laid over the ground the box is drawn on, and the ratio is counted here. */
+const CHANNELS = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/
+
+type Colour = [number, number, number]
+
+function luminance([r, g, b]: Colour): number {
+  const channel = (one: number) => {
+    const scaled = one / 255
+
+    return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4
+  }
+
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+}
+
+function ratio(one: Colour, other: Colour): number {
+  const [light, dark] = [luminance(one), luminance(other)].sort((left, right) => right - left)
+
+  return ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05)
+}
+
+function parse(colour: string): { rgb: Colour; alpha: number } {
+  const found = CHANNELS.exec(colour)
+
+  if (found === null) {
+    throw notMeasured(`a colour Chrome wrote as ${colour} is not rgb`)
+  }
+
+  return { rgb: [Number(found[1]), Number(found[2]), Number(found[3])], alpha: found[4] === undefined ? 1 : Number(found[4]) }
+}
+
+const PLACEHOLDER_PLACES: { name: string; at: At; path: string }[] = [
+  { name: "the moderator's screen", at: { width: 360, text: 100 }, path: '/sr/administracija/unos-rezultata' },
+  { name: "the moderator's screen", at: { width: 1280, text: 100 }, path: '/sr/administracija/unos-rezultata' },
+  { name: "an event's page", at: { width: 360, text: 100 }, path: `/sr/kalendar/${EVENT}/rezultati?trka=RACE` },
+  { name: "an event's page", at: { width: 1280, text: 100, height: 600 }, path: `/sr/kalendar/${EVENT}/rezultati?trka=RACE` },
+]
+
+for (const place of PLACEHOLDER_PLACES) {
+  test(`the description of an empty member box is 4.5:1 or more on ${place.name}, ${label(place.at)}`, async ({ open }) => {
+    const { page } = await open(place.at, place.path.replace('RACE', String(theRace())), '#league-row-1-member', ANSWERS)
+    const seen = await page.evaluate(() => {
+      const box = document.querySelector('#league-row-1-member')
+
+      if (!(box instanceof HTMLInputElement)) {
+        throw new Error('the member box of the first row is not an input')
+      }
+
+      /* The ground the box is drawn on: its own colour, or the nearest one above it that is not clear. */
+      const grounds: string[] = []
+
+      for (let up: Element | null = box; up !== null; up = up.parentElement) {
+        grounds.push(getComputedStyle(up).backgroundColor)
+      }
+
+      const hint = getComputedStyle(box, '::placeholder')
+
+      return { empty: box.value === '', hint: box.placeholder, colour: hint.color, opacity: hint.opacity, grounds }
+    })
+
+    expect(seen.empty, 'the box is empty').toBe(true)
+    expect(seen.hint, 'the box carries a description').not.toBe('')
+
+    const ground = seen.grounds.map(parse).find((one) => one.alpha === 1)
+    const hint = parse(seen.colour)
+
+    if (ground === undefined) {
+      throw notMeasured('no ground of the box is opaque')
+    }
+
+    const alpha = hint.alpha * Number(seen.opacity)
+    const laid = hint.rgb.map((channel, index) => channel * alpha + (ground.rgb[index] ?? 0) * (1 - alpha)) as Colour
+
+    expect(ratio(laid, ground.rgb), `the description is ${ratio(laid, ground.rgb).toFixed(2)}:1 on its ground`).toBeGreaterThanOrEqual(4.5)
+  })
+}

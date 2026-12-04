@@ -220,6 +220,14 @@
   font-size: 0.88rem;
 }
 
+/* The description of the empty member box ("Ime ili članski broj"): the browser's own grey is 3.77:1 on this ground, and
+   the portal asks 4.5:1 (ADL A7), so it takes the muted text colour at full strength, as the searches of the lists do
+   (`AdminEvents.css`, `AdminMembers.css`). */
+.league-rows .league-rows__member .field__control::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
 .league-rows .league-rows__figure .field__control {
   padding-inline-end: var(--space-8);
   text-align: end;
