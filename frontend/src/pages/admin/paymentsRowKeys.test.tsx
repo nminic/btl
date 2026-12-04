@@ -15,8 +15,8 @@ import { STATEMENT_LINES } from './statement'
  *
  * - the arrows move from line to line and stop at either end; J, K, Home, End and the letters of the queue of
  *   results do nothing, and no key presses „Potvrdi" or „Nije članarina";
- * - **the controls of a line stay in the order of Tab** (on the queue of results the controls of every other row
- *   are taken out of it); the line itself is one stop, the one last in focus;
+ * - **Tab stays as it was, forward and back** (on the queue of results the controls of every other row are taken out of
+ *   it, and the row last in focus is a stop): no line is a stop, every control of every line is;
  * - the box of a member keeps its arrows: the focus stays in it and no line moves;
  * - a line set aside gives the focus to the line after it, or before it where it was the last.
  *
@@ -170,39 +170,49 @@ describe('the arrows between the lines of a statement', () => {
     expect(lineOf(lines, 'TREĆI PLATIŠA')).toHaveFocus()
   }, SLOW)
 
-  it('leave Tab as it is: the controls of every line stay in its order, and the line in focus is the one stop of its own', async () => {
+  it('leave Tab as it is, forward and back: no line is a stop, and every control of every line is', async () => {
     const user = setupUser()
     serving()
     renderAt(PAYMENTS, 'superadmin')
 
     const lines = (await theLines()).map((each) => htmlElement(each))
-    const [one, two, three] = lines
 
-    expect(one).toHaveAttribute('tabindex', '0')
-    expect(two).toHaveAttribute('tabindex', '-1')
-    expect(three).toHaveAttribute('tabindex', '-1')
-
-    /* The controls of EVERY line, the box of a member and „Potvrdi" among them, carry no tabindex at all. */
+    /* The lines can take the focus from an arrow and from nothing else. */
     for (const each of lines) {
+      expect(each).toHaveAttribute('tabindex', '-1')
       expect(controlsOf(each).length).toBeGreaterThanOrEqual(3)
       expect(controlsOf(each).filter((control) => control.hasAttribute('tabindex'))).toEqual([])
     }
 
-    /* And they are reached by Tab: from the box of the first line to the box of the second without an arrow. */
-    focus(within(must(one, 'the first line')).getByRole('combobox'))
-    await user.tab({ shift: false })
-    await user.tab()
-    await user.tab()
-    await user.tab()
-    expect(within(must(two, 'the second line')).getByRole('combobox')).toHaveFocus()
+    /* THE STOPS OF TAB AS THE DOCUMENT HOLDS THEM, with no line among them: asked of the page, so a line that is a stop
+       is a stop the walk below meets and this list does not. */
+    const stops = [
+      ...document.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]',
+      ),
+    ].filter((each) => each.tagName !== 'TR' && each.getAttribute('tabindex') !== '-1')
 
-    /* The line last in focus is the stop. */
-    focus(must(three, 'the third line'))
-    await waitFor(() => {
-      expect(three).toHaveAttribute('tabindex', '0')
-    })
-    expect(one).toHaveAttribute('tabindex', '-1')
-    expect(two).toHaveAttribute('tabindex', '-1')
+    expect(stops.length).toBeGreaterThan(lines.length * 3)
+
+    const walked: Element[] = []
+
+    for (let at = 0; at < stops.length; at += 1) {
+      await user.tab()
+      walked.push(must(document.activeElement, 'the element in focus'))
+    }
+
+    expect(walked).toEqual(stops)
+
+    /* And back, from the last stop to the first, a line never in between: the walk a line that took the focus with a
+       control of its own put a stop into. */
+    const back: Element[] = []
+
+    for (let at = 1; at < stops.length; at += 1) {
+      await user.tab({ shift: true })
+      back.push(must(document.activeElement, 'the element in focus'))
+    }
+
+    expect(back).toEqual([...stops].reverse().slice(1))
   }, SLOW)
 
   it('hear no key of one letter, no Home or End, nothing held with Ctrl, Alt, Meta or Shift, and press no control', async () => {
@@ -270,6 +280,25 @@ describe('the arrows between the lines of a statement', () => {
       '/api/statements/lines/12/set-aside',
       '/api/statements/lines/13/set-aside',
     ])
+  }, SLOW)
+
+  it('gives the focus to the line before the last when the last of three is set aside, and not to the first', async () => {
+    const user = setupUser()
+    const { asked } = serving()
+    renderAt(PAYMENTS, 'superadmin')
+
+    const lines = await theLines()
+
+    await user.click(within(lineOf(lines, 'TREĆI PLATIŠA')).getByRole('button', { name: 'Nije članarina' }))
+
+    await waitFor(() => {
+      expect(screen.queryByText('TREĆI PLATIŠA')).toBeNull()
+    })
+    await waitFor(() => {
+      expect(lineOf(screen.getAllByRole('row'), 'DRUGI PLATIŠA')).toHaveFocus()
+    })
+    expect(lineOf(screen.getAllByRole('row'), 'PRVI PLATIŠA')).not.toHaveFocus()
+    expect(writes(asked)).toEqual(['/api/statements/lines/13/set-aside'])
   }, SLOW)
 
   it('leaves the focus where the moderator went while the line was being set aside', async () => {

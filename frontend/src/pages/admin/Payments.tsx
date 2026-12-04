@@ -121,9 +121,8 @@ function Statement({
   /* WHAT WAITS, read as the box mounts, which is also after every statement that booked something,
      because that remounts it. Null while it is read and when it could not be. */
   const [waiting, setWaiting] = useState<StatementLine[] | null>(null)
-  /* THE LINE LAST IN FOCUS, the one stop of Tab among the lines, and the lines drawn by their id, so the arrows and a
-     line set aside can give another one the focus (the arrows of the queue of results, `ReviewQueue.tsx`). */
-  const [current, setCurrent] = useState<number | null>(null)
+  /* THE LINES DRAWN BY THEIR ID, so the arrows and a line set aside can give another one the focus (the arrows of the
+     queue of results, `ReviewQueue.tsx`). */
   const lineElements = useRef(new Map<number, HTMLTableRowElement>())
   const listed = useRef<number[]>([])
   /** The line to give the focus to once it is drawn: the one after the line set aside, or before it for the last. */
@@ -250,8 +249,6 @@ function Statement({
           city: one.city,
         })
 
-  const stop = waiting?.some((one) => one.id === current) ? current : (waiting?.[0]?.id ?? null)
-
   listed.current = waiting === null ? [] : waiting.map((one) => one.id)
 
   return (
@@ -366,8 +363,6 @@ function Statement({
                       onOpen={onOpen}
                       onSetAside={() => afterSettingAside(one.id)}
                       rowRef={lineFor(one.id)}
-                      tabStop={one.id === stop}
-                      onFocusLine={() => setCurrent(one.id)}
                       onLineKey={(pressed) => onLineKey(pressed, one.id)}
                     />
                   ))}
@@ -429,8 +424,6 @@ function WaitingLine({
   onOpen,
   onSetAside,
   rowRef,
-  tabStop,
-  onFocusLine,
   onLineKey,
 }: {
   one: StatementLine
@@ -440,9 +433,6 @@ function WaitingLine({
   onSetAside: () => void
   /** The line's own element, so the arrows can reach it. */
   rowRef: (row: HTMLTableRowElement | null) => void
-  /** Whether Tab stops at the line itself: the line last in focus, and the first until one is. */
-  tabStop: boolean
-  onFocusLine: () => void
   onLineKey: (pressed: KeyboardEvent<HTMLTableRowElement>) => void
 }) {
   const { locale, t } = useI18n()
@@ -505,10 +495,10 @@ function WaitingLine({
     <tr
       ref={rowRef}
       className={open ? 'statement__line statement__line--open' : 'statement__line'}
-      /* THE LINE IS ONE STOP FOR TAB AMONG THE LINES, AND ITS CONTROLS STAY IN THE ORDER OF TAB (owner, 04.12.2026:
-         „Tab ostaje kakav je"; unlike the queue of results, where the controls of the other rows are taken out). */
-      tabIndex={tabStop ? 0 : -1}
-      onFocus={onFocusLine}
+      /* TAB STAYS AS IT WAS, IN BOTH DIRECTIONS (owner, 04.12.2026: „Tab ostaje kakav je"): the line is no stop of Tab,
+         only the target of an arrow, which `-1` makes it, and every control of every line stays in the order of Tab.
+         A line that took `0` once a control in it was focused made Shift+Tab stop on the line itself (review of PR 870). */
+      tabIndex={-1}
       onKeyDown={onLineKey}
     >
       {/* THE PAYER WHOLE, on two lines where one does not hold him, because he is how a moderator knows who
