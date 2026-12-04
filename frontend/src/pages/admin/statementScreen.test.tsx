@@ -537,6 +537,31 @@ describe('a payment that waits, confirmed or set aside', () => {
   })
 
   /**
+   * THE FOCUS AFTER „Prikaži sve" (owner, 04.12.2026): it goes to the search box, as after an activation, and
+   * not to the document where the button's own leaving left it. The first assertions are the other half: while
+   * the row is open the focus is in its „Uplaćeno" field and NOT in the box, so reaching the box afterwards is
+   * done by the button and not by the state the case started in.
+   */
+  it('puts the focus in the search box when „Prikaži sve" closes the opened row', async () => {
+    aServerOfPayments([[WAITING]])
+    const user = setupUser()
+    renderAt(PAYMENTS, 'superadmin')
+
+    const search = 'Pretraga po članskom broju, imenu ili prezimenu'
+
+    await user.click(await screen.findByRole('button', { name: 'Potvrdi: Duško Kunić (000004), Beograd' }))
+
+    expect(screen.getByLabelText(/Uplaćeno/)).toHaveFocus()
+    expect(screen.getByRole('searchbox', { name: search })).not.toHaveFocus()
+
+    await user.click(screen.getByRole('button', { name: 'Prikaži sve' }))
+
+    expect(screen.queryByRole('button', { name: 'Prikaži sve' })).not.toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: search })).toHaveFocus()
+    expect(document.body).not.toHaveFocus()
+  })
+
+  /**
    * ANOTHER MEMBER IS CHOSEN IN THE SAME BOX AND OPENED BY THE SAME TICK (owner, 28.11.2026, O9: „predlog po imenu i
    * „Drugi član” postaju jedan izbor člana sa jednom kvačicom „Potvrdi”"), which keeps what 26.11.2026 decided of
    * it: „isti znak i ista reč kao kod predloženog člana […]; neaktivno dok član nije izabran." Named for the member

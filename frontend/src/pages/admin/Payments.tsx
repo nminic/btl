@@ -1474,6 +1474,8 @@ function TheList({
   const [search, setSearch] = useState('')
   /* THE ROW „POTVRDI" OPENED, which is the only row drawn while it is open; null when none is. */
   const [opened, setOpened] = useState<Opened | null>(null)
+  /* THE SEARCH BOX, so „Prikaži sve" can hand the focus to it before the button it was on leaves. */
+  const searchBox = useRef<HTMLInputElement>(null)
   const state = usePaymentsDue()
 
   const queue = QUEUE.payments
@@ -1542,6 +1544,7 @@ function TheList({
                         id={SEARCH_ID}
                         type="search"
                         value={search}
+                        ref={searchBox}
                         autoFocus={afterAnActivation}
                         onChange={(event) => setSearch(event.target.value)}
                       />
@@ -1560,7 +1563,15 @@ function TheList({
                     symbol={SYMBOL.back}
                     word={t('review.statement.showEverybody')}
                     className="button button--secondary"
-                    onClick={() => setOpened(null)}
+                    onClick={() => {
+                      /* WHERE THE FOCUS GOES WHEN „Prikaži sve" CLOSES WHAT „Potvrdi" OPENED (owner,
+                         04.12.2026, PDL „Fokus posle „Prikaži sve""): the same box the focus goes to
+                         after an activation (`afterAnActivation`). Moved here, before the state is
+                         set, because the button leaves with the note and a focus left on it falls to
+                         the document. The box is never inside the note, so it stays mounted. */
+                      searchBox.current?.focus()
+                      setOpened(null)
+                    }}
                   />
                 </div>
               )}
