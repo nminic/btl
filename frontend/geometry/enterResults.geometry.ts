@@ -295,7 +295,6 @@ for (const at of WIDTHS) {
 
     const seen = await page.evaluate(() => {
       const top = (selector: string) => document.querySelector(selector)?.getBoundingClientRect()
-      const tops = (id: string) => top(`#league-block-${id}`)?.top
       const boxOf = (id: string) => document.querySelector(`#league-block-${id}`)?.closest('.league-block__box')?.getBoundingClientRect()
       const note = top('.league-block__note')
       const block = top('.league-block__boxes')
@@ -314,7 +313,6 @@ for (const at of WIDTHS) {
         note: note ?? null,
         block: block ?? null,
         lines: lines.size,
-        probe: tops('hours') ?? null,
       }
     })
 
