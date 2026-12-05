@@ -101,7 +101,7 @@ jobs:
         if: always()
         with:
           name: vitest-blob-${{ strategy.job-index }}
-          path: frontend/.vitest/blob
+          path: frontend/.vitest-reports
           include-hidden-files: true
 
   frontend-vitest-merge:
@@ -122,7 +122,7 @@ jobs:
       - uses: actions/download-artifact@v6
         with:
           pattern: vitest-blob-*
-          path: frontend/.vitest/blob
+          path: frontend/.vitest-reports
           merge-multiple: true
       - name: Spajanje i prag 100%
         run: npx vitest run --merge-reports --coverage
