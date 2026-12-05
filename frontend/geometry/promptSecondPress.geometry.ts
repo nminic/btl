@@ -5,7 +5,7 @@ import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { whoDraws } from '../src/test/whoDraws.ts'
 import { whoIAm } from '../src/test/theAnswer.ts'
-import { label, LATER_THAN_THE_SECOND_PRESS, notMeasured, test } from './support/harness.ts'
+import { label, LATER_THAN_THE_SECOND_PRESS, notMeasured, settle, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 
 /**
@@ -147,6 +147,9 @@ type Sheet = {
   before?: (page: Page) => Promise<void>
   /** The screens it is asked on, where it is not on every one of them. */
   at?: At[]
+  /** The name of the box of the editor of a written text the screen draws (`components/TextEditor.tsx`), whose code
+   *  arrives after the page: the case holds it back and waits for the box itself before a point is read off the page. */
+  editor?: string
   /** The screen on which the press MUST land on a button of the sheet, measured: without one, the row would ask
    *  nothing a sheet without the rule would not pass. */
   reaches: At
@@ -169,6 +172,7 @@ const SHEETS: Sheet[] = [
     ready: '.entity-editor',
     answers: { '/api/me': ADMIN, '/api/events': sample('events'), '/api/races': sample('races'), '/api/results': sample('results') },
     asks: 'Sačuvati događaj?',
+    editor: 'Opis događaja',
     /* An event with two races made a gathering: saving it takes its races away, so the form asks first. */
     before: async (page) => {
       await page.getByLabel(/^Vrsta događaja/).selectOption('gathering')
@@ -399,6 +403,11 @@ async function opened(page: Page, dialog: Locator, pressed: string, point: { x: 
  * which a finger focuses and no sheet opens. Measured under ten workers at once: the press landed on an `input` at
  * 449px of scroll, and the sentence below says so. Ten frames in a row with the same box and the same scroll; where they
  * never come the case is not measured.
+ *
+ * <p><b>Ten still frames are not the editor's arrival</b> (review of PR 872): on the editor of an event they came 159 to
+ * 163 ms into the wait while the editor's code arrived 234 to 284 ms in, 9 runs of 9. So where a screen draws the
+ * editor, the case waits for the editor itself first (`theEditorArrived`), and every point read off the page after a
+ * stand still is read with no place for the editor left on it (`standStill`).
  */
 const standsStill = (one: Locator): Promise<boolean> =>
   one.evaluate(
@@ -432,10 +441,45 @@ async function standStill(one: Locator, what: string): Promise<void> {
   if (!(await standsStill(one))) {
     throw notMeasured(`${what} kept moving for five seconds`)
   }
+
+  expect(await one.page().locator('.md-editor--waiting').count(), `${what} stood still before the editor of a written text arrived`).toBe(0)
+}
+
+/** How long the editor's code is held back: longer than the case takes from reading the page to its first point, so a
+ *  wait that is satisfied before the editor arrives is caught every time and not on a slow runner only. */
+const EDITOR_LATE = 2_000
+
+/**
+ * THE EDITOR OF A WRITTEN TEXT HAS ARRIVED, asked of the editor and not of a page standing still. Its code is held back
+ * (`EDITOR_LATE`) and the page read again, so the editor comes late on every runner, and the case goes on once its box
+ * can be typed into and the place held for it is gone. A code never asked for after the page was read again was not
+ * held back, and the case says it measured nothing.
+ */
+async function theEditorArrived(page: Page, sheet: Sheet): Promise<void> {
+  if (sheet.editor === undefined) {
+    return
+  }
+
+  let asked = 0
+
+  await page.route('**/assets/MarkdownEditor-*.js', async (route) => {
+    asked += 1
+    await new Promise((done) => setTimeout(done, EDITOR_LATE))
+    await route.fallback()
+  })
+  await page.reload()
+  await settle(page, sheet.ready)
+  await page.getByRole('textbox', { name: sheet.editor }).waitFor({ state: 'visible', timeout: OPENS_WITHIN })
+  await expect(page.locator('.md-editor--waiting')).toHaveCount(0)
+
+  if (asked === 0) {
+    throw notMeasured('the code of the editor was not asked for after the page was read again, so it was not held back')
+  }
 }
 
 /** Waits for the sheet's arrival to end, so a box read off it is where it stays. */
-const settled = (page: Page) => page.waitForFunction(() => document.getAnimations().length === 0)
+const settled = (page: Page) =>
+  page.waitForFunction(() => document.getAnimations().length === 0, undefined, { timeout: OPENS_WITHIN })
 
 for (const sheet of SHEETS) {
   for (const base of sheet.at ?? SCREENS) {
@@ -452,16 +496,22 @@ for (const sheet of SHEETS) {
         const writes = await writesOf(page)
         const dialog = page.getByRole('dialog', { name: sheet.asks })
 
+        await theEditorArrived(page, sheet)
         await sheet.before?.(page)
 
         const opener = sheet.opener(page)
 
         await opener.scrollIntoViewIfNeeded()
+        await standStill(opener, 'the opener')
 
         /* WHERE THE BUTTONS OF THE SHEET STAND, read off it once: it stands fixed in the window, so it stands
-           there however the page under it is scrolled. */
-        await opener.click()
-        await dialog.waitFor({ state: 'visible' })
+           there however the page under it is scrolled. This first opening has its own time and its own sentence too
+           (review of PR 872), like every opening after it, so a sheet that never comes fails here by name and not on
+           the 90 s of the whole case. */
+        const first = middle(await boxOf(opener))
+
+        await opener.click({ timeout: OPENS_WITHIN })
+        await opened(page, dialog, 'the first press on the opener, which reads where the buttons of the sheet stand', first)
         await settled(page)
 
         const buttons = await buttonsOf(page)
