@@ -83,7 +83,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ['1/2', '2/2']
+        shard: ['1/3', '2/3', '3/3']
     defaults:
       run:
         working-directory: frontend
@@ -127,29 +127,13 @@ jobs:
       - name: Spajanje i prag 100%
         run: npx vitest run --merge-reports --coverage --coverage.reporter=text-summary
 
-  frontend-vitest-baseline:
-    name: Frontend - vitest nepodeljen (mera)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci --no-fund --no-audit
-      - run: npx vitest run --coverage --coverage.reporter=text-summary
-
   frontend-another-day:
     name: Frontend - isti testovi, drugi dan
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: ['1/2', '2/2']
+        shard: ['1/3', '2/3', '3/3']
     defaults:
       run:
         working-directory: frontend
