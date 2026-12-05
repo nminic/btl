@@ -61,9 +61,12 @@ class ThePinnedClockReachesNoDeployedStackTest {
 
 	private static final String ADDRESS = "BTL_PORTAL_ADDRESS";
 
-	/** The setting in every spelling Spring binds or a person writes, as a name and not inside a longer one. */
-	private static final Pattern THE_SETTING = Pattern.compile(
-			"(?i)(?<![a-z0-9])btl[._-]?clock[._-]?pinned(?![a-z0-9])");
+	/**
+	 * The setting in every spelling Spring binds or a person writes, wherever it stands on the line:
+	 * inside a longer word too, because {@code -Dbtl.clock.pinned} is one, and refusing a longer name
+	 * that merely contains it is the safe direction.
+	 */
+	private static final Pattern THE_SETTING = Pattern.compile("(?i)btl[._-]?clock[._-]?pinned");
 
 	/** Whether a line, its comment left out, names the setting. */
 	static boolean namesTheSetting(String line) {
@@ -210,7 +213,7 @@ class ThePinnedClockReachesNoDeployedStackTest {
 				"      # BTL_CLOCK_PINNED is never set here",
 				"# btl.clock.pinned",
 				"      BTL_PORTAL_ADDRESS: https://qa.balkanskatrkackaliga.net # not BTL_CLOCK_PINNED",
-				"      XBTL_CLOCK_PINNED: x"))
+				"      BTL_CLOCK: x"))
 				.noneMatch(ThePinnedClockReachesNoDeployedStackTest::namesTheSetting);
 	}
 }
