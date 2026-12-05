@@ -33,9 +33,12 @@ import java.time.OffsetDateTime;
  * A session, a link to set a new password and an account were inserted with their moments left to
  * the defaults of V18 and V72 ({@code now()} and {@code now() + interval ...}), and then compared
  * in Java with this bean: a pinned day a year ahead of the machine would have ended every session
- * the moment it was opened. Those three inserts now name their moments, and the defaults stay in
- * the schema, unused by the portal; {@code AuthenticationConstraintsTest} holds that the two
- * spellings of thirty days and of one hour still agree.
+ * the moment it was opened. Those inserts now name their moments, and so does the spending of a
+ * link ({@code used_at}), because V18 also holds the moments of one link against each other
+ * ({@code expires_at > created_at}, {@code used_at >= created_at}) and a row begun by one clock and
+ * ended or spent by the other is refused on a pinned day on the wrong side of the machine's. The
+ * defaults stay in the schema, unused by the portal; {@code AuthenticationConstraintsTest} holds
+ * that the two spellings of thirty days and of one hour still agree.
  *
  * <p><b>What does NOT come through here, written down rather than left to be found:</b>
  * <ul>

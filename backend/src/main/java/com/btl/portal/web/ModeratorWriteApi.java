@@ -551,8 +551,9 @@ class ModeratorWriteApi {
 		   ADL A53's „jedan povod vise" - and `account_id` carries no unique key on it
 		   (V18), so the day the superadmin makes a second attempt, or the man asks for a
 		   reset of his own, neither retires the other. */
-		db.sql("insert into password_reset_token (account_id, token_hash, expires_at) values (?, ?, ?)")
-				.params(made.orElseThrow().id(), invitation.hash(),
+		db.sql("insert into password_reset_token (account_id, token_hash, created_at, expires_at)"
+						+ " values (?, ?, ?, ?)")
+				.params(made.orElseThrow().id(), invitation.hash(), Timestamp.from(now),
 						Timestamp.from(now.plus(Message.INVITED_AS_A_MODERATOR.lasts())))
 				.update();
 
