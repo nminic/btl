@@ -24,6 +24,13 @@ import type { Answers, At } from './support/harness.ts'
  * whose description is empty, and a competition, whose terms and prizes are written, so the height that follows the text
  * is asked as well as the height of an empty box. What is read is the top of „Sačuvaj", under every editor of the form,
  * in the page and not in the window, so a focus that scrolls the page on arrival does not count as a jump.
+ *
+ * <p><b>And the place is not reached while it stands</b> (`components/TextEditor.tsx`: „a link in the text drawn there is
+ * neither seen nor reached"). `aria-hidden` takes the place out of what a screen reader reads but not out of the order of
+ * Tab; only `visibility: hidden` (`.md-editor--waiting`, `markdownEditor/MarkdownEditor.css`) does that, and jsdom reads no
+ * CSS file, so no case of Vitest can see it go (measured in the review of PR 875: the line deleted, 403 Vitest cases and 150
+ * of this file still passed). The case „Tab never stands in the place" of each form below writes a link into the text the editors are handed, holds
+ * the editor back, and presses Tab through the page: the focus must go past the place to „Sačuvaj" without ever standing in it.
  */
 
 const MOCK = fileURLToPath(new URL('../src/test/mock/', import.meta.url))
@@ -49,6 +56,29 @@ const ANSWERS: Answers = {
   ...everyAnswer(),
   '/api/frozen-seasons': [],
   '/api/me': { role: 'superadmin', account: 41, membershipBasis: null },
+}
+
+/** A text with a link in it, written into the fields the editors are handed in `WITH_A_LINK`. */
+const LINKED_TEXT = 'Prijava ide preko [obrasca](https://example.org/prijava).'
+
+/** The rows of an answer, the one with this `id` carrying `LINKED_TEXT` in these fields. */
+function withTheLinkIn(rows: unknown, id: number, fields: string[]): unknown {
+  if (!Array.isArray(rows)) {
+    throw notMeasured('the sample answer to put a link into is not a list')
+  }
+
+  return rows.map((row: unknown) =>
+    typeof row === 'object' && row !== null && 'id' in row && row.id === id
+      ? { ...row, ...Object.fromEntries(fields.map((field) => [field, LINKED_TEXT])) }
+      : row,
+  )
+}
+
+/** The same answers, but the event and the competition the forms open carry a link in every text an editor draws. */
+const WITH_A_LINK: Answers = {
+  ...ANSWERS,
+  '/api/events': withTheLinkIn(ANSWERS['/api/events'], 309, ['description']),
+  '/api/leagues': withTheLinkIn(ANSWERS['/api/leagues'], 1, ['rules', 'prizes']),
 }
 
 type Form = {
@@ -98,36 +128,96 @@ async function still(page: Page): Promise<void> {
   })
 }
 
+/**
+ * Opens the form with the editor's code held back, and returns once the places stand in it; `release` lets the code
+ * arrive. A chunk that was never asked for leaves no place to read, and that is said as not measured.
+ */
+async function openWhileHeld(page: Page, form: Form): Promise<{ places: Locator; release: () => void }> {
+  let release: () => void = () => undefined
+  const held = new Promise<void>((done) => {
+    release = done
+  })
+  let asked = 0
+
+  await page.route('**/assets/MarkdownEditor-*.js', async (route) => {
+    asked += 1
+    await held
+    await route.fallback()
+  })
+
+  await page.goto(new URL(form.path, page.url()).href)
+  await settle(page, form.ready)
+
+  const places = page.locator('.md-editor--waiting')
+
+  try {
+    await places.first().waitFor({ state: 'attached', timeout: 15_000 })
+  } catch {
+    throw notMeasured(`the form drew no place for the editor while its code was held (${String(asked)} requests held)`)
+  }
+
+  await expect(places).toHaveCount(form.editors)
+  await still(page)
+
+  return { places, release }
+}
+
 for (const form of FORMS) {
   for (const at of SCREENS) {
-    test(`${form.name}: nothing under the editor moves when it arrives, ${label(at)}`, async ({ open }) => {
-      const { page } = await open(at, form.before, 'main', ANSWERS)
+    test(`Tab never stands in the place while it waits, a link in the text: ${form.name}, ${label(at)}`, async ({ open }) => {
+      const { page } = await open(at, form.before, 'main', WITH_A_LINK)
+      const { places, release } = await openWhileHeld(page, form)
 
-      let release: () => void = () => undefined
-      const held = new Promise<void>((done) => {
-        release = done
-      })
-      let asked = 0
+      /* Without a link in each place there is nothing a key could reach, and the walk below would pass on any page. */
+      const links = places.getByRole('link', { includeHidden: true })
+      const linked = await links.count()
 
-      await page.route('**/assets/MarkdownEditor-*.js', async (route) => {
-        asked += 1
-        await held
-        await route.fallback()
-      })
-
-      await page.goto(new URL(form.path, page.url()).href)
-      await settle(page, form.ready)
-
-      const places = page.locator('.md-editor--waiting')
-
-      try {
-        await places.first().waitFor({ state: 'attached', timeout: 15_000 })
-      } catch {
-        throw notMeasured(`the form drew no place for the editor while its code was held (${String(asked)} requests held)`)
+      if (linked !== form.editors) {
+        throw notMeasured(`the places hold ${String(linked)} links, not one in each of the ${String(form.editors)} editors`)
       }
 
-      await expect(places).toHaveCount(form.editors)
-      await still(page)
+      /* Tab from the top of the page to „Sačuvaj", under every editor, noting every stop that is inside a place. */
+      await page.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur()
+        }
+      })
+
+      const insidePlace: string[] = []
+      let reachedSave = false
+
+      for (let press = 0; press < 150 && !reachedSave; press += 1) {
+        await page.keyboard.press('Tab')
+
+        const stop = await page.evaluate(() => {
+          const on = document.activeElement
+
+          return {
+            inPlace: on?.closest('.md-editor--waiting') != null,
+            name: on?.textContent?.trim() ?? '',
+            save: on instanceof HTMLButtonElement && on.textContent?.trim() === 'Sačuvaj',
+          }
+        })
+
+        if (stop.inPlace) {
+          insidePlace.push(stop.name)
+        }
+
+        reachedSave = stop.save
+      }
+
+      release()
+
+      if (!reachedSave) {
+        throw notMeasured('Tab did not reach „Sačuvaj" in 150 presses, so the walk did not pass the places')
+      }
+
+      expect(insidePlace, 'Tab stopped inside a place that is hidden from the reader').toEqual([])
+    })
+
+    test(`${form.name}: nothing under the editor moves when it arrives, ${label(at)}`, async ({ open }) => {
+      const { page } = await open(at, form.before, 'main', ANSWERS)
+      const { places, release } = await openWhileHeld(page, form)
 
       const save = page.getByRole('button', { name: 'Sačuvaj', exact: true })
       const waiting = await topInThePage(save)
