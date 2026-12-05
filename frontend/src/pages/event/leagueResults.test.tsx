@@ -701,6 +701,81 @@ describe('the block of a new race of a time on the moderator’s own screen', ()
 
     server.stop()
   }, SLOW)
+
+  /**
+   * EVERY SENTENCE A BOX IS DESCRIBED BY IS IN THE DOCUMENT (PENDING, review of PR 874, low 1). A description that
+   * names an id nothing carries is read as no description, and `not.toHaveAccessibleDescription` is satisfied by it
+   * just the same, so the case above cannot tell a box that names nothing from one that names a sentence that was
+   * never drawn. Asked here of every box of the block, before a press and after one that says what is wrong, for a
+   * length and for a time.
+   */
+  it('names, in every box of the block, only ids that the document carries', async () => {
+    const user = setupUser()
+    const server = serving()
+
+    renderAt('/sr/administracija/unos-rezultata', 'superadmin')
+
+    await screen.findByRole('heading', { level: 1, name: sr.leagueResults.forAnEvent })
+
+    const named = (): string[] => {
+      const block = must(
+        screen.getByRole('group', { name: sr.newResult.eventName }),
+        'the block of the event and the race',
+      )
+
+      return Array.from(block.querySelectorAll('[aria-describedby]')).flatMap((one) =>
+        (one.getAttribute('aria-describedby') ?? '').split(' ').filter((id) => id !== ''),
+      )
+    }
+    const dangling = (): string[] => named().filter((id) => document.getElementById(id) === null)
+
+    expect(dangling()).toEqual([])
+
+    await user.click(screen.getByRole('button', { name: sr.leagueResults.save }))
+
+    expect(named().length, 'a press that names the boxes wrong names sentences, so the check below reads something').toBeGreaterThan(0)
+    expect(dangling()).toEqual([])
+
+    await user.selectOptions(screen.getByLabelText(/^Vrsta trke/), 'time')
+
+    expect(dangling()).toEqual([])
+    expect(named(), 'the boxes of the time name the sentence of the limit').toContain('league-block-limit-note')
+
+    await user.click(screen.getByRole('button', { name: sr.leagueResults.save }))
+
+    expect(dangling()).toEqual([])
+    server.stop()
+  }, SLOW)
+
+  /**
+   * A BOX OF THE TIME KEEPS ITS OWN SENTENCE BESIDE THE ONE OF THE LIMIT, AND A BOX OF A LENGTH KEEPS ITS OWN ALONE
+   * (PENDING, review of PR 874, low 2). The case above measures the boxes without a sentence of their own; once a
+   * press says that a box is wrong, its description is that sentence and, for a time, the limit after it.
+   */
+  it('describes a box that is wrong by its own sentence, and the boxes of the time by the sentence of the limit after it', async () => {
+    const user = setupUser()
+    const server = serving()
+
+    renderAt('/sr/administracija/unos-rezultata', 'superadmin')
+
+    await screen.findByRole('heading', { level: 1, name: sr.leagueResults.forAnEvent })
+    await user.click(screen.getByRole('button', { name: sr.leagueResults.save }))
+
+    for (const label of [/^Dužina/, /^Uspon/, /^Spust/]) {
+      expect(screen.getByLabelText(label)).toHaveAccessibleDescription(sr.form.errors.required)
+    }
+
+    await user.selectOptions(screen.getByLabelText(/^Vrsta trke/), 'time')
+    await user.click(screen.getByRole('button', { name: sr.leagueResults.save }))
+
+    for (const label of [/^Sati$/, /^Minuti$/, /^Sekunde$/]) {
+      expect(screen.getByLabelText(label)).toHaveAccessibleDescription(
+        `${sr.form.errors.required} ${sr.review.limitNote}`,
+      )
+    }
+
+    server.stop()
+  }, SLOW)
 })
 
 describe('what the server said about a row, when a row is taken away', () => {

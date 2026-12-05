@@ -793,6 +793,16 @@ describe('the keys of the list of cards', () => {
 
       const buttons = cardOf('Vesna Vesić').getAllByRole('button')
       const taken: string[] = []
+      const moved: string[] = []
+      /* What the card shows, read after EVERY press and not once at the end: a card folded by one press and unfolded by
+         the next is back where it was, so a state read at the end cannot tell a card that took no key from one that took
+         an even number of them (review of PR 875). Both buttons that say it are read, the one of the telephone and the
+         one of the computer. */
+      const shows = () =>
+        [sr.verification.wholeText, 'Prikaži: Vesna Vesić']
+          .map((name) => cardOf('Vesna Vesić').getByRole('button', { name }).getAttribute('aria-expanded'))
+          .join(' ')
+      const asItStood = shows()
 
       for (const button of buttons) {
         let clicked = 0
@@ -808,14 +818,21 @@ describe('the keys of the list of cards', () => {
         await user.keyboard('{Enter}')
         button.removeEventListener('click', count)
 
+        const name = button.getAttribute('aria-label') ?? button.textContent ?? ''
+
         if (clicked !== 1) {
-          taken.push(button.getAttribute('aria-label') ?? button.textContent ?? '')
+          taken.push(name)
+        }
+
+        if (shows() !== asItStood) {
+          moved.push(name)
         }
       }
 
       /* More than „Odbij” and the two that show and fold, or the case asks what the one above already does. */
       expect(buttons.length).toBeGreaterThan(3)
       expect(taken).toEqual([])
+      expect(moved).toEqual([])
       expect(cardOf('Vesna Vesić').getByRole('button', { name: sr.verification.wholeText })).toHaveAttribute(
         'aria-expanded',
         'false',
