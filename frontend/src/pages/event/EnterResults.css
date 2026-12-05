@@ -87,7 +87,7 @@
      the kind of the race fill the second line (five and three of twelve) and the hours would stay beside them, with
      the minutes and the seconds in the next line. The hours start a line of their own, so the three boxes of the
      time are together, and the sentence is under them. */
-  .league-block__boxes > .league-block__box--line {
+  .league-block__boxes > .league-block__box[data-opens-a-line] {
     grid-column: 1 / span var(--league-box-share, 3);
   }
 

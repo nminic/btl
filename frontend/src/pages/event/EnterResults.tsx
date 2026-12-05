@@ -678,7 +678,7 @@ function TheBlockAndTheRows() {
     label: string,
     control: (described: string | undefined) => ReactNode,
     hintKey?: string,
-    own?: string,
+    opensALine?: boolean,
   ) => {
     const hint = hintKey === undefined ? undefined : t(hintKey)
     const words = said(name)
@@ -689,7 +689,12 @@ function TheBlockAndTheRows() {
         .join(' ') || undefined
 
     return (
-      <div className={own === undefined ? 'field league-block__box' : `field league-block__box ${own}`} key={name} style={{ '--league-box-share': shareOf(name) }}>
+      <div
+        className="field league-block__box"
+        key={name}
+        data-opens-a-line={opensALine === true ? '' : undefined}
+        style={{ '--league-box-share': shareOf(name) }}
+      >
         <AskedLabel id={`league-block-${name}`} className="field__label">
           {label}
         </AskedLabel>
@@ -877,7 +882,7 @@ function TheBlockAndTheRows() {
             /* The hours open a line of their own where the block has no town and no kind of event, so that the three
                boxes of the time stay together under the name and the kind of the race (`EnterResults.css`). */
             figure === 'hours' && block.kind === 'time' && block.event !== null && !edition
-              ? 'league-block__box--line'
+              ? true
               : undefined,
             ),
           )}
