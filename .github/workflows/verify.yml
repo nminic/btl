@@ -105,7 +105,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ['1/2', '2/2']
+        shard: ['1/3', '2/3', '3/3']
     defaults:
       run:
         working-directory: frontend
@@ -130,28 +130,6 @@ jobs:
         with:
           name: frontend-geometry-${{ strategy.job-index }}
           path: frontend/test-results
-
-  proba-radnici:
-    name: PROBA radnici
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        workers: ['3', '4']
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci --no-fund --no-audit
-      - run: npm run build
-      - run: nproc
-      - run: npx playwright test --workers=${{ matrix.workers }}
 
   # The name below is the one the rule of the `main` branch asks for as a required check, so it is
   # written exactly as it was and the rule is not touched. `if: always()` makes it run when a job
