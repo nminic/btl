@@ -77,3 +77,6 @@ describe('writing a filter into the address', () => {
     expect(hook).toMatch(/\{\s*\.\.\.options,\s*preventScrollReset:\s*true\s*\}/)
   })
 })
+
+import { it as brokenIt, expect as brokenExpect } from 'vitest'
+brokenIt('TRIAL deliberately broken case', () => { brokenExpect(1).toBe(2) })
