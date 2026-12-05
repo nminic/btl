@@ -1,7 +1,6 @@
 package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
-import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.token.SecretToken;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
@@ -25,7 +24,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Timestamp;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -691,14 +689,7 @@ class ATeamGoingByEveryRoadWhileItsLogoIsSentTest {
 	}
 
 	private SecretToken aSessionFor(String address) {
-		SecretToken session = SecretToken.fresh();
-		Instant now = Instant.now();
-
-		db.sql("insert into account_session (account_id, token_hash, created_at, last_used_at,"
-						+ " expires_at) values ((select id from account where email = ?), ?, ?, ?, ?)")
-				.params(address, session.hash(), Timestamp.from(now.minus(Duration.ofDays(1))),
-						Timestamp.from(now), Timestamp.from(now.plus(SessionLife.LASTS)))
-				.update();
+		SecretToken session = ASessionOfACase.openFor(db, address, clock.instant());
 
 		return session;
 	}

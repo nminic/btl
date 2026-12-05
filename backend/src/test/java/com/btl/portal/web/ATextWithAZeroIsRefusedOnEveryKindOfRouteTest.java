@@ -1,7 +1,6 @@
 package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
-import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.token.SecretToken;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
@@ -25,9 +24,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.net.URI;
-import java.sql.Timestamp;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -146,6 +143,9 @@ class ATextWithAZeroIsRefusedOnEveryKindOfRouteTest {
 	@Autowired
 	private JdbcClient db;
 
+	@Autowired
+	private Clock clock;
+
 	/** The application's own mapper, so a request is written out the way a browser would. */
 	@Autowired
 	private ObjectMapper mapper;
@@ -220,14 +220,7 @@ class ATextWithAZeroIsRefusedOnEveryKindOfRouteTest {
 						+ " (select id from competitor where member_number = ?))")
 				.params(email, role, memberNumber).update();
 
-		SecretToken session = SecretToken.fresh();
-		Instant now = Instant.now();
-
-		db.sql("insert into account_session (account_id, token_hash, created_at, last_used_at,"
-						+ " expires_at) values ((select id from account where email = ?), ?, ?, ?, ?)")
-				.params(email, session.hash(), Timestamp.from(now.minus(Duration.ofDays(1))),
-						Timestamp.from(now), Timestamp.from(now.plus(SessionLife.LASTS)))
-				.update();
+		SecretToken session = ASessionOfACase.openFor(db, email, clock.instant());
 
 		sessions.put(email, session);
 	}

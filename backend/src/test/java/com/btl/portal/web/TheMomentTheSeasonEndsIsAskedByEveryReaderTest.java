@@ -251,7 +251,7 @@ class TheMomentTheSeasonEndsIsAskedByEveryReaderTest {
 		}
 
 		SecretToken session = SecretToken.fresh();
-		Instant now = Instant.now();
+		Instant now = clock.instant();
 
 		db.sql("insert into account_session (account_id, token_hash, created_at, last_used_at, expires_at)"
 						+ " values ((select id from account where email = ?), ?, ?, ?, ?)")

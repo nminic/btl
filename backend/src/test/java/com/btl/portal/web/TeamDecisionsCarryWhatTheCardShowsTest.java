@@ -80,6 +80,9 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 	private JdbcClient db;
 
 	@Autowired
+	private Clock clock;
+
+	@Autowired
 	private ObjectMapper mapper;
 
 	private SecretToken session;
@@ -119,7 +122,7 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 				.param(THE_MODERATOR).update();
 
 		session = SecretToken.fresh();
-		Instant now = Instant.now();
+		Instant now = clock.instant();
 		db.sql("insert into account_session (account_id, token_hash, created_at, last_used_at,"
 						+ " expires_at) values ((select id from account where email = ?), ?, ?, ?, ?)")
 				.params(THE_MODERATOR, session.hash(), Timestamp.from(now.minus(Duration.ofDays(1))),

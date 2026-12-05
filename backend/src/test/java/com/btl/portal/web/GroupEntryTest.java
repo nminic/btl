@@ -165,6 +165,9 @@ class GroupEntryTest {
 	@Autowired
 	private JdbcClient db;
 
+	@Autowired
+	private Clock clock;
+
 	/** The sender the container built, so one case can point it at a dead socket. */
 	@Autowired
 	private JavaMailSenderImpl mailer;
@@ -294,22 +297,16 @@ class GroupEntryTest {
 	 */
 	@Test
 	void theInvitationLastsTheSevenDaysItsLetterPromises() throws Exception {
-		/* **THE ACCOUNT IS WRITTEN TWO DAYS BEFORE THE SENDING, ON THE CLOCK OF THIS FILE.** `account.created_at` is the
-		   database's own `now()`, which is the real day and years before {@link #NOW}, so an account entered here was
-		   always past its fourteenth day and the case went by the one branch of `AnInvitationOfAMember.of` that never
-		   looks at it: `return theFourteenthDay;` stayed green. With the default moved onto the file's clock the three
-		   moments are three different ones (the fourteenth day twelve days on, seven days from the writing five days
-		   on, seven days from the sending seven on) and only the last is what the row may end at. Put back in the
-		   `finally`, because the column belongs to every other class that runs after this one. */
-		db.sql("alter table account alter column created_at set default timestamptz '"
-				+ NOW.minus(Duration.ofDays(2)) + "'").update();
-
-		try {
-			assertThat(enter(aGroupOfThree(), EVERYTHING).getStatus()).isEqualTo(201);
-		}
-		finally {
-			db.sql("alter table account alter column created_at set default now()").update();
-		}
+		/* **THE ACCOUNT IS WRITTEN ON THE CLOCK OF THIS FILE, by the route itself.** Until 05.12.2026
+		   `account.created_at` was the database's own `now()`, the real day and years before {@link #NOW}, so
+		   this case moved the column's default onto the file's clock to keep the account inside its fourteen
+		   days. Since the server writes the moment from its one clock (`WhatTimeItIs`), the account is written
+		   at NOW, and the fourteenth day (fourteen days on) is later than seven days from the sending (seven
+		   on): `return theFourteenthDay;` gives the wrong end here. On this road the writing and the sending
+		   are one request and so one moment; the account written BEFORE the sending is the axis
+		   {@code AnInvitationEndsWhenItSaysTest#aMemberWithNoNumberCorrectedNineDaysAfterHisEntryIsInvitedUntilTheFourteenthDay}
+		   holds. */
+		assertThat(enter(aGroupOfThree(), EVERYTHING).getStatus()).isEqualTo(201);
 
 		/* FROM THE SENDING, which the clock of this file fixes at NOW and the row's own `created_at` does
 		   not (it is the database's), so the row is held to the clock and not to its own column. */
@@ -1200,7 +1197,7 @@ class GroupEntryTest {
 				.params(first, last, email, role).update();
 
 		SecretToken session = SecretToken.fresh();
-		Instant now = Instant.now();
+		Instant now = clock.instant();
 
 		db.sql("insert into account_session (account_id, token_hash, created_at, last_used_at,"
 						+ " expires_at) values ((select id from account where email = ?), ?,"

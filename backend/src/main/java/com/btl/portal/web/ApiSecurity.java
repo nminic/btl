@@ -13,6 +13,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
+import java.time.Clock;
 import java.util.List;
 
 /**
@@ -186,7 +187,7 @@ class ApiSecurity {
 	}
 
 	@Bean
-	SecurityFilterChain api(HttpSecurity http, JdbcClient db, TheNamedSuperadmin namedSuperadmin)
+	SecurityFilterChain api(HttpSecurity http, JdbcClient db, TheNamedSuperadmin namedSuperadmin, Clock clock)
 			throws Exception {
 		String[] open = READ_BY_ANYBODY.toArray(String[]::new);
 		String[] openUnderAName = READ_BY_ANYBODY_UNDER_A_NAME.toArray(String[]::new);
@@ -384,7 +385,7 @@ class ApiSecurity {
 				   member would be answered 401 by a chain that was about to know who he
 				   is. `ApiSecurityTest` measures that a member reaches a route that asks
 				   for him. */
-				.addFilterBefore(new WhoIsAsking(db, namedSuperadmin), AuthorizationFilter.class)
+				.addFilterBefore(new WhoIsAsking(db, namedSuperadmin, clock), AuthorizationFilter.class)
 				.exceptionHandling(handling -> handling
 						.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
 				.build();

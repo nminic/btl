@@ -973,9 +973,11 @@ class CompetitorWriteApi {
 
 		List<Made> made = new ArrayList<>();
 		List<Wrong> taken = new ArrayList<>();
+		/* ONE READING for the whole group: the accounts, the member records and the invitations. */
+		Timestamp now = Timestamp.from(clock.instant());
 
 		for (int row = 0; row < read.size(); row++) {
-			Optional<Made> account = accountFor(read.get(row));
+			Optional<Made> account = accountFor(read.get(row), now);
 
 			if (account.isEmpty()) {
 				taken.add(new Wrong(row, THE_ADDRESS_IS_TAKEN, List.of()));
@@ -992,7 +994,6 @@ class CompetitorWriteApi {
 		}
 
 		List<ToSend> invitations = new ArrayList<>();
-		Timestamp now = Timestamp.from(clock.instant());
 
 		for (int row = 0; row < read.size(); row++) {
 			memberFor(read.get(row), made.get(row).id(), now, today, from);
@@ -1014,13 +1015,16 @@ class CompetitorWriteApi {
 	 * {@link RegistrationApi#write}'s reason said again: a form that could name its own
 	 * role is a form somebody enters a superadmin with.
 	 */
-	private Optional<Made> accountFor(Reading reading) {
-		return db.sql("insert into account (first_name, last_name, email, role_id)"
-						+ " values (?, ?, ?, (select id from role where code = 'competitor'))"
+	private Optional<Made> accountFor(Reading reading, Timestamp now) {
+		/* `created_at` IS WRITTEN HERE and not left to V72's `now()`: the fourteenth day of an
+		   unconfirmed account, and so the end of his invitation, is counted from it against this
+		   server's clock (`WhatTimeItIs`, `AnInvitationOfAMember`). */
+		return db.sql("insert into account (first_name, last_name, email, role_id, created_at)"
+						+ " values (?, ?, ?, (select id from role where code = 'competitor'), ?)"
 						+ " on conflict ((lower(email))) do nothing"
 						+ " returning id, email")
 				.params(reading.typed().firstName().strip(), reading.typed().lastName().strip(),
-						reading.address())
+						reading.address(), now)
 				.query((one, number) -> new Made(one.getLong(1), one.getString(2)))
 				.optional();
 	}

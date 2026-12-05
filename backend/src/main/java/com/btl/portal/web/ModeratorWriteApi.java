@@ -21,6 +21,9 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -300,9 +303,13 @@ class ModeratorWriteApi {
 	 */
 	private final Portal portal;
 
-	ModeratorWriteApi(JdbcClient db, Postman postman, TransactionTemplate inOneTransaction,
+	/** The server's one clock ({@code WhatTimeItIs}): the account and the end of his link are dated by it. */
+	private final Clock clock;
+
+	ModeratorWriteApi(JdbcClient db, Postman postman, TransactionTemplate inOneTransaction, Clock clock,
 			@Value("${btl.portal.address}") String address) {
 		this.db = db;
+		this.clock = clock;
 		this.postman = postman;
 		this.inOneTransaction = inOneTransaction;
 		this.portal = new Portal(address);
@@ -494,8 +501,12 @@ class ModeratorWriteApi {
 		   account whatever case it is typed in), and `on conflict (email)` names no
 		   constraint this table has - it does not fall through to the other one, it fails
 		   outright. */
+		/* ONE READING for the account and the end of his link; `created_at` is written rather than
+		   left to V72's `now()`, for the reason `RegistrationApi#write` gives. */
+		Instant now = clock.instant();
+
 		Optional<Made> made = db.sql("insert into account"
-						+ " (first_name, last_name, email, role_id)"
+						+ " (first_name, last_name, email, role_id, created_at)"
 						/* THE ROLE IS WRITTEN HERE AND NEVER TAKEN OFF THE REQUEST - see
 						   `Invited`. And it is `moderator` rather than anything else because
 						   that is the one role THIS screen makes; the superadmin „se i dalje
@@ -522,10 +533,10 @@ class ModeratorWriteApi {
 						   column stands for is that a man reads that mailbox, and at this
 						   moment nobody has read anything. See `PasswordResetApi`, where the
 						   proof arrives and the column is written. */
-						+ " values (?, ?, ?, (select id from role where code = 'moderator'))"
+						+ " values (?, ?, ?, (select id from role where code = 'moderator'), ?)"
 						+ " on conflict ((lower(email))) do nothing"
 						+ " returning id, email")
-				.params(typed.firstName().strip(), typed.lastName().strip(), address)
+				.params(typed.firstName().strip(), typed.lastName().strip(), address, Timestamp.from(now))
 				.query((row, one) -> new Made(row.getLong(1), row.getString(2)))
 				.optional();
 
@@ -540,8 +551,11 @@ class ModeratorWriteApi {
 		   ADL A53's „jedan povod vise" - and `account_id` carries no unique key on it
 		   (V18), so the day the superadmin makes a second attempt, or the man asks for a
 		   reset of his own, neither retires the other. */
-		db.sql("insert into password_reset_token (account_id, token_hash) values (?, ?)")
-				.params(made.orElseThrow().id(), invitation.hash()).update();
+		db.sql("insert into password_reset_token (account_id, token_hash, created_at, expires_at)"
+						+ " values (?, ?, ?, ?)")
+				.params(made.orElseThrow().id(), invitation.hash(), Timestamp.from(now),
+						Timestamp.from(now.plus(Message.INVITED_AS_A_MODERATOR.lasts())))
+				.update();
 
 		/* SENT TO THE ROW'S OWN SPELLING AND NOT TO WHAT WAS TYPED, the same choice
 		   `PasswordResetApi` and `RegistrationApi.theLinkToSend` make: the row is what the

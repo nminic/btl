@@ -173,8 +173,14 @@ class TheLetterAfterTheAddressTest {
 	private String aPasswordLink(long account) {
 		SecretToken token = SecretToken.fresh();
 
-		db.sql("insert into password_reset_token (account_id, token_hash) values (?, ?)")
-				.params(account, token.hash()).update();
+		/* Dated by this file's clock, as the portal dates every link it writes (`WhatTimeItIs`): spending
+		   it writes `used_at` by that clock, and V18 asks `used_at >= created_at`, so a beginning left to
+		   the database's `now()` - the real day, weeks after NOW - would refuse the spending. */
+		db.sql("insert into password_reset_token (account_id, token_hash, created_at, expires_at)"
+						+ " values (?, ?, ?, ?)")
+				.params(account, token.hash(), Timestamp.from(NOW), Timestamp.from(NOW.plus(
+						com.btl.portal.domain.mail.WhatTheMessageSays.Message.SET_A_NEW_PASSWORD.lasts())))
+				.update();
 
 		return token.secret();
 	}

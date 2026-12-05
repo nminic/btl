@@ -96,8 +96,12 @@ final class AnInvitationOfAMember {
 		Instant endsAt = of(sentAt, his.writtenAt() == null ? null : his.writtenAt().toInstant(),
 				his.theSweepDeletesHim());
 
-		db.sql("insert into password_reset_token (account_id, token_hash, expires_at) values (?, ?, ?)")
-				.params(account, invitation.hash(), Timestamp.from(endsAt))
+		/* `created_at` by the same reading as its end, and not left to V18's `now()`: V18 holds
+		   `expires_at > created_at`, so an end by this clock and a beginning by the database's would
+		   refuse the row on a pinned day behind the machine's (`WhatTimeItIs`). */
+		db.sql("insert into password_reset_token (account_id, token_hash, created_at, expires_at)"
+						+ " values (?, ?, ?, ?)")
+				.params(account, invitation.hash(), Timestamp.from(sentAt), Timestamp.from(endsAt))
 				.update();
 
 		return endsAt;

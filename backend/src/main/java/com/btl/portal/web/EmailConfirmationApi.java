@@ -238,7 +238,7 @@ class EmailConfirmationApi {
 								row.getTimestamp(3) == null ? null : row.getTimestamp(3).toInstant())))
 				.optional();
 
-		Outcome outcome = EmailConfirmation.decide(found.map(Confirmable::link).orElse(null), Instant.now());
+		Outcome outcome = EmailConfirmation.decide(found.map(Confirmable::link).orElse(null), clock.instant());
 
 		if (outcome != Outcome.CONFIRM_IT && outcome != Outcome.ALREADY_DONE) {
 			return new Confirmed(no(), null);

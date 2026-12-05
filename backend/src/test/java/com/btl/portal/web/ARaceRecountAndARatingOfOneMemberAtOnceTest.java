@@ -1,7 +1,6 @@
 package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
-import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.scoring.BtlScoreCalculator;
 import com.btl.portal.domain.token.SecretToken;
 import jakarta.servlet.http.Cookie;
@@ -22,9 +21,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import javax.sql.DataSource;
 import java.math.BigDecimal;
-import java.sql.Timestamp;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -102,6 +99,9 @@ class ARaceRecountAndARatingOfOneMemberAtOnceTest {
 	private JdbcClient db;
 
 	@Autowired
+	private Clock clock;
+
+	@Autowired
 	private DataSource pool;
 
 	/** What the database said that went wrong, by message: an exception out of {@code perform} is a 500. */
@@ -156,14 +156,7 @@ class ARaceRecountAndARatingOfOneMemberAtOnceTest {
 						+ " values ((select id from account where email = ?), 'entity:events')")
 				.param(THE_MODERATOR).update();
 
-		SecretToken session = SecretToken.fresh();
-		Instant now = Instant.now();
-
-		db.sql("insert into account_session (account_id, token_hash, created_at, last_used_at,"
-						+ " expires_at) values ((select id from account where email = ?), ?, ?, ?, ?)")
-				.params(THE_MODERATOR, session.hash(), Timestamp.from(now.minus(Duration.ofDays(1))),
-						Timestamp.from(now), Timestamp.from(now.plus(SessionLife.LASTS)))
-				.update();
+		SecretToken session = ASessionOfACase.openFor(db, THE_MODERATOR, clock.instant());
 
 		cookie = session.secret();
 	}
