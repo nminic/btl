@@ -59,7 +59,7 @@ jobs:
   # Nothing is skipped and nothing is loosened: every step that was there is in one of the three
   # jobs with the same command, and the number of workers is the one each tool picks by itself.
   frontend-tests:
-    name: Frontend - lint, testovi, 100% coverage, build
+    name: Frontend - lint, build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -73,16 +73,17 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --no-fund --no-audit
       - run: npm run lint
-      # `npm run test:coverage` is `vitest run --coverage && npm run test:another-day`, and that
-      # stays the one command of the full gate on a machine. Here its first half runs on its own,
-      # with the same threshold (vite.config.ts), because its second half is the job below.
-      - name: Testovi sa coverage pragom 100%
-        run: npx vitest run --coverage
       - run: npm run build
 
-  frontend-another-day:
-    name: Frontend - isti testovi, drugi dan
+  # TRIAL: Vitest with coverage in parts. Each part writes a blob (with its coverage data), the
+  # job below merges them and is the one that judges the 100% threshold.
+  frontend-vitest:
+    name: Frontend - vitest deo
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/2', '2/2']
     defaults:
       run:
         working-directory: frontend
@@ -94,10 +95,58 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --no-fund --no-audit
-      # The second half of `npm run test:coverage`, by the very script it calls
-      # (frontend/vitest.anotherDay.config.ts). No coverage here: the thresholds are measured once.
+      - name: Deo testova sa coverage
+        run: npx vitest run --coverage --reporter=blob --shard=${{ matrix.shard }}
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: vitest-blob-${{ strategy.job-index }}
+          path: frontend/.vitest/blob
+          include-hidden-files: true
+
+  frontend-vitest-merge:
+    name: Frontend - spajanje pokrivenosti
+    runs-on: ubuntu-latest
+    needs: [frontend-vitest]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-fund --no-audit
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: vitest-blob-*
+          path: frontend/.vitest/blob
+          merge-multiple: true
+      - name: Spajanje i prag 100%
+        run: npx vitest run --merge-reports --coverage
+
+  frontend-another-day:
+    name: Frontend - isti testovi, drugi dan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/2', '2/2']
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-fund --no-audit
       - name: Testovi sa drugim danom
-        run: npm run test:another-day
+        run: npx vitest run --config vitest.anotherDay.config.ts --shard=${{ matrix.shard }}
 
   # Two machines, one half of the guards each (`--shard`, decision of 05.12.2026, measured on the
   # closed trial PR 877): one machine took about 19.4 minutes alone and was the longest job of the
@@ -147,7 +196,7 @@ jobs:
   frontend:
     name: Frontend (lint, testovi, 100% coverage, build)
     runs-on: ubuntu-latest
-    needs: [frontend-tests, frontend-another-day, frontend-geometry]
+    needs: [frontend-tests, frontend-vitest, frontend-vitest-merge, frontend-another-day, frontend-geometry]
     if: always()
     steps:
       - name: Svaka tri posla moraju biti uspešna
@@ -161,4 +210,4 @@ jobs:
               exit 1
             fi
           done
-          [ "$(echo $RESULTS | wc -w)" -eq 3 ]
+          [ "$(echo $RESULTS | wc -w)" -eq 5 ]
