@@ -1167,7 +1167,7 @@ class ATeamNamesWhoLeftItForTheSeasonTheyLeftInTest {
 						+ " (select id from competitor where member_number = ?))")
 				.params(email, role, memberNumber).update();
 
-		SecretToken session = ASessionOfACase.openFor(db, email, clock.instant());
+		SecretToken session = ASessionOfACase.openForAnyDay(db, email);
 
 		sessions.put(email, session);
 	}

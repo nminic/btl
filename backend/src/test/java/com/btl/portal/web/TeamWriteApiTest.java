@@ -658,7 +658,7 @@ class TeamWriteApiTest {
 	}
 
 	private void openSession(String email) {
-		SecretToken session = ASessionOfACase.openFor(db, email, clock.instant());
+		SecretToken session = ASessionOfACase.openForAnyDay(db, email);
 
 		sessions.put(email, session);
 	}

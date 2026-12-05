@@ -1577,7 +1577,7 @@ class PaymentsDueApiTest {
 						member)
 				.update();
 
-		SecretToken session = ASessionOfACase.openFor(db, email, clock.instant());
+		SecretToken session = ASessionOfACase.openForAnyDay(db, email);
 
 		return session.secret();
 	}

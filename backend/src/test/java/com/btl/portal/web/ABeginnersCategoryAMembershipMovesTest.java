@@ -444,7 +444,7 @@ class ABeginnersCategoryAMembershipMovesTest {
 						+ " values ('Probni', 'Probic', ?, (select id from role where code = ?), ?)")
 				.params(email, role, competitor).update();
 
-		SecretToken session = ASessionOfACase.openFor(db, email, clock.instant());
+		SecretToken session = ASessionOfACase.openForAnyDay(db, email);
 
 		cookies.put(email, session.secret());
 	}

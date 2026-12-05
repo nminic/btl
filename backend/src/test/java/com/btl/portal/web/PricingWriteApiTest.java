@@ -1619,7 +1619,7 @@ class PricingWriteApiTest {
 						+ " ('Probni', 'Probic', ?, (select id from role where code = ?))")
 				.params(email, role).update();
 
-		SecretToken session = ASessionOfACase.openFor(db, email, clock.instant());
+		SecretToken session = ASessionOfACase.openForAnyDay(db, email);
 
 		return session.secret();
 	}

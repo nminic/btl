@@ -581,7 +581,7 @@ class MeCategoryApiTest {
 					.params(memberNumber, email).update();
 		}
 
-		SecretToken session = ASessionOfACase.openFor(db, email, clock.instant());
+		SecretToken session = ASessionOfACase.openForAnyDay(db, email);
 
 		sessions.put(email, session);
 	}

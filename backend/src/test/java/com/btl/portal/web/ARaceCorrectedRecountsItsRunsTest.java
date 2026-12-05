@@ -1518,7 +1518,7 @@ class ARaceCorrectedRecountsItsRunsTest {
 						+ " 'Probic', ?, (select id from role where code = 'moderator'))")
 				.param(email).update();
 
-		SecretToken token = ASessionOfACase.openFor(db, email, clock.instant());
+		SecretToken token = ASessionOfACase.openForAnyDay(db, email);
 
 		return token.secret();
 	}

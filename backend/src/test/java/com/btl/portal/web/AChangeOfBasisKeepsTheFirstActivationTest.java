@@ -1,7 +1,6 @@
 package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
-import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.season.SeasonClock;
 import com.btl.portal.domain.token.SecretToken;
 import jakarta.servlet.http.Cookie;
@@ -26,7 +25,6 @@ import tools.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -138,16 +136,7 @@ class AChangeOfBasisKeepsTheFirstActivationTest {
 						+ " values ((select id from account where email = ?), 'entity:members')")
 				.param(OVER_THE_MEMBERS).update();
 
-		SecretToken token = SecretToken.fresh();
-		Instant now = clock.instant();
-
-		db.sql("insert into account_session (account_id, token_hash, created_at, last_used_at, expires_at)"
-						+ " values ((select id from account where email = ?), ?, ?, ?, ?)")
-				.params(OVER_THE_MEMBERS, token.hash(), Timestamp.from(now.minus(Duration.ofDays(1))),
-						Timestamp.from(now), Timestamp.from(now.plus(SessionLife.LASTS)))
-				.update();
-
-		session = token.secret();
+		session = ASessionOfACase.openForAnyDay(db, OVER_THE_MEMBERS).secret();
 	}
 
 	/* ------------------------------------------------------------------------------------

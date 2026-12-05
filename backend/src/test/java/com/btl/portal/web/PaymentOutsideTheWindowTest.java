@@ -137,7 +137,7 @@ class PaymentOutsideTheWindowTest {
 						+ " ('Probni', 'Blagajnik', ?, (select id from role where code = 'moderator'))")
 				.param(MODERATOR).update();
 
-		SecretToken session = ASessionOfACase.openFor(db, MODERATOR, clock.instant());
+		SecretToken session = ASessionOfACase.openForAnyDay(db, MODERATOR);
 
 		db.sql("insert into account_admin_right (account_id, right_code)"
 						+ " values ((select id from account where email = ?), 'queue:payments')")

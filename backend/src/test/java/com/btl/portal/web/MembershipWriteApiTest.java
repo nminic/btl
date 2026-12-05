@@ -243,7 +243,7 @@ class MembershipWriteApiTest {
 						+ " (?, ?, ?, (select id from role where code = ?))")
 				.params(first, last, email, role).update();
 
-		SecretToken session = ASessionOfACase.openFor(db, email, clock.instant());
+		SecretToken session = ASessionOfACase.openForAnyDay(db, email);
 
 		return session.secret();
 	}

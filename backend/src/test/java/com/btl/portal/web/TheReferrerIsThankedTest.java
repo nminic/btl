@@ -218,7 +218,7 @@ class TheReferrerIsThankedTest {
 	}
 
 	private String sessionOf(String email) {
-		SecretToken session = ASessionOfACase.openFor(db, email, clock.instant());
+		SecretToken session = ASessionOfACase.openForAnyDay(db, email);
 
 		return session.secret();
 	}

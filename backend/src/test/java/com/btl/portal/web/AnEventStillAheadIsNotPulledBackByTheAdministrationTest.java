@@ -165,7 +165,7 @@ class AnEventStillAheadIsNotPulledBackByTheAdministrationTest {
 						+ " 'Probic', ?, (select id from role where code = ?))")
 				.params(email, role).update();
 
-		SecretToken token = ASessionOfACase.openFor(db, email, clock.instant());
+		SecretToken token = ASessionOfACase.openForAnyDay(db, email);
 
 		return token.secret();
 	}
