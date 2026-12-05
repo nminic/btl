@@ -58,6 +58,17 @@ const SAMPLE = everyAnswer()
 
 const ANSWERS: Answers = { ...SAMPLE, '/api/me': { role: 'superadmin', account: 41, membershipBasis: null } }
 
+/** Every event of the sample, which a case adds one event of its own to. */
+function everyEvent(): unknown[] {
+  const events = SAMPLE['/api/events']
+
+  if (!Array.isArray(events)) {
+    throw notMeasured('the sample carries no events')
+  }
+
+  return events
+}
+
 /** The event of the entry on an event's page (`memberChoice.geometry.ts` measures the same one). */
 const EVENT = 'maraton-maratona-2015'
 
@@ -278,6 +289,147 @@ for (const at of WIDTHS) {
       }
     })
   }
+}
+
+/* THE BLOCK OF A NEW RACE OF A TIME IN FOUR LINES (owner, 04.12.2026, PDL „Blok nove vremenske trke na": the kind and the
+   hours, minutes and seconds in one line, three twelfths each, and the sentence of the limit under them across the
+   block). From 51.25em the four boxes start on one top, the sentence is under their bottoms and as wide as the block, and
+   the block is four lines; below it the block is as it was (the sentence between the kind and the hours). A length keeps
+   its three lines, measured above. */
+for (const at of WIDTHS) {
+  test(`the block of a new race of a time, ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, '/sr/administracija/unos-rezultata', 'table.league-rows', ANSWERS)
+
+    await page.getByLabel(/^Vrsta trke/).selectOption('time')
+    await page.locator('.league-block__note').waitFor({ state: 'visible' })
+    await page.mouse.move(1, 1)
+
+    const seen = await page.evaluate(() => {
+      const top = (selector: string) => document.querySelector(selector)?.getBoundingClientRect()
+      const boxOf = (id: string) => document.querySelector(`#league-block-${id}`)?.closest('.league-block__box')?.getBoundingClientRect()
+      const note = top('.league-block__note')
+      const block = top('.league-block__boxes')
+      const lines = new Set(
+        [...document.querySelectorAll('.league-block__boxes > .league-block__box, .league-block__boxes > .league-block__note')].map((one) =>
+          Math.round(one.getBoundingClientRect().top),
+        ),
+      )
+
+      return {
+        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        kind: boxOf('raceKind') ?? null,
+        hours: boxOf('hours') ?? null,
+        minutes: boxOf('minutes') ?? null,
+        seconds: boxOf('seconds') ?? null,
+        note: note ?? null,
+        block: block ?? null,
+        lines: lines.size,
+      }
+    })
+
+    expect(seen.sideways, 'the page scrolls sideways').toBe(0)
+
+    if (seen.kind === null || seen.hours === null || seen.minutes === null || seen.seconds === null || seen.note === null || seen.block === null) {
+      throw notMeasured('the block drew no kind, no time box or no sentence')
+    }
+
+    if (lined(at)) {
+      for (const one of [seen.hours, seen.minutes, seen.seconds]) {
+        expect(Math.abs(one.top - seen.kind.top), 'the kind and the time in one line').toBeLessThanOrEqual(1)
+      }
+
+      expect(seen.kind.left, 'the kind, then the hours, the minutes and the seconds').toBeLessThan(seen.hours.left)
+      expect(seen.hours.left).toBeLessThan(seen.minutes.left)
+      expect(seen.minutes.left).toBeLessThan(seen.seconds.left)
+      expect(seen.note.top, 'the sentence under the four boxes').toBeGreaterThanOrEqual(seen.seconds.bottom - 1)
+      expect(Math.abs(seen.note.width - seen.block.width), 'the sentence across the block').toBeLessThanOrEqual(1)
+      expect(seen.lines, 'the block in four lines').toBe(4)
+    } else {
+      expect(seen.note.top, 'on a telephone the sentence stays above the hours').toBeLessThanOrEqual(seen.hours.top - 1)
+      expect(seen.note.top, 'on a telephone the sentence stays under the kind').toBeGreaterThanOrEqual(seen.kind.bottom - 1)
+    }
+  })
+}
+
+/* THE SAME BLOCK ON AN EVENT OF THE CALENDAR THAT IS NOT A NEW EDITION (review of PR 874): the block draws no town and no
+   kind of event, so the name and the kind of the race fill the second line, and the hours, the minutes and the seconds
+   must still stand together in one line, with the sentence of the limit under them. */
+for (const at of WIDTHS.filter(lined)) {
+  test(`the time of a new race on an event of the calendar, ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, '/sr/administracija/unos-rezultata', 'table.league-rows', ANSWERS)
+
+    await page.getByLabel(/^Događaj/).fill('Maraton maratona')
+    await page.getByRole('button', { name: /Maraton maratona – / }).first().click()
+    await page.getByLabel(/^Naziv trke/).fill('Nova staza za merenje')
+    await page.getByLabel(/^Vrsta trke/).selectOption('time')
+    await page.locator('.league-block__note').waitFor({ state: 'visible' })
+    await page.mouse.move(1, 1)
+
+    const seen = await page.evaluate(() => {
+      const of = (id: string) => document.querySelector(`#league-block-${id}`)?.closest('.league-block__box')?.getBoundingClientRect() ?? null
+
+      return {
+        city: document.querySelector('#league-block-city') !== null,
+        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        hours: of('hours'),
+        minutes: of('minutes'),
+        seconds: of('seconds'),
+        note: document.querySelector('.league-block__note')?.getBoundingClientRect() ?? null,
+        grid: document.querySelector('.league-block__boxes')?.getBoundingClientRect() ?? null,
+      }
+    })
+
+    expect(seen.city, 'the block draws no town on an event of the calendar').toBe(false)
+    expect(seen.sideways, 'the page scrolls sideways').toBe(0)
+
+    if (seen.hours === null || seen.minutes === null || seen.seconds === null || seen.note === null || seen.grid === null) {
+      throw notMeasured('the block drew no time box or no sentence')
+    }
+
+    expect(Math.abs(seen.hours.left - seen.grid.left), 'the hours open the line, at the left edge of the block').toBeLessThanOrEqual(1)
+    expect(Math.abs(seen.hours.width - seen.minutes.width), 'the hours are three twelfths, as the minutes are').toBeLessThanOrEqual(1)
+    expect(Math.abs(seen.minutes.top - seen.hours.top), 'the minutes in the line of the hours').toBeLessThanOrEqual(1)
+    expect(Math.abs(seen.seconds.top - seen.hours.top), 'the seconds in the line of the hours').toBeLessThanOrEqual(1)
+    expect(seen.note.top, 'the sentence under the three boxes').toBeGreaterThanOrEqual(seen.seconds.bottom - 1)
+  })
+}
+
+/* THE SAME BLOCK WHEN THE DAY MAKES A NEW EDITION (review of PR 874, round 2): the town and the kind of the event are drawn
+   again, and the kind of the race and the hours must stand in one line, as on a new event. The reader is let to report
+   the season of the day, and the event of one edition is given a day of another year. */
+for (const at of WIDTHS.filter(lined)) {
+  test(`the time of a new race on a new edition, ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, '/sr/administracija/unos-rezultata', 'table.league-rows', {
+      ...ANSWERS,
+      '/api/me': { role: 'superadmin', account: 41, membershipBasis: null, seasonsOpenForAReport: [2026] },
+      '/api/events': [...everyEvent(), { ...Object(everyEvent()[0]), id: 99001, slug: 'jezero-jednog-izdanja-2026', name: 'Jezero jednog izdanja', date: '2026-03-07' }],
+    })
+
+    await page.getByLabel(/^Događaj/).fill('Jezero jednog izdanja')
+    await page.getByRole('button', { name: /Jezero jednog izdanja – / }).first().click()
+    await page.getByLabel(/^Datum trke/).click()
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.type('01062025')
+    await page.getByLabel(/^Naziv trke/).fill('Nova staza za merenje')
+    await page.getByLabel(/^Vrsta trke/).selectOption('time')
+    await page.locator('.league-block__note').waitFor({ state: 'visible' })
+    await page.mouse.move(1, 1)
+
+    const seen = await page.evaluate(() => {
+      const of = (id: string) => document.querySelector(`#league-block-${id}`)?.closest('.league-block__box')?.getBoundingClientRect() ?? null
+
+      return { city: document.querySelector('#league-block-city') !== null, kind: of('raceKind'), hours: of('hours') }
+    })
+
+    expect(seen.city, 'the block draws the town on a new edition').toBe(true)
+
+    if (seen.kind === null || seen.hours === null) {
+      throw notMeasured('the block drew no kind of the race or no hours')
+    }
+
+    expect(Math.abs(seen.hours.top - seen.kind.top), 'the kind of the race and the hours in one line').toBeLessThanOrEqual(1)
+  })
 }
 
 /* The entry of an event's page is short, so the desktop is asked for a window shorter than it, where a desktop draws

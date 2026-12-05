@@ -672,6 +672,37 @@ describe('the block of a new event on the moderator’s own screen, when the cou
   }, SLOW)
 })
 
+describe('the block of a new race of a time on the moderator’s own screen', () => {
+  /**
+   * THE SENTENCE OF THE LIMIT IS HEARD WHERE THE TIME IS TYPED (PDL, 04.12.2026, „Blok nove vremenske trke na":
+   * „čitač ekrana rečenicu čuje uz polja vremena"). It is drawn under the line of the four boxes, and the three
+   * boxes of the time are described by it; the boxes of a length are not, because it is not about them. Asked of
+   * the document, by the accessible description, and not of the place the sentence stands in.
+   */
+  it('describes the hours, the minutes and the seconds by the sentence of the limit, and the boxes of a length by none', async () => {
+    const user = setupUser()
+    const server = serving()
+
+    renderAt('/sr/administracija/unos-rezultata', 'superadmin')
+
+    await screen.findByRole('heading', { level: 1, name: sr.leagueResults.forAnEvent })
+
+    for (const label of [/^Dužina/, /^Uspon/, /^Spust/]) {
+      expect(screen.getByLabelText(label)).not.toHaveAccessibleDescription(sr.review.limitNote)
+    }
+
+    await user.selectOptions(screen.getByLabelText(/^Vrsta trke/), 'time')
+
+    expect(screen.getByText(sr.review.limitNote)).toBeVisible()
+
+    for (const label of [/^Sati$/, /^Minuti$/, /^Sekunde$/]) {
+      expect(screen.getByLabelText(label)).toHaveAccessibleDescription(sr.review.limitNote)
+    }
+
+    server.stop()
+  }, SLOW)
+})
+
 describe('what the server said about a row, when a row is taken away', () => {
   /**
    * THE SENTENCE OF THE SERVER IS TAKEN DOWN WITH THE ROW THAT IS REMOVED (PENDING, review of PR 575,

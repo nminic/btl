@@ -615,6 +615,9 @@ function shareOf(box: string): number {
 /** The id of the sentence under one box of the block, which that box is described by. */
 const blockProblemId = (box: string) => `league-block-${box}-problem`
 
+/** The id of the sentence „Na vremenskoj trci vreme je ograničenje trke.", which the three boxes of the time are described by. */
+const LIMIT_NOTE_ID = 'league-block-limit-note'
+
 function TheBlockAndTheRows() {
   const { locale, t } = useI18n()
   const today = useToday()
@@ -670,7 +673,13 @@ function TheBlockAndTheRows() {
   const kind = kindOfTheRows(block)
 
   /* A box of the block, with its label, its sentence when it is wrong, and the control the caller draws. */
-  const box = (name: string, label: string, control: (described: string | undefined) => ReactNode, hintKey?: string) => {
+  const box = (
+    name: string,
+    label: string,
+    control: (described: string | undefined) => ReactNode,
+    hintKey?: string,
+    opensALine?: boolean,
+  ) => {
     const hint = hintKey === undefined ? undefined : t(hintKey)
     const words = said(name)
     const hintId = `league-block-${name}-hint`
@@ -680,7 +689,12 @@ function TheBlockAndTheRows() {
         .join(' ') || undefined
 
     return (
-      <div className="field league-block__box" key={name} style={{ '--league-box-share': shareOf(name) }}>
+      <div
+        className="field league-block__box"
+        key={name}
+        data-opens-a-line={opensALine === true ? '' : undefined}
+        style={{ '--league-box-share': shareOf(name) }}
+      >
         <AskedLabel id={`league-block-${name}`} className="field__label">
           {label}
         </AskedLabel>
@@ -843,7 +857,9 @@ function TheBlockAndTheRows() {
             </select>
           ))}
         {block.race === null && block.kind === 'time' && (
-          <p className="rate__hint league-block__note">{t('review.limitNote')}</p>
+          <p className="rate__hint league-block__note" id={LIMIT_NOTE_ID}>
+            {t('review.limitNote')}
+          </p>
         )}
         {block.race === null &&
           figuresOfANewRace(block.kind).map((figure) =>
@@ -855,11 +871,20 @@ function TheBlockAndTheRows() {
                 inputMode={figure === 'distanceKm' ? 'decimal' : 'numeric'}
                 aria-required="true"
                 aria-invalid={said(figure) !== undefined}
-                aria-describedby={described}
+                aria-describedby={
+                  block.kind === 'time' ? [described, LIMIT_NOTE_ID].filter((one) => one !== undefined).join(' ') : described
+                }
                 value={block[figure]}
                 onChange={(typed) => setBlock((now) => ({ ...now, [figure]: typed.target.value }))}
               />
-            )),
+            ),
+            undefined,
+            /* The hours open a line of their own where the block has no town and no kind of event, so that the three
+               boxes of the time stay together under the name and the kind of the race (`EnterResults.css`). */
+            figure === 'hours' && block.kind === 'time' && block.event !== null && !edition
+              ? true
+              : undefined,
+            ),
           )}
       </div>
     </fieldset>
