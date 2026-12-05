@@ -671,6 +671,10 @@ function TheBlockAndTheRows() {
   const wrong = pressed ? whatIsWrongWithTheBlock(block, today, ofTheBlock) : []
   const said = (box: string) => wrong.find((one) => one.box === box)
   const kind = kindOfTheRows(block)
+  /* WHETHER THE BLOCK ASKS ABOUT THE EVENT ITSELF (its kind and its town): a new event, or a new edition of one. One
+     question with one answer, so the boxes that stand beside those two (the hours, which open a line of their own
+     where they are not asked) can never disagree with it (PENDING, review of PR 874, low). */
+  const asksAboutTheEvent = block.event === null || edition
 
   /* A box of the block, with its label, its sentence when it is wrong, and the control the caller draws. */
   const box = (
@@ -762,7 +766,7 @@ function TheBlockAndTheRows() {
               onChange={(next) => setBlock((now) => changingTheDay(now, next, ofTheBlock))}
             />
           ))}
-        {(block.event === null || edition) &&
+        {asksAboutTheEvent &&
           box('eventKind', t('admin.field.kind'), () => (
             <select
               id="league-block-eventKind"
@@ -778,7 +782,7 @@ function TheBlockAndTheRows() {
               ))}
             </select>
           ))}
-        {(block.event === null || edition) &&
+        {asksAboutTheEvent &&
           box('city', t('newResult.city'), (described) => {
             /* WHAT IS WRONG MAY BE THE COUNTRY AND NOT THE TOWN (`form.errors.countryMissing`): the field
                has a control of its own for it, and the form of the member hands it the same four things
@@ -881,7 +885,7 @@ function TheBlockAndTheRows() {
             undefined,
             /* The hours open a line of their own where the block has no town and no kind of event, so that the three
                boxes of the time stay together under the name and the kind of the race (`EnterResults.css`). */
-            figure === 'hours' && block.kind === 'time' && block.event !== null && !edition
+            figure === 'hours' && block.kind === 'time' && !asksAboutTheEvent
               ? true
               : undefined,
             ),

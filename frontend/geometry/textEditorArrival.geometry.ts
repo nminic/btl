@@ -61,15 +61,15 @@ const ANSWERS: Answers = {
 /** A text with a link in it, written into the fields the editors are handed in `WITH_A_LINK`. */
 const LINKED_TEXT = 'Prijava ide preko [obrasca](https://example.org/prijava).'
 
-/** The rows of an answer, the one with this `id` carrying `LINKED_TEXT` in these fields. */
-function withTheLinkIn(rows: unknown, id: number, fields: string[]): unknown {
+/** The rows of an answer, the one with this `id` carrying `text` (by default `LINKED_TEXT`) in these fields. */
+function withTheLinkIn(rows: unknown, id: number, fields: string[], text = LINKED_TEXT): unknown {
   if (!Array.isArray(rows)) {
     throw notMeasured('the sample answer to put a link into is not a list')
   }
 
   return rows.map((row: unknown) =>
     typeof row === 'object' && row !== null && 'id' in row && row.id === id
-      ? { ...row, ...Object.fromEntries(fields.map((field) => [field, LINKED_TEXT])) }
+      ? { ...row, ...Object.fromEntries(fields.map((field) => [field, text])) }
       : row,
   )
 }
@@ -80,6 +80,43 @@ const WITH_A_LINK: Answers = {
   '/api/events': withTheLinkIn(ANSWERS['/api/events'], 309, ['description']),
   '/api/leagues': withTheLinkIn(ANSWERS['/api/leagues'], 1, ['rules', 'prizes']),
 }
+
+/**
+ * A text of several blocks (headings, paragraphs, a list and a numbered list), written into the fields the editors are
+ * handed in `WITH_A_RICH_TEXT`. The samples above are empty or ONE paragraph, and a place that drew the text as a bare
+ * paragraph, not through `Markdown.tsx`, passes on them and jumps 43 to 87px on this one (30 paragraphs: 371px, and
+ * 742px at 360px with 200% text; measured in the review of PR 875).
+ */
+const RICH_TEXT = [
+  '## Prijava i startnina',
+  '',
+  'Prijava se šalje preko obrasca, a startnina se uplaćuje najkasnije sedam dana pre trke. Ko se ne prijavi na vreme, ne može da bude upisan u spisak.',
+  '',
+  '- prva stavka spiska, dovoljno duga da pređe u drugi red na telefonu',
+  '- druga stavka spiska',
+  '- treća stavka spiska',
+  '',
+  '### Raspored',
+  '',
+  '1. Preuzimanje startnih brojeva',
+  '2. Zagrevanje i postrojavanje',
+  '3. Start trke',
+  '',
+  'Poslednji pasus teksta, posle liste, sa **podebljanom** rečju.',
+].join('\n')
+
+/** The same answers, but the event and the competition the forms open carry `RICH_TEXT` in every text an editor draws. */
+const WITH_A_RICH_TEXT: Answers = {
+  ...ANSWERS,
+  '/api/events': withTheLinkIn(ANSWERS['/api/events'], 309, ['description'], RICH_TEXT),
+  '/api/leagues': withTheLinkIn(ANSWERS['/api/leagues'], 1, ['rules', 'prizes'], RICH_TEXT),
+}
+
+/** The texts the arrival is measured with: the samples as they are, and the text of several blocks. */
+const TEXTS: { name: string; answers: Answers }[] = [
+  { name: 'the sample texts', answers: ANSWERS },
+  { name: 'a text of headings, paragraphs and lists', answers: WITH_A_RICH_TEXT },
+]
 
 type Form = {
   name: string
@@ -215,26 +252,33 @@ for (const form of FORMS) {
       expect(insidePlace, 'Tab stopped inside a place that is hidden from the reader').toEqual([])
     })
 
-    test(`${form.name}: nothing under the editor moves when it arrives, ${label(at)}`, async ({ open }) => {
-      const { page } = await open(at, form.before, 'main', ANSWERS)
-      const { places, release } = await openWhileHeld(page, form)
+    for (const text of TEXTS) {
+      test(`${form.name}, ${text.name}: nothing under the editor moves when it arrives, ${label(at)}`, async ({ open }) => {
+        const { page } = await open(at, form.before, 'main', text.answers)
+        const { places, release } = await openWhileHeld(page, form)
 
-      const save = page.getByRole('button', { name: 'Sačuvaj', exact: true })
-      const waiting = await topInThePage(save)
+        const save = page.getByRole('button', { name: 'Sačuvaj', exact: true })
+        const waiting = await topInThePage(save)
 
-      release()
+        release()
 
-      await expect(page.locator('.md-editor__area')).toHaveCount(form.editors, { timeout: 15_000 })
-      await expect(places).toHaveCount(0)
-      await still(page)
+        /* THE EDITOR ITSELF, NOT THE PLACE: the place wears the class of the area too (`components/TextEditor.tsx`), so a
+           count of `.md-editor__area` is met by the places before anything has arrived (review of PR 875). The editor is
+           the `.md-editor` that does not wait, and its area stands in it. */
+        await expect(page.locator('.md-editor:not(.md-editor--waiting) .md-editor__area')).toHaveCount(form.editors, {
+          timeout: 15_000,
+        })
+        await expect(places).toHaveCount(0)
+        await still(page)
 
-      const arrived = await topInThePage(save)
+        const arrived = await topInThePage(save)
 
-      test.info().annotations.push({ type: 'jump', description: String(arrived - waiting) })
+        test.info().annotations.push({ type: 'jump', description: String(arrived - waiting) })
 
-      expect(Math.abs(arrived - waiting), `„Sačuvaj" moved ${String(arrived - waiting)}px when the editor arrived`).toBeLessThanOrEqual(
-        SLACK,
-      )
-    })
+        expect(Math.abs(arrived - waiting), `„Sačuvaj" moved ${String(arrived - waiting)}px when the editor arrived`).toBeLessThanOrEqual(
+          SLACK,
+        )
+      })
+    }
   }
 }
