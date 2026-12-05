@@ -1,7 +1,6 @@
 package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
-import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.season.SeasonClock;
 import com.btl.portal.domain.token.SecretToken;
 import jakarta.servlet.http.Cookie;
@@ -28,9 +27,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Timestamp;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -642,14 +639,7 @@ class TeamJoiningWriteApiTest {
 	}
 
 	private void openSession(String email) {
-		SecretToken session = SecretToken.fresh();
-		Instant issuedAt = Instant.now();
-
-		db.sql("insert into account_session (account_id, token_hash, created_at, last_used_at,"
-						+ " expires_at) values ((select id from account where email = ?), ?, ?, ?, ?)")
-				.params(email, session.hash(), Timestamp.from(issuedAt.minus(Duration.ofDays(1))),
-						Timestamp.from(issuedAt), Timestamp.from(issuedAt.plus(SessionLife.LASTS)))
-				.update();
+		SecretToken session = ASessionOfACase.openFor(db, email, clock.instant());
 
 		sessions.put(email, session);
 	}

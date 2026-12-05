@@ -114,6 +114,9 @@ class ThePaymentsScreenLocksTheMemberTest {
 	private JdbcClient db;
 
 	@Autowired
+	private Clock clock;
+
+	@Autowired
 	private TransactionTemplate holdingTheRow;
 
 	private String moderatorCookie;
@@ -190,7 +193,7 @@ class ThePaymentsScreenLocksTheMemberTest {
 
 	private String openedSession(long account) {
 		SecretToken session = SecretToken.fresh();
-		Instant now = Instant.now();
+		Instant now = clock.instant();
 
 		db.sql("insert into account_session (account_id, token_hash, created_at, last_used_at,"
 						+ " expires_at) values (?, ?, ?, ?, ?)")

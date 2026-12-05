@@ -165,6 +165,9 @@ class GroupEntryTest {
 	@Autowired
 	private JdbcClient db;
 
+	@Autowired
+	private Clock clock;
+
 	/** The sender the container built, so one case can point it at a dead socket. */
 	@Autowired
 	private JavaMailSenderImpl mailer;
@@ -1200,7 +1203,7 @@ class GroupEntryTest {
 				.params(first, last, email, role).update();
 
 		SecretToken session = SecretToken.fresh();
-		Instant now = Instant.now();
+		Instant now = clock.instant();
 
 		db.sql("insert into account_session (account_id, token_hash, created_at, last_used_at,"
 						+ " expires_at) values ((select id from account where email = ?), ?,"

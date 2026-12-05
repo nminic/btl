@@ -1,7 +1,6 @@
 package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
-import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.token.SecretToken;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
@@ -244,14 +243,7 @@ class MembershipWriteApiTest {
 						+ " (?, ?, ?, (select id from role where code = ?))")
 				.params(first, last, email, role).update();
 
-		SecretToken session = SecretToken.fresh();
-		Instant now = Instant.now();
-
-		db.sql("insert into account_session (account_id, token_hash, created_at, last_used_at,"
-						+ " expires_at) values ((select id from account where email = ?), ?, ?, ?, ?)")
-				.params(email, session.hash(), Timestamp.from(now.minus(Duration.ofDays(1))),
-						Timestamp.from(now), Timestamp.from(now.plus(SessionLife.LASTS)))
-				.update();
+		SecretToken session = ASessionOfACase.openFor(db, email, clock.instant());
 
 		return session.secret();
 	}
