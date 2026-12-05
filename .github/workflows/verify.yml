@@ -102,6 +102,10 @@ jobs:
   frontend-geometry:
     name: Frontend - build, geometrija u pravom Chrome-u
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/2', '2/2']
     defaults:
       run:
         working-directory: frontend
@@ -114,20 +118,40 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --no-fund --no-audit
       - run: npm run build
-      # The guards that ask a real browser where things stand (ADL A63), over the build of the
-      # step above. Chrome is the one the runner image carries and nothing is downloaded
-      # (`channel: 'chrome'`, frontend/playwright.config.ts); the version is printed so a change
-      # of image is visible beside a change of outcome.
+      - name: Jezgra
+        run: nproc
       - name: Chrome na runneru
         run: google-chrome --version
       - name: Geometrija u pravom Chrome-u (ADL A63)
-        run: npx playwright test
+        run: npx playwright test --shard=${{ matrix.shard }}
       - name: Sačuvaj ishod geometrije
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: frontend-geometry
+          name: frontend-geometry-${{ strategy.job-index }}
           path: frontend/test-results
+
+  proba-radnici:
+    name: PROBA radnici
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        workers: ['3', '4']
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-fund --no-audit
+      - run: npm run build
+      - run: nproc
+      - run: npx playwright test --workers=${{ matrix.workers }}
 
   # The name below is the one the rule of the `main` branch asks for as a required check, so it is
   # written exactly as it was and the rule is not touched. `if: always()` makes it run when a job
