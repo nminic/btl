@@ -673,7 +673,13 @@ function TheBlockAndTheRows() {
   const kind = kindOfTheRows(block)
 
   /* A box of the block, with its label, its sentence when it is wrong, and the control the caller draws. */
-  const box = (name: string, label: string, control: (described: string | undefined) => ReactNode, hintKey?: string) => {
+  const box = (
+    name: string,
+    label: string,
+    control: (described: string | undefined) => ReactNode,
+    hintKey?: string,
+    own?: string,
+  ) => {
     const hint = hintKey === undefined ? undefined : t(hintKey)
     const words = said(name)
     const hintId = `league-block-${name}-hint`
@@ -683,7 +689,7 @@ function TheBlockAndTheRows() {
         .join(' ') || undefined
 
     return (
-      <div className="field league-block__box" key={name} style={{ '--league-box-share': shareOf(name) }}>
+      <div className={own === undefined ? 'field league-block__box' : `field league-block__box ${own}`} key={name} style={{ '--league-box-share': shareOf(name) }}>
         <AskedLabel id={`league-block-${name}`} className="field__label">
           {label}
         </AskedLabel>
@@ -866,7 +872,14 @@ function TheBlockAndTheRows() {
                 value={block[figure]}
                 onChange={(typed) => setBlock((now) => ({ ...now, [figure]: typed.target.value }))}
               />
-            )),
+            ),
+            undefined,
+            /* The hours open a line of their own where the block has no town and no kind of event, so that the three
+               boxes of the time stay together under the name and the kind of the race (`EnterResults.css`). */
+            figure === 'hours' && block.kind === 'time' && block.event !== null && !edition
+              ? 'league-block__box--line'
+              : undefined,
+            ),
           )}
       </div>
     </fieldset>

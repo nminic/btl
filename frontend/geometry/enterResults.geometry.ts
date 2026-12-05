@@ -340,6 +340,46 @@ for (const at of WIDTHS) {
   })
 }
 
+/* THE SAME BLOCK ON AN EVENT OF THE CALENDAR THAT IS NOT A NEW EDITION (review of PR 874): the block draws no town and no
+   kind of event, so the name and the kind of the race fill the second line, and the hours, the minutes and the seconds
+   must still stand together in one line, with the sentence of the limit under them. */
+for (const at of WIDTHS.filter(lined)) {
+  test(`the time of a new race on an event of the calendar, ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, '/sr/administracija/unos-rezultata', 'table.league-rows', ANSWERS)
+
+    await page.getByLabel(/^Događaj/).fill('Maraton maratona')
+    await page.getByRole('button', { name: /Maraton maratona – / }).first().click()
+    await page.getByLabel(/^Naziv trke/).fill('Nova staza za merenje')
+    await page.getByLabel(/^Vrsta trke/).selectOption('time')
+    await page.locator('.league-block__note').waitFor({ state: 'visible' })
+    await page.mouse.move(1, 1)
+
+    const seen = await page.evaluate(() => {
+      const of = (id: string) => document.querySelector(`#league-block-${id}`)?.closest('.league-block__box')?.getBoundingClientRect() ?? null
+
+      return {
+        city: document.querySelector('#league-block-city') !== null,
+        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        hours: of('hours'),
+        minutes: of('minutes'),
+        seconds: of('seconds'),
+        note: document.querySelector('.league-block__note')?.getBoundingClientRect() ?? null,
+      }
+    })
+
+    expect(seen.city, 'the block draws no town on an event of the calendar').toBe(false)
+    expect(seen.sideways, 'the page scrolls sideways').toBe(0)
+
+    if (seen.hours === null || seen.minutes === null || seen.seconds === null || seen.note === null) {
+      throw notMeasured('the block drew no time box or no sentence')
+    }
+
+    expect(Math.abs(seen.minutes.top - seen.hours.top), 'the minutes in the line of the hours').toBeLessThanOrEqual(1)
+    expect(Math.abs(seen.seconds.top - seen.hours.top), 'the seconds in the line of the hours').toBeLessThanOrEqual(1)
+    expect(seen.note.top, 'the sentence under the three boxes').toBeGreaterThanOrEqual(seen.seconds.bottom - 1)
+  })
+}
+
 /* The entry of an event's page is short, so the desktop is asked for a window shorter than it, where a desktop draws
    the scrollbar every reader's has (`support/harness.ts`). */
 const OF_AN_EVENT: At[] = [

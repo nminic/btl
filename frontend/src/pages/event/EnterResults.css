@@ -83,6 +83,14 @@
     margin: 0;
   }
 
+  /* ON AN EVENT OF THE CALENDAR THAT IS NOT A NEW EDITION the block draws no town and no kind of event, so the name and
+     the kind of the race fill the second line (five and three of twelve) and the hours would stay beside them, with
+     the minutes and the seconds in the next line. The hours start a line of their own, so the three boxes of the
+     time are together, and the sentence is under them. */
+  .league-block__boxes > .league-block__box--line {
+    grid-column: 1 / span var(--league-box-share, 3);
+  }
+
   /* THE TOWN AND THE COUNTRY SIDE BY SIDE IN THEIR SEVEN TWELFTHS, four to three, as the draft draws „Mesto" and
      „Država". The areas are the ones `forms/PlaceField.css` gives the town, the country and its name; the town's
      own name stands in this box and not in a `.field__head`, so it is given its area here. The box is the one that
