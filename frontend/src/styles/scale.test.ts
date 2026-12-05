@@ -49,6 +49,23 @@ function stylesheets(dir = SRC, prefix = ''): { path: string; css: string }[] {
 const SPACING =
   /(?<![-\w])((?:padding|margin|gap|row-gap|column-gap|inset|top|right|bottom|left|scroll-margin)[a-z-]*)\s*:\s*([^;{}]+);/g
 
+/**
+ * THE DECLARATIONS OF A SHEET, READ WITH ITS COMMENTS BLANKED (review of PR 872): read off the raw sheet, a comment
+ * whose words happened to hold a property and a colon („Held to the left: the line stands 2px in") became the
+ * property and the value of the declaration under it, so a note over `margin: 0` failed the guard over a stylesheet
+ * that renders identically. Blanked the way the cases further down already read a sheet (`unremarked`), so the key
+ * of a value is what is written as the value and nothing a comment says.
+ */
+function declarationsOf(css: string, pattern: RegExp): [string, string][] {
+  return [...unremarked(css).matchAll(pattern)].map((rule) => [at(rule, 1), at(rule, 2).trim()])
+}
+
+/** The spaces of a sheet, as property and value. */
+const spacingOf = (css: string) => declarationsOf(css, SPACING)
+
+/** The corners of a sheet, as property and value. */
+const cornersOf = (css: string) => declarationsOf(css, /(?<![-\w])([a-z-]*radius[a-z-]*)\s*:\s*([^;{}]+);/g)
+
 /* Every fixed number with a unit. Percentages and viewport units are left out
    on purpose: they are relative to something that moves, so they are not steps
    of a grid and putting them on one would mean nothing. */
@@ -272,13 +289,19 @@ describe('space and corners are chosen from the scale, not typed', () => {
     expect(sheets.some((one) => one.path === 'app/Shell.css')).toBe(true)
   })
 
+  it('reads what a declaration says and never the words of a comment over it', () => {
+    const note = ['.a {', '  /* Held to the left: the line stands 2px in from its edge. */', '  margin: 0;', '}'].join('\n')
+    const corner = ['.a {', '  /* Its radius: 2px, as the one beside it. */', '  border-radius: 50%;', '}'].join('\n')
+
+    expect(spacingOf(note)).toEqual([['margin', '0']])
+    expect(cornersOf(corner)).toEqual([['border-radius', '50%']])
+  })
+
   it('leaves no bare space value outside the ones named here', () => {
     const bare: string[] = []
 
     for (const sheet of sheets) {
-      for (const rule of sheet.css.matchAll(SPACING)) {
-        const property = at(rule, 1)
-        const value = at(rule, 2).trim()
+      for (const [property, value] of spacingOf(sheet.css)) {
         /* The whole value, so a failure names what is actually written rather
            than the first number a reader of the regex happens to reach. */
         const key = `${sheet.path} | ${property} | ${value}`
@@ -310,9 +333,8 @@ describe('space and corners are chosen from the scale, not typed', () => {
     const bare: string[] = []
 
     for (const sheet of sheets) {
-      for (const rule of sheet.css.matchAll(/(?<![-\w])([a-z-]*radius[a-z-]*)\s*:\s*([^;{}]+);/g)) {
-        const value = at(rule, 2).trim()
-        const key = `${sheet.path} | ${rule[1]} | ${value}`
+      for (const [property, value] of cornersOf(sheet.css)) {
+        const key = `${sheet.path} | ${property} | ${value}`
 
         if (measured.has(key)) {
           continue

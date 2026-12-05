@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { label, notMeasured, test } from './support/harness.ts'
+import { label, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 
 /**
@@ -192,9 +192,10 @@ for (const at of WIDTHS) {
 
     const room = await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight)
 
-    if (room < 100) {
-      throw notMeasured(`the page has ${String(room)}px to scroll, too little for a key to be seen scrolling it`)
-    }
+    /* THE SETUP IS LONG ENOUGH, asserted and not skipped (review of PR 872): with less than 100px to scroll, a key that
+       scrolled the page could not be seen doing it, and the case ended as „not measured". A statement made shorter
+       (`ANSWERS`) or a window made taller fails here by name, as a setup that stopped holding. */
+    expect(room, `the page has ${String(room)}px to scroll, too little for a key to be seen scrolling it: the setup is too short`).toBeGreaterThanOrEqual(100)
 
     const before = await page.evaluate(() => window.scrollY)
 

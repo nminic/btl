@@ -772,6 +772,66 @@ describe('the keys of the list of cards', () => {
     }
   }, SLOW)
 
+  /* AND ON EVERY OTHER BUTTON OF THE CARD THE SAME (review of PR 872): the case above asks „Odbij” alone, so a card that
+     took Enter from every button but that one passed it. Each button is pressed with Enter in turn and must receive its
+     own click, which is counted at the button and kept from going further, so no button does its work and the card is
+     left as it was; a card that takes the key prevents the click and presses its own control instead. */
+  it.each([
+    ['a computer', true],
+    ['a telephone', false],
+  ])('Enter on every button of a card presses that button and is not taken by the card, on %s', async (_where, wide) => {
+    const lines = measuringTheLines()
+    const width = atTheWidth(wide)
+    const server = aQueueOf([MIRA, NEDA, VESNA])
+
+    try {
+      const user = setupUser()
+
+      openProfiles()
+      await screen.findByRole('list', { name: /Čeka/ })
+      await cardOf('Vesna Vesić').findByRole('button', { name: sr.verification.wholeText })
+
+      const buttons = cardOf('Vesna Vesić').getAllByRole('button')
+      const taken: string[] = []
+
+      for (const button of buttons) {
+        let clicked = 0
+        const count = (event: Event) => {
+          clicked += 1
+          event.stopPropagation()
+        }
+
+        button.addEventListener('click', count)
+        act(() => {
+          button.focus()
+        })
+        await user.keyboard('{Enter}')
+        button.removeEventListener('click', count)
+
+        if (clicked !== 1) {
+          taken.push(button.getAttribute('aria-label') ?? button.textContent ?? '')
+        }
+      }
+
+      /* More than „Odbij” and the two that show and fold, or the case asks what the one above already does. */
+      expect(buttons.length).toBeGreaterThan(3)
+      expect(taken).toEqual([])
+      expect(cardOf('Vesna Vesić').getByRole('button', { name: sr.verification.wholeText })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      )
+      expect(cardOf('Vesna Vesić').getByRole('button', { name: 'Prikaži: Vesna Vesić' })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      )
+      expect(decisionsIn(server.asked)).toEqual([])
+    } finally {
+      server.stop()
+      width()
+      lines.stop()
+    }
+  }, SLOW)
+
   it('Enter on a telephone opens and folds the card, and the text stays cut', async () => {
     const lines = measuringTheLines()
     const width = atTheWidth(false)

@@ -543,22 +543,34 @@ describe('a payment that waits, confirmed or set aside', () => {
    * done by the button and not by the state the case started in.
    */
   it('puts the focus in the search box when „Prikaži sve" closes the opened row', async () => {
-    aServerOfPayments([[WAITING]])
+    const asked = aServerOfPayments([[WAITING]])
     const user = setupUser()
     renderAt(PAYMENTS, 'superadmin')
 
     const search = 'Pretraga po članskom broju, imenu ili prezimenu'
 
+    /* Something typed in the search first, which a list read again would lose (review of PR 873, below). */
+    await user.type(await screen.findByRole('searchbox', { name: search }), 'Kunić')
     await user.click(await screen.findByRole('button', { name: 'Potvrdi: Duško Kunić (000004), Beograd' }))
 
     expect(screen.getByLabelText(/Uplaćeno/)).toHaveFocus()
     expect(screen.getByRole('searchbox', { name: search })).not.toHaveFocus()
+
+    const readsOfTheList = () => asked.filter((one) => one.path === '/api/payments' && (one.init?.method ?? 'GET') === 'GET').length
+    const readBefore = readsOfTheList()
 
     await user.click(screen.getByRole('button', { name: 'Prikaži sve' }))
 
     expect(screen.queryByRole('button', { name: 'Prikaži sve' })).not.toBeInTheDocument()
     expect(screen.getByRole('searchbox', { name: search })).toHaveFocus()
     expect(document.body).not.toHaveFocus()
+
+    /* AND THE FOCUS IS THE BUTTON'S, NOT A LIST DRAWN AGAIN (review of PR 873): the box also takes the focus when the list
+       is read again after an activation (`afterAnActivation`), so a „Prikaži sve" that read the list again would pass the
+       assertions above while losing what was typed in the search and chosen on the other lines of the statement. The list
+       is not asked for again, and the words in the search stay. */
+    await waitFor(() => expect(screen.getByRole('searchbox', { name: search })).toHaveValue('Kunić'))
+    expect(readsOfTheList()).toBe(readBefore)
   })
 
   /**

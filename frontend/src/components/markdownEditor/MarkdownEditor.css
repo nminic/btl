@@ -12,9 +12,11 @@
   min-width: 0;
 }
 
-/* The place the editor will stand in while it loads, held at the height of the box. */
+/* The place the editor will stand in while it loads: the editor's own shape, drawn with its classes
+   (`components/TextEditor.tsx`) and hidden, so it holds the height of the row of buttons, the box with
+   its text and the line of the count, and nothing in it is seen or pressed. */
 .md-editor--waiting {
-  min-block-size: 7rem;
+  visibility: hidden;
 }
 
 .md-editor__tools {
