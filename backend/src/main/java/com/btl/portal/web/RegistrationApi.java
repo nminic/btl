@@ -611,8 +611,13 @@ class RegistrationApi {
 	private Made write(Typed typed, MailLanguage language, LocalDate born, Town town,
 			String address, LocalDate today, HttpServletRequest asking) {
 
+		/* ONE READING for the account, his member record and his statements. `created_at` is
+		   written here rather than left to V72's `now()`, because the fourteenth day of an
+		   unconfirmed account is counted from it against this server's clock (`WhatTimeItIs`). */
+		Timestamp now = Timestamp.from(clock.instant());
+
 		Optional<Long> account = db.sql("insert into account"
-						+ " (first_name, last_name, email, role_id, password_hash, mail_language)"
+						+ " (first_name, last_name, email, role_id, password_hash, mail_language, created_at)"
 						/* `competitor` and not `visitor`: the front end's own roles say
 						   „'registered but unpaid' is a state of a competitor, not a role"
 						   (frontend/src/roles/context.ts). Both hold `rights_mode = 'none'`
@@ -633,14 +638,14 @@ class RegistrationApi {
 						   ever carries the superadmin's role. What this statement writes stays
 						   `competitor` for him too, and that is not a gap: the role he holds
 						   is not in the row at all. */
-						+ " values (?, ?, ?, (select id from role where code = 'competitor'), ?, ?)"
+						+ " values (?, ?, ?, (select id from role where code = 'competitor'), ?, ?, ?)"
 						/* AND `email_confirmed_at` IS NOT IN THAT LIST. V6 gives the column no
 						   default so that an account is born unconfirmed, and being born is
 						   not being confirmed. */
 						+ " on conflict ((lower(email))) do nothing"
 						+ " returning id")
 				.params(typed.firstName().strip(), typed.lastName().strip(), address,
-						keeping.of(typed.password()), language.code())
+						keeping.of(typed.password()), language.code(), now)
 				.query(Long.class)
 				.optional();
 
@@ -649,7 +654,6 @@ class RegistrationApi {
 					0, null, null, null, null);
 		}
 
-		Timestamp now = Timestamp.from(clock.instant());
 		int season = SeasonClock.seasonBeingPaidFor(ZonedDateTime.now(clock));
 		long competitor = db.sql("insert into competitor"
 						+ " (first_name, last_name, gender, place_id, city, country_id,"

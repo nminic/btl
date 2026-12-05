@@ -15,6 +15,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -60,9 +61,13 @@ final class WhoIsAsking extends OncePerRequestFilter {
 
 	private final TheNamedSuperadmin named;
 
-	WhoIsAsking(JdbcClient db, TheNamedSuperadmin named) {
+	/** The server's one clock ({@code WhatTimeItIs}), which is what a session lives and is renewed by. */
+	private final Clock clock;
+
+	WhoIsAsking(JdbcClient db, TheNamedSuperadmin named, Clock clock) {
 		this.db = db;
 		this.named = named;
+		this.clock = clock;
 	}
 
 	/**
@@ -94,7 +99,7 @@ final class WhoIsAsking extends OncePerRequestFilter {
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
 			FilterChain chain) throws ServletException, IOException {
 
-		Instant now = Instant.now();
+		Instant now = clock.instant();
 		OneSessionCookie answering = new OneSessionCookie(response);
 
 		carried(request).ifPresent(secret -> sessionFor(secret)

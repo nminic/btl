@@ -27,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 
@@ -212,6 +213,9 @@ class MePasswordApi {
 	 */
 	private final TransactionTemplate inOneTransaction;
 
+	/** The server's one clock ({@code WhatTimeItIs}): the lock is judged by it and the new secret's session dated by it. */
+	private final Clock clock;
+
 	/**
 	 * Both are built here rather than injected, which is what {@link PasswordResetApi} and
 	 * {@link RegistrationApi} already do with the same pair: neither is a bean anywhere in
@@ -220,8 +224,9 @@ class MePasswordApi {
 	 * hands back.
 	 */
 	MePasswordApi(JdbcClient db, ActiveMemberOrAdministration readers, Postman postman,
-			TransactionTemplate inOneTransaction) {
+			TransactionTemplate inOneTransaction, Clock clock) {
 		this.db = db;
+		this.clock = clock;
 		this.readers = readers;
 		this.postman = postman;
 		this.inOneTransaction = inOneTransaction;
@@ -382,7 +387,7 @@ class MePasswordApi {
 		   THE THREE ANSWERS ARE ONE ANSWER, deliberately, and it is `SignIn`'s own reason: a
 		   locked account, an account with no password and a wrong password are told apart by
 		   nothing, or the refusal becomes a way of asking what state the account is in. */
-		Instant now = Instant.now();
+		Instant now = clock.instant();
 		SignIn.Outcome outcome = SignIn.decide(new SignIn.Account(stored.hash(), stored.misses(),
 				stored.lockedUntil(), stored.addressConfirmedAt()), typed.oldPassword(), now);
 

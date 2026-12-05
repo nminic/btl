@@ -25,6 +25,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -127,10 +129,14 @@ class PasswordResetApi {
 
 	private final AttemptsAtTheDoor door;
 
+	/** The server's one clock ({@code WhatTimeItIs}): a link is given its end by it and judged by it. */
+	private final Clock clock;
+
 	PasswordResetApi(JdbcClient db, Postman postman, TransactionTemplate inOneTransaction,
-			TheLetterAfterTheAddress welcome, AttemptsAtTheDoor door,
+			TheLetterAfterTheAddress welcome, AttemptsAtTheDoor door, Clock clock,
 			@Value("${btl.portal.address}") String address) {
 		this.db = db;
+		this.clock = clock;
 		this.door = door;
 		this.postman = postman;
 		this.inOneTransaction = inOneTransaction;
@@ -235,8 +241,13 @@ class PasswordResetApi {
 		/* A FRESH ROW, NEVER A REUSED ONE - `account_id` carries no unique key here
 		   either (V18), for the same reason V6 gives for the confirmation token: a
 		   second link must be issuable without retiring the first. */
-		db.sql("insert into password_reset_token (account_id, token_hash) values (?, ?)")
-				.params(found.orElseThrow().id(), link.hash()).update();
+		/* AND ITS END IS WRITTEN HERE, not left to V18's `now() + interval '1 hour'`: that is the
+		   database's clock, and the link is judged below by this server's. The hour is the one the
+		   letter tells him (`Message.SET_A_NEW_PASSWORD`). */
+		db.sql("insert into password_reset_token (account_id, token_hash, expires_at) values (?, ?, ?)")
+				.params(found.orElseThrow().id(), link.hash(),
+						Timestamp.from(clock.instant().plus(Message.SET_A_NEW_PASSWORD.lasts())))
+				.update();
 
 		/* SENT TO THE ROW'S OWN SPELLING, NOT TO WHAT WAS TYPED - the same choice
 		   `RegistrationApi.theLinkToSend` makes and for the same reason, stated
@@ -355,7 +366,7 @@ class PasswordResetApi {
 		   differently from a dead link and a fine one, and neither answer said
 		   anything about the link. */
 		Outcome outcome = PasswordReset.decide(found.map(LiveToken::link).orElse(null),
-				typed.password(), passwords, Instant.now());
+				typed.password(), passwords, clock.instant());
 
 		if (outcome == Outcome.THE_LINK_IS_NO_GOOD) {
 			return new Reset(no(THE_LINK_IS_NOT_VALID), null);

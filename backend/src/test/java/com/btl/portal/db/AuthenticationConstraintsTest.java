@@ -1,6 +1,7 @@
 package com.btl.portal.db;
 
 import com.btl.portal.domain.account.SessionLife;
+import com.btl.portal.domain.mail.WhatTheMessageSays.Message;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -236,6 +237,12 @@ class AuthenticationConstraintsTest extends DatabaseTest {
 	 * and a renewed session and a fresh one would have quietly lived different lengths.
 	 * The schema is asked first and the class is measured against the answer, so moving
 	 * either one alone fails here.
+	 *
+	 * <p><b>The hour has the same second home since 05.12.2026.</b> The two routes that hand out a
+	 * reset link, asked for and invited as a moderator, write its end themselves from the server's
+	 * one clock ({@code WhatTimeItIs}) and the hour their letter names, rather than leaving it to
+	 * this default, which is the database's clock. The default stays, so the hour is written twice,
+	 * and the two are held to one number here in both directions.
 	 */
 	@Test
 	void aSessionLastsThirtyDaysAndAResetLinkOneHour() {
@@ -254,6 +261,16 @@ class AuthenticationConstraintsTest extends DatabaseTest {
 				+ " from password_reset_token where token_hash = " + A_TOKEN).query(Integer.class).single())
 				.as("a reset link no longer lasts the one hour the owner chose")
 				.isOne();
+
+		long theSchemasLink = db.sql("select extract(epoch from expires_at - created_at)::bigint"
+				+ " from password_reset_token where token_hash = " + A_TOKEN).query(Long.class).single();
+
+		for (Message writtenByTheRoute : List.of(Message.SET_A_NEW_PASSWORD, Message.INVITED_AS_A_MODERATOR)) {
+			assertThat(writtenByTheRoute.lasts().toSeconds())
+					.as("the schema hands out a reset link for %d seconds and the route that writes %s"
+							+ " for another number", theSchemasLink, writtenByTheRoute)
+					.isEqualTo(theSchemasLink);
+		}
 	}
 
 	/**

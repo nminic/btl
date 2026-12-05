@@ -1,48 +1,104 @@
 package com.btl.portal;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 
 /**
- * WHAT TIME IT IS, as a bean rather than as a call to a static method.
+ * WHAT TIME IT IS, as a bean rather than as a call to a static method, and the ONE place on this
+ * server that asks the machine.
  *
- * <p>No {@code java.time.Clock} appeared anywhere in this source until now, which
- * is why the class did not exist. The league's own calendar never needed one:
- * {@code SeasonClock} is written so that every one of its questions takes the
- * moment as an argument, so it has been measurable at any date since the day it
- * was written.
+ * <p>The league's own calendar never needed a clock of its own: {@code SeasonClock} is written so
+ * that every one of its questions takes the moment as an argument, so it has been measurable at any
+ * date since the day it was written. Everything else asks this bean.
  *
- * <p><b>Two places do NOT come through here, and saying so is the point of this
- * paragraph.</b> {@code SignInApi} and {@code WhoIsAsking} each take their moment
- * from a static {@code Instant.now()}, so "what time it is on this server" has
- * three homes and only one of them can be replaced in a case. Bringing those two
- * onto this bean is its own change with its own guards - locking out after failed
- * attempts and the life of a session are what they decide - and it is recorded as
- * separate work rather than done in passing here. Until it happens, this javadoc
- * is not describing the whole server.
+ * <p><b>Every reading of the time on this server comes through here</b> (owner, 05.12.2026, ADL
+ * „Faza 0: sva čitanja pravog sata na serveru prelaze na zajednički sat"). Until that day five did
+ * not: signing in and the change of a password read {@code Instant.now()} to decide a lock, the
+ * filter that reads the session cookie read it to decide whether the session is still open, and
+ * the two routes that open a link read it to decide whether the link has run out - so the
+ * invitation of a member was given its end by this bean and judged by the machine.
+ * {@code TheServerReadsOnlyThisClockTest} holds that no compiled class of the portal but this one
+ * calls the machine's clock, and it asks the compiled classes rather than the source, so a static
+ * import or {@code Instant::now} is seen as well.
  *
- * <p><b>It is here because of what the alternative costs a guard.</b> A query
- * that works out the season it is in from the database's {@code current_date},
- * or from {@code LocalDate.now()}, cannot be measured at the one boundary it is
- * about until the year really turns: a case written for it is green on 364 days
- * whether the code is right or wrong. A bean is replaced by a clock fixed to a
- * chosen day, and then both sides of a New Year are one fixture and two
- * assertions.
+ * <p><b>And the moments the DATABASE used to write for the portal are written from here too.</b>
+ * A session, a link to set a new password and an account were inserted with their moments left to
+ * the defaults of V18 and V72 ({@code now()} and {@code now() + interval ...}), and then compared
+ * in Java with this bean: a pinned day a year ahead of the machine would have ended every session
+ * the moment it was opened. Those three inserts now name their moments, and the defaults stay in
+ * the schema, unused by the portal; {@code AuthenticationConstraintsTest} holds that the two
+ * spellings of thirty days and of one hour still agree.
  *
- * <p><b>What this hands out is an INSTANT, and the zone on it is the machine's.</b>
- * Nothing may read that zone to decide a season: the server may be anywhere and
- * the league is not, so whoever asks what season it is re-reads the instant in
- * {@code SeasonClock.ZONE}. That is the same sentence {@code SeasonClock} already
- * carries about freezing a season, and it is written down once.
+ * <p><b>What does NOT come through here, written down rather than left to be found:</b>
+ * <ul>
+ *   <li>{@code now()} in SQL that is a mark and never a condition: {@code published_at},
+ *       {@code email_confirmed_at}, {@code used_at}, {@code decided_at} and the like, read for
+ *       whether they are there or to put rows of one source in order, and every column default
+ *       nobody compares with a moment from Java.</li>
+ *   <li>The modification time of a file on disk, which {@code ThePicturesFolderIsSwept} compares
+ *       with this bean: it is the operating system's clock.</li>
+ *   <li>Libraries: the {@code Expires} that Spring's {@code ResponseCookie} writes beside
+ *       {@code Max-Age}, the time stamps of the log, the container's own headers.</li>
+ *   <li>Spring's scheduler. A {@code @Scheduled(cron = ...)} fires by the machine's clock, so the
+ *       freezing of a season at 16:00 on the first of January does not fire on a pinned day; and a
+ *       pass with {@code initialDelay = 0} ({@code ASeasonFreezes}, {@code OldPicturesAreCleaned})
+ *       runs the moment the server starts, at the pinned day. What a stack that pins the day does
+ *       about either is the e2e stack's own work (phase 0, its second change), not this class's.</li>
+ * </ul>
+ *
+ * <p><b>THE DAY CAN BE PINNED, AND ONLY WHERE NOTHING IS DEPLOYED.</b> {@code btl.clock.pinned},
+ * an ISO-8601 moment with its offset ({@code 2027-11-22T10:00:00+01:00}), makes this clock start at
+ * that moment and run from there; empty or absent, it is the machine's. Production never sets it,
+ * and neither does QA: {@code ThePinnedClockReachesNoDeployedStackTest} fails if either stack in
+ * {@code deploy/} names it (ADL, 05.12.2026, „čuvar nad oba compose fajla"). A value that is not
+ * such a moment stops the server from starting, and a pinned clock is said once in the log.
+ *
+ * <p><b>It runs and does not stand.</b> {@code Clock.offset}, with the distance worked out once
+ * when the bean is made: a clock that stood would never let a fifteen minute lock run out or a
+ * session be renewed, every write of one run would carry one moment, and a hold taken by
+ * {@code HoldingAnItem} and never freed would hold for ever.
+ *
+ * <p><b>What this hands out is an INSTANT, and the zone on it is the machine's.</b> Nothing may read
+ * that zone to decide a season: the server may be anywhere and the league is not, so whoever asks
+ * what season it is re-reads the instant in {@code SeasonClock.ZONE}. That is the same sentence
+ * {@code SeasonClock} already carries about freezing a season, and it is written down once.
  */
 @Configuration
 class WhatTimeItIs {
 
+	private static final Logger LOG = LoggerFactory.getLogger(WhatTimeItIs.class);
+
 	@Bean
-	Clock clock() {
-		return Clock.systemDefaultZone();
+	Clock clock(@Value("${btl.clock.pinned:}") String pinned) {
+		return startingAt(pinned, Clock.systemDefaultZone());
+	}
+
+	/**
+	 * The machine's clock when {@code pinned} is empty, and otherwise a clock that reads
+	 * {@code pinned} now and runs at the machine's pace from here on.
+	 *
+	 * @throws java.time.format.DateTimeException when {@code pinned} is not an ISO-8601 moment with
+	 *                                            its offset, which is what stops the server
+	 */
+	static Clock startingAt(String pinned, Clock machine) {
+		if (pinned == null || pinned.isBlank()) {
+			return machine;
+		}
+
+		Instant at = OffsetDateTime.parse(pinned.strip()).toInstant();
+
+		LOG.warn("the clock of this server is PINNED: it read {} when it started and runs from there"
+				+ " (btl.clock.pinned); no deployed stack may set this", at);
+
+		return Clock.offset(machine, Duration.between(machine.instant(), at));
 	}
 
 }
