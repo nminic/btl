@@ -99,9 +99,18 @@ jobs:
       - name: Testovi sa drugim danom
         run: npm run test:another-day
 
+  # Two machines, one half of the guards each (`--shard`, decision of 05.12.2026, measured on the
+  # closed trial PR 877): one machine took about 19.4 minutes alone and was the longest job of the
+  # gate, two parts took 20.2 and 18.6 minutes with the whole gate at about 22.7. The sum of passed
+  # and skipped over the two parts equals the unsplit pass. `fail-fast` is off so a failure in one
+  # part does not cancel the other and hide what it would have said.
   frontend-geometry:
     name: Frontend - build, geometrija u pravom Chrome-u
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/2', '2/2']
     defaults:
       run:
         working-directory: frontend
@@ -121,17 +130,18 @@ jobs:
       - name: Chrome na runneru
         run: google-chrome --version
       - name: Geometrija u pravom Chrome-u (ADL A63)
-        run: npx playwright test
+        run: npx playwright test --shard=${{ matrix.shard }}
       - name: Sačuvaj ishod geometrije
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: frontend-geometry
+          name: frontend-geometry-${{ strategy.job-index }}
           path: frontend/test-results
 
   # The name below is the one the rule of the `main` branch asks for as a required check, so it is
   # written exactly as it was and the rule is not touched. `if: always()` makes it run when a job
-  # it waits for failed or was cancelled or skipped, and the test below makes it fail then: a job
+  # it waits for failed or was cancelled or skipped (the geometry job is one result for both of
+  # its parts, and it is not a success unless both are), and the test below makes it fail then: a job
   # that is skipped counts as a pass to GitHub, and a job that waits on a skipped one is skipped
   # too, so without this the gate would be green over a geometry that never ran.
   frontend:
