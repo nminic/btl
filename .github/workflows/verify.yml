@@ -100,7 +100,7 @@ jobs:
         run: npm run test:another-day
 
   # Two machines, one half of the guards each (`--shard`, decision of 05.12.2026, measured on the
-  # closed trial PR 877): one machine took about 19.4 minutes alone and was the longest job of the
+  # closed trial PR 877): one machine took about 43 to 45 minutes alone (runs of 05.12.2026) and was the longest job of the
   # gate, two parts took 20.2 and 18.6 minutes with the whole gate at about 22.7. The sum of passed
   # and skipped over the two parts equals the unsplit pass. `fail-fast` is off so a failure in one
   # part does not cancel the other and hide what it would have said.
