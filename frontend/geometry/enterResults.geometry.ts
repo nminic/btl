@@ -280,6 +280,68 @@ for (const at of WIDTHS) {
   }
 }
 
+/* THE BLOCK OF A NEW RACE OF A TIME IN FOUR LINES (owner, 04.12.2026, PDL „Blok nove vremenske trke na": the kind and the
+   hours, minutes and seconds in one line, three twelfths each, and the sentence of the limit under them across the
+   block). From 51.25em the four boxes start on one top, the sentence is under their bottoms and as wide as the block, and
+   the block is four lines; below it the block is as it was (the sentence between the kind and the hours). A length keeps
+   its three lines, measured above. */
+for (const at of WIDTHS) {
+  test(`the block of a new race of a time, ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, '/sr/administracija/unos-rezultata', 'table.league-rows', ANSWERS)
+
+    await page.getByLabel(/^Vrsta trke/).selectOption('time')
+    await page.locator('.league-block__note').waitFor({ state: 'visible' })
+    await page.mouse.move(1, 1)
+
+    const seen = await page.evaluate(() => {
+      const top = (selector: string) => document.querySelector(selector)?.getBoundingClientRect()
+      const tops = (id: string) => top(`#league-block-${id}`)?.top
+      const boxOf = (id: string) => document.querySelector(`#league-block-${id}`)?.closest('.league-block__box')?.getBoundingClientRect()
+      const note = top('.league-block__note')
+      const block = top('.league-block__boxes')
+      const lines = new Set(
+        [...document.querySelectorAll('.league-block__boxes > .league-block__box, .league-block__boxes > .league-block__note')].map((one) =>
+          Math.round(one.getBoundingClientRect().top),
+        ),
+      )
+
+      return {
+        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        kind: boxOf('raceKind') ?? null,
+        hours: boxOf('hours') ?? null,
+        minutes: boxOf('minutes') ?? null,
+        seconds: boxOf('seconds') ?? null,
+        note: note ?? null,
+        block: block ?? null,
+        lines: lines.size,
+        probe: tops('hours') ?? null,
+      }
+    })
+
+    expect(seen.sideways, 'the page scrolls sideways').toBe(0)
+
+    if (seen.kind === null || seen.hours === null || seen.minutes === null || seen.seconds === null || seen.note === null || seen.block === null) {
+      throw notMeasured('the block drew no kind, no time box or no sentence')
+    }
+
+    if (lined(at)) {
+      for (const one of [seen.hours, seen.minutes, seen.seconds]) {
+        expect(Math.abs(one.top - seen.kind.top), 'the kind and the time in one line').toBeLessThanOrEqual(1)
+      }
+
+      expect(seen.kind.left, 'the kind, then the hours, the minutes and the seconds').toBeLessThan(seen.hours.left)
+      expect(seen.hours.left).toBeLessThan(seen.minutes.left)
+      expect(seen.minutes.left).toBeLessThan(seen.seconds.left)
+      expect(seen.note.top, 'the sentence under the four boxes').toBeGreaterThanOrEqual(seen.seconds.bottom - 1)
+      expect(Math.abs(seen.note.width - seen.block.width), 'the sentence across the block').toBeLessThanOrEqual(1)
+      expect(seen.lines, 'the block in four lines').toBe(4)
+    } else {
+      expect(seen.note.top, 'on a telephone the sentence stays above the hours').toBeLessThanOrEqual(seen.hours.top - 1)
+      expect(seen.note.top, 'on a telephone the sentence stays under the kind').toBeGreaterThanOrEqual(seen.kind.bottom - 1)
+    }
+  })
+}
+
 /* The entry of an event's page is short, so the desktop is asked for a window shorter than it, where a desktop draws
    the scrollbar every reader's has (`support/harness.ts`). */
 const OF_AN_EVENT: At[] = [

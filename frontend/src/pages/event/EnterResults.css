@@ -72,9 +72,14 @@
     grid-column: span var(--league-box-share, 3);
   }
 
-  /* The sentence of a race of a time stands across the block, before the limit it is about. */
+  /* THE SENTENCE OF A RACE OF A TIME STANDS UNDER THE LINE OF ITS BOXES, across the block (PDL, 04.12.2026: „Blok
+     nove vremenske trke na"): the kind and the hours, minutes and seconds are four of three twelfths in one line,
+     as the kind and the three figures of a length are, so the block is four lines and not five. It is drawn last
+     by `order` and not moved in the document, so a telephone keeps its order, and the three boxes of the time are
+     described by it (`LIMIT_NOTE_ID`, `EnterResults.tsx`), so a reader is told it where he types the time. */
   .league-block__boxes > .league-block__note {
     grid-column: 1 / -1;
+    order: 1;
     margin: 0;
   }
 
