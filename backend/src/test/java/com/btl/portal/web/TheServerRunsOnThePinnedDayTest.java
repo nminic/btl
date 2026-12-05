@@ -29,6 +29,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -268,7 +269,9 @@ class TheServerRunsOnThePinnedDayTest {
 
 	@Test
 	void aSessionUsedAnHourAgoByThePinnedDayIsLeftAlone() throws Exception {
-		Instant now = clock.instant();
+		/* To the microsecond, which is what the column keeps: the row is compared with this moment
+		   exactly, and a clock that reads tenths of a microsecond would fail it nine times in ten. */
+		Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
 		Instant ends = now.plus(Duration.ofDays(1));
 		SecretToken session = aSession(MEMBER, now.minus(Duration.ofHours(1)), ends);
 
