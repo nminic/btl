@@ -598,9 +598,9 @@ describe('the members screen', () => {
    * „it did not work" sentence would lose.
    */
   it.each([
-    [401, 'greška 401'],
+    [401, 'U međuvremenu si odjavljen'],
     [404, 'greška 404'],
-  ])('says what the server answered when it was %s, with the number in it', async (status, said) => {
+  ])('says what the server answered when it was %s, with the number in it unless it was the session that ended (owner, 06.12.2026)', async (status, said) => {
     const server = serving(() => answeredWith(status))
     const user = setupUser()
     renderAt('/sr/administracija/clanovi', 'superadmin')
