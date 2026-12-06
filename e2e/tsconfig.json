@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "es2023",
+    /* DOM as well as the language: what a case hands `page.evaluate` runs in the page. */
+    "lib": ["ES2023", "DOM"],
+    "module": "esnext",
+    "types": ["node"],
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    /* Playwright and `node --test` only strip the types they run, so this is the one place they
+       are checked, and it runs in the e2e job and nowhere else (ADL A33: nothing of this package
+       blocks a merge while it is advisory). */
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "erasableSyntaxOnly": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["**/*.ts", "../frontend/src/test/theDay.ts"],
+  "exclude": ["node_modules", "test-results", ".state"]
+}

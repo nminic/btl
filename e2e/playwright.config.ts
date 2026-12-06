@@ -1,0 +1,43 @@
+/**
+ * THE E2E SUITE: a real Chrome, the real server and a real database together (ADL A33, 05.12.2026), one day
+ * of the suite per run (`BTL_E2E_DAY`), one stack per day. This is a package of its own and not the
+ * geometry's: `frontend/playwright.config.ts` stays as A63 left it.
+ *
+ * <p>Two projects, and the second runs after the first: the cases that measure the stack, and then the one
+ * case that stops it and asks that the check every case makes first now throws `NOT MEASURED`.
+ *
+ * <p>The report the job's verdict reads is the JSON one (`test-results/report.json`), never the exit code
+ * through a pipe: `support/verdict.ts` says what counts as measured.
+ */
+import { defineConfig, type ReporterDescription } from '@playwright/test'
+
+const reporter: ReporterDescription[] = [['list'], ['json', { outputFile: 'test-results/report.json' }]]
+
+if (process.env.CI) {
+  reporter.push(['github'])
+}
+
+export default defineConfig({
+  testDir: '.',
+  testMatch: '*.e2e.ts',
+  outputDir: './test-results/artifacts',
+  globalSetup: './support/globalSetup.ts',
+  globalTeardown: './support/globalTeardown.ts',
+  fullyParallel: false,
+  workers: 1,
+  forbidOnly: Boolean(process.env.CI),
+  retries: 0,
+  timeout: 120_000,
+  reporter,
+  use: {
+    channel: 'chrome',
+    headless: true,
+    screenshot: 'only-on-failure',
+    trace: 'retain-on-failure',
+    video: 'off',
+  },
+  projects: [
+    { name: 'the-stack', testMatch: 'stack.e2e.ts' },
+    { name: 'the-stack-gone', testMatch: 'stackGone.e2e.ts', dependencies: ['the-stack'] },
+  ],
+})

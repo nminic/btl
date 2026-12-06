@@ -1,0 +1,63 @@
+{
+  "suites": [
+    {
+      "title": "stack.e2e.ts",
+      "specs": [
+        {
+          "title": "the server answers, and the containers answering are the images built in this run",
+          "tests": [
+            {
+              "projectName": "the-stack",
+              "status": "skipped",
+              "results": []
+            }
+          ]
+        },
+        {
+          "title": "the day is the same in the browser and on the server, and it is the day of the run",
+          "tests": [
+            {
+              "projectName": "the-stack",
+              "status": "skipped",
+              "results": []
+            }
+          ]
+        },
+        {
+          "title": "a letter arrives, it names the portal, and the link in it opens and confirms the address",
+          "tests": [
+            {
+              "projectName": "the-stack",
+              "status": "skipped",
+              "results": []
+            }
+          ]
+        }
+      ],
+      "suites": []
+    },
+    {
+      "title": "stackGone.e2e.ts",
+      "specs": [
+        {
+          "title": "a stack that has been stopped is NOT MEASURED, and never a pass",
+          "tests": [
+            {
+              "projectName": "the-stack-gone",
+              "status": "skipped",
+              "results": []
+            }
+          ]
+        }
+      ],
+      "suites": []
+    }
+  ],
+  "stats": {
+    "expected": 0,
+    "skipped": 4,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "errors": []
+}

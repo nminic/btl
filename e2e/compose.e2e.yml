@@ -1,0 +1,105 @@
+# THE STACK THE E2E SUITE RUNS AGAINST: a real browser, the real server and a real database together
+# (ADL A33, 05.12.2026). It is NOT a stack this repository deploys, and it lives outside deploy/ so
+# that the guards that find deployed stacks (every compose.*.yml in deploy/) never take it for one.
+#
+# THE SHAPE IS QA'S, deploy/compose.qa.yml, and every way it differs is named in one table:
+# compareWithQa.test.ts reads both files, works out every difference, and fails on a difference the
+# table does not name and on a row of the table that is no longer a difference. Change this file or
+# compose.qa.yml and that table moves with it.
+#
+# THE DAY IS NOT HERE. Each day of the suite is a file of its own under days/, given as a second -f,
+# because the server's clock lives in one process and each day therefore gets its own stack.
+#
+# NOTHING IS READ FROM AN .env FILE, and that is a property and not a habit: this file and the files
+# under days/ carry no variable to be filled in and no env_file, so neither deploy/.env nor an .env
+# beside this file can reach the stack (security review of PR 880, NIZAK 4). The same test holds it.
+#
+# NO PORT ON THE MACHINE IS FIXED. Every port that leaves the project's network is published as
+# 127.0.0.1:: and the system picks it; support/stack.ts asks docker compose port. Inside the network
+# the ports are the services' own (backend:8080 is what nginx-to-backend.conf asks for), and every
+# project has a network of its own, so two runs never see each other. No container_name either, for
+# the same reason: QA names its containers, and two projects with one name cannot both run.
+#
+# THE IMAGES ARE BUILT OUTSIDE THIS FILE, from backend/Dockerfile and frontend/Dockerfile as they are,
+# by the e2e job (or support/images.ts on a machine), and the id of each is written down when it is
+# built. The first case asks that the containers answering are those very images.
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: btl_e2e
+      POSTGRES_USER: btl_e2e
+      # Not a secret: the database lives as long as the run, holds nothing but what the suite made
+      # through the portal's own routes, and is published on no port.
+      POSTGRES_PASSWORD: btl_e2e
+    shm_size: 128mb
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U btl_e2e -d btl_e2e"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  backend:
+    image: btl-e2e-backend:local
+    pull_policy: never
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/btl_e2e
+      SPRING_DATASOURCE_USERNAME: btl_e2e
+      SPRING_DATASOURCE_PASSWORD: btl_e2e
+      MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS: always
+      # The mail catcher in the same network, which takes everything and asks for nothing.
+      SPRING_MAIL_HOST: mailpit
+      SPRING_MAIL_PORT: "1025"
+      SPRING_MAIL_USERNAME: ""
+      SPRING_MAIL_PASSWORD: ""
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "false"
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: "false"
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED: "false"
+      # OUTSIDE THE LEAGUE'S DOMAIN, because the server refuses to start with a pinned clock on an
+      # address of the league (ADL, 06.12.2026). https because WhatTheMessageSays.Portal refuses
+      # anything else; .test because that name is reserved and resolves nowhere. The case that opens
+      # a link checks the letter carries exactly this, and only then points it at the stack.
+      BTL_PORTAL_ADDRESS: https://btl-e2e.test
+      BTL_SUPERADMIN_EMAIL: superadmin@btl-e2e.test
+      BTL_PHOTOS_FOLDER: /var/lib/btl/photos
+      BTL_REPORT_TESTERS: "000002"
+      BTL_FACEBOOK_APP_ID: ""
+      BTL_FACEBOOK_APP_SECRET: ""
+      BTL_TRANSLATOR_KEY: ""
+      BTL_TRANSLATOR_REGION: ""
+      # The seed makes every account of the suite through the registration route, straight to the
+      # backend and so from one network, and production's five an hour would refuse the sixth.
+      BTL_ATTEMPTS_REGISTRATIONS_PER_HOUR: "100"
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=55 -XX:+UseSerialGC -Xss512k"
+    mem_limit: 640m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 90s
+    # The seed and the sign-in of each role go straight to the backend, past nginx's limits per
+    # client, which would otherwise refuse the suite its own accounts.
+    ports:
+      - "127.0.0.1::8080"
+
+  frontend:
+    image: btl-e2e-frontend:local
+    pull_policy: never
+    # nginx resolves backend:8080 when it starts, so it starts once the backend answers.
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1::80"
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1::8025"

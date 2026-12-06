@@ -1,0 +1,151 @@
+/**
+ * THE STACK OF ONE DAY: its name, its ports, its images, and the one question every case asks before it
+ * measures anything, which is whether the stack is there at all.
+ *
+ * <p><b>A check that fails throws `NOT MEASURED`</b> and never reaches an assertion, the shape
+ * `frontend/geometry/support/harness.ts` has (`notMeasured`): a server that does not answer, a day that is
+ * not one of the suite's, a letter that did not arrive. The verdict (`verdict.ts`) counts such a failure as
+ * „not measured" and never as a fault the suite caught.
+ *
+ * <p><b>One project per run and per day</b>, named so (`btl-e2e-<run>-<day>`), and every command names it:
+ * the stack is brought down by that name and by nothing wider, so a run never touches another run, another
+ * agent's stack, or any project this machine runs for a living.
+ */
+import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import {
+  THE_DAY_THE_SUITE_IS_READ_AS,
+  THE_OTHER_DAY_THE_SUITE_IS_READ_AS,
+} from '../../frontend/src/test/theDay.ts'
+
+export const notMeasured = (why: string) => new Error(`NOT MEASURED: ${why}`)
+
+/** The folder of this package, which is where compose and the state of a run live. */
+export const E2E = join(dirname(fileURLToPath(import.meta.url)), '..')
+
+/** The two days of the suite, read off the file the vitest suite and the geometry read them from. */
+export const DAYS = [THE_DAY_THE_SUITE_IS_READ_AS, THE_OTHER_DAY_THE_SUITE_IS_READ_AS]
+
+/**
+ * The day this run is read as, from `BTL_E2E_DAY`. Anything but one of the suite's two days is not a run
+ * of this suite: ADL A33, „Ceo e2e se pušta na oba dana suite-a".
+ */
+export function theDay(): string {
+  const day = process.env.BTL_E2E_DAY ?? ''
+
+  if (!DAYS.includes(day)) {
+    throw notMeasured(`BTL_E2E_DAY is "${day}", and the suite is read on ${DAYS.join(' and ')} only`)
+  }
+
+  return day
+}
+
+/** What one run knows about its stack once it is up and seeded, written by `globalSetup.ts`. */
+export type State = {
+  day: string
+  project: string
+  /** The backend's own port, for the seed and for signing the roles in. */
+  backend: string
+  /** nginx from frontend/Dockerfile, which is the portal a reader opens. */
+  portal: string
+  /** The HTTP side of the mail catcher. */
+  mailbox: string
+  /** The id of each image as it was built in this run. */
+  images: { backend: string; frontend: string }
+  /** Each role the routes let the seed make on this day, and the file its session is kept in. */
+  roles: Record<string, string>
+  /** Each role a route refused on this day, with what the route said: a boundary, never made by SQL. */
+  refused: Record<string, string>
+}
+
+export const stateFile = (day: string) => join(E2E, '.state', `${day}.json`)
+
+export function readState(day: string): State {
+  const file = stateFile(day)
+
+  if (!existsSync(file)) {
+    throw notMeasured(`no stack was brought up for ${day}: ${file} is not there`)
+  }
+
+  const read: unknown = JSON.parse(readFileSync(file, 'utf-8'))
+
+  if (!isState(read)) {
+    throw notMeasured(`${file} is not the state of a stack`)
+  }
+
+  return read
+}
+
+function isState(read: unknown): read is State {
+  return (
+    typeof read === 'object' &&
+    read !== null &&
+    ['day', 'project', 'backend', 'portal', 'mailbox', 'images', 'roles', 'refused'].every((key) => key in read)
+  )
+}
+
+/** `docker compose` over this day's stack and nothing else, and what it said. */
+export function compose(project: string, day: string, ...args: string[]) {
+  const ran = spawnSync(
+    'docker',
+    ['compose', '-p', project, '-f', 'compose.e2e.yml', '-f', join('days', `${day}.yml`), ...args],
+    { cwd: E2E, encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024 },
+  )
+
+  return { code: ran.status, out: ran.stdout ?? '', err: ran.stderr ?? '', failed: ran.error }
+}
+
+/** The address on this machine a service's port inside the project was published at. */
+export function published(project: string, day: string, service: string, inside: number): string {
+  const asked = compose(project, day, 'port', service, String(inside))
+  const at = asked.out.trim().split(/\r?\n/)[0] ?? ''
+
+  if (asked.code !== 0 || !/^127\.0\.0\.1:\d+$/.test(at)) {
+    throw notMeasured(`${service}:${inside} of ${project} is published at "${at}" (${asked.err.trim()})`)
+  }
+
+  return `http://${at}`
+}
+
+/** The id of the image the running container of a service was made from. */
+export function imageOfTheContainer(project: string, day: string, service: string): string {
+  const container = compose(project, day, 'ps', '-q', service).out.trim()
+
+  if (container === '') {
+    throw notMeasured(`${project} has no running ${service}`)
+  }
+
+  const inspected = spawnSync('docker', ['inspect', '--format', '{{.Image}}', container], { encoding: 'utf-8' })
+
+  return (inspected.stdout ?? '').trim()
+}
+
+/** How long one answer may take before the stack counts as not there. */
+const A_STACK_THAT_ANSWERS = 10_000
+
+/**
+ * WHETHER THE STACK IS THERE: the backend on its own port and the same route through nginx, each a 200.
+ * Every case asks this first, and the case that stops the stack asks that it then throws.
+ */
+export async function stackIsUp(state: State): Promise<void> {
+  const asked: [string, string][] = [
+    ['the backend', `${state.backend}/api/competitors`],
+    ['nginx in front of it', `${state.portal}/api/competitors`],
+  ]
+
+  for (const [who, at] of asked) {
+    let status: number
+
+    try {
+      status = (await fetch(at, { signal: AbortSignal.timeout(A_STACK_THAT_ANSWERS) })).status
+    } catch (unreached) {
+      throw notMeasured(`${who} of ${state.project} does not answer at ${at}: ${String(unreached)}`)
+    }
+
+    if (status !== 200) {
+      throw notMeasured(`${who} of ${state.project} answers ${status} at ${at}`)
+    }
+  }
+}

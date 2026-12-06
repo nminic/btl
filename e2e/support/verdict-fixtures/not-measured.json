@@ -1,0 +1,84 @@
+{
+  "suites": [
+    {
+      "title": "stack.e2e.ts",
+      "specs": [
+        {
+          "title": "the server answers, and the containers answering are the images built in this run",
+          "tests": [
+            {
+              "projectName": "the-stack",
+              "status": "unexpected",
+              "results": [
+                {
+                  "status": "failed",
+                  "error": {
+                    "message": "Error: NOT MEASURED: the backend of btl-e2e-e6fffd06-2027-11-22 answers 401 at http://127.0.0.1:52897/api/nowhere-e2e"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "the day is the same in the browser and on the server, and it is the day of the run",
+          "tests": [
+            {
+              "projectName": "the-stack",
+              "status": "unexpected",
+              "results": [
+                {
+                  "status": "failed",
+                  "error": {
+                    "message": "Error: NOT MEASURED: the backend of btl-e2e-e6fffd06-2027-11-22 answers 401 at http://127.0.0.1:52897/api/nowhere-e2e"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "a letter arrives, it names the portal, and the link in it opens and confirms the address",
+          "tests": [
+            {
+              "projectName": "the-stack",
+              "status": "unexpected",
+              "results": [
+                {
+                  "status": "failed",
+                  "error": {
+                    "message": "Error: NOT MEASURED: the backend of btl-e2e-e6fffd06-2027-11-22 answers 401 at http://127.0.0.1:52897/api/nowhere-e2e"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "suites": []
+    },
+    {
+      "title": "stackGone.e2e.ts",
+      "specs": [
+        {
+          "title": "a stack that has been stopped is NOT MEASURED, and never a pass",
+          "tests": [
+            {
+              "projectName": "the-stack-gone",
+              "status": "skipped",
+              "results": []
+            }
+          ]
+        }
+      ],
+      "suites": []
+    }
+  ],
+  "stats": {
+    "expected": 0,
+    "skipped": 1,
+    "unexpected": 3,
+    "flaky": 0
+  },
+  "errors": []
+}

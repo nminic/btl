@@ -1,0 +1,4 @@
+# What one run leaves behind: the state of its stack, Playwright's results and the report the verdict
+# reads. None of it describes the portal.
+.state/
+test-results/
