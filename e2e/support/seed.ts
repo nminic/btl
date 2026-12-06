@@ -24,7 +24,7 @@ import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import { aFreshAddress, linksIn, theLetterTo } from './mailbox.ts'
 import { Person } from './portal.ts'
-import { E2E, notMeasured } from './stack.ts'
+import { E2E, notMeasured, thisRun } from './stack.ts'
 
 /** The superadmin is named by an address in the backend's settings (compose.e2e.yml), never made. */
 export const SUPERADMIN = 'superadmin@btl-e2e.test'
@@ -164,11 +164,22 @@ async function theDueOf(admin: Person, firstName: string): Promise<Due> {
 export type Made = { roles: Record<string, string>; refused: Record<string, string> }
 
 export async function seed(where: Where): Promise<Made> {
-  const folder = join(E2E, '.state', where.day)
+  const folder = join(E2E, '.state', `${thisRun()}-${where.day}`)
   mkdirSync(folder, { recursive: true })
 
   const made: Made = { roles: {}, refused: {} }
-  const keep = (role: string, person: Person) => {
+  /* What `GET /api/me` calls each of the people this seed makes, asked of every one of them before the session
+     is kept (review of PR 882, NIZAK 3), and not only of the superadmin: a seed whose moderator the server
+     reads as a competitor would hand every later case the wrong reader. */
+  const READ_AS: Record<string, string> = { superadmin: 'superadmin', moderator: 'moderator' }
+  const keep = async (role: string, person: Person) => {
+    const expected = READ_AS[role] ?? 'competitor'
+    const said = (await whoAmI(person)).role
+
+    if (said !== expected) {
+      throw notMeasured(`the seed made "${role}" and the server calls him ${said}, not ${expected}`)
+    }
+
     const file = join(folder, `${role}.json`)
     person.keepTheSessionIn(file)
     made.roles[role] = file
@@ -181,7 +192,7 @@ export async function seed(where: Where): Promise<Made> {
     throw notMeasured(`${SUPERADMIN} is named in BTL_SUPERADMIN_EMAIL and the server calls him ${asAdmin.role}`)
   }
 
-  keep('superadmin', admin)
+  await keep('superadmin', admin)
 
   const neverPaid = await aConfirmedMember(where, 'NeverPaid')
 
@@ -189,7 +200,7 @@ export async function seed(where: Where): Promise<Made> {
     throw notMeasured('a member who has never paid holds a member number')
   }
 
-  keep('neverPaid', neverPaid)
+  await keep('neverPaid', neverPaid)
 
   /* STANDING: the superadmin books his payment, which is what the Payments screen's „Potvrdi" sends. */
   const standing = await aConfirmedMember(where, 'Standing')
@@ -211,7 +222,7 @@ export async function seed(where: Where): Promise<Made> {
       throw notMeasured(`a member whose payment was booked is not active: ${JSON.stringify(me.member)}`)
     }
 
-    keep('standing', standing)
+    await keep('standing', standing)
 
     /* LAPSED: paid, and then the season his payment bought is cancelled, which leaves him his number. */
     const lapsed = await aConfirmedMember(where, 'Lapsed')
@@ -243,7 +254,7 @@ export async function seed(where: Where): Promise<Made> {
         throw notMeasured(`a member whose only season was cancelled is not lapsed: ${JSON.stringify(after.member)}`)
       }
 
-      keep('lapsed', lapsed)
+      await keep('lapsed', lapsed)
     }
   }
 
@@ -281,7 +292,7 @@ export async function seed(where: Where): Promise<Made> {
     throw notMeasured('a moderator the superadmin invited holds a competitor record')
   }
 
-  keep('moderator', moderator)
+  await keep('moderator', moderator)
 
   return made
 }

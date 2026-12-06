@@ -4,7 +4,7 @@
  *
  * <p>On CI the e2e job builds them (with the layer cache of GitHub Actions and the base images from a
  * mirror) and hands the ids over in the file `BTL_E2E_IMAGES` names. On a machine they are built here, with
- * `docker build --iidfile`. Either way the frontend is built with no build arguments, which is how
+ * `docker build --iidfile`, under a tag of this run and by a file beside the state that names it for compose. Either way the frontend is built with no build arguments, which is how
  * production builds it and not how QA does (QA passes `VITE_DEV_TOOLS=1`): the suite measures the package
  * that is shipped.
  *
@@ -12,9 +12,9 @@
  * over from another build, or a tag that pointed somewhere else, is a failure and not a pass.
  */
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { E2E, notMeasured } from './stack.ts'
+import { E2E, imagesFile, notMeasured, thisRun } from './stack.ts'
 
 export type Images = { backend: string; frontend: string }
 
@@ -49,10 +49,10 @@ export function theImages(): Images {
   mkdirSync(join(E2E, '.state'), { recursive: true })
 
   const built = (service: 'backend' | 'frontend') => {
-    const iid = join(E2E, '.state', `${service}.iid`)
+    const iid = join(E2E, '.state', `${thisRun()}-${service}.iid`)
     const ran = spawnSync(
       'docker',
-      ['build', '--tag', `btl-e2e-${service}:local`, '--iidfile', iid, join(E2E, '..', service)],
+      ['build', '--tag', `btl-e2e-${service}:${thisRun()}`, '--iidfile', iid, join(E2E, '..', service)],
       { stdio: 'inherit' },
     )
 
@@ -68,6 +68,13 @@ export function theImages(): Images {
   if (!isImages(images)) {
     throw notMeasured(`docker build wrote ids that are not image ids: ${JSON.stringify(images)}`)
   }
+
+  /* The tag of a machine is the run's own, and compose.e2e.yml is given it by a file of this run, so a second run
+     on the machine builds under another tag and cannot move the image this one is about to start. */
+  writeFileSync(
+    imagesFile(),
+    `services:\n  backend:\n    image: btl-e2e-backend:${thisRun()}\n  frontend:\n    image: btl-e2e-frontend:${thisRun()}\n`,
+  )
 
   return images
 }

@@ -20,7 +20,9 @@
  * </ul>
  */
 import { strict as assert } from 'node:assert'
-import { readdirSync, readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { parse } from 'yaml'
@@ -126,17 +128,193 @@ test('the e2e stack differs from QA exactly where NAMED says, in both directions
   assert.deepEqual(stale, [], `rows of NAMED that are no longer a difference from QA: ${stale.join(', ')}`)
 })
 
-/** The stack and every file of a day, as text. */
+/**
+ * What the PARSED stack says that it must not say, asked of the parsed document and never of its text
+ * (review of PR 882, SREDNJI 2 and 3). One list of reasons, each of them a property of the stack:
+ * <ul>
+ *   <li>nothing for docker compose to fill in: a `$` that is not `$$` anywhere in a string, an `environment`
+ *       key with no value (compose then takes it from the shell or from .env), no `env_file`, no
+ *       `extends`, no `include`;</li>
+ *   <li>no mount of a path of the machine: the stack reaches no file that is not its own;</li>
+ *   <li>every published port is `127.0.0.1::<container port>`, which the system picks, never a fixed one;</li>
+ *   <li>no `container_name` and no `restart`, in any service, so a service added tomorrow is held too.</li>
+ * </ul>
+ */
+export function problemsOf(read: unknown): string[] {
+  const problems: string[] = []
+  const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+  const walkStrings = (at: string, value: unknown) => {
+    if (typeof value === 'string') {
+      if (value.replaceAll('$$', '').includes('$')) {
+        problems.push(`${at} has a variable for docker compose to fill in: ${value}`)
+      }
+    } else if (Array.isArray(value)) {
+      value.forEach((inner, index) => walkStrings(`${at}[${index}]`, inner))
+    } else if (isObject(value)) {
+      for (const [key, inner] of Object.entries(value)) {
+        walkStrings(`${at}.${key}`, inner)
+      }
+    }
+  }
+
+  walkStrings('', read)
+
+  if (!isObject(read)) {
+    return [...problems, 'the file is not a mapping']
+  }
+
+  for (const key of ['include', 'extends', 'env_file']) {
+    if (key in read) {
+      problems.push(`the file has a top level ${key}`)
+    }
+  }
+
+  const services = isObject(read.services) ? read.services : {}
+
+  for (const [name, service] of Object.entries(services)) {
+    if (!isObject(service)) {
+      problems.push(`${name} is not a mapping`)
+      continue
+    }
+
+    for (const key of ['env_file', 'extends', 'include', 'container_name', 'restart']) {
+      if (key in service) {
+        problems.push(`${name} sets ${key}`)
+      }
+    }
+
+    const environment = service.environment
+
+    if (Array.isArray(environment)) {
+      for (const entry of environment) {
+        if (typeof entry !== 'string' || !entry.includes('=')) {
+          problems.push(`${name} names an environment key with no value: ${String(entry)}`)
+        }
+      }
+    } else if (isObject(environment)) {
+      for (const [key, value] of Object.entries(environment)) {
+        if (value === null || value === undefined) {
+          problems.push(`${name}.environment.${key} has no value, so compose takes it from the shell or from .env`)
+        }
+      }
+    }
+
+    for (const port of Array.isArray(service.ports) ? service.ports : []) {
+      if (typeof port !== 'string' || !/^127\.0\.0\.1::\d+$/.test(port)) {
+        problems.push(`${name} publishes a port that is not 127.0.0.1::<port>: ${JSON.stringify(port)}`)
+      }
+    }
+
+    for (const volume of Array.isArray(service.volumes) ? service.volumes : []) {
+      const source = typeof volume === 'string' ? (volume.split(':')[0] ?? '') : isObject(volume) && volume.type === 'bind' ? '/' : ''
+
+      if (/^([./~]|[A-Za-z]:)/.test(source)) {
+        problems.push(`${name} mounts a path of the machine: ${JSON.stringify(volume)}`)
+      }
+    }
+  }
+
+  return problems
+}
+
+/** The stack and every file of a day. */
 const e2eFiles = () => [STACK, ...readdirSync(DAYS_FOLDER).map((name) => join(DAYS_FOLDER, name))]
 
-test('the e2e stack reads no .env: nothing to fill in, and no env_file', () => {
+test('the e2e stack says nothing that an .env, a fixed port, a name, a restart or a mount of the machine could answer', () => {
   for (const file of e2eFiles()) {
-    const text = readFileSync(file, 'utf-8')
-
-    assert.ok(!text.includes('${'), `${file} has a variable for docker compose to fill in, so an .env file can reach it`)
-    assert.ok(!/^\s*env_file\s*:/m.test(text), `${file} names an env_file`)
-    assert.ok(!/^\s*(extends|include)\s*:/m.test(text), `${file} pulls another compose file in`)
+    assert.deepEqual(problemsOf(parse(readFileSync(file, 'utf-8'))), [], `${file}`)
   }
+})
+
+/** Each of these changes the stack as a text, and the stack changed so must be refused by the parsed document. */
+const MUTATED: [string, string, string][] = [
+  ['a fixed port of the backend', '- "127.0.0.1::8080"', '- "8080:8080"'],
+  ['a fixed port of the mail catcher', '- "127.0.0.1::8025"', '- "8025:8025"'],
+  ['a port on every interface', '- "127.0.0.1::80"', '- "::80"'],
+  ['a container_name', '  postgres:\n    image: postgres:18\n', '  postgres:\n    image: postgres:18\n    container_name: btl-postgres\n'],
+  ['restart: always', '  postgres:\n    image: postgres:18\n', '  postgres:\n    image: postgres:18\n    restart: always\n'],
+  ['a $VAR', 'BTL_PORTAL_ADDRESS: https://btl-e2e.test', 'BTL_PORTAL_ADDRESS: $ADDRESS'],
+  ['a ${VAR}', 'BTL_PORTAL_ADDRESS: https://btl-e2e.test', 'BTL_PORTAL_ADDRESS: ${ADDRESS:-x}'],
+  ['a bare key of the environment', 'BTL_TRANSLATOR_KEY: ""', 'BTL_TRANSLATOR_KEY:'],
+  ['a mount of deploy/', '  frontend:\n    image: btl-e2e-frontend:local\n', '  frontend:\n    image: btl-e2e-frontend:local\n    volumes:\n      - ../deploy:/deploy:ro\n'],
+  ['an env_file', '  frontend:\n    image: btl-e2e-frontend:local\n', '  frontend:\n    image: btl-e2e-frontend:local\n    env_file: .env\n'],
+  ['an include', 'services:\n  postgres:', 'include:\n  - ../deploy/compose.qa.yml\nservices:\n  postgres:'],
+  ['an extends', '  frontend:\n    image: btl-e2e-frontend:local\n', '  frontend:\n    image: btl-e2e-frontend:local\n    extends:\n      file: ../deploy/compose.qa.yml\n      service: frontend\n'],
+]
+
+for (const [what, from, to] of MUTATED) {
+  test(`${what} in the e2e stack is refused`, () => {
+    const text = readFileSync(STACK, 'utf-8').replaceAll('\r\n', '\n')
+
+    assert.ok(text.includes(from), `the stack no longer contains the text this mutation changes: ${from}`)
+    assert.deepEqual(problemsOf(parse(text)), [], 'the stack as it is must be clean for the mutation to mean anything')
+    assert.notDeepEqual(problemsOf(parse(text.replace(from, to))), [])
+  })
+}
+
+test('a key of the environment named with no value in the list form is refused', () => {
+  assert.notDeepEqual(problemsOf({ services: { a: { environment: ['BTL_ANY'] } } }), [])
+  assert.deepEqual(problemsOf({ services: { a: { environment: ['BTL_ANY=1'] } } }), [])
+})
+
+test('$$ is the way to write a dollar sign that compose does not fill in', () => {
+  assert.deepEqual(problemsOf({ services: { a: { environment: { X: 'a$$b' } } } }), [])
+})
+
+/**
+ * Whether a value in an `.env` beside `text` reaches `docker compose config`, asked of docker compose and
+ * not of the text: every name the file mentions (an environment key, a `$NAME`) is given a canary in an
+ * `.env` next to it, and the question is whether a canary comes back.
+ */
+export function envReaches(...texts: string[]): boolean {
+  const names = new Set<string>()
+
+  for (const text of texts) {
+    for (const match of text.matchAll(/\$\{?([A-Za-z_]\w*)/g)) {
+      names.add(match[1] ?? '')
+    }
+
+    for (const match of text.matchAll(/^\s+([A-Z][A-Z0-9_]*):/gm)) {
+      names.add(match[1] ?? '')
+    }
+  }
+
+  const folder = mkdtempSync(join(tmpdir(), 'btl-e2e-env-'))
+
+  try {
+    const files = texts.map((_, at) => `compose${at}.yml`)
+
+    texts.forEach((text, at) => writeFileSync(join(folder, files[at] ?? ''), text))
+    writeFileSync(join(folder, '.env'), [...names].map((name) => `${name}=CANARY_${name}`).join('\n'))
+
+    const config = spawnSync('docker', ['compose', ...files.flatMap((file) => ['-f', file]), 'config'], { cwd: folder, encoding: 'utf-8' })
+
+    if (config.status !== 0) {
+      throw new Error(`docker compose config did not run: ${config.stderr}`)
+    }
+
+    return config.stdout.includes('CANARY_')
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+}
+
+const dockerCompose = spawnSync('docker', ['compose', 'version'], { encoding: 'utf-8' }).status === 0
+
+test('docker compose, asked with an .env that holds a value for every name the stack mentions, takes none of them', { skip: !dockerCompose && 'docker compose is not here: NOT MEASURED' }, () => {
+  const stack = readFileSync(STACK, 'utf-8')
+
+  assert.equal(envReaches(stack), false, 'the stack takes a value from an .env')
+
+  for (const name of readdirSync(DAYS_FOLDER)) {
+    assert.equal(envReaches(stack, readFileSync(join(DAYS_FOLDER, name), 'utf-8')), false, `${name} takes a value from an .env`)
+  }
+})
+
+test('and the question measures: a $VAR, and a bare key, are filled in from that .env', { skip: !dockerCompose && 'docker compose is not here: NOT MEASURED' }, () => {
+  assert.equal(envReaches('services:\n  a:\n    image: x\n    environment:\n      A: $VALUE_OF_A\n'), true)
+  assert.equal(envReaches('services:\n  a:\n    image: x\n    environment:\n      BARE_KEY:\n'), true)
+  assert.equal(envReaches('services:\n  a:\n    image: x\n    environment:\n      A: fixed\n'), false)
 })
 
 test('each day of the stack is one of the suite days, and carries the pinned clock at noon in Belgrade and nothing else', () => {
@@ -182,4 +360,8 @@ test('no stack this repository deploys pulls the e2e stack in', () => {
     assert.deepEqual(pulling, [], `deploy/${name} includes or extends another compose file`)
     assert.ok(![...flat.values()].some((value) => value.includes('e2e')), `deploy/${name} names the e2e stack`)
   }
+})
+
+test('a day that takes a value from an .env is caught as well', { skip: !dockerCompose && 'docker compose is not here: NOT MEASURED' }, () => {
+  assert.equal(envReaches('services:\n  a:\n    image: x\n', 'services:\n  a:\n    environment:\n      BTL_CLOCK_PINNED:\n'), true)
 })

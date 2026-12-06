@@ -3,22 +3,19 @@
  * seeded through the portal's routes. Its state is written before the seed starts, so a seed that fails
  * still leaves the teardown a name to bring down.
  */
-import { randomUUID } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { theImages } from './images.ts'
 import { seed } from './seed.ts'
 import { bringDown } from './globalTeardown.ts'
-import { E2E, compose, notMeasured, published, stateFile, theDay, type State } from './stack.ts'
+import { E2E, compose, notMeasured, published, stateFile, theDay, thisRun, type State } from './stack.ts'
 
 /** How long the stack is given to report every service healthy: the backend's start_period is 90 s. */
 const THE_STACK_COMES_UP = 300
 
 export default async function globalSetup() {
   const day = theDay()
-  const run = process.env.GITHUB_RUN_ID
-    ? `${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT ?? '1'}`
-    : randomUUID().slice(0, 8)
+  const run = thisRun()
   const project = `btl-e2e-${run}-${day}`
   const images = theImages()
 
