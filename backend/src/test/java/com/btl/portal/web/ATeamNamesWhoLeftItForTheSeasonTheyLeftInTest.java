@@ -1,7 +1,6 @@
 package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
-import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.season.SeasonClock;
 import com.btl.portal.domain.token.SecretToken;
 import jakarta.servlet.http.Cookie;
@@ -23,7 +22,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
-import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -1169,14 +1167,7 @@ class ATeamNamesWhoLeftItForTheSeasonTheyLeftInTest {
 						+ " (select id from competitor where member_number = ?))")
 				.params(email, role, memberNumber).update();
 
-		SecretToken session = SecretToken.fresh();
-		Instant issuedAt = Instant.now();
-
-		db.sql("insert into account_session (account_id, token_hash, created_at, last_used_at,"
-						+ " expires_at) values ((select id from account where email = ?), ?, ?, ?, ?)")
-				.params(email, session.hash(), Timestamp.from(issuedAt.minus(Duration.ofDays(1))),
-						Timestamp.from(issuedAt), Timestamp.from(issuedAt.plus(SessionLife.LASTS)))
-				.update();
+		SecretToken session = ASessionOfACase.openForAnyDay(db, email);
 
 		sessions.put(email, session);
 	}

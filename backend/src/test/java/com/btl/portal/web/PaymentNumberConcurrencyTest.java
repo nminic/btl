@@ -1,7 +1,6 @@
 package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
-import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.token.SecretToken;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
@@ -18,9 +17,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 
-import java.sql.Timestamp;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -93,6 +90,9 @@ class PaymentNumberConcurrencyTest {
 	private JdbcClient db;
 
 	@Autowired
+	private Clock clock;
+
+	@Autowired
 	private ObjectMapper mapper;
 
 	/** 11:00 in Belgrade on 30 September, the day before the transfer window opens (V8, `SeasonClock`). */
@@ -119,14 +119,7 @@ class PaymentNumberConcurrencyTest {
 						+ " values ((select id from account where email = ?), 'queue:payments')")
 				.param(email).update();
 
-		SecretToken session = SecretToken.fresh();
-		Instant now = Instant.now();
-
-		db.sql("insert into account_session (account_id, token_hash, created_at, last_used_at,"
-						+ " expires_at) values ((select id from account where email = ?), ?, ?, ?, ?)")
-				.params(email, session.hash(), Timestamp.from(now.minus(Duration.ofDays(1))),
-						Timestamp.from(now), Timestamp.from(now.plus(SessionLife.LASTS)))
-				.update();
+		SecretToken session = ASessionOfACase.openFor(db, email, clock.instant());
 
 		this.cookie = session.secret();
 

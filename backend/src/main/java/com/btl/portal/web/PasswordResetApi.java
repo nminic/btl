@@ -25,6 +25,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -127,10 +129,14 @@ class PasswordResetApi {
 
 	private final AttemptsAtTheDoor door;
 
+	/** The server's one clock ({@code WhatTimeItIs}): a link is given its end by it and judged by it. */
+	private final Clock clock;
+
 	PasswordResetApi(JdbcClient db, Postman postman, TransactionTemplate inOneTransaction,
-			TheLetterAfterTheAddress welcome, AttemptsAtTheDoor door,
+			TheLetterAfterTheAddress welcome, AttemptsAtTheDoor door, Clock clock,
 			@Value("${btl.portal.address}") String address) {
 		this.db = db;
+		this.clock = clock;
 		this.door = door;
 		this.postman = postman;
 		this.inOneTransaction = inOneTransaction;
@@ -235,8 +241,18 @@ class PasswordResetApi {
 		/* A FRESH ROW, NEVER A REUSED ONE - `account_id` carries no unique key here
 		   either (V18), for the same reason V6 gives for the confirmation token: a
 		   second link must be issuable without retiring the first. */
-		db.sql("insert into password_reset_token (account_id, token_hash) values (?, ?)")
-				.params(found.orElseThrow().id(), link.hash()).update();
+		/* AND ITS MOMENTS ARE WRITTEN HERE, not left to V18's `now()` and `now() + interval '1 hour'`:
+		   those are the database's clock, the link is judged below by this server's, and V18 holds the
+		   two against each other (`expires_at > created_at`, `used_at >= created_at`), so a beginning
+		   by one clock and an end by the other refuses the row on a pinned day behind the machine's.
+		   The hour is the one the letter tells him (`Message.SET_A_NEW_PASSWORD`). */
+		Instant now = clock.instant();
+
+		db.sql("insert into password_reset_token (account_id, token_hash, created_at, expires_at)"
+						+ " values (?, ?, ?, ?)")
+				.params(found.orElseThrow().id(), link.hash(), Timestamp.from(now),
+						Timestamp.from(now.plus(Message.SET_A_NEW_PASSWORD.lasts())))
+				.update();
 
 		/* SENT TO THE ROW'S OWN SPELLING, NOT TO WHAT WAS TYPED - the same choice
 		   `RegistrationApi.theLinkToSend` makes and for the same reason, stated
@@ -355,7 +371,7 @@ class PasswordResetApi {
 		   differently from a dead link and a fine one, and neither answer said
 		   anything about the link. */
 		Outcome outcome = PasswordReset.decide(found.map(LiveToken::link).orElse(null),
-				typed.password(), passwords, Instant.now());
+				typed.password(), passwords, clock.instant());
 
 		if (outcome == Outcome.THE_LINK_IS_NO_GOOD) {
 			return new Reset(no(THE_LINK_IS_NOT_VALID), null);
@@ -383,9 +399,12 @@ class PasswordResetApi {
 		   this moment; left alone it would still set a password after this request
 		   already has, which is one finished reset undoing another rather than a
 		   member's own second thought. */
-		db.sql("update password_reset_token set used_at = now()"
+		/* `used_at` BY THE SERVER'S CLOCK, which is the one every `created_at` of these rows is
+		   written by: V18 asks `used_at >= created_at`, and the database's `now()` on a pinned day
+		   ahead of the machine's would be earlier than the link it spends. */
+		db.sql("update password_reset_token set used_at = ?"
 						+ " where account_id = ? and used_at is null")
-				.param(account).update();
+				.params(Timestamp.from(clock.instant()), account).update();
 
 		/* THE LOCK IS LIFTED HERE TOO, and that is a choice this route makes rather
 		   than a rule the schema states. A reset link is mailed to the same address a

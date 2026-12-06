@@ -2,7 +2,6 @@ package com.btl.portal.web;
 
 import com.btl.portal.domain.season.SeasonClock;
 import com.btl.portal.TestcontainersConfiguration;
-import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.token.SecretToken;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,7 +22,6 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.sql.Timestamp;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -155,6 +153,9 @@ class AttendanceApiTest {
 	@Autowired
 	private JdbcClient db;
 
+	@Autowired
+	private Clock clock;
+
 	/** Every reader of the fixture, by address. */
 	private final Map<String, SecretToken> sessions = new LinkedHashMap<>();
 
@@ -274,14 +275,7 @@ class AttendanceApiTest {
 		db.sql("insert into account (first_name, last_name, email, role_id) values ('Probni', 'Probic', ?,"
 				+ " (select id from role where code = ?))").params(email, role).update();
 
-		SecretToken session = SecretToken.fresh();
-		Instant issuedAt = Instant.now();
-
-		db.sql("insert into account_session (account_id, token_hash, created_at, last_used_at,"
-						+ " expires_at) values ((select id from account where email = ?), ?, ?, ?, ?)")
-				.params(email, session.hash(), Timestamp.from(issuedAt.minus(Duration.ofDays(1))),
-						Timestamp.from(issuedAt), Timestamp.from(issuedAt.plus(SessionLife.LASTS)))
-				.update();
+		SecretToken session = ASessionOfACase.openFor(db, email, clock.instant());
 
 		sessions.put(email, session);
 	}

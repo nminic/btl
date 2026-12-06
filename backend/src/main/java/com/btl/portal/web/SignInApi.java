@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.account.SignIn;
 import com.btl.portal.domain.account.WhatAnAddressLooksLike;
 import com.btl.portal.domain.token.SecretToken;
@@ -12,6 +13,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 
@@ -41,8 +44,12 @@ class SignInApi {
 
 	private final JdbcClient db;
 
-	SignInApi(JdbcClient db) {
+	/** The server's one clock ({@code WhatTimeItIs}): the lock and the session are both judged by it. */
+	private final Clock clock;
+
+	SignInApi(JdbcClient db, Clock clock) {
 		this.db = db;
+		this.clock = clock;
 	}
 
 	/** What the form sends. Both are required, and a blank password is refused
@@ -104,20 +111,20 @@ class SignInApi {
 						row.getTimestamp(5) == null ? null : row.getTimestamp(5).toInstant()))
 				.optional();
 
-		Instant now = Instant.now();
+		Instant now = clock.instant();
 		SignIn.Account account = found
 				.map(one -> new SignIn.Account(one.passwordHash(), one.failedSignIns(),
 						one.lockedUntil(), one.addressConfirmedAt()))
 				.orElse(null);
 
 		return switch (SignIn.decide(account, typed.password(), now)) {
-			case WELCOME -> welcome(found.orElseThrow().id());
+			case WELCOME -> welcome(found.orElseThrow().id(), now);
 			case COUNT_THE_MISS -> countTheMiss(found.orElseThrow(), now);
 			case DO_NOTHING -> no();
 		};
 	}
 
-	private ResponseEntity<Void> welcome(long account) {
+	private ResponseEntity<Void> welcome(long account, Instant now) {
 		SecretToken session = SecretToken.fresh();
 
 		/* The misses are forgotten and the lock with them: they count guesses at an
@@ -125,8 +132,16 @@ class SignInApi {
 		db.sql("update account set failed_sign_ins = 0, locked_until = null where id = ?")
 				.param(account).update();
 
-		db.sql("insert into account_session (account_id, token_hash) values (?, ?)")
-				.params(account, session.hash()).update();
+		/* THE MOMENTS ARE WRITTEN HERE AND NOT LEFT TO V18's DEFAULTS. Those are the database's
+		   `now()`, and the session is judged by `WhoIsAsking` against this server's clock: with the
+		   day pinned a year ahead of the machine (`WhatTimeItIs`), a row the database dated would
+		   have run out the moment it was written. The thirty days are `SessionLife.LASTS`, the same
+		   number every renewal writes. */
+		db.sql("insert into account_session (account_id, token_hash, created_at, last_used_at, expires_at)"
+						+ " values (?, ?, ?, ?, ?)")
+				.params(account, session.hash(), Timestamp.from(now), Timestamp.from(now),
+						Timestamp.from(SessionLife.renewedUntil(now)))
+				.update();
 
 		return ResponseEntity.noContent()
 				.header(HttpHeaders.SET_COOKIE, SessionCookie.carrying(session.secret()).toString())
