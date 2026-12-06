@@ -5,6 +5,9 @@
  * file and hands it here as one more witness. A run is MEASURED only when every one of these holds:
  * <ul>
  *   <li>nothing failed, and no error stopped the run before a case (a global setup that threw);</li>
+ *   <li>no case is marked `test.fail()`: Playwright counts a case that is marked so and whose assertion
+ *       breaks as `expected`, so it would read as a pass, and a mark that stays on a case is a case that
+ *       measures nothing;</li>
  *   <li>no case was skipped and none passed only on a second try;</li>
  *   <li>more than nothing passed;</li>
  *   <li>as many cases passed as `playwright test --list` named before the run, so a filter that missed a
@@ -28,7 +31,12 @@ export type Verdict = 'measured' | 'failed' | 'not measured' | 'skipped' | 'flak
 
 export type Reading = { verdict: Verdict; passed: number; listed: number; why: string }
 
-type Test = { projectName?: string; status?: string; results?: { error?: { message?: string } }[] }
+type Test = {
+  projectName?: string
+  status?: string
+  annotations?: { type?: string }[]
+  results?: { error?: { message?: string } }[]
+}
 
 type Suite = { title?: string; specs?: { title?: string; tests?: Test[] }[]; suites?: Suite[] }
 
@@ -71,6 +79,14 @@ export function verdictOf(report: unknown, listing: unknown, exitCode: number): 
     .filter((message) => !/^(Error: )?No tests found/.test(message))
   const failedTests = testsOf(suitesOf(report)).filter(({ test }) => test.status === 'unexpected')
   const failures = [...errors, ...failedTests.map(({ test }) => lastMessage(test))]
+
+  const markedToFail = testsOf(suitesOf(report)).filter(({ test }) => test.annotations?.some((one) => one.type === 'fail'))
+
+  if (markedToFail.length > 0) {
+    const named = markedToFail.map(({ title, test }) => `${test.projectName ?? ''} › ${title}`).join('; ')
+
+    return reading('failed', `${markedToFail.length} marked test.fail(), which Playwright counts as passed: ${named}`)
+  }
 
   if (failures.length > 0 || count('unexpected') > 0) {
     const named = failedTests.map(({ title, test }) => `${test.projectName ?? ''} › ${title}`).join('; ')

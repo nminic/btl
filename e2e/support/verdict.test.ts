@@ -53,3 +53,39 @@ test('a run in which every case passed and Playwright still ended with 1 is not 
 test('a report that cannot be read is nothing that ran', () => {
   assert.equal(verdictOf(null, LIST, 0).verdict, 'nothing ran')
 })
+
+type Spec = { tests: { status: string; annotations?: unknown[]; results: unknown[] }[] }
+
+/** The recorded green run, with the first case of the first suite changed by `change`. */
+function measuredWith(change: (spec: Spec) => void): unknown {
+  const report = JSON.parse(JSON.stringify(fixture('measured'))) as { suites: { specs: Spec[] }[] }
+
+  change(report.suites[0].specs[0])
+
+  return report
+}
+
+test('a case marked test.fail() whose assertion broke is counted by Playwright as passed, and is not measured green', () => {
+  const marked = measuredWith((spec) => {
+    spec.tests[0].annotations = [{ type: 'fail' }]
+  })
+
+  assert.equal(verdictOf(marked, LIST, 0).verdict, 'failed')
+  assert.equal(verdictOf(fixture('measured'), LIST, 0).verdict, 'measured')
+})
+
+test('a run with one case NOT MEASURED and one case whose assertion broke is failed, not not measured', () => {
+  const mixed = measuredWith((spec) => {
+    spec.tests[0].status = 'unexpected'
+    spec.tests[0].results = [{ status: 'failed', error: { message: 'Error: NOT MEASURED: the stack was not there' } }]
+  }) as { suites: { specs: Spec[] }[] }
+
+  mixed.suites[0].specs[1].tests[0].status = 'unexpected'
+  mixed.suites[0].specs[1].tests[0].results = [{ status: 'failed', error: { message: 'Error: the server reads another day' } }]
+
+  assert.equal(verdictOf(mixed, LIST, 1).verdict, 'failed')
+
+  mixed.suites[0].specs[1].tests[0].results = [{ status: 'failed', error: { message: 'Error: NOT MEASURED: no letter arrived' } }]
+
+  assert.equal(verdictOf(mixed, LIST, 1).verdict, 'not measured')
+})
