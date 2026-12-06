@@ -3,6 +3,9 @@ package com.btl.portal;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.MutablePropertySources;
+import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.yaml.snakeyaml.Yaml;
 
@@ -60,10 +63,14 @@ class ThePinnedClockNeverStartsOnTheLeaguesAddressTest {
 				.withUserConfiguration(WhatTimeItIs.class);
 	}
 
-	/** The same server with these variables in its process environment, above every file. */
+	/**
+	 * The same server with these variables in its process environment, where the real one stands: under
+	 * the system properties and above every file (review of PR 881, NIZAK 1: it stood above both).
+	 */
 	private static ApplicationContextRunner aServerWithTheEnvironment(Map<String, Object> variables) {
-		return aServer().withInitializer(context -> context.getEnvironment().getPropertySources()
-				.addFirst(new SystemEnvironmentPropertySource("the environment of the container", variables)));
+		return aServer().withInitializer(context -> context.getEnvironment().getPropertySources().addAfter(
+				StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME,
+				new SystemEnvironmentPropertySource("the environment of the container", variables)));
 	}
 
 	// ---- a: the environment, the door docker run -e opens -----------------------------------------------
@@ -82,6 +89,15 @@ class ThePinnedClockNeverStartsOnTheLeaguesAddressTest {
 							.as("the refusal repeats the pinned moment, which it has no reason to")
 							.hasMessageNotContaining("2051");
 				});
+	}
+
+	@Test
+	void aSystemPropertyIsAboveTheEnvironmentAsInAJvmAndTheAddressIsTheOneItGives() {
+		aServerWithTheEnvironment(Map.of("BTL_PORTAL_ADDRESS", QA))
+				.withPropertyValues("btl.clock.pinned=" + PINNED, "btl.portal.address=" + ELSEWHERE)
+				.run(context -> assertThat(context)
+						.as("the environment's address beat a system property, which is not the order of a JVM")
+						.hasNotFailed());
 	}
 
 	// ---- b: an address of its own, off the league's domain ----------------------------------------------
@@ -200,40 +216,112 @@ class ThePinnedClockNeverStartsOnTheLeaguesAddressTest {
 
 				assertThat(backend).as("%s deploys no service called backend", stack).isNotNull();
 
-				String own = theVariable(backend.get("environment"), "BTL_PORTAL_ADDRESS");
+				String own = theAddressSpringResolves(backend, shipped);
 
 				assertThat(own)
-						.as("%s gives BTL_PORTAL_ADDRESS from a variable, so the address it resolves is not"
+						.as("%s gives the address from a variable, so the address it resolves is not"
 								+ " known here; write it out, as compose.qa.yml does", stack)
-						.satisfiesAnyOf(value -> assertThat(value).isNull(),
-								value -> assertThat(value).doesNotContain("$"));
+						.doesNotContain("$");
 
-				addresses.put(stack, own == null ? shipped : own);
+				addresses.put(stack, own);
 			}
 		}
 
 		return addresses;
 	}
 
-	/** A variable of a Compose {@code environment}, in either form Compose takes. */
-	private static String theVariable(Object environment, String name) {
-		if (environment instanceof Map<?, ?> map) {
-			Object value = map.get(name);
+	/**
+	 * The {@code btl.portal.address} the server resolves for a backend, and it is Spring that resolves it
+	 * (review of PR 881, SREDNJI 2): the environment in either form Compose takes, the system properties
+	 * and the arguments of {@code JAVA_TOOL_OPTIONS}, {@code command} and {@code entrypoint}, in the order
+	 * Spring reads them (arguments, system properties, environment), and under them the address the
+	 * shipped file gives. So {@code -Dbtl.portal.address} and a key spelled {@code btl.portal.address}
+	 * under {@code environment}, which Spring ranks above {@code BTL_PORTAL_ADDRESS}, are the address the
+	 * check is handed, and a stack that gives one an address it lets through fails.
+	 */
+	static String theAddressSpringResolves(Map<String, Object> backend, String shipped) {
+		Map<String, Object> environment = new LinkedHashMap<>();
+		Map<String, Object> properties = new LinkedHashMap<>();
+		Map<String, Object> arguments = new LinkedHashMap<>();
+		Object declared = backend.get("environment");
 
-			return value == null ? null : String.valueOf(value);
+		if (declared instanceof Map<?, ?> map) {
+			map.forEach((key, value) -> environment.put(String.valueOf(key), value == null ? "" : String.valueOf(value)));
 		}
-
-		if (environment instanceof List<?> list) {
+		else if (declared instanceof List<?> list) {
 			for (Object one : list) {
 				String line = String.valueOf(one);
+				int equals = line.indexOf('=');
 
-				if (line.startsWith(name + "=")) {
-					return line.substring(name.length() + 1);
-				}
+				environment.put(equals < 0 ? line : line.substring(0, equals), equals < 0 ? "" : line.substring(equals + 1));
 			}
 		}
 
-		return null;
+		List<String> tokens = new ArrayList<>();
+
+		for (String variable : List.of("JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS")) {
+			tokens.addAll(wordsOf(environment.get(variable)));
+		}
+
+		tokens.addAll(wordsOf(backend.get("command")));
+		tokens.addAll(wordsOf(backend.get("entrypoint")));
+
+		for (String token : tokens) {
+			boolean property = token.startsWith("-D");
+
+			if (property || token.startsWith("--")) {
+				int equals = token.indexOf('=');
+				String key = equals < 0 ? token.substring(property ? 2 : 2) : token.substring(2, equals);
+
+				(property ? properties : arguments).put(key, equals < 0 ? "" : token.substring(equals + 1));
+			}
+		}
+
+		MutablePropertySources sources = new MutablePropertySources();
+
+		sources.addLast(new MapPropertySource("arguments", arguments));
+		sources.addLast(new MapPropertySource("system properties", properties));
+		sources.addLast(new SystemEnvironmentPropertySource("environment", environment));
+		sources.addLast(new MapPropertySource("shipped", Map.of("btl.portal.address", shipped)));
+
+		return new org.springframework.core.env.PropertySourcesPropertyResolver(sources)
+				.getProperty("btl.portal.address");
+	}
+
+	private static List<String> wordsOf(Object given) {
+		List<String> words = new ArrayList<>();
+
+		if (given instanceof List<?> list) {
+			list.forEach(one -> words.add(String.valueOf(one)));
+		}
+		else if (given != null) {
+			java.util.regex.Matcher word = java.util.regex.Pattern.compile("\"([^\"]*)\"|'([^']*)'|\\S+")
+					.matcher(String.valueOf(given));
+
+			while (word.find()) {
+				words.add(word.group().replaceAll("^[\"']|[\"']$", ""));
+			}
+		}
+
+		return words;
+	}
+
+	/** A backend given its address in every way Spring would take it, and the way that wins is the one resolved. */
+	@Test
+	void theAddressIsTheOneSpringWouldResolveFromAnySourceAStackCanGive() {
+		String shipped = PRODUCTION;
+
+		assertThat(theAddressSpringResolves(Map.of(), shipped)).isEqualTo(PRODUCTION);
+		assertThat(theAddressSpringResolves(Map.of("environment", Map.of("BTL_PORTAL_ADDRESS", QA)), shipped)).isEqualTo(QA);
+		assertThat(theAddressSpringResolves(Map.of("environment", List.of("BTL_PORTAL_ADDRESS=" + QA)), shipped)).isEqualTo(QA);
+		assertThat(theAddressSpringResolves(Map.of("environment", Map.of("BTL_PORTAL_ADDRESS", QA,
+				"JAVA_TOOL_OPTIONS", "-Xss512k -Dbtl.portal.address=" + ELSEWHERE)), shipped)).as("-D above the environment")
+				.isEqualTo(ELSEWHERE);
+		assertThat(theAddressSpringResolves(Map.of("environment", Map.of("BTL_PORTAL_ADDRESS", QA,
+				"btl.portal.address", ELSEWHERE)), shipped)).as("a key spelled as the property").isEqualTo(ELSEWHERE);
+		assertThat(theAddressSpringResolves(Map.of("command", List.of("java", "-jar", "app.jar",
+				"--btl.portal.address=" + ELSEWHERE), "environment", Map.of("JAVA_TOOL_OPTIONS",
+				"-Dbtl.portal.address=" + QA)), shipped)).as("an argument above a system property").isEqualTo(ELSEWHERE);
 	}
 
 	private static String theAddressTheBackendShips() throws Exception {

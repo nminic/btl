@@ -6,6 +6,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -86,11 +88,24 @@ import java.util.Locale;
  *   <li><b>The domain is not a list of the stacks.</b> {@code ThePinnedClockNeverStartsOnTheLeaguesAddressTest}
  *       reads the address the backend of every {@code deploy/compose.*.yml} really gets and hands it to
  *       this check, so a stack given an address the check would let through fails there.</li>
- *   <li><b>What it does not refuse, written down:</b> a pinned clock on an address outside the league's
- *       domain. That is the decision as taken: it names production and QA and nothing wider. A host
- *       written in percent-encoding is not decoded either.</li>
+ *   <li><b>An address whose host cannot be read is refused too</b> (review of PR 881, SREDNJI 1), because a
+ *       browser reads such an address more kindly than a parser does and may land on the league's server:
+ *       no host at all ({@code https:///balkanskatrkackaliga.net}), a backslash
+ *       ({@code https://balkanskatrkackaliga.net\}), anything {@link java.net.URI} cannot parse, a host in
+ *       percent-encoding. That is the safe side of the same decision, not a new one: a pinned clock is
+ *       refused where the host is the league's or cannot be told not to be.</li>
+ *   <li><b>What it does not refuse, written down:</b> a pinned clock on an address whose host is read
+ *       cleanly and is outside the league's domain, a name that only resembles it included
+ *       ({@code alkanskatrkackaliga.net}). That is the decision as taken: it names production and QA, the
+ *       domain and its subdomains, and nothing wider.</li>
  * </ul>
  * The refusal names both settings and the address, and not the pinned moment.
+ *
+ * <p><b>The moment has a range, and the range is the author's reasoning and not an owner's decision</b>
+ * (review of PR 880, bezbednosni NIZAK 3): a year from {@value #EARLIEST_YEAR} to {@value #LATEST_YEAR}.
+ * Any moment {@link OffsetDateTime#parse} takes starts the server, and a year of +999999999 then breaks every
+ * sign-in and write on {@code timestamptz}, whose upper limit is the year 294276. The server refuses at the
+ * start instead, naming the range and not the value.
  *
  * <p><b>It runs and does not stand.</b> {@code Clock.offset}, with the distance worked out once
  * when the bean is made: a clock that stood would never let a fifteen minute lock run out or a
@@ -109,6 +124,12 @@ class WhatTimeItIs {
 
 	/** The league's own domain: production is this host, QA and {@code www} are under it. */
 	static final String THE_LEAGUES_DOMAIN = "balkanskatrkackaliga.net";
+
+	/** The first year a pinned moment may name: the author's reasoning, written down above. */
+	static final int EARLIEST_YEAR = 1900;
+
+	/** The last year a pinned moment may name: four digits, far below what {@code timestamptz} holds. */
+	static final int LATEST_YEAR = 9999;
 
 	@Bean
 	Clock clock(@Value("${btl.clock.pinned:}") String pinned, @Value("${btl.portal.address}") String address) {
@@ -136,7 +157,21 @@ class WhatTimeItIs {
 					+ " today; unset btl.clock.pinned (BTL_CLOCK_PINNED)");
 		}
 
-		Instant at = OffsetDateTime.parse(pinned.strip()).toInstant();
+		if (hostOf(address) == null) {
+			throw new IllegalStateException("this server refuses to start: btl.clock.pinned is set and"
+					+ " btl.portal.address is " + address + ", whose host cannot be read cleanly, so it cannot"
+					+ " be told not to be an address of the league (production or QA); give btl.portal.address"
+					+ " as https://<host>, or unset btl.clock.pinned (BTL_CLOCK_PINNED)");
+		}
+
+		OffsetDateTime moment = OffsetDateTime.parse(pinned.strip());
+
+		if (moment.getYear() < EARLIEST_YEAR || moment.getYear() > LATEST_YEAR) {
+			throw new IllegalStateException("this server refuses to start: btl.clock.pinned names a year outside "
+					+ EARLIEST_YEAR + " to " + LATEST_YEAR + ", which the database cannot hold for every write");
+		}
+
+		Instant at = moment.toInstant();
 
 		LOG.warn("the clock of this server is PINNED: it read {} when it started and runs from there"
 				+ " (btl.clock.pinned); no deployed stack may set this", at);
@@ -145,25 +180,45 @@ class WhatTimeItIs {
 	}
 
 	/**
+	 * The host of {@code address} as a parser reads it, or {@code null} when it cannot be read cleanly: no
+	 * host, a backslash, an address {@link java.net.URI} refuses, a host in percent-encoding. An address
+	 * without a scheme is read as {@code https://<address>}. The case, the port, a trailing dot, a path, a
+	 * query and a user are the parser's to take off.
+	 */
+	static String hostOf(String address) {
+		String text = address.strip();
+
+		if (!text.contains("://")) {
+			text = "https://" + text;
+		}
+
+		if (text.indexOf('\\') >= 0) {
+			return null;
+		}
+
+		try {
+			String host = new URI(text).getHost();
+
+			return host == null || host.isBlank() ? null : host;
+		}
+		catch (URISyntaxException unreadable) {
+			return null;
+		}
+	}
+
+	/**
 	 * Whether the host of {@code address} is {@link #THE_LEAGUES_DOMAIN} or a host under it, read
-	 * without its case, its port, a path and a trailing dot, each of which still reaches the same
-	 * server.
+	 * without its case, its port and a trailing dot, each of which still reaches the same server. An address
+	 * whose host cannot be read is not the league's by this question; {@link #hostOf} is what tells it.
 	 */
 	static boolean isTheLeagues(String address) {
-		String host = address.strip();
-		int scheme = host.indexOf("://");
+		String read = hostOf(address);
 
-		if (scheme >= 0) {
-			host = host.substring(scheme + 3);
+		if (read == null) {
+			return false;
 		}
 
-		for (char ends : new char[] {'/', '?', '#', ':'}) {
-			int at = host.indexOf(ends);
-
-			if (at >= 0) {
-				host = host.substring(0, at);
-			}
-		}
+		String host = read;
 
 		while (host.endsWith(".")) {
 			host = host.substring(0, host.length() - 1);
@@ -173,5 +228,6 @@ class WhatTimeItIs {
 
 		return host.equals(THE_LEAGUES_DOMAIN) || host.endsWith("." + THE_LEAGUES_DOMAIN);
 	}
+
 
 }
