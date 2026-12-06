@@ -1,0 +1,78 @@
+{
+  "suites": [
+    {
+      "title": "stack.e2e.ts",
+      "specs": [
+        {
+          "title": "the server answers, and the containers answering are the images built in this run",
+          "tests": [
+            {
+              "projectName": "the-stack",
+              "status": "expected",
+              "results": [
+                {
+                  "status": "passed"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "the day is the same in the browser and on the server, and it is the day of the run",
+          "tests": [
+            {
+              "projectName": "the-stack",
+              "status": "unexpected",
+              "results": [
+                {
+                  "status": "failed",
+                  "error": {
+                    "message": "Error: the server reads another day"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "a letter arrives, it names the portal, and the link in it opens and confirms the address",
+          "tests": [
+            {
+              "projectName": "the-stack",
+              "status": "expected",
+              "results": [
+                {
+                  "status": "passed"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "suites": []
+    },
+    {
+      "title": "stackGone.e2e.ts",
+      "specs": [
+        {
+          "title": "a stack that has been stopped is NOT MEASURED, and never a pass",
+          "tests": [
+            {
+              "projectName": "the-stack-gone",
+              "status": "skipped",
+              "results": []
+            }
+          ]
+        }
+      ],
+      "suites": []
+    }
+  ],
+  "stats": {
+    "expected": 2,
+    "skipped": 1,
+    "unexpected": 1,
+    "flaky": 0
+  },
+  "errors": []
+}

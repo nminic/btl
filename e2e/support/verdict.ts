@@ -47,7 +47,13 @@ function testsOf(suites: Suite[]): { title: string; test: Test }[] {
 const NOT_MEASURED = /^(Error: )?NOT MEASURED: /
 
 /** A message as Playwright wrote it, without the colours its terminal reporters put into it. */
-const plain = (message: string) => message.replace(/\u001b\[[0-9;]*m/g, '').trim()
+const ESCAPE = String.fromCharCode(27)
+const plain = (message: string) =>
+  message
+    .split(ESCAPE)
+    .map((part, at) => (at === 0 ? part : part.replace(/^\[[0-9;]*m/, '')))
+    .join('')
+    .trim()
 
 const lastMessage = (test: Test) => plain(test.results?.at(-1)?.error?.message ?? '')
 
