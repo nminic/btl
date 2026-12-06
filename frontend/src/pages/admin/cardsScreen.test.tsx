@@ -796,11 +796,15 @@ describe('the keys of the list of cards', () => {
       const moved: string[] = []
       /* What the card shows, read after EVERY press and not once at the end: a card folded by one press and unfolded by
          the next is back where it was, so a state read at the end cannot tell a card that took no key from one that took
-         an even number of them (review of PR 875). Both buttons that say it are read, the one of the telephone and the
-         one of the computer. */
+         an even number of them (review of PR 875). Every button of the card is read by what it says of itself and NOT by
+         its name: a button that says „show" turns into one that says „fold" when the card unfolds, so a read by the old
+         name throws where it should have answered something else, and the comparison below never got to run (review of
+         PR 876, NIZAK 1). The buttons that say nothing of folding give a dash, so a button that appears or goes also
+         moves the card. */
       const shows = () =>
-        [sr.verification.wholeText, 'Prikaži: Vesna Vesić']
-          .map((name) => cardOf('Vesna Vesić').getByRole('button', { name }).getAttribute('aria-expanded'))
+        cardOf('Vesna Vesić')
+          .getAllByRole('button')
+          .map((button) => button.getAttribute('aria-expanded') ?? '-')
           .join(' ')
       const asItStood = shows()
 

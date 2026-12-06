@@ -761,17 +761,37 @@ describe('the block of a new race of a time on the moderator’s own screen', ()
     await screen.findByRole('heading', { level: 1, name: sr.leagueResults.forAnEvent })
     await user.click(screen.getByRole('button', { name: sr.leagueResults.save }))
 
-    for (const label of [/^Dužina/, /^Uspon/, /^Spust/]) {
-      expect(screen.getByLabelText(label)).toHaveAccessibleDescription(sr.form.errors.required)
+    /* Every empty box says the same words, `sr.form.errors.required`, so the words cannot tell a box's own sentence
+       from another box's (review of PR 876, SREDNJI 1: describing the figures by the sentence of the event passed all
+       of this file). What tells them is the id: the box is described by `league-block-<its own name>-problem`. */
+    for (const [label, box] of [
+      [/^Dužina/, 'distanceKm'],
+      [/^Uspon/, 'ascentM'],
+      [/^Spust/, 'descentM'],
+    ] as const) {
+      const described = screen.getByLabelText(label)
+
+      expect(described).toHaveAccessibleDescription(sr.form.errors.required)
+      expect(described.getAttribute('aria-describedby')?.split(' '), `the box ${box} is not described by its own sentence`).toContain(
+        `league-block-${box}-problem`,
+      )
     }
 
     await user.selectOptions(screen.getByLabelText(/^Vrsta trke/), 'time')
     await user.click(screen.getByRole('button', { name: sr.leagueResults.save }))
 
-    for (const label of [/^Sati$/, /^Minuti$/, /^Sekunde$/]) {
-      expect(screen.getByLabelText(label)).toHaveAccessibleDescription(
-        `${sr.form.errors.required} ${sr.review.limitNote}`,
-      )
+    for (const [label, box] of [
+      [/^Sati$/, 'hours'],
+      [/^Minuti$/, 'minutes'],
+      [/^Sekunde$/, 'seconds'],
+    ] as const) {
+      const described = screen.getByLabelText(label)
+
+      expect(described).toHaveAccessibleDescription(`${sr.form.errors.required} ${sr.review.limitNote}`)
+      expect(described.getAttribute('aria-describedby')?.split(' '), `the box ${box} is not described by its own sentence`).toEqual([
+        `league-block-${box}-problem`,
+        'league-block-limit-note',
+      ])
     }
 
     server.stop()
