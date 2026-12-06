@@ -110,6 +110,17 @@ class WhatTimeItIsTest {
 	}
 
 	@Test
+	void anAddressOfTheLeagueWrittenWithoutItsSchemeIsRefusedToo() {
+		AMachine machine = new AMachine();
+
+		for (String bare : List.of("balkanskatrkackaliga.net", "qa.balkanskatrkackaliga.net")) {
+			assertThatThrownBy(() -> WhatTimeItIs.startingAt("2051-06-15T10:00:00+02:00", bare, machine))
+					.as("%s is the league's host written without a scheme, and a pinned clock started on it", bare)
+					.isInstanceOf(IllegalStateException.class);
+		}
+	}
+
+	@Test
 	void aPinnedClockIsSaidOnceInTheLogAndTheMachineNever() {
 		Logger speaking = (Logger) LoggerFactory.getLogger(WhatTimeItIs.class);
 		ListAppender<ILoggingEvent> heard = new ListAppender<>();
