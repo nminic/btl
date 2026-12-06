@@ -197,9 +197,8 @@ class WhatTimeItIs {
 		}
 
 		try {
-			String host = new URI(text).getHost();
-
-			return host == null || host.isBlank() ? null : host;
+			// URI#getHost is null or a non-empty name, never blank (probed), so no blank check.
+			return new URI(text).getHost();
 		}
 		catch (URISyntaxException unreadable) {
 			return null;
