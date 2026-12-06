@@ -11,6 +11,7 @@
  * the stack is brought down by that name and by nothing wider, so a run never touches another run, another
  * agent's stack, or any project this machine runs for a living.
  */
+import type { Facts } from './seed.ts'
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
@@ -59,6 +60,8 @@ export type State = {
   roles: Record<string, string>
   /** Each role a route refused on this day, with what the route said: a boundary, never made by SQL. */
   refused: Record<string, string>
+  /** What the seed made that a case opens: the members, the event, the league and the team, by the addresses the routes gave them. */
+  facts: Facts
 }
 
 /**
@@ -108,7 +111,7 @@ function isState(read: unknown): read is State {
   return (
     typeof read === 'object' &&
     read !== null &&
-    ['day', 'project', 'backend', 'portal', 'mailbox', 'images', 'roles', 'refused'].every((key) => key in read)
+    ['day', 'project', 'backend', 'portal', 'mailbox', 'images', 'roles', 'refused', 'facts'].every((key) => key in read)
   )
 }
 
