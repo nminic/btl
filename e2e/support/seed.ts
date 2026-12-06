@@ -160,14 +160,132 @@ async function theDueOf(admin: Person, firstName: string): Promise<Due> {
   return found
 }
 
+/**
+ * WHAT THE RUN MADE THAT A CASE OPENS: the members whose profiles are shared, the event, the league and the
+ * team, each by the address the route answered with. A field is absent when a route refused it that day, and
+ * the refusal is in `refused` with the route's own words.
+ */
+export type Facts = {
+  standing?: { memberNumber: string; name: string }
+  second?: { memberNumber: string; name: string }
+  lapsed?: { memberNumber: string; name: string }
+  event?: { slug: string; date: string }
+  league?: { slug: string }
+  team?: { slug: string }
+}
+
 /** What the run made, and what a route refused, each role by its name. */
-export type Made = { roles: Record<string, string>; refused: Record<string, string> }
+export type Made = { roles: Record<string, string>; refused: Record<string, string>; facts: Facts }
+
+/**
+ * WHETHER THE TRANSFER WINDOW IS OPEN ON EACH DAY OF THE SUITE, the one thing that decides whether a team can
+ * exist that day: `POST /api/teams/direct` and `POST /api/teams` both answer 409 `theWindowIsShut` while it is
+ * shut (`SeasonClock.transferWindowOpen`: from 15.10.2026 in 2026, from 21.11. in the years after).
+ *
+ * <p>Written by hand because the list of cases is made BEFORE the stack is up (`playwright test --list` runs
+ * ahead of the global setup, in the job), so which cases exist on a day cannot depend on the seed. THE SERVER
+ * IS THE SOURCE OF TRUTH and this table is held to it by the case „the teams agree with the window of the
+ * day" (`public.e2e.ts`): a day the table says is shut where the seed made a team, or open where the route said
+ * `theWindowIsShut`, fails. `window.test.ts` holds that the table names every day of the suite and no other.
+ */
+export const THE_WINDOW_IS_OPEN_ON: Record<string, boolean> = {
+  '2026-09-30': false,
+  '2027-11-22': true,
+}
+
+/** The day ten days after the one of the run, as `YYYY-MM-DD`: an event of the calendar, counted from the day of the SUITE and never from `now()`. */
+function tenDaysAfter(day: string): string {
+  const at = new Date(`${day}T12:00:00Z`)
+
+  at.setUTCDate(at.getUTCDate() + 10)
+
+  return at.toISOString().slice(0, 10)
+}
+
+const slugOf = (answer: { json: () => unknown }): string | undefined => {
+  const read = answer.json()
+
+  return typeof read === 'object' && read !== null && 'slug' in read && typeof read.slug === 'string' ? read.slug : undefined
+}
+
+/**
+ * AN EVENT, A LEAGUE AND A TEAM, MADE BY THE SUPERADMIN'S OWN REQUESTS: the three kinds of address of the
+ * public screens that carry a name of a record (`kalendar/:slug`, `liga/:slug`, `tim/:slug`) and the day of
+ * the calendar (`kalendar/dan/:date`).
+ *
+ * <p><b>The team is the one that depends on the day</b>: it is refused with `theWindowIsShut` while the
+ * transfer window is shut, and that refusal is a boundary of the day, written into `refused.team` with the
+ * route's own words and never worked around. Any other refusal is `NOT MEASURED`. Whether the refusal agrees
+ * with the day is asked by a case and not here, so a seed that lies about it is a failure someone can see.
+ */
+async function theCalendarLeagueAndTeam(admin: Person, where: Where, made: Made) {
+  const date = tenDaysAfter(where.day)
+  const event = await admin.send('POST', '/api/events', { name: 'E2e Trka', date, placeId: await aTownOfTheCodebook(where) })
+
+  expect200s('making an event', event)
+
+  const eventSlug = slugOf(event)
+
+  if (eventSlug === undefined) {
+    throw notMeasured(`the event the route made carries no address: ${event.text}`)
+  }
+
+  made.facts.event = { slug: eventSlug, date }
+
+  const leagueSlug = 'e2e-liga'
+  /* THE SEASON A LEAGUE MAY BE MADE FOR is „the running one or the next" and the server works out which that
+     is on the day it is pinned to (`SeasonClock.aLeagueMayBeMadeFor`), so the seed asks for the year of the
+     day and then the two after it, and only the sentence about the season sends it on to the next. */
+  let league = await admin.send('POST', '/api/leagues', { name: 'E2e liga', slug: leagueSlug, season: Number(where.day.slice(0, 4)) })
+
+  for (const later of [1, 2]) {
+    if (league.status !== 400 || !league.text.includes('theSeasonIsNotThisOneOrTheNext')) {
+      break
+    }
+
+    league = await admin.send('POST', '/api/leagues', { name: 'E2e liga', slug: leagueSlug, season: Number(where.day.slice(0, 4)) + later })
+  }
+
+  expect200s('making a league', league)
+  made.facts.league = { slug: leagueSlug }
+
+  const countries: unknown = (await new Person(where.backend).send('GET', '/api/countries')).json()
+  /* `/api/countries` answers `{ region: [{ code, name }], rest: [...] }` and a form sends the two letter code. */
+  const inRegion: unknown = typeof countries === 'object' && countries !== null && 'region' in countries ? countries.region : undefined
+  const first: unknown = Array.isArray(inRegion) ? inRegion[0] : undefined
+  const country = typeof first === 'object' && first !== null && 'code' in first ? String(first.code) : ''
+
+  if (country === '' || made.facts.standing === undefined) {
+    throw notMeasured(`no country (${JSON.stringify(first)}) or no paid member to make a team of`)
+  }
+
+  const team = await admin.send('POST', '/api/teams/direct', {
+    name: 'E2e tim',
+    city: 'Beograd',
+    country,
+    organizerMemberNumber: made.facts.standing.memberNumber,
+  })
+
+  if (team.status === 201) {
+    const slug = slugOf(team)
+
+    if (slug === undefined) {
+      throw notMeasured(`the team the route made carries no address: ${team.text}`)
+    }
+
+    made.facts.team = { slug }
+  } else if (team.status === 409 && team.text.includes('theWindowIsShut')) {
+    made.refused.team = `POST /api/teams/direct answered 409 theWindowIsShut: ${team.text.slice(0, 200)}`
+  } else {
+    throw notMeasured(`POST /api/teams/direct answered ${team.status}, which is neither a team nor the window being shut: ${team.text.slice(0, 300)}`)
+  }
+}
 
 export async function seed(where: Where): Promise<Made> {
   const folder = join(E2E, '.state', `${thisRun()}-${where.day}`)
   mkdirSync(folder, { recursive: true })
 
-  const made: Made = { roles: {}, refused: {} }
+  const made: Made = { roles: {}, refused: {}, facts: {} }
   /* What `GET /api/me` calls each of the people this seed makes, asked of every one of them before the session
      is kept (review of PR 882, NIZAK 3), and not only of the superadmin: a seed whose moderator the server
      reads as a competitor would hand every later case the wrong reader. */
@@ -223,6 +341,28 @@ export async function seed(where: Where): Promise<Made> {
     }
 
     await keep('standing', standing)
+    made.facts.standing = { memberNumber: me.member.memberNumber, name: 'E2eStanding Etoetović' }
+
+    /* A SECOND PAID MEMBER, so that a page that names „a member" can be told from the one that names THE
+       member (P2): two members who are both visible and whose names and numbers differ. */
+    const second = await aConfirmedMember(where, 'Second')
+    const hisSecondDue = await theDueOf(admin, 'E2eSecond')
+    const secondPaid = await admin.send('POST', '/api/payments', {
+      competitorId: hisSecondDue.competitorId,
+      received: hisSecondDue.expected,
+      useTheBalance: false,
+      method: 'ips',
+    })
+
+    expect200s('booking the payment of the second member', secondPaid)
+
+    const meSecond = (await whoAmI(second)).member
+
+    if (meSecond?.active !== true || meSecond.memberNumber === undefined || meSecond.memberNumber === me.member.memberNumber) {
+      throw notMeasured(`the second paid member is not active with a number of his own: ${JSON.stringify(meSecond)}`)
+    }
+
+    made.facts.second = { memberNumber: meSecond.memberNumber, name: 'E2eSecond Etoetović' }
 
     /* LAPSED: paid, and then the season his payment bought is cancelled, which leaves him his number. */
     const lapsed = await aConfirmedMember(where, 'Lapsed')
@@ -255,6 +395,7 @@ export async function seed(where: Where): Promise<Made> {
       }
 
       await keep('lapsed', lapsed)
+      made.facts.lapsed = { memberNumber: String(number), name: 'E2eLapsed Etoetović' }
     }
   }
 
@@ -293,6 +434,8 @@ export async function seed(where: Where): Promise<Made> {
   }
 
   await keep('moderator', moderator)
+
+  await theCalendarLeagueAndTeam(admin, where, made)
 
   return made
 }

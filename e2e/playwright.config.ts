@@ -38,6 +38,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'the-stack', testMatch: 'stack.e2e.ts' },
-    { name: 'the-stack-gone', testMatch: 'stackGone.e2e.ts', dependencies: ['the-stack'] },
+    { name: 'the-public', testMatch: ['public.e2e.ts', 'ears.e2e.ts', 'preview.e2e.ts', 'unknown.e2e.ts'], dependencies: ['the-stack'] },
+    { name: 'the-stack-gone', testMatch: 'stackGone.e2e.ts', dependencies: ['the-stack', 'the-public'] },
   ],
 })

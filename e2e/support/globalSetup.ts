@@ -31,6 +31,7 @@ export default async function globalSetup() {
     images,
     roles: {},
     refused: {},
+    facts: {},
   }
 
   writeFileSync(stateFile(day), JSON.stringify(state, null, 2))
@@ -50,6 +51,7 @@ export default async function globalSetup() {
 
     state.roles = made.roles
     state.refused = made.refused
+    state.facts = made.facts
 
     console.log(`e2e ${day}: roles made through the routes: ${Object.keys(made.roles).join(', ')}`)
 
