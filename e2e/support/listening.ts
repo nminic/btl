@@ -3,7 +3,8 @@
  * `ears.e2e.ts` makes hear a fault that is only its own.
  *
  * <ul>
- *   <li><b>console</b>: an error in the console and an exception nobody caught;</li>
+ *   <li><b>console</b>: an error in the console, which is also where Chrome writes an exception nobody caught
+ *       (a separate ear for those was taken off: the mutation that silenced it changed nothing any case sees);</li>
  *   <li><b>csp</b>: a `securitypolicyviolation` of the document, heard in the page through a binding that
  *       survives a navigation, and not read from the console, where Chrome writes the same fault again;</li>
  *   <li><b>server</b>: a response of 500 or more, of ANY request the context makes, the ones after the first
@@ -54,9 +55,6 @@ export async function listen(context: BrowserContext): Promise<Ears> {
 
       heard.console.push(`${message.text()} (${message.location().url})`)
     }
-  })
-  context.on('weberror', (error) => {
-    heard.console.push(`uncaught: ${error.error().message}`)
   })
   context.on('response', (response) => {
     const url = new URL(response.url())

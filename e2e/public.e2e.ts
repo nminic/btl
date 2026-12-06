@@ -33,7 +33,15 @@ test.beforeEach(async () => {
 const router = readTheRouter()
 
 /** A profile asked for by its number alone is written by the portal with the name after a dash (`pages/profileAddress.ts`); it is the same screen. */
-const withoutHisName = (pathname: string) => pathname.replace(/(\/takmicar\/[0-9]{6})-[^/]*/, '$1')
+/**
+ * WHAT THE ADDRESS OF A SCREEN LOOKS LIKE, made from the router's own path and from nothing the seed made: the
+ * language, then every part of the path as it is written and every `:value` as one segment. The expectation is
+ * therefore not the address the case itself built, which would agree with itself whichever address it was.
+ */
+const theShapeOf = (path: string) =>
+  new RegExp(`^/sr${path === '' ? '' : `/${path.split('/').map((part) => (part.startsWith(':') ? '[^/]+' : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('/')}`}$`)
+
+const withoutHisName =(pathname: string) => pathname.replace(/(\/takmicar\/[0-9]{6})-[^/]*/, '$1')
 
 for (const path of router.all.filter((one) => THE_VISITOR_OPENS.includes(one))) {
   if (path === 'tim/:slug' && !windowIsOpen) {
@@ -50,8 +58,8 @@ for (const path of router.all.filter((one) => THE_VISITOR_OPENS.includes(one))) 
 
       /* THE SCREEN OF THE ADDRESS, and not the one the portal sends a visitor to when it has none: a page that
          has been taken somewhere else says nothing wrong about the address it was asked for. */
-      expect(withoutHisName(new URL(visit.page.url()).pathname), `where the visitor ended after asking for ${asked}`).toBe(
-        withoutHisName(new URL(asked).pathname),
+      expect(withoutHisName(new URL(visit.page.url()).pathname), `where the visitor ended after asking for ${asked}`).toMatch(
+        theShapeOf(path),
       )
       expect(whatWasHeard(visit.ears.heard()), `what the page at /sr/${path} said`).toEqual([])
     } finally {
