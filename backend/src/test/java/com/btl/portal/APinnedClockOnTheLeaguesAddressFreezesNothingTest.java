@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
@@ -16,7 +17,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
  * THE SERVER REFUSED FOR A PINNED CLOCK ON PRODUCTION'S ADDRESS HAS FROZEN NOTHING, measured on the
@@ -84,9 +85,13 @@ class APinnedClockOnTheLeaguesAddressFreezesNothingTest {
 
 	@Test
 	void refusedOnProductionsAddressItFreezesNothingAndElsewhereTheSameServerFreezes() throws Exception {
-		assertThatThrownBy(() -> theServer())
-				.as("the server started with a pinned clock on production's address")
-				.rootCause()
+		Throwable refused = catchThrowable(() -> theServer());
+
+		assertThat(refused).as("the server started with a pinned clock on production's address").isNotNull();
+		/* The most specific cause and not AssertJ's root cause, which fails on a refusal thrown with no
+		   cause of its own: measured, that failed for the shape of the exception while a season had in fact
+		   been frozen, so the case below never asked. */
+		assertThat(NestedExceptionUtils.getMostSpecificCause(refused))
 				.isInstanceOf(IllegalStateException.class)
 				.hasMessageContaining("btl.clock.pinned")
 				.hasMessageContaining("https://balkanskatrkackaliga.net");
