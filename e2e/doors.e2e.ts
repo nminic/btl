@@ -1,0 +1,235 @@
+/**
+ * A1, THE DOOR OF A SCREEN AND THE ANSWER OF THE SERVER AGREE: FOR EVERY ADMINISTRATIVE ADDRESS AND EVERY ROLE
+ * OF THE SEED.
+ *
+ * <p>The screen decides by `needs.ts`, the server by the rights of the person. When they part, the reader sees a
+ * screen that is empty, or one that breaks (door open, server refuses) or reaches for something the screen never
+ * lets him open (door shut, server serves it). Neither is a number of a JUnit case or of a vitest one, since each
+ * of those measures one side.
+ *
+ * <p><b>Nothing is copied from `needs.ts` or from the routes, and what is observed is observed twice.</b>
+ * <ol>
+ *   <li>The ADDRESSES are every `administracija` address of the router (`support/addresses.ts`). The two with a
+ *       parameter are made concrete by what the real screens say: the queues are the links the hub of the
+ *       verification draws, and the data of somebody with no number are those of the member who has not paid
+ *       (the one the payments screen lists).</li>
+ *   <li>The SCREEN'S OWN REQUESTS are what the superadmin's page asks the server for when it opens the address
+ *       and the front page did not already ask: no list of routes is written here. The ones that matter are
+ *       those a visitor is refused (401): the others are public, and a public answer says nothing of the door.</li>
+ *   <li>THE DOOR is whether the page, opened as the role, stays on the address (open) or is sent away (shut).</li>
+ *   <li>THE SERVER is asked for each of those requests as the role, through nginx. ADL A8: with the door open the
+ *       answer is 200; with it shut, 401 to somebody not signed in and 404 to somebody who is (never 403).</li>
+ * </ol>
+ *
+ * <p><b>Three things are held from the code and not from observation</b>, and each says where from:
+ * the visitor and a member are shut out of every address (`needs.ts`, `mayOpen`, whose first line is
+ * `!isStaff(role)`), and the superadmin is let into every one. Which doors a moderator with one right has is
+ * not held: only that his door and the server agree.
+ *
+ * <p>A screen that asks for nothing of its own that is gated is told as an observation per address: for it
+ * only the door is measured. A moderator with every right is not made (`seed.ts`).
+ */
+import { expect, test, type Browser } from '@playwright/test'
+import { readTheRouter } from './support/addresses.ts'
+import { whatWasHeard } from './support/listening.ts'
+import { aVisitor, open } from './support/opening.ts'
+import { Person } from './support/portal.ts'
+import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
+
+const day = theDay()
+
+let state: State
+
+test.beforeEach(async () => {
+  state = readState(day)
+  await stackIsUp(state)
+})
+
+const ADMINISTRATION = readTheRouter().all.filter((one) => one === 'administracija' || one.startsWith('administracija/'))
+const THE_FIXED = ADMINISTRATION.filter((one) => !one.includes(':'))
+const THE_PARAMETERISED = ADMINISTRATION.filter((one) => one.includes(':'))
+
+/** The status the server owes a role at a request the screen makes, given whether the door of the screen is open to him. */
+function whatTheServerOwes(signedIn: boolean, doorIsOpen: boolean): number {
+  return doorIsOpen ? 200 : signedIn ? 404 : 401
+}
+
+type Observed = { address: string; own: string[] }
+
+/** What the superadmin's page asks for at every address, made once for the day. */
+let observed: Observed[] | undefined
+
+const slash = (pathname: string) => pathname.replace(/\/$/, '')
+
+/** Whether a page ended on the address or inside it: a hub of the administration may send on to its first queue. */
+const endedOn = (pathname: string, address: string) =>
+  slash(pathname) === `/sr/${address}` ||
+  slash(pathname).startsWith(`/sr/${address}/`) ||
+  /* A HUB OF A SECTION SENDS ON TO THE FIRST THING IN IT, and that may be a neighbour address (`entiteti` to
+     `clanovi`). A door that is shut sends the reader to the front page or to the page he pays on, never to
+     another page of administration, so ending anywhere in it is a door that was open. */
+  (slash(pathname).startsWith('/sr/administracija/') && !address.includes('/', 'administracija/'.length))
+
+async function theCompetitorIdOfWhoHasNotPaid(): Promise<number> {
+  const file = state.roles.superadmin
+
+  if (file === undefined) {
+    throw notMeasured('the seed made no superadmin')
+  }
+
+  const read: unknown = (await Person.fromTheSessionIn(state.backend, file).send('GET', '/api/payments')).json()
+  const accounts: unknown = typeof read === 'object' && read !== null && 'accounts' in read ? read.accounts : []
+  const found = (Array.isArray(accounts) ? accounts : []).find(
+    (one: unknown) => typeof one === 'object' && one !== null && 'firstName' in one && one.firstName === 'E2eNeverPaid' && 'competitorId' in one,
+  )
+  const id: unknown = typeof found === 'object' && found !== null && 'competitorId' in found ? found.competitorId : undefined
+
+  if (typeof id !== 'number') {
+    throw notMeasured('GET /api/payments does not list the member who has not paid')
+  }
+
+  return id
+}
+
+async function theSuperadminReadsEveryAddress(browser: Browser): Promise<Observed[]> {
+  if (observed !== undefined) {
+    return observed
+  }
+
+  const visit = await aVisitor(browser, state, 'superadmin')
+  const asked = new Set<string>()
+
+  visit.page.on('request', (one) => {
+    const at = new URL(one.url())
+
+    if (one.method() === 'GET' && at.pathname.startsWith('/api/')) {
+      asked.add(`${at.pathname}${at.search}`)
+    }
+  })
+
+  try {
+    await open(visit, `${state.portal}/sr`)
+
+    const baseline = new Set(asked)
+    const anonymous = new Person(state.portal)
+    const made: Observed[] = []
+
+    /* THE HUB OF THE VERIFICATION NAMES ITS QUEUES, and they are the addresses `:queue` stands for. */
+    await open(visit, `${state.portal}/sr/administracija/verifikacija`)
+
+    const queues = [
+      ...new Set(
+        (await visit.page.locator('a[href*="/administracija/verifikacija/"]').evaluateAll((links) => links.map((one) => one.getAttribute('href') ?? '')))
+          .map((href) => new URL(href, 'http://x').pathname)
+          .filter((pathname) => /^\/sr\/administracija\/verifikacija\/[^/]+$/.test(pathname))
+          .map((pathname) => pathname.slice('/sr/'.length)),
+      ),
+    ]
+
+    if (queues.length === 0) {
+      throw notMeasured('the hub of the verification drew no link to a queue')
+    }
+
+    const withTheRealMember = await theCompetitorIdOfWhoHasNotPaid()
+    const concrete = [
+      ...THE_FIXED,
+      ...queues,
+      ...THE_PARAMETERISED.filter((one) => !one.endsWith(':queue')).map((one) => one.replace(':competitorId', String(withTheRealMember))),
+    ]
+
+    for (const address of new Set(concrete)) {
+      asked.clear()
+      await open(visit, `${state.portal}/sr/${address}`)
+
+      expect(endedOn(new URL(visit.page.url()).pathname, address), `the superadmin was sent away from /sr/${address}, to ${visit.page.url()}`).toBe(true)
+
+      const own: string[] = []
+
+      for (const one of asked) {
+        if (!baseline.has(one) && (await anonymous.send('GET', one)).status === 401) {
+          own.push(one)
+        }
+      }
+
+      made.push({ address, own })
+    }
+
+    expect(whatWasHeard(visit.ears.heard()), 'what the pages of administration said to the superadmin').toEqual([])
+
+    observed = made
+
+    return made
+  } finally {
+    await visit.context.close()
+  }
+}
+
+test('A1: every administrative address is open to the superadmin, and the requests it makes are told', async ({ browser }, info) => {
+  test.setTimeout(900_000)
+
+  const made = await theSuperadminReadsEveryAddress(browser)
+
+  expect(made.length, 'the addresses of administration the router serves, made concrete').toBeGreaterThanOrEqual(THE_FIXED.length)
+  expect(made.filter((one) => one.own.length > 0).length, 'not one screen of administration asked for anything a visitor is refused').toBeGreaterThan(0)
+
+  for (const one of made) {
+    console.log(`e2e ${day}: /sr/${one.address} asks for ${one.own.join(', ') || 'nothing a visitor is refused'}`)
+
+    if (one.own.length === 0) {
+      info.annotations.push({ type: 'only the door is measured', description: `/sr/${one.address} asks for nothing a visitor is refused` })
+    }
+  }
+})
+
+for (const role of ['visitor', 'standing', 'moderator', 'superadmin']) {
+  test(`A1: for ${role} the door of every administrative address and the answer of the server agree`, async ({ browser }) => {
+    test.setTimeout(900_000)
+
+    const made = await theSuperadminReadsEveryAddress(browser)
+
+    /* THE FLOOR, in every case and not in one: a list of requests that came out empty is a case that measures
+       nothing and reads green. */
+    expect(made.filter((one) => one.own.length > 0).length, 'not one screen of administration asked for anything a visitor is refused').toBeGreaterThan(0)
+
+    const signedIn = role !== 'visitor'
+    const file = role === 'visitor' ? undefined : state.roles[role]
+
+    if (signedIn && file === undefined) {
+      throw notMeasured(`the seed made no ${role} on ${state.day}`)
+    }
+
+    const him = file === undefined ? new Person(state.portal) : Person.fromTheSessionIn(state.portal, file)
+    const parted: string[] = []
+    const visit = file === undefined ? await aVisitor(browser, state) : await aVisitor(browser, state, role)
+
+    try {
+      for (const { address, own } of made) {
+        await open(visit, `${state.portal}/sr/${address}`)
+
+        const doorIsOpen = endedOn(new URL(visit.page.url()).pathname, address)
+
+        if ((role === 'visitor' || role === 'standing') && doorIsOpen) {
+          parted.push(`/sr/${address} is open to ${role}, and needs.ts shuts every address of administration to anybody who is not staff`)
+        }
+
+        if (role === 'superadmin' && !doorIsOpen) {
+          parted.push(`/sr/${address} is shut to the superadmin`)
+        }
+
+        for (const request of own) {
+          const answered = (await him.send('GET', request)).status
+          const owed = whatTheServerOwes(signedIn, doorIsOpen)
+
+          if (answered !== owed) {
+            parted.push(`/sr/${address} is ${doorIsOpen ? 'open' : 'shut'} to ${role}, and ${request} answers ${answered} instead of ${owed}`)
+          }
+        }
+      }
+
+      expect(parted, `where the door of the screen and the answer of the server part, for ${role}`).toEqual([])
+      expect(visit.ears.heard().server, 'something answered 500 or more').toEqual([])
+    } finally {
+      await visit.context.close()
+    }
+  })
+}
