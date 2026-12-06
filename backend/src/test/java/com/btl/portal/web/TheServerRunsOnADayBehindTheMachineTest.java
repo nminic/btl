@@ -41,7 +41,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
-@TestPropertySource(properties = "btl.clock.pinned=" + TheServerRunsOnADayBehindTheMachineTest.PINNED)
+@TestPropertySource(properties = {"btl.clock.pinned=" + TheServerRunsOnADayBehindTheMachineTest.PINNED,
+		/* Off the league's domain, where a pinned clock is let start (WhatTimeItIs, ADL 06.12.2026). */
+		"btl.portal.address=https://probni-portal.primer.rs"})
 @Transactional
 class TheServerRunsOnADayBehindTheMachineTest {
 
