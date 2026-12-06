@@ -31,7 +31,11 @@ export default defineConfig<Geometry>({
   forbidOnly: Boolean(process.env.CI),
   /* A guard that passes on its second try is a guard that failed: no retries. */
   retries: 0,
-  reporter: process.env.CI ? [['list'], ['github']] : [['list']],
+  /* The last reporter fails a run that holds no case, which Playwright does not do for a part of a sharded run
+     (review of PR 878, SREDNJI 1). */
+  reporter: process.env.CI
+    ? [['list'], ['github'], ['./geometry/support/aShardThatRanSomething.ts']]
+    : [['list'], ['./geometry/support/aShardThatRanSomething.ts']],
   use: {
     channel: 'chrome',
     headless: true,

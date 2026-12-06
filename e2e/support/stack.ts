@@ -12,6 +12,7 @@
  * agent's stack, or any project this machine runs for a living.
  */
 import { spawnSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -60,7 +61,32 @@ export type State = {
   refused: Record<string, string>
 }
 
-export const stateFile = (day: string) => join(E2E, '.state', `${day}.json`)
+/**
+ * THE NAME OF THIS RUN, and it is one per run and never one per machine (review of PR 882, NIZAK 2).
+ * `E2E_RUN` names it when somebody wants it named; on GitHub it is the run id and its attempt; anywhere else
+ * it is made once and kept in `E2E_RUN`, which is what the workers of Playwright inherit from the global
+ * setup. Two runs on one machine therefore never write one state file and never share an image tag.
+ */
+export function thisRun(): string {
+  const named = process.env.E2E_RUN
+
+  if (named !== undefined && named !== '') {
+    return named
+  }
+
+  const made = process.env.GITHUB_RUN_ID
+    ? `${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT ?? '1'}`
+    : randomUUID().slice(0, 8)
+
+  process.env.E2E_RUN = made
+
+  return made
+}
+
+export const stateFile = (day: string) => join(E2E, '.state', `${thisRun()}-${day}.json`)
+
+/** The override that points the two services at the images this run built on this machine, if it built any. */
+export const imagesFile = () => join(E2E, '.state', `${thisRun()}-images.yml`)
 
 export function readState(day: string): State {
   const file = stateFile(day)
@@ -90,7 +116,17 @@ function isState(read: unknown): read is State {
 export function compose(project: string, day: string, ...args: string[]) {
   const ran = spawnSync(
     'docker',
-    ['compose', '-p', project, '-f', 'compose.e2e.yml', '-f', join('days', `${day}.yml`), ...args],
+    [
+      'compose',
+      '-p',
+      project,
+      '-f',
+      'compose.e2e.yml',
+      '-f',
+      join('days', `${day}.yml`),
+      ...(existsSync(imagesFile()) ? ['-f', imagesFile()] : []),
+      ...args,
+    ],
     { cwd: E2E, encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024 },
   )
 

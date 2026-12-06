@@ -5,19 +5,29 @@ import org.springframework.asm.ClassReader;
 import org.springframework.asm.ClassVisitor;
 import org.springframework.asm.Handle;
 import org.springframework.asm.MethodVisitor;
+import org.springframework.asm.Opcodes;
 import org.springframework.asm.SpringAsmInfo;
+import org.springframework.asm.Type;
 
 import java.io.IOException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.net.URI;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.chrono.IsoChronology;
+import java.time.chrono.JapaneseDate;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Date;
+import java.util.GregorianCalendar;
 import java.util.List;
-import java.util.Set;
+import java.util.TimeZone;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -57,32 +67,51 @@ class TheServerReadsOnlyThisClockTest {
 
 	private static final Path THE_CASES = Path.of("target", "test-classes", "com", "btl", "portal");
 
-	/** The types whose {@code now} reads the machine unless it is handed a clock. */
-	private static final Set<String> WITH_A_NOW = Set.of("java/time/Instant", "java/time/LocalDate",
-			"java/time/LocalDateTime", "java/time/LocalTime", "java/time/ZonedDateTime",
-			"java/time/OffsetDateTime", "java/time/OffsetTime", "java/time/Year", "java/time/YearMonth",
-			"java/time/MonthDay");
-
-	private static final Set<String> THE_MACHINES_CLOCKS = Set.of("systemUTC", "systemDefaultZone", "system",
-			"tickSeconds", "tickMinutes", "tickMillis");
-
 	/** The one reading allowed, which is where the clock comes from. */
 	private static final String THE_ONE = "com/btl/portal/WhatTimeItIs#clock: java/time/Clock.systemDefaultZone";
 
-	/** Whether {@code owner.name desc} asks the machine what time it is. */
-	static boolean asksTheMachine(String owner, String name, String descriptor) {
-		if (WITH_A_NOW.contains(owner) && name.equals("now")) {
+	/**
+	 * Whether {@code owner.name desc} asks the machine what time it is. It is a question about the SHAPE
+	 * of the call and no list of types or of names stands in it (review of PR 880, NIZAK 1):
+	 * <ul>
+	 *   <li>every {@code now} and {@code dateNow} of anything under {@code java.time} that is not handed a
+	 *       {@code Clock}: so {@code JapaneseDate.now()} and {@code IsoChronology.INSTANCE.dateNow()} are
+	 *       found with {@code LocalDate.now()}, and a type {@code java.time} gains tomorrow with them;</li>
+	 *   <li>every STATIC of {@code java.time.Clock} (an instance's {@code withZone} makes a clock of one it was handed) that makes a clock without being handed a {@code Clock}
+	 *       or an {@code Instant} to start from;</li>
+	 *   <li>every {@code Calendar.getInstance}, and every constructor of {@code Date} and
+	 *       {@code GregorianCalendar} that is handed no field to build from (no {@code int}, no
+	 *       {@code long}, no text): none, a zone, a locale, or both.</li>
+	 * </ul>
+	 * {@code TheServerReadsOnlyThisClockTest.theShapeIsRightForEveryOverloadTheJdkHas} asks the JDK itself
+	 * that this holds for every overload it has.
+	 */
+	static boolean asksTheMachine(String owner, String name, String descriptor, boolean isStatic) {
+		if (owner.startsWith("java/time/") && (name.equals("now") || name.equals("dateNow"))) {
 			return !descriptor.contains("Ljava/time/Clock;");
 		}
 
 		return switch (owner) {
-			case "java/time/Clock" -> THE_MACHINES_CLOCKS.contains(name);
+			case "java/time/Clock" -> isStatic && descriptor.endsWith(")Ljava/time/Clock;")
+					&& !descriptor.substring(0, descriptor.indexOf(')')).contains("Ljava/time/Clock;")
+					&& !descriptor.substring(0, descriptor.indexOf(')')).contains("Ljava/time/Instant;");
 			case "java/time/InstantSource" -> name.equals("system");
 			case "java/lang/System" -> name.equals("currentTimeMillis") || name.equals("nanoTime");
-			case "java/util/Date", "java/util/GregorianCalendar" -> name.equals("<init>") && descriptor.equals("()V");
-			case "java/util/Calendar" -> name.equals("getInstance") && descriptor.startsWith("()");
+			case "java/util/Date", "java/util/GregorianCalendar" -> name.equals("<init>") && handedNoField(descriptor);
+			case "java/util/Calendar" -> name.equals("getInstance");
 			default -> false;
 		};
+	}
+
+	/** Whether none of the parameters is a number or a text, which is what a constructor builds a moment from. */
+	private static boolean handedNoField(String descriptor) {
+		for (Type parameter : Type.getArgumentTypes(descriptor)) {
+			if (parameter.getSort() != Type.OBJECT || parameter.getClassName().equals("java.lang.String")) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/** Every reading of the machine's clock in one compiled class, as {@code class#method: owner.name}. */
@@ -99,8 +128,8 @@ class TheServerReadsOnlyThisClockTest {
 
 				return new MethodVisitor(SpringAsmInfo.ASM_VERSION) {
 
-					private void heard(String owner, String name, String desc) {
-						if (asksTheMachine(owner, name, desc)) {
+					private void heard(String owner, String name, String desc, boolean isStatic) {
+						if (asksTheMachine(owner, name, desc, isStatic)) {
 							found.add(type + "#" + method + ": " + owner + "." + name);
 						}
 					}
@@ -108,7 +137,7 @@ class TheServerReadsOnlyThisClockTest {
 					@Override
 					public void visitMethodInsn(int opcode, String owner, String name, String desc,
 							boolean isInterface) {
-						heard(owner, name, desc);
+						heard(owner, name, desc, opcode == Opcodes.INVOKESTATIC);
 					}
 
 					@Override
@@ -116,7 +145,7 @@ class TheServerReadsOnlyThisClockTest {
 							Object... arguments) {
 						for (Object argument : arguments) {
 							if (argument instanceof Handle referred) {
-								heard(referred.getOwner(), referred.getName(), referred.getDesc());
+								heard(referred.getOwner(), referred.getName(), referred.getDesc(), referred.getTag() == Opcodes.H_INVOKESTATIC);
 							}
 						}
 					}
@@ -124,7 +153,7 @@ class TheServerReadsOnlyThisClockTest {
 					@Override
 					public void visitLdcInsn(Object constant) {
 						if (constant instanceof Handle referred) {
-							heard(referred.getOwner(), referred.getName(), referred.getDesc());
+							heard(referred.getOwner(), referred.getName(), referred.getDesc(), referred.getTag() == Opcodes.H_INVOKESTATIC);
 						}
 					}
 				};
@@ -178,7 +207,78 @@ class TheServerReadsOnlyThisClockTest {
 				forms + "lambda$aLambda$0: java/time/Instant.now",
 				forms + "theMillis: java/lang/System.currentTimeMillis",
 				forms + "aDateOfNow: java/util/Date.<init>",
-				forms + "theMachinesClock: java/time/Clock.systemUTC");
+				forms + "theMachinesClock: java/time/Clock.systemUTC",
+				forms + "aCalendarOfAZone: java/util/Calendar.getInstance",
+				forms + "aGregorianOfAZone: java/util/GregorianCalendar.<init>",
+				forms + "aChronologyNow: java/time/chrono/IsoChronology.dateNow",
+				forms + "aJapaneseNow: java/time/chrono/JapaneseDate.now");
+	}
+
+	/**
+	 * The shape is asked of the JDK, overload by overload, and nothing here lists a name: every public
+	 * {@code now} and {@code dateNow} of every class under {@code java.time} (found by walking the runtime
+	 * image), every {@code Calendar.getInstance}, and every constructor of {@code Date} and
+	 * {@code GregorianCalendar}. The floor is that the walk found the forms this class was written for.
+	 */
+	@Test
+	void theShapeIsRightForEveryOverloadTheJdkHas() throws Exception {
+		List<String> nows = new ArrayList<>();
+		Path runtime = FileSystems.getFileSystem(URI.create("jrt:/")).getPath("/modules/java.base/java/time");
+
+		try (Stream<Path> walked = Files.walk(runtime)) {
+			for (Path file : walked.filter(one -> one.toString().endsWith(".class")).sorted().toList()) {
+				String name = file.toString().substring("/modules/java.base/".length(),
+						file.toString().length() - ".class".length());
+				Class<?> type = Class.forName(name.replace('/', '.'), false, ClassLoader.getPlatformClassLoader());
+
+				for (Method method : type.getMethods()) {
+					if (method.getDeclaringClass() == type && (method.getName().equals("now") || method.getName().equals("dateNow"))) {
+						String descriptor = Type.getMethodDescriptor(method);
+
+						nows.add(name + "." + method.getName() + descriptor);
+						assertThat(asksTheMachine(name, method.getName(), descriptor, Modifier.isStatic(method.getModifiers())))
+								.as("%s.%s%s", name, method.getName(), descriptor)
+								.isEqualTo(!descriptor.contains("Ljava/time/Clock;"));
+					}
+				}
+			}
+		}
+
+		assertThat(nows).as("the walk of java.time found fewer forms than there are")
+				.contains("java/time/LocalDate.now()Ljava/time/LocalDate;",
+						"java/time/chrono/JapaneseDate.now()Ljava/time/chrono/JapaneseDate;",
+						"java/time/chrono/IsoChronology.dateNow()Ljava/time/LocalDate;")
+				.hasSizeGreaterThan(30);
+
+		int getInstances = 0;
+
+		for (Method method : Calendar.class.getMethods()) {
+			if (method.getName().equals("getInstance")) {
+				getInstances++;
+				assertThat(asksTheMachine("java/util/Calendar", "getInstance", Type.getMethodDescriptor(method), true))
+						.as("%s", method).isTrue();
+			}
+		}
+
+		assertThat(getInstances).as("Calendar.getInstance has an overload for a zone, a locale and both").isGreaterThanOrEqualTo(4);
+
+		int constructors = 0;
+
+		for (Class<?> type : List.of(GregorianCalendar.class, Date.class)) {
+			for (var constructor : type.getConstructors()) {
+				constructors++;
+				boolean handedAField = false;
+
+				for (Class<?> parameter : constructor.getParameterTypes()) {
+					handedAField |= parameter.isPrimitive() || parameter == String.class;
+				}
+
+				assertThat(asksTheMachine(Type.getInternalName(type), "<init>", Type.getConstructorDescriptor(constructor), false))
+						.as("%s", constructor).isEqualTo(!handedAField);
+			}
+		}
+
+		assertThat(constructors).isGreaterThanOrEqualTo(6);
 	}
 
 	/** Every form, compiled with the cases so the reader has real instructions to read. */
@@ -211,6 +311,26 @@ class TheServerReadsOnlyThisClockTest {
 
 		Clock theMachinesClock() {
 			return Clock.systemUTC();
+		}
+
+		Calendar aCalendarOfAZone() {
+			return Calendar.getInstance(TimeZone.getTimeZone(ZoneOffset.UTC));
+		}
+
+		GregorianCalendar aGregorianOfAZone() {
+			return new GregorianCalendar(TimeZone.getTimeZone(ZoneOffset.UTC));
+		}
+
+		LocalDate aChronologyNow() {
+			return IsoChronology.INSTANCE.dateNow();
+		}
+
+		JapaneseDate aJapaneseNow() {
+			return JapaneseDate.now();
+		}
+
+		GregorianCalendar aGregorianOfAFixedDay() {
+			return new GregorianCalendar(2027, 0, 1);
 		}
 
 		LocalDate aNowOfTheBean(Clock clock) {

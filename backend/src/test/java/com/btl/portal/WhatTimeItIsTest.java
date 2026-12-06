@@ -120,6 +120,68 @@ class WhatTimeItIsTest {
 		}
 	}
 
+	/**
+	 * Review of PR 881, SREDNJI 1: three spellings a browser reads kindly, that lead to the league's server,
+	 * and that the old cut of the host at {@code / ? # :} let through. Each is refused with a pinned clock,
+	 * for the reason the check gives and not the other one, and each is still fine with no pinned clock.
+	 */
+	@Test
+	void anAddressWhoseHostCannotBeReadCleanlyIsRefusedWithAPinnedClockForThatReason() {
+		AMachine machine = new AMachine();
+
+		for (String unreadable : List.of("https:///balkanskatrkackaliga.net", "https:///qa.balkanskatrkackaliga.net",
+				"https://balkanskatrkackaliga.net\\", "https://qa.balkanskatrkackaliga.net\\",
+				"https://balkanskatrkackaliga.net%2e", "https://", "https://:8443", "https://bal kanska.net")) {
+			assertThat(WhatTimeItIs.hostOf(unreadable)).as("%s", unreadable).isNull();
+			assertThatThrownBy(() -> WhatTimeItIs.startingAt("2051-06-15T10:00:00+02:00", unreadable, machine))
+					.as("%s has no host a parser reads, and a pinned clock started on it", unreadable)
+					.isInstanceOf(IllegalStateException.class)
+					.hasMessageContaining("cannot be read cleanly")
+					.hasMessageNotContaining("2051");
+			assertThat(WhatTimeItIs.startingAt("", unreadable, machine)).as("no pinned clock, no refusal").isSameAs(machine);
+		}
+	}
+
+	@Test
+	void aHostThatIsReadCleanlyAndIsNotTheLeaguesStartsWhatEverItLooksLike() {
+		AMachine machine = new AMachine();
+
+		for (String clean : List.of(ELSEWHERE, "https://alkanskatrkackaliga.net", "https://qa.alkanskatrkackaliga.net",
+				"https://localhost:8443/x?y#z", "btl-e2e.test")) {
+			assertThat(WhatTimeItIs.hostOf(clean)).as("%s", clean).isNotNull();
+			assertThat(WhatTimeItIs.startingAt("2051-06-15T10:00:00+02:00", clean, machine)).as("%s", clean).isNotSameAs(machine);
+		}
+	}
+
+	@Test
+	void aUserBeforeTheHostDoesNotHideTheLeaguesHost() {
+		assertThat(WhatTimeItIs.isTheLeagues("https://someone@balkanskatrkackaliga.net")).isTrue();
+		assertThat(WhatTimeItIs.isTheLeagues("https://someone:secret@qa.balkanskatrkackaliga.net:8443/x")).isTrue();
+	}
+
+	/**
+	 * Review of PR 880, bezbednosni NIZAK 3. The range is the author's reasoning, written in the class as
+	 * such; the edges are measured on both sides, and the refusal names the range and not the value.
+	 */
+	@Test
+	void aPinnedYearOutsideTheRangeStopsTheServerAndNamesTheRangeNotTheValue() {
+		AMachine machine = new AMachine();
+
+		for (String outside : List.of("+999999999-01-01T00:00:00Z", "1899-12-31T23:59:59Z", "+10000-01-01T00:00:00Z",
+				"-0001-01-01T00:00:00Z")) {
+			assertThatThrownBy(() -> WhatTimeItIs.startingAt(outside, ELSEWHERE, machine))
+					.as("%s is outside the years a pinned moment may name", outside)
+					.isInstanceOf(IllegalStateException.class)
+					.hasMessageContaining("1900 to 9999")
+					.hasMessageNotContaining("999999999")
+					.hasMessageNotContaining("1899");
+		}
+
+		for (String inside : List.of("1900-01-01T00:00:00Z", "9999-12-31T23:59:59Z", "2051-06-15T10:00:00+02:00")) {
+			assertThat(WhatTimeItIs.startingAt(inside, ELSEWHERE, machine)).as("%s", inside).isNotSameAs(machine);
+		}
+	}
+
 	@Test
 	void aPinnedClockIsSaidOnceInTheLogAndTheMachineNever() {
 		Logger speaking = (Logger) LoggerFactory.getLogger(WhatTimeItIs.class);

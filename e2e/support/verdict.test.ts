@@ -53,3 +53,48 @@ test('a run in which every case passed and Playwright still ended with 1 is not 
 test('a report that cannot be read is nothing that ran', () => {
   assert.equal(verdictOf(null, LIST, 0).verdict, 'nothing ran')
 })
+
+type Case = { status: string; annotations?: { type: string }[]; message?: string }
+
+/** A report of the four cases of the stack, each as `cases` says, the way Playwright's JSON reporter writes it. */
+function reportOf(cases: Case[]): unknown {
+  return {
+    suites: [
+      {
+        title: 'stack.e2e.ts',
+        specs: cases.map((one, at) => ({
+          title: `case ${at}`,
+          tests: [
+            {
+              projectName: 'the-stack',
+              status: one.status,
+              annotations: one.annotations ?? [],
+              results: [{ status: one.status === 'expected' ? 'passed' : 'failed', ...(one.message === undefined ? {} : { error: { message: one.message } }) }],
+            },
+          ],
+        })),
+        suites: [],
+      },
+    ],
+    stats: { expected: cases.filter((one) => one.status === 'expected').length, unexpected: cases.filter((one) => one.status === 'unexpected').length },
+    errors: [],
+  }
+}
+
+const GREEN: Case = { status: 'expected' }
+
+test('a case marked test.fail() whose assertion broke is counted by Playwright as passed, and is not measured green', () => {
+  const marked = reportOf([GREEN, GREEN, GREEN, { status: 'expected', annotations: [{ type: 'fail' }], message: 'Error: the assertion broke' }])
+
+  assert.equal(verdictOf(marked, LIST, 0).verdict, 'failed')
+  assert.equal(verdictOf(reportOf([GREEN, GREEN, GREEN, GREEN]), LIST, 0).verdict, 'measured')
+})
+
+test('a run with one case NOT MEASURED and one case whose assertion broke is failed, not not measured', () => {
+  const broke: Case = { status: 'unexpected', message: 'Error: the server reads another day' }
+  const gone: Case = { status: 'unexpected', message: 'Error: NOT MEASURED: no letter arrived' }
+
+  assert.equal(verdictOf(reportOf([GREEN, GREEN, gone, broke]), LIST, 1).verdict, 'failed')
+  assert.equal(verdictOf(reportOf([GREEN, GREEN, gone, gone]), LIST, 1).verdict, 'not measured')
+  assert.equal(verdictOf(reportOf([GREEN, GREEN, GREEN, broke]), LIST, 1).verdict, 'failed')
+})
