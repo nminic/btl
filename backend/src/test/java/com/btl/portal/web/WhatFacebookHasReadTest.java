@@ -5,7 +5,6 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.btl.portal.TestcontainersConfiguration;
-import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.card.WhatACardSays;
 import com.btl.portal.domain.card.WhatFacebookIsAskedAgain.Row;
 import com.btl.portal.domain.season.SeasonClock;
@@ -42,9 +41,8 @@ import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
-import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -242,6 +240,9 @@ class WhatFacebookHasReadTest {
 	private JdbcClient db;
 
 	@Autowired
+	private Clock clock;
+
+	@Autowired
 	private TransactionTemplate inOneTransaction;
 
 	@Autowired
@@ -279,13 +280,7 @@ class WhatFacebookHasReadTest {
 				+ " ((select id from account where email = ?), ?)").params(THE_DELETER, CompetitorApi.OVER_THE_MEMBERS)
 				.update();
 
-		session = SecretToken.fresh();
-		Instant now = Instant.now();
-		db.sql("insert into account_session (account_id, token_hash, created_at, last_used_at, expires_at) values"
-						+ " ((select id from account where email = ?), ?, ?, ?, ?)")
-				.params(THE_DELETER, session.hash(), Timestamp.from(now.minus(Duration.ofDays(1))), Timestamp.from(now),
-						Timestamp.from(now.plus(SessionLife.LASTS)))
-				.update();
+		session = ASessionOfACase.openFor(db, THE_DELETER, clock.instant());
 	}
 
 	@AfterEach
