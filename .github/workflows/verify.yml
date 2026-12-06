@@ -162,3 +162,131 @@ jobs:
             fi
           done
           [ "$(echo $RESULTS | wc -w)" -eq 3 ]
+
+  # E2E: A REAL CHROME, THE REAL SERVER AND A REAL DATABASE TOGETHER (ADL A33, 05.12.2026), phase 0: the
+  # stack itself. One machine per day of the suite („Ceo e2e se pušta na oba dana suite-a"), each with a
+  # stack of its own, because the server's clock lives in one process.
+  #
+  # ADVISORY, AND THAT IS WHY IT IS NOT IN THE AGGREGATOR ABOVE: „Prve dve nedelje e2e je savetodavan i broje
+  # se lažni padovi, a zatim blokira spajanje." This job is in no job's `needs` and in none of the required
+  # checks of main, so its failure blocks nothing. Making it required is a change of its own, after the two
+  # weeks, and not a line here.
+  #
+  # The verdict is the JSON report read by e2e/support/verdict.ts, never the exit code of `playwright test`
+  # through a pipe: no case that passed, a skipped case, or fewer passed than `--list` named is red.
+  e2e:
+    name: E2e (savetodavno) - ${{ matrix.day }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        day: ['2026-09-30', '2027-11-22']
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - run: npm ci --no-fund --no-audit
+      - name: Tipovi i lint e2e paketa
+        run: npm run typecheck && npm run lint
+      - name: Presuda nad snimljenim izveštajima i poređenje sa QA
+        run: npm run guards
+      # Docker Hub refused anonymous pulls on 09.10.2026, so every image comes off a mirror, the loop the
+      # backend job already uses for its database.
+      - name: Slike baze i hvatača pošte sa ogledala
+        run: |
+          pull() {
+            local image="$1"; shift
+            for source in "$@"; do
+              if docker pull --quiet "$source"; then
+                docker tag "$source" "$image"
+                docker image inspect --format '{{index .RepoDigests 0}}' "$image"
+                return 0
+              fi
+            done
+            return 1
+          }
+          pull postgres:18 mirror.gcr.io/library/postgres:18 public.ecr.aws/docker/library/postgres:18
+          pull axllent/mailpit:v1.27 mirror.gcr.io/axllent/mailpit:v1.27 ghcr.io/axllent/mailpit:v1.27
+      - name: Ogledalo za osnovne slike oba Dockerfile-a
+        id: mirror
+        run: |
+          for mirror in mirror.gcr.io/library public.ecr.aws/docker/library; do
+            found=yes
+            for image in eclipse-temurin:21-jdk eclipse-temurin:21-jre node:24-alpine nginx:1.29-alpine; do
+              docker buildx imagetools inspect "$mirror/$image" > /dev/null || { found=no; break; }
+            done
+            if [ "$found" = yes ]; then
+              echo "at=$mirror" >> "$GITHUB_OUTPUT"
+              echo "base images from $mirror"
+              exit 0
+            fi
+          done
+          exit 1
+      - uses: docker/setup-buildx-action@v3
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+      # The real images, built from the two Dockerfiles as they are, with no build arguments (the frontend as
+      # production builds it). The base images named in FROM are taken off the mirror through build contexts,
+      # so neither Dockerfile changes; the layers are kept in the cache of GitHub Actions.
+      - name: Slika bekenda iz backend/Dockerfile
+        id: backend
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          load: true
+          tags: btl-e2e-backend:local
+          build-contexts: |
+            eclipse-temurin:21-jdk=docker-image://${{ steps.mirror.outputs.at }}/eclipse-temurin:21-jdk
+            eclipse-temurin:21-jre=docker-image://${{ steps.mirror.outputs.at }}/eclipse-temurin:21-jre
+          cache-from: type=gha,scope=e2e-backend
+          cache-to: type=gha,scope=e2e-backend,mode=max
+      - name: Slika frontenda iz frontend/Dockerfile
+        id: frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          load: true
+          tags: btl-e2e-frontend:local
+          build-contexts: |
+            node:24-alpine=docker-image://${{ steps.mirror.outputs.at }}/node:24-alpine
+            nginx:1.29-alpine=docker-image://${{ steps.mirror.outputs.at }}/nginx:1.29-alpine
+          cache-from: type=gha,scope=e2e-frontend
+          cache-to: type=gha,scope=e2e-frontend,mode=max
+      - name: Id slika ovog prolaza
+        env:
+          BACKEND: ${{ steps.backend.outputs.imageid }}
+          FRONTEND: ${{ steps.frontend.outputs.imageid }}
+        run: |
+          mkdir -p .state
+          printf '{"backend":"%s","frontend":"%s"}\n' "$BACKEND" "$FRONTEND" > .state/images.json
+          cat .state/images.json
+      - name: Chrome na runneru
+        run: google-chrome --version
+      - name: Spisak slučajeva pre prolaza
+        env:
+          BTL_E2E_DAY: ${{ matrix.day }}
+        run: npx playwright test --list --reporter=json > .state/list.json
+      - name: E2e na danu ${{ matrix.day }}
+        env:
+          BTL_E2E_DAY: ${{ matrix.day }}
+          BTL_E2E_IMAGES: .state/images.json
+        run: |
+          set +e
+          npx playwright test
+          echo $? > .state/exit-code
+          exit 0
+      - name: Presuda iz JSON izveštaja
+        run: node support/verdict.ts test-results/report.json .state/list.json .state/exit-code
+      - name: Sačuvaj ishod e2e
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: e2e-${{ matrix.day }}
+          path: e2e/test-results
