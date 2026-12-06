@@ -2,7 +2,8 @@ import { Link } from 'react-router'
 import { useI18n } from '../../i18n/useI18n'
 import type { TranslateParams } from '../../i18n/translate'
 import type { Answer } from './askTheServer'
-import { wordsFor } from './serverWords'
+import { isTheSessionEnded, wordsFor } from './serverWords'
+import { SignedOutWhileSaving } from './SignedOutWhileSaving'
 import { TheSiteIsLocked } from './TheSiteIsLocked'
 
 /**
@@ -66,6 +67,12 @@ export function ServerSaid({
      this component, which is why it is drawn here and not once per screen. */
   if (answer.got === 'locked') {
     return <TheSiteIsLocked />
+  }
+
+  /* THE SESSION ENDED UNDER THE WRITE (owner, 06.12.2026): a bare 401 no route gave a meaning of its
+     own. One sentence and the way to the sign-in page in a new tab, so the form stays as typed. */
+  if (isTheSessionEnded(answer, numbers)) {
+    return <SignedOutWhileSaving answer={answer} />
   }
 
   /* The way to a fresh link is offered beside the one refusal a fresh link answers,

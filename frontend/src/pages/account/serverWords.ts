@@ -41,8 +41,31 @@ import type { Answer } from './askTheServer'
  * @param status the number the answer carried, for an answer that named no reason
  * @returns the key of the sentence in `i18n/sr.json` and `i18n/en.json`
  */
-export function whatABareNumberSays(status: number): 'server.malformed' | 'server.wrong' {
+export function whatABareNumberSays(
+  status: number,
+): 'server.malformed' | 'server.signedOut' | 'server.wrong' {
+  if (status === 401) {
+    return 'server.signedOut'
+  }
+
   return status === 400 ? 'server.malformed' : 'server.wrong'
+}
+
+/**
+ * WHETHER AN ANSWER IS THE SESSION HAVING ENDED UNDER A WRITE, which is a bare 401 that no route gave
+ * a meaning of its own (owner, 06.12.2026, `btl-produkt/PDL.md`, „Kad sesija istekne usred upisa").
+ *
+ * <p>Decided in the sentence and not in the shape of the answer: the sign-in screen reads the very
+ * same `{got:'wrong', status:401}` as a wrong password and says so before `ServerSaid` is asked, and
+ * a route's own `numbers` table still comes first, as for every other number. Only writes reach
+ * here (`askTheServer` takes POST, PUT and DELETE); a read that is answered 401 never becomes an
+ * `Answer`.
+ *
+ * @param answer  what came back
+ * @param numbers the bare numbers the screen's route gives a meaning to
+ */
+export function isTheSessionEnded(answer: Answer, numbers: Record<number, string> = {}): boolean {
+  return answer.got === 'wrong' && answer.status === 401 && !Object.hasOwn(numbers, 401)
 }
 
 /**

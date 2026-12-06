@@ -1,6 +1,7 @@
 import { useI18n } from '../../i18n/useI18n'
 import type { Answer } from '../account/askTheServer'
-import { whatABareNumberSays } from '../account/serverWords'
+import { SignedOutWhileSaving } from '../account/SignedOutWhileSaving'
+import { isTheSessionEnded, whatABareNumberSays } from '../account/serverWords'
 import { TheSiteIsLocked } from '../account/TheSiteIsLocked'
 
 /**
@@ -48,6 +49,12 @@ export function WhatTheServerSaid({ answer }: { answer: Exclude<Answer, { got: '
      answer it has no branch for. */
   if (answer.got === 'locked') {
     return <TheSiteIsLocked />
+  }
+
+  /* THE SESSION ENDED UNDER THE DECISION (owner, 06.12.2026): a moderator signed out in the meantime
+     is told so, with the way to the sign-in page in a new tab. */
+  if (isTheSessionEnded(answer)) {
+    return <SignedOutWhileSaving answer={answer} />
   }
 
   const said = (): string => {
