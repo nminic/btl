@@ -1,0 +1,14 @@
+{
+  "suites": [],
+  "stats": {
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "errors": [
+    {
+      "message": "Error: No tests found"
+    }
+  ]
+}

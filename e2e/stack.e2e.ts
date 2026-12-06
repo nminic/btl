@@ -98,6 +98,13 @@ test('a letter arrives, it names the portal, and the link in it opens and confir
 
   expect(registered.status, `the registration through nginx: ${registered.text}`).toBe(204)
 
+  /* A THIRD PERSON'S LETTER, LATER THAN HIS: the letter is picked by the address it was sent to, and with
+     another letter arriving after it, a case that read „the latest" would open somebody else's link. */
+  const somebodyElse = aFreshAddress('decoy')
+
+  expect((await register(new Person(state.backend), { day, backend: state.backend, mailbox: state.mailbox }, somebodyElse, 'E2eDecoy')).status).toBe(204)
+  await theLetterTo(state.mailbox, somebodyElse)
+
   const before = await signIn(new Person(state.backend), email)
 
   expect(before.status, 'an address nobody confirmed could sign in, so confirming it would prove nothing').not.toBe(204)

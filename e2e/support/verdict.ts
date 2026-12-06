@@ -58,9 +58,11 @@ export function verdictOf(report: unknown, listing: unknown, exitCode: number): 
   const listed = testsOf(suitesOf(listing)).length
   const reading = (verdict: Verdict, why: string): Reading => ({ verdict, passed, listed, why })
 
-  const errors = (isObject(report) && Array.isArray(report.errors) ? report.errors : []).map((one: unknown) =>
-    plain(isObject(one) && typeof one.message === 'string' ? one.message : String(one)),
-  )
+  /* „No tests found" is Playwright's way of saying a filter matched nothing, which is the verdict below
+     that more than nothing passed, and not a fault: every other error stopped the run before a case. */
+  const errors = (isObject(report) && Array.isArray(report.errors) ? report.errors : [])
+    .map((one: unknown) => plain(isObject(one) && typeof one.message === 'string' ? one.message : String(one)))
+    .filter((message) => !/^(Error: )?No tests found/.test(message))
   const failedTests = testsOf(suitesOf(report)).filter(({ test }) => test.status === 'unexpected')
   const failures = [...errors, ...failedTests.map(({ test }) => lastMessage(test))]
 
