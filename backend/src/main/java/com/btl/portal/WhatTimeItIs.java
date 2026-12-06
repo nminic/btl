@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.Locale;
 
 /**
  * WHAT TIME IT IS, as a bean rather than as a call to a static method, and the ONE place on this
@@ -64,6 +65,33 @@ import java.time.OffsetDateTime;
  * {@code deploy/} names it (ADL, 05.12.2026, „čuvar nad oba compose fajla"). A value that is not
  * such a moment stops the server from starting, and a pinned clock is said once in the log.
  *
+ * <p><b>AND A PINNED CLOCK ON AN ADDRESS OF THE LEAGUE STOPS THE SERVER FROM STARTING</b> (owner,
+ * 06.12.2026, chosen among the options offered, ADL „Server odbija da se pokrene sa pomerenim satom
+ * kad je adresa portala produkcijska ili QA"). The guard over the compose files cannot see a pinned
+ * clock set by hand on the host: {@code docker run -e}, a compose file edited there, a second
+ * {@code -f}, a profile, a mounted file of settings. Any of them would freeze a season in the second
+ * the server starts ({@code ASeasonFreezes}, {@code initialDelay = 0}), sweep unconfirmed accounts
+ * within the hour, and from QA carry the frozen season to production. So when {@code btl.clock.pinned}
+ * is set and {@code btl.portal.address} names {@value #THE_LEAGUES_DOMAIN} or any host under it, in
+ * any case and with any port, this bean refuses to be made and the context does not start.
+ * <ul>
+ *   <li><b>Where the check stands is the point.</b> It is in the factory of the one {@code Clock}, so a
+ *       pinned clock on such an address never exists and nothing can read it: no scheduled pass, no
+ *       write, nothing that runs before the context is ready. {@code APinnedClockOnTheLeaguesAddressFreezesNothingTest}
+ *       measures that by behaviour: the server refused on production's address leaves no season frozen,
+ *       and the same server on another address freezes it.</li>
+ *   <li><b>The address is the one Spring resolves</b>, so {@code BTL_PORTAL_ADDRESS} in the environment
+ *       counts as much as the file; and where nothing sets it, it is what {@code application.properties}
+ *       ships, which is production's, so a pinned clock that forgot the address is refused too.</li>
+ *   <li><b>The domain is not a list of the stacks.</b> {@code ThePinnedClockNeverStartsOnTheLeaguesAddressTest}
+ *       reads the address the backend of every {@code deploy/compose.*.yml} really gets and hands it to
+ *       this check, so a stack given an address the check would let through fails there.</li>
+ *   <li><b>What it does not refuse, written down:</b> a pinned clock on an address outside the league's
+ *       domain. That is the decision as taken: it names production and QA and nothing wider. A host
+ *       written in percent-encoding is not decoded either.</li>
+ * </ul>
+ * The refusal names both settings and the address, and not the pinned moment.
+ *
  * <p><b>It runs and does not stand.</b> {@code Clock.offset}, with the distance worked out once
  * when the bean is made: a clock that stood would never let a fifteen minute lock run out or a
  * session be renewed, every write of one run would carry one moment, and a hold taken by
@@ -79,21 +107,33 @@ class WhatTimeItIs {
 
 	private static final Logger LOG = LoggerFactory.getLogger(WhatTimeItIs.class);
 
+	/** The league's own domain: production is this host, QA and {@code www} are under it. */
+	static final String THE_LEAGUES_DOMAIN = "balkanskatrkackaliga.net";
+
 	@Bean
-	Clock clock(@Value("${btl.clock.pinned:}") String pinned) {
-		return startingAt(pinned, Clock.systemDefaultZone());
+	Clock clock(@Value("${btl.clock.pinned:}") String pinned, @Value("${btl.portal.address}") String address) {
+		return startingAt(pinned, address, Clock.systemDefaultZone());
 	}
 
 	/**
 	 * The machine's clock when {@code pinned} is empty, and otherwise a clock that reads
 	 * {@code pinned} now and runs at the machine's pace from here on.
 	 *
+	 * @throws IllegalStateException when {@code pinned} is set and {@code address} is the league's,
+	 *                               which is what stops the server
 	 * @throws java.time.format.DateTimeException when {@code pinned} is not an ISO-8601 moment with
 	 *                                            its offset, which is what stops the server
 	 */
-	static Clock startingAt(String pinned, Clock machine) {
+	static Clock startingAt(String pinned, String address, Clock machine) {
 		if (pinned == null || pinned.isBlank()) {
 			return machine;
+		}
+
+		if (isTheLeagues(address)) {
+			throw new IllegalStateException("this server refuses to start: btl.clock.pinned is set and"
+					+ " btl.portal.address is " + address + ", an address of the league (production or QA),"
+					+ " where a pinned clock would freeze seasons and sweep accounts by a day that is not"
+					+ " today; unset btl.clock.pinned (BTL_CLOCK_PINNED)");
 		}
 
 		Instant at = OffsetDateTime.parse(pinned.strip()).toInstant();
@@ -102,6 +142,36 @@ class WhatTimeItIs {
 				+ " (btl.clock.pinned); no deployed stack may set this", at);
 
 		return Clock.offset(machine, Duration.between(machine.instant(), at));
+	}
+
+	/**
+	 * Whether the host of {@code address} is {@link #THE_LEAGUES_DOMAIN} or a host under it, read
+	 * without its case, its port, a path and a trailing dot, each of which still reaches the same
+	 * server.
+	 */
+	static boolean isTheLeagues(String address) {
+		String host = address.strip();
+		int scheme = host.indexOf("://");
+
+		if (scheme >= 0) {
+			host = host.substring(scheme + 3);
+		}
+
+		for (char ends : new char[] {'/', '?', '#', ':'}) {
+			int at = host.indexOf(ends);
+
+			if (at >= 0) {
+				host = host.substring(0, at);
+			}
+		}
+
+		while (host.endsWith(".")) {
+			host = host.substring(0, host.length() - 1);
+		}
+
+		host = host.toLowerCase(Locale.ROOT);
+
+		return host.equals(THE_LEAGUES_DOMAIN) || host.endsWith("." + THE_LEAGUES_DOMAIN);
 	}
 
 }

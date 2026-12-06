@@ -53,9 +53,16 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p><b>What it does not see, written down rather than left to be found:</b> {@code deploy/.env} on
  * the server, which is not in the repository and which a stack reads only through a {@code ${...}}
  * that would itself have to name the setting here; a container started by hand with
- * {@code docker run -e}; and the setting assembled so that it never stands whole on a line. A check
- * when the server starts that refuses a pinned clock on production's address was offered and not
- * chosen (05.12.2026), so a door outside these files is closed by nothing.
+ * {@code docker run -e}; and the setting assembled so that it never stands whole on a line.
+ *
+ * <p><b>Those doors are shut by the server itself, not by this class.</b> Owner, 06.12.2026, chosen
+ * among the options offered, ADL „Server odbija da se pokrene sa pomerenim satom kad je adresa portala
+ * produkcijska ili QA": {@code WhatTimeItIs} refuses to make its clock, and the server does not start,
+ * when the setting is set and the portal's address is under the league's domain, however it was set.
+ * Until that day this sentence said the check had been offered and not chosen (05.12.2026); it had been
+ * offered on a list of axes and put off there, and was never put to the owner, so that was not true.
+ * What stays open is a pinned clock by hand on an address outside the league's domain, which the
+ * decision does not name.
  */
 class ThePinnedClockReachesNoDeployedStackTest {
 

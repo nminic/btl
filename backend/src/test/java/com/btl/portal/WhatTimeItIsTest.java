@@ -31,6 +31,9 @@ class WhatTimeItIsTest {
 
 	private static final Instant THE_MACHINE_SAYS = Instant.parse("2031-02-03T04:05:06Z");
 
+	/** An address outside the league's domain, where a pinned clock is let start (see {@code ThePinnedClockNeverStartsOnTheLeaguesAddressTest}). */
+	private static final String ELSEWHERE = "https://probni-portal.primer.rs";
+
 	/** A machine whose time a case moves on its own, so that „it runs" is measured without waiting. */
 	private static final class AMachine extends Clock {
 
@@ -60,20 +63,20 @@ class WhatTimeItIsTest {
 	void emptyOrAbsentIsTheMachineItself() {
 		AMachine machine = new AMachine();
 
-		assertThat(WhatTimeItIs.startingAt(null, machine)).isSameAs(machine);
-		assertThat(WhatTimeItIs.startingAt("", machine)).isSameAs(machine);
-		assertThat(WhatTimeItIs.startingAt("  ", machine)).isSameAs(machine);
+		assertThat(WhatTimeItIs.startingAt(null, ELSEWHERE, machine)).isSameAs(machine);
+		assertThat(WhatTimeItIs.startingAt("", ELSEWHERE, machine)).isSameAs(machine);
+		assertThat(WhatTimeItIs.startingAt("  ", ELSEWHERE, machine)).isSameAs(machine);
 	}
 
 	@Test
 	void theBeanWithNothingSetIsTheMachinesClockInItsOwnZone() {
-		assertThat(new WhatTimeItIs().clock("")).isEqualTo(Clock.systemDefaultZone());
+		assertThat(new WhatTimeItIs().clock("", ELSEWHERE)).isEqualTo(Clock.systemDefaultZone());
 	}
 
 	@Test
 	void aPinnedMomentIsWhatTheClockReadsAndItRunsFromThere() {
 		AMachine machine = new AMachine();
-		Clock pinned = WhatTimeItIs.startingAt(" 2051-06-15T10:00:00+02:00 ", machine);
+		Clock pinned = WhatTimeItIs.startingAt(" 2051-06-15T10:00:00+02:00 ", ELSEWHERE, machine);
 
 		assertThat(pinned.instant()).isEqualTo(Instant.parse("2051-06-15T08:00:00Z"));
 
@@ -88,7 +91,7 @@ class WhatTimeItIsTest {
 	@Test
 	void aPinnedMomentInThePastWorksTheSameWay() {
 		AMachine machine = new AMachine();
-		Clock pinned = WhatTimeItIs.startingAt("2026-09-30T12:00:00Z", machine);
+		Clock pinned = WhatTimeItIs.startingAt("2026-09-30T12:00:00Z", ELSEWHERE, machine);
 
 		machine.movesOn(Duration.ofSeconds(3));
 
@@ -100,9 +103,20 @@ class WhatTimeItIsTest {
 		AMachine machine = new AMachine();
 
 		for (String rubbish : List.of("2051-06-15T10:00:00", "2051-06-15", "sutra", "2051-13-01T00:00:00Z")) {
-			assertThatThrownBy(() -> WhatTimeItIs.startingAt(rubbish, machine))
+			assertThatThrownBy(() -> WhatTimeItIs.startingAt(rubbish, ELSEWHERE, machine))
 					.as("%s was taken for a moment, so the server would start on a day nobody chose", rubbish)
 					.isInstanceOf(DateTimeParseException.class);
+		}
+	}
+
+	@Test
+	void anAddressOfTheLeagueWrittenWithoutItsSchemeIsRefusedToo() {
+		AMachine machine = new AMachine();
+
+		for (String bare : List.of("balkanskatrkackaliga.net", "qa.balkanskatrkackaliga.net")) {
+			assertThatThrownBy(() -> WhatTimeItIs.startingAt("2051-06-15T10:00:00+02:00", bare, machine))
+					.as("%s is the league's host written without a scheme, and a pinned clock started on it", bare)
+					.isInstanceOf(IllegalStateException.class);
 		}
 	}
 
@@ -115,11 +129,11 @@ class WhatTimeItIsTest {
 		speaking.addAppender(heard);
 
 		try {
-			WhatTimeItIs.startingAt("", new AMachine());
+			WhatTimeItIs.startingAt("", ELSEWHERE, new AMachine());
 
 			assertThat(heard.list).as("the machine's own clock was announced as pinned").isEmpty();
 
-			WhatTimeItIs.startingAt("2051-06-15T10:00:00+02:00", new AMachine());
+			WhatTimeItIs.startingAt("2051-06-15T10:00:00+02:00", ELSEWHERE, new AMachine());
 
 			assertThat(heard.list).hasSize(1);
 			assertThat(heard.list.getFirst().getLevel()).isEqualTo(Level.WARN);
