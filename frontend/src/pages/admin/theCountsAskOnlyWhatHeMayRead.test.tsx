@@ -1,7 +1,9 @@
-import { configure, screen, waitFor, within } from '@testing-library/react'
+import { configure, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import sr from '../../i18n/sr.json'
 import { translate } from '../../i18n/translate'
+import { clearResourceCache } from '../../data/client'
+import { dataOr, usePaymentsDueForTheCount } from '../../data/useResource'
 import { QUEUE } from './queues'
 import { renderAt } from '../../test/render'
 import { serverThat, type Asked } from '../../test/serverAnswers'
@@ -122,5 +124,22 @@ describe('the superadmin', () => {
     await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' })
     await waitFor(() => expect(timesAsked(asked, '/api/payments')).toBeGreaterThan(0))
     expect(timesAsked(asked, '/api/verification')).toBeGreaterThan(0)
+  }, SLOW)
+})
+
+describe('a reader that stops being asked for', () => {
+  it('holds nothing of what it read while it was, so a role that changed leaves no count behind', async () => {
+    clearResourceCache()
+    server = serverThat((path) => (path === '/api/payments' ? json({ season: 2027, accounts: [] }) : null))
+
+    const { result, rerender } = renderHook(({ may }: { may: boolean }) => usePaymentsDueForTheCount(may), {
+      initialProps: { may: true },
+    })
+
+    await waitFor(() => expect(dataOr(result.current, null)).not.toBeNull())
+
+    rerender({ may: false })
+
+    expect(result.current.status).toBe('loading')
   }, SLOW)
 })
