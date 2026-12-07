@@ -311,12 +311,61 @@ describe('the planned races on a profile', () => {
   })
 
   it('shows only his own planned races and not anybody else going to the same races', async () => {
-    served((rows) => [...rows, { raceId: 1292, memberNumber: ME }, { raceId: 95, memberNumber: '000002' }])
+    served((rows) => [
+      ...rows,
+      { raceId: 1292, memberNumber: ME, resultEntered: false },
+      { raceId: 95, memberNumber: '000002', resultEntered: false },
+    ])
     renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
 
     await opened()
 
     expect(plannedRows()).toHaveLength(10)
+  })
+
+  it('is gone once the server says a result of his on THAT race is in, and the count beside the heading with it (owner, 07.12.2026)', async () => {
+    /* „ILI kad se clanu unese rezultat sa planirane trke". His result on the first morning of the Belgrade
+       marathon (race 125, 3. 4. 2027.), while the second morning of the same event (race 126) has none; and
+       another member's result on Avala Trail (race 51), which he is going to as well. */
+    served((rows) =>
+      rows.map((one) =>
+        (one.raceId === 125 && one.memberNumber === '000001') || (one.raceId === 51 && one.memberNumber === '000002')
+          ? { ...one, resultEntered: true }
+          : one,
+      ),
+    )
+    renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
+
+    const toggle = await screen.findByRole('button', { name: HEADED })
+
+    expect(toggle).toHaveAccessibleName('Planirane trke 9')
+
+    await opened()
+
+    const planned = plannedRows()
+
+    expect(planned).toHaveLength(9)
+    expect(planned.some((one) => one.startsWith('3. 4. 2027.'))).toBe(false)
+    expect(planned.filter((one) => one.startsWith('4. 4. 2027.') && one.includes('Beogradski maraton'))).toHaveLength(
+      1,
+    )
+    expect(planned.filter((one) => one.includes('Avala Trail'))).toHaveLength(1)
+  })
+
+  it('stands nowhere once a result is in on every race he planned, not even its heading', async () => {
+    served((rows) => rows.map((one) => (one.memberNumber === '000001' ? { ...one, resultEntered: true } : one)))
+    renderAt(HIS, 'competitor', ME, undefined, '2026-08-01')
+
+    await screen.findByRole('heading', { name: /Trke/ })
+    await waitFor(() => expect(readsOfIt()).toBeGreaterThan(0))
+    await act(async () => {
+      await new Promise((settled) => {
+        setTimeout(settled, 0)
+      })
+    })
+
+    expect(screen.queryByRole('button', { name: ANY_HEADING })).toBeNull()
+    expect(screen.queryByRole('heading', { name: ANY_HEADING })).toBeNull()
   })
 
   it('draws no planned race whose event the calendar does not serve, since there is nothing for it to lead to', async () => {

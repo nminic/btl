@@ -453,6 +453,7 @@ describe('what each act leaves stale', () => {
         loadResource('verification'),
         loadResource('inbox'),
         loadResource('me/result-submissions'),
+        loadResource('attendance'),
       ])
     } finally {
       stop()
@@ -460,7 +461,7 @@ describe('what each act leaves stale', () => {
   }
 
   function stillHeld(): string[] {
-    return (['results', 'verification', 'inbox', 'me/result-submissions'] as const).filter(
+    return (['results', 'verification', 'inbox', 'me/result-submissions', 'attendance'] as const).filter(
       (one) => arrivedResource(one) !== undefined,
     )
   }
@@ -469,8 +470,8 @@ describe('what each act leaves stale', () => {
     await holding()
   })
 
-  it('is measuring something: all four are held before any of this', () => {
-    expect(stillHeld()).toEqual(['results', 'verification', 'inbox', 'me/result-submissions'])
+  it('is measuring something: all five are held before any of this', () => {
+    expect(stillHeld()).toEqual(['results', 'verification', 'inbox', 'me/result-submissions', 'attendance'])
   })
 
   it.each([
@@ -566,7 +567,7 @@ describe('what each act leaves stale', () => {
        the suite - the two acts that leave `results` alone have nothing else that would
        notice, and the inbox and the queue are re-read cheaply enough that no screen
        complains. */
-    expect(stillHeld()).toEqual(['results', 'verification', 'inbox', 'me/result-submissions'])
+    expect(stillHeld()).toEqual(['results', 'verification', 'inbox', 'me/result-submissions', 'attendance'])
   })
 
   /**
@@ -606,6 +607,8 @@ describe('what each act leaves stale', () => {
       stop()
     }
 
+    /* `attendance` goes with them: a result that is not there is a planned race that is back on the
+       list of the profile (`AttendanceApi`, `resultEntered`). */
     expect(stillHeld()).toEqual(['verification', 'inbox'])
   })
 
@@ -656,6 +659,6 @@ describe('what each act leaves stale', () => {
       stop()
     }
 
-    expect(stillHeld()).toEqual(['results', 'verification', 'inbox', 'me/result-submissions'])
+    expect(stillHeld()).toEqual(['results', 'verification', 'inbox', 'me/result-submissions', 'attendance'])
   })
 })

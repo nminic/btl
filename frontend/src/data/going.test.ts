@@ -28,13 +28,19 @@ function race(id: number, eventId: number, date: string): Race {
 const RACES = [race(11, 1, '2027-05-01'), race(12, 1, '2027-05-02'), race(21, 2, '2027-04-10')]
 
 const ROWS: Attending[] = [
-  { raceId: 12, memberNumber: '000002' },
-  { raceId: 11, memberNumber: '000002' },
-  { raceId: 11, memberNumber: '000005' },
-  { raceId: 21, memberNumber: '000005' },
+  { raceId: 12, memberNumber: '000002', resultEntered: false },
+  { raceId: 11, memberNumber: '000002', resultEntered: false },
+  { raceId: 11, memberNumber: '000005', resultEntered: false },
+  { raceId: 21, memberNumber: '000005', resultEntered: false },
   /* A race this reader is not served, of an event nobody can draw. */
-  { raceId: 99, memberNumber: '000009' },
+  { raceId: 99, memberNumber: '000009', resultEntered: false },
 ]
+
+/* The same rows once a result of 000002 is in on the race of the FIRST morning of the first event, and none on
+   its second morning; 000005 is on the same race with none. */
+const RESULTED: Attending[] = ROWS.map((one) =>
+  one.raceId === 11 && one.memberNumber === '000002' ? { ...one, resultEntered: true } : one,
+)
 
 describe('who is going', () => {
   it('to one race is the members of that race, in the order the server answered, and of no other race', () => {
@@ -61,5 +67,18 @@ describe('who is going', () => {
     expect(plannedBy(ROWS, RACES, '000002', '2027-05-01').map((one) => one.id)).toEqual([11, 12])
     expect(plannedBy(ROWS, RACES, '000002', '2027-05-02').map((one) => one.id)).toEqual([12])
     expect(plannedBy(ROWS, RACES, '000009', '2027-01-01')).toEqual([])
+  })
+
+  it('by one member leaves out a race once a result of HIS on THAT race is in, and nothing else (owner, 07.12.2026)', () => {
+    /* „ILI kad se clanu unese rezultat sa planirane trke": the race of his result goes, the other race of the
+       same event stays, and the other member on the same race keeps it. */
+    expect(plannedBy(RESULTED, RACES, '000002', '2027-01-01').map((one) => one.id)).toEqual([12])
+    expect(plannedBy(RESULTED, RACES, '000005', '2027-01-01').map((one) => one.id)).toEqual([21, 11])
+  })
+
+  it('leaves the page of an event and the calendar as they were when a result is in', () => {
+    /* The decision is about the list on the profile; who is going to a race and how many to an event are not. */
+    expect(goingTo(RESULTED, 11)).toEqual(['000002', '000005'])
+    expect(membersGoingByEvent(RESULTED, RACES).get(1)).toBe(2)
   })
 })

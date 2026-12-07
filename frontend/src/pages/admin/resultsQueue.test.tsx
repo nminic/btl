@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { useEffect } from 'react'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { arrivedResource, clearResourceCache, loadResource } from '../../data/client'
 import { pointsOf } from '../../data/scoring'
 import { NO_RATING, type ServedPendingItem } from '../../data/types'
 import sr from '../../i18n/sr.json'
@@ -2187,6 +2188,59 @@ describe('what a decision leaves for the screens that read after it', () => {
       await sweptSays('Rešena je 1 stavka.')
 
       expect(await awayAndBack(), 'a sweep the route took something from').toEqual({ queue: 6, standings: 3 })
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+})
+
+describe('what a decision leaves for the profile that counts a waiting run', () => {
+  /* `attendance` says in `resultEntered` whether a result of a member's is in on a race he is going to,
+     and a run that waits is in (`AttendanceApi`; PDL P6, 07.12.2026). Every decision moves it: an
+     approval counts the run, a refusal stops a run that waited from being in, and a refusal that says
+     the list is stale says another hand decided one. Nothing mounted here reads it, so it is read off
+     the cache, which is held before each step and must be gone after it. */
+  async function heldBefore(): Promise<void> {
+    clearResourceCache('attendance')
+    await loadResource('attendance')
+
+    expect(arrivedResource('attendance'), 'the case holds nothing, so it measures nothing').toBeDefined()
+  }
+
+  it('drops it after each of the three decisions the route took, and after the one it said was already made', async () => {
+    const user = setupUser()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    let takes = false
+    const server = serverWith(RUNS, () => (takes ? taken() : refused('O stavci je već odlučeno.', 409)))
+
+    try {
+      openTheQueue()
+      await rowOf(RUNNER)
+
+      await heldBefore()
+      await user.click((await rowOf(RUNNER)).getByRole('button', { name: sr.review.approve }))
+      await untilItHasAnswered()
+      expect(arrivedResource('attendance'), 'a refusal that says the list is stale').toBeUndefined()
+
+      takes = true
+      await heldBefore()
+      await user.click((await rowOf('000020')).getByRole('button', { name: sr.review.sendBack }))
+      await user.type(screen.getByLabelText(sr.review.reason), 'Vreme se ne poklapa.')
+      await user.click(screen.getByRole('button', { name: sr.review.confirmSendBack }))
+      await untilItHasAnswered()
+      expect(screen.queryByText('000020')).toBeNull()
+      expect(arrivedResource('attendance'), 'a refusal the route took').toBeUndefined()
+
+      await heldBefore()
+      await user.click((await rowOf(RUNNER)).getByRole('button', { name: sr.review.approve }))
+      await untilItHasAnswered()
+      expect(screen.queryByText(RUNNER)).toBeNull()
+      expect(arrivedResource('attendance'), 'an approval the route took').toBeUndefined()
+
+      await heldBefore()
+      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
+      await sweptSays('Rešena je 1 stavka.')
+      expect(arrivedResource('attendance'), 'a sweep the route took something from').toBeUndefined()
     } finally {
       server.stop()
     }
