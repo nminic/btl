@@ -1,6 +1,8 @@
 import { addressOfThePage } from './head'
 import POSTED_ADDRESSES from './postedAddresses.json'
 import { routeObjects } from './routeObjects'
+import { DETAILS } from './screens'
+import { QUEUES } from '../pages/admin/queues'
 import {
   ACCOUNT_ROUTES,
   accountMenuFor,
@@ -291,6 +293,19 @@ describe('seoKeyFor', () => {
 
     expect(pages.length).toBe(ROUTES.length + EXTRA_ADDRESSES.length - 1)
     expect(new Set(keys).size).toBe(keys.length)
+  })
+
+  /* THE TABLE THE E2E SUITE READS IS THE ONE THE ROUTER IS BUILT FROM, which is not the whole of it: the router is made of
+     `ROUTES` and of `DETAILS` (`app/screens.tsx`), and `e2e/support/addresses.ts` reads `ROUTES` and `EXTRA_ADDRESSES`.
+     `seoKeyFor` answers by pattern, so a screen added to `DETAILS` alone, at `kalendar/arhiva`, drew a page, was named, and was
+     on no list the suite classifies by (PR 884, review). The five queues of verification are listed once, by
+     `administracija/verifikacija/:queue`. */
+  it('lists every address a detail screen is drawn at, so the list the e2e suite classifies is the router\'s', () => {
+    const listed = new Set([...ROUTES, ...EXTRA_ADDRESSES].map((address) => address.path))
+    const queues = new Set(QUEUES.map((queue) => queue.path))
+
+    expect(listed.has('administracija/verifikacija/:queue')).toBe(true)
+    expect(DETAILS.map((one) => one.path).filter((path) => !listed.has(path) && !queues.has(path))).toEqual([])
   })
 
   it('names the registration page with a referral code in it as the registration page', () => {
