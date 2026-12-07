@@ -6,7 +6,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "oxlint",
-    "guards": "node --test support/verdict.test.ts support/run.test.ts support/addresses.test.ts support/attribution.test.ts compareWithQa.test.ts",
+    "guards": "node --test support/verdict.test.ts support/run.test.ts support/addresses.test.ts support/attribution.test.ts support/league.test.ts compareWithQa.test.ts",
     "e2e": "playwright test"
   },
   "devDependencies": {
