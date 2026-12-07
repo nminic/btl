@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { setupUser } from '../test/user'
 import { I18nProvider } from '../i18n/I18nProvider'
 import { SessionProvider } from '../session/SessionProvider'
-import { isMember, isStaff } from './context'
+import { isMember, isStaff, type TheServersModerator } from './context'
 import { RoleProvider } from './RoleProvider'
 import { RoleSwitch } from './RoleSwitch'
 import { useRole } from './useRole'
@@ -18,13 +18,16 @@ function CurrentRole() {
   )
 }
 
-function renderSwitch(initial?: 'visitor' | 'competitor' | 'moderator' | 'superadmin') {
+function renderSwitch(
+  initial?: 'visitor' | 'competitor' | 'moderator' | 'superadmin',
+  moderator: TheServersModerator | null = null,
+) {
   return render(
     <I18nProvider locale="sr">
       {/* The switch reads what administration has deleted, so a moderator who
           has been removed stops being somebody it can become. */}
       <SessionProvider>
-        <RoleProvider initialRole={initial}>
+        <RoleProvider initialRole={initial} initialModerator={moderator}>
           <RoleSwitch />
           <CurrentRole />
         </RoleProvider>
@@ -131,6 +134,18 @@ describe('RoleSwitch', () => {
        21.09.2026), and `getByRole` throwing where there is nothing is the whole of what
        „is it there" can mean. */
     expect(screen.getByRole('option', { name: 'Posetilac', selected: false })).toBeInTheDocument()
+  })
+
+  it('says so for a moderator the server named WITH his boxes, who is on no list of the switch either', async () => {
+    /* Since 06.12.2026 the server hands a moderator his boxes and the session holds a record for him
+       (owner, PDL „Moderator koji se prijavi radi na ekranu po svojim pravima"). Its id is on no option
+       here, so read as the switch's own record the control drew its first option again, „Posetilac". */
+    renderSwitch('moderator', { told: 'byTheServer', id: 3, rights: ['queue:results'] })
+
+    const chooser = await screen.findByLabelText('Uloga')
+
+    expect(chooser).toHaveValue('moderator')
+    expect(screen.getByRole('option', { selected: true })).toHaveTextContent('sa servera')
   })
 
   it('offers no such choice once a moderator has been named', async () => {

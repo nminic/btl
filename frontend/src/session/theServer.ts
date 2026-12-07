@@ -1,6 +1,6 @@
 import { askTheServer, type Answer } from '../pages/account/askTheServer'
 import { mailLanguageOfMe, type MailLanguage } from '../pages/member/mailLanguage'
-import { SIGNED_IN_ROLES, type SignedInRole } from '../roles/context'
+import { SIGNED_IN_ROLES, type SignedInRole, type TheServersModerator } from '../roles/context'
 import { AGE_BANDS, type AgeBand } from '../data/categories'
 import { REFERRAL_CODE } from '../data/pricing'
 import {
@@ -262,6 +262,41 @@ export type WhoTheServerSaysIAm = {
    * may not act on (`session/context.ts`, first arm of `SignedIn`).
    */
   feeStands: boolean | null
+  /**
+   * THE BOXES THE SUPERADMIN HAS TICKED FOR HIM, for a moderator, and null for every other role.
+   *
+   * Owner, PDL 06.12.2026: „Moderator koji se prijavi radi na ekranu po svojim pravima: nov
+   * inkrement uvodi rutu koja prijavljenom moderatoru vraća njegova prava, pa meni i vrata
+   * Administracije rade po njima." The server reads them through the statements every door of
+   * its own reads (`MeApi`, `WhatHeMayDo.givenOneByOne`), and hands the key to a moderator alone.
+   *
+   * **For a moderator a list is always there, and it fails shut.** A key that is missing (a server
+   * one release behind), a value that is not a list, or a list with anything but text in it is read
+   * as NOTHING TICKED: a word the portal could not read is never a box it opens. That is the shape
+   * `whatTheServerSaysOfTheSeasonsOpenForAReport` reads a list with, one bad member and the whole
+   * list goes, so that a half list is never taken for the list.
+   *
+   * **For every other role it is null even when the answer carries one.** The superadmin holds
+   * everything by his role and a member nothing by his, so no list is theirs to be read, and a list
+   * read beside them would be the one thing a member could be handed a moderator's boxes through.
+   */
+  rights: readonly string[] | null
+}
+
+/**
+ * THE MODERATOR AN ANSWER NAMES, or null when the answer is about anybody else.
+ *
+ * The one home for turning `GET /api/me` into what `RoleProvider` holds, so that both places that
+ * sign somebody in (`pages/member/SignIn.tsx` and `useTheServersSession`) hand over the same record
+ * and neither can forget the boxes. Null for every role but a moderator: once the server has
+ * answered, the server decides, and a record the development switch had set does not survive an
+ * answer that names somebody else (owner, 06.12.2026, among the options offered with my
+ * recommendation).
+ */
+export function moderatorAtTheKeyboard(who: WhoTheServerSaysIAm): TheServersModerator | null {
+  /* The list IS the question: `rights` is present exactly when the answer names a moderator (`rightsIn` below,
+     and the type's own note), so asking it once asks both, and no branch here waits for a state that cannot come. */
+  return who.rights === null ? null : { told: 'byTheServer', id: who.account, rights: who.rights }
 }
 
 /**
@@ -391,7 +426,21 @@ export async function whoTheServerSaysIAm(): Promise<WhoTheServerSaysIAm | null>
        between „races for nobody" and „registered and has not paid". */
     hasARecord: mine !== null,
     feeStands: feeStandsIn(mine),
+    rights: role === 'moderator' ? rightsIn(body) : null,
   }
+}
+
+/** The boxes ticked for a moderator, or none at all when the answer does not say so in a shape the portal reads. */
+function rightsIn(body: object): readonly string[] {
+  const said: unknown = Reflect.get(body, 'rights')
+
+  if (!Array.isArray(said)) {
+    return []
+  }
+
+  const codes = said.filter((one): one is string => typeof one === 'string')
+
+  return codes.length === said.length ? codes : []
 }
 
 /**

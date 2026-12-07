@@ -424,7 +424,7 @@ describe('„Obriši" on the screen Uplate', () => {
      and a mutation that re-read the list for the other two passed): a 500, a 401 and a connection cut (status 0). */
   it.each([
     ['a 500', 500, sr.server.wrong.replace('{status}', '500')],
-    ['a 401', 401, sr.server.wrong.replace('{status}', '401')],
+    ['a 401', 401, sr.server.signedOut],
     ['a connection that was cut', 0, sr.server.nothing],
   ])('says what went wrong beside the row after %s, and reads the list no more than once', async (_name, status, said) => {
     /* Owner, 24.11.2026: only the 404 (already deleted, or become a member) re-reads the list; any other failure says

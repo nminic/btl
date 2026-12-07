@@ -229,15 +229,17 @@ class MeApi {
 	/** Whether the member asking is on the server's list of testers (PDL P9, 21.11.2026), which opens
 	 *  2026 in {@code seasonsOpenForAReport} for him alone until 1 January 2027. */
 	private final ReportTesters testers;
+	private final WhatHeMayDo mayHe;
 
 	MeApi(JdbcClient db, MemberOfAccount memberOfAccount, Clock clock, CategoryOfASeason categories,
-			LeavingBeforeBecomingAMember leaving, ReportTesters testers) {
+			LeavingBeforeBecomingAMember leaving, ReportTesters testers, WhatHeMayDo mayHe) {
 		this.db = db;
 		this.memberOfAccount = memberOfAccount;
 		this.clock = clock;
 		this.categories = categories;
 		this.leaving = leaving;
 		this.testers = testers;
+		this.mayHe = mayHe;
 	}
 
 	/**
@@ -271,10 +273,22 @@ class MeApi {
 	 *               would let through (the owner, 20.11.2026). On the account and not in {@code member},
 	 *               for the reason {@code mailLanguage} gives, and {@code false} for an account that races
 	 *               for nobody: it has no member to delete
+	 * @param rights the boxes the superadmin has ticked for him, as {@code admin_right.code} spells
+	 *               them, when his role is given its rights one box at a time (a moderator), and ABSENT
+	 *               for every other role. Owner, PDL 06.12.2026: „Moderator koji se prijavi radi na
+	 *               ekranu po svojim pravima: nov inkrement uvodi rutu koja prijavljenom moderatoru
+	 *               vraća njegova prava, pa meni i vrata Administracije rade po njima." Read through
+	 *               {@link WhatHeMayDo#givenOneByOne}, the very statements every door asks, so the
+	 *               screen and the server read one fact from one home. Empty is a moderator with nothing
+	 *               ticked; absent is the superadmin, who holds everything with no tick, and a member,
+	 *               who holds nothing whatever is ticked, so neither is answered anything they were not
+	 *               answered before. Only his own: the statement is asked of the account of the cookie
+	 *               and of nothing in the request
 	 */
 	record WhoIAm(String role, long account,
 			@JsonInclude(JsonInclude.Include.NON_NULL) MyOwnRecord member, String mailLanguage,
-			List<Integer> seasonsOpenForAReport, boolean mayLeave) {
+			List<Integer> seasonsOpenForAReport, boolean mayLeave,
+			@JsonInclude(JsonInclude.Include.NON_NULL) List<String> rights) {
 	}
 
 	/**
@@ -544,7 +558,7 @@ class MeApi {
 
 		return new WhoIAm(member.role(), member.account(), me == null ? null : recordOf(me, now),
 				mailLanguage, SeasonClock.seasonsOpenForAReport(now, me != null && testers.is(me)),
-				me != null && leaving.may(me));
+				me != null && leaving.may(me), mayHe.givenOneByOne(member));
 	}
 
 	/**

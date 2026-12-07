@@ -238,6 +238,9 @@ const STAYS_A_WORD = new Map([
     'server.lockedOpen',
     'a link to the front page in a new tab, whose button the owner named „Otvori u novoj kartici" (ADL 22.10.2026, „portal to kaže i nudi novu karticu"): a way about the portal and not an action on one thing',
   ],
+  /* The way to the sign-in page, in a new tab, under the sentence that says the session ended (PDL 06.12.2026,
+     „Kad sesija istekne usred upisa"): a link to another screen, which keeps its word like `nav.login`. */
+  ['server.signedOutOpen', NOT_AN_ACTION],
   ['shell.home', NOT_AN_ACTION],
   ['signIn.sending', FORM],
   ['signIn.submit', FORM],

@@ -1,6 +1,7 @@
 import { cleanup, configure, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
+import sr from '../../i18n/sr.json'
 import { renderAt } from '../../test/render'
 import { answeringCategory, refused, serverThat, type CategoryAnswered } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
@@ -108,14 +109,14 @@ describe('the choice of category, when the write does not go through', () => {
     }
   }, SLOW)
 
-  it('says the number and not the lock when the portal itself answered 401, which carries no challenge', async () => {
+  it('says the session ended and not the lock when the portal itself answered 401, which carries no challenge (owner, 06.12.2026)', async () => {
     const server = serving(() => new Response(null, { status: 401 }))
 
     try {
       const { box } = await pressed()
 
       expect(await within(box).findByRole('alert')).toHaveTextContent(
-        'Ništa nije sačuvano (greška 401). Pokušaj ponovo za koji minut.',
+        sr.server.signedOut,
       )
       expect(screen.queryByText(SENTENCE)).not.toBeInTheDocument()
       expect(within(box).queryByRole('link', { name: OPEN })).not.toBeInTheDocument()

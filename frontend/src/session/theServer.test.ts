@@ -6,6 +6,7 @@ import { must } from '../test/at'
 import { serverThat, type Asked } from '../test/serverAnswers'
 import { myOwnRecordFromMe } from '../test/theAnswer'
 import {
+  moderatorAtTheKeyboard,
   whatTheServerSaysOfMyData,
   whatTheServerSaysOfMyHavingWords,
   whatTheServerSaysOfMyMailLanguage,
@@ -86,6 +87,8 @@ describe('who the server says I am', () => {
          was said about whether a fee stands. */
       hasARecord: false,
       feeStands: null,
+      /* A superadmin holds everything by his role, so no list of boxes is his (owner, PDL 06.12.2026). */
+      rights: null,
     })
     expect(server.asked.map((one) => one.path)).toEqual(['/api/me'])
   })
@@ -161,6 +164,8 @@ describe('who the server says I am', () => {
         referredCount: null,
         hasARecord: false,
         feeStands: null,
+        /* The answer carries no `rights`: a moderator holds nothing ticked, and nobody else holds a list. */
+        rights: role === 'moderator' ? [] : null,
       })
     }
 
@@ -1018,6 +1023,7 @@ describe('the page of the caller himself', () => {
         referredCount: 0,
         hasARecord: true,
         feeStands: false,
+        rights: null,
       })
     },
   )
@@ -1617,5 +1623,51 @@ describe('the seasons the server says he may send a run of', () => {
     server = serverThat(() => saying(JSON.stringify({ role: 'moderator', account: 9 })))
 
     expect(await whatTheServerSaysOfTheSeasonsOpenForAReport()).toBeNull()
+  })
+})
+
+/**
+ * THE BOXES A MODERATOR IS TOLD ARE HIS (owner, PDL 06.12.2026, „Moderator koji se prijavi radi na ekranu po svojim
+ * pravima"), read so that a word the portal could not read never opens a door.
+ */
+describe('the boxes the server says are his', () => {
+  it('are the list it answered a moderator with, in its order, and the record names his account', async () => {
+    server = serverThat(() =>
+      saying(JSON.stringify({ role: 'moderator', account: 9, rights: ['queue:results', 'entity:events'] })),
+    )
+
+    const who = must(await whoTheServerSaysIAm(), 'an answer the portal believes')
+
+    expect(who.rights).toEqual(['queue:results', 'entity:events'])
+    expect(moderatorAtTheKeyboard(who)).toEqual({
+      told: 'byTheServer',
+      id: 9,
+      rights: ['queue:results', 'entity:events'],
+    })
+  })
+
+  it.each([
+    ['no list at all, which is a server one release behind', undefined],
+    ['a word rather than a list', 'queue:results'],
+    ['a list with something that is not a word in it', ['queue:results', 7]],
+    ['nothing', null],
+  ])('are none at all for a moderator when the answer carries %s', async (_, sent) => {
+    server = serverThat(() => saying(JSON.stringify({ role: 'moderator', account: 9, rights: sent })))
+
+    const who = must(await whoTheServerSaysIAm(), 'an answer the portal believes')
+
+    /* Still signed in, and still a moderator: a list the portal could not read takes his boxes and nothing else. */
+    expect(who.role).toBe('moderator')
+    expect(who.rights).toEqual([])
+    expect(moderatorAtTheKeyboard(who)).toEqual({ told: 'byTheServer', id: 9, rights: [] })
+  })
+
+  it.each(['superadmin', 'competitor'])('belong to nobody who is a %s, even where a list rides beside him', async (role) => {
+    server = serverThat(() => saying(JSON.stringify({ role, account: 9, rights: ['entity:pricing'] })))
+
+    const who = must(await whoTheServerSaysIAm(), 'an answer the portal believes')
+
+    expect(who.rights).toBeNull()
+    expect(moderatorAtTheKeyboard(who)).toBeNull()
   })
 })

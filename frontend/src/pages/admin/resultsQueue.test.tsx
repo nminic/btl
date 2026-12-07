@@ -682,7 +682,8 @@ describe('every answer a decision can get that is not the route taking it', () =
   const THE_NUMBER = (status: number) => `Ništa nije sačuvano (greška ${String(status)}).`
 
   const ANSWERS: [string, () => Response | Promise<Response>, string | RegExp][] = [
-    ['401', () => answeredWith(401), THE_NUMBER(401)],
+    /* Owner, 06.12.2026 (PDL „Kad sesija istekne usred upisa"): a 401 is the session having ended. */
+    ['401', () => answeredWith(401), sr.server.signedOut],
     ['404', () => answeredWith(404), THE_NUMBER(404)],
     ['500', () => answeredWith(500), THE_NUMBER(500)],
     ['403, which is its own answer', () => answeredWith(403), /Zahtev nije prošao/],
