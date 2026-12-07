@@ -148,7 +148,5 @@ export function useTheCategoryAt(
     setChoosing(false)
   }, [address, memberNumber, editRecord])
 
-  /* What was read while it was asked for is not drawn once it is not (a session that ended): the same rule as
-     `useResource`'s `asked`. */
-  return { standing: asked ? standing : null, choosing, refusal, failure, choose }
+  return { standing, choosing, refusal, failure, choose }
 }
