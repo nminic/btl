@@ -10,11 +10,18 @@
  * a member reports a run himself only on 22.11.2027, the league enters one only on 30.09.2026
  * (`A_MEMBER_REPORTS_ON`, `THE_LEAGUE_ENTERS_ON`). So R1 to R4 run on the one day and R5 on the other.
  *
- * <p><b>What the cases do not reach on either day, and it is a boundary written here, not a pass:</b> the table
- * and the top lists. On 30.09.2026 the only season they serve is 2027 and no race of it has been run; on
- * 22.11.2027 every member a case can make holds the season 2028, so a run of 2027 is in no standing
- * (`inItsStanding: false`). R1 asserts exactly that, so a day on which it stops being true fails the case and
- * asks for the half that reads the table.
+ * <p><b>What the cases do not reach, and it is a boundary written here, not a pass:</b> the TABLE of a season, on
+ * both days. On 30.09.2026 the only season it serves is 2027 and no race of it has been run (it names a member
+ * with no race and 0,00 points); on 22.11.2027 every member a case can make holds the season 2028, so a run of
+ * 2027 is in no standing (`inItsStanding: false`). R1 asserts exactly that, so a day on which it stops being true
+ * fails the case and asks for the half that reads the table.
+ *
+ * <p><b>The TOP LISTS are measured on 30.09.2026 and only there</b> (R5). Before 1.1.2027 they open on the
+ * warm-up, which counts every result run before the first season (PDL, „Zagrevanje: istorijski prikaz pre prve
+ * sezone", 12.11.2026), so a result the league just entered is on them, with its number, although the server
+ * says of it `inItsSeason: false, inItsStanding: false`. On 22.11.2027 the warm-up is not shown any more (it
+ * „se ne prikazuje i ne ponavlja" after 1.1.2027) and would not count a run of 2027 either, so the lists read a
+ * season, and a season's list counts what the season's standing counts: R1 asserts the absence there.
  */
 import { expect, test, type Page } from '@playwright/test'
 import {
@@ -184,7 +191,10 @@ if (aMemberReports) {
       await expect(his.page.getByRole('main').getByRole('listitem').filter({ hasText: race.name }), 'the letter of receipt does not carry the number the profile draws').toContainText(`${onTheProfile} `)
       quiet(his, 'he sent his run and read it back')
 
-      /* THE TABLE AND THE TOP LISTS: on the days of the suite his run is in no standing (see the note at the top), and the screens agree. */
+      /* THE TABLE AND THE TOP LISTS, on this day: his run is in no standing (see the note at the top), and the screens agree.
+         For the top lists that holds because the warm-up, the one view that counts a run before the first season
+         and a run in no standing, is not shown after 1.1.2027 and never counts a run of 2027; on the other day of
+         the suite it is on them, and R5 reads it there. */
       const served: unknown = (await member.person.send('GET', `/api/competitors/${member.memberNumber}/results`)).json()
       const first: unknown = Array.isArray(served) ? served[0] : undefined
       const inItsStanding = typeof first === 'object' && first !== null && 'inItsStanding' in first ? first.inItsStanding : undefined
@@ -453,6 +463,17 @@ if (theLeagueEnters) {
     /* TWO MEMBERS THE TYPED WORDS BOTH MATCH, the other one made first, so the first one offered is not his. */
     const other = await aPaidMember(state, 'UnosA')
     const member = await aPaidMember(state, 'UnosB')
+
+    /* AND A RUN OF THE OTHER ONE, on a race of an event of its own and longer than the one entered for him (15 km
+       against 21,1), so the board of kilometres the case reads at the end holds a second member whose number is
+       not his: a board that drew the first row's figure, or the first row's name, on every row would still pass on
+       a board that holds one of them. */
+    const farther = await anEvent(state, `E2e Rpet drugi ${mark}`, dayFrom(day, -5), [
+      { name: `Rpet petnaest ${mark}`, date: dayFrom(day, -5), kind: 'length', distanceKm: 15, ascentM: 0, descentM: 0 },
+    ])
+
+    await aCountedResult(state, other, farther.races[0]?.id ?? -1, 15, 4800)
+
     const moderator = await aVisitor(browser, state, 'moderator')
     const visitor = await aVisitor(browser, state)
 
@@ -494,6 +515,21 @@ if (theLeagueEnters) {
       expect(await theCellUnder(results, theRowWith(results, member.name), words('profile.columns.points')), 'the page of the event says another number').toBe(onTheProfile)
       await expect(theRowWith(results, other.name), 'the run was entered for the other member').toHaveCount(0)
       quiet(visitor, 'a visitor read the profile and the event')
+
+      /* THE TOP LISTS: before 1.1.2027 they open on the warm-up, and his run, which is in no season, is on it with the
+         length the league entered for him. The figure is read under his name and the other member's under his, and
+         they are the two lengths the case made: 21,10 and 15,00. */
+      await open(visitor, `${state.portal}/sr/top-liste`)
+      await expect(
+        visitor.page.getByRole('combobox', { name: words('rankings.season'), exact: true }).locator('option:checked'),
+        'the top lists do not open on the warm-up before the first season',
+      ).toHaveText(words('rankings.warmUp'))
+
+      const kilometers = visitor.page.getByRole('table', { name: words('topBoards.kilometers'), exact: true })
+
+      expect(await theCellUnder(kilometers, theRowWith(kilometers, member.name), words('topBoards.columns.distance')), 'the top list of kilometres does not hold the length the league entered for him').toBe('21,10')
+      expect(await theCellUnder(kilometers, theRowWith(kilometers, other.name), words('topBoards.columns.distance')), 'the top list of kilometres does not hold the length of the other member').toBe('15,00')
+      quiet(visitor, 'a visitor read the top lists')
     })
   })
 }

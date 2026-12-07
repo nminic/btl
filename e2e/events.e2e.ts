@@ -296,7 +296,9 @@ test('E4: „Idem" puts a race on his profile, a second press takes it off, and 
     await goesTo(his, other.name, false)
     quiet(his, 'he said he was going')
 
-    for (const [who, visit] of [['he himself', his], ['another member', reader]] as const) {
+    /* THE ADMINISTRATION IS SHOWN IT TOO, before the result is sent: without this the half below that says the race is gone
+       for the superadmin and for the moderator would hold for a list the administration is never given. */
+    for (const [who, visit] of [['he himself', his], ['another member', reader], ['the superadmin', admin], ['the moderator who may read the queue of results', moderator]] as const) {
       const planned = await thePlannedOn(visit, member)
 
       await expect(theRowWith(planned, race.name), `${who} is not shown the race he is going to`).toHaveCount(1)
