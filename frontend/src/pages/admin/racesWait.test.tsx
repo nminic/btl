@@ -359,6 +359,9 @@ describe('an event whose races wait', () => {
 
     expect(link).toHaveAttribute('href', '/sr')
     expect(link).toHaveAttribute('target', '_blank')
+    /* The lock is not the session ending: the way to sign in is drawn only for a 401 without the challenge
+       (owner, 06.12.2026), and the source of that is held from this side as well as from the other. */
+    expect(screen.queryByRole('link', { name: sr.server.signedOutOpen })).toBeNull()
   }, SLOW)
 
   it('says the session ended beside each race a 401 answered, and offers the way to sign in once under the list (owner, 06.12.2026)', async () => {
@@ -444,6 +447,9 @@ describe('an event whose races wait', () => {
     await screen.findByText(sr.admin.eventSavedRacesRefused)
 
     expect(notSaved()).toEqual(expected)
+    /* A 500 and a refusal by name are not the session ending, so the way to sign in is not offered (owner,
+       06.12.2026): „some answer was a number" and „some answer was a 401" are two questions. */
+    expect(screen.queryByRole('link', { name: sr.server.signedOutOpen })).toBeNull()
 
     /* Pressed again over the same refusals: still only races, still waiting, still named. */
     const before = watching.asked.length
