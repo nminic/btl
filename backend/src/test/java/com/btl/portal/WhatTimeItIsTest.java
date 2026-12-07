@@ -131,7 +131,12 @@ class WhatTimeItIsTest {
 
 		for (String unreadable : List.of("https:///balkanskatrkackaliga.net", "https:///qa.balkanskatrkackaliga.net",
 				"https://balkanskatrkackaliga.net\\", "https://qa.balkanskatrkackaliga.net\\",
-				"https://balkanskatrkackaliga.net%2e", "https://", "https://:8443", "https://bal kanska.net")) {
+				"https://balkanskatrkackaliga.net%2e", "https://", "https://:8443", "https://bal kanska.net",
+				/* A SCHEME AND ONE SLASH (review of PR 883, SREDNJI 1): a browser reads these as the league's host, and
+				   java.net.URI as a host called https, so the old check let both through with a pinned clock. */
+				"https:/qa.balkanskatrkackaliga.net", "http:/balkanskatrkackaliga.net", "HTTPS:/balkanskatrkackaliga.net",
+				/* STRICTER THAN A BROWSER, on purpose and written (review of PR 883, NIZAK 5): no host for java.net.URI. */
+				"https://btl_e2e.test", "http://btl_frontend", "https://portal.123")) {
 			assertThat(WhatTimeItIs.hostOf(unreadable)).as("%s", unreadable).isNull();
 			assertThatThrownBy(() -> WhatTimeItIs.startingAt("2051-06-15T10:00:00+02:00", unreadable, machine))
 					.as("%s has no host a parser reads, and a pinned clock started on it", unreadable)
@@ -147,7 +152,7 @@ class WhatTimeItIsTest {
 		AMachine machine = new AMachine();
 
 		for (String clean : List.of(ELSEWHERE, "https://alkanskatrkackaliga.net", "https://qa.alkanskatrkackaliga.net",
-				"https://localhost:8443/x?y#z", "btl-e2e.test")) {
+				"https://localhost:8443/x?y#z", "btl-e2e.test", "localhost:8443", "https://btl-e2e.test")) {
 			assertThat(WhatTimeItIs.hostOf(clean)).as("%s", clean).isNotNull();
 			assertThat(WhatTimeItIs.startingAt("2051-06-15T10:00:00+02:00", clean, machine)).as("%s", clean).isNotSameAs(machine);
 		}

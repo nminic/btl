@@ -17,6 +17,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -246,14 +247,16 @@ class ThePinnedClockNeverStartsOnTheLeaguesAddressTest {
 		Object declared = backend.get("environment");
 
 		if (declared instanceof Map<?, ?> map) {
-			map.forEach((key, value) -> environment.put(String.valueOf(key), value == null ? "" : String.valueOf(value)));
+			map.forEach((key, value) -> environment.put(String.valueOf(key),
+					value == null ? whenCarriedFromTheHost(String.valueOf(key)) : String.valueOf(value)));
 		}
 		else if (declared instanceof List<?> list) {
 			for (Object one : list) {
 				String line = String.valueOf(one);
 				int equals = line.indexOf('=');
 
-				environment.put(equals < 0 ? line : line.substring(0, equals), equals < 0 ? "" : line.substring(equals + 1));
+				environment.put(equals < 0 ? line : line.substring(0, equals),
+						equals < 0 ? whenCarriedFromTheHost(line) : line.substring(equals + 1));
 			}
 		}
 
@@ -288,6 +291,19 @@ class ThePinnedClockNeverStartsOnTheLeaguesAddressTest {
 				.getProperty("btl.portal.address");
 	}
 
+	/**
+	 * What a key Compose is given with no value stands for. Compose takes such a key from the environment of the
+	 * host the stack is started on, which is not known here (review of PR 883, NIZAK 2): read as the empty text it
+	 * was an address nobody could read, which the check of an unreadable host refuses, so the stack passed for the
+	 * wrong reason while the address it really gets stayed unknown. For the two spellings of the address it is a
+	 * marker that carries the dollar sign the caller already refuses; for every other key it stays empty.
+	 */
+	private static String whenCarriedFromTheHost(String key) {
+		return key.equals("BTL_PORTAL_ADDRESS") || key.equals("btl.portal.address")
+				? "$(carried from the environment of the host: " + key + ")"
+				: "";
+	}
+
 	private static List<String> wordsOf(Object given) {
 		List<String> words = new ArrayList<>();
 
@@ -319,6 +335,16 @@ class ThePinnedClockNeverStartsOnTheLeaguesAddressTest {
 				.isEqualTo(ELSEWHERE);
 		assertThat(theAddressSpringResolves(Map.of("environment", Map.of("BTL_PORTAL_ADDRESS", QA,
 				"btl.portal.address", ELSEWHERE)), shipped)).as("a key spelled as the property").isEqualTo(ELSEWHERE);
+		/* A KEY WITH NO VALUE is carried from the host's environment, which is not known: the answer is marked so the caller refuses
+		   it for that reason, in the map form and in the list form, and a bare key of anything else changes nothing. */
+		assertThat(theAddressSpringResolves(Map.of("environment", Collections.singletonMap("BTL_PORTAL_ADDRESS", null)), shipped))
+				.as("a bare key in the map form").contains("$");
+		assertThat(theAddressSpringResolves(Map.of("environment", List.of("BTL_PORTAL_ADDRESS")), shipped))
+				.as("a bare key in the list form").contains("$");
+		assertThat(theAddressSpringResolves(Map.of("environment", Collections.singletonMap("btl.portal.address", null)), shipped))
+				.as("a bare key spelled as the property").contains("$");
+		assertThat(theAddressSpringResolves(Map.of("environment", Collections.singletonMap("SPRING_PROFILES_ACTIVE", null)), shipped))
+				.as("a bare key that is not the address").isEqualTo(PRODUCTION);
 		assertThat(theAddressSpringResolves(Map.of("command", List.of("java", "-jar", "app.jar",
 				"--btl.portal.address=" + ELSEWHERE), "environment", Map.of("JAVA_TOOL_OPTIONS",
 				"-Dbtl.portal.address=" + QA)), shipped)).as("an argument above a system property").isEqualTo(ELSEWHERE);

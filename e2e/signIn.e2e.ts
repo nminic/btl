@@ -75,7 +75,12 @@ for (const role of THE_ROLES_THAT_SIGN_IN) {
       const asked = await askTheServerAsThePage(visit.page, '/api/me')
 
       expect(asked.status, 'the cookie the browser holds is not a session').toBe(200)
-      expect(asked.text, 'the browser\'s cookie is another person\'s').toContain(`"account":${(await theServerSaysOf(state, role)).account}`)
+      /* THE NUMBER OF THE ACCOUNT IS READ OFF THE ANSWER AND COMPARED AS A NUMBER: found as the text `"account":1` it would also
+         be found in `"account":10` to `"account":19` (PR 885, review). */
+      const body: unknown = JSON.parse(asked.text)
+      const account: unknown = typeof body === 'object' && body !== null && 'account' in body ? body.account : undefined
+
+      expect(account, 'the browser\'s cookie is another person\'s').toBe((await theServerSaysOf(state, role)).account)
 
       await signsOutThroughTheMenu(visit.page)
 

@@ -11,7 +11,10 @@
  * reporter. Nothing here starts a browser: a run that holds no case never opens one.
  */
 import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import AShardThatRanSomething from '../../geometry/support/aShardThatRanSomething'
 
@@ -46,15 +49,31 @@ describe('a run of the geometry that holds no case', () => {
 
   it('makes Playwright end with a code other than 0 for a part of a sharded run that holds nothing', () => {
     const cli = createRequire(import.meta.url).resolve('@playwright/test/cli')
-    const ran = spawnSync(process.execPath, [cli, 'test', '--grep', 'zzzNoCaseHasThisNamezzz', '--shard=1/2'], {
-      cwd: process.cwd(),
-      encoding: 'utf-8',
-      timeout: SLOW,
-    })
+    /* A FOLDER OF ITS OWN FOR WHAT THE RUN WRITES, because Playwright empties its output folder when it starts and the
+       folder of the geometry is `test-results`: this case emptied the artifacts of a geometry run made on the same
+       machine (review of PR 883, NIZAK 4). The sentinel stands in the geometry's folder to say that it is not touched. */
+    const geometrys = join(process.cwd(), 'test-results')
+    const sentinel = join(geometrys, 'aShardThatRanSomething.sentinel')
+    const output = mkdtempSync(join(tmpdir(), 'btl-shard-output-'))
 
-    /* Not a run that never started: a run that started and found its cases says how many it listed. */
-    expect(ran.error).toBeUndefined()
-    expect(`${ran.stdout}${ran.stderr}`).toContain('NOT MEASURED')
-    expect(ran.status).not.toBe(0)
+    mkdirSync(geometrys, { recursive: true })
+    writeFileSync(sentinel, 'an artifact of a geometry run')
+
+    try {
+      const ran = spawnSync(
+        process.execPath,
+        [cli, 'test', '--grep', 'zzzNoCaseHasThisNamezzz', '--shard=1/2', `--output=${output}`],
+        { cwd: process.cwd(), encoding: 'utf-8', timeout: SLOW },
+      )
+
+      /* Not a run that never started: a run that started and found its cases says how many it listed. */
+      expect(ran.error).toBeUndefined()
+      expect(`${ran.stdout}${ran.stderr}`).toContain('NOT MEASURED')
+      expect(ran.status).not.toBe(0)
+      expect(existsSync(sentinel), 'the run emptied the folder the geometry writes its artifacts to').toBe(true)
+    } finally {
+      rmSync(sentinel, { force: true })
+      rmSync(output, { recursive: true, force: true })
+    }
   }, SLOW)
 })
