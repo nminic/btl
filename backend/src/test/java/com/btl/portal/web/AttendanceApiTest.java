@@ -79,6 +79,9 @@ class AttendanceApiTest {
 
 	private static final String SUPERADMIN = "superadmin@primer.rs";
 
+	/** {@link #ACTIVE_TWO} signed in as herself: a reader who IS rows of the answer. */
+	private static final String ACTIVE_TWO_HERSELF = "sofija@primer.rs";
+
 	/** Named superadmin by the settings above, and a competitor by his row. */
 	static final String NAMED_BY_AN_ADDRESS = "b212-imenovani@primer.rs";
 
@@ -269,6 +272,58 @@ class AttendanceApiTest {
 		account(NAMED_BY_AN_ADDRESS, "competitor");
 		db.sql("update account set email_confirmed_at = ? where email = ?")
 				.params(Timestamp.from(Instant.now()), NAMED_BY_AN_ADDRESS).update();
+
+		account(ACTIVE_TWO_HERSELF, "competitor");
+		belongsTo(ACTIVE_TWO_HERSELF, ACTIVE_TWO);
+
+		/* THE RESULTS THE PLANNED RACES ARE MEASURED AGAINST (owner, 07.12.2026, PDL P6, „Planirana
+		   trka nestaje sa liste planiranih"). Every axis has both of its states among the rows that
+		   survive, and no record is the only one of its kind:
+		   - counted on TODAY's race by Sofija, while Nikola on the same race has none;
+		   - counted on a race still ahead by Nikola, who is NOT going to it, while Sofija is;
+		   - waiting on the full marathon of the event of two races, while the half of the same
+		     event, which Sofija is going to as well, has none;
+		   - waiting on today's second morning by Vuk, so a member reading her own sees one waiting
+		     run that is not hers;
+		   - sent back on Vuk's race still ahead, which is not a result. */
+		counted(DANASNJI, ACTIVE_TWO);
+		counted(BUDUCI_JEDAN, ACTIVE_ONE);
+		sent(TWO_RACES_FULL, ACTIVE_TWO, "waiting");
+		sent(TWO_MORNINGS_SECOND, ACTIVE_THREE, "waiting");
+		sent(BUDUCI_DVA, ACTIVE_THREE, "rejected");
+	}
+
+	private static final String DANASNJI = "danasnji-dogadjaj";
+
+	private static final String BUDUCI_JEDAN = "buduci-dogadjaj-jedan";
+
+	private static final String BUDUCI_DVA = "buduci-dogadjaj-dva";
+
+	/** A counted result of this member on this race, written the way an approval writes it. */
+	private void counted(String race, String memberNumber) {
+		db.sql("insert into result (competitor_id, race_id, race_date, distance_km, ascent_m,"
+						+ " descent_m, seconds, points) select c.id, ra.id, ra.date, 10, 0, 0, 3600, 100"
+						+ " from competitor c, race ra where c.member_number = ? and ra.name = ?")
+				.params(memberNumber, race).update();
+	}
+
+	/** A run this member sent in for this race, and its row in the results tab in this state. */
+	private void sent(String race, String memberNumber, String state) {
+		long run = db.sql("insert into result_submission (competitor_id, race_id, race_date,"
+						+ " distance_km, ascent_m, descent_m, seconds, link, comment)"
+						+ " select c.id, ra.id, ra.date, 10, 0, 0, 3600, 'https://primer.rs/rezultati', ''"
+						+ " from competitor c, race ra where c.member_number = ? and ra.name = ?"
+						+ " returning id")
+				.params(memberNumber, race).query(Long.class).single();
+		boolean waiting = state.equals("waiting");
+
+		db.sql("insert into verification (queue, competitor_id, subject, body, state, decided_at,"
+						+ " decided_by_name, reason, result_submission_id)"
+						+ " select 'results', competitor_id, 'Rezultat', '', ?, ?, ?, ?, id"
+						+ " from result_submission where id = ?")
+				.params(state, waiting ? null : Timestamp.from(NOW), waiting ? null : "Probni Probic",
+						waiting ? null : "Nije ta trka", run)
+				.update();
 	}
 
 	private void account(String email, String role) {
@@ -805,6 +860,87 @@ class AttendanceApiTest {
 
 		assertThat(rows().stream().filter((row) -> row.raceId() == half || row.raceId() == full))
 				.containsExactlyInAnyOrder(new Row(half, ACTIVE_TWO), new Row(full, ACTIVE_TWO));
+	}
+
+	/** Each row this reader is served, with whether a result of that member on that race is in. */
+	private Map<String, Boolean> enteredFor(String email) throws Exception {
+		String whole = http.perform(get("/api/attendance")
+						.cookie(new Cookie(SessionCookie.NAME, sessions.get(email).secret())))
+				.andReturn().getResponse().getContentAsString();
+		Map<Long, String> names = new LinkedHashMap<>();
+		db.sql("select id, name from race").query((row, one) -> names.put(row.getLong(1), row.getString(2)))
+				.list();
+		Map<String, Boolean> out = new LinkedHashMap<>();
+		for (JsonNode one : new ObjectMapper().readTree(whole)) {
+			assertThat(one.path("resultEntered").isBoolean())
+					.as("a row is served without a yes or a no about its result: " + one)
+					.isTrue();
+			out.put(names.get(one.path("raceId").asLong()) + " " + one.path("memberNumber").asString(),
+					one.path("resultEntered").asBoolean());
+		}
+		return out;
+	}
+
+	/**
+	 * A RESULT ENTERED ON A PLANNED RACE, AS ANOTHER MEMBER MAY KNOW IT (owner, 07.12.2026, PDL P6,
+	 * „Planirana trka nestaje sa liste planiranih": „Kad prodje datum planirane trke ILI kad se clanu
+	 * unese rezultat sa planirane trke, ona treba da nestane iz liste planiranih trka na njegovom
+	 * profilu", and the one entered counts while it still waits).
+	 *
+	 * <p>To ANOTHER active member only the counted one is said, because a run still waiting is not
+	 * public (PDL, „Javno se ne prikazuje pre verifikacije"); the rows themselves are the same, so the
+	 * page of an event and the calendar draw what they did. By the race and by the member: Nikola's
+	 * counted run on a race Sofija is going to says nothing about her, and her waiting run on the full
+	 * marathon says nothing about the half of the same event.
+	 */
+	@Test
+	void anotherMemberIsToldOnlyOfACountedResult() throws Exception {
+		assertThat(enteredFor(A_MEMBER)).containsExactlyInAnyOrderEntriesOf(Map.of(
+				DANASNJI + " " + ACTIVE_ONE, false,
+				DANASNJI + " " + ACTIVE_TWO, true,
+				BUDUCI_JEDAN + " " + ACTIVE_TWO, false,
+				BUDUCI_DVA + " " + ACTIVE_THREE, false,
+				TWO_MORNINGS_SECOND + " " + ACTIVE_THREE, false,
+				TWO_RACES_FULL + " " + ACTIVE_TWO, false,
+				TWO_RACES_HALF + " " + ACTIVE_TWO, false));
+	}
+
+	/**
+	 * THE MEMBER HERSELF IS TOLD OF HER OWN RUN THAT WAITS, and of nobody else's: she sees hers in
+	 * „Moji rezultati" (PDL, „član svoj rezultat na čekanju vidi u „Moji rezultati”"), and Vuk's waiting
+	 * run on a race of today is no more hers to know than it is any other member's.
+	 */
+	@Test
+	void theMemberHerselfIsToldOfHerOwnWaitingRunAndOfNobodyElses() throws Exception {
+		assertThat(enteredFor(ACTIVE_TWO_HERSELF)).containsExactlyInAnyOrderEntriesOf(Map.of(
+				DANASNJI + " " + ACTIVE_ONE, false,
+				DANASNJI + " " + ACTIVE_TWO, true,
+				BUDUCI_JEDAN + " " + ACTIVE_TWO, false,
+				BUDUCI_DVA + " " + ACTIVE_THREE, false,
+				TWO_MORNINGS_SECOND + " " + ACTIVE_THREE, false,
+				TWO_RACES_FULL + " " + ACTIVE_TWO, true,
+				TWO_RACES_HALF + " " + ACTIVE_TWO, false));
+	}
+
+	/**
+	 * THE ADMINISTRATION IS TOLD OF EVERY RUN THAT WAITS, a moderator with no queue ticked included,
+	 * who reads the waiting run nowhere else: the moderator sees it „u redu za proveru" (PDL), and the
+	 * decision of 07.12.2026 is about the member's profile whoever reads it. A run sent back is not a
+	 * result, for the administration either.
+	 */
+	@Test
+	void theAdministrationIsToldOfEveryWaitingRunAndOfNoRefusedOne() throws Exception {
+		Map<String, Boolean> expected = Map.of(
+				DANASNJI + " " + ACTIVE_ONE, false,
+				DANASNJI + " " + ACTIVE_TWO, true,
+				BUDUCI_JEDAN + " " + ACTIVE_TWO, false,
+				BUDUCI_DVA + " " + ACTIVE_THREE, false,
+				TWO_MORNINGS_SECOND + " " + ACTIVE_THREE, true,
+				TWO_RACES_FULL + " " + ACTIVE_TWO, true,
+				TWO_RACES_HALF + " " + ACTIVE_TWO, false);
+
+		assertThat(enteredFor(MODERATOR)).containsExactlyInAnyOrderEntriesOf(expected);
+		assertThat(enteredFor(SUPERADMIN)).containsExactlyInAnyOrderEntriesOf(expected);
 	}
 
 	/**

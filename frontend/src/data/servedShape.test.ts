@@ -291,7 +291,7 @@ const anUnscoredResultOfNobody = { ...anUnscoredResult, id: 278, memberNumber: n
 
 /* ---- off the record the server declares --------------------------------- */
 
-const anAttendance = { raceId: 273, memberNumber: '000001' }
+const anAttendance = { raceId: 273, memberNumber: '000001', resultEntered: false }
 
 const aComment = {
   id: 1,

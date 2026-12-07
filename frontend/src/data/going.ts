@@ -49,6 +49,12 @@ export function membersGoingByEvent(
  * (`AttendanceApi.STILL_AHEAD`); the screen asks the day again by the clock it draws with, so a page left
  * open across midnight does not keep yesterday's race until the next read. A race run today is still
  * ahead (owner, 07.11.2026). Two races of one day keep the order the races are listed in.
+ *
+ * And gone as well once a result of his on THAT race is in (owner, 07.12.2026, PDL P6, „Planirana trka nestaje
+ * sa liste planiranih": „Kad prodje datum planirane trke ILI kad se clanu unese rezultat sa planirane trke, ona
+ * treba da nestane iz liste planiranih trka na njegovom profilu", and the one entered counts while it still
+ * waits). Whether one is in is the server's to say for this reader (`Attending.resultEntered`), since a run that
+ * waits is not public; a result on another race of the same event leaves this one planned.
  */
 export function plannedBy(
   attendance: readonly Attending[],
@@ -57,7 +63,9 @@ export function plannedBy(
   today: string,
 ): Race[] {
   const his = new Set(
-    attendance.filter((one) => one.memberNumber === memberNumber).map((one) => one.raceId),
+    attendance
+      .filter((one) => one.memberNumber === memberNumber && !one.resultEntered)
+      .map((one) => one.raceId),
   )
 
   return races

@@ -43,12 +43,13 @@ import java.util.List;
  * {@code RightsAtTheDoorTest.ANSWERS_WITHOUT_A_RIGHT} rather than asking for a tick nobody was
  * ever going to be given.
  *
- * <p><b>The answer is the same list to everybody who may read it, the administration
- * included.</b> Who may read is the one thing that differs by reader; what they read does not,
+ * <p><b>The answer is the same list of rows to everybody who may read it, the administration
+ * included.</b> Who may read is one thing that differs by reader; which rows they read does not,
  * so the paragraph below about a lapsed membership holds for a moderator too. That is this
  * class's reasoning and not a recorded decision: nothing the owner said gives the
  * administration a wider list, and a second shape of the same answer would be a second thing
- * to keep right.
+ * to keep right. <b>One field of a row does differ by reader, {@code resultEntered}, and only
+ * in one direction</b>; the paragraph under {@link Attendance} says why.
  *
  * <p><b>A RACE AND NOT AN EVENT, SINCE 28.11.2026 (V119).</b> The owner: „Želim da se takmicari
  * prijavljuju ubuduće na nivou trke, a ne događaja" (PDL P6, „Najava dolaska ide na nivo TRKE"). So
@@ -177,7 +178,34 @@ class AttendanceApi {
 		this.readers = readers;
 	}
 
-	record Attendance(long raceId, String memberNumber) {
+	/**
+	 * One member going to one race.
+	 *
+	 * <p><b>{@code resultEntered}: a result of HIS on THIS race is in, as far as the reader may
+	 * know.</b> The owner, 07.12.2026 (PDL P6, „Planirana trka nestaje sa liste planiranih"): „Kad
+	 * prodje datum planirane trke ILI kad se clanu unese rezultat sa planirane trke, ona treba da
+	 * nestane iz liste planiranih trka na njegovom profilu", and on which result counts he chose,
+	 * between offered outcomes, the one entered and still waiting as well as the approved one. The
+	 * row is NOT left out for it: the race on the page of an event and the number on the calendar
+	 * read this same list, and the decision is about the list on the profile, so the profile filters
+	 * on this field and nothing else reads it ({@code data/going.ts}, {@code plannedBy}).
+	 *
+	 * <p><b>Why it is asked here and not on the screen.</b> A counted result is public
+	 * ({@code /api/competitors/{memberNumber}/results}), but one still waiting is not: PDL,
+	 * „Javno se ne prikazuje pre verifikacije: član svoj rezultat na čekanju vidi u „Moji
+	 * rezultati” sa oznakom „Čeka proveru”, a moderator u redu za proveru". A moderator without a
+	 * right to the queue reads nothing the waiting run is in, so the screen of the administration
+	 * could not know it, and only the server can answer it for every reader the same way.
+	 *
+	 * <p><b>So the waiting half is answered only to the two readers who already see the run</b>: the
+	 * member himself and the administration. To another active member it is left out, and the
+	 * planned race stays on the profile until the result is counted or the day passes. That is
+	 * this class's reasoning and not a recorded decision: whether another member may learn, from a
+	 * race leaving the list, that a result has been sent in is a question put to the owner on
+	 * 07.12.2026, and until he answers, the answer here tells nobody what the record says he may
+	 * not yet see. A run sent back ({@code rejected}) is not a result and does not count.
+	 */
+	record Attendance(long raceId, String memberNumber, boolean resultEntered) {
 	}
 
 	/**
@@ -207,7 +235,25 @@ class AttendanceApi {
 			return null;
 		}
 
-		return db.sql("select a.race_id, c.member_number"
+		/* WHO MAY KNOW OF A RUN STILL WAITING (see `Attendance`): the administration of every
+		   member's, and a member of his own. `himself` is null for a reader who races for
+		   nobody, and then only the administration's half can be true. */
+		boolean administration = readers.isTheAdministration(asking);
+		Long himself = readers.activeMember(asking, now).orElse(null);
+
+		return db.sql("select a.race_id, c.member_number,"
+						/* A COUNTED RESULT OF HIS ON THIS RACE, which every reader may know. By the
+						   race and by the member, never by the event: a run of the other race of one
+						   event leaves this one planned. */
+						+ " exists (select 1 from result res"
+						+ "   where res.race_id = a.race_id and res.competitor_id = c.id)"
+						/* OR ONE STILL WAITING, to the two readers who already see it. */
+						+ " or ((:administration or coalesce(c.id = cast(:himself as bigint), false))"
+						+ "   and exists (select 1 from result_submission rs"
+						+ "     join verification v on v.result_submission_id = rs.id"
+						+ "     where rs.race_id = a.race_id and rs.competitor_id = c.id"
+						+ "     and v.state = 'waiting'))"
+						+ " as result_entered"
 						+ " from attending a"
 						/* INNER, safely: both of attending's foreign keys are `on delete
 						   cascade`, so a row here always names a race and a competitor
@@ -224,8 +270,10 @@ class AttendanceApi {
 						   renewed. */
 						+ " and " + AMemberIsActive.of("c.id", now)
 						+ " order by a.race_id, c.member_number")
+				.param("administration", administration)
+				.param("himself", himself)
 				.param("today", now.withZoneSameInstant(SeasonClock.ZONE).toLocalDate())
-				.query((row, one) -> new Attendance(row.getLong(1), row.getString(2)))
+				.query((row, one) -> new Attendance(row.getLong(1), row.getString(2), row.getBoolean(3)))
 				.list();
 	}
 }

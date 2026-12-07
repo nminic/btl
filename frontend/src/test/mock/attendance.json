@@ -1,118 +1,147 @@
 [
   {
     "raceId": 126,
-    "memberNumber": "000001"
+    "memberNumber": "000001",
+    "resultEntered": false
   },
   {
     "raceId": 125,
-    "memberNumber": "000001"
+    "memberNumber": "000001",
+    "resultEntered": false
   },
   {
     "raceId": 957,
-    "memberNumber": "000001"
+    "memberNumber": "000001",
+    "resultEntered": false
   },
   {
     "raceId": 957,
-    "memberNumber": "000002"
+    "memberNumber": "000002",
+    "resultEntered": false
   },
   {
     "raceId": 51,
-    "memberNumber": "000001"
+    "memberNumber": "000001",
+    "resultEntered": false
   },
   {
     "raceId": 51,
-    "memberNumber": "000002"
+    "memberNumber": "000002",
+    "resultEntered": false
   },
   {
     "raceId": 51,
-    "memberNumber": "000003"
+    "memberNumber": "000003",
+    "resultEntered": false
   },
   {
     "raceId": 1292,
-    "memberNumber": "000001"
+    "memberNumber": "000001",
+    "resultEntered": false
   },
   {
     "raceId": 1292,
-    "memberNumber": "000002"
+    "memberNumber": "000002",
+    "resultEntered": false
   },
   {
     "raceId": 1292,
-    "memberNumber": "000003"
+    "memberNumber": "000003",
+    "resultEntered": false
   },
   {
     "raceId": 1292,
-    "memberNumber": "000004"
+    "memberNumber": "000004",
+    "resultEntered": false
   },
   {
     "raceId": 1292,
-    "memberNumber": "000005"
+    "memberNumber": "000005",
+    "resultEntered": false
   },
   {
     "raceId": 95,
-    "memberNumber": "000001"
+    "memberNumber": "000001",
+    "resultEntered": false
   },
   {
     "raceId": 997,
-    "memberNumber": "000001"
+    "memberNumber": "000001",
+    "resultEntered": false
   },
   {
     "raceId": 997,
-    "memberNumber": "000002"
+    "memberNumber": "000002",
+    "resultEntered": false
   },
   {
     "raceId": 1529,
-    "memberNumber": "000001"
+    "memberNumber": "000001",
+    "resultEntered": false
   },
   {
     "raceId": 1529,
-    "memberNumber": "000002"
+    "memberNumber": "000002",
+    "resultEntered": false
   },
   {
     "raceId": 1529,
-    "memberNumber": "000003"
+    "memberNumber": "000003",
+    "resultEntered": false
   },
   {
     "raceId": 941,
-    "memberNumber": "000001"
+    "memberNumber": "000001",
+    "resultEntered": false
   },
   {
     "raceId": 941,
-    "memberNumber": "000002"
+    "memberNumber": "000002",
+    "resultEntered": false
   },
   {
     "raceId": 941,
-    "memberNumber": "000003"
+    "memberNumber": "000003",
+    "resultEntered": false
   },
   {
     "raceId": 941,
-    "memberNumber": "000004"
+    "memberNumber": "000004",
+    "resultEntered": false
   },
   {
     "raceId": 160,
-    "memberNumber": "000001"
+    "memberNumber": "000001",
+    "resultEntered": false
   },
   {
     "raceId": 160,
-    "memberNumber": "000002"
+    "memberNumber": "000002",
+    "resultEntered": false
   },
   {
     "raceId": 160,
-    "memberNumber": "000003"
+    "memberNumber": "000003",
+    "resultEntered": false
   },
   {
     "raceId": 160,
-    "memberNumber": "000004"
+    "memberNumber": "000004",
+    "resultEntered": false
   },
   {
     "raceId": 160,
-    "memberNumber": "000005"
+    "memberNumber": "000005",
+    "resultEntered": false
   },
   {
     "raceId": 125,
-    "memberNumber": "000032"
+    "memberNumber": "000032",
+    "resultEntered": false
   },
   {
     "raceId": 126,
-    "memberNumber": "999999"
+    "memberNumber": "999999",
+    "resultEntered": false
   }
 ]

@@ -1,7 +1,8 @@
 {
   "attendance.json": [
     "memberNumber",
-    "raceId"
+    "raceId",
+    "resultEntered"
   ],
   "comments.json": [
     "body",
