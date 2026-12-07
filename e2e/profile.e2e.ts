@@ -145,8 +145,13 @@ async function approves(moderator: Visit, card: ReturnType<typeof hisCard>) {
   return decided
 }
 
-/** Whether a request of the picture panel carried a file, which a circle moved over the waiting picture does not. */
-const carriesAFile = (request: Request) => (request.postDataBuffer() ?? Buffer.alloc(0)).includes(Buffer.from('name="picture"'))
+/**
+ * How many bytes a request of the picture panel sent, as the browser counted them: a circle moved over the waiting
+ * picture is three numbers, and a picture is its bytes. Asked of the sizes and not of `postDataBuffer`, which Playwright
+ * hands back empty for a body that carries a file, so a check of the body for the part's name passed whatever was sent
+ * (measured: the mutation that sends the picture again with the moved circle went through that check).
+ */
+const theBytesSent = async (request: Request) => (await request.sizes()).requestBodySize
 
 test('D1: a member changes every field of his data on „Moji podaci", they stand at once, the public side shows the name and the town and never the telephone or the address', async ({ browser }) => {
   test.setTimeout(240_000)
@@ -405,7 +410,7 @@ test('D2: a picture waits, three readers see three things, a second send and a m
     const moved = await sendsThePicture(his.page)
 
     expect(moved.status(), `what the moved circle was answered: ${await moved.text()}`).toBeLessThan(300)
-    expect(carriesAFile(moved.request()), 'the moved circle sent the picture again').toBe(false)
+    expect(await theBytesSent(moved.request()), 'the moved circle sent the picture again').toBeLessThan(second.length)
 
     const [circled] = await theProfileRowsOf(moderator.person, member.memberNumber, 'photo')
 
