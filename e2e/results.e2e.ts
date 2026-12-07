@@ -65,7 +65,7 @@ import {
   theWayToEnter,
   withVisits,
 } from './support/visits.ts'
-import { words } from './support/words.ts'
+import { noticeWords, words } from './support/words.ts'
 
 const day = theDay()
 const aMemberReports = A_MEMBER_REPORTS_ON[day]
@@ -247,8 +247,13 @@ if (aMemberReports) {
 
       expect(await theCellUnder(counted, theRowWith(counted, race.name), words('profile.columns.points')), '„Moji rezultati" says another number').toBe(onTheProfile)
 
+      /* The letter of receipt by its subject as well as by the race: on the third day a run that counts in the
+         season also closes the category of beginners for the next one, and that letter names the race too. */
       await open(his, `${state.portal}/sr/poruke`)
-      await expect(his.page.getByRole('main').getByRole('listitem').filter({ hasText: race.name }), 'the letter of receipt does not carry the number the profile draws').toContainText(`${onTheProfile} `)
+      await expect(
+        his.page.getByRole('main').getByRole('listitem').filter({ hasText: race.name }).filter({ hasText: noticeWords('results', 'resultEntered.subject') }),
+        'the letter of receipt does not carry the number the profile draws',
+      ).toContainText(`${onTheProfile} `)
       quiet(his, 'he sent his run and read it back')
 
       /* THE TABLE AND THE TOP LISTS: whether his run stands in the standing of its season is the day's
