@@ -36,9 +36,17 @@ export type TheCategoryIChoose = {
 }
 
 export function useMyCategory(): TheCategoryIChoose {
-  const { memberNumber } = useSession()
+  const { memberNumber, signedIn } = useSession()
 
-  return useTheCategoryAt(MY_CATEGORY, memberNumber)
+  /* ASKED ONLY WHERE THE PORTAL KNOWS THE READER IS SIGNED IN (PDL 07.12.2026, owner, chosen between offered
+     outcomes with my recommendation: „Strana Moja članarina ne traži kategoriju dok čitalac nije
+     prijavljen, pa nestaje greška u konzoli (401 za `/api/me/category`); niko ne vidi ništa drugačije.").
+     The session names nobody both for a visitor and for a member whose cookie `GET /api/me` has not yet
+     been asked about (`session/useServerIsStillBeingAsked.ts`), so the one test that answers both moments is
+     `signedIn`: null asks nothing, and the read goes out the moment the session names somebody. It is NOT the
+     member number: an account with no number (a person who registered and has not paid) is signed in and may
+     choose his category (PDL P8, 10.10.2026), and he is asked. */
+  return useTheCategoryAt(MY_CATEGORY, memberNumber, signedIn !== null)
 }
 
 /**
@@ -50,8 +58,14 @@ export function useMyCategory(): TheCategoryIChoose {
  *
  * @param memberNumber the member the choice is about, whose row every screen of this visit redraws; null
  *                     for a reader with no member number, who is on no list
+ * @param asked whether the read goes out at all: false for a reader the portal does not know to be signed in,
+ *              who is answered 401 and would put a failed request in the console. Nothing is drawn then
  */
-export function useTheCategoryAt(address: string, memberNumber: string | null): TheCategoryIChoose {
+export function useTheCategoryAt(
+  address: string,
+  memberNumber: string | null,
+  asked: boolean = true,
+): TheCategoryIChoose {
   const [standing, setStanding] = useState<MyCategory | null>(null)
   const [choosing, setChoosing] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
@@ -59,6 +73,10 @@ export function useTheCategoryAt(address: string, memberNumber: string | null): 
   const { editRecord } = useSession()
 
   useEffect(() => {
+    if (!asked) {
+      return undefined
+    }
+
     let stillHere = true
 
     void whatTheServerSaysAt(address).then((said) => {
@@ -73,7 +91,7 @@ export function useTheCategoryAt(address: string, memberNumber: string | null): 
     return () => {
       stillHere = false
     }
-  }, [address])
+  }, [address, asked])
 
   const choose = useCallback(async (firstSeason: boolean): Promise<void> => {
     setChoosing(true)
