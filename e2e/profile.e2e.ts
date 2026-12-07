@@ -288,29 +288,27 @@ test('D2: a picture through nginx to Spring: one of three megabytes goes and wai
     const page = his.page
 
     await hisData(his)
-    await choosesAPicture(page, tooBig)
-
-    const refused = await sendsThePicture(page)
-
-    expect(new URL(refused.url()).origin, 'the picture did not go through nginx').toBe(new URL(state.portal).origin)
-    expect(refused.status(), 'a picture over the portal\'s limit was taken').toBeGreaterThanOrEqual(400)
-    expect(await refused.text(), 'the picture over the limit was refused by something other than the portal').toContain('thePictureIsTooBig')
-    await shown(thePicturePanel(page).getByText(words('picture.sendRefused.thePictureIsTooBig')), 'the screen does not say the picture is too big in the portal\'s words')
-    expect((await hisPictures(member.person)).waiting, 'a refused picture waits').toBeNull()
-
     await choosesAPicture(page, real)
 
     const taken = await sendsThePicture(page)
 
+    expect(new URL(taken.url()).origin, 'the picture did not go through nginx').toBe(new URL(state.portal).origin)
     expect(taken.status(), `what POST /api/me/photo answered to a picture of ${String(real.length)} bytes: ${await taken.text()}`).toBeLessThan(300)
     await shown(thePicturePanel(page).getByText(words('picture.waitingNote')), 'the screen does not say the picture waits')
 
     /* THE BYTES THE MEMBER SENT ARE THE BYTES HE IS SHOWN (measured, not assumed: the server cleans every picture of
        its metadata, and a picture that carries none is to come back as it went). */
-    const waiting = (await hisPictures(member.person)).waiting
+    expect(digestIn((await hisPictures(member.person)).waiting?.photo), 'the print of the waiting picture is not the print of the bytes he sent').toBe(theDigestOf(real))
+    expect((await member.person.send('GET', `/api/me/photo/${theDigestOf(real)}`)).status, 'he is not served the picture he sent').toBe(200)
 
-    expect(waiting, 'the picture he sent does not wait').not.toBeNull()
-    expect(digestIn(waiting?.photo), 'the print of the waiting picture is not the print of the bytes he sent').toBe(theDigestOf(real))
+    await choosesAPicture(page, tooBig)
+
+    const refused = await sendsThePicture(page)
+
+    expect(refused.status(), 'a picture over the limit of the portal was taken').toBeGreaterThanOrEqual(400)
+    expect(await refused.text(), 'the picture over the limit was refused by something other than the portal').toContain('thePictureIsTooBig')
+    await shown(thePicturePanel(page).getByText(words('picture.sendRefused.thePictureIsTooBig')), 'the screen does not say the picture is too big in the words of the portal')
+    expect(digestIn((await hisPictures(member.person)).waiting?.photo), 'a refused picture took the place of the one that waits').toBe(theDigestOf(real))
 
     quietBut(his, 'he sent one picture too big and one that went', '/api/me/photo')
   })
