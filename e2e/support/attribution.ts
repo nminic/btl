@@ -44,6 +44,46 @@ export function attribute(visits: Visit[]): Entry[] {
   return [...entries].map(([address, own]) => ({ address, own: [...own] }))
 }
 
+/** What the requests of a page came to once each was asked of a visitor: the screen's own, and the ones that hide themselves. */
+export type Sorted = { own: string[]; hiding: { request: string; status: number }[] }
+
+/**
+ * Which of the requests a page made are gated, by what a VISITOR is answered when he asks the same.
+ *
+ * <p><b>A 401 is the only answer that says „this is not public" in the way the portal owes it</b> (ADL A8:
+ * somebody not signed in is refused with 401, and a signed-in person who lacks the right with 404). A request
+ * the superadmin's page made and a visitor is answered 404 or 403 is a route that hides itself from a visitor,
+ * which A8 forbids, and it used to leave the measurement without a word: only the 401s were kept, so a gated
+ * route that answered the visitor with another number was dropped for every role (PR 885, review). It is
+ * reported as `hiding`, and the case that holds the whole of A1 expects none. A 200 is public, and says
+ * nothing of any door.
+ *
+ * <p>What the page asked for before the address was opened (`baseline`) is not the address's own.
+ */
+export async function sortTheRequests(
+  asked: Iterable<string>,
+  baseline: ReadonlySet<string>,
+  answerToAVisitor: (request: string) => Promise<number>,
+): Promise<Sorted> {
+  const sorted: Sorted = { own: [], hiding: [] }
+
+  for (const request of asked) {
+    if (baseline.has(request)) {
+      continue
+    }
+
+    const status = await answerToAVisitor(request)
+
+    if (status === 401) {
+      sorted.own.push(request)
+    } else if (status === 403 || status === 404) {
+      sorted.hiding.push({ request, status })
+    }
+  }
+
+  return sorted
+}
+
 /** The status the server owes a role at a request the screen makes, given whether the door of the screen is open to him. */
 export function whatTheServerOwes(signedIn: boolean, doorIsOpen: boolean): number {
   return doorIsOpen ? 200 : signedIn ? 404 : 401

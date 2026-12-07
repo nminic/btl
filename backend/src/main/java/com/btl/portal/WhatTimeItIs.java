@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * WHAT TIME IT IS, as a bean rather than as a call to a static method, and the ONE place on this
@@ -92,8 +93,14 @@ import java.util.Locale;
  *       browser reads such an address more kindly than a parser does and may land on the league's server:
  *       no host at all ({@code https:///balkanskatrkackaliga.net}), a backslash
  *       ({@code https://balkanskatrkackaliga.net\}), anything {@link java.net.URI} cannot parse, a host in
- *       percent-encoding. That is the safe side of the same decision, not a new one: a pinned clock is
- *       refused where the host is the league's or cannot be told not to be.</li>
+ *       percent-encoding, and a scheme followed by ONE slash ({@code https:/qa.balkanskatrkackaliga.net}), which a
+ *       browser reads as {@code https://qa.balkanskatrkackaliga.net} and {@link java.net.URI} reads as the host
+ *       {@code https} (review of PR 883, SREDNJI 1). That is the safe side of the same decision, not a new one: a
+ *       pinned clock is refused where the host is the league's or cannot be told not to be. <b>The parser is also
+ *       stricter than a browser in the other direction</b> (review of PR 883, NIZAK 5): {@link java.net.URI} gives no
+ *       host for a name with an underscore or whose last label is all digits ({@code https://btl_e2e.test},
+ *       {@code https://portal.123}), so those are refused with a pinned clock although a browser reads them
+ *       cleanly. No address any stack ships has either, and refusing is the side the decision chose.</li>
  *   <li><b>What it does not refuse, written down:</b> a pinned clock on an address whose host is read
  *       cleanly and is outside the league's domain, a name that only resembles it included
  *       ({@code alkanskatrkackaliga.net}). That is the decision as taken: it names production and QA, the
@@ -131,6 +138,9 @@ class WhatTimeItIs {
 	/** The last year a pinned moment may name: four digits, far below what {@code timestamptz} holds. */
 	static final int LATEST_YEAR = 9999;
 
+	/** A scheme and one slash, which is what is left of {@code scheme://} once the second slash is missing. */
+	private static final Pattern A_SCHEME_AND_ONE_SLASH = Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]*:/");
+
 	@Bean
 	Clock clock(@Value("${btl.clock.pinned:}") String pinned, @Value("${btl.portal.address}") String address) {
 		return startingAt(pinned, address, Clock.systemDefaultZone());
@@ -161,7 +171,8 @@ class WhatTimeItIs {
 			throw new IllegalStateException("this server refuses to start: btl.clock.pinned is set and"
 					+ " btl.portal.address is " + address + ", whose host cannot be read cleanly, so it cannot"
 					+ " be told not to be an address of the league (production or QA); give btl.portal.address"
-					+ " as https://<host>, or unset btl.clock.pinned (BTL_CLOCK_PINNED)");
+					+ " as https://<host>, or unset btl.clock.pinned (BTL_CLOCK_PINNED). java.net.URI is stricter"
+					+ " than a browser: it gives no host for an underscore in a name or a last label of digits");
 		}
 
 		OffsetDateTime moment = OffsetDateTime.parse(pinned.strip());
@@ -189,6 +200,12 @@ class WhatTimeItIs {
 		String text = address.strip();
 
 		if (!text.contains("://")) {
+			/* `https:/qa.balkanskatrkackaliga.net` is `https://` and a host to a browser, and to java.net.URI it is the
+			   scheme https with a path, so it would be read as a host "https" and let through. */
+			if (A_SCHEME_AND_ONE_SLASH.matcher(text).find()) {
+				return null;
+			}
+
 			text = "https://" + text;
 		}
 

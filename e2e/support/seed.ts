@@ -291,7 +291,9 @@ async function theCalendarLeagueAndTeam(admin: Person, where: Where, made: Made)
 
     made.facts.team = { slug }
   } else if (team.status === 409 && team.text.includes('theWindowIsShut')) {
-    made.refused.team = `POST /api/teams/direct answered 409 theWindowIsShut: ${team.text.slice(0, 200)}`
+    /* THE BODY OF THE ANSWER, AS THE SERVER GAVE IT and nothing of this sentence's own: a text that carried the name of the
+       reason in a prefix written here was satisfied by a seed that never sent the request (PR 884, review). */
+    made.refused.team = team.text.slice(0, 200)
   } else {
     throw notMeasured(`POST /api/teams/direct answered ${team.status}, which is neither a team nor the window being shut: ${team.text.slice(0, 300)}`)
   }
