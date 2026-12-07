@@ -11,7 +11,7 @@ import { Loader } from '../components/Loader'
 import { Resource } from '../components/Resource'
 import { MEMBERS, TEAMS, recordsOf } from './admin/entityForms'
 import { useOverlay } from './admin/overlay'
-import { isActiveMemberOrAdministration } from '../roles/activeMemberOrAdministration'
+import { isActiveMember, isActiveMemberOrAdministration } from '../roles/activeMemberOrAdministration'
 import { useRole } from '../roles/useRole'
 import { useSession } from '../session/useSession'
 import { profileFor } from './profile/visible'
@@ -623,8 +623,19 @@ function TheProfileOf({ memberNumber }: { memberNumber: string }) {
                   changed is a new one to Viber and WhatsApp. Only at the address of the profile, which
                   is the one a network draws a preview for, and only for the member the session names:
                   nobody else's page is touched. Keyed by the member and the language, so a mark of one
-                  card is never written into the address of another (`profile/CardMarkInTheAddress.tsx`). */}
-              {readerNumber === competitor.memberNumber && (
+                  card is never written into the address of another (`profile/CardMarkInTheAddress.tsx`).
+
+                  **AND ONLY WHERE THE CARD IS PUBLIC, since 06.12.2026** (PDL, „Ekran ne traži oznake kartice
+                  koja nije javna”): the screen does not ask for the mark of a card that is not there, so the
+                  browser's console no longer carries a failed read for a member whose fee has lapsed or who
+                  hides his profile. Nobody sees anything different, because the answer to that read was a 404
+                  and the address was left as it was. **„Public” here is the assistant's derivation and not the
+                  owner's word**, from `CompetitorCards.java` (the card is drawn as a VISITOR is answered, for
+                  every caller): it is there exactly when the profile is not hidden and the fee stands. The two
+                  are read off the record on the page and off the session, never off `readsHiddenProfiles`,
+                  which says whether this reader may read a hidden profile of ANOTHER and is true for the
+                  administration whatever its own card says. The server still answers 404 for both. */}
+              {readerNumber === competitor.memberNumber && !competitor.profileHidden && isActiveMember(signedIn) && (
                 <CardMarkInTheAddress
                   key={`${competitor.memberNumber}-${locale}`}
                   memberNumber={competitor.memberNumber}

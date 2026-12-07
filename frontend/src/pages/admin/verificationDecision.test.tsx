@@ -370,7 +370,7 @@ describe('a decision on a queue served by the pending screen', () => {
     }
   })
 
-  it.each([401, 404, 409, 500])(
+  it.each([404, 409, 500])(
     'says the number and settles nothing when the route answers %i',
     async (status) => {
       /* ADL A8, owner 13.09.2026: „neprijavljen dobija 401, a prijavljen kome pravo
@@ -410,6 +410,34 @@ describe('a decision on a queue served by the pending screen', () => {
       }
     },
   )
+
+  it('says the session ended, and settles nothing, when the route answers 401', async () => {
+    /* Owner, 06.12.2026 (PDL „Kad sesija istekne usred upisa"): „neprijavljen dobija 401" (ADL A8) is
+       a moderator who was signed out in the meantime, and the number says it in a sentence of its own,
+       with the way to the sign-in page in a new tab. */
+    const user = setupUser()
+    const server = serverThatRefuses(() => answeredWith(401))
+
+    try {
+      renderAt(`/sr/${QUEUE.profiles.path}`, 'superadmin', null, undefined, null, <Decided />)
+
+      const waiting = within(await cardsIn())
+      const before = waiting.getAllByRole('listitem').length
+      const first = within(waiting.getAllByRole('listitem')[0] ?? document.createElement('li'))
+
+      await user.click(first.getByRole('button', { name: 'Odobri' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(sr.server.signedOut)
+      expect(screen.getByRole('link', { name: sr.server.signedOutOpen })).toHaveAttribute(
+        'href',
+        '/sr/prijava',
+      )
+      expect(within(await cardsIn()).getAllByRole('listitem')).toHaveLength(before)
+      expect(decidedIn().queryAllByRole('listitem')).toEqual([])
+    } finally {
+      server.stop()
+    }
+  })
 
   it.each([
     ['a bare 400, which the route never answers by itself', () => answeredWith(400), sr.server.malformed],

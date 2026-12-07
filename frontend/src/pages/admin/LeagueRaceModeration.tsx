@@ -8,6 +8,8 @@ import { formatShortDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { countedDaysOf } from './leagueCounted'
 import { askTheServer, type Answer } from '../account/askTheServer'
+import { isTheSessionEnded } from '../account/serverWords'
+import { SignedOutWhileSaving } from '../account/SignedOutWhileSaving'
 import { TheSiteIsLocked } from '../account/TheSiteIsLocked'
 import { WHEN_MODERATING_LEAGUE_RACES } from './leagueWrites'
 import '../Leagues.css'
@@ -105,6 +107,13 @@ export function LeagueRaceModeration({
    * „Osveži stranu pa pokušaj ponovo", which is the refresh the owner turned down.
    */
   const [locked, setLocked] = useState(false)
+  /**
+   * THE SESSION ENDED UNDER THE PRESS (owner, 06.12.2026, PDL „Kad sesija istekne usred upisa"): a bare
+   * 401, which is not one of this panel's refusals either and used to fall to `admin.leagueRefused.unknown`,
+   * „Osveži stranu pa pokušaj ponovo", the very advice the owner turned down for it. The answer itself is
+   * kept, and drawn as the portal draws it everywhere (`SignedOutWhileSaving`).
+   */
+  const [signedOut, setSignedOut] = useState<Exclude<Answer, { got: 'done' }> | null>(null)
   /** What just happened, for whoever is not watching the list. */
   const [said, setSaid] = useState('')
 
@@ -142,13 +151,19 @@ export function LeagueRaceModeration({
     if (answer.got === 'done') {
       setRefused(null)
       setLocked(false)
+      setSignedOut(null)
       done()
 
       return
     }
 
+    const ended = isTheSessionEnded(answer)
+
     setLocked(answer.got === 'locked')
-    setRefused(answer.got === 'locked' ? null : sentenceFor(answer.got === 'refused' ? answer.reason : null))
+    setSignedOut(ended ? answer : null)
+    setRefused(
+      answer.got === 'locked' || ended ? null : sentenceFor(answer.got === 'refused' ? answer.reason : null),
+    )
   }
 
   return (
@@ -355,6 +370,8 @@ export function LeagueRaceModeration({
                 )}
 
                 {locked && <TheSiteIsLocked />}
+
+                {signedOut !== null && <SignedOutWhileSaving answer={signedOut} />}
 
                 {refused === null ? null : (
                   <p role="alert" className="entity-row-note">

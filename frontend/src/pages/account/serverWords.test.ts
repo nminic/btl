@@ -5,7 +5,7 @@ import en from '../../i18n/en.json'
 import sr from '../../i18n/sr.json'
 import { translate } from '../../i18n/translate'
 import { sources, WHOLE_PORTAL } from '../../test/sources'
-import { whatABareNumberSays, wordsFor } from './serverWords'
+import { isTheSessionEnded, whatABareNumberSays, wordsFor } from './serverWords'
 
 /**
  * WHICH SENTENCE A BARE NUMBER GETS, AND THAT THERE IS ONE PLACE THAT DECIDES IT.
@@ -81,10 +81,13 @@ describe('which sentence a bare number gets', () => {
   it('reads a 400 as a request the server cannot read, and any other number as a wait', () => {
     expect(whatABareNumberSays(400)).toBe('server.malformed')
 
+    /* Owner, 06.12.2026: a 401 on a write is the session having ended, said in a sentence of its own. */
+    expect(whatABareNumberSays(401)).toBe('server.signedOut')
+
     /* Every number a route of this server can answer without a reason and that `askTheServer`
-       reads as `wrong`, and 401 and 403 beside them although the first becomes `wrong` only on the
-       sign-in screen and the second never does: a number that is not 400 is not read as one. */
-    for (const status of [401, 403, 404, 409, 413, 422, 429, 500, 502, 503]) {
+       reads as `wrong`, and 403 beside them although it never does: a number that is not 400 is not
+       read as one, and none but 401 is read as the session having ended. */
+    for (const status of [403, 404, 409, 413, 422, 429, 500, 502, 503]) {
       expect(whatABareNumberSays(status), `${String(status)} was read as a 400`).toBe('server.wrong')
     }
   })
@@ -93,7 +96,7 @@ describe('which sentence a bare number gets', () => {
     ['sr', sr],
     ['en', en],
   ] as const)('answers keys that both stand in the %s dictionary', (locale, dictionary) => {
-    for (const status of [400, 500]) {
+    for (const status of [400, 401, 500]) {
       const key = whatABareNumberSays(status)
 
       expect(translate(dictionary, locale, key, { status }), `${key} is missing in ${locale}`).not.toBe(
@@ -128,6 +131,30 @@ describe('the sentence for a site that is locked', () => {
   })
 })
 
+describe('whether an answer is the session having ended', () => {
+  it('is a bare 401 and nothing else', () => {
+    expect(isTheSessionEnded({ got: 'wrong', status: 401 })).toBe(true)
+
+    for (const answer of [
+      { got: 'wrong', status: 400 },
+      { got: 'wrong', status: 403 },
+      { got: 'wrong', status: 404 },
+      { got: 'wrong', status: 500 },
+      { got: 'rejected' },
+      { got: 'locked' },
+      { got: 'nothing' },
+      { got: 'refused', reason: 'x' },
+    ] as const) {
+      expect(isTheSessionEnded(answer), JSON.stringify(answer)).toBe(false)
+    }
+  })
+
+  it('gives way to a meaning the route gives its own 401', () => {
+    expect(isTheSessionEnded({ got: 'wrong', status: 401 }, { 401: 'server.nothing' })).toBe(false)
+    expect(isTheSessionEnded({ got: 'wrong', status: 401 }, { 404: 'server.nothing' })).toBe(true)
+  })
+})
+
 describe('the one place that decides it', () => {
   it('reads the whole portal', () => {
     /* The floor under the two cases below: a sweep narrowed by accident answers with nothing, and
@@ -141,6 +168,13 @@ describe('the one place that decides it', () => {
 
   it('is the only module that says the sentence about the portal’s own fault', () => {
     expect(holders('server.malformed')).toEqual([THE_ONE_PLACE])
+  })
+
+  it('is the only module that says the sentence about the session having ended, and the new tab is drawn in one', () => {
+    /* Owner, 06.12.2026. Chosen here like every other sentence; drawn by `ServerSaid` and
+       `WhatTheServerSaid` through the one component that also holds the words of the link. */
+    expect(holders('server.signedOut')).toEqual([THE_ONE_PLACE])
+    expect(holders('server.signedOutOpen')).toEqual(['pages/account/SignedOutWhileSaving.tsx'])
   })
 
   it('is the only module that says the sentence about the site being locked, and the new tab is drawn in one', () => {

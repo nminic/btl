@@ -1100,6 +1100,8 @@
     "rejected": "The request did not go through. Refresh the page and try again.",
     "locked": "The browser has forgotten the access password for the trial period. Open the portal in a new tab and type it there, then come back here and send again; what you have entered is still here.",
     "lockedOpen": "Open in a new tab",
+    "signedOut": "In the meantime you were signed out, so nothing was saved. Sign in again, then try once more.",
+    "signedOutOpen": "Open the sign in page in a new tab",
     "wrong": "Nothing was saved (error {status}). Try again in a few minutes.",
     "tooManyAttempts": "Too many attempts. Try again in an hour.",
     "malformed": "Nothing was saved. The fault is on our side; write to us at info@balkanskatrkackaliga.net.",
