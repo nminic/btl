@@ -285,12 +285,17 @@ class AttendanceApiTest {
 		     event, which Sofija is going to as well, has none;
 		   - waiting on today's second morning by Vuk, so a member reading her own sees one waiting
 		     run that is not hers;
-		   - sent back on Vuk's race still ahead, which is not a result. */
+		   - sent back on Vuk's race still ahead, which is not a result;
+		   - waiting on the half marathon by Vuk, who is NOT going to it, while Sofija is;
+		   - counted on yesterday's first morning by Vuk, who is going to the second morning of the
+		     same event, so a result on another race of one event is a counted one as well. */
 		counted(DANASNJI, ACTIVE_TWO);
 		counted(BUDUCI_JEDAN, ACTIVE_ONE);
 		sent(TWO_RACES_FULL, ACTIVE_TWO, "waiting");
 		sent(TWO_MORNINGS_SECOND, ACTIVE_THREE, "waiting");
 		sent(BUDUCI_DVA, ACTIVE_THREE, "rejected");
+		sent(TWO_RACES_HALF, ACTIVE_THREE, "waiting");
+		counted(TWO_MORNINGS_FIRST, ACTIVE_THREE);
 	}
 
 	private static final String DANASNJI = "danasnji-dogadjaj";
