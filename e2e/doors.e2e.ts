@@ -31,6 +31,7 @@
  */
 import { expect, test, type Browser } from '@playwright/test'
 import { readTheRouter } from './support/addresses.ts'
+import { addressOf, attribute, wherePart, type Entry, type Visit } from './support/attribution.ts'
 import { whatWasHeard } from './support/listening.ts'
 import { aVisitor, open } from './support/opening.ts'
 import { Person } from './support/portal.ts'
@@ -49,15 +50,8 @@ const ADMINISTRATION = readTheRouter().all.filter((one) => one === 'administraci
 const THE_FIXED = ADMINISTRATION.filter((one) => !one.includes(':'))
 const THE_PARAMETERISED = ADMINISTRATION.filter((one) => one.includes(':'))
 
-/** The status the server owes a role at a request the screen makes, given whether the door of the screen is open to him. */
-function whatTheServerOwes(signedIn: boolean, doorIsOpen: boolean): number {
-  return doorIsOpen ? 200 : signedIn ? 404 : 401
-}
-
-type Observed = { address: string; own: string[] }
-
 /** What the superadmin's page asks for at every address, made once for the day. */
-let observed: Observed[] | undefined
+let observed: Entry[] | undefined
 
 const slash = (pathname: string) => pathname.replace(/\/$/, '')
 
@@ -91,7 +85,7 @@ async function theCompetitorIdOfWhoHasNotPaid(): Promise<number> {
   return id
 }
 
-async function theSuperadminReadsEveryAddress(browser: Browser): Promise<Observed[]> {
+async function theSuperadminReadsEveryAddress(browser: Browser): Promise<Entry[]> {
   if (observed !== undefined) {
     return observed
   }
@@ -112,7 +106,7 @@ async function theSuperadminReadsEveryAddress(browser: Browser): Promise<Observe
 
     const baseline = new Set(asked)
     const anonymous = new Person(state.portal)
-    const made: Observed[] = []
+    const visits: Visit[] = []
 
     /* THE HUB OF THE VERIFICATION NAMES ITS QUEUES, and they are the addresses `:queue` stands for. */
     await open(visit, `${state.portal}/sr/administracija/verifikacija`)
@@ -141,7 +135,9 @@ async function theSuperadminReadsEveryAddress(browser: Browser): Promise<Observe
       asked.clear()
       await open(visit, `${state.portal}/sr/${address}`)
 
-      expect(endedOn(new URL(visit.page.url()).pathname, address), `the superadmin was sent away from /sr/${address}, to ${visit.page.url()}`).toBe(true)
+      const endedAt = new URL(visit.page.url()).pathname
+
+      expect(endedOn(endedAt, address), `the superadmin was sent away from /sr/${address}, to ${visit.page.url()}`).toBe(true)
 
       const own: string[] = []
 
@@ -151,14 +147,16 @@ async function theSuperadminReadsEveryAddress(browser: Browser): Promise<Observe
         }
       }
 
-      made.push({ address, own })
+      /* THE REQUESTS BELONG TO THE ADDRESS THE PAGE ENDED ON (`support/attribution.ts`): the hub sends on, and what
+         the screen it sent on to asks for is that screen's. */
+      visits.push({ address, endedAt: addressOf(endedAt), own })
     }
 
     expect(whatWasHeard(visit.ears.heard()), 'what the pages of administration said to the superadmin').toEqual([])
 
-    observed = made
+    observed = attribute(visits)
 
-    return made
+    return observed
   } finally {
     await visit.context.close()
   }
@@ -199,32 +197,20 @@ for (const role of ['visitor', 'standing', 'moderator', 'superadmin']) {
     }
 
     const him = file === undefined ? new Person(state.portal) : Person.fromTheSessionIn(state.portal, file)
-    const parted: string[] = []
     const visit = file === undefined ? await aVisitor(browser, state) : await aVisitor(browser, state, role)
 
     try {
-      for (const { address, own } of made) {
-        await open(visit, `${state.portal}/sr/${address}`)
+      const parted = await wherePart(
+        role,
+        signedIn,
+        made,
+        async (address) => {
+          await open(visit, `${state.portal}/sr/${address}`)
 
-        const doorIsOpen = endedOn(new URL(visit.page.url()).pathname, address)
-
-        if ((role === 'visitor' || role === 'standing') && doorIsOpen) {
-          parted.push(`/sr/${address} is open to ${role}, and needs.ts shuts every address of administration to anybody who is not staff`)
-        }
-
-        if (role === 'superadmin' && !doorIsOpen) {
-          parted.push(`/sr/${address} is shut to the superadmin`)
-        }
-
-        for (const request of own) {
-          const answered = (await him.send('GET', request)).status
-          const owed = whatTheServerOwes(signedIn, doorIsOpen)
-
-          if (answered !== owed) {
-            parted.push(`/sr/${address} is ${doorIsOpen ? 'open' : 'shut'} to ${role}, and ${request} answers ${answered} instead of ${owed}`)
-          }
-        }
-      }
+          return endedOn(new URL(visit.page.url()).pathname, address)
+        },
+        async (request) => (await him.send('GET', request)).status,
+      )
 
       expect(parted, `where the door of the screen and the answer of the server part, for ${role}`).toEqual([])
       expect(visit.ears.heard().server, 'something answered 500 or more').toEqual([])
