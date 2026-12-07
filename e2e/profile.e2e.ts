@@ -44,7 +44,7 @@
  * two decisions at one instant (`VerificationDecisionConcurrencyTest`); the moderator's decision about a text that
  * changed under him (D2 measures it for the picture only); and the English screens.
  */
-import { expect, test, type Page, type Request } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { WHAT_THIS_SCREEN_SENDS } from '../frontend/src/pages/member/myAccount.ts'
 import { aMark, aPaidMember, aPictureOfNoise, theSuperadmin, type Member } from './support/league.ts'
 import { whatWasHeard } from './support/listening.ts'
@@ -145,13 +145,6 @@ async function approves(moderator: Visit, card: ReturnType<typeof hisCard>) {
   return decided
 }
 
-/**
- * How many bytes a request of the picture panel sent, as the browser counted them: a circle moved over the waiting
- * picture is three numbers, and a picture is its bytes. Asked of the sizes and not of `postDataBuffer`, which Playwright
- * hands back empty for a body that carries a file, so a check of the body for the part's name passed whatever was sent
- * (measured: the mutation that sends the picture again with the moved circle went through that check).
- */
-const theBytesSent = async (request: Request) => (await request.sizes()).requestBodySize
 
 test('D1: a member changes every field of his data on „Moji podaci", they stand at once, the public side shows the name and the town and never the telephone or the address', async ({ browser }) => {
   test.setTimeout(240_000)
@@ -410,7 +403,9 @@ test('D2: a picture waits, three readers see three things, a second send and a m
     const moved = await sendsThePicture(his.page)
 
     expect(moved.status(), `what the moved circle was answered: ${await moved.text()}`).toBeLessThan(300)
-    expect(await theBytesSent(moved.request()), 'the moved circle sent the picture again').toBeLessThan(second.length)
+    /* THAT NO FILE WENT IS ASKED OF THE ROW AND NOT OF THE REQUEST: Playwright hands back neither the body nor its size
+       for a request that carries a file, so both checks of the request let through the mutation that sends the picture
+       again with the moved circle (measured). A file sent again is a new picture, which the row's `photoId` below names. */
 
     const [circled] = await theProfileRowsOf(moderator.person, member.memberNumber, 'photo')
 
