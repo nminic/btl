@@ -183,6 +183,17 @@ export type HowToRead = {
    * effect through the one `addressOf`.
    */
   member?: string
+  /**
+   * Whether this reader asks the server at all, true when absent. **False is for a reader that knows
+   * the server would answer it 404**: a moderator who holds no right to the resource (ADL A8), whose
+   * header and navigation count what waits and would otherwise knock on a door the screen itself has
+   * not offered him (owner, PDL 06.12.2026: „Moderator koji se prijavi radi na ekranu po svojim
+   * pravima"; the shape is that of `CompetitorProfile`, which does not ask for the mark of a card that
+   * is not public). Not asking is read as still loading and never as an answer, so a screen that waits
+   * for it must not wait for ever (`admin/useQueueCounts.ts` says which are asked). Derived by the
+   * coordinator on 07.12.2026 from those two decisions, not an option the owner chose.
+   */
+  asked?: boolean
 }
 
 /**
@@ -266,7 +277,7 @@ function tellEveryoneItArrived(address: string): void {
 }
 
 export function useResource<T>(name: ResourceName, how: HowToRead = {}): ResourceState<T> {
-  const { owner, revision, language, member } = how
+  const { owner, revision, language, member, asked = true } = how
 
   /* THE ADDRESS, WHICH IS WHAT THIS HOOK IS REALLY ABOUT, and the effect's dependency
      instead of `name`. For the fourteen names that pass no language it IS the name, one for
@@ -304,6 +315,10 @@ export function useResource<T>(name: ResourceName, how: HowToRead = {}): Resourc
        waiting for ever with nothing scheduled to take it off (there is a test for
        that, in useResource.test.tsx). `loadResource` answers from the promise it
        is already holding, so what it costs is a render nobody sees. */
+    if (!asked) {
+      return
+    }
+
     let active = true
 
     const read = loadResource<T>(name, language, member)
@@ -368,7 +383,7 @@ export function useResource<T>(name: ResourceName, how: HowToRead = {}): Resourc
        is deliberately not listed beside it: it cannot change without `address` changing,
        because `address` is built from it, so listing it would be a second dependency saying
        the same thing. `attempt` is what a retry changes. */
-  }, [address, owner, revision, attempt, wake])
+  }, [address, owner, revision, attempt, wake, asked])
 
   /* A LAYOUT EFFECT AND NOT AN ORDINARY ONE, so that a reader is among the ones that can be told
      before the browser can hand a click to the button the same commit drew. An ordinary effect runs
@@ -411,8 +426,12 @@ export function useResource<T>(name: ResourceName, how: HowToRead = {}): Resourc
     }
   }, [state, address, name, language, member, wake])
 
-  return state
+  /* What was read while it was still asked for is not an answer once it is not: a role that changed
+     under a mounted reader must not leave its counts behind. */
+  return asked ? state : STILL_LOADING
 }
+
+const STILL_LOADING: ResourceState<never> = { status: 'loading' }
 
 /**
  * HOW MANY TIMES THIS NAME HAS BEEN DROPPED FROM THE CACHE, as a number that re-draws the component
@@ -899,8 +918,8 @@ export const usePaymentsDue = () => useResource<Outstanding>('payments')
  * <p><b>Only these two.</b> The list itself reads again by its remount (`Payments.tsx`, `readAgain`), so
  * it needs no second way of doing the same.
  */
-export const usePaymentsDueForTheCount = () =>
-  useResource<Outstanding>('payments', { revision: useHowManyTimesDropped('payments') })
+export const usePaymentsDueForTheCount = (asked: boolean) =>
+  useResource<Outstanding>('payments', { revision: useHowManyTimesDropped('payments'), asked })
 export const useRaces = () => useLive(useResource<Race[]>('races'), 'races', 'id')
 /** What a deletion of results is filed under. Named here, where the results
  *  are read, rather than spelled out at the screen that deletes them. */

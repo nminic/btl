@@ -208,8 +208,8 @@ function itemFrom(served: ServedPendingItem): PendingItem {
  *                 leaves it, it changes nothing: `undefined` on every render is a dependency that
  *                 never moves.
  */
-export function usePending(revision?: number): ResourceState<PendingItem[]> {
-  const state = useResource<ServedPendingItem[]>('verification', { revision })
+export function usePending(revision?: number, asked = true): ResourceState<PendingItem[]> {
+  const state = useResource<ServedPendingItem[]>('verification', { revision, asked })
 
   return useMemo(
     () =>
@@ -239,8 +239,8 @@ export function usePending(revision?: number): ResourceState<PendingItem[]> {
  * were given and read again when they ask to, through the `revision` they already pass. The counts do
  * not disagree for it: both subtract the session's decisions from whatever answer they hold.
  */
-export function usePendingForTheCount(): ResourceState<PendingItem[]> {
-  return usePending(useHowManyTimesDropped('verification'))
+export function usePendingForTheCount(asked: boolean): ResourceState<PendingItem[]> {
+  return usePending(useHowManyTimesDropped('verification'), asked)
 }
 
 /**

@@ -1,6 +1,6 @@
 import { dataOr, failed, usePaymentsDueForTheCount } from '../../data/useResource'
 import { useSession } from '../../session/useSession'
-import { usePermittedQueues } from './mayOpen'
+import { usePermittedQueues, useWhatTheCountsMayAsk } from './mayOpen'
 import { usePendingForTheCount } from './pending'
 import { countFor, notMembersYetIn, type Queue } from './queues'
 
@@ -32,10 +32,11 @@ export type QueueCounts = {
  */
 export function useQueueCounts(): QueueCounts {
   const { decisions } = useSession()
-  const items = usePendingForTheCount()
+  const mayAsk = useWhatTheCountsMayAsk()
+  const items = usePendingForTheCount(mayAsk.verification)
   /* The Uplate tab is counted off the derived list and not off the file, because nothing
      writes that queue any more (`queues.ts`, `notMembersYet`). */
-  const due = usePaymentsDueForTheCount()
+  const due = usePaymentsDueForTheCount(mayAsk.payments)
   const queues = usePermittedQueues()
   const waiting = {
     notMembersYet: notMembersYetIn(dataOr(due, null)),
@@ -45,7 +46,10 @@ export function useQueueCounts(): QueueCounts {
 
   return {
     counted: queues.map((queue) => ({ queue, count: countFor(waiting, queue) })),
-    answered: items.status !== 'loading' && due.status !== 'loading',
+    /* An answer that is not asked for is never going to arrive, and a screen that waited for it (the
+       way into administration) would wait for ever. */
+    answered:
+      (!mayAsk.verification || items.status !== 'loading') && (!mayAsk.payments || due.status !== 'loading'),
     failed: failed(items),
   }
 }
