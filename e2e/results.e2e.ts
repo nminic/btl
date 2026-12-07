@@ -1,0 +1,535 @@
+/**
+ * R1 TO R5: A RESULT FROM THE SCREEN IT IS SENT ON TO EVERY SCREEN THAT READS IT (predlog e2e, phase 2, „upis pa
+ * čitanje, kičma lige").
+ *
+ * <p>Each case makes its own members, its own event and its own races (`support/league.ts`), and asserts about
+ * them and nothing else. The flows are driven through the screens; what a case only needs to STAND (a result
+ * that counts before it is corrected) is made through the routes, and is never what the case measures.
+ *
+ * <p><b>Which cases exist depends on the day</b>, and that is the server's answer held by the first case here:
+ * a member reports a run himself only on 22.11.2027, the league enters one only on 30.09.2026
+ * (`A_MEMBER_REPORTS_ON`, `THE_LEAGUE_ENTERS_ON`). So R1 to R4 run on the one day and R5 on the other.
+ *
+ * <p><b>What the cases do not reach, and it is a boundary written here, not a pass:</b> the TABLE of a season, on
+ * both days. On 30.09.2026 the only season it serves is 2027 and no race of it has been run (it names a member
+ * with no race and 0,00 points); on 22.11.2027 every member a case can make holds the season 2028, so a run of
+ * 2027 is in no standing (`inItsStanding: false`). R1 asserts exactly that, so a day on which it stops being true
+ * fails the case and asks for the half that reads the table.
+ *
+ * <p><b>The TOP LISTS are measured on 30.09.2026 and only there</b> (R5). Before 1.1.2027 they open on the
+ * warm-up, which counts every result run before the first season (PDL, „Zagrevanje: istorijski prikaz pre prve
+ * sezone", 12.11.2026), so a result the league just entered is on them, with its number, although the server
+ * says of it `inItsSeason: false, inItsStanding: false`. On 22.11.2027 the warm-up is not shown any more (it
+ * „se ne prikazuje i ne ponavlja" after 1.1.2027) and would not count a run of 2027 either, so the lists read a
+ * season, and a season's list counts what the season's standing counts: R1 asserts the absence there.
+ */
+import { expect, test, type Page } from '@playwright/test'
+import {
+  A_MEMBER_REPORTS_ON,
+  THE_LEAGUE_ENTERS_ON,
+  aCountedResult,
+  aMark,
+  aPaidMember,
+  aPicture,
+  anEvent,
+  dayFrom,
+  theModerator,
+  typed,
+  type Member,
+} from './support/league.ts'
+import { aVisitor, aVisitorWith, open, untilItStopsTalking, type Visit } from './support/opening.ts'
+import { POINTS, literally, theCellUnder, theRowWith } from './support/reading.ts'
+import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
+import {
+  press,
+  quiet,
+  shown,
+  theQueueOfResults,
+  theRacesOnTheProfile,
+  theResultsOfTheEvent,
+  theWayToEnter,
+  withVisits,
+} from './support/visits.ts'
+import { words } from './support/words.ts'
+
+const day = theDay()
+const aMemberReports = A_MEMBER_REPORTS_ON[day]
+const theLeagueEnters = THE_LEAGUE_ENTERS_ON[day]
+
+if (aMemberReports === undefined || theLeagueEnters === undefined) {
+  throw notMeasured(`${day} is a day of the suite and the tables of support/league.ts do not say which road a result takes on it`)
+}
+
+let state: State
+
+test.beforeEach(async () => {
+  state = readState(day)
+  await stackIsUp(state)
+})
+
+/** A label of a form that may carry „(neobavezno)" after it, which is the form's to add and not a word of the field. */
+const startingWith = (key: string) => new RegExp(`^${literally(words(key))}`)
+
+/** Fills the hours, minutes and seconds of a form, or of the part of a page given as `within`. */
+async function theTime(within: Page | ReturnType<Page['getByRole']>, hours: string, minutes: string, seconds: string) {
+  await within.getByLabel(words('newResult.hours'), { exact: true }).fill(hours)
+  await within.getByLabel(words('newResult.minutes'), { exact: true }).fill(minutes)
+  await within.getByLabel(words('newResult.seconds'), { exact: true }).fill(seconds)
+}
+
+/** Waits for the sentence a form of a result says once the server took it. */
+const sent = (visit: Visit) =>
+  expect(visit.page.getByRole('heading', { level: 1, name: words('newResult.doneTitle') }), 'the screen does not say the run was sent').toBeVisible()
+
+/** Reports a run from the page of an event, the way a member does: the row of the race, its form, the time and a link. */
+async function reportsFromTheEvent(visit: Visit, slug: string, race: string, time: [string, string, string]) {
+  await open(visit, `${state.portal}/sr/kalendar/${slug}`)
+  await press(theWayToEnter(visit.page, race))
+  await shown(visit.page.getByRole('heading', { level: 1, name: words('report.title') }))
+  await untilItStopsTalking(visit)
+  await theTime(visit.page, ...time)
+  await visit.page.getByLabel(words('newResult.link'), { exact: true }).fill('https://btl-e2e.test/rezultati')
+  await press(visit.page.getByRole('button', { name: words('report.submit'), exact: true }))
+  await sent(visit)
+}
+
+/** The row of a member's run on a race in the queue the moderator has open, after the page was opened again. */
+async function hisRowInTheQueue(moderator: Visit, member: Member, race: string) {
+  await open(moderator, `${state.portal}/sr/administracija/verifikacija/rezultati`)
+
+  return theRowWith(theQueueOfResults(moderator.page), member.name, race)
+}
+
+test('the roads of a result agree with the day: a member reports where the table says, and the league enters where it says', async () => {
+  const member = await aPaidMember(state, 'Put')
+  const me: unknown = (await member.person.send('GET', '/api/me')).json()
+  const seasons = typeof me === 'object' && me !== null && 'seasonsOpenForAReport' in me ? me.seasonsOpenForAReport : undefined
+  const year = Number(day.slice(0, 4))
+
+  expect(Array.isArray(seasons), `GET /api/me does not say which seasons are open for a report: ${JSON.stringify(me)}`).toBe(true)
+  expect(Array.isArray(seasons) && seasons.includes(year), `the table says a member ${aMemberReports ? 'may' : 'may not'} report a run of ${year} on ${day}`).toBe(aMemberReports)
+
+  const event = await anEvent(state, `E2e Put ${aMark()}`, dayFrom(day, -5), [
+    { name: `Put deset ${aMark()}`, date: dayFrom(day, -5), kind: 'length', distanceKm: 10, ascentM: 0, descentM: 0 },
+  ])
+  const raceId = event.races[0]?.id ?? -1
+  const entered = await theModerator(state).send('POST', `/api/races/${String(raceId)}/results`, {
+    rows: [{ memberNumber: member.memberNumber, distanceKm: null, ascentM: null, descentM: null, seconds: 3000 }],
+  })
+
+  if (theLeagueEnters) {
+    expect(entered.status, `the table says the league enters a run on ${day}, and the route answered ${entered.text}`).toBe(201)
+  } else {
+    expect(entered.status, `the table says the league enters no run on ${day}, and the route took it`).toBe(400)
+    expect(entered.text, 'the league is refused for another reason than the season the member holds').toContain('heHoldsNoMembershipOfTheRunningSeason')
+  }
+})
+
+if (aMemberReports) {
+  test('R1: a member reports a run from the page of an event, the moderator approves it, and every screen that shows it says the same number of points', async ({ browser }) => {
+    const mark = aMark()
+    const event = await anEvent(state, `E2e Rjedan ${mark}`, dayFrom(day, -7), [
+      { name: `Rjedan deset ${mark}`, date: dayFrom(day, -7), kind: 'length', distanceKm: 10, ascentM: 100, descentM: 100 },
+      { name: `Rjedan polumaraton ${mark}`, date: dayFrom(day, -7), kind: 'length', distanceKm: 21.1, ascentM: 250, descentM: 250 },
+    ])
+    const [, race] = event.races
+
+    if (race === undefined) {
+      throw notMeasured('the event of R1 was made without its second race')
+    }
+
+    /* A SECOND RUN ON THE SAME RACE, sent FIRST, by another member, and left waiting: the row the moderator
+       approves is therefore never the only one, nor the first, so approving „a row" is not approving his. */
+    const decoy = await aPaidMember(state, 'Mamac')
+
+    expect((await decoy.person.send('POST', '/api/results', { raceId: race.id, distanceKm: 21.1, ascentM: 250, descentM: 250, seconds: 7777, link: 'https://btl-e2e.test/mamac', comment: '' })).status).toBe(201)
+
+    const member = await aPaidMember(state, 'Prijava')
+    const his = await aVisitorWith(browser, state, member.session)
+    const moderator = await aVisitor(browser, state, 'moderator')
+    const visitor = await aVisitor(browser, state)
+
+    await withVisits([his, moderator, visitor], async () => {
+      /* HE REPORTS THROUGH THE PAGE OF THE EVENT, from the row of the SECOND race. */
+      await reportsFromTheEvent(his, event.slug, race.name, ['1', '45', '0'])
+
+      /* THE MODERATOR APPROVES HIS ROW, found by his name and the race, in a queue that holds another run on the same race. */
+      const row = await hisRowInTheQueue(moderator, member, race.name)
+
+      await expect(row, 'his run is not in the queue of results').toHaveCount(1)
+      await press(row.getByRole('button', { name: words('review.approve'), exact: true }))
+      await expect(row, 'his run is still in the queue after it was approved').toHaveCount(0)
+      await untilItStopsTalking(moderator)
+      quiet(moderator, 'the moderator approved the run')
+
+      /* THE PROFILE, READ BY A VISITOR: the row of the race, and the sum, which for a member with one run is that run. */
+      await open(visitor, `${state.portal}/sr/takmicar/${member.memberNumber}`)
+
+      const races = theRacesOnTheProfile(visitor.page)
+      const onTheProfile = await theCellUnder(races, theRowWith(races, race.name), words('profile.columns.points'))
+
+      expect(onTheProfile, 'the profile does not draw a number of points for his run').toMatch(POINTS)
+      await expect(visitor.page.getByRole('region', { name: words('profile.stats') }), 'the sum on the profile is not the one run he has').toContainText(onTheProfile)
+
+      /* THE PAGE OF THE EVENT. */
+      await open(visitor, `${state.portal}/sr/kalendar/${event.slug}`)
+
+      const results = theResultsOfTheEvent(visitor.page)
+
+      expect(await theCellUnder(results, theRowWith(results, member.name), words('profile.columns.points')), 'the page of the event says another number').toBe(onTheProfile)
+      expect(await theCellUnder(results, theRowWith(results, member.name), words('profile.columns.race')), 'the page of the event puts his run on another race').toBe(race.name)
+      quiet(visitor, 'a visitor read the profile and the event')
+
+      /* HIS OWN LIST OF RESULTS, and the letter the portal put in his inbox when he sent it. */
+      await open(his, `${state.portal}/sr/moji-rezultati`)
+
+      const counted = his.page.getByRole('table', { name: words('myResults.counted'), exact: true })
+
+      expect(await theCellUnder(counted, theRowWith(counted, race.name), words('profile.columns.points')), '„Moji rezultati" says another number').toBe(onTheProfile)
+
+      await open(his, `${state.portal}/sr/poruke`)
+      await expect(his.page.getByRole('main').getByRole('listitem').filter({ hasText: race.name }), 'the letter of receipt does not carry the number the profile draws').toContainText(`${onTheProfile} `)
+      quiet(his, 'he sent his run and read it back')
+
+      /* THE TABLE AND THE TOP LISTS, on this day: his run is in no standing (see the note at the top), and the screens agree.
+         For the top lists that holds because the warm-up, the one view that counts a run before the first season
+         and a run in no standing, is not shown after 1.1.2027 and never counts a run of 2027; on the other day of
+         the suite it is on them, and R5 reads it there. */
+      const served: unknown = (await member.person.send('GET', `/api/competitors/${member.memberNumber}/results`)).json()
+      const first: unknown = Array.isArray(served) ? served[0] : undefined
+      const inItsStanding = typeof first === 'object' && first !== null && 'inItsStanding' in first ? first.inItsStanding : undefined
+
+      expect(inItsStanding, 'his run counts in a standing on this day, so the table and the top lists must now be read and compared too').toBe(false)
+
+      for (const address of ['tabela', 'top-liste']) {
+        await open(visitor, `${state.portal}/sr/${address}`)
+        await expect(visitor.page.getByRole('main'), `/sr/${address} names him although his run is in no standing`).not.toContainText(member.name)
+      }
+    })
+  })
+
+  test('R2: a run on a race the calendar does not hold, with a picture as its proof, reaches the moderator with the picture and his profile once a race is written for it', async ({ browser }) => {
+    const mark = aMark()
+    const member = await aPaidMember(state, 'Dokaz')
+    const eventName = `E2e Rdva ${mark}`
+    const raceName = `Rdva deset ${mark}`
+    const his = await aVisitorWith(browser, state, member.session)
+    const moderator = await aVisitor(browser, state, 'moderator')
+    const visitor = await aVisitor(browser, state)
+
+    await withVisits([his, moderator, visitor], async () => {
+      /* THE FORM AWAY FROM THE CALENDAR, reached from his own list of results. */
+      await open(his, `${state.portal}/sr/moji-rezultati`)
+      await press(his.page.getByRole('link', { name: words('myResults.add'), exact: true }))
+      await shown(his.page.getByRole('heading', { level: 1, name: words('newResult.title') }))
+      await untilItStopsTalking(his)
+
+      const page = his.page
+
+      await page.getByLabel(words('newResult.eventName'), { exact: true }).fill(eventName)
+      await page.getByLabel(words('newResult.raceName'), { exact: true }).fill(raceName)
+      await page.getByLabel(words('newResult.date'), { exact: true }).fill(typed(dayFrom(day, -3)))
+      await page.getByLabel(words('newResult.city'), { exact: true }).fill('Beograd')
+      await press(page.getByRole('listbox', { name: words('form.places') }).getByRole('option').first())
+      await page.getByLabel(words('newResult.distanceKm'), { exact: true }).fill('10')
+      await page.getByLabel(words('newResult.ascentM'), { exact: true }).fill('50')
+      await page.getByLabel(words('newResult.descentM'), { exact: true }).fill('50')
+      await theTime(page, '0', '48', '30')
+
+      /* THE PICTURE, THROUGH THE BROWSER'S OWN CHOOSER, which is what the button opens; with it the comment becomes the proof's word. */
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: startingWith('newResult.photo') }).click()])
+
+      await chooser.setFiles({ name: 'sat.png', mimeType: 'image/png', buffer: aPicture(96, 64) })
+      await page.getByLabel(words('newResult.comment'), { exact: true }).fill('Snimak sa sata, e2e.')
+      await press(page.getByRole('button', { name: words('newResult.submit'), exact: true }))
+      await sent(his)
+      quiet(his, 'he sent a run with a picture')
+
+      /* THE MODERATOR SEES THE PICTURE HE SENT, as it came back through nginx, its own width and height. */
+      const row = await hisRowInTheQueue(moderator, member, raceName)
+
+      await expect(row, 'his run is not in the queue of results').toHaveCount(1)
+
+      const picture = row.getByRole('img', { name: words('review.proofAlt', { who: member.name }) })
+
+      await expect(picture, 'the picture he sent is not in the queue').toBeVisible()
+      await expect
+        .poll(() => picture.evaluate((image) => (image instanceof HTMLImageElement && image.complete ? `${image.naturalWidth}x${image.naturalHeight}` : 'not loaded')), {
+          message: 'the picture in the queue is not the one he sent',
+        })
+        .toBe('96x64')
+
+      /* AND APPROVES IT ON THE RACE HE DESCRIBED, which is how the event and the race enter the calendar. */
+      await press(row.getByRole('button', { name: words('review.placeRace'), exact: true }))
+      await press(moderator.page.getByRole('group', { name: words('review.placeTitle') }).getByRole('button', { name: words('review.placeSave'), exact: true }))
+      await expect(row, 'his run is still in the queue after it was approved').toHaveCount(0)
+      await untilItStopsTalking(moderator)
+      quiet(moderator, 'the moderator approved the run on a new race')
+
+      /* HIS PROFILE: the race he described, with a number of points, and a way to the event that is now in the calendar. */
+      await open(visitor, `${state.portal}/sr/takmicar/${member.memberNumber}`)
+
+      const races = theRacesOnTheProfile(visitor.page)
+      const onTheProfile = await theCellUnder(races, theRowWith(races, raceName), words('profile.columns.points'))
+
+      expect(onTheProfile, 'his profile does not draw a number of points for the run').toMatch(POINTS)
+
+      await press(theRowWith(races, raceName).getByRole('link', { name: raceName }))
+      await shown(visitor.page.getByRole('heading', { level: 1, name: eventName }))
+      await untilItStopsTalking(visitor)
+
+      const results = theResultsOfTheEvent(visitor.page)
+
+      expect(await theCellUnder(results, theRowWith(results, member.name), words('profile.columns.points')), 'the event in the calendar says another number').toBe(onTheProfile)
+      quiet(visitor, 'a visitor read the profile and the new event')
+    })
+  })
+
+  test('R3: the moderator approves with a correction, refuses with a reason, and the refused run is sent again and approved', async ({ browser }) => {
+    const mark = aMark()
+    const event = await anEvent(state, `E2e Rtri ${mark}`, dayFrom(day, -6), [
+      { name: `Rtri polumaraton ${mark}`, date: dayFrom(day, -6), kind: 'length', distanceKm: 21.1, ascentM: 250, descentM: 250 },
+      { name: `Rtri deset ${mark}`, date: dayFrom(day, -6), kind: 'length', distanceKm: 10, ascentM: 0, descentM: 0 },
+    ])
+    const [corrected, refused] = event.races
+
+    if (corrected === undefined || refused === undefined) {
+      throw notMeasured('the event of R3 was made without its two races')
+    }
+
+    const member = await aPaidMember(state, 'Ispravka')
+    const his = await aVisitorWith(browser, state, member.session)
+    const moderator = await aVisitor(browser, state, 'moderator')
+    const visitor = await aVisitor(browser, state)
+    const reason = `Link ne vodi na rezultate ${mark}.`
+    const theRightLink = `https://btl-e2e.test/pravi-${mark}`
+
+    await withVisits([his, moderator, visitor], async () => {
+      /* HE SENDS 1:45:00 AND THE MODERATOR APPROVES 2:00:00 (the key `amended`, which the route reads and a renamed one it ignores). */
+      await reportsFromTheEvent(his, event.slug, corrected.name, ['1', '45', '0'])
+
+      const toCorrect = await hisRowInTheQueue(moderator, member, corrected.name)
+
+      await press(toCorrect.getByRole('button', { name: words('review.amend'), exact: true }))
+
+      const amending = moderator.page.getByRole('group', { name: words('review.amendTitle') })
+
+      await theTime(amending, '2', '0', '0')
+      await press(amending.getByRole('button', { name: words('review.amendSave'), exact: true }))
+      await expect(toCorrect, 'his run is still in the queue after it was approved with a correction').toHaveCount(0)
+      await untilItStopsTalking(moderator)
+
+      await open(visitor, `${state.portal}/sr/takmicar/${member.memberNumber}`)
+      expect(
+        await theCellUnder(theRacesOnTheProfile(visitor.page), theRowWith(theRacesOnTheProfile(visitor.page), corrected.name), words('profile.columns.time')),
+        'the profile counts the time he sent and not the one the moderator approved',
+      ).toBe('2:00:00')
+
+      /* HE SENDS ANOTHER RUN AND THE MODERATOR REFUSES IT WITH A REASON. */
+      await reportsFromTheEvent(his, event.slug, refused.name, ['0', '50', '0'])
+
+      const toRefuse = await hisRowInTheQueue(moderator, member, refused.name)
+
+      await press(toRefuse.getByRole('button', { name: words('review.sendBack'), exact: true }))
+
+      const refusing = moderator.page.getByRole('group', { name: words('review.sendBack') })
+
+      await refusing.getByLabel(words('review.reason'), { exact: true }).fill(reason)
+      await press(refusing.getByRole('button', { name: words('review.confirmSendBack'), exact: true }))
+      await expect(toRefuse, 'his run is still in the queue after it was refused').toHaveCount(0)
+      await untilItStopsTalking(moderator)
+
+      /* HE READS THE REASON ON HIS LIST, AND SENDS THE RUN AGAIN WITH THE RIGHT LINK. */
+      await open(his, `${state.portal}/sr/moji-rezultati`)
+
+      const sentIn = his.page.getByRole('region', { name: startingWith('myResults.sentIn') }).getByRole('listitem').filter({ hasText: refused.name })
+
+      await expect(sentIn, 'his list does not say the run was refused').toContainText(words('status.rejected'))
+      await expect(sentIn, 'his list does not carry the reason the moderator wrote').toContainText(reason)
+      await press(sentIn.getByRole('link', { name: words('myResults.sendAgainNamed', { name: refused.name }), exact: true }))
+      await shown(his.page.getByRole('heading', { level: 1, name: words('newResult.title') }))
+      await untilItStopsTalking(his)
+      await his.page.getByLabel(startingWith('newResult.link')).fill(theRightLink)
+      await press(his.page.getByRole('button', { name: words('newResult.submit'), exact: true }))
+      await sent(his)
+      quiet(his, 'he sent, read the refusal and sent again')
+
+      /* THE MODERATOR SEES IT AGAIN, WITH THE LINK HE SENT THE SECOND TIME, AND APPROVES IT. */
+      const again = await hisRowInTheQueue(moderator, member, refused.name)
+
+      await expect(again, 'the run he sent again is not in the queue').toHaveCount(1)
+      await expect(again.getByRole('link', { name: new RegExp(literally(refused.name)) }), 'the queue does not carry the link he sent again').toHaveAttribute('href', theRightLink)
+      await press(again.getByRole('button', { name: words('review.approve'), exact: true }))
+      await expect(again, 'the run he sent again is still in the queue after it was approved').toHaveCount(0)
+      await untilItStopsTalking(moderator)
+      quiet(moderator, 'the moderator corrected, refused and approved')
+
+      await open(visitor, `${state.portal}/sr/takmicar/${member.memberNumber}`)
+      expect(
+        await theCellUnder(theRacesOnTheProfile(visitor.page), theRowWith(theRacesOnTheProfile(visitor.page), refused.name), words('profile.columns.time')),
+        'the run he sent again does not count on his profile',
+      ).toBe('50:00')
+      quiet(visitor, 'a visitor read the profile')
+    })
+  })
+
+  test('R4: a member corrects a counted result and the old one stands until the moderator decides, then takes it back and the correction goes with it', async ({ browser }) => {
+    const mark = aMark()
+    const event = await anEvent(state, `E2e Rcetiri ${mark}`, dayFrom(day, -4), [
+      { name: `Rcetiri polumaraton ${mark}`, date: dayFrom(day, -4), kind: 'length', distanceKm: 21.1, ascentM: 0, descentM: 0 },
+      { name: `Rcetiri deset ${mark}`, date: dayFrom(day, -4), kind: 'length', distanceKm: 10, ascentM: 0, descentM: 0 },
+    ])
+    const [changed, kept] = event.races
+
+    if (changed === undefined || kept === undefined) {
+      throw notMeasured('the event of R4 was made without its two races')
+    }
+
+    const member = await aPaidMember(state, 'Povlacenje')
+
+    /* TWO RESULTS OF HIS THAT COUNT, so the one he takes back is never his only one. */
+    await aCountedResult(state, member, changed.id, 21.1, 6300)
+    await aCountedResult(state, member, kept.id, 10, 3000)
+
+    const his = await aVisitorWith(browser, state, member.session)
+    const moderator = await aVisitor(browser, state, 'moderator')
+    const visitor = await aVisitor(browser, state)
+
+    await withVisits([his, moderator, visitor], async () => {
+      /* THE CORRECTION, FROM HIS LIST: a new time and a new proof. */
+      await open(his, `${state.portal}/sr/moji-rezultati`)
+      await press(his.page.getByRole('link', { name: words('myResults.changeNamed', { name: changed.name }), exact: true }))
+      await shown(his.page.getByRole('heading', { level: 1, name: words('newResult.title') }))
+      await untilItStopsTalking(his)
+      await theTime(his.page, '1', '50', '0')
+      await his.page.getByLabel(startingWith('newResult.link')).fill(`https://btl-e2e.test/ispravka-${mark}`)
+      await press(his.page.getByRole('button', { name: words('newResult.submit'), exact: true }))
+      await sent(his)
+
+      /* WHILE IT WAITS: his list says so, and the result that counts is still the old one, on his list and on his profile. */
+      await open(his, `${state.portal}/sr/moji-rezultati`)
+      await expect(
+        his.page.getByRole('region', { name: startingWith('myResults.sentIn') }).getByRole('listitem').filter({ hasText: changed.name }),
+        'his list does not say the correction waits',
+      ).toContainText(words('status.pending'))
+
+      const counted = his.page.getByRole('table', { name: words('myResults.counted'), exact: true })
+
+      expect(await theCellUnder(counted, theRowWith(counted, changed.name), words('profile.columns.time')), 'his list counts the correction before anybody decided it').toBe('1:45:00')
+
+      await open(visitor, `${state.portal}/sr/takmicar/${member.memberNumber}`)
+      expect(
+        await theCellUnder(theRacesOnTheProfile(visitor.page), theRowWith(theRacesOnTheProfile(visitor.page), changed.name), words('profile.columns.time')),
+        'the profile counts the correction before anybody decided it',
+      ).toBe('1:45:00')
+
+      const waiting = await hisRowInTheQueue(moderator, member, changed.name)
+
+      expect(await theCellUnder(theQueueOfResults(moderator.page), waiting, words('profile.columns.time')), 'the queue does not hold the time of the correction').toBe('1:50:00')
+
+      /* HE TAKES THE RESULT BACK, from his list, and the question is answered. */
+      await open(his, `${state.portal}/sr/moji-rezultati`)
+      await press(his.page.getByRole('button', { name: words('admin.form.deleteNamed', { name: changed.name }), exact: true }))
+      await press(his.page.getByRole('dialog', { name: words('results.deleteAsk') }).getByRole('button', { name: words('admin.form.delete'), exact: true }))
+      await expect(theRowWith(counted, changed.name), 'the result he took back is still on his list').toHaveCount(0)
+      await untilItStopsTalking(his)
+      quiet(his, 'he corrected a result and took it back')
+
+      /* THE RESULT IS GONE FROM HIS PROFILE AT ONCE, THE OTHER ONE STAYS, AND THE CORRECTION IS GONE FROM THE QUEUE. */
+      await open(visitor, `${state.portal}/sr/takmicar/${member.memberNumber}`)
+      await expect(theRowWith(theRacesOnTheProfile(visitor.page), changed.name), 'the result he took back is still on his profile').toHaveCount(0)
+      await expect(theRowWith(theRacesOnTheProfile(visitor.page), kept.name), 'the result he did not touch is gone from his profile').toHaveCount(1)
+      quiet(visitor, 'a visitor read the profile')
+
+      await expect(await hisRowInTheQueue(moderator, member, changed.name), 'the correction of a result that is gone still waits in the queue').toHaveCount(0)
+      quiet(moderator, 'the moderator read the queue')
+    })
+  })
+}
+
+if (theLeagueEnters) {
+  test('R5: the league enters a run for a member from the page of the event, and it is on his profile and on the event at once, with one number', async ({ browser }) => {
+    const mark = aMark()
+    const event = await anEvent(state, `E2e Rpet ${mark}`, dayFrom(day, -5), [
+      { name: `Rpet deset ${mark}`, date: dayFrom(day, -5), kind: 'length', distanceKm: 10, ascentM: 0, descentM: 0 },
+      { name: `Rpet polumaraton ${mark}`, date: dayFrom(day, -5), kind: 'length', distanceKm: 21.1, ascentM: 250, descentM: 250 },
+    ])
+    const [, race] = event.races
+
+    if (race === undefined) {
+      throw notMeasured('the event of R5 was made without its second race')
+    }
+
+    /* TWO MEMBERS THE TYPED WORDS BOTH MATCH, the other one made first, so the first one offered is not his. */
+    const other = await aPaidMember(state, 'UnosA')
+    const member = await aPaidMember(state, 'UnosB')
+
+    /* AND A RUN OF THE OTHER ONE, on a race of an event of its own and longer than the one entered for him (15 km
+       against 21,1), so the board of kilometres the case reads at the end holds a second member whose number is
+       not his: a board that drew the first row's figure, or the first row's name, on every row would still pass on
+       a board that holds one of them. */
+    const farther = await anEvent(state, `E2e Rpet drugi ${mark}`, dayFrom(day, -5), [
+      { name: `Rpet petnaest ${mark}`, date: dayFrom(day, -5), kind: 'length', distanceKm: 15, ascentM: 0, descentM: 0 },
+    ])
+
+    await aCountedResult(state, other, farther.races[0]?.id ?? -1, 15, 4800)
+
+    const moderator = await aVisitor(browser, state, 'moderator')
+    const visitor = await aVisitor(browser, state)
+
+    await withVisits([moderator, visitor], async () => {
+      await open(moderator, `${state.portal}/sr/kalendar/${event.slug}`)
+      await press(theWayToEnter(moderator.page, race.name))
+
+      const inRow = (field: string) => words('leagueResults.inRow', { field, which: 1 })
+      const who = moderator.page.getByRole('combobox', { name: inRow(words('leagueResults.member')), exact: true })
+
+      await shown(who)
+      await untilItStopsTalking(moderator)
+      await who.fill('E2eUnos')
+
+      const offered = moderator.page.getByRole('listbox', { name: words('form.members') })
+
+      await expect(offered.getByRole('option', { name: `${other.name} (${other.memberNumber})`, exact: true }), 'the other member is not offered for the words typed').toBeVisible()
+      await press(offered.getByRole('option', { name: `${member.name} (${member.memberNumber})`, exact: true }))
+      await moderator.page.getByLabel(inRow(words('newResult.hours')), { exact: true }).fill('1')
+      await moderator.page.getByLabel(inRow(words('newResult.minutes')), { exact: true }).fill('50')
+      await moderator.page.getByLabel(inRow(words('newResult.seconds')), { exact: true }).fill('0')
+      await press(moderator.page.getByRole('button', { name: words('leagueResults.save'), exact: true }))
+      await expect(theResultsOfTheEvent(moderator.page), 'the page of the event was not opened again after the save').toBeVisible()
+      await untilItStopsTalking(moderator)
+      quiet(moderator, 'the league entered a run')
+
+      await open(visitor, `${state.portal}/sr/takmicar/${member.memberNumber}`)
+
+      const races = theRacesOnTheProfile(visitor.page)
+      const onTheProfile = await theCellUnder(races, theRowWith(races, race.name), words('profile.columns.points'))
+
+      expect(onTheProfile, 'his profile does not draw a number of points for the run').toMatch(POINTS)
+      expect(await theCellUnder(races, theRowWith(races, race.name), words('profile.columns.time')), 'his profile does not hold the time the league entered').toBe('1:50:00')
+
+      await open(visitor, `${state.portal}/sr/kalendar/${event.slug}`)
+
+      const results = theResultsOfTheEvent(visitor.page)
+
+      expect(await theCellUnder(results, theRowWith(results, member.name), words('profile.columns.points')), 'the page of the event says another number').toBe(onTheProfile)
+      await expect(theRowWith(results, other.name), 'the run was entered for the other member').toHaveCount(0)
+      quiet(visitor, 'a visitor read the profile and the event')
+
+      /* THE TOP LISTS: before 1.1.2027 they open on the warm-up, and his run, which is in no season, is on it with the
+         length the league entered for him. The figure is read under his name and the other member's under his, and
+         they are the two lengths the case made: 21,10 and 15,00. */
+      await open(visitor, `${state.portal}/sr/top-liste`)
+      await expect(
+        visitor.page.getByRole('combobox', { name: words('rankings.season'), exact: true }).locator('option:checked'),
+        'the top lists do not open on the warm-up before the first season',
+      ).toHaveText(words('rankings.warmUp'))
+
+      const kilometers = visitor.page.getByRole('table', { name: words('topBoards.kilometers'), exact: true })
+
+      expect(await theCellUnder(kilometers, theRowWith(kilometers, member.name), words('topBoards.columns.distance')), 'the top list of kilometres does not hold the length the league entered for him').toBe('21,10')
+      expect(await theCellUnder(kilometers, theRowWith(kilometers, other.name), words('topBoards.columns.distance')), 'the top list of kilometres does not hold the length of the other member').toBe('15,00')
+      quiet(visitor, 'a visitor read the top lists')
+    })
+  })
+}

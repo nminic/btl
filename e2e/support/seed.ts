@@ -151,7 +151,7 @@ async function signedIn(where: Where, email: string): Promise<Person> {
 
 type Due = { competitorId: number; firstName: string; expected: number }
 
-async function theDueOf(admin: Person, firstName: string): Promise<Due> {
+export async function theDueOf(admin: Person, firstName: string): Promise<Due> {
   const read: unknown = (await admin.send('GET', '/api/payments')).json()
   const accounts: unknown = typeof read === 'object' && read !== null && 'accounts' in read ? read.accounts : []
   const found = (Array.isArray(accounts) ? accounts : []).find(

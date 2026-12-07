@@ -25,6 +25,11 @@ export async function aVisitor(browser: Browser, state: State, role?: string): P
     throw notMeasured(`the seed made no ${role} on ${state.day}: ${JSON.stringify(state.refused)}`)
   }
 
+  return aVisitorWith(browser, state, session)
+}
+
+/** A visitor with the session a file holds (a member a case made for itself), or nothing signed in. */
+export async function aVisitorWith(browser: Browser, state: State, session: string | undefined): Promise<Visit> {
   const context = await browser.newContext(session === undefined ? {} : { storageState: session })
   const ears = await listen(context)
   const page = await context.newPage()
