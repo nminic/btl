@@ -1,11 +1,11 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import type { Moderator } from '../data/types'
-import { RoleContext, type Role, type RoleValue } from './context'
+import { RoleContext, type Role, type RoleValue, type TheServersModerator } from './context'
 
 type Props = {
   initialRole?: Role
   /** Which moderator the visit starts as, where it starts as one at all. */
-  initialModerator?: Moderator | null
+  initialModerator?: Moderator | TheServersModerator | null
   children: ReactNode
 }
 
@@ -35,12 +35,12 @@ export function RoleProvider({
   initialModerator = null,
   children,
 }: Props) {
-  const [who, setWho] = useState<{ role: Role; moderator: Moderator | null }>({
+  const [who, setWho] = useState<{ role: Role; moderator: Moderator | TheServersModerator | null }>({
     role: initialRole,
     moderator: initialModerator,
   })
 
-  const become = useCallback((role: Role, moderator: Moderator | null = null) => {
+  const become = useCallback((role: Role, moderator: Moderator | TheServersModerator | null = null) => {
     setWho({ role, moderator })
   }, [])
 

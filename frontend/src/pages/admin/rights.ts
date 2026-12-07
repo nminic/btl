@@ -176,8 +176,21 @@ export function grantedCount(moderator: Moderator, rights: Rights): number {
  *   comes off the role, not off the word "moderator": until the switch could
  *   name one, nothing connected the person signed in to a row in the table, and
  *   the matrix could not have been enforced even by a screen that tried.
+ *   **A moderator the server named holds what the server said and nothing else**
+ *   (owner, PDL 06.12.2026, „Moderator koji se prijavi radi na ekranu po svojim
+ *   pravima"). His record is read on its own and never through the visit's overlay:
+ *   the overlay is what `AdminModerators` writes for whichever moderator the
+ *   superadmin just changed, keyed by his id and kept across a sign out, so read
+ *   through it a moderator signing in at the superadmin's tab would hold the
+ *   superadmin's visit (owner, 06.12.2026, among the options offered with my
+ *   recommendation). The overlay stays for the development switch, whose
+ *   simulation is exactly what it is for.
  * - Everybody else holds nothing. A visitor and a competitor never reach these
- *   screens at all, and a moderator nobody has named is nobody.
+ *   screens at all, and a moderator nobody has named is nobody. **Asked of the
+ *   role and not only of the record**: a record beside a role that is not a
+ *   moderator's is a record about somebody else, and the screens that ask `may`
+ *   without the outer door (`Calendar`, `EventActions`, `EventDetail`, `Payments`,
+ *   `whoReadsTheData`) would otherwise hand a member a moderator's boxes.
  *
  * A predicate rather than a boolean per call, because a screen that filters a
  * list asks this of every row and a hook cannot be called in a loop.
@@ -192,7 +205,11 @@ export function useMay(): (right: string) => boolean {
         return true
       }
 
-      return moderator !== null && allowed(moderator, right, rights)
+      if (role !== 'moderator' || moderator === null) {
+        return false
+      }
+
+      return 'told' in moderator ? moderator.rights.includes(right) : allowed(moderator, right, rights)
     },
     [role, moderator, rights],
   )

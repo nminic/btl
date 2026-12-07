@@ -133,6 +133,36 @@ class WhatHeMayDo {
 	}
 
 	/**
+	 * THE BOXES TICKED FOR HIM, ONE BY ONE, when his role is given its rights one box at a time,
+	 * and null when it is not.
+	 *
+	 * <p>Owner, PDL 06.12.2026: „Moderator koji se prijavi radi na ekranu po svojim pravima: nov
+	 * inkrement uvodi rutu koja prijavljenom moderatoru vraća njegova prava, pa meni i vrata
+	 * Administracije rade po njima." {@link MeApi} hands this to the screen, so the screen asks the
+	 * very statements every door of this file asks and there is no second reading of what he holds.
+	 *
+	 * <p><b>Null and not empty for every mode but {@code granted}</b>, and the two are different
+	 * answers. A moderator with no box ticked holds nothing and is told an empty list. The superadmin
+	 * holds everything without a single tick ({@code all}), and a member or a visitor holds nothing
+	 * whatever is ticked ({@code none}); for neither of them is a list of ticks the answer to „what
+	 * may he do", so neither is handed one, and the answer they get is the answer they got before.
+	 *
+	 * <p><b>Asked of the principal the caller hands in</b>, which is the role {@link WhoIsAsking}
+	 * decided and the account of the cookie, and never of anything in the request: the same
+	 * {@link #rightsOf} every door reads.
+	 *
+	 * @param asking the member this request belongs to, as the chain decided
+	 * @return the codes as {@code admin_right.code} generates them, in alphabetical order so that the
+	 *         answer does not depend on the order the table holds its rows in; null unless the mode is
+	 *         {@code granted}
+	 */
+	List<String> givenOneByOne(WhoIsAsking.Member asking) {
+		AdminRights his = rightsOf(asking);
+
+		return his.mode() == AdminRights.Mode.GRANTED ? his.granted().stream().sorted().toList() : null;
+	}
+
+	/**
 	 * What whoever is asking holds, in the shape {@link AdminRights} answers from.
 	 *
 	 * <p>The mode comes off the ROLE and the ticks off the account. Both halves are

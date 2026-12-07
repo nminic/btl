@@ -551,6 +551,11 @@ export const whoIAm = {
      never became a member may. The sample is a member with a number, so no; a case about the button puts its own
      server in front. */
   mayLeave: false,
+  /* The boxes the superadmin ticked for him (`MeApi.WhoIAm.rights`, owner PDL 06.12.2026), which the server
+     answers a moderator alone and leaves out for every other role. The sample is a member, so the harness leaves
+     it out of what it answers for him (`asAnswered` keeps only what the caller's answer carries); it stands here
+     because the set of names is the server's, and the name is one of them. */
+  rights: [],
 }
 
 /**
