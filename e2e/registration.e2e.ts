@@ -98,7 +98,14 @@ test('N1: a visitor registers through the form and nginx, the letter comes, the 
     await expect(page.getByText(email), 'the screen does not say which address the letter went to').toBeVisible()
 
     /* NOBODY CAN SIGN IN WITH AN ADDRESS NOBODY CONFIRMED, so confirming it is what changes that. */
-    expect((await signIn(new Person(state.backend), email)).status, 'an address nobody confirmed could sign in').not.toBe(204)
+    /* WITH THE PASSWORD HE REGISTERED WITH, not the run's (`signIn` of the seed sends the run's, which no one here
+       registered with, so it would be refused for the password whatever the address). The route answers 401 for all its
+       refusals alike (SignInApi), so what tells this one from a wrong password is that the SAME password signs him in
+       with 204 after the link, below, through the form. */
+    expect(
+      (await new Person(state.backend).send('POST', '/api/sign-in', { email, password })).status,
+      'an address nobody confirmed could sign in, or was refused for some other reason than the confirmation',
+    ).toBe(401)
 
     const link = theLinkOf(await theLetterTo(state.mailbox, email))
 
