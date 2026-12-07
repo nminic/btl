@@ -15,7 +15,9 @@
  *       (the one the payments screen lists).</li>
  *   <li>The SCREEN'S OWN REQUESTS are what the superadmin's page asks the server for when it opens the address
  *       and the front page did not already ask: no list of routes is written here. The ones that matter are
- *       those a visitor is refused (401): the others are public, and a public answer says nothing of the door.</li>
+ *       those a visitor is refused (401): the others are public, and a public answer says nothing of the door.
+ *       A request a visitor is answered 404 or 403 is a route that hides itself from him, against ADL A8, and is
+ *       reported and not dropped (`sortTheRequests`).</li>
  *   <li>THE DOOR is whether the page, opened as the role, stays on the address (open) or is sent away (shut).</li>
  *   <li>THE SERVER is asked for each of those requests as the role, through nginx. ADL A8: with the door open the
  *       answer is 200; with it shut, 401 to somebody not signed in and 404 to somebody who is (never 403).</li>
@@ -31,7 +33,7 @@
  */
 import { expect, test, type Browser } from '@playwright/test'
 import { readTheRouter } from './support/addresses.ts'
-import { addressOf, attribute, wherePart, type Entry, type Visit } from './support/attribution.ts'
+import { addressOf, attribute, sortTheRequests, wherePart, type Entry, type Visit } from './support/attribution.ts'
 import { whatWasHeard } from './support/listening.ts'
 import { aVisitor, open } from './support/opening.ts'
 import { Person } from './support/portal.ts'
@@ -107,6 +109,7 @@ async function theSuperadminReadsEveryAddress(browser: Browser): Promise<Entry[]
     const baseline = new Set(asked)
     const anonymous = new Person(state.portal)
     const visits: Visit[] = []
+    const hiding: string[] = []
 
     /* THE HUB OF THE VERIFICATION NAMES ITS QUEUES, and they are the addresses `:queue` stands for. */
     await open(visit, `${state.portal}/sr/administracija/verifikacija`)
@@ -139,13 +142,10 @@ async function theSuperadminReadsEveryAddress(browser: Browser): Promise<Entry[]
 
       expect(endedOn(endedAt, address), `the superadmin was sent away from /sr/${address}, to ${visit.page.url()}`).toBe(true)
 
-      const own: string[] = []
+      const sorted = await sortTheRequests(asked, baseline, async (request) => (await anonymous.send('GET', request)).status)
+      const own = sorted.own
 
-      for (const one of asked) {
-        if (!baseline.has(one) && (await anonymous.send('GET', one)).status === 401) {
-          own.push(one)
-        }
-      }
+      hiding.push(...sorted.hiding.map(({ request, status }) => `/sr/${address} asks for ${request}, and a visitor is answered ${status} instead of 401`))
 
       /* THE REQUESTS BELONG TO THE ADDRESS THE PAGE ENDED ON (`support/attribution.ts`): the hub sends on, and what
          the screen it sent on to asks for is that screen's. */
@@ -153,6 +153,9 @@ async function theSuperadminReadsEveryAddress(browser: Browser): Promise<Entry[]
     }
 
     expect(whatWasHeard(visit.ears.heard()), 'what the pages of administration said to the superadmin').toEqual([])
+    /* A ROUTE THAT HIDES ITSELF FROM A VISITOR with 404 or 403 is against ADL A8 (a visitor is owed 401), and was dropped
+       from the measurement without a word while only the 401s were kept (`support/attribution.ts`, `sortTheRequests`). */
+    expect(hiding, 'what the pages of administration ask for that a visitor is refused with another number than 401').toEqual([])
 
     observed = attribute(visits)
 

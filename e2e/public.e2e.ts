@@ -78,7 +78,12 @@ test('the teams agree with the window of the day: made where it is open, refused
     expect(JSON.stringify(listed), 'the team the seed made is not in the list of teams').toContain(state.facts.team?.slug ?? '-')
   } else {
     expect(state.facts.team, 'the window is shut on this day and the seed made a team').toBeUndefined()
-    expect(state.refused.team, 'the window is shut and the route did not say so').toContain('theWindowIsShut')
+    /* THE REASON IS READ OUT OF THE BODY THE SERVER ANSWERED THE SEED'S REQUEST WITH, so it is there only if the request was sent
+       and refused for that reason, and the empty list below is the list of a window that was shut and not of a seed that never
+       asked (`support/seed.ts`). */
+    const said: unknown = JSON.parse(state.refused.team ?? 'null')
+
+    expect(typeof said === 'object' && said !== null && 'reason' in said ? said.reason : undefined, 'the window is shut and the route did not say so').toBe('theWindowIsShut')
     expect(listed, 'the window is shut and there is a team in the list').toEqual([])
   }
 })

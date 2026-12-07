@@ -5,10 +5,12 @@
  *   <li><b>N9, one tab and two people.</b> The portal keeps the answers of the server for a whole visit, and
  *       signing in and out happen in place, with nothing reloaded. Two faults of that shape were written down
  *       and are fixed in the code (`session/theCachesFollowTheReader.ts`, PENDING 28771 and PR 473), so these
- *       cases hold the CORRECT behaviour: the queue the administration reads is asked for again for the next
- *       person, and the team of a member who hides his profile is the same team after a sign-in in place as
- *       after a load. The second half needs a team, which exists only on the days the window of transfers is
- *       open (`THE_WINDOW_IS_OPEN_ON`): on the other day it is NOT measured, and that is a written boundary.</li>
+ *       cases hold the CORRECT behaviour: the competitors are asked for again for the next reader, and the team
+ *       of a member who hides his profile is the same team after a sign-in in place as after a load. The second
+ *       half needs a team, which exists only on the days the window of transfers is open
+ *       (`THE_WINDOW_IS_OPEN_ON`): on the other day it is NOT measured, and that is a written boundary. The queue
+ *       of the administration (`GET /api/verification`) being asked for again for the next person is NOT measured
+ *       by any case here, and the note under the first case says why.</li>
  *   <li><b>N10, the session gone in the middle of a form.</b> The cookie is taken out of the browser
  *       while the form is filled, so no time has to pass. NOTHING RECORDS WHAT THE SCREEN SHOULD SAY then
  *       (the sentence that is drawn today is the one for a busy server, `server.wrong`), so the case holds only
@@ -25,7 +27,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readTheRouter } from './support/addresses.ts'
 import { whatWasHeard } from './support/listening.ts'
-import { aVisitor, open, untilItStopsTalking } from './support/opening.ts'
+import { aVisitor, open, untilItStopsTalking, type Visit } from './support/opening.ts'
 import { Person } from './support/portal.ts'
 import { THE_WINDOW_IS_OPEN_ON } from './support/seed.ts'
 import { signsOutThroughTheMenu, theAccountMenu, theFormSignsIn, theServerSaysOf } from './support/signingIn.ts'
@@ -81,16 +83,20 @@ test('N9: the tab that was a visitor and became a member, and then nobody again,
 
     /* A MEMBER SIGNS IN, IN PLACE: the page is not loaded again, and what the tab holds is what a visitor was answered. */
     await theFormSignsIn(visit, state, emailOf('standing'), state.password, true)
-    await goWithoutALoad(visit.page, '/sr/top-liste')
+    await goWithoutALoad(visit, '/sr/top-liste')
 
     const asMember = asked.length
 
-    expect(asMember, 'the competitors a visitor was answered were kept in the tab and drawn to the member').toBeGreaterThan(asVisitor)
+    /* WHAT THIS LEG MEASURES IS THAT THE COMPETITORS WERE ASKED FOR AGAIN AFTER THE SIGN-IN, and not that the tab dropped what
+       a visitor was answered: measured on 07.12.2026, taking `competitors` out of the list the tab drops on a change of
+       reader, and dropping nothing at all, did NOT fail this leg, because something else on the screen asks again after a
+       sign-in. The guard of the drop is the sign-out leg below, which fails on both. */
+    expect(asMember, 'the competitors were not asked for again after the sign-in in place').toBeGreaterThan(asVisitor)
     expect(asked.at(-1)?.status).toBe(200)
 
     /* AND HE SIGNS OUT, IN PLACE: the next screen is read by nobody. */
     await signsOutThroughTheMenu(visit.page)
-    await goWithoutALoad(visit.page, '/sr/takmicari')
+    await goWithoutALoad(visit, '/sr/takmicari')
 
     expect(asked.length, 'the competitors a member was answered were kept in the tab and drawn to a visitor').toBeGreaterThan(asMember)
     expect(whatWasHeard(visit.ears.heard()), 'what the page said while one person came and went').toEqual([])
@@ -107,14 +113,23 @@ test('N9: the tab that was a visitor and became a member, and then nobody again,
  * never asked for it either. Two different readers who both ask do not exist on this stack.
  */
 
-/** Goes to an address by the history the router listens to, so the page is not loaded again, and waits for it to stop talking. */
-async function goWithoutALoad(page: Page, to: string): Promise<void> {
-  await page.evaluate((address) => {
+/**
+ * Goes to an address by the history the router listens to, so the page is not loaded again, and waits for it to stop talking.
+ *
+ * <p><b>It waits for what only the NEW screen has, which is its heading</b>: the heading of the screen that was there is
+ * in the document at the moment of the click, so waiting for `h1` to be attached was satisfied at once and what was left
+ * was a pause of a second and a half, which a slow runner lost (PR 885, review). The heading is compared with the one
+ * the old screen had, so the screens of one case must not share a heading, and they do not.
+ */
+async function goWithoutALoad(visit: Visit, to: string): Promise<void> {
+  const before = await visit.page.locator('h1').first().innerText()
+
+  await visit.page.evaluate((address) => {
     window.history.pushState({}, '', address)
     window.dispatchEvent(new PopStateEvent('popstate'))
   }, to)
-  await page.locator('h1').first().waitFor({ state: 'attached', timeout: 30_000 })
-  await page.waitForTimeout(1_500)
+  await visit.page.waitForFunction((was) => (document.querySelector('h1')?.textContent ?? '').trim() !== was.trim(), before, { timeout: 30_000 })
+  await untilItStopsTalking(visit)
 }
 
 if (windowIsOpen) {
@@ -140,8 +155,7 @@ if (windowIsOpen) {
         await theFormSignsIn(visit, state, emailOf('standing'), state.password, true)
 
         /* THE TEAM IS OPENED WITHOUT A LOAD. */
-        await goWithoutALoad(visit.page, `/sr/tim/${slug}`)
-        await untilItStopsTalking(visit)
+        await goWithoutALoad(visit, `/sr/tim/${slug}`)
 
         const inPlace = await visit.page.locator('main').innerText()
 
@@ -214,7 +228,11 @@ test('N10: the session is gone in the middle of a form: a warning that is not su
   }
 })
 
-/** Which reader the menu is drawn for, from what the server says of the person, and never from the role that was asked for. */
+/**
+ * Which reader the menu is drawn for, from what the server says of the person: the member number and whether the fee
+ * stands. The role is read in one place only, because the answer of `GET /api/me` does not tell an account that has
+ * no profile (a moderator the seed makes) from a member who has not paid, and the portal draws them differently.
+ */
 async function theReaderOf(role: string): Promise<'neverPaid' | 'lapsed' | 'standing' | 'account'> {
   const said = await theServerSaysOf(state, role)
 

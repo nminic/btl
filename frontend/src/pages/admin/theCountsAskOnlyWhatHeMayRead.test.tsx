@@ -126,6 +126,45 @@ describe('a moderator who holds a record and no queue', () => {
   }, SLOW)
 })
 
+describe('a moderator who holds the payments, on a screen that is not the payments', () => {
+  it('has the header ask who owes a fee, since nothing but the header reads it there', async () => {
+    const asked = aServerThatNames('moderator', ['queue:payments'])
+
+    renderAt('/sr')
+
+    await waitFor(() => expect(timesAsked(asked, '/api/payments')).toBeGreaterThan(0))
+  }, SLOW)
+})
+
+describe('a moderator who holds a queue and a record, and whose queue file has not come back yet', () => {
+  it('is taken to the queue that has something waiting once the file arrives, and not to the record before it does', async () => {
+    const disc = globalThis.fetch
+
+    /* THE QUEUE FILE IS HELD FOR 400 ms, the answer being the disc's own, and what is held is the only thing that
+       tells „waits for the queue file" from „waits for the payments, which he never asked for": with both
+       answers instant, the way into administration lands on the queue whichever of the two it waits for. */
+    server = serverThat((path) =>
+      path === '/api/me'
+        ? json({
+            role: 'moderator',
+            account: 7,
+            mailLanguage: 'sr',
+            seasonsOpenForAReport: [2027],
+            mayLeave: false,
+            rights: ['queue:comments', 'entity:pricing'],
+          })
+        : path === '/api/verification'
+          ? new Promise<Response>((resolve) => setTimeout(resolve, 400)).then(() => disc(path))
+          : null,
+    )
+
+    const { router } = renderAt('/sr/administracija')
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/sr/${QUEUE.comments.path}`))
+    expect(timesAsked(server.asked, '/api/payments')).toBe(0)
+  }, SLOW)
+})
+
 describe('the superadmin', () => {
   it('asks for both, which he holds by his role and not by a list', async () => {
     const asked = aServerThatNames('superadmin', [])
@@ -152,5 +191,20 @@ describe('a reader that stops being asked for', () => {
     rerender({ may: false })
 
     expect(result.current.status).toBe('loading')
+  }, SLOW)
+
+  it('reads when it starts being asked for, which is how a role that arrives after the first screen gets its counts', async () => {
+    clearResourceCache()
+    server = serverThat((path) => (path === '/api/payments' ? json({ season: 2027, accounts: [] }) : null))
+
+    const { result, rerender } = renderHook(({ may }: { may: boolean }) => usePaymentsDueForTheCount(may), {
+      initialProps: { may: false },
+    })
+
+    expect(result.current.status).toBe('loading')
+
+    rerender({ may: true })
+
+    await waitFor(() => expect(dataOr(result.current, null)).not.toBeNull())
   }, SLOW)
 })

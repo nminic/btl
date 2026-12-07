@@ -914,6 +914,65 @@ describe('which races count towards a competition', () => {
 
       expect(signIn).toHaveAttribute('href', '/sr/prijava')
       expect(signIn).toHaveAttribute('target', '_blank')
+      /* „Upisano ostaje": the session ending is not a press that was taken, so the two choosers hold what was
+         chosen, as they do under the lock above, and nothing was counted (review of PR 886, round 2). */
+      expect(screen.getByLabelText('Događaj', { selector: `#league-moderation-${ACTED}-event` })).toHaveValue(
+        String(A_DAY_NOBODY_COUNTS),
+      )
+      expect(screen.getByLabelText('Trka', { selector: `#league-moderation-${ACTED}-race` })).toHaveValue(
+        String(THE_RACE_OF_THAT_DAY),
+      )
+      expect(within(box).getAllByRole('button', { name: /^Izbaci trku/ })).toHaveLength(2)
+
+      server.stop()
+    }, SLOW)
+
+    it('takes the session sentence away when the next press goes through, with the way to sign in', async () => {
+      const server = inTurn(() => new Response(null, { status: 401 }), did)
+      const user = await openTheBox()
+
+      await chooseADay(user)
+      await user.click(screen.getByRole('button', { name: 'Dodaj u ligu' }))
+
+      const box = must(document.getElementById(`league-moderation-${ACTED}`), 'the box')
+
+      expect(await within(box).findByRole('alert', {}, { timeout: HALF })).toHaveTextContent('U međuvremenu si odjavljen')
+
+      await user.click(within(box).getByRole('button', { name: 'Dodaj u ligu' }))
+
+      await waitFor(() => {
+        expect(within(box).getAllByRole('button', { name: /^Izbaci trku/ })).toHaveLength(3)
+      }, { timeout: HALF })
+      expect(screen.queryByText(/U međuvremenu si odjavljen/)).not.toBeInTheDocument()
+      expect(within(box).queryByRole('link', { name: 'Otvori prijavu u novoj kartici' })).not.toBeInTheDocument()
+
+      server.stop()
+    }, SLOW)
+
+    it('takes the session sentence away when the next press is refused by the lock, and the other way round', async () => {
+      const server = inTurn(() => new Response(null, { status: 401 }), theProxy, () => new Response(null, { status: 401 }))
+      const user = await openTheBox()
+
+      await chooseADay(user)
+      await user.click(screen.getByRole('button', { name: 'Dodaj u ligu' }))
+
+      const box = must(document.getElementById(`league-moderation-${ACTED}`), 'the box')
+
+      expect(await within(box).findByRole('alert', {}, { timeout: HALF })).toHaveTextContent('U međuvremenu si odjavljen')
+
+      await user.click(within(box).getByRole('button', { name: 'Dodaj u ligu' }))
+
+      /* The lock now, and the session's way to sign in is gone with its sentence. */
+      expect(await within(box).findByText(SENTENCE, {}, { timeout: HALF })).toBeInTheDocument()
+      expect(screen.queryByText(/U međuvremenu si odjavljen/)).not.toBeInTheDocument()
+      expect(within(box).queryByRole('link', { name: 'Otvori prijavu u novoj kartici' })).not.toBeInTheDocument()
+
+      await user.click(within(box).getByRole('button', { name: 'Dodaj u ligu' }))
+
+      /* And the session again: the lock's sentence and its link are gone. */
+      expect(await within(box).findByText(/U međuvremenu si odjavljen/, {}, { timeout: HALF })).toBeInTheDocument()
+      expect(screen.queryByText(SENTENCE)).not.toBeInTheDocument()
+      expect(within(box).queryByRole('link', { name: OPEN })).not.toBeInTheDocument()
 
       server.stop()
     }, SLOW)

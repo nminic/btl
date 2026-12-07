@@ -125,6 +125,21 @@ describe('the mark of his card in the address of his own profile', () => {
     expect(namedAsItsOwn()).toEqual([`${ORIGIN}${HIS_PAGE}`, `${ORIGIN}${HIS_PAGE}`])
   }, SLOW)
 
+  /* THE STAFF WHO ARE MEMBERS TOO. The reading of „his own page" is the member the session names and
+     not the role, so a moderator or the superadmin who holds a number and a fee that stands is asked
+     for the mark like any member. Every other case of this file is a competitor, which let a
+     condition on the role pass unseen (review of PR 887, 07.12.2026). */
+  it.each(['moderator', 'superadmin'] as const)('is written for a %s who is a member with a fee that stands', async (role) => {
+    const asked = marks((page) => json({ mark: page === '000009-sr' ? 'b7e2' : '0000' }))
+    const { router } = renderAt(HIS_PAGE, role, HIM.memberNumber)
+
+    await waitFor(() => {
+      expect(router.state.location.search).toBe('?k=b7e2')
+    })
+
+    expect(askedForAMark(asked)).toEqual(['/api/cards/marks/000009-sr'])
+  }, SLOW)
+
   /* „MOJ PROFIL" LEADS HERE, and with the mark (owner, 16.11.2026, PDL P11, „Moj profil vodi na javnu
      adresu člana”: „uvek otvori onu koju moze lako da share-uje drugima kako smo danas vec napravili").
      Until that day his profile was drawn at `/moj-profil` itself and the mark was never written there. He
