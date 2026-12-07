@@ -105,16 +105,9 @@ test('E1: the superadmin makes an event with two races on the screen of events, 
       expect(await ofTheRace(visitor.page, race, 'event.distance'), `the race ${race} does not have the length it was made with`).toContain(at === 0 ? '21,10' : '10,00')
     }
 
-    /* AND THE CALENDAR ITSELF, which opens on the month of the day and is moved on to the month of the event. */
-    await open(visitor, `${state.portal}/sr/kalendar`)
-
-    const months = (Number(date.slice(0, 4)) - Number(day.slice(0, 4))) * 12 + Number(date.slice(5, 7)) - Number(day.slice(5, 7))
-
-    for (let month = 0; month < months; month += 1) {
-      await press(visitor.page.getByRole('button', { name: words('calendar.nextMonth'), exact: true }))
-    }
-
-    await untilItStopsTalking(visitor)
+    /* AND THE CALENDAR ITSELF, at the month of the event, by the address its own buttons write (`?mesec=`): the
+       month it opens on without one is its own choice (`defaultMonth`), and on a fresh stack it is not this one. */
+    await open(visitor, `${state.portal}/sr/kalendar?mesec=${date.slice(0, 7)}`)
     await expect(visitor.page.getByRole('main').getByRole('link', { name: startingWith(name) }).first(), 'the calendar does not name the event').toBeAttached()
     quiet(visitor, 'a visitor read the calendar, the day and the event')
   })
