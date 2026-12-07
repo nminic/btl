@@ -12,6 +12,7 @@
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { Locator } from '@playwright/test'
 import { aMark, theSuperadmin } from './league.ts'
 import { aFreshAddress, linksIn, theLetterTo } from './mailbox.ts'
 import { Person } from './portal.ts'
@@ -274,4 +275,12 @@ export async function theLettersAbout(mailbox: string, address: string, subject:
   }
 
   throw notMeasured(`fewer than ${count} letters "${subject}" reached ${address} in 20 s`)
+}
+
+/**
+ * THE `src` OF EVERY PICTURE DRAWN INSIDE ONE PANEL, as the page holds them. A panel of a picture is asked by what it
+ * draws and never by what the whole page carries: the header legitimately draws the approved picture of the same member.
+ */
+export async function theSourcesIn(panel: Locator): Promise<string[]> {
+  return panel.locator('img').evaluateAll((drawn) => drawn.map((one) => one.getAttribute('src') ?? ''))
 }

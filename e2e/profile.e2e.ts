@@ -62,6 +62,7 @@ import {
   thePublicListAsText,
   thePublicRecordOf,
   theQueueOrderOf,
+  theSourcesIn,
   theModeratorWithoutTheRight,
 } from './support/profile.ts'
 import { literally } from './support/reading.ts'
@@ -176,10 +177,12 @@ test('D1: a member changes every field of his data on „Moji podaci", they stan
     city: town[1],
     country: wasCountry,
     shirtSize: 'XL',
+    viberCommunity: 'true',
   }
 
-  /* THE FLOOR: the fields the screen sends are read off the screen's own list (`WHAT_THIS_SCREEN_SENDS`), so a field
-     added there that this case does not type fails it by its name, and every one it types is read back below. */
+  /* THE FLOOR, FIRST HALF: the fields the screen's own list names (`WHAT_THIS_SCREEN_SENDS`), so a field added there that
+     this case does not type fails it by its name. The list is hand-written and `whatChanged` also sends a key that is not on
+     it (`viberCommunity`), so it is no floor by itself: the second half below reads the body the request really carried. */
   for (const field of WHAT_THIS_SCREEN_SENDS) {
     expect(Object.hasOwn(typed, field), `„Moji podaci" sends ${field}, and D1 does not type it`).toBe(true)
   }
@@ -198,6 +201,7 @@ test('D1: a member changes every field of his data on „Moji podaci", they stan
     await page.getByLabel(words('registration.city'), { exact: true }).fill(town[1])
     await press(page.getByRole('listbox', { name: words('form.places') }).getByRole('option', { name: startingWith(town[1]) }).first())
     await page.getByLabel(startingWith(words('registration.shirtSize'))).selectOption('XL')
+    await page.getByLabel(words('registration.viberCommunity'), { exact: true }).check()
 
     const [saved] = await Promise.all([
       page.waitForResponse((one) => new URL(one.url()).pathname === '/api/me' && one.request().method() === 'PUT'),
@@ -208,12 +212,29 @@ test('D1: a member changes every field of his data on „Moji podaci", they stan
     expect(new URL(saved.url()).origin, 'the data did not go through nginx').toBe(new URL(state.portal).origin)
     await shown(page.getByRole('status').filter({ hasText: words('account.saved') }))
 
+    /* THE FLOOR, SECOND HALF, TIED TO WHAT THE REQUEST CARRIED: every key of the body that went over the wire has its own row
+       in `typed`, and every one of them is read back below. A key the screen sends that this case does not know fails it by
+       its name, whichever list the screen keeps. */
+    const sentBody: unknown = saved.request().postDataJSON()
+
+    if (typeof sentBody !== 'object' || sentBody === null || Array.isArray(sentBody)) {
+      throw notMeasured(`the body of PUT /api/me could not be read as an object: ${String(saved.request().postData()).slice(0, 200)}`)
+    }
+
+    const sentKeys = Object.keys(sentBody)
+
+    expect(sentKeys.length, 'the request of „Moji podaci" carried no key').toBeGreaterThan(0)
+
+    for (const key of sentKeys) {
+      expect(Object.hasOwn(typed, key), `„Moji podaci" sent ${key} in its request, and D1 does not type it`).toBe(true)
+    }
+
     /* EVERY KEY THE SCREEN SENT IS ONE THE ROUTE READ, which is the whole of this case: the route drops a key it
        does not know without a word (owner, 20.10.2026), so a key renamed on one side would be saved as nothing. */
     const after: unknown = (await member.person.send('GET', '/api/me')).json()
     const now = typeof after === 'object' && after !== null && 'member' in after && typeof after.member === 'object' && after.member !== null ? after.member : {}
 
-    for (const field of WHAT_THIS_SCREEN_SENDS) {
+    for (const field of new Set([...WHAT_THIS_SCREEN_SENDS, ...sentKeys])) {
       expect(field in now ? String(Reflect.get(now, field)) : undefined, `the route did not keep ${field} as the screen sent it`).toBe(typed[field])
     }
 
@@ -221,6 +242,7 @@ test('D1: a member changes every field of his data on „Moji podaci", they stan
     await hisData(his)
     await expect(page.getByLabel(words('registration.lastName'), { exact: true })).toHaveValue(typed.lastName ?? '')
     await expect(page.getByLabel(startingWith(words('registration.phone')))).toHaveValue(typed.phone ?? '')
+    await expect(page.getByLabel(words('registration.viberCommunity'), { exact: true }), 'after a load the screen does not draw the wish for the Viber community').toBeChecked()
 
     /* NOTHING OF IT WAITS FOR ANYBODY: personal data take effect at once, and no row of his is in the queue. */
     const queued: unknown = (await theSuperadmin(state).send('GET', '/api/verification')).json()
@@ -456,6 +478,21 @@ test('D2: a picture waits, three readers see three things, a second send and a m
 
     expect(digestIn(now.standing?.photo)).toBe(d3)
     expect(digestIn(now.waiting?.photo)).toBe(theDigestOf(fourth))
+
+    /* THE SCREEN HE SENDS FROM, OPENED AGAIN WITH BOTH PICTURES THERE, and asked of the PANEL OF THE PICTURE only: the circle
+       of the header legitimately draws the approved picture, so the same question of the whole page fails on a right portal.
+       The panel draws the one that waits (27.09.2026), and not the approved one under the mark that it waits. */
+    await hisData(his)
+    await shown(thePicturePanel(his.page).getByText(words('picture.waitingNote')), 'with an approved picture standing, the screen does not say the new one waits')
+    await expect
+      .poll(async () => (await theSourcesIn(thePicturePanel(his.page))).some((src) => src.includes(theDigestOf(fourth))), {
+        message: 'the panel of the picture does not draw the picture that waits',
+      })
+      .toBe(true)
+    expect(
+      (await theSourcesIn(thePicturePanel(his.page))).filter((src) => src.includes(d3)),
+      'the panel of the picture draws the approved picture under the mark that the new one waits',
+    ).toEqual([])
     await hisProfile(visitor, member)
     expect((await visitor.page.content()).includes(theDigestOf(fourth)), 'the new picture is on the profile before it is approved').toBe(false)
     await expect(visitor.page.locator(`main img[src="/api/photos/${d3}"]`).first(), 'the approved picture left the profile while the new one waits').toBeAttached()

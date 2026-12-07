@@ -35,7 +35,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { aMark, aPaidMember, aPictureOfNoise, THE_CATEGORY_IS_CHOSEN_ON, theSuperadmin } from './support/league.ts'
 import { THE_PORTAL_IN_A_LETTER, aFreshAddress, linksIn } from './support/mailbox.ts'
-import { aVisitor, aVisitorWith, open, type Visit } from './support/opening.ts'
+import { aVisitor, aVisitorWith, open, untilItStopsTalking, type Visit } from './support/opening.ts'
 import { Person } from './support/portal.ts'
 import {
   aModeratorWith,
@@ -51,6 +51,7 @@ import {
   theProfileRowsOf,
   thePublicListAsText,
   thePublicRecordOf,
+  theSourcesIn,
 } from './support/profile.ts'
 import { literally } from './support/reading.ts'
 import { aConfirmedMember, signIn, theDueOf } from './support/seed.ts'
@@ -222,7 +223,11 @@ test('D4: the administration sets a member\'s picture and words at once, what of
     await hisCard(visit, member.memberNumber)
 
     /* THE BOX SHOWS WHAT STANDS AND NOT WHAT WAITS (derived 06.11.2026). */
-    expect((await visit.page.content()).includes(theDigestOf(his)), 'the administration\'s box draws the picture that waits').toBe(false)
+    await untilItStopsTalking(visit)
+    expect(
+      (await theSourcesIn(thePicturePanel(visit.page))).filter((src) => src.startsWith('/api/verification/')),
+      'the administration\'s box draws a picture of the queue, which is a picture that waits',
+    ).toEqual([])
     await expect(theWordsPanel(visit.page).getByLabel(startingWith(words('profile.bio'))), 'the administration\'s box holds the words that wait').not.toHaveValue(hisWords)
 
     await thePicturePanel(visit.page).getByLabel(words('picture.choose'), { exact: true }).setInputFiles({ name: 'slika.png', mimeType: 'image/png', buffer: theirs })
@@ -266,6 +271,19 @@ test('D4: the administration sets a member\'s picture and words at once, what of
     const sizeBefore = Number(Reflect.get(Object((await thePublicRecordOf(state, member.memberNumber))?.crop), 'size'))
 
     await hisCard(visit, member.memberNumber)
+
+    /* THE POSITIVE CONTROL OF THE CHECK ABOVE: the box does draw, and what it draws is the picture the administration set
+       (the public address of its print), never an address of the queue. A box that drew nothing would pass the check above. */
+    await untilItStopsTalking(visit)
+    await expect
+      .poll(async () => (await theSourcesIn(thePicturePanel(visit.page))).some((src) => src.includes(`/api/photos/${theDigestOf(theirs)}`)), {
+        message: 'the box does not draw the picture the administration set',
+      })
+      .toBe(true)
+    expect(
+      (await theSourcesIn(thePicturePanel(visit.page))).filter((src) => src.startsWith('/api/verification/') || src.includes(theDigestOf(his))),
+      'the box draws a picture of the queue or the one of his own that waited',
+    ).toEqual([])
 
     const size = thePicturePanel(visit.page).getByLabel(words('crop.size'), { exact: true })
 
