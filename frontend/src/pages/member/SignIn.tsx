@@ -5,7 +5,7 @@ import { useI18n } from '../../i18n/useI18n'
 import { ServerSaid } from '../account/ServerSaid'
 import type { Answer } from '../account/askTheServer'
 import { useRole } from '../../roles/useRole'
-import { signInWith, whoTheServerSaysIAm } from '../../session/theServer'
+import { moderatorAtTheKeyboard, signInWith, whoTheServerSaysIAm } from '../../session/theServer'
 import { useSession } from '../../session/useSession'
 import { backAfterSignIn } from './backAfterSignIn'
 import './Member.css'
@@ -108,7 +108,10 @@ export function SignIn() {
       return
     }
 
-    become(who.role)
+    /* The role and, for a moderator, the boxes the server says are his (owner, PDL 06.12.2026,
+       „Moderator koji se prijavi radi na ekranu po svojim pravima"), handed over through the one
+       home `useTheServersSession` hands them over through. */
+    become(who.role, moderatorAtTheKeyboard(who))
     /* THE WHOLE OF WHAT THE ANSWER SAID, and not the account on its own. Two facts have
        already been left out of this call one at a time and each cost a screen: the basis
        a member's own fee is held on, without which „Moja clanarina" read „I was not told"

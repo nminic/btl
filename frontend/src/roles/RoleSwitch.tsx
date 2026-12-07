@@ -73,6 +73,12 @@ function optionFor(moderator: Moderator): string {
 function RoleChooser() {
   const { t } = useDevWords()
   const { role, moderator, become } = useRole()
+  /* THE SWITCH'S OWN MODERATOR, and null for the one the server named. Since 06.12.2026 a real
+     moderator session carries a record too (`TheServersModerator`, owner PDL „Moderator koji se
+     prijavi radi na ekranu po svojim pravima"), and it is on no list here: a moderator is refused the
+     list of moderators, so its id would be a value no option carries, which is the very fault the
+     choice below exists for. */
+  const chosenHere = moderator === null || 'told' in moderator ? null : moderator
   /* Read for what it is worth rather than waited for: this sits in the header
      above every screen, and a development control must never be what holds a
      page up. Until it arrives the list of moderators is empty and the other
@@ -98,7 +104,7 @@ function RoleChooser() {
         className="role-switch__select"
         aria-label={t('role.label')}
         title={t('role.label')}
-        value={moderator === null ? role : optionFor(moderator)}
+        value={chosenHere === null ? role : optionFor(chosenHere)}
         onChange={(event) => {
           const chosen = moderators.find((one) => optionFor(one) === event.target.value)
 
@@ -125,15 +131,14 @@ function RoleChooser() {
                different. */
             <optgroup key={option} label={t('role.moderator')}>
               {/* A CHOICE FOR THE MODERATOR THE SERVER NAMED, who is on no list here.
-                  `GET /api/me` answers a role and no record (MeApi), so a real
-                  moderator session leaves `moderator` null and the value below is the
-                  bare word „moderator" - which this group is a LABEL for and never an
-                  option. A select whose value matches no option draws its first one, so
+                  His record is the server's and not one of this list's (`chosenHere`
+                  above), so the value below is the bare word „moderator" - which this
+                  group is a LABEL for and never an option. A select whose value matches no option draws its first one, so
                   the control read „Posetilac" above a signed in moderator: a
                   development tool telling the developer the opposite of the one thing
                   it is there to show. Drawn only in that state, and choosing it leads
                   back to it, so nothing new can be become by it. */}
-              {role === 'moderator' && moderator === null && (
+              {role === 'moderator' && chosenHere === null && (
                 <option value="moderator">{t('server.named')}</option>
               )}
               {moderators.map((one) => (

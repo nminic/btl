@@ -110,12 +110,15 @@ function serving(
     answering(path.endsWith('/on-a-race-of-an-event') ? { results: [1], event: 'jezerska-trka-2027' } : { results: [1] }, 201),
   events: () => Response = () => answering(CALENDAR),
   open: number[] = [2027],
+  /* The rights the SERVER names for the moderator (`MeApi.WhoIAm.rights`): since the server answers, it decides
+     the door, so each case says what the server says and not one constant for all. */
+  rights: readonly string[] = CHECKS_RESULTS.rights,
 ): { asked: Asked[]; stop: () => void } {
   return serverThat((path, init) => {
     const method = init?.method ?? 'GET'
 
     if (method === 'GET' && path === '/api/me') {
-      return answering({ role: 'moderator', account: 1, mailLanguage: 'sr', seasonsOpenForAReport: open })
+      return answering({ role: 'moderator', account: 1, mailLanguage: 'sr', seasonsOpenForAReport: open, rights })
     }
 
     /* In any language too: the page of an event the save goes to reads the calendar in its reader's language. */
@@ -192,7 +195,7 @@ const headOf = (word: string): HTMLElement =>
 
 describe('the door of the moderator’s own screen', () => {
   it('opens to the right that checks results, and to nobody with another right', async () => {
-    const server = serving()
+    const server = serving(undefined, undefined, undefined, ANOTHER_RIGHT.rights)
 
     try {
       renderAt(PATH, 'moderator', null, ANOTHER_RIGHT, TODAY)
@@ -623,7 +626,13 @@ describe('what the block says before anything is sent', () => {
         : (init?.method ?? 'GET') === 'GET' && path === '/api/events'
           ? answering(CALENDAR)
           : path === '/api/me'
-            ? answering({ role: 'moderator', account: 1, mailLanguage: 'sr', seasonsOpenForAReport: [2027] })
+            ? answering({
+                role: 'moderator',
+                account: 1,
+                mailLanguage: 'sr',
+                seasonsOpenForAReport: [2027],
+                rights: CHECKS_RESULTS.rights,
+              })
             : null,
     )
 

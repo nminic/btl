@@ -80,7 +80,13 @@ export function renderAt(
      Set here rather than in each case, so that a case reads as it always did; a case that
      means to measure a different answer puts its own server in front
      (`test/serverAnswers.ts`). Nothing where a case renders as nobody. */
-  theCookieNames(memberNumber === null ? null : { role, memberNumber })
+  theCookieNames(
+    memberNumber === null
+      ? null
+      : role === 'moderator'
+        ? { role, memberNumber, rights: moderator.rights }
+        : { role, memberNumber },
+  )
 
   const router = createMemoryRouter(routeObjects, { initialEntries: [path] })
 

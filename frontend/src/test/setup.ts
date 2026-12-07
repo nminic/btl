@@ -189,9 +189,14 @@ beforeEach(() => {
  * Cleared before every case, like the caches above it: a visit that named somebody
  * must not name them for the next one.
  */
-let whoTheCookieNames: { role: string; memberNumber: string } | null = null
+let whoTheCookieNames: { role: string; memberNumber: string; rights?: readonly string[] } | null = null
 
-export function theCookieNames(who: { role: string; memberNumber: string } | null): void {
+/**
+ * @param who whoever the cookie names; `rights` are the boxes a moderator holds, which the server answers a
+ *            moderator alone (`MeApi.WhoIAm.rights`, owner PDL 06.12.2026), and which `renderAt` hands in so
+ *            that the server and the switch name the same moderator
+ */
+export function theCookieNames(who: { role: string; memberNumber: string; rights?: readonly string[] } | null): void {
   whoTheCookieNames = who
 }
 
@@ -244,6 +249,9 @@ function whatMeAnswers(): Response {
        (`MeApi.WhoIAm.seasonsOpenForAReport`), so no row of the file carries them. A case about another
        window puts its own server in front. */
     seasonsOpenForAReport: whoIAm.seasonsOpenForAReport,
+    /* AND THE BOXES OF A MODERATOR, which the server answers a moderator and nobody else
+       (`MeApi.WhoIAm.rights`, owner PDL 06.12.2026). Answered here only where the case named them. */
+    ...(whoTheCookieNames.rights === undefined ? {} : { rights: whoTheCookieNames.rights }),
     /* **THE COOKIE NAMING A MEMBER IS THE RECORD EXISTING, and the generated file only
        fills the rest of it in.** This answered NO RECORD AT ALL for a number the file has
        no row for until 24.09.2026, and that conflated two things `MeApi` exists to keep

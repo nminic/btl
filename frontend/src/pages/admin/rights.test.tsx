@@ -331,6 +331,28 @@ describe('the columns of the matrix', () => {
     const actions = RIGHTS.map((right) => t(right.actionKey))
     expect(new Set(actions).size).toBe(actions.length)
   })
+
+  /**
+   * THE KEY A BOX IS OPENED BY IS THE NAME ITS COLUMN STANDS UNDER, so the one name the server spells holds both.
+   *
+   * Since 06.12.2026 a signed in moderator's boxes come from the server as `admin_right.code` spells them (owner, PDL
+   * „Moderator koji se prijavi radi na ekranu po svojim pravima"), and the screen opens a door when the KEY is among
+   * them. What ties `admin_right.code` to this file is `RolesAndRightsTest.theTwelveRightsAreTheBoxesOfTheMatrix`,
+   * which compares the table with the dictionary's `rights.column.<scope>.<id>`, so it holds the NAME and not the
+   * KEY: a key spelt one way and its column another („queues:results" under `rights.column.queue.results`) would
+   * leave both floors green and every queue shut to every real moderator. This ties the two together.
+   */
+  it('are opened by the very scope and id their column is filed under', () => {
+    const KEY = /^(entity|queue):([a-z-]+)$/
+    const parted = RIGHTS.filter((right) => {
+      const said = KEY.exec(right.key)
+
+      return said === null || right.nameKey !== `rights.column.${String(said[1])}.${String(said[2])}`
+    })
+
+    expect(parted.map((right) => `${right.key} / ${right.nameKey}`)).toEqual([])
+    expect(RIGHTS.length).toBeGreaterThan(0)
+  })
 })
 
 describe('the screen behind the matrix', () => {
