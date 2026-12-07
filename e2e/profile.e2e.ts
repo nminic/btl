@@ -234,7 +234,7 @@ test('D1: a member changes every field of his data on „Moji podaci", they stan
     const after: unknown = (await member.person.send('GET', '/api/me')).json()
     const now = typeof after === 'object' && after !== null && 'member' in after && typeof after.member === 'object' && after.member !== null ? after.member : {}
 
-    for (const field of new Set([...WHAT_THIS_SCREEN_SENDS, ...sentKeys])) {
+    for (const field of Object.keys(typed)) {
       expect(field in now ? String(Reflect.get(now, field)) : undefined, `the route did not keep ${field} as the screen sent it`).toBe(typed[field])
     }
 
