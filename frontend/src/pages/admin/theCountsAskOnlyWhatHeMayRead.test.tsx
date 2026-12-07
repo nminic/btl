@@ -79,6 +79,17 @@ describe('a moderator who holds one queue and not the payments', () => {
     expect(timesAsked(asked, '/api/statements/lines')).toBe(0)
   }, SLOW)
 
+  it('asks for the queue from a screen that is not one, where nothing but the header reads it', async () => {
+    const asked = aServerThatNames('moderator', ['queue:results'])
+
+    renderAt('/sr')
+
+    await waitFor(() => expect(timesAsked(asked, '/api/verification')).toBeGreaterThan(0))
+    await settle()
+
+    expect(timesAsked(asked, '/api/payments')).toBe(0)
+  }, SLOW)
+
   it('is taken from the way into administration to his queue, which is not held up by the answer he never asked for', async () => {
     const asked = aServerThatNames('moderator', ['queue:results'])
 
