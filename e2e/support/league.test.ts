@@ -1,17 +1,18 @@
 /**
- * THE TABLES OF THE ROADS A RESULT TAKES NAME EVERY DAY OF THE SUITE AND NO OTHER, and on no day close both roads:
+ * THE TABLES OF THE ROADS A RESULT TAKES, AND OF WHETHER IT STANDS, NAME EVERY DAY OF THE SUITE AND NO OTHER, and on no day close both roads:
  * a day on which neither a member nor the league may enter a result is a day on which E3 and E4 cannot be set up,
  * and that has to be decided, not found. Whether each table agrees with the server is held on the stack, by the
  * first case of `results.e2e.ts`. Runs in the e2e job, before the suite (`npm run guards`).
  */
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { A_MEMBER_REPORTS_ON, THE_LEAGUE_ENTERS_ON, dayFrom, typed } from './league.ts'
+import { A_MEMBER_REPORTS_ON, A_RESULT_STANDS_ON, THE_LEAGUE_ENTERS_ON, dayFrom, typed } from './league.ts'
 import { DAYS } from './stack.ts'
 
-test('both tables name every day of the suite and no other', () => {
+test('every table of the days names every day of the suite and no other', () => {
   assert.deepEqual(Object.keys(A_MEMBER_REPORTS_ON).sort(), [...DAYS].sort())
   assert.deepEqual(Object.keys(THE_LEAGUE_ENTERS_ON).sort(), [...DAYS].sort())
+  assert.deepEqual(Object.keys(A_RESULT_STANDS_ON).sort(), [...DAYS].sort())
 })
 
 test('on every day of the suite one road at least is open', () => {

@@ -1,6 +1,6 @@
 # THE FIRST DAY OF THE SUITE (frontend/src/test/theDay.ts, THE_DAY_THE_SUITE_IS_READ_AS), at noon in
 # Belgrade, and Belgrade is on summer time that day. The server's clock starts there and runs
-# (WhatTimeItIs); nothing else in the stack differs between the two days. compareWithQa.test.ts holds
+# (WhatTimeItIs); nothing else in the stack differs between the days. compareWithQa.test.ts holds
 # that this file names the day it is called after and nothing but that one setting.
 services:
   backend:

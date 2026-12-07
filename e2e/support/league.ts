@@ -9,11 +9,18 @@
  * nothing before 2027 (PDL P9, 19.10.2026, the words `WHEN_A_RESULT_IS_WRITTEN` cites), while the league may
  * still enter a run of that year for a member who holds the season in sale. On 22.11.2027 it is the other way
  * round: every membership sold after 14 October is of 2028, so the league's entry is refused with
- * `heHoldsNoMembershipOfTheRunningSeason`, while the member reports a run of 2027 himself. The two tables
+ * `heHoldsNoMembershipOfTheRunningSeason`, while the member reports a run of 2027 himself. On 15.03.2027, the
+ * third day, both roads are open: the member holds the running season 2027, paid before 31 March. The tables
  * below say so for each day, because the list of cases is made BEFORE the stack is up (the precedent is
  * `THE_WINDOW_IS_OPEN_ON` in `seed.ts`), and the case „the roads of a result agree with the day"
  * (`results.e2e.ts`) holds them to what the server answers. `league.test.ts` holds that they name every day of
  * the suite and no other.
+ *
+ * <p><b>And whether such a result counts in the standing of its season</b> is a table of its own,
+ * `A_RESULT_STANDS_ON`, held to the server's `inItsStanding` by the same case: on 30.09.2026 a run is of a year
+ * before the first season, on 22.11.2027 the member holds 2028 and not the year of his run, and only on the third
+ * day is the run of a season the member holds with the right to rank. It decides whether R1 reads the table and
+ * the top lists for his number or for his absence, and which board R5 reads.
  */
 import { randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
@@ -27,12 +34,24 @@ import { E2E, notMeasured, thisRun, type State } from './stack.ts'
 export const A_MEMBER_REPORTS_ON: Record<string, boolean> = {
   '2026-09-30': false,
   '2027-11-22': true,
+  '2027-03-15': true,
 }
 
 /** Whether the league may enter a run for a member who has just paid, on each day of the suite (`POST /api/races/{id}/results`). */
 export const THE_LEAGUE_ENTERS_ON: Record<string, boolean> = {
   '2026-09-30': true,
   '2027-11-22': false,
+  '2027-03-15': true,
+}
+
+/**
+ * Whether a result of a few days before the day, of a member who has just paid, counts in the standing of its season
+ * on each day of the suite (`inItsStanding` of `GET /api/competitors/{memberNumber}/results`).
+ */
+export const A_RESULT_STANDS_ON: Record<string, boolean> = {
+  '2026-09-30': false,
+  '2027-11-22': false,
+  '2027-03-15': true,
 }
 
 /** A day `days` after (or before, when negative) a day, as `YYYY-MM-DD`, counted from the day of the suite and never from `now()`. */

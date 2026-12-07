@@ -27,18 +27,32 @@ export const notMeasured = (why: string) => new Error(`NOT MEASURED: ${why}`)
 /** The folder of this package, which is where compose and the state of a run live. */
 export const E2E = join(dirname(fileURLToPath(import.meta.url)), '..')
 
-/** The two days of the suite, read off the file the vitest suite and the geometry read them from. */
-export const DAYS = [THE_DAY_THE_SUITE_IS_READ_AS, THE_OTHER_DAY_THE_SUITE_IS_READ_AS]
+/**
+ * THE THIRD DAY OF THE E2E SUITE, IN THE MIDDLE OF A SEASON, and a day of this suite only: the vitest suite and the
+ * geometry stay on the two days of `frontend/src/test/theDay.ts`. ADL A33, the owner's choice of 07.12.2026, „Treći
+ * dan e2e svite, usred sezone, ide odmah, kao poseban PR."
+ *
+ * <p><b>15 March and not later</b>, because a member of the suite pays on the day of the suite, and a payment
+ * booked after 31 March gives no right to rank in its season (PDL, „Sprovođenje „bez prava rangiranja": odgovori
+ * od 28.10.2026", `SeasonClock.lastDayAnActivationRanks`): measured on 2027-06-15, his approved run answers
+ * `inItsStanding: false` and the table does not name him. On this day a member paid for 2027 is in its table, a run
+ * he reports is counted there once it is approved, the warm-up of the top lists is no longer shown, and the league
+ * may enter a run too. Winter time in Belgrade until 28 March.
+ */
+export const THE_THIRD_DAY = '2027-03-15'
+
+/** The days of the suite: the two the vitest suite and the geometry read, and the third one of this suite. */
+export const DAYS = [THE_DAY_THE_SUITE_IS_READ_AS, THE_OTHER_DAY_THE_SUITE_IS_READ_AS, THE_THIRD_DAY]
 
 /**
- * The day this run is read as, from `BTL_E2E_DAY`. Anything but one of the suite's two days is not a run
- * of this suite: ADL A33, „Ceo e2e se pušta na oba dana suite-a".
+ * The day this run is read as, from `BTL_E2E_DAY`. Anything but one of the suite's days is not a run of this
+ * suite: ADL A33, „Ceo e2e se pušta na oba dana suite-a", and the whole suite on the third day as well.
  */
 export function theDay(): string {
   const day = process.env.BTL_E2E_DAY ?? ''
 
   if (!DAYS.includes(day)) {
-    throw notMeasured(`BTL_E2E_DAY is "${day}", and the suite is read on ${DAYS.join(' and ')} only`)
+    throw notMeasured(`BTL_E2E_DAY is "${day}", and the suite is read on ${DAYS.join(', ')} only`)
   }
 
   return day
