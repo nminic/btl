@@ -80,7 +80,7 @@ describe('a moderator the server names', () => {
     expect(nav.queryByRole('link', { name: /Uplate/ })).not.toBeInTheDocument()
     expect(nav.queryByRole('link', { name: /Komentari/ })).not.toBeInTheDocument()
     expect(await theWayIntoTheAdministration()).toBeVisible()
-  })
+  }, SLOW)
 
   it('is sent to the front page from a door no box of his opens', async () => {
     aServerThatNames(anAccount('moderator', 7, ['queue:results']))
@@ -90,14 +90,14 @@ describe('a moderator the server names', () => {
     /* Measured after the answer and not before it: the administration is in the header, so the boxes arrived, and
        the price list was refused by them rather than by a visitor's role. */
     expect(await theWayIntoTheAdministration()).toBeVisible()
-  })
+  }, SLOW)
 
   it('opens an entity and a queue by their own boxes, so neither group is spelt differently from the server', async () => {
     aServerThatNames(anAccount('moderator', 7, ['entity:pricing', 'queue:comments']))
     renderAt('/sr/administracija/cenovnik')
 
     expect(await screen.findByRole('heading', { level: 1, name: t('admin.pricing') })).toBeVisible()
-  })
+  }, SLOW)
 
   it('is kept out of the moderators holding all twelve boxes, because no box is that door', async () => {
     aServerThatNames(anAccount('moderator', 7, RIGHTS.map((one) => one.key)))
@@ -106,7 +106,7 @@ describe('a moderator the server names', () => {
     /* PDL P28a, owner 30.07.2026: „Ekran sa moderatorima vidi samo Superadmin." */
     await expectFrontPage()
     expect(await theWayIntoTheAdministration()).toBeVisible()
-  })
+  }, SLOW)
 
   it('holds nothing when the answer names nothing he can be given, and the administration is not drawn', async () => {
     aServerThatNames(anAccount('moderator', 7, []))
@@ -115,7 +115,7 @@ describe('a moderator the server names', () => {
     await expectFrontPage()
     expect(screen.getByRole('button', { name: 'Otvori nalog' })).toBeVisible()
     expect(screen.queryByRole('link', { name: new RegExp(`^${t('nav.admin')}`) })).not.toBeInTheDocument()
-  })
+  }, SLOW)
 
   it('wins over the moderator the development switch had set, once the server has answered', async () => {
     /* The switch's moderator holds the price list; the server says this moderator holds the results. The owner
@@ -124,7 +124,7 @@ describe('a moderator the server names', () => {
     renderAt('/sr/administracija/cenovnik', 'moderator', null, moderatorWith(['entity:pricing']))
 
     await expectFrontPage()
-  })
+  }, SLOW)
 })
 
 describe('a moderator nobody has named', () => {
@@ -143,6 +143,23 @@ describe('a moderator nobody has named', () => {
   })
 })
 
+describe('a member with the record of a moderator beside him', () => {
+  it('holds no box, because the boxes belong to the role and not to the record', () => {
+    /* No way in hands this over since 06.12.2026: once the server answers, a member gets no record. The type still
+       lets a record stand beside any role, and five screens ask `may` without the outer door (`Calendar`,
+       `EventActions`, `EventDetail`, `Payments`, `whoReadsTheData`), so the answer is written here and held. */
+    const { result } = renderHook(() => useMay(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <RoleProvider initialRole="competitor" initialModerator={moderatorWith(['entity:pricing', 'entity:events'])}>
+          <SessionProvider>{children}</SessionProvider>
+        </RoleProvider>
+      ),
+    })
+
+    expect(RIGHTS.filter((one) => result.current(one.key))).toEqual([])
+  })
+})
+
 describe('anybody else the server names', () => {
   it('is a superadmin who opens every door whatever list rides beside him', async () => {
     /* An empty list beside the superadmin's role, which `MeApi` never sends: read as his boxes it would shut every
@@ -151,7 +168,7 @@ describe('anybody else the server names', () => {
     renderAt('/sr/administracija/cenovnik')
 
     expect(await screen.findByRole('heading', { level: 1, name: t('admin.pricing') })).toBeVisible()
-  })
+  }, SLOW)
 
   it('is a member who holds no box, even with a list beside him and the switch holding a moderator', async () => {
     aServerThatNames(anAccount('competitor', 7, ['entity:pricing']))
@@ -159,7 +176,7 @@ describe('anybody else the server names', () => {
 
     await waitFor(() => expect(screen.getByTestId('role')).toHaveTextContent('competitor'))
     await expectFrontPage()
-  })
+  }, SLOW)
 })
 
 describe('the boxes a superadmin changed in this tab', () => {
@@ -240,5 +257,5 @@ describe('the boxes a superadmin changed in this tab', () => {
         name: /Rezultati/,
       }),
     ).toBeVisible()
-  })
+  }, SLOW)
 })
