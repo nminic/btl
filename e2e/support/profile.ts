@@ -15,7 +15,6 @@ import { join } from 'node:path'
 import { aMark, theSuperadmin } from './league.ts'
 import { aFreshAddress, linksIn, theLetterTo } from './mailbox.ts'
 import { Person } from './portal.ts'
-import { signIn } from './seed.ts'
 import { E2E, notMeasured, thisRun, type State } from './stack.ts'
 
 function expectMade(what: string, answer: { status: number; text: string }) {
@@ -60,7 +59,9 @@ export async function aModeratorWith(state: State, right: string): Promise<Moder
 
   const person = new Person(state.backend)
 
-  expectMade(`signing the moderator ${email} in`, await signIn(person, email))
+  /* THE RUN'S PASSWORD AS THE STATE CARRIES IT, and not the seed's `signIn`: that one reads the password of the module
+     it was loaded in, and a worker of Playwright loads its own. */
+  expectMade(`signing the moderator ${email} in`, await person.send('POST', '/api/sign-in', { email, password: state.password }))
 
   const folder = join(E2E, '.state', `${thisRun()}-${state.day}`)
 
