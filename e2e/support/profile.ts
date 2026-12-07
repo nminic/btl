@@ -158,13 +158,14 @@ export async function aVisitorAsksFor(state: State, path: string): Promise<{ sta
 /** The print the portal names a picture by, when it keeps the bytes it was sent (measured by D2, not assumed). */
 export const theDigestOf = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
 
-/** The digest at the end of a picture's address, `/api/photos/<digest>` or `/api/me/photo/<digest>`. */
+/**
+ * The digest at the end of a picture's address, `/api/photos/<digest>` or `/api/me/photo/<digest>`, and nothing where
+ * there is no picture: a picture that is not there is the portal's answer, which an assertion on the digest then
+ * names, and never „not measured" (a source substitution that read another member's pictures was let through as „not
+ * measured" while this threw).
+ */
 export function digestIn(address: unknown): string {
-  if (typeof address !== 'string') {
-    throw notMeasured(`a picture was served without an address: ${JSON.stringify(address)}`)
-  }
-
-  return address.slice(address.lastIndexOf('/') + 1)
+  return typeof address === 'string' ? address.slice(address.lastIndexOf('/') + 1) : ''
 }
 
 /** What `GET /api/me/photo` says a member has: the picture that waits and the one that stands, each with its circle. */
