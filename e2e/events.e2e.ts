@@ -3,7 +3,7 @@
  * QUEUE OF COMMENTS, AND „IDEM NA TRKU" ON THE PROFILE (predlog e2e, phase 2).
  *
  * <p>Each case makes its own members, events and races (`support/league.ts`) and asserts about them and nothing
- * else. Every one runs on both days of the suite; where a half depends on the road a result takes on the day
+ * else. Every one runs on every day of the suite; where a half depends on the road a result takes on the day
  * (E3 needs a result that counts, E4 a result that waits), the road is the one the day leaves open and the
  * tables of `support/league.ts` say which.
  */

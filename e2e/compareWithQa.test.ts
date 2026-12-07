@@ -15,7 +15,7 @@
  * <ul>
  *   <li>the e2e stack reads no .env: no variable to fill in anywhere in it and no `env_file` (security review
  *       of PR 880, NIZAK 4), so deploy/.env cannot reach it;</li>
- *   <li>each file under days/ is one of the suite's two days and carries the pinned clock and nothing else;</li>
+ *   <li>each file under days/ is one of the suite's days (`DAYS` in support/stack.ts) and carries the pinned clock and nothing else;</li>
  *   <li>no deployed stack includes or extends the e2e stack (review of PR 880, SREDNJI 1).</li>
  * </ul>
  */
@@ -344,7 +344,7 @@ test('and the question measures: a $VAR, and a bare key, are filled in from that
 test('each day of the stack is one of the suite days, and carries the pinned clock at noon in Belgrade and nothing else', () => {
   const files = readdirSync(DAYS_FOLDER).sort()
 
-  assert.deepEqual(files, DAYS.map((day) => `${day}.yml`).sort(), 'days/ is not one file for each day of frontend/src/test/theDay.ts')
+  assert.deepEqual(files, DAYS.map((day) => `${day}.yml`).sort(), 'days/ is not one file for each day of the suite (DAYS in support/stack.ts)')
 
   for (const day of DAYS) {
     const read: unknown = parse(readFileSync(join(DAYS_FOLDER, `${day}.yml`), 'utf-8'))

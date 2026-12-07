@@ -207,6 +207,7 @@ export type Somebody = { email: string; name: string }
 export const THE_WINDOW_IS_OPEN_ON: Record<string, boolean> = {
   '2026-09-30': false,
   '2027-11-22': true,
+  '2027-03-15': false,
 }
 
 /** The day ten days after the one of the run, as `YYYY-MM-DD`: an event of the calendar, counted from the day of the SUITE and never from `now()`. */

@@ -23,3 +23,22 @@ export function words(key: string, params: Record<string, string | number> = {})
 
   return at.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole))
 }
+
+/**
+ * The words of a notice the portal puts in a member's inbox, read out of the backend's own dictionary of notices
+ * (`backend/src/main/resources/notices/<bundle>.properties`) by its key, such as `resultEntered.subject`. One line
+ * only: a key whose value goes on to the next line is not a subject, and is refused rather than read in half.
+ */
+export function noticeWords(bundle: string, key: string): string {
+  const file = join(E2E, '..', 'backend', 'src', 'main', 'resources', 'notices', `${bundle}.properties`)
+  const line = readFileSync(file, 'utf-8')
+    .split(/\r?\n/)
+    .find((one) => one.startsWith(`${key}=`))
+  const value = line?.slice(key.length + 1)
+
+  if (value === undefined || value === '' || value.endsWith('\\')) {
+    throw notMeasured(`notices/${bundle}.properties has no one-line sentence at ${key}`)
+  }
+
+  return value
+}

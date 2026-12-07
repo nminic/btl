@@ -164,8 +164,10 @@ jobs:
           [ "$(echo $RESULTS | wc -w)" -eq 3 ]
 
   # E2E: A REAL CHROME, THE REAL SERVER AND A REAL DATABASE TOGETHER (ADL A33, 05.12.2026), phase 0: the
-  # stack itself. One machine per day of the suite („Ceo e2e se pušta na oba dana suite-a"), each with a
-  # stack of its own, because the server's clock lives in one process.
+  # stack itself. One machine per day of the suite („Ceo e2e se pušta na oba dana suite-a", and on the third
+  # day in the middle of a season as well, owner 07.12.2026), each with a stack of its own, because the
+  # server's clock lives in one process. The days are DAYS of e2e/support/stack.ts, and e2e/support/days.test.ts
+  # (npm run guards) holds that this matrix names exactly them.
   #
   # ADVISORY, AND THAT IS WHY IT IS NOT IN THE AGGREGATOR ABOVE: „Prve dve nedelje e2e je savetodavan i broje
   # se lažni padovi, a zatim blokira spajanje." This job is in no job's `needs` and in none of the required
@@ -181,7 +183,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        day: ['2026-09-30', '2027-11-22']
+        day: ['2026-09-30', '2027-11-22', '2027-03-15']
     defaults:
       run:
         working-directory: e2e

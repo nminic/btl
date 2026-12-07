@@ -8,7 +8,7 @@
  *       cases hold the CORRECT behaviour: the competitors are asked for again for the next reader, and the team
  *       of a member who hides his profile is the same team after a sign-in in place as after a load. The second
  *       half needs a team, which exists only on the days the window of transfers is open
- *       (`THE_WINDOW_IS_OPEN_ON`): on the other day it is NOT measured, and that is a written boundary. The queue
+ *       (`THE_WINDOW_IS_OPEN_ON`): on the days it is shut it is NOT measured, and that is a written boundary. The queue
  *       of the administration (`GET /api/verification`) being asked for again for the next person is NOT measured
  *       by any case here, and the note under the first case says why.</li>
  *   <li><b>N10, the session gone in the middle of a form.</b> The cookie is taken out of the browser

@@ -1,0 +1,9 @@
+# THE THIRD DAY OF THE SUITE (support/stack.ts, THE_THIRD_DAY), in the middle of the season 2027, at noon in
+# Belgrade, on winter time that day. A day of the e2e suite only: the vitest suite and the geometry stay on
+# the two days of frontend/src/test/theDay.ts. The server's clock starts there and runs (WhatTimeItIs);
+# nothing else in the stack differs between the days. compareWithQa.test.ts holds that this file names the
+# day it is called after and nothing but that one setting.
+services:
+  backend:
+    environment:
+      BTL_CLOCK_PINNED: "2027-03-15T12:00:00+01:00"

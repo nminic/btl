@@ -1,6 +1,6 @@
 /**
  * THE STACK ITSELF, BEFORE ANY FLOW OF THE PORTAL IS MEASURED ON IT (ADL A33, phase 0, its second change).
- * Three cases here and the fourth in `stackGone.e2e.ts`; each of them on both days of the suite, one day
+ * Three cases here and the fourth in `stackGone.e2e.ts`; each of them on every day of the suite, one day
  * per run.
  *
  * <p>Every case first asks whether the stack is there (`stackIsUp`), and a stack that is not is
