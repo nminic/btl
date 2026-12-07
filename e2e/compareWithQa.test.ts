@@ -135,7 +135,9 @@ test('the e2e stack differs from QA exactly where NAMED says, in both directions
  *   <li>nothing for docker compose to fill in: a `$` that is not `$$` anywhere in a string, an `environment`
  *       key with no value (compose then takes it from the shell or from .env), no `env_file`, no
  *       `extends`, no `include`;</li>
- *   <li>no mount of a path of the machine: the stack reaches no file that is not its own;</li>
+ *   <li>no mount of a path of the machine: the stack reaches no file that is not its own, through a volume of a
+ *       service or through a named volume that is given driver options (a `bind` of a `device`, review of PR 883,
+ *       NIZAK 3) or is not its own (`external`);</li>
  *   <li>every published port is `127.0.0.1::<container port>`, which the system picks, never a fixed one;</li>
  *   <li>no `container_name` and no `restart`, in any service, so a service added tomorrow is held too.</li>
  * </ul>
@@ -166,6 +168,19 @@ export function problemsOf(read: unknown): string[] {
   for (const key of ['include', 'extends', 'env_file']) {
     if (key in read) {
       problems.push(`the file has a top level ${key}`)
+    }
+  }
+
+  /* A NAMED VOLUME IS NOT A HOST PATH BY ITS NAME, and is one by its options: `driver_opts` with `o: bind` and a `device` is
+     a mount of a path of the machine that no service's own `volumes` line shows. The stack has no named volume that
+     needs options, so any is refused, and one that is `external` is a volume that is not the stack's own. */
+  for (const [name, volume] of Object.entries(isObject(read.volumes) ? read.volumes : {})) {
+    if (isObject(volume) && 'driver_opts' in volume) {
+      problems.push(`the volume ${name} is given driver options, which can bind a path of the machine: ${JSON.stringify(volume.driver_opts)}`)
+    }
+
+    if (isObject(volume) && 'external' in volume) {
+      problems.push(`the volume ${name} is external, so it is not the stack's own`)
     }
   }
 
@@ -255,6 +270,15 @@ for (const [what, from, to] of MUTATED) {
 test('a key of the environment named with no value in the list form is refused', () => {
   assert.notDeepEqual(problemsOf({ services: { a: { environment: ['BTL_ANY'] } } }), [])
   assert.deepEqual(problemsOf({ services: { a: { environment: ['BTL_ANY=1'] } } }), [])
+})
+
+test('a named volume bound to a path of the machine, or not the stack\'s own, is refused, and a plain one is not', () => {
+  const bound = { type: 'none', o: 'bind', device: '/opt/btl/deploy' }
+
+  assert.notDeepEqual(problemsOf({ services: {}, volumes: { deploy: { driver: 'local', driver_opts: bound } } }), [])
+  assert.notDeepEqual(problemsOf({ services: {}, volumes: { deploy: { external: true } } }), [])
+  assert.deepEqual(problemsOf({ services: {}, volumes: { data: {} } }), [])
+  assert.deepEqual(problemsOf({ services: {}, volumes: { data: null } }), [])
 })
 
 test('$$ is the way to write a dollar sign that compose does not fill in', () => {
