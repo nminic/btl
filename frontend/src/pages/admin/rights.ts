@@ -182,8 +182,8 @@ export function grantedCount(moderator: Moderator, rights: Rights): number {
  *   the overlay is what `AdminModerators` writes for whichever moderator the
  *   superadmin just changed, keyed by his id and kept across a sign out, so read
  *   through it a moderator signing in at the superadmin's tab would hold the
- *   superadmin's visit (owner, 06.12.2026, among the options offered with my
- *   recommendation). The overlay stays for the development switch, whose
+ *   superadmin's visit (derived by the coordinator on 07.12.2026 from that decision,
+ *   not an option the owner chose). The overlay stays for the development switch, whose
  *   simulation is exactly what it is for.
  * - Everybody else holds nothing. A visitor and a competitor never reach these
  *   screens at all, and a moderator nobody has named is nobody. **Asked of the

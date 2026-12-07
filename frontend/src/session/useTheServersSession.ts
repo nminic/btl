@@ -103,9 +103,9 @@ export function useTheServersSession(): void {
          switch had set and took only the role, because the answer said nothing about a moderator
          and taking the role alone cleared his rights (measured 21.09.2026). The answer now carries
          them (owner, PDL 06.12.2026, „Moderator koji se prijavi radi na ekranu po svojim pravima"),
-         and the owner chose that once the server has answered, the server decides: a moderator is
+         and once the server has answered, the server decides: a moderator is
          the record the answer makes, and anybody else holds none, whatever the switch had set
-         (06.12.2026, among the options offered with my recommendation). An answer that never came
+         (derived by the coordinator on 07.12.2026 from that decision, not an option the owner chose). An answer that never came
          still leaves everything alone, by the return above. */
       become(who.role, moderatorAtTheKeyboard(who))
       /* Whole, which is what makes coming back tomorrow the same session as signing in

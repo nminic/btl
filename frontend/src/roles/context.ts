@@ -50,7 +50,8 @@ export const SIGNED_IN_ROLES: readonly SignedInRole[] = ROLES.flatMap((one) =>
  * superadmin changes, keyed by the moderator's id, and which nothing clears at a sign out. Read
  * through that overlay, a superadmin who changed X's boxes, signed out and let X sign in at the same
  * tab would hand X the boxes of his own visit. So this record is read off the server's answer and
- * never through the overlay (owner, 06.12.2026, among the options offered with my recommendation).
+ * never through the overlay (derived by the coordinator on 07.12.2026 from the owner's decision of
+ * 06.12.2026, not an option the owner chose).
  */
 export type TheServersModerator = {
   readonly told: 'byTheServer'
@@ -86,8 +87,8 @@ export type RoleValue = {
    * that sign somebody in hand the answer over whole through {@link TheServersModerator}
    * (`session/theServer.ts`, `moderatorAtTheKeyboard`).
    *
-   * <b>When the server has answered, the server decides</b> (the owner's choice of
-   * 06.12.2026, among the options offered with my recommendation): a moderator gets the record
+   * <b>When the server has answered, the server decides</b> (derived by the coordinator on
+   * 07.12.2026 from the owner's decision of 06.12.2026, not an option the owner chose): a moderator gets the record
    * the answer makes, and every other role gets null, whatever the development switch had set.
    * When no answer comes, nothing is written, so the switch still walks the prototype with no
    * server running (`roles/RoleSwitch.tsx`, `useTheServersSession`).
