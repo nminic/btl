@@ -894,7 +894,7 @@ describe('which races count towards a competition', () => {
       server.stop()
     }, SLOW)
 
-    it('says the panel’s own sentence and not the lock when the portal itself answered 401, which carries no challenge', async () => {
+    it('says the session ended, with the way to sign in in a new tab, and not the lock or the refresh, when the portal itself answered 401 (owner, 06.12.2026)', async () => {
       const server = serving(() => new Response(null, { status: 401 }))
       const user = await openTheBox()
 
@@ -904,10 +904,16 @@ describe('which races count towards a competition', () => {
       const box = must(document.getElementById(`league-moderation-${ACTED}`), 'the box')
 
       expect(await within(box).findByRole('alert', {}, { timeout: HALF })).toHaveTextContent(
-        'Portal nije prihvatio izmenu. Osveži stranu pa pokušaj ponovo.',
+        'U međuvremenu si odjavljen, pa ništa nije sačuvano. Prijavi se ponovo, pa pokušaj još jednom.',
       )
+      expect(box.textContent ?? '').not.toContain(REFRESH)
       expect(screen.queryByText(SENTENCE)).not.toBeInTheDocument()
       expect(within(box).queryByRole('link', { name: OPEN })).not.toBeInTheDocument()
+
+      const signIn = within(box).getByRole('link', { name: 'Otvori prijavu u novoj kartici' })
+
+      expect(signIn).toHaveAttribute('href', '/sr/prijava')
+      expect(signIn).toHaveAttribute('target', '_blank')
 
       server.stop()
     }, SLOW)

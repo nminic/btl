@@ -361,6 +361,52 @@ describe('an event whose races wait', () => {
     expect(link).toHaveAttribute('target', '_blank')
   }, SLOW)
 
+  it('says the session ended beside each race a 401 answered, and offers the way to sign in once under the list (owner, 06.12.2026)', async () => {
+    /* The twin of the case above with the portal's own 401 (no challenge) for the second and the third race,
+       the first taken and the fourth refused by name: some refusal was the session ending, and not every one. */
+    let racePosts = 0
+
+    answering = (path, init) => {
+      if (path !== '/api/races' || init?.method !== 'POST') {
+        return null
+      }
+
+      racePosts += 1
+
+      if (racePosts === 1) {
+        return null
+      }
+
+      return racePosts === 4 ? refused('theDistanceIsNotKeptExactly') : new Response(null, { status: 401 })
+    }
+
+    const user = setupUser()
+
+    renderAt('/sr/administracija/dogadjaji', 'superadmin')
+    await aNewEventWith(user, 'BBKT odjavljeno', [
+      { name: 'Prva trka', km: '10' },
+      { name: 'Druga trka', km: '15' },
+      { name: 'Treća trka', km: '21,1' },
+      { name: 'Četvrta trka', km: '42,2' },
+    ])
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+
+    await screen.findByText(sr.admin.eventSavedRacesRefused)
+
+    expect(notSaved()).toEqual([
+      `2. trka (Druga trka): ${sr.server.signedOut}`,
+      `3. trka (Treća trka): ${sr.server.signedOut}`,
+      `4. trka (Četvrta trka): ${sr.admin.raceSaveRefused.theDistanceIsNotKeptExactly}`,
+    ])
+
+    const link = screen.getByRole('link', { name: sr.server.signedOutOpen })
+
+    expect(screen.getAllByRole('link', { name: sr.server.signedOutOpen })).toHaveLength(1)
+    expect(link).toHaveAttribute('href', '/sr/prijava')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(screen.queryByRole('link', { name: 'Otvori u novoj kartici' })).toBeNull()
+  }, SLOW)
+
   it('names every race of an event that stands, a server fault as well as a refusal, and keeps them waiting while they are refused', async () => {
     /* Every race refused, through `PUT`, and one of them by a number with no reason in it. The
        event is opened from its address and its table is never touched, which is the table drawn

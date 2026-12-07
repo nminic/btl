@@ -4,6 +4,31 @@ import type { Answer } from './askTheServer'
 import { wordsFor } from './serverWords'
 
 /**
+ * THE WAY TO SIGN IN AGAIN, as a link to a new tab and nothing else: the twin of `NewTabForTheAccess`.
+ * Drawn by every screen that draws the lock's link in a place of its own (`EventRaces`), which
+ * `theSessionIsSaid.test.ts` holds, because such a screen keeps this one there too.
+ *
+ * @param describedBy the id of the sentence this stands under, so the link is read with what it is for
+ */
+export function NewTabToSignIn({ describedBy }: { describedBy?: string }) {
+  const { locale, t } = useI18n()
+
+  return (
+    <p>
+      <a
+        className="button button--secondary"
+        href={`/${locale}/prijava`}
+        target="_blank"
+        rel="noopener"
+        aria-describedby={describedBy}
+      >
+        {t('server.signedOutOpen')}
+      </a>
+    </p>
+  )
+}
+
+/**
  * WHAT A SESSION THAT ENDED UNDER A WRITE IS DRAWN AS: the sentence as an alert, and the way to the
  * sign-in page in a NEW TAB under it (owner, 06.12.2026, `btl-produkt/PDL.md`, „Kad sesija istekne
  * usred upisa": the reader is told he was signed out in the meantime, nothing was saved, and what he
@@ -20,7 +45,7 @@ import { wordsFor } from './serverWords'
  * @param answer the answer that is a bare 401, as `isTheSessionEnded` decided
  */
 export function SignedOutWhileSaving({ answer }: { answer: Exclude<Answer, { got: 'done' }> }) {
-  const { locale, t } = useI18n()
+  const { t } = useI18n()
   const sentence = useId()
 
   return (
@@ -28,17 +53,7 @@ export function SignedOutWhileSaving({ answer }: { answer: Exclude<Answer, { got
       <p id={sentence} className="field__error" role="alert">
         {wordsFor(answer, {}, t)}
       </p>
-      <p>
-        <a
-          className="button button--secondary"
-          href={`/${locale}/prijava`}
-          target="_blank"
-          rel="noopener"
-          aria-describedby={sentence}
-        >
-          {t('server.signedOutOpen')}
-        </a>
-      </p>
+      <NewTabToSignIn describedBy={sentence} />
     </>
   )
 }

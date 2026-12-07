@@ -3,6 +3,7 @@ import { AskedLabel } from '../../forms/AskedLabel'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { daysBetween, fieldDate, isoDate, shiftDate } from '../../forms/dateField'
 import { heldControl } from '../../forms/held'
+import { NewTabToSignIn } from '../account/SignedOutWhileSaving'
 import { NewTabForTheAccess } from '../account/TheSiteIsLocked'
 import { useI18n } from '../../i18n/useI18n'
 import { RACE_KINDS } from '../../data/types'
@@ -62,9 +63,15 @@ export type NotSaved = {
    * tab is drawn ONCE under the list: a link per race would be as many controls with one name.
    */
   locked: boolean
+  /**
+   * Whether ANY of them was the session having ended (owner, 06.12.2026, PDL „Kad sesija istekne usred
+   * upisa"). Drawn like `locked`: each item carries the sentence and the way to sign in again, in a new
+   * tab, stands ONCE under the list.
+   */
+  signedOut: boolean
 }
 
-const NOTHING_REFUSED: NotSaved = { rows: new Map(), kept: [], locked: false }
+const NOTHING_REFUSED: NotSaved = { rows: new Map(), kept: [], locked: false, signedOut: false }
 
 /**
  * The races of one event, entered in the table itself.
@@ -435,6 +442,7 @@ export function EventRaces({
           ))}
         </ul>
         {notSaved.locked && <NewTabForTheAccess />}
+        {notSaved.signedOut && <NewTabToSignIn />}
       </>
     )
 
