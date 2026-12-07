@@ -19,7 +19,7 @@ import { formatShortDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
-import { wordsFor } from '../account/serverWords'
+import { isTheSessionEnded, wordsFor } from '../account/serverWords'
 import { DeletionSaid } from './DeletionSaid'
 import { EntityEditor, NewRecord, RowActions, type Saving } from './EntityEditor'
 import {
@@ -1228,6 +1228,7 @@ export function AdminEvents() {
                           rows: refusedRows,
                           kept: keptRaces,
                           locked: notSaved.some((one) => one.answer.got === 'locked'),
+                          signedOut: notSaved.some((one) => isTheSessionEnded(one.answer)),
                         }}
                       />
                       </>
