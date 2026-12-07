@@ -187,6 +187,26 @@ describe("an answer to the visit's question that lands after somebody was handed
   })
 })
 
+describe("an answer to the visit's question that lands after the only handover was a sign out", () => {
+  it('is dropped, and the reader who was there when it was asked stays signed out', { timeout: SLOW }, async () => {
+    /* Nobody signs IN here: the member was at the keyboard from the first paint (the development
+       switch), and the one thing that moves the count is the way out. A case that signed somebody in
+       first would be moved by the sign in alone and could not tell whether the sign out counts. */
+    aServerWhoseFirstAnswerIsLate()
+    const user = setupUser()
+
+    renderAt('/sr', 'competitor', '000007', undefined, null, <Probe />)
+    expect(screen.getByTestId('who')).toHaveTextContent('competitor / member 000007')
+
+    await user.click(screen.getByRole('button', { name: 'Probna odjava' }))
+    expect(screen.getByTestId('who')).toHaveTextContent(AS_NOBODY)
+
+    await letItLand()
+
+    expect(screen.getByTestId('who')).toHaveTextContent(AS_NOBODY)
+  })
+})
+
 describe("an answer to the visit's question that lands where nobody was handed over", () => {
   it('is adopted when it comes before the portal stops waiting', { timeout: SLOW }, async () => {
     aServerWhoseFirstAnswerIsLate()
