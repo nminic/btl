@@ -67,6 +67,34 @@ export class Person {
     return { status: answered.status, text, json: () => JSON.parse(text) }
   }
 
+  /**
+   * A request that carries a file, as the portal's own screens send one (`multipart/form-data`), with the same
+   * cookies and token as `send`. The setting of a case that needs a picture to be waiting already, and never the
+   * flow a case measures: that one goes through the screen.
+   */
+  async sendForm(method: string, path: string, form: FormData): Promise<Answer> {
+    if (!this.jar.has(TOKEN_COOKIE)) {
+      await this.send('GET', '/api/places')
+    }
+
+    const token = this.jar.get(TOKEN_COOKIE)
+    const headers: Record<string, string> = {
+      Cookie: [...this.jar].map(([name, one]) => `${name}=${one.value}`).join('; '),
+    }
+
+    if (token !== undefined) {
+      headers[TOKEN_HEADER] = token.value
+    }
+
+    const answered = await fetch(`${this.at}${path}`, { method, headers, body: form, signal: AbortSignal.timeout(60_000) })
+
+    this.keep(answered.headers.getSetCookie())
+
+    const text = await answered.text()
+
+    return { status: answered.status, text, json: () => JSON.parse(text) }
+  }
+
   private keep(setCookies: string[]) {
     for (const line of setCookies) {
       const [pair = '', ...attributes] = line.split(';').map((part) => part.trim())

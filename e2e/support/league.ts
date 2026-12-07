@@ -54,6 +54,19 @@ export const A_RESULT_STANDS_ON: Record<string, boolean> = {
   '2027-03-15': true,
 }
 
+/**
+ * Whether the administration may choose a member's category for the season on sale, on each day of the suite
+ * (`PUT /api/members/{memberNumber}/category`, `SeasonClock.categoryMayBeChosenFor`: before 10:00 on 1 January of the
+ * season being chosen). On 30.09.2026 the season on sale is 2027 and on 22.11.2027 it is 2028, both before their
+ * first of January; on 15.03.2027 it is 2027, which has begun, and the route answers 409 `theChoiceIsShut`. Held to
+ * the server by D4 (`members.e2e.ts`), and to the days of the suite by `league.test.ts`.
+ */
+export const THE_CATEGORY_IS_CHOSEN_ON: Record<string, boolean> = {
+  '2026-09-30': true,
+  '2027-11-22': true,
+  '2027-03-15': false,
+}
+
 /** A day `days` after (or before, when negative) a day, as `YYYY-MM-DD`, counted from the day of the suite and never from `now()`. */
 export function dayFrom(day: string, days: number): string {
   const at = new Date(`${day}T12:00:00Z`)
@@ -263,6 +276,33 @@ function chunk(type: string, data: Buffer): Buffer {
   sum.writeUInt32BE(crc32(body))
 
   return Buffer.concat([length, body, sum])
+}
+
+/**
+ * A PICTURE OF NOISE, every byte of every pixel drawn at random, so that deflate cannot shrink it: the file is as
+ * large as its pixels (`width × height × 3` bytes and a little more), which is how a case sends a photograph of a
+ * size it chose, and no two such pictures are ever the same file, so each has a print of its own.
+ */
+export function aPictureOfNoise(width: number, height: number): Buffer {
+  const header = Buffer.alloc(13)
+
+  header.writeUInt32BE(width, 0)
+  header.writeUInt32BE(height, 4)
+  header[8] = 8
+  header[9] = 2
+
+  const raw = randomBytes((width * 3 + 1) * height)
+
+  for (let y = 0; y < height; y += 1) {
+    raw[y * (width * 3 + 1)] = 0
+  }
+
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(raw, { level: 0 })),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
 }
 
 export function aPicture(width = 96, height = 64): Buffer {

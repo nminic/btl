@@ -6,13 +6,19 @@
  */
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { A_MEMBER_REPORTS_ON, A_RESULT_STANDS_ON, THE_LEAGUE_ENTERS_ON, dayFrom, typed } from './league.ts'
+import { A_MEMBER_REPORTS_ON, A_RESULT_STANDS_ON, THE_CATEGORY_IS_CHOSEN_ON, THE_LEAGUE_ENTERS_ON, dayFrom, typed } from './league.ts'
 import { DAYS } from './stack.ts'
 
 test('every table of the days names every day of the suite and no other', () => {
   assert.deepEqual(Object.keys(A_MEMBER_REPORTS_ON).sort(), [...DAYS].sort())
   assert.deepEqual(Object.keys(THE_LEAGUE_ENTERS_ON).sort(), [...DAYS].sort())
   assert.deepEqual(Object.keys(A_RESULT_STANDS_ON).sort(), [...DAYS].sort())
+  assert.deepEqual(Object.keys(THE_CATEGORY_IS_CHOSEN_ON).sort(), [...DAYS].sort())
+})
+
+test('the category is open on one day of the suite at least and shut on one at least, so D4 measures both halves', () => {
+  assert.ok(DAYS.some((day) => THE_CATEGORY_IS_CHOSEN_ON[day] === true))
+  assert.ok(DAYS.some((day) => THE_CATEGORY_IS_CHOSEN_ON[day] === false))
 })
 
 test('on every day of the suite one road at least is open', () => {
