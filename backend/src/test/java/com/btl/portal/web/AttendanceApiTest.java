@@ -79,6 +79,12 @@ class AttendanceApiTest {
 
 	private static final String SUPERADMIN = "superadmin@primer.rs";
 
+	/** A moderator who holds the right to the queue of results, and no member behind him. */
+	private static final String MODERATOR_OF_RESULTS = "moderator-rezultata@primer.rs";
+
+	/** A moderator who holds a right over events and none over the queue of results. */
+	private static final String MODERATOR_OF_EVENTS = "moderator-dogadjaja@primer.rs";
+
 	/** {@link #ACTIVE_TWO} signed in as herself: a reader who IS rows of the answer. */
 	private static final String ACTIVE_TWO_HERSELF = "sofija@primer.rs";
 
@@ -269,6 +275,11 @@ class AttendanceApiTest {
 
 		account(SUPERADMIN, "superadmin");
 
+		account(MODERATOR_OF_RESULTS, "moderator");
+		tick(MODERATOR_OF_RESULTS, "queue:results");
+		account(MODERATOR_OF_EVENTS, "moderator");
+		tick(MODERATOR_OF_EVENTS, "entity:events");
+
 		account(NAMED_BY_AN_ADDRESS, "competitor");
 		db.sql("update account set email_confirmed_at = ? where email = ?")
 				.params(Timestamp.from(Instant.now()), NAMED_BY_AN_ADDRESS).update();
@@ -338,6 +349,12 @@ class AttendanceApiTest {
 		SecretToken session = ASessionOfACase.openFor(db, email, clock.instant());
 
 		sessions.put(email, session);
+	}
+
+	/** Ticks one box of the rights matrix for an account. */
+	private void tick(String email, String right) {
+		db.sql("insert into account_admin_right (account_id, right_code)"
+				+ " values ((select id from account where email = ?), ?)").params(email, right).update();
 	}
 
 	/** Ties an account to the member it races as (V23). */
@@ -928,13 +945,14 @@ class AttendanceApiTest {
 	}
 
 	/**
-	 * THE ADMINISTRATION IS TOLD OF EVERY RUN THAT WAITS, a moderator with no queue ticked included,
-	 * who reads the waiting run nowhere else: the moderator sees it „u redu za proveru" (PDL), and the
-	 * decision of 07.12.2026 is about the member's profile whoever reads it. A run sent back is not a
-	 * result, for the administration either.
+	 * THE ONES WHO SEE THE QUEUE OF RESULTS ARE TOLD OF EVERY RUN THAT WAITS: the superadmin and a
+	 * moderator who holds {@code queue:results}, who read the waiting run „u redu za proveru" (PDL).
+	 * The decision of 07.12.2026 reads „samo kad gleda sam član ili administracija", and its derivation
+	 * of the same day narrows the administration to them. A run sent back is not a result, for them
+	 * either.
 	 */
 	@Test
-	void theAdministrationIsToldOfEveryWaitingRunAndOfNoRefusedOne() throws Exception {
+	void theOnesWhoSeeTheQueueOfResultsAreToldOfEveryWaitingRunAndOfNoRefusedOne() throws Exception {
 		Map<String, Boolean> expected = Map.of(
 				DANASNJI + " " + ACTIVE_ONE, false,
 				DANASNJI + " " + ACTIVE_TWO, true,
@@ -944,8 +962,30 @@ class AttendanceApiTest {
 				TWO_RACES_FULL + " " + ACTIVE_TWO, true,
 				TWO_RACES_HALF + " " + ACTIVE_TWO, false);
 
-		assertThat(enteredFor(MODERATOR)).containsExactlyInAnyOrderEntriesOf(expected);
+		assertThat(enteredFor(MODERATOR_OF_RESULTS)).containsExactlyInAnyOrderEntriesOf(expected);
 		assertThat(enteredFor(SUPERADMIN)).containsExactlyInAnyOrderEntriesOf(expected);
+	}
+
+	/**
+	 * A MODERATOR WITHOUT THE RIGHT TO THE QUEUE OF RESULTS IS TOLD WHAT ANOTHER MEMBER IS TOLD, and
+	 * so is one who holds only a right over events: PDL, 30.07.2026, „Moderator vidi samo redove i
+	 * entitete za koje ima pravo", and the derivation of 07.12.2026, „moderatoru bez tog prava rezultat
+	 * na čekanju se ne računa". He still reads the list (the door is the administration's), only the
+	 * waiting half is withheld.
+	 */
+	@Test
+	void aModeratorWithoutTheQueueOfResultsIsToldOnlyOfACountedResult() throws Exception {
+		Map<String, Boolean> counted = Map.of(
+				DANASNJI + " " + ACTIVE_ONE, false,
+				DANASNJI + " " + ACTIVE_TWO, true,
+				BUDUCI_JEDAN + " " + ACTIVE_TWO, false,
+				BUDUCI_DVA + " " + ACTIVE_THREE, false,
+				TWO_MORNINGS_SECOND + " " + ACTIVE_THREE, false,
+				TWO_RACES_FULL + " " + ACTIVE_TWO, false,
+				TWO_RACES_HALF + " " + ACTIVE_TWO, false);
+
+		assertThat(enteredFor(MODERATOR)).containsExactlyInAnyOrderEntriesOf(counted);
+		assertThat(enteredFor(MODERATOR_OF_EVENTS)).containsExactlyInAnyOrderEntriesOf(counted);
 	}
 
 	/**

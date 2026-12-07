@@ -404,6 +404,9 @@ export function ReviewQueue() {
     clearResourceCache('verification')
     clearResourceCache('races')
     clearResourceCache('events')
+    /* A decision of another hand is what makes the list stale, and a result decided is a result
+       counted or sent back: `attendance` says it in `resultEntered`. */
+    clearResourceCache('attendance')
     setRevision((was) => was + 1)
   }
 
@@ -474,6 +477,9 @@ export function ReviewQueue() {
         setSaid(null)
         setFocusRow(after)
         clearResourceCache('verification')
+        /* BOTH ANSWERS MOVE IT: an approval counts the run, and a refusal stops a run that waited from
+           being one the profile counts (`AttendanceApi`, `resultEntered`; PDL P6, 07.12.2026). */
+        clearResourceCache('attendance')
 
         if (answered.approved) {
           clearResourceCache('results')
@@ -563,6 +569,7 @@ export function ReviewQueue() {
       if (settled.size > 0) {
         clearResourceCache('verification')
         clearResourceCache('results')
+        clearResourceCache('attendance')
       }
 
       /* And read again where a refusal said the list is stale, once for the whole walk. */

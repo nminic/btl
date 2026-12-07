@@ -172,11 +172,23 @@ class AttendanceApi {
 
 	private final ActiveMemberOrAdministration readers;
 
-	AttendanceApi(JdbcClient db, Clock clock, ActiveMemberOrAdministration readers) {
+	private final WhatHeMayDo mayHe;
+
+	AttendanceApi(JdbcClient db, Clock clock, ActiveMemberOrAdministration readers, WhatHeMayDo mayHe) {
 		this.db = db;
 		this.clock = clock;
 		this.readers = readers;
+		this.mayHe = mayHe;
 	}
+
+	/**
+	 * THE RIGHT TO THE QUEUE A RESULT WAITS IN, which is the one place the portal says who may know
+	 * of a result that has not been counted. {@link VerificationApi} serves the queue by the same
+	 * code ({@code queue:} plus the tab), {@code verification.right_code} generates it, and
+	 * {@link WhatHeMayDo} answers it for the superadmin (every right) and for a moderator by his
+	 * ticks.
+	 */
+	static final String THE_QUEUE_OF_RESULTS = "queue:results";
 
 	/**
 	 * One member going to one race.
@@ -197,13 +209,21 @@ class AttendanceApi {
 	 * right to the queue reads nothing the waiting run is in, so the screen of the administration
 	 * could not know it, and only the server can answer it for every reader the same way.
 	 *
-	 * <p><b>So the waiting half is answered only to the two readers who already see the run</b>: the
-	 * member himself and the administration. To another active member it is left out, and the
-	 * planned race stays on the profile until the result is counted or the day passes. That is
-	 * this class's reasoning and not a recorded decision: whether another member may learn, from a
-	 * race leaving the list, that a result has been sent in is a question put to the owner on
-	 * 07.12.2026, and until he answers, the answer here tells nobody what the record says he may
-	 * not yet see. A run sent back ({@code rejected}) is not a result and does not count.
+	 * <p><b>So the waiting half is answered only to the readers who already see the run</b>: the
+	 * member himself, the superadmin, and a moderator who holds {@code queue:results}. To another
+	 * active member it is left out, and the planned race stays on the profile until the result is
+	 * counted or the day passes. The owner decided it on 07.12.2026, between offered outcomes and
+	 * with my recommendation (PDL P6): „Drugom članu koji gleda profil planirana trka nestaje tek
+	 * kad je rezultat odobren (ili kad prođe dan trke)", and the result waiting for a check „se
+	 * računa samo kad gleda sam član ili administracija, da ništa o rezultatu na čekanju ne curi".
+	 * <b>„Administracija" is narrowed in the same entry, the derivation being recorded and not the
+	 * owner's own words</b>: it „znači superadmina i moderatora sa pravom nad redom za proveru
+	 * rezultata, isto kao na redu za proveru; moderatoru bez tog prava rezultat na čekanju se ne
+	 * računa", from the decision of 30.07.2026, „Moderator vidi samo redove i entitete za koje ima
+	 * pravo" (owner: „Ne treba ni da budu svesni moderatori da postoje akcije koje im nisu
+	 * dodeljene"). So a moderator with no right to the queue of results, or with only the right to
+	 * events, is told what another member is told. A run sent back ({@code rejected}) is not a
+	 * result and does not count.
 	 */
 	record Attendance(long raceId, String memberNumber, boolean resultEntered) {
 	}
@@ -235,10 +255,12 @@ class AttendanceApi {
 			return null;
 		}
 
-		/* WHO MAY KNOW OF A RUN STILL WAITING (see `Attendance`): the administration of every
-		   member's, and a member of his own. `himself` is null for a reader who races for
-		   nobody, and then only the administration's half can be true. */
-		boolean administration = readers.isTheAdministration(asking);
+		/* WHO MAY KNOW OF A RUN STILL WAITING (see `Attendance`): the superadmin and a moderator who
+		   holds `queue:results`, of every member's, and a member of his own. NOT every moderator: one
+		   without that right is not to learn that a result is waiting (PDL, 30.07.2026, „Moderator
+		   vidi samo redove i entitete za koje ima pravo"). `himself` is null for a reader who races
+		   for nobody, and then only the first half can be true. */
+		boolean theQueue = mayHe.may(asking, THE_QUEUE_OF_RESULTS);
 		Long himself = readers.activeMember(asking, now).orElse(null);
 
 		return db.sql("select a.race_id, c.member_number,"
@@ -248,7 +270,7 @@ class AttendanceApi {
 						+ " exists (select 1 from result res"
 						+ "   where res.race_id = a.race_id and res.competitor_id = c.id)"
 						/* OR ONE STILL WAITING, to the two readers who already see it. */
-						+ " or ((:administration or coalesce(c.id = cast(:himself as bigint), false))"
+						+ " or ((:theQueue or coalesce(c.id = cast(:himself as bigint), false))"
 						+ "   and exists (select 1 from result_submission rs"
 						+ "     join verification v on v.result_submission_id = rs.id"
 						+ "     where rs.race_id = a.race_id and rs.competitor_id = c.id"
@@ -270,7 +292,7 @@ class AttendanceApi {
 						   renewed. */
 						+ " and " + AMemberIsActive.of("c.id", now)
 						+ " order by a.race_id, c.member_number")
-				.param("administration", administration)
+				.param("theQueue", theQueue)
 				.param("himself", himself)
 				.param("today", now.withZoneSameInstant(SeasonClock.ZONE).toLocalDate())
 				.query((row, one) -> new Attendance(row.getLong(1), row.getString(2), row.getBoolean(3)))

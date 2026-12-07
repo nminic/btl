@@ -262,13 +262,16 @@ export type ACorrection = Figures & Proof
  * <p>What HAS moved: the member's own list of what he sent, which holds the new row; his
  * inbox, because the route writes him a line about it inside the same transaction
  * (`ResultWriteApi.tell`; a run sent in is told there and nowhere else since 09.10.2026, and a
- * correction is posted as well); and the moderator's queue, because the row that waits is a new
- * item in it. The queue is dropped for the same member who may be reading it: a moderator is a
- * member too and sends in his own runs.
+ * correction is posted as well); the moderator's queue, because the row that waits is a new
+ * item in it; and `attendance`, because the planned race on the profile leaves the list while a
+ * result of his on that race is in, and one that waits is in (`AttendanceApi.Attendance`,
+ * `resultEntered`; PDL P6, 07.12.2026). The queue is dropped for the same member who may be reading
+ * it: a moderator is a member too and sends in his own runs.
  */
 function whatAWaitingRowChanges(): void {
   clearResourceCache('me/result-submissions')
   clearResourceCache('verification')
+  clearResourceCache('attendance')
   theInboxHasChanged()
 }
 
@@ -298,6 +301,7 @@ export function saysTheResultIsGone(answer: Answer): boolean {
 function whatAResultThatIsGoneChanges(answer: Answer): void {
   if (saysTheResultIsGone(answer)) {
     clearResourceCache('results')
+    clearResourceCache('attendance')
     clearResourceCache('me/result-submissions')
   }
 }

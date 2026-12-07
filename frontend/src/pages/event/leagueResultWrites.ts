@@ -87,7 +87,9 @@ export const THE_LEAGUE_ENTERING: Record<string, string> = {
  *
  * <p>`results` for the event page, the profile, every table and board; `races` and `events` because
  * both carry the lengths run at a race (`CalendarApi`, the dots of a timed race); the inbox, because
- * the route writes the member a line and the moderator may be that member.
+ * the route writes the member a line and the moderator may be that member; and `attendance`, whose
+ * `resultEntered` says whether a result of the member's is in on a race he is going to, so a race
+ * he was planning leaves his profile the moment the league enters one (PDL P6, 07.12.2026).
  */
 function whatAWriteChanges(answer: Answer): void {
   if (answer.got !== 'done') {
@@ -97,6 +99,7 @@ function whatAWriteChanges(answer: Answer): void {
   clearResourceCache('results')
   clearResourceCache('races')
   clearResourceCache('events')
+  clearResourceCache('attendance')
   theInboxHasChanged()
 }
 
