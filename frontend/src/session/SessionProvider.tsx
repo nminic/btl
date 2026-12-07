@@ -54,6 +54,12 @@ export function SessionProvider({
   const theServerAnswered = useCallback(() => {
     setTheServerHasAnswered(true)
   }, [])
+  /* HOW MANY TIMES A PERSON WAS HANDED OVER OR TAKEN AWAY, a ref and not state: it is read
+     across an `await` by the visit's one question (`session/useTheServersSession.ts`), and a
+     render must never be what it costs. Moved by `theServerSignedMeIn` and `signOut` below
+     and by nothing else. */
+  const handed = useRef(0)
+  const handovers = useCallback(() => handed.current, [])
   /* THE TWO CACHES THAT ANSWER DIFFERENTLY TO DIFFERENT READERS FOLLOW WHO IS SIGNED IN
      (02.10.2026). Worked out here, from the two facts this provider already holds and while
      it renders, because it is the one place that renders before every screen under it and
@@ -298,6 +304,7 @@ export function SessionProvider({
       hasARecord: boolean
       feeStands: boolean | null
     }) => {
+      handed.current += 1
       setAccount(who.account)
       /* **WRITTEN EVEN WHEN IT IS NULL, and that is the half that carries a fault if it
          is skipped.** The tempting shape is „only write a number the answer really has",
@@ -367,6 +374,7 @@ export function SessionProvider({
       theServerSignedMeIn,
       theServerHasAnswered,
       theServerAnswered,
+      handovers,
       /* One question, one answer, worked out here from the only two facts there are.
          The member number wins where both are set, because every screen that draws a
          member reads THROUGH it: the account number names a row of `account` and the
@@ -399,6 +407,7 @@ export function SessionProvider({
          already forgotten the cookie, which is the one state no screen could recover
          from without another sign in. */
       signOut: () => {
+        handed.current += 1
         setMemberNumber(null)
         setAccount(null)
       },
@@ -462,6 +471,7 @@ export function SessionProvider({
       theServerSignedMeIn,
       theServerHasAnswered,
       theServerAnswered,
+      handovers,
       inbox,
       applications,
       apply,

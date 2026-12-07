@@ -66,7 +66,7 @@ export const HOW_LONG_THE_DOOR_WAITS = 10_000
 
 export function useTheServersSession(): void {
   const { become } = useRole()
-  const { theServerSignedMeIn, theServerAnswered } = useSession()
+  const { theServerSignedMeIn, theServerAnswered, handovers } = useSession()
 
   useEffect(() => {
     /* All three of these are stable for the life of the provider - `become` and
@@ -78,6 +78,9 @@ export function useTheServersSession(): void {
     const bound = setTimeout(theServerAnswered, HOW_LONG_THE_DOOR_WAITS)
 
     async function ask(): Promise<void> {
+      /* THE COUNT WHEN THE QUESTION GOES OUT, to be compared with the count when the answer
+         lands. See below for what a difference means. */
+      const handedWhenAsked = handovers()
       const who = await whoTheServerSaysIAm()
 
       /* **THE WAITING ENDS HERE AND NOT INSIDE EITHER ARM BELOW, WHICH IS THE WHOLE
@@ -94,7 +97,17 @@ export function useTheServersSession(): void {
       clearTimeout(bound)
       theServerAnswered()
 
-      if (who === null) {
+      /* **AN ANSWER ABOUT WHO WAS AT THE KEYBOARD WHEN IT WAS ASKED IS NOT WRITTEN OVER WHO IS
+         THERE NOW** (PENDING, security review of PR 888). Ten seconds is long enough for a slow
+         server to answer after `SignIn` has handed over a second person, or after somebody has
+         signed out, and an answer adopted then gives person B the role and the rights of person
+         A. The server refuses A's rights to B anyway, so nothing leaks, but the screen would
+         draw them. Anything that put a person in or took him out moves the count
+         (`theServerSignedMeIn`, `signOut`), so a moved count is exactly „somebody decided who
+         this is while the question was out". Where nobody did, the count is where it was and
+         the answer is adopted as before, after the bound as before. The waiting has ended
+         above whatever happens here: the question was answered, only not believed. */
+      if (who === null || handovers() !== handedWhenAsked) {
         return
       }
 
@@ -123,5 +136,5 @@ export function useTheServersSession(): void {
     return () => {
       clearTimeout(bound)
     }
-  }, [become, theServerSignedMeIn, theServerAnswered])
+  }, [become, theServerSignedMeIn, theServerAnswered, handovers])
 }
