@@ -29,10 +29,16 @@ import { E2E, notMeasured, thisRun } from './stack.ts'
 /** The superadmin is named by an address in the backend's settings (compose.e2e.yml), never made. */
 export const SUPERADMIN = 'superadmin@btl-e2e.test'
 
-/** One password for the run, made here and never written down: the sessions are what is kept. */
+/**
+ * ONE PASSWORD FOR THE RUN, made here and written into the state of the run (`.state/<run>-<day>.json`,
+ * which git ignores) beside each role's address and name, because the case that signs a role in through
+ * the form (N4) runs in another process and has to type it. It is an invented test value for a database
+ * that lives as long as the run, and it is the only place it is written: the sessions stay what the other
+ * cases are handed.
+ */
 const PASSWORD = `E2e-${randomBytes(12).toString('hex')}`
 
-type Where = { day: string; backend: string; mailbox: string }
+export type Where ={ day: string; backend: string; mailbox: string }
 
 type Me = { role: string; member?: { memberNumber?: string; active: boolean; membershipSeason?: number } }
 
@@ -111,8 +117,8 @@ export async function register(person: Person, where: Where, email: string, firs
   })
 }
 
-/** Registered, confirmed through his letter, and signed in: a member who has not paid. */
-async function aConfirmedMember(where: Where, who: string, email = aFreshAddress(who)): Promise<Person> {
+/** Registered, confirmed through his letter, and signed in: a member who has not paid, and the address he did it with. */
+export async function aConfirmedMember(where: Where, who: string, email = aFreshAddress(who)): Promise<{ person: Person; email: string }> {
   const person = new Person(where.backend)
 
   expect200s(`the registration of ${email}`, await register(person, where, email, `E2e${who}`))
@@ -125,7 +131,7 @@ async function aConfirmedMember(where: Where, who: string, email = aFreshAddress
 
   expect200s(`the confirmation of ${email}`, await person.send('POST', '/api/email-confirmation', { token: theTokenOf(link) }))
 
-  return signedIn(where, email)
+  return { person: await signedIn(where, email), email }
 }
 
 /** Signing in with the run's password, and what the route answered. */
@@ -175,7 +181,17 @@ export type Facts = {
 }
 
 /** What the run made, and what a route refused, each role by its name. */
-export type Made = { roles: Record<string, string>; refused: Record<string, string>; facts: Facts }
+export type Made = {
+  roles: Record<string, string>
+  refused: Record<string, string>
+  facts: Facts
+  /** The address and the name each role was made with. */
+  people: Record<string, Somebody>
+  password: string
+}
+
+/** Who a role is: the address he signs in with and the name his record carries, empty for an account that has no record. */
+export type Somebody = { email: string; name: string }
 
 /**
  * WHETHER THE TRANSFER WINDOW IS OPEN ON EACH DAY OF THE SUITE, the one thing that decides whether a team can
@@ -285,12 +301,12 @@ export async function seed(where: Where): Promise<Made> {
   const folder = join(E2E, '.state', `${thisRun()}-${where.day}`)
   mkdirSync(folder, { recursive: true })
 
-  const made: Made = { roles: {}, refused: {}, facts: {} }
+  const made: Made = { roles: {}, refused: {}, facts: {}, people: {}, password: PASSWORD }
   /* What `GET /api/me` calls each of the people this seed makes, asked of every one of them before the session
      is kept (review of PR 882, NIZAK 3), and not only of the superadmin: a seed whose moderator the server
      reads as a competitor would hand every later case the wrong reader. */
   const READ_AS: Record<string, string> = { superadmin: 'superadmin', moderator: 'moderator' }
-  const keep = async (role: string, person: Person) => {
+  const keep = async (role: string, person: Person, email: string, name: string) => {
     const expected = READ_AS[role] ?? 'competitor'
     const said = (await whoAmI(person)).role
 
@@ -301,27 +317,28 @@ export async function seed(where: Where): Promise<Made> {
     const file = join(folder, `${role}.json`)
     person.keepTheSessionIn(file)
     made.roles[role] = file
+    made.people[role] = { email, name }
   }
 
-  const admin = await aConfirmedMember(where, 'Superadmin', SUPERADMIN)
+  const { person: admin } = await aConfirmedMember(where, 'Superadmin', SUPERADMIN)
   const asAdmin = await whoAmI(admin)
 
   if (asAdmin.role !== 'superadmin') {
     throw notMeasured(`${SUPERADMIN} is named in BTL_SUPERADMIN_EMAIL and the server calls him ${asAdmin.role}`)
   }
 
-  await keep('superadmin', admin)
+  await keep('superadmin', admin, SUPERADMIN, 'E2eSuperadmin Etoetović')
 
-  const neverPaid = await aConfirmedMember(where, 'NeverPaid')
+  const { person: neverPaid, email: neverPaidEmail } = await aConfirmedMember(where, 'NeverPaid')
 
   if ((await whoAmI(neverPaid)).member?.memberNumber !== undefined) {
     throw notMeasured('a member who has never paid holds a member number')
   }
 
-  await keep('neverPaid', neverPaid)
+  await keep('neverPaid', neverPaid, neverPaidEmail, 'E2eNeverPaid Etoetović')
 
   /* STANDING: the superadmin books his payment, which is what the Payments screen's „Potvrdi" sends. */
-  const standing = await aConfirmedMember(where, 'Standing')
+  const { person: standing, email: standingEmail } = await aConfirmedMember(where, 'Standing')
   const due = await theDueOf(admin, 'E2eStanding')
   const paid = await admin.send('POST', '/api/payments', {
     competitorId: due.competitorId,
@@ -340,12 +357,12 @@ export async function seed(where: Where): Promise<Made> {
       throw notMeasured(`a member whose payment was booked is not active: ${JSON.stringify(me.member)}`)
     }
 
-    await keep('standing', standing)
+    await keep('standing', standing, standingEmail, 'E2eStanding Etoetović')
     made.facts.standing = { memberNumber: me.member.memberNumber, name: 'E2eStanding Etoetović' }
 
     /* A SECOND PAID MEMBER, so that a page that names „a member" can be told from the one that names THE
        member (P2): two members who are both visible and whose names and numbers differ. */
-    const second = await aConfirmedMember(where, 'Second')
+    const { person: second } = await aConfirmedMember(where, 'Second')
     const hisSecondDue = await theDueOf(admin, 'E2eSecond')
     const secondPaid = await admin.send('POST', '/api/payments', {
       competitorId: hisSecondDue.competitorId,
@@ -365,7 +382,7 @@ export async function seed(where: Where): Promise<Made> {
     made.facts.second = { memberNumber: meSecond.memberNumber, name: 'E2eSecond Etoetović' }
 
     /* LAPSED: paid, and then the season his payment bought is cancelled, which leaves him his number. */
-    const lapsed = await aConfirmedMember(where, 'Lapsed')
+    const { person: lapsed, email: lapsedEmail } = await aConfirmedMember(where, 'Lapsed')
     const hisDue = await theDueOf(admin, 'E2eLapsed')
     const hisPayment = await admin.send('POST', '/api/payments', {
       competitorId: hisDue.competitorId,
@@ -394,7 +411,7 @@ export async function seed(where: Where): Promise<Made> {
         throw notMeasured(`a member whose only season was cancelled is not lapsed: ${JSON.stringify(after.member)}`)
       }
 
-      await keep('lapsed', lapsed)
+      await keep('lapsed', lapsed, lapsedEmail, 'E2eLapsed Etoetović')
       made.facts.lapsed = { memberNumber: String(number), name: 'E2eLapsed Etoetović' }
     }
   }
@@ -433,7 +450,7 @@ export async function seed(where: Where): Promise<Made> {
     throw notMeasured('a moderator the superadmin invited holds a competitor record')
   }
 
-  await keep('moderator', moderator)
+  await keep('moderator', moderator, email, '')
 
   await theCalendarLeagueAndTeam(admin, where, made)
 

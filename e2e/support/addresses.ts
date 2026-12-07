@@ -33,6 +33,8 @@ export type TheRouter = {
   all: string[]
   /** The addresses of the menu behind the account picture. */
   account: string[]
+  /** What the menu behind the account picture draws for one kind of reader, as `routes.ts` itself works it out (`accountMenuFor`). */
+  menuFor: (reader: string) => { path: string; labelKey: string; unfinishedLabelKey?: string }[]
 }
 
 export function readTheRouter(): TheRouter {
@@ -74,9 +76,28 @@ export function readTheRouter(): TheRouter {
     return read.map((one: Address) => one.path)
   }
 
+  const menu = exported.accountMenuFor
+
+  if (typeof menu !== 'function') {
+    throw new Error('routes.ts does not export accountMenuFor as a function')
+  }
+
   return {
     all: [...addresses('ROUTES'), ...addresses('EXTRA_ADDRESSES')],
     account: addresses('ACCOUNT_ROUTES'),
+    menuFor: (reader) => {
+      const entries: unknown = menu(reader)
+
+      if (!Array.isArray(entries)) {
+        throw new Error('accountMenuFor did not answer a list')
+      }
+
+      return entries.map((one: { path: string; labelKey: string; unfinishedLabelKey?: string }) => ({
+        path: one.path,
+        labelKey: one.labelKey,
+        ...(one.unfinishedLabelKey === undefined ? {} : { unfinishedLabelKey: one.unfinishedLabelKey }),
+      }))
+    },
   }
 }
 

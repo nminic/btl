@@ -1,0 +1,25 @@
+/**
+ * THE WORDS THE PORTAL SAYS, READ OUT OF ITS OWN DICTIONARY (`frontend/src/i18n/sr.json`) and never typed a
+ * second time here: a case asks for a sentence by the key the screen asks for, so a sentence the owner has
+ * reworded is reworded for the case too, and a key that is gone stops the case with its name.
+ */
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { E2E, notMeasured } from './stack.ts'
+
+const read: unknown = JSON.parse(readFileSync(join(E2E, '..', 'frontend', 'src', 'i18n', 'sr.json'), 'utf-8'))
+
+/** The sentence at a key such as `signIn.submit`, with every `{name}` filled from `params`. */
+export function words(key: string, params: Record<string, string | number> = {}): string {
+  let at: unknown = read
+
+  for (const part of key.split('.')) {
+    at = typeof at === 'object' && at !== null ? Object.entries(at).find(([name]) => name === part)?.[1] : undefined
+  }
+
+  if (typeof at !== 'string') {
+    throw notMeasured(`the dictionary has no sentence at ${key}`)
+  }
+
+  return at.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole))
+}

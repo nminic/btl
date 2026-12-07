@@ -9,7 +9,7 @@
  * the server put on it. The session cookie is `__Host-btl`, `Secure` and host only, so it is kept for
  * `127.0.0.1` without a port and Chrome sends it to nginx on another port of the same machine.
  */
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 
 const TOKEN_COOKIE = 'XSRF-TOKEN'
 const TOKEN_HEADER = 'X-XSRF-TOKEN'
@@ -94,6 +94,21 @@ export class Person {
   /** Whether the portal has handed this person a cookie of that name. */
   holds(name: string): boolean {
     return this.jar.has(name)
+  }
+
+  /** The person whose session a file holds, as `keepTheSessionIn` wrote it: what the server says to HIM, asked from outside any browser. */
+  static fromTheSessionIn(at: string, file: string): Person {
+    const person = new Person(at)
+    const read: unknown = JSON.parse(readFileSync(file, 'utf-8'))
+    const cookies: unknown = typeof read === 'object' && read !== null && 'cookies' in read ? read.cookies : []
+
+    for (const one of Array.isArray(cookies) ? cookies : []) {
+      if (typeof one === 'object' && one !== null && 'name' in one && 'value' in one && typeof one.name === 'string' && typeof one.value === 'string') {
+        person.jar.set(one.name, { value: one.value, httpOnly: true, secure: true, sameSite: 'Lax' })
+      }
+    }
+
+    return person
   }
 
   /** The cookies as Playwright's `storageState`, kept for the host only, as the server set them. */
