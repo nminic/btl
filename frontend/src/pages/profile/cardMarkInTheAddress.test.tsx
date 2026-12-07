@@ -7,6 +7,7 @@ import { must } from '../../test/at'
 import { renderAt } from '../../test/render'
 import { serverThat, type Asked } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
+import { aCompetitor, asAnswered } from '../../test/theAnswer'
 import { setupUser } from '../../test/user'
 import { profilePath } from '../profileAddress'
 
@@ -41,6 +42,11 @@ const FILE: Competitor[] = JSON.parse(
   readFileSync(join(process.cwd(), 'src/test/mock/competitors.json'), 'utf-8'),
 )
 
+/** The same file as it is on the disc, for the one case that serves it as a list. */
+const RAW_FILE: Record<string, unknown>[] = JSON.parse(
+  readFileSync(join(process.cwd(), 'src/test/mock/competitors.json'), 'utf-8'),
+)
+
 function inTheFile(memberNumber: string): Competitor {
   return must(FILE.find((one) => one.memberNumber === memberNumber), memberNumber)
 }
@@ -48,6 +54,8 @@ function inTheFile(memberNumber: string): Competitor {
 const HIM = inTheFile('000009')
 const OTHER = inTheFile('000003')
 const HIS_PAGE = profilePath(HIM, 'sr')
+const LAPSED = inTheFile('000032')
+const LAPSED_PAGE = profilePath(LAPSED, 'sr')
 const ORIGIN = 'https://balkanskatrkackaliga.net'
 
 const stops: (() => void)[] = []
@@ -253,7 +261,7 @@ describe('the mark of his card in the address of his own profile', () => {
   }, SLOW)
 
   it.each([
-    ['there is no card for him (a hidden profile, a lapsed member)', () => new Response(null, { status: 404 })],
+    ['the server has no card for him after all', () => new Response(null, { status: 404 })],
     ['the answer is not a mark', () => json({ mark: 'NOT A MARK' })],
   ])('leaves the address as it was when %s', async (_, answer) => {
     const asked = marks(answer)
@@ -347,5 +355,50 @@ describe('and on every other page', () => {
 
     expect(askedForAMark(asked)).toEqual([])
     expect(router.state.location.search).toBe('')
+  }, SLOW)
+})
+
+/* A CARD THAT IS NOT PUBLIC IS NOT ASKED FOR (PDL, 06.12.2026, „Ekran ne traži oznake kartice koja nije
+   javna”), which ends the failed read the browser's console carried for it. „Public" is the screen's
+   derivation from `CompetitorCards.java`: the profile is not hidden and the fee stands. Each of the two
+   reasons has its own case, so that neither can stand in for the other, and the one that is the
+   administration's own has a case of its own because `isActiveMemberOrAdministration` would let it
+   through. Nothing is drawn differently: the page is there and the address is as it was. */
+describe('and a card that is not public is not asked for', () => {
+  /** The public list with 000009 hiding his profile, which is what an active member reading his own page is
+   *  drawn from. */
+  function aListWhereHeHides(): void {
+    const answered = RAW_FILE
+      .filter((one) => one.active === true)
+      .map((row) => ({
+        ...asAnswered(row, aCompetitor),
+        ...(row.memberNumber === HIM.memberNumber ? { profileHidden: true } : {}),
+      }))
+
+    stops.push(
+      serverThat((path) => (path === '/api/competitors' ? json(answered) : null)).stop,
+    )
+  }
+
+  it.each([
+    ['he hides his profile, and his fee stands', HIS_PAGE, 'competitor', HIM, true],
+    ['his fee has lapsed', LAPSED_PAGE, 'competitor', LAPSED, false],
+    ['his fee has lapsed and he is the administration', LAPSED_PAGE, 'superadmin', LAPSED, false],
+  ] as const)('nothing is asked and the address is as it was: %s', async (_, page, role, who, hides) => {
+    const asked = marks(() => json({ mark: 'b7e2' }))
+
+    if (hides) {
+      aListWhereHeHides()
+    }
+
+    const { router } = renderAt(`${page}?duzina=half`, role, who.memberNumber)
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: `${who.firstName} ${who.lastName}` }),
+    ).toBeInTheDocument()
+    await everyAnswerRead()
+
+    expect(askedForAMark(asked), 'the mark of a card that is not there was asked for').toEqual([])
+    expect(router.state.location.search).toBe('?duzina=half')
   }, SLOW)
 })

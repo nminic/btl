@@ -37,6 +37,8 @@ export function markIn(body: unknown): string | null {
  * Null for every way the read can end without a mark - no server, a 404 (a hidden profile, a lapsed
  * member and a number nobody holds have no card and so no mark), a body that is not one - and the
  * caller then leaves the address as it was, which is the profile as it has always been.
+ * The profile no longer asks where it knows the card is not public (a hidden profile, a lapsed member:
+ * `pages/CompetitorProfile.tsx`), so a 404 here is now the rare answer and not the usual one.
  */
 export async function markOf(memberNumber: string, locale: string): Promise<string | null> {
   let answer: Response
