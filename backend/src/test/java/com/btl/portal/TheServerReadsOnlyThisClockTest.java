@@ -208,6 +208,7 @@ class TheServerReadsOnlyThisClockTest {
 				forms + "theMillis: java/lang/System.currentTimeMillis",
 				forms + "aDateOfNow: java/util/Date.<init>",
 				forms + "theMachinesClock: java/time/Clock.systemUTC",
+				forms + "theMachinesClockOfAZone: java/time/Clock.system",
 				forms + "aCalendarOfAZone: java/util/Calendar.getInstance",
 				forms + "aGregorianOfAZone: java/util/GregorianCalendar.<init>",
 				forms + "aChronologyNow: java/time/chrono/IsoChronology.dateNow",
@@ -279,6 +280,32 @@ class TheServerReadsOnlyThisClockTest {
 		}
 
 		assertThat(constructors).isGreaterThanOrEqualTo(6);
+
+		/* EVERY STATIC OF Clock THAT MAKES A CLOCK, asked of the JDK like the rest (review of PR 883, NIZAK 1): the one that
+		   makes the machine's clock is handed a zone and no clock and no instant, so a reader narrowed to the statics
+		   handed nothing at all lost Clock.system(zone) and Clock.tickMillis(zone) with every other case green. */
+		List<String> made = new ArrayList<>();
+
+		for (Method method : Clock.class.getMethods()) {
+			if (Modifier.isStatic(method.getModifiers()) && method.getReturnType() == Clock.class) {
+				String descriptor = Type.getMethodDescriptor(method);
+				boolean startsFromOne = false;
+
+				for (Class<?> parameter : method.getParameterTypes()) {
+					startsFromOne |= parameter == Clock.class || parameter == Instant.class;
+				}
+
+				made.add(method.getName() + descriptor);
+				assertThat(asksTheMachine("java/time/Clock", method.getName(), descriptor, true))
+						.as("Clock.%s%s", method.getName(), descriptor).isEqualTo(!startsFromOne);
+			}
+		}
+
+		assertThat(made).as("the walk of Clock found fewer forms than there are")
+				.contains("system(Ljava/time/ZoneId;)Ljava/time/Clock;", "systemUTC()Ljava/time/Clock;",
+						"fixed(Ljava/time/Instant;Ljava/time/ZoneId;)Ljava/time/Clock;",
+						"offset(Ljava/time/Clock;Ljava/time/Duration;)Ljava/time/Clock;")
+				.hasSizeGreaterThanOrEqualTo(8);
 	}
 
 	/** Every form, compiled with the cases so the reader has real instructions to read. */
@@ -311,6 +338,10 @@ class TheServerReadsOnlyThisClockTest {
 
 		Clock theMachinesClock() {
 			return Clock.systemUTC();
+		}
+
+		Clock theMachinesClockOfAZone() {
+			return Clock.system(ZoneOffset.UTC);
 		}
 
 		Calendar aCalendarOfAZone() {
