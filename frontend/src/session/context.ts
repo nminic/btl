@@ -561,6 +561,19 @@ export type SessionValue = {
    *  (`session/useTheServersSession.ts`), on every outcome alike. */
   theServerAnswered: () => void
   /**
+   * HOW MANY TIMES A PERSON HAS BEEN HANDED OVER OR TAKEN AWAY THIS VISIT, read at the moment
+   * of asking (a function and not a number, so a reader that holds it across an `await` sees
+   * the count NOW and not the one it rendered with). It goes up on `theServerSignedMeIn` and
+   * on `signOut`, which are the only two things that put a person into the session or take
+   * him out, and nothing else moves it.
+   *
+   * <p>Read by `session/useTheServersSession.ts` and by nothing else: the visit's one
+   * `GET /api/me` notes the count when it is sent and drops its answer if the count has moved
+   * by the time it lands, because an answer about who was at the keyboard BEFORE somebody
+   * signed in or out must not be written over the one who is there now.
+   */
+  handovers: () => number
+  /**
    * HOW THE CALLER'S OWN MEMBERSHIP IS HELD, as the server answered it, or null where
    * it did not say.
    *

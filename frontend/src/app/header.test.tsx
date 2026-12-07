@@ -585,6 +585,7 @@ function renderInbox(
        is not about that moment, and saying so is not the same as leaving it out. */
     theServerHasAnswered: true,
     theServerAnswered: vi.fn(),
+    handovers: () => 0,
     myMembershipBasis: null,
     myMembershipSeason: null,
     /* Null all three, because this session is built for a screen that reads none of
