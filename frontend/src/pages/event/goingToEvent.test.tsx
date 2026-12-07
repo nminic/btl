@@ -113,7 +113,7 @@ function keep(path: string, init: RequestInit | undefined): Response {
   kept = kept.filter((one) => one.raceId !== raceId || one.memberNumber !== mine)
 
   if (init?.method === 'PUT') {
-    kept = [...kept, { raceId, memberNumber: mine }]
+    kept = [...kept, { raceId, memberNumber: mine, resultEntered: false }]
   }
 
   return new Response(null, { status: 204 })
