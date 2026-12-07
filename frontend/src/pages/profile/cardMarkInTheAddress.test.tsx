@@ -42,6 +42,11 @@ const FILE: Competitor[] = JSON.parse(
   readFileSync(join(process.cwd(), 'src/test/mock/competitors.json'), 'utf-8'),
 )
 
+/** The same file as it is on the disc, for the one case that serves it as a list. */
+const RAW_FILE: Record<string, unknown>[] = JSON.parse(
+  readFileSync(join(process.cwd(), 'src/test/mock/competitors.json'), 'utf-8'),
+)
+
 function inTheFile(memberNumber: string): Competitor {
   return must(FILE.find((one) => one.memberNumber === memberNumber), memberNumber)
 }
@@ -363,7 +368,7 @@ describe('and a card that is not public is not asked for', () => {
   /** The public list with 000009 hiding his profile, which is what an active member reading his own page is
    *  drawn from. */
   function aListWhereHeHides(): void {
-    const answered = (FILE as unknown as Record<string, unknown>[])
+    const answered = RAW_FILE
       .filter((one) => one.active === true)
       .map((row) => ({
         ...asAnswered(row, aCompetitor),
