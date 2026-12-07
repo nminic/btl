@@ -410,6 +410,54 @@ describe('an event whose races wait', () => {
     expect(screen.queryByRole('link', { name: 'Otvori u novoj kartici' })).toBeNull()
   }, SLOW)
 
+  it('offers both ways, once each, when one race met the lock and another the end of the session', async () => {
+    /* THE TWO ARE TWO QUESTIONS ABOUT THE SAME LIST (review of PR 886, round 2): „some answer was the lock" and
+       „some answer was the portal's own 401". Each case above has one of them and a refusal by name, so a link
+       dropped while the other stands passed every case: the second race here meets the lock, the third the
+       end of the session, and the fourth is refused by name. */
+    let racePosts = 0
+
+    answering = (path, init) => {
+      if (path !== '/api/races' || init?.method !== 'POST') {
+        return null
+      }
+
+      racePosts += 1
+
+      if (racePosts === 1) {
+        return null
+      }
+
+      if (racePosts === 2) {
+        return new Response(null, { status: 401, headers: { 'www-authenticate': 'Basic realm="restricted"' } })
+      }
+
+      return racePosts === 3 ? new Response(null, { status: 401 }) : refused('theDistanceIsNotKeptExactly')
+    }
+
+    const user = setupUser()
+
+    renderAt('/sr/administracija/dogadjaji', 'superadmin')
+    await aNewEventWith(user, 'BBKT mesovito', [
+      { name: 'Prva trka', km: '10' },
+      { name: 'Druga trka', km: '15' },
+      { name: 'Treća trka', km: '21,1' },
+      { name: 'Četvrta trka', km: '42,2' },
+    ])
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+
+    await screen.findByText(sr.admin.eventSavedRacesRefused)
+
+    expect(notSaved()).toEqual([
+      `2. trka (Druga trka): ${sr.server.locked}`,
+      `3. trka (Treća trka): ${sr.server.signedOut}`,
+      `4. trka (Četvrta trka): ${sr.admin.raceSaveRefused.theDistanceIsNotKeptExactly}`,
+    ])
+
+    expect(screen.getAllByRole('link', { name: 'Otvori u novoj kartici' })).toHaveLength(1)
+    expect(screen.getAllByRole('link', { name: sr.server.signedOutOpen })).toHaveLength(1)
+  }, SLOW)
+
   it('names every race of an event that stands, a server fault as well as a refusal, and keeps them waiting while they are refused', async () => {
     /* Every race refused, through `PUT`, and one of them by a number with no reason in it. The
        event is opened from its address and its table is never touched, which is the table drawn

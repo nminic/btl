@@ -111,5 +111,29 @@ describe('what a route says about its own 401', () => {
     drawn(<ServerSaid answer={BARE_401} refusals={{}} numbers={{ 404: 'server.nothing' }} />)
 
     expect(screen.getByRole('alert')).toHaveTextContent(sr.server.signedOut)
+    /* AND THE WAY TO SIGN IN IS THERE, which is the half of the answer this case used to leave unread:
+       a table of numbers the route gives a meaning to is not a reason to take the link away (review of
+       PR 886, round 1). */
+    expect(screen.getByRole('link', { name: sr.server.signedOutOpen })).toHaveAttribute('href', '/sr/prijava')
+  })
+
+  it('keeps the way to sign in on a screen whose route names refusals of its own', () => {
+    drawn(<ServerSaid answer={BARE_401} refusals={{ theLinkIsNotValid: 'server.nothing' }} />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(sr.server.signedOut)
+    expect(screen.getByRole('link', { name: sr.server.signedOutOpen })).toHaveAttribute('href', '/sr/prijava')
+  })
+
+  it('keeps the way to sign in on a screen that hands in both a map of refusals and a table of numbers', () => {
+    drawn(
+      <ServerSaid
+        answer={BARE_401}
+        refusals={{ theLinkIsNotValid: 'server.nothing' }}
+        numbers={{ 404: 'server.nothing' }}
+      />,
+    )
+
+    expect(screen.getByRole('alert')).toHaveTextContent(sr.server.signedOut)
+    expect(screen.getByRole('link', { name: sr.server.signedOutOpen })).toHaveAttribute('href', '/sr/prijava')
   })
 })
