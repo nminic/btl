@@ -7,6 +7,7 @@ import {
 } from './derive'
 import { awardsOf } from '../pages/profile/awards'
 import type { Competitor, Result } from './types'
+import { whoRan } from '../test/whoRan'
 
 /**
  * THE CATEGORY OF EACH SEASON, ON THIS SIDE (V81, PDL, owner, 30.10.2026).
@@ -76,6 +77,7 @@ const run = (memberNumber: string, date: string, points: number): Result => ({
   category: 'long',
   inItsSeason: true,
   inItsStanding: true,
+  runner: whoRan(memberNumber),
 })
 
 const numbers = (rows: { competitor: Competitor }[]) => rows.map((row) => row.competitor.memberNumber)

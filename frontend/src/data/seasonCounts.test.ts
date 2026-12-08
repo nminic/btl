@@ -19,6 +19,7 @@ import { awardsOf } from '../pages/profile/awards'
 import { must } from '../test/at'
 import { aTeam } from '../test/theAnswer'
 import type { Competitor, RacingPair, Result, Team } from './types'
+import { whoRan } from '../test/whoRan'
 
 /**
  * A RUN THAT NO SEASON COUNTS IS IN NO TABLE, NO BOARD AND NO AWARD OF ANY SEASON, AND STILL IN
@@ -89,6 +90,7 @@ const run = (
   category: 'short',
   inItsSeason,
   inItsStanding: inItsSeason,
+  runner: whoRan(memberNumber),
   ...over,
 })
 

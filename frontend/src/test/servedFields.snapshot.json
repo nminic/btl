@@ -356,6 +356,12 @@
     "points",
     "raceId",
     "raceName",
+    "runner",
+    "runner.ageBand",
+    "runner.beginner",
+    "runner.firstName",
+    "runner.gender",
+    "runner.lastName",
     "seconds"
   ],
   "results/runners.json": [
@@ -411,6 +417,12 @@
     "points",
     "raceId",
     "raceName",
+    "runner",
+    "runner.ageBand",
+    "runner.beginner",
+    "runner.firstName",
+    "runner.gender",
+    "runner.lastName",
     "seconds"
   ],
   "verification.json": [

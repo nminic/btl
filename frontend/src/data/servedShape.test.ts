@@ -207,6 +207,9 @@ const aResult = {
      season before it (V22). */
   inItsSeason: false,
   inItsStanding: false,
+  /* Nobody to name: the server answers `"runner": null` for a competitor with no member number
+     (`ResultApi`), the key there and the value nothing. */
+  runner: null,
   dots: ['marathon' as const],
 }
 
@@ -267,7 +270,13 @@ const anEnglishTown: [number, string, string, string] = [792_680, 'Beograd', 'RS
 const aCopiedEvent = { ...anEvent, id: 274, copiedFrom: 273 }
 
 /** And a result of somebody who has a member number. */
-const aCountedResult = { ...aResult, id: 276, memberNumber: '000001' }
+const aCountedResult = {
+  ...aResult,
+  id: 276,
+  memberNumber: '000001',
+  /* And who ran it, as `ResultApi.Runner` names a member with a number: five names. */
+  runner: { firstName: 'Ana', lastName: 'Anić', gender: 'F' as const, ageBand: '25-39' as const, beginner: false },
+}
 
 /** A swim of a member, which the league does not score: the row of a result with no points, so the
  *  profile draws „–" where the others draw a number (`GET /api/unscored-results`). */
@@ -287,7 +296,7 @@ const anUnscoredResult = {
 }
 
 /** And one of somebody who has registered and has no member number yet, as `results` has. */
-const anUnscoredResultOfNobody = { ...anUnscoredResult, id: 278, memberNumber: null }
+const anUnscoredResultOfNobody = { ...anUnscoredResult, id: 278, memberNumber: null, runner: null }
 
 /* ---- off the record the server declares --------------------------------- */
 

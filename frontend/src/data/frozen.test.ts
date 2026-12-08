@@ -6,6 +6,7 @@ import { categoryOfTheCode, frozenTablesIn, pointsAtTheFreeze, standIn, theLiveO
 import { frozenAwardsOf } from '../pages/profile/awards'
 import type { Competitor, Result } from './types'
 import { must } from '../test/at'
+import { whoRan } from '../test/whoRan'
 
 /**
  * WHAT THE SCREENS READ A FROZEN SEASON WITH: the answer of `GET /api/frozen-tables/{season}` read into
@@ -193,6 +194,7 @@ describe('the list of progress after a frozen season', () => {
     category: 'short',
     inItsSeason: true,
     inItsStanding: true,
+    runner: whoRan('000001'),
   })
   const competitor: Competitor = { ...A_MEMBER, categories: [{ season: 2028, ageBand: '25-39', beginner: false }] }
 

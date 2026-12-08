@@ -30,6 +30,7 @@ import type {
   Result,
   Team,
 } from './types'
+import { whoRan } from '../test/whoRan'
 
 /**
  * THE TABLES A FROZEN SEASON WRITES DOWN ARE THE TABLES THIS PORTAL DRAWS, AND THE TWO MEET ON ONE FILE.
@@ -142,6 +143,7 @@ function inputs(season: Fixture) {
       category: length(theRace.length),
       inItsSeason: true,
       inItsStanding: true,
+      runner: whoRan(given(numberOf, member)),
       ...rest,
     } satisfies Result
   }

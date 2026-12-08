@@ -19,6 +19,7 @@ import {
 } from './derive'
 import { awardsOf } from '../pages/profile/awards'
 import type { Competitor, RacingPair, Result, Team } from './types'
+import { whoRan } from '../test/whoRan'
 
 /**
  * „BEZ PRAVA RANGIRANJA" ON EVERY READER OF „WHO IS RANKED" THIS SIDE HAS.
@@ -78,6 +79,7 @@ const run = (memberNumber: string, date: string, points: number, over: Partial<R
   category: 'long',
   inItsSeason: true,
   inItsStanding: true,
+  runner: whoRan(memberNumber),
   ...over,
 })
 

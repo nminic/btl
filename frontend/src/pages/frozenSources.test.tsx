@@ -6,6 +6,7 @@ import sr from '../i18n/sr.json'
 import { renderAt } from '../test/render'
 import { serverThat } from '../test/serverAnswers'
 import { SLOW } from '../test/slow'
+import { whoRan } from '../test/whoRan'
 
 /**
  * WHERE A FROZEN SEASON AND THE LIVE ANSWERS WOULD SAY THE SAME THING, THEY ARE MADE TO SAY DIFFERENT ONES,
@@ -53,6 +54,7 @@ function run(memberNumber: string, date: string, points: number, id: number): Re
     category: 'short',
     inItsSeason: true,
     inItsStanding: true,
+    runner: whoRan(memberNumber),
   }
 }
 

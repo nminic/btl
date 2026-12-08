@@ -11,6 +11,7 @@ import {
 } from './derive'
 import { boardsOpenOn, WARM_UP, warmUpShown } from './season'
 import type { Competitor, RaceCategory, RacingPair, Result } from './types'
+import { whoRan } from '../test/whoRan'
 
 /* PDL, 12.11.2026 („Zagrevanje: istorijski prikaz pre prve sezone"), owner: the Top lists, the counters at
    the top of the right column of the front page and the turning chart by length carry a view called
@@ -73,6 +74,7 @@ function run(
     category: 'half' satisfies RaceCategory,
     inItsSeason: counted,
     inItsStanding: counted,
+    runner: whoRan(memberNumber),
     ...extra,
   }
 }

@@ -15,6 +15,7 @@ import type { AgeBand } from '../../data/categories'
 import type { Competitor, Result } from '../../data/types'
 import { awardsOf } from './awards'
 import { shortBio } from './bio'
+import { whoRan } from '../../test/whoRan'
 
 /* The parts of the profile that a screen alone cannot show: the cut on a long
  * biography, the awards of somebody who has won nothing, and the one piece of
@@ -376,6 +377,7 @@ describe('a season in which both a trophy and a plaque were taken', () => {
     category: 'short' as const,
     inItsSeason: true,
     inItsStanding: true,
+    runner: whoRan(memberNumber),
   })
 
   it('carries both, the better place first', () => {
