@@ -65,6 +65,11 @@ const ANSWERS: Answers = {
 }
 
 /** The same members with the longest names a family has: a name that wraps is a taller cell in the row. */
+/** The fields of a served `runner`, read without asserting its type (an object is spread, anything else gives none). */
+function fieldsOf(runner: unknown): Record<string, unknown> {
+  return typeof runner === 'object' && runner !== null ? Object.fromEntries(Object.entries(runner)) : {}
+}
+
 const LONG: Answers = {
   ...ANSWERS,
   '/api/competitors': COMPETITORS.map((one) => ({
@@ -76,7 +81,7 @@ const LONG: Answers = {
   '/api/results': sample<Record<string, unknown>[]>('results').map((one) => ({
     ...one,
     runner: one.runner === null ? null : {
-      ...(one.runner as Record<string, unknown>),
+      ...fieldsOf(one.runner),
       firstName: 'Aleksandar Konstantin',
       lastName: 'Papadopulos-Karamanlis',
     },
@@ -267,7 +272,7 @@ const REAL: Answers = {
       one.runner === null
         ? null
         : {
-            ...(one.runner as Record<string, unknown>),
+            ...fieldsOf(one.runner),
             firstName: (REAL_NAMES[index % REAL_NAMES.length] ?? REAL_NAMES[0])[0],
             lastName: (REAL_NAMES[index % REAL_NAMES.length] ?? REAL_NAMES[0])[1],
           },
