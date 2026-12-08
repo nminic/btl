@@ -72,6 +72,15 @@ const LONG: Answers = {
     firstName: 'Aleksandar Konstantin',
     lastName: 'Papadopulos-Karamanlis',
   })),
+  /* The row names its runner from the result's own `runner` (EventDetail.tsx), so the long names are served there. */
+  '/api/results': sample<Record<string, unknown>[]>('results').map((one) => ({
+    ...one,
+    runner: one.runner === null ? null : {
+      ...(one.runner as Record<string, unknown>),
+      firstName: 'Aleksandar Konstantin',
+      lastName: 'Papadopulos-Karamanlis',
+    },
+  })),
 }
 
 /**
@@ -253,6 +262,15 @@ const REAL: Answers = {
   '/api/results': sample<Record<string, unknown>[]>('results').map((one, index) => ({
     ...one,
     raceName: REAL_RACES[index % REAL_RACES.length],
+    /* The name the row shows is the result's own `runner` (EventDetail.tsx), not the member's record. */
+    runner:
+      one.runner === null
+        ? null
+        : {
+            ...(one.runner as Record<string, unknown>),
+            firstName: (REAL_NAMES[index % REAL_NAMES.length] ?? REAL_NAMES[0])[0],
+            lastName: (REAL_NAMES[index % REAL_NAMES.length] ?? REAL_NAMES[0])[1],
+          },
   })),
 }
 
