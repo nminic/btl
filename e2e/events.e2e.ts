@@ -6,6 +6,12 @@
  * else. Every one runs on every day of the suite; where a half depends on the road a result takes on the day
  * (E3 needs a result that counts, E4 a result that waits), the road is the one the day leaves open and the
  * tables of `support/league.ts` say which.
+ *
+ * <p><b>WHAT E4 DOES NOT MEASURE, and it is a boundary written here and not a pass</b> (PENDING, PR 894, medium; PDL P6,
+ * IZVEDENO 07.12.2026, „Vraćen rezultat se ne računa kao unet"): no case here SENDS A RESULT BACK, so a server that counted
+ * a returned run as one that waits is not told apart by any of them. That half is held by the backend, and measured
+ * 08.12.2026: `AttendanceApi` with `v.state = 'waiting'` turned into `v.state in ('waiting', 'rejected')` fails
+ * `AttendanceApiTest` (18 cases, 1 failure, on its assertion).
  */
 import { expect, test, type Page, type Request } from '@playwright/test'
 import {
