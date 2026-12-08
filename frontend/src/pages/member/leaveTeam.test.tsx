@@ -437,6 +437,58 @@ describe('leaving a team from the membership screen', () => {
   }, SLOW)
 
   /**
+   * THE SAME, WHERE THE READER SIGNS OUT WHILE THE LEAVING ITSELF IS STILL OUT (PENDING, PR 897 security review,
+   * low: „brojač se beleži tek posle prvog zahteva").
+   *
+   * <p>The first request, the exit, is held; he signs out; it is then answered 204 and the question about who he
+   * is comes back at once with HIS row. The count is the same at the moment the question goes out and when it
+   * lands, so only a count noted BEFORE the exit sees that it moved in between.
+   */
+  it('does not give the session back to a reader who signed out while the leaving itself was out', async () => {
+    const user = setupUser()
+    let release: () => void = () => undefined
+    const held = new Promise<Response>((resolve) => {
+      release = () => resolve(did())
+    })
+    let exitSent = false
+    const inner = aServerThatIsLeft()
+    const outer = serverThat((path, init) => {
+      if (init?.method === 'DELETE' && path.endsWith('/membership')) {
+        exitSent = true
+
+        return held
+      }
+
+      return null
+    })
+
+    stop = () => {
+      outer.stop()
+      inner.stop()
+    }
+
+    renderAt('/sr/moja-clanarina', 'competitor', ME.memberNumber, undefined, DAY, <SignOutProbe />)
+
+    await user.click(
+      await screen.findByRole('button', { name: sr.membership.leaveTeam }, { timeout: SLOW }),
+    )
+    await user.click(screen.getByRole('button', { name: sr.membership.leaveTeamSure }))
+    await waitFor(() => {
+      expect(exitSent, 'the exit was never sent').toBe(true)
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Probna odjava' }))
+    expect(screen.getByTestId('the-session')).toHaveTextContent('nobody')
+
+    release()
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 150))
+    })
+
+    expect(screen.getByTestId('the-session')).toHaveTextContent('nobody')
+  }, SLOW)
+
+  /**
    * NOTHING IS SENT UNTIL IT IS ASKED TWICE.
    *
    * <p>The confirmation is reasoning over what is measurable rather than a decision of the

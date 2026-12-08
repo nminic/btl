@@ -103,7 +103,7 @@ export function useTheServersSession(): void {
          signed out, and an answer adopted then gives person B the role and the rights of person
          A. The server refuses A's rights to B anyway, so nothing leaks, but the screen would
          draw them. Anything that put a person in or took him out moves the count
-         (`theServerSignedMeIn`, `signOut`), so a moved count is exactly „somebody decided who
+         (`theServerSignedMeIn`, `theServerLetSomebodyIn`, `signOut`), so a moved count is exactly „somebody decided who
          this is while the question was out". Where nobody did, the count is where it was and
          the answer is adopted as before, after the bound as before. The waiting has ended
          above whatever happens here: the question was answered, only not believed. */

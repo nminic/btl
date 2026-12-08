@@ -315,6 +315,51 @@ describe('after the press', () => {
     expect(screen.getByTestId('the-session')).toHaveTextContent('nobody')
   }, SLOW)
 
+  /**
+   * THE SAME, WHERE HE SIGNS OUT WHILE THE LETTING IN ITSELF IS STILL OUT (PENDING, PR 897 security review, low:
+   * „brojač se beleži tek posle prvog zahteva"). The press is held, he signs out, the press is answered 201 and
+   * the question about who he is comes back at once with HIS page; only a count noted before the press sees that
+   * it moved in between.
+   */
+  it('does not give the session back to a reader who signed out while the letting in itself was out', async () => {
+    const user = setupUser()
+    const inner = aServer()
+    let release: () => void = () => undefined
+    const held = new Promise<Response>((resolve) => {
+      release = () => resolve(json({ season: 2027, memberNumber: LAPSED }))
+    })
+    let pressed = false
+    const outer = serverThat((path, init) => {
+      if (path === '/api/me/membership' && init?.method === 'POST') {
+        pressed = true
+
+        return held
+      }
+
+      return null
+    })
+
+    stops.push(outer.stop)
+    renderAt('/sr/moja-clanarina', 'competitor', LAPSED, undefined, IN_THE_WINDOW, <SignOutProbe />)
+
+    expect(await screen.findByText('5.100 RSD')).toBeVisible()
+    await user.click(await theButton())
+    await waitFor(() => {
+      expect(pressed, 'the press was never sent').toBe(true)
+    })
+    expect(inner.asked.length).toBeGreaterThan(0)
+
+    await user.click(screen.getByRole('button', { name: 'Probna odjava' }))
+    expect(screen.getByTestId('the-session')).toHaveTextContent('nobody')
+
+    release()
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 150))
+    })
+
+    expect(screen.getByTestId('the-session')).toHaveTextContent('nobody')
+  }, SLOW)
+
   it('says the season he is in, and the page says what the server now says', async () => {
     const user = setupUser()
     const asked = openHisPage()

@@ -362,6 +362,11 @@ export function Membership() {
     setLeaving(true)
     setRefusedTheExit(null)
 
+    /* THE COUNT BEFORE THE FIRST REQUEST GOES OUT and not before the second (PENDING, PR 897 security review,
+       low): a reader who signed out while the exit itself was on its way has moved it too, and the answer about
+       him that lands afterwards must be dropped like any other. */
+    const handedWhenAsked = handovers()
+
     try {
       const answer = await theServerWasToldILeft(team)
 
@@ -371,11 +376,10 @@ export function Membership() {
         return
       }
 
-      /* THE COUNT WHEN THE QUESTION GOES OUT (security review of PR 892, low): a reader who signed out
-         while it was on its way must not be drawn again by its answer, with his number, his country and
-         his referral link, and a role that stayed the visitor's. Same shape as
+      /* A reader who signed out while either request was on its way must not be drawn again by the answer, with
+         his number, his country and his referral link, and a role that stayed the visitor's (security review of
+         PR 892, low; the count is noted at the top of this function). Same shape as
          `session/useTheServersSession.ts`. */
-      const handedWhenAsked = handovers()
       const who = await whoTheServerSaysIAm()
 
       if (who !== null && handovers() === handedWhenAsked) {

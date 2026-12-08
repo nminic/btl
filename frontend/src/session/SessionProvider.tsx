@@ -56,8 +56,8 @@ export function SessionProvider({
   }, [])
   /* HOW MANY TIMES A PERSON WAS HANDED OVER OR TAKEN AWAY, a ref and not state: it is read
      across an `await` by the visit's one question (`session/useTheServersSession.ts`), and a
-     render must never be what it costs. Moved by `theServerSignedMeIn` and `signOut` below
-     and by nothing else. */
+     render must never be what it costs. Moved by `theServerSignedMeIn`, `theServerLetSomebodyIn`
+     and `signOut`, and by nothing else. */
   const handed = useRef(0)
   const handovers = useCallback(() => handed.current, [])
   /* A SIGN IN THE SERVER HAS ACCEPTED, counted at that moment and not when the answer to „who is it"
