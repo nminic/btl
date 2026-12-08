@@ -144,16 +144,25 @@ if (windowIsOpen) {
 
     const founder = await aPaidMember(state, 'Osnivac')
     const third = await aPaidMember(state, 'Neupucen')
+    const earlier = await aPaidMember(state, 'Raniji')
+    const later = await aPaidMember(state, 'Kasniji')
     const checker = await aModeratorWith(state, 'queue:teams')
     const withoutTheRight = theModeratorWithoutTheRight(state)
     const name = aTeamName('Predlog')
     const bio = `Opis tima ${aMark()}`
+    const earlierName = aTeamName('Raniji predlog')
+    const laterName = aTeamName('Kasniji predlog')
 
     const his = await aVisitorWith(browser, state, founder.session)
     const moderator = await aVisitorWith(browser, state, checker.session)
     const visitor = await aVisitor(browser, state)
 
     await withVisits([his, moderator, visitor], async () => {
+      /* TWO PROPOSALS OF OTHER MEMBERS, one made before the one measured and one after it, and neither is decided: whichever
+         end of the queue the screen takes its card from, the card measured is not that one, and the queue holds a card
+         that a decision of the wrong one would take away. A queue of one card cannot tell the card measured from the first. */
+      expectMade('proposing the team that was proposed before', await earlier.person.send('POST', '/api/teams', { name: earlierName, city: 'Beograd', country: await aCountry(state), bio: '', link: '' }))
+
       /* THE PROPOSAL, THROUGH THE SCREEN: „Prijavi tim" under the table, the form, „Pošalji predlog". */
       await open(his, `${state.portal}/sr/timovi`)
       await press(theWayToPropose(his.page))
@@ -173,6 +182,7 @@ if (windowIsOpen) {
       expect(typeof body === 'object' && body !== null ? Reflect.get(body, 'name') : undefined, 'the screen proposed another name than the one typed').toBe(name)
       await shown(his.page.getByRole('heading', { name: words('teams.proposeDoneTitle'), exact: true }), 'the screen did not say the proposal was sent')
       quiet(his, 'proposing a team')
+      expectMade('proposing the team that was proposed after', await later.person.send('POST', '/api/teams', { name: laterName, city: 'Beograd', country: await aCountry(state), bio: '', link: '' }))
 
       /* NOWHERE BEFORE IT IS APPROVED: not in the public list, and nobody is told anything. */
       expect(await theTeamNamed(state, name), 'the proposed team is public before a moderator approved it').toBeUndefined()
@@ -186,6 +196,19 @@ if (windowIsOpen) {
       if (itemId === undefined) {
         throw notMeasured(`the moderator over the teams is not served the proposal ${name} in GET /api/verification`)
       }
+
+      /* WHERE THE PROPOSAL STANDS AMONG THE ONES THE ROUTE SERVES: the ids of the items of the queue of teams, and the card measured is neither the lowest nor the highest. */
+      const served = async (): Promise<number[]> => {
+        const all: unknown = (await checker.person.send('GET', '/api/verification')).json()
+
+        return (Array.isArray(all) ? all : [])
+          .filter((one: unknown) => typeof one === 'object' && one !== null && 'queue' in one && one.queue === 'teams')
+          .map((one: unknown) => (typeof one === 'object' && one !== null && 'id' in one && typeof one.id === 'number' ? one.id : -1))
+      }
+      const ids = await served()
+
+      expect(Math.min(...ids), 'the proposal measured is the first one of the queue of teams, so deciding the first one would pass').toBeLessThan(itemId)
+      expect(Math.max(...ids), 'the proposal measured is the last one of the queue of teams, so deciding the last one would pass').toBeGreaterThan(itemId)
 
       expect(
         (await withoutTheRight.send('POST', `/api/verification/${String(itemId)}/decision`, { approved: true, reason: '' })).status,
@@ -205,6 +228,18 @@ if (windowIsOpen) {
       expect(decided.status(), `what the approval answered: ${await decided.text()}`).toBeLessThan(300)
       expect(new URL(decided.url()).pathname, 'the screen decided another item than the proposal').toBe(`/api/verification/${String(itemId)}/decision`)
       quiet(moderator, 'approving a team')
+
+      /* THE OTHER TWO STILL WAIT: not public, nobody told, and each card still in the queue once while the one decided is gone. */
+      expect(await theTeamNamed(state, earlierName), 'a proposal that was not decided is public').toBeUndefined()
+      expect(await theTeamNamed(state, laterName), 'a proposal that was not decided is public').toBeUndefined()
+      expect(holding(await hisInbox(earlier.person), earlierName), 'a member whose proposal waits is told about it').toEqual([])
+      expect(holding(await hisInbox(later.person), laterName), 'a member whose proposal waits is told about it').toEqual([])
+      expect((await served()).length, 'deciding the proposal measured decided another item of the queue of teams too, or none').toBe(ids.length - 1)
+      expect(await served(), 'the item decided is still in the queue of teams').not.toContain(itemId)
+      await open(moderator, `${state.portal}/sr/administracija/verifikacija/timovi`)
+      await expect(moderator.page.getByRole('listitem').filter({ hasText: earlierName }), 'the proposal made before is not in the queue once').toHaveCount(1)
+      await expect(moderator.page.getByRole('listitem').filter({ hasText: laterName }), 'the proposal made after is not in the queue once').toHaveCount(1)
+      await expect(moderator.page.getByRole('listitem').filter({ hasText: name }), 'the proposal decided is still in the queue').toHaveCount(0)
 
       /* PUBLIC, WITH ITS FOUNDER, COUNTED FROM THE SEASON AFTER THE DAY. */
       const team = await theTeamNamed(state, name)
@@ -255,6 +290,7 @@ if (windowIsOpen) {
     const invited = await aPaidMember(state, 'Pozvan')
     const stranger = await aPaidMember(state, 'Stranac')
     const takenBack = await aPaidMember(state, 'Povucen')
+    const earlier = await aPaidMember(state, 'Raniji')
     const name = aTeamName('Tim')
     const team = await aTeamOf(state, name, founder)
     const teamPage = `${state.portal}/sr/tim/${team.slug}`
@@ -337,6 +373,17 @@ if (windowIsOpen) {
         'a member of the team who does not lead it invited somebody',
       ).toBe(404)
 
+      /* AN INVITATION THAT WAS SENT BEFORE THE ONE MEASURED, and is never answered: while the case answers the two that
+         follow, the team holds at least two open ones and the one measured is never the first of its list nor the oldest. A
+         list of one row cannot tell the invitation measured from the first one. */
+      expectMade('inviting the member whose invitation stays open to the end', await founder.person.send('POST', `/api/teams/${String(team.id)}/invitations`, { memberNumber: earlier.memberNumber }))
+
+      const theEarlier = await hisInvitation(founder, team.id, earlier)
+
+      if (theEarlier === undefined) {
+        throw notMeasured(`the administrator of ${name} is not served the first invitation he sent`)
+      }
+
       await open(lead, `${state.portal}/sr/takmicar/${invited.memberNumber}`)
 
       const sent = await writesTo(lead.page, /^\/api\/teams\/\d+\/invitations$/, 'POST', lead.page.getByRole('button', { name: words('teams.invite'), exact: true }))
@@ -362,6 +409,8 @@ if (windowIsOpen) {
         throw notMeasured(`the administrator of ${name} is not served the invitation he sent`)
       }
 
+      expect(invitation, 'the invitation measured is the first one of the team, so answering the first one would pass').toBeGreaterThan(theEarlier)
+
       /* NOBODY BUT THE ONE INVITED ANSWERS IT. */
       expect(
         (await stranger.person.send('PUT', `/api/teams/${String(team.id)}/invitations/${String(invitation)}`, { accepted: true })).status,
@@ -381,6 +430,8 @@ if (windowIsOpen) {
       await open(lead, `${teamPage}?sezona=${String(takesEffect)}`)
       expect(await theNamesIn(lead.page), 'the member who accepted is not among the members').toContain(invited.name)
       expect(await hisInvitation(founder, team.id, invited), 'the accepted invitation is still on the team\'s list of the sent ones').toBeUndefined()
+      expect(await hisInvitation(founder, team.id, earlier), 'accepting an invitation answered another one of the team: the one sent before is no longer open').toBe(theEarlier)
+      expect(await theNamesIn(lead.page), 'the member whose invitation is still open is among the members').not.toContain(earlier.name)
 
       /* AN INVITATION TAKEN BACK: only by the administrator, and then the member cannot accept it. */
       expectMade('inviting the member whose invitation is taken back', await founder.person.send('POST', `/api/teams/${String(team.id)}/invitations`, { memberNumber: takenBack.memberNumber }))
@@ -390,6 +441,8 @@ if (windowIsOpen) {
       if (second === undefined) {
         throw notMeasured(`the administrator of ${name} is not served the second invitation he sent`)
       }
+
+      expect(second, 'the invitation taken back is the first one of the team, so taking back the first one would pass').toBeGreaterThan(theEarlier)
 
       expect(
         (await applicant.person.send('DELETE', `/api/teams/${String(team.id)}/invitations/${String(second)}`)).status,
@@ -404,6 +457,9 @@ if (windowIsOpen) {
       expect(back.status(), `what taking the invitation back answered: ${await back.text()}`).toBe(204)
       expect(new URL(back.url()).pathname, 'the screen took back another invitation').toBe(`/api/teams/${String(team.id)}/invitations/${String(second)}`)
       quiet(lead, 'the administrator taking an invitation back')
+      expect(await hisInvitation(founder, team.id, takenBack), 'the invitation taken back is still on the team\'s list of the sent ones').toBeUndefined()
+      expect(await hisInvitation(founder, team.id, earlier), 'taking an invitation back took back another one of the team: the one sent before is no longer open').toBe(theEarlier)
+      expect(holding(await hisInbox(earlier.person), `Poziv u tim "${name}"`).length, 'the member whose invitation stays open lost the message of it').toBe(1)
 
       const hisMessage = holding(await hisInbox(takenBack.person), `Poziv u tim "${name}"`)
 
