@@ -45,6 +45,10 @@ let server: { stop: () => void } | null = null
 /** What the server holds once a session is open, or nothing. */
 let holder: typeof B | null = null
 let deliverTheHeldAnswer: () => void = () => undefined
+/** What B's own `GET /api/me` says once B is in: his row, or a 502 (the sign in that is never followed by a who). */
+let meOfB: 'answers' | 'fails' = 'answers'
+/** What `/api/sign-in` says: 204 and a session, or a 401 and nothing changed. */
+let signInSays: 'lets in' | 'refuses' = 'lets in'
 
 function json(body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -77,10 +81,18 @@ function aServerWhoseFirstAnswerIsLate(): void {
         return heldAnswer
       }
 
+      if (holder !== null && meOfB === 'fails') {
+        return answeredWith(502)
+      }
+
       return holder === null ? answeredWith(401) : json(holder)
     }
 
     if (path === '/api/sign-in') {
+      if (signInSays === 'refuses') {
+        return answeredWith(401)
+      }
+
       holder = B
 
       return did()
@@ -99,7 +111,7 @@ function aServerWhoseFirstAnswerIsLate(): void {
 /** What the portal is holding, for the facts no screen draws: the role, and who the session names. */
 function Probe() {
   const { role, become } = useRole()
-  const { signedIn, signOut } = useSession()
+  const { signedIn, signOut, theServerHasAnswered } = useSession()
   const named =
     signedIn === null
       ? 'nobody'
@@ -110,6 +122,7 @@ function Probe() {
   return (
     <>
       <span data-testid="who">{`${role} / ${named}`}</span>
+      <span data-testid="answered">{theServerHasAnswered ? 'answered' : 'still asking'}</span>
       {/* What the account menu does, pressed from here: the header offers nobody a menu until the
           server has said who is reading, and in these cases it has not. */}
       <button
@@ -146,6 +159,8 @@ async function signInAsB(): Promise<void> {
 }
 
 beforeEach(() => {
+  meOfB = 'answers'
+  signInSays = 'lets in'
   forgetEveryCookie()
   document.cookie = 'XSRF-TOKEN=imam'
 })
@@ -184,6 +199,57 @@ describe("an answer to the visit's question that lands after somebody was handed
     await letItLand()
 
     expect(screen.getByTestId('who')).toHaveTextContent(AS_NOBODY)
+  })
+})
+
+describe("the portal stops waiting when the visit's question is answered, believed or not", () => {
+  it('even where the answer is dropped because somebody else signed in while it was out', { timeout: SLOW }, async () => {
+    /* The reader the answer was about is not the reader there is, so it is not written; but the question
+       WAS answered, and the places that draw nothing until it is (`pages/admin/Guard.tsx`, the profiles
+       that say "waiting") must stop. An answer dropped BEFORE the waiting ends leaves B
+       on a loading indicator for ever (PENDING, review of PR 892). */
+    aServerWhoseFirstAnswerIsLate()
+    renderAt('/sr/prijava', 'visitor', null, undefined, null, <Probe />)
+
+    await signInAsB()
+    await waitFor(() => expect(screen.getByTestId('who')).toHaveTextContent(AS_B))
+    expect(screen.getByTestId('answered')).toHaveTextContent('still asking')
+
+    await letItLand()
+
+    expect(screen.getByTestId('who')).toHaveTextContent(AS_B)
+    expect(screen.getByTestId('answered')).toHaveTextContent('answered')
+  })
+})
+
+describe("an answer to the visit's question that lands after a sign in whose own question failed", () => {
+  it('is dropped, and the portal does not draw the person who was there before', { timeout: SLOW }, async () => {
+    /* B is let in (204) and his `GET /api/me` is a 502, so `SignIn` never learns who he is and
+       `theServerSignedMeIn` is never reached: only the moment the server said yes can move the count
+       (security review of PR 892, low). A is a superadmin; adopted, the screen would draw her. */
+    meOfB = 'fails'
+    aServerWhoseFirstAnswerIsLate()
+    renderAt('/sr/prijava', 'visitor', null, undefined, null, <Probe />)
+
+    await signInAsB()
+    await screen.findByText(/Prijava nije završena/)
+
+    await letItLand()
+
+    expect(screen.getByTestId('who')).toHaveTextContent(AS_NOBODY)
+  })
+
+  it('is still adopted where the server refused the sign in, because nobody was let in', { timeout: SLOW }, async () => {
+    /* THE OTHER STATE OF THE AXIS: a refusal puts nobody in the session, so the count stays where it was and
+       the answer about the person who is there is the one to believe. */
+    signInSays = 'refuses'
+    aServerWhoseFirstAnswerIsLate()
+    renderAt('/sr/prijava', 'visitor', null, undefined, null, <Probe />)
+
+    await signInAsB()
+    await letItLand()
+
+    await waitFor(() => expect(screen.getByTestId('who')).toHaveTextContent(AS_A))
   })
 })
 

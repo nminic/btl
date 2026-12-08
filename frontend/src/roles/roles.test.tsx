@@ -13,7 +13,7 @@ function CurrentRole() {
   return (
     <>
       <span data-testid="uloga">{role}</span>
-      <span data-testid="ko">{moderator === null ? 'niko' : moderator.id}</span>
+      <span data-testid="ko">{moderator === null ? 'niko' : 'id' in moderator ? moderator.id : 'sa servera'}</span>
     </>
   )
 }
@@ -140,7 +140,7 @@ describe('RoleSwitch', () => {
     /* Since 06.12.2026 the server hands a moderator his boxes and the session holds a record for him
        (owner, PDL „Moderator koji se prijavi radi na ekranu po svojim pravima"). Its id is on no option
        here, so read as the switch's own record the control drew its first option again, „Posetilac". */
-    renderSwitch('moderator', { told: 'byTheServer', id: 3, rights: ['queue:results'] })
+    renderSwitch('moderator', { told: 'byTheServer', rights: ['queue:results'] })
 
     const chooser = await screen.findByLabelText('Uloga')
 

@@ -3,12 +3,10 @@ import { useToday } from '../../clock/useClock'
 import { daysBetween, fieldDate, isoDate, shiftDate } from '../../forms/dateField'
 import { copyOf } from '../event/copyOf'
 import { Resource } from '../../components/Resource'
-import { clearResourceCache } from '../../data/client'
 import { kindHasRaces } from '../../data/types'
 import type { BtlEvent } from '../../data/types'
 import { formWithTheKindHeld, kindIsHeld } from './eventKindHeld'
 import {
-  RESULTS,
   combinePair,
   dataOr,
   useEvents,
@@ -20,6 +18,7 @@ import { useI18n } from '../../i18n/useI18n'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
 import { isTheSessionEnded, wordsFor } from '../account/serverWords'
+import { dropWhatAnEventTakesWithIt } from '../whatAnEventTakesWithIt'
 import { DeletionSaid } from './DeletionSaid'
 import { EntityEditor, NewRecord, RowActions, type Saving } from './EntityEditor'
 import {
@@ -381,10 +380,10 @@ export function AdminEvents() {
    * attendance and the comments beside them. Owner, 03.08.2026: an event is deleted with
    * all of its races, and that is the only action there is.
    *
-   * <p><b>All three names are dropped from the cache, not just the event's.</b> The races
-   * and the results this took down are still sitting in the two arrays this visit fetched,
-   * and a screen that asked for them again would draw races belonging to an event that is
-   * gone. The overlay below only says the EVENT is gone, because that is all it can say
+   * <p><b>Every name in `WHAT_AN_EVENT_TAKES_WITH_IT` is dropped from the cache, not just the
+   * event's.</b> The races, the results and the announcements this took down are still sitting in
+   * the arrays this visit fetched, and a screen that asked for them again would draw races (and
+   * members going to them) belonging to an event that is gone. The overlay below only says the EVENT is gone, because that is all it can say
    * honestly: which races went with it is the database's answer, and the next read is
    * where it comes from.
    */
@@ -399,9 +398,7 @@ export function AdminEvents() {
       return
     }
 
-    clearResourceCache('events')
-    clearResourceCache('races')
-    clearResourceCache(RESULTS)
+    dropWhatAnEventTakesWithIt()
     setRefusedDelete(null)
     setSaid(t('admin.eventGone'))
     setWritten((before) => ({
@@ -1035,9 +1032,7 @@ export function AdminEvents() {
              * three again since the press before.
              */
             function forgetWhatWasRead(): void {
-              clearResourceCache('events')
-              clearResourceCache('races')
-              clearResourceCache(RESULTS)
+              dropWhatAnEventTakesWithIt()
             }
 
             /**

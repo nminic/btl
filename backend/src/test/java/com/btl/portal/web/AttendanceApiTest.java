@@ -299,7 +299,12 @@ class AttendanceApiTest {
 		   - sent back on Vuk's race still ahead, which is not a result;
 		   - waiting on the half marathon by Vuk, who is NOT going to it, while Sofija is;
 		   - counted on yesterday's first morning by Vuk, who is going to the second morning of the
-		     same event, so a result on another race of one event is a counted one as well. */
+		     same event, so a result on another race of one event is a counted one as well;
+		   - APPROVED on today's race by Nikola, whose result was deleted afterwards (`ResultWriteApi`
+		     and `ResultsByTheLeagueApi` delete the result and leave the submission and its
+		     verification `approved`): a run that is neither waiting nor a result, so the planned race
+		     stays. A query that reads „anything but sent back" as „waiting" says true for him to
+		     every reader who sees the waiting ones (PENDING, PR 893). */
 		counted(DANASNJI, ACTIVE_TWO);
 		counted(BUDUCI_JEDAN, ACTIVE_ONE);
 		sent(TWO_RACES_FULL, ACTIVE_TWO, "waiting");
@@ -307,6 +312,7 @@ class AttendanceApiTest {
 		sent(BUDUCI_DVA, ACTIVE_THREE, "rejected");
 		sent(TWO_RACES_HALF, ACTIVE_THREE, "waiting");
 		counted(TWO_MORNINGS_FIRST, ACTIVE_THREE);
+		sent(DANASNJI, ACTIVE_ONE, "approved");
 	}
 
 	private static final String DANASNJI = "danasnji-dogadjaj";
@@ -338,7 +344,7 @@ class AttendanceApiTest {
 						+ " select 'results', competitor_id, 'Rezultat', '', ?, ?, ?, ?, id"
 						+ " from result_submission where id = ?")
 				.params(state, waiting ? null : Timestamp.from(NOW), waiting ? null : "Probni Probic",
-						waiting ? null : "Nije ta trka", run)
+						state.equals("rejected") ? "Nije ta trka" : null, run)
 				.update();
 	}
 

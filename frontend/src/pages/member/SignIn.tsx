@@ -60,7 +60,7 @@ export function SignIn() {
   const { locale, t } = useI18n()
   const navigate = useNavigate()
   const { state } = useLocation()
-  const { theServerSignedMeIn } = useSession()
+  const { theServerSignedMeIn, theServerLetSomebodyIn } = useSession()
   const { become } = useRole()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -90,6 +90,12 @@ export function SignIn() {
       setAsking(false)
       return
     }
+
+    /* THE SERVER HAS LET SOMEBODY IN, and the portal says so now and not when it learns who (security
+       review of PR 892, low). If the question below fails (`noWho`) nothing else would ever move the
+       count, and the visit's own `GET /api/me`, asked about the person who was there before, would be
+       believed when it landed and would draw him over this one. */
+    theServerLetSomebodyIn()
 
     /* THE SECOND HALF, AND IT IS NOT OPTIONAL. 204 says the cookie is set and says
        nothing about who it belongs to. Everything the portal then draws - the

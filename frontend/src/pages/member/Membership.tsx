@@ -197,6 +197,7 @@ export function Membership() {
     myTeamId,
     myReferralCode,
     theServerSignedMeIn,
+    handovers,
   } = useSession()
   /* THE PRICE LIST AS THE SERVER HAS IT, SINCE 26.09.2026, AND UNTIL THAT DAY AS THE
      BUNDLE HAD IT.
@@ -370,9 +371,14 @@ export function Membership() {
         return
       }
 
+      /* THE COUNT WHEN THE QUESTION GOES OUT (security review of PR 892, low): a reader who signed out
+         while it was on its way must not be drawn again by its answer, with his number, his country and
+         his referral link, and a role that stayed the visitor's. Same shape as
+         `session/useTheServersSession.ts`. */
+      const handedWhenAsked = handovers()
       const who = await whoTheServerSaysIAm()
 
-      if (who !== null) {
+      if (who !== null && handovers() === handedWhenAsked) {
         theServerSignedMeIn(who)
       }
     } finally {
