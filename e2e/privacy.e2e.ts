@@ -48,6 +48,7 @@ import {
   theSuperadmin,
   type Member,
 } from './support/league.ts'
+import { whatItSaid } from './support/answers.ts'
 import { aVisitor, aVisitorWith, open, type Visit } from './support/opening.ts'
 import { thePublicListAsText, thePublicRecordOf } from './support/profile.ts'
 import { literally } from './support/reading.ts'
@@ -195,7 +196,7 @@ test('P4: a hidden member is words and never a link to whoever is neither an act
       press(his.page.getByLabel(words('settings.hideProfile'), { exact: true })),
     ])
 
-    expect(hid.status(), `what hiding the profile answered: ${await hid.text()}`).toBeLessThan(300)
+    expect(hid.status(), `what hiding the profile answered: ${await whatItSaid(hid)}`).toBeLessThan(300)
     expect(hid.request().postDataJSON(), 'the box sent something other than hiding the profile').toEqual({ profileHidden: true })
     quiet(his, 'a member hiding his profile')
 

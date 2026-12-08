@@ -44,14 +44,8 @@ export function bodiesReadByAMessage(source: string): string[] {
   return found
 }
 
-/**
- * The cases written after PR 899 that have not been moved yet: here only so that the guard is green on the commit
- * that introduces it, and emptied in the same PR (the last of them waits on a file another change holds).
- */
-const NOT_YET_MOVED: string[] = ['privacy.e2e.ts']
-
 test('no case of the suite quotes the body of an answer in the message of an expect', () => {
-  const files = readdirSync(E2E).filter((one) => one.endsWith('.e2e.ts') && !NOT_YET_MOVED.includes(one))
+  const files = readdirSync(E2E).filter((one) => one.endsWith('.e2e.ts'))
 
   assert.ok(files.length > 10, `the suite was read as ${String(files.length)} files`)
 
