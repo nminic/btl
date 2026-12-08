@@ -351,6 +351,7 @@ test('A2: the superadmin names a moderator, his letter sets his password, he wor
     const again = await him.send('POST', '/api/events', anEventNamed(`E2e Adva posle ${mark}`))
 
     expect([401, 404], `an event he asked for after the right was taken away was answered ${String(again.status)}`).toContain(again.status)
+    console.log(`e2e ${day}: A2, the save of the open form after the right was taken away answered ${String(saved.status())}, the next request ${String(again.status)}`)
 
     const after = await whatTheServerSays(him)
 
