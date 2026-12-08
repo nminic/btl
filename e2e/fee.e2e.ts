@@ -41,21 +41,29 @@
  * was wrong: the body of `POST /api/memberships` is `{competitorId, ground}` and the row's is `{basis, season}`, and
  * neither names a person or an instant.
  *
+ * <p><b>C6 CANNOT TELL „THE SEASON HE TICKED" FROM „THE SEASON ON SALE", and that is a boundary, not a pass</b> (PENDING,
+ * PR 898, low; my reasoning, not the owner's). The row of the members' table draws the exemption for `granting(open.season)`
+ * where the screen could have drawn it for another season, and swapping the one for `granting(season)` in `MemberRow.tsx`
+ * is, by the reading of the days and NOT BY A RUN, not told apart on any day of the suite: a frozen season, the only other one the box could name, does not exist on
+ * 30.09.2026, 22.11.2027 or 15.03.2027 (2027 freezes on 01.01.2028), so on each of them the two values are the same.
+ *
  * <p><b>What these cases do not reach either:</b> PayPal's own page and a card; „Odobri iz balansa" and the reduced
  * amount it asks about (the balance is measured only on the slip); a statement line „Već evidentirano" and its
  * „Potvrdi" (C3 measures the four ways a line is not booked by itself, and the one booked); the renewal window and a
  * shut running season (C4, phase 3); the English screens; and widths other than the browser's own.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { THE_CATEGORY_IS_CHOSEN_ON, THE_SLIP_IS_DRAWN_ON, aMark } from './support/league.ts'
+import { THE_CATEGORY_IS_CHOSEN_ON, THE_SLIP_IS_DRAWN_ON, aMark, dayFrom } from './support/league.ts'
+import { THE_WINDOW_IS_OPEN_ON } from './support/seed.ts'
 import { aFeeMember, aMemberWithABalance, hisRecord, theRowInForceOn, thePriceList, theSeasonOnSale, type FeeMember } from './support/fee.ts'
 import { aVisitorWith, open, type Visit } from './support/opening.ts'
 import { Person } from './support/portal.ts'
 import { theInboxOf } from './support/profile.ts'
-import { anAmount, hisDue, hisDueOrNone, hisMembership, typeInto, whatItSaid, theBodyOf, theCodeOf, theCodesAmount, theOrderOf, theOwing, thePaymentPanel, thePayments, theSlipSays } from './support/feeScreens.ts'
+import { anAmount, hisDue, hisDueOrNone, hisMembership, typeInto, theBodyOf, theCodeOf, theCodesAmount, theOrderOf, theOwing, thePaymentPanel, thePayments, theSlipSays } from './support/feeScreens.ts'
 import { theAccountMenu } from './support/signingIn.ts'
 import { theCodeIn, theFieldsOf } from './support/qr.ts'
 import { literally, theCellUnder, theRowWith } from './support/reading.ts'
+import { whatItSaid } from './support/answers.ts'
 import { aStatement } from './support/statement.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
 import { press, quiet, shown, withVisits } from './support/visits.ts'
@@ -455,9 +463,18 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
        two members, and each is one that could be booked: the second has a number and owes what the line pays. */
     const namedByTheReference = await aFeeMember(state, `Izvodbroj${mark}`, { from: 'RS', paid: 'lapsed' })
     const namedByThePayer = await aFeeMember(state, `Izvodplatilac${mark}`, { from: 'RS', paid: 'lapsed' })
+    /* TWO MORE, EACH ANSWERING A HALF THE LINES ABOVE LEAVE OPEN (PENDING, PR 898, round 1, medium):
+       - a member with a number who pays LESS than he owes, with the right reference and the right season: the line waits
+         with its own reason and he is not booked (the line of `byReference` pays the exact amount, so the check of the
+         amount is never reached by a line that fails it);
+       - a member WITH a number on a line with NO reference, whom the payer's name books by itself (the line of `byName`
+         is a member with no number and the others carry a reference, so only the negative half of „Uplata bez poziva na
+         broj knjiži se sama po imenu" was held). */
+    const paysLess = await aFeeMember(state, `Izvodmanje${mark}`, { from: 'RS', paid: 'lapsed' })
+    const byNameWithANumber = await aFeeMember(state, `Izvodimebroj${mark}`, { from: 'RS', paid: 'lapsed' })
     const owed = await hisDueOrNone(admin, byReference)
 
-    for (const one of [namedByTheReference, namedByThePayer]) {
+    for (const one of [namedByTheReference, namedByThePayer, paysLess, byNameWithANumber]) {
       const his = await hisDueOrNone(admin, one)
 
       if (his.currency !== owed.currency || his.expected !== owed.expected) {
@@ -466,7 +483,13 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
     }
 
     const nobody = `Nepoznat${mark} Uplatilac`
-    const dated = `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}`
+    /* THE DAY OF THE STATEMENT AND THE DAY IT IS BOOKED ARE TWO DAYS WHERE THE WINDOW IS OPEN (PENDING, PR 898, round 1,
+       medium; PDL [ODLUKA 13.09.2026] „Uplata kupuje sezonu po danu knjiženja."): the season a payment buys is read off
+       the clock of the server on the day it is booked, so a statement printed two days earlier, before the window of
+       the next season opened on 21.11, still buys the season on sale and not the one its own date would. On the other
+       days the two are the same season, and the statement is dated the day of the run. */
+    const printed = THE_WINDOW_IS_OPEN_ON[day] === true ? dayFrom(day, -2) : day
+    const dated = `${printed.slice(8, 10)}.${printed.slice(5, 7)}.${printed.slice(0, 4)}`
     const number = 100 + Math.floor(Math.random() * 9000)
     const theReferenceOf = (member: FeeMember, of: number) => `${String(of)}${member.memberNumber ?? ''}`
     /* HIS LINE IS NEVER THE FIRST: the stranger's stands before it. AND THE LINE NEXT TO THE STRANGER'S IS ONE THAT WAITS,
@@ -479,6 +502,8 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
       { payer: byName.name, amount: owed.expected, reference: null, order: `${String(number)}0004`, purpose: 'Članarina' },
       { payer: inEuro.name, amount: owed.expected, reference: theReferenceOf(inEuro, season), order: `${String(number)}0005`, purpose: 'Članarina' },
       { payer: namedByThePayer.name, amount: owed.expected, reference: theReferenceOf(namedByTheReference, season), order: `${String(number)}0006`, purpose: 'Članarina' },
+      { payer: paysLess.name, amount: owed.expected - 100, reference: theReferenceOf(paysLess, season), order: `${String(number)}0007`, purpose: 'Članarina' },
+      { payer: byNameWithANumber.name, amount: owed.expected, reference: null, order: `${String(number)}0008`, purpose: 'Članarina' },
     ])
 
     if (owed.currency !== 'RSD') {
@@ -500,21 +525,25 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
 
       /* THE SCREEN SAYS WHAT THE SERVER MADE OF IT: two booked by itself, four waiting, none recorded before. */
       const taken = new RegExp(
-        `^${literally(words('review.statement.taken', { number, dated: '\u0000', booked: 2, waiting: 4, already: 0 })).replace('\u0000', literally(`${dated}.`))}$`,
+        `^${literally(words('review.statement.taken', { number, dated: '\u0000', booked: 3, waiting: 5, already: 0 })).replace('\u0000', literally(`${dated}.`))}$`,
       )
 
-      await shown(desk.page.getByRole('status').filter({ hasText: taken }), 'the screen does not say two payments were booked by itself and four wait')
+      await shown(desk.page.getByRole('status').filter({ hasText: taken }), 'the screen does not say three payments were booked by itself and five wait')
       await expect(
         desk.page.getByRole('listitem').filter({ hasText: new RegExp(`^${literally(words('review.statement.bookedLine', { whose: '\u0000', amount: '\u0001' })).replace('\u0000', `${literally(byReference.name)}.*`).replace('\u0001', '.+')}$`) }),
         'the screen does not say whose payment was booked by itself',
       ).toHaveCount(1)
       await expect(
         desk.page.getByRole('listitem').filter({ hasText: new RegExp(`^${literally(words('review.statement.bookedLine', { whose: '\u0000', amount: '\u0001' })).replace('\u0000', '.*').replace('\u0001', '.+')}$`) }),
-        'the screen does not say that exactly two payments were booked by itself',
-      ).toHaveCount(2)
+        'the screen does not say that exactly three payments were booked by itself',
+      ).toHaveCount(3)
 
       /* THE ONE BOOKED IS A MEMBER OF THE SEASON ON SALE, AND THE OTHERS ARE NOT. */
       expect(await hisRecord(byReference.person), 'the payment whose reference names him and the season on sale did not make him a member of it').toMatchObject({ active: true, membershipSeason: season })
+
+      /* A LINE WITH NO REFERENCE WHOSE PAYER IS A MEMBER WITH A NUMBER IS BOOKED BY HIS NAME, and the line of a member who
+         paid less is not, although its reference is the right one. */
+      expect(await hisRecord(byNameWithANumber.person), 'he has a number, owes what the line pays and is named by the payer, and he was not booked').toMatchObject({ active: true, membershipSeason: season })
 
       /* THE LINE WHOSE REFERENCE NAMES ONE MEMBER AND WHOSE PAYER IS ANOTHER BOOKS THE ONE THE REFERENCE NAMES, and not
          the one the payer's name is: the two are told apart here and nowhere else. */
@@ -525,6 +554,7 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
         [anotherSeason, 'the reference names the season after the one on sale'],
         [byName, 'he has no number and is named only by the payer'],
         [inEuro, 'he pays in euro and the money came in dinars'],
+        [paysLess, 'the amount is less than the one expected of him'],
       ] as const) {
         expect((await hisRecord(member.person)).active, `${member.name} was booked although ${why}`).toBe(false)
       }
@@ -537,6 +567,7 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
         [anotherSeason.name, 'anotherSeason'],
         [byName.name, 'noReference'],
         [inEuro.name, 'notInDinars'],
+        [paysLess.name, 'notTheExpectedAmount'],
       ] as const) {
         expect(await theCellUnder(table, theRowWith(table, payer), words('review.statement.columns.why')), `the line of ${payer} waits for another reason`).toBe(words(`review.statement.why.${why}`))
       }
@@ -544,10 +575,10 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
       await expect(theRowWith(table, byReference.name), 'the line booked by itself still waits').toHaveCount(0)
 
       /* „NIJE ČLANARINA" ON THE STRANGER'S LINE: it is closed, and every other line still waits. */
-      const before = (await theWaitingLines(admin)).filter((one) => [nobody, anotherSeason.name, byName.name, inEuro.name].includes(one.payer))
+      const before = (await theWaitingLines(admin)).filter((one) => [nobody, anotherSeason.name, byName.name, inEuro.name, paysLess.name].includes(one.payer))
       const strangers = before.find((one) => one.payer === nobody)
 
-      expect(before, 'the route does not serve the four lines that wait').toHaveLength(4)
+      expect(before, 'the route does not serve the five lines that wait').toHaveLength(5)
 
       const [setAside] = await Promise.all([
         desk.page.waitForResponse((one) => /^\/api\/statements\/lines\/\d+\/set-aside$/.test(new URL(one.url()).pathname) && one.request().method() === 'POST'),

@@ -59,14 +59,15 @@ export function useLetMeIn(): {
       setSending(true)
       setOutcome(null)
 
+      /* THE COUNT BEFORE THE FIRST REQUEST GOES OUT (PENDING, PR 897 security review, low), as
+         `session/useTheServersSession.ts` does: a sign out while the letting in itself is on its way moves it
+         too, and the answer about who was there is then not written over who is. */
+      const handedWhenAsked = handovers()
+
       try {
         const answer = await theServerWasAskedToLetMeIn()
 
         if (answer.got === 'done' || answer.got === 'refused') {
-          /* THE COUNT WHEN THE QUESTION GOES OUT, as `session/useTheServersSession.ts` does: an answer
-             about who was there when it was asked is not written over who is there now (security
-             review of PR 892, low). */
-          const handedWhenAsked = handovers()
           const who = await whoTheServerSaysIAm()
 
           if (who !== null && handovers() === handedWhenAsked) {

@@ -367,7 +367,12 @@ test('A2: the superadmin names a moderator, his letter sets his password, he wor
     await expect(theWayIn(his.page), 'a moderator whose right was taken away is still shown the way into administration').toHaveCount(0)
     quietBut(his, 'he was named, signed in, worked and lost his right', '/api/events')
 
-    /* „OBRIŠI MODERATORA": THE SECOND ONE, AND HIS ACCOUNT STAYS. */
+    /* „OBRIŠI MODERATORA": THE SECOND ONE, AND HIS ACCOUNT STAYS. A THIRD ONE, THE SEED'S, HOLDS WHAT HE HELD BEFORE
+       (PENDING, PR 900, medium: a statement that took the ticks of every moderator and not of the one named left the
+       case green). He is read before and after, so that a seed that held nothing would not pass for a right that was kept. */
+    const seedsBefore = await whatTheServerSays(seeds)
+
+    expect(seedsBefore, 'the moderator of the seed does not hold the one right the case relies on').toEqual({ status: 200, role: 'moderator', rights: ['queue:results'] })
     await open(adminVisit, `${state.portal}/sr/administracija/moderatori`)
     await press(adminVisit.page.getByRole('button', { name: words('admin.form.deleteNamed', { name: second.name }), exact: true }))
 
@@ -386,6 +391,7 @@ test('A2: the superadmin names a moderator, his letter sets his password, he wor
     expect(stripped.status, 'the session of the deleted moderator was ended, while his account stays').toBe(200)
     expect(stripped.role, 'the deleted moderator is still a moderator').not.toBe('moderator')
     expect((await aLeagueBy(second.person, `${mark}c`)).status, 'the deleted moderator still made a league').toBe(404)
+    expect(await whatTheServerSays(seeds), 'deleting one moderator took the right of another').toEqual(seedsBefore)
 
     const signsInAgain = await new Person(state.backend).send('POST', '/api/sign-in', { email: second.email, password: password() })
 

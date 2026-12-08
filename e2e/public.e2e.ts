@@ -10,11 +10,12 @@
  * (`THE_WINDOW_IS_OPEN_ON`), and the case at the end holds that table to what the server did.
  */
 import { expect, test } from '@playwright/test'
-import { THE_VISITOR_OPENS, readTheRouter } from './support/addresses.ts'
+import { THE_VISITOR_OPENS, isBehindADoor, readTheRouter } from './support/addresses.ts'
 import { whatWasHeard } from './support/listening.ts'
 import { aVisitor, open, theAddressOf } from './support/opening.ts'
 import { THE_WINDOW_IS_OPEN_ON } from './support/seed.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
+import { words } from './support/words.ts'
 
 const day = theDay()
 const windowIsOpen = THE_WINDOW_IS_OPEN_ON[day]
@@ -62,6 +63,39 @@ for (const path of router.all.filter((one) => THE_VISITOR_OPENS.includes(one))) 
         theShapeOf(path),
       )
       expect(whatWasHeard(visit.ears.heard()), `what the page at /sr/${path} said`).toEqual([])
+    } finally {
+      await visit.context.close()
+    }
+  })
+}
+
+/**
+ * THE OTHER HALF OF THE LIST: EVERY ADDRESS SAID TO BE BEHIND A DOOR, OPENED AS A VISITOR, SHUTS HIM OUT
+ * (PENDING, PR 884, medium: `lige` moved into `THE_BEHIND_A_DOOR` dropped out of the smoke above and nothing noticed,
+ * because the floor under the two lists holds that every address is on one of them and not that it is on the RIGHT one).
+ * The administration is the business of `doors.e2e.ts`; what is behind a door here is the account menu and the screens
+ * that ask who is reading. A parameter that only names a thing the visitor is not to see (`:id` of a message) is any
+ * number: the door is shut before the thing is looked up.
+ */
+for (const path of router.all.filter((one) => isBehindADoor(one, router) && one !== 'administracija' && !one.startsWith('administracija/'))) {
+  if (path === 'tim/:slug/izmena' && !windowIsOpen) {
+    continue
+  }
+
+  test(`a visitor who opens /sr/${path} is shut out of it`, async ({ browser }) => {
+    const visit = await aVisitor(browser, state)
+
+    try {
+      const asked = theAddressOf(path.replace(':id', '1'), state)
+
+      await open(visit, asked)
+
+      /* TWO WAYS TO BE SHUT OUT, both measured on the server (08.12.2026): the visitor is sent to another address, or he
+         stays on the address and the screen says that it needs a sign in (`signIn.needed`, the door of the account
+         screens). What he is never shown is the screen itself. */
+      if (new URL(visit.page.url()).pathname === new URL(asked).pathname) {
+        await expect(visit.page.locator('h1').first(), `a visitor opened ${path}, which is behind a door, and is shown a screen that is not the door`).toHaveText(words('signIn.needed'))
+      }
     } finally {
       await visit.context.close()
     }

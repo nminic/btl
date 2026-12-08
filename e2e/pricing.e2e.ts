@@ -46,8 +46,8 @@ import {
   thePayments,
   theSlipSays,
   typeInto,
-  whatItSaid,
 } from './support/feeScreens.ts'
+import { whatItSaid } from './support/answers.ts'
 import { aVisitorWith, open } from './support/opening.ts'
 import { Person } from './support/portal.ts'
 import { theCodeIn, theFieldsOf } from './support/qr.ts'

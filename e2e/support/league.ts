@@ -28,7 +28,7 @@ import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { Person } from './portal.ts'
 import { aConfirmedMember, theDueOf, type Registering } from './seed.ts'
-import { E2E, notMeasured, thisRun, type State } from './stack.ts'
+import { notMeasured, sessionsFolder, type State } from './stack.ts'
 
 /** Whether a member may report a run of the running year himself on each day of the suite (`seasonsOpenForAReport`). */
 export const A_MEMBER_REPORTS_ON: Record<string, boolean> = {
@@ -176,7 +176,7 @@ export async function aPaidMember(state: State, who: string, registering: Regist
     throw notMeasured(`${firstName} was paid for and is not an active member with a number: ${JSON.stringify(member)}`)
   }
 
-  const folder = join(E2E, '.state', `${thisRun()}-${state.day}`)
+  const folder = sessionsFolder(state.day)
 
   mkdirSync(folder, { recursive: true })
 

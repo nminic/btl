@@ -35,7 +35,12 @@
  * (`register` in `support/seed.ts`), so a table opened on another category or on the women has nobody of the suite
  * in it to be wrong about. Nor his PLACE in the table or on a board: the other cases of the day write into the
  * same season, in an order the suite does not fix. A board of the top lists holds ten places (`TopBoards.tsx`,
- * `PLACES`); a board full of better runs of other cases, with his not on it, is „not measured" and says so.
+ * `PLACES`); a board full of better runs of other cases, with his not on it, is „not measured" and says so; a board
+ * full of runs that are NOT better than his is a fault of the portal and is a failure (`theRowOnTheBoard`).
+ *
+ * <p><b>Nor the difference between `inItsStanding` and `inItsSeason`</b> (PENDING, PR 895, low): they differ only for a
+ * run after 31 March by a member who did not hold the right to rank, and on none of the three days is there such a
+ * member, so a `standingSeasonOf` that read `inItsSeason` would pass on all of them. A boundary written here, not a pass.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
@@ -126,21 +131,38 @@ async function hisRunOn(member: Member, raceId: number): Promise<Record<string, 
 /** How many places a board of the top lists holds (`frontend/src/pages/TopBoards.tsx`, `PLACES`). */
 const A_BOARD_HOLDS = 10
 
+/** A figure as the portal prints it (`58,71`, `1.234,50`) as a number. */
+function aFigure(printed: string): number {
+  return Number(printed.replace(/\./g, '').replace(',', '.'))
+}
+
 /**
  * The one row of a board of the top lists that holds every one of the texts. A board holds ten places and the
  * other cases of the day write into the same season, so a board that is full of other runs, with this one not on
  * it, says nothing about the portal: that is „not measured", and it says the board is full.
+ *
+ * <p><b>But only where the runs that fill it are at least as good as this one</b> (PENDING, PR 895, medium): a full board
+ * whose LAST place holds less than he does is a board that should hold him and does not, which is a fault of the
+ * portal and a failure, not „not measured" (`atLeast` is his figure, `column` the one it is under). Ties are not a
+ * fault: with an equal figure he may be the eleventh.
  */
-async function theRowOnTheBoard(board: Locator, what: string, ...texts: string[]): Promise<Locator> {
+async function theRowOnTheBoard(board: Locator, what: string, column: string, atLeast: string, ...texts: string[]): Promise<Locator> {
   const row = theRowWith(board, ...texts)
 
   try {
     await expect(row, `${what} is not on the board`).toHaveCount(1)
   } catch (missing) {
-    const filled = await board.locator('tbody tr').count()
+    const places = board.locator('tbody tr')
+    const filled = await places.count()
 
     if (filled >= A_BOARD_HOLDS) {
-      throw notMeasured(`the board is full: ${what} is not on it, and its ${String(filled)} rows are runs of other cases of the day, so it says nothing about the portal`)
+      const lowest = await theCellUnder(board, places.last(), column)
+
+      if (aFigure(lowest) >= aFigure(atLeast)) {
+        throw notMeasured(`the board is full: ${what} is not on it, and its ${String(filled)} rows are runs of other cases of the day that are at least as good (the last holds ${lowest}, he holds ${atLeast}), so it says nothing about the portal`)
+      }
+
+      throw new Error(`the board is full and ${what} is not on it, although its last place holds ${lowest} and he holds ${atLeast}: the board does not hold the best ones`, { cause: missing })
     }
 
     throw missing
@@ -305,7 +327,7 @@ if (aMemberReports) {
         ).toHaveText(String(year))
 
         const best = visitor.page.getByRole('table', { name: words('topBoards.bestRaces'), exact: true })
-        const his = await theRowOnTheBoard(best, 'his run', member.name, race.name)
+        const his = await theRowOnTheBoard(best, 'his run', words('topBoards.columns.points'), onTheProfile, member.name, race.name)
 
         expect(await theCellUnder(best, his, words('topBoards.columns.points')), 'the board of the best results says another number than his profile').toBe(onTheProfile)
         await expect(theRowWith(best, lastYear.name), 'the board of the season holds his run of the year before').toHaveCount(0)
@@ -642,8 +664,8 @@ if (theLeagueEnters) {
       ).toHaveText(aResultStands ? day.slice(0, 4) : words('rankings.warmUp'))
 
       const kilometers = visitor.page.getByRole('table', { name: words('topBoards.kilometers'), exact: true })
-      const his = await theRowOnTheBoard(kilometers, 'his length', member.name)
-      const theOthers = await theRowOnTheBoard(kilometers, 'the length of the other member', other.name)
+      const his = await theRowOnTheBoard(kilometers, 'his length', words('topBoards.columns.distance'), '21,10', member.name)
+      const theOthers = await theRowOnTheBoard(kilometers, 'the length of the other member', words('topBoards.columns.distance'), '15,00', other.name)
 
       expect(await theCellUnder(kilometers, his, words('topBoards.columns.distance')), 'the top list of kilometres does not hold the length the league entered for him').toBe('21,10')
       expect(await theCellUnder(kilometers, theOthers, words('topBoards.columns.distance')), 'the top list of kilometres does not hold the length of the other member').toBe('15,00')

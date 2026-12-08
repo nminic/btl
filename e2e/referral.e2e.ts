@@ -17,6 +17,11 @@
  *       server did with it, since a key renamed on the server's side leaves the body as it was.</li>
  * </ul>
  *
+ * <p><b>„... prvi naredni put" IS NOT MEASURED</b> (PENDING, PR 900, low; my reasoning, not the owner's). The case
+ * activates the fee of each newcomer exactly once, so a server that paid the reward at EVERY activation instead of the
+ * first one is not told apart from the right one; only the half of the sentence about WHEN the reward is written (at the
+ * activation, never at the registration) and about WHOM is held.
+ *
  * <p><b>Two referrers and two newcomers</b>, so that a code resolved to the wrong member, a reward written to the wrong
  * one or a thanks addressed to everybody is told from the right one: the first referrer lives in Serbia and brings his
  * newcomer through the link his own screen draws (the code in the path), the second lives abroad, is made after him,

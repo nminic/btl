@@ -60,7 +60,7 @@ export function SignIn() {
   const { locale, t } = useI18n()
   const navigate = useNavigate()
   const { state } = useLocation()
-  const { theServerSignedMeIn, theServerLetSomebodyIn } = useSession()
+  const { theServerSignedMeIn, theServerLetSomebodyIn, handovers, signOut } = useSession()
   const { become } = useRole()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -101,9 +101,29 @@ export function SignIn() {
        nothing about who it belongs to. Everything the portal then draws - the
        navigation, the administration, what a moderator may open - hangs off the role,
        and this is the only place it comes from. */
+    const handedWhenAsked = handovers()
     const who = await whoTheServerSaysIAm()
 
+    /* THE COUNT WHEN THE QUESTION GOES OUT, as every other writer of `GET /api/me` keeps it (PENDING, PR 897,
+       review and security review, low: „`SignIn` usvaja sopstveni `/api/me` bez brojača"). Read AFTER the
+       move above, which is this screen's own and must not count against it. If it has moved by the time the
+       answer lands, somebody signed out or signed in again while the question was out (the form can be walked
+       away from and used by another person), and this answer is about a session that is no longer the one
+       there is: it is not written over it. */
+    if (handovers() !== handedWhenAsked) {
+      setAsking(false)
+      return
+    }
+
     if (who === null) {
+      /* THE PERSON WHO WAS ON THE SCREEN BEFORE IS TAKEN OFF IT (PENDING, PR 897 security review, low). The
+         cookie is the new person's now, so a screen that goes on drawing the old one's role and
+         administration draws somebody the server no longer knows. DERIVED, not the owner's word: PDL P8,
+         „kad server odgovori, odlučuje server" (IZVEDENO 07.12.2026 with PR 888). The role goes with the
+         account, and the sentence below says what is true: the session is open and the portal does not
+         know whose. */
+      signOut()
+      become('visitor')
       /* Signed in on the server and unknown to the portal. Said out loud rather than
          guessed at with a role: a guess here is a guess about what somebody may do.
          Its own sentence rather than one of `ServerSaid`'s four, because all four of

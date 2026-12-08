@@ -33,6 +33,7 @@
  * to move, phase 3).
  */
 import { expect, test, type Page } from '@playwright/test'
+import { whatItSaid } from './support/answers.ts'
 import { aMark, aPaidMember, aPictureOfNoise, THE_CATEGORY_IS_CHOSEN_ON, theSuperadmin } from './support/league.ts'
 import { THE_PORTAL_IN_A_LETTER, aFreshAddress, linksIn } from './support/mailbox.ts'
 import { aVisitor, aVisitorWith, open, untilItStopsTalking, type Visit } from './support/opening.ts'
@@ -133,7 +134,7 @@ test('D4: a moderator over the members corrects a member\'s data on his card, it
 
     const saved = await writesTo(checker.page, `/api/members/${member.memberNumber}/data`, 'PUT', checker.page.getByRole('button', { name: words('account.save'), exact: true }))
 
-    expect(saved.status(), `what the correction was answered: ${await saved.text()}`).toBeLessThan(300)
+    expect(saved.status(), `what the correction was answered: ${await whatItSaid(saved)}`).toBeLessThan(300)
     await shown(checker.page.getByRole('status').filter({ hasText: words('account.saved') }))
 
     /* AT ONCE AND IN PUBLIC, with no queue between: the name; and the telephone where only he and the administration read it. */
@@ -167,7 +168,7 @@ test('D4: a moderator over the members corrects a member\'s data on his card, it
 
       const chosen = await writesTo(admin.page, `/api/members/${member.memberNumber}/category`, 'PUT', byAge)
 
-      expect(chosen.status(), `what the category was answered: ${await chosen.text()}`).toBeLessThan(300)
+      expect(chosen.status(), `what the category was answered: ${await whatItSaid(chosen)}`).toBeLessThan(300)
       expect(isBeginner(await thePublicCategoryOf(member.memberNumber)), 'the public category did not follow the administration\'s choice').toBe(false)
       expect((await theInboxOf(member.person)).length, 'the member was written a message about his category').toBe(told2)
     } else {
@@ -240,7 +241,7 @@ test('D4: the administration sets a member\'s picture and words at once, what of
       thePicturePanel(visit.page).getByRole('button', { name: words('theirBoxes.pictureSave'), exact: true }),
     )
 
-    expect(setPicture.status(), `what the picture was answered: ${await setPicture.text()}`).toBeLessThan(300)
+    expect(setPicture.status(), `what the picture was answered: ${await whatItSaid(setPicture)}`).toBeLessThan(300)
     expect(new URL(setPicture.url()).origin, 'the picture did not go through nginx').toBe(new URL(state.portal).origin)
 
     const pictures = await hisPictures(member.person)
@@ -261,7 +262,7 @@ test('D4: the administration sets a member\'s picture and words at once, what of
       theWordsPanel(visit.page).getByRole('button', { name: words('theirBoxes.wordsSave'), exact: true }),
     )
 
-    expect(setWords.status(), `what the words were answered: ${await setWords.text()}`).toBeLessThan(300)
+    expect(setWords.status(), `what the words were answered: ${await whatItSaid(setWords)}`).toBeLessThan(300)
     expect((await thePublicRecordOf(state, member.memberNumber))?.bio, 'the administration\'s words are not public at once').toBe(theirWords)
     expect(await theProfileRowsOf(admin, member.memberNumber, 'bio'), 'his words are still in the queue').toEqual([])
     expect(await theInboxOf(member.person)).toContain(noticeWords('profile', 'words.subject'))
@@ -298,7 +299,7 @@ test('D4: the administration sets a member\'s picture and words at once, what of
       thePicturePanel(visit.page).getByRole('button', { name: words('theirBoxes.pictureSave'), exact: true }),
     )
 
-    expect(moved.status(), `what the moved circle was answered: ${await moved.text()}`).toBeLessThan(300)
+    expect(moved.status(), `what the moved circle was answered: ${await whatItSaid(moved)}`).toBeLessThan(300)
     expect(Number(Reflect.get(Object((await thePublicRecordOf(state, member.memberNumber))?.crop), 'size')), 'the public circle did not move').toBeLessThan(sizeBefore)
     expect((await theInboxOf(member.person)).length, 'the member was written a message about a moved circle').toBe(toldBefore)
 
@@ -331,7 +332,7 @@ test('D4: the administration corrects the data of somebody who registered and ha
       visit.page.getByRole('button', { name: words('account.save'), exact: true }),
     )
 
-    expect(saved.status(), `what the correction was answered: ${await saved.text()}`).toBeLessThan(300)
+    expect(saved.status(), `what the correction was answered: ${await whatItSaid(saved)}`).toBeLessThan(300)
 
     const me: unknown = (await person.send('GET', '/api/me')).json()
 
@@ -439,7 +440,7 @@ test('D5: the superadmin sends a member entered by the administration a new invi
       row.getByRole('button', { name: words('admin.sendNewInvitation'), exact: true }),
     )
 
-    expect(sentAgain.status(), `what the envelope was answered: ${await sentAgain.text()}`).toBeLessThan(300)
+    expect(sentAgain.status(), `what the envelope was answered: ${await whatItSaid(sentAgain)}`).toBeLessThan(300)
     await shown(visit.page.getByText(words('admin.invitationSent', { email })), 'the screen does not say where the new invitation went')
 
     /* TWO INVITATIONS TO HIS ADDRESS NOW, the newest first (the mail catcher lists the newest first). */
@@ -457,7 +458,7 @@ test('D5: the superadmin sends a member entered by the administration a new invi
     /* THE NEW ONE DOES, AND HE SIGNS IN WITH THE PASSWORD HE SET. */
     const set = await setsThePasswordAt(newLink)
 
-    expect(set.status(), `what the new link was answered: ${await set.text()}`).toBe(204)
+    expect(set.status(), `what the new link was answered: ${await whatItSaid(set)}`).toBe(204)
     await shown(he.page.getByText(words('newPassword.done')))
     expect((await new Person(state.backend).send('POST', '/api/sign-in', { email, password })).status, 'the password set through the new invitation does not sign him in').toBe(204)
     expect((await signIn(new Person(state.backend), email)).status, 'somebody else\'s password signs him in').not.toBe(204)

@@ -37,7 +37,7 @@ export default defineConfig({
     video: 'off',
   },
   projects: [
-    { name: 'the-stack', testMatch: 'stack.e2e.ts' },
+    { name: 'the-stack', testMatch: 'stack.e2e.ts', teardown: 'the-stack-gone' },
     { name: 'the-public', testMatch: ['public.e2e.ts', 'ears.e2e.ts', 'preview.e2e.ts', 'unknown.e2e.ts'], dependencies: ['the-stack'] },
     { name: 'the-account', testMatch: ['signIn.e2e.ts', 'registration.e2e.ts', 'readers.e2e.ts', 'doors.e2e.ts'], dependencies: ['the-stack'] },
     { name: 'the-league', testMatch: ['results.e2e.ts', 'events.e2e.ts'], dependencies: ['the-stack'] },
@@ -54,10 +54,10 @@ export default defineConfig({
       testMatch: 'pricing.e2e.ts',
       dependencies: ['the-stack', 'the-public', 'the-account', 'the-league', 'the-profile', 'the-fee', 'the-teams', 'the-moderators'],
     },
-    {
-      name: 'the-stack-gone',
-      testMatch: 'stackGone.e2e.ts',
-      dependencies: ['the-stack', 'the-public', 'the-account', 'the-league', 'the-profile', 'the-fee', 'the-teams', 'the-moderators', 'the-price'],
-    },
+    /* THE CASE THAT STOPS THE STACK IS THE TEARDOWN OF THE ONE THAT MEASURES IT, and not a project that depends on all the
+       others (PENDING, PR 884, low): a project whose dependency failed is SKIPPED, so one failing public case used to
+       leave „a stopped stack is NOT MEASURED" unmeasured in that run, and the verdict could not say so. Playwright runs the
+       teardown of a project after every project that depends on it, whether they passed or not. */
+    { name: 'the-stack-gone', testMatch: 'stackGone.e2e.ts' },
   ],
 })

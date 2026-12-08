@@ -2,9 +2,9 @@
  * THE STACK OF THIS RUN, its logs kept and then brought down by its project name and by nothing wider.
  * `BTL_E2E_KEEP=1` leaves it up, for somebody who wants to look at it by hand.
  */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { E2E, compose, readState, stateFile, theDay, type State } from './stack.ts'
+import { E2E, compose, readState, sessionsFolder, stateFile, theDay, type State } from './stack.ts'
 
 export function bringDown(state: State) {
   const logs = compose(state.project, state.day, 'logs', '--no-color', '--timestamps')
@@ -20,10 +20,21 @@ export function bringDown(state: State) {
   compose(state.project, state.day, 'down', '--volumes', '--remove-orphans', '--timeout', '10')
 }
 
+/** The cookies of the test members of this run and day, which are somebody's session on the stack that is going away. */
+export function forgetTheSessions(day: string) {
+  if (process.env.BTL_E2E_KEEP === '1') {
+    return
+  }
+
+  rmSync(sessionsFolder(day), { recursive: true, force: true })
+}
+
 export default async function globalTeardown() {
   const day = theDay()
 
   if (existsSync(stateFile(day))) {
     bringDown(readState(day))
   }
+
+  forgetTheSessions(day)
 }

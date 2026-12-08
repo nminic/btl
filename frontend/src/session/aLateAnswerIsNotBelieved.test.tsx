@@ -46,10 +46,12 @@ let server: { stop: () => void } | null = null
 let holder: typeof B | null = null
 let deliverTheHeldAnswer: () => void = () => undefined
 /** What B's own `GET /api/me` says once B is in: his row, or a 502 (the sign in that is never followed by a who). */
-let meOfB: 'answers' | 'fails' | 'is still out' = 'answers'
+let meOfB: 'answers' | 'fails' | 'is still out' | 'is held for B' = 'answers'
 /** Whether B's own question has been put, for the case that answers the visit's while it is still out. */
 let bWasAsked = false
 let failBsQuestion: () => void = () => undefined
+/** Lets B's own question come back with B's row, for the case that holds it. */
+let answerBsQuestion: () => void = () => undefined
 /** What `/api/sign-in` says: 204 and a session, or a 401 and nothing changed. */
 let signInSays: 'lets in' | 'refuses' = 'lets in'
 
@@ -96,6 +98,15 @@ function aServerWhoseFirstAnswerIsLate(): void {
         })
       }
 
+      if (holder !== null && meOfB === 'is held for B') {
+        bWasAsked = true
+        const row = holder
+
+        return new Promise<Response>((resolve) => {
+          answerBsQuestion = () => resolve(json(row))
+        })
+      }
+
       return holder === null ? answeredWith(401) : json(holder)
     }
 
@@ -122,7 +133,7 @@ function aServerWhoseFirstAnswerIsLate(): void {
 /** What the portal is holding, for the facts no screen draws: the role, and who the session names. */
 function Probe() {
   const { role, become } = useRole()
-  const { signedIn, signOut, theServerHasAnswered } = useSession()
+  const { signedIn, signOut, theServerHasAnswered, theServerSignedMeIn } = useSession()
   const named =
     signedIn === null
       ? 'nobody'
@@ -144,6 +155,28 @@ function Probe() {
         }}
       >
         Probna odjava
+      </button>
+      {/* What `Membership` and `useLetMeIn` do after their own `GET /api/me`: write an answer into the session
+          through `theServerSignedMeIn`, with no `SignIn` anywhere near it. */}
+      <button
+        type="button"
+        onClick={() => {
+          theServerSignedMeIn({
+            account: B.account,
+            memberNumber: B.member.memberNumber,
+            country: 'RS',
+            firstSeason: 2027,
+            teamId: null,
+            membershipBasis: null,
+            membershipSeason: null,
+            referralCode: null,
+            referredCount: null,
+            hasARecord: true,
+            feeStands: null,
+          })
+        }}
+      >
+        Probno osvežavanje
       </button>
     </>
   )
@@ -282,6 +315,79 @@ describe("an answer to the visit's question that lands after a sign in whose own
     await letItLand()
 
     await waitFor(() => expect(screen.getByTestId('who')).toHaveTextContent(AS_A))
+  })
+})
+
+describe("an answer to the visit's question that lands after the session was refreshed by somebody other than `SignIn`", () => {
+  it('is dropped, because `theServerSignedMeIn` moves the count by itself', { timeout: SLOW }, async () => {
+    /* PENDING, PR 897 review, medium: since `theServerLetSomebodyIn` the sign in moves the count on its own, so a
+       case that goes through `SignIn` is satisfied without `theServerSignedMeIn` ever moving it. The refreshes of
+       `Membership#leaveTheTeam` and `useLetMeIn` call only `theServerSignedMeIn`: this is the one that holds that
+       call, and nothing here signs anybody in. */
+    aServerWhoseFirstAnswerIsLate()
+    const user = setupUser()
+
+    renderAt('/sr', 'visitor', null, undefined, null, <Probe />)
+    await user.click(screen.getByRole('button', { name: 'Probno osvežavanje' }))
+    expect(screen.getByTestId('who')).toHaveTextContent('visitor / member 000012')
+
+    await letItLand()
+
+    expect(screen.getByTestId('who')).toHaveTextContent('visitor / member 000012')
+  })
+})
+
+describe("the answer of `SignIn`'s own question", () => {
+  it('takes the person who was on the screen off it where the sign in was let through and it came to nothing', { timeout: SLOW }, async () => {
+    /* PENDING, PR 897 security review, low: A is on the screen (the visit's answer landed), B signs in, the cookie
+       is B's, and B's own `GET /api/me` is a 502. The screen went on drawing A, with her role and the
+       administration in the navigation, until it was refreshed. Derived, not the owner's word: PDL P8, „kad server
+       odgovori, odlučuje server" (IZVEDENO 07.12.2026 with PR 888). */
+    meOfB = 'fails'
+    aServerWhoseFirstAnswerIsLate()
+    renderAt('/sr/prijava', 'visitor', null, undefined, null, <Probe />)
+
+    await letItLand()
+    await waitFor(() => expect(screen.getByTestId('who')).toHaveTextContent(AS_A))
+
+    await signInAsB()
+    await screen.findByText(/Prijava nije završena/)
+
+    expect(screen.getByTestId('who')).toHaveTextContent(AS_NOBODY)
+  })
+
+  it('is not written when the reader signed out while it was out', { timeout: SLOW }, async () => {
+    /* PENDING, PR 897 review, low and security review, low: B's question is held, he signs out, and the answer
+       then names B. Believed, the screen draws B signed in while the server has no session for him. */
+    meOfB = 'is held for B'
+    aServerWhoseFirstAnswerIsLate()
+    const user = setupUser()
+
+    renderAt('/sr/prijava', 'visitor', null, undefined, null, <Probe />)
+    await signInAsB()
+    await waitFor(() => expect(bWasAsked).toBe(true))
+
+    await user.click(screen.getByRole('button', { name: 'Probna odjava' }))
+    expect(screen.getByTestId('who')).toHaveTextContent(AS_NOBODY)
+
+    answerBsQuestion()
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 150))
+    })
+
+    expect(screen.getByTestId('who')).toHaveTextContent(AS_NOBODY)
+  })
+
+  it('is written where nobody moved the count, which is the ordinary sign in', { timeout: SLOW }, async () => {
+    meOfB = 'is held for B'
+    aServerWhoseFirstAnswerIsLate()
+    renderAt('/sr/prijava', 'visitor', null, undefined, null, <Probe />)
+
+    await signInAsB()
+    await waitFor(() => expect(bWasAsked).toBe(true))
+    answerBsQuestion()
+
+    await waitFor(() => expect(screen.getByTestId('who')).toHaveTextContent(AS_B))
   })
 })
 

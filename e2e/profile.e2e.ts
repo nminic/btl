@@ -46,6 +46,7 @@
  */
 import { expect, test, type Page } from '@playwright/test'
 import { WHAT_THIS_SCREEN_SENDS } from '../frontend/src/pages/member/myAccount.ts'
+import { whatItSaid } from './support/answers.ts'
 import { aMark, aPaidMember, aPictureOfNoise, theSuperadmin, type Member } from './support/league.ts'
 import { whatWasHeard } from './support/listening.ts'
 import { aVisitor, aVisitorWith, open, untilItStopsTalking, type Visit } from './support/opening.ts'
@@ -208,7 +209,7 @@ test('D1: a member changes every field of his data on „Moji podaci", they stan
       press(page.getByRole('button', { name: words('account.save'), exact: true })),
     ])
 
-    expect(saved.status(), `what PUT /api/me answered: ${await saved.text()}`).toBeLessThan(300)
+    expect(saved.status(), `what PUT /api/me answered: ${await whatItSaid(saved)}`).toBeLessThan(300)
     expect(new URL(saved.url()).origin, 'the data did not go through nginx').toBe(new URL(state.portal).origin)
     await shown(page.getByRole('status').filter({ hasText: words('account.saved') }))
 
@@ -313,7 +314,7 @@ test('D2: a picture through nginx to Spring: one of three megabytes goes and wai
     const taken = await sendsThePicture(page)
 
     expect(new URL(taken.url()).origin, 'the picture did not go through nginx').toBe(new URL(state.portal).origin)
-    expect(taken.status(), `what POST /api/me/photo answered to a picture of ${String(real.length)} bytes: ${await taken.text()}`).toBeLessThan(300)
+    expect(taken.status(), `what POST /api/me/photo answered to a picture of ${String(real.length)} bytes: ${await whatItSaid(taken)}`).toBeLessThan(300)
     await shown(thePicturePanel(page).getByText(words('picture.waitingNote')), 'the screen does not say the picture waits')
 
     /* THE BYTES THE MEMBER SENT ARE THE BYTES HE IS SHOWN (measured, not assumed: the server cleans every picture of
@@ -424,7 +425,7 @@ test('D2: a picture waits, three readers see three things, a second send and a m
 
     const moved = await sendsThePicture(his.page)
 
-    expect(moved.status(), `what the moved circle was answered: ${await moved.text()}`).toBeLessThan(300)
+    expect(moved.status(), `what the moved circle was answered: ${await whatItSaid(moved)}`).toBeLessThan(300)
     /* THAT NO FILE WENT IS ASKED OF THE ROW AND NOT OF THE REQUEST: Playwright hands back neither the body nor its size
        for a request that carries a file, so both checks of the request let through the mutation that sends the picture
        again with the moved circle (measured). A file sent again is a new picture, which the row's `photoId` below names. */
@@ -453,7 +454,7 @@ test('D2: a picture waits, three readers see three things, a second send and a m
 
     const approved = await approves(checker, hisCard(checker.page, member, 'photo'))
 
-    expect(approved.status(), `what the approval answered: ${await approved.text()}`).toBeLessThan(300)
+    expect(approved.status(), `what the approval answered: ${await whatItSaid(approved)}`).toBeLessThan(300)
 
     const d3 = theDigestOf(third)
 
@@ -544,7 +545,7 @@ test('D3: his words wait in the queue, a correction overwrites them, the profile
       press(theWordsPanel(his.page).getByRole('button', { name: words('bio.send'), exact: true })),
     ])
 
-    expect(sent.status(), `what PUT /api/me answered: ${await sent.text()}`).toBeLessThan(300)
+    expect(sent.status(), `what PUT /api/me answered: ${await whatItSaid(sent)}`).toBeLessThan(300)
   }
 
   await withVisits([his, visitor, checker], async () => {
@@ -578,7 +579,7 @@ test('D3: his words wait in the queue, a correction overwrites them, the profile
 
     const approved = await approves(checker, hisCard(checker.page, member, 'bio'))
 
-    expect(approved.status(), `what the approval answered: ${await approved.text()}`).toBeLessThan(300)
+    expect(approved.status(), `what the approval answered: ${await whatItSaid(approved)}`).toBeLessThan(300)
     await hisProfile(visitor, member)
     await expect(theWordsOnTheProfile(visitor.page)).toContainText(t2)
     expect((await thePublicRecordOf(state, before.memberNumber))?.bio ?? '', 'approving his words published another member\'s').toBe('')
