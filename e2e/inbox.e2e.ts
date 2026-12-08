@@ -21,6 +21,7 @@
  * </ul>
  */
 import { expect, test } from '@playwright/test'
+import { whatItSaid } from './support/answers.ts'
 import { holding, hisInbox, theEnvelope, theEnvelopeSays, unreadOf } from './support/inbox.ts'
 import { aMark, aPaidMember } from './support/league.ts'
 import { aVisitor, aVisitorWith, open } from './support/opening.ts'
@@ -77,7 +78,7 @@ test('M1: a member writes to one member from his profile, the count of unread fo
       press(his.page.getByRole('button', { name: words('event.writeSend'), exact: true })),
     ])
 
-    expect(sent.status(), `what POST /api/inbox answered: ${await sent.text()}`).toBe(201)
+    expect(sent.status(), `what POST /api/inbox answered: ${await whatItSaid(sent)}`).toBe(201)
     expect(new URL(sent.url()).origin, 'the message did not go through nginx').toBe(new URL(state.portal).origin)
 
     const body: unknown = sent.request().postDataJSON()
@@ -118,7 +119,7 @@ test('M1: a member writes to one member from his profile, the count of unread fo
       press(row.getByRole('link', { name: words('event.writeSubject') })),
     ])
 
-    expect(marked.status(), `what POST /api/inbox/{id}/read answered: ${await marked.text()}`).toBe(204)
+    expect(marked.status(), `what POST /api/inbox/{id}/read answered: ${await whatItSaid(marked)}`).toBe(204)
     expect(new URL(marked.url()).pathname, 'opening the message marked another one').toBe(`/api/inbox/${String(measured[0]?.id)}/read`)
     await shown(theReader.page.getByText(toTheReader), 'the opened message does not show its words')
 

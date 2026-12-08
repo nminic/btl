@@ -30,6 +30,7 @@
  * njegovog poziva""). What the team does have is measured instead: the invitation leaves the team's list of the sent ones.
  */
 import { expect, test, type Page } from '@playwright/test'
+import { whatItSaid } from './support/answers.ts'
 import { holding, hisInbox } from './support/inbox.ts'
 import { aMark, aPaidMember, type Member } from './support/league.ts'
 import { aVisitor, aVisitorWith, open, type Visit } from './support/opening.ts'
@@ -174,7 +175,7 @@ if (windowIsOpen) {
 
       const sent = await writesTo(his.page, /^\/api\/teams$/, 'POST', his.page.getByRole('button', { name: words('teams.proposeSubmit'), exact: true }))
 
-      expect(sent.status(), `what POST /api/teams answered: ${await sent.text()}`).toBe(201)
+      expect(sent.status(), `what POST /api/teams answered: ${await whatItSaid(sent)}`).toBe(201)
       expect(new URL(sent.url()).origin, 'the proposal did not go through nginx').toBe(new URL(state.portal).origin)
 
       const body: unknown = sent.request().postDataJSON()
@@ -225,7 +226,7 @@ if (windowIsOpen) {
 
       const decided = await writesTo(moderator.page, /^\/api\/verification\/\d+\/decision$/, 'POST', card.getByRole('button', { name: words('review.approve'), exact: true }))
 
-      expect(decided.status(), `what the approval answered: ${await decided.text()}`).toBeLessThan(300)
+      expect(decided.status(), `what the approval answered: ${await whatItSaid(decided)}`).toBeLessThan(300)
       expect(new URL(decided.url()).pathname, 'the screen decided another item than the proposal').toBe(`/api/verification/${String(itemId)}/decision`)
       quiet(moderator, 'approving a team')
 
@@ -313,7 +314,7 @@ if (windowIsOpen) {
 
         const applied = await writesTo(visit.page, /^\/api\/teams\/\d+\/applications$/, 'POST', visit.page.getByRole('button', { name: words('teams.join'), exact: true }))
 
-        expect(applied.status(), `what ${who.name}'s application answered: ${await applied.text()}`).toBe(201)
+        expect(applied.status(), `what ${who.name}'s application answered: ${await whatItSaid(applied)}`).toBe(201)
         await shown(visit.page.getByRole('button', { name: words('teams.joinWithdraw'), exact: true }), `${who.name} is not offered to withdraw the application he made`)
         quiet(visit, `${who.name} applying to a team`)
       }
@@ -341,7 +342,7 @@ if (windowIsOpen) {
 
       const decided = await writesTo(lead.page, /^\/api\/teams\/\d+\/applications\/\d+$/, 'PUT', lead.page.getByRole('button', { name: words('teams.joinTakenNamed', { name: applicant.name }), exact: true }))
 
-      expect(decided.status(), `what taking the applicant in answered: ${await decided.text()}`).toBe(204)
+      expect(decided.status(), `what taking the applicant in answered: ${await whatItSaid(decided)}`).toBe(204)
       expect(new URL(decided.url()).pathname, 'the screen decided another application than the applicant\'s').toBe(`/api/teams/${String(team.id)}/applications/${String(applicationOfTheApplicant)}`)
       quiet(lead, 'the administrator taking a member in')
 
@@ -358,7 +359,7 @@ if (windowIsOpen) {
 
       const withdrawn = await writesTo(asksFirst.page, /^\/api\/teams\/\d+\/applications\/\d+$/, 'DELETE', asksFirst.page.getByRole('button', { name: words('teams.joinWithdraw'), exact: true }))
 
-      expect(withdrawn.status(), `what withdrawing the application answered: ${await withdrawn.text()}`).toBe(204)
+      expect(withdrawn.status(), `what withdrawing the application answered: ${await whatItSaid(withdrawn)}`).toBe(204)
       expect(new URL(withdrawn.url()).pathname, 'the screen withdrew another application').toBe(`/api/teams/${String(team.id)}/applications/${String(applicationOfTheFirst)}`)
       await shown(asksFirst.page.getByRole('button', { name: words('teams.join'), exact: true }), 'a member who withdrew his application is not offered to apply again')
       expect(await hisApplication(founder, team.id, first), 'the withdrawn application is still served to the team').toBeUndefined()
@@ -388,7 +389,7 @@ if (windowIsOpen) {
 
       const sent = await writesTo(lead.page, /^\/api\/teams\/\d+\/invitations$/, 'POST', lead.page.getByRole('button', { name: words('teams.invite'), exact: true }))
 
-      expect(sent.status(), `what the invitation answered: ${await sent.text()}`).toBe(201)
+      expect(sent.status(), `what the invitation answered: ${await whatItSaid(sent)}`).toBe(201)
 
       const asked: unknown = sent.request().postDataJSON()
 
@@ -423,7 +424,7 @@ if (windowIsOpen) {
 
       const accepted = await writesTo(isAsked.page, /^\/api\/teams\/\d+\/invitations\/\d+$/, 'PUT', isAsked.page.getByRole('button', { name: words('teams.inviteAccept'), exact: true }))
 
-      expect(accepted.status(), `what accepting the invitation answered: ${await accepted.text()}`).toBe(204)
+      expect(accepted.status(), `what accepting the invitation answered: ${await whatItSaid(accepted)}`).toBe(204)
       expect(new URL(accepted.url()).pathname, 'the button answered another invitation').toBe(`/api/teams/${String(team.id)}/invitations/${String(invitation)}`)
       quiet(isAsked, 'a member accepting an invitation')
 
@@ -454,7 +455,7 @@ if (windowIsOpen) {
 
       const back = await writesTo(lead.page, /^\/api\/teams\/\d+\/invitations\/\d+$/, 'DELETE', lead.page.getByRole('button', { name: words('teams.inviteWithdrawNamed', { name: takenBack.name }), exact: true }))
 
-      expect(back.status(), `what taking the invitation back answered: ${await back.text()}`).toBe(204)
+      expect(back.status(), `what taking the invitation back answered: ${await whatItSaid(back)}`).toBe(204)
       expect(new URL(back.url()).pathname, 'the screen took back another invitation').toBe(`/api/teams/${String(team.id)}/invitations/${String(second)}`)
       quiet(lead, 'the administrator taking an invitation back')
       expect(await hisInvitation(founder, team.id, takenBack), 'the invitation taken back is still on the team\'s list of the sent ones').toBeUndefined()

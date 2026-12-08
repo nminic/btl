@@ -131,14 +131,6 @@ export async function hisDueOrNone(admin: Person, member: FeeMember): Promise<Du
   return due
 }
 
-/**
- * What a route answered, for the message of an assertion, read within five seconds: a body the browser no longer holds is
- * never what a case waits on until its own time runs out (measured: a `204` whose page moved on).
- */
-export async function whatItSaid(response: { text: () => Promise<string> }): Promise<string> {
-  return Promise.race([response.text().catch(() => '(no body)'), new Promise<string>((resolve) => setTimeout(() => resolve('(no body read in 5 s)'), 5_000))])
-}
-
 /** The body of the request a press sent, as an object, or `NOT MEASURED`. */
 export function theBodyOf(request: { postDataJSON: () => unknown; postData: () => string | null }, what: string): Record<string, unknown> {
   const sent: unknown = request.postDataJSON()
