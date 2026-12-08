@@ -35,7 +35,12 @@
  * (`register` in `support/seed.ts`), so a table opened on another category or on the women has nobody of the suite
  * in it to be wrong about. Nor his PLACE in the table or on a board: the other cases of the day write into the
  * same season, in an order the suite does not fix. A board of the top lists holds ten places (`TopBoards.tsx`,
- * `PLACES`); a board full of better runs of other cases, with his not on it, is „not measured" and says so.
+ * `PLACES`); a board full of better runs of other cases, with his not on it, is „not measured" and says so; a board
+ * full of runs that are NOT better than his is a fault of the portal and is a failure (`theRowOnTheBoard`).
+ *
+ * <p><b>Nor the difference between `inItsStanding` and `inItsSeason`</b> (PENDING, PR 895, low): they differ only for a
+ * run after 31 March by a member who did not hold the right to rank, and on none of the three days is there such a
+ * member, so a `standingSeasonOf` that read `inItsSeason` would pass on all of them. A boundary written here, not a pass.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
