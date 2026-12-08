@@ -1,0 +1,315 @@
+/**
+ * C1, C2, C3 AND C6: THE FEE, FROM WHAT A MEMBER IS ASKED TO SEND TO WHAT THE ADMINISTRATION BOOKS (predlog e2e, phase
+ * 2, „članarina, uplate i cenovnik"). C5, the price list, is a project of its own (`pricing.e2e.ts`), because it changes
+ * a price every other case reads.
+ *
+ * <p>Each case makes its own members (`support/fee.ts`) and asserts about them and nothing else. What a case needs to
+ * stand before it measures (a member with a number and no season on sale, a member with a balance) is made through the
+ * routes; what is measured goes through the screens.
+ *
+ * <p><b>The owner's decisions these cases hold</b>, by the words they are found with in PDL:
+ * <ul>
+ *   <li>„Poziv na broj je `YYYYNNNNNN`." (20.10.2026), the owner's „neka sifra uplate bude formata YYYYNNNNNN gde ne
+ *       YYYY godina, a NNNNNN clanski broj": always ten digits, the season and then the number with its noughts.</li>
+ *   <li>„Prvu članarinu nov član plaća bez poziva na broj.": the slip and the code of somebody with no number carry
+ *       everything but the reference.</li>
+ *   <li>„Način plaćanja zavisi od države člana, do daljnjeg." and „QR kod postoji samo za uplate iz Srbije.": a member of
+ *       Serbia is drawn the slip and its code and no PayPal, a member from abroad PayPal and no code.</li>
+ *   <li>„Uplatnica dobija polje PLATIOCA" (23.09.2026): the code names who pays.</li>
+ *   <li>„Balans umanjuje uplatnicu, a troši se tek kad uplata stigne." (26.09.2026): the code is minted on the fee less
+ *       the balance.</li>
+ *   <li>„Sezona se otvara 15. oktobra, ne 1. oktobra." (29.09.2026): on 30.09.2026 nothing is sold and no slip is drawn
+ *       (`THE_SLIP_IS_DRAWN_ON`), while the server already prices the season and the administration may book it, which
+ *       is not a fault and is not asserted against.</li>
+ *   <li>„Članstvo i takmičarski status su dve stvari." … „članstvo proizvodi dejstvo po evidentiranoj uplati": the
+ *       number and the season follow the booking, under the member's own reading.</li>
+ *   <li>ADL, the route that writes „ćutke zanemaruje ključ koji ne poznaje; spoj ključa sa ekrana i ključa koji ruta
+ *       čita drži test, ne ruta": every key of the body a screen sends is read back from the route.</li>
+ * </ul>
+ */
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { THE_CATEGORY_IS_CHOSEN_ON, THE_SLIP_IS_DRAWN_ON } from './support/league.ts'
+import { aFeeMember, aMemberWithABalance, theRowInForceOn, thePriceList, theSeasonOnSale } from './support/fee.ts'
+import { aVisitorWith, open, type Visit } from './support/opening.ts'
+import { Person } from './support/portal.ts'
+import { theCodeIn, theFieldsOf } from './support/qr.ts'
+import { literally } from './support/reading.ts'
+import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
+import { press, quiet, shown, withVisits } from './support/visits.ts'
+import { words } from './support/words.ts'
+
+const day = theDay()
+const theSlipIsDrawn = THE_SLIP_IS_DRAWN_ON[day]
+const theCategoryIsChosen = THE_CATEGORY_IS_CHOSEN_ON[day]
+
+if (theSlipIsDrawn === undefined || theCategoryIsChosen === undefined) {
+  throw notMeasured(`${day} is a day of the suite and the tables of the slip and of the category do not both name it`)
+}
+
+let state: State
+
+test.beforeEach(async () => {
+  state = readState(day)
+  await stackIsUp(state)
+})
+
+const theSuperadminOf = (on: State) => Person.fromTheSessionIn(on.backend, on.roles.superadmin ?? '')
+
+/** A sentence of the dictionary with its `{season}` and the like left to be any year, as a pattern. */
+const anyYear = (key: string) => new RegExp(`^${literally(words(key, { season: '\u0000' })).replace('\u0000', '\\d{4}')}$`)
+
+/** Opens „Moja članarina" in a visit and waits for its heading. */
+async function hisMembership(visit: Visit) {
+  await open(visit, `${state.portal}/sr/moja-clanarina`)
+  await shown(visit.page.getByRole('heading', { level: 1, name: words('membership.title'), exact: true }))
+}
+
+/** The panel that takes a payment, named by its heading: the first payment of somebody with no number, or a renewal. */
+const thePaymentPanel = (page: Page, neverPaid: boolean) =>
+  page.getByRole('region', { name: anyYear(neverPaid ? 'membership.firstPayment' : 'membership.renewal') })
+
+/** What the written half of a slip says, label by label, as the eye reads it (`dt` and the `dd` after it). */
+async function theSlipSays(panel: Locator): Promise<Record<string, string>> {
+  return panel.locator('dl').first().evaluate((list) => {
+    const said: Record<string, string> = {}
+    let label = ''
+
+    for (const one of [...list.children]) {
+      const text = (one.textContent ?? '').replace(/\s+/g, ' ').trim()
+
+      if (one.tagName === 'DT') {
+        label = text
+      } else if (one.tagName === 'DD' && label !== '') {
+        said[label] = text
+      }
+    }
+
+    return said
+  })
+}
+
+/** An amount as the portal writes it („6.000 RSD", „5.400,50 RSD") as its figure and its money. */
+function anAmount(written: string | undefined): { figure: number; currency: string } {
+  const read = /^(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?) (RSD|EUR)$/.exec(written ?? '')
+
+  if (read === null) {
+    throw new Error(`"${String(written)}" is not an amount as the portal writes one`)
+  }
+
+  return { figure: Number((read[1] ?? '').replace(/\./g, '').replace(',', '.')), currency: read[2] ?? '' }
+}
+
+/** The code's amount field, `RSD6000,00`, as its figure. */
+function theCodesAmount(field: string | undefined): number {
+  const read = /^RSD(\d+),(\d{2})$/.exec(field ?? '')
+
+  if (read === null) {
+    throw new Error(`the code's amount is "${String(field)}", which is not RSD with two decimals`)
+  }
+
+  return Number(`${read[1] ?? ''}.${read[2] ?? ''}`)
+}
+
+/** The value a copy field of PayPal shows under its label. */
+async function theCopyFieldUnder(panel: Locator, label: string): Promise<string> {
+  const labelled = panel.getByText(label, { exact: true })
+
+  await expect(labelled, `PayPal has no field „${label}"`).toHaveCount(1)
+
+  return labelled.evaluate((one) => (one.nextElementSibling?.querySelector('.pay__link')?.textContent ?? '').trim())
+}
+
+test.describe('C1: what a member who owes the season is asked to send, and the category he chooses', () => {
+  test('C1: a member of Serbia with no number is drawn the slip and its code for the price in force, a member abroad PayPal, and a member with a number and a balance the reference and the fee less the balance', async ({ browser }) => {
+    test.setTimeout(300_000)
+
+    const admin = theSuperadminOf(state)
+    const season = await theSeasonOnSale(admin)
+    const inForce = theRowInForceOn(await thePriceList(state), day)
+    const ofSerbia = await aFeeMember(state, 'Uplatnica', { from: 'RS', paid: 'never' })
+    const abroad = await aFeeMember(state, 'Inostranstvo', { from: 'abroad', paid: 'never' })
+    const withABalance = theSlipIsDrawn ? await aMemberWithABalance(state, 'Balans') : null
+    const visits = [ofSerbia, abroad, ...(withABalance === null ? [] : [withABalance.member])].map(
+      async (member) => [member, await aVisitorWith(browser, state, member.session)] as const,
+    )
+    const opened = await Promise.all(visits)
+
+    await withVisits(
+      opened.map(([, visit]) => visit),
+      async () => {
+        for (const [member, visit] of opened) {
+          await hisMembership(visit)
+
+          const neverPaid = member.memberNumber === null
+          const panel = thePaymentPanel(visit.page, neverPaid)
+
+          await shown(panel, `„Moja članarina" of ${member.name} has no panel of the payment`)
+
+          if (!theSlipIsDrawn) {
+            /* NOTHING IS SOLD ON THIS DAY (PDL „Sezona se otvara 15. oktobra, ne 1. oktobra."): the shut panel's sentence,
+               and no slip, no code and no PayPal. */
+            await expect(panel.getByText(words('membership.renewalShut'), { exact: true })).toBeVisible()
+            await expect(panel.getByRole('heading', { name: words('membership.payNow'), exact: true })).toHaveCount(0)
+            await expect(panel.getByRole('img', { name: words('membership.ipsQrLabel'), exact: true })).toHaveCount(0)
+            await expect(panel.getByRole('heading', { name: words('membership.paypal'), exact: true })).toHaveCount(0)
+            quiet(visit, `${member.name} read „Moja članarina"`)
+            continue
+          }
+
+          await expect(panel.getByRole('heading', { level: 2 }), 'the panel names another season than the server sells').toHaveText(
+            words(neverPaid ? 'membership.firstPayment' : 'membership.renewal', { season }),
+          )
+        }
+
+        if (!theSlipIsDrawn) {
+          return
+        }
+
+        /* A MEMBER OF SERBIA WITH NO NUMBER: the slip in dinars, for the period in force, with no reference anywhere. */
+        const [, hisVisit] = opened[0] ?? []
+
+        if (hisVisit === undefined || inForce.rsd === null) {
+          throw notMeasured(`no visit of ${ofSerbia.name}, or the period in force has no price in dinars`)
+        }
+
+        const hisPanel = thePaymentPanel(hisVisit.page, true)
+        const hisSlip = await theSlipSays(hisPanel)
+
+        expect(anAmount(hisSlip[words('membership.amountLabel')]), 'the slip of a member of Serbia asks another amount than the period in force').toEqual({
+          figure: inForce.rsd,
+          currency: 'RSD',
+        })
+        expect(Object.keys(hisSlip), 'the slip of somebody with no number has a row „Poziv na broj"').not.toContain(words('membership.reference'))
+        await expect(hisPanel.getByRole('heading', { name: words('membership.paypal'), exact: true }), 'a member of Serbia is drawn PayPal').toHaveCount(0)
+
+        const hisCode = theFieldsOf(await theCodeIn(hisPanel.getByRole('img', { name: words('membership.ipsQrLabel'), exact: true })))
+
+        expect(hisCode.I === undefined ? undefined : theCodesAmount(hisCode.I), 'the code asks another amount than the slip').toBe(inForce.rsd)
+        expect(hisCode.P, 'the code names another payer').toBe(ofSerbia.name)
+        expect(hisCode.RO, 'the code of somebody with no number carries a reference').toBeUndefined()
+        expect(hisCode.R, 'the code names another account than the slip').toBe(hisSlip[words('membership.account')])
+        expect(hisCode.S, 'the code says another purpose than the slip').toBe(hisSlip[words('membership.purposeLabel')])
+        expect(hisCode.K).toBe('PR')
+
+        /* A MEMBER FROM ABROAD: PayPal, in euro, the period in force and the processing fee together (owner, 27.09.2026,
+           „cena ostaje 35, clan salje 38"), and no code at all. His fee is the server's processing row, read off the list. */
+        const [, abroadVisit] = opened[1] ?? []
+
+        if (abroadVisit === undefined) {
+          throw notMeasured(`no visit of ${abroad.name}`)
+        }
+
+        const abroadPanel = thePaymentPanel(abroadVisit.page, true)
+        const processing = (await thePriceList(state)).find((row) => row.kind === 'fee')
+
+        await expect(abroadPanel.getByRole('heading', { name: words('membership.paypal'), exact: true }), 'a member from abroad is not drawn PayPal').toBeVisible()
+        expect(
+          Number((await theCopyFieldUnder(abroadPanel, words('membership.paypalAmountLabel'))).replace(/\./g, '').replace(',', '.')),
+          'PayPal asks a member from abroad another amount than the period in force and the processing fee',
+        ).toBe(inForce.eur + (processing?.eur ?? Number.NaN))
+        await expect(abroadPanel.getByRole('img', { name: words('membership.ipsQrLabel'), exact: true }), 'a member from abroad is drawn the code of a Serbian slip').toHaveCount(0)
+        await expect(abroadPanel.getByRole('heading', { name: words('membership.payNow'), exact: true }), 'a member from abroad is drawn the slip').toHaveCount(0)
+        await expect(abroadPanel.getByText(words('membership.paypalNoteLabel'), { exact: true }), 'PayPal of somebody with no number asks for a reference').toHaveCount(0)
+
+        /* A MEMBER OF SERBIA WITH A NUMBER AND A BALANCE: the reference is the season and his number, ten digits, on the
+           slip and in the code alike, and both ask the price less the balance (PDL, 26.09.2026). */
+        const [, balanceVisit] = opened[2] ?? []
+
+        if (balanceVisit === undefined || withABalance === null || withABalance.member.memberNumber === null) {
+          throw notMeasured('no visit of the member with a balance, or he has no number')
+        }
+
+        const balancePanel = thePaymentPanel(balanceVisit.page, false)
+        const balanceSlip = await theSlipSays(balancePanel)
+        const reference = `${String(season)}${withABalance.member.memberNumber}`
+        const toTransfer = inForce.rsd - withABalance.balance
+
+        expect(reference, 'the reference this case expects is not ten digits').toMatch(/^\d{10}$/)
+        expect(balanceSlip[words('membership.reference')], 'the slip names another reference than the season on sale and his number').toBe(reference)
+        expect(anAmount(balanceSlip[words('membership.amountLabel')]), 'the slip of a member with a balance does not ask the price less it').toEqual({
+          figure: toTransfer,
+          currency: 'RSD',
+        })
+        /* WHY THE SLIP ASKS LESS, said with the two amounts, which add back up to the price (owner, 25.10.2026). */
+        const [before, between, after] = words('membership.fromTheBalance', { fromTheBalance: '\u0000', toTransfer: '\u0000' }).split('\u0000')
+        const why = new RegExp(`^${literally(before ?? '')}(.+)${literally(between ?? '')}(.+)${literally(after ?? '')}$`)
+        const said = balancePanel.getByText(why)
+
+        await expect(said, 'the panel does not say why the slip asks less than the price').toHaveCount(1)
+
+        const [, covered, left] = why.exec((await said.textContent()) ?? '') ?? []
+
+        expect([anAmount(covered), anAmount(left)], 'the sentence about the balance says other amounts than the balance and the slip').toEqual([
+          { figure: withABalance.balance, currency: 'RSD' },
+          { figure: toTransfer, currency: 'RSD' },
+        ])
+
+        const balanceCode = theFieldsOf(await theCodeIn(balancePanel.getByRole('img', { name: words('membership.ipsQrLabel'), exact: true })))
+
+        expect(balanceCode.RO, 'the code carries another reference than the slip').toBe(reference)
+        expect(balanceCode.I === undefined ? undefined : theCodesAmount(balanceCode.I), 'the code asks another amount than the slip').toBe(toTransfer)
+        expect(balanceCode.P, 'the code names another payer').toBe(withABalance.member.name)
+
+        for (const [member, visit] of opened) {
+          quiet(visit, `${member.name} read „Moja članarina"`)
+        }
+      },
+    )
+  })
+
+  test('C1: the category is chosen on „Moja članarina" where the day leaves it open, every key the screen sends is one the route keeps, and where it is shut nothing can be sent', async ({ browser }) => {
+    test.setTimeout(180_000)
+
+    const member = await aFeeMember(state, 'Kategorija', { from: 'RS', paid: 'never' })
+    const visit = await aVisitorWith(browser, state, member.session)
+
+    await withVisits([visit], async () => {
+      await hisMembership(visit)
+
+      const byAge = visit.page.getByRole('radio', { name: words('membership.ageBand'), exact: true })
+      const beginners = visit.page.getByRole('radio', { name: words('membership.firstSeasonBand'), exact: true })
+
+      /* HE REGISTERED AS A BEGINNER, so the box opens on the beginners' category, off the server's answer. */
+      await expect(beginners, 'a member who registered as a beginner is not drawn the beginners\' category').toBeChecked()
+
+      if (!theCategoryIsChosen) {
+        await expect(byAge, `the category is shut on ${day} and the screen offers it`).toBeDisabled()
+        await expect(beginners, `the category is shut on ${day} and the screen offers it`).toBeDisabled()
+        quiet(visit, 'a member read a shut choice of category')
+
+        return
+      }
+
+      const [answered] = await Promise.all([
+        visit.page.waitForResponse((one) => new URL(one.url()).pathname === '/api/me/category' && one.request().method() === 'PUT'),
+        press(byAge),
+      ])
+
+      expect(answered.status(), `what PUT /api/me/category answered: ${await answered.text()}`).toBeLessThan(300)
+      expect(new URL(answered.url()).origin, 'the choice did not go through nginx').toBe(new URL(state.portal).origin)
+
+      /* EVERY KEY THE SCREEN SENT IS ONE THE ROUTE KEPT (ADL, „spoj ključa sa ekrana i ključa koji ruta čita drži test, ne
+         ruta"): read back from the route the member reads his choice from, key by key, as the screen sent it. */
+      const sent: unknown = answered.request().postDataJSON()
+
+      if (typeof sent !== 'object' || sent === null || Array.isArray(sent)) {
+        throw notMeasured(`the body of PUT /api/me/category could not be read as an object: ${String(answered.request().postData())}`)
+      }
+
+      expect(Object.keys(sent).length, 'the choice of category carried no key').toBeGreaterThan(0)
+
+      const kept: unknown = (await member.person.send('GET', '/api/me/category')).json()
+
+      for (const [key, value] of Object.entries(sent)) {
+        expect(typeof kept === 'object' && kept !== null && key in kept ? Reflect.get(kept, key) : undefined, `the route did not keep ${key} as the screen sent it`).toEqual(value)
+      }
+
+      expect(Reflect.get(sent, 'firstSeason'), 'pressing the age band sent another wish than the age band').toBe(false)
+
+      /* AND THE SCREEN DRAWS IT AGAIN after a load, off the server and not off what the visit remembers. */
+      await hisMembership(visit)
+      await expect(byAge, 'after a load the screen does not draw the category he chose').toBeChecked()
+      quiet(visit, 'a member chose his category')
+    })
+  })
+})

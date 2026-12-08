@@ -95,11 +95,20 @@ async function aTownOfTheCodebook(where: Where): Promise<number> {
 const bornThirtyYearsBefore = (day: string) => `${Number(day.slice(0, 4)) - 30}${day.slice(4)}`
 
 /**
+ * What a case may change about a registration: the town he lives in (`placeId`, a key of `/api/places`), which
+ * decides his country and so the money he pays in and the way he pays (PDL „Način plaćanja zavisi od države
+ * člana, do daljnjeg."), and the code of the member who brought him (`referredBy`). Left out, a registration is
+ * the seed's own: the first town of the codebook and nobody who brought him.
+ */
+export type Registering = { placeId?: number; referredBy?: string }
+
+/**
  * A REGISTRATION AS THE FORM SENDS IT, straight to the backend. Answers what the route answered, so a case
  * can send it through nginx and the seed can send it past.
  */
-export async function register(person: Person, where: Where, email: string, firstName: string) {
+export async function register(person: Person, where: Where, email: string, firstName: string, registering: Registering = {}) {
   return person.send('POST', '/api/registration', {
+    ...(registering.referredBy === undefined ? {} : { referredBy: registering.referredBy }),
     firstName,
     lastName: 'Etoetović',
     fatherName: 'Seed',
@@ -110,7 +119,7 @@ export async function register(person: Person, where: Where, email: string, firs
     password: PASSWORD,
     passwordRepeat: PASSWORD,
     address: 'Ulica probe 1',
-    placeId: await aTownOfTheCodebook(where),
+    placeId: registering.placeId ?? (await aTownOfTheCodebook(where)),
     idNumber: 'AB1234567',
     shirtSize: 'L',
     healthStatement: true,
@@ -118,10 +127,15 @@ export async function register(person: Person, where: Where, email: string, firs
 }
 
 /** Registered, confirmed through his letter, and signed in: a member who has not paid, and the address he did it with. */
-export async function aConfirmedMember(where: Where, who: string, email = aFreshAddress(who)): Promise<{ person: Person; email: string }> {
+export async function aConfirmedMember(
+  where: Where,
+  who: string,
+  email = aFreshAddress(who),
+  registering: Registering = {},
+): Promise<{ person: Person; email: string }> {
   const person = new Person(where.backend)
 
-  expect200s(`the registration of ${email}`, await register(person, where, email, `E2e${who}`))
+  expect200s(`the registration of ${email}`, await register(person, where, email, `E2e${who}`, registering))
 
   const [link] = linksIn(await theLetterTo(where.mailbox, email))
 
@@ -149,7 +163,7 @@ async function signedIn(where: Where, email: string): Promise<Person> {
   return person
 }
 
-type Due = { competitorId: number; firstName: string; expected: number }
+type Due = { competitorId: number; firstName: string; expected: number; currency: string }
 
 export async function theDueOf(admin: Person, firstName: string): Promise<Due> {
   const read: unknown = (await admin.send('GET', '/api/payments')).json()
