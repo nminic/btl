@@ -132,7 +132,7 @@ export function aStatement(number: number, dated: string, credits: Credit[]): Bu
 
   const stream = text.join('\n')
   const encoding = '<< /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [128 /Ccaron /ccaron /Cacute /cacute /Dcroat /dcroat] >>'
-  const faces = Object.keys(FACES) as Face[]
+  const faces: Face[] = ['regular', 'bold', 'boldItalic', 'courier', 'courierBold']
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',

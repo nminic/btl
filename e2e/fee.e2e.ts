@@ -627,3 +627,136 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
     })
   })
 })
+
+/** Presses „Da" in the window of a question and hands back the answer of the route it writes to. */
+async function answersYes(page: Page, question: string, path: RegExp, method: string) {
+  const asked = page.getByRole('dialog', { name: question, exact: true })
+
+  await shown(asked, `no window asks „${question}"`)
+
+  const [answered] = await Promise.all([
+    page.waitForResponse((one) => path.test(new URL(one.url()).pathname) && one.request().method() === method),
+    press(asked.getByRole('button', { name: words('admin.yes'), exact: true })),
+  ])
+
+  return answered
+}
+
+/** What the administration's table of members serves of one of them. */
+async function hisRowOfTheMembers(admin: Person, memberNumber: string): Promise<Record<string, unknown>> {
+  const read: unknown = (await admin.send('GET', '/api/members')).json()
+  const found: unknown = (Array.isArray(read) ? read : []).find((one: unknown) => typeof one === 'object' && one !== null && 'memberNumber' in one && one.memberNumber === memberNumber)
+
+  if (typeof found !== 'object' || found === null) {
+    throw notMeasured(`GET /api/members does not serve ${memberNumber}`)
+  }
+
+  return { ...found }
+}
+
+test.describe('C6: a season granted from the administration, freed of the fee and cancelled, under the member\'s reading', () => {
+  test('C6: on the members\' table the superadmin frees a member of the fee for the season on sale, he is told and owes nothing, and the cancellation takes it back', async ({ browser }) => {
+    test.setTimeout(300_000)
+
+    const admin = theSuperadminOf(state)
+    const season = await theSeasonOnSale(admin)
+    const mark = `Oslobodjen${aMark()}`
+    const other = await aFeeMember(state, `${mark}A`, { from: 'RS', paid: 'lapsed' })
+    const member = await aFeeMember(state, `${mark}B`, { from: 'RS', paid: 'lapsed' })
+    const granted = noticeWords('membership', 'exemptionGranted.subject')
+    const cancelled = noticeWords('membership', 'membershipCancelled.subject')
+    const toldBefore = [await timesIn(member.person, granted), await timesIn(member.person, cancelled)]
+    const otherBefore = [await timesIn(other.person, granted), await timesIn(other.person, cancelled)]
+    const desk = await aVisitorWith(browser, state, state.roles.superadmin)
+    const his = await aVisitorWith(browser, state, member.session)
+
+    if (member.memberNumber === null) {
+      throw notMeasured(`${member.name} was made with a number and has none`)
+    }
+
+    await withVisits([desk, his], async () => {
+      const row = await hisRowAmongTheMembers(desk, mark, member)
+
+      /* THE SEASON ON SALE, TICKED IN HIS LIST OF SEASONS: a season at a time, never for ever (PDL „Oslobođenje se odobrava
+         za svaku sezonu posebno, nikad zauvek."), asked in the owner's words of „Odobri oslobođenje". */
+      await press(row.getByRole('button', { name: words('admin.seasonsOf', { name: member.name, season }), exact: true }))
+      await press(row.getByRole('checkbox', { name: String(season), exact: true }))
+
+      const grant = await answersYes(desk.page, words('admin.askGrantExemption', { season }), /^\/api\/members\/\d+\/membership$/, 'POST')
+
+      expect(grant.status(), `what the exemption answered: ${await grant.text()}`).toBeLessThan(300)
+      expect(new URL(grant.url()).pathname, 'the exemption was granted to another member').toBe(`/api/members/${member.memberNumber}/membership`)
+      expect(theBodyOf(grant.request(), 'the exemption').season, 'the exemption was asked for another season than the one ticked').toBe(season)
+      await shown(desk.page.getByText(words('admin.exemptionGranted'), { exact: true }))
+
+      /* UNDER HIS OWN READING: a member of the season on sale, freed of it, told so once, and asked for nothing. */
+      expect(await hisRecord(member.person), 'the member freed of the fee is not a member of the season on sale').toMatchObject({ active: true, membershipSeason: season })
+      expect((await hisRowOfTheMembers(admin, member.memberNumber ?? '')).membershipBasis, 'the season was granted on another basis than the exemption').toBe('feeExempt')
+      expect(await timesIn(member.person, granted), 'the member is not told, once, that he is freed of the fee').toBe((toldBefore[0] ?? 0) + 1)
+      expect((await member.person.send('GET', '/api/me/membership')).status, 'a member freed of the season is still sent what he owes for it').toBe(404)
+
+      await hisMembership(his)
+      await expect(his.page.getByText(words('membership.feeExempt', { season }), { exact: true }), '„Moja članarina" does not say he is freed of the season on sale').toBeVisible()
+      await expect(his.page.getByRole('heading', { name: words('membership.payNow'), exact: true }), 'a member freed of the fee is drawn a slip').toHaveCount(0)
+      await expect(his.page.getByRole('heading', { name: words('membership.paypal'), exact: true }), 'a member freed of the fee is drawn PayPal').toHaveCount(0)
+
+      /* „STORNIRAJ", AND THE WINDOW NAMES THE BASIS AND THE SEASON (PDL „Prozor za potvrdu storna glasi po osnovu:"). */
+      await press(row.getByRole('button', { name: words('admin.cancelMembership'), exact: true }))
+
+      const cancel = await answersYes(desk.page, words('admin.askCancel.feeExempt', { season }), /^\/api\/members\/\d+\/membership$/, 'DELETE')
+
+      expect(cancel.status(), `what the cancellation answered: ${await cancel.text()}`).toBeLessThan(300)
+      expect(new URL(cancel.url()).pathname, 'the cancellation was of another member').toBe(`/api/members/${member.memberNumber}/membership`)
+      expect(theBodyOf(cancel.request(), 'the cancellation'), 'the cancellation named another basis or season').toMatchObject({ basis: 'feeExempt', season })
+      await shown(desk.page.getByText(words('admin.membershipCancelled'), { exact: true }))
+      expect((await hisRecord(member.person)).active, 'the member whose exemption was cancelled is still active').toBe(false)
+      expect(await timesIn(member.person, cancelled), 'the member is not told, once, that his season was cancelled').toBe((toldBefore[1] ?? 0) + 1)
+
+      /* THE OTHER MEMBER OF THE SAME SEARCH IS UNTOUCHED, and is told nothing. */
+      expect((await hisRecord(other.person)).active, 'the other member of the search became active').toBe(false)
+      expect([await timesIn(other.person, granted), await timesIn(other.person, cancelled)], 'the other member of the search was told of an exemption or a cancellation').toEqual(otherBefore)
+
+      quiet(desk, 'the superadmin freed a member of the fee and cancelled it')
+      quiet(his, 'the member read his membership')
+    })
+  })
+
+  test('C6: on the list of payments „Aktiviraj" with no amount asks for an exemption, and the member with no number is given one and the season on sale', async ({ browser }) => {
+    test.setTimeout(300_000)
+
+    const admin = theSuperadminOf(state)
+    const season = await theSeasonOnSale(admin)
+    const mark = `Bezuplate${aMark()}`
+    const first = await aFeeMember(state, `${mark}A`, { from: 'RS', paid: 'never' })
+    const member = await aFeeMember(state, `${mark}B`, { from: 'RS', paid: 'never' })
+    const due = await hisDueOrNone(admin, member)
+    const desk = await aVisitorWith(browser, state, state.roles.superadmin)
+
+    await withVisits([desk], async () => {
+      await thePayments(desk)
+      await desk.page.getByLabel(words('verification.paymentsSearch'), { exact: true }).fill(mark)
+
+      const table = theOwing(desk.page)
+      const row = theRowWith(table, member.name)
+
+      await expect(row).toHaveCount(1)
+      expect((await theOrderOf(table, mark)).findIndex((one) => one.startsWith(member.name)), 'his row is the first of the list').toBeGreaterThan(0)
+      await press(row.getByRole('button', { name: words('verification.activate'), exact: true }))
+
+      const granted = await answersYes(desk.page, words('verification.askExemption'), /^\/api\/memberships$/, 'POST')
+      const sent = theBodyOf(granted.request(), 'POST /api/memberships')
+
+      expect(granted.status(), `what POST /api/memberships answered: ${await granted.text()}`).toBeLessThan(300)
+      expect(sent.competitorId, 'the exemption was granted to another member than the row').toBe(due.competitorId)
+
+      const hisNow = await hisRecord(member.person)
+
+      expect(hisNow, 'the member freed of the fee is not a member of the season on sale').toMatchObject({ active: true, membershipSeason: season })
+      expect(hisNow.memberNumber, 'the member freed of the fee was not given a number').toMatch(/^\d{6}$/)
+      expect((await hisRowOfTheMembers(admin, hisNow.memberNumber ?? '')).membershipBasis, 'the season was granted on another basis than the exemption').toBe('feeExempt')
+      expect((await hisRecord(first.person)).memberNumber, 'the member before him on the list was given a number').toBeUndefined()
+
+      quiet(desk, 'the superadmin freed a member with no number of the fee')
+    })
+  })
+})
