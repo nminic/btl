@@ -59,6 +59,8 @@ let newYearsEve: AnEvent
 /** What A's runs of 2027 that stand in its standing add up to, at 15:00 before and after the approval of his run of the eve. */
 let hisSumBefore = 0
 let hisSumAfter = 0
+/** What C's own profile says his runs of 2027 add up to at 15:00, before the freeze: a source that is not the frozen table. */
+let hisSumOfCBefore = 0
 
 test.beforeAll(async () => {
   test.setTimeout(600_000)
@@ -277,8 +279,9 @@ test('the journey begins on 15.03.2027: members of 2027, three pairs, each for 2
     { name: `Silvestar deset ${aMark()}`, date: '2027-12-31', kind: 'length', distanceKm: 10, ascentM: 0, descentM: 0 },
   ])
 
-  /* A AND C RUN IN MARCH, REPORTED AND APPROVED: the standing of 2027 holds two members, so a table that drew the first
-     row for everybody is told apart. */
+  /* A AND C RUN IN MARCH, REPORTED AND APPROVED: the standing of 2027 holds two members with two different sums, and C is
+     the second row of both frozen lists, so a table that drew the first row's points for everybody is told apart by C's
+     own row (checked at 16:30 against C's profile at 15:00). */
   for (const [part, seconds] of [
     ['A', 2700],
     ['C', 3300],
@@ -438,6 +441,8 @@ test('at 15:00 on 1.1.2028, before the freeze: nothing is frozen, the reports of
     await theModerator(journey.state).send('POST', `/api/verification/${String(await theWaitingRunOf(journey.state, a, newYearsEve.races[0]?.id ?? -1))}/decision`, { approved: true, reason: '' }),
   )
   hisSumAfter = await hisStandingSum(a, '2027')
+  hisSumOfCBefore = await hisStandingSum(await journey.signedIn(who('C')), '2027')
+  expect(hisSumOfCBefore, 'C and A add up to the same, so a table that gave everybody the points of the first row could not be told apart').not.toBe(hisSumAfter)
   expect(hisSumAfter, 'the run approved at 15:00 does not stand in the standing of 2027').toBeGreaterThan(hisSumBefore)
 
   /* T6, BEFORE: the three pairs of 2028 stand, B and D who did not renew are still active until 16:00 (PDL
@@ -478,7 +483,12 @@ test('P7 at 16:30 on 1.1.2028: the server that came up froze 2027 by itself, wit
   /* WRITTEN AFTER 15:00: the points of the freeze hold the run approved at 15:00, so the table was not there before. */
   expect(hisFrozen(frozen.tables.standings, who('A')), 'the frozen standing does not hold A with his points at 16:00').toEqual([hisSumAfter])
   expect(hisFrozen(frozen.tables.pointsAtTheFreeze, who('A')), 'the points at the freeze are not A\'s at 16:00').toEqual([hisSumAfter])
-  expect(hisFrozen(frozen.tables.standings, who('C')).length, 'the frozen standing does not hold C').toBe(1)
+  /* C'S OWN ROW IN BOTH LISTS, NOT THE FIRST ONE: his points are what his profile said at 15:00, a source that is not the
+     frozen table, and A, whose row is first, has other points, so the points of the first row drawn for everybody fail here. */
+  expect(hisFrozen(frozen.tables.standings, who('C')), 'the frozen standing does not hold C with his own points').toEqual([hisSumOfCBefore])
+  expect(hisFrozen(frozen.tables.pointsAtTheFreeze, who('C')), 'the points at the freeze do not hold C with his own points').toEqual([hisSumOfCBefore])
+  expect(frozen.tables.standings.findIndex((one) => one.memberNumber === who('C').memberNumber), 'C is the first row of the frozen standing').toBeGreaterThan(0)
+  expect(frozen.tables.pointsAtTheFreeze.findIndex((one) => one.memberNumber === who('C').memberNumber), 'C is the first row of the points at the freeze').toBeGreaterThan(0)
   expect(hisFrozen(frozen.tables.standings, who('E')), 'the frozen standing holds E, who never held 2027').toEqual([])
 
   /* THE SOURCE AND THE SUBJECT ARE NOT ONE: 2028, the season that began, has no snapshot. */
