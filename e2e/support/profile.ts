@@ -24,8 +24,8 @@ function expectMade(what: string, answer: { status: number; text: string }) {
   }
 }
 
-/** A moderator of this case: who he is to the backend, the file his session is kept in for a browser, and his name. */
-export type Moderator = { person: Person; session: string; name: string }
+/** A moderator of this case: who he is to the backend, the file his session is kept in for a browser, his name, and the address he signs in with. */
+export type Moderator = { person: Person; session: string; name: string; email: string }
 
 /**
  * A MODERATOR WITH ONE RIGHT, the seed's shape (`seed.ts`): the superadmin invites him, he sets the run's password
@@ -72,7 +72,7 @@ export async function aModeratorWith(state: State, right: string): Promise<Moder
 
   person.keepTheSessionIn(session)
 
-  return { person, session, name: `E2e ${lastName}` }
+  return { person, session, name: `E2e ${lastName}`, email }
 }
 
 /** The seed's moderator, who holds `queue:results` and no right over a profile or a member's card. */
