@@ -21,6 +21,7 @@ import {
   type Member,
 } from './support/league.ts'
 import { aVisitor, aVisitorWith, open, untilItStopsTalking, type Visit } from './support/opening.ts'
+import { aModeratorWith } from './support/profile.ts'
 import { literally, theCellUnder, theRowWith } from './support/reading.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
 import { press, quiet, shown, theRacesOfTheEvent, theWayToEnter, withVisits } from './support/visits.ts'
@@ -287,8 +288,13 @@ test('E4: „Idem" puts a race on his profile, a second press takes it off, and 
   const reader = await aVisitor(browser, state, 'standing')
   const admin = await aVisitor(browser, state, 'superadmin')
   const moderator = await aVisitor(browser, state, 'moderator')
+  /* A MODERATOR WITHOUT THE RIGHT TO THE QUEUE OF RESULTS, made for this case with the right over the events only. PDL P6,
+     07.12.2026, the part that is DERIVED and not the owner's own words (IZVEDENO 07.12.2026, from „Moderator vidi samo
+     redove i entitete za koje ima pravo"): „moderatoru bez tog prava rezultat na čekanju se ne računa". So he is told
+     what another member is told: the race stays planned while the result waits, and goes once it is approved. */
+  const withoutTheQueue = await aVisitorWith(browser, state, (await aModeratorWith(state, 'entity:events')).session)
 
-  await withVisits([his, reader, admin, moderator], async () => {
+  await withVisits([his, reader, admin, moderator, withoutTheQueue], async () => {
     /* HE IS GOING TO BOTH RACES, AND THEN NOT TO THE SECOND. */
     await open(his, `${state.portal}/sr/kalendar/${event.slug}`)
     await goesTo(his, race.name, true)
@@ -298,7 +304,13 @@ test('E4: „Idem" puts a race on his profile, a second press takes it off, and 
 
     /* THE ADMINISTRATION IS SHOWN IT TOO, before the result is sent: without this the half below that says the race is gone
        for the superadmin and for the moderator would hold for a list the administration is never given. */
-    for (const [who, visit] of [['he himself', his], ['another member', reader], ['the superadmin', admin], ['the moderator who may read the queue of results', moderator]] as const) {
+    for (const [who, visit] of [
+      ['he himself', his],
+      ['another member', reader],
+      ['the superadmin', admin],
+      ['the moderator who may read the queue of results', moderator],
+      ['the moderator who may not read the queue of results', withoutTheQueue],
+    ] as const) {
       const planned = await thePlannedOn(visit, member)
 
       await expect(theRowWith(planned, race.name), `${who} is not shown the race he is going to`).toHaveCount(1)
@@ -323,6 +335,10 @@ test('E4: „Idem" puts a race on his profile, a second press takes it off, and 
       }
 
       await expect(theRowWith(await thePlannedOn(reader, member), race.name), 'another member is no longer shown the race, so a result that waits was told to him').toHaveCount(1)
+      await expect(
+        theRowWith(await thePlannedOn(withoutTheQueue, member), race.name),
+        'the moderator who may not read the queue of results is no longer shown the race, so a result that waits was told to him',
+      ).toHaveCount(1)
 
       expect(
         (await theModerator(state).send('POST', `/api/verification/${String(await theWaitingRunOf(state, member, race.id))}/decision`, { approved: true, reason: '' })).status,
@@ -335,8 +351,12 @@ test('E4: „Idem" puts a race on his profile, a second press takes it off, and 
     }
 
     await expect(theRowWith(await thePlannedOn(reader, member), race.name), 'another member is still shown a race his result counts on').toHaveCount(0)
+    await expect(
+      theRowWith(await thePlannedOn(withoutTheQueue, member), race.name),
+      'the moderator who may not read the queue of results is still shown a race his result counts on',
+    ).toHaveCount(0)
 
-    for (const visit of [his, reader, admin, moderator]) {
+    for (const visit of [his, reader, admin, moderator, withoutTheQueue]) {
       quiet(visit, 'his profile was read')
     }
   })
