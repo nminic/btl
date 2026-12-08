@@ -176,8 +176,6 @@ test('A2: the superadmin names a moderator, his letter sets his password, he wor
   /* HIS ADDRESS IS NOT THE FIRST OF THE LIST, which is ordered by the address (`ModeratorApi`): the seed's moderator
      and the second one of this case are `moderator-...`, and `novi-...` comes after them. */
   const email = aFreshAddress('novi')
-  /* THE SECOND MODERATOR, WITH ANOTHER RIGHT, and the seed's with a third. */
-  const second = await aModeratorWith(state, 'entity:leagues')
   const seeds = theModerator(state)
   const adminVisit = await aVisitor(browser, state, 'superadmin')
   const his = await aVisitor(browser, state)
@@ -277,6 +275,10 @@ test('A2: the superadmin names a moderator, his letter sets his password, he wor
     const him = Person.fromTheSessionIn(state.backend, sessionFile)
 
     expect(await whatTheServerSays(him), 'what the server says of him before he is given a right').toEqual({ status: 200, role: 'moderator', rights: [] })
+
+    /* THE SECOND MODERATOR, WITH ANOTHER RIGHT, and the seed's with a third. Made only now, through the routes: made before
+       him, a fault of the invitation would stop the case in its setting instead of at the assertion about HIS letter. */
+    const second = await aModeratorWith(state, 'entity:leagues')
 
     /* WITHOUT A RIGHT: no way into administration, and its address sends him to the front page. */
     await open(his, `${state.portal}/sr`)
