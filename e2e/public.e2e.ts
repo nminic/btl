@@ -15,6 +15,7 @@ import { whatWasHeard } from './support/listening.ts'
 import { aVisitor, open, theAddressOf } from './support/opening.ts'
 import { THE_WINDOW_IS_OPEN_ON } from './support/seed.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
+import { words } from './support/words.ts'
 
 const day = theDay()
 const windowIsOpen = THE_WINDOW_IS_OPEN_ON[day]
@@ -69,7 +70,7 @@ for (const path of router.all.filter((one) => THE_VISITOR_OPENS.includes(one))) 
 }
 
 /**
- * THE OTHER HALF OF THE LIST: EVERY ADDRESS SAID TO BE BEHIND A DOOR, OPENED AS A VISITOR, IS NOT ONE HE STAYS ON
+ * THE OTHER HALF OF THE LIST: EVERY ADDRESS SAID TO BE BEHIND A DOOR, OPENED AS A VISITOR, SHUTS HIM OUT
  * (PENDING, PR 884, medium: `lige` moved into `THE_BEHIND_A_DOOR` dropped out of the smoke above and nothing noticed,
  * because the floor under the two lists holds that every address is on one of them and not that it is on the RIGHT one).
  * The administration is the business of `doors.e2e.ts`; what is behind a door here is the account menu and the screens
@@ -81,7 +82,7 @@ for (const path of router.all.filter((one) => isBehindADoor(one, router) && one 
     continue
   }
 
-  test(`a visitor who opens /sr/${path} is not left on it`, async ({ browser }) => {
+  test(`a visitor who opens /sr/${path} is shut out of it`, async ({ browser }) => {
     const visit = await aVisitor(browser, state)
 
     try {
@@ -89,7 +90,12 @@ for (const path of router.all.filter((one) => isBehindADoor(one, router) && one 
 
       await open(visit, asked)
 
-      expect(new URL(visit.page.url()).pathname, `a visitor opened ${path}, which is behind a door, and was left on it`).not.toBe(new URL(asked).pathname)
+      /* TWO WAYS TO BE SHUT OUT, both measured on the server (08.12.2026): the visitor is sent to another address, or he
+         stays on the address and the screen says that it needs a sign in (`signIn.needed`, the door of the account
+         screens). What he is never shown is the screen itself. */
+      if (new URL(visit.page.url()).pathname === new URL(asked).pathname) {
+        await expect(visit.page.locator('h1').first(), `a visitor opened ${path}, which is behind a door, and is shown a screen that is not the door`).toHaveText(words('signIn.needed'))
+      }
     } finally {
       await visit.context.close()
     }
