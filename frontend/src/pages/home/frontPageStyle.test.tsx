@@ -9,6 +9,7 @@ import { SessionProvider } from '../../session/SessionProvider'
 import { CalendarExtract } from './CalendarExtract'
 import { Counters } from './Counters'
 import { TopTen } from './TopTen'
+import { whoRan } from '../../test/whoRan'
 
 /**
  * WHAT THE FRONT PAGE'S MARKUP AND ITS STYLESHEETS SAY TO EACH OTHER (owner, 20.11.2026, PDL „Četiri dodatka
@@ -66,6 +67,7 @@ const RESULTS: Result[] = TEN.map((one, index) => ({
   category: 'short',
   inItsSeason: true,
   inItsStanding: true,
+  runner: whoRan(one.memberNumber),
 }))
 
 /** The body of the first rule that opens with this selector, at the top level of the sheet or inside a query. */

@@ -9,6 +9,7 @@ import { renderAt } from '../../test/render'
 import { serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { aCompetitor } from '../../test/theAnswer'
+import { whoRan } from '../../test/whoRan'
 
 /**
  * A COMPETITION THAT COUNTS SOME OF THE RACES OF A DAY, ON THE SCREENS THAT DRAW IT.
@@ -104,6 +105,7 @@ const ran = (id: number, memberNumber: string, raceId: number, points: number): 
   category: 'short',
   inItsSeason: true,
   inItsStanding: true,
+  runner: whoRan(memberNumber),
 })
 
 /**

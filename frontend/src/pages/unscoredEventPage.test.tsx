@@ -9,6 +9,7 @@ import { at } from '../test/at'
 import { renderAt } from '../test/render'
 import { serverThat } from '../test/serverAnswers'
 import { SLOW } from '../test/slow'
+import { whoRan } from '../test/whoRan'
 
 /**
  * THE PAGE OF AN UNSCORED EVENT, AND WHO RAN IT (PDL, 14.11.2026, „Strana događaja nebodovane trke prikazuje
@@ -53,6 +54,7 @@ const aRun = (id: number, raceId: number, raceName: string, memberNumber: string
   category: 'ultra',
   inItsSeason: false,
   inItsStanding: false,
+  runner: whoRan(memberNumber),
 })
 
 /** Served in no order of the page: the swim first, the short race of a length, then the two runs of the long

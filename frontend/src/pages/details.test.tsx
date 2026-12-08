@@ -146,36 +146,32 @@ describe('EventDetail, the results of the league members who ran it', () => {
     expect(links[0]).toHaveAttribute('href', expect.stringContaining('/sr/takmicar/'))
   })
 
-  it('keeps the row of a member who has left, under the number the result carries', async () => {
-    /* **THIS ASKED FOR THE NAME UNTIL 21.09.2026 AND IT IS A COST OF THE SWITCH RATHER
-       THAN A DECISION TAKEN HERE.** PDL P11 says the profile is hidden as though it did
-       not exist while the history did happen, so „njihovo ime ostaje u tabelama sezona
-       koje su trčali". The name was read off the member's record, and `/api/competitors`
-       does not answer for such a member at all (owner, 13.09.2026), so there is no record
-       left to read one off. The row stays, headed by the number the RESULT carries, which
-       is the one thing this screen still has - and `EventDetail.tsx` names that boundary
-       in as many words beside the line that draws it.
+  it('names a member who has left by his result, as plain text and with no link', async () => {
+    /* „Ime ide uz stari rezultat člana kome je istekla članarina." (PDL P11, owner, 03.10.2026) -
+       „Rezultat iz sezone u kojoj je bio član nosi i ime, kao običan tekst bez veze ka profilu" - and,
+       from 10.10.2026, „ime ide uz svaki servirani rezultat člana sa brojem". The name is the
+       result's own (`runner`); the list of current competitors does not carry a member whose fee has
+       run out (owner, 13.09.2026), so it cannot be where this name comes from.
 
-       **Two owner's decisions meet here and only he can part them**, so it is written down
-       in `PENDING.md` rather than settled: either the answer carries a lapsed member after
-       all, or a historic row shows a number where a name used to be. What this case holds
-       meanwhile is that the ROW does not vanish, which is the half that is still the
-       portal's to keep. */
-    const { stop } = membersAsServed()
+       The two sources are kept apart by the setup: he is one of the members the served list leaves
+       out (`lapsed`, asserted below), so a name read off the list would be missing and the row would
+       fall back to something else. */
+    const { lapsed, stop } = membersAsServed()
 
     try {
+      expect(lapsed, 'the case needs this member to be off the served list').toContain('000032')
+
       renderAt(RAN)
 
       const table = await screen.findByRole('table', { name: 'Rezultati članova' })
 
-      /* Their row, by the number, and not a link. */
-      expect(within(table).getAllByText('000032').length).toBeGreaterThan(0)
+      /* His row, headed by his name as words. */
+      expect(within(table).getAllByText('Vojislav Antonijević').length).toBeGreaterThan(0)
       expect(
-        within(table).queryByRole('link', { name: /000032/ }),
+        within(table).queryByRole('link', { name: /Vojislav Antonijević/ }),
       ).not.toBeInTheDocument()
-      /* And the name is gone with the record, which is the cost said as a measurement
-         rather than as a sentence. */
-      expect(within(table).queryByText('Vojislav Antonijević')).not.toBeInTheDocument()
+      /* And the number is not what heads it. */
+      expect(within(table).queryByText('000032')).not.toBeInTheDocument()
       /* Everybody else is still named and still a link, or „nobody is" would pass for
          „this one is not". */
       expect(within(table).getAllByRole('link').length).toBeGreaterThan(0)
@@ -218,12 +214,14 @@ describe('EventDetail, the results of the league members who ran it', () => {
     expect(screen.queryByRole('table', { name: 'Rezultati članova' })).not.toBeInTheDocument()
   })
 
-  it('keeps a result whose member is not on the list, under the number it carries', async () => {
+  it('names a result whose member is not on the list by the name the result carries, with no link', async () => {
     /* Nothing in the generated data does this, and nothing should: every result
        belongs to a member. But the two files arrive in two requests, and a
        member list that is a moment behind the results would otherwise drop rows
-       from a published table without a word. The row stays, under the one thing
-       the result itself carries. */
+       from a published table without a word. The row stays, and it is named by
+       the result's own `runner` as plain text (PDL P11, 03.10.2026 and 10.10.2026).
+       His name is on no other record the page reads: the list is the one thing
+       filtered below, so `runner` is the only place it can come from. */
     const real = globalThis.fetch
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       if (!String(input).endsWith('/api/competitors')) {
@@ -245,8 +243,9 @@ describe('EventDetail, the results of the league members who ran it', () => {
 
       const table = await screen.findByRole('table', { name: 'Rezultati članova' })
 
-      expect(within(table).getAllByText('000001').length).toBeGreaterThan(0)
-      expect(within(table).queryByText('Vladan Đurišić')).not.toBeInTheDocument()
+      expect(within(table).getAllByText('Vladan Đurišić').length).toBeGreaterThan(0)
+      expect(within(table).queryByRole('link', { name: /Vladan Đurišić/ })).not.toBeInTheDocument()
+      expect(within(table).queryByText('000001')).not.toBeInTheDocument()
     } finally {
       globalThis.fetch = real
     }

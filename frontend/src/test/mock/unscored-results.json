@@ -14,7 +14,14 @@
     "points": 0,
     "category": "short",
     "inItsSeason": false,
-    "inItsStanding": false
+    "inItsStanding": false,
+    "runner": {
+      "firstName": "Relja",
+      "lastName": "Momčilović",
+      "gender": "M",
+      "ageBand": "40-54",
+      "beginner": false
+    }
   },
   {
     "id": 3602,
@@ -31,7 +38,14 @@
     "points": 0,
     "category": "ultra",
     "inItsSeason": false,
-    "inItsStanding": false
+    "inItsStanding": false,
+    "runner": {
+      "firstName": "Relja",
+      "lastName": "Momčilović",
+      "gender": "M",
+      "ageBand": "40-54",
+      "beginner": false
+    }
   },
   {
     "id": 3603,
@@ -48,7 +62,14 @@
     "points": 0,
     "category": "ultra",
     "inItsSeason": false,
-    "inItsStanding": false
+    "inItsStanding": false,
+    "runner": {
+      "firstName": "Relja",
+      "lastName": "Momčilović",
+      "gender": "M",
+      "ageBand": "40-54",
+      "beginner": false
+    }
   },
   {
     "id": 3604,
@@ -65,6 +86,13 @@
     "points": 0,
     "category": "short",
     "inItsSeason": false,
-    "inItsStanding": false
+    "inItsStanding": false,
+    "runner": {
+      "firstName": "Ksenija",
+      "lastName": "Vasiljević",
+      "gender": "F",
+      "ageBand": "55+",
+      "beginner": false
+    }
   }
 ]

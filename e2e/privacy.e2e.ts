@@ -17,7 +17,10 @@
  *       the address itself and led to a hidden profile, live on QA);</li>
  *   <li>25.09.2026: „Član sa isteklom članarinom otvara SVOJ profil." and „Rezultati isteklog člana: iz ranijih sezona se
  *       serviraju, iz tekuće ne, i to ostaje kako jeste."; and 13.09.2026, a member whose fee has lapsed is not on the
- *       list of competitors at all.</li>
+ *       list of competitors at all;</li>
+ *   <li>03.10.2026, „Ime ide uz stari rezultat člana kome je istekla članarina.", and 10.10.2026, the name goes with every
+ *       served result of a member with a number: where his run is served, the row of the event is headed by his name, as
+ *       words, and never by his number.</li>
  * </ul>
  *
  * <p><b>What this does not reach, written as a boundary:</b>
@@ -29,13 +32,7 @@
  *       season to be served from;</li>
  *   <li>the portrait and the words of a hidden member, which the backend and the vitest suite hold
  *       (`PDL` 26.09.2026, „Skriven profil ne daje portret neprijavljenom.");</li>
- *   <li>a frozen season, which no day of the suite has;</li>
- *   <li>the words a served run of a lapsed member is headed by on the page of an event: the server serves his name
- *       (`runner`) and the page draws his number, against PDL 03.10.2026 and 10.10.2026 (measured on 30.09.2026, the one
- *       day such a run is served, and reported as a fault of the portal rather than written into this case). THIS IS
- *       DELIBERATELY LOOSER THAN THE DECISION, „Ime ide uz stari rezultat člana kome je istekla članarina.", until the
- *       portal is fixed; it is not a decision that the row may carry the number, and the case is tightened to the name as
- *       words once the fix lands.</li>
+ *   <li>a frozen season, which no day of the suite has.</li>
  * </ul>
  */
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -251,13 +248,26 @@ test('P4: a hidden member is words and never a link to whoever is neither an act
     const servedRuns = await hisServedRuns(lapsed)
 
     expect(servedRuns.length === 0, `GET /api/results serves ${String(servedRuns.length)} run(s) of the lapsed member, and A_LAPSED_RUN_IS_WITHHELD_ON says otherwise of ${day}`).toBe(aLapsedRunIsWithheld)
-    /* THE ROW OF HIS RUN, where it is served, is never a link to the profile nobody may reach. WHAT IT IS HEADED BY is not
-       asserted: PDL 03.10.2026, „Ime ide uz stari rezultat člana kome je istekla članarina", and 10.10.2026, „ime ide uz
-       svaki servirani rezultat člana sa brojem", while the page of the event draws his member number (it looks the name up
-       in `/api/competitors` only, `EventDetail.tsx`, `memberOf`), measured on 30.09.2026 and reported, not fixed here. */
-    const hisRow = theResultsOfTheEvent(member_.page).getByRole('row').filter({ hasText: lapsed.memberNumber }).or(theResultsOfTheEvent(member_.page).getByRole('row').filter({ hasText: lapsed.name.split(' ')[0] ?? lapsed.name }))
+    /* THE ROW OF HIS RUN, where it is served, is headed by his NAME, as words, and never by his number nor by a link to the
+       profile nobody may reach: PDL 03.10.2026, „Ime ide uz stari rezultat člana kome je istekla članarina", and 10.10.2026,
+       the name goes with every served result of a member with a number. The page reads it off the result (`runner`) and
+       asks `/api/competitors` only whether to link it (`EventDetail.tsx`). */
+    const theRows = theResultsOfTheEvent(member_.page).getByRole('row')
 
-    await expect(hisRow, 'the results of the event, of the member whose fee lapsed').toHaveCount(aLapsedRunIsWithheld ? 0 : 1)
+    await expect(theRows.filter({ hasText: lapsed.name }), 'the results of the event, of the member whose fee lapsed, by his name').toHaveCount(aLapsedRunIsWithheld ? 0 : 1)
+    /* Read off the first cell and not off the row: the row runs its figures together with no space between them, so a
+       number could stand in it made of the next cells. */
+    for (const row of await theRows.all()) {
+      const heading = row.getByRole('cell').first()
+
+      if ((await heading.count()) > 0) {
+        expect((await heading.textContent()) ?? '', 'a row of the results of the event is headed by the number of the member whose fee lapsed').not.toContain(lapsed.memberNumber)
+      }
+    }
+
+    if (!aLapsedRunIsWithheld) {
+      await expect(theRows.filter({ hasText: lapsed.name }).getByRole('cell').first(), 'the row of the member whose fee lapsed is headed by something other than his name').toHaveText(lapsed.name)
+    }
     await expect(theResultsOfTheEvent(member_.page).locator(`a[href*="/takmicar/${lapsed.memberNumber}"]`), 'the results of the event link the member whose fee lapsed').toHaveCount(0)
 
     /* THE TABLE OF THE SEASON, where his run stands in one. */
