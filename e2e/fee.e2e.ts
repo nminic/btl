@@ -33,6 +33,7 @@ import { aFeeMember, aMemberWithABalance, hisRecord, theRowInForceOn, thePriceLi
 import { aVisitorWith, open, type Visit } from './support/opening.ts'
 import { Person } from './support/portal.ts'
 import { theInboxOf } from './support/profile.ts'
+import { anAmount, hisDue, hisDueOrNone, hisMembership, typeInto, theBodyOf, theCodeOf, theCodesAmount, theOrderOf, theOwing, thePaymentPanel, thePayments, theSlipSays } from './support/feeScreens.ts'
 import { theAccountMenu } from './support/signingIn.ts'
 import { theCodeIn, theFieldsOf } from './support/qr.ts'
 import { literally, theCellUnder, theRowWith } from './support/reading.ts'
@@ -57,61 +58,6 @@ test.beforeEach(async () => {
 })
 
 const theSuperadminOf = (on: State) => Person.fromTheSessionIn(on.backend, on.roles.superadmin ?? '')
-
-/** A sentence of the dictionary with its `{season}` and the like left to be any year, as a pattern. */
-const anyYear = (key: string) => new RegExp(`^${literally(words(key, { season: '\u0000' })).replace('\u0000', '\\d{4}')}$`)
-
-/** Opens „Moja članarina" in a visit and waits for its heading. */
-async function hisMembership(visit: Visit) {
-  await open(visit, `${state.portal}/sr/moja-clanarina`)
-  await shown(visit.page.getByRole('heading', { level: 1, name: words('membership.title'), exact: true }))
-}
-
-/** The panel that takes a payment, named by its heading: the first payment of somebody with no number, or a renewal. */
-const thePaymentPanel = (page: Page, neverPaid: boolean) =>
-  page.getByRole('region', { name: anyYear(neverPaid ? 'membership.firstPayment' : 'membership.renewal') })
-
-/** What the written half of a slip says, label by label, as the eye reads it (`dt` and the `dd` after it). */
-async function theSlipSays(panel: Locator): Promise<Record<string, string>> {
-  return panel.locator('dl').first().evaluate((list) => {
-    const said: Record<string, string> = {}
-    let label = ''
-
-    for (const one of [...list.children]) {
-      const text = (one.textContent ?? '').replace(/\s+/g, ' ').trim()
-
-      if (one.tagName === 'DT') {
-        label = text
-      } else if (one.tagName === 'DD' && label !== '') {
-        said[label] = text
-      }
-    }
-
-    return said
-  })
-}
-
-/** An amount as the portal writes it („6.000 RSD", „5.400,50 RSD") as its figure and its money. */
-function anAmount(written: string | undefined): { figure: number; currency: string } {
-  const read = /^(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?) (RSD|EUR)$/.exec(written ?? '')
-
-  if (read === null) {
-    throw new Error(`"${String(written)}" is not an amount as the portal writes one`)
-  }
-
-  return { figure: Number((read[1] ?? '').replace(/\./g, '').replace(',', '.')), currency: read[2] ?? '' }
-}
-
-/** The code's amount field, `RSD6000,00`, as its figure. */
-function theCodesAmount(field: string | undefined): number {
-  const read = /^RSD(\d+),(\d{2})$/.exec(field ?? '')
-
-  if (read === null) {
-    throw new Error(`the code's amount is "${String(field)}", which is not RSD with two decimals`)
-  }
-
-  return Number(`${read[1] ?? ''}.${read[2] ?? ''}`)
-}
 
 /** The value a copy field of PayPal shows under its label. */
 async function theCopyFieldUnder(panel: Locator, label: string): Promise<string> {
@@ -141,7 +87,7 @@ test.describe('C1: what a member who owes the season is asked to send, and the c
       opened.map(([, visit]) => visit),
       async () => {
         for (const [member, visit] of opened) {
-          await hisMembership(visit)
+          await hisMembership(visit, state)
 
           const neverPaid = member.memberNumber === null
           const panel = thePaymentPanel(visit.page, neverPaid)
@@ -153,7 +99,7 @@ test.describe('C1: what a member who owes the season is asked to send, and the c
                and no slip, no code and no PayPal. */
             await expect(panel.getByText(words('membership.renewalShut'), { exact: true })).toBeVisible()
             await expect(panel.getByRole('heading', { name: words('membership.payNow'), exact: true })).toHaveCount(0)
-            await expect(panel.getByRole('img', { name: words('membership.ipsQrLabel'), exact: true })).toHaveCount(0)
+            await expect(theCodeOf(panel)).toHaveCount(0)
             await expect(panel.getByRole('heading', { name: words('membership.paypal'), exact: true })).toHaveCount(0)
             quiet(visit, `${member.name} read „Moja članarina"`)
             continue
@@ -185,7 +131,7 @@ test.describe('C1: what a member who owes the season is asked to send, and the c
         expect(Object.keys(hisSlip), 'the slip of somebody with no number has a row „Poziv na broj"').not.toContain(words('membership.reference'))
         await expect(hisPanel.getByRole('heading', { name: words('membership.paypal'), exact: true }), 'a member of Serbia is drawn PayPal').toHaveCount(0)
 
-        const hisCode = theFieldsOf(await theCodeIn(hisPanel.getByRole('img', { name: words('membership.ipsQrLabel'), exact: true })))
+        const hisCode = theFieldsOf(await theCodeIn(theCodeOf(hisPanel)))
 
         expect(hisCode.I === undefined ? undefined : theCodesAmount(hisCode.I), 'the code asks another amount than the slip').toBe(inForce.rsd)
         expect(hisCode.P, 'the code names another payer').toBe(ofSerbia.name)
@@ -210,7 +156,7 @@ test.describe('C1: what a member who owes the season is asked to send, and the c
           Number((await theCopyFieldUnder(abroadPanel, words('membership.paypalAmountLabel'))).replace(/\./g, '').replace(',', '.')),
           'PayPal asks a member from abroad another amount than the period in force and the processing fee',
         ).toBe(inForce.eur + (processing?.eur ?? Number.NaN))
-        await expect(abroadPanel.getByRole('img', { name: words('membership.ipsQrLabel'), exact: true }), 'a member from abroad is drawn the code of a Serbian slip').toHaveCount(0)
+        await expect(theCodeOf(abroadPanel), 'a member from abroad is drawn the code of a Serbian slip').toHaveCount(0)
         await expect(abroadPanel.getByRole('heading', { name: words('membership.payNow'), exact: true }), 'a member from abroad is drawn the slip').toHaveCount(0)
         await expect(abroadPanel.getByText(words('membership.paypalNoteLabel'), { exact: true }), 'PayPal of somebody with no number asks for a reference').toHaveCount(0)
 
@@ -247,7 +193,7 @@ test.describe('C1: what a member who owes the season is asked to send, and the c
           { figure: toTransfer, currency: 'RSD' },
         ])
 
-        const balanceCode = theFieldsOf(await theCodeIn(balancePanel.getByRole('img', { name: words('membership.ipsQrLabel'), exact: true })))
+        const balanceCode = theFieldsOf(await theCodeIn(theCodeOf(balancePanel)))
 
         expect(balanceCode.RO, 'the code carries another reference than the slip').toBe(reference)
         expect(balanceCode.I === undefined ? undefined : theCodesAmount(balanceCode.I), 'the code asks another amount than the slip').toBe(toTransfer)
@@ -267,7 +213,7 @@ test.describe('C1: what a member who owes the season is asked to send, and the c
     const visit = await aVisitorWith(browser, state, member.session)
 
     await withVisits([visit], async () => {
-      await hisMembership(visit)
+      await hisMembership(visit, state)
 
       const byAge = visit.page.getByRole('radio', { name: words('membership.ageBand'), exact: true })
       const beginners = visit.page.getByRole('radio', { name: words('membership.firstSeasonBand'), exact: true })
@@ -310,62 +256,12 @@ test.describe('C1: what a member who owes the season is asked to send, and the c
       expect(Reflect.get(sent, 'firstSeason'), 'pressing the age band sent another wish than the age band').toBe(false)
 
       /* AND THE SCREEN DRAWS IT AGAIN after a load, off the server and not off what the visit remembers. */
-      await hisMembership(visit)
+      await hisMembership(visit, state)
       await expect(byAge, 'after a load the screen does not draw the category he chose').toBeChecked()
       quiet(visit, 'a member chose his category')
     })
   })
 })
-
-/** The administration's list of payments (`verifikacija/uplate`), opened in a visit. */
-async function thePayments(visit: Visit) {
-  await open(visit, `${state.portal}/sr/administracija/verifikacija/uplate`)
-  await shown(visit.page.getByRole('heading', { level: 2, name: new RegExp(`^${literally(words('verification.paymentsSeason', { season: '\u0000' })).replace('\u0000', '\\d{4}')}`) }))
-}
-
-/** The table of those who owe, on the list of payments. */
-const theOwing = (page: Page) => page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: words('verification.expected'), exact: true }) })
-
-/** The rows of a table that hold a text, in the order the table draws them. */
-async function theOrderOf(table: Locator, text: string): Promise<string[]> {
-  return (await table.getByRole('row').filter({ hasText: text }).allTextContents()).map((one) => one.replace(/\s+/g, ' ').trim())
-}
-
-type Due = { competitorId: number; expected: number; currency: string }
-
-/** What the server says somebody owes, off the list of payments, or nothing where he is not on it. */
-async function hisDue(admin: Person, member: FeeMember): Promise<Due | undefined> {
-  const read: unknown = (await admin.send('GET', '/api/payments')).json()
-  const accounts: unknown = typeof read === 'object' && read !== null && 'accounts' in read ? read.accounts : []
-  const found: unknown = (Array.isArray(accounts) ? accounts : []).find(
-    (one: unknown) => typeof one === 'object' && one !== null && 'firstName' in one && one.firstName === member.firstName,
-  )
-
-  return typeof found === 'object' && found !== null && 'competitorId' in found && 'expected' in found && 'currency' in found
-    ? { competitorId: Number(found.competitorId), expected: Number(found.expected), currency: String(found.currency) }
-    : undefined
-}
-
-async function hisDueOrNone(admin: Person, member: FeeMember): Promise<Due> {
-  const due = await hisDue(admin, member)
-
-  if (due === undefined) {
-    throw notMeasured(`${member.name} is not on the list of payments`)
-  }
-
-  return due
-}
-
-/** The body of the request a press sent, as an object, or `NOT MEASURED`. */
-function theBodyOf(request: { postDataJSON: () => unknown; postData: () => string | null }, what: string): Record<string, unknown> {
-  const sent: unknown = request.postDataJSON()
-
-  if (typeof sent !== 'object' || sent === null || Array.isArray(sent)) {
-    throw notMeasured(`the body of ${what} could not be read as an object: ${String(request.postData()).slice(0, 200)}`)
-  }
-
-  return { ...sent }
-}
 
 /** Whether a member's account menu offers his public profile, which is offered only to a member who has paid (`accountMenuFor`). */
 async function theMenuOffersHisProfile(page: Page): Promise<boolean> {
@@ -382,7 +278,7 @@ async function theMenuOffersHisProfile(page: Page): Promise<boolean> {
 async function hisRowAmongTheMembers(visit: Visit, search: string, member: FeeMember): Promise<Locator> {
   await open(visit, `${state.portal}/sr/administracija/clanovi`)
   await visit.page.getByLabel(words('admin.memberFilter'), { exact: true }).selectOption('all')
-  await visit.page.getByLabel(words('competitors.search'), { exact: true }).fill(search)
+  await typeInto(visit.page.getByLabel(words('competitors.search'), { exact: true }), search)
 
   const table = visit.page.getByRole('table', { name: words('admin.members'), exact: true })
   const row = theRowWith(table, member.name)
@@ -411,11 +307,11 @@ test.describe('C2: the administration books a payment and the member is a member
     const his = await aVisitorWith(browser, state, member.session)
 
     await withVisits([desk, his], async () => {
-      await hisMembership(his)
+      await hisMembership(his, state)
       expect(await theMenuOffersHisProfile(his.page), 'a member who has never paid is offered his public profile').toBe(false)
 
-      await thePayments(desk)
-      await desk.page.getByLabel(words('verification.paymentsSearch'), { exact: true }).fill(mark)
+      await thePayments(desk, state)
+      await typeInto(desk.page.getByLabel(words('verification.paymentsSearch'), { exact: true }), mark)
 
       const table = theOwing(desk.page)
       const row = theRowWith(table, member.name)
@@ -423,7 +319,7 @@ test.describe('C2: the administration books a payment and the member is a member
       await expect(row).toHaveCount(1)
       expect((await theOrderOf(table, mark)).findIndex((one) => one.startsWith(member.name)), 'his row is the first of the list, so a press that books the first row books him too').toBeGreaterThan(0)
 
-      await row.getByLabel(words('verification.paidIn', { currency: due.currency }), { exact: true }).fill(String(due.expected))
+      await typeInto(row.getByLabel(words('verification.paidIn', { currency: due.currency }), { exact: true }), String(due.expected))
 
       const [answered] = await Promise.all([
         desk.page.waitForResponse((one) => new URL(one.url()).pathname === '/api/payments' && one.request().method() === 'POST'),
@@ -445,7 +341,7 @@ test.describe('C2: the administration books a payment and the member is a member
       expect(hisNow.active, 'a member whose payment was booked is not active').toBe(true)
       expect(hisNow.membershipSeason, 'the payment bought another season than the one on sale').toBe(season)
 
-      await hisMembership(his)
+      await hisMembership(his, state)
       await expect(his.page.getByText(words('membership.paidFor', { season }), { exact: true }), '„Moja članarina" does not say the season on sale is paid').toBeVisible()
       expect(await theMenuOffersHisProfile(his.page), 'a member who has paid is not offered his public profile').toBe(true)
 
@@ -479,7 +375,7 @@ test.describe('C2: the administration books a payment and the member is a member
       const sheet = desk.page.getByRole('dialog', { name: words('admin.recordPayment'), exact: true })
 
       await shown(sheet)
-      await sheet.getByLabel(words('verification.paidIn', { currency: due.currency }), { exact: true }).fill(String(due.expected))
+      await typeInto(sheet.getByLabel(words('verification.paidIn', { currency: due.currency }), { exact: true }), String(due.expected))
 
       const [answered] = await Promise.all([
         desk.page.waitForResponse((one) => /^\/api\/members\/\d+\/payment$/.test(new URL(one.url()).pathname) && one.request().method() === 'POST'),
@@ -553,7 +449,7 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
     const desk = await aVisitorWith(browser, state, state.roles.superadmin)
 
     await withVisits([desk], async () => {
-      await thePayments(desk)
+      await thePayments(desk, state)
 
       const [answered] = await Promise.all([
         desk.page.waitForResponse((one) => new URL(one.url()).pathname === '/api/statements' && one.request().method() === 'POST', { timeout: 60_000 }),
@@ -695,7 +591,7 @@ test.describe('C6: a season granted from the administration, freed of the fee an
       expect(await timesIn(member.person, granted), 'the member is not told, once, that he is freed of the fee').toBe((toldBefore[0] ?? 0) + 1)
       expect((await member.person.send('GET', '/api/me/membership')).status, 'a member freed of the season is still sent what he owes for it').toBe(404)
 
-      await hisMembership(his)
+      await hisMembership(his, state)
       await expect(his.page.getByText(words('membership.feeExempt', { season }), { exact: true }), '„Moja članarina" does not say he is freed of the season on sale').toBeVisible()
       await expect(his.page.getByRole('heading', { name: words('membership.payNow'), exact: true }), 'a member freed of the fee is drawn a slip').toHaveCount(0)
       await expect(his.page.getByRole('heading', { name: words('membership.paypal'), exact: true }), 'a member freed of the fee is drawn PayPal').toHaveCount(0)
@@ -733,8 +629,8 @@ test.describe('C6: a season granted from the administration, freed of the fee an
     const desk = await aVisitorWith(browser, state, state.roles.superadmin)
 
     await withVisits([desk], async () => {
-      await thePayments(desk)
-      await desk.page.getByLabel(words('verification.paymentsSearch'), { exact: true }).fill(mark)
+      await thePayments(desk, state)
+      await typeInto(desk.page.getByLabel(words('verification.paymentsSearch'), { exact: true }), mark)
 
       const table = theOwing(desk.page)
       const row = theRowWith(table, member.name)
