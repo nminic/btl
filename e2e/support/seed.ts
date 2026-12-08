@@ -98,9 +98,10 @@ const bornThirtyYearsBefore = (day: string) => `${Number(day.slice(0, 4)) - 30}$
  * What a case may change about a registration: the town he lives in (`placeId`, a key of `/api/places`), which
  * decides his country and so the money he pays in and the way he pays (PDL „Način plaćanja zavisi od države
  * člana, do daljnjeg."), and the code of the member who brought him (`referredBy`). Left out, a registration is
- * the seed's own: the first town of the codebook and nobody who brought him.
+ * the seed's own: the first town of the codebook and nobody who brought him. The `gender` is a man's unless a case
+ * names a woman: a racing pair is a man and a woman (`PairWriteApi`, `thePairWouldNotBeMixed`), and P4 makes one.
  */
-export type Registering = { placeId?: number; referredBy?: string }
+export type Registering = { placeId?: number; referredBy?: string; gender?: 'M' | 'F' }
 
 /**
  * A REGISTRATION AS THE FORM SENDS IT, straight to the backend. Answers what the route answered, so a case
@@ -113,7 +114,7 @@ export async function register(person: Person, where: Where, email: string, firs
     lastName: 'Etoetović',
     fatherName: 'Seed',
     birthDate: bornThirtyYearsBefore(where.day),
-    gender: 'M',
+    gender: registering.gender ?? 'M',
     beginner: true,
     email,
     password: PASSWORD,

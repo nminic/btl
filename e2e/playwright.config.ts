@@ -43,13 +43,15 @@ export default defineConfig({
     { name: 'the-league', testMatch: ['results.e2e.ts', 'events.e2e.ts'], dependencies: ['the-stack'] },
     { name: 'the-profile', testMatch: ['profile.e2e.ts', 'members.e2e.ts'], dependencies: ['the-stack'] },
     { name: 'the-fee', testMatch: 'fee.e2e.ts', dependencies: ['the-stack'] },
+    /* T1, T2, M1 and P4: the teams, the inbox and the privacy of a profile, each case with members of its own. */
+    { name: 'the-teams', testMatch: ['teams.e2e.ts', 'inbox.e2e.ts', 'privacy.e2e.ts'], dependencies: ['the-stack'] },
     /* C5 changes the price in force, which every project above reads or pays, so it runs after all of them
        (`pricing.e2e.ts`). */
-    { name: 'the-price', testMatch: 'pricing.e2e.ts', dependencies: ['the-stack', 'the-public', 'the-account', 'the-league', 'the-profile', 'the-fee'] },
+    { name: 'the-price', testMatch: 'pricing.e2e.ts', dependencies: ['the-stack', 'the-public', 'the-account', 'the-league', 'the-profile', 'the-fee', 'the-teams'] },
     {
       name: 'the-stack-gone',
       testMatch: 'stackGone.e2e.ts',
-      dependencies: ['the-stack', 'the-public', 'the-account', 'the-league', 'the-profile', 'the-fee', 'the-price'],
+      dependencies: ['the-stack', 'the-public', 'the-account', 'the-league', 'the-profile', 'the-fee', 'the-teams', 'the-price'],
     },
   ],
 })

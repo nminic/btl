@@ -42,3 +42,25 @@ export function noticeWords(bundle: string, key: string): string {
 
   return value
 }
+
+/**
+ * A sentence the dictionary holds as plural forms (`{ one, few, other }`), chosen for `count` the way the portal's own
+ * `i18n/translate.ts` chooses it, by `Intl.PluralRules` of Serbian, and filled with the count. A key with no form for
+ * the count stops the case with its name.
+ */
+export function counted(key: string, count: number): string {
+  let at: unknown = read
+
+  for (const part of key.split('.')) {
+    at = typeof at === 'object' && at !== null ? Object.entries(at).find(([name]) => name === part)?.[1] : undefined
+  }
+
+  const forms: Record<string, unknown> = typeof at === 'object' && at !== null ? Object.fromEntries(Object.entries(at)) : {}
+  const form = forms[new Intl.PluralRules('sr-Latn').select(count)] ?? forms.other
+
+  if (typeof form !== 'string') {
+    throw notMeasured(`the dictionary has no plural sentence at ${key} for ${count}`)
+  }
+
+  return form.replace(/\{count\}/g, String(count))
+}

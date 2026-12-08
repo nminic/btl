@@ -27,7 +27,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { Person } from './portal.ts'
-import { aConfirmedMember, theDueOf } from './seed.ts'
+import { aConfirmedMember, theDueOf, type Registering } from './seed.ts'
 import { E2E, notMeasured, thisRun, type State } from './stack.ts'
 
 /** Whether a member may report a run of the running year himself on each day of the suite (`seasonsOpenForAReport`). */
@@ -82,6 +82,33 @@ export const THE_SLIP_IS_DRAWN_ON: Record<string, boolean> = {
   '2027-03-15': true,
 }
 
+/**
+ * Whether a racing pair made on the day stands in the line of a profile, „Trkački par: [ime]", on each day of the suite.
+ * The line names only the pair of the season shown as the running one (PDL P11, 18.10.2026, „Samo tekući";
+ * `ProfileHead.tsx`, `seasonShown`, which is 2027 until 2027 is over), and a pair is made for the season its answer
+ * takes effect in (`PairWriteApi`, `SeasonClock.transfersTakeEffect`): 2027 on 30.09.2026, and the season after the day
+ * on 15.03.2027 and on 22.11.2027. Held to the server by P4 (`privacy.e2e.ts`), which reads the season the route made
+ * the pair for, and to the days of the suite by `league.test.ts`.
+ */
+export const THE_PAIR_LINE_STANDS_ON: Record<string, boolean> = {
+  '2026-09-30': true,
+  '2027-11-22': false,
+  '2027-03-15': false,
+}
+
+/**
+ * Whether a run of the day's year, of a member whose fee has lapsed since, is withheld from `GET /api/results` on each
+ * day of the suite. PDL, „Rezultati isteklog člana: iz ranijih sezona se serviraju, iz tekuće ne, i to ostaje kako jeste."
+ * (25.09.2026), and the server never withholds a run before the league's first season for that reason
+ * (`ResultApi.aRunIsServed`, `SeasonClock.FIRST_SEASON`): on 30.09.2026 the year of the run is 2026, before the first
+ * season, and it is served. Held to the server by P4, and to the days of the suite by `league.test.ts`.
+ */
+export const A_LAPSED_RUN_IS_WITHHELD_ON: Record<string, boolean> = {
+  '2026-09-30': false,
+  '2027-11-22': true,
+  '2027-03-15': true,
+}
+
 /** A day `days` after (or before, when negative) a day, as `YYYY-MM-DD`, counted from the day of the suite and never from `now()`. */
 export function dayFrom(day: string, days: number): string {
   const at = new Date(`${day}T12:00:00Z`)
@@ -127,10 +154,10 @@ export type Member = { name: string; memberNumber: string; session: string; pers
  * superadmin books his payment), and named with a mark nobody else is given. His session is kept in a file of
  * this run, which is what a browser of a case opens his screens with.
  */
-export async function aPaidMember(state: State, who: string): Promise<Member> {
+export async function aPaidMember(state: State, who: string, registering: Registering = {}): Promise<Member> {
   const tag = `${who}${aMark()}`
   const where = { day: state.day, backend: state.backend, mailbox: state.mailbox }
-  const { person } = await aConfirmedMember(where, tag)
+  const { person } = await aConfirmedMember(where, tag, undefined, registering)
   const firstName = `E2e${tag}`
   const admin = theSuperadmin(state)
   const due = await theDueOf(admin, firstName)
