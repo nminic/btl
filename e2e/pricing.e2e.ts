@@ -46,6 +46,7 @@ import {
   thePayments,
   theSlipSays,
   typeInto,
+  whatItSaid,
 } from './support/feeScreens.ts'
 import { aVisitorWith, open } from './support/opening.ts'
 import { Person } from './support/portal.ts'
@@ -111,7 +112,7 @@ test('C5: the superadmin changes the price of the period in force, and the slip 
         press(desk.page.getByRole('button', { name: words('form.submit'), exact: true })),
       ])
 
-      expect(answered.status(), `what PUT /api/pricing answered: ${await answered.text()}`).toBeLessThan(300)
+      expect(answered.status(), `what PUT /api/pricing answered: ${await whatItSaid(answered)}`).toBeLessThan(300)
       expect(new URL(answered.url()).origin, 'the price did not go through nginx').toBe(new URL(state.portal).origin)
       expect(new URL(answered.url()).pathname, 'the screen wrote another row than the one opened').toBe(`/api/pricing/${inForce.key}`)
       /* THE TABLE OF THE PRICE LIST DRAWS THE NEW PRICES, each under its own money, once the editor is left. */

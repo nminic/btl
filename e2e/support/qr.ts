@@ -8,12 +8,15 @@
  * The text it gives back is then split into the fields of the NBS IPS payload by their tags, the way a bank's reader
  * splits it, so a case asks for the account, the amount, the payer and the reference by name.
  */
-import type { Locator } from '@playwright/test'
+import { expect, type Locator } from '@playwright/test'
 import jsQR from 'jsqr'
 import { notMeasured } from './stack.ts'
 
 /** The text of the code drawn inside `drawn` (an `svg`), or `NOT MEASURED` when nothing in it can be read as one. */
 export async function theCodeIn(drawn: Locator): Promise<string> {
+  /* ASKED FIRST, so a slip with no code fails by name in a quarter of a minute (btl/CLAUDE.md, odeljak 25). */
+  await expect(drawn, 'no payment code is drawn').toBeVisible({ timeout: 15_000 })
+
   const box = (await drawn.getAttribute('viewBox')) ?? ''
   const figure = (await drawn.locator('path').first().getAttribute('d')) ?? ''
   const span = Number(box.split(' ')[2])

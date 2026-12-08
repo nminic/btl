@@ -45,7 +45,13 @@ export const theCodeOf = (panel: Locator) => panel.getByRole('img', { name: word
 
 /** What the written half of a slip says, label by label, as the eye reads it (`dt` and the `dd` after it). */
 export async function theSlipSays(panel: Locator): Promise<Record<string, string>> {
-  return panel.locator('dl').first().evaluate((list) => {
+  const slip = panel.locator('dl').first()
+
+  /* ASKED FIRST, so a panel that draws no slip (an amount that did not arrive) fails the case by name in a quarter of a
+     minute, and never as a case that ran out of its own time (btl/CLAUDE.md, odeljak 25). */
+  await expect(slip, 'the panel draws no written slip').toBeVisible({ timeout: 15_000 })
+
+  return slip.evaluate((list) => {
     const said: Record<string, string> = {}
     let label = ''
 
@@ -123,6 +129,14 @@ export async function hisDueOrNone(admin: Person, member: FeeMember): Promise<Du
   }
 
   return due
+}
+
+/**
+ * What a route answered, for the message of an assertion, read within five seconds: a body the browser no longer holds is
+ * never what a case waits on until its own time runs out (measured: a `204` whose page moved on).
+ */
+export async function whatItSaid(response: { text: () => Promise<string> }): Promise<string> {
+  return Promise.race([response.text().catch(() => '(no body)'), new Promise<string>((resolve) => setTimeout(() => resolve('(no body read in 5 s)'), 5_000))])
 }
 
 /** The body of the request a press sent, as an object, or `NOT MEASURED`. */

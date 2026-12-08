@@ -52,7 +52,7 @@ import { aFeeMember, aMemberWithABalance, hisRecord, theRowInForceOn, thePriceLi
 import { aVisitorWith, open, type Visit } from './support/opening.ts'
 import { Person } from './support/portal.ts'
 import { theInboxOf } from './support/profile.ts'
-import { anAmount, hisDue, hisDueOrNone, hisMembership, typeInto, theBodyOf, theCodeOf, theCodesAmount, theOrderOf, theOwing, thePaymentPanel, thePayments, theSlipSays } from './support/feeScreens.ts'
+import { anAmount, hisDue, hisDueOrNone, hisMembership, typeInto, whatItSaid, theBodyOf, theCodeOf, theCodesAmount, theOrderOf, theOwing, thePaymentPanel, thePayments, theSlipSays } from './support/feeScreens.ts'
 import { theAccountMenu } from './support/signingIn.ts'
 import { theCodeIn, theFieldsOf } from './support/qr.ts'
 import { literally, theCellUnder, theRowWith } from './support/reading.ts'
@@ -253,7 +253,7 @@ test.describe('C1: what a member who owes the season is asked to send, and the c
         press(byAge),
       ])
 
-      expect(answered.status(), `what PUT /api/me/category answered: ${await answered.text()}`).toBeLessThan(300)
+      expect(answered.status(), `what PUT /api/me/category answered: ${await whatItSaid(answered)}`).toBeLessThan(300)
       expect(new URL(answered.url()).origin, 'the choice did not go through nginx').toBe(new URL(state.portal).origin)
 
       /* EVERY KEY THE SCREEN SENT IS ONE THE ROUTE KEPT (ADL, „spoj ključa sa ekrana i ključa koji ruta čita drži test, ne
@@ -346,7 +346,7 @@ test.describe('C2: the administration books a payment and the member is a member
       ])
       const sent = theBodyOf(answered.request(), 'POST /api/payments')
 
-      expect(answered.status(), `what POST /api/payments answered: ${await answered.text()}`).toBe(201)
+      expect(answered.status(), `what POST /api/payments answered: ${await whatItSaid(answered)}`).toBe(201)
       expect(new URL(answered.url()).origin, 'the booking did not go through nginx').toBe(new URL(state.portal).origin)
       expect(sent.competitorId, 'the row booked somebody else than the member it was pressed on').toBe(due.competitorId)
       expect(sent.received, 'the row sent another amount than was typed').toBe(due.expected)
@@ -401,7 +401,7 @@ test.describe('C2: the administration books a payment and the member is a member
         press(sheet.getByRole('button', { name: words('admin.recordPayment'), exact: true })),
       ])
 
-      expect(answered.status(), `what the payment on the row answered: ${await answered.text()}`).toBeLessThan(300)
+      expect(answered.status(), `what the payment on the row answered: ${await whatItSaid(answered)}`).toBeLessThan(300)
       expect(new URL(answered.url()).pathname, 'the row recorded the payment of another member').toBe(`/api/members/${member.memberNumber ?? ''}/payment`)
       expect(theBodyOf(answered.request(), 'the payment on the row').received, 'the row sent another amount than was typed').toBe(due.expected)
       await shown(desk.page.getByText(words('admin.paymentRecorded'), { exact: true }))
@@ -475,7 +475,7 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
         desk.page.getByLabel(words('review.statement.choose'), { exact: true }).setInputFiles({ name: `izvod-${String(number)}.pdf`, mimeType: 'application/pdf', buffer: file }),
       ])
 
-      expect(answered.status(), `what POST /api/statements answered: ${await answered.text()}`).toBe(200)
+      expect(answered.status(), `what POST /api/statements answered: ${await whatItSaid(answered)}`).toBe(200)
       expect(new URL(answered.url()).origin, 'the statement did not go through nginx').toBe(new URL(state.portal).origin)
 
       /* THE SCREEN SAYS WHAT THE SERVER MADE OF IT: one booked by itself, four waiting, none recorded before. */
@@ -525,7 +525,7 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
         press(theRowWith(table, nobody).getByRole('button', { name: words('review.statement.setAside'), exact: true })),
       ])
 
-      expect(setAside.status(), `what „Nije članarina" answered: ${await setAside.text()}`).toBeLessThan(300)
+      expect(setAside.status(), `what „Nije članarina" answered: ${await whatItSaid(setAside)}`).toBeLessThan(300)
       expect(new URL(setAside.url()).pathname, '„Nije članarina" closed another line').toBe(`/api/statements/lines/${String(strangers?.id)}/set-aside`)
       await expect(theRowWith(table, nobody), 'the line set aside is still on the screen').toHaveCount(0)
 
@@ -599,7 +599,7 @@ test.describe('C6: a season granted from the administration, freed of the fee an
 
       const grant = await answersYes(desk.page, words('admin.askGrantExemption', { season }), /^\/api\/members\/\d+\/membership$/, 'POST')
 
-      expect(grant.status(), `what the exemption answered: ${await grant.text()}`).toBeLessThan(300)
+      expect(grant.status(), `what the exemption answered: ${await whatItSaid(grant)}`).toBeLessThan(300)
       expect(new URL(grant.url()).pathname, 'the exemption was granted to another member').toBe(`/api/members/${member.memberNumber}/membership`)
       expect(theBodyOf(grant.request(), 'the exemption').season, 'the exemption was asked for another season than the one ticked').toBe(season)
       await shown(desk.page.getByText(words('admin.exemptionGranted'), { exact: true }))
@@ -620,7 +620,7 @@ test.describe('C6: a season granted from the administration, freed of the fee an
 
       const cancel = await answersYes(desk.page, words('admin.askCancel.feeExempt', { season }), /^\/api\/members\/\d+\/membership$/, 'DELETE')
 
-      expect(cancel.status(), `what the cancellation answered: ${await cancel.text()}`).toBeLessThan(300)
+      expect(cancel.status(), `what the cancellation answered: ${await whatItSaid(cancel)}`).toBeLessThan(300)
       expect(new URL(cancel.url()).pathname, 'the cancellation was of another member').toBe(`/api/members/${member.memberNumber}/membership`)
       expect(theBodyOf(cancel.request(), 'the cancellation'), 'the cancellation named another basis or season').toMatchObject({ basis: 'feeExempt', season })
       await shown(desk.page.getByText(words('admin.membershipCancelled'), { exact: true }))
@@ -661,7 +661,7 @@ test.describe('C6: a season granted from the administration, freed of the fee an
       const granted = await answersYes(desk.page, words('verification.askExemption'), /^\/api\/memberships$/, 'POST')
       const sent = theBodyOf(granted.request(), 'POST /api/memberships')
 
-      expect(granted.status(), `what POST /api/memberships answered: ${await granted.text()}`).toBeLessThan(300)
+      expect(granted.status(), `what POST /api/memberships answered: ${await whatItSaid(granted)}`).toBeLessThan(300)
       expect(sent.competitorId, 'the exemption was granted to another member than the row').toBe(due.competitorId)
 
       const hisNow = await hisRecord(member.person)
