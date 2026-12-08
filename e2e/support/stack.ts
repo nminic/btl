@@ -105,6 +105,13 @@ export function thisRun(): string {
 
 export const stateFile = (day: string) => join(E2E, '.state', `${thisRun()}-${day}.json`)
 
+/**
+ * THE FOLDER OF THE SESSIONS OF THIS RUN'S TEST MEMBERS on one day (`support/league.ts#aPaidMember` writes one file of
+ * cookies into it per member), named by the run and the day so that no other run's is ever the one cleared. Held here
+ * once, for the writer and for the teardown that removes it (PENDING, PR 894, low).
+ */
+export const sessionsFolder = (day: string) => join(E2E, '.state', `${thisRun()}-${day}`)
+
 /** The override that points the two services at the images this run built on this machine, if it built any. */
 export const imagesFile = () => join(E2E, '.state', `${thisRun()}-images.yml`)
 

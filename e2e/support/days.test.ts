@@ -38,8 +38,10 @@ export function theDaysOfTheMatrix(workflow: string): string[] | undefined {
   }
 
   const listed = matrix.day.filter((one): one is string => typeof one === 'string')
-  const removed = new Set((('exclude' in matrix && Array.isArray(matrix.exclude) ? matrix.exclude : []) as unknown[]).map(dayOf))
-  const added = ('include' in matrix && Array.isArray(matrix.include) ? matrix.include : ([] as unknown[])).map(dayOf)
+  const excluded: unknown = 'exclude' in matrix ? matrix.exclude : undefined
+  const included: unknown = 'include' in matrix ? matrix.include : undefined
+  const removed = new Set(Array.isArray(excluded) ? excluded.map(dayOf) : [])
+  const added = Array.isArray(included) ? included.map(dayOf) : []
 
   return [...new Set([...listed.filter((one) => !removed.has(one)), ...added.filter((one): one is string => one !== undefined)])]
 }
