@@ -67,6 +67,21 @@ export const THE_CATEGORY_IS_CHOSEN_ON: Record<string, boolean> = {
   '2027-03-15': false,
 }
 
+/**
+ * Whether „Moja članarina" draws the slip (and PayPal) to somebody who owes the season on sale, on each day of the
+ * suite (`Membership.tsx`, `payable`: the yearly window, or the sale open and he does not hold the season). On
+ * 30.09.2026 nothing is sold yet: PDL „Sezona se otvara 15. oktobra, ne 1. oktobra." (29.09.2026), the first sale
+ * being 15.10.2026 (`FIRST_SALE`), and the panel says when renewal opens. On 15.03.2027 the running season is sold
+ * outside the window (owner, 16.10.2026, „moze da uplati odmah za tekucu godinu"), and on 22.11.2027 the window is
+ * open. Held to the screen by C1 (`fee.e2e.ts`), which asks for the slip where this says it is drawn and for the
+ * sentence of the shut panel where it says it is not, and to the days of the suite by `league.test.ts`.
+ */
+export const THE_SLIP_IS_DRAWN_ON: Record<string, boolean> = {
+  '2026-09-30': false,
+  '2027-11-22': true,
+  '2027-03-15': true,
+}
+
 /** A day `days` after (or before, when negative) a day, as `YYYY-MM-DD`, counted from the day of the suite and never from `now()`. */
 export function dayFrom(day: string, days: number): string {
   const at = new Date(`${day}T12:00:00Z`)
