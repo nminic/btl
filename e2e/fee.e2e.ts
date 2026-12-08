@@ -35,7 +35,8 @@ import { Person } from './support/portal.ts'
 import { theInboxOf } from './support/profile.ts'
 import { theAccountMenu } from './support/signingIn.ts'
 import { theCodeIn, theFieldsOf } from './support/qr.ts'
-import { literally, theRowWith } from './support/reading.ts'
+import { literally, theCellUnder, theRowWith } from './support/reading.ts'
+import { aStatement } from './support/statement.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
 import { press, quiet, shown, withVisits } from './support/visits.ts'
 import { noticeWords, words } from './support/words.ts'
@@ -502,6 +503,127 @@ test.describe('C2: the administration books a payment and the member is a member
       expect(await timesIn(other.person, noticeWords('membership', 'paymentRecorded.subject')), 'the other member was told of a payment').toBe(0)
 
       quiet(desk, 'the superadmin recorded a payment on a member\'s row')
+    })
+  })
+})
+
+/** The ids of the lines of statements that wait, as the route serves them. */
+async function theWaitingLines(admin: Person): Promise<{ id: number; payer: string; state: string }[]> {
+  const read: unknown = (await admin.send('GET', '/api/statements/lines')).json()
+
+  return (Array.isArray(read) ? read : []).flatMap((one: unknown) =>
+    typeof one === 'object' && one !== null && 'id' in one && 'payer' in one && 'state' in one ? [{ id: Number(one.id), payer: String(one.payer), state: String(one.state) }] : [],
+  )
+}
+
+test.describe('C3: a statement of the bank, sent through the screen, read by the server and settled line by line', () => {
+  test('C3: the superadmin sends a statement, the one payment whose reference names a member and the season on sale for what he owes is booked by itself, the rest wait with their reasons, and „Nije članarina" closes one line and no other', async ({ browser }) => {
+    test.setTimeout(300_000)
+
+    const admin = theSuperadminOf(state)
+    const season = await theSeasonOnSale(admin)
+    const mark = aMark()
+    /* FOUR MEMBERS, EACH ONE LINE: the reference of the season on sale and the amount he owes (PDL „Kad poziv na broj
+       imenuje člana i sezonu (`YYYYNNNNNN`) i iznos je tačno očekivani, uplata se evidentira sama."); the same shape for
+       the season after it (anything else „ide na ručnu potvrdu"); a member with no number named by the payer's name
+       („Prijavljen koji još nema članski broj se po imenu ne knjiži sam"); and a member who pays in euro, whose dinars
+       are not booked (`theMemberDoesNotPayInDinars`). */
+    const byReference = await aFeeMember(state, `Izvodpoziv${mark}`, { from: 'RS', paid: 'lapsed' })
+    const anotherSeason = await aFeeMember(state, `Izvodsezona${mark}`, { from: 'RS', paid: 'lapsed' })
+    const byName = await aFeeMember(state, `Izvodime${mark}`, { from: 'RS', paid: 'never' })
+    const inEuro = await aFeeMember(state, `Izvodevri${mark}`, { from: 'abroad', paid: 'lapsed' })
+    const owed = await hisDueOrNone(admin, byReference)
+    const nobody = `Nepoznat${mark} Uplatilac`
+    const dated = `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}`
+    const number = 100 + Math.floor(Math.random() * 9000)
+    const theReferenceOf = (member: FeeMember, of: number) => `${String(of)}${member.memberNumber ?? ''}`
+    /* HIS LINE IS NEVER THE FIRST: the stranger's stands before it. */
+    const file = aStatement(number, dated, [
+      { payer: nobody, amount: 1500, reference: null, order: `${String(number)}0001`, purpose: 'Donacija' },
+      { payer: byReference.name, amount: owed.expected, reference: theReferenceOf(byReference, season), order: `${String(number)}0002`, purpose: `Članarina za ${String(season)}. godinu` },
+      { payer: anotherSeason.name, amount: owed.expected, reference: theReferenceOf(anotherSeason, season + 1), order: `${String(number)}0003`, purpose: 'Članarina' },
+      { payer: byName.name, amount: owed.expected, reference: null, order: `${String(number)}0004`, purpose: 'Članarina' },
+      { payer: inEuro.name, amount: owed.expected, reference: theReferenceOf(inEuro, season), order: `${String(number)}0005`, purpose: 'Članarina' },
+    ])
+
+    if (owed.currency !== 'RSD') {
+      throw notMeasured(`${byReference.name} lives in Serbia and owes in ${owed.currency}`)
+    }
+
+    const desk = await aVisitorWith(browser, state, state.roles.superadmin)
+
+    await withVisits([desk], async () => {
+      await thePayments(desk)
+
+      const [answered] = await Promise.all([
+        desk.page.waitForResponse((one) => new URL(one.url()).pathname === '/api/statements' && one.request().method() === 'POST', { timeout: 60_000 }),
+        desk.page.getByLabel(words('review.statement.choose'), { exact: true }).setInputFiles({ name: `izvod-${String(number)}.pdf`, mimeType: 'application/pdf', buffer: file }),
+      ])
+
+      expect(answered.status(), `what POST /api/statements answered: ${await answered.text()}`).toBe(200)
+      expect(new URL(answered.url()).origin, 'the statement did not go through nginx').toBe(new URL(state.portal).origin)
+
+      /* THE SCREEN SAYS WHAT THE SERVER MADE OF IT: one booked by itself, four waiting, none recorded before. */
+      const taken = new RegExp(
+        `^${literally(words('review.statement.taken', { number, dated: '\u0000', booked: 1, waiting: 4, already: 0 })).replace('\u0000', literally(`${dated}.`))}$`,
+      )
+
+      await shown(desk.page.getByRole('status').filter({ hasText: taken }), 'the screen does not say one payment was booked by itself and four wait')
+      await expect(
+        desk.page.getByRole('listitem').filter({ hasText: new RegExp(`^${literally(words('review.statement.bookedLine', { whose: '\u0000', amount: '\u0001' })).replace('\u0000', `${literally(byReference.name)}.*`).replace('\u0001', '.+')}$`) }),
+        'the screen does not say whose payment was booked by itself',
+      ).toHaveCount(1)
+
+      /* THE ONE BOOKED IS A MEMBER OF THE SEASON ON SALE, AND THE OTHERS ARE NOT. */
+      expect(await hisRecord(byReference.person), 'the payment whose reference names him and the season on sale did not make him a member of it').toMatchObject({ active: true, membershipSeason: season })
+
+      for (const [member, why] of [
+        [anotherSeason, 'the reference names the season after the one on sale'],
+        [byName, 'he has no number and is named only by the payer'],
+        [inEuro, 'he pays in euro and the money came in dinars'],
+      ] as const) {
+        expect((await hisRecord(member.person)).active, `${member.name} was booked although ${why}`).toBe(false)
+      }
+
+      /* EACH OF THE REST WAITS, WITH ITS OWN REASON, in the table of lines that wait. */
+      const table = desk.page.getByRole('table', { name: new RegExp(`^${literally(words('review.statement.waitingTitle'))}`) })
+
+      for (const [payer, why] of [
+        [nobody, 'noReference'],
+        [anotherSeason.name, 'anotherSeason'],
+        [byName.name, 'noReference'],
+        [inEuro.name, 'notInDinars'],
+      ] as const) {
+        expect(await theCellUnder(table, theRowWith(table, payer), words('review.statement.columns.why')), `the line of ${payer} waits for another reason`).toBe(words(`review.statement.why.${why}`))
+      }
+
+      await expect(theRowWith(table, byReference.name), 'the line booked by itself still waits').toHaveCount(0)
+
+      /* „NIJE ČLANARINA" ON THE STRANGER'S LINE: it is closed, and every other line still waits. */
+      const before = (await theWaitingLines(admin)).filter((one) => [nobody, anotherSeason.name, byName.name, inEuro.name].includes(one.payer))
+      const strangers = before.find((one) => one.payer === nobody)
+
+      expect(before, 'the route does not serve the four lines that wait').toHaveLength(4)
+
+      const [setAside] = await Promise.all([
+        desk.page.waitForResponse((one) => /^\/api\/statements\/lines\/\d+\/set-aside$/.test(new URL(one.url()).pathname) && one.request().method() === 'POST'),
+        press(theRowWith(table, nobody).getByRole('button', { name: words('review.statement.setAside'), exact: true })),
+      ])
+
+      expect(setAside.status(), `what „Nije članarina" answered: ${await setAside.text()}`).toBeLessThan(300)
+      expect(new URL(setAside.url()).pathname, '„Nije članarina" closed another line').toBe(`/api/statements/lines/${String(strangers?.id)}/set-aside`)
+      await expect(theRowWith(table, nobody), 'the line set aside is still on the screen').toHaveCount(0)
+
+      const after = await theWaitingLines(admin)
+
+      expect(after.map((one) => one.id), 'the line set aside is still served as waiting').not.toContain(strangers?.id)
+
+      for (const one of before.filter((line) => line.payer !== nobody)) {
+        expect(after.map((line) => line.id), `the line of ${one.payer} no longer waits after another was set aside`).toContain(one.id)
+        await expect(theRowWith(table, one.payer), `the line of ${one.payer} left the screen when another was set aside`).toHaveCount(1)
+      }
+
+      quiet(desk, 'the superadmin sent a statement and set a line aside')
     })
   })
 })
