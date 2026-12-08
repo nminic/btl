@@ -44,6 +44,36 @@ export function noticeWords(bundle: string, key: string): string {
 }
 
 /**
+ * THE ONE LINE OF A NOTICE OF SEVERAL LINES that carries a value, as the backend's dictionary of notices writes it, the
+ * value filled in: `resultEnteredInAFrozenSeason.body` and `{1}` give the line that names the frozen season. A key
+ * with no line that holds the value, or with more than one, stops the case with its name.
+ */
+export function noticeLineWith(bundle: string, key: string, value: string, filled: string): string {
+  const file = join(E2E, '..', 'backend', 'src', 'main', 'resources', 'notices', `${bundle}.properties`)
+  const lines = readFileSync(file, 'utf-8').split(/\r?\n/)
+  const first = lines.findIndex((one) => one.startsWith(`${key}=`))
+  const block: string[] = []
+
+  for (let at = first; first >= 0 && at < lines.length; at += 1) {
+    const line = lines[at] ?? ''
+
+    block.push((at === first ? line.slice(key.length + 1) : line).replace(/(\\n)?\\$/, ''))
+
+    if (!line.endsWith('\\')) {
+      break
+    }
+  }
+
+  const holding = block.filter((one) => one.includes(value))
+
+  if (holding.length !== 1 || holding[0] === undefined) {
+    throw notMeasured(`notices/${bundle}.properties has ${holding.length} lines with ${value} at ${key}`)
+  }
+
+  return holding[0].replaceAll(value, filled)
+}
+
+/**
  * A sentence the dictionary holds as plural forms (`{ one, few, other }`), chosen for `count` the way the portal's own
  * `i18n/translate.ts` chooses it, by `Intl.PluralRules` of Serbian, and filled with the count. A key with no form for
  * the count stops the case with its name.

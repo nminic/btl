@@ -1,0 +1,7 @@
+# ONE STAGE OF THE JOURNEY (journey.e2e.ts, support/journey.ts): the moment the backend of the journey's stack is
+# restarted at, over the same database. compareWithQa.test.ts holds that this file names the moment it is called after
+# and nothing but that one setting, and that the stages only move forward.
+services:
+  backend:
+    environment:
+      BTL_CLOCK_PINNED: "2027-11-20T12:00:00+01:00"

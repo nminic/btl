@@ -47,6 +47,9 @@ export default defineConfig({
     { name: 'the-teams', testMatch: ['teams.e2e.ts', 'inbox.e2e.ts', 'privacy.e2e.ts'], dependencies: ['the-stack'] },
     /* A2 and N2: the moderators and their rights, and the referral, whose reward is a row of the price list C5 changes. */
     { name: 'the-moderators', testMatch: ['moderators.e2e.ts', 'referral.e2e.ts'], dependencies: ['the-stack'] },
+    /* P7, C4, R8 and T6: the journey, on a stack of its own whose server is restarted at later moments over one database
+       (`support/journey.ts`). It reads nothing of the run's stack, so it depends on no project. */
+    { name: 'the-journey', testMatch: 'journey.e2e.ts' },
     /* C5 changes the price in force, which every project above reads or pays, so it runs after all of them
        (`pricing.e2e.ts`). */
     {
