@@ -1,0 +1,421 @@
+/**
+ * T1 AND T2: A TEAM PROPOSED THROUGH THE QUEUE OF TEAMS TO ITS PUBLIC PAGE, AND JOINING IT BY BOTH DOORS (predlog e2e,
+ * phase 2, „timovi, poruke i privatnost").
+ *
+ * <p><b>The day decides what can be measured, and the server is the source of truth for it.</b> PDL: „Prelazni rok traje
+ * od 15. oktobra do 31. decembra i drži sve što menja sastav tima: ulazak u tim, izlazak, osnivanje i brisanje tima."
+ * (29.09.2026), „Sve što se otvaralo 11.11. pomera se na 21.11." (10.11.2026, the window of the teams from 21 November),
+ * and for 2026 „prelazni rok za timove ostaje otvoren od 15.10.2026". So the window is shut on 30.09.2026 and on
+ * 15.03.2027 and open on 22.11.2027, which is `THE_WINDOW_IS_OPEN_ON`, held to the server by `public.e2e.ts`. On a shut
+ * day T1 measures the shut half (no „Prijavi tim", the sentence in its place, and the route refusing), and T2 does not
+ * exist: no team can be made, by anybody (PDL 26.09.2026, „Prozor za osnivanje tima vezuje oba pozivaoca").
+ *
+ * <p><b>The decisions these cases hold</b>, by the words they are found with in PDL:
+ * <ul>
+ *   <li>„Naziv tima je slobodan tekst, ne sme biti zauzet, a svaki novi tim se odobrava pre nego što postane vidljiv.";</li>
+ *   <li>„Osnivač odmah ulazi u svoj tim i dok je u njemu ne može da osnuje nov, a obračun bodova tima počinje tek 1.
+ *       januara naredne sezone." (05.09.2026), and so the founder is counted in the season after the day and not in the
+ *       running one;</li>
+ *   <li>03.08.2026, the approval: „članu odmah treba da stigne obaveštenje u portal inboks da je njihov tim prihvaćen";</li>
+ *   <li>„Učlanjenje ide u oba smera kroz portal: takmičar šalje administratoru tima zahtev na odobrenje, ili administrator
+ *       šalje takmičaru poziv."; „Poziv u tim šalje samo administrator tog tima." (27.09.2026), and with it, derived:
+ *       „Povlačenje poziva takođe sme samo administrator";</li>
+ *   <li>„Odlučuje onaj koga se tiče: prijavu odobrava administrator tima, a poziv prihvata pozvani član." (05.09.2026);</li>
+ *   <li>„Poslužen poziv u tim i u par se odgovara dugmetom, prihvati ili odbij." (27.09.2026).</li>
+ * </ul>
+ *
+ * <p><b>Not asserted, and why:</b> a message to the team about the answer to its own invitation. PDL 06.09.2026 asks for
+ * one („Ishod poziva se vraća timu kao poruka onome ko vodi tim"), and `TeamJoiningWriteApi` names its absence as „A HOLE
+ * RATHER THAN A DECISION" for want of a sentence the owner has given; it is in PENDING (S3, „Granica „timu se vraca ishod
+ * njegovog poziva""). What the team does have is measured instead: the invitation leaves the team's list of the sent ones.
+ */
+import { expect, test, type Page } from '@playwright/test'
+import { holding, hisInbox } from './support/inbox.ts'
+import { aMark, aPaidMember, type Member } from './support/league.ts'
+import { aVisitor, aVisitorWith, open, type Visit } from './support/opening.ts'
+import { aModeratorWith, theModeratorWithoutTheRight } from './support/profile.ts'
+import { literally, theCellUnder, theRowWith } from './support/reading.ts'
+import { THE_WINDOW_IS_OPEN_ON } from './support/seed.ts'
+import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
+import { aCountry, aTeamOf, theTeamNamed } from './support/teams.ts'
+import { press, quiet, shown, withVisits } from './support/visits.ts'
+import { words } from './support/words.ts'
+
+const day = theDay()
+const windowIsOpen = THE_WINDOW_IS_OPEN_ON[day]
+
+if (windowIsOpen === undefined) {
+  throw notMeasured(`${day} is a day of the suite and THE_WINDOW_IS_OPEN_ON does not say whether teams can be made on it`)
+}
+
+/**
+ * THE SEASON A CHANGE OF TEAM TAKES EFFECT IN, on the one day it is asked (22.11.2027): the season after the day's
+ * („Sezona od koje član trči za tim je prva koja nije počela, dakle naredna godina, kog god dana da je upis.", 06.09.2026).
+ * The running season is the day's year.
+ */
+const running = Number(day.slice(0, 4))
+const takesEffect = running + 1
+
+let state: State
+
+test.beforeEach(async () => {
+  state = readState(day)
+  await stackIsUp(state)
+})
+
+function expectMade(what: string, answer: { status: number; text: string }) {
+  if (answer.status < 200 || answer.status > 299) {
+    throw notMeasured(`${what} answered ${answer.status}: ${answer.text.slice(0, 300)}`)
+  }
+}
+
+/** A name of a team nobody else in the run is given, with a capital so it reads as one. */
+const aTeamName = (what: string) => {
+  const mark = aMark()
+
+  return `${what} ${mark.charAt(0).toUpperCase()}${mark.slice(1)}`
+}
+
+/** The link „Prijavi tim" under the table of the teams. */
+const theWayToPropose = (page: Page) => page.getByRole('link', { name: words('teams.registerTeam'), exact: true })
+
+/** The table of the teams on „Timovi", and the table of the members on the page of a team. */
+const theTableOfTeams = (page: Page) => page.getByRole('table', { name: words('teams.title'), exact: true })
+const theMembers = (page: Page) => page.getByRole('table', { name: words('teams.members'), exact: true })
+
+/** The names the table of the members of a team draws, each as its cell says it. */
+async function theNamesIn(page: Page): Promise<string> {
+  const table = theMembers(page)
+
+  return (await table.count()) === 0 ? '' : ((await table.textContent()) ?? '')
+}
+
+/** The application a member made to a team, as the team's administrator is served it. */
+async function hisApplication(administrator: Member, team: number, member: Member): Promise<number | undefined> {
+  const read: unknown = (await administrator.person.send('GET', `/api/teams/${String(team)}/applications`)).json()
+  const found: unknown = (Array.isArray(read) ? read : []).find((one: unknown) => typeof one === 'object' && one !== null && 'memberNumber' in one && one.memberNumber === member.memberNumber)
+
+  return typeof found === 'object' && found !== null && 'id' in found && typeof found.id === 'number' ? found.id : undefined
+}
+
+/** The invitation a team sent a member, as the team's administrator is served it. */
+async function hisInvitation(administrator: Member, team: number, member: Member): Promise<number | undefined> {
+  const read: unknown = (await administrator.person.send('GET', `/api/teams/${String(team)}/invitations`)).json()
+  const found: unknown = (Array.isArray(read) ? read : []).find((one: unknown) => typeof one === 'object' && one !== null && 'memberNumber' in one && one.memberNumber === member.memberNumber)
+
+  return typeof found === 'object' && found !== null && 'id' in found && typeof found.id === 'number' ? found.id : undefined
+}
+
+/** Presses a control and hands back the answer of the route it writes to, by the shape of the path. */
+async function writesTo(page: Page, path: RegExp, method: string, control: ReturnType<Page['getByRole']>) {
+  const [answered] = await Promise.all([
+    page.waitForResponse((one) => path.test(new URL(one.url()).pathname) && one.request().method() === method, { timeout: 60_000 }),
+    press(control),
+  ])
+
+  return answered
+}
+
+if (!windowIsOpen) {
+  test('T1 on a day the window is shut: no „Prijavi tim", the sentence in its place, and the route refuses the proposal', async ({ browser }) => {
+    test.setTimeout(180_000)
+
+    const member = await aPaidMember(state, 'Predlagac')
+    const visit = await aVisitorWith(browser, state, member.session)
+
+    await withVisits([visit], async () => {
+      await open(visit, `${state.portal}/sr/timovi`)
+      await shown(visit.page.getByText(words('teams.proposeShut'), { exact: true }), 'the sentence of the shut window is not where „Prijavi tim" would be')
+      await expect(theWayToPropose(visit.page), '„Prijavi tim" is drawn while the window is shut').toHaveCount(0)
+      quiet(visit, 'a member opening the teams with the window shut')
+    })
+
+    const name = aTeamName('Zatvoren')
+    const proposed = await member.person.send('POST', '/api/teams', { name, city: 'Beograd', country: await aCountry(state), bio: '', link: '' })
+
+    expect(proposed.status, `a team was proposed while the window is shut: ${proposed.text}`).not.toBe(201)
+    expect(proposed.status, `the route refused the proposal with another answer than the one it gives a member it does not take: ${proposed.text}`).toBe(404)
+  })
+}
+
+if (windowIsOpen) {
+  test('T1: a member proposes a team, it is nowhere until a moderator approves it, then it is public with its founder counted from the next season, and he alone is told', async ({ browser }) => {
+    test.setTimeout(300_000)
+
+    const founder = await aPaidMember(state, 'Osnivac')
+    const third = await aPaidMember(state, 'Neupucen')
+    const checker = await aModeratorWith(state, 'queue:teams')
+    const withoutTheRight = theModeratorWithoutTheRight(state)
+    const name = aTeamName('Predlog')
+    const bio = `Opis tima ${aMark()}`
+
+    const his = await aVisitorWith(browser, state, founder.session)
+    const moderator = await aVisitorWith(browser, state, checker.session)
+    const visitor = await aVisitor(browser, state)
+
+    await withVisits([his, moderator, visitor], async () => {
+      /* THE PROPOSAL, THROUGH THE SCREEN: „Prijavi tim" under the table, the form, „Pošalji predlog". */
+      await open(his, `${state.portal}/sr/timovi`)
+      await press(theWayToPropose(his.page))
+      await shown(his.page.getByRole('heading', { name: words('teams.proposeTitle'), exact: true }))
+      await his.page.getByLabel(words('admin.field.teamName'), { exact: true }).fill(name)
+      await his.page.getByLabel(words('admin.field.city'), { exact: true }).fill('Beograd')
+      await press(his.page.getByRole('listbox', { name: words('form.places') }).getByRole('option', { name: /^Beograd/ }).first())
+      await his.page.getByLabel(new RegExp(`^${literally(words('admin.field.teamBio'))}`)).fill(bio)
+
+      const sent = await writesTo(his.page, /^\/api\/teams$/, 'POST', his.page.getByRole('button', { name: words('teams.proposeSubmit'), exact: true }))
+
+      expect(sent.status(), `what POST /api/teams answered: ${await sent.text()}`).toBe(201)
+      expect(new URL(sent.url()).origin, 'the proposal did not go through nginx').toBe(new URL(state.portal).origin)
+
+      const body: unknown = sent.request().postDataJSON()
+
+      expect(typeof body === 'object' && body !== null ? Reflect.get(body, 'name') : undefined, 'the screen proposed another name than the one typed').toBe(name)
+      await shown(his.page.getByRole('heading', { name: words('teams.proposeDoneTitle'), exact: true }), 'the screen did not say the proposal was sent')
+      quiet(his, 'proposing a team')
+
+      /* NOWHERE BEFORE IT IS APPROVED: not in the public list, and nobody is told anything. */
+      expect(await theTeamNamed(state, name), 'the proposed team is public before a moderator approved it').toBeUndefined()
+      expect(holding(await hisInbox(founder.person), name), 'the founder is told about a team nobody approved').toEqual([])
+
+      /* THE READER WITHOUT THE RIGHT is answered as if the item were not there. */
+      const rows: unknown = (await checker.person.send('GET', '/api/verification')).json()
+      const item: unknown = (Array.isArray(rows) ? rows : []).find((one: unknown) => typeof one === 'object' && one !== null && 'queue' in one && one.queue === 'teams' && JSON.stringify(one).includes(name))
+      const itemId = typeof item === 'object' && item !== null && 'id' in item && typeof item.id === 'number' ? item.id : undefined
+
+      if (itemId === undefined) {
+        throw notMeasured(`the moderator over the teams is not served the proposal ${name} in GET /api/verification`)
+      }
+
+      expect(
+        (await withoutTheRight.send('POST', `/api/verification/${String(itemId)}/decision`, { approved: true, reason: '' })).status,
+        'a moderator without queue:teams decided a proposal of a team',
+      ).toBe(404)
+
+      /* THE APPROVAL, THROUGH THE SCREEN OF THE QUEUE OF TEAMS. */
+      await open(moderator, `${state.portal}/sr/administracija/verifikacija/timovi`)
+
+      const card = moderator.page.getByRole('listitem').filter({ hasText: name })
+
+      await expect(card, 'the queue of teams does not hold the proposal once').toHaveCount(1)
+      await expect(card, 'the card of the proposal does not name the member who proposed it').toContainText(founder.name)
+
+      const decided = await writesTo(moderator.page, /^\/api\/verification\/\d+\/decision$/, 'POST', card.getByRole('button', { name: words('review.approve'), exact: true }))
+
+      expect(decided.status(), `what the approval answered: ${await decided.text()}`).toBeLessThan(300)
+      expect(new URL(decided.url()).pathname, 'the screen decided another item than the proposal').toBe(`/api/verification/${String(itemId)}/decision`)
+      quiet(moderator, 'approving a team')
+
+      /* PUBLIC, WITH ITS FOUNDER, COUNTED FROM THE SEASON AFTER THE DAY. */
+      const team = await theTeamNamed(state, name)
+
+      if (team === undefined) {
+        throw new Error(`the approved team ${name} is not in GET /api/teams`)
+      }
+
+      await open(visitor, `${state.portal}/sr/tim/${team.slug}?sezona=${String(takesEffect)}`)
+      await shown(visitor.page.getByRole('heading', { level: 1, name }), 'the page of the approved team is not drawn to a visitor')
+      expect(await theNamesIn(visitor.page), `the founder is not among the members of ${String(takesEffect)}`).toContain(founder.name)
+
+      await open(visitor, `${state.portal}/sr/timovi?sezona=${String(takesEffect)}`)
+
+      const next = theRowWith(theTableOfTeams(visitor.page), name)
+
+      expect(await theCellUnder(theTableOfTeams(visitor.page), next, words('teams.columns.members')), `the team does not count its founder in ${String(takesEffect)}`).toBe('1')
+
+      await open(visitor, `${state.portal}/sr/timovi?sezona=${String(running)}`)
+
+      const now = theRowWith(theTableOfTeams(visitor.page), name)
+
+      expect(await theCellUnder(theTableOfTeams(visitor.page), now, words('teams.columns.members')), `the team counts its founder in the running season ${String(running)}`).toBe('0')
+      quiet(visitor, 'a visitor reading the approved team')
+
+      /* HE ALONE IS TOLD. */
+      const told = holding(await hisInbox(founder.person), name)
+
+      expect(told.length, 'the founder is not told once that his team was approved').toBe(1)
+      expect(holding(await hisInbox(third.person), name), 'a member who proposed nothing is told about somebody else\'s team').toEqual([])
+
+      /* AND WHILE HE IS IN IT, HE DOES NOT FOUND A SECOND ONE. */
+      await open(his, `${state.portal}/sr/timovi`)
+      await expect(theWayToPropose(his.page), '„Prijavi tim" is offered to a member who is in a team').toHaveCount(0)
+
+      const again = await founder.person.send('POST', '/api/teams', { name: aTeamName('Drugi'), city: 'Beograd', country: await aCountry(state), bio: '', link: '' })
+
+      expect(again.status, `a member in a team proposed a second one: ${again.text}`).toBe(404)
+    })
+  })
+
+  test('T2: an application and an invitation, each answered by the one it concerns, each withdrawn by the one who made it, and nobody else may do any of it', async ({ browser }) => {
+    test.setTimeout(360_000)
+
+    const founder = await aPaidMember(state, 'Vodja')
+    const first = await aPaidMember(state, 'Prvi')
+    const applicant = await aPaidMember(state, 'Prijavljen')
+    const invited = await aPaidMember(state, 'Pozvan')
+    const stranger = await aPaidMember(state, 'Stranac')
+    const takenBack = await aPaidMember(state, 'Povucen')
+    const name = aTeamName('Tim')
+    const team = await aTeamOf(state, name, founder)
+    const teamPage = `${state.portal}/sr/tim/${team.slug}`
+
+    const lead = await aVisitorWith(browser, state, founder.session)
+    const asksFirst = await aVisitorWith(browser, state, first.session)
+    const asks = await aVisitorWith(browser, state, applicant.session)
+    const isAsked = await aVisitorWith(browser, state, invited.session)
+    const takenBackVisit = await aVisitorWith(browser, state, takenBack.session)
+
+    await withVisits([lead, asksFirst, asks, isAsked, takenBackVisit], async () => {
+      /* TWO APPLICATIONS, THROUGH THE SCREEN, the first member's before the applicant's. */
+      const inTurn: [Visit, Member][] = [
+        [asksFirst, first],
+        [asks, applicant],
+      ]
+
+      for (const [visit, who] of inTurn) {
+        await open(visit, teamPage)
+
+        const applied = await writesTo(visit.page, /^\/api\/teams\/\d+\/applications$/, 'POST', visit.page.getByRole('button', { name: words('teams.join'), exact: true }))
+
+        expect(applied.status(), `what ${who.name}'s application answered: ${await applied.text()}`).toBe(201)
+        await shown(visit.page.getByRole('button', { name: words('teams.joinWithdraw'), exact: true }), `${who.name} is not offered to withdraw the application he made`)
+        quiet(visit, `${who.name} applying to a team`)
+      }
+
+      const applicationOfTheApplicant = await hisApplication(founder, team.id, applicant)
+      const applicationOfTheFirst = await hisApplication(founder, team.id, first)
+
+      if (applicationOfTheApplicant === undefined || applicationOfTheFirst === undefined) {
+        throw notMeasured(`the administrator of ${name} is not served both applications`)
+      }
+
+      /* NOBODY BUT THE ONE WHO APPLIED WITHDRAWS AN APPLICATION. */
+      expect(
+        (await stranger.person.send('DELETE', `/api/teams/${String(team.id)}/applications/${String(applicationOfTheFirst)}`)).status,
+        'a member withdrew somebody else\'s application',
+      ).toBe(404)
+
+      /* THE ADMINISTRATOR TAKES THE SECOND ONE IN, FROM THE PAGE OF HIS TEAM: not the first row of the list. */
+      await open(lead, teamPage)
+
+      const waiting = lead.page.getByRole('listitem').filter({ has: lead.page.getByRole('button', { name: new RegExp(`^${literally(words('teams.joinTaken'))}`) }) })
+
+      await expect(waiting, 'the page of the team does not list the two applications').toHaveCount(2)
+      await expect(waiting.first(), 'the applicant is the first row of the list, so taking the first row in would pass').not.toContainText(applicant.name)
+
+      const decided = await writesTo(lead.page, /^\/api\/teams\/\d+\/applications\/\d+$/, 'PUT', lead.page.getByRole('button', { name: words('teams.joinTakenNamed', { name: applicant.name }), exact: true }))
+
+      expect(decided.status(), `what taking the applicant in answered: ${await decided.text()}`).toBe(204)
+      expect(new URL(decided.url()).pathname, 'the screen decided another application than the applicant\'s').toBe(`/api/teams/${String(team.id)}/applications/${String(applicationOfTheApplicant)}`)
+      quiet(lead, 'the administrator taking a member in')
+
+      /* HE IS IN, THE FIRST ONE IS NOT, AND HE ALONE IS TOLD. */
+      await open(lead, `${teamPage}?sezona=${String(takesEffect)}`)
+      expect(await theNamesIn(lead.page), 'the member taken in is not among the members').toContain(applicant.name)
+      expect(await theNamesIn(lead.page), 'the member whose application waits is among the members').not.toContain(first.name)
+      expect(holding(await hisInbox(applicant.person), `Primljen si u tim "${name}"`).length, 'the member taken in is not told once').toBe(1)
+      expect(holding(await hisInbox(first.person), name), 'the member whose application waits is told something about the team').toEqual([])
+      expect(holding(await hisInbox(stranger.person), name), 'a member who asked nothing is told about the team').toEqual([])
+
+      /* THE FIRST ONE WITHDRAWS HIS OWN, THROUGH THE SCREEN, and may ask again. */
+      await open(asksFirst, teamPage)
+
+      const withdrawn = await writesTo(asksFirst.page, /^\/api\/teams\/\d+\/applications\/\d+$/, 'DELETE', asksFirst.page.getByRole('button', { name: words('teams.joinWithdraw'), exact: true }))
+
+      expect(withdrawn.status(), `what withdrawing the application answered: ${await withdrawn.text()}`).toBe(204)
+      expect(new URL(withdrawn.url()).pathname, 'the screen withdrew another application').toBe(`/api/teams/${String(team.id)}/applications/${String(applicationOfTheFirst)}`)
+      await shown(asksFirst.page.getByRole('button', { name: words('teams.join'), exact: true }), 'a member who withdrew his application is not offered to apply again')
+      expect(await hisApplication(founder, team.id, first), 'the withdrawn application is still served to the team').toBeUndefined()
+      quiet(asksFirst, 'withdrawing an application')
+
+      /* THE INVITATION: ONLY THE ADMINISTRATOR SENDS ONE. A member of the team has no „Pozovi u tim", and the route answers
+         him as if it were not there. */
+      await open(asks, `${state.portal}/sr/takmicar/${invited.memberNumber}`)
+      await expect(asks.page.getByRole('button', { name: words('teams.invite'), exact: true }), 'a member of the team who does not lead it is offered „Pozovi u tim"').toHaveCount(0)
+      expect(
+        (await applicant.person.send('POST', `/api/teams/${String(team.id)}/invitations`, { memberNumber: stranger.memberNumber })).status,
+        'a member of the team who does not lead it invited somebody',
+      ).toBe(404)
+
+      await open(lead, `${state.portal}/sr/takmicar/${invited.memberNumber}`)
+
+      const sent = await writesTo(lead.page, /^\/api\/teams\/\d+\/invitations$/, 'POST', lead.page.getByRole('button', { name: words('teams.invite'), exact: true }))
+
+      expect(sent.status(), `what the invitation answered: ${await sent.text()}`).toBe(201)
+
+      const asked: unknown = sent.request().postDataJSON()
+
+      expect(typeof asked === 'object' && asked !== null ? Reflect.get(asked, 'memberNumber') : undefined, 'the screen invited somebody other than the member whose profile it is').toBe(invited.memberNumber)
+      await shown(lead.page.getByText(words('teams.invited', { team: name }), { exact: true }), 'the profile does not say the invitation was sent')
+      quiet(lead, 'the administrator inviting a member')
+
+      /* IT STANDS IN HIS INBOX AND IN NOBODY ELSE'S. */
+      const theInvitation = holding(await hisInbox(invited.person), `Poziv u tim "${name}"`)
+
+      expect(theInvitation.length, 'the invited member is not served the invitation once').toBe(1)
+      expect(holding(await hisInbox(stranger.person), name), 'a third member is served the invitation of somebody else').toEqual([])
+      expect(holding(await hisInbox(founder.person), `Poziv u tim "${name}"`), 'the administrator is served the invitation he sent').toEqual([])
+
+      const invitation = await hisInvitation(founder, team.id, invited)
+
+      if (invitation === undefined) {
+        throw notMeasured(`the administrator of ${name} is not served the invitation he sent`)
+      }
+
+      /* NOBODY BUT THE ONE INVITED ANSWERS IT. */
+      expect(
+        (await stranger.person.send('PUT', `/api/teams/${String(team.id)}/invitations/${String(invitation)}`, { accepted: true })).status,
+        'a member answered an invitation sent to somebody else',
+      ).toBe(404)
+      expect(await hisInvitation(founder, team.id, invited), 'an answer of somebody else closed the invitation').toBe(invitation)
+
+      /* HE ACCEPTS IT, WITH THE BUTTON OF THE MESSAGE. */
+      await open(isAsked, `${state.portal}/sr/poruke/${String(theInvitation[0]?.id)}`)
+
+      const accepted = await writesTo(isAsked.page, /^\/api\/teams\/\d+\/invitations\/\d+$/, 'PUT', isAsked.page.getByRole('button', { name: words('teams.inviteAccept'), exact: true }))
+
+      expect(accepted.status(), `what accepting the invitation answered: ${await accepted.text()}`).toBe(204)
+      expect(new URL(accepted.url()).pathname, 'the button answered another invitation').toBe(`/api/teams/${String(team.id)}/invitations/${String(invitation)}`)
+      quiet(isAsked, 'a member accepting an invitation')
+
+      await open(lead, `${teamPage}?sezona=${String(takesEffect)}`)
+      expect(await theNamesIn(lead.page), 'the member who accepted is not among the members').toContain(invited.name)
+      expect(await hisInvitation(founder, team.id, invited), 'the accepted invitation is still on the team\'s list of the sent ones').toBeUndefined()
+
+      /* AN INVITATION TAKEN BACK: only by the administrator, and then the member cannot accept it. */
+      expectMade('inviting the member whose invitation is taken back', await founder.person.send('POST', `/api/teams/${String(team.id)}/invitations`, { memberNumber: takenBack.memberNumber }))
+
+      const second = await hisInvitation(founder, team.id, takenBack)
+
+      if (second === undefined) {
+        throw notMeasured(`the administrator of ${name} is not served the second invitation he sent`)
+      }
+
+      expect(
+        (await applicant.person.send('DELETE', `/api/teams/${String(team.id)}/invitations/${String(second)}`)).status,
+        'a member of the team who does not lead it took an invitation back',
+      ).toBe(404)
+      expect(await hisInvitation(founder, team.id, takenBack), 'an invitation was taken back by somebody who does not lead the team').toBe(second)
+
+      await open(lead, teamPage)
+
+      const back = await writesTo(lead.page, /^\/api\/teams\/\d+\/invitations\/\d+$/, 'DELETE', lead.page.getByRole('button', { name: words('teams.inviteWithdrawNamed', { name: takenBack.name }), exact: true }))
+
+      expect(back.status(), `what taking the invitation back answered: ${await back.text()}`).toBe(204)
+      expect(new URL(back.url()).pathname, 'the screen took back another invitation').toBe(`/api/teams/${String(team.id)}/invitations/${String(second)}`)
+      quiet(lead, 'the administrator taking an invitation back')
+
+      const hisMessage = holding(await hisInbox(takenBack.person), `Poziv u tim "${name}"`)
+
+      expect(hisMessage.length, 'the member whose invitation was taken back lost the message of it').toBe(1)
+      /* WHAT THE MESSAGE SAYS ONCE THE INVITATION IS GONE is not decided anywhere (`TeamJoiningWriteApi`: „Any message to
+         the invited member when a team takes its invitation back... no sentence exists anywhere for it"), so the case asks
+         only what follows from the invitation being gone: the message stays, and nothing on it answers an invitation. */
+      await open(takenBackVisit, `${state.portal}/sr/poruke/${String(hisMessage[0]?.id)}`)
+      await shown(takenBackVisit.page.getByRole('heading', { level: 1, name: `Poziv u tim "${name}"` }), 'the message of an invitation taken back is not drawn')
+      await expect(takenBackVisit.page.getByRole('button', { name: words('teams.inviteAccept'), exact: true }), 'an invitation taken back can still be accepted').toHaveCount(0)
+      await expect(takenBackVisit.page.getByRole('button', { name: words('teams.inviteRefuse'), exact: true }), 'an invitation taken back can still be refused').toHaveCount(0)
+      quiet(takenBackVisit, 'reading an invitation that was taken back')
+    })
+  })
+}
