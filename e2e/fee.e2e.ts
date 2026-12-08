@@ -28,15 +28,17 @@
  * </ul>
  */
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { THE_CATEGORY_IS_CHOSEN_ON, THE_SLIP_IS_DRAWN_ON } from './support/league.ts'
-import { aFeeMember, aMemberWithABalance, theRowInForceOn, thePriceList, theSeasonOnSale } from './support/fee.ts'
+import { THE_CATEGORY_IS_CHOSEN_ON, THE_SLIP_IS_DRAWN_ON, aMark } from './support/league.ts'
+import { aFeeMember, aMemberWithABalance, hisRecord, theRowInForceOn, thePriceList, theSeasonOnSale, type FeeMember } from './support/fee.ts'
 import { aVisitorWith, open, type Visit } from './support/opening.ts'
 import { Person } from './support/portal.ts'
+import { theInboxOf } from './support/profile.ts'
+import { theAccountMenu } from './support/signingIn.ts'
 import { theCodeIn, theFieldsOf } from './support/qr.ts'
-import { literally } from './support/reading.ts'
+import { literally, theRowWith } from './support/reading.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
 import { press, quiet, shown, withVisits } from './support/visits.ts'
-import { words } from './support/words.ts'
+import { noticeWords, words } from './support/words.ts'
 
 const day = theDay()
 const theSlipIsDrawn = THE_SLIP_IS_DRAWN_ON[day]
@@ -310,6 +312,196 @@ test.describe('C1: what a member who owes the season is asked to send, and the c
       await hisMembership(visit)
       await expect(byAge, 'after a load the screen does not draw the category he chose').toBeChecked()
       quiet(visit, 'a member chose his category')
+    })
+  })
+})
+
+/** The administration's list of payments (`verifikacija/uplate`), opened in a visit. */
+async function thePayments(visit: Visit) {
+  await open(visit, `${state.portal}/sr/administracija/verifikacija/uplate`)
+  await shown(visit.page.getByRole('heading', { level: 2, name: new RegExp(`^${literally(words('verification.paymentsSeason', { season: '\u0000' })).replace('\u0000', '\\d{4}')}`) }))
+}
+
+/** The table of those who owe, on the list of payments. */
+const theOwing = (page: Page) => page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: words('verification.expected'), exact: true }) })
+
+/** The rows of a table that hold a text, in the order the table draws them. */
+async function theOrderOf(table: Locator, text: string): Promise<string[]> {
+  return (await table.getByRole('row').filter({ hasText: text }).allTextContents()).map((one) => one.replace(/\s+/g, ' ').trim())
+}
+
+type Due = { competitorId: number; expected: number; currency: string }
+
+/** What the server says somebody owes, off the list of payments, or nothing where he is not on it. */
+async function hisDue(admin: Person, member: FeeMember): Promise<Due | undefined> {
+  const read: unknown = (await admin.send('GET', '/api/payments')).json()
+  const accounts: unknown = typeof read === 'object' && read !== null && 'accounts' in read ? read.accounts : []
+  const found: unknown = (Array.isArray(accounts) ? accounts : []).find(
+    (one: unknown) => typeof one === 'object' && one !== null && 'firstName' in one && one.firstName === member.firstName,
+  )
+
+  return typeof found === 'object' && found !== null && 'competitorId' in found && 'expected' in found && 'currency' in found
+    ? { competitorId: Number(found.competitorId), expected: Number(found.expected), currency: String(found.currency) }
+    : undefined
+}
+
+async function hisDueOrNone(admin: Person, member: FeeMember): Promise<Due> {
+  const due = await hisDue(admin, member)
+
+  if (due === undefined) {
+    throw notMeasured(`${member.name} is not on the list of payments`)
+  }
+
+  return due
+}
+
+/** The body of the request a press sent, as an object, or `NOT MEASURED`. */
+function theBodyOf(request: { postDataJSON: () => unknown; postData: () => string | null }, what: string): Record<string, unknown> {
+  const sent: unknown = request.postDataJSON()
+
+  if (typeof sent !== 'object' || sent === null || Array.isArray(sent)) {
+    throw notMeasured(`the body of ${what} could not be read as an object: ${String(request.postData()).slice(0, 200)}`)
+  }
+
+  return { ...sent }
+}
+
+/** Whether a member's account menu offers his public profile, which is offered only to a member who has paid (`accountMenuFor`). */
+async function theMenuOffersHisProfile(page: Page): Promise<boolean> {
+  await press(theAccountMenu(page))
+
+  const offered = await page.getByRole('link', { name: words('nav.myProfile'), exact: true }).count()
+
+  await page.keyboard.press('Escape')
+
+  return offered > 0
+}
+
+/** The members' table of the administration, every member listed, searched for `search`, and the row of `member` in it, which is not the first. */
+async function hisRowAmongTheMembers(visit: Visit, search: string, member: FeeMember): Promise<Locator> {
+  await open(visit, `${state.portal}/sr/administracija/clanovi`)
+  await visit.page.getByLabel(words('admin.memberFilter'), { exact: true }).selectOption('all')
+  await visit.page.getByLabel(words('competitors.search'), { exact: true }).fill(search)
+
+  const table = visit.page.getByRole('table', { name: words('admin.members'), exact: true })
+  const row = theRowWith(table, member.name)
+
+  await expect(row, `the members' table has no single row of ${member.name}`).toHaveCount(1)
+  expect((await theOrderOf(table, search)).findIndex((one) => one.startsWith(member.name)), 'his row is the first of the members found').toBeGreaterThan(0)
+
+  return row
+}
+
+/** How many times a subject stands in a member's inbox. */
+const timesIn = async (person: Person, subject: string) => (await theInboxOf(person)).filter((one) => one === subject).length
+
+test.describe('C2: the administration books a payment and the member is a member, under his own reading', () => {
+  test('C2: on the list of payments the superadmin books what a member of Serbia owes, and he alone gets a number and the season on sale', async ({ browser }) => {
+    test.setTimeout(300_000)
+
+    const admin = theSuperadminOf(state)
+    const season = await theSeasonOnSale(admin)
+    const mark = `Uplata${aMark()}`
+    /* HIS ROW IS NEVER THE FIRST: somebody of the same search is made before him and sorts before him. */
+    const first = await aFeeMember(state, `${mark}A`, { from: 'RS', paid: 'never' })
+    const member = await aFeeMember(state, `${mark}B`, { from: 'RS', paid: 'never' })
+    const due = await hisDueOrNone(admin, member)
+    const desk = await aVisitorWith(browser, state, state.roles.superadmin)
+    const his = await aVisitorWith(browser, state, member.session)
+
+    await withVisits([desk, his], async () => {
+      await hisMembership(his)
+      expect(await theMenuOffersHisProfile(his.page), 'a member who has never paid is offered his public profile').toBe(false)
+
+      await thePayments(desk)
+      await desk.page.getByLabel(words('verification.paymentsSearch'), { exact: true }).fill(mark)
+
+      const table = theOwing(desk.page)
+      const row = theRowWith(table, member.name)
+
+      await expect(row).toHaveCount(1)
+      expect((await theOrderOf(table, mark)).findIndex((one) => one.startsWith(member.name)), 'his row is the first of the list, so a press that books the first row books him too').toBeGreaterThan(0)
+
+      await row.getByLabel(words('verification.paidIn', { currency: due.currency }), { exact: true }).fill(String(due.expected))
+
+      const [answered] = await Promise.all([
+        desk.page.waitForResponse((one) => new URL(one.url()).pathname === '/api/payments' && one.request().method() === 'POST'),
+        press(row.getByRole('button', { name: words('verification.activate'), exact: true })),
+      ])
+      const sent = theBodyOf(answered.request(), 'POST /api/payments')
+
+      expect(answered.status(), `what POST /api/payments answered: ${await answered.text()}`).toBe(201)
+      expect(new URL(answered.url()).origin, 'the booking did not go through nginx').toBe(new URL(state.portal).origin)
+      expect(sent.competitorId, 'the row booked somebody else than the member it was pressed on').toBe(due.competitorId)
+      expect(sent.received, 'the row sent another amount than was typed').toBe(due.expected)
+
+      /* UNDER HIS OWN READING: a number, the season the server sells, and the menu of a member who has paid. */
+      const booked: unknown = await answered.json()
+      const hisNow = await hisRecord(member.person)
+
+      expect(hisNow.memberNumber, 'the member was not given a number').toMatch(/^\d{6}$/)
+      expect(typeof booked === 'object' && booked !== null && 'memberNumber' in booked ? booked.memberNumber : undefined).toBe(hisNow.memberNumber)
+      expect(hisNow.active, 'a member whose payment was booked is not active').toBe(true)
+      expect(hisNow.membershipSeason, 'the payment bought another season than the one on sale').toBe(season)
+
+      await hisMembership(his)
+      await expect(his.page.getByText(words('membership.paidFor', { season }), { exact: true }), '„Moja članarina" does not say the season on sale is paid').toBeVisible()
+      expect(await theMenuOffersHisProfile(his.page), 'a member who has paid is not offered his public profile').toBe(true)
+
+      /* THE ONE BEFORE HIM IS UNTOUCHED: still owing, with no number. */
+      expect((await hisRecord(first.person)).memberNumber, 'the member before him on the list was given a number').toBeUndefined()
+      expect(await hisDue(admin, first), 'the member before him on the list no longer owes').toBeDefined()
+      expect(await hisDue(admin, member), 'a member who has paid is still on the list of those who owe').toBeUndefined()
+
+      quiet(desk, 'the superadmin booked a payment')
+      quiet(his, 'the member read his membership')
+    })
+  })
+
+  test('C2: on the members\' table the superadmin records the payment of a member with a number, and he is told and is a member of the season on sale', async ({ browser }) => {
+    test.setTimeout(300_000)
+
+    const admin = theSuperadminOf(state)
+    const season = await theSeasonOnSale(admin)
+    const mark = `Red${aMark()}`
+    const other = await aFeeMember(state, `${mark}A`, { from: 'abroad', paid: 'lapsed' })
+    const member = await aFeeMember(state, `${mark}B`, { from: 'abroad', paid: 'lapsed' })
+    const due = await hisDueOrNone(admin, member)
+    const told = await timesIn(member.person, noticeWords('membership', 'paymentRecorded.subject'))
+    const desk = await aVisitorWith(browser, state, state.roles.superadmin)
+
+    await withVisits([desk], async () => {
+      const row = await hisRowAmongTheMembers(desk, mark, member)
+
+      await press(row.getByRole('button', { name: words('admin.recordPayment'), exact: true }))
+
+      const sheet = desk.page.getByRole('dialog', { name: words('admin.recordPayment'), exact: true })
+
+      await shown(sheet)
+      await sheet.getByLabel(words('verification.paidIn', { currency: due.currency }), { exact: true }).fill(String(due.expected))
+
+      const [answered] = await Promise.all([
+        desk.page.waitForResponse((one) => /^\/api\/members\/\d+\/payment$/.test(new URL(one.url()).pathname) && one.request().method() === 'POST'),
+        press(sheet.getByRole('button', { name: words('admin.recordPayment'), exact: true })),
+      ])
+
+      expect(answered.status(), `what the payment on the row answered: ${await answered.text()}`).toBeLessThan(300)
+      expect(new URL(answered.url()).pathname, 'the row recorded the payment of another member').toBe(`/api/members/${member.memberNumber ?? ''}/payment`)
+      expect(theBodyOf(answered.request(), 'the payment on the row').received, 'the row sent another amount than was typed').toBe(due.expected)
+      await shown(desk.page.getByText(words('admin.paymentRecorded'), { exact: true }))
+
+      const hisNow = await hisRecord(member.person)
+
+      expect(hisNow.active, 'a member whose payment was recorded is not active').toBe(true)
+      expect(hisNow.membershipSeason, 'the payment bought another season than the one on sale').toBe(season)
+      expect(hisNow.memberNumber, 'recording a payment gave him another number').toBe(member.memberNumber)
+      expect(await timesIn(member.person, noticeWords('membership', 'paymentRecorded.subject')), 'the member is not told, once, that his payment was recorded').toBe(told + 1)
+
+      /* THE OTHER MEMBER OF THE SAME SEARCH IS UNTOUCHED, and is told nothing. */
+      expect((await hisRecord(other.person)).active, 'the other member of the search became active').toBe(false)
+      expect(await timesIn(other.person, noticeWords('membership', 'paymentRecorded.subject')), 'the other member was told of a payment').toBe(0)
+
+      quiet(desk, 'the superadmin recorded a payment on a member\'s row')
     })
   })
 })
