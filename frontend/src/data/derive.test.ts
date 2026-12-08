@@ -52,6 +52,7 @@ import type {
   Result,
   Team,
 } from './types'
+import { whoRan } from '../test/whoRan'
 
 /** A member who stands in the table of 2027 in one band, and whose card says the same. */
 const inBand = (ageBand: AgeBand, beginner = false): Pick<Competitor, 'category' | 'categories'> => ({
@@ -102,6 +103,7 @@ const result = (memberNumber: string | null, date: string, points: number, extra
   category: 'short',
   inItsSeason: true,
   inItsStanding: true,
+  runner: whoRan(memberNumber),
   ...extra,
 })
 

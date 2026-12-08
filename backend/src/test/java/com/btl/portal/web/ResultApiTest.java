@@ -415,17 +415,17 @@ class ResultApiTest {
 	}
 
 	/**
-	 * <b>{@code runner} IS THE ONE NAME THE SERVER ANSWERS WITH AND THE PORTAL DOES NOT READ
-	 * YET</b>, and it is named here with its reason, as the floor asks: the served file has no
-	 * such name, and the screens that will draw a lapsed member's name out of it are the next
-	 * increment. Naming it is what lets this one ship first. It is checked both ways, so renaming
-	 * it on the server fails here, and so does the served file starting to carry it while this
-	 * line stays.
+	 * <b>NOTHING IS ANSWERED HERE THAT THE PORTAL DOES NOT READ.</b> Until 08.12.2026 {@code runner}
+	 * was named here as the one name the server answered and the served file did not carry; the
+	 * page of an event now reads it (a member who is not on {@code /api/competitors} is headed by
+	 * his name and not by his number, PDL P11, „Ime ide uz stari rezultat člana kome je istekla
+	 * članarina.”), and the served file carries it, so it moved from the names that MAY be answered
+	 * to the ones that MUST be: a route that stopped answering it fails here.
 	 */
 	@Test
 	void everyFieldThePortalReadsIsOneTheServerAnswersWith() throws Exception {
 		Answers.everyFieldThePortalReadsIsAnswered("/api/results", answer(), "results.json",
-				Set.of("runner"));
+				Set.of());
 	}
 
 	@Test

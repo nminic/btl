@@ -341,6 +341,14 @@ describe('which fields the portal serves', () => {
        `results.json`, fifteen paths, none nested, with 0 points: what a member swam or rode and in what
        time, which is what the public profile already shows of a run. Added to the snapshot by hand.
 
+       **Six paths more on each of the two files of results since 08.12.2026: `runner` and its five
+       names** (`ResultApi.Runner`: the first name, the last name, the sex, the age band and the
+       beginner's mark of the season of the result), which the server has answered since 03.10.2026 and
+       the page of an event now reads, so a member who is not on `/api/competitors` is headed by his name
+       and not by his number (PDL P11, „Ime ide uz stari rezultat člana kome je istekla članarina.”).
+       What a table of the league already shows of a member, and nothing about his fee or his age: the
+       band is a band, never a year. Added to the snapshot by hand.
+
        **Twenty six since 24.11.2026: `sponsors.json` and `sponsors/all.json`, the sponsors of the front
        page and the administration's list of them (`SponsorApi`, `SponsorWriteApi.all`, PDL „Strana za
        upravljanje sponzorima").** Neither is about a person: a sponsor is a company, its name, its link,

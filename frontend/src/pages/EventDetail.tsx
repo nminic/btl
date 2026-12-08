@@ -535,24 +535,29 @@ function EventResultsTable({
                 </thead>
                 <tbody>
                   {ran.map((result) => {
-                    /* Whose run it was, where the result says (`data/derive.ts`,
-                       `memberOf`). Nothing is not a key of this map and is asked
-                       about before it rather than let through it, which is the same
-                       statement `numbered` makes for every figure.
+                    /* WHOSE RUN IT WAS, AND THE TWO QUESTIONS ARE ANSWERED BY TWO DOORS.
 
-                       **The boundary, written here rather than left to be found.**
-                       A run by somebody with no number falls to the same column as
-                       a run by a member who has left, and that column then says the
-                       number - which for this one is nothing at all. What such a
-                       row should be headed instead is a question for the owner and
-                       not for this line, and it is asked rather than answered here,
-                       because inventing a word for it would be deciding it. */
+                       The name is the result's own (`runner`, `ResultApi.Runner`), on every row
+                       that has one, so it has one home. PDL P11, the owner's choice of 03.10.2026
+                       between offered outcomes: „Ime ide uz stari rezultat člana kome je istekla
+                       članarina.” - the result of a season he was a member in carries the name as
+                       plain text, with no link to the profile, and the list of current competitors
+                       stays as it is; and 10.10.2026 (question 33, S1), the name goes with every
+                       served result of a member with a number. Until this read `runner`, a member
+                       who is not on `/api/competitors` was headed here by his number.
+
+                       Whether the name is a link is the list's question (`data/derive.ts`,
+                       `memberOf`): a member it carries leads to his profile, and one it does not
+                       carry - his fee has run out - is the name as words. Nothing is not a key of
+                       the map and is asked about before it rather than let through it, which is the
+                       same statement `numbered` makes for every figure.
+
+                       A run by somebody with no number carries `runner: null` (`ResultApi`), so its
+                       cell stays empty and its controls are named by the portal's own word below. */
                     const person = memberOf(byNumber, result)
                     const name =
-                      person === undefined
-                        ? result.memberNumber
-                        : `${person.firstName} ${person.lastName}`
-                    /* What the pencil and the x are named by: the name, or the number, and for a run
+                      result.runner === null ? null : `${result.runner.firstName} ${result.runner.lastName}`
+                    /* What the pencil and the x are named by: the name, and for a run
                        by somebody with no number the portal's own word for a member it cannot name
                        (`event.someMember`), so neither control is named by nothing. */
                     const named = name ?? t('event.someMember')

@@ -18,6 +18,7 @@ import { TopTen } from './TopTen'
 import { Counters } from './Counters'
 import { ColumnChart } from '../../components/ColumnChart'
 import type { SponsorShown } from '../../data/types'
+import { whoRan } from '../../test/whoRan'
 
 /* **Inside a session, since 06.09.2026.** Whether a name may lead to a profile now depends on
    who is reading: a member hiding from readers who may not read a hidden profile is drawn as plain
@@ -86,6 +87,7 @@ const result = (memberNumber: string, points: number): Result => ({
   category: 'short',
   inItsSeason: true,
   inItsStanding: true,
+  runner: whoRan(memberNumber),
 })
 
 describe('Sponsor', () => {

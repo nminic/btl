@@ -815,6 +815,30 @@ export type Result = {
    * race - does so by the owner's decisions of 30.10.2026.
    */
   inItsStanding: boolean
+  /**
+   * WHO RAN IT, as the server names him on every result of a member with a number
+   * (`ResultApi.Runner`), and null on a result whose competitor has no number (`ResultApi`: „A result
+   * whose competitor has no member number carries "runner": null").
+   *
+   * It is what lets a member who is not on `/api/competitors` still be named under a result of his.
+   * PDL P11, the owner's choice of 03.10.2026 between offered outcomes: „Ime ide uz stari rezultat
+   * člana kome je istekla članarina.”; and 10.10.2026, the name goes with every served result of a
+   * member with a number (question 33, S1).
+   */
+  runner: WhoRanIt | null
+}
+
+/**
+ * The member a result names, as `ResultApi.Runner` answers him: five names and nothing else. The band
+ * and the beginner's mark are those of the season of the result, and both are null on a run of a
+ * season he holds without the right to rank (PDL, 30.10.2026); the name stays either way.
+ */
+export type WhoRanIt = {
+  firstName: string
+  lastName: string
+  gender: Gender
+  ageBand: AgeBand | null
+  beginner: boolean | null
 }
 
 /**

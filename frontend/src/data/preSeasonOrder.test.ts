@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { boardOfTen, rankingWithEverybody } from './derive'
 import type { Competitor, Result } from './types'
+import { whoRan } from '../test/whoRan'
 
 /* PDL, 12.11.2026 („Predsezonski poredak Top 10 i BTL tabele"), owner: members WITHOUT points in the
    season shown are ordered by the BTL points of all their history, descending, then by member number.
@@ -52,6 +53,7 @@ const old = (memberNumber: string | null, date: string, points: number): Result 
   category: 'short',
   inItsSeason: false,
   inItsStanding: false,
+  runner: whoRan(memberNumber),
 })
 
 const inTheSeason = (memberNumber: string, points: number): Result => ({

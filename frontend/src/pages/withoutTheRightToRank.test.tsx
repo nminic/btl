@@ -10,6 +10,7 @@ import { renderAt } from '../test/render'
 import { serverThat } from '../test/serverAnswers'
 import { SLOW } from '../test/slow'
 import { setupUser } from '../test/user'
+import { whoRan } from '../test/whoRan'
 
 /**
  * „BEZ PRAVA RANGIRANJA" ON THE SCREENS: what a member without the right to rank is shown on, what he
@@ -57,6 +58,7 @@ const aRunOf2027 = (memberNumber: string, points: number, inItsStanding: boolean
   category: 'short',
   inItsSeason: true,
   inItsStanding,
+  runner: whoRan(memberNumber),
 })
 
 function serving(list: Competitor[], results: Result[] | null = null) {

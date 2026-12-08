@@ -1118,7 +1118,7 @@ describe('the pencil and the x', () => {
       const all: Result[] = await (await real(input)).json()
 
       return new Response(
-        JSON.stringify(all.map((one) => (one.id === SECOND.id ? { ...one, memberNumber: null } : one))),
+        JSON.stringify(all.map((one) => (one.id === SECOND.id ? { ...one, memberNumber: null, runner: null } : one))),
         { status: 200 },
       )
     }
@@ -1148,7 +1148,7 @@ describe('the pencil and the x', () => {
       const all: Result[] = await (await served(input)).json()
 
       return new Response(
-        JSON.stringify(all.map((one) => (one.id === SECOND.id ? { ...one, memberNumber: null } : one))),
+        JSON.stringify(all.map((one) => (one.id === SECOND.id ? { ...one, memberNumber: null, runner: null } : one))),
         { status: 200 },
       )
     }

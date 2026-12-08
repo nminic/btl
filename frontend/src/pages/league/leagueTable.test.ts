@@ -2,6 +2,7 @@ import type { BtlEvent, Competitor, League, Race, Result } from '../../data/type
 import { at, first } from '../../test/at'
 import { genderMark } from '../../data/categories'
 import { leagueGroups, leagueTable } from './leagueTable'
+import { whoRan } from '../../test/whoRan'
 
 const person = (memberNumber: string): Competitor => ({
   memberNumber,
@@ -78,6 +79,7 @@ const result = (memberNumber: string, raceId: number, points: number, inItsSeaso
   category: 'short',
   inItsSeason,
   inItsStanding: inItsSeason,
+  runner: whoRan(memberNumber),
 })
 
 /* **Counts every race of the two events it holds**, which is the ordinary arrangement and the one
