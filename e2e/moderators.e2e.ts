@@ -211,6 +211,7 @@ test('A2: the superadmin names a moderator, his letter sets his password, he wor
     }
 
     await untilItStopsTalking(adminVisit)
+    await press(adminVisit.page.getByRole('button', { name: words('admin.form.back'), exact: true }))
     await expect(theRowWith(theList(adminVisit.page), last), 'the list does not show the moderator who was named').toHaveCount(1)
     await expect(theRowWith(theList(adminVisit.page), last, words('rights.none')).first(), 'the new moderator is not shown without a right').toBeAttached()
 
