@@ -447,7 +447,24 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
     const anotherSeason = await aFeeMember(state, `Izvodsezona${mark}`, { from: 'RS', paid: 'lapsed' })
     const byName = await aFeeMember(state, `Izvodime${mark}`, { from: 'RS', paid: 'never' })
     const inEuro = await aFeeMember(state, `Izvodevri${mark}`, { from: 'abroad', paid: 'lapsed' })
+    /* TWO MEMBERS, BOTH WITH A NUMBER AND BOTH OWING THE SAME, ON ONE LINE: the reference names the first and the payer's
+       name is the second's („Sve ostalo (manji ili veći iznos, nepoznat broj) ide na ručnu potvrdu", owner, 24.10.2026: a
+       line WITH a reference is never booked by the name). The line of `byReference` above cannot tell the two apart, for
+       its payer is the very member the reference names, so a server that books by the payer's name first and uses the
+       reference only when no name is found books it all the same (review of PR 898, round 1). Here the two answers are
+       two members, and each is one that could be booked: the second has a number and owes what the line pays. */
+    const namedByTheReference = await aFeeMember(state, `Izvodbroj${mark}`, { from: 'RS', paid: 'lapsed' })
+    const namedByThePayer = await aFeeMember(state, `Izvodplatilac${mark}`, { from: 'RS', paid: 'lapsed' })
     const owed = await hisDueOrNone(admin, byReference)
+
+    for (const one of [namedByTheReference, namedByThePayer]) {
+      const his = await hisDueOrNone(admin, one)
+
+      if (his.currency !== owed.currency || his.expected !== owed.expected) {
+        throw notMeasured(`${one.name} owes ${String(his.expected)} ${his.currency} and the line pays ${String(owed.expected)} ${owed.currency}: the line could not book him, so it would measure nothing`)
+      }
+    }
+
     const nobody = `Nepoznat${mark} Uplatilac`
     const dated = `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}`
     const number = 100 + Math.floor(Math.random() * 9000)
@@ -461,6 +478,7 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
       { payer: byReference.name, amount: owed.expected, reference: theReferenceOf(byReference, season), order: `${String(number)}0003`, purpose: `Članarina za ${String(season)}. godinu` },
       { payer: byName.name, amount: owed.expected, reference: null, order: `${String(number)}0004`, purpose: 'Članarina' },
       { payer: inEuro.name, amount: owed.expected, reference: theReferenceOf(inEuro, season), order: `${String(number)}0005`, purpose: 'Članarina' },
+      { payer: namedByThePayer.name, amount: owed.expected, reference: theReferenceOf(namedByTheReference, season), order: `${String(number)}0006`, purpose: 'Članarina' },
     ])
 
     if (owed.currency !== 'RSD') {
@@ -480,21 +498,30 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
       expect(answered.status(), `what POST /api/statements answered: ${await whatItSaid(answered)}`).toBe(200)
       expect(new URL(answered.url()).origin, 'the statement did not go through nginx').toBe(new URL(state.portal).origin)
 
-      /* THE SCREEN SAYS WHAT THE SERVER MADE OF IT: one booked by itself, four waiting, none recorded before. */
+      /* THE SCREEN SAYS WHAT THE SERVER MADE OF IT: two booked by itself, four waiting, none recorded before. */
       const taken = new RegExp(
-        `^${literally(words('review.statement.taken', { number, dated: '\u0000', booked: 1, waiting: 4, already: 0 })).replace('\u0000', literally(`${dated}.`))}$`,
+        `^${literally(words('review.statement.taken', { number, dated: '\u0000', booked: 2, waiting: 4, already: 0 })).replace('\u0000', literally(`${dated}.`))}$`,
       )
 
-      await shown(desk.page.getByRole('status').filter({ hasText: taken }), 'the screen does not say one payment was booked by itself and four wait')
+      await shown(desk.page.getByRole('status').filter({ hasText: taken }), 'the screen does not say two payments were booked by itself and four wait')
       await expect(
         desk.page.getByRole('listitem').filter({ hasText: new RegExp(`^${literally(words('review.statement.bookedLine', { whose: '\u0000', amount: '\u0001' })).replace('\u0000', `${literally(byReference.name)}.*`).replace('\u0001', '.+')}$`) }),
         'the screen does not say whose payment was booked by itself',
       ).toHaveCount(1)
+      await expect(
+        desk.page.getByRole('listitem').filter({ hasText: new RegExp(`^${literally(words('review.statement.bookedLine', { whose: '\u0000', amount: '\u0001' })).replace('\u0000', '.*').replace('\u0001', '.+')}$`) }),
+        'the screen does not say that exactly two payments were booked by itself',
+      ).toHaveCount(2)
 
       /* THE ONE BOOKED IS A MEMBER OF THE SEASON ON SALE, AND THE OTHERS ARE NOT. */
       expect(await hisRecord(byReference.person), 'the payment whose reference names him and the season on sale did not make him a member of it').toMatchObject({ active: true, membershipSeason: season })
 
+      /* THE LINE WHOSE REFERENCE NAMES ONE MEMBER AND WHOSE PAYER IS ANOTHER BOOKS THE ONE THE REFERENCE NAMES, and not
+         the one the payer's name is: the two are told apart here and nowhere else. */
+      expect(await hisRecord(namedByTheReference.person), 'the reference names him and the season on sale, and he was not booked').toMatchObject({ active: true, membershipSeason: season })
+
       for (const [member, why] of [
+        [namedByThePayer, 'only his name stands on the line as the payer, and a line with a reference is never booked by the name'],
         [anotherSeason, 'the reference names the season after the one on sale'],
         [byName, 'he has no number and is named only by the payer'],
         [inEuro, 'he pays in euro and the money came in dinars'],
