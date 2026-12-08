@@ -452,11 +452,13 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
     const dated = `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}`
     const number = 100 + Math.floor(Math.random() * 9000)
     const theReferenceOf = (member: FeeMember, of: number) => `${String(of)}${member.memberNumber ?? ''}`
-    /* HIS LINE IS NEVER THE FIRST: the stranger's stands before it. */
+    /* HIS LINE IS NEVER THE FIRST: the stranger's stands before it. AND THE LINE NEXT TO THE STRANGER'S IS ONE THAT WAITS,
+       so „Nije članarina" landing on the line beside the one pressed closes a line that could be closed, and is seen as
+       the wrong line closed and not as a refusal (measured: next to a booked line it was answered with an error). */
     const file = aStatement(number, dated, [
       { payer: nobody, amount: 1500, reference: null, order: `${String(number)}0001`, purpose: 'Donacija' },
-      { payer: byReference.name, amount: owed.expected, reference: theReferenceOf(byReference, season), order: `${String(number)}0002`, purpose: `Članarina za ${String(season)}. godinu` },
-      { payer: anotherSeason.name, amount: owed.expected, reference: theReferenceOf(anotherSeason, season + 1), order: `${String(number)}0003`, purpose: 'Članarina' },
+      { payer: anotherSeason.name, amount: owed.expected, reference: theReferenceOf(anotherSeason, season + 1), order: `${String(number)}0002`, purpose: 'Članarina' },
+      { payer: byReference.name, amount: owed.expected, reference: theReferenceOf(byReference, season), order: `${String(number)}0003`, purpose: `Članarina za ${String(season)}. godinu` },
       { payer: byName.name, amount: owed.expected, reference: null, order: `${String(number)}0004`, purpose: 'Članarina' },
       { payer: inEuro.name, amount: owed.expected, reference: theReferenceOf(inEuro, season), order: `${String(number)}0005`, purpose: 'Članarina' },
     ])
