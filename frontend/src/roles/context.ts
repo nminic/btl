@@ -42,7 +42,9 @@ export const SIGNED_IN_ROLES: readonly SignedInRole[] = ROLES.flatMap((one) =>
  *
  * <p>Not a {@link Moderator}, because the answer of `GET /api/me` is not the row of the matrix: it
  * carries no name and no address, and a record with those made up would be a record that lies about
- * them. What `useMay` reads is the account and the boxes, so that is all this holds.
+ * them. What `useMay` reads is the boxes, so that is all this holds. It held the account as `id` until
+ * 08.12.2026 and nothing read it (PENDING, review of PR 888; measured by a mutation that put 0 there),
+ * and a field nobody reads is one somebody will take for a fact about the matrix.
  *
  * <p><b>`told` is what tells it from the development switch's record, and it is the whole point of
  * having a type of its own.</b> The switch's record is read through the visit's overlay
@@ -55,8 +57,6 @@ export const SIGNED_IN_ROLES: readonly SignedInRole[] = ROLES.flatMap((one) =>
  */
 export type TheServersModerator = {
   readonly told: 'byTheServer'
-  /** The account, which is the id of the moderator's row of the matrix (`ModeratorApi`). */
-  id: number
   /** The codes as `admin_right.code` spells them: `entity:events`, `queue:results`. */
   rights: readonly string[]
 }

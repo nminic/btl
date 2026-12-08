@@ -8,6 +8,7 @@ import { must } from '../../test/at'
 import { renderAt } from '../../test/render'
 import { answeredWith, did, refused, serverThat, type Asked } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
+import { SignOutProbe } from '../../test/SignOutProbe'
 import { setupUser } from '../../test/user'
 
 /**
@@ -361,6 +362,79 @@ describe('leaving a team from the membership screen', () => {
     expect(screen.getByText(`Trenutno si u timu ${MINE.name}.`)).toBeInTheDocument()
     expect(screen.queryByText(sr.membership.noRecordTitle)).not.toBeInTheDocument()
   })
+
+  /**
+   * AN ANSWER ABOUT WHO I AM THAT LANDS AFTER THE READER SIGNED OUT IS NOT WRITTEN (security review of PR 892,
+   * low, „Odjava dok je njihov `GET /api/me` u letu vraća člana A na ekran").
+   *
+   * <p>The leaving is answered 204 and the question that follows it is held; the reader signs out while it is
+   * out; it is then answered with HIS row. Believed, it would give the session his number, his country and his
+   * referral link again after he had gone. The count of `useSession().handovers` is what tells the two apart,
+   * and a screen that does not read it writes the answer.
+   */
+  it('does not give the session back to a reader who signed out while the question about him was out', async () => {
+    const user = setupUser()
+    const me = listOf({
+      role: 'competitor',
+      account: 1,
+      member: {
+        memberNumber: ME.memberNumber,
+        country: ME.country,
+        firstSeason: ME.firstSeason,
+        membershipBasis: ME.membershipBasis,
+        referralCode: ME.referralCode,
+        referredCount: 0,
+      },
+    })
+    let release: () => void = () => undefined
+    const held = new Promise<Response>((resolve) => {
+      release = () => resolve(me)
+    })
+    let left = false
+    const inner = aServerThatIsLeft()
+    let asked: Asked[] = []
+    let asksAfterTheLeaving = 0
+    const outer = serverThat((path, init) => {
+      if (path === '/api/me' && left) {
+        asksAfterTheLeaving += 1
+
+        return held
+      }
+
+      if (init?.method === 'DELETE' && path.endsWith('/membership')) {
+        left = true
+      }
+
+      return null
+    })
+
+    stop = () => {
+      outer.stop()
+      inner.stop()
+    }
+    asked = outer.asked
+
+    renderAt('/sr/moja-clanarina', 'competitor', ME.memberNumber, undefined, DAY, <SignOutProbe />)
+
+    await user.click(
+      await screen.findByRole('button', { name: sr.membership.leaveTeam }, { timeout: SLOW }),
+    )
+    await user.click(screen.getByRole('button', { name: sr.membership.leaveTeamSure }))
+    await waitFor(() => {
+      expect(asksAfterTheLeaving, 'the question about who he is was never put').toBeGreaterThan(0)
+    })
+    expect(asked.some((one) => one.init?.method === 'DELETE')).toBe(true)
+
+    await user.click(screen.getByRole('button', { name: 'Probna odjava' }))
+    expect(screen.getByTestId('the-session')).toHaveTextContent('nobody')
+
+    release()
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 150))
+    })
+
+    expect(screen.getByTestId('the-session')).toHaveTextContent('nobody')
+  }, SLOW)
 
   /**
    * NOTHING IS SENT UNTIL IT IS ASKED TWICE.

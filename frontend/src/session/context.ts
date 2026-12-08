@@ -563,16 +563,28 @@ export type SessionValue = {
   /**
    * HOW MANY TIMES A PERSON HAS BEEN HANDED OVER OR TAKEN AWAY THIS VISIT, read at the moment
    * of asking (a function and not a number, so a reader that holds it across an `await` sees
-   * the count NOW and not the one it rendered with). It goes up on `theServerSignedMeIn` and
-   * on `signOut`, which are the only two things that put a person into the session or take
-   * him out, and nothing else moves it.
+   * the count NOW and not the one it rendered with). It goes up on `signOut`, on
+   * `theServerSignedMeIn` and on `theServerLetSomebodyIn`, which are the only three things that
+   * put a person into the session or take him out, and nothing else moves it. The third is the
+   * moment the server accepts a sign in, which comes BEFORE the answer that says who it was and
+   * may never be followed by one (the sign in whose `GET /api/me` fails, `pages/member/SignIn.tsx`,
+   * `noWho`).
    *
-   * <p>Read by `session/useTheServersSession.ts` and by nothing else: the visit's one
-   * `GET /api/me` notes the count when it is sent and drops its answer if the count has moved
-   * by the time it lands, because an answer about who was at the keyboard BEFORE somebody
-   * signed in or out must not be written over the one who is there now.
+   * <p>Read by every place that asks `GET /api/me` and writes what it hears into the session:
+   * `session/useTheServersSession.ts` (the visit's one question), `pages/member/Membership.tsx`
+   * (leaving a team) and `pages/member/useLetMeIn.ts`. Each notes the count when it sends the
+   * question and drops its answer if the count has moved by the time it lands, because an answer
+   * about who was at the keyboard BEFORE somebody signed in or out must not be written over the
+   * one who is there now. `SignIn` itself is the exception: it is the writer that moves the count.
    */
   handovers: () => number
+  /**
+   * THE SERVER HAS ACCEPTED A SIGN IN, whoever it turns out to be: moves the count behind
+   * {@link handovers} and writes nothing else. Called by `pages/member/SignIn.tsx` the instant
+   * `/api/sign-in` says 204, so a slow answer about the person who was there before is dropped even
+   * when the question that would have named the new one fails.
+   */
+  theServerLetSomebodyIn: () => void
   /**
    * HOW THE CALLER'S OWN MEMBERSHIP IS HELD, as the server answered it, or null where
    * it did not say.

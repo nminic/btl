@@ -1,9 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useToday } from '../../clock/useClock'
-import { clearResourceCache } from '../../data/client'
 import type { BtlEvent, Race, Result } from '../../data/types'
-import { RESULTS } from '../../data/useResource'
 import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
 import { askTheServer, type Answer } from '../account/askTheServer'
@@ -17,6 +15,7 @@ import { ActionButton } from '../../components/ActionButton'
 import { DeleteSheet } from '../admin/DeleteSheet'
 import { whatGoesWith } from '../admin/eventDeletionWords'
 import { EVENT_DELETED } from '../eventDeleted'
+import { dropWhatAnEventTakesWithIt } from '../whatAnEventTakesWithIt'
 
 /**
  * What can be done with an event, from the event's own page.
@@ -168,13 +167,11 @@ export function EventActions({
       return
     }
 
-    /* All three names, because one statement moved all three. The reader is carried to
+    /* Every name of `WHAT_AN_EVENT_TAKES_WITH_IT`, because one statement moved all of them. The reader is carried to
        the calendar next, which reads `events` and `races`, and the standings read the
        results; left in the cache, every one of them would go on drawing what this press
        has just taken away. */
-    clearResourceCache('events')
-    clearResourceCache('races')
-    clearResourceCache(RESULTS)
+    dropWhatAnEventTakesWithIt()
     void navigate(`/${locale}/kalendar?mesec=${event.date.slice(0, 7)}`, { state: EVENT_DELETED })
   }
 

@@ -296,7 +296,7 @@ export type WhoTheServerSaysIAm = {
 export function moderatorAtTheKeyboard(who: WhoTheServerSaysIAm): TheServersModerator | null {
   /* The list IS the question: `rights` is present exactly when the answer names a moderator (`rightsIn` below,
      and the type's own note), so asking it once asks both, and no branch here waits for a state that cannot come. */
-  return who.rights === null ? null : { told: 'byTheServer', id: who.account, rights: who.rights }
+  return who.rights === null ? null : { told: 'byTheServer', rights: who.rights }
 }
 
 /**

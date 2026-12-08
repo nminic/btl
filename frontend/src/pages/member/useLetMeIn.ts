@@ -43,7 +43,7 @@ export function useLetMeIn(): {
   outcome: LettingIn | null
   readAgain: number
 } {
-  const { theServerSignedMeIn } = useSession()
+  const { theServerSignedMeIn, handovers } = useSession()
   const outstanding = useRef(false)
   const [sending, setSending] = useState(false)
   const [outcome, setOutcome] = useState<LettingIn | null>(null)
@@ -63,9 +63,13 @@ export function useLetMeIn(): {
         const answer = await theServerWasAskedToLetMeIn()
 
         if (answer.got === 'done' || answer.got === 'refused') {
+          /* THE COUNT WHEN THE QUESTION GOES OUT, as `session/useTheServersSession.ts` does: an answer
+             about who was there when it was asked is not written over who is there now (security
+             review of PR 892, low). */
+          const handedWhenAsked = handovers()
           const who = await whoTheServerSaysIAm()
 
-          if (who !== null) {
+          if (who !== null && handovers() === handedWhenAsked) {
             theServerSignedMeIn(who)
           }
 
@@ -90,7 +94,7 @@ export function useLetMeIn(): {
         setSending(false)
       }
     },
-    [theServerSignedMeIn],
+    [theServerSignedMeIn, handovers],
   )
 
   return { letMeIn, sending, outcome, readAgain }

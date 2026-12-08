@@ -586,6 +586,7 @@ function renderInbox(
     theServerHasAnswered: true,
     theServerAnswered: vi.fn(),
     handovers: () => 0,
+    theServerLetSomebodyIn: vi.fn(),
     myMembershipBasis: null,
     myMembershipSeason: null,
     /* Null all three, because this session is built for a screen that reads none of

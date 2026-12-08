@@ -1631,7 +1631,7 @@ describe('the seasons the server says he may send a run of', () => {
  * pravima"), read so that a word the portal could not read never opens a door.
  */
 describe('the boxes the server says are his', () => {
-  it('are the list it answered a moderator with, in its order, and the record names his account', async () => {
+  it('are the list it answered a moderator with, in its order, and the record carries nothing else', async () => {
     server = serverThat(() =>
       saying(JSON.stringify({ role: 'moderator', account: 9, rights: ['queue:results', 'entity:events'] })),
     )
@@ -1641,7 +1641,6 @@ describe('the boxes the server says are his', () => {
     expect(who.rights).toEqual(['queue:results', 'entity:events'])
     expect(moderatorAtTheKeyboard(who)).toEqual({
       told: 'byTheServer',
-      id: 9,
       rights: ['queue:results', 'entity:events'],
     })
   })
@@ -1659,7 +1658,7 @@ describe('the boxes the server says are his', () => {
     /* Still signed in, and still a moderator: a list the portal could not read takes his boxes and nothing else. */
     expect(who.role).toBe('moderator')
     expect(who.rights).toEqual([])
-    expect(moderatorAtTheKeyboard(who)).toEqual({ told: 'byTheServer', id: 9, rights: [] })
+    expect(moderatorAtTheKeyboard(who)).toEqual({ told: 'byTheServer', rights: [] })
   })
 
   it.each(['superadmin', 'competitor'])('belong to nobody who is a %s, even where a list rides beside him', async (role) => {

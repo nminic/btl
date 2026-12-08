@@ -42,6 +42,15 @@ const RESULTED: Attending[] = ROWS.map((one) =>
   one.raceId === 11 && one.memberNumber === '000002' ? { ...one, resultEntered: true } : one,
 )
 
+/* THE SAME ROWS WITH THE RESULT ON THE ONLY RACE OF AN EVENT THE MEMBER IS GOING TO (PENDING, PR 893): 000005 is on
+   race 11 and on no other race of the first event, and a result of his on it is in. The first set cannot say whether
+   the number on the calendar counts such a member: 000002 is on the other race of that event as well, so a count
+   that skipped the row of a result still said 2, from the OTHER source of the same number. Here the only row of a
+   member that carries `resultEntered` is the only way he reaches the event. */
+const RESULTED_ONLY_WAY: Attending[] = ROWS.map((one) =>
+  one.raceId === 11 && one.memberNumber === '000005' ? { ...one, resultEntered: true } : one,
+)
+
 describe('who is going', () => {
   it('to one race is the members of that race, in the order the server answered, and of no other race', () => {
     expect(goingTo(ROWS, 11)).toEqual(['000002', '000005'])
@@ -80,5 +89,8 @@ describe('who is going', () => {
     /* The decision is about the list on the profile; who is going to a race and how many to an event are not. */
     expect(goingTo(RESULTED, 11)).toEqual(['000002', '000005'])
     expect(membersGoingByEvent(RESULTED, RACES).get(1)).toBe(2)
+    /* And where the result is on the only road a member has to the event: he is still counted. */
+    expect(membersGoingByEvent(RESULTED_ONLY_WAY, RACES).get(1)).toBe(2)
+    expect(goingTo(RESULTED_ONLY_WAY, 11)).toEqual(['000002', '000005'])
   })
 })

@@ -13,6 +13,7 @@ import {
   type InvoiceAnswered,
 } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
+import { SignOutProbe } from '../../test/SignOutProbe'
 import { setupUser } from '../../test/user'
 
 /**
@@ -264,6 +265,56 @@ describe('no button', () => {
 })
 
 describe('after the press', () => {
+  /**
+   * AN ANSWER ABOUT WHO I AM THAT LANDS AFTER THE READER SIGNED OUT IS NOT WRITTEN (security review of PR 892,
+   * low). The route let him in (201) and the question that follows is held; he signs out while it is out; it is
+   * then answered with HIS page. Believed, it would put his number and his season back into the session of
+   * nobody. `useLetMeIn` reads the count of handovers before it asks and after, as the visit's own question does.
+   */
+  it('does not give the session back to a reader who signed out while the question about him was out', async () => {
+    const user = setupUser()
+    const inner = aServer()
+    let release: () => void = () => undefined
+    const held = new Promise<Response>((resolve) => {
+      release = () => resolve(json({ role: 'competitor', account: 1, member: aLapsedMembersPage }))
+    })
+    let pressed = false
+    let asksAfterThePress = 0
+    const outer = serverThat((path, init) => {
+      if (path === '/api/me' && pressed) {
+        asksAfterThePress += 1
+
+        return held
+      }
+
+      if (path === '/api/me/membership' && init?.method === 'POST') {
+        pressed = true
+      }
+
+      return null
+    })
+
+    stops.push(outer.stop)
+    renderAt('/sr/moja-clanarina', 'competitor', LAPSED, undefined, IN_THE_WINDOW, <SignOutProbe />)
+
+    expect(await screen.findByText('5.100 RSD')).toBeVisible()
+    await user.click(await theButton())
+    await waitFor(() => {
+      expect(asksAfterThePress, 'the question about who he is was never put').toBeGreaterThan(0)
+    })
+    expect(inner.asked.some((one) => one.init?.method === 'POST')).toBe(true)
+
+    await user.click(screen.getByRole('button', { name: 'Probna odjava' }))
+    expect(screen.getByTestId('the-session')).toHaveTextContent('nobody')
+
+    release()
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 150))
+    })
+
+    expect(screen.getByTestId('the-session')).toHaveTextContent('nobody')
+  }, SLOW)
+
   it('says the season he is in, and the page says what the server now says', async () => {
     const user = setupUser()
     const asked = openHisPage()

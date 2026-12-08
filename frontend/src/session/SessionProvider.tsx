@@ -60,6 +60,16 @@ export function SessionProvider({
      and by nothing else. */
   const handed = useRef(0)
   const handovers = useCallback(() => handed.current, [])
+  /* A SIGN IN THE SERVER HAS ACCEPTED, counted at that moment and not when the answer to „who is it"
+     comes back (security review of PR 892, low). `SignIn` calls it the instant `/api/sign-in` answers 204,
+     before it asks `GET /api/me`: if that second question comes back as a 502 the portal never learns who
+     the new person is and `theServerSignedMeIn` is never reached, so a slow answer about the person who
+     WAS there would find the count where it left it and be believed. It writes no account: that stays
+     `theServerSignedMeIn`'s alone. The same shape as `signOut`, which also moves the count and writes
+     nothing about anybody. */
+  const theServerLetSomebodyIn = useCallback(() => {
+    handed.current += 1
+  }, [])
   /* THE TWO CACHES THAT ANSWER DIFFERENTLY TO DIFFERENT READERS FOLLOW WHO IS SIGNED IN
      (02.10.2026). Worked out here, from the two facts this provider already holds and while
      it renders, because it is the one place that renders before every screen under it and
@@ -375,6 +385,7 @@ export function SessionProvider({
       theServerHasAnswered,
       theServerAnswered,
       handovers,
+      theServerLetSomebodyIn,
       /* One question, one answer, worked out here from the only two facts there are.
          The member number wins where both are set, because every screen that draws a
          member reads THROUGH it: the account number names a row of `account` and the
@@ -472,6 +483,7 @@ export function SessionProvider({
       theServerHasAnswered,
       theServerAnswered,
       handovers,
+      theServerLetSomebodyIn,
       inbox,
       applications,
       apply,
