@@ -46,7 +46,10 @@ let server: { stop: () => void } | null = null
 let holder: typeof B | null = null
 let deliverTheHeldAnswer: () => void = () => undefined
 /** What B's own `GET /api/me` says once B is in: his row, or a 502 (the sign in that is never followed by a who). */
-let meOfB: 'answers' | 'fails' = 'answers'
+let meOfB: 'answers' | 'fails' | 'is still out' = 'answers'
+/** Whether B's own question has been put, for the case that answers the visit's while it is still out. */
+let bWasAsked = false
+let failBsQuestion: () => void = () => undefined
 /** What `/api/sign-in` says: 204 and a session, or a 401 and nothing changed. */
 let signInSays: 'lets in' | 'refuses' = 'lets in'
 
@@ -83,6 +86,14 @@ function aServerWhoseFirstAnswerIsLate(): void {
 
       if (holder !== null && meOfB === 'fails') {
         return answeredWith(502)
+      }
+
+      if (holder !== null && meOfB === 'is still out') {
+        bWasAsked = true
+
+        return new Promise<Response>((resolve) => {
+          failBsQuestion = () => resolve(answeredWith(502))
+        })
       }
 
       return holder === null ? answeredWith(401) : json(holder)
@@ -160,6 +171,7 @@ async function signInAsB(): Promise<void> {
 
 beforeEach(() => {
   meOfB = 'answers'
+  bWasAsked = false
   signInSays = 'lets in'
   forgetEveryCookie()
   document.cookie = 'XSRF-TOKEN=imam'
@@ -236,6 +248,26 @@ describe("an answer to the visit's question that lands after a sign in whose own
 
     await letItLand()
 
+    expect(screen.getByTestId('who')).toHaveTextContent(AS_NOBODY)
+  })
+
+  it("is dropped when it lands while B's own question is still out, and not only after that one failed", { timeout: SLOW }, async () => {
+    /* THE OTHER STATE OF WHEN: the count moves the moment the server says yes, not the moment it has said who.
+       Answered after the sign in and before B's question comes back, the visit's answer is the one that would
+       be believed if the count moved only afterwards. */
+    meOfB = 'is still out'
+    aServerWhoseFirstAnswerIsLate()
+    renderAt('/sr/prijava', 'visitor', null, undefined, null, <Probe />)
+
+    await signInAsB()
+    await waitFor(() => expect(bWasAsked).toBe(true))
+
+    await letItLand()
+
+    expect(screen.getByTestId('who')).toHaveTextContent(AS_NOBODY)
+
+    failBsQuestion()
+    await screen.findByText(/Prijava nije završena/)
     expect(screen.getByTestId('who')).toHaveTextContent(AS_NOBODY)
   })
 
