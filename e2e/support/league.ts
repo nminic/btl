@@ -27,7 +27,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { Person } from './portal.ts'
-import { aConfirmedMember, theDueOf } from './seed.ts'
+import { aConfirmedMember, theDueOf, type Registering } from './seed.ts'
 import { E2E, notMeasured, thisRun, type State } from './stack.ts'
 
 /** Whether a member may report a run of the running year himself on each day of the suite (`seasonsOpenForAReport`). */
@@ -127,10 +127,10 @@ export type Member = { name: string; memberNumber: string; session: string; pers
  * superadmin books his payment), and named with a mark nobody else is given. His session is kept in a file of
  * this run, which is what a browser of a case opens his screens with.
  */
-export async function aPaidMember(state: State, who: string): Promise<Member> {
+export async function aPaidMember(state: State, who: string, registering: Registering = {}): Promise<Member> {
   const tag = `${who}${aMark()}`
   const where = { day: state.day, backend: state.backend, mailbox: state.mailbox }
-  const { person } = await aConfirmedMember(where, tag)
+  const { person } = await aConfirmedMember(where, tag, undefined, registering)
   const firstName = `E2e${tag}`
   const admin = theSuperadmin(state)
   const due = await theDueOf(admin, firstName)
