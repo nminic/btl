@@ -25,7 +25,26 @@
  *       number and the season follow the booking, under the member's own reading.</li>
  *   <li>ADL, the route that writes „ćutke zanemaruje ključ koji ne poznaje; spoj ključa sa ekrana i ključa koji ruta
  *       čita drži test, ne ruta": every key of the body a screen sends is read back from the route.</li>
+ *   <li>C3: „Uplata bez poziva na broj knjiži se sama po imenu" only for a member with a number, so „Prijavljen koji još
+ *       nema članski broj se po imenu ne knjiži sam; njegova uplata ostaje predlog sa „Potvrdi”."; „Stavka koja nije
+ *       članarina (donacija, uplatilac nije član, povraćaj) zatvara se dugmetom „Nije članarina", bez knjiženja"; and „sa
+ *       dinarske stavke izvoda ne knjiži se članu koji plaća u evrima".</li>
+ *   <li>C6: „Oslobođenje se odobrava za svaku sezonu posebno, nikad zauvek.", the window „Odobri oslobođenje od
+ *       članarine za sezonu {godina}?" and „Oslobođenje je upisano.", and „Prozor za potvrdu storna glasi po osnovu:".</li>
  * </ul>
+ *
+ * <p><b>THE TRAIL OF AN EXEMPTION IS NOT MEASURED HERE, and that is a boundary, not a pass</b> (the coordinator's choice,
+ * 08.12.2026, his reasoning and not a decision of the owner's). ADL „Trag ko je odobrio ide uz svaku radnju koja prašta
+ * novac" asks that an exemption carries who granted it and when; but the server takes both from the session of whoever
+ * asks (`GrantingASeason`), no route serves them and no screen reads them, so between a screen and the server there is
+ * nothing to hold. The proposal's sentence for C6, „ekran mora da ga traži i pošalje", does not describe the portal and
+ * was wrong: the body of `POST /api/memberships` is `{competitorId, ground}` and the row's is `{basis, season}`, and
+ * neither names a person or an instant.
+ *
+ * <p><b>What these cases do not reach either:</b> PayPal's own page and a card; „Odobri iz balansa" and the reduced
+ * amount it asks about (the balance is measured only on the slip); a statement line „Već evidentirano" and its
+ * „Potvrdi" (C3 measures the four ways a line is not booked by itself, and the one booked); the renewal window and a
+ * shut running season (C4, phase 3); the English screens; and widths other than the browser's own.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { THE_CATEGORY_IS_CHOSEN_ON, THE_SLIP_IS_DRAWN_ON, aMark } from './support/league.ts'

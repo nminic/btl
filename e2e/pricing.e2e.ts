@@ -72,7 +72,7 @@ test.beforeEach(async () => {
 /** What the route keeps of a row, the three things its form writes. */
 const written = (row: PriceRow | undefined) => (row === undefined ? undefined : { label: row.label, eur: row.eur, rsd: row.rsd })
 
-test('C5: the superadmin changes the price of the period in force, and the slip of a member of Serbia, PayPal\'s amount and the list of payments ask the new one, while a member who paid before keeps his season', async ({ browser }) => {
+test('C5: the superadmin changes the price of the period in force, and the slip of a member of Serbia and the list of payments ask the new one, in each money, while a member who paid before keeps his season', async ({ browser }) => {
   test.setTimeout(300_000)
 
   const admin = Person.fromTheSessionIn(state.backend, state.roles.superadmin ?? '')
