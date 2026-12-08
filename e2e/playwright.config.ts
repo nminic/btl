@@ -41,6 +41,7 @@ export default defineConfig({
     { name: 'the-public', testMatch: ['public.e2e.ts', 'ears.e2e.ts', 'preview.e2e.ts', 'unknown.e2e.ts'], dependencies: ['the-stack'] },
     { name: 'the-account', testMatch: ['signIn.e2e.ts', 'registration.e2e.ts', 'readers.e2e.ts', 'doors.e2e.ts'], dependencies: ['the-stack'] },
     { name: 'the-league', testMatch: ['results.e2e.ts', 'events.e2e.ts'], dependencies: ['the-stack'] },
-    { name: 'the-stack-gone', testMatch: 'stackGone.e2e.ts', dependencies: ['the-stack', 'the-public', 'the-account', 'the-league'] },
+    { name: 'the-profile', testMatch: ['profile.e2e.ts', 'members.e2e.ts'], dependencies: ['the-stack'] },
+    { name: 'the-stack-gone', testMatch: 'stackGone.e2e.ts', dependencies: ['the-stack', 'the-public', 'the-account', 'the-league', 'the-profile'] },
   ],
 })
