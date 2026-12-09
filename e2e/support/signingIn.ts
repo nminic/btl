@@ -19,7 +19,8 @@ const THE_GAP_NGINX_ALLOWS = 6_500
 
 let lastThroughTheForm = 0
 
-async function untilTheDoorIsOpen(): Promise<void> {
+/** Waits until a sign in through the form is far enough from the last one for nginx to let it through. */
+export async function untilTheDoorIsOpen(): Promise<void> {
   const wait = lastThroughTheForm + THE_GAP_NGINX_ALLOWS - Date.now()
 
   if (wait > 0) {

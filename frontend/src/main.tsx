@@ -6,12 +6,13 @@ import './app/stylesheets'
 import App from './app/App.tsx'
 import { loadTheDevControlsBeforeDrawing } from './app/devControls'
 import { forgetTheChosenTheme } from './app/forgetTheTheme'
+import { router } from './app/router'
 import { reloadOnceWhenAPieceIsGone } from './app/staleChunks'
 import { startTheFirstDictionary } from './i18n/config'
 
-/* A tab opened before a deploy asks for pieces the deploy replaced; it reads the page again once
-   (`app/staleChunks.ts`). */
-reloadOnceWhenAPieceIsGone(window)
+/* A tab opened before a deploy asks for pieces the deploy replaced; it reads the page again once, at the
+   address the router was going to (`app/staleChunks.ts`). */
+reloadOnceWhenAPieceIsGone(window, () => router.state.navigation)
 
 /* The choice of the light theme some readers made before it left the portal, taken out of their
    browser (`app/forgetTheTheme.ts`). */

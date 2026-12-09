@@ -13,13 +13,15 @@
  * same page is shown the screen's failure instead of a fresh page". That is the coordinator's decision of 22.11.2026,
  * reported to the owner, and not a sentence of the owner's.
  *
- * <p><b>A BOUNDARY, FOUND AND NOT CHOSEN</b> (PDL, 09.12.2026, „Stara kartica posle novog izdanja"): the page is read again
- * at the address the tab STOOD at, and not at the one it was going to, because the router does not move to a screen before
- * the screen is loaded (`app/screens.tsx`, „The router waits for the screen before it moves to it"). So the reader is on the
- * new release and on the old screen, and a second press takes him where he was going. Measured on 09.12.2026 and given to
- * the owner, who chose that a small PR of the portal fixes it after e2e. Until then the cases below hold exactly that: one
- * reading of the page, the new release drawn, and the second press arriving. The day it is fixed, the assertion that names
- * the old address fails, and is the one to change.
+ * <p><b>ONE PRESS ARRIVES</b> (PDL, owner, 09.12.2026, „Stara kartica posle novog izdanja: posle ponovnog učitavanja portal
+ * sam otvara ekran koji je čitalac tražio."): the page is read again at the address the press was going to, with its query
+ * and with the state the navigation carried, and not at the one the tab stood at (`app/staleChunks.ts`). Until the PR that
+ * did that, the page was read again where the tab stood, since the router does not move to a screen before the screen is
+ * loaded (`app/screens.tsx`), and a second press was needed; so every case below asks for the address the reader asked for
+ * and for its screen after ONE press and one reading of the page. Two ways in stand here besides the plain link: a link
+ * with a query, and a link that carries the state the sign in page reads to send the reader back. `navigate()` from the
+ * code is the same navigation of the router and is measured in `frontend/src/app/staleChunks.router.test.tsx`, not here,
+ * for the length of the job.
  *
  * <p><b>Each piece the old tab asks for must be missing</b>, or nothing was measured: a tab that finds the piece it asks for
  * is a tab over a deploy that did not change it, and that is NOT MEASURED, never a pass.
@@ -28,7 +30,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test'
 import { listen } from './support/listening.ts'
 import { open, untilItStopsTalking, type Visit } from './support/opening.ts'
 import { ReleaseStack, THE_SECOND_RELEASE, theEntryServedAt } from './support/release.ts'
-import { theAccountMenu } from './support/signingIn.ts'
+import { theAccountMenu, untilTheDoorIsOpen } from './support/signingIn.ts'
 import { notMeasured, readState, theDay } from './support/stack.ts'
 import { press, quiet, shown, withVisits } from './support/visits.ts'
 import { words } from './support/words.ts'
@@ -104,6 +106,16 @@ const howItWasLoaded = (page: Page) => page.evaluate(() => performance.getEntrie
 /** The link of the navigation to the calendar, a screen loaded the first time it is opened. */
 const theCalendar = (page: Page) => page.getByRole('navigation').getByRole('link', { name: words('nav.calendar'), exact: true }).first()
 
+/** The address a page stands at: the path and the query, which the reader asked for together. */
+function theAddress(page: Page): string {
+  const read = new URL(page.url())
+
+  return `${read.pathname}${read.search}`
+}
+
+/** How many entries the history of the tab holds. */
+const theHistory = (page: Page) => page.evaluate(() => window.history.length)
+
 /** Waits until the page has been read again once, and has stopped talking. */
 async function readAgain(visit: Visit, watched: Watched): Promise<void> {
   await expect.poll(watched.loads, { message: 'the old tab was not read again after the piece was missing', timeout: 30_000 }).toBeGreaterThanOrEqual(1)
@@ -122,7 +134,7 @@ async function theNextReleaseUnder(page: Page): Promise<void> {
   }
 }
 
-test('P6, a visitor: the old tab asks for a piece that is gone, is read again once into the new release, and the second press reaches the screen', async ({ browser }) => {
+test('P6, a visitor: the old tab asks for a piece that is gone, is read again once into the new release at the screen pressed, and a step back returns', async ({ browser }) => {
   const tab = await aTab(browser, undefined)
 
   await withVisits([tab], async () => {
@@ -144,16 +156,101 @@ test('P6, a visitor: the old tab asks for a piece that is gone, is read again on
     expect((await whatThePageIs(tab.page)).release, 'the page read again is not the second release').toBe(THE_SECOND_RELEASE)
     await shown(tab.page.getByRole('heading', { level: 1 }), 'the page read again draws no screen')
     await expect(tab.page.getByRole('heading', { level: 1, name: words('error.title') }), 'the page read again is the screen\'s failure').toHaveCount(0)
-    /* THE BOUNDARY: read again at the address it stood at (PDL, 09.12.2026, „Stara kartica posle novog izdanja"). */
-    expect(new URL(tab.page.url()).pathname, 'the page was read again somewhere else than the address the tab stood at').toBe('/sr')
+    /* ONE PRESS ARRIVES (PDL, 09.12.2026, „Stara kartica posle novog izdanja"). */
+    expect(theAddress(tab.page), 'the page was not read again at the address the reader pressed').toBe('/sr/kalendar')
+    await shown(tab.page.getByRole('heading', { level: 1, name: words('calendar.title') }), 'the one press did not reach the calendar')
 
-    await press(theCalendar(tab.page))
-    await shown(tab.page.getByRole('heading', { level: 1, name: words('calendar.title') }), 'the second press did not reach the calendar')
-    expect(watched.loads(), 'the second press read the page again').toBe(1)
+    /* AND THE ENTRY THE READER LEFT IS STILL THERE: the reload read a new entry, as the router would have written it, and
+       did not write over the one before. */
+    await tab.page.goBack()
+    await expect.poll(() => theAddress(tab.page), { message: 'a step back from the calendar did not return to the front page', timeout: 30_000 }).toBe('/sr')
   })
 })
 
-test('P6, a member: the old tab of a member signed in is read again into the new release still signed in, and reaches a screen that asks for it', async ({ browser }) => {
+test('P6, a link with a query: the old tab is read again once at the address of the link with its query, and the screen is drawn', async ({ browser }) => {
+  const tab = await aTab(browser, undefined)
+  const season = day.slice(0, 4)
+
+  await withVisits([tab], async () => {
+    await open(tab, `${stack.state.portal}/sr/tabela?sezona=${season}`)
+
+    const watched = watch(tab.page)
+    const theTeams = tab.page.getByRole('group', { name: words('rankings.title') }).getByRole('link', { name: words('teams.title'), exact: true })
+
+    await shown(theTeams, 'the tables do not show the card of the teams')
+    expect(await theTeams.getAttribute('href'), 'the card of the teams does not carry the season it was opened with').toBe(`/sr/timovi?sezona=${season}`)
+    expect(await theTeams.getAttribute('aria-current'), 'the tables already mark the card of the teams as the one being read').toBeNull()
+
+    await theNextReleaseUnder(tab.page)
+    await press(theTeams)
+    await readAgain(tab, watched)
+
+    expect(watched.missing.length, 'the piece the old tab asked for the teams was not answered as missing').toBeGreaterThan(0)
+    expect(watched.loads(), 'the old tab was read again more than once').toBe(1)
+    expect((await whatThePageIs(tab.page)).release, 'the page read again is not the second release').toBe(THE_SECOND_RELEASE)
+    expect(theAddress(tab.page), 'the page was not read again at the address of the link, with its query').toBe(`/sr/timovi?sezona=${season}`)
+    /* The tables and the teams share their heading, so the screen is told by the card it marks as the one being read. */
+    await expect(theTeams, 'the one press did not reach the teams').toHaveAttribute('aria-current', 'page', { timeout: 30_000 })
+  })
+})
+
+test('P6, a visitor on a screen that asks for a sign in: the old tab is read again once at the sign in, which then sends him back to that screen', async ({ browser }) => {
+  const tab = await aTab(browser, undefined)
+  const member = stack.state.people.member
+
+  if (member === undefined) {
+    throw notMeasured('the release stack made no member to sign in with')
+  }
+
+  /* THE WAY BACK CARRIES A QUERY, so it cannot be told apart from nowhere to go back to by the screen alone. The member of this
+     stack has never paid, and every screen of a member sends such a member on to „Moja članarina" (`SentToTheFee.tsx`), the
+     profile a sign in with nowhere to go back to opens among them. So a sign in that lost the way back lands on
+     `/sr/moja-clanarina` too, and only the query the way back carries (`SignedOut.tsx` puts it in) tells the two apart:
+     measured, without it the mutation that drops the navigation's state passed this case. */
+  const cameFrom = '/sr/moja-clanarina?odakle=stara-kartica'
+
+  await withVisits([tab], async () => {
+    await open(tab, `${stack.state.portal}${cameFrom}`)
+    await shown(tab.page.getByRole('heading', { level: 1, name: words('signIn.needed') }), 'the screen of the membership does not ask a visitor to sign in')
+
+    const watched = watch(tab.page)
+
+    await theNextReleaseUnder(tab.page)
+    /* The way to the sign in page from the screen that asked for it, and not the one in the header: only this one carries the
+       address to come back to (`pages/member/SignedOut.tsx`). */
+    await press(tab.page.getByRole('main').getByRole('link', { name: words('nav.login'), exact: true }))
+    await readAgain(tab, watched)
+
+    expect(watched.missing.length, 'the piece the old tab asked for the sign in was not answered as missing').toBeGreaterThan(0)
+    expect(watched.loads(), 'the old tab was read again more than once').toBe(1)
+    expect((await whatThePageIs(tab.page)).release, 'the page read again is not the second release').toBe(THE_SECOND_RELEASE)
+    expect(theAddress(tab.page), 'the page was not read again at the sign in').toBe('/sr/prijava')
+    await shown(tab.page.getByRole('heading', { level: 1, name: words('signIn.title') }), 'the one press did not reach the sign in')
+
+    /* THE SIGN IN SENDS HIM BACK WHERE HE CAME FROM (PDL, owner, 07.11.2026, „Prijava vraća čitaoca na adresu sa koje je
+       došao"), which it reads off the state of the navigation that the reload had to carry; without it, it sends him to
+       „Moj profil". */
+    await untilTheDoorIsOpen()
+    await tab.page.getByLabel(words('signIn.email')).fill(member.email)
+    await tab.page.getByLabel(words('signIn.password'), { exact: true }).fill(stack.state.password)
+
+    const [answered] = await Promise.all([
+      tab.page.waitForResponse((one) => new URL(one.url()).pathname === '/api/sign-in' && one.request().method() === 'POST'),
+      press(tab.page.getByRole('button', { name: words('signIn.submit') })),
+    ])
+
+    if (answered.status() === 429) {
+      throw notMeasured('nginx refused the sign-in with 429: the cases signed in faster than its limit allows')
+    }
+
+    await shown(theAccountMenu(tab.page), 'the visitor is not signed in')
+    await shown(tab.page.getByRole('heading', { level: 1, name: words('membership.title') }), 'the member is not on the screen of his membership')
+    await expect.poll(() => theAddress(tab.page), { message: 'the sign in did not send the reader back to the address he came from', timeout: 30_000 }).toBe(cameFrom)
+    expect(watched.loads(), 'signing in read the page again').toBe(1)
+  })
+})
+
+test('P6, a member: the old tab of a member signed in is read again once into the new release still signed in, at the screen that asks for it', async ({ browser }) => {
   const tab = await aTab(browser, stack.state.roles.member)
 
   await withVisits([tab], async () => {
@@ -163,19 +260,17 @@ test('P6, a member: the old tab of a member signed in is read again into the new
     const watched = watch(tab.page)
 
     await theNextReleaseUnder(tab.page)
-    await press(theCalendar(tab.page))
+    await press(theAccountMenu(tab.page))
+    await press(tab.page.getByRole('link', { name: words('nav.membership'), exact: true }))
     await readAgain(tab, watched)
 
     expect(watched.missing.length, 'the piece the old tab of the member asked for was not answered as missing').toBeGreaterThan(0)
 
     expect(watched.loads(), 'the old tab of the member was read again more than once').toBe(1)
     expect((await whatThePageIs(tab.page)).release, 'the member\'s page read again is not the second release').toBe(THE_SECOND_RELEASE)
+    expect(theAddress(tab.page), 'the member\'s page was not read again at the screen he pressed').toBe('/sr/moja-clanarina')
     await shown(theAccountMenu(tab.page), 'the member is not signed in after the page was read again')
-
-    await press(theAccountMenu(tab.page))
-    await press(tab.page.getByRole('link', { name: words('nav.membership'), exact: true }))
-    await shown(tab.page.getByRole('heading', { level: 1, name: words('membership.title') }), 'the member did not reach the screen that asks for a member')
-    expect(watched.loads(), 'reaching the member\'s screen read the page again').toBe(1)
+    await shown(tab.page.getByRole('heading', { level: 1, name: words('membership.title') }), 'the one press did not reach the screen that asks for a member')
   })
 })
 
@@ -211,10 +306,13 @@ test('P6, never in a circle: a tab the browser itself has read again meets the n
     expect(await howItWasLoaded(tab.page), 'the tab was not read again by the browser before the deploy').toBe('reload')
 
     const watched = watch(tab.page)
+    const entries = await theHistory(tab.page)
 
     await theNextReleaseUnder(tab.page)
     await press(theCalendar(tab.page))
     await shown(tab.page.getByRole('heading', { level: 1, name: words('error.title') }), 'the tab read again by hand does not show the screen\'s failure')
+    /* The one entry the router writes for the failure, and none for a reload that did not happen. */
+    expect(await theHistory(tab.page), 'a tab that is not read again had an entry written for a reload').toBe(entries + 1)
 
     expect(watched.missing.length, 'the piece the tab read again by hand asked for was not answered as missing').toBeGreaterThan(0)
 
