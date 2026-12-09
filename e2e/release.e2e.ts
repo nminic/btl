@@ -135,10 +135,10 @@ test('P6, a visitor: the old tab asks for a piece that is gone, is read again on
     await press(theCalendar(tab.page))
     await readAgain(tab, watched)
 
-    if (watched.missing.length === 0) {
-      throw notMeasured('the old tab found every piece it asked for, so the deploy replaced nothing it reached')
-    }
-
+    /* A PIECE THE DEPLOY TOOK AWAY IS ANSWERED AS MISSING, and never with the page: nginx names the pieces to be kept for a
+       year (`location /assets/`, `immutable`), so a page answered under a piece's name would be kept under it. Whether the
+       deploy took the piece away at all is asked before the press (`theNextReleaseUnder`), so here it is a claim. */
+    expect(watched.missing.length, 'the piece the old tab asked for was not answered as missing').toBeGreaterThan(0)
     expect(watched.loads(), 'the old tab was read again more than once').toBe(1)
     expect(await howItWasLoaded(tab.page), 'the page was not read again').toBe('reload')
     expect((await whatThePageIs(tab.page)).release, 'the page read again is not the second release').toBe(THE_SECOND_RELEASE)
@@ -166,9 +166,7 @@ test('P6, a member: the old tab of a member signed in is read again into the new
     await press(theCalendar(tab.page))
     await readAgain(tab, watched)
 
-    if (watched.missing.length === 0) {
-      throw notMeasured('the old tab of the member found every piece it asked for')
-    }
+    expect(watched.missing.length, 'the piece the old tab of the member asked for was not answered as missing').toBeGreaterThan(0)
 
     expect(watched.loads(), 'the old tab of the member was read again more than once').toBe(1)
     expect((await whatThePageIs(tab.page)).release, 'the member\'s page read again is not the second release').toBe(THE_SECOND_RELEASE)
@@ -218,9 +216,7 @@ test('P6, never in a circle: a tab the browser itself has read again meets the n
     await press(theCalendar(tab.page))
     await shown(tab.page.getByRole('heading', { level: 1, name: words('error.title') }), 'the tab read again by hand does not show the screen\'s failure')
 
-    if (watched.missing.length === 0) {
-      throw notMeasured('the tab read again by hand found every piece it asked for')
-    }
+    expect(watched.missing.length, 'the piece the tab read again by hand asked for was not answered as missing').toBeGreaterThan(0)
 
     expect(watched.loads(), 'the tab read again by hand was read again once more').toBe(0)
     expect((await whatThePageIs(tab.page)).release, 'the tab read again by hand moved to the second release').toBeNull()

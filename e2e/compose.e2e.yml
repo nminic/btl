@@ -75,7 +75,10 @@ services:
       BTL_TRANSLATOR_REGION: ""
       # The seed makes every account of the suite through the registration route, straight to the
       # backend and so from one network, and production's five an hour would refuse the sixth.
-      BTL_ATTEMPTS_REGISTRATIONS_PER_HOUR: "100"
+      # 300 and not 100 since 09.12.2026: with the cases of the administration (T3, T4) the whole
+      # suite on the day the window of the transfers is open registered more than a hundred within
+      # the hour, and the hundred and first was refused with 429 (measured on CI, PR 905).
+      BTL_ATTEMPTS_REGISTRATIONS_PER_HOUR: "300"
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=55 -XX:+UseSerialGC -Xss512k"
     mem_limit: 640m
     healthcheck:

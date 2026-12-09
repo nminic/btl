@@ -185,8 +185,7 @@ if (!windowIsOpen) {
 
       expect(refused.status(), `what the administration's making of a team answered on a shut day: ${await whatItSaid(refused)}`).toBe(409)
       expect(await whatItSaid(refused), 'the refusal does not name the shut window').toContain('theWindowIsShut')
-      await shown(form.getByRole('alert'), 'the screen does not say why the team was not made')
-      await expect(form.getByRole('alert'), 'the screen does not say why the team was not made').not.toHaveText('')
+      await shown(desk.page.getByText(words('teams.proposeShut'), { exact: true }), 'the screen does not say why the team was not made')
     })
 
     expect(await theTeamNamed(state, name), 'a team was made while the window is shut').toBeUndefined()

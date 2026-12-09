@@ -712,10 +712,13 @@ test('A4 at 16:30 on 1.1.2028: the league of 2027 refuses a change on the screen
     await shown(desk.page.getByText(words('admin.leagueSaveRefused.theSeasonIsFrozen'), { exact: true }), 'the screen does not say the league\'s season is frozen')
 
     /* THE SEASON IS ASKED OF THE LEAGUE AND NOT OF THE FORM: sent with 2028, the change of the league of 2027 is refused all the same. */
-    expect(
-      (await admin.send('PUT', `/api/leagues/${String(leagueOf2027.id)}`, { name: `${leagueOf2027.name} preimenovana`, slug: leagueOf2027.slug, season: 2028, rules: '', prizes: '', highlightsEvents: false })).status,
-      'the frozen league changed when the change named a live season',
-    ).toBe(409)
+    const named2028 = await admin.send('PUT', `/api/leagues/${String(leagueOf2027.id)}`, { name: `${leagueOf2027.name} preimenovana`, slug: leagueOf2027.slug, season: 2028, rules: '', prizes: '', highlightsEvents: false })
+
+    expect(named2028.status, 'the frozen league changed when the change named a live season').toBe(409)
+    /* BY ITS REASON AND NOT ONLY ITS NUMBER: the same 409 is the answer to a season moved while the league counts races
+       (`theSeasonCannotMoveWhileRacesCount`), so the number alone holds no claim about the freeze (measured 09.12.2026: the
+       freeze asked of the form's season answered that one, and the number let it through). */
+    expect(named2028.text, 'the change naming a live season was refused for another reason than the freeze').toContain('theSeasonIsFrozen')
 
     /* A RACE IN, AND A MARK: refused. */
     const adding = await admin.send('POST', `/api/leagues/${String(leagueOf2027.id)}/races`, { raceId: three.id })
