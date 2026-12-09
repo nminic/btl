@@ -289,6 +289,10 @@ test('D8: the superadmin deletes a member with results, and he is gone from ever
     }
   }
 
+  if (JSON.stringify(await hisRaces(gone)) !== JSON.stringify([race.id])) {
+    throw notMeasured(`the profile of ${gone.name} does not serve his run before he is deleted`)
+  }
+
   const inboxOfStays = (await hisInbox(stays.person)).length
   const desk = await aVisitor(browser, state, 'superadmin')
 
@@ -348,7 +352,9 @@ test('D8: the superadmin deletes a member with results, and he is gone from ever
   }
 
   /* HIS PROFILE AND HIS RESULTS ARE GONE FROM THE SERVER, AND THE OTHER ONE'S RESULT IS STILL ON THE RACE. */
-  expect((await new Person(state.backend).send('GET', `/api/competitors/${gone.memberNumber}`)).status, 'the profile of the deleted member is still served').toBe(404)
+  /* A DELETED NUMBER AND A NUMBER NOBODY HOLDS ARE ONE ANSWER, an empty list (`ResultApi.resultsOf`), and the list of members does not name it. */
+  expect(await hisRaces(gone), 'the runs of the deleted member are still served').toEqual([])
+  expect(holdsTheNumber((await new Person(state.backend).send('GET', '/api/competitors')).text, gone.memberNumber), 'the list of members still serves the deleted number').toBe(false)
   expect(await hisRaces(stays), 'the run of the member who stays is gone with the deleted one').toEqual([race.id])
   expect((await whoHeIs(gone.person)).status, 'the session of the deleted member still answers somebody').toBe(401)
 
