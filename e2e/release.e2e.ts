@@ -179,6 +179,7 @@ test('P6, a link with a query: the old tab is read again once at the address of 
 
     await shown(theTeams, 'the tables do not show the card of the teams')
     expect(await theTeams.getAttribute('href'), 'the card of the teams does not carry the season it was opened with').toBe(`/sr/timovi?sezona=${season}`)
+    expect(await theTeams.getAttribute('aria-current'), 'the tables already mark the card of the teams as the one being read').toBeNull()
 
     await theNextReleaseUnder(tab.page)
     await press(theTeams)
@@ -188,7 +189,8 @@ test('P6, a link with a query: the old tab is read again once at the address of 
     expect(watched.loads(), 'the old tab was read again more than once').toBe(1)
     expect((await whatThePageIs(tab.page)).release, 'the page read again is not the second release').toBe(THE_SECOND_RELEASE)
     expect(theAddress(tab.page), 'the page was not read again at the address of the link, with its query').toBe(`/sr/timovi?sezona=${season}`)
-    await shown(tab.page.getByRole('heading', { level: 1, name: words('teams.title') }), 'the one press did not reach the teams')
+    /* The tables and the teams share their heading, so the screen is told by the card it marks as the one being read. */
+    await expect(theTeams, 'the one press did not reach the teams').toHaveAttribute('aria-current', 'page', { timeout: 30_000 })
   })
 })
 
