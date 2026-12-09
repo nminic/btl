@@ -261,13 +261,31 @@ jobs:
             nginx:1.29-alpine=docker-image://${{ steps.mirror.outputs.at }}/nginx:1.29-alpine
           cache-from: type=gha,scope=e2e-frontend
           cache-to: type=gha,scope=e2e-frontend,mode=max
+      # P6: THE SECOND RELEASE, the frontend as it is with one line more at the end of src/main.tsx, copied by
+      # e2e/support/release.ts and built the way the first one is (coordinator, 09.12.2026). The portal's code in the
+      # repository is not changed; the copy lives under .state and nowhere else.
+      - name: Izvor drugog izdanja frontenda (P6)
+        run: node support/release.ts .state/release-context
+      - name: Slika drugog izdanja frontenda (P6)
+        id: frontendNext
+        uses: docker/build-push-action@v6
+        with:
+          context: e2e/.state/release-context
+          load: true
+          tags: btl-e2e-frontend-next:local
+          build-contexts: |
+            node:24-alpine=docker-image://${{ steps.mirror.outputs.at }}/node:24-alpine
+            nginx:1.29-alpine=docker-image://${{ steps.mirror.outputs.at }}/nginx:1.29-alpine
+          cache-from: type=gha,scope=e2e-frontend-next
+          cache-to: type=gha,scope=e2e-frontend-next,mode=max
       - name: Id slika ovog prolaza
         env:
           BACKEND: ${{ steps.backend.outputs.imageid }}
           FRONTEND: ${{ steps.frontend.outputs.imageid }}
+          FRONTEND_NEXT: ${{ steps.frontendNext.outputs.imageid }}
         run: |
           mkdir -p .state
-          printf '{"backend":"%s","frontend":"%s"}\n' "$BACKEND" "$FRONTEND" > .state/images.json
+          printf '{"backend":"%s","frontend":"%s","frontendNext":"%s"}\n' "$BACKEND" "$FRONTEND" "$FRONTEND_NEXT" > .state/images.json
           cat .state/images.json
       - name: Chrome na runneru
         run: google-chrome --version
