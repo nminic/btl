@@ -1,10 +1,8 @@
-import { createBrowserRouter, RouterProvider } from 'react-router'
+import { RouterProvider } from 'react-router'
 import { ClockProvider } from '../clock/ClockProvider'
 import { RoleProvider } from '../roles/RoleProvider'
 import { SessionProvider } from '../session/SessionProvider'
-import { routeObjects } from './routeObjects'
-
-const router = createBrowserRouter(routeObjects)
+import { router } from './router'
 
 /* The clock is outermost because everything below it can ask what day it is,
  * including the role and the session, and nothing above it exists. */
