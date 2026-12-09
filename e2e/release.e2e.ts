@@ -202,9 +202,13 @@ test('P6, a visitor on a screen that asks for a sign in: the old tab is read aga
     throw notMeasured('the release stack made no member to sign in with')
   }
 
+  /* „PODEŠAVANJA" AND NOT „MOJA ČLANARINA": the member of this stack has never paid, and the sign in that has nowhere to send
+     him back sends him to „Moj profil", which sends a member who has never paid on to „Moja članarina" (`SentToTheFee.tsx`).
+     From that screen a sign in that lost the way back would land exactly where the way back leads. The settings are open to
+     every account (`useScreenForEveryAccount`), so he stays where he came back to. */
   await withVisits([tab], async () => {
-    await open(tab, `${stack.state.portal}/sr/moja-clanarina`)
-    await shown(tab.page.getByRole('heading', { level: 1, name: words('signIn.needed') }), 'the screen of the membership does not ask a visitor to sign in')
+    await open(tab, `${stack.state.portal}/sr/podesavanja`)
+    await shown(tab.page.getByRole('heading', { level: 1, name: words('signIn.needed') }), 'the settings do not ask a visitor to sign in')
 
     const watched = watch(tab.page)
 
@@ -237,8 +241,8 @@ test('P6, a visitor on a screen that asks for a sign in: the old tab is read aga
     }
 
     await shown(theAccountMenu(tab.page), 'the visitor is not signed in')
-    await expect.poll(() => theAddress(tab.page), { message: 'the sign in did not send the reader back to the screen he came from', timeout: 30_000 }).toBe('/sr/moja-clanarina')
-    await shown(tab.page.getByRole('heading', { level: 1, name: words('membership.title') }), 'the member is not on the screen of his membership')
+    await expect.poll(() => theAddress(tab.page), { message: 'the sign in did not send the reader back to the screen he came from', timeout: 30_000 }).toBe('/sr/podesavanja')
+    await shown(tab.page.getByRole('heading', { level: 1, name: words('settings.title') }), 'the member is not on the settings')
     expect(watched.loads(), 'signing in read the page again').toBe(1)
   })
 })
