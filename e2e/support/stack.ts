@@ -141,19 +141,17 @@ function isState(read: unknown): read is State {
 
 /** `docker compose` over this day's stack and nothing else, and what it said. */
 export function compose(project: string, day: string, ...args: string[]) {
+  return composeWith(project, join('days', `${day}.yml`), ...args)
+}
+
+/**
+ * `docker compose` over one project with the moment of its clock given by `moment`, a file beside `compose.e2e.yml`
+ * that sets the pinned clock and nothing else: a day of the suite (`days/`) or a stage of the journey (`journey/`).
+ */
+export function composeWith(project: string, moment: string, ...args: string[]) {
   const ran = spawnSync(
     'docker',
-    [
-      'compose',
-      '-p',
-      project,
-      '-f',
-      'compose.e2e.yml',
-      '-f',
-      join('days', `${day}.yml`),
-      ...(existsSync(imagesFile()) ? ['-f', imagesFile()] : []),
-      ...args,
-    ],
+    ['compose', '-p', project, '-f', 'compose.e2e.yml', '-f', moment, ...(existsSync(imagesFile()) ? ['-f', imagesFile()] : []), ...args],
     { cwd: E2E, encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024 },
   )
 

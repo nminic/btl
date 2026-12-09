@@ -16,6 +16,8 @@
  *   <li>the e2e stack reads no .env: no variable to fill in anywhere in it and no `env_file` (security review
  *       of PR 880, NIZAK 4), so deploy/.env cannot reach it;</li>
  *   <li>each file under days/ is one of the suite's days (`DAYS` in support/stack.ts) and carries the pinned clock and nothing else;</li>
+ *   <li>each file under journey/ is one stage of the journey (`STAGES` in support/journey.ts), carries its moment and
+ *       nothing else, and the stages only move forward;</li>
  *   <li>no deployed stack includes or extends the e2e stack (review of PR 880, SREDNJI 1).</li>
  * </ul>
  */
@@ -26,11 +28,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { parse } from 'yaml'
+import { STAGES, theFileOf } from './support/journey.ts'
 import { DAYS, E2E } from './support/stack.ts'
 
 const QA = join(E2E, '..', 'deploy', 'compose.qa.yml')
 const STACK = join(E2E, 'compose.e2e.yml')
 const DAYS_FOLDER = join(E2E, 'days')
+const JOURNEY_FOLDER = join(E2E, 'journey')
 
 /** Each difference from QA this stack makes on purpose, by the path of the setting or of a whole branch. */
 const NAMED: Record<string, string> = {
@@ -232,8 +236,12 @@ export function problemsOf(read: unknown): string[] {
   return problems
 }
 
-/** The stack and every file of a day. */
-const e2eFiles = () => [STACK, ...readdirSync(DAYS_FOLDER).map((name) => join(DAYS_FOLDER, name))]
+/** The stack, every file of a day and every stage of the journey. */
+const e2eFiles = () => [
+  STACK,
+  ...readdirSync(DAYS_FOLDER).map((name) => join(DAYS_FOLDER, name)),
+  ...readdirSync(JOURNEY_FOLDER).map((name) => join(JOURNEY_FOLDER, name)),
+]
 
 test('the e2e stack says nothing that an .env, a fixed port, a name, a restart or a mount of the machine could answer', () => {
   for (const file of e2eFiles()) {
@@ -368,6 +376,24 @@ test('each day of the stack is one of the suite days, and carries the pinned clo
     assert.match(pinned, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/, `days/${day}.yml pins no moment with its offset`)
     assert.equal(`${part('year')}-${part('month')}-${part('day')}`, day, `days/${day}.yml pins another day`)
     assert.equal(part('hour'), '12', `days/${day}.yml pins a moment that is not noon in Belgrade`)
+  }
+})
+
+test('each stage of the journey pins its own moment and nothing else, and every stage is later than the one before it', () => {
+  /* LATER AND NEVER EARLIER, because the journey's database is one: V18 holds the moments of a row against each other
+     (`expires_at > created_at`), and a server brought up before a session it reads was opened reads a row from the future. */
+  assert.deepEqual(readdirSync(JOURNEY_FOLDER).sort(), STAGES.map((stage) => theFileOf(stage).slice('journey/'.length)).sort(), 'journey/ is not one file for each stage (STAGES in support/journey.ts)')
+
+  let before = Number.NEGATIVE_INFINITY
+
+  for (const stage of STAGES) {
+    const flat = flattened(join(E2E, theFileOf(stage)))
+
+    assert.deepEqual([...flat.keys()], ['backend.environment.BTL_CLOCK_PINNED'], `${theFileOf(stage)} sets more than the pinned clock`)
+    assert.equal(JSON.parse(flat.get('backend.environment.BTL_CLOCK_PINNED') ?? '""'), stage, `${theFileOf(stage)} pins another moment than its stage`)
+    assert.match(stage, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/, `${stage} is no moment with its offset`)
+    assert.ok(new Date(stage).getTime() > before, `${stage} is not later than the stage before it`)
+    before = new Date(stage).getTime()
   }
 })
 

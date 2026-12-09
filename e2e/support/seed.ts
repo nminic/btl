@@ -38,6 +38,12 @@ export const SUPERADMIN = 'superadmin@btl-e2e.test'
  */
 const PASSWORD = `E2e-${randomBytes(12).toString('hex')}`
 
+/**
+ * The password of THIS process's people, for a stack this process seeds itself (the journey, `journey.ts`): its state
+ * carries it as `password` the way the run's state carries the seed's, and `signIn` and `aConfirmedMember` use it.
+ */
+export const thePasswordOfThisProcess = () => PASSWORD
+
 export type Where ={ day: string; backend: string; mailbox: string }
 
 type Me = { role: string; member?: { memberNumber?: string; active: boolean; membershipSeason?: number } }
