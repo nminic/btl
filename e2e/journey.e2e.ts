@@ -33,7 +33,7 @@
 import { expect, test, type Browser } from '@playwright/test'
 import { holding, hisInbox } from './support/inbox.ts'
 import { Journey, type Traveller } from './support/journey.ts'
-import { aMark, theModerator, theSuperadmin, theWaitingRunOf, anEvent, type AnEvent, type Member } from './support/league.ts'
+import { aMark, aPictureOfNoise, theModerator, theSuperadmin, theWaitingRunOf, anEvent, type AnEvent, type Member } from './support/league.ts'
 import { aVisitor, aVisitorWith, open, untilItStopsTalking } from './support/opening.ts'
 import { Person } from './support/portal.ts'
 import { theDueOf } from './support/seed.ts'
@@ -61,6 +61,12 @@ let hisSumBefore = 0
 let hisSumAfter = 0
 /** What C's own profile says his runs of 2027 add up to at 15:00, before the freeze: a source that is not the frozen table. */
 let hisSumOfCBefore = 0
+
+/** A4: the league of 2027 and the one of 2028, made on 15.03.2027, and the races of the first (`A4 on 15.03.2027`). */
+type ALeague = { id: number; slug: string; name: string }
+let leagueOf2027: ALeague
+let leagueOf2028: ALeague
+let ofTheLeague: AnEvent
 
 test.beforeAll(async () => {
   test.setTimeout(600_000)
@@ -296,6 +302,78 @@ test('the journey begins on 15.03.2027: members of 2027, three pairs, each for 2
     )
   }
 
+})
+
+/** A league the superadmin makes by the route, as the setting of A4 (the making itself is measured by `leagues.e2e.ts`). */
+async function aLeagueOf(season: number, what: string): Promise<ALeague> {
+  const mark = aMark()
+  const name = `E2e Liga ${what} ${mark}`
+  const slug = `e2e-liga-${what.toLowerCase()}-${mark}`
+  const answer = await theSuperadmin(journey.state).send('POST', '/api/leagues', { name, slug, season })
+
+  made(`making the league of ${String(season)}`, answer)
+
+  const read: unknown = answer.json()
+  const id = typeof read === 'object' && read !== null && 'id' in read && typeof read.id === 'number' ? read.id : undefined
+
+  if (id === undefined) {
+    throw notMeasured(`the league of ${String(season)} was made without an id: ${answer.text}`)
+  }
+
+  return { id, slug, name }
+}
+
+/** The league as a visitor is served it, every field the route answers. */
+async function theServedLeague(league: ALeague): Promise<Record<string, unknown> | undefined> {
+  const read: unknown = (await new Person(journey.state.backend).send('GET', '/api/leagues')).json()
+
+  return (Array.isArray(read) ? read : []).find((one: unknown): one is Record<string, unknown> => typeof one === 'object' && one !== null && 'id' in one && one.id === league.id)
+}
+
+/** The frozen table of one league of 2027, whole, as `GET /api/frozen-tables/2027` serves it. */
+async function theFrozenLeague(league: ALeague): Promise<unknown> {
+  const read: unknown = (await new Person(journey.state.backend).send('GET', '/api/frozen-tables/2027')).json()
+  const leagues: unknown = typeof read === 'object' && read !== null && 'leagues' in read ? read.leagues : undefined
+
+  return (Array.isArray(leagues) ? leagues : []).find((one: unknown) => typeof one === 'object' && one !== null && 'slug' in one && one.slug === league.slug)
+}
+
+/*
+ * A4, THE HALF AFTER THE FREEZE (predlog e2e, „zabrane posle zamrzavanja (P15a)"), set on 15.03.2027: a league of 2027 that
+ * counts two races of its own event, both run by L and approved, and a league of 2028 beside it. Its own event, its own
+ * member and its own leagues, so nothing the cases above and below read moves (E5 deletes the race of March, D8 deletes C).
+ */
+test('A4 on 15.03.2027: a league of 2027 counting two races L ran, and a league of 2028', async () => {
+  await aTraveller('L', 'M')
+  ofTheLeague = await anEvent(journey.state, `E2e Liga mart ${aMark()}`, '2027-03-12', [
+    { name: `Liga deset ${aMark()}`, date: '2027-03-12', kind: 'length', distanceKm: 10, ascentM: 0, descentM: 0 },
+    { name: `Liga pet ${aMark()}`, date: '2027-03-12', kind: 'length', distanceKm: 5, ascentM: 0, descentM: 0 },
+    { name: `Liga tri ${aMark()}`, date: '2027-03-12', kind: 'length', distanceKm: 3, ascentM: 0, descentM: 0 },
+  ])
+  leagueOf2027 = await aLeagueOf(2027, 'Zamrznuta')
+  leagueOf2028 = await aLeagueOf(2028, 'Ziva')
+
+  const [ten, five] = ofTheLeague.races
+
+  if (ten === undefined || five === undefined) {
+    throw notMeasured('the event of the league was made without its races')
+  }
+
+  for (const race of [ten, five]) {
+    made(`putting ${race.name} in the league of 2027`, await theSuperadmin(journey.state).send('POST', `/api/leagues/${String(leagueOf2027.id)}/races`, { raceId: race.id }))
+  }
+
+  const l = await journey.signedIn(who('L'))
+
+  for (const [race, km, seconds] of [
+    [ten, 10, 2900],
+    [five, 5, 1400],
+  ] as const) {
+    made(`the report of L on ${race.name}`, await l.person.send('POST', '/api/results', { raceId: race.id, distanceKm: km, ascentM: 0, descentM: 0, seconds, link: 'https://btl-e2e.test/rezultati', comment: '' }))
+    made(`approving the report of L on ${race.name}`, await theModerator(journey.state).send('POST', `/api/verification/${String(await theWaitingRunOf(journey.state, l, race.id))}/decision`, { approved: true, reason: '' }))
+  }
+
+  expect((await theServedLeague(leagueOf2027))?.raceIds, 'the league of 2027 does not count the two races put in it').toEqual([ten.id, five.id].toSorted((a, b) => a - b))
 })
 
 test('C4 on 20.11.2027, the eve of the window: the season on sale is the running 2027 on the screen and on the server, and a member who holds it has nothing to buy', async ({ browser }) => {
@@ -592,6 +670,89 @@ test('T6 at 16:30 on 1.1.2028: the pair whose one half did not renew is broken a
   await bookTheSeasonOnSale(theSuperadmin(journey.state), who('B').firstName)
   expect(await theActive(), 'B, who has just paid for 2028, is not active').toContain(`"${who('B').memberNumber}"`)
   expect(aPairOf(await thePairs(), who('A'), who('B')), 'the pair of A and B came back when B paid late').toEqual([])
+})
+
+/*
+ * A4 AT 16:30 ON 1.1.2028 (PDL P15a, 22.09.2026, „Izmena lige cija je sezona zamrznuta se odbija, i kaze se zasto.";
+ * 03.10.2026, „Trka sme da se izbaci i iz zamrznute lige, ali se zamrznuta tabela NE preracunava."). The league's mark is
+ * refused too, and that is derived (`LeagueMarkApi`, from the same refusal of a change), not said by the owner.
+ */
+test('A4 at 16:30 on 1.1.2028: the league of 2027 refuses a change on the screen and says why, refuses a race and a mark, lets a race go, and its frozen table does not move, while the league of 2028 still changes', async ({ browser }) => {
+  const [ten, five, three] = ofTheLeague.races
+
+  if (ten === undefined || five === undefined || three === undefined) {
+    throw notMeasured('the event of the league was made without its races')
+  }
+
+  const frozen = await theFrozenLeague(leagueOf2027)
+
+  if (frozen === undefined || !JSON.stringify(frozen).includes(who('L').memberNumber)) {
+    throw notMeasured(`the frozen tables of 2027 hold no table of ${leagueOf2027.slug} with L in it: ${JSON.stringify(frozen)}`)
+  }
+
+  const before = await theServedLeague(leagueOf2027)
+  const admin = theSuperadmin(journey.state)
+  const desk = await aVisitor(browser, journey.state, 'superadmin')
+
+  await withVisits([desk], async () => {
+    /* A CHANGE ON THE SCREEN: refused, and the screen says why. */
+    await open(desk, `${journey.state.portal}/sr/administracija/lige`)
+    await press(desk.page.getByRole('button', { name: words('admin.form.openNamed', { name: leagueOf2027.name }), exact: true }))
+
+    const form = desk.page.getByRole('form', { name: words('admin.form.edit.leagues') })
+
+    await form.getByLabel(words('admin.field.leagueName'), { exact: true }).fill(`${leagueOf2027.name} preimenovana`)
+
+    const [refused] = await Promise.all([
+      desk.page.waitForResponse((one) => new URL(one.url()).pathname === `/api/leagues/${String(leagueOf2027.id)}` && one.request().method() === 'PUT', { timeout: 60_000 }),
+      press(form.getByRole('button', { name: words('form.submit'), exact: true })),
+    ])
+
+    expect(refused.status(), 'a change of the frozen league was not refused').toBe(409)
+    await shown(desk.page.getByText(words('admin.leagueSaveRefused.theSeasonIsFrozen'), { exact: true }), 'the screen does not say the league\'s season is frozen')
+
+    /* THE SEASON IS ASKED OF THE LEAGUE AND NOT OF THE FORM: sent with 2028, the change of the league of 2027 is refused all the same. */
+    const named2028 = await admin.send('PUT', `/api/leagues/${String(leagueOf2027.id)}`, { name: `${leagueOf2027.name} preimenovana`, slug: leagueOf2027.slug, season: 2028, rules: '', prizes: '', highlightsEvents: false })
+
+    expect(named2028.status, 'the frozen league changed when the change named a live season').toBe(409)
+    /* BY ITS REASON AND NOT ONLY ITS NUMBER: the same 409 is the answer to a season moved while the league counts races
+       (`theSeasonCannotMoveWhileRacesCount`), so the number alone holds no claim about the freeze (measured 09.12.2026: the
+       freeze asked of the form's season answered that one, and the number let it through). */
+    expect(named2028.text, 'the change naming a live season was refused for another reason than the freeze').toContain('theSeasonIsFrozen')
+
+    /* A RACE IN, AND A MARK: refused. */
+    const adding = await admin.send('POST', `/api/leagues/${String(leagueOf2027.id)}/races`, { raceId: three.id })
+
+    expect(adding.status, `a race went into the frozen league: ${adding.text.slice(0, 200)}`).toBe(409)
+    expect(adding.text, 'the refusal of a race does not name the frozen season').toContain('theSeasonIsFrozen')
+
+    const mark = new FormData()
+
+    mark.append('picture', new Blob([new Uint8Array(aPictureOfNoise(400, 400))], { type: 'image/png' }), 'znak.png')
+    mark.append('cropX', '0.5')
+    mark.append('cropY', '0.5')
+    mark.append('cropSize', '1')
+    expect((await admin.sendForm('POST', `/api/leagues/${String(leagueOf2027.id)}/logo`, mark)).status, 'the frozen league took a mark').toBe(409)
+    expect(await theServedLeague(leagueOf2027), 'the frozen league moved').toEqual(before)
+
+    /* A RACE OUT, ON THE SCREEN: let go, and the frozen table stays as it was frozen. */
+    await press(form.getByRole('button', { name: words('admin.leagueRacesOf', { name: leagueOf2027.name }), exact: true }))
+
+    const [dropped] = await Promise.all([
+      desk.page.waitForResponse((one) => new URL(one.url()).pathname === `/api/leagues/${String(leagueOf2027.id)}/races/${String(five.id)}` && one.request().method() === 'DELETE', { timeout: 60_000 }),
+      press(form.getByRole('listitem').filter({ hasText: five.name }).filter({ hasNotText: ten.name }).getByRole('button', { name: new RegExp(`^${words('admin.dropRace')} `) })),
+    ])
+
+    expect(dropped.status(), 'a race was not let go of the frozen league').toBeLessThan(300)
+    expect((await theServedLeague(leagueOf2027))?.raceIds, 'the frozen league still counts the race it let go').toEqual([ten.id])
+    expect(await theFrozenLeague(leagueOf2027), 'the frozen table of the league moved when a race was let go').toEqual(frozen)
+  })
+
+  /* AND THE LEAGUE OF 2028, ON THE SAME STAGE, STILL CHANGES. */
+  const live = await admin.send('PUT', `/api/leagues/${String(leagueOf2028.id)}`, { name: `${leagueOf2028.name} izmenjena`, slug: leagueOf2028.slug, season: 2028, rules: '', prizes: '', highlightsEvents: false })
+
+  expect(live.status, `the league of 2028 refused a change at 16:30 on 1.1.2028: ${live.text.slice(0, 200)}`).toBeLessThan(300)
+  expect((await theServedLeague(leagueOf2028))?.name, 'the league of 2028 did not take the change').toBe(`${leagueOf2028.name} izmenjena`)
 })
 
 /**
