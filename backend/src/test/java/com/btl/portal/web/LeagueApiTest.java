@@ -1,38 +1,140 @@
 package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
-/** The leagues, against a real database and against the file the portal serves. */
-@SpringBootTest
+/**
+ * The leagues, against a real database and against the file the portal serves.
+ *
+ * <p><b>AND WHICH OF THEM A READER IS SERVED, WHICH IS A QUESTION OF THE MOMENT AND OF WHO ASKS</b> (PDL: „Liga za
+ * narednu godinu se ne prikazuje javnosti pre 15. oktobra tekuće godine.", moved to 21.11 on 10.11.2026, and „do
+ * tog datuma ligu za narednu godinu vidi samo Administrator"). So this file carries a clock it moves: every case
+ * written before that rule reads at {@link #WHEN_ALL_THREE_ARE_PUBLIC}, where the three leagues of the fixture are
+ * all public and a visitor reads all three, and the cases about the rule move it themselves. The context starts
+ * before every freeze, for the reason {@code LeagueWriteApiTest} gives: {@code ASeasonFreezes} tries at start.
+ */
+@SpringBootTest(properties = "btl.superadmin.email=" + LeagueApiTest.NAMED_BY_AN_ADDRESS)
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @Transactional
 class LeagueApiTest {
 
+	/** An account whose row is a plain competitor's and that the server's settings name the superadmin. */
+	static final String NAMED_BY_AN_ADDRESS = "lige-imenovani@primer.rs";
+
+	/** Before every freeze, see the head of this class. */
+	private static final Instant WHEN_THE_CONTEXT_STARTS = Instant.parse("2027-10-15T10:00:00Z");
+
+	/** Noon in Belgrade on 25 November 2028: 2029 is on sale, so the leagues of 2027, 2028 and 2029 are all public. */
+	private static final Instant WHEN_ALL_THREE_ARE_PUBLIC = Instant.parse("2028-11-25T11:00:00Z");
+
+	/** Noon in Belgrade on 15 March 2027, the day the fault was measured: 2027 runs, 2028 is the next season. */
+	private static final Instant IN_MARCH_2027 = Instant.parse("2027-03-15T11:00:00Z");
+
+	/** 23:59:59 on 20 November 2027 in Belgrade. */
+	private static final Instant THE_LAST_SECOND_OF_THE_EVE = Instant.parse("2027-11-20T22:59:59Z");
+
+	/** 00:00 on 21 November 2027 in Belgrade, and still 23:00 on the 20th in UTC. */
+	private static final Instant MIDNIGHT_IN_BELGRADE = Instant.parse("2027-11-20T23:00:00Z");
+
+	/** 00:30 on 21 November 2027 in Belgrade, while UTC still reads the 20th. */
+	private static final Instant STILL_THE_20TH_IN_UTC = Instant.parse("2027-11-20T23:30:00Z");
+
+	/** Noon in Belgrade on 15 March 2028: 2027 has frozen, 2028 runs, 2029 is the next season. */
+	private static final Instant IN_MARCH_2028 = Instant.parse("2028-03-15T11:00:00Z");
+
+	private static final String A_VISITOR = "nobody";
+
+	private static final String A_MEMBER = "lige-clan@primer.rs";
+
+	private static final String A_MODERATOR_OF_THE_EVENTS = "lige-dogadjaji@primer.rs";
+
+	private static final String A_MODERATOR_OF_THE_LEAGUES = "lige-lige@primer.rs";
+
+	private static final String THE_SUPERADMIN = "lige-superadmin@primer.rs";
+
+	/**
+	 * A CLOCK THE CASE MOVES, the shape {@code LeagueWriteApiTest} uses, and it reports UTC for the same reason: whoever
+	 * works out a season has to re-read the instant in the league's own time.
+	 */
+	static final class AClockTheCaseMoves extends Clock {
+
+		private Instant now;
+
+		private AClockTheCaseMoves(Instant now) {
+			this.now = now;
+		}
+
+		void moveTo(Instant when) {
+			this.now = when;
+		}
+
+		@Override
+		public Instant instant() {
+			return now;
+		}
+
+		@Override
+		public ZoneId getZone() {
+			return ZoneOffset.UTC;
+		}
+
+		@Override
+		public Clock withZone(ZoneId zone) {
+			return Clock.fixed(now, zone);
+		}
+	}
+
+	@TestConfiguration(proxyBeanMethods = false)
+	static class TheClockTheseCasesUse {
+
+		@Bean
+		@Primary
+		AClockTheCaseMoves aClockTheCaseMoves() {
+			return new AClockTheCaseMoves(WHEN_THE_CONTEXT_STARTS);
+		}
+	}
 
 	@Autowired
 	private MockMvc http;
 
 	@Autowired
 	private JdbcClient db;
+
+	@Autowired
+	private AClockTheCaseMoves clock;
+
+	/** The session of each reader, by the address of his account; a visitor has none. */
+	private final Map<String, String> sessions = new LinkedHashMap<>();
 
 	/**
 	 * THREE LEAGUES, SIX EVENTS AND NINE RACES, and every ordering that is asserted
@@ -76,6 +178,21 @@ class LeagueApiTest {
 	 */
 	@BeforeEach
 	void threeLeaguesAndTheRacesTheyCount() {
+		clock.moveTo(WHEN_ALL_THREE_ARE_PUBLIC);
+
+		/* THE READERS, ONE OF EACH KIND THE RULE TELLS APART: a member, a moderator holding a right that is not
+		   the one over the leagues, a moderator holding that one, the superadmin by his role, and the superadmin
+		   the settings name while his row says competitor. */
+		account(A_MEMBER, "competitor");
+		account(A_MODERATOR_OF_THE_EVENTS, "moderator");
+		ticked(A_MODERATOR_OF_THE_EVENTS, "entity:events");
+		account(A_MODERATOR_OF_THE_LEAGUES, "moderator");
+		ticked(A_MODERATOR_OF_THE_LEAGUES, LeagueApi.OVER_THE_LEAGUES);
+		account(THE_SUPERADMIN, "superadmin");
+		account(NAMED_BY_AN_ADDRESS, "competitor");
+		db.sql("update account set email_confirmed_at = ? where email = ?")
+				.params(Timestamp.from(WHEN_THE_CONTEXT_STARTS), NAMED_BY_AN_ADDRESS).update();
+
 		league("liga-2028", 2028);
 		league("liga-2027", 2027);
 		league("liga-2029", 2029);
@@ -489,5 +606,159 @@ class LeagueApiTest {
 		assertThat(http.perform(get("/api/leagues")).andReturn().getResponse().getStatus())
 				.as("a visitor was asked to sign in to read what the league is")
 				.isEqualTo(200);
+	}
+
+	/* ------------------------------------------------------------------------------------------------------------ */
+	/* The league of the next season, which nobody but the administration of the leagues reads before 21 November  */
+	/* ------------------------------------------------------------------------------------------------------------ */
+
+	/**
+	 * A VISITOR IS SERVED EVERY LEAGUE UP TO THE SEASON ON SALE, AND NOT ONE AFTER IT, moment by moment (PDL: „Liga za
+	 * narednu godinu se ne prikazuje javnosti pre 15. oktobra tekuće godine.", moved to 21.11 on 10.11.2026).
+	 *
+	 * <p>The moments are named in UTC and the boundary is midnight in Belgrade, so a route that read the day in UTC
+	 * answers the last two moments of 2027 with the eve. The league's own season and the clock's year differ in every
+	 * line but one, so a route that asked the year of the clock in place of the league's season fails a line; and the
+	 * league of 2029 stands in the database throughout, so „this season and the next" is not „up to the one on sale".
+	 * Asked with a language as well, since that answer is built by a branch of its own.
+	 */
+	@Test
+	void aVisitorIsServedEveryLeagueUpToTheSeasonOnSaleAndNoneAfterIt() throws Exception {
+		Map<Instant, List<String>> served = new LinkedHashMap<>();
+
+		served.put(IN_MARCH_2027, List.of("liga-2027"));
+		served.put(THE_LAST_SECOND_OF_THE_EVE, List.of("liga-2027"));
+		served.put(MIDNIGHT_IN_BELGRADE, List.of("liga-2027", "liga-2028"));
+		served.put(STILL_THE_20TH_IN_UTC, List.of("liga-2027", "liga-2028"));
+		served.put(IN_MARCH_2028, List.of("liga-2027", "liga-2028"));
+		served.put(WHEN_ALL_THREE_ARE_PUBLIC, List.of("liga-2027", "liga-2028", "liga-2029"));
+
+		for (Map.Entry<Instant, List<String>> moment : served.entrySet()) {
+			clock.moveTo(moment.getKey());
+
+			assertThat(slugsAs(A_VISITOR, "/api/leagues")).as("a visitor at %s", moment.getKey())
+					.containsExactlyElementsOf(moment.getValue());
+			assertThat(slugsAs(A_VISITOR, "/api/leagues?lang=en")).as("a visitor asking in English at %s",
+					moment.getKey()).containsExactlyElementsOf(moment.getValue());
+		}
+	}
+
+	/**
+	 * BEFORE 21 NOVEMBER THE ADMINISTRATION OF THE LEAGUES READS THE NEXT SEASON'S LEAGUE, AND NOBODY ELSE DOES (owner,
+	 * 23.08.2026: „do tog datuma ligu za narednu godinu vidi samo Administrator"; „Administrator" read as whoever holds
+	 * {@code entity:leagues}, derived from the owner's words of 12.09.2026 and the record of 24.11.2026).
+	 *
+	 * <p>Six readers, and each pair of neighbours differs in one thing: signed in or not, a member or a moderator, the
+	 * right over the events or over the leagues, a moderator with that tick or the superadmin, and the superadmin by his
+	 * row or by the settings. So „anybody signed in", „any moderator", „a moderator of something" and „the role the row
+	 * carries" each let a wrong reader through or keep a right one out.
+	 */
+	@Test
+	void beforeTheTwentyFirstOnlyTheAdministrationOfTheLeaguesReadsTheNextSeason() throws Exception {
+		clock.moveTo(IN_MARCH_2027);
+
+		for (String reader : List.of(A_VISITOR, A_MEMBER, A_MODERATOR_OF_THE_EVENTS)) {
+			assertThat(slugsAs(reader, "/api/leagues")).as("%s, in March 2027", reader)
+					.containsExactly("liga-2027");
+			assertThat(slugsAs(reader, "/api/leagues?lang=sr")).as("%s, in March 2027, asking in Serbian", reader)
+					.containsExactly("liga-2027");
+		}
+
+		for (String reader : List.of(A_MODERATOR_OF_THE_LEAGUES, THE_SUPERADMIN, NAMED_BY_AN_ADDRESS)) {
+			assertThat(slugsAs(reader, "/api/leagues")).as("%s, in March 2027", reader)
+					.containsExactly("liga-2027", "liga-2028", "liga-2029");
+			assertThat(slugsAs(reader, "/api/leagues?lang=sr")).as("%s, in March 2027, asking in Serbian", reader)
+					.containsExactly("liga-2027", "liga-2028", "liga-2029");
+		}
+	}
+
+	/**
+	 * HIDDEN MEANS ABSENT: a visitor's answer with the leagues of 2028 and 2029 in the database is, byte for byte, the
+	 * answer he gets once they are gone. So nothing in it - a count, a key, an empty slot - says they are there. And the
+	 * one league both readers are served is the same record to both: who asks decides which leagues, never what a
+	 * league says.
+	 */
+	@Test
+	void aLeagueThatIsNotPublicLeavesNoTraceInTheAnswer() throws Exception {
+		clock.moveTo(IN_MARCH_2027);
+
+		String withThem = bodyAs(A_VISITOR, "/api/leagues");
+		JsonNode toTheAdministration = new ObjectMapper().readTree(bodyAs(A_MODERATOR_OF_THE_LEAGUES, "/api/leagues"));
+
+		assertThat(toTheAdministration.size()).as("the administration's answer, which must hold more to compare")
+				.isEqualTo(3);
+
+		db.sql("delete from league_race where league_id in (select id from league where season > 2027)").update();
+		db.sql("delete from league where season > 2027").update();
+
+		assertThat(withThem).as("the visitor's answer says something of the leagues of 2028 and 2029")
+				.isEqualTo(bodyAs(A_VISITOR, "/api/leagues"));
+		assertThat(new ObjectMapper().readTree(withThem).get(0))
+				.as("the league of 2027 is a different record to the administration")
+				.isEqualTo(toTheAdministration.get(0));
+	}
+
+	/**
+	 * THE LEAGUE OF THE NEXT SEASON IS HIDDEN BY ITS SEASON, NOT BY WHAT IT IS CALLED: under the name of a league that
+	 * is public, the public one is still served and the next season's is not. A route that hid a name, or kept one, would
+	 * fail one of the two.
+	 */
+	@Test
+	void underTheSameNameTheRunningSeasonIsServedAndTheNextIsNot() throws Exception {
+		db.sql("update league set name = (select name from league where slug = 'liga-2027') where slug = 'liga-2028'")
+				.update();
+		clock.moveTo(IN_MARCH_2027);
+
+		JsonNode answer = new ObjectMapper().readTree(bodyAs(A_VISITOR, "/api/leagues"));
+
+		assertThat(answer.size()).isEqualTo(1);
+		assertThat(answer.get(0).path("slug").asString()).isEqualTo("liga-2027");
+		assertThat(answer.get(0).path("name").asString())
+				.isEqualTo(db.sql("select name from league where slug = 'liga-2028'").query(String.class).single());
+	}
+
+	/**
+	 * THE RIGHT THIS ROUTE ASKS FOR IS ONE THE MATRIX HOLDS, and the one the writing doors of the leagues ask: a code the
+	 * matrix did not hold would keep every moderator out and let the superadmin through, which is a fault no case above
+	 * sees from the superadmin's side.
+	 */
+	@Test
+	void theRightThisRouteAsksForIsTheOneTheDoorsOfTheLeaguesAsk() throws Exception {
+		assertThat(db.sql("select code from admin_right").query(String.class).list())
+				.contains(LeagueApi.OVER_THE_LEAGUES);
+		assertThat(LeagueWriteApi.class.getDeclaredMethod("add", LeagueWriteApi.Upsert.class)
+				.getAnnotation(RightIsNeeded.class).value()).isEqualTo(LeagueApi.OVER_THE_LEAGUES);
+	}
+
+	/** The body of the answer as the reader is served it; a visitor carries no cookie at all. */
+	private String bodyAs(String reader, String address) throws Exception {
+		MockHttpServletRequestBuilder asking = get(address);
+
+		if (!A_VISITOR.equals(reader)) {
+			asking = asking.cookie(new Cookie(SessionCookie.NAME, sessions.get(reader)));
+		}
+
+		var response = http.perform(asking).andReturn().getResponse();
+
+		assertThat(response.getStatus()).as("%s asking %s", reader, address).isEqualTo(200);
+
+		return response.getContentAsString();
+	}
+
+	private List<String> slugsAs(String reader, String address) throws Exception {
+		return StreamSupport.stream(new ObjectMapper().readTree(bodyAs(reader, address)).spliterator(), false)
+				.map(one -> one.path("slug").asString()).toList();
+	}
+
+	private void account(String email, String role) {
+		db.sql("insert into account (first_name, last_name, email, role_id) values ('Probni', 'Probic', ?,"
+				+ " (select id from role where code = ?))").params(email, role).update();
+
+		sessions.put(email, ASessionOfACase.openForAnyDay(db, email).secret());
+	}
+
+	private void ticked(String email, String right) {
+		db.sql("insert into account_admin_right (account_id, right_code)"
+				+ " values ((select id from account where email = ?), ?)").params(email, right).update();
 	}
 }

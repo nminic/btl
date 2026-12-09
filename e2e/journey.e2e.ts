@@ -325,9 +325,30 @@ async function aLeagueOf(season: number, what: string): Promise<ALeague> {
 
 /** The league as a visitor is served it, every field the route answers. */
 async function theServedLeague(league: ALeague): Promise<Record<string, unknown> | undefined> {
-  const read: unknown = (await new Person(journey.state.backend).send('GET', '/api/leagues')).json()
+  return theLeagueAsServedTo(new Person(journey.state.backend), league)
+}
+
+/** The league as the superadmin is served it, which is every league there is, whatever the day. */
+async function theLeagueTheSuperadminIsServed(league: ALeague): Promise<Record<string, unknown> | undefined> {
+  return theLeagueAsServedTo(theSuperadmin(journey.state), league)
+}
+
+async function theLeagueAsServedTo(reader: Person, league: ALeague): Promise<Record<string, unknown> | undefined> {
+  const read: unknown = (await reader.send('GET', '/api/leagues')).json()
 
   return (Array.isArray(read) ? read : []).find((one: unknown): one is Record<string, unknown> => typeof one === 'object' && one !== null && 'id' in one && one.id === league.id)
+}
+
+/**
+ * THE LEAGUE OF 2028 ON A DAY OF 2027: the superadmin is served it, and a visitor is served it from 21 November and not a
+ * day before (PDL: „Liga za narednu godinu se ne prikazuje javnosti pre 15. oktobra tekuće godine.", moved to 21.11 on
+ * 10.11.2026, and „do tog datuma ligu za narednu godinu vidi samo Administrator"). The league of 2027 beside it is
+ * served to the visitor on every one of those days, so „nothing is served" cannot pass for „the next one is not".
+ */
+async function theLeagueOf2028IsPublic(publicNow: boolean): Promise<void> {
+  expect((await theLeagueTheSuperadminIsServed(leagueOf2028))?.season, `the superadmin is not served the league of 2028 on ${journey.state.day}`).toBe(2028)
+  expect((await theServedLeague(leagueOf2027))?.season, `a visitor is not served the league of 2027 on ${journey.state.day}`).toBe(2027)
+  expect((await theServedLeague(leagueOf2028)) !== undefined, `whether a visitor is served the league of 2028 on ${journey.state.day}`).toBe(publicNow)
 }
 
 /** The frozen table of one league of 2027, whole, as `GET /api/frozen-tables/2027` serves it. */
@@ -374,6 +395,7 @@ test('A4 on 15.03.2027: a league of 2027 counting two races L ran, and a league 
   }
 
   expect((await theServedLeague(leagueOf2027))?.raceIds, 'the league of 2027 does not count the two races put in it').toEqual([ten.id, five.id].toSorted((a, b) => a - b))
+  await theLeagueOf2028IsPublic(false)
 })
 
 test('C4 on 20.11.2027, the eve of the window: the season on sale is the running 2027 on the screen and on the server, and a member who holds it has nothing to buy', async ({ browser }) => {
@@ -414,6 +436,15 @@ test('C4 on 20.11.2027, the eve of the window: the season on sale is the running
     await shown(hers.page.getByRole('heading', { name: words('membership.firstPayment', { season: 2027 }), exact: true }), '„Moja članarina" does not ask E for the running 2027')
     quiet(hers, 'E read „Moja članarina" on 20.11.2027')
   })
+})
+
+/** At the stage C4 moved to, and without moving: the journey only goes forward, and the eve is one stage. */
+test('A4 on 20.11.2027, the eve of the window: the league of 2028 is still the administration\'s alone', async () => {
+  if (journey.state.day !== '2027-11-20') {
+    throw notMeasured(`the journey stands on ${journey.state.day} and not on the eve of the window`)
+  }
+
+  await theLeagueOf2028IsPublic(false)
 })
 
 test('C4 on 21.11.2027, the window opens: the season on sale is 2028 on the screen and on the server, A lets himself in from his balance, and 2027 is sold to nobody', async ({ browser }) => {
@@ -464,6 +495,15 @@ test('C4 on 21.11.2027, the window opens: the season on sale is 2028 on the scre
   const eNow = await journey.signedIn(who('E'))
 
   people.E = { ...who('E'), memberNumber: await hisNumber(eNow.person) }
+})
+
+/** At the stage C4 moved to, and without moving, as on the eve. */
+test('A4 on 21.11.2027, the window opens: the league of 2028 stands public as any other', async () => {
+  if (journey.state.day !== '2027-11-21') {
+    throw notMeasured(`the journey stands on ${journey.state.day} and not on the day the window opens`)
+  }
+
+  await theLeagueOf2028IsPublic(true)
 })
 
 test('R8 at 09:00 on 1.1.2028: a member still reports a run of 2027', async () => {

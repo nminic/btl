@@ -202,6 +202,14 @@ class TheRestIsReadInALanguageTest {
 	/* Leagues: the rules and the prizes are two texts of one row                                                  */
 	/* ---------------------------------------------------------------------------------------------------------- */
 
+	/*
+	 * EVERY LEAGUE HERE IS OF 2027, AND THAT IS THE ONE SEASON PUBLIC ON EVERY DAY THIS FILE CAN RUN ON. These cases
+	 * read as a visitor off the machine's own clock, and a league of a season not yet on sale is not served to a
+	 * visitor (`SeasonClock.aLeagueIsPublic`, PDL „Liga za narednu godinu se ne prikazuje javnosti pre 15. oktobra
+	 * tekuće godine.", moved to 21.11). Until 09.12.2026 they were of 2031 to 2034, which only stayed readable because
+	 * the route served every league to everybody.
+	 */
+
 	/**
 	 * THE RULES AND THE PRIZES OF ONE LEAGUE ARE TWO TEXTS WITH TWO TRANSLATIONS, and a route that read the one for
 	 * the other would show the prizes under the rules: they are written to differ, the league that is asked for is
@@ -209,8 +217,8 @@ class TheRestIsReadInALanguageTest {
 	 */
 	@Test
 	void theRulesAndThePrizesOfALeagueEachHaveTheirOwnTranslation() throws Exception {
-		long first = TranslatableRows.league(db, "prva-prevod", 2031, "Pravila prve", "Nagrade prve");
-		long second = TranslatableRows.league(db, "druga-prevod", 2032, "Pravila druge", "Nagrade druge");
+		long first = TranslatableRows.league(db, "prva-prevod", 2027, "Pravila prve", "Nagrade prve");
+		long second = TranslatableRows.league(db, "druga-prevod", 2027, "Pravila druge", "Nagrade druge");
 
 		machine("league", "rules", "league_id", first, "en", "Rules of the first");
 		machine("league", "rules", "league_id", second, "en", "Rules of the second");
@@ -231,7 +239,7 @@ class TheRestIsReadInALanguageTest {
 
 	@Test
 	void theRulesAreShownAsWrittenToAReaderOfTheirOwnLanguageAndTheAnswerWithNoLanguageIsUnchanged() throws Exception {
-		long league = TranslatableRows.league(db, "treca-prevod", 2033, "Pravila", "Nagrade");
+		long league = TranslatableRows.league(db, "treca-prevod", 2027, "Pravila", "Nagrade");
 
 		machine("league", "rules", "league_id", league, "en", "Rules");
 		machine("league", "rules", "league_id", league, "sr", "Pravila, ponovo");
@@ -248,7 +256,7 @@ class TheRestIsReadInALanguageTest {
 
 	@Test
 	void aTranslationOfRulesThatHaveChangedIsNotShown() throws Exception {
-		long league = TranslatableRows.league(db, "cetvrta-prevod", 2034, "Stara pravila", "Nagrade");
+		long league = TranslatableRows.league(db, "cetvrta-prevod", 2027, "Stara pravila", "Nagrade");
 
 		machine("league", "rules", "league_id", league, "en", "Old rules");
 		db.sql("update league set rules = 'Nova pravila' where id = ?").param(league).update();

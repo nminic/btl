@@ -5,20 +5,21 @@ import { clearResourceCache, type ResourceName } from '../data/client'
  * THE NAMES WHOSE ANSWER DEPENDS ON WHO IS ASKING, and that nothing else drops when the
  * person asking changes.
  *
- * <p><b>Five names, and the other three that depend on the reader are not here on purpose.</b>
- * The backend answers eight cached names by asking the caller: seven take the principal
- * (`CompetitorApi`, `TeamApi`, `AttendanceApi`, `CommentApi`, `InboxApi`, `MyApplicationsApi`
- * and `MyResultSubmissionsApi`), and one asks the session through `WhatHeMayDo` instead of
+ * <p><b>Six names, and the other three that depend on the reader are not here on purpose.</b>
+ * The backend answers nine cached names by asking the caller: eight take the principal
+ * (`CompetitorApi`, `TeamApi`, `AttendanceApi`, `CommentApi`, `InboxApi`, `MyApplicationsApi`,
+ * `MyResultSubmissionsApi` and, since 09.12.2026, `LeagueApi`), and one asks the session through `WhatHeMayDo` instead of
  * taking a parameter (`VerificationApi`), which is why a floor that looked at the parameter
  * alone left it off this list until PENDING 28771. Which routes those are,
  * `session/everyNameThatDependsOnTheReader.test.ts` reads out of the Java source rather than
  * taking from this sentence. `inbox`, `me/applications` and `me/result-submissions` are dropped
  * by their own hooks, keyed by the member number the screen hands them (`data/useResource.ts`,
- * `theInboxNowBelongsTo`, `theWaitingNowBelongsTo` and `theSubmissionsNowBelongTo`). The five
+ * `theInboxNowBelongsTo`, `theWaitingNowBelongsTo` and `theSubmissionsNowBelongTo`). The six
  * here are not asked for a member number by anybody: `competitors` and `teams` are read by
  * twenty-two components and by a visitor too, `attendance` and `comments` are read by the
- * event's page for whoever is signed in, and `verification` is read by the header of every
- * screen (`app/Shell.tsx`, `useWaiting`).
+ * event's page for whoever is signed in, `verification` is read by the header of every
+ * screen (`app/Shell.tsx`, `useWaiting`), and `leagues` by „Lige", the page of one league and
+ * the administration of the leagues, for a visitor and for the administration alike.
  *
  * <p><b>`verification` answers by shape, and by the RIGHTS of whoever asks (PENDING 28771).</b>
  * `VerificationApi.verification` serves the queues the caller may work in and no others
@@ -54,6 +55,14 @@ import { clearResourceCache, type ResourceName } from '../data/client'
  * drop it. Now a list a member was answered, kept in this visit after he has signed out, is a list
  * a free account would find on the next screen without the server having been asked, with the
  * name and the member number of every author in it.
+ *
+ * <p><b>`leagues` is the sixth, since 09.12.2026, and it answers by RIGHTS, as `verification` does.</b>
+ * `LeagueApi` serves the league of the next season to whoever holds the right over the leagues and to
+ * nobody else until 21 November (PDL: „Liga za narednu godinu se ne prikazuje javnosti pre 15.
+ * oktobra tekuće godine.", moved to 21.11, and „do tog datuma ligu za narednu godinu vidi samo
+ * Administrator"). The list the administration was answered, kept in the visit after it has signed
+ * out, would draw that league on „Lige" to the next reader of the tab, which is the very thing the
+ * rule forbids. So the backend now names nine routes and this list six.
  */
 export const ANSWERED_TO_THE_READER = [
   'competitors',
@@ -61,6 +70,7 @@ export const ANSWERED_TO_THE_READER = [
   'attendance',
   'comments',
   'verification',
+  'leagues',
 ] as const satisfies readonly ResourceName[]
 
 /**

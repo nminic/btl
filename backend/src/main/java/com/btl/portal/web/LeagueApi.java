@@ -1,13 +1,17 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.season.SeasonClock;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -63,14 +67,49 @@ import java.util.Map;
  * serves a picture {@code league.logo_id} holds to anybody, which is the owner's „gde se
  * vidi: kartica lige na strani „Lige”, glava lista izabrane lige i strana pojedinačne lige",
  * three pages nobody signs in to read.
+ *
+ * <p><b>EXCEPT THE LEAGUE OF THE NEXT SEASON, UNTIL 21 NOVEMBER, AND THEN IT IS AS PUBLIC AS ANY OTHER.</b> PDL:
+ * „Liga za narednu godinu se ne prikazuje javnosti pre 15. oktobra tekuće godine.", moved to 21 November by the
+ * record's own note (10.11.2026), and the owner of 23.08.2026 under it: „do tog datuma ligu za narednu godinu vidi
+ * samo Administrator, a posle njega stoji javno kao i svaka druga". Found not done on 09.12.2026, when a league of
+ * 2028 made on 15.03.2027 was served and drawn to a visitor at once, and fixed the same day („Uradi i ovo"). The
+ * moment is {@link SeasonClock#aLeagueIsPublic}'s, asked of the server's one clock and of the league's OWN season.
+ *
+ * <p><b>„Administrator" is whoever holds {@link #OVER_THE_LEAGUES}, which is derived and not the owner's word.</b>
+ * It is the reading of two records: the owner of 12.09.2026, „Moze Superadmin, ili moderator koji ima stikliranu
+ * tu privilegiju da uredjuje Lige", and the correction of 24.11.2026 that „moderator te lige" in the code is the
+ * moderator with {@code entity:leagues}. It is also the only reading the administration can live with: the
+ * moderator who makes a league of the next season reads it back off this very route (`AdminLeagues.tsx`), and one
+ * who could make it and not see it could put no race into it until November. The superadmin holds every right
+ * ({@link WhatHeMayDo}), so he is one of them without being named.
+ *
+ * <p><b>Hidden means ABSENT, never marked.</b> A visitor's answer with a league of the next season in the database
+ * is the answer he would have had without it, record for record, so neither its name, nor its address, nor the
+ * number of seasons a screen offers says it is there; the page of a single league finds no league at that address,
+ * which is what a slug nobody wrote finds too (PDL 30.07.2026: „Ne odnosi se na zapis kojeg nema na adresi koja
+ * postoji ... tamo ekran i dalje kaže da tog zapisa nema."). And since the answer now depends on who asks, the
+ * portal drops it when the reader changes (`session/theCachesFollowTheReader.ts`).
  */
 @RestController
 class LeagueApi {
 
+	/**
+	 * The right over the leagues: the one {@link LeagueWriteApi} and {@link LeagueMarkApi} ask at their doors, and the
+	 * one that reads the league of the next season before it is public.
+	 */
+	static final String OVER_THE_LEAGUES = "entity:leagues";
+
 	private final JdbcClient db;
 
-	LeagueApi(JdbcClient db) {
+	private final WhatHeMayDo mayHe;
+
+	/** The server's one clock ({@code WhatTimeItIs}), which is what the day a league becomes public is read off. */
+	private final Clock clock;
+
+	LeagueApi(JdbcClient db, WhatHeMayDo mayHe, Clock clock) {
 		this.db = db;
+		this.mayHe = mayHe;
+		this.clock = clock;
 	}
 
 	/**
@@ -108,15 +147,23 @@ class LeagueApi {
 	private static final String A_PICTURE_IS_ASKED_FOR_AT = "/api/photos/";
 
 	/**
+	 * @param member who the chain worked out is asking, or NULL for a visitor: this route is on
+	 *             {@code ApiSecurity.READ_BY_ANYBODY}, so the overload of {@link WhatHeMayDo} that takes the caller
+	 *             is the one asked, as {@link CompetitorApi} asks it
 	 * @param lang the reader's language, absent for the texts as they were written and nothing else. A value not
 	 *             shaped like a language tag is refused with 400 and no body, as {@code PageApi} refuses it.
 	 */
 	@GetMapping("/api/leagues")
-	ResponseEntity<List<League>> leagues(
+	ResponseEntity<List<League>> leagues(@AuthenticationPrincipal WhoIsAsking.Member member,
 			@RequestParam(name = TranslatedText.THE_LANGUAGE_ASKED_FOR, required = false) String lang) {
 		if (TranslatedText.isMalformed(lang)) {
 			return ResponseEntity.badRequest().build();
 		}
+
+		/* WHO MAY READ A LEAGUE BEFORE IT IS PUBLIC, asked once, before the rows: the administration of the
+		   leagues reads every league, and everybody else every league whose season is public now. */
+		boolean administration = member != null && mayHe.may(member, OVER_THE_LEAGUES);
+		ZonedDateTime now = ZonedDateTime.now(clock);
 
 		WhatIsTranslated rules = WhatIsTranslated.LEAGUE_RULES;
 		WhatIsTranslated prizes = WhatIsTranslated.LEAGUE_PRIZES;
@@ -179,6 +226,11 @@ class LeagueApi {
 							TranslatedText.read(row, 14, row.getString(5), lang),
 							TranslatedText.read(row, 17, row.getString(6), lang));
 				})
-				.list());
+				.list()
+				.stream()
+				/* Off the league's OWN season, and after every column is read, so the record of a league that is
+				   answered is the same record whoever asks and only whether it is answered differs. */
+				.filter(one -> administration || SeasonClock.aLeagueIsPublic(one.season(), now))
+				.toList());
 	}
 }
