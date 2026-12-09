@@ -47,6 +47,8 @@ export default defineConfig({
     { name: 'the-teams', testMatch: ['teams.e2e.ts', 'inbox.e2e.ts', 'privacy.e2e.ts'], dependencies: ['the-stack'] },
     /* A2 and N2: the moderators and their rights, and the referral, whose reward is a row of the price list C5 changes. */
     { name: 'the-moderators', testMatch: ['moderators.e2e.ts', 'referral.e2e.ts'], dependencies: ['the-stack'] },
+    /* N12, D8 and E5: what cannot be undone, each case deleting only records of its own (`deletion.e2e.ts`). */
+    { name: 'the-deletion', testMatch: 'deletion.e2e.ts', dependencies: ['the-stack'] },
     /* P7, C4, R8 and T6: the journey, on a stack of its own whose server is restarted at later moments over one database
        (`support/journey.ts`). It reads nothing of the run's stack, so it depends on no project. */
     { name: 'the-journey', testMatch: 'journey.e2e.ts' },
@@ -55,7 +57,7 @@ export default defineConfig({
     {
       name: 'the-price',
       testMatch: 'pricing.e2e.ts',
-      dependencies: ['the-stack', 'the-public', 'the-account', 'the-league', 'the-profile', 'the-fee', 'the-teams', 'the-moderators'],
+      dependencies: ['the-stack', 'the-public', 'the-account', 'the-league', 'the-profile', 'the-fee', 'the-teams', 'the-moderators', 'the-deletion'],
     },
     /* THE CASE THAT STOPS THE STACK IS THE TEARDOWN OF THE ONE THAT MEASURES IT, and not a project that depends on all the
        others (PENDING, PR 884, low): a project whose dependency failed is SKIPPED, so one failing public case used to

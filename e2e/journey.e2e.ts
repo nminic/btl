@@ -593,3 +593,99 @@ test('T6 at 16:30 on 1.1.2028: the pair whose one half did not renew is broken a
   expect(await theActive(), 'B, who has just paid for 2028, is not active').toContain(`"${who('B').memberNumber}"`)
   expect(aPairOf(await thePairs(), who('A'), who('B')), 'the pair of A and B came back when B paid late').toEqual([])
 })
+
+/**
+ * THE FROZEN TABLES OF 2027 AS THEY ARE SERVED, WHOLE: every row of the standing and of the points at the freeze with every
+ * field the route answers, so that „the frozen table did not move" is said of all of it and not of the rows a case names.
+ */
+async function theWholeFrozen2027(): Promise<{ standings: Record<string, unknown>[]; pointsAtTheFreeze: Record<string, unknown>[] }> {
+  const answer = await new Person(journey.state.backend).send('GET', '/api/frozen-tables/2027')
+  const read: unknown = answer.status === 200 ? answer.json() : null
+
+  if (typeof read !== 'object' || read === null) {
+    throw notMeasured(`the tables of 2027 are not answered at 16:30: ${answer.status} ${answer.text.slice(0, 300)}`)
+  }
+
+  const rows = (list: unknown): Record<string, unknown>[] =>
+    (Array.isArray(list) ? list : []).filter((one: unknown): one is Record<string, unknown> => typeof one === 'object' && one !== null)
+
+  return { standings: rows('standings' in read ? read.standings : undefined), pointsAtTheFreeze: rows('pointsAtTheFreeze' in read ? read.pointsAtTheFreeze : undefined) }
+}
+
+/*
+ * THE TWO CASES BELOW DELETE WHAT THE CASES ABOVE READ (the race of March, and C), so they stand LAST in this serial
+ * project and every case of PR 903 has read C's frozen points before either of them runs (coordinator, 09.12.2026).
+ * PDL 24.08.2026, „Brisanje trke odnosi i njene rezultate."; ADL 11.08.2026, „preživeti mora samo zamrznut snimak sezone,
+ * i u njemu ime putuje uz sam snimak, kao tekst"; PDL 11.08.2026, „u snimku sezone stoji anonimizovan zapis umesto imena";
+ * the frozen tables are constants (the owner, 15.11.2026).
+ */
+test('E5 at 16:30 on 1.1.2028: the race of March 2027 is deleted, its runs leave the live profiles, and the frozen tables of 2027 do not move', async ({ browser }) => {
+  const race = march.races[0]
+
+  if (race === undefined) {
+    throw notMeasured('the event of March was made without its race')
+  }
+
+  const before = await theWholeFrozen2027()
+
+  expect(before.standings.length, 'the frozen standing of 2027 holds one member or none, so a table that did not move says little').toBeGreaterThan(1)
+
+  const deleted = await theSuperadmin(journey.state).send('DELETE', `/api/races/${String(race.id)}`)
+
+  expect(deleted.status, `what the deletion of the race of March was answered: ${deleted.text.slice(0, 300)}`).toBe(204)
+
+  for (const part of ['A', 'C']) {
+    expect(await hisRunsOn(await journey.signedIn(who(part)), race.id), `${part}'s live profile keeps his run of the deleted race`).toEqual([])
+  }
+
+  expect(await theWholeFrozen2027(), 'the frozen tables of 2027 moved when a race of 2027 was deleted').toEqual(before)
+
+  const visitor = await aVisitor(browser, journey.state)
+
+  await withVisits([visitor], async () => {
+    await open(visitor, `${journey.state.portal}/sr/tabela?sezona=2027`)
+
+    const table = visitor.page.getByRole('table').filter({ hasText: who('A').name })
+
+    expect(await theCellUnder(table, theRowWith(table, who('A').name), words('rankings.columns.points')), 'the visitor reads A\'s points of the freeze moved by the deleted race').toBe(written(hisSumAfter))
+    expect(await theCellUnder(table, theRowWith(table, who('C').name), words('rankings.columns.points')), 'the visitor reads C\'s points of the freeze moved by the deleted race').toBe(written(hisSumOfCBefore))
+    quiet(visitor, 'a visitor read the table of 2027 after a race of it was deleted')
+  })
+})
+
+test('D8 at 16:30 on 1.1.2028: C is deleted, and the frozen standing of 2027 keeps his row and his points under the stand-in, without his name or his number, while every other row stays', async ({ browser }) => {
+  const c = who('C')
+  const before = await theWholeFrozen2027()
+  const his = before.standings.filter((one) => one.memberNumber === c.memberNumber)
+
+  if (his.length !== 1) {
+    throw notMeasured(`C stands ${his.length} times in the frozen standing of 2027 before he is deleted`)
+  }
+
+  const deleted = await theSuperadmin(journey.state).send('DELETE', `/api/competitors/${c.memberNumber}?account=delete`)
+
+  expect(deleted.status, `what the deletion of C was answered: ${deleted.text.slice(0, 300)}`).toBe(204)
+
+  const after = await theWholeFrozen2027()
+
+  /* THE STANDING: his row where it stood, with his points, and neither his name nor his number; every other row as it was. */
+  expect(after.standings, 'the frozen standing of 2027 is not what it was with C\'s row under the stand-in').toEqual(
+    before.standings.map((one) => (one.memberNumber === c.memberNumber ? { ...one, memberNumber: null, who: null } : one)),
+  )
+  /* THE POINTS AT THE FREEZE are the threshold of a member's category, and a member who is gone has no category: his row
+     goes with him (`FrozenSeasonApi.Held`, V83), and nobody else's moves. */
+  expect(after.pointsAtTheFreeze, 'the points at the freeze kept C, or moved somebody else').toEqual(before.pointsAtTheFreeze.filter((one) => one.memberNumber !== c.memberNumber))
+
+  const visitor = await aVisitor(browser, journey.state)
+
+  await withVisits([visitor], async () => {
+    await open(visitor, `${journey.state.portal}/sr/tabela?sezona=2027`)
+
+    const table = visitor.page.getByRole('table').filter({ hasText: who('A').name })
+
+    await expect(table, 'the table of the frozen 2027 still names C').not.toContainText(c.firstName)
+    expect(await theCellUnder(table, theRowWith(table, words('frozen.deletedMan')), words('rankings.columns.points')), 'the stand-in of C does not carry his points of the freeze').toBe(written(hisSumOfCBefore))
+    expect(await theCellUnder(table, theRowWith(table, who('A').name), words('rankings.columns.points')), 'A\'s points of the freeze moved when C was deleted').toBe(written(hisSumAfter))
+    quiet(visitor, 'a visitor read the table of 2027 after C was deleted')
+  })
+})
