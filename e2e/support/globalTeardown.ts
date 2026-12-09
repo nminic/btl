@@ -5,6 +5,7 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { bringTheJourneyDown } from './journey.ts'
+import { bringTheReleaseDown } from './release.ts'
 import { E2E, compose, readState, sessionsFolder, stateFile, theDay, type State } from './stack.ts'
 
 export function bringDown(state: State) {
@@ -39,6 +40,9 @@ export default async function globalTeardown() {
 
   /* THE JOURNEY'S STACK, which its last case brings down; here too, so a case that failed half way leaves nothing up. */
   bringTheJourneyDown()
+
+  /* AND THE RELEASE STACK OF P6, for the same reason. */
+  bringTheReleaseDown()
 
   forgetTheSessions(day)
 }

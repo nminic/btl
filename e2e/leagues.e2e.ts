@@ -154,7 +154,7 @@ test('A4: a league made on the screen for a season the form offers, a race of it
     /* THE RACE OF THE NEXT SEASON, asked of the route as the screen does not offer it: refused, and nothing counted. */
     const refused = await theSuperadmin(state).send('POST', `/api/leagues/${String(made?.id)}/races`, { raceId: nextTen.id })
 
-    expect(refused.status, `a race of ${String(season + 1)} went into a league of ${String(season)}: ${refused.text.slice(0, 200)}`).toBe(400)
+    expect(refused.status, `a race of ${String(season + 1)} went into a league of ${String(season)}: ${refused.text.slice(0, 200)}`).toBe(409)
     expect(refused.text, 'the refusal does not name the season of the race').toContain('theRaceIsNotOfTheLeaguesSeason')
     expect((await theServedLeague(slug))?.raceIds, 'the refused race is counted').toEqual([ten.id])
 
@@ -180,7 +180,7 @@ test('A4: a league made on the screen for a season the form offers, a race of it
     /* A VISITOR READS IT: the sheet of the league among the leagues of its season, with its event and not the other one, and the page of its table. */
     await open(visitor, `${state.portal}/sr/lige?sezona=${String(season)}&liga=${slug}`)
 
-    const sheet = visitor.page.getByRole('region', { name, exact: true })
+    const sheet = visitor.page.getByRole('article', { name, exact: true })
 
     await shown(sheet, 'the sheet of the league is not drawn to a visitor')
     await expect(sheet, 'the sheet of the league does not name the event it counts a race of').toContainText(ours.name)

@@ -54,6 +54,9 @@ export default defineConfig({
     /* P7, C4, R8 and T6: the journey, on a stack of its own whose server is restarted at later moments over one database
        (`support/journey.ts`). It reads nothing of the run's stack, so it depends on no project. */
     { name: 'the-journey', testMatch: 'journey.e2e.ts' },
+    /* P6: a tab over one release of the portal and the next release brought up under it, on a stack of its own whose
+       frontend is made again over the same origin (`support/release.ts`). It reads nothing of the run's stack. */
+    { name: 'the-release', testMatch: 'release.e2e.ts' },
     /* C5 changes the price in force, which every project above reads or pays, so it runs after all of them
        (`pricing.e2e.ts`). */
     {

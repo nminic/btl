@@ -173,7 +173,7 @@ test('A5, the league: Propozicije and Nagrade written with the editor\'s buttons
     /* DRAWN SO ON THE PUBLIC SHEET OF THE LEAGUE, each under its own heading. */
     await open(visitor, `${state.portal}/sr/lige?sezona=${String(field('season'))}&liga=${String(field('slug'))}`)
 
-    const sheet = visitor.page.getByRole('region', { name, exact: true })
+    const sheet = visitor.page.getByRole('article', { name, exact: true })
 
     await shown(sheet, 'the sheet of the league is not drawn to a visitor')
 
