@@ -737,7 +737,7 @@ test('A4 at 16:30 on 1.1.2028: the league of 2027 refuses a change on the screen
 
     const [dropped] = await Promise.all([
       desk.page.waitForResponse((one) => new URL(one.url()).pathname === `/api/leagues/${String(leagueOf2027.id)}/races/${String(five.id)}` && one.request().method() === 'DELETE', { timeout: 60_000 }),
-      press(form.getByRole('listitem').filter({ hasText: five.name }).getByRole('button', { name: new RegExp(`^${words('admin.dropRace')} `) })),
+      press(form.getByRole('listitem').filter({ hasText: five.name }).filter({ hasNotText: ten.name }).getByRole('button', { name: new RegExp(`^${words('admin.dropRace')} `) })),
     ])
 
     expect(dropped.status(), 'a race was not let go of the frozen league').toBeLessThan(300)

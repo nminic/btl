@@ -185,7 +185,8 @@ test('A4: a league made on the screen for a season the form offers, a race of it
     await shown(sheet, 'the sheet of the league is not drawn to a visitor')
     await expect(sheet, 'the sheet of the league does not name the event it counts a race of').toContainText(ours.name)
     await expect(sheet, 'the sheet of the league names an event of another season').not.toContainText(next.name)
-    await expect(sheet.locator(`img[src$="${theDigestOf(picture)}"]`).first(), 'the sheet does not draw the league\'s mark').toBeAttached()
+    /* THE SHEET DRAWS THE SMALL CIRCLE ALREADY CUT, OR THE MARK ITSELF: either is the league's, by the addresses the route gave. */
+    await expect(sheet.locator(`img[src="${String(marked?.logo)}"], img[src="${String(marked?.smallLogo)}"]`).first(), 'the sheet does not draw the league\'s mark').toBeAttached()
 
     await open(visitor, `${state.portal}/sr/liga/${slug}`)
     await expect(visitor.page.getByRole('heading', { level: 1 }), 'the page of the league\'s table is not the league\'s').toContainText(name)

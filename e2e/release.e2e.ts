@@ -24,8 +24,9 @@
  * <p><b>Each piece the old tab asks for must be missing</b>, or nothing was measured: a tab that finds the piece it asks for
  * is a tab over a deploy that did not change it, and that is NOT MEASURED, never a pass.
  */
-import { expect, test, type Page } from '@playwright/test'
-import { aVisitorWith, open, untilItStopsTalking, type Visit } from './support/opening.ts'
+import { expect, test, type Browser, type Page } from '@playwright/test'
+import { listen } from './support/listening.ts'
+import { open, untilItStopsTalking, type Visit } from './support/opening.ts'
 import { ReleaseStack, THE_SECOND_RELEASE, theEntryServedAt } from './support/release.ts'
 import { theAccountMenu } from './support/signingIn.ts'
 import { notMeasured, readState, theDay } from './support/stack.ts'
@@ -52,6 +53,21 @@ test.beforeEach(async () => {
     await stack.deploy('one')
   }
 })
+
+/**
+ * A TAB WITH NO CLOCK OF THE CASE'S OWN, and that is the one way this differs from every other visit of the suite
+ * (`aVisitorWith`): Playwright's clock is fake-timers, which answers `performance.getEntriesByType` with an empty list, and
+ * that is the very question `staleChunks.ts` asks before it reads the page again. Under the clock the portal could not tell
+ * how the page was loaded and, as it is written to, would never read it again: measured on 09.12.2026, the first draft of
+ * this case met exactly that. The day of the page is the browser's, which no screen these cases open depends on.
+ */
+async function aTab(browser: Browser, session: string | undefined): Promise<Visit> {
+  const context = await browser.newContext(session === undefined ? {} : { storageState: session })
+  const ears = await listen(context)
+  const page = await context.newPage()
+
+  return { context, page, ears }
+}
 
 /** What a tab does from the moment it is watched: how many times the page is loaded, and which pieces were not there. */
 type Watched = { loads: () => number; missing: string[] }
@@ -107,7 +123,7 @@ async function theNextReleaseUnder(page: Page): Promise<void> {
 }
 
 test('P6, a visitor: the old tab asks for a piece that is gone, is read again once into the new release, and the second press reaches the screen', async ({ browser }) => {
-  const tab = await aVisitorWith(browser, stack.state, undefined)
+  const tab = await aTab(browser, undefined)
 
   await withVisits([tab], async () => {
     await open(tab, `${stack.state.portal}/sr`)
@@ -138,7 +154,7 @@ test('P6, a visitor: the old tab asks for a piece that is gone, is read again on
 })
 
 test('P6, a member: the old tab of a member signed in is read again into the new release still signed in, and reaches a screen that asks for it', async ({ browser }) => {
-  const tab = await aVisitorWith(browser, stack.state, stack.state.roles.member)
+  const tab = await aTab(browser, stack.state.roles.member)
 
   await withVisits([tab], async () => {
     await open(tab, `${stack.state.portal}/sr`)
@@ -159,8 +175,8 @@ test('P6, a member: the old tab of a member signed in is read again into the new
     await shown(theAccountMenu(tab.page), 'the member is not signed in after the page was read again')
 
     await press(theAccountMenu(tab.page))
-    await press(tab.page.getByRole('link', { name: words('shell.settings'), exact: true }))
-    await shown(tab.page.getByRole('heading', { level: 1, name: words('settings.title') }), 'the member did not reach the screen that asks for a member')
+    await press(tab.page.getByRole('link', { name: words('nav.membership'), exact: true }))
+    await shown(tab.page.getByRole('heading', { level: 1, name: words('membership.title') }), 'the member did not reach the screen that asks for a member')
     expect(watched.loads(), 'reaching the member\'s screen read the page again').toBe(1)
   })
 })
@@ -168,7 +184,7 @@ test('P6, a member: the old tab of a member signed in is read again into the new
 test('P6, the same release under the tab: nothing is missing and nothing is read again', async ({ browser }) => {
   await stack.deploy('two')
 
-  const tab = await aVisitorWith(browser, stack.state, undefined)
+  const tab = await aTab(browser, undefined)
 
   await withVisits([tab], async () => {
     await open(tab, `${stack.state.portal}/sr`)
@@ -186,7 +202,7 @@ test('P6, the same release under the tab: nothing is missing and nothing is read
 })
 
 test('P6, never in a circle: a tab the browser itself has read again meets the new release, and is not read again but shows the screen\'s failure', async ({ browser }) => {
-  const tab = await aVisitorWith(browser, stack.state, undefined)
+  const tab = await aTab(browser, undefined)
 
   await withVisits([tab], async () => {
     await open(tab, `${stack.state.portal}/sr`)
