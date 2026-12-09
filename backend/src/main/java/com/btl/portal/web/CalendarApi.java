@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.season.SeasonClock;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -8,7 +9,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZonedDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -53,8 +57,25 @@ class CalendarApi {
 
 	private final JdbcClient db;
 
-	CalendarApi(JdbcClient db) {
+	/** The server's one clock ({@code WhatTimeItIs}), which is what the day a league becomes public is read off. */
+	private final Clock clock;
+
+	CalendarApi(JdbcClient db, Clock clock) {
 		this.db = db;
+		this.clock = clock;
+	}
+
+	/** The parameters of the list of events: the latest public season always, and the language when one is asked. */
+	private Map<String, Object> theyAreAskedWith(String lang) {
+		Map<String, Object> asked = new HashMap<>();
+
+		asked.put("latestPublicSeason", SeasonClock.theLatestSeasonOfAPublicLeague(ZonedDateTime.now(clock)));
+
+		if (lang != null) {
+			asked.put("language", lang);
+		}
+
+		return asked;
 	}
 
 	/**
@@ -65,7 +86,7 @@ class CalendarApi {
 	 *                    kalendaru"), so it is never the field {@code highlighted} is
 	 * @param highlighted whether the calendar draws the event as highlighted: its own
 	 *                    choice, or a race of it counted by a league whose box „Istakni
-	 *                    događaje" is ticked ({@link #HIGHLIGHTED})
+	 *                    događaje" is ticked and that is public at this moment ({@link #HIGHLIGHTED})
 	 * @param copiedFrom  the event this one was copied from when the year turned,
 	 *                    or null. A calendar is built by copying the year before it
 	 *                    and the link back is what says which
@@ -113,7 +134,16 @@ class CalendarApi {
 	private static final String HIGHLIGHTED = "(e.featured or exists (select 1 from race r"
 			+ " join league_race lr on lr.race_id = r.id"
 			+ " join league l on l.id = lr.league_id"
-			+ " where r.event_id = e.id and l.highlights_events))";
+			+ " where r.event_id = e.id and l.highlights_events"
+			+ " and l.season <= :latestPublicSeason))";
+
+	/*
+	 * AND ONLY A LEAGUE THAT IS PUBLIC HIGHLIGHTS ANYTHING, bound as {@code :latestPublicSeason}. The owner, 09.12.2026,
+	 * chose between the outcomes offered, with the assistant's recommendation: the events of a league that is not
+	 * public yet are highlighted for nobody until it is, the administration included, so the calendar stays one
+	 * answer for every reader and a hidden league of the next season leaves no trace on it. Asked of the league's OWN
+	 * season and of {@link SeasonClock#theLatestSeasonOfAPublicLeague}, the one answer {@link LeagueApi} asks as well.
+	 */
 
 	/**
 	 * @param renamed whether the name was changed after the event was created,
@@ -195,7 +225,7 @@ class CalendarApi {
 						+ " left join country typed_country on typed_country.id = e.country_id"
 						+ (lang == null ? "" : description.joinedOver("e"))
 						+ " order by e.date, e.id")
-				.params(lang == null ? Map.<String, Object>of() : Map.<String, Object>of("language", lang))
+				.params(theyAreAskedWith(lang))
 				.query((row, one) -> new Event(row.getLong(1), row.getString(2), row.getString(3),
 						row.getDate(4).toLocalDate(), row.getString(5), row.getString(6),
 						row.getString(7), row.getBoolean(8), row.getBoolean(9), row.getString(10),

@@ -1,18 +1,27 @@
 package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.StreamSupport;
@@ -47,6 +56,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  *
  * <p>And none of the highlighted events is the first of the calendar, and the highlighting league is neither the
  * only league nor the first written, so „the first" and „this one" are never the same answer.
+ *
+ * <p><b>AND ONLY A LEAGUE THAT IS PUBLIC HIGHLIGHTS ANYTHING</b> (owner, 09.12.2026, chosen between the outcomes
+ * offered, with the assistant's recommendation): a league of the next season is not public before 21 November
+ * (PDL „Liga za narednu godinu se ne prikazuje javnosti pre 15. oktobra tekuće godine.", moved to 21.11), and its
+ * events are highlighted for nobody until then, the administration included. So this file carries a clock it moves;
+ * the cases written before that rule read in March 2027, when every league of 2027 is public.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -54,14 +69,77 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Transactional
 class TheCalendarHighlightsTheEventsOfALeagueTest {
 
+	/** Before every freeze: {@code ASeasonFreezes} tries at start, the reason {@code LeagueWriteApiTest} gives. */
+	private static final Instant WHEN_THE_CONTEXT_STARTS = Instant.parse("2027-10-15T10:00:00Z");
+
+	/** Noon in Belgrade on 15 March 2027: 2027 runs, 2028 is the next season and not public. */
+	private static final Instant IN_MARCH_2027 = Instant.parse("2027-03-15T11:00:00Z");
+
+	/** 23:59:59 on 20 November 2027 in Belgrade. */
+	private static final Instant THE_LAST_SECOND_OF_THE_EVE = Instant.parse("2027-11-20T22:59:59Z");
+
+	/** 00:00 on 21 November 2027 in Belgrade, and still the 20th in UTC. */
+	private static final Instant MIDNIGHT_IN_BELGRADE = Instant.parse("2027-11-20T23:00:00Z");
+
+	private static final String THE_SUPERADMIN = "kalendar-superadmin@primer.rs";
+
+	/** A clock the case moves, the shape {@code LeagueWriteApiTest} uses, reporting UTC for the same reason. */
+	static final class AClockTheCaseMoves extends Clock {
+
+		private Instant now;
+
+		private AClockTheCaseMoves(Instant now) {
+			this.now = now;
+		}
+
+		void moveTo(Instant when) {
+			this.now = when;
+		}
+
+		@Override
+		public Instant instant() {
+			return now;
+		}
+
+		@Override
+		public ZoneId getZone() {
+			return ZoneOffset.UTC;
+		}
+
+		@Override
+		public Clock withZone(ZoneId zone) {
+			return Clock.fixed(now, zone);
+		}
+	}
+
+	@TestConfiguration(proxyBeanMethods = false)
+	static class TheClockTheseCasesUse {
+
+		@Bean
+		@Primary
+		AClockTheCaseMoves aClockTheCaseMoves() {
+			return new AClockTheCaseMoves(WHEN_THE_CONTEXT_STARTS);
+		}
+	}
+
 	@Autowired
 	private MockMvc http;
 
 	@Autowired
 	private JdbcClient db;
 
+	@Autowired
+	private AClockTheCaseMoves clock;
+
+	private String superadmin;
+
 	@BeforeEach
 	void twoLeaguesAndEightEvents() {
+		clock.moveTo(IN_MARCH_2027);
+		db.sql("insert into account (first_name, last_name, email, role_id) values ('Probni', 'Probic', ?,"
+				+ " (select id from role where code = 'superadmin'))").param(THE_SUPERADMIN).update();
+		superadmin = ASessionOfACase.openForAnyDay(db, THE_SUPERADMIN).secret();
+
 		long plain = league("obicna-2027", false);
 		long highlighting = league("istaknuta-2027", true);
 
@@ -153,9 +231,51 @@ class TheCalendarHighlightsTheEventsOfALeagueTest {
 				.containsEntry("rucno-izbacen", "true | true");
 	}
 
+	/**
+	 * A LEAGUE OF THE NEXT SEASON HIGHLIGHTS ITS EVENTS FROM 21 NOVEMBER AT MIDNIGHT IN BELGRADE, AND FOR NOBODY BEFORE,
+	 * the superadmin included (owner, 09.12.2026, chosen between the outcomes offered, with the assistant's
+	 * recommendation). A league of 2027 that highlights stands beside it at every moment and keeps its events
+	 * highlighted, so „no league highlights" cannot pass for „the next one does not yet"; the moments are named in UTC,
+	 * so a day read in UTC answers the last one with the eve.
+	 */
+	@Test
+	void aLeagueOfTheNextSeasonHighlightsNothingUntilItIsPublic() throws Exception {
+		long next = db.sql("insert into league (slug, name, season, rules, prizes, highlights_events)"
+						+ " values ('istaknuta-2028', 'Liga 2028', 2028, '', '', true) returning id")
+				.query(Long.class).single();
+		long itsRace = race(event("sledece-godine", "2028-03-01", false), "2028-03-01");
+
+		db.sql("insert into league_race (league_id, season, race_id) values (?, 2028, ?)")
+				.params(next, itsRace).update();
+
+		for (Instant hidden : new Instant[] {IN_MARCH_2027, THE_LAST_SECOND_OF_THE_EVE}) {
+			clock.moveTo(hidden);
+
+			assertThat(theCells(null)).as("a visitor at %s", hidden)
+					.containsEntry("sledece-godine", "false | false").containsEntry("u-ligi", "false | true");
+			assertThat(theCells(superadmin)).as("the superadmin at %s", hidden)
+					.containsEntry("sledece-godine", "false | false").containsEntry("u-ligi", "false | true");
+		}
+
+		clock.moveTo(MIDNIGHT_IN_BELGRADE);
+
+		assertThat(theCells(null)).as("a visitor at midnight on 21 November in Belgrade")
+				.containsEntry("sledece-godine", "false | true").containsEntry("u-ligi", "false | true");
+	}
+
 	private Map<String, String> theCells() throws Exception {
+		return theCells(null);
+	}
+
+	private Map<String, String> theCells(String session) throws Exception {
+		MockHttpServletRequestBuilder asking = get("/api/events");
+
+		if (session != null) {
+			asking = asking.cookie(new Cookie(SessionCookie.NAME, session));
+		}
+
 		JsonNode events = new ObjectMapper().readTree(
-				http.perform(get("/api/events")).andReturn().getResponse().getContentAsString());
+				http.perform(asking).andReturn().getResponse().getContentAsString());
 		Map<String, String> cells = new TreeMap<>();
 
 		StreamSupport.stream(events.spliterator(), false)

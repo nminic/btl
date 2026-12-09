@@ -886,6 +886,20 @@ public final class SeasonClock {
 	 * @param at     the moment being asked about, in any zone: it is read in the league's
 	 */
 	public static boolean aLeagueIsPublic(int season, ZonedDateTime at) {
-		return season <= seasonBeingPaidFor(at);
+		return season <= theLatestSeasonOfAPublicLeague(at);
+	}
+
+	/**
+	 * THE LATEST SEASON WHOSE LEAGUES ARE PUBLIC AT THIS MOMENT, which is {@link #aLeagueIsPublic} said as a bound
+	 * for a statement that asks the database rather than Java: the calendar's highlight from a league
+	 * ({@code CalendarApi}) is worked out in SQL over every league at once. The owner, 09.12.2026, chose between the
+	 * outcomes offered, with the assistant's recommendation: the events of a league that is not public yet are
+	 * highlighted for nobody until it is, the administration included. One method answers both, so the list of
+	 * leagues and the calendar cannot disagree about the day.
+	 *
+	 * @param at the moment being asked about, in any zone: it is read in the league's
+	 */
+	public static int theLatestSeasonOfAPublicLeague(ZonedDateTime at) {
+		return seasonBeingPaidFor(at);
 	}
 }
