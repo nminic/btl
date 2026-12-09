@@ -25,7 +25,7 @@ import { notMeasured, type State } from './stack.ts'
 export type Filling = { memberNumber: string; event: string; date: string; league: string; team?: string }
 
 /** One public screen, read: its address as the router writes it, the address opened, and everything it said. */
-export type Read = { path: string; address: string; said: string }
+export type Read = { path: string; address: string; landed: string; said: string }
 
 /** What one reader read on every public screen, and the screens that could not be opened for this case, with why. */
 export type Everywhere = { read: Read[]; unread: string[] }
@@ -124,7 +124,7 @@ export async function whatEveryPublicScreenSays(browser: Browser, state: State, 
         return `${document.body.innerText}\n${links.join('\n')}`
       })
 
-      read.push({ ...one, said: `${drawn}\n${(await answers.taken()).join('\n')}` })
+      read.push({ ...one, landed: new URL(visit.page.url()).pathname, said: `${drawn}\n${(await answers.taken()).join('\n')}` })
     }
   } finally {
     await visit.context.close()

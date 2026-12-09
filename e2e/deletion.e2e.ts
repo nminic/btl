@@ -328,12 +328,23 @@ test('D8: the superadmin deletes a member with results, and he is gone from ever
       `${reader} still reads the deleted member's number`,
     ).toEqual([])
 
-    /* THE MEMBER BESIDE HIM STANDS WHERE HE STOOD, with the link to his profile. */
-    expect(whereItStands(after, (said) => said.includes(staysName)), `${reader} no longer reads the member who stays where he stood`).toEqual(whereItStands(was, (said) => said.includes(staysName)))
+    /* HIS PROFILE IS AN ADDRESS THE PORTAL NO LONGER HAS, and such an address ends on the front page (the owner,
+       30.07.2026, `NotFound.tsx`); before the deletion it was his profile. */
+    const hisOwn = after.read.filter((one) => one.path.startsWith('takmicar/:memberNumber') && one.address.includes(gone.memberNumber))
+
+    expect(hisOwn.map((one) => one.landed), `${reader} opening the profile of the deleted member does not end on the front page`).toEqual(hisOwn.map(() => '/sr'))
+    expect(was.read.filter((one) => hisOwn.some((his) => his.address === one.address)).map((one) => one.landed.replace(/(\/takmicar\/[0-9]{6})-[^/]*/, '$1')), `${reader} did not read the profile of the member before he was deleted`).toEqual(
+      hisOwn.map((one) => new URL(one.address).pathname),
+    )
+
+    /* THE MEMBER BESIDE HIM STANDS WHERE HE STOOD, with the link to his profile, on every screen that is still the screen it was. */
+    const still = (everywhere: Everywhere): Everywhere => ({ ...everywhere, read: everywhere.read.filter((one) => !hisOwn.some((his) => his.address === one.address)) })
+
+    expect(whereItStands(still(after), (said) => said.includes(staysName)), `${reader} no longer reads the member who stays where he stood`).toEqual(whereItStands(still(was), (said) => said.includes(staysName)))
     expect(
-      whereItStands(after, (said) => said.includes(`/takmicar/${stays.memberNumber}`)),
+      whereItStands(still(after), (said) => said.includes(`/takmicar/${stays.memberNumber}`)),
       `${reader} no longer reads the link to the member who stays where it stood`,
-    ).toEqual(whereItStands(was, (said) => said.includes(`/takmicar/${stays.memberNumber}`)))
+    ).toEqual(whereItStands(still(was), (said) => said.includes(`/takmicar/${stays.memberNumber}`)))
   }
 
   /* HIS PROFILE AND HIS RESULTS ARE GONE FROM THE SERVER, AND THE OTHER ONE'S RESULT IS STILL ON THE RACE. */
