@@ -1431,6 +1431,29 @@ class EventWriteApiTest {
 	}
 
 	/**
+	 * AND NOT IN TWO STEPS THROUGH A TRAINING OR A GATHERING EITHER (review of PR 729, measured with these
+	 * three sequences): the move into the training is free, and the way back into either race is refused while
+	 * the result stands, so a scored result never becomes an unscored one and an unscored one never becomes
+	 * scored. The rule the owner set has to hold whichever way the server is walked: „zabranu
+	 * bodovana/nebodovana mora da drži server, ne samo ekran" (PDL, 14.11.2026).
+	 */
+	@ParameterizedTest
+	@CsvSource({"race, training, unscored", "race, gathering, unscored", "unscored, training, race",
+			"unscored, gathering, race"})
+	void aResultDoesNotCrossBetweenAScoredAndAnUnscoredRaceThroughATrainingOrAGathering(String from, String via,
+			String to) throws Exception {
+		db.sql("update btl_event set kind = ? where id = ?").params(from, acted).update();
+
+		assertThat(change(acted, theSameEventAs(via)).getStatus()).isEqualTo(200);
+
+		MockHttpServletResponse answer = change(acted, theSameEventAs(to));
+
+		assertThat(answer.getStatus()).isEqualTo(409);
+		assertThat(reasonIn(answer)).isEqualTo(EventWriteApi.A_KIND_WITH_RESULTS_DOES_NOT_CHANGE);
+		assertThat(kindOfTheEvent(acted)).isEqualTo(via);
+	}
+
+	/**
 	 * AND THE SAME WHEN THE WAY IN IS THROUGH A TRAINING OR A GATHERING: the move into either leaves the races
 	 * where they are (a training holds no race, and the screen deletes them afterwards, PR 724), and the move
 	 * from either into an unscored race takes them out. Asked on the way in from any kind, as the result's
