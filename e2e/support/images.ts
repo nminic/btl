@@ -12,9 +12,9 @@
  * over from another build, or a tag that pointed somewhere else, is a failure and not a pass.
  */
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { E2E, imageIdFile, imagesFile, notMeasured, stateFolder, thisRun } from './stack.ts'
+import { E2E, imageIdFile, imagesFile, makeTheStateFolder, notMeasured, thisRun } from './stack.ts'
 
 export type Images = { backend: string; frontend: string }
 
@@ -46,7 +46,7 @@ export function theImages(): Images {
     return read
   }
 
-  mkdirSync(stateFolder(), { recursive: true })
+  makeTheStateFolder()
 
   const built = (service: 'backend' | 'frontend') => {
     const iid = imageIdFile(service)
