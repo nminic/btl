@@ -64,9 +64,10 @@ import java.util.Map;
  * fractions under the portal's name {@code size}; the small circle already cut
  * ({@link PhotoApi#addressOfTheSmall}); and all three null together for a league with no
  * mark, never the empty path. The picture is public because a league is: {@link PhotoApi}
- * serves a picture {@code league.logo_id} holds to anybody, which is the owner's „gde se
- * vidi: kartica lige na strani „Lige”, glava lista izabrane lige i strana pojedinačne lige",
- * three pages nobody signs in to read.
+ * serves a picture {@code league.logo_id} holds to anybody the league itself is served to, which
+ * is the owner's „gde se vidi: kartica lige na strani „Lige”, glava lista izabrane lige i strana
+ * pojedinačne lige", three pages nobody signs in to read. The mark of a league that is not public
+ * yet is refused by the rule below, asked there by the same right and the same day.
  *
  * <p><b>EXCEPT THE LEAGUE OF THE NEXT SEASON, UNTIL 21 NOVEMBER, AND THEN IT IS AS PUBLIC AS ANY OTHER.</b> PDL:
  * „Liga za narednu godinu se ne prikazuje javnosti pre 15. oktobra tekuće godine.", moved to 21 November by the
@@ -88,7 +89,17 @@ import java.util.Map;
  * number of seasons a screen offers says it is there; the page of a single league finds no league at that address,
  * which is what a slug nobody wrote finds too (PDL 30.07.2026: „Ne odnosi se na zapis kojeg nema na adresi koja
  * postoji ... tamo ekran i dalje kaže da tog zapisa nema."). And since the answer now depends on who asks, the
- * portal drops it when the reader changes (`session/theCachesFollowTheReader.ts`).
+ * portal drops it when the reader changes (`session/theCachesFollowTheReader.ts`). The reader there is his member
+ * number and his account and nothing else, so when a moderator's {@code entity:leagues} is taken away while he is
+ * signed in, the list already in that cache is not dropped, though this route answers every request by the right
+ * held at the moment it is asked; the cache of {@code verification} behaves the same, and it is recorded as a boundary (security review
+ * of PR 906).
+ *
+ * <p><b>The one trace this does not remove is a gap in the keys, and it is left as a boundary.</b> The {@code id}s of
+ * the leagues a visitor is served are the database's, so a hidden league written between two public ones leaves a
+ * missing number (5, then 7). The gap says no more than that a key was taken, which a deleted league says as well, so
+ * it names neither the league, nor its season, nor whether it still exists (independent review of PR 906: recorded
+ * as a boundary, not closed).
  */
 @RestController
 class LeagueApi {

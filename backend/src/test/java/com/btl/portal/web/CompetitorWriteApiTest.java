@@ -1,5 +1,8 @@
 package com.btl.portal.web;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.TheEndOfTheTransaction;
 import com.btl.portal.domain.account.SessionLife;
@@ -9,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,6 +35,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -1138,6 +1145,96 @@ class CompetitorWriteApiTest {
 		assertThat(membersThatExist())
 				.as("he was answered 404 and the member went anyway")
 				.contains(THE_TARGET);
+	}
+
+	/**
+	 * THE DELETION LEAVES ONE LINE IN THE LOG, WITH THE NUMBER OF HIS ACCOUNT AND THE TIME AND NOTHING ELSE. The
+	 * owner, 20.11.2026, chosen with my recommendation: „Brisanje naloga ostavlja jedan red u logu servera, samo sa
+	 * brojem naloga i vremenom, bez imena i adrese. Važi za dugme „Obriši nalog” i za administrativno brisanje.”
+	 *
+	 * <p>Three keys stand near the line and only one belongs in it: his account's, and not his row's, nor the
+	 * account of the moderator who deletes him. The fixture keeps the three apart before anything is asked.
+	 */
+	@Test
+	void theDeletionLeavesOneLineWithTheNumberOfHisAccountAndTheTime() throws Exception {
+		long hisAccount = db.sql("select id from account where email = ?").param(HIS_EMAIL).query(Long.class)
+				.single();
+		long theDeletersAccount = db.sql("select id from account where email = ?").param(THE_DELETER)
+				.query(Long.class).single();
+
+		assertThat(List.of(competitorId(THE_TARGET), theDeletersAccount))
+				.as("the keys must differ for the log to be measured").doesNotContain(hisAccount);
+
+		Instant before = Instant.now();
+		MockHttpServletResponse[] answer = new MockHttpServletResponse[1];
+		Heard heard = heardWhile(() -> answer[0] = deleteAs(THE_DELETER, THE_TARGET, "delete"));
+		Instant after = Instant.now();
+
+		assertThat(answer[0].getStatus()).isEqualTo(204);
+		assertThat(heard.lines()).as("one line in the log, and only one").hasSize(1);
+
+		String line = heard.lines().getFirst();
+		Matcher said = Pattern.compile("account (\\d+) was deleted with its member by the administration at (\\S+)$")
+				.matcher(line);
+
+		assertThat(said.find()).as(line).isTrue();
+		assertThat(Long.parseLong(said.group(1))).as("the key in the log is not his account's").isEqualTo(hisAccount);
+		assertThat(Instant.parse(said.group(2))).as("the time in the log is not the time of the deletion")
+				.isBetween(before, after);
+		assertThat(line).as("the log names him")
+				.doesNotContain(HIS_GIVEN_NAME, HIS_SURNAME, HIS_ACCOUNT_SURNAME, HIS_EMAIL, THE_TARGET, "primer.rs")
+				.doesNotContain(" " + competitorId(THE_TARGET) + " ");
+	}
+
+	/**
+	 * A MEMBER WITH NO ACCOUNT LEAVES NO LINE ([IZVEDENO 10.12.2026]: the owner's decision speaks of deleting an
+	 * ACCOUNT, and he had none), and neither does a deletion that is refused, whatever refuses it.
+	 */
+	@Test
+	void noAccountDeletedNoLine() throws Exception {
+		MockHttpServletResponse[] answer = new MockHttpServletResponse[1];
+
+		Heard noAccount = heardWhile(() -> answer[0] = deleteAs(THE_DELETER, NO_ACCOUNT_AT_ALL, "delete"));
+
+		assertThat(answer[0].getStatus()).isEqualTo(204);
+		assertThat(noAccount.lines()).as("a member with no account").isEmpty();
+
+		Map<String, List<Object>> refused = new java.util.LinkedHashMap<>();
+
+		refused.put("his account administers", List.of(A_MODERATOR_WHO_RACES, "delete", 409));
+		refused.put("nothing said of the account", List.of(THE_TARGET, "", 400));
+		refused.put("a number nobody has", List.of("009999", "delete", 404));
+
+		for (Map.Entry<String, List<Object>> one : refused.entrySet()) {
+			Heard heard = heardWhile(() -> answer[0] = deleteAs(THE_DELETER, (String) one.getValue().get(0),
+					(String) one.getValue().get(1)));
+
+			assertThat(answer[0].getStatus()).as(one.getKey()).isEqualTo(one.getValue().get(2));
+			assertThat(heard.lines()).as("%s, and a deletion that deleted nothing was logged", one.getKey())
+					.isEmpty();
+		}
+	}
+
+	private record Heard(List<String> lines) {
+	}
+
+	/** What {@link CompetitorWriteApi} wrote to the log while this passed, and nothing before or after it. */
+	private static Heard heardWhile(Callable<?> passing) throws Exception {
+		Logger speaking = (Logger) LoggerFactory.getLogger(CompetitorWriteApi.class);
+		ListAppender<ILoggingEvent> heard = new ListAppender<>();
+
+		heard.start();
+		speaking.addAppender(heard);
+
+		try {
+			passing.call();
+
+			return new Heard(heard.list.stream().map(ILoggingEvent::getFormattedMessage).toList());
+		}
+		finally {
+			speaking.detachAppender(heard);
+			heard.stop();
+		}
 	}
 
 	/** And nobody at all is answered 401 by the chain, before the handler is reached. */

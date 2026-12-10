@@ -304,8 +304,30 @@ class CompetitorWriteApi {
 	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
 	ResponseEntity<?> remove(@PathVariable String memberNumber,
 			@RequestParam(name = "account", required = false) String account) {
+		Deleted done = inOneTransaction.execute(committing -> deleting(memberNumber, account));
 
-		return inOneTransaction.execute(committing -> deleting(memberNumber, account));
+		/* AND ONE LINE IN THE LOG, WITH THE NUMBER OF THE ACCOUNT AND THE TIME AND NOTHING ELSE, written once the
+		   transaction has committed, so that it never names a deletion that rolled back; the shape
+		   `ARegistrationIsDeletedApi` keeps. The owner, 20.11.2026, chosen with my recommendation: „Brisanje naloga
+		   ostavlja jedan red u logu servera, samo sa brojem naloga i vremenom, bez imena i adrese. Važi za dugme
+		   „Obriši nalog” i za administrativno brisanje.” A member with no account leaves no line
+		   ([IZVEDENO 10.12.2026]: the decision speaks of deleting an ACCOUNT, and he had none to delete). */
+		done.account().ifPresent(key ->
+				LOG.info("the account {} was deleted with its member by the administration at {}", key,
+						clock.instant()));
+
+		return done.answer();
+	}
+
+	/**
+	 * What the deleting answered, and the key of the account that went with the member: empty when nothing was
+	 * deleted, and when the member who went had no account.
+	 */
+	private record Deleted(ResponseEntity<?> answer, Optional<Long> account) {
+
+		private static Deleted refused(ResponseEntity<?> answer) {
+			return new Deleted(answer, Optional.empty());
+		}
 	}
 
 	/**
@@ -329,30 +351,35 @@ class CompetitorWriteApi {
 	 * a second table.
 	 * </ol>
 	 */
-	private ResponseEntity<?> deleting(String memberNumber, String account) {
+	private Deleted deleting(String memberNumber, String account) {
 		Optional<Long> member = memberNumbered(memberNumber);
 
 		if (member.isEmpty()) {
-			return away();
+			return Deleted.refused(away());
 		}
 
 		if (ANONYMISE_THE_ACCOUNT.equals(account)) {
-			return no(HttpStatus.CONFLICT, ANONYMISING_IS_NOT_WRITTEN_YET);
+			return Deleted.refused(no(HttpStatus.CONFLICT, ANONYMISING_IS_NOT_WRITTEN_YET));
 		}
 
 		if (!DELETE_THE_ACCOUNT.equals(account)) {
-			return no(HttpStatus.BAD_REQUEST, THE_ACCOUNT_MUST_BE_DECIDED);
+			return Deleted.refused(no(HttpStatus.BAD_REQUEST, THE_ACCOUNT_MUST_BE_DECIDED));
 		}
 
 		long gone = member.orElseThrow();
 
 		if (hisAccountAdministers(gone)) {
-			return no(HttpStatus.CONFLICT, THE_ACCOUNT_ADMINISTERS);
+			return Deleted.refused(no(HttpStatus.CONFLICT, THE_ACCOUNT_ADMINISTERS));
 		}
+
+		/* HIS ACCOUNT'S KEY, read before it goes, for the line in the log; at most one (`account_competitor_unique`,
+		   V23). */
+		Optional<Long> hisAccount = db.sql("select id from account where competitor_id = ?")
+				.param(gone).query(Long.class).optional();
 
 		takeAway(gone);
 
-		return ResponseEntity.noContent().build();
+		return new Deleted(ResponseEntity.noContent().build(), hisAccount);
 	}
 
 	/**

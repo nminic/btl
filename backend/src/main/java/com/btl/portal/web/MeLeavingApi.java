@@ -1,5 +1,7 @@
 package com.btl.portal.web;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -9,6 +11,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Clock;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -37,9 +40,17 @@ import java.util.Optional;
  * account, sessions, pictures and everything else go as they go for every other deletion. A partner of a
  * pair is told by it, which cannot happen here (see {@link LeavingBeforeBecomingAMember}), and no mail
  * is sent (the owner, 20.11.2026, chosen with my recommendation: no mail after the deletion).
+ *
+ * <p><b>AND ONE LINE IN THE LOG, WITH THE NUMBER OF THE ACCOUNT AND THE TIME AND NOTHING ELSE</b>, written
+ * once the transaction has committed so that it never names a deletion that rolled back, and never for a
+ * refusal; the shape {@link ARegistrationIsDeletedApi} keeps. The owner, 20.11.2026, chosen with my
+ * recommendation: „Brisanje naloga ostavlja jedan red u logu servera, samo sa brojem naloga i vremenom, bez
+ * imena i adrese. Važi za dugme „Obriši nalog” i za administrativno brisanje.”
  */
 @RestController
 class MeLeavingApi {
+
+	private static final Logger LOG = LoggerFactory.getLogger(MeLeavingApi.class);
 
 	private final JdbcClient db;
 
@@ -49,12 +60,16 @@ class MeLeavingApi {
 
 	private final TransactionTemplate inOneTransaction;
 
+	/** The server's one clock ({@code WhatTimeItIs}), which is what the time in the log is read off. */
+	private final Clock clock;
+
 	MeLeavingApi(JdbcClient db, LeavingBeforeBecomingAMember whoMay, CompetitorWriteApi members,
-			TransactionTemplate inOneTransaction) {
+			TransactionTemplate inOneTransaction, Clock clock) {
 		this.db = db;
 		this.whoMay = whoMay;
 		this.members = members;
 		this.inOneTransaction = inOneTransaction;
+		this.clock = clock;
 	}
 
 	/**
@@ -65,6 +80,8 @@ class MeLeavingApi {
 		if (!Boolean.TRUE.equals(inOneTransaction.execute(deciding -> leaves(asking.account())))) {
 			return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
 		}
+
+		LOG.info("the account {} was deleted by its own holder at {}", asking.account(), clock.instant());
 
 		return ResponseEntity.noContent()
 				.header(HttpHeaders.SET_COOKIE, SessionCookie.gone().toString())
