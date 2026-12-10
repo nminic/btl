@@ -16,7 +16,7 @@ import type { Locator } from '@playwright/test'
 import { aMark, theSuperadmin } from './league.ts'
 import { aFreshAddress, linksIn, theLetterTo } from './mailbox.ts'
 import { Person } from './portal.ts'
-import { E2E, notMeasured, thisRun, type State } from './stack.ts'
+import { E2E, notMeasured, sessionsFolder, type State } from './stack.ts'
 
 function expectMade(what: string, answer: { status: number; text: string }) {
   if (answer.status < 200 || answer.status > 299) {
@@ -64,7 +64,7 @@ export async function aModeratorWith(state: State, right: string): Promise<Moder
      it was loaded in, and a worker of Playwright loads its own. */
   expectMade(`signing the moderator ${email} in`, await person.send('POST', '/api/sign-in', { email, password: state.password }))
 
-  const folder = join(E2E, '.state', `${thisRun()}-${state.day}`)
+  const folder = sessionsFolder(state.day)
 
   mkdirSync(folder, { recursive: true })
 

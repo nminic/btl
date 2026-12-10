@@ -22,7 +22,7 @@ import { join } from 'node:path'
 import { aMark } from './league.ts'
 import { Person } from './portal.ts'
 import { aConfirmedMember, theDueOf, type Where } from './seed.ts'
-import { E2E, notMeasured, thisRun, type State } from './stack.ts'
+import { notMeasured, sessionsFolder, type State } from './stack.ts'
 
 /** One row of the price list as `GET /api/pricing` serves it. */
 export type PriceRow = { key: string; label: string; kind: string; from: string | null; to: string | null; eur: number; rsd: number | null; ranking: boolean | null }
@@ -170,7 +170,7 @@ export async function aFeeMember(state: State, who: string, making: Making): Pro
     }
   }
 
-  const folder = join(E2E, '.state', `${thisRun()}-${state.day}`)
+  const folder = sessionsFolder(state.day)
 
   mkdirSync(folder, { recursive: true })
 

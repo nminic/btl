@@ -92,6 +92,43 @@ function watch(page: Page): Watched {
   return { loads: () => loads, missing }
 }
 
+/**
+ * EVERY TIME THE SCREEN'S FAILURE IS DRAWN, from the moment this is called until the case reads it, the page read again
+ * included (PENDING, PR 905, medium 1: the cases asked for the failure only AFTER the reload, and a tab that flashed
+ * „Nešto je puklo" between the press and the reload passed every one of them). An observer in each document of the page
+ * reports each heading of the failure the moment it is drawn, through a binding of the page that outlives the document,
+ * so a drawing the reload sweeps away a moment later is still counted. The case that does show the failure („never in a
+ * circle") holds that the observer sees it, so an empty list is a measurement and not an observer that sees nothing.
+ */
+async function theFailuresDrawn(page: Page): Promise<() => string[]> {
+  const drawn: string[] = []
+  const title = words('error.title')
+
+  await page.exposeFunction('e2eTheFailureWasDrawn', (where: string) => {
+    drawn.push(where)
+  })
+
+  const watching = (heading: string) => {
+    const seen = new WeakSet<Element>()
+    const look = () => {
+      for (const one of document.querySelectorAll('h1')) {
+        if (!seen.has(one) && one.textContent?.trim() === heading) {
+          seen.add(one)
+          void Reflect.get(window, 'e2eTheFailureWasDrawn')?.(window.location.pathname)
+        }
+      }
+    }
+
+    new MutationObserver(look).observe(document, { childList: true, subtree: true, characterData: true })
+    look()
+  }
+
+  await page.addInitScript(watching, title)
+  await page.evaluate(watching, title)
+
+  return () => [...drawn]
+}
+
 /** The release the page says it is, which only the second one writes, and the module it started from. */
 async function whatThePageIs(page: Page): Promise<{ release: string | null; entry: string }> {
   return page.evaluate(() => ({
@@ -142,10 +179,14 @@ test('P6, a visitor: the old tab asks for a piece that is gone, is read again on
     expect((await whatThePageIs(tab.page)).release, 'the tab was opened over the second release').toBeNull()
 
     const watched = watch(tab.page)
+    const failures = await theFailuresDrawn(tab.page)
 
     await theNextReleaseUnder(tab.page)
     await press(theCalendar(tab.page))
     await readAgain(tab, watched)
+
+    /* NO SCREEN FAILS ON THE WAY EITHER, from the press to the page read again (PENDING, PR 905, medium 1). */
+    expect(failures(), 'the screen\'s failure was drawn between the press and the page read again').toEqual([])
 
     /* A PIECE THE DEPLOY TOOK AWAY IS ANSWERED AS MISSING, and never with the page: nginx names the pieces to be kept for a
        year (`location /assets/`, `immutable`), so a page answered under a piece's name would be kept under it. Whether the
@@ -258,11 +299,14 @@ test('P6, a member: the old tab of a member signed in is read again once into th
     await shown(theAccountMenu(tab.page), 'the member is not signed in on the first release')
 
     const watched = watch(tab.page)
+    const failures = await theFailuresDrawn(tab.page)
 
     await theNextReleaseUnder(tab.page)
     await press(theAccountMenu(tab.page))
     await press(tab.page.getByRole('link', { name: words('nav.membership'), exact: true }))
     await readAgain(tab, watched)
+
+    expect(failures(), 'the screen\'s failure was drawn to the member between the press and the page read again').toEqual([])
 
     expect(watched.missing.length, 'the piece the old tab of the member asked for was not answered as missing').toBeGreaterThan(0)
 
@@ -307,10 +351,13 @@ test('P6, never in a circle: a tab the browser itself has read again meets the n
 
     const watched = watch(tab.page)
     const entries = await theHistory(tab.page)
+    const failures = await theFailuresDrawn(tab.page)
 
     await theNextReleaseUnder(tab.page)
     await press(theCalendar(tab.page))
     await shown(tab.page.getByRole('heading', { level: 1, name: words('error.title') }), 'the tab read again by hand does not show the screen\'s failure')
+    /* THE OBSERVER OF THE CASES ABOVE SEES A FAILURE THAT IS DRAWN, so its empty list there is a measurement. */
+    await expect.poll(() => failures().length, { message: 'the observer of the failure did not see the failure this tab shows', timeout: 5_000 }).toBeGreaterThan(0)
     /* The one entry the router writes for the failure, and none for a reload that did not happen. */
     expect(await theHistory(tab.page), 'a tab that is not read again had an entry written for a reload').toBe(entries + 1)
 

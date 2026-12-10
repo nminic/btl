@@ -103,17 +103,52 @@ export function thisRun(): string {
   return made
 }
 
-export const stateFile = (day: string) => join(E2E, '.state', `${thisRun()}-${day}.json`)
+/**
+ * THE ONE HOME OF WHAT A RUN WRITES ON THE DISK, AND THE ONE FILE THAT NAMES IT (PENDING, PR 902, medium 2): every file and
+ * folder of a run under `.state` is a function of this file, so the writer and the teardown that removes it read one
+ * name, and no other source of the suite writes `.state` (`support/oneHome.test.ts` asks the parser of every source).
+ */
+const THE_STATE = join(E2E, '.state')
+
+/** The folder itself, made before anything is written into it. */
+export const stateFolder = () => THE_STATE
+
+/** A file or folder of this run under `.state`, named by the run first so that no other run's is ever the one touched. */
+const ofThisRun = (name: string) => join(THE_STATE, `${thisRun()}-${name}`)
+
+export const stateFile = (day: string) => ofThisRun(`${day}.json`)
 
 /**
- * THE FOLDER OF THE SESSIONS OF THIS RUN'S TEST MEMBERS on one day (`support/league.ts#aPaidMember` writes one file of
- * cookies into it per member), named by the run and the day so that no other run's is ever the one cleared. Held here
- * once, for the writer and for the teardown that removes it (PENDING, PR 894, low).
+ * THE FOLDER OF THE SESSIONS OF THIS RUN'S TEST MEMBERS on one day (`support/league.ts#aPaidMember`, `support/seed.ts`,
+ * `support/fee.ts`, `support/profile.ts` and `moderators.e2e.ts` write one file of cookies into it per member), named by
+ * the run and the day so that no other run's is ever the one cleared. Held here once, for the writers and for the
+ * teardown that removes it (PENDING, PR 894, low; PR 902, medium 2).
  */
-export const sessionsFolder = (day: string) => join(E2E, '.state', `${thisRun()}-${day}`)
+export const sessionsFolder = (day: string) => ofThisRun(day)
 
 /** The override that points the two services at the images this run built on this machine, if it built any. */
-export const imagesFile = () => join(E2E, '.state', `${thisRun()}-images.yml`)
+export const imagesFile = () => ofThisRun('images.yml')
+
+/** The id of an image this run built on this machine (`support/images.ts`, `support/release.ts`), by its service. */
+export const imageIdFile = (service: string) => ofThisRun(`${service}.iid`)
+
+/** Where the journey writes what its teardown needs: the stage it stands at (`support/journey.ts`). */
+export const journeyFile = () => ofThisRun('journey.json')
+
+/** The folder of the sessions of the journey's people, of this run. */
+export const journeySessions = () => ofThisRun('journey')
+
+/** The copy of the portal with the line more that the second release is built from (`support/release.ts`). */
+export const releaseContext = () => ofThisRun('release-context')
+
+/** Where the release stack writes what its teardown needs. */
+export const releaseFile = () => ofThisRun('release.json')
+
+/** The override that names the release the frontend is made from and the port it is pinned at. */
+export const releaseOverride = () => ofThisRun('release.yml')
+
+/** The folder of the sessions of the release stack's people. */
+export const releaseSessions = () => ofThisRun('release')
 
 export function readState(day: string): State {
   const file = stateFile(day)

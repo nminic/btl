@@ -1,5 +1,8 @@
 package com.btl.portal.web;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.token.SecretToken;
 import jakarta.servlet.http.Cookie;
@@ -7,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -17,7 +21,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -43,6 +51,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * CompetitorWriteApi#hisAccountAdministers} reads off the row.
  * <li><b>Whether the account names a member at all</b>: a moderator who does not race is refused.
  * <li><b>The door</b>: nobody signed in is 401, a request without the token is 403, neither deletes.
+ * <li><b>The line in the log</b>: the key of his ACCOUNT, which the fixture keeps apart from the key of his
+ * row, so a line that named the one in place of the other is caught; and none at all for a refusal.
  * </ul>
  */
 @SpringBootTest
@@ -81,6 +91,12 @@ class MeLeavingApiTest {
 
 	@BeforeEach
 	void heAndSomebodyElseNeitherOfThemAMember() {
+		/* AN ACCOUNT NOBODY USES, so the key of his account and the key of his row part: the line in the log is
+		   asked for the one and must not carry the other, and with both the same number that could not be told
+		   (`ARegistrationIsDeletedApiTest`'s arrangement). */
+		db.sql("insert into account (first_name, last_name, email, role_id) values ('Probni', 'Razmak',"
+				+ " 'razmak-odlazak@primer.rs', (select id from role where code = 'competitor'))").update();
+
 		him = neverAMember();
 		hisSession = sessionOf(him);
 		hisOtherDevice = sessionOf(him);
@@ -144,6 +160,28 @@ class MeLeavingApiTest {
 						.query(Long.class).single() == 1;
 	}
 
+	private record Heard(List<String> lines) {
+	}
+
+	/** What {@link MeLeavingApi} wrote to the log while this passed, and nothing written before or after it. */
+	private static Heard heardWhile(Callable<?> passing) throws Exception {
+		Logger speaking = (Logger) LoggerFactory.getLogger(MeLeavingApi.class);
+		ListAppender<ILoggingEvent> heard = new ListAppender<>();
+
+		heard.start();
+		speaking.addAppender(heard);
+
+		try {
+			passing.call();
+
+			return new Heard(heard.list.stream().map(ILoggingEvent::getFormattedMessage).toList());
+		}
+		finally {
+			speaking.detachAppender(heard);
+			heard.stop();
+		}
+	}
+
 	private boolean open(SecretToken session) {
 		return db.sql("select count(*) from account_session where token_hash = ?")
 				.param(session.hash()).query(Long.class).single() == 1;
@@ -177,6 +215,37 @@ class MeLeavingApiTest {
 				.as("his other device still opens the portal").isEqualTo(401);
 	}
 
+	/**
+	 * HIS GOING LEAVES ONE LINE IN THE LOG, WITH THE NUMBER OF HIS ACCOUNT AND THE TIME AND NOTHING ELSE. The owner,
+	 * 20.11.2026, chosen with my recommendation: „Brisanje naloga ostavlja jedan red u logu servera, samo sa brojem
+	 * naloga i vremenom, bez imena i adrese. Važi za dugme „Obriši nalog” i za administrativno brisanje.”
+	 */
+	@Test
+	void hisGoingLeavesOneLineWithTheNumberOfHisAccountAndTheTime() throws Exception {
+		long hisAccount = db.sql("select id from account where competitor_id = ?").param(him).query(Long.class)
+				.single();
+
+		assertThat(hisAccount).as("the two keys must differ for the log to be measured").isNotEqualTo(him);
+
+		Instant before = Instant.now();
+		MockHttpServletResponse[] answer = new MockHttpServletResponse[1];
+		Heard heard = heardWhile(() -> answer[0] = leaving(hisSession));
+		Instant after = Instant.now();
+
+		assertThat(answer[0].getStatus()).isEqualTo(204);
+		assertThat(heard.lines()).as("one line in the log, and only one").hasSize(1);
+
+		String line = heard.lines().getFirst();
+		Matcher said = Pattern.compile("account (\\d+) was deleted by its own holder at (\\S+)$").matcher(line);
+
+		assertThat(said.find()).as(line).isTrue();
+		assertThat(Long.parseLong(said.group(1))).as("the key in the log is not his account's").isEqualTo(hisAccount);
+		assertThat(Instant.parse(said.group(2))).as("the time in the log is not the time of the deletion")
+				.isBetween(before, after);
+		assertThat(line).as("the log names him").doesNotContain("Probni", "Odlazak", "odlazak-", "primer.rs")
+				.doesNotContain(" " + him + " ");
+	}
+
 	@ParameterizedTest
 	@MethodSource("com.btl.portal.web.ThingsOfTheLeague#blockers")
 	void oneThingOfTheLeagueBehindHimAndHeIsRefused(String what) throws Exception {
@@ -184,7 +253,11 @@ class MeLeavingApiTest {
 
 		assertThat(mayLeave(hisSession)).as("%s, and the button is drawn to him", what).isFalse();
 
-		MockHttpServletResponse answer = leaving(hisSession);
+		MockHttpServletResponse[] refused = new MockHttpServletResponse[1];
+		Heard heard = heardWhile(() -> refused[0] = leaving(hisSession));
+		MockHttpServletResponse answer = refused[0];
+
+		assertThat(heard.lines()).as("%s: a deletion that deleted nothing was logged", what).isEmpty();
 
 		assertThat(answer.getStatus()).as("%s, and he was not answered as an address that is not there", what)
 				.isEqualTo(404);

@@ -185,10 +185,19 @@ test('A5, the league: Propozicije and Nagrade written with the editor\'s buttons
     await expect(publicRules, 'the public Propozicije carry the words of Nagrade').not.toContainText(prizes.bold)
     quiet(visitor, 'a visitor read the league\'s texts')
 
-    /* AND OPENED AGAIN, THE EDITOR SHOWS THEM AS THEY WERE WRITTEN. */
+    /* AND OPENED AGAIN, THE EDITOR SHOWS THEM AS THEY WERE WRITTEN, EACH IN ITS OWN BOX: Nagrade opened from Propozicije
+       would be saved over by them on the next save (PENDING, PR 905, medium 2). */
     await open(desk, `${state.portal}/sr/administracija/lige`)
     await press(desk.page.getByRole('button', { name: words('admin.form.openNamed', { name }), exact: true }))
-    await holdsTheText(desk.page.getByRole('form', { name: words('admin.form.edit.leagues') }).getByRole('textbox', { name: new RegExp(`^${words('leagues.rules')}`) }), rules, 'Propozicije opened again')
+
+    const opened = desk.page.getByRole('form', { name: words('admin.form.edit.leagues') })
+    const rulesAgain = opened.getByRole('textbox', { name: new RegExp(`^${words('leagues.rules')}`) })
+    const prizesAgain = opened.getByRole('textbox', { name: new RegExp(`^${words('leagues.prizes')}`) })
+
+    await holdsTheText(rulesAgain, rules, 'Propozicije opened again')
+    await holdsTheText(prizesAgain, prizes, 'Nagrade opened again')
+    await expect(rulesAgain, 'Propozicije opened again carry the words of Nagrade').not.toContainText(prizes.bold)
+    await expect(prizesAgain, 'Nagrade opened again carry the words of Propozicije').not.toContainText(rules.bold)
   })
 })
 

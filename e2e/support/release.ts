@@ -32,7 +32,7 @@ import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { aConfirmedMember, SUPERADMIN, thePasswordOfThisProcess } from './seed.ts'
-import { E2E, imagesFile, notMeasured, thisRun, type State } from './stack.ts'
+import { E2E, imageIdFile, imagesFile, notMeasured, releaseContext, releaseFile, releaseOverride, releaseSessions, thisRun, type State } from './stack.ts'
 import type { Images } from './images.ts'
 
 /** The two releases: the one the run built, and the one with the line more. */
@@ -93,8 +93,8 @@ export function theSecondReleasesImage(): string {
     return next
   }
 
-  const context = theSecondReleaseAt(join(E2E, '.state', `${thisRun()}-release-context`))
-  const iid = join(E2E, '.state', `${thisRun()}-frontend-next.iid`)
+  const context = theSecondReleaseAt(releaseContext())
+  const iid = imageIdFile('frontend-next')
   const ran = spawnSync('docker', ['build', '--tag', `btl-e2e-frontend-next:${thisRun()}`, '--iidfile', iid, context], { stdio: 'inherit' })
 
   if (ran.status !== 0) {
@@ -113,14 +113,10 @@ export function theSecondReleasesImage(): string {
 /** The project of the release stack of this run. */
 export const theReleasesProject = () => `btl-e2e-${thisRun()}-release`
 
-/** Where the release stack writes what its teardown needs. */
-const theReleasesFile = () => join(E2E, '.state', `${thisRun()}-release.json`)
-
-/** The override that names the release the frontend is made from and the port it is pinned at. */
-const theReleasesOverride = () => join(E2E, '.state', `${thisRun()}-release.yml`)
-
-/** The folder of the sessions of the release stack's people. */
-const theReleasesSessions = () => join(E2E, '.state', `${thisRun()}-release`)
+/** Where the release stack writes what its teardown needs, the override of its frontend, and its people's sessions (`stack.ts`). */
+const theReleasesFile = releaseFile
+const theReleasesOverride = releaseOverride
+const theReleasesSessions = releaseSessions
 
 /** The tag a release is given for the stack, by the id of its image. */
 const theTagOf = (release: Release) => `btl-e2e-release:${thisRun()}-${release}`
@@ -362,7 +358,7 @@ export function bringTheReleaseDown(): void {
   rmSync(file, { force: true })
   rmSync(theReleasesOverride(), { force: true })
   rmSync(theReleasesSessions(), { recursive: true, force: true })
-  rmSync(join(E2E, '.state', `${thisRun()}-release-context`), { recursive: true, force: true })
+  rmSync(releaseContext(), { recursive: true, force: true })
 }
 
 /* `node support/release.ts <folder>`: the copy with the line more, for the e2e job to build beside the other two. */

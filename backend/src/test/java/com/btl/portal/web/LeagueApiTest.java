@@ -2,6 +2,7 @@ package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
 import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,14 +12,28 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import javax.imageio.ImageIO;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -27,6 +42,7 @@ import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -121,6 +137,56 @@ class LeagueApiTest {
 		@Primary
 		AClockTheCaseMoves aClockTheCaseMoves() {
 			return new AClockTheCaseMoves(WHEN_THE_CONTEXT_STARTS);
+		}
+	}
+
+	/**
+	 * THE PICTURES OF THE MARKS, in a folder of this class's own, for the one case that asks for their bytes: a
+	 * folder shared with another class would let its leftover files answer here, and files are not rolled back
+	 * with the rows, so it is emptied after every case.
+	 */
+	private static final Path FOLDER = aFolderOfItsOwn();
+
+	/** A real picture, so that the small circle is cut and not refused as bytes that are no picture. */
+	private static final byte[] A_DRAWN_MARK = drawn();
+
+	@DynamicPropertySource
+	static void whereThePicturesAre(DynamicPropertyRegistry settings) {
+		settings.add("btl.photos.folder", FOLDER::toString);
+	}
+
+	private static Path aFolderOfItsOwn() {
+		try {
+			return Files.createTempDirectory("btl-league-marks-case");
+		} catch (IOException cannot) {
+			throw new UncheckedIOException(cannot);
+		}
+	}
+
+	private static byte[] drawn() {
+		BufferedImage mark = new BufferedImage(300, 300, BufferedImage.TYPE_INT_RGB);
+		Graphics2D pen = mark.createGraphics();
+		pen.setColor(Color.BLUE);
+		pen.fillRect(0, 0, 300, 300);
+		pen.dispose();
+
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+
+		try {
+			ImageIO.write(mark, "png", bytes);
+		} catch (IOException cannot) {
+			throw new UncheckedIOException(cannot);
+		}
+
+		return bytes.toByteArray();
+	}
+
+	@AfterEach
+	void theFolderIsLeftEmpty() throws IOException {
+		try (Stream<Path> left = Files.list(FOLDER)) {
+			for (Path one : left.toList()) {
+				Files.delete(one);
+			}
 		}
 	}
 
@@ -730,19 +796,124 @@ class LeagueApiTest {
 				.getAnnotation(RightIsNeeded.class).value()).isEqualTo(LeagueApi.OVER_THE_LEAGUES);
 	}
 
+	/**
+	 * THE MARK OF A LEAGUE IS SERVED TO EXACTLY THOSE THE LEAGUE IS SERVED TO, on both doors a mark is drawn through
+	 * ([IZVEDENO 10.12.2026] from the owner's „do tog datuma ligu za narednu godinu vidi samo Administrator": a mark
+	 * handed to whoever knows its digest says the league is there; security review of PR 906, NIZAK 2).
+	 *
+	 * <p>Three leagues with a mark each and a real picture behind it, three moments either side of midnight in
+	 * Belgrade on 21 November 2027, and all six readers. The addresses asked are the ones the administration is
+	 * handed, so the address and the door are measured as one thing, and a door that refused every reader would fail
+	 * the administration. At every moment the hidden league with the lowest season is the season right after the
+	 * latest public one, so a bound one season too wide lets it through. The moderator of the events stands beside
+	 * the moderator of the leagues, so a right that is not the one over the leagues fails. And what every reader is
+	 * answered is compared with the leagues this route serves him, so the list and the picture are held to one rule.
+	 */
+	@Test
+	void theMarkOfALeagueIsServedToExactlyThoseTheLeagueIsServedTo() throws Exception {
+		marked("liga-2028", "d8", "0.10000000", "0.20000000", "0.30000000");
+
+		List<String> every = List.of("liga-2027", "liga-2028", "liga-2029");
+
+		for (String slug : every) {
+			Files.write(FOLDER.resolve(String.valueOf(
+					db.sql("select logo_id from league where slug = ?").param(slug).query(Long.class).single())),
+					A_DRAWN_MARK);
+		}
+
+		Map<Instant, List<String>> publicAt = new LinkedHashMap<>();
+
+		publicAt.put(IN_MARCH_2027, List.of("liga-2027"));
+		publicAt.put(THE_LAST_SECOND_OF_THE_EVE, List.of("liga-2027"));
+		publicAt.put(MIDNIGHT_IN_BELGRADE, List.of("liga-2027", "liga-2028"));
+
+		for (Map.Entry<Instant, List<String>> moment : publicAt.entrySet()) {
+			clock.moveTo(moment.getKey());
+
+			Map<String, List<String>> addresses = new LinkedHashMap<>();
+
+			for (JsonNode one : new ObjectMapper().readTree(bodyAs(A_MODERATOR_OF_THE_LEAGUES, "/api/leagues"))) {
+				addresses.put(one.path("slug").asString(),
+						List.of(one.path("logo").asString(), one.path("smallLogo").asString()));
+			}
+
+			assertThat(addresses.keySet()).as("the leagues the administration is handed at %s", moment.getKey())
+					.containsExactlyElementsOf(every);
+
+			for (String reader : List.of(A_VISITOR, A_MEMBER, A_MODERATOR_OF_THE_EVENTS, A_MODERATOR_OF_THE_LEAGUES,
+					THE_SUPERADMIN, NAMED_BY_AN_ADDRESS)) {
+				List<String> sees = List.of(A_MODERATOR_OF_THE_LEAGUES, THE_SUPERADMIN, NAMED_BY_AN_ADDRESS)
+						.contains(reader) ? every : moment.getValue();
+
+				assertThat(slugsAs(reader, "/api/leagues")).as("the leagues %s is served at %s", reader,
+						moment.getKey()).containsExactlyElementsOf(sees);
+
+				for (Map.Entry<String, List<String>> league : addresses.entrySet()) {
+					for (String address : league.getValue()) {
+						assertThat(statusAs(reader, address))
+								.as("%s asking the mark of %s at %s, at %s", reader, league.getKey(),
+										moment.getKey(), address)
+								.isEqualTo(sees.contains(league.getKey()) ? 200 : 404);
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * NO CACHE KEEPS THE ANSWER, NEITHER A SHARED ONE NOR THE READER'S OWN BROWSER: whose answer it is now depends on
+	 * who asks, so it is {@code no-store} and never {@code public}, to the visitor and to the administration of the
+	 * leagues, with a language and without one. Asked of the answers and not of the code, in the shape
+	 * {@code CommentApiTest} asks it, and stricter than that precedent in one word: {@code private} with a
+	 * {@code max-age} is not enough here, because the administration's answer, the next season's league in it, would
+	 * then stay in the browser's own cache after he signs out on a shared computer, and the next reader of that
+	 * browser would be served it. Read in March 2027, when the two answers differ.
+	 */
+	@Test
+	void noCacheKeepsTheAnswerBecauseItDependsOnWhoAsks() throws Exception {
+		clock.moveTo(IN_MARCH_2027);
+
+		for (String reader : List.of(A_VISITOR, A_MODERATOR_OF_THE_LEAGUES)) {
+			for (String address : List.of("/api/leagues", "/api/leagues?lang=en")) {
+				String kept = answerAs(reader, address).getHeader(HttpHeaders.CACHE_CONTROL);
+
+				assertThat(kept).as("%s was answered %s with no Cache-Control at all", reader, address).isNotNull();
+				assertThat(kept).as("%s was answered %s in a way a cache may keep: %s", reader, address, kept)
+						.doesNotContain("public")
+						.contains("no-store");
+			}
+		}
+	}
+
 	/** The body of the answer as the reader is served it; a visitor carries no cookie at all. */
 	private String bodyAs(String reader, String address) throws Exception {
+		return answerAs(reader, address).getContentAsString();
+	}
+
+	/** Only the status the reader is answered at an address the portal hands out. */
+	private int statusAs(String reader, String address) throws Exception {
+		MockHttpServletRequestBuilder asking = get(URI.create(address));
+
+		if (!A_VISITOR.equals(reader)) {
+			asking = asking.cookie(new Cookie(SessionCookie.NAME, sessions.get(reader)));
+		}
+
+		return http.perform(asking).andReturn().getResponse().getStatus();
+	}
+
+	/** The answer as the reader is served it, which must be a 200; a visitor carries no cookie at all. */
+	private MockHttpServletResponse answerAs(String reader, String address) throws Exception {
 		MockHttpServletRequestBuilder asking = get(address);
 
 		if (!A_VISITOR.equals(reader)) {
 			asking = asking.cookie(new Cookie(SessionCookie.NAME, sessions.get(reader)));
 		}
 
-		var response = http.perform(asking).andReturn().getResponse();
+		MockHttpServletResponse response = http.perform(asking).andReturn().getResponse();
 
 		assertThat(response.getStatus()).as("%s asking %s", reader, address).isEqualTo(200);
 
-		return response.getContentAsString();
+		return response;
 	}
 
 	private List<String> slugsAs(String reader, String address) throws Exception {
