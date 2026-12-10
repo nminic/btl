@@ -751,6 +751,36 @@ works and still touches nothing else:
 docker compose -f compose.qa.yml up -d --build frontend
 ```
 
+### After every deploy: two checks, in this order
+
+```bash
+sh proveri-qa.sh
+sh dim-qa.sh
+```
+
+Both run on the host from `/opt/btl-qa/deploy`, read the checkout they run in
+for what the answer should be, and carry no password (ADL A39).
+
+- **`proveri-qa.sh` asks the database**: every migration `main` carries is
+  applied, the schema is what the migrations describe line for line, and the
+  backend's health names PostgreSQL.
+- **`dim-qa.sh` asks the page, the way a visitor does**: `/`, `/en` and a
+  profile answer with the portal's page; `/api/competitors` is not a 502 (a
+  backend that did not come up under a static page that did, which is how the
+  V35 deploy of 27.09.2026 looked); every route anybody may read
+  (`READ_BY_ANYBODY` in `ApiSecurity.java`) answers 200 JSON; the pieces under
+  `/assets/` carry a digest, a year of cache and `immutable` while the page
+  carries none; and the content security policy is the one in
+  `frontend/nginx.conf`, on the page, on the pieces and on a missing piece.
+  Only GET, about twenty requests, nothing from a body printed. It asks
+  `127.0.0.1:8081`, the loopback port of `qa-frontend`, so it never meets the
+  edge's basic auth; what the edge adds is therefore not measured here.
+
+Exit 0 is a pass and 1 is a failure that names what and where. `dim-qa.sh`
+also exits **2, NIJE MERENO**, when it could reach no verdict: nothing answered,
+the answer was the edge's `401 Basic` (the wrong target), `curl` is missing, or
+the checkout could not say what the answer should be. That is never a pass.
+
 ### Checking that the backend really sees the database
 
 ```bash
