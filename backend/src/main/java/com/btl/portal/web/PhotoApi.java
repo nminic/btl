@@ -1,6 +1,7 @@
 package com.btl.portal.web;
 
 import com.btl.portal.domain.photo.SmallPicture;
+import com.btl.portal.domain.season.SeasonClock;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -86,6 +87,12 @@ import java.util.regex.Pattern;
  * <b>That makes THREE public holders where ADL A60 of 20.09.2026 names two</b>; the third is the
  * owner's decision of 23.11.2026 read into A60's own rule („Javna je slika koju drži javan
  * nosilac"), since a league is as public as a team.
+ * <b>And only while that league is public, the administration of the leagues excepted</b>
+ * ([IZVEDENO 10.12.2026] from the owner's „do tog datuma ligu za narednu godinu vidi samo
+ * Administrator", which {@link LeagueApi} carries out for the list): the mark of a league of the
+ * next season is refused before 21 November to whoever the list leaves it out for, on both doors,
+ * by the same right and the same {@link SeasonClock#theLatestSeasonOfAPublicLeague}. Until
+ * 10.12.2026 it was served to anybody who knew its digest (security review of PR 906, NIZAK 2).
  * <li>{@code sponsor.logo_id} (V111) - a sponsor's logo, drawn on the front page in the box „Sponzor
  * dana” and in the strip (PDL, owner, 24.11.2026, „Strana za upravljanje sponzorima”). Set by the
  * administration at once, as a league's mark is. <b>Public whether or not the sponsor is in the rotation or
@@ -472,7 +479,8 @@ class PhotoApi {
 				+ "   or (" + AMemberIsActive.of("his.id", at)
 				+ "    and (cast(:readsHiddenProfiles as boolean) or not his.profile_hidden))))"
 				+ " or exists (select 1 from team its where its.logo_id = p.id)"
-				+ " or exists (select 1 from league its where its.logo_id = p.id)"
+				+ " or exists (select 1 from league its where its.logo_id = p.id"
+				+ "  and (cast(:overTheLeagues as boolean) or its.season <= :latestPublicLeague))"
 				+ " or exists (select 1 from sponsor its where its.logo_id = p.id))";
 	}
 
@@ -601,7 +609,9 @@ class PhotoApi {
 	 *                an empty one: on a machine nobody has uploaded to, every picture is an
 	 *                address that is not there, which is the true answer
 	 * @param mayHe   the one place „may he" is answered about a RIGHT (ADL A8, „Odgovara jedno
-	 *                mesto"), asked by {@link #waitingOn} and by nothing else here
+	 *                mesto"), asked by {@link #waitingOn}, and by {@link #photo} and {@link #small}
+	 *                for one right only: whether the reader holds {@link LeagueApi#OVER_THE_LEAGUES},
+	 *                which decides whether he is served the mark of a league that is not public yet
 	 * @param readers the one place „may he read what the league keeps for its own" is answered,
 	 *                asked by {@link #photo} and by nothing else here. Since 03.10.2026 that
 	 *                route asks who is reading rather than only whether there is a session, and
@@ -685,8 +695,9 @@ class PhotoApi {
 	}
 
 	/**
-	 * THE THREE FACTS ABOUT THE READER THAT {@link #heldInTheOpenForThisReader} ASKS, set
-	 * on a statement in one place for both doors that ask it.
+	 * THE FACTS ABOUT THE READER, AND THE ONE ABOUT THE MOMENT, THAT
+	 * {@link #heldInTheOpenForThisReader} ASKS, set on a statement in one place for both doors
+	 * that ask it.
 	 */
 	private JdbcClient.StatementSpec askedBy(WhoIsAsking.Member member, ZonedDateTime now,
 			JdbcClient.StatementSpec statement) {
@@ -709,7 +720,12 @@ class PhotoApi {
 				   session's own and never anything the request carried, and null for a visitor,
 				   which no account has. */
 				.param("administration", member != null && readers.isTheAdministration(member))
-				.param("account", member == null ? null : member.account());
+				.param("account", member == null ? null : member.account())
+				/* AND WHETHER THIS READER SEES A LEAGUE BEFORE IT IS PUBLIC, asked as `LeagueApi` asks it: the
+				   right over the leagues, and the league's OWN season against the server's one clock through the
+				   one method both read (`SeasonClock`), so the list and the mark cannot disagree about the day. */
+				.param("overTheLeagues", member != null && mayHe.may(member, LeagueApi.OVER_THE_LEAGUES))
+				.param("latestPublicLeague", SeasonClock.theLatestSeasonOfAPublicLeague(now));
 	}
 
 	/**
