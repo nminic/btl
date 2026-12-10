@@ -369,6 +369,15 @@ class PhotoApi {
 	 * is a picture of public facts at an address derived from them, it is answered behind the same
 	 * chain and therefore with the same cookie, and the day it should be a withdrawal of the profile
 	 * is what a day here bounds. One header for both, so a change to the reasoning above moves both.
+	 *
+	 * <p><b>THE BOUNDARY, for the mark of a league that is not public yet</b> (security review of PR 911, low;
+	 * recorded, not closed). Both doors serve that mark only to whoever holds the right over the leagues
+	 * ({@link #heldInTheOpenForThisReader}), but they serve it under this header like every other picture, so the
+	 * browser of an administrator keeps it a day, and after he signs out on a shared computer the next reader of
+	 * that browser is shown it from the cache, without the server being asked, if he asks for its address. That
+	 * address is carried only by {@code /api/leagues}, which is answered {@code no-store} and to the next reader
+	 * without that league, so he has nothing to ask with; what is left is a picture in the cache, not a league
+	 * anybody is told of. Not measured in a browser.
 	 */
 	static final CacheControl FOR_A_DAY_PRIVATELY =
 			CacheControl.maxAge(FOR_A_DAY).cachePrivate();

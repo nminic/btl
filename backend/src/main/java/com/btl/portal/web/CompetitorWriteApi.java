@@ -373,8 +373,11 @@ class CompetitorWriteApi {
 		}
 
 		/* HIS ACCOUNT'S KEY, read before it goes, for the line in the log; at most one (`account_competitor_unique`,
-		   V23). */
-		Optional<Long> hisAccount = db.sql("select id from account where competitor_id = ?")
+		   V23). HELD, the way `ARegistrationIsDeletedApi` and `MeLeavingApi` hold it (security review of PR 911, low):
+		   read without the hold, a second deletion of the same member that started before the first committed still
+		   held the key, waited at the delete below, deleted nothing, and wrote a line for a deletion it did not make.
+		   Held, it waits here instead and then finds no account, so the one deletion leaves one line. */
+		Optional<Long> hisAccount = db.sql("select id from account where competitor_id = ? for update")
 				.param(gone).query(Long.class).optional();
 
 		takeAway(gone);
