@@ -3,7 +3,7 @@
  * DATABASE (predlog e2e, phase 3: „ponašanje na granici godine sa obe strane odjednom").
  *
  * <p>The stack is the journey's own (`support/journey.ts`): brought up on 15.03.2027 and restarted at the eve and the
- * first day of the yearly window and at 09:00, 15:00 and 16:30 on 1 January 2028. The cases run in that order, each at
+ * first day of the yearly window and at 09:00, 10:30, 15:00 and 16:30 on 1 January 2028. The cases run in that order, each at
  * the stage it names, and a stage is never left for an earlier one.
  *
  * <p><b>The decisions, by their text in PDL</b> (searched for, never by line):
@@ -537,6 +537,28 @@ test('R8 at 09:00 on 1.1.2028: a member still reports a run of 2027', async () =
   const waiting = await a.person.send('POST', '/api/results', { raceId: newYearsEve.races[2]?.id ?? -1, distanceKm: 3, ascentM: 0, descentM: 0, seconds: 700, link: 'https://btl-e2e.test/rezultati', comment: '' })
 
   expect(waiting.status, `A could not report a second run of New Year's Eve at 09:00: ${waiting.text.slice(0, 300)}`).toBe(201)
+})
+
+/*
+ * THE END OF THE REPORTS IS 10:00 AND NOT LATER (PENDING, PR 903, note: `SeasonClock.reportingEnds` moved to 14:00 passed
+ * every case of 09:00 and 15:00, 15 of 15). Half an hour after it, the member's report of a run of 2027 is refused.
+ */
+test('R8 at 10:30 on 1.1.2028: the reports of 2027 are already shut', async () => {
+  await journey.moveTo('2028-01-01T10:30:00+01:00')
+
+  const a = await journey.signedIn(who('A'))
+  const second = newYearsEve.races[1]
+
+  if (second === undefined) {
+    throw notMeasured('the event of New Year\'s Eve was made without its second race')
+  }
+
+  expect(await theSeasonsHeMayReport(a), 'the server still opens 2027 for a report at 10:30 on 1 January').toEqual([2028])
+
+  const late = await a.person.send('POST', '/api/results', { raceId: second.id, distanceKm: 10, ascentM: 0, descentM: 0, seconds: 2500, link: 'https://btl-e2e.test/rezultati', comment: '' })
+
+  expect(late.status, 'A reported a run of 2027 at 10:30 on 1 January').toBe(400)
+  expect(late.text, 'the report at 10:30 was refused for another reason than the season being shut').toContain('theRaceIsOutsideTheSeason')
 })
 
 test('at 15:00 on 1.1.2028, before the freeze: nothing is frozen, the reports of 2027 are shut, the league enters a run of 2027 only for a member of it, and the pairs stand', async ({ browser }) => {
