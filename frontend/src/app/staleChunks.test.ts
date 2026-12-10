@@ -359,6 +359,22 @@ describe('the list of languages on a tab opened before a deploy', () => {
     expect(readAt.map((one) => one.url)).toEqual(['/sr/timovi?sezona=2027#tabela'])
   })
 
+  /* The half „a navigation started since is later” with a navigation under way at the press as well (review
+     of PR 916, low): the language overtook one navigation, and the reader has pressed a link since, so the
+     navigation under way is not the one the press names. A press that only had to name SOME navigation,
+     or any key at all, would win here. */
+  it('reads the page again where the router is going when the link was pressed after a language that overtook another link', () => {
+    const { page, fire, readAt } = aPage([{ type: 'navigate' }])
+    const answered = aLanguageIsChosen('/en/kalendar', () => true, ELSEWHERE.key)
+
+    reloadOnceWhenAPieceIsGone(page, () => under('PUSH'))
+    fire('vite:preloadError', A_PIECE)
+    answered()
+
+    expect(ELSEWHERE.key, 'the press names the navigation under way').not.toBe(GOING_TO.key)
+    expect(readAt.map((one) => one.url)).toEqual(['/sr/timovi?sezona=2027#tabela'])
+  })
+
   /* The other order (review of PR 910, low): the link first, its piece found missing and its entry written,
      and the language pressed before the reload lands. The router is still under way to the link, so being
      under way says nothing about which came last; the press names the navigation it overtook. */
