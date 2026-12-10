@@ -477,9 +477,15 @@ class MemberDataWriteApi {
 	private Corrected write(long member, long account, Correction typed, TownNamed.Town town,
 			LocalDate today) {
 
-		/* HIS ROW IS LOCKED FIRST, so two corrections at one instant are one after the other, and
-		   what stood before is read under that lock: it is what every rule below compares with,
-		   and what decides which data the message names. */
+		/* HIS ACCOUNT IS HELD FIRST AND HIS ROW SECOND, the order every deletion of a member keeps
+		   (`MeLeavingApi`, `ARegistrationIsDeletedApi`, `CompetitorWriteApi.delete`). Held the other way
+		   round, as it was until PR 916, a correction that moves the address and a deletion of the same
+		   member each held what the other needed next, and PostgreSQL threw one of the two out as a
+		   deadlock (measured, `ACorrectionOfHisAddressAsHeIsDeletedTest`). A member with no account has
+		   nothing to hold here. Two corrections at one instant are one after the other, and what stood
+		   before is read under these holds: it is what every rule below compares with, and what decides
+		   which data the message names. */
+		db.sql("select id from account where competitor_id = ? for update").param(member).query(Long.class).list();
 		db.sql("select id from competitor where id = ? for update").param(member).query(Long.class).single();
 
 		MemberDataApi.Data before = data.of(member).orElseThrow();
@@ -495,8 +501,8 @@ class MemberDataWriteApi {
 		}
 
 		/* THE ADDRESS OF POST: only an account's, and only while it is not confirmed. Whether it is
-		   confirmed is NOT asked here, off a read that nothing holds: it is the condition of the
-		   statement that moves it, below, and that statement is what holds the row. */
+		   confirmed is NOT asked here: it is the condition of the statement that moves it, below, which
+		   runs under the hold on the account taken at the top. */
 		String address = typed.email() == null ? null : WhatAnAddressLooksLike.asItIsStored(typed.email());
 		boolean readdressed = address != null && !address.equals(before.email());
 
@@ -583,7 +589,7 @@ class MemberDataWriteApi {
 		   because `account_competitor_unique` (V23) gives a member at most one account. Nothing was
 		   written before this line, so a refusal here leaves nothing behind.
 
-		   FROM THIS STATEMENT ON THE ROW IS HELD, and everything about the account's links is done
+		   THE ROW IS HELD SINCE THE TOP OF THIS METHOD, and everything about the account's links is done
 		   under it: every link sent to the old address is retired, and a request for a new one at the
 		   old address (`resend`, `PasswordResetApi.request`) waits and then finds nothing. */
 		ToSend link = null;
