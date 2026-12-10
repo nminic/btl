@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
@@ -114,6 +114,58 @@ function reasonsIn(file: string): string[] {
   const java = readFileSync(join(WEB, file), 'utf-8')
 
   return [...java.matchAll(/static final String \w+\s*=\s*"([^"]+)";/g)].map((one) => one[1] ?? '')
+}
+
+/** The value `owner` gives `name`, if `owner` is a class beside the routes that declares it as a literal. */
+function declaredBy(owner: string, name: string): string[] {
+  const path = join(WEB, `${owner}.java`)
+
+  if (!existsSync(path)) {
+    return []
+  }
+
+  const found = new RegExp(`static final String ${name}\\s*=\\s*"([^"]+)";`).exec(readFileSync(path, 'utf-8'))
+
+  return found?.[1] === undefined ? [] : [found[1]]
+}
+
+/**
+ * Every reason one route can answer with: the ones it declares ({@link reasonsIn}) and the ones it answers
+ * by NAMING ANOTHER CLASS'S CONSTANT (`CompetitorWriteApi.THE_GROUP_IS_EMPTY` in `ResultsByTheLeagueApi`),
+ * read off that one name and the class it names, so nothing is followed further than the reference.
+ *
+ * <p><b>The boundary:</b> a name reached in any other way (a static import, a constant that is itself a
+ * name rather than a literal in the class it is borrowed from, a value passed in from a caller) is not
+ * seen, and a screen that claims it fails the case below. That is the safe direction: it asks for a
+ * decision rather than letting a key stand.
+ */
+function answerableBy(file: string): string[] {
+  const java = readFileSync(join(WEB, file), 'utf-8')
+  const borrowed = [...java.matchAll(/\b([A-Z]\w*)\.([A-Z][A-Z0-9_]*)\b/g)].flatMap(([, owner, name]) =>
+    owner === undefined || name === undefined ? [] : declaredBy(owner, name),
+  )
+
+  return [...reasonsIn(file), ...borrowed]
+}
+
+/**
+ * EVERY KEY A SCREEN CLAIMS THAT NONE OF ITS OWN ROUTES CAN ANSWER, read per screen and not over the
+ * union of all routes (PENDING, PR 908, the author's own medium finding): asked over the union, the key
+ * `anUnscoredRaceIsNotInALeague` left behind in `eventWrites.ts` passed, because `LeagueWriteApi` still
+ * declares it. A screen is registered on the line of every route it meets (`WHEN_PAYING_OVER_THE_EXEMPTION`
+ * on two), so what it may claim is what THOSE routes can answer, and nothing another route declares.
+ */
+function claimedBeyondTheirRoutes(lines: [file: string, screens: Record<string, string>[], howMany: number][]): string[] {
+  const screens = new Set(lines.flatMap(([, ofTheLine]) => ofTheLine))
+
+  return [...screens].flatMap((screen) => {
+    const files = lines.filter(([, ofTheLine]) => ofTheLine.includes(screen)).map(([file]) => file)
+    const answerable = new Set(files.flatMap(answerableBy))
+
+    return Object.keys(screen)
+      .filter((reason) => !answerable.has(reason))
+      .map((reason) => `${files.join(' + ')}: ${reason}`)
+  })
 }
 
 /**
@@ -738,10 +790,24 @@ describe('the reasons the server can name', () => {
     /* The other direction, and it is not decoration: a key left behind by a reason the
        server dropped is a sentence in the dictionary that nothing can ever draw, and
        the next reader has no way to tell it from one that is live. */
-    const known = new Set(routes.flatMap(([file]) => reasonsIn(file)))
-    const claimed = routes.flatMap(([, screens]) => screens.flatMap((one) => Object.keys(one)))
+    expect(claimedBeyondTheirRoutes(routes)).toEqual([])
+  })
 
-    expect(claimed.filter((reason) => !known.has(reason))).toEqual([])
+  it('and that is asked of each screen against its own routes, not against every route there is', () => {
+    /* The case that holds the shape above (PR 908, the author's own finding): a key the
+       route of its screen dropped, while another route still declares it, is the very key
+       the case above exists for, and a union of every route's reasons let it stay. */
+    const leftBehind = { ...WHEN_WRITING_AN_EVENT, anUnscoredRaceIsNotInALeague: 'left behind' }
+
+    expect(reasonsIn('LeagueWriteApi.java'), 'the other route no longer declares it').toContain(
+      'anUnscoredRaceIsNotInALeague',
+    )
+    expect(
+      claimedBeyondTheirRoutes([
+        ['EventWriteApi.java', [leftBehind], 12],
+        ['LeagueWriteApi.java', [WHEN_WRITING_A_LEAGUE, WHEN_MODERATING_LEAGUE_RACES], 12],
+      ]),
+    ).toEqual(['EventWriteApi.java: anUnscoredRaceIsNotInALeague'])
   })
 
   /**
