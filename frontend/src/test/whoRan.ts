@@ -15,6 +15,15 @@ import type { Competitor, WhoRanIt } from '../data/types'
  * LETTERS and never in digits ({@link lettersOf}): a name that held the number would let a screen which drew
  * the number where the name belongs pass any case that looks for the name. A case about a member who is not on
  * the list (his fee has run out) names him itself, because what he is called is then the thing it is about.
+ *
+ * <p><b>THE BOUNDARY, measured by the review of PR 901 (lows 1 and 2), and said here so it is not read as more.</b>
+ * A result built here names a member on the list by the name his record carries, so a case built on it cannot
+ * tell a page that names him off his result (`runner`) from one that names him off his record: both read the
+ * same. The one case that keeps the two apart is `pages/eventRowNames.test.tsx`, which does not use this, and
+ * a case about where a name comes from is written there or in its shape. And the letters of {@link lettersOf}
+ * guard nothing yet: a made-up name that carries the digits of its number, or a page that draws the number
+ * where the name belongs, falls only in that same file. They are the shape for the case that will lean on
+ * them.
  */
 const competitors: Competitor[] = JSON.parse(
   readFileSync(join(process.cwd(), 'src/test/mock/competitors.json'), 'utf-8'),

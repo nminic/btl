@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { outsideOf } from '../components/outsideOf'
 import { LOCALES, loadDictionary, loadedDictionary, type Locale } from '../i18n/config'
 import { useI18n } from '../i18n/useI18n'
+import { aLanguageIsChosen, lookAhead } from './staleChunks'
 
 /* Flags are drawn rather than loaded: two small shapes inherit the page's
  * rounding and need no request, no image and no licence. */
@@ -79,11 +80,14 @@ export function LanguageMenu({ restOfPath, onRefused }: { restOfPath: string; on
      language is pressed (coordinator, 22.11.2026, derived from the owner's choice of that day to load only
      the language being read). What that costs is one book, about 24 KB, for whoever opens the list and
      keeps his language. Nothing is kept in the browser, and a failure here is only the first of two asks:
-     `choose` asks again. */
+     `choose` asks again. ASKED AS A LOOK AHEAD (`app/staleChunks.ts`, `lookAhead`): on a tab opened before
+     a deploy the book is a piece that is gone, and opening the list reads nothing again for it, so what
+     the reader has typed into a form stays (owner, PDL 10.12.2026, „Meni jezika na staroj kartici:
+     otvaranje menija ne osvežava ništa”). */
   function toggle() {
     if (!open) {
       for (const other of LOCALES.filter((one) => one !== locale)) {
-        loadDictionary(other).catch(() => undefined)
+        lookAhead(() => loadDictionary(other))
       }
     }
 
@@ -95,7 +99,10 @@ export function LanguageMenu({ restOfPath, onRefused }: { restOfPath: string; on
      header while a page arrives). A book already on the shelf moves at once. A press that is overtaken by
      the reader going somewhere else moves nothing: the book arriving later must not take him back. A book
      that does not arrive is said in the portal's own words, in the language he is still reading, in the
-     place of the screen (`onRefused`), as a piece of a screen that does not arrive is (PR 794). */
+     place of the screen (`onRefused`), as a piece of a screen that does not arrive is (PR 794). On a tab
+     opened before a deploy the book is a piece that is gone, and the page is read again at the address of
+     the language chosen, with this one press (owner, PDL 10.12.2026, „tek izbor jezika učitava stranu, i
+     to na adresi izabranog jezika, jednim klikom”; `app/staleChunks.ts`, `aLanguageIsChosen`). */
   function choose(next: Locale) {
     setOpen(false)
     const to = `/${next}/${restOfPath}`
@@ -106,14 +113,19 @@ export function LanguageMenu({ restOfPath, onRefused }: { restOfPath: string; on
     }
 
     const pressedAt = where.key
+    const answered = aLanguageIsChosen(to, () => still.current === pressedAt)
 
     loadDictionary(next).then(
       () => {
+        answered()
+
         if (still.current === pressedAt) {
           navigate(to)
         }
       },
       () => {
+        answered()
+
         if (still.current === pressedAt) {
           onRefused()
         }
