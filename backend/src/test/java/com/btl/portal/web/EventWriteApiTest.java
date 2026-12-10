@@ -1531,10 +1531,14 @@ class EventWriteApiTest {
 	 * commits whatever was written before it; the deletion has to come after every refusal. Two of them are
 	 * asked after the change of kind: the address another event holds, and the day carried into another year
 	 * while a race counts in a league, which stays refused also when the event becomes an unscored race in the
-	 * same save (PDL, 10.12.2026, derived from (1) of 09.12.2026, „ostaje odbijanje”).
+	 * same save (PDL, 10.12.2026, derived from (1) of 09.12.2026, „ostaje odbijanje”). One case each, so that a
+	 * deletion moved above only one of the two refusals is met by its own case.
 	 */
-	@Test
-	void aRefusedChangeIntoAnUnscoredRaceTakesNothingOut() throws Exception {
+	@ParameterizedTest
+	@CsvSource({"Treci, 2027-09-03, theAddressIsTaken",
+			"Trka drugi-2027, 2028-06-02, theRaceCountsInALeagueOfItsSeason"})
+	void aRefusedChangeIntoAnUnscoredRaceTakesNothingOut(String name, LocalDate day, String reason)
+			throws Exception {
 		db.sql("delete from result where race_id in (select id from race where event_id = ?)").param(acted)
 				.update();
 		long counts = league("liga-a-2027");
@@ -1542,20 +1546,12 @@ class EventWriteApiTest {
 		counting(counts, raceCalled("Kratka"));
 		List<String> before = whatTheLeaguesCount();
 
-		MockHttpServletResponse onto = change(acted, aForm().withPlace(aKnownTown()).withName("Treci")
-				.withDay(LocalDate.parse("2027-09-03")).withKind("unscored"));
+		MockHttpServletResponse answer = change(acted, aForm().withPlace(aKnownTown()).withName(name).withDay(day)
+				.withKind("unscored"));
 
-		assertThat(onto.getStatus()).isEqualTo(409);
-		assertThat(reasonIn(onto)).isEqualTo(EventWriteApi.THE_ADDRESS_IS_TAKEN);
-		assertThat(whatTheLeaguesCount()).as("a change refused for its address took the races out")
-				.isEqualTo(before);
-
-		MockHttpServletResponse away = change(acted, aForm().withPlace(aKnownTown()).withName("Trka drugi-2027")
-				.withDay(ITS_DAY.plusYears(1)).withKind("unscored"));
-
-		assertThat(away.getStatus()).isEqualTo(409);
-		assertThat(reasonIn(away)).isEqualTo(EventWriteApi.THE_RACE_COUNTS_IN_A_LEAGUE_OF_ITS_SEASON);
-		assertThat(whatTheLeaguesCount()).as("a change refused for its year took the races out")
+		assertThat(answer.getStatus()).isEqualTo(409);
+		assertThat(reasonIn(answer)).isEqualTo(reason);
+		assertThat(whatTheLeaguesCount()).as("a change refused with " + reason + " took the races out")
 				.isEqualTo(before);
 		assertThat(kindOfTheEvent(acted)).isEqualTo("race");
 	}
