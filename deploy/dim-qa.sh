@@ -66,16 +66,20 @@ say() { printf '%s\n' "$*"; }
 fail() { presuda=1; printf 'PALO: %s\n' "$*" >&2; exit 1; }
 nije() { presuda=2; printf 'NIJE MERENO: %s\n' "$*" >&2; exit 2; }
 
-rad=$(mktemp -d)
+# THE TRAP COMES FIRST, before anything that can fail (review of PR 912, low). Set after `mktemp`, a folder
+# that could not be made stopped the run with mktemp's own 1, which reads as PALO. So the folder is made
+# after the trap, and the trap removes it only if it was made.
+rad=
 kraj() {
   izlaz=$?
-  rm -rf "$rad"
+  rm -rf "${rad:-}"
   if [ -z "$presuda" ]; then
     printf 'NIJE MERENO: skripta je stala bez presude, izlaz %s\n' "$izlaz" >&2
     exit 2
   fi
 }
 trap kraj EXIT
+rad=$(mktemp -d)
 
 command -v curl > /dev/null 2>&1 || nije 'na ovoj masini nema curl-a'
 
