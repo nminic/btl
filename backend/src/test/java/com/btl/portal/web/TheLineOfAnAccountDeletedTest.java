@@ -225,4 +225,37 @@ class TheLineOfAnAccountDeletedTest {
 			pressing.shutdownNow();
 		}
 	}
+
+	/**
+	 * The other end of the same wait (review of PR 916, low): the first deletion rolls back, so the account is
+	 * still there when the second one is let through, and the second deletes it and writes its one line. A
+	 * second deletion that did not wait for the first ({@code for update skip locked}) would find nothing to
+	 * delete here and write nothing, which the case above cannot tell from waiting.
+	 */
+	@Test
+	void aSecondDeletionThatWaitedForAFirstThatRolledBackWritesExactlyOneLine() throws Exception {
+		String cookie = session(ADMIN);
+		ExecutorService pressing = Executors.newSingleThreadExecutor();
+		List<Future<Integer>> pressed = new ArrayList<>();
+
+		try {
+			List<Heard> heard = heard(CompetitorWriteApi.class, () -> {
+				try (AHeldTransaction first = new AHeldTransaction(pool)) {
+					first.db().sql("select id from account where id = ? for update").param(hisAccount)
+							.query(Long.class).single();
+
+					pressed.add(pressing.submit(() -> deletedByTheAdministration(cookie)));
+					first.untilBehind(1, pressed);
+
+					first.db().sql("delete from account where id = ?").param(hisAccount).update();
+				}
+
+				assertThat(pressed.getFirst().get(30, TimeUnit.SECONDS)).isEqualTo(204);
+			});
+
+			writtenAfterTheCommit(heard);
+		} finally {
+			pressing.shutdownNow();
+		}
+	}
 }
