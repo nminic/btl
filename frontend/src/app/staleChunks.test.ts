@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { reloadOnceWhenAPieceIsGone, type APage, type Underway } from './staleChunks'
+import { aLanguageIsChosen, lookAhead, reloadOnceWhenAPieceIsGone, type APage, type Underway } from './staleChunks'
 
 /* A PIECE OF THE PORTAL THAT A DEPLOY REPLACED (`app/staleChunks.ts`).
 
@@ -30,7 +30,7 @@ const GOING_TO = { pathname: '/sr/timovi', search: '?sezona=2027', hash: '#tabel
 
 const NOTHING_UNDER_WAY: Underway = { state: 'idle', location: undefined, historyAction: undefined }
 
-const under = (historyAction: string, location = GOING_TO): Underway => ({ state: 'loading', location, historyAction })
+const under = (historyAction: string, location: Underway['location'] = GOING_TO): Underway => ({ state: 'loading', location, historyAction })
 
 type Entry = { state: unknown; url: string }
 
@@ -188,5 +188,189 @@ describe('where the page is read again', () => {
     fire('vite:preloadError', A_PIECE)
 
     expect(readAt.map((one) => one.url), 'the page was read again where an overtaken press was going').toEqual(['/sr/timovi?sezona=2027#tabela'])
+  })
+})
+
+/* ONE ENTRY FOR ONE DOCUMENT (review of PR 907, low 1): a second press before the reload lands REPLACES the
+   entry the first one wrote, in its place, so a step back does not lead to a screen the reader never saw.
+   The two presses go to two different addresses, so a second entry, or the second press written in the
+   place after the first, is seen; and the first is a new entry while the second is a new entry too, so
+   the second write cannot pass by being what the router had under way. */
+const ELSEWHERE = { pathname: '/sr/kalendar', search: '', hash: '#jul', state: null, key: 'second' }
+
+describe('a second press before the reload lands', () => {
+  it('replaces the entry the first press wrote, in its place, and the page is read where the second was going', () => {
+    const { page, fire, reload, readAt, entries } = aPage([{ type: 'navigate' }])
+    let underway = under('PUSH')
+
+    reloadOnceWhenAPieceIsGone(page, () => underway)
+    fire('vite:preloadError', A_PIECE)
+    underway = under('PUSH', ELSEWHERE)
+    fire('vite:preloadError', A_PIECE)
+
+    expect(reload).toHaveBeenCalledTimes(2)
+    expect(entries.map((one) => one.url), 'a second entry was written, or the first one was not replaced').toEqual([
+      '/sr/kalendar',
+      STANDING_AT,
+      '/sr/kalendar#jul',
+    ])
+    expect(readAt.at(-1), 'the second press was not written in the place of the first').toEqual({
+      url: '/sr/kalendar#jul',
+      state: { usr: null, key: 'second', idx: 4 },
+    })
+  })
+
+  it('remembers the first write for its own document only: a page that listens afresh writes a new entry', () => {
+    const first = aPage([{ type: 'navigate' }])
+    const second = aPage([{ type: 'navigate' }])
+
+    reloadOnceWhenAPieceIsGone(first.page, () => under('PUSH'))
+    reloadOnceWhenAPieceIsGone(second.page, () => under('PUSH'))
+    first.fire('vite:preloadError', A_PIECE)
+    second.fire('vite:preloadError', A_PIECE)
+
+    expect(second.entries.map((one) => one.url)).toEqual(['/sr/kalendar', STANDING_AT, '/sr/timovi?sezona=2027#tabela'])
+  })
+})
+
+/* THE RELOAD GOES OUT WHEN THE WRITE FAILS (review of PR 907, low 2): Safari refuses a write to the history
+   past a hundred in thirty seconds, with `SecurityError`, and the screen has already been told to wait. */
+describe('a write the browser refuses', () => {
+  it.each(['PUSH', 'REPLACE'])('still reads the page again, once, where it stands: %s', (action) => {
+    const { page, fire, reload, readAt } = aPage([{ type: 'navigate' }])
+    const refused = new DOMException('The operation is insecure.', 'SecurityError')
+
+    page.history.pushState = () => {
+      throw refused
+    }
+    page.history.replaceState = () => {
+      throw refused
+    }
+    reloadOnceWhenAPieceIsGone(page, () => under(action))
+
+    expect(() => fire('vite:preloadError', A_PIECE)).toThrow(refused)
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(readAt).toEqual([{ url: STANDING_AT, state: { usr: null, key: 'standing', idx: 3 } }])
+  })
+})
+
+/* THE LIST OF LANGUAGES ON A STALE TAB (PDL, owner, 10.12.2026, „Meni jezika na staroj kartici: otvaranje
+   menija ne osvežava ništa; tek izbor jezika učitava stranu, i to na adresi izabranog jezika, jednim
+   klikom.”). The list looks ahead at the other book, and on a stale tab that is a missing piece nobody is
+   waiting for.
+
+   THE AXES: a look ahead out or settled; the router idle or under way; a language chosen or not, the
+   reader still where he chose it or gone on; and the address of the language chosen is never the one the
+   page stands at, so a reload where the page stands cannot pass for one where the reader chose to go. */
+const AHEAD_AND_HELD = () => {
+  let settle: () => void = () => undefined
+  const held = new Promise<void>((_resolve, reject) => {
+    settle = () => reject(new TypeError('Failed to fetch dynamically imported module: /assets/en-AAAA.js'))
+  })
+
+  lookAhead(() => held)
+
+  return async () => {
+    settle()
+    await held.catch(() => undefined)
+    await new Promise((settled) => setTimeout(settled, 0))
+  }
+}
+
+describe('the list of languages on a tab opened before a deploy', () => {
+  it('reads nothing again, writes nothing and hides nothing, for a piece only a look ahead was waiting for', async () => {
+    const { page, fire, reload, entries } = aPage([{ type: 'navigate' }])
+
+    reloadOnceWhenAPieceIsGone(page, () => NOTHING_UNDER_WAY)
+    const settle = AHEAD_AND_HELD()
+    const event = fire('vite:preloadError', A_PIECE)
+
+    await settle()
+
+    expect(reload, 'opening the list read the page again').not.toHaveBeenCalled()
+    expect(event.defaultPrevented, 'the failure was taken from the ask that is left to keep it').toBe(false)
+    expect(entries.length).toBe(2)
+
+    /* And once the look ahead has settled, a piece missing with nothing under way is read again as before. */
+    fire('vite:preloadError', A_PIECE)
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads the page again where the router is going when a navigation is under way beside a look ahead', async () => {
+    const { page, fire, readAt } = aPage([{ type: 'navigate' }])
+
+    reloadOnceWhenAPieceIsGone(page, () => under('PUSH'))
+    const settle = AHEAD_AND_HELD()
+
+    fire('vite:preloadError', A_PIECE)
+    await settle()
+
+    expect(readAt.map((one) => one.url)).toEqual(['/sr/timovi?sezona=2027#tabela'])
+  })
+
+  it('reads the page again where the router stands when it steps through the history beside a look ahead', async () => {
+    const { page, fire, readAt, entries } = aPage([{ type: 'back_forward' }])
+
+    reloadOnceWhenAPieceIsGone(page, () => under('POP'))
+    const settle = AHEAD_AND_HELD()
+
+    fire('vite:preloadError', A_PIECE)
+    await settle()
+
+    expect(readAt.map((one) => one.url)).toEqual([STANDING_AT])
+    expect(entries.length).toBe(2)
+  })
+
+  it('reads the page again at the address of the language chosen, as a new entry, even with a look ahead out', async () => {
+    const { page, fire, reload, readAt, entries } = aPage([{ type: 'navigate' }])
+
+    reloadOnceWhenAPieceIsGone(page, () => NOTHING_UNDER_WAY)
+    const settle = AHEAD_AND_HELD()
+    const answered = aLanguageIsChosen('/en/kalendar', () => true)
+    const event = fire('vite:preloadError', A_PIECE)
+
+    answered()
+    await settle()
+
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(event.defaultPrevented).toBe(true)
+    expect(readAt.map(({ url, state }) => ({ url, usr: Reflect.get(Object(state), 'usr'), idx: Reflect.get(Object(state), 'idx') })), 'the page was not read again at the language chosen').toEqual([
+      { url: '/en/kalendar', usr: null, idx: 4 },
+    ])
+    expect(typeof Reflect.get(Object(readAt[0]?.state), 'key')).toBe('string')
+    expect(entries.map((one) => one.url)).toEqual(['/sr/kalendar', STANDING_AT, '/en/kalendar'])
+  })
+
+  it('reads the page again where the router is going when the reader pressed a link after choosing a language', () => {
+    const { page, fire, readAt } = aPage([{ type: 'navigate' }])
+    const answered = aLanguageIsChosen('/en/kalendar', () => true)
+
+    reloadOnceWhenAPieceIsGone(page, () => under('PUSH'))
+    fire('vite:preloadError', A_PIECE)
+    answered()
+
+    expect(readAt.map((one) => one.url)).toEqual(['/sr/timovi?sezona=2027#tabela'])
+  })
+
+  it('forgets a language chosen once the reader has gone on, and once its book has been answered', () => {
+    for (const [why, still, answeredFirst] of [
+      ['gone on', false, false],
+      ['answered', true, true],
+    ] as const) {
+      const { page, fire, reload, readAt, entries } = aPage([{ type: 'navigate' }])
+      const answered = aLanguageIsChosen('/en/kalendar', () => still)
+
+      if (answeredFirst) {
+        answered()
+      }
+
+      reloadOnceWhenAPieceIsGone(page, () => NOTHING_UNDER_WAY)
+      fire('vite:preloadError', A_PIECE)
+      answered()
+
+      expect(reload, why).toHaveBeenCalledTimes(1)
+      expect(readAt.map((one) => one.url), why).toEqual([STANDING_AT])
+      expect(entries.length, why).toBe(2)
+    }
   })
 })

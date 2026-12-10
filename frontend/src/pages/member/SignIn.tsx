@@ -117,11 +117,12 @@ export function SignIn() {
 
     if (who === null) {
       /* THE PERSON WHO WAS ON THE SCREEN BEFORE IS TAKEN OFF IT (PENDING, PR 897 security review, low). The
-         cookie is the new person's now, so a screen that goes on drawing the old one's role and
-         administration draws somebody the server no longer knows. DERIVED, not the owner's word: PDL P8,
-         „kad server odgovori, odlučuje server" (IZVEDENO 07.12.2026 with PR 888). The role goes with the
-         account, and the sentence below says what is true: the session is open and the portal does not
-         know whose. */
+         ground is the 204 the sign in was answered with above: the cookie is the new person's now, so a
+         screen that goes on drawing the old one's role and administration draws somebody the server no
+         longer knows. DERIVED, not the owner's word, and not from „kad server odgovori, odlučuje server"
+         (PDL P8, with PR 888), which this branch cannot rest on: here `/api/me` has NOT answered (review of
+         PR 902, note). The role goes with the account, and the sentence below says what is true: the
+         session is open and the portal does not know whose. */
       signOut()
       become('visitor')
       /* Signed in on the server and unknown to the portal. Said out loud rather than

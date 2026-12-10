@@ -23,6 +23,9 @@ const GOING_TO = '/sr/timovi?sezona=2027#tabela'
 
 const CAME_FROM = { signInBack: '/sr/moja-clanarina' }
 
+/** A second screen, pressed while the reload for the first is still on its way. */
+const ELSEWHERE = '/sr/kalendar#jul'
+
 function Presses() {
   const navigate = useNavigate()
 
@@ -38,6 +41,7 @@ function Presses() {
       <button type="button" onClick={() => void navigate(GOING_TO, { state: CAME_FROM })}>
         Iz koda
       </button>
+      <Link to={ELSEWHERE}>Kalendar</Link>
     </>
   )
 }
@@ -80,6 +84,7 @@ function aRouterOver(lazy: RouteObject['lazy']) {
   const router = createBrowserRouter([
     { path: '/sr', element: <Presses /> },
     { path: '/sr/timovi', lazy },
+    { path: '/sr/kalendar', lazy },
   ])
 
   routers.push(router)
@@ -158,5 +163,48 @@ describe('the entry written before the reload', () => {
     expect(arrived.url).toBe(GOING_TO)
     expect(arrived.usr).toEqual(CAME_FROM)
     expect(gone, 'the entry written before the reload is not the one the router writes').toEqual(arrived)
+  })
+})
+
+/* TWO DIFFERENT LINKS BEFORE THE RELOAD LANDS (review of PR 907, low 1): measured with this router, the
+   second press wrote a second entry, so the reader arrived where he asked last and a step back took him
+   to the first screen, which he never saw. The second press now replaces the entry the first wrote, in
+   its place: one entry more than the page had, and it is the second press's. */
+describe('a second link pressed before the reload lands', () => {
+  it('leaves one entry, the second press\'s, in the place the first was written', async () => {
+    const vite = new EventTarget()
+    const { router } = aRouterOver(aPieceThatIsGone(vite))
+    const before = window.history.length
+    const read: Written[] = []
+    const page = {
+      addEventListener: (type: string, listener: (event: Event) => void) => vite.addEventListener(type, listener),
+      location: {
+        reload: () => {
+          read.push(readTheEntry(router.state.navigation.location?.key ?? 'none', before))
+        },
+      },
+      history: window.history,
+      performance: { getEntriesByType: () => [{ type: 'navigate' }] },
+    }
+
+    reloadOnceWhenAPieceIsGone(page, () => router.state.navigation)
+
+    await act(async () => {
+      screen.getByRole('link', { name: 'Veza' }).click()
+    })
+    await vi.waitFor(() => {
+      expect(read, 'the first press did not read the page again').toHaveLength(1)
+    })
+    await act(async () => {
+      screen.getByRole('link', { name: 'Kalendar' }).click()
+    })
+    await vi.waitFor(() => {
+      expect(read, 'the second press did not read the page again').toHaveLength(2)
+    })
+
+    expect(read.map(({ url, idx, length, keyIsTheLocations }) => ({ url, idx, length, keyIsTheLocations }))).toEqual([
+      { url: GOING_TO, idx: 4, length: 1, keyIsTheLocations: true },
+      { url: ELSEWHERE, idx: 4, length: 1, keyIsTheLocations: true },
+    ])
   })
 })
