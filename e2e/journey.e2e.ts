@@ -749,6 +749,7 @@ test('R8 and P7 at 16:30 on 1.1.2028: the run A reported at 09:00, which waited 
   const a = await journey.signedIn(who('A'))
   const before = await theWholeFrozen2027()
   const letters = await theFrozenApprovalsTo(who('A').email)
+  const theThirdMembers = await theFrozenApprovalsTo(who('C').email)
 
   made(
     'approving at 16:30 the run A reported at 09:00',
@@ -757,6 +758,9 @@ test('R8 and P7 at 16:30 on 1.1.2028: the run A reported at 09:00, which waited 
 
   expect(await hisRunsOn(a, third.id), 'the run approved after the freeze is not on A\'s profile').toHaveLength(1)
   await expect.poll(() => theFrozenApprovalsTo(who('A').email), { message: 'A was not sent the letter of a run approved in a frozen season', timeout: 20_000 }).toBe(letters + 1)
+  /* NOBODY ELSE (PENDING, PR 909, low 3): C reported nothing that waits, so the letter of a frozen season is not his. The count is read
+     after A's letter has arrived, which is the moment the server has sent what it was going to send for this approval. */
+  expect(await theFrozenApprovalsTo(who('C').email), 'C, whose run was not the one approved, was sent the letter of a run approved in a frozen season').toBe(theThirdMembers)
   expect(await theWholeFrozen2027(), 'the frozen tables of 2027 moved when a run of 2027 was approved after the freeze').toEqual(before)
 })
 
