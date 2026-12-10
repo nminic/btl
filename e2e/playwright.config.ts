@@ -43,6 +43,8 @@ export default defineConfig({
     { name: 'the-league', testMatch: ['results.e2e.ts', 'events.e2e.ts'], dependencies: ['the-stack'] },
     { name: 'the-profile', testMatch: ['profile.e2e.ts', 'members.e2e.ts'], dependencies: ['the-stack'] },
     { name: 'the-fee', testMatch: 'fee.e2e.ts', dependencies: ['the-stack'] },
+    /* The smoke of QA, `deploy/dim-qa.sh` run unchanged over this run's nginx (ADL A39, phase 4): it only reads, and reads nothing the others write. */
+    { name: 'the-dim', testMatch: 'dim.e2e.ts', dependencies: ['the-stack'] },
     /* T1, T2, M1 and P4: the teams, the inbox and the privacy of a profile, each case with members of its own. */
     { name: 'the-teams', testMatch: ['teams.e2e.ts', 'inbox.e2e.ts', 'privacy.e2e.ts'], dependencies: ['the-stack'] },
     /* A2 and N2: the moderators and their rights, and the referral, whose reward is a row of the price list C5 changes. */
