@@ -326,7 +326,7 @@ describe('categoriesOf', () => {
       competitor('000003', { gender: 'F', ...inBand('55+') }),
     ]
 
-    expect(categoriesOf(competitors, 'M', 2027)).toEqual(['M25-39', 'M55+'])
+    expect(categoriesOf(competitors, [], 'M', 2027)).toEqual(['M25-39', 'M55+'])
   })
 
   /* **A case that moved a member between bands as the season turned stood here until 13.09.2026**,
@@ -356,8 +356,8 @@ describe('categoriesOf', () => {
       competitor('000004', { category: null, categories: [{ season: 2028, ageBand: '24-', beginner: false }] }),
     ]
 
-    expect(categoriesOf(competitors, 'M', 2027)).toEqual(['M R', 'M25-39'])
-    expect(categoriesOf(competitors, 'M', 2028)).toEqual(['M24-', 'M40-54', 'M55+'])
+    expect(categoriesOf(competitors, [], 'M', 2027)).toEqual(['M R', 'M25-39'])
+    expect(categoriesOf(competitors, [], 'M', 2028)).toEqual(['M24-', 'M40-54', 'M55+'])
   })
 })
 
@@ -1330,8 +1330,10 @@ describe('bestSingleRaces', () => {
     result('000001', '2027-02-01', 10),
     result('000001', '2027-03-01', 10),
     result('000002', '2026-01-01', 99),
-    // Nobody by this number; a result without a member is not a place.
-    result('M9999', '2027-01-01', 50),
+    /* Nobody by this number: not on the list, and no `runner` to stand him in out of (`theFieldOf`), so
+       not a place. A number the list does not carry but a runner names is a member whose fee has lapsed,
+       and he IS a place in a season he ran (`data/lapsedInAnEarlierSeason.test.ts`). */
+    result('M9999', '2027-01-01', 50, { runner: null }),
   ]
 
   it('settles two level races by the season behind them, points before kilometres', () => {

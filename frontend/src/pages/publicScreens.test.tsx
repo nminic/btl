@@ -839,7 +839,7 @@ describe('Rankings', () => {
     const competitors = await loadResource<Competitor[]>('competitors')
     const results = await loadResource<Result[]>('results')
     const empty = must(
-      categoriesOf(competitors, 'F', SPARSE).find(
+      categoriesOf(competitors, results, 'F', SPARSE).find(
         (code) =>
           rankingFor(competitors, results, { season: SPARSE, gender: 'F', categoryCode: code })
             .length === 0,

@@ -940,9 +940,22 @@ describe('the grid of a competition, in the details the review found unguarded',
        used to answer with every member and a `false` on each of them, because the
        generated file said whose fee was standing with a flag. `/api/competitors` has no
        such flag: a member whose fee has run out is not on the list (owner, 13.09.2026),
-       so „everybody has left" is the empty list and nothing else. */
+       so „everybody has left" is the empty list and nothing else.
+
+       **And the runs of the season running go with it, which is the server's rule and its one home**
+       (`ResultApi.aRunIsServed`, owner, 13.09.2026: a result of the season running of a member whose fee has
+       lapsed „ne servira se nikome"). Until 11.12.2026 the screen left him out on its own, because it drew
+       nobody the list did not carry; since then a member the list does not carry is drawn out of his result
+       in a season he ran (PDL P11, 03.10.2026, `theFieldOf`), so the answer is written as the server gives
+       it, without the runs of 2019. */
     const real = globalThis.fetch
     globalThis.fetch = (async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/results') {
+        const all: { date: string }[] = await (await real(input)).json()
+
+        return new Response(JSON.stringify(all.filter((one) => !one.date.startsWith('2019'))), { status: 200 })
+      }
+
       if (String(input) !== '/api/competitors') {
         return real(input)
       }

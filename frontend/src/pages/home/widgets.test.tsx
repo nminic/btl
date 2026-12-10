@@ -19,6 +19,7 @@ import { Counters } from './Counters'
 import { ColumnChart } from '../../components/ColumnChart'
 import type { SponsorShown } from '../../data/types'
 import { whoRan } from '../../test/whoRan'
+import { WARM_UP } from '../../data/season'
 
 /* **Inside a session, since 06.09.2026.** Whether a name may lead to a profile now depends on
    who is reading: a member hiding from readers who may not read a hidden profile is drawn as plain
@@ -1502,23 +1503,40 @@ describe('TopByCategory', () => {
 })
 
 describe('a member the portal no longer has, in a widget of a season they did race', () => {
-  /* **THIS MEASURED THE OPPOSITE UNTIL 21.09.2026, AND THE CHANGE IS A COST RATHER THAN A
-   * TIDY-UP.** It held the second half of PDL P11 over these widgets: a member whose fee had
-   * run out kept their bar and their place on the board of a season they did race, drawn as
-   * plain words rather than as a link, because „njihovo ime ostaje u tabelama sezona koje su
-   * trčali". It could do that because the record was still there with a flag on it.
+  /* **WHAT THIS MEASURES CHANGED TWICE, AND EACH TIME BY THE OWNER.** Until 21.09.2026 a member whose fee
+   * had run out kept his bar and his place, as plain words, because his record was still there with a flag
+   * on it. From then until 11.12.2026 he had none, because `/api/competitors` does not answer for him at all
+   * (owner, 13.09.2026) and these widgets were built out of that list alone; this said so and waited for the
+   * owner to decide which of the two the portal wants.
    *
-   * `/api/competitors` does not answer for such a member at all (owner, 13.09.2026, and it is
-   * what keeps anybody from reading their state out of the DIFFERENCE between two answers), and
-   * every widget here is built out of that list: `boardOfTen` ranks it, and the chart draws it.
-   * So there is no record left to take a name off, and their results are drawn by nobody.
-   *
-   * **What is measured below is therefore the new truth, not the old rule**, and it is measured
-   * rather than left silent so that the day the server answers for them this case fails and
-   * somebody decides which of the two the portal wants. The question is in `PENDING.md`. */
+   * He decided, in two halves. PDL P11, 03.10.2026: „Ime ide uz stari rezultat člana kome je istekla
+   * članarina.”, and the server names him on every result (`runner`), so in a SEASON he ran he is stood in for
+   * out of it, as words and with no link (`theFieldOf`). And 11.12.2026, chosen between offered outcomes: „Na
+   * „Zagrevanju” [...] stari rezultat člana kome je istekla članarina NE stoji.” On the front page itself the
+   * season is the one being run, whose runs of such a member the server serves to nobody
+   * (`ResultApi.aRunIsServed`), so the first half never reaches it there; the warm-up is the half it does. */
   const still = competitor('000001')
+  const before = (memberNumber: string, points: number): Result => ({
+    ...result(memberNumber, points),
+    date: '2026-05-01',
+  })
 
-  it('draws no bar in the chart, because there is no record to name one', () => {
+  it('draws no bar for him in the warm-up, which is no season of membership', () => {
+    renderWidget(
+      <TopByCategory
+        competitors={[still]}
+        results={[before('000099', 1), before('000099', 2), before('000001', 3)]}
+        season={WARM_UP}
+      />,
+    )
+
+    /* One bar and not two, and the one is the member the answer still carries. */
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.getAllByRole('link')).toHaveLength(1)
+    expect(screen.queryByTitle('Član AAAAJJ')).not.toBeInTheDocument()
+  })
+
+  it('draws his bar in a season he ran, named by his result and leading nowhere', () => {
     renderWidget(
       <TopByCategory
         competitors={[still]}
@@ -1527,13 +1545,13 @@ describe('a member the portal no longer has, in a widget of a season they did ra
       />,
     )
 
-    /* One bar and not two, and the one is the member the answer still carries. */
-    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    /* Two bars, and only the member the list carries is a link: the other is his name as words. */
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
     expect(screen.getAllByRole('link')).toHaveLength(1)
-    expect(screen.queryByTitle('Ime 000099')).not.toBeInTheDocument()
+    expect(screen.getByTitle('Član AAAAJJ').tagName).toBe('SPAN')
   })
 
-  it('takes no place in the top ten, although the results are still counted', () => {
+  it('takes his place in the top ten of a season he ran, as words', () => {
     renderWidget(
       <TopTen
         competitors={[still]}
@@ -1544,10 +1562,11 @@ describe('a member the portal no longer has, in a widget of a season they did ra
       />,
     )
 
-    /* First place is the one member there is a record of, although twenty points were run by
-       somebody there is not: the board is the list, and what is not on the list is not on the
-       board in any shape, not even a nameless one. */
-    expect(screen.queryByTitle('Ime 000099')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '1. Ime 000001' })).toBeInTheDocument()
+    /* First is the twenty points, whoever the list carries: a place is what was run. Only the member the
+       list carries leads anywhere. */
+    expect(screen.getByTitle('Član AAAAJJ').tagName).toBe('SPAN')
+    expect(screen.getByText('1. Član AAAAJJ')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /AAAAJJ/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '2. Ime 000001' })).toBeInTheDocument()
   })
 })
