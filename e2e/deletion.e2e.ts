@@ -44,7 +44,7 @@ import { aFreshAddress } from './support/mailbox.ts'
 import { aVisitor, aVisitorWith, open, untilItStopsTalking } from './support/opening.ts'
 import { Person } from './support/portal.ts'
 import { register, signIn } from './support/seed.ts'
-import { holdsTheNumber, whatEveryPublicScreenSays, whereItStands, type Everywhere, type Filling } from './support/everywhere.ts'
+import { holdsTheNumber, whatEveryPublicScreenSays, whereItIsDrawn, whereItStands, type Everywhere, type Filling } from './support/everywhere.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
 import { theRowWith } from './support/reading.ts'
 import { press, quiet, shown, theResultsOfTheEvent, withVisits } from './support/visits.ts'
@@ -287,6 +287,18 @@ test('D8: the superadmin deletes a member with results, and he is gone from ever
         throw notMeasured(`${reader} does not read ${gone.name} at ${must} before he is deleted: he stands at ${JSON.stringify(his)}`)
       }
     }
+
+    /* THE MEMBER WHO STAYS IS DRAWN, and not only served (PENDING, PR 904, medium 2): the menu of the account serves every
+       member's name to a member on every screen, so „he stands there" read off the bodies held even where the page drew
+       no result at all. On the page of the event he ran and on his own profile a counted run and its runner are drawn on
+       every day of the suite, so that is asked, and every other screen he is drawn on is compared after the deletion. */
+    const drawnAt = whereItIsDrawn(read, (drawn) => drawn.includes(staysName))
+
+    expect(
+      [`${state.portal}/sr/kalendar/${event.slug}`, `${state.portal}/sr/takmicar/${stays.memberNumber}`].filter((must) => !drawnAt.includes(must)),
+      `${reader} is not drawn the member who stays where his run and his profile are: he is drawn at ${JSON.stringify(drawnAt)}`,
+    ).toEqual([])
+    test.info().annotations.push({ type: 'found', description: `${reader} is drawn ${stays.name} at ${drawnAt.map((one) => new URL(one).pathname).join(', ')}` })
   }
 
   if (JSON.stringify(await hisRaces(gone)) !== JSON.stringify([race.id])) {
@@ -341,14 +353,17 @@ test('D8: the superadmin deletes a member with results, and he is gone from ever
       hisOwn.map((one) => new URL(one.address).pathname),
     )
 
-    /* THE MEMBER BESIDE HIM STANDS WHERE HE STOOD, with the link to his profile, on every screen that is still the screen it was. */
+    /* THE MEMBER BESIDE HIM IS DRAWN WHERE HE WAS DRAWN, with the link to his profile, on every screen that is still the
+       screen it was: asked of what the pages draw, since the bodies of the answers name him on every screen of a member. */
     const still = (everywhere: Everywhere): Everywhere => ({ ...everywhere, read: everywhere.read.filter((one) => !hisOwn.some((his) => his.address === one.address)) })
 
-    expect(whereItStands(still(after), (said) => said.includes(staysName)), `${reader} no longer reads the member who stays where he stood`).toEqual(whereItStands(still(was), (said) => said.includes(staysName)))
+    expect(whereItIsDrawn(still(after), (drawn) => drawn.includes(staysName)), `${reader} is no longer drawn the member who stays where he was drawn`).toEqual(
+      whereItIsDrawn(still(was), (drawn) => drawn.includes(staysName)),
+    )
     expect(
-      whereItStands(still(after), (said) => said.includes(`/takmicar/${stays.memberNumber}`)),
-      `${reader} no longer reads the link to the member who stays where it stood`,
-    ).toEqual(whereItStands(still(was), (said) => said.includes(`/takmicar/${stays.memberNumber}`)))
+      whereItIsDrawn(still(after), (drawn) => drawn.includes(`/takmicar/${stays.memberNumber}`)),
+      `${reader} is no longer drawn the link to the member who stays where it was drawn`,
+    ).toEqual(whereItIsDrawn(still(was), (drawn) => drawn.includes(`/takmicar/${stays.memberNumber}`)))
   }
 
   /* HIS PROFILE AND HIS RESULTS ARE GONE FROM THE SERVER, AND THE OTHER ONE'S RESULT IS STILL ON THE RACE. */
@@ -398,6 +413,9 @@ test('E5: a race with results is deleted, and its results go with it for the adm
   const date = dayFrom(day, -6)
   const one = await aPaidMember(state, 'Prvi')
   const two = await aPaidMember(state, 'Drugi')
+  /* A THIRD RESULT ON THE RACE c, so that after the race a is gone the event keeps 2 races and 3 results, and a sheet that
+     counted the results as races, or the races as results, says another number (PENDING, PR 904, medium 1). */
+  const three = await aPaidMember(state, 'Treci')
   const event = await anEvent(state, `E2e Peta ${mark}`, date, [
     { name: `Peta a ${mark}`, date, kind: 'length', distanceKm: 10, ascentM: 0, descentM: 0 },
     { name: `Peta b ${mark}`, date, kind: 'length', distanceKm: 5, ascentM: 0, descentM: 0 },
@@ -417,8 +435,9 @@ test('E5: a race with results is deleted, and its results go with it for the adm
   await aCountedResult(state, two, a.id, 10, 3300)
   await aCountedResult(state, two, c.id, 21.1, 6600)
   await aCountedResult(state, two, d.id, 10, 3400)
+  await aCountedResult(state, three, c.id, 21.1, 7200)
 
-  const inboxes = [(await hisInbox(one.person)).length, (await hisInbox(two.person)).length]
+  const inboxes = [(await hisInbox(one.person)).length, (await hisInbox(two.person)).length, (await hisInbox(three.person)).length]
 
   /* THE RACE: deleted through its route, as the administration's save of the event does. */
   const deleted = await theSuperadmin(state).send('DELETE', `/api/races/${String(a.id)}`)
@@ -431,7 +450,8 @@ test('E5: a race with results is deleted, and its results go with it for the adm
   expect([b.id, c.id, d.id].filter((id) => !races.includes(id)), 'a race beside the deleted one is gone').toEqual([])
   expect(await hisRaces(one), 'the first member keeps a run of the deleted race, or lost the other one').toEqual([b.id])
   expect(await hisRaces(two), 'the second member keeps a run of the deleted race, or lost another one').toEqual([c.id, d.id].sort((x, y) => x - y))
-  expect([(await hisInbox(one.person)).length, (await hisInbox(two.person)).length], 'a member was told his result went with the race').toEqual(inboxes)
+  expect(await hisRaces(three), 'the third member lost his run of the race c with the race a').toEqual([c.id])
+  expect([(await hisInbox(one.person)).length, (await hisInbox(two.person)).length, (await hisInbox(three.person)).length], 'a member was told his result went with the race').toEqual(inboxes)
 
   /* „NEMA TRKE” ON BOTH SIDES: a visitor and the superadmin read the event without the race and without its results. */
   const visitor = await aVisitor(browser, state)
@@ -447,6 +467,7 @@ test('E5: a race with results is deleted, and its results go with it for the adm
       await expect(visit.page.getByRole('main'), `${who} still reads the deleted race`).not.toContainText(a.name)
       await expect(hisRows(visit.page, one), `${who} does not read the first member once, on the race left`).toHaveCount(1)
       await expect(hisRows(visit.page, two), `${who} does not read the second member once, on the race left`).toHaveCount(1)
+      await expect(hisRows(visit.page, three), `${who} does not read the third member once, on the race left`).toHaveCount(1)
       quiet(visit, `${who} read the event after its race was deleted`)
     }
 
@@ -455,8 +476,9 @@ test('E5: a race with results is deleted, and its results go with it for the adm
 
     const sheet = desk.page.getByRole('dialog', { name: words('admin.eventDeleteAsk'), exact: true })
 
+    /* 2 RACES AND 3 RESULTS, two numbers that differ, so neither can stand for the other. */
     await expect(sheet, 'the sheet does not say how many races and results go with the event').toContainText(
-      words('admin.eventDeleteTakes', { races: counted('admin.eventDeleteRaces', 2), results: counted('admin.eventDeleteResults', 2) }),
+      words('admin.eventDeleteTakes', { races: counted('admin.eventDeleteRaces', 2), results: counted('admin.eventDeleteResults', 3) }),
     )
 
     const [gone] = await Promise.all([
@@ -484,5 +506,6 @@ test('E5: a race with results is deleted, and its results go with it for the adm
   expect(racesAfter, 'the race of the event beside it is gone').toContain(d.id)
   expect(await hisRaces(one), 'the first member keeps a run of the deleted event').toEqual([])
   expect(await hisRaces(two), 'the second member keeps a run of the deleted event, or lost the one beside it').toEqual([d.id])
+  expect(await hisRaces(three), 'the third member keeps a run of the deleted event').toEqual([])
   expect((await new Person(state.backend).send('GET', '/api/events')).text, 'the calendar still serves the deleted event').not.toContain(`"${event.slug}"`)
 })
