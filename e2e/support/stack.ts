@@ -14,7 +14,7 @@
 import type { Facts, Somebody } from './seed.ts'
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -110,8 +110,14 @@ export function thisRun(): string {
  */
 const THE_STATE = join(E2E, '.state')
 
-/** The folder itself, made before anything is written into it. */
-export const stateFolder = () => THE_STATE
+/**
+ * The folder itself, made before anything is written into it, and THE PATH OF IT IS NOT HANDED OUT (PENDING, PR 909, medium 1: a
+ * writer that took the bare path built `join(stateFolder(), …)` by itself and `support/oneHome.test.ts` did not see it, because
+ * it asked only for the name `.state`). A path under it is one of the functions below, or it is not written.
+ */
+export function makeTheStateFolder(): void {
+  mkdirSync(THE_STATE, { recursive: true })
+}
 
 /** A file or folder of this run under `.state`, named by the run first so that no other run's is ever the one touched. */
 const ofThisRun = (name: string) => join(THE_STATE, `${thisRun()}-${name}`)
