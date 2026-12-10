@@ -674,8 +674,11 @@ describe('the reasons the server can name', () => {
     /* Twelve since 14.11.2026: `aKindWithResultsDoesNotChange`, an event with a result does not change between a
        scored and an unscored race (PDL, „Ostale discipline kao lična evidencija"), answered on the event form.
        Thirteen the same day with `anUnscoredRaceIsNotInALeague`, the same change refused while a race of the event
-       counts in a league. Both are answered on the event form, so neither stands in `NOT_YET_ON_ANY_SCREEN`. */
-    ['EventWriteApi.java', [WHEN_WRITING_AN_EVENT], 13],
+       counts in a league. Twelve again since the owner's choice of 09.12.2026 (PDL, „Događaj koji postaje
+       nebodovana trka: izmena prolazi bez prepreke, a njegove trke same izlaze iz lige”): that change is no longer
+       refused. `aKindWithResultsDoesNotChange` is answered on the event form, so it does not stand in
+       `NOT_YET_ON_ANY_SCREEN`. */
+    ['EventWriteApi.java', [WHEN_WRITING_AN_EVENT], 12],
     /* Fifteen since 23.11.2026: `theRaceWouldMakeARunImpossible`, a race whose new figures would count a run at it
        over 999,99 points (PDL P4, 10.10.2026, „Nikad broj bodova nece biti veci nego trocifren uz jos dve decimale"). */
     ['RaceWriteApi.java', [WHEN_WRITING_A_RACE], 15],
