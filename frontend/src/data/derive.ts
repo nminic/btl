@@ -528,7 +528,9 @@ export type RankingFilter = {
  *   rank stands him in nowhere (owner, 28.10.2026), and a run with no number names nobody (`numbered`).
  * - **The list wins**: a member it carries is drawn as it carries him, never out of his results.
  * - **Never in the warm-up** (PDL, owner, 11.12.2026, chosen between offered outcomes: „Na „Zagrevanju”
- *   [...] stari rezultat člana kome je istekla članarina NE stoji.”), which is no season of membership.
+ *   [...] stari rezultat člana kome je istekla članarina NE stoji.”), which is no season of membership: a run
+ *   the warm-up counts is a run before 2027, which the standings of no season count, so the first condition
+ *   below is the whole of that rule and it has no second home here.
  * - **Nothing about the season running is decided here**: the server serves none of its runs of a member
  *   whose fee has lapsed (`ResultApi.aRunIsServed`), so there is nobody to stand in for, and the rule keeps
  *   its one home.
@@ -538,15 +540,14 @@ export type RankingFilter = {
  * without him in this window, and the snapshot is what carries them (PDL, derived 11.12.2026).
  */
 export function theFieldOf(competitors: Competitor[], results: Result[], season: SeasonView): Competitor[] {
-  if (season === WARM_UP) {
-    return competitors
-  }
-
   const listed = new Set(competitors.map((one) => one.memberNumber))
   const standIns = new Map<string, Competitor>()
 
   for (const result of numbered(results)) {
     const runner = result.runner
+    /* The year of a run its standings count IS the season it counts in (`standingSeasonOf`), so this is
+       that season, and a number where the view is the warm-up's word. */
+    const ofTheRun = yearOf(result)
 
     if (
       standingSeasonOf(result) !== season ||
@@ -565,8 +566,8 @@ export function theFieldOf(competitors: Competitor[], results: Result[], season:
       city: '',
       country: '',
       category: null,
-      categories: [{ season, ageBand: runner.ageBand, beginner: runner.beginner === true }],
-      firstSeason: season,
+      categories: [{ season: ofTheRun, ageBand: runner.ageBand, beginner: runner.beginner === true }],
+      firstSeason: ofTheRun,
       onlyAsARunner: true,
       profileHidden: true,
       birthdayShown: 'none',
