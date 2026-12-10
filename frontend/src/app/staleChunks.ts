@@ -22,6 +22,35 @@ import { createPath } from 'react-router'
  * the browser's own history has already moved the address, and a page with nothing under way is
  * already where it is going, so neither writes anything.
  *
+ * <p><b>One entry for one document, however many presses wait for the reload</b> (review of PR 907, low).
+ * The reload is not instant, and a reader who presses a second link before it lands starts a second
+ * navigation whose piece is missing too. Pushed again, that wrote a second entry, so the reader arrived
+ * at the screen he asked for last and a step back took him to the first one, a screen he never saw. So
+ * the first write of a document is whatever the navigation does, and every write after it REPLACES the
+ * entry the first one wrote, in its place: the reload reads the last press, and a step back leaves it for
+ * the screen he really left.
+ *
+ * <p><b>The reload goes out even when the write fails</b> (review of PR 907, low). A browser may refuse a
+ * write to the history (Safari throws `SecurityError` past a hundred of them in thirty seconds), and the
+ * failure has already been taken from the screen, which waits for the piece for ever. So the reload is in
+ * a `finally`: at worst the page is read again where it stands, which is what it did before the address
+ * was written at all.
+ *
+ * <p><b>Opening the list of languages reads nothing again; choosing a language reads the page again at the
+ * address of the language chosen, with one press</b> (PDL, 10.12.2026, the owner chose between offered
+ * outcomes, with the coordinator's recommendation: „Meni jezika na staroj kartici: otvaranje menija ne
+ * osvežava ništa; tek izbor jezika učitava stranu, i to na adresi izabranog jezika, jednim klikom.”). The
+ * list asks for the book of the other language ahead of time (`app/LanguageMenu.tsx`), and on a stale tab
+ * that book is a piece that is gone: read again for it, the page dropped whatever the reader had typed
+ * into a form and not yet sent, for a press that asked for nothing. So a piece found missing while the
+ * only thing waiting for it is that look ahead ({@link lookAhead}) is left to fail, quietly, where it was
+ * asked; the press on a language asks for the same book again, and that ask is the reader's
+ * ({@link aLanguageIsChosen}): the page is read again at the address of the language chosen, written the
+ * way the router writes the entry of a link. THE BOUNDARY, not measured in a browser: a piece of a screen
+ * that a form asks for with no navigation under way (the text editor, `components/TextEditor.tsx`) and
+ * that is found missing in the moment a look ahead is still out is left to fail as well, and the screen
+ * says that a part of it did not load.
+ *
  * <p><b>Once, and never in a circle, and remembered by the browser rather than by a store of ours.</b> A
  * page that the browser itself says was loaded by a reload (`PerformanceNavigationTiming.type`) is not read
  * again: a piece that is missing right after a fresh read is not a stale tab, and reloading for it for
@@ -79,33 +108,100 @@ function placeOf(page: APage): number {
   return typeof idx === 'number' ? idx : 0
 }
 
-/** Writes where the navigation under way was going, as the router would have, so a reload reads it. */
-function moveTo(page: APage, underway: Underway): void {
+/** A key for an entry the router did not write, made the way the router makes one (`createKey`). */
+function aKey(): string {
+  return Math.random().toString(36).substring(2, 10)
+}
+
+/** How many looks ahead of the language control are out, and the language chosen, if one is on its way. */
+let lookingAhead = 0
+let chosen: { to: string; stillThere: () => boolean } | undefined
+
+/**
+ * Asks for a piece AHEAD OF TIME, for nobody who is waiting for it: a missing piece that only this is
+ * waiting for reads nothing again (owner, 10.12.2026, above). Counted until the ask settles, and the
+ * failure is the ask's to keep: nothing is waiting for it.
+ */
+export function lookAhead(ask: () => Promise<unknown>): void {
+  lookingAhead += 1
+  void ask()
+    .catch(() => undefined)
+    .finally(() => {
+      lookingAhead -= 1
+    })
+}
+
+/**
+ * The reader has chosen a language whose book is on its way, and the page goes to `to` when it arrives;
+ * `stillThere` says whether the reader is still where he pressed. A piece found missing meanwhile reads the
+ * page again at `to` (owner, 10.12.2026, above).
+ *
+ * @returns what to call once the book has arrived or failed
+ */
+export function aLanguageIsChosen(to: string, stillThere: () => boolean): () => void {
+  chosen = { to, stillThere }
+
+  return () => {
+    chosen = undefined
+  }
+}
+
+/** A new entry or the entry replaced, where the router has one of the two under way, and nothing where
+ *  it has a step through the browser's history or nothing at all. */
+function whereTheRouterGoes(underway: Underway): { where: Destination; push: boolean } | undefined {
   const where = underway.location
+  const action = underway.historyAction
 
-  if (underway.state !== 'loading' || where === undefined) {
-    return
-  }
+  return underway.state === 'loading' && where !== undefined && (action === 'PUSH' || action === 'REPLACE')
+    ? { where, push: action === 'PUSH' }
+    : undefined
+}
 
-  if (underway.historyAction === 'PUSH') {
-    page.history.pushState(theEntry(where, placeOf(page) + 1), '', createPath(where))
-  } else if (underway.historyAction === 'REPLACE') {
-    page.history.replaceState(theEntry(where, placeOf(page)), '', createPath(where))
-  }
+/** The address of the language chosen, while the reader is still where he chose it. */
+function theLanguageChosen(): Destination | undefined {
+  return chosen !== undefined && chosen.stillThere()
+    ? { pathname: chosen.to, search: '', hash: '', state: null, key: aKey() }
+    : undefined
 }
 
 /**
  * Reads the page again, once, when Vite says a piece of the portal could not be loaded, at the address of
- * the navigation the router has under way (`underway`, read at the moment the piece is found missing).
+ * the navigation the router has under way (`underway`, read at the moment the piece is found missing), or
+ * of the language chosen; and not for a piece only a look ahead was waiting for.
  */
 export function reloadOnceWhenAPieceIsGone(page: APage, underway: () => Underway): void {
+  let written = false
+
   page.addEventListener('vite:preloadError', (event) => {
-    if (notToBeReadAgain(page)) {
+    const going = underway()
+    const language = theLanguageChosen()
+
+    if (notToBeReadAgain(page) || (lookingAhead > 0 && going.state === 'idle' && language === undefined)) {
       return
     }
 
     event.preventDefault()
-    moveTo(page, underway())
-    page.location.reload()
+
+    try {
+      /* The router's navigation first: a press made after the language was chosen is the later ask. */
+      const asked =
+        going.state !== 'idle'
+          ? whereTheRouterGoes(going)
+          : language === undefined
+            ? undefined
+            : { where: language, push: true }
+
+      if (asked !== undefined) {
+        if (asked.push && !written) {
+          page.history.pushState(theEntry(asked.where, placeOf(page) + 1), '', createPath(asked.where))
+        } else {
+          page.history.replaceState(theEntry(asked.where, placeOf(page)), '', createPath(asked.where))
+        }
+
+        written = true
+      }
+    } finally {
+      page.location.reload()
+    }
   })
 }

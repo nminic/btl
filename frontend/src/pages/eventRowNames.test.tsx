@@ -31,7 +31,13 @@ import { SLOW } from '../test/slow'
  *   <li>a run by somebody with no number (`runner: null`), which stays as it was: an empty cell, and controls named
  *       by the portal's own word for a member it cannot name;</li>
  *   <li>the reader: a visitor, who gets no control, and the administration, whose pencil and x are named by the
- *       name of the row (WCAG 2.2 SC 2.4.4), never by the number.</li>
+ *       name of the row (WCAG 2.2 SC 2.4.4), never by the number; and an active member, who reads a hidden
+ *       profile, so the hidden member's name leads to it for him and only for him (review of PR 901, low 3:
+ *       nothing measured that link, and the hidden member is on `/api/competitors` for every reader, flagged
+ *       `profileHidden`, `CompetitorApi`, „A hidden profile is still in this list”);</li>
+ *   <li>the list the run is served on: `/api/results` for a scored event and `/api/unscored-results` for an
+ *       unscored one, whose row was not measured at all (review of PR 901, medium 1), so a page that named
+ *       the rows of an unscored event the old way, by number or off the record, shows it.</li>
  * </ul>
  */
 
@@ -87,6 +93,33 @@ const RUNS: Result[] = [
   aRun(9102, LAPSED, 40),
 ]
 
+/** An unscored event of the served list, and its one race; its runs are ordered by race and then by time. */
+const UNSCORED_SLUG = 'palicki-triatlon-2027'
+const UNSCORED_PAGE = `/sr/kalendar/${UNSCORED_SLUG}`
+
+const anUnscoredRun = (id: number, who: { memberNumber: string | null; runner: WhoRanIt | null }, seconds: number): Result => ({
+  ...aRun(id, who, 0),
+  raceId: 1613,
+  raceName: 'Palićki triatlon',
+  eventName: 'Palićki triatlon',
+  eventSlug: UNSCORED_SLUG,
+  date: '2027-07-18',
+  distanceKm: 51.5,
+  seconds,
+})
+
+/** Served in no order of the page, which orders an unscored event by race and then by time. */
+const UNSCORED_RUNS: Result[] = [
+  anUnscoredRun(9203, ALSO_LAPSED, 9300),
+  anUnscoredRun(9205, { memberNumber: null, runner: null }, 9500),
+  anUnscoredRun(9201, ON_THE_LIST, 9100),
+  anUnscoredRun(9204, HIDDEN, 9400),
+  anUnscoredRun(9202, LAPSED, 9200),
+]
+
+/** An active member, who may read a hidden profile (`roles/activeMemberOrAdministration.ts`). */
+const AN_ACTIVE_MEMBER = '000007'
+
 const nameOf = (who: { runner: WhoRanIt | null }) =>
   who.runner === null ? '' : `${who.runner.firstName} ${who.runner.lastName}`
 
@@ -99,6 +132,10 @@ describe('who a row of the results of an event is headed by', () => {
     server = serverThat((path) => {
       if (path === '/api/results') {
         return json(RUNS)
+      }
+
+      if (path === '/api/unscored-results') {
+        return json(UNSCORED_RUNS)
       }
 
       if (path === '/api/competitors') {
@@ -188,5 +225,47 @@ describe('who a row of the results of an event is headed by', () => {
         within(row).getByRole('button', { name: sr.admin.form.deleteNamed.replace('{name}', name) }),
       ).toBeInTheDocument()
     })
+  }, SLOW)
+  it('names every runner of an UNSCORED event by his result too, and links only the ones on the list', async () => {
+    renderAt(UNSCORED_PAGE, 'visitor', undefined, undefined, TODAY)
+
+    const rows = await theRows()
+    const first = (row: HTMLElement) => at(within(row).getAllByRole('cell'), 0)
+
+    expect(rows.map((row) => first(row).textContent)).toEqual([
+      nameOf(ON_THE_LIST),
+      nameOf(LAPSED),
+      nameOf(ALSO_LAPSED),
+      nameOf(HIDDEN),
+      '',
+    ])
+    expect(within(at(rows, 0)).getByRole('link', { name: nameOf(ON_THE_LIST) })).toHaveAttribute(
+      'href',
+      expect.stringContaining(ON_THE_LIST.memberNumber),
+    )
+
+    for (const row of rows.slice(1)) {
+      expect(within(row).queryAllByRole('link')).toEqual([])
+    }
+
+    for (const [index, who] of [ON_THE_LIST, LAPSED, ALSO_LAPSED, HIDDEN].entries()) {
+      expect(at(rows, index).textContent).not.toContain(who.memberNumber)
+    }
+  }, SLOW)
+
+  it('leads an active member to the hidden profile, and still to nobody whose fee has run out', async () => {
+    renderAt(PAGE, 'competitor', AN_ACTIVE_MEMBER, undefined, TODAY)
+
+    const rows = await theRows()
+
+    expect(within(at(rows, 3)).getByRole('link', { name: nameOf(HIDDEN) })).toHaveAttribute(
+      'href',
+      expect.stringContaining(HIDDEN.memberNumber),
+    )
+    expect(within(at(rows, 0)).getByRole('link', { name: nameOf(ON_THE_LIST) })).toBeInTheDocument()
+
+    for (const row of [at(rows, 1), at(rows, 2), at(rows, 4)]) {
+      expect(within(row).queryAllByRole('link')).toEqual([])
+    }
   }, SLOW)
 })
