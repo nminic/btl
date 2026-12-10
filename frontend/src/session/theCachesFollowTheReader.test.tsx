@@ -163,7 +163,7 @@ afterEach(() => {
   server = null
 })
 
-/** Six names read and arrived, so there is something for each case to find held or gone. */
+/** Seven names read and arrived, so there is something for each case to find held or gone. */
 async function warm(): Promise<void> {
   server = serverThat((path) =>
     isResource(path)
@@ -177,11 +177,12 @@ async function warm(): Promise<void> {
     loadResource('attendance'),
     loadResource('comments'),
     loadResource('verification'),
+    loadResource('leagues'),
     loadResource('events'),
   ])
 }
 
-/** The six read again, on the server `warm` started, after something has dropped them. */
+/** The seven read again, on the server `warm` started, after something has dropped them. */
 async function refill(): Promise<void> {
   await Promise.all([
     loadResource('competitors'),
@@ -189,6 +190,7 @@ async function refill(): Promise<void> {
     loadResource('attendance'),
     loadResource('comments'),
     loadResource('verification'),
+    loadResource('leagues'),
     loadResource('events'),
   ])
 }
@@ -200,6 +202,7 @@ function held() {
     attendance: arrivedResource('attendance') !== undefined,
     comments: arrivedResource('comments') !== undefined,
     verification: arrivedResource('verification') !== undefined,
+    leagues: arrivedResource('leagues') !== undefined,
     events: arrivedResource('events') !== undefined,
   }
 }
@@ -210,18 +213,21 @@ const ALL_HELD = {
   attendance: true,
   comments: true,
   verification: true,
+  leagues: true,
   events: true,
 }
 /* Four since 03.10.2026: who is going to an event and every comment on one are answered to an
    active member and to the administration and refused to anybody else, so they are a reader's
    answers like the two before them. Five since PENDING 28771: the queues a moderator may work in
-   are answered to him and to nobody else. */
+   are answered to him and to nobody else. Six since 09.12.2026: the league of the next season is
+   answered to the administration of the leagues alone until 21 November (`LeagueApi`). */
 const THE_READERS_ANSWERS_ARE_GONE = {
   competitors: false,
   teams: false,
   attendance: false,
   comments: false,
   verification: false,
+  leagues: false,
   events: true,
 }
 

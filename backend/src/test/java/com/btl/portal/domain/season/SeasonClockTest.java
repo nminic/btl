@@ -1262,4 +1262,59 @@ class SeasonClockTest {
 				.as("1 January 2027 before 16:00: there is no season 2026 to stay active in")
 				.isEqualTo(new SeasonClock.ActiveSeasons(2027, 2027));
 	}
+
+	/**
+	 * THE LEAGUE OF THE NEXT SEASON IS PUBLIC FROM 21 NOVEMBER AT MIDNIGHT IN BELGRADE, and a season up to the one on
+	 * sale always is (PDL, „Liga za narednu godinu se ne prikazuje javnosti pre 15. oktobra tekuće godine.", moved to
+	 * 21.11 on 10.11.2026).
+	 *
+	 * <p>Each instant is named in UTC, so a rule that read the day in UTC instead of Belgrade answers the eve with the
+	 * day (20.11 23:30 UTC is 21.11 00:30 in Belgrade) and the day with the eve. The league's own season and the
+	 * clock's year are two different numbers in most lines, so a rule that asked the clock's year in place of the
+	 * league's season answers some line wrong.
+	 */
+	@Test
+	void theLeagueOfTheNextSeasonIsPublicFromTheTwentyFirstOfNovemberInBelgrade() {
+		ZonedDateTime inMarch = ZonedDateTime.of(2027, 3, 15, 11, 0, 0, 0, UTC);
+		ZonedDateTime theLastSecondOfTheEve = Instant.parse("2027-11-20T22:59:59Z").atZone(UTC);
+		ZonedDateTime midnightInBelgrade = Instant.parse("2027-11-20T23:00:00Z").atZone(UTC);
+		ZonedDateTime stillThe20thInUtc = Instant.parse("2027-11-20T23:30:00Z").atZone(UTC);
+
+		assertThat(SeasonClock.aLeagueIsPublic(2027, inMarch)).as("the league of the running season").isTrue();
+		assertThat(SeasonClock.aLeagueIsPublic(2028, inMarch)).as("the league of the next season, in March").isFalse();
+		assertThat(SeasonClock.aLeagueIsPublic(2029, inMarch)).as("a league two seasons ahead").isFalse();
+
+		assertThat(SeasonClock.aLeagueIsPublic(2028, theLastSecondOfTheEve))
+				.as("23:59:59 on 20 November in Belgrade").isFalse();
+		assertThat(SeasonClock.aLeagueIsPublic(2028, midnightInBelgrade))
+				.as("00:00 on 21 November in Belgrade").isTrue();
+		assertThat(SeasonClock.aLeagueIsPublic(2028, stillThe20thInUtc))
+				.as("21 November in Belgrade while it is still the 20th in UTC").isTrue();
+		assertThat(SeasonClock.aLeagueIsPublic(2029, midnightInBelgrade))
+				.as("a league two seasons ahead on the day the next one opens").isFalse();
+		assertThat(SeasonClock.aLeagueIsPublic(2027, midnightInBelgrade))
+				.as("the league of the running season after the next one opened").isTrue();
+
+		ZonedDateTime afterTheFreeze = ZonedDateTime.of(2028, 3, 15, 11, 0, 0, 0, UTC);
+
+		assertThat(SeasonClock.aLeagueIsPublic(2027, afterTheFreeze)).as("a frozen season's league").isTrue();
+		assertThat(SeasonClock.aLeagueIsPublic(2028, afterTheFreeze)).isTrue();
+		assertThat(SeasonClock.aLeagueIsPublic(2029, afterTheFreeze)).isFalse();
+	}
+
+	/**
+	 * THROUGH 2026 THE LEAGUE OF 2027 IS PUBLIC, before the first sale and after it: there is no season before 2027 for
+	 * it to be „the next" of (PDL P2), which is the floor of {@code seasonBeingPaidFor} and the first sale, derived and
+	 * said so on the method. The league of 2028 is not, on any day of 2026.
+	 */
+	@Test
+	void throughTwentyTwentySixTheLeagueOfTheFirstSeasonIsPublic() {
+		for (ZonedDateTime day : new ZonedDateTime[] {ZonedDateTime.of(2026, 9, 30, 12, 0, 0, 0, SeasonClock.ZONE),
+				ZonedDateTime.of(2026, 10, 15, 0, 0, 0, 0, SeasonClock.ZONE),
+				ZonedDateTime.of(2026, 11, 21, 0, 0, 0, 0, SeasonClock.ZONE),
+				ZonedDateTime.of(2026, 12, 31, 23, 59, 59, 0, SeasonClock.ZONE)}) {
+			assertThat(SeasonClock.aLeagueIsPublic(2027, day)).as("the league of 2027 on %s", day).isTrue();
+			assertThat(SeasonClock.aLeagueIsPublic(2028, day)).as("the league of 2028 on %s", day).isFalse();
+		}
+	}
 }

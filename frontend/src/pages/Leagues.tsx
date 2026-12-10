@@ -288,7 +288,15 @@ export function Leagues() {
              na isti nacin kao ostale lige". So `league` is the table of the competitions that
              run ALONGSIDE, there is no such row, and a filter against one was a guard over an
              assumption that had been overturned - which is worse than useless, because the
-             next reader takes it as evidence that the row exists. */
+             next reader takes it as evidence that the row exists.
+
+             WHICH LEAGUES ARE SERVED IS THE SERVER'S, and since 09.12.2026 it is not every one:
+             the league of the next season is served to the administration of the leagues alone
+             until 21 November (`LeagueApi`, `SeasonClock.aLeagueIsPublic`; PDL „Liga za narednu
+             godinu se ne prikazuje javnosti pre 15. oktobra tekuće godine.", moved to 21.11). So a
+             visitor's control offers no season of it and its slug falls to the first card, exactly
+             as a season or a slug nobody wrote does, and nothing here filters a second time: a
+             screen that also asked the day would be a second home of a boundary the server keeps. */
           /* The seasons competitions are actually held in, newest first, and the control opens on
              the newest of them. Not the seasons anybody has raced in: a competition written for
              next season has nobody in it yet and would be unreachable by the one control that

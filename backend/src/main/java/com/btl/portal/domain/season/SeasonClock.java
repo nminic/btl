@@ -852,4 +852,54 @@ public final class SeasonClock {
 	public static boolean aLeagueMayBeMadeFor(int season, ZonedDateTime at) {
 		return season == seasonTheBandIsWorkedOutFor(at) || season == seasonTheBandIsWorkedOutFor(at.plusYears(1));
 	}
+
+	/**
+	 * WHETHER A LEAGUE OF THIS SEASON IS SHOWN TO THE PUBLIC AT THIS MOMENT: every season up to and including
+	 * the one on sale, so the league of the next year from the day its sale opens and not a day before.
+	 *
+	 * <p><b>PDL</b>: „Liga za narednu godinu se ne prikazuje javnosti pre 15. oktobra tekuće godine.", moved by
+	 * the record's own note („od 10.11.2026: 11.11 → 21.11") to 21 November, and the owner of 23.08.2026 under
+	 * it: „do tog datuma ligu za narednu godinu vidi samo Administrator, a posle njega stoji javno kao i svaka
+	 * druga". Found not done on 09.12.2026 („Pravilo nije sprovedeno") and fixed the same day („Uradi i ovo").
+	 *
+	 * <p><b>Asked of {@link #seasonBeingPaidFor} and of nothing else, which is derived and not the owner's
+	 * word.</b> The owner of 10.11.2026 moved „sve što se otvaralo 11.11." to 21 November in one list - „prodaja
+	 * naredne sezone, ..., izbor tabele naredne sezone" - and this rule carries the same note, so the day the
+	 * next league is shown is the day the next season is sold. Asking that method keeps {@link #WINDOW_OPENS},
+	 * the league's zone and the first sale in their one home: a second reading of 21 November here would be a
+	 * boundary free to drift from the one the price list and the table of the next season keep.
+	 *
+	 * <p><b>Two consequences, both derived and both said rather than found:</b>
+	 * <ul>
+	 * <li><b>Through the whole of 2026 the league of 2027 is public.</b> {@link #seasonBeingPaidFor} is never
+	 * earlier than {@link #FIRST_SEASON}, and 2026 opens on {@link #FIRST_SALE}; there is no season before 2027
+	 * for 2027 to be „the next" of (PDL P2). Production is past 21.11.2026, so this is a property of a pinned
+	 * clock only.
+	 * <li><b>A season two years ahead is not shown either.</b> „Up to and including" rather than „this one
+	 * and the next", so a league the route would never make (2029 in March 2027) and that a row of the
+	 * database could still hold is not public until its own sale opens.
+	 * </ul>
+	 *
+	 * <p><b>A past season stays public</b>, frozen or not: „posle njega stoji javno kao i svaka druga".
+	 *
+	 * @param season the league's own season, never the clock's
+	 * @param at     the moment being asked about, in any zone: it is read in the league's
+	 */
+	public static boolean aLeagueIsPublic(int season, ZonedDateTime at) {
+		return season <= theLatestSeasonOfAPublicLeague(at);
+	}
+
+	/**
+	 * THE LATEST SEASON WHOSE LEAGUES ARE PUBLIC AT THIS MOMENT, which is {@link #aLeagueIsPublic} said as a bound
+	 * for a statement that asks the database rather than Java: the calendar's highlight from a league
+	 * ({@code CalendarApi}) is worked out in SQL over every league at once. The owner, 09.12.2026, chose between the
+	 * outcomes offered, with the assistant's recommendation: the events of a league that is not public yet are
+	 * highlighted for nobody until it is, the administration included. One method answers both, so the list of
+	 * leagues and the calendar cannot disagree about the day.
+	 *
+	 * @param at the moment being asked about, in any zone: it is read in the league's
+	 */
+	public static int theLatestSeasonOfAPublicLeague(ZonedDateTime at) {
+		return seasonBeingPaidFor(at);
+	}
 }
