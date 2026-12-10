@@ -21,7 +21,9 @@
 # lets nothing but 22, 80 and 443 in anyway. It exists so QA can be reviewed
 # over "ssh -N -L 8080:127.0.0.1:8081 btl-prod" when TLS on the reviewer's own
 # machine is broken by antivirus or a proxy, which no server-side change can
-# fix.
+# fix. deploy/dim-qa.sh reads it too, from the host after every deploy: it is
+# the one road to the frontend that needs no basic auth password, so the
+# address it asks is written there and must move with this line.
 #
 # Secrets come from "deploy/.env" in this checkout, which Compose reads because
 # the deploy command is run from this directory. That file is gitignored and is
