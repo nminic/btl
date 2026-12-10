@@ -1395,22 +1395,39 @@ class EventWriteApiTest {
 	}
 
 	/**
-	 * A SCORED EVENT WHOSE RACE COUNTS IN A LEAGUE DOES NOT BECOME AN UNSCORED ONE, since a league counts no
-	 * unscored race ({@link LeagueWriteApi#AN_UNSCORED_RACE_IS_NOT_IN_A_LEAGUE}) and this would be the other
-	 * door into one; my reasoning, not a decision of its own. The event carries no result here, so the refusal
-	 * is the league's and not the one above.
+	 * AN EVENT BECOMING AN UNSCORED RACE TAKES EVERY ONE OF ITS RACES OUT OF EVERY LEAGUE THAT COUNTS THEM, AND
+	 * NOTHING ELSE OUT OF ANYTHING. PDL, 09.12.2026, the owner choosing between the outcomes offered: „Događaj
+	 * koji postaje nebodovana trka: izmena prolazi bez prepreke, a njegove trke same izlaze iz lige”. Until then
+	 * this route refused the change with {@code anUnscoredRaceIsNotInALeague}.
+	 *
+	 * <p><b>The axes, each with a second source the route could read by mistake.</b> Both races of the event
+	 * count, so a deletion of only one of them shows; „Kratka” counts in two leagues, so a deletion out of only
+	 * one shows; „Tudja” of the third event counts in the SAME league as both of ours and in a third league of its
+	 * own, so a deletion by league instead of by race, or by the wrong event, shows. The event acted on is the
+	 * second one written, so the lowest key is not its own.
 	 */
 	@Test
-	void aScoredEventWhoseRaceCountsInALeagueDoesNotBecomeAnUnscoredOne() throws Exception {
+	void anEventBecomingAnUnscoredRaceTakesItsRacesOutOfEveryLeagueAndNothingElse() throws Exception {
 		db.sql("delete from result where race_id in (select id from race where event_id = ?)").param(acted)
 				.update();
-		leagueCounting("liga-2027", 2027, raceCalled("Kratka"));
+		long first = league("liga-a-2027");
+		long second = league("liga-b-2027");
+		long third = league("liga-c-2027");
+		counting(first, raceCalled("Duga"));
+		counting(first, raceCalled("Kratka"));
+		counting(first, raceCalled("Tudja"));
+		counting(second, raceCalled("Kratka"));
+		counting(third, raceCalled("Tudja"));
 
 		MockHttpServletResponse answer = change(acted, theSameEventAs("unscored"));
 
-		assertThat(answer.getStatus()).isEqualTo(409);
-		assertThat(reasonIn(answer)).isEqualTo(EventWriteApi.AN_UNSCORED_RACE_IS_NOT_IN_A_LEAGUE);
-		assertThat(kindOfTheEvent(acted)).isEqualTo("race");
+		assertThat(answer.getStatus())
+				.as("an event whose races count in a league could not become an unscored race")
+				.isEqualTo(200);
+		assertThat(kindOfTheEvent(acted)).isEqualTo("unscored");
+		assertThat(whatTheLeaguesCount())
+				.as("the races of the event stayed in a league, or a race of another event left one")
+				.containsExactly("liga-a-2027 Tudja", "liga-c-2027 Tudja");
 	}
 
 	/**
@@ -1437,26 +1454,174 @@ class EventWriteApiTest {
 	}
 
 	/**
-	 * AND AN UNSCORED RACE DOES NOT REACH A LEAGUE THAT WAY: a scored event whose race counts in a league,
-	 * with no result, goes into a training or a gathering and is refused on the way into an unscored race; on
-	 * the way back into a scored race it is not, since a scored race in a league is the ordinary state.
+	 * AND THE SAME WHEN THE WAY IN IS THROUGH A TRAINING OR A GATHERING: the move into either leaves the races
+	 * where they are (a training holds no race, and the screen deletes them afterwards, PR 724), and the move
+	 * from either into an unscored race takes them out. Asked on the way in from any kind, as the result's
+	 * refusal is ({@code WhatAnEventCarries.entersAKindThatHoldsRaces}).
 	 */
 	@ParameterizedTest
 	@CsvSource({"training", "gathering"})
-	void anUnscoredRaceDoesNotReachALeagueThroughATrainingOrAGathering(String via) throws Exception {
+	void throughATrainingOrAGatheringTheRacesLeaveOnTheWayIntoAnUnscoredRace(String via) throws Exception {
 		db.sql("delete from result where race_id in (select id from race where event_id = ?)").param(acted)
 				.update();
-		leagueCounting("liga-2027", 2027, raceCalled("Kratka"));
+		long counts = league("liga-a-2027");
+		counting(counts, raceCalled("Kratka"));
+		counting(counts, raceCalled("Tudja"));
 
 		assertThat(change(acted, theSameEventAs(via)).getStatus()).isEqualTo(200);
+		assertThat(whatTheLeaguesCount())
+				.as("a move into a " + via + " took a race out of its league")
+				.containsExactly("liga-a-2027 Kratka", "liga-a-2027 Tudja");
+
+		assertThat(change(acted, theSameEventAs("unscored")).getStatus()).isEqualTo(200);
+		assertThat(kindOfTheEvent(acted)).isEqualTo("unscored");
+		assertThat(whatTheLeaguesCount())
+				.as("the event became an unscored race through a " + via + " and its race stayed in the league")
+				.containsExactly("liga-a-2027 Tudja");
+	}
+
+	/**
+	 * EVERY OTHER CHANGE LEAVES THE LEAGUES AS THEY ARE. PDL, 09.12.2026: „Sve ostale izmene trke u ligi (ime,
+	 * vreme, dužina, datum unutar godine), i posle održavanja trke, već prolaze”, and nothing in them takes a race
+	 * out. A new name, a day moved inside the year, a move into a training, and the way back into a scored race,
+	 * which enters a kind holding races as an unscored race does, so it is the one a deletion asked of the wrong
+	 * kind would meet.
+	 */
+	@Test
+	void everyOtherChangeLeavesTheLeaguesAsTheyAre() throws Exception {
+		db.sql("delete from result where race_id in (select id from race where event_id = ?)").param(acted)
+				.update();
+		long counts = league("liga-a-2027");
+		counting(counts, raceCalled("Duga"));
+		counting(counts, raceCalled("Kratka"));
+		List<String> before = whatTheLeaguesCount();
+
+		assertThat(change(acted, aForm().withPlace(aKnownTown()).withName("Nova drugi").withDay(ITS_DAY))
+				.getStatus()).isEqualTo(200);
+		assertThat(whatTheLeaguesCount()).as("a new name took a race out of its league").isEqualTo(before);
+
+		assertThat(change(acted, aForm().withPlace(aKnownTown()).withName("Nova drugi")
+				.withDay(ITS_DAY.plusDays(30))).getStatus()).isEqualTo(200);
+		assertThat(whatTheLeaguesCount()).as("a day moved inside the year took a race out of its league")
+				.isEqualTo(before);
+
+		assertThat(change(acted, aForm().withPlace(aKnownTown()).withName("Nova drugi")
+				.withDay(ITS_DAY.plusDays(30)).withKind("training")).getStatus()).isEqualTo(200);
+		assertThat(change(acted, aForm().withPlace(aKnownTown()).withName("Nova drugi")
+				.withDay(ITS_DAY.plusDays(30)).withKind("race")).getStatus()).isEqualTo(200);
+		assertThat(kindOfTheEvent(acted)).isEqualTo("race");
+		assertThat(whatTheLeaguesCount())
+				.as("the way back into a scored race took a race out of its league")
+				.isEqualTo(before);
+	}
+
+	/**
+	 * A FROZEN SEASON'S TABLE IS NOT WORKED OUT AGAIN. PDL, 03.10.2026: „Trka sme da se izbaci i iz zamrznute
+	 * lige, ali se zamrznuta tabela ne preračunava”, and 09.12.2026 says it of this change in as many words
+	 * („zamrznuta tabela se ne preračunava”). The frozen table is what the freeze wrote into its own tables; the
+	 * rows below stand for one, with a column drawn for THIS event, which is the row a recount would drop first.
+	 * Whether the season has frozen by the clock is not asked by this route, so the snapshot is the whole axis.
+	 */
+	@Test
+	void aFrozenTableStaysAsItWasWhenItsRaceLeavesTheLeague() throws Exception {
+		db.sql("delete from result where race_id in (select id from race where event_id = ?)").param(acted)
+				.update();
+		long counts = league("liga-a-2027");
+		counting(counts, raceCalled("Kratka"));
+		long runner = db.sql("select id from competitor where member_number = '000901'").query(Long.class)
+				.single();
+		long standing = db.sql("insert into season_league_standing (season, league_id, league_name, position,"
+						+ " competitor_id, who, gender, points) values (2027, ?, 'Liga liga-a-2027', 1, ?,"
+						+ " 'Probni Trkac', 'M', 12.34) returning id")
+				.params(counts, runner).query(Long.class).single();
+		long column = db.sql("insert into season_league_column (season, league_id, position, event_id, date, name)"
+						+ " values (2027, ?, 1, ?, date '" + ITS_DAY + "', 'Trka drugi-2027') returning id")
+				.params(counts, acted).query(Long.class).single();
+		db.sql("insert into season_league_cell (season_league_standing_id, season_league_column_id, points)"
+						+ " values (?, ?, 12.34)")
+				.params(standing, column).update();
+		List<String> frozen = theFrozenTable();
+
+		assertThat(change(acted, theSameEventAs("unscored")).getStatus()).isEqualTo(200);
+
+		assertThat(whatTheLeaguesCount()).as("the race stayed in a league whose season has frozen").isEmpty();
+		assertThat(frozen).hasSize(3);
+		assertThat(theFrozenTable()).as("the frozen table was worked out again").isEqualTo(frozen);
+	}
+
+	/**
+	 * A REFUSED CHANGE TAKES NOTHING OUT. A refusal is answered and not thrown, so the transaction around it
+	 * commits whatever was written before it; the deletion has to come after every refusal. Two of them are
+	 * asked after the change of kind: the address another event holds, and the day carried into another year
+	 * while a race counts in a league, which stays refused also when the event becomes an unscored race in the
+	 * same save (PDL, 10.12.2026, derived from (1) of 09.12.2026, „ostaje odbijanje”). One case each, so that a
+	 * deletion moved above only one of the two refusals is met by its own case.
+	 */
+	@ParameterizedTest
+	@CsvSource({"Treci, 2027-09-03, theAddressIsTaken",
+			"Trka drugi-2027, 2028-06-02, theRaceCountsInALeagueOfItsSeason"})
+	void aRefusedChangeIntoAnUnscoredRaceTakesNothingOut(String name, LocalDate day, String reason)
+			throws Exception {
+		db.sql("delete from result where race_id in (select id from race where event_id = ?)").param(acted)
+				.update();
+		long counts = league("liga-a-2027");
+		counting(counts, raceCalled("Duga"));
+		counting(counts, raceCalled("Kratka"));
+		List<String> before = whatTheLeaguesCount();
+
+		MockHttpServletResponse answer = change(acted, aForm().withPlace(aKnownTown()).withName(name).withDay(day)
+				.withKind("unscored"));
+
+		assertThat(answer.getStatus()).isEqualTo(409);
+		assertThat(reasonIn(answer)).isEqualTo(reason);
+		assertThat(whatTheLeaguesCount()).as("a change refused with " + reason + " took the races out")
+				.isEqualTo(before);
+		assertThat(kindOfTheEvent(acted)).isEqualTo("race");
+	}
+
+	/**
+	 * AND AN EVENT CARRYING A RESULT STILL DOES NOT CHANGE ITS KIND, so its races stay where they are. PDL,
+	 * 14.11.2026 (6), „Vrsta događaja koji ima ijedan rezultat ne može da se promeni između Bodovane i
+	 * Nebodovane trke dok rezultati stoje”, which the owner kept on 10.12.2026.
+	 */
+	@Test
+	void anEventCarryingAResultKeepsItsKindAndItsLeagues() throws Exception {
+		long counts = league("liga-a-2027");
+		counting(counts, raceCalled("Duga"));
 
 		MockHttpServletResponse answer = change(acted, theSameEventAs("unscored"));
 
 		assertThat(answer.getStatus()).isEqualTo(409);
-		assertThat(reasonIn(answer)).isEqualTo(EventWriteApi.AN_UNSCORED_RACE_IS_NOT_IN_A_LEAGUE);
-		assertThat(kindOfTheEvent(acted)).isEqualTo(via);
-		assertThat(change(acted, theSameEventAs("race")).getStatus()).isEqualTo(200);
-		assertThat(kindOfTheEvent(acted)).isEqualTo("race");
+		assertThat(reasonIn(answer)).isEqualTo(EventWriteApi.A_KIND_WITH_RESULTS_DOES_NOT_CHANGE);
+		assertThat(whatTheLeaguesCount()).containsExactly("liga-a-2027 Duga");
+	}
+
+	/** A league of 2027, the season of every race of the fixture, counting nothing yet. */
+	private long league(String slug) {
+		return db.sql("insert into league (slug, name, season, rules, prizes) values (?, ?, 2027, '', '')"
+						+ " returning id")
+				.params(slug, "Liga " + slug).query(Long.class).single();
+	}
+
+	/** That league counting that race, with the season written from the league as V19 requires. */
+	private void counting(long league, long race) {
+		db.sql("insert into league_race (league_id, season, race_id) select id, season, ? from league where id = ?")
+				.params(race, league).update();
+	}
+
+	/** Every pair of {@code league_race} as „league race”, in order. */
+	private List<String> whatTheLeaguesCount() {
+		return db.sql("select l.slug || ' ' || r.name from league_race lr join league l on l.id = lr.league_id"
+						+ " join race r on r.id = lr.race_id order by 1")
+				.query(String.class).list();
+	}
+
+	/** Every row of the three frozen tables of a league, as text, in order. */
+	private List<String> theFrozenTable() {
+		return db.sql("select 'standing ' || s::text from season_league_standing s"
+						+ " union all select 'column ' || c::text from season_league_column c"
+						+ " union all select 'cell ' || x::text from season_league_cell x order by 1")
+				.query(String.class).list();
 	}
 
 	/**

@@ -58,7 +58,8 @@ import java.util.Optional;
  * written here. {@code copied_from} is therefore only ever null on a row this class
  * writes, which is what an event nobody copied carries.
  * <li><b>Leagues.</b> Which races count towards which league is {@code league_race} (V19),
- * and this class does not write it: {@link LeagueWriteApi} does.
+ * and this class never puts a race into one: {@link LeagueWriteApi} does. It takes races OUT
+ * in one case only, see {@link #change}: an event becoming an unscored race.
  * <p><b>BOTH HALVES OF THE SENTENCE THAT STOOD HERE WERE FALSE BY 24.09.2026, and it was
  * a comment at the exact place the miss happened.</b> It named {@code league_event}, which
  * V20 dropped, and said nothing writes it, which stopped being true the day
@@ -66,9 +67,11 @@ import java.util.Optional;
  * here and found the one home of that fact in the repository saying the opposite - which
  * is why a sentence asserting an overturned decision is treated here as a fault and not as
  * untidiness.
- * <p>What this class DOES owe the table is not a write but a refusal, and it is in
- * {@link #change}: moving an event moves its races, and a race carried out of its league's
- * year is a row {@code league_race_race_fk} will not have.
+ * <p>What this class owes the table is a refusal and one deletion, both in {@link #change}.
+ * The refusal: moving an event moves its races, and a race carried out of its league's year
+ * is a row {@code league_race_race_fk} will not have. The deletion: an event that becomes an
+ * unscored race takes every one of its races out of every league that counts it (PDL,
+ * 09.12.2026), since a league counts no unscored race.
  * <li><b>A state.</b> Owner, 10.08.2026, in as many words: „Status dogadjaja ne treba da
  * postoji, podrazumevam logicki da je potvrdjen ako se unosi na portal. Nemoj to vise
  * nigde pratiti." There is no column for one and this class invents none. The same
@@ -143,15 +146,6 @@ class EventWriteApi {
 	 * that the server must hold it and not only the screen.
 	 */
 	static final String A_KIND_WITH_RESULTS_DOES_NOT_CHANGE = "aKindWithResultsDoesNotChange";
-
-	/**
-	 * An event whose race counts in a league may not become an unscored one, from whatever kind. The literal
-	 * {@link LeagueWriteApi#AN_UNSCORED_RACE_IS_NOT_IN_A_LEAGUE} holds, declared again as the pair above
-	 * is: one rule, one word, whichever door it came through. My reasoning, not a decision of its own: a
-	 * league refuses an unscored race, and turning the event into one would put that race into the league
-	 * through this door instead.
-	 */
-	static final String AN_UNSCORED_RACE_IS_NOT_IN_A_LEAGUE = "anUnscoredRaceIsNotInALeague";
 
 	private final JdbcClient db;
 
@@ -341,14 +335,9 @@ class EventWriteApi {
 			   which says why the way in is asked and not only the step between the two). A move into a
 			   training or a gathering is answered as it was: PDL, 14.11.2026, „Prelazak u Trening ili Skup se
 			   ovim ne menja". */
-			if (WhatAnEventCarries.entersAKindThatHoldsRaces(before.get().kind(), kindOf(typed))) {
-				if (carriesAResult(id)) {
-					return no(HttpStatus.CONFLICT, A_KIND_WITH_RESULTS_DOES_NOT_CHANGE);
-				}
-
-				if (WhatAnEventCarries.AN_UNSCORED_RACE.equals(kindOf(typed)) && countsInALeague(id)) {
-					return no(HttpStatus.CONFLICT, AN_UNSCORED_RACE_IS_NOT_IN_A_LEAGUE);
-				}
+			if (WhatAnEventCarries.entersAKindThatHoldsRaces(before.get().kind(), kindOf(typed))
+					&& carriesAResult(id)) {
+				return no(HttpStatus.CONFLICT, A_KIND_WITH_RESULTS_DOES_NOT_CHANGE);
 			}
 
 			/* PDL P10b, ASKED BEFORE ANYTHING IS WRITTEN so a refusal never leaves the
@@ -384,6 +373,30 @@ class EventWriteApi {
 
 			if (addressIsTakenBySomebodyElse(db, address, id)) {
 				return no(HttpStatus.CONFLICT, THE_ADDRESS_IS_TAKEN);
+			}
+
+			/* AN EVENT BECOMING AN UNSCORED RACE TAKES ITS RACES OUT OF EVERY LEAGUE THAT COUNTS THEM. PDL,
+			   09.12.2026, the owner choosing between the outcomes offered: „Događaj koji postaje nebodovana trka:
+			   izmena prolazi bez prepreke, a njegove trke same izlaze iz lige; zamrznuta tabela se ne
+			   preračunava”. Out of EVERY league and not only one is derived (mine): a league counts no unscored
+			   race, which is why `LeagueWriteApi` refuses to add one.
+
+			   WRITTEN AFTER EVERY REFUSAL ABOVE AND NEVER BEFORE ONE: this transaction commits a refusal like any
+			   other answer, since a refusal is returned and not thrown, so a deletion written above a refusal
+			   would take the races out of a league for a change that was never made.
+
+			   The same one statement `LeagueWriteApi.stopCountingARace` is, and for the same reasons nothing else:
+			   it asks nothing of a frozen season (PDL, 03.10.2026, „Trka sme da se izbaci i iz zamrznute lige,
+			   ali se zamrznuta tabela ne preračunava”), the frozen table is a snapshot in its own tables that
+			   this never reads or writes, the live table of a season still running is worked out from the list on
+			   every read, a league's highlight of the event goes with the row (PDL, 24.11.2026), and nobody is
+			   told and nothing is recorded (PDL, 10.12.2026, the owner choosing between the outcomes offered:
+			   „Izlazak trke iz lige pri prelasku u nebodovanu nikoga ne obaveštava i ne zapisuje se”). */
+			if (WhatAnEventCarries.entersAKindThatHoldsRaces(before.get().kind(), kindOf(typed))
+					&& WhatAnEventCarries.AN_UNSCORED_RACE.equals(kindOf(typed))) {
+				db.sql("delete from league_race where race_id in (select id from race where event_id = ?)")
+						.param(id)
+						.update();
 			}
 
 			db.sql("update btl_event set slug = ?, name = ?, date = ?, place_id = ?, city = ?,"
@@ -451,13 +464,6 @@ class EventWriteApi {
 	/** Whether a race of this event carries a result at all, whoever's and of whatever kind. */
 	private boolean carriesAResult(long event) {
 		return Boolean.TRUE.equals(db.sql("select exists(select 1 from result r join race ra on ra.id = r.race_id"
-						+ " where ra.event_id = ?)")
-				.param(event).query(Boolean.class).single());
-	}
-
-	/** Whether a race of this event counts in any league. */
-	private boolean countsInALeague(long event) {
-		return Boolean.TRUE.equals(db.sql("select exists(select 1 from league_race lr join race ra on ra.id = lr.race_id"
 						+ " where ra.event_id = ?)")
 				.param(event).query(Boolean.class).single());
 	}

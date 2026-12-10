@@ -89,8 +89,8 @@ public final class WhatAnEventCarries {
 
 	/**
 	 * WHETHER A CHANGE OF KIND ENTERS A KIND THAT HOLDS RACES FROM ANOTHER KIND: the change that must not be
-	 * made while the races of the event carry a result (and, into an unscored race, while one counts in a
-	 * league). Owner, PDL, 14.11.2026, second round of questions about the plan, (6): „Vrsta događaja koji
+	 * made while the races of the event carry a result, and the one that takes the races of the event out of
+	 * every league when it enters an unscored race (PDL, 09.12.2026). Owner, PDL, 14.11.2026, second round of questions about the plan, (6): „Vrsta događaja koji
 	 * ima ijedan rezultat ne može da se promeni između Bodovane i Nebodovane trke dok rezultati stoje", and
 	 * „Prelazak u Trening ili Skup se ovim ne menja: i dalje briše trke uz pitanje sa brojem rezultata".
 	 *
@@ -100,7 +100,7 @@ public final class WhatAnEventCarries {
 	 * for a moment, or for longer where a deletion is refused. Such an event no longer says whether its runs
 	 * were scored. Asked only between a scored and an unscored race, two changes in a row (a scored race
 	 * into a training, the training into an unscored race) carried a result from one to the other, and the
-	 * same two put an unscored race into a league; review of PR 729 measured both. Asked of every way in,
+	 * same two kept an unscored race in a league; review of PR 729 measured both. Asked of every way in,
 	 * no sequence of changes can: a result that stands under an event keeps the kind it was entered under
 	 * until it is deleted, which is the remedy the owner named („greška se ispravlja brisanjem i ponovnim
 	 * unosom"). The cost: an event saved as a training whose races could not all be deleted goes back to a

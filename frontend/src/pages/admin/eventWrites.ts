@@ -271,10 +271,9 @@ export const WHEN_WRITING_AN_EVENT: Record<string, string> = {
      an event that has a result does not change between a scored and an unscored race. The screen stops the
      reader before he presses (`eventKindHeld.ts`); this is the server saying it to one that did not. */
   aKindWithResultsDoesNotChange: 'admin.eventSaveRefused.aKindWithResultsDoesNotChange',
-  /* PDL, 14.11.2026 (derived, „Prelazak događaja iz Bodovane u Nebodovanu trku odbija se i bez rezultata ako se
-     ijedna njegova trka računa u nekoj ligi"): the other half of the same change of kind, refused where no result
-     stands but a race of the event counts in a league. */
-  anUnscoredRaceIsNotInALeague: 'admin.eventSaveRefused.anUnscoredRaceIsNotInALeague',
+  /* `anUnscoredRaceIsNotInALeague` stood here from 14.11.2026 until the owner's choice of 09.12.2026 (PDL,
+     „Događaj koji postaje nebodovana trka: izmena prolazi bez prepreke, a njegove trke same izlaze iz lige”):
+     the server no longer refuses the change, it takes the races out of their leagues. */
 }
 
 /**
