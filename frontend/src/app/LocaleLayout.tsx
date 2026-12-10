@@ -4,6 +4,7 @@ import { DEFAULT_LOCALE, isLocale, loadDictionary, loadedDictionary, type Locale
 import { I18nProvider } from '../i18n/I18nProvider'
 import { BoxesSentProvider } from '../pages/profile/BoxesSentProvider'
 import { Shell } from './Shell'
+import { aReaderWaitsFor } from './staleChunks'
 
 /* Every address carries the language
  * (PDL P18, „Adrese nose **jezički prefiks za sve jezike, uključujući srpski**").
@@ -57,9 +58,12 @@ function OnceItsBookIsHere({ locale, children }: { locale: Locale; children: Rea
   const [, arrived] = useReducer((times: number) => times + 1, 0)
   const here = loadedDictionary(locale) !== undefined
 
+  /* ASKED AS A READER WHO WAITS (`app/staleChunks.ts`, `aReaderWaitsFor`): the list of languages may be
+     looking ahead at this very book, and a piece found missing while only that look ahead waited for it is
+     left to fail, which here left the page empty for good (review of PR 910, low). Said, it is read again. */
   useEffect(() => {
     if (!here) {
-      loadDictionary(locale).then(arrived, () => undefined)
+      aReaderWaitsFor(() => loadDictionary(locale)).then(arrived, () => undefined)
     }
   }, [locale, here])
 

@@ -46,10 +46,25 @@ import { createPath } from 'react-router'
  * only thing waiting for it is that look ahead ({@link lookAhead}) is left to fail, quietly, where it was
  * asked; the press on a language asks for the same book again, and that ask is the reader's
  * ({@link aLanguageIsChosen}): the page is read again at the address of the language chosen, written the
- * way the router writes the entry of a link. THE BOUNDARY, not measured in a browser: a piece of a screen
- * that a form asks for with no navigation under way (the text editor, `components/TextEditor.tsx`) and
- * that is found missing in the moment a look ahead is still out is left to fail as well, and the screen
- * says that a part of it did not load.
+ * way the router writes the entry of a link.
+ *
+ * <p><b>Left to fail only where nobody else waits</b> (review of PR 910, low). A book is asked for once
+ * however many wait for it (`i18n/config.ts`, `loadDictionary`), so a look ahead and a reader can be
+ * waiting for the very same piece: the reader whose step through the history (or a typed address) lands
+ * on the language the list is looking ahead at waits for its book before anything is drawn
+ * (`app/LocaleLayout.tsx`), and left to fail there, his page stayed empty for good. A reader who waits for
+ * a piece says so ({@link aReaderWaitsFor}), and while one does, a missing piece reads the page again as
+ * it would with no look ahead out. THE BOUNDARY, not measured in a browser: a piece of a screen that a
+ * form asks for with no navigation under way (the text editor, `components/TextEditor.tsx`) does not say
+ * so, and found missing in the moment a look ahead is still out it is left to fail as well, and the
+ * screen says that a part of it did not load.
+ *
+ * <p><b>The later of two asks decides the address</b> (review of PR 910, low; „the reload reads the last
+ * press”, above). A press on a language and a press on a link can both be waiting when a piece is found
+ * missing, and the router stays under way until the reload lands, so whether it is under way does not
+ * say which came last. The press on a language says which navigation it found under way
+ * ({@link aLanguageIsChosen}): while that same navigation is still the one under way, the language is the
+ * later ask, and a navigation started since is.
  *
  * <p><b>Once, and never in a circle, and remembered by the browser rather than by a store of ours.</b> A
  * page that the browser itself says was loaded by a reload (`PerformanceNavigationTiming.type`) is not read
@@ -113,9 +128,11 @@ function aKey(): string {
   return Math.random().toString(36).substring(2, 10)
 }
 
-/** How many looks ahead of the language control are out, and the language chosen, if one is on its way. */
+/** How many looks ahead of the language control are out, how many readers wait for a piece, and the language
+ *  chosen, if one is on its way. */
 let lookingAhead = 0
-let chosen: { to: string; stillThere: () => boolean } | undefined
+let readersWaiting = 0
+let chosen: { to: string; stillThere: () => boolean; overtook: string | undefined } | undefined
 
 /**
  * Asks for a piece AHEAD OF TIME, for nobody who is waiting for it: a missing piece that only this is
@@ -132,14 +149,30 @@ export function lookAhead(ask: () => Promise<unknown>): void {
 }
 
 /**
+ * Asks for a piece that a READER is waiting for, with nothing drawn until it comes (`app/LocaleLayout.tsx`):
+ * while it is out, a piece found missing is read again even with a look ahead out (review of PR 910, above).
+ * Counted until the ask settles, and the answer and the failure are the caller's.
+ */
+export function aReaderWaitsFor<T>(ask: () => Promise<T>): Promise<T> {
+  readersWaiting += 1
+
+  return ask().finally(() => {
+    readersWaiting -= 1
+  })
+}
+
+/**
  * The reader has chosen a language whose book is on its way, and the page goes to `to` when it arrives;
  * `stillThere` says whether the reader is still where he pressed. A piece found missing meanwhile reads the
- * page again at `to` (owner, 10.12.2026, above).
+ * page again at `to` (owner, 10.12.2026, above), unless he has pressed a link since.
  *
+ * @param overtook the key of the location the router's navigation was going to when the language was
+ *                 pressed, and nothing when none was under way: the press is later than that navigation
+ *                 and earlier than any other
  * @returns what to call once the book has arrived or failed
  */
-export function aLanguageIsChosen(to: string, stillThere: () => boolean): () => void {
-  chosen = { to, stillThere }
+export function aLanguageIsChosen(to: string, stillThere: () => boolean, overtook: string | undefined): () => void {
+  chosen = { to, stillThere, overtook }
 
   return () => {
     chosen = undefined
@@ -157,10 +190,14 @@ function whereTheRouterGoes(underway: Underway): { where: Destination; push: boo
     : undefined
 }
 
-/** The address of the language chosen, while the reader is still where he chose it. */
-function theLanguageChosen(): Destination | undefined {
+/** The address of the language chosen, while the reader is still where he chose it, and whether it was
+ *  chosen after the navigation now under way, if one is. */
+function theLanguageChosen(going: Underway): { where: Destination; later: boolean } | undefined {
   return chosen !== undefined && chosen.stillThere()
-    ? { pathname: chosen.to, search: '', hash: '', state: null, key: aKey() }
+    ? {
+        where: { pathname: chosen.to, search: '', hash: '', state: null, key: aKey() },
+        later: going.state === 'idle' || going.location?.key === chosen.overtook,
+      }
     : undefined
 }
 
@@ -174,22 +211,24 @@ export function reloadOnceWhenAPieceIsGone(page: APage, underway: () => Underway
 
   page.addEventListener('vite:preloadError', (event) => {
     const going = underway()
-    const language = theLanguageChosen()
+    const language = theLanguageChosen(going)
+    const onlyAhead = lookingAhead > 0 && readersWaiting === 0
 
-    if (notToBeReadAgain(page) || (lookingAhead > 0 && going.state === 'idle' && language === undefined)) {
+    if (notToBeReadAgain(page) || (onlyAhead && going.state === 'idle' && language === undefined)) {
       return
     }
 
     event.preventDefault()
 
     try {
-      /* The router's navigation first: a press made after the language was chosen is the later ask. */
+      /* The later of the two asks (above): the language where it was pressed after the navigation under way,
+         the navigation where it started after the press. */
       const asked =
-        going.state !== 'idle'
-          ? whereTheRouterGoes(going)
-          : language === undefined
-            ? undefined
-            : { where: language, push: true }
+        language?.later === true
+          ? { where: language.where, push: true }
+          : going.state !== 'idle'
+            ? whereTheRouterGoes(going)
+            : undefined
 
       if (asked !== undefined) {
         if (asked.push && !written) {

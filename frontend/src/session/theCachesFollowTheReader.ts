@@ -84,6 +84,12 @@ export const ANSWERED_TO_THE_READER = [
  *
  * <p>`null` is nobody, and it is a reader like any other: somebody who signs out is
  * somebody the next screen is answered differently for.
+ *
+ * <p><b>THE BOUNDARY: the reader is a person and not his rights</b> (security review of PR 906,
+ * observation; recorded, not closed). A right taken away from a moderator while he is signed in
+ * changes neither word here, so the cached `leagues` he was answered with the league of the next
+ * season is not dropped, though `LeagueApi` answers every new request by the right held at that
+ * moment. `verification`, answered by rights too, behaves the same way.
  */
 export function readerOf(memberNumber: string | null, account: number | null): string | null {
   if (memberNumber !== null) {

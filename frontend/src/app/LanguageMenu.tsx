@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { useLocation, useNavigate, useNavigation } from 'react-router'
 import { outsideOf } from '../components/outsideOf'
 import { LOCALES, loadDictionary, loadedDictionary, type Locale } from '../i18n/config'
 import { useI18n } from '../i18n/useI18n'
@@ -41,6 +41,7 @@ export function LanguageMenu({ restOfPath, onRefused }: { restOfPath: string; on
   const { locale, t } = useI18n()
   const navigate = useNavigate()
   const where = useLocation()
+  const navigation = useNavigation()
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   /* Where the reader is now, for a book that arrives after he may have moved on. */
@@ -113,7 +114,10 @@ export function LanguageMenu({ restOfPath, onRefused }: { restOfPath: string; on
     }
 
     const pressedAt = where.key
-    const answered = aLanguageIsChosen(to, () => still.current === pressedAt)
+    /* The navigation this press overtakes, if one is under way: a link pressed after it is the later ask
+       and decides where a stale tab is read again (review of PR 910, low; `app/staleChunks.ts`). */
+    const overtook = navigation.state === 'idle' ? undefined : navigation.location?.key
+    const answered = aLanguageIsChosen(to, () => still.current === pressedAt, overtook)
 
     loadDictionary(next).then(
       () => {
