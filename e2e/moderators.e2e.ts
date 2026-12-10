@@ -36,7 +36,7 @@ import { Person } from './support/portal.ts'
 import { aModeratorWith, mailWords } from './support/profile.ts'
 import { theRowWith } from './support/reading.ts'
 import { theAccountMenu } from './support/signingIn.ts'
-import { E2E, notMeasured, readState, stackIsUp, theDay, thisRun, type State } from './support/stack.ts'
+import { notMeasured, readState, sessionsFolder, stackIsUp, theDay, type State } from './support/stack.ts'
 import { press, shown, withVisits } from './support/visits.ts'
 import { counted, words } from './support/words.ts'
 
@@ -264,7 +264,7 @@ test('A2: the superadmin names a moderator, his letter sets his password, he wor
     await untilItStopsTalking(his)
 
     /* HIS OWN SESSION, as the browser holds it, so that what is asked of the server below is asked as HIM. */
-    const folder = join(E2E, '.state', `${thisRun()}-${day}`)
+    const folder = sessionsFolder(day)
 
     mkdirSync(folder, { recursive: true })
 

@@ -14,7 +14,7 @@
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { E2E, imagesFile, notMeasured, thisRun } from './stack.ts'
+import { E2E, imageIdFile, imagesFile, notMeasured, stateFolder, thisRun } from './stack.ts'
 
 export type Images = { backend: string; frontend: string }
 
@@ -46,10 +46,10 @@ export function theImages(): Images {
     return read
   }
 
-  mkdirSync(join(E2E, '.state'), { recursive: true })
+  mkdirSync(stateFolder(), { recursive: true })
 
   const built = (service: 'backend' | 'frontend') => {
-    const iid = join(E2E, '.state', `${thisRun()}-${service}.iid`)
+    const iid = imageIdFile(service)
     const ran = spawnSync(
       'docker',
       ['build', '--tag', `btl-e2e-${service}:${thisRun()}`, '--iidfile', iid, join(E2E, '..', service)],

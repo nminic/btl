@@ -30,7 +30,7 @@ import { spawnSync } from 'node:child_process'
 import { aFreshAddress, linksIn, theLetterTo } from './mailbox.ts'
 import { Person } from './portal.ts'
 import { aConfirmedMember, signIn, SUPERADMIN, thePasswordOfThisProcess, type Registering } from './seed.ts'
-import { E2E, composeWith, notMeasured, thisRun, type State } from './stack.ts'
+import { E2E, composeWith, journeyFile, journeySessions, notMeasured, thisRun, type State } from './stack.ts'
 import type { Images } from './images.ts'
 import type { Member } from './league.ts'
 
@@ -44,8 +44,10 @@ import type { Member } from './league.ts'
  *   <li><b>20.11.2027 and 21.11.2027</b>, the eve and the first day of the yearly window: PDL „Ciklus od 21. novembra
  *       (10.11.2026)”, „Sve što se otvaralo 11.11. pomera se na 21.11.: prodaja naredne sezone, [...] i „stara sezona
  *       se ne dira”." (C4).</li>
- *   <li><b>1.1.2028 at 09:00 and at 15:00</b>, either side of the end of the reports of 2027 at 10:00 (PDL P9,
- *       19.10.2026, „Član prijavljuje samo rezultate aktuelne sezone"), and before the freeze (R8, P7, T6).</li>
+ *   <li><b>1.1.2028 at 09:00, 10:30 and 15:00</b>, either side of the end of the reports of 2027 at 10:00 (PDL P9,
+ *       19.10.2026, „Član prijavljuje samo rezultate aktuelne sezone"), the half hour after it so that an end moved later
+ *       than 10:00 is seen (PENDING, PR 903: with the end at 14:00 every case of 09:00 and 15:00 passed), and before the
+ *       freeze (R8, P7, T6).</li>
  *   <li><b>1.1.2028 at 16:30</b>, after the freeze of 2027 and the beginning of 2028, the first season that drops
  *       anybody (PDL 05.11.2026, „Ispadanje iz timova i parova prvi put radi 1.1.2028.").</li>
  * </ul>
@@ -55,6 +57,7 @@ export const STAGES = [
   '2027-11-20T12:00:00+01:00',
   '2027-11-21T12:00:00+01:00',
   '2028-01-01T09:00:00+01:00',
+  '2028-01-01T10:30:00+01:00',
   '2028-01-01T15:00:00+01:00',
   '2028-01-01T16:30:00+01:00',
 ] as const
@@ -67,11 +70,9 @@ export const theFileOf = (stage: string) => join('journey', `${stage.slice(0, 10
 /** The project of the journey of this run. */
 export const theJourneysProject = () => `btl-e2e-${thisRun()}-journey`
 
-/** Where the journey writes what its teardown needs: the stage it stands at. */
-const theJourneysFile = () => join(E2E, '.state', `${thisRun()}-journey.json`)
-
-/** The folder of the sessions of the journey's people, of this run. */
-const theJourneysSessions = () => join(E2E, '.state', `${thisRun()}-journey`)
+/** Where the journey writes what its teardown needs, and the sessions of its people (`stack.ts`, the one home of `.state`). */
+const theJourneysFile = journeyFile
+const theJourneysSessions = journeySessions
 
 const AN_ANSWER = 10_000
 

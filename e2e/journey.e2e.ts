@@ -3,7 +3,7 @@
  * DATABASE (predlog e2e, phase 3: „ponašanje na granici godine sa obe strane odjednom").
  *
  * <p>The stack is the journey's own (`support/journey.ts`): brought up on 15.03.2027 and restarted at the eve and the
- * first day of the yearly window and at 09:00, 15:00 and 16:30 on 1 January 2028. The cases run in that order, each at
+ * first day of the yearly window and at 09:00, 10:30, 15:00 and 16:30 on 1 January 2028. The cases run in that order, each at
  * the stage it names, and a stage is never left for an earlier one.
  *
  * <p><b>The decisions, by their text in PDL</b> (searched for, never by line):
@@ -29,6 +29,11 @@
  * above overturn: after 16:00 the league ENTERS a run of the frozen season, with the sentence about the frozen season,
  * and the frozen table does not move (coordinator, 08.12.2026, choosing among the options offered). What refuses is the
  * member's own report after 10:00, and the league's entry for somebody who does not hold the season while it is current.
+ *
+ * <p><b>The browser's clock is not the stage's.</b> A visit's clock is the day of the stage at 13:00 in Belgrade
+ * (`aVisitorWith`), so at the stage of 16:30 the screen's own clock stands before 16:00: the cases pass because every
+ * screen they read asks the server, whose clock is the stage's, and a screen that decided anything by the browser's clock
+ * would not be measured here (PENDING, PR 903, note).
  */
 import { expect, test, type Browser } from '@playwright/test'
 import { holding, hisInbox } from './support/inbox.ts'
@@ -41,7 +46,7 @@ import { theCellUnder, theRowWith } from './support/reading.ts'
 import { notMeasured, readState, theDay } from './support/stack.ts'
 import { press, quiet, shown, theResultsOfTheEvent, theWayToEnter, withVisits } from './support/visits.ts'
 import { thePriceList, theRowInForceOn } from './support/fee.ts'
-import { noticeLineWith, words } from './support/words.ts'
+import { noticeLineWith, noticeWords, words } from './support/words.ts'
 
 const day = theDay()
 
@@ -210,7 +215,14 @@ async function theFrozenTablesOf(season: number): Promise<{ status: number; tabl
 }
 
 async function theFrozenSeasons(): Promise<number[]> {
-  const read: unknown = (await new Person(journey.state.backend).send('GET', '/api/frozen-seasons')).json()
+  const answer = await new Person(journey.state.backend).send('GET', '/api/frozen-seasons')
+
+  /* A ROUTE THAT FAILS IS NOT „NOTHING IS FROZEN" (PENDING, PR 903, note): its empty list would pass the case at 15:00. */
+  if (answer.status < 200 || answer.status > 299) {
+    throw notMeasured(`/api/frozen-seasons answered ${answer.status}: ${answer.text.slice(0, 300)}`)
+  }
+
+  const read: unknown = answer.json()
 
   return (Array.isArray(read) ? read : []).map((one: unknown) => (typeof one === 'object' && one !== null && 'season' in one ? Number(one.season) : -1))
 }
@@ -283,6 +295,9 @@ test('the journey begins on 15.03.2027: members of 2027, three pairs, each for 2
   newYearsEve = await anEvent(journey.state, `E2e Silvestar ${aMark()}`, '2027-12-31', [
     { name: `Silvestar pet ${aMark()}`, date: '2027-12-31', kind: 'length', distanceKm: 5, ascentM: 0, descentM: 0 },
     { name: `Silvestar deset ${aMark()}`, date: '2027-12-31', kind: 'length', distanceKm: 10, ascentM: 0, descentM: 0 },
+    /* THE RACE OF THE RUN THAT WAITS PAST THE FREEZE: A reports it at 09:00, it still waits at 15:00, and the moderator
+       approves it at 16:30 (PENDING, PR 903, medium 1). */
+    { name: `Silvestar tri ${aMark()}`, date: '2027-12-31', kind: 'length', distanceKm: 3, ascentM: 0, descentM: 0 },
   ])
 
   /* A AND C RUN IN MARCH, REPORTED AND APPROVED: the standing of 2027 holds two members with two different sums, and C is
@@ -517,6 +532,33 @@ test('R8 at 09:00 on 1.1.2028: a member still reports a run of 2027', async () =
   const reported = await a.person.send('POST', '/api/results', { raceId: race, distanceKm: 5, ascentM: 0, descentM: 0, seconds: 1200, link: 'https://btl-e2e.test/rezultati', comment: '' })
 
   expect(reported.status, `A could not report a run of New Year's Eve at 09:00: ${reported.text.slice(0, 300)}`).toBe(201)
+
+  /* AND A SECOND ONE, which nobody approves before the freeze (the third race of the eve). */
+  const waiting = await a.person.send('POST', '/api/results', { raceId: newYearsEve.races[2]?.id ?? -1, distanceKm: 3, ascentM: 0, descentM: 0, seconds: 700, link: 'https://btl-e2e.test/rezultati', comment: '' })
+
+  expect(waiting.status, `A could not report a second run of New Year's Eve at 09:00: ${waiting.text.slice(0, 300)}`).toBe(201)
+})
+
+/*
+ * THE END OF THE REPORTS IS 10:00 AND NOT LATER (PENDING, PR 903, note: `SeasonClock.reportingEnds` moved to 14:00 passed
+ * every case of 09:00 and 15:00, 15 of 15). Half an hour after it, the member's report of a run of 2027 is refused.
+ */
+test('R8 at 10:30 on 1.1.2028: the reports of 2027 are already shut', async () => {
+  await journey.moveTo('2028-01-01T10:30:00+01:00')
+
+  const a = await journey.signedIn(who('A'))
+  const second = newYearsEve.races[1]
+
+  if (second === undefined) {
+    throw notMeasured('the event of New Year\'s Eve was made without its second race')
+  }
+
+  expect(await theSeasonsHeMayReport(a), 'the server still opens 2027 for a report at 10:30 on 1 January').toEqual([2028])
+
+  const late = await a.person.send('POST', '/api/results', { raceId: second.id, distanceKm: 10, ascentM: 0, descentM: 0, seconds: 2500, link: 'https://btl-e2e.test/rezultati', comment: '' })
+
+  expect(late.status, 'A reported a run of 2027 at 10:30 on 1 January').toBe(400)
+  expect(late.text, 'the report at 10:30 was refused for another reason than the season being shut').toContain('theRaceIsOutsideTheSeason')
 })
 
 test('at 15:00 on 1.1.2028, before the freeze: nothing is frozen, the reports of 2027 are shut, the league enters a run of 2027 only for a member of it, and the pairs stand', async ({ browser }) => {
@@ -560,6 +602,9 @@ test('at 15:00 on 1.1.2028, before the freeze: nothing is frozen, the reports of
   )
   hisSumAfter = await hisStandingSum(a, '2027')
   hisSumOfCBefore = await hisStandingSum(await journey.signedIn(who('C')), '2027')
+  /* THE OTHER RUN A REPORTED AT 09:00 STILL WAITS, and is no part of his standing, until 16:30. */
+  await theWaitingRunOf(journey.state, a, newYearsEve.races[2]?.id ?? -1)
+  expect(await hisRunsOn(a, newYearsEve.races[2]?.id ?? -1), 'the run that waits stands on A\'s profile before it is approved').toEqual([])
   expect(hisSumOfCBefore, 'C and A add up to the same, so a table that gave everybody the points of the first row could not be told apart').not.toBe(hisSumAfter)
   expect(hisSumAfter, 'the run approved at 15:00 does not stand in the standing of 2027').toBeGreaterThan(hisSumBefore)
 
@@ -673,6 +718,46 @@ test('R8 at 16:30 on 1.1.2028: the league enters a run of the frozen 2027 for a 
     expect(await theCellUnder(table, theRowWith(table, who('A').name), words('rankings.columns.points')), 'the visitor reads A\'s live points in the table of a frozen season').toBe(written(hisSumAfter))
     await expect(theRowWith(table, who('E').name), 'the table of the frozen 2027 names E').toHaveCount(0)
   })
+})
+
+/** How many letters to an address carry the subject the server gives a run approved in a frozen season. */
+async function theFrozenApprovalsTo(address: string): Promise<number> {
+  const subject = noticeWords('results', 'resultApprovedInAFrozenSeason.subject')
+  const read: unknown = await (await fetch(`${journey.state.mailbox}/api/v1/search?query=${encodeURIComponent(`to:"${address}"`)}`, { signal: AbortSignal.timeout(10_000) })).json()
+  const letters = typeof read === 'object' && read !== null && 'messages' in read && Array.isArray(read.messages) ? read.messages : null
+
+  if (letters === null) {
+    throw notMeasured(`the mail catcher did not answer a search for ${address}`)
+  }
+
+  return letters.filter((one: unknown) => typeof one === 'object' && one !== null && 'Subject' in one && one.Subject === subject).length
+}
+
+/*
+ * THE SECOND HALF OF THE TWO DECISIONS THE JOURNEY CITES (PENDING, PR 903, medium 1): „Rezultat u ZAMRZNUTOJ sezoni dobija
+ * posebnu rečenicu, i kad ga liga unese i kad ga moderator odobri posle zamrzavanja" (P9, 18.10.2026), of which the case above
+ * measures the league's entry, and the frozen table, a constant (the owner, 15.11.2026), which does not take in what is
+ * approved after 16:00 („ono što je prošlo verifikaciju u prozoru 10:00-16:00 ulazi, a što nije, ne ulazi", 26.09.2026).
+ */
+test('R8 and P7 at 16:30 on 1.1.2028: the run A reported at 09:00, which waited past the freeze, is approved, he is sent the letter of a frozen season, and the frozen table does not move', async () => {
+  const third = newYearsEve.races[2]
+
+  if (third === undefined) {
+    throw notMeasured('the event of New Year\'s Eve was made without its third race')
+  }
+
+  const a = await journey.signedIn(who('A'))
+  const before = await theWholeFrozen2027()
+  const letters = await theFrozenApprovalsTo(who('A').email)
+
+  made(
+    'approving at 16:30 the run A reported at 09:00',
+    await theModerator(journey.state).send('POST', `/api/verification/${String(await theWaitingRunOf(journey.state, a, third.id))}/decision`, { approved: true, reason: '' }),
+  )
+
+  expect(await hisRunsOn(a, third.id), 'the run approved after the freeze is not on A\'s profile').toHaveLength(1)
+  await expect.poll(() => theFrozenApprovalsTo(who('A').email), { message: 'A was not sent the letter of a run approved in a frozen season', timeout: 20_000 }).toBe(letters + 1)
+  expect(await theWholeFrozen2027(), 'the frozen tables of 2027 moved when a run of 2027 was approved after the freeze').toEqual(before)
 })
 
 test('T6 at 16:30 on 1.1.2028: the pair whose one half did not renew is broken and the other half is told, the pair of two who renewed stands, nobody else is told, and paying late brings no pair back', async () => {

@@ -4,16 +4,21 @@
  *
  * <p><b>Not a list of screens.</b> The addresses are the router's own (`readTheRouter`, `routes.ts` run as it is) that a
  * visitor opens (`THE_VISITOR_OPENS`, whose floor in both directions is `addresses.test.ts`), so a public screen added to
- * the router is read here on the day it is added. Each `:value` of an address is filled with a record of the CASE, never
- * of the seed, and a `:value` this file does not know stops the case with its name (`NOT MEASURED`): a new kind of
- * public address asks somebody which record of a case it should be opened for, instead of being skipped.
+ * the router is read here on the day it is added. Each `:value` of an address is filled from the `Filling` the case hands
+ * over: the member's number, the event and its date are the CASE's records, and `liga/:slug` and `tim/:slug` are the
+ * SEED's league and team (`state.facts`), which no case of N12, D8 or E5 deletes (PENDING, PR 904: this sentence said
+ * „never of the seed"). A `:value` this file does not know stops the case with its name (`NOT MEASURED`): a new kind of
+ * public address asks somebody which record it should be opened for, instead of being skipped.
  *
  * <p><b>What a screen „says" is two things</b>, because a name can stand on a page in either: the text the page draws
  * (its body, links' addresses included, since a link to a profile carries the member's number and nothing in the text
  * may), and the body of every answer of `/api` the page asked for while it was opened. A name the server still serves
- * and the screen happens not to draw is still served to whoever asks.
+ * and the screen happens not to draw is still served to whoever asks. <b>The drawn part is also kept apart</b>
+ * (`Read.drawn`), because the menu of the account asks for the whole `/api/competitors` on every screen of a reader who
+ * is signed in, so every name of the league „stands" on every screen through that body: what a screen must DRAW is asked
+ * of `drawn` alone (PENDING, PR 904, medium 2).
  *
- * <p><b>One boundary, named:</b> `tim/:slug` is read only where the case has a team, which is only on a day the window
+ * <p><b>One boundary, named:</b> `tim/:slug` is read only where the seed made a team, which is only on a day the window
  * of the transfers is open (`THE_WINDOW_IS_OPEN_ON`); elsewhere it is left out and the case says so in `unread`.
  */
 import type { Browser, Response } from '@playwright/test'
@@ -24,8 +29,8 @@ import { notMeasured, type State } from './stack.ts'
 /** The records of a case each `:value` of a public address is opened with. */
 export type Filling = { memberNumber: string; event: string; date: string; league: string; team?: string }
 
-/** One public screen, read: its address as the router writes it, the address opened, and everything it said. */
-export type Read = { path: string; address: string; landed: string; said: string }
+/** One public screen, read: its address as the router writes it, the address opened, everything it said, and the part of it the page drew. */
+export type Read = { path: string; address: string; landed: string; said: string; drawn: string }
 
 /** What one reader read on every public screen, and the screens that could not be opened for this case, with why. */
 export type Everywhere = { read: Read[]; unread: string[] }
@@ -124,7 +129,7 @@ export async function whatEveryPublicScreenSays(browser: Browser, state: State, 
         return `${document.body.innerText}\n${links.join('\n')}`
       })
 
-      read.push({ ...one, landed: new URL(visit.page.url()).pathname, said: `${drawn}\n${(await answers.taken()).join('\n')}` })
+      read.push({ ...one, landed: new URL(visit.page.url()).pathname, said: `${drawn}\n${(await answers.taken()).join('\n')}`, drawn })
     }
   } finally {
     await visit.context.close()
@@ -138,3 +143,6 @@ export const holdsTheNumber = (said: string, memberNumber: string) => new RegExp
 
 /** The addresses, of those read, on which a text stands. */
 export const whereItStands = (everywhere: Everywhere, holds: (said: string) => boolean) => everywhere.read.filter((one) => holds(one.said)).map((one) => one.address)
+
+/** The addresses, of those read, whose page DRAWS a text, the bodies of the answers left aside. */
+export const whereItIsDrawn = (everywhere: Everywhere, holds: (drawn: string) => boolean) => everywhere.read.filter((one) => holds(one.drawn)).map((one) => one.address)

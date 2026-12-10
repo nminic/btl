@@ -7,6 +7,7 @@
  * `NOT MEASURED`, never a pass and never a fault the suite caught.
  */
 import { expect, test } from '@playwright/test'
+import { whatItSaid } from './support/answers.ts'
 import { aFreshAddress, linksIn, theLetterTo } from './support/mailbox.ts'
 import { Person } from './support/portal.ts'
 import { register, signIn } from './support/seed.ts'
@@ -123,9 +124,17 @@ test('a letter arrives, it names the portal, and the link in it opens and confir
      a link to the request's host would mail the token to whoever wrote that host (WhatTheMessageSays). */
   expect(written.origin, 'the letter does not carry the address the backend was given').toBe(THE_PORTAL_IN_A_LETTER)
 
-  /* ONLY THEN is it pointed at the stack, which is the one thing about it that is the suite's. */
+  /* ONLY THEN is it pointed at the stack, which is the one thing about it that is the suite's. THE CASE WAITS FOR THE
+     SERVER'S ANSWER to the token, the wait asked for before the link is opened so the answer cannot come first, and only
+     then reads the screen (PENDING, „Nestabilan e2e tok: potvrda adrese vezom iz mejla”: twice in one day the sentence was
+     not there within the five seconds of an assertion, while the route had not yet answered). */
+  const answered = page.waitForResponse((one) => new URL(one.url()).pathname === '/api/email-confirmation' && one.request().method() === 'POST', { timeout: 60_000 })
+
   await page.goto(`${state.portal}${written.pathname}${written.search}${written.hash}`)
 
+  const confirmation = await answered
+
+  expect(confirmation.status(), `what the route of the confirmation answered: ${await whatItSaid(confirmation)}`).toBeLessThan(300)
   await expect(page.getByRole('heading', { level: 1, name: 'Potvrda adrese' })).toBeVisible()
   /* The screen says what the server answered: the route-announcer beside it is a status of its own, so
      the sentence is asked for by its words and the one that would say the link failed must be absent. */

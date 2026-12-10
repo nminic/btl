@@ -4,11 +4,10 @@
  * still leaves the teardown a name to bring down.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { theImages } from './images.ts'
 import { seed } from './seed.ts'
 import { bringDown } from './globalTeardown.ts'
-import { E2E, compose, notMeasured, published, stateFile, theDay, thisRun, type State } from './stack.ts'
+import { compose, notMeasured, published, stateFile, stateFolder, theDay, thisRun, type State } from './stack.ts'
 
 /** How long the stack is given to report every service healthy: the backend's start_period is 90 s. */
 const THE_STACK_COMES_UP = 300
@@ -19,7 +18,7 @@ export default async function globalSetup() {
   const project = `btl-e2e-${run}-${day}`
   const images = theImages()
 
-  mkdirSync(join(E2E, '.state'), { recursive: true })
+  mkdirSync(stateFolder(), { recursive: true })
 
   const up = compose(project, day, 'up', '--detach', '--wait', '--wait-timeout', String(THE_STACK_COMES_UP))
   const state: State = {

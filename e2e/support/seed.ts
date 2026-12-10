@@ -24,7 +24,7 @@ import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import { aFreshAddress, linksIn, theLetterTo } from './mailbox.ts'
 import { Person } from './portal.ts'
-import { E2E, notMeasured, thisRun } from './stack.ts'
+import { notMeasured, sessionsFolder } from './stack.ts'
 
 /** The superadmin is named by an address in the backend's settings (compose.e2e.yml), never made. */
 export const SUPERADMIN = 'superadmin@btl-e2e.test'
@@ -322,7 +322,7 @@ async function theCalendarLeagueAndTeam(admin: Person, where: Where, made: Made)
 }
 
 export async function seed(where: Where): Promise<Made> {
-  const folder = join(E2E, '.state', `${thisRun()}-${where.day}`)
+  const folder = sessionsFolder(where.day)
   mkdirSync(folder, { recursive: true })
 
   const made: Made = { roles: {}, refused: {}, facts: {}, people: {}, password: PASSWORD }
