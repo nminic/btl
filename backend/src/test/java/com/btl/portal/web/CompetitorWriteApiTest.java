@@ -1162,7 +1162,9 @@ class CompetitorWriteApiTest {
 		long theDeletersAccount = db.sql("select id from account where email = ?").param(THE_DELETER)
 				.query(Long.class).single();
 
-		assertThat(List.of(competitorId(THE_TARGET), theDeletersAccount))
+		long hisRow = competitorId(THE_TARGET);
+
+		assertThat(List.of(hisRow, theDeletersAccount))
 				.as("the keys must differ for the log to be measured").doesNotContain(hisAccount);
 
 		Instant before = Instant.now();
@@ -1183,7 +1185,7 @@ class CompetitorWriteApiTest {
 				.isBetween(before, after);
 		assertThat(line).as("the log names him")
 				.doesNotContain(HIS_GIVEN_NAME, HIS_SURNAME, HIS_ACCOUNT_SURNAME, HIS_EMAIL, THE_TARGET, "primer.rs")
-				.doesNotContain(" " + competitorId(THE_TARGET) + " ");
+				.doesNotContain(" " + hisRow + " ");
 	}
 
 	/**
