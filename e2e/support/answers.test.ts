@@ -16,6 +16,12 @@
  *       `expect` (and of `expect.soft`, `expect.poll`), of `shown` and of `quiet`, and the first one of `notMeasured`
  *       and of `new Error`, which are the calls of the suite that take a message (`support/visits.ts`, `stack.ts`).</li>
  * </ul>
+ *
+ * <p><b>What it does not see, named (PENDING, PR 909, low 2; no instance lives in the suite):</b> a body read that is handed bare
+ * to a helper of the suite's own (`await say(await a.text())`, not words and not one of the calls above), and a bare read in the
+ * message of an `expect` that is called by another name (`const check = expect; check(a.status(), await a.text())`). Words built
+ * from a read are found wherever they stand, so only these two bare forms are outside; nothing else holds them, and a new instance
+ * is a reason to add the helper to the table above, not to widen the question.
  * Runs in the e2e job, before the suite (`npm run guards`), and needs no stack.
  */
 import { strict as assert } from 'node:assert'
@@ -31,10 +37,13 @@ const THE_MESSAGE_OF: Record<string, number> = { expect: 1, shown: 1, quiet: 1, 
 const readsABody = (node: ts.Node): node is ts.CallExpression =>
   ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && READS_A_BODY.includes(node.expression.name.text)
 
-/** Whether a node stands inside words: a template, or a `+`, before the expression it is part of ends. */
+/** Whether a node stands inside words: a template, or a `+` or a `+=`, before the expression it is part of ends. */
 function standsInWords(node: ts.Node): boolean {
   for (let up = node.parent; up !== undefined && !ts.isStatement(up) && !ts.isFunctionLike(up); up = up.parent) {
-    if (ts.isTemplateExpression(up) || (ts.isBinaryExpression(up) && up.operatorToken.kind === ts.SyntaxKind.PlusToken)) {
+    if (
+      ts.isTemplateExpression(up) ||
+      (ts.isBinaryExpression(up) && (up.operatorToken.kind === ts.SyntaxKind.PlusToken || up.operatorToken.kind === ts.SyntaxKind.PlusEqualsToken))
+    ) {
       return true
     }
   }
@@ -118,6 +127,14 @@ test('and the question measures: every way of writing the read is found, and the
   assert.deepEqual(bodiesReadByAMessage('throw notMeasured(`x ${await a.text()}`)'), ['a.text()'])
   assert.deepEqual(bodiesReadByAMessage("throw new Error('x ' + (await a.body()))"), ['a.body()'])
   assert.deepEqual(bodiesReadByAMessage('throw notMeasured(`x ${await whatItSaid(a)}`)'), [])
+
+  /* THE WORDS BUILT BY `+=`, which the `+` alone did not see (PENDING, PR 909, low 2). */
+  assert.deepEqual(bodiesReadByAMessage("let why = 'x '\nwhy += await a.text()\nexpect(a.status(), why).toBe(1)"), ['a.text()'])
+  assert.deepEqual(bodiesReadByAMessage("let why = ''\nwhy += `x ${await a.json()}`"), ['a.json()'])
+
+  /* THE BOUNDARY, named in the header: a body handed to a helper, and `expect` under another name, are not seen. */
+  assert.deepEqual(bodiesReadByAMessage('await say(await a.text())'), [])
+  assert.deepEqual(bodiesReadByAMessage('const check = expect\ncheck(a.status(), await a.text()).toBe(1)'), [])
 
   /* WORDS HANDED OVER IN A VARIABLE, which no list of calls sees. */
   assert.deepEqual(bodiesReadByAMessage('const why = `x ${await a.text()}`\nexpect(a.status(), why).toBe(1)'), ['a.text()'])

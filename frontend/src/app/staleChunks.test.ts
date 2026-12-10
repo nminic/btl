@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { aLanguageIsChosen, lookAhead, reloadOnceWhenAPieceIsGone, type APage, type Underway } from './staleChunks'
+import {
+  aLanguageIsChosen,
+  aReaderWaitsFor,
+  lookAhead,
+  reloadOnceWhenAPieceIsGone,
+  type APage,
+  type Underway,
+} from './staleChunks'
 
 /* A PIECE OF THE PORTAL THAT A DEPLOY REPLACED (`app/staleChunks.ts`).
 
@@ -326,7 +333,7 @@ describe('the list of languages on a tab opened before a deploy', () => {
 
     reloadOnceWhenAPieceIsGone(page, () => NOTHING_UNDER_WAY)
     const settle = AHEAD_AND_HELD()
-    const answered = aLanguageIsChosen('/en/kalendar', () => true)
+    const answered = aLanguageIsChosen('/en/kalendar', () => true, undefined)
     const event = fire('vite:preloadError', A_PIECE)
 
     answered()
@@ -343,7 +350,7 @@ describe('the list of languages on a tab opened before a deploy', () => {
 
   it('reads the page again where the router is going when the reader pressed a link after choosing a language', () => {
     const { page, fire, readAt } = aPage([{ type: 'navigate' }])
-    const answered = aLanguageIsChosen('/en/kalendar', () => true)
+    const answered = aLanguageIsChosen('/en/kalendar', () => true, undefined)
 
     reloadOnceWhenAPieceIsGone(page, () => under('PUSH'))
     fire('vite:preloadError', A_PIECE)
@@ -352,13 +359,70 @@ describe('the list of languages on a tab opened before a deploy', () => {
     expect(readAt.map((one) => one.url)).toEqual(['/sr/timovi?sezona=2027#tabela'])
   })
 
+  /* The other order (review of PR 910, low): the link first, its piece found missing and its entry written,
+     and the language pressed before the reload lands. The router is still under way to the link, so being
+     under way says nothing about which came last; the press names the navigation it overtook. */
+  it('reads the page again at the language chosen when the reader chose it after pressing a link, in the entry the link wrote', () => {
+    const { page, fire, readAt, entries } = aPage([{ type: 'navigate' }])
+
+    reloadOnceWhenAPieceIsGone(page, () => under('PUSH'))
+    fire('vite:preloadError', A_PIECE)
+    const answered = aLanguageIsChosen('/en/kalendar', () => true, GOING_TO.key)
+
+    fire('vite:preloadError', A_PIECE)
+    answered()
+
+    expect(readAt.map((one) => one.url), 'the later press did not decide the address').toEqual([
+      '/sr/timovi?sezona=2027#tabela',
+      '/en/kalendar',
+    ])
+    expect(entries.map((one) => one.url), 'a step back no longer leads to the screen he left').toEqual([
+      '/sr/kalendar',
+      STANDING_AT,
+      '/en/kalendar',
+    ])
+  })
+
+  /* A reader waiting for the very piece a look ahead asked for (review of PR 910, low): the book is asked
+     for once however many wait for it, so the look ahead being out says nothing about whether somebody else
+     is waiting too. */
+  it('reads the page again where it stands for a piece a reader waits for, even with a look ahead out', async () => {
+    const { page, fire, reload, readAt } = aPage([{ type: 'navigate' }])
+
+    reloadOnceWhenAPieceIsGone(page, () => NOTHING_UNDER_WAY)
+    const settle = AHEAD_AND_HELD()
+    let arrive: () => void = () => undefined
+    const waited = aReaderWaitsFor(
+      () =>
+        new Promise<void>((arrived) => {
+          arrive = arrived
+        }),
+    )
+    const event = fire('vite:preloadError', A_PIECE)
+
+    arrive()
+    await waited
+    await settle()
+
+    expect(reload, 'the page of a reader waiting for the piece was left empty').toHaveBeenCalledTimes(1)
+    expect(event.defaultPrevented).toBe(true)
+    expect(readAt.map((one) => one.url)).toEqual([STANDING_AT])
+
+    /* And once he has his piece, a piece only the look ahead waits for is left to fail again. */
+    const settleAgain = AHEAD_AND_HELD()
+
+    fire('vite:preloadError', A_PIECE)
+    await settleAgain()
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
   it('forgets a language chosen once the reader has gone on, and once its book has been answered', () => {
     for (const [why, still, answeredFirst] of [
       ['gone on', false, false],
       ['answered', true, true],
     ] as const) {
       const { page, fire, reload, readAt, entries } = aPage([{ type: 'navigate' }])
-      const answered = aLanguageIsChosen('/en/kalendar', () => still)
+      const answered = aLanguageIsChosen('/en/kalendar', () => still, undefined)
 
       if (answeredFirst) {
         answered()

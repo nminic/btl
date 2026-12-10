@@ -20,10 +20,11 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { whatItSaid } from './support/answers.ts'
 import { THE_VISITOR_OPENS, isBehindADoor, readTheRouter } from './support/addresses.ts'
 import { aTokenTheServerIssued } from './support/letters.ts'
 import { whatWasHeard } from './support/listening.ts'
-import { aVisitor, open, type Visit } from './support/opening.ts'
+import { aVisitor, open, untilItStopsTalking, type Visit } from './support/opening.ts'
 import { E2E, notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
 
 const day = theDay()
@@ -53,6 +54,38 @@ const whereIEnded = (visit: Visit) => {
 }
 
 const headingOf = (visit: Visit) => visit.page.locator('h1').first().innerText()
+
+/**
+ * THE ANSWER A SCREEN OF A LETTER WAITS ON, by the address the letter links to: the screen of a confirmation posts its token as it
+ * is drawn and says what the server answered (`pages/account/ConfirmAddress.tsx`), so it is not what the address ends on until the route has
+ * answered (PENDING, „Nestabilan e2e tok: potvrda adrese vezom iz mejla": this case fell twice on 10.12.2026, on 2027-11-22 and on
+ * 2026-09-30, when the reading came before the answer, as `stack.e2e.ts` had before C6 of PR 909). The addresses that post nothing as
+ * they are drawn are not in it.
+ */
+const THE_ROUTE_THE_SCREEN_WAITS_ON: Record<string, string> = { '/potvrda-adrese': '/api/email-confirmation' }
+
+/**
+ * Opens an address of a letter and, where its screen waits on a route, waits for that route's answer, which is asked for BEFORE the
+ * address is opened so that the answer cannot come first, and asks that it is a success (a token the server issued is never
+ * refused); then waits again for the page to stop talking, so what the screen draws from the answer is read, and heard, once drawn.
+ */
+async function openWhereTheAnswerIsAwaited(visit: Visit, address: string, route: string | undefined): Promise<void> {
+  const answered =
+    route === undefined
+      ? undefined
+      : visit.page.waitForResponse((one) => new URL(one.url()).pathname === route && one.request().method() === 'POST', { timeout: 60_000 })
+
+  /* A wait nobody reaches because the opening threw is a handled one, so it cannot end the process after the case has ended. */
+  void answered?.catch(() => undefined)
+  await open(visit, address)
+
+  if (answered !== undefined) {
+    const answer = await answered
+
+    expect(answer.status(), `what ${route ?? ''} answered the link of a letter: ${await whatItSaid(answer)}`).toBeLessThan(300)
+    await untilItStopsTalking(visit)
+  }
+}
 
 for (const [wrote, language] of [
   ['/sr/nema-ovoga', 'sr'],
@@ -125,8 +158,10 @@ for (const written of THE_ADDRESSES_THE_SERVER_POSTS) {
     const nextQuery = `?token=${await aTokenTheServerIssued(state)}`
 
     try {
-      await open(without, `${state.portal}${written}${query}`)
-      await open(withOne, `${state.portal}/sr${written}${nextQuery}`)
+      const route = THE_ROUTE_THE_SCREEN_WAITS_ON[written]
+
+      await openWhereTheAnswerIsAwaited(without, `${state.portal}${written}${query}`, route)
+      await openWhereTheAnswerIsAwaited(withOne, `${state.portal}/sr${written}${nextQuery}`, route)
 
       expect(whereIEnded(without).replace(query, '?token=T'), 'where the link of the letter ended').toBe(whereIEnded(withOne).replace(nextQuery, '?token=T'))
       expect(await headingOf(without)).toBe(await headingOf(withOne))
