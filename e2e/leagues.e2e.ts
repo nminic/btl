@@ -205,7 +205,13 @@ test('A4: a league made on the screen for a season the form offers, a race of it
 
     const bytes = await fetch(`${state.portal}${String(marked?.logo)}`, { signal: AbortSignal.timeout(30_000) })
 
-    expect({ status: bytes.status, print: theDigestOf(Buffer.from(await bytes.arrayBuffer())) }, 'the mark is not served through nginx to a visitor as the file that was set').toEqual({ status: 200, print: theDigestOf(picture) })
+    /* The mark goes with its league: a visitor is served it exactly when he is served the league (PhotoApi, since the
+       findings of PR 906), and before 21.11 the league of the next season is not his to see. */
+    if (isPublic) {
+      expect({ status: bytes.status, print: theDigestOf(Buffer.from(await bytes.arrayBuffer())) }, 'the mark is not served through nginx to a visitor as the file that was set').toEqual({ status: 200, print: theDigestOf(picture) })
+    } else {
+      expect(bytes.status, `the mark of a league ${String(season)} that is not public on ${day} is served to a visitor`).toBe(404)
+    }
     expect(await theServedLeague(thirdSlug), 'the seed\'s league moved').toEqual(thirdBefore)
 
     /* THE SUPERADMIN READS IT ON „LIGE" ON EVERY DAY: „do tog datuma ligu za narednu godinu vidi samo Administrator". */
