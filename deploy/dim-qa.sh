@@ -116,8 +116,29 @@ politika=$(cat "$rad/politika")
 # list beside it (READ_BY_ANYBODY_UNDER_A_NAME) names paths with a variable in them, which are not
 # addresses anybody can ask as written.
 [ -f "$API_SECURITY" ] || nije "nema $API_SECURITY, pa se ne zna koje rute su javne"
-sed -n '/List<String> READ_BY_ANYBODY =/,/);/p' "$API_SECURITY" | grep -o '"/api/[^"]*"' \
-  | tr -d '"' > "$rad/rute" || true
+# THE WHOLE LIST OR NOTHING: comments go first (one of them may carry a ");"), then every member
+# between "List.of(" and ");" must be a string written in place. A member written any other way (a
+# constant, a call) is a route this script cannot name, so the list is NOT MEASURED rather than read
+# short, which would let a route that answers 502 pass unasked.
+tr -d '\r' < "$API_SECURITY" | awk '
+  { line = $0; out = ""
+    while (length(line) > 0) {
+      if (inside) { i = index(line, "*/"); if (i == 0) line = ""; else { line = substr(line, i + 2); inside = 0 } }
+      else {
+        i = index(line, "/*"); j = index(line, "//")
+        if (i > 0 && (j == 0 || i < j)) { out = out substr(line, 1, i - 1); line = substr(line, i + 2); inside = 1 }
+        else if (j > 0) { out = out substr(line, 1, j - 1); line = "" }
+        else { out = out line; line = "" }
+      }
+    }
+    gsub(/\t/, " ", out); printf "%s ", out }' \
+  | sed -n 's/.*List<String> READ_BY_ANYBODY *= *List\.of(\([^;]*\));.*/\1/p' | tr ',' '\n' \
+  | sed 's/^[ \t]*//; s/[ \t]*$//' | awk 'NF' > "$rad/clanovi" || true
+[ -s "$rad/clanovi" ] || nije "iz $API_SECURITY se ne izvlaci lista READ_BY_ANYBODY"
+if grep -qvx '"/api/[^"]*"' "$rad/clanovi"; then
+  nije "lista READ_BY_ANYBODY u $API_SECURITY nosi clan koji nije ruta napisana na licu mesta: $(grep -vx '"/api/[^"]*"' "$rad/clanovi" | head -1)"
+fi
+tr -d '"' < "$rad/clanovi" > "$rad/rute"
 [ -s "$rad/rute" ] || nije "iz $API_SECURITY se ne izvlaci nijedna javna ruta"
 grep -qx '/api/competitors' "$rad/rute" \
   || nije "medju javnim rutama iz $API_SECURITY nema /api/competitors, dakle izvlacenje ne cita pravu listu"
