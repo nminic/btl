@@ -66,6 +66,11 @@ class TheRestIsTranslatedByThePassTest {
 		db.sql("delete from verification where subject like 'Prevod %'").update();
 		db.sql("delete from comment_submission where body like 'Prevod %'").update();
 		db.sql("delete from event_comment where body like 'Prevod %'").update();
+		/* The memberships go FIRST, while they still name their members. Since V79 a deleted member leaves his
+		   membership behind without him, so deleting the member alone strands the row for every class after this
+		   one that shares the database and counts memberships (MembershipConstraintsTest and six more). */
+		db.sql("delete from membership where competitor_id in"
+				+ " (select id from competitor where member_number like '0097%')").update();
 		db.sql("delete from competitor where member_number like '0097%'").update();
 		db.sql("delete from team where slug like 'prevod-%'").update();
 		db.sql("delete from league where slug like 'prevod-%'").update();
@@ -223,7 +228,12 @@ class TheRestIsTranslatedByThePassTest {
 
 		active(member);
 		ran(job(WhatIsTranslated.COMPETITOR_BIO));
+		long hisMembership = db.sql("select id from membership where competitor_id = ?").param(member)
+				.query(Long.class).single();
 		db.sql("delete from competitor where id = ?").param(member).update();
+		/* By its key, because the deletion has already emptied the member column and clean() can no longer find the
+		   row through him: it would stand there committed, with nobody on it, for every class that counts memberships. */
+		db.sql("delete from membership where id = ?").param(hisMembership).update();
 
 		assertThat(db.sql("select count(*) from text_translation where competitor_id = ?").param(member)
 				.query(Integer.class).single()).isZero();
