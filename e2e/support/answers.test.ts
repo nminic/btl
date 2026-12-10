@@ -1,38 +1,83 @@
 /**
- * NO ASSERTION OF THE SUITE READS THE BODY OF AN ANSWER IN ITS OWN MESSAGE (PENDING, PR 899, medium: a route that
- * answers with an error pretends a caught mutation was a timeout). The message of an `expect` is built before the
- * assertion runs, so `${await answered.text()}` in it waits on the browser's body of a response that may never come,
- * and the case ends by its clock, which is NOT MEASURED, and not on its assertion. The way to quote an answer is
- * `whatItSaid` (`support/answers.ts`), which gives up after five seconds.
+ * NO MESSAGE OF THE SUITE READS THE BODY OF AN ANSWER (PENDING, PR 899, medium: a route that answers with an error
+ * pretends a caught mutation was a timeout). A message is built before the assertion runs, so `${await answered.text()}`
+ * in it waits on the browser's body of a response that may never come, and the case ends by its clock, which is NOT
+ * MEASURED, and not on its assertion. The way to quote an answer is `whatItSaid` (`support/answers.ts`), which gives up
+ * after five seconds.
  *
- * <p>Asked of the parser of TypeScript and not of the text: what is asked is whether a CALL of `.text()`, `.json()` or
- * `.body()` stands inside the second argument of a call of `expect`, whatever the quotes and the spacing around it.
+ * <p><b>Over every source of the suite</b> (`support/sources.ts`, whose floor is git's list), and not over the cases of
+ * the root alone (PENDING, PR 902, medium 1: a read in a message of `support/feeScreens.ts` or of `shown` in
+ * `inbox.e2e.ts` passed the guard). Two questions, both asked of the parser of TypeScript and not of the text:
+ * <ul>
+ *   <li><b>an awaited read of a body that stands inside words</b>, a template or a `+`, wherever it stands. This one has
+ *       no list: whichever call a message is handed to, a variable included, the words are built from the read. A read
+ *       that is not awaited is not this fault (`ConsoleMessage.text()` answers at once);</li>
+ *   <li><b>any read of a body inside the message of a call that takes one</b>, words or not: the second argument of
+ *       `expect` (and of `expect.soft`, `expect.poll`), of `shown` and of `quiet`, and the first one of `notMeasured`
+ *       and of `new Error`, which are the calls of the suite that take a message (`support/visits.ts`, `stack.ts`).</li>
+ * </ul>
  * Runs in the e2e job, before the suite (`npm run guards`), and needs no stack.
  */
 import { strict as assert } from 'node:assert'
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { test } from 'node:test'
 import ts from 'typescript'
-import { E2E } from './stack.ts'
+import { everySourceOfTheSuite, theSourcesGitKeeps } from './sources.ts'
 
-/** The places in a source where the message of an `expect` calls a method that reads the body of a response. */
+const READS_A_BODY = ['text', 'json', 'body']
+
+/** The calls of the suite that take a message, and which of their arguments it is. */
+const THE_MESSAGE_OF: Record<string, number> = { expect: 1, shown: 1, quiet: 1, notMeasured: 0, Error: 0 }
+
+const readsABody = (node: ts.Node): node is ts.CallExpression =>
+  ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && READS_A_BODY.includes(node.expression.name.text)
+
+/** Whether a node stands inside words: a template, or a `+`, before the expression it is part of ends. */
+function standsInWords(node: ts.Node): boolean {
+  for (let up = node.parent; up !== undefined && !ts.isStatement(up) && !ts.isFunctionLike(up); up = up.parent) {
+    if (ts.isTemplateExpression(up) || (ts.isBinaryExpression(up) && up.operatorToken.kind === ts.SyntaxKind.PlusToken)) {
+      return true
+    }
+  }
+
+  return false
+}
+
+/** The name a call is made by: `expect` of `expect.poll(...)` too, and `Error` of `new Error(...)`. */
+function theCallee(node: ts.CallExpression | ts.NewExpression): string | undefined {
+  let callee: ts.Expression = node.expression
+
+  while (ts.isPropertyAccessExpression(callee)) {
+    callee = callee.expression
+  }
+
+  return ts.isIdentifier(callee) ? callee.text : undefined
+}
+
+/** The places in a source where words, or the message of a call that takes one, are built from a read of a body. */
 export function bodiesReadByAMessage(source: string): string[] {
   const file = ts.createSourceFile('probe.ts', source, ts.ScriptTarget.Latest, true)
-  const found: string[] = []
-  const reads = (node: ts.Node): void => {
-    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && ['text', 'json', 'body'].includes(node.expression.name.text)) {
-      found.push(node.getText(file))
+  const found = new Set<ts.Node>()
+  const inside = (node: ts.Node): void => {
+    if (readsABody(node)) {
+      found.add(node)
     }
 
-    ts.forEachChild(node, reads)
+    ts.forEachChild(node, inside)
   }
   const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'expect') {
-      const message = node.arguments[1]
+    if (readsABody(node) && ts.isAwaitExpression(node.parent) && standsInWords(node.parent)) {
+      found.add(node)
+    }
+
+    if (ts.isCallExpression(node) || (ts.isNewExpression(node) && theCallee(node) === 'Error')) {
+      const name = theCallee(node)
+      const at = name === undefined ? undefined : THE_MESSAGE_OF[name]
+      /* `expect.poll` and its kind are a property of `expect`; a method of anything else, `page.text()`, is not a call of these. */
+      const isTheCall = ts.isNewExpression(node) || ts.isIdentifier(node.expression) || name === 'expect'
+      const message = at === undefined || !isTheCall ? undefined : node.arguments?.[at]
 
       if (message !== undefined) {
-        reads(message)
+        inside(message)
       }
     }
 
@@ -41,23 +86,44 @@ export function bodiesReadByAMessage(source: string): string[] {
 
   visit(file)
 
-  return found
+  return [...found].map((node) => node.getText(file))
 }
 
-test('no case of the suite quotes the body of an answer in the message of an expect', () => {
-  const files = readdirSync(E2E).filter((one) => one.endsWith('.e2e.ts'))
+test('no source of the suite builds a message from the body of an answer', () => {
+  const sources = everySourceOfTheSuite()
+  const read = new Set(sources.map((one) => one.file))
 
-  assert.ok(files.length > 10, `the suite was read as ${String(files.length)} files`)
+  /* THE FLOOR: every source git keeps is read, the helpers of `support/` among them. */
+  assert.deepEqual(theSourcesGitKeeps().filter((one) => !read.has(one)), [], 'a source git keeps is not read by the guard')
+  assert.ok(sources.some((one) => one.file.startsWith('support/')) && sources.some((one) => one.file.endsWith('.e2e.ts')), `the suite was read as ${JSON.stringify([...read])}`)
 
-  for (const file of files) {
-    assert.deepEqual(bodiesReadByAMessage(readFileSync(join(E2E, file), 'utf-8')), [], `${file} reads the body of an answer in the message of an expect: use whatItSaid`)
+  for (const { file, text } of sources) {
+    assert.deepEqual(bodiesReadByAMessage(text), [], `${file} builds a message from the body of an answer: use whatItSaid`)
   }
 })
 
 test('and the question measures: every way of writing the read is found, and the safe ways are not', () => {
+  /* THE MESSAGES OF EXPECT, AS BEFORE. */
   assert.deepEqual(bodiesReadByAMessage('expect(a.status(), `x ${await a.text()}`).toBe(1)'), ['a.text()'])
   assert.deepEqual(bodiesReadByAMessage("expect(a.status(), 'x ' + (await a.json())).toBe(1)"), ['a.json()'])
   assert.deepEqual(bodiesReadByAMessage("expect(a.status(), 'x ' + JSON.stringify(await a.json())).toBe(1)"), ['a.json()'])
   assert.deepEqual(bodiesReadByAMessage('expect(a.status(), `x ${await whatItSaid(a)}`).toBe(1)'), [])
   assert.deepEqual(bodiesReadByAMessage("expect(await a.text(), 'the body is what is measured').toContain('y')"), [])
+  assert.deepEqual(bodiesReadByAMessage('await expect.poll(() => a.status(), { message: `x ${await a.text()}` }).toBe(1)'), ['a.text()'])
+  assert.deepEqual(bodiesReadByAMessage('expect.soft(a.status(), await a.text()).toBe(1)'), ['a.text()'])
+
+  /* THE OTHER CALLS THAT TAKE ONE (PENDING, PR 902, medium 1: G3 in `shown`, and the throws). */
+  assert.deepEqual(bodiesReadByAMessage('await shown(row, `x ${await marked.text()}`)'), ['marked.text()'])
+  assert.deepEqual(bodiesReadByAMessage('quiet(visit, await a.text())'), ['a.text()'])
+  assert.deepEqual(bodiesReadByAMessage('throw notMeasured(`x ${await a.text()}`)'), ['a.text()'])
+  assert.deepEqual(bodiesReadByAMessage("throw new Error('x ' + (await a.body()))"), ['a.body()'])
+  assert.deepEqual(bodiesReadByAMessage('throw notMeasured(`x ${await whatItSaid(a)}`)'), [])
+
+  /* WORDS HANDED OVER IN A VARIABLE, which no list of calls sees. */
+  assert.deepEqual(bodiesReadByAMessage('const why = `x ${await a.text()}`\nexpect(a.status(), why).toBe(1)'), ['a.text()'])
+
+  /* AND WHAT IS NOT THIS FAULT: a read that is not awaited inside words, and a read that is the value measured. */
+  assert.deepEqual(bodiesReadByAMessage('heard.push(`${message.text()} (${message.location().url})`)'), [])
+  assert.deepEqual(bodiesReadByAMessage('const read: unknown = await (await fetch(x)).json()'), [])
+  assert.deepEqual(bodiesReadByAMessage("expect(await page.text(), 'x').toBe('y')"), [])
 })

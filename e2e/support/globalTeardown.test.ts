@@ -8,13 +8,13 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { forgetTheSessions } from './globalTeardown.ts'
-import { E2E, sessionsFolder, thisRun } from './stack.ts'
+import { sessionsFolder } from './stack.ts'
 
 test('the folder of the sessions of this run and day is removed, with what is in it, and the folder of another run or day is not', () => {
   const day = '2027-03-15'
   const mine = sessionsFolder(day)
   const otherDay = sessionsFolder('2027-11-22')
-  const otherRun = join(E2E, '.state', `${thisRun()}-another-${day}`)
+  const otherRun = sessionsFolder(`another-${day}`)
   const kept = process.env.BTL_E2E_KEEP
 
   delete process.env.BTL_E2E_KEEP

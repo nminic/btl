@@ -30,7 +30,7 @@ import { spawnSync } from 'node:child_process'
 import { aFreshAddress, linksIn, theLetterTo } from './mailbox.ts'
 import { Person } from './portal.ts'
 import { aConfirmedMember, signIn, SUPERADMIN, thePasswordOfThisProcess, type Registering } from './seed.ts'
-import { E2E, composeWith, notMeasured, thisRun, type State } from './stack.ts'
+import { E2E, composeWith, journeyFile, journeySessions, notMeasured, thisRun, type State } from './stack.ts'
 import type { Images } from './images.ts'
 import type { Member } from './league.ts'
 
@@ -67,11 +67,9 @@ export const theFileOf = (stage: string) => join('journey', `${stage.slice(0, 10
 /** The project of the journey of this run. */
 export const theJourneysProject = () => `btl-e2e-${thisRun()}-journey`
 
-/** Where the journey writes what its teardown needs: the stage it stands at. */
-const theJourneysFile = () => join(E2E, '.state', `${thisRun()}-journey.json`)
-
-/** The folder of the sessions of the journey's people, of this run. */
-const theJourneysSessions = () => join(E2E, '.state', `${thisRun()}-journey`)
+/** Where the journey writes what its teardown needs, and the sessions of its people (`stack.ts`, the one home of `.state`). */
+const theJourneysFile = journeyFile
+const theJourneysSessions = journeySessions
 
 const AN_ANSWER = 10_000
 
