@@ -25,6 +25,7 @@ import { THE_VISITOR_OPENS, isBehindADoor, readTheRouter } from './support/addre
 import { aTokenTheServerIssued } from './support/letters.ts'
 import { whatWasHeard } from './support/listening.ts'
 import { aVisitor, open, untilItStopsTalking, type Visit } from './support/opening.ts'
+import { words } from './support/words.ts'
 import { E2E, notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
 
 const day = theDay()
@@ -62,16 +63,21 @@ const headingOf = (visit: Visit) => visit.page.locator('h1').first().innerText()
  * 2026-09-30, when the reading came before the answer, as `stack.e2e.ts` had before C6 of PR 909). The addresses that post nothing as
  * they are drawn are not in it.
  */
-const THE_ROUTE_THE_SCREEN_WAITS_ON: Record<string, string> = { '/potvrda-adrese': '/api/email-confirmation' }
+const THE_ROUTE_THE_SCREEN_WAITS_ON: Record<string, { route: string; drawn: string }> = {
+  '/potvrda-adrese': { route: '/api/email-confirmation', drawn: 'confirmAddress.done' },
+}
 
 /**
  * Opens an address of a letter and, where its screen waits on a route, waits for that route's answer, which is asked for BEFORE the
  * address is opened so that the answer cannot come first, and asks that it is a success (a token the server issued is never
- * refused); then waits again for the page to stop talking, so what the screen draws from the answer is read, and heard, once drawn.
+ * refused); then waits for the screen to DRAW what the answer says (the sentence of `drawn`, read from the dictionary, in a `status`: the
+ * screen draws one heading in all three of its states, so the heading proves nothing about the answer, PENDING, PR 915, medium 2) and
+ * again for the page to stop talking, so what the screen draws from the answer is read, and heard, once drawn.
  */
-async function openWhereTheAnswerIsAwaited(visit: Visit, address: string, route: string | undefined): Promise<void> {
+async function openWhereTheAnswerIsAwaited(visit: Visit, address: string, waitedOn: { route: string; drawn: string } | undefined): Promise<void> {
+  const route = waitedOn?.route
   const answered =
-    route === undefined
+    waitedOn === undefined
       ? undefined
       : visit.page.waitForResponse((one) => new URL(one.url()).pathname === route && one.request().method() === 'POST', { timeout: 60_000 })
 
@@ -79,10 +85,11 @@ async function openWhereTheAnswerIsAwaited(visit: Visit, address: string, route:
   void answered?.catch(() => undefined)
   await open(visit, address)
 
-  if (answered !== undefined) {
+  if (answered !== undefined && waitedOn !== undefined) {
     const answer = await answered
 
     expect(answer.status(), `what ${route ?? ''} answered the link of a letter: ${await whatItSaid(answer)}`).toBeLessThan(300)
+    await expect(visit.page.getByRole('status').filter({ hasText: words(waitedOn.drawn) }), `the screen of ${address} did not draw what the route answered`).toBeVisible()
     await untilItStopsTalking(visit)
   }
 }
