@@ -336,6 +336,11 @@ docker exec "$REFERENCE" pg_dump -U postgres -d ref --schema-only --no-owner --n
 #     SQL, which the marker alone does not see.
 # Written beside the guards, as the owner's rule asks, are the mutations that fall on them: no `-i`
 # on the loading line, `-d ref` on the `pg_dump` line, no marker in the text, and a cut-off input.
+#
+# THE SAME FUNCTION LIVES IN deploy/pour-from-qa.sh as `round_trip`, in step 4 there, for the same
+# reason (its comparison is the reference against production and QA). A copy and not a shared file,
+# because that script keeps its work files under `$WORK` and sends every docker command through
+# `step`, which this one has neither of; a change to the guards here is a change there.
 izravnaj() {
   docker exec "$REFERENCE" psql -q -v ON_ERROR_STOP=1 -U postgres -d ref \
     -c "drop database if exists \"$2\"" -c "create database \"$2\"" > /dev/null \
