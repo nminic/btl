@@ -14,10 +14,19 @@ import { everySourceOfTheSuite } from './sources.ts'
 /** The names the bare path of the folder has had or has: a source that is not the home names none of them (PENDING, PR 909, medium 1). */
 const THE_NAMES_OF_THE_PATH = ['stateFolder', 'THE_STATE']
 
+/** The only two places of the home that may READ the bare path: the one function every path is built by, and the one that makes the folder. */
+const THE_READERS_OF_THE_PATH = ['ofThisRun', 'makeTheStateFolder']
+
 /**
  * The places where the bare path of the folder is NAMED OR HANDED OUT: in a source that is not the home, any identifier that is one of
  * its names (a writer taking the path to `join` it by itself, which the question above does not see when the name `.state` is not
- * written there); in the home, an `export` of one of them. The home keeps the path to itself and gives out only the functions of it.
+ * written there); in the home, an `export` of one of them, an alias of one (`export { THE_STATE as stateRoot }`), a default export of the
+ * path, and EVERY READ of `THE_STATE` outside the two readers above (PENDING, PR 915, medium 1). The home keeps the path to itself and
+ * gives out only the functions of it.
+ *
+ * <p>THE BORDER, written and not hunted: the question is about the NAME of the path, and a value derived from it is not followed through
+ * the code. A function of the home that returns `dirname(imagesFile())` hands a folder out without ever naming `THE_STATE`, and this guard does
+ * not see it; following a value through code has no bottom, so the question was not widened to it.
  */
 export function handsOutTheStatePath(source: string, inTheHome: boolean): string[] {
   const file = ts.createSourceFile('probe.ts', source, ts.ScriptTarget.Latest, true)
@@ -35,8 +44,22 @@ export function handsOutTheStatePath(source: string, inTheHome: boolean): string
         found.push(node.getText(file).split('\n')[0] ?? '')
       }
 
-      if (ts.isExportSpecifier(node) && THE_NAMES_OF_THE_PATH.includes(node.name.text)) {
+      if (ts.isExportSpecifier(node) && [node.name.text, node.propertyName?.text ?? ''].some((name) => THE_NAMES_OF_THE_PATH.includes(name))) {
         found.push(node.getText(file))
+      }
+
+      if (ts.isIdentifier(node) && node.text === 'THE_STATE' && !ts.isExportSpecifier(node.parent) && !(ts.isVariableDeclaration(node.parent) && node.parent.name === node)) {
+        let owner: ts.Node | undefined = node.parent
+
+        while (owner !== undefined && !((ts.isVariableDeclaration(owner) || ts.isFunctionDeclaration(owner)) && owner.name !== undefined)) {
+          owner = owner.parent
+        }
+
+        const ownerName = owner !== undefined && (ts.isVariableDeclaration(owner) || ts.isFunctionDeclaration(owner)) ? owner.name?.getText(file) : undefined
+
+        if (ownerName === undefined || !THE_READERS_OF_THE_PATH.includes(ownerName)) {
+          found.push(`THE_STATE read in ${ownerName ?? 'no function'}`)
+        }
       }
     } else if (ts.isIdentifier(node) && THE_NAMES_OF_THE_PATH.includes(node.text)) {
       found.push(node.getText(file))
@@ -99,7 +122,11 @@ test('and the home does not hand the bare path out either: no source takes it, a
 test('and that question measures: the path taken by a writer, or exported by the home, is found, and a function of the home is not', () => {
   assert.deepEqual(handsOutTheStatePath("import { stateFolder } from './stack.ts'\nconst a = join(stateFolder(), 'x')", false), ['stateFolder', 'stateFolder'])
   assert.deepEqual(handsOutTheStatePath("import { THE_STATE as at } from './stack.ts'", false), ['THE_STATE'])
-  assert.deepEqual(handsOutTheStatePath('export const stateFolder = () => THE_STATE', true), ['export const stateFolder = () => THE_STATE'])
+  assert.deepEqual(handsOutTheStatePath('export const stateFolder = () => THE_STATE', true), ['export const stateFolder = () => THE_STATE', 'THE_STATE read in stateFolder'])
+  assert.deepEqual(handsOutTheStatePath("const THE_STATE = join(E2E, '.state')\nexport const theStateDir = () => THE_STATE", true), ['THE_STATE read in theStateDir'])
+  assert.deepEqual(handsOutTheStatePath("const THE_STATE = join(E2E, '.state')\nexport { THE_STATE as stateRoot }", true), ['THE_STATE as stateRoot'])
+  assert.deepEqual(handsOutTheStatePath("const THE_STATE = join(E2E, '.state')\nexport default THE_STATE", true), ['THE_STATE read in no function'])
+  assert.deepEqual(handsOutTheStatePath("const THE_STATE = join(E2E, '.state')\nconst ofThisRun = (name: string) => join(THE_STATE, name)", true), [])
   assert.deepEqual(handsOutTheStatePath("const THE_STATE = join(E2E, '.state')\nexport { THE_STATE }", true), ['THE_STATE'])
   assert.deepEqual(handsOutTheStatePath('export const THE_STATE = 1', true), ['export const THE_STATE = 1'])
   assert.deepEqual(handsOutTheStatePath("const THE_STATE = join(E2E, '.state')\nexport function makeTheStateFolder(): void { mkdirSync(THE_STATE) }", true), [])

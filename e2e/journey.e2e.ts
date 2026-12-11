@@ -720,6 +720,49 @@ test('R8 at 16:30 on 1.1.2028: the league enters a run of the frozen 2027 for a 
   })
 })
 
+/** How many letters in the WHOLE mailbox, to anybody, carry the subject the server gives a run approved in a frozen season. */
+async function theFrozenApprovalsInTheMailbox(): Promise<number> {
+  const subject = noticeWords('results', 'resultApprovedInAFrozenSeason.subject')
+  const read: unknown = await (await fetch(`${journey.state.mailbox}/api/v1/search?limit=1000&query=${encodeURIComponent(`subject:"${subject}"`)}`, { signal: AbortSignal.timeout(10_000) })).json()
+  const letters = typeof read === 'object' && read !== null && 'messages' in read && Array.isArray(read.messages) ? read.messages : null
+
+  if (letters === null) {
+    throw notMeasured('the mail catcher did not answer a search for the letters of a run approved in a frozen season')
+  }
+
+  return letters.filter((one: unknown) => typeof one === 'object' && one !== null && 'Subject' in one && one.Subject === subject).length
+}
+
+/** How many letters the mail catcher holds in all, for anybody. */
+async function theWholeMailbox(): Promise<number> {
+  const read: unknown = await (await fetch(`${journey.state.mailbox}/api/v1/messages?limit=1`, { signal: AbortSignal.timeout(10_000) })).json()
+
+  if (typeof read !== 'object' || read === null || !('total' in read) || typeof read.total !== 'number') {
+    throw notMeasured('the mail catcher did not say how many letters it holds')
+  }
+
+  return read.total
+}
+
+/** Waits until the count of letters in the mailbox has not moved for three readings a second apart, so what is read after it is all the server sent. */
+async function untilTheMailboxIsStill(): Promise<void> {
+  let last = await theWholeMailbox()
+  let still = 0
+
+  for (let tries = 0; still < 3; tries += 1) {
+    if (tries > 60) {
+      throw notMeasured('the mail catcher kept receiving letters for a minute')
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+
+    const now = await theWholeMailbox()
+
+    still = now === last ? still + 1 : 0
+    last = now
+  }
+}
+
 /** How many letters to an address carry the subject the server gives a run approved in a frozen season. */
 async function theFrozenApprovalsTo(address: string): Promise<number> {
   const subject = noticeWords('results', 'resultApprovedInAFrozenSeason.subject')
@@ -749,7 +792,7 @@ test('R8 and P7 at 16:30 on 1.1.2028: the run A reported at 09:00, which waited 
   const a = await journey.signedIn(who('A'))
   const before = await theWholeFrozen2027()
   const letters = await theFrozenApprovalsTo(who('A').email)
-  const theThirdMembers = await theFrozenApprovalsTo(who('C').email)
+  const inTheMailbox = await theFrozenApprovalsInTheMailbox()
 
   made(
     'approving at 16:30 the run A reported at 09:00',
@@ -758,9 +801,11 @@ test('R8 and P7 at 16:30 on 1.1.2028: the run A reported at 09:00, which waited 
 
   expect(await hisRunsOn(a, third.id), 'the run approved after the freeze is not on A\'s profile').toHaveLength(1)
   await expect.poll(() => theFrozenApprovalsTo(who('A').email), { message: 'A was not sent the letter of a run approved in a frozen season', timeout: 20_000 }).toBe(letters + 1)
-  /* NOBODY ELSE (PENDING, PR 909, low 3): C reported nothing that waits, so the letter of a frozen season is not his. The count is read
-     after A's letter has arrived, which is the moment the server has sent what it was going to send for this approval. */
-  expect(await theFrozenApprovalsTo(who('C').email), 'C, whose run was not the one approved, was sent the letter of a run approved in a frozen season').toBe(theThirdMembers)
+  /* NOBODY ELSE (PENDING, PR 909, low 3, and PR 915, low 3): the letter of a frozen season is A's alone. What is
+     counted is the WHOLE mailbox, after the mailbox has stopped receiving (the letter is sent before the answer today, which is no barrier
+     this case may lean on if the sending becomes asynchronous): one more than before, and A's is that one. */
+  await untilTheMailboxIsStill()
+  expect(await theFrozenApprovalsInTheMailbox(), 'a letter of a run approved in a frozen season went to somebody besides A, or none went to A alone').toBe(inTheMailbox + 1)
   expect(await theWholeFrozen2027(), 'the frozen tables of 2027 moved when a run of 2027 was approved after the freeze').toEqual(before)
 })
 

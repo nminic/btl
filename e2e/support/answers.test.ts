@@ -17,11 +17,14 @@
  *       and of `new Error`, which are the calls of the suite that take a message (`support/visits.ts`, `stack.ts`).</li>
  * </ul>
  *
- * <p><b>What it does not see, named (PENDING, PR 909, low 2; no instance lives in the suite):</b> a body read that is handed bare
- * to a helper of the suite's own (`await say(await a.text())`, not words and not one of the calls above), and a bare read in the
- * message of an `expect` that is called by another name (`const check = expect; check(a.status(), await a.text())`). Words built
- * from a read are found wherever they stand, so only these two bare forms are outside; nothing else holds them, and a new instance
- * is a reason to add the helper to the table above, not to widen the question.
+ * <p><b>What it does not see, named (PENDING, PR 909, low 2, and PR 915, low 1, which found the header said two forms where there are six; each is
+ * pinned by a probe below; no instance lives in the suite):</b> a body read that is handed bare to a helper of the suite's own
+ * (`await say(await a.text())`), `expect` under another name (`const check = expect; check(a.status(), await a.text())`), and four forms in
+ * which the read does not stand in the words where it is made: the read kept in a variable first and the variable put in the words
+ * (`const t = await a.text(); expect(x, `${t}`)`), the promise held and awaited inside the words (`const p = a.text(); `${await p}``), the method
+ * reached by a string (`a["text"]()`) and the method taken off its object (`const { text } = a; await text()`). A read written in the words,
+ * through a call or not, is found wherever it stands. Nothing else holds the six: the question is about where a read STANDS, and following a
+ * value through code has no bottom, so a new instance is a reason to add the helper to the table above, not to widen the question.
  * Runs in the e2e job, before the suite (`npm run guards`), and needs no stack.
  */
 import { strict as assert } from 'node:assert'
@@ -135,6 +138,10 @@ test('and the question measures: every way of writing the read is found, and the
   /* THE BOUNDARY, named in the header: a body handed to a helper, and `expect` under another name, are not seen. */
   assert.deepEqual(bodiesReadByAMessage('await say(await a.text())'), [])
   assert.deepEqual(bodiesReadByAMessage('const check = expect\ncheck(a.status(), await a.text()).toBe(1)'), [])
+  assert.deepEqual(bodiesReadByAMessage('const t = await a.text()\nexpect(a.status(), `x ${t}`).toBe(1)'), [])
+  assert.deepEqual(bodiesReadByAMessage('const p = a.text()\nexpect(a.status(), `x ${await p}`).toBe(1)'), [])
+  assert.deepEqual(bodiesReadByAMessage('expect(a.status(), `x ${await a["text"]()}`).toBe(1)'), [])
+  assert.deepEqual(bodiesReadByAMessage('const { text } = a\nexpect(a.status(), `x ${await text()}`).toBe(1)'), [])
 
   /* WORDS HANDED OVER IN A VARIABLE, which no list of calls sees. */
   assert.deepEqual(bodiesReadByAMessage('const why = `x ${await a.text()}`\nexpect(a.status(), why).toBe(1)'), ['a.text()'])
@@ -143,4 +150,10 @@ test('and the question measures: every way of writing the read is found, and the
   assert.deepEqual(bodiesReadByAMessage('heard.push(`${message.text()} (${message.location().url})`)'), [])
   assert.deepEqual(bodiesReadByAMessage('const read: unknown = await (await fetch(x)).json()'), [])
   assert.deepEqual(bodiesReadByAMessage("expect(await page.text(), 'x').toBe('y')"), [])
+
+  /* A COMPARISON IS NOT WORDS (PENDING, PR 915, low 2): a read that stands in a `===`, a `>` or a `??` is a value measured, and only `+`, `+=`
+     and a template make words. */
+  assert.deepEqual(bodiesReadByAMessage("const same = (await a.text()) === 'x'"), [])
+  assert.deepEqual(bodiesReadByAMessage('const longer = (await a.text()).length > 3'), [])
+  assert.deepEqual(bodiesReadByAMessage("const body = (await a.text()) ?? 'x'"), [])
 })
