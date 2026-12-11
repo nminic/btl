@@ -154,4 +154,41 @@ class ACorrectionOfHisAddressAsHeIsDeletedTest {
 			pressing.shutdownNow();
 		}
 	}
+
+	/**
+	 * A DELETION THAT IS CONFIRMED WHILE THE CORRECTION WAITS FOR IT LEAVES THE CORRECTION A MEMBER WHO IS GONE, and
+	 * that is answered 404 as a number nobody has is (ADL A8), not 500 from a {@code .single()} over no row (review
+	 * of PR 916, a finding that stood before it). The deletion is played as every deletion plays it, his account
+	 * first and his row second, and this time it removes both and commits.
+	 */
+	@Test
+	void aDeletionThatIsConfirmedLeavesTheCorrectionAMemberWhoIsGoneAndItIsAnswered404() throws Exception {
+		ExecutorService pressing = Executors.newSingleThreadExecutor();
+		List<Future<Integer>> pressed = new ArrayList<>();
+
+		try {
+			try (AHeldTransaction deleting = new AHeldTransaction(pool)) {
+				deleting.db().sql("select id from account where competitor_id = ? for update").param(him)
+						.query(Long.class).single();
+
+				pressed.add(pressing.submit(this::corrected));
+				deleting.untilBehind(1, pressed);
+
+				deleting.db().sql("select id from competitor where id = ? for update").param(him)
+						.query(Long.class).single();
+				deleting.db().sql("delete from account where competitor_id = ?").param(him).update();
+				deleting.db().sql("delete from competitor where id = ?").param(him).update();
+				deleting.commit();
+			}
+
+			assertThat(pressed.getFirst().get(30, TimeUnit.SECONDS)).as("the correction of a member who is gone")
+					.isEqualTo(404);
+			assertThat(db.sql("select count(*) from competitor where id = ?").param(him).query(Long.class).single())
+					.as("he stays deleted").isZero();
+			assertThat(db.sql("select count(*) from account where email in (?, ?)").params(HIS, HIS_NEW)
+					.query(Long.class).single()).as("and no account of his is left").isZero();
+		} finally {
+			pressing.shutdownNow();
+		}
+	}
 }

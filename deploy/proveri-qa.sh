@@ -102,6 +102,7 @@ say() { printf '%s\n' "$*"; }
 fail() { printf 'PALO: %s\n' "$*" >&2; exit 1; }
 
 MIGRATIONS=../backend/src/main/resources/db/migration
+JAVA_SOURCES=../backend/src/main/java
 REFERENCE=btl-qa-referentna-sema
 
 psql() {
@@ -167,6 +168,34 @@ fi
 sed -n 's/^V\([0-9][0-9]*\)__.*\.sql$/\1 &/p' "$live_raw" | sort -n > "$expected_raw"
 [ -s "$expected_raw" ] || fail "u $MIGRATIONS nema nijedne V<broj>__*.sql migracije, dakle checkout nije potpun"
 
+# THE SQL VERSIONS, kept apart before the Java ones join the list below: the reference database in
+# section 4 is built by applying a FILE per version, and a Java migration has no file to apply.
+sql_versions=$(cut -d' ' -f1 "$expected_raw" | tr '\n' ' ' | sed 's/ *$//')
+
+# THE JAVA MIGRATIONS, read off the file system and never named here. Flyway keeps a Java migration
+# in the same history under the same number, with the fully qualified CLASS as its script
+# (`com.btl.portal.web.V116__...`, no extension), so a list of SQL files alone is short by every one
+# of them and section 3 failed on every run from V116 on (27.11.2026). The class is made out of the
+# path, so a Java migration in another package is read the same way.
+[ -d "$JAVA_SOURCES" ] || fail "nema foldera $JAVA_SOURCES; skripta se pokrece iz /opt/btl-qa/deploy"
+java_found=$(mktemp)
+java_declared=$(mktemp)
+find "$JAVA_SOURCES" -type f -name 'V[0-9]*__*.java' | sort > "$java_found" \
+  || fail "$JAVA_SOURCES se ne cita, dakle Java migracije nisu nabrojane"
+# THE FLOOR: every class that extends BaseJavaMigration has to be one this found. A migration
+# named in a way the pattern above does not see is a migration the history carries and the
+# comparison would call extra, and the sentence would blame the database instead of the pattern.
+grep -rl 'extends BaseJavaMigration' "$JAVA_SOURCES" | sort > "$java_declared" || true
+if ! diff "$java_found" "$java_declared" > /dev/null; then
+  diff "$java_found" "$java_declared" | grep -E '^[<>]' || true
+  rm -f "$java_found" "$java_declared"
+  fail 'klase koje nasleduju BaseJavaMigration nisu isto sto i fajlovi V<broj>__*.java (- po imenu, + po nasledjivanju)'
+fi
+sed -e "s|^$JAVA_SOURCES/||" -e 's|\.java$||' -e 's|/|.|g' "$java_found" \
+  | sed -n 's/^\(.*\.\)\{0,1\}V\([0-9][0-9]*\)__.*$/\2 &/p' >> "$expected_raw"
+rm -f "$java_found" "$java_declared"
+sort -n -o "$expected_raw" "$expected_raw"
+
 # Into a file and not through a pipe, because `sh` has no pipefail: a psql that fails at the head of
 # a pipe is not seen, and the `|| fail` after it belongs to the last command of the pipe.
 psql "select version || ' ' || script from flyway_schema_history where success order by version::integer" \
@@ -217,18 +246,18 @@ until docker exec "$REFERENCE" pg_isready -q -h 127.0.0.1 -U postgres -d ref 2>/
   sleep 1
 done
 
-# In the order of the VERSIONS and not of the file names, and taken from the same `$want` section 3
+# In the order of the VERSIONS and not of the file names, and taken from the `$sql_versions` section 3
 # already sorted numerically, so the order has one home rather than two. A glob sorts V10 before V2,
 # and a round on 09.09.2026 measured what that does: the reference build dies on the first file and
 # blames the checkout, from V10 onwards, for ever.
-for version in $want; do
+for version in $sql_versions; do
   file=$(ls "$MIGRATIONS"/V"$version"__*.sql)
   [ "$(printf '%s\n' "$file" | wc -l)" = 1 ] \
     || fail "vise fajlova nosi verziju $version, sto ni Flyway ne prima: $file"
   docker exec -i "$REFERENCE" psql -q -v ON_ERROR_STOP=1 -U postgres -d ref -1 -f - < "$file" \
     || fail "$file ne prolazi ni na praznoj bazi, dakle checkout nije ono sto je spojeno"
 done
-say "referentna sema napravljena od $(printf '%s' "$want" | wc -w) migracija"
+say "referentna sema napravljena od $(printf '%s' "$sql_versions" | wc -w) SQL migracija (Java migracije su podaci, bez fajla za primenu)"
 
 # Only the two tokens go. pg_dump 18 fills them with a fresh random string on every run, so they
 # differ between any two dumps and say nothing; everything else stays, comments and blank lines
