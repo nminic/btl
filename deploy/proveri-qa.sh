@@ -180,8 +180,13 @@ sql_versions=$(cut -d' ' -f1 "$expected_raw" | tr '\n' ' ' | sed 's/ *$//')
 [ -d "$JAVA_SOURCES" ] || fail "nema foldera $JAVA_SOURCES; skripta se pokrece iz /opt/btl-qa/deploy"
 java_found=$(mktemp)
 java_declared=$(mktemp)
-find "$JAVA_SOURCES" -type f -name 'V[0-9]*__*.java' | sort > "$java_found" \
+# `find` writes into a file of its own BEFORE `sort` reads it: `sh` has no pipefail, so in
+# `find ... | sort > file || fail` the `|| fail` belongs to `sort` and a `find` that failed halfway left a
+# short list and the step went on (PENDING, review of PR 922, N2).
+find "$JAVA_SOURCES" -type f -name 'V[0-9]*__*.java' > "$java_found.raw" \
   || fail "$JAVA_SOURCES se ne cita, dakle Java migracije nisu nabrojane"
+sort "$java_found.raw" > "$java_found" || fail 'spisak Java migracija se ne sortira'
+rm -f "$java_found.raw"
 # THE FLOOR: every class that extends BaseJavaMigration has to be one this found. A migration
 # named in a way the pattern above does not see is a migration the history carries and the
 # comparison would call extra, and the sentence would blame the database instead of the pattern.
