@@ -295,14 +295,63 @@ dump_into() {
   [ -s "$4" ] || fail "the schema dump of $5 is empty, so the comparison below would claim nothing"
 }
 
+# EVERY DUMP IS PASSED THROUGH ONE ROUND TRIP FIRST: loaded into a scratch database inside the reference
+# container, and dumped again. The same fault as the one proveri-qa.sh measured on 11.12.2026 and
+# explains at length beside its own `izravnaj` (read that one, this is the same function in this
+# script's own words; the two live in two files on purpose, see below): `season_award_position_rewarded`
+# (V84) is written `position between 1 and 3 and (...)`, and a database BUILT by applying the migration
+# files holds `((A AND B) AND C)` while a database LOADED from a `pg_dump` holds `(A AND B AND C)`. The
+# condition is the same and the text is not. This step compares the reference, which is built from the
+# files, with production and QA, either of which may have been loaded from a dump (a restore does
+# exactly that), so the first line-for-line comparison here would fail on a database that is right,
+# on the very day the pour is run, naming a difference that is not one (PENDING, 11.12.2026). The
+# round trip puts all three into the one shape the server prints when it reads its own text, and it
+# softens nothing else: a number, an operator, a column or a connective that differs stays a difference.
+#
+# WHY A COPY AND NOT ONE FUNCTION BOTH SCRIPTS SOURCE. They run from two different folders of two
+# different checkouts (`/opt/btl/deploy` and `/opt/btl-qa/deploy`, one per stack), and from this script
+# the work files must be under `$WORK` and every docker command through `step`, which proveri-qa.sh
+# has neither of; a shared file would have to know both worlds. The price is two copies, so each says
+# where the other is, and the numbers in both are measured, not argued.
+#
+# THE FLOOR OF THE ROUND TRIP, because both sides go through this one function and a fault in it is on
+# both alike, which a comparison of the two cannot see. Two questions, each answered by the thing it is
+# about. WAS ANYTHING LOADED, AND WAS IT THE SCRATCH DATABASE THAT WAS DUMPED: the text that is loaded
+# ends with a statement of this function's own, `create table public.round_trip_mark ()`, which is in no
+# migration and no dump, so if it is in what comes out the text was loaded to its last statement and
+# the dump was taken of the database it was loaded into. WAS ALL OF IT LOADED: what comes out is not
+# shorter than what went in (6469 lines in and 6469 out on the reference, measured 11.12.2026), which
+# is the guard of a text cut off on the way in that still ended in valid SQL.
+round_trip() {
+  ref_sql -c "drop database if exists \"$2\"" -c "create database \"$2\"" > /dev/null \
+    || fail "cannot make the scratch database $2 for $3"
+  # `cat` is the last command of the pipe, so its status is the pipe's: the status of `printf` cannot be lost.
+  printf 'create table public.round_trip_mark ();\n' | cat "$1" - > "$WORK/$2.marked" \
+    || fail "cannot make the text to load back for $3"
+  step docker exec -i "$REFERENCE" psql -q -v ON_ERROR_STOP=1 -U postgres -d "$2" -f - < "$WORK/$2.marked" > /dev/null \
+    || fail "the schema dump of $3 cannot be loaded back, so the comparison below would claim nothing"
+  step docker exec "$REFERENCE" pg_dump -U postgres -d "$2" --schema-only --no-owner --no-acl > "$WORK/$2.round" \
+    || fail "pg_dump against the scratch database $2 ($3) did not pass"
+  [ -s "$WORK/$2.round" ] || fail "the schema dump of $3 after loading it back is empty"
+  grep -q '^CREATE TABLE public\.round_trip_mark ' "$WORK/$2.round" \
+    || fail "the schema dump of $3 after loading it back lacks the mark the scratch database got after the load, so nothing was loaded or another database was dumped"
+  lines_in=$(wc -l < "$1" | tr -d ' ')
+  lines_out=$(wc -l < "$WORK/$2.round" | tr -d ' ')
+  [ "$lines_out" -ge "$lines_in" ] \
+    || fail "the schema dump of $3 has $lines_in lines and $lines_out after loading it back, so it was not loaded whole"
+  ref_sql -c "drop database \"$2\"" > /dev/null || fail "the scratch database $2 ($3) cannot be dropped"
+}
+
 dump_into "$REFERENCE" postgres ref "$WORK/ref.raw" 'the reference'
-clean "$WORK/ref.raw" > "$WORK/ref.sql"
+round_trip "$WORK/ref.raw" round_reference 'the reference'
+clean "$WORK/round_reference.round" > "$WORK/ref.sql"
 
 dump_into "$PROD_DB" "$PROD_ROLE" "$PROD_NAME" "$WORK/production.raw" production
 dump_into "$QA_POSTGRES" "$QA_ROLE" "$QA_NAME" "$WORK/qa.raw" QA
 
 for side in production qa; do
-  clean "$WORK/$side.raw" > "$WORK/$side.sql"
+  round_trip "$WORK/$side.raw" "round_$side" "$side"
+  clean "$WORK/round_$side.round" > "$WORK/$side.sql"
   if ! diff -u "$WORK/ref.sql" "$WORK/$side.sql" > "$WORK/$side.diff"; then
     say "difference (- what the migrations describe, + what $side carries):"
     sed -n '3,$p' "$WORK/$side.diff" | grep -E '^[-+]' || true

@@ -73,8 +73,10 @@
 # WHAT IT STILL DOES NOT SEE, measured rather than assumed:
 #
 #   - ROWS. Whether every table the migrations seed still holds as many rows as they leave is
-#     section 5; whether a migration says what it should say is the gate's question, answered
-#     against a schema built from nothing.
+#     section 5, by COUNT in every table but `text_translation`, which is held row by row and not by
+#     count (it grows on QA by itself, so a seeded row must be there and the rest may be anything);
+#     whether a migration says what it should say is the gate's question, answered against a schema
+#     built from nothing.
 #   - WHO OWNS an object, and the privileges on a column, a sequence or the schema. The dumps are
 #     taken `--no-owner --no-acl`, because the reference is built by `postgres` and QA runs as
 #     `btl_qa`, so ownership differs on every row by construction. What is compared instead is the
@@ -115,8 +117,15 @@ live=$(mktemp)
 expected=$(mktemp)
 live_raw=$(mktemp)
 expected_raw=$(mktemp)
+java_found=$(mktemp)
+java_declared=$(mktemp)
+# The files that are written NEXT TO one of the four above, named after it, are removed with it:
+# `.round` by the round trip of section 4, `.marked` by the same function, `.raw` by the list of
+# Java migrations of section 3. They used to be removed on the way through the script and by nothing
+# else, so a run that ended between the writing and the removing left them in /tmp (PENDING, review
+# of PR 923, N1; only the schema is in them, but the schema is what this tool is about).
 # shellcheck disable=SC2064
-trap "docker rm -f '$REFERENCE' >/dev/null 2>&1 || true; rm -f '$live' '$expected' '$live_raw' '$expected_raw'" EXIT
+trap "docker rm -f '$REFERENCE' >/dev/null 2>&1 || true; rm -f '$live' '$expected' '$live_raw' '$expected_raw' '$java_found' '$java_declared' '$java_found.raw' '$live_raw.round' '$expected_raw.round' '$live_raw.marked' '$expected_raw.marked'" EXIT
 
 say '--- 1. kontejneri ---'
 docker compose -f compose.qa.yml ps --format '{{.Name}}\t{{.State}}\t{{.Status}}'
@@ -178,8 +187,6 @@ sql_versions=$(cut -d' ' -f1 "$expected_raw" | tr '\n' ' ' | sed 's/ *$//')
 # of them and section 3 failed on every run from V116 on (27.11.2026). The class is made out of the
 # path, so a Java migration in another package is read the same way.
 [ -d "$JAVA_SOURCES" ] || fail "nema foldera $JAVA_SOURCES; skripta se pokrece iz /opt/btl-qa/deploy"
-java_found=$(mktemp)
-java_declared=$(mktemp)
 # `find` writes into a file of its own BEFORE `sort` reads it: `sh` has no pipefail, so in
 # `find ... | sort > file || fail` the `|| fail` belongs to `sort` and a `find` that failed halfway left a
 # short list and the step went on (PENDING, review of PR 922, N2).
@@ -305,15 +312,53 @@ docker exec "$REFERENCE" pg_dump -U postgres -d ref --schema-only --no-owner --n
 #
 # The scratch databases are inside the reference container and go with it, and nothing of the
 # live database is touched: its dump is only read, as before.
+#
+# THE ROUND TRIP HAS A FLOOR OF ITS OWN, because both sides go through this one function and so a
+# fault in it is on both sides alike, which is the one thing a comparison of the two cannot see
+# (PENDING, review of PR 923, S1). Measured on a stand-in for QA with an index changed on purpose, in
+# which the comparison below MUST fail: a loading line without `-i` loads nothing (the reference
+# container gets no standard input), the scratch database stays empty, the dump of it is 720 bytes
+# and `[ -s ]` is satisfied, and both sides are then the same empty text, so the run ended with exit 0
+# and "sema se poklapa, redova: 25"; and a `pg_dump` that is pointed at `ref` instead of the scratch
+# database dumps the reference twice and ended with exit 0 as well, "redova: 6467". A failure that is
+# LOUD (a load that exits non-zero) was already caught; these two are quiet.
+#
+# TWO QUESTIONS, then, and each is answered by the thing it is about:
+#   - WAS ANYTHING LOADED, and was it the scratch database that was dumped? The text loaded ends with a
+#     statement of this function's own, `create table public.izravnano_oznaka ()`, which exists in no
+#     migration and no dump (written with its schema, because a dump ends with an empty `search_path`). If it is in what comes out, the text was loaded to its last statement and
+#     the dump was taken of the database it was loaded into: a load that loaded nothing and a dump of
+#     another database both lack it. The table is the same on both sides, so it is no difference.
+#   - WAS ALL OF IT LOADED? What comes out is NOT SHORTER than what went in. Measured 11.12.2026 on the
+#     reference: 6469 lines in and 6469 out, and again 6469 on the second pass, the changed shape of
+#     a condition does not move a line break; so it is "not shorter" here and the marker's few lines
+#     are on top. This is the guard of a text that was cut off on the way in and still ended in valid
+#     SQL, which the marker alone does not see.
+# Written beside the guards, as the owner's rule asks, are the mutations that fall on them: no `-i`
+# on the loading line, `-d ref` on the `pg_dump` line, no marker in the text, and a cut-off input.
+#
+# THE SAME FUNCTION LIVES IN deploy/pour-from-qa.sh as `round_trip`, in step 4 there, for the same
+# reason (its comparison is the reference against production and QA). A copy and not a shared file,
+# because that script keeps its work files under `$WORK` and sends every docker command through
+# `step`, which this one has neither of; a change to the guards here is a change there.
 izravnaj() {
   docker exec "$REFERENCE" psql -q -v ON_ERROR_STOP=1 -U postgres -d ref \
     -c "drop database if exists \"$2\"" -c "create database \"$2\"" > /dev/null \
     || fail "ne moze da se napravi pomocna baza $2 za $3"
-  docker exec -i "$REFERENCE" psql -q -v ON_ERROR_STOP=1 -U postgres -d "$2" -f - < "$1" > /dev/null \
+  # `cat` is the last command of the pipe, so its status is the pipe's: the status of `printf` cannot be lost.
+  printf 'create table public.izravnano_oznaka ();\n' | cat "$1" - > "$1.marked" \
+    || fail "ne moze da se napravi ulaz za ponovno ucitavanje ($3)"
+  docker exec -i "$REFERENCE" psql -q -v ON_ERROR_STOP=1 -U postgres -d "$2" -f - < "$1.marked" > /dev/null \
     || fail "ispis seme ($3) se ne moze ponovo ucitati, dakle poredjenje ispod ne bi tvrdilo nista"
   docker exec "$REFERENCE" pg_dump -U postgres -d "$2" --schema-only --no-owner --no-acl > "$4" \
     || fail "pg_dump nad pomocnom bazom $2 ($3) nije prosao"
   [ -s "$4" ] || fail "ispis seme posle ponovnog ucitavanja ($3) je prazan"
+  grep -q '^CREATE TABLE public\.izravnano_oznaka ' "$4" \
+    || fail "ispis seme posle ponovnog ucitavanja ($3) ne nosi oznaku koju je pomocna baza dobila posle ucitavanja, dakle nista nije ucitano ili je ispisana druga baza"
+  lines_in=$(wc -l < "$1" | tr -d ' ')
+  lines_out=$(wc -l < "$4" | tr -d ' ')
+  [ "$lines_out" -ge "$lines_in" ] \
+    || fail "ispis seme ($3) ima $lines_in redova, a posle ponovnog ucitavanja $lines_out, dakle nije ucitan ceo"
   docker exec "$REFERENCE" psql -q -v ON_ERROR_STOP=1 -U postgres -d ref \
     -c "drop database \"$2\"" > /dev/null || fail "pomocna baza $2 ($3) se ne brise"
 }
@@ -524,8 +569,14 @@ say '--- 5. sifarnici nose ono sto migracija tvrdi ---'
 # `text_translation` (measured 11.12.2026 on QA, after the merge of PR 923: 199 rows against the 49
 # the migrations seed, the 150 extra all `origin = 'machine'`, which the portal makes by itself in
 # the course of its work, TextsAreTranslated). The other eleven tables the reference holds rows in
-# were counted the same day and every one matched, and no code of the backend writes to any of
-# them, so they are closed lists and stay under equality.
+# were counted the same day and every one matched. The code of the backend writes to ONE of them,
+# `price_row`, and only by `update` (PricingWriteApi, `update price_row set label, eur, rsd where key
+# = ?`), which changes what a row says and not how many there are; no code inserts into or deletes
+# from any of the eleven (measured 11.12.2026: every `insert into`, `update`, `delete from` and
+# `truncate` in backend/src/main/java, with the string pieces of a statement joined, and no JPA
+# entity exists). So as to the NUMBER of rows they are closed lists and stay under equality, and
+# what this section does not see is a `price_row` whose price was edited, which is the purpose of
+# that route and not a fault.
 counts="select table_name || ' ' || (xpath('/row/c/text()',
        query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text
   from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by 1"
@@ -588,7 +639,7 @@ if [ "$missing" != 0 ]; then
   LC_ALL=C comm -23 "$expected" "$live" | head -5
   fail "text_translation: $missing zasejanih redova nema na QA ili im je tekst izmenjen"
 fi
-say "text_translation: svih $(wc -l < "$expected") zasejanih redova je na QA, a ukupno ih je $(wc -l < "$live") (ostali su masinski)"
+say "text_translation: svih $(wc -l < "$expected") zasejanih redova je na QA, a ukupno ih je $(wc -l < "$live"), od cega ih migracije ne seju $(( $(wc -l < "$live") - $(wc -l < "$expected") ))"
 
 say ''
 say 'SVE PROVERE PROSLE'
