@@ -163,6 +163,25 @@ describe('the table of an earlier season drawn live', () => {
     expect(field.map((one) => one.memberNumber)).toEqual([ANA, LAZAR, LUKA])
   })
 
+  it('stands in nobody for a run of a year its runner was no member of, though the server names his band', () => {
+    /* `inItsSeason: false` and `inItsStanding: false` BESIDE a band: the server answers the band of a year he
+       held no membership in (there is no row of it to withhold the band by), so the band is no sign that a
+       season counts the run. What does is `standingSeasonOf`, and not the year the run was made in
+       (`yearOf`), which says 2027 here as well. */
+    const noMemberThatYear = run('000015', '2027-06-01', 77, runner('Nikad', 'Član', '25-39'), {
+      inItsSeason: false,
+      inItsStanding: false,
+    })
+    const results = [...RESULTS, noMemberThatYear]
+
+    expect(theFieldOf(COMPETITORS, results, 2027).map((one) => one.memberNumber)).toEqual([ANA, LAZAR, LUKA])
+    expect(numbers(rankingFor(COMPETITORS, results, { season: 2027, gender: 'M' }))).toEqual([LAZAR, ANA, LUKA])
+    expect(categoriesOf(COMPETITORS, results, 'M', 2027)).toEqual(['M25-39'])
+    expect(
+      categoriesOf(COMPETITORS, [...results, { ...noMemberThatYear, runner: runner('Nikad', 'Član', '40-54') }], 'M', 2027),
+    ).toEqual(['M25-39'])
+  })
+
   it('never draws a listed member out of his result, and never twice', () => {
     const field = theFieldOf(COMPETITORS, RESULTS, 2028)
 
@@ -181,9 +200,22 @@ describe('the table of an earlier season drawn live', () => {
   })
 
   it('is not in the table of the season running, which serves none of his runs', () => {
-    const rows = rankingWithEverybody(COMPETITORS, RESULTS, { season: 2029, gender: 'M' }, '2029-03-01')
+    /* A run of 2029 of Lazar, as the server answers it for a member whose fee has lapsed and who holds no
+       membership of the season running (`ResultApi`): `inItsSeason: false` beside the band of that year.
+       Without it the table is empty because nothing was run, and the case measures nothing. */
+    const lazarOfTheSeasonRunning = run(LAZAR, '2029-02-01', 60, LAZAR_2028, {
+      inItsSeason: false,
+      inItsStanding: false,
+    })
+    const rows = rankingWithEverybody(
+      COMPETITORS,
+      [...RESULTS, lazarOfTheSeasonRunning],
+      { season: 2029, gender: 'M' },
+      '2029-03-01',
+    )
 
     expect(numbers(rows)).toEqual([])
+    expect(theFieldOf(COMPETITORS, [...RESULTS, lazarOfTheSeasonRunning], 2029)).toBe(COMPETITORS)
     expect(numbers(rankingWithEverybody(
       [listed(ANA, { categories: [{ season: 2029, ageBand: '25-39', beginner: false }] })],
       RESULTS,
@@ -214,6 +246,39 @@ describe('the table of an earlier season drawn live', () => {
     expect(theFieldOf(COMPETITORS, RESULTS, WARM_UP)).toBe(COMPETITORS)
     expect(numbers(topByCategory(COMPETITORS, RESULTS, WARM_UP, 'long', 10))).toEqual([ANA])
     expect(numbers(bestSingleRaces(COMPETITORS, RESULTS, WARM_UP, 10))).toEqual([ANA])
+  })
+})
+
+describe('the member whose fee lapsed carries his gender and his beginner mark of the result', () => {
+  /* Every stand-in of the fixture above is a man and none is a beginner, so a table that took the gender
+     from nowhere (a constant) or the mark from nowhere would read the same. These two are the other states
+     of those two facts, kept in their own arrays so the tables above are not moved. */
+  const MIRA = '000011'
+  const RADE = '000013'
+
+  const mira = runner('Mira', 'Isteklić', '25-39')
+  const rade = runner('Rade', 'Početnik', '25-39')
+  const results = [
+    run(MIRA, '2027-04-01', 40, { ...mira, gender: 'F' }),
+    run(RADE, '2027-04-02', 30, { ...rade, beginner: true }),
+    run(ANA, '2027-04-03', 20, ANA_RAN),
+  ]
+
+  it('puts a woman in the table of the women and not in the table of the men', () => {
+    expect(numbers(rankingFor(COMPETITORS, results, { season: 2027, gender: 'F' }))).toEqual([MIRA])
+    expect(numbers(rankingFor(COMPETITORS, results, { season: 2027, gender: 'M' }))).toEqual([RADE, ANA])
+    expect(theFieldOf(COMPETITORS, results, 2027).find((one) => one.memberNumber === MIRA)?.gender).toBe('F')
+    expect(categoriesOf(COMPETITORS, results, 'F', 2027)).toEqual(['Ž25-39'])
+  })
+
+  it('files a beginner under the beginners, and offers that filter', () => {
+    expect(categoriesOf(COMPETITORS, results, 'M', 2027)).toEqual(['M R', 'M25-39'])
+    expect(numbers(rankingFor(COMPETITORS, results, { season: 2027, gender: 'M', categoryCode: 'M R' }))).toEqual([
+      RADE,
+    ])
+    expect(numbers(rankingFor(COMPETITORS, results, { season: 2027, gender: 'M', categoryCode: 'M25-39' }))).toEqual([
+      ANA,
+    ])
   })
 })
 
