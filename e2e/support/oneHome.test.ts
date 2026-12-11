@@ -33,6 +33,10 @@ const THE_READERS_OF_THE_PATH = ['ofThisRun', 'makeTheStateFolder']
  * was passed by a reader that handed the bare path out). A function that returns `dirname(imagesFile())` is found there, by what it answers.
  * This question stays for what the other cannot see: an exported function that USES `THE_STATE` itself (removes it, writes into it)
  * without ever returning it, and it is the only one that reads a source that is not run.
+ *
+ * <p>WHAT THE TWO TOGETHER DO NOT CLOSE (PENDING, PR 920, medium): the five functions of `NOT_CALLED` below are not called, so the
+ * second question never sees what they answer, and a path under `.state` derived inside one of them is seen by this question by the
+ * NAME `THE_STATE` only. A function there that builds its path from another route to the folder is in neither question.
  */
 export function handsOutTheStatePath(source: string, inTheHome: boolean): string[] {
   const file = ts.createSourceFile('probe.ts', source, ts.ScriptTarget.Latest, true)
@@ -139,7 +143,11 @@ const CALLED_WITHOUT_A_STACK = [
   'journeySessions', 'releaseContext', 'releaseFile', 'releaseOverride', 'releaseSessions',
 ]
 
-/** The ones that cannot be called without a stack, each with the reason; one that is no longer exported fails the test, so the table does not outlive the function. */
+/**
+ * The ones that cannot be called without a stack, each with the reason; one that is no longer exported fails the test, so the table does not outlive the function.
+ * THE BOUNDARY, written and not left to be found: these five are seen only by the NAME `THE_STATE`, by the question about the bare path at the top of this file,
+ * and not by what they answer, since nothing here calls them. The derived `.state` path inside one of them is covered by that name and by no behaviour.
+ */
 const NOT_CALLED = new Map([
   ['compose', 'spawns `docker compose` over a project'],
   ['composeWith', 'spawns `docker compose` over a project'],
@@ -181,7 +189,8 @@ function whatItAnswered(call: () => unknown): unknown {
   }
 }
 
-const THE_ARGUMENTS = ['', '2027-03-15', 'x', '.', '..']
+/** A SAMPLE of arguments and not all of them: the empty one, every day the suite is read as (`theHome.DAYS`, so a day that arrives is asked too), and three odd ones. */
+const THE_ARGUMENTS = ['', ...theHome.DAYS, 'x', '.', '..']
 
 test('and no function of the home answers with the folder of the state or its parent: asked of what each one RETURNS, by calling it', () => {
   const was = { run: process.env.E2E_RUN, day: process.env.BTL_E2E_DAY }

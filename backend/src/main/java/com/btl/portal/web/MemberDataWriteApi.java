@@ -639,7 +639,15 @@ class MemberDataWriteApi {
 			   clause, so the violation is caught behind a savepoint, which takes back exactly this
 			   statement and leaves the transaction usable (the shape `MemberMembershipApi` gives its
 			   exemption). Any duplicate key is this index: the statement writes the address and no
-			   other unique column. */
+			   other unique column.
+
+			   THE BOUNDARY, measured 11.12.2026 (review of PR 921/922): the `rollback to` below has no
+			   guard. Taken out, `ATwoCorrectionsToOneAddressAtOnceTest` stays green (1 case), and no case
+			   can be written for it, because this transaction has written NOTHING before the savepoint
+			   (only the two holds above and reads), so a transaction left aborted instead of taken back to
+			   here commits the same empty set as one taken back. The statement is kept for the day a write
+			   is put above this line; that day a case that writes first and then meets the index is the
+			   guard, and this paragraph is to be deleted with it. */
 			db.sql("savepoint before_the_address_moved").update();
 
 			Optional<Boolean> hasNoPassword;
