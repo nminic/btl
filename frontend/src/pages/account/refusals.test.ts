@@ -140,12 +140,71 @@ function declaredBy(owner: string, name: string): string[] {
  * decision rather than letting a key stand.
  */
 function answerableBy(file: string): string[] {
-  const java = readFileSync(join(WEB, file), 'utf-8')
-  const borrowed = [...java.matchAll(/\b([A-Z]\w*)\.([A-Z][A-Z0-9_]*)\b/g)].flatMap(([, owner, name]) =>
-    owner === undefined || name === undefined ? [] : declaredBy(owner, name),
-  )
+  return answerableIn(file, readFileSync(join(WEB, file), 'utf-8'))
+}
 
-  return [...reasonsIn(file), ...borrowed]
+/** {@link answerableBy} over a source handed in, so a case can hold what one added line does to it. */
+function answerableIn(file: string, java: string): string[] {
+  return [...reasonsIn(file), ...borrowedIn(java).map(([, value]) => value)]
+}
+
+/**
+ * EVERY NAME OF ANOTHER CLASS THE CODE OF A ROUTE READS, with the class it is declared by: the owner, so
+ * that what the owner excuses as `NOT_A_REASON` (a subject line, a word of the schema) stays excused here.
+ *
+ * <p><b>The code and not the comments, since PR 916 (PENDING, „SREDNJI 1. Pod `refusals.test.ts` se tiho
+ * proširuje”).</b> It read the whole file, so `// LeagueWriteApi.THE_SEASON_IS_FROZEN` above a line, or a
+ * `{@link}` in a javadoc, made that reason answerable by a route that never names it, and a key left behind
+ * on the route's screen passed both cases below. A comment says what a reader should know, never what the
+ * route answers.
+ */
+function borrowedIn(java: string): [owner: string, value: string][] {
+  return [...codeOf(java).matchAll(/\b([A-Z]\w*)\.([A-Z][A-Z0-9_]*)\b/g)].flatMap(([, owner, name]) =>
+    owner === undefined || name === undefined
+      ? []
+      : declaredBy(owner, name).map((value): [string, string] => [`${owner}.java`, value]),
+  )
+}
+
+/**
+ * The Java source with every comment and the inside of every literal blanked out, read the way the compiler
+ * reads it: a `//` or a `/*` inside a string or a character literal opens nothing (`"https://..."` is a string, and
+ * the code after it on the same line is still code), a text block is a string until its closing `"""`, and a
+ * name written inside a string (`"LeagueWriteApi.THE_SEASON_IS_FROZEN"`) is words, not a reference.
+ */
+function codeOf(java: string): string {
+  let out = ''
+  let at = 0
+
+  while (at < java.length) {
+    if (java.startsWith('//', at)) {
+      const end = java.indexOf('\n', at)
+      at = end === -1 ? java.length : end
+    } else if (java.startsWith('/*', at)) {
+      const end = java.indexOf('*/', at + 2)
+      at = end === -1 ? java.length : end + 2
+      out += ' '
+    } else {
+      const quote = ['"""', '"', "'"].find((one) => java.startsWith(one, at))
+
+      if (quote === undefined) {
+        out += java.charAt(at)
+        at += 1
+      } else {
+        let end = at + quote.length
+
+        while (end < java.length && !java.startsWith(quote, end)) {
+          end += java.charAt(end) === '\\' ? 2 : 1
+        }
+
+        end = Math.min(end + quote.length, java.length)
+        out += `${quote} ${quote}`
+        at = end
+      }
+    }
+  }
+
+  return out
 }
 
 /**
@@ -155,12 +214,15 @@ function answerableBy(file: string): string[] {
  * declares it. A screen is registered on the line of every route it meets (`WHEN_PAYING_OVER_THE_EXEMPTION`
  * on two), so what it may claim is what THOSE routes can answer, and nothing another route declares.
  */
-function claimedBeyondTheirRoutes(lines: [file: string, screens: Record<string, string>[], howMany: number][]): string[] {
+function claimedBeyondTheirRoutes(
+  lines: [file: string, screens: Record<string, string>[], howMany: number][],
+  answerableOf: (file: string) => string[] = answerableBy,
+): string[] {
   const screens = new Set(lines.flatMap(([, ofTheLine]) => ofTheLine))
 
   return [...screens].flatMap((screen) => {
     const files = lines.filter(([, ofTheLine]) => ofTheLine.includes(screen)).map(([file]) => file)
-    const answerable = new Set(files.flatMap(answerableBy))
+    const answerable = new Set(files.flatMap((file) => answerableOf(file)))
 
     return Object.keys(screen)
       .filter((reason) => !answerable.has(reason))
@@ -782,8 +844,67 @@ describe('the reasons the server can name', () => {
       howMany,
     )
     expect(
-      refusalsIn(file).filter((reason) => !screens.some((screen) => Object.hasOwn(screen, reason))),
+      [...refusalsIn(file), ...borrowedRefusalsIn(file)].filter(
+        (reason) => !screens.some((screen) => Object.hasOwn(screen, reason)),
+      ),
     ).toEqual([])
+  })
+
+  /**
+   * THE REASONS A ROUTE ANSWERS BY NAMING ANOTHER CLASS'S CONSTANT, asked of its screen like its own since PR
+   * 916 (PENDING, „Pod u drugom smeru”). The case above read only what the file declares, so
+   * `theGroupIsEmpty`, which `ResultsByTheLeagueApi` answers as `CompetitorWriteApi.THE_GROUP_IS_EMPTY`,
+   * could be taken out of `event/leagueResultWrites.ts` and every case stayed green. What the owner excuses
+   * as `NOT_A_REASON` is excused here too, and nothing it lists in `NOT_YET_ON_ANY_SCREEN` is: that table
+   * waits for the OWNER's screen, and the borrowing route's screen is already here.
+   *
+   * <p><b>Only a name whose owner is a file of this table, and that is the boundary.</b> A constant of a
+   * file on the table is a reason unless `NOT_A_REASON` says it is not, which is what the count beside it
+   * forces somebody to decide; a constant of any other class was never decided at all, and the code of a
+   * route names plenty of them that are not reasons (`SessionCookie.NAME`, `CompetitorApi.OVER_THE_MEMBERS`,
+   * a fragment of SQL in `AttendanceApi`). So `ResultWriteApi.THE_RACE_HAS_NOT_BEEN_RUN`, which
+   * `ResultsByTheLeagueApi` answers with, is not asked here: `ResultWriteApi.java` is not on the table, and
+   * `event/leagueResultWrites.ts` keeps its sentence apart for that reason. The direction the floor errs
+   * in is the old one, a reason not asked, never a sentence demanded for something that is not a reason.
+   */
+  function borrowedRefusalsIn(file: string): string[] {
+    return borrowedIn(readFileSync(join(WEB, file), 'utf-8'))
+      .filter(([owner]) => routes.some(([named]) => named === owner))
+      .filter(([owner, value]) => !(NOT_A_REASON[owner] ?? []).includes(value))
+      .map(([, value]) => value)
+  }
+
+  it('and a reason a route borrows by name is asked of its screen as well', () => {
+    expect(borrowedRefusalsIn('ResultsByTheLeagueApi.java'), 'the borrowed name is not read').toContain(
+      'theGroupIsEmpty',
+    )
+    expect(borrowedRefusalsIn('CompetitorWriteApi.java'), 'a subject line the owner excuses is a reason').not.toContain(
+      'Trkački par je raskinut',
+    )
+  })
+
+  it('and a name of another class that stands only in a comment answers nothing', () => {
+    /* The mutation of SREDNJI 1, PR 916: a key left on the screen of `EventWriteApi`, with the borrowed name
+       written above a line of the route rather than in it. The second half is the control, the same name as
+       code, which the route then does answer; and the third is the string that holds `//`, which a reading
+       by lines would take for a comment and lose the code after it. */
+    const event = readFileSync(join(WEB, 'EventWriteApi.java'), 'utf-8')
+    const leftBehind = { ...WHEN_WRITING_AN_EVENT, theSeasonIsFrozen: 'left behind' }
+    const withAdded = (line: string) => (file: string) =>
+      file === 'EventWriteApi.java' ? answerableIn(file, `${event}\n${line}\n`) : answerableBy(file)
+    const claimed = (line: string) =>
+      claimedBeyondTheirRoutes([['EventWriteApi.java', [leftBehind], 12]], withAdded(line))
+
+    expect(claimed('// LeagueWriteApi.THE_SEASON_IS_FROZEN')).toEqual(['EventWriteApi.java: theSeasonIsFrozen'])
+    expect(claimed('/** {@link LeagueWriteApi#x} LeagueWriteApi.THE_SEASON_IS_FROZEN */')).toEqual([
+      'EventWriteApi.java: theSeasonIsFrozen',
+    ])
+    expect(claimed('String a = LeagueWriteApi.THE_SEASON_IS_FROZEN;')).toEqual([])
+    expect(claimed('String a = "https://x"; String b = LeagueWriteApi.THE_SEASON_IS_FROZEN;')).toEqual([])
+    expect(claimed('char a = \'"\'; String b = LeagueWriteApi.THE_SEASON_IS_FROZEN;')).toEqual([])
+    expect(claimed('String a = "// LeagueWriteApi.THE_SEASON_IS_FROZEN";')).toEqual([
+      'EventWriteApi.java: theSeasonIsFrozen',
+    ])
   })
 
   it('and the screens claim no reason their route cannot answer', () => {
