@@ -119,17 +119,19 @@ class ATwoCorrectionsToOneAddressAtOnceTest {
 		db.sql("delete from competitor where id = ?").param(him).update();
 	}
 
-	private int corrected() throws Exception {
-		return http.perform(put("/api/members/009917/data").with(csrf())
+	private String corrected() throws Exception {
+		var answer = http.perform(put("/api/members/009917/data").with(csrf())
 						.contentType(MediaType.APPLICATION_JSON).content("{\"email\": \"" + THE_ONE_BOTH_WANT + "\"}")
 						.cookie(new Cookie(SessionCookie.NAME, moderatorsSession)))
-				.andReturn().getResponse().getStatus();
+				.andReturn().getResponse();
+
+		return answer.getStatus() + " " + answer.getContentAsString();
 	}
 
 	@Test
 	void theAddressAnotherCorrectionHoldsUncommittedIsRefusedAsTakenAndNotAnsweredWith500() throws Exception {
 		ExecutorService pressing = Executors.newSingleThreadExecutor();
-		List<Future<Integer>> pressed = new ArrayList<>();
+		List<Future<String>> pressed = new ArrayList<>();
 
 		try {
 			try (AHeldTransaction first = new AHeldTransaction(pool)) {
@@ -142,7 +144,7 @@ class ATwoCorrectionsToOneAddressAtOnceTest {
 			}
 
 			assertThat(pressed.getFirst().get(30, TimeUnit.SECONDS)).as("the correction that came second")
-					.isEqualTo(409);
+					.isEqualTo("409 {\"reason\":\"" + MemberDataWriteApi.THE_ADDRESS_IS_TAKEN + "\"}");
 			assertThat(db.sql("select email from account where competitor_id = ?").param(him)
 					.query(String.class).single()).as("his address is as it stood").isEqualTo(HIS);
 			assertThat(db.sql("select count(*) from account where lower(email) = lower(?)")
