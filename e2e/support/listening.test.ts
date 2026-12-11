@@ -73,3 +73,32 @@ test('the console line Chrome writes for it is the runner\'s too, and the same l
     'something else said net::ERR_NETWORK_CHANGED (http://portal.test/assets/x.js)',
   ])
 })
+
+/** Names of the codes Chrome gives a failed request (`net::ERR_*`, those `route.abort` and a real network can produce), none of which is the one the runner's own network gives (PENDING, PR 917, low 1). */
+const OTHER_CODES_OF_CHROME = [
+  'FAILED', 'ABORTED', 'CONNECTION_RESET', 'CONNECTION_REFUSED', 'CONNECTION_CLOSED', 'CONNECTION_TIMED_OUT', 'CONNECTION_FAILED',
+  'INTERNET_DISCONNECTED', 'ADDRESS_UNREACHABLE', 'NAME_NOT_RESOLVED', 'TIMED_OUT', 'BLOCKED_BY_CLIENT', 'BLOCKED_BY_RESPONSE', 'ACCESS_DENIED',
+  'SSL_PROTOCOL_ERROR', 'CERT_AUTHORITY_INVALID', 'EMPTY_RESPONSE', 'TOO_MANY_REDIRECTS', 'NETWORK_ACCESS_DENIED', 'NETWORK_IO_SUSPENDED',
+].map((one) => `net::ERR_${one}`)
+
+test('and no other code of Chrome is let through, on either ear: the ear lets through that one code and does not widen to its neighbours', async () => {
+  assert.ok(OTHER_CODES_OF_CHROME.length >= 10 && !OTHER_CODES_OF_CHROME.includes('net::ERR_NETWORK_CHANGED'))
+
+  const one = await anEarOnAFakeContext()
+
+  for (const code of OTHER_CODES_OF_CHROME) {
+    one.failed(code)
+    one.wrote(`Failed to load resource: ${code}`)
+  }
+
+  assert.deepEqual(
+    one.ears.heard().failed,
+    OTHER_CODES_OF_CHROME.map((code) => `${code} GET http://portal.test/assets/x.js`),
+    'a code that is not the runner\'s own network was let through on the request ear',
+  )
+  assert.deepEqual(
+    one.ears.heard().console,
+    OTHER_CODES_OF_CHROME.map((code) => `Failed to load resource: ${code} (http://portal.test/assets/x.js)`),
+    'a code that is not the runner\'s own network was let through on the console ear',
+  )
+})
