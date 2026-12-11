@@ -949,8 +949,11 @@ describe('the grid of a competition, in the details the review found unguarded',
        in a season he ran (PDL P11, 03.10.2026, `theFieldOf`), so the answer has to say what the server says of
        a run in a year its member was no member of: `inItsSeason: false`, and `inItsStanding: false` with it,
        beside the band of that year the runner still carries (`ResultApi.runner`). The runs are NOT taken out
-       of the answer: a screen that drew the member out of the year of such a run would draw him here, and
-       an answer with no runs at all would leave nothing to be drawn or left out. */
+       of the answer, so that the screen is given something to draw or leave out. WHAT THIS CASE DOES NOT
+       MEASURE (11.12.2026, review of PR 921): which year `theFieldOf` reads. Reading `yearOf(result)` in
+       its condition in place of `standingSeasonOf(result)` leaves this file green (48 passed), so the
+       case holds the empty list and the page drawn from the flags of the answer, and the rule of the year
+       is held where `theFieldOf` is measured, not here. */
     const real = globalThis.fetch
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       if (String(input) === '/api/results') {
