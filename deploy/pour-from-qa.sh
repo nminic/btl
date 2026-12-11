@@ -114,6 +114,7 @@ esac
 
 PROD_COMPOSE=compose.prod.yml
 MIGRATIONS=../backend/src/main/resources/db/migration
+JAVA_SOURCES=../backend/src/main/java
 SQL=pour-from-qa
 REFERENCE=btl-pour-reference
 QA_POSTGRES=qa-postgres
@@ -191,6 +192,37 @@ IMAGE=$(docker inspect -f '{{.Image}}' "$PROD_DB")
 want=$(ls "$MIGRATIONS" | sed -n 's/^V\([0-9][0-9]*\)__.*\.sql$/\1/p' | sort -n | tr '\n' ' ' | sed 's/ *$//')
 [ -n "$want" ] || fail "$MIGRATIONS holds no V<number>__*.sql at all, so the checkout is not complete"
 
+# `$want` IS THE SQL VERSIONS ONLY, and stays that: the reference database below is built by applying
+# a FILE per version, and a Java migration has no file to apply. What each database's history is
+# compared with in section 3 is `$all_versions`, which adds the Java ones. Left as `$want` that
+# comparison was short by every one of them and failed on every run from V116 on, the fault
+# proveri-qa.sh section 3 had until 11.12.2026 and is written beside the same lines there.
+#
+# THE JAVA MIGRATIONS, read off the file system and never named here. Flyway keeps a Java migration
+# in the same history under the same number, so the version is read out of the file name. `find`
+# writes into a file of its own BEFORE `sort` reads it, because `sh` has no pipefail: through a pipe
+# the exit code of `find` is invisible and the `|| fail` after it belongs to `sort`, so a `find`
+# that failed halfway left a short list and the comparison went on.
+[ -d "$JAVA_SOURCES" ] || fail "no $JAVA_SOURCES; the checkout beside this deploy is not complete"
+find "$JAVA_SOURCES" -type f -name 'V[0-9]*__*.java' > "$WORK/java.found.raw" \
+  || fail "$JAVA_SOURCES cannot be read, so the Java migrations are not counted"
+sort "$WORK/java.found.raw" > "$WORK/java.found" || fail 'the list of Java migrations cannot be sorted'
+# THE FLOOR: every class that extends BaseJavaMigration has to be one that was found. A migration
+# named in a way the pattern above does not see is one the history carries, and the comparison
+# would call it extra and blame the database instead of the pattern.
+grep -rl 'extends BaseJavaMigration' "$JAVA_SOURCES" > "$WORK/java.declared.raw" || [ "$?" = 1 ] \
+  || fail "$JAVA_SOURCES cannot be searched, so the Java migrations are not counted"
+sort "$WORK/java.declared.raw" > "$WORK/java.declared" || fail 'the list of Java migration classes cannot be sorted'
+if ! diff "$WORK/java.found" "$WORK/java.declared" > /dev/null; then
+  diff "$WORK/java.found" "$WORK/java.declared" | grep -E '^[<>]' || true
+  fail 'the classes that extend BaseJavaMigration are not the same as the V<number>__*.java files (- by name, + by inheritance)'
+fi
+sed -n 's|.*/V\([0-9][0-9]*\)__[^/]*\.java$|\1|p' "$WORK/java.found" > "$WORK/java.versions"
+for version in $want; do printf '%s\n' "$version"; done > "$WORK/sql.versions"
+cat "$WORK/sql.versions" "$WORK/java.versions" > "$WORK/all.versions.raw"
+sort -n "$WORK/all.versions.raw" > "$WORK/all.versions" || fail 'the versions cannot be sorted'
+all_versions=$(tr '\n' ' ' < "$WORK/all.versions" | sed 's/ *$//')
+
 docker rm -f "$REFERENCE" >/dev/null 2>&1 || true
 # Reachable only from inside its own container - it has NO NETWORK, so not even another container
 # on this host can reach it, and the trap in leaves-nothing-behind.sh removes it on every way out
@@ -238,18 +270,18 @@ $(cat "$WORK/applied.err")"
 
 applied_by "$PROD_DB" "$PROD_ROLE" "$PROD_NAME" production
 have=$(cat "$WORK/applied.list")
-[ "$have" = "$want" ] || fail "production carries migrations [$have] and this checkout carries [$want].
+[ "$have" = "$all_versions" ] || fail "production carries migrations [$have] and this checkout carries [$all_versions].
 Its backend applies them on startup, so bring the stack up and let it finish before pouring."
 
 applied_by "$QA_POSTGRES" "$QA_ROLE" "$QA_NAME" QA
 qa_have=$(cat "$WORK/applied.list")
-[ "$qa_have" = "$want" ] || fail "QA carries migrations [$qa_have] and /opt/btl carries [$want].
+[ "$qa_have" = "$all_versions" ] || fail "QA carries migrations [$qa_have] and /opt/btl carries [$all_versions].
 The two checkouts are on different commits. Pull and redeploy both so they agree, then run again."
 
 prod_sql -c "select count(*) from flyway_schema_history where not success" > "$WORK/failed.count"
 failed=$(cat "$WORK/failed.count")
 [ "$failed" = 0 ] || fail "$failed migrations are recorded on production as having failed"
-say "both carry all $(printf '%s' "$want" | wc -w)"
+say "both carry all $(printf '%s' "$all_versions" | wc -w)"
 
 say ''
 say '--- 4. and both schemas are what those migrations describe, line for line ---'
