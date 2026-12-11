@@ -278,8 +278,46 @@ docker exec "$REFERENCE" pg_dump -U postgres -d ref --schema-only --no-owner --n
 [ -s "$expected_raw" ] || fail 'referentna sema je prazna, dakle poredjenje ispod ne tvrdi nista'
 [ -s "$live_raw" ] || fail 'ispis zive seme je prazan'
 
-ocisti "$live_raw" > "$live"
-ocisti "$expected_raw" > "$expected"
+# BOTH DUMPS ARE PASSED THROUGH ONE ROUND TRIP FIRST: loaded into a scratch database inside the
+# reference container, and dumped again. Measured 11.12.2026 on `season_award_position_rewarded`
+# (V84), which is written `position between 1 and 3 and (...)`: a database built by applying the
+# migration file holds `((A AND B) AND C)`, because BETWEEN is expanded into its own AND node and
+# the AND around it is not merged with it; the same database loaded back from its own `pg_dump`
+# holds `(A AND B AND C)`, because the dump spells the nested form out in parentheses that are
+# gone once the text is parsed again, and the parser merges what it finds nested. The condition is
+# the same in both and the text is not, so the first line-for-line comparison here failed on a QA
+# that had been loaded from a dump, naming a difference that is not one.
+#
+# WHY A ROUND TRIP AND NOT A FILTER. A filter that drops parentheses, or reads the two shapes as
+# one, is a second parser written in shell, and it would have to be right about every condition
+# the next migration writes. The server already has the parser, and the round trip asks it: after
+# one pass every condition is in the one shape the server prints when it reads its own text, so a
+# second pass changes nothing (measured, both passes dumped and compared), and it does not matter
+# which of the two ways a side came to exist. WHAT IT DOES NOT SOFTEN: a number, an operator, a
+# column or a connective that differs is still a different condition after the pass, and the line
+# stays in the difference (`between 1 and 4`, `position = 2` for `position = 1`, `or` for `and`,
+# each measured to fail the comparison below).
+#
+# The scratch databases are inside the reference container and go with it, and nothing of the
+# live database is touched: its dump is only read, as before.
+izravnaj() {
+  docker exec "$REFERENCE" psql -q -v ON_ERROR_STOP=1 -U postgres -d ref \
+    -c "drop database if exists \"$2\"" -c "create database \"$2\"" > /dev/null \
+    || fail "ne moze da se napravi pomocna baza $2 za $3"
+  docker exec -i "$REFERENCE" psql -q -v ON_ERROR_STOP=1 -U postgres -d "$2" -f - < "$1" > /dev/null \
+    || fail "ispis seme ($3) se ne moze ponovo ucitati, dakle poredjenje ispod ne bi tvrdilo nista"
+  docker exec "$REFERENCE" pg_dump -U postgres -d "$2" --schema-only --no-owner --no-acl > "$4" \
+    || fail "pg_dump nad pomocnom bazom $2 ($3) nije prosao"
+  [ -s "$4" ] || fail "ispis seme posle ponovnog ucitavanja ($3) je prazan"
+  docker exec "$REFERENCE" psql -q -v ON_ERROR_STOP=1 -U postgres -d ref \
+    -c "drop database \"$2\"" > /dev/null || fail "pomocna baza $2 ($3) se ne brise"
+}
+
+izravnaj "$live_raw" izravnano_zivo 'QA' "$live_raw.round"
+izravnaj "$expected_raw" izravnano_ocekivano 'referentna' "$expected_raw.round"
+ocisti "$live_raw.round" > "$live"
+ocisti "$expected_raw.round" > "$expected"
+rm -f "$live_raw.round" "$expected_raw.round"
 
 if ! diff -u "$expected" "$live" > /dev/null; then
   say 'razlika (- ono sto migracije opisuju, + ono sto QA nosi):'
