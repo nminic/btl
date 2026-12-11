@@ -145,7 +145,36 @@ function answerableBy(file: string): string[] {
 
 /** {@link answerableBy} over a source handed in, so a case can hold what one added line does to it. */
 function answerableIn(file: string, java: string): string[] {
-  return [...reasonsIn(file), ...borrowedIn(java).map(([, value]) => value)]
+  return [
+    ...reasonsIn(file),
+    ...borrowedIn(java).map(([, value]) => value),
+    ...borrowedThroughCollaboratorsIn(file, java).map(([, value]) => value),
+  ]
+}
+
+/**
+ * THE ROUTES THAT ANSWER WITH WHAT A COLLABORATOR SAYS, by the one call that asks it: `MemberDataWriteApi`
+ * hands the town of a request to `towns.named(...)` and answers with the refusal it comes back with, whose
+ * words are `MeWriteApi.THE_TOWN_IS_NOT_SAID_ONCE` and `MeWriteApi.THE_TOWN_IS_NOT_KNOWN`, named in
+ * `TownNamed.java` and in no line of the route's own file (PENDING, 11.12.2026, a low finding on this
+ * file: the filter that left the two keys out of this card's line said the route "neither declares nor names"
+ * them, and so hid two living sentences from the floor).
+ *
+ * <p><b>The question stays about one line, as `CLAUDE.md` asks of a guard over code:</b> does the CODE of
+ * this route hold the call (a comment, or a string that merely says it, does not), and what does the
+ * collaborator's own file name. It does not follow a value through the route. A route that stops calling
+ * the collaborator stops answering what it says, and that is a red gate with the key in the message; a
+ * collaborator that stops naming a reason takes the reason off what the route answers, the same way.
+ */
+const ANSWERED_THROUGH_A_COLLABORATOR: Record<string, [call: string, collaborator: string][]> = {
+  'MemberDataWriteApi.java': [['towns.named(', 'TownNamed.java']],
+}
+
+/** {@link ANSWERED_THROUGH_A_COLLABORATOR} read for one route: the names its collaborators' code takes. */
+function borrowedThroughCollaboratorsIn(file: string, java: string): [owner: string, value: string][] {
+  return (ANSWERED_THROUGH_A_COLLABORATOR[file] ?? [])
+    .filter(([call]) => codeOf(java).includes(call))
+    .flatMap(([, collaborator]) => borrowedIn(readFileSync(join(WEB, collaborator), 'utf-8')))
 }
 
 /**
@@ -428,25 +457,6 @@ const NOT_YET_ON_ANY_SCREEN: Record<string, string[]> = {
      PDL 14.11.2026), so the entry went, as the case at the bottom of this file requires. */
 }
 
-/**
- * WHAT `SHARED_WITH_THE_MEMBERS_OWN` CLAIMS AND `MemberDataWriteApi` CAN ANSWER, which is all of it but two.
- *
- * <p>The card „Podaci" draws `{ ...SHARED_WITH_THE_MEMBERS_OWN, ...WHEN_CORRECTING_A_MEMBER }`
- * (`profile/TheMembersData.tsx`), so the sentences of the first map are answered on this route's screen and
- * belong on its line like the second's (PR 918, the review's medium finding: with only the second on the line,
- * taking `aFieldIsTooLong` out of the first left every case green). **Two of its keys are measured not to be
- * answered by this route:** `theTownIsNotSaidOnce` and `theTownIsNotKnown` are `MeWriteApi`'s, the member's own
- * form, and `MemberDataWriteApi` neither declares nor names them. They are left out here and not asked, so the
- * case that claims nothing beyond a route's answers does not fail on production code this PR does not touch;
- * they are two sentences nothing can draw on this card, reported in the PR. Everything else of the map is on the
- * line, and a key added to it is asked from the day it arrives.
- */
-const THE_MEMBERS_OWN_THIS_ROUTE_ANSWERS: Record<string, string> = Object.fromEntries(
-  Object.entries(SHARED_WITH_THE_MEMBERS_OWN).filter(
-    ([reason]) => reason !== 'theTownIsNotSaidOnce' && reason !== 'theTownIsNotKnown',
-  ),
-)
-
 describe('the reasons the server can name', () => {
   const routes: [file: string, screens: Record<string, string>[], howMany: number][] = [
     /* The counts are here so that a regular expression which stopped matching cannot
@@ -704,7 +714,7 @@ describe('the reasons the server can name', () => {
        shares with the member's own route are that route's constants (`MeWriteApi`), held by
        `member/myAccount.test.ts`, and not declared in this file. EIGHT SINCE 20.11.2026: the telephone of a
        member who asked to join the community on Viber is not emptied for him (owner, PDL P36). */
-    ['MemberDataWriteApi.java', [WHEN_CORRECTING_A_MEMBER, THE_MEMBERS_OWN_THIS_ROUTE_ANSWERS], 8],
+    ['MemberDataWriteApi.java', [WHEN_CORRECTING_A_MEMBER, SHARED_WITH_THE_MEMBERS_OWN], 8],
     /* ADDED 25.10.2026 WITH THE ENVELOPE ON THE MEMBER'S ROW (`admin/MemberRow.tsx`): three constants, all
        three refusals of `POST /api/members/{memberNumber}/invitation`. The third arrives with a 503 and is
        said through the number as well (`admin/memberInvitation.ts`). */
@@ -927,7 +937,9 @@ describe('the reasons the server can name', () => {
    * direction it errs in is a red gate that asks for a decision, never a quiet pass.
    */
   function borrowedRefusalsIn(file: string): string[] {
-    return borrowedIn(readFileSync(join(WEB, file), 'utf-8'))
+    const java = readFileSync(join(WEB, file), 'utf-8')
+
+    return [...borrowedIn(java), ...borrowedThroughCollaboratorsIn(file, java)]
       .filter(([owner, value]) => !(NOT_A_REASON[owner] ?? []).includes(value))
       .filter(([owner, value]) => !(NOT_A_REASON_OF_A_CLASS_NOT_ON_THE_TABLE[owner] ?? []).includes(value))
       .map(([, value]) => value)
@@ -952,6 +964,27 @@ describe('the reasons the server can name', () => {
       'entity:members',
     )
     expect(borrowedRefusalsIn('StatementApi.java'), 'a state of a line is no reason').not.toContain('noReference')
+  })
+
+  it('and a route answers what its collaborator says only while the code of the route asks it', () => {
+    /* The two keys of the town (`MeWriteApi`'s words, named in `TownNamed.java` and in no line of
+       `MemberDataWriteApi.java`) are answered by that route through `towns.named(`. The control is the
+       route as it stands; then the call renamed, and then the call said in a comment only, which is words
+       and not a call: both take the keys off what the route answers, and a screen that still claims them
+       fails the case below with the keys in the message. */
+    const route = readFileSync(join(WEB, 'MemberDataWriteApi.java'), 'utf-8')
+    const towns = ['theTownIsNotSaidOnce', 'theTownIsNotKnown']
+
+    expect(answerableIn('MemberDataWriteApi.java', route)).toEqual(expect.arrayContaining(towns))
+    expect(borrowedRefusalsIn('MemberDataWriteApi.java')).toEqual(expect.arrayContaining(towns))
+
+    for (const stopped of [route.replaceAll('towns.named(', 'towns.other('), route.replaceAll('towns.named(', '// towns.named(')]) {
+      const still = answerableIn('MemberDataWriteApi.java', stopped)
+
+      expect(still).not.toContain(towns[0])
+      expect(still).not.toContain(towns[1])
+      expect(still, 'the rest of what the route answers is untouched').toContain('aFieldIsTooLong')
+    }
   })
 
   it('and a name of another class that stands only in a comment answers nothing', () => {

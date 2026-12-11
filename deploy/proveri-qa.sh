@@ -325,8 +325,8 @@ docker exec "$REFERENCE" pg_dump -U postgres -d ref --schema-only --no-owner --n
 #
 # TWO QUESTIONS, then, and each is answered by the thing it is about:
 #   - WAS ANYTHING LOADED, and was it the scratch database that was dumped? The text loaded ends with a
-#     statement of this function's own, `create table izravnano_oznaka ()`, which exists in no
-#     migration and no dump. If it is in what comes out, the text was loaded to its last statement and
+#     statement of this function's own, `create table public.izravnano_oznaka ()`, which exists in no
+#     migration and no dump (written with its schema, because a dump ends with an empty `search_path`). If it is in what comes out, the text was loaded to its last statement and
 #     the dump was taken of the database it was loaded into: a load that loaded nothing and a dump of
 #     another database both lack it. The table is the same on both sides, so it is no difference.
 #   - WAS ALL OF IT LOADED? What comes out is NOT SHORTER than what went in. Measured 11.12.2026 on the
@@ -341,7 +341,7 @@ izravnaj() {
     -c "drop database if exists \"$2\"" -c "create database \"$2\"" > /dev/null \
     || fail "ne moze da se napravi pomocna baza $2 za $3"
   # `cat` is the last command of the pipe, so its status is the pipe's: the status of `printf` cannot be lost.
-  printf 'create table izravnano_oznaka ();\n' | cat "$1" - > "$1.marked" \
+  printf 'create table public.izravnano_oznaka ();\n' | cat "$1" - > "$1.marked" \
     || fail "ne moze da se napravi ulaz za ponovno ucitavanje ($3)"
   docker exec -i "$REFERENCE" psql -q -v ON_ERROR_STOP=1 -U postgres -d "$2" -f - < "$1.marked" > /dev/null \
     || fail "ispis seme ($3) se ne moze ponovo ucitati, dakle poredjenje ispod ne bi tvrdilo nista"
