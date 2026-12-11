@@ -22,6 +22,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -332,6 +333,11 @@ class MemberDataWriteApi {
 		/* THE NEW LINK GOES OUT ONLY ONCE THE CORRECTION IS COMMITTED, the order
 		   `EmailConfirmationApi.resend` keeps: a letter sent from inside the transaction would be a
 		   link to a row that a rollback could still take back. */
+		if (done.answer() == null) {
+			response.sendError(HttpStatus.NOT_FOUND.value());
+			return null;
+		}
+
 		if (done.link() != null) {
 			send(done.link());
 		}
@@ -344,6 +350,11 @@ class MemberDataWriteApi {
 
 		static Corrected refused(ResponseEntity<?> answer) {
 			return new Corrected(answer, null);
+		}
+
+		/** The member was deleted while this waited for him: no answer of its own, the route answers 404. */
+		static Corrected gone() {
+			return new Corrected(null, null);
 		}
 	}
 
@@ -498,7 +509,15 @@ class MemberDataWriteApi {
 		   and it is the mode the statement that moves the address below takes anyway: `account_email_unique`
 		   (V6) is an index over an expression, which PostgreSQL does not count as a key. */
 		db.sql("select id from account where competitor_id = ? for no key update").param(member).query(Long.class).list();
-		db.sql("select id from competitor where id = ? for update").param(member).query(Long.class).single();
+		/* A DELETION THAT WAS WAITING ON THE SAME HOLDS AND WAS CONFIRMED FIRST has taken the row away
+		   by the time this one gets it, and a member who is gone is answered as a number nobody has is
+		   (ADL A8: 404, the same answer as for an address that does not exist), not as the 500 that
+		   `.single()` on no row used to give (review of PR 916, a finding that stood before it). */
+		if (db.sql("select id from competitor where id = ? for update").param(member).query(Long.class)
+				.optional().isEmpty()) {
+
+			return Corrected.gone();
+		}
 
 		MemberDataApi.Data before = data.of(member).orElseThrow();
 
@@ -612,9 +631,30 @@ class MemberDataWriteApi {
 			   the address too, and one with a password is sent the link to confirm). A password set in
 			   the same instant (`PasswordReset.confirm`) spends a token this correction deletes below,
 			   after it has waited for the row, so what is read here is what the link is written for. */
-			Optional<Boolean> hasNoPassword = db.sql("update account set email = ? where competitor_id = ?"
-							+ " and email_confirmed_at is null returning password_hash is null")
-					.params(address, member).query(Boolean.class).optional();
+			/* THE INDEX IS ASKED TOO, because the count of taken addresses above reads only what is
+			   committed: another correction of another member to this very address, held at the same
+			   instant, is a row it cannot see, and this statement then waits for it and meets
+			   `account_email_unique` (V6) when it commits. `ModeratorWriteApi.write` and
+			   `RegistrationApi.write` ask the index itself with `on conflict`; an update has no such
+			   clause, so the violation is caught behind a savepoint, which takes back exactly this
+			   statement and leaves the transaction usable (the shape `MemberMembershipApi` gives its
+			   exemption). Any duplicate key is this index: the statement writes the address and no
+			   other unique column. */
+			db.sql("savepoint before_the_address_moved").update();
+
+			Optional<Boolean> hasNoPassword;
+
+			try {
+				hasNoPassword = db.sql("update account set email = ? where competitor_id = ?"
+								+ " and email_confirmed_at is null returning password_hash is null")
+						.params(address, member).query(Boolean.class).optional();
+			} catch (DuplicateKeyException taken) {
+				db.sql("rollback to savepoint before_the_address_moved").update();
+
+				return Corrected.refused(conflict(THE_ADDRESS_IS_TAKEN));
+			}
+
+			db.sql("release savepoint before_the_address_moved").update();
 
 			if (hasNoPassword.isEmpty()) {
 				return Corrected.refused(conflict(THE_ADDRESS_IS_CONFIRMED));
