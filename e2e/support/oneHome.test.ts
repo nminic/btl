@@ -7,9 +7,12 @@
  * stack.
  */
 import { strict as assert } from 'node:assert'
+import { dirname, resolve } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { everySourceOfTheSuite } from './sources.ts'
+import * as theHome from './stack.ts'
 
 /** The names the bare path of the folder has had or has: a source that is not the home names none of them (PENDING, PR 909, medium 1). */
 const THE_NAMES_OF_THE_PATH = ['stateFolder', 'THE_STATE']
@@ -25,8 +28,11 @@ const THE_READERS_OF_THE_PATH = ['ofThisRun', 'makeTheStateFolder']
  * gives out only the functions of it.
  *
  * <p>THE BORDER, written and not hunted: the question is about the NAME of the path, and a value derived from it is not followed through
- * the code. A function of the home that returns `dirname(imagesFile())` hands a folder out without ever naming `THE_STATE`, and this guard does
- * not see it; following a value through code has no bottom, so the question was not widened to it.
+ * the code, and that is why this question is NOT the only one: what a function of the home RETURNS is asked of the functions themselves, by
+ * calling them (the test on behaviour below, PENDING, PR 917, medium 1: three drafts of this question read the place of the name and each
+ * was passed by a reader that handed the bare path out). A function that returns `dirname(imagesFile())` is found there, by what it answers.
+ * This question stays for what the other cannot see: an exported function that USES `THE_STATE` itself (removes it, writes into it)
+ * without ever returning it, and it is the only one that reads a source that is not run.
  */
 export function handsOutTheStatePath(source: string, inTheHome: boolean): string[] {
   const file = ts.createSourceFile('probe.ts', source, ts.ScriptTarget.Latest, true)
@@ -117,6 +123,128 @@ test('and the home does not hand the bare path out either: no source takes it, a
   for (const { file, text } of sources.filter((one) => one.file !== THE_HOME && one.file !== THIS_GUARD)) {
     assert.deepEqual(handsOutTheStatePath(text, false), [], `${file} takes the bare path of the state folder: use a function of support/stack.ts`)
   }
+})
+
+/** The folder of the state of a run and its parent, written here by itself and not taken from the home that is asked. */
+const THE_STATE_FOLDER = resolve(dirname(fileURLToPath(import.meta.url)), '..', '.state')
+const ITS_PARENT = dirname(THE_STATE_FOLDER)
+
+/**
+ * WHAT THE HOME CAN BE CALLED WITHOUT A STACK, AND WHAT IT CANNOT (PENDING, PR 917, medium 1). Every function the home exports is in one of
+ * the two tables, so a function that is new is neither and fails the test below until somebody decides which. The ones that need no stack are
+ * CALLED, with arguments that are empty, ordinary and odd, and what they answer is asked: it is not the folder of the state and not its parent.
+ */
+const CALLED_WITHOUT_A_STACK = [
+  'thisRun', 'theDay', 'notMeasured', 'makeTheStateFolder', 'readState', 'stateFile', 'sessionsFolder', 'imagesFile', 'imageIdFile', 'journeyFile',
+  'journeySessions', 'releaseContext', 'releaseFile', 'releaseOverride', 'releaseSessions',
+]
+
+/** The ones that cannot be called without a stack, each with the reason; one that is no longer exported fails the test, so the table does not outlive the function. */
+const NOT_CALLED = new Map([
+  ['compose', 'spawns `docker compose` over a project'],
+  ['composeWith', 'spawns `docker compose` over a project'],
+  ['published', 'asks `docker compose port` of a running project'],
+  ['imageOfTheContainer', 'asks `docker inspect` of a running container'],
+  ['stackIsUp', 'asks the backend and nginx of a running stack over the network'],
+])
+
+/** The exports that are not functions and the one of them that is, by its documentation, the parent: the folder of the package. */
+const THE_PARENT_BY_NAME = 'E2E'
+
+/** Every string in what a function answered or threw, however it is nested. */
+function stringsOf(value: unknown, seen = new Set<unknown>()): string[] {
+  if (typeof value === 'string') {
+    return [value]
+  }
+
+  if (value instanceof Error) {
+    return [value.message]
+  }
+
+  if (typeof value !== 'object' || value === null || seen.has(value)) {
+    return []
+  }
+
+  seen.add(value)
+
+  return Object.values(value).flatMap((one) => stringsOf(one, seen))
+}
+
+/** Whether a string is the folder of the state or its parent, written in any way that names the same place. */
+const isTheFolderOrItsParent = (text: string): boolean => text !== '' && [THE_STATE_FOLDER, ITS_PARENT].includes(resolve(text))
+
+function whatItAnswered(call: () => unknown): unknown {
+  try {
+    return call()
+  } catch (thrown) {
+    return thrown
+  }
+}
+
+const THE_ARGUMENTS = ['', '2027-03-15', 'x', '.', '..']
+
+test('and no function of the home answers with the folder of the state or its parent: asked of what each one RETURNS, by calling it', () => {
+  const was = { run: process.env.E2E_RUN, day: process.env.BTL_E2E_DAY }
+
+  process.env.E2E_RUN = 'one-home-probe'
+  process.env.BTL_E2E_DAY = '2027-03-15'
+
+  try {
+    const exported = Object.entries(theHome)
+    const functions = exported.filter(([, one]) => typeof one === 'function').map(([name]) => name)
+
+    assert.deepEqual(
+      functions.filter((name) => !CALLED_WITHOUT_A_STACK.includes(name) && !NOT_CALLED.has(name)),
+      [],
+      'a function of the home is in neither table: say whether it can be called without a stack',
+    )
+    assert.deepEqual(
+      [...CALLED_WITHOUT_A_STACK, ...NOT_CALLED.keys()].filter((name) => !functions.includes(name)),
+      [],
+      'a table names a function the home no longer exports',
+    )
+
+    const bare: string[] = []
+
+    for (const [name, one] of exported) {
+      if (typeof one === 'function' && CALLED_WITHOUT_A_STACK.includes(name)) {
+        for (const argument of THE_ARGUMENTS) {
+          for (const text of stringsOf(whatItAnswered(() => Reflect.apply(one, undefined, [argument, argument])))) {
+            if (isTheFolderOrItsParent(text)) {
+              bare.push(`${name}(${JSON.stringify(argument)}) answers ${text}`)
+            }
+          }
+        }
+      } else if (typeof one !== 'function' && name !== THE_PARENT_BY_NAME) {
+        for (const text of stringsOf(one)) {
+          if (isTheFolderOrItsParent(text)) {
+            bare.push(`${name} is ${text}`)
+          }
+        }
+      }
+    }
+
+    assert.deepEqual(bare, [], 'the home hands the folder of the state, or its parent, out as a value')
+  } finally {
+    for (const [name, value] of [['E2E_RUN', was.run], ['BTL_E2E_DAY', was.day]] as const) {
+      if (value === undefined) {
+        delete process.env[name]
+      } else {
+        process.env[name] = value
+      }
+    }
+  }
+})
+
+test('and that question measures: a function that answers the folder, its parent, or the folder by another spelling is found, and a path under it is not', () => {
+  assert.equal(isTheFolderOrItsParent(THE_STATE_FOLDER), true)
+  assert.equal(isTheFolderOrItsParent(resolve(THE_STATE_FOLDER, 'x', '..')), true)
+  assert.equal(isTheFolderOrItsParent(`${THE_STATE_FOLDER}/`), true)
+  assert.equal(isTheFolderOrItsParent(dirname(resolve(THE_STATE_FOLDER, 'run-images.yml'))), true)
+  assert.equal(isTheFolderOrItsParent(ITS_PARENT), true)
+  assert.equal(isTheFolderOrItsParent(resolve(THE_STATE_FOLDER, 'run-images.yml')), false)
+  assert.equal(isTheFolderOrItsParent(''), false)
+  assert.deepEqual(stringsOf({ a: [THE_STATE_FOLDER], b: new Error('why') }), [THE_STATE_FOLDER, 'why'])
 })
 
 test('and that question measures: the path taken by a writer, or exported by the home, is found, and a function of the home is not', () => {

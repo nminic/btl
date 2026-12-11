@@ -946,14 +946,24 @@ describe('the grid of a competition, in the details the review found unguarded',
        (`ResultApi.aRunIsServed`, owner, 13.09.2026: a result of the season running of a member whose fee has
        lapsed „ne servira se nikome"). Until 11.12.2026 the screen left him out on its own, because it drew
        nobody the list did not carry; since then a member the list does not carry is drawn out of his result
-       in a season he ran (PDL P11, 03.10.2026, `theFieldOf`), so the answer is written as the server gives
-       it, without the runs of 2019. */
+       in a season he ran (PDL P11, 03.10.2026, `theFieldOf`), so the answer has to say what the server says of
+       a run in a year its member was no member of: `inItsSeason: false`, and `inItsStanding: false` with it,
+       beside the band of that year the runner still carries (`ResultApi.runner`). The runs are NOT taken out
+       of the answer: a screen that drew the member out of the year of such a run would draw him here, and
+       an answer with no runs at all would leave nothing to be drawn or left out. */
     const real = globalThis.fetch
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       if (String(input) === '/api/results') {
         const all: { date: string }[] = await (await real(input)).json()
 
-        return new Response(JSON.stringify(all.filter((one) => !one.date.startsWith('2019'))), { status: 200 })
+        return new Response(
+          JSON.stringify(
+            all.map((one) =>
+              one.date.startsWith('2019') ? { ...one, inItsSeason: false, inItsStanding: false } : one,
+            ),
+          ),
+          { status: 200 },
+        )
       }
 
       if (String(input) !== '/api/competitors') {

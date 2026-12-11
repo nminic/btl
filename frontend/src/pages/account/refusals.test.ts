@@ -53,8 +53,8 @@ import {
   WHEN_INVITING_INTO_A_TEAM,
 } from '../joiningThisTeam'
 import { WHEN_WRITING_AN_EVENT, WHEN_WRITING_A_RACE } from '../admin/eventWrites'
-import { WHEN_THE_LEAGUE_ENTERS_RESULTS } from '../event/leagueResultWrites'
-import { WHEN_CORRECTING_A_MEMBER } from '../profile/memberData'
+import { THE_LEAGUE_ENTERING } from '../event/leagueResultWrites'
+import { SHARED_WITH_THE_MEMBERS_OWN, WHEN_CORRECTING_A_MEMBER } from '../profile/memberData'
 import { WHEN_SENDING_AN_INVITATION } from '../admin/memberInvitation'
 import { WHEN_WRITING_A_SPONSOR } from '../admin/sponsorWrites'
 
@@ -334,6 +334,45 @@ const NOT_A_REASON: Record<string, string[]> = {
 }
 
 /**
+ * WHAT A ROUTE NAMES OF A CLASS THAT IS NOT ON THE TABLE AND IS NOT A REFUSAL, one sentence for each.
+ *
+ * <p><b>Why it exists (PR 918, the review's medium finding „Granica 'samo vlasnici koji su na tabeli'
+ * ostavlja živu rupu”).</b> A borrowed name was asked of the screen only where its owner is a file of this
+ * table, so `MeWriteApi.A_FIELD_IS_TOO_LONG` in `MemberDataWriteApi` and `ResultWriteApi.THE_RACE_HAS_NOT_BEEN_RUN`
+ * in `ResultsByTheLeagueApi` were real reasons with no floor: taking either out of its dictionary left the
+ * gate green (67 of 67 and 71 of 71). The reason the author gave for the narrower reading was that the code of
+ * a route names plenty of constants that are not reasons. That is true, and it is what this table is for: the
+ * question is asked of EVERY name a route borrows, and what is not a refusal is written down once, here, with
+ * why, so that a name nobody decided about arrives as a red gate and not as a quiet pass.
+ *
+ * <p>Keyed by the file that declares the constant. A class that IS on the table says it in
+ * {@link NOT_A_REASON} instead, so the two never name the same owner.
+ */
+const NOT_A_REASON_OF_A_CLASS_NOT_ON_THE_TABLE: Record<string, string[]> = {
+  /* The NAME of the session cookie, which `PasswordResetApi` clears; a word of the transport. */
+  'SessionCookie.java': ['__Host-btl'],
+  /* The RIGHT a route asks for (`entity:teams`, `entity:members`), a word of the matrix: the same kind as
+     `queue:results` of `ResultsByTheLeagueApi` above. */
+  'TeamApi.java': ['entity:teams'],
+  'CompetitorApi.java': ['entity:members'],
+  /* The address of a route, which `MemberDataWriteApi` answers for as well; a path, not a sentence. */
+  'MemberDataApi.java': ['/api/members/unnumbered/{competitorId}/data'],
+  /* A fragment of SQL both attendance routes share so that there is one spelling of „the race is still ahead”. */
+  'AttendanceApi.java': ['r.date >= :today'],
+  /* The six states of a line of a bank statement that waits for a person: `StatementApi` answers 200 with
+     them, so they are words of the answer, the same kind as the three states `NOT_A_REASON` holds for that
+     class. The Payments screen draws a sentence for each (`statement.test.ts` reads `WhyALineWaits.java`). */
+  'WhyALineWaits.java': [
+    'noReference',
+    'unknownReference',
+    'anotherSeason',
+    'notInDinars',
+    'notTheExpectedAmount',
+    'notBooked',
+  ],
+}
+
+/**
  * REASONS A FILE REALLY NAMES THAT NO SCREEN ANSWERS YET, BECAUSE THE SCREEN THAT WOULD MEET
  * THEM HAS NOT BEEN WRITTEN.
  *
@@ -388,6 +427,25 @@ const NOT_YET_ON_ANY_SCREEN: Record<string, string[]> = {
      increment until step 3, which maps it on the panel of a competition's races (`admin/leagueWrites.ts`,
      PDL 14.11.2026), so the entry went, as the case at the bottom of this file requires. */
 }
+
+/**
+ * WHAT `SHARED_WITH_THE_MEMBERS_OWN` CLAIMS AND `MemberDataWriteApi` CAN ANSWER, which is all of it but two.
+ *
+ * <p>The card „Podaci" draws `{ ...SHARED_WITH_THE_MEMBERS_OWN, ...WHEN_CORRECTING_A_MEMBER }`
+ * (`profile/TheMembersData.tsx`), so the sentences of the first map are answered on this route's screen and
+ * belong on its line like the second's (PR 918, the review's medium finding: with only the second on the line,
+ * taking `aFieldIsTooLong` out of the first left every case green). **Two of its keys are measured not to be
+ * answered by this route:** `theTownIsNotSaidOnce` and `theTownIsNotKnown` are `MeWriteApi`'s, the member's own
+ * form, and `MemberDataWriteApi` neither declares nor names them. They are left out here and not asked, so the
+ * case that claims nothing beyond a route's answers does not fail on production code this PR does not touch;
+ * they are two sentences nothing can draw on this card, reported in the PR. Everything else of the map is on the
+ * line, and a key added to it is asked from the day it arrives.
+ */
+const THE_MEMBERS_OWN_THIS_ROUTE_ANSWERS: Record<string, string> = Object.fromEntries(
+  Object.entries(SHARED_WITH_THE_MEMBERS_OWN).filter(
+    ([reason]) => reason !== 'theTownIsNotSaidOnce' && reason !== 'theTownIsNotKnown',
+  ),
+)
 
 describe('the reasons the server can name', () => {
   const routes: [file: string, screens: Record<string, string>[], howMany: number][] = [
@@ -646,7 +704,7 @@ describe('the reasons the server can name', () => {
        shares with the member's own route are that route's constants (`MeWriteApi`), held by
        `member/myAccount.test.ts`, and not declared in this file. EIGHT SINCE 20.11.2026: the telephone of a
        member who asked to join the community on Viber is not emptied for him (owner, PDL P36). */
-    ['MemberDataWriteApi.java', [WHEN_CORRECTING_A_MEMBER], 8],
+    ['MemberDataWriteApi.java', [WHEN_CORRECTING_A_MEMBER, THE_MEMBERS_OWN_THIS_ROUTE_ANSWERS], 8],
     /* ADDED 25.10.2026 WITH THE ENVELOPE ON THE MEMBER'S ROW (`admin/MemberRow.tsx`): three constants, all
        three refusals of `POST /api/members/{memberNumber}/invitation`. The third arrives with a 503 and is
        said through the number as well (`admin/memberInvitation.ts`). */
@@ -820,7 +878,7 @@ describe('the reasons the server can name', () => {
        than the one chosen beside it (PDL, 15.11.2026, the kind of a new event is the one the league chooses).
        Sixteen since 23.11.2026: `theRunIsImpossible`, a row or the pencil at figures worth more than 999,99
        points (PDL P4, 10.10.2026), declared again here rather than borrowed from `ResultWriteApi`. */
-    ['ResultsByTheLeagueApi.java', [WHEN_THE_LEAGUE_ENTERS_RESULTS], 16],
+    ['ResultsByTheLeagueApi.java', [THE_LEAGUE_ENTERING], 16],
     /* ADDED 25.10.2026 WITH THE BANK STATEMENT ON THE PAYMENTS SCREEN (PDL 24.10.2026). Seven constants:
        four refusals, answered by the statement box, and the three states of a line in `NOT_A_REASON`. */
     /* NINE SINCE 25.10.2026: „Nije članarina" names one refusal of its own, and a fourth state. */
@@ -858,19 +916,20 @@ describe('the reasons the server can name', () => {
    * as `NOT_A_REASON` is excused here too, and nothing it lists in `NOT_YET_ON_ANY_SCREEN` is: that table
    * waits for the OWNER's screen, and the borrowing route's screen is already here.
    *
-   * <p><b>Only a name whose owner is a file of this table, and that is the boundary.</b> A constant of a
-   * file on the table is a reason unless `NOT_A_REASON` says it is not, which is what the count beside it
-   * forces somebody to decide; a constant of any other class was never decided at all, and the code of a
-   * route names plenty of them that are not reasons (`SessionCookie.NAME`, `CompetitorApi.OVER_THE_MEMBERS`,
-   * a fragment of SQL in `AttendanceApi`). So `ResultWriteApi.THE_RACE_HAS_NOT_BEEN_RUN`, which
-   * `ResultsByTheLeagueApi` answers with, is not asked here: `ResultWriteApi.java` is not on the table, and
-   * `event/leagueResultWrites.ts` keeps its sentence apart for that reason. The direction the floor errs
-   * in is the old one, a reason not asked, never a sentence demanded for something that is not a reason.
+   * <p><b>Every name, since PR 918 (the review's medium finding), and the boundary that stood here was
+   * measured to leave a hole.</b> It asked only names whose owner is a file of this table, because the code
+   * of a route names plenty of constants that are not reasons (`SessionCookie.NAME`,
+   * `CompetitorApi.OVER_THE_MEMBERS`, a fragment of SQL in `AttendanceApi`). That left
+   * `MeWriteApi.A_FIELD_IS_TOO_LONG` in `MemberDataWriteApi` and `ResultWriteApi.THE_RACE_HAS_NOT_BEEN_RUN`
+   * in `ResultsByTheLeagueApi` unasked: each could be taken out of its dictionary with every case green.
+   * Now every borrowed name is a reason unless somebody has written down that it is not, once, with why:
+   * `NOT_A_REASON` for a class on the table, `NOT_A_REASON_OF_A_CLASS_NOT_ON_THE_TABLE` for any other. The
+   * direction it errs in is a red gate that asks for a decision, never a quiet pass.
    */
   function borrowedRefusalsIn(file: string): string[] {
     return borrowedIn(readFileSync(join(WEB, file), 'utf-8'))
-      .filter(([owner]) => routes.some(([named]) => named === owner))
       .filter(([owner, value]) => !(NOT_A_REASON[owner] ?? []).includes(value))
+      .filter(([owner, value]) => !(NOT_A_REASON_OF_A_CLASS_NOT_ON_THE_TABLE[owner] ?? []).includes(value))
       .map(([, value]) => value)
   }
 
@@ -881,6 +940,18 @@ describe('the reasons the server can name', () => {
     expect(borrowedRefusalsIn('CompetitorWriteApi.java'), 'a subject line the owner excuses is a reason').not.toContain(
       'Trkački par je raskinut',
     )
+    /* The two of PR 918, whose owners are not on the table: a real reason is asked wherever it is borrowed from,
+       and what is not a reason of such a class is excused by name and not by the class being absent. */
+    expect(borrowedRefusalsIn('MemberDataWriteApi.java'), 'a reason of a class not on the table').toContain(
+      'aFieldIsTooLong',
+    )
+    expect(borrowedRefusalsIn('ResultsByTheLeagueApi.java'), 'a reason of a class not on the table').toContain(
+      'theRaceHasNotBeenRun',
+    )
+    expect(borrowedRefusalsIn('CompetitorWriteApi.java'), 'a right of the matrix is no reason').not.toContain(
+      'entity:members',
+    )
+    expect(borrowedRefusalsIn('StatementApi.java'), 'a state of a line is no reason').not.toContain('noReference')
   })
 
   it('and a name of another class that stands only in a comment answers nothing', () => {
@@ -977,6 +1048,40 @@ describe('the reasons the server can name', () => {
     /* And that the walk above walked something: an empty table would satisfy every line
        of it. */
     expect(Object.keys(NOT_A_REASON)).not.toEqual([])
+  })
+
+  /**
+   * THE FLOOR UNDER THE TABLE OF WHAT A ROUTE BORROWS AND IS NOT A REFUSAL, in the three directions an
+   * exemption can go wrong: it stands for a name no route borrows any more (the constant was renamed or
+   * dropped, or the route stopped naming it), it excuses a name a screen of the borrowing route does answer
+   * (a live reason hidden), or it names a class that is on the table, which has `NOT_A_REASON` for it.
+   */
+  it('excuses a borrowed name only while some route borrows it, and no screen of that route answers it', () => {
+    const everyBorrowing = routes.map(([file, screens]) => ({
+      screens,
+      borrowed: borrowedIn(readFileSync(join(WEB, file), 'utf-8')),
+    }))
+
+    for (const [owner, values] of Object.entries(NOT_A_REASON_OF_A_CLASS_NOT_ON_THE_TABLE)) {
+      expect(
+        routes.some(([named]) => named === owner),
+        `${owner} is on the table, so its constants are excused by NOT_A_REASON`,
+      ).toBe(false)
+
+      for (const value of values) {
+        const borrowing = everyBorrowing.filter((one) =>
+          one.borrowed.some(([named, said]) => named === owner && said === value),
+        )
+
+        expect(borrowing.length, `${owner}: ${value} is borrowed by no route, so nothing is excused`).toBeGreaterThan(0)
+        expect(
+          borrowing.filter((one) => one.screens.some((screen) => Object.hasOwn(screen, value))),
+          `${owner}: ${value} is answered on a screen, so it is a reason and may not be excused`,
+        ).toEqual([])
+      }
+    }
+
+    expect(Object.keys(NOT_A_REASON_OF_A_CLASS_NOT_ON_THE_TABLE)).not.toEqual([])
   })
 
   /**
