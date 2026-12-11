@@ -508,6 +508,81 @@ export type RankingFilter = {
   categoryCode?: string
 }
 
+/**
+ * WHO A TABLE OF ONE SEASON IS DRAWN FROM: the list, and a member it does not carry who has a run that the
+ * standings of that season count, stood in for out of that run's `runner`.
+ *
+ * PDL P11, the owner's choice of 03.10.2026: „Ime ide uz stari rezultat člana kome je istekla članarina.”
+ * The list is the members whose fee is standing (owner, 13.09.2026), so a member whose fee has lapsed is not
+ * on it, and the server still serves his runs of an earlier season with his name (`ResultApi.Runner`). Read
+ * off the list alone, his row was missing from the live table of an earlier season, and the places of
+ * everybody under him moved up, the awards of that season with them (`profile/awards.ts`). The window is
+ * real and short: the server puts him out at 16:00:00 on 1 January (owner, 06.11.2026), and a screen reads
+ * the season from its snapshot only once the freeze has written it (`/api/frozen-seasons`), which carries
+ * his name itself (`data/frozen.ts`, `standIn`, the shape this record is written in).
+ *
+ * - **The season of the table and no other**: the band and the beginner's mark are those the `runner` of
+ *   a run of THAT season carries (owner, 10.10.2026: „Uz stari rezultat stoji uzrasni pojas koji je član
+ *   imao u sezoni tog rezultata."), so the same man is under two categories in two seasons.
+ * - **Only a run its standings count** (`standingSeasonOf`): a run of a season he held without the right to
+ *   rank stands him in nowhere (owner, 28.10.2026), and a run with no number names nobody (`numbered`).
+ * - **The list wins**: a member it carries is drawn as it carries him, never out of his results.
+ * - **Never in the warm-up** (PDL, owner, 11.12.2026, chosen between offered outcomes: „Na „Zagrevanju”
+ *   [...] stari rezultat člana kome je istekla članarina NE stoji.”), which is no season of membership: a run
+ *   the warm-up counts is a run before 2027, which the standings of no season count, so the first condition
+ *   below is the whole of that rule and it has no second home here.
+ * - **Nothing about the season running is decided here**: the server serves none of its runs of a member
+ *   whose fee has lapsed (`ResultApi.aRunIsServed`), so there is nobody to stand in for, and the rule keeps
+ *   its one home.
+ *
+ * His name is plain text to every reader (`onlyAsARunner`, read by `reachable`). **Teams and pairs are a
+ * boundary**: nothing he is served says which team or pair he was in, so `rankTeams` and `topPairs` go on
+ * without him in this window, and the snapshot is what carries them (PDL, derived 11.12.2026).
+ */
+export function theFieldOf(competitors: Competitor[], results: Result[], season: SeasonView): Competitor[] {
+  const listed = new Set(competitors.map((one) => one.memberNumber))
+  const standIns = new Map<string, Competitor>()
+
+  for (const result of numbered(results)) {
+    const runner = result.runner
+    /* The year of a run its standings count IS the season it counts in (`standingSeasonOf`), so this is
+       that season, and a number where the view is the warm-up's word. */
+    const ofTheRun = yearOf(result)
+
+    if (
+      standingSeasonOf(result) !== season ||
+      listed.has(result.memberNumber) ||
+      standIns.has(result.memberNumber) ||
+      runner?.ageBand == null
+    ) {
+      continue
+    }
+
+    standIns.set(result.memberNumber, {
+      memberNumber: result.memberNumber,
+      firstName: runner.firstName,
+      lastName: runner.lastName,
+      gender: runner.gender,
+      city: '',
+      country: '',
+      category: null,
+      categories: [{ season: ofTheRun, ageBand: runner.ageBand, beginner: runner.beginner === true }],
+      firstSeason: ofTheRun,
+      onlyAsARunner: true,
+      profileHidden: true,
+      birthdayShown: 'none',
+      teamId: null,
+      teamSince: null,
+      bio: null,
+      photo: null,
+      crop: null,
+      smallPhoto: null,
+    })
+  }
+
+  return standIns.size === 0 ? competitors : [...competitors, ...standIns.values()]
+}
+
 /** The ladder of the general standing (PDL P12): points, kilometres, more
  *  races, vertical, and then the member number, which `withPlaces` adds. */
 const STANDING = byLadder<TotalsRow>([
@@ -537,7 +612,8 @@ export function rankingFor(
     totals.set(result.memberNumber, addToTotals(totals.get(result.memberNumber) ?? EMPTY_TOTALS, result))
   }
 
-  const ranked = competitors
+  /* The list and whoever it does not carry who ran this season (`theFieldOf`). */
+  const ranked = theFieldOf(competitors, results, filter.season)
     .filter((competitor) => competitor.gender === filter.gender)
     .filter(
       (competitor) =>
@@ -907,6 +983,10 @@ export function inTeamIn(member: { since: number | null }, season: number): bool
   return member.since !== null && member.since <= season
 }
 
+/* **A member the list does not carry adds nothing here, and that is a boundary rather than a rule**
+   (PDL, derived 11.12.2026): nothing he is served says which team he raced for in an earlier season, so in
+   the live table of one (`theFieldOf`) his points are not in his team's sum, and the snapshot of the season
+   is what carries them. */
 export function rankTeams(
   teams: Team[],
   competitors: Competitor[],
@@ -939,10 +1019,17 @@ export function rankTeams(
 }
 
 /** Category codes present in a gender's field of one season, in a stable order. */
-export function categoriesOf(competitors: Competitor[], gender: Gender, season: number): string[] {
+export function categoriesOf(
+  competitors: Competitor[],
+  results: Result[],
+  gender: Gender,
+  season: number,
+): string[] {
   return [
     ...new Set(
-      competitors
+      /* The categories of everybody the table of this season is drawn from (`theFieldOf`), so a category
+         only a member stood in for out of his results ran in can still be chosen. */
+      theFieldOf(competitors, results, season)
         .filter((competitor) => competitor.gender === gender)
         /* Nothing for a member who does not stand in the table of this season (`categoryIn`), or a
            filter that exists because of him alone would name his choice. */
@@ -1522,13 +1609,13 @@ export function boardOfTen(
  * guard, and the five screens that called it carry the sentence at their own call
  * sites instead.
  *
- * **And what the portal lost with it is written down rather than left to be found,
- * because nothing here can give it back.** A season that is over used to show
- * everybody who raced it, and their NAMES were read off this same list; a member
- * who has since lapsed is no longer on it, so a historical row of theirs now has a
- * number and no name. That is a fact about what `/api/competitors` answers and not
- * about this file, it follows straight from the decision of 13.09.2026, and it is
- * in `PENDING.md` as a question for the owner rather than settled here. */
+ * **What the portal lost with it was given back on 11.12.2026, by another door.** A
+ * season that is over used to show everybody who raced it, and their NAMES were read
+ * off this same list; a member who has since lapsed is no longer on it. The owner
+ * chose on 03.10.2026 that the name goes with the old result („Ime ide uz stari
+ * rezultat člana kome je istekla članarina.”), the server names him on every result
+ * (`runner`), and `theFieldOf` stands him in out of it in the table of an earlier
+ * season. */
 
 /* The top boards (PDL P12). Each one keeps ten places and each one is ordered
  * down a ladder of measures: volume decides first, and efficiency is only ever
@@ -1582,7 +1669,7 @@ function seasonRows(
 ): TallyRow[] {
   const tally = tallyOf(results.filter((result) => onTheBoardsOf(result, season)))
 
-  return competitors.flatMap((competitor) => {
+  return theFieldOf(competitors, results, season).flatMap((competitor) => {
     const own = tally.get(competitor.memberNumber)
 
     return own === undefined ? [] : [{ competitor, ...own.totals, reachedOn: own.reachedOn }]
@@ -1619,7 +1706,7 @@ export function topByCategory(
     results.filter((result) => onTheBoardsOf(result, season) && result.category === category),
   )
 
-  const columns = competitors.flatMap((competitor) => {
+  const columns = theFieldOf(competitors, results, season).flatMap((competitor) => {
     const own = tally.get(competitor.memberNumber)
 
     return own === undefined ? [] : [{ competitor, ...own.totals, reachedOn: own.reachedOn }]
@@ -1796,6 +1883,9 @@ export function topPairs(
       const one = known.get(pair.memberNumbers[0])
       const two = known.get(pair.memberNumbers[1])
 
+      /* A half the list does not carry is no pair on this board: the pair of a member whose fee lapsed is
+         broken (owner, 11.08.2026), and in the live board of an earlier season nothing he is served says
+         who he raced with, so that is a boundary the snapshot carries (PDL, derived 11.12.2026). */
       if (one === undefined || two === undefined) {
         return []
       }
@@ -1961,7 +2051,7 @@ export function topByProgress(
         )
       : new Map([...frozenBefore].map(([member, points]) => [member, { points }]))
 
-  const rows = competitors.flatMap((competitor) => {
+  const rows = theFieldOf(competitors, results, season).flatMap((competitor) => {
     const own = now.get(competitor.memberNumber)
     const previous = before.get(competitor.memberNumber)
 
@@ -2006,7 +2096,9 @@ export function bestSingleRaces(
   season: SeasonView,
   limit: number,
 ): Placed<RaceRow>[] {
-  const byNumber = new Map(competitors.map((competitor) => [competitor.memberNumber, competitor]))
+  const byNumber = new Map(
+    theFieldOf(competitors, results, season).map((competitor) => [competitor.memberNumber, competitor]),
+  )
   const inSeason = numbered(results).filter((result) => onTheBoardsOf(result, season))
   const totals = totalsByMember(inSeason)
 
@@ -2017,7 +2109,9 @@ export function bestSingleRaces(
     const competitor = byNumber.get(result.memberNumber)
     const seasonTotals = totals.get(result.memberNumber)
 
-    // A result whose member is not in the list is nobody's place. The totals
+    // A result whose member is not in the field (`theFieldOf`: the list, and in a
+    // season whoever it does not carry who ran it; in the warm-up the list alone)
+    // is nobody's place. The totals
     // are there for every result of the season; saying so out loud is what
     // lets the rungs below read them without a fallback.
     return competitor === undefined || seasonTotals === undefined

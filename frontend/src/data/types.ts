@@ -240,6 +240,16 @@ export type Competitor = {
    */
   chosenCategory?: string
   /**
+   * A MEMBER THE LIST DOES NOT CARRY, STOOD IN FOR OUT OF HIS RESULTS, AND NOTHING THE SERVER SENDS: set by
+   * `theFieldOf` (`data/derive.ts`) and by nothing else, on a member whose fee has lapsed and who is named in
+   * the live table of an earlier season by the `runner` of his results there. PDL P11, the owner's choice of
+   * 03.10.2026: „Ime ide uz stari rezultat člana kome je istekla članarina.” - plain text, with no link to the
+   * profile, for every reader. `reachable` (`pages/profile/visible.ts`) reads it, which is the one door every
+   * link to a profile goes through; `profileHidden` alone would still lead an active member to a profile that
+   * nobody serves.
+   */
+  onlyAsARunner?: true
+  /**
    * How this membership is held, and ONLY TO THE ADMINISTRATION.
    *
    * PDL, 793: the basis is administration's to see. `/api/competitors` answers it
