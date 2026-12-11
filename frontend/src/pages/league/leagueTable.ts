@@ -1,5 +1,5 @@
 import { genderMark } from '../../data/categories'
-import { numbered, standingSeasonOf } from '../../data/derive'
+import { numbered, standingSeasonOf, theFieldOf } from '../../data/derive'
 import type { BtlEvent, Competitor, League, Race, Result } from '../../data/types'
 import { leagueRaces } from './leagueCounting'
 
@@ -151,7 +151,9 @@ export function leagueTable(
     byMember.set(result.memberNumber, mine)
   }
 
-  const rows = competitors
+  /* The list and whoever it does not carry who ran this competition's season (`theFieldOf`, PDL P11,
+     03.10.2026: „Ime ide uz stari rezultat člana kome je istekla članarina.”). */
+  const rows = theFieldOf(competitors, results, league.season)
     .flatMap((competitor) => {
       const points = byMember.get(competitor.memberNumber)
 

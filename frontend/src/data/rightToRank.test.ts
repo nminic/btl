@@ -130,7 +130,7 @@ describe('the table of a season', () => {
   })
 
   it('offers no category that only a member without the right is in', () => {
-    expect(categoriesOf(FIELD, 'M', 2027)).toEqual(['M40-54'])
+    expect(categoriesOf(FIELD, RESULTS_2027, 'M', 2027)).toEqual(['M40-54'])
   })
 
   it('files him under no category, and draws none for him', () => {

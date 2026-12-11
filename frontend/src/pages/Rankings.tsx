@@ -357,7 +357,7 @@ function Standing({
     )
   }
 
-  return drawn(rows, categoriesOf(competitors, gender, season))
+  return drawn(rows, categoriesOf(competitors, results, gender, season))
 }
 
 /**

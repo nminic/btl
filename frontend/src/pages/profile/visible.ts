@@ -115,9 +115,14 @@ export type Readable =
  * fourth screen from asking the old question. And the session's `signedIn` is a new object whenever
  * anything in the session changes, so it cannot stand in a dependency list: `useProfileLink` is a
  * `useCallback` the boards memoise over.
+ *
+ * **And a member stood in for out of his results is reached by nobody** (`Competitor.onlyAsARunner`): his
+ * fee has lapsed, so no profile of his is served, and PDL P11, 03.10.2026, has his name in an earlier
+ * season „kao običan tekst bez veze ka profilu" for every reader, the active member and the administration
+ * included, who would otherwise be led to a page that does not open.
  */
 export function reachable(competitor: Competitor, readsHiddenProfiles: boolean): boolean {
-  return !(competitor.profileHidden && !readsHiddenProfiles)
+  return competitor.onlyAsARunner !== true && !(competitor.profileHidden && !readsHiddenProfiles)
 }
 
 export function profileFor(

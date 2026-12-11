@@ -33,6 +33,16 @@ export type Ears = {
 
 const ASKING_WHO_IS_READING = '/api/me'
 
+/**
+ * THE ONE FAULT THAT IS THE RUNNER'S AND NOT THE PAGE'S (PENDING, „Nestabilan e2e na runneru"): the machine changed its network while the stack
+ * of a stage was coming up, and Chrome failed a request of the page with `net::ERR_NETWORK_CHANGED` (twice on 10.12.2026, `/assets/…` on the
+ * journey and `/favicon-32.png` on the release), which Chrome also writes to the console as „Failed to load resource: net::ERR_NETWORK_CHANGED".
+ * It is let through by its WHOLE text and by no pattern: any other code, `net::ERR_FAILED` or `net::ERR_CONNECTION_RESET` among them, and the
+ * same words with anything added, are heard as before. It is let through and not made NOT MEASURED because the case that heard it measured
+ * what it measures, and the request that failed is the machine's, not the portal's.
+ */
+export const theRunnersOwnNetwork = (text: string): boolean => text === 'net::ERR_NETWORK_CHANGED' || text === 'Failed to load resource: net::ERR_NETWORK_CHANGED'
+
 export async function listen(context: BrowserContext): Promise<Ears> {
   const heard: Heard = { console: [], csp: [], server: [], failed: [] }
   const answered401 = new Map<string, number>()
@@ -53,6 +63,10 @@ export async function listen(context: BrowserContext): Promise<Ears> {
         return
       }
 
+      if (theRunnersOwnNetwork(message.text())) {
+        return
+      }
+
       heard.console.push(`${message.text()} (${message.location().url})`)
     }
   })
@@ -68,6 +82,10 @@ export async function listen(context: BrowserContext): Promise<Ears> {
     }
   })
   context.on('requestfailed', (request) => {
+    if (theRunnersOwnNetwork(request.failure()?.errorText ?? '')) {
+      return
+    }
+
     heard.failed.push(`${request.failure()?.errorText ?? 'failed'} ${request.method()} ${request.url()}`)
   })
 
