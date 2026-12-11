@@ -979,8 +979,12 @@ class MeWriteApi {
 					.body(new NotAllowed(THE_VIBER_COMMUNITY_NEEDS_A_TELEPHONE, List.of("phone")));
 		}
 
-		return inOneTransaction.execute(
+		ResponseEntity<?> written = inOneTransaction.execute(
 				committing -> write(me, asking.account(), typed, town.orElse(null), committing));
+
+		/* NO ANSWER OF ITS OWN: the account was deleted while this waited for it, and he is answered as
+		   an account with no member behind it is (see `away`). */
+		return written == null ? away(response) : written;
 	}
 
 	/**
@@ -1204,6 +1208,26 @@ class MeWriteApi {
 	 */
 	private ResponseEntity<?> write(long me, long account, Change typed, TownNamed.Town town,
 			TransactionStatus committing) {
+
+		/* HIS ACCOUNT IS HELD FIRST AND HIS ROW SECOND, the order every deletion of a member keeps
+		   (`MeLeavingApi`, `CompetitorWriteApi.delete`, and `MemberDataWriteApi.write`, which says it as:
+		   „HIS ACCOUNT IS HELD FIRST AND HIS ROW SECOND, the order every deletion of a member keeps").
+		   This route took his row first, by the `update competitor` below, and a request that moves his
+		   country and so changes the money he is billed in then writes a line of his book naming his own
+		   account (`ACountryMovesTheMoney.after`, `balance_entry_recorded_by_fk`), which takes `FOR KEY
+		   SHARE` on the account. A deletion that held the account and waited for his row, and this
+		   request that held his row and waited for the account, were thrown out by PostgreSQL as a
+		   deadlock (measured, `AMeCorrectionAndHisDeletionAtOnceTest`).
+
+		   `for no key update` AND NOT `for update`, the difference `MemberDataWriteApi.write` draws at
+		   length: it still stops every deletion, which holds the account `for update`, and does not stop
+		   the `FOR KEY SHARE` that every line naming the account takes. No row means the account was
+		   deleted while this waited, and the route answers as for an account with no member. */
+		if (db.sql("select id from account where id = ? for no key update").param(account)
+				.query(Long.class).list().isEmpty()) {
+
+			return null;
+		}
 
 		boolean removing = typed.bio() != null && typed.bio().isBlank();
 
