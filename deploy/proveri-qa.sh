@@ -519,8 +519,13 @@ say '--- 5. sifarnici nose ono sto migracija tvrdi ---'
 # built from the 83 migrations), so nine could be emptied on QA with this section saying all passed.
 # Counted by one catalogue query so that a table the next migration creates is in it at once.
 #
-# THE BOUNDARY: equality, so a seed table that is meant to grow on QA (nothing is today; they are
-# closed lists) would have to be taken out of this by name, with the reason beside it.
+# THE BOUNDARY: equality, with ONE table taken out of it by name, and the reason is beside it below.
+# A seed table that is meant to grow on QA cannot be held by a count, and the first one is
+# `text_translation` (measured 11.12.2026 on QA, after the merge of PR 923: 199 rows against the 49
+# the migrations seed, the 150 extra all `origin = 'machine'`, which the portal makes by itself in
+# the course of its work, TextsAreTranslated). The other eleven tables the reference holds rows in
+# were counted the same day and every one matched, and no code of the backend writes to any of
+# them, so they are closed lists and stay under equality.
 counts="select table_name || ' ' || (xpath('/row/c/text()',
        query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text
   from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by 1"
@@ -530,12 +535,60 @@ docker exec "$REFERENCE" psql -v ON_ERROR_STOP=1 -U postgres -d ref -tAc "$count
 seeded=0
 while read -r table want_rows; do
   [ "$want_rows" != 0 ] || continue
+  # NOT BY COUNT, BUT BY ROW, further down: it grows on QA as the portal translates.
+  [ "$table" != text_translation ] || continue
   have_rows=$(psql "select count(*) from public.\"$table\"")
   [ "$have_rows" = "$want_rows" ] || fail "$table nosi $have_rows redova, a migracije ga seju sa $want_rows"
   seeded=$((seeded + 1))
   say "$table: $have_rows"
 done < "$expected_raw"
 [ "$seeded" -gt 0 ] || fail 'referentna baza ne sadrzi nijedan zasejan red, dakle ovaj odeljak ne tvrdi nista'
+
+# TEXT_TRANSLATION, HELD ROW BY ROW AND NOT BY COUNT. What the migrations seed there (V115) is every
+# row of `origin = 'manual'`, the translations the owner wrote; the portal adds `origin = 'machine'`
+# rows by itself, so the count on QA goes up with use and the equality above would fail on a QA that
+# is perfectly well (the false failure of 11.12.2026). What must not happen is that a seeded row is
+# gone or has another body, so the QUESTION is asked of each row the reference holds: is it on QA?
+#
+# THE IDENTITY OF A ROW is the columns of the table's own unique key (`text_translation_once`), read
+# off the reference catalogue and not written here, so a column the next migration adds to that key
+# is in the identity at once. Beside it goes `md5(body)`: a seeded translation edited on QA is not
+# the row the migrations seed. `id` and `made_at` are not compared, they differ between any two
+# databases by construction, and neither are `source_digest` and `source_language`.
+#
+# WHY NOT TO COUNT THE `manual` ROWS INSTEAD, which would be shorter: measured the same day that
+# nothing in the backend writes a `manual` row (the only insert into the table is the machine pass,
+# `origin = 'machine'`, and the owner's decision is that no screen writes a hand row), so a count of
+# them would hold today. But the schema keeps the mark so that a screen can come later, and the day
+# it does, a hand row added on QA would fail a count that is working as it should. A question about
+# each seeded row does not change with that.
+#
+# WHAT THIS DOES NOT SEE, written down: a row on QA that the reference does not have (a hand row, or
+# a machine one) is not looked for, because that is exactly what is allowed to be there; a seeded
+# row whose `source_digest` or `source_language` was changed; and a seeded row replaced by one with
+# the same key and the same body.
+key_columns=$(docker exec "$REFERENCE" psql -v ON_ERROR_STOP=1 -U postgres -d ref -tAc \
+  "select string_agg(format('%L, t.%I', a.attname, a.attname), ', ' order by a.attnum)
+     from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
+    where c.conrelid = 'public.text_translation'::regclass and c.conname = 'text_translation_once'") \
+  || fail 'kljuc tabele text_translation se ne cita iz referentne baze'
+[ -n "$key_columns" ] || fail 'tabela text_translation nema ogranicenje text_translation_once, dakle identitet reda nije poznat'
+rows="select jsonb_build_object($key_columns)::text || ' ' || md5(t.body) from public.text_translation t"
+
+docker exec "$REFERENCE" psql -v ON_ERROR_STOP=1 -U postgres -d ref -tAc "$rows" > "$expected_raw" \
+  || fail 'redovi tabele text_translation se ne citaju iz referentne baze'
+psql "$rows" > "$live_raw" || fail 'redovi tabele text_translation se ne citaju sa QA'
+[ -s "$expected_raw" ] || fail 'referentna baza ne sadrzi nijedan red tabele text_translation, dakle provera ispod ne tvrdi nista'
+
+LC_ALL=C sort "$expected_raw" > "$expected"
+LC_ALL=C sort "$live_raw" > "$live"
+missing=$(LC_ALL=C comm -23 "$expected" "$live" | wc -l | tr -d ' ')
+if [ "$missing" != 0 ]; then
+  say 'zasejani redovi koje QA nema ili nosi izmenjene (kljuc, pa md5 teksta):'
+  LC_ALL=C comm -23 "$expected" "$live" | head -5
+  fail "text_translation: $missing zasejanih redova nema na QA ili im je tekst izmenjen"
+fi
+say "text_translation: svih $(wc -l < "$expected") zasejanih redova je na QA, a ukupno ih je $(wc -l < "$live") (ostali su masinski)"
 
 say ''
 say 'SVE PROVERE PROSLE'
