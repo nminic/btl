@@ -390,8 +390,10 @@ class TheWrittenPagesSayEachThingInOnePlaceTest extends DatabaseTest {
 		jdbc.execute(migrationSql("114"));
 		/* And V118 over that, because the rulebook the portal serves accepts a comment as proof and carries its sign-off (28.11.2026). */
 		jdbc.execute(migrationSql("118"));
+		/* And V120 over that, because the president's word the portal serves takes the proofreader's corrections (13.12.2026). */
+		jdbc.execute(migrationSql("120"));
 
-		assertThat(everyText()).as("V71, V73, V76, V77, V78, V80, V89, V90, V93, V94, V95, V96, V98, V100, V102, V107, V110, V114 and V118 over the text V71 found do not give the text the portal serves")
+		assertThat(everyText()).as("V71, V73, V76, V77, V78, V80, V89, V90, V93, V94, V95, V96, V98, V100, V102, V107, V110, V114, V118 and V120 over the text V71 found do not give the text the portal serves")
 				.isEqualTo(finished);
 	}
 

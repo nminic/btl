@@ -1009,7 +1009,16 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   that stand (AnAnnouncementOfARaceCarriedOverTest). 119 and no other: main stood at V118.
 
 			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
-			new Applied("119", "V119__a_member_says_he_is_going_to_a_race.sql", -847643548));
+			new Applied("119", "V119__a_member_says_he_is_going_to_a_race.sql", -847643548),
+
+			/* V120. The president's word takes the proofreader's corrections: three sentences in Serbian and three in English change
+			   as the owner approved them (owner, 13.12.2026, PDL, the entry „„Reč predsednika” dobija ispravke, i na portalu i u FB
+			   objavi”). No sign-off moves, because the president's word carries none. No schema, row, key or index touched; measured
+			   over text that stands (TheWrittenPagesTakeTheProofreadersCorrectionsOfThePresidentsWordCarriedOverTest). 120 and no
+			   other: main stood at V119.
+
+			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			new Applied("120", "V120__the_presidents_word_takes_the_proofreaders_corrections.sql", 298253643));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {
