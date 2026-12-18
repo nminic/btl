@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import ts from 'typescript'
 import { sources } from '../test/sources'
+import { SLOW } from '../test/slow'
 
 /**
  * No text a member or a visitor reads on a screen carries the Serbian quotation marks.
@@ -152,7 +153,7 @@ describe('the text a reader meets on a screen', () => {
     expect(everything.some(({ at }) => /\.tsx:\d+$/.test(at))).toBe(true)
     expect(everything.some(({ at }) => /\.ts:\d+$/.test(at))).toBe(true)
     expect(offendersIn(everything)).toEqual([])
-  })
+  }, SLOW)
 
   it('carries none in any string of any form definition', () => {
     const definitions = jsonFilesIn(join(process.cwd(), 'src', 'forms', 'definitions'))

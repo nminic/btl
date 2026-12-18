@@ -341,8 +341,22 @@ docker exec "$REFERENCE" pg_dump -U postgres -d ref --schema-only --no-owner --n
 # reason (its comparison is the reference against production and QA). A copy and not a shared file,
 # because that script keeps its work files under `$WORK` and sends every docker command through
 # `step`, which this one has neither of; a change to the guards here is a change there.
+#
+# THE LENGTH CHECK AT THE END IS "NOT SHORTER THAN WHAT WENT IN PLUS WHAT THE MARK ADDS", and the mark adds
+# `znak_redova` lines of its own (its comment block, its statement and the blank lines around them;
+# the count is the measured one, not a sum of those). A bare "not shorter" was already satisfied by a text that lost up to that many
+# lines on the way in, which is every statement of the end of a dump (a last foreign key is one line).
+# Measured 12.12.2026 by the review of PR 925: 6469 lines in and 6477 out, so +8, and an input cut off after
+# its second-last statement (`head -n 6455` of it) came out at 6469 and passed. The same number as `mark_lines`
+# in `round_trip` of pour-from-qa.sh; a `pg_dump` that wrote the mark in other terms fails loudly here.
+#
+# `client_min_messages` is set to warning before the drop, because `drop database if exists` on a database
+# that is not there answers with a NOTICE (`database "izravnano_zivo" does not exist, skipping`), the normal
+# case here, printed on every pass (review of PR 925, N1). A drop that really fails is an error, not a notice.
 izravnaj() {
+  znak_redova=8
   docker exec "$REFERENCE" psql -q -v ON_ERROR_STOP=1 -U postgres -d ref \
+    -c "set client_min_messages = warning" \
     -c "drop database if exists \"$2\"" -c "create database \"$2\"" > /dev/null \
     || fail "ne moze da se napravi pomocna baza $2 za $3"
   # `cat` is the last command of the pipe, so its status is the pipe's: the status of `printf` cannot be lost.
@@ -357,8 +371,8 @@ izravnaj() {
     || fail "ispis seme posle ponovnog ucitavanja ($3) ne nosi oznaku koju je pomocna baza dobila posle ucitavanja, dakle nista nije ucitano ili je ispisana druga baza"
   lines_in=$(wc -l < "$1" | tr -d ' ')
   lines_out=$(wc -l < "$4" | tr -d ' ')
-  [ "$lines_out" -ge "$lines_in" ] \
-    || fail "ispis seme ($3) ima $lines_in redova, a posle ponovnog ucitavanja $lines_out, dakle nije ucitan ceo"
+  [ "$lines_out" -ge $((lines_in + znak_redova)) ] \
+    || fail "ispis seme ($3) ima $lines_in redova, a posle ponovnog ucitavanja $lines_out, a sama oznaka dodaje $znak_redova, dakle nije ucitan ceo"
   docker exec "$REFERENCE" psql -q -v ON_ERROR_STOP=1 -U postgres -d ref \
     -c "drop database \"$2\"" > /dev/null || fail "pomocna baza $2 ($3) se ne brise"
 }

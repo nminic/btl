@@ -321,9 +321,25 @@ dump_into() {
 # migration and no dump, so if it is in what comes out the text was loaded to its last statement and
 # the dump was taken of the database it was loaded into. WAS ALL OF IT LOADED: what comes out is not
 # shorter than what went in (6469 lines in and 6469 out on the reference, measured 11.12.2026), which
-# is the guard of a text cut off on the way in that still ended in valid SQL.
+# is the guard of a text cut off on the way in that still ended in valid SQL. NOT SHORTER THAN WHAT
+# WENT IN PLUS WHAT THE MARK ADDS, and not merely "not shorter": the mark makes the dump of the scratch
+# database longer by `mark_lines` lines of its own (its comment block, its statement and the blank lines
+# around them; the count is the measured one, not a sum of those), so a bare "not shorter" was already satisfied by a text
+# that lost up to `mark_lines` lines on the way in, which is every statement of the end of a schema dump
+# (a last foreign key is one line). Measured 12.12.2026 by the review of PR 925: 6469 lines in and 6477 out
+# on the reference, so +8, and on every set-up it measured; an input cut off after its second-last
+# statement (`head -n 6455` of it) came out at 6469 and passed. The number is the length of the mark's
+# own block and nothing else, so a `pg_dump` that wrote it in other terms fails loudly here instead of
+# silently weakening the floor: look at the round trip's output before changing it.
+#
+# THE SCRATCH DATABASE IS DROPPED WITH `client_min_messages` AT WARNING, because `drop database if exists`
+# on a database that is not there answers with a NOTICE (`database "round_reference" does not exist,
+# skipping`), which is the normal case here and was printed three times on every pass that went through
+# (review of PR 925, N1). A real failure of the drop is an error and is not a notice.
 round_trip() {
-  ref_sql -c "drop database if exists \"$2\"" -c "create database \"$2\"" > /dev/null \
+  mark_lines=8
+  ref_sql -c "set client_min_messages = warning" \
+    -c "drop database if exists \"$2\"" -c "create database \"$2\"" > /dev/null \
     || fail "cannot make the scratch database $2 for $3"
   # `cat` is the last command of the pipe, so its status is the pipe's: the status of `printf` cannot be lost.
   printf 'create table public.round_trip_mark ();\n' | cat "$1" - > "$WORK/$2.marked" \
@@ -337,8 +353,8 @@ round_trip() {
     || fail "the schema dump of $3 after loading it back lacks the mark the scratch database got after the load, so nothing was loaded or another database was dumped"
   lines_in=$(wc -l < "$1" | tr -d ' ')
   lines_out=$(wc -l < "$WORK/$2.round" | tr -d ' ')
-  [ "$lines_out" -ge "$lines_in" ] \
-    || fail "the schema dump of $3 has $lines_in lines and $lines_out after loading it back, so it was not loaded whole"
+  [ "$lines_out" -ge $((lines_in + mark_lines)) ] \
+    || fail "the schema dump of $3 has $lines_in lines and $lines_out after loading it back, and the mark alone adds $mark_lines, so it was not loaded whole"
   ref_sql -c "drop database \"$2\"" > /dev/null || fail "the scratch database $2 ($3) cannot be dropped"
 }
 
