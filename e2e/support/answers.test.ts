@@ -30,6 +30,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import ts from 'typescript'
+import { theCookieRace } from './answers.ts'
 import { everySourceOfTheSuite, theSourcesGitKeeps } from './sources.ts'
 
 const READS_A_BODY = ['text', 'json', 'body']
@@ -156,4 +157,21 @@ test('and the question measures: every way of writing the read is found, and the
   assert.deepEqual(bodiesReadByAMessage("const same = (await a.text()) === 'x'"), [])
   assert.deepEqual(bodiesReadByAMessage('const longer = (await a.text()).length > 3'), [])
   assert.deepEqual(bodiesReadByAMessage("const body = (await a.text()) ?? 'x'"), [])
+})
+
+/** An answer as the browser hands it over: its number, and what its request carried. */
+const anAnswer = (status: number, headers: Record<string, string>) => ({ status: () => status, request: () => ({ allHeaders: async () => headers }) })
+
+test('the cookie race is a 403 whose request carried a cookie token and another one in the header, and nothing else is', async () => {
+  /* The two failed runs, as their traces show them: the header of one fresh token, the cookie of the other. */
+  assert.equal(await theCookieRace(anAnswer(403, { cookie: 'XSRF-TOKEN=od-drugog', 'x-xsrf-token': 'od-citanja' })), true)
+  /* The header missing while a cookie went with it: the portal sends again for that too. */
+  assert.equal(await theCookieRace(anAnswer(403, { cookie: 'other=1; XSRF-TOKEN=od-drugog' })), true)
+  /* A refusal the case must see: the two match, or there was no cookie at all. */
+  assert.equal(await theCookieRace(anAnswer(403, { cookie: 'XSRF-TOKEN=isti', 'x-xsrf-token': 'isti' })), false)
+  assert.equal(await theCookieRace(anAnswer(403, { 'x-xsrf-token': 'od-citanja' })), false)
+  /* A cookie whose name only begins like ours is not ours. */
+  assert.equal(await theCookieRace(anAnswer(403, { cookie: 'XSRF-TOKEN-NESTO=tudje', 'x-xsrf-token': 'od-citanja' })), false)
+  /* Any other number, whatever it carried. */
+  assert.equal(await theCookieRace(anAnswer(204, { cookie: 'XSRF-TOKEN=od-drugog', 'x-xsrf-token': 'od-citanja' })), false)
 })

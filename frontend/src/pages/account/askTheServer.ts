@@ -341,38 +341,78 @@ export async function askTheServer(
 
   try {
     const token = await beHandedTheToken()
-    /* Built rather than written out, because a header carrying `null` is a header
-       carrying the four letters of the word. Without the token the request is still
-       sent: the server is what judges it, and being refused by it out loud is worth
-       more than this file deciding on its own that there is no point.
 
-       AND EMPTY FOR A FILE, WHICH IS THE WHOLE OF THE WIDENING. `fetch` writes
-       `Content-Type: multipart/form-data; boundary=...` itself for a `FormData` body,
-       and only where nothing else has written one - so a `Content-Type` set here is not
-       an extra header but a boundary that belongs to no body, and the route reads nought
-       parts out of a request that carried a picture. The token goes with it either way:
-       `ApiSecurity` protects what changes something, whatever shape it arrived in. */
-    const headers: Record<string, string> =
-      said instanceof FormData ? {} : { 'Content-Type': 'application/json' }
+    answer = await send(path, said, how, token)
 
-    if (token !== null) {
-      headers[TOKEN_HEADER] = token
+    /* SENT ONCE MORE, AND ONLY ONCE, WHEN THE JAR CHANGED UNDER THE REQUEST. Measured on 11.12 and
+       13.12.2026 in the traces of two failed e2e runs (CI runs 48811128472 and 49081130911): a browser
+       holding no cookie yet opened the link out of a letter, and the shell's `GET /api/me` and this
+       file's `GET /api/countries` went out together. Each was answered with a DIFFERENT fresh
+       `XSRF-TOKEN`, because `csrf.spa()` mints one for every request that carries none. The read here
+       finished first, its token went into the header, the other answer then overwrote the cookie, and
+       `POST /api/email-confirmation` left carrying the header of one and the cookie of the other: 403,
+       and a member told his link was refused. Every member who opens a link in a fresh browser is
+       that browser, since the cookie lives only until the browser closes.
+
+       The race is not ours to win by reading later: the header is written when the request is built
+       and the cookie is attached when it leaves, so any answer landing in between splits them. What
+       IS ours is to see it afterwards. A 403 is `CsrfFilter`'s, which refuses before any route runs
+       (the portal answers 404 and never 403 for a right it lacks, ADL A8), so nothing was written and
+       sending again is safe. And a jar that now holds another token than the one sent is the proof
+       the refusal was this race and not a request nobody can prove: a jar that did not change, or
+       holds nothing, is answered `rejected` exactly as before. Once, so a jar that keeps changing
+       cannot turn one press into a loop. */
+    const now = tokenInTheCookieJar()
+
+    if (answer.status === 403 && now !== null && now !== token) {
+      answer = await send(path, said, how, now)
     }
-
-    answer = await fetch(path, {
-      method: how,
-      headers,
-      /* Handed over whole rather than serialised. `JSON.stringify` of a `FormData` is
-         `"{}"` - measured, not reasoned: every part of it is on the internal slot and
-         none on an own property - so a file sent this way arrives as an empty object and
-         `MePhotoApi` answers `theFormIsNotComplete` about a picture that was really
-         chosen. `askTheServer.test.ts` holds that shape by reading what was sent. */
-      body: said instanceof FormData ? said : JSON.stringify(said),
-    })
   } catch {
     return { got: 'nothing' }
   }
 
+  return whatItMeans(answer)
+}
+
+/** One request, carrying the token it is given and nothing read anew. */
+async function send(
+  path: string,
+  said: object,
+  how: 'POST' | 'PUT' | 'DELETE',
+  token: string | null,
+): Promise<Response> {
+  /* Built rather than written out, because a header carrying `null` is a header
+     carrying the four letters of the word. Without the token the request is still
+     sent: the server is what judges it, and being refused by it out loud is worth
+     more than this file deciding on its own that there is no point.
+
+     AND EMPTY FOR A FILE, WHICH IS THE WHOLE OF THE WIDENING. `fetch` writes
+     `Content-Type: multipart/form-data; boundary=...` itself for a `FormData` body,
+     and only where nothing else has written one - so a `Content-Type` set here is not
+     an extra header but a boundary that belongs to no body, and the route reads nought
+     parts out of a request that carried a picture. The token goes with it either way:
+     `ApiSecurity` protects what changes something, whatever shape it arrived in. */
+  const headers: Record<string, string> =
+    said instanceof FormData ? {} : { 'Content-Type': 'application/json' }
+
+  if (token !== null) {
+    headers[TOKEN_HEADER] = token
+  }
+
+  return fetch(path, {
+    method: how,
+    headers,
+    /* Handed over whole rather than serialised. `JSON.stringify` of a `FormData` is
+       `"{}"` - measured, not reasoned: every part of it is on the internal slot and
+       none on an own property - so a file sent this way arrives as an empty object and
+       `MePhotoApi` answers `theFormIsNotComplete` about a picture that was really
+       chosen. `askTheServer.test.ts` holds that shape by reading what was sent. */
+    body: said instanceof FormData ? said : JSON.stringify(said),
+  })
+}
+
+/** Which of the five answers a response is. */
+async function whatItMeans(answer: Response): Promise<Answer> {
   /* 201 READ EXACTLY AS 204 IS, the identical widening `askTheServer.test.ts` measures
      for 409 beside 400: both numbers say the write happened, and which of the two a
      route answers with is that route's business and not a fact this file keeps twice.

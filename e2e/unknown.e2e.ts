@@ -20,7 +20,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { whatItSaid } from './support/answers.ts'
+import { theCookieRace, whatItSaid } from './support/answers.ts'
 import { THE_VISITOR_OPENS, isBehindADoor, readTheRouter } from './support/addresses.ts'
 import { aTokenTheServerIssued } from './support/letters.ts'
 import { whatWasHeard } from './support/listening.ts'
@@ -79,7 +79,10 @@ async function openWhereTheAnswerIsAwaited(visit: Visit, address: string, waited
   const answered =
     waitedOn === undefined
       ? undefined
-      : visit.page.waitForResponse((one) => new URL(one.url()).pathname === route && one.request().method() === 'POST', { timeout: 60_000 })
+      : /* Not the answer to the cookie race, which the portal sends again after (`theCookieRace`, `stack.e2e.ts`). */
+        visit.page.waitForResponse(async (one) => new URL(one.url()).pathname === route && one.request().method() === 'POST' && !(await theCookieRace(one)), {
+          timeout: 60_000,
+        })
 
   /* A wait nobody reaches because the opening threw is a handled one, so it cannot end the process after the case has ended. */
   void answered?.catch(() => undefined)

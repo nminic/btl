@@ -7,7 +7,7 @@
  * `NOT MEASURED`, never a pass and never a fault the suite caught.
  */
 import { expect, test } from '@playwright/test'
-import { whatItSaid } from './support/answers.ts'
+import { theCookieRace, whatItSaid } from './support/answers.ts'
 import { aFreshAddress, linksIn, theLetterTo } from './support/mailbox.ts'
 import { Person } from './support/portal.ts'
 import { register, signIn } from './support/seed.ts'
@@ -127,8 +127,13 @@ test('a letter arrives, it names the portal, and the link in it opens and confir
   /* ONLY THEN is it pointed at the stack, which is the one thing about it that is the suite's. THE CASE WAITS FOR THE
      SERVER'S ANSWER to the token, the wait asked for before the link is opened so the answer cannot come first, and only
      then reads the screen (PENDING, „Nestabilan e2e tok: potvrda adrese vezom iz mejla”: twice in one day the sentence was
-     not there within the five seconds of an assertion, while the route had not yet answered). */
-  const answered = page.waitForResponse((one) => new URL(one.url()).pathname === '/api/email-confirmation' && one.request().method() === 'POST', { timeout: 60_000 })
+     not there within the five seconds of an assertion, while the route had not yet answered). AND NOT THE ANSWER TO THE COOKIE
+     RACE, which the portal sends again after (`theCookieRace`): this browser holds no cookie, and on 11.12 and 13.12.2026 that
+     403 was the answer this case read, while the member's screen went on to be refused with it. */
+  const answered = page.waitForResponse(
+    async (one) => new URL(one.url()).pathname === '/api/email-confirmation' && one.request().method() === 'POST' && !(await theCookieRace(one)),
+    { timeout: 60_000 },
+  )
 
   await page.goto(`${state.portal}${written.pathname}${written.search}${written.hash}`)
 
