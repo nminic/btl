@@ -371,6 +371,46 @@ class PouringFromQaScriptTest {
 	}
 
 	/**
+	 * QA AND THE REFERENCE ARE ASKED TO BE THE SAME {@code pg_dump} BEFORE ANY DUMP IS TAKEN (PENDING, PR 927, boundary).
+	 *
+	 * <p>The round trip's floor compares the length of the dump QA's container wrote with the length of the one the
+	 * reference container writes after loading it back, and the reference is built from production's image. Both compose
+	 * files say {@code postgres:18}, a tag that moves, so QA can run another minor release: a header of another length
+	 * would weaken the "+8" without a word, or refuse a pour that is right. So the two versions are asked, compared, and a
+	 * pour between two releases is refused, and this holds that the question is asked of BOTH, compared, and asked BEFORE
+	 * the first dump is taken. Mutations: the comparison taken out, the question about QA taken out, and the question moved
+	 * behind the dump of QA, each of which leaves every other case of this class green.
+	 */
+	@Test
+	void qaAndTheReferenceAreAskedToBeTheSamePgDumpBeforeAnyDumpIsTaken() {
+		List<String> code = scriptCode();
+		int askedOfTheReference = firstLineWith(code, "pg_dump_of \"$REFERENCE\"");
+		int askedOfQa = firstLineWith(code, "pg_dump_of \"$QA_POSTGRES\"");
+		int compared = firstLineWith(code, "cmp -s \"$WORK/pg_dump.reference\" \"$WORK/pg_dump.qa\"");
+		int firstDump = firstLineWith(code, "dump_into \"$REFERENCE\"");
+
+		assertThat(askedOfTheReference).as("the reference is asked which pg_dump it has").isNotNegative();
+		assertThat(askedOfQa).as("QA is asked which pg_dump it has").isNotNegative();
+		assertThat(compared).as("the two answers are compared").isNotNegative();
+		assertThat(firstDump).as("the first dump of the script").isNotNegative();
+		assertThat(List.of(askedOfTheReference, askedOfQa, compared))
+				.as("each of the three comes before the first dump is taken")
+				.allMatch(at -> at < firstDump);
+		assertThat(compared).as("the comparison comes after both questions").isGreaterThan(Math.max(askedOfTheReference, askedOfQa));
+		assertThat(code.get(compared)).as("a difference ends the pour").contains("|| fail ");
+	}
+
+	private static int firstLineWith(List<String> code, String needle) {
+		for (int at = 0; at < code.size(); at++) {
+			if (code.get(at).contains(needle)) {
+				return at;
+			}
+		}
+
+		return -1;
+	}
+
+	/**
 	 * EVERY DOCKER COMMAND THAT CAN RUN LONG GOES THROUGH {@code step} OR {@code container}, AND NO
 	 * COMMAND SUBSTITUTION RUNS ONE.
 	 *
