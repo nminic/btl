@@ -30,7 +30,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import ts from 'typescript'
-import { theCookieRace } from './answers.ts'
+import { theCookieRace, theTokensIssued, watchTheTokensIssued } from './answers.ts'
 import { everySourceOfTheSuite, theSourcesGitKeeps } from './sources.ts'
 
 const READS_A_BODY = ['text', 'json', 'body']
@@ -162,16 +162,58 @@ test('and the question measures: every way of writing the read is found, and the
 /** An answer as the browser hands it over: its number, and what its request carried. */
 const anAnswer = (status: number, headers: Record<string, string>) => ({ status: () => status, request: () => ({ allHeaders: async () => headers }) })
 
-test('the cookie race is a 403 whose request carried a cookie token and another one in the header, and nothing else is', async () => {
+const ISSUED = new Set(['od-citanja', 'od-drugog', 'a%2Bb'])
+
+test('the cookie race is a 403 whose request carried a cookie token and, in the header, another token that an earlier answer issued, and nothing else is', async () => {
   /* The two failed runs, as their traces show them: the header of one fresh token, the cookie of the other. */
-  assert.equal(await theCookieRace(anAnswer(403, { cookie: 'XSRF-TOKEN=od-drugog', 'x-xsrf-token': 'od-citanja' })), true)
-  /* The header missing while a cookie went with it: the portal sends again for that too. */
-  assert.equal(await theCookieRace(anAnswer(403, { cookie: 'other=1; XSRF-TOKEN=od-drugog' })), true)
+  assert.equal(await theCookieRace(anAnswer(403, { cookie: 'XSRF-TOKEN=od-drugog', 'x-xsrf-token': 'od-citanja' }), ISSUED), true)
+  assert.equal(await theCookieRace(anAnswer(403, { cookie: 'other=1; XSRF-TOKEN=od-drugog', 'x-xsrf-token': 'od-citanja' }), ISSUED), true)
   /* A refusal the case must see: the two match, or there was no cookie at all. */
-  assert.equal(await theCookieRace(anAnswer(403, { cookie: 'XSRF-TOKEN=isti', 'x-xsrf-token': 'isti' })), false)
-  assert.equal(await theCookieRace(anAnswer(403, { 'x-xsrf-token': 'od-citanja' })), false)
+  assert.equal(await theCookieRace(anAnswer(403, { cookie: 'XSRF-TOKEN=isti', 'x-xsrf-token': 'isti' }), new Set(['isti'])), false)
+  assert.equal(await theCookieRace(anAnswer(403, { 'x-xsrf-token': 'od-citanja' }), ISSUED), false)
   /* A cookie whose name only begins like ours is not ours. */
-  assert.equal(await theCookieRace(anAnswer(403, { cookie: 'XSRF-TOKEN-NESTO=tudje', 'x-xsrf-token': 'od-citanja' })), false)
+  assert.equal(await theCookieRace(anAnswer(403, { cookie: 'XSRF-TOKEN-NESTO=tudje', 'x-xsrf-token': 'od-citanja' }), ISSUED), false)
   /* Any other number, whatever it carried. */
-  assert.equal(await theCookieRace(anAnswer(204, { cookie: 'XSRF-TOKEN=od-drugog', 'x-xsrf-token': 'od-citanja' })), false)
+  assert.equal(await theCookieRace(anAnswer(204, { cookie: 'XSRF-TOKEN=od-drugog', 'x-xsrf-token': 'od-citanja' }), ISSUED), false)
+})
+
+test('and the two real faults that look like it are not the race: a header decoded on the way out, and a header never sent (PENDING, PR 928, low 2)', async () => {
+  /* The header is the token DECODED (`a+b` for the `a%2Bb` the server issued): no answer issued that value. */
+  assert.equal(await theCookieRace(anAnswer(403, { cookie: 'XSRF-TOKEN=a%2Bb', 'x-xsrf-token': 'a+b' }), ISSUED), false)
+  /* A cookie went and the header did not: the portal sends again, but the case must see the refusal and not wait out its clock. */
+  assert.equal(await theCookieRace(anAnswer(403, { cookie: 'other=1; XSRF-TOKEN=od-drugog' }), ISSUED), false)
+  /* A header nobody issued, whatever it is against the cookie. */
+  assert.equal(await theCookieRace(anAnswer(403, { cookie: 'XSRF-TOKEN=od-drugog', 'x-xsrf-token': 'izmisljen' }), ISSUED), false)
+})
+
+/** An answer the browser handed over, with the `set-cookie` lines it carried. */
+const issuing = (...cookies: string[]) => ({ allHeaders: async (): Promise<Record<string, string>> => (cookies.length === 0 ? {} : { 'set-cookie': cookies.join('\n') }) })
+
+test('the tokens issued are those the answers of the browser set, read from every set-cookie line, and an answer still being read is waited for', async () => {
+  const tokens = theTokensIssued()
+  const write = anAnswer(403, { cookie: 'XSRF-TOKEN=od-drugog', 'x-xsrf-token': 'od-citanja' })
+
+  /* Nothing issued yet: the header is a token nobody handed out. */
+  assert.equal(await tokens.theCookieRace(write), false)
+
+  tokens.saw(issuing('XSRF-TOKEN=od-citanja; Path=/; SameSite=Lax', 'other=1; Path=/'))
+  tokens.saw(issuing('other=2'))
+  tokens.saw(issuing())
+  /* The judging comes straight after the answer was seen, before its headers were read: the judging waits. */
+  assert.equal(await tokens.theCookieRace(write), true)
+  /* A cookie whose name only begins like ours issues nothing. */
+  assert.equal(await tokens.theCookieRace(anAnswer(403, { cookie: 'XSRF-TOKEN=od-drugog', 'x-xsrf-token': 'tudje' })), false)
+  tokens.saw(issuing('XSRF-TOKEN-NESTO=tudje; Path=/'))
+  assert.equal(await tokens.theCookieRace(anAnswer(403, { cookie: 'XSRF-TOKEN=od-drugog', 'x-xsrf-token': 'tudje' })), false)
+  /* An answer whose headers cannot be read issues nothing and breaks nothing. */
+  tokens.saw({ allHeaders: async () => Promise.reject(new Error('gone')) })
+  assert.equal(await tokens.theCookieRace(write), true)
+})
+
+test('a context without ears is watched through its own response event', async () => {
+  let handler: ((response: ReturnType<typeof issuing>) => void) | undefined
+  const tokens = watchTheTokensIssued({ on: (_event, one) => void (handler = one) })
+
+  handler?.(issuing('XSRF-TOKEN=od-citanja; Path=/'))
+  assert.equal(await tokens.theCookieRace(anAnswer(403, { cookie: 'XSRF-TOKEN=od-drugog', 'x-xsrf-token': 'od-citanja' })), true)
 })
