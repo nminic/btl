@@ -205,9 +205,18 @@ test('the tokens issued are those the answers of the browser set, read from ever
   assert.equal(await tokens.theCookieRace(anAnswer(403, { cookie: 'XSRF-TOKEN=od-drugog', 'x-xsrf-token': 'tudje' })), false)
   tokens.saw(issuing('XSRF-TOKEN-NESTO=tudje; Path=/'))
   assert.equal(await tokens.theCookieRace(anAnswer(403, { cookie: 'XSRF-TOKEN=od-drugog', 'x-xsrf-token': 'tudje' })), false)
+  /* ... nor does the rest of its name pass as a value: what follows the prefix of ours in it is not a token either. */
+  assert.equal(await tokens.theCookieRace(anAnswer(403, { cookie: 'XSRF-TOKEN=od-drugog', 'x-xsrf-token': 'NESTO=tudje' })), false)
   /* An answer whose headers cannot be read issues nothing and breaks nothing. */
   tokens.saw({ allHeaders: async () => Promise.reject(new Error('gone')) })
   assert.equal(await tokens.theCookieRace(write), true)
+})
+
+test('an answer whose headers are still on their way when the write is judged is waited for, and not judged without', async () => {
+  const tokens = theTokensIssued()
+
+  tokens.saw({ allHeaders: () => new Promise((resolve) => setTimeout(() => resolve({ 'set-cookie': 'XSRF-TOKEN=od-citanja; Path=/' }), 30)) })
+  assert.equal(await tokens.theCookieRace(anAnswer(403, { cookie: 'XSRF-TOKEN=od-drugog', 'x-xsrf-token': 'od-citanja' })), true)
 })
 
 test('a context without ears is watched through its own response event', async () => {

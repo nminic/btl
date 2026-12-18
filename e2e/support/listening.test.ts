@@ -154,6 +154,20 @@ test('and a 403 that was not judged the race is heard whatever its words: a head
   ])
 })
 
+test('and two answers judged the race for one address let two lines through, and the third is heard', async () => {
+  const one = await anEarOnAFakeContext()
+
+  one.answered(200, 'http://portal.test/api/me', {}, ['XSRF-TOKEN=od-citanja; Path=/'])
+  one.answered(403, WRITE, { cookie: 'XSRF-TOKEN=od-drugog', 'x-xsrf-token': 'od-citanja' })
+  one.answered(403, WRITE, { cookie: 'XSRF-TOKEN=od-drugog', 'x-xsrf-token': 'od-citanja' })
+  await aMomentToJudge()
+  one.wroteAt(WRITE, THE_403)
+  one.wroteAt(WRITE, THE_403)
+  assert.deepEqual(one.ears.heard().console, [])
+  one.wroteAt(WRITE, THE_403)
+  assert.deepEqual(one.ears.heard().console, [`${THE_403} (${WRITE})`])
+})
+
 test('and a console line that only mentions 403 in other words is a console error like any other', async () => {
   const one = await anEarOnAFakeContext()
 
