@@ -582,6 +582,8 @@ class TheWrittenPagesSayTheDateOfBirthIsNotShownToOthersTest extends DatabaseTes
 		TheWrittenPagesBeforeV71.undoBodyEdits(db, "98");
 		TheWrittenPagesBeforeV71.undoBodyEdits(db, "96");
 		TheWrittenPagesBeforeV71.undoBodyEdits(db, "95");
+		TheWrittenPagesBeforeV71.undoBodyEdits(db, "94");
+		TheWrittenPagesBeforeV71.undoBodyEdits(db, "93");
 		TheWrittenPagesBeforeV71.undoBodyEdits(db, "90");
 
 		for (String language : List.of("sr", "en")) {
