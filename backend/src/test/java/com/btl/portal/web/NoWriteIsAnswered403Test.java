@@ -124,6 +124,17 @@ class NoWriteIsAnswered403Test {
 		db.sql("insert into account (first_name, last_name, email, role_id) values ('Probni', 'Probic', ?, (select id from role where code = ?))")
 				.params(email, role).update();
 
+		return aFreshSession(email);
+	}
+
+	/**
+	 * A session the server has not yet ended, for an account that exists. Asked again before EVERY write, because some
+	 * writes end the sessions of the caller (signing out, a new password) and the sweep runs in one transaction: with a
+	 * session made once, every write that sorts after the first of those ({@code /api/sponsors}, {@code /api/teams}, ...)
+	 * was answered 401 by the chain to the competitor and to the superadmin alike, and the handlers behind the door were
+	 * not reached for them.
+	 */
+	private Cookie aFreshSession(String email) {
 		SecretToken session = SecretToken.fresh();
 		Instant now = Instant.now();
 
@@ -201,6 +212,12 @@ class NoWriteIsAnswered403Test {
 	}
 
 	private int answered(Write write, Cookie caller) throws Exception {
+		if (caller == competitor) {
+			caller = aFreshSession(A_COMPETITOR);
+		} else if (caller == superadmin) {
+			caller = aFreshSession(THE_SUPERADMIN);
+		}
+
 		MockHttpServletRequestBuilder asking = request(write.how(), write.where()).with(csrf())
 				.contentType(MediaType.APPLICATION_JSON).content("{}");
 
