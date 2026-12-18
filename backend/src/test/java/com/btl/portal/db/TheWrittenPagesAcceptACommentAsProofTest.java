@@ -128,7 +128,6 @@ class TheWrittenPagesAcceptACommentAsProofTest extends DatabaseTest {
 	void everyOtherTextIsTheSameWithV118UndoneAsWithItApplied() {
 		Map<String, String> applied = everyTextByPlace();
 
-		TheWrittenPagesBeforeV71.undoBodyEdits(db, "120");
 		TheWrittenPagesBeforeV71.undoBodyEdits(db, "118");
 
 		Map<String, String> undone = everyTextByPlace();

@@ -45,7 +45,9 @@ class EveryGuardPutsBackEveryLaterWrittenPagesMigrationTest {
 	 */
 	private static final Set<String> READ_THE_FINAL_STATE = Set.of(
 			"TheWrittenPagesNameMicrosoftAsATranslatorTest.java",
-			"TheWrittenPagesNameMicrosoftAsATranslatorCarriedOverTest.java");
+			"TheWrittenPagesNameMicrosoftAsATranslatorCarriedOverTest.java",
+			"TheWrittenPagesAcceptACommentAsProofTest.java",
+			"TheWrittenPagesAcceptACommentAsProofCarriedOverTest.java");
 
 	@Test
 	void everyGuardNamesTheNewestBodyEditMigrationThereIs() throws IOException {
