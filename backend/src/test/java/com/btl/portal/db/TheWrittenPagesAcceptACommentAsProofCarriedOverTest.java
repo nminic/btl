@@ -95,6 +95,7 @@ class TheWrittenPagesAcceptACommentAsProofCarriedOverTest extends DatabaseTest {
 
 	/** The pages as they stood before V118, and the proof that this is so: the old words are back and the day is the old one. */
 	private void theTextAsItStoodBeforeV118() {
+		TheWrittenPagesBeforeV71.undoBodyEdits(db, "120");
 		TheWrittenPagesBeforeV71.undoBodyEdits(db, "118");
 
 		assertThat(bodyOf(RULEBOOK, 9, "sr"))
