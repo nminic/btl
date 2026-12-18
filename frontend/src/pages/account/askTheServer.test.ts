@@ -213,6 +213,43 @@ describe('a cookie another answer wrote while the write was on its way', () => {
     expect(answer).toEqual({ got: 'rejected' })
   })
 
+  it('is sent once more when the jar held no token as the write was sent and holds one now, since a jar that was empty can have been filled', async () => {
+    /* The branch `token === null` meets `now !== null`: no read produced a token, the write left without
+       a header, and another answer then wrote the cookie. Without this case the guard `now !== token`
+       could be changed to `token !== null && now !== token` and every other case would stay green. */
+    let writes = 0
+
+    server = serverThat((path) => {
+      if (path === '/api/countries') {
+        return answeredWith(200)
+      }
+
+      if (path !== '/api/email-confirmation') {
+        return null
+      }
+
+      writes += 1
+
+      if (writes === 1) {
+        document.cookie = 'XSRF-TOKEN=stigao-posle'
+        return answeredWith(403)
+      }
+
+      return did()
+    })
+
+    const answer = await askTheServer('/api/email-confirmation', { token: 'iz-pisma' })
+
+    expect(server.asked.map((one) => one.path)).toEqual([
+      '/api/countries',
+      '/api/email-confirmation',
+      '/api/email-confirmation',
+    ])
+    expect(echoedBy(server.asked, 1)).toBeUndefined()
+    expect(echoedBy(server.asked, 2)).toBe('stigao-posle')
+    expect(answer).toEqual({ got: 'done', body: undefined })
+  })
+
   it('is not sent again when the jar still holds the token it carried, which is a refusal and not the race', async () => {
     document.cookie = 'XSRF-TOKEN=imam'
     server = serverThat(() => answeredWith(403))
