@@ -17,13 +17,17 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.core.MethodParameter;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -59,7 +63,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  *
  * <p><b>Three callers, and each is a different door.</b> Nobody signed in (answered 401 by the chain), a competitor
  * who holds nothing (refused 404 by the door of every route that asks for a right) and the superadmin who holds every
- * right, so that the handlers behind the door are reached too and a 403 raised by one of them is seen. The request is
+ * right, so that the handlers behind the door are reached too and a 403 raised by one of them is seen. A variable of an address that the handler declares as a number ({@code @PathVariable long}, which is what the routes behind the door take) is given digits no row has, and a variable that takes text is given a word, so that the superadmin is answered by the handler (404 for a row that is not there) and not by the conversion of the variable (400). The request is
  * an empty JSON object: a 400, a 415 or a 404 is the answer of a route that read nothing useful, and is not what this
  * asks; only the number 403 is. <b>What that reaches, named:</b> the door, the chain and every handler that is called with
  * an empty document (a body that fails Bean Validation, and a multipart route that wants a file, are answered before
@@ -85,8 +89,15 @@ class NoWriteIsAnswered403Test {
 
 	private static final String THE_SUPERADMIN = "superadmin-svih-prava@primer.rs";
 
-	/** The word a variable of an address is given: the sweeps' own, and not a key, so no route finds a row. */
+	/** The word a variable of an address is given when its handler takes text: the sweeps' own, and not a key, so no route finds a row. */
 	private static final String NOT_AN_ID = "nije-kljuc";
+
+	/**
+	 * The digits a variable of an address is given when its handler takes a number ({@code @PathVariable long}, as the
+	 * routes behind the door do on purpose): a word there is answered 400 before the handler runs, so the superadmin
+	 * would never reach it. The digits fit an {@code int} too, and no row of the test database has this key.
+	 */
+	private static final String NO_ROW_HAS_THIS_KEY = "999999999";
 
 	@Autowired
 	private MockMvc http;
@@ -140,16 +151,53 @@ class NoWriteIsAnswered403Test {
 	private List<Write> everyWriteTheDispatcherMaps() {
 		Set<Write> found = new LinkedHashSet<>();
 
-		for (RequestMappingInfo info : mappings.getHandlerMethods().keySet()) {
+		for (Map.Entry<RequestMappingInfo, HandlerMethod> mapped : mappings.getHandlerMethods().entrySet()) {
+			RequestMappingInfo info = mapped.getKey();
 			Set<RequestMethod> declared = info.getMethodsCondition().getMethods();
 			Stream<HttpMethod> verbs = declared.isEmpty() ? THE_WRITES.stream()
 					: declared.stream().map(one -> HttpMethod.valueOf(one.name())).filter(THE_WRITES::contains);
 
 			verbs.forEach(how -> info.getPathPatternsCondition().getPatternValues()
-					.forEach(pattern -> found.add(new Write(how, pattern.replaceAll("\\{[^/}]*\\}", NOT_AN_ID).replace("**", NOT_AN_ID)))));
+					.forEach(pattern -> found.add(new Write(how, filledIn(pattern, mapped.getValue())))));
 		}
 
 		return found.stream().sorted(java.util.Comparator.comparing(Write::where).thenComparing(one -> one.how().name())).toList();
+	}
+
+	/** An address with each variable given a value of the type its handler declares for it, a word where it takes text. */
+	private static String filledIn(String pattern, HandlerMethod handler) {
+		java.util.regex.Matcher variable = java.util.regex.Pattern.compile("\\{([^/}:]*)[^/}]*\\}").matcher(pattern);
+		StringBuilder filled = new StringBuilder();
+
+		while (variable.find()) {
+			variable.appendReplacement(filled, takesANumber(handler, variable.group(1)) ? NO_ROW_HAS_THIS_KEY : NOT_AN_ID);
+		}
+
+		variable.appendTail(filled);
+
+		return filled.toString().replace("**", NOT_AN_ID);
+	}
+
+	/** Whether the handler declares the variable of that name as a number: asked of the parameter, not guessed from the name. */
+	private static boolean takesANumber(HandlerMethod handler, String name) {
+		for (MethodParameter parameter : handler.getMethodParameters()) {
+			PathVariable declared = parameter.getParameterAnnotation(PathVariable.class);
+
+			if (declared == null) {
+				continue;
+			}
+
+			String called = !declared.name().isEmpty() ? declared.name()
+					: !declared.value().isEmpty() ? declared.value() : parameter.getParameterName();
+
+			if (name.equals(called)) {
+				Class<?> type = parameter.getParameterType();
+
+				return Number.class.isAssignableFrom(type) || type == long.class || type == int.class || type == short.class;
+			}
+		}
+
+		return false;
 	}
 
 	private int answered(Write write, Cookie caller) throws Exception {
