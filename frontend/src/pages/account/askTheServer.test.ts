@@ -130,6 +130,126 @@ describe('the token that proves a request came from the portal', () => {
   })
 })
 
+/**
+ * THE RACE TWO FAILED E2E RUNS CAUGHT (CI runs 48811128472 and 49081130911, read from their traces):
+ * a browser with no cookie yet, `GET /api/me` and `GET /api/countries` out together, each answered with
+ * a different fresh token, and the write leaving with the header of one and the cookie of the other.
+ *
+ * <p>jsdom attaches no cookie to a made-up request, so the server here judges the way `CsrfFilter`
+ * does from what it CAN see: the header against the cookie the jar holds when the request arrives.
+ * The other answer landing in between is the server writing the jar itself, inside the first write.
+ */
+describe('a cookie another answer wrote while the write was on its way', () => {
+  /** A server that answers like the stack did: the jar is overwritten under the first write. */
+  function aRaceOnTheFirstWrite(path: string, afterwards: () => void) {
+    let writes = 0
+
+    return serverThat((where, init) => {
+      if (where === '/api/countries') {
+        document.cookie = 'XSRF-TOKEN=od-citanja'
+        return answeredWith(200)
+      }
+
+      if (where !== path) {
+        return null
+      }
+
+      writes += 1
+
+      if (writes === 1) {
+        document.cookie = 'XSRF-TOKEN=od-drugog-odgovora'
+        return answeredWith(403)
+      }
+
+      afterwards()
+
+      const echoed: unknown = Reflect.get(Object(init?.headers), HEADER)
+      const inTheJar = document.cookie.split(';').map((one) => one.trim()).find((one) => one.startsWith('XSRF-TOKEN='))
+
+      return inTheJar === `XSRF-TOKEN=${String(echoed)}` ? did() : answeredWith(403)
+    })
+  }
+
+  it('is sent once more with the token the jar now holds, the same verb and the same body, and that answer is the one carried back', async () => {
+    server = aRaceOnTheFirstWrite('/api/email-confirmation', () => undefined)
+
+    const answer = await askTheServer('/api/email-confirmation', { token: 'iz-pisma' })
+
+    expect(server.asked.map((one) => one.path)).toEqual([
+      '/api/countries',
+      '/api/email-confirmation',
+      '/api/email-confirmation',
+    ])
+    /* The two tokens apart, so the second request cannot pass by echoing the first again. */
+    expect(echoedBy(server.asked, 1)).toBe('od-citanja')
+    expect(echoedBy(server.asked, 2)).toBe('od-drugog-odgovora')
+    expect(at(server.asked, 2).init?.method).toBe('POST')
+    expect(at(server.asked, 2).init?.body).toBe(JSON.stringify({ token: 'iz-pisma' }))
+    expect(answer).toEqual({ got: 'done', body: undefined })
+  })
+
+  it('keeps the verb it was given, and not the one most writes use', async () => {
+    server = aRaceOnTheFirstWrite('/api/teams/7', () => undefined)
+
+    const answer = await askTheServer('/api/teams/7', { name: 'Brzi' }, 'PUT')
+
+    expect(at(server.asked, 2).init?.method).toBe('PUT')
+    expect(at(server.asked, 2).init?.body).toBe(JSON.stringify({ name: 'Brzi' }))
+    expect(answer).toEqual({ got: 'done', body: undefined })
+  })
+
+  it('is sent once more and never twice, even when the jar changes again under the second', async () => {
+    server = aRaceOnTheFirstWrite('/api/email-confirmation', () => {
+      document.cookie = 'XSRF-TOKEN=od-treceg-odgovora'
+    })
+
+    const answer = await askTheServer('/api/email-confirmation', { token: 'iz-pisma' })
+
+    expect(server.asked.map((one) => one.path)).toEqual([
+      '/api/countries',
+      '/api/email-confirmation',
+      '/api/email-confirmation',
+    ])
+    expect(answer).toEqual({ got: 'rejected' })
+  })
+
+  it('is not sent again when the jar still holds the token it carried, which is a refusal and not the race', async () => {
+    document.cookie = 'XSRF-TOKEN=imam'
+    server = serverThat(() => answeredWith(403))
+
+    const answer = await askTheServer('/api/email-confirmation', { token: 'iz-pisma' })
+
+    expect(server.asked.map((one) => one.path)).toEqual(['/api/email-confirmation'])
+    expect(answer).toEqual({ got: 'rejected' })
+  })
+
+  it('is not sent again when the refusal left the jar empty, since there is nothing new to carry', async () => {
+    document.cookie = 'XSRF-TOKEN=imam'
+    server = serverThat(() => {
+      forgetEveryCookie()
+      return answeredWith(403)
+    })
+
+    const answer = await askTheServer('/api/email-confirmation', { token: 'iz-pisma' })
+
+    expect(server.asked.map((one) => one.path)).toEqual(['/api/email-confirmation'])
+    expect(answer).toEqual({ got: 'rejected' })
+  })
+
+  it('is not sent again on any other number, even when the jar changed under it', async () => {
+    document.cookie = 'XSRF-TOKEN=imam'
+    server = serverThat(() => {
+      document.cookie = 'XSRF-TOKEN=nov'
+      return refused('theLinkIsNoGood')
+    })
+
+    const answer = await askTheServer('/api/email-confirmation', { token: 'iz-pisma' })
+
+    expect(server.asked.map((one) => one.path)).toEqual(['/api/email-confirmation'])
+    expect(answer).toEqual({ got: 'refused', reason: 'theLinkIsNoGood' })
+  })
+})
+
 describe('what one answer is taken to mean', () => {
   beforeEach(() => {
     document.cookie = 'XSRF-TOKEN=imam'
