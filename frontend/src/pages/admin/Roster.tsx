@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
+import { useFilterParams } from '../../app/useFilterParams'
 import { unnumberedDataPath } from '../../app/routes'
 import { useToday } from '../../clock/useClock'
 import { FilterRow } from '../../components/FilterRow'
@@ -95,7 +96,7 @@ export function Roster() {
   /* THE CHOICE OF THE FILTERS STANDS IN THE ADDRESS (`prikaz`, `vrsta`), not in the browser: it survives a refresh
      and the button Back, and the page keeps nothing in a browser for it. It is written over the entry the reader
      stands on, so a choice is not a step back. */
-  const [params, setParams] = useSearchParams()
+  const [params, setParams] = useFilterParams()
   const { operational: chosen, kinds: kindsInAddress } = choiceInAddress(params)
   const kinds: ReadonlySet<RosterTaskKind> = kindsInAddress ?? new Set(ROSTER_TASKS)
   const [term, setTerm] = useState('')
