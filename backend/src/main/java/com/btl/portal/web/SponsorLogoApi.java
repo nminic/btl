@@ -1,10 +1,15 @@
 package com.btl.portal.web;
 
 import com.btl.portal.domain.photo.SmallPicture;
+import com.btl.portal.domain.photo.SmallPicture.Cut;
+import com.btl.portal.domain.photo.SponsorLogoCut;
+import com.btl.portal.domain.photo.SponsorLogoCut.Place;
 import com.btl.portal.domain.photo.WhatAPictureIs;
 import com.btl.portal.domain.photo.WithoutMetadata;
 import com.btl.portal.web.MePhotoApi.Refused;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -23,6 +28,8 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.EnumMap;
+import java.util.Map;
 
 /**
  * THE ADMINISTRATION SENDING A SPONSOR'S LOGO, AND TAKING IT DOWN, AT ONCE.
@@ -58,12 +65,24 @@ import java.nio.file.StandardOpenOption;
  *
  * <p><b>WHAT IS REPLACED OR TAKEN DOWN GOES BY THE DATABASE'S OWN RULE</b> (V111, the sixth holder): the
  * {@code photo} row nothing holds goes at the end of the transaction, and its file with the sweep.
+ *
+ * <p><b>AND FROM ONE LOGO SENT, THE PORTAL MAKES ONE FOR EACH PLACE AND KEEPS THEM BESIDE IT</b> (owner, PDL
+ * 19.12.2026, „Jedno otpremanje, portal seče. […] Administrator otprema jedan logo, a portal sam pravi obe verzije
+ * (opseca prazan prostor i smanjuje za svako mesto) i čuva ih uz sponzora.”). The two are made of the bytes that
+ * are kept, after what the camera wrote is taken off, by {@link SponsorLogoCut}, and each is a {@code photo} row
+ * and a file under the name the database issues, exactly as the logo is, held by a row of
+ * {@code sponsor_logo_cut} (V123, the seventh holder). The cuts of the logo that is replaced or taken down are
+ * deleted in the same transaction, so their pictures go by the same rule. <b>A logo the cut cannot read is kept
+ * all the same, with no cuts</b>, as a portrait the circle cannot cut is kept with no circle
+ * ({@link SmallPicture#AT_MOST_PIXELS}): the log says so, and the front page draws the original in both places.
  */
 @RestController
 class SponsorLogoApi {
 
 	/** The whole picture, as V21's three fractions say it: the centre and a diameter of one. */
 	private static final BigDecimal THE_MIDDLE = new BigDecimal("0.5");
+
+	private static final Logger LOG = LoggerFactory.getLogger(SponsorLogoApi.class);
 
 	private final JdbcClient db;
 
@@ -114,29 +133,62 @@ class SponsorLogoApi {
 		bytes = WithoutMetadata.of(bytes, mediaType);
 
 		String digest = WhatAPictureIs.digestOf(bytes);
+		long photo = kept(bytes, mediaType, digest);
+
+		/* THE LOGO THAT STOOD STOPS STANDING here, and its `photo` row goes at the end of the transaction by the
+		   sponsor's own trigger (V111); so do its cuts, by theirs (V123). */
+		db.sql("update sponsor set logo_id = ? where id = ?").params(photo, id).update();
+		db.sql("delete from sponsor_logo_cut where sponsor_id = ?").param(id).update();
+
+		Map<Place, String> cut = new EnumMap<>(Place.class);
+
+		for (Map.Entry<Place, Cut> one : cutsOf(id, bytes, mediaType).entrySet()) {
+			String itsDigest = WhatAPictureIs.digestOf(one.getValue().bytes());
+			long itsPhoto = kept(one.getValue().bytes(), one.getValue().mediaType(), itsDigest);
+
+			db.sql("insert into sponsor_logo_cut (sponsor_id, place, photo_id) values (?, ?, ?)")
+					.params(id, one.getKey().code(), itsPhoto).update();
+			cut.put(one.getKey(), "/api/photos/" + itsDigest);
+		}
+
+		return ResponseEntity.ok(new Logo("/api/photos/" + digest, cut.get(Place.BOX), cut.get(Place.STRIP)));
+	}
+
+	/** A {@code photo} row for these bytes, whole, and its file under the name the database issued. */
+	private long kept(byte[] bytes, String mediaType, String digest) throws IOException {
 		long photo = db.sql("insert into photo (media_type, byte_size, digest, crop_x, crop_y,"
 						+ " crop_diameter) values (?, ?, ?, ?, ?, ?) returning id")
 				.params(mediaType, bytes.length, digest, THE_MIDDLE, THE_MIDDLE, BigDecimal.ONE)
 				.query(Long.class)
 				.single();
 
-		/* THE LOGO THAT STOOD STOPS STANDING here, and its `photo` row goes at the end of the transaction by the
-		   sponsor's own trigger (V111). */
-		db.sql("update sponsor set logo_id = ? where id = ?").params(photo, id).update();
-
 		Files.createDirectories(folder);
 		Files.write(folder.resolve(String.valueOf(photo)), bytes, StandardOpenOption.CREATE_NEW,
 				StandardOpenOption.WRITE);
 
-		return ResponseEntity.ok(new Logo("/api/photos/" + digest));
+		return photo;
+	}
+
+	/** The cuts of the logo, or none where the cut cannot read it; the logo stands either way. */
+	private static Map<Place, Cut> cutsOf(long sponsor, byte[] bytes, String mediaType) {
+		try {
+			return SponsorLogoCut.of(bytes, mediaType);
+		} catch (IOException | RuntimeException unreadable) {
+			LOG.warn("The logo of sponsor {} is kept with no cut of its own, and the front page draws it whole: {}",
+					sponsor, unreadable.toString());
+
+			return Map.of();
+		}
 	}
 
 	/**
 	 * The logo as it now stands.
 	 *
-	 * @param logo its public address
+	 * @param logo     its public address, the original as it was sent
+	 * @param boxLogo  the address of its cut for the box „Sponzor dana”, or null where the cut could not be made
+	 * @param stripLogo the address of its cut for the strip, or null where the cut could not be made
 	 */
-	record Logo(String logo) {
+	record Logo(String logo, String boxLogo, String stripLogo) {
 	}
 
 	/**
@@ -152,6 +204,7 @@ class SponsorLogoApi {
 		}
 
 		db.sql("update sponsor set logo_id = null where id = ? and logo_id is not null").param(id).update();
+		db.sql("delete from sponsor_logo_cut where sponsor_id = ?").param(id).update();
 
 		return ResponseEntity.noContent().build();
 	}

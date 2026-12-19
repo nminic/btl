@@ -99,3 +99,23 @@ export const WHEN_WRITING_A_SPONSOR: Record<string, string> = {
 export const WHEN_SENDING_A_LOGO: Record<string, string> = Object.fromEntries(
   Object.entries(WHEN_SENDING_A_PICTURE).filter(([reason]) => reason !== 'theCropIsNotACircle'),
 )
+
+/** What each of the two places draws: the address of the picture in the box of the day and in a tile. */
+export type Drawn = { box: string; strip: string }
+
+/**
+ * WHAT THE TWO PLACES DRAW NOW, OFF THE ROUTE'S ANSWER (`SponsorLogoApi.Logo`): the cut for each place, or the
+ * logo as it was sent where the cut could not be made, which is what the front page then draws too
+ * (`SponsorApi`). An answer that names no logo at all leaves the picture that was sent in both, which is what
+ * stood here before the cuts existed.
+ */
+export function drawnIn(body: unknown, sent: string): Drawn {
+  const text = (name: string): string | null => {
+    const value: unknown = typeof body === 'object' && body !== null ? Reflect.get(body, name) : null
+
+    return typeof value === 'string' ? value : null
+  }
+  const whole = text('logo') ?? sent
+
+  return { box: text('boxLogo') ?? whole, strip: text('stripLogo') ?? whole }
+}

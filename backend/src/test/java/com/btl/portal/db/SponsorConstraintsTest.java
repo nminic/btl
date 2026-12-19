@@ -20,6 +20,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * <p>Owner, PDL 24.11.2026: „Glavni sponzor je najviše jedan.”, „Opis ima srpsku i englesku verziju” with „Ograničenje
  * od 80 znakova važi za obe”, and „Redosled u traci: glavni sponzor prvi, pa ručni redosled”. The route says each of
  * these before the database does ({@code SponsorWriteApi}); this is the floor under it.
+ *
+ * <p><b>And the cuts of a sponsor's logo (V123)</b>, owner, PDL 19.12.2026: „portal sam pravi obe verzije
+ * (opseca prazan prostor i smanjuje za svako mesto) i čuva ih uz sponzora”. One cut for each of the two places, and
+ * no third place; {@code SponsorLogoApi} is the only door that writes them.
  */
 class SponsorConstraintsTest extends DatabaseTest {
 
@@ -39,8 +43,15 @@ class SponsorConstraintsTest extends DatabaseTest {
 		}
 	}
 
-	/** The one table V111 adds. */
-	static final List<String> TABLES = List.of("sponsor");
+	/** The table V111 adds, and the one V123 adds beside it. */
+	static final List<String> TABLES = List.of("sponsor", "sponsor_logo_cut");
+
+	private static final String THE_MAIN_ONE = "(select id from sponsor where main)";
+
+	private static String cut(String sponsor, String place, String photo) {
+		return "insert into sponsor_logo_cut (sponsor_id, place, photo_id) values (" + sponsor + ", " + place + ", "
+				+ photo + ")";
+	}
 
 	private static final String EIGHTY = "'" + "č".repeat(80) + "'";
 
@@ -59,6 +70,7 @@ class SponsorConstraintsTest extends DatabaseTest {
 	@BeforeEach
 	void theMainSponsorAtPlaceOne() {
 		db.sql(row("'Glavni'", "'https://glavni.primer.rs/'", "'Opis'", "null", "true", "1")).update();
+		db.sql(cut(THE_MAIN_ONE, "'box'", "null")).update();
 	}
 
 	static List<Violation> violations() {
@@ -96,7 +108,20 @@ class SponsorConstraintsTest extends DatabaseTest {
 						+ " description_sr, in_rotation, position) values ('Drugi', " + ok + ", 'Opis', null, 2)"),
 				Violation.notNull("sponsor_in_strip_not_null", "in_strip", "insert into sponsor (name, url,"
 						+ " description_sr, in_strip, position) values ('Drugi', " + ok + ", 'Opis', null, 2)"),
-				Violation.notNull("sponsor_position_not_null", "position", row("null")));
+				Violation.notNull("sponsor_position_not_null", "position", row("null")),
+				Violation.of("sponsor_logo_cut_pk", "insert into sponsor_logo_cut (id, sponsor_id, place)"
+						+ " values ((select id from sponsor_logo_cut), " + THE_MAIN_ONE + ", 'strip')"),
+				Violation.of("sponsor_logo_cut_sponsor_fk", cut("-1", "'strip'", "null")),
+				Violation.of("sponsor_logo_cut_photo_fk", cut(THE_MAIN_ONE, "'strip'", "-1")),
+				/* Two places and no third: the box of the day and the strip (PDL P24). */
+				Violation.of("sponsor_logo_cut_place_shape", cut(THE_MAIN_ONE, "'tile'", "null")),
+				Violation.of("sponsor_logo_cut_place_shape", cut(THE_MAIN_ONE, "'Box'", "null")),
+				/* One cut for a place: a second for the box, beside the one the arrangement wrote. */
+				Violation.of("sponsor_logo_cut_one_per_place", cut(THE_MAIN_ONE, "'box'", "null")),
+				Violation.notNull("sponsor_logo_cut_id_not_null", "id", "insert into sponsor_logo_cut (id, sponsor_id,"
+						+ " place) values (null, " + THE_MAIN_ONE + ", 'strip')"),
+				Violation.notNull("sponsor_logo_cut_sponsor_id_not_null", "sponsor_id", cut("null", "'strip'", "null")),
+				Violation.notNull("sponsor_logo_cut_place_not_null", "place", cut(THE_MAIN_ONE, "null", "null")));
 	}
 
 	@ParameterizedTest
@@ -125,7 +150,8 @@ class SponsorConstraintsTest extends DatabaseTest {
 
 		/* V111's trigger on `sponsor` deletes a photo row that nobody holds and never refuses, so there is no row
 		   that breaks it. It is taken away by the function it runs, as `league`'s is in LeagueConstraintsTest, and
-		   its floor is APhotoNobodyHoldsGoesTest, which walks `sponsor` as the sixth holder. */
+		   its floor is APhotoNobodyHoldsGoesTest, which walks `sponsor` as the sixth holder, and V123's on
+		   `sponsor_logo_cut` the same, as the seventh. */
 		declared = withoutTheConstraintTriggersThatAct(declared);
 
 		Set<String> covered = violations().stream().map(Violation::constraint).collect(Collectors.toSet());
@@ -152,6 +178,18 @@ class SponsorConstraintsTest extends DatabaseTest {
 
 		assertThat(db.sql(row("2")).update()).isOne();
 		assertThat(db.sql("select count(*) from sponsor where main").query(Integer.class).single()).isZero();
+	}
+
+	/** Each of the two places is taken, and the cut goes with its sponsor. */
+	@Test
+	void aSponsorHasACutForEachPlaceAndTheyGoWithIt() {
+		assertThat(db.sql(cut(THE_MAIN_ONE, "'strip'", "null")).update()).isOne();
+		assertThat(db.sql("select string_agg(place, ',' order by place) from sponsor_logo_cut").query(String.class)
+				.single()).isEqualTo("box,strip");
+
+		db.sql("delete from sponsor").update();
+
+		assertThat(db.sql("select count(*) from sponsor_logo_cut").query(Integer.class).single()).isZero();
 	}
 
 	@Test

@@ -442,6 +442,8 @@ const aSponsorEntered = {
   inStrip: false,
   position: 2,
   logo: '/api/photos/5e1f0a9c',
+  boxLogo: '/api/photos/5e1f0b01',
+  stripLogo: '/api/photos/5e1f0b02',
 }
 const aSponsorWithNothingYet = {
   ...aSponsorEntered,
@@ -450,6 +452,8 @@ const aSponsorWithNothingYet = {
   main: false,
   position: 0,
   logo: null,
+  boxLogo: null,
+  stripLogo: null,
 }
 
 const readAsSponsorEntered: SponsorEntered = aSponsorEntered

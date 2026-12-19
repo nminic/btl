@@ -2199,7 +2199,9 @@ export type SponsorShown = {
   /** Where both of those lead, in a new window. Never written out on the page: „Domen sponzora se ne
    *  ispisuje" (PDL P24, 18.11.2026). */
   url: string
-  /** The public address of the logo, the whole picture and never a cut, drawn 64px tall on the box of
+  /** The public address of the logo as THIS place draws it: in `ofTheDay` its cut for the box, in
+   *  `strip` its cut for a tile, its empty rim cut away and made small by the server („portal sam pravi
+   *  obe verzije", PDL 19.12.2026), or the original where it has no cut. Drawn 64px tall on the box of
    *  the day and inside a 120×48 tile on the strip, never distorted (PDL P24). A sponsor with no logo
    *  is not answered here at all (`SponsorApi`; derived, not a sentence of the owner's). */
   logo: string
@@ -2244,8 +2246,13 @@ export type SponsorEntered = {
   inStrip: boolean
   /** The manual order, which only the arrows of the list move. */
   position: number
-  /** The public address of the logo, or nothing where none has been sent yet. */
+  /** The public address of the logo as it was sent, or nothing where none has been sent yet. */
   logo: string | null
+  /** The address the box „Sponzor dana" draws it from: its cut for the box, or the original where it
+   *  has none, exactly as the front page is answered (`SponsorApi`); nothing where no logo is sent. */
+  boxLogo: string | null
+  /** The same for a tile of the strip. */
+  stripLogo: string | null
 }
 
 /**

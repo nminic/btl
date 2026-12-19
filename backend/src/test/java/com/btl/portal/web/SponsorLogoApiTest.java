@@ -45,6 +45,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -59,6 +60,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * pozadini, bez svetle pločice.” So the three types are taken, an SVG is refused, the picture is kept whole and its
  * transparency stays. Two sponsors, each with a logo of its own, so a logo sent to one and written on the other is
  * a different answer.
+ *
+ * <p>And since 19.12.2026, „Jedno otpremanje, portal seče. […] portal sam pravi obe verzije (opseca prazan prostor i
+ * smanjuje za svako mesto) i čuva ih uz sponzora.” So each logo sent is cut for the box and for the strip (V123), and
+ * the OTHER sponsor stands with cuts of its own throughout, so a door that wrote or deleted the cuts of every sponsor,
+ * or of the wrong one, gives a different answer.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -111,12 +117,20 @@ class SponsorLogoApiTest {
 
 	private int issued;
 
+	private long theOthersBoxCut;
+
+	private long theOthersStripCut;
+
 	@BeforeEach
 	void twoSponsorsEachWithALogo() {
 		thisOnesLogo = aPhotoRow();
 		theOthersLogo = aPhotoRow();
 		this1 = sponsor("Volt", 0, thisOnesLogo);
 		theOther = sponsor("Sofra", 1, theOthersLogo);
+		theOthersBoxCut = aPhotoRow();
+		theOthersStripCut = aPhotoRow();
+		cut(theOther, "box", theOthersBoxCut);
+		cut(theOther, "strip", theOthersStripCut);
 
 		account(OVER_THE_SPONSORS, "moderator");
 		ticked(OVER_THE_SPONSORS, "entity:sponsors");
@@ -129,6 +143,25 @@ class SponsorLogoApiTest {
 		return db.sql("insert into sponsor (name, url, logo_id, description_sr, in_strip, position)"
 						+ " values (?, 'https://primer.rs/', ?, 'Opis', true, ?) returning id")
 				.params(name, logo, position).query(Long.class).single();
+	}
+
+	private void cut(long sponsor, String place, long photo) {
+		db.sql("insert into sponsor_logo_cut (sponsor_id, place, photo_id) values (?, ?, ?)")
+				.params(sponsor, place, photo).update();
+	}
+
+	/** The cuts of this sponsor, as place and photo, in the order of the place. */
+	private Map<String, Long> cutsOf(long sponsor) {
+		Map<String, Long> cuts = new TreeMap<>();
+
+		db.sql("select place, photo_id from sponsor_logo_cut where sponsor_id = ?").param(sponsor)
+				.query((row, at) -> cuts.put(row.getString(1), row.getLong(2))).list();
+
+		return cuts;
+	}
+
+	private Map<String, Long> theOthersCuts() {
+		return Map.of("box", theOthersBoxCut, "strip", theOthersStripCut);
 	}
 
 	private long aPhotoRow() {
@@ -218,6 +251,27 @@ class SponsorLogoApiTest {
 		ImageIO.write(drawn, "png", out);
 
 		return out.toByteArray();
+	}
+
+	/** A logo of 1500 by 700, a mark of 1200 by 400 on nothing, away from the middle. */
+	private static byte[] aLargeLogoOnNothing() throws IOException {
+		BufferedImage drawn = new BufferedImage(1500, 700, BufferedImage.TYPE_INT_ARGB);
+
+		for (int x = 211; x < 1411; x++) {
+			for (int y = 97; y < 497; y++) {
+				drawn.setRGB(x, y, 0xFF00A0E0);
+			}
+		}
+
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+		ImageIO.write(drawn, "png", out);
+
+		return out.toByteArray();
+	}
+
+	private BufferedImage theFileOf(long photo) throws IOException {
+		return ImageIO.read(new ByteArrayInputStream(Files.readAllBytes(PHOTOS.resolve(String.valueOf(photo)))));
 	}
 
 	// THE DOOR -----------------------------------------------------------------------------------------
@@ -383,7 +437,106 @@ class SponsorLogoApiTest {
 		assertThat(logo(this1, PicturesOfASize.png(5_000, 5_000), OVER_THE_SPONSORS).getStatus()).isEqualTo(200);
 	}
 
+	// THE CUTS ---------------------------------------------------------------------------------------
+
+	@Test
+	void aLogoSentIsCutForTheBoxAndForTheStripAndBothAreKeptBesideIt() throws Exception {
+		MockHttpServletResponse answer = logo(this1, aLargeLogoOnNothing(), OVER_THE_SPONSORS);
+
+		assertThat(answer.getStatus()).as(answer.getContentAsString()).isEqualTo(200);
+
+		Map<String, Long> cuts = cutsOf(this1);
+
+		assertThat(cuts.keySet()).containsExactly("box", "strip");
+		assertThat(cuts.values()).doesNotContainNull().doesNotHaveDuplicates().doesNotContain(logoOf(this1));
+
+		/* The rim of nothing is gone and each is made small to its place: 384 by 128 for the box, 236 by 79 for a
+		   tile of the strip (SponsorLogoCut.Place). */
+		BufferedImage box = theFileOf(cuts.get("box"));
+		BufferedImage strip = theFileOf(cuts.get("strip"));
+
+		assertThat(box.getWidth() + "x" + box.getHeight()).isEqualTo("384x128");
+		assertThat(strip.getWidth() + "x" + strip.getHeight()).isEqualTo("236x79");
+		assertThat(box.getRGB(0, 0)).as("the corner of the cut is the mark, not the rim").isEqualTo(0xFF00A0E0);
+
+		/* Each address the answer names is the picture of that place, and the public route answers it. */
+		JsonNode said = mapper.readTree(answer.getContentAsString(StandardCharsets.UTF_8));
+
+		for (String[] place : new String[][] {{"boxLogo", "box"}, {"stripLogo", "strip"}}) {
+			byte[] stored = Files.readAllBytes(PHOTOS.resolve(String.valueOf(cuts.get(place[1]))));
+			String digest = WhatAPictureIs.digestOf(stored);
+
+			assertThat(said.path(place[0]).asString()).as(place[0]).isEqualTo("/api/photos/" + digest);
+			assertThat(db.sql("select digest || ' ' || media_type || ' ' || byte_size from photo where id = ?")
+					.param(cuts.get(place[1])).query(String.class).single())
+					.isEqualTo(digest + " image/png " + stored.length);
+			assertThat(http.perform(get("/api/photos/" + digest)).andReturn().getResponse().getContentAsByteArray())
+					.as(place[0]).isEqualTo(stored);
+		}
+
+		assertThat(cutsOf(theOther)).as("the cuts of the sponsor beside it").isEqualTo(theOthersCuts());
+	}
+
+	@Test
+	void aLogoSentAgainReplacesBothCutsAndThePicturesOfTheOldOnesGo() throws Exception {
+		assertThat(logo(this1, aLargeLogoOnNothing(), OVER_THE_SPONSORS).getStatus()).isEqualTo(200);
+
+		Map<String, Long> first = cutsOf(this1);
+
+		assertThat(logo(this1, aLogoOnNothing(), OVER_THE_SPONSORS).getStatus()).isEqualTo(200);
+
+		Map<String, Long> second = cutsOf(this1);
+
+		assertThat(second.keySet()).containsExactly("box", "strip");
+		assertThat(second.values()).doesNotContainAnyElementsOf(first.values());
+		/* The second logo is 40 by 16 with a mark of 20 by 8: cut, and too small to be made smaller. */
+		assertThat(theFileOf(second.get("box")).getWidth() + "x" + theFileOf(second.get("box")).getHeight())
+				.isEqualTo("20x8");
+
+		TheEndOfTheTransaction.broughtForward(db);
+
+		assertThat(first.values().stream().map(this::stands).toList()).containsExactly(false, false);
+		assertThat(second.values().stream().map(this::stands).toList()).containsExactly(true, true);
+		assertThat(cutsOf(theOther)).isEqualTo(theOthersCuts());
+		assertThat(theOthersCuts().values().stream().map(this::stands).toList()).containsExactly(true, true);
+	}
+
+	@Test
+	void aLogoTheCutCannotReadStandsWithNoCutsAndTheFrontPageDrawsItWhole() throws Exception {
+		/* A header that claims 5000 by 5000 and nothing after it: within every ceiling, so the logo is kept, and
+		   nothing to decode, so there is no cut. The cuts of the logo it replaced go all the same. */
+		assertThat(logo(this1, aLargeLogoOnNothing(), OVER_THE_SPONSORS).getStatus()).isEqualTo(200);
+
+		MockHttpServletResponse answer = logo(this1, PicturesOfASize.png(5_000, 5_000), OVER_THE_SPONSORS);
+
+		assertThat(answer.getStatus()).as(answer.getContentAsString()).isEqualTo(200);
+		assertThat(cutsOf(this1)).isEmpty();
+
+		JsonNode said = mapper.readTree(answer.getContentAsString(StandardCharsets.UTF_8));
+
+		assertThat(said.path("logo").asString()).startsWith("/api/photos/");
+		assertThat(said.path("boxLogo").isNull()).isTrue();
+		assertThat(said.path("stripLogo").isNull()).isTrue();
+		assertThat(cutsOf(theOther)).isEqualTo(theOthersCuts());
+	}
+
 	// TAKING DOWN --------------------------------------------------------------------------------------
+
+	@Test
+	void theLogoTakenDownTakesItsCutsWithItAndTheirPicturesGo() throws Exception {
+		assertThat(logo(this1, aLargeLogoOnNothing(), OVER_THE_SPONSORS).getStatus()).isEqualTo(200);
+
+		Map<String, Long> cuts = cutsOf(this1);
+
+		assertThat(takenDown(this1, OVER_THE_SPONSORS).getStatus()).isEqualTo(204);
+		assertThat(cutsOf(this1)).isEmpty();
+		assertThat(cutsOf(theOther)).isEqualTo(theOthersCuts());
+
+		TheEndOfTheTransaction.broughtForward(db);
+
+		assertThat(cuts.values().stream().map(this::stands).toList()).containsExactly(false, false);
+		assertThat(theOthersCuts().values().stream().map(this::stands).toList()).containsExactly(true, true);
+	}
 
 	@Test
 	void theLogoTakenDownLeavesTheSponsorWithoutOneAndItsRowGoes() throws Exception {
