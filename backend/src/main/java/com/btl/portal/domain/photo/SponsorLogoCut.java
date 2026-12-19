@@ -203,9 +203,9 @@ public final class SponsorLogoCut {
 
 	/** Whether two pixels that can both be seen are the same colour, within {@link #ONE_COLOUR}. */
 	private static boolean near(int one, int other) {
-		return alpha(one) >= 256 - EMPTY_ALPHA && alpha(other) >= 256 - EMPTY_ALPHA
-				&& Math.abs((one >> 16 & 0xFF) - (other >> 16 & 0xFF)) <= ONE_COLOUR
-				&& Math.abs((one >> 8 & 0xFF) - (other >> 8 & 0xFF)) <= ONE_COLOUR
-				&& Math.abs((one & 0xFF) - (other & 0xFF)) <= ONE_COLOUR;
+		int apart = Math.max(Math.abs((one >> 16 & 0xFF) - (other >> 16 & 0xFF)),
+				Math.max(Math.abs((one >> 8 & 0xFF) - (other >> 8 & 0xFF)), Math.abs((one & 0xFF) - (other & 0xFF))));
+
+		return Math.min(alpha(one), alpha(other)) >= 256 - EMPTY_ALPHA && apart <= ONE_COLOUR;
 	}
 }

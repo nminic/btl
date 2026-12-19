@@ -85,8 +85,14 @@ class SponsorLogoCutTest {
 
 	@Test
 	void aRimOfTheOneColourOfAllFourCornersIsCutAway() throws IOException {
-		BufferedImage cut = read(SponsorLogoCut.of(written(drawn(90, 40, WHITE, 60, 3, 17, 29), "png"), "image/png")
-				.get(Place.STRIP));
+		/* And a patch of nothing in that rim, away from the corners, is rim too. */
+		BufferedImage picture = drawn(90, 40, WHITE, 60, 3, 17, 29);
+
+		for (int across = 5; across < 15; across++) {
+			picture.setRGB(across, 20, 0);
+		}
+
+		BufferedImage cut = read(SponsorLogoCut.of(written(picture, "png"), "image/png").get(Place.STRIP));
 
 		assertThat(size(cut)).isEqualTo("17x29");
 	}
@@ -125,6 +131,45 @@ class SponsorLogoCutTest {
 
 		assertThat(size(read(SponsorLogoCut.of(written(picture, "png"), "image/png").get(Place.STRIP))))
 				.isEqualTo("50x30");
+	}
+
+	@Test
+	void cornersThatAreHalfSeeThroughNameNoRim() throws IOException {
+		/* Neither nothing (alpha 100 is seen) nor a colour that is fully there: no rim is named and nothing is cut.
+		   One corner half there and three white, so each side of „both are fully there" is asked. */
+		BufferedImage picture = drawn(90, 40, WHITE, 40, 8, 32, 16);
+
+		picture.setRGB(0, 0, 0x64FFFFFF);
+
+		assertThat(size(read(SponsorLogoCut.of(written(picture, "png"), "image/png").get(Place.STRIP))))
+				.isEqualTo("90x40");
+	}
+
+	@Test
+	void eachOfTheThreeColoursOnItsOwnTellsTwoCornersApart() throws IOException {
+		/* The fourth corner differs from white in one colour only, by 25: one more than the noise allowed. */
+		for (int corner : new int[] {0xFFE6FFFF, 0xFFFFE6FF, 0xFFFFFFE6}) {
+			BufferedImage picture = drawn(90, 40, WHITE, 40, 8, 32, 16);
+
+			picture.setRGB(89, 39, corner);
+
+			assertThat(size(read(SponsorLogoCut.of(written(picture, "png"), "image/png").get(Place.STRIP))))
+					.as(Integer.toHexString(corner)).isEqualTo("90x40");
+
+			picture.setRGB(89, 39, corner | 0x010101);
+
+			assertThat(size(read(SponsorLogoCut.of(written(picture, "png"), "image/png").get(Place.STRIP))))
+					.as("24 apart is the same colour: " + Integer.toHexString(corner | 0x010101)).isEqualTo("32x16");
+		}
+	}
+
+	@Test
+	void aPictureIsHalvedOnlyWhileBothHalvesAreStillAtLeastTheSizeAsked() {
+		/* 400 by 100 to 100 by 40: halved once to 200 by 50, and not again, because 25 is less than 40 though 100 is
+		   not less than 100. Then drawn at the size asked. */
+		BufferedImage made = SmallPicture.scaled(drawn(400, 100, WHITE, 0, 0, 0, 0), 100, 40);
+
+		assertThat(size(made)).isEqualTo("100x40");
 	}
 
 	@Test
