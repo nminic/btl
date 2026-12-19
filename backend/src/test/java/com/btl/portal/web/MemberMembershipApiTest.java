@@ -93,6 +93,8 @@ class MemberMembershipApiTest {
 
 	private static final String THE_MEMBERS_OWN = "clan-sopstveni-storno@primer.rs";
 
+	private static final String OVER_THE_PROFILES_ONLY = "moderator-profili-storno@primer.rs";
+
 	private static final String A_TOWN_ABROAD = "(select id from place where rank = 1)";
 
 	private static final String COMPETITOR_COLUMNS = "member_number, first_name, last_name, gender,"
@@ -160,6 +162,8 @@ class MemberMembershipApiTest {
 		ticked(A_MODERATOR_WHO_IS_A_MEMBER, "entity:members");
 		account(OVER_THE_PAYMENTS_ONLY, "moderator", null, "Kasa", "Uplatic");
 		ticked(OVER_THE_PAYMENTS_ONLY, "queue:payments");
+		account(OVER_THE_PROFILES_ONLY, "moderator", null, "Prof", "Ilic");
+		ticked(OVER_THE_PROFILES_ONLY, "queue:profiles");
 		account(THE_MEMBERS_OWN, "competitor", member, "Sam", "Clan");
 
 		assertThat(somebodyElse).isNotZero();
@@ -236,10 +240,21 @@ class MemberMembershipApiTest {
 		return cancelledFor(number, onSale(), basis, email);
 	}
 
+	/**
+	 * THE CANCELLATIONS THESE CASES WERE WRITTEN FOR, the storno of before 19.12.2026, are „Greška u
+	 * evidenciji” since the four reasons (owner, 19.12.2026): it undoes what was booked, gives back what the
+	 * balance paid and leaves the payment marked. The cases of the reasons name their own ({@link #deactivated}).
+	 */
 	private MockHttpServletResponse cancelledFor(String number, int season, String basis, String email)
 			throws Exception {
+		return deactivated(number, season, basis, "recordingError", null, email);
+	}
+
+	private MockHttpServletResponse deactivated(String number, int season, String basis, String reason, String note,
+			String email) throws Exception {
 		return sent(delete("/api/members/" + number + "/membership"),
-				"{\"basis\": \"" + basis + "\", \"season\": " + season + "}", email);
+				"{\"basis\": \"" + basis + "\", \"season\": " + season + ", \"reason\": \"" + reason + "\""
+						+ (note == null ? "" : ", \"note\": \"" + note + "\"") + "}", email);
 	}
 
 	private int onSale() {
@@ -308,11 +323,15 @@ class MemberMembershipApiTest {
 		assertThat(seasonsOf(member)).containsExactly("2027 payment 2027", "2028 payment 2028");
 	}
 
+	/**
+	 * „Članstvo i uplate menja svako ko ima pravo nad Članovima ili pravo nad Uplatama” (owner, 19.12.2026): the
+	 * right over the profiles alone, and a member on his own row, are told there is nothing here (ADL A8).
+	 */
 	@Test
-	void anybodyWithoutTheRightOverTheMembersIsToldThereIsNothingHere() throws Exception {
+	void anybodyWithoutTheRightOverTheMembersOrThePaymentsIsToldThereIsNothingHere() throws Exception {
 		HeldOn.season(db, member, 2028, "payment");
 
-		for (String refused : List.of(THE_MEMBERS_OWN, OVER_THE_PAYMENTS_ONLY)) {
+		for (String refused : List.of(THE_MEMBERS_OWN, OVER_THE_PROFILES_ONLY)) {
 			assertThat(cancelled("000005", "payment", refused).getStatus()).as(refused).isEqualTo(404);
 			assertThat(changed("000005", "{\"from\": \"payment\", \"to\": \"feeExempt\"}", refused).getStatus())
 					.as(refused).isEqualTo(404);
@@ -335,11 +354,16 @@ class MemberMembershipApiTest {
 
 	@ParameterizedTest
 	@CsvSource(delimiter = '|', value = {
-			"{}                                                      | theFormIsNotComplete",
-			"{\"season\": 2028}                                     | theFormIsNotComplete",
-			"{\"basis\": \"\", \"season\": 2028}                    | theFormIsNotComplete",
-			"{\"basis\": \"payment\"}                               | theFormIsNotComplete",
-			"{\"basis\": \"honorary\", \"season\": 2028}            | theBasisIsNotKnown"})
+			"{}                                                                         | theFormIsNotComplete",
+			"{\"season\": 2028, \"reason\": \"withdrawal\"}                          | theFormIsNotComplete",
+			"{\"basis\": \"\", \"season\": 2028, \"reason\": \"withdrawal\"}         | theFormIsNotComplete",
+			"{\"basis\": \"payment\", \"reason\": \"withdrawal\"}                    | theFormIsNotComplete",
+			"{\"basis\": \"payment\", \"season\": 2028}                              | theFormIsNotComplete",
+			"{\"basis\": \"payment\", \"season\": 2028, \"reason\": \" \"}           | theFormIsNotComplete",
+			"{\"basis\": \"honorary\", \"season\": 2028, \"reason\": \"withdrawal\"} | theBasisIsNotKnown",
+			"{\"basis\": \"payment\", \"season\": 2028, \"reason\": \"disqualified\"} | theReasonIsNotKnown",
+			"{\"basis\": \"payment\", \"season\": 2028, \"reason\": \"other\"}      | theReasonIsNotExplained",
+			"{\"basis\": \"payment\", \"season\": 2028, \"reason\": \"other\", \"note\": \"  \"} | theReasonIsNotExplained"})
 	void aCancellationThatSaysNoBasisOrAnUnknownOneIsRefused(String json, String reason) throws Exception {
 		HeldOn.season(db, member, 2028, "payment");
 
@@ -1162,7 +1186,7 @@ class MemberMembershipApiTest {
 	void aGrantIsRefusedToAVisitorAndToAnybodyWithoutTheRight() throws Exception {
 		assertThat(granted("000005", "feeExempt", null).getStatus()).isEqualTo(401);
 
-		for (String refused : List.of(THE_MEMBERS_OWN, OVER_THE_PAYMENTS_ONLY)) {
+		for (String refused : List.of(THE_MEMBERS_OWN, OVER_THE_PROFILES_ONLY)) {
 			assertThat(granted("000005", "feeExempt", refused).getStatus()).as(refused).isEqualTo(404);
 		}
 
