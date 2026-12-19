@@ -138,21 +138,28 @@ for (const at of WIDTHS) {
       expect(search?.ground, 'the search is not on the surface of a field').toBe(season?.ground)
       expect(search?.ground).not.toBe('rgb(59, 59, 59)')
 
-      /* The tools that share a row stand on one middle. */
-      const rows = new Map<number, number[]>()
+      /* The tools that share a row stand on one middle. A row is every tool whose box overlaps the box of the row by more
+         than half a pixel: keyed on the top, a tool pushed down would start a row of its own and be compared with nothing. */
+      const rows: { top: number; bottom: number; middles: number[] }[] = []
 
-      for (const one of tools) {
-        const row = Math.round(one.top)
+      for (const one of [...tools].sort((a, b) => a.top - b.top)) {
+        const row = rows.find((each) => Math.min(each.bottom, one.top + one.height) - Math.max(each.top, one.top) > 0.5)
 
-        rows.set(row, [...(rows.get(row) ?? []), one.middle])
+        if (row === undefined) {
+          rows.push({ top: one.top, bottom: one.top + one.height, middles: [one.middle] })
+        } else {
+          row.top = Math.min(row.top, one.top)
+          row.bottom = Math.max(row.bottom, one.top + one.height)
+          row.middles.push(one.middle)
+        }
       }
 
-      for (const middles of rows.values()) {
-        expect(Math.max(...middles) - Math.min(...middles), 'two tools of one row stand on two lines').toBeLessThanOrEqual(0.5)
+      for (const row of rows) {
+        expect(Math.max(...row.middles) - Math.min(...row.middles), 'two tools of one row stand on two lines').toBeLessThanOrEqual(0.5)
       }
 
       if (at.width === 1280) {
-        expect(rows.size, 'at 1280 the three tools are not one row').toBe(1)
+        expect(rows.length, 'at 1280 the three tools are not one row').toBe(1)
 
         /* And the operational filters stand on the same middle as the tools beside them. */
         const filters = await page.evaluate(() => {
