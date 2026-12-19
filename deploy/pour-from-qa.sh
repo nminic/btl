@@ -358,6 +358,25 @@ round_trip() {
   ref_sql -c "drop database \"$2\"" > /dev/null || fail "the scratch database $2 ($3) cannot be dropped"
 }
 
+# THE DUMP OF QA IS WRITTEN BY ITS OWN pg_dump, and the round trip above measures what it loaded against a text
+# that the REFERENCE's pg_dump writes (PENDING, PR 927, boundary): `lines_in` is the length of the dump QA's
+# container made and `lines_out` the length of the one the reference container makes after loading it back, so
+# the "+8" is only the mark's own block if both write the same header. The reference is the image of PRODUCTION
+# (`IMAGE` above), and both compose files say `postgres:18`, a tag that moves, so QA can stand on another minor
+# release than production the day only one of the two stacks was pulled. A QA dump with a shorter header would
+# make `lines_in + mark_lines` smaller than the truth and silently weaken the floor; a longer one would refuse a
+# pour that is right. Neither is measured by the floor, so the two are asked to be the same pg_dump before any
+# dump is taken, and a pour between two releases is refused by name. Production needs no such question: its image
+# is the reference's by construction.
+pg_dump_of() { step docker exec "$1" pg_dump --version; }
+
+pg_dump_of "$REFERENCE" > "$WORK/pg_dump.reference" || fail "cannot ask the reference which pg_dump it has"
+pg_dump_of "$QA_POSTGRES" > "$WORK/pg_dump.qa" || fail "cannot ask QA which pg_dump it has"
+[ -s "$WORK/pg_dump.reference" ] && [ -s "$WORK/pg_dump.qa" ] || fail "a pg_dump answered its version with nothing"
+cmp -s "$WORK/pg_dump.reference" "$WORK/pg_dump.qa" \
+  || fail "QA has $(cat "$WORK/pg_dump.qa") and production, which the reference is built from, has $(cat "$WORK/pg_dump.reference"). The round trip compares the length of a dump that one of them wrote with the length of one the other writes, so the floor on it would not mean what it says. Pull the same image on both stacks (docker compose pull postgres, then up -d postgres) and run this again."
+say "the same $(cat "$WORK/pg_dump.reference") on QA and on the reference"
+
 dump_into "$REFERENCE" postgres ref "$WORK/ref.raw" 'the reference'
 round_trip "$WORK/ref.raw" round_reference 'the reference'
 clean "$WORK/round_reference.round" > "$WORK/ref.sql"

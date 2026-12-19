@@ -17,8 +17,16 @@
  * Chrome writes to the console as „Failed to load resource ... 401". It is let through only when it is that
  * very address, that very status, and a response of that status was heard for it; a second one in a loading,
  * or a 401 of any other address, is heard as anything else would be.
+ *
+ * <p><b>And the other thing a page writes by itself when it recovers (PENDING, PR 928, medium 1):</b> a write that left with
+ * the header of one fresh `XSRF-TOKEN` and the cookie of another is answered 403 and sent once more by the portal
+ * (`askTheServer.ts`), and Chrome writes that refusal to the console, „Failed to load resource: the server responded with a status
+ * of 403". It is let through as many times as an answer of that address was judged the cookie race (`theCookieRace`,
+ * `support/answers.ts`: a header that an earlier answer issued, against another cookie), and a 403 that is not that, or the
+ * same address refused again, is heard.
  */
 import type { BrowserContext, ConsoleMessage } from '@playwright/test'
+import { theTokensIssued, type TokensIssued } from './answers.ts'
 
 export type Heard = { console: string[]; csp: string[]; server: string[]; failed: string[] }
 
@@ -29,6 +37,8 @@ export type Ears = {
   aLoadingBegins: () => void
   /** A count that only grows while the page is still talking to the server. */
   requestsSoFar: () => number
+  /** Whether an answer of this context was a 403 of the cookie race, judged against the tokens this context was handed. */
+  theCookieRace: TokensIssued['theCookieRace']
 }
 
 const ASKING_WHO_IS_READING = '/api/me'
@@ -47,6 +57,9 @@ export async function listen(context: BrowserContext): Promise<Ears> {
   const heard: Heard = { console: [], csp: [], server: [], failed: [] }
   const answered401 = new Map<string, number>()
   const written401: ConsoleMessage[] = []
+  const written403: ConsoleMessage[] = []
+  const answeredByTheRace = new Map<string, number>()
+  const tokens = theTokensIssued()
   let loadings = 0
   let requests = 0
 
@@ -63,6 +76,12 @@ export async function listen(context: BrowserContext): Promise<Ears> {
         return
       }
 
+      if (/ 403\b/.test(message.text())) {
+        written403.push(message)
+
+        return
+      }
+
       if (theRunnersOwnNetwork(message.text())) {
         return
       }
@@ -72,6 +91,16 @@ export async function listen(context: BrowserContext): Promise<Ears> {
   })
   context.on('response', (response) => {
     const url = new URL(response.url())
+
+    tokens.saw(response)
+
+    if (response.status() === 403) {
+      void tokens.theCookieRace(response).then((race) => {
+        if (race) {
+          answeredByTheRace.set(response.url(), (answeredByTheRace.get(response.url()) ?? 0) + 1)
+        }
+      })
+    }
 
     if (response.status() >= 500) {
       heard.server.push(`${response.status()} ${response.request().method()} ${response.url()}`)
@@ -110,13 +139,28 @@ export async function listen(context: BrowserContext): Promise<Ears> {
       loadings += 1
     },
     requestsSoFar: () => requests,
+    theCookieRace: tokens.theCookieRace,
     heard: () => {
       /* THE VISITOR'S OWN 401 is let through as many times as pages were loaded, and only those that were
          answered with that very status; the rest are heard as the console errors they are. */
       const allowed = Math.min(loadings, answered401.get(ASKING_WHO_IS_READING) ?? 0)
       const left = written401.slice(allowed).map((message) => `${message.text()} (${message.location().url})`)
+      const raced = new Map(answeredByTheRace)
+      const refused = written403
+        .filter((message) => {
+          const unspent = raced.get(message.location().url) ?? 0
 
-      return { ...heard, console: [...heard.console, ...left] }
+          if (unspent === 0) {
+            return true
+          }
+
+          raced.set(message.location().url, unspent - 1)
+
+          return false
+        })
+        .map((message) => `${message.text()} (${message.location().url})`)
+
+      return { ...heard, console: [...heard.console, ...left, ...refused] }
     },
   }
 }

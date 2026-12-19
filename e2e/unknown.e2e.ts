@@ -20,7 +20,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { theCookieRace, whatItSaid } from './support/answers.ts'
+import { whatItSaid } from './support/answers.ts'
 import { THE_VISITOR_OPENS, isBehindADoor, readTheRouter } from './support/addresses.ts'
 import { aTokenTheServerIssued } from './support/letters.ts'
 import { whatWasHeard } from './support/listening.ts'
@@ -80,7 +80,7 @@ async function openWhereTheAnswerIsAwaited(visit: Visit, address: string, waited
     waitedOn === undefined
       ? undefined
       : /* Not the answer to the cookie race, which the portal sends again after (`theCookieRace`, `stack.e2e.ts`). */
-        visit.page.waitForResponse(async (one) => new URL(one.url()).pathname === route && one.request().method() === 'POST' && !(await theCookieRace(one)), {
+        visit.page.waitForResponse(async (one) => new URL(one.url()).pathname === route && one.request().method() === 'POST' && !(await visit.ears.theCookieRace(one)), {
           timeout: 60_000,
         })
 

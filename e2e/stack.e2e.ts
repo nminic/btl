@@ -7,7 +7,7 @@
  * `NOT MEASURED`, never a pass and never a fault the suite caught.
  */
 import { expect, test } from '@playwright/test'
-import { theCookieRace, whatItSaid } from './support/answers.ts'
+import { watchTheTokensIssued, whatItSaid } from './support/answers.ts'
 import { aFreshAddress, linksIn, theLetterTo } from './support/mailbox.ts'
 import { Person } from './support/portal.ts'
 import { register, signIn } from './support/seed.ts'
@@ -130,8 +130,9 @@ test('a letter arrives, it names the portal, and the link in it opens and confir
      not there within the five seconds of an assertion, while the route had not yet answered). AND NOT THE ANSWER TO THE COOKIE
      RACE, which the portal sends again after (`theCookieRace`): this browser holds no cookie, and on 11.12 and 13.12.2026 that
      403 was the answer this case read, while the member's screen went on to be refused with it. */
+  const tokens = watchTheTokensIssued(page.context())
   const answered = page.waitForResponse(
-    async (one) => new URL(one.url()).pathname === '/api/email-confirmation' && one.request().method() === 'POST' && !(await theCookieRace(one)),
+    async (one) => new URL(one.url()).pathname === '/api/email-confirmation' && one.request().method() === 'POST' && !(await tokens.theCookieRace(one)),
     { timeout: 60_000 },
   )
 
