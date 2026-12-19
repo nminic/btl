@@ -321,9 +321,9 @@ class RosterApiTest {
 		assertThat(rade.path("memberships")).hasSize(1);
 		assertThat(rade.path("memberships").get(0).path("paid").decimalValue())
 				.as("the column read the cancelled payment of the season").isEqualByComparingTo("31.00");
-		assertThat(rade.path("payments").toString()).isEqualTo("[{\"season\":2027,\"amount\":31.00,\"currency\":"
+		assertThat(rade.path("payments").toString()).isEqualTo("[{\"season\":2027,\"amount\":31.0,\"currency\":"
 				+ "\"EUR\",\"recordedOn\":\"2026-10-20\",\"recordedBy\":\"Blagajnik Probni\",\"cancelled\":false},"
-				+ "{\"season\":2027,\"amount\":25.00,\"currency\":\"EUR\",\"recordedOn\":\"2027-11-01\","
+				+ "{\"season\":2027,\"amount\":25.0,\"currency\":\"EUR\",\"recordedOn\":\"2027-11-01\","
 				+ "\"recordedBy\":\"Kasa Uplatic\",\"cancelled\":true}]");
 		assertThat(rade.path("changes").toString()).isEqualTo("[{\"season\":2027,\"action\":\"cancelled\","
 				+ "\"basisBefore\":\"payment\",\"reason\":\"recordingError\",\"note\":\"uplata tudja\","

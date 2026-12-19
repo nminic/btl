@@ -233,7 +233,7 @@ class MemberMembershipTwiceAtOneInstantTest {
 		return http.perform(post("/api/members/" + THE_NUMBER + "/membership").with(csrf())
 						.cookie(new Cookie(SessionCookie.NAME, cookie))
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"basis\": \"feeExempt\", \"season\": 2028}"))
+						.content("{\"basis\": \"feeExempt\", \"season\": 2028, \"reason\": \"recordingError\"}"))
 				.andReturn().getResponse();
 	}
 
@@ -241,7 +241,7 @@ class MemberMembershipTwiceAtOneInstantTest {
 		return http.perform(delete("/api/members/" + THE_NUMBER + "/membership").with(csrf())
 						.cookie(new Cookie(SessionCookie.NAME, cookie))
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"basis\": \"balance\", \"season\": 2028}"))
+						.content("{\"basis\": \"balance\", \"season\": 2028, \"reason\": \"recordingError\"}"))
 				.andReturn().getResponse();
 	}
 }

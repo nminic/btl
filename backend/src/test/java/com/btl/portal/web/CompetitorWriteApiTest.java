@@ -335,9 +335,9 @@ class CompetitorWriteApiTest {
 		line(A_MATE_WHO_IS_STILL_IN, "5.00", "referral", THE_TARGET, null, HIS_EMAIL);
 
 		db.sql("insert into membership_change (competitor_id, season, action, basis_before, basis_after,"
-						+ " decided_by, decided_by_name, decided_at) values (?, ?, 'cancelled', 'feeExempt',"
+						+ " decided_by, decided_by_name, decided_at, reason) values (?, ?, 'cancelled', 'feeExempt',"
 						+ " null, (select id from account where email = ?), ?,"
-						+ " timestamptz '2026-10-02 09:00:00+00')")
+						+ " timestamptz '2026-10-02 09:00:00+00', 'recordingError')")
 				.params(competitorId(THE_TARGET), A_SEASON_STILL_TO_COME, THE_DELETER,
 						THE_ADMINISTRATIONS_NAME)
 				.update();

@@ -231,12 +231,15 @@ describe('the panel', () => {
        strip with the number of people its work list holds, and „zaglavlje „Administracija N” ostaje zbir brojeva
        svih stavki” (owner's log, 19.12.2026, derived and told). `src/test/mock/roster.json` holds five people with
        a task, and the header adds them; a moderator, who cannot open that screen, is counted as before
-       (`pages/admin/rosterScreen.test.tsx`). */
+       (`pages/admin/rosterScreen.test.tsx`).
+
+       NINETEEN SINCE PHASE 2 (owner, 19.12.2026, „Vrsta „Podsetnici” se ne prikazuje do faze 4 ... Ni broj „Zahteva
+       akciju” do tada ne broji podsetnike”): of the five, the one whose only task is a reminder is not counted. */
     renderAt('/sr/administracija/verifikacija/rezultati', 'superadmin')
 
     const said = await screen.findByRole('link', { name: /^Administracija, \d+ na čekanju$/ })
 
-    expect(said).toHaveAccessibleName('Administracija, 20 na čekanju')
+    expect(said).toHaveAccessibleName('Administracija, 19 na čekanju')
   })
 })
 
