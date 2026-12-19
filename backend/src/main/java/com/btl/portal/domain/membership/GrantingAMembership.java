@@ -103,8 +103,9 @@ public final class GrantingAMembership {
 	 *
 	 * <p>There were six until 18.10.2026. The sixth refused a season whose payment stood as
 	 * {@code reversed}; the owner overturned that state (PDL P8, „Kad se osnov promeni iz „uplata”
-	 * ili se uplata stornira, zapis o uplati se BRIŠE.”), so a cancelled payment leaves nothing
-	 * beside the season and V64 refuses the word.
+	 * ili se uplata stornira, zapis o uplati se BRIŠE.”), so a cancelled payment left nothing
+	 * beside the season and V64 refused the word. Since 19.12.2026 (V121) a cancelled payment stays,
+	 * marked {@code cancelled}, and it is no payment of the season: nothing here reads it.
 	 */
 	public enum Outcome {
 

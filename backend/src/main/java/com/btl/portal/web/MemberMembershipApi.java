@@ -38,10 +38,29 @@ import java.util.Set;
  * <li>„Iz aktivacije iz balansa se na redu ne prelazi direktno u uplatu ni u oslobođenje: storno
  * (balans se vraća protivstavkom), pa nova radnja.”
  * <li>„Kad se osnov promeni iz „uplata” ili se uplata stornira, zapis o uplati se BRIŠE.” (chosen
- * between the outcomes put to him, against the recommendation)
+ * between the outcomes put to him, against the recommendation) <b>OVERTURNED FOR THE STORNO on
+ * 19.12.2026</b> (below); the change of basis still deletes it.
  * <li>„Storno: ... posle potvrde se brišu zapis o uplati i zapis o članstvu za tu sezonu, uz trag ko i
  * kada; članski broj ostaje rezervisan (14.09.2026); rezultati koje je član već imao ostaju na
- * profilu.”
+ * profilu.” Since 19.12.2026 the membership goes and the payment stays (below).
+ * </ul>
+ *
+ * <p><b>The owner, 19.12.2026</b> (PDL, „Ekran „Takmičari” u administraciji”), each chosen with the
+ * recommendation:
+ *
+ * <ul>
+ * <li>„Storno ne briše uplatu: zapis ostaje sa iznosom, označen kao storniran, uz razlog, ko i kad”.
+ * <li>„Deaktiviranje članstva ima četiri razloga: Stornirana uplata i Greška u evidenciji poništavaju
+ * uplatu (zapis ostaje, označen); Odustajanje: članstvo prestaje, uplata ostaje zabeležena, bez povraćaja;
+ * Drugi razlog: obavezno obrazloženje. Uz svaki napomena po želji.”
+ * <li>„Ponovno aktiviranje posle odustajanja koristi postojeću uplatu iste sezone kao osnov, bez nove
+ * finansijske transakcije.” ({@code POST} with the basis {@code payment})
+ * <li>„Članstvo i uplate menja svako ko ima pravo nad Članovima ili pravo nad Uplatama”.
+ * </ul>
+ *
+ * <p>And of 18.10.2026, still standing:
+ *
+ * <ul>
  * <li>„Knjiga balansa pri stornu i pri promeni „uplata” u oslobođenje: protivstavka.”
  * <li>„Trag storna i promene osnova živi u posebnom zapisu koji se ne menja, BEZ iznosa.”
  * <li>„Upis uplate, promena osnova i storno stižu članu kao poruka u portalskom sandučetu, sa sezonom
@@ -116,9 +135,10 @@ import java.util.Set;
  * cancellation, a new payment on the same basis by somebody else, and then a stale second press would
  * cancel the new payment, because a basis is all a request can name.
  *
- * <p><b>WHO MAY</b>: „Ko sme: superadmin i moderator sa pravom nad članovima, uz trag ko i kada.” That is
- * {@link CompetitorApi#OVER_THE_MEMBERS}, the right the row is read under; anybody else signed in is
- * answered 404 (ADL A8). On his own row as well („Moderator i superadmin smeju da rade na sopstvenom
+ * <p><b>WHO MAY</b>: „Ko sme: superadmin i moderator sa pravom nad članovima, uz trag ko i kada” (18.10.2026),
+ * widened on 19.12.2026 to „svako ko ima pravo nad Članovima ili pravo nad Uplatama”: either
+ * {@link CompetitorApi#OVER_THE_MEMBERS} or {@link RosterApi#PAYMENTS}; anybody else signed in is answered 404
+ * (ADL A8). On his own row as well („Moderator i superadmin smeju da rade na sopstvenom
  * redu, uz trag koji ih imenuje”), so nothing compares the account with the member.
  *
  * <p><b>THE MEMBER'S ROW IS LOCKED FIRST</b>, {@code for update}, before anything is read, and that is
@@ -134,6 +154,13 @@ import java.util.Set;
  * P8, 13.09.2026). A member cancelled for next season who holds the running one stays active. Nothing is
  * written for it (the column went in V86): whether he is active is {@link AMemberIsActive}, asked of the
  * rows themselves, so the cancellation makes him inactive by taking the row away.
+ *
+ * <p><b>THE FOUR REASONS (19.12.2026)</b>: every reason takes the membership row away and writes the trail
+ * with its reason and note (V121). „Stornirana uplata” and „Greška u evidenciji” also mark the payment
+ * cancelled, give back what the season held against the balance and hand its line of a bank statement back
+ * to the lines that wait; „Odustajanje” and „Drugi razlog” leave the payment and the book as they were, and
+ * the payment that stands is what a reactivation stands on. What the team, the pair, the ducats, the
+ * beginners' category and the message do is the same for all four: he is no member of that season.
  */
 @RestController
 class MemberMembershipApi {

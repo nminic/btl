@@ -53,6 +53,11 @@ import java.util.Set;
  * member number is not touched by any of that: it stays his (PDL P8, 14.09.2026, „Posle
  * storna clanski broj ostaje rezervisan za istog coveka i vraca mu se kad ponovo plati"),
  * which is the {@link Outcome#RECORD_IT} a renewal already takes.
+ *
+ * <p><b>THE CANCELLED PAYMENT CAME BACK ON 19.12.2026, AND NOT AS A STATE THIS DECISION READS.</b> The owner:
+ * „Storno ne briše uplatu: zapis ostaje sa iznosom, označen kao storniran, uz razlog, ko i kad” (V121,
+ * {@link #CANCELLED}). A cancelled payment is no payment of its season, so the booking hands this class only
+ * the payment that stands and a renewal is written beside the cancelled one.
  */
 public final class RecordingAPayment {
 

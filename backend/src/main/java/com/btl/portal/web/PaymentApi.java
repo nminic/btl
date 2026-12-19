@@ -82,9 +82,11 @@ import java.util.regex.Pattern;
  * {@code reversed}, on the ground that „a reversal is turned back by a person, not by an import".
  * The owner overturned the state that refusal was about (PDL P8, „Kad se osnov promeni iz „uplata”
  * ili se uplata stornira, zapis o uplati se BRIŠE.”, and the refusal „Storno vraća čovek, van ovog
- * ekrana.” is deleted with it), so a cancelled payment leaves no row for this route to find and V64
- * refuses the word. A member whose payment was cancelled is booked again as a renewal, keeping his
- * number (PDL P8, 14.09.2026).
+ * ekrana.” is deleted with it), so a cancelled payment left no row for this route to find and V64
+ * refused the word. A member whose payment was cancelled is booked again as a renewal, keeping his
+ * number (PDL P8, 14.09.2026). <b>Since 19.12.2026 (V121) a cancelled payment stays</b>, marked
+ * {@code cancelled}, and the booking reads only the payment that stands ({@link BookingAPayment}), so the
+ * renewal is written beside it.
  *
  * <p><b>AND SINCE 26.09.2026 THIS IS ALSO THE MOMENT A BALANCE IS SPENT, AND THE
  * ONLY ONE ON THIS ROAD.</b> The owner that day: „QR se kuje na iznos minus balans,

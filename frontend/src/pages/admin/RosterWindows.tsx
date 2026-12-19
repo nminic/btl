@@ -36,7 +36,7 @@ import { heldIn, seasonsOffered, standingIn } from './rosterList'
 import './Activation.css'
 
 /**
- * THE WINDOWS OF THE SCREEN „TAKMIČARI”, PHASE 1: every action a row offers, through the routes the old
+ * THE WINDOWS OF THE SCREEN „TAKMIČARI”, PHASES 1 AND 2: every action a row offers, through the routes the old
  * screens already call and the rules they already keep (the plan of phases the owner approved, 19.12.2026:
  * „postojeće radnje iz novih prozora preko postojećih ruta”). Nothing here decides anything about money or
  * a membership that `activation.ts` and `memberMembership.ts` do not already decide.

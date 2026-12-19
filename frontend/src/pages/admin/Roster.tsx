@@ -92,6 +92,10 @@ function numbered(row: RosterRow): (RosterRow & { memberNumber: string }) | null
  * i sortiranje po pravu), tabela od osam kolona i kartice, „Svi takmičari” i „Zahteva akciju” sa pet vrsta,
  * pretraga i sezona; postojeće radnje iz novih prozora preko postojećih ruta.”).
  *
+ * <p><b>Phase 2</b> (owner, 19.12.2026): the four reasons of a deactivation and the payment that stays, „Sve
+ * sezone” with the history, the reactivation on the payment of a season left, the window of moderation over the
+ * table, no reminder drawn or counted until phase 4, and the membership the members' and the payments' alike.
+ *
  * <p>Only the superadmin reaches it until every phase is done (`needs.ts`), and the old screens Članovi, Uplate
  * and Trkački profil stay as they are. The columns are drawn by the reader's rights and the server serves only
  * what they open (`RosterApi`), so the screen is already right for a moderator on the day it opens to one.
