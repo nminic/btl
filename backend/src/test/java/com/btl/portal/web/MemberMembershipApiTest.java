@@ -1533,6 +1533,29 @@ class MemberMembershipApiTest {
 				.query(String.class).single()).isEqualTo("000005");
 	}
 
+	/**
+	 * THE REFERENCE OF A CANCELLED PAYMENT IS FREE AGAIN: it is the season and the number run together (V68), so the
+	 * payment written after the cancellation, off the same line of a bank statement, carries the same one, and one
+	 * line still names one payment that stands (V121).
+	 */
+	@Test
+	void aCancelledSeasonIsPaidAgainUnderTheSameReference() throws Exception {
+		HeldOn.season(db, member, 2028, "payment");
+		db.sql("update payment set reference = '2028000005' where competitor_id = ? and season = 2028").param(member)
+				.update();
+		assertThat(deactivated("000005", 2028, "payment", "paymentReversed", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+
+		MockHttpServletResponse paid = sent(post("/api/payments"), "{\"competitorId\": " + member
+				+ ", \"received\": 33, \"useTheBalance\": false, \"method\": \"paypal\", \"reference\": \"2028000005\"}",
+				OVER_THE_MEMBERS);
+
+		assertThat(paid.getStatus()).as(paid.getContentAsString()).isEqualTo(201);
+		assertThat(db.sql("select state || ' ' || reference from payment where competitor_id = ? and season = 2028"
+						+ " order by id").param(member).query(String.class).list())
+				.containsExactly("cancelled 2028000005", "recorded 2028000005");
+	}
+
 	/** A PAYMENT THAT STANDS OVER A SEASON LEFT IS NOT ANSWERED AS RECORDED: the way back is the reactivation. */
 	@Test
 	void aSecondPaymentOfASeasonLeftIsRefusedAndTheMemberIsNotToldItWasRecorded() throws Exception {

@@ -472,8 +472,10 @@ describe('the actions of a row, through the routes of today', () => {
     })
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sezona' }), '2027')
-    /* Ana Kovač's payment of 2027 was reversed: nothing stands to activate on, so a past season is an exemption. */
+    /* Ana Kovač's payment of 2027 was reversed: nothing stands to activate on, so a past season is an exemption and
+       never the activation on a payment that was cancelled. */
     await user.click(within(rowOf('Ana Kovač')).getByRole('checkbox', { name: 'Članstvo 2027, Ana Kovač' }))
+    expect(screen.queryByRole('dialog', { name: 'Aktiviranje članstva, 2027' })).toBeNull()
     await user.click(
       within(await screen.findByRole('dialog', { name: 'Odobri oslobođenje od članarine za sezonu 2027?' })).getByRole(
         'button',
