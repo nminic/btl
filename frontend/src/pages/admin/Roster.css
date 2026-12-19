@@ -3,18 +3,101 @@
    linkovi u boji linkova; narandžasta samo za ono što traži pažnju administratora; crvena za destruktivno;
    zelena diskretno za potvrđeno; neobavezne radnje ... manje upadljive”). */
 
+/* THE SEARCH, THE SEASON AND THE IMPORT IN ONE ROW OF ONE HEIGHT, in the style of the fields of the portal (the
+   owner, 19.12.2026, on production: „Treba li izgled filtera da bude ovako odvratan? Nisi ga tako crtao”; the draft
+   `predlozi/takmicari/feedback.html`: the search, „Sezona 2027 ▾” and „Import izvoda” in one row, one height). The
+   shape and the tokens are the bar of the members' screen (`AdminMembers.css`, `.members-bar__search` and
+   `.members-bar__filter`): 36px, the surface, the border of a control, the radius of 8 and 0.88rem, with the
+   magnifier inside the search at its start. `geometry/rosterTools.geometry.ts` holds the one height and the one line. */
 .roster__search {
+  position: relative;
   flex: 1 1 16rem;
+  min-inline-size: 0;
 }
 
 .roster__search input {
-  width: 100%;
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: var(--roster-tool);
+  padding-block: 0;
+  padding-inline: var(--space-32) var(--space-10);
+  font: inherit;
+  font-size: 0.88rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
 }
 
+.roster__search input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.roster__search-icon {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--space-10);
+  margin-block: auto;
+  inline-size: 1rem;
+  block-size: 1rem;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+/* The season is one box with its word inside it, „Sezona 2027 ▾” as the draft has it: the box is the label, and the
+   select inside it carries no border of its own, so the ring of the focus is drawn around the whole box. */
 .roster__season {
-  display: flex;
+  display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: var(--space-8);
+  gap: var(--space-4);
+  block-size: var(--roster-tool);
+  padding-inline-start: var(--space-10);
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+}
+
+.roster__season:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.roster__season select {
+  block-size: 100%;
+  padding-block: 0;
+  padding-inline-start: 0;
+  font: inherit;
+  color: var(--text);
+  /* Opaque, as every other select of the portal: a see-through box lets Chrome paint the open list in its own light ground,
+     under the light words of the options. The box around it already wears the same surface, so the shut select is unchanged. */
+  background-color: var(--surface);
+  border: 0;
+  border-radius: var(--radius-8);
+}
+
+.roster__season select:focus-visible {
+  outline: none;
+}
+
+/* The import, a button of the portal, as tall as the two fields beside it; two classes, so it wins over `.button`
+   whichever sheet is read last. */
+.button.roster__import {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  block-size: var(--roster-tool);
+  padding-block: 0;
+  padding-inline: var(--space-14);
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.roster {
+  --roster-tool: calc(var(--row-control) + var(--space-4));
 }
 
 .roster__said:empty {
