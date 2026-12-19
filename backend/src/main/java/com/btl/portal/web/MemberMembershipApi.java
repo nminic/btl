@@ -159,6 +159,39 @@ class MemberMembershipApi {
 	 */
 	static final String THE_SEASON_IS_NOT_OFFERED = "theSeasonIsNotOffered";
 
+	/** A word for a reason of a deactivation that is not one of the four. */
+	static final String THE_REASON_IS_NOT_KNOWN = "theReasonIsNotKnown";
+
+	/**
+	 * A reason the season's basis does not take: „Stornirana uplata” names a payment, so it is no reason to
+	 * deactivate an exemption or a balance; and a season on a balance is not left by withdrawal or another
+	 * reason (the class note, „The four reasons”).
+	 */
+	static final String THE_REASON_IS_NOT_OFFERED = "theReasonIsNotOffered";
+
+	/** „Drugi razlog: obavezno obrazloženje” (owner, 19.12.2026): the reason other with no note. */
+	static final String THE_REASON_IS_NOT_EXPLAINED = "theReasonIsNotExplained";
+
+	/** A note longer than {@link #A_NOTE_AT_MOST} characters. */
+	static final String THE_NOTE_IS_TOO_LONG = "theNoteIsTooLong";
+
+	/** How long a note of a deactivation may be. */
+	static final int A_NOTE_AT_MOST = 500;
+
+	/** The four reasons of a deactivation (owner, 19.12.2026), as the trail writes them (V121). */
+	static final String PAYMENT_REVERSED = "paymentReversed";
+
+	static final String RECORDING_ERROR = "recordingError";
+
+	static final String WITHDRAWAL = "withdrawal";
+
+	static final String OTHER = "other";
+
+	/** The two of the four that undo the payment: „Stornirana uplata i Greška u evidenciji poništavaju uplatu”. */
+	private static final Set<String> UNDOING = Set.of(PAYMENT_REVERSED, RECORDING_ERROR);
+
+	private static final Set<String> REASONS = Set.of(PAYMENT_REVERSED, RECORDING_ERROR, WITHDRAWAL, OTHER);
+
 	/** The two changes there are, as „from to". */
 	private static final Set<String> OFFERED = Set.of(
 			Basis.PAYMENT.word() + " " + Basis.FEE_EXEMPT.word(),
@@ -206,8 +239,10 @@ class MemberMembershipApi {
 	/**
 	 * @param basis  the basis the screen showed for the season, which is the one cancelled
 	 * @param season the season of the box that was cleared
+	 * @param reason one of the four reasons of a deactivation
+	 * @param note   the note, optional except for {@link #OTHER}
 	 */
-	record Cancelling(String basis, Integer season) {
+	record Cancelling(String basis, Integer season, String reason, String note) {
 	}
 
 	/**
@@ -221,7 +256,8 @@ class MemberMembershipApi {
 	}
 
 	/**
-	 * @param basis  the basis the season is to stand on, of which there is one: {@code feeExempt}
+	 * @param basis  the basis the season is to stand on: {@code feeExempt}, or {@code payment} for the
+	 *               reactivation on the payment of the season that stands
 	 * @param season the season of the box that was ticked
 	 */
 	record Granting(String basis, Integer season) {
@@ -243,15 +279,29 @@ class MemberMembershipApi {
 	}
 
 	@PostMapping("/api/members/{memberNumber}/membership")
-	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
+	@RightIsNeeded({CompetitorApi.OVER_THE_MEMBERS, RosterApi.PAYMENTS})
 	ResponseEntity<?> grant(@PathVariable String memberNumber, @RequestBody Granting typed,
 			@AuthenticationPrincipal WhoIsAsking.Member asking) {
 
-		return inOneTransaction.execute(committing -> grantingTheExemption(memberNumber, typed, asking));
+		ResponseEntity<?> answer =
+				inOneTransaction.execute(committing -> grantingTheExemption(memberNumber, typed, asking));
+
+		/* A REACTIVATION GIVES HIS DUCATS OF THE SEASON BACK, after the commit and for the reason a cancellation
+		   takes them (below): the season stands again. An exemption granted asks nothing here, as before. */
+		if (answer.getStatusCode().is2xxSuccessful() && Basis.PAYMENT.word().equals(typed.basis())) {
+			followTheDucatsOf(memberNumber);
+		}
+
+		return answer;
+	}
+
+	private void followTheDucatsOf(String memberNumber) {
+		db.sql("select id from competitor where member_number = ?").param(memberNumber)
+				.query(Long.class).optional().ifPresent(ducats::follow);
 	}
 
 	@DeleteMapping("/api/members/{memberNumber}/membership")
-	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
+	@RightIsNeeded({CompetitorApi.OVER_THE_MEMBERS, RosterApi.PAYMENTS})
 	ResponseEntity<?> cancel(@PathVariable String memberNumber, @RequestBody Cancelling typed,
 			@AuthenticationPrincipal WhoIsAsking.Member asking) {
 
@@ -265,15 +315,14 @@ class MemberMembershipApi {
 		   would wait on it without end. A cancellation that wrote nothing is reconciled all the same, which
 		   changes nothing; a number nobody holds finds nobody. */
 		if (answer.getStatusCode().is2xxSuccessful()) {
-			db.sql("select id from competitor where member_number = ?").param(memberNumber)
-					.query(Long.class).optional().ifPresent(ducats::follow);
+			followTheDucatsOf(memberNumber);
 		}
 
 		return answer;
 	}
 
 	@PutMapping("/api/members/{memberNumber}/membership")
-	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
+	@RightIsNeeded({CompetitorApi.OVER_THE_MEMBERS, RosterApi.PAYMENTS})
 	ResponseEntity<?> change(@PathVariable String memberNumber, @RequestBody Changing typed,
 			@AuthenticationPrincipal WhoIsAsking.Member asking) {
 
@@ -295,12 +344,31 @@ class MemberMembershipApi {
 			return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
 		}
 
-		if (typed.basis() == null || typed.basis().isBlank() || typed.season() == null) {
+		if (typed.basis() == null || typed.basis().isBlank() || typed.season() == null
+				|| typed.reason() == null || typed.reason().isBlank()) {
 			return no(HttpStatus.BAD_REQUEST, THE_FORM_IS_NOT_COMPLETE);
 		}
 
 		if (!known(typed.basis())) {
 			return no(HttpStatus.BAD_REQUEST, THE_BASIS_IS_NOT_KNOWN);
+		}
+
+		if (!REASONS.contains(typed.reason())) {
+			return no(HttpStatus.BAD_REQUEST, THE_REASON_IS_NOT_KNOWN);
+		}
+
+		if (!offered(typed.reason(), typed.basis())) {
+			return no(HttpStatus.BAD_REQUEST, THE_REASON_IS_NOT_OFFERED);
+		}
+
+		String note = typed.note() == null || typed.note().isBlank() ? null : typed.note().strip();
+
+		if (OTHER.equals(typed.reason()) && note == null) {
+			return no(HttpStatus.BAD_REQUEST, THE_REASON_IS_NOT_EXPLAINED);
+		}
+
+		if (note != null && note.length() > A_NOTE_AT_MOST) {
+			return no(HttpStatus.BAD_REQUEST, THE_NOTE_IS_TOO_LONG);
 		}
 
 		ZonedDateTime now = ZonedDateTime.now(clock);
@@ -331,16 +399,30 @@ class MemberMembershipApi {
 		   ({@link ABeginnersCategoryAMembershipMoves}). */
 		ABeginnersCategoryAMembershipMoves.Before before = category.before(member.get(), season);
 
-		/* THE ROWS GO, „zapis o uplati i zapis o članstvu za tu sezonu". A payment takes its membership
-		   with it by `membership_payment_fk` (V22, ON DELETE CASCADE), so the payment is what is
-		   deleted; the other two bases have no payment and the membership itself goes.
-
-		   AND WHO ADMINISTERS HIS TEAMS IS ASKED FIRST, for the reason the category is: he stands in a team
-		   while he holds the season (`AMemberIsActive`), so read after the rows went he would already be
+		/* WHO ADMINISTERS HIS TEAMS IS ASKED FIRST, for the reason the category is: he stands in a team
+		   while he holds the season (`AMemberIsActive`), so read after the row went he would already be
 		   missing and the member who takes his seat would not be told. */
 		boolean ofTheSeasonOnSale = season == onSale;
 		ASeasonBegins.Before seated = ofTheSeasonOnSale ? teamsAndPairs.before(member.get(), season, now) : null;
-		gone(member.get(), season, held.get());
+
+		/* THE TRAIL FIRST, because a cancelled payment names it (V121). */
+		long change = trail(member.get(), season, "cancelled", held.get().basis(), null, typed.reason(), note,
+				asking.account(), name);
+
+		/* THE MEMBERSHIP OF THE SEASON GOES, whatever the reason: he is not a member of it any more.
+
+		   AND THE PAYMENT STAYS, by the owner's decision of 19.12.2026, „Storno ne briše uplatu: zapis ostaje sa
+		   iznosom, označen kao storniran, uz razlog, ko i kad”. Two of the four reasons undo it, „Stornirana uplata
+		   i Greška u evidenciji poništavaju uplatu (zapis ostaje, označen)”, and it is marked cancelled, naming the
+		   trail row above; the other two leave it as it was, „Odustajanje: članstvo prestaje, uplata ostaje
+		   zabeležena, bez povraćaja”, and it is the payment a reactivation stands on. */
+		boolean undoes = UNDOING.contains(typed.reason());
+
+		db.sql("delete from membership where competitor_id = ? and season = ?").params(member.get(), season).update();
+
+		if (undoes && held.get().paymentId() != null) {
+			cancelled(held.get().paymentId(), change);
+		}
 
 		/* AND A SEASON THAT HAS BEGUN TAKES HIM OUT OF HIS TEAM AND HIS PAIR AT ONCE, PDL 05.11.2026, „Storno
 		   sezone posle 1. januara u 16h izbacuje člana iz tima i para odmah": „Jedno pravilo: bez članarine
@@ -352,15 +434,19 @@ class MemberMembershipApi {
 		}
 
 		/* WHAT THE SEASON HELD AGAINST THE BALANCE COMES BACK OFF IT, by a line of its own, under the
-		   lock taken above (see `BalanceBook.reversed`). An exemption held nothing, and nothing is
-		   written for it. */
-		book.reversed(member.get(), season, currencyOf.of(member.get()), asking.account(), name);
+		   lock taken above (see `BalanceBook.reversed`), and only where the reason undoes what was booked:
+		   „bez povraćaja” of a withdrawal gives nothing back, and a reactivation on the same payment then
+		   books nothing either. An exemption held nothing, and nothing is written for it. */
+		if (undoes) {
+			book.reversed(member.get(), season, currencyOf.of(member.get()), asking.account(), name);
+		}
 
 		/* AND THE PROMISE OF THAT SEASON IS GONE, so his next look at „Moja članarina" mints a new
 		   code against the book as it now stands. */
 		book.forgetThePromise(member.get(), season);
 
-		trail(member.get(), season, "cancelled", held.get().basis(), null, asking.account(), name);
+		/* HE IS TOLD IN THE WORDS APPROVED FOR A CANCELLATION (owner, 18.10.2026), whatever the reason: no
+		   other words were approved, and „poruke članu u sanduče pri ... stornu” stay (19.12.2026). */
 		tell(member.get(), WhatAMembershipChangeSays.cancelled(season));
 		category.tellHimIfItMoved(before);
 
@@ -403,7 +489,9 @@ class MemberMembershipApi {
 			return no(HttpStatus.BAD_REQUEST, THE_BASIS_IS_NOT_KNOWN);
 		}
 
-		if (!Basis.FEE_EXEMPT.word().equals(typed.basis())) {
+		boolean reactivating = Basis.PAYMENT.word().equals(typed.basis());
+
+		if (!Basis.FEE_EXEMPT.word().equals(typed.basis()) && !reactivating) {
 			return no(HttpStatus.BAD_REQUEST, THIS_CHANGE_IS_NOT_OFFERED);
 		}
 
@@ -421,6 +509,10 @@ class MemberMembershipApi {
 			return held.get().basis().equals(typed.basis())
 					? ResponseEntity.ok(new Changed(season, typed.basis()))
 					: no(HttpStatus.CONFLICT, THE_BASIS_HAS_CHANGED);
+		}
+
+		if (reactivating) {
+			return reactivated(member.get(), season, asking);
 		}
 
 		String number = db.sql("select member_number from competitor where id = ?")
@@ -671,10 +763,81 @@ class MemberMembershipApi {
 	private void trail(long member, int season, String action, String before, String after, long account,
 			String name) {
 
-		db.sql("insert into membership_change (competitor_id, season, action, basis_before, basis_after,"
-						+ " decided_by, decided_by_name, decided_at) values (?, ?, ?, ?, ?, ?, ?, ?)")
-				.params(member, season, action, before, after, account, name, Timestamp.from(clock.instant()))
-				.update();
+		trail(member, season, action, before, after, null, null, account, name);
+	}
+
+	/** The trail with the reason and the note of a deactivation (V121), and the key it was written under. */
+	private long trail(long member, int season, String action, String before, String after, String reason,
+			String note, long account, String name) {
+
+		return db.sql("insert into membership_change (competitor_id, season, action, basis_before, basis_after,"
+						+ " reason, note, decided_by, decided_by_name, decided_at)"
+						+ " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id")
+				.params(member, season, action, before, after, reason, note, account, name,
+						Timestamp.from(clock.instant()))
+				.query(Long.class).single();
+	}
+
+	/**
+	 * WHETHER A REASON IS ONE THE SEASON'S BASIS TAKES. „Stornirana uplata” names a payment. And a season on a
+	 * balance is not left by withdrawal or by another reason: those leave what was booked as it was („bez
+	 * povraćaja”), and the way back, the reactivation, stands on the payment of the season (owner, 19.12.2026,
+	 * „koristi postojeću uplatu iste sezone kao osnov”), which a balance has not. A balance left that way could
+	 * only come back by spending the balance a second time. My reasoning, the narrowest shape that overturns no
+	 * decision; open in the report of the branch.
+	 */
+	private static boolean offered(String reason, String basis) {
+		return switch (reason) {
+			case PAYMENT_REVERSED -> Basis.PAYMENT.word().equals(basis);
+			case WITHDRAWAL, OTHER -> !Basis.BALANCE.word().equals(basis);
+			default -> true;
+		};
+	}
+
+	/**
+	 * THE PAYMENT IS MARKED CANCELLED AND STAYS (V121), naming the trail row that says why, who and when. The
+	 * line of a bank statement it was booked from goes back to the lines that wait, as it did while a
+	 * cancellation deleted the payment (`bank_statement_line_payment_fk`, ON DELETE SET NULL): a line booked to
+	 * the wrong man or returned by the bank is a line the payments screen settles again.
+	 */
+	private void cancelled(long payment, long change) {
+		db.sql("update payment set state = 'cancelled', cancelled_by_change = ? where id = ?")
+				.params(change, payment).update();
+		db.sql("update bank_statement_line set payment_id = null where payment_id = ?").param(payment).update();
+	}
+
+	/**
+	 * „PONOVNO AKTIVIRANJE POSLE ODUSTAJANJA KORISTI POSTOJEĆU UPLATU ISTE SEZONE KAO OSNOV, BEZ NOVE FINANSIJSKE
+	 * TRANSAKCIJE” (owner, 19.12.2026). The payment of THIS season that stands, and never one of another season
+	 * nor a cancelled one, becomes the basis of the season again: nothing is booked, nothing comes off the
+	 * balance, no number is drawn, and the season's moment is the payment's own (`WhenASeasonWasActivated`), so
+	 * a reactivation does not take away a right to rank the payment had. With no such payment there is nothing
+	 * to reactivate on, and the refusal is the one this route always gave a payment
+	 * ({@link #THIS_CHANGE_IS_NOT_OFFERED}): a payment on a row that holds none is {@link MemberPaymentApi}'s.
+	 *
+	 * <p>The trail says it: the act {@code reactivated}, from nothing to the payment (V121). <b>No message</b>:
+	 * the words of one were never approved (my reasoning, open in the report of the branch). His beginners'
+	 * category is asked about before and after, as every route that writes a season asks it.
+	 */
+	private ResponseEntity<?> reactivated(long member, int season, WhoIsAsking.Member asking) {
+		Optional<Long> standing = db.sql("select id from payment where competitor_id = ? and season = ?"
+						+ " and state = 'recorded'")
+				.params(member, season).query(Long.class).optional();
+
+		if (standing.isEmpty()) {
+			return no(HttpStatus.BAD_REQUEST, THIS_CHANGE_IS_NOT_OFFERED);
+		}
+
+		ABeginnersCategoryAMembershipMoves.Before before = category.before(member, season);
+
+		db.sql("insert into membership (competitor_id, season, basis, payment_id) values (?, ?, 'payment', ?)")
+				.params(member, season, standing.get()).update();
+
+		trail(member, season, "reactivated", null, Basis.PAYMENT.word(), asking.account(),
+				memberOfAccount.nameOf(asking.account()));
+		category.tellHimIfItMoved(before);
+
+		return ResponseEntity.status(HttpStatus.CREATED).body(new Changed(season, Basis.PAYMENT.word()));
 	}
 
 	/** One message in his inbox, from the league, the shape {@link MemberPaymentApi} writes. */

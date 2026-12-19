@@ -351,6 +351,16 @@ class PaymentApi {
 	static final String THE_MEMBERSHIP_IS_ALREADY_HELD = "theMembershipIsAlreadyHeld";
 
 	/**
+	 * THE SEASON'S PAYMENT STANDS AND ITS MEMBERSHIP WAS ENDED: the member withdrew, or was deactivated for
+	 * another reason, and the payment stayed (PDL, 19.12.2026, „Odustajanje: članstvo prestaje, uplata ostaje
+	 * zabeležena, bez povraćaja”). The way back is the reactivation on the member's row, „Ponovno aktiviranje
+	 * posle odustajanja koristi postojeću uplatu iste sezone kao osnov, bez nove finansijske transakcije”
+	 * ({@link MemberMembershipApi}), so a second payment of the season is refused (409) rather than answered as
+	 * the harmless repeat, which would say „recorded” over a member who stays inactive.
+	 */
+	static final String THE_PAYMENT_OF_THE_SEASON_STANDS = "thePaymentOfTheSeasonStands";
+
+	/**
 	 * THE LINE OF A BANK STATEMENT THIS BOOKING NAMES IS NOT ONE THE PORTAL KEPT.
 	 *
 	 * <p>Since 25.10.2026 a booking may come from a line of a statement (owner, PDL „Učitavanje izvoda:
@@ -554,7 +564,7 @@ class PaymentApi {
 
 
 	@PostMapping("/api/payments")
-	@RightIsNeeded("queue:payments")
+	@RightIsNeeded({CompetitorApi.OVER_THE_MEMBERS, RosterApi.PAYMENTS})
 	ResponseEntity<?> confirm(@RequestBody Confirm typed,
 			@AuthenticationPrincipal WhoIsAsking.Member asking) {
 

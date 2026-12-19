@@ -843,6 +843,29 @@ class RightsAtTheDoorTest {
 	}
 
 	/**
+	 * A ROUTE THAT DECLARES TWO RIGHTS OPENS TO EITHER, AND TO NOBODY WHO HOLDS NEITHER (owner, PDL
+	 * 19.12.2026: „Članstvo i uplate menja svako ko ima pravo nad Članovima ili pravo nad Uplatama”). Each
+	 * moderator holds one of the two and a third holds ticks of his own, so a door that asked for the first
+	 * only, for both at once, or for any tick at all answers one of the three wrongly.
+	 */
+	@Test
+	void aRouteThatNamesTwoRightsOpensToEitherAndToNobodyElse() throws Exception {
+		account("trece-pravo@primer.rs", "moderator");
+		ticked("trece-pravo@primer.rs", "entity:events", "queue:payments");
+
+		assertThat(statusOf(ProbeRoutes.NEEDS_EITHER_RIGHT, HOLDS_THE_FIRST))
+				.as("the moderator holding the first of the two was refused")
+				.isEqualTo(200);
+		assertThat(statusOf(ProbeRoutes.NEEDS_EITHER_RIGHT, HOLDS_THE_SECOND))
+				.as("the moderator holding the second of the two was refused, so the door asks the first only"
+						+ " or both at once")
+				.isEqualTo(200);
+		assertThat(statusOf(ProbeRoutes.NEEDS_EITHER_RIGHT, "trece-pravo@primer.rs"))
+				.as("a moderator holding neither of the two was let through")
+				.isEqualTo(404);
+	}
+
+	/**
 	 * THE SUPERADMIN PASSES BOTH, WITH NOTHING TICKED ANYWHERE.
 	 *
 	 * <p>First part of the owner's sentence, and the one a portal that reads only the
@@ -1842,7 +1865,7 @@ class RightsAtTheDoorTest {
 		return mappings.getHandlerMethods().values().stream()
 				.map(RightsAtTheDoorTest::rightOf)
 				.filter(Objects::nonNull)
-				.map(RightIsNeeded::value)
+				.flatMap(needed -> java.util.Arrays.stream(needed.value()))
 				.distinct().sorted().toList();
 	}
 
