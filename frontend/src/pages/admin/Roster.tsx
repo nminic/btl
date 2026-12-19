@@ -451,14 +451,13 @@ function RosterLine({
               </Link>
             }
             second={
-              /* THE PLACE OF „NOVA POTVRDA MAILA” stays empty for a registration that has not confirmed its
-                 address: the action is phase 4, and „u fazi 1 te radnje se crtaju samo ako ruta već postoji,
-                 inače se ne crtaju, a mesto u podredu ostaje” (the coordinator's brief). */
-              unconfirmed(row) ? null : (
-                <Datum whole={[row.memberNumber, categoryWords].filter(Boolean).join(' · ')}>
-                  {[row.memberNumber, categoryWords].filter(Boolean).join(' · ')}
-                </Datum>
-              )
+              /* THE NUMBER AND THE CATEGORY, WHETHER OR NOT THE ADDRESS IS CONFIRMED. The owner, 19.12.2026, chosen
+                 between the outcomes put to him, with the recommendation: „Član sa nepotvrđenom adresom e-pošte i
+                 dalje pokazuje broj i kategoriju u koloni Takmičar („000013 · M 40-54”); „Nova potvrda maila” za njega
+                 ide u kolonu Komunikacija, uz „Nepotvrđena · N dana” (od faze 4, kad link postoji).” */
+              <Datum whole={[row.memberNumber, categoryWords].filter(Boolean).join(' · ')}>
+                {[row.memberNumber, categoryWords].filter(Boolean).join(' · ')}
+              </Datum>
             }
           />
         )

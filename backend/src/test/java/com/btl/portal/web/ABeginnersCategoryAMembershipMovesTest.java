@@ -10,6 +10,7 @@ import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -102,13 +103,9 @@ class ABeginnersCategoryAMembershipMovesTest {
 
 	private static final String CLOSED = "Početnička kategorija ti je zatvorena";
 
-	private static final String REOPENED = "Početnička kategorija ti je ponovo otvorena";
-
 	private static final String CLOSED_2027 = "Početnička kategorija ti je zatvorena za sezonu 2028,"
 			+ " jer si u sezoni 2027 prešao prag od 12 bodova.\n\nBalkanska trkačka liga";
 
-	private static final String REOPENED_2027 = "Početnička kategorija ti je ponovo otvorena za sezonu"
-			+ " 2028, jer je članstvo za sezonu 2027 poništeno.\n\nBalkanska trkačka liga";
 
 	private static final String A_TOWN_ABROAD = "(select id from place where rank = 1)";
 
@@ -332,15 +329,16 @@ class ABeginnersCategoryAMembershipMovesTest {
 	 * WHAT THE LINE SAID IS WHAT THE SCREEN SAYS FROM 15 OCTOBER, and these are the two homes of the
 	 * right: this class asks it for the season after the membership's, {@code TheChoiceAsItStands} for
 	 * the season on sale, and from 15 October those are one season. The member written is refused the
-	 * category for 2028 and the twin nobody wrote is not.
+	 * category for 2028 and the twin nobody wrote is not. A season cancelled as „Greška u evidenciji” opens it
+	 * again on the screen and says nothing (owner, 19.12.2026, „vraća, bez poruke”).
 	 */
 	@Test
 	void theScreenFromTheFifteenthSaysWhatTheLineSaid() throws Exception {
 		assertThat(written(Road.FREE_OF_THE_FEE, TICKED).getStatus()).isEqualTo(201);
-		assertThat(cancelled(HELD_ON_A_PAYMENT, "payment").getStatus()).isEqualTo(200);
+		assertThat(cancelled(HELD_ON_A_PAYMENT, "payment", "recordingError", null).getStatus()).isEqualTo(200);
 
 		assertThat(linesTo(TICKED)).containsExactly(CLOSED + "|" + CLOSED_2027);
-		assertThat(linesTo(HELD_ON_A_PAYMENT)).containsExactly(REOPENED + "|" + REOPENED_2027);
+		assertThat(linesTo(HELD_ON_A_PAYMENT)).isEmpty();
 
 		clock.moveTo(THE_FIFTEENTH);
 
@@ -379,26 +377,65 @@ class ABeginnersCategoryAMembershipMovesTest {
 	   ------------------------------------------------------------------------------------ */
 
 	/**
-	 * A CANCELLATION OPENS IT AGAIN, on a payment (the payment goes and takes the membership with it) and
-	 * free of the fee (the membership itself goes), and he is told; below the threshold it opens nothing.
+	 * A SEASON CANCELLED OVER THE THRESHOLD OPENS THE NEXT ONE AGAIN ONLY WHEN IT WAS WRITTEN IN ERROR, AND NOBODY IS
+	 * TOLD EITHER WAY. The owner, 19.12.2026, chosen between the outcomes put to him, with the recommendation:
+	 * „Početnička kategorija se vraća samo kad je članstvo upisano greškom. Storno sa razlogom „Greška u evidenciji”
+	 * znači da sezona nikad nije bila članova, pa se početnička za narednu sezonu vraća, bez poruke. Za „Stornirana
+	 * uplata”, „Odustajanje” i „Drugi razlog” zatvorena početnička ostaje zatvorena.”
+	 *
+	 * <p>One member and one season for every reason, 12,50 in 2027 and 2027 held on a payment, so nothing but the
+	 * reason tells the rows apart; „Drugi razlog” both ways, because whether its payment is undone is not what moves
+	 * the category. Beside him {@link #HELD_FREE}, the very runs and his own 2027, whom nothing touches and who stays
+	 * shut, and {@link #THE_TWIN}, the very runs and no season, who stays open: the source of the answer is 2027 and
+	 * the subject is 2028, never one season for both. Read on the screen from the fifteenth, where the season on sale
+	 * is 2028.
 	 */
-	@Test
-	void aSeasonCancelledOverTheThresholdOpensTheNextOneAgainAndHeIsTold() throws Exception {
-		/* One at a time, read back between them, for the reason the case above gives. */
-		assertThat(cancelled(HELD_ON_A_PAYMENT, "payment").getStatus()).isEqualTo(200);
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', value = {
+			"paymentReversed | -     | false",
+			"recordingError  | -     | true",
+			"withdrawal      | -     | false",
+			"other           | true  | false",
+			"other           | false | false"})
+	void aSeasonCancelledOverTheThresholdOpensTheNextOneOnlyForAnErrorAndNobodyIsTold(String reason, String undoes,
+			boolean opens) throws Exception {
+		assertThat(cancelled(HELD_ON_A_PAYMENT, "payment", reason, "-".equals(undoes) ? null : undoes).getStatus())
+				.isEqualTo(200);
+		assertThat(seasonsOf(HELD_ON_A_PAYMENT)).isEmpty();
 
-		assertThat(linesTo(HELD_ON_A_PAYMENT)).containsExactly(REOPENED + "|" + REOPENED_2027);
-		assertThat(linesTo(HELD_FREE)).isEmpty();
+		clock.moveTo(THE_FIFTEENTH);
 
-		assertThat(cancelled(HELD_FREE, "feeExempt").getStatus()).isEqualTo(200);
-		assertThat(cancelled(HELD_JUST_UNDER, "payment").getStatus()).isEqualTo(200);
-
-		assertThat(linesTo(HELD_ON_A_PAYMENT)).containsExactly(REOPENED + "|" + REOPENED_2027);
-		assertThat(linesTo(HELD_FREE)).containsExactly(REOPENED + "|" + REOPENED_2027);
-		assertThat(linesTo(HELD_JUST_UNDER)).isEmpty();
-		assertThat(linesTo(THE_TWIN)).isEmpty();
+		assertThat(category(HELD_ON_A_PAYMENT).get("season").asInt()).isEqualTo(2028);
+		assertThat(category(HELD_ON_A_PAYMENT).get("firstSeasonAllowed").asBoolean())
+				.as("the category of 2028 after 2027 was left for %s", reason).isEqualTo(opens);
+		assertThat(category(HELD_FREE).get("firstSeasonAllowed").asBoolean()).isFalse();
+		assertThat(category(THE_TWIN).get("firstSeasonAllowed").asBoolean()).isTrue();
+		assertThat(db.sql("select count(*) from message where subject like 'Početnička kategorija%'")
+				.query(Long.class).single()).as("a line about the category was written").isZero();
 		assertThat(linesToEverybody()).isZero();
-		assertThat(sendersOfTheLines()).containsOnly(THE_LEAGUE);
+	}
+
+	/**
+	 * THE LAST CANCELLATION OF A SEASON IS THE ONE THAT SAYS WHETHER IT WAS HIS. A season left by „Odustajanje”, taken
+	 * up again and then cancelled as „Greška u evidenciji” was written in error, so 2028 opens; a season cancelled as
+	 * „Greška u evidenciji”, paid again and then left by „Odustajanje” was his, so 2028 stays shut. The same two
+	 * reasons in the two orders, so a reading of the first cancellation instead of the last answers both wrong.
+	 */
+	@ParameterizedTest
+	@CsvSource({"withdrawal, recordingError, true", "recordingError, withdrawal, false"})
+	void theLastCancellationOfASeasonSaysWhetherItWasHis(String first, String last, boolean opens) throws Exception {
+		assertThat(cancelled(HELD_ON_A_PAYMENT, "payment", first, null).getStatus()).isEqualTo(200);
+		assertThat(("withdrawal".equals(first)
+				? sent(post("/api/members/" + HELD_ON_A_PAYMENT + "/membership"),
+						"{\"basis\": \"payment\", \"season\": " + onSale() + "}", THE_SUPERADMIN)
+				: written(Road.A_PAYMENT_ON_HIS_ROW, HELD_ON_A_PAYMENT)).getStatus()).isEqualTo(201);
+		assertThat(seasonsOf(HELD_ON_A_PAYMENT)).containsExactly(2027);
+		assertThat(cancelled(HELD_ON_A_PAYMENT, "payment", last, null).getStatus()).isEqualTo(200);
+
+		clock.moveTo(THE_FIFTEENTH);
+
+		assertThat(category(HELD_ON_A_PAYMENT).get("firstSeasonAllowed").asBoolean())
+				.as("2028 after 2027 was cancelled for %s and then for %s", first, last).isEqualTo(opens);
 	}
 
 	/**
@@ -532,9 +569,13 @@ class ABeginnersCategoryAMembershipMovesTest {
 		return answer;
 	}
 
-	private MockHttpServletResponse cancelled(String number, String basis) throws Exception {
+	/** A deactivation of the season on sale, with its reason and, for „Drugi razlog”, whether the payment goes. */
+	private MockHttpServletResponse cancelled(String number, String basis, String reason, String undoes)
+			throws Exception {
 		return sent(delete("/api/members/" + number + "/membership"),
-				"{\"basis\": \"" + basis + "\", \"season\": " + onSale() + ", \"reason\": \"recordingError\"}", THE_SUPERADMIN);
+				"{\"basis\": \"" + basis + "\", \"season\": " + onSale() + ", \"reason\": \"" + reason + "\""
+						+ ("other".equals(reason) ? ", \"note\": \"zato\"" : "")
+						+ (undoes == null ? "" : ", \"undoesThePayment\": " + undoes) + "}", THE_SUPERADMIN);
 	}
 
 	/** The box of the row's season on sale, the one the screen sends at this case's clock. */

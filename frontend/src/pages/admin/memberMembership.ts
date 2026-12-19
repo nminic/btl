@@ -62,24 +62,33 @@ export function cancelling(
   season: number,
   reason: DeactivationReason,
   note: string,
-): { basis: MembershipBasis; season: number; reason: DeactivationReason; note?: string } {
+  undoesThePayment?: boolean,
+): { basis: MembershipBasis; season: number; reason: DeactivationReason; note?: string; undoesThePayment?: boolean } {
   const said = note.trim()
+  const chosen = asksAboutThePayment(basis, reason) && undoesThePayment !== undefined ? { undoesThePayment } : {}
 
-  return said === '' ? { basis, season, reason } : { basis, season, reason, note: said }
+  return said === '' ? { basis, season, reason, ...chosen } : { basis, season, reason, note: said, ...chosen }
+}
+
+/**
+ * WHETHER THE WINDOW ASKS IF THE PAYMENT IS UNDONE: „Uz „Drugi razlog” administrator pri deaktiviranju bira i da li
+ * se uplata poništava” (owner, 19.12.2026), and only a season on a payment has one to undo. The route's own condition
+ * (`MemberMembershipApi.cancelling`), which refuses that reason of a payment without the choice.
+ */
+export function asksAboutThePayment(basis: MembershipBasis, reason: DeactivationReason): boolean {
+  return reason === 'other' && basis === 'payment'
 }
 
 /**
  * THE REASONS A SEASON'S BASIS TAKES, the route's own rule (`MemberMembershipApi.offered`): the four of the owner
- * (19.12.2026), „Stornirana uplata” only of a payment, and withdrawal and another reason not of a balance, whose way
- * back would spend the balance a second time.
+ * (19.12.2026); a balance has two, „Član aktiviran iz balansa ima samo dva razloga deaktiviranja, „Stornirana uplata” i
+ * „Greška u evidenciji”, i oba vraćaju balans”; and an exemption holds no money, so „Stornirana uplata” is not its.
  */
 export function reasonsFor(basis: MembershipBasis): DeactivationReason[] {
   return DEACTIVATION_REASONS.filter((reason) =>
-    reason === 'paymentReversed'
-      ? basis === 'payment'
-      : reason === 'withdrawal' || reason === 'other'
-        ? basis !== 'balance'
-        : true,
+    basis === 'balance'
+      ? reason === 'paymentReversed' || reason === 'recordingError'
+      : reason !== 'paymentReversed' || basis === 'payment',
   )
 }
 

@@ -6,6 +6,7 @@ import com.btl.portal.domain.payment.RecordingAPayment.Outcome;
 import com.btl.portal.domain.pricing.Currency;
 import com.btl.portal.domain.pricing.MembershipPrice;
 import com.btl.portal.domain.season.SeasonClock;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.ZonedDateTime;
@@ -471,9 +473,12 @@ class PaymentApi {
 
 	private final CurrencyOfMember currencyOf;
 
+	private final WhatHeMayDo mayHe;
+
 	PaymentApi(BookingAPayment booking, TransactionTemplate inOneTransaction, JdbcClient db, Clock clock,
-			ABeginnersCategoryAMembershipMoves category, CurrencyOfMember currencyOf) {
+			ABeginnersCategoryAMembershipMoves category, CurrencyOfMember currencyOf, WhatHeMayDo mayHe) {
 		this.booking = booking;
+		this.mayHe = mayHe;
 		this.inOneTransaction = inOneTransaction;
 		this.db = db;
 		this.clock = clock;
@@ -568,7 +573,22 @@ class PaymentApi {
 	@PostMapping("/api/payments")
 	@RightIsNeeded({CompetitorApi.OVER_THE_MEMBERS, RosterApi.PAYMENTS})
 	ResponseEntity<?> confirm(@RequestBody Confirm typed,
-			@AuthenticationPrincipal WhoIsAsking.Member asking) {
+			@AuthenticationPrincipal WhoIsAsking.Member asking, HttpServletResponse response) throws IOException {
+
+		/* A LINE OF A BANK STATEMENT IS THE PAYMENTS' ALONE, AND IT IS ASKED FIRST. The door opens this route to
+		   either right since 19.12.2026 („Članstvo i uplate menja svako ko ima pravo nad Članovima ili pravo nad
+		   Uplatama, kao danas”), and „kao danas” is the measure: the right over the members has never booked a
+		   line, nor read one (`StatementApi`, `queue:payments`), and the payments screen keeps its own route until
+		   the old screens go (owner, 19.12.2026, „stari ekran Uplate do tada koristi svoju rutu”). So a request
+		   that names a line from anybody without `queue:payments` is the address that is not there, down the road
+		   `RightsAtTheDoor` takes, and before anything about the line, the amount or the member is read: an
+		   answer that said whether the line exists, waits, or holds that amount would tell a moderator the lines
+		   he may not see. Without a line the route is open to both rights, as the door says. */
+		if (typed.statementLine() != null && !mayHe.may(asking, RosterApi.PAYMENTS)) {
+			response.sendError(HttpStatus.NOT_FOUND.value());
+
+			return null;
+		}
 
 		if (typed.competitorId() == null || typed.useTheBalance() == null
 				|| isNothing(typed.method())) {

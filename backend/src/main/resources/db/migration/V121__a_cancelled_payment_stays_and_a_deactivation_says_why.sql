@@ -33,7 +33,11 @@
  * whatever it stood on. The payment points at the trail row that cancelled it (part two), so „razlog, ko i
  * kad” of a cancelled payment has ONE home, and it is this table.
  *
- * „Stornirana uplata” names a payment, so a trail row giving it stood on one.
+ * „Stornirana uplata” names money paid, so a trail row giving it stood on a payment or on a balance, and a
+ * season on a balance is left for exactly two reasons: „Član aktiviran iz balansa ima samo dva razloga
+ * deaktiviranja, „Stornirana uplata” i „Greška u evidenciji”, i oba vraćaju balans” (owner, 19.12.2026, chosen
+ * between the outcomes put to him, with the recommendation). The four rows of production that stood on
+ * something before this file carry no reason, and both rules let a row without one through.
  *
  * A REACTIVATION starts from nothing: no season stood before it. So `basis_before` may be empty, and only
  * for a reactivation.
@@ -74,8 +78,13 @@ alter table membership_change
         check (note is null or btrim(note) <> '');
 
 alter table membership_change
-    add constraint membership_change_a_reversed_payment_was_a_payment
-        check (reason is distinct from 'paymentReversed' or basis_before = 'payment');
+    add constraint membership_change_a_reversed_payment_held_money
+        check (reason is distinct from 'paymentReversed' or basis_before in ('payment', 'balance'));
+
+alter table membership_change
+    add constraint membership_change_a_balance_is_left_two_ways
+        check (basis_before is distinct from 'balance' or reason is null
+            or reason in ('paymentReversed', 'recordingError'));
 
 alter table membership_change
     drop constraint membership_change_action_known;

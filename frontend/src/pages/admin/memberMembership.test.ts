@@ -3,6 +3,7 @@ import { MEMBERSHIP_BASES } from '../../data/types'
 import {
   actsOn,
   askingToCancel,
+  asksAboutThePayment,
   cancelling,
   granting,
   membershipOnTheRow,
@@ -32,11 +33,12 @@ describe('the options on a member’s row', () => {
     expect(offeredFor(undefined)).toEqual({ toTheExemption: false, paymentOverTheExemption: false })
   })
 
-  /* The four reasons, each where the basis takes it (owner, 19.12.2026; the route's `offered`). */
-  it('offers „Stornirana uplata” only of a payment, and withdrawal and another reason not of a balance', () => {
+  /* The four reasons, each where the basis takes it (owner, 19.12.2026; the route's `offered`): a balance has
+     „Stornirana uplata” and „Greška u evidenciji”, „i oba vraćaju balans”. */
+  it('offers „Stornirana uplata” of a payment and of a balance, and a balance two reasons and no other', () => {
     expect(reasonsFor('payment')).toEqual(['paymentReversed', 'recordingError', 'withdrawal', 'other'])
     expect(reasonsFor('feeExempt')).toEqual(['recordingError', 'withdrawal', 'other'])
-    expect(reasonsFor('balance')).toEqual(['recordingError'])
+    expect(reasonsFor('balance')).toEqual(['paymentReversed', 'recordingError'])
     expect(reactivating(2027)).toEqual({ basis: 'payment', season: 2027 })
   })
 
@@ -49,12 +51,35 @@ describe('the options on a member’s row', () => {
     expect(granting(2027)).toEqual({ basis: 'feeExempt', season: 2027 })
     /* The season is the box's, never a constant: a second season says a second number. */
     expect(granting(2028).season).toBe(2028)
-    expect(cancelling('payment', 2028, 'other', ' preselio se ')).toEqual({
+    /* „Drugi razlog” of a payment says whether the payment goes, both ways (owner, 19.12.2026), and nothing else
+       says it: not another reason, and not „Drugi razlog” of an exemption, which has no payment to undo. */
+    for (const undoes of [true, false]) {
+      expect(cancelling('payment', 2028, 'other', ' preselio se ', undoes)).toEqual({
+        basis: 'payment',
+        season: 2028,
+        reason: 'other',
+        note: 'preselio se',
+        undoesThePayment: undoes,
+      })
+    }
+    expect(cancelling('payment', 2028, 'withdrawal', '', true)).toEqual({
       basis: 'payment',
       season: 2028,
-      reason: 'other',
-      note: 'preselio se',
+      reason: 'withdrawal',
     })
+    expect(cancelling('feeExempt', 2028, 'other', 'zato', true)).toEqual({
+      basis: 'feeExempt',
+      season: 2028,
+      reason: 'other',
+      note: 'zato',
+    })
+    expect(
+      MEMBERSHIP_BASES.flatMap((basis) =>
+        (['paymentReversed', 'recordingError', 'withdrawal', 'other'] as const)
+          .filter((reason) => asksAboutThePayment(basis, reason))
+          .map((reason) => `${basis} ${reason}`),
+      ),
+    ).toEqual(['payment other'])
     expect(overTheExemption({ received: 3200, method: 'ips' })).toEqual({
       from: 'feeExempt',
       to: 'payment',

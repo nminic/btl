@@ -1,6 +1,8 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { Prompt } from '../../components/Prompt'
 import { FIRST_SEASON } from '../../data/season'
+import { limitOf } from '../../forms/records'
+import type { FormDef } from '../../forms/types'
 import type { DeactivationReason, MembershipBasis, MembershipDue, RosterChange, RosterPaid, RosterRow, RosterTask } from '../../data/types'
 import { formatNumericDate, money } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
@@ -17,6 +19,7 @@ import {
 } from './activation'
 import {
   actsOn,
+  asksAboutThePayment,
   basisWordOf,
   cancelling,
   granting,
@@ -236,15 +239,34 @@ function YesOrNo({
 }
 
 /**
+ * How long a note of a deactivation may be, `MemberMembershipApi.A_NOTE_AT_MOST` on the server. Its own definition,
+ * the shape of `WriteToMember.tsx`: one box in a window is not a form, and a number typed into the markup is a number
+ * nothing holds (`forms/definitions.test.ts`).
+ */
+const A_NOTE: FormDef = {
+  id: 'deaktiviranje-clanstva',
+  titleKey: 'rosterScreen.deactivateTitle',
+  submitKey: 'rosterScreen.deactivate',
+  fields: [{ name: 'note', type: 'textarea', labelKey: 'rosterScreen.note', required: false, maxLength: 500 }],
+}
+
+/**
  * „DEAKTIVIRANJE ČLANSTVA”, WITH ITS FOUR REASONS (owner, 19.12.2026): „Stornirana uplata i Greška u evidenciji
  * poništavaju uplatu (zapis ostaje, označen); Odustajanje: članstvo prestaje, uplata ostaje zabeležena, bez
  * povraćaja; Drugi razlog: obavezno obrazloženje. Uz svaki napomena po želji.” Each reason with the words the draft
  * v3 gives it, and only the reasons the basis takes (`reasonsFor`). The money is the server's: this window sends the
  * reason and the note, nothing else.
  *
+ * <p>„Drugi razlog” of a payment asks one more thing, whether the payment is undone: „Uz „Drugi razlog”
+ * administrator pri deaktiviranju bira i da li se uplata poništava” (owner, 19.12.2026). Nothing is chosen ahead
+ * there either. A season on a balance offers its two reasons (`reasonsFor`), each saying the balance comes back,
+ * in the owner's words of that evening („i oba vraćaju balans”).
+ *
  * <p>One window for both screens: the screen „Takmičari” titles it „Deaktiviranje članstva, {season}”, and the old
  * screen „Članovi” keeps its own question as the title, so the old screen gets the same shared logic of the storno
- * and not a copy of it (owner, 19.12.2026, „Tranzicija: ... stari ekrani je odmah koriste”). No reason is chosen
+ * and not a copy of it (owner, 19.12.2026, „Tranzicija: ... stari ekrani je odmah koriste”). Its question keeps its
+ * answers too, „Da” and „Ne” (the words of 18.10.2026, PDL 23.11.2026 „„Storniraj” ... prvo pita „Sigurno?””),
+ * because a question is answered yes or no and the title of the new screen is not a question. No reason is chosen
  * ahead: a press without one asks for one and sends nothing, so a slip of the finger cannot reverse money.
  */
 export function RosterDeactivate({
@@ -276,21 +298,25 @@ export function RosterDeactivate({
 }) {
   const { t } = useI18n()
   const [reason, setReason] = useState<DeactivationReason | null>(null)
+  const [undoes, setUndoes] = useState<boolean | null>(null)
   const [note, setNote] = useState('')
   const [unchosen, setUnchosen] = useState(false)
+  const [undoUnchosen, setUndoUnchosen] = useState(false)
   const own = useOneAtATime()
   const send = sending?.send ?? own.send
   const working = sending === undefined ? (own.working ? t('results.sending') : undefined) : sending.working
   const refused = sending === undefined ? own.refused : null
   const legend = useId()
+  const undoLegend = useId()
   const noteId = useId()
+  const asking = reason !== null && asksAboutThePayment(basis, reason)
 
   return (
     <Prompt
       title={title ?? t('rosterScreen.deactivateTitle', { season })}
       choices={[
         {
-          label: t('rosterScreen.deactivate'),
+          label: title === undefined ? t('rosterScreen.deactivate') : t('admin.yes'),
           onChoose: () => {
             if (reason === null) {
               setUnchosen(true)
@@ -298,15 +324,26 @@ export function RosterDeactivate({
               return
             }
 
+            if (asking && undoes === null) {
+              setUndoUnchosen(true)
+
+              return
+            }
+
             send(
-              () => askTheServer(membershipOnTheRow(memberNumber), cancelling(basis, season, reason, note), 'DELETE'),
+              () =>
+                askTheServer(
+                  membershipOnTheRow(memberNumber),
+                  cancelling(basis, season, reason, note, undoes ?? undefined),
+                  'DELETE',
+                ),
               WHEN_CANCELLING,
               onDone,
             )
           },
         },
       ]}
-      decline={t('admin.form.keep')}
+      decline={title === undefined ? t('admin.form.keep') : t('admin.no')}
       onDecline={onClose}
       working={working}
     >
@@ -326,18 +363,41 @@ export function RosterDeactivate({
               }}
             />
             <span>{t(`rosterScreen.reason.${one}`)}</span>
-            <span className="roster__reason-says">{t(`rosterScreen.reasonSays.${one}`)}</span>
+            <span className="roster__reason-says">
+              {t(basis === 'balance' ? `rosterScreen.reasonSaysBalance.${one}` : `rosterScreen.reasonSays.${one}`)}
+            </span>
           </label>
         ))}
       </fieldset>
       {unchosen && <p className="activate__wrong">{t('rosterScreen.chooseReason')}</p>}
+      {asking && (
+        <fieldset className="roster__reasons" aria-labelledby={undoLegend}>
+          <legend id={undoLegend}>{t('rosterScreen.undoLegend')}</legend>
+          {([true, false] as const).map((one) => (
+            <label key={String(one)} className="roster__reason">
+              <input
+                type="radio"
+                name={undoLegend}
+                value={String(one)}
+                checked={undoes === one}
+                onChange={() => {
+                  setUndoes(one)
+                  setUndoUnchosen(false)
+                }}
+              />
+              <span>{t(one ? 'rosterScreen.undo.yes' : 'rosterScreen.undo.no')}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {asking && undoUnchosen && <p className="activate__wrong">{t('rosterScreen.chooseUndo')}</p>}
       <div className="rankings__field">
         <label htmlFor={noteId}>{t(reason === 'other' ? 'rosterScreen.explanation' : 'rosterScreen.note')}</label>
         <textarea
           id={noteId}
           className="roster__note"
           rows={2}
-          maxLength={500}
+          maxLength={limitOf(A_NOTE, 'note')}
           value={note}
           required={reason === 'other'}
           onChange={(event) => setNote(event.target.value)}

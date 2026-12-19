@@ -102,7 +102,8 @@ class MemberMembershipApiTest {
 			+ " referral_code, referred_by, bio, profile_hidden, birthday_shown,"
 			+ " father_name, address, shirt_size, health_statement_at";
 
-	private static final String CANCELLED = "Stornirano je tvoje članstvo";
+	/** The subject of the line a payment writes, which a cancellation must not stand beside on its own. */
+	private static final String RECORDED = "Evidentirana je tvoja uplata članarine";
 
 	private static final String CHANGED = "Promenjen je osnov tvog članstva";
 
@@ -252,9 +253,16 @@ class MemberMembershipApiTest {
 
 	private MockHttpServletResponse deactivated(String number, int season, String basis, String reason, String note,
 			String email) throws Exception {
+		return deactivated(number, season, basis, reason, note, null, email);
+	}
+
+	/** With „Drugi razlog”'s choice whether the payment goes, which nothing else sends. */
+	private MockHttpServletResponse deactivated(String number, int season, String basis, String reason, String note,
+			Boolean undoes, String email) throws Exception {
 		return sent(delete("/api/members/" + number + "/membership"),
 				"{\"basis\": \"" + basis + "\", \"season\": " + season + ", \"reason\": \"" + reason + "\""
-						+ (note == null ? "" : ", \"note\": \"" + note + "\"") + "}", email);
+						+ (note == null ? "" : ", \"note\": \"" + note + "\"")
+						+ (undoes == null ? "" : ", \"undoesThePayment\": " + undoes) + "}", email);
 	}
 
 	private int onSale() {
@@ -450,10 +458,8 @@ class MemberMembershipApiTest {
 
 		assertThat(trail()).containsExactly(member + " 2028 cancelled payment - " + accountOf(OVER_THE_MEMBERS)
 				+ " Mira Clanovic");
-		assertThat(messages()).containsExactly(member + " " + CANCELLED);
-		assertThat(db.sql("select body from message").query(String.class).single())
-				.isEqualTo("Za sezonu 2028 stornirano je tvoje članstvo.\n\nZa sezonu 2028 više nisi član lige.\n"
-						+ "\nBalkanska trkačka liga");
+		/* „Bez poruke za storno bilo kome” (owner, 19.12.2026). */
+		assertThat(messages()).isEmpty();
 
 		verifyNoInteractions(postman);
 	}
@@ -470,7 +476,7 @@ class MemberMembershipApiTest {
 
 		assertThat(seasonsOf(alone)).isEmpty();
 		assertThat(bookOf(alone)).containsExactly("overpayment 3.00 2027", "reversal -3.00 2027");
-		assertThat(messages()).containsExactly(alone + " " + CANCELLED);
+		assertThat(messages()).isEmpty();
 	}
 
 	/** AN EXEMPTION CANCELLED, held alone: nothing is written in the book, and he is inactive. */
@@ -638,9 +644,7 @@ class MemberMembershipApiTest {
 		assertThat(seasonsOf(member)).containsExactly("2028 payment 2028", "2029 payment 2029");
 		assertThat(trail()).containsExactly(member + " 2027 cancelled payment - " + accountOf(OVER_THE_MEMBERS)
 				+ " Mira Clanovic");
-		assertThat(messages()).containsExactly(member + " " + CANCELLED);
-		assertThat(db.sql("select body from message where to_id = ?").param(member).query(String.class).single())
-				.contains("2027").doesNotContain("2028").doesNotContain("2029");
+		assertThat(messages()).isEmpty();
 	}
 
 	@Test
@@ -947,7 +951,7 @@ class MemberMembershipApiTest {
 		assertThat(messages()).isEmpty();
 	}
 
-	/** On his own row, and the trail names him; the message goes to the member, who is him. */
+	/** On his own row, and the trail names him; nothing is said to him (owner, 19.12.2026). */
 	@Test
 	void aModeratorCancelsOnHisOwnRowAndTheTrailNamesHim() throws Exception {
 		assertThat(cancelled("000003", "payment", A_MODERATOR_WHO_IS_A_MEMBER).getStatus()).isEqualTo(200);
@@ -955,7 +959,7 @@ class MemberMembershipApiTest {
 		assertThat(seasonsOf(theModeratorHimself)).containsExactly("2027 payment 2027");
 		assertThat(trail()).containsExactly(theModeratorHimself + " 2028 cancelled payment - "
 				+ accountOf(A_MODERATOR_WHO_IS_A_MEMBER) + " Pera Sopstveni");
-		assertThat(messages()).containsExactly(theModeratorHimself + " " + CANCELLED);
+		assertThat(messages()).isEmpty();
 	}
 
 	@Test
@@ -1375,23 +1379,31 @@ class MemberMembershipApiTest {
 	/**
 	 * THE FOUR REASONS, EACH WITH ITS OWN MONEY (owner, 19.12.2026): „Stornirana uplata i Greška u evidenciji
 	 * poništavaju uplatu (zapis ostaje, označen); Odustajanje: članstvo prestaje, uplata ostaje zabeležena, bez
-	 * povraćaja”. One member, one season and one amount for all four, so nothing but the reason tells them apart;
-	 * his season of 2027 is held on a payment as well, and stays whatever the reason.
+	 * povraćaja”, and „Uz „Drugi razlog” administrator pri deaktiviranju bira i da li se uplata poništava”, whose
+	 * „da” is „Stornirana uplata”'s money. One member, one season and one amount for every row, so nothing but the
+	 * reason and the choice tells them apart; his season of 2027 is held on a payment as well, and stays whatever
+	 * the reason.
+	 *
+	 * <p><b>And nothing is said to him</b> („Bez poruke za storno bilo kome”, 19.12.2026), while a payment of
+	 * another member, booked in the same case after the cancellation, still tells that member („Upis uplate ... i
+	 * dalje šalju poruku”): a route that sent nothing at all, or a reading of the inbox that saw nothing, would not
+	 * pass on the empty half alone.
 	 */
 	@ParameterizedTest
 	@CsvSource(delimiter = '|', value = {
-			"paymentReversed | -                  | cancelled | true",
-			"recordingError  | uplata dvaput      | cancelled | true",
-			"withdrawal      | -                  | recorded  | false",
-			"other           | preselio se        | recorded  | false"})
-	void eachReasonMovesTheMoneyItsOwnWayAndTheSeasonGoesWhateverItIs(String reason, String note, String state,
-			boolean undoes) throws Exception {
+			"paymentReversed | -                  | -     | cancelled | true",
+			"recordingError  | uplata dvaput      | -     | cancelled | true",
+			"withdrawal      | -                  | -     | recorded  | false",
+			"other           | preselio se        | false | recorded  | false",
+			"other           | vraceno uplatiocu  | true  | cancelled | true"})
+	void eachReasonMovesTheMoneyItsOwnWayAndTheSeasonGoesWhateverItIs(String reason, String note, String choice,
+			String state, boolean undoes) throws Exception {
 		long payment = HeldOn.season(db, member, 2028, "payment", HeldOn.AUTUMN_OF_THE_FIRST_SALE);
 		line(member, "-10.00", "membership", null, 2028);
 		long statementLine = aStatementLineBookedTo(payment);
 
 		MockHttpServletResponse answer = deactivated("000005", 2028, "payment", reason,
-				"-".equals(note) ? null : note, OVER_THE_MEMBERS);
+				"-".equals(note) ? null : note, "-".equals(choice) ? null : Boolean.valueOf(choice), OVER_THE_MEMBERS);
 
 		assertThat(answer.getStatus()).isEqualTo(200);
 		assertThat(seasonsOf(member)).containsExactly("2027 payment 2027");
@@ -1405,12 +1417,54 @@ class MemberMembershipApiTest {
 				.query(Long.class).single())
 				.as("the line of the statement").isEqualTo(undoes ? 0L : payment);
 		assertThat(reasonsOf(member)).containsExactly("2028 cancelled payment " + reason + " " + note);
-		assertThat(messages()).containsExactly(member + " " + CANCELLED);
+
+		assertThat(sent(post("/api/members/000001/payment"), "{\"received\": 33, \"method\": \"ips\"}",
+				OVER_THE_MEMBERS).getStatus()).isEqualTo(201);
+		assertThat(messages()).as("the cancellation told him, or the payment told nobody")
+				.containsExactly(somebodyElse + " " + RECORDED);
 	}
 
-	/** „Stornirana uplata” names a payment; a balance is not left by withdrawal (the class note of the route). */
+	/**
+	 * „DRUGI RAZLOG” OF A PAYMENT THAT DOES NOT SAY WHETHER THE PAYMENT GOES IS NOT COMPLETE, and nothing moves: the
+	 * administrator chooses (owner, 19.12.2026), so the route guesses neither way.
+	 */
+	@Test
+	void anotherReasonThatDoesNotSayWhetherThePaymentGoesIsRefusedAndNothingMoves() throws Exception {
+		HeldOn.season(db, member, 2028, "payment");
+
+		MockHttpServletResponse answer = deactivated("000005", 2028, "payment", "other", "zato", OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).isEqualTo(400);
+		assertThat(body(answer).path("reason").asString()).isEqualTo("theFormIsNotComplete");
+		assertThat(seasonsOf(member)).hasSize(2);
+		assertThat(paymentsOf(member)).containsExactly("2027 recorded -", "2028 recorded -");
+		assertThat(trail()).isEmpty();
+	}
+
+	/**
+	 * A SEASON ON A BALANCE IS LEFT FOR TWO REASONS AND BOTH GIVE THE BALANCE BACK (owner, 19.12.2026, chosen between
+	 * the outcomes put to him: „Član aktiviran iz balansa ima samo dva razloga deaktiviranja, „Stornirana uplata” i
+	 * „Greška u evidenciji”, i oba vraćaju balans”). The season of 2027 is his on a payment and keeps its money.
+	 */
 	@ParameterizedTest
-	@CsvSource({"feeExempt, paymentReversed", "balance, paymentReversed", "balance, withdrawal", "balance, other"})
+	@CsvSource({"paymentReversed", "recordingError"})
+	void aSeasonOnTheBalanceIsLeftForEitherOfItsTwoReasonsAndTheBalanceComesBack(String reason) throws Exception {
+		HeldOn.season(db, member, 2028, "balance");
+		List<String> before = bookOf(member);
+
+		assertThat(deactivated("000005", 2028, "balance", reason, null, OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+
+		assertThat(seasonsOf(member)).containsExactly("2027 payment 2027");
+		assertThat(bookOf(member)).as("what the balance paid for 2028 did not come back")
+				.containsExactly(java.util.stream.Stream.concat(before.stream(), java.util.stream.Stream.of("reversal 30.00 2028"))
+						.toArray(String[]::new));
+		assertThat(reasonsOf(member)).containsExactly("2028 cancelled balance " + reason + " -");
+		assertThat(messages()).isEmpty();
+	}
+
+	/** An exemption held no money; a balance is not left by withdrawal or another reason (owner, 19.12.2026). */
+	@ParameterizedTest
+	@CsvSource({"feeExempt, paymentReversed", "balance, withdrawal", "balance, other"})
 	void aReasonTheBasisDoesNotTakeIsRefusedAndNothingMoves(String held, String reason) throws Exception {
 		HeldOn.season(db, member, 2028, held);
 
@@ -1426,7 +1480,7 @@ class MemberMembershipApiTest {
 	void aNoteLongerThanFiveHundredIsRefused() throws Exception {
 		HeldOn.season(db, member, 2028, "payment");
 
-		MockHttpServletResponse answer = deactivated("000005", 2028, "payment", "other", "x".repeat(501),
+		MockHttpServletResponse answer = deactivated("000005", 2028, "payment", "other", "x".repeat(501), false,
 				OVER_THE_MEMBERS);
 
 		assertThat(answer.getStatus()).isEqualTo(400);
@@ -1470,8 +1524,7 @@ class MemberMembershipApiTest {
 		assertThat(count("select count(*) from payment where competitor_id = ?", member)).isEqualTo(2);
 		assertThat(reasonsOf(member)).containsExactly("2028 cancelled payment withdrawal -",
 				"2028 reactivated - - -");
-		assertThat(messages()).as("the reactivation told him something nobody approved")
-				.containsExactly(member + " " + CANCELLED);
+		assertThat(messages()).as("„ponovno aktiviranje takođe ne šalje poruku” (owner, 19.12.2026)").isEmpty();
 
 		/* The second press is the harmless repeat. */
 		assertThat(grantedFor("000005", 2028, "payment", OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
@@ -1486,7 +1539,7 @@ class MemberMembershipApiTest {
 		long of2027 = db.sql("select payment_id from membership where competitor_id = ? and season = 2027")
 				.param(member).query(Long.class).single();
 
-		assertThat(deactivated("000005", 2027, "payment", "other", "greska", OVER_THE_MEMBERS).getStatus())
+		assertThat(deactivated("000005", 2027, "payment", "other", "greska", false, OVER_THE_MEMBERS).getStatus())
 				.isEqualTo(200);
 		assertThat(grantedFor("000005", 2027, "payment", OVER_THE_MEMBERS).getStatus()).isEqualTo(201);
 
@@ -1591,6 +1644,74 @@ class MemberMembershipApiTest {
 						+ " || ' ' || received from payment where season = 2028 and state = 'cancelled'")
 				.query(String.class).list())
 				.containsExactly("- - cancelled 33.00");
+	}
+
+	/* ------------------------------------------------------------------------------------
+	   AN ACTIVATION CONFIRMS THE ADDRESS (owner, 19.12.2026)
+	   ------------------------------------------------------------------------------------ */
+
+	/** Each account of the fixture with whether its address is confirmed, in the order they were written. */
+	private List<String> confirmations() {
+		return db.sql("select email || ' ' || (email_confirmed_at is not null) from account order by id")
+				.query(String.class).list();
+	}
+
+	private String confirmedAt(String email) {
+		return db.sql("select coalesce(to_char(email_confirmed_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI'), '-')"
+						+ " from account where email = ?")
+				.param(email).query(String.class).single();
+	}
+
+	/**
+	 * „KAD NEKOM ODOBRIM CLANARINU, SVAKAKO GA RACUNAJ KAO DA JE ADRESA E-POSTE POTVRDJENA TOM AKCIJOM” (owner,
+	 * 19.12.2026), on each road an administrator activates a season by: a payment on his row ({@code BookingAPayment},
+	 * the booking the payments screen and a line of a statement go through too), the exemption ({@code
+	 * GrantingASeason}, which the balance goes through too) and the reactivation. His address goes from unconfirmed
+	 * to confirmed; the moderator who is a member and holds seasons of his own, and the moderator who is nobody's
+	 * member, stay as they were, so a statement that confirmed everybody, or the asker, fails. And the cancellation
+	 * after it leaves it confirmed („potvrda se ne poništava stornom”).
+	 */
+	@ParameterizedTest
+	@CsvSource({"payment", "exemption", "reactivation"})
+	void anActivationConfirmsHisAddressAndNobodyElsesAndACancellationLeavesItSo(String road) throws Exception {
+		if ("reactivation".equals(road)) {
+			HeldOn.season(db, member, 2028, "payment");
+			assertThat(deactivated("000005", 2028, "payment", "withdrawal", null, OVER_THE_MEMBERS).getStatus())
+					.isEqualTo(200);
+		}
+
+		List<String> before = confirmations();
+
+		assertThat(before).as("the fixture already confirmed somebody").noneMatch(one -> one.endsWith(" true"));
+
+		MockHttpServletResponse answer = switch (road) {
+			case "payment" -> sent(post("/api/members/000005/payment"), "{\"received\": 33, \"method\": \"ips\"}",
+					OVER_THE_PAYMENTS_ONLY);
+			case "exemption" -> grantedFor("000005", 2028, "feeExempt", OVER_THE_MEMBERS);
+			default -> grantedFor("000005", 2028, "payment", OVER_THE_MEMBERS);
+		};
+
+		assertThat(answer.getStatus()).as(answer.getContentAsString()).isEqualTo(201);
+		assertThat(confirmations()).as("whose address the %s confirmed", road)
+				.containsExactlyElementsOf(before.stream()
+						.map(one -> one.startsWith(THE_MEMBERS_OWN + " ") ? THE_MEMBERS_OWN + " true" : one)
+						.toList());
+
+		assertThat(deactivated("000005", 2028, seasonsOf(member).getLast().split(" ")[1], "recordingError", null,
+				OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		assertThat(confirmations()).as("the cancellation took the confirmation back")
+				.contains(THE_MEMBERS_OWN + " true");
+	}
+
+	/** AN ADDRESS CONFIRMED BEFORE KEEPS ITS MOMENT: only an empty column is written. */
+	@Test
+	void anAddressConfirmedBeforeTheActivationKeepsItsMoment() throws Exception {
+		db.sql("update account set email_confirmed_at = timestamptz '2026-09-02 08:00:00+00' where email = ?")
+				.param(THE_MEMBERS_OWN).update();
+
+		assertThat(grantedFor("000005", 2028, "feeExempt", OVER_THE_MEMBERS).getStatus()).isEqualTo(201);
+
+		assertThat(confirmedAt(THE_MEMBERS_OWN)).isEqualTo("2026-09-02 08:00");
 	}
 
 	/** A CANCELLED PAYMENT IS KEPT AS IT WAS (V121): the database refuses to change it. */

@@ -131,8 +131,8 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 								+ ", 'Moderator Probni', " + AN_INSTANT)),
 
 				/* WHY (V121, owner 19.12.2026): one of the four reasons, on a cancellation and only there, with
-				   the note the reason other may not go without, never blank, and „Stornirana uplata” only of a
-				   payment. */
+				   the note the reason other may not go without, never blank, „Stornirana uplata” only of money paid
+				   (a payment or a balance), and a balance left for two reasons and no other (19.12.2026). */
 				Violation.of("membership_change_reason_known",
 						changeSaying(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'disqualified'", "null")),
 				Violation.of("membership_change_a_cancellation_says_why",
@@ -147,9 +147,15 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 						changeSaying(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'other'", "null")),
 				Violation.of("membership_change_note_not_blank",
 						changeSaying(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'withdrawal'", "'   '")),
-				Violation.of("membership_change_a_reversed_payment_was_a_payment",
+				Violation.of("membership_change_a_reversed_payment_held_money",
 						changeSaying(THE_MEMBER + ", 2028, 'cancelled', 'feeExempt', null, " + THE_MODERATOR
 								+ ", 'Moderator Probni', " + AN_INSTANT, "'paymentReversed'", "null")),
+				Violation.of("membership_change_a_balance_is_left_two_ways",
+						changeSaying(THE_MEMBER + ", 2028, 'cancelled', 'balance', null, " + THE_MODERATOR
+								+ ", 'Moderator Probni', " + AN_INSTANT, "'withdrawal'", "null")),
+				Violation.of("membership_change_a_balance_is_left_two_ways",
+						changeSaying(THE_MEMBER + ", 2028, 'cancelled', 'balance', null, " + THE_MODERATOR
+								+ ", 'Moderator Probni', " + AN_INSTANT, "'other'", "'zato'")),
 				Violation.of("membership_change_basis_before_known",
 						change(THE_MEMBER + ", 2028, 'basisChanged', 'honorary', 'payment', " + THE_MODERATOR
 								+ ", 'Moderator Probni', " + AN_INSTANT)),
@@ -265,6 +271,8 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 				changeSaying(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'other'", "'greska kod banke'"),
 				changeSaying(THE_MEMBER + ", 2028, 'cancelled', 'balance', null, " + THE_MODERATOR
 						+ ", 'Moderator Probni', " + AN_INSTANT, "'recordingError'", "null"),
+				changeSaying(THE_MEMBER + ", 2028, 'cancelled', 'balance', null, " + THE_MODERATOR
+						+ ", 'Moderator Probni', " + AN_INSTANT, "'paymentReversed'", "null"),
 				change(THE_MEMBER + ", 2028, 'reactivated', null, 'payment', " + THE_MODERATOR
 						+ ", 'Moderator Probni', " + AN_INSTANT),
 				/* And an account already gone, its name standing. */

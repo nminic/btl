@@ -159,6 +159,7 @@ class GrantingASeason {
 						forgivesMoney ? enteredByName : null,
 						forgivesMoney ? Timestamp.from(when) : null)
 				.update();
+		AnActivationConfirmsTheAddress.of(db, competitorId);
 
 		/* AND WHOEVER BROUGHT HIM IN IS PAID, HERE TOO, because the owner said so in as many words on
 		   13.08.2026: „OK je da se za preporuku dobije balans cak i ako je preporucen clan dobio

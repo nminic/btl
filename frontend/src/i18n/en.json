@@ -2339,9 +2339,19 @@
       "withdrawal": "the payment stays, no refund",
       "other": "an explanation is required"
     },
+    "reasonSaysBalance": {
+      "paymentReversed": "the balance comes back",
+      "recordingError": "the balance comes back"
+    },
     "note": "Note (optional)",
     "explanation": "Explanation",
     "chooseReason": "Choose a reason.",
+    "undoLegend": "Is the payment undone?",
+    "undo": {
+      "yes": "Yes, it is undone",
+      "no": "No, the payment stays"
+    },
+    "chooseUndo": "Choose whether the payment is undone.",
     "deactivate": "Deactivate",
     "deactivated": "The membership is deactivated.",
     "left": {

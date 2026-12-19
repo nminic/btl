@@ -323,6 +323,7 @@ class BookingAPayment {
 
 		db.sql("insert into membership (competitor_id, season, basis, payment_id) values (?, ?, 'payment', ?)")
 				.params(competitor.id(), season, paymentId).update();
+		AnActivationConfirmsTheAddress.of(db, competitor.id());
 
 		/* AND NOW, AND NOT ONE MOMENT EARLIER, THE BALANCE IS SPENT. Owner, 26.09.2026: „balans se
 		   skida tek kad uplata bude proknjizena. Ako clan ne plati, balans mu ostaje."

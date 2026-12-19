@@ -679,7 +679,7 @@ test.describe('C6: a season granted from the administration, freed of the fee an
       await press(row.getByRole('button', { name: words('admin.cancelMembership'), exact: true }))
 
       /* SINCE THE FOUR REASONS (owner, 19.12.2026) the window asks a reason before it sends: „Greška u evidenciji”, the
-         one that undoes what was booked, as the storno always did. */
+         one that undoes what was booked, as the storno always did. The old screen keeps its question and its „Da”. */
       const asking = desk.page.getByRole('dialog', { name: words('admin.askCancel.feeExempt', { season }), exact: true })
 
       await shown(asking, 'no window asks the reason of the cancellation')
@@ -687,7 +687,7 @@ test.describe('C6: a season granted from the administration, freed of the fee an
 
       const [cancel] = await Promise.all([
         desk.page.waitForResponse((one) => /^\/api\/members\/\d+\/membership$/.test(new URL(one.url()).pathname) && one.request().method() === 'DELETE'),
-        press(asking.getByRole('button', { name: words('rosterScreen.deactivate'), exact: true })),
+        press(asking.getByRole('button', { name: words('admin.yes'), exact: true })),
       ])
 
       expect(cancel.status(), `what the cancellation answered: ${await whatItSaid(cancel)}`).toBeLessThan(300)
@@ -695,7 +695,8 @@ test.describe('C6: a season granted from the administration, freed of the fee an
       expect(theBodyOf(cancel.request(), 'the cancellation'), 'the cancellation named another basis, season or reason').toMatchObject({ basis: 'feeExempt', season, reason: 'recordingError' })
       await shown(desk.page.getByText(words('admin.membershipCancelled'), { exact: true }))
       expect((await hisRecord(member.person)).active, 'the member whose exemption was cancelled is still active').toBe(false)
-      expect(await timesIn(member.person, cancelled), 'the member is not told, once, that his season was cancelled').toBe((toldBefore[1] ?? 0) + 1)
+      /* „Bez poruke za storno bilo kome” (owner, 19.12.2026), while the exemption above told him once. */
+      expect(await timesIn(member.person, cancelled), 'the member was told that his season was cancelled').toBe(toldBefore[1] ?? 0)
 
       /* THE OTHER MEMBER OF THE SAME SEARCH IS UNTOUCHED, and is told nothing. */
       expect((await hisRecord(other.person)).active, 'the other member of the search became active').toBe(false)

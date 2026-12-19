@@ -1026,7 +1026,15 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   V120.
 
 			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
-			new Applied("121", "V121__a_cancelled_payment_stays_and_a_deactivation_says_why.sql", 504615053));
+			new Applied("121", "V121__a_cancelled_payment_stays_and_a_deactivation_says_why.sql", 615978170),
+
+			/* V122. An activated membership confirms the address, for the members activated before the portal did it by
+			   itself (owner, 19.12.2026, PDL „Aktiviranje članstva potvrđuje adresu e-pošte”). No schema touched; measured
+			   over the accounts production holds (AnActivationConfirmsTheAddressCarriedOverTest). 122 and no other: main
+			   stood at V120, and V121 is this branch's.
+
+			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			new Applied("122", "V122__an_activated_membership_confirms_the_address.sql", -949223153));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

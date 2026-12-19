@@ -277,6 +277,31 @@ describe('the screen „Takmičari”', () => {
     server.stop()
   }, SLOW)
 
+  /* „ČLAN SA NEPOTVRĐENOM ADRESOM E-POŠTE I DALJE POKAZUJE BROJ I KATEGORIJU U KOLONI TAKMIČAR („000013 · M 40-54”);
+     „Nova potvrda maila” za njega ide u kolonu Komunikacija, uz „Nepotvrđena · N dana”” (owner, 19.12.2026). A member
+     with a number whose address is not confirmed, beside a member with a number whose address is: both carry their
+     number and category, and only his column of communication says the address waits. */
+  it('draws the number and the category of a member whose address is not confirmed', async () => {
+    const server = serving(
+      sample((rows) =>
+        rows.map((one) =>
+          one.memberNumber === '000019' ? { ...one, emailConfirmed: false, invitation: 'passwordSet' as const } : one,
+        ),
+      ),
+    )
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+
+    const jovana = rowOf('Jovana Radić')
+
+    expect(within(jovana).getByText('000019 · Ž 25-39')).toBeVisible()
+    expect(within(jovana).getByText(/^Nepotvrđena · \d+ dan/)).toBeVisible()
+    expect(within(rowOf('Milica Tasić')).queryByText(/^Nepotvrđena/)).toBeNull()
+
+    server.stop()
+  }, SLOW)
+
   it('draws the eight columns of two lines, each datum where the decisions put it', async () => {
     const server = serving(sample())
     const user = setupUser()
@@ -328,7 +353,9 @@ describe('the screen „Takmičari”', () => {
     expect(within(nikola).getByText('Nepotvrđena · 14 dana')).toBeVisible()
     expect(within(nikola).getByText('Bez telefona')).toBeInTheDocument()
     expect(within(nikola).getByRole('checkbox', { name: 'Viber, Nikola Jovanović' })).toBeDisabled()
-    expect(within(nikola).queryByText(/·.*25-39/)).toBeNull()
+    /* The category of a registration that has not confirmed its address is drawn as every other's (owner,
+       19.12.2026, „Član sa nepotvrđenom adresom e-pošte i dalje pokazuje broj i kategoriju u koloni Takmičar”). */
+    expect(within(nikola).getByText('M 25-39')).toBeVisible()
     expect(within(nikola).getByRole('link', { name: 'Nikola Jovanović' })).toHaveAttribute(
       'href',
       '/sr/administracija/podaci-clana/109',
@@ -438,6 +465,60 @@ describe('the actions of a row, through the routes of today', () => {
 
     expect(sent.map((one) => one.init?.method)).toEqual(['DELETE', 'DELETE'])
     expect(bodyOf(sent[1]?.init)).toEqual({ basis: 'payment', season: 2027, reason: 'withdrawal', note: 'preselio se' })
+
+    server.stop()
+  }, SLOW)
+
+  /* „ČLAN AKTIVIRAN IZ BALANSA IMA SAMO DVA RAZLOGA DEAKTIVIRANJA, „STORNIRANA UPLATA” I „GREŠKA U EVIDENCIJI”, I OBA
+     VRAĆAJU BALANS” and „Uz „Drugi razlog” administrator pri deaktiviranju bira i da li se uplata poništava” (owner,
+     19.12.2026). The balance of Marko Petrović is offered its two reasons, each saying the balance comes back; the payment
+     of Petar Lazić asks, for „Drugi razlog”, whether the payment goes, chosen ahead neither way, and sends the choice. */
+  it('offers a balance its two reasons and asks of „Drugi razlog” of a payment whether the payment goes', async () => {
+    const server = serving(sample(), (path) => (path === '/api/members/000027/membership' ? did() : null))
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(within(rowOf('Marko Petrović')).getByRole('checkbox', { name: 'Članstvo 2027, Marko Petrović' }))
+
+    const onTheBalance = await screen.findByRole('dialog', { name: 'Deaktiviranje članstva, 2027' })
+
+    expect(within(onTheBalance).getAllByRole('radio').map((one) => one.closest('label')?.textContent)).toEqual([
+      'Stornirana uplatabalans se vraća',
+      'Greška u evidencijibalans se vraća',
+    ])
+    await user.click(within(onTheBalance).getByRole('button', { name: 'Odustani' }))
+
+    await user.click(within(rowOf('Petar Lazić')).getByRole('checkbox', { name: 'Članstvo 2027, Petar Lazić' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Deaktiviranje članstva, 2027' })
+
+    expect(within(sheet).queryByRole('group', { name: 'Da li se uplata poništava?' })).toBeNull()
+
+    await user.click(within(sheet).getByRole('radio', { name: /^Drugi razlog/ }))
+    await user.type(within(sheet).getByRole('textbox'), 'vraceno uplatiocu')
+
+    const asked = within(sheet).getByRole('group', { name: 'Da li se uplata poništava?' })
+
+    expect(within(asked).getAllByRole('radio').map((one) => [one.closest('label')?.textContent, one instanceof HTMLInputElement && one.checked])).toEqual([
+      ['Da, poništava se', false],
+      ['Ne, uplata ostaje', false],
+    ])
+
+    await user.click(within(sheet).getByRole('button', { name: 'Deaktiviraj' }))
+    expect(within(sheet).getByText('Izaberi da li se uplata poništava.')).toBeVisible()
+    expect(server.asked.filter((one) => one.path === '/api/members/000027/membership')).toEqual([])
+
+    await user.click(within(asked).getByRole('radio', { name: 'Da, poništava se' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Deaktiviraj' }))
+    await screen.findByText('Članstvo je deaktivirano.')
+
+    const sent = server.asked.filter((one) => one.path === '/api/members/000027/membership')
+
+    expect(sent.map((one) => bodyOf(one.init))).toEqual([
+      { basis: 'payment', season: 2027, reason: 'other', note: 'vraceno uplatiocu', undoesThePayment: true },
+    ])
 
     server.stop()
   }, SLOW)
@@ -1107,7 +1188,7 @@ describe('phase 2: the four reasons, the reactivation, the history and the windo
       within(await screen.findByRole('dialog', { name: 'Deaktiviranje članstva, 2027' }))
         .getAllByRole('radio')
         .map((one) => one.getAttribute('value')),
-    ).toEqual(['recordingError'])
+    ).toEqual(['paymentReversed', 'recordingError'])
 
     server.stop()
   }, SLOW)

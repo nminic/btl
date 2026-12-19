@@ -144,7 +144,7 @@ class MemberMembershipTwiceAtOneInstantTest {
 	}
 
 	@Test
-	void twoCancellationsAtOnceGiveTheBalanceBackOnceAndTellHimOnce() throws Exception {
+	void twoCancellationsAtOnceGiveTheBalanceBackOnceAndTellHimNothing() throws Exception {
 		List<MockHttpServletResponse> both = atOnceBehindTheHeldRow(this::cancelled, this::cancelled);
 
 		assertThat(both.stream().map(MockHttpServletResponse::getStatus).toList())
@@ -161,10 +161,12 @@ class MemberMembershipTwiceAtOneInstantTest {
 				.param(him).query(Long.class).single())
 				.as("one cancellation left two trails")
 				.isOne();
+		/* „Bez poruke za storno bilo kome” (owner, 19.12.2026): no line at all, so the one trail above is what says the
+		   second cancellation was the harmless repeat. */
 		assertThat(db.sql("select count(*) from message where to_id = ?")
 				.param(him).query(Long.class).single())
-				.as("the member was told twice about one cancellation")
-				.isOne();
+				.as("the member was told about a cancellation")
+				.isZero();
 	}
 
 	/** {@code FreeingTwiceAtOneInstantTest}'s shape, which says why each step is where it is. */

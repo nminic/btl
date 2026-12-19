@@ -2339,9 +2339,19 @@
       "withdrawal": "uplata ostaje, bez povraćaja",
       "other": "obavezno obrazloženje"
     },
+    "reasonSaysBalance": {
+      "paymentReversed": "balans se vraća",
+      "recordingError": "balans se vraća"
+    },
     "note": "Napomena (po želji)",
     "explanation": "Obrazloženje",
     "chooseReason": "Izaberi razlog.",
+    "undoLegend": "Da li se uplata poništava?",
+    "undo": {
+      "yes": "Da, poništava se",
+      "no": "Ne, uplata ostaje"
+    },
+    "chooseUndo": "Izaberi da li se uplata poništava.",
     "deactivate": "Deaktiviraj",
     "deactivated": "Članstvo je deaktivirano.",
     "left": {

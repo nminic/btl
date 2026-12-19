@@ -21,22 +21,19 @@ import { useRowRefusal } from './useRowRefusal'
 /**
  * „DA” ON A SHEET OF THIS ROW. Since the four reasons (owner, 19.12.2026) a cancellation asks a reason before it
  * sends, in the one window both screens share (`RosterDeactivate`), and these cases choose „Greška u evidenciji”,
- * the reason that undoes what was booked as their storno always did; every other sheet is still a „Da”.
+ * the reason that undoes what was booked as their storno always did. The old screen keeps its question and its
+ * „Da” and „Ne” there too.
  */
 async function yes(user: ReturnType<typeof setupUser>, sheet: HTMLElement): Promise<void> {
   if (within(sheet).queryAllByRole('radio').length > 0) {
     await user.click(within(sheet).getByRole('radio', { name: /Greška u evidenciji/ }))
-    await user.click(within(sheet).getByRole('button', { name: 'Deaktiviraj' }))
-
-    return
   }
 
   await user.click(within(sheet).getByRole('button', { name: 'Da' }))
 }
 
-/** „Ne” on a sheet, which the window of the reasons calls „Odustani”. */
 async function no(user: ReturnType<typeof setupUser>, sheet: HTMLElement): Promise<void> {
-  await user.click(within(sheet).getByRole('button', { name: within(sheet).queryAllByRole('radio').length > 0 ? 'Odustani' : 'Ne' }))
+  await user.click(within(sheet).getByRole('button', { name: 'Ne' }))
 }
 
 /**
@@ -421,7 +418,7 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
 
     await user.click(within(sheet).getByRole('radio', { name: /Greška u evidenciji/ }))
 
-    const da = within(sheet).getByRole('button', { name: 'Deaktiviraj' })
+    const da = within(sheet).getByRole('button', { name: 'Da' })
 
     act(() => {
       da.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))

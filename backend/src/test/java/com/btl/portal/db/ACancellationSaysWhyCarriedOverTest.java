@@ -128,7 +128,8 @@ class ACancellationSaysWhyCarriedOverTest extends DatabaseTest {
 		}
 		for (String rule : List.of("membership_change_reason_known", "membership_change_only_a_cancellation_says_why",
 				"membership_change_another_reason_is_explained", "membership_change_note_not_blank",
-				"membership_change_a_reversed_payment_was_a_payment", "membership_change_action_known",
+				"membership_change_a_reversed_payment_held_money", "membership_change_a_balance_is_left_two_ways",
+				"membership_change_action_known",
 				"membership_change_only_a_reactivation_starts_from_nothing")) {
 			assertThat(validated("membership_change", rule)).as(rule).isTrue();
 		}
