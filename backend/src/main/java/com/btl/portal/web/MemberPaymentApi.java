@@ -103,7 +103,7 @@ class MemberPaymentApi {
 	}
 
 	@PostMapping("/api/members/{memberNumber}/payment")
-	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
+	@RightIsNeeded({CompetitorApi.OVER_THE_MEMBERS, RosterApi.PAYMENTS})
 	ResponseEntity<?> record(@PathVariable String memberNumber, @RequestBody Paid typed,
 			@AuthenticationPrincipal WhoIsAsking.Member asking) {
 

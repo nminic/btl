@@ -145,7 +145,7 @@ class RightsAtTheDoor implements WebMvcConfigurer, HandlerInterceptor {
 		   thing that cannot be measured after the fact. Each half is measured on its own:
 		   a route that declares only a right never evaluates the second, and
 		   `/api/moderators` never evaluates the first. */
-		if ((needed == null || mayHe.may(needed.value()))
+		if ((needed == null || java.util.Arrays.stream(needed.value()).anyMatch(mayHe::may))
 				&& (onlyHim == null || mayHe.holdsEveryRightThereIs())) {
 			return true;
 		}
