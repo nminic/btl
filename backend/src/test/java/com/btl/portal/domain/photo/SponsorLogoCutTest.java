@@ -28,6 +28,8 @@ class SponsorLogoCutTest {
 
 	private static final int WHITE = 0xFFFFFFFF;
 
+	private static final int RED = 0xFFC8102E;
+
 	/** A picture of one colour (or of nothing) with a rectangle of the mark in it. */
 	private static BufferedImage drawn(int width, int height, int ground, int left, int top, int markWidth,
 			int markHeight) {
@@ -84,32 +86,57 @@ class SponsorLogoCutTest {
 	}
 
 	@Test
-	void aRimOfTheOneColourOfAllFourCornersIsCutAway() throws IOException {
-		/* And a patch of nothing in that rim, away from the corners, is rim too. */
-		BufferedImage picture = drawn(90, 40, WHITE, 60, 3, 17, 29);
+	void aBadgeOnAColouredPlateKeepsItsPlateAndIsOnlyMadeSmall() throws IOException {
+		/* „Pločica i neprovidna pozadina ostaju kakve jesu; logo bez providnosti se samo smanjuje.” (PDL 19.12.2026)
+		   The review's own picture: a red badge with white letters, a JPEG of 800 by 400. Cut by the colour of its
+		   corners it came out 238 by 92, tight around the letters; whole, it is 256 by 128 and 184 by 92. */
+		Map<Place, Cut> cuts = SponsorLogoCut.of(written(drawn(800, 400, RED, 150, 120, 500, 160), "jpeg"),
+				"image/jpeg");
 
-		for (int across = 5; across < 15; across++) {
-			picture.setRGB(across, 20, 0);
+		assertThat(size(read(cuts.get(Place.BOX)))).isEqualTo("256x128");
+		assertThat(size(read(cuts.get(Place.STRIP)))).isEqualTo("184x92");
+	}
+
+	@Test
+	void aLightSloganOnAnOpaqueWhiteGroundIsKept() throws IOException {
+		/* A PNG with nothing see-through: a dark mark and a slogan of #E8E8E8 on white. Whole, and the slogan is still
+		   there where it was; cut by the colour of the corners, the slogan would be part of the rim. */
+		BufferedImage picture = drawn(300, 120, WHITE, 20, 20, 100, 80);
+
+		for (int down = 50; down < 70; down++) {
+			for (int across = 150; across < 280; across++) {
+				picture.setRGB(across, down, 0xFFE8E8E8);
+			}
 		}
 
-		BufferedImage cut = read(SponsorLogoCut.of(written(picture, "png"), "image/png").get(Place.STRIP));
+		BufferedImage cut = read(SponsorLogoCut.of(written(picture, "png"), "image/png").get(Place.BOX));
 
-		assertThat(size(cut)).isEqualTo("17x29");
+		assertThat(size(cut)).isEqualTo("300x120");
+		assertThat(cut.getRGB(200, 60)).isEqualTo(0xFFE8E8E8);
+		assertThat(cut.getRGB(5, 5)).isEqualTo(WHITE);
 	}
 
 	@Test
-	void aRimWithTheNoiseAJpegLeavesIsStillOneColour() throws IOException {
-		/* Saved as JPEG, the white around the mark is no longer exactly white. Cut to within the block of the
-		   mark, where the JPEG bleeds it, and nowhere near the 90 by 40 it came in. */
-		BufferedImage cut = read(SponsorLogoCut.of(written(drawn(90, 40, WHITE, 40, 8, 32, 16), "jpeg"), "image/jpeg")
-				.get(Place.STRIP));
+	void aBadgeThatStandsOnNothingIsCutToItsPlateAndThePlateKeepsItsMargin() throws IOException {
+		/* The same badge as a transparent PNG: the nothing around the plate goes, the red around the letters stays. */
+		BufferedImage picture = drawn(800, 400, 0, 100, 50, 600, 300);
 
-		assertThat(cut.getWidth()).isBetween(32, 48);
-		assertThat(cut.getHeight()).isBetween(16, 32);
+		for (int down = 50; down < 350; down++) {
+			for (int across = 100; across < 700; across++) {
+				boolean letters = across >= 250 && across < 550 && down >= 150 && down < 250;
+
+				picture.setRGB(across, down, letters ? WHITE : RED);
+			}
+		}
+
+		BufferedImage cut = read(SponsorLogoCut.of(written(picture, "png"), "image/png").get(Place.BOX));
+
+		assertThat(size(cut)).isEqualTo("256x128");
+		assertThat(cut.getRGB(3, 3)).as("the plate's margin").isEqualTo(RED);
 	}
 
 	@Test
-	void aPictureWhoseCornersDisagreeHasNoRimAndIsNotCut() throws IOException {
+	void aPictureWithNothingSeeThroughIsNotCut() throws IOException {
 		BufferedImage picture = drawn(90, 40, WHITE, 40, 8, 32, 16);
 
 		picture.setRGB(89, 39, 0xFF000000);
@@ -119,8 +146,8 @@ class SponsorLogoCutTest {
 	}
 
 	@Test
-	void onlyOneCornerSeeThroughIsEnoughToNameTheRim() throws IOException {
-		/* A mark that reaches three corners, and nothing in the fourth: the rim is what is see-through. */
+	void aMarkThatReachesThreeCornersIsKeptToThem() throws IOException {
+		/* A mark that reaches three corners, and nothing in the fourth: what can be seen reaches every edge. */
 		BufferedImage picture = drawn(50, 30, MARK, 0, 0, 50, 30);
 
 		for (int down = 20; down < 30; down++) {
@@ -134,33 +161,14 @@ class SponsorLogoCutTest {
 	}
 
 	@Test
-	void cornersThatAreHalfSeeThroughNameNoRim() throws IOException {
-		/* Neither nothing (alpha 100 is seen) nor a colour that is fully there: no rim is named and nothing is cut.
-		   One corner half there and three white, so each side of „both are fully there" is asked. */
+	void aCornerThatIsHalfSeeThroughIsSeenAndNotCut() throws IOException {
+		/* Alpha 100 is seen, so it is not rim. */
 		BufferedImage picture = drawn(90, 40, WHITE, 40, 8, 32, 16);
 
 		picture.setRGB(0, 0, 0x64FFFFFF);
 
 		assertThat(size(read(SponsorLogoCut.of(written(picture, "png"), "image/png").get(Place.STRIP))))
 				.isEqualTo("90x40");
-	}
-
-	@Test
-	void eachOfTheThreeColoursOnItsOwnTellsTwoCornersApart() throws IOException {
-		/* The fourth corner differs from white in one colour only, by 25: one more than the noise allowed. */
-		for (int corner : new int[] {0xFFE6FFFF, 0xFFFFE6FF, 0xFFFFFFE6}) {
-			BufferedImage picture = drawn(90, 40, WHITE, 40, 8, 32, 16);
-
-			picture.setRGB(89, 39, corner);
-
-			assertThat(size(read(SponsorLogoCut.of(written(picture, "png"), "image/png").get(Place.STRIP))))
-					.as(Integer.toHexString(corner)).isEqualTo("90x40");
-
-			picture.setRGB(89, 39, corner | 0x010101);
-
-			assertThat(size(read(SponsorLogoCut.of(written(picture, "png"), "image/png").get(Place.STRIP))))
-					.as("24 apart is the same colour: " + Integer.toHexString(corner | 0x010101)).isEqualTo("32x16");
-		}
 	}
 
 	@Test
@@ -180,21 +188,24 @@ class SponsorLogoCutTest {
 
 	@Test
 	void nothingInsideTheMarkIsMadeSeeThroughOrRecoloured() throws IOException {
-		/* A mark with a hole of the rim's own colour in it: the hole is part of the sign, and stays. */
-		BufferedImage picture = drawn(60, 30, WHITE, 10, 5, 40, 20);
+		/* A mark on nothing with a hole of nothing in it, and white beside the hole: the hole is part of the sign and
+		   stays nothing, and the white stays white. */
+		BufferedImage picture = drawn(60, 30, 0, 10, 5, 40, 20);
 
 		for (int down = 12; down < 18; down++) {
 			for (int across = 25; across < 35; across++) {
-				picture.setRGB(across, down, WHITE);
+				picture.setRGB(across, down, across < 30 ? 0 : WHITE);
 			}
 		}
 
 		BufferedImage cut = read(SponsorLogoCut.of(written(picture, "png"), "image/png").get(Place.STRIP));
 
 		assertThat(size(cut)).isEqualTo("40x20");
-		assertThat(cut.getRGB(20, 10)).isEqualTo(WHITE);
+		assertThat(cut.getRGB(16, 10) >>> 24).isZero();
+		assertThat(cut.getRGB(22, 10)).isEqualTo(WHITE);
 		assertThat(cut.getRGB(0, 0)).isEqualTo(MARK);
 	}
+
 
 	// THE MEASURE OF EACH PLACE ------------------------------------------------------------------------
 

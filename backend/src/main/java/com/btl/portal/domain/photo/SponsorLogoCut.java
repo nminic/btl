@@ -15,12 +15,14 @@ import java.util.Map;
  * sam pravi obe verzije (opseca prazan prostor i smanjuje za svako mesto) i čuva ih uz sponzora.” So this makes
  * the two versions out of one picture, and {@code SponsorLogoApi} keeps them beside the original.
  *
- * <p><b>THE EMPTY RIM IS WHAT IS SEE-THROUGH, OR WHAT IS THE ONE COLOUR OF ALL FOUR CORNERS.</b> A logo for a dark
- * page is a mark on nothing („Logo stoji providno na tamnoj pozadini, bez svetle pločice”, PDL 24.11.2026), so
- * its rim is the pixels nobody can see ({@link #EMPTY_ALPHA}). A logo that came on a plain colour has a rim of
- * that colour, and four corners of one colour are the sign of it ({@link #ONE_COLOUR}); a picture whose corners
- * disagree has no rim this can name, and is not cut. Only the rim goes: nothing inside the mark is made
- * see-through or recoloured, which would be a change of the sponsor's sign and not a cut of it.
+ * <p><b>THE EMPTY RIM IS WHAT IS SEE-THROUGH, AND NOTHING ELSE.</b> Owner, PDL 19.12.2026 late in the evening,
+ * „Seče se samo providan rub.”, chosen between offered outcomes with my recommendation: „Pločica i neprovidna
+ * pozadina ostaju kakve jesu; logo bez providnosti se samo smanjuje.” A logo for a dark page is a mark on nothing
+ * („Logo stoji providno na tamnoj pozadini, bez svetle pločice”, PDL 24.11.2026), so its rim is the pixels nobody
+ * can see ({@link #EMPTY_ALPHA}), and the cut is the smallest rectangle that holds every pixel that can be seen.
+ * A badge on a coloured plate, a JPEG, a PNG on a white ground has no such rim and is only made small: its plate or
+ * its ground is part of the sign, and a light slogan on a white ground would vanish into it. Nothing here reads a
+ * colour, and nothing inside the mark is made see-through or recoloured.
  *
  * <p><b>MADE SMALL TO THE MEASURE OF THE PLACE, AND NEVER LARGER THAN IT WAS</b> ({@link Place}): the most the
  * place draws, in CSS pixels, at a density of two, which is the measure {@link SmallPicture#SIDE} takes for a
@@ -36,12 +38,6 @@ public final class SponsorLogoCut {
 	 * nought, and a shadow nobody sees on a dark page is a few more. My reasoning, not a recorded decision.
 	 */
 	static final int EMPTY_ALPHA = 16;
-
-	/**
-	 * How far, on any of the three colours, a pixel may be from the corners and still be their colour: the noise
-	 * a JPEG leaves around a flat colour. My reasoning, not a recorded decision.
-	 */
-	static final int ONE_COLOUR = 24;
 
 	/**
 	 * The most pixels a logo is decoded at before it is cut: four million, the ceiling of a WebP
@@ -137,20 +133,14 @@ public final class SponsorLogoCut {
 	}
 
 	/**
-	 * The smallest rectangle that holds everything that is not the empty rim, and the whole picture where the rim
-	 * cannot be named or where nothing but the rim is there.
+	 * The smallest rectangle that holds everything that can be seen, and the whole picture where nothing at all can
+	 * be seen. A picture with no see-through rim is therefore its own rectangle and comes back whole, whatever colour
+	 * its plate or its ground is: „logo bez providnosti se samo smanjuje”. Nothing here reads a colour.
 	 */
 	static BufferedImage withoutItsRim(BufferedImage picture) {
 		int width = picture.getWidth();
 		int height = picture.getHeight();
 		int[] pixels = picture.getRGB(0, 0, width, height, null, 0, width);
-		int[] corners = {pixels[0], pixels[width - 1], pixels[(height - 1) * width], pixels[height * width - 1]};
-		Rim rim = rimOf(corners);
-
-		if (rim == null) {
-			return picture;
-		}
-
 		int left = width;
 		int top = height;
 		int right = -1;
@@ -158,7 +148,7 @@ public final class SponsorLogoCut {
 
 		for (int down = 0; down < height; down++) {
 			for (int across = 0; across < width; across++) {
-				if (!rim.is(pixels[down * width + across])) {
+				if (!isNothing(pixels[down * width + across])) {
 					left = Math.min(left, across);
 					right = Math.max(right, across);
 					top = Math.min(top, down);
@@ -174,38 +164,8 @@ public final class SponsorLogoCut {
 		return picture.getSubimage(left, top, right - left + 1, bottom - top + 1);
 	}
 
-	/** What the rim of this picture is, read off its four corners, or null where they name none. */
-	private static Rim rimOf(int[] corners) {
-		for (int corner : corners) {
-			if (alpha(corner) < EMPTY_ALPHA) {
-				return pixel -> alpha(pixel) < EMPTY_ALPHA;
-			}
-		}
-
-		int colour = corners[0];
-
-		for (int corner : corners) {
-			if (!near(corner, colour)) {
-				return null;
-			}
-		}
-
-		return pixel -> alpha(pixel) < EMPTY_ALPHA || near(pixel, colour);
-	}
-
-	private interface Rim {
-		boolean is(int pixel);
-	}
-
-	private static int alpha(int pixel) {
-		return pixel >>> 24;
-	}
-
-	/** Whether two pixels that can both be seen are the same colour, within {@link #ONE_COLOUR}. */
-	private static boolean near(int one, int other) {
-		int apart = Math.max(Math.abs((one >> 16 & 0xFF) - (other >> 16 & 0xFF)),
-				Math.max(Math.abs((one >> 8 & 0xFF) - (other >> 8 & 0xFF)), Math.abs((one & 0xFF) - (other & 0xFF))));
-
-		return Math.min(alpha(one), alpha(other)) >= 256 - EMPTY_ALPHA && apart <= ONE_COLOUR;
+	/** Whether nobody can see this pixel. */
+	private static boolean isNothing(int pixel) {
+		return pixel >>> 24 < EMPTY_ALPHA;
 	}
 }
