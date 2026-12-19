@@ -458,8 +458,9 @@ class RosterApi {
 			   not take by itself). */
 			boolean neverAMember = one.memberNumber() == null && held.getOrDefault(one.id(), List.of()).isEmpty();
 
-			if (one.emailConfirmed() && neverAMember && !paymentWaits && one.registeredAt() != null
-					&& !one.registeredAt().isAfter(reminderFrom)) {
+			/* No test of `registeredAt` against nothing: it is null only with no account, and then the address is
+			   not confirmed, so the first term has already said no. */
+			if (one.emailConfirmed() && neverAMember && !paymentWaits && !one.registeredAt().isAfter(reminderFrom)) {
 				his.add(new Task(REMINDER,
 						LocalDate.ofInstant(one.registeredAt(), SeasonClock.ZONE).plusDays(DAYS_BEFORE_A_REMINDER),
 						null, null));

@@ -159,6 +159,19 @@ class RosterApiTest {
 						+ " values (?, 2, 'NALOG-72', 'Ana Dvojnik', 4800.00, 'Clanarina', 2028)")
 				.param(statement).update();
 
+		/* A LINE THAT IS ALREADY RECORDED: Olga holds 2028 and is the one member of her name, so the line is not
+		   waiting for anybody and she carries no payment (the state of a line is `StatementApi`'s alone). */
+		db.sql("insert into bank_statement_line (statement_id, position, order_number, payer, amount, purpose, season)"
+						+ " values (?, 3, 'NALOG-73', 'Olga Ostala', 4800.00, 'Clanarina', 2028)")
+				.param(statement).update();
+
+		/* A REGISTRATION WITH NO NUMBER THAT HOLDS A SEASON, which no route of the portal writes (a season is held
+		   through a number) and the schema allows: not a man who was never a member, so no reminder however old. */
+		long odd = competitor(null, "Petra", "Prosla", "F", "", null, false);
+		HeldOn.season(db, odd, 2027, "feeExempt");
+		account("petra@primer.rs", odd, "2027-11-01 09:00:00+00", true, true);
+		ids.put("odd", odd);
+
 		/* A REFERRAL: Sara came by the renewal's link. */
 		db.sql("update competitor set referred_by = ? where id = ?").params(renewal, fresh).update();
 
@@ -188,7 +201,7 @@ class RosterApiTest {
 
 		assertThat(roster.path("seasonOnSale").asInt()).isEqualTo(2028);
 		assertThat(names(roster)).containsExactlyInAnyOrder("Rade Renic", "Nada Nalogic", "Sara Sveza", "Tara Tek",
-				"Uros Uzalud", "Vida Vazi", "Milica Tasic", "Olga Ostala", "Ana Dvojnik");
+				"Uros Uzalud", "Vida Vazi", "Milica Tasic", "Olga Ostala", "Ana Dvojnik", "Petra Prosla");
 	}
 
 	@Test
@@ -250,6 +263,14 @@ class RosterApiTest {
 				+ " set_aside_by_name = 'Blagajnik Probni' where id = ?").param(ids.get("line")).update();
 
 		assertThat(tasks(rosterFor(THE_SUPERADMIN)).get("Milica Tasic")).containsExactly("reminder 2027-11-08");
+	}
+
+	@Test
+	void aLineAlreadyRecordedIsNobodysPaymentAndWhoHoldsASeasonIsNeverRemindedAsNew() throws Exception {
+		JsonNode roster = rosterFor(THE_SUPERADMIN);
+
+		assertThat(row(roster, "Olga Ostala").path("tasks")).isEmpty();
+		assertThat(row(roster, "Petra Prosla").path("tasks")).isEmpty();
 	}
 
 	@Test
