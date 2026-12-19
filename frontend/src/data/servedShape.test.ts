@@ -42,6 +42,7 @@ import type {
   Outstanding,
   Race,
   Result,
+  Roster,
   Runner,
   SentRun,
   ServedMessage,
@@ -779,6 +780,50 @@ function missing(answer: Record<string, unknown>, served: Record<string, unknown
   return Object.keys(served).filter((field) => !(field in answer)).sort()
 }
 
+/**
+ * THE LIST OF THE SCREEN „TAKMIČARI” (`RosterApi`, 19.12.2026), in both states of its rows: a member the
+ * superadmin is served whole, with a task that names a line of a statement, and a registration with no
+ * number, no account and none of the fields a reader's rights may leave out.
+ */
+const aRosterAnswer: Roster = {
+  seasonOnSale: 2028,
+  competitors: [
+    {
+      competitorId: 41,
+      memberNumber: '000002',
+      firstName: 'Ana',
+      lastName: 'Babić',
+      gender: 'F',
+      registeredOn: '2026-11-02',
+      categories: [{ season: 2027, ageBand: '40-54', beginner: false }],
+      tasks: [{ kind: 'payment', since: '2027-11-25', line: 7, amount: 4750 }],
+      city: 'Beograd',
+      country: 'RS',
+      memberships: [{ season: 2027, basis: 'payment', ranked: true, paid: 4200, paidCurrency: 'RSD' }],
+      currency: 'RSD',
+      expected: 4800,
+      price: 4800,
+      balance: 0,
+      referrals: 1,
+      phone: '064 123 4567',
+      viber: true,
+      invitation: 'passwordSet',
+      emailConfirmed: true,
+      mayBeDeleted: false,
+      bio: 'waiting',
+      photo: 'approved',
+    },
+    {
+      competitorId: 42,
+      firstName: 'Bora',
+      lastName: 'Bez',
+      gender: 'M',
+      categories: [{ season: 2027, ageBand: '25-39', beginner: true }],
+      tasks: [{ kind: 'reminder', since: '2027-11-24' }],
+    },
+  ],
+}
+
 describe('the answer the backend gives', () => {
   it('is read by the types the screens read, field for field', () => {
     /* The compiler has already said so by the time this runs; what is left is to
@@ -983,6 +1028,29 @@ describe('the answer the backend gives', () => {
     }
 
     expect(shared([anAccountNotYetAMember], [{ ...account }]), 'payments.accounts').toEqual([])
+  })
+
+  it('reads the list of the screen „Takmičari”, the record and the rows inside it', () => {
+    expect(aRosterAnswer.competitors[1]?.memberNumber).toBeUndefined()
+    expect(missing({ ...aRosterAnswer }, servedAnswer('roster'))).toEqual([])
+
+    const served: unknown = servedAnswer('roster').competitors
+    const rows = Array.isArray(served) ? served : []
+
+    expect(
+      shared(
+        aRosterAnswer.competitors.map((one) => ({ ...one })),
+        rows.map((one: unknown) => (one !== null && typeof one === 'object' ? { ...one } : {})),
+      ),
+      'roster.competitors',
+    ).toEqual([])
+    const first: unknown = must(rows[0], 'a first row of the roster')
+
+    if (first === null || typeof first !== 'object') {
+      throw new Error('a row of roster.json is not a record')
+    }
+
+    expect(missing({ ...aRosterAnswer.competitors[0] }, { ...first })).toEqual([])
   })
 
   it('reads the third record answer, the sponsors of the front page, with nobody in the served file on purpose', () => {
@@ -1275,6 +1343,9 @@ describe('the answer the backend gives', () => {
          of its states and the administration's list in both states of its two optional fields. */
       'sponsors',
       'sponsors/all',
+      /* THE LIST OF THE SCREEN „TAKMIČARI” (19.12.2026), measured on the day it arrives: the record and its
+         rows in both states, whole and with every field the rights may leave out absent. */
+      'roster',
     ]
 
     /* AND NOTHING IS EXCUSED ANY MORE. */

@@ -220,6 +220,10 @@
     "adminSponsors": {
       "title": "Sponsors (administration)",
       "description": "The sponsors of the League: who takes a turn in the box \"Sponsor of the day\", who stands in the strip at the foot of the front page, and in what order."
+    },
+    "adminRoster": {
+      "title": "Competitors (administration)",
+      "description": "Every competitor in one place: membership, payments, profile and communication."
     }
   },
   "shell": {
@@ -2258,5 +2262,63 @@
     "removeAsks": "Remove the sponsor logo? Until it gets a new one, the sponsor is not shown on the front page.",
     "saved": "The logo is saved.",
     "removed": "The logo is removed, so the sponsor is no longer shown on the front page."
+  },
+  "rosterScreen": {
+    "title": "Competitors",
+    "table": "Competitors (administration)",
+    "filters": "Competitors shown",
+    "all": "All competitors",
+    "action": "Needs action",
+    "kinds": "Kinds of the work list",
+    "kind": {
+      "payment": "Payments",
+      "bio": "Bios",
+      "photo": "Photos",
+      "unconfirmed": "Unconfirmed",
+      "reminder": "Reminders"
+    },
+    "search": "Name, surname or member number",
+    "season": "Season",
+    "importStatement": "Import statement",
+    "columns": {
+      "who": "Competitor",
+      "registered": "Registered",
+      "location": "Location",
+      "phone": "Phone",
+      "membership": "Membership",
+      "referrals": "Referrals",
+      "profile": "Profile",
+      "communication": "Communication"
+    },
+    "allSeasons": "All seasons",
+    "confirmPayment": "Confirm payment",
+    "referrals": {
+      "one": "{count} referral",
+      "few": "{count} referrals",
+      "other": "{count} referrals"
+    },
+    "bio": "Bio",
+    "photo": "Photo",
+    "approveBio": "Approve bio",
+    "approvePhoto": "Approve photo",
+    "addBio": "Add bio",
+    "addPhoto": "Add photo",
+    "unconfirmedFor": {
+      "one": "Unconfirmed · {count} day",
+      "few": "Unconfirmed · {count} days",
+      "other": "Unconfirmed · {count} days"
+    },
+    "sendInvitation": "Send invitation",
+    "deleteRegistration": "Delete registration",
+    "membershipOf": "Membership {season}, {name}",
+    "viberOf": "Viber, {name}",
+    "viberOn": "{name} is marked for the Viber community.",
+    "viberOff": "{name} is no longer marked for the Viber community.",
+    "noPhone": "No phone",
+    "emptyAll": "No competitor matches the search.",
+    "emptyAction": "No competitor needs action.",
+    "activateTitle": "Activating the membership, {season}",
+    "seasonsTitle": "All seasons: {name}",
+    "close": "Close"
   }
 }

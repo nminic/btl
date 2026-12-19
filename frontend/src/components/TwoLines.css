@@ -1,0 +1,181 @@
+/* THE TABLE OF TWO LINES (`TwoLines.tsx`): every row the same height, every first line on one line across
+   the row and every second line on another, whatever a cell holds (owner, 19.12.2026, PDL „Ekran
+   „Takmičari” u administraciji”). The numbers are not written here: `TwoLines.tsx` puts them on the table as
+   custom properties, so the drawing and the geometry test read one source. */
+
+.two-lines {
+  /* The box whose width decides between the table and the cards: „Kartice umesto tabele ispod oko 1040 px
+     raspoložive širine sadržaja” (owner, 19.12.2026), the width of the content and not of the window. */
+  container-type: inline-size;
+}
+
+/* THE BOX OF EVERY TABLE (`.table-scroll`, styles/table.css) CLIPS HERE INSTEAD OF SCROLLING. A box that scrolls is
+   the box a sticky head sticks to, and it never scrolls up or down, so the head would leave with the page: „Zaglavlje
+   tabele treba da ostane dostupno tokom vertikalnog skrolovanja” (the specification, accepted by the owner). The table
+   is as wide as its box and never wider (`table-layout: fixed`, a datum is cut and an action never is), and below the
+   width where it would not fit it becomes cards, so there is nothing to scroll sideways and the page still never
+   moves sideways. */
+.two-lines.table-scroll {
+  overflow-x: clip;
+}
+
+.two-lines__table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.two-lines__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: var(--two-lines-second-size);
+  font-weight: 600;
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: var(--space-8) var(--two-lines-padding);
+  border-block-end: 1px solid var(--border);
+}
+
+.two-lines__cell {
+  padding: var(--two-lines-padding);
+  border-block-end: 1px solid var(--border);
+  vertical-align: top;
+}
+
+/* The line at the start of a row that asks for something, and nothing else about the row changes: no icon is
+   added and no row is coloured whole (owner, 19.12.2026, the point „Mirna tabela”). */
+.two-lines__row--attention > .two-lines__cell:first-child {
+  box-shadow: inset 3px 0 0 var(--attention);
+}
+
+.two-lines__lines {
+  display: block;
+}
+
+.two-lines__first,
+.two-lines__second {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.two-lines__first {
+  height: var(--two-lines-first);
+  font-size: var(--two-lines-first-size);
+  line-height: var(--two-lines-first);
+}
+
+.two-lines__second {
+  height: var(--two-lines-second);
+  margin-block-start: var(--two-lines-gap);
+  font-size: var(--two-lines-second-size);
+  line-height: var(--two-lines-second);
+  color: var(--text-muted);
+}
+
+/* A datum may be cut at its end, and only a datum: an action never shrinks. */
+.two-lines__datum {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.two-lines__first > *:not(.two-lines__datum),
+.two-lines__second > *:not(.two-lines__datum) {
+  flex: none;
+}
+
+/* The head of a column beside the datum, on a card only. */
+.two-lines__label {
+  display: none;
+}
+
+@container (width < 65em) {
+  .two-lines__table,
+  .two-lines__table tbody {
+    display: block;
+  }
+
+  .two-lines__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .two-lines__table colgroup {
+    display: none;
+  }
+
+  /* A card lays its pairs out in as many columns as its width holds, so a card on a laptop is a few lines tall and
+     a card on a telephone is one column. A cell with nothing in either line is not drawn on a card. */
+  .two-lines__row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+    column-gap: var(--space-16);
+    margin-block-end: var(--space-12);
+    padding: var(--space-12);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-10);
+    background: var(--surface);
+  }
+
+  .two-lines__row--attention {
+    box-shadow: inset 3px 0 0 var(--attention);
+  }
+
+  .two-lines__row--attention > .two-lines__cell:first-child {
+    box-shadow: none;
+  }
+
+  .two-lines__cell {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: var(--space-12);
+    padding: var(--space-4) 0;
+    border: 0;
+  }
+
+  .two-lines__label {
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--two-lines-second-size);
+    line-height: var(--two-lines-first);
+  }
+
+  /* On a card a line may grow to the words it holds: the alignment of two lines is the table's, and a card is
+     a list of pairs (the draft v3: „Poravnanje u dva podreda važi samo za tabelu; kartica je lista parova”). */
+  .two-lines__first,
+  .two-lines__second {
+    height: auto;
+    min-height: var(--two-lines-first);
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  .two-lines__second:empty {
+    display: none;
+  }
+
+  /* Where the box is only a few words wide (a telephone at 200% text, found in Chrome on 19.12.2026: the label of
+     7rem took the whole cell and the value was left a width of nought), the head stands over its datum instead of
+     beside it, so nothing is clipped and the page still never scrolls sideways. */
+  @container (width < 16em) {
+    .two-lines__cell {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+  }
+
+  .two-lines__cell:has(.two-lines__first:empty):has(.two-lines__second:empty) {
+    display: none;
+  }
+}

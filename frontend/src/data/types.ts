@@ -2247,3 +2247,63 @@ export type SponsorEntered = {
   /** The public address of the logo, or nothing where none has been sent yet. */
   logo: string | null
 }
+
+/**
+ * THE FIVE KINDS OF THE WORK LIST OF THE SCREEN „TAKMIČARI” (owner, 19.12.2026: „Radna lista ima zasebne
+ * vrste: Uplate, Biografije, Fotografije, Nepotvrđene prijave, Podsetnici”), in the order of their
+ * priority: „1. Nerešene uplate. 2. Moderacija profila. 3. Nepotvrđene prijave. 4. Podsetnici za uplatu.”
+ */
+export const ROSTER_TASKS = ['payment', 'bio', 'photo', 'unconfirmed', 'reminder'] as const
+
+export type RosterTaskKind = (typeof ROSTER_TASKS)[number]
+
+/** One task of a competitor's work list (`RosterApi.Task`). */
+export type RosterTask = {
+  kind: RosterTaskKind
+  /** The day it began, which orders the list: „Unutar istog prioriteta najstariji nerešeni zahtev prvi”. */
+  since: string
+  /** The line of a bank statement a payment task is about, and what arrived on it. */
+  line?: number
+  amount?: number
+}
+
+/** A bio or a photo on the row: none, waiting for a moderator, or approved. */
+export type ProfileState = 'none' | 'waiting' | 'approved'
+
+/**
+ * ONE ROW OF THE SCREEN „TAKMIČARI” (`RosterApi.Competitor`). Every field after `tasks` is ABSENT where the
+ * reader holds no right that opens it, which is the server's decision and not the screen's (owner,
+ * 19.12.2026: „Moderator vidi samo kolone svog prava ... server ih ne šalje").
+ */
+export type RosterRow = {
+  competitorId: number
+  memberNumber?: string
+  firstName: string
+  lastName: string
+  gender: Gender
+  /** `YYYY-MM-DD`, and absent for a member with no account. */
+  registeredOn?: string
+  categories: { season: number; ageBand: AgeBand; beginner: boolean }[]
+  tasks: RosterTask[]
+  city?: string
+  country?: string
+  memberships?: { season: number; basis: MembershipBasis; ranked: boolean; paid?: number; paidCurrency?: string }[]
+  currency?: 'RSD' | 'EUR'
+  expected?: number
+  price?: number
+  balance?: number
+  referrals?: number
+  phone?: string
+  viber?: boolean
+  invitation?: 'due' | 'passwordSet' | 'noAccount'
+  emailConfirmed?: boolean
+  mayBeDeleted?: boolean
+  bio?: ProfileState
+  photo?: ProfileState
+}
+
+/** The whole answer of `GET /api/roster`: the season on sale once, and every competitor. */
+export type Roster = {
+  seasonOnSale: number
+  competitors: RosterRow[]
+}

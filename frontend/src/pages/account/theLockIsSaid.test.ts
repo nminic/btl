@@ -416,6 +416,16 @@ const OPENING: { file: string; how: How; why: string }[] = [
     why: 'MY REASONING, read off the code on 25.10.2026: every answer that is not done goes whole into `WhatTheServerSaid`. Of a sweep of several rows the first refusal is the one drawn, and on a locked site every row meets the same lock. No case puts the lock on this screen.',
   },
   {
+    file: 'pages/admin/Roster.tsx',
+    how: 'says',
+    why: 'MY REASONING, read off the code on 19.12.2026: the new invitation and the wish for Viber (`atOnce`) keep every answer that is not done and draw it through `ServerSaid` in the line of the screen; the work list and the actions that open a window are in `RosterWindows.tsx`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
+  },
+  {
+    file: 'pages/admin/RosterWindows.tsx',
+    how: 'says',
+    why: 'MY REASONING, read off the code on 19.12.2026: every window of the roster (activation, cancelling, the grant, the exemption, the seasons, the deletion of a registration) sends through `useOneAtATime`, which keeps every answer that is not done and draws it through `ServerSaid` under the window, so nothing stands over the sentence. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
+  },
+  {
     file: 'pages/admin/TeamMembers.tsx',
     how: 'says',
     why: 'MY REASONING, read off the code on 23.11.2026: „Dodaj člana” and „Izbaci” (after its „Da”) keep every answer that is not done and draw it through `ServerSaid` under the panel of the team, and the question of „Izbaci” closes when the answer is in, so nothing stands over the sentence. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',

@@ -301,6 +301,9 @@ const UNLISTED_ROUTES: RouteDef[] = [
     seoKey: 'adminVerification',
   },
   { path: 'administracija/cenovnik', labelKey: 'admin.pricing', seoKey: 'adminPricing' },
+  /* THE SCREEN „TAKMIČARI” (owner, 19.12.2026), reached from the navigation by the superadmin alone while its
+     phases are being built (`needs.ts`). */
+  { path: 'administracija/takmicari', labelKey: 'rosterScreen.title', seoKey: 'adminRoster' },
   { path: 'administracija/clanovi', labelKey: 'admin.members', seoKey: 'adminMembers' },
   { path: 'administracija/dogadjaji', labelKey: 'admin.events', seoKey: 'adminEvents' },
   { path: 'administracija/timovi', labelKey: 'admin.teams', seoKey: 'adminTeams' },

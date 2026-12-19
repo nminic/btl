@@ -1,0 +1,947 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { ClockProvider } from '../../clock/ClockProvider'
+import { I18nProvider } from '../../i18n/I18nProvider'
+import { RoleProvider } from '../../roles/RoleProvider'
+import { SessionProvider } from '../../session/SessionProvider'
+import { Roster as RosterScreen } from './Roster'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearResourceCache } from '../../data/client'
+import type { Roster, RosterRow } from '../../data/types'
+import { must } from '../../test/at'
+import { moderatorWith, renderAt } from '../../test/render'
+import { answeredWith, did, refused, serverThat } from '../../test/serverAnswers'
+import { SLOW } from '../../test/slow'
+import { forgetTheRosterChoice } from '../../session/theRosterChoiceOfTheReader'
+import { setupUser } from '../../test/user'
+import served from '../../test/mock/roster.json'
+
+/**
+ * THE SCREEN „TAKMIČARI”, PHASE 1 (owner, 19.12.2026, PDL „Ekran „Takmičari” u administraciji”): what it opens on,
+ * what each filter shows and counts, the columns and the lines of a row, and every action through the route it
+ * calls. The served sample (`test/mock/roster.json`) is the superadmin's answer: ten people, five of them with a
+ * task, one of each kind.
+ */
+
+const ADDRESS = '/sr/administracija/takmicari'
+
+const json = (body: unknown): Response =>
+  new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+
+/** The served sample, with the rows a case changes. */
+function sample(change: (rows: RosterRow[]) => RosterRow[] = (rows) => rows, seasonOnSale = 2027): Roster {
+  const rows: RosterRow[] = JSON.parse(JSON.stringify(served.competitors))
+
+  return { seasonOnSale, competitors: change(rows) }
+}
+
+/** A server that answers the list with `roster` and every write with what `write` says. */
+function serving(
+  roster: Roster,
+  write: (path: string, init: RequestInit | undefined) => Response | Promise<Response> | null = () => null,
+  frozen: { season: number }[] = [{ season: 2027 }],
+) {
+  clearResourceCache()
+
+  return serverThat((path, init) => {
+    if ((init?.method ?? 'GET') !== 'GET') {
+      return write(path, init)
+    }
+
+    if (path === '/api/frozen-seasons') {
+      return json(frozen)
+    }
+
+    return path === '/api/roster' ? json(roster) : null
+  })
+}
+
+async function table(): Promise<HTMLElement> {
+  return screen.findByRole('table', { name: 'Takmičari (administracija)' })
+}
+
+function rowOf(name: string): HTMLElement {
+  return must(screen.getByRole('link', { name }).closest('tr'), `the row of ${name}`)
+}
+
+function namesIn(of: HTMLElement): string[] {
+  return within(of)
+    .getAllByRole('row')
+    .slice(1)
+    .map((one) => within(one).getAllByRole('link')[0]?.textContent ?? '')
+}
+
+function bodyOf(init: RequestInit | undefined): unknown {
+  return JSON.parse(String(init?.body ?? 'null'))
+}
+
+/* The choice is kept for the visit, so each case starts from a visit nobody has chosen in. */
+beforeEach(forgetTheRosterChoice)
+
+describe('the screen „Takmičari”', () => {
+  it('opens on „Zahteva akciju” while the work list holds anybody, with the counts of people', async () => {
+    const server = serving(sample())
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+
+    const drawn = await table()
+
+    expect(screen.getByRole('button', { name: 'Zahteva akciju 5' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Svi takmičari 10' })).toHaveAttribute('aria-pressed', 'false')
+    /* The most pressing first: the payment, then the profile (the bio before the photo, older), then the
+       registration whose link ran out, then the reminder. */
+    expect(namesIn(drawn)).toEqual(['Milica Tasić', 'Jovana Radić', 'Ana Kovač', 'Nikola Jovanović', 'Sara Nikolić'])
+    expect(
+      within(screen.getByRole('group', { name: 'Vrste radne liste' }))
+        .getAllByRole('button')
+        .map((one) => one.textContent),
+    ).toEqual(['Uplate 1', 'Biografije 1', 'Fotografije 1', 'Nepotvrđene 1', 'Podsetnici 1'])
+    await waitFor(() => expect(document.title).toContain('Takmičari (administracija)'))
+
+    server.stop()
+  }, SLOW)
+
+  it('opens on „Svi takmičari” when nobody needs anything, and keeps what was chosen in the address', async () => {
+    const server = serving(sample((rows) => rows.map((one) => ({ ...one, tasks: [] }))))
+    const user = setupUser()
+    const first = renderAt(ADDRESS, 'superadmin')
+
+    const drawn = await table()
+
+    expect(screen.getByRole('button', { name: 'Svi takmičari 10' })).toHaveAttribute('aria-pressed', 'true')
+    /* By the member number, and the registrations with none at the end, the newest first. */
+    expect(namesIn(drawn)).toEqual([
+      'Stevan Ilić',
+      'Dragan Pavlović',
+      'Marko Petrović',
+      'Jovana Radić',
+      'Petar Lazić',
+      'Ana Kovač',
+      'Ivana Đorđević-Vukmirović',
+      'Milica Tasić',
+      'Nikola Jovanović',
+      'Sara Nikolić',
+    ])
+
+    await user.click(screen.getByRole('button', { name: 'Zahteva akciju 0' }))
+    expect(screen.getByText('Nijedan takmičar ne zahteva akciju.')).toBeVisible()
+    expect(first.router.state.location.search).toBe('?prikaz=akcija')
+    first.unmount()
+
+    /* A refresh is the same address drawn again, and the choice is there. */
+    renderAt(`${ADDRESS}?prikaz=akcija`, 'superadmin')
+    await screen.findByText('Nijedan takmičar ne zahteva akciju.')
+    expect(screen.getByRole('button', { name: 'Zahteva akciju 0' })).toHaveAttribute('aria-pressed', 'true')
+
+    server.stop()
+  }, SLOW)
+
+  it('keeps the kinds chosen in the address too, and leaves them there when the reader goes and comes back', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    const opened = renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+
+    const drawn = await table()
+    const kinds = screen.getByRole('group', { name: 'Vrste radne liste' })
+
+    await user.click(within(kinds).getByRole('button', { name: 'Biografije 1' }))
+    await user.click(within(kinds).getByRole('button', { name: 'Podsetnici 1' }))
+
+    expect(opened.router.state.location.search).toBe('?prikaz=akcija&vrsta=payment%2Cphoto%2Cunconfirmed')
+    expect(namesIn(drawn)).toEqual(['Milica Tasić', 'Ana Kovač', 'Nikola Jovanović'])
+
+    /* Switching on every kind again leaves the address plain, and the choice of the filter in it. */
+    await user.click(within(kinds).getByRole('button', { name: 'Biografije 1' }))
+    await user.click(within(kinds).getByRole('button', { name: 'Podsetnici 1' }))
+    expect(opened.router.state.location.search).toBe('?prikaz=akcija')
+    await user.click(within(kinds).getByRole('button', { name: 'Podsetnici 1' }))
+
+    /* Away to another screen and back with the button Back: the entry the reader stood on carries the choice, as
+       a choice is written over the entry and is not a step of its own. */
+    await act(async () => {
+      await opened.router.navigate('/sr')
+    })
+    await act(async () => {
+      await opened.router.navigate(-1)
+    })
+
+    await table()
+    expect(opened.router.state.location.search).toBe('?prikaz=akcija&vrsta=payment%2Cbio%2Cphoto%2Cunconfirmed')
+    expect(screen.getByRole('button', { name: 'Podsetnici 1' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Uplate 1' })).toHaveAttribute('aria-pressed', 'true')
+
+    server.stop()
+  }, SLOW)
+
+  it('keeps nothing of the choice in the browser, which the policy of privacy would have to name', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    const writing = vi.spyOn(Storage.prototype, 'setItem')
+
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(screen.getByRole('button', { name: 'Zahteva akciju 5' }))
+    await user.click(within(screen.getByRole('group', { name: 'Vrste radne liste' })).getByRole('button', { name: 'Uplate 1' }))
+
+    expect(writing).not.toHaveBeenCalled()
+    expect(window.sessionStorage).toHaveLength(0)
+    expect(window.localStorage).toHaveLength(0)
+
+    writing.mockRestore()
+    server.stop()
+  }, SLOW)
+
+  it('opens a return through the menu on what was chosen, the kinds included', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    const first = renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(screen.getByRole('button', { name: 'Zahteva akciju 5' }))
+    await user.click(within(screen.getByRole('group', { name: 'Vrste radne liste' })).getByRole('button', { name: 'Uplate 1' }))
+    first.unmount()
+
+    /* The address of the menu says nothing, and the screen reads what was left. */
+    const again = renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+    expect(screen.getByRole('button', { name: 'Zahteva akciju 5' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Uplate 1' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Biografije 1' })).toHaveAttribute('aria-pressed', 'true')
+    expect(again.router.state.location.search).toBe('')
+
+    server.stop()
+  }, SLOW)
+
+  it('lets the address win over what was chosen, and keeps what the address says', async () => {
+    const server = serving(sample())
+    const first = renderAt(`${ADDRESS}?prikaz=svi`, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+    expect(screen.getByRole('button', { name: 'Svi takmičari 10' })).toHaveAttribute('aria-pressed', 'true')
+    first.unmount()
+
+    /* The address says the other thing: it wins, whatever is kept. */
+    const second = renderAt(`${ADDRESS}?prikaz=akcija`, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+    expect(screen.getByRole('button', { name: 'Zahteva akciju 5' })).toHaveAttribute('aria-pressed', 'true')
+    second.unmount()
+
+    /* And what it said is what the next return finds. */
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+    await table()
+    expect(screen.getByRole('button', { name: 'Zahteva akciju 5' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Svi takmičari 10' })).toHaveAttribute('aria-pressed', 'false')
+
+    server.stop()
+  }, SLOW)
+
+  it('shows only the rows of the kinds chosen, and only the rows the search finds', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const drawn = await table()
+    const kinds = screen.getByRole('group', { name: 'Vrste radne liste' })
+
+    for (const off of ['Biografije 1', 'Fotografije 1', 'Nepotvrđene 1', 'Podsetnici 1']) {
+      await user.click(within(kinds).getByRole('button', { name: off }))
+    }
+
+    expect(namesIn(drawn)).toEqual(['Milica Tasić'])
+
+    await user.click(within(kinds).getByRole('button', { name: 'Uplate 1' }))
+    expect(screen.getByText('Nijedan takmičar ne zahteva akciju.')).toBeVisible()
+
+    await user.click(within(kinds).getByRole('button', { name: 'Podsetnici 1' }))
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Ime, prezime ili članski broj' }), '00004')
+
+    expect(namesIn(await table())).toEqual(['Ivana Đorđević-Vukmirović'])
+
+    await user.type(screen.getByRole('searchbox', { name: 'Ime, prezime ili članski broj' }), '9')
+    expect(screen.getByText('Nijedan takmičar ne odgovara pretrazi.')).toBeVisible()
+
+    server.stop()
+  }, SLOW)
+
+  it('draws the eight columns of two lines, each datum where the decisions put it', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+
+    const drawn = await table()
+
+    expect(within(drawn).getAllByRole('columnheader').map((one) => one.textContent)).toEqual([
+      'Takmičar',
+      'Datum prijave',
+      'Lokacija',
+      'Telefon',
+      'Članstvo',
+      'Preporuke',
+      'Profil',
+      'Komunikacija',
+    ])
+
+    const jovana = rowOf('Jovana Radić')
+
+    expect(within(jovana).getByText('000019 · Ž 25-39')).toBeVisible()
+    expect(within(jovana).getByText('23.10.2026.')).toBeVisible()
+    expect(within(jovana).getByText('Srbija')).toBeVisible()
+    /* The telephone tidied for the eye, and written as he wrote it in the box the pointer opens. */
+    expect(within(jovana).getByText('+381631112233')).toHaveAttribute('title', '063 111 2233')
+    expect(within(jovana).getByRole('link', { name: 'Odobri biografiju' })).toHaveAttribute(
+      'href',
+      '/sr/administracija/verifikacija/trkacki-profil',
+    )
+    expect(within(jovana).getByRole('link', { name: 'Fotografija' })).toHaveAttribute('href', '/sr/takmicar/000019/podaci')
+    expect(within(jovana).getByText('4.200 RSD')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+
+    const stevan = rowOf('Stevan Ilić')
+
+    expect(within(stevan).getByText('Oslobođen')).toBeVisible()
+    expect(within(stevan).getByRole('link', { name: 'Dodaj biografiju' })).toBeVisible()
+    expect(within(stevan).getByText('1 preporuka')).toBeVisible()
+    expect(within(rowOf('Marko Petrović')).getByText('4 preporuke')).toBeVisible()
+    expect(within(rowOf('Marko Petrović')).getByText('Balans')).toBeVisible()
+    /* The season on sale not held: what he is expected to send, in his money. */
+    expect(within(rowOf('Dragan Pavlović')).getByText('43 EUR')).toBeVisible()
+
+    const nikola = rowOf('Nikola Jovanović')
+
+    expect(within(nikola).getByText('Nepotvrđena · 14 dana')).toBeVisible()
+    expect(within(nikola).getByText('Bez telefona')).toBeInTheDocument()
+    expect(within(nikola).getByRole('checkbox', { name: 'Viber, Nikola Jovanović' })).toBeDisabled()
+    expect(within(nikola).queryByText(/·.*25-39/)).toBeNull()
+    expect(within(nikola).getByRole('link', { name: 'Nikola Jovanović' })).toHaveAttribute(
+      'href',
+      '/sr/administracija/podaci-clana/109',
+    )
+
+    /* A row with a task carries the line at its start; a row with none does not. */
+    expect(rowOf('Milica Tasić')).toHaveClass('two-lines__row--attention')
+    expect(stevan).not.toHaveClass('two-lines__row--attention')
+
+    server.stop()
+  }, SLOW)
+
+  it('shows the season chosen in the column Članstvo, the season on sale to begin with', async () => {
+    const server = serving(
+      sample(
+        (rows) =>
+          rows.map((one) => ({
+            ...one,
+            categories: [...one.categories, { season: 2028, ageBand: '55+', beginner: false }],
+          })),
+        2028,
+      ),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+
+    const season = screen.getByRole('combobox', { name: 'Sezona' })
+
+    expect(season).toHaveValue('2028')
+    expect(within(rowOf('Petar Lazić')).getByRole('checkbox', { name: 'Članstvo 2028, Petar Lazić' })).not.toBeChecked()
+    expect(within(rowOf('Petar Lazić')).getByText('000027 · M 55+')).toBeVisible()
+
+    await user.selectOptions(season, '2027')
+
+    expect(within(rowOf('Petar Lazić')).getByRole('checkbox', { name: 'Članstvo 2027, Petar Lazić' })).toBeChecked()
+    expect(within(rowOf('Petar Lazić')).getByText('000027 · M 40-54')).toBeVisible()
+
+    server.stop()
+  }, SLOW)
+})
+
+describe('the actions of a row, through the routes of today', () => {
+  it('confirms a payment off its line: the amount that arrived is written in and the booking names the line', async () => {
+    const server = serving(sample(), (path) => (path === '/api/payments' ? did() : null))
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(within(rowOf('Milica Tasić')).getByRole('button', { name: 'Potvrdi uplatu' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Aktiviranje članstva, 2027' })
+
+    expect(within(sheet).getByRole('textbox', { name: 'Uplaćeno (RSD)' })).toHaveValue('4800')
+
+    await user.click(within(sheet).getByRole('button', { name: 'Aktiviraj' }))
+
+    await screen.findByText('Uplata je upisana.')
+    const sent = must(
+      server.asked.find((one) => one.path === '/api/payments' && one.init?.method === 'POST'),
+      'the booking',
+    )
+
+    expect(bodyOf(sent.init)).toMatchObject({ competitorId: 108, received: 4800, statementLine: 7 })
+
+    server.stop()
+  }, SLOW)
+
+  it('cancels a membership of the season with the storno of today, and says a refusal beside the sheet', async () => {
+    let answer: Response = refused('theSeasonIsNotOffered', 409)
+    const server = serving(sample(), (path) => (path === '/api/members/000027/membership' ? answer : null))
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(within(rowOf('Petar Lazić')).getByRole('checkbox', { name: 'Članstvo 2027, Petar Lazić' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Storniraj uplatu za sezonu 2027?' })
+
+    await user.click(within(sheet).getByRole('button', { name: 'Da' }))
+    /* The refusal in the words of the request that met it, beside the question, and the sheet stays. */
+    expect(await within(sheet).findByText('Ova sezona se sada ne može menjati.')).toBeVisible()
+
+    answer = did()
+    await user.click(within(sheet).getByRole('button', { name: 'Da' }))
+    await screen.findByText('Članstvo je stornirano.')
+
+    const sent = server.asked.filter((one) => one.path === '/api/members/000027/membership')
+
+    expect(sent.map((one) => one.init?.method)).toEqual(['DELETE', 'DELETE'])
+    expect(bodyOf(sent[1]?.init)).toEqual({ basis: 'payment', season: 2027 })
+
+    server.stop()
+  }, SLOW)
+
+  it('activates the season on sale through the route of the payments, and grants a past season an exemption', async () => {
+    const server = serving(
+      sample(
+        (rows) =>
+          rows.map((one) => ({
+            ...one,
+            categories: [...one.categories, { season: 2028, ageBand: '55+', beginner: false }],
+          })),
+        2028,
+      ),
+      (path) => (path === '/api/payments' || path === '/api/members/000008/membership' ? did() : null),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(within(rowOf('Stevan Ilić')).getByRole('checkbox', { name: 'Članstvo 2028, Stevan Ilić' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Aktiviranje članstva, 2028' })
+
+    await user.type(within(sheet).getByRole('textbox', { name: 'Uplaćeno (RSD)' }), '4800')
+    await user.click(within(sheet).getByRole('button', { name: 'Aktiviraj' }))
+    await screen.findByText('Uplata je upisana.')
+    expect(bodyOf(server.asked.find((one) => one.path === '/api/payments' && one.init?.method === 'POST')?.init)).toMatchObject({
+      competitorId: 101,
+      received: 4800,
+    })
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sezona' }), '2027')
+    await user.click(within(rowOf('Dragan Pavlović')).getByRole('checkbox', { name: 'Članstvo 2027, Dragan Pavlović' }))
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Odobri oslobođenje od članarine za sezonu 2027?' })).getByRole(
+        'button',
+        { name: 'Da' },
+      ),
+    )
+    await screen.findByText('Oslobođenje je upisano.')
+    expect(bodyOf(server.asked.find((one) => one.path === '/api/members/000008/membership')?.init)).toEqual({
+      basis: 'feeExempt',
+      season: 2027,
+    })
+
+    server.stop()
+  }, SLOW)
+
+  it('opens the seasons of a member, and says why the past ones cannot be changed when the freeze cannot be read', async () => {
+    clearResourceCache()
+    const server = serverThat((path, init) => {
+      if ((init?.method ?? 'GET') !== 'GET') {
+        return null
+      }
+
+      if (path === '/api/frozen-seasons') {
+        return answeredWith(500)
+      }
+
+      return path === '/api/roster' ? json(sample()) : null
+    })
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(within(rowOf('Petar Lazić')).getByRole('button', { name: 'Sve sezone' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Sve sezone: Petar Lazić' })
+
+    expect(within(sheet).getByRole('checkbox', { name: '2027' })).toBeChecked()
+    expect(within(sheet).getByRole('button', { name: 'Promeni osnov u oslobođenje' })).toBeVisible()
+    expect(within(sheet).getByText('Prošle sezone se trenutno ne mogu menjati. Pokušaj ponovo za koji minut.')).toBeVisible()
+
+    await user.click(within(sheet).getByRole('button', { name: 'Zatvori' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    server.stop()
+  }, SLOW)
+
+  it('sends a new invitation, deletes a registration, and ticks the wish for Viber, each through its route', async () => {
+    const server = serving(sample(), (path) => {
+      if (path === '/api/members/000041/invitation') {
+        return json({ email: 'ivana@primer.rs' })
+      }
+
+      return path === '/api/members/unnumbered/109' || path === '/api/members/000019/data' ? did() : null
+    })
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+
+    await user.click(within(rowOf('Ivana Đorđević-Vukmirović')).getByRole('button', { name: 'Pošalji pozivnicu' }))
+    await screen.findByText(/Nova pozivnica je poslata/)
+
+    await user.click(within(rowOf('Jovana Radić')).getByRole('checkbox', { name: 'Viber, Jovana Radić' }))
+    await screen.findByText('Jovana Radić je označen za Viber zajednicu.')
+    expect(bodyOf(server.asked.find((one) => one.path === '/api/members/000019/data')?.init)).toEqual({
+      viberCommunity: true,
+    })
+
+    await user.click(within(rowOf('Nikola Jovanović')).getByRole('button', { name: 'Obriši prijavu' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Obriši prijavu?' })).getByRole('button', { name: 'Obriši' }))
+    await screen.findByText('Prijava je obrisana.')
+    expect(server.asked.find((one) => one.path === '/api/members/unnumbered/109')?.init?.method).toBe('DELETE')
+
+    server.stop()
+  }, SLOW)
+})
+
+describe('who is drawn the screen and its number', () => {
+  it('gives the superadmin the item „Takmičari” with the number of people its work list holds', async () => {
+    renderAt('/sr/administracija/clanovi', 'superadmin')
+
+    expect(await screen.findByRole('link', { name: 'Takmičari, 5 na čekanju' })).toHaveAttribute('href', ADDRESS)
+  }, SLOW)
+
+  it('gives the item no number while nobody needs anything', async () => {
+    const server = serving(sample((rows) => rows.map((one) => ({ ...one, tasks: [] }))))
+    renderAt('/sr/administracija/clanovi', 'superadmin')
+
+    await screen.findByRole('table', { name: 'Članovi' })
+    /* The item is drawn with nothing beside its name: „broj se pokazuje samo od 1 naviše” (owner, 19.12.2026). The
+       public list of competitors in the header is called „Takmičari” as well, so the item is told by its address. */
+    await waitFor(() => expect(document.querySelector(`a[href="${ADDRESS}"]`)).not.toBeNull())
+    /* Read once the list has arrived: the strip asks for it after it is drawn. */
+    await waitFor(() => expect(server.asked.some((one) => one.path === '/api/roster')).toBe(true))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(document.querySelector(`a[href="${ADDRESS}"]`)).toHaveAccessibleName('Takmičari')
+
+    server.stop()
+  }, SLOW)
+
+  it('draws a moderator no such item and never asks for the list, whatever his rights', async () => {
+    clearResourceCache()
+    const server = serverThat(() => null)
+    renderAt(
+      '/sr/administracija/clanovi',
+      'moderator',
+      null,
+      moderatorWith(['entity:members', 'queue:payments', 'queue:profiles']),
+    )
+
+    await screen.findByRole('table', { name: 'Članovi' })
+
+    expect(screen.getAllByRole('link', { name: /^Takmičari/ }).map((one) => one.getAttribute('href'))).not.toContain(
+      ADDRESS,
+    )
+    expect(server.asked.some((one) => one.path.startsWith('/api/roster'))).toBe(false)
+
+    server.stop()
+  }, SLOW)
+})
+
+/** What the server serves a reader of these rights (`RosterApi.Rights`): every field his rights do not open is absent. */
+function forRights(roster: Roster, rights: { members: boolean; payments: boolean; profiles: boolean }): Roster {
+  const money = ['city', 'country', 'memberships', 'currency', 'expected', 'price', 'balance', 'referrals'] as const
+  const members = ['phone', 'viber', 'invitation', 'emailConfirmed', 'mayBeDeleted'] as const
+  const kinds = { payment: rights.payments, bio: rights.profiles, photo: rights.profiles, unconfirmed: rights.members, reminder: rights.members }
+
+  return {
+    seasonOnSale: roster.seasonOnSale,
+    competitors: roster.competitors.map((one) => {
+      const kept: Record<string, unknown> = { ...one, tasks: one.tasks.filter((task) => kinds[task.kind]) }
+
+      for (const field of [...(rights.members || rights.payments ? [] : money), ...(rights.members ? [] : members)]) {
+        delete kept[field]
+      }
+
+      if (!rights.members && !rights.profiles) {
+        delete kept.bio
+        delete kept.photo
+      }
+
+      if (!rights.profiles) {
+        for (const what of ['bio', 'photo'] as const) {
+          if (kept[what] === 'waiting') {
+            kept[what] = 'approved'
+          }
+        }
+      }
+
+      return JSON.parse(JSON.stringify(kept))
+    }),
+  }
+}
+
+/** The screen as a moderator of these rights would be drawn it, on the day it opens to moderators: mounted by
+ *  itself, since its address is the superadmin's alone in phase 1 (`needs.ts`). */
+function drawnAs(rights: string[], roster: Roster) {
+  const server = serving(roster)
+
+  render(
+    <ClockProvider simulatedDay="2026-12-19">
+      <I18nProvider locale="sr">
+        <RoleProvider initialRole="moderator" initialModerator={moderatorWith(rights)}>
+          <SessionProvider initialMemberNumber={null}>
+            <MemoryRouter>
+              <RosterScreen />
+            </MemoryRouter>
+          </SessionProvider>
+        </RoleProvider>
+      </I18nProvider>
+    </ClockProvider>,
+  )
+
+  return server
+}
+
+describe('the screen as each right draws it', () => {
+  it('draws the moderator of the profiles his three columns and the kinds of his right alone', async () => {
+    const server = drawnAs(['queue:profiles'], forRights(sample(), { members: false, payments: false, profiles: true }))
+
+    const drawn = await table()
+
+    expect(within(drawn).getAllByRole('columnheader').map((one) => one.textContent)).toEqual([
+      'Takmičar',
+      'Datum prijave',
+      'Profil',
+    ])
+    expect(screen.getByRole('button', { name: 'Zahteva akciju 2' })).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      within(screen.getByRole('group', { name: 'Vrste radne liste' }))
+        .getAllByRole('button')
+        .map((one) => one.textContent),
+    ).toEqual(['Biografije 1', 'Fotografije 1'])
+    expect(namesIn(drawn)).toEqual(['Jovana Radić', 'Ana Kovač'])
+    expect(screen.queryByRole('link', { name: 'Import izvoda' })).toBeNull()
+
+    await setupUser().click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+
+    /* „Dodaj biografiju” is the members' (`PUT /api/members/{n}/bio`), so a profile with nothing in it offers him nothing. */
+    expect(within(rowOf('Stevan Ilić')).queryByRole('link', { name: 'Dodaj biografiju' })).toBeNull()
+    expect(within(rowOf('Stevan Ilić')).getByRole('link', { name: 'Fotografija' })).toBeVisible()
+
+    server.stop()
+  }, SLOW)
+
+  it('gives the moderator of the members no activation of the season on sale, whose route is the payments', async () => {
+    const server = drawnAs(['entity:members'], forRights(sample(), { members: true, payments: false, profiles: false }))
+
+    await table()
+    await setupUser().click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+
+    expect(within(rowOf('Milica Tasić')).queryByRole('button', { name: 'Potvrdi uplatu' })).toBeNull()
+    expect(within(rowOf('Dragan Pavlović')).getByRole('checkbox', { name: 'Članstvo 2027, Dragan Pavlović' })).toBeDisabled()
+    /* What is waiting is the profiles' to say: to him the bio of Jovana is the one approved. */
+    expect(within(rowOf('Jovana Radić')).getByRole('link', { name: 'Biografija' })).toBeVisible()
+
+    server.stop()
+  }, SLOW)
+
+  it('gives the moderator of the payments the activation and none of the columns of the members', async () => {
+    const server = drawnAs(['queue:payments'], forRights(sample(), { members: false, payments: true, profiles: false }))
+
+    const drawn = await table()
+
+    expect(within(drawn).getAllByRole('columnheader').map((one) => one.textContent)).toEqual([
+      'Takmičar',
+      'Datum prijave',
+      'Lokacija',
+      'Članstvo',
+      'Preporuke',
+    ])
+    expect(namesIn(drawn)).toEqual(['Milica Tasić'])
+    expect(within(rowOf('Milica Tasić')).getByRole('button', { name: 'Potvrdi uplatu' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Import izvoda' })).toHaveAttribute('href', '/sr/administracija/verifikacija/uplate')
+
+    server.stop()
+  }, SLOW)
+
+  it('draws empty the cells of a row the server sent without them', async () => {
+    const server = serving(
+      sample((rows) =>
+        rows.map((one) =>
+          one.competitorId === 101
+            ? {
+                ...one,
+                registeredOn: undefined,
+                city: undefined,
+                country: undefined,
+                referrals: undefined,
+                currency: undefined,
+                memberships: [],
+                invitation: 'noAccount' as const,
+              }
+            : one,
+        ),
+      ),
+    )
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await setupUser().click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+
+    const stevan = rowOf('Stevan Ilić')
+
+    expect(within(stevan).getByRole('checkbox', { name: 'Članstvo 2027, Stevan Ilić' })).toBeDisabled()
+    expect(within(stevan).queryByText(/preporuk/)).toBeNull()
+    expect(within(stevan).queryByText(/RSD|EUR/)).toBeNull()
+    expect(within(stevan).queryByText('Srbija')).toBeNull()
+    expect(within(stevan).getAllByText('–').length).toBeGreaterThan(0)
+
+    server.stop()
+  }, SLOW)
+})
+
+describe('the windows and the actions, at their edges', () => {
+  it('asks about the ground where nothing is typed and the balance covers the fee, and grants through the memberships', async () => {
+    const server = serving(
+      sample((rows) => rows.map((one) => (one.competitorId === 108 ? { ...one, balance: 4800, tasks: [] } : one))),
+      (path) => (path === '/api/memberships' ? did() : null),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(within(rowOf('Milica Tasić')).getByRole('checkbox', { name: 'Članstvo 2027, Milica Tasić' }))
+
+    let sheet = await screen.findByRole('dialog', { name: 'Aktiviranje članstva, 2027' })
+    const field = within(sheet).getByRole('textbox', { name: 'Uplaćeno (RSD)' })
+
+    /* An amount that cannot be read is said beside the field, and the press sends nothing. */
+    await user.type(field, 'pet')
+    expect(within(sheet).getByText('Iznos unesi samo ciframa, bez tačaka i zareza.')).toBeVisible()
+    await user.click(within(sheet).getByRole('button', { name: 'Aktiviraj' }))
+    expect(server.asked.some((one) => one.init?.method === 'POST')).toBe(false)
+
+    await user.clear(field)
+    await user.click(within(sheet).getByRole('checkbox'))
+    await user.click(within(sheet).getByRole('checkbox'))
+    await user.click(within(sheet).getByRole('button', { name: 'Aktiviraj' }))
+
+    sheet = await screen.findByRole('dialog')
+    await user.click(within(sheet).getByRole('button', { name: 'Odustani' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Aktiviranje članstva, 2027' })).getByRole('button', { name: 'Aktiviraj' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Odobri oslobođenje od članarine' }))
+
+    await screen.findByText('Uplata je upisana.')
+    expect(bodyOf(server.asked.find((one) => one.path === '/api/memberships')?.init)).toEqual({
+      competitorId: 108,
+      ground: 'feeExempt',
+    })
+
+    server.stop()
+  }, SLOW)
+
+  it('sends one storno for two presses on „Da” with nothing awaited between them', async () => {
+    let settle: (answer: Response) => void = () => undefined
+    const server = serving(sample(), (path) =>
+      path === '/api/members/000027/membership'
+        ? new Promise<Response>((resolve) => {
+            settle = resolve
+          })
+        : null,
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(within(rowOf('Petar Lazić')).getByRole('checkbox', { name: 'Članstvo 2027, Petar Lazić' }))
+
+    const da = within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' })
+
+    act(() => {
+      da.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+      da.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    })
+
+    await waitFor(() => expect(server.asked.some((one) => one.path === '/api/members/000027/membership')).toBe(true))
+    settle(did())
+    await screen.findByText('Članstvo je stornirano.')
+    expect(server.asked.filter((one) => one.path === '/api/members/000027/membership')).toHaveLength(1)
+
+    server.stop()
+  }, SLOW)
+
+  it('sends one invitation for two presses, says a refusal, and an address it was not told', async () => {
+    let settle: (answer: Response) => void = () => undefined
+    let answer: () => Response | Promise<Response> = () =>
+      new Promise<Response>((resolve) => {
+        settle = resolve
+      })
+    const server = serving(sample(), (path) => (path === '/api/members/000041/invitation' ? answer() : null))
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+
+    const invite = within(rowOf('Ivana Đorđević-Vukmirović')).getByRole('button', { name: 'Pošalji pozivnicu' })
+
+    act(() => {
+      invite.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+      invite.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    })
+    await waitFor(() => expect(server.asked.some((one) => one.path === '/api/members/000041/invitation')).toBe(true))
+    settle(refused('theMemberHasAPassword', 409))
+    await waitFor(() => expect(server.asked.filter((one) => one.path === '/api/members/000041/invitation')).toHaveLength(1))
+    await waitFor(() => expect(screen.getByText(/Zahtev nije prihvaćen|lozink/)).toBeVisible())
+
+    answer = () => did()
+    await user.click(within(rowOf('Ivana Đorđević-Vukmirović')).getByRole('button', { name: 'Pošalji pozivnicu' }))
+    await screen.findByText(/pozivnica je poslata/i)
+
+    server.stop()
+  }, SLOW)
+
+  it('ticks off the wish for Viber, ticks it for somebody with no number, and says a refusal', async () => {
+    let refusing = true
+    const server = serving(sample(), (path) => {
+      if (path === '/api/members/000027/data') {
+        return refusing ? refused('theViberCommunityHoldsThePhone', 409) : did()
+      }
+
+      return path === '/api/members/unnumbered/110/data' ? did() : null
+    })
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+
+    await user.click(within(rowOf('Petar Lazić')).getByRole('checkbox', { name: 'Viber, Petar Lazić' }))
+    await waitFor(() => expect(screen.getByText(/Viber/, { selector: '.roster__said *, .roster__said' })).toBeVisible())
+
+    refusing = false
+    await user.click(within(rowOf('Petar Lazić')).getByRole('checkbox', { name: 'Viber, Petar Lazić' }))
+    await screen.findByText('Petar Lazić više nije označen za Viber zajednicu.')
+    expect(bodyOf(server.asked.filter((one) => one.path === '/api/members/000027/data').at(-1)?.init)).toEqual({
+      viberCommunity: false,
+    })
+
+    await user.click(within(rowOf('Sara Nikolić')).getByRole('checkbox', { name: 'Viber, Sara Nikolić' }))
+    await waitFor(() => expect(server.asked.filter((one) => one.init?.method === 'PUT')).toHaveLength(3))
+    expect(server.asked.filter((one) => one.init?.method === 'PUT').at(-1)?.path).toBe('/api/members/unnumbered/110/data')
+    await screen.findByText('Sara Nikolić je označen za Viber zajednicu.')
+
+    server.stop()
+  }, SLOW)
+
+  it('changes the basis to the exemption from „Sve sezone”, and cancels and grants a season there', async () => {
+    const server = serving(
+      sample(
+        (rows) =>
+          rows.map((one) =>
+            one.competitorId === 105
+              ? {
+                  ...one,
+                  memberships: [
+                    { season: 2027, basis: 'payment' as const, ranked: false, paid: 4800, paidCurrency: 'RSD' },
+                    { season: 2028, basis: 'payment' as const, ranked: true, paid: 4800, paidCurrency: 'RSD' },
+                  ],
+                }
+              : one,
+          ),
+        2028,
+      ),
+      () => did(),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(within(rowOf('Petar Lazić')).getByRole('button', { name: 'Sve sezone' }))
+
+    let sheet = await screen.findByRole('dialog', { name: 'Sve sezone: Petar Lazić' })
+
+    expect(within(sheet).getByText(/bez prava rangiranja/)).toBeVisible()
+    await user.click(within(sheet).getByRole('button', { name: 'Promeni osnov u oslobođenje' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' }))
+    await screen.findByText('Osnov članstva je promenjen.')
+    expect(server.asked.find((one) => one.path === '/api/members/000027/membership')?.init?.method).toBe('PUT')
+
+    await user.click(within(rowOf('Petar Lazić')).getByRole('button', { name: 'Sve sezone' }))
+    sheet = await screen.findByRole('dialog', { name: 'Sve sezone: Petar Lazić' })
+    await user.click(within(sheet).getByRole('checkbox', { name: '2027' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Storniraj uplatu za sezonu 2027?' })).getByRole('button', { name: 'Da' }))
+    await screen.findByText('Članstvo je stornirano.')
+
+    await user.click(within(rowOf('Dragan Pavlović')).getByRole('button', { name: 'Sve sezone' }))
+    sheet = await screen.findByRole('dialog', { name: 'Sve sezone: Dragan Pavlović' })
+    await user.click(within(sheet).getByRole('checkbox', { name: '2027' }))
+    expect(await screen.findByRole('dialog', { name: 'Odobri oslobođenje od članarine za sezonu 2027?' })).toBeVisible()
+
+    server.stop()
+  }, SLOW)
+
+  it('switches off the box of a past season held while the freeze cannot be read, and draws a category it lacks empty', async () => {
+    clearResourceCache()
+    const roster = sample(
+      (rows) =>
+        rows.map((one) =>
+          one.competitorId === 110
+            ? one
+            : { ...one, categories: [...one.categories, { season: 2028, ageBand: '55+', beginner: false }] },
+        ),
+      2028,
+    )
+    const server = serverThat((path, init) => {
+      if ((init?.method ?? 'GET') !== 'GET') {
+        return null
+      }
+
+      if (path === '/api/frozen-seasons') {
+        return answeredWith(500)
+      }
+
+      return path === '/api/roster' ? json(roster) : null
+    })
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sezona' }), '2027')
+
+    expect(within(rowOf('Petar Lazić')).getByRole('checkbox', { name: 'Članstvo 2027, Petar Lazić' })).toBeDisabled()
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sezona' }), '2028')
+    expect(within(rowOf('Sara Nikolić')).queryByText(/Ž /)).toBeNull()
+
+    server.stop()
+  }, SLOW)
+})

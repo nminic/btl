@@ -297,6 +297,17 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     calls: [{ shape: 'dataOr', call: 'dataOr(frozenRead, [])' }],
   },
   {
+    file: 'pages/admin/Roster.tsx',
+    how: 'says',
+    why: 'The list of the screen „Takmičari” is read through `Resource`, which says a failed read with the button that asks again. The frozen seasons follow the decision of 24.11.2026 that `MemberSeasons.tsx` keeps (owner, PDL: „Kad ekran ne uspe da pročita koje su sezone zamrznute, ispod spiska sezona piše rečenica."): where `/api/frozen-seasons` failed, the window „Sve sezone” says `admin.pastSeasonsCannotBeChanged` under its list and every box but the season on sale is switched off, and so is the box of a past season in the table, held by `pages/admin/rosterScreen.test.tsx`. The empty list below is only what decides which boxes act while the read is on its way.',
+    calls: [{ shape: 'dataOr', call: 'dataOr(frozenRead, [])' }],
+  },
+  {
+    file: 'pages/admin/useRosterCount.ts',
+    how: 'boundary',
+    why: 'MY REASONING, the shape `useQueueCounts.ts` has: a COUNT beside „Takmičari” in the strip and inside the header\'s total, not a list. A count that waited for the file would hold up the strip and the header; while the file is on its way or failed the count is nought and no number is drawn beside the item, and the screen itself says a failed read when it is opened (`Roster.tsx`, through `Resource`).',
+  },
+  {
     file: 'pages/admin/PendingQueue.tsx',
     how: 'says',
     why: 'THE FILE\'S OWN: the queue of teams says `verification.membersFailed` and refuses the decision while the list of members failed, two states and not one. HELD since 07.11.2026 by `pages/member/proposeTeam.test.tsx` ("the queue of teams without the members"): the sentence is asked by its words from the dictionary, once, as the description of every button that would decide, with a press that takes nothing, and the state on its way is asked not to say it. No case held it before (a search of the tests for its key and its words found none).',

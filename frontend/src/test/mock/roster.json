@@ -1,0 +1,374 @@
+{
+  "seasonOnSale": 2027,
+  "competitors": [
+    {
+      "competitorId": 101,
+      "firstName": "Stevan",
+      "lastName": "Ilić",
+      "gender": "M",
+      "categories": [
+        {
+          "season": 2027,
+          "ageBand": "55+",
+          "beginner": false
+        }
+      ],
+      "tasks": [],
+      "memberNumber": "000003",
+      "registeredOn": "2026-10-23",
+      "city": "Niš",
+      "country": "RS",
+      "memberships": [
+        {
+          "season": 2027,
+          "basis": "feeExempt",
+          "ranked": true
+        }
+      ],
+      "currency": "RSD",
+      "expected": 4800,
+      "price": 4800,
+      "balance": 0,
+      "referrals": 1,
+      "phone": "+381 60 123 4000",
+      "viber": true,
+      "invitation": "passwordSet",
+      "emailConfirmed": true,
+      "mayBeDeleted": false,
+      "bio": "none",
+      "photo": "approved"
+    },
+    {
+      "competitorId": 102,
+      "firstName": "Dragan",
+      "lastName": "Pavlović",
+      "gender": "M",
+      "categories": [
+        {
+          "season": 2027,
+          "ageBand": "25-39",
+          "beginner": false
+        }
+      ],
+      "tasks": [],
+      "memberNumber": "000008",
+      "registeredOn": "2026-10-23",
+      "city": "Banja Luka",
+      "country": "BA",
+      "memberships": [],
+      "currency": "EUR",
+      "expected": 43,
+      "price": 40,
+      "balance": 0,
+      "referrals": 0,
+      "phone": "+387 65 123 456",
+      "viber": false,
+      "invitation": "passwordSet",
+      "emailConfirmed": true,
+      "mayBeDeleted": false,
+      "bio": "approved",
+      "photo": "none"
+    },
+    {
+      "competitorId": 103,
+      "firstName": "Marko",
+      "lastName": "Petrović",
+      "gender": "M",
+      "categories": [
+        {
+          "season": 2027,
+          "ageBand": "40-54",
+          "beginner": false
+        }
+      ],
+      "tasks": [],
+      "memberNumber": "000012",
+      "registeredOn": "2026-10-24",
+      "city": "Beograd",
+      "country": "RS",
+      "memberships": [
+        {
+          "season": 2027,
+          "basis": "balance",
+          "ranked": true
+        }
+      ],
+      "currency": "RSD",
+      "expected": 4800,
+      "price": 4800,
+      "balance": 600,
+      "referrals": 4,
+      "phone": "064-555-1212",
+      "viber": true,
+      "invitation": "passwordSet",
+      "emailConfirmed": true,
+      "mayBeDeleted": false,
+      "bio": "approved",
+      "photo": "approved"
+    },
+    {
+      "competitorId": 104,
+      "firstName": "Jovana",
+      "lastName": "Radić",
+      "gender": "F",
+      "categories": [
+        {
+          "season": 2027,
+          "ageBand": "25-39",
+          "beginner": false
+        }
+      ],
+      "tasks": [
+        {
+          "kind": "bio",
+          "since": "2026-12-16"
+        }
+      ],
+      "memberNumber": "000019",
+      "registeredOn": "2026-10-23",
+      "city": "Novi Sad",
+      "country": "RS",
+      "memberships": [
+        {
+          "season": 2027,
+          "basis": "payment",
+          "ranked": true,
+          "paid": 4200,
+          "paidCurrency": "RSD"
+        }
+      ],
+      "currency": "RSD",
+      "expected": 4800,
+      "price": 4800,
+      "balance": 0,
+      "referrals": 0,
+      "phone": "063 111 2233",
+      "viber": false,
+      "invitation": "passwordSet",
+      "emailConfirmed": true,
+      "mayBeDeleted": false,
+      "bio": "waiting",
+      "photo": "approved"
+    },
+    {
+      "competitorId": 105,
+      "firstName": "Petar",
+      "lastName": "Lazić",
+      "gender": "M",
+      "categories": [
+        {
+          "season": 2027,
+          "ageBand": "40-54",
+          "beginner": false
+        }
+      ],
+      "tasks": [],
+      "memberNumber": "000027",
+      "registeredOn": "2026-11-02",
+      "city": "Beograd",
+      "country": "RS",
+      "memberships": [
+        {
+          "season": 2027,
+          "basis": "payment",
+          "ranked": true,
+          "paid": 4800,
+          "paidCurrency": "RSD"
+        }
+      ],
+      "currency": "RSD",
+      "expected": 4800,
+      "price": 4800,
+      "balance": 1200,
+      "referrals": 2,
+      "phone": "+381641234567",
+      "viber": true,
+      "invitation": "passwordSet",
+      "emailConfirmed": true,
+      "mayBeDeleted": false,
+      "bio": "approved",
+      "photo": "approved"
+    },
+    {
+      "competitorId": 106,
+      "firstName": "Ana",
+      "lastName": "Kovač",
+      "gender": "F",
+      "categories": [
+        {
+          "season": 2027,
+          "ageBand": "25-39",
+          "beginner": true
+        }
+      ],
+      "tasks": [
+        {
+          "kind": "photo",
+          "since": "2026-12-17"
+        }
+      ],
+      "memberNumber": "000030",
+      "registeredOn": "2026-11-14",
+      "city": "Zagreb",
+      "country": "HR",
+      "memberships": [],
+      "currency": "EUR",
+      "expected": 43,
+      "price": 40,
+      "balance": 12.75,
+      "referrals": 1,
+      "phone": "+385 91 234 5678",
+      "viber": true,
+      "invitation": "passwordSet",
+      "emailConfirmed": true,
+      "mayBeDeleted": false,
+      "bio": "approved",
+      "photo": "waiting"
+    },
+    {
+      "competitorId": 107,
+      "firstName": "Ivana",
+      "lastName": "Đorđević-Vukmirović",
+      "gender": "F",
+      "categories": [
+        {
+          "season": 2027,
+          "ageBand": "24-",
+          "beginner": false
+        }
+      ],
+      "tasks": [],
+      "memberNumber": "000041",
+      "registeredOn": "2026-10-23",
+      "city": "Podgorica",
+      "country": "ME",
+      "memberships": [
+        {
+          "season": 2027,
+          "basis": "payment",
+          "ranked": true,
+          "paid": 43,
+          "paidCurrency": "EUR"
+        }
+      ],
+      "currency": "EUR",
+      "expected": 43,
+      "price": 40,
+      "balance": 30,
+      "referrals": 3,
+      "phone": "+382 67 123 456",
+      "viber": true,
+      "invitation": "due",
+      "emailConfirmed": false,
+      "mayBeDeleted": false,
+      "bio": "none",
+      "photo": "none"
+    },
+    {
+      "competitorId": 108,
+      "firstName": "Milica",
+      "lastName": "Tasić",
+      "gender": "F",
+      "categories": [
+        {
+          "season": 2027,
+          "ageBand": "40-54",
+          "beginner": false
+        }
+      ],
+      "tasks": [
+        {
+          "kind": "payment",
+          "since": "2026-12-17",
+          "line": 7,
+          "amount": 4800
+        }
+      ],
+      "registeredOn": "2026-12-10",
+      "city": "Subotica",
+      "country": "RS",
+      "memberships": [],
+      "currency": "RSD",
+      "expected": 4800,
+      "price": 4800,
+      "balance": 0,
+      "referrals": 0,
+      "phone": "0621230045",
+      "viber": true,
+      "invitation": "passwordSet",
+      "emailConfirmed": true,
+      "mayBeDeleted": true,
+      "bio": "none",
+      "photo": "none"
+    },
+    {
+      "competitorId": 109,
+      "firstName": "Nikola",
+      "lastName": "Jovanović",
+      "gender": "M",
+      "categories": [
+        {
+          "season": 2027,
+          "ageBand": "25-39",
+          "beginner": false
+        }
+      ],
+      "tasks": [
+        {
+          "kind": "unconfirmed",
+          "since": "2026-12-12"
+        }
+      ],
+      "registeredOn": "2026-12-05",
+      "city": "Kragujevac",
+      "country": "RS",
+      "memberships": [],
+      "currency": "RSD",
+      "expected": 4800,
+      "price": 4800,
+      "balance": 0,
+      "referrals": 0,
+      "viber": false,
+      "invitation": "passwordSet",
+      "emailConfirmed": false,
+      "mayBeDeleted": true,
+      "bio": "none",
+      "photo": "none"
+    },
+    {
+      "competitorId": 110,
+      "firstName": "Sara",
+      "lastName": "Nikolić",
+      "gender": "F",
+      "categories": [
+        {
+          "season": 2027,
+          "ageBand": "24-",
+          "beginner": false
+        }
+      ],
+      "tasks": [
+        {
+          "kind": "reminder",
+          "since": "2026-11-27"
+        }
+      ],
+      "registeredOn": "2026-11-20",
+      "city": "Novi Sad",
+      "country": "RS",
+      "memberships": [],
+      "currency": "RSD",
+      "expected": 4800,
+      "price": 4800,
+      "balance": 0,
+      "referrals": 0,
+      "phone": "+381 65 444 1234",
+      "viber": false,
+      "invitation": "passwordSet",
+      "emailConfirmed": true,
+      "mayBeDeleted": true,
+      "bio": "none",
+      "photo": "none"
+    }
+  ]
+}

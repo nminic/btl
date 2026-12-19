@@ -416,6 +416,12 @@ class RightsAtTheDoorTest {
 					   ADL A8 asks of every name on this list. */
 					"PUT /api/attendance/{id}", "DELETE /api/attendance/{id}",
 					"GET /api/verification",
+					/* THE LIST OF THE SCREEN „TAKMIČARI”, ADDED 19.12.2026, for `GET /api/verification`'s reason: any
+					   of three rights opens it and each opens a different part of every row (owner, 19.12.2026, „Moderator
+					   vidi samo kolone svog prava”), so one code on the route could only be one of the three. A reader
+					   who holds none is answered 404 down the road an address that is not there takes, a visitor 401
+					   by the chain; RosterApiTest holds both. */
+					"GET /api/roster",
 					"POST /api/registration", "GET /api/inbox", "POST /api/inbox",
 					/* MARKING A MESSAGE READ, ADDED 27.09.2026 WITH B142, PDL SECTION 27a. Its
 					   own entry rather than a third verb sharing GET/POST /api/inbox above -

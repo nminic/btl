@@ -6,6 +6,8 @@ import { isResource, serverThat } from '../test/serverAnswers'
 import { setupUser } from '../test/user'
 import { SessionProvider } from './SessionProvider'
 import { readerOf } from './theCachesFollowTheReader'
+import type { RosterTaskKind } from '../data/types'
+import { rememberedRosterChoice, rememberRosterChoice, type RosterChoice } from './theRosterChoiceOfTheReader'
 import { useSession } from './useSession'
 
 /**
@@ -542,5 +544,36 @@ describe('who is asking', () => {
 
   it('is somebody else when the member is somebody else', () => {
     expect(readerOf('000101', 7)).not.toBe(readerOf('000102', 7))
+  })
+})
+
+describe('the choice of the filters of „Takmičari”, which is the reader\'s own', () => {
+  const MADE: RosterChoice = { operational: 'all', kinds: new Set<RosterTaskKind>(['payment']) }
+
+  it('is gone when the reader signs out, so the next one in the same visit opens on the default', async () => {
+    const user = visit('000101')
+
+    rememberRosterChoice(MADE)
+    await user.click(screen.getByRole('button', { name: 'signs out' }))
+
+    expect(rememberedRosterChoice()).toBeNull()
+  })
+
+  it('is gone when somebody else signs in behind him', async () => {
+    const user = visit('000101')
+
+    rememberRosterChoice(MADE)
+    await user.click(screen.getByRole('button', { name: 'another member signs in' }))
+
+    expect(rememberedRosterChoice()).toBeNull()
+  })
+
+  it('stays when the same member is only told again', async () => {
+    const user = visit('000101')
+
+    rememberRosterChoice(MADE)
+    await user.click(screen.getByRole('button', { name: 'the same member is told again' }))
+
+    expect(rememberedRosterChoice()).toEqual(MADE)
   })
 })

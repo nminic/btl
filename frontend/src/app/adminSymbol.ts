@@ -38,6 +38,9 @@ export const ADMIN_SYMBOL = {
   speech: 'speech',
   /** Unos rezultata za događaj: a clipboard, a tool and not a queue. */
   clipboard: 'clipboard',
+  /* Two people: the screen „Takmičari” (owner, 19.12.2026), everybody in one list, and a drawing of its own beside
+     „Članovi”'s card (`adminStrip.test.tsx`: every screen of the strip has a drawing nobody else has). */
+  people: 'people',
 } as const
 
 export type AdminSymbol = (typeof ADMIN_SYMBOL)[keyof typeof ADMIN_SYMBOL]

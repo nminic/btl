@@ -220,6 +220,8 @@ export const BEHIND: [string, Role, string | null, string][] = [
   ['/sr/administracija/sponzori', 'superadmin', ADMIN, 'Sponzori'],
   ['/sr/administracija/strane', 'superadmin', ADMIN, 'Statične strane'],
   ['/sr/administracija/moderatori', 'superadmin', ADMIN, 'Moderatori'],
+  /* The roster of competitors with its work list (phase 1 of „Takmičari”), which the route table asks for. */
+  ['/sr/administracija/takmicari', 'superadmin', ADMIN, 'Takmičari'],
   /* The moderator's own screen, „Unos rezultata za događaj” (PDL P9, 19.10.2026). */
   ['/sr/administracija/unos-rezultata', 'superadmin', ADMIN, 'Unos rezultata za događaj'],
   /* The data of somebody with no member number, from the pencil on Uplate (owner, 10.11.2026), at the

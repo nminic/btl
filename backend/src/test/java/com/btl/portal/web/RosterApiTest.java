@@ -1,0 +1,467 @@
+package com.btl.portal.web;
+
+import com.btl.portal.TestcontainersConfiguration;
+import com.btl.portal.domain.token.SecretToken;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.StreamSupport;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+
+/**
+ * THE LIST OF THE SCREEN „TAKMIČARI” ({@link RosterApi}, owner, 19.12.2026): who is on it, what each right
+ * is served, and every kind of the work list in both of its states.
+ *
+ * <p><b>The day is 26.11.2027</b>, after the window of 2028 opened, so the season on sale (2028) is not the
+ * season being run (2027): a member of 2027 who has not renewed is „not a member of the season on sale” and
+ * still not a new registration, which is the state the decision of 19.12.2026 about reminders turns on.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+@Transactional
+class RosterApiTest {
+
+	private static final Instant TODAY = Instant.parse("2027-11-26T10:00:00Z");
+
+	private static final String THE_SUPERADMIN = "superadmin@primer.rs";
+
+	private static final String OVER_THE_MEMBERS = "moderator-clanovi@primer.rs";
+
+	private static final String OVER_THE_PAYMENTS = "moderator-uplate@primer.rs";
+
+	private static final String OVER_THE_PROFILES = "moderator-profili@primer.rs";
+
+	private static final String OVER_THE_EVENTS = "moderator-dogadjaji@primer.rs";
+
+	private static final String A_COMPETITOR = "takmicar@primer.rs";
+
+	@Autowired
+	private MockMvc http;
+
+	@Autowired
+	private JdbcClient db;
+
+	@Autowired
+	private AClockTheCaseMoves clock;
+
+	private final Map<String, SecretToken> sessions = new HashMap<>();
+
+	private final Map<String, Long> ids = new HashMap<>();
+
+	@BeforeEach
+	void everyKindOfCompetitor() {
+		clock.moveTo(TODAY);
+
+		/* A MEMBER OF 2027 WHO HAS NOT RENEWED, with a number and an approved bio and photo: a renewal, and no
+		   reminder for him (owner, 19.12.2026, „Ko je bio član ranije sezone ... ne ulazi sam”). */
+		long renewal = competitor("000004", "Rade", "Renic", "M", "dug opis", "+381 64 111 2222", true);
+		/* `HeldOn` books the payment the season stands on, 30 EUR with a fee of 3; what arrived is made 31, a
+		   reduced amount accepted, so „what arrived” and „what the price list charged” are two numbers. */
+		HeldOn.season(db, renewal, 2027, "payment");
+		db.sql("update payment set received = 31.00 where competitor_id = ?").param(renewal).update();
+		account("rade@primer.rs", renewal, "2026-11-01 10:00:00+00", true, true);
+		ids.put("renewal", renewal);
+
+		/* A MEMBER OF 2028 ON AN EXEMPTION, with no account at all: on the list by his number. */
+		long noAccount = competitor("000002", "Nada", "Nalogic", "F", "", null, false);
+		HeldOn.season(db, noAccount, 2028, "feeExempt");
+		ids.put("noAccount", noAccount);
+
+		/* A NEW REGISTRATION, confirmed, never a member, registered nine days ago: a reminder from the
+		   seventh day. */
+		long fresh = competitor(null, "Sara", "Sveza", "F", "", "0641234567", false);
+		account("sara@primer.rs", fresh, "2027-11-17 09:00:00+00", true, true);
+		ids.put("fresh", fresh);
+
+		/* A NEW REGISTRATION OF FIVE DAYS: not yet. */
+		long tooSoon = competitor(null, "Tara", "Tek", "F", "", null, false);
+		account("tara@primer.rs", tooSoon, "2027-11-21 09:00:00+00", true, true);
+		ids.put("tooSoon", tooSoon);
+
+		/* A REGISTRATION WHOSE LINK RAN OUT, and one whose link still holds. */
+		long ranOut = competitor(null, "Uros", "Uzalud", "M", "", null, false);
+		long ranOutAccount = account("uros@primer.rs", ranOut, "2027-11-10 09:00:00+00", false, true);
+		link(ranOutAccount, "2027-11-17 09:00:00+00");
+		ids.put("ranOut", ranOut);
+
+		long stillGood = competitor(null, "Vida", "Vazi", "F", "", null, false);
+		long stillGoodAccount = account("vida@primer.rs", stillGood, "2027-11-24 09:00:00+00", false, true);
+		link(stillGoodAccount, "2027-11-17 09:00:00+00");
+		link(stillGoodAccount, "2027-12-01 09:00:00+00");
+		ids.put("stillGood", stillGood);
+
+		/* A NEW REGISTRATION WHOSE MONEY ARRIVED ON A STATEMENT: a payment, and no reminder while it waits. */
+		long paying = competitor(null, "Milica", "Tasic", "F", "", null, false);
+		account("milica@primer.rs", paying, "2027-11-01 09:00:00+00", true, true);
+		ids.put("paying", paying);
+
+		/* AN ACCOUNT OLDER THAN THE DAY THE PORTAL KEPT: shown as 23.10.2026. */
+		long older = competitor("000006", "Olga", "Ostala", "F", "", null, false);
+		/* A BOOK NEVER GOES BELOW NOUGHT: the season held on a balance stands on money credited first. */
+		db.sql("insert into balance_entry (competitor_id, amount, currency, reason, season, occurred_at,"
+						+ " recorded_by_name) values (?, 30.00, 'EUR', 'overpayment', 2027,"
+						+ " timestamptz '2026-10-19 10:00:00+00', 'Blagajnik Probni')")
+				.param(older).update();
+		HeldOn.season(db, older, 2028, "balance");
+		account("olga@primer.rs", older, null, true, true);
+		ids.put("older", older);
+
+		/* THE HISTORY OF RACES: a competitor with neither a number nor an account, and on no list. */
+		ids.put("history", competitor(null, "Istorija", "Trka", "M", "", null, false));
+
+		/* A BIO AND A PHOTO WAITING FOR THE RENEWAL. */
+		waits(renewal, false, "2027-11-20 08:00:00+00");
+		waits(renewal, true, "2027-11-22 08:00:00+00");
+
+		/* A STATEMENT WITH TWO WAITING LINES: one names Milica Tasic and nobody else, the other names two
+		   namesakes and so nobody yet. */
+		/* One of the two registered yesterday, so she is on the list and has no task of her own: were a line with two
+		   candidates read as hers, she would carry a payment. */
+		long namesake = competitor(null, "Ana", "Dvojnik", "F", "", null, false);
+		account("ana@primer.rs", namesake, "2027-11-25 09:00:00+00", true, true);
+		competitor(null, "Ana", "Dvojnik", "F", "", null, false);
+		long statement = db.sql("insert into bank_statement (account, number, dated, loaded_at, loaded_by_name)"
+						+ " values ('160-0000000000001-11', 7, date '2027-11-25', timestamptz '2027-11-25 07:00:00+00',"
+						+ " 'Blagajnik Probni') returning id")
+				.query(Long.class).single();
+		ids.put("line", db.sql("insert into bank_statement_line (statement_id, position, order_number, payer, amount,"
+						+ " purpose, season) values (?, 1, 'NALOG-71', 'Milica Tasic', 4750.00, 'Clanarina', 2028)"
+						+ " returning id")
+				.param(statement).query(Long.class).single());
+		db.sql("insert into bank_statement_line (statement_id, position, order_number, payer, amount, purpose, season)"
+						+ " values (?, 2, 'NALOG-72', 'Ana Dvojnik', 4800.00, 'Clanarina', 2028)")
+				.param(statement).update();
+
+		/* A LINE THAT IS ALREADY RECORDED: Olga holds 2028 and is the one member of her name, so the line is not
+		   waiting for anybody and she carries no payment (the state of a line is `StatementApi`'s alone). */
+		db.sql("insert into bank_statement_line (statement_id, position, order_number, payer, amount, purpose, season)"
+						+ " values (?, 3, 'NALOG-73', 'Olga Ostala', 4800.00, 'Clanarina', 2028)")
+				.param(statement).update();
+
+		/* A REGISTRATION WITH NO NUMBER THAT HOLDS A SEASON, which no route of the portal writes (a season is held
+		   through a number) and the schema allows: not a man who was never a member, so no reminder however old. */
+		long odd = competitor(null, "Petra", "Prosla", "F", "", null, false);
+		HeldOn.season(db, odd, 2027, "feeExempt");
+		account("petra@primer.rs", odd, "2027-11-01 09:00:00+00", true, true);
+		ids.put("odd", odd);
+
+		/* A REFERRAL: Sara came by the renewal's link. */
+		db.sql("update competitor set referred_by = ? where id = ?").params(renewal, fresh).update();
+
+		staff(THE_SUPERADMIN, "superadmin", null);
+		staff(OVER_THE_MEMBERS, "moderator", "entity:members");
+		staff(OVER_THE_PAYMENTS, "moderator", "queue:payments");
+		staff(OVER_THE_PROFILES, "moderator", "queue:profiles");
+		staff(OVER_THE_EVENTS, "moderator", "entity:events");
+		staff(A_COMPETITOR, "competitor", null);
+	}
+
+	@Test
+	void aVisitorIsAskedToSignIn() throws Exception {
+		assertThat(http.perform(get("/api/roster")).andReturn().getResponse().getStatus()).isEqualTo(401);
+	}
+
+	@Test
+	void whoeverHoldsNoneOfTheThreeRightsIsToldThereIsNothingHere() throws Exception {
+		for (String refused : List.of(A_COMPETITOR, OVER_THE_EVENTS)) {
+			assertThat(http.perform(asking(refused)).andReturn().getResponse().getStatus()).as(refused).isEqualTo(404);
+		}
+	}
+
+	@Test
+	void everybodyWhoRegisteredOrWasGivenANumberIsOnItOnceAndTheHistoryOfRacesIsNot() throws Exception {
+		JsonNode roster = rosterFor(THE_SUPERADMIN);
+
+		assertThat(roster.path("seasonOnSale").asInt()).isEqualTo(2028);
+		assertThat(names(roster)).containsExactlyInAnyOrder("Rade Renic", "Nada Nalogic", "Sara Sveza", "Tara Tek",
+				"Uros Uzalud", "Vida Vazi", "Milica Tasic", "Olga Ostala", "Ana Dvojnik", "Petra Prosla");
+	}
+
+	@Test
+	void theSuperadminIsServedEveryFieldTheScreenReads() throws Exception {
+		JsonNode renewal = row(rosterFor(THE_SUPERADMIN), "Rade Renic");
+
+		assertThat(Answers.fieldsOf(renewal)).isEqualTo(Answers.servedFieldsUnder("roster.json", "competitors"));
+	}
+
+	@Test
+	void eachRightIsServedItsOwnColumnsAndNoOther() throws Exception {
+		Set<String> always = Set.of("competitorId", "memberNumber", "firstName", "lastName", "gender", "registeredOn",
+				"categories", "tasks");
+		Set<String> money = Set.of("city", "country", "memberships", "currency", "expected", "price", "balance",
+				"referrals");
+		Set<String> picture = Set.of("bio", "photo");
+		Set<String> members = Set.of("phone", "viber", "invitation", "emailConfirmed", "mayBeDeleted");
+
+		assertThat(Answers.fieldsOf(row(rosterFor(OVER_THE_PROFILES), "Rade Renic")))
+				.containsExactlyInAnyOrderElementsOf(union(always, picture));
+		assertThat(Answers.fieldsOf(row(rosterFor(OVER_THE_PAYMENTS), "Rade Renic")))
+				.containsExactlyInAnyOrderElementsOf(union(always, money));
+		assertThat(Answers.fieldsOf(row(rosterFor(OVER_THE_MEMBERS), "Rade Renic")))
+				.containsExactlyInAnyOrderElementsOf(union(always, union(money, union(picture, members))));
+	}
+
+	@Test
+	void theWorkListOfEachReaderHoldsOnlyTheTasksOfHisRight() throws Exception {
+		assertThat(tasks(rosterFor(THE_SUPERADMIN))).isEqualTo(Map.of(
+				"Rade Renic", List.of("bio 2027-11-20", "photo 2027-11-22"),
+				"Sara Sveza", List.of("reminder 2027-11-24"),
+				"Uros Uzalud", List.of("unconfirmed 2027-11-17"),
+				"Milica Tasic", List.of("payment 2027-11-25")));
+		assertThat(tasks(rosterFor(OVER_THE_PROFILES))).isEqualTo(Map.of(
+				"Rade Renic", List.of("bio 2027-11-20", "photo 2027-11-22")));
+		assertThat(tasks(rosterFor(OVER_THE_PAYMENTS))).isEqualTo(Map.of(
+				"Milica Tasic", List.of("payment 2027-11-25")));
+		assertThat(tasks(rosterFor(OVER_THE_MEMBERS))).isEqualTo(Map.of(
+				"Sara Sveza", List.of("reminder 2027-11-24"),
+				"Uros Uzalud", List.of("unconfirmed 2027-11-17")));
+	}
+
+	@Test
+	void aPaymentTaskNamesItsLineAndWhatArrivedOnIt() throws Exception {
+		JsonNode task = row(rosterFor(THE_SUPERADMIN), "Milica Tasic").path("tasks").get(0);
+
+		assertThat(task.path("line").asLong()).isEqualTo(ids.get("line"));
+		assertThat(task.path("amount").decimalValue()).isEqualByComparingTo("4750.00");
+	}
+
+	@Test
+	void aRenewalIsNotARemindedRegistrationAndNeitherIsAPaymentThatWaits() throws Exception {
+		/* THE SOURCE REPLACED: were „never a member” read as „not a member of the season on sale”, the renewal
+		   (000004, a member of 2027 only, on a day 2028 is on sale) would carry a reminder. */
+		assertThat(row(rosterFor(THE_SUPERADMIN), "Rade Renic").path("tasks").toString()).doesNotContain("reminder");
+
+		/* AND ONCE THE LINE IS SET ASIDE, MILICA IS A NEW REGISTRATION WITH NOTHING WAITING: the reminder is hers. */
+		db.sql("update bank_statement_line set set_aside_at = timestamptz '2027-11-26 08:00:00+00',"
+				+ " set_aside_by_name = 'Blagajnik Probni' where id = ?").param(ids.get("line")).update();
+
+		assertThat(tasks(rosterFor(THE_SUPERADMIN)).get("Milica Tasic")).containsExactly("reminder 2027-11-08");
+	}
+
+	@Test
+	void aLineAlreadyRecordedIsNobodysPaymentAndWhoHoldsASeasonIsNeverRemindedAsNew() throws Exception {
+		JsonNode roster = rosterFor(THE_SUPERADMIN);
+
+		assertThat(row(roster, "Olga Ostala").path("tasks")).isEmpty();
+		assertThat(row(roster, "Petra Prosla").path("tasks")).isEmpty();
+	}
+
+	@Test
+	void theBioAndThePhotoSayWhetherTheyWaitOnlyToTheProfiles() throws Exception {
+		JsonNode toTheProfiles = row(rosterFor(OVER_THE_PROFILES), "Rade Renic");
+		JsonNode toTheMembers = row(rosterFor(OVER_THE_MEMBERS), "Rade Renic");
+
+		assertThat(toTheProfiles.path("bio").asString() + " " + toTheProfiles.path("photo").asString())
+				.isEqualTo("waiting waiting");
+		assertThat(toTheMembers.path("bio").asString() + " " + toTheMembers.path("photo").asString())
+				.isEqualTo("approved approved");
+		assertThat(row(rosterFor(OVER_THE_MEMBERS), "Sara Sveza").path("bio").asString()).isEqualTo("none");
+	}
+
+	@Test
+	void theDayOfRegistrationIsKeptTheOlderAccountsDayAndNothingWithoutAnAccount() throws Exception {
+		JsonNode roster = rosterFor(THE_SUPERADMIN);
+
+		assertThat(row(roster, "Sara Sveza").path("registeredOn").asString()).isEqualTo("2027-11-17");
+		assertThat(row(roster, "Olga Ostala").path("registeredOn").asString()).isEqualTo("2026-10-23");
+		assertThat(row(roster, "Nada Nalogic").has("registeredOn")).isFalse();
+		assertThat(row(roster, "Nada Nalogic").path("invitation").asString()).isEqualTo("noAccount");
+	}
+
+	@Test
+	void theMembershipsCarryWhatArrivedForAPaymentAndTheBasisOtherwise() throws Exception {
+		JsonNode roster = rosterFor(THE_SUPERADMIN);
+		JsonNode renewal = row(roster, "Rade Renic").path("memberships").get(0);
+		JsonNode exempt = row(roster, "Nada Nalogic").path("memberships").get(0);
+
+		assertThat(renewal.path("season").asInt() + " " + renewal.path("basis").asString() + " "
+				+ renewal.path("paidCurrency").asString()).isEqualTo("2027 payment EUR");
+		assertThat(renewal.path("paid").decimalValue()).as("what arrived, and not the price list's 30 with its fee")
+				.isEqualByComparingTo("31.00");
+		assertThat(exempt.path("basis").asString()).isEqualTo("feeExempt");
+		assertThat(exempt.has("paid")).isFalse();
+		assertThat(row(roster, "Rade Renic").path("referrals").asInt()).isEqualTo(1);
+		assertThat(row(roster, "Sara Sveza").path("referrals").asInt()).isZero();
+	}
+
+	@Test
+	void theCategoryIsServedForEverySeasonFromTheFirstToTheOneOnSale() throws Exception {
+		assertThat(StreamSupport.stream(row(rosterFor(THE_SUPERADMIN), "Sara Sveza").path("categories").spliterator(),
+				false).map(one -> one.path("season").asInt()).toList()).containsExactly(2027, 2028);
+	}
+
+	@Test
+	void theTelephoneIsServedAsWrittenAndOnlyDeletableRegistrationsSayTheyMayBeDeleted() throws Exception {
+		JsonNode roster = rosterFor(OVER_THE_MEMBERS);
+
+		assertThat(row(roster, "Sara Sveza").path("phone").asString()).isEqualTo("0641234567");
+		assertThat(row(roster, "Rade Renic").path("viber").asBoolean()).isTrue();
+		assertThat(row(roster, "Sara Sveza").path("mayBeDeleted").asBoolean()).isTrue();
+		assertThat(row(roster, "Rade Renic").path("mayBeDeleted").asBoolean()).isFalse();
+		assertThat(row(roster, "Uros Uzalud").path("emailConfirmed").asBoolean()).isFalse();
+	}
+
+	private static Set<String> union(Set<String> one, Set<String> other) {
+		Set<String> both = new java.util.HashSet<>(one);
+		both.addAll(other);
+		return both;
+	}
+
+	private long competitor(String number, String first, String last, String gender, String bio, String phone,
+			boolean photo) {
+		Long photoId = photo ? db.sql("insert into photo (media_type, byte_size, digest, crop_x, crop_y, crop_diameter)"
+						+ " values ('image/jpeg', 1000, ?, 0.5, 0.5, 0.5) returning id")
+				.param(String.format("%064x", System.nanoTime())).query(Long.class).single() : null;
+
+		return db.sql("insert into competitor (member_number, first_name, last_name, gender, birth_date, place_id,"
+						+ " first_season, referral_code, bio, profile_hidden, birthday_shown, father_name, address,"
+						+ " shirt_size, health_statement_at, phone, viber_community_at, photo_id)"
+						+ " values (?, ?, ?, ?, date '1990-05-05', (select id from place where rank = 1), 2027,"
+						+ " substr(md5(random()::text), 1, 16), ?, false, 'none', 'Otac', 'Ulica 1', 'M',"
+						+ " timestamptz '2026-09-01 10:00:00+00', ?, case when ? then timestamptz"
+						+ " '2026-11-20 10:00:00+00' end, ?) returning id")
+				.params(number, first, last, gender, bio, phone, phone != null && number != null, photoId)
+				.query(Long.class).single();
+	}
+
+	private long account(String email, long competitor, String created, boolean confirmed, boolean password) {
+		return db.sql("insert into account (first_name, last_name, email, role_id, competitor_id, created_at,"
+						+ " email_confirmed_at, password_hash)"
+						+ " values ('Ime', 'Prezime', ?, (select id from role where code = 'competitor'), ?,"
+						+ " ?::timestamptz, case when ? then timestamptz '2026-12-01 10:00:00+00' end,"
+						+ " case when ? then '{bcrypt}probni' end) returning id")
+				.params(email, competitor, created, confirmed, password).query(Long.class).single();
+	}
+
+	private void link(long account, String expires) {
+		db.sql("insert into email_verification_token (account_id, token_hash, expires_at) values (?, ?, ?::timestamptz)")
+				.params(account, SecretToken.fresh().hash(), expires).update();
+	}
+
+	private void waits(long competitor, boolean picture, String raised) {
+		Long photoId = picture ? db.sql("insert into photo (media_type, byte_size, digest, crop_x, crop_y,"
+						+ " crop_diameter) values ('image/jpeg', 1000, ?, 0.5, 0.5, 0.5) returning id")
+				.param(String.format("%064x", System.nanoTime() + 7)).query(Long.class).single() : null;
+
+		db.sql("insert into verification (queue, competitor_id, subject, body, photo_id, raised_at, state)"
+						+ " values ('profiles', ?, 'Profil', ?, ?, ?::timestamptz, 'waiting')")
+				.params(competitor, picture ? "" : "novi opis", photoId, raised).update();
+	}
+
+	private void staff(String email, String role, String right) {
+		db.sql("insert into account (first_name, last_name, email, role_id)"
+						+ " values ('Ime', 'Prezime', ?, (select id from role where code = ?))")
+				.params(email, role).update();
+
+		if (right != null) {
+			db.sql("insert into account_admin_right (account_id, right_code)"
+							+ " values ((select id from account where email = ?), ?)")
+					.params(email, right).update();
+		}
+
+		sessions.put(email, ASessionOfACase.openFor(db, email, clock.instant()));
+	}
+
+	private MockHttpServletRequestBuilder asking(String email) {
+		return get("/api/roster").cookie(new Cookie(SessionCookie.NAME, sessions.get(email).secret()));
+	}
+
+	private JsonNode rosterFor(String email) throws Exception {
+		var response = http.perform(asking(email)).andReturn().getResponse();
+
+		assertThat(response.getStatus()).as("asked by %s", email).isEqualTo(200);
+
+		return new ObjectMapper().readTree(response.getContentAsString(StandardCharsets.UTF_8));
+	}
+
+	private static List<String> names(JsonNode roster) {
+		return StreamSupport.stream(roster.path("competitors").spliterator(), false)
+				.map(one -> one.path("firstName").asString() + " " + one.path("lastName").asString()).toList();
+	}
+
+	private static JsonNode row(JsonNode roster, String name) {
+		return StreamSupport.stream(roster.path("competitors").spliterator(), false)
+				.filter(one -> (one.path("firstName").asString() + " " + one.path("lastName").asString()).equals(name))
+				.findFirst().orElseThrow(() -> new AssertionError("no " + name + " on the list"));
+	}
+
+	private static Map<String, List<String>> tasks(JsonNode roster) {
+		Map<String, List<String>> tasks = new LinkedHashMap<>();
+
+		for (JsonNode one : roster.path("competitors")) {
+			List<String> his = StreamSupport.stream(one.path("tasks").spliterator(), false)
+					.map(task -> task.path("kind").asString() + " " + task.path("since").asString()).toList();
+
+			if (!his.isEmpty()) {
+				tasks.put(one.path("firstName").asString() + " " + one.path("lastName").asString(), his);
+			}
+		}
+
+		return tasks;
+	}
+
+	static final class AClockTheCaseMoves extends Clock {
+
+		private Instant now;
+
+		private AClockTheCaseMoves(Instant now) {
+			this.now = now;
+		}
+
+		void moveTo(Instant when) {
+			this.now = when;
+		}
+
+		@Override
+		public Instant instant() {
+			return now;
+		}
+
+		@Override
+		public ZoneId getZone() {
+			return ZoneOffset.UTC;
+		}
+
+		@Override
+		public Clock withZone(ZoneId zone) {
+			return Clock.fixed(now, zone);
+		}
+	}
+
+	@TestConfiguration(proxyBeanMethods = false)
+	static class TheClockTheseCasesUse {
+
+		@Bean
+		@Primary
+		AClockTheCaseMoves aClockTheCaseMoves() {
+			return new AClockTheCaseMoves(TODAY);
+		}
+	}
+}

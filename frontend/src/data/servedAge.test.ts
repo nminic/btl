@@ -355,8 +355,16 @@ describe('which fields the portal serves', () => {
        its two lines of description and the address of its logo, and the only numbers are a key and a
        place in the manual order, neither year-shaped. The front page's file answers nobody on purpose
        (`servedShape.test.ts` says why), so it adds two paths; the list adds ten. Added to the snapshot by
+       hand.
+
+       **Twenty-seven files since 19.12.2026: `roster.json`, the list of the screen „Takmičari” of the
+       administration (`RosterApi`, owner, 19.12.2026).** One row per competitor, each group of fields served
+       only where the reader's rights open it. About his age it carries what `members.json` already carries:
+       the band and the beginner's mark of each season, never a year of birth. Its three seasons (the season on
+       sale, the season of each category, the season of each membership) are named in `MAY_HOLD_A_YEAR`; the
+       registration day is a day the account was created, and the money is money. Added to the snapshot by
        hand. */
-    expect(Object.keys(served)).toHaveLength(26)
+    expect(Object.keys(served)).toHaveLength(27)
     expect(Object.values(served).flat().length).toBeGreaterThan(100)
     expect(Object.values(served).flat().filter((one) => one.includes('.')).length).toBeGreaterThan(
       10,
@@ -503,6 +511,13 @@ describe('what the portal serves about how old somebody is', () => {
        this whole guard is about. */
     'results.json:id',
     'results.json:seconds',
+    /* THREE SEASONS AND NOT A YEAR OF BIRTH, since 19.12.2026 (`RosterApi`): the season on sale, read once off
+       the clock as `members.json:seasonOnSale` is; the season of each category, from the first season of the
+       league to the season on sale; and the season of each membership, which `membership` cannot hold before
+       2027. Served to the administration only. Their value in the file is 2027, the first season of the league. */
+    'roster.json:competitors.categories.season',
+    'roster.json:competitors.memberships.season',
+    'roster.json:seasonOnSale',
   ]
 
   /**

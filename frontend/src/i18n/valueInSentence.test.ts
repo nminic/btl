@@ -270,6 +270,7 @@ describe('a sentence with a value put into it', () => {
          je", all in figures, so none has a case to be wrong in. */
       '? (RaceForTheRun.tsx)',
       '? (ReviewQueue.tsx)',
+      '? (RosterWindows.tsx)',
       '? (SendBack.tsx)',
       /* The sentence of the unpaid season, made by the inbox line of an invitation from a key held
          in a map (`words[standing.accept]`, `member/teamWrites.ts`), with the season as its one
@@ -631,6 +632,16 @@ describe('a sentence with a value put into it', () => {
       'review.sweptLeft',
       'rights.box',
       'rights.granted',
+      /* THE SCREEN „TAKMIČARI” (19.12.2026): the season a window or a box is about, the name of the man, the
+         number of referrals and the days a registration has waited, each a value put into its sentence. */
+      'rosterScreen.activateTitle',
+      'rosterScreen.membershipOf',
+      'rosterScreen.referrals',
+      'rosterScreen.seasonsTitle',
+      'rosterScreen.unconfirmedFor',
+      'rosterScreen.viberOf',
+      'rosterScreen.viberOff',
+      'rosterScreen.viberOn',
       /* „{date}: sve trke tog dana…": the date opens the sentence as its subject. */
       'seo.calendarDay.recordDescription <- formatDate',
       'seo.calendarDay.recordTitle <- formatDate',

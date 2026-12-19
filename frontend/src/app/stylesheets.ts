@@ -93,3 +93,6 @@ import '../pages/admin/AdminEvents.css'
 /* The entry of results by the league (04.12.2026): placed last, so it wins only the ties it is in. Every selector in it
    is its own (`league-`), and its table wears no `.table`, so nothing of `styles/table.css` argues with it. */
 import '../pages/event/EnterResults.css'
+import '../components/TwoLines.css'
+import '../components/FilterRow.css'
+import '../pages/admin/Roster.css'

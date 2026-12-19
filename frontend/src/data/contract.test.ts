@@ -102,6 +102,9 @@ describe('the list of resources', () => {
          at `/api/results/runners`. The first name with a slash under a name that is itself a
          resource, which `test/setup.ts` answers off `mock/results/runners.json`. */
       'results/runners',
+      /* Twenty-six since 19.12.2026, with the screen „Takmičari” of the administration (`RosterApi`): one row per
+         competitor, each column served only where the reader's rights open it. */
+      'roster',
       /* Twenty-five since 24.11.2026, with the sponsors entered in the administration (PDL, „Strana za
          upravljanje sponzorima"): the front page's sponsor of the day and strip at `/api/sponsors`
          (`SponsorApi`), asked in the reader's language as `pages` is, and the administration's list at

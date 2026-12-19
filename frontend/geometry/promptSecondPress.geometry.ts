@@ -257,6 +257,18 @@ const SHEETS: Sheet[] = [
     ],
   },
   {
+    /* The roster of competitors (PR 930, 19.12.2026): the question „Obriši prijavu?” of a registration that never
+       confirmed its address, opened from its row. The roster is served whole, so the sample's own answer is used,
+       and the first row that offers the deletion is the one pressed. The screen is the superadmin's alone. */
+    draws: 'pages/admin/RosterWindows.tsx',
+    reaches: { width: 360, text: 200 },
+    path: '/sr/administracija/takmicari?prikaz=akcija',
+    ready: '.roster table tbody tr',
+    answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [] },
+    asks: 'Obriši prijavu?',
+    opener: (page) => page.getByRole('button', { name: 'Obriši prijavu' }).filter({ visible: true }).first(),
+  },
+  {
     draws: 'pages/admin/TeamMembers.tsx',
     reaches: { width: 360, text: 200 },
     path: '/sr/administracija/timovi',

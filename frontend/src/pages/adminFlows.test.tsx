@@ -225,12 +225,18 @@ describe('the panel', () => {
        (`queues.ts`, `notMembersYet`), so its part of this sum comes from
        `src/test/mock/payments.json` - four accounts - where it used to come from the three
        rows the verification fixture carried under that word. Nothing in the backend has ever
-       written that word, so the old three were the fixture and nothing else. */
+       written that word, so the old three were the fixture and nothing else.
+
+       TWENTY AND NOT FIFTEEN SINCE 19.12.2026, for the superadmin only: the screen „Takmičari” stands in his
+       strip with the number of people its work list holds, and „zaglavlje „Administracija N” ostaje zbir brojeva
+       svih stavki” (owner's log, 19.12.2026, derived and told). `src/test/mock/roster.json` holds five people with
+       a task, and the header adds them; a moderator, who cannot open that screen, is counted as before
+       (`pages/admin/rosterScreen.test.tsx`). */
     renderAt('/sr/administracija/verifikacija/rezultati', 'superadmin')
 
     const said = await screen.findByRole('link', { name: /^Administracija, \d+ na čekanju$/ })
 
-    expect(said).toHaveAccessibleName('Administracija, 15 na čekanju')
+    expect(said).toHaveAccessibleName('Administracija, 20 na čekanju')
   })
 })
 
