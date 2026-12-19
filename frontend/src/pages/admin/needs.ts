@@ -1,6 +1,7 @@
 import { UNNUMBERED_DATA_ADDRESS } from '../../app/routes'
 import { isStaff, type Role } from '../../roles/context'
 import { ENTITY_FORMS, MEMBERS, type EntityDef } from './entityForms'
+import { ROSTER_PATH } from './rosterList'
 import { QUEUE, QUEUES, type Queue } from './queues'
 import { entityRight, queueRight, type Right } from './rights'
 
@@ -88,6 +89,11 @@ export const NEEDS: Record<string, Need> = {
   /* The data of somebody with no member number ask what the data of a member ask: „Podatke člana bez
      članskog broja menjaju isti kao danas: admin i moderator sa pravom nad članovima" (owner, 10.11.2026). */
   [UNNUMBERED_DATA_ADDRESS]: needForEntity(MEMBERS),
+  /* THE SCREEN „TAKMIČARI”, TO THE SUPERADMIN ALONE until every phase is built and checked (owner, 19.12.2026:
+     „nova stavka „Takmičari” se crta samo superadminu; stari ekrani Uplate i Trkački profil ostaju dok sve faze
+     nisu gotove i proverene”). Its route already serves by the rights (`RosterApi`), so opening it to the
+     moderators later is this one line. */
+  [ROSTER_PATH]: { of: 'superadmin' },
 }
 
 /** What an address asks for, or nothing where it asks for nothing: every screen

@@ -256,6 +256,15 @@
      be free to move apart. Both clear 4.5:1 on the surface. */
   --danger: #ff8a72;
 
+  /* What asks the administration for something, on the screen „Takmičari” (owner, 19.12.2026: „narandžasta
+     samo za ono što traži pažnju administratora”): an orange that is neither a length of a race nor gold.
+     9,38:1 on the page and 8,28:1 on the surface, so it clears 4,5:1 as text and as the line at the start of
+     a row. */
+  --attention: #f5a04a;
+  /* An action that may be done and need not be („neobavezne radnje ... manje upadljive”, owner, 19.12.2026):
+     quieter than a link and still 9,2:1 on the page and 8,12:1 on the surface (ADL A7). */
+  --quiet-link: #9fb3cf;
+
   /* What lies over the part of a picture a crop throws away.
      Owner, 12.08.2026: „zatamnjen ali dovoljno vidljiv ostatak". Both halves of
      that sentence are a measurement. Dark enough that the kept square reads as

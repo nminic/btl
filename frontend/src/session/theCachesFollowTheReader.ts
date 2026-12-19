@@ -71,6 +71,10 @@ export const ANSWERED_TO_THE_READER = [
   'comments',
   'verification',
   'leagues',
+  /* THE LIST OF THE SCREEN „TAKMIČARI” (`RosterApi`, 19.12.2026), answered by the reader's rights column by
+     column: a moderator who signs in behind the superadmin in the same visit must not be drawn the
+     superadmin's columns out of the cache. */
+  'roster',
 ] as const satisfies readonly ResourceName[]
 
 /**

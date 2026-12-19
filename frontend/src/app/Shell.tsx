@@ -6,6 +6,7 @@ import { useI18n } from '../i18n/useI18n'
 import { useMayOpen, usePermittedQueues, useWhatTheCountsMayAsk } from '../pages/admin/mayOpen'
 import { usePendingForTheCount } from '../pages/admin/pending'
 import { notMembersYetIn, totalWaiting } from '../pages/admin/queues'
+import { useRosterCount } from '../pages/admin/useRosterCount'
 import { useRole } from '../roles/useRole'
 import { useServerIsStillBeingAsked } from '../session/useServerIsStillBeingAsked'
 import { useSession } from '../session/useSession'
@@ -85,8 +86,11 @@ function useWaiting(): number {
      counted the rest would send him looking for work he cannot reach and is not
      shown anywhere (owner, 30.07.2026). */
   const queues = usePermittedQueues()
+  /* AND THE WORK LIST OF THE SCREEN „TAKMIČARI”, for whoever may open it: „zaglavlje „Administracija N” ostaje
+     zbir brojeva svih stavki” (owner's log, 19.12.2026, derived and told). Nought for everybody else. */
+  const roster = useRosterCount() ?? 0
 
-  return totalWaiting(
+  return roster + totalWaiting(
     {
       notMembersYet: notMembersYetIn(dataOr(due, null)),
       items: dataOr(items, []),

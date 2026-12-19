@@ -1,0 +1,236 @@
+import type { RosterRow, RosterTaskKind } from '../../data/types'
+
+/** Where the screen „Takmičari” answers, below the language. */
+export const ROSTER_PATH = 'administracija/takmicari'
+
+/**
+ * WHAT THE SCREEN „TAKMIČARI” WORKS OUT FROM THE WHOLE LIST, with no screen in it, so every rule can be
+ * asked without mounting a table (owner, 19.12.2026, PDL „Ekran „Takmičari” u administraciji”).
+ *
+ * The list arrives whole and nothing pages it (owner: „Bez serverske paginacije”), so every count here is
+ * over the whole list and never over what one screen shows.
+ */
+
+/** The two operational filters (owner, 19.12.2026: „filteri „Svi takmičari” i „Zahteva akciju””). */
+export type Operational = 'all' | 'action'
+
+/**
+ * THE PRIORITY OF EACH KIND, the specification's own order, which the owner accepted: „1. Nerešene uplate.
+ * 2. Moderacija profila. 3. Nepotvrđene prijave. 4. Podsetnici za uplatu.” A bio and a photo are one step,
+ * „Moderacija profila”.
+ */
+export const PRIORITY: Record<RosterTaskKind, number> = {
+  payment: 0,
+  bio: 1,
+  photo: 1,
+  unconfirmed: 2,
+  reminder: 3,
+}
+
+/** The kinds a row has a task of, each once. */
+export function kindsOf(row: RosterRow): Set<RosterTaskKind> {
+  return new Set(row.tasks.map((task) => task.kind))
+}
+
+/** Whether the row has a task of one of the chosen kinds. */
+export function needsActionOf(row: RosterRow, chosen: ReadonlySet<RosterTaskKind>): boolean {
+  return row.tasks.some((task) => chosen.has(task.kind))
+}
+
+/**
+ * THE COUNTS OF THE TWO FILTERS AND OF EVERY KIND, and every one of them is a count of PEOPLE: „Broj radne
+ * liste je broj jedinstvenih takmičara” (owner, 19.12.2026), and a kind's count is how many people have a
+ * task of it, never how many tasks there are.
+ */
+export function countsOf(rows: readonly RosterRow[]): {
+  all: number
+  action: number
+  kinds: Record<RosterTaskKind, number>
+} {
+  const kinds: Record<RosterTaskKind, number> = { payment: 0, bio: 0, photo: 0, unconfirmed: 0, reminder: 0 }
+
+  for (const row of rows) {
+    for (const kind of kindsOf(row)) {
+      kinds[kind] += 1
+    }
+  }
+
+  return { all: rows.length, action: rows.filter((row) => row.tasks.length > 0).length, kinds }
+}
+
+/**
+ * „SVI TAKMIČARI” WITH NO SORT CHOSEN (owner, 19.12.2026): „ide po članskom broju, a prijave bez broja na
+ * kraju, najnovije prve.” Two registrations of one day are ordered by the key, the later first, so the
+ * order is total.
+ */
+export function inTheOrderOfAll(rows: readonly RosterRow[]): RosterRow[] {
+  return [...rows].sort((one, other) => {
+    if (one.memberNumber !== undefined && other.memberNumber !== undefined) {
+      return one.memberNumber.localeCompare(other.memberNumber)
+    }
+
+    if (one.memberNumber !== undefined || other.memberNumber !== undefined) {
+      return one.memberNumber === undefined ? 1 : -1
+    }
+
+    const day = (other.registeredOn ?? '').localeCompare(one.registeredOn ?? '')
+
+    return day !== 0 ? day : other.competitorId - one.competitorId
+  })
+}
+
+/** The most pressing of a row's tasks among the chosen kinds: its priority and the day it began. */
+function mostPressing(row: RosterRow, chosen: ReadonlySet<RosterTaskKind>): { step: number; since: string } {
+  return row.tasks
+    .filter((task) => chosen.has(task.kind))
+    .map((task) => ({ step: PRIORITY[task.kind], since: task.since }))
+    .reduce((best, one) =>
+      one.step < best.step || (one.step === best.step && one.since < best.since) ? one : best,
+    )
+}
+
+/**
+ * „ZAHTEVA AKCIJU” IN THE ORDER OF ITS PRIORITY (the specification, accepted by the owner): the most
+ * pressing kind first, and „Unutar istog prioriteta najstariji nerešeni zahtev prvi”. Only the rows with a
+ * task of a chosen kind, because „Tabela uvek pokazuje samo redove koji odgovaraju izabranom filteru”.
+ */
+export function inTheOrderOfAction(rows: readonly RosterRow[], chosen: ReadonlySet<RosterTaskKind>): RosterRow[] {
+  return rows
+    .filter((row) => needsActionOf(row, chosen))
+    .map((row) => ({ row, pressing: mostPressing(row, chosen) }))
+    .sort(
+      (one, other) =>
+        one.pressing.step - other.pressing.step ||
+        one.pressing.since.localeCompare(other.pressing.since) ||
+        one.row.competitorId - other.row.competitorId,
+    )
+    .map(({ row }) => row)
+}
+
+/**
+ * THE SEARCH (the specification, accepted: „Obezbediti brzu pretragu po: Imenu. Prezimenu. Članskom broju.”):
+ * a part of the member number, or a part of the name and surname joined by a space, the shape
+ * `PaymentsDueApi` searches in, so a name copied whole off a bank statement is found.
+ */
+export function matches(row: RosterRow, term: string): boolean {
+  const asked = term.trim().toLocaleLowerCase('sr')
+
+  if (asked === '') {
+    return true
+  }
+
+  return (
+    (row.memberNumber ?? '').includes(asked) ||
+    `${row.firstName} ${row.lastName}`.toLocaleLowerCase('sr').includes(asked)
+  )
+}
+
+/**
+ * THE CALLING CODE OF EACH COUNTRY A MEMBER MAY LIVE IN, for the display of a telephone and nothing else.
+ * A country not named here is left as written, which the decision allows: „broj koji se ne da srediti
+ * pokazuje se kako je upisan”.
+ */
+const CALLING_CODES: Record<string, string> = {
+  AL: '355',
+  AT: '43',
+  BA: '387',
+  BG: '359',
+  CH: '41',
+  DE: '49',
+  GR: '30',
+  HR: '385',
+  HU: '36',
+  IT: '39',
+  ME: '382',
+  MK: '389',
+  RO: '40',
+  RS: '381',
+  SI: '386',
+  XK: '383',
+}
+
+/**
+ * A TELEPHONE AS THE TABLE SHOWS IT (owner, 19.12.2026, chosen with the assistant's recommendation):
+ * „Tabela skida razmake i crtice i dopisuje pozivni broj države člana kad broj počinje nulom; upisan podatak
+ * se ne menja, a broj koji se ne da srediti pokazuje se kako je upisan.”
+ *
+ * A number starting with two noughts already carries a calling code, so the two noughts are written as
+ * the plus they stand for rather than given a second code (the assistant's reasoning: a code put before
+ * „00381” would be wrong twice).
+ */
+export function phoneShown(phone: string, country: string | undefined): string {
+  const bare = phone.replace(/[\s-]/g, '')
+
+  if (/^\+\d{6,}$/.test(bare)) {
+    return bare
+  }
+
+  if (/^00\d{6,}$/.test(bare)) {
+    return `+${bare.slice(2)}`
+  }
+
+  const code = country === undefined ? undefined : CALLING_CODES[country]
+
+  if (code !== undefined && /^0\d{5,}$/.test(bare)) {
+    return `+${code}${bare.slice(1)}`
+  }
+
+  return phone
+}
+
+/** The membership a row holds in a season, or nothing. */
+export function heldIn(row: RosterRow, season: number): NonNullable<RosterRow['memberships']>[number] | undefined {
+  return row.memberships?.find((one) => one.season === season)
+}
+
+/** The category a row runs in, in a season. */
+export function categoryIn(row: RosterRow, season: number): RosterRow['categories'][number] | undefined {
+  return row.categories.find((one) => one.season === season)
+}
+
+/** Whole days from one day to another, both written `YYYY-MM-DD`. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
+}
+
+/**
+ * WHETHER A ROW IS A REGISTRATION THAT HAS NOT CONFIRMED ITS ADDRESS: an account that set its own password
+ * and has not confirmed. A member the administration entered, who has no password yet, is waiting for an
+ * invitation and not for a confirmation, so he is not one.
+ */
+export function unconfirmed(row: RosterRow): boolean {
+  return row.emailConfirmed === false && row.invitation === 'passwordSet'
+}
+
+/**
+ * THE SEASONS THE SCREEN OFFERS, the first season of the league to the season on sale: „Sve sezone
+ * pokazuje članstva od 2027. nadalje” (owner, 19.12.2026), and nothing is sold beyond the season on sale.
+ */
+export function seasonsOffered(first: number, onSale: number): number[] {
+  return Array.from({ length: Math.max(onSale - first + 1, 1) }, (_, step) => first + step)
+}
+
+/**
+ * THE WIDTHS OF THE EIGHT COLUMNS, in per cent of the table, as the draft v3 measured them at 1280px with
+ * at least 8px to spare in every column that carries an action (owner, 19.12.2026). Where a reader's rights
+ * leave some columns out, the ones that stay keep their proportions.
+ */
+export const COLUMN_WIDTHS = {
+  who: 13.7,
+  registered: 9.49,
+  location: 9.96,
+  phone: 11.59,
+  membership: 18.2,
+  referrals: 9.39,
+  profile: 12.46,
+  communication: 15.21,
+} as const
+
+export type RosterColumn = keyof typeof COLUMN_WIDTHS
+
+/** The widths of the columns drawn, in per cent, adding up to a hundred. */
+export function widthsOf(columns: readonly RosterColumn[]): number[] {
+  const whole = columns.reduce((sum, column) => sum + COLUMN_WIDTHS[column], 0)
+
+  return columns.map((column) => (COLUMN_WIDTHS[column] / whole) * 100)
+}

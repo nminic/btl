@@ -1193,7 +1193,7 @@ function Row({
  * forbade it outright; the portal's name for the thing is „oslobodjenje od clanarine". All
  * three of his prompts are written with that word.
  */
-function Asking({
+export function Asking({
   one,
   season,
   what,

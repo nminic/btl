@@ -220,6 +220,10 @@
     "adminSponsors": {
       "title": "Sponzori (administracija)",
       "description": "Sponzori lige: ko se smenjuje u boksu \"Sponzor dana\", ko stoji u traci na dnu naslovne strane, i kojim redom."
+    },
+    "adminRoster": {
+      "title": "Takmičari (administracija)",
+      "description": "Svi takmičari na jednom mestu: članstvo, uplate, profil i komunikacija."
     }
   },
   "shell": {
@@ -2258,5 +2262,63 @@
     "removeAsks": "Ukloni logo sponzora? Dok ne dobije nov, sponzor se ne prikazuje na naslovnoj strani.",
     "saved": "Logo je sačuvan.",
     "removed": "Logo je uklonjen, pa se sponzor više ne prikazuje na naslovnoj strani."
+  },
+  "rosterScreen": {
+    "title": "Takmičari",
+    "table": "Takmičari (administracija)",
+    "filters": "Prikaz takmičara",
+    "all": "Svi takmičari",
+    "action": "Zahteva akciju",
+    "kinds": "Vrste radne liste",
+    "kind": {
+      "payment": "Uplate",
+      "bio": "Biografije",
+      "photo": "Fotografije",
+      "unconfirmed": "Nepotvrđene",
+      "reminder": "Podsetnici"
+    },
+    "search": "Ime, prezime ili članski broj",
+    "season": "Sezona",
+    "importStatement": "Import izvoda",
+    "columns": {
+      "who": "Takmičar",
+      "registered": "Datum prijave",
+      "location": "Lokacija",
+      "phone": "Telefon",
+      "membership": "Članstvo",
+      "referrals": "Preporuke",
+      "profile": "Profil",
+      "communication": "Komunikacija"
+    },
+    "allSeasons": "Sve sezone",
+    "confirmPayment": "Potvrdi uplatu",
+    "referrals": {
+      "one": "{count} preporuka",
+      "few": "{count} preporuke",
+      "other": "{count} preporuka"
+    },
+    "bio": "Biografija",
+    "photo": "Fotografija",
+    "approveBio": "Odobri biografiju",
+    "approvePhoto": "Odobri fotografiju",
+    "addBio": "Dodaj biografiju",
+    "addPhoto": "Dodaj fotografiju",
+    "unconfirmedFor": {
+      "one": "Nepotvrđena · {count} dan",
+      "few": "Nepotvrđena · {count} dana",
+      "other": "Nepotvrđena · {count} dana"
+    },
+    "sendInvitation": "Pošalji pozivnicu",
+    "deleteRegistration": "Obriši prijavu",
+    "membershipOf": "Članstvo {season}, {name}",
+    "viberOf": "Viber, {name}",
+    "viberOn": "{name} je označen za Viber zajednicu.",
+    "viberOff": "{name} više nije označen za Viber zajednicu.",
+    "noPhone": "Bez telefona",
+    "emptyAll": "Nijedan takmičar ne odgovara pretrazi.",
+    "emptyAction": "Nijedan takmičar ne zahteva akciju.",
+    "activateTitle": "Aktiviranje članstva, {season}",
+    "seasonsTitle": "Sve sezone: {name}",
+    "close": "Zatvori"
   }
 }

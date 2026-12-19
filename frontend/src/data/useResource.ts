@@ -29,6 +29,7 @@ import type {
   Race,
   RacingPair,
   Result,
+  Roster,
   Runner,
   SentRun,
   ServedMessage,
@@ -920,6 +921,21 @@ export const usePaymentsDue = () => useResource<Outstanding>('payments')
  */
 export const usePaymentsDueForTheCount = (asked: boolean) =>
   useResource<Outstanding>('payments', { revision: useHowManyTimesDropped('payments'), asked })
+/**
+ * THE SCREEN „TAKMIČARI” OF THE ADMINISTRATION (`RosterApi`, owner, 19.12.2026), the whole list in one
+ * answer: „Bez serverske paginacije.” The screen filters, sorts and counts over all of it.
+ *
+ * @param revision bumped by the screen once an action on a row has gone through, so the list is read again
+ */
+export const useRoster = (revision?: number) => useResource<Roster>('roster', { revision })
+
+/**
+ * THE SAME ANSWER FOR THE NUMBER BESIDE „TAKMIČARI” IN THE NAVIGATION AND FOR THE HEADER, which stand beside
+ * the outlet and are never remounted, so they read again whenever anybody drops `roster`
+ * (`usePaymentsDueForTheCount` is the shape).
+ */
+export const useRosterForTheCount = (asked: boolean) =>
+  useResource<Roster>('roster', { revision: useHowManyTimesDropped('roster'), asked })
 export const useRaces = () => useLive(useResource<Race[]>('races'), 'races', 'id')
 /** What a deletion of results is filed under. Named here, where the results
  *  are read, rather than spelled out at the screen that deletes them. */

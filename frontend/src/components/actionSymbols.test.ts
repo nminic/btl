@@ -201,6 +201,14 @@ const STAYS_A_WORD = new Map([
     'membership.letMeIn',
     'the button of a member whose balance covers the fee, which the owner named „Aktiviraj članstvo" (PDL 25.10.2026, the same word as in message G): a word and not a symbol',
   ],
+  /* THE ACTIONS OF THE SCREEN „TAKMIČARI” ARE WORDS IN A LINE OF THE TABLE AND NEVER SYMBOLS (owner, 19.12.2026, PDL
+     „Ekran „Takmičari” u administraciji”: „Akcioni linkovi se nikad ne skraćuju trima tačkama; nazivi akcija su kratki na
+     svim jezicima portala”, and the draft he approved draws every one of them as a word). Derived from that decision. */
+  ['rosterScreen.allSeasons', 'a word in the second line of the column Članstvo (owner, 19.12.2026, „Sve sezone”)'],
+  ['rosterScreen.confirmPayment', 'a word in the line of the column Članstvo (owner, 19.12.2026: „„2027 · Potvrdi uplatu” umesto „2027 · čeka potvrdu””)'],
+  ['rosterScreen.deleteRegistration', 'a word in the column Komunikacija (owner, 19.12.2026: „Obriši prijavu” for a registration not confirmed, in the table)'],
+  ['rosterScreen.importStatement', 'the button over the table the specification names „Import izvoda”, accepted by the owner (19.12.2026)'],
+  ['rosterScreen.sendInvitation', 'a word in the column Komunikacija in the place of „Reset lozinke” (owner, 19.12.2026)'],
   ['myProfile.signOut', LISTED],
   ['myResults.add', LISTED],
   ['nav.login', NOT_AN_ACTION],

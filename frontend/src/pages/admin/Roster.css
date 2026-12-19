@@ -1,0 +1,78 @@
+/* THE SCREEN „TAKMIČARI” (`Roster.tsx`). The table and its two lines are `components/TwoLines.css`; what is
+   here is how an action, a box and a datum look inside a line (owner, 19.12.2026: „Mirna tabela: standardni
+   linkovi u boji linkova; narandžasta samo za ono što traži pažnju administratora; crvena za destruktivno;
+   zelena diskretno za potvrđeno; neobavezne radnje ... manje upadljive”). */
+
+.roster__search {
+  flex: 1 1 16rem;
+}
+
+.roster__search input {
+  width: 100%;
+}
+
+.roster__season {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.roster__said:empty {
+  display: none;
+}
+
+.roster__link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* An action in a line is a link or a button drawn as a link, and it never shrinks (`TwoLines.css`): „Akcioni
+   linkovi se nikad ne skraćuju trima tačkama”. */
+.roster__action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.roster__action--attention {
+  color: var(--attention);
+  font-weight: 600;
+}
+
+.roster__action--danger {
+  color: var(--danger);
+}
+
+.roster__action--quiet {
+  color: var(--quiet-link);
+  text-decoration-color: var(--control-border);
+}
+
+.roster__attention {
+  color: var(--attention);
+}
+
+.roster__settled {
+  color: var(--up);
+}
+
+.roster__box {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+/* The two boxes of a row are as large as the type of their line, so a box never makes a line taller. */
+.roster__box input,
+.roster__check {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}

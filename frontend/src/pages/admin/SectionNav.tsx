@@ -10,6 +10,8 @@ import { useI18n } from '../../i18n/useI18n'
 import { usePermittedEntities } from './mayOpen'
 import { QUEUE } from './queues'
 import { useQueueCounts } from './useQueueCounts'
+import { ROSTER_PATH } from './rosterList'
+import { useRosterCount } from './useRosterCount'
 import './SectionNav.css'
 
 /* The two administrative sections are worked through rather than visited: the
@@ -273,6 +275,7 @@ function useDrawnSections(): Drawn[] {
   const { t } = useI18n()
   const entities = usePermittedEntities()
   const { counted, failed } = useQueueCounts()
+  const rosterCount = useRosterCount()
   const drawn: Drawn[] = []
 
   if (entities.length > 0) {
@@ -282,7 +285,23 @@ function useDrawnSections(): Drawn[] {
       /* No numbers. How many members there are is not a thing waiting to be dealt
          with, and a count beside every entity would mean loading all of their files
          to draw a navigation (owner, 30.07.2026). */
-      items: entities.map((entity) => ({ path: entity.path, label: t(entity.labelKey), symbol: entity.symbol })),
+      items: [
+        /* „TAKMIČARI” FIRST, TO THE SUPERADMIN ALONE while its phases are built (owner, 19.12.2026), with the
+           number of competitors its work list holds, and with no number at all while it holds none: „Stavka
+           navigacije bez ičega na čekanju se vidi, ali bez broja; broj se pokazuje samo od 1 naviše” (owner,
+           19.12.2026). The other items keep their nought until that decision is carried out for them. */
+        ...(rosterCount === undefined
+          ? []
+          : [
+              {
+                path: ROSTER_PATH,
+                label: t('rosterScreen.title'),
+                symbol: ADMIN_SYMBOL.people,
+                count: rosterCount > 0 ? rosterCount : undefined,
+              },
+            ]),
+        ...entities.map((entity) => ({ path: entity.path, label: t(entity.labelKey), symbol: entity.symbol })),
+      ],
     })
   }
 

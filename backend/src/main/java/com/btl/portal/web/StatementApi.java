@@ -219,15 +219,24 @@ class StatementApi {
 	@GetMapping("/api/statements/lines")
 	@RightIsNeeded("queue:payments")
 	ResponseEntity<List<Line>> waiting() {
+		return ResponseEntity.ok(stillOpen());
+	}
+
+	/**
+	 * The lines {@link #waiting()} answers, as one read that a second route may ask too: the list of
+	 * competitors of the administration ({@link RosterApi}) names the man a waiting line is about, and it
+	 * asks this method rather than writing the state of a line a second time.
+	 */
+	List<Line> stillOpen() {
 		/* WHETHER A LINE WAITS IS ANSWERED ONCE, by the state `seen` gives it, and not a second time here:
 		   a line set aside reads as set aside and is left out below with every line that does not wait. */
 		List<Line> lines = seen(db.sql(LINES + " where l.payment_id is null"
 						+ " order by s.dated, s.number, l.position")
 				.query(StatementApi::stored).list());
 
-		return ResponseEntity.ok(lines.stream()
+		return lines.stream()
 				.filter(line -> WAITING.equals(line.state()) || ALREADY_RECORDED.equals(line.state()))
-				.toList());
+				.toList();
 	}
 
 	/**

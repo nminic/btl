@@ -254,6 +254,14 @@ export function DataIcon({ className }: IconProps) {
 /** What each symbol of the strip beside administration is drawn with (`app/adminSymbol.ts`), as approved in
  *  `predlozi/admin/nacrti/ikonice.html` (owner, 28.11.2026), on the same grid of 24. */
 const ADMIN_DRAWN: Record<AdminSymbol, React.ReactNode> = {
+  people: (
+    <>
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3.5 19.5a5.5 5.5 0 0 1 11 0" />
+      <circle cx="16.5" cy="9" r="2.5" />
+      <path d="M15.5 14.2a4.5 4.5 0 0 1 5.5 4.3" />
+    </>
+  ),
   memberCard: (
     <>
       <rect x="2.5" y="5" width="19" height="14" rx="2" />
