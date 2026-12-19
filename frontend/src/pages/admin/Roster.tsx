@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useFilterParams } from '../../app/useFilterParams'
 import { unnumberedDataPath } from '../../app/routes'
+import { SearchIcon } from '../../app/icons'
 import { useToday } from '../../clock/useClock'
 import { FilterRow } from '../../components/FilterRow'
 import { Resource } from '../../components/Resource'
@@ -305,6 +306,7 @@ export function Roster() {
               >
                 <label className="roster__search">
                   <span className="visually-hidden">{t('rosterScreen.search')}</span>
+                  <SearchIcon className="roster__search-icon" />
                   <input
                     type="search"
                     value={term}
