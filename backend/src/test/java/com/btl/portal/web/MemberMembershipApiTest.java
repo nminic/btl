@@ -423,9 +423,14 @@ class MemberMembershipApiTest {
 		assertThat(body(answer).path("season").asInt()).isEqualTo(2028);
 		assertThat(body(answer).path("basis").isNull()).isTrue();
 
-		/* „brišu se zapis o uplati i zapis o članstvu za tu sezonu", and only for that season. */
+		/* THE MEMBERSHIP OF THAT SEASON GOES, and only of that season; and since 19.12.2026 the payment stays,
+		   marked cancelled and naming the trail row that says why (owner, „Storno ne briše uplatu”). */
 		assertThat(seasonsOf(member)).containsExactly("2027 payment 2027");
-		assertThat(count("select count(*) from payment where competitor_id = ?", member)).isOne();
+		assertThat(db.sql("select p.season || ' ' || p.state || ' ' || coalesce(h.reason, '-') from payment p"
+						+ " left join membership_change h on h.id = p.cancelled_by_change"
+						+ " where p.competitor_id = ? order by p.season")
+				.param(member).query(String.class).list())
+				.containsExactly("2027 recorded -", "2028 cancelled recordingError");
 
 		/* THE BOOK: one new line, giving back the 10, and the reward and the credit of 2027 alone. */
 		assertThat(bookOf(member)).containsExactly("referral 5.00 -", "overpayment 4.00 2027",
@@ -1330,6 +1335,251 @@ class MemberMembershipApiTest {
 				.param(theModeratorHimself).query(String.class).single())
 				.isEqualTo(accountOf(A_MODERATOR_WHO_IS_A_MEMBER) + " Pera Sopstveni");
 		assertThat(messages()).containsExactly(theModeratorHimself + " " + GRANTED);
+	}
+
+	/* ------------------------------------------------------------------------------------
+	   THE FOUR REASONS OF A DEACTIVATION AND THE REACTIVATION (owner, 19.12.2026)
+	   ------------------------------------------------------------------------------------ */
+
+	/**
+	 * A LINE OF A BANK STATEMENT BOOKED TO THE PAYMENT OF THE SEASON, so a case can see whether the
+	 * cancellation hands the line back to the lines that wait.
+	 */
+	private long aStatementLineBookedTo(long payment) {
+		long statement = db.sql("insert into bank_statement (account, number, dated, loaded_at, loaded_by_name)"
+						+ " values ('160-0000000000000-00', 1, date '2027-11-20', timestamptz '2027-11-20 10:00:00+00',"
+						+ " 'Blagajnik Probni') returning id")
+				.query(Long.class).single();
+
+		return db.sql("insert into bank_statement_line (statement_id, position, order_number, payer, amount,"
+						+ " purpose, season, payment_id) values (?, 1, 'NALOG-1', 'Probni Clan', 33.00,"
+						+ " 'clanarina', 2028, ?) returning id")
+				.params(statement, payment).query(Long.class).single();
+	}
+
+	/** Each payment of the member, by season, with its state and the reason of the act that cancelled it. */
+	private List<String> paymentsOf(long competitor) {
+		return db.sql("select p.season || ' ' || p.state || ' ' || coalesce(h.reason, '-') from payment p"
+						+ " left join membership_change h on h.id = p.cancelled_by_change"
+						+ " where p.competitor_id = ? order by p.season, p.id")
+				.param(competitor).query(String.class).list();
+	}
+
+	private List<String> reasonsOf(long competitor) {
+		return db.sql("select season || ' ' || action || ' ' || coalesce(basis_before, '-') || ' '"
+						+ " || coalesce(reason, '-') || ' ' || coalesce(note, '-')"
+						+ " from membership_change where competitor_id = ? order by id")
+				.param(competitor).query(String.class).list();
+	}
+
+	/**
+	 * THE FOUR REASONS, EACH WITH ITS OWN MONEY (owner, 19.12.2026): „Stornirana uplata i Greška u evidenciji
+	 * poništavaju uplatu (zapis ostaje, označen); Odustajanje: članstvo prestaje, uplata ostaje zabeležena, bez
+	 * povraćaja”. One member, one season and one amount for all four, so nothing but the reason tells them apart;
+	 * his season of 2027 is held on a payment as well, and stays whatever the reason.
+	 */
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', value = {
+			"paymentReversed | -                  | cancelled | true",
+			"recordingError  | uplata dvaput      | cancelled | true",
+			"withdrawal      | -                  | recorded  | false",
+			"other           | preselio se        | recorded  | false"})
+	void eachReasonMovesTheMoneyItsOwnWayAndTheSeasonGoesWhateverItIs(String reason, String note, String state,
+			boolean undoes) throws Exception {
+		long payment = HeldOn.season(db, member, 2028, "payment", HeldOn.AUTUMN_OF_THE_FIRST_SALE);
+		line(member, "-10.00", "membership", null, 2028);
+		long statementLine = aStatementLineBookedTo(payment);
+
+		MockHttpServletResponse answer = deactivated("000005", 2028, "payment", reason,
+				"-".equals(note) ? null : note, OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).isEqualTo(200);
+		assertThat(seasonsOf(member)).containsExactly("2027 payment 2027");
+		assertThat(paymentsOf(member))
+				.as("the payment of 2028 is not where the reason %s leaves it", reason)
+				.containsExactly("2027 recorded -", "2028 " + state + " " + (undoes ? reason : "-"));
+		assertThat(bookOf(member)).as("what the balance paid").isEqualTo(undoes
+				? List.of("referral 5.00 -", "overpayment 4.00 2027", "membership -10.00 2028", "reversal 10.00 2028")
+				: List.of("referral 5.00 -", "overpayment 4.00 2027", "membership -10.00 2028"));
+		assertThat(db.sql("select coalesce(payment_id, 0) from bank_statement_line where id = ?").param(statementLine)
+				.query(Long.class).single())
+				.as("the line of the statement").isEqualTo(undoes ? 0L : payment);
+		assertThat(reasonsOf(member)).containsExactly("2028 cancelled payment " + reason + " " + note);
+		assertThat(messages()).containsExactly(member + " " + CANCELLED);
+	}
+
+	/** „Stornirana uplata” names a payment; a balance is not left by withdrawal (the class note of the route). */
+	@ParameterizedTest
+	@CsvSource({"feeExempt, paymentReversed", "balance, paymentReversed", "balance, withdrawal", "balance, other"})
+	void aReasonTheBasisDoesNotTakeIsRefusedAndNothingMoves(String held, String reason) throws Exception {
+		HeldOn.season(db, member, 2028, held);
+
+		MockHttpServletResponse answer = deactivated("000005", 2028, held, reason, "zato", OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).isEqualTo(400);
+		assertThat(body(answer).path("reason").asString()).isEqualTo("theReasonIsNotOffered");
+		assertThat(seasonsOf(member)).hasSize(2);
+		assertThat(trail()).isEmpty();
+	}
+
+	@Test
+	void aNoteLongerThanFiveHundredIsRefused() throws Exception {
+		HeldOn.season(db, member, 2028, "payment");
+
+		MockHttpServletResponse answer = deactivated("000005", 2028, "payment", "other", "x".repeat(501),
+				OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).isEqualTo(400);
+		assertThat(body(answer).path("reason").asString()).isEqualTo("theNoteIsTooLong");
+		assertThat(trail()).isEmpty();
+	}
+
+	/** The right over the payments deactivates as the right over the members does (owner, 19.12.2026). */
+	@Test
+	void theModeratorOfThePaymentsDeactivatesAndIsNamed() throws Exception {
+		HeldOn.season(db, member, 2028, "payment");
+
+		assertThat(deactivated("000005", 2028, "payment", "withdrawal", null, OVER_THE_PAYMENTS_ONLY).getStatus())
+				.isEqualTo(200);
+		assertThat(db.sql("select decided_by_name from membership_change").query(String.class).single())
+				.isEqualTo("Kasa Uplatic");
+	}
+
+	/**
+	 * „PONOVNO AKTIVIRANJE POSLE ODUSTAJANJA KORISTI POSTOJEĆU UPLATU ISTE SEZONE KAO OSNOV, BEZ NOVE FINANSIJSKE
+	 * TRANSAKCIJE” (owner, 19.12.2026). The member's payment of 2027 stands too, so a reactivation that took any
+	 * payment of his would name the wrong one; and the season keeps the moment of its payment, so its right to
+	 * rank is the payment's.
+	 */
+	@Test
+	void aSeasonLeftIsActivatedAgainOnItsOwnPaymentAndNothingIsBooked() throws Exception {
+		long payment = HeldOn.season(db, member, 2028, "payment", HeldOn.AUTUMN_OF_THE_FIRST_SALE);
+		line(member, "-10.00", "membership", null, 2028);
+		assertThat(deactivated("000005", 2028, "payment", "withdrawal", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		List<String> theBook = bookOf(member);
+
+		MockHttpServletResponse answer = grantedFor("000005", 2028, "payment", OVER_THE_PAYMENTS_ONLY);
+
+		assertThat(answer.getStatus()).isEqualTo(201);
+		assertThat(db.sql("select payment_id from membership where competitor_id = ? and season = 2028")
+				.param(member).query(Long.class).single())
+				.as("the season stands on a payment that is not its own").isEqualTo(payment);
+		assertThat(paymentsOf(member)).containsExactly("2027 recorded -", "2028 recorded -");
+		assertThat(bookOf(member)).as("a reactivation moved money").isEqualTo(theBook);
+		assertThat(count("select count(*) from payment where competitor_id = ?", member)).isEqualTo(2);
+		assertThat(reasonsOf(member)).containsExactly("2028 cancelled payment withdrawal -",
+				"2028 reactivated - - -");
+		assertThat(messages()).as("the reactivation told him something nobody approved")
+				.containsExactly(member + " " + CANCELLED);
+
+		/* The second press is the harmless repeat. */
+		assertThat(grantedFor("000005", 2028, "payment", OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		assertThat(reasonsOf(member)).hasSize(2);
+	}
+
+	/** A FROZEN SEASON LEFT IS ACTIVATED AGAIN ON ITS OWN PAYMENT, while another season is the one on sale. */
+	@Test
+	void aFrozenSeasonLeftIsActivatedAgainOnTheOneOfThatSeasonAndNotTheOneOnSale() throws Exception {
+		HeldOn.season(db, member, 2028, "payment");
+		theJobFroze(2027);
+		long of2027 = db.sql("select payment_id from membership where competitor_id = ? and season = 2027")
+				.param(member).query(Long.class).single();
+
+		assertThat(deactivated("000005", 2027, "payment", "other", "greska", OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(grantedFor("000005", 2027, "payment", OVER_THE_MEMBERS).getStatus()).isEqualTo(201);
+
+		assertThat(db.sql("select season || ' ' || payment_id from membership where competitor_id = ? order by season")
+				.param(member).query(String.class).list())
+				.containsExactly("2027 " + of2027, "2028 " + db.sql("select id from payment where competitor_id = ?"
+						+ " and season = 2028").param(member).query(Long.class).single());
+	}
+
+	/** Nothing stands to reactivate on after a payment was cancelled: the refusal a payment always met here. */
+	@Test
+	void aCancelledPaymentIsNoGroundForAReactivation() throws Exception {
+		HeldOn.season(db, member, 2028, "payment");
+		assertThat(deactivated("000005", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+
+		MockHttpServletResponse answer = grantedFor("000005", 2028, "payment", OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).isEqualTo(400);
+		assertThat(body(answer).path("reason").asString()).isEqualTo("thisChangeIsNotOffered");
+		assertThat(seasonsOf(member)).containsExactly("2027 payment 2027");
+	}
+
+	/**
+	 * A SEASON WHOSE PAYMENT WAS CANCELLED IS PAID AGAIN, and the new payment stands beside the cancelled one
+	 * („Broj člana ostaje njegov”, and „vraća mu se kad ponovo plati”, 14.09.2026).
+	 */
+	@Test
+	void aCancelledSeasonIsPaidAgainBesideItsCancelledPaymentUnderTheSameNumber() throws Exception {
+		HeldOn.season(db, member, 2028, "payment");
+		assertThat(deactivated("000005", 2028, "payment", "paymentReversed", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+
+		MockHttpServletResponse paid = sent(post("/api/members/000005/payment"),
+				"{\"received\": 33, \"method\": \"ips\"}", OVER_THE_MEMBERS);
+
+		assertThat(paid.getStatus()).isEqualTo(201);
+		assertThat(paymentsOf(member)).containsExactly("2027 recorded -", "2028 cancelled paymentReversed",
+				"2028 recorded -");
+		assertThat(db.sql("select p.state from membership m join payment p on p.id = m.payment_id"
+						+ " where m.competitor_id = ? and m.season = 2028")
+				.param(member).query(String.class).single()).isEqualTo("recorded");
+		assertThat(db.sql("select member_number from competitor where id = ?").param(member)
+				.query(String.class).single()).isEqualTo("000005");
+	}
+
+	/** A PAYMENT THAT STANDS OVER A SEASON LEFT IS NOT ANSWERED AS RECORDED: the way back is the reactivation. */
+	@Test
+	void aSecondPaymentOfASeasonLeftIsRefusedAndTheMemberIsNotToldItWasRecorded() throws Exception {
+		HeldOn.season(db, member, 2028, "payment");
+		assertThat(deactivated("000005", 2028, "payment", "withdrawal", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+
+		MockHttpServletResponse paid = sent(post("/api/members/000005/payment"),
+				"{\"received\": 33, \"method\": \"ips\"}", OVER_THE_MEMBERS);
+
+		assertThat(paid.getStatus()).isEqualTo(409);
+		assertThat(body(paid).path("reason").asString()).isEqualTo("thePaymentOfTheSeasonStands");
+		assertThat(seasonsOf(member)).containsExactly("2027 payment 2027");
+		assertThat(paymentsOf(member)).containsExactly("2027 recorded -", "2028 recorded -");
+	}
+
+	/**
+	 * AND A MEMBER WHOSE CANCELLED PAYMENT STAYS MAY STILL BE DELETED: V79 empties the member and the reference of
+	 * his payments, and the cancelled one lets exactly those go (V121), keeping its amount without his name.
+	 */
+	@Test
+	void aMemberWithACancelledPaymentIsDeletedAndTheMoneyStaysWithoutHim() throws Exception {
+		HeldOn.season(db, member, 2028, "payment");
+		db.sql("update payment set reference = '2028000005' where competitor_id = ? and season = 2028").param(member)
+				.update();
+		assertThat(deactivated("000005", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+
+		db.sql("delete from account where competitor_id = ?").param(member).update();
+		db.sql("delete from competitor where id = ?").param(member).update();
+
+		assertThat(db.sql("select coalesce(competitor_id::text, '-') || ' ' || coalesce(reference, '-') || ' ' || state"
+						+ " || ' ' || received from payment where season = 2028 and state = 'cancelled'")
+				.query(String.class).list())
+				.containsExactly("- - cancelled 33.00");
+	}
+
+	/** A CANCELLED PAYMENT IS KEPT AS IT WAS (V121): the database refuses to change it. */
+	@Test
+	void aCancelledPaymentCannotBeChanged() throws Exception {
+		HeldOn.season(db, member, 2028, "payment");
+		assertThat(deactivated("000005", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+
+		org.assertj.core.api.Assertions.assertThatThrownBy(() -> db.sql("update payment set received = 1"
+						+ " where competitor_id = ? and season = 2028").param(member).update())
+				.hasMessageContaining("cannot be changed");
 	}
 
 	static final class AClockTheCaseMoves extends Clock {

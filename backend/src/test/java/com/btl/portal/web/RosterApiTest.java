@@ -215,8 +215,8 @@ class RosterApiTest {
 	void eachRightIsServedItsOwnColumnsAndNoOther() throws Exception {
 		Set<String> always = Set.of("competitorId", "memberNumber", "firstName", "lastName", "gender", "registeredOn",
 				"categories", "tasks");
-		Set<String> money = Set.of("city", "country", "memberships", "currency", "expected", "price", "balance",
-				"referrals");
+		Set<String> money = Set.of("city", "country", "memberships", "payments", "changes", "currency", "expected",
+				"price", "balance", "referrals");
 		Set<String> picture = Set.of("bio", "photo");
 		Set<String> members = Set.of("phone", "viber", "invitation", "emailConfirmed", "mayBeDeleted");
 
@@ -239,9 +239,12 @@ class RosterApiTest {
 				"Rade Renic", List.of("bio 2027-11-20", "photo 2027-11-22")));
 		assertThat(tasks(rosterFor(OVER_THE_PAYMENTS))).isEqualTo(Map.of(
 				"Milica Tasic", List.of("payment 2027-11-25")));
+		/* THE PAYMENT TO THE MEMBERS AS WELL (owner, 19.12.2026: „Članstvo i uplate menja svako ko ima pravo nad
+		   Članovima ili pravo nad Uplatama”; review of PR 930, S1). */
 		assertThat(tasks(rosterFor(OVER_THE_MEMBERS))).isEqualTo(Map.of(
 				"Sara Sveza", List.of("reminder 2027-11-24"),
-				"Uros Uzalud", List.of("unconfirmed 2027-11-17")));
+				"Uros Uzalud", List.of("unconfirmed 2027-11-17"),
+				"Milica Tasic", List.of("payment 2027-11-25")));
 	}
 
 	@Test
@@ -293,6 +296,39 @@ class RosterApiTest {
 		assertThat(row(roster, "Olga Ostala").path("registeredOn").asString()).isEqualTo("2026-10-23");
 		assertThat(row(roster, "Nada Nalogic").has("registeredOn")).isFalse();
 		assertThat(row(roster, "Nada Nalogic").path("invitation").asString()).isEqualTo("noAccount");
+	}
+
+	/**
+	 * A SEASON PAID AGAIN AFTER ITS PAYMENT WAS CANCELLED (V121) HAS TWO PAYMENTS, and the membership names one: the
+	 * column reads the one it stands on, once, and „Sve sezone” is served both, with the act that cancelled the first
+	 * and its reason and note.
+	 */
+	@Test
+	void aSeasonPaidAgainAfterACancellationIsHeldOnceOnThePaymentItStandsOn() throws Exception {
+		long renewal = ids.get("renewal");
+		long act = db.sql("insert into membership_change (competitor_id, season, action, basis_before, reason, note,"
+						+ " decided_by_name, decided_at) values (?, 2027, 'cancelled', 'payment', 'recordingError',"
+						+ " 'uplata tudja', 'Mira Clanovic', timestamptz '2027-11-03 09:00:00+00') returning id")
+				.param(renewal).query(Long.class).single();
+		db.sql("insert into payment (competitor_id, season, price_row_id, amount, currency, fee, method, state,"
+						+ " recorded_at, recorded_by_name, received, cancelled_by_change) values (?, 2027,"
+						+ " (select id from price_row order by sort_order limit 1), 30.00, 'EUR', 3.00, 'ips', 'cancelled',"
+						+ " timestamptz '2027-11-01 09:00:00+00', 'Kasa Uplatic', 25.00, ?)")
+				.params(renewal, act).update();
+
+		JsonNode rade = row(rosterFor(THE_SUPERADMIN), "Rade Renic");
+
+		assertThat(rade.path("memberships")).hasSize(1);
+		assertThat(rade.path("memberships").get(0).path("paid").decimalValue())
+				.as("the column read the cancelled payment of the season").isEqualByComparingTo("31.00");
+		assertThat(rade.path("payments").toString()).isEqualTo("[{\"season\":2027,\"amount\":31.00,\"currency\":"
+				+ "\"EUR\",\"recordedOn\":\"2026-10-20\",\"recordedBy\":\"Blagajnik Probni\",\"cancelled\":false},"
+				+ "{\"season\":2027,\"amount\":25.00,\"currency\":\"EUR\",\"recordedOn\":\"2027-11-01\","
+				+ "\"recordedBy\":\"Kasa Uplatic\",\"cancelled\":true}]");
+		assertThat(rade.path("changes").toString()).isEqualTo("[{\"season\":2027,\"action\":\"cancelled\","
+				+ "\"basisBefore\":\"payment\",\"reason\":\"recordingError\",\"note\":\"uplata tudja\","
+				+ "\"decidedOn\":\"2027-11-03\",\"decidedBy\":\"Mira Clanovic\"}]");
+		assertThat(row(rosterFor(OVER_THE_PROFILES), "Rade Renic").has("payments")).isFalse();
 	}
 
 	@Test

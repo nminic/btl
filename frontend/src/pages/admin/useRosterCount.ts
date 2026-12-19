@@ -1,6 +1,6 @@
 import { dataOr, useRosterForTheCount } from '../../data/useResource'
 import { useMayOpen } from './mayOpen'
-import { countsOf, ROSTER_PATH } from './rosterList'
+import { countsOf, ROSTER_PATH, withTheTasksShown } from './rosterList'
 
 /**
  * HOW MANY COMPETITORS THE WORK LIST OF THE SCREEN „TAKMIČARI” HOLDS, for the navigation and the header, and
@@ -19,5 +19,5 @@ export function useRosterCount(): number | undefined {
     return undefined
   }
 
-  return countsOf(dataOr(roster, { seasonOnSale: 0, competitors: [] }).competitors).action
+  return countsOf(withTheTasksShown(dataOr(roster, { seasonOnSale: 0, competitors: [] }).competitors)).action
 }

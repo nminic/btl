@@ -516,7 +516,11 @@ describe('what the portal serves about how old somebody is', () => {
        league to the season on sale; and the season of each membership, which `membership` cannot hold before
        2027. Served to the administration only. Their value in the file is 2027, the first season of the league. */
     'roster.json:competitors.categories.season',
+    /* AND THE SEASON OF EACH ACT ON A MEMBERSHIP AND OF EACH PAYMENT, since phase 2 (19.12.2026, „cela istorija se
+       vidi u „Sve sezone””): a season of the league, never a year of birth. */
+    'roster.json:competitors.changes.season',
     'roster.json:competitors.memberships.season',
+    'roster.json:competitors.payments.season',
     'roster.json:seasonOnSale',
   ]
 

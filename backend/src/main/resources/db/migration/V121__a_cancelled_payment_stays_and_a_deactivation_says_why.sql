@@ -118,8 +118,9 @@ comment on column membership_change.note is
  * statement still names one payment that stands.
  *
  * A CANCELLED PAYMENT DOES NOT CHANGE. Like the trail (V63) and the book (V38), compared as the whole row,
- * with the keys the schema may forget allowed to go to null and never to point elsewhere: the member
- * (V79, the money of a deleted member stays without his name) and the account that recognised it.
+ * with the keys the schema may forget allowed to go to null and never to point elsewhere: the member and the
+ * reference that carries his number, which V79 empties together when the member is deleted (the money of a
+ * deleted member stays without his name), and the account that recognised it.
  *
  * THE ROWS THAT ARE ALREADY THERE. Production of 19.12.2026: thirty payments, every one `recorded`, none
  * with a reference. Every rule here is wider than what stood or speaks of a column those rows leave empty,
@@ -172,8 +173,8 @@ begin
         return new;
     end if;
 
-    if (to_jsonb(new) - 'competitor_id' - 'recorded_by')
-            is distinct from (to_jsonb(old) - 'competitor_id' - 'recorded_by') then
+    if (to_jsonb(new) - 'competitor_id' - 'reference' - 'recorded_by')
+            is distinct from (to_jsonb(old) - 'competitor_id' - 'reference' - 'recorded_by') then
         raise exception using
             errcode = '23514',
             message = tg_name || ': cancelled payment ' || old.id || ' cannot be changed',
@@ -181,6 +182,7 @@ begin
     end if;
 
     if (new.competitor_id is not null and new.competitor_id is distinct from old.competitor_id)
+            or (new.reference is not null and new.reference is distinct from old.reference)
             or (new.recorded_by is not null and new.recorded_by is distinct from old.recorded_by) then
         raise exception using
             errcode = '23514',

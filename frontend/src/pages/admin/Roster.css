@@ -159,3 +159,56 @@
   height: 14px;
   margin: 0;
 }
+
+/* THE FOUR REASONS OF A DEACTIVATION (owner, 19.12.2026), each a line with what it does to the money beside it, in the
+   quiet words the draft v3 gives them. */
+.roster__reasons {
+  display: grid;
+  gap: var(--space-8);
+  margin: var(--space-12) 0;
+  padding: 0;
+  border: 0;
+}
+
+.roster__reasons legend {
+  margin-block-end: var(--space-8);
+  font-weight: 600;
+}
+
+.roster__reason {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4) var(--space-8);
+}
+
+.roster__reason-says {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.roster__note {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: var(--space-6) var(--space-10);
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+  resize: vertical;
+}
+
+/* THE HISTORY OF A SEASON IN „SVE SEZONE” (owner, 19.12.2026: „cela istorija se vidi u „Sve sezone””): every payment,
+   the cancelled ones marked in words, and every act with who and when. */
+.roster__history {
+  margin: var(--space-4) 0 var(--space-8);
+  padding-inline-start: var(--space-20);
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.roster__history-cancelled {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}

@@ -1,4 +1,4 @@
-import type { Gender, Member, MembershipBasis } from '../../data/types'
+import { DEACTIVATION_REASONS, type DeactivationReason, type Gender, type Member, type MembershipBasis } from '../../data/types'
 import { WHEN_RECORDING_ON_THE_ROW, type RowBooking } from './memberPayment'
 
 /**
@@ -57,8 +57,36 @@ export function membershipOnTheRow(memberNumber: string): string {
  * cancels (owner, 22.10.2026: „da dodam ili oduzmem neku štikliranu unazad”). The route reads no season
  * off its clock for this, so the body is the only place the season is said.
  */
-export function cancelling(basis: MembershipBasis, season: number): { basis: MembershipBasis; season: number } {
-  return { basis, season }
+export function cancelling(
+  basis: MembershipBasis,
+  season: number,
+  reason: DeactivationReason,
+  note: string,
+): { basis: MembershipBasis; season: number; reason: DeactivationReason; note?: string } {
+  const said = note.trim()
+
+  return said === '' ? { basis, season, reason } : { basis, season, reason, note: said }
+}
+
+/**
+ * THE REASONS A SEASON'S BASIS TAKES, the route's own rule (`MemberMembershipApi.offered`): the four of the owner
+ * (19.12.2026), „Stornirana uplata” only of a payment, and withdrawal and another reason not of a balance, whose way
+ * back would spend the balance a second time.
+ */
+export function reasonsFor(basis: MembershipBasis): DeactivationReason[] {
+  return DEACTIVATION_REASONS.filter((reason) =>
+    reason === 'paymentReversed'
+      ? basis === 'payment'
+      : reason === 'withdrawal' || reason === 'other'
+        ? basis !== 'balance'
+        : true,
+  )
+}
+
+/** „Ponovno aktiviranje ... koristi postojeću uplatu iste sezone kao osnov” (owner, 19.12.2026): the season, on the
+ *  payment that stands for it, through the address an exemption is granted at. */
+export function reactivating(season: number): { basis: 'payment'; season: number } {
+  return { basis: 'payment', season }
 }
 
 /** `MemberMembershipApi.Granting`: the one basis a season he holds none of may be granted, and the season. */
@@ -113,6 +141,15 @@ const THE_BOXES_OWN: Record<string, string> = {
   theSeasonIsNotOffered: 'admin.membershipRefused.theSeasonIsNotOffered',
 }
 
+/** What only a deactivation meets: a reason the route does not know or the basis does not take, another reason
+ *  with no explanation, a note too long (`MemberMembershipApi`, 19.12.2026). */
+const THE_REASONS_OWN: Record<string, string> = {
+  theReasonIsNotKnown: 'admin.membershipRefused.theReasonIsNotKnown',
+  theReasonIsNotOffered: 'admin.membershipRefused.theReasonIsNotOffered',
+  theReasonIsNotExplained: 'admin.membershipRefused.theReasonIsNotExplained',
+  theNoteIsTooLong: 'admin.membershipRefused.theNoteIsTooLong',
+}
+
 /**
  * WHAT A CANCELLATION CAN BE REFUSED WITH: three of the four, and the season's. `thisChangeIsNotOffered`
  * is the change's alone, because `DELETE` names no change.
@@ -120,6 +157,7 @@ const THE_BOXES_OWN: Record<string, string> = {
 export const WHEN_CANCELLING: Record<string, string> = {
   ...Object.fromEntries(Object.entries(THE_ROWS_OWN).filter(([reason]) => reason !== 'thisChangeIsNotOffered')),
   ...THE_BOXES_OWN,
+  ...THE_REASONS_OWN,
 }
 
 /** WHAT A CHANGE TO THE EXEMPTION CAN BE REFUSED WITH: all four, and nothing of a booking. */

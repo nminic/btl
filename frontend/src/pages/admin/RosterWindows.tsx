@@ -1,8 +1,8 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { Prompt } from '../../components/Prompt'
 import { FIRST_SEASON } from '../../data/season'
-import type { MembershipBasis, MembershipDue, RosterRow, RosterTask } from '../../data/types'
-import { money } from '../../i18n/format'
+import type { DeactivationReason, MembershipBasis, MembershipDue, RosterChange, RosterPaid, RosterRow, RosterTask } from '../../data/types'
+import { formatNumericDate, money } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
@@ -17,18 +17,22 @@ import {
 } from './activation'
 import {
   actsOn,
-  askingToCancel,
+  basisWordOf,
   cancelling,
   granting,
   membershipOnTheRow,
   offeredFor,
+  reactivating,
+  reasonsFor,
   TO_THE_EXEMPTION,
   WHEN_CANCELLING,
   WHEN_CHANGING_TO_THE_EXEMPTION,
   WHEN_GRANTING_AN_EXEMPTION,
 } from './memberMembership'
 import { Asking } from './Payments'
-import { heldIn, seasonsOffered } from './rosterList'
+import { PendingQueue } from './PendingQueue'
+import { QUEUE } from './queues'
+import { heldIn, seasonsOffered, standingIn } from './rosterList'
 import './Activation.css'
 
 /**
@@ -232,36 +236,217 @@ function YesOrNo({
 }
 
 /**
- * „DEAKTIVIRANJE ČLANSTVA” IN PHASE 1 IS TODAY'S STORNO, through today's route (the coordinator's brief: „u
- * fazi 1 deaktiviranje je današnji storno, preko današnje rute”). The four reasons and the payment that
- * stays are phase 2.
+ * „DEAKTIVIRANJE ČLANSTVA”, WITH ITS FOUR REASONS (owner, 19.12.2026): „Stornirana uplata i Greška u evidenciji
+ * poništavaju uplatu (zapis ostaje, označen); Odustajanje: članstvo prestaje, uplata ostaje zabeležena, bez
+ * povraćaja; Drugi razlog: obavezno obrazloženje. Uz svaki napomena po želji.” Each reason with the words the draft
+ * v3 gives it, and only the reasons the basis takes (`reasonsFor`). The money is the server's: this window sends the
+ * reason and the note, nothing else.
+ *
+ * <p>One window for both screens: the screen „Takmičari” titles it „Deaktiviranje članstva, {season}”, and the old
+ * screen „Članovi” keeps its own question as the title, so the old screen gets the same shared logic of the storno
+ * and not a copy of it (owner, 19.12.2026, „Tranzicija: ... stari ekrani je odmah koriste”). No reason is chosen
+ * ahead: a press without one asks for one and sends nothing, so a slip of the finger cannot reverse money.
  */
-export function RosterCancel({
-  row,
+export function RosterDeactivate({
+  memberNumber,
+  whose,
   season,
   basis,
+  title,
+  sending,
+  onDone,
+  onClose,
+}: {
+  memberNumber: string
+  whose: string
+  season: number
+  basis: MembershipBasis
+  title?: string
+  /**
+   * The guard of the old screen „Članovi” (`MemberRow.send`), which closes the sheet on the answer and says a
+   * refusal beside the row, as that screen always did; without it the window keeps its own guard and says a
+   * refusal inside itself, as every window of the screen „Takmičari” does.
+   */
+  sending?: {
+    send: (request: () => Promise<Answer>, refusals: Record<string, string>, done: () => void) => void
+    working: string | undefined
+  }
+  onDone: () => void
+  onClose: () => void
+}) {
+  const { t } = useI18n()
+  const [reason, setReason] = useState<DeactivationReason | null>(null)
+  const [note, setNote] = useState('')
+  const [unchosen, setUnchosen] = useState(false)
+  const own = useOneAtATime()
+  const send = sending?.send ?? own.send
+  const working = sending === undefined ? (own.working ? t('results.sending') : undefined) : sending.working
+  const refused = sending === undefined ? own.refused : null
+  const legend = useId()
+  const noteId = useId()
+
+  return (
+    <Prompt
+      title={title ?? t('rosterScreen.deactivateTitle', { season })}
+      choices={[
+        {
+          label: t('rosterScreen.deactivate'),
+          onChoose: () => {
+            if (reason === null) {
+              setUnchosen(true)
+
+              return
+            }
+
+            send(
+              () => askTheServer(membershipOnTheRow(memberNumber), cancelling(basis, season, reason, note), 'DELETE'),
+              WHEN_CANCELLING,
+              onDone,
+            )
+          },
+        },
+      ]}
+      decline={t('admin.form.keep')}
+      onDecline={onClose}
+      working={working}
+    >
+      <p>{t('verification.askExemptionWhose', { whose, season })}</p>
+      <fieldset className="roster__reasons" aria-labelledby={legend}>
+        <legend id={legend}>{t('rosterScreen.reasonLegend')}</legend>
+        {reasonsFor(basis).map((one) => (
+          <label key={one} className="roster__reason">
+            <input
+              type="radio"
+              name={legend}
+              value={one}
+              checked={reason === one}
+              onChange={() => {
+                setReason(one)
+                setUnchosen(false)
+              }}
+            />
+            <span>{t(`rosterScreen.reason.${one}`)}</span>
+            <span className="roster__reason-says">{t(`rosterScreen.reasonSays.${one}`)}</span>
+          </label>
+        ))}
+      </fieldset>
+      {unchosen && <p className="activate__wrong">{t('rosterScreen.chooseReason')}</p>}
+      <div className="rankings__field">
+        <label htmlFor={noteId}>{t(reason === 'other' ? 'rosterScreen.explanation' : 'rosterScreen.note')}</label>
+        <textarea
+          id={noteId}
+          className="roster__note"
+          rows={2}
+          maxLength={500}
+          value={note}
+          required={reason === 'other'}
+          onChange={(event) => setNote(event.target.value)}
+        />
+      </div>
+      <Said refused={refused} />
+    </Prompt>
+  )
+}
+
+/**
+ * „PONOVNO AKTIVIRANJE POSLE ODUSTAJANJA KORISTI POSTOJEĆU UPLATU ISTE SEZONE KAO OSNOV, BEZ NOVE FINANSIJSKE
+ * TRANSAKCIJE” (owner, 19.12.2026): the window says which payment, and sends the season and nothing of money.
+ */
+export function RosterReactivate({
+  row,
+  season,
+  standing,
   onDone,
   onClose,
 }: {
   row: RosterRow & { memberNumber: string }
   season: number
-  basis: MembershipBasis
+  standing: RosterPaid
   onDone: () => void
+  onClose: () => void
+}) {
+  const { locale, t } = useI18n()
+  const { working, refused, send } = useOneAtATime()
+
+  return (
+    <Prompt
+      title={t('rosterScreen.activateTitle', { season })}
+      choices={[
+        {
+          label: t('verification.activate'),
+          onChoose: () =>
+            send(
+              () => askTheServer(membershipOnTheRow(row.memberNumber), reactivating(season), 'POST'),
+              WHEN_GRANTING_AN_EXEMPTION,
+              onDone,
+            ),
+        },
+      ]}
+      decline={t('admin.form.keep')}
+      onDecline={onClose}
+      working={working ? t('results.sending') : undefined}
+    >
+      <p>{t('verification.askExemptionWhose', { whose: `${row.firstName} ${row.lastName}`, season })}</p>
+      <p>
+        {t('rosterScreen.reactivateSays', {
+          amount: `${money(standing.amount, locale)} ${standing.currency}`,
+          day: formatNumericDate(standing.recordedOn),
+        })}
+      </p>
+      <Said refused={refused} />
+    </Prompt>
+  )
+}
+
+/**
+ * THE WINDOW OF MODERATION OVER THE TABLE (owner, 19.12.2026: „Odobri biografiju” and „Odobri fotografiju” open a
+ * window „sa današnjim radnjama moderacije (ispravka teksta i kruga, zaključavanje, prečice)”). It is the queue of the
+ * profiles itself (`PendingQueue`, the precedent the brief names), with the cards of this member alone: the
+ * correction of the text, the circle of the picture, the reason of a refusal, the lock while another moderator looks
+ * and the keys are all that queue's, so the old screen „Trkački profil” and this window are one code.
+ */
+export function RosterModeration({
+  row,
+  onClose,
+}: {
+  row: RosterRow & { memberNumber: string }
   onClose: () => void
 }) {
   const { t } = useI18n()
 
   return (
-    <YesOrNo
-      title={t(askingToCancel(basis), { season })}
-      request={() => askTheServer(membershipOnTheRow(row.memberNumber), cancelling(basis, season), 'DELETE')}
-      refusals={WHEN_CANCELLING}
-      onDone={onDone}
-      onClose={onClose}
+    <Prompt
+      title={t('rosterScreen.moderationTitle', { name: `${row.firstName} ${row.lastName}` })}
+      choices={[]}
+      decline={t('rosterScreen.close')}
+      onDecline={onClose}
     >
-      <p>{t('verification.askExemptionWhose', { whose: `${row.firstName} ${row.lastName}`, season })}</p>
-    </YesOrNo>
+      <PendingQueue queue={QUEUE.profiles} only={row.memberNumber} />
+    </Prompt>
   )
+}
+
+/** The words of one act on a season, as „Sve sezone” lists it. */
+function changeSaid(change: RosterChange, gender: RosterRow['gender'], t: ReturnType<typeof useI18n>['t']): string {
+  const day = formatNumericDate(change.decidedOn)
+
+  switch (change.action) {
+    case 'cancelled':
+      return t('rosterScreen.historyCancelled', {
+        day,
+        reason: change.reason === undefined ? t('rosterScreen.historyNoReason') : t(`rosterScreen.reason.${change.reason}`),
+        who: change.decidedBy,
+      })
+    case 'basisChanged':
+      return t('rosterScreen.historyBasisChanged', {
+        day,
+        before: change.basisBefore === undefined ? '' : t(basisWordOf(change.basisBefore, gender)),
+        after: change.basisAfter === undefined ? '' : t(basisWordOf(change.basisAfter, gender)),
+        who: change.decidedBy,
+      })
+    case 'reactivated':
+      return t('rosterScreen.historyReactivated', { day, who: change.decidedBy })
+  }
 }
 
 /** An exemption granted for a season before the one on sale, as the list of seasons of „Članovi” grants it. */
@@ -319,10 +504,12 @@ export function RosterToTheExemption({
 }
 
 /**
- * „SVE SEZONE” IN PHASE 1 OPENS WHAT EXISTS TODAY FOR THE SEASONS OF A MEMBER (the coordinator's brief): the
- * list of the seasons of „Članovi” (`MemberSeasons.tsx`), each season from 2027 to the season on sale with
- * its box, „bez prava rangiranja” beside it where it applies, and „Promeni u oslobođenje” on the season on
- * sale. A frozen season's box is switched off (owner, 24.11.2026). The history of the money is phase 2.
+ * „SVE SEZONE” (owner, 19.12.2026: „cela istorija se vidi u „Sve sezone””, and „Sve sezone pokazuje članstva od
+ * 2027. nadalje”): each season from 2027 to the season on sale with its box, „bez prava rangiranja” beside it where
+ * it applies, „Promeni u oslobođenje” on the season on sale, and under it every payment of the season, the cancelled
+ * ones marked („zapis ostaje”), and every act on it with who, when, the reason and the note. A frozen season's box is
+ * switched off where the freeze cannot be read (owner, 24.11.2026). Ticking a season left on a payment that stands
+ * activates it again on that payment, and clearing a held one opens the four reasons.
  */
 export function RosterSeasons({
   row,
@@ -337,11 +524,12 @@ export function RosterSeasons({
   onAsk: (
     ask:
       | { act: 'cancel'; season: number; basis: MembershipBasis }
-      | { act: 'grant' | 'toTheExemption'; season: number },
+      | { act: 'grant' | 'toTheExemption'; season: number }
+      | { act: 'reactivate'; season: number; standing: RosterPaid },
   ) => void
   onClose: () => void
 }) {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const onSale = heldIn(row, seasonOnSale)
 
   return (
@@ -349,6 +537,9 @@ export function RosterSeasons({
       <ul className="members-seasons__list">
         {seasonsOffered(FIRST_SEASON, seasonOnSale).map((season) => {
           const held = heldIn(row, season)
+          const standing = standingIn(row, season)
+          const paid = (row.payments ?? []).filter((one) => one.season === season)
+          const acts = (row.changes ?? []).filter((one) => one.season === season)
 
           return (
             <li key={season}>
@@ -358,7 +549,13 @@ export function RosterSeasons({
                   checked={held !== undefined}
                   disabled={frozen === null ? season !== seasonOnSale : !actsOn(seasonOnSale, season, frozen)}
                   onChange={() =>
-                    onAsk(held === undefined ? { act: 'grant', season } : { act: 'cancel', season, basis: held.basis })
+                    onAsk(
+                      held !== undefined
+                        ? { act: 'cancel', season, basis: held.basis }
+                        : standing !== undefined
+                          ? { act: 'reactivate', season, standing }
+                          : { act: 'grant', season },
+                    )
                   }
                 />
                 {season}
@@ -371,6 +568,28 @@ export function RosterSeasons({
                   {t('admin.changeToExemption')}
                 </button>
               )}
+              <ul className="roster__history">
+                {paid.map((one, at) => (
+                  <li key={`p${String(at)}`} className={one.cancelled ? 'roster__history-cancelled' : undefined}>
+                    {t(one.cancelled ? 'rosterScreen.historyPaidCancelled' : 'rosterScreen.historyPaid', {
+                      amount: `${money(one.amount, locale)} ${one.currency}`,
+                      day: formatNumericDate(one.recordedOn),
+                      who: one.recordedBy,
+                    })}
+                  </li>
+                ))}
+                {acts.map((one, at) => (
+                  <li key={`c${String(at)}`}>
+                    {changeSaid(one, row.gender, t)}
+                    {one.note === undefined ? null : (
+                      <span className="roster__history-note"> · {t('rosterScreen.historyNote', { note: one.note })}</span>
+                    )}
+                  </li>
+                ))}
+                {paid.length === 0 && acts.length === 0 && held === undefined && (
+                  <li className="roster__history-none">{t('rosterScreen.historyNone')}</li>
+                )}
+              </ul>
             </li>
           )
         })}

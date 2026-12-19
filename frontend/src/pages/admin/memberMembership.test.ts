@@ -8,6 +8,8 @@ import {
   membershipOnTheRow,
   offeredFor,
   overTheExemption,
+  reactivating,
+  reasonsFor,
   TO_THE_EXEMPTION,
   WHEN_CANCELLING,
   WHEN_CHANGING_TO_THE_EXEMPTION,
@@ -30,16 +32,29 @@ describe('the options on a member’s row', () => {
     expect(offeredFor(undefined)).toEqual({ toTheExemption: false, paymentOverTheExemption: false })
   })
 
+  /* The four reasons, each where the basis takes it (owner, 19.12.2026; the route's `offered`). */
+  it('offers „Stornirana uplata” only of a payment, and withdrawal and another reason not of a balance', () => {
+    expect(reasonsFor('payment')).toEqual(['paymentReversed', 'recordingError', 'withdrawal', 'other'])
+    expect(reasonsFor('feeExempt')).toEqual(['recordingError', 'withdrawal', 'other'])
+    expect(reasonsFor('balance')).toEqual(['recordingError'])
+    expect(reactivating(2027)).toEqual({ basis: 'payment', season: 2027 })
+  })
+
   it('sends the basis the screen showed, and a change that names both ends', () => {
     for (const basis of MEMBERSHIP_BASES) {
-      expect(cancelling(basis, 2027)).toEqual({ basis, season: 2027 })
+      expect(cancelling(basis, 2027, 'recordingError', '  ')).toEqual({ basis, season: 2027, reason: 'recordingError' })
     }
 
     expect(TO_THE_EXEMPTION).toEqual({ from: 'payment', to: 'feeExempt' })
     expect(granting(2027)).toEqual({ basis: 'feeExempt', season: 2027 })
     /* The season is the box's, never a constant: a second season says a second number. */
     expect(granting(2028).season).toBe(2028)
-    expect(cancelling('payment', 2028).season).toBe(2028)
+    expect(cancelling('payment', 2028, 'other', ' preselio se ')).toEqual({
+      basis: 'payment',
+      season: 2028,
+      reason: 'other',
+      note: 'preselio se',
+    })
     expect(overTheExemption({ received: 3200, method: 'ips' })).toEqual({
       from: 'feeExempt',
       to: 'payment',
@@ -62,7 +77,17 @@ describe('the options on a member’s row', () => {
 
   it('answers what each act can meet, and the cancellation never a change it cannot name', () => {
     expect(Object.keys(WHEN_CANCELLING).sort()).toEqual(
-      ['theBasisHasChanged', 'theBasisIsNotKnown', 'theFormIsNotComplete', 'theSeasonIsNotOffered'].sort(),
+      [
+        'theBasisHasChanged',
+        'theBasisIsNotKnown',
+        'theFormIsNotComplete',
+        'theSeasonIsNotOffered',
+        /* The four only a deactivation meets (owner, 19.12.2026, the four reasons). */
+        'theReasonIsNotKnown',
+        'theReasonIsNotOffered',
+        'theReasonIsNotExplained',
+        'theNoteIsTooLong',
+      ].sort(),
     )
     expect(Object.keys(WHEN_GRANTING_AN_EXEMPTION).sort()).toEqual(
       [

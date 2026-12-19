@@ -686,6 +686,7 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				"password_reset_token.password_reset_token_account_fk cascade",
 				/* V79: the payment no longer goes with its member; it stays, without him and without
 				   the reference that carried his number. */
+				"payment.payment_cancelled_by_change_fk restrict",
 				"payment.payment_competitor_fk set null",
 				"payment.payment_price_row_fk restrict",
 				"payment.payment_recorded_by_fk set null",

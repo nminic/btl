@@ -66,12 +66,23 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 	private static final String COLUMNS = "competitor_id, season, action, basis_before, basis_after,"
 			+ " decided_by, decided_by_name, decided_at";
 
+	/**
+	 * A ROW OF THE TRAIL, and a cancellation in it says why (V121): every row written here that names the action
+	 * {@code cancelled} carries the reason {@code recordingError}, so each row breaks the one rule it is written
+	 * for. The rows about the reason and the note say theirs themselves ({@link #changeSaying}).
+	 */
 	private static String change(String values) {
-		return "insert into membership_change (" + COLUMNS + ") values (" + values + ")";
+		return changeSaying(values, values.contains("'cancelled'") ? "'recordingError'" : "null", "null");
+	}
+
+	private static String changeSaying(String values, String reason, String note) {
+		return "insert into membership_change (" + COLUMNS + ", reason, note) values (" + values + ", " + reason
+				+ ", " + note + ")";
 	}
 
 	private static String changeWithId(String id, String values) {
-		return "insert into membership_change (id, " + COLUMNS + ") values (" + id + ", " + values + ")";
+		return "insert into membership_change (id, " + COLUMNS + ", reason, note) values (" + id + ", " + values
+				+ ", 'recordingError', null)";
 	}
 
 	/** The rest of a good row after the member, so each violation changes exactly one thing. */
@@ -110,10 +121,35 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 						change(THE_MEMBER + ", 2028, 'paused', 'payment', 'feeExempt', " + THE_MODERATOR
 								+ ", 'Moderator Probni', " + AN_INSTANT)),
 
-				/* THE BASIS BEFORE, always there, and one of the three. */
-				Violation.notNull("membership_change_basis_before_not_null", "basis_before",
+				/* THE BASIS BEFORE, there for everything but a reactivation, which starts from nothing (V121), and
+				   one of the three. Broken from both sides. */
+				Violation.of("membership_change_only_a_reactivation_starts_from_nothing",
 						change(THE_MEMBER + ", 2028, 'basisChanged', null, 'payment', " + THE_MODERATOR
 								+ ", 'Moderator Probni', " + AN_INSTANT)),
+				Violation.of("membership_change_only_a_reactivation_starts_from_nothing",
+						change(THE_MEMBER + ", 2028, 'reactivated', 'feeExempt', 'payment', " + THE_MODERATOR
+								+ ", 'Moderator Probni', " + AN_INSTANT)),
+
+				/* WHY (V121, owner 19.12.2026): one of the four reasons, on a cancellation and only there, with
+				   the note the reason other may not go without, never blank, and „Stornirana uplata” only of a
+				   payment. */
+				Violation.of("membership_change_reason_known",
+						changeSaying(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'disqualified'", "null")),
+				Violation.of("membership_change_a_cancellation_says_why",
+						changeSaying(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "null", "null")),
+				Violation.of("membership_change_only_a_cancellation_says_why",
+						changeSaying(THE_MEMBER + ", 2028, 'basisChanged', 'payment', 'feeExempt', " + THE_MODERATOR
+								+ ", 'Moderator Probni', " + AN_INSTANT, "'withdrawal'", "null")),
+				Violation.of("membership_change_only_a_cancellation_says_why",
+						changeSaying(THE_MEMBER + ", 2028, 'basisChanged', 'payment', 'feeExempt', " + THE_MODERATOR
+								+ ", 'Moderator Probni', " + AN_INSTANT, "null", "'napomena'")),
+				Violation.of("membership_change_another_reason_is_explained",
+						changeSaying(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'other'", "null")),
+				Violation.of("membership_change_note_not_blank",
+						changeSaying(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'withdrawal'", "'   '")),
+				Violation.of("membership_change_a_reversed_payment_was_a_payment",
+						changeSaying(THE_MEMBER + ", 2028, 'cancelled', 'feeExempt', null, " + THE_MODERATOR
+								+ ", 'Moderator Probni', " + AN_INSTANT, "'paymentReversed'", "null")),
 				Violation.of("membership_change_basis_before_known",
 						change(THE_MEMBER + ", 2028, 'basisChanged', 'honorary', 'payment', " + THE_MODERATOR
 								+ ", 'Moderator Probni', " + AN_INSTANT)),
@@ -223,6 +259,14 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 				   (18.10.2026): the member's own account acting on his own season. */
 				change(THE_MEMBER + ", 2028, 'basisChanged', 'payment', 'feeExempt', " + HIS_OWN_ACCOUNT
 						+ ", 'Probni Clan', " + AN_INSTANT),
+				/* The four reasons, the note beside any of them, and the reactivation from nothing (V121). */
+				changeSaying(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'paymentReversed'", "null"),
+				changeSaying(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'withdrawal'", "'preselio se'"),
+				changeSaying(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'other'", "'greska kod banke'"),
+				changeSaying(THE_MEMBER + ", 2028, 'cancelled', 'balance', null, " + THE_MODERATOR
+						+ ", 'Moderator Probni', " + AN_INSTANT, "'recordingError'", "null"),
+				change(THE_MEMBER + ", 2028, 'reactivated', null, 'payment', " + THE_MODERATOR
+						+ ", 'Moderator Probni', " + AN_INSTANT),
 				/* And an account already gone, its name standing. */
 				change(THE_MEMBER + ", 2028, 'cancelled', 'payment', null, null, 'Moderator Probni', "
 						+ AN_INSTANT));
@@ -245,7 +289,7 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 						+ " current_schema() and table_name = 'membership_change' order by ordinal_position")
 				.query(String.class).list())
 				.containsExactly("id", "competitor_id", "season", "action", "basis_before", "basis_after",
-						"decided_by", "decided_by_name", "decided_at");
+						"decided_by", "decided_by_name", "decided_at", "reason", "note");
 	}
 
 	/** A line of the trail is written once. Asked over the season, which a correction would move. */
@@ -270,7 +314,9 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 			"action = 'basisChanged' | cannot be changed once written",
 			"basis_before = 'balance' | cannot be changed once written",
 			"basis_after = 'feeExempt' | cannot be changed once written",
-			"decided_at = timestamptz '2026-10-19 09:00:00+00' | cannot be changed once written"})
+			"decided_at = timestamptz '2026-10-19 09:00:00+00' | cannot be changed once written",
+			"reason = 'withdrawal' | cannot be changed once written",
+			"note = 'kasnije' | cannot be changed once written"})
 	void everyOtherColumnOfAWrittenLineIsHeldToo(String assignment, String refusal) {
 		assertThatThrownBy(() -> db.sql("update membership_change set " + assignment).update())
 				.as("%s was let through", assignment)

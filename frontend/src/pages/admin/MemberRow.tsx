@@ -13,16 +13,15 @@ import { ProfileLink } from '../profile/ProfileLink'
 import { THE_DATA } from '../profile/whoReadsTheData'
 import { MemberPaymentSheet } from './MemberPaymentSheet'
 import { MemberSeasons } from './MemberSeasons'
+import { RosterDeactivate } from './RosterWindows'
 import {
   askingToCancel,
   basisWordOf,
-  cancelling,
   granting,
   membershipOnTheRow,
   offeredFor,
   overTheExemption,
   TO_THE_EXEMPTION,
-  WHEN_CANCELLING,
   WHEN_CHANGING_TO_THE_EXEMPTION,
   WHEN_GRANTING_AN_EXEMPTION,
   WHEN_PAYING_OVER_THE_EXEMPTION,
@@ -225,16 +224,22 @@ export function MemberRow({
           forThe(open.season),
         )
       case 'cancel':
-        return yesOrNo(
-          t(askingToCancel(open.basis), { season: open.season }),
-          () =>
-            void send(
-              () =>
-                askTheServer(membershipOnTheRow(one.memberNumber), cancelling(open.basis, open.season), 'DELETE'),
-              WHEN_CANCELLING,
-              () => onChanged(t('admin.membershipCancelled')),
-            ),
-          forThe(open.season),
+        /* THE FOUR REASONS ON THE OLD SCREEN TOO, through the one window and the one route (owner, 19.12.2026,
+           „Tranzicija: ... stari ekrani je odmah koriste”): the question it always asked stays its title. */
+        return (
+          <RosterDeactivate
+            memberNumber={one.memberNumber}
+            whose={whose}
+            season={open.season}
+            basis={open.basis}
+            title={t(askingToCancel(open.basis), { season: open.season })}
+            sending={{
+              send: (request, refusals, done) => void send(request, refusals, done),
+              working: workingSays,
+            }}
+            onDone={() => onChanged(t('admin.membershipCancelled'))}
+            onClose={() => setAsking(null)}
+          />
         )
       case 'toTheExemption':
         return yesOrNo(

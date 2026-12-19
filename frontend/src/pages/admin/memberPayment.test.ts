@@ -76,6 +76,8 @@ describe('recording a payment on a member’s row', () => {
         'theMembershipCostsNothing',
         'theMembershipIsAlreadyHeld',
         'theMethodIsNotKnown',
+        /* A season the member left on a payment that stands (owner, 19.12.2026): the row's own door meets it. */
+        'thePaymentOfTheSeasonStands',
       ].sort(),
     )
 
