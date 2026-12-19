@@ -46,6 +46,26 @@ export function choiceInAddress(params: URLSearchParams): {
   }
 }
 
+/**
+ * THE CHOICE THE SCREEN OPENS ON: the address when it says a filter (and then the whole choice is the address's,
+ * the kinds it names or every kind), otherwise what the reader chose earlier in the visit, otherwise nothing,
+ * which is the default of the owner's decision („Otvara se na radnoj listi kad nije prazna, inače na „Svi
+ * takmičari””).
+ */
+export function choiceOf(
+  params: URLSearchParams,
+  remembered: { operational: Operational; kinds: ReadonlySet<RosterTaskKind> | null } | null,
+): { operational: Operational | null; kinds: ReadonlySet<RosterTaskKind> } {
+  const said = choiceInAddress(params)
+  const own = said.operational === null ? remembered : said
+  const every: ReadonlySet<RosterTaskKind> = new Set(ROSTER_TASKS)
+
+  return {
+    operational: own === null ? null : own.operational,
+    kinds: own?.kinds ?? every,
+  }
+}
+
 /** The address with the choice written into it, every other parameter left as it stood. The kinds are
  *  written only while they are not all of them, so the address of the plain screen stays plain. */
 export function addressWithChoice(

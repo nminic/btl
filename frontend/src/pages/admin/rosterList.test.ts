@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { RosterRow, RosterTask } from '../../data/types'
+import type { RosterRow, RosterTask, RosterTaskKind } from '../../data/types'
 import {
   addressWithChoice,
   categoryIn,
   choiceInAddress,
+  choiceOf,
   columnsFor,
   countsOf,
   daysBetween,
@@ -17,6 +18,7 @@ import {
   tableColumns,
   dueOf,
   COLUMN_WIDTHS,
+  type Operational,
 } from './rosterList'
 
 const EVERY_KIND = new Set(['payment', 'bio', 'photo', 'unconfirmed', 'reminder'] as const)
@@ -290,5 +292,30 @@ describe('the choice of the filters in the address', () => {
     expect(addressWithChoice(new URLSearchParams('vrsta=bio'), 'action', EVERY_KIND).toString()).toBe('prikaz=akcija')
     expect(addressWithChoice(stood, 'action', new Set()).toString()).toBe('izmena=1&prikaz=akcija&vrsta=')
     expect(stood.toString()).toBe('izmena=1')
+  })
+})
+
+describe('the choice the screen opens on', () => {
+  const KEPT: { operational: Operational; kinds: ReadonlySet<RosterTaskKind> | null } = {
+    operational: 'all',
+    kinds: new Set<RosterTaskKind>(['bio']),
+  }
+
+  it('is the address\'s when it says a filter, whole, with every kind when it names none', () => {
+    expect(choiceOf(new URLSearchParams('prikaz=akcija'), KEPT)).toEqual({ operational: 'action', kinds: EVERY_KIND })
+    expect(choiceOf(new URLSearchParams('prikaz=akcija&vrsta=photo'), KEPT)).toEqual({
+      operational: 'action',
+      kinds: new Set(['photo']),
+    })
+  })
+
+  it('is what was kept where the address says no filter, and the default of the owner where nothing was', () => {
+    expect(choiceOf(new URLSearchParams(''), KEPT)).toEqual({ operational: 'all', kinds: new Set<RosterTaskKind>(['bio']) })
+    expect(choiceOf(new URLSearchParams('vrsta=photo'), KEPT)).toEqual({ operational: 'all', kinds: new Set<RosterTaskKind>(['bio']) })
+    expect(choiceOf(new URLSearchParams(''), { operational: 'action', kinds: null })).toEqual({
+      operational: 'action',
+      kinds: EVERY_KIND,
+    })
+    expect(choiceOf(new URLSearchParams(''), null)).toEqual({ operational: null, kinds: EVERY_KIND })
   })
 })

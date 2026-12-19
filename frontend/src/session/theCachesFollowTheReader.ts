@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { clearResourceCache, type ResourceName } from '../data/client'
+import { forgetTheRosterChoice } from './theRosterChoiceOfTheReader'
 
 /**
  * THE NAMES WHOSE ANSWER DEPENDS ON WHO IS ASKING, and that nothing else drops when the
@@ -226,6 +227,8 @@ export function useTheCachesFollowTheReader(reader: string | null, theServerHasA
 }
 
 function dropWhatDependsOnTheReader(): void {
+  /* The choice of the filters of „Takmičari” is the reader's too: the next one in the same visit opens on the default. */
+  forgetTheRosterChoice()
   for (const name of ANSWERED_TO_THE_READER) {
     clearResourceCache(name)
   }

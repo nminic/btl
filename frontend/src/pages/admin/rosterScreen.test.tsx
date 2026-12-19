@@ -5,13 +5,14 @@ import { I18nProvider } from '../../i18n/I18nProvider'
 import { RoleProvider } from '../../roles/RoleProvider'
 import { SessionProvider } from '../../session/SessionProvider'
 import { Roster as RosterScreen } from './Roster'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import type { Roster, RosterRow } from '../../data/types'
 import { must } from '../../test/at'
 import { moderatorWith, renderAt } from '../../test/render'
 import { answeredWith, did, refused, serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
+import { forgetTheRosterChoice } from '../../session/theRosterChoiceOfTheReader'
 import { setupUser } from '../../test/user'
 import served from '../../test/mock/roster.json'
 
@@ -73,6 +74,9 @@ function namesIn(of: HTMLElement): string[] {
 function bodyOf(init: RequestInit | undefined): unknown {
   return JSON.parse(String(init?.body ?? 'null'))
 }
+
+/* The choice is kept for the visit, so each case starts from a visit nobody has chosen in. */
+beforeEach(forgetTheRosterChoice)
 
 describe('the screen „Takmičari”', () => {
   it('opens on „Zahteva akciju” while the work list holds anybody, with the counts of people', async () => {
@@ -184,6 +188,53 @@ describe('the screen „Takmičari”', () => {
     expect(window.localStorage).toHaveLength(0)
 
     writing.mockRestore()
+    server.stop()
+  }, SLOW)
+
+  it('opens a return through the menu on what was chosen, the kinds included', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    const first = renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(screen.getByRole('button', { name: 'Zahteva akciju 5' }))
+    await user.click(within(screen.getByRole('group', { name: 'Vrste radne liste' })).getByRole('button', { name: 'Uplate 1' }))
+    first.unmount()
+
+    /* The address of the menu says nothing, and the screen reads what was left. */
+    const again = renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+    expect(screen.getByRole('button', { name: 'Zahteva akciju 5' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Uplate 1' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Biografije 1' })).toHaveAttribute('aria-pressed', 'true')
+    expect(again.router.state.location.search).toBe('')
+
+    server.stop()
+  }, SLOW)
+
+  it('lets the address win over what was chosen, and keeps what the address says', async () => {
+    const server = serving(sample())
+    const first = renderAt(`${ADDRESS}?prikaz=svi`, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+    expect(screen.getByRole('button', { name: 'Svi takmičari 10' })).toHaveAttribute('aria-pressed', 'true')
+    first.unmount()
+
+    /* The address says the other thing: it wins, whatever is kept. */
+    const second = renderAt(`${ADDRESS}?prikaz=akcija`, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+    expect(screen.getByRole('button', { name: 'Zahteva akciju 5' })).toHaveAttribute('aria-pressed', 'true')
+    second.unmount()
+
+    /* And what it said is what the next return finds. */
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+    await table()
+    expect(screen.getByRole('button', { name: 'Zahteva akciju 5' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Svi takmičari 10' })).toHaveAttribute('aria-pressed', 'false')
+
     server.stop()
   }, SLOW)
 

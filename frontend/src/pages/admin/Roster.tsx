@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useFilterParams } from '../../app/useFilterParams'
 import { unnumberedDataPath } from '../../app/routes'
@@ -14,6 +14,7 @@ import { ROSTER_TASKS, type MembershipBasis, type MembershipDue, type RosterRow,
 import { dataOr, failed, useFrozenSeasons, useRoster } from '../../data/useResource'
 import { formatNumericDate, money } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
+import { rememberedRosterChoice, rememberRosterChoice } from '../../session/theRosterChoiceOfTheReader'
 import { askTheServer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
 import { THE_DATA } from '../profile/whoReadsTheData'
@@ -26,6 +27,7 @@ import {
   addressWithChoice,
   categoryIn,
   choiceInAddress,
+  choiceOf,
   columnsFor,
   countsOf,
   daysBetween,
@@ -95,10 +97,20 @@ export function Roster() {
   const frozen = failed(frozenRead) ? null : dataOr(frozenRead, []).map((one) => one.season)
   /* THE CHOICE OF THE FILTERS STANDS IN THE ADDRESS (`prikaz`, `vrsta`), not in the browser: it survives a refresh
      and the button Back, and the page keeps nothing in a browser for it. It is written over the entry the reader
-     stands on, so a choice is not a step back. */
+     stands on, so a choice is not a step back. Where the address says nothing, the one the reader made earlier in
+     this visit is read (`session/theRosterChoiceOfTheReader.ts`), and what the address says is written into it:
+     „Izbor se pamti dok se ne promeni” (owner, PDL). */
   const [params, setParams] = useFilterParams()
-  const { operational: chosen, kinds: kindsInAddress } = choiceInAddress(params)
-  const kinds: ReadonlySet<RosterTaskKind> = kindsInAddress ?? new Set(ROSTER_TASKS)
+  const paramsText = params.toString()
+  const { operational: chosen, kinds } = choiceOf(params, rememberedRosterChoice())
+
+  useEffect(() => {
+    const said = choiceInAddress(new URLSearchParams(paramsText))
+
+    if (said.operational !== null) {
+      rememberRosterChoice({ operational: said.operational, kinds: said.kinds })
+    }
+  }, [paramsText])
   const [term, setTerm] = useState('')
   const [season, setSeason] = useState<number | null>(null)
   const [opened, setOpened] = useState<Opened | null>(null)
