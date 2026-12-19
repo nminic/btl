@@ -123,6 +123,11 @@ class SponsorLogoApiTest {
 
 	@BeforeEach
 	void twoSponsorsEachWithALogo() {
+		/* A sponsor with no logo and no cuts is written FIRST, so neither of the two the cases are about is the
+		   sponsor with the smallest identity: a cut written to „the first sponsor" instead of to this one is then a
+		   different answer (measured: with Volt first, that mutation survived every case). */
+		db.sql("insert into sponsor (name, url, description_sr, position) values ('Prvi', 'https://primer.rs/', 'Opis', 2)")
+				.update();
 		thisOnesLogo = aPhotoRow();
 		theOthersLogo = aPhotoRow();
 		this1 = sponsor("Volt", 0, thisOnesLogo);
@@ -233,7 +238,7 @@ class SponsorLogoApiTest {
 	}
 
 	private List<String> asItWas() {
-		return List.of("Volt " + thisOnesLogo, "Sofra " + theOthersLogo);
+		return List.of("Prvi -", "Volt " + thisOnesLogo, "Sofra " + theOthersLogo);
 	}
 
 	/** A logo the way a sponsor sends one for a dark page: a mark on a background that is not there. */
@@ -335,7 +340,7 @@ class SponsorLogoApiTest {
 		}
 		assertThat(mapper.readTree(answer.getContentAsString(StandardCharsets.UTF_8)).path("logo").asString())
 				.isEqualTo("/api/photos/" + digest);
-		assertThat(everyLogo()).containsExactly("Volt " + now, "Sofra " + theOthersLogo);
+		assertThat(everyLogo()).containsExactly("Prvi -", "Volt " + now, "Sofra " + theOthersLogo);
 
 		TheEndOfTheTransaction.broughtForward(db);
 
@@ -475,6 +480,8 @@ class SponsorLogoApiTest {
 		}
 
 		assertThat(cutsOf(theOther)).as("the cuts of the sponsor beside it").isEqualTo(theOthersCuts());
+		assertThat(db.sql("select count(*) from sponsor_logo_cut").query(Integer.class).single())
+				.as("a cut was written to a sponsor that is neither").isEqualTo(4);
 	}
 
 	@Test
@@ -541,7 +548,7 @@ class SponsorLogoApiTest {
 	@Test
 	void theLogoTakenDownLeavesTheSponsorWithoutOneAndItsRowGoes() throws Exception {
 		assertThat(takenDown(this1, OVER_THE_SPONSORS).getStatus()).isEqualTo(204);
-		assertThat(everyLogo()).containsExactly("Volt -", "Sofra " + theOthersLogo);
+		assertThat(everyLogo()).containsExactly("Prvi -", "Volt -", "Sofra " + theOthersLogo);
 
 		TheEndOfTheTransaction.broughtForward(db);
 
