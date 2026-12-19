@@ -159,10 +159,12 @@ function TheForm({ address, opened }: { address: string; opened: MembersData }) 
         form={form}
         title={t('account.personalTitle')}
         initial={valuesFor(form, opened)}
-        fixed={opened.emailConfirmed === true ? ['email'] : undefined}
+        fixed={opened.emailConfirmed === true && opened.memberNumber === '' ? ['email'] : undefined}
         /* The e-mail he has confirmed is held and carries no star (PDL 06.11.2026, "Isto pravilo važi i za
            zaključanu e-poštu u administraciji": the held field is not marked, the free boxes beside it keep
-           their star). */
+           their star). Not for an activated member, whom the number marks: „Administrator sme da ispravi i
+           potvrđenu adresu aktiviranog člana, i nova adresa odmah važi kao potvrđena” (owner, 19.12.2026), the
+           rule `MemberDataWriteApi` keeps. A moderator who races is answered by the server's own refusal. */
         fixedUnmarked
         sendIsHeld={asking ? true : undefined}
         sendIsOut={out}

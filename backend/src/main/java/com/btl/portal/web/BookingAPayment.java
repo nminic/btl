@@ -89,9 +89,14 @@ class BookingAPayment {
 	 */
 	private final CurrencyOfMember currencyOf;
 
+	/** Every activation confirms the member's address, and the letter of a first confirmation goes with it. */
+	private final AnActivationConfirmsTheAddress confirming;
+
 	BookingAPayment(JdbcClient db, Clock clock, MemberNumbers numbers, MemberOfAccount memberOfAccount,
-			PriceRows priceRows, BalanceBook book, CurrencyOfMember currencyOf) {
+			PriceRows priceRows, BalanceBook book, CurrencyOfMember currencyOf,
+			AnActivationConfirmsTheAddress confirming) {
 		this.db = db;
+		this.confirming = confirming;
 		this.clock = clock;
 		this.numbers = numbers;
 		this.memberOfAccount = memberOfAccount;
@@ -323,7 +328,7 @@ class BookingAPayment {
 
 		db.sql("insert into membership (competitor_id, season, basis, payment_id) values (?, ?, 'payment', ?)")
 				.params(competitor.id(), season, paymentId).update();
-		AnActivationConfirmsTheAddress.of(db, competitor.id());
+		confirming.of(competitor.id());
 
 		/* AND NOW, AND NOT ONE MOMENT EARLIER, THE BALANCE IS SPENT. Owner, 26.09.2026: „balans se
 		   skida tek kad uplata bude proknjizena. Ako clan ne plati, balans mu ostaje."

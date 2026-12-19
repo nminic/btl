@@ -1,14 +1,22 @@
 package com.btl.portal.web;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * AN ACTIVATED MEMBERSHIP CONFIRMS THE MEMBER'S ADDRESS.
+ * AN ACTIVATED MEMBERSHIP CONFIRMS THE MEMBER'S ADDRESS, AND THE LETTER OF A FIRST CONFIRMATION GOES WITH IT.
  *
  * <p>The owner, 19.12.2026 (PDL, „Ekran „Takmičari” u administraciji”), in his words: „Kad nekom odobrim
  * clanarinu, svakako ga racunaj kao da je adresa e-poste potvrdjena tom akcijom. moze?” Recorded with it: it
  * holds for every activation, „uplata, oslobođenje, balans, ponovno aktiviranje”, and, derived by the
- * coordinator, „Nalog bez adrese ili bez naloga se ne dira; potvrda se ne poništava stornom.”
+ * coordinator, „Nalog bez adrese ili bez naloga se ne dira; potvrda se ne poništava stornom.” And the same
+ * evening, chosen with the recommendation: „Pismo posle prve potvrde (odluka od 24.10.2026) odlazi pri
+ * aktiviranju kad adresa pre toga nije bila potvrđena, da nijedan član ne ostane bez njega.”
  *
  * <p><b>Called beside every {@code insert into membership} an administrator's act writes</b>:
  * {@link BookingAPayment} (a payment from the row, from the old payments screen, from a line of a statement and
@@ -17,28 +25,59 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * {@code MyMembershipWriteApi.letHimIn}, is the member's own activation from his balance; he is signed in, and
  * nobody whose address is unconfirmed signs in ({@code SignIn.decide}), so his address is confirmed already and
  * nothing is called there. <b>The boundary, written down rather than found:</b> nothing makes a fifth statement
- * call this; the members who held a season before this rule are confirmed by V122.
+ * call this; the members who held a season before this rule are confirmed by V122, which sends no letter.
  *
  * <p><b>Only an empty column is written</b>, so an address confirmed earlier keeps its moment, the shape of
  * {@code PasswordResetApi} („{@code coalesce} and not a bare {@code now()}”). A competitor with no account
  * matches no row. Nothing empties the column again, so a cancellation leaves it as it is.
  *
- * <p><b>No letter goes with it.</b> {@link TheLetterAfterTheAddress} is sent by the two roads that confirm an
- * address the member himself proved; this road is the administration's, and a letter at an activation was
- * never decided. Open in the report of the branch: a member activated before he confirmed no longer meets the
- * letters of 24.10.2026 that waited for that confirmation.
+ * <p><b>THE LETTER GOES ONCE PER ACCOUNT, BY CONSTRUCTION.</b> It is the letter of
+ * {@link TheLetterAfterTheAddress}, sent only when THIS statement moved the column from empty, which is the rule
+ * of the two roads that confirm an address the member himself proved ({@code EmailConfirmationApi},
+ * {@code PasswordResetApi}): each sends it only when its own statement confirmed it. So a second activation, a
+ * change of basis that writes the season again in the same transaction, and a link to confirm spent after the
+ * activation all find the column written and send nothing.
+ *
+ * <p><b>AFTER THE ACTIVATION HAS COMMITTED, AND IN A TRANSACTION OF ITS OWN</b>, the shape
+ * {@link TheLetterAfterTheAddress} asks of its callers („the confirmation is the member's and does not wait on
+ * this, nor fail with it”): an activation refused or rolled back sends nothing, and a relay that will not take the
+ * letter costs the activation nothing. The callers are several and deep inside a route's transaction, so the
+ * letter is put after that transaction's commit ({@link TransactionSynchronization#afterCommit}, the shape
+ * {@code WhatFacebookHasRead} uses), and its own reading is a new transaction, because at that point the committed
+ * one is still bound to the thread.
  */
-final class AnActivationConfirmsTheAddress {
+@Component
+class AnActivationConfirmsTheAddress {
 
-	private AnActivationConfirmsTheAddress() {
+	private final JdbcClient db;
+
+	private final TheLetterAfterTheAddress welcome;
+
+	private final TransactionTemplate ofItsOwn;
+
+	AnActivationConfirmsTheAddress(JdbcClient db, TheLetterAfterTheAddress welcome,
+			PlatformTransactionManager transactions) {
+		this.db = db;
+		this.welcome = welcome;
+		this.ofItsOwn = new TransactionTemplate(transactions);
+		this.ofItsOwn.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 	}
 
 	/**
 	 * @param competitor {@code competitor.id} of the member whose season was just written, in the caller's
 	 *                   transaction
 	 */
-	static void of(JdbcClient db, long competitor) {
-		db.sql("update account set email_confirmed_at = now() where competitor_id = ? and email_confirmed_at is null")
-				.param(competitor).update();
+	void of(long competitor) {
+		db.sql("update account set email_confirmed_at = now() where competitor_id = ? and email_confirmed_at is null"
+						+ " returning id")
+				.param(competitor).query(Long.class).optional()
+				.ifPresent(account -> TransactionSynchronizationManager.registerSynchronization(
+						new TransactionSynchronization() {
+
+							@Override
+							public void afterCommit() {
+								ofItsOwn.executeWithoutResult(writing -> welcome.sendTo(account));
+							}
+						}));
 	}
 }

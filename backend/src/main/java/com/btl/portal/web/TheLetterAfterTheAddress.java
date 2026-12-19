@@ -27,13 +27,15 @@ import java.util.List;
  * the address is confirmed, the portal writes to the member about his membership. Which of the six letters it is,
  * {@link WhatTheWelcomeSays#which} decides; this class reads what that needs and sends it.
  *
- * <p><b>THERE ARE TWO WAYS AN ADDRESS IS CONFIRMED, AND BOTH CALL THIS, EACH ONLY WHEN IT WAS THE
+ * <p><b>THERE ARE THREE WAYS AN ADDRESS IS CONFIRMED, AND ALL THREE CALL THIS, EACH ONLY WHEN IT WAS THE
  * ONE THAT CONFIRMED IT.</b> {@code EmailConfirmationApi.confirm} writes the moment for a member who
  * registered; {@code PasswordResetApi.reset} writes it for an account with no password, the member
- * the administration entered (PDL 19.09.2026). Each asks whether ITS statement was the one that
- * moved the column from empty, and calls this once if it was - so a second press on the link, or a
- * second link spent after the first, sends nothing. No statement anywhere empties the column again,
- * so the moment is one per account.
+ * the administration entered (PDL 19.09.2026); and since 19.12.2026 an activation of his membership
+ * writes it ({@link AnActivationConfirmsTheAddress}; owner: „Pismo posle prve potvrde ... odlazi pri
+ * aktiviranju kad adresa pre toga nije bila potvrđena”). Each asks whether ITS statement was the one that
+ * moved the column from empty, and calls this once if it was - so a second press on the link, a
+ * second link spent after the first, or a link spent after the activation, sends nothing. No statement
+ * anywhere empties the column again, so the moment is one per account.
  *
  * <p><b>AFTER THE CONFIRMATION HAS COMMITTED, IN A TRANSACTION OF ITS OWN, AND THE LETTER AFTER
  * THAT.</b> The confirmation is the member's and does not wait on this, nor fail with it: a relay

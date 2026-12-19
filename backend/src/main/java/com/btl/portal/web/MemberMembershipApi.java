@@ -255,11 +255,14 @@ class MemberMembershipApi {
 
 	private final ASeasonBegins teamsAndPairs;
 
+	private final AnActivationConfirmsTheAddress confirming;
+
 	MemberMembershipApi(JdbcClient db, Clock clock, TransactionTemplate inOneTransaction, BalanceBook book,
 			BookingAPayment booking, GrantingASeason granting, CurrencyOfMember currencyOf,
 			MemberOfAccount memberOfAccount, ABeginnersCategoryAMembershipMoves category,
-			ASeasonBegins teamsAndPairs, DucatsFollowTheResults ducats) {
+			ASeasonBegins teamsAndPairs, DucatsFollowTheResults ducats, AnActivationConfirmsTheAddress confirming) {
 		this.db = db;
+		this.confirming = confirming;
 		this.ducats = ducats;
 		this.clock = clock;
 		this.inOneTransaction = inOneTransaction;
@@ -866,7 +869,8 @@ class MemberMembershipApi {
 	 * about</b>: the season left stood on a payment that stands, so it was left by „Odustajanje” or by „Drugi
 	 * razlog” without undoing the payment, and those keep counting toward the category
 	 * ({@link BestOfficialSeason}); writing the season again cannot move it. And, like every activation, it
-	 * confirms his address ({@link AnActivationConfirmsTheAddress}).
+	 * confirms his address and, where it was not confirmed before, sends the letter of a first confirmation
+	 * ({@link AnActivationConfirmsTheAddress}).
 	 */
 	private ResponseEntity<?> reactivated(long member, int season, WhoIsAsking.Member asking) {
 		Optional<Long> standing = db.sql("select id from payment where competitor_id = ? and season = ?"
@@ -879,7 +883,7 @@ class MemberMembershipApi {
 
 		db.sql("insert into membership (competitor_id, season, basis, payment_id) values (?, ?, 'payment', ?)")
 				.params(member, season, standing.get()).update();
-		AnActivationConfirmsTheAddress.of(db, member);
+		confirming.of(member);
 
 		trail(member, season, "reactivated", null, Basis.PAYMENT.word(), asking.account(),
 				memberOfAccount.nameOf(asking.account()));

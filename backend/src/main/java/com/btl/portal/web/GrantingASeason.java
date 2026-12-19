@@ -46,9 +46,13 @@ class GrantingASeason {
 
 	private final MemberOfAccount memberOfAccount;
 
+	/** Every activation confirms the member's address, and the letter of a first confirmation goes with it. */
+	private final AnActivationConfirmsTheAddress confirming;
+
 	GrantingASeason(JdbcClient db, Clock clock, MemberNumbers numbers, BalanceBook book,
-			MemberOfAccount memberOfAccount) {
+			MemberOfAccount memberOfAccount, AnActivationConfirmsTheAddress confirming) {
 		this.db = db;
+		this.confirming = confirming;
 		this.clock = clock;
 		this.numbers = numbers;
 		this.book = book;
@@ -159,7 +163,7 @@ class GrantingASeason {
 						forgivesMoney ? enteredByName : null,
 						forgivesMoney ? Timestamp.from(when) : null)
 				.update();
-		AnActivationConfirmsTheAddress.of(db, competitorId);
+		confirming.of(competitorId);
 
 		/* AND WHOEVER BROUGHT HIM IN IS PAID, HERE TOO, because the owner said so in as many words on
 		   13.08.2026: „OK je da se za preporuku dobije balans cak i ako je preporucen clan dobio

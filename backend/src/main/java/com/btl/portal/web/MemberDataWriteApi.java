@@ -80,7 +80,16 @@ import java.util.function.Function;
  * #THE_ADDRESS_IS_CONFIRMED}. A confirmed address is how somebody signs in, and changing it for him
  * is taking his account (the reason the owner gave on 24.09.2026). It covers the superadmin's own
  * address too, which M7 says is never changed through the portal: he is named only once it is
- * confirmed ({@code TheNamedSuperadmin}).</li>
+ * confirmed ({@code TheNamedSuperadmin}). <b>WIDENED ON 19.12.2026 FOR AN ACTIVATED MEMBER</b>, the
+ * owner's choice between the outcomes put to him, against the recommendation and with its cost said
+ * („greška u kucanju odseče člana od pisama i prijave”): „Administrator sme da ispravi i potvrđenu
+ * adresu aktiviranog člana, i nova adresa odmah važi kao potvrđena.” Since an activation confirms the
+ * address ({@link AnActivationConfirmsTheAddress}), the rule above would otherwise lock every activated
+ * member's address for good. „Aktiviran” is read as the portal marks it, by the member number, which
+ * the first activation draws and nothing takes away (ADL 14.09.2026, „Storno ne oslobađa članski
+ * broj”), and which the screen has too, so the two cannot disagree; my reading, said in the report of
+ * the branch. A confirmed address of somebody never activated stays his, and so does a moderator's or
+ * the superadmin's, whatever number they carry (see the statement that moves it).</li>
  * <li><b>„član dobija poruku u sanduče kad mu administracija promeni podatke"</b> - one message,
  * from the league, naming which data and not what they are ({@link WhatADataCorrectionSays}). Only
  * when something actually changed: a form saved as it was opened has changed nothing he needs to
@@ -358,6 +367,11 @@ class MemberDataWriteApi {
 		}
 	}
 
+	/** What the statement that moved an address found: whether the account has a password, and whether the
+	 * address was confirmed (an activated member's, 19.12.2026). */
+	private record Moved(boolean noPassword, boolean confirmed) {
+	}
+
 	/**
 	 * A new link to an address the administration corrected, the address it goes to, which letter it
 	 * is and the language its reader chose.
@@ -531,9 +545,9 @@ class MemberDataWriteApi {
 			return Corrected.refused(notComplete(List.of("birthDate")));
 		}
 
-		/* THE ADDRESS OF POST: only an account's, and only while it is not confirmed. Whether it is
-		   confirmed is NOT asked here: it is the condition of the statement that moves it, below, which
-		   runs under the hold on the account taken at the top. */
+		/* THE ADDRESS OF POST: only an account's, and only while it is not confirmed or he was activated
+		   (19.12.2026, see the class note). Whether it may move is NOT asked here: it is the condition of the
+		   statement that moves it, below, which runs under the hold on the account taken at the top. */
 		String address = typed.email() == null ? null : WhatAnAddressLooksLike.asItIsStored(typed.email());
 		boolean readdressed = address != null && !address.equals(before.email());
 
@@ -650,12 +664,24 @@ class MemberDataWriteApi {
 			   guard, and this paragraph is to be deleted with it. */
 			db.sql("savepoint before_the_address_moved").update();
 
-			Optional<Boolean> hasNoPassword;
+			Optional<Moved> moved;
 
+			/* AND AN ACTIVATED MEMBER'S CONFIRMED ADDRESS MOVES TOO, and stays confirmed: „nova adresa odmah
+			   važi kao potvrđena” (owner, 19.12.2026). The column is not touched, so its moment is the one it
+			   had; the statement returns whether it was set, which decides the link below.
+
+			   ONLY A MEMBER'S ACCOUNT, NEVER A MODERATOR'S OR THE SUPERADMIN'S, though either may race and carry a
+			   number. My reasoning, open in the report of the branch: a confirmed address is the way into an
+			   account (the reset link goes there), so a moderator who moved another moderator's address, or the
+			   superadmin's, would take the rights that account holds. The decision names „aktiviranog člana”. */
 			try {
-				hasNoPassword = db.sql("update account set email = ? where competitor_id = ?"
-								+ " and email_confirmed_at is null returning password_hash is null")
-						.params(address, member).query(Boolean.class).optional();
+				moved = db.sql("update account set email = ? where competitor_id = ? and (email_confirmed_at is null"
+								+ " or (account.role_id = (select id from role where code = 'competitor')"
+								+ " and exists (select 1 from competitor c where c.id = account.competitor_id"
+								+ " and c.member_number is not null)))"
+								+ " returning password_hash is null, email_confirmed_at is not null")
+						.params(address, member)
+						.query((row, i) -> new Moved(row.getBoolean(1), row.getBoolean(2))).optional();
 			} catch (DuplicateKeyException taken) {
 				db.sql("rollback to savepoint before_the_address_moved").update();
 
@@ -664,7 +690,7 @@ class MemberDataWriteApi {
 
 			db.sql("release savepoint before_the_address_moved").update();
 
-			if (hasNoPassword.isEmpty()) {
+			if (moved.isEmpty()) {
 				return Corrected.refused(conflict(THE_ADDRESS_IS_CONFIRMED));
 			}
 
@@ -689,33 +715,39 @@ class MemberDataWriteApi {
 			   `Message#INVITED_AS_A_MEMBER`, and spending it sets the password and confirms the address in
 			   the same statement (`PasswordReset`). An account with a password is sent the link to
 			   confirm, in its language, as `resend` sends it. */
-			SecretToken fresh = SecretToken.fresh();
-			boolean noPassword = hasNoPassword.orElseThrow();
+			boolean noPassword = moved.orElseThrow().noPassword();
 
-			/* THE INVITATION'S ROW IS WRITTEN WHERE THE GROUP ENTRY WRITES ITS OWN, so it lasts the
-			   seven days the owner gave it on 23.10.2026 and not the hour of the column's default. */
-			long hisAccount = db.sql("select id from account where competitor_id = ?")
-					.param(member).query(Long.class).single();
-			Instant endsAt;
+			/* A CONFIRMED ADDRESS THAT MOVED IS SENT NO LINK TO CONFIRM IT: „nova adresa odmah važi kao potvrđena”
+			   (owner, 19.12.2026). An account with no password, an activated member the administration entered, is
+			   still sent the link to set one, the way in of 23.10.2026, which then confirms nothing new. */
+			if (noPassword || !moved.orElseThrow().confirmed()) {
+				SecretToken fresh = SecretToken.fresh();
 
-			if (noPassword) {
-				/* AND ITS LETTER SAYS THE MOMENT THE ROW ENDS, `AnInvitationOfAMember.mint` hands it back. */
-				endsAt = AnInvitationOfAMember.mint(db, clock, hisAccount, fresh);
-			} else {
-				/* THE LINK TO CONFIRM ENDS AT THE MOMENT `TheMomentAConfirmationLinkEnds` GIVES, and the
-				   letter says that same moment: a correction on the tenth day gives a link that ends on the
-				   fourteenth, not on the seventeenth (PDL 24.10.2026, „Rok nepotvrđene prijave"). */
-				endsAt = TheMomentAConfirmationLinkEnds.write(db, clock, hisAccount, fresh);
+				/* THE INVITATION'S ROW IS WRITTEN WHERE THE GROUP ENTRY WRITES ITS OWN, so it lasts the
+				   seven days the owner gave it on 23.10.2026 and not the hour of the column's default. */
+				long hisAccount = db.sql("select id from account where competitor_id = ?")
+						.param(member).query(Long.class).single();
+				Instant endsAt;
+
+				if (noPassword) {
+					/* AND ITS LETTER SAYS THE MOMENT THE ROW ENDS, `AnInvitationOfAMember.mint` hands it back. */
+					endsAt = AnInvitationOfAMember.mint(db, clock, hisAccount, fresh);
+				} else {
+					/* THE LINK TO CONFIRM ENDS AT THE MOMENT `TheMomentAConfirmationLinkEnds` GIVES, and the
+					   letter says that same moment: a correction on the tenth day gives a link that ends on the
+					   fourteenth, not on the seventeenth (PDL 24.10.2026, „Rok nepotvrđene prijave"). */
+					endsAt = TheMomentAConfirmationLinkEnds.write(db, clock, hisAccount, fresh);
+				}
+
+				Instant linkEnds = endsAt;
+
+				link = db.sql("select id, email, mail_language from account where competitor_id = ?")
+						.param(member)
+						.query((row, i) -> new ToSend(row.getLong(1), row.getString(2), fresh.secret(),
+								MailLanguage.ofTheColumn(row.getString(3)),
+								noPassword ? Message.INVITED_AS_A_MEMBER : Message.CONFIRM_THE_ADDRESS, linkEnds))
+						.single();
 			}
-
-			Instant linkEnds = endsAt;
-
-			link = db.sql("select id, email, mail_language from account where competitor_id = ?")
-					.param(member)
-					.query((row, i) -> new ToSend(row.getLong(1), row.getString(2), fresh.secret(),
-							MailLanguage.ofTheColumn(row.getString(3)),
-							noPassword ? Message.INVITED_AS_A_MEMBER : Message.CONFIRM_THE_ADDRESS, linkEnds))
-					.single();
 		}
 
 		Currency was = town == null ? null : money.before(member);

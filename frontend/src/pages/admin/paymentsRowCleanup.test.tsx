@@ -305,6 +305,19 @@ describe('the form it opens for somebody with no number', () => {
     expect(asked.some((one) => one.path === '/api/members/unnumbered/41/data')).toBe(false)
   }, SLOW)
 
+  /* THE ADDRESS HE CONFIRMED HIMSELF IS HELD, for somebody never activated (owner, 19.12.2026: only „potvrđenu
+     adresu aktiviranog člana” is the administration's to correct, and the number marks the activated). */
+  it('holds a confirmed address of somebody with no number', async () => {
+    const { stop } = serverThat((path) =>
+      path === '/api/members/unnumbered/58/data' ? json({ ...PETAR, emailConfirmed: true }) : null,
+    )
+
+    stops.push(stop)
+    renderAt('/sr/administracija/podaci-clana/58', 'superadmin')
+
+    expect(await screen.findByRole('textbox', { name: /Adresa elektronske pošte/ })).toHaveAttribute('readonly')
+  }, SLOW)
+
   it('is not there for a moderator over the payments alone', async () => {
     const asked = hisServer()
     const { router } = renderAt('/sr/administracija/podaci-clana/58', 'moderator', null, moderatorWith(['queue:payments']))
