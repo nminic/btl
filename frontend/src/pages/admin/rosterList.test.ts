@@ -351,9 +351,9 @@ describe('phase 2: what a season left says, and what it can be activated on agai
     expect(leftIn(row({ competitorId: 1, memberships: [], changes }), 2027)).toBe('withdrawal')
     expect(leftIn(row({ competitorId: 1, memberships: [], changes }), 2028)).toBe('other')
     /* A cancellation written before the reasons is a storno. */
-    expect(
-      leftIn(row({ competitorId: 1, memberships: [], changes: [{ ...changes[0], reason: undefined }] as never }), 2027),
-    ).toBe('cancelled')
+    const before = { season: 2027, action: 'cancelled' as const, basisBefore: 'payment' as const, decidedOn: '2026-11-20', decidedBy: 'N. N.' }
+
+    expect(leftIn(row({ competitorId: 1, memberships: [], changes: [before] }), 2027)).toBe('cancelled')
     /* Activated again: nothing was left. */
     expect(
       leftIn(
