@@ -232,6 +232,12 @@ class AnAddressCorrectedWhileItsLinksAreUsedTest {
 		return to.getAllValues();
 	}
 
+	/** A registration with no member number: the one whose confirmed address stays his (owner, 19.12.2026,
+	 * an ACTIVATED member's confirmed address may be corrected, so only an account with no number keeps the refusal). */
+	private void hasNoMemberNumber() {
+		db.sql("update competitor set member_number = null where id = ?").param(he).update();
+	}
+
 	@Test
 	void aConfirmationReadBeforeTheCorrectionDoesNotConfirmTheNewAddress() throws Exception {
 		String opened = aLink("email_verification_token");
@@ -248,6 +254,8 @@ class AnAddressCorrectedWhileItsLinksAreUsedTest {
 
 	@Test
 	void aConfirmationThatGetsTheRowFirstMakesTheAddressHisAndTheCorrectionIsRefused() throws Exception {
+		hasNoMemberNumber();
+
 		String opened = aLink("email_verification_token");
 
 		List<MockHttpServletResponse> answers = inThisOrder(
@@ -269,6 +277,8 @@ class AnAddressCorrectedWhileItsLinksAreUsedTest {
 	 */
 	@Test
 	void aPasswordSetFirstMakesTheAddressHisAndTheCorrectionIsRefusedAndSendsNothing() throws Exception {
+		hasNoMemberNumber();
+
 		String opened = aLink("password_reset_token");
 
 		List<MockHttpServletResponse> answers = inThisOrder(
