@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { RosterRow, RosterTask } from '../../data/types'
 import {
+  addressWithChoice,
   categoryIn,
+  choiceInAddress,
   columnsFor,
   countsOf,
   daysBetween,
@@ -262,5 +264,31 @@ describe('the orders, at their edges', () => {
     ]
 
     expect(inTheOrderOfAction(rows, EVERY_KIND).map((one) => one.competitorId)).toEqual([1, 3, 2])
+  })
+})
+
+describe('the choice of the filters in the address', () => {
+  it('reads the filter and the kinds, and nothing that is not one of them', () => {
+    expect(choiceInAddress(new URLSearchParams('prikaz=svi'))).toEqual({ operational: 'all', kinds: null })
+    expect(choiceInAddress(new URLSearchParams('prikaz=akcija&vrsta=payment,photo,nonsense'))).toEqual({
+      operational: 'action',
+      kinds: new Set(['payment', 'photo']),
+    })
+    expect(choiceInAddress(new URLSearchParams('prikaz=nonsense'))).toEqual({ operational: null, kinds: null })
+    expect(choiceInAddress(new URLSearchParams(''))).toEqual({ operational: null, kinds: null })
+    /* An address that names no kind at all is a reader who switched every kind off, not one who chose none. */
+    expect(choiceInAddress(new URLSearchParams('vrsta='))).toEqual({ operational: null, kinds: new Set() })
+  })
+
+  it('writes it over the address as it stood, and writes the kinds only while they are not all of them', () => {
+    const stood = new URLSearchParams('izmena=1')
+
+    expect(addressWithChoice(stood, 'action', EVERY_KIND).toString()).toBe('izmena=1&prikaz=akcija')
+    expect(addressWithChoice(stood, 'all', new Set(['photo', 'payment'])).toString()).toBe(
+      'izmena=1&prikaz=svi&vrsta=payment%2Cphoto',
+    )
+    expect(addressWithChoice(new URLSearchParams('vrsta=bio'), 'action', EVERY_KIND).toString()).toBe('prikaz=akcija')
+    expect(addressWithChoice(stood, 'action', new Set()).toString()).toBe('izmena=1&prikaz=akcija&vrsta=')
+    expect(stood.toString()).toBe('izmena=1')
   })
 })

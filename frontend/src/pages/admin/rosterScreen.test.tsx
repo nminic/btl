@@ -5,7 +5,7 @@ import { I18nProvider } from '../../i18n/I18nProvider'
 import { RoleProvider } from '../../roles/RoleProvider'
 import { SessionProvider } from '../../session/SessionProvider'
 import { Roster as RosterScreen } from './Roster'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import type { Roster, RosterRow } from '../../data/types'
 import { must } from '../../test/at'
@@ -96,7 +96,7 @@ describe('the screen „Takmičari”', () => {
     server.stop()
   }, SLOW)
 
-  it('opens on „Svi takmičari” when nobody needs anything, and remembers what was chosen', async () => {
+  it('opens on „Svi takmičari” when nobody needs anything, and keeps what was chosen in the address', async () => {
     const server = serving(sample((rows) => rows.map((one) => ({ ...one, tasks: [] }))))
     const user = setupUser()
     const first = renderAt(ADDRESS, 'superadmin')
@@ -120,12 +120,70 @@ describe('the screen „Takmičari”', () => {
 
     await user.click(screen.getByRole('button', { name: 'Zahteva akciju 0' }))
     expect(screen.getByText('Nijedan takmičar ne zahteva akciju.')).toBeVisible()
+    expect(first.router.state.location.search).toBe('?prikaz=akcija')
     first.unmount()
 
-    renderAt(ADDRESS, 'superadmin')
+    /* A refresh is the same address drawn again, and the choice is there. */
+    renderAt(`${ADDRESS}?prikaz=akcija`, 'superadmin')
     await screen.findByText('Nijedan takmičar ne zahteva akciju.')
     expect(screen.getByRole('button', { name: 'Zahteva akciju 0' })).toHaveAttribute('aria-pressed', 'true')
 
+    server.stop()
+  }, SLOW)
+
+  it('keeps the kinds chosen in the address too, and leaves them there when the reader goes and comes back', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    const opened = renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+
+    const drawn = await table()
+    const kinds = screen.getByRole('group', { name: 'Vrste radne liste' })
+
+    await user.click(within(kinds).getByRole('button', { name: 'Biografije 1' }))
+    await user.click(within(kinds).getByRole('button', { name: 'Podsetnici 1' }))
+
+    expect(opened.router.state.location.search).toBe('?prikaz=akcija&vrsta=payment%2Cphoto%2Cunconfirmed')
+    expect(namesIn(drawn)).toEqual(['Milica Tasić', 'Ana Kovač', 'Nikola Jovanović'])
+
+    /* Switching on every kind again leaves the address plain, and the choice of the filter in it. */
+    await user.click(within(kinds).getByRole('button', { name: 'Biografije 1' }))
+    await user.click(within(kinds).getByRole('button', { name: 'Podsetnici 1' }))
+    expect(opened.router.state.location.search).toBe('?prikaz=akcija')
+    await user.click(within(kinds).getByRole('button', { name: 'Podsetnici 1' }))
+
+    /* Away to another screen and back with the button Back: the entry the reader stood on carries the choice, as
+       a choice is written over the entry and is not a step of its own. */
+    await act(async () => {
+      await opened.router.navigate('/sr')
+    })
+    await act(async () => {
+      await opened.router.navigate(-1)
+    })
+
+    await table()
+    expect(opened.router.state.location.search).toBe('?prikaz=akcija&vrsta=payment%2Cbio%2Cphoto%2Cunconfirmed')
+    expect(screen.getByRole('button', { name: 'Podsetnici 1' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Uplate 1' })).toHaveAttribute('aria-pressed', 'true')
+
+    server.stop()
+  }, SLOW)
+
+  it('keeps nothing of the choice in the browser, which the policy of privacy would have to name', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    const writing = vi.spyOn(Storage.prototype, 'setItem')
+
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(screen.getByRole('button', { name: 'Zahteva akciju 5' }))
+    await user.click(within(screen.getByRole('group', { name: 'Vrste radne liste' })).getByRole('button', { name: 'Uplate 1' }))
+
+    expect(writing).not.toHaveBeenCalled()
+    expect(window.sessionStorage).toHaveLength(0)
+    expect(window.localStorage).toHaveLength(0)
+
+    writing.mockRestore()
     server.stop()
   }, SLOW)
 

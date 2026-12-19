@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { unnumberedDataPath } from '../../app/routes'
 import { useToday } from '../../clock/useClock'
 import { FilterRow } from '../../components/FilterRow'
@@ -22,7 +22,9 @@ import { actsOn, basisWordOf } from './memberMembership'
 import { QUEUE } from './queues'
 import { useMay } from './rights'
 import {
+  addressWithChoice,
   categoryIn,
+  choiceInAddress,
   columnsFor,
   countsOf,
   daysBetween,
@@ -50,10 +52,6 @@ import { dropWhatActiveMoves } from './whatActiveMoves'
 import '../member/Member.css'
 import './Roster.css'
 
-/** Where the operational filter is remembered for the visit: „izbor se pamti dok se ne promeni” (owner,
- *  19.12.2026). */
-const REMEMBERED = 'btl.roster.operational'
-
 /** Which right settles which kind of the work list (`RosterApi.Rights`), so a chip is drawn only to a reader
  *  the server serves its tasks to. */
 const RIGHT_OF: Record<RosterTaskKind, string> = {
@@ -71,12 +69,6 @@ type Opened =
   | { act: 'grant' | 'toTheExemption'; row: RosterRow & { memberNumber: string }; season: number }
   | { act: 'seasons'; row: RosterRow & { memberNumber: string } }
   | { act: 'delete'; row: RosterRow }
-
-function remembered(): Operational | null {
-  const read = window.sessionStorage.getItem(REMEMBERED)
-
-  return read === 'all' || read === 'action' ? read : null
-}
 
 function numbered(row: RosterRow): (RosterRow & { memberNumber: string }) | null {
   return row.memberNumber === undefined ? null : { ...row, memberNumber: row.memberNumber }
@@ -100,8 +92,12 @@ export function Roster() {
   const state = useRoster(revision)
   const frozenRead = useFrozenSeasons()
   const frozen = failed(frozenRead) ? null : dataOr(frozenRead, []).map((one) => one.season)
-  const [chosen, setChosen] = useState<Operational | null>(remembered)
-  const [kinds, setKinds] = useState<ReadonlySet<RosterTaskKind>>(() => new Set(ROSTER_TASKS))
+  /* THE CHOICE OF THE FILTERS STANDS IN THE ADDRESS (`prikaz`, `vrsta`), not in the browser: it survives a refresh
+     and the button Back, and the page keeps nothing in a browser for it. It is written over the entry the reader
+     stands on, so a choice is not a step back. */
+  const [params, setParams] = useSearchParams()
+  const { operational: chosen, kinds: kindsInAddress } = choiceInAddress(params)
+  const kinds: ReadonlySet<RosterTaskKind> = kindsInAddress ?? new Set(ROSTER_TASKS)
   const [term, setTerm] = useState('')
   const [season, setSeason] = useState<number | null>(null)
   const [opened, setOpened] = useState<Opened | null>(null)
@@ -270,10 +266,7 @@ export function Roster() {
                   { key: 'action', label: t('rosterScreen.action'), count: counts.action },
                 ]}
                 value={operational}
-                onChange={(key: Operational) => {
-                  window.sessionStorage.setItem(REMEMBERED, key)
-                  setChosen(key)
-                }}
+                onChange={(key: Operational) => setParams(addressWithChoice(params, key, kinds), { replace: true })}
                 kinds={
                   operational === 'action'
                     ? ownKinds.map((kind) => ({
@@ -285,19 +278,17 @@ export function Roster() {
                     : undefined
                 }
                 kindsLabel={t('rosterScreen.kinds')}
-                onKind={(kind: RosterTaskKind) =>
-                  setKinds((was) => {
-                    const now = new Set(was)
+                onKind={(kind: RosterTaskKind) => {
+                  const now = new Set(kinds)
 
-                    if (now.has(kind)) {
-                      now.delete(kind)
-                    } else {
-                      now.add(kind)
-                    }
+                  if (now.has(kind)) {
+                    now.delete(kind)
+                  } else {
+                    now.add(kind)
+                  }
 
-                    return now
-                  })
-                }
+                  setParams(addressWithChoice(params, operational, now), { replace: true })
+                }}
               >
                 <label className="roster__search">
                   <span className="visually-hidden">{t('rosterScreen.search')}</span>

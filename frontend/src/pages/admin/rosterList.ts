@@ -1,4 +1,4 @@
-import type { MembershipDue, RosterRow, RosterTaskKind } from '../../data/types'
+import { ROSTER_TASKS, type MembershipDue, type RosterRow, type RosterTaskKind } from '../../data/types'
 
 /** Where the screen „Takmičari” answers, below the language. */
 export const ROSTER_PATH = 'administracija/takmicari'
@@ -13,6 +13,58 @@ export const ROSTER_PATH = 'administracija/takmicari'
 
 /** The two operational filters (owner, 19.12.2026: „filteri „Svi takmičari” i „Zahteva akciju””). */
 export type Operational = 'all' | 'action'
+
+/** The parameters of the address that hold the choice of the filters, so a refresh and the button Back find it
+ *  where it was left and the browser keeps nothing for it (19.12.2026: the policy of privacy names every store
+ *  the portal keeps in a browser, and its words are the owner's alone). */
+export const OPERATIONAL_PARAM = 'prikaz'
+export const KINDS_PARAM = 'vrsta'
+
+const OPERATIONAL_IN_ADDRESS = { all: 'svi', action: 'akcija' } satisfies Record<Operational, string>
+
+/**
+ * WHAT THE ADDRESS SAYS OF THE FILTERS: the operational filter (`null` while it is not there or says
+ * nothing the screen knows, so the screen opens as the owner decided: „Otvara se na radnoj listi kad nije
+ * prazna, inače na „Svi takmičari”. Izbor se pamti dok se ne promeni.”) and the kinds of the work list
+ * (`null` while the address names none, which is every kind). A kind the screen does not know is dropped.
+ */
+export function choiceInAddress(params: URLSearchParams): {
+  operational: Operational | null
+  kinds: ReadonlySet<RosterTaskKind> | null
+} {
+  const said = params.get(OPERATIONAL_PARAM)
+  const operational: Operational | null =
+    said === OPERATIONAL_IN_ADDRESS.all ? 'all' : said === OPERATIONAL_IN_ADDRESS.action ? 'action' : null
+  const kinds = params.get(KINDS_PARAM)
+
+  return {
+    operational,
+    kinds:
+      kinds === null
+        ? null
+        : new Set(ROSTER_TASKS.filter((kind) => kinds.split(',').includes(kind))),
+  }
+}
+
+/** The address with the choice written into it, every other parameter left as it stood. The kinds are
+ *  written only while they are not all of them, so the address of the plain screen stays plain. */
+export function addressWithChoice(
+  params: URLSearchParams,
+  operational: Operational,
+  kinds: ReadonlySet<RosterTaskKind>,
+): URLSearchParams {
+  const next = new URLSearchParams(params)
+
+  next.set(OPERATIONAL_PARAM, OPERATIONAL_IN_ADDRESS[operational])
+
+  if (ROSTER_TASKS.every((kind) => kinds.has(kind))) {
+    next.delete(KINDS_PARAM)
+  } else {
+    next.set(KINDS_PARAM, ROSTER_TASKS.filter((kind) => kinds.has(kind)).join(','))
+  }
+
+  return next
+}
 
 /**
  * THE PRIORITY OF EACH KIND, the specification's own order, which the owner accepted: „1. Nerešene uplate.
