@@ -1204,7 +1204,7 @@ describe('phase 2: the four reasons, the reactivation, the history and the windo
 
     const sheet = await screen.findByRole('dialog', { name: 'Sve sezone: Dragan Pavlović' })
 
-    expect(within(sheet).getByText(/^Osnov promenjen 01\.11\.2026\.: .+ u .+, Nikola Minić$/)).toBeVisible()
+    expect(within(sheet).getByText('Osnov promenjen 01.11.2026.: Uplata u Oslobođen, Nikola Minić')).toBeVisible()
     expect(within(sheet).getByText('Deaktivirano 02.11.2026. (bez navedenog razloga), Nikola Minić')).toBeVisible()
     expect(within(sheet).getByText('Ponovo aktivirano 03.11.2026. postojećom uplatom, Nikola Minić')).toBeVisible()
     expect(within(sheet).getByText(/^Deaktivirano 20\.11\.2026\. \(Odustajanje\)/)).toBeVisible()
