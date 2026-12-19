@@ -318,6 +318,14 @@ describe('the form it opens for somebody with no number', () => {
     expect(await screen.findByRole('textbox', { name: /Adresa elektronske pošte/ })).toHaveAttribute('readonly')
   }, SLOW)
 
+  /* And the address he has not confirmed is the administration's to correct, as it always was. */
+  it('leaves the unconfirmed address of somebody with no number open', async () => {
+    hisServer()
+    renderAt('/sr/administracija/podaci-clana/58', 'superadmin')
+
+    expect(await screen.findByRole('textbox', { name: /Adresa elektronske pošte/ })).not.toHaveAttribute('readonly')
+  }, SLOW)
+
   it('is not there for a moderator over the payments alone', async () => {
     const asked = hisServer()
     const { router } = renderAt('/sr/administracija/podaci-clana/58', 'moderator', null, moderatorWith(['queue:payments']))
