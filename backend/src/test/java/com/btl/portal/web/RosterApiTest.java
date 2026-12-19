@@ -142,7 +142,10 @@ class RosterApiTest {
 
 		/* A STATEMENT WITH TWO WAITING LINES: one names Milica Tasic and nobody else, the other names two
 		   namesakes and so nobody yet. */
-		competitor(null, "Ana", "Dvojnik", "F", "", null, false);
+		/* One of the two registered yesterday, so she is on the list and has no task of her own: were a line with two
+		   candidates read as hers, she would carry a payment. */
+		long namesake = competitor(null, "Ana", "Dvojnik", "F", "", null, false);
+		account("ana@primer.rs", namesake, "2027-11-25 09:00:00+00", true, true);
 		competitor(null, "Ana", "Dvojnik", "F", "", null, false);
 		long statement = db.sql("insert into bank_statement (account, number, dated, loaded_at, loaded_by_name)"
 						+ " values ('160-0000000000001-11', 7, date '2027-11-25', timestamptz '2027-11-25 07:00:00+00',"
@@ -185,7 +188,7 @@ class RosterApiTest {
 
 		assertThat(roster.path("seasonOnSale").asInt()).isEqualTo(2028);
 		assertThat(names(roster)).containsExactlyInAnyOrder("Rade Renic", "Nada Nalogic", "Sara Sveza", "Tara Tek",
-				"Uros Uzalud", "Vida Vazi", "Milica Tasic", "Olga Ostala");
+				"Uros Uzalud", "Vida Vazi", "Milica Tasic", "Olga Ostala", "Ana Dvojnik");
 	}
 
 	@Test
