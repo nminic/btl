@@ -157,7 +157,7 @@ class AnAddressCorrectedWhileItsLinksAreUsedTest {
 	}
 
 	private MockHttpServletResponse theCorrection() throws Exception {
-		return sent(put("/api/members/" + HE + "/data").content("{\"email\": \"" + THE_NEW_ADDRESS + "\"}")
+		return sent(put(unnumbered ? "/api/members/unnumbered/" + he + "/data" : "/api/members/" + HE + "/data").content("{\"email\": \"" + THE_NEW_ADDRESS + "\"}")
 				.cookie(new Cookie(SessionCookie.NAME, superadminSession)));
 	}
 
@@ -232,10 +232,14 @@ class AnAddressCorrectedWhileItsLinksAreUsedTest {
 		return to.getAllValues();
 	}
 
+	/** Set once the registration has no number: the correction then goes by the address of the screen Uplate. */
+	private boolean unnumbered;
+
 	/** A registration with no member number: the one whose confirmed address stays his (owner, 19.12.2026,
 	 * an ACTIVATED member's confirmed address may be corrected, so only an account with no number keeps the refusal). */
 	private void hasNoMemberNumber() {
 		db.sql("update competitor set member_number = null where id = ?").param(he).update();
+		unnumbered = true;
 	}
 
 	@Test
