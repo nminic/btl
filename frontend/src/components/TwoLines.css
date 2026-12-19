@@ -165,6 +165,16 @@
     display: none;
   }
 
+  /* Where the box is only a few words wide (a telephone at 200% text, found in Chrome on 19.12.2026: the label of
+     7rem took the whole cell and the value was left a width of nought), the head stands over its datum instead of
+     beside it, so nothing is clipped and the page still never scrolls sideways. */
+  @container (width < 16em) {
+    .two-lines__cell {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+  }
+
   .two-lines__cell:has(.two-lines__first:empty):has(.two-lines__second:empty) {
     display: none;
   }

@@ -140,6 +140,8 @@ for (const { at, name } of DESKTOPS) {
         const { page, probe } = await open(at, path, 'table.two-lines__table tbody tr', answers)
 
         await page.getByRole('button', { name: all }).click()
+        /* The choice is written into the address (`prikaz`) and drawn when the router has taken it, a moment after the press. */
+        await expect(page.getByRole('button', { name: all })).toHaveAttribute('aria-pressed', 'true')
         await page.mouse.move(1, 1)
 
         expect(probe.sideways, 'the page scrolls sideways').toBe(0)
@@ -178,6 +180,8 @@ for (const { at, name } of DESKTOPS) {
 const NARROW: At[] = [
   { width: 1024, text: 100, height: 768 },
   { width: 375, text: 100, height: 812 },
+  /* A telephone at 200% text (19.12.2026): the box is eleven ems wide, and the head of a pair took all of it. */
+  { width: 360, text: 200, height: 812 },
 ]
 
 for (const at of NARROW) {
@@ -186,6 +190,8 @@ for (const at of NARROW) {
       const { page, probe } = await open(at, path, 'table.two-lines__table tbody tr', SAMPLE)
 
       await page.getByRole('button', { name: all }).click()
+      /* The choice is written into the address (`prikaz`) and drawn when the router has taken it, a moment after the press. */
+      await expect(page.getByRole('button', { name: all })).toHaveAttribute('aria-pressed', 'true')
       await page.mouse.move(1, 1)
 
       expect(probe.sideways, 'the page scrolls sideways').toBe(0)
@@ -205,6 +211,18 @@ for (const at of NARROW) {
       expect(shape.content, 'the content is narrower than the table needs').toBeLessThan(1040)
       expect(shape.row, 'a row is a card, not a row of a table').not.toBe('table-row')
       expect(shape.head, 'the head of the table is not drawn over cards').toBeLessThanOrEqual(1)
+
+      /* Every datum of a card is drawn in room of its own: a value left a width of nought sits outside its cell and
+         is clipped, which no other measure here sees. */
+      const clipped = await page.evaluate(() =>
+        [...document.querySelectorAll('.two-lines__row .two-lines__cell')]
+          .filter((cell) => getComputedStyle(cell).display !== 'none')
+          .flatMap((cell) => [...cell.querySelectorAll('.two-lines__first:not(:empty), .two-lines__second:not(:empty)')])
+          .filter((line) => line.getBoundingClientRect().width < 8)
+          .map((line) => line.textContent),
+      )
+
+      expect(clipped, 'a datum of a card has no room').toEqual([])
 
       if (PICTURES !== undefined) {
         mkdirSync(PICTURES, { recursive: true })
