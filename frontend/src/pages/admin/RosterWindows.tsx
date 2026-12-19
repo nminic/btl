@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { Prompt } from '../../components/Prompt'
 import { FIRST_SEASON } from '../../data/season'
-import type { RosterRow, RosterTask } from '../../data/types'
+import type { MembershipBasis, MembershipDue, RosterRow, RosterTask } from '../../data/types'
 import { money } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { askTheServer, type Answer } from '../account/askTheServer'
@@ -98,13 +98,13 @@ function Said({ refused }: { refused: Refused | null }) {
  * booking names the line, as „Potvrdi” on the screen Uplate does (owner, 25.10.2026).
  */
 export function RosterActivation({
-  row,
+  due,
   season,
   line,
   onDone,
   onClose,
 }: {
-  row: RosterRow
+  due: MembershipDue
   season: number
   line: RosterTask | undefined
   onDone: () => void
@@ -116,18 +116,11 @@ export function RosterActivation({
   const [asking, setAsking] = useState<Question | null>(null)
   const { working, refused, send } = useOneAtATime()
   const fieldId = useId()
-  const whose = `${row.firstName} ${row.lastName}`
-  const currency = row.currency ?? 'RSD'
+  const whose = `${due.firstName} ${due.lastName}`
+  const currency = due.currency
   const inHisCurrency = (amount: number): string => `${money(amount, locale)} ${currency}`
-  const whom = {
-    competitorId: row.competitorId,
-    currency,
-    expected: row.expected ?? 0,
-    price: row.price ?? 0,
-    balance: row.balance ?? 0,
-  }
   const read = typedIn(typed)
-  const press = sending(whom, read, including, line?.line ?? null)
+  const press = sending(due, read, including, line?.line ?? null)
   const workingSays = working ? t('results.sending') : undefined
 
   function activate(what: Sending) {
@@ -141,18 +134,7 @@ export function RosterActivation({
   if (asking !== null) {
     return (
       <Asking
-        one={{
-          competitorId: row.competitorId,
-          memberNumber: row.memberNumber ?? '',
-          firstName: row.firstName,
-          lastName: row.lastName,
-          city: row.city ?? '',
-          currency,
-          expected: whom.expected,
-          price: whom.price,
-          balance: whom.balance,
-          mayBeDeleted: false,
-        }}
+        one={due}
         season={season}
         what={asking}
         inHisCurrency={inHisCurrency}
@@ -183,7 +165,7 @@ export function RosterActivation({
       working={workingSays}
     >
       <p>{t('verification.askExemptionWhose', { whose, season })}</p>
-      <p>{t('verification.askGroundExpected', { amount: inHisCurrency(whom.expected) })}</p>
+      <p>{t('verification.askGroundExpected', { amount: inHisCurrency(due.expected) })}</p>
       <div className="rankings__field">
         <label htmlFor={fieldId}>{t('verification.paidIn', { currency })}</label>
         <span className="activate__amount">
@@ -209,7 +191,7 @@ export function RosterActivation({
           checked={including}
           onChange={(event) => setIncluding(event.target.checked)}
         />
-        <span>{t('verification.includeBalance', { amount: inHisCurrency(whom.balance) })}</span>
+        <span>{t('verification.includeBalance', { amount: inHisCurrency(due.balance) })}</span>
       </label>
       <Said refused={refused} />
     </Prompt>
@@ -257,25 +239,22 @@ function YesOrNo({
 export function RosterCancel({
   row,
   season,
+  basis,
   onDone,
   onClose,
 }: {
   row: RosterRow & { memberNumber: string }
   season: number
+  basis: MembershipBasis
   onDone: () => void
   onClose: () => void
 }) {
   const { t } = useI18n()
-  const held = heldIn(row, season)
-
-  if (held === undefined) {
-    return null
-  }
 
   return (
     <YesOrNo
-      title={t(askingToCancel(held.basis), { season })}
-      request={() => askTheServer(membershipOnTheRow(row.memberNumber), cancelling(held.basis, season), 'DELETE')}
+      title={t(askingToCancel(basis), { season })}
+      request={() => askTheServer(membershipOnTheRow(row.memberNumber), cancelling(basis, season), 'DELETE')}
       refusals={WHEN_CANCELLING}
       onDone={onDone}
       onClose={onClose}
@@ -355,7 +334,11 @@ export function RosterSeasons({
   row: RosterRow & { memberNumber: string }
   seasonOnSale: number
   frozen: readonly number[] | null
-  onAsk: (ask: { act: 'grant' | 'cancel' | 'toTheExemption'; season: number }) => void
+  onAsk: (
+    ask:
+      | { act: 'cancel'; season: number; basis: MembershipBasis }
+      | { act: 'grant' | 'toTheExemption'; season: number },
+  ) => void
   onClose: () => void
 }) {
   const { t } = useI18n()
@@ -374,7 +357,9 @@ export function RosterSeasons({
                   type="checkbox"
                   checked={held !== undefined}
                   disabled={frozen === null ? season !== seasonOnSale : !actsOn(seasonOnSale, season, frozen)}
-                  onChange={() => onAsk({ act: held === undefined ? 'grant' : 'cancel', season })}
+                  onChange={() =>
+                    onAsk(held === undefined ? { act: 'grant', season } : { act: 'cancel', season, basis: held.basis })
+                  }
                 />
                 {season}
               </label>

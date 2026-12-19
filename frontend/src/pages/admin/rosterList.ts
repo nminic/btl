@@ -1,4 +1,4 @@
-import type { RosterRow, RosterTaskKind } from '../../data/types'
+import type { MembershipDue, RosterRow, RosterTaskKind } from '../../data/types'
 
 /** Where the screen „Takmičari” answers, below the language. */
 export const ROSTER_PATH = 'administracija/takmicari'
@@ -228,9 +228,57 @@ export const COLUMN_WIDTHS = {
 
 export type RosterColumn = keyof typeof COLUMN_WIDTHS
 
-/** The widths of the columns drawn, in per cent, adding up to a hundred. */
-export function widthsOf(columns: readonly RosterColumn[]): number[] {
+/**
+ * WHICH COLUMNS A READER'S RIGHTS DRAW, the screen's half of the decision the server keeps for the fields
+ * (owner, 19.12.2026: „Moderator vidi samo kolone svog prava. Pravo samo nad Trkačkim profilom: ime i kolona
+ * Profil ...”; „Moderator profila vidi i datum prijave”): the competitor and the day of registration to
+ * any of the three rights, the location, the membership and the referrals to the members or the payments,
+ * the telephone and the communication to the members, the profile to the members or the profiles
+ * (`RosterApi.Rights`, where the choices that are the assistant's reasoning are said).
+ */
+export function columnsFor(rights: { members: boolean; payments: boolean; profiles: boolean }): RosterColumn[] {
+  const money = rights.members || rights.payments
+
+  return [
+    'who',
+    'registered',
+    ...(money ? (['location'] as const) : []),
+    ...(rights.members ? (['phone'] as const) : []),
+    ...(money ? (['membership', 'referrals'] as const) : []),
+    ...(rights.members || rights.profiles ? (['profile'] as const) : []),
+    ...(rights.members ? (['communication'] as const) : []),
+  ]
+}
+
+/**
+ * THE ROW AS THE ACTIVATION OF THE SCREEN UPLATE READS ONE (`MembershipDue`, `activation.ts`), or nothing where the
+ * reader's rights left its money out: the activation is offered only where the server answered what he is
+ * expected to send, in which money, and what his balance holds.
+ */
+export function dueOf(row: RosterRow): MembershipDue | null {
+  const { currency, expected, price, balance } = row
+
+  if (currency === undefined || expected === undefined || price === undefined || balance === undefined) {
+    return null
+  }
+
+  return {
+    competitorId: row.competitorId,
+    memberNumber: row.memberNumber ?? '',
+    firstName: row.firstName,
+    lastName: row.lastName,
+    city: row.city ?? '',
+    currency,
+    expected,
+    price,
+    balance,
+    mayBeDeleted: false,
+  }
+}
+
+/** The columns drawn with their widths, in per cent of the table, adding up to a hundred. */
+export function tableColumns(columns: readonly RosterColumn[]): { key: RosterColumn; width: number }[] {
   const whole = columns.reduce((sum, column) => sum + COLUMN_WIDTHS[column], 0)
 
-  return columns.map((column) => (COLUMN_WIDTHS[column] / whole) * 100)
+  return columns.map((key) => ({ key, width: (COLUMN_WIDTHS[key] / whole) * 100 }))
 }

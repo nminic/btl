@@ -9,7 +9,7 @@ import { clearResourceCache } from '../../data/client'
 import { categoryCodeFor, categoryLabel } from '../../data/categories'
 import { countryName } from '../../data/countryName'
 import { FIRST_SEASON } from '../../data/season'
-import { ROSTER_TASKS, type RosterRow, type RosterTaskKind } from '../../data/types'
+import { ROSTER_TASKS, type MembershipBasis, type MembershipDue, type RosterRow, type RosterTaskKind } from '../../data/types'
 import { dataOr, failed, useFrozenSeasons, useRoster } from '../../data/useResource'
 import { formatNumericDate, money } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
@@ -23,6 +23,7 @@ import { QUEUE } from './queues'
 import { useMay } from './rights'
 import {
   categoryIn,
+  columnsFor,
   countsOf,
   daysBetween,
   heldIn,
@@ -32,7 +33,8 @@ import {
   phoneShown,
   seasonsOffered,
   unconfirmed,
-  widthsOf,
+  tableColumns,
+  dueOf,
   type Operational,
   type RosterColumn,
 } from './rosterList'
@@ -64,8 +66,9 @@ const RIGHT_OF: Record<RosterTaskKind, string> = {
 
 /** Every window a row can open, one at a time. */
 type Opened =
-  | { act: 'activate'; row: RosterRow }
-  | { act: 'cancel' | 'grant' | 'toTheExemption'; row: RosterRow & { memberNumber: string }; season: number }
+  | { act: 'activate'; row: RosterRow; due: MembershipDue }
+  | { act: 'cancel'; row: RosterRow & { memberNumber: string }; season: number; basis: MembershipBasis }
+  | { act: 'grant' | 'toTheExemption'; row: RosterRow & { memberNumber: string }; season: number }
   | { act: 'seasons'; row: RosterRow & { memberNumber: string } }
   | { act: 'delete'; row: RosterRow }
 
@@ -110,16 +113,7 @@ export function Roster() {
     payments: may('queue:payments'),
     profiles: may('queue:profiles'),
   }
-  const columns: RosterColumn[] = [
-    'who',
-    'registered',
-    ...(rights.members || rights.payments ? (['location'] as const) : []),
-    ...(rights.members ? (['phone'] as const) : []),
-    ...(rights.members || rights.payments ? (['membership', 'referrals'] as const) : []),
-    ...(rights.members || rights.profiles ? (['profile'] as const) : []),
-    ...(rights.members ? (['communication'] as const) : []),
-  ]
-  const widths = widthsOf(columns)
+  const columns = columnsFor(rights)
   const head = (column: RosterColumn) => t(`rosterScreen.columns.${column}`)
   const ownKinds = ROSTER_TASKS.filter((kind) => may(RIGHT_OF[kind]))
 
@@ -197,7 +191,7 @@ export function Roster() {
       case 'activate':
         return (
           <RosterActivation
-            row={opened.row}
+            due={opened.due}
             season={roster.seasonOnSale}
             line={opened.row.tasks.find((task) => task.kind === 'payment')}
             onDone={() => settled(t('admin.paymentRecorded'))}
@@ -209,6 +203,7 @@ export function Roster() {
           <RosterCancel
             row={opened.row}
             season={opened.season}
+            basis={opened.basis}
             onDone={() => settled(t('admin.membershipCancelled'))}
             onClose={close}
           />
@@ -237,7 +232,7 @@ export function Roster() {
             row={opened.row}
             seasonOnSale={roster.seasonOnSale}
             frozen={frozen}
-            onAsk={(ask) => setOpened({ act: ask.act, row: opened.row, season: ask.season })}
+            onAsk={(ask) => setOpened({ ...ask, row: opened.row })}
             onClose={close}
           />
         )
@@ -337,7 +332,7 @@ export function Roster() {
               ) : (
                 <TwoLinesTable
                   label={t('rosterScreen.table')}
-                  columns={columns.map((column, at) => ({ key: column, head: head(column), width: widths[at] ?? 0 }))}
+                  columns={tableColumns(columns).map((column) => ({ ...column, head: head(column.key) }))}
                 >
                   {rows.map((row) => (
                     <RosterLine
@@ -405,6 +400,7 @@ function RosterLine({
       ? unnumberedDataPath(locale, row.competitorId)
       : `/${locale}/takmicar/${row.memberNumber}${THE_DATA}`
   const kinds = new Set(row.tasks.map((task) => task.kind))
+  const due = dueOf(row)
 
   function cell(column: RosterColumn): ReactNode {
     switch (column) {
@@ -443,7 +439,7 @@ function RosterLine({
           <TwoLinesCell
             key={column}
             head={head(column)}
-            first={<Datum whole={row.city ?? ''}>{row.city}</Datum>}
+            first={<Datum whole={row.city}>{row.city}</Datum>}
             second={
               row.country === undefined ? null : (
                 <Datum whole={countryName(row.country)}>{countryName(row.country)}</Datum>
@@ -487,8 +483,8 @@ function RosterLine({
           <TwoLinesCell
             key={column}
             head={head(column)}
-            first={t('rosterScreen.referrals', { count: row.referrals ?? 0 })}
-            second={`${money(row.balance ?? 0, locale)} ${row.currency ?? ''}`}
+            first={row.referrals === undefined ? null : t('rosterScreen.referrals', { count: row.referrals })}
+            second={due === null ? null : `${money(due.balance, locale)} ${due.currency}`}
           />
         )
       case 'profile':
@@ -510,30 +506,32 @@ function RosterLine({
   function membership(): ReactNode {
     const held = heldIn(row, season)
     const onSale = season === seasonOnSale
-    const confirm = onSale && rights.payments && kinds.has('payment')
+    /* THE ACTIVATION OF THE SEASON ON SALE goes through `POST /api/payments`, the route of the payments, and needs
+       what the server answers about his money (`dueOf`). */
+    const activation = onSale && rights.payments ? due : null
     /* WHICH WINDOW THE BOX OPENS, and whether it opens one: a held season is cancelled (the members), the
        season on sale is activated (the payments, `POST /api/payments`), and a season before it is granted an
        exemption (the members) where the freeze allows it. */
     const act: Opened | null =
       held !== undefined
         ? rights.members && hisNumber !== null && (onSale || (frozen !== null && actsOn(seasonOnSale, season, frozen)))
-          ? { act: 'cancel', row: hisNumber, season }
+          ? { act: 'cancel', row: hisNumber, season, basis: held.basis }
           : null
         : onSale
-          ? rights.payments
-            ? { act: 'activate', row }
-            : null
+          ? activation === null
+            ? null
+            : { act: 'activate', row, due: activation }
           : rights.members && hisNumber !== null && frozen !== null && actsOn(seasonOnSale, season, frozen)
             ? { act: 'grant', row: hisNumber, season }
             : null
     const words =
       held === undefined
-        ? onSale && row.expected !== undefined
-          ? `${money(row.expected, locale)} ${row.currency ?? ''}`
+        ? onSale && due !== null
+          ? `${money(due.expected, locale)} ${due.currency}`
           : null
-        : held.basis === 'payment' && held.paid !== undefined
-          ? `${money(held.paid, locale)} ${held.paidCurrency ?? ''}`
-          : t(basisWordOf(held.basis, row.gender))
+        : held.paid === undefined
+          ? t(basisWordOf(held.basis, row.gender))
+          : `${money(held.paid, locale)} ${held.paidCurrency}`
 
     return (
       <>
@@ -543,17 +541,13 @@ function RosterLine({
           checked={held !== undefined}
           disabled={act === null}
           aria-label={t('rosterScreen.membershipOf', { season, name: whose })}
-          onChange={() => {
-            if (act !== null) {
-              onOpen(act)
-            }
-          }}
+          {...(act === null ? { readOnly: true } : { onChange: () => onOpen(act) })}
         />
         <span>{season}</span>
-        {confirm ? (
+        {activation !== null && kinds.has('payment') ? (
           <>
             <span aria-hidden="true">·</span>
-            <button type="button" className="roster__action roster__action--attention" onClick={() => onOpen({ act: 'activate', row })}>
+            <button type="button" className="roster__action roster__action--attention" onClick={() => onOpen({ act: 'activate', row, due: activation })}>
               {t('rosterScreen.confirmPayment')}
             </button>
           </>

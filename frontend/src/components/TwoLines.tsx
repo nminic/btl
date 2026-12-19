@@ -103,19 +103,9 @@ export function TwoLinesRow({ attention, children }: { attention: boolean; child
  * One cell: its two lines, and the head of its column, which a card draws beside the datum and a table does
  * not draw at all (the head is over the column there).
  */
-export function TwoLinesCell({
-  head,
-  first,
-  second,
-  className,
-}: {
-  head: string
-  first: ReactNode
-  second?: ReactNode
-  className?: string
-}) {
+export function TwoLinesCell({ head, first, second }: { head: string; first: ReactNode; second?: ReactNode }) {
   return (
-    <td className={className === undefined ? 'two-lines__cell' : `two-lines__cell ${className}`}>
+    <td className="two-lines__cell">
       <span className="two-lines__label" aria-hidden="true">
         {head}
       </span>
@@ -140,7 +130,7 @@ export function Lines({ first, second }: { first: ReactNode; second?: ReactNode 
  * oblačiću”). An action is never put in one of these: „Akcioni linkovi se nikad ne skraćuju trima
  * tačkama”.
  */
-export function Datum({ children, whole }: { children: ReactNode; whole: string }) {
+export function Datum({ children, whole }: { children: ReactNode; whole: string | undefined }) {
   return (
     <span className="two-lines__datum" title={whole}>
       {children}
