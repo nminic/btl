@@ -1018,7 +1018,15 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   other: main stood at V119.
 
 			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
-			new Applied("120", "V120__the_presidents_word_takes_the_proofreaders_corrections.sql", 298253643));
+			new Applied("120", "V120__the_presidents_word_takes_the_proofreaders_corrections.sql", 298253643),
+
+			/* V123. A sponsor keeps its logo cut for each place the front page draws it in (owner, PDL 19.12.2026,
+			   „Sponzor čuva sliku pogodnu za boks „Sponzor dana” i sliku pogodnu za traku na dnu”): the table
+			   `sponsor_logo_cut` and V54's rule taught the seventh holder. One table made and none touched, so no
+			   row standing can refuse it. 123 and not 121: PR 932 (phase 2 of Takmicari) holds 121 and 122, and
+			   whichever of the two is merged second moves. Pinned LAST, when the file was final (CLAUDE.md,
+			   section 9). */
+			new Applied("123", "V123__a_sponsor_keeps_its_logo_cut_for_each_place.sql", -1014223166));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {
