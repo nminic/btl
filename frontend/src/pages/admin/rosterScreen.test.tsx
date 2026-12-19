@@ -472,9 +472,11 @@ describe('the actions of a row, through the routes of today', () => {
   /* „ČLAN AKTIVIRAN IZ BALANSA IMA SAMO DVA RAZLOGA DEAKTIVIRANJA, „STORNIRANA UPLATA” I „GREŠKA U EVIDENCIJI”, I OBA
      VRAĆAJU BALANS” and „Uz „Drugi razlog” administrator pri deaktiviranju bira i da li se uplata poništava” (owner,
      19.12.2026). The balance of Marko Petrović is offered its two reasons, each saying the balance comes back; the payment
-     of Petar Lazić asks, for „Drugi razlog”, whether the payment goes, chosen ahead neither way, and sends the choice. */
+     of Petar Lazić asks, for „Drugi razlog”, whether the payment goes, chosen ahead neither way, and sends the choice,
+     each way once: „Ne” meets a refusal and the sheet stays, then „Da” goes through. */
   it('offers a balance its two reasons and asks of „Drugi razlog” of a payment whether the payment goes', async () => {
-    const server = serving(sample(), (path) => (path === '/api/members/000027/membership' ? did() : null))
+    let answer: Response = refused('theSeasonIsNotOffered', 409)
+    const server = serving(sample(), (path) => (path === '/api/members/000027/membership' ? answer : null))
     const user = setupUser()
     renderAt(ADDRESS, 'superadmin')
 
@@ -510,6 +512,11 @@ describe('the actions of a row, through the routes of today', () => {
     expect(within(sheet).getByText('Izaberi da li se uplata poništava.')).toBeVisible()
     expect(server.asked.filter((one) => one.path === '/api/members/000027/membership')).toEqual([])
 
+    await user.click(within(asked).getByRole('radio', { name: 'Ne, uplata ostaje' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Deaktiviraj' }))
+    expect(await within(sheet).findByText('Ova sezona se sada ne može menjati.')).toBeVisible()
+
+    answer = did()
     await user.click(within(asked).getByRole('radio', { name: 'Da, poništava se' }))
     await user.click(within(sheet).getByRole('button', { name: 'Deaktiviraj' }))
     await screen.findByText('Članstvo je deaktivirano.')
@@ -517,6 +524,7 @@ describe('the actions of a row, through the routes of today', () => {
     const sent = server.asked.filter((one) => one.path === '/api/members/000027/membership')
 
     expect(sent.map((one) => bodyOf(one.init))).toEqual([
+      { basis: 'payment', season: 2027, reason: 'other', note: 'vraceno uplatiocu', undoesThePayment: false },
       { basis: 'payment', season: 2027, reason: 'other', note: 'vraceno uplatiocu', undoesThePayment: true },
     ])
 
