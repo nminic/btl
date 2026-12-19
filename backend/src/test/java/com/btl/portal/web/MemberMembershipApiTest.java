@@ -1442,6 +1442,22 @@ class MemberMembershipApiTest {
 	}
 
 	/**
+	 * „DRUGI RAZLOG” OF AN EXEMPTION ASKS NOTHING ABOUT A PAYMENT: there is none to undo, so the request is complete
+	 * without the choice, and the season goes as for every reason.
+	 */
+	@Test
+	void anotherReasonOfAnExemptionNeedsNoChoiceAboutAPayment() throws Exception {
+		HeldOn.season(db, member, 2028, "feeExempt");
+
+		assertThat(deactivated("000005", 2028, "feeExempt", "other", "zato", OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+
+		assertThat(seasonsOf(member)).containsExactly("2027 payment 2027");
+		assertThat(reasonsOf(member)).containsExactly("2028 cancelled feeExempt other zato");
+		assertThat(paymentsOf(member)).containsExactly("2027 recorded -");
+	}
+
+	/**
 	 * A SEASON ON A BALANCE IS LEFT FOR TWO REASONS AND BOTH GIVE THE BALANCE BACK (owner, 19.12.2026, chosen between
 	 * the outcomes put to him: „Član aktiviran iz balansa ima samo dva razloga deaktiviranja, „Stornirana uplata” i
 	 * „Greška u evidenciji”, i oba vraćaju balans”). The season of 2027 is his on a payment and keeps its money.

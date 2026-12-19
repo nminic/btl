@@ -59,7 +59,13 @@ import java.util.Set;
  * untouched</b>, by the same evening's decision against the recommendation: „Pad bodova i dalje vraća
  * početničku”, so a correction of a race or a deleted run lowers the total here as before. This is the one
  * place the reason is read for the category; {@link ResultApi}'s {@code inItsSeason} and the tables still
- * ask for a membership alone, because the decision names the category and nothing else.
+ * ask for a membership alone, because the decision names the category and nothing else. <b>One boundary of
+ * that, written down rather than found</b>: the freeze writes {@code season_points_at_freeze} off
+ * {@link #live}, so a season left before its freeze is in the snapshot, which it has to be, or the category
+ * would open at the freeze for exactly the member the decision keeps shut. The board „najbolji napredak” reads
+ * the season before off the same snapshot ({@code TheTablesOfASeason}, {@code TopBoards.tsx}), so such a
+ * member, a member of the next season, is measured against the season he left. My reasoning, open in the
+ * report of the branch: no decision says either way.
  *
  * <p><b>A FROZEN SEASON IS COUNTED AT ITS FREEZE, AND NOTHING WRITTEN INTO IT AFTERWARDS MOVES THE
  * RIGHT.</b> PDL, owner, 30.10.2026, „Prag od 12 bodova koji zatvara početničku broji bodove sezone u
