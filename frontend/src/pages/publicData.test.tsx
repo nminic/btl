@@ -310,8 +310,9 @@ describe('what administration and the member forms offer', () => {
        19.10.2026, with the moderator's own screen „Unos rezultata za događaj” (PDL P9), which the route
        table asks for, and twenty since 10.11.2026, with the data of somebody who has no member number
        (the pencil on Uplate), which it asks for too, and twenty one since 24.11.2026, with the sponsors
-       (PDL, „Strana za upravljanje sponzorima"), which it asks for as well. */
-    expect(BEHIND).toHaveLength(21)
+       (PDL, „Strana za upravljanje sponzorima"), which it asks for as well, and twenty two since 19.12.2026,
+       with the roster of competitors (`administracija/takmicari`), which it asks for as well. */
+    expect(BEHIND).toHaveLength(22)
   })
 
   it.each(BEHIND)('offers no way of its own up a level on %s', async (
