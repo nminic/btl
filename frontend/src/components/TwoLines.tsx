@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import '../styles/table.css'
 import './TwoLines.css'
+import { TWO_LINES } from './twoLinesMeasures'
 
 /**
  * A TABLE WHOSE EVERY ROW HOLDS EXACTLY TWO LINES, AND A CARD WHERE THE TABLE DOES NOT FIT (owner,
@@ -13,7 +14,7 @@ import './TwoLines.css'
  * <p><b>One component and one set of numbers, never a position per cell.</b> Every cell draws the same two
  * boxes ({@link Lines}), each of a fixed height, so a cell with one line, with none, with a box to tick or
  * with a long name stands its lines where every other cell stands them. The numbers live here, in
- * {@link TWO_LINES}, and reach the stylesheet as custom properties on the table, so a geometry test and
+ * `twoLinesMeasures.ts`, and reach the stylesheet as custom properties on the table, so a geometry test and
  * the drawing read one source.
  *
  * <p><b>The table or the cards is decided by the width the CONTENT has, not by the window</b> (owner,
@@ -21,21 +22,6 @@ import './TwoLines.css'
  * the box around the table, at 65em. Built to be taken over by the other screens of the administration
  * („Komponente reda filtera i tabele sa dva podreda pravi kao zajedničke”, the coordinator's brief).
  */
-export const TWO_LINES = {
-  /** The first line: its height and its type (owner, 19.12.2026: „Prvi podred tabele je 13 px”). */
-  first: 20,
-  firstSize: 13,
-  /** The second line, and the space between the two. */
-  second: 16,
-  secondSize: 12,
-  gap: 2,
-  /** The space inside a cell, both ways („razmak ćelije 9 px”, the draft v3). */
-  padding: 9,
-} as const
-
-/** How tall a row is: the two lines, the space between them and the space inside the cell above and below. */
-export const ROW_HEIGHT = TWO_LINES.padding * 2 + TWO_LINES.first + TWO_LINES.gap + TWO_LINES.second
-
 /** The numbers, as the stylesheet reads them. */
 const MEASURES: CSSProperties = {
   '--two-lines-first': `${TWO_LINES.first}px`,

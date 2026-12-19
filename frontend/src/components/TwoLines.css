@@ -115,8 +115,12 @@
     display: none;
   }
 
+  /* A card lays its pairs out in as many columns as its width holds, so a card on a laptop is a few lines tall and
+     a card on a telephone is one column. A cell with nothing in either line is not drawn on a card. */
   .two-lines__row {
-    display: block;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+    column-gap: var(--space-16);
     margin-block-end: var(--space-12);
     padding: var(--space-12);
     border: 1px solid var(--border);
@@ -158,6 +162,10 @@
   }
 
   .two-lines__second:empty {
+    display: none;
+  }
+
+  .two-lines__cell:has(.two-lines__first:empty):has(.two-lines__second:empty) {
     display: none;
   }
 }
