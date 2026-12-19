@@ -270,7 +270,9 @@ class AnAddressCorrectedWhileItsLinksAreUsedTest {
 		assertThat(answers.get(1).getStatus()).as("the correction of an address now confirmed").isEqualTo(409);
 		assertThat(answers.get(1).getContentAsString()).contains(MemberDataWriteApi.THE_ADDRESS_IS_CONFIRMED);
 		assertThat(addressAndConfirmed()).isEqualTo(THE_OLD_ADDRESS + " true");
-		assertThat(lettersWentTo()).isEmpty();
+		/* NO LINK TO THE NEW ADDRESS: the only letter is the welcome of the first confirmation, to the address that
+		   was confirmed (an account with no number, so no activation has sent it), never one the correction wrote. */
+		assertThat(lettersWentTo()).containsOnly(THE_OLD_ADDRESS);
 	}
 
 	/**
@@ -296,7 +298,9 @@ class AnAddressCorrectedWhileItsLinksAreUsedTest {
 		assertThat(addressAndConfirmed()).isEqualTo(THE_OLD_ADDRESS + " true");
 		assertThat(db.sql("select password_hash is not null from account where id = ?").param(hisAccount)
 				.query(Boolean.class).single()).isTrue();
-		assertThat(lettersWentTo()).isEmpty();
+		/* NO LINK TO THE NEW ADDRESS: the only letter is the welcome of the first confirmation, to the address that
+		   was confirmed (an account with no number, so no activation has sent it), never one the correction wrote. */
+		assertThat(lettersWentTo()).containsOnly(THE_OLD_ADDRESS);
 	}
 
 	@Test
