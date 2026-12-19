@@ -570,7 +570,7 @@ export function RosterSeasons({
               )}
               <ul className="roster__history">
                 {paid.map((one, at) => (
-                  <li key={`p${String(at)}`} className={one.cancelled ? 'roster__history-cancelled' : undefined}>
+                  <li key={`p${String(at)}`}>
                     {t(one.cancelled ? 'rosterScreen.historyPaidCancelled' : 'rosterScreen.historyPaid', {
                       amount: `${money(one.amount, locale)} ${one.currency}`,
                       day: formatNumericDate(one.recordedOn),
