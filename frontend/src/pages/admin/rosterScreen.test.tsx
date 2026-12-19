@@ -1172,6 +1172,57 @@ describe('phase 2: the four reasons, the reactivation, the history and the windo
     server.stop()
   }, SLOW)
 
+  /* EVERY KIND OF ACT ON THE TRAIL SAYS ITSELF IN „SVE SEZONE” (V63, V121): a change of basis, a cancellation written
+     before the reasons existed, a reactivation, and the withdrawal after it; and the box of the season left, on the
+     payment that stands, opens the reactivation. Beside it a row served with neither list opens as well. */
+  it('says every kind of act in „Sve sezone” and reactivates from there', async () => {
+    const server = serving(
+      sample((rows) =>
+        rows.map((one) =>
+          one.memberNumber === '000008'
+            ? {
+                ...one,
+                changes: [
+                  { season: 2027, action: 'basisChanged' as const, basisBefore: 'payment' as const, basisAfter: 'feeExempt' as const, decidedOn: '2026-11-01', decidedBy: 'Nikola Minić' },
+                  { season: 2027, action: 'cancelled' as const, basisBefore: 'feeExempt' as const, decidedOn: '2026-11-02', decidedBy: 'Nikola Minić' },
+                  { season: 2027, action: 'reactivated' as const, basisAfter: 'payment' as const, decidedOn: '2026-11-03', decidedBy: 'Nikola Minić' },
+                  ...(one.changes ?? []),
+                ],
+              }
+            : one.memberNumber === '000003'
+              ? { ...one, payments: undefined, changes: undefined }
+              : one,
+        ),
+      ),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(within(rowOf('Dragan Pavlović')).getByRole('button', { name: 'Sve sezone' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Sve sezone: Dragan Pavlović' })
+
+    expect(within(sheet).getByText(/^Osnov promenjen 01\.11\.2026\.: .+ u .+, Nikola Minić$/)).toBeVisible()
+    expect(within(sheet).getByText('Deaktivirano 02.11.2026. (bez navedenog razloga), Nikola Minić')).toBeVisible()
+    expect(within(sheet).getByText('Ponovo aktivirano 03.11.2026. postojećom uplatom, Nikola Minić')).toBeVisible()
+    expect(within(sheet).getByText(/^Deaktivirano 20\.11\.2026\. \(Odustajanje\)/)).toBeVisible()
+
+    await user.click(within(sheet).getByRole('checkbox'))
+    expect(await screen.findByRole('dialog', { name: 'Aktiviranje članstva, 2027' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Odustani' }))
+
+    await user.click(within(rowOf('Stevan Ilić')).getByRole('button', { name: 'Sve sezone' }))
+
+    const bare = await screen.findByRole('dialog', { name: 'Sve sezone: Stevan Ilić' })
+
+    expect(within(bare).getByRole('checkbox')).toBeChecked()
+    expect(within(bare).queryAllByRole('listitem').filter((one) => one.closest('.roster__history') !== null)).toEqual([])
+
+    server.stop()
+  }, SLOW)
+
   /** A season on an exemption is not offered „Stornirana uplata”, which names a payment. */
   it('offers each basis only the reasons it takes', async () => {
     const server = serving(sample())

@@ -500,8 +500,8 @@ function changeSaid(change: RosterChange, gender: RosterRow['gender'], t: Return
     case 'basisChanged':
       return t('rosterScreen.historyBasisChanged', {
         day,
-        before: change.basisBefore === undefined ? '' : t(basisWordOf(change.basisBefore, gender)),
-        after: change.basisAfter === undefined ? '' : t(basisWordOf(change.basisAfter, gender)),
+        before: t(basisWordOf(change.basisBefore, gender)),
+        after: t(basisWordOf(change.basisAfter, gender)),
         who: change.decidedBy,
       })
     case 'reactivated':
@@ -641,7 +641,7 @@ export function RosterSeasons({
                 {acts.map((one, at) => (
                   <li key={`c${String(at)}`}>
                     {changeSaid(one, row.gender, t)}
-                    {one.note === undefined ? null : (
+                    {one.action !== 'cancelled' || one.note === undefined ? null : (
                       <span className="roster__history-note"> · {t('rosterScreen.historyNote', { note: one.note })}</span>
                     )}
                   </li>

@@ -365,6 +365,8 @@ describe('phase 2: what a season left says, and what it can be activated on agai
         2027,
       ),
     ).toBeNull()
+    /* A row served without its history (a right that does not read the money) says nothing either. */
+    expect(leftIn(row({ competitorId: 1, memberships: [] }), 2027)).toBeNull()
     /* Held: nothing to say. */
     expect(
       leftIn(row({ competitorId: 1, memberships: [{ season: 2027, basis: 'payment', ranked: true }], changes }), 2027),

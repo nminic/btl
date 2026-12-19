@@ -2282,18 +2282,25 @@ export type RosterPaid = {
   cancelled: boolean
 }
 
-/** One act on a season of the member, from the trail (`RosterApi.Change`). */
-export type RosterChange = {
-  season: number
-  action: 'cancelled' | 'basisChanged' | 'reactivated'
-  basisBefore?: MembershipBasis
-  basisAfter?: MembershipBasis
-  /** Absent on a cancellation written before the reasons existed (V121). */
-  reason?: DeactivationReason
-  note?: string
-  decidedOn: string
-  decidedBy: string
-}
+/**
+ * One act on a season of the member, from the trail (`RosterApi.Change`), in the shape the schema gives each act:
+ * a cancellation names the basis it ended and no other (V63, `(action = 'cancelled') = (basis_after is null)`), a
+ * change of basis names both, and a reactivation starts from nothing (V121,
+ * `membership_change_only_a_reactivation_starts_from_nothing`).
+ */
+export type RosterChange =
+  | {
+      season: number
+      action: 'cancelled'
+      basisBefore: MembershipBasis
+      /** Absent on a cancellation written before the reasons existed (V121). */
+      reason?: DeactivationReason
+      note?: string
+      decidedOn: string
+      decidedBy: string
+    }
+  | { season: number; action: 'basisChanged'; basisBefore: MembershipBasis; basisAfter: MembershipBasis; decidedOn: string; decidedBy: string }
+  | { season: number; action: 'reactivated'; basisAfter: MembershipBasis; decidedOn: string; decidedBy: string }
 
 /** A bio or a photo on the row: none, waiting for a moderator, or approved. */
 export type ProfileState = 'none' | 'waiting' | 'approved'
