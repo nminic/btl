@@ -430,11 +430,13 @@ describe('who is drawn the screen and its number', () => {
     await screen.findByRole('table', { name: 'Članovi' })
     /* The item is drawn with nothing beside its name: „broj se pokazuje samo od 1 naviše” (owner, 19.12.2026). The
        public list of competitors in the header is called „Takmičari” as well, so the item is told by its address. */
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole('link', { name: 'Takmičari' }).map((one) => one.getAttribute('href')),
-      ).toContain(ADDRESS),
-    )
+    await waitFor(() => expect(document.querySelector(`a[href="${ADDRESS}"]`)).not.toBeNull())
+    /* Read once the list has arrived: the strip asks for it after it is drawn. */
+    await waitFor(() => expect(server.asked.some((one) => one.path === '/api/roster')).toBe(true))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(document.querySelector(`a[href="${ADDRESS}"]`)).toHaveAccessibleName('Takmičari')
 
     server.stop()
   }, SLOW)
@@ -742,6 +744,8 @@ describe('the windows and the actions, at their edges', () => {
     })
 
     await user.click(within(rowOf('Sara Nikolić')).getByRole('checkbox', { name: 'Viber, Sara Nikolić' }))
+    await waitFor(() => expect(server.asked.filter((one) => one.init?.method === 'PUT')).toHaveLength(3))
+    expect(server.asked.filter((one) => one.init?.method === 'PUT').at(-1)?.path).toBe('/api/members/unnumbered/110/data')
     await screen.findByText('Sara Nikolić je označen za Viber zajednicu.')
 
     server.stop()
