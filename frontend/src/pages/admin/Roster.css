@@ -72,7 +72,9 @@
   padding-inline-start: 0;
   font: inherit;
   color: var(--text);
-  background-color: transparent;
+  /* Opaque, as every other select of the portal: a see-through box lets Chrome paint the open list in its own light ground,
+     under the light words of the options. The box around it already wears the same surface, so the shut select is unchanged. */
+  background-color: var(--surface);
   border: 0;
   border-radius: var(--radius-8);
 }

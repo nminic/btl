@@ -138,6 +138,17 @@ for (const at of WIDTHS) {
       expect(search?.ground, 'the search is not on the surface of a field').toBe(season?.ground)
       expect(search?.ground).not.toBe('rgb(59, 59, 59)')
 
+      /* The season's own select is opaque: the open list of a see-through select is painted by Chrome on its own light ground
+         (review of PR 931, N4), and the options carry the light words of the portal. */
+      const seasonSelect = await page.evaluate(() => {
+        const at = document.querySelector('.roster__season select')
+
+        return at === null ? '' : getComputedStyle(at).backgroundColor
+      })
+
+      expect(seasonSelect, 'the select of the season is see-through').not.toBe('rgba(0, 0, 0, 0)')
+      expect(seasonSelect, 'the select of the season is not on the surface of its box').toBe(season?.ground)
+
       /* The tools that share a row stand on one middle. A row is every tool whose box overlaps the box of the row by more
          than half a pixel: keyed on the top, a tool pushed down would start a row of its own and be compared with nothing. */
       const rows: { top: number; bottom: number; middles: number[] }[] = []
