@@ -1,16 +1,25 @@
 import { useLayoutEffect, useState, type RefObject } from 'react'
 
 /**
- * HOW MANY RACES „Priprema, pozor, SAD!" SHOWS (PDL P24, variant A, owner 18.11.2026).
+ * HOW MANY RACES „Priprema, pozor, SAD!" SHOWS (PDL P24, variant A, owner 18.11.2026, changed 20.12.2026).
  *
  * „Kad nema aktivnog sponzora, „Priprema, pozor, SAD!” prikazuje onoliko trka koliko stane do dna, a
- * kad sponzor postoji prikazuje četiri; kolone su uvek poravnate." And on a telephone: „Broj trka u
- * „Priprema, pozor, SAD!” na telefonu je isti kao na desktopu: četiri kad postoji aktivan sponzor, a
- * bez sponzora isti broj koji izračuna desktop (oko devet)."
+ * kad sponzor postoji prikazuje četiri; kolone su uvek poravnate." **The four is overturned**: „kalendar
+ * treba da prikazuje bar 6 trka" (owner, 20.12.2026), so with a sponsor the calendar takes what is left of
+ * the column in whole rows, as without one, and never fewer than six. And on a telephone:
+ * „Broj trka u „Priprema, pozor, SAD!” na telefonu je isti kao na desktopu: [...] bez sponzora isti broj
+ * koji izračuna desktop (oko devet)." With a sponsor the telephone shows the six, which is the fewest
+ * there are (my derivation, not a sentence of the owner's: nothing there is measured to fill).
  */
 
-/** With a sponsor, on every width. */
-export const WITH_A_SPONSOR = 4
+/**
+ * The fewest races there are with a sponsor, on every width, and the number there are where nothing
+ * can be measured (one column, jsdom): „kalendar treba da prikazuje bar 6 trka" (owner, 20.12.2026,
+ * PDL „Kalendar uz sponzora prikazuje najmanje šest trka"). It was four until then, a number the box of
+ * the day took out of the column; since 20.12.2026 the box is as tall as it needs, and the calendar takes
+ * what is left in whole rows, as without a sponsor, but never fewer than these.
+ */
+export const AT_LEAST_WITH_A_SPONSOR = 6
 
 /**
  * Without a sponsor, wherever there is no bottom to fill to: one column (a telephone, a tablet), jsdom,
@@ -37,7 +46,7 @@ export const TWO_COLUMNS = '(min-width: 53.75em)'
 /**
  * The number of races, given the list they stand in.
  *
- * With a sponsor it is four and nothing is measured. Without one, in two columns, the list is as tall
+ * In two columns, with a sponsor or without, the list is as tall
  * as the column beside it leaves it (`Home.css` takes its own height out of the reckoning with
  * `contain: size`, so the rows drawn in it never make it taller), and the answer is how many whole rows
  * stand in that height. A row cut in half is not shown: it would be a race whose name is half there.
@@ -53,7 +62,8 @@ export const TWO_COLUMNS = '(min-width: 53.75em)'
  * there is no layout to read.
  *
  * @param list    the list of races, which is what is measured
- * @param filling whether there is no sponsor, so that the list fills the column
+ * @param sponsored whether there is a sponsor of the day: the answer is then never under
+ *                {@link AT_LEAST_WITH_A_SPONSOR}, and in one column it is that number
  * @param available how many races there are to draw in it, whatever fits. Not a measure of anything: it is there so that the
  *                height of a row is read again when races come back into a list that had none (a length
  *                chosen that has no race ahead, and then another), because a list with no rows has no
@@ -62,15 +72,16 @@ export const TWO_COLUMNS = '(min-width: 53.75em)'
  */
 export function useRowsThatFit(
   list: RefObject<HTMLElement | null>,
-  filling: boolean,
+  sponsored: boolean,
   available: number,
 ): number {
-  const [rows, setRows] = useState(FITS_WITHOUT_A_SPONSOR)
+  const alone = sponsored ? AT_LEAST_WITH_A_SPONSOR : FITS_WITHOUT_A_SPONSOR
+  const [rows, setRows] = useState<number | null>(null)
 
   useLayoutEffect(() => {
     const at = list.current
 
-    if (!filling || at === null || typeof ResizeObserver === 'undefined') {
+    if (at === null || typeof ResizeObserver === 'undefined') {
       return
     }
 
@@ -80,7 +91,7 @@ export function useRowsThatFit(
 
     function count() {
       if (!window.matchMedia(TWO_COLUMNS).matches) {
-        setRows(FITS_WITHOUT_A_SPONSOR)
+        setRows(null)
         return
       }
 
@@ -93,7 +104,7 @@ export function useRowsThatFit(
         return
       }
 
-      setRows(Math.max(1, Math.floor(room.getBoundingClientRect().height / row)))
+      setRows(Math.max(sponsored ? AT_LEAST_WITH_A_SPONSOR : 1, Math.floor(room.getBoundingClientRect().height / row)))
     }
 
     count()
@@ -104,7 +115,7 @@ export function useRowsThatFit(
     return () => {
       watching.disconnect()
     }
-  }, [list, filling, available])
+  }, [list, sponsored, available])
 
-  return filling ? rows : WITH_A_SPONSOR
+  return rows ?? alone
 }

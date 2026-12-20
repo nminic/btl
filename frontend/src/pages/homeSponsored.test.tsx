@@ -66,7 +66,7 @@ function sponsorsAre(answer: FrontPageSponsors | Response): Asked[] {
 /**
  * The day the page is read as, one day and not the suite's: how many races lie ahead in the sample turns
  * on the day, and on the other day the suite is read as (`test/theDay.ts`, 22.11.2027) only three do, so
- * neither four nor nine could be drawn and the count would say nothing about the sponsor. On 01.11.2026
+ * neither six nor nine could be drawn and the count would say nothing about the sponsor. On 01.11.2026
  * forty-five races of different names lie ahead, more than either number, so the list is cut by the rule
  * and never by running out.
  */
@@ -99,7 +99,7 @@ function theStrip(): HTMLElement {
 }
 
 describe('the front page of variant A', () => {
-  it('with a sponsor of the day: the box between the address and the calculator, four races, the strip under both columns', async () => {
+  it('with a sponsor of the day: the box between the address and the calculator, six races, the strip under both columns', async () => {
     sponsorsAre({ ofTheDay: SOFRA, strip: [VOLT, SOFRA] })
 
     const { headings, races, grid } = await drawn()
@@ -137,13 +137,13 @@ describe('the front page of variant A', () => {
     expect(grid?.contains(theStrip())).toBe(false)
     expect(grid?.compareDocumentPosition(theStrip())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
 
-    expect(races).toBe(4)
+    expect(races).toBe(6)
     expect(grid).toHaveClass('home__split--sponsored')
   }, SLOW)
 
   /* EXACTLY ONE SPONSOR IS A SPONSOR: the first stanza the portal will meet when the first one signs, and
      the state in which „more than one" and „at least one" part ways. */
-  it('with exactly one sponsor: the box, the strip with the one, four races, and the grid of variant A', async () => {
+  it('with exactly one sponsor: the box, the strip with the one, six races, and the grid of variant A', async () => {
     sponsorsAre({ ofTheDay: VOLT, strip: [VOLT] })
 
     const { headings, races, grid } = await drawn()
@@ -155,7 +155,7 @@ describe('the front page of variant A', () => {
       }),
     ).toBeVisible()
     expect(within(theStrip()).getAllByRole('img').map((one) => one.getAttribute('alt'))).toEqual(['VOLT'])
-    expect(races).toBe(4)
+    expect(races).toBe(6)
     expect(grid).toHaveClass('home__split--sponsored')
   }, SLOW)
 
@@ -186,13 +186,13 @@ describe('the front page of variant A', () => {
     expect(within(theStrip()).getAllByRole('img').map((one) => one.getAttribute('alt'))).toEqual(['VOLT'])
   }, SLOW)
 
-  it('with somebody of the day and nobody in the strip: the box, four races, and no strip', async () => {
+  it('with somebody of the day and nobody in the strip: the box, six races, and no strip', async () => {
     sponsorsAre({ ofTheDay: VOLT, strip: [] })
 
     const { headings, races, grid } = await drawn()
 
     expect(headings).toContain('Sponzor dana')
-    expect(races).toBe(4)
+    expect(races).toBe(6)
     expect(grid).toHaveClass('home__split--sponsored')
     expect(screen.queryByRole('region', { name: 'Sponzori i partneri' })).not.toBeInTheDocument()
   }, SLOW)

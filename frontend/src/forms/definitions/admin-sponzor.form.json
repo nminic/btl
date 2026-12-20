@@ -23,13 +23,13 @@
       "type": "text",
       "labelKey": "admin.field.sponsorDescriptionSr",
       "required": true,
-      "maxLength": 80
+      "maxLength": 200
     },
     {
       "name": "descriptionEn",
       "type": "text",
       "labelKey": "admin.field.sponsorDescriptionEn",
-      "maxLength": 80
+      "maxLength": 200
     },
     {
       "name": "main",

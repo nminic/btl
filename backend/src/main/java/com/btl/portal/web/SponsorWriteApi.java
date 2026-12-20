@@ -39,8 +39,9 @@ import java.util.regex.Pattern;
  * <li>a link that is not {@code http://} or {@code https://} with no white space ({@link #THE_LINK_IS_NOT_A_LINK}),
  * since it is opened in a new window from the front page, and anything else there is an address a visitor's
  * browser would be asked to run;</li>
- * <li>a description, Serbian or English, over 80 characters ({@link #THE_DESCRIPTION_IS_TOO_LONG}): „Ograničenje
- * od 80 znakova važi za obe”.</li>
+ * <li>a description, Serbian or English, over 200 characters ({@link #THE_DESCRIPTION_IS_TOO_LONG}): „Opis sponzora
+ * sme da ima do 200 znakova, na srpskom i engleskom” (owner, 20.12.2026; it was 80, „Ograničenje od 80 znakova važi
+ * za obe”, 18.11.2026).</li>
  * </ul>
  * <b>A description written in capitals is NOT refused</b>, and that is the owner's own word on the question
  * which sentence the portal should say: „Kako napiše neka napiše. Ovo uređuje osoba koja zna šta radi.” (PDL,
@@ -82,8 +83,11 @@ class SponsorWriteApi {
 
 	static final String THE_DESCRIPTION_IS_TOO_LONG = "theDescriptionIsTooLong";
 
-	/** The ceiling the owner set on the description (PDL, 18.11.2026), and the one the name is held to. */
+	/** The ceiling on a name, 80: V111's {@code sponsor_name_shape}, and what the owner set on the description on 18.11.2026 before he raised that one. */
 	static final int AT_MOST = 80;
+
+	/** The ceiling on a description, Serbian or English: „Opis sponzora sme da ima do 200 znakova, na srpskom i engleskom; obara granicu od 80 iz odluke od 18.11.2026.” (owner, PDL 20.12.2026), V124. */
+	static final int DESCRIPTION_AT_MOST = 200;
 
 	/** The ceiling on a link, which nobody types and V111 holds as a floor. */
 	static final int A_LINK_AT_MOST = 2000;
@@ -312,7 +316,7 @@ class SponsorWriteApi {
 				continue;
 			}
 
-			if (length(description.strip()) > AT_MOST) {
+			if (length(description.strip()) > DESCRIPTION_AT_MOST) {
 				return THE_DESCRIPTION_IS_TOO_LONG;
 			}
 		}
