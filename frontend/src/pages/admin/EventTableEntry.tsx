@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { raceKind } from '../../data/raceKind'
 import type { Race, RaceKind, Result, Runner } from '../../data/types'
 import { heldControl } from '../../forms/held'
-import { inBoxes } from '../../forms/clock'
+import { fromBoxes, inBoxes } from '../../forms/clock'
 import type { Suggestion } from '../../forms/types'
 import { useI18n } from '../../i18n/useI18n'
 import type { Answer } from '../account/askTheServer'
@@ -320,7 +320,7 @@ export function ResultEntry({
 
 /** The figures of a row as they are said back in the bubble: the time, or the distance on a race to a time limit. */
 function shownFigures(typed: Typed, kind: RaceKind): string {
-  return kind === 'time' ? `${typed.distanceKm.trim()} km` : clockOf(figuresOf(typed, kind).seconds ?? 0)
+  return kind === 'time' ? `${typed.distanceKm.trim()} km` : clockOf(fromBoxes(typed))
 }
 
 /** A result put back into the boxes, for the change in place: the time in its three boxes, as the pencil of the event's page has it. */
