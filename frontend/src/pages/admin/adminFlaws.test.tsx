@@ -111,7 +111,7 @@ describe('the description of a proposed team', () => {
 
   it('stands in a field of the portal beside the boxes it is dressed like, on every proposal of the queue', async () => {
     clearResourceCache()
-    renderAt(`/sr/${QUEUE.teams.path}`, 'superadmin')
+    renderAt(`/sr/${QUEUE.teams.path}`, 'moderator')
 
     /* The fields of a proposal are drawn on „Ispravi" (approved draft 07c), each on its own card. */
     const correct = await screen.findAllByRole('button', { name: 'Ispravi' })
