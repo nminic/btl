@@ -1056,11 +1056,12 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   Measured over the rows production holds (ACancellationRemembersTheBookCarriedOverTest). Written as 124 while main
 			   stood at V123; renumbered 126 on 20.12.2026, because main took 124 (sponsors, PR 937) and PR 938 holds 125. Changed in place on 20.12.2026 (one transfer, one surplus: the line a surplus came from and
 			   its rule), and again for one standing surplus a line (PDL „1f”), while it had been applied to no database
-			   (production at 122 and then 123, QA at 123, measured read only before each change).
+			   (production at 122 and then 123, QA at 123, measured read only before each change), and once more for
+			   „Greška u evidenciji” always freeing the line (PDL „1g”).
 
 			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
 			new Applied("126", "V126__a_cancellation_that_leaves_the_credit_remembers_where_the_book_stood.sql",
-					847056432));
+					1062003887));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

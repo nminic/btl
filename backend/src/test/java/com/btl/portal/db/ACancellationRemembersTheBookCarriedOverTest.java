@@ -53,7 +53,7 @@ class ACancellationRemembersTheBookCarriedOverTest extends DatabaseTest {
 	}
 
 	private List<String> rows() {
-		return db.sql("select (to_jsonb(t) - 'book_reached')::text from membership_change t order by t.id")
+		return db.sql("select (to_jsonb(t) - 'book_reached' - 'freed_statement_line_id')::text from membership_change t order by t.id")
 				.query(String.class).list();
 	}
 
