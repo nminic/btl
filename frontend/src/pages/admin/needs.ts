@@ -1,6 +1,7 @@
 import { UNNUMBERED_DATA_ADDRESS } from '../../app/routes'
 import { isStaff, type Role } from '../../roles/context'
 import { ENTITY_FORMS, MEMBERS, type EntityDef } from './entityForms'
+import { EVENT_TABLE_PATH } from './eventTableList'
 import { ROSTER_PATH } from './rosterList'
 import { TEAM_TABLE_PATH } from './teamTableList'
 import { QUEUE, QUEUES, type Queue } from './queues'
@@ -95,6 +96,9 @@ export const NEEDS: Record<string, Need> = {
      nisu gotove i proverene”). Its route already serves by the rights (`RosterApi`), so opening it to the
      moderators later is this one line. */
   [ROSTER_PATH]: { of: 'superadmin' },
+  /* AND THE SCREEN „DOGAĐAJI”, THE SAME WAY (the plan of 20.12.2026, „Faza 1”: „Vidi ga samo superadmin; stari ekrani
+     rade dalje”). */
+  [EVENT_TABLE_PATH]: { of: 'superadmin' },
   /* AND THE SCREEN „TIMOVI”, THE SAME WAY (owner, 19.12.2026: „Pušta se kao Takmičari: faze idu na produkciju, novi
      ekran vidi samo superadmin dok sve nije gotovo, stari „Timovi” i „Novi timovi” rade dalje”). */
   [TEAM_TABLE_PATH]: { of: 'superadmin' },

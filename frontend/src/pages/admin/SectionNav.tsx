@@ -7,6 +7,7 @@ import { ActionSymbolIcon, AdminSymbolIcon, AlarmIcon } from '../../app/icons'
 import { useTip } from '../../components/ActionButton'
 import { formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
+import { EVENT_TABLE_PATH } from './eventTableList'
 import { useMayOpen, usePermittedEntities } from './mayOpen'
 import { QUEUE } from './queues'
 import { useQueueCounts } from './useQueueCounts'
@@ -302,6 +303,11 @@ function useDrawnSections(): Drawn[] {
                 count: rosterCount > 0 ? rosterCount : undefined,
               },
             ]),
+        /* AND THE SCREEN „DOGAĐAJI”, phase 1, to the superadmin alone and with no number: the number beside it is phase 2
+           (the plan of 20.12.2026: „Faza 2: radna lista. … broj uz „Događaji” bez nule”). */
+        ...(mayOpen(EVENT_TABLE_PATH)
+          ? [{ path: EVENT_TABLE_PATH, label: t('eventTable.navLabel'), symbol: ADMIN_SYMBOL.calendarRows }]
+            : []),
         /* AND THE SCREEN „TIMOVI”, phase 1, to the superadmin alone and with no number: the number beside it is phase 2
            (the plan of 20.12.2026: „Faza 2: navigacija i adrese. Broj uz „Timovi” bez nule”). */
         ...(mayOpen(TEAM_TABLE_PATH)

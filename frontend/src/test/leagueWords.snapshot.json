@@ -162,6 +162,10 @@
       "title": "Događaji (administracija)",
       "description": "Unos i ispravka događaja iz kalendara, sa datumom, mestom i organizatorom."
     },
+    "adminEventTable": {
+      "title": "Događaji (administracija, novi ekran)",
+      "description": "Događaji, trke i rezultati na jednom mestu: unos i ispravka rezultata u redu i podaci događaja."
+    },
     "adminTeams": {
       "title": "Timovi (administracija)",
       "description": "Osnivanje timova i ispravka njihovih podataka i sastava."

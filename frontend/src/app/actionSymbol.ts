@@ -53,6 +53,9 @@ export const SYMBOL = {
   envelope: 'envelope',
   personPlus: 'personPlus',
   twoPeople: 'twoPeople',
+  /* „Nova trka” in the column Akcije of the screen „Događaji” (the plan of 20.12.2026: „⎘ Kopiraj događaj · ＋ Nova
+     trka · × Obriši događaj”). */
+  plus: 'plus',
 } as const
 
 export type ActionSymbol = (typeof SYMBOL)[keyof typeof SYMBOL]

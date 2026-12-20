@@ -328,7 +328,10 @@ describe('the shortcut that starts an event on a day', () => {
     const days = ways.map((_, index) => String(index + 1).padStart(2, '0'))
 
     expect(ways.map((one) => one.getAttribute('href'))).toEqual(
-      days.map((day) => `/sr/administracija/dogadjaji?nov=2027-05-${day}`),
+      /* INTO THE WINDOW „PODACI DOGAĐAJA” OF THE SCREEN „DOGAĐAJI”, which the superadmin may open (the plan of
+         20.12.2026, „Faza 1”: „veze iz kalendara otvaraju prozor”); a moderator who has the events is sent to the old
+         screen, the case below. */
+      days.map((day) => `/sr/administracija/dogadjaji-pregled?nov=2027-05-${day}`),
     )
 
     const names = ways.map((one) => one.getAttribute('aria-label') ?? '')
@@ -347,7 +350,12 @@ describe('the shortcut that starts an event on a day', () => {
     renderAt('/sr/kalendar?mesec=2027-05', 'moderator', null, moderatorWith(['entity:events']))
     await screen.findByRole('heading', { level: 2, name: 'maj 2027.' })
 
-    expect(screen.getAllByRole('link', { name: /^Nov događaj/ })).toHaveLength(31)
+    const ways = screen.getAllByRole('link', { name: /^Nov događaj/ })
+
+    expect(ways).toHaveLength(31)
+    /* AND TO THE OLD SCREEN, which he may open, and not to the screen „Događaji”, which only the superadmin opens
+       while its phases are built (the plan of 20.12.2026, „Vidi ga samo superadmin; stari ekrani rade dalje”). */
+    expect(ways[0]).toHaveAttribute('href', '/sr/administracija/dogadjaji?nov=2027-05-01')
   })
 
   it('is not there for a moderator who may not', async () => {

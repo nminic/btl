@@ -222,6 +222,8 @@ export const BEHIND: [string, Role, string | null, string][] = [
   ['/sr/administracija/moderatori', 'superadmin', ADMIN, 'Moderatori'],
   /* The roster of competitors with its work list (phase 1 of „Takmičari”), which the route table asks for. */
   ['/sr/administracija/takmicari', 'superadmin', ADMIN, 'Takmičari'],
+  /* The screen „Događaji”, phase 1 (20.12.2026), which the route table asks for. */
+  ['/sr/administracija/dogadjaji-pregled', 'superadmin', ADMIN, 'Događaji (novi ekran)'],
   /* The screen „Timovi”, phase 1 (20.12.2026), which the route table asks for. */
   ['/sr/administracija/timovi-pregled', 'superadmin', ADMIN, 'Timovi (novi ekran)'],
   /* The moderator's own screen, „Unos rezultata za događaj” (PDL P9, 19.10.2026). */

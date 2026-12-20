@@ -303,6 +303,19 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     calls: [{ shape: 'dataOr', call: 'dataOr(frozenRead, [])' }],
   },
   {
+    file: 'pages/admin/EventTable.tsx',
+    how: 'says',
+    why: 'The plan of 20.12.2026, „Stanja ekrana”: „Greška pri učitavanju: Rečenica šta nije uspelo i dugme „Ponovi”; pretraga, izbor i mesto u spisku ostaju”. The events and the races are waited for, and a failure of either says `eventTable.notRead` with `eventTable.again` in place of the table; a failure of the results, the comments or the members says `eventTable.partNotRead` with the same button over the table, which stays, and the count of a row says `eventTable.notCounted` and not nought. The empty list of members and the missing comments below are only what the row draws while that sentence stands, held by `pages/admin/eventTableScreen.test.tsx`.',
+    calls: [
+      { shape: 'dataOr', call: 'dataOr(runners, [])' },
+    ],
+  },
+  {
+    file: 'pages/admin/eventTableList.ts',
+    how: 'hands on',
+    why: 'MY REASONING: `everyResult` answers nothing (and never an empty list) while either list of results is on its way or failed, and `EventTable.tsx`, which has its row, says the failure with `eventTable.partNotRead` and writes `eventTable.notCounted` in place of a count.',
+  },
+  {
     file: 'pages/admin/TeamTable.tsx',
     how: 'says',
     why: 'The three lists of the screen „Timovi” (the teams, the competitors and the waiting items of the queue of teams) are read through `Resource`, which says a failed read with the button that asks again; the rows and the numbers are drawn only when all three are there (`combineResources`), so no nought is drawn that is not one (the plan of 20.12.2026, „Učitavanje: … brojevi … se ne pišu dok nisu poznati”). Held by `pages/admin/teamTableScreen.test.tsx` for the drawn screen; the failure itself is `Resource`\'s own case.',

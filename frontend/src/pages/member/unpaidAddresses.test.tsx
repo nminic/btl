@@ -98,10 +98,10 @@ describe('which addresses are shut to somebody who has not paid', () => {
        Uplate), which is administration and shut to him like the rest. Eighteen since 24.11.2026, with
        the sponsors (PDL, „Strana za upravljanje sponzorima").
        Nineteen since 19.12.2026, with the roster of competitors (`administracija/takmicari`).
-       Twenty since 20.12.2026, with the screen „Timovi” (`administracija/timovi-pregled`), administration
-       like the rest: all of it is shut to him except Članarina (the owner, 22.10.2026, above). */
+       Twenty since 20.12.2026, with the table of events (`administracija/dogadjaji-pregled`),
+       and twenty one since 20.12.2026, with the screen „Timovi” (`administracija/timovi-pregled`). */
     expect(BEHIND.map(([address]) => pathOf(address)).filter((one) => one.includes('/administracija')))
-      .toHaveLength(20)
+      .toHaveLength(21)
   })
 
   it('leave his two pages and the public ones open, and there are public ones', () => {
