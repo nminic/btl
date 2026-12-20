@@ -843,7 +843,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 0.9rem;
-  line-height: 1.2;
+  line-height: 1.15;
   text-align: left;
 }
 
@@ -854,7 +854,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 0.75rem;
-  line-height: 1.2;
+  line-height: 1.15;
   color: var(--text-muted);
   text-align: left;
   text-transform: uppercase;

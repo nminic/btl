@@ -137,6 +137,8 @@ for (const at of WIDTHS) {
         card,
         left: one('.home__colL') === null ? null : box(one('.home__colL')),
         right: one('.home__colR') === null ? null : box(one('.home__colR')),
+        lastLeft: one('.home__address') === null ? null : box(one('.home__address')),
+        lastRight: one('.home__calc') === null ? null : box(one('.home__calc')),
         textSize: Number.parseFloat(getComputedStyle(text).fontSize) / root,
         textFits: text.scrollWidth <= text.clientWidth,
         textBox: box(text),
@@ -171,8 +173,15 @@ for (const at of WIDTHS) {
     expect(seen.logo.right).toBeLessThanOrEqual(seen.theBox.right + SAME)
 
     /* TWO COLUMNS END ON ONE LINE, whichever of the two is the taller. */
-    if (seen.left !== null && seen.right !== null) {
-      expect(Math.abs(seen.left.bottom - seen.right.bottom), 'the two columns end on different lines').toBeLessThanOrEqual(SAME)
+    if (seen.left !== null && seen.right !== null && seen.lastLeft !== null && seen.lastRight !== null) {
+      /* The grid stretches both columns to the taller one, so their own bottoms are always one line and say
+         nothing. What says it is where the LAST BOX of each column ends: the address on the left and the
+         calculator on the right. MUTATION: `flex: none` on `.home__split--sponsored .home__next` leaves the
+         calendar at its six rows, the right column shorter than the left, and the calculator above the address. */
+      expect(
+        Math.abs(seen.lastLeft.bottom - seen.lastRight.bottom),
+        `the address ends at ${String(seen.lastLeft.bottom)} and the calculator at ${String(seen.lastRight.bottom)}`,
+      ).toBeLessThanOrEqual(SAME)
     }
 
     /* THE STRIP: on the page, in no frame. */

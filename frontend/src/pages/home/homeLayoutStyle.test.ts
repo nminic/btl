@@ -123,6 +123,14 @@ describe('the box of the sponsor of the day and its strip, as the owner set them
 
   /* „U donjim trakama ne zelim okvir nego da ide direktno na tamnu pozadinu beli logo providan." MUTATION: the
      border, the plate and the corner back on the tile. */
+  /* The 1.2 written for the sponsor's text took these two with it (review of PR 937): the name and the category
+     of a place in the lists of ten, in the left column, whose two-line names grew by two pixels at 860 and moved
+     both columns and the foot by twelve. They were 1.15 and are. MUTATION: either one moved. */
+  it('keeps the line height of the names and categories in the lists of ten, which are not the sponsor\'s', () => {
+    expect(rule('.toprows .nm')).toContain('line-height: 1.15;')
+    expect(rule('.toprows .kt')).toContain('line-height: 1.15;')
+  })
+
   it('puts no frame, no plate and no corner on a logo of the strip', () => {
     const tile = rule('.sponsor-strip__tile')
 
