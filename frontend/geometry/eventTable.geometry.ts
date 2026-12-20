@@ -257,3 +257,63 @@ test('a card says the same numbers as the table, sr, at 360px against 1280px', a
   expect(await theNumbers(narrow.page)).toEqual(onTheComputer)
   expect(onTheComputer.length, 'numbers were read').toBeGreaterThan(50)
 })
+
+/**
+ * THE ROW THAT ENTERS A RESULT, ON A FREE RACE: the member and the six small boxes (the course and the three of the
+ * time, owner, 20.12.2026: „tri mala polja koja se prelaze tabom”). Every race of the sample is served as a free one,
+ * which is the widest row the screen draws.
+ */
+const FREE: Answers = { ...LONG, '/api/races': RACES.map((one) => ({ ...one, kind: 'free' })) }
+
+/** The boxes of the open row: where each stands, and the sentences read out for them. */
+async function theBoxesOfTheEntry(page: Page) {
+  return page.evaluate(() => {
+    const inputs = [...document.querySelectorAll('.event-table__entry input')].filter((one) => one instanceof HTMLInputElement)
+    const tops = inputs.map((one) => one.getBoundingClientRect().top)
+
+    return {
+      count: inputs.length,
+      names: inputs.map((one) => one.closest('label')?.querySelector('.event-table__figure-word')?.textContent ?? one.getAttribute('aria-label') ?? ''),
+      spread: Math.max(...tops) - Math.min(...tops),
+      overshoot: Math.max(...inputs.map((one) => one.getBoundingClientRect().right)) - document.documentElement.clientWidth,
+      undershoot: Math.min(...inputs.map((one) => one.getBoundingClientRect().left)),
+      small: inputs.filter((one) => one.getBoundingClientRect().width < 20).length,
+    }
+  })
+}
+
+test('the row of a free race stands in one line on 1280px, six small boxes after the member, sr', async ({ open }) => {
+  const { page, probe } = await open(DESKTOPS[0].at, LANGUAGES[0].path, READY, FREE)
+
+  await unfoldTheFirst(page, LANGUAGES[0].unfold, LANGUAGES[0].add)
+
+  const boxes = await theBoxesOfTheEntry(page)
+
+  expect(probe.sideways, 'the page scrolls sideways').toBe(0)
+  expect(boxes.count, 'the member and six boxes').toBe(7)
+  expect(boxes.names.slice(1), 'the boxes of a free race, in the order of the event page').toEqual([
+    'Pređeno (km)',
+    'Uspon (m)',
+    'Spust (m)',
+    'Sati',
+    'Minuti',
+    'Sekunde',
+  ])
+  expect(boxes.spread, 'the boxes stand on one line').toBeLessThanOrEqual(1)
+  expect(boxes.small, 'a box too narrow to read').toBe(0)
+})
+
+for (const at of NARROW.slice(1)) {
+  test(`the row of a free race keeps its six boxes inside the screen, one under another, at ${label(at)}`, async ({ open }) => {
+    const { page, probe } = await open(at, LANGUAGES[0].path, READY, FREE)
+
+    await unfoldTheFirst(page, LANGUAGES[0].unfold, LANGUAGES[0].add)
+
+    const boxes = await theBoxesOfTheEntry(page)
+
+    expect(probe.sideways, 'the page scrolls sideways').toBe(0)
+    expect(boxes.count).toBe(7)
+    expect(boxes.overshoot, 'a box leaves the screen on the right').toBeLessThanOrEqual(0)
+    expect(boxes.undershoot, 'a box leaves the screen on the left').toBeGreaterThanOrEqual(0)
+  })
+}
