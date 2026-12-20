@@ -1068,7 +1068,14 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 
 			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
 			new Applied("126", "V126__a_cancellation_that_leaves_the_credit_remembers_where_the_book_stood.sql",
-					1109379119));
+					1109379119),
+			/* V127. A statement books nothing by itself, a line may be unbound from the man it was paired with, and the
+			   line of an exempt member may go whole onto his balance (owner, 19.12.2026 and 20.12.2026, phase 3 of
+			   „Takmičari”): the kept reason of a waiting line goes (empty on all 8 lines of production, measured read only
+			   on 20.12.2026), the who and when of a credit, and the table of unbinding. Measured over the rows production
+			   holds (AStatementLineCarriedOverTest). Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			new Applied("127", "V127__a_statement_books_nothing_by_itself_a_line_may_be_unbound_or_credited.sql",
+					1896754342));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

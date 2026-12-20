@@ -262,9 +262,9 @@ class StatementApi {
 	 * writing the state of a line a second time.
 	 */
 	List<Line> stillOpen() {
-		return seen(open()).stream()
-				.filter(line -> WAITING.equals(line.state()) || ALREADY_RECORDED.equals(line.state()))
-				.toList();
+		/* NOTHING TO FILTER: a line that is neither booked, set aside nor credited is waiting or already recorded, the
+		   two states of an open line. */
+		return seen(open());
 	}
 
 	/**
