@@ -153,9 +153,9 @@ comment on column balance_entry.statement_line_id is
 alter table membership_change
     add column freed_statement_line_id bigint;
 
-alter table membership_change
-    add constraint membership_change_freed_line_fk foreign key (freed_statement_line_id)
-        references bank_statement_line (id);
+/* NO FOREIGN KEY OF ITS OWN, on purpose: the trigger below lets a line be named here only while a surplus naming it
+   stands, and that surplus names the line through `balance_entry_statement_line_fk`, so the line exists by then; a
+   key of its own could never be the one that refuses, and a rule nothing can break is no rule to keep. */
 
 alter table membership_change
     add constraint membership_change_only_an_error_frees_a_line

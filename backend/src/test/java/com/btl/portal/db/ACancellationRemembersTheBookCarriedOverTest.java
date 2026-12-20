@@ -75,6 +75,8 @@ class ACancellationRemembersTheBookCarriedOverTest extends DatabaseTest {
 		jdbc.execute("alter table membership_change drop column book_reached cascade");
 		jdbc.execute("alter table balance_entry drop column statement_line_id cascade");
 		jdbc.execute("drop function a_line_has_one_standing_surplus() cascade");
+		jdbc.execute("alter table membership_change drop column freed_statement_line_id cascade");
+		jdbc.execute("drop function a_line_is_freed_only_while_its_surplus_stands() cascade");
 
 		long first = competitor("009101", "00112233445566f1");
 		long second = competitor("009102", "00112233445566f2");
@@ -114,6 +116,11 @@ class ACancellationRemembersTheBookCarriedOverTest extends DatabaseTest {
 							+ " and conname = ?").param(rule).query(Boolean.class).single())
 					.as(rule).isTrue();
 		}
+		assertThat(db.sql("select convalidated from pg_constraint where conrelid = 'membership_change'::regclass"
+						+ " and conname = 'membership_change_only_an_error_frees_a_line'").query(Boolean.class).single())
+				.isTrue();
+		assertThat(db.sql("select count(*) from membership_change where freed_statement_line_id is not null")
+				.query(Long.class).single()).as("a row of the trail was made to free a line").isZero();
 		assertThat(db.sql("select count(*) from membership_change where book_reached is null")
 				.query(Long.class).single())
 				.as("a key of the book was written into a row nobody cancelled leaving a credit").isEqualTo(4);

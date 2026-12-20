@@ -86,6 +86,13 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 				+ reason + ", " + ("'other'".equals(reason) ? "'zato'" : "null") + ", " + bookReached + ")";
 	}
 
+	/** A cancellation that frees the line NALOG-1 of a bank statement (V126), with the reason it says. */
+	private static String freeing(String reason) {
+		return "insert into membership_change (" + COLUMNS + ", reason, note, freed_statement_line_id) values ("
+				+ THE_MEMBER + ", " + A_GOOD_CANCELLATION + ", " + reason + ", " + ("'other'".equals(reason) ? "'zato'"
+				: "null") + ", (select id from bank_statement_line where order_number = 'NALOG-1'))";
+	}
+
 	private static String changeWithId(String id, String values) {
 		return "insert into membership_change (id, " + COLUMNS + ", reason, note) values (" + id + ", " + values
 				+ ", 'recordingError', null)";
@@ -172,6 +179,9 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 				Violation.of("membership_change_book_reached_by_a_credit_left",
 						remembering(THE_MEMBER + ", 2028, 'basisChanged', 'payment', 'feeExempt', " + THE_MODERATOR
 								+ ", 'Moderator Probni', " + AN_INSTANT, "null", "7")),
+				/* „GREŠKA U EVIDENCIJI” AND NO OTHER ACT FREES A LINE (owner, 20.12.2026, PDL „1f” (b) and „1g”, V126). */
+				Violation.of("membership_change_only_an_error_frees_a_line", freeing("'withdrawal'")),
+				Violation.of("membership_change_only_an_error_frees_a_line", freeing("'paymentReversed'")),
 				Violation.of("membership_change_basis_before_known",
 						change(THE_MEMBER + ", 2028, 'basisChanged', 'honorary', 'payment', " + THE_MODERATOR
 								+ ", 'Moderator Probni', " + AN_INSTANT)),
@@ -224,6 +234,32 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 				.update();
 
 		db.sql(THE_ROW_ALREADY_THERE).update();
+
+		/* A LINE OF A BANK STATEMENT WITH ITS SURPLUS STANDING, so a cancellation may free it (V126). */
+		long statement = db.sql("insert into bank_statement (account, number, dated, loaded_at, loaded_by_name)"
+						+ " values ('160-0000000000000-00', 1, date '2027-11-20', timestamptz '2027-11-20 10:00:00+00',"
+						+ " 'Blagajnik') returning id")
+				.query(Long.class).single();
+		db.sql("insert into bank_statement_line (statement_id, position, order_number, payer, amount, purpose, season)"
+						+ " values (?, 1, 'NALOG-1', 'Probni Clan', 6000.00, 'clanarina', 2028)")
+				.param(statement).update();
+		db.sql("insert into balance_entry (competitor_id, amount, currency, reason, season, statement_line_id,"
+						+ " occurred_at, recorded_by_name) values (" + THE_MEMBER + ", 1200, 'RSD', 'overpayment', 2028,"
+						+ " (select id from bank_statement_line where order_number = 'NALOG-1'), " + AN_INSTANT
+						+ ", 'Blagajnik')")
+				.update();
+	}
+
+	/**
+	 * A LINE IS FREED ONLY WHILE ITS SURPLUS STANDS, and so once for each surplus (owner, 20.12.2026, PDL „1g”, V126):
+	 * the second „Greška u evidenciji” naming the same line, with no new surplus between, is refused, as SQLSTATE 23505.
+	 */
+	@Test
+	void aLineIsFreedOnceForEachSurplus() {
+		assertThat(db.sql(freeing("'recordingError'")).update()).isOne();
+		assertThatThrownBy(() -> db.sql(freeing("'recordingError'")).update())
+				.isInstanceOf(org.springframework.dao.DuplicateKeyException.class)
+				.hasMessageContaining("has no surplus standing to free");
 	}
 
 	private void competitor(String number, String last, String code) {
@@ -294,6 +330,8 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 				/* A cancellation of a payment that left the credit, for either reason that leaves it (V126). */
 				remembering(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'paymentReversed'", "7"),
 				remembering(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'other'", "7"),
+				/* „Greška u evidenciji” freeing the line whose surplus stands (V126). */
+				freeing("'recordingError'"),
 				/* And an account already gone, its name standing. */
 				change(THE_MEMBER + ", 2028, 'cancelled', 'payment', null, null, 'Moderator Probni', "
 						+ AN_INSTANT));
@@ -316,7 +354,8 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 						+ " current_schema() and table_name = 'membership_change' order by ordinal_position")
 				.query(String.class).list())
 				.containsExactly("id", "competitor_id", "season", "action", "basis_before", "basis_after",
-						"decided_by", "decided_by_name", "decided_at", "reason", "note", "book_reached");
+						"decided_by", "decided_by_name", "decided_at", "reason", "note", "book_reached",
+						"freed_statement_line_id");
 	}
 
 	/** A line of the trail is written once. Asked over the season, which a correction would move. */
@@ -344,7 +383,8 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 			"decided_at = timestamptz '2026-10-19 09:00:00+00' | cannot be changed once written",
 			"reason = 'withdrawal' | cannot be changed once written",
 			"note = 'kasnije' | cannot be changed once written",
-			"book_reached = 7 | cannot be changed once written"})
+			"book_reached = 7 | cannot be changed once written",
+			"freed_statement_line_id = 7 | cannot be changed once written"})
 	void everyOtherColumnOfAWrittenLineIsHeldToo(String assignment, String refusal) {
 		assertThatThrownBy(() -> db.sql("update membership_change set " + assignment).update())
 				.as("%s was let through", assignment)

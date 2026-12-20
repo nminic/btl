@@ -468,9 +468,25 @@ class BalanceConstraintsTest extends DatabaseTest {
 				.hasMessageContaining("has a surplus standing already");
 	}
 
+	/**
+	 * „„Greška u evidenciji” uvek oslobađa stavku izvoda” (owner, 20.12.2026, PDL „1g”): the line is freed by the trail
+	 * of the cancellation and not by a reversal, which a credit spent whole never writes (V126). A reversal naming the
+	 * line frees nothing by itself; the cancellation naming it does.
+	 */
 	@Test
-	void aSurplusTakenBackFreesItsLine() {
+	void aSurplusFreedByAnErrorFreesItsLine() {
 		assertThat(db.sql(reversalOf("NALOG-1", "-5")).update()).isOne();
+		assertThatThrownBy(() -> db.sql(surplusOf("NALOG-1", "3")).update())
+				.as("a reversal freed the line by itself")
+				.hasMessageContaining("has a surplus standing already");
+	}
+
+	@Test
+	void aLineFreedByTheTrailTakesASurplusAgain() {
+		assertThat(db.sql("insert into membership_change (competitor_id, season, action, basis_before, decided_by_name,"
+						+ " decided_at, reason, freed_statement_line_id) values (" + A_MEMBER + ", 2028, 'cancelled',"
+						+ " 'payment', 'Blagajnik', " + AN_INSTANT + ", 'recordingError',"
+						+ " (select id from bank_statement_line where order_number = 'NALOG-1'))").update()).isOne();
 		assertThat(db.sql(surplusOf("NALOG-1", "3")).update()).isOne();
 
 		assertThatThrownBy(() -> db.sql(surplusOf("NALOG-1", "4")).update())
