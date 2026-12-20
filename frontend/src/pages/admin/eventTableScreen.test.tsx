@@ -930,3 +930,115 @@ describe('the reads that failed, further', () => {
     server.stop()
   }, SLOW)
 })
+
+/* THE ROW THAT WAS CLICKED IS NOT THE FIRST ONE (review of PR 941, V1). Every case above reads the first row of a page,
+   the only race of its event and the only result of its race, so „the one clicked” and „the first one” were the same value
+   and a screen that took the first for the clicked passed all of them. Here the event is the SECOND of its page, the race
+   the SECOND of its event and the result the THIRD of its race, and each action must reach THAT id, the first one's
+   being another id in every case. */
+const AIM = { first: 9002, firstRace: 9301, event: 9003, long: 9311, short: 9312, best: 9421, middle: 9422, third: 9423 }
+
+const AIM_ANSWERS: Record<string, unknown> = {
+  '/api/events': [
+    { ...OF_TODAY, id: AIM.first, slug: 'prvi-2026', name: 'Prvi događaj', city: 'Niš', country: '', date: TODAY },
+    { ...OF_TODAY, id: AIM.event, slug: 'drugi-2026', name: 'Drugi događaj', city: 'Kraljevo', country: '', date: '2026-06-20' },
+  ],
+  '/api/races': [
+    { ...ownRace(AIM.firstRace, 'Prvi 5K', 'length', { distanceKm: 5 }), eventId: AIM.first },
+    { ...ownRace(AIM.long, 'Drugi 21K', 'length', { distanceKm: 21 }), eventId: AIM.event },
+    { ...ownRace(AIM.short, 'Drugi 10K', 'length', { distanceKm: 10 }), eventId: AIM.event },
+  ],
+  '/api/results': [
+    { ...ownResult(9401, AIM.firstRace, '000002', { points: 99, seconds: 1500 }), eventSlug: 'prvi-2026' },
+    { ...ownResult(9411, AIM.long, '000002', { points: 80, seconds: 5400 }), eventSlug: 'drugi-2026' },
+    { ...ownResult(AIM.best, AIM.short, '000002', { points: 50, seconds: 2500 }), eventSlug: 'drugi-2026' },
+    { ...ownResult(AIM.middle, AIM.short, '000003', { points: 40, seconds: 2700 }), eventSlug: 'drugi-2026' },
+    { ...ownResult(AIM.third, AIM.short, '000004', { points: 30, seconds: 2900 }), eventSlug: 'drugi-2026' },
+  ],
+  '/api/unscored-results': [],
+}
+
+function aimed() {
+  return serving((path, init) => {
+    if ((init?.method ?? 'GET') !== 'GET') {
+      return did()
+    }
+
+    return path in AIM_ANSWERS ? json(AIM_ANSWERS[path]) : null
+  })
+}
+
+async function aimedOpened() {
+  const user = setupUser()
+  const drawn = await opened()
+
+  await user.click(screen.getByRole('button', { name: 'Raširi: Drugi događaj' }))
+
+  return { user, ...drawn }
+}
+
+const sent = (server: { asked: Asked[] }) => writes(server.asked).map((one) => `${String(one.init?.method)} ${one.path}`)
+
+describe('what is done to the row that was clicked, when it is not the first of its kind', () => {
+  it('changes the third result of the second race of the second event, over the route of THAT result', async () => {
+    const server = aimed()
+    const { user } = await aimedOpened()
+    const edits = await screen.findAllByRole('button', { name: /izmeni rezultat:/ })
+
+    /* One at the long race, which is drawn first, and three at the short one: the third of the short race is the fourth button. */
+    expect(edits).toHaveLength(4)
+    await user.click(must(edits[3], 'the last result'))
+    await user.clear(screen.getByRole('textbox', { name: 'Minuti' }))
+    await user.type(screen.getByRole('textbox', { name: 'Minuti' }), '41{Enter}')
+    await waitFor(() => {
+      expect(sent(server)).toHaveLength(1)
+    })
+    expect(sent(server)).toEqual([`PUT /api/races/${String(AIM.short)}/results/${String(AIM.third)}`])
+    expect(bodyOf(writes(server.asked)[0])).toMatchObject({ seconds: 2480 })
+    server.stop()
+  }, SLOW)
+
+  it('deletes the third result, the second race and the second event, each over the route of THAT one', async () => {
+    const server = aimed()
+    const { user } = await aimedOpened()
+    const deletes = await screen.findAllByRole('button', { name: /^Obriši rezultat / })
+
+    await user.click(must(deletes[3], 'the last result'))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Obriši rezultat?' })).getByRole('button', { name: 'Obriši rezultat' }))
+    await waitFor(() => {
+      expect(sent(server)).toEqual([`DELETE /api/races/${String(AIM.short)}/results/${String(AIM.third)}`])
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Obriši trku Drugi 10K' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Obriši trku?' })).getByRole('button', { name: 'Obriši trku' }))
+    await waitFor(() => {
+      expect(sent(server).at(-1)).toBe(`DELETE /api/races/${String(AIM.short)}`)
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Obriši događaj Drugi događaj' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Obriši događaj?' })).getByRole('button', { name: 'Obriši događaj' }))
+    await waitFor(() => {
+      expect(sent(server).at(-1)).toBe(`DELETE /api/events/${String(AIM.event)}`)
+    })
+    expect(sent(server)).toHaveLength(3)
+    server.stop()
+  }, SLOW)
+
+  it('opens the copy and the change of the second event and not of the first, and the window names it', async () => {
+    const server = aimed()
+    const { user, router } = await aimedOpened()
+
+    await user.click(screen.getByRole('button', { name: 'Kopiraj događaj Drugi događaj' }))
+    expect(await screen.findByRole('dialog', { name: 'Kopija događaja: Drugi događaj' })).toBeInTheDocument()
+    expect(router.state.location.search).toBe(`?kopija=${String(AIM.event)}`)
+    await user.click(screen.getByRole('button', { name: 'Zatvori' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Podaci događaja: Drugi događaj' }))
+    expect(await screen.findByRole('dialog', { name: 'Podaci događaja: Drugi događaj' })).toBeInTheDocument()
+    expect(router.state.location.search).toBe(`?izmena=${String(AIM.event)}`)
+    server.stop()
+  }, SLOW)
+})
