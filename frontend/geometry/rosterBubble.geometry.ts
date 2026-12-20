@@ -116,16 +116,26 @@ for (const { at } of SCREENS) {
         const rect = control.getBoundingClientRect()
         const left = Math.max(rect.left, box.left)
         const right = Math.min(rect.right, box.right)
+        const top = Math.max(rect.top, box.top)
+        const bottom = Math.min(rect.bottom, box.bottom)
 
-        if (right - left < 4 || rect.height < 4) {
+        /* The overlap is in both directions: a control that shares the bubble's columns but is above or below it
+           is not under it (review of PR 935, N4). */
+        if (right - left < 4 || bottom - top < 4) {
           continue
         }
 
         overlapped += 1
 
-        const hit = document.elementFromPoint((left + right) / 2, rect.top + rect.height / 2)
+        const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+        const label = control.closest('label')
 
-        if (hit !== null && !hit.closest('.toast') && (hit === control || control.contains(hit) || hit.closest('label') === control.closest('label'))) {
+        /* A label that is `null` on both sides is not a label that matches (review of PR 935, N4). */
+        if (
+          hit !== null &&
+          !hit.closest('.toast') &&
+          (hit === control || control.contains(hit) || (label !== null && hit.closest('label') === label))
+        ) {
           reachedIt += 1
         }
       }

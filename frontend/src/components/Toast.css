@@ -36,11 +36,9 @@ body:has(.toast) {
   animation: toast-in 0.18s ease-out;
 }
 
-/* The one thing in the bubble a hand can still meet: the way to a new tab that a refusal may carry (`TheSiteIsLocked`,
-   `SignedOutWhileSaving`). It stays where a pointer can press it, and the keyboard reaches it either way. */
-.toast__bubble a {
-  pointer-events: auto;
-}
+/* NOTHING IN THE BUBBLE TAKES THE POINTER, A LINK INCLUDED (owner, 20.12.2026, „I veza u oblačiću propušta klik”): the
+   way to a new tab that a refusal may carry (`TheSiteIsLocked`, `SignedOutWhileSaving`) is opened by the keyboard, and
+   the same action stands outside the bubble. */
 
 @keyframes toast-in {
   from {

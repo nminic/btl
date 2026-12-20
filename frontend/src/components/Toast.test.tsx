@@ -182,9 +182,10 @@ describe('the stylesheet of the bubble', () => {
 
     expect(region.getPropertyValue('position')).toBe('fixed')
     expect(region.getPropertyValue('pointer-events')).toBe('none')
-    /* The bubble gives itself no pointer back (it inherits none), and only a link in it does, so the way to a new tab can be pressed. */
+    /* The bubble gives itself no pointer back (it inherits none), and no link in it does either. */
     expect(ruleFor(CSS, '.toast__bubble', 'Toast.css').getPropertyValue('pointer-events')).toBe('')
-    expect(ruleFor(CSS, '.toast__bubble a', 'Toast.css').getPropertyValue('pointer-events')).toBe('auto')
+    expect(CSS).not.toMatch(/\.toast__bubble\s+a\b/)
+    expect(CSS.match(/pointer-events:\s*auto/g) ?? []).toEqual([])
   })
 
   it('leaves room at the foot of the page, whether or not something is said', () => {

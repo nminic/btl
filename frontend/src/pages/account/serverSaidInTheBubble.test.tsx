@@ -2,6 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it } from 'vitest'
 import { I18nProvider } from '../../i18n/I18nProvider'
+import { setupUser } from '../../test/user'
 import { ServerSaid } from './ServerSaid'
 import { SignedOutWhileSaving } from './SignedOutWhileSaving'
 import { TheSiteIsLocked } from './TheSiteIsLocked'
@@ -38,6 +39,16 @@ describe('a sentence of the server drawn inside the bubble', () => {
     drawn(node)
 
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('keeps the way to a new tab for the keyboard: the link is in the tab order', async () => {
+    drawn(<ServerSaid answer={{ got: 'locked' }} refusals={{}} announce={false} />)
+
+    const link = screen.getByRole('link', { name: 'Otvori u novoj kartici' })
+
+    expect(link).not.toHaveAttribute('tabindex')
+    await setupUser().tab()
+    expect(link).toHaveFocus()
   })
 
   it('still says the words, and keeps the way to a new tab where there is one', () => {
