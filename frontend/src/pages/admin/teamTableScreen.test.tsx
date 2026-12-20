@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { configure, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import type { LeadingGround, Team } from '../../data/types'
@@ -105,6 +105,10 @@ function namesIn(of: HTMLElement): string[] {
 function rowOf(name: string): HTMLElement {
   return must(screen.getByRole('button', { name }).closest('tr'), `the row of ${name}`)
 }
+
+/* EVERY WAIT OF THIS FILE IS GIVEN HALF OF THE TIME A CASE HAS (`saveWhileSaving.test.tsx`, the precedent): a wait that
+   sticks fails on its own words, never on the clock of the case (the repository's `CLAUDE.md`, section 25). */
+configure({ asyncUtilTimeout: SLOW / 2 })
 
 beforeEach(forgetTheTeamTableChoice)
 
