@@ -232,16 +232,41 @@ class BalanceBook {
 	 * refuses a line of nothing - and rightly: a member who sent exactly what he owed has no credit to
 	 * record, and writing one would put a row in an immutable book saying something happened that did
 	 * not.
+	 *
+	 * <p><b>And it names the line of a bank statement it came from, when it came from one</b> (owner, 20.12.2026,
+	 * „Jedan bankovni prenos daje najviše jedan višak”, V124): the schema refuses a second surplus naming the same
+	 * line, whatever order the acts came in, and the caller answers that refusal ({@link PaymentApi}).
+	 *
+	 * @param statementLine the line the money came from, or null for a payment typed by hand
 	 */
-	void creditedAnOverpayment(long competitorId, int season, Balance.Money surplus, Long account,
+	void creditedAnOverpayment(long competitorId, int season, Balance.Money surplus, Long statementLine, Long account,
 			String accountName) {
 
-		db.sql("insert into balance_entry (competitor_id, amount, currency, reason, season,"
-						+ " occurred_at, recorded_by, recorded_by_name)"
-						+ " values (?, ?, ?, 'overpayment', ?, ?, ?, ?)")
-				.params(competitorId, surplus.amount(), surplus.currency().name(), season,
-						Timestamp.from(clock.instant()), account, accountName)
-				.update();
+		/* THE ONE KEY A SURPLUS CAN MEET TWICE is the line it names (`balance_entry_one_surplus_a_line`): a surplus
+		   names no member brought in, so `balance_entry_one_a_referral` is not its, and a key it cannot meet is no
+		   question to ask here. */
+		try {
+			db.sql("insert into balance_entry (competitor_id, amount, currency, reason, season, statement_line_id,"
+							+ " occurred_at, recorded_by, recorded_by_name)"
+							+ " values (?, ?, ?, 'overpayment', ?, ?, ?, ?, ?)")
+					.params(competitorId, surplus.amount(), surplus.currency().name(), season, statementLine,
+							Timestamp.from(clock.instant()), account, accountName)
+					.update();
+		}
+		catch (org.springframework.dao.DuplicateKeyException refused) {
+			throw new ALineGaveItsSurplus(refused);
+		}
+	}
+
+	/**
+	 * THE LINE OF A STATEMENT HAS CREDITED ITS ONE SURPLUS ALREADY, and the schema refused the second (V124). Thrown
+	 * out of the transaction, which is rolled back whole, for the route to answer ({@link PaymentApi}).
+	 */
+	static final class ALineGaveItsSurplus extends RuntimeException {
+
+		ALineGaveItsSurplus(Throwable cause) {
+			super("a line of a bank statement gives one surplus", cause);
+		}
 	}
 
 	/**

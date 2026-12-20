@@ -28,6 +28,28 @@
  * cancellations and four changes of basis, every one with no reason (written before V121). The column arrives empty
  * on every one of them and the rule holds of an empty column, so nothing standing can refuse it.
  * `db/ACancellationRemembersTheBookCarriedOverTest` runs this file over rows of those shapes.
+ *
+ * AND A SURPLUS REMEMBERS THE LINE OF A BANK STATEMENT IT CAME FROM, AND ONE LINE GIVES ONE SURPLUS.
+ *
+ * The owner, 20.12.2026 (PDL, „Jedan bankovni prenos daje najviše jedan višak”): „svaki višak u knjizi balansa pamti
+ * stavku izvoda iz koje je nastao, a baza ne dozvoljava drugi višak iz iste stavke, bez obzira na redosled radnji.”
+ * Three rounds of review of PR 936 had each found one more order of acts in which the same transfer became a credit
+ * twice; the rule is put where no order of acts can go around it.
+ *
+ * `balance_entry.statement_line_id` names the line; only a surplus carries one
+ * (`balance_entry_only_a_surplus_names_a_line`), and no two lines of the book name the same line
+ * (`balance_entry_one_surplus_a_line`). A surplus of a payment typed by hand names no line, and the rule does not
+ * reach it: that is the boundary of this rule, measured and written down in the report of PR 936. The line is never
+ * deleted (no route deletes one), so the foreign key restricts.
+ *
+ * THE BOOK OF PRODUCTION, 20.12.2026, measured read only: 21 lines (19 rewards, one membership, one reversal), and
+ * no surplus; QA likewise (15, 1, 1). The column arrives empty on every one of them.
+ * `db/ACancellationRemembersTheBookCarriedOverTest` runs this file over lines of those shapes.
+ *
+ * CHANGED IN PLACE AFTER THE FILE WAS FIRST PUSHED, ON 20.12.2026, and that is allowed here for one reason: V124 had
+ * been applied to no database. Measured read only before the change: `flyway_schema_history` of production stands at
+ * 122 and of QA at 123, and neither holds 124 (`ADL` A2 protects an applied migration, whose checksum a database
+ * keeps; this one was kept by none).
  */
 
 alter table membership_change
@@ -42,3 +64,21 @@ comment on column membership_change.book_reached is
     'The key of the last line of the member''s book of balance when a cancellation of a payment left the surplus it '
         'had credited (owner, 20.12.2026); the season''s lines are read after it. Empty for every other act, and for '
         'a member whose book was empty.';
+
+alter table balance_entry
+    add column statement_line_id bigint;
+
+alter table balance_entry
+    add constraint balance_entry_statement_line_fk foreign key (statement_line_id) references bank_statement_line (id);
+
+alter table balance_entry
+    add constraint balance_entry_only_a_surplus_names_a_line
+        check (statement_line_id is null or reason = 'overpayment');
+
+alter table balance_entry
+    add constraint balance_entry_one_surplus_a_line unique (statement_line_id);
+
+comment on column balance_entry.statement_line_id is
+    'The line of a bank statement a surplus came from (owner, 20.12.2026: „svaki višak u knjizi balansa pamti stavku '
+        'izvoda iz koje je nastao”), and no two lines of the book name one; empty for every other line and for a '
+        'surplus of a payment typed by hand.';

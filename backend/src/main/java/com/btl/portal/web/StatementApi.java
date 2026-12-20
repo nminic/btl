@@ -405,7 +405,7 @@ class StatementApi {
 		ABeginnersCategoryAMembershipMoves.Before before = category.before(competitorId, season);
 
 		ResponseEntity<?> answer = booking.book(
-				new PaymentApi.Confirm(competitorId, credit.amount(), false, "ips", credit.reference()),
+				new PaymentApi.Confirm(competitorId, credit.amount(), false, "ips", credit.reference(), line),
 				credit.reference(), asking, season).answer();
 
 		category.tellHimIfItMoved(before);
