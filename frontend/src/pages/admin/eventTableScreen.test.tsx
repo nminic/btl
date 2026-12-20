@@ -203,6 +203,22 @@ describe('the list', () => {
     expect(screen.getByRole('combobox', { name: 'Period' })).toHaveValue('past')
   }, SLOW)
 
+  it('counts the published comments of an event and of no other, and says when there are none', async () => {
+    /* Two events of one name in two seasons, one with a comment and one without, and an event of six comments beside
+       an event of one: a count of the name, or of every comment, is a count this case sees. */
+    await opened(`${ADDRESS}?godina=2010`)
+
+    expect(rowOf('Fruškogorski maraton')).toHaveTextContent('Komentari 6')
+    expect(rowOf('Ironman 70.3 - St Polten')).toHaveTextContent('Komentari 1')
+
+    const without = must(
+      screen.getAllByRole('button', { name: /^Podaci događaja: / }).find((one) => !['Fruškogorski maraton', 'Ironman 70.3 - St Polten'].includes(one.textContent ?? '')),
+      'an event of 2010 with no comment',
+    )
+
+    expect(must(without.closest('tr'), 'its row')).toHaveTextContent('bez komentara')
+  }, SLOW)
+
   it('is the superadmin\'s alone while its phases are built', async () => {
     const { router } = renderAt(ADDRESS, 'moderator', null, moderatorWith(['entity:events', 'queue:results']), TODAY)
 
