@@ -2201,8 +2201,8 @@ export type SponsorShown = {
   url: string
   /** The public address of the logo as THIS place draws it: in `ofTheDay` its cut for the box, in
    *  `strip` its cut for a tile, its empty rim cut away and made small by the server („portal sam pravi
-   *  obe verzije", PDL 19.12.2026), or the original where it has no cut. Drawn 64px tall on the box of
-   *  the day and inside a 120×48 tile on the strip, never distorted (PDL P24). A sponsor with no logo
+   *  obe verzije", PDL 19.12.2026), or the original where it has no cut. Drawn 96px tall on the box of
+   *  the day (64 until 20.12.2026) and inside a 120×48 tile on the strip, never distorted (PDL P24). A sponsor with no logo
    *  is not answered here at all (`SponsorApi`; derived, not a sentence of the owner's). */
   logo: string
   /** Two lines on the box of the day, at most 80 characters (PDL P24, 18.11.2026), in `language`. */

@@ -11,8 +11,10 @@ import { TWO_COLUMNS } from './rowsThatFit'
  * - the query `rowsThatFit.ts` asks to know whether the page stands in two columns is the one the sheet
  *   splits the page at, so the calendar counts its rows exactly where they have a bottom to run to;
  * - the class `Home.tsx` writes when there is a sponsor is the one the sheet gives a place for the box;
- * - the rule that lets the calendar fill its column weighs nothing only in two columns and only without
- *   a sponsor. Outside the query it would leave a telephone with a list of nought.
+ * - the rule that lets the calendar fill its column weighs nothing only in two columns. Outside the query
+ *   it would leave a telephone with a list of nought. Since 20.12.2026 it does so with a sponsor as well,
+ *   and the box of the day is as tall as it needs, and the calendar has a floor of six rows with one.
+ * - and, outside the query, the sizes the owner set on 20.12.2026 for the box of the day and its strip.
  */
 
 const css = readFileSync(join(process.cwd(), 'src/pages/Home.css'), 'utf-8')
@@ -38,7 +40,7 @@ function block(query: string): string {
   return css.slice(start + opening.length, at - 1)
 }
 
-const FILLS = '.home__split:not(.home__split--sponsored) .home__next .extract {'
+const FILLS = '.home__next .extract {'
 
 describe('the stylesheet of the front page', () => {
   it('splits the page at the query the calendar asks, into two columns that are boxes of their own', () => {
@@ -48,11 +50,25 @@ describe('the stylesheet of the front page', () => {
     expect(split).toMatch(/\.home__colL,\s*\.home__colR \{[^}]*display: flex;[^}]*flex-direction: column;/)
   })
 
-  it('makes the box of the sponsor take what the taller column has over, and keeps the calendar to its four rows', () => {
+  /* „Boks je visok koliko mu treba (logo, naziv, tekst), a kalendar iznad njega dobija onoliko celih redova
+     koliko stane" (owner, 20.12.2026). MUTATION: the box back to `flex: 1 1 auto` and `block-size: 100%`, which
+     fills the column and takes the room from the calendar. */
+  it('makes the box of the sponsor as tall as it needs, and no taller', () => {
     const split = block(TWO_COLUMNS)
 
-    expect(/\.home__sponsor \{([^}]*)\}/.exec(split)?.[1] ?? '').toMatch(/flex: 1 1 auto;/)
-    expect(/\.home__split--sponsored \.home__next \{([^}]*)\}/.exec(split)?.[1] ?? '').toMatch(/flex: none;/)
+    expect(/\.home__sponsor \{([^}]*)\}/.exec(split)?.[1] ?? '').toMatch(/flex: none;/)
+    expect(split).not.toMatch(/\.home__sponsor > \.card \{[^}]*block-size: 100%/)
+  })
+
+  /* „kalendar treba da prikazuje bar 6 trka" (owner, 20.12.2026): a floor of six rows under a sponsor, each the
+     two paddings, the line under it and its own line. MUTATION: 4 for 6. */
+  it('gives the calendar under a sponsor a floor of six rows, and a box that does not give way under it', () => {
+    const split = block(TWO_COLUMNS)
+    const list = /\.home__split--sponsored \.home__next \.extract \{([^}]*)\}/.exec(split)?.[1] ?? ''
+    const box = /\.home__split--sponsored \.home__next \{([^}]*)\}/.exec(split)?.[1] ?? ''
+
+    expect(list).toContain('min-block-size: calc(6 * (2 * var(--space-12) + 1px + 1lh));')
+    expect(box).toContain('min-block-size: min-content;')
   })
 
   it('makes the address the box of the left column that takes what the right column has over', () => {
@@ -67,12 +83,61 @@ describe('the stylesheet of the front page', () => {
     expect(css).not.toContain('display: contents')
   })
 
-  it('lets the calendar fill its column only in two columns and only without a sponsor', () => {
+  it('lets the calendar fill its column only in two columns, with a sponsor or without one', () => {
     const split = block(TWO_COLUMNS)
     const rule = split.slice(split.indexOf(FILLS))
 
     expect(split).toContain(FILLS)
     expect(rule.slice(0, rule.indexOf('}'))).toContain('contain: size;')
-    expect(css.split(FILLS)).toHaveLength(2)
+    expect(css.match(/^ {2}\.home__next \.extract \{/gm)).toHaveLength(1)
+    expect(css).not.toContain(':not(.home__split--sponsored)')
+  })
+})
+
+/** The declarations of the one rule that has exactly this selector, wherever it stands in the sheet. */
+function rule(selector: string): string {
+  const found = [...css.matchAll(new RegExp(`(?:^|\\n)${selector.replaceAll('.', '\\.')} \\{([^}]*)\\}`, 'g'))]
+
+  expect(found.length, `${selector} is written ${String(found.length)} times`).toBeGreaterThan(0)
+
+  return found.map((one) => one[1] ?? '').join('\n')
+}
+
+describe('the box of the sponsor of the day and its strip, as the owner set them on 20.12.2026', () => {
+  /* „treba da se smanji visina, poveca logo, a da reklamni tekst bude tri puta veci": the logo was 64px and the
+     text the 16px of the page. MUTATION: 64px for 96px, 1rem for 3rem. */
+  it('draws the logo 96px tall, a half again as tall as the 64px it was, and the text three times 1rem', () => {
+    expect(rule('.sponsor-day__logo')).toContain('block-size: 96px;')
+    expect(rule('.sponsor-day__text')).toContain('font-size: 3rem;')
+  })
+
+  it('breaks a word that does not fit the box, and never cuts it off', () => {
+    expect(rule('.sponsor-day__text')).toContain('overflow-wrap: anywhere;')
+  })
+
+  it('takes nothing of the column over inside the box: the logo and the name are not given the room that is left', () => {
+    expect(rule('.sponsor-day__top')).not.toContain('flex: 1')
+  })
+
+  /* „U donjim trakama ne zelim okvir nego da ide direktno na tamnu pozadinu beli logo providan." MUTATION: the
+     border, the plate and the corner back on the tile. */
+  it('puts no frame, no plate and no corner on a logo of the strip', () => {
+    const tile = rule('.sponsor-strip__tile')
+
+    expect(tile).not.toMatch(/border|background|radius/)
+    expect(tile).toContain('inline-size: 120px;')
+    expect(tile).toContain('block-size: 48px;')
+  })
+
+  /* „donja crta ispod trake logoa se podiže tako da bude odaljena od logoa koliko i gornja crta": the line under
+     is the line of the foot, the main's own room under its last box is taken away under a strip, and the strip
+     keeps the same 16px under its logos as over them. MUTATION: either of the two taken out. */
+  it('stands the line under the logos as far from them as the line over them', () => {
+    expect(css).toMatch(/\.shell__main:has\(\.sponsor-strip\) \{\s*padding-block-end: 0;\s*\}/)
+
+    const strip = rule('.sponsor-strip')
+
+    expect(strip).toContain('padding-top: var(--space-16);')
+    expect(strip).toContain('padding-bottom: var(--space-16);')
   })
 })

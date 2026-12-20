@@ -5,8 +5,10 @@ import { useI18n } from '../../i18n/useI18n'
  * „Sponzor dana", in the right column between the calendar and the calculator (PDL P24, variant A,
  * owner 18.11.2026).
  *
- * The logo centred at the top, 64px tall, and the name centred under it, both one link, and the two
- * lines of the description under them, aligned left: „Opis je poravnat levo, a logo i naziv su
+ * The logo centred at the top, 96px tall (64 until 20.12.2026, „poveca logo"), and the name centred under
+ * it, both one link, and the description under them, aligned left, at three times the size it was (48px,
+ * „reklamni tekst bude tri puta veci"), in a box as tall as the three of them need („Boks je visok koliko
+ * mu treba"; the calendar above it takes what is left of the column, `rowsThatFit.ts`): „Opis je poravnat levo, a logo i naziv su
  * centrirani." The domain is not written out anywhere („Domen sponzora se ne ispisuje"), and there
  * are no links at the foot of the box („Dve veze na dnu boksa se ne prave").
  *
@@ -52,7 +54,8 @@ export function Sponsor({ sponsor }: { sponsor: SponsorShown }) {
 /**
  * The strip of every sponsor, across the full width under both columns (PDL P24, 18.11.2026).
  *
- * One tile of 120×48 for each, the same for all, with the logo centred in it and never distorted. The
+ * One tile of 120×48 for each, the same for all, with the logo centred in it and never distorted, and since
+ * 20.12.2026 with no frame and no plate: the white logo stands on the dark page itself. The
  * rows and the spaces between the tiles are the stylesheet's (`Home.css`, `.sponsor-strip__row`): as
  * many as fit with at least 16px between them, the space growing until the row fills the strip but
  * never past 72px, and past that the row gathers in the middle, as does a last row that is not full.

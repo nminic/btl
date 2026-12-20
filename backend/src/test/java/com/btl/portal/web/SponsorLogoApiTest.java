@@ -483,12 +483,12 @@ class SponsorLogoApiTest {
 		assertThat(cuts.keySet()).containsExactly("box", "strip");
 		assertThat(cuts.values()).doesNotContainNull().doesNotHaveDuplicates().doesNotContain(logoOf(this1));
 
-		/* The rim of nothing is gone and each is made small to its place: 384 by 128 for the box, 236 by 79 for a
+		/* The rim of nothing is gone and each is made small to its place: 576 by 192 for the box, 236 by 79 for a
 		   tile of the strip (SponsorLogoCut.Place). */
 		BufferedImage box = theFileOf(cuts.get("box"));
 		BufferedImage strip = theFileOf(cuts.get("strip"));
 
-		assertThat(box.getWidth() + "x" + box.getHeight()).isEqualTo("384x128");
+		assertThat(box.getWidth() + "x" + box.getHeight()).isEqualTo("576x192");
 		assertThat(strip.getWidth() + "x" + strip.getHeight()).isEqualTo("236x79");
 		assertThat(box.getRGB(0, 0)).as("the corner of the cut is the mark, not the rim").isEqualTo(0xFF00A0E0);
 

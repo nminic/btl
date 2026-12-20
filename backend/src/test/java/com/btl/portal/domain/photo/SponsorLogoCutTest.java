@@ -89,11 +89,11 @@ class SponsorLogoCutTest {
 	void aBadgeOnAColouredPlateKeepsItsPlateAndIsOnlyMadeSmall() throws IOException {
 		/* „Pločica i neprovidna pozadina ostaju kakve jesu; logo bez providnosti se samo smanjuje.” (PDL 19.12.2026)
 		   The review's own picture: a red badge with white letters, a JPEG of 800 by 400. Cut by the colour of its
-		   corners it came out 238 by 92, tight around the letters; whole, it is 256 by 128 and 184 by 92. */
+		   corners it came out 238 by 92, tight around the letters; whole, it is 384 by 192 (96 CSS pixels tall at a density of two) and 184 by 92. */
 		Map<Place, Cut> cuts = SponsorLogoCut.of(written(drawn(800, 400, RED, 150, 120, 500, 160), "jpeg"),
 				"image/jpeg");
 
-		assertThat(size(read(cuts.get(Place.BOX)))).isEqualTo("256x128");
+		assertThat(size(read(cuts.get(Place.BOX)))).isEqualTo("384x192");
 		assertThat(size(read(cuts.get(Place.STRIP)))).isEqualTo("184x92");
 	}
 
@@ -131,7 +131,7 @@ class SponsorLogoCutTest {
 
 		BufferedImage cut = read(SponsorLogoCut.of(written(picture, "png"), "image/png").get(Place.BOX));
 
-		assertThat(size(cut)).isEqualTo("256x128");
+		assertThat(size(cut)).isEqualTo("384x192");
 		assertThat(cut.getRGB(3, 3)).as("the plate's margin").isEqualTo(RED);
 	}
 
@@ -223,12 +223,12 @@ class SponsorLogoCutTest {
 
 	@Test
 	void eachPlaceIsMadeSmallToItsOwnMeasureAndTheShapeIsKept() throws IOException {
-		/* A mark of 1200 by 400, three to one, on a rim of nothing. The box is 128 tall, so 384 by 128; a tile is
+		/* A mark of 1200 by 400, three to one, on a rim of nothing. The box is 192 tall, so 576 by 192; a tile is
 		   236 by 92, and three to one fills its width first, so 236 by 79. */
 		Map<Place, Cut> cuts = SponsorLogoCut.of(written(drawn(1500, 700, 0, 211, 97, 1200, 400), "png"),
 				"image/png");
 
-		assertThat(size(read(cuts.get(Place.BOX)))).isEqualTo("384x128");
+		assertThat(size(read(cuts.get(Place.BOX)))).isEqualTo("576x192");
 		assertThat(size(read(cuts.get(Place.STRIP)))).isEqualTo("236x79");
 	}
 
@@ -237,12 +237,12 @@ class SponsorLogoCutTest {
 		Map<Place, Cut> cuts = SponsorLogoCut.of(written(drawn(400, 500, 0, 30, 20, 200, 400), "png"), "image/png");
 
 		assertThat(size(read(cuts.get(Place.STRIP)))).isEqualTo("46x92");
-		assertThat(size(read(cuts.get(Place.BOX)))).isEqualTo("64x128");
+		assertThat(size(read(cuts.get(Place.BOX)))).isEqualTo("96x192");
 	}
 
 	@Test
 	void aMarkWiderThanTheWidestBoxIsHeldToTheBoxsWidth() throws IOException {
-		/* Thirty to one: 128 tall would be 3840 wide, and the box is never wider than 1538 at a density of two. */
+		/* Thirty to one: 192 tall would be 5760 wide, and the box is never wider than 1538 at a density of two. */
 		BufferedImage cut = read(SponsorLogoCut.of(written(drawn(3000, 100, 0, 0, 0, 3000, 100), "png"), "image/png")
 				.get(Place.BOX));
 
@@ -259,9 +259,9 @@ class SponsorLogoCutTest {
 
 	@Test
 	void theMeasuresAreTheOnesMeasuredInTheBrowser() {
-		/* Home.css, measured in Chrome on 19.12.2026 (SponsorLogoCut.Place): a logo 64 tall in a box at most 769
-		   wide, and a tile of 118 by 46 inside its border; both at a density of two. */
-		assertThat(Place.BOX.width() + "x" + Place.BOX.height()).isEqualTo("1538x128");
+		/* Home.css, measured in Chrome on 19.12.2026 (SponsorLogoCut.Place): a logo 96 tall (20.12.2026; it was 64) in a box at most 769
+		   wide, and a tile of 120 by 48 (it had a border of one until 20.12.2026, and the cut was kept at 118 by 46); both at a density of two. */
+		assertThat(Place.BOX.width() + "x" + Place.BOX.height()).isEqualTo("1538x192");
 		assertThat(Place.STRIP.width() + "x" + Place.STRIP.height()).isEqualTo("236x92");
 		assertThat(Place.BOX.code() + "," + Place.STRIP.code()).isEqualTo("box,strip");
 	}
@@ -311,7 +311,7 @@ class SponsorLogoCutTest {
 		Map<Place, Cut> cuts = SponsorLogoCut.of(written(drawn(2400, 2000, 0, 100, 300, 2000, 1000), "png"),
 				"image/png");
 
-		assertThat(size(read(cuts.get(Place.BOX)))).isEqualTo("256x128");
+		assertThat(size(read(cuts.get(Place.BOX)))).isEqualTo("384x192");
 		assertThat(SmallPicture.whole(written(drawn(2400, 2000, 0, 0, 0, 1, 1), "png"), "image/png",
 				SponsorLogoCut.WORKING_PIXELS).getWidth()).isEqualTo(1200);
 		assertThat(SmallPicture.whole(written(drawn(2000, 2000, 0, 0, 0, 1, 1), "png"), "image/png",
