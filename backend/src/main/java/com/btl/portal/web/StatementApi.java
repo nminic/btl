@@ -410,8 +410,11 @@ class StatementApi {
 
 		category.tellHimIfItMoved(before);
 
-		/* ONLY A NEW PAYMENT IS THIS LINE'S. The harmless repeat (200) is a payment that already stood,
-		   booked by somebody else's hand, and a refusal is no payment at all. */
+		/* ONLY A NEW PAYMENT IS THIS LINE'S WHEN THE STATEMENT BOOKS IT BY ITSELF. The harmless repeat (200) is a
+		   payment that already stood, booked by somebody else's hand, and the line waits as „Već evidentirano” for a
+		   person: a person's confirmation of it binds it to that payment (owner, 20.12.2026, „Potvrda stavke izvoda
+		   koja nađe već upisanu uplatu veže stavku za tu uplatu”, `ALineFindsItsPayment`). A refusal is no payment at
+		   all. */
 		if (answer.getStatusCode() != HttpStatus.CREATED) {
 			waits(line, WhyALineWaits.NOT_BOOKED);
 

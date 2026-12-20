@@ -1639,16 +1639,20 @@ class MemberMembershipApiTest {
 	}
 
 	/** A line of a bank statement of this amount, booked to this payment. */
-	private long aStatementLineOf(long payment, String amount) {
+	private int statementsSoFar = 1;
+
+	/** Each on a statement and an order of its own, so a case may hold two. Null is a line no payment holds. */
+	private long aStatementLineOf(Long payment, String amount) {
+		statementsSoFar++;
 		long statement = db.sql("insert into bank_statement (account, number, dated, loaded_at, loaded_by_name)"
-						+ " values ('160-0000000000000-00', 2, date '2027-11-20', timestamptz '2027-11-20 10:00:00+00',"
+						+ " values ('160-0000000000000-00', ?, date '2027-11-20', timestamptz '2027-11-20 10:00:00+00',"
 						+ " 'Blagajnik Probni') returning id")
-				.query(Long.class).single();
+				.param(statementsSoFar).query(Long.class).single();
 
 		return db.sql("insert into bank_statement_line (statement_id, position, order_number, payer, amount,"
-						+ " purpose, season, payment_id) values (?, 1, 'NALOG-2', 'Probni Clan', ?::numeric,"
+						+ " purpose, season, payment_id) values (?, 1, ?, 'Probni Clan', ?::numeric,"
 						+ " 'clanarina', 2028, ?) returning id")
-				.params(statement, amount, payment).query(Long.class).single();
+				.params(statement, "NALOG-" + statementsSoFar, amount, payment).query(Long.class).single();
 	}
 
 	private long paymentOf(long competitor, int season) {
@@ -1701,6 +1705,93 @@ class MemberMembershipApiTest {
 		assertThat(body(again).path("reason").asString()).isEqualTo("theStatementLineIsSettled");
 		assertThat(balanceOf(dinars)).isEqualByComparingTo("700.00");
 		assertThat(seasonsOf(dinars)).containsExactly("2027 feeExempt -");
+	}
+
+	/** A line of a statement of this amount that no payment holds yet. */
+	private long aFreeStatementLine(String amount) {
+		return aStatementLineOf(null, amount);
+	}
+
+	private MockHttpServletResponse confirmed(long competitor, String received, long line) throws Exception {
+		return sent(post("/api/payments"), "{\"competitorId\": " + competitor + ", \"received\": " + received
+				+ ", \"useTheBalance\": false, \"method\": \"ips\", \"statementLine\": " + line + "}", THE_SUPERADMIN);
+	}
+
+	/**
+	 * „POTVRDA STAVKE IZVODA KOJA NAĐE VEĆ UPISANU UPLATU VEŽE STAVKU ZA TU UPLATU” (owner, 20.12.2026), probe A of the
+	 * narrow second round of the review of PR 936: the payment of 6000 was recorded by hand on the member's row, and
+	 * the statement's line came later and waits as „Već evidentirano”. Its confirmation finds the payment standing,
+	 * answers the harmless repeat, and now binds the line to it; the payment is then cancelled leaving its surplus,
+	 * and the same line cannot be confirmed into a second surplus. Measured before: 700 went to 2500.
+	 */
+	@Test
+	void aLineConfirmedOntoAPaymentThatStoodIsBoundToItAndBringsNoSecondSurplus() throws Exception {
+		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+		long payment = paymentOf(dinars, 2028);
+		long line = aFreeStatementLine("6000.00");
+
+		assertThat(confirmed(dinars, "6000", line).getStatus()).isEqualTo(200);
+		assertThat(lineBoundTo(line)).as("the line found the payment and was left free").isEqualTo(payment);
+		assertThat(linesThatWait()).doesNotContain(line);
+
+		assertThat(deactivated("000015", 2028, "payment", "paymentReversed", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(lineBoundTo(line)).isEqualTo(payment);
+
+		MockHttpServletResponse again = confirmed(dinars, "6000", line);
+
+		assertThat(again.getStatus()).isEqualTo(409);
+		assertThat(body(again).path("reason").asString()).isEqualTo("theStatementLineIsSettled");
+		assertThat(balanceOf(dinars)).isEqualByComparingTo("700.00");
+	}
+
+	/**
+	 * PROBE C of the same round, in the order the decision reaches: the line bound to the first payment is freed when
+	 * the payment becomes an exemption (the payment is deleted, `bank_statement_line_payment_fk` sets the line free,
+	 * and the surplus is taken back), the season goes back to a payment typed by hand, and the line confirmed then
+	 * finds that payment and is bound to it. Cancelled leaving its surplus, that payment keeps the line, and the line
+	 * brings no second surplus.
+	 */
+	@Test
+	void aLineFreedByAnExemptionIsBoundToThePaymentTheSeasonGoesBackTo() throws Exception {
+		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+		long line = aStatementLineOf(paymentOf(dinars, 2028), "6000.00");
+
+		assertThat(changed("000015", "{\"from\": \"payment\", \"to\": \"feeExempt\"}", OVER_THE_MEMBERS)
+				.getStatus()).isEqualTo(200);
+		assertThat(lineBoundTo(line)).as("the exemption takes the payment, and the line with it").isZero();
+
+		assertThat(changed("000015", "{\"from\": \"feeExempt\", \"to\": \"payment\", \"received\": 6000,"
+				+ " \"method\": \"ips\"}", OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		long theSecond = paymentOf(dinars, 2028);
+
+		assertThat(confirmed(dinars, "6000", line).getStatus()).isEqualTo(200);
+		assertThat(lineBoundTo(line)).isEqualTo(theSecond);
+
+		assertThat(deactivated("000015", 2028, "payment", "paymentReversed", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		BigDecimal afterTheCancellation = balanceOf(dinars);
+
+		assertThat(confirmed(dinars, "6000", line).getStatus()).isEqualTo(409);
+		assertThat(balanceOf(dinars)).isEqualByComparingTo(afterTheCancellation);
+	}
+
+	/**
+	 * A PAYMENT THAT ALREADY CARRIES A LINE OF ITS OWN IS NOT BOUND TO A SECOND (the coordinator's derivation, see
+	 * {@code ALineFindsItsPayment}): the second line is a second transfer, and it keeps waiting instead of vanishing
+	 * into a payment it did not pay.
+	 */
+	@Test
+	void aSecondLineFindingAPaymentThatHasItsLineStaysFree() throws Exception {
+		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+		long payment = paymentOf(dinars, 2028);
+		long its = aStatementLineOf(payment, "6000.00");
+		long second = aFreeStatementLine("6000.00");
+
+		assertThat(confirmed(dinars, "6000", second).getStatus()).isEqualTo(200);
+		assertThat(lineBoundTo(its)).isEqualTo(payment);
+		assertThat(lineBoundTo(second)).isZero();
+		assertThat(linesThatWait()).contains(second);
 	}
 
 	/**
