@@ -5,13 +5,18 @@ import { useI18n } from '../../i18n/useI18n'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
 import { DeleteSheet } from './DeleteSheet'
-import { theLogoOf, theSponsorsHaveChanged, WHEN_SENDING_A_LOGO } from './sponsorWrites'
+import { drawnIn, type Drawn, theLogoOf, theSponsorsHaveChanged, WHEN_SENDING_A_LOGO } from './sponsorWrites'
 import '../Leagues.css'
 import '../member/Member.css'
 import './Sponsors.css'
 
 /** A logo chosen and not yet sent: the file, and what can be drawn of it. */
 type Picked = { name: string; picture: string; file: File }
+
+/** What the list says the two places draw for this sponsor, or nothing where it has no logo. */
+function drawnOf(sponsor: SponsorEntered): Drawn | null {
+  return sponsor.boxLogo === null || sponsor.stripLogo === null ? null : { box: sponsor.boxLogo, strip: sponsor.stripLogo }
+}
 
 /**
  * The types the field offers to pick: „Logo se otprema kao PNG, WebP ili JPEG, ne SVG." (PDL 24.11.2026).
@@ -36,12 +41,19 @@ const THE_TYPES_OFFERED = 'image/png,image/webp,image/jpeg'
  * pločice." The logo that stands is shown until another is chosen, and the chosen one in its place until
  * it is sent, so what is looked at before the press is what the press will put on the front page.
  *
+ * <p><b>The logo that stands is drawn from the picture each place really draws</b>: since 19.12.2026 the
+ * portal cuts the empty rim off a logo it is sent and makes it small for each place („Jedno otpremanje,
+ * portal seče", PDL), so the box frame draws the cut for the box and the tile the cut for the strip, as the
+ * list and the answer to a logo sent name them. <b>The chosen one is drawn as it was chosen</b>, rim and all,
+ * because the cut is the server's and is made only when it is sent; a logo with a wide empty rim therefore
+ * stands a little larger after the press than before it. That is a boundary written down, not one hidden.
+ *
  * <p><b>A sponsor with no logo is on neither</b> (derived 24.11.2026 and not the owner's sentence;
  * `SponsorApi`), and the box says so while there is none.
  */
 export function SponsorLogo({ sponsor }: { sponsor: SponsorEntered }) {
   const { t } = useI18n()
-  const [shown, setShown] = useState<string | null>(sponsor.logo)
+  const [shown, setShown] = useState<Drawn | null>(drawnOf(sponsor))
   const [picked, setPicked] = useState<Picked | null>(null)
   const [sending, setSending] = useState(false)
   /* The press that is out, read in the handler and not off the state, which is true only after the
@@ -99,7 +111,7 @@ export function SponsorLogo({ sponsor }: { sponsor: SponsorEntered }) {
     }
 
     theSponsorsHaveChanged()
-    setShown(chosen.picture)
+    setShown(drawnIn(answered.body, chosen.picture))
     setPicked(null)
     setSaid('saved')
   }
@@ -121,7 +133,7 @@ export function SponsorLogo({ sponsor }: { sponsor: SponsorEntered }) {
     setSaid('removed')
   }
 
-  const drawn = picked?.picture ?? shown
+  const drawn: Drawn | null = picked === null ? shown : { box: picked.picture, strip: picked.picture }
 
   return (
     <section className="leagues__counting" aria-labelledby={`sponsor-logo-${id}`}>
@@ -139,14 +151,14 @@ export function SponsorLogo({ sponsor }: { sponsor: SponsorEntered }) {
           {(picked !== null || sponsor.inRotation || sponsor.inStrip) && (
             <p className="member__note">{t(picked === null ? 'sponsorLogo.standing' : 'sponsorLogo.chosen')}</p>
           )}
-          {/* The same picture twice, in the two frames it is drawn in: named once, and the second is
-              decoration beside it, so a screen reader hears one picture and not two. */}
+          {/* One logo twice, in the two frames it is drawn in, each from the picture that place draws: named
+              once, and the second is decoration beside it, so a screen reader hears one picture and not two. */}
           <div className="sponsor-logo__previews">
             <div className="sponsor-logo__box">
-              <img src={drawn} alt={t('sponsorLogo.alt', { name: sponsor.name })} />
+              <img src={drawn.box} alt={t('sponsorLogo.alt', { name: sponsor.name })} />
             </div>
             <div className="sponsor-logo__tile">
-              <img src={drawn} alt="" />
+              <img src={drawn.strip} alt="" />
             </div>
           </div>
         </>

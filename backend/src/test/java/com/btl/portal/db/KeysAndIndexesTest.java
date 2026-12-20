@@ -338,6 +338,10 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Key("sponsor_pk", false, "a surrogate key nothing outside the portal sees"),
 			new Key("sponsor_position_unique", false,
 					"the manual order of the strip, moved one swap at a time through a free place, never a range"),
+			/* V123. A cut of a sponsor's logo is looked up by its sponsor and its place, and holds no order. */
+			new Key("sponsor_logo_cut_pk", false, "a surrogate key nothing outside the portal sees"),
+			new Key("sponsor_logo_cut_one_per_place", false,
+					"one cut of a sponsor's logo for each place, replaced whole, never counted along"),
 			/* V113. A translation and the stamp of when a text was sent are looked up by what they translate, and
 			   neither holds an order: nothing is ever moved along a range of them. */
 			new Key("text_translation_pk", false, "a surrogate key nothing outside the portal sees"),
@@ -550,6 +554,8 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Index("sponsor_logo_idx", "the sponsor a logo belongs to"),
 			new Index("sponsor_main_is_one",
 					"at most one sponsor is the main one; a partial index because a unique constraint takes no WHERE"),
+			/* V123. The cut a picture belongs to, asked by the photo's last-holder trigger and the picture route. */
+			new Index("sponsor_logo_cut_photo_idx", "the cut of a sponsor's logo a picture belongs to"),
 
 			/* V19. Asked from the race's side by the standings: which leagues does this race
 			   count towards. The league's side is already served by the primary key. */

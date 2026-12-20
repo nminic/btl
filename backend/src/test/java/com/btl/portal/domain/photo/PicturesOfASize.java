@@ -63,4 +63,56 @@ public final class PicturesOfASize {
 	public static byte[] webpUnderItsCeiling() {
 		return SmallPictureTest.resource("marked.webp");
 	}
+
+	/**
+	 * A REAL PNG, RGBA8, ONE ROW OF {@code width} PIXELS, WITH A {@code tEXt} BLOCK PUT BEFORE ITS {@code IHDR}.
+	 *
+	 * <p>The platform's reader wants {@code IHDR} first and refuses this file, so the header the doors read
+	 * says nothing; {@link WithoutMetadata} takes the block off and the file is whole again, and its rows decode.
+	 * That is the whole of the way round the doors that review of PR 933 measured. The row is deflated as it
+	 * is written, so twenty five million pixels are some 97 KB and not a hundred megabytes.
+	 */
+	public static byte[] pngBehindANote(int width) {
+		try {
+			java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+
+			out.write(new byte[] { (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A });
+			chunk(out, "tEXt", "Comment\0before the header".getBytes(StandardCharsets.ISO_8859_1));
+			chunk(out, "IHDR", ByteBuffer.allocate(13).putInt(width).putInt(1).put((byte) 8).put((byte) 6)
+					.put((byte) 0).put((byte) 0).put((byte) 0).array());
+
+			java.io.ByteArrayOutputStream deflated = new java.io.ByteArrayOutputStream();
+
+			try (java.util.zip.DeflaterOutputStream zip = new java.util.zip.DeflaterOutputStream(deflated)) {
+				byte[] zeros = new byte[1 << 16];
+				long left = 1L + 4L * width;
+
+				while (left > 0) {
+					int now = (int) Math.min(left, zeros.length);
+
+					zip.write(zeros, 0, now);
+					left -= now;
+				}
+			}
+
+			chunk(out, "IDAT", deflated.toByteArray());
+			chunk(out, "IEND", new byte[0]);
+
+			return out.toByteArray();
+		} catch (java.io.IOException impossible) {
+			throw new java.io.UncheckedIOException(impossible);
+		}
+	}
+
+	private static void chunk(java.io.ByteArrayOutputStream out, String type, byte[] data) throws java.io.IOException {
+		byte[] named = type.getBytes(StandardCharsets.ISO_8859_1);
+		CRC32 crc = new CRC32();
+
+		crc.update(named);
+		crc.update(data);
+		out.write(ByteBuffer.allocate(4).putInt(data.length).array());
+		out.write(named);
+		out.write(data);
+		out.write(ByteBuffer.allocate(4).putInt((int) crc.getValue()).array());
+	}
 }
