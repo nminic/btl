@@ -243,11 +243,21 @@ describe('the list', () => {
     expect(must(without.closest('tr'), 'its row')).toHaveTextContent('bez komentara')
   }, SLOW)
 
-  it('counts the comments of an edition and not of every edition of its name', async () => {
-    /* „Šidski novogodišnji maraton” of 2024 and of 2027 carry one comment each: a count of the name says 2. */
+  it('counts the comments of an edition and of the editions it was copied from, and of no other event', async () => {
+    /* „Šidski novogodišnji maraton” of 2024 (id 1060) and its copy of 2027 (id 1120, `copiedFrom` 1060) carry one
+       comment each, and the comments of other events stand beside them: the 2024 edition has nothing before it and
+       counts its own one, the 2027 edition counts its own and the edition it came from, which is what a member sees on
+       its page (owner, 20.12.2026). The same name without the chain would be 2 for both, and only the own event 1. */
     await opened(`${ADDRESS}?godina=2024`)
 
     expect(rowOf('Šidski novogodišnji maraton')).toHaveTextContent('Komentari 1')
+
+  }, SLOW)
+
+  it('counts the comments of the edition a copy came from with its own', async () => {
+    await opened(`${ADDRESS}?period=predstojeci&godina=2027`)
+
+    expect(rowOf('Šidski novogodišnji maraton')).toHaveTextContent('Komentari 2')
   }, SLOW)
 
   it('counts the results through the races of an event and not through the address a result carries', async () => {

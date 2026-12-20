@@ -1,6 +1,7 @@
 import { PER_PAGE } from '../../components/pageOf'
+import { editionsOf } from '../../data/editions'
 import { inEventOrder } from '../../data/raceOrder'
-import { kindHasRaces, type BtlEvent, type Race, type Result, type Runner } from '../../data/types'
+import { kindHasRaces, type BtlEvent, type EventComment, type Race, type Result, type Runner } from '../../data/types'
 import type { ResourceState } from '../../data/useResource'
 
 /**
@@ -220,6 +221,18 @@ export function resultsAt(results: readonly Result[], races: readonly Race[]): n
   const mine = new Set(races.map((race) => race.id))
 
   return results.filter((result) => mine.has(result.raceId)).length
+}
+
+/**
+ * HOW MANY PUBLISHED COMMENTS AN EVENT CARRIES, as a member sees them on the page of the event: the comments of the
+ * event itself and of every earlier edition it was copied from (owner, 20.12.2026, (h): „Kolona Komentari broji i
+ * komentare prethodnih izdanja koji su preneti na događaj, tačno kako ih vidi član na strani događaja”). The chain is
+ * the one that page walks (`editionsOf`, `data/editions.ts`); a comment of any other event is not counted.
+ */
+export function commentsAt(comments: readonly EventComment[], events: BtlEvent[], eventId: number): number {
+  const editions = new Set(editionsOf(events, eventId).map((one) => one.id))
+
+  return comments.filter((one) => editions.has(one.eventId)).length
 }
 
 /** Seconds written as h:mm:ss, for the words said back after a result is saved or changed. */

@@ -20,6 +20,7 @@ import { dropWhatAnEventTakesWithIt } from '../whatAnEventTakesWithIt'
 import { DeleteEvent, DeleteRace, DeleteResult, EventData, type DataWindow } from './EventTableWindows'
 import {
   addressWith,
+  commentsAt,
   eventsShown,
   inPeriod,
   onePage,
@@ -421,7 +422,7 @@ function TheList({
                   races={racesOf(races, event.id)}
                   results={results}
                   counting={t(resultsFailed ? 'eventTable.notCounted' : 'eventTable.counting')}
-                  comments={comments === null ? null : comments.filter((one) => one.eventId === event.id).length}
+                  comments={comments === null ? null : commentsAt(comments, events, event.id)}
                   runners={runners}
                   unfoldedBySearch={found?.unfold.get(event.id) ?? null}
                   onWindow={onWindow}
