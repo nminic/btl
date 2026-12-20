@@ -23,7 +23,13 @@ import { must } from '../../test/at'
 import { WHEN_WRITING_A_MODERATOR } from '../admin/moderatorWrites'
 import { WHEN_ACTIVATING, WHEN_BOOKING_A_PAYMENT } from '../admin/activation'
 import { WHEN_RECORDING_ON_THE_ROW } from '../admin/memberPayment'
-import { WHEN_SETTING_A_LINE_ASIDE, WHEN_TAKING_A_STATEMENT } from '../admin/statement'
+import {
+  WHEN_CONFIRMING_THE_GROUP,
+  WHEN_CREDITING,
+  WHEN_SETTING_A_LINE_ASIDE,
+  WHEN_TAKING_A_STATEMENT,
+  WHEN_UNBINDING,
+} from '../admin/statement'
 import {
   WHEN_CANCELLING,
   WHEN_CHANGING_TO_THE_EXEMPTION,
@@ -300,7 +306,21 @@ const NOT_A_REASON: Record<string, string[]> = {
   'PricingWriteApi.java': ['fee', 'referral'],
   /* `StatementApi` (25.10.2026, PDL „Učitavanje izvoda iz banke") names the three states a payment on a
      statement can be in, which the route answers 200 with: they are words of the answer, not refusals. */
-  'StatementApi.java': ['booked', 'alreadyRecorded', 'waiting', 'setAside'],
+  'StatementApi.java': [
+    'booked',
+    'alreadyRecorded',
+    'waiting',
+    'setAside',
+    /* SINCE 20.12.2026 (phase 3 of „Takmičari”): a line credited whole to the balance of an exempt member, the three
+       outcomes of a line in „Potvrdi sve pouzdane (N)” besides `booked`, which the route answers 200 with, and the
+       fragment of SQL every route that settles a line reads (`SETTLED_LINE`, `PaymentApi` borrows it): none of them
+       is a refusal. */
+    'credited',
+    'settled',
+    'notReliable',
+    'refused',
+    '(payment_id is not null or set_aside_at is not null or credited_at is not null)',
+  ],
   /* `MePhotoApi` declared one of these on 26.09.2026 and gained two more on 27.09.2026
      with `mine`, the GET this class did not use to have (PDL 21a/21b):
      `THE_PROFILES_TAB = "profiles"` is the NAME OF A QUEUE, the one PDL P28a calls
@@ -399,12 +419,19 @@ const NOT_A_REASON_OF_A_CLASS_NOT_ON_THE_TABLE: Record<string, string[]> = {
      them, so they are words of the answer, the same kind as the three states `NOT_A_REASON` holds for that
      class. The Payments screen draws a sentence for each (`statement.test.ts` reads `WhyALineWaits.java`). */
   'WhyALineWaits.java': [
-    'noReference',
+    'reliable',
+    'nobodyNamed',
+    'unbound',
     'unknownReference',
     'anotherSeason',
+    'noReference',
+    'noNumber',
+    'notTheSeasonOnSale',
     'notInDinars',
     'notTheExpectedAmount',
-    'notBooked',
+    'aPaymentStands',
+    'aCancelledPayment',
+    'twoLines',
   ],
 }
 
@@ -905,7 +932,15 @@ describe('the reasons the server can name', () => {
     /* ADDED 25.10.2026 WITH THE BANK STATEMENT ON THE PAYMENTS SCREEN (PDL 24.10.2026). Seven constants:
        four refusals, answered by the statement box, and the three states of a line in `NOT_A_REASON`. */
     /* NINE SINCE 25.10.2026: „Nije članarina" names one refusal of its own, and a fourth state. */
-    ['StatementApi.java', [WHEN_TAKING_A_STATEMENT, WHEN_SETTING_A_LINE_ASIDE], 9],
+    /* SEVENTEEN SINCE 20.12.2026 (phase 3): three refusals of the new routes (a line not his to unbind, a man not
+       exempt for the credit, a group of nothing), the state `credited`, the three outcomes of the group besides
+       `booked`, and the fragment of SQL of a settled line; the routes also answer with `PaymentApi`'s words for a line,
+       which `WHEN_CREDITING` answers. */
+    [
+      'StatementApi.java',
+      [WHEN_TAKING_A_STATEMENT, WHEN_SETTING_A_LINE_ASIDE, WHEN_CONFIRMING_THE_GROUP, WHEN_UNBINDING, WHEN_CREDITING],
+      17,
+    ],
   ]
 
   /** What a file declares that really is a refusal AND has a screen today, which is every

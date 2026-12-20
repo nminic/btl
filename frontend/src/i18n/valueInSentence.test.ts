@@ -658,6 +658,7 @@ describe('a sentence with a value put into it', () => {
       /* „Potvrdi: {whose}", the name of a member after a colon, and „Otvoren je red za uplatu sa izvoda:
          {payer}, {amount}." (25.10.2026), the payer as printed and an amount in figures, after a colon. */
       'review.statement.confirmFor',
+      'review.statement.creditedLine <- money',
       'review.statement.onTheStatement <- formatNumericDate',
       'review.statement.opened <- money',
       'review.statement.payerAccount',
@@ -671,23 +672,38 @@ describe('a sentence with a value put into it', () => {
       /* THE SCREEN „TAKMIČARI” (19.12.2026): the season a window or a box is about, the name of the man, the
          number of referrals and the days a registration has waited, each a value put into its sentence. */
       'rosterScreen.activateTitle',
+      'rosterScreen.buysSeason',
+      'rosterScreen.confirmReliable',
+      'rosterScreen.correctPick',
       /* AND THE STORNO OF A PAYMENT THAT CREDITED A SURPLUS (owner, 20.12.2026): the season and the three amounts. */
       'rosterScreen.creditAlreadySpent <- money',
       'rosterScreen.creditCancelledPartly <- money',
+      'rosterScreen.creditNow',
+      'rosterScreen.creditProposal',
       'rosterScreen.creditStays <- money',
       'rosterScreen.creditTakenBack <- money',
       /* AND OF PHASE 2: the season of a deactivation, the days, amounts and names of the history of a season, the
          note a moderator wrote, and the payment a reactivation stands on. The reason, the basis and the name are
          words of the portal or a name, never a number, so no case is asked of them. */
+      'rosterScreen.creditTitle',
       'rosterScreen.deactivateTitle',
+      'rosterScreen.deleteHeldOf',
+      'rosterScreen.deleteHeldPayment <- formatNumericDate, money',
+      'rosterScreen.groupOutcome',
       'rosterScreen.historyBasisChanged',
       'rosterScreen.historyCancelled',
       'rosterScreen.historyNote',
       'rosterScreen.historyPaid <- formatNumericDate, money',
       'rosterScreen.historyPaidCancelled <- formatNumericDate, money',
       'rosterScreen.historyReactivated',
+      'rosterScreen.lineInWindow <- formatNumericDate',
+      'rosterScreen.lineInWindow <- formatNumericDate, money',
+      'rosterScreen.lineSeason',
+      'rosterScreen.lineSeveral',
       'rosterScreen.membershipOf',
       'rosterScreen.moderationTitle',
+      'rosterScreen.paymentOf',
+      'rosterScreen.paymentsOf',
       'rosterScreen.reactivateSays <- formatNumericDate, money',
       /* „Greška u evidenciji” says the season it undoes (owner, 20.12.2026). */
       'rosterScreen.recordingErrorSays.feeExempt',

@@ -1365,10 +1365,10 @@
       "title": "Izvod iz banke",
       "choose": "Izaberi PDF izvoda",
       "taking": "Čitam izvod {name}…",
-      "taken": "Izvod broj {number} od {dated} je učitan. Uplate proknjižene same od sebe: {booked}. Uplate koje čekaju tvoju potvrdu: {waiting}. Uplate koje su već bile evidentirane: {already}.",
+      "taken": "Izvod broj {number} od {dated} je učitan. Ništa se ne knjiži samo. Uplate koje čekaju tvoju potvrdu: {waiting}, od toga pouzdano uparenih: {reliable}. Uplate koje su već bile evidentirane: {already}.",
       "notUnderstood": "Izvod je primljen. Osveži stranu da vidiš proknjižene stavke.",
       "wrongKind": "Izvod mora biti PDF.",
-      "bookedLine": "Proknjiženo samo od sebe: {whose}, {amount}",
+      "bookedLine": "Već proknjiženo: {whose}, {amount}",
       "alreadyLine": "Već evidentirano: {whose}, sezona {season}",
       "candidate": "{whose} ({number}), {city}",
       "candidateWithoutNumber": "{whose}, {city}",
@@ -1399,7 +1399,14 @@
         "anotherSeason": "Poziv na broj je za drugu sezonu.",
         "notInDinars": "Član plaća u evrima, a uplata je stigla na dinarski račun.",
         "notTheExpectedAmount": "Iznos nije onaj koji se od člana očekuje.",
-        "notBooked": "Uplata nije proknjižena."
+        "reliable": "Pouzdano uparena, čeka samo tvoju potvrdu.",
+        "nobodyNamed": "Ni poziv na broj ni uplatilac ne imenuju nijednog člana ni prijavu.",
+        "unbound": "Stavka je odvezana od osobe sa kojom je bila uparena.",
+        "noNumber": "Uplatilac je prijava bez članskog broja, prepoznata samo po imenu.",
+        "notTheSeasonOnSale": "Stavka je učitana za sezonu koja više nije u prodaji, a potvrda kupuje sezonu u prodaji.",
+        "aPaymentStands": "Za ovu sezonu već stoji uplata ove osobe.",
+        "aCancelledPayment": "Za ovu sezonu ova osoba ima storniranu uplatu.",
+        "twoLines": "Za istu osobu i istu sezonu čeka još jedna stavka."
       },
       "refused": {
         "theStatementIsMissing": "Izvod nije stigao do servera. Izaberi PDF izvoda ponovo.",
@@ -1421,7 +1428,8 @@
         "byReferenceNotChosen": "predlog po pozivu na broj nije izabran",
         "severalNotChosen": "{count} predloga po imenu, nijedan nije izabran",
         "unoffered": "predlog: {whose}"
-      }
+      },
+      "creditedLine": "Upisano u balans: {whose}, {amount}"
     },
     "reasonNeeded": "Upiši razlog."
   },
@@ -2389,7 +2397,46 @@
     "historyReactivated": "Ponovo aktivirano {day} postojećom uplatom, {who}",
     "historyNote": "Napomena: {note}",
     "historyNone": "Bez uplata i promena.",
-    "moderationTitle": "Moderacija profila: {name}"
+    "moderationTitle": "Moderacija profila: {name}",
+    "statementTitle": "Import izvoda",
+    "statementGroups": {
+      "reliable": "Pouzdano",
+      "manual": "Ručna provera",
+      "notAFee": "Verovatno nije članarina",
+      "already": "Već evidentirano"
+    },
+    "confirmReliable": "Potvrdi sve pouzdane ({count})",
+    "lineConfirm": "Potvrdi",
+    "lineCorrect": "Ispravi",
+    "lineNotAFee": "Nije članarina",
+    "lineSeason": "Sezona {season}",
+    "lineNobody": "Bez predloga",
+    "lineSeveral": "{count} predloga",
+    "withoutNumber": "bez broja",
+    "linesNone": "Nijedna uplata sa izvoda ne čeka potvrdu.",
+    "groupOutcome": "Proknjiženo: {booked}. Nije proknjiženo: {other}.",
+    "correctSearch": "Ime, prezime ili broj takmičara",
+    "correctPick": "Izaberi {name}",
+    "paymentOf": "Uplata {season}",
+    "paymentsOf": "Uplate ({count})",
+    "unbind": "Odveži stavku",
+    "unbound": "Stavka je odvezana i vraćena u ručnu proveru.",
+    "lineInWindow": "Stavka izvoda {dated}, uplatilac {payer}, {amount}",
+    "buysSeason": "Potvrda kupuje sezonu {season}, sezonu u prodaji.",
+    "creditTitle": "Ručna provera: {name}",
+    "creditNow": "Sada: oslobođenje za {season}.",
+    "creditProposal": "Predlog: ceo iznos od {amount} ulazi u balans kao kredit, a oslobođenje ostaje.",
+    "credited": "Iznos je upisan u balans.",
+    "deleteHeldTitle": "Obriši prijavu: nije dostupno",
+    "deleteHeldSays": "Brisanje nije dostupno dok se uplata ne razreši ili odveže.",
+    "deleteHeldPayment": "Uparena uplata: {dated}, {amount}, za sezonu {season}, čeka potvrdu.",
+    "reviewPayment": "Pregledaj uplatu",
+    "deleteHeldOf": "Obriši prijavu: {name}, nije dostupno dok čeka uparena uplata",
+    "statementRefused": {
+      "theStatementLineIsNotHis": "Ova stavka više nije uparena sa ovom osobom. Osveži prozor.",
+      "theMemberIsNotExempt": "Ova osoba više nije oslobođena za sezonu u prodaji. Osveži prozor.",
+      "theFormIsNotComplete": "Nije izabrana nijedna stavka."
+    }
   },
   "eventTable": {
     "title": "Događaji (novi ekran)",
@@ -2502,7 +2549,7 @@
     "raceTakesNothing": "Trka nema rezultata.",
     "raceTakesUnknown": "Broj rezultata koji odlaze sa trkom još nije poznat.",
     "resultWhose": "{who}, {race}, {figure}"
-    },
+  },
   "teamTable": {
     "title": "Timovi (novi ekran)",
     "navLabel": "Timovi (novi ekran)",

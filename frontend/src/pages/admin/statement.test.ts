@@ -5,7 +5,12 @@ import en from '../../i18n/en.json'
 import sr from '../../i18n/sr.json'
 import { serverThat } from '../../test/serverAnswers'
 import {
+  CONFIRM_RELIABLE,
+  groupOf,
   linesIn,
+  outcomesIn,
+  toTheBalanceAt,
+  unbindAt,
   setAsideAt,
   STATEMENT_LINES,
   statementToSend,
@@ -61,7 +66,7 @@ describe('why a payment on a statement waits', () => {
       (one) => one[1] ?? '',
     )
 
-    expect(declared, 'the class names no reason, so this measures nothing').toHaveLength(6)
+    expect(declared, 'the class names no reason, so this measures nothing').toHaveLength(13)
     expect(Object.keys(WHY_IT_WAITS).sort()).toEqual([...declared].sort())
   })
 
@@ -142,24 +147,74 @@ describe('a line of a statement', () => {
 })
 
 describe('what taking a statement answered', () => {
-  it('is its number, its day, how many it booked and its lines', () => {
-    expect(takenIn({ number: 12, dated: '2027-10-23', bookedNow: 1, lines: [aLine()] })).toMatchObject({
+  it('is its number, its day and its lines, and nothing booked by itself (owner, 19.12.2026)', () => {
+    expect(takenIn({ number: 12, dated: '2027-10-23', lines: [aLine()] })).toEqual({
       number: 12,
       dated: '2027-10-23',
-      bookedNow: 1,
-      lines: [{ id: 7 }],
+      lines: linesIn([aLine()]),
     })
   })
 
   it.each([
     ['nothing', null],
     ['a text', 'izvod'],
-    ['no number', { dated: '2027-10-23', bookedNow: 0, lines: [] }],
-    ['no day', { number: 1, bookedNow: 0, lines: [] }],
-    ['no count', { number: 1, dated: '2027-10-23', lines: [] }],
-    ['lines that are not', { number: 1, dated: '2027-10-23', bookedNow: 0, lines: [{}] }],
+    ['no number', { dated: '2027-10-23', lines: [] }],
+    ['no day', { number: 1, lines: [] }],
+    ['lines that are not', { number: 1, dated: '2027-10-23', lines: [{}] }],
   ])('is nothing for %s', (_what, body) => {
     expect(takenIn(body)).toBeNull()
+  })
+})
+
+describe('the four groups of the window of a statement', () => {
+  /* READ OFF THE SERVER'S WORDS, never worked out on the screen: a line with exactly the expected amount that the
+     server sends to a person (an exempt man, two lines, a cancelled payment) is NOT reliable here, and only the word
+     `reliable` makes it so. Each case swaps the source: the same line with another word lands in another group. */
+  it.each([
+    ['reliable', 'waiting', 'reliable'],
+    ['nobodyNamed', 'waiting', 'notAFee'],
+    ['twoLines', 'waiting', 'manual'],
+    ['aCancelledPayment', 'waiting', 'manual'],
+    ['noNumber', 'waiting', 'manual'],
+    ['reliable', 'alreadyRecorded', 'already'],
+  ])('the word %s on a line %s is the group %s', (word, state, group) => {
+    const line = linesIn([aLine({ waitsBecause: word, state })])?.[0]
+
+    expect(line === undefined ? null : groupOf(line)).toBe(group)
+  })
+})
+
+describe('what the group confirmation answered', () => {
+  it('is an outcome for each line, with the booking\'s own word on a refusal', () => {
+    expect(
+      outcomesIn([
+        { line: 1, outcome: 'booked', reason: null },
+        { line: 2, outcome: 'refused', reason: 'theReferenceIsTaken' },
+      ]),
+    ).toEqual([
+      { line: 1, outcome: 'booked', reason: null },
+      { line: 2, outcome: 'refused', reason: 'theReferenceIsTaken' },
+    ])
+  })
+
+  it.each([
+    ['nothing', null],
+    ['not a record', [7]],
+    ['no line', [{ outcome: 'booked', reason: null }]],
+    ['an outcome nobody knows', [{ line: 1, outcome: 'maybe', reason: null }]],
+    ['a reason that is not words', [{ line: 1, outcome: 'refused', reason: 7 }]],
+  ])('is nothing for %s', (_what, body) => {
+    expect(outcomesIn(body)).toBeNull()
+  })
+
+  it('and the routes of a line are its own', () => {
+    expect(unbindAt(7)).toBe('/api/statements/lines/7/unbind')
+    expect(toTheBalanceAt(7)).toBe('/api/statements/lines/7/to-the-balance')
+    expect(CONFIRM_RELIABLE).toBe('/api/statements/lines/confirm-reliable')
+  })
+
+  it('and a line credited to a balance is read', () => {
+    expect(linesIn([aLine({ state: 'credited', candidates: [], waitsBecause: null })])?.[0]?.state).toBe('credited')
   })
 })
 

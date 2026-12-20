@@ -522,7 +522,9 @@ function WaitingLine({
 
       <td className="statement__why">
         {recorded === null
-          ? t(WHY_IT_WAITS[one.waitsBecause] ?? 'review.statement.why.notBooked')
+          ? WHY_IT_WAITS[one.waitsBecause] === undefined
+            ? one.waitsBecause
+            : t(WHY_IT_WAITS[one.waitsBecause] ?? '')
           : t('review.statement.alreadyLine', { whose: whose(recorded), season: one.season })}
       </td>
 

@@ -2421,7 +2421,7 @@
     "paymentsOf": "Uplate ({count})",
     "unbind": "Odveži stavku",
     "unbound": "Stavka je odvezana i vraćena u ručnu proveru.",
-    "lineInWindow": "Stavka izvoda {dated}, uplatilac „{payer}”, {amount}",
+    "lineInWindow": "Stavka izvoda {dated}, uplatilac {payer}, {amount}",
     "buysSeason": "Potvrda kupuje sezonu {season}, sezonu u prodaji.",
     "creditTitle": "Ručna provera: {name}",
     "creditNow": "Sada: oslobođenje za {season}.",
@@ -2549,7 +2549,7 @@
     "raceTakesNothing": "Trka nema rezultata.",
     "raceTakesUnknown": "Broj rezultata koji odlaze sa trkom još nije poznat.",
     "resultWhose": "{who}, {race}, {figure}"
-    },
+  },
   "teamTable": {
     "title": "Timovi (novi ekran)",
     "navLabel": "Timovi (novi ekran)",

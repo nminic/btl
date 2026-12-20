@@ -2421,7 +2421,7 @@
     "paymentsOf": "Payments ({count})",
     "unbind": "Unbind the line",
     "unbound": "The line was unbound and returned to manual check.",
-    "lineInWindow": "Statement line {dated}, payer “{payer}”, {amount}",
+    "lineInWindow": "Statement line {dated}, payer {payer}, {amount}",
     "buysSeason": "The confirmation buys season {season}, the season on sale.",
     "creditTitle": "Manual check: {name}",
     "creditNow": "Now: exempt for {season}.",
@@ -2549,7 +2549,7 @@
     "raceTakesNothing": "The race has no results.",
     "raceTakesUnknown": "How many results go with the race is not known yet.",
     "resultWhose": "{who}, {race}, {figure}"
-    },
+  },
   "teamTable": {
     "title": "Teams (new screen)",
     "navLabel": "Teams (new screen)",
