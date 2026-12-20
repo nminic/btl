@@ -80,7 +80,7 @@ class EveryTextColumnIsClassifiedTest {
 
 		put(kinds, Kind.A_NAME, "account.first_name", "account.last_name", "balance_entry.recorded_by_name",
 				"bank_statement.loaded_by_name", "bank_statement_line.set_aside_by_name",
-				"bank_statement_line_unbound.unbound_by_name", "btl_event.city",
+				"bank_statement_line.credited_by_name", "bank_statement_line_unbound.unbound_by_name", "btl_event.city",
 				"btl_event.name", "competitor.city", "competitor.father_name", "competitor.first_name",
 				"competitor.last_name", "country.name", "event_comment.who", "league.name",
 				"membership.decided_by_name", "membership_change.decided_by_name", "parental_consent.guardian_name",
