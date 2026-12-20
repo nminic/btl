@@ -303,6 +303,14 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     calls: [{ shape: 'dataOr', call: 'dataOr(frozenRead, [])' }],
   },
   {
+    file: 'pages/admin/EventTable.tsx',
+    how: 'says',
+    why: 'The plan of 20.12.2026, „Stanja ekrana”: „Greška pri učitavanju: Rečenica šta nije uspelo i dugme „Ponovi”; pretraga, izbor i mesto u spisku ostaju”. The events and the races are waited for, and a failure of either says `eventTable.notRead` with `eventTable.again` in place of the table; a failure of the results, the comments or the members says `eventTable.partNotRead` with the same button over the table, which stays, and the count of a row says `eventTable.notCounted` and not nought. The empty list of members and the missing comments below are only what the row draws while that sentence stands, held by `pages/admin/eventTableScreen.test.tsx`.',
+    calls: [
+      { shape: 'dataOr', call: 'dataOr(runners, [])' },
+    ],
+  },
+  {
     file: 'pages/admin/useRosterCount.ts',
     how: 'boundary',
     why: 'MY REASONING, the shape `useQueueCounts.ts` has: a COUNT beside „Takmičari” in the strip and inside the header\'s total, not a list. A count that waited for the file would hold up the strip and the header; while the file is on its way or failed the count is nought and no number is drawn beside the item, and the screen itself says a failed read when it is opened (`Roster.tsx`, through `Resource`).',

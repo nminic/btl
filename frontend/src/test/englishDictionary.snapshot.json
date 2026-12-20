@@ -2380,12 +2380,14 @@
     "moderationTitle": "Profile moderation: {name}"
   },
   "eventTable": {
-    "title": "Events",
+    "title": "Events (new screen)",
     "navLabel": "Events (new screen)",
     "table": "Events (administration)",
     "notRead": "The events could not be loaded.",
     "again": "Try again",
     "loading": "Loading…",
+    "partNotRead": "Part of the data could not be loaded: the results, the comments or the list of members.",
+    "notCounted": "not loaded",
     "period": "Period",
     "past": "Past",
     "upcoming": "Upcoming",
@@ -2395,10 +2397,10 @@
     "newEvent": "New event",
     "nonePast": "There are no past events.",
     "noneUpcoming": "There are no upcoming events.",
-    "noHitPast": "Nothing in Past matches “{term}”.",
-    "noHitUpcoming": "Nothing in Upcoming matches “{term}”.",
-    "noHitPastYear": "Nothing in Past for {year} matches “{term}”.",
-    "noHitUpcomingYear": "Nothing in Upcoming for {year} matches “{term}”.",
+    "noHitPast": "Nothing in Past matches \"{term}\".",
+    "noHitUpcoming": "Nothing in Upcoming matches \"{term}\".",
+    "noHitPastYear": "Nothing in Past for {year} matches \"{term}\".",
+    "noHitUpcomingYear": "Nothing in Upcoming for {year} matches \"{term}\".",
     "hitsPast": "Past has {count}",
     "hitsUpcoming": "Upcoming has {count}",
     "hitsPastYear": "Past for {year} has {count}",
@@ -2423,10 +2425,12 @@
     "counting": "loading",
     "races": {
       "one": "{count} race",
+      "few": "{count} races",
       "other": "{count} races"
     },
     "results": {
       "one": "{count} result",
+      "few": "{count} results",
       "other": "{count} results"
     },
     "noComments": "no comments",
@@ -2471,6 +2475,7 @@
     "cannotBeUndone": "This cannot be undone.",
     "raceTakes": {
       "one": "{count} result goes with the race.",
+      "few": "{count} results go with the race.",
       "other": "{count} results go with the race."
     },
     "raceTakesNothing": "The race has no results.",

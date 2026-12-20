@@ -81,6 +81,9 @@ const SYMBOL_OF = new Map<string, { symbol: ActionSymbol; word: string }>([
      (pages/Leagues.tsx, owner 21.11.2026). */
   ['admin.change', { symbol: SYMBOL.pencil, word: 'Izmeni' }],
   ['admin.dropRace', { symbol: SYMBOL.cross, word: 'Izbaci' }],
+  /* „Nova trka” in the column Akcije of the screen „Događaji” (the plan of 20.12.2026: „⎘ Kopiraj događaj · ＋ Nova trka
+     · × Obriši događaj”), drawn by the screen's own `IconAction` and not by an `ActionButton`. */
+  ['eventTable.newRace', { symbol: SYMBOL.plus, word: 'Nova trka' }],
   /* Taking a member out of a team in the administration (PDL P13, 23.11.2026): the same word as taking a race out
      of a league just above, and so the same symbol. Derived from that row, not a new decision. */
   ['admin.teamMemberOut', { symbol: SYMBOL.cross, word: 'Izbaci' }],
@@ -204,6 +207,15 @@ const STAYS_A_WORD = new Map([
   /* THE ACTIONS OF THE SCREEN „TAKMIČARI” ARE WORDS IN A LINE OF THE TABLE AND NEVER SYMBOLS (owner, 19.12.2026, PDL
      „Ekran „Takmičari” u administraciji”: „Akcioni linkovi se nikad ne skraćuju trima tačkama; nazivi akcija su kratki na
      svim jezicima portala”, and the draft he approved draws every one of them as a word). Derived from that decision. */
+  /* THE SCREEN „DOGAĐAJI”, PHASE 1 (20.12.2026): the actions of a row of the table are symbols already (`IconAction`,
+     owner 20.12.2026: „Na računaru je akcija samo ikonica”); these are the words of the bar, of a window and of a line. */
+  ['eventTable.again', 'the button under a read that failed (the plan: „Rečenica šta nije uspelo i dugme „Ponovi””), as `data.retry`'],
+  ['eventTable.newEvent', 'the button at the end of the row of the search (owner, PDL P28a, 30.07.2026, „Dugme „Nov [entitet]” stoji na kraju reda u kom je pretraga”), as „Novi događaj” of the old screen'],
+  ['eventTable.addResult', 'a word in the column Rezultati of a race (the plan of 20.12.2026: „„+ Rezultat” stoji na svakom redu trke”)'],
+  ['eventTable.cancel', 'the button of the row that enters a result on a telephone (the plan: „„+ Rezultat” otvara unos sa … vidljivim „Sačuvaj” i „Odustani”, jer telefon nema Enter i Esc”)'],
+  ['eventTable.save', 'the same, „Sačuvaj”'],
+  ['eventTable.copy', 'a button of the window „Podaci događaja” (the plan: „Obriši događaj Kopiraj Odustani Sačuvaj”); in the column Akcije it is a symbol already'],
+  ['eventTable.deleteEvent', 'the red button of the window „Podaci događaja” (the plan, the same row); in the column Akcije it is a symbol already'],
   ['rosterScreen.allSeasons', 'a word in the second line of the column Članstvo (owner, 19.12.2026, „Sve sezone”)'],
   ['rosterScreen.approveBio', 'a word in the column Profil that opens the window of moderation (owner, 19.12.2026, „Odobri biografiju”)'],
   ['rosterScreen.approvePhoto', 'a word in the column Profil that opens the window of moderation (owner, 19.12.2026, „Odobri fotografiju”)'],

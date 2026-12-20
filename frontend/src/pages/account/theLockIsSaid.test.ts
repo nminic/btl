@@ -416,6 +416,16 @@ const OPENING: { file: string; how: How; why: string }[] = [
     why: 'MY REASONING, read off the code on 25.10.2026: every answer that is not done goes whole into `WhatTheServerSaid`. Of a sweep of several rows the first refusal is the one drawn, and on a locked site every row meets the same lock. No case puts the lock on this screen.',
   },
   {
+    file: 'pages/admin/EventTableEntry.tsx',
+    how: 'says',
+    why: 'MY REASONING, read off the code on 20.12.2026: the row that enters a result and the row that changes one keep every answer that is not done and draw it through `ServerSaid` under the row, which says the lock as it says any refusal. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
+  },
+  {
+    file: 'pages/admin/EventTableWindows.tsx',
+    how: 'says',
+    why: 'MY REASONING, read off the code on 20.12.2026: the three deletions keep every answer that is not done and draw it through `ServerSaid` in their window; the form of an event is the old screen\'s own (`AdminEvents`), which has its row.',
+  },
+  {
     file: 'pages/admin/Roster.tsx',
     how: 'says',
     why: 'MY REASONING, read off the code on 19.12.2026: the new invitation and the wish for Viber (`atOnce`) keep every answer that is not done and draw it through `ServerSaid` in the line of the screen; the work list and the actions that open a window are in `RosterWindows.tsx`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',

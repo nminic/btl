@@ -567,13 +567,17 @@ describe('deleting an event', () => {
 })
 
 
+/* THE CASES OF THE COPY AND OF THE CHANGE THAT WALK INTO THE OLD LIST are read as a moderator who has the events: since
+   20.12.2026 the superadmin is sent to the window „Podaci događaja” of the screen „Događaji” (the plan, „Faza 1”: „veze
+   iz kalendara otvaraju prozor”), which `pages/admin/eventTableScreen.test.tsx` holds, and the old screen, which stays,
+   is what every other reader who has the events is sent to. */
 describe('copying an event', () => {
   it('opens the copy on its own form, at the date', async () => {
     /* The date is the one thing that is certainly wrong on a copy, which is what
        makes this worth a button: next season's calendar is this season's with
        the dates moved. */
     const user = setupUser()
-    const { router } = await openEvent('superadmin')
+    const { router } = await openEvent('moderator', null, moderatorWith(['entity:events']))
 
     const name = must(screen.getByRole('heading', { level: 1 }).textContent, 'ime događaja')
 
@@ -662,7 +666,7 @@ describe('copying an event', () => {
        proof. */
     const user = setupUser()
 
-    await openEvent('superadmin')
+    await openEvent('moderator', null, moderatorWith(['entity:events']))
 
     const races = within(await screen.findByRole('table', { name: 'Trke' }))
       .getAllByRole('row')
@@ -832,7 +836,7 @@ describe('copying an event', () => {
        the file and not what this visit has added to it; that is older and wider
        than this button and is written down as its own job. */
     const user = setupUser()
-    await openEvent('superadmin')
+    await openEvent('moderator', null, moderatorWith(['entity:events']))
 
     const races = within(await screen.findByRole('table', { name: 'Trke' }))
       .getAllByRole('row')
@@ -885,7 +889,7 @@ describe('copying an event', () => {
        measured that both of these lines could be taken out and all 2139 tests would
        pass. */
     const user = setupUser()
-    await openEvent('superadmin', null, undefined, '/sr/kalendar/mrazijada-2020')
+    await openEvent('moderator', null, moderatorWith(['entity:events']), '/sr/kalendar/mrazijada-2020')
 
     await user.click(await screen.findByRole('button', { name: 'Kopiranje' }))
 
@@ -935,7 +939,7 @@ describe('copying an event', () => {
        „Maraton maratona 2015" has four races and not one of them is renamed, so
        renaming the copy must move all four. */
     const user = setupUser()
-    await openEvent('superadmin')
+    await openEvent('moderator', null, moderatorWith(['entity:events']))
 
     await user.click(await screen.findByRole('button', { name: 'Kopiranje' }))
 
@@ -1134,7 +1138,7 @@ describe('changing an event', () => {
       1,
     )
 
-    const { router } = renderAt(EVENT, 'superadmin', null, undefined, TODAY)
+    const { router } = renderAt(EVENT, 'moderator', null, moderatorWith(['entity:events']), TODAY)
 
     await user.click(await screen.findByRole('button', { name: 'Izmena' }))
 
@@ -1418,7 +1422,8 @@ describe('changing an event', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Change' }))
 
-    expect(router.state.location.pathname).toBe('/en/administracija/dogadjaji')
+    /* The superadmin's way: the window of the screen „Događaji” (the plan of 20.12.2026, „Faza 1”). */
+    expect(router.state.location.pathname).toBe('/en/administracija/dogadjaji-pregled')
     expect(router.state.location.search).toBe(`?izmena=${String(mine.id)}`)
   }, SEVERAL_SCREENS)
 

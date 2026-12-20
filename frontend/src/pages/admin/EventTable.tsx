@@ -153,14 +153,36 @@ export function EventTable() {
   /* Every result, scored and unscored, while both are here, and nothing until then: a count that is not known is not
      written as nought (the plan, „Rezultati događaja se učitavaju: … broj rezultata se ne izmišlja”). */
   const allResults = scored.status === 'ready' && unscored.status === 'ready' ? [...scored.data, ...unscored.data] : null
+  /* A READ BESIDE THE LIST THAT FAILED IS SAID, with the button that asks again (the plan, „Greška pri učitavanju:
+     Rečenica šta nije uspelo i dugme „Ponovi”; pretraga, izbor i mesto u spisku ostaju”): the results, without which
+     no count is known and no member is found; the comments; and the members, without whom a row names a number and
+     the box of a member offers nobody. The table stands, because the events and the races are here. */
+  const failedBeside = [scored, unscored, comments, runners].flatMap((read) => (read.status === 'error' ? [read] : []))
 
   return (
     <div className="member event-table">
       <h1 className="visually-hidden">{t('eventTable.title')}</h1>
+      {failedBeside.length > 0 && (
+        <p className="event-table__failed" role="alert">
+          {t('eventTable.partNotRead')}{' '}
+          <button
+            type="button"
+            className="button button--secondary"
+            onClick={() => {
+              for (const read of failedBeside) {
+                read.readAgain()
+              }
+            }}
+          >
+            {t('eventTable.again')}
+          </button>
+        </p>
+      )}
       <TheList
         events={eventsShown(events.data)}
         races={races.data}
         results={allResults}
+        resultsFailed={scored.status === 'error' || unscored.status === 'error'}
         comments={dataOr(comments, null)}
         runners={dataOr(runners, [])}
         today={today}
@@ -242,6 +264,7 @@ function TheList({
   events,
   races,
   results,
+  resultsFailed,
   comments,
   runners,
   today,
@@ -258,6 +281,7 @@ function TheList({
   events: BtlEvent[]
   races: Race[]
   results: Result[] | null
+  resultsFailed: boolean
   comments: EventComment[] | null
   runners: Runner[]
   today: string
@@ -363,7 +387,7 @@ function TheList({
           )}
         </p>
       ) : (
-        <div className="event-table__frame">
+        <div className="event-table__frame table-scroll">
           <table className="event-table__table" role="treegrid" aria-label={t('eventTable.table')}>
             <colgroup>
               <col className="event-table__col--date" />
@@ -390,6 +414,7 @@ function TheList({
                   event={event}
                   races={racesOf(races, event.id)}
                   results={results}
+                  counting={t(resultsFailed ? 'eventTable.notCounted' : 'eventTable.counting')}
                   comments={comments === null ? null : comments.filter((one) => one.eventId === event.id).length}
                   runners={runners}
                   unfoldedBySearch={found?.unfold.get(event.id) ?? null}
@@ -508,9 +533,13 @@ function resultShown(result: Result, race: Race, locale: string): string {
   return raceKind(race.kind) === 'time' ? formatDistance(result.distanceKm, locale, 3) : formatDuration(result.seconds)
 }
 
-/** Who a result is of, as the row names him: the name off the list of members, or the number where it is not there. */
+/**
+ * Who a result is of, as the row names him: the name the result itself carries (`Result.runner`), then the name off the
+ * list of members, and the number where neither is there; a run with no number is the portal's word for a member it
+ * cannot name (`event.someMember`), never the word `null`.
+ */
 function whoseName(result: Result, runners: readonly Runner[], t: (key: string) => string): string {
-  const runner = runners.find((one) => one.memberNumber === result.memberNumber)
+  const runner = result.runner ?? runners.find((one) => one.memberNumber === result.memberNumber)
 
   return runner === undefined ? (result.memberNumber ?? t('event.someMember')) : `${runner.firstName} ${runner.lastName}`
 }
@@ -520,6 +549,7 @@ function EventLines({
   event,
   races,
   results,
+  counting,
   comments,
   runners,
   unfoldedBySearch,
@@ -530,6 +560,8 @@ function EventLines({
   event: BtlEvent
   races: Race[]
   results: Result[] | null
+  /** What the column says while the results are not here: on their way, or failed. */
+  counting: string
   comments: number | null
   runners: Runner[]
   unfoldedBySearch: ReadonlySet<number> | null
@@ -559,7 +591,7 @@ function EventLines({
 
   const counts =
     resultCount === null
-      ? t('eventTable.counting')
+      ? counting
       : `${t('eventTable.races', { count: races.length })} · ${t('eventTable.results', { count: resultCount })}`
 
   return (
@@ -647,7 +679,7 @@ function EventLines({
                 </td>
                 <td className="event-table__results" data-head={t('eventTable.columns.results')}>
                   <span className="event-table__count">
-                    {ran === null ? t('eventTable.counting') : t('eventTable.results', { count: ran.length })}
+                    {ran === null ? counting : t('eventTable.results', { count: ran.length })}
                   </span>
                   <button
                     type="button"

@@ -11,6 +11,9 @@
   --event-table-result: 34px;
   --event-table-pad: 9px;
   --event-table-step: 22px;
+  --event-table-date: 96px;
+  /* The arrow that folds a row, and the room it takes before the name: a result stands where a race's name begins. */
+  --event-table-fold: 22px;
 }
 
 /* THE BAR OVER THE TABLE: the period, the year, the search and „Novi događaj” in one row of one height. */
@@ -110,6 +113,11 @@
 /* THE TABLE, as wide as its box and never wider: a datum is cut, an action never is. */
 .event-table__frame {
   container-type: inline-size;
+}
+
+/* Clipped and not scrolled, as the table of „Takmičari” (`TwoLines.css`): the table is never wider than its box, and a
+   box that scrolls would be the box a sticky head sticks to. */
+.event-table__frame.table-scroll {
   overflow-x: clip;
 }
 
@@ -123,7 +131,7 @@
 }
 
 .event-table__col--date {
-  inline-size: 96px;
+  inline-size: var(--event-table-date);
 }
 
 .event-table__col--name {
@@ -191,7 +199,7 @@
 }
 
 .event-table__row--result > .event-table__name {
-  padding-inline-start: calc(var(--event-table-pad) + 2 * var(--event-table-step) + 18px);
+  padding-inline-start: calc(var(--event-table-pad) + 2 * var(--event-table-step) + var(--event-table-fold));
 }
 
 .event-table__name,
@@ -219,7 +227,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: 18px;
+  inline-size: calc(var(--event-table-fold) - var(--space-4));
   block-size: 24px;
   padding: 0;
   margin-inline-end: var(--space-4);
@@ -258,7 +266,7 @@
 .event-table__who {
   display: inline-flex;
   align-items: center;
-  gap: 0.3em;
+  gap: var(--space-4);
   max-inline-size: 100%;
   overflow: hidden;
 }
@@ -350,7 +358,7 @@
 .event-table__row--entry > td.event-table__entry-cell {
   block-size: auto;
   padding-block: var(--space-6);
-  padding-inline-start: calc(var(--event-table-pad) + 96px + 2 * var(--event-table-step));
+  padding-inline-start: calc(var(--event-table-pad) + var(--event-table-date) + 2 * var(--event-table-step));
   white-space: normal;
   overflow: visible;
   background: var(--surface);

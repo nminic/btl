@@ -246,6 +246,11 @@ describe('a sentence with a value put into it', () => {
          vrednosti od {least} do {most}.": numbers written in figures after „od" and „do", with
          no separator for the thousands, so they have no case to be wrong in. */
       '? (EventRaces.tsx)',
+      /* The screen „Događaji” (phase 1, 20.12.2026): a search that found nothing, and where it would find something,
+         chosen by the period and by whether a year is chosen (`eventTable.noHit*`, `eventTable.hits*`). The values are
+         what was typed, in quotation marks, a year in figures after „za”, and a count in figures after „ima”, so none
+         has a case to be wrong in. */
+      '? (EventTable.tsx)',
       '? (FormRenderer.tsx)',
       /* The question before a cancellation on the member's row, chosen by the basis
          (`memberMembership.ts#askingToCancel`): „Storniraj uplatu / oslobođenje / aktivaciju iz
@@ -428,6 +433,35 @@ describe('a sentence with a value put into it', () => {
       'event.rating.stars',
       'event.writeTo',
       'event.written',
+      /* THE SCREEN „DOGAĐAJI” (phase 1, 20.12.2026). MY REASONING, every one: the values are the name of an event or of a
+         race, the name of a member, a figure of a result, a limit of a race and a count, each standing as the thing
+         named, after a colon or a comma or beside its own noun („događaj {name}”, „trku {name}”, „Trka {race}”), so a
+         proper name keeps its written form; a count is in figures before the noun whose form the dictionary chooses by
+         the count (`races`, `results`, `raceTakes`, `comments`). */
+      'eventTable.addResultTo',
+      'eventTable.comments',
+      'eventTable.copyNamed',
+      'eventTable.copyTitle',
+      'eventTable.dataOf',
+      'eventTable.dataOfRace',
+      'eventTable.dataTitle',
+      'eventTable.deleteEventNamed',
+      'eventTable.deleteRaceNamed',
+      'eventTable.deleteResultNamed',
+      'eventTable.editResult',
+      'eventTable.fold',
+      'eventTable.memberOf',
+      'eventTable.newRaceNamed',
+      'eventTable.raceGone',
+      'eventTable.raceTakes',
+      'eventTable.races',
+      'eventTable.resultChanged',
+      'eventTable.resultGone',
+      'eventTable.resultSaved',
+      'eventTable.resultWhose',
+      'eventTable.results',
+      'eventTable.timed',
+      'eventTable.unfold',
       'form.pasteCut',
       'form.suggested',
       'home.place',
