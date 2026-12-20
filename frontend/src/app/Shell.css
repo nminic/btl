@@ -267,6 +267,8 @@
    the button is the padding of the button and is left as it was: that is the measure the others are given
    (`geometry/dropdownArrow.geometry.ts`). */
 .lang__caret {
+  /* The room before the arrow is the room after it (owner, 20.12.2026: „koliko ima između strelice i desne linije, da ima i između strelice i zastavice”): the padding of the button is 4px wider than its gap. */
+  margin-inline-start: calc(var(--space-10) - var(--space-6));
   width: 0.75rem;
   height: 0.75rem;
   color: var(--text-muted);
@@ -899,8 +901,12 @@
    the drawn chevron are 2px apart, 4px at 200% text, measured; the boxes themselves never overlap, which
    `geometry/phoneHeader.geometry.ts` holds): without them the
    name of the league breaks onto two lines at 360px (`geometry/phoneHeader.geometry.ts`, measured 23.11.2026). */
+.shell__header--phone .lang__caret {
+  margin-inline-start: 0;
+}
+
 .shell__header--phone .lang__btn {
-  gap: 0;
+  gap: var(--space-6);
   padding: 0 var(--space-6);
 }
 
