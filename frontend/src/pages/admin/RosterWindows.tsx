@@ -342,7 +342,10 @@ export function RosterDeactivate({
       return t(`rosterScreen.reasonSays.${one}`)
     }
 
-    const undone = t(`rosterScreen.recordingErrorSays.${basis}`, { season })
+    const undone = t(
+      basis === 'payment' ? 'rosterScreen.recordingErrorSays.payment' : 'rosterScreen.recordingErrorSays.feeExempt',
+      { season },
+    )
 
     return split !== null && split.credit > 0
       ? `${undone} ${t('rosterScreen.creditTakenBack', { credit: `${money(split.credit, locale)} ${split.currency}` })}`
