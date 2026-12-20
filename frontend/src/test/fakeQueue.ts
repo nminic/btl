@@ -234,6 +234,8 @@ export function fakeQueue(
       crop: null,
       alsoInTheTeam: [],
       organizerMemberNumber: organizer.memberNumber,
+      leading: { memberNumber: organizer.memberNumber, ground: 'founder', nextMemberNumber: null, nextGround: null },
+      firstSeason: seasonOfFounding,
     }
 
     all.push(team)
@@ -252,7 +254,23 @@ export function fakeQueue(
       return answeredWith(404)
     }
 
-    Object.assign(team, sent, { slug: addressOf(sent.name) })
+    /* WHO LEADS IT AS THE SERVER WOULD SAY AFTER THIS, since 20.12.2026 (`TeamApi.whoAdministersItBut`): a member
+       chosen into the seat by hand leads, chosen, and the one who led before comes after him on his own ground; a
+       request that names nobody, or the one in the seat, leaves who leads as it was. */
+    const chosen = sent.organizerMemberNumber ?? ''
+    const before = team.leading ?? null
+    const moved = chosen !== '' && chosen !== team.organizerMemberNumber
+
+    Object.assign(team, sent, { slug: addressOf(sent.name) }, moved ? { organizerMemberNumber: chosen } : { organizerMemberNumber: team.organizerMemberNumber })
+
+    if (moved) {
+      team.leading = {
+        memberNumber: chosen,
+        ground: 'chosen',
+        nextMemberNumber: before === null || before.memberNumber === chosen ? null : before.memberNumber,
+        nextGround: before === null || before.memberNumber === chosen ? null : before.ground,
+      }
+    }
 
     return json({ id: team.id, slug: team.slug, name: team.name })
   }
@@ -600,6 +618,9 @@ type FileTeam = {
   crop: { x: number; y: number; size: number } | null
   alsoInTheTeam: unknown[]
   organizerMemberNumber: string | null
+  /** Who leads it and who would after him, and its first season: the administration's answer (`TeamApi.Leading`). */
+  leading?: { memberNumber: string; ground: string; nextMemberNumber: string | null; nextGround: string | null } | null
+  firstSeason?: number
 }
 
 /** `PUT` and `DELETE /api/teams/{id}`. */

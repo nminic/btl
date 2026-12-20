@@ -65,7 +65,9 @@ describe('who administers a team', () => {
     const leading = { memberNumber: '000002', ground: 'founder' as const, nextMemberNumber: '000001', nextGround: 'longest' as const }
 
     expect(teamAdminOf(team({ leading }), roster)).toBe('000002')
-    expect(teamAdminOf(team({ leading: null }), roster)).toBeNull()
+    expect(teamAdminOf(team({ leading: null }), [])).toBeNull()
+    /* And not once the roster this was handed has lost him: the server named him before the visit emptied it. */
+    expect(teamAdminOf(team({ leading }), [member('000001', 1, 2014)])).toBe('000001')
   })
 
   it('is the member who founded it, while they are still in it', () => {
