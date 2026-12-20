@@ -5,9 +5,10 @@ import { useI18n } from '../../i18n/useI18n'
  * „Sponzor dana", in the right column between the calendar and the calculator (PDL P24, variant A,
  * owner 18.11.2026).
  *
- * The logo centred at the top, 96px tall (64 until 20.12.2026, „poveca logo"), and the name centred under
- * it, both one link, and the description under them, aligned left, at three times the size it was (48px,
- * „reklamni tekst bude tri puta veci"), in a box as tall as the three of them need („Boks je visok koliko
+ * The logo centred at the top, 82px tall (64 until 20.12.2026; 85 percent of the 96 tried for a day, „Smanji
+ * ga na 85% trenutnog"), and the name centred under it, both one link, and the description under them,
+ * aligned left, in the size of the page (the owner tried it three times as large and took it back: „ostaje
+ * font kakav je bio, ali vise teksta"), in a box as tall as the three of them need („Boks je visok koliko
  * mu treba"; the calendar above it takes what is left of the column, `rowsThatFit.ts`): „Opis je poravnat levo, a logo i naziv su
  * centrirani." The domain is not written out anywhere („Domen sponzora se ne ispisuje"), and there
  * are no links at the foot of the box („Dve veze na dnu boksa se ne prave").

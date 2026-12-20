@@ -15,8 +15,9 @@ import type { Answers, At } from './support/harness.ts'
  *   every one of them stands inside its card;
  * - **the box of the day is as tall as it needs** and takes none of the column's room: the calendar is what
  *   the column leaves, and the two columns end on one line;
- * - **the text of the box is three times the text of the page**, in the width of the box, with none of it
- *   cut off or standing out sideways („reklamni tekst bude tri puta veci");
+ * - **the text of the box is the text of the page**, as long as two sentences (the owner tried it three times
+ *   as large and withdrew it: the box was 607px tall), in the width of the box, with none of it cut off or
+ *   standing out sideways;
  * - **a logo of the strip stands on the dark page itself**, in no frame and on no plate, and **the line under
  *   the logos is as far from them as the line over them**, whatever the height of the logo;
  * - **no sideways scroll**.
@@ -55,7 +56,8 @@ const sponsor = (id: number, name: string, logo: string) => ({
   name,
   url: `https://primer.test/${String(id)}`,
   logo,
-  description: 'Dresovi i trenerke po meri, od dizajna do sublimacione štampe, od 2003.',
+  description:
+    'Dresovi i trenerke po meri, od dizajna i kroja do sublimacione štampe, od 2003. Preko 150 dizajnera, krojača, šivača i štampara opremaju klubove i reprezentacije širom regiona.',
   language: 'sr',
 })
 
@@ -158,11 +160,11 @@ for (const at of WIDTHS) {
       expect(row.bottom, 'a race stands out of the bottom of its card').toBeLessThanOrEqual(seen.card.bottom + SAME)
     }
 
-    /* THE BOX: three times the text of the page, whole, in its own width. */
-    expect(seen.textSize).toBe(3)
+    /* THE BOX: the text of the page, whole, in its own width. */
+    expect(seen.textSize).toBe(1)
     expect(seen.textFits, 'the text of the box is wider than the box').toBe(true)
     expect(seen.textBox.right).toBeLessThanOrEqual(seen.theBox.right + SAME)
-    expect(seen.logo.height).toBe(96)
+    expect(seen.logo.height).toBe(82)
     /* AS TALL AS IT NEEDS: nothing stands under the text but the card's own padding and border, so the box has
        taken none of the room of the column. MUTATION: `.home__sponsor` back to `flex: 1 1 auto`. */
     expect(seen.theBox.bottom - seen.textBox.bottom, 'the box is taller than its own text, logo and name').toBeLessThanOrEqual(seen.underTheText + SAME)

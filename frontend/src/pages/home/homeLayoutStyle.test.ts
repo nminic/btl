@@ -104,11 +104,13 @@ function rule(selector: string): string {
 }
 
 describe('the box of the sponsor of the day and its strip, as the owner set them on 20.12.2026', () => {
-  /* „treba da se smanji visina, poveca logo, a da reklamni tekst bude tri puta veci": the logo was 64px and the
-     text the 16px of the page. MUTATION: 64px for 96px, 1rem for 3rem. */
-  it('draws the logo 96px tall, a half again as tall as the 64px it was, and the text three times 1rem', () => {
-    expect(rule('.sponsor-day__logo')).toContain('block-size: 96px;')
-    expect(rule('.sponsor-day__text')).toContain('font-size: 3rem;')
+  /* „NE BRE TAKO VECI, NEGO DUZI OBIM TEKSTA - ostaje font kakav je bio, ali vise teksta. A logo je sad
+     preveliki [...] Smanji ga na 85% trenutnog." (owner, 20.12.2026): the logo is 85 percent of the 96px it
+     was, 82px, and the text has no size of its own, so it is the 16px of the page. MUTATION: 64px or 96px for
+     82px, and any `font-size` (3rem was the first try) on the text. */
+  it('draws the logo 82px tall, and leaves the text the size of the page', () => {
+    expect(rule('.sponsor-day__logo')).toContain('block-size: 82px;')
+    expect(rule('.sponsor-day__text')).not.toMatch(/font-size/)
   })
 
   it('breaks a word that does not fit the box, and never cuts it off', () => {

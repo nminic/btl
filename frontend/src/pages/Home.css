@@ -1099,11 +1099,13 @@
 /* „Sponzor dana" (PDL P24, owner 18.11.2026): the logo at the top, centred, the name centred under it,
    both one link, and the description under them, aligned left (`home/Sponsor.tsx`).
 
-   **Changed 20.12.2026** (owner: „treba da se smanji visina, poveca logo, a da reklamni tekst bude tri puta
-   veci"): the box is as tall as the three of them need and no taller, the logo is 96px tall where it was 64
-   (one and a half times), and the text is three times the size it was, 48px where it was the 16px of the
-   page. The words of a text that large do not fit a column of 315px at their own length, so a word that
-   does not fit is broken and never cut off or pushed out sideways (WCAG 1.4.10). */
+   **Changed 20.12.2026** (owner: „treba da se smanji visina, poveca logo"; then, after the first look:
+   „NE BRE TAKO VECI, NEGO DUZI OBIM TEKSTA - ostaje font kakav je bio, ali vise teksta. A logo je sad
+   preveliki, nadji neku meru! Smanji ga na 85% trenutnog."): the box is as tall as the three of them need
+   and no taller, the logo is 82px tall (85 percent of the 96 it was for a day; 64 before), and the text is
+   the 16px of the page, as it was, with more words in it. The text three times the size (48px) was tried
+   and measured: the box came out 607px tall where it had been 424. A word that does not fit the column is
+   broken and never cut off or pushed out sideways (WCAG 1.4.10). */
 .sponsor-day__top {
   display: flex;
   align-items: center;
@@ -1123,7 +1125,7 @@
    rather than squeezed. */
 .sponsor-day__logo {
   display: block;
-  block-size: 96px;
+  block-size: 82px;
   inline-size: auto;
   max-inline-size: 100%;
   object-fit: contain;
@@ -1137,8 +1139,6 @@
 
 .sponsor-day__text {
   margin: 0;
-  font-size: 3rem;
-  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 

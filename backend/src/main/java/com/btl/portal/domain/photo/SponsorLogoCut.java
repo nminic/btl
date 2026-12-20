@@ -52,15 +52,15 @@ public final class SponsorLogoCut {
 	public enum Place {
 
 		/**
-		 * The box „Sponzor dana” ({@code .sponsor-day__logo}, {@code frontend/src/pages/Home.css}): the logo is 96
-		 * CSS pixels tall since 20.12.2026 (it was 64; owner: „poveca logo") and as wide as it comes, but never
+		 * The box „Sponzor dana” ({@code .sponsor-day__logo}, {@code frontend/src/pages/Home.css}): the logo is 82
+		 * CSS pixels tall since 20.12.2026 (it was 64, and 96 for a day; owner: „Smanji ga na 85% trenutnog") and as wide as it comes, but never
 		 * wider than the box. Measured in Chrome on 19.12.2026, the box's inner width is 279 at 360, 687 at 768
 		 * and 315 at 1280 (the right column, the same up to 2560), and at its widest 769, at 850, the last width
 		 * before the page takes two columns at 860 (a sweep from 320 to 2560 in steps of ten). So the logo is
-		 * drawn at most 769 by 96 CSS pixels, 1538 by 192 at a density of two; it is drawn wider than 192 only by
-		 * a logo more than eight times as wide as it is tall.
+		 * drawn at most 769 by 82 CSS pixels, 1538 by 164 at a density of two; it is drawn wider than 164 only by
+		 * a logo more than nine times as wide as it is tall.
 		 */
-		BOX("box", 1538, 192),
+		BOX("box", 1538, 164),
 
 		/**
 		 * A tile of the strip ({@code .sponsor-strip__tile}): 120 by 48 CSS pixels. Until 20.12.2026 it had a border
