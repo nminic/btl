@@ -1026,9 +1026,9 @@ class StatementApiTest {
 				lineId(taken, 5), 999999L))
 				.containsExactly("booked", "settled", "settled", "notReliable", "notReliable", "settled");
 
-		assertThat(db.sql("select competitor_id || '|' || season || '|' || reference || '|' || method || '|' || received"
-						+ " from payment order by competitor_id").query(String.class).list())
-				.containsExactly(prvi + "|2028|2028000061|ips|4200.00", treci + "|2028|2028000063|ips|4200.00");
+		assertThat(db.sql("select competitor_id || '|' || season || '|' || coalesce(reference, '-') || '|' || method"
+						+ " || '|' || received from payment order by competitor_id").query(String.class).list())
+				.containsExactly(prvi + "|2028|2028000061|ips|4200.00", treci + "|2028|-|ips|4200.00");
 		assertThat(db.sql("select count(*) from payment where competitor_id = ?").param(drugi)
 				.query(Long.class).single()).as("a reliable line the group did not name was booked").isZero();
 		assertThat(db.sql("select payment_id = (select id from payment where competitor_id = ?) from"

@@ -201,7 +201,8 @@ class BankStatementConstraintsTest extends DatabaseTest {
 				Violation.of("bank_statement_line_unbound_competitor_fk",
 						unbound(THE_LINE, "999999", "now()", "null", "'Blagajnik Probni'")),
 				Violation.of("bank_statement_line_unbound_by_fk",
-						unbound(THE_LINE, THE_MEMBER, "now()", "999999", "'Blagajnik Probni'")),
+						unbound("(select id from bank_statement_line where order_number = 'Z')", THE_MEMBER, "now()",
+								"999999", "'Blagajnik Probni'")),
 				Violation.of("bank_statement_line_unbound_pk",
 						unbound(THE_LINE, THE_MEMBER, "now()", "null", "'Blagajnik Drugi'")));
 	}
@@ -335,13 +336,13 @@ class BankStatementConstraintsTest extends DatabaseTest {
 	/** A cancelled payment leaves its line standing, and waiting again. */
 	@Test
 	void deletingThePaymentEmptiesTheLinesKeyAndKeepsTheLine() {
-		db.sql(line(THE_STATEMENT + ", 2, 'B', 'P', null, 38.00, null, '', null, 2028, " + A_PAYMENT + ", null"))
+		db.sql(line(THE_STATEMENT + ", 2, 'B', 'P', null, 38.00, null, '', null, 2028, " + A_PAYMENT))
 				.update();
 
 		db.sql("delete from payment").update();
 
-		assertThat(db.sql("select count(*) from bank_statement_line where payment_id is null")
-				.query(Long.class).single()).isEqualTo(2);
+		assertThat(db.sql("select count(*) from bank_statement_line where payment_id is null"
+						+ " and order_number in ('A', 'B')").query(Long.class).single()).isEqualTo(2);
 	}
 
 	/** The account that took a statement may go, and the name stays. */
