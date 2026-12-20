@@ -117,21 +117,33 @@ describe('the bubble that says how an action went', () => {
     expect(screen.getByText('Isto.')).toBeInTheDocument()
   })
 
-  it('does not count while the pointer is on it, and goes on with what was left when it leaves', () => {
+  it('does not stop counting for the pointer: it goes through the bubble and the four seconds run out under it (owner, 20.12.2026)', () => {
     render(<Harness first="Sačuvano." second="Odbijeno." />)
 
     press('Reci prvo')
     wait(3000)
     fireEvent.pointerEnter(screen.getByText('Sačuvano.'))
-    wait(60_000)
-    expect(screen.getByText('Sačuvano.')).toBeInTheDocument()
-
-    fireEvent.pointerLeave(screen.getByText('Sačuvano.'))
     wait(999)
     expect(screen.getByText('Sačuvano.')).toBeInTheDocument()
 
     wait(1)
     expect(screen.queryByText('Sačuvano.')).not.toBeInTheDocument()
+  })
+
+  it('goes on with what was left after the focus leaves', () => {
+    render(<Harness first={<a href="/negde">Pogledaj</a>} second="Odbijeno." />)
+
+    press('Reci prvo')
+    wait(3000)
+    const link = screen.getByRole('link', { name: 'Pogledaj' })
+    fireEvent.focusIn(link)
+    wait(60_000)
+    fireEvent.focusOut(link)
+    wait(999)
+    expect(screen.getByRole('link', { name: 'Pogledaj' })).toBeInTheDocument()
+
+    wait(1)
+    expect(screen.queryByRole('link', { name: 'Pogledaj' })).not.toBeInTheDocument()
   })
 
   it('does not count while the focus is on something in it', () => {
@@ -165,12 +177,20 @@ describe('the bubble that says how an action went', () => {
 describe('the stylesheet of the bubble', () => {
   const CSS = readFileSync(join(process.cwd(), 'src', 'components', 'Toast.css'), 'utf-8')
 
-  it('takes no room in the page: fixed, and with no pointer of its own while it is empty', () => {
+  it('takes no room in the page: fixed, and the pointer goes through it to the control under it', () => {
     const region = ruleFor(CSS, '.toast', 'Toast.css')
 
     expect(region.getPropertyValue('position')).toBe('fixed')
     expect(region.getPropertyValue('pointer-events')).toBe('none')
-    expect(ruleFor(CSS, '.toast__bubble', 'Toast.css').getPropertyValue('pointer-events')).toBe('auto')
+    /* The bubble gives itself no pointer back (it inherits none), and only a link in it does, so the way to a new tab can be pressed. */
+    expect(ruleFor(CSS, '.toast__bubble', 'Toast.css').getPropertyValue('pointer-events')).toBe('')
+    expect(ruleFor(CSS, '.toast__bubble a', 'Toast.css').getPropertyValue('pointer-events')).toBe('auto')
+  })
+
+  it('leaves room at the foot of the page, whether or not something is said', () => {
+    const room = ruleFor(CSS, 'body:has(.toast)', 'Toast.css').getPropertyValue('padding-block-end')
+
+    expect(room).toBe('calc(var(--space-48) * 2)')
   })
 
   it('is the whole width at the bottom on a telephone and a box in the corner from 35em', () => {

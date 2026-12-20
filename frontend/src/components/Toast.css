@@ -10,9 +10,18 @@
   inset-inline: var(--space-16);
   inset-block-end: var(--space-16);
   z-index: 70;
-  /* The element itself is an empty region most of the time and must not stand over anything: only the bubble
-     takes the pointer, so it can be held. */
+  /* THE POINTER GOES THROUGH (owner, 20.12.2026, „Klik prolazi kroz oblačić”): a click and the mouse reach the control
+     under the bubble, so nothing is covered for the mouse and the bubble cannot be held by it. */
   pointer-events: none;
+}
+
+/* ROOM AT THE FOOT OF THE PAGE, ALWAYS AND NOT ONLY WHILE SOMETHING IS SAID (owner, 20.12.2026: „na dnu strane stoji
+   prazan prostor visine oblačića, da poslednji red i podnožje mogu da se skroluju iznad njega”). Always, because room
+   that came and went with the message would change the height of the page under a reader who is scrolled to the
+   bottom, and the browser would move the page by it: the table would jump, which the owner ruled out on 19.12.2026.
+   It is on the body, below the footer, so the footer too can be scrolled above the bubble. */
+body:has(.toast) {
+  padding-block-end: calc(var(--space-48) * 2);
 }
 
 .toast__bubble {
@@ -23,9 +32,14 @@
   background: var(--surface);
   color: var(--text);
   box-shadow: 0 var(--space-4) var(--space-20) rgb(20 24 31 / 35%);
-  pointer-events: auto;
   overflow-wrap: anywhere;
   animation: toast-in 0.18s ease-out;
+}
+
+/* The one thing in the bubble a hand can still meet: the way to a new tab that a refusal may carry (`TheSiteIsLocked`,
+   `SignedOutWhileSaving`). It stays where a pointer can press it, and the keyboard reaches it either way. */
+.toast__bubble a {
+  pointer-events: auto;
 }
 
 @keyframes toast-in {

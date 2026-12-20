@@ -8,8 +8,10 @@ import './Toast.css'
  * The same bubble says a refusal of the server as well as a success.
  *
  * The status element is in the document the whole time, empty or not, because a live region that is created together
- * with its words is often not announced. It never takes the focus. The countdown stops while the pointer or the focus
- * is on the bubble and goes on with what was left, so somebody who reads slowly is not cut off (WCAG 2.2.1).
+ * with its words is often not announced. It never takes the focus. The countdown stops while the focus is on something
+ * in the bubble and goes on with what was left, so somebody who reads slowly is not cut off (WCAG 2.2.1). The pointer
+ * does not stop it, because the bubble does not take the pointer (owner, 20.12.2026, „Klik prolazi kroz oblačić”): a
+ * click and the mouse go through it to the control under it.
  * A new thing said replaces the old and starts the four seconds again.
  */
 export function Toast({ said }: { said: Said | null }) {
@@ -53,8 +55,6 @@ export function Toast({ said }: { said: Said | null }) {
         <div
           key={stamp}
           className="toast__bubble"
-          onPointerEnter={() => setHeld(true)}
-          onPointerLeave={() => setHeld(false)}
           onFocus={() => setHeld(true)}
           onBlur={() => setHeld(false)}
         >

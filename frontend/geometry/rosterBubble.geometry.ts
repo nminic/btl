@@ -12,6 +12,8 @@ import type { Answers, At } from './support/harness.ts'
  * 1. **The table is where it was**: the first row stands at the same height before the message and while it is shown.
  * 2. **The bubble is inside the screen** and the page does not scroll sideways, at 360, 768 and 1280.
  * 3. **It is in the lower corner on a computer and the whole width at the bottom on a telephone.**
+ * 4. **A click goes through it** to the control under it (owner, 20.12.2026, PDL anchor „Klik prolazi kroz oblačić”).
+ * 5. **The footer can be scrolled above it**, and the page does not move when the message comes and goes at the bottom.
  */
 
 const MOCK = fileURLToPath(new URL('../src/test/mock/', import.meta.url))
@@ -80,5 +82,73 @@ for (const { at, corner } of SCREENS) {
     } else {
       expect(box?.width ?? 0, 'the whole width less the gutter').toBeGreaterThan(view.width - 40)
     }
+  })
+}
+
+for (const { at } of SCREENS) {
+  test(`a click goes through the bubble, and the foot of the page can be scrolled above it, at ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, '/sr/administracija/takmicari', 'table.two-lines__table tbody tr', SAMPLE)
+
+    await page.getByRole('button', { name: /^Svi takmičari/ }).click()
+    await expect(page.getByRole('button', { name: /^Svi takmičari/ })).toHaveAttribute('aria-pressed', 'true')
+    await page.mouse.move(1, 1)
+    await page.getByRole('checkbox', { name: /^Viber,/ }).first().click()
+
+    const bubble = page.locator('.toast__bubble')
+
+    await expect(bubble).toBeVisible()
+
+    /* A control of the page is scrolled to the height of the bubble and pressed where the two overlap. The pointer must
+       reach the control, and never the bubble. */
+    const reached = await page.evaluate(() => {
+      const box = document.querySelector('.toast__bubble')?.getBoundingClientRect()
+
+      if (box === undefined) {
+        return { overlapped: 0, reached: 0 }
+      }
+
+      let overlapped = 0
+      let reachedIt = 0
+
+      for (const control of document.querySelectorAll<HTMLElement>('main button, main input, main a')) {
+        const now = control.getBoundingClientRect()
+        window.scrollTo(0, window.scrollY + now.top + now.height / 2 - (box.top + box.height / 2))
+        const rect = control.getBoundingClientRect()
+        const left = Math.max(rect.left, box.left)
+        const right = Math.min(rect.right, box.right)
+
+        if (right - left < 4 || rect.height < 4) {
+          continue
+        }
+
+        overlapped += 1
+
+        const hit = document.elementFromPoint((left + right) / 2, rect.top + rect.height / 2)
+
+        if (hit !== null && !hit.closest('.toast') && (hit === control || control.contains(hit) || hit.closest('label') === control.closest('label'))) {
+          reachedIt += 1
+        }
+      }
+
+      return { overlapped, reached: reachedIt }
+    })
+
+    expect(reached.overlapped, 'a control stood under the bubble, so the case measures something').toBeGreaterThan(0)
+    expect(reached.reached, 'every control under the bubble was reached by the pointer').toBe(reached.overlapped)
+
+    /* The foot of the page: scrolled to the end, the last link of the footer ends above the bubble. */
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    const room = await page.evaluate(() => ({
+      footer: Math.max(...[...document.querySelectorAll('footer a')].map((one) => one.getBoundingClientRect().bottom)),
+      bubble: document.querySelector('.toast__bubble')?.getBoundingClientRect().top ?? NaN,
+    }))
+
+    expect(room.footer, 'the footer ends above the bubble').toBeLessThanOrEqual(room.bubble)
+
+    /* The page does not move at the bottom when the message goes. */
+    const before = await page.evaluate(() => window.scrollY)
+
+    await expect(bubble).toBeHidden({ timeout: 6000 })
+    expect(await page.evaluate(() => window.scrollY), 'the page moved when the message went').toBe(before)
   })
 }
