@@ -72,12 +72,13 @@ class BankStatementConstraintsTest extends DatabaseTest {
 				+ name + ")";
 	}
 
-	/** A line credited to the line of a book named, with a payment and a setting aside or none (V127). */
-	private static String credited(String entry, String payment, String setAsideAt) {
+	/** A line credited to a balance with who and when given, beside a payment or a setting aside or neither (V127). */
+	private static String credited(String at, String by, String name, String payment, String setAsideAt) {
 		return "insert into bank_statement_line (statement_id, position, order_number, payer, amount, purpose,"
-				+ " season, payment_id, credited_entry_id, set_aside_at, set_aside_by_name) values (" + THE_STATEMENT
-				+ ", 6, 'F', 'P', 1.00, '', 2028, " + payment + ", " + entry + ", " + setAsideAt + ", "
-				+ (setAsideAt.equals("null") ? "null" : "'Blagajnik Probni'") + ")";
+				+ " season, payment_id, credited_at, credited_by, credited_by_name, set_aside_at, set_aside_by_name)"
+				+ " values (" + THE_STATEMENT + ", 6, 'F', 'P', 1.00, '', 2028, " + payment + ", " + at + ", " + by
+				+ ", " + name + ", " + setAsideAt + ", " + (setAsideAt.equals("null") ? "null" : "'Blagajnik Probni'")
+				+ ")";
 	}
 
 	/** A man the first line was unbound from (V127). */
@@ -90,7 +91,7 @@ class BankStatementConstraintsTest extends DatabaseTest {
 
 	private static final String THE_MEMBER = "(select id from competitor where member_number = '007000')";
 
-	private static final String THE_CREDIT = "(select id from balance_entry order by id limit 1)";
+
 
 	private static String lineWithId(String id, String values) {
 		return "insert into bank_statement_line (id, " + LINE_COLUMNS + ") values (" + id + ", " + values + ")";
@@ -176,14 +177,20 @@ class BankStatementConstraintsTest extends DatabaseTest {
 				Violation.of("bank_statement_line_set_aside_is_not_booked",
 						setAside(A_PAYMENT, "now()", THE_MODERATOR, "'Blagajnik Probni'")),
 
-				/* CREDITED (V127): to a line of the book that exists, never beside a payment or a setting aside, and
-				   one line of a statement to one line of the book. */
-				Violation.of("bank_statement_line_credited_entry_fk", credited("999999", "null", "null")),
+				/* CREDITED (V127): by an account that exists, with who and when together, with a name that says
+				   something, and never beside a payment or a setting aside. */
+				Violation.of("bank_statement_line_credited_by_fk",
+						credited("now()", "999999", "'Blagajnik Probni'", "null", "null")),
+				Violation.of("bank_statement_line_credited_says_who",
+						credited("now()", THE_MODERATOR, "null", "null", "null")),
+				Violation.of("bank_statement_line_credited_says_who",
+						credited("null", THE_MODERATOR, "'Blagajnik Probni'", "null", "null")),
+				Violation.of("bank_statement_line_credited_by_name_not_blank",
+						credited("now()", THE_MODERATOR, "'  '", "null", "null")),
 				Violation.of("bank_statement_line_credited_is_neither_booked_nor_set_aside",
-						credited(THE_CREDIT, A_PAYMENT, "null")),
+						credited("now()", THE_MODERATOR, "'Blagajnik Probni'", A_PAYMENT, "null")),
 				Violation.of("bank_statement_line_credited_is_neither_booked_nor_set_aside",
-						credited(THE_CREDIT, "null", "now()")),
-				Violation.of("bank_statement_line_one_line_a_credit", credited(THE_CREDIT, "null", "null")),
+						credited("now()", THE_MODERATOR, "'Blagajnik Probni'", "null", "now()")),
 
 				/* UNBOUND (V127): a line and a man that exist, once each, with who and when. */
 				Violation.notNull("bank_statement_line_unbound_line_id_not_null", "line_id",
@@ -227,13 +234,9 @@ class BankStatementConstraintsTest extends DatabaseTest {
 				+ " = '007000'), 2028, (select id from price_row order by id limit 1), 38.00, 'EUR', 3.00, 'paypal',"
 				+ " 'recorded', now(), 'Blagajnik Probni', 38.00)").update();
 
-		/* A CREDIT ONE LINE ALREADY NAMES, and the man the first line was unbound from (V127). */
-		long credit = db.sql("insert into balance_entry (competitor_id, amount, currency, reason, season, occurred_at,"
-						+ " recorded_by_name) values (" + THE_MEMBER + ", 10.00, 'EUR', 'overpayment', 2028, now(),"
-						+ " 'Blagajnik Probni') returning id").query(Long.class).single();
-		db.sql("insert into bank_statement_line (statement_id, position, order_number, payer, amount, purpose, season,"
-				+ " credited_entry_id) values (" + THE_STATEMENT + ", 9, 'Z', 'P', 10.00, '', 2028, " + credit + ")")
-				.update();
+		/* A SECOND LINE, and the man the first line was unbound from (V127). */
+		db.sql("insert into bank_statement_line (statement_id, position, order_number, payer, amount, purpose, season)"
+				+ " values (" + THE_STATEMENT + ", 9, 'Z', 'P', 10.00, '', 2028)").update();
 		db.sql(unbound(THE_LINE, THE_MEMBER, "now()", THE_MODERATOR, "'Blagajnik Probni'")).update();
 	}
 
@@ -279,11 +282,9 @@ class BankStatementConstraintsTest extends DatabaseTest {
 				/* Set aside as no membership fee, and by an account already gone. */
 				setAside("null", "now()", THE_MODERATOR, "'Blagajnik Probni'"),
 				setAside("null", "now()", "null", "'Blagajnik Probni'"),
-				/* Credited to a line of the book no other line names (V127). */
-				credited("(select id from balance_entry order by id limit 1)", "null", "null")
-						.replace("'F'", "'G'").replace(", 6, ", ", 7, ")
-						.replace("(select id from balance_entry order by id limit 1)", "(select id from balance_entry"
-								+ " where amount = 7.00)"),
+				/* Credited to a balance, and by an account already gone (V127). */
+				credited("now()", THE_MODERATOR, "'Blagajnik Probni'", "null", "null"),
+				credited("now()", "null", "'Blagajnik Probni'", "null", "null"),
 				/* The first line unbound from a second man, by an account already gone. */
 				unbound(THE_LINE, "(select id from competitor where member_number = '007001')", "now()", "null",
 						"'Blagajnik Probni'"),
@@ -294,16 +295,12 @@ class BankStatementConstraintsTest extends DatabaseTest {
 	@ParameterizedTest
 	@MethodSource("legitimateRows")
 	void aLegitimateRowIsAccepted(String insert) {
-		/* A SECOND MAN AND A SECOND CREDIT, which two of the rows above name and the setup does not hold. */
+		/* A SECOND MAN, whom one of the rows above names and the setup does not hold. */
 		db.sql("insert into competitor (member_number, first_name, last_name, gender, birth_date, place_id,"
 				+ " first_season, referral_code, bio, profile_hidden, birthday_shown, father_name, address, shirt_size,"
 				+ " health_statement_at) values ('007001', 'Drugi', 'Clan', 'M', date '1990-05-15', (select id from"
 				+ " place where rank = 1), 2027, '00112233445566e2', '', false, 'none', 'Otac', 'Ulica 1', 'M', now())")
 				.update();
-		db.sql("insert into balance_entry (competitor_id, amount, currency, reason, season, occurred_at,"
-				+ " recorded_by_name) values (" + THE_MEMBER + ", 7.00, 'EUR', 'overpayment', 2028, now(),"
-				+ " 'Blagajnik Probni')").update();
-
 		assertThat(db.sql(insert).update()).isOne();
 	}
 

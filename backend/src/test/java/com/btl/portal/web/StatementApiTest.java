@@ -1253,8 +1253,10 @@ class StatementApiTest {
 						+ " || '|' || statement_line_id || '|' || recorded_by_name from balance_entry")
 				.query(String.class).list())
 				.containsExactly(stevan + "|2400.00|RSD|overpayment|2028|" + line + "|Blagajnik Izvoda");
-		assertThat(db.sql("select credited_entry_id = (select id from balance_entry) from bank_statement_line"
-				+ " where id = ?").param(line).query(Boolean.class).single()).isTrue();
+		assertThat(db.sql("select credited_by_name || ' ' || (credited_at = ?) || ' ' || (credited_by = (select id from"
+						+ " account where email = ?)) from bank_statement_line where id = ?")
+				.params(Timestamp.from(NOW), MODERATOR, line).query(String.class).single())
+				.isEqualTo("Blagajnik Izvoda true true");
 		assertThat(db.sql("select basis from membership where competitor_id = ? and season = ?")
 				.params(stevan, SEASON).query(String.class).single()).isEqualTo("feeExempt");
 		assertThat(paymentCount()).isZero();

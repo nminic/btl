@@ -371,6 +371,7 @@
   ],
   "roster.json": [
     "competitors",
+    "competitors.aPaymentHoldsTheDeletion",
     "competitors.balance",
     "competitors.bio",
     "competitors.categories",
@@ -419,6 +420,7 @@
     "competitors.tasks.amount",
     "competitors.tasks.kind",
     "competitors.tasks.line",
+    "competitors.tasks.season",
     "competitors.tasks.since",
     "competitors.viber",
     "seasonOnSale"

@@ -31,9 +31,12 @@
  * ------------------------------
  * The owner, 20.12.2026: „Uplata od člana koji je za tu sezonu već oslobođen: „Potvrdi” predlaže da ceo iznos uđe
  * u njegov balans kao kredit, a oslobođenje ostaje.”, and of phase 3: „poništavanje takvog kredita je ručna
- * ispravka knjige”. Such a line names no payment; it names the line of his book it became, and that settles it
- * as a payment does. A line is booked, set aside or credited, never two of them. Every line that stands today
- * names no credit, so the two new checks meet only the empty column (`BankStatementCreditedCarriedOverTest`).
+ * ispravka knjige”. Such a line names no payment, and what settles it is when and by whom it was credited, the
+ * shape of „Nije članarina”; the man it went to is the line of his book that names this line (V126,
+ * `balance_entry.statement_line_id`), and not a key from the line to the book, which would make the two tables
+ * point at each other and leave no order to pour them in (`PouringFromQaTest`). A line is booked, set aside or
+ * credited, never two of them. Every line that stands today is credited to nobody, so the new checks meet only
+ * empty columns.
  */
 
 alter table bank_statement_line drop constraint bank_statement_line_booked_or_waiting;
@@ -42,21 +45,32 @@ alter table bank_statement_line drop constraint bank_statement_line_waits_for_a_
 
 alter table bank_statement_line drop column waits_because;
 
-alter table bank_statement_line add column credited_entry_id bigint;
+alter table bank_statement_line add column credited_at timestamptz;
+
+alter table bank_statement_line add column credited_by bigint;
+
+alter table bank_statement_line add column credited_by_name text collate sr_latn;
 
 alter table bank_statement_line
-    add constraint bank_statement_line_credited_entry_fk foreign key (credited_entry_id) references balance_entry (id);
+    add constraint bank_statement_line_credited_by_fk foreign key (credited_by) references account (id)
+        on delete set null;
+
+alter table bank_statement_line
+    add constraint bank_statement_line_credited_says_who check ((credited_at is null) = (credited_by_name is null));
+
+alter table bank_statement_line
+    add constraint bank_statement_line_credited_by_name_not_blank
+        check (credited_by_name is null or btrim(credited_by_name) <> '');
 
 alter table bank_statement_line
     add constraint bank_statement_line_credited_is_neither_booked_nor_set_aside
-        check (credited_entry_id is null or (payment_id is null and set_aside_at is null));
+        check (credited_at is null or (payment_id is null and set_aside_at is null));
 
-alter table bank_statement_line
-    add constraint bank_statement_line_one_line_a_credit unique (credited_entry_id);
+create index bank_statement_line_credited_by_idx on bank_statement_line (credited_by);
 
-comment on column bank_statement_line.credited_entry_id is
-    'The line of the book of balance this line became, when the man it paid for was exempt from the fee of the season '
-        'and the whole amount went onto his balance (owner, 20.12.2026). Empty for every other line.';
+comment on column bank_statement_line.credited_at is
+    'When the whole amount of this line went onto the balance of a man exempt from the fee of the season (owner, '
+        '20.12.2026); the line of his book that names this line says who and how much. Empty for every other line.';
 
 create table bank_statement_line_unbound (
     line_id         bigint      not null,

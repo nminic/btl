@@ -438,7 +438,9 @@ class KeysAndIndexesTest extends DatabaseTest {
 					"a payment is looked up by the bank's own order number, over every statement, so one"
 							+ " printed on two statements is one line"),
 			new Key("bank_statement_line_one_position_once", false,
-					"the place of a payment on its statement, as the bank printed it; read, never moved"));
+					"the place of a payment on its statement, as the bank printed it; read, never moved"),
+			new Key("bank_statement_line_unbound_pk", false,
+					"a line is unbound from one man once (V127), and „Odveži” asks the line and the man together"));
 
 	/** One index of the schema that no key owns, and what it is for. */
 	record Index(String name, String forWhat) {
@@ -671,7 +673,13 @@ class KeysAndIndexesTest extends DatabaseTest {
 					"the line a payment was booked from, and the other end of bank_statement_line_payment_fk,"
 							+ " which a cancelled payment empties"),
 			new Index("bank_statement_line_set_aside_by_idx",
-					"the other end of bank_statement_line_set_aside_by_fk, which a deleted account empties"));
+					"the other end of bank_statement_line_set_aside_by_fk, which a deleted account empties"),
+			new Index("bank_statement_line_credited_by_idx",
+					"the other end of bank_statement_line_credited_by_fk, which a deleted account empties"),
+			new Index("bank_statement_line_unbound_competitor_idx",
+					"the other end of bank_statement_line_unbound_competitor_fk, which a deleted man takes with him"),
+			new Index("bank_statement_line_unbound_by_idx",
+					"the other end of bank_statement_line_unbound_by_fk, which a deleted account empties"));
 
 	/**
 	 * Every primary key and unique key in the schema, with what the catalogue says

@@ -238,21 +238,20 @@ class BalanceBook {
 	 * line, whatever order the acts came in, and the caller answers that refusal ({@link PaymentApi}).
 	 *
 	 * @param statementLine the line the money came from, or null for a payment typed by hand
-	 * @return the key of the line of the book it wrote, which the line of a statement credited whole names (V127)
 	 */
-	long creditedAnOverpayment(long competitorId, int season, Balance.Money surplus, Long statementLine, Long account,
+	void creditedAnOverpayment(long competitorId, int season, Balance.Money surplus, Long statementLine, Long account,
 			String accountName) {
 
 		/* THE ONE RULE A SURPLUS CAN MEET TWICE is the line it names (`balance_entry_one_standing_surplus_a_line`, a
 		   trigger whose refusal is SQLSTATE 23505): a surplus names no member brought in, so
 		   `balance_entry_one_a_referral` is not its, and a key it cannot meet is no question to ask here. */
 		try {
-			return db.sql("insert into balance_entry (competitor_id, amount, currency, reason, season, statement_line_id,"
+			db.sql("insert into balance_entry (competitor_id, amount, currency, reason, season, statement_line_id,"
 							+ " occurred_at, recorded_by, recorded_by_name)"
-							+ " values (?, ?, ?, 'overpayment', ?, ?, ?, ?, ?) returning id")
+							+ " values (?, ?, ?, 'overpayment', ?, ?, ?, ?, ?)")
 					.params(competitorId, surplus.amount(), surplus.currency().name(), season, statementLine,
 							Timestamp.from(clock.instant()), account, accountName)
-					.query(Long.class).single();
+					.update();
 		}
 		catch (org.springframework.dao.DuplicateKeyException refused) {
 			throw new ALineGaveItsSurplus(refused);

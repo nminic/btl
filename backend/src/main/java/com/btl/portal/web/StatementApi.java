@@ -118,7 +118,7 @@ class StatementApi {
 	 * One home, read by every route that settles a line, {@link PaymentApi}'s included.
 	 */
 	static final String SETTLED_LINE =
-			"(payment_id is not null or set_aside_at is not null or credited_entry_id is not null)";
+			"(payment_id is not null or set_aside_at is not null or credited_at is not null)";
 
 	/** The only money the account the statement is of holds (PDL P8). */
 	private static final Currency DINARS = Currency.RSD;
@@ -453,7 +453,8 @@ class StatementApi {
 	 * who is billed in dinars, the money of the account (PDL P8).
 	 * <li><b>One surplus a line</b> (V126): the credit is a surplus of the line in the book, so a line that gave one
 	 * already is refused by the schema and answered here, taken back to the savepoint.
-	 * <li><b>The line names the line of the book it became</b> (V127), which settles it.
+	 * <li><b>The line says when and by whom it was credited</b> (V127), which settles it; the line of his book names
+	 * the line (V126), and that is whom it went to.
 	 * <li><b>No message to him</b>: none is approved for it, and a credit is no change of his membership (my
 	 * reasoning).
 	 * </ul>
@@ -505,11 +506,11 @@ class StatementApi {
 
 			db.sql("savepoint before_the_credit").update();
 
-			long entry;
+			String name = memberOfAccount.nameOf(asking.account());
 
 			try {
-				entry = book.creditedAnOverpayment(typed.competitorId(), season, new Balance.Money(amount, DINARS), id,
-						asking.account(), memberOfAccount.nameOf(asking.account()));
+				book.creditedAnOverpayment(typed.competitorId(), season, new Balance.Money(amount, DINARS), id,
+						asking.account(), name);
 			}
 			catch (BalanceBook.ALineGaveItsSurplus refused) {
 				db.sql("rollback to savepoint before_the_credit").update();
@@ -518,7 +519,8 @@ class StatementApi {
 			}
 
 			db.sql("release savepoint before_the_credit").update();
-			db.sql("update bank_statement_line set credited_entry_id = ? where id = ?").params(entry, id).update();
+			db.sql("update bank_statement_line set credited_at = ?, credited_by = ?, credited_by_name = ? where id = ?")
+					.params(Timestamp.from(clock.instant()), asking.account(), name, id).update();
 
 			return ResponseEntity.status(HttpStatus.CREATED)
 					.body(new Credited(id, typed.competitorId(), amount, DINARS.name()));
@@ -599,12 +601,15 @@ class StatementApi {
 	}
 
 	private static final String LINES = "select l.id, s.dated, s.number, l.position, l.payer, l.payer_account,"
-			+ " l.amount, l.payment_code, l.purpose, l.reference, l.season, coalesce(p.competitor_id, b.competitor_id),"
-			+ " l.set_aside_at is not null, l.payment_id is not null, l.credited_entry_id is not null"
+			+ " l.amount, l.payment_code, l.purpose, l.reference, l.season,"
+			/* WHOM IT WENT TO: the payment's man, or for a credited line the man of the surplus that names it (V126). */
+			+ " coalesce(p.competitor_id, case when l.credited_at is not null then (select b.competitor_id from"
+			+ " balance_entry b where b.statement_line_id = l.id and b.reason = 'overpayment' order by b.id desc"
+			+ " limit 1) end),"
+			+ " l.set_aside_at is not null, l.payment_id is not null, l.credited_at is not null"
 			+ " from bank_statement_line l"
 			+ " join bank_statement s on s.id = l.statement_id"
-			+ " left join payment p on p.id = l.payment_id"
-			+ " left join balance_entry b on b.id = l.credited_entry_id";
+			+ " left join payment p on p.id = l.payment_id";
 
 	private static Stored stored(java.sql.ResultSet row, int i) throws java.sql.SQLException {
 		/* ASKED OF THE COLUMN ITSELF, because `wasNull` answers about whichever column was read last. */
@@ -624,7 +629,7 @@ class StatementApi {
 
 	/** Every line that is neither booked, set aside nor credited, oldest statement first. */
 	private List<Stored> open() {
-		return db.sql(LINES + " where l.payment_id is null and l.set_aside_at is null and l.credited_entry_id is null"
+		return db.sql(LINES + " where l.payment_id is null and l.set_aside_at is null and l.credited_at is null"
 						+ " order by s.dated, s.number, l.position")
 				.query(StatementApi::stored).list();
 	}
