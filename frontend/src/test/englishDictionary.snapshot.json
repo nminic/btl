@@ -2335,7 +2335,6 @@
     },
     "reasonSays": {
       "paymentReversed": "the payment stays, marked reversed",
-      "recordingError": "the same as a reversal",
       "withdrawal": "the payment stays, no refund",
       "other": "an explanation is required"
     },
@@ -2343,6 +2342,11 @@
       "paymentReversed": "the balance comes back",
       "recordingError": "the balance comes back"
     },
+    "recordingErrorSays": {
+      "payment": "The payment and the membership for {season} are undone, as if they had never been.",
+      "feeExempt": "The membership for {season} is undone, as if it had never been."
+    },
+    "creditTakenBack": "The credit of {credit} is taken off the balance.",
     "creditStays": "The membership for {season} ends. Of the payment of {received}, only the membership fee of {asMembership} is reversed. The credit of {credit} stays on record. The current balance does not change.",
     "note": "Note (optional)",
     "explanation": "Explanation",

@@ -636,6 +636,7 @@ describe('a sentence with a value put into it', () => {
       'rosterScreen.activateTitle',
       /* AND THE STORNO OF A PAYMENT THAT CREDITED A SURPLUS (owner, 20.12.2026): the season and the three amounts. */
       'rosterScreen.creditStays <- money',
+      'rosterScreen.creditTakenBack <- money',
       /* AND OF PHASE 2: the season of a deactivation, the days, amounts and names of the history of a season, the
          note a moderator wrote, and the payment a reactivation stands on. The reason, the basis and the name are
          words of the portal or a name, never a number, so no case is asked of them. */
@@ -649,6 +650,9 @@ describe('a sentence with a value put into it', () => {
       'rosterScreen.membershipOf',
       'rosterScreen.moderationTitle',
       'rosterScreen.reactivateSays <- formatNumericDate, money',
+      /* „Greška u evidenciji” says the season it undoes (owner, 20.12.2026). */
+      'rosterScreen.recordingErrorSays.feeExempt',
+      'rosterScreen.recordingErrorSays.payment',
       'rosterScreen.referrals',
       'rosterScreen.seasonsTitle',
       'rosterScreen.unconfirmedFor',

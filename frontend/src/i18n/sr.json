@@ -2335,7 +2335,6 @@
     },
     "reasonSays": {
       "paymentReversed": "uplata ostaje, označena stornirana",
-      "recordingError": "isto kao storno",
       "withdrawal": "uplata ostaje, bez povraćaja",
       "other": "obavezno obrazloženje"
     },
@@ -2343,6 +2342,11 @@
       "paymentReversed": "balans se vraća",
       "recordingError": "balans se vraća"
     },
+    "recordingErrorSays": {
+      "payment": "Uplata i članstvo za {season}. se poništavaju, kao da ih nije bilo.",
+      "feeExempt": "Članstvo za {season}. se poništava, kao da ga nije bilo."
+    },
+    "creditTakenBack": "Kredit od {credit} se skida sa balansa.",
     "creditStays": "Članstvo za {season}. se gasi. Od uplate od {received} stornira se samo članarina od {asMembership}. Kredit od {credit} ostaje evidentiran. Trenutni balans se ne menja.",
     "note": "Napomena (po želji)",
     "explanation": "Obrazloženje",

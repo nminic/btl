@@ -323,9 +323,31 @@ export function RosterDeactivate({
   }, [basis, memberNumber, season])
 
   /* „STORNO PLAĆENE ČLANARINE STORNIRA SAMO IZNOS KNJIŽEN KAO ČLANARINA; VIŠAK KNJIŽEN U BALANS OSTAJE” (owner,
-     20.12.2026), said with both amounts once „Stornirana uplata” is chosen and the payment credited a surplus. Only
-     for that reason: „Greška u evidenciji” still takes the surplus back, so the sentence would be false beside it. */
-  const theCreditStays = reason === 'paymentReversed' && split !== null && split.credit > 0 ? split : null
+     20.12.2026), said with both amounts once „Stornirana uplata” is chosen and the payment credited a surplus, and
+     once „Drugi razlog” undoes the payment: „„Drugi razlog” uz „Da, poništava se”: višak ostaje, kao kod „Stornirane
+     uplate”” (owner, the same day). Not beside „Greška u evidenciji”, which takes the surplus back. */
+  const leavesTheCredit = reason === 'paymentReversed' || (asking && undoes === true)
+  const theCreditStays = leavesTheCredit && split !== null && split.credit > 0 ? split : null
+
+  /* WHAT EACH REASON DOES, beside it. „Greška u evidenciji” says what it does with the real amounts and not „isto kao
+     storno”: „Uplata i članstvo za 2027. se poništavaju, kao da ih nije bilo. Kredit od 1.200 RSD se skida sa
+     balansa.” (owner, 20.12.2026), „rečenica o kreditu samo kad ga ima”. An exemption has no payment to undo, so it
+     is said of the membership alone. */
+  const says = (one: DeactivationReason): string => {
+    if (basis === 'balance') {
+      return t(`rosterScreen.reasonSaysBalance.${one}`)
+    }
+
+    if (one !== 'recordingError') {
+      return t(`rosterScreen.reasonSays.${one}`)
+    }
+
+    const undone = t(`rosterScreen.recordingErrorSays.${basis}`, { season })
+
+    return split !== null && split.credit > 0
+      ? `${undone} ${t('rosterScreen.creditTakenBack', { credit: `${money(split.credit, locale)} ${split.currency}` })}`
+      : undone
+  }
 
   return (
     <Prompt
@@ -380,7 +402,7 @@ export function RosterDeactivate({
             />
             <span>{t(`rosterScreen.reason.${one}`)}</span>
             <span className="roster__reason-says">
-              {t(basis === 'balance' ? `rosterScreen.reasonSaysBalance.${one}` : `rosterScreen.reasonSays.${one}`)}
+              {says(one)}
             </span>
           </label>
         ))}
