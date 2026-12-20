@@ -1599,6 +1599,23 @@ class MemberMembershipApiTest {
 		assertThat(body(answer).path("currency").asString()).isEqualTo("EUR");
 	}
 
+	/**
+	 * A payment that came short of what was expected, the rest knowingly accepted: nothing went onto the balance, so
+	 * the credit is nought and not the shortfall with its sign turned, and all that arrived was the membership.
+	 */
+	@Test
+	void aPaymentThatCameShortHasNoCredit() throws Exception {
+		HeldOn.season(db, member, 2028, "payment");
+		db.sql("update payment set received = 25.00 where competitor_id = ? and season = 2028").param(member).update();
+
+		MockHttpServletResponse answer = paymentOf("000005", "2028", OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).isEqualTo(200);
+		assertThat(body(answer).path("received").decimalValue()).isEqualByComparingTo("25.00");
+		assertThat(body(answer).path("asMembership").decimalValue()).isEqualByComparingTo("25.00");
+		assertThat(body(answer).path("credit").decimalValue()).isEqualByComparingTo("0.00");
+	}
+
 	/** A season on an exemption, and a season he does not hold, stand on no payment, and say so. */
 	@ParameterizedTest
 	@CsvSource({"2027, feeExempt", "2029, -"})
