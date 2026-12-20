@@ -31,7 +31,6 @@ import { THE_DATA } from '../profile/whoReadsTheData'
 import { WHEN_CORRECTING_A_MEMBER } from '../profile/memberData'
 import { addressIn, invitationOnTheRow, WHEN_SENDING_AN_INVITATION } from './memberInvitation'
 import { actsOn, basisWordOf } from './memberMembership'
-import { QUEUE } from './queues'
 import { useMay } from './rights'
 import {
   addressWithChoice,
@@ -117,7 +116,7 @@ function numbered(row: RosterRow): (RosterRow & { memberNumber: string }) | null
  * what they open (`RosterApi`), so the screen is already right for a moderator on the day it opens to one.
  */
 export function Roster() {
-  const { locale, t } = useI18n()
+  const { t } = useI18n()
   const may = useMay()
   const today = useToday()
   const [revision, setRevision] = useState(0)
@@ -221,7 +220,7 @@ export function Roster() {
     })
   }
 
-  function theWindow(roster: { seasonOnSale: number }): ReactNode {
+  function theWindow(roster: { seasonOnSale: number; competitors: RosterRow[] }): ReactNode {
     if (opened === null) {
       return null
     }
