@@ -410,24 +410,19 @@ class StatementApi {
 
 		category.tellHimIfItMoved(before);
 
-		/* A REFUSAL IS NO PAYMENT AT ALL, and the line waits with its reason. */
-		if (!answer.getStatusCode().is2xxSuccessful()) {
+		/* ONLY A NEW PAYMENT IS THIS LINE'S. The harmless repeat (200) is a payment that already stood,
+		   booked by somebody else's hand, and a refusal is no payment at all. */
+		if (answer.getStatusCode() != HttpStatus.CREATED) {
 			waits(line, WhyALineWaits.NOT_BOOKED);
 
 			return false;
 		}
 
-		/* AND THE PAYMENT IS THE LINE'S, THE NEW ONE AND THE ONE THAT ALREADY STOOD: „Potvrda stavke izvoda koja
-		   nađe već upisanu uplatu veže stavku za tu uplatu” (owner, 20.12.2026), which changes the rule „samo nova
-		   uplata ide na stavku”. A payment that stood and carries a line of its own leaves this one waiting, as
-		   before (`ALineFindsItsPayment`). Only a new payment is counted as booked by this statement. */
 		long payment = ((PaymentApi.Confirmed) Objects.requireNonNull(answer.getBody())).paymentId();
 
-		if (!ALineFindsItsPayment.bound(db, line, payment)) {
-			waits(line, WhyALineWaits.NOT_BOOKED);
-		}
+		db.sql("update bank_statement_line set payment_id = ? where id = ?").params(payment, line).update();
 
-		return answer.getStatusCode() == HttpStatus.CREATED;
+		return true;
 	}
 
 	/** What the label „Očekivan iznos" says this member sends for this season, in dinars. */
