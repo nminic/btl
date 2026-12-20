@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import { test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
+import { THE_DAY_THE_SUITE_IS_READ_AS } from '../src/test/theDay.ts'
 
 /**
  * THE FRONT PAGE WITH A SPONSOR (owner, 20.12.2026, PDL „Izgled sponzora"), MEASURED IN CHROME AT 360, 768,
@@ -15,6 +16,9 @@ import type { Answers, At } from './support/harness.ts'
  *   every one of them stands inside its card;
  * - **the box of the day is as tall as it needs** and takes none of the column's room: the calendar is what
  *   the column leaves, and the two columns end on one line;
+ * - **the box stands 8px lower than the cards of the page** („Smanji još boks za 5 px", owner, 20.12.2026): 6px
+ *   between its title, its logo and its text, and with that the calendar of the day the suite is read as has
+ *   room for a **seventh race** at 1280 and 1366 (4.8px short before);
  * - **the logo alone is the link** (owner, 20.12.2026: „Kako bi bilo da se izbaci linkovan naziv, nego da samo
  *   logo bude link?"): the link is as tall as the logo and no taller, the name is written nowhere in the box,
  *   and a keyboard that reaches the link draws a ring round it;
@@ -149,6 +153,7 @@ for (const at of WIDTHS) {
         underTheText: Number.parseFloat(getComputedStyle(one('.sponsor-day') ?? text).paddingBottom) + Number.parseFloat(getComputedStyle(one('.sponsor-day') ?? text).borderBottomWidth),
         logo: box(one('.sponsor-day__logo')),
         link: box(one('.sponsor-day__link')),
+        gap: Number.parseFloat(getComputedStyle(one('.sponsor-day') ?? text).rowGap),
         nameWritten: one('.sponsor-day__name') !== null,
         tileBorder: getComputedStyle(tile).borderTopWidth,
         tileBackground: getComputedStyle(tile).backgroundColor,
@@ -159,6 +164,16 @@ for (const at of WIDTHS) {
     })
 
     expect(probe.sideways, 'the page scrolls sideways').toBe(0)
+
+    /* CLOSER TOGETHER: 6px between title, logo and text, where a card keeps 10. MUTATION: the old gap
+       (`var(--space-10)`), which also leaves the calendar 4.8px short of its seventh race below. */
+    expect(seen.gap, 'the box keeps the gap of the other cards').toBe(6)
+
+    /* THE SEVENTH RACE, on the day whose left column is the taller one (the other day's right column sets the
+       height of the page, and no box can make room there). */
+    if (at.width >= 1280 && theDay === THE_DAY_THE_SUITE_IS_READ_AS) {
+      expect(seen.rows.length, 'the calendar has no room for a seventh race').toBeGreaterThanOrEqual(7)
+    }
 
     /* THE LOGO ALONE IS THE LINK. MUTATIONS: the name back under the logo (the link grows by a line and the name
        is there); the logo drawn outside the link (no box to measure at all). */
