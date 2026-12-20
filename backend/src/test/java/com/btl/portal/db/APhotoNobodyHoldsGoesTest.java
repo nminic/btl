@@ -60,7 +60,8 @@ class APhotoNobodyHoldsGoesTest extends DatabaseTest {
 
 	/**
 	 * The columns that may point at a photo, the table each lives in and its trigger: four since V54, the
-	 * fifth, a league's mark, since V108, and the sixth, a sponsor's logo, since V111.
+	 * fifth, a league's mark, since V108, the sixth, a sponsor's logo, since V111, and the seventh, a cut of that
+	 * logo for one place of the front page, since V123.
 	 */
 	private enum Holder {
 
@@ -69,7 +70,8 @@ class APhotoNobodyHoldsGoesTest extends DatabaseTest {
 		TEAM("team", "logo_id", "team_leaves_a_photo_nobody_holds"),
 		TEAM_PROPOSAL("team_proposal", "logo_id", "team_proposal_leaves_a_photo_nobody_holds"),
 		LEAGUE("league", "logo_id", "league_leaves_a_photo_nobody_holds"),
-		SPONSOR("sponsor", "logo_id", "sponsor_leaves_a_photo_nobody_holds");
+		SPONSOR("sponsor", "logo_id", "sponsor_leaves_a_photo_nobody_holds"),
+		SPONSOR_LOGO_CUT("sponsor_logo_cut", "photo_id", "sponsor_logo_cut_leaves_a_photo_nobody_holds");
 
 		private final String table;
 
@@ -230,7 +232,9 @@ class APhotoNobodyHoldsGoesTest extends DatabaseTest {
 				/* AND THE SIXTH SINCE V111, a sponsor's logo, between a league's mark and the queue, so that it is once
 				   the column that keeps the photo and once the one that lets go. */
 				Arguments.of(Holder.LEAGUE, Holder.SPONSOR),
-				Arguments.of(Holder.SPONSOR, Holder.VERIFICATION));
+				/* AND THE SEVENTH SINCE V123, a cut of a sponsor's logo, between the logo and the queue. */
+				Arguments.of(Holder.SPONSOR, Holder.SPONSOR_LOGO_CUT),
+				Arguments.of(Holder.SPONSOR_LOGO_CUT, Holder.VERIFICATION));
 	}
 
 	/**
@@ -303,6 +307,34 @@ class APhotoNobodyHoldsGoesTest extends DatabaseTest {
 		assertThat(List.of(theRowStands(mark), theRowStands(proposed)))
 				.as("mark of the team and mark of the proposal to change it")
 				.containsExactly(false, false);
+	}
+
+	/**
+	 * DELETING A SPONSOR TAKES ITS LOGO AND BOTH CUTS OF IT (V123).
+	 *
+	 * <p>{@code sponsor_logo_cut_sponsor_fk} cascades, and the cascaded delete fires the cut's own trigger, so the
+	 * pictures of the cuts go as the logo does by the sponsor's. A cut of ANOTHER sponsor stays, so „they went" is
+	 * not „every cut went".
+	 */
+	@Test
+	void deletingASponsorTakesItsLogoAndBothCutsOfIt() {
+		long logo = aPhoto();
+		long box = aPhoto();
+		long strip = aPhoto();
+		long anotherOnesCut = aPhoto();
+		long sponsor = aSponsor(logo);
+
+		cutOf(sponsor, "box", box);
+		cutOf(sponsor, "strip", strip);
+		holding(Holder.SPONSOR_LOGO_CUT, anotherOnesCut);
+
+		db.sql("delete from sponsor where id = ?").param(sponsor).update();
+		TheEndOfTheTransaction.broughtForward(db);
+
+		assertThat(List.of(theRowStands(logo), theRowStands(box), theRowStands(strip)))
+				.as("logo of the deleted sponsor and its cut for the box and for the strip")
+				.containsExactly(false, false, false);
+		assertThat(theRowStands(anotherOnesCut)).as("the cut of another sponsor went with it").isTrue();
 	}
 
 	// ------------------------------------------------------------------ the end of the transaction
@@ -575,7 +607,15 @@ class APhotoNobodyHoldsGoesTest extends DatabaseTest {
 			case TEAM_PROPOSAL -> holdingFor(aMember(null), holder, photo);
 			case LEAGUE -> aLeague(photo);
 			case SPONSOR -> aSponsor(photo);
+			case SPONSOR_LOGO_CUT -> cutOf(aSponsor(null), "box", photo);
 		};
+	}
+
+	/** A cut of this sponsor's logo for one place, holding this photo or none (V123). */
+	private long cutOf(long sponsor, String place, Long photo) {
+		return db.sql("insert into sponsor_logo_cut (sponsor_id, place, photo_id) values (?, ?, " + literal(photo)
+						+ ") returning id")
+				.params(sponsor, place).query(Long.class).single();
 	}
 
 	/** A queue row or a proposal that is about this member, holding this photo or none. */

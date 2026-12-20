@@ -428,6 +428,7 @@
     "strip"
   ],
   "sponsors/all.json": [
+    "boxLogo",
     "descriptionEn",
     "descriptionSr",
     "id",
@@ -437,6 +438,7 @@
     "main",
     "name",
     "position",
+    "stripLogo",
     "url"
   ],
   "teams.json": [

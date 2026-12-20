@@ -761,6 +761,10 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				/* V111. A sponsor's logo empties when its picture goes, as a league's mark does (`league_logo_fk`): a
 				   sponsor with no logo is a row the administration still has, and the front page leaves it out. */
 				"sponsor.sponsor_logo_fk set null",
+				/* V123. A cut of a sponsor's logo goes with its sponsor, and empties when its picture goes, as the logo
+				   does: a place with no cut of its own draws the original. */
+				"sponsor_logo_cut.sponsor_logo_cut_photo_fk set null",
+				"sponsor_logo_cut.sponsor_logo_cut_sponsor_fk cascade",
 				/* V24. Both CASCADE: nothing writes to this table yet (no page uses `includes`
 				   today), and a page that takes another in, or is taken in, is not a person -
 				   deleting either side of the relation is the administrator deleting a page,

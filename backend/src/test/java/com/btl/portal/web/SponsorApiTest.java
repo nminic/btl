@@ -58,6 +58,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * and the day the case reads is not the day the rows were written, because nothing about writing them is a
  * day at all;</li>
  * <li>THE LANGUAGE: one sponsor with an English description and one without.</li>
+ * <li>THE PLACE A LOGO IS CUT FOR (V123): a sponsor with both cuts, one with a cut for the box only and one with
+ * none, so the box answering the strip's cut, the strip answering the box's, or either answering the original
+ * where a cut stands are each a different answer.</li>
  * </ul>
  */
 @SpringBootTest
@@ -149,6 +152,24 @@ class SponsorApiTest {
 				.query(Long.class).single();
 	}
 
+	/** A cut of this sponsor's logo for one place, a photo row of its own; its digest. */
+	private String cut(long sponsor, String place) {
+		String digest = String.format("%064x", 0x5c0000 + ++issued);
+		long photo = db.sql("insert into photo (media_type, byte_size, digest, crop_x, crop_y, crop_diameter)"
+						+ " values ('image/png', 512, ?, 0.5, 0.5, 1) returning id")
+				.param(digest).query(Long.class).single();
+
+		db.sql("insert into sponsor_logo_cut (sponsor_id, place, photo_id) values (?, ?, ?)")
+				.params(sponsor, place, photo).update();
+
+		return digest;
+	}
+
+	private String originalOf(long sponsor) {
+		return db.sql("select p.digest from sponsor s join photo p on p.id = s.logo_id where s.id = ?").param(sponsor)
+				.query(String.class).single();
+	}
+
 	private MockHttpServletResponse asked(String query) throws Exception {
 		return http.perform(get("/api/sponsors" + query)).andReturn().getResponse();
 	}
@@ -163,6 +184,49 @@ class SponsorApiTest {
 
 	private static List<String> namesIn(JsonNode list) {
 		return StreamSupport.stream(list.spliterator(), false).map(one -> one.path("name").asString()).toList();
+	}
+
+	// THE CUT FOR EACH PLACE ---------------------------------------------------------------------------
+
+	@Test
+	void theBoxDrawsTheCutForTheBoxAndTheStripTheCutForTheStripAndTheOriginalWhereThereIsNone() throws Exception {
+		long both = sponsor("Obe", 0, false, true, true, null, true);
+		long boxOnly = sponsor("Boks", 1, false, false, true, null, true);
+		long none = sponsor("Nijedan", 2, false, false, true, null, true);
+		String bothBox = cut(both, "box");
+		String bothStrip = cut(both, "strip");
+		String boxOnlysBox = cut(boxOnly, "box");
+
+		JsonNode answer = read("");
+
+		assertThat(answer.path("ofTheDay").path("name").asString()).isEqualTo("Obe");
+		assertThat(answer.path("ofTheDay").path("logo").asString()).isEqualTo("/api/photos/" + bothBox);
+		assertThat(StreamSupport.stream(answer.get("strip").spliterator(), false)
+				.map(one -> one.path("name").asString() + " " + one.path("logo").asString()).toList())
+				.containsExactly("Obe /api/photos/" + bothStrip, "Boks /api/photos/" + originalOf(boxOnly),
+						"Nijedan /api/photos/" + originalOf(none));
+
+		/* And the box of a sponsor whose only cut is for the box, then of one with none. */
+		db.sql("update sponsor set in_rotation = (id = ?)").param(boxOnly).update();
+
+		assertThat(read("").path("ofTheDay").path("logo").asString()).isEqualTo("/api/photos/" + boxOnlysBox);
+
+		db.sql("update sponsor set in_rotation = (id = ?)").param(none).update();
+
+		assertThat(read("").path("ofTheDay").path("logo").asString()).isEqualTo("/api/photos/" + originalOf(none));
+	}
+
+	@Test
+	void aCutWhosePictureIsGoneIsAPlaceWithNoCutOfItsOwn() throws Exception {
+		long sponsor = sponsor("Bezseka", 0, false, true, true, null, true);
+
+		db.sql("insert into sponsor_logo_cut (sponsor_id, place, photo_id) values (?, 'box', null), (?, 'strip', null)")
+				.params(sponsor, sponsor).update();
+
+		JsonNode answer = read("");
+
+		assertThat(answer.path("ofTheDay").path("logo").asString()).isEqualTo("/api/photos/" + originalOf(sponsor));
+		assertThat(answer.path("strip").get(0).path("logo").asString()).isEqualTo("/api/photos/" + originalOf(sponsor));
 	}
 
 	// NOBODY --------------------------------------------------------------------------------------------

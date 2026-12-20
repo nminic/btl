@@ -179,6 +179,14 @@ class PhotoApiTest {
 	private static final Written A_SPONSORS = new Written("4b".repeat(32), "image/png",
 			new byte[] {'s', 'p', 'o', 'n', 's', 'o', 'r', (byte) 0x89});
 
+	/**
+	 * A CUT OF A SPONSOR'S LOGO for one place of the front page, the fifth public holder since V123 (owner, PDL
+	 * 19.12.2026, „Jedno otpremanje, portal seče”), held by a cut of the sponsor above. A picture and a type of its
+	 * own, so that „a cut is answered" is not „the logo is answered" read a second time.
+	 */
+	private static final Written A_SPONSORS_CUT = new Written("5c".repeat(32), "image/jpeg",
+			new byte[] {'c', 'u', 't', 'o', 'f', 'i', 't', (byte) 0xD8});
+
 	/** The shape of a digest, belonging to no row at all. */
 	private static final String NOBODY_WROTE = "f6".repeat(32);
 
@@ -289,6 +297,7 @@ class PhotoApiTest {
 		db.sql("update photo set digest = ? where id = ?").params(TWICE_OVER.digest(), ids.get(TWICE_OVER.digest()))
 				.update();
 		write(A_SPONSORS, true);
+		write(A_SPONSORS_CUT, true);
 
 		competitorHolding("000901", PNG, IN_THE_OPEN);
 		competitorHolding("000902", WITH_NO_FILE, IN_THE_OPEN);
@@ -307,6 +316,7 @@ class PhotoApiTest {
 		proposalHolding(PROPOSED);
 		leagueHolding(A_LEAGUES);
 		sponsorHolding(A_SPONSORS);
+		cutHolding(A_SPONSORS_CUT);
 
 		account(A_MEMBER);
 		anActiveMemberWhoHoldsNothing("000907");
@@ -462,6 +472,14 @@ class PhotoApiTest {
 	private void sponsorHolding(Written picture) {
 		db.sql("insert into sponsor (name, url, logo_id, description_sr, position)"
 						+ " values ('Sponzor sa logom', 'https://primer.rs/', ?, 'Opis', 0)")
+				.param(ids.get(picture.digest()))
+				.update();
+	}
+
+	/** And a cut of that sponsor's logo for the strip (V123), the fifth holder the portal publishes. */
+	private void cutHolding(Written picture) {
+		db.sql("insert into sponsor_logo_cut (sponsor_id, place, photo_id)"
+						+ " values ((select id from sponsor where name = 'Sponzor sa logom'), 'strip', ?)")
 				.param(ids.get(picture.digest()))
 				.update();
 	}
@@ -879,6 +897,7 @@ class PhotoApiTest {
 				new Held("team.logo_id", WEBP, 200),
 				new Held("league.logo_id", A_LEAGUES, 200),
 				new Held("sponsor.logo_id", A_SPONSORS, 200),
+				new Held("sponsor_logo_cut.photo_id", A_SPONSORS_CUT, 200),
 				new Held("verification.photo_id", WAITING, 404),
 				new Held("team_proposal.logo_id", PROPOSED, 404));
 	}

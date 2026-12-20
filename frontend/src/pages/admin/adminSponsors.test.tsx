@@ -39,6 +39,8 @@ const VOLT: SponsorEntered = {
   inStrip: true,
   position: 2,
   logo: '/api/photos/5e1f0a9c',
+  boxLogo: '/api/photos/5e1f0a9c',
+  stripLogo: '/api/photos/5e1f0a9c',
 }
 const SOFRA: SponsorEntered = {
   id: 3,
@@ -51,6 +53,8 @@ const SOFRA: SponsorEntered = {
   inStrip: true,
   position: 0,
   logo: '/api/photos/b07d42e1',
+  boxLogo: '/api/photos/b07d42e1',
+  stripLogo: '/api/photos/b07d42e1',
 }
 const PLANINAR: SponsorEntered = {
   id: 5,
@@ -63,6 +67,8 @@ const PLANINAR: SponsorEntered = {
   inStrip: false,
   position: 1,
   logo: null,
+  boxLogo: null,
+  stripLogo: null,
 }
 
 const stops: (() => void)[] = []

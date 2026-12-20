@@ -276,10 +276,18 @@ class SponsorWriteApiTest {
 				.update();
 		db.sql("update sponsor set in_strip = true where id = ?").param(sofra).update();
 
+		/* The main one has a cut for the box and none for the strip (V123), so its two addresses are its cut and its
+		   original, as the front page draws them, and neither is the other. */
+		long boxCut = aPhotoRow();
+
+		db.sql("insert into sponsor_logo_cut (sponsor_id, place, photo_id) values (?, 'box', ?)").params(main, boxCut)
+				.update();
+
 		JsonNode list = body(all(OVER_THE_SPONSORS));
 		JsonNode first = list.get(0);
 		String digest = db.sql("select digest from photo where id = (select logo_id from sponsor where id = ?)")
 				.param(main).query(String.class).single();
+		String boxDigest = db.sql("select digest from photo where id = ?").param(boxCut).query(String.class).single();
 
 		assertThat(first.path("id").asLong()).isEqualTo(main);
 		assertThat(first.path("name").asString()).isEqualTo("Glavni");
@@ -291,12 +299,16 @@ class SponsorWriteApiTest {
 		assertThat(first.path("inStrip").asBoolean()).isFalse();
 		assertThat(first.path("position").asInt()).isEqualTo(2);
 		assertThat(first.path("logo").asString()).isEqualTo("/api/photos/" + digest);
+		assertThat(first.path("boxLogo").asString()).isEqualTo("/api/photos/" + boxDigest);
+		assertThat(first.path("stripLogo").asString()).isEqualTo("/api/photos/" + digest);
 
 		JsonNode second = list.get(1);
 
 		assertThat(second.path("id").asLong()).isEqualTo(sofra);
 		assertThat(second.get("descriptionEn").isNull()).isTrue();
 		assertThat(second.get("logo").isNull()).isTrue();
+		assertThat(second.get("boxLogo").isNull()).isTrue();
+		assertThat(second.get("stripLogo").isNull()).isTrue();
 		assertThat(second.path("inStrip").asBoolean()).isTrue();
 		assertThat(second.path("inRotation").asBoolean()).isFalse();
 
@@ -519,8 +531,13 @@ class SponsorWriteApiTest {
 	void aSponsorDeletedTakesItsLogoWithItAndNobodyElse() throws Exception {
 		long itsLogo = db.sql("select logo_id from sponsor where id = ?").param(main).query(Long.class).single();
 		long anotherLogo = aPhotoRow();
+		long itsCut = aPhotoRow();
+		long anotherCut = aPhotoRow();
 
 		db.sql("update sponsor set logo_id = ? where id = ?").params(anotherLogo, volt).update();
+		/* And a cut of each (V123): the deleted one's goes with it, the other's stays. */
+		db.sql("insert into sponsor_logo_cut (sponsor_id, place, photo_id) values (?, 'strip', ?), (?, 'strip', ?)")
+				.params(main, itsCut, volt, anotherCut).update();
 
 		assertThat(removed(main, OVER_THE_SPONSORS).getStatus()).isEqualTo(204);
 		assertThat(everySponsor()).containsExactly("Volt 3 false", "Sofra 0 false", "Planinar 1 false");
@@ -531,6 +548,10 @@ class SponsorWriteApiTest {
 				.as("the deleted sponsor's logo is still there").isZero();
 		assertThat(db.sql("select count(*) from photo where id = ?").param(anotherLogo).query(Integer.class).single())
 				.as("another sponsor's logo went with it").isOne();
+		assertThat(db.sql("select count(*) from photo where id = ?").param(itsCut).query(Integer.class).single())
+				.as("the deleted sponsor's cut is still there").isZero();
+		assertThat(db.sql("select count(*) from photo where id = ?").param(anotherCut).query(Integer.class).single())
+				.as("another sponsor's cut went with it").isOne();
 	}
 
 	// MOVING -------------------------------------------------------------------------------------------

@@ -99,6 +99,10 @@ import java.util.regex.Pattern;
  * the strip at the moment</b> [IZVEDENO 24.11.2026, my reasoning and not a sentence of the owner's]: a logo is
  * a company's mark handed to the league to be shown, the two switches decide where it is drawn and not that it
  * is kept from anybody, and the administration previews it on its list through this same address.
+ * <li>{@code sponsor_logo_cut.photo_id} (V123) - the same logo, its empty rim cut away and made small for the box
+ * „Sponzor dana” and for the strip (PDL, owner, 19.12.2026, „Jedno otpremanje, portal seče”). Public for the
+ * reason the logo it was cut from is, and on the same terms: what is public is the sponsor's mark, and a cut of
+ * it shows nothing the whole of it does not.
  * <li>{@code verification.photo_id} - a picture WAITING for a moderator. PDL, „Profilnu
  * sliku administrator odobrava pre objave": a picture in that queue is by definition one
  * nobody has published, so serving it HERE is publishing it instead of him. <b>Since
@@ -490,7 +494,8 @@ class PhotoApi {
 				+ " or exists (select 1 from team its where its.logo_id = p.id)"
 				+ " or exists (select 1 from league its where its.logo_id = p.id"
 				+ "  and (cast(:overTheLeagues as boolean) or its.season <= :latestPublicLeague))"
-				+ " or exists (select 1 from sponsor its where its.logo_id = p.id))";
+				+ " or exists (select 1 from sponsor its where its.logo_id = p.id)"
+				+ " or exists (select 1 from sponsor_logo_cut its where its.photo_id = p.id))";
 	}
 
 	/**
@@ -846,7 +851,8 @@ class PhotoApi {
 	 * queue row holds „nije javna" and „odgovara tacno isto kao slika koje nema". {@link #photo}
 	 * still refuses it and {@code THE_PICTURE_A_DIGEST_NAMES} names no queue row, so „javan nosilac"
 	 * still means exactly {@code competitor.photo_id}, {@code team.logo_id}, since V108
-	 * {@code league.logo_id} and since V111 {@code sponsor.logo_id}. A60's own words
+	 * {@code league.logo_id}, since V111 {@code sponsor.logo_id} and since V123
+	 * {@code sponsor_logo_cut.photo_id}. A60's own words
 	 * for why this is cheaper: „cuvar uske rute po konstrukciji sluzi jednom pozivaocu nad jednim
 	 * redom, pa se ne moze slucajno prosiriti."
 	 *
