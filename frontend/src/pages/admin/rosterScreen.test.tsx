@@ -538,13 +538,16 @@ describe('the actions of a row, through the routes of today', () => {
      A season on a balance holds no payment and is not read. */
   it('says both amounts of a payment that credited a surplus once „Stornirana uplata” is chosen, and only then', async () => {
     let split: unknown = { season: 2027, basis: 'payment', received: 9000, asMembership: 6000, credit: 3000, currency: 'RSD' }
+    const answered: Response[] = []
     const server = serverThat((path, init) => {
       if ((init?.method ?? 'GET') !== 'GET') {
         return path === '/api/members/000027/membership' ? did() : null
       }
 
       if (path === '/api/members/000027/membership?season=2027') {
-        return json(split)
+        answered.push(json(split))
+
+        return answered.at(-1) ?? null
       }
 
       return path === '/api/frozen-seasons' ? json([{ season: 2027 }]) : path === '/api/roster' ? json(sample()) : null
@@ -594,7 +597,12 @@ describe('the actions of a row, through the routes of today', () => {
 
     const again = await screen.findByRole('dialog', { name: 'Deaktiviranje članstva, 2027' })
 
-    await waitFor(() => expect(server.asked.filter((one) => one.path === '/api/members/000027/membership?season=2027')).toHaveLength(2))
+    /* THE ANSWER IS READ AND EVERYTHING IT STARTED HAS RUN before the reason is chosen, so a window that had not yet
+       heard of the payment (no sentence either) cannot stand in for one that heard of a payment with no credit. */
+    await waitFor(() => expect(answered[1]?.bodyUsed).toBe(true))
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 0))
+    })
     await user.click(within(again).getByRole('radio', { name: /^Stornirana uplata/ }))
     expect(within(again).queryByText(/Kredit od/)).toBeNull()
 
