@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { TOAST_MILLISECONDS, type Said } from './useToast'
+import { TOAST_MILLISECONDS, TOAST_TICK_MILLISECONDS, type Said } from './useToast'
 import './Toast.css'
 
 /**
@@ -18,7 +18,6 @@ export function Toast({ said }: { said: Said | null }) {
   const [gone, setGone] = useState<number | null>(null)
   const [held, setHeld] = useState(false)
   const left = useRef(TOAST_MILLISECONDS)
-  const since = useRef(0)
   const lastStamp = useRef<number | null>(null)
 
   if (said !== null && lastStamp.current !== said.stamp) {
@@ -34,18 +33,22 @@ export function Toast({ said }: { said: Said | null }) {
       return undefined
     }
 
-    since.current = Date.now()
-    const timer = setTimeout(() => {
-      setGone(stamp)
-    }, left.current)
+    /* THE TIME LEFT IS COUNTED IN TICKS AND NOT READ OFF A CLOCK: the portal has one clock (`clock/context.ts`,
+       `clock/oneClock.test.ts`) and this is not a question of what day it is. Each tick takes its own length off what
+       is left, a pause is the interval stopped, and the words that were held go on from what is left. What a pause
+       loses is the part of a tick that was running, never more than one tick, and it falls to the reader's side (a
+       little more time, never less). */
+    const timer = setInterval(() => {
+      left.current -= TOAST_TICK_MILLISECONDS
+
+      if (left.current <= 0) {
+        clearInterval(timer)
+        setGone(stamp)
+      }
+    }, TOAST_TICK_MILLISECONDS)
 
     return () => {
-      clearTimeout(timer)
-      /* Only for the words that were being counted: a new thing said has already given the new words
-         their four seconds, and what the old ones had used is not theirs to take off. */
-      if (lastStamp.current === stamp) {
-        left.current -= Date.now() - since.current
-      }
+      clearInterval(timer)
     }
   }, [shown, held, stamp])
 

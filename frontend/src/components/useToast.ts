@@ -3,6 +3,9 @@ import { useCallback, useState, type ReactNode } from 'react'
 /** How long the bubble stays (owner, PDL, the anchor „Poruka o ishodu radnje na Takmičarima je oblačić”: 4 seconds). */
 export const TOAST_MILLISECONDS = 4000
 
+/** The length of one tick of the countdown (`Toast`), which divides the four seconds. */
+export const TOAST_TICK_MILLISECONDS = 100
+
 /** One thing said in the bubble. `stamp` is what makes the same words said twice two things, so the second restarts the countdown. */
 export interface Said {
   words: ReactNode
