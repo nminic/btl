@@ -32,6 +32,7 @@ import {
   type EntityDef,
 } from './entityForms'
 import { fakeQueue } from '../../test/fakeQueue'
+import { aTeamToAVisitor } from '../../test/theAnswer'
 
 /* THE SERVER'S TEAMS ARE IN FRONT OF EVERY CASE HERE since 23.11.2026, because the screens of teams
  * speak to routes (`POST /api/teams/direct`, `PUT` and `DELETE /api/teams/{id}`) and read the lists
@@ -454,6 +455,18 @@ describe('a record that is entered rather than changed', () => {
     for (const field of shapes.keys()) {
       if (served.some((one) => !(field in one))) {
         shapes.get(field)?.add('undefined')
+      }
+    }
+
+    /* AND A FIELD THE SERVER ANSWERS TO THE ADMINISTRATION ALONE IS ONE A RECORD MAY LEAVE OUT, since 20.12.2026: who
+       leads a team and its first season (`TeamApi.Leading`, owner, PDL R2) are absent from every other reader's
+       answer, and the served file is the administration's, so it carries them on every team. Read off the record a
+       visitor is served (`aTeamToAVisitor`), not listed here, so a field withheld tomorrow is asked the same way. */
+    if (name === 'teams') {
+      for (const [field, value] of Object.entries(aTeamToAVisitor)) {
+        if (value === undefined) {
+          shapes.get(field)?.add('undefined')
+        }
       }
     }
 

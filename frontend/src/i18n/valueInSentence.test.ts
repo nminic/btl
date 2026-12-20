@@ -276,6 +276,9 @@ describe('a sentence with a value put into it', () => {
          value: a year, in figures, so no case to be wrong in. The same sentence is the one
          `teams.joinWhenPaid` below is made with where its key is written out. */
       '? (ServedTeamInvite.tsx)',
+      /* The screen „Timovi” (20.12.2026) names a column, a kind, a ground, a field and a title of moderation by
+         the key of a closed list (`teamTableList.ts`), words of the portal and never a number. */
+      '? (TeamTable.tsx)',
       /* The sentence a bare number gets from the decision route, chosen by
          `whatABareNumberSays` and handed the number: „Ništa nije sačuvano (greška {status}). Pokušaj ponovo za koji minut."
          It stood under `PendingQueue.tsx` until R1 of the results flows, when the line that
@@ -707,6 +710,21 @@ describe('a sentence with a value put into it', () => {
       /* „Logo sponzora {name}", the name of a sponsor's logo in its box in the administration: the sponsor's
          own name after „sponzora", which names it and is not declined. */
       'sponsorLogo.alt',
+      /* THE SCREEN „TIMOVI” (20.12.2026): the name of a team or a member, a member number, a season, the number of
+         members (a plural, so the case is the dictionary's), the words a reader searched for, and the day an item
+         was sent. */
+      'teamTable.dataTitle',
+      'teamTable.deleteNamed',
+      'teamTable.deleteSays',
+      'teamTable.deleteWho',
+      'teamTable.lastMemberGoes',
+      'teamTable.logoTitle',
+      'teamTable.members',
+      'teamTable.membersTitle',
+      'teamTable.nextLeads',
+      'teamTable.noneFound',
+      'teamTable.scoresFrom',
+      'teamTable.sentBy <- formatNumericDate',
       'teams.editDone',
       /* And the four an invitation is written with. Same answer as the ones below and for the
          same reason: every value is either the team's name inside quotation marks, which is

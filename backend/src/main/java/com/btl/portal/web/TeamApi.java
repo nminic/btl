@@ -526,9 +526,10 @@ class TeamApi {
 	 * AND WHICH ONE OF THEM ADMINISTERS THE TEAM ALIASED {@code t}, WHICH IS THE OTHER HALF
 	 * OF THE SAME FACT.
 	 *
-	 * <p>PDL „Inkrement 133", 04.09.2026: „Administrator tima je onaj ko je tim osnovao", and
-	 * „kad se mesto isprazni preuzima ga clan koji je najduze u timu", the tie broken by
-	 * „manji broj clana". The seat is read through {@code standing} rather than off
+	 * <p>Owner, PDL 20.12.2026, R2: „ručno izabrani član ima prednost dok je u timu; posle njegovog izlaska
+	 * vodi osnivač ako je član, pa član sa najdužim stažom" ({@link #whoAdministersItBut}). ~~PDL „Inkrement
+	 * 133", 04.09.2026: „Administrator tima je onaj ko je tim osnovao", and „kad se mesto isprazni preuzima ga
+	 * clan koji je najduze u timu"~~, whose tie, „manji broj clana", stands. The seat is read through {@code standing} rather than off
 	 * {@code t.admin_id} alone, so a seat naming somebody who has left or whose fee has
 	 * lapsed simply misses it and the title passes on, which is PDL P13's „Isto kao kad je
 	 * otisao".
@@ -542,13 +543,55 @@ class TeamApi {
 	 * what makes it a fragment rather than a query. That is the price of the one home; the
 	 * floor named above is what stops the price being paid twice.
 	 */
-	static final String WHO_ADMINISTERS_IT =
-			" coalesce((select seat.id from standing seat"
-					+ " where seat.team_id = t.id and seat.id = t.admin_id),"
-					+ " (select longest.id from standing longest"
-					+ " where longest.team_id = t.id"
-					+ " order by longest.season_from, longest.member_number"
-					+ " limit 1))";
+	static final String WHO_ADMINISTERS_IT = whoAdministersItBut("null");
+
+	/**
+	 * THE SAME RULE WITH ONE MEMBER LEFT OUT, which is who would lead the team if he went: the successor the
+	 * window that takes a member out names (owner, PDL 20.12.2026, R2: „prozor izbacivanja imenuje naslednika”).
+	 * One text with {@link #WHO_ADMINISTERS_IT}, so the leader and the successor cannot be worked out by two rules.
+	 *
+	 * <p><b>A SEAT THE TURN OF A SEASON FILLED IS A SEAT</b> (owner, PDL 20.12.2026, „Timovi faza 1, PR 938” (b): „vodi
+	 * onaj kome je posao od 1. januara javio da vodi, dok se ručno ne promeni”): the job writes the member it names into
+	 * {@code admin_id}, so he leads before a founder who comes back, and nothing in this text has to know it.
+	 *
+	 * <p><b>THREE STEPS SINCE 20.12.2026</b> (owner, PDL „Druga recenzija administracije R2”: „ručno izabrani član
+	 * ima prednost dok je u timu; posle njegovog izlaska vodi osnivač ako je član, pa član sa najdužim stažom”):
+	 * the seat ({@code admin_id}, the one the administration chose) while he stands, then the founder
+	 * ({@code founder_id}, V125) while he stands, then the member longest in the team, the smaller member number
+	 * breaking a tie. ~~The seat, then the longest~~ was the rule of 04.09.2026, under which the founder was only
+	 * ever the seat's first holder and was forgotten the moment anybody else was chosen.
+	 *
+	 * @param excluded an SQL expression naming the one member left out, or {@code null} for nobody
+	 */
+	static String whoAdministersItBut(String excluded) {
+		String out = " and " + excluded + " is distinct from %s.id";
+
+		return " coalesce((select seat.id from standing seat"
+				+ " where seat.team_id = t.id and seat.id = t.admin_id" + out.formatted("seat") + "),"
+				+ " (select founder.id from standing founder"
+				+ " where founder.team_id = t.id and founder.id = t.founder_id" + out.formatted("founder") + "),"
+				+ " (select longest.id from standing longest"
+				+ " where longest.team_id = t.id" + out.formatted("longest")
+				+ " order by longest.season_from, longest.member_number"
+				+ " limit 1))";
+	}
+
+	/**
+	 * ON WHAT GROUND {@code leader} LEADS THE TEAM ALIASED {@code t}, the second line of the column Organizator
+	 * (owner, PDL 20.12.2026, R2: „Drugi podred kaže stvarni osnov („000012 · izabran”)”): {@code chosen} where he is
+	 * the seat and not the founder, {@code founder} where he is the founder, {@code longest} otherwise, and NULL where
+	 * nobody leads, and {@code named} where the job of 1 January filled the seat ({@code admin_named_by_the_turn}, V125).
+	 * A founder whom the administration chose again is the founder, since that is what he is.
+	 *
+	 * @param leader an SQL expression for the key of the member who leads, one of the rule's own answers
+	 */
+	static String groundOf(String leader) {
+		return " case when " + leader + " is null then null"
+				+ " when " + leader + " = t.founder_id then 'founder'"
+				+ " when " + leader + " = t.admin_id and t.admin_named_by_the_turn then 'named'"
+				+ " when " + leader + " = t.admin_id then 'chosen'"
+				+ " else 'longest' end";
+	}
 
 	/**
 	 * WHETHER THIS MEMBER ADMINISTERS THIS TEAM, asked of the two fragments above and of nothing else, so
@@ -699,13 +742,43 @@ class TeamApi {
 	 *                    and he is not a member, so there is no number to give you"</b>;
 	 *                    see the note on this class for why that is a state of its own
 	 *                    and not a spelling of the empty one
+	 * @param leading     who leads it, on what ground and who would after him ({@link Leading}), to the
+	 *                    administration alone and absent for everybody else, as the seat is; JSON null where
+	 *                    nobody stands in the team to lead it
+	 * @param firstSeason the first season the team scores in (V11), to the administration alone, for the second
+	 *                    line of the column Tim („boduje od 2027”)
 	 */
+	/**
+	 * WHO LEADS A TEAM AND ON WHAT GROUND, AND WHO WOULD IF HE WENT, as the administration is told it (owner, PDL
+	 * 20.12.2026, R2: „Drugi podred kaže stvarni osnov („000012 · izabran”), a prozor izbacivanja imenuje
+	 * naslednika”). Worked out by {@link #whoAdministersItBut} and nowhere else, so the table, the windows, the
+	 * rights of the team's administrator and the decision about a change all read one answer.
+	 *
+	 * @param memberNumber     who leads it
+	 * @param ground           {@code chosen}, {@code founder} or {@code longest} ({@link #groundOf})
+	 * @param nextMemberNumber who would lead it if he went, or null where nobody would and the team goes with him
+	 * @param nextGround       the ground the next one would lead on, or null with him
+	 */
+	record Leading(String memberNumber, String ground, String nextMemberNumber, String nextGround) {
+
+		/** Off the four columns the list reads by name, or nothing where nobody leads the team. */
+		static Leading of(java.sql.ResultSet row) throws java.sql.SQLException {
+			String leader = row.getString("leader_number");
+
+			return leader == null ? null
+					: new Leading(leader, row.getString("leader_ground"), row.getString("next_number"),
+							row.getString("next_ground"));
+		}
+	}
+
 	record Team(long id, String slug, String name, String city, String country, String bio,
 			String logo, Crop crop, String smallLogo, List<AlsoInTheTeam> alsoInTheTeam,
 			List<EndedMembership> endedMemberships,
 			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean foundedByMe,
 			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean administeredByMe,
 			@JsonInclude(JsonInclude.Include.NON_NULL) Optional<String> organizerMemberNumber,
+			@JsonInclude(JsonInclude.Include.NON_NULL) Optional<Leading> leading,
+			@JsonInclude(JsonInclude.Include.NON_NULL) Integer firstSeason,
 			String link,
 			@JsonInclude(JsonInclude.Include.NON_NULL) TranslatedText.Shown bioShown) {
 	}
@@ -1024,7 +1097,20 @@ class TeamApi {
 						/* THE TEAM'S OWN PAGE, read by name and placed last so that no position
 						   above it moves (PDL P13, 11.08.2026: „opis (ograniceni unos) i neobavezni
 						   link"; drawn on the team's page since 23.11.2026). */
-						+ " t.link"
+						+ " t.link,"
+						/* WHO LEADS THE TEAM, ON WHAT GROUND, AND WHO WOULD IF HE WENT, by the one rule (owner, PDL
+						   20.12.2026, R2: „Isti obračun važi u tabeli, prozorima, pravima organizatora i obradi izmena”),
+						   read by name and answered to the administration alone (`leading`, below). Placed after the
+						   link, so the translated columns that follow are read from 20 on. */
+						+ " (select c.member_number from competitor c where c.id = " + WHO_ADMINISTERS_IT + ")"
+						+ "     as leader_number,"
+						+ groundOf(WHO_ADMINISTERS_IT) + " as leader_ground,"
+						+ " (select c.member_number from competitor c where c.id = "
+						+ whoAdministersItBut(WHO_ADMINISTERS_IT) + ") as next_number,"
+						+ groundOf(whoAdministersItBut(WHO_ADMINISTERS_IT)) + " as next_ground,"
+						/* AND THE FIRST SEASON IT SCORES IN (V11, „Obracun bodova tima pocinje 1. januara naredne sezone"),
+						   the second line of the column Tim („boduje od 2027”), to the administration alone as well. */
+						+ " t.first_season"
 						+ (lang == null ? "" : ", " + bio.joinedColumns())
 						+ " from team t"
 						+ " left join place town on town.id = t.place_id"
@@ -1116,8 +1202,11 @@ class TeamApi {
 							   sentence „you do not administer this" told to somebody who was never
 							   asked about. */
 							row.getObject(11, Boolean.class), row.getObject(12, Boolean.class),
-							inTheSeat, row.getString("link"),
-							TranslatedText.read(row, 15, row.getString(6), lang));
+							inTheSeat,
+							administration ? Optional.ofNullable(Leading.of(row)) : null,
+							administration ? Integer.valueOf(row.getInt("first_season")) : null,
+							row.getString("link"),
+							TranslatedText.read(row, 20, row.getString(6), lang));
 				})
 				.list());
 	}

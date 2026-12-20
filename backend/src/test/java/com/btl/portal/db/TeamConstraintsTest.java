@@ -207,6 +207,14 @@ class TeamConstraintsTest extends DatabaseTest {
 						team("'nov-tim', 'Nov tim', '', '', " + A_TOWN + ", null, null, 999999, 2027, null")),
 				Violation.of("team_admin_fk",
 						team("'nov-tim', 'Nov tim', '', '', " + A_TOWN + ", null, null, null, 2027, 999999")),
+				/* V125. Whether the seat was filled by the turn of a season, which is yes or no and never unknown. */
+				Violation.notNull("team_admin_named_by_the_turn_not_null", "admin_named_by_the_turn",
+						"insert into team (" + TEAM_COLUMNS + ", admin_named_by_the_turn) values ('nov-tim', 'Nov tim', '', '', "
+								+ A_TOWN + ", null, null, null, 2027, null, null)"),
+				/* V125. Who founded it, apart from the seat (owner, PDL 20.12.2026, R2). */
+				Violation.of("team_founder_fk",
+						"insert into team (" + TEAM_COLUMNS + ", founder_id) values ('nov-tim', 'Nov tim', '', '', "
+								+ A_TOWN + ", null, null, null, 2027, null, 999999)"),
 
 				/* The season it starts collecting in, which is never before the league exists. */
 				Violation.notNull("team_first_season_not_null", "first_season",

@@ -1051,6 +1051,12 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   file was final (CLAUDE.md, section 9). */
 			new Applied("124", "V124__a_sponsors_description_is_at_most_two_hundred_characters.sql", 676038691),
 
+			/* V125. A team remembers its founder apart from its seat (owner, PDL 20.12.2026, R2: „ručno izabrani član
+			   ima prednost dok je u timu; posle njegovog izlaska vodi osnivač ako je član, pa član sa najdužim stažom”), and
+			   whether the seat was filled by the turn of a season (PR 938 (b)). Numbered 125 because PR 937 merged its V124 first, and applied on QA
+			   before this one. */
+			new Applied("125", "V125__a_team_remembers_its_founder_apart_from_its_seat.sql", 383022217),
+
 			/* V126. A cancellation of a payment that leaves the credit remembers where the book of balance stood (owner,
 			   20.12.2026, PDL „tri pitanja posle PR-a 936”, „Granica u tragu storna”): one column of the trail and its rule.
 			   Measured over the rows production holds (ACancellationRemembersTheBookCarriedOverTest). Written as 124 while main

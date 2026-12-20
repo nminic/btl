@@ -395,7 +395,9 @@ export const TEAMS: ListedEntity = {
      which is why both are written out rather than left to a default. */
   /* And nobody named on it in place of his record (`Team.alsoInTheTeam`): a team made during
      this visit is made by somebody signed in, and to him every record names its own team. */
-  blank: { bio: '', logo: null, crop: WHOLE, smallLogo: null, alsoInTheTeam: [] },
+  /* And nobody known to lead it (`Team.leading`, owner, PDL 20.12.2026, R2): who leads is the server's answer, and a
+     team made in this visit has not been asked about, so `teamAdminOf` works it out of the roster instead. */
+  blank: { bio: '', logo: null, crop: WHOLE, smallLogo: null, alsoInTheTeam: [], leading: null },
   /**
    * The address the team answers at, from its name.
    *

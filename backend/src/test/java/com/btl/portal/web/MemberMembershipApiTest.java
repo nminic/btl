@@ -515,7 +515,7 @@ class MemberMembershipApiTest {
 	 * 05.11.2026, „Storno sezone posle 1. januara u 16h izbacuje člana iz tima i para odmah"), with the
 	 * messages of the turn of the season. He administered the team, so the member left in it is told he
 	 * does now: which is only true if the seat was read BEFORE the cancellation took the rows away,
-	 * since read after it the seat had already passed to that member and nothing would seem to move.
+	 * since read after it the lead had already passed to that member and nothing would seem to move.
 	 */
 	@Test
 	void aSeasonCancelledAfterItBeganTakesHimOutOfHisTeamAndHisPairAtOnce() throws Exception {
@@ -530,7 +530,15 @@ class MemberMembershipApiTest {
 				.param(member).query(String.class).single())
 				.isEqualTo("2027 2027 " + com.btl.portal.domain.team.Membership.THE_FEE_LAPSED);
 		assertThat(count("select count(*) from racing_pair where man_id = ?", member)).isZero();
+		/* THE ONE LEFT LEADS BY THE RULE, AND NOTHING IS WRITTEN INTO THE SEAT (owner, PDL 20.12.2026, „Timovi faza 1, PR
+		   938” (d): „Storno organizatorovog članstva u toku godine ne upisuje i ne označava sedište”); the seat that named
+		   the cancelled member is emptied. ~~The seat says the one left~~ was the shape before (d). */
 		assertThat(db.sql("select coalesce(admin_id, 0) from team where slug = 'tim-storna'").query(Long.class).single())
+				.isZero();
+		assertThat(db.sql("with standing as (" + TeamApi.whoStandsInATeam(java.time.ZonedDateTime.of(2028, 2, 10, 12, 0, 0, 0,
+								com.btl.portal.domain.season.SeasonClock.ZONE)) + ")"
+						+ " select " + TeamApi.WHO_ADMINISTERS_IT + " from team t where t.slug = 'tim-storna'")
+				.query(Long.class).single())
 				.isEqualTo(somebodyElse);
 		assertThat(messages()).contains(somebodyElse + " " + ASeasonBegins.YOU_ADMINISTER + "Tim storna",
 				partner + " " + PairWriteApi.THE_PAIR_IS_BROKEN);

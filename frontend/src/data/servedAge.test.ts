@@ -522,6 +522,9 @@ describe('what the portal serves about how old somebody is', () => {
     'roster.json:competitors.memberships.season',
     'roster.json:competitors.payments.season',
     'roster.json:seasonOnSale',
+    /* The first season a team scores in (V11, `team.first_season`), answered to the administration for „boduje od
+       2027” (the plan of 20.12.2026): a season of the league and a fact about a team, never anybody's birth. */
+    'teams.json:firstSeason',
   ]
 
   /**

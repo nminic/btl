@@ -366,11 +366,15 @@ class TeamAdministrationWriteApi {
 		   through a coalesce as the seat does, so a request that names neither leaves both; nothing
 		   else the team carries - its mark, its first season - is named here at all. */
 		int written = db.sql("update team set slug = ?, name = ?, place_id = null, city = ?,"
-						+ " country_id = ?, admin_id = coalesce(cast(? as bigint), admin_id),"
+						/* A SEAT CHOSEN BY HAND IS NO LONGER THE TURN'S (owner, PDL 20.12.2026, „Timovi faza 1, PR 938” (b), „dok se
+						   ručno ne promeni”); the same member sent again changes nothing, the old form sending the seat as it stands. */
+						+ " country_id = ?, admin_named_by_the_turn = admin_named_by_the_turn"
+						+ "     and coalesce(cast(? as bigint), admin_id) is not distinct from admin_id,"
+						+ " admin_id = coalesce(cast(? as bigint), admin_id),"
 						+ " bio = coalesce(cast(? as text), bio), link = coalesce(cast(? as text), link)"
 						+ " where id = ? and not exists(select 1 from team other"
 						+ " where other.slug = ? and other.id <> ?)")
-				.params(address, typed.name().strip(), typed.city().strip(), country.get(), seat,
+				.params(address, typed.name().strip(), typed.city().strip(), country.get(), seat, seat,
 						typed.bio() == null ? null : typed.bio().strip(),
 						typed.link() == null ? null : typed.link().strip(), id, address, id)
 				.update();

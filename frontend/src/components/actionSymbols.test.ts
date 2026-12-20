@@ -204,6 +204,16 @@ const STAYS_A_WORD = new Map([
   /* THE ACTIONS OF THE SCREEN „TAKMIČARI” ARE WORDS IN A LINE OF THE TABLE AND NEVER SYMBOLS (owner, 19.12.2026, PDL
      „Ekran „Takmičari” u administraciji”: „Akcioni linkovi se nikad ne skraćuju trima tačkama; nazivi akcija su kratki na
      svim jezicima portala”, and the draft he approved draws every one of them as a word). Derived from that decision. */
+  ['teamTable.newTeam', 'the button at the end of the row of the search (owner, PDL P28a, 30.07.2026, „Dugme „Nov [entitet]” stoji na kraju reda u kom je pretraga”), as „Novi tim” of the old screen'],
+  ['teamTable.clearSearch', 'a word under an empty result of the search (the plan of 20.12.2026, „Pretraga bez pogotka: … uz poništavanje pretrage”)'],
+  ['teamTable.members', 'a word in the first line of the column Članovi that opens „Članovi tima” (the plan of 20.12.2026, „12 članova”, link)'],
+  ['teamTable.addMember', 'a word in the second line of the column Članovi (the plan of 20.12.2026, „Dodaj člana”, prigušeno)'],
+  ['teamTable.bio', 'a word in the column Profil that opens „Podaci tima” or the window of a proposal (the plan of 20.12.2026, „Opis”)'],
+  ['teamTable.addBio', 'a word in the column Profil (the plan of 20.12.2026, „Dodaj opis”, prigušeno)'],
+  ['teamTable.approveLogo', 'a word in the column Profil that opens the window of moderation (the plan of 20.12.2026, „Odobri logo”)'],
+  ['teamTable.addLogo', 'a word in the column Profil (the plan of 20.12.2026, „Dodaj logo”, prigušeno)'],
+  ['teamTable.logo', 'a word in the column Profil that opens „Logo tima” (the plan of 20.12.2026, „Logo”)'],
+  ['teamTable.delete', 'the red button of „Podaci tima” (owner, 19.12.2026, „„Obriši tim” je crveno dugme u prozoru „Podaci tima””); in the column Akcije it is a symbol already (`IconAction`), with these words in its box'],
   ['rosterScreen.allSeasons', 'a word in the second line of the column Članstvo (owner, 19.12.2026, „Sve sezone”)'],
   ['rosterScreen.approveBio', 'a word in the column Profil that opens the window of moderation (owner, 19.12.2026, „Odobri biografiju”)'],
   ['rosterScreen.approvePhoto', 'a word in the column Profil that opens the window of moderation (owner, 19.12.2026, „Odobri fotografiju”)'],

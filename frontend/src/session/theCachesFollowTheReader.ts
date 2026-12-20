@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { clearResourceCache, type ResourceName } from '../data/client'
 import { forgetTheRosterChoice } from './theRosterChoiceOfTheReader'
+import { forgetTheTeamTableChoice } from './theTeamTableChoiceOfTheReader'
 
 /**
  * THE NAMES WHOSE ANSWER DEPENDS ON WHO IS ASKING, and that nothing else drops when the
@@ -229,6 +230,8 @@ export function useTheCachesFollowTheReader(reader: string | null, theServerHasA
 function dropWhatDependsOnTheReader(): void {
   /* The choice of the filters of „Takmičari” is the reader's too: the next one in the same visit opens on the default. */
   forgetTheRosterChoice()
+  /* And of „Timovi” (phase 1, 20.12.2026), for the same reason. */
+  forgetTheTeamTableChoice()
   for (const name of ANSWERED_TO_THE_READER) {
     clearResourceCache(name)
   }

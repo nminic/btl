@@ -1,0 +1,177 @@
+/* THE SCREEN „TIMOVI” OF THE ADMINISTRATION, PHASE 1 (`TeamTable.tsx`). The table and its two lines are
+   `components/TwoLines.css`; what is here is how an action, a datum and a window look inside it, in the words of the
+   screen „Takmičari” (`Roster.css`) and copied from it rather than shared, so the two screens can move apart (owner,
+   19.12.2026: „Mirna tabela: … narandžasta samo za ono što traži pažnju administratora; crvena za destruktivno; …
+   neobavezne radnje … manje upadljive”). */
+
+.team-table {
+  --team-table-tool: calc(var(--row-control) + var(--space-4));
+}
+
+/* THE SEARCH AND „NOVI TIM” IN ONE ROW OF ONE HEIGHT, the shape of the bar of „Takmičari”. */
+.team-table__search {
+  position: relative;
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+}
+
+.team-table__search input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: var(--team-table-tool);
+  padding-block: 0;
+  padding-inline: var(--space-32) var(--space-10);
+  font: inherit;
+  font-size: 0.88rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+}
+
+.team-table__search input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.team-table__search-icon {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--space-10);
+  margin-block: auto;
+  inline-size: 1rem;
+  block-size: 1rem;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.button.team-table__new {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  block-size: var(--team-table-tool);
+  padding-block: 0;
+  padding-inline: var(--space-14);
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.team-table__said:empty {
+  display: none;
+}
+
+/* THE NAME OF A TEAM, a button drawn as a link, which opens „Podaci tima”. */
+.team-table__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* An action in a line never shrinks (`TwoLines.css`): „Nijedan naziv radnje se ne skraćuje”. */
+.team-table__action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.team-table__action--attention {
+  color: var(--attention);
+  font-weight: 600;
+}
+
+.team-table__action--quiet {
+  color: var(--quiet-link);
+  text-decoration-color: var(--control-border);
+}
+
+/* THE SYMBOL OF THE COLUMN „AKCIJE”: on a computer the drawing alone, centred by its own box; in a card the words
+   beside it (owner, 20.12.2026). Red, because what it does cannot be undone. */
+.team-table__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--danger);
+  font: inherit;
+  cursor: pointer;
+}
+
+.team-table__symbol {
+  display: block;
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.team-table__icon-word {
+  display: none;
+}
+
+@container (width < 65em) {
+  .team-table__icon-word {
+    display: inline;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
+
+.team-table__empty {
+  margin-block: var(--space-16);
+  color: var(--text-muted);
+}
+
+.team-table__who {
+  margin-block: 0 var(--space-12);
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.team-table__danger-row {
+  margin-block-start: var(--space-16);
+}
+
+.team-table__danger.team-table__danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+/* „SADA” AND „TRAŽI”, the five fields one under the other, what moves in the colour of attention and with its word. */
+.team-table__compare {
+  inline-size: 100%;
+  margin-block-end: var(--space-16);
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.team-table__compare th,
+.team-table__compare td {
+  padding: var(--space-4) var(--space-8);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-block-end: 1px solid var(--border);
+}
+
+.team-table__changed td:last-child {
+  color: var(--attention);
+}
+
+.team-table__changed-word {
+  font-weight: 600;
+}

@@ -58,6 +58,7 @@ export function TeamMembers({
   free,
   season,
   onWritten,
+  afterHim,
 }: {
   team: Team
   /** Who is in this team now, off `/api/competitors`. */
@@ -67,6 +68,13 @@ export function TeamMembers({
   /** The season a change of team takes effect in, which `theSeasonIsNotPaid` names. */
   season: number
   onWritten: () => void
+  /**
+   * WHAT BECOMES OF THE TEAM IF THIS MEMBER GOES, said in the question before he does: who leads it after him, or that
+   * it goes with its last member (owner, PDL 20.12.2026, R2: „prozor izbacivanja imenuje naslednika; poslednji član:
+   * tim nestaje, po postojećem pravilu”). Nothing where it changes nothing, and nothing on the old screen, which passes
+   * none.
+   */
+  afterHim?: (one: Competitor) => string | null
 }) {
   const { t } = useI18n()
   const [typed, setTyped] = useState('')
@@ -154,6 +162,8 @@ export function TeamMembers({
     }
   }
 
+  const saidAfter = asking === null || afterHim === undefined ? null : afterHim(asking)
+
   return (
     <section className="team-members--in-the-frame" aria-label={t('admin.teamMembersOf', { team: team.name })}>
       {members.length === 0 ? (
@@ -184,6 +194,7 @@ export function TeamMembers({
           working={working ? t('results.sending') : undefined}
         >
           <p>{t('admin.teamMemberOutWhom', { member: labelOf(asking), team: team.name })}</p>
+          {saidAfter !== null && <p>{saidAfter}</p>}
         </Prompt>
       )}
 

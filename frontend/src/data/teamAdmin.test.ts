@@ -57,6 +57,19 @@ const member = (
 })
 
 describe('who administers a team', () => {
+  /* THE SERVER'S ANSWER WINS WHERE THERE IS ONE (owner, PDL 20.12.2026, R2: „Isti obračun važi u tabeli, prozorima,
+     pravima organizatora i obradi izmena”): the founder who is neither the seat nor the longest leads, because the
+     server says so, and a team the server says nobody leads is led by nobody whoever stands in it. */
+  it('is who the server says leads it, where the server says it', () => {
+    const roster = [member('000001', 1, 2014), member('000002', 1, 2020)]
+    const leading = { memberNumber: '000002', ground: 'founder' as const, nextMemberNumber: '000001', nextGround: 'longest' as const }
+
+    expect(teamAdminOf(team({ leading }), roster)).toBe('000002')
+    expect(teamAdminOf(team({ leading: null }), [])).toBeNull()
+    /* And not once the roster this was handed has lost him: the server named him before the visit emptied it. */
+    expect(teamAdminOf(team({ leading }), [member('000001', 1, 2014)])).toBe('000001')
+  })
+
   it('is the member who founded it, while they are still in it', () => {
     expect(
       teamAdminOf(team(), [member('000001', 1, 2019), member('000002', 1, 2017)]),
