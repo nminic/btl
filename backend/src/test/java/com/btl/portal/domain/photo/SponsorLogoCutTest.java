@@ -172,6 +172,18 @@ class SponsorLogoCutTest {
 	}
 
 	@Test
+	void aFaintPixelAloneOnNothingIsStillSeenAndHoldsTheCutOpenToIt() throws IOException {
+		/* The ground is nothing and the one pixel in the corner is alpha 100: seen, so it is not rim. A threshold that
+		 * counted anything short of opaque as nothing would cut it away and leave 32x16 (a mark with nothing beside it). */
+		BufferedImage picture = drawn(90, 40, 0, 40, 8, 32, 16);
+
+		picture.setRGB(0, 0, 0x64FFFFFF);
+
+		assertThat(size(read(SponsorLogoCut.of(written(picture, "png"), "image/png").get(Place.STRIP))))
+				.isEqualTo("72x24");
+	}
+
+	@Test
 	void aPictureIsHalvedOnlyWhileBothHalvesAreStillAtLeastTheSizeAsked() {
 		/* 400 by 100 to 100 by 40: halved once to 200 by 50, and not again, because 25 is less than 40 though 100 is
 		   not less than 100. Then drawn at the size asked. */
