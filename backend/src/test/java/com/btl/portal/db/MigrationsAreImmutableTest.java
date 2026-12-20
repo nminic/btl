@@ -1042,7 +1042,16 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   row standing can refuse it. 123 and not 121: PR 932 (phase 2 of Takmicari) holds 121 and 122 and was
 			   merged first. Pinned LAST, when the file was final (CLAUDE.md,
 			   section 9). */
-			new Applied("123", "V123__a_sponsor_keeps_its_logo_cut_for_each_place.sql", -1014223166));
+			new Applied("123", "V123__a_sponsor_keeps_its_logo_cut_for_each_place.sql", -1014223166),
+
+			/* V124. A cancellation of a payment that leaves the credit remembers where the book of balance stood (owner,
+			   20.12.2026, PDL „tri pitanja posle PR-a 936”, „Granica u tragu storna”): one column of the trail and its rule.
+			   Measured over the rows production holds (ACancellationRemembersTheBookCarriedOverTest). 124 and no other: main
+			   stood at V123.
+
+			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			new Applied("124", "V124__a_cancellation_that_leaves_the_credit_remembers_where_the_book_stood.sql",
+					1581919389));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {
