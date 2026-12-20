@@ -590,14 +590,15 @@ class MemberMembershipApi {
 			book.reversed(member.get(), season, currencyOf.of(member.get()), true, asking.account(), name);
 		}
 
-		/* THE TRAIL BEFORE THE PAYMENT IS MARKED, because a cancelled payment names it (V121). And a cancellation of a
-		   payment that leaves the credit remembers the last line of his book: „Granica u tragu storna: zapis storna
-		   pamti dokle je knjiga balansa stigla, pa kasniji storno iste sezone (npr. „Greška u evidenciji” nove uplate)
-		   ne skida višak koji je raniji storno ostavio” (owner, 20.12.2026, V126). Without it the surplus left here
-		   would still be the season's when it is paid again. */
-		Long bookReached = theCreditStays && Basis.PAYMENT.word().equals(held.get().basis())
-				? book.lastLineOf(member.get()).orElse(null)
-				: null;
+		/* THE TRAIL BEFORE THE PAYMENT IS MARKED, because a cancelled payment names it (V121). And EVERY cancellation that
+		   undoes what was booked ends the pass, so it remembers the last line of his book, taken after the reversal
+		   above, whatever that took off: „Granica u tragu storna: zapis storna pamti dokle je knjiga balansa stigla, pa
+		   kasniji storno iste sezone (npr. „Greška u evidenciji” nove uplate) ne skida višak koji je raniji storno
+		   ostavio” (owner, 20.12.2026, V126). ONE threshold for every act that ends a pass, read by every reading of the
+		   season (`ReversingAMembership.whatTheSeasonHolds`): an error over a credit spent whole writes no reversal, and
+		   without the threshold the next error of the season freed the old line again (review of PR 936, round five).
+		   A withdrawal leaves the payment standing, and a reactivation on it is the same pass, so it writes none. */
+		Long bookReached = undoes ? book.lastLineOf(member.get()).orElse(null) : null;
 		long change = trail(member.get(), season, "cancelled", held.get().basis(), null, typed.reason(), note,
 				bookReached, freedLine, asking.account(), name);
 
@@ -781,7 +782,11 @@ class MemberMembershipApi {
 				Balance.Money.nothingIn(currencyOf.of(member)), true, asking.account());
 		carried(member, season, first);
 
-		trail(member, season, "basisChanged", held.basis(), Basis.FEE_EXEMPT.word(), asking.account(), name);
+		/* THE PAYMENT'S PASS ENDS HERE, so the trail remembers how far his book has come, after the reversal above and
+		   whatever it took off, for the reason the cancellation gives (`cancelling`, „ONE threshold”): a credit spent
+		   whole writes no reversal, and the next reading of the season would otherwise find the old surplus again. */
+		trail(member, season, "basisChanged", held.basis(), Basis.FEE_EXEMPT.word(), null, null,
+				book.lastLineOf(member).orElse(null), null, asking.account(), name);
 		tell(member, WhatAMembershipChangeSays.basisChanged(season, Basis.FEE_EXEMPT));
 
 		return ResponseEntity.ok(new Changed(season, Basis.FEE_EXEMPT.word()));

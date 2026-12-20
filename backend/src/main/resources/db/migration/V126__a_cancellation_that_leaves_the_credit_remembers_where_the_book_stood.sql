@@ -12,14 +12,21 @@
  * payment's pass: paid again and cancelled for „Greška u evidenciji”, the season would still hold the old surplus and
  * take it back. Measured on PR 936 before this file: a balance of 700 went to nought.
  *
- * WHAT IS WRITTEN: the key of the last line of the member's book at the moment of the cancellation, when the
- * cancellation leaves the credit; nothing otherwise, and nothing for a member whose book is empty. The season's
- * lines are read after that key as well as after its last reversal.
+ * ONE THRESHOLD, WRITTEN BY EVERY ACT THAT ENDS A PASS OF A SEASON. The key of the last line of the member's book,
+ * taken after the act has written whatever it writes to the book, is written by every act that ends the payment a
+ * season stood on: a cancellation that undoes the payment („Stornirana uplata”, „Greška u evidenciji”, „Drugi
+ * razlog” undoing it) and the change of a payment into an exemption, whether or not anything came off the balance.
+ * Every reading of a season (`ReversingAMembership.whatTheSeasonHolds`: the reversal, the window's amount, the line
+ * an error frees) starts after the latest such key, so a pass that ended is never read again. A withdrawal and
+ * „Drugi razlog” that leaves the payment write none: the payment stands and a reactivation on it is the same pass.
+ * Nothing is written for a member whose book is empty.
  *
- * ONLY A CANCELLATION OF A PAYMENT THAT LEAVES THE CREDIT carries it, and the rule says so in the one direction the
- * schema can see: a cancellation of a payment for „Stornirana uplata” or „Drugi razlog”. Whether „Drugi razlog” undid
- * the payment is the payment's to say (`payment.cancelled_by_change`), so a key on „Drugi razlog” that left the
- * payment standing is not refused here; the route writes none.
+ * Why one threshold for all of them and not a key for each case (the fifth round of review of PR 936, 20.12.2026):
+ * „Greška u evidenciji” over a credit spent whole writes no reversal, and the change into an exemption over one
+ * writes none either, so until then the next „Greška” of the season found the old surplus again and freed its line a
+ * second time, or took an old surplus back out of a later, unrelated credit. The rule
+ * `membership_change_book_reached_by_a_pass_that_ended` says which acts may carry the key, and the route writes it on
+ * every one of them. It follows from the owner's decisions „Granica u tragu storna” (PDL „1a” (a)) and „1g”.
  *
  * NO FOREIGN KEY, on purpose: the key is a mark of how far the book had come, compared with other keys of the same
  * book and never followed, and a line of the book is never deleted (V38, written once).
@@ -83,9 +90,10 @@ alter table membership_change
     add column book_reached bigint;
 
 alter table membership_change
-    add constraint membership_change_book_reached_by_a_credit_left
+    add constraint membership_change_book_reached_by_a_pass_that_ended
         check (book_reached is null
-            or (action = 'cancelled' and basis_before = 'payment' and reason in ('paymentReversed', 'other')));
+            or (action = 'cancelled' and reason in ('paymentReversed', 'recordingError', 'other'))
+            or (action = 'basisChanged' and basis_before = 'payment'));
 
 comment on column membership_change.book_reached is
     'The key of the last line of the member''s book of balance when a cancellation of a payment left the surplus it '
