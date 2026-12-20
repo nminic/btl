@@ -2479,6 +2479,7 @@
       "other": "Sa trkom odlazi i {count} rezultata."
     },
     "raceTakesNothing": "Trka nema rezultata.",
+    "raceTakesUnknown": "Broj rezultata koji odlaze sa trkom još nije poznat.",
     "resultWhose": "{who}, {race}, {figure}"
   }
 }

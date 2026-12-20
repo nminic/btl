@@ -2479,6 +2479,7 @@
       "other": "{count} results go with the race."
     },
     "raceTakesNothing": "The race has no results.",
+    "raceTakesUnknown": "How many results go with the race is not known yet.",
     "resultWhose": "{who}, {race}, {figure}"
   }
 }

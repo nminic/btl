@@ -1,5 +1,5 @@
 import { configure, getConfig, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import type { BtlEvent, Race, Result } from '../../data/types'
 import { inputElement, must } from '../../test/at'
@@ -22,7 +22,7 @@ const ADDRESS = '/sr/administracija/dogadjaji-pregled'
 
 /* EVERY WAIT OF THIS FILE HAS HALF THE CLOCK OF A CASE (the shape of `saveWhileSaving.test.tsx`, `btl/CLAUDE.md`
    section 25), so a wait that does not come true fails on its own assertion and never on the clock of the case: a series
-   of mutations reads a failure on the clock as „not measured”. Held by the last case of this file. */
+   of mutations reads a failure on the clock as „not measured”. Held by the case „the clock of a wait”. */
 configure({ asyncUtilTimeout: SLOW / 2 })
 
 /** The day the cases are read on: the day of the newest event of the sample, so an event of „today” exists. */
@@ -78,6 +78,24 @@ async function opened(path = ADDRESS) {
 
 beforeEach(() => {
   clearResourceCache()
+})
+
+/* EVERY SERVER A CASE PUT IN PLACE IS TAKEN AWAY AFTER IT, the last first, whether the case passed or not: a case that
+   fails before its own `stop` must not hand its answers to the next case. */
+const servers: (() => void)[] = []
+
+function serving(answers: Parameters<typeof serverThat>[0]) {
+  const server = serverThat(answers)
+
+  servers.push(server.stop)
+
+  return server
+}
+
+afterEach(() => {
+  for (const stop of servers.splice(0).reverse()) {
+    stop()
+  }
 })
 
 describe('the list', () => {
@@ -235,7 +253,7 @@ describe('the list', () => {
   it('counts the results through the races of an event and not through the address a result carries', async () => {
     /* Every result is served naming an address no event has, so a count of the address is nought and a count of the
        races is the count (the shape of `adminEntities.test.tsx`, „counts the results through the races”). */
-    const server = serverThat((path) =>
+    const server = serving((path) =>
       path === '/api/results'
         ? new Response(JSON.stringify(servedResults.map((one) => ({ ...one, eventSlug: 'nowhere' }))), {
             status: 200,
@@ -265,7 +283,7 @@ describe('the list', () => {
 describe('a result entered in the row', () => {
   /** Opens the row under the race of today's event, and gives back what the server was asked. */
   async function entering(answer: (path: string, init: RequestInit | undefined) => Response | null = () => did()) {
-    const server = serverThat((path, init) => ((init?.method ?? 'GET') === 'GET' ? null : answer(path, init)))
+    const server = serving((path, init) => ((init?.method ?? 'GET') === 'GET' ? null : answer(path, init)))
     const user = setupUser()
 
     await opened()
@@ -364,7 +382,7 @@ describe('a result entered in the row', () => {
 
 describe('a result changed and deleted in its row', () => {
   it('changes the time in place over the route of the event page, and Escape gives the row back', async () => {
-    const server = serverThat((_, init) => ((init?.method ?? 'GET') === 'GET' ? null : did()))
+    const server = serving((_, init) => ((init?.method ?? 'GET') === 'GET' ? null : did()))
     const user = setupUser()
     const his = must(RESULTS.find((one) => one.raceId === ITS_RACE.id), 'the result of the race')
 
@@ -392,7 +410,7 @@ describe('a result changed and deleted in its row', () => {
   }, SLOW)
 
   it('deletes a result, a race and an event each after a question, over the routes of today', async () => {
-    const server = serverThat((_, init) => ((init?.method ?? 'GET') === 'GET' ? null : did()))
+    const server = serving((_, init) => ((init?.method ?? 'GET') === 'GET' ? null : did()))
     const user = setupUser()
     const his = must(RESULTS.find((one) => one.raceId === ITS_RACE.id), 'the result of the race')
 
@@ -481,7 +499,7 @@ describe('the window „Podaci događaja”', () => {
 
 describe('a read that failed', () => {
   it('says that the results were not loaded, and the count says so instead of nought', async () => {
-    const server = serverThat((path) => (path === '/api/results' ? new Response('', { status: 500 }) : null))
+    const server = serving((path) => (path === '/api/results' ? new Response('', { status: 500 }) : null))
 
     await opened()
 
@@ -496,4 +514,388 @@ describe('the clock of a wait', () => {
   it('is half the clock of a case, so a wait that does not come true is told by its assertion', () => {
     expect(getConfig().asyncUtilTimeout).toBeLessThan(SLOW)
   })
+})
+
+/* A SMALL WORLD OF ITS OWN, for the kinds of race and the shapes of a result the sample does not carry: a race to a time
+   limit, a free race, a race of a length, a run of nobody with a number, a run whose name only the list of members
+   knows, and an event with no country. Every other address is the sample's. */
+const OWN = { event: 9001, timed: 9101, free: 9102, length: 9103 }
+
+const OWN_EVENT = { ...OF_TODAY, id: OWN.event, slug: 'palic-2026', name: 'Ultramaraton Palić', city: 'Palić', country: '', date: TODAY }
+
+const ownRace = (id: number, name: string, kind: string, more: Record<string, unknown> = {}) => ({
+  id,
+  eventId: OWN.event,
+  name,
+  renamed: true,
+  date: TODAY,
+  kind,
+  limitSeconds: 0,
+  distanceKm: 0,
+  ascentM: 0,
+  descentM: 0,
+  category: 'short',
+  dots: [],
+  ...more,
+})
+
+const ownResult = (id: number, raceId: number, memberNumber: string | null, more: Record<string, unknown> = {}) => ({
+  ...must(servedResults[0], 'a served result'),
+  id,
+  raceId,
+  memberNumber,
+  eventSlug: 'palic-2026',
+  runner: null,
+  ...more,
+})
+
+const OWN_ANSWERS: Record<string, unknown> = {
+  '/api/events': [OWN_EVENT],
+  '/api/races': [
+    ownRace(OWN.timed, 'Palić 24h', 'time', { limitSeconds: 86400 }),
+    ownRace(OWN.free, 'Palić slobodna', 'free'),
+    ownRace(OWN.length, 'Palić 10K', 'length', { distanceKm: 10, ascentM: 5, descentM: 5 }),
+  ],
+  '/api/results': [
+    ownResult(9201, OWN.timed, '000002', { distanceKm: 168.42, points: 90 }),
+    ownResult(9202, OWN.length, null, { points: 20, seconds: 3000 }),
+    ownResult(9203, OWN.length, '000003', { points: 30, seconds: 2900 }),
+  ],
+  '/api/unscored-results': [],
+}
+
+const json = (body: unknown, status = 200): Response =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+
+/** The small world, every write answered by `write`, or 204. */
+function ownWorld(write: (path: string, init: RequestInit | undefined) => Response | null = () => did()) {
+  return serving((path, init) => {
+    if ((init?.method ?? 'GET') !== 'GET') {
+      return write(path, init)
+    }
+
+    return path in OWN_ANSWERS ? json(OWN_ANSWERS[path]) : null
+  })
+}
+
+async function ownOpened() {
+  const user = setupUser()
+
+  await opened()
+  await user.click(screen.getByRole('button', { name: 'Raširi: Ultramaraton Palić' }))
+
+  return user
+}
+
+describe('the kinds of race and the shapes of a result', () => {
+  it('says a timed race by its limit, a free race by its word, and the place with no country', async () => {
+    const server = ownWorld()
+
+    await ownOpened()
+
+    expect(rowOf('Ultramaraton Palić')).toHaveTextContent('Palić')
+    expect(rowOf('Ultramaraton Palić')).not.toHaveTextContent(',')
+    expect(rowOf('Ultramaraton Palić')).toHaveTextContent('3 trke · 3 rezultata')
+    expect(screen.getByText('vremenska · 24 h')).toBeInTheDocument()
+    expect(screen.getByText('slobodna')).toBeInTheDocument()
+    expect(screen.getByText('10 km · ↑5 ↓5')).toBeInTheDocument()
+    /* A run on a timed race is the distance run; a run of nobody with a number is the portal's word for him; a run
+       whose result names nobody is named off the list of members. */
+    expect(screen.getByRole('button', { name: /^168,420 km, izmeni rezultat:/ })).toBeInTheDocument()
+    expect(screen.getByText('Član lige')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Anđelija Vukotić' })).toBeInTheDocument()
+    server.stop()
+  }, SLOW)
+
+  it('asks a timed race for the distance and the climb, and a free race for the time as well', async () => {
+    const server = ownWorld()
+    const user = await ownOpened()
+
+    await user.click(screen.getByRole('button', { name: '+ Rezultat: Palić 24h' }))
+    await user.type(screen.getByRole('combobox', { name: 'Član, Palić 24h' }), '000004')
+    await user.keyboard('{ArrowDown}{Enter}{Enter}')
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText('Upiši sve tražene vrednosti.')).toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: 'Pređeno (km)' }), '142,05')
+    await user.type(screen.getByRole('textbox', { name: 'Uspon (m)' }), '10')
+    await user.type(screen.getByRole('textbox', { name: 'Spust (m)' }), '10')
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+
+    await waitFor(() => {
+      expect(writes(server.asked)).toHaveLength(1)
+    })
+    expect(bodyOf(writes(server.asked)[0])).toEqual({
+      rows: [{ memberNumber: '000004', distanceKm: 142.05, ascentM: 10, descentM: 10, seconds: null }],
+    })
+    expect(await screen.findByText(/Palić 24h, 142,05 km\.$/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Odustani' }))
+    expect(screen.queryByRole('combobox', { name: 'Član, Palić 24h' })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: '+ Rezultat: Palić slobodna' }))
+    expect(screen.getAllByRole('textbox').map((one) => one.getAttribute('aria-label') ?? one.closest('label')?.textContent)).toEqual(
+      expect.arrayContaining(['Pređeno (km)', 'Uspon (m)', 'Spust (m)', 'Vreme (h:mm:ss)']),
+    )
+    server.stop()
+  }, SLOW)
+
+  it('asks for a member when Enter is pressed in an empty box', async () => {
+    const server = ownWorld()
+    const user = await ownOpened()
+
+    await user.click(screen.getByRole('button', { name: '+ Rezultat: Palić 10K' }))
+    await user.keyboard('{Enter}')
+
+    expect(await screen.findByText('Izaberi člana sa spiska.')).toBeInTheDocument()
+    expect(writes(server.asked)).toEqual([])
+    server.stop()
+  }, SLOW)
+
+  it('says the reason of the one row the server refused, and a refusal with no reason', async () => {
+    let answers = 0
+    const server = ownWorld(() => {
+      answers += 1
+
+      return answers === 1
+        ? json({ reason: 'aRowIsWrong', rows: [{ row: 0, reason: 'heHasAResultOnThisRace' }] }, 400)
+        : new Response(null, { status: 500 })
+    })
+    const user = await ownOpened()
+
+    await user.click(screen.getByRole('button', { name: '+ Rezultat: Palić 10K' }))
+    await user.type(screen.getByRole('combobox', { name: 'Član, Palić 10K' }), '000004')
+    await user.keyboard('{ArrowDown}{Enter}{Enter}0:40:00{Enter}')
+
+    expect(await screen.findByText(/Član već ima rezultat na ovoj trci/)).toBeInTheDocument()
+
+    await user.keyboard('{Enter}')
+    await waitFor(() => {
+      expect(answers).toBe(2)
+    })
+    expect(screen.queryByText(/Član već ima rezultat na ovoj trci/)).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Vreme (h:mm:ss)' })).toHaveValue('0:40:00')
+    server.stop()
+  }, SLOW)
+
+  it('changes a result once on two presses, refuses a time of two parts, and says the refusal of the server', async () => {
+    let answers = 0
+    const server = ownWorld(() => {
+      answers += 1
+
+      return refused('theRunIsImpossible')
+    })
+    const user = await ownOpened()
+
+    await user.click(screen.getByRole('button', { name: /^48:20, izmeni rezultat: Anđelija/ }))
+    await user.click(screen.getByRole('button', { name: 'Odustani' }))
+    await user.click(screen.getByRole('button', { name: /^48:20, izmeni rezultat: Anđelija/ }))
+
+    const clock = screen.getByRole('textbox', { name: 'Vreme (h:mm:ss)' })
+
+    await user.clear(clock)
+    await user.type(clock, '48:20{Enter}')
+    expect(await screen.findByText(/Vreme se upisuje sa sva tri dela/)).toBeInTheDocument()
+    expect(answers).toBe(0)
+
+    await user.clear(clock)
+    await user.type(clock, '0:48:20')
+    await user.keyboard('{Enter}{Enter}')
+    await waitFor(() => {
+      expect(answers).toBe(1)
+    })
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+    await waitFor(() => {
+      expect(answers).toBe(2)
+    })
+    server.stop()
+  }, SLOW)
+
+  it('folds and unfolds with the arrows, and the name of a race and „Nova trka” open the window of the event', async () => {
+    const server = ownWorld()
+    const user = await ownOpened()
+    const fold = screen.getByRole('button', { name: 'Skupi: Ultramaraton Palić' })
+
+    fold.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByRole('button', { name: 'Skupi: Ultramaraton Palić' })).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard('{ArrowLeft}')
+    expect(screen.getByRole('button', { name: 'Raširi: Ultramaraton Palić' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('slobodna')).toBeNull()
+    await user.keyboard('{ArrowLeft}{ArrowRight}')
+    expect(screen.getByText('slobodna')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Skupi: Palić 10K' }))
+    expect(screen.queryByRole('link', { name: 'Anđelija Vukotić' })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Podaci događaja, trka Palić 10K' }))
+    expect(await screen.findByRole('dialog', { name: 'Podaci događaja: Ultramaraton Palić' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Zatvori' }))
+    await user.click(screen.getByRole('button', { name: 'Nova trka na događaju Ultramaraton Palić' }))
+    expect(await screen.findByRole('dialog', { name: 'Podaci događaja: Ultramaraton Palić' })).toBeInTheDocument()
+    server.stop()
+  }, SLOW)
+})
+
+describe('the window and the questions, and what they do when put away', () => {
+  it('copies from the window, gives the list its choice back, and deletes from the window', async () => {
+    const user = setupUser()
+    const { router } = await opened(`${ADDRESS}?godina=2026`)
+
+    await user.click(rowOf(OF_TODAY.name).querySelector('.event-table__open') ?? document.body)
+    await screen.findByRole('dialog', { name: `Podaci događaja: ${OF_TODAY.name}` })
+    await user.click(screen.getByRole('button', { name: 'Kopiraj događaj' }))
+    expect(await screen.findByRole('dialog', { name: `Kopija događaja: ${OF_TODAY.name}` })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Zatvori' }))
+    await waitFor(() => {
+      expect(router.state.location.search).toBe('?godina=2026')
+    })
+
+    await user.click(rowOf(OF_TODAY.name).querySelector('.event-table__open') ?? document.body)
+    await screen.findByRole('dialog', { name: `Podaci događaja: ${OF_TODAY.name}` })
+    await user.click(screen.getByRole('button', { name: 'Obriši događaj' }))
+    expect(await screen.findByRole('dialog', { name: 'Obriši događaj?' })).toBeInTheDocument()
+    expect(router.state.location.search).toBe('?godina=2026')
+  }, SLOW)
+
+  it('closes a window the address opened onto the plain list', async () => {
+    const user = setupUser()
+    const { router } = renderAt(`${ADDRESS}?nov=2027-05-08`, 'superadmin', null, undefined, TODAY)
+
+    await screen.findByRole('dialog', { name: 'Novi događaj' })
+    await user.click(screen.getByRole('button', { name: 'Zatvori' }))
+    await waitFor(() => {
+      expect(router.state.location.search).toBe('')
+    })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  }, SLOW)
+
+  it('puts each question away with „Odustani” and sends nothing, and says a refusal of the server', async () => {
+    const server = ownWorld(() => refused('theAddressIsTaken', 409))
+    const user = await ownOpened()
+
+    for (const [opener, asks] of [
+      [/^Obriši rezultat /, 'Obriši rezultat?'],
+      ['Obriši trku Palić 10K', 'Obriši trku?'],
+      ['Obriši događaj Ultramaraton Palić', 'Obriši događaj?'],
+    ] as const) {
+      await user.click(screen.getAllByRole('button', { name: opener })[0] ?? document.body)
+      await user.click(within(await screen.findByRole('dialog', { name: asks })).getByRole('button', { name: 'Odustani' }))
+      expect(screen.queryByRole('dialog')).toBeNull()
+    }
+
+    expect(writes(server.asked)).toEqual([])
+
+    await user.click(screen.getByRole('button', { name: 'Obriši trku Palić 10K' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Obriši trku?' })
+
+    expect(sheet).toHaveTextContent('Sa trkom odlaze i 2 rezultata.')
+    await user.click(within(sheet).getByRole('button', { name: 'Obriši trku' }))
+    expect(await within(sheet).findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Obriši trku?' })).toBeInTheDocument()
+    await user.click(within(sheet).getByRole('button', { name: 'Odustani' }))
+    await user.click(screen.getByRole('button', { name: 'Obriši trku Palić slobodna' }))
+    expect(await screen.findByRole('dialog', { name: 'Obriši trku?' })).toHaveTextContent('Trka nema rezultata.')
+    server.stop()
+  }, SLOW)
+})
+
+describe('a search that finds nothing, and a period with nothing in it', () => {
+  it('names the year it looked in, and the other period of that year, or every year of this one', async () => {
+    const user = setupUser()
+    /* The event of today is in Prošli of its year; asked in Predstojeći of the same year, it is found in Prošli of it. */
+    renderAt(`${ADDRESS}?period=predstojeci&godina=2026`, 'superadmin', null, undefined, TODAY)
+    await user.type(await screen.findByRole('searchbox', { name: 'Događaj, mesto ili član' }), OF_TODAY.name)
+
+    expect(await screen.findByText(`U Predstojećim za 2026. nema pogotka za "${OF_TODAY.name}".`)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^U Prošlim za 2026\. ima / })).toBeInTheDocument()
+
+    /* Asked in Prošli of another year, it is found in Prošli of every year. */
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Period' }), 'past')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Godina' }), '2014')
+    expect(await screen.findByRole('button', { name: /^U Prošlim, u svim godinama, ima / })).toBeInTheDocument()
+
+    /* And „Sve godine” puts it back in the list. */
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Godina' }), '')
+    /* Every edition of its name, of every year. */
+    expect((await screen.findAllByRole('button', { name: `Podaci događaja: ${OF_TODAY.name}` })).length).toBeGreaterThan(1)
+  }, SLOW)
+
+  it('names Predstojeći of the year where a search of Prošli of a year still ahead finds nothing', async () => {
+    const user = setupUser()
+    /* Every event of 2027 is still ahead on the day the cases are read on. */
+    const ahead = must(EVENTS.find((one) => one.kind === 'race' && one.date.startsWith('2027')), 'an event of 2027')
+
+    renderAt(`${ADDRESS}?godina=2027`, 'superadmin', null, undefined, TODAY)
+    await user.type(await screen.findByRole('searchbox', { name: 'Događaj, mesto ili član' }), ahead.name)
+    await user.click(await screen.findByRole('button', { name: /^U Predstojećim za 2027\. ima / }))
+
+    expect((await screen.findAllByRole('button', { name: `Podaci događaja: ${ahead.name}` })).length).toBeGreaterThan(0)
+    expect(screen.getByRole('combobox', { name: 'Period' })).toHaveValue('upcoming')
+  }, SLOW)
+
+  it('offers no other place where nothing is found anywhere, and says an empty period plainly', async () => {
+    const user = setupUser()
+
+    await opened()
+    await user.type(screen.getByRole('searchbox', { name: 'Događaj, mesto ili član' }), 'qqqqqq')
+    expect(await screen.findByText('U Prošlim nema pogotka za "qqqqqq".')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /ima \d/ })).toBeNull()
+    await user.clear(screen.getByRole('searchbox', { name: 'Događaj, mesto ili član' }))
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Period' }), 'upcoming')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Godina' }), '2014')
+    expect(await screen.findByText('Nema predstojećih događaja.')).toBeInTheDocument()
+  }, SLOW)
+
+  it('says a past with nothing in it plainly', async () => {
+    renderAt(`${ADDRESS}?godina=2027`, 'superadmin', null, undefined, '2014-01-01')
+
+    expect(await screen.findByText('Nema prošlih događaja.')).toBeInTheDocument()
+  }, SLOW)
+})
+
+describe('the reads that failed, further', () => {
+  it('says the events were not loaded and asks again', async () => {
+    let failing = true
+    const server = serving((path) => (path === '/api/events' && failing ? new Response('', { status: 500 }) : null))
+    const user = setupUser()
+
+    renderAt(ADDRESS, 'superadmin', null, undefined, TODAY)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Događaji nisu učitani.')
+    failing = false
+    await user.click(screen.getByRole('button', { name: 'Ponovi' }))
+    expect(await screen.findByRole('treegrid', { name: 'Događaji (administracija)' })).toBeInTheDocument()
+    server.stop()
+  }, SLOW)
+
+  it('asks the results and the comments again, and while they fail says no count and no comment', async () => {
+    let failing = true
+    const server = serving((path) =>
+      (path === '/api/results' || path === '/api/comments') && failing ? new Response('', { status: 500 }) : null,
+    )
+    const user = setupUser()
+
+    await opened()
+
+    const row = rowOf(OF_TODAY.name)
+
+    expect(row).not.toHaveTextContent('bez komentara')
+    await user.click(within(row).getByRole('button', { name: `Raširi: ${OF_TODAY.name}` }))
+    expect(screen.getAllByText('nije učitano').length).toBeGreaterThan(1)
+
+    await user.click(screen.getByRole('button', { name: `Obriši trku ${ITS_RACE.name}` }))
+    expect(await screen.findByRole('dialog', { name: 'Obriši trku?' })).toHaveTextContent('još nije poznat')
+    await user.click(screen.getByRole('button', { name: 'Odustani' }))
+    await user.click(screen.getByRole('button', { name: `Obriši događaj ${OF_TODAY.name}` }))
+    expect(await screen.findByRole('dialog', { name: 'Obriši događaj?' })).toHaveTextContent('nije poznat')
+    await user.click(screen.getByRole('button', { name: 'Odustani' }))
+
+    failing = false
+    await user.click(screen.getByRole('button', { name: 'Ponovi' }))
+    await waitFor(() => {
+      expect(screen.queryByText('nije učitano')).toBeNull()
+    })
+    server.stop()
+  }, SLOW)
 })

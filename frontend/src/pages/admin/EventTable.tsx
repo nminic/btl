@@ -26,6 +26,7 @@ import {
   PAGE_PARAM,
   periodIn,
   racesOf,
+  everyResult,
   resultsAt,
   resultsOf,
   search,
@@ -43,8 +44,8 @@ const WINDOW_WORDS = ['nov', 'izmena', 'kopija'] as const
 
 /** Every window of the table besides „Podaci događaja”, one at a time. */
 type Opened =
-  | { act: 'deleteEvent'; event: BtlEvent; races: number; results: number }
-  | { act: 'deleteRace'; race: Race; event: BtlEvent; results: number }
+  | { act: 'deleteEvent'; event: BtlEvent; races: number; results: number | null }
+  | { act: 'deleteRace'; race: Race; results: number | null }
   | { act: 'deleteResult'; result: Result; race: Race; who: string; figure: string }
 
 /** A read that follows every drop of its name, so a write anywhere on the page draws the table again. */
@@ -80,7 +81,12 @@ export function EventTable() {
      period, year and page: the old form empties the whole address when it is done (`AdminEvents.tsx`, `onDone`). */
   const beforeTheWindow = useRef<string | null>(null)
   const paramsText = params.toString()
-  const windowAsked = WINDOW_WORDS.find((word) => params.has(word))
+  /* The window the address asks for, and what it names: the first of the three words the address carries. */
+  const asked: DataWindow | undefined = WINDOW_WORDS.flatMap((word) => {
+    const value = params.get(word)
+
+    return value === null ? [] : [{ word, value }]
+  })[0]
 
   useEffect(() => {
     const left = new URLSearchParams(paramsText)
@@ -92,10 +98,7 @@ export function EventTable() {
     const back = beforeTheWindow.current
 
     beforeTheWindow.current = null
-
-    if (back !== paramsText) {
-      setParams(new URLSearchParams(back), { replace: true })
-    }
+    setParams(new URLSearchParams(back), { replace: true })
   }, [paramsText, setParams])
 
   const events = useFollowing<BtlEvent[]>('events')
@@ -131,12 +134,10 @@ export function EventTable() {
               type="button"
               className="button button--secondary"
               onClick={() => {
-                if (events.status === 'error') {
-                  events.readAgain()
-                }
-
-                if (races.status === 'error') {
-                  races.readAgain()
+                for (const read of [events, races]) {
+                  if (read.status === 'error') {
+                    read.readAgain()
+                  }
                 }
               }}
             >
@@ -152,12 +153,21 @@ export function EventTable() {
 
   /* Every result, scored and unscored, while both are here, and nothing until then: a count that is not known is not
      written as nought (the plan, „Rezultati događaja se učitavaju: … broj rezultata se ne izmišlja”). */
-  const allResults = scored.status === 'ready' && unscored.status === 'ready' ? [...scored.data, ...unscored.data] : null
+  const allResults = everyResult(scored, unscored)
   /* A READ BESIDE THE LIST THAT FAILED IS SAID, with the button that asks again (the plan, „Greška pri učitavanju:
      Rečenica šta nije uspelo i dugme „Ponovi”; pretraga, izbor i mesto u spisku ostaju”): the results, without which
      no count is known and no member is found; the comments; and the members, without whom a row names a number and
      the box of a member offers nobody. The table stands, because the events and the races are here. */
   const failedBeside = [scored, unscored, comments, runners].flatMap((read) => (read.status === 'error' ? [read] : []))
+
+  /** „Obriši događaj?”, from the column Akcije or from the window, with what goes with the event as far as it is known. */
+  const everyRace = races.data
+
+  function askToDelete(event: BtlEvent) {
+    const mine = everyRace.filter((race) => race.eventId === event.id)
+
+    setOpened({ act: 'deleteEvent', event, races: mine.length, results: allResults === null ? null : resultsAt(allResults, mine) })
+  }
 
   return (
     <div className="member event-table">
@@ -182,7 +192,7 @@ export function EventTable() {
         events={eventsShown(events.data)}
         races={races.data}
         results={allResults}
-        resultsFailed={scored.status === 'error' || unscored.status === 'error'}
+        resultsFailed={[scored, unscored].some((read) => read.status === 'error')}
         comments={dataOr(comments, null)}
         runners={dataOr(runners, [])}
         today={today}
@@ -194,24 +204,18 @@ export function EventTable() {
         onChoose={(nextPeriod, nextYear) => setParams(addressWith(params, nextPeriod, nextYear), { replace: true })}
         onWindow={openTheWindow}
         onOpen={setOpened}
+        onDeleteEvent={askToDelete}
         onSaid={say}
       />
-      {windowAsked !== undefined && (
+      {asked !== undefined && (
         <EventData
-          key={`${windowAsked}=${params.get(windowAsked) ?? ''}`}
-          asked={{ word: windowAsked, value: params.get(windowAsked) ?? '' } satisfies DataWindow}
+          key={`${asked.word}=${asked.value}`}
+          asked={asked}
           events={events.data}
           onCopy={(event) => openTheWindow('kopija', String(event.id))}
           onDelete={(event) => {
-            const mine = races.data.filter((race) => race.eventId === event.id)
-
             closeTheWindow()
-            setOpened({
-              act: 'deleteEvent',
-              event,
-              races: mine.length,
-              results: allResults === null ? -1 : resultsAt(allResults, mine),
-            })
+            askToDelete(event)
           }}
           onClose={closeTheWindow}
         />
@@ -220,7 +224,7 @@ export function EventTable() {
         <DeleteEvent
           event={opened.event}
           races={opened.races}
-          results={opened.results < 0 ? null : opened.results}
+          results={opened.results}
           onDone={() => {
             setOpened(null)
             dropWhatAnEventTakesWithIt()
@@ -276,6 +280,7 @@ function TheList({
   onChoose,
   onWindow,
   onOpen,
+  onDeleteEvent,
   onSaid,
 }: {
   events: BtlEvent[]
@@ -293,6 +298,7 @@ function TheList({
   onChoose: (period: Period, year: number | null) => void
   onWindow: (word: 'nov' | 'izmena' | 'kopija', value: string) => void
   onOpen: (opened: Opened) => void
+  onDeleteEvent: (event: BtlEvent) => void
   onSaid: (words: ReactNode) => void
 }) {
   const { t } = useI18n()
@@ -420,6 +426,7 @@ function TheList({
                   unfoldedBySearch={found?.unfold.get(event.id) ?? null}
                   onWindow={onWindow}
                   onOpen={onOpen}
+                  onDeleteEvent={onDeleteEvent}
                   onSaid={onSaid}
                 />
               ))}
@@ -510,7 +517,7 @@ function Cut({ whole, children }: { whole: string; children?: ReactNode }) {
 
 /** Where an event is: its town and its country. */
 function placeOf(event: BtlEvent): string {
-  return [event.city, event.country === '' ? '' : countryName(event.country)].filter(Boolean).join(', ')
+  return [event.city, countryName(event.country)].filter(Boolean).join(', ')
 }
 
 /** What a race measures, in the column „Mesto · mere”: the length and the climb, or that it is run to a time limit. */
@@ -555,6 +562,7 @@ function EventLines({
   unfoldedBySearch,
   onWindow,
   onOpen,
+  onDeleteEvent,
   onSaid,
 }: {
   event: BtlEvent
@@ -567,6 +575,7 @@ function EventLines({
   unfoldedBySearch: ReadonlySet<number> | null
   onWindow: (word: 'nov' | 'izmena' | 'kopija', value: string) => void
   onOpen: (opened: Opened) => void
+  onDeleteEvent: (event: BtlEvent) => void
   onSaid: (words: ReactNode) => void
 }) {
   const { locale, t } = useI18n()
@@ -644,9 +653,7 @@ function EventLines({
               danger
               word={t('eventTable.deleteEvent')}
               name={t('eventTable.deleteEventNamed', { name: event.name })}
-              onClick={() =>
-                onOpen({ act: 'deleteEvent', event, races: races.length, results: resultCount ?? -1 })
-              }
+              onClick={() => onDeleteEvent(event)}
             />
           </span>
         </td>
@@ -702,7 +709,7 @@ function EventLines({
                       danger
                       word={t('eventTable.deleteRace')}
                       name={t('eventTable.deleteRaceNamed', { name: race.name })}
-                      onClick={() => onOpen({ act: 'deleteRace', race, event, results: ran?.length ?? 0 })}
+                      onClick={() => onOpen({ act: 'deleteRace', race, results: ran === null ? null : ran.length })}
                     />
                   </span>
                 </td>

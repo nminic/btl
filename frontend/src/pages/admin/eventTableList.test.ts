@@ -5,6 +5,8 @@ import {
   addressWith,
   clockOf,
   eventsShown,
+  everyResult,
+  membersMatching,
   folded,
   inPeriod,
   onePage,
@@ -217,5 +219,37 @@ describe('a time typed into a row', () => {
     expect(clockOf(845)).toBe('0:14:05')
     expect(clockOf(93601)).toBe('26:00:01')
     expect(secondsIn(clockOf(4445))).toBe(4445)
+  })
+})
+
+describe('two of one kind', () => {
+  it('keeps two events of one day and one name in the order of their keys', () => {
+    const twins = [event(21, '2026-06-01', 'Avala'), event(20, '2026-06-01', 'Avala')]
+
+    expect(inPeriod(twins, 'past', null, TODAY).map((one) => one.id)).toEqual([20, 21])
+  })
+
+  it('keeps two runs of one time on an unscored race, and of one score on a scored one, in the order of their keys', () => {
+    const tied = [result(2, 5, 'a', 100, 10), result(1, 5, 'b', 100, 10)]
+
+    expect(resultsOf(tied, 5, false).map((one) => one.id)).toEqual([1, 2])
+    expect(resultsOf(tied, 5, true).map((one) => one.id)).toEqual([1, 2])
+  })
+
+  it('finds no member for an empty box', () => {
+    expect(membersMatching(RUNNERS, ' ').size).toBe(0)
+  })
+})
+
+describe('every result', () => {
+  const ready = (data: Result[]) => ({ status: 'ready' as const, data })
+
+  it('is both lists once both are here, and nothing while either is not', () => {
+    const one = result(1, 5, 'a', 100, 10)
+    const two = result(2, 6, 'b', 100, 0)
+
+    expect(everyResult(ready([one]), ready([two]))).toEqual([one, two])
+    expect(everyResult(ready([one]), { status: 'loading' })).toBeNull()
+    expect(everyResult({ status: 'loading' }, ready([two]))).toBeNull()
   })
 })

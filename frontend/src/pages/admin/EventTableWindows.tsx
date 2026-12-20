@@ -69,6 +69,11 @@ export function EventData({
   )
 }
 
+/** What the server refused, said in the window, and nothing while it has refused nothing. */
+function Refused({ answer, refusals }: { answer: Exclude<Answer, { got: 'done' }> | null; refusals: Record<string, string> }) {
+  return <div role="status">{answer === null ? null : <ServerSaid answer={answer} refusals={refusals} />}</div>
+}
+
 /** One request out of a window at a time, and the refusal it met (the shape of the screen „Timovi”, PR 938). */
 function useOneRequest() {
   const [working, setWorking] = useState(false)
@@ -133,7 +138,7 @@ export function DeleteEvent({
       <p>{event.name}</p>
       <p>{whatGoesWith(t, races, results)}</p>
       <p>{t('eventTable.cannotBeUndone')}</p>
-      <div role="status">{refused === null ? null : <ServerSaid answer={refused} refusals={WHEN_WRITING_AN_EVENT} />}</div>
+      <Refused answer={refused} refusals={WHEN_WRITING_AN_EVENT} />
     </Prompt>
   )
 }
@@ -149,7 +154,8 @@ export function DeleteRace({
   onClose,
 }: {
   race: Race
-  results: number
+  /** The results at the race, or nothing while they are not known (a read on its way or failed). */
+  results: number | null
   onDone: () => void
   onClose: () => void
 }) {
@@ -170,9 +176,15 @@ export function DeleteRace({
       working={working ? t('results.sending') : undefined}
     >
       <p>{race.name}</p>
-      <p>{results === 0 ? t('eventTable.raceTakesNothing') : t('eventTable.raceTakes', { count: results })}</p>
+      <p>
+        {results === null
+          ? t('eventTable.raceTakesUnknown')
+          : results === 0
+            ? t('eventTable.raceTakesNothing')
+            : t('eventTable.raceTakes', { count: results })}
+      </p>
       <p>{t('eventTable.cannotBeUndone')}</p>
-      <div role="status">{refused === null ? null : <ServerSaid answer={refused} refusals={WHEN_WRITING_A_RACE} />}</div>
+      <Refused answer={refused} refusals={WHEN_WRITING_A_RACE} />
     </Prompt>
   )
 }
@@ -215,7 +227,7 @@ export function DeleteResult({
     >
       <p>{t('eventTable.resultWhose', { who, race: race.name, figure })}</p>
       <p>{t('eventTable.cannotBeUndone')}</p>
-      <div role="status">{refused === null ? null : <ServerSaid answer={refused} refusals={THE_LEAGUE_ENTERING} />}</div>
+      <Refused answer={refused} refusals={THE_LEAGUE_ENTERING} />
     </Prompt>
   )
 }

@@ -42,17 +42,8 @@ type Typed = Record<Box, string>
 
 const NOTHING_TYPED: Typed = { clock: '', distanceKm: '', ascentM: '', descentM: '' }
 
-/** Why a row may not be sent yet, or nothing: the member, then the time, then the other figures. */
-function whatIsWrong(
-  memberNumber: string,
-  typed: Typed,
-  kind: RaceKind,
-  scored: boolean,
-): 'chooseMember' | 'clock' | 'figures' | null {
-  if (memberNumber === '') {
-    return 'chooseMember'
-  }
-
+/** Why the figures of a row may not be sent yet, or nothing: the time, then the other figures. */
+function whatIsWrong(typed: Typed, kind: RaceKind, scored: boolean): 'clock' | 'figures' | null {
   const boxes = boxesOf(kind)
 
   if (boxes.includes('clock') && secondsIn(typed.clock) === null) {
@@ -206,7 +197,7 @@ export function ResultEntry({
       return
     }
 
-    const wrong = whatIsWrong(memberNumber, typed, kind, scored)
+    const wrong = memberNumber === '' ? 'chooseMember' : whatIsWrong(typed, kind, scored)
 
     if (wrong !== null) {
       setProblem(t(WRONG[wrong]))
@@ -324,7 +315,7 @@ export function ResultEntry({
             <button type="button" className="button button--secondary" onClick={onClose}>
               {t('eventTable.cancel')}
             </button>
-            <button type="button" className="button" aria-disabled={sending ? true : undefined} onClick={() => void save()}>
+            <button type="button" className="button" aria-disabled={sending} onClick={() => void save()}>
               {t('eventTable.save')}
             </button>
           </span>
@@ -395,7 +386,7 @@ export function ResultEdit({
       return
     }
 
-    const wrong = whatIsWrong(result.memberNumber ?? '-', typed, kind, scored)
+    const wrong = whatIsWrong(typed, kind, scored)
 
     if (wrong !== null) {
       setProblem(t(WRONG[wrong]))
@@ -439,7 +430,7 @@ export function ResultEdit({
             }
           }}
         >
-          <span className="event-table__entry-member event-table__who">{`${who} · ${result.memberNumber ?? ''}`}</span>
+          <span className="event-table__entry-member event-table__who">{[who, result.memberNumber].filter(Boolean).join(' · ')}</span>
           <Figures
             kind={kind}
             scored={scored}
@@ -458,7 +449,7 @@ export function ResultEdit({
             <button type="button" className="button button--secondary" onClick={onClose}>
               {t('eventTable.cancel')}
             </button>
-            <button type="button" className="button" aria-disabled={sending ? true : undefined} onClick={() => void save()}>
+            <button type="button" className="button" aria-disabled={sending} onClick={() => void save()}>
               {t('eventTable.save')}
             </button>
           </span>

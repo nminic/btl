@@ -311,6 +311,11 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     ],
   },
   {
+    file: 'pages/admin/eventTableList.ts',
+    how: 'hands on',
+    why: 'MY REASONING: `everyResult` answers nothing (and never an empty list) while either list of results is on its way or failed, and `EventTable.tsx`, which has its row, says the failure with `eventTable.partNotRead` and writes `eventTable.notCounted` in place of a count.',
+  },
+  {
     file: 'pages/admin/useRosterCount.ts',
     how: 'boundary',
     why: 'MY REASONING, the shape `useQueueCounts.ts` has: a COUNT beside „Takmičari” in the strip and inside the header\'s total, not a list. A count that waited for the file would hold up the strip and the header; while the file is on its way or failed the count is nought and no number is drawn beside the item, and the screen itself says a failed read when it is opened (`Roster.tsx`, through `Resource`).',

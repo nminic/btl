@@ -1,6 +1,7 @@
 import { PER_PAGE } from '../../components/pageOf'
 import { inEventOrder } from '../../data/raceOrder'
 import { kindHasRaces, type BtlEvent, type Race, type Result, type Runner } from '../../data/types'
+import type { ResourceState } from '../../data/useResource'
 
 /**
  * THE SCREEN „DOGAĐAJI” OF THE ADMINISTRATION, PHASE 1 (owner, 19.12.2026 and 20.12.2026, PDL „Ekran „Događaji” u
@@ -247,4 +248,17 @@ export function clockOf(totalSeconds: number): string {
   const two = (value: number) => String(value).padStart(2, '0')
 
   return `${String(Math.floor(seconds / 3600))}:${two(Math.floor((seconds % 3600) / 60))}:${two(seconds % 60)}`
+}
+
+/**
+ * EVERY RESULT, SCORED AND UNSCORED, ONCE BOTH ARE HERE, and nothing until then (the plan, „Rezultati događaja se
+ * učitavaju: … broj rezultata se ne izmišlja”): an event of either list is counted, and a count from one of the two is
+ * not the count.
+ */
+export function everyResult(scored: ResourceState<Result[]>, unscored: ResourceState<Result[]>): Result[] | null {
+  if (scored.status !== 'ready' || unscored.status !== 'ready') {
+    return null
+  }
+
+  return [...scored.data, ...unscored.data]
 }
