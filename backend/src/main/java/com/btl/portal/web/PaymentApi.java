@@ -643,13 +643,13 @@ class PaymentApi {
 
 			category.tellHimIfItMoved(before);
 
-			/* ONLY A NEW PAYMENT IS WRITTEN ONTO THE LINE: a refusal books nothing, and the harmless
-			   repeat (200) is a payment that stood before this press and is not the line's. */
-			if (typed.statementLine() != null && answer.getStatusCode() == HttpStatus.CREATED) {
-				db.sql("update bank_statement_line set payment_id = ?, waits_because = null where id = ?")
-						.params(((Confirmed) java.util.Objects.requireNonNull(answer.getBody())).paymentId(),
-								typed.statementLine())
-						.update();
+			/* THE PAYMENT IS WRITTEN ONTO THE LINE, THE NEW ONE AND THE ONE THAT STOOD: „Potvrda stavke izvoda koja
+			   nađe već upisanu uplatu veže stavku za tu uplatu” (owner, 20.12.2026), which changes the rule „samo
+			   nova uplata ide na stavku”. A refusal books nothing and binds nothing. `ALineFindsItsPayment` says
+			   when a payment that stood is not this line's. */
+			if (typed.statementLine() != null && answer.getStatusCode().is2xxSuccessful()) {
+				ALineFindsItsPayment.bound(db, typed.statementLine(),
+						((Confirmed) java.util.Objects.requireNonNull(answer.getBody())).paymentId());
 			}
 
 			return answer;
