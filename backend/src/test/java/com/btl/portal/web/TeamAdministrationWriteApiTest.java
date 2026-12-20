@@ -869,6 +869,12 @@ class TeamAdministrationWriteApiTest {
 				.query(Long.class).single())
 				.as("the seat went to the one who pressed rather than the one the form named")
 				.isEqualTo(competitorId(FREE));
+		/* AND HE IS WRITTEN AS ITS FOUNDER (V124), which the rule of who leads reads after the seat (owner, PDL 20.12.2026,
+		   R2: „posle njegovog izlaska vodi osnivač ako je član”): the one the form named, not the one who pressed. */
+		assertThat(db.sql("select founder_id from team where slug = ?").param(THE_NEW_TEAM)
+				.query(Long.class).single())
+				.as("the team was made with no founder, or with the one who pressed as its founder")
+				.isEqualTo(competitorId(FREE));
 		assertThat(db.sql("select count(*) from team_membership where competitor_id = ?")
 				.param(competitorId(THE_RACING_MODERATORS_NUMBER)).query(Long.class).single())
 				.as("the moderator who pressed was put into the team")

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import type { LeadingGround, Team } from '../../data/types'
@@ -39,7 +39,7 @@ const PROPOSAL = waiting('20', '2026-12-17', '', '', {
   city: 'Sremski Karlovci',
 })
 const EDIT = waiting('10', '2026-12-18', 'teamEdit', '3', {
-  subject: 'Vardarski krug',
+  subject: 'Vardarski krug Skoplje',
   who: 'Anđelija Vukotić',
   memberNumber: '000003',
   city: 'Skoplje',
@@ -125,6 +125,7 @@ describe('the screen „Timovi”', () => {
     ).toEqual(['Novi timovi 1', 'Izmene 1', 'Logoi 1'])
     expect(within(rowOf('Nišavski maraton klub')).getByRole('button', { name: 'Odobri logo' })).toBeInTheDocument()
     expect(within(rowOf('Vardarski krug')).getByRole('button', { name: 'Odobri izmenu · 18.12.2026.' })).toBeInTheDocument()
+    expect(within(rowOf('Fruškogorski vukovi')).getByRole('button', { name: 'Odobri predlog · 17.12.2026.' })).toBeInTheDocument()
 
     server.stop()
   }, SLOW)
@@ -220,7 +221,9 @@ describe('the screen „Timovi”', () => {
   }, SLOW)
 
   it('shows a change as the team is now beside what it asks, every field, with „promenjeno” beside what moves', async () => {
-    const server = serving()
+    /* A second item of the same member, so a window that showed his items instead of the one opened shows two. */
+    const hisLogo = waiting('40', '2026-12-19', 'teamLogo', '3', { subject: 'Vardarski krug', who: 'Anđelija Vukotić', memberNumber: '000003' })
+    const server = serving([PROPOSAL, EDIT, LOGO, hisLogo])
     const user = setupUser()
     renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
     await table()
@@ -235,7 +238,7 @@ describe('the screen „Timovi”', () => {
       .map((one) => one.textContent)
 
     expect(rows).toEqual([
-      'NazivVardarski krugVardarski krug',
+      'NazivVardarski krugVardarski krug Skoplje promenjeno',
       'MestoSkopljeSkoplje',
       'DržavaSeverna MakedonijaSeverna Makedonija',
       'OpisTrčimo obalom Vardara i po Vodnu. Tim je otvoren i za one koji dolaze iz drugih gradova, jer nas polovina ionako putuje na trke.Trčimo obalom Vardara i po Vodnu, a od ove zime i noćne krugove po Keju. promenjeno',
@@ -243,7 +246,7 @@ describe('the screen „Timovi”', () => {
     ])
     expect(within(window).getByText('Anđelija Vukotić · 000003 · poslato 18.12.2026.')).toBeInTheDocument()
     /* ONE CARD, the item opened and no other of the queue (`PendingQueue`, `onlyItem`). */
-    expect(within(window).getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual(['Vardarski krug'])
+    expect(within(window).getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual(['Vardarski krug Skoplje'])
     /* The card of the queue itself, with today's actions. */
     expect(within(window).getByRole('button', { name: /Odobri/ })).toBeInTheDocument()
 
@@ -292,8 +295,8 @@ describe('the screen „Timovi”', () => {
 
     await user.click(within(ask).getByRole('button', { name: 'Obriši' }))
 
-    await waitFor(() => expect(deleted).toEqual(['/api/teams/2']))
     expect(await screen.findByText('Tim je obrisan.')).toBeInTheDocument()
+    expect(deleted).toEqual(['/api/teams/2'])
 
     server.stop()
   }, SLOW)
@@ -308,7 +311,7 @@ describe('the screen „Timovi”', () => {
     const ask = await screen.findByRole('dialog', { name: 'Obriši tim?' })
     await user.click(within(ask).getByRole('button', { name: 'Obriši' }))
 
-    await waitFor(() => expect(within(ask).getByRole('alert')).toBeInTheDocument())
+    expect(await within(ask).findByRole('alert')).toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: 'Obriši tim?' })).toBeInTheDocument()
 
     server.stop()
