@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ruleFor, ruleInMedia } from '../test/stylesheet'
 import { Toast } from './Toast'
 import { TOAST_MILLISECONDS, useToast } from './useToast'
 
@@ -138,5 +141,35 @@ describe('the bubble that says how an action went', () => {
     press('Skloni')
 
     expect(screen.queryByText('Sačuvano.')).not.toBeInTheDocument()
+  })
+})
+
+/**
+ * WHAT JSDOM CANNOT DRAW IS HELD AS TEXT, AND WHAT CHROME DREW IS IN THE REPORT OF THE PR (measured on 360, 768
+ * and 1280): the bubble stands over the content and takes no room, so the table under it does not move.
+ */
+describe('the stylesheet of the bubble', () => {
+  const CSS = readFileSync(join(process.cwd(), 'src', 'components', 'Toast.css'), 'utf-8')
+
+  it('takes no room in the page: fixed, and with no pointer of its own while it is empty', () => {
+    const region = ruleFor(CSS, '.toast', 'Toast.css')
+
+    expect(region.getPropertyValue('position')).toBe('fixed')
+    expect(region.getPropertyValue('pointer-events')).toBe('none')
+    expect(ruleFor(CSS, '.toast__bubble', 'Toast.css').getPropertyValue('pointer-events')).toBe('auto')
+  })
+
+  it('is the whole width at the bottom on a telephone and a box in the corner from 35em', () => {
+    const narrow = ruleFor(CSS, '.toast', 'Toast.css')
+
+    expect(narrow.getPropertyValue('inset-inline-start')).toBe('')
+    expect(narrow.getPropertyValue('inset-block-end')).not.toBe('')
+    expect(ruleInMedia(CSS, '(min-width: 35em)', '.toast', 'Toast.css').getPropertyValue('inset-inline-start')).toBe('auto')
+  })
+
+  it('does not slide under reduced motion', () => {
+    expect(
+      ruleInMedia(CSS, '(prefers-reduced-motion: reduce)', '.toast__bubble', 'Toast.css').getPropertyValue('animation'),
+    ).toBe('none')
   })
 })
