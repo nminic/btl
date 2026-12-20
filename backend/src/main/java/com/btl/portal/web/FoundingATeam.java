@@ -28,6 +28,8 @@ import java.util.Optional;
  * moze da pravi nove timove vise dok je u tom timu". The membership begins in the season a change
  * of team takes effect in, which the same entry derives: „{@code teamSince} osnivača je naredna
  * sezona", so the team scores nothing before 1 January.
+ * <li><b>He is written as its founder</b> ({@code team.founder_id}, V125), which the rule of who leads reads
+ * after the seat (owner, PDL 20.12.2026, R2: „posle njegovog izlaska vodi osnivač ako je član"), and
  * <li><b>He sits in the seat</b> ({@code team.admin_id}): PDL P13, „Administrator tima je onaj ko
  * je tim osnovao".
  * <li><b>Every other team that had asked him is told</b>, PDL 06.09.2026, by the statement the
@@ -121,9 +123,9 @@ class FoundingATeam {
 	 */
 	long found(Founded team, int season, ZonedDateTime now) {
 		long made = db.sql("insert into team (slug, name, bio, link, place_id, city, country_id,"
-						+ " first_season, admin_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?) returning id")
+						+ " first_season, admin_id, founder_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id")
 				.params(EventAddress.written(team.name()), team.name(), team.bio(), team.link(),
-						team.placeId(), team.city(), team.countryId(), season, team.founder())
+						team.placeId(), team.city(), team.countryId(), season, team.founder(), team.founder())
 				.query(Long.class)
 				.single();
 

@@ -71,6 +71,7 @@ export const SCREENS: Record<string, Load> = {
   'administracija/entiteti': of(() => import('../pages/admin/Entities'), (m) => <m.Entities />),
   'administracija/verifikacija': of(() => import('../pages/admin/Verification'), (m) => <m.Verification />),
   'administracija/takmicari': of(() => import('../pages/admin/Roster'), (m) => <m.Roster />),
+  'administracija/timovi-pregled': of(() => import('../pages/admin/TeamTable'), (m) => <m.TeamTable />),
   'administracija/clanovi': of(() => import('../pages/admin/AdminMembers'), (m) => <m.AdminMembers />),
   'administracija/dogadjaji': of(() => import('../pages/admin/AdminEvents'), (m) => <m.AdminEvents />),
   'administracija/cenovnik': of(() => import('../pages/admin/AdminPricing'), (m) => <m.AdminPricing />),

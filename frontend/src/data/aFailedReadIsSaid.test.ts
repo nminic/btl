@@ -303,6 +303,11 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     calls: [{ shape: 'dataOr', call: 'dataOr(frozenRead, [])' }],
   },
   {
+    file: 'pages/admin/TeamTable.tsx',
+    how: 'says',
+    why: 'The three lists of the screen „Timovi” (the teams, the competitors and the waiting items of the queue of teams) are read through `Resource`, which says a failed read with the button that asks again; the rows and the numbers are drawn only when all three are there (`combineResources`), so no nought is drawn that is not one (the plan of 20.12.2026, „Učitavanje: … brojevi … se ne pišu dok nisu poznati”). Held by `pages/admin/teamTableScreen.test.tsx` for the drawn screen; the failure itself is `Resource`\'s own case.',
+  },
+  {
     file: 'pages/admin/useRosterCount.ts',
     how: 'boundary',
     why: 'MY REASONING, the shape `useQueueCounts.ts` has: a COUNT beside „Takmičari” in the strip and inside the header\'s total, not a list. A count that waited for the file would hold up the strip and the header; while the file is on its way or failed the count is nought and no number is drawn beside the item, and the screen itself says a failed read when it is opened (`Roster.tsx`, through `Resource`).',

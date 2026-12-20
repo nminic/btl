@@ -178,6 +178,10 @@
       "title": "Takmičari (administracija)",
       "description": "Svi takmičari na jednom mestu: članstvo, uplate, profil i komunikacija."
     },
+    "adminTeamTable": {
+      "title": "Timovi, novi ekran (administracija)",
+      "description": "Svi timovi i sve što o njima čeka odluku na jednom mestu: predlozi, izmene i logoi."
+    },
     "adminPricing": {
       "title": "Cenovnik (administracija)",
       "description": "Redovi cenovnika članarine, svaki sa periodom važenja, iznosom i valutom."

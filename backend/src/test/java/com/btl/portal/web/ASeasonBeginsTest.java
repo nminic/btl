@@ -40,8 +40,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * it had not begun, it is deleted, and the team goes.</li>
  * <li>Pairs of 2028 in all three states (one renewed, both renewed, neither), a lapsed man and a lapsed
  * woman, a lapsed member who is in no team at all, and a pair of 2027, which froze and stays.</li>
- * <li><b>Deveti tim</b>: its seat names Tara, whose flag went off before the turn, so the seat is Uros's
- * already; it does not move and nobody is told, and the column stops naming her.</li>
+ * <li><b>Deveti tim</b>: its seat names Tara, whose flag went off before the turn, so the lead is Uros's
+ * already; it does not move and nobody is told, and the seat stops naming her.</li>
  * <li>Zora, who has nothing to do with any of it and must hear nothing.</li>
  * </ul>
  */
@@ -253,7 +253,8 @@ class ASeasonBeginsTest {
 
 		assertThat(teams()).as("Drugi tim had nobody who renewed, Peti tim nobody after the window, and Mile's"
 						+ " row in Sedmi tim had not begun")
-				.containsExactly("Cetvrti tim Kosta", "Deveti tim -", "Prvi tim Ceca", "Treci tim Hana");
+				.containsExactly("Cetvrti tim Kosta", "Deveti tim Uros", "Prvi tim Ceca", "Treci tim Hana");
+		assertThat(seatOf("deveti-tim")).as("the seat goes on naming Tara, who stands in it no more").isZero();
 
 		assertThat(pairs()).containsExactly("2027 Aca Hana", "2028 Boban Ceca");
 
@@ -303,17 +304,23 @@ class ASeasonBeginsTest {
 	}
 
 	/**
-	 * THE SEAT IS NAMED AND NOT LEFT TO BE WORKED OUT: the column says Ceca, which is what „imenuje" asks
-	 * and what {@link TeamApi} reads for the one who administers, and a seat that named a dropped member
-	 * does not go on naming him.
+	 * THE NEW ADMINISTRATOR IS NAMED IN THE SEAT AND MARKED AS NAMED BY THE TURN (owner, PDL 20.12.2026, „Timovi faza 1,
+	 * PR 938” (b): „vodi onaj kome je posao od 1. januara javio da vodi, dok se ručno ne promeni”), so a founder who comes
+	 * back does not take the team back and the table does not call him chosen by hand. A seat that named a dropped member
+	 * does not go on naming him, and a seat whose member renewed is not marked.
 	 */
 	@Test
-	void theNewAdministratorIsNamedInTheTeamAndTheOldOneIsNot() {
+	void theNewAdministratorIsNamedInTheSeatAsTheTurnsAndTheOldOneIsNot() {
 		begins.begin(SEASON);
 
 		assertThat(adminOf("prvi-tim")).isEqualTo(ceca);
 		assertThat(adminOf("cetvrti-tim")).isEqualTo(kosta);
 		assertThat(adminOf("treci-tim")).isEqualTo(hana);
+		assertThat(seatOf("prvi-tim")).as("the job did not name Ceca in the seat").isEqualTo(ceca);
+		assertThat(seatOf("cetvrti-tim")).as("the job did not name Kosta in the seat").isEqualTo(kosta);
+		assertThat(seatOf("treci-tim")).as("Hana renewed, and her seat was touched").isEqualTo(hana);
+		assertThat(namedByTheTurn()).as("the seats the job filled, and only they, say so")
+				.containsExactly("cetvrti-tim", "prvi-tim");
 	}
 
 	/**
@@ -336,7 +343,7 @@ class ASeasonBeginsTest {
 		assertThat(memberships()).contains("Ceca Prvi tim" + " 2027 2027 " + Membership.THE_FEE_LAPSED,
 				"Boban Prvi tim 2027 -");
 		assertThat(teams()).as("Osmi tim had only Zora, Prvi tim still has Boban and Dule")
-				.containsExactly("Cetvrti tim Kosta", "Deveti tim -", "Prvi tim Boban", "Treci tim Hana");
+				.containsExactly("Cetvrti tim Kosta", "Deveti tim Uros", "Prvi tim Boban", "Treci tim Hana");
 		assertThat(pairs()).containsExactly("2027 Aca Hana");
 		assertThat(messages()).contains(
 				boban + " Ti si administrator tima Prvi tim | Od danas ti si administrator tima Prvi tim, jer je"
@@ -344,6 +351,42 @@ class ASeasonBeginsTest {
 						+ " želiš ovu ulogu, javi se ligi.",
 				boban + " " + PairWriteApi.THE_PAIR_IS_BROKEN + " | Ceca Cecic nije produžila članarinu za sezonu"
 						+ " 2028, pa je tvoj trkački par raskinut.");
+		/* AND THE SEAT IS NOT WRITTEN BY A CANCELLATION IN THE YEAR (owner, PDL 20.12.2026, PR 938 (d)): the job had
+		   named Ceca in it, her going empties it, and Boban leads by the rule and is told, with nothing written. */
+		assertThat(seatOf("prvi-tim")).as("the cancellation in the year wrote the one it told into the seat").isZero();
+	}
+
+	/**
+	 * A FOUNDER WHO COMES BACK, AFTER THE JOB OF 1 JANUARY AND AFTER A CANCELLATION IN THE YEAR (owner, PDL 20.12.2026,
+	 * „Timovi faza 1, PR 938”): after the job he does not take the team back, the one the job named leads (b); after a
+	 * cancellation in the year he does, by R2 (d). Aca founded Prvi tim and did not renew, so the job named Ceca; then
+	 * Aca pays 2028 and comes back.
+	 */
+	@Test
+	void aFounderWhoComesBackLeadsAfterACancellationInTheYearAndNotAfterTheJob() {
+		db.sql("update team set founder_id = ? where slug = 'prvi-tim'").param(aca).update();
+		begins.begin(SEASON);
+		theJobFroze(2027, at(2028, 1, 1, 16, 0));
+		long prvi = db.sql("select id from team where slug = 'prvi-tim'").query(Long.class).single();
+
+		HeldOn.season(db, aca, SEASON, "payment", Instant.parse("2028-01-05T10:00:00Z"));
+		in(aca, prvi, SEASON, null);
+
+		assertThat(leaderAt("prvi-tim", at(2028, 1, 6, 9, 0))).as("the founder took back the team the job named Ceca to")
+				.isEqualTo(ceca);
+
+		begins.cancelled(ceca, SEASON, at(2028, 2, 10, 9, 0), begins.before(ceca, SEASON, at(2028, 2, 10, 9, 0)));
+
+		assertThat(seatOf("prvi-tim")).as("the cancellation in the year wrote the seat").isZero();
+		assertThat(leaderAt("prvi-tim", at(2028, 2, 11, 9, 0))).as("the founder who came back does not lead after the"
+						+ " cancellation in the year").isEqualTo(aca);
+	}
+
+	/** Who leads the team by the portal's one rule at a moment, or 0 where nobody does. */
+	private long leaderAt(String slug, ZonedDateTime moment) {
+		return db.sql("with standing as (" + TeamApi.whoStandsInATeam(moment) + ")"
+						+ " select coalesce(" + TeamApi.WHO_ADMINISTERS_IT + ", 0) from team t where t.slug = ?")
+				.param(slug).query(Long.class).single();
 	}
 
 	/**
@@ -406,7 +449,7 @@ class ASeasonBeginsTest {
 
 		assertThat(memberships()).isEqualTo(memberships);
 		assertThat(teams()).isEqualTo(teams);
-		assertThat(adminOf("prvi-tim")).isEqualTo(aca);
+		assertThat(seatOf("prvi-tim")).isEqualTo(aca);
 		assertThat(pairs()).isEqualTo(pairs).contains("2027 Aca Hana");
 		assertThat(messages()).isEqualTo(messages).isEmpty();
 	}
@@ -555,7 +598,20 @@ class ASeasonBeginsTest {
 				.params(season, man, woman).update();
 	}
 
+	/** Who leads the team by the portal's one rule, read half an hour after the turn, or 0 where nobody does. */
 	private long adminOf(String slug) {
+		return db.sql("with standing as (" + TeamApi.whoStandsInATeam(HALF_AN_HOUR_AFTER.atZone(SeasonClock.ZONE)) + ")"
+						+ " select coalesce(" + TeamApi.WHO_ADMINISTERS_IT + ", 0) from team t where t.slug = ?")
+				.param(slug).query(Long.class).single();
+	}
+
+	/** The teams whose seat the turn of a season filled (V125), by address. */
+	private List<String> namedByTheTurn() {
+		return db.sql("select slug from team where admin_named_by_the_turn order by slug").query(String.class).list();
+	}
+
+	/** Who sits in the seat, or 0 where nobody does. */
+	private long seatOf(String slug) {
 		return db.sql("select coalesce(admin_id, 0) from team where slug = ?").param(slug).query(Long.class).single();
 	}
 
@@ -568,8 +624,11 @@ class ASeasonBeginsTest {
 	}
 
 	private List<String> teams() {
-		return db.sql("select t.name || ' ' || coalesce(c.first_name, '-') from team t"
-						+ " left join competitor c on c.id = t.admin_id order by t.name")
+		/* WHO LEADS EACH TEAM BY THE RULE, and no longer who sits in the seat: since 20.12.2026 the job tells the
+		   member it now falls to and writes nothing into the seat (`ASeasonBegins.out`). */
+		return db.sql("with standing as (" + TeamApi.whoStandsInATeam(HALF_AN_HOUR_AFTER.atZone(SeasonClock.ZONE)) + ")"
+						+ " select t.name || ' ' || coalesce(c.first_name, '-') from team t"
+						+ " left join competitor c on c.id = " + TeamApi.WHO_ADMINISTERS_IT + " order by t.name")
 				.query(String.class).list();
 	}
 
