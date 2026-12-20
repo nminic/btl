@@ -1794,6 +1794,89 @@ class MemberMembershipApiTest {
 		assertThat(linesThatWait()).contains(second);
 	}
 
+	private long aMemberInDinars(String number, String suffix) {
+		long dinars = competitor(number, suffix, null);
+		db.sql("update competitor set place_id = (select id from place where country_id ="
+						+ " (select id from country where code = 'RS') order by rank limit 1) where id = ?")
+				.param(dinars).update();
+
+		return dinars;
+	}
+
+	private long surplusesOf(long line) {
+		return count("select count(*) from balance_entry where statement_line_id = ?", line);
+	}
+
+	/**
+	 * „JEDAN BANKOVNI PRENOS DAJE NAJVIŠE JEDAN VIŠAK: SVAKI VIŠAK U KNJIZI BALANSA PAMTI STAVKU IZVODA IZ KOJE JE
+	 * NASTAO, A BAZA NE DOZVOLJAVA DRUGI VIŠAK IZ ISTE STAVKE, BEZ OBZIRA NA REDOSLED RADNJI” (owner, 20.12.2026, V124).
+	 * A transfer of 6000 confirmed from its line credits one surplus, which names the line. Then each row takes the
+	 * season another way, and the same line is confirmed again: whatever the way, the book never holds a second surplus
+	 * out of that line, and the balance is never more than the one.
+	 *
+	 * <ul>
+	 * <li>„Stornirana uplata” and „Drugi razlog” undoing the payment: the line stays bound to the payment, and is
+	 * settled (`theStatementLineIsSettled`).</li>
+	 * <li>„Greška u evidenciji”: the surplus is taken back and the line handed back, so its confirmation reaches the
+	 * book and is refused there (`theStatementLineHasGivenItsSurplus`). This is the rule read as written („bez obzira na
+	 * redosled radnji”), and it means a line booked in error cannot be booked again with a surplus.</li>
+	 * <li>The payment made an exemption, the season put back on a payment typed by hand, and that payment cancelled
+	 * leaving its surplus, before anybody confirms the line: probe C of the review in its own order. The line is free,
+	 * and the schema refuses the second surplus.</li>
+	 * </ul>
+	 */
+	@ParameterizedTest
+	@CsvSource({"paymentReversed, theStatementLineIsSettled", "other, theStatementLineIsSettled",
+			"recordingError, theStatementLineHasGivenItsSurplus", "madeAnExemption, theStatementLineHasGivenItsSurplus"})
+	void oneTransferGivesOneSurplusWhateverTheOrderOfTheActs(String way, String refusal) throws Exception {
+		long dinars = aMemberInDinars("000016", "d3");
+		long line = aFreeStatementLine("6000.00");
+
+		assertThat(confirmed(dinars, "6000", line).getStatus()).isEqualTo(201);
+		assertThat(surplusesOf(line)).as("the surplus names the line it came from").isOne();
+		BigDecimal theOne = balanceOf(dinars);
+
+		assertThat(theOne).isPositive();
+
+		if ("madeAnExemption".equals(way)) {
+			assertThat(changed("000016", "{\"from\": \"payment\", \"to\": \"feeExempt\"}", OVER_THE_MEMBERS)
+					.getStatus()).isEqualTo(200);
+			assertThat(changed("000016", "{\"from\": \"feeExempt\", \"to\": \"payment\", \"received\": 6000,"
+					+ " \"method\": \"ips\"}", OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+			assertThat(deactivated("000016", 2028, "payment", "paymentReversed", null, OVER_THE_MEMBERS).getStatus())
+					.isEqualTo(200);
+			assertThat(lineBoundTo(line)).as("probe C: the line is free when it is confirmed").isZero();
+		}
+		else {
+			assertThat(deactivated("000016", 2028, "payment", way, "other".equals(way) ? "vraceno" : null,
+					"other".equals(way) ? Boolean.TRUE : null, OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		}
+
+		BigDecimal before = balanceOf(dinars);
+		MockHttpServletResponse again = confirmed(dinars, "6000", line);
+
+		assertThat(again.getStatus()).isEqualTo(409);
+		assertThat(body(again).path("reason").asString()).isEqualTo(refusal);
+		assertThat(surplusesOf(line)).as("a second surplus out of one transfer").isOne();
+		assertThat(balanceOf(dinars)).isEqualByComparingTo(before);
+		assertThat(before).isLessThanOrEqualTo(theOne.add(theOne));
+	}
+
+	/**
+	 * A SURPLUS OF A PAYMENT TYPED BY HAND NAMES NO LINE, and the rule of V124 does not reach it: two such surpluses
+	 * stand side by side. That is the boundary of the rule, written down in the report of PR 936, and this case holds
+	 * it where it is, so that a change of it is a decision and not an accident.
+	 */
+	@Test
+	void aSurplusTypedByHandNamesNoLine() throws Exception {
+		long dinars = aMemberInDinars("000016", "d3");
+
+		assertThat(sent(post("/api/members/000016/payment"), "{\"received\": 6000, \"method\": \"ips\"}",
+				OVER_THE_MEMBERS).getStatus()).isEqualTo(201);
+		assertThat(count("select count(*) from balance_entry where competitor_id = ? and reason = 'overpayment'"
+				+ " and statement_line_id is null", dinars)).isOne();
+	}
+
 	/**
 	 * A CANCELLATION THAT LEAVES NO SURPLUS HANDS THE LINE BACK, as it always did: „Greška u evidenciji” takes the
 	 * surplus back, and „Stornirana uplata” of a payment that credited none recognises none of the money.

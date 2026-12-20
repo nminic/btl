@@ -75,6 +75,13 @@ class BalanceConstraintsTest extends DatabaseTest {
 		return "insert into balance_entry (" + ENTRY_COLUMNS + ") values (" + values + ")";
 	}
 
+	/** A surplus naming a line of a bank statement (V124), with the line's order number. */
+	private static String surplusOf(String order, String amount) {
+		return "insert into balance_entry (" + ENTRY_COLUMNS + ", statement_line_id) values (" + A_MEMBER + ", "
+				+ amount + ", 'EUR', 'overpayment', null, 2028, " + AN_INSTANT + ", " + AN_ACCOUNT + ", 'Blagajnik', "
+				+ "(select id from bank_statement_line where order_number = '" + order + "'))";
+	}
+
 	/** The same row with its key written by hand, which the two cases about the key need. */
 	private static String entryWithId(String id, String values) {
 		return "insert into balance_entry (id, " + ENTRY_COLUMNS + ") values (" + id + ", " + values + ")";
@@ -228,6 +235,19 @@ class BalanceConstraintsTest extends DatabaseTest {
 						entry(A_MEMBER + ", -5, 'EUR', 'overpayment', null, 2028, " + AN_INSTANT + ", "
 								+ AN_ACCOUNT + ", 'Blagajnik'")),
 
+				/* ONE TRANSFER, ONE SURPLUS (owner, 20.12.2026, „Jedan bankovni prenos daje najviše jedan višak”, V124):
+				   a surplus names the line it came from, a line that exists, only a surplus names one, and no two name
+				   the same. */
+				Violation.of("balance_entry_one_surplus_a_line", surplusOf("NALOG-1", "3")),
+				Violation.of("balance_entry_statement_line_fk",
+						"insert into balance_entry (" + ENTRY_COLUMNS + ", statement_line_id) values (" + A_MEMBER
+								+ ", 3, 'EUR', 'overpayment', null, 2028, " + AN_INSTANT + ", " + AN_ACCOUNT
+								+ ", 'Blagajnik', 999999)"),
+				Violation.of("balance_entry_only_a_surplus_names_a_line",
+						"insert into balance_entry (" + ENTRY_COLUMNS + ", statement_line_id) values (" + A_MEMBER
+								+ ", -35, 'EUR', 'membership', null, 2029, " + AN_INSTANT + ", " + AN_ACCOUNT
+								+ ", 'Blagajnik', (select id from bank_statement_line where order_number = 'NALOG-2'))"),
+
 				/* AND A CONVERSION MAY MOVE IT EITHER WAY BUT NEVER NOWHERE. It is the one reason
 				   whose sign cannot be fixed in advance - out of the old money it is negative and
 				   into the new one positive - so what is refused is nought: a member whose book is
@@ -333,6 +353,20 @@ class BalanceConstraintsTest extends DatabaseTest {
 
 		db.sql(THE_LINE_ALREADY_THERE).update();
 
+		/* TWO LINES OF A BANK STATEMENT, the first with the surplus it gave already (V124), the second with none. */
+		long statement = db.sql("insert into bank_statement (account, number, dated, loaded_at, loaded_by_name)"
+						+ " values ('160-0000000000000-00', 1, date '2027-11-20', timestamptz '2027-11-20 10:00:00+00',"
+						+ " 'Blagajnik') returning id")
+				.query(Long.class).single();
+
+		for (int position = 1; position <= 2; position++) {
+			db.sql("insert into bank_statement_line (statement_id, position, order_number, payer, amount, purpose,"
+							+ " season) values (?, ?, ?, 'Probni Clan', 6000.00, 'clanarina', 2028)")
+					.params(statement, position, "NALOG-" + position).update();
+		}
+
+		db.sql(surplusOf("NALOG-1", "5")).update();
+
 		/* A promise for the season on sale, so the key above has something to collide with while the
 		   legitimate promise below names a DIFFERENT season. */
 		db.sql(promise(A_MEMBER + ", 2028, 5, 'EUR', " + AN_INSTANT)).update();
@@ -379,7 +413,7 @@ class BalanceConstraintsTest extends DatabaseTest {
 
 	static List<String> legitimateRows() {
 		return List.of(GOOD_A_REFERRAL, GOOD_A_MEMBERSHIP, GOOD_A_PROMISE, GOOD_A_REVERSAL_GIVING_BACK,
-				GOOD_A_REVERSAL_TAKING_BACK);
+				GOOD_A_REVERSAL_TAKING_BACK, surplusOf("NALOG-2", "7"));
 	}
 
 	/**
@@ -412,6 +446,14 @@ class BalanceConstraintsTest extends DatabaseTest {
 	 * refusal aborts the transaction, so anything after it in one method is answered „current
 	 * transaction is aborted" and measures the abort instead of the trigger.
 	 */
+	/** Nor the line of a statement a surplus came from (V124): one transfer, one surplus, for good. */
+	@Test
+	void theLineASurplusCameFromCannotBeRewritten() {
+		assertThatThrownBy(() -> db.sql("update balance_entry set statement_line_id = null"
+						+ " where statement_line_id is not null").update())
+				.hasMessageContaining("cannot be changed once written");
+	}
+
 	@Test
 	void whoWroteALineCannotBeRewrittenEither() {
 		assertThatThrownBy(() -> db.sql("update balance_entry set recorded_by_name = 'Neko Drugi'")
