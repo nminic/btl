@@ -1656,6 +1656,51 @@ class MemberMembershipApiTest {
 				+ " and season = 2028", dinars)).isEqualTo(lastLineOf(dinars));
 	}
 
+	/**
+	 * „GREŠKA U EVIDENCIJI” OVER AN EXEMPTION TOUCHES NO BOOK AND WRITES NO THRESHOLD (owner, 20.12.2026, PDL „1i”,
+	 * measured by the review of PR 936, round five): „„Greška u evidenciji” nad oslobođenjem ne dira knjigu balansa i
+	 * ne piše prag, jer oslobođenje ne drži nijedan dinar; višak uplate iste sezone koja i dalje stoji ostaje na
+	 * balansu, a stavka izvoda te uplate se oslobađa tek „Greškom” nad samom uplatom, po 1g.”
+	 *
+	 * The wrong member A confirms a line of 6000 (surplus 1800), leaves the season („Odustajanje”, or „Drugi razlog” with
+	 * „Ne”: the payment stands), is given an exemption for the same season, and that exemption is found an error. Before:
+	 * `reversal -1800`, the balance 1800 to 0 while the payment stood, a threshold over the payment, and then the error
+	 * over the payment freed nothing, so the right member B met 409 for good.
+	 */
+	@ParameterizedTest
+	@CsvSource({"withdrawal, -", "other, zato"})
+	void anErrorOverAnExemptionGrantedOverAStandingPaymentTakesNothingOffTheBook(String reason, String note)
+			throws Exception {
+		long wrong = aMemberInDinars("000016", "d3");
+		long right = aMemberInDinars("000017", "d4");
+		long line = aFreeStatementLine("6000.00");
+
+		assertThat(confirmed(wrong, "6000", line).getStatus()).isEqualTo(201);
+		assertThat(balanceOf(wrong)).isEqualByComparingTo("1800.00");
+		assertThat(deactivated("000016", 2028, "payment", reason, "-".equals(note) ? null : note,
+				"other".equals(reason) ? Boolean.FALSE : null, OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		assertThat(granted("000016", "feeExempt", OVER_THE_MEMBERS).getStatus()).isEqualTo(201);
+
+		assertThat(deactivated("000016", 2028, "feeExempt", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+
+		assertThat(balanceOf(wrong)).as("the surplus of the payment that stands").isEqualByComparingTo("1800.00");
+		assertThat(count("select count(*) from balance_entry where competitor_id = ? and reason = 'reversal'", wrong))
+				.as("a counter-entry of an exemption").isZero();
+		assertThat(bookReachedOf(wrong)).as("the trail of the error over the exemption writes no threshold")
+				.last().isEqualTo("2028 recordingError -");
+
+		assertThat(granted("000016", "payment", OVER_THE_MEMBERS).getStatus()).isEqualTo(201);
+		assertThat(deactivated("000016", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(freedTimes(line)).as("the error over the payment frees its line").isOne();
+		assertThat(lineBoundTo(line)).isZero();
+		assertThat(balanceOf(wrong)).isEqualByComparingTo("0");
+
+		assertThat(confirmed(right, "6000", line).getStatus()).isEqualTo(201);
+		assertThat(balanceOf(right)).isEqualByComparingTo("1800.00");
+	}
+
 	/** A line of a bank statement of this amount, booked to this payment. */
 	private int statementsSoFar = 1;
 

@@ -566,7 +566,16 @@ class MemberMembershipApi {
 		   18.10.2026 stays for „Greška u evidenciji” and for the change of a payment into an exemption. */
 		boolean undoes = UNDOING.contains(typed.reason())
 				|| (asksAboutThePayment && typed.undoesThePayment());
-		boolean theCreditStays = undoes && !RECORDING_ERROR.equals(typed.reason());
+		/* „GREŠKA U EVIDENCIJI” OVER AN EXEMPTION TOUCHES NO BOOK AND WRITES NO THRESHOLD: „[IZVEDENO 20.12.2026 iz 1a(a) i
+		   1g, ispravka visokog nalaza petog kruga PR-a 936] „Greška u evidenciji” nad oslobođenjem ne dira knjigu balansa
+		   i ne piše prag, jer oslobođenje ne drži nijedan dinar; višak uplate iste sezone koja i dalje stoji ostaje na
+		   balansu, a stavka izvoda te uplate se oslobađa tek „Greškom” nad samom uplatom, po 1g.” The exemption may have
+		   been granted after a „Odustajanje” that left the payment of the season standing with its surplus on the book,
+		   and that surplus is the payment's, not the exemption's: the reading of the season would take it off, and the
+		   threshold written here would hide it from the error over the payment. */
+		boolean itHeldNothing = Basis.FEE_EXEMPT.word().equals(held.get().basis());
+		boolean takesTheBookBack = undoes && !itHeldNothing;
+		boolean theCreditStays = takesTheBookBack && !RECORDING_ERROR.equals(typed.reason());
 
 		/* „GREŠKA U EVIDENCIJI” ALWAYS FREES THE LINE THE SURPLUS CAME FROM, read before the reversal closes the
 		   season's lines: „„Greška u evidenciji” uvek oslobađa stavku izvoda, i kad je pogrešni član kredit potrošio ceo
@@ -586,7 +595,7 @@ class MemberMembershipApi {
 		   come (below), and the line given back here is part of the book it has come to. */
 		if (theCreditStays) {
 			book.reversedLeavingTheCredit(member.get(), season, currencyOf.of(member.get()), asking.account(), name);
-		} else if (undoes) {
+		} else if (takesTheBookBack) {
 			book.reversed(member.get(), season, currencyOf.of(member.get()), true, asking.account(), name);
 		}
 
@@ -598,7 +607,7 @@ class MemberMembershipApi {
 		   season (`ReversingAMembership.whatTheSeasonHolds`): an error over a credit spent whole writes no reversal, and
 		   without the threshold the next error of the season freed the old line again (review of PR 936, round five).
 		   A withdrawal leaves the payment standing, and a reactivation on it is the same pass, so it writes none. */
-		Long bookReached = undoes ? book.lastLineOf(member.get()).orElse(null) : null;
+		Long bookReached = takesTheBookBack ? book.lastLineOf(member.get()).orElse(null) : null;
 		long change = trail(member.get(), season, "cancelled", held.get().basis(), null, typed.reason(), note,
 				bookReached, freedLine, asking.account(), name);
 
