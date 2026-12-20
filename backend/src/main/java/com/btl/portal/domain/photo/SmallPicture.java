@@ -89,6 +89,17 @@ public final class SmallPicture {
 	static final long AT_MOST_PIXELS = 25_000_000L;
 
 	/**
+	 * The longest edge this cuts, in pixels, for every type. My reasoning, not a recorded decision,
+	 * from a measurement of the security review of 19.12.2026: a PNG of 25 000 000 by 1 pixels is
+	 * 97 KB, passes {@link #AT_MOST_PIXELS} (the product of its sides), and the PNG reader allocates
+	 * its row buffers for the FULL width however small the region asked for, so one row of it is 75 MB
+	 * and it failed to be cut in a heap of 192 MB (the production server has some 350 MB). The product
+	 * does not bound a row; an edge does. 8000 is a camera of 8000 by 3125 and more than any picture
+	 * a circle can use, and a real 25 MP picture (6000 by 4000) is far under it.
+	 */
+	static final int AT_MOST_EDGE = 8_000;
+
+	/**
 	 * The largest WebP this cuts, and it is six times smaller for a measured reason: the WebP
 	 * reader holds the whole of a lossy picture as objects while it decodes it, about twenty
 	 * bytes a pixel. Measured on this machine: four million pixels cut in 96 MB of heap, six
@@ -146,7 +157,7 @@ public final class SmallPicture {
 			int height = reader.getHeight(0);
 			long pixels = pixelsIn(width, height, original, mediaType);
 
-			if (pixels > ceilingOf(mediaType)) {
+			if (pixels > ceilingOf(mediaType) || Math.max(width, height) > AT_MOST_EDGE) {
 				throw new IOException(width + " by " + height + " (" + pixels
 						+ " pixels in its largest frame) is more than this cuts");
 			}
@@ -190,7 +201,7 @@ public final class SmallPicture {
 	 * and refusing them here would be a decision about a picture's readability that nobody made.
 	 */
 	public static boolean isLargerThanItCuts(byte[] original, String mediaType) {
-		return claimsMoreThan(original, mediaType, ceilingOf(mediaType));
+		return headerSays(original, mediaType, ceilingOf(mediaType), AT_MOST_EDGE);
 	}
 
 	/**
@@ -204,6 +215,11 @@ public final class SmallPicture {
 	 * answered „more"</b>, for the reason {@link #isLargerThanItCuts} gives.
 	 */
 	public static boolean claimsMoreThan(byte[] original, String mediaType, long pixels) {
+		return headerSays(original, mediaType, pixels, Integer.MAX_VALUE);
+	}
+
+	/** The one header read: more pixels than {@code pixels}, or an edge longer than {@code edge}. */
+	private static boolean headerSays(byte[] original, String mediaType, long pixels, int edge) {
 		try {
 			ImageReader reader = readerFor(mediaType);
 
@@ -211,7 +227,11 @@ public final class SmallPicture {
 					new ByteArrayInputStream(original))) {
 				reader.setInput(in, true, true);
 
-				return pixelsIn(reader.getWidth(0), reader.getHeight(0), original, mediaType) > pixels;
+				int width = reader.getWidth(0);
+				int height = reader.getHeight(0);
+
+				return pixelsIn(width, height, original, mediaType) > pixels
+						|| Math.max(width, height) > edge;
 			} finally {
 				reader.dispose();
 			}
