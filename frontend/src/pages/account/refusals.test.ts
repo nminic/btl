@@ -702,7 +702,7 @@ describe('the reasons the server can name', () => {
     /* FIFTEEN SINCE 19.12.2026: a payment that stands over a season the member left is refused, the way back being
        the reactivation on it (`thePaymentOfTheSeasonStands`). */
     /* SIXTEEN SINCE 20.12.2026: one transfer gives one surplus, and a second one out of the same line is refused
-       (`theStatementLineHasGivenItsSurplus`, V124). */
+       (`theStatementLineHasGivenItsSurplus`, V126). */
     ['PaymentApi.java',
       [WHEN_BOOKING_A_PAYMENT, WHEN_RECORDING_ON_THE_ROW, WHEN_PAYING_OVER_THE_EXEMPTION], 16],
     /* ADDED 19.10.2026 WITH THE OPTIONS ON THE MEMBER'S ROW (PDL P8, 18.10.2026): a season cancelled,

@@ -1553,7 +1553,7 @@ class MemberMembershipApiTest {
 		assertThat(reasonsOf(dinars)).containsExactly("2028 cancelled payment " + reason + " " + note);
 	}
 
-	/** The key of the book a cancellation's trail remembered (V124), by season. */
+	/** The key of the book a cancellation's trail remembered (V126), by season. */
 	private List<String> bookReachedOf(long competitor) {
 		return db.sql("select season || ' ' || coalesce(reason, '-') || ' ' || coalesce(book_reached::text, '-')"
 						+ " from membership_change where competitor_id = ? order by id")
@@ -1578,10 +1578,10 @@ class MemberMembershipApiTest {
 
 	/**
 	 * „GRANICA U TRAGU STORNA: ZAPIS STORNA PAMTI DOKLE JE KNJIGA BALANSA STIGLA, PA KASNIJI STORNO ISTE SEZONE (NPR.
-	 * „GREŠKA U EVIDENCIJI” NOVE UPLATE) NE SKIDA VIŠAK KOJI JE RANIJI STORNO OSTAVIO” (owner, 20.12.2026, V124). The
+	 * „GREŠKA U EVIDENCIJI” NOVE UPLATE) NE SKIDA VIŠAK KOJI JE RANIJI STORNO OSTAVIO” (owner, 20.12.2026, V126). The
 	 * 1200 left by „Stornirana uplata” (or by „Drugi razlog” undoing the payment), then 2028 paid again, then that
 	 * payment cancelled for „Greška u evidenciji” or changed to an exemption: the old 1200 is no longer the season's,
-	 * and the balance stays 700. Measured on PR 936 before V124: the 700 went to nought.
+	 * and the balance stays 700. Measured on PR 936 before V126: the 700 went to nought.
 	 *
 	 * <p>The second payment sends 5100, so it credits a surplus of its own, 300, and that one IS taken back: the key
 	 * closes the earlier pass and not the season, so a reading that dropped every credit of the season, or that took
@@ -1628,7 +1628,7 @@ class MemberMembershipApiTest {
 		assertThat(bookReachedOf(dinars)).containsExactly("2028 " + reason + " -");
 	}
 
-	/** A season on a balance left for „Stornirana uplata” writes its reversal, and remembers nothing (V124). */
+	/** A season on a balance left for „Stornirana uplata” writes its reversal, and remembers nothing (V126). */
 	@Test
 	void aBalanceLeftRemembersNothing() throws Exception {
 		HeldOn.season(db, member, 2028, "balance");
@@ -1809,7 +1809,7 @@ class MemberMembershipApiTest {
 
 	/**
 	 * „JEDAN BANKOVNI PRENOS DAJE NAJVIŠE JEDAN VIŠAK: SVAKI VIŠAK U KNJIZI BALANSA PAMTI STAVKU IZVODA IZ KOJE JE
-	 * NASTAO, A BAZA NE DOZVOLJAVA DRUGI VIŠAK IZ ISTE STAVKE, BEZ OBZIRA NA REDOSLED RADNJI” (owner, 20.12.2026, V124).
+	 * NASTAO, A BAZA NE DOZVOLJAVA DRUGI VIŠAK IZ ISTE STAVKE, BEZ OBZIRA NA REDOSLED RADNJI” (owner, 20.12.2026, V126).
 	 * A transfer of 6000 confirmed from its line credits one surplus, which names the line. Then each row takes the
 	 * season another way, and the same line is confirmed again: whatever the way, the book never holds a second surplus
 	 * out of that line, and the balance is never more than the one.
@@ -1919,7 +1919,7 @@ class MemberMembershipApiTest {
 	}
 
 	/**
-	 * A SURPLUS OF A PAYMENT TYPED BY HAND NAMES NO LINE, and the rule of V124 does not reach it: two such surpluses
+	 * A SURPLUS OF A PAYMENT TYPED BY HAND NAMES NO LINE, and the rule of V126 does not reach it: two such surpluses
 	 * stand side by side. That is the boundary of the rule, written down in the report of PR 936, and this case holds
 	 * it where it is, so that a change of it is a decision and not an accident.
 	 */

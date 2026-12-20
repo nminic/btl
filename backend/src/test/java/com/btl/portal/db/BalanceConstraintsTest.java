@@ -75,14 +75,14 @@ class BalanceConstraintsTest extends DatabaseTest {
 		return "insert into balance_entry (" + ENTRY_COLUMNS + ") values (" + values + ")";
 	}
 
-	/** A surplus naming a line of a bank statement (V124), with the line's order number. */
+	/** A surplus naming a line of a bank statement (V126), with the line's order number. */
 	private static String surplusOf(String order, String amount) {
 		return "insert into balance_entry (" + ENTRY_COLUMNS + ", statement_line_id) values (" + A_MEMBER + ", "
 				+ amount + ", 'EUR', 'overpayment', null, 2028, " + AN_INSTANT + ", " + AN_ACCOUNT + ", 'Blagajnik', "
 				+ "(select id from bank_statement_line where order_number = '" + order + "'))";
 	}
 
-	/** A reversal naming a line of a bank statement (V124): it takes a surplus of the line back when negative. */
+	/** A reversal naming a line of a bank statement (V126): it takes a surplus of the line back when negative. */
 	private static String reversalOf(String order, String amount) {
 		return "insert into balance_entry (" + ENTRY_COLUMNS + ", statement_line_id) values (" + A_MEMBER + ", "
 				+ amount + ", 'EUR', 'reversal', null, 2028, " + AN_INSTANT + ", " + AN_ACCOUNT + ", 'Blagajnik', "
@@ -242,7 +242,7 @@ class BalanceConstraintsTest extends DatabaseTest {
 						entry(A_MEMBER + ", -5, 'EUR', 'overpayment', null, 2028, " + AN_INSTANT + ", "
 								+ AN_ACCOUNT + ", 'Blagajnik'")),
 
-				/* ONE TRANSFER, ONE SURPLUS (owner, 20.12.2026, „Jedan bankovni prenos daje najviše jedan višak”, V124):
+				/* ONE TRANSFER, ONE SURPLUS (owner, 20.12.2026, „Jedan bankovni prenos daje najviše jedan višak”, V126):
 				   a surplus names the line it came from, a line that exists, and only a surplus and the reversal that
 				   takes one back name one. That one surplus of a line stands at a time is a trigger, and its own cases
 				   are below (`aLineHasOneStandingSurplus`). */
@@ -361,7 +361,7 @@ class BalanceConstraintsTest extends DatabaseTest {
 
 		db.sql(THE_LINE_ALREADY_THERE).update();
 
-		/* TWO LINES OF A BANK STATEMENT, the first with the surplus it gave already (V124), the second with none. */
+		/* TWO LINES OF A BANK STATEMENT, the first with the surplus it gave already (V126), the second with none. */
 		long statement = db.sql("insert into bank_statement (account, number, dated, loaded_at, loaded_by_name)"
 						+ " values ('160-0000000000000-00', 1, date '2027-11-20', timestamptz '2027-11-20 10:00:00+00',"
 						+ " 'Blagajnik') returning id")
@@ -484,7 +484,7 @@ class BalanceConstraintsTest extends DatabaseTest {
 				.hasMessageContaining("has no surplus standing to take back");
 	}
 
-	/** Nor the line of a statement a surplus came from (V124). */
+	/** Nor the line of a statement a surplus came from (V126). */
 	@Test
 	void theLineASurplusCameFromCannotBeRewritten() {
 		assertThatThrownBy(() -> db.sql("update balance_entry set statement_line_id = null"

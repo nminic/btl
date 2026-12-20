@@ -464,7 +464,7 @@ class KeysAndIndexesTest extends DatabaseTest {
 					"the live links of one account, which is what re-sending the confirmation reads"),
 			new Index("competitor_place_idx", "the members of one town, and the other end of competitor_place_fk"),
 			new Index("balance_entry_statement_line_idx", "the surpluses and the reversals of one line of a bank statement,"
-					+ " which is what the trigger of one standing surplus a line counts (V124), and the other end of"
+					+ " which is what the trigger of one standing surplus a line counts (V126), and the other end of"
 					+ " balance_entry_statement_line_fk"),
 			new Index("competitor_country_idx", "the members of one country, and the other end of "
 					+ "competitor_country_fk"),

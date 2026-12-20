@@ -9,16 +9,16 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * V124 OVER THE ROWS PRODUCTION HOLDS (CLAUDE.md of the repository, section 11: a constraint is measured over rows
+ * V126 OVER THE ROWS PRODUCTION HOLDS (CLAUDE.md of the repository, section 11: a constraint is measured over rows
  * that already stand, not only over rows a case writes after it). Measured read only on the production database of
  * 20.12.2026: eight rows of the trail, four cancellations and four changes of basis, every one with no reason,
  * because they were written before V121; and a book of 21 lines, 19 rewards, one membership and one reversal, with no
- * surplus (QA: 15, 1, 1). V124 also gives every surplus the line of a statement it came from (owner, 20.12.2026,
+ * surplus (QA: 15, 1, 1). V126 also gives every surplus the line of a statement it came from (owner, 20.12.2026,
  * „Jedan bankovni prenos daje najviše jedan višak”), and its rules are measured over lines of those three shapes; the
  * trigger of one standing surplus a line fires on an insert only, so it has nothing to say of lines already there.
  *
  * <p>The shape is {@link ACancellationSaysWhyCarriedOverTest}'s: what the migration made is undone, one
- * {@code drop column ... cascade} for the one column V124 adds, so PostgreSQL takes the rule that hangs on it; the
+ * {@code drop column ... cascade} for the one column V126 adds, so PostgreSQL takes the rule that hangs on it; the
  * rows are written as the real database holds them, and the migration itself runs, asked of Flyway
  * ({@link #migrationSql}). That every row comes out as it went in, with the column empty and the rule validated, is
  * the proof that the undoing was whole and that nothing standing refuses the rule.
@@ -101,10 +101,10 @@ class ACancellationRemembersTheBookCarriedOverTest extends DatabaseTest {
 		assertThat(trail).hasSize(4);
 		assertThat(book).hasSize(3);
 
-		jdbc.execute(migrationSql("124"));
+		jdbc.execute(migrationSql("126"));
 
-		assertThat(rows()).as("V124 rewrote a row of the trail").containsExactlyElementsOf(trail);
-		assertThat(book()).as("V124 rewrote a line of the book").containsExactlyElementsOf(book);
+		assertThat(rows()).as("V126 rewrote a row of the trail").containsExactlyElementsOf(trail);
+		assertThat(book()).as("V126 rewrote a line of the book").containsExactlyElementsOf(book);
 		assertThat(db.sql("select count(*) from balance_entry where statement_line_id is not null")
 				.query(Long.class).single()).as("a line of the book was given a line of a statement").isZero();
 

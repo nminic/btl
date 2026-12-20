@@ -234,7 +234,7 @@ class BalanceBook {
 	 * not.
 	 *
 	 * <p><b>And it names the line of a bank statement it came from, when it came from one</b> (owner, 20.12.2026,
-	 * „Jedan bankovni prenos daje najviše jedan višak”, V124): the schema refuses a second surplus naming the same
+	 * „Jedan bankovni prenos daje najviše jedan višak”, V126): the schema refuses a second surplus naming the same
 	 * line, whatever order the acts came in, and the caller answers that refusal ({@link PaymentApi}).
 	 *
 	 * @param statementLine the line the money came from, or null for a payment typed by hand
@@ -259,7 +259,7 @@ class BalanceBook {
 	}
 
 	/**
-	 * THE LINE OF A STATEMENT HAS CREDITED ITS ONE SURPLUS ALREADY, and the schema refused the second (V124). Thrown
+	 * THE LINE OF A STATEMENT HAS CREDITED ITS ONE SURPLUS ALREADY, and the schema refused the second (V126). Thrown
 	 * out of the transaction, which is rolled back whole, for the route to answer ({@link PaymentApi}).
 	 */
 	static final class ALineGaveItsSurplus extends RuntimeException {
@@ -474,7 +474,7 @@ class BalanceBook {
 	 * <p><b>A SURPLUS TAKEN BACK FOR „GREŠKA U EVIDENCIJI” FREES ITS LINE OF A BANK STATEMENT.</b> The owner,
 	 * 20.12.2026 (PDL „1f” (b)): „Višak koji „Greška u evidenciji” skine oslobađa stavku izvoda: ista stavka sme ponovo
 	 * da da višak pravom članu; protivstavka pamti stavku, a pravilo u bazi broji samo višak koji nije skinut.” So the
-	 * line that takes a credit back names the line the credit came from, and V124 then counts that surplus as gone.
+	 * line that takes a credit back names the line the credit came from, and V126 then counts that surplus as gone.
 	 * Only for that reason: the change of a payment into an exemption takes the credit back too, but the sentence names
 	 * „Greška u evidenciji” alone, and there the line stays spent.
 	 *
@@ -571,7 +571,7 @@ class BalanceBook {
 	}
 
 	/**
-	 * HOW FAR HIS BOOK HAD COME WHEN THE SEASON WAS LAST CANCELLED LEAVING ITS CREDIT (V124), or nought when it never
+	 * HOW FAR HIS BOOK HAD COME WHEN THE SEASON WAS LAST CANCELLED LEAVING ITS CREDIT (V126), or nought when it never
 	 * was: the key {@link ReversingAMembership#whatTheSeasonHolds} reads the season's lines after. The owner, 20.12.2026:
 	 * „zapis storna pamti dokle je knjiga balansa stigla”. The latest is the one that counts, since every later pass
 	 * is written after it.
@@ -586,7 +586,7 @@ class BalanceBook {
 
 	/**
 	 * THE KEY OF THE LAST LINE OF HIS BOOK, or nothing for an empty book: what a cancellation that leaves the credit
-	 * writes into its trail (V124), read under the lock the caller holds on his row, so no line can be written
+	 * writes into its trail (V126), read under the lock the caller holds on his row, so no line can be written
 	 * between this and the trail.
 	 */
 	Optional<Long> lastLineOf(long competitorId) {

@@ -168,7 +168,7 @@ import java.util.Set;
  * season took off the balance and leave the surplus it credited there, „Storno plaćene članarine stornira samo iznos
  * knjižen kao članarina; višak knjižen u balans ostaje” and „„Drugi razlog” uz „Da, poništava se”: višak ostaje, kao
  * kod „Stornirane uplate”” (owner, 20.12.2026), and the trail of such a cancellation of a payment remembers how far
- * his book had come (V124); „Odustajanje” leaves the payment and the book as they were, and the payment that
+ * his book had come (V126); „Odustajanje” leaves the payment and the book as they were, and the payment that
  * stands is what a reactivation stands on. „Drugi razlog” does either, as the administrator chooses: „Uz
  * „Drugi razlog” administrator pri deaktiviranju bira i da li se uplata poništava” (owner, 19.12.2026, chosen
  * between the outcomes put to him), and the choice is {@link Cancelling#undoesThePayment}, asked only of a
@@ -585,7 +585,7 @@ class MemberMembershipApi {
 		/* THE TRAIL BEFORE THE PAYMENT IS MARKED, because a cancelled payment names it (V121). And a cancellation of a
 		   payment that leaves the credit remembers the last line of his book: „Granica u tragu storna: zapis storna
 		   pamti dokle je knjiga balansa stigla, pa kasniji storno iste sezone (npr. „Greška u evidenciji” nove uplate)
-		   ne skida višak koji je raniji storno ostavio” (owner, 20.12.2026, V124). Without it the surplus left here
+		   ne skida višak koji je raniji storno ostavio” (owner, 20.12.2026, V126). Without it the surplus left here
 		   would still be the season's when it is paid again. */
 		Long bookReached = theCreditStays && Basis.PAYMENT.word().equals(held.get().basis())
 				? book.lastLineOf(member.get()).orElse(null)

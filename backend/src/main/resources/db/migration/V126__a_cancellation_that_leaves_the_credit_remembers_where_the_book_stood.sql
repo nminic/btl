@@ -63,9 +63,11 @@
  * `db/ACancellationRemembersTheBookCarriedOverTest` runs this file over lines of those shapes.
  *
  * CHANGED IN PLACE AFTER THE FILE WAS FIRST PUSHED, ON 20.12.2026, TWICE, and that is allowed here for one reason:
- * V124 had been applied to no database. Measured read only before each change: `flyway_schema_history` of production
+ * V126 had been applied to no database. Measured read only before each change: `flyway_schema_history` of production
  * stood at 122 and then 123, of QA at 123, and neither held 124 (`ADL` A2 protects an applied migration, whose
  * checksum a database keeps; this one was kept by none).
+ *
+ * WRITTEN AS V124 AND RENUMBERED 126 on 20.12.2026: main took 124 (the sponsors, PR 937) and PR 938 holds 125.
  */
 
 alter table membership_change

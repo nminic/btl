@@ -394,21 +394,23 @@ class SponsorWriteApiTest {
 	}
 
 	@Test
-	void eightyLettersAreTakenAndEightyOneAreNotInTheNameAndInBothDescriptions() throws Exception {
+	void eightyLettersAreTakenInTheNameAndTwoHundredInBothDescriptionsAndOneMoreIsNotTaken() throws Exception {
 		String eighty = "č".repeat(80);
 		String eightyOne = "č".repeat(81);
+		String twoHundred = "č".repeat(200);
+		String twoHundredOne = "č".repeat(201);
 
 		assertThat(refused(form(eightyOne, "https://a.rs", "Opis", null, false, false, false)))
 				.isEqualTo(SponsorWriteApi.THE_NAME_IS_TOO_LONG);
-		assertThat(refused(form("Ime", "https://a.rs", eightyOne, null, false, false, false)))
+		assertThat(refused(form("Ime", "https://a.rs", twoHundredOne, null, false, false, false)))
 				.isEqualTo(SponsorWriteApi.THE_DESCRIPTION_IS_TOO_LONG);
-		assertThat(refused(form("Ime", "https://a.rs", "Opis", eightyOne, false, false, false)))
+		assertThat(refused(form("Ime", "https://a.rs", "Opis", twoHundredOne, false, false, false)))
 				.isEqualTo(SponsorWriteApi.THE_DESCRIPTION_IS_TOO_LONG);
 		/* Counted after the white space at either end is taken off, as it is stored. */
-		assertThat(added(form(" " + eighty + " ", "https://a.rs", " " + eighty + " ", eighty, false, false, false),
+		assertThat(added(form(" " + eighty + " ", "https://a.rs", " " + twoHundred + " ", twoHundred, false, false, false),
 				OVER_THE_SPONSORS).getStatus()).isEqualTo(201);
 		/* And by letters, not by what the letters take in UTF-16: a letter outside the first plane is one. */
-		assertThat(added(form("Ime", "https://a.rs", "🏃".repeat(80), null, false, false, false),
+		assertThat(added(form("Ime", "https://a.rs", "🏃".repeat(200), null, false, false, false),
 				OVER_THE_SPONSORS).getStatus()).isEqualTo(201);
 	}
 

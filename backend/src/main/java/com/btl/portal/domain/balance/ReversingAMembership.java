@@ -98,7 +98,7 @@ public final class ReversingAMembership {
 	 * <p><b>AFTER THE KEY THE TRAIL REMEMBERED.</b> The owner, 20.12.2026: „Granica u tragu storna: zapis storna
 	 * pamti dokle je knjiga balansa stigla, pa kasniji storno iste sezone (npr. „Greška u evidenciji” nove uplate)
 	 * ne skida višak koji je raniji storno ostavio.” A cancellation that leaves the credit and finds nothing spent
-	 * writes no reversal, so the reversal alone does not close that payment's pass; the key does (V124).
+	 * writes no reversal, so the reversal alone does not close that payment's pass; the key does (V126).
 	 *
 	 * @param book        every line of ONE member's book, in any order
 	 * @param bookReached the key of the last line of his book when the season was last cancelled leaving its

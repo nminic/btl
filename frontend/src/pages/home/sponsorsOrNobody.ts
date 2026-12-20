@@ -10,7 +10,7 @@ const NOBODY: FrontPageSponsors = { ofTheDay: null, strip: [] }
  *
  * <p><b>Waited for with the four lists of the page, and not drawn into a page that is already
  * standing.</b> The answer moves the layout: with a sponsor of the day the grid is variant A with the
- * box, the calendar is its four rows and the strip stands under both columns; without one the calendar
+ * box, the calendar is at least six rows and the strip stands under both columns; without one the calendar
  * runs to the bottom (`home__split--sponsored`, `Home.css`). A page drawn first without and then with
  * would jump under the reader's eyes, the calendar shrinking and a box appearing where races stood. The
  * answer is a few sponsors, asked for in the same breath as the results, which are a million and a half

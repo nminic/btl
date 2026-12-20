@@ -417,7 +417,7 @@ class ReversingAMembershipTest {
 	}
 
 	/* ------------------------------------------------------------------------------------
-	   THE KEY THE TRAIL REMEMBERED (owner, 20.12.2026, „Granica u tragu storna”, V124)
+	   THE KEY THE TRAIL REMEMBERED (owner, 20.12.2026, „Granica u tragu storna”, V126)
 	   ------------------------------------------------------------------------------------ */
 
 	/**

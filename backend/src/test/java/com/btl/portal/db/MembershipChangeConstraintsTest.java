@@ -80,7 +80,7 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 				+ ", " + note + ")";
 	}
 
-	/** A row that remembers how far the book had come (V124), with the reason it says. */
+	/** A row that remembers how far the book had come (V126), with the reason it says. */
 	private static String remembering(String values, String reason, String bookReached) {
 		return "insert into membership_change (" + COLUMNS + ", reason, note, book_reached) values (" + values + ", "
 				+ reason + ", " + ("'other'".equals(reason) ? "'zato'" : "null") + ", " + bookReached + ")";
@@ -162,7 +162,7 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 				Violation.of("membership_change_a_balance_is_left_two_ways",
 						changeSaying(THE_MEMBER + ", 2028, 'cancelled', 'balance', null, " + THE_MODERATOR
 								+ ", 'Moderator Probni', " + AN_INSTANT, "'other'", "'zato'")),
-				/* HOW FAR THE BOOK HAD COME (V124, owner 20.12.2026, „Granica u tragu storna”): only a cancellation of
+				/* HOW FAR THE BOOK HAD COME (V126, owner 20.12.2026, „Granica u tragu storna”): only a cancellation of
 				   a payment that leaves the credit remembers it, so each of the three conditions is broken by itself. */
 				Violation.of("membership_change_book_reached_by_a_credit_left",
 						remembering(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'recordingError'", "7")),
@@ -291,7 +291,7 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 						+ ", 'Moderator Probni', " + AN_INSTANT, "'paymentReversed'", "null"),
 				change(THE_MEMBER + ", 2028, 'reactivated', null, 'payment', " + THE_MODERATOR
 						+ ", 'Moderator Probni', " + AN_INSTANT),
-				/* A cancellation of a payment that left the credit, for either reason that leaves it (V124). */
+				/* A cancellation of a payment that left the credit, for either reason that leaves it (V126). */
 				remembering(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'paymentReversed'", "7"),
 				remembering(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'other'", "7"),
 				/* And an account already gone, its name standing. */

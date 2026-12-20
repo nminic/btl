@@ -560,7 +560,7 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				"balance_entry.balance_entry_competitor_fk set null",
 				"balance_entry.balance_entry_recorded_by_fk set null",
 				"balance_entry.balance_entry_referred_fk set null",
-				/* V124: the line a surplus came from (owner, 20.12.2026, „Jedan bankovni prenos daje najviše jedan višak”).
+				/* V126: the line a surplus came from (owner, 20.12.2026, „Jedan bankovni prenos daje najviše jedan višak”).
 				   No route deletes a line or a statement, so nothing is said for it: a deletion that would take the line of
 				   a surplus away is refused rather than taking the one-surplus rule with it. */
 				"balance_entry.balance_entry_statement_line_fk no action",
