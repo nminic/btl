@@ -326,6 +326,12 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'MY REASONING, the shape `useQueueCounts.ts` has: a COUNT beside „Takmičari” in the strip and inside the header\'s total, not a list. A count that waited for the file would hold up the strip and the header; while the file is on its way or failed the count is nought and no number is drawn beside the item, and the screen itself says a failed read when it is opened (`Roster.tsx`, through `Resource`).',
   },
   {
+    file: 'pages/admin/useTeamTableCount.ts',
+    how: 'boundary',
+    why: 'MY REASONING, the shape `useRosterCount.ts` and `useQueueCounts.ts` have (the plan of 20.12.2026, phase 2, „Broj uz „Timovi” bez nule”): a COUNT beside „Timovi” in the strip, not a list. A count that waited for the two files would hold up the strip; while either is on its way or failed the count is nought and no number is drawn beside the item (owner, 19.12.2026: „broj se pokazuje samo od 1 naviše”), and the screen itself says a failed read when it is opened (`TeamTable.tsx`, through `Resource`). The two empty lists are what a number is counted over, never drawn.',
+    calls: [{ shape: 'dataOr', call: 'dataOr(teams, [])' }, { shape: 'dataOr', call: 'dataOr(items, [])' }],
+  },
+  {
     file: 'pages/admin/PendingQueue.tsx',
     how: 'says',
     why: 'THE FILE\'S OWN: the queue of teams says `verification.membersFailed` and refuses the decision while the list of members failed, two states and not one. HELD since 07.11.2026 by `pages/member/proposeTeam.test.tsx` ("the queue of teams without the members"): the sentence is asked by its words from the dictionary, once, as the description of every button that would decide, with a press that takes nothing, and the state on its way is asked not to say it. No case held it before (a search of the tests for its key and its words found none).',

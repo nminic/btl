@@ -793,7 +793,7 @@ describe('a comment a moderator lets out', () => {
        ocena: Bez ocene" is four lines of nothing on every biography, every
        photograph and every payment. The condition was written and held nowhere:
        drawn unconditionally, all 1384 tests passed. */
-    const { router } = renderAt('/sr/administracija/verifikacija/komentari', 'superadmin')
+    const { router } = renderAt('/sr/administracija/verifikacija/komentari', 'moderator')
 
     await screen.findByRole('list', { name: /Čeka/ })
 

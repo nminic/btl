@@ -55,7 +55,7 @@ configure({ asyncUtilTimeout: SLOW / 2 })
 
 /** The two the screen asks for again the moment they are dropped, so their landing back in the cache
  *  proves nothing: a drop of theirs is a second request, and that is what is counted. */
-const ASKED_AGAIN_AT_ONCE: ResourceName[] = ['members', 'competitors']
+const ASKED_AGAIN_AT_ONCE: ResourceName[] = ['members', 'competitors', 'teams'] // `teams` since the strip's number beside „Timovi (novi ekran)” reads it (`useTeamTableCount`)
 
 describe('cancelling a season or changing its basis on a member’s row', () => {
   const PAID = '000002'
@@ -467,7 +467,7 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
 
     const row = await rowOf(EXEMPT)
 
-    const dropped: ResourceName[] = ['results', 'teams', 'pairs']
+    const dropped: ResourceName[] = ['results', 'pairs'] // not `teams`: the strip holds it, see ASKED_AGAIN_AT_ONCE
 
     for (const name of dropped) {
       await loadResource(name)
@@ -518,7 +518,7 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
     renderAt('/sr/administracija/clanovi', 'superadmin', AN_OLDER_SEASON)
 
     const row = await rowOf(number)
-    const dropped: ResourceName[] = ['results', 'teams', 'pairs']
+    const dropped: ResourceName[] = ['results', 'pairs'] // not `teams`: the strip holds it, see ASKED_AGAIN_AT_ONCE
 
     for (const name of dropped) {
       await loadResource(name)
@@ -642,7 +642,7 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
     renderAt('/sr/administracija/clanovi', 'superadmin', PAID)
 
     const row = await rowOf(AN_OLDER_SEASON)
-    const dropped: ResourceName[] = ['results', 'teams', 'pairs']
+    const dropped: ResourceName[] = ['results', 'pairs'] // not `teams`: the strip holds it, see ASKED_AGAIN_AT_ONCE
 
     for (const name of dropped) {
       await loadResource(name)
