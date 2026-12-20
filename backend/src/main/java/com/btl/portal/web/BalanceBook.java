@@ -590,10 +590,12 @@ class BalanceBook {
 	 * between this and the trail.
 	 */
 	Optional<Long> lastLineOf(long competitorId) {
+		/* READ AS A LIST because the one row answers NULL for an empty book. */
 		return Optional.ofNullable(db.sql("select max(id) from balance_entry where competitor_id = ?")
 				.param(competitorId)
-				.query(Long.class)
-				.single());
+				.query((row, i) -> row.getObject(1, Long.class))
+				.list()
+				.getFirst());
 	}
 
 	/** Every line of one member's book, as it stands. The order is the domain's to impose. */
