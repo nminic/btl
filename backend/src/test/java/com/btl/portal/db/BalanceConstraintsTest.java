@@ -563,7 +563,8 @@ class BalanceConstraintsTest extends DatabaseTest {
 	void theCreditSurvivesThePersonItWasEarnedFor() {
 		db.sql("delete from competitor where member_number = '005001'").update();
 
-		assertThat(db.sql("select count(*) from balance_entry where referred_competitor_id is null")
+		assertThat(db.sql("select count(*) from balance_entry where referred_competitor_id is null"
+						+ " and reason = 'referral'")
 						.query(Long.class).single())
 				.as("the line went with the man who was brought in, so a reward that was earned was"
 						+ " taken back")
