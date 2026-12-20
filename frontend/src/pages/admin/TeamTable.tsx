@@ -188,18 +188,30 @@ export function TeamTable() {
           />
         )
       case 'members':
-        return (
-          <Prompt title={t('teamTable.membersTitle', { team: opened.team.name, count: competitors.filter((one) => one.teamId === opened.team.id).length })} choices={[]} decline={t('teamTable.close')} onDecline={close}>
-            <TeamMembers
-              team={opened.team}
-              members={competitors.filter((one) => one.teamId === opened.team.id)}
-              free={competitors.filter((one) => one.teamId === null)}
-              season={transfersTakeEffect(today)}
-              onWritten={readAgain}
-              afterHim={(one) => afterHim(opened.team, competitors, one, t)}
-            />
-          </Prompt>
-        )
+        /* THE TEAM AS THE LIST HOLDS IT NOW, read again after every write, never the one the window was opened with
+           (review of PR 938, V1): who leads it and who would after him move with each member taken out, and the
+           question before the next one names them by the same rule as the table (owner, R2: „Isti obračun važi u
+           tabeli, prozorima …”). A team gone with its last member takes its window with it. */
+        return teams
+          .filter((one) => one.id === opened.team.id)
+          .map((team) => (
+            <Prompt
+              key={team.id}
+              title={t('teamTable.membersTitle', { team: team.name, count: competitors.filter((one) => one.teamId === team.id).length })}
+              choices={[]}
+              decline={t('teamTable.close')}
+              onDecline={close}
+            >
+              <TeamMembers
+                team={team}
+                members={competitors.filter((one) => one.teamId === team.id)}
+                free={competitors.filter((one) => one.teamId === null)}
+                season={transfersTakeEffect(today)}
+                onWritten={readAgain}
+                afterHim={(one) => afterHim(team, competitors, one, t)}
+              />
+            </Prompt>
+          ))
       case 'logo':
         return (
           <Prompt title={t('teamTable.logoTitle', { team: opened.team.name })} choices={[]} decline={t('teamTable.close')} onDecline={() => { readAgain(); close() }}>

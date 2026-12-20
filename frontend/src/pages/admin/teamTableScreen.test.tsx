@@ -543,4 +543,63 @@ describe('the screen „Timovi”', () => {
 
     server.stop()
   }, SLOW)
+
+  /**
+   * THE QUESTION BEFORE THE NEXT ONE NAMES WHO LEADS NOW, NOT WHO LED WHEN THE WINDOW OPENED (review of PR 938, V1, the
+   * reviewer's case made a case): taken out one after the other in one window, in both orders, the list and the
+   * server's answer move, and the next question reads them (owner, R2: „Isti obračun važi u tabeli, prozorima …”).
+   */
+  it.each([
+    {
+      first: /Vukašin Todorović/,
+      gone: '000011',
+      after: { memberNumber: '000005', ground: 'chosen' as const, nextMemberNumber: '000017', nextGround: 'longest' as const },
+      next: /Bogoljub Nikolajević/,
+      said: 'Bogoljub Nikolajević vodi ovaj tim. Posle izbacivanja tim vodi Andrija Pavlović · 000017, najduže u timu.',
+    },
+    {
+      first: /Bogoljub Nikolajević/,
+      gone: '000005',
+      after: { memberNumber: '000011', ground: 'longest' as const, nextMemberNumber: '000017', nextGround: 'longest' as const },
+      next: /Vukašin Todorović/,
+      said: 'Vukašin Todorović vodi ovaj tim. Posle izbacivanja tim vodi Andrija Pavlović · 000017, najduže u timu.',
+    },
+  ])('names who leads after the next one as the list holds it after $gone was taken out', async ({ first, gone, after, next, said }) => {
+    let competitors: unknown[] = structuredClone(competitorsServed)
+    let served = teams()
+    clearResourceCache()
+    const server = serverThat((path, init) => {
+      if ((init?.method ?? 'GET') !== 'GET') {
+        if (path.endsWith(`/members/${gone}`)) {
+          competitors = competitorsServed.filter((one) => one.memberNumber !== gone)
+          served = served.map((one) => (one.id === 2 ? { ...one, leading: after } : one))
+        }
+
+        return did()
+      }
+
+      return path === '/api/teams'
+        ? json(served)
+        : path === '/api/competitors'
+          ? json(competitors)
+          : path === '/api/verification'
+            ? json([])
+            : null
+    })
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+
+    await user.click(within(rowOf('Nišavski maraton klub')).getByRole('button', { name: '5 članova' }))
+    await screen.findByRole('dialog', { name: 'Članovi tima Nišavski maraton klub (5)' })
+    await user.click(within(screen.getByRole('dialog', { name: 'Članovi tima Nišavski maraton klub (5)' })).getByRole('button', { name: first }))
+    await user.click(within(await screen.findByRole('dialog', { name: /Izbaci/ })).getByRole('button', { name: 'Da' }))
+
+    const window = await screen.findByRole('dialog', { name: 'Članovi tima Nišavski maraton klub (4)' })
+    await user.click(within(window).getByRole('button', { name: next }))
+
+    expect(within(await screen.findByRole('dialog', { name: /Izbaci/ })).getByText(said)).toBeInTheDocument()
+
+    server.stop()
+  }, SLOW)
 })

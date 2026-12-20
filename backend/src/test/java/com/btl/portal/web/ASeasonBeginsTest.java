@@ -351,6 +351,42 @@ class ASeasonBeginsTest {
 						+ " želiš ovu ulogu, javi se ligi.",
 				boban + " " + PairWriteApi.THE_PAIR_IS_BROKEN + " | Ceca Cecic nije produžila članarinu za sezonu"
 						+ " 2028, pa je tvoj trkački par raskinut.");
+		/* AND THE SEAT IS NOT WRITTEN BY A CANCELLATION IN THE YEAR (owner, PDL 20.12.2026, PR 938 (d)): the job had
+		   named Ceca in it, her going empties it, and Boban leads by the rule and is told, with nothing written. */
+		assertThat(seatOf("prvi-tim")).as("the cancellation in the year wrote the one it told into the seat").isZero();
+	}
+
+	/**
+	 * A FOUNDER WHO COMES BACK, AFTER THE JOB OF 1 JANUARY AND AFTER A CANCELLATION IN THE YEAR (owner, PDL 20.12.2026,
+	 * „Timovi faza 1, PR 938”): after the job he does not take the team back, the one the job named leads (b); after a
+	 * cancellation in the year he does, by R2 (d). Aca founded Prvi tim and did not renew, so the job named Ceca; then
+	 * Aca pays 2028 and comes back.
+	 */
+	@Test
+	void aFounderWhoComesBackLeadsAfterACancellationInTheYearAndNotAfterTheJob() {
+		db.sql("update team set founder_id = ? where slug = 'prvi-tim'").param(aca).update();
+		begins.begin(SEASON);
+		theJobFroze(2027, at(2028, 1, 1, 16, 0));
+		long prvi = db.sql("select id from team where slug = 'prvi-tim'").query(Long.class).single();
+
+		HeldOn.season(db, aca, SEASON, "payment", Instant.parse("2028-01-05T10:00:00Z"));
+		in(aca, prvi, SEASON, null);
+
+		assertThat(leaderAt("prvi-tim", at(2028, 1, 6, 9, 0))).as("the founder took back the team the job named Ceca to")
+				.isEqualTo(ceca);
+
+		begins.cancelled(ceca, SEASON, at(2028, 2, 10, 9, 0), begins.before(ceca, SEASON, at(2028, 2, 10, 9, 0)));
+
+		assertThat(seatOf("prvi-tim")).as("the cancellation in the year wrote the seat").isZero();
+		assertThat(leaderAt("prvi-tim", at(2028, 2, 11, 9, 0))).as("the founder who came back does not lead after the"
+						+ " cancellation in the year").isEqualTo(aca);
+	}
+
+	/** Who leads the team by the portal's one rule at a moment, or 0 where nobody does. */
+	private long leaderAt(String slug, ZonedDateTime moment) {
+		return db.sql("with standing as (" + TeamApi.whoStandsInATeam(moment) + ")"
+						+ " select coalesce(" + TeamApi.WHO_ADMINISTERS_IT + ", 0) from team t where t.slug = ?")
+				.param(slug).query(Long.class).single();
 	}
 
 	/**

@@ -350,7 +350,13 @@ class ASeasonBegins implements WhatFollowsTheFreeze {
 				   javio da vodi, dok se ručno ne promeni.”). In the seat he leads before the founder while he stands; the mark
 				   is only so the table does not call him chosen by hand (`TeamApi.groundOf`). ~~Told and not written into the
 				   seat~~ was this branch for one draft of the same day. */
-				db.sql("update team set admin_id = ?, admin_named_by_the_turn = true where id = ?").params(now, team).update();
+				/* AND ONLY BY THE JOB OF 1 JANUARY (owner, PDL 20.12.2026, „Timovi faza 1, PR 938” (d): „Storno organizatorovog
+				   članstva u toku godine ne upisuje i ne označava sedište: važi redosled iz R2 (osnivač ako je u timu, pa
+				   najduži staž; osnivač koji se vrati ponovo vodi). Izuzetak (b) važi samo za posao od 1. januara.”). A
+				   cancellation in the year tells the one who leads by the rule and writes nothing. */
+				if (!fromToday) {
+					db.sql("update team set admin_id = ?, admin_named_by_the_turn = true where id = ?").params(now, team).update();
+				}
 
 				String name = db.sql("select name from team where id = ?").param(team).query(String.class).single();
 
