@@ -200,7 +200,15 @@ test('the box with the name opens beside the icon on the pointer, and Escape put
   const at: At = { width: 1280, text: 100 }
   const { page } = await open(at, SCREEN, '.adminsection__link.active', ANSWERS)
   const link = page.getByRole('link', { name: /^Komentari, \d+ na čekanju$/ })
+  /* THE ICON MEASURED IS ONE THE WINDOW SHOWS (owner, 20.12.2026, PR 941, (j)). With seventeen screens the strip is taller than
+     the window of 900px at the top of the page, so this icon stood 14px under its edge, and a box is held inside the window
+     (`useTip`, `EDGE`) and so was 14px from the middle of an icon it was never meant to be measured against. The page is
+     scrolled until the icon is in the window; the claim, at most 1px from the middle of the icon, is not weakened. */
+  await link.scrollIntoViewIfNeeded()
   const field = await link.boundingBox()
+
+  expect((field?.y ?? 0) + (field?.height ?? 0), 'the icon measured is inside the window').toBeLessThanOrEqual(at.height ?? 900)
+  expect(field?.y ?? -1, 'the icon measured is inside the window').toBeGreaterThanOrEqual(0)
 
   await link.hover()
 
