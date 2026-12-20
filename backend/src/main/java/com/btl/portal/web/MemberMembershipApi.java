@@ -11,10 +11,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
@@ -318,6 +320,21 @@ class MemberMembershipApi {
 	record Refused(String reason) {
 	}
 
+	/**
+	 * WHAT THE WINDOW OF A DEACTIVATION SAYS BEFORE IT IS CONFIRMED, about the payment a season stands on: „Prozor pre
+	 * potvrde pokazuje oba iznosa (primer R4: „Članstvo za 2027. se gasi. Od uplate od 6.000 RSD stornira se samo
+	 * članarina od 4.800 RSD. Kredit od 1.200 RSD ostaje evidentiran. Trenutni balans se ne menja.”)” (owner,
+	 * 20.12.2026). The three amounts are in the money of the payment, and are all null for a season that does not
+	 * stand on a payment.
+	 *
+	 * @param received     what arrived: „uplata od 6.000 RSD”
+	 * @param asMembership what of it was booked as the membership: „članarina od 4.800 RSD”
+	 * @param credit       what of it went onto the balance as a surplus: „kredit od 1.200 RSD”, nought when nothing did
+	 */
+	record ThePaymentOfTheSeason(int season, String basis, BigDecimal received, BigDecimal asMembership,
+			BigDecimal credit, String currency) {
+	}
+
 	/** What the season holds, read under the lock. */
 	private record Held(String basis, Long paymentId) {
 	}
@@ -342,6 +359,53 @@ class MemberMembershipApi {
 	private void followTheDucatsOf(String memberNumber) {
 		db.sql("select id from competitor where member_number = ?").param(memberNumber)
 				.query(Long.class).optional().ifPresent(ducats::follow);
+	}
+
+	/**
+	 * THE PAYMENT ONE SEASON STANDS ON, SPLIT INTO WHAT WAS BOOKED AS THE MEMBERSHIP AND THE SURPLUS: what the window of
+	 * a deactivation shows before it is confirmed (see {@link ThePaymentOfTheSeason}). Read off the payment row and not
+	 * off the book, because the row is this payment and no other: the surplus is what arrived over what the price list
+	 * expected, „visak ulazi u balans kao kredit” (owner, 27.09.2026, PDL 19), which is the line `BookingAPayment`
+	 * writes, while the season's lines in the book may still hold the credit of an earlier payment of the same season
+	 * that „Stornirana uplata” left standing. The same rights as the cancellation it comes before.
+	 */
+	@GetMapping("/api/members/{memberNumber}/membership")
+	@RightIsNeeded({CompetitorApi.OVER_THE_MEMBERS, RosterApi.PAYMENTS})
+	ResponseEntity<?> payment(@PathVariable String memberNumber,
+			@RequestParam(name = "season", required = false) String season) {
+
+		Optional<Long> member = db.sql("select id from competitor where member_number = ?").param(memberNumber)
+				.query(Long.class).optional();
+
+		if (member.isEmpty()) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+		}
+
+		if (season == null || !season.matches("[0-9]{4}")) {
+			return no(HttpStatus.BAD_REQUEST, THE_FORM_IS_NOT_COMPLETE);
+		}
+
+		int asked = Integer.parseInt(season);
+		Optional<Held> held = heldIn(member.get(), asked);
+
+		if (held.isEmpty() || held.get().paymentId() == null) {
+			return ResponseEntity.ok(new ThePaymentOfTheSeason(asked, held.map(Held::basis).orElse(null), null, null,
+					null, null));
+		}
+
+		/* WHAT ARRIVED IS `received`, and where the schema lets it be empty (V42, `received is null or received > 0`)
+		   it is what was expected, which is what V42 wrote into every row it found. */
+		return ResponseEntity.ok(db.sql("select coalesce(received, amount + fee), amount + fee, currency"
+						+ " from payment where id = ?")
+				.param(held.get().paymentId())
+				.query((row, i) -> {
+					BigDecimal received = row.getBigDecimal(1);
+					BigDecimal credit = received.subtract(row.getBigDecimal(2)).max(BigDecimal.ZERO);
+
+					return new ThePaymentOfTheSeason(asked, held.get().basis(), received, received.subtract(credit),
+							credit, row.getString(3));
+				})
+				.single());
 	}
 
 	@DeleteMapping("/api/members/{memberNumber}/membership")

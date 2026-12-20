@@ -1481,8 +1481,8 @@ class MemberMembershipApiTest {
 	/**
 	 * A MEMBER IN DINARS WHO PAID MORE THAN THE FEE, with part of the surplus spent since: a payment of 6000 for
 	 * 2028 against a fee of 4800 credited 1200 to his balance, and 500 of it went on 2027, so his balance stands at
-	 * 700. Every number is his own and none is the fixture's other member's, so a reversal that read another book
-	 * or another season would show.
+	 * 700. Every number is his own and none is the fixture's other member's, so a
+	 * reversal that read another book or another season would show.
 	 */
 	private long aMemberWhoPaidOverAndSpentPartOfIt(String number, String suffix) {
 		long dinars = competitor(number, suffix, null);
@@ -1545,6 +1545,95 @@ class MemberMembershipApiTest {
 		assertThat(bookOf(dinars)).isEqualTo(afterTheFirst);
 		assertThat(balanceOf(dinars)).isEqualByComparingTo(after);
 		assertThat(reasonsOf(dinars)).containsExactly("2028 cancelled payment " + reason + " -");
+	}
+
+	private MockHttpServletResponse paymentOf(String number, String season, String email) throws Exception {
+		MockHttpServletRequestBuilder asks = get("/api/members/" + number + "/membership"
+				+ (season == null ? "" : "?season=" + season));
+
+		return http.perform(email == null ? asks : asks.cookie(new Cookie(SessionCookie.NAME, cookies.get(email))))
+				.andReturn().getResponse();
+	}
+
+	/**
+	 * „PROZOR PRE POTVRDE POKAZUJE OBA IZNOSA” (owner, 20.12.2026): the payment of 6000 split into the 4800 booked as
+	 * the membership and the 1200 that went onto the balance, in his dinars. Another member
+	 * holds 2028 on another payment, and the same member holds 2027 on an exemption, so neither another member's
+	 * payment nor another season answers this one. Either moderator who may deactivate may read it.
+	 */
+	@ParameterizedTest
+	@CsvSource({OVER_THE_MEMBERS, OVER_THE_PAYMENTS_ONLY, THE_SUPERADMIN})
+	void theWindowOfADeactivationIsToldThePaymentSplitIntoTheMembershipAndTheCredit(String who) throws Exception {
+		aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+		HeldOn.season(db, member, 2028, "payment");
+
+		MockHttpServletResponse answer = paymentOf("000015", "2028", who);
+
+		assertThat(answer.getStatus()).isEqualTo(200);
+		assertThat(body(answer).path("season").asInt()).isEqualTo(2028);
+		assertThat(body(answer).path("basis").asString()).isEqualTo("payment");
+		assertThat(body(answer).path("received").decimalValue()).isEqualByComparingTo("6000.00");
+		assertThat(body(answer).path("asMembership").decimalValue()).isEqualByComparingTo("4800.00");
+		assertThat(body(answer).path("credit").decimalValue()).isEqualByComparingTo("1200.00");
+		assertThat(body(answer).path("currency").asString()).isEqualTo("RSD");
+
+		/* AND A READ WRITES NOTHING. */
+		assertThat(trail()).isEmpty();
+		assertThat(seasonsOf(member)).containsExactly("2027 payment 2027", "2028 payment 2028");
+	}
+
+	/**
+	 * A payment of exactly what was expected credited nothing, and the whole of it was the membership: 30 and the
+	 * processing fee of 3 in euros, so a surplus measured against the 30 alone would answer a credit of 3.
+	 */
+	@Test
+	void aPaymentOfExactlyTheFeeHasNoCredit() throws Exception {
+		HeldOn.season(db, member, 2028, "payment");
+
+		MockHttpServletResponse answer = paymentOf("000005", "2028", OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).isEqualTo(200);
+		assertThat(body(answer).path("received").decimalValue()).isEqualByComparingTo("33.00");
+		assertThat(body(answer).path("asMembership").decimalValue()).isEqualByComparingTo("33.00");
+		assertThat(body(answer).path("credit").decimalValue()).isEqualByComparingTo("0.00");
+		assertThat(body(answer).path("currency").asString()).isEqualTo("EUR");
+	}
+
+	/** A season on an exemption, and a season he does not hold, stand on no payment, and say so. */
+	@ParameterizedTest
+	@CsvSource({"2027, feeExempt", "2029, -"})
+	void aSeasonOnNoPaymentHasNoAmounts(String season, String basis) throws Exception {
+		aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+
+		MockHttpServletResponse answer = paymentOf("000015", season, OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).isEqualTo(200);
+		assertThat(body(answer).path("season").asInt()).isEqualTo(Integer.parseInt(season));
+		assertThat(body(answer).path("basis").isNull() ? "-" : body(answer).path("basis").asString()).isEqualTo(basis);
+
+		for (String amount : List.of("received", "asMembership", "credit", "currency")) {
+			assertThat(body(answer).path(amount).isNull()).as(amount).isTrue();
+		}
+	}
+
+	@ParameterizedTest
+	@CsvSource(value = {"-", "''", "abc", "20280", "-2028"}, nullValues = "-")
+	void aSeasonThatIsNotFourDigitsIsRefused(String season) throws Exception {
+		MockHttpServletResponse answer = paymentOf("000005", season, OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).isEqualTo(400);
+		assertThat(body(answer).path("reason").asString()).isEqualTo("theFormIsNotComplete");
+	}
+
+	/** A visitor is asked to sign in; whoever may not deactivate, and a number nobody has, find nothing here. */
+	@Test
+	void thePaymentOfASeasonIsReadOnlyByWhoeverMayDeactivateIt() throws Exception {
+		HeldOn.season(db, member, 2028, "payment");
+
+		assertThat(paymentOf("000005", "2028", null).getStatus()).isEqualTo(401);
+		assertThat(paymentOf("000005", "2028", OVER_THE_PROFILES_ONLY).getStatus()).isEqualTo(404);
+		assertThat(paymentOf("000005", "2028", THE_MEMBERS_OWN).getStatus()).isEqualTo(404);
+		assertThat(paymentOf("999999", "2028", OVER_THE_MEMBERS).getStatus()).isEqualTo(404);
 	}
 
 	/** An exemption held no money; a balance is not left by withdrawal or another reason (owner, 19.12.2026). */
