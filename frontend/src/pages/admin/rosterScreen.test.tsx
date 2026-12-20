@@ -89,6 +89,17 @@ async function deactivate(user: ReturnType<typeof setupUser>, sheet: HTMLElement
 /* The choice is kept for the visit, so each case starts from a visit nobody has chosen in. */
 beforeEach(forgetTheRosterChoice)
 
+/** The bubble of the screen, found as a status that carries its class, and a failure that says so when it is not there. */
+function theBubble(): HTMLElement {
+  const found = screen.getAllByRole('status').find((one) => one.classList.contains('toast'))
+
+  if (found === undefined) {
+    throw new Error('the bubble is not in the document')
+  }
+
+  return found
+}
+
 describe('the screen „Takmičari”', () => {
   it('opens on „Zahteva akciju” while the work list holds anybody, with the counts of people', async () => {
     const server = serving(sample())
@@ -456,6 +467,8 @@ describe('the actions of a row, through the routes of today', () => {
     await deactivate(user, sheet, /^Odustajanje/, 'preselio se')
     /* The refusal in the words of the request that met it, beside the question, and the sheet stays. */
     expect(await within(sheet).findByText('Ova sezona se sada ne može menjati.')).toBeVisible()
+    /* THE WINDOW IS NOT THE BUBBLE: a refusal beside the question stays the alert it was. */
+    expect(within(sheet).getByRole('alert')).toHaveTextContent('Ova sezona se sada ne može menjati.')
 
     answer = did()
     await user.click(within(sheet).getByRole('button', { name: 'Deaktiviraj' }))
@@ -1061,6 +1074,8 @@ describe('the windows and the actions, at their edges', () => {
     settle(refused('theMemberHasAPassword', 409))
     await waitFor(() => expect(server.asked.filter((one) => one.path === '/api/members/000041/invitation')).toHaveLength(1))
     await waitFor(() => expect(screen.getByText(/Zahtev nije prihvaćen|lozink/)).toBeVisible())
+    /* The refusal of an invitation is in the bubble as well, and no alert is raised inside the polite status. */
+    expect(within(theBubble()).queryByRole('alert')).toBeNull()
 
     answer = () => did()
     await user.click(within(rowOf('Ivana Đorđević-Vukmirović')).getByRole('button', { name: 'Pošalji pozivnicu' }))
@@ -1085,7 +1100,17 @@ describe('the windows and the actions, at their edges', () => {
     await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
 
     await user.click(within(rowOf('Petar Lazić')).getByRole('checkbox', { name: 'Viber, Petar Lazić' }))
-    await waitFor(() => expect(screen.getByText(/Viber/, { selector: '.roster__said *, .roster__said' })).toBeVisible())
+    await waitFor(() =>
+      expect(
+      screen.getAllByRole('status').find((one) => one.textContent?.includes('Viber') === true),
+    ).toHaveClass('toast'),
+    )
+    /* THE BUBBLE IS A POLITE STATUS AND THE REFUSAL IN IT IS NOT AN ALERT (owner, PDL, „Oblačić poruke ostaje „samo kako
+       sam rekao””): an alert inside a status is announced as urgent, which is not „isto za uspeh i grešku”. */
+    expect(within(theBubble()).queryByRole('alert')).toBeNull()
+    /* THE REFUSAL IS A BUBBLE OVER THE SCREEN AND NOT A LINE IN IT (owner, 19.12.2026): it stands in a status of its
+       own and nowhere in the table, so the table is where it was. */
+    expect(within(screen.getByRole('table')).queryByText(/Viber zajednic/)).toBeNull()
 
     refusing = false
     await user.click(within(rowOf('Petar Lazić')).getByRole('checkbox', { name: 'Viber, Petar Lazić' }))

@@ -100,10 +100,6 @@
   --roster-tool: calc(var(--row-control) + var(--space-4));
 }
 
-.roster__said:empty {
-  display: none;
-}
-
 .roster__link {
   color: var(--accent);
   text-decoration: underline;

@@ -1,0 +1,61 @@
+/*
+ * THE BUBBLE OF AN ACTION'S OUTCOME (owner, 19.12.2026, the anchor „Poruka o ishodu radnje na Takmičarima je
+ * oblačić”). Fixed over the content, so it takes no room and the table under it never moves.
+ *
+ * Mobile-first: the narrow rule has no query. On a telephone it is the whole width less a gutter, at the bottom;
+ * from 35em it is a box in the lower corner, as wide as its words up to a limit.
+ */
+.toast {
+  position: fixed;
+  inset-inline: var(--space-16);
+  inset-block-end: var(--space-16);
+  z-index: 70;
+  /* THE POINTER GOES THROUGH (owner, 20.12.2026, „Klik prolazi kroz oblačić”): a click and the mouse reach the control
+     under the bubble, so nothing is covered for the mouse and the bubble cannot be held by it. */
+  pointer-events: none;
+}
+
+/* ROOM AT THE FOOT OF THE PAGE, ALWAYS AND NOT ONLY WHILE SOMETHING IS SAID (owner, 20.12.2026: „na dnu strane stoji
+   prazan prostor visine oblačića, da poslednji red i podnožje mogu da se skroluju iznad njega”). Always, because room
+   that came and went with the message would change the height of the page under a reader who is scrolled to the
+   bottom, and the browser would move the page by it: the table would jump, which the owner ruled out on 19.12.2026.
+   It is on the body, below the footer, so the footer too can be scrolled above the bubble. */
+body:has(.toast) {
+  padding-block-end: calc(var(--space-48) * 2);
+}
+
+.toast__bubble {
+  margin: 0;
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 var(--space-4) var(--space-20) rgb(20 24 31 / 35%);
+  overflow-wrap: anywhere;
+  animation: toast-in 0.18s ease-out;
+}
+
+/* NOTHING IN THE BUBBLE TAKES THE POINTER, A LINK INCLUDED (owner, 20.12.2026, „I veza u oblačiću propušta klik”): the
+   way to a new tab that a refusal may carry (`TheSiteIsLocked`, `SignedOutWhileSaving`) is opened by the keyboard, and
+   the same action stands outside the bubble. */
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-8));
+  }
+}
+
+@media (min-width: 35em) {
+  .toast {
+    inset-inline-start: auto;
+    max-inline-size: 26rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast__bubble {
+    animation: none;
+  }
+}
