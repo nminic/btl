@@ -457,6 +457,19 @@ class SponsorLogoApiTest {
 		assertThat(logo(this1, PicturesOfASize.png(8_000, 1), OVER_THE_SPONSORS).getStatus()).isEqualTo(200);
 	}
 
+	@Test
+	void aLogoWhoseHeaderIsOnlyMendedByTakingTheMetadataOffIsMeasuredAsMended() throws Exception {
+		/* The header the doors read first is the one the reader cannot read, because a text block stands before
+		 * IHDR; what is stored and decoded is the file with the block taken off. The edge is the edge of THAT
+		 * file (ADL: „…na svakim vratima kroz koja slika ulazi.”). */
+		assertThat(reason(logo(this1, PicturesOfASize.pngBehindANote(8_001), OVER_THE_SPONSORS)))
+				.isEqualTo(MePhotoApi.THE_PICTURE_IS_TOO_BIG);
+		assertThat(reason(logo(this1, PicturesOfASize.pngBehindANote(25_000_000), OVER_THE_SPONSORS)))
+				.isEqualTo(MePhotoApi.THE_PICTURE_IS_TOO_BIG);
+		assertThat(logoOf(this1)).isEqualTo(thisOnesLogo);
+		assertThat(logo(this1, PicturesOfASize.pngBehindANote(8_000), OVER_THE_SPONSORS).getStatus()).isEqualTo(200);
+	}
+
 	// THE CUTS ---------------------------------------------------------------------------------------
 
 	@Test

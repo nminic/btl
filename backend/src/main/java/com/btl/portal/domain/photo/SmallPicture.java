@@ -206,7 +206,7 @@ public final class SmallPicture {
 			int height = reader.getHeight(0);
 			long pixels = pixelsIn(width, height, original, mediaType);
 
-			if (pixels > ceilingOf(mediaType)) {
+			if (pixels > ceilingOf(mediaType) || Math.max(width, height) > AT_MOST_EDGE) {
 				throw new IOException(width + " by " + height + " (" + pixels
 						+ " pixels in its largest frame) is more than this cuts");
 			}

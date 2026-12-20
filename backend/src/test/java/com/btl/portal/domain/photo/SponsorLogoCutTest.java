@@ -319,6 +319,16 @@ class SponsorLogoCutTest {
 	}
 
 	@Test
+	void theWholeRefusesALongEdgeOnItsOwnAsTheSquareDoes() throws IOException {
+		/* 8001 by 1 is nowhere near the ceiling of pixels, so only the edge refuses it; 8000 by 1 is taken. The decoder
+		   does not lean on the door in front of it. */
+		assertThatThrownBy(() -> SmallPicture.whole(written(drawn(8001, 1, 0, 0, 0, 1, 1), "png"), "image/png",
+				SponsorLogoCut.WORKING_PIXELS)).isInstanceOf(IOException.class);
+		assertThat(SmallPicture.whole(written(drawn(8000, 1, 0, 0, 0, 1, 1), "png"), "image/png",
+				SponsorLogoCut.WORKING_PIXELS).getWidth()).isEqualTo(8000);
+	}
+
+	@Test
 	void whatTheCircleRefusesToReadThisRefusesToo() {
 		/* The same ceilings as every picture the portal decodes, because it is the same decoder. */
 		assertThatThrownBy(() -> SponsorLogoCut.of(PicturesOfASize.webpOverItsCeiling(), "image/webp"))

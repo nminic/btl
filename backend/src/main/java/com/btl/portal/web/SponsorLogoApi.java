@@ -125,12 +125,14 @@ class SponsorLogoApi {
 			return no(MePhotoApi.THIS_IS_NOT_A_PICTURE);
 		}
 
+		/* Before the size is asked, and before the digest: the bytes that are asked how large they are are the bytes
+		   that are stored and decoded. A header the reader cannot read (a text block ahead of IHDR) is read as „not
+		   larger”, and taking the metadata off is what mends it. */
+		bytes = WithoutMetadata.of(bytes, mediaType);
+
 		if (SmallPicture.isLargerThanItCuts(bytes, mediaType)) {
 			return no(MePhotoApi.THE_PICTURE_IS_TOO_BIG);
 		}
-
-		/* Before the digest, so the address names the stored bytes. */
-		bytes = WithoutMetadata.of(bytes, mediaType);
 
 		String digest = WhatAPictureIs.digestOf(bytes);
 		long photo = kept(bytes, mediaType, digest);
