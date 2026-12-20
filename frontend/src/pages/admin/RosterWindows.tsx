@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Prompt } from '../../components/Prompt'
 import { FIRST_SEASON } from '../../data/season'
 import { limitOf } from '../../forms/records'
@@ -26,11 +26,13 @@ import {
   membershipOnTheRow,
   offeredFor,
   reactivating,
+  readThePaymentOfTheSeason,
   reasonsFor,
   TO_THE_EXEMPTION,
   WHEN_CANCELLING,
   WHEN_CHANGING_TO_THE_EXEMPTION,
   WHEN_GRANTING_AN_EXEMPTION,
+  type PaymentOfTheSeason,
 } from './memberMembership'
 import { Asking } from './Payments'
 import { PendingQueue } from './PendingQueue'
@@ -296,7 +298,7 @@ export function RosterDeactivate({
   onDone: () => void
   onClose: () => void
 }) {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const [reason, setReason] = useState<DeactivationReason | null>(null)
   const [undoes, setUndoes] = useState<boolean | null>(null)
   const [note, setNote] = useState('')
@@ -310,6 +312,20 @@ export function RosterDeactivate({
   const undoLegend = useId()
   const noteId = useId()
   const asking = reason !== null && asksAboutThePayment(basis, reason)
+  const [split, setSplit] = useState<PaymentOfTheSeason | null>(null)
+
+  /* THE PAYMENT OF THE SEASON, SPLIT, read once the window opens over a season on a payment: „Prozor pre potvrde
+     pokazuje oba iznosa” (owner, 20.12.2026). Nothing is read for an exemption or a balance, which hold no payment. */
+  useEffect(() => {
+    if (basis === 'payment') {
+      void readThePaymentOfTheSeason(memberNumber, season).then(setSplit)
+    }
+  }, [basis, memberNumber, season])
+
+  /* „STORNO PLAĆENE ČLANARINE STORNIRA SAMO IZNOS KNJIŽEN KAO ČLANARINA; VIŠAK KNJIŽEN U BALANS OSTAJE” (owner,
+     20.12.2026), said with both amounts once „Stornirana uplata” is chosen and the payment credited a surplus. Only
+     for that reason: „Greška u evidenciji” still takes the surplus back, so the sentence would be false beside it. */
+  const theCreditStays = reason === 'paymentReversed' && split !== null && split.credit > 0 ? split : null
 
   return (
     <Prompt
@@ -369,6 +385,16 @@ export function RosterDeactivate({
           </label>
         ))}
       </fieldset>
+      {theCreditStays !== null && (
+        <p>
+          {t('rosterScreen.creditStays', {
+            season,
+            received: `${money(theCreditStays.received, locale)} ${theCreditStays.currency}`,
+            asMembership: `${money(theCreditStays.asMembership, locale)} ${theCreditStays.currency}`,
+            credit: `${money(theCreditStays.credit, locale)} ${theCreditStays.currency}`,
+          })}
+        </p>
+      )}
       {unchosen && <p className="activate__wrong">{t('rosterScreen.chooseReason')}</p>}
       {asking && (
         <fieldset className="roster__reasons" aria-labelledby={undoLegend}>

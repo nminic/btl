@@ -2343,6 +2343,7 @@
       "paymentReversed": "balans se vraća",
       "recordingError": "balans se vraća"
     },
+    "creditStays": "Članstvo za {season}. se gasi. Od uplate od {received} stornira se samo članarina od {asMembership}. Kredit od {credit} ostaje evidentiran. Trenutni balans se ne menja.",
     "note": "Napomena (po želji)",
     "explanation": "Obrazloženje",
     "chooseReason": "Izaberi razlog.",

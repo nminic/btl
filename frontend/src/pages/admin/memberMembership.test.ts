@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { componentsOf } from '../../test/javaRecords'
+import { serverThat } from '../../test/serverAnswers'
 import { MEMBERSHIP_BASES } from '../../data/types'
 import {
   actsOn,
@@ -9,7 +11,10 @@ import {
   membershipOnTheRow,
   offeredFor,
   overTheExemption,
+  paymentOfTheSeasonAt,
+  paymentOfTheSeasonIn,
   reactivating,
+  readThePaymentOfTheSeason,
   reasonsFor,
   TO_THE_EXEMPTION,
   WHEN_CANCELLING,
@@ -163,5 +168,64 @@ describe('which box of the column of seasons acts', () => {
   it('acts on no earlier season while nothing is known to have frozen', () => {
     expect(actsOn(2029, 2027, [])).toBe(false)
     expect(actsOn(2029, 2029, [])).toBe(true)
+  })
+})
+
+/**
+ * THE PAYMENT OF A SEASON, SPLIT, as the window of a deactivation reads it (owner, 20.12.2026, „Prozor pre potvrde
+ * pokazuje oba iznosa”). The four names the screen reads are names the route declares, read off the record itself, so
+ * a name renamed on either side fails here and not on QA.
+ */
+describe('the payment of a season, split into the membership and the credit', () => {
+  const ANSWER = { season: 2027, basis: 'payment', received: 9000, asMembership: 6000, credit: 3000, currency: 'RSD' }
+
+  it('reads the names the route declares', () => {
+    expect(componentsOf('ThePaymentOfTheSeason', 'MemberMembershipApi.java')).toEqual(Object.keys(ANSWER).sort())
+  })
+
+  it('is read at the address of the row, with the season of the window', () => {
+    expect(paymentOfTheSeasonAt('000027', 2028)).toBe('/api/members/000027/membership?season=2028')
+  })
+
+  it('takes the four amounts and the money, each from its own name', () => {
+    expect(paymentOfTheSeasonIn(ANSWER)).toEqual({ received: 9000, asMembership: 6000, credit: 3000, currency: 'RSD' })
+    expect(paymentOfTheSeasonIn({ ...ANSWER, currency: 'EUR' })?.currency).toBe('EUR')
+  })
+
+  it('is nothing for a season on no payment, and for whatever is not the answer', () => {
+    const empty = { season: 2027, basis: 'feeExempt', received: null, asMembership: null, credit: null, currency: null }
+
+    expect(paymentOfTheSeasonIn(empty)).toBeNull()
+    expect(paymentOfTheSeasonIn(null)).toBeNull()
+    expect(paymentOfTheSeasonIn('9000')).toBeNull()
+
+    for (const name of ['received', 'asMembership', 'credit']) {
+      expect(paymentOfTheSeasonIn({ ...ANSWER, [name]: '9000' }), name).toBeNull()
+    }
+
+    expect(paymentOfTheSeasonIn({ ...ANSWER, currency: 'USD' })).toBeNull()
+  })
+
+  it('answers the read with the split, and with nothing when the server refuses or cannot be reached', async () => {
+    let answer: () => Response = () => new Response(JSON.stringify(ANSWER), { status: 200 })
+    const server = serverThat((path) => (path === '/api/members/000027/membership?season=2027' ? answer() : null))
+
+    expect(await readThePaymentOfTheSeason('000027', 2027)).toEqual({
+      received: 9000,
+      asMembership: 6000,
+      credit: 3000,
+      currency: 'RSD',
+    })
+
+    answer = () => new Response(null, { status: 404 })
+    expect(await readThePaymentOfTheSeason('000027', 2027)).toBeNull()
+
+    answer = () => {
+      throw new TypeError('the network is down')
+    }
+    expect(await readThePaymentOfTheSeason('000027', 2027)).toBeNull()
+
+    expect(server.asked.map((one) => one.path)).toEqual(Array(3).fill('/api/members/000027/membership?season=2027'))
+    server.stop()
   })
 })

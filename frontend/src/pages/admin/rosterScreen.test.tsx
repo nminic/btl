@@ -531,6 +531,75 @@ describe('the actions of a row, through the routes of today', () => {
     server.stop()
   }, SLOW)
 
+  /* „STORNO PLAĆENE ČLANARINE STORNIRA SAMO IZNOS KNJIŽEN KAO ČLANARINA; VIŠAK KNJIŽEN U BALANS OSTAJE. PROZOR PRE POTVRDE
+     POKAZUJE OBA IZNOSA” (owner, 20.12.2026). The amounts are the read's own (9000, 6000 and 3000 dinars), none of them
+     on the row of Petar Lazić (4800, 4200 and a balance of 1200), so a window that said the row's figures would not pass.
+     The sentence stands beside „Stornirana uplata” and nowhere else: „Greška u evidenciji” still takes the credit back.
+     A season on a balance holds no payment and is not read. */
+  it('says both amounts of a payment that credited a surplus once „Stornirana uplata” is chosen, and only then', async () => {
+    let split: unknown = { season: 2027, basis: 'payment', received: 9000, asMembership: 6000, credit: 3000, currency: 'RSD' }
+    const server = serverThat((path, init) => {
+      if ((init?.method ?? 'GET') !== 'GET') {
+        return path === '/api/members/000027/membership' ? did() : null
+      }
+
+      if (path === '/api/members/000027/membership?season=2027') {
+        return json(split)
+      }
+
+      return path === '/api/frozen-seasons' ? json([{ season: 2027 }]) : path === '/api/roster' ? json(sample()) : null
+    })
+    clearResourceCache()
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(within(rowOf('Marko Petrović')).getByRole('checkbox', { name: 'Članstvo 2027, Marko Petrović' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Deaktiviranje članstva, 2027' })).getByRole('button', { name: 'Odustani' }))
+
+    expect(server.asked.filter((one) => one.path.startsWith('/api/members/000012/membership'))).toEqual([])
+
+    await user.click(within(rowOf('Petar Lazić')).getByRole('checkbox', { name: 'Članstvo 2027, Petar Lazić' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Deaktiviranje članstva, 2027' })
+    const said =
+      'Članstvo za 2027. se gasi. Od uplate od 9.000 RSD stornira se samo članarina od 6.000 RSD. Kredit od 3.000 RSD' +
+      ' ostaje evidentiran. Trenutni balans se ne menja.'
+
+    await waitFor(() => expect(server.asked.filter((one) => one.path === '/api/members/000027/membership?season=2027')).toHaveLength(1))
+    expect(within(sheet).queryByText(said)).toBeNull()
+
+    await user.click(within(sheet).getByRole('radio', { name: /^Stornirana uplata/ }))
+    expect(await within(sheet).findByText(said)).toBeVisible()
+
+    for (const other of [/^Greška u evidenciji/, /^Odustajanje/, /^Drugi razlog/]) {
+      await user.click(within(sheet).getByRole('radio', { name: other }))
+      expect(within(sheet).queryByText(said), String(other)).toBeNull()
+    }
+
+    await user.click(within(sheet).getByRole('radio', { name: /^Stornirana uplata/ }))
+    await user.click(within(sheet).getByRole('button', { name: 'Deaktiviraj' }))
+    await screen.findByText('Članstvo je deaktivirano.')
+    expect(bodyOf(server.asked.find((one) => one.init?.method === 'DELETE')?.init)).toEqual({
+      basis: 'payment',
+      season: 2027,
+      reason: 'paymentReversed',
+    })
+
+    /* A PAYMENT THAT CREDITED NOTHING says nothing more than the reason does. */
+    split = { season: 2027, basis: 'payment', received: 4800, asMembership: 4800, credit: 0, currency: 'RSD' }
+    await user.click(within(rowOf('Petar Lazić')).getByRole('checkbox', { name: 'Članstvo 2027, Petar Lazić' }))
+
+    const again = await screen.findByRole('dialog', { name: 'Deaktiviranje članstva, 2027' })
+
+    await waitFor(() => expect(server.asked.filter((one) => one.path === '/api/members/000027/membership?season=2027')).toHaveLength(2))
+    await user.click(within(again).getByRole('radio', { name: /^Stornirana uplata/ }))
+    expect(within(again).queryByText(/Kredit od/)).toBeNull()
+
+    server.stop()
+  }, SLOW)
+
   it('activates the season on sale through the route of the payments, and grants a past season an exemption', async () => {
     const server = serving(
       sample(
