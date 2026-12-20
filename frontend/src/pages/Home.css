@@ -144,10 +144,13 @@
 
    - The left one is the address (`flex: 1 1 auto`), so it ends where the right one ends whatever the
      right one came out at.
-   - The right one is the calendar while there is no sponsor, which runs into the room as many races
-     as fit (`.extract` below, and `home/rowsThatFit.ts`), and the sponsor of the day while there is
-     one, which takes what is left and centres its logo and name in it („Preostalih 15,50 px upija
-     prostor oko znaka i naziva"). The calendar then keeps the height of its four rows. */
+   - The right one is the calendar, which runs into the room as many whole races as fit
+     (`.extract` below, and `home/rowsThatFit.ts`). Since 20.12.2026 it does so with a sponsor of the day as
+     well: the box of the day is as tall as its logo, its name and its text need and no taller („Boks je
+     visok koliko mu treba"), and the calendar takes what is over, never fewer than six rows („kalendar
+     treba da prikazuje bar 6 trka"). When the box and the six rows are taller than the left column, the
+     left column is stretched to them (the grid row takes the taller of the two, and the address takes what
+     is over). */
 .home__split--cols {
   display: grid;
   gap: var(--space-20);
@@ -207,28 +210,30 @@
     block-size: 100%;
   }
 
-  .home__split:not(.home__split--sponsored) .home__next .extract {
+  .home__next .extract {
     flex: 1 1 0;
     min-block-size: 0;
     contain: size;
   }
 
-  /* With a sponsor the calendar is its four rows and no more, and the box of the day takes what the
-     taller column has over. */
+  /* With a sponsor, never fewer than six rows (owner, 20.12.2026: „kalendar treba da prikazuje bar 6
+     trka"): the list weighs nothing (`contain: size`), so what it is given is a floor of six rows, each
+     the padding above and below (`.extract__row`), its line, and the line under it. */
+  .home__split--sponsored .home__next .extract {
+    min-block-size: calc(6 * (2 * var(--space-12) + 1px + 1lh));
+  }
+
+  /* And the box that holds it does not give way under it: left to `min-block-size: 0` it was shrunk to
+     what the column had over, and the six rows stood out of the bottom of their card. */
   .home__split--sponsored .home__next {
-    flex: none;
+    min-block-size: min-content;
   }
 
-  .home__split--sponsored .home__next > .card {
-    block-size: auto;
-  }
-
+  /* The box of the day is as tall as it needs (owner, 20.12.2026: „Boks je visok koliko mu treba (logo,
+     naziv, tekst), a kalendar iznad njega dobija onoliko celih redova koliko stane"), and takes nothing
+     of the column over. */
   .home__sponsor {
-    flex: 1 1 auto;
-  }
-
-  .home__sponsor > .card {
-    block-size: 100%;
+    flex: none;
   }
 
   /* As tall as it is, and no taller (owner, 04.08.2026). It shared its row with the address of the
@@ -1091,15 +1096,17 @@
   gap: var(--space-8);
 }
 
-/* „Sponzor dana" (PDL P24, owner 18.11.2026): the logo at the top, centred and
-   64px tall, the name centred under it, both one link, and two lines of
-   description at the foot of the box, aligned left (`home/Sponsor.tsx`). The
-   part with the logo and the name takes whatever height the box has over its
-   own and centres them in it, so the description stands at the foot with the
-   card's own padding under it and no links in between (owner: „da se smanji
-   nepotrebno veliki razmak između linka ka sponzorskoj strani i dna"). */
+/* „Sponzor dana" (PDL P24, owner 18.11.2026): the logo at the top, centred, the name centred under it,
+   both one link, and the description under them, aligned left (`home/Sponsor.tsx`).
+
+   **Changed 20.12.2026** (owner: „treba da se smanji visina, poveca logo"; then, after the first look:
+   „NE BRE TAKO VECI, NEGO DUZI OBIM TEKSTA - ostaje font kakav je bio, ali vise teksta. A logo je sad
+   preveliki, nadji neku meru! Smanji ga na 85% trenutnog."): the box is as tall as the three of them need
+   and no taller, the logo is 82px tall (85 percent of the 96 it was for a day; 64 before), and the text is
+   the 16px of the page, as it was, with more words in it. The text three times the size (48px) was tried
+   and measured: the box came out 607px tall where it had been 424. A word that does not fit the column is
+   broken and never cut off or pushed out sideways (WCAG 1.4.10). */
 .sponsor-day__top {
-  flex: 1 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1118,7 +1125,7 @@
    rather than squeezed. */
 .sponsor-day__logo {
   display: block;
-  block-size: 64px;
+  block-size: 82px;
   inline-size: auto;
   max-inline-size: 100%;
   object-fit: contain;
@@ -1132,6 +1139,7 @@
 
 .sponsor-day__text {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 /* The strip of every sponsor, under both columns (PDL P24, owner 18.11.2026):
@@ -1159,6 +1167,20 @@
   border-top: 1px solid var(--border);
 }
 
+/* The line under the strip is the line of the foot, and it stands as far from the logos as the line over
+   them (owner, 20.12.2026: „donja crta ispod trake logoa se podiže tako da bude odaljena od logoa koliko i
+   gornja crta"). The main has room of its own under its last box (`app/Shell.css`, `.shell__main`), which
+   is what held the line of the foot far below; under a strip that room is the strip's, and it is the
+   16px the strip keeps over its logos. Each logo stands in the middle of its tile, so what is over a logo
+   and what is under it differ by the same amount for every logo, whatever its height. */
+.shell__main:has(.sponsor-strip) {
+  padding-block-end: 0;
+}
+
+.sponsor-strip {
+  padding-bottom: var(--space-16);
+}
+
 .sponsor-strip__row {
   --across: min(var(--sponsors), round(down, (100cqi + var(--space-16)) / (120px + var(--space-16))));
   display: flex;
@@ -1171,15 +1193,15 @@
   padding: 0;
 }
 
+/* No plate and no frame (owner, 20.12.2026: „U donjim trakama ne zelim okvir nego da ide direktno na tamnu
+   pozadinu beli logo providan"): the logo stands on the dark page itself. The tile is only the place it is
+   centred in, 120×48 as before, and the link around it keeps its focus ring. */
 .sponsor-strip__tile {
   display: flex;
   align-items: center;
   justify-content: center;
   inline-size: 120px;
   block-size: 48px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-6);
-  background: var(--surface);
 }
 
 .sponsor-strip__logo {

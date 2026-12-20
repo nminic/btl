@@ -12,11 +12,11 @@ import { CalendarExtract } from './CalendarExtract'
  *
  * Six buttons in one row, in the order the profile has the lengths, and a click filters at once. A length
  * shows the races of that length in the number „Sve" shows: nine where there is no sponsor (what stands
- * for the desktop in jsdom, `rowsThatFit.ts`), four with one, and every one there is where there are fewer.
+ * for the desktop in jsdom, `rowsThatFit.ts`), six with one, and every one there is where there are fewer.
  * The row is the date and the name and the dots, as it was: the owner took „za N dana" away.
  *
  * **Every number in a case is different from every other**, so no answer satisfies one by being another:
- * eleven marathons ahead (more than nine and than four), two ultras (fewer than either), and no half
+ * eleven marathons ahead (more than nine and than six), two ultras (fewer than either), and no half
  * marathon at all.
  */
 
@@ -74,11 +74,11 @@ const RACES = [
   race(132, FAR.id, ['ultra']),
 ]
 
-function draw(fill: boolean, events: BtlEvent[] = EVENTS, races: Race[] = RACES) {
+function draw(sponsored: boolean, events: BtlEvent[] = EVENTS, races: Race[] = RACES) {
   return render(
     <I18nProvider locale="sr">
       <MemoryRouter>
-        <CalendarExtract events={events} races={races} today={TODAY} fill={fill} />
+        <CalendarExtract events={events} races={races} today={TODAY} sponsored={sponsored} />
       </MemoryRouter>
     </I18nProvider>,
   )
@@ -93,7 +93,7 @@ const names = () => within(screen.getByRole('region')).queryAllByRole('listitem'
 
 describe('the filter by length of „Priprema, pozor, SAD!"', () => {
   it('is six buttons in the order of the profile, each called as the portal calls its length', () => {
-    draw(true)
+    draw(false)
 
     const buttons = within(group()).getAllByRole('button')
 
@@ -118,7 +118,7 @@ describe('the filter by length of „Priprema, pozor, SAD!"', () => {
   })
 
   it('writes the unit apart from the length, so that it is the only thing that can go', () => {
-    draw(true)
+    draw(false)
 
     const half = within(group()).getByRole('button', { name: '21,1 km, Polumaraton' })
     const unit = within(half).getByText('km')
@@ -129,7 +129,7 @@ describe('the filter by length of „Priprema, pozor, SAD!"', () => {
   })
 
   it('shows every length at first, the nearest nine', async () => {
-    draw(true)
+    draw(false)
 
     expect(names()).toHaveLength(9)
     expect(at(names(), 0)).toBe('Maraton 1')
@@ -138,7 +138,7 @@ describe('the filter by length of „Priprema, pozor, SAD!"', () => {
   it('shows the races of the length chosen, and only those, at once', async () => {
     const user = setupUser()
 
-    draw(true)
+    draw(false)
     await user.click(within(group()).getByRole('button', { name: 'Ultra, Ultramaraton' }))
 
     expect(within(group()).getByRole('button', { name: 'Ultra, Ultramaraton' })).toHaveAttribute(
@@ -152,7 +152,7 @@ describe('the filter by length of „Priprema, pozor, SAD!"', () => {
   it('shows the same number as „Sve" when there are more of the length than that', async () => {
     const user = setupUser()
 
-    draw(true)
+    draw(false)
     await user.click(within(group()).getByRole('button', { name: '42,2 km, Maraton' }))
 
     // Eleven marathons ahead, and nine is what „Sve" shows.
@@ -160,22 +160,22 @@ describe('the filter by length of „Priprema, pozor, SAD!"', () => {
     expect(at(names(), 8)).toBe('Maraton 9')
   })
 
-  it('shows four with a sponsor, whichever length it is', async () => {
+  it('shows six with a sponsor, whichever length it is', async () => {
     const user = setupUser()
 
-    draw(false)
-    expect(names()).toHaveLength(4)
+    draw(true)
+    expect(names()).toHaveLength(6)
 
     await user.click(within(group()).getByRole('button', { name: '42,2 km, Maraton' }))
 
-    expect(names()).toEqual(['Maraton 1', 'Maraton 2', 'Maraton 3', 'Maraton 4'])
+    expect(names()).toEqual(['Maraton 1', 'Maraton 2', 'Maraton 3', 'Maraton 4', 'Maraton 5', 'Maraton 6'])
   })
 
   it('says the nearest date that holds the length and not the nearest date of the event', async () => {
     const user = setupUser()
 
     /* Three events only, so the row of the name is among those drawn and not behind the nine marathons. */
-    draw(true, [NEAR, FAR, ULTRA_ONE])
+    draw(false, [NEAR, FAR, ULTRA_ONE])
     // „Sve": the first run of the name, in June, which holds no ultra.
     const first = within(screen.getByRole('region'))
       .getAllByRole('listitem')
@@ -197,7 +197,7 @@ describe('the filter by length of „Priprema, pozor, SAD!"', () => {
   it('says so, and keeps the buttons, when nothing ahead is of the length', async () => {
     const user = setupUser()
 
-    draw(true)
+    draw(false)
     await user.click(within(group()).getByRole('button', { name: '21,1 km, Polumaraton' }))
 
     expect(screen.getByText('Nema predstojećih trka ove distance.')).toBeVisible()
@@ -211,14 +211,14 @@ describe('the filter by length of „Priprema, pozor, SAD!"', () => {
   })
 
   it('writes no „za N dana" under a name', () => {
-    draw(true)
+    draw(false)
 
     expect(screen.queryByText(/^za \d+ dana$/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/dana$/)).not.toBeInTheDocument()
   })
 
   it('says there is nothing ahead, as it always has, when the league has no race at all', () => {
-    draw(true, [], [])
+    draw(false, [], [])
 
     expect(screen.getByText('U ovom mesecu nema nijednog događaja.')).toBeVisible()
     expect(names()).toEqual([])
@@ -246,7 +246,7 @@ describe('each button of the filter by length', () => {
     it(`${button} keeps ${name} and nothing else`, async () => {
       const user = setupUser()
 
-      draw(true, events, races)
+      draw(false, events, races)
       await user.click(within(group()).getByRole('button', { name: button }))
 
       expect(names()).toEqual([name])
@@ -256,7 +256,7 @@ describe('each button of the filter by length', () => {
   it('„Sve distance" shows all five, in the order of their dates', async () => {
     const user = setupUser()
 
-    draw(true, events, races)
+    draw(false, events, races)
     await user.click(within(group()).getByRole('button', { name: 'Ultra, Ultramaraton' }))
     await user.click(within(group()).getByRole('button', { name: 'Sve distance' }))
 

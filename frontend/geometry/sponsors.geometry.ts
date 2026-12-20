@@ -1,0 +1,199 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { expect } from '@playwright/test'
+import { test } from './support/harness.ts'
+import type { Answers, At } from './support/harness.ts'
+
+/**
+ * THE FRONT PAGE WITH A SPONSOR (owner, 20.12.2026, PDL „Izgled sponzora"), MEASURED IN CHROME AT 360, 768,
+ * 1280 AND 1366.
+ *
+ * jsdom lays nothing out, so every sentence below is a measurement:
+ *
+ * - **the calendar shows at least six races** with a sponsor („kalendar treba da prikazuje bar 6 trka"), and
+ *   every one of them stands inside its card;
+ * - **the box of the day is as tall as it needs** and takes none of the column's room: the calendar is what
+ *   the column leaves, and the two columns end on one line;
+ * - **the text of the box is the text of the page**, as long as two sentences (the owner tried it three times
+ *   as large and withdrew it: the box was 607px tall), in the width of the box, with none of it cut off or
+ *   standing out sideways;
+ * - **a logo of the strip stands on the dark page itself**, in no frame and on no plate, and **the line under
+ *   the logos is as far from them as the line over them**, whatever the height of the logo;
+ * - **no sideways scroll**.
+ *
+ * The logos are two drawings in the proportion of the real ones (a wide mark, three to one), so that the sizes
+ * measured are the sizes a real logo is drawn at, and nothing depends on the bytes of a file.
+ */
+
+const MOCK = fileURLToPath(new URL('../src/test/mock/', import.meta.url))
+
+function everyAnswer(dir = MOCK, prefix = ''): Record<string, unknown> {
+  return Object.fromEntries(
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry): [string, unknown][] => {
+      const at = join(dir, entry.name)
+
+      if (entry.isDirectory()) {
+        return Object.entries(everyAnswer(at, `${prefix}${entry.name}/`))
+      }
+
+      return entry.name.endsWith('.json')
+        ? [[`/api/${prefix}${entry.name.slice(0, -'.json'.length)}`, JSON.parse(readFileSync(at, 'utf-8'))]]
+        : []
+    }),
+  )
+}
+
+/** A white mark of the given proportion, on nothing, as a picture the page can draw. */
+const mark = (width: number, height: number) =>
+  `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${String(width)} ${String(height)}"><rect width="${String(width)}" height="${String(height)}" fill="#fff"/></svg>`)}`
+
+const WIDE = mark(432, 128)
+const WIDER = mark(472, 128)
+
+const sponsor = (id: number, name: string, logo: string) => ({
+  id,
+  name,
+  url: `https://primer.test/${String(id)}`,
+  logo,
+  description:
+    'Dresovi i trenerke po meri, od dizajna i kroja do sublimacione štampe, od 2003. Preko 150 dizajnera, krojača, šivača i štampara opremaju klubove i reprezentacije širom regiona.',
+  language: 'sr',
+})
+
+/** Twelve races ahead of the day the page is read as, one a week, so that the calendar has more than it shows. */
+function ahead(day: string) {
+  return Array.from({ length: 12 }, (_, index) => {
+    const date = new Date(`${day}T12:00:00Z`)
+
+    date.setUTCDate(date.getUTCDate() + 7 * (index + 1))
+
+    return {
+      id: 900 + index,
+      slug: `trka-${String(index)}`,
+      name: `Trka ${String(index + 1)}`,
+      date: date.toISOString().slice(0, 10),
+      city: 'Beograd',
+      country: 'RS',
+      kind: 'race',
+      featured: false,
+      highlighted: false,
+      description: '',
+      link: '',
+      copiedFrom: null,
+    }
+  })
+}
+
+/** Half a pixel: a box of a fraction of a pixel is the same box. */
+const SAME = 0.5
+
+/** A pixel: the two lines are drawn on whole pixels and a logo is centred on a half one. */
+const ONE_PIXEL = 1
+
+const WIDTHS: At[] = [360, 768, 1280, 1366].map((width): At => ({ width, text: 100 }))
+
+for (const at of WIDTHS) {
+  test(`a sponsor on the front page: six races, a box as tall as it needs, a frameless strip, at ${String(at.width)}px`, async ({
+    open,
+    theDay,
+  }) => {
+    const answers: Answers = {
+      ...everyAnswer(),
+      '/api/events': ahead(theDay),
+      '/api/sponsors': {
+        ofTheDay: sponsor(1, 'GB3', WIDE),
+        strip: [sponsor(1, 'GB3', WIDE), sponsor(2, 'Sportska prodavnica', WIDER)],
+      },
+    }
+    const { page, probe } = await open(at, '/sr', '.sponsor-strip__logo', answers)
+
+    await page.evaluate(() => Promise.all([...document.querySelectorAll<HTMLImageElement>('img.sponsor-day__logo, img.sponsor-strip__logo')].map((one) => one.decode())))
+
+    const seen = await page.evaluate(() => {
+      const box = (element: Element | null) => {
+        if (element === null) {
+          throw new Error('something the front page draws is not there')
+        }
+
+        const { top, bottom, left, right, width, height } = element.getBoundingClientRect()
+
+        return { top, bottom, left, right, width, height }
+      }
+      const one = (selector: string) => document.querySelector(selector)
+      const text = one('.sponsor-day__text')
+      const tile = one('.sponsor-strip__tile')
+
+      if (text === null || tile === null) {
+        throw new Error('the box or the strip is not there')
+      }
+
+      const root = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+      const card = box(one('.home__next > .card'))
+      const strip = box(one('.sponsor-strip'))
+
+      return {
+        rows: [...document.querySelectorAll('.home__next .extract__row')].map((row) => box(row)),
+        card,
+        left: one('.home__colL') === null ? null : box(one('.home__colL')),
+        right: one('.home__colR') === null ? null : box(one('.home__colR')),
+        lastLeft: one('.home__address') === null ? null : box(one('.home__address')),
+        lastRight: one('.home__calc') === null ? null : box(one('.home__calc')),
+        textSize: Number.parseFloat(getComputedStyle(text).fontSize) / root,
+        textFits: text.scrollWidth <= text.clientWidth,
+        textBox: box(text),
+        theBox: box(one('.sponsor-day')),
+        underTheText: Number.parseFloat(getComputedStyle(one('.sponsor-day') ?? text).paddingBottom) + Number.parseFloat(getComputedStyle(one('.sponsor-day') ?? text).borderBottomWidth),
+        logo: box(one('.sponsor-day__logo')),
+        tileBorder: getComputedStyle(tile).borderTopWidth,
+        tileBackground: getComputedStyle(tile).backgroundColor,
+        strip,
+        logos: [...document.querySelectorAll('.sponsor-strip__logo')].map((logo) => box(logo)),
+        foot: box(one('.shell__footer')),
+      }
+    })
+
+    expect(probe.sideways, 'the page scrolls sideways').toBe(0)
+
+    /* THE CALENDAR: six races, each inside its card. */
+    expect(seen.rows.length, 'the calendar shows fewer than six races with a sponsor').toBeGreaterThanOrEqual(6)
+
+    for (const row of seen.rows) {
+      expect(row.bottom, 'a race stands out of the bottom of its card').toBeLessThanOrEqual(seen.card.bottom + SAME)
+    }
+
+    /* THE BOX: the text of the page, whole, in its own width. */
+    expect(seen.textSize).toBe(1)
+    expect(seen.textFits, 'the text of the box is wider than the box').toBe(true)
+    expect(seen.textBox.right).toBeLessThanOrEqual(seen.theBox.right + SAME)
+    expect(seen.logo.height).toBe(82)
+    /* AS TALL AS IT NEEDS: nothing stands under the text but the card's own padding and border, so the box has
+       taken none of the room of the column. MUTATION: `.home__sponsor` back to `flex: 1 1 auto`. */
+    expect(seen.theBox.bottom - seen.textBox.bottom, 'the box is taller than its own text, logo and name').toBeLessThanOrEqual(seen.underTheText + SAME)
+    expect(seen.logo.right).toBeLessThanOrEqual(seen.theBox.right + SAME)
+
+    /* TWO COLUMNS END ON ONE LINE, whichever of the two is the taller. */
+    if (seen.left !== null && seen.right !== null && seen.lastLeft !== null && seen.lastRight !== null) {
+      /* The grid stretches both columns to the taller one, so their own bottoms are always one line and say
+         nothing. What says it is where the LAST BOX of each column ends: the address on the left and the
+         calculator on the right. MUTATION: `flex: none` on `.home__split--sponsored .home__next` leaves the
+         calendar at its six rows, the right column shorter than the left, and the calculator above the address. */
+      expect(
+        Math.abs(seen.lastLeft.bottom - seen.lastRight.bottom),
+        `the address ends at ${String(seen.lastLeft.bottom)} and the calculator at ${String(seen.lastRight.bottom)}`,
+      ).toBeLessThanOrEqual(SAME)
+    }
+
+    /* THE STRIP: on the page, in no frame. */
+    expect(seen.tileBorder).toBe('0px')
+    expect(seen.tileBackground).toBe('rgba(0, 0, 0, 0)')
+
+    /* THE LINE OVER THE LOGOS (the strip's own border, one pixel) AND THE LINE UNDER THEM (the border of the foot). */
+    for (const logo of seen.logos) {
+      const over = logo.top - (seen.strip.top + 1)
+      const under = seen.foot.top - logo.bottom
+
+      expect(Math.abs(over - under), `the line under a logo is ${String(under)}px from it and the line over it ${String(over)}px`).toBeLessThanOrEqual(ONE_PIXEL)
+    }
+  })
+}

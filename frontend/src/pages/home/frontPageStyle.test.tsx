@@ -94,7 +94,7 @@ describe('the markup of the front page and the sheets that dress it', () => {
                 cities={1}
                 countMs={0}
               />
-              <CalendarExtract events={[]} races={[]} today="2027-01-01" fill />
+              <CalendarExtract events={[]} races={[]} today="2027-01-01" sponsored={false} />
             </SessionProvider>
           </RoleProvider>
         </MemoryRouter>

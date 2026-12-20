@@ -1042,7 +1042,14 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   row standing can refuse it. 123 and not 121: PR 932 (phase 2 of Takmicari) holds 121 and 122 and was
 			   merged first. Pinned LAST, when the file was final (CLAUDE.md,
 			   section 9). */
-			new Applied("123", "V123__a_sponsor_keeps_its_logo_cut_for_each_place.sql", -1014223166));
+			new Applied("123", "V123__a_sponsor_keeps_its_logo_cut_for_each_place.sql", -1014223166),
+
+			/* V124. A sponsor's description is at most 200 characters (owner, PDL 20.12.2026, „Opis sponzora sme da
+			   ima do 200 znakova, na srpskom i engleskom; obara granicu od 80 iz odluke od 18.11.2026.”): V111's two
+			   description constraints, same names, the bound raised. No row standing can refuse a bound that goes
+			   up. 124 is also what PR 936 and PR 938 hold: whoever merges second renumbers. Pinned LAST, when the
+			   file was final (CLAUDE.md, section 9). */
+			new Applied("124", "V124__a_sponsors_description_is_at_most_two_hundred_characters.sql", 676038691));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

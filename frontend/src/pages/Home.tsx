@@ -202,7 +202,7 @@ export function Home() {
           )
           const next = (
             <div className="home__next">
-              <CalendarExtract events={events} races={races} today={today} fill={ofTheDay === null} />
+              <CalendarExtract events={events} races={races} today={today} sponsored={ofTheDay !== null} />
             </div>
           )
           const sponsor =

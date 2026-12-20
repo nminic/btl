@@ -35,14 +35,14 @@ import { useRowsThatFit } from './rowsThatFit'
  * A recurring event takes one row and says when it runs next, instead of five
  * consecutive Wednesdays eating the whole widget.
  *
- * Four races while there is a sponsor of the day under it, and as many as fit to the bottom of the
- * column while there is none (PDL P24, variant A, owner 18.11.2026; `rowsThatFit.ts`). It drew six
- * until then, a number no decision had set.
+ * As many races as fit to the bottom of the column, with a sponsor of the day or without one, and with
+ * one never fewer than six (PDL P24, variant A, owner 18.11.2026, and 20.12.2026: „kalendar treba da
+ * prikazuje bar 6 trka"; `rowsThatFit.ts`). It was four with a sponsor until 20.12.2026.
  *
  * **The filter by length** (owner, 20.11.2026, PDL „Četiri dodatka naslovne iz tuđeg nacrta"): six
  * buttons in one row, „Sve, Kratke, 21,1 km, Duge, 42,2 km, Ultra", in the order the profile has them
  * (`CATEGORIES`, which goes by length). A click filters at once. A length chosen shows the races of that
- * length **in the number „Sve" shows**, as many as fit, or four with a sponsor, and if there are fewer
+ * length **in the number „Sve" shows**, as many as fit, and at least six with a sponsor, and if there are fewer
  * ahead, all there are. The row is as it was: the date, the name, the dots; no „za N dana" under the
  * name (owner: „Nema potrebe za dodatnim redovima "Za 16 dana" i sl.").
  */
@@ -53,13 +53,13 @@ export function CalendarExtract({
   events,
   races,
   today,
-  fill,
+  sponsored,
 }: {
   events: BtlEvent[]
   races: Race[]
   today: string
-  /** No sponsor of the day: the list fills the column rather than stopping at four. */
-  fill: boolean
+  /** A sponsor of the day stands in the column: the list still fills what is left of it, but is never under six. */
+  sponsored: boolean
 }) {
   const { locale, t } = useI18n()
   const list = useRef<HTMLUListElement>(null)
@@ -67,7 +67,7 @@ export function CalendarExtract({
   /* Every race there is to show, in the order of its date, and then as many of them as fit: the count
      is the same whichever length is chosen, so „Sve" and a length fill the card alike. */
   const ahead = upcomingSeries(events, today, Infinity, length === null ? undefined : { length, races })
-  const fits = useRowsThatFit(list, fill, ahead.length)
+  const fits = useRowsThatFit(list, sponsored, ahead.length)
   const series = ahead.slice(0, fits)
 
   return (

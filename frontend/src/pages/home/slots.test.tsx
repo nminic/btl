@@ -70,7 +70,7 @@ describe('CalendarExtract', () => {
   ]
 
   it('says so when there is nothing ahead', () => {
-    renderWidget(<CalendarExtract events={[]} races={[]} today="2026-07-29" fill />)
+    renderWidget(<CalendarExtract events={[]} races={[]} today="2026-07-29" sponsored={false} />)
 
     expect(screen.getByText('U ovom mesecu nema nijednog događaja.')).toBeVisible()
   })
@@ -93,7 +93,7 @@ describe('CalendarExtract', () => {
         ]}
         races={[]}
         today="2027-01-01"
-        fill
+        sponsored={false}
       />,
     )
 
@@ -111,7 +111,7 @@ describe('CalendarExtract', () => {
        aktuelni današnji dan kad je kliknuto." Left to choose, the calendar opens
        on the first month that has anything in it, which in a league whose season
        starts in January is months away from whoever pressed this. */
-    renderWidget(<CalendarExtract events={[]} races={[]} today="2026-07-29" fill />)
+    renderWidget(<CalendarExtract events={[]} races={[]} today="2026-07-29" sponsored={false} />)
 
     expect(screen.getByRole('link', { name: 'Ceo kalendar' })).toHaveAttribute(
       'href',
@@ -123,7 +123,7 @@ describe('CalendarExtract', () => {
      from the bottom of the card into the row of the title, on its right, so the room it took is the
      list's. It is still a link, in the same row as the heading and before the list, never under it. */
   it('puts the link to the calendar in the row of the title and nothing under the list', () => {
-    renderWidget(<CalendarExtract events={[]} races={[]} today="2026-07-29" fill />)
+    renderWidget(<CalendarExtract events={[]} races={[]} today="2026-07-29" sponsored={false} />)
 
     const heading = screen.getByRole('heading', { level: 2, name: 'Priprema, pozor, SAD!' })
     const link = screen.getByRole('link', { name: 'Ceo kalendar' })
@@ -148,7 +148,7 @@ describe('CalendarExtract', () => {
      out, so what is held here is what both shapes are made of: the symbol is the navigation's own and says nothing,
      the word that is drawn is hidden from the reader, and the name is the word once). */
   it('draws the calendar of the header and names the link with the word, once', () => {
-    renderWidget(<CalendarExtract events={[]} races={[]} today="2026-07-29" fill />)
+    renderWidget(<CalendarExtract events={[]} races={[]} today="2026-07-29" sponsored={false} />)
 
     const link = screen.getByRole('link', { name: 'Ceo kalendar' })
     const drawing = link.querySelector('svg')
@@ -169,7 +169,7 @@ describe('CalendarExtract', () => {
     render(
       <I18nProvider locale="en">
         <MemoryRouter>
-          <CalendarExtract events={[]} races={[]} today="2026-07-29" fill />
+          <CalendarExtract events={[]} races={[]} today="2026-07-29" sponsored={false} />
         </MemoryRouter>
       </I18nProvider>,
     )
@@ -199,7 +199,7 @@ describe('CalendarExtract', () => {
         ]}
         races={[]}
         today="2026-11-01"
-        fill
+        sponsored={false}
       />,
     )
 
@@ -225,7 +225,7 @@ describe('CalendarExtract', () => {
         events={[event(4, 'Fruškogorski maraton', '2026-12-05')]}
         races={races}
         today="2026-11-01"
-        fill
+        sponsored={false}
       />,
     )
 
