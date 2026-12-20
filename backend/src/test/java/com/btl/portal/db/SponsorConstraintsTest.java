@@ -57,6 +57,11 @@ class SponsorConstraintsTest extends DatabaseTest {
 
 	private static final String EIGHTY_ONE = "'" + "č".repeat(81) + "'";
 
+	/** V124: a description is at most 200, in either language; the name stays at 80. */
+	private static final String TWO_HUNDRED = "'" + "č".repeat(200) + "'";
+
+	private static final String TWO_HUNDRED_ONE = "'" + "č".repeat(201) + "'";
+
 	private static String row(String name, String url, String sr, String en, String main, String position) {
 		return "insert into sponsor (name, url, description_sr, description_en, main, position) values (" + name + ", "
 				+ url + ", " + sr + ", " + en + ", " + main + ", " + position + ")";
@@ -89,10 +94,10 @@ class SponsorConstraintsTest extends DatabaseTest {
 				Violation.of("sponsor_url_shape",
 						row("'Drugi'", "'https://" + "a".repeat(1993) + "'", "'Opis'", "null", "false", "2")),
 				Violation.of("sponsor_description_sr_shape", row("'Drugi'", ok, "''", "null", "false", "2")),
-				Violation.of("sponsor_description_sr_shape", row("'Drugi'", ok, EIGHTY_ONE, "null", "false", "2")),
+				Violation.of("sponsor_description_sr_shape", row("'Drugi'", ok, TWO_HUNDRED_ONE, "null", "false", "2")),
 				/* An empty string is not „no English": that is NULL, and two spellings of none are two answers. */
 				Violation.of("sponsor_description_en_shape", row("'Drugi'", ok, "'Opis'", "''", "false", "2")),
-				Violation.of("sponsor_description_en_shape", row("'Drugi'", ok, "'Opis'", EIGHTY_ONE, "false", "2")),
+				Violation.of("sponsor_description_en_shape", row("'Drugi'", ok, "'Opis'", TWO_HUNDRED_ONE, "false", "2")),
 				Violation.of("sponsor_position_not_negative", row("-1")),
 				Violation.of("sponsor_position_unique", row("1")),
 				/* „Glavni sponzor je najviše jedan.” A second main one, at a place of its own. */
@@ -162,8 +167,8 @@ class SponsorConstraintsTest extends DatabaseTest {
 
 	/** And each limit is a limit: what is exactly on it is taken. */
 	@Test
-	void eightyLettersAreTakenWhereverEightyIsTheCeiling() {
-		assertThat(db.sql(row(EIGHTY, "'https://primer.rs/'", EIGHTY, EIGHTY, "false", "2")).update()).isOne();
+	void whatIsExactlyOnTheCeilingIsTakenInTheNameAndInBothDescriptions() {
+		assertThat(db.sql(row(EIGHTY, "'https://primer.rs/'", TWO_HUNDRED, TWO_HUNDRED, "false", "2")).update()).isOne();
 	}
 
 	@ParameterizedTest
