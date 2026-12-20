@@ -17,12 +17,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * from the lines that wait while the money stands in the bank. So such a line is left as it was, and the caller says
  * what it always said.
  *
- * <p><b>A PERSON'S CONFIRMATION, AND NOT THE BOOKING A STATEMENT DOES BY ITSELF.</b> The payments screen's „Potvrdi”
- * ({@link PaymentApi}) asks this. {@link StatementApi} still books a line onto a new payment only and leaves a line
- * whose member already holds the season waiting as „Već evidentirano”, for a person to look at: the owner, 27.11.2026,
- * „stavka čeka i nudi „Drugi član”, a ne „Već evidentirano”, jer adresa ume da nosi ime aktivnog člana dok je uplatio
- * neko drugi”, which a binding at the load would decide for him (measured: five cases of {@code StatementApiTest}
- * fall, among them that very one). The decision speaks of „Potvrda”, which is the press.
+ * <p><b>A PERSON'S CONFIRMATION, AND NOTHING AT THE TAKING.</b> „Potvrdi” ({@link PaymentApi}) and „Potvrdi sve
+ * pouzdane (N)” ({@link StatementApi}, through the same body) ask this; taking a statement books and binds nothing
+ * (owner, 19.12.2026), and a line whose member already holds the season waits as „Već evidentirano”, for a person to
+ * look at: the owner, 27.11.2026, „stavka čeka i nudi „Drugi član”, a ne „Već evidentirano”, jer adresa ume da nosi
+ * ime aktivnog člana dok je uplatio neko drugi”. The decision speaks of „Potvrda”, which is the press.
  */
 final class ALineFindsItsPayment {
 
@@ -35,7 +34,7 @@ final class ALineFindsItsPayment {
 	 * @return whether the line is now the payment's
 	 */
 	static boolean bound(JdbcClient db, long line, long payment) {
-		return db.sql("update bank_statement_line set payment_id = ?, waits_because = null where id = ?"
+		return db.sql("update bank_statement_line set payment_id = ? where id = ?"
 						+ " and not exists (select 1 from bank_statement_line other where other.payment_id = ?"
 						+ " and other.id <> ?)")
 				.params(payment, line, payment, line)

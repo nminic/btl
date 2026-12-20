@@ -40,7 +40,7 @@ import java.util.Optional;
  *
  * <p><b>Opens no transaction of its own</b>: each door opens the one it books in, and each door that
  * books here ({@link MemberPaymentApi}, {@link PaymentApi}, {@link MemberMembershipApi}, and since
- * 25.10.2026 {@link StatementApi}, a bank statement booking a payment by itself) takes the member's row
+ * 19.12.2026 {@link StatementApi}'s group confirmation, through {@link PaymentApi#booked}) takes the member's row
  * {@code for update} first and holds that lock across all of this. The method does not take it itself,
  * so a fifth caller must.
  */

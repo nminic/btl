@@ -45,10 +45,10 @@ import java.util.regex.Pattern;
  *
  * <p><b>A sentence here said there was no bank integration and none was coming; that stopped
  * being true on 24.10.2026</b>, when the owner decided that the server reads the PDF statement
- * of AIK banka and books by itself a payment whose reference names the member and the season
- * with exactly the expected amount (PDL „Učitavanje izvoda iz banke na ekranu Uplate").
- * {@link StatementApi} does that, through the same {@link BookingAPayment} this route books
- * through, so the statement is a third door to this booking and not a second way of booking.
+ * of AIK banka (PDL „Učitavanje izvoda iz banke na ekranu Uplate"). Since 19.12.2026 a statement books
+ * nothing by itself, and the lines a person confirms at once („Potvrdi sve pouzdane (N)”) are booked by
+ * {@link StatementApi} through {@link #booked}, this route's own body, so the statement is a door to this
+ * booking and not a second way of booking.
  *
  * <p><b>Recognising a payment is the WHOLE of what this route decides, and the
  * decision is not written here.</b> {@link RecordingAPayment} already states it,
@@ -448,10 +448,9 @@ class PaymentApi {
 	 * payment already carries it, and nothing here reads the digits as a season or a member. The screens
 	 * never send a reference (a first payment has none and a booking from the members table sends none),
 	 * so what reaches this is a moderator typing the one off a statement. <b>Reading the digits as a
-	 * season and a member is {@link StatementApi}'s</b>, since 25.10.2026 (PDL 24.10.2026: „Kad poziv na
-	 * broj imenuje člana i sezonu (YYYYNNNNNN) i iznos je tačno očekivani, uplata se evidentira sama"),
-	 * and only to decide whether a line of a statement books by itself; what it books goes through
-	 * {@link BookingAPayment} with the reference on it, exactly as a typed one does.
+	 * season and a member is {@link StatementApi}'s</b>, and only to decide whether a line of a statement is
+	 * reliable (PDL 24.10.2026, and since 19.12.2026 „pouzdano uparene se potvrđuju jednim klikom"); what it books
+	 * goes through {@link #booked} with the reference on it, exactly as a typed one does.
 	 */
 	static final Pattern A_REFERENCE = Pattern.compile("^[0-9]{10}$");
 
@@ -621,64 +620,73 @@ class PaymentApi {
 			return no(HttpStatus.BAD_REQUEST, THE_REFERENCE_IS_NOT_SHAPED);
 		}
 
-		return inOneTransaction.execute(committing -> {
-			/* THE LOCK OF THE FREEZE IS THE FIRST STATEMENT, before the row of the member is taken and before the clock
-			   is read: the moment this writes into the season is read after the job has either finished or been
-			   made to wait ({@link ASeasonBegins#holdTheFreezeStill}). */
-			ASeasonBegins.holdTheFreezeStill(db);
+		return inOneTransaction.execute(committing -> booked(typed, reference, asking));
+	}
 
-			lockTheMember(typed.competitorId());
+	/**
+	 * THE BOOKING OF A FORM ALREADY READ, INSIDE A TRANSACTION THE CALLER OPENED: this route's own, and since phase 3 of
+	 * the screen „Takmičari” each line of the group confirmation („Potvrdi sve pouzdane (N)”, {@link StatementApi#confirmReliable}),
+	 * which books every line through this one body and no copy of it, with the guards of 1d and 1e in it.
+	 *
+	 * @param reference the reference with its spaces taken off, already of the right shape, or null
+	 */
+	ResponseEntity<?> booked(Confirm typed, String reference, WhoIsAsking.Member asking) {
+		/* THE LOCK OF THE FREEZE IS THE FIRST STATEMENT, before the row of the member is taken and before the clock
+		   is read: the moment this writes into the season is read after the job has either finished or been
+		   made to wait ({@link ASeasonBegins#holdTheFreezeStill}). */
+		ASeasonBegins.holdTheFreezeStill(db);
 
-			/* THE LINE OF A STATEMENT, WHEN THE ROW WAS OPENED FROM ONE, taken after the member and in
-			   that order everywhere it is taken by a booking, so two bookings cannot hold each other. */
-			ResponseEntity<?> theLineSaysNo = typed.statementLine() == null ? null
-					: whatIsWrongWithTheLine(typed.statementLine(), typed);
+		lockTheMember(typed.competitorId());
 
-			if (theLineSaysNo != null) {
-				return theLineSaysNo;
-			}
+		/* THE LINE OF A STATEMENT, WHEN THE ROW WAS OPENED FROM ONE, taken after the member and in
+		   that order everywhere it is taken by a booking, so two bookings cannot hold each other. */
+		ResponseEntity<?> theLineSaysNo = typed.statementLine() == null ? null
+				: whatIsWrongWithTheLine(typed.statementLine(), typed);
 
-			/* THE SEASON IS READ HERE, ONCE, and handed to the booking, because the beginners' category
-			   is asked about the same season before the booking and after it: two readings of the clock
-			   would part across midnight of 21 November. Still the clock's and never the request's
-			   (see the note on `Confirm`). */
-			int season = SeasonClock.seasonBeingPaidFor(ZonedDateTime.now(clock));
-			ABeginnersCategoryAMembershipMoves.Before before = category.before(typed.competitorId(), season);
+		if (theLineSaysNo != null) {
+			return theLineSaysNo;
+		}
 
-			/* ONE TRANSFER, ONE SURPLUS, SAID BY THE SCHEMA AND ANSWERED HERE (owner, 20.12.2026, „Jedan bankovni prenos
-			   daje najviše jedan višak”, V126 `balance_entry_one_standing_surplus_a_line`): whatever order the acts came in, a
-			   second surplus out of the same line is refused, and the booking is taken back whole to the savepoint, so
-			   nothing it wrote stands. A savepoint in SQL and not a transaction marked to roll back, for the reason
-			   `MemberMembershipApi.aPaymentOverTheExemption` gives: it holds whether this transaction is the request's
-			   own or one it joined, and the manager refuses nested transactions. */
-			db.sql("savepoint before_the_booking").update();
+		/* THE SEASON IS READ HERE, ONCE, and handed to the booking, because the beginners' category
+		   is asked about the same season before the booking and after it: two readings of the clock
+		   would part across midnight of 21 November. Still the clock's and never the request's
+		   (see the note on `Confirm`). */
+		int season = SeasonClock.seasonBeingPaidFor(ZonedDateTime.now(clock));
+		ABeginnersCategoryAMembershipMoves.Before before = category.before(typed.competitorId(), season);
 
-			ResponseEntity<?> answer;
+		/* ONE TRANSFER, ONE SURPLUS, SAID BY THE SCHEMA AND ANSWERED HERE (owner, 20.12.2026, „Jedan bankovni prenos
+		   daje najviše jedan višak”, V126 `balance_entry_one_standing_surplus_a_line`): whatever order the acts came in, a
+		   second surplus out of the same line is refused, and the booking is taken back whole to the savepoint, so
+		   nothing it wrote stands. A savepoint in SQL and not a transaction marked to roll back, for the reason
+		   `MemberMembershipApi.aPaymentOverTheExemption` gives: it holds whether this transaction is the request's
+		   own or one it joined, and the manager refuses nested transactions. */
+		db.sql("savepoint before_the_booking").update();
 
-			try {
-				answer = booking.book(typed, reference, asking, season).answer();
-			}
-			catch (BalanceBook.ALineGaveItsSurplus refused) {
-				db.sql("rollback to savepoint before_the_booking").update();
+		ResponseEntity<?> answer;
 
-				return no(HttpStatus.CONFLICT, THE_STATEMENT_LINE_HAS_GIVEN_ITS_SURPLUS);
-			}
+		try {
+			answer = booking.book(typed, reference, asking, season).answer();
+		}
+		catch (BalanceBook.ALineGaveItsSurplus refused) {
+			db.sql("rollback to savepoint before_the_booking").update();
 
-			db.sql("release savepoint before_the_booking").update();
+			return no(HttpStatus.CONFLICT, THE_STATEMENT_LINE_HAS_GIVEN_ITS_SURPLUS);
+		}
 
-			category.tellHimIfItMoved(before);
+		db.sql("release savepoint before_the_booking").update();
 
-			/* THE PAYMENT IS WRITTEN ONTO THE LINE, THE NEW ONE AND THE ONE THAT STOOD: „Potvrda stavke izvoda koja
-			   nađe već upisanu uplatu veže stavku za tu uplatu” (owner, 20.12.2026), which changes the rule „samo
-			   nova uplata ide na stavku”. A refusal books nothing and binds nothing. `ALineFindsItsPayment` says
-			   when a payment that stood is not this line's. */
-			if (typed.statementLine() != null && answer.getStatusCode().is2xxSuccessful()) {
-				ALineFindsItsPayment.bound(db, typed.statementLine(),
-						((Confirmed) java.util.Objects.requireNonNull(answer.getBody())).paymentId());
-			}
+		category.tellHimIfItMoved(before);
 
-			return answer;
-		});
+		/* THE PAYMENT IS WRITTEN ONTO THE LINE, THE NEW ONE AND THE ONE THAT STOOD: „Potvrda stavke izvoda koja
+		   nađe već upisanu uplatu veže stavku za tu uplatu” (owner, 20.12.2026), which changes the rule „samo
+		   nova uplata ide na stavku”. A refusal books nothing and binds nothing. `ALineFindsItsPayment` says
+		   when a payment that stood is not this line's. */
+		if (typed.statementLine() != null && answer.getStatusCode().is2xxSuccessful()) {
+			ALineFindsItsPayment.bound(db, typed.statementLine(),
+					((Confirmed) java.util.Objects.requireNonNull(answer.getBody())).paymentId());
+		}
+
+		return answer;
 	}
 
 	/**
@@ -718,7 +726,7 @@ class PaymentApi {
 		record Line(BigDecimal amount, boolean settled) {
 		}
 
-		java.util.Optional<Line> found = db.sql("select amount, payment_id is not null or set_aside_at is not null"
+		java.util.Optional<Line> found = db.sql("select amount, " + StatementApi.SETTLED_LINE
 						+ " from bank_statement_line where id = ? for update")
 				.param(line)
 				.query((row, i) -> new Line(row.getBigDecimal(1), row.getBoolean(2)))

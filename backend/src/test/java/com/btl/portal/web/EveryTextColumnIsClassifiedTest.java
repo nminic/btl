@@ -79,7 +79,8 @@ class EveryTextColumnIsClassifiedTest {
 				"static_page_section_translation.heading", "static_page_section_translation.body");
 
 		put(kinds, Kind.A_NAME, "account.first_name", "account.last_name", "balance_entry.recorded_by_name",
-				"bank_statement.loaded_by_name", "bank_statement_line.set_aside_by_name", "btl_event.city",
+				"bank_statement.loaded_by_name", "bank_statement_line.set_aside_by_name",
+				"bank_statement_line_unbound.unbound_by_name", "btl_event.city",
 				"btl_event.name", "competitor.city", "competitor.father_name", "competitor.first_name",
 				"competitor.last_name", "country.name", "event_comment.who", "league.name",
 				"membership.decided_by_name", "membership_change.decided_by_name", "parental_consent.guardian_name",
@@ -118,7 +119,7 @@ class EveryTextColumnIsClassifiedTest {
 				"text_translation_asked.source_digest");
 
 		put(kinds, Kind.NOT_FOR_A_VISITOR, "account.email", "balance_entry.reason", "bank_statement_line.payer",
-				"bank_statement_line.purpose", "bank_statement_line.waits_because", "comment_submission.body",
+				"bank_statement_line.purpose", "comment_submission.body",
 				"competitor.address", "competitor.phone", "competitor_document.document_number", "message.body",
 				"membership_change.note", "message.from_name", "message.subject", "result_submission.comment",
 				"team_membership.left_reason",

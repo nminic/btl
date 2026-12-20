@@ -14,9 +14,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * V74: A BANK STATEMENT THE PAYMENTS SCREEN TOOK, AND EACH PAYMENT IT SAID ARRIVED. Every constraint on
- * the two tables has a row here that breaks it, the floor under that list is read out of the catalogue,
- * and the rows a statement really writes go in.
+ * V74 AND V127: A BANK STATEMENT THE ADMINISTRATION TOOK, EACH PAYMENT IT SAID ARRIVED, AND EACH MAN A LINE WAS
+ * UNBOUND FROM. Every constraint on the three tables has a row here that breaks it, the floor under that list is
+ * read out of the catalogue, and the rows a statement really writes go in.
  */
 class BankStatementConstraintsTest extends DatabaseTest {
 
@@ -36,7 +36,7 @@ class BankStatementConstraintsTest extends DatabaseTest {
 		}
 	}
 
-	static final List<String> TABLES = List.of("bank_statement", "bank_statement_line");
+	static final List<String> TABLES = List.of("bank_statement", "bank_statement_line", "bank_statement_line_unbound");
 
 	private static final String THE_MODERATOR = "(select id from account where email = 'izvod@primer.rs')";
 
@@ -50,7 +50,7 @@ class BankStatementConstraintsTest extends DatabaseTest {
 			+ " timestamptz '2026-10-25 09:00:00+00', " + THE_MODERATOR + ", 'Blagajnik Probni'";
 
 	private static final String LINE_COLUMNS = "statement_id, position, order_number, payer, payer_account,"
-			+ " amount, payment_code, purpose, reference, season, payment_id, waits_because";
+			+ " amount, payment_code, purpose, reference, season, payment_id";
 
 	private static String statement(String values) {
 		return "insert into bank_statement (" + STATEMENT_COLUMNS + ") values (" + values + ")";
@@ -65,12 +65,32 @@ class BankStatementConstraintsTest extends DatabaseTest {
 	}
 
 	/** A line set aside, the three columns of „Nije članarina" given. */
-	private static String setAside(String paymentAndWhy, String at, String by, String name) {
+	private static String setAside(String payment, String at, String by, String name) {
 		return "insert into bank_statement_line (statement_id, position, order_number, payer, amount, purpose,"
-				+ " season, payment_id, waits_because, set_aside_at, set_aside_by, set_aside_by_name) values ("
-				+ THE_STATEMENT + ", 5, 'E', 'P', 1.00, '', 2028, " + paymentAndWhy + ", " + at + ", " + by + ", "
+				+ " season, payment_id, set_aside_at, set_aside_by, set_aside_by_name) values ("
+				+ THE_STATEMENT + ", 5, 'E', 'P', 1.00, '', 2028, " + payment + ", " + at + ", " + by + ", "
 				+ name + ")";
 	}
+
+	/** A line credited to the line of a book named, with a payment and a setting aside or none (V127). */
+	private static String credited(String entry, String payment, String setAsideAt) {
+		return "insert into bank_statement_line (statement_id, position, order_number, payer, amount, purpose,"
+				+ " season, payment_id, credited_entry_id, set_aside_at, set_aside_by_name) values (" + THE_STATEMENT
+				+ ", 6, 'F', 'P', 1.00, '', 2028, " + payment + ", " + entry + ", " + setAsideAt + ", "
+				+ (setAsideAt.equals("null") ? "null" : "'Blagajnik Probni'") + ")";
+	}
+
+	/** A man the first line was unbound from (V127). */
+	private static String unbound(String line, String competitor, String at, String by, String name) {
+		return "insert into bank_statement_line_unbound (line_id, competitor_id, unbound_at, unbound_by,"
+				+ " unbound_by_name) values (" + line + ", " + competitor + ", " + at + ", " + by + ", " + name + ")";
+	}
+
+	private static final String THE_LINE = "(select id from bank_statement_line where order_number = 'A')";
+
+	private static final String THE_MEMBER = "(select id from competitor where member_number = '007000')";
+
+	private static final String THE_CREDIT = "(select id from balance_entry order by id limit 1)";
 
 	private static String lineWithId(String id, String values) {
 		return "insert into bank_statement_line (id, " + LINE_COLUMNS + ") values (" + id + ", " + values + ")";
@@ -79,7 +99,7 @@ class BankStatementConstraintsTest extends DatabaseTest {
 	/** A line that breaks nothing, with its position and its order number free to be set. */
 	private static String aLine(int position, String order) {
 		return THE_STATEMENT + ", " + position + ", '" + order + "', 'PROBNI PLATILAC', '200-0000000000001-11',"
-				+ " 4200.00, '289', 'Članarina', null, 2028, null, 'noReference'";
+				+ " 4200.00, '289', 'Članarina', null, 2028, null";
 	}
 
 	static List<Violation> violations() {
@@ -116,51 +136,74 @@ class BankStatementConstraintsTest extends DatabaseTest {
 				Violation.of("bank_statement_line_statement_fk",
 						line(aLine(2, "B").replaceFirst("^\\(select id from bank_statement where number = 1\\)", "999999"))),
 				Violation.notNull("bank_statement_line_position_not_null", "position",
-						line(THE_STATEMENT + ", null, 'B', 'P', null, 1.00, null, '', null, 2028, null, 'noReference'")),
+						line(THE_STATEMENT + ", null, 'B', 'P', null, 1.00, null, '', null, 2028, null")),
 				Violation.of("bank_statement_line_position_positive",
-						line(THE_STATEMENT + ", 0, 'B', 'P', null, 1.00, null, '', null, 2028, null, 'noReference'")),
+						line(THE_STATEMENT + ", 0, 'B', 'P', null, 1.00, null, '', null, 2028, null")),
 				Violation.notNull("bank_statement_line_order_number_not_null", "order_number",
-						line(THE_STATEMENT + ", 2, null, 'P', null, 1.00, null, '', null, 2028, null, 'noReference'")),
+						line(THE_STATEMENT + ", 2, null, 'P', null, 1.00, null, '', null, 2028, null")),
 				Violation.of("bank_statement_line_order_not_blank",
-						line(THE_STATEMENT + ", 2, ' ', 'P', null, 1.00, null, '', null, 2028, null, 'noReference'")),
+						line(THE_STATEMENT + ", 2, ' ', 'P', null, 1.00, null, '', null, 2028, null")),
 				Violation.notNull("bank_statement_line_payer_not_null", "payer",
-						line(THE_STATEMENT + ", 2, 'B', null, null, 1.00, null, '', null, 2028, null, 'noReference'")),
+						line(THE_STATEMENT + ", 2, 'B', null, null, 1.00, null, '', null, 2028, null")),
 				Violation.notNull("bank_statement_line_amount_not_null", "amount",
-						line(THE_STATEMENT + ", 2, 'B', 'P', null, null, null, '', null, 2028, null, 'noReference'")),
+						line(THE_STATEMENT + ", 2, 'B', 'P', null, null, null, '', null, 2028, null")),
 				Violation.of("bank_statement_line_amount_positive",
-						line(THE_STATEMENT + ", 2, 'B', 'P', null, 0.00, null, '', null, 2028, null, 'noReference'")),
+						line(THE_STATEMENT + ", 2, 'B', 'P', null, 0.00, null, '', null, 2028, null")),
 				Violation.notNull("bank_statement_line_purpose_not_null", "purpose",
-						line(THE_STATEMENT + ", 2, 'B', 'P', null, 1.00, null, null, null, 2028, null, 'noReference'")),
+						line(THE_STATEMENT + ", 2, 'B', 'P', null, 1.00, null, null, null, 2028, null")),
 				Violation.notNull("bank_statement_line_season_not_null", "season",
-						line(THE_STATEMENT + ", 2, 'B', 'P', null, 1.00, null, '', null, null, null, 'noReference'")),
+						line(THE_STATEMENT + ", 2, 'B', 'P', null, 1.00, null, '', null, null, null")),
 				Violation.of("bank_statement_line_season_not_before_the_league",
-						line(THE_STATEMENT + ", 2, 'B', 'P', null, 1.00, null, '', null, 2026, null, 'noReference'")),
+						line(THE_STATEMENT + ", 2, 'B', 'P', null, 1.00, null, '', null, 2026, null")),
 				Violation.of("bank_statement_line_payment_fk",
-						line(THE_STATEMENT + ", 2, 'B', 'P', null, 1.00, null, '', null, 2028, 999999, null")),
-				Violation.of("bank_statement_line_waits_for_a_known_reason",
-						line(THE_STATEMENT + ", 2, 'B', 'P', null, 1.00, null, '', null, 2028, null, 'alreadyRecorded'")),
-				/* BOOKED AND WAITING AT ONCE. */
-				Violation.of("bank_statement_line_booked_or_waiting",
-						line(THE_STATEMENT + ", 2, 'B', 'P', null, 1.00, null, '', null, 2028, " + A_PAYMENT
-								+ ", 'notBooked'")),
+						line(THE_STATEMENT + ", 2, 'B', 'P', null, 1.00, null, '', null, 2028, 999999")),
 				/* ONE PAYMENT OF THE BANK ONCE, on whatever statement it is printed. */
 				Violation.of("bank_statement_line_one_order_once",
 						line("(select id from bank_statement where number = 7), 1, 'A', 'P', null, 1.00, null, '',"
-								+ " null, 2028, null, 'noReference'")),
+								+ " null, 2028, null")),
 				Violation.of("bank_statement_line_one_position_once", line(aLine(1, "C"))),
 
 				/* SET ASIDE: by an account that exists, with who and when together, with a name that says
 				   something, and never over a booked line. */
 				Violation.of("bank_statement_line_set_aside_by_fk",
-						setAside("null, null", "now()", "999999", "'Blagajnik Probni'")),
+						setAside("null", "now()", "999999", "'Blagajnik Probni'")),
 				Violation.of("bank_statement_line_set_aside_says_who",
-						setAside("null, null", "now()", THE_MODERATOR, "null")),
+						setAside("null", "now()", THE_MODERATOR, "null")),
 				Violation.of("bank_statement_line_set_aside_says_who",
-						setAside("null, null", "null", THE_MODERATOR, "'Blagajnik Probni'")),
+						setAside("null", "null", THE_MODERATOR, "'Blagajnik Probni'")),
 				Violation.of("bank_statement_line_set_aside_by_name_not_blank",
-						setAside("null, null", "now()", THE_MODERATOR, "'  '")),
+						setAside("null", "now()", THE_MODERATOR, "'  '")),
 				Violation.of("bank_statement_line_set_aside_is_not_booked",
-						setAside(A_PAYMENT + ", null", "now()", THE_MODERATOR, "'Blagajnik Probni'")));
+						setAside(A_PAYMENT, "now()", THE_MODERATOR, "'Blagajnik Probni'")),
+
+				/* CREDITED (V127): to a line of the book that exists, never beside a payment or a setting aside, and
+				   one line of a statement to one line of the book. */
+				Violation.of("bank_statement_line_credited_entry_fk", credited("999999", "null", "null")),
+				Violation.of("bank_statement_line_credited_is_neither_booked_nor_set_aside",
+						credited(THE_CREDIT, A_PAYMENT, "null")),
+				Violation.of("bank_statement_line_credited_is_neither_booked_nor_set_aside",
+						credited(THE_CREDIT, "null", "now()")),
+				Violation.of("bank_statement_line_one_line_a_credit", credited(THE_CREDIT, "null", "null")),
+
+				/* UNBOUND (V127): a line and a man that exist, once each, with who and when. */
+				Violation.notNull("bank_statement_line_unbound_line_id_not_null", "line_id",
+						unbound("null", THE_MEMBER, "now()", "null", "'Blagajnik Probni'")),
+				Violation.notNull("bank_statement_line_unbound_competitor_id_not_null", "competitor_id",
+						unbound(THE_LINE, "null", "now()", "null", "'Blagajnik Probni'")),
+				Violation.notNull("bank_statement_line_unbound_unbound_at_not_null", "unbound_at",
+						unbound(THE_LINE, THE_MEMBER, "null", "null", "'Blagajnik Probni'")),
+				Violation.notNull("bank_statement_line_unbound_unbound_by_name_not_null", "unbound_by_name",
+						unbound(THE_LINE, THE_MEMBER, "now()", "null", "null")),
+				Violation.of("bank_statement_line_unbound_by_name_not_blank",
+						unbound(THE_LINE, THE_MEMBER, "now()", "null", "'  '")),
+				Violation.of("bank_statement_line_unbound_line_fk",
+						unbound("999999", THE_MEMBER, "now()", "null", "'Blagajnik Probni'")),
+				Violation.of("bank_statement_line_unbound_competitor_fk",
+						unbound(THE_LINE, "999999", "now()", "null", "'Blagajnik Probni'")),
+				Violation.of("bank_statement_line_unbound_by_fk",
+						unbound(THE_LINE, THE_MEMBER, "now()", "999999", "'Blagajnik Probni'")),
+				Violation.of("bank_statement_line_unbound_pk",
+						unbound(THE_LINE, THE_MEMBER, "now()", "null", "'Blagajnik Drugi'")));
 	}
 
 	@BeforeEach
@@ -182,6 +225,15 @@ class BankStatementConstraintsTest extends DatabaseTest {
 				+ " recorded_at, recorded_by_name, received) values ((select id from competitor where member_number"
 				+ " = '007000'), 2028, (select id from price_row order by id limit 1), 38.00, 'EUR', 3.00, 'paypal',"
 				+ " 'recorded', now(), 'Blagajnik Probni', 38.00)").update();
+
+		/* A CREDIT ONE LINE ALREADY NAMES, and the man the first line was unbound from (V127). */
+		long credit = db.sql("insert into balance_entry (competitor_id, amount, currency, reason, season, occurred_at,"
+						+ " recorded_by_name) values (" + THE_MEMBER + ", 10.00, 'EUR', 'overpayment', 2028, now(),"
+						+ " 'Blagajnik Probni') returning id").query(Long.class).single();
+		db.sql("insert into bank_statement_line (statement_id, position, order_number, payer, amount, purpose, season,"
+				+ " credited_entry_id) values (" + THE_STATEMENT + ", 9, 'Z', 'P', 10.00, '', 2028, " + credit + ")")
+				.update();
+		db.sql(unbound(THE_LINE, THE_MEMBER, "now()", THE_MODERATOR, "'Blagajnik Probni'")).update();
 	}
 
 	@ParameterizedTest
@@ -217,16 +269,23 @@ class BankStatementConstraintsTest extends DatabaseTest {
 
 	static List<String> legitimateRows() {
 		return List.of(
-				/* A line the statement booked: the payment named, no reason to wait. */
-				line(THE_STATEMENT + ", 2, 'B', 'P', null, 38.00, null, '', '2028007000', 2028, " + A_PAYMENT
-						+ ", null"),
-				/* A line whose payment was booked and then cancelled: neither. */
-				line(THE_STATEMENT + ", 3, 'C', 'P', null, 38.00, null, '', null, 2028, null, null"),
+				/* A line a person confirmed: the payment named. */
+				line(THE_STATEMENT + ", 2, 'B', 'P', null, 38.00, null, '', '2028007000', 2028, " + A_PAYMENT),
+				/* A line that waits. */
+				line(THE_STATEMENT + ", 3, 'C', 'P', null, 38.00, null, '', null, 2028, null"),
 				/* Every field the statement may leave out, left out. */
-				line(THE_STATEMENT + ", 4, 'D', 'P', null, 0.01, null, '', null, 2027, null, 'notInDinars'"),
+				line(THE_STATEMENT + ", 4, 'D', 'P', null, 0.01, null, '', null, 2027, null"),
 				/* Set aside as no membership fee, and by an account already gone. */
-				setAside("null, null", "now()", THE_MODERATOR, "'Blagajnik Probni'"),
-				setAside("null, null", "now()", "null", "'Blagajnik Probni'"),
+				setAside("null", "now()", THE_MODERATOR, "'Blagajnik Probni'"),
+				setAside("null", "now()", "null", "'Blagajnik Probni'"),
+				/* Credited to a line of the book no other line names (V127). */
+				credited("(select id from balance_entry order by id limit 1)", "null", "null")
+						.replace("'F'", "'G'").replace(", 6, ", ", 7, ")
+						.replace("(select id from balance_entry order by id limit 1)", "(select id from balance_entry"
+								+ " where amount = 7.00)"),
+				/* The first line unbound from a second man, by an account already gone. */
+				unbound(THE_LINE, "(select id from competitor where member_number = '007001')", "now()", "null",
+						"'Blagajnik Probni'"),
 				/* The statement of another day with the same number, which a new year starts again. */
 				statement("'105-0000000003284-71', 1, date '2027-01-05', now(), null, 'Blagajnik Probni'"));
 	}
@@ -234,7 +293,35 @@ class BankStatementConstraintsTest extends DatabaseTest {
 	@ParameterizedTest
 	@MethodSource("legitimateRows")
 	void aLegitimateRowIsAccepted(String insert) {
+		/* A SECOND MAN AND A SECOND CREDIT, which two of the rows above name and the setup does not hold. */
+		db.sql("insert into competitor (member_number, first_name, last_name, gender, birth_date, place_id,"
+				+ " first_season, referral_code, bio, profile_hidden, birthday_shown, father_name, address, shirt_size,"
+				+ " health_statement_at) values ('007001', 'Drugi', 'Clan', 'M', date '1990-05-15', (select id from"
+				+ " place where rank = 1), 2027, '00112233445566e2', '', false, 'none', 'Otac', 'Ulica 1', 'M', now())")
+				.update();
+		db.sql("insert into balance_entry (competitor_id, amount, currency, reason, season, occurred_at,"
+				+ " recorded_by_name) values (" + THE_MEMBER + ", 7.00, 'EUR', 'overpayment', 2028, now(),"
+				+ " 'Blagajnik Probni')").update();
+
 		assertThat(db.sql(insert).update()).isOne();
+	}
+
+	/** A line of a statement goes, and the men it was unbound from go with it (V127). */
+	@Test
+	void anUnbindingGoesWithItsLine() {
+		db.sql("delete from bank_statement_line where order_number = 'A'").update();
+
+		assertThat(db.sql("select count(*) from bank_statement_line_unbound").query(Long.class).single()).isZero();
+	}
+
+	/** And with its man, whose deletion leaves the line standing (V127). */
+	@Test
+	void anUnbindingGoesWithItsMan() {
+		db.sql("delete from competitor where member_number = '007000'").update();
+
+		assertThat(db.sql("select count(*) from bank_statement_line_unbound").query(Long.class).single()).isZero();
+		assertThat(db.sql("select count(*) from bank_statement_line where order_number = 'A'").query(Long.class)
+				.single()).isOne();
 	}
 
 	/** The file itself is kept nowhere: no column of either table holds bytes. */

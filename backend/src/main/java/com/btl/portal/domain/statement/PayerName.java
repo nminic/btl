@@ -12,8 +12,10 @@ import java.util.Locale;
  * banke na ekranu Uplate"):
  * <ul>
  * <li>{@link #names}: the payer, as far as the first comma, IS this first and last name. When exactly one
- * member answers it, the payment is booked by itself (owner, 26.11.2026: „Uplata bez poziva na broj
- * knjiži se sama po imenu kad imenu i prezimenu uplatioca odgovara tačno jedan član").
+ * member answers it, the payment was booked by itself (owner, 26.11.2026: „Uplata bez poziva na broj
+ * knjiži se sama po imenu kad imenu i prezimenu uplatioca odgovara tačno jedan član"), and since 19.12.2026 it is
+ * reliable instead and waits for „Potvrdi sve pouzdane (N)” („ni po imenu se ne knjiži samo, nego ulazi u „Potvrdi
+ * pouzdane””).
  * <li>{@link #inside}: the name stands somewhere in what the payer field prints, as consecutive words.
  * That is a suggestion and never a booking (owner, 26.11.2026: „Ime unutar teksta uplatioca daje
  * predlog, nikad knjiženje"), because an address can carry somebody else's name.
