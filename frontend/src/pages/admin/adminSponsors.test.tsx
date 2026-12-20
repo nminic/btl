@@ -435,6 +435,39 @@ describe('a sponsor entered', () => {
     expect(writes(asked)).toEqual([])
   }, SLOW)
 
+  /* „Opis sponzora sme da ima do 200 znakova, na srpskom i engleskom" (owner, 20.12.2026; it was 80): a
+     description of 200 letters in each language is SENT, and one of 201 in the English one is refused before
+     it is. MUTATION: either `maxLength` of the form back at 80. */
+  it('sends a description of 200 characters in both languages, and refuses 201 in the English one', async () => {
+    const user = setupUser()
+    const asked = serving([VOLT], () => json({ id: 9 }, 201))
+
+    drawn()
+    await user.click(await screen.findByRole('button', { name: 'Novi sponzor' }))
+    await user.type(screen.getByLabelText(/^Naziv sponzora/), 'Novi')
+    await user.type(screen.getByLabelText(/^Link ka strani sponzora/), 'https://novi.primer.rs/')
+    await user.click(screen.getByLabelText(/^Opis na srpskom/))
+    await user.paste('s'.repeat(200))
+    await user.click(screen.getByLabelText(/^Opis na engleskom/))
+    await user.paste('e'.repeat(201))
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+
+    expect(await screen.findByText('Najviše 200 znakova.')).toBeVisible()
+    expect(writes(asked)).toEqual([])
+
+    await user.clear(screen.getByLabelText(/^Opis na engleskom/))
+    await user.paste('e'.repeat(200))
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+
+    expect(await screen.findByRole('heading', { name: 'Sačuvano' })).toBeVisible()
+    expect(
+      writes(asked).map((one) => [
+        String(Reflect.get(Object(one.body), 'descriptionSr')).length,
+        String(Reflect.get(Object(one.body), 'descriptionEn')).length,
+      ]),
+    ).toEqual([[200, 200]])
+  }, SLOW)
+
   /* „Kako napiše neka napiše. Ovo uređuje osoba koja zna šta radi." (owner, 24.11.2026, overturning the
      rule of 18.11.2026): the portal does not check capitals, so a description in capitals is SENT. */
   it('sends a description written in capitals, which the portal does not check', async () => {
