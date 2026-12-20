@@ -2266,6 +2266,44 @@ class MemberMembershipApiTest {
 				.isEqualByComparingTo(new BigDecimal(takenBack).negate());
 	}
 
+	/**
+	 * THE OTHER SIGN OF WHAT THE WINDOW SAYS: A SEASON THE BALANCE PAID PART OF, AND NO SURPLUS. A payment of 4200 for a
+	 * fee of 4800 stands on 600 the member's balance paid (`BookingAPayment` writes that `membership` line when his
+	 * balance honours a promise), so the season holds -600 and „Greška u evidenciji” does not take anything off the
+	 * balance: it gives the 600 back. The window says nothing is taken off (owner, 20.12.2026, „Iznos koji se skida
+	 * računa ista funkcija kojom ga ruta skida”: a line that gives something back takes nothing off), and the line the
+	 * cancellation then writes is the +600 the window did not call a taking. Without this row the window is only ever
+	 * asked about a season that holds a credit or nothing.
+	 */
+	@Test
+	void theWindowOfASeasonTheBalancePaidPartOfSaysNothingIsTakenOffAndTheCancellationGivesTheBalanceBack()
+			throws Exception {
+		long dinars = competitor("000015", "d2", null);
+		db.sql("update competitor set place_id = (select id from place where country_id ="
+						+ " (select id from country where code = 'RS') order by rank limit 1) where id = ?")
+				.param(dinars).update();
+		long payment = db.sql("insert into payment (competitor_id, season, price_row_id, amount, currency, fee,"
+						+ " method, state, recorded_at, recorded_by_name, received) values (?, 2028,"
+						+ " (select id from price_row order by sort_order limit 1), 4200.00, 'RSD', 0, 'ips',"
+						+ " 'recorded', timestamptz '2027-11-20 10:00:00+00', 'Blagajnik Probni', 4200.00)"
+						+ " returning id")
+				.param(dinars).query(Long.class).single();
+		db.sql("insert into membership (competitor_id, season, basis, payment_id) values (?, 2028, 'payment', ?)")
+				.params(dinars, payment).update();
+		lineIn(dinars, "-600.00", "RSD", "membership", 2028);
+
+		MockHttpServletResponse window = paymentOf("000015", "2028", OVER_THE_MEMBERS);
+
+		assertThat(window.getStatus()).isEqualTo(200);
+		assertThat(body(window).path("takenBack").decimalValue()).isEqualByComparingTo("0.00");
+
+		assertThat(deactivated("000015", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(db.sql("select coalesce(sum(amount), 0) from balance_entry where competitor_id = ? and reason ="
+						+ " 'reversal'").param(dinars).query(BigDecimal.class).single())
+				.as("the balance he spent on the season came back").isEqualByComparingTo("600.00");
+	}
+
 	private MockHttpServletResponse paymentOf(String number, String season, String email) throws Exception {
 		MockHttpServletRequestBuilder asks = get("/api/members/" + number + "/membership"
 				+ (season == null ? "" : "?season=" + season));
