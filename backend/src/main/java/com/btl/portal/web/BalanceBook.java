@@ -497,7 +497,7 @@ class BalanceBook {
 	 * The line of a bank statement the surplus the season holds came from, or null when it came from none: one pass of
 	 * a season is one payment and so one surplus at most, read among the lines the season holds now.
 	 */
-	private Long theLineOfTheSurplusHeld(long competitorId, int season) {
+	Long theLineOfTheSurplusHeld(long competitorId, int season) {
 		List<Long> surpluses = ReversingAMembership.whatTheSeasonHolds(linesOf(competitorId), season,
 						bookReached(competitorId, season)).stream()
 				.filter(one -> one.reason() == com.btl.portal.domain.balance.BookLine.Reason.OVERPAYMENT)

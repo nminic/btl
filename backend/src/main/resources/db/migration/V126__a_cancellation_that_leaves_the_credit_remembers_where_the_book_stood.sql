@@ -42,9 +42,18 @@
  *
  * A SURPLUS TAKEN BACK FOR „GREŠKA U EVIDENCIJI” FREES THE LINE. The owner, 20.12.2026 (PDL „1f” (b)): „Višak koji
  * „Greška u evidenciji” skine oslobađa stavku izvoda: ista stavka sme ponovo da da višak pravom članu; protivstavka
- * pamti stavku, a pravilo u bazi broji samo višak koji nije skinut.” So the rule is not one surplus a line for good but
- * ONE STANDING SURPLUS A LINE: the surpluses naming a line, less the reversals naming it, are never more than one, and
- * a reversal names a line only while a surplus of it stands. A unique key cannot count that, so it is a trigger
+ * pamti stavku, a pravilo u bazi broji samo višak koji nije skinut.” And the next decision the same day (PDL „1g”):
+ * „„Greška u evidenciji” uvek oslobađa stavku izvoda, i kad je pogrešni član kredit potrošio ceo ili delimično: pravi
+ * član uvek može da dobije članarinu i svoj višak iz te stavke; ono što je pogrešni član potrošio ostaje greška koja
+ * se rešava ručno (balans i dalje ne ide u minus).” A credit spent whole leaves nothing to take back, so no reversal is
+ * written (V63 refuses a line of nought), and the freeing cannot live on the reversal. It lives on the TRAIL of the
+ * cancellation instead: `membership_change.freed_statement_line_id` names the line every „Greška u evidenciji” of a
+ * payment frees, whatever came off the balance (`membership_change_only_an_error_frees_a_line`). The reversal still
+ * names the line when it takes something back, as „1f” says, but it is the trail that is counted.
+ *
+ * So the rule is not one surplus a line for good but ONE STANDING SURPLUS A LINE: the surpluses naming a line, less
+ * the cancellations that freed it, are never more than one; a line is freed only while a surplus of it stands; and a
+ * reversal names a line only while a surplus of it stands. A unique key cannot count that, so it is a trigger
  * (`balance_entry_one_standing_surplus_a_line`), and the trigger first takes the line of the statement `for update`:
  * two bookings of one line for two different members hold two different members' rows, and only the line's own row
  * makes them take turns, so the count is right in every order and at every instant. Its refusal is SQLSTATE 23505,
@@ -104,10 +113,10 @@ begin
     /* THE LINE'S OWN ROW FIRST, so two bookings of one line take turns whoever they are for. */
     perform 1 from bank_statement_line where id = new.statement_line_id for update;
 
-    select count(*) filter (where reason = 'overpayment') - count(*) filter (where reason = 'reversal')
-    into standing
-    from balance_entry
-    where statement_line_id = new.statement_line_id;
+    select (select count(*) from balance_entry
+            where statement_line_id = new.statement_line_id and reason = 'overpayment')
+        - (select count(*) from membership_change where freed_statement_line_id = new.statement_line_id)
+    into standing;
 
     if new.reason = 'overpayment' and standing <> 0 then
         raise exception using
@@ -140,3 +149,52 @@ comment on column balance_entry.statement_line_id is
         'izvoda iz koje je nastao”), and of the reversal that took it back for „Greška u evidenciji”; one surplus of a '
         'line stands at a time (balance_entry_one_standing_surplus_a_line). Empty for every other line and for a '
         'surplus of a payment typed by hand.';
+
+alter table membership_change
+    add column freed_statement_line_id bigint;
+
+alter table membership_change
+    add constraint membership_change_freed_line_fk foreign key (freed_statement_line_id)
+        references bank_statement_line (id);
+
+alter table membership_change
+    add constraint membership_change_only_an_error_frees_a_line
+        check (freed_statement_line_id is null or (action = 'cancelled' and reason = 'recordingError'));
+
+create index membership_change_freed_line_idx on membership_change (freed_statement_line_id);
+
+create function a_line_is_freed_only_while_its_surplus_stands() returns trigger
+    language plpgsql
+as $body$
+declare
+    standing bigint;
+begin
+    /* THE LINE'S OWN ROW FIRST, the lock the booking of a surplus takes, so the two take turns. */
+    perform 1 from bank_statement_line where id = new.freed_statement_line_id for update;
+
+    select (select count(*) from balance_entry
+            where statement_line_id = new.freed_statement_line_id and reason = 'overpayment')
+        - (select count(*) from membership_change where freed_statement_line_id = new.freed_statement_line_id)
+    into standing;
+
+    if standing <> 1 then
+        raise exception using
+            errcode = '23505',
+            message = 'balance_entry_one_standing_surplus_a_line: line ' || new.freed_statement_line_id
+                || ' of a bank statement has no surplus standing to free',
+            hint = 'Owner, 20.12.2026, PDL „1g”: „Greška u evidenciji” frees the line of the surplus that stands.';
+    end if;
+
+    return new;
+end;
+$body$;
+
+create trigger membership_change_frees_a_line_once
+    before insert on membership_change
+    for each row
+    when (new.freed_statement_line_id is not null)
+execute function a_line_is_freed_only_while_its_surplus_stands();
+
+comment on column membership_change.freed_statement_line_id is
+    'The line of a bank statement a cancellation for „Greška u evidenciji” freed (owner, 20.12.2026, PDL „1g”): the '
+        'surplus it gave stops counting, whatever came off the balance. Empty for every other act.';

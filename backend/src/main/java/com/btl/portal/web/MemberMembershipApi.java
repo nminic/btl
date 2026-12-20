@@ -568,6 +568,14 @@ class MemberMembershipApi {
 				|| (asksAboutThePayment && typed.undoesThePayment());
 		boolean theCreditStays = undoes && !RECORDING_ERROR.equals(typed.reason());
 
+		/* „GREŠKA U EVIDENCIJI” ALWAYS FREES THE LINE THE SURPLUS CAME FROM, read before the reversal closes the
+		   season's lines: „„Greška u evidenciji” uvek oslobađa stavku izvoda, i kad je pogrešni član kredit potrošio ceo
+		   ili delimično: pravi član uvek može da dobije članarinu i svoj višak iz te stavke” (owner, 20.12.2026, PDL
+		   „1g”). Written on the trail below, because a credit spent whole writes no reversal to carry it (V126). */
+		Long freedLine = RECORDING_ERROR.equals(typed.reason()) && Basis.PAYMENT.word().equals(held.get().basis())
+				? book.theLineOfTheSurplusHeld(member.get(), season)
+				: null;
+
 		/* WHAT THE SEASON HELD AGAINST THE BALANCE COMES BACK OFF IT, by a line of its own, under the lock taken above
 		   (see `BalanceBook.reversed`), and only where the reason undoes what was booked: „bez povraćaja” of a
 		   withdrawal gives nothing back, and a reactivation on the same payment then books nothing either. An
@@ -591,7 +599,7 @@ class MemberMembershipApi {
 				? book.lastLineOf(member.get()).orElse(null)
 				: null;
 		long change = trail(member.get(), season, "cancelled", held.get().basis(), null, typed.reason(), note,
-				bookReached, asking.account(), name);
+				bookReached, freedLine, asking.account(), name);
 
 		/* THE MEMBERSHIP OF THE SEASON GOES, whatever the reason: he is not a member of it any more. */
 		db.sql("delete from membership where competitor_id = ? and season = ?").params(member.get(), season).update();
@@ -930,17 +938,17 @@ class MemberMembershipApi {
 	private void trail(long member, int season, String action, String before, String after, long account,
 			String name) {
 
-		trail(member, season, action, before, after, null, null, null, account, name);
+		trail(member, season, action, before, after, null, null, null, null, account, name);
 	}
 
 	/** The trail with the reason and the note of a deactivation (V121), and the key it was written under. */
 	private long trail(long member, int season, String action, String before, String after, String reason,
-			String note, Long bookReached, long account, String name) {
+			String note, Long bookReached, Long freedLine, long account, String name) {
 
 		return db.sql("insert into membership_change (competitor_id, season, action, basis_before, basis_after,"
-						+ " reason, note, book_reached, decided_by, decided_by_name, decided_at)"
-						+ " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id")
-				.params(member, season, action, before, after, reason, note, bookReached, account, name,
+						+ " reason, note, book_reached, freed_statement_line_id, decided_by, decided_by_name, decided_at)"
+						+ " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id")
+				.params(member, season, action, before, after, reason, note, bookReached, freedLine, account, name,
 						Timestamp.from(clock.instant()))
 				.query(Long.class).single();
 	}
