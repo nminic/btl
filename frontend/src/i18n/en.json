@@ -1984,6 +1984,7 @@
     "activationRefused": {
       "theStatementLineIsNotKnown": "This line of the statement was not found, so no payment was booked. Refresh the page.",
       "theStatementLineIsSettled": "This line of the statement is already closed, so no payment was booked again. Refresh the page.",
+      "theStatementLineHasGivenItsSurplus": "A surplus from this line of the statement is already on the balance, so the payment was not booked again. Refresh the page.",
       "theAmountIsNotTheStatementLines": "The amount is not the one on the line of the statement, so no payment was booked. A payment from a statement is booked with the amount that arrived.",
       "theMemberDoesNotPayInDinars": "This member pays in euro and the payment on the statement arrived in the dinar account, so it was not booked.",
       "theFormIsNotComplete": "The activation was not sent in full, so no membership was recorded. Refresh the page and try again.",

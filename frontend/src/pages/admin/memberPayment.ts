@@ -99,6 +99,7 @@ export const WHEN_RECORDING_ON_THE_ROW: Record<string, string> = Object.fromEntr
          members books through its own route, which takes no line, so none of them can reach it. */
       reason !== 'theStatementLineIsNotKnown' &&
       reason !== 'theStatementLineIsSettled' &&
+      reason !== 'theStatementLineHasGivenItsSurplus' &&
       reason !== 'theAmountIsNotTheStatementLines' &&
       reason !== 'theMemberDoesNotPayInDinars',
   ),

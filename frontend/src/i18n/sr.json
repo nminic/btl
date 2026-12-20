@@ -1984,6 +1984,7 @@
     "activationRefused": {
       "theStatementLineIsNotKnown": "Ova stavka izvoda nije pronađena, pa uplata nije proknjižena. Osveži stranicu.",
       "theStatementLineIsSettled": "Ova stavka izvoda je već zatvorena, pa uplata nije proknjižena ponovo. Osveži stranicu.",
+      "theStatementLineHasGivenItsSurplus": "Iz ove stavke izvoda je višak već knjižen u balans, pa uplata nije proknjižena ponovo. Osveži stranicu.",
       "theAmountIsNotTheStatementLines": "Iznos nije onaj sa stavke izvoda, pa uplata nije proknjižena. Uplata sa izvoda se knjiži sa iznosom koji je stigao.",
       "theMemberDoesNotPayInDinars": "Ovaj član plaća u evrima, a uplata sa izvoda je stigla na dinarski račun, pa nije proknjižena.",
       "theFormIsNotComplete": "Aktivacija nije poslata do kraja, pa članstvo nije upisano. Osveži stranicu i pokušaj ponovo.",
