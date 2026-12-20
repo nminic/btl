@@ -557,7 +557,7 @@ class TeamApi {
 	 * <p><b>THREE STEPS SINCE 20.12.2026</b> (owner, PDL „Druga recenzija administracije R2”: „ručno izabrani član
 	 * ima prednost dok je u timu; posle njegovog izlaska vodi osnivač ako je član, pa član sa najdužim stažom”):
 	 * the seat ({@code admin_id}, the one the administration chose) while he stands, then the founder
-	 * ({@code founder_id}, V124) while he stands, then the member longest in the team, the smaller member number
+	 * ({@code founder_id}, V125) while he stands, then the member longest in the team, the smaller member number
 	 * breaking a tie. ~~The seat, then the longest~~ was the rule of 04.09.2026, under which the founder was only
 	 * ever the seat's first holder and was forgotten the moment anybody else was chosen.
 	 *
@@ -580,7 +580,7 @@ class TeamApi {
 	 * ON WHAT GROUND {@code leader} LEADS THE TEAM ALIASED {@code t}, the second line of the column Organizator
 	 * (owner, PDL 20.12.2026, R2: „Drugi podred kaže stvarni osnov („000012 · izabran”)”): {@code chosen} where he is
 	 * the seat and not the founder, {@code founder} where he is the founder, {@code longest} otherwise, and NULL where
-	 * nobody leads, and {@code named} where the job of 1 January filled the seat ({@code admin_named_by_the_turn}, V124).
+	 * nobody leads, and {@code named} where the job of 1 January filled the seat ({@code admin_named_by_the_turn}, V125).
 	 * A founder whom the administration chose again is the founder, since that is what he is.
 	 *
 	 * @param leader an SQL expression for the key of the member who leads, one of the rule's own answers

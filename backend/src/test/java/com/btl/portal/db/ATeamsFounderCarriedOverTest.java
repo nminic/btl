@@ -9,11 +9,11 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * V124 OVER THE TEAMS PRODUCTION HOLDS, its founder and the mark of a seat the turn filled (the repository's {@code CLAUDE.md}, section 11). Measured read only on the
+ * V125 OVER THE TEAMS PRODUCTION HOLDS, its founder and the mark of a seat the turn filled (the repository's {@code CLAUDE.md}, section 11). Measured read only on the
  * production database of 20.12.2026: four teams, every one seated, and for every one the seat and the first
  * membership row name the same member.
  *
- * <p>V124 adds a column, a key and an index, so the undoing is one {@code drop column ... cascade}; the rows are
+ * <p>V125 adds a column, a key and an index, so the undoing is one {@code drop column ... cascade}; the rows are
  * written as the real database could hold them, and the migration itself runs, asked of Flyway
  * ({@link #migrationSql}).
  *
@@ -95,9 +95,9 @@ class ATeamsFounderCarriedOverTest extends DatabaseTest {
 
 		assertThat(db.sql("select count(*) from information_schema.columns where table_name = 'team'"
 				+ " and column_name = 'founder_id'").query(Long.class).single())
-				.as("the column V124 adds is still there, so the migration below has nothing to add").isZero();
+				.as("the column V125 adds is still there, so the migration below has nothing to add").isZero();
 
-		jdbc.execute(migrationSql("124"));
+		jdbc.execute(migrationSql("125"));
 
 		assertThat(founders()).containsExactly("a-slaze-se 009201", "b-izabran 009202", "c-ispraznjeno 009205",
 				"d-samo-sediste 009207", "e-niko -");

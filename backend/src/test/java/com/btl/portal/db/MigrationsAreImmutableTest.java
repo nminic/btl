@@ -1044,11 +1044,18 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   section 9). */
 			new Applied("123", "V123__a_sponsor_keeps_its_logo_cut_for_each_place.sql", -1014223166),
 
-			/* V124. A team remembers its founder apart from its seat (owner, PDL 20.12.2026, R2: „ručno izabrani član
+			/* V124. A sponsor's description is at most 200 characters (owner, PDL 20.12.2026, „Opis sponzora sme da
+			   ima do 200 znakova, na srpskom i engleskom; obara granicu od 80 iz odluke od 18.11.2026.”): V111's two
+			   description constraints, same names, the bound raised. No row standing can refuse a bound that goes
+			   up. 124 is also what PR 936 and PR 938 hold: whoever merges second renumbers. Pinned LAST, when the
+			   file was final (CLAUDE.md, section 9). */
+			new Applied("124", "V124__a_sponsors_description_is_at_most_two_hundred_characters.sql", 676038691),
+
+			/* V125. A team remembers its founder apart from its seat (owner, PDL 20.12.2026, R2: „ručno izabrani član
 			   ima prednost dok je u timu; posle njegovog izlaska vodi osnivač ako je član, pa član sa najdužim stažom”), and
-			   whether the seat was filled by the turn of a season (PR 938 (b)). PR 936 adds a V124 of its own: whichever is
-			   merged second takes the next number, and this line with it. */
-			new Applied("124", "V124__a_team_remembers_its_founder_apart_from_its_seat.sql", 383022217));
+			   whether the seat was filled by the turn of a season (PR 938 (b)). Numbered 125 because PR 937 merged its V124 first, and applied on QA
+			   before this one. */
+			new Applied("125", "V125__a_team_remembers_its_founder_apart_from_its_seat.sql", 383022217));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

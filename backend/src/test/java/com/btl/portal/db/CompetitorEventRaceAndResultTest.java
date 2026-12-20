@@ -784,7 +784,7 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				"static_page_translation.static_page_translation_page_fk cascade",
 				"team.team_admin_fk set null",
 				"team.team_country_fk restrict",
-				/* V124. A founder whose record is deleted leaves the team standing, naming no founder, as the seat does. */
+				/* V125. A founder whose record is deleted leaves the team standing, naming no founder, as the seat does. */
 				"team.team_founder_fk set null",
 				"team.team_logo_fk set null",
 				"team.team_place_fk restrict",

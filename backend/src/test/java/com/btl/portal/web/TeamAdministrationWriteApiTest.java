@@ -650,7 +650,7 @@ class TeamAdministrationWriteApiTest {
 		assertThat(theSeat()).isEqualTo(competitorId(THE_SEAT));
 	}
 
-	/** Whether the seat of the team was filled by the turn of a season (V124). */
+	/** Whether the seat of the team was filled by the turn of a season (V125). */
 	private boolean namedByTheTurn() {
 		return db.sql("select admin_named_by_the_turn from team where id = ?").param(theTeam()).query(Boolean.class).single();
 	}
@@ -899,7 +899,7 @@ class TeamAdministrationWriteApiTest {
 				.query(Long.class).single())
 				.as("the seat went to the one who pressed rather than the one the form named")
 				.isEqualTo(competitorId(FREE));
-		/* AND HE IS WRITTEN AS ITS FOUNDER (V124), which the rule of who leads reads after the seat (owner, PDL 20.12.2026,
+		/* AND HE IS WRITTEN AS ITS FOUNDER (V125), which the rule of who leads reads after the seat (owner, PDL 20.12.2026,
 		   R2: „posle njegovog izlaska vodi osnivač ako je član”): the one the form named, not the one who pressed. */
 		assertThat(db.sql("select founder_id from team where slug = ?").param(THE_NEW_TEAM)
 				.query(Long.class).single())

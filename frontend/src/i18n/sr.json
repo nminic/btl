@@ -1803,7 +1803,7 @@
       "theFormIsNotComplete": "Nedostaje naziv, link ili opis na srpskom.",
       "theNameIsTooLong": "Naziv sme da ima najviše 80 karaktera.",
       "theLinkIsNotALink": "Link nije ispravna veb adresa. Mora da počinje sa http:// ili https://.",
-      "theDescriptionIsTooLong": "Opis sme da ima najviše 80 karaktera."
+      "theDescriptionIsTooLong": "Opis sme da ima najviše 200 karaktera."
     }
   },
   "ducats": {

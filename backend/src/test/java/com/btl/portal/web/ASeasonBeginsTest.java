@@ -605,7 +605,7 @@ class ASeasonBeginsTest {
 				.param(slug).query(Long.class).single();
 	}
 
-	/** The teams whose seat the turn of a season filled (V124), by address. */
+	/** The teams whose seat the turn of a season filled (V125), by address. */
 	private List<String> namedByTheTurn() {
 		return db.sql("select slug from team where admin_named_by_the_turn order by slug").query(String.class).list();
 	}

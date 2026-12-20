@@ -28,7 +28,7 @@ import java.util.Optional;
  * moze da pravi nove timove vise dok je u tom timu". The membership begins in the season a change
  * of team takes effect in, which the same entry derives: „{@code teamSince} osnivača je naredna
  * sezona", so the team scores nothing before 1 January.
- * <li><b>He is written as its founder</b> ({@code team.founder_id}, V124), which the rule of who leads reads
+ * <li><b>He is written as its founder</b> ({@code team.founder_id}, V125), which the rule of who leads reads
  * after the seat (owner, PDL 20.12.2026, R2: „posle njegovog izlaska vodi osnivač ako je član"), and
  * <li><b>He sits in the seat</b> ({@code team.admin_id}): PDL P13, „Administrator tima je onaj ko
  * je tim osnovao".

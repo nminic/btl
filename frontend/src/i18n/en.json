@@ -1803,7 +1803,7 @@
       "theFormIsNotComplete": "A name, a link or the description in Serbian is missing.",
       "theNameIsTooLong": "A name may have at most 80 characters.",
       "theLinkIsNotALink": "The link is not a valid web address. It must begin with http:// or https://.",
-      "theDescriptionIsTooLong": "A description may have at most 80 characters."
+      "theDescriptionIsTooLong": "A description may have at most 200 characters."
     }
   },
   "ducats": {
