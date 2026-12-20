@@ -188,9 +188,9 @@ describe('the screen „Timovi”', () => {
     expect(within(rowOf('Fruškogorski vukovi')).getByText('000058 · predlaže')).toBeInTheDocument()
     expect(within(rowOf('Fruškogorski vukovi')).getByText('Jelena Marković')).toBeInTheDocument()
     expect(within(rowOf('Vardarski krug')).getByText('boduje od 2027')).toBeInTheDocument()
-    /* Named into the seat by the job of 1 January (owner, 20.12.2026, PR 938 (b)): provisionally in the words of the
-       reason the job names him for, until the owner gives a word of its own. */
-    expect(within(rowOf('Vardarski krug')).getByText('000009 · najduže u timu')).toBeInTheDocument()
+    /* Named into the seat by the job of 1 January (owner, 20.12.2026, PR 938 (b)), in the owner's word for it: „Osnov uz
+       takvog organizatora u tabeli glasi „preuzeo 1. 1.””. */
+    expect(within(rowOf('Vardarski krug')).getByText('000009 · preuzeo 1. 1.')).toBeInTheDocument()
     expect(within(rowOf('Novoosnovani tim')).queryByText(/boduje od/)).toBeNull()
 
     server.stop()
