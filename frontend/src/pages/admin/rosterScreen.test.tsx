@@ -537,7 +537,7 @@ describe('the actions of a row, through the routes of today', () => {
      The sentence stands beside „Stornirana uplata” and nowhere else: „Greška u evidenciji” still takes the credit back.
      A season on a balance holds no payment and is not read. */
   it('says both amounts of a payment that credited a surplus once „Stornirana uplata” is chosen, and only then', async () => {
-    let split: unknown = { season: 2027, basis: 'payment', received: 9000, asMembership: 6000, credit: 3000, currency: 'RSD' }
+    let split: unknown = { season: 2027, basis: 'payment', received: 9000, asMembership: 6000, credit: 3000, currency: 'RSD', takenBack: 3000, takenBackCurrency: 'RSD' }
     const answered: Response[] = []
     const server = serverThat((path, init) => {
       if ((init?.method ?? 'GET') !== 'GET') {
@@ -606,7 +606,7 @@ describe('the actions of a row, through the routes of today', () => {
     })
 
     /* A PAYMENT THAT CREDITED NOTHING says nothing more than the reason does. */
-    split = { season: 2027, basis: 'payment', received: 4800, asMembership: 4800, credit: 0, currency: 'RSD' }
+    split = { season: 2027, basis: 'payment', received: 4800, asMembership: 4800, credit: 0, currency: 'RSD', takenBack: 0, takenBackCurrency: 'RSD' }
     await user.click(within(rowOf('Petar Lazić')).getByRole('checkbox', { name: 'Članstvo 2027, Petar Lazić' }))
 
     const again = await screen.findByRole('dialog', { name: 'Deaktiviranje članstva, 2027' })

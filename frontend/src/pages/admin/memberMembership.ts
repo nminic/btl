@@ -104,6 +104,9 @@ export type PaymentOfTheSeason = {
   asMembership: number
   credit: number
   currency: 'RSD' | 'EUR'
+  /** What „Greška u evidenciji” would take off the balance now, from the function that takes it (owner, 20.12.2026). */
+  takenBack: number
+  takenBackCurrency: 'RSD' | 'EUR'
 }
 
 /** Where the window reads it: the address of the acts of the row, with the season asked as a parameter. */
@@ -112,7 +115,7 @@ export function paymentOfTheSeasonAt(memberNumber: string, season: number): stri
 }
 
 /**
- * The four fields, narrowed by looking at them; null for a season that stands on no payment, which the route answers
+ * The six fields, narrowed by looking at them; null for a season that stands on no payment, which the route answers
  * with the four empty, and for anything else that is not this answer.
  */
 export function paymentOfTheSeasonIn(body: unknown): PaymentOfTheSeason | null {
@@ -124,17 +127,21 @@ export function paymentOfTheSeasonIn(body: unknown): PaymentOfTheSeason | null {
   const asMembership: unknown = Reflect.get(body, 'asMembership')
   const credit: unknown = Reflect.get(body, 'credit')
   const currency: unknown = Reflect.get(body, 'currency')
+  const takenBack: unknown = Reflect.get(body, 'takenBack')
+  const takenBackCurrency: unknown = Reflect.get(body, 'takenBackCurrency')
 
   if (
     typeof received !== 'number' ||
     typeof asMembership !== 'number' ||
     typeof credit !== 'number' ||
-    (currency !== 'RSD' && currency !== 'EUR')
+    (currency !== 'RSD' && currency !== 'EUR') ||
+    typeof takenBack !== 'number' ||
+    (takenBackCurrency !== 'RSD' && takenBackCurrency !== 'EUR')
   ) {
     return null
   }
 
-  return { received, asMembership, credit, currency }
+  return { received, asMembership, credit, currency, takenBack, takenBackCurrency }
 }
 
 /** The read itself: null for whatever is not the answer, so the window says nothing it was not told. */

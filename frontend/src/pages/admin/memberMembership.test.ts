@@ -177,7 +177,16 @@ describe('which box of the column of seasons acts', () => {
  * a name renamed on either side fails here and not on QA.
  */
 describe('the payment of a season, split into the membership and the credit', () => {
-  const ANSWER = { season: 2027, basis: 'payment', received: 9000, asMembership: 6000, credit: 3000, currency: 'RSD' }
+  const ANSWER = {
+    season: 2027,
+    basis: 'payment',
+    received: 9000,
+    asMembership: 6000,
+    credit: 3000,
+    currency: 'RSD',
+    takenBack: 1700,
+    takenBackCurrency: 'EUR',
+  }
 
   it('reads the names the route declares', () => {
     expect(componentsOf('ThePaymentOfTheSeason', 'MemberMembershipApi.java')).toEqual(Object.keys(ANSWER).sort())
@@ -188,22 +197,39 @@ describe('the payment of a season, split into the membership and the credit', ()
   })
 
   it('takes the four amounts and the money, each from its own name', () => {
-    expect(paymentOfTheSeasonIn(ANSWER)).toEqual({ received: 9000, asMembership: 6000, credit: 3000, currency: 'RSD' })
+    expect(paymentOfTheSeasonIn(ANSWER)).toEqual({
+      received: 9000,
+      asMembership: 6000,
+      credit: 3000,
+      currency: 'RSD',
+      takenBack: 1700,
+      takenBackCurrency: 'EUR',
+    })
     expect(paymentOfTheSeasonIn({ ...ANSWER, currency: 'EUR' })?.currency).toBe('EUR')
   })
 
   it('is nothing for a season on no payment, and for whatever is not the answer', () => {
-    const empty = { season: 2027, basis: 'feeExempt', received: null, asMembership: null, credit: null, currency: null }
+    const empty = {
+      season: 2027,
+      basis: 'feeExempt',
+      received: null,
+      asMembership: null,
+      credit: null,
+      currency: null,
+      takenBack: null,
+      takenBackCurrency: null,
+    }
 
     expect(paymentOfTheSeasonIn(empty)).toBeNull()
     expect(paymentOfTheSeasonIn(null)).toBeNull()
     expect(paymentOfTheSeasonIn('9000')).toBeNull()
 
-    for (const name of ['received', 'asMembership', 'credit']) {
+    for (const name of ['received', 'asMembership', 'credit', 'takenBack']) {
       expect(paymentOfTheSeasonIn({ ...ANSWER, [name]: '9000' }), name).toBeNull()
     }
 
     expect(paymentOfTheSeasonIn({ ...ANSWER, currency: 'USD' })).toBeNull()
+    expect(paymentOfTheSeasonIn({ ...ANSWER, takenBackCurrency: 'USD' })).toBeNull()
   })
 
   it('answers the read with the split, and with nothing when the server refuses or cannot be reached', async () => {
@@ -215,6 +241,8 @@ describe('the payment of a season, split into the membership and the credit', ()
       asMembership: 6000,
       credit: 3000,
       currency: 'RSD',
+      takenBack: 1700,
+      takenBackCurrency: 'EUR',
     })
 
     answer = () => new Response(null, { status: 404 })

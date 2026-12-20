@@ -1656,6 +1656,18 @@ class MemberMembershipApiTest {
 				.params(competitor, season).query(Long.class).single();
 	}
 
+	/** The keys of the lines the payments screen lists as waiting (`GET /api/statements/lines`). */
+	private List<Long> linesThatWait() throws Exception {
+		List<Long> ids = new java.util.ArrayList<>();
+
+		for (JsonNode one : body(http.perform(get("/api/statements/lines")
+				.cookie(new Cookie(SessionCookie.NAME, cookies.get(THE_SUPERADMIN)))).andReturn().getResponse())) {
+			ids.add(one.path("id").asLong());
+		}
+
+		return ids;
+	}
+
 	private long lineBoundTo(long line) {
 		return db.sql("select coalesce(payment_id, 0) from bank_statement_line where id = ?").param(line)
 				.query(Long.class).single();
@@ -1679,6 +1691,7 @@ class MemberMembershipApiTest {
 		assertThat(deactivated("000015", 2028, "payment", reason, "-".equals(note) ? null : note,
 				"other".equals(reason) ? Boolean.TRUE : null, OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
 		assertThat(lineBoundTo(line)).as("the line went back to the lines that wait").isEqualTo(payment);
+		assertThat(linesThatWait()).doesNotContain(line);
 
 		MockHttpServletResponse again = sent(post("/api/payments"), "{\"competitorId\": " + dinars
 				+ ", \"received\": 6000, \"useTheBalance\": false, \"method\": \"ips\", \"statementLine\": "
@@ -1704,6 +1717,7 @@ class MemberMembershipApiTest {
 
 		assertThat(deactivated("000015", 2028, "payment", reason, null, OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
 		assertThat(lineBoundTo(line)).isZero();
+		assertThat(linesThatWait()).contains(line);
 	}
 
 	/**

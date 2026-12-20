@@ -635,6 +635,8 @@ describe('a sentence with a value put into it', () => {
          number of referrals and the days a registration has waited, each a value put into its sentence. */
       'rosterScreen.activateTitle',
       /* AND THE STORNO OF A PAYMENT THAT CREDITED A SURPLUS (owner, 20.12.2026): the season and the three amounts. */
+      'rosterScreen.creditAlreadySpent <- money',
+      'rosterScreen.creditCancelledPartly <- money',
       'rosterScreen.creditStays <- money',
       'rosterScreen.creditTakenBack <- money',
       /* AND OF PHASE 2: the season of a deactivation, the days, amounts and names of the history of a season, the

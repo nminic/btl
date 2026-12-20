@@ -2346,6 +2346,8 @@
       "payment": "Uplata i članstvo za {season}. se poništavaju, kao da ih nije bilo.",
       "feeExempt": "Članstvo za {season}. se poništava, kao da ga nije bilo."
     },
+    "creditCancelledPartly": "Kredit od {credit} se poništava; sa balansa se skida {takenBack}, koliko je od njega ostalo.",
+    "creditAlreadySpent": "Kredit od {credit} je već potrošen, pa se sa balansa ništa ne skida.",
     "creditTakenBack": "Kredit od {credit} se skida sa balansa.",
     "creditStays": "Članstvo za {season}. se gasi. Od uplate od {received} stornira se samo članarina od {asMembership}. Kredit od {credit} ostaje evidentiran. Trenutni balans se ne menja.",
     "note": "Napomena (po želji)",

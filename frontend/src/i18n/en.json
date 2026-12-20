@@ -2346,6 +2346,8 @@
       "payment": "The payment and the membership for {season} are undone, as if they had never been.",
       "feeExempt": "The membership for {season} is undone, as if it had never been."
     },
+    "creditCancelledPartly": "The credit of {credit} is cancelled; {takenBack} is taken off the balance, as much of it as is left.",
+    "creditAlreadySpent": "The credit of {credit} has already been spent, so nothing is taken off the balance.",
     "creditTakenBack": "The credit of {credit} is taken off the balance.",
     "creditStays": "The membership for {season} ends. Of the payment of {received}, only the membership fee of {asMembership} is reversed. The credit of {credit} stays on record. The current balance does not change.",
     "note": "Note (optional)",
