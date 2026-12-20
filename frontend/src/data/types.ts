@@ -2293,6 +2293,8 @@ export type RosterTask = {
   /** The line of a bank statement a payment task is about, and what arrived on it. */
   line?: number
   amount?: number
+  /** The season that line was taken for: „svaka uplata u prikazu nosi svoju godinu” (owner, 20.12.2026). */
+  season?: number
 }
 
 /** The four reasons of a deactivation (owner, 19.12.2026), as the trail writes them (`membership_change.reason`). */
@@ -2363,6 +2365,8 @@ export type RosterRow = {
   invitation?: 'due' | 'passwordSet' | 'noAccount'
   emailConfirmed?: boolean
   mayBeDeleted?: boolean
+  /** „Obriši prijavu” would delete him but for a line of a statement paired with him (owner, 20.12.2026). */
+  aPaymentHoldsTheDeletion?: boolean
   bio?: ProfileState
   photo?: ProfileState
 }

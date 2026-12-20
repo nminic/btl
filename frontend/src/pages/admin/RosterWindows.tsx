@@ -38,6 +38,26 @@ import { Asking } from './Payments'
 import { PendingQueue } from './PendingQueue'
 import { QUEUE } from './queues'
 import { heldIn, seasonsOffered, standingIn } from './rosterList'
+import {
+  CONFIRM_RELIABLE,
+  groupOf,
+  outcomesIn,
+  setAsideAt,
+  STATEMENTS,
+  statementToSend,
+  takenIn,
+  toTheBalanceAt,
+  unbindAt,
+  whatWaits,
+  WHEN_CONFIRMING_THE_GROUP,
+  WHEN_CREDITING,
+  WHEN_SETTING_A_LINE_ASIDE,
+  WHEN_TAKING_A_STATEMENT,
+  WHEN_UNBINDING,
+  WHY_IT_WAITS,
+  type LineGroup,
+  type StatementLine,
+} from './statement'
 import './Activation.css'
 
 /**
@@ -112,12 +132,19 @@ export function RosterActivation({
   line,
   onDone,
   onClose,
+  onUnbound,
 }: {
   due: MembershipDue
   season: number
-  line: RosterTask | undefined
+  /** The line it books, as a task of his row or as the window of a statement read it (with the payer then). */
+  line: (RosterTask & { payer?: string }) | undefined
   onDone: () => void
   onClose: () => void
+  /**
+   * „Odveži stavku” (owner, 20.12.2026): offered only where the line is paired with this man, which is a task of his
+   * row; a line chosen for him through „Ispravi” in the window of a statement is not his to unbind from.
+   */
+  onUnbound?: () => void
 }) {
   const { locale, t } = useI18n()
   const [typed, setTyped] = useState(() => (line?.amount === undefined ? '' : String(Math.floor(line.amount))))
@@ -154,10 +181,26 @@ export function RosterActivation({
     )
   }
 
+  const unbinding =
+    onUnbound === undefined || line?.line === undefined
+      ? []
+      : [
+          {
+            label: t('rosterScreen.unbind'),
+            onChoose: () =>
+              send(
+                () => askTheServer(unbindAt(line.line ?? 0), { competitorId: due.competitorId }),
+                WHEN_UNBINDING,
+                () => onUnbound(),
+              ),
+          },
+        ]
+
   return (
     <Prompt
       title={t('rosterScreen.activateTitle', { season })}
       choices={[
+        ...unbinding,
         {
           label: t('verification.activate'),
           onChoose: () => {
@@ -174,6 +217,16 @@ export function RosterActivation({
       working={workingSays}
     >
       <p>{t('verification.askExemptionWhose', { whose, season })}</p>
+      {line?.line === undefined || line.amount === undefined ? null : (
+        <p>
+          {t('rosterScreen.lineInWindow', {
+            dated: formatNumericDate(line.since),
+            payer: line.payer ?? '',
+            amount: `${money(line.amount, locale)} RSD`,
+          })}
+          {line.season === undefined || line.season === season ? null : ` ${t('rosterScreen.buysSeason', { season })}`}
+        </p>
+      )}
       <p>{t('verification.askGroundExpected', { amount: inHisCurrency(due.expected) })}</p>
       <div className="rankings__field">
         <label htmlFor={fieldId}>{t('verification.paidIn', { currency })}</label>
@@ -757,6 +810,329 @@ export function RosterDeleteRegistration({
       </p>
       <p>{t('admin.registrationDeleteFinal')}</p>
       <Said refused={refused} />
+    </Prompt>
+  )
+}
+
+/** The order the four groups of a statement are drawn in, the order of the draft the owner approved. */
+const GROUPS: readonly LineGroup[] = ['reliable', 'manual', 'notAFee', 'already']
+
+/**
+ * „IMPORT IZVODA”, THE WINDOW OF A STATEMENT (owner, 19.12.2026 and 20.12.2026; phase 3).
+ *
+ * <p>Nothing is booked by itself: a statement taken adds its lines, and the window shows every line that waits, of
+ * this statement and of the earlier ones (an unbound line goes back here), in four groups read off the server's own
+ * words (`groupOf`). Each line has „Potvrdi”, „Ispravi” and „Nije članarina”, and over them „Potvrdi sve pouzdane
+ * (N)”, which sends the lines the window shows as reliable and no other. „Potvrdi” on a reliable line is the same
+ * group of one; on any other it opens the window of the decision (`onDecide`), and a line naming nobody or several
+ * has it greyed until „Ispravi” has chosen the man.
+ *
+ * <p>Whether anything changed is told on the way out (`onClose`), so the list of competitors is read again then and
+ * not under the window.
+ */
+export function RosterStatement({
+  rows,
+  onDecide,
+  onClose,
+}: {
+  rows: readonly RosterRow[]
+  onDecide: (line: StatementLine, competitorId: number) => void
+  onClose: (changed: boolean) => void
+}) {
+  const { locale, t } = useI18n()
+  const [lines, setLines] = useState<StatementLine[] | null>(null)
+  const [said, setSaid] = useState('')
+  const [correcting, setCorrecting] = useState<number | null>(null)
+  const [term, setTerm] = useState('')
+  const changed = useRef(false)
+  const { working, refused, send } = useOneAtATime()
+  const searchId = useId()
+
+  function read() {
+    void whatWaits().then(setLines)
+  }
+
+  useEffect(read, [])
+
+  function settledHere(words: string) {
+    changed.current = true
+    setSaid(words)
+    read()
+  }
+
+  function take(file: File | undefined) {
+    if (file === undefined) {
+      return
+    }
+
+    send(() => askTheServer(STATEMENTS, statementToSend(file)), WHEN_TAKING_A_STATEMENT, (body) => {
+      const taken = takenIn(body)
+
+      setSaid(
+        taken === null
+          ? t('review.statement.notUnderstood')
+          : t('review.statement.taken', {
+              number: taken.number,
+              dated: formatNumericDate(taken.dated),
+              reliable: taken.lines.filter((one) => one.waitsBecause === 'reliable').length,
+              waiting: taken.lines.filter((one) => one.state === 'waiting').length,
+              already: taken.lines.filter((one) => one.state === 'alreadyRecorded').length,
+            }),
+      )
+      read()
+    })
+  }
+
+  function confirm(ids: number[]) {
+    send(() => askTheServer(CONFIRM_RELIABLE, { lines: ids }), WHEN_CONFIRMING_THE_GROUP, (body) => {
+      const outcomes = outcomesIn(body) ?? []
+      const booked = outcomes.filter((one) => one.outcome === 'booked').length
+
+      settledHere(t('rosterScreen.groupOutcome', { booked, other: outcomes.length - booked }))
+    })
+  }
+
+  const whose = (one: { firstName: string; lastName: string; memberNumber: string }): string =>
+    `${one.firstName} ${one.lastName} · ${one.memberNumber === '' ? t('rosterScreen.withoutNumber') : one.memberNumber}`
+  const found =
+    term.trim() === ''
+      ? []
+      : rows
+          .filter((row) =>
+            `${row.firstName} ${row.lastName} ${row.memberNumber ?? ''}`.toLowerCase().includes(term.trim().toLowerCase()),
+          )
+          .slice(0, 8)
+  const reliable = (lines ?? []).filter((one) => groupOf(one) === 'reliable')
+
+  return (
+    <Prompt
+      title={t('rosterScreen.statementTitle')}
+      choices={
+        reliable.length === 0
+          ? []
+          : [
+              {
+                label: t('rosterScreen.confirmReliable', { count: reliable.length }),
+                onChoose: () => confirm(reliable.map((one) => one.id)),
+              },
+            ]
+      }
+      decline={t('rosterScreen.close')}
+      onDecline={() => onClose(changed.current)}
+      working={working ? t('results.sending') : undefined}
+    >
+      <label className="statement__pick">
+        <span className="button button--secondary">{t('review.statement.choose')}</span>
+        <input
+          type="file"
+          accept="application/pdf"
+          className="visually-hidden"
+          onChange={(event) => take(event.target.files?.[0])}
+        />
+      </label>
+      <p className="member__note" role="status">
+        {said}
+      </p>
+      <Said refused={refused} />
+      {lines === null ? null : lines.length === 0 ? (
+        <p className="profile__empty">{t('rosterScreen.linesNone')}</p>
+      ) : (
+        <>
+          <p className="roster__groups">
+            {GROUPS.map((group) =>
+              t(`rosterScreen.statementGroups.${group}`) +
+              ' ' +
+              String(lines.filter((one) => groupOf(one) === group).length),
+            ).join(' · ')}
+          </p>
+          <ul className="roster__lines">
+            {lines.map((one) => {
+              const group = groupOf(one)
+              const him = one.state === 'alreadyRecorded' ? one.member : one.candidates.length === 1 ? one.candidates[0] : null
+
+              return (
+                <li key={one.id} className="roster__line">
+                  <p className="roster__line-what">
+                    {formatNumericDate(one.dated)} · {one.payer} · {money(one.amount, locale)} {one.currency}
+                  </p>
+                  <p>
+                    {him === null || him === undefined
+                      ? one.candidates.length === 0
+                        ? t('rosterScreen.lineNobody')
+                        : t('rosterScreen.lineSeveral', { count: one.candidates.length })
+                      : whose(him)}
+                    {' · '}
+                    {t('rosterScreen.lineSeason', { season: one.season })}
+                  </p>
+                  <p className={group === 'reliable' ? 'roster__settled' : 'roster__attention'}>
+                    {t(`rosterScreen.statementGroups.${group}`)}
+                    {one.waitsBecause === '' || WHY_IT_WAITS[one.waitsBecause] === undefined
+                      ? null
+                      : ` · ${t(WHY_IT_WAITS[one.waitsBecause] ?? '')}`}
+                  </p>
+                  <p className="roster__line-acts">
+                    <button
+                      type="button"
+                      className="button button--secondary"
+                      disabled={him === null || him === undefined}
+                      onClick={() =>
+                        group === 'reliable'
+                          ? confirm([one.id])
+                          : him === null || him === undefined
+                            ? undefined
+                            : onDecide(one, him.competitorId)
+                      }
+                    >
+                      {t('rosterScreen.lineConfirm')}
+                    </button>
+                    <button
+                      type="button"
+                      className="button button--secondary"
+                      aria-expanded={correcting === one.id}
+                      onClick={() => {
+                        setCorrecting(correcting === one.id ? null : one.id)
+                        setTerm('')
+                      }}
+                    >
+                      {t('rosterScreen.lineCorrect')}
+                    </button>
+                    <button
+                      type="button"
+                      className="button button--secondary"
+                      onClick={() =>
+                        send(() => askTheServer(setAsideAt(one.id), {}), WHEN_SETTING_A_LINE_ASIDE, () =>
+                          settledHere(t('review.statement.setAside')),
+                        )
+                      }
+                    >
+                      {t('rosterScreen.lineNotAFee')}
+                    </button>
+                  </p>
+                  {correcting === one.id && (
+                    <div className="roster__correct">
+                      <label htmlFor={`${searchId}-${String(one.id)}`} className="visually-hidden">
+                        {t('rosterScreen.correctSearch')}
+                      </label>
+                      <input
+                        id={`${searchId}-${String(one.id)}`}
+                        type="search"
+                        value={term}
+                        placeholder={t('rosterScreen.correctSearch')}
+                        onChange={(event) => setTerm(event.target.value)}
+                      />
+                      <ul>
+                        {found.map((row) => (
+                          <li key={row.competitorId}>
+                            <button
+                              type="button"
+                              className="roster__action"
+                              onClick={() => onDecide(one, row.competitorId)}
+                            >
+                              {t('rosterScreen.correctPick', {
+                                name: whose({
+                                  firstName: row.firstName,
+                                  lastName: row.lastName,
+                                  memberNumber: row.memberNumber ?? '',
+                                }),
+                              })}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
+    </Prompt>
+  )
+}
+
+/**
+ * THE PAYMENT OF A MEMBER EXEMPT FROM THE FEE GOES WHOLE ONTO HIS BALANCE, AND THE EXEMPTION STAYS (owner,
+ * 20.12.2026): the window of the decision for a man who holds the season on sale on an exemption.
+ */
+export function RosterCredit({
+  row,
+  line,
+  season,
+  onDone,
+  onClose,
+}: {
+  row: RosterRow
+  line: StatementLine
+  season: number
+  onDone: () => void
+  onClose: () => void
+}) {
+  const { locale, t } = useI18n()
+  const { working, refused, send } = useOneAtATime()
+  const amount = `${money(Math.floor(line.amount), locale)} ${line.currency}`
+
+  return (
+    <Prompt
+      title={t('rosterScreen.creditTitle', { name: `${row.firstName} ${row.lastName}` })}
+      choices={[
+        {
+          label: t('rosterScreen.lineConfirm'),
+          onChoose: () =>
+            send(() => askTheServer(toTheBalanceAt(line.id), { competitorId: row.competitorId }), WHEN_CREDITING, onDone),
+        },
+      ]}
+      decline={t('admin.form.keep')}
+      onDecline={onClose}
+      working={working ? t('results.sending') : undefined}
+    >
+      <p>
+        {t('rosterScreen.lineInWindow', { dated: formatNumericDate(line.dated), payer: line.payer, amount })}
+      </p>
+      <p>{t('rosterScreen.creditNow', { season })}</p>
+      <p>{t('rosterScreen.creditProposal', { amount })}</p>
+      <Said refused={refused} />
+    </Prompt>
+  )
+}
+
+/**
+ * „OBRIŠI PRIJAVU: NIJE DOSTUPNO” (owner, 20.12.2026, R2: „uparena nepotvrđena uplata blokira „Obriši prijavu” dok se
+ * ne razreši ili odveže”). It says why and which payment, and „Pregledaj uplatu” opens that payment's window.
+ */
+export function RosterDeleteHeld({
+  row,
+  task,
+  onReview,
+  onClose,
+}: {
+  row: RosterRow
+  task: RosterTask | undefined
+  onReview: () => void
+  onClose: () => void
+}) {
+  const { locale, t } = useI18n()
+
+  return (
+    <Prompt
+      title={t('rosterScreen.deleteHeldTitle')}
+      choices={task === undefined ? [] : [{ label: t('rosterScreen.reviewPayment'), onChoose: onReview }]}
+      decline={t('rosterScreen.close')}
+      onDecline={onClose}
+    >
+      <p>
+        {row.firstName} {row.lastName}
+      </p>
+      <p>{t('rosterScreen.deleteHeldSays')}</p>
+      {task === undefined || task.amount === undefined ? null : (
+        <p>
+          {t('rosterScreen.deleteHeldPayment', {
+            dated: formatNumericDate(task.since),
+            amount: `${money(task.amount, locale)} RSD`,
+            season: task.season ?? '',
+          })}
+        </p>
+      )}
     </Prompt>
   )
 }

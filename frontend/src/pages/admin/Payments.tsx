@@ -104,14 +104,11 @@ type Opened = { line: StatementLine; competitorId: number }
 function Statement({
   said,
   onSaid,
-  onBooked,
   due,
   onOpen,
 }: {
   said: StatementSaid | null
   onSaid: (said: StatementSaid) => void
-  /** Called when a statement booked a payment, so the list of who owes is read again. */
-  onBooked: () => void
   /** Who owes this season, the rows a waiting payment can be confirmed on. */
   due: MembershipDue[]
   /** „Potvrdi": the member's row is opened with the line's amount written in. */
@@ -226,14 +223,9 @@ function Statement({
 
     onSaid({ said: 'taken', taken })
 
-    /* A STATEMENT THAT BOOKED SOMETHING CHANGES WHO OWES, so the list is read again the way an
-       activation reads it again (`onActivated`), and that remount reads what waits as well. One that
-       booked nothing only adds to what waits. */
-    if (taken.bookedNow > 0) {
-      onBooked()
-    } else {
-      setWaiting(await whatWaits())
-    }
+    /* A STATEMENT BOOKS NOTHING BY ITSELF (owner, 19.12.2026), so it only adds to what waits, and who owes is
+       unchanged until a person confirms a line. */
+    setWaiting(await whatWaits())
   }
 
   /** A member as the list under the box writes one: the name, the number when he has one, the town. */
@@ -302,8 +294,8 @@ function Statement({
               ? []
               : [
                   <li key={one.id}>
-                    {one.state === 'booked'
-                      ? t('review.statement.bookedLine', {
+                    {one.state === 'booked' || one.state === 'credited'
+                      ? t(one.state === 'booked' ? 'review.statement.bookedLine' : 'review.statement.creditedLine', {
                           whose: whose(one.member),
                           amount: `${money(one.amount, locale)} ${one.currency}`,
                         })
@@ -395,7 +387,7 @@ function statementSentence(
       return t('review.statement.taken', {
         number: said.taken.number,
         dated: formatNumericDate(said.taken.dated),
-        booked: said.taken.bookedNow,
+        reliable: said.taken.lines.filter((one) => one.waitsBecause === 'reliable').length,
         waiting: said.taken.lines.filter((one) => one.state === 'waiting').length,
         already: said.taken.lines.filter((one) => one.state === 'alreadyRecorded').length,
       })
@@ -1509,7 +1501,6 @@ function TheList({
               <Statement
                 said={statementSaid}
                 onSaid={onStatementSaid}
-                onBooked={onActivated}
                 due={outstanding.accounts}
                 onOpen={setOpened}
               />
