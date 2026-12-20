@@ -451,8 +451,30 @@ class BalanceBook {
 	Optional<ReversingAMembership.Reversal> reversed(long competitorId, int season, Currency today,
 			Long account, String accountName) {
 
-		Optional<ReversingAMembership.Reversal> reversal =
-				ReversingAMembership.reversal(linesOf(competitorId), season, today);
+		return written(competitorId, season, ReversingAMembership.reversal(linesOf(competitorId), season, today),
+				account, accountName);
+	}
+
+	/**
+	 * AND WHAT ONE SEASON TOOK OFF THE BALANCE IS GIVEN BACK, WHILE THE SURPLUS IT CREDITED STAYS: the reversal of a
+	 * payment that was itself reversed. The owner, 20.12.2026 (PDL, „višak knjižen u balans ostaje"): „Storno plaćene
+	 * članarine stornira samo iznos knjižen kao članarina; višak knjižen u balans ostaje." What the line is, is
+	 * {@link ReversingAMembership#reversalOfWhatItTook}'s to decide; nothing is written when the season took nothing.
+	 * The caller holds the member's row {@code for update}, for the reason {@link #reversed} gives.
+	 *
+	 * @param today the money he is billed in today, which the line is written in
+	 * @return the line written, or empty when the season took nothing off the balance
+	 */
+	Optional<ReversingAMembership.Reversal> reversedLeavingTheCredit(long competitorId, int season, Currency today,
+			Long account, String accountName) {
+
+		return written(competitorId, season,
+				ReversingAMembership.reversalOfWhatItTook(linesOf(competitorId), season, today), account, accountName);
+	}
+
+	/** The line of a reversal, written as it was decided, or nothing written when there is none. */
+	private Optional<ReversingAMembership.Reversal> written(long competitorId, int season,
+			Optional<ReversingAMembership.Reversal> reversal, Long account, String accountName) {
 
 		reversal.ifPresent(line -> db.sql("insert into balance_entry (competitor_id, amount, currency,"
 						+ " reason, season, occurred_at, recorded_by, recorded_by_name)"

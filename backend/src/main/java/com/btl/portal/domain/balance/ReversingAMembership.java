@@ -58,6 +58,14 @@ import java.util.Optional;
  * keeps the difference the rounding cost him (0.40 dinars above). <b>Only a credit is capped.</b>
  * Giving back what a season spent adds to the balance and cannot take it below nothing, so that side
  * is never reduced.
+ *
+ * <p><b>EXCEPT WHEN THE PAYMENT ITSELF IS REVERSED: THE CREDIT STAYS.</b> The owner, 20.12.2026 (PDL, „višak
+ * knjižen u balans ostaje"): „Storno plaćene članarine stornira samo iznos knjižen kao članarina; višak knjižen u
+ * balans ostaje." That overturns the half of 18.10.2026 that takes the surplus back, for the reason „Stornirana
+ * uplata" and for no other: the coordinator's derivation, from the review's „Odustajanje i greška u evidenciji
+ * zadržavaju zasebna pravila", keeps the counter-entry of the credit for „Greška u evidenciji" and for the change
+ * of a payment into an exemption. {@link #reversalOfWhatItTook} is that reversal: it reads the lines booked as
+ * {@code membership} and nothing else.
  */
 public final class ReversingAMembership {
 
@@ -136,6 +144,29 @@ public final class ReversingAMembership {
 		BigDecimal taken = held.min(balanceIn(book, today));
 
 		return taken.signum() <= 0 ? Optional.empty() : Optional.of(new Reversal(taken.negate(), today));
+	}
+
+	/**
+	 * THE REVERSAL OF WHAT ONE SEASON TOOK OFF THE BALANCE, AND NOT OF THE CREDIT IT GAVE: the lines the season holds
+	 * that were booked as {@code membership}, given back in his money of today, or nothing when there are none. A
+	 * surplus the season credited stays on the balance (the head of this class, „Except when the payment itself is
+	 * reversed"), so nothing here is capped: giving back cannot take the balance below nothing.
+	 *
+	 * @param book  every line of ONE member's book
+	 * @param today the money he is billed in today
+	 */
+	public static Optional<Reversal> reversalOfWhatItTook(List<BookLine> book, int season, Currency today) {
+		Objects.requireNonNull(today, "today");
+
+		BigDecimal took = BigDecimal.ZERO;
+
+		for (BookLine line : whatTheSeasonHolds(book, season)) {
+			if (line.reason() == Reason.MEMBERSHIP) {
+				took = took.add(inHisMoney(line, today));
+			}
+		}
+
+		return took.signum() < 0 ? Optional.of(new Reversal(took.negate(), today)) : Optional.empty();
 	}
 
 	/** What the book adds up to in one money: his balance, as {@code BalanceBook.of} sums it. */

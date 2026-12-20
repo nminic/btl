@@ -160,7 +160,9 @@ import java.util.Set;
  * <p><b>THE FOUR REASONS (19.12.2026)</b>: every reason takes the membership row away and writes the trail
  * with its reason and note (V121). „Stornirana uplata” and „Greška u evidenciji” also mark the payment
  * cancelled, give back what the season held against the balance and hand its line of a bank statement back
- * to the lines that wait; „Odustajanje” leaves the payment and the book as they were, and the payment that
+ * to the lines that wait; „Stornirana uplata” gives back only what the season took off the balance and leaves
+ * the surplus it credited there, „Storno plaćene članarine stornira samo iznos knjižen kao članarina; višak
+ * knjižen u balans ostaje” (owner, 20.12.2026); „Odustajanje” leaves the payment and the book as they were, and the payment that
  * stands is what a reactivation stands on. „Drugi razlog” does either, as the administrator chooses: „Uz
  * „Drugi razlog” administrator pri deaktiviranju bira i da li se uplata poništava” (owner, 19.12.2026, chosen
  * between the outcomes put to him), and the choice is {@link Cancelling#undoesThePayment}, asked only of a
@@ -488,8 +490,17 @@ class MemberMembershipApi {
 		/* WHAT THE SEASON HELD AGAINST THE BALANCE COMES BACK OFF IT, by a line of its own, under the
 		   lock taken above (see `BalanceBook.reversed`), and only where the reason undoes what was booked:
 		   „bez povraćaja” of a withdrawal gives nothing back, and a reactivation on the same payment then
-		   books nothing either. An exemption held nothing, and nothing is written for it. */
-		if (undoes) {
+		   books nothing either. An exemption held nothing, and nothing is written for it.
+
+		   AND „STORNIRANA UPLATA” GIVES BACK WHAT THE SEASON TOOK AND LEAVES THE SURPLUS IT CREDITED: „Storno
+		   plaćene članarine stornira samo iznos knjižen kao članarina; višak knjižen u balans ostaje” (owner,
+		   20.12.2026). „Greška u evidenciji” and „Drugi razlog” with the payment undone keep the counter-entry of
+		   the credit of 18.10.2026: for the first that is the coordinator's derivation from the review's
+		   „Odustajanje i greška u evidenciji zadržavaju zasebna pravila”, for the second nothing has been decided
+		   and the reversal stays as it was. */
+		if (undoes && PAYMENT_REVERSED.equals(typed.reason())) {
+			book.reversedLeavingTheCredit(member.get(), season, currencyOf.of(member.get()), asking.account(), name);
+		} else if (undoes) {
 			book.reversed(member.get(), season, currencyOf.of(member.get()), asking.account(), name);
 		}
 

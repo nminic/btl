@@ -358,4 +358,61 @@ class ReversingAMembershipTest {
 	void aWordNoReasonHasIsRefused() {
 		assertThatThrownBy(() -> Reason.of("goodwill")).isInstanceOf(IllegalArgumentException.class);
 	}
+
+	/* ------------------------------------------------------------------------------------
+	   „STORNIRANA UPLATA”: WHAT THE SEASON TOOK COMES BACK, THE CREDIT STAYS (owner, 20.12.2026)
+	   ------------------------------------------------------------------------------------ */
+
+	private static Optional<Reversal> leavingTheCreditOf(List<BookLine> book) {
+		return ReversingAMembership.reversalOfWhatItTook(book, SEASON, Currency.EUR);
+	}
+
+	/**
+	 * „Storno plaćene članarine stornira samo iznos knjižen kao članarina; višak knjižen u balans ostaje”: a season
+	 * that only credited a surplus has nothing to reverse, though the balance holds all of it, while the full
+	 * reversal of the same book takes it back.
+	 */
+	@Test
+	void aSurplusAloneIsLeftWhereItIs() {
+		List<BookLine> book = withTheRestOfHisBook(line(10, Reason.OVERPAYMENT, SEASON, "4.00", Currency.EUR));
+
+		assertThat(leavingTheCreditOf(book)).isEmpty();
+		assertThat(reversalOf(book)).contains(reversal("-4.00"));
+	}
+
+	/**
+	 * Both kinds in the season, the spend the smaller and written second, so neither the net of the two (+2), nor
+	 * the last line, nor the credit answers the 2 that was spent.
+	 */
+	@Test
+	void whatTheSeasonTookComesBackAndItsCreditIsNotNettedAgainstIt() {
+		assertThat(leavingTheCreditOf(withTheRestOfHisBook(
+				line(10, Reason.OVERPAYMENT, SEASON, "4.00", Currency.EUR),
+				line(11, Reason.MEMBERSHIP, SEASON, "-2.00", Currency.EUR))))
+				.contains(reversal("2.00"));
+	}
+
+	/** An earlier pass, already reversed, is not given back twice; another season's spend is not given back at all. */
+	@Test
+	void onlyThePassThatStandsIsGivenBack() {
+		assertThat(leavingTheCreditOf(withTheRestOfHisBook(
+				line(10, Reason.MEMBERSHIP, SEASON, "-7.00", Currency.EUR),
+				line(11, Reason.REVERSAL, SEASON, "7.00", Currency.EUR),
+				line(12, Reason.MEMBERSHIP, SEASON, "-3.00", Currency.EUR))))
+				.contains(reversal("3.00"));
+		assertThat(leavingTheCreditOf(withTheRestOfHisBook())).isEmpty();
+	}
+
+	/** A spend written in dinars by a member who has since moved abroad comes back in his euros of today. */
+	@Test
+	void whatItTookComesBackInHisMoneyOfToday() {
+		assertThat(leavingTheCreditOf(withTheRestOfHisBook(line(10, Reason.MEMBERSHIP, SEASON, "-1200.00", Currency.RSD))))
+				.contains(reversal("10.00"));
+	}
+
+	@Test
+	void theMoneyOfTodayIsNeeded() {
+		assertThatThrownBy(() -> ReversingAMembership.reversalOfWhatItTook(List.of(), SEASON, null))
+				.isInstanceOf(NullPointerException.class);
+	}
 }
