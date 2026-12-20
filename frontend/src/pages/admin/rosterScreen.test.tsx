@@ -89,6 +89,17 @@ async function deactivate(user: ReturnType<typeof setupUser>, sheet: HTMLElement
 /* The choice is kept for the visit, so each case starts from a visit nobody has chosen in. */
 beforeEach(forgetTheRosterChoice)
 
+/** The bubble of the screen, found as a status that carries its class, and a failure that says so when it is not there. */
+function theBubble(): HTMLElement {
+  const found = screen.getAllByRole('status').find((one) => one.classList.contains('toast'))
+
+  if (found === undefined) {
+    throw new Error('the bubble is not in the document')
+  }
+
+  return found
+}
+
 describe('the screen „Takmičari”', () => {
   it('opens on „Zahteva akciju” while the work list holds anybody, with the counts of people', async () => {
     const server = serving(sample())
@@ -969,9 +980,7 @@ describe('the windows and the actions, at their edges', () => {
     await waitFor(() => expect(server.asked.filter((one) => one.path === '/api/members/000041/invitation')).toHaveLength(1))
     await waitFor(() => expect(screen.getByText(/Zahtev nije prihvaćen|lozink/)).toBeVisible())
     /* The refusal of an invitation is in the bubble as well, and no alert is raised inside the polite status. */
-    expect(
-      within(screen.getAllByRole('status').find((one) => one.classList.contains('toast')) as HTMLElement).queryByRole('alert'),
-    ).toBeNull()
+    expect(within(theBubble()).queryByRole('alert')).toBeNull()
 
     answer = () => did()
     await user.click(within(rowOf('Ivana Đorđević-Vukmirović')).getByRole('button', { name: 'Pošalji pozivnicu' }))
@@ -1003,9 +1012,7 @@ describe('the windows and the actions, at their edges', () => {
     )
     /* THE BUBBLE IS A POLITE STATUS AND THE REFUSAL IN IT IS NOT AN ALERT (owner, PDL, „Oblačić poruke ostaje „samo kako
        sam rekao””): an alert inside a status is announced as urgent, which is not „isto za uspeh i grešku”. */
-    const bubble = screen.getAllByRole('status').find((one) => one.classList.contains('toast'))
-    expect(bubble).toBeDefined()
-    expect(within(bubble as HTMLElement).queryByRole('alert')).toBeNull()
+    expect(within(theBubble()).queryByRole('alert')).toBeNull()
     /* THE REFUSAL IS A BUBBLE OVER THE SCREEN AND NOT A LINE IN IT (owner, 19.12.2026): it stands in a status of its
        own and nowhere in the table, so the table is where it was. */
     expect(within(screen.getByRole('table')).queryByText(/Viber zajednic/)).toBeNull()
