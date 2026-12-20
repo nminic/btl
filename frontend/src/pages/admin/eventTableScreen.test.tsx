@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { configure, getConfig, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import type { BtlEvent, Race, Result } from '../../data/types'
@@ -19,6 +19,11 @@ import servedResults from '../../test/mock/results.json'
  */
 
 const ADDRESS = '/sr/administracija/dogadjaji-pregled'
+
+/* EVERY WAIT OF THIS FILE HAS HALF THE CLOCK OF A CASE (the shape of `saveWhileSaving.test.tsx`, `btl/CLAUDE.md`
+   section 25), so a wait that does not come true fails on its own assertion and never on the clock of the case: a series
+   of mutations reads a failure on the clock as „not measured”. Held by the last case of this file. */
+configure({ asyncUtilTimeout: SLOW / 2 })
 
 /** The day the cases are read on: the day of the newest event of the sample, so an event of „today” exists. */
 const TODAY = '2026-07-11'
@@ -209,6 +214,7 @@ describe('the list', () => {
     await opened(`${ADDRESS}?godina=2010`)
 
     expect(rowOf('Fruškogorski maraton')).toHaveTextContent('Komentari 6')
+    /* (Two editions of „Šidski novogodišnji maraton” carry one comment each, held below.) */
     expect(rowOf('Ironman 70.3 - St Polten')).toHaveTextContent('Komentari 1')
 
     const without = must(
@@ -217,6 +223,34 @@ describe('the list', () => {
     )
 
     expect(must(without.closest('tr'), 'its row')).toHaveTextContent('bez komentara')
+  }, SLOW)
+
+  it('counts the comments of an edition and not of every edition of its name', async () => {
+    /* „Šidski novogodišnji maraton” of 2024 and of 2027 carry one comment each: a count of the name says 2. */
+    await opened(`${ADDRESS}?godina=2024`)
+
+    expect(rowOf('Šidski novogodišnji maraton')).toHaveTextContent('Komentari 1')
+  }, SLOW)
+
+  it('counts the results through the races of an event and not through the address a result carries', async () => {
+    /* Every result is served naming an address no event has, so a count of the address is nought and a count of the
+       races is the count (the shape of `adminEntities.test.tsx`, „counts the results through the races”). */
+    const server = serverThat((path) =>
+      path === '/api/results'
+        ? new Response(JSON.stringify(servedResults.map((one) => ({ ...one, eventSlug: 'nowhere' }))), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          })
+        : null,
+    )
+
+    await opened()
+
+    await waitFor(() => {
+      expect(rowOf(OF_TODAY.name)).toHaveTextContent(`1 trka · ${String(resultsOf(OF_TODAY).length)} rezultat`)
+    })
+    expect(resultsOf(OF_TODAY).length).toBeGreaterThan(0)
+    server.stop()
   }, SLOW)
 
   it('is the superadmin\'s alone while its phases are built', async () => {
@@ -456,4 +490,10 @@ describe('a read that failed', () => {
     expect(rowOf(OF_TODAY.name)).not.toHaveTextContent('0 rezultat')
     server.stop()
   }, SLOW)
+})
+
+describe('the clock of a wait', () => {
+  it('is half the clock of a case, so a wait that does not come true is told by its assertion', () => {
+    expect(getConfig().asyncUtilTimeout).toBeLessThan(SLOW)
+  })
 })
