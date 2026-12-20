@@ -50,7 +50,7 @@ class ReversingAMembershipTest {
 	}
 
 	private static Optional<Reversal> reversalOf(List<BookLine> book) {
-		return ReversingAMembership.reversal(book, SEASON, Currency.EUR);
+		return ReversingAMembership.reversal(book, SEASON, 0, Currency.EUR);
 	}
 
 	private static Reversal reversal(String amount) {
@@ -107,9 +107,9 @@ class ReversingAMembershipTest {
 	void anotherSeasonOfTheSameMemberIsItsOwn() {
 		List<BookLine> book = withTheRestOfHisBook(line(10, Reason.MEMBERSHIP, SEASON, "-10.00", Currency.EUR));
 
-		assertThat(ReversingAMembership.reversal(book, SEASON, Currency.EUR)).contains(reversal("10.00"));
-		assertThat(ReversingAMembership.reversal(book, ANOTHER_SEASON, Currency.EUR)).contains(reversal("30.00"));
-		assertThat(ReversingAMembership.reversal(book, 2027, Currency.EUR)).isEmpty();
+		assertThat(ReversingAMembership.reversal(book, SEASON, 0, Currency.EUR)).contains(reversal("10.00"));
+		assertThat(ReversingAMembership.reversal(book, ANOTHER_SEASON, 0, Currency.EUR)).contains(reversal("30.00"));
+		assertThat(ReversingAMembership.reversal(book, 2027, 0, Currency.EUR)).isEmpty();
 	}
 
 	/**
@@ -124,7 +124,7 @@ class ReversingAMembershipTest {
 				line(12, Reason.MEMBERSHIP, SEASON, "-20.00", Currency.EUR));
 
 		assertThat(reversalOf(book)).contains(reversal("20.00"));
-		assertThat(ReversingAMembership.whatItTook(book, SEASON, Currency.EUR))
+		assertThat(ReversingAMembership.whatItTook(book, SEASON, 0, Currency.EUR))
 				.isEqualTo(new Balance.Money(new BigDecimal("20.00"), Currency.EUR));
 	}
 
@@ -147,7 +147,7 @@ class ReversingAMembershipTest {
 				line(14, Reason.MEMBERSHIP, SEASON, "-10.00", Currency.EUR));
 
 		assertThat(reversalOf(book)).contains(reversal("10.00"));
-		assertThat(ReversingAMembership.whatItTook(book, SEASON, Currency.EUR))
+		assertThat(ReversingAMembership.whatItTook(book, SEASON, 0, Currency.EUR))
 				.isEqualTo(new Balance.Money(new BigDecimal("10.00"), Currency.EUR));
 	}
 
@@ -160,7 +160,7 @@ class ReversingAMembershipTest {
 				line(12, Reason.MEMBERSHIP, SEASON, "-20.00", Currency.EUR));
 
 		assertThat(reversalOf(book)).contains(reversal("20.00"));
-		assertThat(ReversingAMembership.whatItTook(book, SEASON, Currency.EUR))
+		assertThat(ReversingAMembership.whatItTook(book, SEASON, 0, Currency.EUR))
 				.isEqualTo(new Balance.Money(new BigDecimal("20.00"), Currency.EUR));
 	}
 
@@ -199,7 +199,7 @@ class ReversingAMembershipTest {
 				line(4, Reason.CONVERSION, null, "5.00", Currency.EUR));
 
 		assertThat(reversalOf(book)).contains(reversal("5.00"));
-		assertThat(ReversingAMembership.reversal(book, SEASON, Currency.RSD))
+		assertThat(ReversingAMembership.reversal(book, SEASON, 0, Currency.RSD))
 				.contains(new Reversal(new BigDecimal("600.00"), Currency.RSD));
 	}
 
@@ -228,7 +228,7 @@ class ReversingAMembershipTest {
 				line(13, Reason.CONVERSION, null, "-0.83", Currency.EUR),
 				line(14, Reason.CONVERSION, null, "99.60", Currency.RSD));
 
-		assertThat(ReversingAMembership.reversal(book, SEASON, Currency.RSD))
+		assertThat(ReversingAMembership.reversal(book, SEASON, 0, Currency.RSD))
 				.contains(new Reversal(new BigDecimal("-99.60"), Currency.RSD));
 	}
 
@@ -251,7 +251,7 @@ class ReversingAMembershipTest {
 				line(10, Reason.OVERPAYMENT, SEASON, "10.00", Currency.RSD),
 				line(11, Reason.MEMBERSHIP, ANOTHER_SEASON, "-6.00", Currency.RSD));
 
-		assertThat(ReversingAMembership.reversal(book, SEASON, Currency.RSD))
+		assertThat(ReversingAMembership.reversal(book, SEASON, 0, Currency.RSD))
 				.contains(new Reversal(new BigDecimal("-4.00"), Currency.RSD));
 	}
 
@@ -268,7 +268,7 @@ class ReversingAMembershipTest {
 				line(11, Reason.CONVERSION, null, "-500.00", Currency.RSD),
 				line(12, Reason.CONVERSION, null, "4.17", Currency.EUR));
 
-		assertThat(ReversingAMembership.reversal(book, SEASON, Currency.EUR)).contains(reversal("-4.17"));
+		assertThat(ReversingAMembership.reversal(book, SEASON, 0, Currency.EUR)).contains(reversal("-4.17"));
 	}
 
 	/**
@@ -291,7 +291,7 @@ class ReversingAMembershipTest {
 	void whatItTookIsInTheMoneyTheSpendWasWrittenIn() {
 		List<BookLine> book = withTheRestOfHisBook(line(10, Reason.MEMBERSHIP, SEASON, "-600.00", Currency.RSD));
 
-		assertThat(ReversingAMembership.whatItTook(book, SEASON, Currency.EUR))
+		assertThat(ReversingAMembership.whatItTook(book, SEASON, 0, Currency.EUR))
 				.isEqualTo(new Balance.Money(new BigDecimal("600.00"), Currency.RSD));
 	}
 
@@ -299,7 +299,7 @@ class ReversingAMembershipTest {
 	void whatItTookIsNothingInHisMoneyWhenItTookNothing() {
 		List<BookLine> book = withTheRestOfHisBook(line(10, Reason.OVERPAYMENT, SEASON, "7.00", Currency.EUR));
 
-		assertThat(ReversingAMembership.whatItTook(book, SEASON, Currency.RSD))
+		assertThat(ReversingAMembership.whatItTook(book, SEASON, 0, Currency.RSD))
 				.isEqualTo(Balance.Money.nothingIn(Currency.RSD));
 	}
 
@@ -309,7 +309,7 @@ class ReversingAMembershipTest {
 				line(10, Reason.MEMBERSHIP, SEASON, "-10.00", Currency.EUR),
 				line(11, Reason.MEMBERSHIP, SEASON, "-600.00", Currency.RSD));
 
-		assertThatThrownBy(() -> ReversingAMembership.whatItTook(book, SEASON, Currency.EUR))
+		assertThatThrownBy(() -> ReversingAMembership.whatItTook(book, SEASON, 0, Currency.EUR))
 				.isInstanceOf(IllegalStateException.class)
 				.hasMessageContaining("EUR and in RSD");
 	}
@@ -321,7 +321,7 @@ class ReversingAMembershipTest {
 		assertThat(ReversingAMembership.whatTheSeasonHolds(withTheRestOfHisBook(
 				line(10, Reason.MEMBERSHIP, SEASON, "-30.00", Currency.EUR),
 				line(11, Reason.REVERSAL, SEASON, "30.00", Currency.EUR),
-				standing), SEASON)).containsExactly(standing);
+				standing), SEASON, 0)).containsExactly(standing);
 	}
 
 	@Test
@@ -334,11 +334,11 @@ class ReversingAMembershipTest {
 
 	@Test
 	void nothingIsAskedOfNothing() {
-		assertThatThrownBy(() -> ReversingAMembership.whatTheSeasonHolds(null, SEASON))
+		assertThatThrownBy(() -> ReversingAMembership.whatTheSeasonHolds(null, SEASON, 0))
 				.isInstanceOf(NullPointerException.class);
-		assertThatThrownBy(() -> ReversingAMembership.reversal(List.of(), SEASON, null))
+		assertThatThrownBy(() -> ReversingAMembership.reversal(List.of(), SEASON, 0, null))
 				.isInstanceOf(NullPointerException.class);
-		assertThatThrownBy(() -> ReversingAMembership.whatItTook(List.of(), SEASON, null))
+		assertThatThrownBy(() -> ReversingAMembership.whatItTook(List.of(), SEASON, 0, null))
 				.isInstanceOf(NullPointerException.class);
 		assertThatThrownBy(() -> new BookLine(1, null, null, BigDecimal.ONE, Currency.EUR))
 				.isInstanceOf(NullPointerException.class);
@@ -357,5 +357,108 @@ class ReversingAMembershipTest {
 	@Test
 	void aWordNoReasonHasIsRefused() {
 		assertThatThrownBy(() -> Reason.of("goodwill")).isInstanceOf(IllegalArgumentException.class);
+	}
+
+	/* ------------------------------------------------------------------------------------
+	   „STORNIRANA UPLATA”: WHAT THE SEASON TOOK COMES BACK, THE CREDIT STAYS (owner, 20.12.2026)
+	   ------------------------------------------------------------------------------------ */
+
+	private static Optional<Reversal> leavingTheCreditOf(List<BookLine> book) {
+		return ReversingAMembership.reversalOfWhatItTook(book, SEASON, 0, Currency.EUR);
+	}
+
+	/**
+	 * „Storno plaćene članarine stornira samo iznos knjižen kao članarina; višak knjižen u balans ostaje”: a season
+	 * that only credited a surplus has nothing to reverse, though the balance holds all of it, while the full
+	 * reversal of the same book takes it back.
+	 */
+	@Test
+	void aSurplusAloneIsLeftWhereItIs() {
+		List<BookLine> book = withTheRestOfHisBook(line(10, Reason.OVERPAYMENT, SEASON, "4.00", Currency.EUR));
+
+		assertThat(leavingTheCreditOf(book)).isEmpty();
+		assertThat(reversalOf(book)).contains(reversal("-4.00"));
+	}
+
+	/**
+	 * Both kinds in the season, the spend the smaller and written second, so neither the net of the two (+2), nor
+	 * the last line, nor the credit answers the 2 that was spent.
+	 */
+	@Test
+	void whatTheSeasonTookComesBackAndItsCreditIsNotNettedAgainstIt() {
+		assertThat(leavingTheCreditOf(withTheRestOfHisBook(
+				line(10, Reason.OVERPAYMENT, SEASON, "4.00", Currency.EUR),
+				line(11, Reason.MEMBERSHIP, SEASON, "-2.00", Currency.EUR))))
+				.contains(reversal("2.00"));
+	}
+
+	/** An earlier pass, already reversed, is not given back twice; another season's spend is not given back at all. */
+	@Test
+	void onlyThePassThatStandsIsGivenBack() {
+		assertThat(leavingTheCreditOf(withTheRestOfHisBook(
+				line(10, Reason.MEMBERSHIP, SEASON, "-7.00", Currency.EUR),
+				line(11, Reason.REVERSAL, SEASON, "7.00", Currency.EUR),
+				line(12, Reason.MEMBERSHIP, SEASON, "-3.00", Currency.EUR))))
+				.contains(reversal("3.00"));
+		assertThat(leavingTheCreditOf(withTheRestOfHisBook())).isEmpty();
+	}
+
+	/** A spend written in dinars by a member who has since moved abroad comes back in his euros of today. */
+	@Test
+	void whatItTookComesBackInHisMoneyOfToday() {
+		assertThat(leavingTheCreditOf(withTheRestOfHisBook(line(10, Reason.MEMBERSHIP, SEASON, "-1200.00", Currency.RSD))))
+				.contains(reversal("10.00"));
+	}
+
+	@Test
+	void theMoneyOfTodayIsNeeded() {
+		assertThatThrownBy(() -> ReversingAMembership.reversalOfWhatItTook(List.of(), SEASON, 0, null))
+				.isInstanceOf(NullPointerException.class);
+	}
+
+	/* ------------------------------------------------------------------------------------
+	   THE KEY THE TRAIL REMEMBERED (owner, 20.12.2026, „Granica u tragu storna”, V126)
+	   ------------------------------------------------------------------------------------ */
+
+	/**
+	 * A payment's surplus (10) left by „Stornirana uplata”, which remembered the book at 10; the season paid again
+	 * and that payment spent 3 off the balance (11). Every reading of the season starts after 10: the old credit is not
+	 * taken back, and what stands is the 3 the new payment spent. Read with nought, the same book nets 4 - 3 and takes back the 1.
+	 */
+	@Test
+	void whatACancellationLeavingTheCreditLeftIsNoLongerTheSeasons() {
+		BookLine theOldCredit = line(10, Reason.OVERPAYMENT, SEASON, "4.00", Currency.EUR);
+		BookLine theNewSpend = line(11, Reason.MEMBERSHIP, SEASON, "-3.00", Currency.EUR);
+		List<BookLine> book = withTheRestOfHisBook(theOldCredit, theNewSpend);
+
+		assertThat(ReversingAMembership.whatTheSeasonHolds(book, SEASON, 10)).containsExactly(theNewSpend);
+		assertThat(ReversingAMembership.reversal(book, SEASON, 10, Currency.EUR)).contains(reversal("3.00"));
+		assertThat(ReversingAMembership.reversalOfWhatItTook(book, SEASON, 10, Currency.EUR)).contains(reversal("3.00"));
+		assertThat(ReversingAMembership.whatItTook(book, SEASON, 10, Currency.EUR).amount())
+				.isEqualByComparingTo("3.00");
+
+		assertThat(ReversingAMembership.reversal(book, SEASON, 0, Currency.EUR)).contains(reversal("-1.00"));
+	}
+
+	/** The old credit alone after the key: nothing is the season's, so nothing is reversed. */
+	@Test
+	void aSeasonPaidAgainExactlyHoldsNothing() {
+		List<BookLine> book = withTheRestOfHisBook(line(10, Reason.OVERPAYMENT, SEASON, "4.00", Currency.EUR));
+
+		assertThat(ReversingAMembership.reversal(book, SEASON, 10, Currency.EUR)).isEmpty();
+		assertThat(ReversingAMembership.reversal(book, SEASON, 9, Currency.EUR)).contains(reversal("-4.00"));
+	}
+
+	/** A key behind the last reversal changes nothing: the reversal already closed more. */
+	@Test
+	void theLaterOfTheKeyAndTheLastReversalCloses() {
+		BookLine standing = line(13, Reason.MEMBERSHIP, SEASON, "-2.00", Currency.EUR);
+		List<BookLine> book = withTheRestOfHisBook(
+				line(10, Reason.MEMBERSHIP, SEASON, "-7.00", Currency.EUR),
+				line(12, Reason.REVERSAL, SEASON, "7.00", Currency.EUR),
+				standing);
+
+		assertThat(ReversingAMembership.whatTheSeasonHolds(book, SEASON, 10)).containsExactly(standing);
+		assertThat(ReversingAMembership.whatTheSeasonHolds(book, SEASON, 13)).isEmpty();
 	}
 }

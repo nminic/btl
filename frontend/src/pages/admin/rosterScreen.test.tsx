@@ -454,7 +454,7 @@ describe('the actions of a row, through the routes of today', () => {
     /* The four reasons of a payment, each with what it does to the money (the draft v3). */
     expect(within(sheet).getAllByRole('radio').map((one) => one.closest('label')?.textContent)).toEqual([
       'Stornirana uplatauplata ostaje, označena stornirana',
-      'Greška u evidencijiisto kao storno',
+      'Greška u evidencijiUplata i članstvo za 2027. se poništavaju, kao da ih nije bilo.',
       'Odustajanjeuplata ostaje, bez povraćaja',
       'Drugi razlogobavezno obrazloženje',
     ])
@@ -540,6 +540,101 @@ describe('the actions of a row, through the routes of today', () => {
       { basis: 'payment', season: 2027, reason: 'other', note: 'vraceno uplatiocu', undoesThePayment: false },
       { basis: 'payment', season: 2027, reason: 'other', note: 'vraceno uplatiocu', undoesThePayment: true },
     ])
+
+    server.stop()
+  }, SLOW)
+
+  /* „STORNO PLAĆENE ČLANARINE STORNIRA SAMO IZNOS KNJIŽEN KAO ČLANARINA; VIŠAK KNJIŽEN U BALANS OSTAJE. PROZOR PRE POTVRDE
+     POKAZUJE OBA IZNOSA” (owner, 20.12.2026). The amounts are the read's own (9000, 6000 and 3000 dinars), none of them
+     on the row of Petar Lazić (4800, 4200 and a balance of 1200), so a window that said the row's figures would not pass.
+     The sentence stands beside „Stornirana uplata” and nowhere else: „Greška u evidenciji” still takes the credit back.
+     A season on a balance holds no payment and is not read. */
+  it('says both amounts of a payment that credited a surplus once „Stornirana uplata” is chosen, and only then', async () => {
+    let split: unknown = { season: 2027, basis: 'payment', received: 9000, asMembership: 6000, credit: 3000, currency: 'RSD', takenBack: 3000, takenBackCurrency: 'RSD' }
+    const answered: Response[] = []
+    const server = serverThat((path, init) => {
+      if ((init?.method ?? 'GET') !== 'GET') {
+        return path === '/api/members/000027/membership' ? did() : null
+      }
+
+      if (path === '/api/members/000027/membership?season=2027') {
+        answered.push(json(split))
+
+        return answered.at(-1) ?? null
+      }
+
+      return path === '/api/frozen-seasons' ? json([{ season: 2027 }]) : path === '/api/roster' ? json(sample()) : null
+    })
+    clearResourceCache()
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(within(rowOf('Marko Petrović')).getByRole('checkbox', { name: 'Članstvo 2027, Marko Petrović' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Deaktiviranje članstva, 2027' })).getByRole('button', { name: 'Odustani' }))
+
+    expect(server.asked.filter((one) => one.path.startsWith('/api/members/000012/membership'))).toEqual([])
+
+    await user.click(within(rowOf('Petar Lazić')).getByRole('checkbox', { name: 'Članstvo 2027, Petar Lazić' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Deaktiviranje članstva, 2027' })
+    const said =
+      'Članstvo za 2027. se gasi. Od uplate od 9.000 RSD stornira se samo članarina od 6.000 RSD. Kredit od 3.000 RSD' +
+      ' ostaje evidentiran. Trenutni balans se ne menja.'
+
+    await waitFor(() => expect(server.asked.filter((one) => one.path === '/api/members/000027/membership?season=2027')).toHaveLength(1))
+    expect(within(sheet).queryByText(said)).toBeNull()
+
+    await user.click(within(sheet).getByRole('radio', { name: /^Stornirana uplata/ }))
+    /* Half the clock of the case, so a sentence with other amounts fails on this line and not on the clock. */
+    await waitFor(() => expect(within(sheet).getByText(said)).toBeVisible(), { timeout: SLOW / 2 })
+
+    /* „GREŠKA U EVIDENCIJI” SAYS WHAT IT DOES WITH THE REAL AMOUNTS (owner, 20.12.2026): the payment and the season
+       undone, and the credit taken off the balance, since this payment credited one. */
+    expect(within(sheet).getByRole('radio', { name: /^Greška u evidenciji/ }).closest('label')?.textContent).toBe(
+      'Greška u evidencijiUplata i članstvo za 2027. se poništavaju, kao da ih nije bilo. Kredit od 3.000 RSD se skida' +
+        ' sa balansa.',
+    )
+
+    for (const other of [/^Greška u evidenciji/, /^Odustajanje/, /^Drugi razlog/]) {
+      await user.click(within(sheet).getByRole('radio', { name: other }))
+      expect(within(sheet).queryByText(said), String(other)).toBeNull()
+    }
+
+    /* „„DRUGI RAZLOG” UZ „DA, PONIŠTAVA SE”: VIŠAK OSTAJE, KAO KOD „STORNIRANE UPLATE”” (owner, 20.12.2026): the
+       sentence stands once the payment is undone, and goes when it is left. */
+    await user.click(within(sheet).getByRole('radio', { name: 'Da, poništava se' }))
+    expect(within(sheet).getByText(said)).toBeVisible()
+    await user.click(within(sheet).getByRole('radio', { name: 'Ne, uplata ostaje' }))
+    expect(within(sheet).queryByText(said)).toBeNull()
+
+    await user.click(within(sheet).getByRole('radio', { name: /^Stornirana uplata/ }))
+    await user.click(within(sheet).getByRole('button', { name: 'Deaktiviraj' }))
+    await screen.findByText('Članstvo je deaktivirano.')
+    expect(bodyOf(server.asked.find((one) => one.init?.method === 'DELETE')?.init)).toEqual({
+      basis: 'payment',
+      season: 2027,
+      reason: 'paymentReversed',
+    })
+
+    /* A PAYMENT THAT CREDITED NOTHING says nothing more than the reason does. */
+    split = { season: 2027, basis: 'payment', received: 4800, asMembership: 4800, credit: 0, currency: 'RSD', takenBack: 0, takenBackCurrency: 'RSD' }
+    await user.click(within(rowOf('Petar Lazić')).getByRole('checkbox', { name: 'Članstvo 2027, Petar Lazić' }))
+
+    const again = await screen.findByRole('dialog', { name: 'Deaktiviranje članstva, 2027' })
+
+    /* THE ANSWER IS READ AND EVERYTHING IT STARTED HAS RUN before the reason is chosen, so a window that had not yet
+       heard of the payment (no sentence either) cannot stand in for one that heard of a payment with no credit. */
+    await waitFor(() => expect(answered[1]?.bodyUsed).toBe(true))
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 0))
+    })
+    await user.click(within(again).getByRole('radio', { name: /^Stornirana uplata/ }))
+    expect(within(again).queryByText(/Kredit od/)).toBeNull()
+    expect(within(again).getByRole('radio', { name: /^Greška u evidenciji/ }).closest('label')?.textContent).toBe(
+      'Greška u evidencijiUplata i članstvo za 2027. se poništavaju, kao da ih nije bilo.',
+    )
 
     server.stop()
   }, SLOW)
@@ -1265,6 +1360,10 @@ describe('phase 2: the four reasons, the reactivation, the history and the windo
       'withdrawal',
       'other',
     ])
+    /* An exemption has no payment, so „Greška u evidenciji” undoes the membership alone (owner, 20.12.2026). */
+    expect(within(exempt).getByRole('radio', { name: /^Greška u evidenciji/ }).closest('label')?.textContent).toBe(
+      'Greška u evidencijiČlanstvo za 2027. se poništava, kao da ga nije bilo.',
+    )
     await user.click(within(exempt).getByRole('button', { name: 'Odustani' }))
 
     await user.click(within(rowOf('Marko Petrović')).getByRole('checkbox', { name: 'Članstvo 2027, Marko Petrović' }))

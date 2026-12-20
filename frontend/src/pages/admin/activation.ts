@@ -308,6 +308,9 @@ export const WHEN_BOOKING_A_PAYMENT: Record<string, string> = {
      od 25.10.2026"): the booking names the line, and these are the ways the line can say no. */
   theStatementLineIsNotKnown: 'verification.activationRefused.theStatementLineIsNotKnown',
   theStatementLineIsSettled: 'verification.activationRefused.theStatementLineIsSettled',
+  /* ONE TRANSFER, ONE SURPLUS (owner, 20.12.2026, „Jedan bankovni prenos daje najviše jedan višak”): the line has
+     credited its one surplus already, and the schema refused a second (`PaymentApi.THE_STATEMENT_LINE_HAS_GIVEN_ITS_SURPLUS`). */
+  theStatementLineHasGivenItsSurplus: 'verification.activationRefused.theStatementLineHasGivenItsSurplus',
   theAmountIsNotTheStatementLines: 'verification.activationRefused.theAmountIsNotTheStatementLines',
   theMemberDoesNotPayInDinars: 'verification.activationRefused.theMemberDoesNotPayInDinars',
 }

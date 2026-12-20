@@ -92,6 +92,69 @@ export function reasonsFor(basis: MembershipBasis): DeactivationReason[] {
   )
 }
 
+/**
+ * THE PAYMENT A SEASON STANDS ON, SPLIT INTO WHAT WAS BOOKED AS THE MEMBERSHIP AND THE CREDIT, as
+ * `MemberMembershipApi.ThePaymentOfTheSeason` answers it, in the money of the payment. The window of a deactivation
+ * says both before it is confirmed: „Prozor pre potvrde pokazuje oba iznosa (primer R4: „Članstvo za 2027. se gasi. Od
+ * uplate od 6.000 RSD stornira se samo članarina od 4.800 RSD. Kredit od 1.200 RSD ostaje evidentiran. Trenutni
+ * balans se ne menja.”)” (owner, 20.12.2026).
+ */
+export type PaymentOfTheSeason = {
+  received: number
+  asMembership: number
+  credit: number
+  currency: 'RSD' | 'EUR'
+  /** What „Greška u evidenciji” would take off the balance now, from the function that takes it (owner, 20.12.2026). */
+  takenBack: number
+  takenBackCurrency: 'RSD' | 'EUR'
+}
+
+/** Where the window reads it: the address of the acts of the row, with the season asked as a parameter. */
+export function paymentOfTheSeasonAt(memberNumber: string, season: number): string {
+  return `${membershipOnTheRow(memberNumber)}?season=${season}`
+}
+
+/**
+ * The six fields, narrowed by looking at them; null for a season that stands on no payment, which the route answers
+ * with the four empty, and for anything else that is not this answer.
+ */
+export function paymentOfTheSeasonIn(body: unknown): PaymentOfTheSeason | null {
+  if (typeof body !== 'object' || body === null) {
+    return null
+  }
+
+  const received: unknown = Reflect.get(body, 'received')
+  const asMembership: unknown = Reflect.get(body, 'asMembership')
+  const credit: unknown = Reflect.get(body, 'credit')
+  const currency: unknown = Reflect.get(body, 'currency')
+  const takenBack: unknown = Reflect.get(body, 'takenBack')
+  const takenBackCurrency: unknown = Reflect.get(body, 'takenBackCurrency')
+
+  if (
+    typeof received !== 'number' ||
+    typeof asMembership !== 'number' ||
+    typeof credit !== 'number' ||
+    (currency !== 'RSD' && currency !== 'EUR') ||
+    typeof takenBack !== 'number' ||
+    (takenBackCurrency !== 'RSD' && takenBackCurrency !== 'EUR')
+  ) {
+    return null
+  }
+
+  return { received, asMembership, credit, currency, takenBack, takenBackCurrency }
+}
+
+/** The read itself: null for whatever is not the answer, so the window says nothing it was not told. */
+export async function readThePaymentOfTheSeason(memberNumber: string, season: number): Promise<PaymentOfTheSeason | null> {
+  try {
+    const answer = await fetch(paymentOfTheSeasonAt(memberNumber, season))
+
+    return answer.ok ? paymentOfTheSeasonIn(await answer.json()) : null
+  } catch {
+    return null
+  }
+}
+
 /** „Ponovno aktiviranje ... koristi postojeću uplatu iste sezone kao osnov” (owner, 19.12.2026): the season, on the
  *  payment that stands for it, through the address an exemption is granted at. */
 export function reactivating(season: number): { basis: 'payment'; season: number } {

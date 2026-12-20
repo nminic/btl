@@ -1988,6 +1988,7 @@
     "activationRefused": {
       "theStatementLineIsNotKnown": "Ova stavka izvoda nije pronađena, pa uplata nije proknjižena. Osveži stranicu.",
       "theStatementLineIsSettled": "Ova stavka izvoda je već zatvorena, pa uplata nije proknjižena ponovo. Osveži stranicu.",
+      "theStatementLineHasGivenItsSurplus": "Iz ove stavke izvoda je višak već knjižen u balans, pa uplata nije proknjižena ponovo. Osveži stranicu.",
       "theAmountIsNotTheStatementLines": "Iznos nije onaj sa stavke izvoda, pa uplata nije proknjižena. Uplata sa izvoda se knjiži sa iznosom koji je stigao.",
       "theMemberDoesNotPayInDinars": "Ovaj član plaća u evrima, a uplata sa izvoda je stigla na dinarski račun, pa nije proknjižena.",
       "theFormIsNotComplete": "Aktivacija nije poslata do kraja, pa članstvo nije upisano. Osveži stranicu i pokušaj ponovo.",
@@ -2339,7 +2340,6 @@
     },
     "reasonSays": {
       "paymentReversed": "uplata ostaje, označena stornirana",
-      "recordingError": "isto kao storno",
       "withdrawal": "uplata ostaje, bez povraćaja",
       "other": "obavezno obrazloženje"
     },
@@ -2347,6 +2347,14 @@
       "paymentReversed": "balans se vraća",
       "recordingError": "balans se vraća"
     },
+    "recordingErrorSays": {
+      "payment": "Uplata i članstvo za {season}. se poništavaju, kao da ih nije bilo.",
+      "feeExempt": "Članstvo za {season}. se poništava, kao da ga nije bilo."
+    },
+    "creditCancelledPartly": "Kredit od {credit} se poništava; sa balansa se skida {takenBack}, koliko je od njega ostalo.",
+    "creditAlreadySpent": "Kredit od {credit} je već potrošen, pa se sa balansa ništa ne skida.",
+    "creditTakenBack": "Kredit od {credit} se skida sa balansa.",
+    "creditStays": "Članstvo za {season}. se gasi. Od uplate od {received} stornira se samo članarina od {asMembership}. Kredit od {credit} ostaje evidentiran. Trenutni balans se ne menja.",
     "note": "Napomena (po želji)",
     "explanation": "Obrazloženje",
     "chooseReason": "Izaberi razlog.",

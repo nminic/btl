@@ -232,16 +232,41 @@ class BalanceBook {
 	 * refuses a line of nothing - and rightly: a member who sent exactly what he owed has no credit to
 	 * record, and writing one would put a row in an immutable book saying something happened that did
 	 * not.
+	 *
+	 * <p><b>And it names the line of a bank statement it came from, when it came from one</b> (owner, 20.12.2026,
+	 * „Jedan bankovni prenos daje najviše jedan višak”, V126): the schema refuses a second surplus naming the same
+	 * line, whatever order the acts came in, and the caller answers that refusal ({@link PaymentApi}).
+	 *
+	 * @param statementLine the line the money came from, or null for a payment typed by hand
 	 */
-	void creditedAnOverpayment(long competitorId, int season, Balance.Money surplus, Long account,
+	void creditedAnOverpayment(long competitorId, int season, Balance.Money surplus, Long statementLine, Long account,
 			String accountName) {
 
-		db.sql("insert into balance_entry (competitor_id, amount, currency, reason, season,"
-						+ " occurred_at, recorded_by, recorded_by_name)"
-						+ " values (?, ?, ?, 'overpayment', ?, ?, ?, ?)")
-				.params(competitorId, surplus.amount(), surplus.currency().name(), season,
-						Timestamp.from(clock.instant()), account, accountName)
-				.update();
+		/* THE ONE RULE A SURPLUS CAN MEET TWICE is the line it names (`balance_entry_one_standing_surplus_a_line`, a
+		   trigger whose refusal is SQLSTATE 23505): a surplus names no member brought in, so
+		   `balance_entry_one_a_referral` is not its, and a key it cannot meet is no question to ask here. */
+		try {
+			db.sql("insert into balance_entry (competitor_id, amount, currency, reason, season, statement_line_id,"
+							+ " occurred_at, recorded_by, recorded_by_name)"
+							+ " values (?, ?, ?, 'overpayment', ?, ?, ?, ?, ?)")
+					.params(competitorId, surplus.amount(), surplus.currency().name(), season, statementLine,
+							Timestamp.from(clock.instant()), account, accountName)
+					.update();
+		}
+		catch (org.springframework.dao.DuplicateKeyException refused) {
+			throw new ALineGaveItsSurplus(refused);
+		}
+	}
+
+	/**
+	 * THE LINE OF A STATEMENT HAS CREDITED ITS ONE SURPLUS ALREADY, and the schema refused the second (V126). Thrown
+	 * out of the transaction, which is rolled back whole, for the route to answer ({@link PaymentApi}).
+	 */
+	static final class ALineGaveItsSurplus extends RuntimeException {
+
+		ALineGaveItsSurplus(Throwable cause) {
+			super("a line of a bank statement gives one surplus", cause);
+		}
 	}
 
 	/**
@@ -420,7 +445,8 @@ class BalanceBook {
 	 * @param ifItTookNothing the currency to answer nothing in, which is his today
 	 */
 	Balance.Money whatAMembershipTook(long competitorId, int season, Currency ifItTookNothing) {
-		return ReversingAMembership.whatItTook(linesOf(competitorId), season, ifItTookNothing);
+		return ReversingAMembership.whatItTook(linesOf(competitorId), season, bookReached(competitorId, season),
+				ifItTookNothing);
 	}
 
 	/**
@@ -445,19 +471,84 @@ class BalanceBook {
 	 * („do 14.10. samo tekuća, od 15.10. samo naredna”, PDL P8, 18.10.2026);
 	 * {@code MemberMembershipTwiceAtOneInstantTest} measures the two calls at one instant.
 	 *
-	 * @param today the money he is billed in today, which the line is written in
+	 * <p><b>A SURPLUS TAKEN BACK FOR „GREŠKA U EVIDENCIJI” FREES ITS LINE OF A BANK STATEMENT.</b> The owner,
+	 * 20.12.2026 (PDL „1f” (b)): „Višak koji „Greška u evidenciji” skine oslobađa stavku izvoda: ista stavka sme ponovo
+	 * da da višak pravom članu; protivstavka pamti stavku, a pravilo u bazi broji samo višak koji nije skinut.” So the
+	 * line that takes a credit back names the line the credit came from, and V126 then counts that surplus as gone.
+	 * Only for that reason: the change of a payment into an exemption takes the credit back too, but the sentence names
+	 * „Greška u evidenciji” alone, and there the line stays spent.
+	 *
+	 * @param today       the money he is billed in today, which the line is written in
+	 * @param freesTheLine whether a credit taken back frees the line of a statement it came from
 	 * @return the line written, or empty when the season held nothing
 	 */
 	Optional<ReversingAMembership.Reversal> reversed(long competitorId, int season, Currency today,
+			boolean freesTheLine, Long account, String accountName) {
+
+		Optional<ReversingAMembership.Reversal> reversal = whatAReversalWouldWrite(competitorId, season, today);
+		Long line = freesTheLine && reversal.filter(one -> one.amount().signum() < 0).isPresent()
+				? theLineOfTheSurplusHeld(competitorId, season)
+				: null;
+
+		return written(competitorId, season, reversal, line, account, accountName);
+	}
+
+	/**
+	 * The line of a bank statement the surplus the season holds came from, or null when it came from none: one pass of
+	 * a season is one payment and so one surplus at most, read among the lines the season holds now.
+	 */
+	Long theLineOfTheSurplusHeld(long competitorId, int season) {
+		List<Long> surpluses = ReversingAMembership.whatTheSeasonHolds(linesOf(competitorId), season,
+						bookReached(competitorId, season)).stream()
+				.filter(one -> one.reason() == com.btl.portal.domain.balance.BookLine.Reason.OVERPAYMENT)
+				.map(com.btl.portal.domain.balance.BookLine::id)
+				.toList();
+
+		/* READ AS A LIST because the one row answers NULL for a surplus of a payment typed by hand. */
+		return db.sql("select max(statement_line_id) from balance_entry where id = any(?)")
+				.param(surpluses.toArray(new Long[0]))
+				.query((row, i) -> row.getObject(1, Long.class))
+				.list()
+				.getFirst();
+	}
+
+	/**
+	 * THE LINE {@link #reversed} WOULD WRITE NOW, AND NOTHING WRITTEN: the one function both ask, so the window of a
+	 * deactivation says what the cancellation then takes off. The owner, 20.12.2026: „Iznos koji se skida računa ista
+	 * funkcija kojom ga ruta skida”.
+	 *
+	 * @param today the money he is billed in today
+	 */
+	Optional<ReversingAMembership.Reversal> whatAReversalWouldWrite(long competitorId, int season, Currency today) {
+		return ReversingAMembership.reversal(linesOf(competitorId), season, bookReached(competitorId, season), today);
+	}
+
+	/**
+	 * AND WHAT ONE SEASON TOOK OFF THE BALANCE IS GIVEN BACK, WHILE THE SURPLUS IT CREDITED STAYS: the reversal of a
+	 * payment that was itself reversed. The owner, 20.12.2026 (PDL, „višak knjižen u balans ostaje"): „Storno plaćene
+	 * članarine stornira samo iznos knjižen kao članarina; višak knjižen u balans ostaje." What the line is, is
+	 * {@link ReversingAMembership#reversalOfWhatItTook}'s to decide; nothing is written when the season took nothing.
+	 * The caller holds the member's row {@code for update}, for the reason {@link #reversed} gives.
+	 *
+	 * @param today the money he is billed in today, which the line is written in
+	 * @return the line written, or empty when the season took nothing off the balance
+	 */
+	Optional<ReversingAMembership.Reversal> reversedLeavingTheCredit(long competitorId, int season, Currency today,
 			Long account, String accountName) {
 
-		Optional<ReversingAMembership.Reversal> reversal =
-				ReversingAMembership.reversal(linesOf(competitorId), season, today);
+		return written(competitorId, season,
+				ReversingAMembership.reversalOfWhatItTook(linesOf(competitorId), season, bookReached(competitorId, season),
+						today), null, account, accountName);
+	}
+
+	/** The line of a reversal, written as it was decided, or nothing written when there is none. */
+	private Optional<ReversingAMembership.Reversal> written(long competitorId, int season,
+			Optional<ReversingAMembership.Reversal> reversal, Long statementLine, Long account, String accountName) {
 
 		reversal.ifPresent(line -> db.sql("insert into balance_entry (competitor_id, amount, currency,"
-						+ " reason, season, occurred_at, recorded_by, recorded_by_name)"
-						+ " values (?, ?, ?, 'reversal', ?, ?, ?, ?)")
-				.params(competitorId, line.amount(), line.currency().name(), season,
+						+ " reason, season, statement_line_id, occurred_at, recorded_by, recorded_by_name)"
+						+ " values (?, ?, ?, 'reversal', ?, ?, ?, ?, ?)")
+				.params(competitorId, line.amount(), line.currency().name(), season, statementLine,
 						Timestamp.from(clock.instant()), account, accountName)
 				.update());
 
@@ -477,6 +568,34 @@ class BalanceBook {
 		db.sql("delete from balance_promise where competitor_id = ? and season = ?")
 				.params(competitorId, season)
 				.update();
+	}
+
+	/**
+	 * HOW FAR HIS BOOK HAD COME WHEN THE SEASON WAS LAST CANCELLED LEAVING ITS CREDIT (V126), or nought when it never
+	 * was: the key {@link ReversingAMembership#whatTheSeasonHolds} reads the season's lines after. The owner, 20.12.2026:
+	 * „zapis storna pamti dokle je knjiga balansa stigla”. The latest is the one that counts, since every later pass
+	 * is written after it.
+	 */
+	private long bookReached(long competitorId, int season) {
+		return db.sql("select coalesce(max(book_reached), 0) from membership_change where competitor_id = ?"
+						+ " and season = ?")
+				.params(competitorId, season)
+				.query(Long.class)
+				.single();
+	}
+
+	/**
+	 * THE KEY OF THE LAST LINE OF HIS BOOK, or nothing for an empty book: what a cancellation that leaves the credit
+	 * writes into its trail (V126), read under the lock the caller holds on his row, so no line can be written
+	 * between this and the trail.
+	 */
+	Optional<Long> lastLineOf(long competitorId) {
+		/* READ AS A LIST because the one row answers NULL for an empty book. */
+		return Optional.ofNullable(db.sql("select max(id) from balance_entry where competitor_id = ?")
+				.param(competitorId)
+				.query((row, i) -> row.getObject(1, Long.class))
+				.list()
+				.getFirst());
 	}
 
 	/** Every line of one member's book, as it stands. The order is the domain's to impose. */

@@ -1486,6 +1486,938 @@ class MemberMembershipApiTest {
 		assertThat(messages()).isEmpty();
 	}
 
+	/**
+	 * A MEMBER IN DINARS WHO PAID MORE THAN THE FEE, with part of the surplus spent since: a payment of 6000 for
+	 * 2028 against a fee of 4800 credited 1200 to his balance, and 500 of it went on 2027, so his balance stands at
+	 * 700. Every number is his own and none is the fixture's other member's, so a
+	 * reversal that read another book or another season would show.
+	 */
+	private long aMemberWhoPaidOverAndSpentPartOfIt(String number, String suffix) {
+		long dinars = competitor(number, suffix, null);
+		db.sql("update competitor set place_id = (select id from place where country_id ="
+						+ " (select id from country where code = 'RS') order by rank limit 1) where id = ?")
+				.param(dinars).update();
+
+		long payment = db.sql("insert into payment (competitor_id, season, price_row_id, amount, currency, fee,"
+						+ " method, state, recorded_at, recorded_by_name, received) values (?, 2028,"
+						+ " (select id from price_row order by sort_order limit 1), 4800.00, 'RSD', 0, 'ips',"
+						+ " 'recorded', timestamptz '2027-11-20 10:00:00+00', 'Blagajnik Probni', 6000.00)"
+						+ " returning id")
+				.param(dinars).query(Long.class).single();
+		db.sql("insert into membership (competitor_id, season, basis, payment_id) values (?, 2028, 'payment', ?)")
+				.params(dinars, payment).update();
+		lineIn(dinars, "1200.00", "RSD", "overpayment", 2028);
+
+		HeldOn.season(db, dinars, 2027, "feeExempt");
+		lineIn(dinars, "-500.00", "RSD", "membership", 2027);
+
+		return dinars;
+	}
+
+	private BigDecimal balanceOf(long competitor) {
+		return db.sql("select coalesce(sum(amount), 0) from balance_entry where competitor_id = ?")
+				.param(competitor).query(BigDecimal.class).single();
+	}
+
+	/**
+	 * „STORNO PLAĆENE ČLANARINE STORNIRA SAMO IZNOS KNJIŽEN KAO ČLANARINA; VIŠAK KNJIŽEN U BALANS OSTAJE” (owner,
+	 * 20.12.2026, PDL „višak knjižen u balans ostaje”), for the reason „Stornirana uplata”, and „„Drugi razlog” uz
+	 * „Da, poništava se”: višak ostaje, kao kod „Stornirane uplate”” (owner, the same day): the season goes, the
+	 * payment is marked, and the 700 he holds stays 700, with no line written; a second press finds nothing to
+	 * cancel and moves nothing. „Greška u evidenciji” keeps the counter-entry of 18.10.2026 („skida višak koji je
+	 * otišao u balans”), taken only as far as the balance reaches (19.10.2026), so there the 700 goes. One member,
+	 * one season and one book for every row: nothing but the reason tells them apart.
+	 */
+	@ParameterizedTest
+	@CsvSource({"paymentReversed, -, 700.00, false", "other, vraceno uplatiocu, 700.00, false",
+			"recordingError, -, 0.00, true"})
+	void aSurplusOfAPaymentStaysOnTheBalanceWhenThePaymentIsReversedAndGoesWhenItWasAnError(String reason,
+			String note, String after, boolean takenBack) throws Exception {
+		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+		List<String> before = bookOf(dinars);
+		String said = "-".equals(note) ? null : note;
+		Boolean undoes = "other".equals(reason) ? Boolean.TRUE : null;
+
+		assertThat(balanceOf(dinars)).isEqualByComparingTo("700.00");
+
+		assertThat(deactivated("000015", 2028, "payment", reason, said, undoes, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+
+		assertThat(seasonsOf(dinars)).containsExactly("2027 feeExempt -");
+		assertThat(paymentsOf(dinars)).containsExactly("2028 cancelled " + reason);
+		assertThat(bookOf(dinars)).as("the book after %s", reason).isEqualTo(takenBack
+				? java.util.stream.Stream.concat(before.stream(), java.util.stream.Stream.of("reversal -700.00 2028"))
+						.toList()
+				: before);
+		assertThat(balanceOf(dinars)).isEqualByComparingTo(after);
+
+		/* THE SECOND PRESS: the season is gone, so nothing is cancelled and nothing is written. */
+		List<String> afterTheFirst = bookOf(dinars);
+
+		assertThat(deactivated("000015", 2028, "payment", reason, said, undoes, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(bookOf(dinars)).isEqualTo(afterTheFirst);
+		assertThat(balanceOf(dinars)).isEqualByComparingTo(after);
+		assertThat(reasonsOf(dinars)).containsExactly("2028 cancelled payment " + reason + " " + note);
+	}
+
+	/** The key of the book a cancellation's trail remembered (V126), by season. */
+	private List<String> bookReachedOf(long competitor) {
+		return db.sql("select season || ' ' || coalesce(reason, '-') || ' ' || coalesce(book_reached::text, '-')"
+						+ " from membership_change where competitor_id = ? order by id")
+				.param(competitor).query(String.class).list();
+	}
+
+	private long lastLineOf(long competitor) {
+		return db.sql("select max(id) from balance_entry where competitor_id = ?").param(competitor)
+				.query(Long.class).single();
+	}
+
+	/** The season paid again, after the cancellation, with what arrived this time. */
+	private void paidAgain(long competitor, String received) {
+		long again = db.sql("insert into payment (competitor_id, season, price_row_id, amount, currency, fee, method,"
+						+ " state, recorded_at, recorded_by_name, received) values (?, 2028,"
+						+ " (select id from price_row order by sort_order limit 1), 4800.00, 'RSD', 0, 'ips', 'recorded',"
+						+ " timestamptz '2027-11-25 10:00:00+00', 'Blagajnik Probni', ?::numeric) returning id")
+				.params(competitor, received).query(Long.class).single();
+		db.sql("insert into membership (competitor_id, season, basis, payment_id) values (?, 2028, 'payment', ?)")
+				.params(competitor, again).update();
+	}
+
+	/**
+	 * „GRANICA U TRAGU STORNA: ZAPIS STORNA PAMTI DOKLE JE KNJIGA BALANSA STIGLA, PA KASNIJI STORNO ISTE SEZONE (NPR.
+	 * „GREŠKA U EVIDENCIJI” NOVE UPLATE) NE SKIDA VIŠAK KOJI JE RANIJI STORNO OSTAVIO” (owner, 20.12.2026, V126). The
+	 * 1200 left by „Stornirana uplata” (or by „Drugi razlog” undoing the payment), then 2028 paid again, then that
+	 * payment cancelled for „Greška u evidenciji” or changed to an exemption: the old 1200 is no longer the season's,
+	 * and the balance stays 700. Measured on PR 936 before V126: the 700 went to nought.
+	 *
+	 * <p>The second payment sends 5100, so it credits a surplus of its own, 300, and that one IS taken back: the key
+	 * closes the earlier pass and not the season, so a reading that dropped every credit of the season, or that took
+	 * the old one with the new, would not pass.
+	 */
+	@ParameterizedTest
+	@CsvSource({"paymentReversed, -, cancelled", "paymentReversed, -, madeAnExemption",
+			"other, vraceno uplatiocu, cancelled"})
+	void theSurplusAnEarlierCancellationLeftIsNotTakenBackWhenTheSeasonIsPaidAgainAndCancelled(String reason,
+			String note, String door) throws Exception {
+		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+		long theBookBefore = lastLineOf(dinars);
+
+		assertThat(deactivated("000015", 2028, "payment", reason, "-".equals(note) ? null : note,
+				"other".equals(reason) ? Boolean.TRUE : null, OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		assertThat(bookReachedOf(dinars)).containsExactly("2028 " + reason + " " + theBookBefore);
+
+		paidAgain(dinars, "5100.00");
+		lineIn(dinars, "300.00", "RSD", "overpayment", 2028);
+		assertThat(balanceOf(dinars)).isEqualByComparingTo("1000.00");
+
+		MockHttpServletResponse answer = "cancelled".equals(door)
+				? deactivated("000015", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS)
+				: changed("000015", "{\"from\": \"payment\", \"to\": \"feeExempt\"}", OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).isEqualTo(200);
+		assertThat(bookOf(dinars)).as("what the second act took back").endsWith("reversal -300.00 2028");
+		assertThat(balanceOf(dinars)).isEqualByComparingTo("700.00");
+	}
+
+	/**
+	 * A CANCELLATION THAT LEAVES THE PAYMENT STANDING ENDS NO PASS AND REMEMBERS NOTHING: „Odustajanje” and „Drugi razlog”
+	 * that leaves the payment, on which a reactivation stands, so the season's surplus is still the season's.
+	 */
+	@ParameterizedTest
+	@CsvSource({"withdrawal, -", "other, zato"})
+	void aCancellationThatLeavesThePaymentRemembersNothing(String reason, String note) throws Exception {
+		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+
+		assertThat(deactivated("000015", 2028, "payment", reason, "-".equals(note) ? null : note,
+				"other".equals(reason) ? Boolean.FALSE : null, OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		assertThat(bookReachedOf(dinars)).containsExactly("2028 " + reason + " -");
+	}
+
+	/**
+	 * EVERY ACT THAT ENDS A PASS REMEMBERS HOW FAR THE BOOK HAD COME, after what it wrote, whatever it took off: one
+	 * threshold for every reading of the season (review of PR 936, round five). „Greška u evidenciji” over a credit spent
+	 * whole writes no reversal, and the change into an exemption over one writes none either: the threshold is then the
+	 * book as it stood, and it is still written. A balance left writes its reversal and the threshold after it.
+	 */
+	@ParameterizedTest
+	@CsvSource({"recordingError", "madeAnExemption", "aBalanceLeft"})
+	void everyActThatEndsAPassRemembersTheBook(String act) throws Exception {
+		long dinars = "aBalanceLeft".equals(act) ? member : aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+
+		if ("aBalanceLeft".equals(act)) {
+			HeldOn.season(db, member, 2028, "balance");
+			assertThat(deactivated("000005", 2028, "balance", "paymentReversed", null, OVER_THE_MEMBERS).getStatus())
+					.isEqualTo(200);
+		}
+		else {
+			lineIn(dinars, "-700.00", "RSD", "membership", 2027);
+			assertThat(("recordingError".equals(act)
+					? deactivated("000015", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS)
+					: changed("000015", "{\"from\": \"payment\", \"to\": \"feeExempt\"}", OVER_THE_MEMBERS))
+					.getStatus()).isEqualTo(200);
+			assertThat(count("select count(*) from balance_entry where competitor_id = ? and reason = 'reversal'",
+					dinars)).as("a credit spent whole has nothing to take back").isZero();
+		}
+
+		assertThat(count("select coalesce(max(book_reached), 0) from membership_change where competitor_id = ?"
+				+ " and season = 2028", dinars)).isEqualTo(lastLineOf(dinars));
+	}
+
+	/**
+	 * „GREŠKA U EVIDENCIJI” OVER AN EXEMPTION TOUCHES NO BOOK AND WRITES NO THRESHOLD (owner, 20.12.2026, PDL „1i”,
+	 * measured by the review of PR 936, round five): „„Greška u evidenciji” nad oslobođenjem ne dira knjigu balansa i
+	 * ne piše prag, jer oslobođenje ne drži nijedan dinar; višak uplate iste sezone koja i dalje stoji ostaje na
+	 * balansu, a stavka izvoda te uplate se oslobađa tek „Greškom” nad samom uplatom, po 1g.”
+	 *
+	 * The wrong member A confirms a line of 6000 (surplus 1800), leaves the season („Odustajanje”, or „Drugi razlog” with
+	 * „Ne”: the payment stands), is given an exemption for the same season, and that exemption is found an error. Before:
+	 * `reversal -1800`, the balance 1800 to 0 while the payment stood, a threshold over the payment, and then the error
+	 * over the payment freed nothing, so the right member B met 409 for good.
+	 */
+	@ParameterizedTest
+	@CsvSource({"withdrawal, -", "other, zato"})
+	void anErrorOverAnExemptionGrantedOverAStandingPaymentTakesNothingOffTheBook(String reason, String note)
+			throws Exception {
+		long wrong = aMemberInDinars("000016", "d3");
+		long right = aMemberInDinars("000017", "d4");
+		long line = aFreeStatementLine("6000.00");
+
+		assertThat(confirmed(wrong, "6000", line).getStatus()).isEqualTo(201);
+		assertThat(balanceOf(wrong)).isEqualByComparingTo("1800.00");
+		assertThat(deactivated("000016", 2028, "payment", reason, "-".equals(note) ? null : note,
+				"other".equals(reason) ? Boolean.FALSE : null, OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		assertThat(granted("000016", "feeExempt", OVER_THE_MEMBERS).getStatus()).isEqualTo(201);
+
+		assertThat(deactivated("000016", 2028, "feeExempt", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+
+		assertThat(balanceOf(wrong)).as("the surplus of the payment that stands").isEqualByComparingTo("1800.00");
+		assertThat(count("select count(*) from balance_entry where competitor_id = ? and reason = 'reversal'", wrong))
+				.as("a counter-entry of an exemption").isZero();
+		assertThat(bookReachedOf(wrong)).as("the trail of the error over the exemption writes no threshold")
+				.last().isEqualTo("2028 recordingError -");
+
+		assertThat(granted("000016", "payment", OVER_THE_MEMBERS).getStatus()).isEqualTo(201);
+		assertThat(deactivated("000016", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(freedTimes(line)).as("the error over the payment frees its line").isOne();
+		assertThat(lineBoundTo(line)).isZero();
+		assertThat(balanceOf(wrong)).isEqualByComparingTo("0");
+
+		assertThat(confirmed(right, "6000", line).getStatus()).isEqualTo(201);
+		assertThat(balanceOf(right)).isEqualByComparingTo("1800.00");
+	}
+
+	/** A line of a bank statement of this amount, booked to this payment. */
+	private int statementsSoFar = 1;
+
+	/** Each on a statement and an order of its own, so a case may hold two. Null is a line no payment holds. */
+	private long aStatementLineOf(Long payment, String amount) {
+		statementsSoFar++;
+		long statement = db.sql("insert into bank_statement (account, number, dated, loaded_at, loaded_by_name)"
+						+ " values ('160-0000000000000-00', ?, date '2027-11-20', timestamptz '2027-11-20 10:00:00+00',"
+						+ " 'Blagajnik Probni') returning id")
+				.param(statementsSoFar).query(Long.class).single();
+
+		return db.sql("insert into bank_statement_line (statement_id, position, order_number, payer, amount,"
+						+ " purpose, season, payment_id) values (?, 1, ?, 'Probni Clan', ?::numeric,"
+						+ " 'clanarina', 2028, ?) returning id")
+				.params(statement, "NALOG-" + statementsSoFar, amount, payment).query(Long.class).single();
+	}
+
+	private long paymentOf(long competitor, int season) {
+		return db.sql("select id from payment where competitor_id = ? and season = ? order by id desc limit 1")
+				.params(competitor, season).query(Long.class).single();
+	}
+
+	/** The keys of the lines the payments screen lists as waiting (`GET /api/statements/lines`). */
+	private List<Long> linesThatWait() throws Exception {
+		List<Long> ids = new java.util.ArrayList<>();
+
+		for (JsonNode one : body(http.perform(get("/api/statements/lines")
+				.cookie(new Cookie(SessionCookie.NAME, cookies.get(THE_SUPERADMIN)))).andReturn().getResponse())) {
+			ids.add(one.path("id").asLong());
+		}
+
+		return ids;
+	}
+
+	private long lineBoundTo(long line) {
+		return db.sql("select coalesce(payment_id, 0) from bank_statement_line where id = ?").param(line)
+				.query(Long.class).single();
+	}
+
+	/**
+	 * „STORNO KOJI OSTAVLJA VIŠAK NE VRAĆA STAVKU IZVODA U RED ZA POTVRĐIVANJE: STAVKA OSTAJE VEZANA ZA STORNIRANU
+	 * UPLATU, JER SE DEO TOG NOVCA (KREDIT) I DALJE PRIZNAJE, PA ISTA STAVKA NE MOŽE DA SE PROKNJIŽI PONOVO” (owner,
+	 * 20.12.2026). The security review of PR 936 measured the other way: the same line confirmed again after each
+	 * cancellation, and the balance went 700, 2500, 4300, 6100. Here the line stays bound to the cancelled payment, the
+	 * confirmation of the same line is refused as a line already settled, and the balance stays 700, through the
+	 * payments screen's own route and for both reasons that leave the surplus.
+	 */
+	@ParameterizedTest
+	@CsvSource({"paymentReversed, -", "other, vraceno uplatiocu"})
+	void aLineWhoseSurplusStaysIsNotConfirmedAgain(String reason, String note) throws Exception {
+		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+		long payment = paymentOf(dinars, 2028);
+		long line = aStatementLineOf(payment, "6000.00");
+
+		assertThat(deactivated("000015", 2028, "payment", reason, "-".equals(note) ? null : note,
+				"other".equals(reason) ? Boolean.TRUE : null, OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		assertThat(lineBoundTo(line)).as("the line went back to the lines that wait").isEqualTo(payment);
+		assertThat(linesThatWait()).doesNotContain(line);
+
+		MockHttpServletResponse again = sent(post("/api/payments"), "{\"competitorId\": " + dinars
+				+ ", \"received\": 6000, \"useTheBalance\": false, \"method\": \"ips\", \"statementLine\": "
+				+ line + "}", THE_SUPERADMIN);
+
+		assertThat(again.getStatus()).isEqualTo(409);
+		assertThat(body(again).path("reason").asString()).isEqualTo("theStatementLineIsSettled");
+		assertThat(balanceOf(dinars)).isEqualByComparingTo("700.00");
+		assertThat(seasonsOf(dinars)).containsExactly("2027 feeExempt -");
+	}
+
+	/** A line of a statement of this amount that no payment holds yet. */
+	private long aFreeStatementLine(String amount) {
+		return aStatementLineOf(null, amount);
+	}
+
+	private MockHttpServletResponse confirmed(long competitor, String received, long line) throws Exception {
+		return sent(post("/api/payments"), "{\"competitorId\": " + competitor + ", \"received\": " + received
+				+ ", \"useTheBalance\": false, \"method\": \"ips\", \"statementLine\": " + line + "}", THE_SUPERADMIN);
+	}
+
+	/**
+	 * „POTVRDA STAVKE IZVODA KOJA NAĐE VEĆ UPISANU UPLATU VEŽE STAVKU ZA TU UPLATU” (owner, 20.12.2026), probe A of the
+	 * narrow second round of the review of PR 936: the payment of 6000 was recorded by hand on the member's row, and
+	 * the statement's line came later and waits as „Već evidentirano”. Its confirmation finds the payment standing,
+	 * answers the harmless repeat, and now binds the line to it; the payment is then cancelled leaving its surplus,
+	 * and the same line cannot be confirmed into a second surplus. Measured before: 700 went to 2500.
+	 */
+	@Test
+	void aLineConfirmedOntoAPaymentThatStoodIsBoundToItAndBringsNoSecondSurplus() throws Exception {
+		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+		long payment = paymentOf(dinars, 2028);
+		long line = aFreeStatementLine("6000.00");
+
+		assertThat(confirmed(dinars, "6000", line).getStatus()).isEqualTo(200);
+		assertThat(lineBoundTo(line)).as("the line found the payment and was left free").isEqualTo(payment);
+		assertThat(linesThatWait()).doesNotContain(line);
+
+		assertThat(deactivated("000015", 2028, "payment", "paymentReversed", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(lineBoundTo(line)).isEqualTo(payment);
+
+		MockHttpServletResponse again = confirmed(dinars, "6000", line);
+
+		assertThat(again.getStatus()).isEqualTo(409);
+		assertThat(body(again).path("reason").asString()).isEqualTo("theStatementLineIsSettled");
+		assertThat(balanceOf(dinars)).isEqualByComparingTo("700.00");
+	}
+
+	/**
+	 * PROBE C of the same round, in the order the decision reaches: the line bound to the first payment is freed when
+	 * the payment becomes an exemption (the payment is deleted, `bank_statement_line_payment_fk` sets the line free,
+	 * and the surplus is taken back), the season goes back to a payment typed by hand, and the line confirmed then
+	 * finds that payment and is bound to it. Cancelled leaving its surplus, that payment keeps the line, and the line
+	 * brings no second surplus.
+	 */
+	@Test
+	void aLineFreedByAnExemptionIsBoundToThePaymentTheSeasonGoesBackTo() throws Exception {
+		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+		long line = aStatementLineOf(paymentOf(dinars, 2028), "6000.00");
+
+		assertThat(changed("000015", "{\"from\": \"payment\", \"to\": \"feeExempt\"}", OVER_THE_MEMBERS)
+				.getStatus()).isEqualTo(200);
+		assertThat(lineBoundTo(line)).as("the exemption takes the payment, and the line with it").isZero();
+
+		assertThat(changed("000015", "{\"from\": \"feeExempt\", \"to\": \"payment\", \"received\": 6000,"
+				+ " \"method\": \"ips\"}", OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		long theSecond = paymentOf(dinars, 2028);
+
+		assertThat(confirmed(dinars, "6000", line).getStatus()).isEqualTo(200);
+		assertThat(lineBoundTo(line)).isEqualTo(theSecond);
+
+		assertThat(deactivated("000015", 2028, "payment", "paymentReversed", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		BigDecimal afterTheCancellation = balanceOf(dinars);
+
+		assertThat(confirmed(dinars, "6000", line).getStatus()).isEqualTo(409);
+		assertThat(balanceOf(dinars)).isEqualByComparingTo(afterTheCancellation);
+	}
+
+	/**
+	 * A PAYMENT THAT ALREADY CARRIES A LINE OF ITS OWN IS NOT BOUND TO A SECOND (the coordinator's derivation, see
+	 * {@code ALineFindsItsPayment}): the second line is a second transfer, and it keeps waiting instead of vanishing
+	 * into a payment it did not pay.
+	 */
+	@Test
+	void aSecondLineFindingAPaymentThatHasItsLineStaysFree() throws Exception {
+		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+		long payment = paymentOf(dinars, 2028);
+		long its = aStatementLineOf(payment, "6000.00");
+		long second = aFreeStatementLine("6000.00");
+
+		assertThat(confirmed(dinars, "6000", second).getStatus()).isEqualTo(200);
+		assertThat(lineBoundTo(its)).isEqualTo(payment);
+		assertThat(lineBoundTo(second)).isZero();
+		assertThat(linesThatWait()).contains(second);
+	}
+
+	private long aMemberInDinars(String number, String suffix) {
+		long dinars = competitor(number, suffix, null);
+		db.sql("update competitor set place_id = (select id from place where country_id ="
+						+ " (select id from country where code = 'RS') order by rank limit 1) where id = ?")
+				.param(dinars).update();
+
+		return dinars;
+	}
+
+	private long surplusesOf(long line) {
+		return count("select count(*) from balance_entry where statement_line_id = ?", line);
+	}
+
+	/**
+	 * „JEDAN BANKOVNI PRENOS DAJE NAJVIŠE JEDAN VIŠAK: SVAKI VIŠAK U KNJIZI BALANSA PAMTI STAVKU IZVODA IZ KOJE JE
+	 * NASTAO, A BAZA NE DOZVOLJAVA DRUGI VIŠAK IZ ISTE STAVKE, BEZ OBZIRA NA REDOSLED RADNJI” (owner, 20.12.2026, V126).
+	 * A transfer of 6000 confirmed from its line credits one surplus, which names the line. Then each row takes the
+	 * season another way, and the same line is confirmed again: whatever the way, the book never holds a second surplus
+	 * out of that line, and the balance is never more than the one.
+	 *
+	 * <ul>
+	 * <li>„Stornirana uplata” and „Drugi razlog” undoing the payment: the line stays bound to the payment, and is
+	 * settled (`theStatementLineIsSettled`).</li>
+	 * <li>The payment made an exemption, the season put back on a payment typed by hand, and that payment cancelled
+	 * leaving its surplus, before anybody confirms the line: probe C of the review in its own order. The line is free,
+	 * and the schema refuses the second surplus: the change into an exemption took the surplus back, but only „Greška u
+	 * evidenciji” frees a line (PDL „1f” (b)).</li>
+	 * </ul>
+	 *
+	 * <p>„Greška u evidenciji” frees the line and has cases of its own below.
+	 */
+	@ParameterizedTest
+	@CsvSource({"paymentReversed, theStatementLineIsSettled", "other, theStatementLineIsSettled",
+			"madeAnExemption, theStatementLineHasGivenItsSurplus"})
+	void oneTransferGivesOneSurplusWhateverTheOrderOfTheActs(String way, String refusal) throws Exception {
+		long dinars = aMemberInDinars("000016", "d3");
+		long line = aFreeStatementLine("6000.00");
+
+		assertThat(confirmed(dinars, "6000", line).getStatus()).isEqualTo(201);
+		assertThat(surplusesOf(line)).as("the surplus names the line it came from").isOne();
+		BigDecimal theOne = balanceOf(dinars);
+
+		assertThat(theOne).isPositive();
+
+		if ("madeAnExemption".equals(way)) {
+			assertThat(changed("000016", "{\"from\": \"payment\", \"to\": \"feeExempt\"}", OVER_THE_MEMBERS)
+					.getStatus()).isEqualTo(200);
+			assertThat(changed("000016", "{\"from\": \"feeExempt\", \"to\": \"payment\", \"received\": 6000,"
+					+ " \"method\": \"ips\"}", OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+			assertThat(deactivated("000016", 2028, "payment", "paymentReversed", null, OVER_THE_MEMBERS).getStatus())
+					.isEqualTo(200);
+			assertThat(lineBoundTo(line)).as("probe C: the line is free when it is confirmed").isZero();
+		}
+		else {
+			assertThat(deactivated("000016", 2028, "payment", way, "other".equals(way) ? "vraceno" : null,
+					"other".equals(way) ? Boolean.TRUE : null, OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		}
+
+		BigDecimal before = balanceOf(dinars);
+		MockHttpServletResponse again = confirmed(dinars, "6000", line);
+
+		assertThat(again.getStatus()).isEqualTo(409);
+		assertThat(body(again).path("reason").asString()).isEqualTo(refusal);
+		assertThat(surplusesOf(line)).as("a second surplus out of one transfer").isOne();
+		assertThat(balanceOf(dinars)).isEqualByComparingTo(before);
+		assertThat(before).isLessThanOrEqualTo(theOne.add(theOne));
+	}
+
+	/**
+	 * „VIŠAK KOJI „GREŠKA U EVIDENCIJI” SKINE OSLOBAĐA STAVKU IZVODA: ISTA STAVKA SME PONOVO DA DA VIŠAK PRAVOM ČLANU;
+	 * PROTIVSTAVKA PAMTI STAVKU, A PRAVILO U BAZI BROJI SAMO VIŠAK KOJI NIJE SKINUT” (owner, 20.12.2026, PDL „1f” (b)).
+	 * The line booked in error to one member, whose surplus is taken back whole, is booked to the right member, and he
+	 * gets the surplus; the reversal names the line. Then the line is his, and confirming it once more is settled.
+	 */
+	@Test
+	void aSurplusTakenBackForAnErrorFreesTheLineForTheRightMember() throws Exception {
+		long wrong = aMemberInDinars("000016", "d3");
+		long right = aMemberInDinars("000017", "d4");
+		long line = aFreeStatementLine("6000.00");
+
+		assertThat(confirmed(wrong, "6000", line).getStatus()).isEqualTo(201);
+		BigDecimal theSurplus = balanceOf(wrong);
+
+		assertThat(deactivated("000016", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(balanceOf(wrong)).isEqualByComparingTo("0");
+		assertThat(count("select count(*) from balance_entry where statement_line_id = ? and reason = 'reversal'",
+				line)).as("the reversal remembers the line").isOne();
+		assertThat(lineBoundTo(line)).isZero();
+
+		assertThat(confirmed(right, "6000", line).getStatus()).isEqualTo(201);
+		assertThat(balanceOf(right)).isEqualByComparingTo(theSurplus);
+		assertThat(count("select count(*) from balance_entry where statement_line_id = ? and reason = 'overpayment'",
+				line)).isEqualTo(2);
+
+		assertThat(confirmed(right, "6000", line).getStatus()).isEqualTo(409);
+		assertThat(balanceOf(right)).isEqualByComparingTo(theSurplus);
+	}
+
+	/**
+	 * „„GREŠKA U EVIDENCIJI” UVEK OSLOBAĐA STAVKU IZVODA, I KAD JE POGREŠNI ČLAN KREDIT POTROŠIO CEO ILI DELIMIČNO: PRAVI
+	 * ČLAN UVEK MOŽE DA DOBIJE ČLANARINU I SVOJ VIŠAK IZ TE STAVKE; ONO ŠTO JE POGREŠNI ČLAN POTROŠIO OSTAJE GREŠKA KOJA SE
+	 * REŠAVA RUČNO (BALANS I DALJE NE IDE U MINUS)” (owner, 20.12.2026, PDL „1g”). The wrong member spent none, part
+	 * (500) or all of the credit before the error was found: in every row the line is freed (the trail names it), the
+	 * right member gets the membership and the whole surplus, and the wrong member's balance does not go below nothing.
+	 */
+	@ParameterizedTest
+	@CsvSource({"none", "part", "whole"})
+	void anErrorFreesTheLineHoweverMuchOfTheCreditWasSpent(String spent) throws Exception {
+		long wrong = aMemberInDinars("000016", "d3");
+		long right = aMemberInDinars("000017", "d4");
+		long line = aFreeStatementLine("6000.00");
+
+		assertThat(confirmed(wrong, "6000", line).getStatus()).isEqualTo(201);
+		BigDecimal theSurplus = balanceOf(wrong);
+		BigDecimal spentOfIt = switch (spent) {
+			case "part" -> new BigDecimal("500");
+			case "whole" -> theSurplus;
+			default -> BigDecimal.ZERO;
+		};
+
+		if (spentOfIt.signum() > 0) {
+			lineIn(wrong, spentOfIt.negate().toPlainString(), "RSD", "membership", 2027);
+		}
+
+		assertThat(deactivated("000016", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(balanceOf(wrong)).as("the wrong member's balance").isEqualByComparingTo("0");
+		assertThat(count("select count(*) from membership_change where freed_statement_line_id = ?", line))
+				.as("the trail of the error names the line it freed").isOne();
+		assertThat(lineBoundTo(line)).isZero();
+
+		assertThat(confirmed(right, "6000", line).getStatus()).isEqualTo(201);
+		assertThat(seasonsOf(right)).containsExactly("2028 payment 2028");
+		assertThat(balanceOf(right)).as("the right member's surplus").isEqualByComparingTo(theSurplus);
+
+		MockHttpServletResponse again = confirmed(right, "6000", line);
+
+		assertThat(again.getStatus()).isEqualTo(409);
+		assertThat(balanceOf(right)).isEqualByComparingTo(theSurplus);
+	}
+
+	private long freedTimes(long line) {
+		return count("select count(*) from membership_change where freed_statement_line_id = ?", line);
+	}
+
+	private MockHttpServletResponse paidByHand(String number, String received) throws Exception {
+		return sent(post("/api/members/" + number + "/payment"), "{\"received\": " + received + ", \"method\": \"ips\"}",
+				OVER_THE_MEMBERS);
+	}
+
+	/**
+	 * THE START OF EVERY CASE OF THE FIFTH ROUND OF REVIEW OF PR 936: the wrong member A (000016) is booked from the line
+	 * of 6000, spends the whole surplus on 2027, and „Greška u evidenciji” frees the line with nothing to take back, so
+	 * no reversal is written and only the threshold of the trail ends his pass.
+	 */
+	private long anErrorOverACreditSpentWhole(long wrong, long line) throws Exception {
+		assertThat(confirmed(wrong, "6000", line).getStatus()).isEqualTo(201);
+		BigDecimal surplus = balanceOf(wrong);
+		lineIn(wrong, surplus.negate().toPlainString(), "RSD", "membership", 2027);
+		assertThat(deactivated("000016", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(freedTimes(line)).isOne();
+
+		return surplus.longValue();
+	}
+
+	/**
+	 * ONE THRESHOLD, PROBES (a) AND (b) OF THE REVIEW: after the line was freed and the right member B booked from it,
+	 * A pays 2028 again by hand and his second „Greška” frees nothing more, because his first pass ended at the threshold
+	 * and the line he freed is not read again (before: the line freed twice). So B's own „Greška” over his payment goes
+	 * through (before: 500), and a third member C cannot be booked from the line while B's surplus stands (before: 201
+	 * and a third surplus out of one transfer).
+	 */
+	@ParameterizedTest
+	@CsvSource({"thirdMember", "errorOfTheRight"})
+	void anErrorReadsTheSeasonAfterTheThresholdAndFreesALineOnce(String then) throws Exception {
+		long wrong = aMemberInDinars("000016", "d3");
+		long right = aMemberInDinars("000017", "d4");
+		long third = aMemberInDinars("000018", "d5");
+		long line = aFreeStatementLine("6000.00");
+
+		anErrorOverACreditSpentWhole(wrong, line);
+		assertThat(confirmed(right, "6000", line).getStatus()).isEqualTo(201);
+		assertThat(paidByHand("000016", "4800").getStatus()).isEqualTo(201);
+
+		assertThat(deactivated("000016", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(freedTimes(line)).as("the second error freed the old line again").isOne();
+		assertThat(count("select count(*) from balance_entry where statement_line_id = ? and reason = 'reversal'", line))
+				.as("a reversal of a surplus typed by hand named the old line").isZero();
+
+		if ("thirdMember".equals(then)) {
+			lineIn(right, balanceOf(right).negate().toPlainString(), "RSD", "membership", 2027);
+			assertThat(changed("000017", "{\"from\": \"payment\", \"to\": \"feeExempt\"}", OVER_THE_MEMBERS)
+					.getStatus()).isEqualTo(200);
+
+			assertThat(confirmed(third, "6000", line).getStatus()).isEqualTo(409);
+			assertThat(balanceOf(third)).isEqualByComparingTo("0");
+			assertThat(count("select count(*) from balance_entry where statement_line_id = ? and reason = 'overpayment'",
+					line)).as("surpluses out of one transfer").isEqualTo(2);
+		}
+		else {
+			assertThat(deactivated("000017", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+					.as("the error over the right member's own payment").isEqualTo(200);
+			assertThat(freedTimes(line)).isEqualTo(2);
+		}
+	}
+
+	/**
+	 * PROBE (c): the wrong member, his credit spent and the line freed, really pays 2028 later by hand, and that payment
+	 * is found an error too. It frees nothing and takes back the 600 of its own surplus (before: 500).
+	 */
+	@Test
+	void anErrorOverAPaymentByHandAfterAnEarlierErrorGoesThrough() throws Exception {
+		long wrong = aMemberInDinars("000016", "d3");
+		long line = aFreeStatementLine("6000.00");
+
+		anErrorOverACreditSpentWhole(wrong, line);
+		assertThat(paidByHand("000016", "4800").getStatus()).isEqualTo(201);
+		BigDecimal itsSurplus = balanceOf(wrong);
+
+		assertThat(deactivated("000016", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(freedTimes(line)).isOne();
+		assertThat(balanceOf(wrong)).isEqualByComparingTo("0");
+		assertThat(itsSurplus).isPositive();
+	}
+
+	/**
+	 * PROBE (d): a second line L2 of 4800, loaded before L1 (a smaller key), books A's second payment of 2028, and his
+	 * second „Greška” frees L2, the line of the surplus his pass holds, and not L1 again (before: L1 freed twice and L2
+	 * never).
+	 */
+	@Test
+	void anErrorFreesTheLineOfItsOwnPassAndNotAnEarlierOne() throws Exception {
+		long wrong = aMemberInDinars("000016", "d3");
+		long earlier = aFreeStatementLine("4800.00");
+		long line = aFreeStatementLine("6000.00");
+
+		anErrorOverACreditSpentWhole(wrong, line);
+		assertThat(confirmed(wrong, "4800", earlier).getStatus()).isEqualTo(201);
+
+		assertThat(deactivated("000016", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(freedTimes(line)).isOne();
+		assertThat(freedTimes(earlier)).isOne();
+	}
+
+	/**
+	 * PROBE (e): the payment made an exemption over a credit spent whole ends the pass too. The line stays spent (only
+	 * an error frees it), the season goes back to a payment typed by hand, its „Greška” frees nothing (before: it freed
+	 * the old line), and a third member still cannot be booked from the line.
+	 */
+	@Test
+	void theChangeIntoAnExemptionEndsThePassAndTheLineStaysSpent() throws Exception {
+		long wrong = aMemberInDinars("000016", "d3");
+		long third = aMemberInDinars("000018", "d5");
+		long line = aFreeStatementLine("6000.00");
+
+		assertThat(confirmed(wrong, "6000", line).getStatus()).isEqualTo(201);
+		lineIn(wrong, balanceOf(wrong).negate().toPlainString(), "RSD", "membership", 2027);
+		assertThat(changed("000016", "{\"from\": \"payment\", \"to\": \"feeExempt\"}", OVER_THE_MEMBERS)
+				.getStatus()).isEqualTo(200);
+		assertThat(confirmed(third, "6000", line).getStatus()).isEqualTo(409);
+
+		assertThat(changed("000016", "{\"from\": \"feeExempt\", \"to\": \"payment\", \"received\": 4200,"
+				+ " \"method\": \"ips\"}", OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		assertThat(deactivated("000016", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(freedTimes(line)).isZero();
+
+		assertThat(confirmed(third, "6000", line).getStatus()).isEqualTo(409);
+		assertThat(balanceOf(third)).isEqualByComparingTo("0");
+	}
+
+	/**
+	 * PROBE (f): the old surplus the first error left („ono što je pogrešni član potrošio ostaje greška koja se rešava
+	 * ručno”, PDL „1g”) is not taken back out of a later, unrelated credit of 1800: the second error takes back the 600 of
+	 * its own pass and nothing of the earlier one (before: 2400).
+	 */
+	@Test
+	void anErrorDoesNotTakeAnEarlierSurplusOutOfALaterCredit() throws Exception {
+		long wrong = aMemberInDinars("000016", "d3");
+		long line = aFreeStatementLine("6000.00");
+
+		anErrorOverACreditSpentWhole(wrong, line);
+		assertThat(paidByHand("000016", "4800").getStatus()).isEqualTo(201);
+		BigDecimal itsSurplus = balanceOf(wrong);
+		lineIn(wrong, "1800.00", "RSD", "conversion", null);
+
+		assertThat(deactivated("000016", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(balanceOf(wrong)).isEqualByComparingTo("1800.00");
+		assertThat(db.sql("select amount from balance_entry where competitor_id = ? and reason = 'reversal'")
+				.param(wrong).query(BigDecimal.class).single()).isEqualByComparingTo(itsSurplus.negate());
+	}
+
+	/**
+	 * THE LATEST THRESHOLD AND NOT THE FIRST: three passes of one season, each found an error. The first two credited a
+	 * surplus from a line (L1, then L2) that was spent whole, so neither error wrote a reversal and only the thresholds
+	 * end them. The third is typed by hand, and its error reads the season after the second threshold: it frees nothing
+	 * and takes back its own 600. Read after the first threshold it would find L2 again and free it a second time.
+	 */
+	@Test
+	void everyReadingOfTheSeasonStartsAfterTheLatestThreshold() throws Exception {
+		long wrong = aMemberInDinars("000016", "d3");
+		long first = aFreeStatementLine("6000.00");
+		long second = aFreeStatementLine("4800.00");
+
+		anErrorOverACreditSpentWhole(wrong, first);
+		assertThat(confirmed(wrong, "4800", second).getStatus()).isEqualTo(201);
+		lineIn(wrong, balanceOf(wrong).negate().toPlainString(), "RSD", "membership", 2027);
+		assertThat(deactivated("000016", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(freedTimes(second)).isOne();
+
+		assertThat(paidByHand("000016", "4800").getStatus()).isEqualTo(201);
+		BigDecimal itsSurplus = balanceOf(wrong);
+
+		assertThat(deactivated("000016", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(freedTimes(first)).isOne();
+		assertThat(freedTimes(second)).isOne();
+		assertThat(balanceOf(wrong)).isEqualByComparingTo(BigDecimal.ZERO);
+		assertThat(itsSurplus).isPositive();
+	}
+
+	/**
+	 * „GREŠKA U EVIDENCIJI” OVER A PAYMENT OF EXACTLY WHAT WAS EXPECTED, which credited nothing: the season goes, the
+	 * line goes back to the lines that wait, nothing is freed and nothing is written in the book, and no 500.
+	 */
+	@Test
+	void anErrorOverAnExactPaymentGoesThroughAndFreesNothing() throws Exception {
+		long dinars = aMemberInDinars("000016", "d3");
+		long line = aFreeStatementLine("4200.00");
+
+		assertThat(confirmed(dinars, "4200", line).getStatus()).isEqualTo(201);
+		assertThat(balanceOf(dinars)).isEqualByComparingTo("0");
+
+		assertThat(deactivated("000016", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(seasonsOf(dinars)).isEmpty();
+		assertThat(lineBoundTo(line)).isZero();
+		assertThat(freedTimes(line)).isZero();
+		assertThat(bookOf(dinars)).isEmpty();
+	}
+
+	/**
+	 * A SURPLUS OF A PAYMENT TYPED BY HAND NAMES NO LINE, and the rule of V126 does not reach it: two such surpluses
+	 * stand side by side. That is the boundary of the rule, written down in the report of PR 936, and this case holds
+	 * it where it is, so that a change of it is a decision and not an accident.
+	 */
+	@Test
+	void aSurplusTypedByHandNamesNoLine() throws Exception {
+		long dinars = aMemberInDinars("000016", "d3");
+
+		assertThat(sent(post("/api/members/000016/payment"), "{\"received\": 6000, \"method\": \"ips\"}",
+				OVER_THE_MEMBERS).getStatus()).isEqualTo(201);
+		assertThat(count("select count(*) from balance_entry where competitor_id = ? and reason = 'overpayment'"
+				+ " and statement_line_id is null", dinars)).isOne();
+	}
+
+	/**
+	 * A CANCELLATION THAT LEAVES NO SURPLUS HANDS THE LINE BACK, as it always did: „Greška u evidenciji” takes the
+	 * surplus back, and „Stornirana uplata” of a payment that credited none recognises none of the money.
+	 */
+	@ParameterizedTest
+	@CsvSource({"recordingError, 6000.00", "paymentReversed, 4800.00"})
+	void aLineWhoseSurplusDoesNotStayGoesBackToTheLinesThatWait(String reason, String received) throws Exception {
+		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+		long payment = paymentOf(dinars, 2028);
+		db.sql("update payment set received = ?::numeric where id = ?").params(received, payment).update();
+		long line = aStatementLineOf(payment, received);
+
+		assertThat(deactivated("000015", 2028, "payment", reason, null, OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		assertThat(lineBoundTo(line)).isZero();
+		assertThat(linesThatWait()).contains(line);
+	}
+
+	/**
+	 * „GREŠKA U EVIDENCIJI” TAKES OFF WHAT THE WINDOW SAID, read of the same function (owner, 20.12.2026, „Iznos koji
+	 * se skida računa ista funkcija kojom ga ruta skida”): the credit of 1200 whole while nothing of it is spent, the
+	 * 700 left of it after 500 went on 2027, and nothing once all of it went. Each row moves the balance of the fixture
+	 * (700) by one more line of its own: 500 more onto it (so 1200 stands), nothing, or 700 more spent on 2027. Each
+	 * reads the window, cancels, and finds the line the cancellation wrote to be exactly what the window said.
+	 */
+	@ParameterizedTest
+	@CsvSource({"conversion, 500.00, 1200.00", "-, -, 700.00", "membership, -700.00, 0.00"})
+	void theWindowSaysWhatGreskaUEvidencijiTakesOff(String reason, String amount, String takenBack) throws Exception {
+		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+
+		if (!"-".equals(reason)) {
+			lineIn(dinars, amount, "RSD", reason, "membership".equals(reason) ? 2027 : null);
+		}
+
+		MockHttpServletResponse window = paymentOf("000015", "2028", OVER_THE_MEMBERS);
+
+		assertThat(body(window).path("credit").decimalValue()).isEqualByComparingTo("1200.00");
+		assertThat(body(window).path("takenBack").decimalValue()).isEqualByComparingTo(takenBack);
+		assertThat(body(window).path("takenBackCurrency").asString()).isEqualTo("RSD");
+
+		assertThat(deactivated("000015", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(db.sql("select coalesce(sum(amount), 0) from balance_entry where competitor_id = ? and reason ="
+						+ " 'reversal'").param(dinars).query(BigDecimal.class).single())
+				.isEqualByComparingTo(new BigDecimal(takenBack).negate());
+	}
+
+	/**
+	 * THE OTHER SIGN OF WHAT THE WINDOW SAYS: A SEASON THE BALANCE PAID PART OF, AND NO SURPLUS. A payment of 4200 for a
+	 * fee of 4800 stands on 600 the member's balance paid (`BookingAPayment` writes that `membership` line when his
+	 * balance honours a promise), so the season holds -600 and „Greška u evidenciji” does not take anything off the
+	 * balance: it gives the 600 back. The window says nothing is taken off (owner, 20.12.2026, „Iznos koji se skida
+	 * računa ista funkcija kojom ga ruta skida”: a line that gives something back takes nothing off), and the line the
+	 * cancellation then writes is the +600 the window did not call a taking. Without this row the window is only ever
+	 * asked about a season that holds a credit or nothing.
+	 */
+	@Test
+	void theWindowOfASeasonTheBalancePaidPartOfSaysNothingIsTakenOffAndTheCancellationGivesTheBalanceBack()
+			throws Exception {
+		long dinars = competitor("000015", "d2", null);
+		db.sql("update competitor set place_id = (select id from place where country_id ="
+						+ " (select id from country where code = 'RS') order by rank limit 1) where id = ?")
+				.param(dinars).update();
+		long payment = db.sql("insert into payment (competitor_id, season, price_row_id, amount, currency, fee,"
+						+ " method, state, recorded_at, recorded_by_name, received) values (?, 2028,"
+						+ " (select id from price_row order by sort_order limit 1), 4200.00, 'RSD', 0, 'ips',"
+						+ " 'recorded', timestamptz '2027-11-20 10:00:00+00', 'Blagajnik Probni', 4200.00)"
+						+ " returning id")
+				.param(dinars).query(Long.class).single();
+		db.sql("insert into membership (competitor_id, season, basis, payment_id) values (?, 2028, 'payment', ?)")
+				.params(dinars, payment).update();
+		lineIn(dinars, "-600.00", "RSD", "membership", 2028);
+
+		MockHttpServletResponse window = paymentOf("000015", "2028", OVER_THE_MEMBERS);
+
+		assertThat(window.getStatus()).isEqualTo(200);
+		assertThat(body(window).path("takenBack").decimalValue()).isEqualByComparingTo("0.00");
+
+		assertThat(deactivated("000015", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(db.sql("select coalesce(sum(amount), 0) from balance_entry where competitor_id = ? and reason ="
+						+ " 'reversal'").param(dinars).query(BigDecimal.class).single())
+				.as("the balance he spent on the season came back").isEqualByComparingTo("600.00");
+	}
+
+	private MockHttpServletResponse paymentOf(String number, String season, String email) throws Exception {
+		MockHttpServletRequestBuilder asks = get("/api/members/" + number + "/membership"
+				+ (season == null ? "" : "?season=" + season));
+
+		return http.perform(email == null ? asks : asks.cookie(new Cookie(SessionCookie.NAME, cookies.get(email))))
+				.andReturn().getResponse();
+	}
+
+	/**
+	 * „PROZOR PRE POTVRDE POKAZUJE OBA IZNOSA” (owner, 20.12.2026): the payment of 6000 split into the 4800 booked as
+	 * the membership and the 1200 that went onto the balance, in his dinars. Another member
+	 * holds 2028 on another payment, and the same member holds 2027 on an exemption, so neither another member's
+	 * payment nor another season answers this one. Either moderator who may deactivate may read it.
+	 */
+	@ParameterizedTest
+	@CsvSource({OVER_THE_MEMBERS, OVER_THE_PAYMENTS_ONLY, THE_SUPERADMIN})
+	void theWindowOfADeactivationIsToldThePaymentSplitIntoTheMembershipAndTheCredit(String who) throws Exception {
+		aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+		HeldOn.season(db, member, 2028, "payment");
+
+		MockHttpServletResponse answer = paymentOf("000015", "2028", who);
+
+		assertThat(answer.getStatus()).isEqualTo(200);
+		assertThat(body(answer).path("season").asInt()).isEqualTo(2028);
+		assertThat(body(answer).path("basis").asString()).isEqualTo("payment");
+		assertThat(body(answer).path("received").decimalValue()).isEqualByComparingTo("6000.00");
+		assertThat(body(answer).path("asMembership").decimalValue()).isEqualByComparingTo("4800.00");
+		assertThat(body(answer).path("credit").decimalValue()).isEqualByComparingTo("1200.00");
+		assertThat(body(answer).path("currency").asString()).isEqualTo("RSD");
+
+		/* AND A READ WRITES NOTHING. */
+		assertThat(trail()).isEmpty();
+		assertThat(seasonsOf(member)).containsExactly("2027 payment 2027", "2028 payment 2028");
+	}
+
+	/**
+	 * A payment of exactly what was expected credited nothing, and the whole of it was the membership: 30 and the
+	 * processing fee of 3 in euros, so a surplus measured against the 30 alone would answer a credit of 3.
+	 */
+	@Test
+	void aPaymentOfExactlyTheFeeHasNoCredit() throws Exception {
+		HeldOn.season(db, member, 2028, "payment");
+
+		MockHttpServletResponse answer = paymentOf("000005", "2028", OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).isEqualTo(200);
+		assertThat(body(answer).path("received").decimalValue()).isEqualByComparingTo("33.00");
+		assertThat(body(answer).path("asMembership").decimalValue()).isEqualByComparingTo("33.00");
+		assertThat(body(answer).path("credit").decimalValue()).isEqualByComparingTo("0.00");
+		assertThat(body(answer).path("currency").asString()).isEqualTo("EUR");
+	}
+
+	/**
+	 * A payment that came short of what was expected, the rest knowingly accepted: nothing went onto the balance, so
+	 * the credit is nought and not the shortfall with its sign turned, and all that arrived was the membership.
+	 */
+	@Test
+	void aPaymentThatCameShortHasNoCredit() throws Exception {
+		HeldOn.season(db, member, 2028, "payment");
+		db.sql("update payment set received = 25.00 where competitor_id = ? and season = 2028").param(member).update();
+
+		MockHttpServletResponse answer = paymentOf("000005", "2028", OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).isEqualTo(200);
+		assertThat(body(answer).path("received").decimalValue()).isEqualByComparingTo("25.00");
+		assertThat(body(answer).path("asMembership").decimalValue()).isEqualByComparingTo("25.00");
+		assertThat(body(answer).path("credit").decimalValue()).isEqualByComparingTo("0.00");
+	}
+
+	/** A season on an exemption, and a season he does not hold, stand on no payment, and say so. */
+	@ParameterizedTest
+	@CsvSource({"2027, feeExempt", "2029, -"})
+	void aSeasonOnNoPaymentHasNoAmounts(String season, String basis) throws Exception {
+		aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+
+		MockHttpServletResponse answer = paymentOf("000015", season, OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).isEqualTo(200);
+		assertThat(body(answer).path("season").asInt()).isEqualTo(Integer.parseInt(season));
+		assertThat(body(answer).path("basis").isNull() ? "-" : body(answer).path("basis").asString()).isEqualTo(basis);
+
+		for (String amount : List.of("received", "asMembership", "credit", "currency")) {
+			assertThat(body(answer).path(amount).isNull()).as(amount).isTrue();
+		}
+	}
+
+	@ParameterizedTest
+	@CsvSource(value = {"-", "''", "abc", "20280", "-2028"}, nullValues = "-")
+	void aSeasonThatIsNotFourDigitsIsRefused(String season) throws Exception {
+		MockHttpServletResponse answer = paymentOf("000005", season, OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).isEqualTo(400);
+		assertThat(body(answer).path("reason").asString()).isEqualTo("theFormIsNotComplete");
+	}
+
+	/** A visitor is asked to sign in; whoever may not deactivate, and a number nobody has, find nothing here. */
+	@Test
+	void thePaymentOfASeasonIsReadOnlyByWhoeverMayDeactivateIt() throws Exception {
+		HeldOn.season(db, member, 2028, "payment");
+
+		assertThat(paymentOf("000005", "2028", null).getStatus()).isEqualTo(401);
+		assertThat(paymentOf("000005", "2028", OVER_THE_PROFILES_ONLY).getStatus()).isEqualTo(404);
+		assertThat(paymentOf("000005", "2028", THE_MEMBERS_OWN).getStatus()).isEqualTo(404);
+		assertThat(paymentOf("999999", "2028", OVER_THE_MEMBERS).getStatus()).isEqualTo(404);
+	}
+
 	/** An exemption held no money; a balance is not left by withdrawal or another reason (owner, 19.12.2026). */
 	@ParameterizedTest
 	@CsvSource({"feeExempt, paymentReversed", "balance, withdrawal", "balance, other"})
