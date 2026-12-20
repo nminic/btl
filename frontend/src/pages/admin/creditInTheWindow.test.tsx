@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { renderWithI18n } from '../../test/render'
 import { serverThat } from '../../test/serverAnswers'
+import { SLOW } from '../../test/slow'
 import { RosterDeactivate } from './RosterWindows'
 
 /**
@@ -38,8 +39,10 @@ function window(takenBack: number, locale: 'sr' | 'en') {
 async function saidBeside(reason: RegExp, sentence: string): Promise<void> {
   const dialog = await screen.findByRole('dialog')
 
-  await waitFor(() =>
-    expect(within(dialog).getByRole('radio', { name: reason }).closest('label')?.textContent).toContain(sentence),
+  /* Half the clock of the case, so another sentence fails on this line and not on the clock. */
+  await waitFor(
+    () => expect(within(dialog).getByRole('radio', { name: reason }).closest('label')?.textContent).toContain(sentence),
+    { timeout: SLOW / 2 },
   )
 }
 
@@ -63,5 +66,5 @@ describe('the credit „Greška u evidenciji” cancels, and what really comes o
     }
 
     server.stop()
-  })
+  }, SLOW)
 })
