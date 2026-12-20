@@ -134,7 +134,9 @@ export const DETAILS: { path: string; load: Load }[] = [
      row that points nowhere. */
   { path: QUEUE.results.path, load: of(() => import('../pages/admin/ReviewQueue'), (m) => <m.ReviewQueue />) },
   { path: QUEUE.payments.path, load: of(() => import('../pages/admin/Payments'), (m) => <m.Payments />) },
-  { path: QUEUE.teams.path, load: of(() => import('../pages/admin/PendingQueue'), (m) => <m.PendingQueue queue={QUEUE.teams} />) },
+  /* „Novi timovi” leads to the new screen „Timovi” for whoever may open it, and is the queue for everybody else
+     (the plan of 20.12.2026, phase 2; `TeamsQueueOrTable.tsx`). */
+  { path: QUEUE.teams.path, load: of(() => import('../pages/admin/TeamsQueueOrTable'), (m) => <m.TeamsQueueOrTable />) },
   { path: QUEUE.profiles.path, load: of(() => import('../pages/admin/PendingQueue'), (m) => <m.PendingQueue queue={QUEUE.profiles} />) },
   { path: QUEUE.comments.path, load: of(() => import('../pages/admin/PendingQueue'), (m) => <m.PendingQueue queue={QUEUE.comments} />) },
 ]
