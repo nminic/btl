@@ -456,6 +456,8 @@ describe('the actions of a row, through the routes of today', () => {
     await deactivate(user, sheet, /^Odustajanje/, 'preselio se')
     /* The refusal in the words of the request that met it, beside the question, and the sheet stays. */
     expect(await within(sheet).findByText('Ova sezona se sada ne može menjati.')).toBeVisible()
+    /* THE WINDOW IS NOT THE BUBBLE: a refusal beside the question stays the alert it was. */
+    expect(within(sheet).getByRole('alert')).toHaveTextContent('Ova sezona se sada ne može menjati.')
 
     answer = did()
     await user.click(within(sheet).getByRole('button', { name: 'Deaktiviraj' }))
