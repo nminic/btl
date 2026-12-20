@@ -879,6 +879,18 @@ export type RacingPair = {
   memberNumbers: [string, string]
 }
 
+/** On what ground a member leads a team (`TeamApi.groundOf`): chosen in „Podaci tima”, the founder, the longest in it, or
+ *  named into the seat by the job of 1 January (owner, PDL 20.12.2026, „Timovi faza 1, PR 938” (b)). */
+export type LeadingGround = 'chosen' | 'founder' | 'longest' | 'named'
+
+/** Who leads a team and who would after him, as the administration is told it (`TeamApi.Leading`). */
+export type TeamLeading = {
+  memberNumber: string
+  ground: LeadingGround
+  nextMemberNumber: string | null
+  nextGround: LeadingGround | null
+}
+
 export type Team = {
   id: number
   slug: string
@@ -902,6 +914,15 @@ export type Team = {
    * a reader have: nothing about anybody else at all.
    */
   organizerMemberNumber?: string | null
+  /**
+   * WHO LEADS THE TEAM, ON WHAT GROUND, AND WHO WOULD IF HE WENT, AND ONLY TO THE ADMINISTRATION (`TeamApi.Leading`).
+   * Owner, PDL 20.12.2026, R2: „ručno izabrani član ima prednost dok je u timu; posle njegovog izlaska vodi osnivač
+   * ako je član, pa član sa najdužim stažom. Isti obračun važi u tabeli, prozorima, pravima organizatora i obradi
+   * izmena.” Worked out on the server and nowhere else. Absent is „not for you”, null is „nobody stands in it”.
+   */
+  leading?: TeamLeading | null
+  /** The first season the team scores in, to the administration alone (`TeamApi`, „boduje od 2027”). */
+  firstSeason?: number
   /**
    * Whether the one asking founded this team, AND ONLY WHEN SOMEBODY IS ASKING.
    *

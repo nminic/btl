@@ -108,7 +108,7 @@ for (const at of WIDE) {
 
     expect(probe.sideways, 'sideways').toBe(0)
     expect(seen.toggles, 'the two buttons are not drawn beside the strip').toEqual([])
-    expect(seen.links.length, 'sixteen screens for the superadmin: the fourteen of before, Takmicari and Dogadjaji (novi ekran)').toBe(16)
+    expect(seen.links.length, 'seventeen screens for the superadmin: the fourteen of before, Takmicari, Dogadjaji (novi ekran) and Timovi (novi ekran)').toBe(17)
 
     for (const one of seen.links) {
       expect(one.box?.width).toBeCloseTo(2.5 * rem, 0)

@@ -13,6 +13,7 @@ import { QUEUE } from './queues'
 import { useQueueCounts } from './useQueueCounts'
 import { ROSTER_PATH } from './rosterList'
 import { useRosterCount } from './useRosterCount'
+import { TEAM_TABLE_PATH } from './teamTableList'
 import './SectionNav.css'
 
 /* The two administrative sections are worked through rather than visited: the
@@ -306,6 +307,11 @@ function useDrawnSections(): Drawn[] {
            (the plan of 20.12.2026: „Faza 2: radna lista. … broj uz „Događaji” bez nule”). */
         ...(mayOpen(EVENT_TABLE_PATH)
           ? [{ path: EVENT_TABLE_PATH, label: t('eventTable.navLabel'), symbol: ADMIN_SYMBOL.calendarRows }]
+            : []),
+        /* AND THE SCREEN „TIMOVI”, phase 1, to the superadmin alone and with no number: the number beside it is phase 2
+           (the plan of 20.12.2026: „Faza 2: navigacija i adrese. Broj uz „Timovi” bez nule”). */
+        ...(mayOpen(TEAM_TABLE_PATH)
+          ? [{ path: TEAM_TABLE_PATH, label: t('teamTable.navLabel'), symbol: ADMIN_SYMBOL.vests }]
           : []),
         ...entities.map((entity) => ({ path: entity.path, label: t(entity.labelKey), symbol: entity.symbol })),
       ],

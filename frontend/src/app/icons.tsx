@@ -281,6 +281,14 @@ const ADMIN_DRAWN: Record<AdminSymbol, React.ReactNode> = {
     </>
   ),
   vest: <path d="M9 3.5c.4 1.8 1.5 2.8 3 2.8s2.6-1 3-2.8l3.5 1.5v3l1.5 1.5v11h-16v-11l1.5-1.5v-3z" />,
+  /* The vest in front, smaller and to the left, and the shoulder and the side of a second one showing past it: many
+     teams, as `people` is many members. */
+  vests: (
+    <>
+      <path d="M6.5 6c.3 1.4 1.2 2.2 2.4 2.2s2.1-.8 2.4-2.2l2.8 1.2v2.4l1.2 1.2v8.7h-12.8v-8.7l1.2-1.2v-2.4z" />
+      <path d="M14.5 4c.4.9 1 1.3 1.6 1.3 1.1 0 1.9-.6 2.2-1.8l2.8 1.2v2.4l1.2 1.2v8.7h-4" />
+    </>
+  ),
   medal: (
     <>
       <path d="M7 3l3.2 7M17 3l-3.2 7" />

@@ -65,10 +65,10 @@ import java.util.Set;
  *
  * <p><b>THE SEAT IS READ BEFORE AND AFTER, THROUGH THE PORTAL'S OWN RULE.</b> {@link TeamApi#WHO_ADMINISTERS_IT}
  * (the named member while he stands, else the longest in the team by season of joining and then the smaller
- * member number, PDL 04.09.2026) is asked before anybody is dropped and again after. Where the answer moved
- * to somebody, he is NAMED in {@code team.admin_id} and told: named, because a founder who renews and comes
- * back to the same team in a later window would otherwise take the seat back from the member the job told
- * he holds it. A seat that names a member who drops is emptied first, as {@link TeamWriteApi} empties it when
+ * member number; since 20.12.2026 with the founder between the two, owner, PDL R2) is asked before anybody is
+ * dropped and again after. Where the answer moved to somebody, he is NAMED in {@code team.admin_id}, marked as named
+ * by the turn, and told: named, so a founder who comes back does not take the team back from him (owner, PDL 20.12.2026,
+ * „Timovi faza 1, PR 938” (b)), and marked, so the table does not call him chosen by hand. A seat that names a member who drops is emptied first, as {@link TeamWriteApi} empties it when
  * he walks out.
  */
 @Component
@@ -345,7 +345,18 @@ class ASeasonBegins implements WhatFollowsTheFreeze {
 			Long now = seated.get(team);
 
 			if (now != null && !now.equals(before.get(team))) {
-				db.sql("update team set admin_id = ? where id = ?").params(now, team).update();
+				/* NAMED IN THE SEAT, AND MARKED AS NAMED BY THE TURN (owner, PDL 20.12.2026, „Timovi faza 1, PR 938” (b): „Osnivač
+				   koji se vrati u tim posle 1. januara NE preuzima vođenje automatski: vodi onaj kome je posao od 1. januara
+				   javio da vodi, dok se ručno ne promeni.”). In the seat he leads before the founder while he stands; the mark
+				   is only so the table does not call him chosen by hand (`TeamApi.groundOf`). ~~Told and not written into the
+				   seat~~ was this branch for one draft of the same day. */
+				/* AND ONLY BY THE JOB OF 1 JANUARY (owner, PDL 20.12.2026, „Timovi faza 1, PR 938” (d): „Storno organizatorovog
+				   članstva u toku godine ne upisuje i ne označava sedište: važi redosled iz R2 (osnivač ako je u timu, pa
+				   najduži staž; osnivač koji se vrati ponovo vodi). Izuzetak (b) važi samo za posao od 1. januara.”). A
+				   cancellation in the year tells the one who leads by the rule and writes nothing. */
+				if (!fromToday) {
+					db.sql("update team set admin_id = ?, admin_named_by_the_turn = true where id = ?").params(now, team).update();
+				}
 
 				String name = db.sql("select name from team where id = ?").param(team).query(String.class).single();
 

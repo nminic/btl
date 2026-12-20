@@ -228,6 +228,10 @@
     "adminEventTable": {
       "title": "Događaji (administracija, novi ekran)",
       "description": "Događaji, trke i rezultati na jednom mestu: unos i ispravka rezultata u redu i podaci događaja."
+    },
+    "adminTeamTable": {
+      "title": "Timovi, novi ekran (administracija)",
+      "description": "Svi timovi i sve što o njima čeka odluku na jednom mestu: predlozi, izmene i logoi."
     }
   },
   "shell": {
@@ -2490,5 +2494,96 @@
     "raceTakesNothing": "Trka nema rezultata.",
     "raceTakesUnknown": "Broj rezultata koji odlaze sa trkom još nije poznat.",
     "resultWhose": "{who}, {race}, {figure}"
+    },
+  "teamTable": {
+    "title": "Timovi (novi ekran)",
+    "navLabel": "Timovi (novi ekran)",
+    "table": "Timovi (administracija)",
+    "views": "Prikaz timova",
+    "all": "Svi timovi",
+    "action": "Zahteva akciju",
+    "kinds": "Vrste radne liste",
+    "kind": {
+      "proposal": "Novi timovi",
+      "edit": "Izmene",
+      "logo": "Logoi"
+    },
+    "search": "Naziv tima, mesto ili organizator",
+    "newTeam": "Novi tim",
+    "columns": {
+      "team": "Tim",
+      "place": "Mesto",
+      "organizer": "Organizator",
+      "members": "Članovi",
+      "profile": "Profil",
+      "actions": "Akcije"
+    },
+    "noneFound": "Nema tima za \"{term}\".",
+    "clearSearch": "Poništi pretragu",
+    "noTeams": "Nema nijednog tima.",
+    "noneOfTheKind": "Nema zahteva za izabranu vrstu.",
+    "noMore": "Nema više zahteva.",
+    "noAction": "Nijedan tim ne zahteva akciju.",
+    "ground": {
+      "chosen": "izabran",
+      "founder": "osnivač",
+      "longest": "najduže u timu",
+      "named": "preuzeo 1. 1.",
+      "proposes": "predlaže"
+    },
+    "lastMemberGoes": "Ovo je poslednji član tima {team}. Posle izbacivanja tim nestaje, po postojećem pravilu.",
+    "nextLeads": "{member} vodi ovaj tim. Posle izbacivanja tim vodi {next}, {ground}.",
+    "approveProposal": "Odobri predlog",
+    "approveEdit": "Odobri izmenu",
+    "approveLogo": "Odobri logo",
+    "dataTip": "Uredi podatke tima, uključujući mesto i državu",
+    "scoresFrom": "boduje od {season}",
+    "members": {
+      "one": "{count} član",
+      "few": "{count} člana",
+      "other": "{count} članova"
+    },
+    "addMember": "Dodaj člana",
+    "bio": "Opis",
+    "addBio": "Dodaj opis",
+    "logo": "Logo",
+    "addLogo": "Dodaj logo",
+    "delete": "Obriši tim",
+    "deleteNamed": "Obriši tim {team}",
+    "deleteAsk": "Obriši tim?",
+    "deleteYes": "Obriši",
+    "cancel": "Odustani",
+    "deleteWho": {
+      "one": "{team} · {count} član",
+      "few": "{team} · {count} člana",
+      "other": "{team} · {count} članova"
+    },
+    "deleteSays": {
+      "one": "Tim {team} nestaje, a njegov {count} član ostaje bez tima. Ovo ne može da se vrati.",
+      "few": "Tim {team} nestaje, a njegova {count} člana ostaju bez tima. Ovo ne može da se vrati.",
+      "other": "Tim {team} nestaje, a njegovih {count} članova ostaju bez tima. Ovo ne može da se vrati."
+    },
+    "close": "Zatvori",
+    "membersTitle": "Članovi tima {team} ({count})",
+    "logoTitle": "Logo tima: {team}",
+    "dataTitle": "Podaci tima: {team}",
+    "moderate": {
+      "proposal": "Predlog tima: {team}",
+      "edit": "Izmena tima: {team}",
+      "logo": "Logo tima: {team}"
+    },
+    "sentBy": "{who} · {number} · poslato {day}",
+    "compare": "Sadašnji podaci tima i izmena koja se traži",
+    "now": "Sada",
+    "asked": "Traži",
+    "field": {
+      "name": "Naziv",
+      "city": "Mesto",
+      "country": "Država",
+      "bio": "Opis",
+      "link": "Link"
+    },
+    "nothing": "nema",
+    "changed": "promenjeno"
   }
 }

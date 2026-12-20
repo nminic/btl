@@ -293,6 +293,17 @@ const SHEETS: Sheet[] = [
     opener: (page) => page.getByRole('button', { name: /^Obriši događaj / }).filter({ visible: true }).first(),
   },
   {
+    /* The screen „Timovi” (phase 1, 20.12.2026): the question „Obriši tim?” of a team, opened from the symbol of its
+       column Akcije. The screen is the superadmin's alone; the sample's teams are used, and the first symbol is pressed. */
+    draws: 'pages/admin/TeamTable.tsx',
+    reaches: { width: 360, text: 200 },
+    path: '/sr/administracija/timovi-pregled?prikaz=svi',
+    ready: '.team-table table tbody tr',
+    answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [] },
+    asks: 'Obriši tim?',
+    opener: (page) => page.getByRole('button', { name: /^Obriši tim / }).filter({ visible: true }).first(),
+  },
+  {
     draws: 'pages/member/LeaveThePortal.tsx',
     reaches: { width: 360, text: 200 },
     path: '/sr/moja-clanarina',

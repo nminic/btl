@@ -312,8 +312,8 @@ describe('what administration and the member forms offer', () => {
        (the pencil on Uplate), which it asks for too, and twenty one since 24.11.2026, with the sponsors
        (PDL, „Strana za upravljanje sponzorima"), which it asks for as well, and twenty two since 19.12.2026,
        with the roster of competitors (`administracija/takmicari`), which it asks for as well, and twenty three since
-       20.12.2026, with the screen „Događaji” (`administracija/dogadjaji-pregled`), which it asks for as well. */
-    expect(BEHIND).toHaveLength(23)
+       20.12.2026, with the screen „Događaji” (`administracija/dogadjaji-pregled`), which it asks for as well, and twenty four since 20.12.2026, with the screen „Timovi” (`administracija/timovi-pregled`), which it asks for as well. */
+    expect(BEHIND).toHaveLength(24)
   })
 
   it.each(BEHIND)('offers no way of its own up a level on %s', async (

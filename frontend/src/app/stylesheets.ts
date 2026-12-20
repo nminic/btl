@@ -98,4 +98,6 @@ import '../components/FilterRow.css'
 import '../pages/admin/Roster.css'
 /* The screen „Događaji” of the administration, phase 1 (20.12.2026): every selector its own (`event-table`). */
 import '../pages/admin/EventTable.css'
+/* The screen „Timovi” of the administration, phase 1 (20.12.2026): every selector its own (`team-table`). */
+import '../pages/admin/TeamTable.css'
 import '../components/Toast.css'

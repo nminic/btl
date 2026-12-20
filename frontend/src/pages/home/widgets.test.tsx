@@ -111,20 +111,40 @@ describe('Sponsor', () => {
     language: 'sr',
   }
 
-  it('is one link around the logo and the name, to the sponsor, in a new window', () => {
+  /* „Kako bi bilo da se izbaci linkovan naziv, nego da samo logo bude link?" (owner, 20.12.2026). The name is
+     the logo's `alt` (what a screen reader reads, ADL A7), the link is the logo and nothing else, and the name
+     is written nowhere on the box as a word. MUTATIONS: the name back under the logo (the text is found twice);
+     the logo outside the link (no image inside it); the logo with `alt=""` (the link has no name but the
+     sentence about the window). */
+  it('is one link that is the logo alone, named for the sponsor, to the sponsor, in a new window', () => {
     renderWidget(<Sponsor sponsor={volt} />)
 
     const box = screen.getByRole('region', { name: 'Sponzor dana' })
-    /* One link, and the name is heard once: the logo is decoration inside it (draft of variant A, „Veze,
-       i zašto jedna"). A logo carrying the name as its `alt` would make the name of the link „VOLT VOLT". */
     const link = within(box).getByRole('link', { name: 'VOLT (otvara se u novom prozoru)' })
 
     expect(within(box).getAllByRole('link')).toHaveLength(1)
     expect(link).toHaveAttribute('href', 'https://volt.primer.rs/')
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noreferrer noopener')
-    expect(within(link).getByRole('presentation')).toHaveAttribute('src', '/logo/volt.png')
+    expect(within(link).getByRole('img', { name: 'VOLT' })).toHaveAttribute('src', '/logo/volt.png')
     expect(within(box).getByText('Energetsko piće za duge treninge i noćne trke.')).toBeVisible()
+  })
+
+  it('writes the name of the sponsor nowhere as a word of its own', () => {
+    renderWidget(<Sponsor sponsor={volt} />)
+
+    const box = screen.getByRole('region', { name: 'Sponzor dana' })
+
+    expect(within(box).queryByText('VOLT')).toBeNull()
+  })
+
+  it('is reached by the keyboard: the logo is the one stop of the box', async () => {
+    const user = setupUser()
+
+    renderWidget(<Sponsor sponsor={volt} />)
+    await user.tab()
+
+    expect(screen.getByRole('link', { name: 'VOLT (otvara se u novom prozoru)' })).toHaveFocus()
   })
 
   it('never writes the domain out', () => {
