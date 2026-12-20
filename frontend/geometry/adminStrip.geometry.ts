@@ -108,7 +108,7 @@ for (const at of WIDE) {
 
     expect(probe.sideways, 'sideways').toBe(0)
     expect(seen.toggles, 'the two buttons are not drawn beside the strip').toEqual([])
-    expect(seen.links.length, 'fifteen screens for the superadmin: the fourteen of before and Takmicari').toBe(15)
+    expect(seen.links.length, 'sixteen screens for the superadmin: the fourteen of before, Takmicari and Dogadjaji (novi ekran)').toBe(16)
 
     for (const one of seen.links) {
       expect(one.box?.width).toBeCloseTo(2.5 * rem, 0)
@@ -226,7 +226,8 @@ test('the box with the name opens beside the icon on the pointer, and Escape put
 test('the box with the name opens on the keyboard reaching an icon, at 1280px', async ({ open }) => {
   const at: At = { width: 1280, text: 100 }
   const { page } = await open(at, SCREEN, '.adminsection__link.active', ANSWERS)
-  const events = page.getByRole('link', { name: 'Događaji' })
+  /* Exactly the old „Događaji”, beside which „Događaji (novi ekran)” now stands for the superadmin (20.12.2026). */
+  const events = page.getByRole('link', { name: 'Događaji', exact: true })
 
   await page.getByRole('link', { name: 'Članovi' }).focus()
   await page.keyboard.press('Tab')

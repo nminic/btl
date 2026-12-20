@@ -281,6 +281,18 @@ const SHEETS: Sheet[] = [
     opener: (page) => page.getByRole('button', { name: /^Izbaci/ }).filter({ visible: true }).first(),
   },
   {
+    /* The screen „Događaji” (phase 1, 20.12.2026): the question „Obriši događaj?” of an event, opened from the symbol of
+       its column Akcije, which on a telephone carries its words. The screen is the superadmin's alone; the sample's
+       events are used, and the first is pressed. */
+    draws: 'pages/admin/EventTableWindows.tsx',
+    reaches: { width: 360, text: 200 },
+    path: '/sr/administracija/dogadjaji-pregled',
+    ready: '.event-table__table tbody tr',
+    answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [] },
+    asks: 'Obriši događaj?',
+    opener: (page) => page.getByRole('button', { name: /^Obriši događaj / }).filter({ visible: true }).first(),
+  },
+  {
     draws: 'pages/member/LeaveThePortal.tsx',
     reaches: { width: 360, text: 200 },
     path: '/sr/moja-clanarina',

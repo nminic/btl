@@ -75,13 +75,13 @@ const LANGUAGES = [
 
 const READY = '.event-table__table tbody tr'
 
-/** Unfolds the first event of the page that has a race, and opens the row that enters a result under its first race. */
+/** Unfolds the first event of the page that has a result, and opens the row that enters a result under its first race. */
 async function unfoldTheFirst(page: Page, unfold: RegExp, add: RegExp): Promise<void> {
-  const first = page.locator('.event-table__row--event').first()
+  const first = page.locator('.event-table__row--event').filter({ hasText: /· [1-9]\d* (rezultat|result)/ }).first()
 
   await first.getByRole('button', { name: unfold }).click()
   await expect(page.locator('.event-table__row--race').first()).toBeVisible()
-  await page.locator('.event-table__row--race').first().getByRole('button', { name: add }).click()
+  await page.locator('.event-table__row--race').filter({ hasText: /[1-9]\d* (rezultat|result)/ }).first().getByRole('button', { name: add }).click()
   await expect(page.locator('.event-table__row--entry')).toHaveCount(1)
   await page.mouse.move(1, 1)
 }
