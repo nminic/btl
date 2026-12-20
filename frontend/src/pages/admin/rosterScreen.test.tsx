@@ -968,6 +968,10 @@ describe('the windows and the actions, at their edges', () => {
     settle(refused('theMemberHasAPassword', 409))
     await waitFor(() => expect(server.asked.filter((one) => one.path === '/api/members/000041/invitation')).toHaveLength(1))
     await waitFor(() => expect(screen.getByText(/Zahtev nije prihvaćen|lozink/)).toBeVisible())
+    /* The refusal of an invitation is in the bubble as well, and no alert is raised inside the polite status. */
+    expect(
+      within(screen.getAllByRole('status').find((one) => one.classList.contains('toast')) as HTMLElement).queryByRole('alert'),
+    ).toBeNull()
 
     answer = () => did()
     await user.click(within(rowOf('Ivana Đorđević-Vukmirović')).getByRole('button', { name: 'Pošalji pozivnicu' }))
