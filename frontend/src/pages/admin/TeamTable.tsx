@@ -36,7 +36,7 @@ import {
   inTheOrderOfAll,
   linesOf,
   matches,
-  nameOf,
+  kindOf,
   nameOfMember,
   organizerOf,
   tableColumns,
@@ -220,11 +220,12 @@ export function TeamTable() {
           />
         )
       case 'moderate': {
-        const item = items.find((one) => one.id === opened.item)
-
-        return item === undefined ? null : (
-          <Moderation item={item} team={teams.find((one) => String(one.id) === item.subjectId)} onClose={close} />
-        )
+        /* Drawn for the item opened while the list holds it: once a decision drops it the window goes on (above). */
+        return items
+          .filter((one) => one.id === opened.item)
+          .map((item) => (
+            <Moderation key={item.id} item={item} team={teams.find((one) => String(one.id) === item.subjectId)} onClose={close} />
+          ))
       }
     }
   }
@@ -408,7 +409,14 @@ function IconAction({ symbol, word, name, onClick }: { symbol: ActionSymbol; wor
   )
 }
 
-/** One row: a team, or a proposal of one. */
+/** The words of the action of each kind of waiting item, in the line of its row. */
+const APPROVE: Record<TeamTaskKind, string> = {
+  proposal: 'teamTable.approveProposal',
+  edit: 'teamTable.approveEdit',
+  logo: 'teamTable.approveLogo',
+}
+
+/** One row: a team, or a proposal of one (or an item whose team is gone, which is drawn the same way). */
 function TeamRow({
   line,
   competitors,
@@ -423,117 +431,131 @@ function TeamRow({
   onModerate: (task: TeamTask) => void
 }) {
   const { t } = useI18n()
-  const name = nameOf(line)
-  const task = (kind: TeamTaskKind) => line.tasks.find((one) => one.kind === kind)
   const organizer = organizerOf(line, competitors)
-  const team = line.sort === 'team' ? line.team : null
-  const town = team === null ? line.sort === 'proposal' ? line.item.city : '' : team.city
-  const country = team === null ? line.sort === 'proposal' ? line.item.country : '' : team.country
+  const town = line.sort === 'team' ? line.team.city : line.item.city
+  const country = line.sort === 'team' ? line.team.country : line.item.country
+  const edit = line.tasks.find((one) => one.kind === 'edit')
+  const logo = line.tasks.find((one) => one.kind === 'logo')
 
-  function waiting(one: TeamTask, words: string): ReactNode {
+  function waiting(one: TeamTask): ReactNode {
     return (
       <button type="button" className="team-table__action team-table__action--attention" onClick={() => onModerate(one)}>
-        {words} · {formatNumericDate(one.item.date)}
+        {t(APPROVE[one.kind])} · {formatNumericDate(one.item.date)}
       </button>
     )
   }
 
-  /* THE FIRST COLUMN: the name opens „Podaci tima”, and a proposal's name opens its own window (the plan, R2 13). */
-  const proposal = line.sort === 'proposal' ? line.tasks[0] : undefined
-  const edit = task('edit')
-  const logo = task('logo')
+  /* THE COLUMN TIM: the name opens „Podaci tima”, and a proposal's name opens its own window (the plan, R2 13); the
+     second line is what waits about it, or the first season it scores in. */
+  function teamCell(): ReactNode {
+    if (line.sort === 'proposal') {
+      const own = { kind: kindOf(line.item), item: line.item }
 
-  const first = (
-    <button
-      type="button"
-      className="team-table__link two-lines__datum"
-      title={team === null ? undefined : t('teamTable.dataTip')}
-      onClick={() => (team === null ? proposal !== undefined && onModerate(proposal) : onOpen({ act: 'data', team }))}
-    >
-      {name}
-    </button>
-  )
-  const second =
-    proposal !== undefined
-      ? waiting(proposal, t(proposal.kind === 'proposal' ? 'teamTable.approveProposal' : proposal.kind === 'edit' ? 'teamTable.approveEdit' : 'teamTable.approveLogo'))
-      : edit !== undefined
-        ? waiting(edit, t('teamTable.approveEdit'))
-        : team?.firstSeason === undefined
-          ? null
-          : t('teamTable.scoresFrom', { season: team.firstSeason })
+      return (
+        <TwoLinesCell
+          head={head('team')}
+          first={
+            <button type="button" className="team-table__link two-lines__datum" onClick={() => onModerate(own)}>
+              {line.item.subject}
+            </button>
+          }
+          second={waiting(own)}
+        />
+      )
+    }
 
-  const members = line.sort === 'team' ? line.members.length : null
+    const team = line.team
 
-  function cell(column: TeamColumn): ReactNode {
+    return (
+      <TwoLinesCell
+        head={head('team')}
+        first={
+          <button
+            type="button"
+            className="team-table__link two-lines__datum"
+            title={t('teamTable.dataTip')}
+            onClick={() => onOpen({ act: 'data', team })}
+          >
+            {team.name}
+          </button>
+        }
+        second={
+          edit !== undefined
+            ? waiting(edit)
+            : team.firstSeason === undefined
+              ? null
+              : t('teamTable.scoresFrom', { season: team.firstSeason })
+        }
+      />
+    )
+  }
+
+  /* THE COLUMNS ČLANOVI, PROFIL AND AKCIJE: a proposal has no command of a real team (the plan), and its „Opis” opens
+     its own window. */
+  function teamOnly(column: 'members' | 'profile' | 'actions'): ReactNode {
+    if (line.sort === 'proposal') {
+      return column === 'profile' ? (
+        <TwoLinesCell
+          head={head(column)}
+          first={
+            <button
+              type="button"
+              className="team-table__action"
+              onClick={() => onModerate({ kind: kindOf(line.item), item: line.item })}
+            >
+              {t('teamTable.bio')}
+            </button>
+          }
+        />
+      ) : (
+        <TwoLinesCell head={head(column)} first={column === 'members' ? <span aria-hidden="true">–</span> : null} />
+      )
+    }
+
+    const team = line.team
+    const members = line.members.length
+
     switch (column) {
-      case 'team':
-        return <TwoLinesCell key={column} head={head(column)} first={first} second={second} />
-      case 'place':
-        return (
-          <TwoLinesCell
-            key={column}
-            head={head(column)}
-            first={<Datum whole={town}>{town}</Datum>}
-            second={country === '' ? null : <Datum whole={countryName(country)}>{countryName(country)}</Datum>}
-          />
-        )
-      case 'organizer':
-        return (
-          <TwoLinesCell
-            key={column}
-            head={head(column)}
-            first={organizer === null ? <span aria-hidden="true">–</span> : <Datum whole={organizer.name}>{organizer.name}</Datum>}
-            second={organizer === null ? null : `${organizer.memberNumber} · ${groundWord(organizer.ground, t)}`}
-          />
-        )
       case 'members':
         return (
           <TwoLinesCell
-            key={column}
             head={head(column)}
             first={
-              team === null || members === null ? (
-                <span aria-hidden="true">–</span>
-              ) : (
-                <button type="button" className="team-table__action" onClick={() => onOpen({ act: 'members', team })}>
-                  {t('teamTable.members', { count: members })}
-                </button>
-              )
+              <button type="button" className="team-table__action" onClick={() => onOpen({ act: 'members', team })}>
+                {t('teamTable.members', { count: members })}
+              </button>
             }
             second={
-              team === null ? null : (
-                <button type="button" className="team-table__action team-table__action--quiet" onClick={() => onOpen({ act: 'members', team })}>
-                  {t('teamTable.addMember')}
-                </button>
-              )
+              <button
+                type="button"
+                className="team-table__action team-table__action--quiet"
+                onClick={() => onOpen({ act: 'members', team })}
+              >
+                {t('teamTable.addMember')}
+              </button>
             }
           />
         )
       case 'profile':
         return (
           <TwoLinesCell
-            key={column}
             head={head(column)}
             first={
-              team === null ? (
-                proposal === undefined ? null : (
-                  <button type="button" className="team-table__action" onClick={() => onModerate(proposal)}>
-                    {t('teamTable.bio')}
-                  </button>
-                )
-              ) : (
-                <button
-                  type="button"
-                  className={team.bio === '' ? 'team-table__action team-table__action--quiet' : 'team-table__action'}
-                  onClick={() => onOpen({ act: 'data', team })}
-                >
-                  {t(team.bio === '' ? 'teamTable.addBio' : 'teamTable.bio')}
-                </button>
-              )
+              <button
+                type="button"
+                className={team.bio === '' ? 'team-table__action team-table__action--quiet' : 'team-table__action'}
+                onClick={() => onOpen({ act: 'data', team })}
+              >
+                {t(team.bio === '' ? 'teamTable.addBio' : 'teamTable.bio')}
+              </button>
             }
             second={
-              team === null ? null : logo !== undefined ? (
-                <button type="button" className="team-table__action team-table__action--attention" onClick={() => onModerate(logo)}>
+              logo !== undefined ? (
+                <button
+                  type="button"
+                  className="team-table__action team-table__action--attention"
+                  onClick={() => onModerate(logo)}
+                >
                   {t('teamTable.approveLogo')}
                 </button>
               ) : (
@@ -551,38 +573,49 @@ function TeamRow({
       case 'actions':
         return (
           <TwoLinesCell
-            key={column}
             head={head(column)}
             first={
-              team === null ? null : (
-                <IconAction
-                  symbol={SYMBOL.cross}
-                  word={t('teamTable.delete')}
-                  name={t('teamTable.deleteNamed', { team: team.name })}
-                  onClick={() => onOpen({ act: 'delete', team, members: members ?? 0 })}
-                />
-              )
+              <IconAction
+                symbol={SYMBOL.cross}
+                word={t('teamTable.delete')}
+                name={t('teamTable.deleteNamed', { team: team.name })}
+                onClick={() => onOpen({ act: 'delete', team, members })}
+              />
             }
           />
         )
     }
   }
 
-  return <TwoLinesRow attention={line.tasks.length > 0}>{tableColumnsKeys.map((column) => cell(column))}</TwoLinesRow>
+  return (
+    <TwoLinesRow attention={line.tasks.length > 0}>
+      {teamCell()}
+      <TwoLinesCell
+        head={head('place')}
+        first={<Datum whole={town}>{town}</Datum>}
+        second={country === '' ? null : <Datum whole={countryName(country)}>{countryName(country)}</Datum>}
+      />
+      <TwoLinesCell
+        head={head('organizer')}
+        first={organizer === null ? <span aria-hidden="true">–</span> : <Datum whole={organizer.name}>{organizer.name}</Datum>}
+        second={organizer === null ? null : `${organizer.memberNumber} · ${groundWord(organizer.ground, t)}`}
+      />
+      {teamOnly('members')}
+      {teamOnly('profile')}
+      {teamOnly('actions')}
+    </TwoLinesRow>
+  )
 }
 
-const tableColumnsKeys: readonly TeamColumn[] = tableColumns().map((column) => column.key)
 
 /** One request out of a window at a time, and the refusal it met (the shape of `RosterWindows.useOneAtATime`). */
 function useOneRequest() {
   const [working, setWorking] = useState(false)
   const [refused, setRefused] = useState<Exclude<Answer, { got: 'done' }> | null>(null)
 
+  /* No second guard of its own: the window tells off every press while `working` stands (`components/Prompt.tsx`),
+     the shape `TeamMembers.tsx` writes out for its „Da”. */
   async function send(request: () => Promise<Answer>, done: () => void) {
-    if (working) {
-      return
-    }
-
     setWorking(true)
 
     try {
@@ -655,37 +688,37 @@ function TeamData({
   const seat = team?.organizerMemberNumber ?? ''
   const seatStands = members.some((one) => one.memberNumber === seat)
   const leading = team?.leading
-  const label = (one: Competitor) => {
-    const ground = leading !== undefined && leading !== null && leading.memberNumber === one.memberNumber ? ` (${groundWord(leading.ground, t)})` : ''
-
-    return `${one.firstName} ${one.lastName} · ${one.memberNumber}${ground}`
-  }
-  const options: FieldOption[] = [
-    ...(team !== null && !seatStands
-      ? [{ value: '', labelKey: leading === undefined || leading === null ? t('teamTable.byTheRuleNobody') : t('teamTable.byTheRule', { who: `${nameOfMember(competitors, leading.memberNumber)} · ${leading.memberNumber}`, ground: groundWord(leading.ground, t) }) }]
-      : []),
-    ...members.map((one) => ({ value: one.memberNumber, labelKey: label(one) })),
-  ]
+  /* WHO THE FORM SHOWS: the seat while its member stands, otherwise whoever leads by the rule; and sent only when it
+     was changed, so a save of another field never makes the one who leads by the rule the one chosen by hand. */
+  const shown = seatStands ? seat : (leading?.memberNumber ?? '')
+  const label = (one: Competitor) =>
+    leading?.memberNumber === one.memberNumber
+      ? `${one.firstName} ${one.lastName} · ${one.memberNumber} (${groundWord(leading.ground, t)})`
+      : `${one.firstName} ${one.lastName} · ${one.memberNumber}`
+  const options: FieldOption[] = members.map((one) => ({ value: one.memberNumber, labelKey: label(one) }))
   const others = teams.filter((one) => team === null || one.id !== team.id)
 
   async function save(values: FormValues): Promise<Saving> {
     const where = whereTheTeamGoes(team === null ? null : team.id)
-    const answer = await askTheServer(where.path, theTeamAsWritten(values), where.method)
+    const chosen = String(values.organizerMemberNumber)
+    const answer = await askTheServer(
+      where.path,
+      { ...theTeamAsWritten(values), organizerMemberNumber: !seatStands && chosen === shown ? '' : chosen },
+      where.method,
+    )
 
     if (answer.got !== 'done') {
       return { said: <ServerSaid answer={answer} refusals={WHEN_THE_ADMINISTRATION_WRITES_A_TEAM} params={{ season: transfersTakeEffect(today) }} /> }
     }
 
-    const body: unknown = answer.body
-
-    return { written: typeof body === 'object' && body !== null && 'id' in body ? String(body.id) : String(team?.id) }
+    return { written: team === null ? '' : String(team.id) }
   }
 
   return (
     <Prompt title={team === null ? t('teamTable.newTeam') : t('teamTable.dataTitle', { team: team.name })} choices={[]} decline={t('teamTable.close')} onDecline={onClose}>
       <EntityEditor
         entity={TEAMS}
-        editing={record === null || record === undefined ? { mode: 'new' } : { mode: 'one', record: { ...record, organizerMemberNumber: seatStands ? seat : '' } }}
+        editing={record === null || record === undefined ? { mode: 'new' } : { mode: 'one', record: { ...record, organizerMemberNumber: shown } }}
         options={{ organizerMemberNumber: options }}
         also={(values): Record<string, FieldError> => nameError(String(values.name), addressesIn([...others]))}
         save={save}

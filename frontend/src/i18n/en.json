@@ -2450,8 +2450,6 @@
     "membersTitle": "Members of {team} ({count})",
     "logoTitle": "Team logo: {team}",
     "dataTitle": "Team details: {team}",
-    "byTheRule": "By the rule: {who} ({ground})",
-    "byTheRuleNobody": "By the rule: nobody leads the team",
     "moderate": {
       "proposal": "Team proposal: {team}",
       "edit": "Team change: {team}",

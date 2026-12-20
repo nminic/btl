@@ -2450,8 +2450,6 @@
     "membersTitle": "Članovi tima {team} ({count})",
     "logoTitle": "Logo tima: {team}",
     "dataTitle": "Podaci tima: {team}",
-    "byTheRule": "Po pravilu: {who} ({ground})",
-    "byTheRuleNobody": "Po pravilu: niko ne vodi tim",
     "moderate": {
       "proposal": "Predlog tima: {team}",
       "edit": "Izmena tima: {team}",

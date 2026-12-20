@@ -705,7 +705,6 @@ describe('a sentence with a value put into it', () => {
       /* THE SCREEN „TIMOVI” (20.12.2026): the name of a team or a member, a member number, a season, the number of
          members (a plural, so the case is the dictionary's), the words a reader searched for, and the day an item
          was sent. */
-      'teamTable.byTheRule',
       'teamTable.dataTitle',
       'teamTable.deleteNamed',
       'teamTable.deleteSays',

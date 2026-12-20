@@ -45,7 +45,7 @@ const EDIT = waiting('10', '2026-12-18', 'teamEdit', '3', {
   city: 'Skoplje',
   country: 'MK',
   body: 'Trčimo obalom Vardara i po Vodnu, a od ove zime i noćne krugove po Keju.',
-  link: 'https://vardarski.example',
+  link: '',
 })
 const LOGO = waiting('30', '2026-12-16', 'teamLogo', '2', { subject: 'Nišavski maraton klub', who: 'Bogoljub Nikolajević', memberNumber: '000005' })
 
@@ -71,6 +71,7 @@ function serving(
   queue: unknown[] = [PROPOSAL, EDIT, LOGO],
   write: (path: string, init: RequestInit | undefined) => Response | null = () => null,
   served: Team[] = teams(),
+  competitors: unknown[] = competitorsServed,
 ) {
   clearResourceCache()
 
@@ -82,7 +83,7 @@ function serving(
     return path === '/api/teams'
       ? json(served)
       : path === '/api/competitors'
-        ? json(competitorsServed)
+        ? json(competitors)
         : path === '/api/verification'
           ? json(queue)
           : null
@@ -163,7 +164,9 @@ describe('the screen „Timovi”', () => {
     const served = teams().map((one) =>
       one.id === 1
         ? { ...one, leading: { memberNumber: '000007', ground: 'longest' as const, nextMemberNumber: null, nextGround: null } }
-        : one,
+        : one.id === 4
+          ? { ...one, firstSeason: undefined }
+          : one,
     )
     const server = serving([PROPOSAL], () => null, served)
     const user = setupUser()
@@ -179,6 +182,7 @@ describe('the screen „Timovi”', () => {
     expect(within(rowOf('Fruškogorski vukovi')).getByText('000058 · predlaže')).toBeInTheDocument()
     expect(within(rowOf('Fruškogorski vukovi')).getByText('Jelena Marković')).toBeInTheDocument()
     expect(within(rowOf('Vardarski krug')).getByText('boduje od 2027')).toBeInTheDocument()
+    expect(within(rowOf('Novoosnovani tim')).queryByText(/boduje od/)).toBeNull()
 
     server.stop()
   }, SLOW)
@@ -242,7 +246,7 @@ describe('the screen „Timovi”', () => {
       'MestoSkopljeSkoplje',
       'DržavaSeverna MakedonijaSeverna Makedonija',
       'OpisTrčimo obalom Vardara i po Vodnu. Tim je otvoren i za one koji dolaze iz drugih gradova, jer nas polovina ionako putuje na trke.Trčimo obalom Vardara i po Vodnu, a od ove zime i noćne krugove po Keju. promenjeno',
-      'Linknemahttps://vardarski.example promenjeno',
+      'Linknemanema',
     ])
     expect(within(window).getByText('Anđelija Vukotić · 000003 · poslato 18.12.2026.')).toBeInTheDocument()
     /* ONE CARD, the item opened and no other of the queue (`PendingQueue`, `onlyItem`). */
@@ -334,6 +338,199 @@ describe('the screen „Timovi”', () => {
     expect(
       within(ask).getByText('Bogoljub Nikolajević vodi ovaj tim. Posle izbacivanja tim vodi Vukašin Todorović · 000011, najduže u timu.'),
     ).toBeInTheDocument()
+    await user.click(within(ask).getByRole('button', { name: 'Ne' }))
+
+    /* One who does not lead it: the question says nothing of who leads after him. */
+    await user.click(within(window).getByRole('button', { name: /Vukašin Todorović/ }))
+    const other = await screen.findByRole('dialog', { name: /Izbaci/ })
+    expect(within(other).queryByText(/vodi ovaj tim/)).toBeNull()
+
+    server.stop()
+  }, SLOW)
+
+  it('says nothing of a successor where nobody would lead after him, and that a team goes with its last member', async () => {
+    const alone = competitorsServed.filter((one) => one.teamId !== 1 || one.memberNumber === '000001')
+    const served = teams().map((one) =>
+      one.id === 2 ? { ...one, leading: { memberNumber: '000005', ground: 'chosen' as const, nextMemberNumber: null, nextGround: null } } : one,
+    )
+    const server = serving([], () => null, served, alone)
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+
+    await user.click(within(rowOf('Nišavski maraton klub')).getByRole('button', { name: 'Dodaj člana' }))
+    let window = await screen.findByRole('dialog', { name: 'Članovi tima Nišavski maraton klub (5)' })
+    await user.click(within(window).getByRole('button', { name: /Bogoljub Nikolajević/ }))
+    let ask = await screen.findByRole('dialog', { name: /Izbaci/ })
+    expect(within(ask).queryByText(/vodi ovaj tim/)).toBeNull()
+    await user.click(within(ask).getByRole('button', { name: 'Ne' }))
+    await user.click(within(window).getByRole('button', { name: 'Zatvori' }))
+
+    await user.click(within(rowOf('Dunavski trkači')).getByRole('button', { name: '1 član' }))
+    window = await screen.findByRole('dialog', { name: 'Članovi tima Dunavski trkači (1)' })
+    await user.click(within(window).getByRole('button', { name: /Vladan Đurišić/ }))
+    ask = await screen.findByRole('dialog', { name: /Izbaci/ })
+    expect(within(ask).getByText('Ovo je poslednji član tima Dunavski trkači. Posle izbacivanja tim nestaje, po postojećem pravilu.')).toBeInTheDocument()
+
+    server.stop()
+  }, SLOW)
+
+  it('opens the window of a logo from „Odobri logo”, and „Podaci tima” from the description', async () => {
+    const server = serving()
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+
+    await user.click(within(rowOf('Nišavski maraton klub')).getByRole('button', { name: 'Odobri logo' }))
+    const logo = await screen.findByRole('dialog', { name: 'Logo tima: Nišavski maraton klub' })
+    await user.click(within(logo).getByRole('button', { name: 'Zatvori' }))
+
+    await user.click(within(rowOf('Nišavski maraton klub')).getByRole('button', { name: 'Opis' }))
+    expect(await screen.findByRole('dialog', { name: 'Podaci tima: Nišavski maraton klub' })).toBeInTheDocument()
+
+    server.stop()
+  }, SLOW)
+
+  it('keeps a change and a logo whose team is gone as rows of their own, each saying what waits', async () => {
+    const gone = waiting('50', '2026-12-12', 'teamEdit', '77', { subject: 'Obrisan tim' })
+    const goneLogo = waiting('51', '2026-12-13', 'teamLogo', '78', { subject: 'Drugi obrisan tim', country: '' })
+    const server = serving([gone, goneLogo])
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+
+    expect(within(rowOf('Obrisan tim')).getByRole('button', { name: 'Odobri izmenu · 12.12.2026.' })).toBeInTheDocument()
+    expect(within(rowOf('Drugi obrisan tim')).getByRole('button', { name: 'Odobri logo · 13.12.2026.' })).toBeInTheDocument()
+    /* Its window names it by what the item says, there being no team to name it by. */
+    await setupUser().click(within(rowOf('Obrisan tim')).getByRole('button', { name: 'Opis' }))
+    expect(await screen.findByRole('dialog', { name: 'Izmena tima: Obrisan tim' })).toBeInTheDocument()
+
+    server.stop()
+  }, SLOW)
+
+  it('puts a kind back into the work list, and says there are no teams where there are none', async () => {
+    let server = serving([PROPOSAL])
+    const user = setupUser()
+    const first = renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+
+    await user.click(screen.getByRole('button', { name: 'Novi timovi 1' }))
+    expect(await screen.findByText('Nema zahteva za izabranu vrstu.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Novi timovi 1' }))
+    expect(namesIn(await table())).toEqual(['Fruškogorski vukovi'])
+    first.unmount()
+    server.stop()
+
+    forgetTheTeamTableChoice()
+    server = serving([], () => null, [])
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+
+    expect(await screen.findByText('Nema nijednog tima.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Zahteva akciju 0' }))
+    expect(await screen.findByText('Nijedan tim ne zahteva akciju.')).toBeInTheDocument()
+
+    server.stop()
+  }, SLOW)
+
+  it('goes on to the next item of the work list after a decision, and closes after the last', async () => {
+    /* A team and a change that carry no link at all, the shape of a record no route answers with a link. */
+    const { link: _teamLink, ...vardarWithNoLink } = must(teams().find((one) => one.id === 3), 'Vardarski krug')
+    const { link: _itemLink, ...editWithNoLink } = EDIT
+    const served = [...teams().filter((one) => one.id !== 3), vardarWithNoLink]
+    const server = serving([PROPOSAL, editWithNoLink], (_path, init) => (init?.method === 'GET' ? null : did()), served)
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+
+    await user.click(within(rowOf('Fruškogorski vukovi')).getByRole('button', { name: 'Fruškogorski vukovi' }))
+    const proposal = await screen.findByRole('dialog', { name: 'Predlog tima: Fruškogorski vukovi' })
+    await user.click(within(proposal).getByRole('button', { name: /^Odobri/ }))
+
+    const edit = await screen.findByRole('dialog', { name: 'Izmena tima: Vardarski krug' })
+    expect(within(edit).getByRole('row', { name: /^Link/ })).toHaveTextContent('Linknemanema')
+    await user.click(within(edit).getByRole('button', { name: /^Odobri/ }))
+
+    /* The last one decided: the window closes, and „Zahteva akciju” stays chosen (the plan, „Rešen poslednji zahtev”). */
+    expect(await screen.findByText('Nema više zahteva.')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    server.stop()
+  }, SLOW)
+
+  it('saves the data of a team through the route of the old screen, and sends the organizer only when it moved', async () => {
+    const sent: unknown[] = []
+    /* The seat of Dunavski trkači names nobody, and its founder leads it by the rule. */
+    const served = teams().map((one) =>
+      one.id === 1
+        ? { ...one, organizerMemberNumber: '', leading: { memberNumber: '000001', ground: 'founder' as const, nextMemberNumber: '000007', nextGround: 'longest' as const } }
+        : one,
+    )
+    const server = serving(
+      [],
+      (path, init) => {
+        if (init?.method === 'PUT' || init?.method === 'POST') {
+          sent.push([path, init.method, JSON.parse(String(init.body))])
+
+          return path === '/api/teams/direct' ? json({ id: 9, slug: 'zemunski-trkaci' }) : did()
+        }
+
+        return null
+      },
+      served,
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+
+    await user.click(screen.getByRole('button', { name: 'Dunavski trkači' }))
+    let window = await screen.findByRole('dialog', { name: 'Podaci tima: Dunavski trkači' })
+    expect(within(window).getByLabelText(/^Organizator tima/)).toHaveValue('000001')
+    await user.click(within(window).getByRole('button', { name: 'Sačuvaj' }))
+    await user.click(await within(window).findByRole('button', { name: 'Nazad na spisak' }))
+
+    await user.click(screen.getByRole('button', { name: 'Nišavski maraton klub' }))
+    window = await screen.findByRole('dialog', { name: 'Podaci tima: Nišavski maraton klub' })
+    await user.selectOptions(within(window).getByLabelText(/^Organizator tima/), '000011')
+    await user.click(within(window).getByRole('button', { name: 'Sačuvaj' }))
+    await user.click(await within(window).findByRole('button', { name: 'Nazad na spisak' }))
+
+    await user.click(screen.getByRole('button', { name: 'Novi tim' }))
+    window = await screen.findByRole('dialog', { name: 'Novi tim' })
+    await user.type(within(window).getByLabelText(/^Naziv tima/), 'Zemunski trkači')
+    await user.type(within(window).getByLabelText(/^Mesto/), 'Zemun')
+    await user.selectOptions(within(window).getByLabelText(/^Država/), 'RS')
+    await user.selectOptions(within(window).getByLabelText(/^Organizator tima/), '000002')
+    await user.click(within(window).getByRole('button', { name: 'Sačuvaj' }))
+    await user.click(await within(window).findByRole('button', { name: 'Nazad na spisak' }))
+
+    expect(sent.map((one) => (Array.isArray(one) ? [one[0], one[1], Reflect.get(Object(one[2]), 'organizerMemberNumber')] : one))).toEqual([
+      ['/api/teams/1', 'PUT', ''],
+      ['/api/teams/2', 'PUT', '000011'],
+      ['/api/teams/direct', 'POST', '000002'],
+    ])
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    server.stop()
+  }, SLOW)
+
+  it('says the refusal of a save in the window, deletes from the window, and opens the logo of a team', async () => {
+    const server = serving([], (_path, init) => (init?.method === 'PUT' ? refused('theNameMakesNoAddress', 409) : null))
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+
+    await user.click(screen.getByRole('button', { name: 'Vardarski krug' }))
+    const window = await screen.findByRole('dialog', { name: 'Podaci tima: Vardarski krug' })
+    await user.click(within(window).getByRole('button', { name: 'Sačuvaj' }))
+    expect(await within(window).findByRole('alert')).toBeInTheDocument()
+
+    await user.click(within(window).getByRole('button', { name: 'Obriši tim' }))
+    expect(await screen.findByRole('dialog', { name: 'Obriši tim?' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Odustani' }))
+
+    await user.click(within(rowOf('Dunavski trkači')).getByRole('button', { name: 'Logo' }))
+    const logo = await screen.findByRole('dialog', { name: 'Logo tima: Dunavski trkači' })
+    await user.click(within(logo).getByRole('button', { name: 'Zatvori' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
 
     server.stop()
   }, SLOW)
