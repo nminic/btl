@@ -74,6 +74,7 @@ class ACancellationRemembersTheBookCarriedOverTest extends DatabaseTest {
 	void everyRowOfTheTrailAndEveryLineOfTheBookThatStoodComesOutAsItWentIn() {
 		jdbc.execute("alter table membership_change drop column book_reached cascade");
 		jdbc.execute("alter table balance_entry drop column statement_line_id cascade");
+		jdbc.execute("drop function a_line_has_one_standing_surplus() cascade");
 
 		long first = competitor("009101", "00112233445566f1");
 		long second = competitor("009102", "00112233445566f2");

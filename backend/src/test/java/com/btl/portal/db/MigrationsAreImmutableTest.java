@@ -1048,11 +1048,12 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   20.12.2026, PDL „tri pitanja posle PR-a 936”, „Granica u tragu storna”): one column of the trail and its rule.
 			   Measured over the rows production holds (ACancellationRemembersTheBookCarriedOverTest). 124 and no other: main
 			   stood at V123. Changed in place on 20.12.2026 (one transfer, one surplus: the line a surplus came from and
-			   its rule), while it had been applied to no database (production at 122, QA at 123, measured read only).
+			   its rule), and again for one standing surplus a line (PDL „1f”), while it had been applied to no database
+			   (production at 122 and then 123, QA at 123, measured read only before each change).
 
 			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
 			new Applied("124", "V124__a_cancellation_that_leaves_the_credit_remembers_where_the_book_stood.sql",
-					-896002314));
+					847056432));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {
