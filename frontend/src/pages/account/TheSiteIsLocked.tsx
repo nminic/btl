@@ -59,13 +59,13 @@ export function NewTabForTheAccess({ describedBy }: { describedBy?: string }) {
  * happened, and an answer nobody is told about is a reader looking at a form that did nothing
  * (WCAG 2.2 SC 4.1.3).
  */
-export function TheSiteIsLocked() {
+export function TheSiteIsLocked({ announce = true }: { announce?: boolean }) {
   const { t } = useI18n()
   const sentence = useId()
 
   return (
     <>
-      <p id={sentence} className="field__error" role="alert">
+      <p id={sentence} className="field__error" role={announce ? 'alert' : undefined}>
         {wordsFor({ got: 'locked' }, {}, t)}
       </p>
       <NewTabForTheAccess describedBy={sentence} />

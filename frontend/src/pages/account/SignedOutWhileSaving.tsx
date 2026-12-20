@@ -44,13 +44,20 @@ export function NewTabToSignIn({ describedBy }: { describedBy?: string }) {
  *
  * @param answer the answer that is a bare 401, as `isTheSessionEnded` decided
  */
-export function SignedOutWhileSaving({ answer }: { answer: Exclude<Answer, { got: 'done' }> }) {
+export function SignedOutWhileSaving({
+  answer,
+  announce = true,
+}: {
+  answer: Exclude<Answer, { got: 'done' }>
+  /** False inside the bubble of `Toast`, which is a live region already (see `ServerSaid`). */
+  announce?: boolean
+}) {
   const { t } = useI18n()
   const sentence = useId()
 
   return (
     <>
-      <p id={sentence} className="field__error" role="alert">
+      <p id={sentence} className="field__error" role={announce ? 'alert' : undefined}>
         {wordsFor(answer, {}, t)}
       </p>
       <NewTabToSignIn describedBy={sentence} />
