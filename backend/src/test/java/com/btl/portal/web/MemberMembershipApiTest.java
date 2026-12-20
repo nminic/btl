@@ -1513,22 +1513,27 @@ class MemberMembershipApiTest {
 
 	/**
 	 * „STORNO PLAĆENE ČLANARINE STORNIRA SAMO IZNOS KNJIŽEN KAO ČLANARINA; VIŠAK KNJIŽEN U BALANS OSTAJE” (owner,
-	 * 20.12.2026, PDL „višak knjižen u balans ostaje”), for the reason „Stornirana uplata”: the season goes, the
+	 * 20.12.2026, PDL „višak knjižen u balans ostaje”), for the reason „Stornirana uplata”, and „„Drugi razlog” uz
+	 * „Da, poništava se”: višak ostaje, kao kod „Stornirane uplate”” (owner, the same day): the season goes, the
 	 * payment is marked, and the 700 he holds stays 700, with no line written; a second press finds nothing to
 	 * cancel and moves nothing. „Greška u evidenciji” keeps the counter-entry of 18.10.2026 („skida višak koji je
 	 * otišao u balans”), taken only as far as the balance reaches (19.10.2026), so there the 700 goes. One member,
-	 * one season and one book for both rows: nothing but the reason tells them apart.
+	 * one season and one book for every row: nothing but the reason tells them apart.
 	 */
 	@ParameterizedTest
-	@CsvSource({"paymentReversed, 700.00, false", "recordingError, 0.00, true"})
+	@CsvSource({"paymentReversed, -, 700.00, false", "other, vraceno uplatiocu, 700.00, false",
+			"recordingError, -, 0.00, true"})
 	void aSurplusOfAPaymentStaysOnTheBalanceWhenThePaymentIsReversedAndGoesWhenItWasAnError(String reason,
-			String after, boolean takenBack) throws Exception {
+			String note, String after, boolean takenBack) throws Exception {
 		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
 		List<String> before = bookOf(dinars);
+		String said = "-".equals(note) ? null : note;
+		Boolean undoes = "other".equals(reason) ? Boolean.TRUE : null;
 
 		assertThat(balanceOf(dinars)).isEqualByComparingTo("700.00");
 
-		assertThat(deactivated("000015", 2028, "payment", reason, null, OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		assertThat(deactivated("000015", 2028, "payment", reason, said, undoes, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
 
 		assertThat(seasonsOf(dinars)).containsExactly("2027 feeExempt -");
 		assertThat(paymentsOf(dinars)).containsExactly("2028 cancelled " + reason);
@@ -1541,10 +1546,96 @@ class MemberMembershipApiTest {
 		/* THE SECOND PRESS: the season is gone, so nothing is cancelled and nothing is written. */
 		List<String> afterTheFirst = bookOf(dinars);
 
-		assertThat(deactivated("000015", 2028, "payment", reason, null, OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		assertThat(deactivated("000015", 2028, "payment", reason, said, undoes, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
 		assertThat(bookOf(dinars)).isEqualTo(afterTheFirst);
 		assertThat(balanceOf(dinars)).isEqualByComparingTo(after);
-		assertThat(reasonsOf(dinars)).containsExactly("2028 cancelled payment " + reason + " -");
+		assertThat(reasonsOf(dinars)).containsExactly("2028 cancelled payment " + reason + " " + note);
+	}
+
+	/** The key of the book a cancellation's trail remembered (V124), by season. */
+	private List<String> bookReachedOf(long competitor) {
+		return db.sql("select season || ' ' || coalesce(reason, '-') || ' ' || coalesce(book_reached::text, '-')"
+						+ " from membership_change where competitor_id = ? order by id")
+				.param(competitor).query(String.class).list();
+	}
+
+	private long lastLineOf(long competitor) {
+		return db.sql("select max(id) from balance_entry where competitor_id = ?").param(competitor)
+				.query(Long.class).single();
+	}
+
+	/** The season paid again, after the cancellation, with what arrived this time. */
+	private void paidAgain(long competitor, String received) {
+		long again = db.sql("insert into payment (competitor_id, season, price_row_id, amount, currency, fee, method,"
+						+ " state, recorded_at, recorded_by_name, received) values (?, 2028,"
+						+ " (select id from price_row order by sort_order limit 1), 4800.00, 'RSD', 0, 'ips', 'recorded',"
+						+ " timestamptz '2027-11-25 10:00:00+00', 'Blagajnik Probni', ?::numeric) returning id")
+				.params(competitor, received).query(Long.class).single();
+		db.sql("insert into membership (competitor_id, season, basis, payment_id) values (?, 2028, 'payment', ?)")
+				.params(competitor, again).update();
+	}
+
+	/**
+	 * „GRANICA U TRAGU STORNA: ZAPIS STORNA PAMTI DOKLE JE KNJIGA BALANSA STIGLA, PA KASNIJI STORNO ISTE SEZONE (NPR.
+	 * „GREŠKA U EVIDENCIJI” NOVE UPLATE) NE SKIDA VIŠAK KOJI JE RANIJI STORNO OSTAVIO” (owner, 20.12.2026, V124). The
+	 * 1200 left by „Stornirana uplata” (or by „Drugi razlog” undoing the payment), then 2028 paid again, then that
+	 * payment cancelled for „Greška u evidenciji” or changed to an exemption: the old 1200 is no longer the season's,
+	 * and the balance stays 700. Measured on PR 936 before V124: the 700 went to nought.
+	 *
+	 * <p>The second payment sends 5100, so it credits a surplus of its own, 300, and that one IS taken back: the key
+	 * closes the earlier pass and not the season, so a reading that dropped every credit of the season, or that took
+	 * the old one with the new, would not pass.
+	 */
+	@ParameterizedTest
+	@CsvSource({"paymentReversed, -, cancelled", "paymentReversed, -, madeAnExemption",
+			"other, vraceno uplatiocu, cancelled"})
+	void theSurplusAnEarlierCancellationLeftIsNotTakenBackWhenTheSeasonIsPaidAgainAndCancelled(String reason,
+			String note, String door) throws Exception {
+		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+		long theBookBefore = lastLineOf(dinars);
+
+		assertThat(deactivated("000015", 2028, "payment", reason, "-".equals(note) ? null : note,
+				"other".equals(reason) ? Boolean.TRUE : null, OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		assertThat(bookReachedOf(dinars)).containsExactly("2028 " + reason + " " + theBookBefore);
+
+		paidAgain(dinars, "5100.00");
+		lineIn(dinars, "300.00", "RSD", "overpayment", 2028);
+		assertThat(balanceOf(dinars)).isEqualByComparingTo("1000.00");
+
+		MockHttpServletResponse answer = "cancelled".equals(door)
+				? deactivated("000015", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS)
+				: changed("000015", "{\"from\": \"payment\", \"to\": \"feeExempt\"}", OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).isEqualTo(200);
+		assertThat(bookOf(dinars)).as("what the second act took back").endsWith("reversal -300.00 2028");
+		assertThat(balanceOf(dinars)).isEqualByComparingTo("700.00");
+	}
+
+	/**
+	 * ONLY A CANCELLATION THAT LEAVES THE CREDIT REMEMBERS THE BOOK. „Odustajanje” leaves the payment standing and a
+	 * reactivation stands on it, so its surplus is still the season's; „Greška u evidenciji” writes a reversal, which
+	 * closes the season by itself; „Drugi razlog” that leaves the payment has nothing to remember.
+	 */
+	@ParameterizedTest
+	@CsvSource({"withdrawal, -, -", "recordingError, -, -", "other, zato, false"})
+	void aCancellationThatTakesTheCreditOrLeavesThePaymentRemembersNothing(String reason, String note, String undoes)
+			throws Exception {
+		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+
+		assertThat(deactivated("000015", 2028, "payment", reason, "-".equals(note) ? null : note,
+				"-".equals(undoes) ? null : Boolean.valueOf(undoes), OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		assertThat(bookReachedOf(dinars)).containsExactly("2028 " + reason + " -");
+	}
+
+	/** A season on a balance left for „Stornirana uplata” writes its reversal, and remembers nothing (V124). */
+	@Test
+	void aBalanceLeftRemembersNothing() throws Exception {
+		HeldOn.season(db, member, 2028, "balance");
+
+		assertThat(deactivated("000005", 2028, "balance", "paymentReversed", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(bookReachedOf(member)).containsExactly("2028 paymentReversed -");
 	}
 
 	private MockHttpServletResponse paymentOf(String number, String season, String email) throws Exception {

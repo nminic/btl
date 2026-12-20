@@ -162,9 +162,11 @@ import java.util.Set;
  * <p><b>THE FOUR REASONS (19.12.2026)</b>: every reason takes the membership row away and writes the trail
  * with its reason and note (V121). „Stornirana uplata” and „Greška u evidenciji” also mark the payment
  * cancelled, give back what the season held against the balance and hand its line of a bank statement back
- * to the lines that wait; „Stornirana uplata” gives back only what the season took off the balance and leaves
- * the surplus it credited there, „Storno plaćene članarine stornira samo iznos knjižen kao članarina; višak
- * knjižen u balans ostaje” (owner, 20.12.2026); „Odustajanje” leaves the payment and the book as they were, and the payment that
+ * to the lines that wait; „Stornirana uplata”, and „Drugi razlog” with the payment undone, give back only what the
+ * season took off the balance and leave the surplus it credited there, „Storno plaćene članarine stornira samo iznos
+ * knjižen kao članarina; višak knjižen u balans ostaje” and „„Drugi razlog” uz „Da, poništava se”: višak ostaje, kao
+ * kod „Stornirane uplate”” (owner, 20.12.2026), and the trail of such a cancellation of a payment remembers how far
+ * his book had come (V124); „Odustajanje” leaves the payment and the book as they were, and the payment that
  * stands is what a reactivation stands on. „Drugi razlog” does either, as the administrator chooses: „Uz
  * „Drugi razlog” administrator pri deaktiviranju bira i da li se uplata poništava” (owner, 19.12.2026, chosen
  * between the outcomes put to him), and the choice is {@link Cancelling#undoesThePayment}, asked only of a
@@ -521,21 +523,47 @@ class MemberMembershipApi {
 		boolean ofTheSeasonOnSale = season == onSale;
 		ASeasonBegins.Before seated = ofTheSeasonOnSale ? teamsAndPairs.before(member.get(), season, now) : null;
 
-		/* THE TRAIL FIRST, because a cancelled payment names it (V121). */
-		long change = trail(member.get(), season, "cancelled", held.get().basis(), null, typed.reason(), note,
-				asking.account(), name);
+		/* WHETHER THE PAYMENT IS UNDONE, AND WHETHER ITS SURPLUS STAYS. The payment stays, by the owner's decision of
+		   19.12.2026, „Storno ne briše uplatu: zapis ostaje sa iznosom, označen kao storniran, uz razlog, ko i kad”.
+		   Two of the four reasons undo it, „Stornirana uplata i Greška u evidenciji poništavaju uplatu (zapis ostaje,
+		   označen)”; „Odustajanje” leaves it as it was, „Odustajanje: članstvo prestaje, uplata ostaje zabeležena, bez
+		   povraćaja”, and it is the payment a reactivation stands on; and „Drugi razlog” does what the administrator
+		   chose, „da” being exactly „Stornirana uplata”.
 
-		/* THE MEMBERSHIP OF THE SEASON GOES, whatever the reason: he is not a member of it any more.
-
-		   AND THE PAYMENT STAYS, by the owner's decision of 19.12.2026, „Storno ne briše uplatu: zapis ostaje sa
-		   iznosom, označen kao storniran, uz razlog, ko i kad”. Two of the four reasons undo it, „Stornirana uplata
-		   i Greška u evidenciji poništavaju uplatu (zapis ostaje, označen)”, and it is marked cancelled, naming the
-		   trail row above; „Odustajanje” leaves it as it was, „Odustajanje: članstvo prestaje, uplata ostaje
-		   zabeležena, bez povraćaja”, and it is the payment a reactivation stands on; and „Drugi razlog” does what
-		   the administrator chose, „da” being exactly „Stornirana uplata”. */
+		   OF THE ONES THAT UNDO IT, ONLY „GREŠKA U EVIDENCIJI” TAKES THE SURPLUS BACK. The owner, 20.12.2026: „Storno
+		   plaćene članarine stornira samo iznos knjižen kao članarina; višak knjižen u balans ostaje”, and „„Drugi
+		   razlog” uz „Da, poništava se”: višak ostaje, kao kod „Stornirane uplate”.” The counter-entry of the surplus of
+		   18.10.2026 stays for „Greška u evidenciji” and for the change of a payment into an exemption. */
 		boolean undoes = UNDOING.contains(typed.reason())
 				|| (asksAboutThePayment && typed.undoesThePayment());
+		boolean theCreditStays = undoes && !RECORDING_ERROR.equals(typed.reason());
 
+		/* WHAT THE SEASON HELD AGAINST THE BALANCE COMES BACK OFF IT, by a line of its own, under the lock taken above
+		   (see `BalanceBook.reversed`), and only where the reason undoes what was booked: „bez povraćaja” of a
+		   withdrawal gives nothing back, and a reactivation on the same payment then books nothing either. An
+		   exemption held nothing, and nothing is written for it. Where the surplus stays, only what the season took
+		   comes back.
+
+		   BEFORE THE TRAIL, because the trail of a cancellation that leaves the credit remembers how far the book has
+		   come (below), and the line given back here is part of the book it has come to. */
+		if (theCreditStays) {
+			book.reversedLeavingTheCredit(member.get(), season, currencyOf.of(member.get()), asking.account(), name);
+		} else if (undoes) {
+			book.reversed(member.get(), season, currencyOf.of(member.get()), asking.account(), name);
+		}
+
+		/* THE TRAIL BEFORE THE PAYMENT IS MARKED, because a cancelled payment names it (V121). And a cancellation of a
+		   payment that leaves the credit remembers the last line of his book: „Granica u tragu storna: zapis storna
+		   pamti dokle je knjiga balansa stigla, pa kasniji storno iste sezone (npr. „Greška u evidenciji” nove uplate)
+		   ne skida višak koji je raniji storno ostavio” (owner, 20.12.2026, V124). Without it the surplus left here
+		   would still be the season's when it is paid again. */
+		Long bookReached = theCreditStays && Basis.PAYMENT.word().equals(held.get().basis())
+				? book.lastLineOf(member.get()).orElse(null)
+				: null;
+		long change = trail(member.get(), season, "cancelled", held.get().basis(), null, typed.reason(), note,
+				bookReached, asking.account(), name);
+
+		/* THE MEMBERSHIP OF THE SEASON GOES, whatever the reason: he is not a member of it any more. */
 		db.sql("delete from membership where competitor_id = ? and season = ?").params(member.get(), season).update();
 
 		if (undoes && held.get().paymentId() != null) {
@@ -549,23 +577,6 @@ class MemberMembershipApi {
 		   „What a season that is not on sale does not move"). */
 		if (ofTheSeasonOnSale) {
 			teamsAndPairs.cancelled(member.get(), season, now, seated);
-		}
-
-		/* WHAT THE SEASON HELD AGAINST THE BALANCE COMES BACK OFF IT, by a line of its own, under the
-		   lock taken above (see `BalanceBook.reversed`), and only where the reason undoes what was booked:
-		   „bez povraćaja” of a withdrawal gives nothing back, and a reactivation on the same payment then
-		   books nothing either. An exemption held nothing, and nothing is written for it.
-
-		   AND „STORNIRANA UPLATA” GIVES BACK WHAT THE SEASON TOOK AND LEAVES THE SURPLUS IT CREDITED: „Storno
-		   plaćene članarine stornira samo iznos knjižen kao članarina; višak knjižen u balans ostaje” (owner,
-		   20.12.2026). „Greška u evidenciji” and „Drugi razlog” with the payment undone keep the counter-entry of
-		   the credit of 18.10.2026: for the first that is the coordinator's derivation from the review's
-		   „Odustajanje i greška u evidenciji zadržavaju zasebna pravila”, for the second nothing has been decided
-		   and the reversal stays as it was. */
-		if (undoes && PAYMENT_REVERSED.equals(typed.reason())) {
-			book.reversedLeavingTheCredit(member.get(), season, currencyOf.of(member.get()), asking.account(), name);
-		} else if (undoes) {
-			book.reversed(member.get(), season, currencyOf.of(member.get()), asking.account(), name);
 		}
 
 		/* AND THE PROMISE OF THAT SEASON IS GONE, so his next look at „Moja članarina" mints a new
@@ -888,17 +899,17 @@ class MemberMembershipApi {
 	private void trail(long member, int season, String action, String before, String after, long account,
 			String name) {
 
-		trail(member, season, action, before, after, null, null, account, name);
+		trail(member, season, action, before, after, null, null, null, account, name);
 	}
 
 	/** The trail with the reason and the note of a deactivation (V121), and the key it was written under. */
 	private long trail(long member, int season, String action, String before, String after, String reason,
-			String note, long account, String name) {
+			String note, Long bookReached, long account, String name) {
 
 		return db.sql("insert into membership_change (competitor_id, season, action, basis_before, basis_after,"
-						+ " reason, note, decided_by, decided_by_name, decided_at)"
-						+ " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id")
-				.params(member, season, action, before, after, reason, note, account, name,
+						+ " reason, note, book_reached, decided_by, decided_by_name, decided_at)"
+						+ " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id")
+				.params(member, season, action, before, after, reason, note, bookReached, account, name,
 						Timestamp.from(clock.instant()))
 				.query(Long.class).single();
 	}

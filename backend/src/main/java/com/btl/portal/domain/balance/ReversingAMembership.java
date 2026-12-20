@@ -92,16 +92,23 @@ public final class ReversingAMembership {
 	}
 
 	/**
-	 * The lines one season holds now: the ones naming it, after the last reversal of it, in the order
-	 * they were written.
+	 * The lines one season holds now: the ones naming it, after the last reversal of it and after the key of
+	 * the book its last cancellation that left the credit remembered, in the order they were written.
 	 *
-	 * @param book every line of ONE member's book, in any order
+	 * <p><b>AFTER THE KEY THE TRAIL REMEMBERED.</b> The owner, 20.12.2026: „Granica u tragu storna: zapis storna
+	 * pamti dokle je knjiga balansa stigla, pa kasniji storno iste sezone (npr. „Greška u evidenciji” nove uplate)
+	 * ne skida višak koji je raniji storno ostavio.” A cancellation that leaves the credit and finds nothing spent
+	 * writes no reversal, so the reversal alone does not close that payment's pass; the key does (V124).
+	 *
+	 * @param book        every line of ONE member's book, in any order
+	 * @param bookReached the key of the last line of his book when the season was last cancelled leaving its
+	 *                    credit, or nought when it never was; only lines written after it are the season's now
 	 */
-	public static List<BookLine> whatTheSeasonHolds(List<BookLine> book, int season) {
+	public static List<BookLine> whatTheSeasonHolds(List<BookLine> book, int season, long bookReached) {
 		Objects.requireNonNull(book, "book");
 
 		List<BookLine> ofTheSeason = book.stream()
-				.filter(line -> Objects.equals(line.season(), season))
+				.filter(line -> Objects.equals(line.season(), season) && line.id() > bookReached)
 				.sorted(Comparator.comparingLong(BookLine::id))
 				.toList();
 
@@ -122,15 +129,16 @@ public final class ReversingAMembership {
 	 * already reversed - or when it holds a credit and the balance has nothing left to take it from.
 	 * A credit is taken back only as far as the balance reaches (see the head of this class).
 	 *
-	 * @param book  every line of ONE member's book
-	 * @param today the money he is billed in today
+	 * @param book        every line of ONE member's book
+	 * @param bookReached as {@link #whatTheSeasonHolds} reads it
+	 * @param today       the money he is billed in today
 	 */
-	public static Optional<Reversal> reversal(List<BookLine> book, int season, Currency today) {
+	public static Optional<Reversal> reversal(List<BookLine> book, int season, long bookReached, Currency today) {
 		Objects.requireNonNull(today, "today");
 
 		BigDecimal held = BigDecimal.ZERO;
 
-		for (BookLine line : whatTheSeasonHolds(book, season)) {
+		for (BookLine line : whatTheSeasonHolds(book, season, bookReached)) {
 			held = held.add(inHisMoney(line, today));
 		}
 
@@ -152,15 +160,17 @@ public final class ReversingAMembership {
 	 * surplus the season credited stays on the balance (the head of this class, „Except when the payment itself is
 	 * reversed"), so nothing here is capped: giving back cannot take the balance below nothing.
 	 *
-	 * @param book  every line of ONE member's book
-	 * @param today the money he is billed in today
+	 * @param book        every line of ONE member's book
+	 * @param bookReached as {@link #whatTheSeasonHolds} reads it
+	 * @param today       the money he is billed in today
 	 */
-	public static Optional<Reversal> reversalOfWhatItTook(List<BookLine> book, int season, Currency today) {
+	public static Optional<Reversal> reversalOfWhatItTook(List<BookLine> book, int season, long bookReached,
+			Currency today) {
 		Objects.requireNonNull(today, "today");
 
 		BigDecimal took = BigDecimal.ZERO;
 
-		for (BookLine line : whatTheSeasonHolds(book, season)) {
+		for (BookLine line : whatTheSeasonHolds(book, season, bookReached)) {
 			if (line.reason() == Reason.MEMBERSHIP) {
 				took = took.add(inHisMoney(line, today));
 			}
@@ -192,10 +202,11 @@ public final class ReversingAMembership {
 	 * moneys among the lines a season holds is a book this portal cannot write, and it is refused
 	 * rather than answered with one of the two.
 	 */
-	public static Balance.Money whatItTook(List<BookLine> book, int season, Currency ifItTookNothing) {
+	public static Balance.Money whatItTook(List<BookLine> book, int season, long bookReached,
+			Currency ifItTookNothing) {
 		Objects.requireNonNull(ifItTookNothing, "ifItTookNothing");
 
-		List<BookLine> spends = whatTheSeasonHolds(book, season).stream()
+		List<BookLine> spends = whatTheSeasonHolds(book, season, bookReached).stream()
 				.filter(line -> line.reason() == Reason.MEMBERSHIP)
 				.toList();
 

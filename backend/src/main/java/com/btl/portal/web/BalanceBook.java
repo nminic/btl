@@ -420,7 +420,8 @@ class BalanceBook {
 	 * @param ifItTookNothing the currency to answer nothing in, which is his today
 	 */
 	Balance.Money whatAMembershipTook(long competitorId, int season, Currency ifItTookNothing) {
-		return ReversingAMembership.whatItTook(linesOf(competitorId), season, ifItTookNothing);
+		return ReversingAMembership.whatItTook(linesOf(competitorId), season, bookReached(competitorId, season),
+				ifItTookNothing);
 	}
 
 	/**
@@ -451,8 +452,8 @@ class BalanceBook {
 	Optional<ReversingAMembership.Reversal> reversed(long competitorId, int season, Currency today,
 			Long account, String accountName) {
 
-		return written(competitorId, season, ReversingAMembership.reversal(linesOf(competitorId), season, today),
-				account, accountName);
+		return written(competitorId, season, ReversingAMembership.reversal(linesOf(competitorId), season,
+				bookReached(competitorId, season), today), account, accountName);
 	}
 
 	/**
@@ -469,7 +470,8 @@ class BalanceBook {
 			Long account, String accountName) {
 
 		return written(competitorId, season,
-				ReversingAMembership.reversalOfWhatItTook(linesOf(competitorId), season, today), account, accountName);
+				ReversingAMembership.reversalOfWhatItTook(linesOf(competitorId), season, bookReached(competitorId, season),
+						today), account, accountName);
 	}
 
 	/** The line of a reversal, written as it was decided, or nothing written when there is none. */
@@ -499,6 +501,32 @@ class BalanceBook {
 		db.sql("delete from balance_promise where competitor_id = ? and season = ?")
 				.params(competitorId, season)
 				.update();
+	}
+
+	/**
+	 * HOW FAR HIS BOOK HAD COME WHEN THE SEASON WAS LAST CANCELLED LEAVING ITS CREDIT (V124), or nought when it never
+	 * was: the key {@link ReversingAMembership#whatTheSeasonHolds} reads the season's lines after. The owner, 20.12.2026:
+	 * „zapis storna pamti dokle je knjiga balansa stigla”. The latest is the one that counts, since every later pass
+	 * is written after it.
+	 */
+	private long bookReached(long competitorId, int season) {
+		return db.sql("select coalesce(max(book_reached), 0) from membership_change where competitor_id = ?"
+						+ " and season = ?")
+				.params(competitorId, season)
+				.query(Long.class)
+				.single();
+	}
+
+	/**
+	 * THE KEY OF THE LAST LINE OF HIS BOOK, or nothing for an empty book: what a cancellation that leaves the credit
+	 * writes into its trail (V124), read under the lock the caller holds on his row, so no line can be written
+	 * between this and the trail.
+	 */
+	Optional<Long> lastLineOf(long competitorId) {
+		return Optional.ofNullable(db.sql("select max(id) from balance_entry where competitor_id = ?")
+				.param(competitorId)
+				.query(Long.class)
+				.single());
 	}
 
 	/** Every line of one member's book, as it stands. The order is the domain's to impose. */

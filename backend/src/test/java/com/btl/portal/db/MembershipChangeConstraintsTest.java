@@ -80,6 +80,12 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 				+ ", " + note + ")";
 	}
 
+	/** A row that remembers how far the book had come (V124), with the reason it says. */
+	private static String remembering(String values, String reason, String bookReached) {
+		return "insert into membership_change (" + COLUMNS + ", reason, note, book_reached) values (" + values + ", "
+				+ reason + ", " + ("'other'".equals(reason) ? "'zato'" : "null") + ", " + bookReached + ")";
+	}
+
 	private static String changeWithId(String id, String values) {
 		return "insert into membership_change (id, " + COLUMNS + ", reason, note) values (" + id + ", " + values
 				+ ", 'recordingError', null)";
@@ -156,6 +162,16 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 				Violation.of("membership_change_a_balance_is_left_two_ways",
 						changeSaying(THE_MEMBER + ", 2028, 'cancelled', 'balance', null, " + THE_MODERATOR
 								+ ", 'Moderator Probni', " + AN_INSTANT, "'other'", "'zato'")),
+				/* HOW FAR THE BOOK HAD COME (V124, owner 20.12.2026, „Granica u tragu storna”): only a cancellation of
+				   a payment that leaves the credit remembers it, so each of the three conditions is broken by itself. */
+				Violation.of("membership_change_book_reached_by_a_credit_left",
+						remembering(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'recordingError'", "7")),
+				Violation.of("membership_change_book_reached_by_a_credit_left",
+						remembering(THE_MEMBER + ", 2028, 'cancelled', 'balance', null, " + THE_MODERATOR
+								+ ", 'Moderator Probni', " + AN_INSTANT, "'paymentReversed'", "7")),
+				Violation.of("membership_change_book_reached_by_a_credit_left",
+						remembering(THE_MEMBER + ", 2028, 'basisChanged', 'payment', 'feeExempt', " + THE_MODERATOR
+								+ ", 'Moderator Probni', " + AN_INSTANT, "null", "7")),
 				Violation.of("membership_change_basis_before_known",
 						change(THE_MEMBER + ", 2028, 'basisChanged', 'honorary', 'payment', " + THE_MODERATOR
 								+ ", 'Moderator Probni', " + AN_INSTANT)),
@@ -275,6 +291,9 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 						+ ", 'Moderator Probni', " + AN_INSTANT, "'paymentReversed'", "null"),
 				change(THE_MEMBER + ", 2028, 'reactivated', null, 'payment', " + THE_MODERATOR
 						+ ", 'Moderator Probni', " + AN_INSTANT),
+				/* A cancellation of a payment that left the credit, for either reason that leaves it (V124). */
+				remembering(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'paymentReversed'", "7"),
+				remembering(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'other'", "7"),
 				/* And an account already gone, its name standing. */
 				change(THE_MEMBER + ", 2028, 'cancelled', 'payment', null, null, 'Moderator Probni', "
 						+ AN_INSTANT));
@@ -297,7 +316,7 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 						+ " current_schema() and table_name = 'membership_change' order by ordinal_position")
 				.query(String.class).list())
 				.containsExactly("id", "competitor_id", "season", "action", "basis_before", "basis_after",
-						"decided_by", "decided_by_name", "decided_at", "reason", "note");
+						"decided_by", "decided_by_name", "decided_at", "reason", "note", "book_reached");
 	}
 
 	/** A line of the trail is written once. Asked over the season, which a correction would move. */
@@ -324,7 +343,8 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 			"basis_after = 'feeExempt' | cannot be changed once written",
 			"decided_at = timestamptz '2026-10-19 09:00:00+00' | cannot be changed once written",
 			"reason = 'withdrawal' | cannot be changed once written",
-			"note = 'kasnije' | cannot be changed once written"})
+			"note = 'kasnije' | cannot be changed once written",
+			"book_reached = 7 | cannot be changed once written"})
 	void everyOtherColumnOfAWrittenLineIsHeldToo(String assignment, String refusal) {
 		assertThatThrownBy(() -> db.sql("update membership_change set " + assignment).update())
 				.as("%s was let through", assignment)
