@@ -807,14 +807,20 @@ describe('a queue of things waiting, on the answer the server gives', () => {
 /** Every team as a signed in MEMBER is answered one: no seat at all, and a yes or a
  *  no about his own. Built out of the generated file rather than written here, so the
  *  rosters and the seats stay the portal's own. */
-function teamsAsAMemberIsAnswered(reader: string): Record<string, unknown>[] {
+function teamsAsAMemberIsAnswered(
+  reader: string,
+  administers: (seat: unknown, slug: unknown) => boolean = (seat) => seat === reader,
+): Record<string, unknown>[] {
   const file: Record<string, unknown>[] = JSON.parse(
     readFileSync(join(process.cwd(), 'src/test/mock/teams.json'), 'utf-8'),
   )
 
+  /* Both fields, as `TeamApi` answers every member: the SEAT and the RIGHT. They agree unless a case
+     says otherwise through `administers`. */
   return file.map(({ organizerMemberNumber: seat, ...rest }) => ({
     ...rest,
     foundedByMe: seat === reader,
+    administeredByMe: administers(seat, rest.slug),
   }))
 }
 
@@ -840,6 +846,79 @@ describe('the controls of a team, on the answer a member is given', () => {
 
       expect(screen.queryByRole('heading', { name: 'Izmena tima' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /Pošalji izmenu/ })).not.toBeInTheDocument()
+    } finally {
+      stop()
+    }
+  })
+
+  it('opens it for a member who leads by the rule and founded nothing', async () => {
+    /* The right and the seat disagree: 000011 is told `foundedByMe` false beside `administeredByMe`
+       true on this team (the founder left it and the rule gave it to him, PDL 21.09.2026, R2), and the
+       screen asks the second. Read off the first he was sent to the front page. */
+    const { stop } = answering(
+      teamsAsAMemberIsAnswered('000011', (_seat, slug) => slug === 'nisavski-maraton-klub'),
+      '/api/teams',
+    )
+
+    try {
+      renderAt('/sr/tim/nisavski-maraton-klub/izmena', 'competitor', '000011')
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Izmena tima' }),
+      ).toBeVisible()
+    } finally {
+      stop()
+    }
+  })
+
+  it('draws „Izmeni" on the page of a team for a member who leads by the rule and founded nothing', async () => {
+    /* The buttons of the team's own page ask the same field as the screen they open (PENDING S-k2-1). */
+    const { stop } = answering(
+      teamsAsAMemberIsAnswered('000011', (_seat, slug) => slug === 'nisavski-maraton-klub'),
+      '/api/teams',
+    )
+
+    try {
+      renderAt('/sr/tim/nisavski-maraton-klub', 'competitor', '000011')
+
+      expect(await screen.findByRole('link', { name: 'Izmeni' })).toBeVisible()
+    } finally {
+      stop()
+    }
+  })
+
+  it('draws no „Izmeni" on the page of a team for the founder the rule does not lead by', async () => {
+    const { stop } = answering(
+      teamsAsAMemberIsAnswered('000005', () => false),
+      '/api/teams',
+    )
+
+    try {
+      renderAt('/sr/tim/nisavski-maraton-klub', 'competitor', '000005')
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Nišavski maraton klub' })).toBeVisible()
+      expect(screen.queryByRole('link', { name: 'Izmeni' })).not.toBeInTheDocument()
+    } finally {
+      stop()
+    }
+  })
+
+  it('refuses it to the founder whose seat has been given to somebody else', async () => {
+    /* The other direction of the same disagreement: 000005 holds the seat by the file and is told he
+       does not administer the team. */
+    const { stop } = answering(
+      teamsAsAMemberIsAnswered('000005', () => false),
+      '/api/teams',
+    )
+
+    try {
+      const { router } = renderAt('/sr/tim/nisavski-maraton-klub/izmena', 'competitor', '000005')
+
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe('/sr')
+      })
+
+      expect(screen.queryByRole('heading', { name: 'Izmena tima' })).not.toBeInTheDocument()
     } finally {
       stop()
     }
@@ -903,26 +982,51 @@ describe('who administers a team, on the answer a member is given', () => {
     bio: '',
   })
 
-  it('is the founder, read off foundedByMe where no seat is answered', () => {
-    /* The founder is NOT the longest-serving member here, which is what makes this
+  it('is the reader the answer says administers it, read off administeredByMe where no seat is answered', () => {
+    /* The reader is NOT the longest-serving member here, which is what makes this
        case about the field rather than about the fallback: read off
        `organizerMemberNumber`, which this answer has not got, the standing rule would
        hand the team to 000002. */
     expect(
       readerAdministers(
-        team({ foundedByMe: true }),
+        team({ foundedByMe: true, administeredByMe: true }),
         [member('000001', 2019), member('000002', 2017)],
         '000001',
       ),
     ).toBe(true)
   })
 
-  it('is not the reader where the answer says they founded nothing', () => {
-    /* False and absent are two sentences and this is the first: somebody is asking,
-       and the seat is not theirs. */
+  it('is the member who leads by the rule and did not found it', () => {
+    /* THE SEAT AND THE RIGHT DISAGREE, in the direction this was wrong in until 20.12.2026
+       (PENDING S-k2-1): `foundedByMe` false and `administeredByMe` true. Read off the seat this was a
+       no, and the member who leads by R2 had no button on the page of his own team. */
     expect(
       readerAdministers(
-        team({ foundedByMe: false }),
+        team({ foundedByMe: false, administeredByMe: true }),
+        [member('000001', 2019), member('000002', 2017)],
+        '000001',
+      ),
+    ).toBe(true)
+  })
+
+  it('is not the founder whose seat holds him and who the rule does not lead by', () => {
+    /* The other direction: `foundedByMe` true and `administeredByMe` false, a founder whose seat
+       was given to somebody else. */
+    expect(
+      readerAdministers(
+        team({ foundedByMe: true, administeredByMe: false }),
+        [member('000001', 2017), member('000002', 2019)],
+        '000001',
+      ),
+    ).toBe(false)
+  })
+
+  it('is not the reader where the answer says they do not administer it', () => {
+    /* False and absent are two sentences and this is the first: somebody is asking,
+       and the right is not theirs. */
+    expect(
+      readerAdministers(
+        team({ foundedByMe: false, administeredByMe: false }),
         [member('000001', 2019), member('000002', 2017)],
         '000001',
       ),
@@ -939,22 +1043,8 @@ describe('who administers a team, on the answer a member is given', () => {
        empty, and the rule may not be reached for it. */
     expect(
       readerAdministers(
-        team({ foundedByMe: false }),
+        team({ foundedByMe: false, administeredByMe: false }),
         [member('000001', 2017), member('000002', 2019)],
-        '000001',
-      ),
-    ).toBe(false)
-  })
-
-  it('is not the reader whose seat it is once they have left the team', () => {
-    /* `foundedByMe` compares the seat with the caller and says nothing about the
-       roster, so the half of the rule it cannot carry is asked here: a moderator
-       moving the founder to another team empties the seat without touching the
-       field. */
-    expect(
-      readerAdministers(
-        team({ foundedByMe: true }),
-        [{ ...member('000001', 2019), teamId: 2 }, member('000002', 2017)],
         '000001',
       ),
     ).toBe(false)
