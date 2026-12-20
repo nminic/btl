@@ -158,6 +158,71 @@ class ARegistrationIsDeletedApiTest {
 		assertThat(hisAccount).as("the two keys must differ for the log to be measured").isNotEqualTo(him);
 	}
 
+	/**
+	 * „UPARENA NEPOTVRĐENA UPLATA BLOKIRA „OBRIŠI PRIJAVU” DOK SE NE RAZREŠI ILI ODVEŽE. Server proverava uslov pri
+	 * izvršenju” (owner, 20.12.2026, R2), and „Uparena uplata sprečava samo administraciju da obriše prijavu, ne i člana
+	 * da sam obriše nalog” (20.12.2026, phase 3 (a)).
+	 *
+	 * <p>A line of a statement paid by „BORKO OLAR” names all four of that name; unbound from the three others it is
+	 * paired with him alone. Two such lines: the administration is refused while either waits, and neither list offers
+	 * him; unbound from one, the other still holds him; unbound from both, he goes. His namesake, with no line of his
+	 * own, is offered and deletable the whole time, so the hold is his and not the table's. And he himself may still
+	 * leave while a line holds the administration's hand.
+	 */
+	@Test
+	void aPaymentPairedWithHimKeepsTheAdministrationFromDeletingHimUntilItIsUnbound() throws Exception {
+		long first = aLineOfBorko("N1");
+		long second = aLineOfBorko("N2");
+
+		assertThat(deleting(String.valueOf(him), OVER_THE_MEMBERS).getStatus()).isEqualTo(404);
+		assertThat(stands(him)).isTrue();
+		assertThat(offered().get(him)).as("the list offered a registration a paired payment holds").isFalse();
+		assertThat(offered().get(theNamesake)).isTrue();
+
+		unbound(first, him);
+
+		assertThat(deleting(String.valueOf(him), OVER_THE_MEMBERS).getStatus())
+				.as("the second line still pairs him").isEqualTo(404);
+
+		unbound(second, him);
+
+		assertThat(offered().get(him)).isTrue();
+		assertThat(deleting(String.valueOf(him), OVER_THE_MEMBERS).getStatus()).isEqualTo(204);
+		assertThat(stands(him)).isFalse();
+	}
+
+	/** HE HIMSELF MAY LEAVE while a paired payment holds the administration's hand (owner, 20.12.2026, phase 3 (a)). */
+	@Test
+	void aPaymentPairedWithHimDoesNotKeepHimFromLeavingHimself() throws Exception {
+		aLineOfBorko("N3");
+
+		assertThat(deleting(String.valueOf(him), OVER_THE_MEMBERS).getStatus()).isEqualTo(404);
+		assertThat(sent(delete("/api/me").with(csrf()), HIS_ADDRESS).getStatus()).isEqualTo(204);
+		assertThat(stands(him)).isFalse();
+	}
+
+	/** A line of a statement paid by „BORKO OLAR”, unbound from every Borko but him, so it is paired with him alone. */
+	private long aLineOfBorko(String order) {
+		db.sql("insert into bank_statement (account, number, dated, loaded_at, loaded_by_name) values"
+				+ " ('105-0000000003284-71', 1, date '2026-12-01', now(), 'Probni') on conflict do nothing").update();
+
+		long line = db.sql("insert into bank_statement_line (statement_id, position, order_number, payer, amount, purpose,"
+						+ " season) values ((select id from bank_statement where number = 1), ?, ?, 'BORKO OLAR', 4800.00,"
+						+ " 'Clanarina', 2027) returning id")
+				.params(order.charAt(1) - '0', order).query(Long.class).single();
+
+		for (long other : List.of(theNamesake, numbered, neverRegistered)) {
+			unbound(line, other);
+		}
+
+		return line;
+	}
+
+	private void unbound(long line, long competitor) {
+		db.sql("insert into bank_statement_line_unbound (line_id, competitor_id, unbound_at, unbound_by_name)"
+				+ " values (?, ?, now(), 'Probni')").params(line, competitor).update();
+	}
+
 	private long competitor(String number) {
 		return db.sql("insert into competitor (member_number, first_name, last_name, gender, birth_date,"
 						+ " place_id, first_season, referral_code, bio, profile_hidden, birthday_shown,"
