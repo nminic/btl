@@ -41,6 +41,7 @@ export function ServerSaid({
   refusals,
   numbers = {},
   params = {},
+  announce = true,
 }: {
   /** Everything except "done": a screen that succeeded draws its own words. */
   answer: Exclude<Answer, { got: 'done' }>
@@ -51,6 +52,10 @@ export function ServerSaid({
   numbers?: Record<number, string>
   /** What those sentences interpolate, where they interpolate anything. */
   params?: TranslateParams
+  /** False where the words stand inside a live region of their own (the bubble of `Toast`), so a refusal is
+   *  not announced again as an alert inside a polite status (owner, PDL, „Oblačić poruke ostaje „samo kako sam
+   *  rekao””). Every other screen leaves it on. */
+  announce?: boolean
 }) {
   const { locale, t } = useI18n()
 
@@ -66,13 +71,13 @@ export function ServerSaid({
      that draws an answer (owner, 22.10.2026, `TheSiteIsLocked.tsx`). Forty screens reach it through
      this component, which is why it is drawn here and not once per screen. */
   if (answer.got === 'locked') {
-    return <TheSiteIsLocked />
+    return <TheSiteIsLocked announce={announce} />
   }
 
   /* THE SESSION ENDED UNDER THE WRITE (owner, 06.12.2026): a bare 401 no route gave a meaning of its
      own. One sentence and the way to the sign-in page in a new tab, so the form stays as typed. */
   if (isTheSessionEnded(answer, numbers)) {
-    return <SignedOutWhileSaving answer={answer} />
+    return <SignedOutWhileSaving answer={answer} announce={announce} />
   }
 
   /* The way to a fresh link is offered beside the one refusal a fresh link answers,
@@ -84,7 +89,7 @@ export function ServerSaid({
 
   return (
     <>
-      <p className="field__error" role="alert">
+      <p className="field__error" role={announce ? 'alert' : undefined}>
         {said()}
       </p>
       {spent && (
