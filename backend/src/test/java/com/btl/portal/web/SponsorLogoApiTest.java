@@ -442,6 +442,21 @@ class SponsorLogoApiTest {
 		assertThat(logo(this1, PicturesOfASize.png(5_000, 5_000), OVER_THE_SPONSORS).getStatus()).isEqualTo(200);
 	}
 
+	@Test
+	void aLogoOfALongEdgeMoreThanTheCutTakesIsRefusedAtTheDoorWhateverItsPixelsAre() throws Exception {
+		/* ADL: „Uz granicu piksela važi i granica od najviše 8000 piksela po strani, na svakim vratima kroz koja slika
+		 * ulazi.” 25 000 000 by 1 is under the ceiling of pixels and is a PNG of some 97 KB, so only the edge refuses it,
+		 * and it must do so before anything is decoded or kept: the logo that stood still stands. */
+		assertThat(reason(logo(this1, PicturesOfASize.png(25_000_000, 1), OVER_THE_SPONSORS)))
+				.isEqualTo(MePhotoApi.THE_PICTURE_IS_TOO_BIG);
+		assertThat(reason(logo(this1, PicturesOfASize.png(8_001, 1), OVER_THE_SPONSORS)))
+				.isEqualTo(MePhotoApi.THE_PICTURE_IS_TOO_BIG);
+		assertThat(reason(logo(this1, PicturesOfASize.png(1, 8_001), OVER_THE_SPONSORS)))
+				.isEqualTo(MePhotoApi.THE_PICTURE_IS_TOO_BIG);
+		assertThat(logoOf(this1)).isEqualTo(thisOnesLogo);
+		assertThat(logo(this1, PicturesOfASize.png(8_000, 1), OVER_THE_SPONSORS).getStatus()).isEqualTo(200);
+	}
+
 	// THE CUTS ---------------------------------------------------------------------------------------
 
 	@Test
