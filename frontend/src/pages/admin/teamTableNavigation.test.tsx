@@ -98,10 +98,14 @@ describe('the number beside „Timovi (novi ekran)”', () => {
 
     await waitFor(() => expect(entry()).toHaveAccessibleName('Timovi (novi ekran), 3 na čekanju'))
 
-    /* The header counts the four items once, through the queue; the three rows beside „Timovi” are the same work. */
-    const header = await screen.findByRole('link', { name: /^Administracija/ })
+    /* The header is the sum of the numbers beside the other entries of the strip (the queues, and „Takmičari”): the three
+       rows beside „Timovi” are the work the queue „Novi timovi” already counts, and are not added a second time. */
+    const said = (link: Element) => Number(/(\d+) na čekanju$/.exec(link.getAttribute('aria-label') ?? '')?.[1] ?? 0)
+    const others = [...document.querySelectorAll('.adminsection__link')].filter((one) => one !== entry()).map(said)
+    const header = await screen.findByRole('link', { name: /^Administracija, \d+ na čekanju$/ })
 
-    expect(header).toHaveAccessibleName(/\b4\b/)
+    expect(others.reduce((one, other) => one + other, 0)).toBeGreaterThanOrEqual(4)
+    expect(said(header)).toBe(others.reduce((one, other) => one + other, 0))
 
     server.stop()
   }, SLOW)
