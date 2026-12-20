@@ -86,7 +86,7 @@ const RIGHT_OF: Record<RosterTaskKind, string> = {
 
 /** Every window a row can open, one at a time. */
 type Opened =
-  | { act: 'activate'; row: RosterRow; due: MembershipDue; task?: RosterTask & { payer?: string }; paired?: boolean }
+  | { act: 'activate'; row: RosterRow; due: MembershipDue; task?: RosterTask & { payer?: string } }
   | { act: 'statement' }
   | { act: 'decide'; row: RosterRow; line: StatementLine }
   | { act: 'deleteHeld'; row: RosterRow; task: RosterTask | undefined }
@@ -236,7 +236,7 @@ export function Roster() {
             line={opened.task}
             onDone={() => settled(t('admin.paymentRecorded'))}
             onClose={close}
-            onUnbound={opened.paired === true ? () => settled(t('rosterScreen.unbound')) : undefined}
+            onUnbound={() => settled(t('rosterScreen.unbound'))}
           />
         )
       case 'statement':
@@ -291,7 +291,7 @@ export function Roster() {
               const due = dueOf(opened.row)
 
               if (due !== null && opened.task !== undefined) {
-                setOpened({ act: 'activate', row: opened.row, due, task: opened.task, paired: true })
+                setOpened({ act: 'activate', row: opened.row, due, task: opened.task })
               }
             }}
             onClose={close}
@@ -688,7 +688,7 @@ function RosterLine({
             <button
               type="button"
               className="roster__action roster__action--attention"
-              onClick={() => onOpen({ act: 'activate', row, due, task: paymentHere, paired: true })}
+              onClick={() => onOpen({ act: 'activate', row, due, task: paymentHere })}
             >
               {t('rosterScreen.confirmPayment')}
             </button>
@@ -718,7 +718,7 @@ function RosterLine({
         <button
           type="button"
           className="roster__action roster__action--attention"
-          onClick={() => onOpen({ act: 'activate', row, due, task: paymentsElsewhere[0], paired: true })}
+          onClick={() => onOpen({ act: 'activate', row, due, task: paymentsElsewhere[0] })}
         >
           {t('rosterScreen.paymentOf', { season: paymentsElsewhere[0]?.season ?? '' })}
         </button>

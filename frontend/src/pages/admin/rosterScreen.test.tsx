@@ -1505,7 +1505,11 @@ describe('the window of a statement (owner, 19.12.2026 and 20.12.2026, phase 3)'
 
     await user.click(within(must(items.find((one) => one.textContent.includes('STEVAN')), 'Stevan')).getByRole('button', { name: 'Potvrdi' }))
 
-    const credit = await screen.findByRole('dialog', { name: 'Ručna provera: Stevan Ilić' })
+    /* WHICHEVER WINDOW OPENED, asked by its name at once, so a wrong window fails on this line and not on the clock of
+       the case (`btl/CLAUDE.md`, section 25). */
+    const credit = await screen.findByRole('dialog', { name: /^(Ručna provera|Aktiviranje članstva)/ })
+
+    expect(credit).toHaveAccessibleName('Ručna provera: Stevan Ilić')
 
     await user.click(within(credit).getByRole('button', { name: 'Potvrdi' }))
     await waitFor(() => expect(server.asked.some((one) => one.path === '/api/statements/lines/10/to-the-balance')).toBe(true))

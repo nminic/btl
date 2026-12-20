@@ -634,7 +634,10 @@ class StatementApiTest {
 		assertThat(states(waiting())).containsExactly("waiting", "waiting");
 		assertThat(waiting().get(0).get("waitsBecause").asString()).isEqualTo("notTheSeasonOnSale");
 
-		taken(statement(35).credit("DVAPUT STAMPAN, ULICA 5", EXPECTED, null, order()));
+		/* THE ANSWER TO THE TAKING ITSELF, which shows only the lines of this statement, still counts the line of the
+		   earlier one: two lines are asked over every line that waits, not over the lines a request asks about. */
+		assertThat(field(taken(statement(35).credit("DVAPUT STAMPAN, ULICA 5", EXPECTED, null, order())), "waitsBecause"))
+				.containsExactly("twoLines");
 
 		List<String> words = new ArrayList<>();
 		waiting().forEach(line -> words.add(line.get("waitsBecause").asString()));
