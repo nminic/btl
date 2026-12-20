@@ -2456,12 +2456,21 @@
     "resultChanged": "Rezultat je izmenjen: {who}, {race}, {figure}.",
     "memberOf": "Član, {race}",
     "figure": {
-      "clock": "Vreme (h:mm:ss)",
+      "hours": "Sati",
+      "minutes": "Minuti",
+      "seconds": "Sekunde",
       "distanceKm": "Pređeno (km)",
       "ascentM": "Uspon (m)",
       "descentM": "Spust (m)"
     },
-    "clockShape": "Vreme se upisuje sa sva tri dela, h:mm:ss, na primer 0:14:05 ili 1:14:05. Ništa nije sačuvano.",
+    "hint": {
+      "hours": "h",
+      "minutes": "mm",
+      "seconds": "ss",
+      "distanceKm": "km",
+      "ascentM": "uspon m",
+      "descentM": "spust m"
+    },
     "keys": "Enter čuva, Esc odustaje",
     "keysEdit": "Enter čuva, Esc vraća",
     "cancel": "Odustani",

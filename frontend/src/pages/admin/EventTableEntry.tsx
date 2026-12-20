@@ -2,15 +2,24 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { raceKind } from '../../data/raceKind'
 import type { Race, RaceKind, Result, Runner } from '../../data/types'
 import { heldControl } from '../../forms/held'
-import { parseNumber } from '../../forms/numberField'
+import { inBoxes } from '../../forms/clock'
 import type { Suggestion } from '../../forms/types'
 import { useI18n } from '../../i18n/useI18n'
 import type { Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
 import { MemberChoice } from '../event/MemberChoice'
-import { mayBeLeftOut, type FiguresSent } from '../event/leagueResultRows'
+import {
+  FIGURES,
+  figuresAskedOn,
+  figuresOf as figuresOfARow,
+  mayBeLeftOut,
+  newLeagueRow,
+  whatIsWrongWith,
+  type Figure,
+  type FiguresSent,
+} from '../event/leagueResultRows'
 import { theLeagueChanged, theLeagueEntered, THE_LEAGUE_ENTERING } from '../event/leagueResultWrites'
-import { clockOf, secondsIn } from './eventTableList'
+import { clockOf } from './eventTableList'
 
 /**
  * THE ROW THAT ENTERS A RESULT UNDER ITS RACE, AND THE ROW THAT CHANGES ONE IN PLACE (owner, 19.12.2026: „Unos
@@ -24,52 +33,31 @@ import { clockOf, secondsIn } from './eventTableList'
  *
  * <p><b>What a row asks for is what the route asks for</b>, by the kind of the race (`figuresAskedOn` on the event's
  * page): the time on a race of a length, the distance and the climb on a race to a time limit, and all of them on a
- * free race. The time is ONE box in the shape h:mm:ss (the plan: „„14:05” se ne pogađa nego odbija uz primer”).
+ * free race. The time is THREE small boxes, hours, minutes and seconds, that Tab walks through, as on the event's page
+ * (owner, 20.12.2026: „Ja bih najradije tri mala polja koja se prelaze tabom. Isto vazi i ako je vremenska trka, pa
+ * imaju tri polja za duzinu, uspon, spust"), and they are read by the very functions that page reads its boxes with
+ * (`leagueResultRows.ts`): an empty box of the time is nought, something has to be typed, and the whole is more than
+ * nought.
  */
 
-/** The boxes a row of a race of this kind draws, in the order they stand. */
-type Box = 'clock' | 'distanceKm' | 'ascentM' | 'descentM'
-
-function boxesOf(kind: RaceKind): Box[] {
-  if (kind === 'length') {
-    return ['clock']
-  }
-
-  return kind === 'time' ? ['distanceKm', 'ascentM', 'descentM'] : ['distanceKm', 'ascentM', 'descentM', 'clock']
-}
+/** The boxes a row of a race of this kind draws, in the order they stand: the ones the event's page draws. */
+type Box = Figure
 
 type Typed = Record<Box, string>
 
-const NOTHING_TYPED: Typed = { clock: '', distanceKm: '', ascentM: '', descentM: '' }
+const NOTHING_TYPED: Typed = { distanceKm: '', ascentM: '', descentM: '', hours: '', minutes: '', seconds: '' }
 
-/** Why the figures of a row may not be sent yet, or nothing: the time, then the other figures. */
-function whatIsWrong(typed: Typed, kind: RaceKind, scored: boolean): 'clock' | 'figures' | null {
-  const boxes = boxesOf(kind)
+/** The row as the event's page holds it, once a member is chosen: what is asked of the boxes is asked there. */
+const asARow = (typed: Typed) => ({ ...newLeagueRow(), memberNumber: 'chosen', ...typed })
 
-  if (boxes.includes('clock') && secondsIn(typed.clock) === null) {
-    return 'clock'
-  }
-
-  const course = boxes.filter(
-    (box): box is 'distanceKm' | 'ascentM' | 'descentM' =>
-      box !== 'clock' && !mayBeLeftOut(box, scored),
-  )
-
-  return course.every((box) => parseNumber(typed[box]) !== null) ? null : 'figures'
+/** Why the figures of a row may not be sent yet, or nothing. */
+function whatIsWrong(typed: Typed, kind: RaceKind, scored: boolean): 'figures' | null {
+  return whatIsWrongWith(asARow(typed), kind, scored) === undefined ? null : 'figures'
 }
 
 /** The four figures the route takes, the ones this kind asks for and nothing for the rest. */
 function figuresOf(typed: Typed, kind: RaceKind): FiguresSent {
-  const boxes = boxesOf(kind)
-  const number = (box: 'distanceKm' | 'ascentM' | 'descentM') =>
-    boxes.includes(box) && typed[box].trim() !== '' ? parseNumber(typed[box]) : null
-
-  return {
-    distanceKm: number('distanceKm'),
-    ascentM: number('ascentM'),
-    descentM: number('descentM'),
-    seconds: boxes.includes('clock') ? secondsIn(typed.clock) : null,
-  }
+  return figuresOfARow(asARow(typed), kind)
 }
 
 /** What a refusal of the route says under a row: where the server named the one row sent, its own reason. */
@@ -89,9 +77,8 @@ function offered(runners: readonly Runner[]): Suggestion[] {
 }
 
 /** The words of one wrong state, for the line under the row. */
-const WRONG: Record<'chooseMember' | 'clock' | 'figures', string> = {
+const WRONG: Record<'chooseMember' | 'figures', string> = {
   chooseMember: 'leagueResults.chooseMember',
-  clock: 'eventTable.clockShape',
   figures: 'leagueResults.figuresMissing',
 }
 
@@ -121,7 +108,7 @@ function Figures({
 
   return (
     <>
-      {boxesOf(kind).map((box, at) => (
+      {figuresAskedOn(kind).map((box, at) => (
         <label key={box} className={`event-table__figure event-table__figure--${box}`}>
           <span className="event-table__figure-word">{t(`eventTable.figure.${box}`)}</span>
           <input
@@ -129,10 +116,10 @@ function Figures({
             ref={at === 0 ? firstRef : undefined}
             className={heldControl(locked)}
             type="text"
-            inputMode={box === 'clock' ? 'numeric' : 'decimal'}
+            inputMode={FIGURES.indexOf(box) > 2 ? 'numeric' : 'decimal'}
             autoComplete="off"
-            placeholder={box === 'clock' ? 'h:mm:ss' : undefined}
-            aria-required={!mayBeLeftOut(box === 'clock' ? 'hours' : box, scored)}
+            placeholder={t(`eventTable.hint.${box}`)}
+            aria-required={!mayBeLeftOut(box, scored) && FIGURES.indexOf(box) < 3}
             aria-invalid={invalid}
             aria-describedby={describedBy}
             readOnly={locked}
@@ -333,13 +320,13 @@ export function ResultEntry({
 
 /** The figures of a row as they are said back in the bubble: the time, or the distance on a race to a time limit. */
 function shownFigures(typed: Typed, kind: RaceKind): string {
-  return kind === 'time' ? `${typed.distanceKm.trim()} km` : typed.clock.trim()
+  return kind === 'time' ? `${typed.distanceKm.trim()} km` : clockOf(figuresOf(typed, kind).seconds ?? 0)
 }
 
-/** A result put back into the boxes, for the change in place: the time in its one box, h:mm:ss. */
+/** A result put back into the boxes, for the change in place: the time in its three boxes, as the pencil of the event's page has it. */
 function typedOf(result: Result): Typed {
   return {
-    clock: clockOf(result.seconds),
+    ...inBoxes(result.seconds),
     distanceKm: String(result.distanceKm),
     ascentM: String(result.ascentM),
     descentM: String(result.descentM),

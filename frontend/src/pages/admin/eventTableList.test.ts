@@ -15,7 +15,6 @@ import {
   resultsAt,
   resultsOf,
   search,
-  secondsIn,
   yearIn,
   yearsOf,
 } from './eventTableList'
@@ -202,23 +201,10 @@ describe('the results of an event', () => {
   })
 })
 
-describe('a time typed into a row', () => {
-  it('takes h:mm:ss with all three parts', () => {
-    expect(secondsIn('0:14:05')).toBe(845)
-    expect(secondsIn(' 1:14:05 ')).toBe(4445)
-    expect(secondsIn('26:00:01')).toBe(93601)
-  })
-
-  it('refuses a time of two parts, of one-digit minutes, past sixty, or of nought, rather than guessing', () => {
-    for (const typed of ['14:05', '1:4:05', '1:14:5', '1:60:00', '1:00:60', '0:00:00', '1:14:05,5', 'abc', '']) {
-      expect(secondsIn(typed), typed).toBeNull()
-    }
-  })
-
-  it('writes seconds back in the shape it takes', () => {
+describe('a time written back', () => {
+  it('writes seconds as h:mm:ss, for the words said after a save', () => {
     expect(clockOf(845)).toBe('0:14:05')
     expect(clockOf(93601)).toBe('26:00:01')
-    expect(secondsIn(clockOf(4445))).toBe(4445)
   })
 })
 

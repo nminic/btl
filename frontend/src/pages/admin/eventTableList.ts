@@ -222,27 +222,7 @@ export function resultsAt(results: readonly Result[], races: readonly Race[]): n
   return results.filter((result) => mine.has(result.raceId)).length
 }
 
-/**
- * A TIME AS IT IS TYPED INTO THE ROW: h:mm:ss, with all three parts (the plan, „vreme je h:mm:ss sa sva tri dela, kao
- * svuda na portalu, pa se „14:05” odbija uz primer”). The minutes and the seconds are two digits each and under sixty;
- * the hours are one to three digits. Anything else, „14:05” included, is nothing rather than a guess, and so is a time
- * of nought (owner, 31.08.2026: „Ne sme da se popuni 0:0:0!”).
- *
- * @returns the seconds, or `null` where the text is not a time in that shape
- */
-export function secondsIn(typed: string): number | null {
-  const parts = /^\s*(\d{1,3}):([0-5]\d):([0-5]\d)\s*$/.exec(typed)
-
-  if (parts === null) {
-    return null
-  }
-
-  const seconds = Number(parts[1]) * 3600 + Number(parts[2]) * 60 + Number(parts[3])
-
-  return seconds > 0 ? seconds : null
-}
-
-/** Seconds written back into the shape the row takes, so the edit of a result opens on what it can save again. */
+/** Seconds written as h:mm:ss, for the words said back after a result is saved or changed. */
 export function clockOf(totalSeconds: number): string {
   const seconds = Math.max(0, Math.round(totalSeconds))
   const two = (value: number) => String(value).padStart(2, '0')

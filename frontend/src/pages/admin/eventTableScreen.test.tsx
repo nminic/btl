@@ -299,7 +299,7 @@ describe('a result entered in the row', () => {
     return { server, user, member }
   }
 
-  it('chooses with Enter in the open list, refuses 14:05 with the example, and saves 0:14:05 once', async () => {
+  it('chooses with Enter in the open list, refuses a time of nought, and saves 0:14:05 once, from three boxes Tab walks through', async () => {
     const { server, user, member } = await entering()
 
     await user.type(member, '000003')
@@ -310,17 +310,26 @@ describe('a result entered in the row', () => {
 
     await user.keyboard('{Enter}')
 
-    const clock = screen.getByRole('textbox', { name: 'Vreme (h:mm:ss)' })
+    const hours = screen.getByRole('textbox', { name: 'Sati' })
+    const minutes = screen.getByRole('textbox', { name: 'Minuti' })
+    const seconds = screen.getByRole('textbox', { name: 'Sekunde' })
 
-    expect(clock).toHaveFocus()
-    await user.type(clock, '14:05{Enter}')
-    expect(await screen.findByText(/Vreme se upisuje sa sva tri dela, h:mm:ss, na primer 0:14:05/)).toBeInTheDocument()
+    expect(hours).toHaveFocus()
+    /* Tab walks hours, minutes, seconds, in that order, and the last box saves with Enter. */
+    await user.keyboard('0{Tab}0')
+    expect(minutes).toHaveFocus()
+    await user.keyboard('{Tab}0')
+    expect(seconds).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText('Upiši sve tražene vrednosti.')).toBeInTheDocument()
     expect(writes(server.asked)).toEqual([])
     /* What was typed stays, to be put right. */
-    expect(clock).toHaveValue('14:05')
+    expect(hours).toHaveValue('0')
 
-    await user.clear(clock)
-    await user.type(clock, '0:14:05')
+    await user.clear(minutes)
+    await user.type(minutes, '14')
+    await user.clear(seconds)
+    await user.type(seconds, '05')
     await user.keyboard('{Enter}{Enter}')
 
     await waitFor(() => {
@@ -345,8 +354,8 @@ describe('a result entered in the row', () => {
     await user.type(member, '000003')
     await user.keyboard('{ArrowDown}{Enter}')
     await user.type(member, 'x')
-    await user.click(screen.getByRole('textbox', { name: 'Vreme (h:mm:ss)' }))
-    await user.keyboard('0:14:05{Enter}')
+    await user.click(screen.getByRole('textbox', { name: 'Sati' }))
+    await user.keyboard('0{Tab}14{Tab}05{Enter}')
 
     expect(await screen.findByText('Izaberi člana sa spiska.')).toBeInTheDocument()
     expect(writes(server.asked)).toEqual([])
@@ -371,10 +380,12 @@ describe('a result entered in the row', () => {
 
     await user.type(member, '000003')
     await user.keyboard('{ArrowDown}{Enter}{Enter}')
-    await user.keyboard('0:14:05{Enter}')
+    await user.keyboard('0{Tab}14{Tab}05{Enter}')
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/prijav/i)
-    expect(screen.getByRole('textbox', { name: 'Vreme (h:mm:ss)' })).toHaveValue('0:14:05')
+    expect(screen.getByRole('textbox', { name: 'Sati' })).toHaveValue('0')
+    expect(screen.getByRole('textbox', { name: 'Minuti' })).toHaveValue('14')
+    expect(screen.getByRole('textbox', { name: 'Sekunde' })).toHaveValue('05')
     expect(inputElement(member).value).toContain('000003')
     server.stop()
   }, SLOW)
@@ -390,15 +401,17 @@ describe('a result changed and deleted in its row', () => {
     await user.click(within(rowOf(OF_TODAY.name)).getByRole('button', { name: `Raširi: ${OF_TODAY.name}` }))
     await user.click(await screen.findByRole('button', { name: /izmeni rezultat:/ }))
 
-    const clock = screen.getByRole('textbox', { name: 'Vreme (h:mm:ss)' })
-
-    expect(clock).toHaveFocus()
+    expect(screen.getByRole('textbox', { name: 'Sati' })).toHaveFocus()
     await user.keyboard('{Escape}')
-    expect(screen.queryByRole('textbox', { name: 'Vreme (h:mm:ss)' })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Sati' })).toBeNull()
 
     await user.click(screen.getByRole('button', { name: /izmeni rezultat:/ }))
-    await user.clear(screen.getByRole('textbox', { name: 'Vreme (h:mm:ss)' }))
-    await user.type(screen.getByRole('textbox', { name: 'Vreme (h:mm:ss)' }), '1:02:03{Enter}')
+    await user.clear(screen.getByRole('textbox', { name: 'Sati' }))
+    await user.type(screen.getByRole('textbox', { name: 'Sati' }), '1')
+    await user.clear(screen.getByRole('textbox', { name: 'Minuti' }))
+    await user.type(screen.getByRole('textbox', { name: 'Minuti' }), '2')
+    await user.clear(screen.getByRole('textbox', { name: 'Sekunde' }))
+    await user.type(screen.getByRole('textbox', { name: 'Sekunde' }), '3{Enter}')
 
     await waitFor(() => {
       expect(writes(server.asked)).toHaveLength(1)
@@ -633,7 +646,7 @@ describe('the kinds of race and the shapes of a result', () => {
 
     await user.click(screen.getByRole('button', { name: '+ Rezultat: Palić slobodna' }))
     expect(screen.getAllByRole('textbox').map((one) => one.getAttribute('aria-label') ?? one.closest('label')?.textContent)).toEqual(
-      expect.arrayContaining(['Pređeno (km)', 'Uspon (m)', 'Spust (m)', 'Vreme (h:mm:ss)']),
+      expect.arrayContaining(['Pređeno (km)', 'Uspon (m)', 'Spust (m)', 'Sati', 'Minuti', 'Sekunde']),
     )
     server.stop()
   }, SLOW)
@@ -663,7 +676,7 @@ describe('the kinds of race and the shapes of a result', () => {
 
     await user.click(screen.getByRole('button', { name: '+ Rezultat: Palić 10K' }))
     await user.type(screen.getByRole('combobox', { name: 'Član, Palić 10K' }), '000004')
-    await user.keyboard('{ArrowDown}{Enter}{Enter}0:40:00{Enter}')
+    await user.keyboard('{ArrowDown}{Enter}{Enter}0{Tab}40{Tab}00{Enter}')
 
     expect(await screen.findByText(/Član već ima rezultat na ovoj trci/)).toBeInTheDocument()
 
@@ -672,11 +685,13 @@ describe('the kinds of race and the shapes of a result', () => {
       expect(answers).toBe(2)
     })
     expect(screen.queryByText(/Član već ima rezultat na ovoj trci/)).toBeNull()
-    expect(screen.getByRole('textbox', { name: 'Vreme (h:mm:ss)' })).toHaveValue('0:40:00')
+    expect(screen.getByRole('textbox', { name: 'Sati' })).toHaveValue('0')
+    expect(screen.getByRole('textbox', { name: 'Minuti' })).toHaveValue('40')
+    expect(screen.getByRole('textbox', { name: 'Sekunde' })).toHaveValue('00')
     server.stop()
   }, SLOW)
 
-  it('changes a result once on two presses, refuses a time of two parts, and says the refusal of the server', async () => {
+  it('changes a result once on two presses, refuses a time of nought, and says the refusal of the server', async () => {
     let answers = 0
     const server = ownWorld(() => {
       answers += 1
@@ -689,15 +704,21 @@ describe('the kinds of race and the shapes of a result', () => {
     await user.click(screen.getByRole('button', { name: 'Odustani' }))
     await user.click(screen.getByRole('button', { name: /^48:20, izmeni rezultat: Anđelija/ }))
 
-    const clock = screen.getByRole('textbox', { name: 'Vreme (h:mm:ss)' })
+    const minutes = screen.getByRole('textbox', { name: 'Minuti' })
+    const seconds = screen.getByRole('textbox', { name: 'Sekunde' })
 
-    await user.clear(clock)
-    await user.type(clock, '48:20{Enter}')
-    expect(await screen.findByText(/Vreme se upisuje sa sva tri dela/)).toBeInTheDocument()
+    /* The boxes open on what the result is: 0 hours, 48 minutes, 20 seconds. */
+    expect(screen.getByRole('textbox', { name: 'Sati' })).toHaveValue('0')
+    expect(minutes).toHaveValue('48')
+    expect(seconds).toHaveValue('20')
+    await user.clear(minutes)
+    await user.clear(seconds)
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText('Upiši sve tražene vrednosti.')).toBeInTheDocument()
     expect(answers).toBe(0)
 
-    await user.clear(clock)
-    await user.type(clock, '0:48:20')
+    await user.type(minutes, '48')
+    await user.type(seconds, '20')
     await user.keyboard('{Enter}{Enter}')
     await waitFor(() => {
       expect(answers).toBe(1)

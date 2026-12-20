@@ -2456,12 +2456,21 @@
     "resultChanged": "The result is changed: {who}, {race}, {figure}.",
     "memberOf": "Member, {race}",
     "figure": {
-      "clock": "Time (h:mm:ss)",
+      "hours": "Hours",
+      "minutes": "Minutes",
+      "seconds": "Seconds",
       "distanceKm": "Covered (km)",
       "ascentM": "Ascent (m)",
       "descentM": "Descent (m)"
     },
-    "clockShape": "The time is written with all three parts, h:mm:ss, for example 0:14:05 or 1:14:05. Nothing was saved.",
+    "hint": {
+      "hours": "h",
+      "minutes": "mm",
+      "seconds": "ss",
+      "distanceKm": "km",
+      "ascentM": "climb m",
+      "descentM": "fall m"
+    },
     "keys": "Enter saves, Esc cancels",
     "keysEdit": "Enter saves, Esc goes back",
     "cancel": "Cancel",
