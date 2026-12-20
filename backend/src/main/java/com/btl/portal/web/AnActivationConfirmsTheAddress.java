@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.rights.TheNamedSuperadmin;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -31,6 +32,16 @@ import org.springframework.transaction.support.TransactionTemplate;
  * {@code PasswordResetApi} („{@code coalesce} and not a bare {@code now()}”). A competitor with no account
  * matches no row. Nothing empties the column again, so a cancellation leaves it as it is.
  *
+ * <p><b>NEVER AN ADDRESS THE SETTINGS NAME AS THE SUPERADMIN'S</b> (review of PR 932, round 2; derived from the
+ * owner's decision of 23.10.2026, PDL „Administracija ne sme da ispravi adresu pošte člana na adresu imenovanog
+ * superadmina", whose cause is „put do lažnog superadmina"; my reasoning, not a new decision). The superadmin is
+ * the account that carries a named address <i>and has confirmed it</i> ({@code TheNamedSuperadmin.covers}), and
+ * confirming it here would be confirmation with no proof that anybody reads that mailbox: a registration at a named
+ * address nobody holds yet, activated by a moderator, would hold every right there is. So the activation goes
+ * through as it does for anybody, the season is written, and that address stays unconfirmed until its holder
+ * confirms it by the link in his mail; no letter goes either, since none of its first sentences is true of an
+ * address nobody confirmed. The cost: the member at a named address is not confirmed by an activation.
+ *
  * <p><b>THE LETTER GOES ONCE PER ACCOUNT, BY CONSTRUCTION.</b> It is the letter of
  * {@link TheLetterAfterTheAddress}, sent only when THIS statement moved the column from empty, which is the rule
  * of the two roads that confirm an address the member himself proved ({@code EmailConfirmationApi},
@@ -55,8 +66,11 @@ class AnActivationConfirmsTheAddress {
 
 	private final TransactionTemplate ofItsOwn;
 
+	private final TheNamedSuperadmin superadmin;
+
 	AnActivationConfirmsTheAddress(JdbcClient db, TheLetterAfterTheAddress welcome,
-			PlatformTransactionManager transactions) {
+			PlatformTransactionManager transactions, TheNamedSuperadmin superadmin) {
+		this.superadmin = superadmin;
 		this.db = db;
 		this.welcome = welcome;
 		this.ofItsOwn = new TransactionTemplate(transactions);
@@ -68,16 +82,23 @@ class AnActivationConfirmsTheAddress {
 	 *                   transaction
 	 */
 	void of(long competitor) {
-		db.sql("update account set email_confirmed_at = now() where competitor_id = ? and email_confirmed_at is null"
-						+ " returning id")
-				.param(competitor).query(Long.class).optional()
-				.ifPresent(account -> TransactionSynchronizationManager.registerSynchronization(
-						new TransactionSynchronization() {
+		/* The column is read first, under the hold, and written only when the address is not a named one: the
+		   settings are not in the database, so the question cannot be put to the statement. */
+		db.sql("select id, email from account where competitor_id = ? and email_confirmed_at is null for update")
+				.param(competitor).query((row, i) -> new Unconfirmed(row.getLong(1), row.getString(2))).optional()
+				.filter(account -> !superadmin.names(account.email()))
+				.ifPresent(account -> {
+					db.sql("update account set email_confirmed_at = now() where id = ?").param(account.id()).update();
+					TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
 
-							@Override
-							public void afterCommit() {
-								ofItsOwn.executeWithoutResult(writing -> welcome.sendTo(account));
-							}
-						}));
+						@Override
+						public void afterCommit() {
+							ofItsOwn.executeWithoutResult(writing -> welcome.sendTo(account.id()));
+						}
+					});
+				});
+	}
+
+	private record Unconfirmed(long id, String email) {
 	}
 }

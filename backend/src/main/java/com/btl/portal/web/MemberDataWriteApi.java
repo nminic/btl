@@ -89,7 +89,9 @@ import java.util.function.Function;
  * the first activation draws and nothing takes away (ADL 14.09.2026, „Storno ne oslobađa članski
  * broj”), and which the screen has too, so the two cannot disagree; my reading, said in the report of
  * the branch. A confirmed address of somebody never activated stays his, and so does a moderator's or
- * the superadmin's, whatever number they carry (see the statement that moves it).</li>
+ * the superadmin's, whatever number they carry. The superadmin is the account at an address the settings
+ * name (confirmed), not a row with a role of its own, so he is asked by that address ({@code TheNamedSuperadmin}),
+ * before the statement that moves it.</li>
  * <li><b>„član dobija poruku u sanduče kad mu administracija promeni podatke"</b> - one message,
  * from the league, naming which data and not what they are ({@link WhatADataCorrectionSays}). Only
  * when something actually changed: a form saved as it was opened has changed nothing he needs to
@@ -555,6 +557,17 @@ class MemberDataWriteApi {
 			return Corrected.refused(conflict(THERE_IS_NO_ACCOUNT));
 		}
 
+		/* NOR THE CONFIRMED ADDRESS OF THE NAMED SUPERADMIN, WHOEVER THE ROW SAYS HE IS (review of PR 932, round
+		   2; derived from the owner's decision of 23.10.2026, „put do lažnog superadmina", and from 20.12.2026,
+		   „Ne važi za naloge moderatora i superadmina... njihovu adresu menja samo vlasnik naloga"; my
+		   reasoning). The superadmin is not told apart by the role of his row, which stays `competitor`
+		   (`RegistrationApi`), but by his address (`TheNamedSuperadmin.covers`), so the statement below, which
+		   asks the role and the number, would let a moderator move it. Asked here of the address as it stands,
+		   read under the hold. Answered as a confirmed address is: it is his. */
+		if (readdressed && Boolean.TRUE.equals(before.emailConfirmed()) && superadmin.names(before.email())) {
+			return Corrected.refused(conflict(THE_ADDRESS_IS_CONFIRMED));
+		}
+
 		/* NOT AN ADDRESS THE SETTINGS NAME AS THE SUPERADMIN'S (owner, 23.10.2026). Asked of what was
 		   typed, and `names` folds it the way it folds the settings, so the comparison is the one the
 		   taken address below makes, small letters on both sides. Left to stand, a correction to a
@@ -671,7 +684,8 @@ class MemberDataWriteApi {
 			   had; the statement returns whether it was set, which decides the link below.
 
 			   ONLY A MEMBER'S ACCOUNT, NEVER A MODERATOR'S OR THE SUPERADMIN'S, though either may race and carry a
-			   number. My reasoning, open in the report of the branch: a confirmed address is the way into an
+			   number. The moderator's is asked here, by the role and the number; THE SUPERADMIN'S IS ASKED ABOVE,
+			   by his address, because his row keeps the role `competitor`. My reasoning, open in the report of the branch: a confirmed address is the way into an
 			   account (the reset link goes there), so a moderator who moved another moderator's address, or the
 			   superadmin's, would take the rights that account holds. The decision names „aktiviranog člana”. */
 			try {
