@@ -15,6 +15,9 @@ import type { Answers, At } from './support/harness.ts'
  *   every one of them stands inside its card;
  * - **the box of the day is as tall as it needs** and takes none of the column's room: the calendar is what
  *   the column leaves, and the two columns end on one line;
+ * - **the logo alone is the link** (owner, 20.12.2026: „Kako bi bilo da se izbaci linkovan naziv, nego da samo
+ *   logo bude link?"): the link is as tall as the logo and no taller, the name is written nowhere in the box,
+ *   and a keyboard that reaches the link draws a ring round it;
  * - **the text of the box is the text of the page**, as long as two sentences (the owner tried it three times
  *   as large and withdrew it: the box was 607px tall), in the width of the box, with none of it cut off or
  *   standing out sideways;
@@ -145,6 +148,8 @@ for (const at of WIDTHS) {
         theBox: box(one('.sponsor-day')),
         underTheText: Number.parseFloat(getComputedStyle(one('.sponsor-day') ?? text).paddingBottom) + Number.parseFloat(getComputedStyle(one('.sponsor-day') ?? text).borderBottomWidth),
         logo: box(one('.sponsor-day__logo')),
+        link: box(one('.sponsor-day__link')),
+        nameWritten: one('.sponsor-day__name') !== null,
         tileBorder: getComputedStyle(tile).borderTopWidth,
         tileBackground: getComputedStyle(tile).backgroundColor,
         strip,
@@ -154,6 +159,29 @@ for (const at of WIDTHS) {
     })
 
     expect(probe.sideways, 'the page scrolls sideways').toBe(0)
+
+    /* THE LOGO ALONE IS THE LINK. MUTATIONS: the name back under the logo (the link grows by a line and the name
+       is there); the logo drawn outside the link (no box to measure at all). */
+    expect(seen.nameWritten, 'the name is written under the logo').toBe(false)
+    expect(Math.abs(seen.link.height - seen.logo.height), 'the link is taller than the logo').toBeLessThanOrEqual(ONE_PIXEL)
+
+    /* A KEYBOARD THAT REACHES IT DRAWS A RING (WCAG 2.4.7): focus comes by Tab and not by the script, since a
+       ring that is drawn for `:focus-visible` is not drawn for a focus the script gave. */
+    await page.locator('a.sponsor-day__link').focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+
+    const ring = await page.evaluate(() => {
+      const link = document.querySelector('a.sponsor-day__link')
+
+      return link === document.activeElement && link !== null
+        ? { style: getComputedStyle(link).outlineStyle, width: Number.parseFloat(getComputedStyle(link).outlineWidth) }
+        : null
+    })
+
+    expect(ring, 'Tab did not land on the logo of the box').not.toBeNull()
+    expect(ring?.style).not.toBe('none')
+    expect(ring?.width).toBeGreaterThan(0)
 
     /* THE CALENDAR: six races, each inside its card. */
     expect(seen.rows.length, 'the calendar shows fewer than six races with a sponsor').toBeGreaterThanOrEqual(6)
