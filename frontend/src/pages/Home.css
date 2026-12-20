@@ -1096,8 +1096,10 @@
   gap: var(--space-8);
 }
 
-/* „Sponzor dana" (PDL P24, owner 18.11.2026): the logo at the top, centred, the name centred under it,
-   both one link, and the description under them, aligned left (`home/Sponsor.tsx`).
+/* „Sponzor dana" (PDL P24, owner 18.11.2026): the logo at the top, centred, and under it the description,
+   aligned left (`home/Sponsor.tsx`). **Since 20.12.2026 the logo alone is the link and the name is not written
+   out** („Kako bi bilo da se izbaci linkovan naziv, nego da samo logo bude link?"): the height that took is the
+   calendar's (`home/rowsThatFit.ts`).
 
    **Changed 20.12.2026** (owner: „treba da se smanji visina, poveca logo"; then, after the first look:
    „NE BRE TAKO VECI, NEGO DUZI OBIM TEKSTA - ostaje font kakav je bio, ali vise teksta. A logo je sad
@@ -1114,9 +1116,7 @@
 
 .sponsor-day__link {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-10);
+  justify-content: center;
   border-radius: var(--radius-8);
   text-decoration: none;
 }
@@ -1129,12 +1129,6 @@
   inline-size: auto;
   max-inline-size: 100%;
   object-fit: contain;
-}
-
-.sponsor-day__name {
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
 
 .sponsor-day__text {
