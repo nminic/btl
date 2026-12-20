@@ -504,10 +504,12 @@ class BalanceBook {
 				.map(com.btl.portal.domain.balance.BookLine::id)
 				.toList();
 
+		/* READ AS A LIST because the one row answers NULL for a surplus of a payment typed by hand. */
 		return db.sql("select max(statement_line_id) from balance_entry where id = any(?)")
 				.param(surpluses.toArray(new Long[0]))
-				.query(Long.class)
-				.single();
+				.query((row, i) -> row.getObject(1, Long.class))
+				.list()
+				.getFirst();
 	}
 
 	/**
