@@ -42,6 +42,11 @@ import java.lang.annotation.Target;
 @AskedAtTheDoor
 @interface RightIsNeeded {
 
-	/** The code of the box the superadmin ticks, {@code scope:target}. */
-	String value();
+	/**
+	 * The code of the box the superadmin ticks, {@code scope:target}, or the codes of which ANY ONE opens the
+	 * route. Several only where a decision names several for one act: „Članstvo i uplate menja svako ko ima
+	 * pravo nad Članovima ili pravo nad Uplatama” (owner, PDL 19.12.2026), so the routes that write a season or
+	 * a payment open to either.
+	 */
+	String[] value();
 }

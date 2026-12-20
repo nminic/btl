@@ -1,0 +1,235 @@
+package com.btl.portal.web;
+
+import com.btl.portal.TestcontainersConfiguration;
+import com.btl.portal.domain.account.SessionLife;
+import com.btl.portal.domain.mail.WhatTheMessageSays.Said;
+import com.btl.portal.domain.token.SecretToken;
+import com.btl.portal.mail.Postman;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+
+/**
+ * „PISMO POSLE PRVE POTVRDE (ODLUKA OD 24.10.2026) ODLAZI PRI AKTIVIRANJU KAD ADRESA PRE TOGA NIJE BILA POTVRĐENA, DA
+ * NIJEDAN ČLAN NE OSTANE BEZ NJEGA” (owner, 19.12.2026), and it goes once.
+ *
+ * <p><b>Real commits, and no transaction around the case</b>, because the letter is sent after the activation's
+ * transaction has committed ({@link AnActivationConfirmsTheAddress}): inside a case's own transaction, which is rolled
+ * back, it would never be sent and every case here would measure nothing. So the rows are written for real and taken
+ * away after each case, the shape of {@code MemberPaymentTwiceAtOneInstantTest}; the numbers and the addresses are
+ * nobody else's.
+ *
+ * <p><b>The axes.</b> A member whose address is unconfirmed is activated on a payment and is sent the letter; the
+ * same member's season is then written again by a change of basis (a second activation, in one transaction that
+ * deletes the row and writes it again) and his link to confirm is spent, and neither sends a second one. A member whose
+ * address he confirmed himself is activated beside him and is sent nothing. A registration with no number is freed of
+ * the fee through the other road ({@code GrantingASeason}) and is sent its letter. The postman's every letter is read,
+ * so one sent to the wrong address, or twice, shows.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import({TestcontainersConfiguration.class, AnActivationSendsTheLetterOfAFirstConfirmationTest.TheClockThisFileUses.class})
+class AnActivationSendsTheLetterOfAFirstConfirmationTest {
+
+	/** 2028 on sale. */
+	private static final Instant AFTER_THE_FIFTEENTH = Instant.parse("2027-11-26T09:00:00Z");
+
+	/** Distinct from every other fixture's, on purpose: these rows are committed. */
+	private static final String MODERATOR = "pismo-pri-aktiviranju@primer.rs";
+
+	private static final String UNCONFIRMED = "nepotvrdjen-pismo@primer.rs";
+
+	private static final String CONFIRMED = "potvrdjen-pismo@primer.rs";
+
+	private static final String UNNUMBERED = "bez-broja-pismo@primer.rs";
+
+	private static final String HIS_NUMBER = "000981";
+
+	private static final String THE_OTHERS_NUMBER = "000982";
+
+	@TestConfiguration(proxyBeanMethods = false)
+	static class TheClockThisFileUses {
+
+		@Bean
+		@Primary
+		Clock aClockAfterTheFifteenth() {
+			return Clock.fixed(AFTER_THE_FIFTEENTH, ZoneOffset.UTC);
+		}
+	}
+
+	@Autowired
+	private MockMvc http;
+
+	@Autowired
+	private JdbcClient db;
+
+	@Autowired
+	private Clock clock;
+
+	@MockitoSpyBean
+	private Postman postman;
+
+	private String cookie;
+
+	private long moderator;
+
+	private long him;
+
+	private long theOther;
+
+	private long unnumbered;
+
+	@BeforeEach
+	void aModeratorAndThreeMembers() {
+		doNothing().when(postman).send(any(Said.class), anyString());
+
+		moderator = account(MODERATOR, "moderator", null, true);
+		db.sql("insert into account_admin_right (account_id, right_code) values (?, 'entity:members')")
+				.param(moderator).update();
+
+		SecretToken session = SecretToken.fresh();
+		Instant now = clock.instant();
+
+		db.sql("insert into account_session (account_id, token_hash, created_at, last_used_at,"
+						+ " expires_at) values (?, ?, ?, ?, ?)")
+				.params(moderator, session.hash(), Timestamp.from(now.minus(Duration.ofDays(1))),
+						Timestamp.from(now), Timestamp.from(now.plus(SessionLife.LASTS)))
+				.update();
+
+		cookie = session.secret();
+
+		theOther = competitor(THE_OTHERS_NUMBER, "0011aabbccdd0982");
+		account(CONFIRMED, "competitor", theOther, true);
+		him = competitor(HIS_NUMBER, "0011aabbccdd0981");
+		account(UNCONFIRMED, "competitor", him, false);
+		unnumbered = competitor(null, "0011aabbccdd0983");
+		account(UNNUMBERED, "competitor", unnumbered, false);
+	}
+
+	@AfterEach
+	void andNothingOfItIsLeftBehind() {
+		for (long member : List.of(him, theOther, unnumbered)) {
+			db.sql("delete from message where to_id = ?").param(member).update();
+			db.sql("delete from membership_change where competitor_id = ?").param(member).update();
+			db.sql("delete from membership where competitor_id = ?").param(member).update();
+			db.sql("delete from payment where competitor_id = ?").param(member).update();
+			db.sql("delete from balance_entry where competitor_id = ?").param(member).update();
+			db.sql("delete from email_verification_token where account_id in"
+					+ " (select id from account where competitor_id = ?)").param(member).update();
+			db.sql("delete from account where competitor_id = ?").param(member).update();
+			db.sql("delete from competitor where id = ?").param(member).update();
+		}
+
+		db.sql("delete from account_session where account_id = ?").param(moderator).update();
+		db.sql("delete from account_admin_right where account_id = ?").param(moderator).update();
+		db.sql("delete from account where id = ?").param(moderator).update();
+	}
+
+	private long competitor(String number, String code) {
+		return db.sql("insert into competitor (member_number, first_name, last_name, gender, birth_date,"
+						+ " place_id, first_season, referral_code, bio,"
+						+ " profile_hidden, birthday_shown, father_name, address, shirt_size,"
+						+ " health_statement_at) values (?, 'Probni', 'Pismic', 'M', date '1990-05-15',"
+						+ " (select id from place where rank = 1), 2027, ?, '',"
+						+ " false, 'none', 'Otac', 'Ulica 1', 'M', timestamptz '2026-09-01 10:00:00+00')"
+						+ " returning id")
+				.params(number, code).query(Long.class).single();
+	}
+
+	private long account(String email, String role, Long competitor, boolean confirmed) {
+		return db.sql("insert into account (first_name, last_name, email, role_id, competitor_id, email_confirmed_at,"
+						+ " password_hash) values ('Probni', 'Pismic', ?, (select id from role where code = ?), ?, ?,"
+						+ " '{bcrypt}$2a$10$notarealhashnotarealhashnotarealhashnotarealhashnotarea') returning id")
+				.params(email, role, competitor,
+						confirmed ? Timestamp.from(Instant.parse("2026-09-02T10:00:00Z")) : null)
+				.query(Long.class).single();
+	}
+
+	private MockHttpServletResponse sent(MockHttpServletRequestBuilder asks, String json) throws Exception {
+		return http.perform(asks.with(csrf()).cookie(new Cookie(SessionCookie.NAME, cookie))
+						.contentType(MediaType.APPLICATION_JSON).content(json))
+				.andReturn().getResponse();
+	}
+
+	/** Every letter the postman was handed, as „to subject”. */
+	private List<String> letters() {
+		ArgumentCaptor<Said> said = ArgumentCaptor.forClass(Said.class);
+		ArgumentCaptor<String> to = ArgumentCaptor.forClass(String.class);
+
+		verify(postman, org.mockito.Mockito.atLeast(0)).send(said.capture(), to.capture());
+
+		return java.util.stream.IntStream.range(0, to.getAllValues().size())
+				.mapToObj(at -> to.getAllValues().get(at) + " " + said.getAllValues().get(at).subject())
+				.toList();
+	}
+
+	@Test
+	void theFirstActivationOfAnUnconfirmedAddressSendsTheLetterOnceAndNothingElseSendsItAgain() throws Exception {
+		MockHttpServletResponse paid = sent(post("/api/members/" + HIS_NUMBER + "/payment"),
+				"{\"received\": 38, \"method\": \"paypal\"}");
+		MockHttpServletResponse paidBeside = sent(post("/api/members/" + THE_OTHERS_NUMBER + "/payment"),
+				"{\"received\": 38, \"method\": \"paypal\"}");
+
+		assertThat(paid.getStatus()).as(paid.getContentAsString()).isEqualTo(201);
+		assertThat(paidBeside.getStatus()).as(paidBeside.getContentAsString()).isEqualTo(201);
+		assertThat(letters()).containsExactly(UNCONFIRMED + " Član si lige za 2028. godinu");
+
+		/* A SECOND ACTIVATION OF THE SAME SEASON: the change of basis deletes the row and writes it again. */
+		assertThat(sent(put("/api/members/" + HIS_NUMBER + "/membership"),
+				"{\"from\": \"payment\", \"to\": \"feeExempt\"}").getStatus()).isEqualTo(200);
+
+		/* AND HIS LINK TO CONFIRM, SPENT AFTER THE ACTIVATION, confirms nothing new and sends nothing. */
+		SecretToken link = SecretToken.fresh();
+		long hisAccount = db.sql("select id from account where competitor_id = ?").param(him).query(Long.class).single();
+
+		TheMomentAConfirmationLinkEnds.write(db, clock, hisAccount, link);
+
+		assertThat(http.perform(post("/api/email-confirmation").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"token\": \"" + link.secret() + "\"}")).andReturn().getResponse().getStatus()).isEqualTo(204);
+
+		assertThat(letters()).as("the letter went twice, or to somebody who confirmed his address himself")
+				.containsExactly(UNCONFIRMED + " Član si lige za 2028. godinu");
+	}
+
+	@Test
+	void aRegistrationFreedOfTheFeeIsSentItsLetterThroughTheOtherRoad() throws Exception {
+		MockHttpServletResponse freed = sent(post("/api/memberships"),
+				"{\"competitorId\": " + unnumbered + ", \"ground\": \"feeExempt\"}");
+
+		assertThat(freed.getStatus()).as(freed.getContentAsString()).isEqualTo(201);
+		assertThat(letters()).containsExactly(UNNUMBERED + " Član si lige za 2028. godinu");
+		assertThat(db.sql("select email_confirmed_at is not null from account where competitor_id = ?")
+				.param(unnumbered).query(Boolean.class).single()).isTrue();
+	}
+}

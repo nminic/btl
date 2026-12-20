@@ -6,6 +6,7 @@ import com.btl.portal.domain.payment.RecordingAPayment.Outcome;
 import com.btl.portal.domain.pricing.Currency;
 import com.btl.portal.domain.pricing.MembershipPrice;
 import com.btl.portal.domain.season.SeasonClock;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.ZonedDateTime;
@@ -82,9 +84,11 @@ import java.util.regex.Pattern;
  * {@code reversed}, on the ground that „a reversal is turned back by a person, not by an import".
  * The owner overturned the state that refusal was about (PDL P8, „Kad se osnov promeni iz „uplata”
  * ili se uplata stornira, zapis o uplati se BRIŠE.”, and the refusal „Storno vraća čovek, van ovog
- * ekrana.” is deleted with it), so a cancelled payment leaves no row for this route to find and V64
- * refuses the word. A member whose payment was cancelled is booked again as a renewal, keeping his
- * number (PDL P8, 14.09.2026).
+ * ekrana.” is deleted with it), so a cancelled payment left no row for this route to find and V64
+ * refused the word. A member whose payment was cancelled is booked again as a renewal, keeping his
+ * number (PDL P8, 14.09.2026). <b>Since 19.12.2026 (V121) a cancelled payment stays</b>, marked
+ * {@code cancelled}, and the booking reads only the payment that stands ({@link BookingAPayment}), so the
+ * renewal is written beside it.
  *
  * <p><b>AND SINCE 26.09.2026 THIS IS ALSO THE MOMENT A BALANCE IS SPENT, AND THE
  * ONLY ONE ON THIS ROAD.</b> The owner that day: „QR se kuje na iznos minus balans,
@@ -351,6 +355,16 @@ class PaymentApi {
 	static final String THE_MEMBERSHIP_IS_ALREADY_HELD = "theMembershipIsAlreadyHeld";
 
 	/**
+	 * THE SEASON'S PAYMENT STANDS AND ITS MEMBERSHIP WAS ENDED: the member withdrew, or was deactivated for
+	 * another reason, and the payment stayed (PDL, 19.12.2026, „Odustajanje: članstvo prestaje, uplata ostaje
+	 * zabeležena, bez povraćaja”). The way back is the reactivation on the member's row, „Ponovno aktiviranje
+	 * posle odustajanja koristi postojeću uplatu iste sezone kao osnov, bez nove finansijske transakcije”
+	 * ({@link MemberMembershipApi}), so a second payment of the season is refused (409) rather than answered as
+	 * the harmless repeat, which would say „recorded” over a member who stays inactive.
+	 */
+	static final String THE_PAYMENT_OF_THE_SEASON_STANDS = "thePaymentOfTheSeasonStands";
+
+	/**
 	 * THE LINE OF A BANK STATEMENT THIS BOOKING NAMES IS NOT ONE THE PORTAL KEPT.
 	 *
 	 * <p>Since 25.10.2026 a booking may come from a line of a statement (owner, PDL „Učitavanje izvoda:
@@ -459,9 +473,12 @@ class PaymentApi {
 
 	private final CurrencyOfMember currencyOf;
 
+	private final WhatHeMayDo mayHe;
+
 	PaymentApi(BookingAPayment booking, TransactionTemplate inOneTransaction, JdbcClient db, Clock clock,
-			ABeginnersCategoryAMembershipMoves category, CurrencyOfMember currencyOf) {
+			ABeginnersCategoryAMembershipMoves category, CurrencyOfMember currencyOf, WhatHeMayDo mayHe) {
 		this.booking = booking;
+		this.mayHe = mayHe;
 		this.inOneTransaction = inOneTransaction;
 		this.db = db;
 		this.clock = clock;
@@ -554,9 +571,24 @@ class PaymentApi {
 
 
 	@PostMapping("/api/payments")
-	@RightIsNeeded("queue:payments")
+	@RightIsNeeded({CompetitorApi.OVER_THE_MEMBERS, RosterApi.PAYMENTS})
 	ResponseEntity<?> confirm(@RequestBody Confirm typed,
-			@AuthenticationPrincipal WhoIsAsking.Member asking) {
+			@AuthenticationPrincipal WhoIsAsking.Member asking, HttpServletResponse response) throws IOException {
+
+		/* A LINE OF A BANK STATEMENT IS THE PAYMENTS' ALONE, AND IT IS ASKED FIRST. The door opens this route to
+		   either right since 19.12.2026 („Članstvo i uplate menja svako ko ima pravo nad Članovima ili pravo nad
+		   Uplatama, kao danas”), and „kao danas” is the measure: the right over the members has never booked a
+		   line, nor read one (`StatementApi`, `queue:payments`), and the payments screen keeps its own route until
+		   the old screens go (owner, 19.12.2026, „stari ekran Uplate do tada koristi svoju rutu”). So a request
+		   that names a line from anybody without `queue:payments` is the address that is not there, down the road
+		   `RightsAtTheDoor` takes, and before anything about the line, the amount or the member is read: an
+		   answer that said whether the line exists, waits, or holds that amount would tell a moderator the lines
+		   he may not see. Without a line the route is open to both rights, as the door says. */
+		if (typed.statementLine() != null && !mayHe.may(asking, RosterApi.PAYMENTS)) {
+			response.sendError(HttpStatus.NOT_FOUND.value());
+
+			return null;
+		}
 
 		if (typed.competitorId() == null || typed.useTheBalance() == null
 				|| isNothing(typed.method())) {

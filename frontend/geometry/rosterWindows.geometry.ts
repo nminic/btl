@@ -1,0 +1,134 @@
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { expect, type Page } from '@playwright/test'
+import { label, test } from './support/harness.ts'
+import type { Answers, At } from './support/harness.ts'
+
+/**
+ * THE WINDOWS OF PHASE 2 OF THE SCREEN „TAKMIČARI”, ASKED OF CHROME (owner, 19.12.2026): the deactivation with its four
+ * reasons, „Sve sezone” with the history, the reactivation on the payment that stands, and the window of moderation.
+ * Each window stands inside the screen at 1280 and at 375, on both languages, and the page never scrolls sideways.
+ *
+ * The clock is the day of the sample (19.12.2026), so the days a picture shows are the days the sample means (review
+ * of PR 930, N1). A picture of every window is kept beside the report (`BTL_ROSTER_PICTURES`).
+ */
+
+test.use({ theDay: '2026-12-19' })
+
+const MOCK = fileURLToPath(new URL('../src/test/mock/', import.meta.url))
+
+const PICTURES = process.env.BTL_ROSTER_PICTURES
+
+function everyAnswer(dir = MOCK, prefix = ''): Record<string, unknown> {
+  return Object.fromEntries(
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry): [string, unknown][] => {
+      const at = join(dir, entry.name)
+
+      if (entry.isDirectory()) {
+        return Object.entries(everyAnswer(at, `${prefix}${entry.name}/`))
+      }
+
+      return entry.name.endsWith('.json')
+        ? [[`/api/${prefix}${entry.name.slice(0, -'.json'.length)}`, JSON.parse(readFileSync(at, 'utf-8'))]]
+        : []
+    }),
+  )
+}
+
+const SERVED: { seasonOnSale: number; competitors: Record<string, unknown>[] } = JSON.parse(
+  readFileSync(join(MOCK, 'roster.json'), 'utf-8'),
+)
+
+/* Jovana Radić is given the number whose bio waits in the sample queue of the profiles, so the window of moderation has
+   a card of hers to draw. */
+const SAMPLE: Answers = {
+  ...everyAnswer(),
+  '/api/frozen-seasons': [],
+  '/api/me': { role: 'superadmin', account: 41, membershipBasis: null },
+  '/api/roster': {
+    seasonOnSale: SERVED.seasonOnSale,
+    competitors: SERVED.competitors.map((one) => (one.competitorId === 104 ? { ...one, memberNumber: '000010' } : one)),
+  },
+}
+
+const WIDTHS: { at: At; name: string }[] = [
+  { at: { width: 1280, text: 100, height: 800 }, name: '1280' },
+  { at: { width: 375, text: 100, height: 812 }, name: '375' },
+]
+
+const LANGUAGES = [
+  { path: '/sr/administracija/takmicari', all: /^Svi takmičari/, language: 'sr' },
+  { path: '/en/administracija/takmicari', all: /^All competitors/, language: 'en' },
+] as const
+
+/** The row of a competitor, by the link of his name. */
+function rowOf(page: Page, name: string) {
+  return page.locator('tr', { has: page.getByRole('link', { name, exact: true }) })
+}
+
+/** The open window stands inside the screen and the page does not scroll sideways. */
+async function standsInside(page: Page, what: string) {
+  const sheet = page.getByRole('dialog')
+
+  await expect(sheet, `${what} is not open`).toBeVisible()
+
+  const box = await sheet.boundingBox()
+  const width = await page.evaluate(() => document.documentElement.clientWidth)
+
+  expect(box, `${what} has no box`).not.toBeNull()
+  expect((box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= width + 0.5, `${what} stands outside the screen`).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+}
+
+async function picture(page: Page, name: string) {
+  if (PICTURES !== undefined) {
+    mkdirSync(PICTURES, { recursive: true })
+    await page.screenshot({ path: join(PICTURES, name), fullPage: true })
+  }
+}
+
+for (const { at, name } of WIDTHS) {
+  for (const { path, all, language } of LANGUAGES) {
+    test(`the windows of phase 2 stand inside the screen, ${language}, at ${label(at)}`, async ({ open }) => {
+      const { page, probe } = await open(at, path, 'table.two-lines__table tbody tr', SAMPLE)
+
+      await page.getByRole('button', { name: all }).click()
+      await expect(page.getByRole('button', { name: all })).toHaveAttribute('aria-pressed', 'true')
+      await page.mouse.move(1, 1)
+      expect(probe.sideways, 'the page scrolls sideways').toBe(0)
+
+      await picture(page, `tabela-${language}-${name}.png`)
+
+      /* The deactivation, with its four reasons. */
+      await rowOf(page, 'Petar Lazić').getByRole('checkbox', { name: /2027, Petar Lazić$/ }).click()
+      await expect(page.getByRole('dialog').getByRole('radio')).toHaveCount(4)
+      await standsInside(page, 'the deactivation')
+      await picture(page, `deaktiviranje-${language}-${name}.png`)
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+
+      /* „Sve sezone”, with the payment reversed and the act that reversed it. */
+      await rowOf(page, 'Petar Lazić').getByRole('button', { name: /^(Sve sezone|All seasons)$/ }).click()
+      await expect(page.getByRole('dialog').locator('.roster__history li')).toHaveCount(3)
+      await standsInside(page, '„Sve sezone”')
+      await picture(page, `sve-sezone-${language}-${name}.png`)
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+
+      /* The reactivation on the payment of a season left. */
+      await rowOf(page, 'Dragan Pavlović').getByRole('checkbox', { name: /2027, Dragan Pavlović$/ }).click()
+      await expect(page.getByRole('dialog')).toContainText('43 EUR')
+      await standsInside(page, 'the reactivation')
+      await picture(page, `ponovno-aktiviranje-${language}-${name}.png`)
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+
+      /* The window of moderation, with the cards of this member alone. */
+      await rowOf(page, 'Jovana Radić').getByRole('button', { name: /^(Odobri biografiju|Approve bio)$/ }).click()
+      await expect(page.getByRole('dialog')).toContainText('Miloje Stanojlović')
+      await standsInside(page, 'the window of moderation')
+      await picture(page, `moderacija-${language}-${name}.png`)
+    })
+  }
+}

@@ -245,7 +245,13 @@ for (const at of WIDTHS) {
   /* „STORNIRAJ” ASKS FIRST, LIKE THE DELETION (owner, PDL 23.11.2026: „„Storniraj” u administraciji članova prvo pita
      „Sigurno?”, kao brisanje”), in the sheet and the words of 18.10.2026 („Storniraj uplatu za sezonu {season}?”,
      „Da” / „Ne”). Asked here what the case above asks of the deletion's sheet: it fits the window, the page does not
-     move sideways, nothing is written until „Da”, and „Ne” writes nothing. */
+     move sideways, nothing is written until „Da”, and „Ne” writes nothing.
+
+     SINCE THE FOUR REASONS (owner, 19.12.2026, „Važi za sva četiri razloga i za stari ekran”) the sheet carries the
+     reasons and the note as well, and at 360px with the text at 200% it is taller than the window. The sheet already
+     says what it does then (`components/Prompt.css`, „the whole of it is always reachable”): it scrolls inside its
+     own overlay from its top. So each button is asked where it stands once the overlay has brought it into view, and
+     that the overlay is one a reader can scroll; across, the sheet still has to fit without moving the page. */
   test(`the sheet about cancelling a membership fits and writes nothing until „Da”, at ${label(at)}`, async ({ open }) => {
     const { page } = await open(at, '/sr/administracija/clanovi', 'table.members-table tbody tr', ANSWERS)
     const writes = await writesOf(page)
@@ -267,13 +273,31 @@ for (const at of WIDTHS) {
       const root = document.documentElement
       const buttons = [...(document.querySelector('[role="dialog"]')?.querySelectorAll('button') ?? [])]
 
+      const scrolled = (one: Element): boolean => {
+        for (let up = one.parentElement; up !== null; up = up.parentElement) {
+          if (['auto', 'scroll'].includes(getComputedStyle(up).overflowY) && up.scrollHeight > up.clientHeight) {
+            return true
+          }
+        }
+
+        return false
+      }
+
       return {
         sideways: Math.max(0, root.scrollWidth - root.clientWidth),
         words: buttons.map((one) => (one.textContent ?? '').trim()),
         inside: buttons.every((one) => {
           const box = one.getBoundingClientRect()
 
-          return box.left >= 0 && box.right <= root.clientWidth && box.top >= 0 && box.bottom <= innerHeight
+          if (box.bottom > innerHeight && !scrolled(one)) {
+            return false
+          }
+
+          one.scrollIntoView({ block: 'nearest' })
+
+          const seen = one.getBoundingClientRect()
+
+          return seen.left >= 0 && seen.right <= root.clientWidth && seen.top >= 0 && seen.bottom <= innerHeight
         }),
       }
     })

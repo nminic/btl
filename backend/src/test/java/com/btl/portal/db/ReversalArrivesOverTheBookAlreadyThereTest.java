@@ -34,7 +34,9 @@ class ReversalArrivesOverTheBookAlreadyThereTest extends DatabaseTest {
 
 	/** Everything V63 did, taken back to the rules V42 wrote. */
 	private void whatV63Did() {
-		jdbc.execute("drop table membership_change");
+		/* WITH WHAT HANGS ON IT SINCE V121 (`payment_cancelled_by_change_fk`), which PostgreSQL works out and this
+		   case does not list (the root `CLAUDE.md`, section 11): the key goes, the column of `payment` stays. */
+		jdbc.execute("drop table membership_change cascade");
 		jdbc.execute("drop function a_membership_change_is_written_once()");
 
 		/* AND WHAT V79 WROTE OVER THE TABLE THIS TAKES AWAY: the trigger that forgets a deleted member

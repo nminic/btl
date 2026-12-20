@@ -246,8 +246,11 @@ class ResultApi {
 	 *                 October for the next season is a member OF the next season (V22), and what he
 	 *                 runs in the rest of the running one counts in no season. Asked here and not on
 	 *                 each screen because the screens do not have the memberships, and
-	 *                 {@link BestOfficialSeason} asks the same join, so the two sides cannot disagree
-	 *                 about which runs a season holds.
+	 *                 {@link BestOfficialSeason} asks the same join for a season he holds, so the two
+	 *                 sides cannot disagree about which runs a season holds. For the beginners' category
+	 *                 alone it also counts a season he left for a reason other than „Greška u
+	 *                 evidenciji” (owner, 19.12.2026), which this flag does not: the decision names the
+	 *                 category and not the tables.
 	 * @param inItsStanding whether the result counts in the STANDINGS of its season: {@code inItsSeason},
 	 *                 and the membership of that season was activated by 31 March of it
 	 *                 ({@link WhenASeasonWasActivated}). PDL, 28.10.2026: a member without the right

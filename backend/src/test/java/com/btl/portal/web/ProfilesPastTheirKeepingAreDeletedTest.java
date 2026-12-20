@@ -125,8 +125,8 @@ class ProfilesPastTheirKeepingAreDeletedTest {
 
 	private void cancelled(long member, int season) {
 		db.sql("insert into membership_change (competitor_id, season, action, basis_before, basis_after,"
-						+ " decided_by, decided_by_name, decided_at) values (?, ?, 'cancelled', 'payment', null,"
-						+ " null, 'Blagajnik Probni', timestamptz '2027-03-01 10:00:00+00')")
+						+ " decided_by, decided_by_name, decided_at, reason) values (?, ?, 'cancelled', 'payment', null,"
+						+ " null, 'Blagajnik Probni', timestamptz '2027-03-01 10:00:00+00', 'recordingError')")
 				.params(member, season).update();
 	}
 

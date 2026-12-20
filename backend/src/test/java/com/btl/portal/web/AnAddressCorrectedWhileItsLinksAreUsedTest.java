@@ -157,7 +157,7 @@ class AnAddressCorrectedWhileItsLinksAreUsedTest {
 	}
 
 	private MockHttpServletResponse theCorrection() throws Exception {
-		return sent(put("/api/members/" + HE + "/data").content("{\"email\": \"" + THE_NEW_ADDRESS + "\"}")
+		return sent(put(unnumbered ? "/api/members/unnumbered/" + he + "/data" : "/api/members/" + HE + "/data").content("{\"email\": \"" + THE_NEW_ADDRESS + "\"}")
 				.cookie(new Cookie(SessionCookie.NAME, superadminSession)));
 	}
 
@@ -232,6 +232,16 @@ class AnAddressCorrectedWhileItsLinksAreUsedTest {
 		return to.getAllValues();
 	}
 
+	/** Set once the registration has no number: the correction then goes by the address of the screen Uplate. */
+	private boolean unnumbered;
+
+	/** A registration with no member number: the one whose confirmed address stays his (owner, 19.12.2026,
+	 * an ACTIVATED member's confirmed address may be corrected, so only an account with no number keeps the refusal). */
+	private void hasNoMemberNumber() {
+		db.sql("update competitor set member_number = null where id = ?").param(he).update();
+		unnumbered = true;
+	}
+
 	@Test
 	void aConfirmationReadBeforeTheCorrectionDoesNotConfirmTheNewAddress() throws Exception {
 		String opened = aLink("email_verification_token");
@@ -248,6 +258,8 @@ class AnAddressCorrectedWhileItsLinksAreUsedTest {
 
 	@Test
 	void aConfirmationThatGetsTheRowFirstMakesTheAddressHisAndTheCorrectionIsRefused() throws Exception {
+		hasNoMemberNumber();
+
 		String opened = aLink("email_verification_token");
 
 		List<MockHttpServletResponse> answers = inThisOrder(
@@ -258,7 +270,9 @@ class AnAddressCorrectedWhileItsLinksAreUsedTest {
 		assertThat(answers.get(1).getStatus()).as("the correction of an address now confirmed").isEqualTo(409);
 		assertThat(answers.get(1).getContentAsString()).contains(MemberDataWriteApi.THE_ADDRESS_IS_CONFIRMED);
 		assertThat(addressAndConfirmed()).isEqualTo(THE_OLD_ADDRESS + " true");
-		assertThat(lettersWentTo()).isEmpty();
+		/* NO LINK TO THE NEW ADDRESS: the only letter is the welcome of the first confirmation, to the address that
+		   was confirmed (an account with no number, so no activation has sent it), never one the correction wrote. */
+		assertThat(lettersWentTo()).containsOnly(THE_OLD_ADDRESS);
 	}
 
 	/**
@@ -269,6 +283,8 @@ class AnAddressCorrectedWhileItsLinksAreUsedTest {
 	 */
 	@Test
 	void aPasswordSetFirstMakesTheAddressHisAndTheCorrectionIsRefusedAndSendsNothing() throws Exception {
+		hasNoMemberNumber();
+
 		String opened = aLink("password_reset_token");
 
 		List<MockHttpServletResponse> answers = inThisOrder(
@@ -282,7 +298,9 @@ class AnAddressCorrectedWhileItsLinksAreUsedTest {
 		assertThat(addressAndConfirmed()).isEqualTo(THE_OLD_ADDRESS + " true");
 		assertThat(db.sql("select password_hash is not null from account where id = ?").param(hisAccount)
 				.query(Boolean.class).single()).isTrue();
-		assertThat(lettersWentTo()).isEmpty();
+		/* NO LINK TO THE NEW ADDRESS: the only letter is the welcome of the first confirmation, to the address that
+		   was confirmed (an account with no number, so no activation has sent it), never one the correction wrote. */
+		assertThat(lettersWentTo()).containsOnly(THE_OLD_ADDRESS);
 	}
 
 	@Test

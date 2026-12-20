@@ -1,4 +1,4 @@
-import type { Gender, Member, MembershipBasis } from '../../data/types'
+import { DEACTIVATION_REASONS, type DeactivationReason, type Gender, type Member, type MembershipBasis } from '../../data/types'
 import { WHEN_RECORDING_ON_THE_ROW, type RowBooking } from './memberPayment'
 
 /**
@@ -57,8 +57,45 @@ export function membershipOnTheRow(memberNumber: string): string {
  * cancels (owner, 22.10.2026: „da dodam ili oduzmem neku štikliranu unazad”). The route reads no season
  * off its clock for this, so the body is the only place the season is said.
  */
-export function cancelling(basis: MembershipBasis, season: number): { basis: MembershipBasis; season: number } {
-  return { basis, season }
+export function cancelling(
+  basis: MembershipBasis,
+  season: number,
+  reason: DeactivationReason,
+  note: string,
+  undoesThePayment?: boolean,
+): { basis: MembershipBasis; season: number; reason: DeactivationReason; note?: string; undoesThePayment?: boolean } {
+  const said = note.trim()
+  const chosen = asksAboutThePayment(basis, reason) && undoesThePayment !== undefined ? { undoesThePayment } : {}
+
+  return said === '' ? { basis, season, reason, ...chosen } : { basis, season, reason, note: said, ...chosen }
+}
+
+/**
+ * WHETHER THE WINDOW ASKS IF THE PAYMENT IS UNDONE: „Uz „Drugi razlog” administrator pri deaktiviranju bira i da li
+ * se uplata poništava” (owner, 19.12.2026), and only a season on a payment has one to undo. The route's own condition
+ * (`MemberMembershipApi.cancelling`), which refuses that reason of a payment without the choice.
+ */
+export function asksAboutThePayment(basis: MembershipBasis, reason: DeactivationReason): boolean {
+  return reason === 'other' && basis === 'payment'
+}
+
+/**
+ * THE REASONS A SEASON'S BASIS TAKES, the route's own rule (`MemberMembershipApi.offered`): the four of the owner
+ * (19.12.2026); a balance has two, „Član aktiviran iz balansa ima samo dva razloga deaktiviranja, „Stornirana uplata” i
+ * „Greška u evidenciji”, i oba vraćaju balans”; and an exemption holds no money, so „Stornirana uplata” is not its.
+ */
+export function reasonsFor(basis: MembershipBasis): DeactivationReason[] {
+  return DEACTIVATION_REASONS.filter((reason) =>
+    basis === 'balance'
+      ? reason === 'paymentReversed' || reason === 'recordingError'
+      : reason !== 'paymentReversed' || basis === 'payment',
+  )
+}
+
+/** „Ponovno aktiviranje ... koristi postojeću uplatu iste sezone kao osnov” (owner, 19.12.2026): the season, on the
+ *  payment that stands for it, through the address an exemption is granted at. */
+export function reactivating(season: number): { basis: 'payment'; season: number } {
+  return { basis: 'payment', season }
 }
 
 /** `MemberMembershipApi.Granting`: the one basis a season he holds none of may be granted, and the season. */
@@ -113,6 +150,15 @@ const THE_BOXES_OWN: Record<string, string> = {
   theSeasonIsNotOffered: 'admin.membershipRefused.theSeasonIsNotOffered',
 }
 
+/** What only a deactivation meets: a reason the route does not know or the basis does not take, another reason
+ *  with no explanation, a note too long (`MemberMembershipApi`, 19.12.2026). */
+const THE_REASONS_OWN: Record<string, string> = {
+  theReasonIsNotKnown: 'admin.membershipRefused.theReasonIsNotKnown',
+  theReasonIsNotOffered: 'admin.membershipRefused.theReasonIsNotOffered',
+  theReasonIsNotExplained: 'admin.membershipRefused.theReasonIsNotExplained',
+  theNoteIsTooLong: 'admin.membershipRefused.theNoteIsTooLong',
+}
+
 /**
  * WHAT A CANCELLATION CAN BE REFUSED WITH: three of the four, and the season's. `thisChangeIsNotOffered`
  * is the change's alone, because `DELETE` names no change.
@@ -120,6 +166,7 @@ const THE_BOXES_OWN: Record<string, string> = {
 export const WHEN_CANCELLING: Record<string, string> = {
   ...Object.fromEntries(Object.entries(THE_ROWS_OWN).filter(([reason]) => reason !== 'thisChangeIsNotOffered')),
   ...THE_BOXES_OWN,
+  ...THE_REASONS_OWN,
 }
 
 /** WHAT A CHANGE TO THE EXEMPTION CAN BE REFUSED WITH: all four, and nothing of a booking. */

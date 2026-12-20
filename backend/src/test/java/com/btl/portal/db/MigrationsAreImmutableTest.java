@@ -1018,7 +1018,23 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   other: main stood at V119.
 
 			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
-			new Applied("120", "V120__the_presidents_word_takes_the_proofreaders_corrections.sql", 298253643));
+			new Applied("120", "V120__the_presidents_word_takes_the_proofreaders_corrections.sql", 298253643),
+
+			/* V121. A cancelled payment stays, marked, and a deactivation says why (owner, 19.12.2026, PDL „Storno ne briše
+			   uplatu” and „Deaktiviranje članstva ima četiri razloga”); a reactivation is one more act on the trail.
+			   Measured over the rows production holds (ACancellationSaysWhyCarriedOverTest). 121 and no other: main stood at
+			   V120.
+
+			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			new Applied("121", "V121__a_cancelled_payment_stays_and_a_deactivation_says_why.sql", 615978170),
+
+			/* V122. An activated membership confirms the address, for the members activated before the portal did it by
+			   itself (owner, 19.12.2026, PDL „Aktiviranje članstva potvrđuje adresu e-pošte”). No schema touched; measured
+			   over the accounts production holds (AnActivationConfirmsTheAddressCarriedOverTest). 122 and no other: main
+			   stood at V120, and V121 is this branch's.
+
+			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			new Applied("122", "V122__an_activated_membership_confirms_the_address.sql", -949223153));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

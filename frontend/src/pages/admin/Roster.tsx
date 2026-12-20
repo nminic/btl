@@ -11,7 +11,7 @@ import { clearResourceCache } from '../../data/client'
 import { categoryCodeFor, categoryLabel } from '../../data/categories'
 import { countryName } from '../../data/countryName'
 import { FIRST_SEASON } from '../../data/season'
-import { ROSTER_TASKS, type MembershipBasis, type MembershipDue, type RosterRow, type RosterTaskKind } from '../../data/types'
+import { type MembershipBasis, type MembershipDue, type RosterPaid, type RosterRow, type RosterTaskKind } from '../../data/types'
 import { dataOr, failed, useFrozenSeasons, useRoster } from '../../data/useResource'
 import { formatNumericDate, money } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
@@ -35,10 +35,14 @@ import {
   heldIn,
   inTheOrderOfAction,
   inTheOrderOfAll,
+  leftIn,
   matches,
   phoneShown,
   seasonsOffered,
+  SHOWN_TASKS,
+  standingIn,
   unconfirmed,
+  withTheTasksShown,
   tableColumns,
   dueOf,
   type Operational,
@@ -46,9 +50,11 @@ import {
 } from './rosterList'
 import {
   RosterActivation,
-  RosterCancel,
+  RosterDeactivate,
   RosterDeleteRegistration,
   RosterGrant,
+  RosterModeration,
+  RosterReactivate,
   RosterSeasons,
   RosterToTheExemption,
 } from './RosterWindows'
@@ -72,6 +78,8 @@ type Opened =
   | { act: 'cancel'; row: RosterRow & { memberNumber: string }; season: number; basis: MembershipBasis }
   | { act: 'grant' | 'toTheExemption'; row: RosterRow & { memberNumber: string }; season: number }
   | { act: 'seasons'; row: RosterRow & { memberNumber: string } }
+  | { act: 'reactivate'; row: RosterRow & { memberNumber: string }; season: number; standing: RosterPaid }
+  | { act: 'moderate'; row: RosterRow & { memberNumber: string } }
   | { act: 'delete'; row: RosterRow }
 
 function numbered(row: RosterRow): (RosterRow & { memberNumber: string }) | null {
@@ -83,6 +91,10 @@ function numbered(row: RosterRow): (RosterRow & { memberNumber: string }) | null
  * administraciji”; the plan of phases he approved: „Nova ruta jednog reda po takmičaru (polja, filteri, brojači
  * i sortiranje po pravu), tabela od osam kolona i kartice, „Svi takmičari” i „Zahteva akciju” sa pet vrsta,
  * pretraga i sezona; postojeće radnje iz novih prozora preko postojećih ruta.”).
+ *
+ * <p><b>Phase 2</b> (owner, 19.12.2026): the four reasons of a deactivation and the payment that stays, „Sve
+ * sezone” with the history, the reactivation on the payment of a season left, the window of moderation over the
+ * table, no reminder drawn or counted until phase 4, and the membership the members' and the payments' alike.
  *
  * <p>Only the superadmin reaches it until every phase is done (`needs.ts`), and the old screens Članovi, Uplate
  * and Trkački profil stay as they are. The columns are drawn by the reader's rights and the server serves only
@@ -125,7 +137,10 @@ export function Roster() {
   }
   const columns = columnsFor(rights)
   const head = (column: RosterColumn) => t(`rosterScreen.columns.${column}`)
-  const ownKinds = ROSTER_TASKS.filter((kind) => may(RIGHT_OF[kind]))
+  /* THE KINDS DRAWN: every kind but the reminder until phase 4 (owner, 19.12.2026, `SHOWN_TASKS`), each to the
+     reader whose right settles it; a payment to the members as well (owner, 19.12.2026, „Članstvo i uplate menja
+     svako ko ima pravo nad Članovima ili pravo nad Uplatama”). */
+  const ownKinds = SHOWN_TASKS.filter((kind) => may(RIGHT_OF[kind]) || (kind === 'payment' && rights.members))
 
   /** After an action has gone through: the list is read again, and so is everything an active flag moves. */
   function settled(words: ReactNode) {
@@ -210,14 +225,28 @@ export function Roster() {
         )
       case 'cancel':
         return (
-          <RosterCancel
-            row={opened.row}
+          <RosterDeactivate
+            memberNumber={opened.row.memberNumber}
+            whose={`${opened.row.firstName} ${opened.row.lastName}`}
             season={opened.season}
             basis={opened.basis}
-            onDone={() => settled(t('admin.membershipCancelled'))}
+            onDone={() => settled(t('rosterScreen.deactivated'))}
             onClose={close}
           />
         )
+      case 'reactivate':
+        return (
+          <RosterReactivate
+            row={opened.row}
+            season={opened.season}
+            standing={opened.standing}
+            onDone={() => settled(t('rosterScreen.reactivated'))}
+            onClose={close}
+          />
+        )
+      case 'moderate':
+        /* The list is read again on the way out: what the window decided moves the work list. */
+        return <RosterModeration row={opened.row} onClose={() => settled(null)} />
       case 'grant':
         return (
           <RosterGrant
@@ -263,9 +292,10 @@ export function Roster() {
       <Resource state={state}>
         {(roster) => {
           const shownSeason = season ?? roster.seasonOnSale
-          const counts = countsOf(roster.competitors)
+          const shown = withTheTasksShown(roster.competitors)
+          const counts = countsOf(shown)
           const operational: Operational = chosen ?? (counts.action > 0 ? 'action' : 'all')
-          const found = roster.competitors.filter((row) => matches(row, term))
+          const found = shown.filter((row) => matches(row, term))
           const rows =
             operational === 'action'
               ? inTheOrderOfAction(found, new Set(ownKinds.filter((kind) => kinds.has(kind))))
@@ -421,14 +451,13 @@ function RosterLine({
               </Link>
             }
             second={
-              /* THE PLACE OF „NOVA POTVRDA MAILA” stays empty for a registration that has not confirmed its
-                 address: the action is phase 4, and „u fazi 1 te radnje se crtaju samo ako ruta već postoji,
-                 inače se ne crtaju, a mesto u podredu ostaje” (the coordinator's brief). */
-              unconfirmed(row) ? null : (
-                <Datum whole={[row.memberNumber, categoryWords].filter(Boolean).join(' · ')}>
-                  {[row.memberNumber, categoryWords].filter(Boolean).join(' · ')}
-                </Datum>
-              )
+              /* THE NUMBER AND THE CATEGORY, WHETHER OR NOT THE ADDRESS IS CONFIRMED. The owner, 19.12.2026, chosen
+                 between the outcomes put to him, with the recommendation: „Član sa nepotvrđenom adresom e-pošte i
+                 dalje pokazuje broj i kategoriju u koloni Takmičar („000013 · M 40-54”); „Nova potvrda maila” za njega
+                 ide u kolonu Komunikacija, uz „Nepotvrđena · N dana” (od faze 4, kad link postoji).” */
+              <Datum whole={[row.memberNumber, categoryWords].filter(Boolean).join(' · ')}>
+                {[row.memberNumber, categoryWords].filter(Boolean).join(' · ')}
+              </Datum>
             }
           />
         )
@@ -512,29 +541,51 @@ function RosterLine({
   function membership(): ReactNode {
     const held = heldIn(row, season)
     const onSale = season === seasonOnSale
-    /* THE ACTIVATION OF THE SEASON ON SALE goes through `POST /api/payments`, the route of the payments, and needs
-       what the server answers about his money (`dueOf`). */
-    const activation = onSale && rights.payments ? due : null
-    /* WHICH WINDOW THE BOX OPENS, and whether it opens one: a held season is cancelled (the members), the
-       season on sale is activated (the payments, `POST /api/payments`), and a season before it is granted an
-       exemption (the members) where the freeze allows it. */
+    /* „ČLANSTVO I UPLATE MENJA SVAKO KO IMA PRAVO NAD ČLANOVIMA ILI PRAVO NAD UPLATAMA” (owner, 19.12.2026; review of
+       PR 930, S1): every act of this column is the members' and the payments' alike, and so are the routes. */
+    const mayChange = rights.members || rights.payments
+    /* THE ACTIVATION OF THE SEASON ON SALE goes through `POST /api/payments` and needs what the server answers
+       about his money (`dueOf`). */
+    const activation = onSale && mayChange ? due : null
+    /* A SEASON LEFT ON A PAYMENT THAT STANDS is activated again on that payment and never paid twice (owner,
+       19.12.2026, „Ponovno aktiviranje posle odustajanja koristi postojeću uplatu iste sezone kao osnov”). */
+    const standing = standingIn(row, season)
+    const left = leftIn(row, season)
+    const actsHere = onSale || (frozen !== null && actsOn(seasonOnSale, season, frozen))
+    /* WHICH WINDOW THE BOX OPENS, and whether it opens one: a held season is deactivated with a reason, a season
+       left on a payment that stands is activated again on it, the season on sale is otherwise activated
+       (`POST /api/payments`), and a season before it is granted an exemption where the freeze allows it. */
     const act: Opened | null =
       held !== undefined
-        ? rights.members && hisNumber !== null && (onSale || (frozen !== null && actsOn(seasonOnSale, season, frozen)))
+        ? mayChange && hisNumber !== null && actsHere
           ? { act: 'cancel', row: hisNumber, season, basis: held.basis }
           : null
-        : onSale
-          ? activation === null
-            ? null
-            : { act: 'activate', row, due: activation }
-          : rights.members && hisNumber !== null && frozen !== null && actsOn(seasonOnSale, season, frozen)
-            ? { act: 'grant', row: hisNumber, season }
-            : null
+        : standing !== undefined && mayChange && hisNumber !== null && actsHere
+          ? { act: 'reactivate', row: hisNumber, season, standing }
+          : onSale
+            ? activation === null
+              ? null
+              : { act: 'activate', row, due: activation }
+            : mayChange && hisNumber !== null && frozen !== null && actsOn(seasonOnSale, season, frozen)
+              ? { act: 'grant', row: hisNumber, season }
+              : null
+    /* AN INACTIVE SEASON SAYS WHY (the draft v3: „Stornirano”, „Odustao”, „Deaktiviran”), and the reason itself
+       stands in „Sve sezone”. */
+    const leftWords =
+      left === null
+        ? null
+        : t(
+            left === 'withdrawal' || left === 'other'
+              ? `rosterScreen.left.${left}${row.gender}`
+              : `rosterScreen.left.${left}`,
+          )
     const words =
       held === undefined
-        ? onSale && due !== null
-          ? `${money(due.expected, locale)} ${due.currency}`
-          : null
+        ? leftWords !== null
+          ? leftWords
+          : onSale && due !== null
+            ? `${money(due.expected, locale)} ${due.currency}`
+            : null
         : held.paid === undefined
           ? t(basisWordOf(held.basis, row.gender))
           : `${money(held.paid, locale)} ${held.paidCurrency}`
@@ -570,7 +621,7 @@ function RosterLine({
   }
 
   function allSeasons(): ReactNode {
-    return rights.members && hisNumber !== null ? (
+    return (rights.members || rights.payments) && hisNumber !== null ? (
       <button type="button" className="roster__action" onClick={() => onOpen({ act: 'seasons', row: hisNumber })}>
         {t('rosterScreen.allSeasons')}
       </button>
@@ -584,11 +635,17 @@ function RosterLine({
       return null
     }
 
+    /* „ODOBRI” OPENS THE WINDOW OF MODERATION OVER THE TABLE, with this member's items (owner, 19.12.2026, phase 2),
+       and no longer the old screen „Trkački profil”. */
     if (state === 'waiting') {
       return (
-        <Link className="roster__action roster__action--attention" to={`/${locale}/${QUEUE.profiles.path}`}>
+        <button
+          type="button"
+          className="roster__action roster__action--attention"
+          onClick={() => onOpen({ act: 'moderate', row: hisNumber })}
+        >
           {t(what === 'bio' ? 'rosterScreen.approveBio' : 'rosterScreen.approvePhoto')}
-        </Link>
+        </button>
       )
     }
 

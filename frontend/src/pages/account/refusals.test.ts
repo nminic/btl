@@ -327,6 +327,10 @@ const NOT_A_REASON: Record<string, string[]> = {
      set, and `MembershipConstraintsTest` reads it out of `pg_constraint` rather than believing a
      copy. Same kind of constant as `PricingWriteApi`'s two above. */
   'MembershipWriteApi.java': ['feeExempt', 'balance'],
+  /* THE FOUR REASONS OF A DEACTIVATION (owner, 19.12.2026), the words a request SAYS and the trail writes
+     (`membership_change_reason_known`, V121), not why one was turned away: the same kind as `delete` and
+     `anonymise` of `CompetitorWriteApi`. */
+  'MemberMembershipApi.java': ['paymentReversed', 'recordingError', 'withdrawal', 'other'],
   /* `PairWriteApi` declares three that are not refusals, and none of them is a new KIND: two
      subject lines and a letter, the same shapes `CompetitorWriteApi` and `MePhotoApi` already
      hold above. Its `THE_LEAGUE` is no longer one of them: since 12.11.2026 it is
@@ -384,6 +388,9 @@ const NOT_A_REASON_OF_A_CLASS_NOT_ON_THE_TABLE: Record<string, string[]> = {
      `queue:results` of `ResultsByTheLeagueApi` above. */
   'TeamApi.java': ['entity:teams'],
   'CompetitorApi.java': ['entity:members'],
+  /* And `queue:payments`, which the routes of a season and a payment name beside `entity:members` since 19.12.2026
+     („Članstvo i uplate menja svako ko ima pravo nad Članovima ili pravo nad Uplatama”). */
+  'RosterApi.java': ['queue:payments'],
   /* The address of a route, which `MemberDataWriteApi` answers for as well; a path, not a sentence. */
   'MemberDataApi.java': ['/api/members/unnumbered/{competitorId}/data'],
   /* A fragment of SQL both attendance routes share so that there is one spelling of „the race is still ahead”. */
@@ -692,8 +699,10 @@ describe('the reasons the server can name', () => {
     /* THE THIRD SCREEN ON THIS FILE SINCE 19.10.2026: a payment written over an exemption on the
        member's row (`MemberMembershipApi`, PUT) is booked by the same booking and refused in these
        words, so its map is registered here as well, for the direction that has teeth. */
+    /* FIFTEEN SINCE 19.12.2026: a payment that stands over a season the member left is refused, the way back being
+       the reactivation on it (`thePaymentOfTheSeasonStands`). */
     ['PaymentApi.java',
-      [WHEN_BOOKING_A_PAYMENT, WHEN_RECORDING_ON_THE_ROW, WHEN_PAYING_OVER_THE_EXEMPTION], 14],
+      [WHEN_BOOKING_A_PAYMENT, WHEN_RECORDING_ON_THE_ROW, WHEN_PAYING_OVER_THE_EXEMPTION], 15],
     /* ADDED 19.10.2026 WITH THE OPTIONS ON THE MEMBER'S ROW (PDL P8, 18.10.2026): a season cancelled,
        or its basis changed. Four constants and four reasons, and three acts on one address, each with
        the map of what it can meet: `DELETE` cannot name a change, so `thisChangeIsNotOffered` is not on
@@ -706,9 +715,11 @@ describe('the reasons the server can name', () => {
 
        FIVE SINCE THE BOXES NAMED THEIR SEASON (owner, 22.10.2026 and 24.11.2026): `theSeasonIsNotOffered`,
        which only `DELETE` and `POST` meet, since only they name a season. */
+    /* THIRTEEN SINCE THE FOUR REASONS (owner, 19.12.2026): four refusals only a deactivation meets, and the four
+       words of the reasons themselves, which `NOT_A_REASON` names. */
     ['MemberMembershipApi.java',
       [WHEN_CANCELLING, WHEN_CHANGING_TO_THE_EXEMPTION, WHEN_PAYING_OVER_THE_EXEMPTION,
-        WHEN_GRANTING_AN_EXEMPTION], 5],
+        WHEN_GRANTING_AN_EXEMPTION], 13],
     /* ADDED 22.10.2026, AND ANSWERED SINCE 23.10.2026 BY THE CARD „PODACI" (`profile/TheMembersData.tsx`):
        the administration correcting a member's data. Seven constants and seven reasons; the sentences it
        shares with the member's own route are that route's constants (`MeWriteApi`), held by

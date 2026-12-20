@@ -1771,7 +1771,11 @@
       "theBasisIsNotKnown": "Portal ne poznaje osnov članstva koji je poslat, pa ništa nije urađeno. Osveži stranicu i pokušaj ponovo.",
       "thisChangeIsNotOffered": "Aktivacija iz balansa se prvo stornira, pa se upisuje nova.",
       "theBasisHasChanged": "Osnov za ovu sezonu se u međuvremenu promenio, pa ništa nije urađeno. Osveži stranicu.",
-      "theSeasonIsNotOffered": "Ova sezona se sada ne može menjati."
+      "theSeasonIsNotOffered": "Ova sezona se sada ne može menjati.",
+      "theReasonIsNotKnown": "Portal ne poznaje razlog koji je poslat, pa ništa nije urađeno. Osveži stranicu i pokušaj ponovo.",
+      "theReasonIsNotOffered": "Ovaj razlog se ne može izabrati za ovaj osnov članstva.",
+      "theReasonIsNotExplained": "Za drugi razlog upiši obrazloženje.",
+      "theNoteIsTooLong": "Napomena je predugačka. Skrati je na najviše 500 znakova."
     },
     "editMember": "Izmeni podatke",
     "editMemberNamed": "Izmeni podatke: {name}",
@@ -1994,7 +1998,8 @@
       "theMethodIsNotKnown": "Način plaćanja nije prepoznat, pa uplata nije proknjižena i članstvo nije upisano. Osveži stranicu i pokušaj ponovo.",
       "theReferenceIsNotShaped": "Poziv na broj nije ispravnog oblika, pa uplata nije proknjižena i članstvo nije upisano.",
       "theReferenceIsTaken": "Ovaj poziv na broj je već zapisan na drugoj uplati, pa uplata nije proknjižena i članstvo nije upisano.",
-      "theMembershipCostsNothing": "Cenovnik za ovu sezonu ne traži ništa, pa uplata ne može da se proknjiži. Članstvo se u tom slučaju upisuje kao oslobođenje od članarine."
+      "theMembershipCostsNothing": "Cenovnik za ovu sezonu ne traži ništa, pa uplata ne može da se proknjiži. Članstvo se u tom slučaju upisuje kao oslobođenje od članarine.",
+      "thePaymentOfTheSeasonStands": "Uplata za ovu sezonu već postoji, a članstvo je prekinuto. Ponovo ga aktiviraj na ekranu Takmičari, postojećom uplatom."
     },
     "body": {
       "bio": "Tekst biografije",
@@ -2319,6 +2324,55 @@
     "emptyAction": "Nijedan takmičar ne zahteva akciju.",
     "activateTitle": "Aktiviranje članstva, {season}",
     "seasonsTitle": "Sve sezone: {name}",
-    "close": "Zatvori"
+    "close": "Zatvori",
+    "deactivateTitle": "Deaktiviranje članstva, {season}",
+    "reasonLegend": "Razlog",
+    "reason": {
+      "paymentReversed": "Stornirana uplata",
+      "recordingError": "Greška u evidenciji",
+      "withdrawal": "Odustajanje",
+      "other": "Drugi razlog"
+    },
+    "reasonSays": {
+      "paymentReversed": "uplata ostaje, označena stornirana",
+      "recordingError": "isto kao storno",
+      "withdrawal": "uplata ostaje, bez povraćaja",
+      "other": "obavezno obrazloženje"
+    },
+    "reasonSaysBalance": {
+      "paymentReversed": "balans se vraća",
+      "recordingError": "balans se vraća"
+    },
+    "note": "Napomena (po želji)",
+    "explanation": "Obrazloženje",
+    "chooseReason": "Izaberi razlog.",
+    "undoLegend": "Da li se uplata poništava?",
+    "undo": {
+      "yes": "Da, poništava se",
+      "no": "Ne, uplata ostaje"
+    },
+    "chooseUndo": "Izaberi da li se uplata poništava.",
+    "deactivate": "Deaktiviraj",
+    "deactivated": "Članstvo je deaktivirano.",
+    "left": {
+      "cancelled": "Stornirano",
+      "paymentReversed": "Stornirano",
+      "recordingError": "Stornirano",
+      "withdrawalM": "Odustao",
+      "withdrawalF": "Odustala",
+      "otherM": "Deaktiviran",
+      "otherF": "Deaktivirana"
+    },
+    "reactivateSays": "Postojeća uplata od {amount} iz {day} ponovo postaje osnov članstva. Nova uplata se ne upisuje.",
+    "reactivated": "Članstvo je ponovo aktivno.",
+    "historyPaid": "Uplata {amount}, {day}, {who}",
+    "historyPaidCancelled": "Uplata {amount}, {day}, {who} · stornirana, zapis ostaje",
+    "historyCancelled": "Deaktivirano {day} ({reason}), {who}",
+    "historyNoReason": "bez navedenog razloga",
+    "historyBasisChanged": "Osnov promenjen {day}: {before} u {after}, {who}",
+    "historyReactivated": "Ponovo aktivirano {day} postojećom uplatom, {who}",
+    "historyNote": "Napomena: {note}",
+    "historyNone": "Bez uplata i promena.",
+    "moderationTitle": "Moderacija profila: {name}"
   }
 }

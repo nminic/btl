@@ -29,8 +29,10 @@ import java.sql.Timestamp;
  * </ul>
  *
  * A membership cancelled and written again is a new row whose activation is its own: the cancellation
- * deletes the payment or the row ({@link MemberMembershipApi}), so the row that stands is the only one
- * there is to read.
+ * deletes the row ({@link MemberMembershipApi}), and a cancelled payment is never named by one, so the row
+ * that stands is the only one there is to read. A season activated again on the payment that stood after a
+ * withdrawal (19.12.2026, „koristi postojeću uplatu iste sezone kao osnov”) names that payment, so its moment
+ * is the payment's, as it was before the withdrawal.
  *
  * <p><b>EXCEPT A ROW A CHANGE OF BASIS WROTE, WHICH CARRIES THE FIRST DAY (V82).</b> The owner,
  * 30.10.2026, chosen with the recommendation: „Promena osnova članstva (uplata u oslobođenje i obrnuto)

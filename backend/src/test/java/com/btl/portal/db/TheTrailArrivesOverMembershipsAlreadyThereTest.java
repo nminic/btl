@@ -92,7 +92,12 @@ class TheTrailArrivesOverMembershipsAlreadyThereTest extends DatabaseTest {
 			   changed one is a payment nothing matches. A plain constraint would stop Flyway on the
 			   first such row. `PaymentReferenceCarriedOverTest` runs V68 over those rows and requires
 			   the rule to come out unvalidated, and over the new rows it must refuse. */
-			"payment_reference_shape");
+			"payment_reference_shape",
+			/* A cancellation says why since V121 (owner, 19.12.2026, the four reasons), and the four of
+			   production written before had no reason to give; writing one now would be a false record.
+			   `ACancellationSaysWhyCarriedOverTest` runs V121 over them and requires this rule unvalidated, and
+			   refusing a new cancellation without a reason. */
+			"membership_change_a_cancellation_says_why");
 
 	private static final String A_TOWN = "(select id from place where rank = 1)";
 	private static final String A_PRICE_ROW = "(select id from price_row order by sort_order limit 1)";

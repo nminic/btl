@@ -233,16 +233,19 @@ class MemberPaymentApiTest {
 		assertThat(count("select count(*) from payment where season = 2028")).isZero();
 	}
 
+	/**
+	 * ADL A8: 404 to anybody who holds neither right. „Članstvo i uplate menja svako ko ima pravo nad Članovima ili
+	 * pravo nad Uplatama” (owner, 19.12.2026), so since that day the moderator of the payments books here as well,
+	 * the payment he booked on the other screen; until then this door was the members' alone.
+	 */
 	@Test
-	void anybodyWithoutTheRightOverTheMembersIsToldThereIsNothingHere() throws Exception {
-		/* ADL A8: 404. The moderator who works the payments queue holds a right, and it is not the one
-		   this door asks for, although he books the same payment on the other screen. */
-		for (String refused : List.of(AN_ACTIVE_MEMBER, OVER_THE_PAYMENTS_ONLY)) {
-			assertThat(paid("000005", "38", "paypal", refused).getStatus()).as(refused).isEqualTo(404);
-		}
-
+	void anybodyWithoutTheRightOverTheMembersOrThePaymentsIsToldThereIsNothingHere() throws Exception {
+		assertThat(paid("000005", "38", "paypal", AN_ACTIVE_MEMBER).getStatus()).isEqualTo(404);
 		assertThat(count("select count(*) from payment where season = 2028")).isZero();
 		assertThat(messages()).isEmpty();
+
+		assertThat(paid("000005", "38", "paypal", OVER_THE_PAYMENTS_ONLY).getStatus()).isEqualTo(201);
+		assertThat(count("select count(*) from payment where season = 2028")).isOne();
 	}
 
 	/**

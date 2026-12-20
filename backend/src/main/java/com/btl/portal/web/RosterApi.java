@@ -148,7 +148,8 @@ class RosterApi {
 	 * <li><b>The bio and the photo: the profiles or the members</b>; whether one WAITS is told to the
 	 * profiles alone, because the waiting item is the queue of that right (the assistant's reasoning; a
 	 * reader over the members sees what is approved, as on the data card).
-	 * <li><b>The tasks of the work list, each to the right that settles it:</b> a payment to the payments,
+	 * <li><b>The tasks of the work list, each to the right that settles it:</b> a payment to the payments or the
+	 * members (either activates the season, owner, 19.12.2026),
 	 * a bio and a photo to the profiles, an unconfirmed registration and a reminder to the members (the
 	 * assistant's reasoning, from „njegova „Zahteva akciju” sadrži samo zadatke njegovog prava”).
 	 * </ul>
@@ -171,9 +172,11 @@ class RosterApi {
 			return members || profiles;
 		}
 
+		/** A payment to the members as well as to the payments (owner, 19.12.2026: „Članstvo i uplate menja svako ko
+		 *  ima pravo nad Članovima ili pravo nad Uplatama”), since either may activate the season it is about. */
 		boolean task(String kind) {
 			return switch (kind) {
-				case PAYMENT -> payments;
+				case PAYMENT -> money();
 				case BIO, PHOTO -> profiles;
 				default -> members;
 			};
@@ -198,6 +201,26 @@ class RosterApi {
 	}
 
 	/**
+	 * One payment of a season, whether it stands or was cancelled (V121): what arrived, in its money, when and by
+	 * whom it was recognised. „Cela istorija se vidi u „Sve sezone”” (owner, 19.12.2026).
+	 */
+	record Paid(int season, BigDecimal amount, String currency, LocalDate recordedOn, String recordedBy,
+			boolean cancelled) {
+	}
+
+	/**
+	 * One act on a season of the member, from the trail (V63, V121): a cancellation with its reason and note, a
+	 * change of basis, a reactivation, with who and when.
+	 */
+	record Change(int season, String action,
+			@JsonInclude(JsonInclude.Include.NON_NULL) String basisBefore,
+			@JsonInclude(JsonInclude.Include.NON_NULL) String basisAfter,
+			@JsonInclude(JsonInclude.Include.NON_NULL) String reason,
+			@JsonInclude(JsonInclude.Include.NON_NULL) String note,
+			LocalDate decidedOn, String decidedBy) {
+	}
+
+	/**
 	 * One task of the work list.
 	 *
 	 * @param since the day it began, which orders the list „najstariji nerešeni zahtev prvi”
@@ -217,6 +240,8 @@ class RosterApi {
 	 *                     older than the column, and absent for a member with no account at all
 	 * @param categories   his category in every season from the first to the season on sale
 	 * @param memberships  every season he holds, oldest first
+	 * @param payments     every payment of his, oldest season first, the cancelled ones too
+	 * @param changes      every act on a season of his, in the order they were done
 	 * @param expected     what he sends for the season on sale, the fee included (as {@link PaymentsDueApi})
 	 * @param price        the membership without the fee, which a balance is measured against
 	 * @param phone        as he wrote it: the screen tidies the display and never the datum (owner,
@@ -232,6 +257,8 @@ class RosterApi {
 			@JsonInclude(JsonInclude.Include.NON_NULL) String city,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String country,
 			@JsonInclude(JsonInclude.Include.NON_NULL) List<Held> memberships,
+			@JsonInclude(JsonInclude.Include.NON_NULL) List<Paid> payments,
+			@JsonInclude(JsonInclude.Include.NON_NULL) List<Change> changes,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String currency,
 			@JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal expected,
 			@JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal price,
@@ -271,6 +298,8 @@ class RosterApi {
 
 		List<Row> rows = rows(now);
 		Map<Long, List<Held>> held = held();
+		Map<Long, List<Paid>> paid = rights.money() ? paid() : Map.of();
+		Map<Long, List<Change>> changes = rights.money() ? changes() : Map.of();
 		Map<Long, List<Task>> tasks = tasks(rows, held, now);
 		CategoryOfASeason.Book categoryBook = categories.everybody();
 
@@ -301,6 +330,8 @@ class RosterApi {
 					rights.money() ? one.city() : null,
 					rights.money() ? one.countryCode() : null,
 					rights.money() ? List.copyOf(held.getOrDefault(one.id(), List.of())) : null,
+					rights.money() ? List.copyOf(paid.getOrDefault(one.id(), List.of())) : null,
+					rights.money() ? List.copyOf(changes.getOrDefault(one.id(), List.of())) : null,
 					rights.money() ? currency.name() : null,
 					price == null ? null : price.expected(),
 					price == null ? null : price.amount(),
@@ -395,8 +426,9 @@ class RosterApi {
 						+ " case when m.basis = 'payment' then coalesce(p.received, p.amount + p.fee) end,"
 						+ " case when m.basis = 'payment' then p.currency end"
 						+ " from membership m"
-						/* `payment_one_a_season` (V16) makes this join at most one row. */
-						+ " left join payment p on p.competitor_id = m.competitor_id and p.season = m.season"
+						/* THE PAYMENT THE MEMBERSHIP NAMES, and never one found by the season: since V121 a season
+						   paid again after a cancellation has two payments, and only one of them stands. */
+						+ " left join payment p on p.id = m.payment_id"
 						+ " order by m.competitor_id, m.season")
 				.query((row, i) -> held.computeIfAbsent(row.getLong(1), any -> new ArrayList<>())
 						.add(new Held(row.getInt(2), row.getString(3),
@@ -405,6 +437,40 @@ class RosterApi {
 				.list();
 
 		return held;
+	}
+
+	/** Every payment of every competitor, the cancelled ones too, oldest season first. */
+	private Map<Long, List<Paid>> paid() {
+		Map<Long, List<Paid>> paid = new HashMap<>();
+
+		db.sql("select p.competitor_id, p.season, coalesce(p.received, p.amount + p.fee), p.currency, p.recorded_at,"
+						+ " p.recorded_by_name, p.state = 'cancelled' from payment p"
+						+ " where p.competitor_id is not null and p.state <> 'awaited'"
+						+ " order by p.competitor_id, p.season, p.id")
+				.query((row, i) -> paid.computeIfAbsent(row.getLong(1), any -> new ArrayList<>())
+						.add(new Paid(row.getInt(2), row.getBigDecimal(3), row.getString(4),
+								LocalDate.ofInstant(row.getTimestamp(5).toInstant(), SeasonClock.ZONE),
+								row.getString(6), row.getBoolean(7))))
+				.list();
+
+		return paid;
+	}
+
+	/** Every act on a season of every competitor, in the order they were done. */
+	private Map<Long, List<Change>> changes() {
+		Map<Long, List<Change>> changes = new HashMap<>();
+
+		db.sql("select h.competitor_id, h.season, h.action, h.basis_before, h.basis_after, h.reason, h.note,"
+						+ " h.decided_at, h.decided_by_name from membership_change h"
+						+ " where h.competitor_id is not null order by h.competitor_id, h.decided_at, h.id")
+				.query((row, i) -> changes.computeIfAbsent(row.getLong(1), any -> new ArrayList<>())
+						.add(new Change(row.getInt(2), row.getString(3), row.getString(4), row.getString(5),
+								row.getString(6), row.getString(7),
+								LocalDate.ofInstant(row.getTimestamp(8).toInstant(), SeasonClock.ZONE),
+								row.getString(9))))
+				.list();
+
+		return changes;
 	}
 
 	/**

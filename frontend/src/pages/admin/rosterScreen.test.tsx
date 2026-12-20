@@ -75,6 +75,17 @@ function bodyOf(init: RequestInit | undefined): unknown {
   return JSON.parse(String(init?.body ?? 'null'))
 }
 
+/** „Deaktiviraj” with a reason, and a note where one is given (owner, 19.12.2026, the four reasons). */
+async function deactivate(user: ReturnType<typeof setupUser>, sheet: HTMLElement, reason: RegExp, note?: string) {
+  await user.click(within(sheet).getByRole('radio', { name: reason }))
+
+  if (note !== undefined) {
+    await user.type(within(sheet).getByRole('textbox'), note)
+  }
+
+  await user.click(within(sheet).getByRole('button', { name: 'Deaktiviraj' }))
+}
+
 /* The choice is kept for the visit, so each case starts from a visit nobody has chosen in. */
 beforeEach(forgetTheRosterChoice)
 
@@ -85,16 +96,18 @@ describe('the screen „Takmičari”', () => {
 
     const drawn = await table()
 
-    expect(screen.getByRole('button', { name: 'Zahteva akciju 5' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Zahteva akciju 4' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Svi takmičari 10' })).toHaveAttribute('aria-pressed', 'false')
     /* The most pressing first: the payment, then the profile (the bio before the photo, older), then the
-       registration whose link ran out, then the reminder. */
-    expect(namesIn(drawn)).toEqual(['Milica Tasić', 'Jovana Radić', 'Ana Kovač', 'Nikola Jovanović', 'Sara Nikolić'])
+       registration whose link ran out. THE REMINDER IS NEITHER DRAWN NOR COUNTED until phase 4 (owner, 19.12.2026:
+       „Vrsta „Podsetnici” se ne prikazuje do faze 4 ... Ni broj „Zahteva akciju” do tada ne broji podsetnike”):
+       Sara Nikolić, whose one task is a reminder the server serves, is not in the list and not in the four. */
+    expect(namesIn(drawn)).toEqual(['Milica Tasić', 'Jovana Radić', 'Ana Kovač', 'Nikola Jovanović'])
     expect(
       within(screen.getByRole('group', { name: 'Vrste radne liste' }))
         .getAllByRole('button')
         .map((one) => one.textContent),
-    ).toEqual(['Uplate 1', 'Biografije 1', 'Fotografije 1', 'Nepotvrđene 1', 'Podsetnici 1'])
+    ).toEqual(['Uplate 1', 'Biografije 1', 'Fotografije 1', 'Nepotvrđene 1'])
     await waitFor(() => expect(document.title).toContain('Takmičari (administracija)'))
 
     server.stop()
@@ -144,16 +157,14 @@ describe('the screen „Takmičari”', () => {
     const kinds = screen.getByRole('group', { name: 'Vrste radne liste' })
 
     await user.click(within(kinds).getByRole('button', { name: 'Biografije 1' }))
-    await user.click(within(kinds).getByRole('button', { name: 'Podsetnici 1' }))
 
     expect(opened.router.state.location.search).toBe('?prikaz=akcija&vrsta=payment%2Cphoto%2Cunconfirmed')
     expect(namesIn(drawn)).toEqual(['Milica Tasić', 'Ana Kovač', 'Nikola Jovanović'])
 
     /* Switching on every kind again leaves the address plain, and the choice of the filter in it. */
     await user.click(within(kinds).getByRole('button', { name: 'Biografije 1' }))
-    await user.click(within(kinds).getByRole('button', { name: 'Podsetnici 1' }))
     expect(opened.router.state.location.search).toBe('?prikaz=akcija')
-    await user.click(within(kinds).getByRole('button', { name: 'Podsetnici 1' }))
+    await user.click(within(kinds).getByRole('button', { name: 'Uplate 1' }))
 
     /* Away to another screen and back with the button Back: the entry the reader stood on carries the choice, as
        a choice is written over the entry and is not a step of its own. */
@@ -165,9 +176,9 @@ describe('the screen „Takmičari”', () => {
     })
 
     await table()
-    expect(opened.router.state.location.search).toBe('?prikaz=akcija&vrsta=payment%2Cbio%2Cphoto%2Cunconfirmed')
-    expect(screen.getByRole('button', { name: 'Podsetnici 1' })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByRole('button', { name: 'Uplate 1' })).toHaveAttribute('aria-pressed', 'true')
+    expect(opened.router.state.location.search).toBe('?prikaz=akcija&vrsta=bio%2Cphoto%2Cunconfirmed')
+    expect(screen.getByRole('button', { name: 'Uplate 1' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Biografije 1' })).toHaveAttribute('aria-pressed', 'true')
 
     server.stop()
   }, SLOW)
@@ -180,7 +191,7 @@ describe('the screen „Takmičari”', () => {
     renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
     await table()
     await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
-    await user.click(screen.getByRole('button', { name: 'Zahteva akciju 5' }))
+    await user.click(screen.getByRole('button', { name: 'Zahteva akciju 4' }))
     await user.click(within(screen.getByRole('group', { name: 'Vrste radne liste' })).getByRole('button', { name: 'Uplate 1' }))
 
     expect(writing).not.toHaveBeenCalled()
@@ -198,7 +209,7 @@ describe('the screen „Takmičari”', () => {
 
     await table()
     await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
-    await user.click(screen.getByRole('button', { name: 'Zahteva akciju 5' }))
+    await user.click(screen.getByRole('button', { name: 'Zahteva akciju 4' }))
     await user.click(within(screen.getByRole('group', { name: 'Vrste radne liste' })).getByRole('button', { name: 'Uplate 1' }))
     first.unmount()
 
@@ -206,7 +217,7 @@ describe('the screen „Takmičari”', () => {
     const again = renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
 
     await table()
-    expect(screen.getByRole('button', { name: 'Zahteva akciju 5' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Zahteva akciju 4' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Uplate 1' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('button', { name: 'Biografije 1' })).toHaveAttribute('aria-pressed', 'true')
     expect(again.router.state.location.search).toBe('')
@@ -226,13 +237,13 @@ describe('the screen „Takmičari”', () => {
     const second = renderAt(`${ADDRESS}?prikaz=akcija`, 'superadmin', null, undefined, '2026-12-19')
 
     await table()
-    expect(screen.getByRole('button', { name: 'Zahteva akciju 5' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Zahteva akciju 4' })).toHaveAttribute('aria-pressed', 'true')
     second.unmount()
 
     /* And what it said is what the next return finds. */
     renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
     await table()
-    expect(screen.getByRole('button', { name: 'Zahteva akciju 5' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Zahteva akciju 4' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Svi takmičari 10' })).toHaveAttribute('aria-pressed', 'false')
 
     server.stop()
@@ -246,7 +257,7 @@ describe('the screen „Takmičari”', () => {
     const drawn = await table()
     const kinds = screen.getByRole('group', { name: 'Vrste radne liste' })
 
-    for (const off of ['Biografije 1', 'Fotografije 1', 'Nepotvrđene 1', 'Podsetnici 1']) {
+    for (const off of ['Biografije 1', 'Fotografije 1', 'Nepotvrđene 1']) {
       await user.click(within(kinds).getByRole('button', { name: off }))
     }
 
@@ -255,7 +266,6 @@ describe('the screen „Takmičari”', () => {
     await user.click(within(kinds).getByRole('button', { name: 'Uplate 1' }))
     expect(screen.getByText('Nijedan takmičar ne zahteva akciju.')).toBeVisible()
 
-    await user.click(within(kinds).getByRole('button', { name: 'Podsetnici 1' }))
     await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
     await user.type(screen.getByRole('searchbox', { name: 'Ime, prezime ili članski broj' }), '00004')
 
@@ -263,6 +273,31 @@ describe('the screen „Takmičari”', () => {
 
     await user.type(screen.getByRole('searchbox', { name: 'Ime, prezime ili članski broj' }), '9')
     expect(screen.getByText('Nijedan takmičar ne odgovara pretrazi.')).toBeVisible()
+
+    server.stop()
+  }, SLOW)
+
+  /* „ČLAN SA NEPOTVRĐENOM ADRESOM E-POŠTE I DALJE POKAZUJE BROJ I KATEGORIJU U KOLONI TAKMIČAR („000013 · M 40-54”);
+     „Nova potvrda maila” za njega ide u kolonu Komunikacija, uz „Nepotvrđena · N dana”” (owner, 19.12.2026). A member
+     with a number whose address is not confirmed, beside a member with a number whose address is: both carry their
+     number and category, and only his column of communication says the address waits. */
+  it('draws the number and the category of a member whose address is not confirmed', async () => {
+    const server = serving(
+      sample((rows) =>
+        rows.map((one) =>
+          one.memberNumber === '000019' ? { ...one, emailConfirmed: false, invitation: 'passwordSet' as const } : one,
+        ),
+      ),
+    )
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+
+    const jovana = rowOf('Jovana Radić')
+
+    expect(within(jovana).getByText('000019 · Ž 25-39')).toBeVisible()
+    expect(within(jovana).getByText(/^Nepotvrđena · \d+ dan/)).toBeVisible()
+    expect(within(rowOf('Milica Tasić')).queryByText(/^Nepotvrđena/)).toBeNull()
 
     server.stop()
   }, SLOW)
@@ -292,10 +327,9 @@ describe('the screen „Takmičari”', () => {
     expect(within(jovana).getByText('Srbija')).toBeVisible()
     /* The telephone tidied for the eye, and written as he wrote it in the box the pointer opens. */
     expect(within(jovana).getByText('+381631112233')).toHaveAttribute('title', '063 111 2233')
-    expect(within(jovana).getByRole('link', { name: 'Odobri biografiju' })).toHaveAttribute(
-      'href',
-      '/sr/administracija/verifikacija/trkacki-profil',
-    )
+    /* „Odobri biografiju” opens the window of moderation over the table (phase 2), not the old screen. */
+    expect(within(jovana).getByRole('button', { name: 'Odobri biografiju' })).toBeVisible()
+    expect(within(jovana).queryByRole('link', { name: 'Odobri biografiju' })).toBeNull()
     expect(within(jovana).getByRole('link', { name: 'Fotografija' })).toHaveAttribute('href', '/sr/takmicar/000019/podaci')
     expect(within(jovana).getByText('4.200 RSD')).toBeVisible()
 
@@ -308,15 +342,20 @@ describe('the screen „Takmičari”', () => {
     expect(within(stevan).getByText('1 preporuka')).toBeVisible()
     expect(within(rowOf('Marko Petrović')).getByText('4 preporuke')).toBeVisible()
     expect(within(rowOf('Marko Petrović')).getByText('Balans')).toBeVisible()
-    /* The season on sale not held: what he is expected to send, in his money. */
-    expect(within(rowOf('Dragan Pavlović')).getByText('43 EUR')).toBeVisible()
+    /* A SEASON NOT HELD SAYS WHY (the draft v3): a payment reversed is „Stornirano”, a withdrawal „Odustao”, and a
+       season simply not paid what he is expected to send, in his money. */
+    expect(within(rowOf('Dragan Pavlović')).getByText('Odustao')).toBeVisible()
+    expect(within(rowOf('Ana Kovač')).getByText('Stornirano')).toBeVisible()
+    expect(within(rowOf('Sara Nikolić')).getByText('4.800 RSD')).toBeVisible()
 
     const nikola = rowOf('Nikola Jovanović')
 
     expect(within(nikola).getByText('Nepotvrđena · 14 dana')).toBeVisible()
     expect(within(nikola).getByText('Bez telefona')).toBeInTheDocument()
     expect(within(nikola).getByRole('checkbox', { name: 'Viber, Nikola Jovanović' })).toBeDisabled()
-    expect(within(nikola).queryByText(/·.*25-39/)).toBeNull()
+    /* The category of a registration that has not confirmed its address is drawn as every other's (owner,
+       19.12.2026, „Član sa nepotvrđenom adresom e-pošte i dalje pokazuje broj i kategoriju u koloni Takmičar”). */
+    expect(within(nikola).getByText('M 25-39')).toBeVisible()
     expect(within(nikola).getByRole('link', { name: 'Nikola Jovanović' })).toHaveAttribute(
       'href',
       '/sr/administracija/podaci-clana/109',
@@ -325,6 +364,8 @@ describe('the screen „Takmičari”', () => {
     /* A row with a task carries the line at its start; a row with none does not. */
     expect(rowOf('Milica Tasić')).toHaveClass('two-lines__row--attention')
     expect(stevan).not.toHaveClass('two-lines__row--attention')
+    /* And a reminder carries no line, until phase 4 (owner, 19.12.2026). */
+    expect(rowOf('Sara Nikolić')).not.toHaveClass('two-lines__row--attention')
 
     server.stop()
   }, SLOW)
@@ -387,7 +428,7 @@ describe('the actions of a row, through the routes of today', () => {
     server.stop()
   }, SLOW)
 
-  it('cancels a membership of the season with the storno of today, and says a refusal beside the sheet', async () => {
+  it('deactivates a season with a reason and a note, asks a reason first, and says a refusal beside the sheet', async () => {
     let answer: Response = refused('theSeasonIsNotOffered', 409)
     const server = serving(sample(), (path) => (path === '/api/members/000027/membership' ? answer : null))
     const user = setupUser()
@@ -397,20 +438,95 @@ describe('the actions of a row, through the routes of today', () => {
     await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
     await user.click(within(rowOf('Petar Lazić')).getByRole('checkbox', { name: 'Članstvo 2027, Petar Lazić' }))
 
-    const sheet = await screen.findByRole('dialog', { name: 'Storniraj uplatu za sezonu 2027?' })
+    const sheet = await screen.findByRole('dialog', { name: 'Deaktiviranje članstva, 2027' })
 
-    await user.click(within(sheet).getByRole('button', { name: 'Da' }))
+    /* The four reasons of a payment, each with what it does to the money (the draft v3). */
+    expect(within(sheet).getAllByRole('radio').map((one) => one.closest('label')?.textContent)).toEqual([
+      'Stornirana uplatauplata ostaje, označena stornirana',
+      'Greška u evidencijiisto kao storno',
+      'Odustajanjeuplata ostaje, bez povraćaja',
+      'Drugi razlogobavezno obrazloženje',
+    ])
+
+    /* NO REASON IS CHOSEN AHEAD, and a press without one sends nothing. */
+    await user.click(within(sheet).getByRole('button', { name: 'Deaktiviraj' }))
+    expect(within(sheet).getByText('Izaberi razlog.')).toBeVisible()
+    expect(server.asked.filter((one) => one.path === '/api/members/000027/membership')).toEqual([])
+
+    await deactivate(user, sheet, /^Odustajanje/, 'preselio se')
     /* The refusal in the words of the request that met it, beside the question, and the sheet stays. */
     expect(await within(sheet).findByText('Ova sezona se sada ne može menjati.')).toBeVisible()
 
     answer = did()
-    await user.click(within(sheet).getByRole('button', { name: 'Da' }))
-    await screen.findByText('Članstvo je stornirano.')
+    await user.click(within(sheet).getByRole('button', { name: 'Deaktiviraj' }))
+    await screen.findByText('Članstvo je deaktivirano.')
 
     const sent = server.asked.filter((one) => one.path === '/api/members/000027/membership')
 
     expect(sent.map((one) => one.init?.method)).toEqual(['DELETE', 'DELETE'])
-    expect(bodyOf(sent[1]?.init)).toEqual({ basis: 'payment', season: 2027 })
+    expect(bodyOf(sent[1]?.init)).toEqual({ basis: 'payment', season: 2027, reason: 'withdrawal', note: 'preselio se' })
+
+    server.stop()
+  }, SLOW)
+
+  /* „ČLAN AKTIVIRAN IZ BALANSA IMA SAMO DVA RAZLOGA DEAKTIVIRANJA, „STORNIRANA UPLATA” I „GREŠKA U EVIDENCIJI”, I OBA
+     VRAĆAJU BALANS” and „Uz „Drugi razlog” administrator pri deaktiviranju bira i da li se uplata poništava” (owner,
+     19.12.2026). The balance of Marko Petrović is offered its two reasons, each saying the balance comes back; the payment
+     of Petar Lazić asks, for „Drugi razlog”, whether the payment goes, chosen ahead neither way, and sends the choice,
+     each way once: „Ne” meets a refusal and the sheet stays, then „Da” goes through. */
+  it('offers a balance its two reasons and asks of „Drugi razlog” of a payment whether the payment goes', async () => {
+    let answer: Response = refused('theSeasonIsNotOffered', 409)
+    const server = serving(sample(), (path) => (path === '/api/members/000027/membership' ? answer : null))
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(within(rowOf('Marko Petrović')).getByRole('checkbox', { name: 'Članstvo 2027, Marko Petrović' }))
+
+    const onTheBalance = await screen.findByRole('dialog', { name: 'Deaktiviranje članstva, 2027' })
+
+    expect(within(onTheBalance).getAllByRole('radio').map((one) => one.closest('label')?.textContent)).toEqual([
+      'Stornirana uplatabalans se vraća',
+      'Greška u evidencijibalans se vraća',
+    ])
+    await user.click(within(onTheBalance).getByRole('button', { name: 'Odustani' }))
+
+    await user.click(within(rowOf('Petar Lazić')).getByRole('checkbox', { name: 'Članstvo 2027, Petar Lazić' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Deaktiviranje članstva, 2027' })
+
+    expect(within(sheet).queryByRole('group', { name: 'Da li se uplata poništava?' })).toBeNull()
+
+    await user.click(within(sheet).getByRole('radio', { name: /^Drugi razlog/ }))
+    await user.type(within(sheet).getByRole('textbox'), 'vraceno uplatiocu')
+
+    const asked = within(sheet).getByRole('group', { name: 'Da li se uplata poništava?' })
+
+    expect(within(asked).getAllByRole('radio').map((one) => [one.closest('label')?.textContent, one instanceof HTMLInputElement && one.checked])).toEqual([
+      ['Da, poništava se', false],
+      ['Ne, uplata ostaje', false],
+    ])
+
+    await user.click(within(sheet).getByRole('button', { name: 'Deaktiviraj' }))
+    expect(within(sheet).getByText('Izaberi da li se uplata poništava.')).toBeVisible()
+    expect(server.asked.filter((one) => one.path === '/api/members/000027/membership')).toEqual([])
+
+    await user.click(within(asked).getByRole('radio', { name: 'Ne, uplata ostaje' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Deaktiviraj' }))
+    expect(await within(sheet).findByText('Ova sezona se sada ne može menjati.')).toBeVisible()
+
+    answer = did()
+    await user.click(within(asked).getByRole('radio', { name: 'Da, poništava se' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Deaktiviraj' }))
+    await screen.findByText('Članstvo je deaktivirano.')
+
+    const sent = server.asked.filter((one) => one.path === '/api/members/000027/membership')
+
+    expect(sent.map((one) => bodyOf(one.init))).toEqual([
+      { basis: 'payment', season: 2027, reason: 'other', note: 'vraceno uplatiocu', undoesThePayment: false },
+      { basis: 'payment', season: 2027, reason: 'other', note: 'vraceno uplatiocu', undoesThePayment: true },
+    ])
 
     server.stop()
   }, SLOW)
@@ -425,7 +541,7 @@ describe('the actions of a row, through the routes of today', () => {
           })),
         2028,
       ),
-      (path) => (path === '/api/payments' || path === '/api/members/000008/membership' ? did() : null),
+      (path) => (path === '/api/payments' || path === '/api/members/000030/membership' ? did() : null),
     )
     const user = setupUser()
     renderAt(ADDRESS, 'superadmin')
@@ -445,7 +561,10 @@ describe('the actions of a row, through the routes of today', () => {
     })
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sezona' }), '2027')
-    await user.click(within(rowOf('Dragan Pavlović')).getByRole('checkbox', { name: 'Članstvo 2027, Dragan Pavlović' }))
+    /* Ana Kovač's payment of 2027 was reversed: nothing stands to activate on, so a past season is an exemption and
+       never the activation on a payment that was cancelled. */
+    await user.click(within(rowOf('Ana Kovač')).getByRole('checkbox', { name: 'Članstvo 2027, Ana Kovač' }))
+    expect(screen.queryByRole('dialog', { name: 'Aktiviranje članstva, 2027' })).toBeNull()
     await user.click(
       within(await screen.findByRole('dialog', { name: 'Odobri oslobođenje od članarine za sezonu 2027?' })).getByRole(
         'button',
@@ -453,7 +572,7 @@ describe('the actions of a row, through the routes of today', () => {
       ),
     )
     await screen.findByText('Oslobođenje je upisano.')
-    expect(bodyOf(server.asked.find((one) => one.path === '/api/members/000008/membership')?.init)).toEqual({
+    expect(bodyOf(server.asked.find((one) => one.path === '/api/members/000030/membership')?.init)).toEqual({
       basis: 'feeExempt',
       season: 2027,
     })
@@ -529,7 +648,7 @@ describe('who is drawn the screen and its number', () => {
   it('gives the superadmin the item „Takmičari” with the number of people its work list holds', async () => {
     renderAt('/sr/administracija/clanovi', 'superadmin')
 
-    expect(await screen.findByRole('link', { name: 'Takmičari, 5 na čekanju' })).toHaveAttribute('href', ADDRESS)
+    expect(await screen.findByRole('link', { name: 'Takmičari, 4 na čekanju' })).toHaveAttribute('href', ADDRESS)
   }, SLOW)
 
   it('gives the item no number while nobody needs anything', async () => {
@@ -573,9 +692,26 @@ describe('who is drawn the screen and its number', () => {
 
 /** What the server serves a reader of these rights (`RosterApi.Rights`): every field his rights do not open is absent. */
 function forRights(roster: Roster, rights: { members: boolean; payments: boolean; profiles: boolean }): Roster {
-  const money = ['city', 'country', 'memberships', 'currency', 'expected', 'price', 'balance', 'referrals'] as const
+  const money = [
+    'city',
+    'country',
+    'memberships',
+    'payments',
+    'changes',
+    'currency',
+    'expected',
+    'price',
+    'balance',
+    'referrals',
+  ] as const
   const members = ['phone', 'viber', 'invitation', 'emailConfirmed', 'mayBeDeleted'] as const
-  const kinds = { payment: rights.payments, bio: rights.profiles, photo: rights.profiles, unconfirmed: rights.members, reminder: rights.members }
+  const kinds = {
+    payment: rights.payments || rights.members,
+    bio: rights.profiles,
+    photo: rights.profiles,
+    unconfirmed: rights.members,
+    reminder: rights.members,
+  }
 
   return {
     seasonOnSale: roster.seasonOnSale,
@@ -655,14 +791,21 @@ describe('the screen as each right draws it', () => {
     server.stop()
   }, SLOW)
 
-  it('gives the moderator of the members no activation of the season on sale, whose route is the payments', async () => {
+  /* „Članstvo i uplate menja svako ko ima pravo nad Članovima ili pravo nad Uplatama” (owner, 19.12.2026; review of
+     PR 930, S1): the moderator of the members activates the season on sale and is given the task of the payment. */
+  it('gives the moderator of the members the activation of the season on sale and the task of the payment', async () => {
     const server = drawnAs(['entity:members'], forRights(sample(), { members: true, payments: false, profiles: false }))
 
     await table()
+    expect(
+      within(screen.getByRole('group', { name: 'Vrste radne liste' }))
+        .getAllByRole('button')
+        .map((one) => one.textContent),
+    ).toEqual(['Uplate 1', 'Nepotvrđene 1'])
     await setupUser().click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
 
-    expect(within(rowOf('Milica Tasić')).queryByRole('button', { name: 'Potvrdi uplatu' })).toBeNull()
-    expect(within(rowOf('Dragan Pavlović')).getByRole('checkbox', { name: 'Članstvo 2027, Dragan Pavlović' })).toBeDisabled()
+    expect(within(rowOf('Milica Tasić')).getByRole('button', { name: 'Potvrdi uplatu' })).toBeVisible()
+    expect(within(rowOf('Sara Nikolić')).getByRole('checkbox', { name: 'Članstvo 2027, Sara Nikolić' })).toBeEnabled()
     /* What is waiting is the profiles' to say: to him the bio of Jovana is the one approved. */
     expect(within(rowOf('Jovana Radić')).getByRole('link', { name: 'Biografija' })).toBeVisible()
 
@@ -765,7 +908,7 @@ describe('the windows and the actions, at their edges', () => {
     server.stop()
   }, SLOW)
 
-  it('sends one storno for two presses on „Da” with nothing awaited between them', async () => {
+  it('sends one deactivation for two presses with nothing awaited between them', async () => {
     let settle: (answer: Response) => void = () => undefined
     const server = serving(sample(), (path) =>
       path === '/api/members/000027/membership'
@@ -781,7 +924,11 @@ describe('the windows and the actions, at their edges', () => {
     await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
     await user.click(within(rowOf('Petar Lazić')).getByRole('checkbox', { name: 'Članstvo 2027, Petar Lazić' }))
 
-    const da = within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' })
+    const sheet = await screen.findByRole('dialog')
+
+    await user.click(within(sheet).getByRole('radio', { name: /^Greška u evidenciji/ }))
+
+    const da = within(sheet).getByRole('button', { name: 'Deaktiviraj' })
 
     act(() => {
       da.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
@@ -790,7 +937,7 @@ describe('the windows and the actions, at their edges', () => {
 
     await waitFor(() => expect(server.asked.some((one) => one.path === '/api/members/000027/membership')).toBe(true))
     settle(did())
-    await screen.findByText('Članstvo je stornirano.')
+    await screen.findByText('Članstvo je deaktivirano.')
     expect(server.asked.filter((one) => one.path === '/api/members/000027/membership')).toHaveLength(1)
 
     server.stop()
@@ -897,11 +1044,11 @@ describe('the windows and the actions, at their edges', () => {
     await user.click(within(rowOf('Petar Lazić')).getByRole('button', { name: 'Sve sezone' }))
     sheet = await screen.findByRole('dialog', { name: 'Sve sezone: Petar Lazić' })
     await user.click(within(sheet).getByRole('checkbox', { name: '2027' }))
-    await user.click(within(await screen.findByRole('dialog', { name: 'Storniraj uplatu za sezonu 2027?' })).getByRole('button', { name: 'Da' }))
-    await screen.findByText('Članstvo je stornirano.')
+    await deactivate(user, await screen.findByRole('dialog', { name: 'Deaktiviranje članstva, 2027' }), /^Greška u evidenciji/)
+    await screen.findByText('Članstvo je deaktivirano.')
 
-    await user.click(within(rowOf('Dragan Pavlović')).getByRole('button', { name: 'Sve sezone' }))
-    sheet = await screen.findByRole('dialog', { name: 'Sve sezone: Dragan Pavlović' })
+    await user.click(within(rowOf('Ana Kovač')).getByRole('button', { name: 'Sve sezone' }))
+    sheet = await screen.findByRole('dialog', { name: 'Sve sezone: Ana Kovač' })
     await user.click(within(sheet).getByRole('checkbox', { name: '2027' }))
     expect(await screen.findByRole('dialog', { name: 'Odobri oslobođenje od članarine za sezonu 2027?' })).toBeVisible()
 
@@ -941,6 +1088,193 @@ describe('the windows and the actions, at their edges', () => {
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sezona' }), '2028')
     expect(within(rowOf('Sara Nikolić')).queryByText(/Ž /)).toBeNull()
+
+    server.stop()
+  }, SLOW)
+})
+
+describe('phase 2: the four reasons, the reactivation, the history and the window of moderation', () => {
+  /**
+   * „PONOVNO AKTIVIRANJE POSLE ODUSTAJANJA KORISTI POSTOJEĆU UPLATU ISTE SEZONE KAO OSNOV, BEZ NOVE FINANSIJSKE
+   * TRANSAKCIJE” (owner, 19.12.2026). Dragan Pavlović left 2027 and his payment of 2027 stands: the box asks to
+   * activate him again on it, says which payment, and books nothing.
+   */
+  it('activates a season left again on the payment of that season, and books nothing', async () => {
+    const server = serving(sample(), (path) => (path === '/api/members/000008/membership' ? did() : null))
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(within(rowOf('Dragan Pavlović')).getByRole('checkbox', { name: 'Članstvo 2027, Dragan Pavlović' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Aktiviranje članstva, 2027' })
+
+    expect(
+      within(sheet).getByText('Postojeća uplata od 43 EUR iz 04.11.2026. ponovo postaje osnov članstva. Nova uplata se ne upisuje.'),
+    ).toBeVisible()
+    expect(within(sheet).queryByRole('textbox')).toBeNull()
+
+    await user.click(within(sheet).getByRole('button', { name: 'Aktiviraj' }))
+    await screen.findByText('Članstvo je ponovo aktivno.')
+
+    expect(server.asked.filter((one) => one.init?.method === 'POST').map((one) => [one.path, bodyOf(one.init)])).toEqual([
+      ['/api/members/000008/membership', { basis: 'payment', season: 2027 }],
+    ])
+
+    server.stop()
+  }, SLOW)
+
+  /**
+   * THE PAYMENT OF ANOTHER SEASON IS NO GROUND: on a day 2028 is on sale, Dragan's payment of 2027 does not make his
+   * season 2028 one to activate again, so the box of 2028 is the activation of a new payment.
+   */
+  it('activates a season with no payment of its own through the payments, whatever stands for another season', async () => {
+    const server = serving(
+      sample(
+        (rows) =>
+          rows.map((one) => ({ ...one, categories: [...one.categories, { season: 2028, ageBand: '25-39', beginner: false }] })),
+        2028,
+      ),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(within(rowOf('Dragan Pavlović')).getByRole('checkbox', { name: 'Članstvo 2028, Dragan Pavlović' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Aktiviranje članstva, 2028' })
+
+    expect(within(sheet).getByRole('textbox', { name: 'Uplaćeno (EUR)' })).toBeVisible()
+    expect(within(sheet).queryByText(/Postojeća uplata/)).toBeNull()
+
+    server.stop()
+  }, SLOW)
+
+  /** „Cela istorija se vidi u „Sve sezone”” (owner, 19.12.2026): the payment reversed stays, and so does the act. */
+  it('lists every payment of a season and every act on it in „Sve sezone”', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(within(rowOf('Petar Lazić')).getByRole('button', { name: 'Sve sezone' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Sve sezone: Petar Lazić' })
+
+    expect(within(sheet).getByText('Uplata 4.200 RSD, 03.11.2026., Nikola Minić · stornirana, zapis ostaje')).toBeVisible()
+    expect(within(sheet).getByText('Uplata 4.800 RSD, 12.11.2026., Nikola Minić')).toBeVisible()
+    expect(within(sheet).getByText(/^Deaktivirano 10\.11\.2026\. \(Greška u evidenciji\), Nikola Minić/)).toBeVisible()
+    expect(within(sheet).getByText(/Napomena: uplata drugog člana/)).toBeVisible()
+
+    server.stop()
+  }, SLOW)
+
+  /* EVERY KIND OF ACT ON THE TRAIL SAYS ITSELF IN „SVE SEZONE” (V63, V121): a change of basis, a cancellation written
+     before the reasons existed, a reactivation, and the withdrawal after it; and the box of the season left, on the
+     payment that stands, opens the reactivation. Beside it a row served with neither list opens as well. */
+  it('says every kind of act in „Sve sezone” and reactivates from there', async () => {
+    const server = serving(
+      sample((rows) =>
+        rows.map((one) =>
+          one.memberNumber === '000008'
+            ? {
+                ...one,
+                changes: [
+                  { season: 2027, action: 'basisChanged' as const, basisBefore: 'payment' as const, basisAfter: 'feeExempt' as const, decidedOn: '2026-11-01', decidedBy: 'Nikola Minić' },
+                  { season: 2027, action: 'cancelled' as const, basisBefore: 'feeExempt' as const, decidedOn: '2026-11-02', decidedBy: 'Nikola Minić' },
+                  { season: 2027, action: 'reactivated' as const, basisAfter: 'payment' as const, decidedOn: '2026-11-03', decidedBy: 'Nikola Minić' },
+                  ...(one.changes ?? []),
+                ],
+              }
+            : one.memberNumber === '000003'
+              ? { ...one, payments: undefined, changes: undefined }
+              : one,
+        ),
+      ),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(within(rowOf('Dragan Pavlović')).getByRole('button', { name: 'Sve sezone' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Sve sezone: Dragan Pavlović' })
+
+    expect(within(sheet).getByText('Osnov promenjen 01.11.2026.: Uplata u Oslobođen, Nikola Minić')).toBeVisible()
+    expect(within(sheet).getByText('Deaktivirano 02.11.2026. (bez navedenog razloga), Nikola Minić')).toBeVisible()
+    expect(within(sheet).getByText('Ponovo aktivirano 03.11.2026. postojećom uplatom, Nikola Minić')).toBeVisible()
+    expect(within(sheet).getByText(/^Deaktivirano 20\.11\.2026\. \(Odustajanje\)/)).toBeVisible()
+
+    await user.click(within(sheet).getByRole('checkbox'))
+    expect(await screen.findByRole('dialog', { name: 'Aktiviranje članstva, 2027' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Odustani' }))
+
+    await user.click(within(rowOf('Stevan Ilić')).getByRole('button', { name: 'Sve sezone' }))
+
+    const bare = await screen.findByRole('dialog', { name: 'Sve sezone: Stevan Ilić' })
+
+    expect(within(bare).getByRole('checkbox')).toBeChecked()
+    expect(within(bare).queryAllByRole('listitem').filter((one) => one.closest('.roster__history') !== null)).toEqual([])
+
+    server.stop()
+  }, SLOW)
+
+  /** A season on an exemption is not offered „Stornirana uplata”, which names a payment. */
+  it('offers each basis only the reasons it takes', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(within(rowOf('Stevan Ilić')).getByRole('checkbox', { name: 'Članstvo 2027, Stevan Ilić' }))
+
+    const exempt = await screen.findByRole('dialog', { name: 'Deaktiviranje članstva, 2027' })
+
+    expect(within(exempt).getAllByRole('radio').map((one) => one.getAttribute('value'))).toEqual([
+      'recordingError',
+      'withdrawal',
+      'other',
+    ])
+    await user.click(within(exempt).getByRole('button', { name: 'Odustani' }))
+
+    await user.click(within(rowOf('Marko Petrović')).getByRole('checkbox', { name: 'Članstvo 2027, Marko Petrović' }))
+    expect(
+      within(await screen.findByRole('dialog', { name: 'Deaktiviranje članstva, 2027' }))
+        .getAllByRole('radio')
+        .map((one) => one.getAttribute('value')),
+    ).toEqual(['paymentReversed', 'recordingError'])
+
+    server.stop()
+  }, SLOW)
+
+  /**
+   * THE WINDOW OF MODERATION (owner, 19.12.2026, phase 2): „Odobri biografiju” opens the queue of the profiles over
+   * the table with this member's cards alone, and without „Odobri sve”. The member here is 000010, whose bio waits in
+   * the queue beside 000011's.
+   */
+  it('opens the window of moderation with the cards of this member alone', async () => {
+    const server = serving(
+      sample((rows) => rows.map((one) => (one.competitorId === 104 ? { ...one, memberNumber: '000010' } : one))),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(within(rowOf('Jovana Radić')).getByRole('button', { name: 'Odobri biografiju' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Moderacija profila: Jovana Radić' })
+
+    expect(await within(sheet).findByText(/Miloje Stanojlović/)).toBeVisible()
+    expect(within(sheet).queryByText(/Vukašin Todorović/)).toBeNull()
+    expect(within(sheet).queryByRole('button', { name: 'Odobri sve' })).toBeNull()
+
+    await user.click(within(sheet).getByRole('button', { name: 'Zatvori' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
 
     server.stop()
   }, SLOW)

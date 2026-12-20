@@ -97,9 +97,11 @@ class TheMoneyOutlivesADeletedMemberTest extends DatabaseTest {
 		db.sql("insert into membership (competitor_id, season, basis, payment_id) values (" + HE
 				+ ", 2027, 'payment', (select id from payment where reference = '2027008000'))").update();
 
+		/* A cancellation says why since V121 (owner, 19.12.2026, the four reasons). */
 		db.sql("insert into membership_change (competitor_id, season, action, basis_before, basis_after,"
-				+ " decided_by, decided_by_name, decided_at) values (" + HE + ", 2029, 'cancelled',"
-				+ " 'feeExempt', null, " + THE_ADMINISTRATION + ", 'Blagajnik Probni', " + AN_INSTANT + ")")
+				+ " decided_by, decided_by_name, decided_at, reason) values (" + HE + ", 2029, 'cancelled',"
+				+ " 'feeExempt', null, " + THE_ADMINISTRATION + ", 'Blagajnik Probni', " + AN_INSTANT
+				+ ", 'recordingError')")
 				.update();
 	}
 
@@ -123,9 +125,9 @@ class TheMoneyOutlivesADeletedMemberTest extends DatabaseTest {
 				entry("null, -35, 'EUR', 'membership', null, 2030, " + AN_INSTANT + ", " + THE_ADMINISTRATION
 						+ ", 'Blagajnik Probni'"),
 				"insert into membership_change (competitor_id, season, action, basis_before, basis_after,"
-						+ " decided_by, decided_by_name, decided_at) values (null, 2030, 'cancelled',"
+						+ " decided_by, decided_by_name, decided_at, reason) values (null, 2030, 'cancelled',"
 						+ " 'feeExempt', null, " + THE_ADMINISTRATION + ", 'Blagajnik Probni', "
-						+ AN_INSTANT + ")");
+						+ AN_INSTANT + ", 'recordingError')");
 	}
 
 	/**

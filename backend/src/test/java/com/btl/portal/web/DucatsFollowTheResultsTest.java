@@ -762,7 +762,7 @@ class DucatsFollowTheResultsTest {
 		assertThat(ducatsOf(ANA)).hasSize(5);
 
 		assertThat(http.perform(asking(THE_SUPERADMIN, delete("/api/members/" + ANA + "/membership"))
-						.contentType(MediaType.APPLICATION_JSON).content("{\"basis\":\"feeExempt\",\"season\":2027}"))
+						.contentType(MediaType.APPLICATION_JSON).content("{\"basis\":\"feeExempt\",\"season\":2027,\"reason\":\"recordingError\"}"))
 				.andReturn().getResponse().getStatus()).isEqualTo(200);
 
 		assertThat(ducatsOf(ANA)).containsExactly("duk-uspon always");
@@ -794,7 +794,7 @@ class DucatsFollowTheResultsTest {
 		frozeIt = true;
 
 		assertThat(http.perform(asking(THE_SUPERADMIN, delete("/api/members/" + ANA + "/membership"))
-						.contentType(MediaType.APPLICATION_JSON).content("{\"basis\":\"feeExempt\",\"season\":2027}"))
+						.contentType(MediaType.APPLICATION_JSON).content("{\"basis\":\"feeExempt\",\"season\":2027,\"reason\":\"recordingError\"}"))
 				.andReturn().getResponse().getStatus()).isEqualTo(200);
 
 		assertThat(db.sql("select count(*) from membership where competitor_id = ? and season = 2027")

@@ -19,6 +19,24 @@ import { WHAT_READS_OR_SHOWS_ACTIVE } from './whatActiveMoves'
 import { useRowRefusal } from './useRowRefusal'
 
 /**
+ * „DA” ON A SHEET OF THIS ROW. Since the four reasons (owner, 19.12.2026) a cancellation asks a reason before it
+ * sends, in the one window both screens share (`RosterDeactivate`), and these cases choose „Greška u evidenciji”,
+ * the reason that undoes what was booked as their storno always did. The old screen keeps its question and its
+ * „Da” and „Ne” there too.
+ */
+async function yes(user: ReturnType<typeof setupUser>, sheet: HTMLElement): Promise<void> {
+  if (within(sheet).queryAllByRole('radio').length > 0) {
+    await user.click(within(sheet).getByRole('radio', { name: /Greška u evidenciji/ }))
+  }
+
+  await user.click(within(sheet).getByRole('button', { name: 'Da' }))
+}
+
+async function no(user: ReturnType<typeof setupUser>, sheet: HTMLElement): Promise<void> {
+  await user.click(within(sheet).getByRole('button', { name: 'Ne' }))
+}
+
+/**
  * „STORNIRAJ” AND THE CHANGE OF BASIS ON THE MEMBER'S ROW, AS THE MODERATOR MEETS THEM.
  *
  * What a basis offers is `memberMembership.test.ts`'s; this file holds what only a drawn row can show:
@@ -212,19 +230,17 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
 
       expect(within(sheet).getByText(whose)).toBeInTheDocument()
 
-      await user.click(within(sheet).getByRole('button', { name: 'Ne' }))
+      await no(user, sheet)
 
       expect(screen.queryByRole('dialog')).toBeNull()
       expect(sent(server.asked)).toEqual([])
 
       await user.click(within(row).getByRole('button', { name: 'Storniraj' }))
-      await user.click(
-        within(await screen.findByRole('dialog', { name: question })).getByRole('button', { name: 'Da' }),
-      )
+      await yes(user, await screen.findByRole('dialog', { name: question }))
 
       await waitFor(() =>
         expect(sent(server.asked)).toEqual([
-          { how: 'DELETE', path: `/api/members/${number}/membership`, body: { basis, season: 2028 } },
+          { how: 'DELETE', path: `/api/members/${number}/membership`, body: { basis, season: 2028, reason: 'recordingError' } },
         ]),
       )
 
@@ -254,7 +270,7 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
 
     expect(within(sheet).getByText('Zoran Vuković, sezona 2028.')).toBeInTheDocument()
 
-    await user.click(within(sheet).getByRole('button', { name: 'Ne' }))
+    await no(user, sheet)
 
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(box).toBeChecked()
@@ -262,16 +278,11 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
     expect(sent(server.asked)).toEqual([])
 
     await user.click(box)
-    await user.click(
-      within(await screen.findByRole('dialog', { name: 'Storniraj oslobođenje za sezonu 2028?' })).getByRole(
-        'button',
-        { name: 'Da' },
-      ),
-    )
+    await yes(user, await screen.findByRole('dialog', { name: 'Storniraj oslobođenje za sezonu 2028?' }))
 
     await waitFor(() =>
       expect(sent(server.asked)).toEqual([
-        { how: 'DELETE', path: `/api/members/${EXEMPT}/membership`, body: { basis: 'feeExempt', season: 2028 } },
+        { how: 'DELETE', path: `/api/members/${EXEMPT}/membership`, body: { basis: 'feeExempt', season: 2028, reason: 'recordingError' } },
       ]),
     )
     expect(await screen.findByText('Članstvo je stornirano.')).toBeInTheDocument()
@@ -337,7 +348,7 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
     const row = await rowOf(ON_THE_BALANCE)
 
     await user.click(within(row).getByRole('button', { name: 'Storniraj' }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' }))
+    await yes(user, await screen.findByRole('dialog'))
 
     expect(
       await within(row).findByText(
@@ -368,7 +379,7 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
     const paid = await rowOf(PAID)
 
     await user.click(within(await seasonsOf(user, paid)).getByRole('button', { name: 'Promeni osnov u oslobođenje' }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' }))
+    await yes(user, await screen.findByRole('dialog'))
 
     expect(
       await within(paid).findByText(sr.admin.membershipRefused.thisChangeIsNotOffered),
@@ -403,7 +414,11 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
 
     await user.click(within(row).getByRole('button', { name: 'Storniraj' }))
 
-    const da = within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' })
+    const sheet = await screen.findByRole('dialog')
+
+    await user.click(within(sheet).getByRole('radio', { name: /Greška u evidenciji/ }))
+
+    const da = within(sheet).getByRole('button', { name: 'Da' })
 
     act(() => {
       da.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
@@ -437,7 +452,7 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
     const cancelled = await rowOf(EXEMPT)
 
     await user.click(within(cancelled).getByRole('button', { name: 'Storniraj' }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' }))
+    await yes(user, await screen.findByRole('dialog'))
 
     expect(await screen.findByText('Članstvo je stornirano.')).toBeInTheDocument()
     expect(screen.queryByText('Član je obrisan.')).toBeNull()
@@ -470,7 +485,7 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
     const paymentsReads = reads(server.asked, '/api/payments')
 
     await user.click(within(row).getByRole('button', { name: 'Storniraj' }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' }))
+    await yes(user, await screen.findByRole('dialog'))
 
     await waitFor(() => expect(reads(server.asked, '/api/members')).toBe(2))
     expect(reads(server.asked, '/api/competitors')).toBe(2)
@@ -520,7 +535,7 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
 
     if (number === PAID) {
       await user.click(within(await seasonsOf(user, row)).getByRole('button', { name: 'Promeni osnov u oslobođenje' }))
-      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' }))
+      await yes(user, await screen.findByRole('dialog'))
     } else {
       await recordInTheSheet(user, await paymentSheet(user, row), '3200')
     }
@@ -569,11 +584,11 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
     const asked = await screen.findByRole('dialog', { name: 'Storniraj oslobođenje za sezonu 2027?' })
 
     expect(within(asked).getByText('Ana Držić, sezona 2027.')).toBeInTheDocument()
-    await user.click(within(asked).getByRole('button', { name: 'Da' }))
+    await yes(user, asked)
 
     await waitFor(() =>
       expect(sent(server.asked)).toEqual([
-        { how: 'DELETE', path: `/api/members/${PAID}/membership`, body: { basis: 'feeExempt', season: 2027 } },
+        { how: 'DELETE', path: `/api/members/${PAID}/membership`, body: { basis: 'feeExempt', season: 2027, reason: 'recordingError' } },
       ]),
     )
 
@@ -587,7 +602,7 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
     const granting = await screen.findByRole('dialog', { name: 'Odobri oslobođenje od članarine za sezonu 2027?' })
 
     expect(within(granting).getByText('Zoran Vuković, sezona 2027.')).toBeInTheDocument()
-    await user.click(within(granting).getByRole('button', { name: 'Da' }))
+    await yes(user, granting)
 
     await waitFor(() =>
       expect(sent(server.asked).slice(1)).toEqual([
@@ -609,7 +624,7 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
 
     await waitFor(() => expect(box).toBeEnabled())
     await user.click(box)
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' }))
+    await yes(user, await screen.findByRole('dialog'))
 
     expect(await within(row).findByText(sr.admin.membershipRefused.theSeasonIsNotOffered)).toBeInTheDocument()
 
@@ -648,13 +663,13 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
 
     expect(within(sheet).getByText('Ivan Jović, sezona 2028.')).toBeInTheDocument()
 
-    await user.click(within(sheet).getByRole('button', { name: 'Ne' }))
+    await no(user, sheet)
 
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(sent(server.asked)).toEqual([])
 
     await user.click(await seasonBox(user, row, 2028))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' }))
+    await yes(user, await screen.findByRole('dialog'))
 
     await waitFor(() =>
       expect(sent(server.asked)).toEqual([
@@ -685,7 +700,7 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
     const row = await rowOf(AN_OLDER_SEASON)
 
     await user.click(await seasonBox(user, row, 2028))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' }))
+    await yes(user, await screen.findByRole('dialog'))
 
     expect(await within(row).findByText(sr.admin.membershipRefused.thisChangeIsNotOffered)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -705,7 +720,7 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
     const inboxReads = reads(server.asked, '/api/inbox')
 
     await user.click(within(row).getByRole('button', { name: 'Storniraj' }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' }))
+    await yes(user, await screen.findByRole('dialog'))
 
     await waitFor(() => expect(reads(server.asked, '/api/inbox')).toBeGreaterThan(inboxReads))
 
@@ -742,13 +757,13 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
 
     if (door === 'the cancellation') {
       await user.click(within(row).getByRole('button', { name: 'Storniraj' }))
-      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' }))
+      await yes(user, await screen.findByRole('dialog'))
     } else if (door === 'the change to the exemption') {
       await user.click(within(await seasonsOf(user, row)).getByRole('button', { name: 'Promeni osnov u oslobođenje' }))
-      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' }))
+      await yes(user, await screen.findByRole('dialog'))
     } else if (door === 'the grant') {
       await user.click(await seasonBox(user, row, 2028))
-      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' }))
+      await yes(user, await screen.findByRole('dialog'))
     } else {
       await recordInTheSheet(user, await paymentSheet(user, row), '3200')
     }
@@ -830,7 +845,7 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
     }
 
     await user.click(within(row).getByRole('button', { name: 'Storniraj' }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' }))
+    await yes(user, await screen.findByRole('dialog'))
     await within(row).findByText(/u međuvremenu promenio/)
 
     await user.selectOptions(screen.getByLabelText('Članstvo'), 'Svi')
@@ -876,15 +891,15 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
     const balance = await rowOf(ON_THE_BALANCE)
 
     await user.click(within(balance).getByRole('button', { name: 'Storniraj' }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' }))
+    await yes(user, await screen.findByRole('dialog'))
     await within(balance).findByText(refusedCancel)
 
     await user.click(within(await seasonsOf(user, paid)).getByRole('button', { name: 'Promeni osnov u oslobođenje' }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' }))
+    await yes(user, await screen.findByRole('dialog'))
     await within(paid).findByText(sr.admin.membershipRefused.thisChangeIsNotOffered)
 
     await user.click(within(exempt).getByRole('button', { name: 'Storniraj' }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' }))
+    await yes(user, await screen.findByRole('dialog'))
     await within(exempt).findByText(refusedCancel)
 
     await recordInTheSheet(user, await paymentSheet(user, exempt), '3200')
@@ -900,7 +915,7 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
 
     /* AND A QUESTION ASKED AND TURNED DOWN IS NOT AN ACTION THAT WENT THROUGH. */
     await user.click(within(balance).getByRole('button', { name: 'Storniraj' }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Ne' }))
+    await no(user, await screen.findByRole('dialog'))
     expect(within(balance).getByText(refusedCancel)).toBeInTheDocument()
 
     server.stop()
@@ -925,7 +940,7 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
     expect(await within(exempt).findByText(sr.admin.membershipRefused.theBasisHasChanged)).toBeInTheDocument()
 
     await user.click(within(exempt).getByRole('button', { name: 'Storniraj' }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' }))
+    await yes(user, await screen.findByRole('dialog'))
 
     expect(await screen.findByText('Članstvo je stornirano.')).toBeInTheDocument()
     expect(within(exempt).queryByText(sr.admin.membershipRefused.theBasisHasChanged)).toBeNull()
@@ -979,7 +994,7 @@ describe('cancelling a season or changing its basis on a member’s row', () => 
     await within(older).findByText(refusedPayment)
 
     await user.click(await seasonBox(user, older, 2028))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da' }))
+    await yes(user, await screen.findByRole('dialog'))
     expect(await screen.findByText('Oslobođenje je upisano.')).toBeInTheDocument()
     expect(within(older).queryByText(refusedPayment)).toBeNull()
 

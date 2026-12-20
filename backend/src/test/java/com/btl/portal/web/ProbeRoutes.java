@@ -42,6 +42,9 @@ class ProbeRoutes {
 
 	static final String THE_OTHER_RIGHT = "queue:results";
 
+	/** A third, which EITHER of the two opens: a route that declares two rights asks for any one of them. */
+	static final String NEEDS_EITHER_RIGHT = "/api/one-that-needs-either-right";
+
 	/*
 	 * THE TWO ROUTES "THAT TAKE ONLY ONE VERB" USED TO BE WRITTEN HERE, AND SINCE
 	 * 19.09.2026 THEY ARE ASKED OF THE DISPATCHER INSTEAD.
@@ -83,6 +86,12 @@ class ProbeRoutes {
 		@GetMapping(NEEDS_ANOTHER_RIGHT)
 		@RightIsNeeded(THE_OTHER_RIGHT)
 		String two() {
+			return "through";
+		}
+
+		@GetMapping(NEEDS_EITHER_RIGHT)
+		@RightIsNeeded({THE_RIGHT_IT_NEEDS, THE_OTHER_RIGHT})
+		String either() {
 			return "through";
 		}
 	}

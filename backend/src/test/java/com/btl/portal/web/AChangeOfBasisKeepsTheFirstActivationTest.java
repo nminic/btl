@@ -179,7 +179,7 @@ class AChangeOfBasisKeepsTheFirstActivationTest {
 		int season = SeasonClock.seasonBeingPaidFor(when.atZone(SeasonClock.ZONE));
 
 		assertThat(sent(delete("/api/members/" + number + "/membership"),
-				"{\"basis\": \"" + basis + "\", \"season\": " + season + "}").getStatus()).isEqualTo(200);
+				"{\"basis\": \"" + basis + "\", \"season\": " + season + ", \"reason\": \"recordingError\"}").getStatus()).isEqualTo(200);
 		assertThat(sent(post("/api/members/" + number + "/membership"),
 				"{\"basis\": \"feeExempt\", \"season\": " + season + "}").getStatus()).isEqualTo(201);
 	}

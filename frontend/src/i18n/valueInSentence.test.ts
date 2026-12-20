@@ -270,7 +270,6 @@ describe('a sentence with a value put into it', () => {
          je", all in figures, so none has a case to be wrong in. */
       '? (RaceForTheRun.tsx)',
       '? (ReviewQueue.tsx)',
-      '? (RosterWindows.tsx)',
       '? (SendBack.tsx)',
       /* The sentence of the unpaid season, made by the inbox line of an invitation from a key held
          in a map (`words[standing.accept]`, `member/teamWrites.ts`), with the season as its one
@@ -635,7 +634,19 @@ describe('a sentence with a value put into it', () => {
       /* THE SCREEN „TAKMIČARI” (19.12.2026): the season a window or a box is about, the name of the man, the
          number of referrals and the days a registration has waited, each a value put into its sentence. */
       'rosterScreen.activateTitle',
+      /* AND OF PHASE 2: the season of a deactivation, the days, amounts and names of the history of a season, the
+         note a moderator wrote, and the payment a reactivation stands on. The reason, the basis and the name are
+         words of the portal or a name, never a number, so no case is asked of them. */
+      'rosterScreen.deactivateTitle',
+      'rosterScreen.historyBasisChanged',
+      'rosterScreen.historyCancelled',
+      'rosterScreen.historyNote',
+      'rosterScreen.historyPaid <- formatNumericDate, money',
+      'rosterScreen.historyPaidCancelled <- formatNumericDate, money',
+      'rosterScreen.historyReactivated',
       'rosterScreen.membershipOf',
+      'rosterScreen.moderationTitle',
+      'rosterScreen.reactivateSays <- formatNumericDate, money',
       'rosterScreen.referrals',
       'rosterScreen.seasonsTitle',
       'rosterScreen.unconfirmedFor',

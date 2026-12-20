@@ -315,7 +315,7 @@ class ACancellationAsTheSeasonBeginsTest {
 		return http.perform(delete("/api/members/" + HIS_NUMBER + "/membership").with(csrf())
 						.cookie(new Cookie(SessionCookie.NAME, cookie))
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"basis\": \"feeExempt\", \"season\": 2028}"))
+						.content("{\"basis\": \"feeExempt\", \"season\": 2028, \"reason\": \"recordingError\"}"))
 				.andReturn().getResponse();
 	}
 

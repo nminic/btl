@@ -1,4 +1,11 @@
-import { ROSTER_TASKS, type MembershipDue, type RosterRow, type RosterTaskKind } from '../../data/types'
+import {
+  ROSTER_TASKS,
+  type DeactivationReason,
+  type MembershipDue,
+  type RosterPaid,
+  type RosterRow,
+  type RosterTaskKind,
+} from '../../data/types'
 
 /** Where the screen „Takmičari” answers, below the language. */
 export const ROSTER_PATH = 'administracija/takmicari'
@@ -42,7 +49,7 @@ export function choiceInAddress(params: URLSearchParams): {
     kinds:
       kinds === null
         ? null
-        : new Set(ROSTER_TASKS.filter((kind) => kinds.split(',').includes(kind))),
+        : new Set(SHOWN_TASKS.filter((kind) => kinds.split(',').includes(kind))),
   }
 }
 
@@ -58,7 +65,7 @@ export function choiceOf(
 ): { operational: Operational | null; kinds: ReadonlySet<RosterTaskKind> } {
   const said = choiceInAddress(params)
   const own = said.operational === null ? remembered : said
-  const every: ReadonlySet<RosterTaskKind> = new Set(ROSTER_TASKS)
+  const every: ReadonlySet<RosterTaskKind> = new Set(SHOWN_TASKS)
 
   return {
     operational: own === null ? null : own.operational,
@@ -77,10 +84,10 @@ export function addressWithChoice(
 
   next.set(OPERATIONAL_PARAM, OPERATIONAL_IN_ADDRESS[operational])
 
-  if (ROSTER_TASKS.every((kind) => kinds.has(kind))) {
+  if (SHOWN_TASKS.every((kind) => kinds.has(kind))) {
     next.delete(KINDS_PARAM)
   } else {
-    next.set(KINDS_PARAM, ROSTER_TASKS.filter((kind) => kinds.has(kind)).join(','))
+    next.set(KINDS_PARAM, SHOWN_TASKS.filter((kind) => kinds.has(kind)).join(','))
   }
 
   return next
@@ -97,6 +104,19 @@ export const PRIORITY: Record<RosterTaskKind, number> = {
   photo: 1,
   unconfirmed: 2,
   reminder: 3,
+}
+
+/**
+ * THE KINDS THE SCREEN DRAWS AND COUNTS UNTIL PHASE 4: every kind but the reminder (owner, 19.12.2026, „Vrsta
+ * „Podsetnici” se ne prikazuje do faze 4. Dugme „Podsetnik za uplatu” stiže u fazi 4, pa do tada radna lista ima
+ * četiri vrste i nikad ne nudi zadatak bez radnje. Ni broj „Zahteva akciju” do tada ne broji podsetnike.”). The
+ * server keeps the rule and serves the task; only the drawing and the counting leave it out.
+ */
+export const SHOWN_TASKS: readonly RosterTaskKind[] = ROSTER_TASKS.filter((kind) => kind !== 'reminder')
+
+/** The rows with only the tasks the screen draws, which is what every count and filter of the screen reads. */
+export function withTheTasksShown(rows: readonly RosterRow[]): RosterRow[] {
+  return rows.map((row) => ({ ...row, tasks: row.tasks.filter((task) => SHOWN_TASKS.includes(task.kind)) }))
 }
 
 /** The kinds a row has a task of, each once. */
@@ -253,6 +273,32 @@ export function phoneShown(phone: string, country: string | undefined): string {
 /** The membership a row holds in a season, or nothing. */
 export function heldIn(row: RosterRow, season: number): NonNullable<RosterRow['memberships']>[number] | undefined {
   return row.memberships?.find((one) => one.season === season)
+}
+
+/**
+ * WHY A SEASON THE ROW DOES NOT HOLD WAS LEFT, read off the last act on it: the reason of a deactivation that no
+ * reactivation followed, `cancelled` for one written before the reasons existed, or nothing where the season was
+ * never held or is held now (the draft v3: „Stornirano”, „Odustao”, „Deaktiviran”).
+ */
+export function leftIn(row: RosterRow, season: number): DeactivationReason | 'cancelled' | null {
+  if (heldIn(row, season) !== undefined) {
+    return null
+  }
+
+  const last = (row.changes ?? []).filter((one) => one.season === season).at(-1)
+
+  return last === undefined || last.action !== 'cancelled' ? null : (last.reason ?? 'cancelled')
+}
+
+/**
+ * THE PAYMENT A SEASON LEFT CAN BE ACTIVATED AGAIN ON: the payment of THAT season which stands, while the season
+ * is not held (owner, 19.12.2026: „Ponovno aktiviranje posle odustajanja koristi postojeću uplatu iste sezone kao
+ * osnov, bez nove finansijske transakcije”). The server asks the same of its own rows (`MemberMembershipApi`).
+ */
+export function standingIn(row: RosterRow, season: number): RosterPaid | undefined {
+  return heldIn(row, season) === undefined
+    ? row.payments?.find((one) => one.season === season && !one.cancelled)
+    : undefined
 }
 
 /** The category a row runs in, in a season. */

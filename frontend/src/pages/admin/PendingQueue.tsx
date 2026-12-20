@@ -676,7 +676,15 @@ function TeamFields({ item }: { item: PendingItem }) {
   )
 }
 
-export function PendingQueue({ queue }: { queue: Queue }) {
+/**
+ * @param only the member number of the one competitor whose items are shown, for the window of moderation over the
+ *             table „Takmičari” (owner, 19.12.2026: the window moves to phase 2, „sa današnjim radnjama moderacije
+ *             (ispravka teksta i kruga, zaključavanje, prečice)”): the same cards, the same keys and the same lock, for
+ *             his items alone, and without „Odobri sve” („„Odobri sve” na Trkačkom profilu se uklanja; profil se
+ *             odobrava po čoveku, u prozoru sa celim sadržajem”). The screen of the queue passes nothing and is as it
+ *             was until the old screens go.
+ */
+export function PendingQueue({ queue, only }: { queue: Queue; only?: string }) {
   const { locale, t } = useI18n()
   const { decisions, edit, edits, notify, settle } = useSession()
   const overlay = useOverlay()
@@ -1628,7 +1636,7 @@ export function PendingQueue({ queue }: { queue: Queue }) {
           moderator arrived here having just read both (owner, 30.07.2026). It
           stays in the markup because a page has to have a name for anyone who
           cannot see which entry is marked. */}
-      <h1 className="visually-hidden">{t(queue.labelKey)}</h1>
+      {only === undefined && <h1 className="visually-hidden">{t(queue.labelKey)}</h1>}
 
       <Resource state={state}>
         {([items, listedTeams]) => {
@@ -1656,7 +1664,9 @@ export function PendingQueue({ queue }: { queue: Queue }) {
                   allMembers,
                 )
               : null
-          const waiting = waitingIn(items, decisions, queue.id)
+          const waiting = waitingIn(items, decisions, queue.id).filter(
+            (one) => only === undefined || one.memberNumber === only,
+          )
           /* THE ONE CARD THE TAB KEY STOPS AT: the card last in focus while it is still in the list, and the first
              card otherwise (`ReviewQueue.tsx`, the same words). */
           const stop = waiting.some((one) => one.id === current) ? current : (waiting[0]?.id ?? null)
@@ -1797,7 +1807,7 @@ export function PendingQueue({ queue }: { queue: Queue }) {
                     On the queue of teams it asks how many are waiting and promises no number, because a proposal
                     the sweep cannot take is left standing; and so where a card has a picture that has not arrived
                     or has failed (PDL, 16.10.2026). Asked of the ref, at the press, as the walk is. */}
-                {waiting.length > 0 && (
+                {waiting.length > 0 && only === undefined && (
                   <button
                     type="button"
                     className="button button--secondary"

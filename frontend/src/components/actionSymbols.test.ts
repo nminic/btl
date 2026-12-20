@@ -205,6 +205,8 @@ const STAYS_A_WORD = new Map([
      „Ekran „Takmičari” u administraciji”: „Akcioni linkovi se nikad ne skraćuju trima tačkama; nazivi akcija su kratki na
      svim jezicima portala”, and the draft he approved draws every one of them as a word). Derived from that decision. */
   ['rosterScreen.allSeasons', 'a word in the second line of the column Članstvo (owner, 19.12.2026, „Sve sezone”)'],
+  ['rosterScreen.approveBio', 'a word in the column Profil that opens the window of moderation (owner, 19.12.2026, „Odobri biografiju”)'],
+  ['rosterScreen.approvePhoto', 'a word in the column Profil that opens the window of moderation (owner, 19.12.2026, „Odobri fotografiju”)'],
   ['rosterScreen.confirmPayment', 'a word in the line of the column Članstvo (owner, 19.12.2026: „„2027 · Potvrdi uplatu” umesto „2027 · čeka potvrdu””)'],
   ['rosterScreen.deleteRegistration', 'a word in the column Komunikacija (owner, 19.12.2026: „Obriši prijavu” for a registration not confirmed, in the table)'],
   ['rosterScreen.importStatement', 'the button over the table the specification names „Import izvoda”, accepted by the owner (19.12.2026)'],

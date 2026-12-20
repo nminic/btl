@@ -1771,7 +1771,11 @@
       "theBasisIsNotKnown": "The portal does not know the basis of membership that was sent, so nothing was done. Refresh the page and try again.",
       "thisChangeIsNotOffered": "An activation from the balance is cancelled first, and a new one is recorded after.",
       "theBasisHasChanged": "The basis for this season has changed in the meantime, so nothing was done. Refresh the page.",
-      "theSeasonIsNotOffered": "This season can't be changed now."
+      "theSeasonIsNotOffered": "This season can't be changed now.",
+      "theReasonIsNotKnown": "The portal does not know the reason that was sent, so nothing was done. Refresh the page and try again.",
+      "theReasonIsNotOffered": "This reason can't be chosen for this basis of the membership.",
+      "theReasonIsNotExplained": "For another reason, write the explanation.",
+      "theNoteIsTooLong": "The note is too long. Shorten it to at most 500 characters."
     },
     "editMember": "Edit the details",
     "editMemberNamed": "Edit the details: {name}",
@@ -1994,7 +1998,8 @@
       "theMethodIsNotKnown": "The way the money arrived was not recognised, so no payment was booked and no membership was recorded. Refresh the page and try again.",
       "theReferenceIsNotShaped": "The payment reference is not of the right shape, so no payment was booked and no membership was recorded.",
       "theReferenceIsTaken": "This payment reference is already recorded against another payment, so no payment was booked and no membership was recorded.",
-      "theMembershipCostsNothing": "The price list asks for nothing this season, so no payment can be booked. A membership is recorded as an exemption from the fee instead."
+      "theMembershipCostsNothing": "The price list asks for nothing this season, so no payment can be booked. A membership is recorded as an exemption from the fee instead.",
+      "thePaymentOfTheSeasonStands": "A payment for this season already stands and the membership was ended. Activate it again on the Competitors screen, with the payment that stands."
     },
     "body": {
       "bio": "Biography text",
@@ -2319,6 +2324,55 @@
     "emptyAction": "No competitor needs action.",
     "activateTitle": "Activating the membership, {season}",
     "seasonsTitle": "All seasons: {name}",
-    "close": "Close"
+    "close": "Close",
+    "deactivateTitle": "Deactivating the membership, {season}",
+    "reasonLegend": "Reason",
+    "reason": {
+      "paymentReversed": "Payment reversed",
+      "recordingError": "Recording error",
+      "withdrawal": "Withdrawal",
+      "other": "Another reason"
+    },
+    "reasonSays": {
+      "paymentReversed": "the payment stays, marked reversed",
+      "recordingError": "the same as a reversal",
+      "withdrawal": "the payment stays, no refund",
+      "other": "an explanation is required"
+    },
+    "reasonSaysBalance": {
+      "paymentReversed": "the balance comes back",
+      "recordingError": "the balance comes back"
+    },
+    "note": "Note (optional)",
+    "explanation": "Explanation",
+    "chooseReason": "Choose a reason.",
+    "undoLegend": "Is the payment undone?",
+    "undo": {
+      "yes": "Yes, it is undone",
+      "no": "No, the payment stays"
+    },
+    "chooseUndo": "Choose whether the payment is undone.",
+    "deactivate": "Deactivate",
+    "deactivated": "The membership is deactivated.",
+    "left": {
+      "cancelled": "Reversed",
+      "paymentReversed": "Reversed",
+      "recordingError": "Reversed",
+      "withdrawalM": "Withdrew",
+      "withdrawalF": "Withdrew",
+      "otherM": "Deactivated",
+      "otherF": "Deactivated"
+    },
+    "reactivateSays": "The payment of {amount} from {day} becomes the basis of the membership again. No new payment is recorded.",
+    "reactivated": "The membership is active again.",
+    "historyPaid": "Payment {amount}, {day}, {who}",
+    "historyPaidCancelled": "Payment {amount}, {day}, {who} · reversed, the record stays",
+    "historyCancelled": "Deactivated {day} ({reason}), {who}",
+    "historyNoReason": "no reason given",
+    "historyBasisChanged": "Basis changed {day}: {before} to {after}, {who}",
+    "historyReactivated": "Activated again {day} with the payment that stands, {who}",
+    "historyNote": "Note: {note}",
+    "historyNone": "No payments and no changes.",
+    "moderationTitle": "Profile moderation: {name}"
   }
 }

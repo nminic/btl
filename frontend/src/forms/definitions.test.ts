@@ -194,6 +194,9 @@ describe('every form definition in the portal', () => {
       'forms/FormRenderer.tsx',
       'forms/LongBox.tsx',
       'pages/admin/PendingQueue.tsx',
+      /* The note of a deactivation of a membership (owner, 19.12.2026, „Uz svaki napomena po želji”), limited by its
+         own definition through `limitOf`, the shape of the note to a member below. */
+      'pages/admin/RosterWindows.tsx',
       /* The note to a member, on his profile since 28.11.2026 (it was `event/GoingToEvent.tsx`). */
       'pages/profile/WriteToMember.tsx',
     ])

@@ -327,15 +327,17 @@ describe('the administration’s form on the same card', () => {
    * <p><b>The decision of 06.11.2026 reaches the administration's held e-mail too</b> (PDL, "Isto pravilo
    * važi i za zaključanu e-poštu u administraciji": the held field carries no star). The e-mail of a member
    * who has confirmed it is held without the star and without `aria-required`, and every free required box
-   * beside it keeps the star it has always had.
+   * beside it keeps the star it has always had. Since 19.12.2026 the held e-mail is the one of somebody never
+   * activated, who has no number („Administrator sme da ispravi i potvrđenu adresu aktiviranog člana”), so the card
+   * here is the one the administration opens for a registration with no number.
    */
   it('holds the confirmed e-mail without the star and keeps the star on every free required box beside it', async () => {
     stands(
       serverThat((path) =>
-        path === '/api/members/000001/data'
+        path === '/api/members/unnumbered/58/data'
           ? new Response(
               JSON.stringify({
-                memberNumber: '000001',
+                memberNumber: null,
                 firstName: 'Vladan',
                 lastName: 'Đurišić',
                 fatherName: 'Petar',
@@ -357,7 +359,7 @@ describe('the administration’s form on the same card', () => {
           : null,
       ),
     )
-    renderAt(HIS_CARD, 'moderator', null, moderatorWith([OVER_THE_MEMBERS]))
+    renderAt('/sr/administracija/podaci-clana/58', 'moderator', null, moderatorWith([OVER_THE_MEMBERS]))
 
     const form = await screen.findByRole('form', { name: sr.account.personalTitle })
     const email = within(form).getByRole('textbox', { name: new RegExp(`^${sr.registration.email}`) })
