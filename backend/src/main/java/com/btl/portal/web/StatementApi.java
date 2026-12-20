@@ -404,8 +404,10 @@ class StatementApi {
 
 		ABeginnersCategoryAMembershipMoves.Before before = category.before(competitorId, season);
 
+		/* THE BOOKING NAMES NO LINE, and the rule of one surplus a line (V124) has nothing to ask of it: a statement
+		   books by itself only the amount the label expects (above), so it never credits a surplus. */
 		ResponseEntity<?> answer = booking.book(
-				new PaymentApi.Confirm(competitorId, credit.amount(), false, "ips", credit.reference(), line),
+				new PaymentApi.Confirm(competitorId, credit.amount(), false, "ips", credit.reference()),
 				credit.reference(), asking, season).answer();
 
 		category.tellHimIfItMoved(before);

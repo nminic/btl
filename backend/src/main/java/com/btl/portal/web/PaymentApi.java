@@ -553,7 +553,7 @@ class PaymentApi {
 
 		/**
 		 * A booking that names no line of a statement, which is every booking but the one „Potvrdi" on a
-		 * line of the Payments screen sends and the one a statement does by itself when it is loaded.
+		 * line of the Payments screen sends.
 		 */
 		Confirm(Long competitorId, BigDecimal received, Boolean useTheBalance, String method, String reference) {
 			this(competitorId, received, useTheBalance, method, reference, null);
