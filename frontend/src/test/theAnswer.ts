@@ -192,6 +192,7 @@ export const aTeamWithNoMark = {
   leading: undefined,
   firstSeason: undefined,
   foundedByMe: false,
+  administeredByMe: false,
 }
 
 /** Both of them, the man first, which is the order the schema stores them in. Named

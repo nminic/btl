@@ -1992,6 +1992,7 @@
     "activationRefused": {
       "theStatementLineIsNotKnown": "This line of the statement was not found, so no payment was booked. Refresh the page.",
       "theStatementLineIsSettled": "This line of the statement is already closed, so no payment was booked again. Refresh the page.",
+      "theStatementLineHasGivenItsSurplus": "A surplus from this line of the statement is already on the balance, so the payment was not booked again. Refresh the page.",
       "theAmountIsNotTheStatementLines": "The amount is not the one on the line of the statement, so no payment was booked. A payment from a statement is booked with the amount that arrived.",
       "theMemberDoesNotPayInDinars": "This member pays in euro and the payment on the statement arrived in the dinar account, so it was not booked.",
       "theFormIsNotComplete": "The activation was not sent in full, so no membership was recorded. Refresh the page and try again.",
@@ -2343,7 +2344,6 @@
     },
     "reasonSays": {
       "paymentReversed": "the payment stays, marked reversed",
-      "recordingError": "the same as a reversal",
       "withdrawal": "the payment stays, no refund",
       "other": "an explanation is required"
     },
@@ -2351,6 +2351,14 @@
       "paymentReversed": "the balance comes back",
       "recordingError": "the balance comes back"
     },
+    "recordingErrorSays": {
+      "payment": "The payment and the membership for {season} are undone, as if they had never been.",
+      "feeExempt": "The membership for {season} is undone, as if it had never been."
+    },
+    "creditCancelledPartly": "The credit of {credit} is cancelled; {takenBack} is taken off the balance, as much of it as is left.",
+    "creditAlreadySpent": "The credit of {credit} has already been spent, so nothing is taken off the balance.",
+    "creditTakenBack": "The credit of {credit} is taken off the balance.",
+    "creditStays": "The membership for {season} ends. Of the payment of {received}, only the membership fee of {asMembership} is reversed. The credit of {credit} stays on record. The current balance does not change.",
     "note": "Note (optional)",
     "explanation": "Explanation",
     "chooseReason": "Choose a reason.",

@@ -269,14 +269,19 @@ describe('who is offered „Pozovi u tim"', () => {
   }, SLOW)
 
   it.each([
-    ['the founder whose seat it is', LEADS_IT, true],
-    ['a member whose seat it is not', STANDS_IN_IT, false],
-  ])('asks the seat the way the server answers it to a member: %s', async (_who, reader, offered) => {
-    /* The shape `/api/teams` really answers a member: `foundedByMe`, and no seat number. */
+    ['the founder who leads it', LEADS_IT, { foundedByMe: true, administeredByMe: true }, true],
+    /* THE TWO STATES THE SEAT AND THE RIGHT DISAGREE IN, which is why the answer carries both fields
+       and the screen asks the second (PDL 21.09.2026, R2 of 20.12.2026). The first is a member who
+       leads by the rule and founded nothing, the second a founder whose seat has been given away. */
+    ['a member who leads by the rule and founded nothing', STANDS_IN_IT, { foundedByMe: false, administeredByMe: true }, true],
+    ['a founder who no longer leads it', LEADS_IT, { foundedByMe: true, administeredByMe: false }, false],
+    ['a member who neither founded nor leads', STANDS_IN_IT, { foundedByMe: false, administeredByMe: false }, false],
+  ])('asks the right the way the server answers it to a member: %s', async (_who, reader, mine, offered) => {
+    /* The shape `/api/teams` really answers a member: both fields, and no seat number. */
     const teams = TEAMS_ON_FILE.map((one) => ({
       ...one,
       organizerMemberNumber: undefined,
-      foundedByMe: one.id === HIS.id && reader === LEADS_IT,
+      ...(one.id === HIS.id ? mine : { foundedByMe: false, administeredByMe: false }),
     }))
     const server = aServerForTheTeam({ teams })
 

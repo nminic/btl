@@ -58,6 +58,14 @@ import java.util.Optional;
  * keeps the difference the rounding cost him (0.40 dinars above). <b>Only a credit is capped.</b>
  * Giving back what a season spent adds to the balance and cannot take it below nothing, so that side
  * is never reduced.
+ *
+ * <p><b>EXCEPT WHEN THE PAYMENT ITSELF IS REVERSED: THE CREDIT STAYS.</b> The owner, 20.12.2026 (PDL, „višak
+ * knjižen u balans ostaje"): „Storno plaćene članarine stornira samo iznos knjižen kao članarina; višak knjižen u
+ * balans ostaje." That overturns the half of 18.10.2026 that takes the surplus back, for the reason „Stornirana
+ * uplata" and for no other: the coordinator's derivation, from the review's „Odustajanje i greška u evidenciji
+ * zadržavaju zasebna pravila", keeps the counter-entry of the credit for „Greška u evidenciji" and for the change
+ * of a payment into an exemption. {@link #reversalOfWhatItTook} is that reversal: it reads the lines booked as
+ * {@code membership} and nothing else.
  */
 public final class ReversingAMembership {
 
@@ -84,16 +92,23 @@ public final class ReversingAMembership {
 	}
 
 	/**
-	 * The lines one season holds now: the ones naming it, after the last reversal of it, in the order
-	 * they were written.
+	 * The lines one season holds now: the ones naming it, after the last reversal of it and after the key of
+	 * the book its last cancellation that left the credit remembered, in the order they were written.
 	 *
-	 * @param book every line of ONE member's book, in any order
+	 * <p><b>AFTER THE KEY THE TRAIL REMEMBERED.</b> The owner, 20.12.2026: „Granica u tragu storna: zapis storna
+	 * pamti dokle je knjiga balansa stigla, pa kasniji storno iste sezone (npr. „Greška u evidenciji” nove uplate)
+	 * ne skida višak koji je raniji storno ostavio.” A cancellation that leaves the credit and finds nothing spent
+	 * writes no reversal, so the reversal alone does not close that payment's pass; the key does (V126).
+	 *
+	 * @param book        every line of ONE member's book, in any order
+	 * @param bookReached the key of the last line of his book when the season was last cancelled leaving its
+	 *                    credit, or nought when it never was; only lines written after it are the season's now
 	 */
-	public static List<BookLine> whatTheSeasonHolds(List<BookLine> book, int season) {
+	public static List<BookLine> whatTheSeasonHolds(List<BookLine> book, int season, long bookReached) {
 		Objects.requireNonNull(book, "book");
 
 		List<BookLine> ofTheSeason = book.stream()
-				.filter(line -> Objects.equals(line.season(), season))
+				.filter(line -> Objects.equals(line.season(), season) && line.id() > bookReached)
 				.sorted(Comparator.comparingLong(BookLine::id))
 				.toList();
 
@@ -114,15 +129,16 @@ public final class ReversingAMembership {
 	 * already reversed - or when it holds a credit and the balance has nothing left to take it from.
 	 * A credit is taken back only as far as the balance reaches (see the head of this class).
 	 *
-	 * @param book  every line of ONE member's book
-	 * @param today the money he is billed in today
+	 * @param book        every line of ONE member's book
+	 * @param bookReached as {@link #whatTheSeasonHolds} reads it
+	 * @param today       the money he is billed in today
 	 */
-	public static Optional<Reversal> reversal(List<BookLine> book, int season, Currency today) {
+	public static Optional<Reversal> reversal(List<BookLine> book, int season, long bookReached, Currency today) {
 		Objects.requireNonNull(today, "today");
 
 		BigDecimal held = BigDecimal.ZERO;
 
-		for (BookLine line : whatTheSeasonHolds(book, season)) {
+		for (BookLine line : whatTheSeasonHolds(book, season, bookReached)) {
 			held = held.add(inHisMoney(line, today));
 		}
 
@@ -136,6 +152,31 @@ public final class ReversingAMembership {
 		BigDecimal taken = held.min(balanceIn(book, today));
 
 		return taken.signum() <= 0 ? Optional.empty() : Optional.of(new Reversal(taken.negate(), today));
+	}
+
+	/**
+	 * THE REVERSAL OF WHAT ONE SEASON TOOK OFF THE BALANCE, AND NOT OF THE CREDIT IT GAVE: the lines the season holds
+	 * that were booked as {@code membership}, given back in his money of today, or nothing when there are none. A
+	 * surplus the season credited stays on the balance (the head of this class, „Except when the payment itself is
+	 * reversed"), so nothing here is capped: giving back cannot take the balance below nothing.
+	 *
+	 * @param book        every line of ONE member's book
+	 * @param bookReached as {@link #whatTheSeasonHolds} reads it
+	 * @param today       the money he is billed in today
+	 */
+	public static Optional<Reversal> reversalOfWhatItTook(List<BookLine> book, int season, long bookReached,
+			Currency today) {
+		Objects.requireNonNull(today, "today");
+
+		BigDecimal took = BigDecimal.ZERO;
+
+		for (BookLine line : whatTheSeasonHolds(book, season, bookReached)) {
+			if (line.reason() == Reason.MEMBERSHIP) {
+				took = took.add(inHisMoney(line, today));
+			}
+		}
+
+		return took.signum() < 0 ? Optional.of(new Reversal(took.negate(), today)) : Optional.empty();
 	}
 
 	/** What the book adds up to in one money: his balance, as {@code BalanceBook.of} sums it. */
@@ -161,10 +202,11 @@ public final class ReversingAMembership {
 	 * moneys among the lines a season holds is a book this portal cannot write, and it is refused
 	 * rather than answered with one of the two.
 	 */
-	public static Balance.Money whatItTook(List<BookLine> book, int season, Currency ifItTookNothing) {
+	public static Balance.Money whatItTook(List<BookLine> book, int season, long bookReached,
+			Currency ifItTookNothing) {
 		Objects.requireNonNull(ifItTookNothing, "ifItTookNothing");
 
-		List<BookLine> spends = whatTheSeasonHolds(book, season).stream()
+		List<BookLine> spends = whatTheSeasonHolds(book, season, bookReached).stream()
 				.filter(line -> line.reason() == Reason.MEMBERSHIP)
 				.toList();
 

@@ -385,7 +385,8 @@ class BookingAPayment {
 		Balance.Money credited = Balance.whatArrivedInExcess(expected, received);
 
 		if (credited.isMoney()) {
-			book.creditedAnOverpayment(competitor.id(), season, credited, asking.account(), recordedByName);
+			book.creditedAnOverpayment(competitor.id(), season, credited, typed.statementLine(), asking.account(),
+					recordedByName);
 		}
 
 		/* AND WHOEVER BROUGHT HIM IN IS PAID, at this moment and for this reason: PDL, „Iznos leže

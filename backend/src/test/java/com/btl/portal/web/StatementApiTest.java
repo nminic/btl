@@ -854,17 +854,26 @@ class StatementApiTest {
 		assertThat(states(waiting())).containsExactly("waiting");
 	}
 
-	/** THE HARMLESS REPEAT IS NOT THE LINE'S: a member already booked by hand leaves the line unwritten. */
+	/**
+	 * THE HARMLESS REPEAT BINDS THE LINE TO THE PAYMENT IT FOUND: „Potvrda stavke izvoda koja nađe već upisanu uplatu
+	 * veže stavku za tu uplatu” (owner, 20.12.2026), which changes the rule this case held until then, „samo nova
+	 * uplata ide na stavku”. A member booked by hand: the statement leaves his line waiting as „Već evidentirano”, and
+	 * the press on it answers the repeat and writes his payment onto the line.
+	 */
 	@Test
-	void aMemberAlreadyBookedLeavesTheLineUnwritten() throws Exception {
+	void aMemberAlreadyBookedHasTheLineBoundToHisPaymentWhenItIsConfirmed() throws Exception {
 		long dusko = competitor("000004", "Duško", "Kunić", A_TOWN_IN_SERBIA);
 		bookedByHand(dusko);
 
 		long line = lineId(taken(statement(23).credit("NEKO ZA DUŠKA", EXPECTED, null, order())), 0);
 
-		assertThat(booked(dusko, EXPECTED, line).getStatus()).isEqualTo(200);
 		assertThat(db.sql("select payment_id is null from bank_statement_line where id = ?").param(line)
-				.query(Boolean.class).single()).isTrue();
+				.query(Boolean.class).single()).as("the statement bound the line by itself").isTrue();
+		assertThat(booked(dusko, EXPECTED, line).getStatus()).isEqualTo(200);
+		assertThat(db.sql("select payment_id from bank_statement_line where id = ?").param(line)
+				.query(Long.class).single())
+				.isEqualTo(db.sql("select id from payment where competitor_id = ?").param(dusko)
+						.query(Long.class).single());
 	}
 
 	/**
