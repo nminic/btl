@@ -175,24 +175,3 @@
 .team-table__changed-word {
   font-weight: 600;
 }
-
-/* On a telephone each field is a block of its own: the name, „Sada”, „Traži” (the plan, R2 09). */
-@media (width < 35em) {
-  .team-table__compare,
-  .team-table__compare tbody,
-  .team-table__compare tr,
-  .team-table__compare th,
-  .team-table__compare td {
-    display: block;
-  }
-
-  .team-table__compare thead {
-    display: none;
-  }
-
-  .team-table__compare td::before {
-    display: block;
-    content: attr(data-head);
-    color: var(--text-muted);
-  }
-}

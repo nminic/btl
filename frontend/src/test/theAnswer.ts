@@ -152,6 +152,10 @@ export const aTeam = {
      (`TeamApi`, `alsoInTheTeam`). The other state is `aTeamToAVisitor` below. */
   alsoInTheTeam: [],
   organizerMemberNumber: '000001',
+  /* Who leads it, on what ground and who would after him, and its first season, to the administration alone
+     (`TeamApi`, owner, PDL 20.12.2026, R2). */
+  leading: { memberNumber: '000001', ground: 'founder' as const, nextMemberNumber: '000007', nextGround: 'longest' as const },
+  firstSeason: 2027,
 }
 
 /**
@@ -167,6 +171,8 @@ export const aTeam = {
 export const aTeamToAVisitor = {
   ...aTeam,
   organizerMemberNumber: undefined,
+  leading: undefined,
+  firstSeason: undefined,
   alsoInTheTeam: [{ memberNumber: '000009', since: 2027 }],
 }
 
@@ -183,6 +189,8 @@ export const aTeamWithNoMark = {
   smallLogo: null,
   crop: null,
   organizerMemberNumber: undefined,
+  leading: undefined,
+  firstSeason: undefined,
   foundedByMe: false,
 }
 

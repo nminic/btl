@@ -736,6 +736,7 @@ function NowAndAsked({ team, item }: { team: Team; item: PendingItem }) {
   ]
 
   return (
+    <div className="table-scroll">
     <table className="team-table__compare">
       <caption className="visually-hidden">{t('teamTable.compare')}</caption>
       <thead>
@@ -758,5 +759,6 @@ function NowAndAsked({ team, item }: { team: Team; item: PendingItem }) {
         ))}
       </tbody>
     </table>
+    </div>
   )
 }

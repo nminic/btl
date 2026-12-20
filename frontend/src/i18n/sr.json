@@ -2402,7 +2402,7 @@
       "profile": "Profil",
       "actions": "Akcije"
     },
-    "noneFound": "Nema tima za „{term}”.",
+    "noneFound": "Nema tima za \"{term}\".",
     "clearSearch": "Poništi pretragu",
     "noTeams": "Nema nijednog tima.",
     "noneOfTheKind": "Nema zahteva za izabranu vrstu.",

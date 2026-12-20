@@ -2402,7 +2402,7 @@
       "profile": "Profile",
       "actions": "Actions"
     },
-    "noneFound": "No team for “{term}”.",
+    "noneFound": "No team for \"{term}\".",
     "clearSearch": "Clear the search",
     "noTeams": "There are no teams.",
     "noneOfTheKind": "Nothing waits of the kind chosen.",
@@ -2423,6 +2423,7 @@
     "scoresFrom": "scores from {season}",
     "members": {
       "one": "{count} member",
+      "few": "{count} members",
       "other": "{count} members"
     },
     "addMember": "Add a member",
@@ -2437,10 +2438,12 @@
     "cancel": "Cancel",
     "deleteWho": {
       "one": "{team} · {count} member",
+      "few": "{team} · {count} members",
       "other": "{team} · {count} members"
     },
     "deleteSays": {
       "one": "The team {team} is gone, and its {count} member is left without a team. This cannot be undone.",
+      "few": "The team {team} is gone, and its {count} members are left without a team. This cannot be undone.",
       "other": "The team {team} is gone, and its {count} members are left without a team. This cannot be undone."
     },
     "close": "Close",

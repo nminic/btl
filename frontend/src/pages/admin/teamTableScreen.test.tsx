@@ -186,7 +186,7 @@ describe('the screen „Timovi”', () => {
 
     await user.clear(search)
     await user.type(search, 'nigde')
-    expect(await screen.findByText(/Nema tima za „nigde”/)).toBeInTheDocument()
+    expect(await screen.findByText(/Nema tima za "nigde"/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Poništi pretragu' }))
     expect(namesIn(await table())).toHaveLength(4)
 
