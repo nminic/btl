@@ -571,7 +571,8 @@ describe('the actions of a row, through the routes of today', () => {
     expect(within(sheet).queryByText(said)).toBeNull()
 
     await user.click(within(sheet).getByRole('radio', { name: /^Stornirana uplata/ }))
-    expect(await within(sheet).findByText(said)).toBeVisible()
+    /* Half the clock of the case, so a sentence with other amounts fails on this line and not on the clock. */
+    await waitFor(() => expect(within(sheet).getByText(said)).toBeVisible(), { timeout: SLOW / 2 })
 
     for (const other of [/^Greška u evidenciji/, /^Odustajanje/, /^Drugi razlog/]) {
       await user.click(within(sheet).getByRole('radio', { name: other }))
