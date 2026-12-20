@@ -2111,6 +2111,36 @@ class MemberMembershipApiTest {
 	}
 
 	/**
+	 * THE LATEST THRESHOLD AND NOT THE FIRST: three passes of one season, each found an error. The first two credited a
+	 * surplus from a line (L1, then L2) that was spent whole, so neither error wrote a reversal and only the thresholds
+	 * end them. The third is typed by hand, and its error reads the season after the second threshold: it frees nothing
+	 * and takes back its own 600. Read after the first threshold it would find L2 again and free it a second time.
+	 */
+	@Test
+	void everyReadingOfTheSeasonStartsAfterTheLatestThreshold() throws Exception {
+		long wrong = aMemberInDinars("000016", "d3");
+		long first = aFreeStatementLine("6000.00");
+		long second = aFreeStatementLine("4800.00");
+
+		anErrorOverACreditSpentWhole(wrong, first);
+		assertThat(confirmed(wrong, "4800", second).getStatus()).isEqualTo(201);
+		lineIn(wrong, balanceOf(wrong).negate().toPlainString(), "RSD", "membership", 2027);
+		assertThat(deactivated("000016", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(freedTimes(second)).isOne();
+
+		assertThat(paidByHand("000016", "4800").getStatus()).isEqualTo(201);
+		BigDecimal itsSurplus = balanceOf(wrong);
+
+		assertThat(deactivated("000016", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(freedTimes(first)).isOne();
+		assertThat(freedTimes(second)).isOne();
+		assertThat(balanceOf(wrong)).isEqualByComparingTo(BigDecimal.ZERO);
+		assertThat(itsSurplus).isPositive();
+	}
+
+	/**
 	 * „GREŠKA U EVIDENCIJI” OVER A PAYMENT OF EXACTLY WHAT WAS EXPECTED, which credited nothing: the season goes, the
 	 * line goes back to the lines that wait, nothing is freed and nothing is written in the book, and no 500.
 	 */
