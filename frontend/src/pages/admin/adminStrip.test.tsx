@@ -97,6 +97,11 @@ const stripLinks = () => [
 const drawingOf = (link: HTMLElement) =>
   [...link.querySelectorAll('svg[data-symbol]')].map((one) => one.getAttribute('data-symbol'))
 
+/** The row „Novi timovi” stays in the strip until phase 3 of „Timovi”, and its address sends the superadmin on to the new
+ *  screen (the plan of 20.12.2026: „stara adresa reda „Novi timovi” vodi na novi ekran”), so it is named and is not a
+ *  screen to stay on. */
+const ENTRIES_THAT_SEND_ON = ['administracija/verifikacija/timovi']
+
 describe('the strip', () => {
   it(
     'names every screen of administration the router serves, each with a drawing of its own',
@@ -114,6 +119,7 @@ describe('the strip', () => {
       expect(addresses.length).toBeGreaterThan(10)
 
       const stayed: string[] = []
+      const sentOn: string[] = []
 
       for (const path of addresses) {
         const { router, unmount } = renderAt(`/sr/${path}`, 'superadmin')
@@ -126,6 +132,8 @@ describe('the strip', () => {
         if (router.state.location.pathname === `/sr/${path}`) {
           stayed.push(path)
           expect(here.getAttribute('href'), path).toBe(`/sr/${path}`)
+        } else {
+          sentOn.push(path)
         }
 
         unmount()
@@ -141,7 +149,12 @@ describe('the strip', () => {
       expect(new Set(drawings.flat()).size).toBe(drawings.length)
       /* Every screen that stayed is in the strip, and the strip names no address beyond them. */
       expect(stripLinks().map((one) => one.getAttribute('href')).sort()).toEqual(
-        stayed.map((path) => `/sr/${path}`).sort(),
+        [...stayed, ...ENTRIES_THAT_SEND_ON].map((path) => `/sr/${path}`).sort(),
+      )
+      /* The entries that send on are exactly the ones named above: an address that begins to send on without being
+         named there is a screen the strip names and nobody can stay on. */
+      expect(sentOn.filter((path) => stripLinks().some((one) => one.getAttribute('href') === `/sr/${path}`)).sort()).toEqual(
+        [...ENTRIES_THAT_SEND_ON].sort(),
       )
     },
     SLOW * 6,

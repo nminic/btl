@@ -74,7 +74,7 @@ describe('the way to change a team', () => {
        ekran je i dalje davao „Izmeni" članu koga je moderator upravo zamenio, a
        njegova odobrena izmena se upisivala u zapis tima (review, 05.09.2026). */
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/timovi', 'superadmin', '000001')
+    const { router } = renderAt('/sr/administracija/timovi', 'moderator', '000001')
 
     const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
     const row = must(
@@ -250,7 +250,7 @@ describe('the form a team is changed on', () => {
 
     try {
       const user = setupUser()
-      const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'superadmin', '000001')
+      const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
       expect(await screen.findByLabelText(/^Mesto/)).toHaveValue('Kranj')
 
@@ -291,7 +291,7 @@ describe('the form a team is changed on', () => {
 
     try {
       const user = setupUser()
-      const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'superadmin', '000001')
+      const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
       await user.clear(await screen.findByLabelText(/^Mesto/))
       await typeATownTheCodebookKnows(user, 'Kranj', 'SI')
@@ -316,7 +316,7 @@ describe('the form a team is changed on', () => {
        without the first half the case would pass with or without the drop. The same case as the
        proposal's (`proposeTeam.test.tsx`), for the other write that queues a row of the teams. */
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/verifikacija/timovi', 'superadmin', '000001')
+    const { router } = renderAt('/sr/administracija/verifikacija/timovi', 'moderator', '000001')
 
     await screen.findByRole('list', { name: /Čeka/ })
 
@@ -452,7 +452,7 @@ describe('the form a team is changed on', () => {
 describe('a change waiting on the queue of teams', () => {
   it('says it is a change of a team and not a new one', async () => {
     const user = setupUser()
-    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'superadmin', '000001')
+    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     /* **A change of name**, because that is the case the mark exists for: with the
        town changed and the name left alone, the team's own name and the name on the
@@ -489,7 +489,7 @@ describe('a change waiting on the queue of teams', () => {
        The moderator is then told to correct a name nobody changed, and the control
        that would approve it is dead. */
     const user = setupUser()
-    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'superadmin', '000001')
+    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await user.clear(await screen.findByLabelText(/^Mesto/))
     await user.type(screen.getByLabelText(/^Mesto/), 'Sremski Karlovci')
@@ -516,7 +516,7 @@ describe('a change waiting on the queue of teams', () => {
      second sentence the member used to read. */
   it('is turned down at the route, and reaches the member as a change turned down, not as a proposal', async () => {
     const user = setupUser()
-    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'superadmin', '000001')
+    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await user.clear(await screen.findByLabelText(/^Mesto/))
     await user.type(screen.getByLabelText(/^Mesto/), 'Sremski Karlovci')
@@ -555,7 +555,7 @@ describe('a change waiting on the queue of teams', () => {
 
   it('is approved at the route with the team as the card shows it, and the screen writes no notice of its own', async () => {
     const user = setupUser()
-    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'superadmin', '000001')
+    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await user.clear(await screen.findByLabelText(/^Mesto/))
     await user.type(screen.getByLabelText(/^Mesto/), 'Sremski Karlovci')
@@ -591,7 +591,7 @@ describe('a change waiting on the queue of teams', () => {
        every other one, with a number of its own, and the case now holds the opposite - that both
        are asked, and that the address of each is its own and not the other's. */
     const user = setupUser()
-    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'superadmin', '000001')
+    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await user.clear(await screen.findByLabelText(/^Mesto/))
     await user.type(screen.getByLabelText(/^Mesto/), 'Sremski Karlovci')
@@ -623,7 +623,7 @@ describe('a change waiting on the queue of teams', () => {
   it('is handed back at the route too, beside a served proposal that is handed back', async () => {
     /* The other door onto the same boundary: `handBack` is a call of its own and not `approveAll`'s. */
     const user = setupUser()
-    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'superadmin', '000001')
+    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await user.clear(await screen.findByLabelText(/^Mesto/))
     await user.type(screen.getByLabelText(/^Mesto/), 'Sremski Karlovci')
@@ -676,7 +676,7 @@ describe('a change waiting on the queue of teams', () => {
 
   it('leaves one card of the team, with the words sent last, when a second change is sent while the first waits', async () => {
     const user = setupUser()
-    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'superadmin', '000001')
+    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await sendAChange(user, router, 'Dunavska družina')
     await sendAChange(user, router, 'Dunavski klub')
@@ -688,7 +688,7 @@ describe('a change waiting on the queue of teams', () => {
 
   it('leaves the proposal of a new team where it was when a change is replaced beside it', async () => {
     const user = setupUser()
-    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'superadmin', '000001')
+    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await sendAChange(user, router, 'Dunavska družina')
     await sendAChange(user, router, 'Dunavski klub')
@@ -703,7 +703,7 @@ describe('a change waiting on the queue of teams', () => {
 
   it('opens a second card when the first has been decided, and leaves the decided one decided', async () => {
     const user = setupUser()
-    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'superadmin', '000001')
+    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await sendAChange(user, router, 'Dunavska družina')
     await router.navigate('/sr/administracija/verifikacija/timovi')
@@ -756,7 +756,7 @@ describe('a change waiting on the queue of teams', () => {
 
   it('refuses the approval of a change that was replaced while the moderator looked, says so and reads the card again', async () => {
     const user = setupUser()
-    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'superadmin', '000001')
+    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await sendAChange(user, router, 'Dunavska družina')
     await router.navigate('/sr/administracija/verifikacija/timovi')
@@ -790,7 +790,7 @@ describe('a change waiting on the queue of teams', () => {
 
   it('refuses the refusal of a change that was replaced while the moderator looked, as the picture does', async () => {
     const user = setupUser()
-    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'superadmin', '000001')
+    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await sendAChange(user, router, 'Dunavska družina')
     await router.navigate('/sr/administracija/verifikacija/timovi')
@@ -810,7 +810,7 @@ describe('a change waiting on the queue of teams', () => {
 
   it('names what the card showed and not what the moderator typed over it, beside the correction', async () => {
     const user = setupUser()
-    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'superadmin', '000001')
+    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await sendAChange(user, router, 'Dunavska družina')
     await router.navigate('/sr/administracija/verifikacija/timovi')
@@ -843,7 +843,7 @@ describe('a change waiting on the queue of teams', () => {
 
   it('draws every word of the new change after the 409, and not what the moderator had typed over the old', async () => {
     const user = setupUser()
-    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'superadmin', '000001')
+    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await sendAChange(user, router, 'Dunavska družina')
     await router.navigate('/sr/administracija/verifikacija/timovi')
@@ -879,7 +879,7 @@ describe('a change waiting on the queue of teams', () => {
 
   it('names the new words as seen and as the team on the second press, when he corrects nothing after the 409', async () => {
     const user = setupUser()
-    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'superadmin', '000001')
+    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await sendAChange(user, router, 'Dunavska družina')
     await router.navigate('/sr/administracija/verifikacija/timovi')
@@ -915,7 +915,7 @@ describe('a change waiting on the queue of teams', () => {
 
   it('sends every correction of the moderator as the team when no 409 comes, beside the words he saw', async () => {
     const user = setupUser()
-    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'superadmin', '000001')
+    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await sendAChange(user, router, 'Dunavska družina')
     await router.navigate('/sr/administracija/verifikacija/timovi')
@@ -944,7 +944,7 @@ describe('a change waiting on the queue of teams', () => {
 
   it('leaves the correction of another card of the same queue where it was when the 409 reads it again', async () => {
     const user = setupUser()
-    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'superadmin', '000001')
+    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await sendAChange(user, router, 'Dunavska družina')
     await router.navigate('/sr/administracija/verifikacija/timovi')
@@ -985,7 +985,7 @@ describe('a change waiting on the queue of teams', () => {
        off the disc reader (whose pattern does not match an address with an id) and the team
        was never deleted at all, so the card had nothing to report. */
     const user = setupUser()
-    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'superadmin', '000001')
+    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await user.clear(await screen.findByLabelText(/^Mesto/))
     await user.type(screen.getByLabelText(/^Mesto/), 'Sremski Karlovci')
@@ -1026,7 +1026,7 @@ describe('a change waiting on the queue of teams', () => {
        the queue and an approval that creates a team would both look right on their
        own and leave the league with two teams of one name. */
     const user = setupUser()
-    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'superadmin', '000001')
+    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await user.clear(await screen.findByLabelText(/^Mesto/))
     await user.type(screen.getByLabelText(/^Mesto/), 'Sremski Karlovci')

@@ -78,7 +78,7 @@ describe('the counter in the header', () => {
     stops.push(queue.stop)
 
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/verifikacija/timovi', 'superadmin', '000002', undefined, DAY)
+    const { router } = renderAt('/sr/administracija/verifikacija/timovi', 'moderator', '000002', undefined, DAY)
     const before = await headerCount()
 
     await router.navigate('/sr/novi-tim')
@@ -112,7 +112,7 @@ describe('the counter in the header', () => {
 
     stops.push(server.stop)
 
-    renderAt('/sr/administracija/verifikacija/rezultati', 'superadmin', '000002', undefined, DAY)
+    renderAt('/sr/administracija/verifikacija/rezultati', 'moderator', '000002', undefined, DAY)
 
     const before = await headerCount()
     const tabBefore = await tabCount()
@@ -139,7 +139,7 @@ describe('the counter in the header', () => {
 
     stops.push(server.stop)
 
-    renderAt('/sr/administracija/verifikacija/rezultati', 'superadmin', '000002', undefined, DAY)
+    renderAt('/sr/administracija/verifikacija/rezultati', 'moderator', '000002', undefined, DAY)
     await headerCount()
 
     const held = timesAskedForTheQueue(server.asked)
@@ -232,7 +232,7 @@ describe('the counters of who owes a fee', () => {
     serving()
     const user = setupUser()
 
-    renderAt(`/sr/${QUEUE.payments.path}`, 'superadmin', '000002', undefined, DAY)
+    renderAt(`/sr/${QUEUE.payments.path}`, 'moderator', '000002', undefined, DAY)
 
     const before = await headerCount()
 
@@ -255,7 +255,7 @@ describe('the counters of who owes a fee', () => {
   it('follows a drop of the list from another screen, and does not move for a drop of another name', async () => {
     const { pay } = serving()
 
-    renderAt('/sr/administracija/verifikacija/rezultati', 'superadmin', '000002', undefined, DAY)
+    renderAt('/sr/administracija/verifikacija/rezultati', 'moderator', '000002', undefined, DAY)
 
     const before = await headerCount()
 
