@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, readdirSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, type Page } from '@playwright/test'
@@ -189,8 +189,23 @@ for (const { at, name } of DESKTOPS) {
           }
         }
 
-        if (PICTURES !== undefined && what === 'the sample') {
+        if (PICTURES !== undefined) {
           mkdirSync(PICTURES, { recursive: true })
+          /* The measures themselves, for the report of the phase: the least room an action leaves, the widest gap of the
+             lines of one row, and the farthest a symbol stands off its middle. */
+          writeFileSync(
+            join(PICTURES, `mere-${language}-${name}-${what === 'the sample' ? 'uzorak' : 'najduze'}.json`),
+            JSON.stringify({
+              content,
+              leastRoom: Math.min(...rows.flatMap((row) => row.spare.map((one) => one.room))),
+              firstLines: Math.max(...rows.map((row) => Math.max(...row.firstTops) - Math.min(...row.firstTops))),
+              secondLines: Math.max(...rows.map((row) => Math.max(...row.secondTops) - Math.min(...row.secondTops))),
+              symbol: Math.max(...rows.flatMap((row) => row.symbols.map((one) => Math.max(Math.abs(one.x), Math.abs(one.y))))),
+            }),
+          )
+        }
+
+        if (PICTURES !== undefined && what === 'the sample') {
           await page.screenshot({ path: join(PICTURES, `svi-${language}-${name}.png`) })
         }
       })
