@@ -31,20 +31,34 @@ const WIDTHS: At[] = [
   { width: 1280, text: 100 },
 ]
 
+/* THE ROOM BEFORE THE ARROW IS THE ROOM AFTER IT (owner, 20.12.2026: „koliko ima između strelice i desne linije, da
+   ima i između strelice i zastavice”). Asked of the drawn chevron (its line runs from 3/24 to 21/24 of its box),
+   from the thing before it (the flag on a telephone, the code on a desktop) and from the inside of the right line. */
 for (const language of ['sr', 'en'] as const) {
   for (const at of WIDTHS) {
-    test(`MEASURE the language button ${language} at ${label(at)}`, async ({ open }) => {
+    test(`the room before the arrow of the language is the room after it, ${language}, at ${label(at)}`, async ({ open }) => {
       const { page } = await open(at, `/${language}/kalendar`, 'header .brand', ANSWERS)
-      const m = await page.evaluate(() => {
-        const r = (s: string) => document.querySelector(s)?.getBoundingClientRect()
-        const btn = r('.lang__btn')
-        const flag = r('.lang__btnflag')
-        const caret = r('.lang__caret')
-        const code = r('.lang__code')
-        return JSON.stringify({ btn, flag, caret, code, codeShown: code ? code.width > 1 : false })
+      const room = await page.evaluate(() => {
+        const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect()
+        const button = box('.lang__btn')
+        const caret = box('.lang__caret')
+        const flag = box('.lang__btnflag')
+        const code = box('.lang__code')
+        const edge = parseFloat(getComputedStyle(document.querySelector('.lang__btn') ?? document.body).borderRightWidth)
+
+        if (!button || !caret || !flag || !code) {
+          return null
+        }
+
+        const before = code.width > 1 ? code.right : flag.right
+        const inset = caret.width / 8
+
+        return { before: caret.left + inset - before, after: button.right - edge - (caret.right - inset) }
       })
-      console.log(`M ${language} ${label(at)} ${m}`)
-      expect(SLACK).toBeGreaterThan(0)
+
+      expect(room, 'the button was not drawn').not.toBeNull()
+      expect(Math.abs((room?.before ?? Number.NaN) - (room?.after ?? Number.NaN)), JSON.stringify(room)).toBeLessThanOrEqual(SLACK)
+      expect(room?.after, 'no room').toBeGreaterThan(4)
     })
   }
 }
