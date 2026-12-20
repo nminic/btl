@@ -110,6 +110,9 @@ const DRAWN: Record<ActionSymbol, React.ReactNode> = {
       <path d="M12.5 20a5 5 0 0 1 10 0" />
     </>
   ),
+  /* A cross standing up: „Nova trka” in the column Akcije of the screen „Događaji” (the plan of 20.12.2026, „＋ Nova
+     trka”), the plus the calendar draws on a day as a word. */
+  plus: <path d="M12 5v14M5 12h14" />,
 }
 
 /** One of the action symbols, drawn. */
@@ -340,6 +343,13 @@ const ADMIN_DRAWN: Record<AdminSymbol, React.ReactNode> = {
     <>
       <rect x="5" y="4.5" width="14" height="16" rx="2" />
       <path d="M9 3h6v3H9zM8.5 11h7M8.5 15h4" />
+    </>
+  ),
+  /* The sheet of `eventFlag`, with two rows written under its head where the flag stood. */
+  calendarRows: (
+    <>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+      <path d="M3.5 10h17M8 3v4M16 3v4M7.5 13.5h9M7.5 17h6" />
     </>
   ),
 }

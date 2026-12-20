@@ -224,6 +224,10 @@
     "adminRoster": {
       "title": "Takmičari (administracija)",
       "description": "Svi takmičari na jednom mestu: članstvo, uplate, profil i komunikacija."
+    },
+    "adminEventTable": {
+      "title": "Događaji (administracija, novi ekran)",
+      "description": "Događaji, trke i rezultati na jednom mestu: unos i ispravka rezultata u redu i podaci događaja."
     }
   },
   "shell": {
@@ -2374,5 +2378,105 @@
     "historyNote": "Napomena: {note}",
     "historyNone": "Bez uplata i promena.",
     "moderationTitle": "Moderacija profila: {name}"
+  },
+  "eventTable": {
+    "title": "Događaji",
+    "navLabel": "Događaji (novi ekran)",
+    "table": "Događaji (administracija)",
+    "notRead": "Događaji nisu učitani.",
+    "again": "Ponovi",
+    "loading": "Učitava se…",
+    "period": "Period",
+    "past": "Prošli",
+    "upcoming": "Predstojeći",
+    "year": "Godina",
+    "allYears": "Sve godine",
+    "search": "Događaj, mesto ili član",
+    "newEvent": "Novi događaj",
+    "nonePast": "Nema prošlih događaja.",
+    "noneUpcoming": "Nema predstojećih događaja.",
+    "noHitPast": "U Prošlim nema pogotka za „{term}”.",
+    "noHitUpcoming": "U Predstojećim nema pogotka za „{term}”.",
+    "noHitPastYear": "U Prošlim za {year}. nema pogotka za „{term}”.",
+    "noHitUpcomingYear": "U Predstojećim za {year}. nema pogotka za „{term}”.",
+    "hitsPast": "U Prošlim ima {count}",
+    "hitsUpcoming": "U Predstojećim ima {count}",
+    "hitsPastYear": "U Prošlim za {year}. ima {count}",
+    "hitsUpcomingYear": "U Predstojećim za {year}. ima {count}",
+    "hitsPastAll": "U Prošlim, u svim godinama, ima {count}",
+    "hitsUpcomingAll": "U Predstojećim, u svim godinama, ima {count}",
+    "pages": "Stranice događaja",
+    "columns": {
+      "date": "Datum",
+      "name": "Događaj · trka · član",
+      "place": "Mesto · mere",
+      "results": "Rezultati",
+      "comments": "Komentari",
+      "actions": "Akcije",
+      "member": "Član",
+      "result": "Rezultat"
+    },
+    "fold": "Skupi: {name}",
+    "unfold": "Raširi: {name}",
+    "dataOf": "Podaci događaja: {name}",
+    "dataOfRace": "Podaci događaja, trka {name}",
+    "counting": "učitava se",
+    "races": {
+      "one": "{count} trka",
+      "few": "{count} trke",
+      "other": "{count} trka"
+    },
+    "results": {
+      "one": "{count} rezultat",
+      "few": "{count} rezultata",
+      "other": "{count} rezultata"
+    },
+    "noComments": "bez komentara",
+    "comments": "Komentari {count}",
+    "copy": "Kopiraj događaj",
+    "copyNamed": "Kopiraj događaj {name}",
+    "newRace": "Nova trka",
+    "newRaceNamed": "Nova trka na događaju {name}",
+    "deleteEvent": "Obriši događaj",
+    "deleteEventNamed": "Obriši događaj {name}",
+    "deleteRace": "Obriši trku",
+    "deleteRaceNamed": "Obriši trku {name}",
+    "deleteResult": "Obriši rezultat",
+    "deleteResultNamed": "Obriši rezultat {who}, {race}",
+    "addResult": "+ Rezultat",
+    "addResultTo": "+ Rezultat: {race}",
+    "timed": "vremenska · {limit}",
+    "free": "slobodna",
+    "editResult": "{figure}, izmeni rezultat: {who}, {race}",
+    "raceGone": "Trka {race} je obrisana, sa svojim rezultatima.",
+    "resultGone": "Rezultat je obrisan: {who}, {race}.",
+    "resultSaved": "Rezultat je sačuvan: {who}, {race}, {figure}.",
+    "resultChanged": "Rezultat je izmenjen: {who}, {race}, {figure}.",
+    "memberOf": "Član, {race}",
+    "figure": {
+      "clock": "Vreme (h:mm:ss)",
+      "distanceKm": "Pređeno (km)",
+      "ascentM": "Uspon (m)",
+      "descentM": "Spust (m)"
+    },
+    "clockShape": "Vreme se upisuje sa sva tri dela, h:mm:ss, na primer 0:14:05 ili 1:14:05. Ništa nije sačuvano.",
+    "keys": "Enter čuva, Esc odustaje",
+    "keysEdit": "Enter čuva, Esc vraća",
+    "cancel": "Odustani",
+    "save": "Sačuvaj",
+    "close": "Zatvori",
+    "dataTitle": "Podaci događaja: {name}",
+    "copyTitle": "Kopija događaja: {name}",
+    "deleteEventAsk": "Obriši događaj?",
+    "deleteRaceAsk": "Obriši trku?",
+    "deleteResultAsk": "Obriši rezultat?",
+    "cannotBeUndone": "Ovo ne može da se vrati.",
+    "raceTakes": {
+      "one": "Sa trkom odlazi i {count} rezultat.",
+      "few": "Sa trkom odlaze i {count} rezultata.",
+      "other": "Sa trkom odlazi i {count} rezultata."
+    },
+    "raceTakesNothing": "Trka nema rezultata.",
+    "resultWhose": "{who}, {race}, {figure}"
   }
 }

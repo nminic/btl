@@ -7,7 +7,8 @@ import { ActionSymbolIcon, AdminSymbolIcon, AlarmIcon } from '../../app/icons'
 import { useTip } from '../../components/ActionButton'
 import { formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
-import { usePermittedEntities } from './mayOpen'
+import { EVENT_TABLE_PATH } from './eventTableList'
+import { useMayOpen, usePermittedEntities } from './mayOpen'
 import { QUEUE } from './queues'
 import { useQueueCounts } from './useQueueCounts'
 import { ROSTER_PATH } from './rosterList'
@@ -276,6 +277,7 @@ function useDrawnSections(): Drawn[] {
   const entities = usePermittedEntities()
   const { counted, failed } = useQueueCounts()
   const rosterCount = useRosterCount()
+  const mayOpen = useMayOpen()
   const drawn: Drawn[] = []
 
   if (entities.length > 0) {
@@ -300,6 +302,11 @@ function useDrawnSections(): Drawn[] {
                 count: rosterCount > 0 ? rosterCount : undefined,
               },
             ]),
+        /* AND THE SCREEN „DOGAĐAJI”, phase 1, to the superadmin alone and with no number: the number beside it is phase 2
+           (the plan of 20.12.2026: „Faza 2: radna lista. … broj uz „Događaji” bez nule”). */
+        ...(mayOpen(EVENT_TABLE_PATH)
+          ? [{ path: EVENT_TABLE_PATH, label: t('eventTable.navLabel'), symbol: ADMIN_SYMBOL.calendarRows }]
+          : []),
         ...entities.map((entity) => ({ path: entity.path, label: t(entity.labelKey), symbol: entity.symbol })),
       ],
     })

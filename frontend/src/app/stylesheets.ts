@@ -96,4 +96,6 @@ import '../pages/event/EnterResults.css'
 import '../components/TwoLines.css'
 import '../components/FilterRow.css'
 import '../pages/admin/Roster.css'
+/* The screen „Događaji” of the administration, phase 1 (20.12.2026): every selector its own (`event-table`). */
+import '../pages/admin/EventTable.css'
 import '../components/Toast.css'
