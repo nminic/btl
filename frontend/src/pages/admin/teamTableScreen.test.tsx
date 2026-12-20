@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
-import type { Team } from '../../data/types'
+import type { LeadingGround, Team } from '../../data/types'
 import { forgetTheTeamTableChoice } from '../../session/theTeamTableChoiceOfTheReader'
 import { must } from '../../test/at'
 import competitorsServed from '../../test/mock/competitors.json'
@@ -49,8 +49,21 @@ const EDIT = waiting('10', '2026-12-18', 'teamEdit', '3', {
 })
 const LOGO = waiting('30', '2026-12-16', 'teamLogo', '2', { subject: 'Nišavski maraton klub', who: 'Bogoljub Nikolajević', memberNumber: '000005' })
 
+/** A ground as the file holds it, read back into the closed list the type names. */
+function ground(said: string | null): LeadingGround | null {
+  return LEADING_GROUNDS.find((one) => one === said) ?? null
+}
+
+const LEADING_GROUNDS = ['chosen', 'founder', 'longest'] as const
+
 function teams(): Team[] {
-  return structuredClone(teamsServed)
+  return structuredClone(teamsServed).map((one) => ({
+    ...one,
+    leading:
+      one.leading === null
+        ? null
+        : { ...one.leading, ground: ground(one.leading.ground) ?? 'longest', nextGround: ground(one.leading.nextGround) },
+  }))
 }
 
 /** A server that answers the three lists and every write with what `write` says. */
@@ -229,6 +242,8 @@ describe('the screen „Timovi”', () => {
       'Linknemahttps://vardarski.example promenjeno',
     ])
     expect(within(window).getByText('Anđelija Vukotić · 000003 · poslato 18.12.2026.')).toBeInTheDocument()
+    /* ONE CARD, the item opened and no other of the queue (`PendingQueue`, `onlyItem`). */
+    expect(within(window).getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual(['Vardarski krug'])
     /* The card of the queue itself, with today's actions. */
     expect(within(window).getByRole('button', { name: /Odobri/ })).toBeInTheDocument()
 
