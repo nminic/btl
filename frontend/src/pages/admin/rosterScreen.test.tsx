@@ -995,6 +995,11 @@ describe('the windows and the actions, at their edges', () => {
       screen.getAllByRole('status').find((one) => one.textContent?.includes('Viber') === true),
     ).toHaveClass('toast'),
     )
+    /* THE BUBBLE IS A POLITE STATUS AND THE REFUSAL IN IT IS NOT AN ALERT (owner, PDL, „Oblačić poruke ostaje „samo kako
+       sam rekao””): an alert inside a status is announced as urgent, which is not „isto za uspeh i grešku”. */
+    const bubble = screen.getAllByRole('status').find((one) => one.classList.contains('toast'))
+    expect(bubble).toBeDefined()
+    expect(within(bubble as HTMLElement).queryByRole('alert')).toBeNull()
     /* THE REFUSAL IS A BUBBLE OVER THE SCREEN AND NOT A LINE IN IT (owner, 19.12.2026): it stands in a status of its
        own and nowhere in the table, so the table is where it was. */
     expect(within(screen.getByRole('table')).queryByText(/Viber zajednic/)).toBeNull()

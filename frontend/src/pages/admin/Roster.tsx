@@ -182,7 +182,7 @@ export function Roster() {
       const answer = await askTheServer(invitationOnTheRow(row.memberNumber), {}, 'POST')
 
       if (answer.got !== 'done') {
-        return { refused: <ServerSaid answer={answer} refusals={WHEN_SENDING_AN_INVITATION} /> }
+        return { refused: <ServerSaid answer={answer} refusals={WHEN_SENDING_AN_INVITATION} announce={false} /> }
       }
 
       const to = addressIn(answer.body)
@@ -200,7 +200,7 @@ export function Roster() {
       const answer = await askTheServer(at, { viberCommunity: wants }, 'PUT')
 
       if (answer.got !== 'done') {
-        return { refused: <ServerSaid answer={answer} refusals={WHEN_CORRECTING_A_MEMBER} /> }
+        return { refused: <ServerSaid answer={answer} refusals={WHEN_CORRECTING_A_MEMBER} announce={false} /> }
       }
 
       return t(wants ? 'rosterScreen.viberOn' : 'rosterScreen.viberOff', { name: `${row.firstName} ${row.lastName}` })

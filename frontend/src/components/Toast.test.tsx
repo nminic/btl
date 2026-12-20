@@ -66,6 +66,20 @@ describe('the bubble that says how an action went', () => {
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
+  it('shows a thing said after an earlier one has gone, and counts its own four seconds', () => {
+    render(<Harness first="Prvo." second="Drugo." />)
+    press('Reci prvo')
+    wait(TOAST_MILLISECONDS)
+    expect(screen.queryByText('Prvo.')).toBeNull()
+
+    press('Reci drugo')
+    expect(screen.getByText('Drugo.')).toBeInTheDocument()
+    wait(TOAST_MILLISECONDS - 1)
+    expect(screen.getByText('Drugo.')).toBeInTheDocument()
+    wait(1)
+    expect(screen.queryByText('Drugo.')).toBeNull()
+  })
+
   it('does not move the focus to itself', () => {
     render(<Harness first="Sačuvano." second="Odbijeno." />)
 
