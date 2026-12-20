@@ -36,20 +36,36 @@
  * Three rounds of review of PR 936 had each found one more order of acts in which the same transfer became a credit
  * twice; the rule is put where no order of acts can go around it.
  *
- * `balance_entry.statement_line_id` names the line; only a surplus carries one
- * (`balance_entry_only_a_surplus_names_a_line`), and no two lines of the book name the same line
- * (`balance_entry_one_surplus_a_line`). A surplus of a payment typed by hand names no line, and the rule does not
- * reach it: that is the boundary of this rule, measured and written down in the report of PR 936. The line is never
- * deleted (no route deletes one), so the foreign key restricts.
+ * `balance_entry.statement_line_id` names the line. A surplus carries it, and so does the reversal that takes a
+ * surplus back for „Greška u evidenciji” (`balance_entry_only_a_surplus_and_its_reversal_name_a_line`). The line is
+ * never deleted (no route deletes one), so the foreign key restricts.
+ *
+ * A SURPLUS TAKEN BACK FOR „GREŠKA U EVIDENCIJI” FREES THE LINE. The owner, 20.12.2026 (PDL „1f” (b)): „Višak koji
+ * „Greška u evidenciji” skine oslobađa stavku izvoda: ista stavka sme ponovo da da višak pravom članu; protivstavka
+ * pamti stavku, a pravilo u bazi broji samo višak koji nije skinut.” So the rule is not one surplus a line for good but
+ * ONE STANDING SURPLUS A LINE: the surpluses naming a line, less the reversals naming it, are never more than one, and
+ * a reversal names a line only while a surplus of it stands. A unique key cannot count that, so it is a trigger
+ * (`balance_entry_one_standing_surplus_a_line`), and the trigger first takes the line of the statement `for update`:
+ * two bookings of one line for two different members hold two different members' rows, and only the line's own row
+ * makes them take turns, so the count is right in every order and at every instant. Its refusal is SQLSTATE 23505,
+ * the code of a unique violation, which is what it says. A change of a payment into an exemption takes the surplus
+ * back as well, but the owner's sentence names „Greška u evidenciji” and no other act, so that reversal names no line
+ * and the line stays spent.
+ *
+ * THE BOUNDARY, THE OWNER'S OWN WORDS (PDL „1f” (a), 20.12.2026): „Ručna uplata koja je posle stornirana sa viškom,
+ * pa ista uplata stigne i kao stavka izvoda, prihvata se kao greška administratora (isti prenos uknjižen dvaput),
+ * granica se zapisuje, bez novog koda.” A surplus of a payment typed by hand names no line, so this rule does not
+ * reach it, and the same transfer recorded by hand and then confirmed from its line can credit twice. Measured on
+ * PR 936: 700 to 2500.
  *
  * THE BOOK OF PRODUCTION, 20.12.2026, measured read only: 21 lines (19 rewards, one membership, one reversal), and
  * no surplus; QA likewise (15, 1, 1). The column arrives empty on every one of them.
  * `db/ACancellationRemembersTheBookCarriedOverTest` runs this file over lines of those shapes.
  *
- * CHANGED IN PLACE AFTER THE FILE WAS FIRST PUSHED, ON 20.12.2026, and that is allowed here for one reason: V124 had
- * been applied to no database. Measured read only before the change: `flyway_schema_history` of production stands at
- * 122 and of QA at 123, and neither holds 124 (`ADL` A2 protects an applied migration, whose checksum a database
- * keeps; this one was kept by none).
+ * CHANGED IN PLACE AFTER THE FILE WAS FIRST PUSHED, ON 20.12.2026, TWICE, and that is allowed here for one reason:
+ * V124 had been applied to no database. Measured read only before each change: `flyway_schema_history` of production
+ * stood at 122 and then 123, of QA at 123, and neither held 124 (`ADL` A2 protects an applied migration, whose
+ * checksum a database keeps; this one was kept by none).
  */
 
 alter table membership_change
@@ -72,13 +88,53 @@ alter table balance_entry
     add constraint balance_entry_statement_line_fk foreign key (statement_line_id) references bank_statement_line (id);
 
 alter table balance_entry
-    add constraint balance_entry_only_a_surplus_names_a_line
-        check (statement_line_id is null or reason = 'overpayment');
+    add constraint balance_entry_only_a_surplus_and_its_reversal_name_a_line
+        check (statement_line_id is null or reason = 'overpayment' or (reason = 'reversal' and amount < 0));
 
-alter table balance_entry
-    add constraint balance_entry_one_surplus_a_line unique (statement_line_id);
+create index balance_entry_statement_line_idx on balance_entry (statement_line_id);
+
+create function a_line_has_one_standing_surplus() returns trigger
+    language plpgsql
+as $body$
+declare
+    standing bigint;
+begin
+    /* THE LINE'S OWN ROW FIRST, so two bookings of one line take turns whoever they are for. */
+    perform 1 from bank_statement_line where id = new.statement_line_id for update;
+
+    select count(*) filter (where reason = 'overpayment') - count(*) filter (where reason = 'reversal')
+    into standing
+    from balance_entry
+    where statement_line_id = new.statement_line_id;
+
+    if new.reason = 'overpayment' and standing <> 0 then
+        raise exception using
+            errcode = '23505',
+            message = 'balance_entry_one_standing_surplus_a_line: line ' || new.statement_line_id
+                || ' of a bank statement has a surplus standing already',
+            hint = 'Owner, 20.12.2026: „Jedan bankovni prenos daje najviše jedan višak”.';
+    end if;
+
+    if new.reason = 'reversal' and standing <> 1 then
+        raise exception using
+            errcode = '23505',
+            message = 'balance_entry_one_standing_surplus_a_line: line ' || new.statement_line_id
+                || ' of a bank statement has no surplus standing to take back',
+            hint = 'Owner, 20.12.2026, PDL „1f” (b): only a surplus taken back frees its line.';
+    end if;
+
+    return new;
+end;
+$body$;
+
+create trigger balance_entry_one_standing_surplus_a_line
+    before insert on balance_entry
+    for each row
+    when (new.statement_line_id is not null)
+execute function a_line_has_one_standing_surplus();
 
 comment on column balance_entry.statement_line_id is
     'The line of a bank statement a surplus came from (owner, 20.12.2026: „svaki višak u knjizi balansa pamti stavku '
-        'izvoda iz koje je nastao”), and no two lines of the book name one; empty for every other line and for a '
+        'izvoda iz koje je nastao”), and of the reversal that took it back for „Greška u evidenciji”; one surplus of a '
+        'line stands at a time (balance_entry_one_standing_surplus_a_line). Empty for every other line and for a '
         'surplus of a payment typed by hand.';

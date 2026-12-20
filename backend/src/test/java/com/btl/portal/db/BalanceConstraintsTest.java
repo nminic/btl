@@ -82,6 +82,13 @@ class BalanceConstraintsTest extends DatabaseTest {
 				+ "(select id from bank_statement_line where order_number = '" + order + "'))";
 	}
 
+	/** A reversal naming a line of a bank statement (V124): it takes a surplus of the line back when negative. */
+	private static String reversalOf(String order, String amount) {
+		return "insert into balance_entry (" + ENTRY_COLUMNS + ", statement_line_id) values (" + A_MEMBER + ", "
+				+ amount + ", 'EUR', 'reversal', null, 2028, " + AN_INSTANT + ", " + AN_ACCOUNT + ", 'Blagajnik', "
+				+ "(select id from bank_statement_line where order_number = '" + order + "'))";
+	}
+
 	/** The same row with its key written by hand, which the two cases about the key need. */
 	private static String entryWithId(String id, String values) {
 		return "insert into balance_entry (id, " + ENTRY_COLUMNS + ") values (" + id + ", " + values + ")";
@@ -236,17 +243,18 @@ class BalanceConstraintsTest extends DatabaseTest {
 								+ AN_ACCOUNT + ", 'Blagajnik'")),
 
 				/* ONE TRANSFER, ONE SURPLUS (owner, 20.12.2026, „Jedan bankovni prenos daje najviše jedan višak”, V124):
-				   a surplus names the line it came from, a line that exists, only a surplus names one, and no two name
-				   the same. */
-				Violation.of("balance_entry_one_surplus_a_line", surplusOf("NALOG-1", "3")),
+				   a surplus names the line it came from, a line that exists, and only a surplus and the reversal that
+				   takes one back name one. That one surplus of a line stands at a time is a trigger, and its own cases
+				   are below (`aLineHasOneStandingSurplus`). */
 				Violation.of("balance_entry_statement_line_fk",
 						"insert into balance_entry (" + ENTRY_COLUMNS + ", statement_line_id) values (" + A_MEMBER
 								+ ", 3, 'EUR', 'overpayment', null, 2028, " + AN_INSTANT + ", " + AN_ACCOUNT
 								+ ", 'Blagajnik', 999999)"),
-				Violation.of("balance_entry_only_a_surplus_names_a_line",
+				Violation.of("balance_entry_only_a_surplus_and_its_reversal_name_a_line",
 						"insert into balance_entry (" + ENTRY_COLUMNS + ", statement_line_id) values (" + A_MEMBER
 								+ ", -35, 'EUR', 'membership', null, 2029, " + AN_INSTANT + ", " + AN_ACCOUNT
 								+ ", 'Blagajnik', (select id from bank_statement_line where order_number = 'NALOG-2'))"),
+				Violation.of("balance_entry_only_a_surplus_and_its_reversal_name_a_line", reversalOf("NALOG-1", "5")),
 
 				/* AND A CONVERSION MAY MOVE IT EITHER WAY BUT NEVER NOWHERE. It is the one reason
 				   whose sign cannot be fixed in advance - out of the old money it is negative and
@@ -446,7 +454,37 @@ class BalanceConstraintsTest extends DatabaseTest {
 	 * refusal aborts the transaction, so anything after it in one method is answered „current
 	 * transaction is aborted" and measures the abort instead of the trigger.
 	 */
-	/** Nor the line of a statement a surplus came from (V124): one transfer, one surplus, for good. */
+	/**
+	 * ONE STANDING SURPLUS A LINE (owner, 20.12.2026, „Jedan bankovni prenos daje najviše jedan višak”, and PDL „1f” (b):
+	 * „pravilo u bazi broji samo višak koji nije skinut”). The line NALOG-1 has a surplus standing: a second is refused;
+	 * once the reversal naming it takes it back, a surplus of the line goes in again; and a reversal naming a line with
+	 * no surplus standing (NALOG-2) is refused, so a line cannot be freed in advance. Each refusal is SQLSTATE 23505.
+	 */
+	@Test
+	void aLineHasOneStandingSurplus() {
+		assertThatThrownBy(() -> db.sql(surplusOf("NALOG-1", "3")).update())
+				.isInstanceOf(org.springframework.dao.DuplicateKeyException.class)
+				.hasMessageContaining("balance_entry_one_standing_surplus_a_line")
+				.hasMessageContaining("has a surplus standing already");
+	}
+
+	@Test
+	void aSurplusTakenBackFreesItsLine() {
+		assertThat(db.sql(reversalOf("NALOG-1", "-5")).update()).isOne();
+		assertThat(db.sql(surplusOf("NALOG-1", "3")).update()).isOne();
+
+		assertThatThrownBy(() -> db.sql(surplusOf("NALOG-1", "4")).update())
+				.hasMessageContaining("has a surplus standing already");
+	}
+
+	@Test
+	void aLineWithNoSurplusStandingCannotBeFreed() {
+		assertThatThrownBy(() -> db.sql(reversalOf("NALOG-2", "-5")).update())
+				.isInstanceOf(org.springframework.dao.DuplicateKeyException.class)
+				.hasMessageContaining("has no surplus standing to take back");
+	}
+
+	/** Nor the line of a statement a surplus came from (V124). */
 	@Test
 	void theLineASurplusCameFromCannotBeRewritten() {
 		assertThatThrownBy(() -> db.sql("update balance_entry set statement_line_id = null"

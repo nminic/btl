@@ -1817,17 +1817,17 @@ class MemberMembershipApiTest {
 	 * <ul>
 	 * <li>„Stornirana uplata” and „Drugi razlog” undoing the payment: the line stays bound to the payment, and is
 	 * settled (`theStatementLineIsSettled`).</li>
-	 * <li>„Greška u evidenciji”: the surplus is taken back and the line handed back, so its confirmation reaches the
-	 * book and is refused there (`theStatementLineHasGivenItsSurplus`). This is the rule read as written („bez obzira na
-	 * redosled radnji”), and it means a line booked in error cannot be booked again with a surplus.</li>
 	 * <li>The payment made an exemption, the season put back on a payment typed by hand, and that payment cancelled
 	 * leaving its surplus, before anybody confirms the line: probe C of the review in its own order. The line is free,
-	 * and the schema refuses the second surplus.</li>
+	 * and the schema refuses the second surplus: the change into an exemption took the surplus back, but only „Greška u
+	 * evidenciji” frees a line (PDL „1f” (b)).</li>
 	 * </ul>
+	 *
+	 * <p>„Greška u evidenciji” frees the line and has cases of its own below.
 	 */
 	@ParameterizedTest
 	@CsvSource({"paymentReversed, theStatementLineIsSettled", "other, theStatementLineIsSettled",
-			"recordingError, theStatementLineHasGivenItsSurplus", "madeAnExemption, theStatementLineHasGivenItsSurplus"})
+			"madeAnExemption, theStatementLineHasGivenItsSurplus"})
 	void oneTransferGivesOneSurplusWhateverTheOrderOfTheActs(String way, String refusal) throws Exception {
 		long dinars = aMemberInDinars("000016", "d3");
 		long line = aFreeStatementLine("6000.00");
@@ -1860,6 +1860,62 @@ class MemberMembershipApiTest {
 		assertThat(surplusesOf(line)).as("a second surplus out of one transfer").isOne();
 		assertThat(balanceOf(dinars)).isEqualByComparingTo(before);
 		assertThat(before).isLessThanOrEqualTo(theOne.add(theOne));
+	}
+
+	/**
+	 * „VIŠAK KOJI „GREŠKA U EVIDENCIJI” SKINE OSLOBAĐA STAVKU IZVODA: ISTA STAVKA SME PONOVO DA DA VIŠAK PRAVOM ČLANU;
+	 * PROTIVSTAVKA PAMTI STAVKU, A PRAVILO U BAZI BROJI SAMO VIŠAK KOJI NIJE SKINUT” (owner, 20.12.2026, PDL „1f” (b)).
+	 * The line booked in error to one member, whose surplus is taken back whole, is booked to the right member, and he
+	 * gets the surplus; the reversal names the line. Then the line is his, and confirming it once more is settled.
+	 */
+	@Test
+	void aSurplusTakenBackForAnErrorFreesTheLineForTheRightMember() throws Exception {
+		long wrong = aMemberInDinars("000016", "d3");
+		long right = aMemberInDinars("000017", "d4");
+		long line = aFreeStatementLine("6000.00");
+
+		assertThat(confirmed(wrong, "6000", line).getStatus()).isEqualTo(201);
+		BigDecimal theSurplus = balanceOf(wrong);
+
+		assertThat(deactivated("000016", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(balanceOf(wrong)).isEqualByComparingTo("0");
+		assertThat(count("select count(*) from balance_entry where statement_line_id = ? and reason = 'reversal'",
+				line)).as("the reversal remembers the line").isOne();
+		assertThat(lineBoundTo(line)).isZero();
+
+		assertThat(confirmed(right, "6000", line).getStatus()).isEqualTo(201);
+		assertThat(balanceOf(right)).isEqualByComparingTo(theSurplus);
+		assertThat(count("select count(*) from balance_entry where statement_line_id = ? and reason = 'overpayment'",
+				line)).isEqualTo(2);
+
+		assertThat(confirmed(right, "6000", line).getStatus()).isEqualTo(409);
+		assertThat(balanceOf(right)).isEqualByComparingTo(theSurplus);
+	}
+
+	/**
+	 * ONLY A SURPLUS TAKEN BACK FREES THE LINE: when all of it was spent, „Greška u evidenciji” takes nothing off the
+	 * balance and writes no reversal („Kredit ... je već potrošen, pa se sa balansa ništa ne skida”), so the surplus
+	 * still stands, and a second surplus out of the same line is refused.
+	 */
+	@Test
+	void aSurplusSpentWholeIsNotTakenBackAndTheLineStaysSpent() throws Exception {
+		long wrong = aMemberInDinars("000016", "d3");
+		long right = aMemberInDinars("000017", "d4");
+		long line = aFreeStatementLine("6000.00");
+
+		assertThat(confirmed(wrong, "6000", line).getStatus()).isEqualTo(201);
+		lineIn(wrong, balanceOf(wrong).negate().toPlainString(), "RSD", "membership", 2027);
+
+		assertThat(deactivated("000016", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(lineBoundTo(line)).isZero();
+
+		MockHttpServletResponse again = confirmed(right, "6000", line);
+
+		assertThat(again.getStatus()).isEqualTo(409);
+		assertThat(body(again).path("reason").asString()).isEqualTo("theStatementLineHasGivenItsSurplus");
+		assertThat(balanceOf(right)).isEqualByComparingTo("0");
 	}
 
 	/**

@@ -646,7 +646,7 @@ class PaymentApi {
 			ABeginnersCategoryAMembershipMoves.Before before = category.before(typed.competitorId(), season);
 
 			/* ONE TRANSFER, ONE SURPLUS, SAID BY THE SCHEMA AND ANSWERED HERE (owner, 20.12.2026, „Jedan bankovni prenos
-			   daje najviše jedan višak”, V124 `balance_entry_one_surplus_a_line`): whatever order the acts came in, a
+			   daje najviše jedan višak”, V124 `balance_entry_one_standing_surplus_a_line`): whatever order the acts came in, a
 			   second surplus out of the same line is refused, and the booking is taken back whole to the savepoint, so
 			   nothing it wrote stands. A savepoint in SQL and not a transaction marked to roll back, for the reason
 			   `MemberMembershipApi.aPaymentOverTheExemption` gives: it holds whether this transaction is the request's

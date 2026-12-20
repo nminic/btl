@@ -579,7 +579,7 @@ class MemberMembershipApi {
 		if (theCreditStays) {
 			book.reversedLeavingTheCredit(member.get(), season, currencyOf.of(member.get()), asking.account(), name);
 		} else if (undoes) {
-			book.reversed(member.get(), season, currencyOf.of(member.get()), asking.account(), name);
+			book.reversed(member.get(), season, currencyOf.of(member.get()), true, asking.account(), name);
 		}
 
 		/* THE TRAIL BEFORE THE PAYMENT IS MARKED, because a cancelled payment names it (V121). And a cancellation of a
@@ -768,7 +768,7 @@ class MemberMembershipApi {
 				.param(member).query(String.class).single();
 
 		gone(member, season, held);
-		book.reversed(member, season, currencyOf.of(member), asking.account(), name);
+		book.reversed(member, season, currencyOf.of(member), false, asking.account(), name);
 		granting.grant(member, number, season, Basis.FEE_EXEMPT.word(),
 				Balance.Money.nothingIn(currencyOf.of(member)), true, asking.account());
 		carried(member, season, first);

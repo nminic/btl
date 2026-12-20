@@ -14,7 +14,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 20.12.2026: eight rows of the trail, four cancellations and four changes of basis, every one with no reason,
  * because they were written before V121; and a book of 21 lines, 19 rewards, one membership and one reversal, with no
  * surplus (QA: 15, 1, 1). V124 also gives every surplus the line of a statement it came from (owner, 20.12.2026,
- * „Jedan bankovni prenos daje najviše jedan višak”), and its three rules are measured over lines of those three shapes.
+ * „Jedan bankovni prenos daje najviše jedan višak”), and its rules are measured over lines of those three shapes; the
+ * trigger of one standing surplus a line fires on an insert only, so it has nothing to say of lines already there.
  *
  * <p>The shape is {@link ACancellationSaysWhyCarriedOverTest}'s: what the migration made is undone, one
  * {@code drop column ... cascade} for the one column V124 adds, so PostgreSQL takes the rule that hangs on it; the
@@ -106,8 +107,8 @@ class ACancellationRemembersTheBookCarriedOverTest extends DatabaseTest {
 		assertThat(db.sql("select count(*) from balance_entry where statement_line_id is not null")
 				.query(Long.class).single()).as("a line of the book was given a line of a statement").isZero();
 
-		for (String rule : List.of("balance_entry_statement_line_fk", "balance_entry_only_a_surplus_names_a_line",
-				"balance_entry_one_surplus_a_line")) {
+		for (String rule : List.of("balance_entry_statement_line_fk",
+				"balance_entry_only_a_surplus_and_its_reversal_name_a_line")) {
 			assertThat(db.sql("select convalidated from pg_constraint where conrelid = 'balance_entry'::regclass"
 							+ " and conname = ?").param(rule).query(Boolean.class).single())
 					.as(rule).isTrue();

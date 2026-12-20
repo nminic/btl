@@ -418,11 +418,6 @@ class KeysAndIndexesTest extends DatabaseTest {
 					"ONE REWARD PER PERSON BROUGHT IN however many seasons he then pays for: the rule is the"
 							+ " key rather than a question the service asks, and it is answered as each line is"
 							+ " written rather than at the end of anything"),
-			/* V124. One transfer, one surplus (owner, 20.12.2026, „Jedan bankovni prenos daje najviše jedan višak”). */
-			new Key("balance_entry_one_surplus_a_line", false,
-					"ONE SURPLUS OUT OF ONE LINE OF A BANK STATEMENT, whatever order the acts come in: answered as the"
-							+ " second surplus is written, so the booking that writes it is refused and taken back"
-							+ " to its savepoint; nothing waits for the end of a transaction"),
 			new Key("balance_promise_pk", false,
 					"the member and the season, because he is looking at one screen showing one amount; the"
 							+ " next code REPLACES the last through an upsert onto this key, which is what"
@@ -468,6 +463,9 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Index("email_verification_token_account_idx",
 					"the live links of one account, which is what re-sending the confirmation reads"),
 			new Index("competitor_place_idx", "the members of one town, and the other end of competitor_place_fk"),
+			new Index("balance_entry_statement_line_idx", "the surpluses and the reversals of one line of a bank statement,"
+					+ " which is what the trigger of one standing surplus a line counts (V124), and the other end of"
+					+ " balance_entry_statement_line_fk"),
 			new Index("competitor_country_idx", "the members of one country, and the other end of "
 					+ "competitor_country_fk"),
 			new Index("competitor_referred_by_idx", "who one member brought, which is what the referral programme "

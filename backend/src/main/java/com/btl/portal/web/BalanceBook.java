@@ -242,9 +242,9 @@ class BalanceBook {
 	void creditedAnOverpayment(long competitorId, int season, Balance.Money surplus, Long statementLine, Long account,
 			String accountName) {
 
-		/* THE ONE KEY A SURPLUS CAN MEET TWICE is the line it names (`balance_entry_one_surplus_a_line`): a surplus
-		   names no member brought in, so `balance_entry_one_a_referral` is not its, and a key it cannot meet is no
-		   question to ask here. */
+		/* THE ONE RULE A SURPLUS CAN MEET TWICE is the line it names (`balance_entry_one_standing_surplus_a_line`, a
+		   trigger whose refusal is SQLSTATE 23505): a surplus names no member brought in, so
+		   `balance_entry_one_a_referral` is not its, and a key it cannot meet is no question to ask here. */
 		try {
 			db.sql("insert into balance_entry (competitor_id, amount, currency, reason, season, statement_line_id,"
 							+ " occurred_at, recorded_by, recorded_by_name)"
@@ -471,13 +471,43 @@ class BalanceBook {
 	 * („do 14.10. samo tekuća, od 15.10. samo naredna”, PDL P8, 18.10.2026);
 	 * {@code MemberMembershipTwiceAtOneInstantTest} measures the two calls at one instant.
 	 *
-	 * @param today the money he is billed in today, which the line is written in
+	 * <p><b>A SURPLUS TAKEN BACK FOR „GREŠKA U EVIDENCIJI” FREES ITS LINE OF A BANK STATEMENT.</b> The owner,
+	 * 20.12.2026 (PDL „1f” (b)): „Višak koji „Greška u evidenciji” skine oslobađa stavku izvoda: ista stavka sme ponovo
+	 * da da višak pravom članu; protivstavka pamti stavku, a pravilo u bazi broji samo višak koji nije skinut.” So the
+	 * line that takes a credit back names the line the credit came from, and V124 then counts that surplus as gone.
+	 * Only for that reason: the change of a payment into an exemption takes the credit back too, but the sentence names
+	 * „Greška u evidenciji” alone, and there the line stays spent.
+	 *
+	 * @param today       the money he is billed in today, which the line is written in
+	 * @param freesTheLine whether a credit taken back frees the line of a statement it came from
 	 * @return the line written, or empty when the season held nothing
 	 */
 	Optional<ReversingAMembership.Reversal> reversed(long competitorId, int season, Currency today,
-			Long account, String accountName) {
+			boolean freesTheLine, Long account, String accountName) {
 
-		return written(competitorId, season, whatAReversalWouldWrite(competitorId, season, today), account, accountName);
+		Optional<ReversingAMembership.Reversal> reversal = whatAReversalWouldWrite(competitorId, season, today);
+		Long line = freesTheLine && reversal.filter(one -> one.amount().signum() < 0).isPresent()
+				? theLineOfTheSurplusHeld(competitorId, season)
+				: null;
+
+		return written(competitorId, season, reversal, line, account, accountName);
+	}
+
+	/**
+	 * The line of a bank statement the surplus the season holds came from, or null when it came from none: one pass of
+	 * a season is one payment and so one surplus at most, read among the lines the season holds now.
+	 */
+	private Long theLineOfTheSurplusHeld(long competitorId, int season) {
+		List<Long> surpluses = ReversingAMembership.whatTheSeasonHolds(linesOf(competitorId), season,
+						bookReached(competitorId, season)).stream()
+				.filter(one -> one.reason() == com.btl.portal.domain.balance.BookLine.Reason.OVERPAYMENT)
+				.map(com.btl.portal.domain.balance.BookLine::id)
+				.toList();
+
+		return db.sql("select max(statement_line_id) from balance_entry where id = any(?)")
+				.param(surpluses.toArray(new Long[0]))
+				.query(Long.class)
+				.single();
 	}
 
 	/**
@@ -506,17 +536,17 @@ class BalanceBook {
 
 		return written(competitorId, season,
 				ReversingAMembership.reversalOfWhatItTook(linesOf(competitorId), season, bookReached(competitorId, season),
-						today), account, accountName);
+						today), null, account, accountName);
 	}
 
 	/** The line of a reversal, written as it was decided, or nothing written when there is none. */
 	private Optional<ReversingAMembership.Reversal> written(long competitorId, int season,
-			Optional<ReversingAMembership.Reversal> reversal, Long account, String accountName) {
+			Optional<ReversingAMembership.Reversal> reversal, Long statementLine, Long account, String accountName) {
 
 		reversal.ifPresent(line -> db.sql("insert into balance_entry (competitor_id, amount, currency,"
-						+ " reason, season, occurred_at, recorded_by, recorded_by_name)"
-						+ " values (?, ?, ?, 'reversal', ?, ?, ?, ?)")
-				.params(competitorId, line.amount(), line.currency().name(), season,
+						+ " reason, season, statement_line_id, occurred_at, recorded_by, recorded_by_name)"
+						+ " values (?, ?, ?, 'reversal', ?, ?, ?, ?, ?)")
+				.params(competitorId, line.amount(), line.currency().name(), season, statementLine,
 						Timestamp.from(clock.instant()), account, accountName)
 				.update());
 
