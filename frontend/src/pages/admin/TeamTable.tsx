@@ -111,7 +111,9 @@ export function TeamTable() {
     }
   }, [ready, firstView, counts.action])
 
-  const operational: Operational = own?.operational ?? firstView ?? 'all'
+  /* Read in the render too, so the first drawing is already the view the rule opens on and nothing flashes. */
+  const opening: Operational | null = firstView ?? (ready === null ? null : counts.action > 0 ? 'action' : 'all')
+  const operational: Operational = own?.operational ?? opening ?? 'all'
 
   useEffect(() => {
     const now = choiceInAddress(new URLSearchParams(paramsText))
@@ -285,7 +287,7 @@ export function TeamTable() {
                   operational={operational}
                   term={term}
                   anyAction={counts.action > 0}
-                  firstView={firstView}
+                  firstView={opening}
                   onClear={() => setTerm('')}
                 />
               ) : (
