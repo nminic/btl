@@ -2398,7 +2398,7 @@
     "historyNote": "Note: {note}",
     "historyNone": "No payments and no changes.",
     "moderationTitle": "Profile moderation: {name}",
-    "statementTitle": "Import a statement",
+    "statementTitle": "Import statement",
     "statementGroups": {
       "reliable": "Reliable",
       "manual": "Manual check",

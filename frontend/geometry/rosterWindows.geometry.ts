@@ -132,3 +132,75 @@ for (const { at, name } of WIDTHS) {
     })
   }
 }
+
+/* THE WINDOWS OF PHASE 3 (owner, 19.12.2026 and 20.12.2026): the window of a statement with a line of each group, a
+   payer as long as a post office prints one, and the window of a deletion a paired payment holds. At 1280, 768 and
+   360, on both languages. */
+const LINE = {
+  id: 7,
+  dated: '2026-12-17',
+  statement: 3,
+  position: 1,
+  payer: 'MILICA TASIC, SUBOTICA',
+  payerAccount: null,
+  amount: 4800,
+  currency: 'RSD',
+  paymentCode: '289',
+  purpose: 'Clanarina 2027',
+  reference: null,
+  season: 2027,
+  state: 'waiting',
+  member: null,
+  candidates: [{ competitorId: 108, memberNumber: null, firstName: 'Milica', lastName: 'Tasić', city: 'Subotica' }],
+  waitsBecause: 'reliable',
+}
+
+const PHASE_3: Answers = {
+  ...SAMPLE,
+  '/api/statements/lines': [
+    LINE,
+    { ...LINE, id: 8, payer: 'POSTA ZA MILEVIC BRANKO STEVANA OPACICA 30 BEOGRAD 11000', waitsBecause: 'twoLines' },
+    { ...LINE, id: 9, payer: 'KOMUNALNO PREDUZECE', amount: 1250, candidates: [], waitsBecause: 'nobodyNamed' },
+  ],
+  '/api/roster': {
+    seasonOnSale: SERVED.seasonOnSale,
+    competitors: SERVED.competitors.map((one) =>
+      one.competitorId === 109
+        ? {
+            ...one,
+            mayBeDeleted: false,
+            aPaymentHoldsTheDeletion: true,
+            tasks: [{ kind: 'payment', since: '2026-12-17', line: 12, amount: 4800, season: 2027 }],
+          }
+        : one,
+    ),
+  },
+}
+
+const PHASE_3_WIDTHS: { at: At; name: string }[] = [
+  { at: { width: 1280, text: 100, height: 800 }, name: '1280' },
+  { at: { width: 768, text: 100, height: 1024 }, name: '768' },
+  { at: { width: 360, text: 100, height: 780 }, name: '360' },
+]
+
+for (const { at, name } of PHASE_3_WIDTHS) {
+  for (const { path, all, language } of LANGUAGES) {
+    test(`the windows of phase 3 stand inside the screen, ${language}, at ${label(at)}`, async ({ open }) => {
+      const { page } = await open(at, path, 'table.two-lines__table tbody tr, .two-lines__card', PHASE_3)
+
+      await page.getByRole('button', { name: /^(Import izvoda|Import statement)$/ }).click()
+      await expect(page.getByRole('dialog').locator('.roster__line')).toHaveCount(3)
+      await standsInside(page, 'the window of a statement')
+      await picture(page, `import-izvoda-${language}-${name}.png`)
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+
+      await page.getByRole('button', { name: all }).click()
+      await page
+        .getByRole('button', { name: /^(Obriši prijavu: Nikola Jovanović|Delete the registration: Nikola Jovanović)/ })
+        .click()
+      await standsInside(page, 'the window of a deletion a payment holds')
+      await picture(page, `brisanje-nije-dostupno-${language}-${name}.png`)
+    })
+  }
+}
