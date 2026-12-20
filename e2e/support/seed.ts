@@ -423,6 +423,9 @@ export async function seed(where: Where): Promise<Made> {
         ? await admin.send('DELETE', `/api/members/${number}/membership`, {
             basis: 'payment',
             season: season?.membershipSeason,
+            /* „Greška u evidenciji”, the reason that undoes what was booked as the storno of before 19.12.2026 did,
+               which is the shape `support/fee.ts` gives its own lapsed member. */
+            reason: 'recordingError',
           })
         : hisPayment
 

@@ -13,16 +13,18 @@ import org.springframework.stereotype.Component;
  * <p><b>Why a membership can move it at all.</b> Since 18.10.2026 a season counts toward the category
  * only where he was a member of it ({@link BestOfficialSeason}, PDL P9: a result of a year he was not a
  * member in „ne ulazi ni u jednu sezonsku tabelu, Top listu ni nagradu"). So a membership written for a
- * season whose approved results reach the threshold closes the category for the season after it, and a
- * cancellation („storno", PDL P8, 18.10.2026: „rezultati se ne brišu") can open it again. Until this
+ * season whose approved results reach the threshold closes the category for the season after it. A
+ * cancellation does not come here at all since 19.12.2026: the category comes back only for „Greška u
+ * evidenciji”, and „bez poruke” (owner, „Početnička kategorija se vraća samo kad je članstvo upisano
+ * greškom”), so {@code MemberMembershipApi} asks nothing and says nothing when it cancels. Until this
  * class only an approval ({@code VerificationWriteApi}), a correction of a race ({@code RaceWriteApi})
  * and the league's own entry ({@code ResultsByTheLeagueApi}) told him; the review of PR 563 found
  * that no membership write did.
  *
  * <p><b>The decisions.</b> PDL P7, 27.09.2026, the owner's choice among the outcomes offered: „Poništen
  * izbor početničke kategorije se javlja članu, sa razlogom." PDL P4, 10.10.2026, for a correction of a
- * race, the line goes „u oba smera"; the same holds here, because a cancellation is to a membership
- * what a downward correction is to a run. The words: {@link WhatAMembershipChangeSays#beginnersCategoryMoved}.
+ * race, the line goes „u oba smera"; here it went both ways too until 19.12.2026, and since then only a
+ * write can move it, and only shut. The words: {@link WhatAMembershipChangeSays#beginnersCategoryMoved}.
  *
  * <p><b>The shape is the three precedents'</b>: the right is asked before the write and after it, in
  * the one transaction, and the line goes only when the answer changed. The right is asked of the two
@@ -50,7 +52,8 @@ import org.springframework.stereotype.Component;
  * ({@link MemberMembershipApi}) deletes the season's row and writes it again in one transaction, and
  * reaches {@link BookingAPayment} and {@link GrantingASeason} between the two; asked there, the right
  * would be read with the row gone and then with it back, and the member told his category had closed
- * when nothing about it moved. So every route that writes or cancels a season asks {@link #before} once
+ * when nothing about it moved. So every route that writes a season (but the reactivation, whose own note
+ * says why it cannot move it) asks {@link #before} once
  * its member is locked and before its first write, and {@link #tellHimIfItMoved} after its last one. The
  * change of basis asks neither, on purpose: the season stands before it and after it, on whatever
  * basis, and {@link BestOfficialSeason} reads no basis.

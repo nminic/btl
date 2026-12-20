@@ -2031,7 +2031,8 @@ class PaymentApiTest {
 				.as("the booking was completed, so this case no longer reaches the insert it is about"
 						+ " and says nothing about where the number is drawn")
 				.rootCause()
-				.hasMessageContaining("payment_one_a_season");
+				/* `payment_one_a_season` until V121, over the payments that stand since then. */
+				.hasMessageContaining("payment_one_living_a_season");
 
 		assertThat(numbersHandedOutSoFar())
 				.as("a member number was drawn before the insert that refused this booking, so the"

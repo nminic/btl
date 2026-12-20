@@ -57,8 +57,8 @@ final class ThingsOfTheLeague {
 			entry("a season freed of the fee", (f, m) -> HeldOn.season(f.db(), m, 2028, "feeExempt")),
 			entry("the trail of a cancelled season", (f, m) -> f.db().sql("insert into membership_change"
 					+ " (competitor_id, season, action, basis_before, basis_after, decided_by, decided_by_name,"
-					+ " decided_at) values (?, 2028, 'cancelled', 'payment', null, null, 'Blagajnik Probni',"
-					+ " timestamptz '2027-03-01 10:00:00+00')").param(m).update()),
+					+ " decided_at, reason) values (?, 2028, 'cancelled', 'payment', null, null, 'Blagajnik Probni',"
+					+ " timestamptz '2027-03-01 10:00:00+00', 'recordingError')").param(m).update()),
 			entry("a payment that awaits its booking", (f, m) -> f.db().sql("insert into payment (competitor_id,"
 					+ " season, reference, price_row_id, amount, currency, fee, method, state) values (?, 2028,"
 					+ " null, (select id from price_row order by sort_order limit 1), 35.00, 'EUR', 3.00,"

@@ -225,6 +225,45 @@ class TheTablesOfASeasonTest {
 				.containsExactly("Bojan Drugi 50.00 45.00", "Ana Prva 31.00 30.00");
 	}
 
+	/**
+	 * „SEZONA KOJU JE ČLAN NAPUSTIO (ODUSTAJANJE, DRUGI RAZLOG) RAČUNA SE KAO NJEGOVA I ZA TABLU „NAJBOLJI NAPREDAK”, isto
+	 * kao za početničku” (owner, 19.12.2026). Djordje ran 77 in 2027 and left it by „Odustajanje”, so his 2027 is in the
+	 * snapshot and the list of 2028 measures him against it; Mila's 2027 was cancelled as „Greška u evidenciji”, a season
+	 * that was never hers, so she has no season before and is not on the list. Both are members of 2028 and better
+	 * what they ran in 2027.
+	 */
+	@Test
+	void theListOfProgressMeasuresASeasonLeftAsHisAndNotOneWrittenInError() {
+		run("000310", "Krug", 20.00);
+		db.sql("delete from membership where competitor_id = ? and season = 2027").param(idOf("000310")).update();
+		left("000306", "withdrawal");
+		left("000310", "recordingError");
+		memberOf("000306", 2028, "2027-11-30 10:00:00+00");
+		memberOf("000310", 2028, "2027-11-30 10:00:00+00");
+		event("Leto", "2028-07-07");
+		race("Leto", "Letnji krug", 10, "2028-07-07");
+
+		freezeAt(2028, 1, 1, 16, 0);
+
+		run("000306", "Letnji krug", 80.00);
+		run("000310", "Letnji krug", 30.00);
+
+		freezeAt(2029, 1, 1, 16, 0);
+
+		assertThat(db.sql("select who || ' ' || points || ' ' || previous_points from season_board"
+						+ " where season = 2028 and board = 'progress' order by position").query(String.class).list())
+				.containsExactly("Djordje Sesti 80.00 77.00");
+	}
+
+	/** A season of 2027 left, as {@code MemberMembershipApi} leaves it: no row, and the trail says why. */
+	private void left(String number, String reason) {
+		db.sql("insert into membership_change (competitor_id, season, action, basis_before, basis_after, reason,"
+						+ " decided_by, decided_by_name, decided_at) values ((select id from competitor where"
+						+ " member_number = ?), 2027, 'cancelled', 'feeExempt', null, ?, null, 'Probni Probic',"
+						+ " timestamptz '2027-10-01 09:00:00+00')")
+				.params(number, reason).update();
+	}
+
 	@Test
 	void aTeamCountsWhoLeftItInTheWindowAndNotWhoJoinedItForTheNextSeason() {
 		team("tim-a", "Tim A");

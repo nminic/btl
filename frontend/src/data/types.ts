@@ -2274,6 +2274,41 @@ export type RosterTask = {
   amount?: number
 }
 
+/** The four reasons of a deactivation (owner, 19.12.2026), as the trail writes them (`membership_change.reason`). */
+export const DEACTIVATION_REASONS = ['paymentReversed', 'recordingError', 'withdrawal', 'other'] as const
+
+export type DeactivationReason = (typeof DEACTIVATION_REASONS)[number]
+
+/** One payment of a season, standing or cancelled (`RosterApi.Paid`). */
+export type RosterPaid = {
+  season: number
+  amount: number
+  currency: 'RSD' | 'EUR'
+  recordedOn: string
+  recordedBy: string
+  cancelled: boolean
+}
+
+/**
+ * One act on a season of the member, from the trail (`RosterApi.Change`), in the shape the schema gives each act:
+ * a cancellation names the basis it ended and no other (V63, `(action = 'cancelled') = (basis_after is null)`), a
+ * change of basis names both, and a reactivation starts from nothing (V121,
+ * `membership_change_only_a_reactivation_starts_from_nothing`).
+ */
+export type RosterChange =
+  | {
+      season: number
+      action: 'cancelled'
+      basisBefore: MembershipBasis
+      /** Absent on a cancellation written before the reasons existed (V121). */
+      reason?: DeactivationReason
+      note?: string
+      decidedOn: string
+      decidedBy: string
+    }
+  | { season: number; action: 'basisChanged'; basisBefore: MembershipBasis; basisAfter: MembershipBasis; decidedOn: string; decidedBy: string }
+  | { season: number; action: 'reactivated'; basisAfter: MembershipBasis; decidedOn: string; decidedBy: string }
+
 /** A bio or a photo on the row: none, waiting for a moderator, or approved. */
 export type ProfileState = 'none' | 'waiting' | 'approved'
 
@@ -2295,6 +2330,8 @@ export type RosterRow = {
   city?: string
   country?: string
   memberships?: { season: number; basis: MembershipBasis; ranked: boolean; paid?: number; paidCurrency?: string }[]
+  payments?: RosterPaid[]
+  changes?: RosterChange[]
   currency?: 'RSD' | 'EUR'
   expected?: number
   price?: number

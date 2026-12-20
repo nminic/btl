@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * THE STATES THE CODE KNOWS ARE THE STATES THE SCHEMA ALLOWS, and PostgreSQL is
  * the one asked.
  *
- * <p>{@code RecordingAPayment.STATES} is a list written by hand, and a list
+ * <p>{@code RecordingAPayment.STATES_THE_TABLE_HOLDS} is a list written by hand, and a list
  * written by hand is only as safe as the floor under it. The floor is not another
  * written list: the constraint's own expression is taken out of the catalogue and
  * PostgreSQL is asked to judge, exactly the shape
@@ -60,7 +60,7 @@ class PaymentStatesMatchTheSchemaTest extends DatabaseTest {
 	/** Every state the code names is one the table would hold. */
 	@Test
 	void whatTheCodeKnowsTheSchemaTakes() {
-		for (String state : RecordingAPayment.STATES) {
+		for (String state : RecordingAPayment.STATES_THE_TABLE_HOLDS) {
 			assertThat(theSchemaTakes(state))
 					.as("the code knows the state '%s' and the table refuses it", state)
 					.isTrue();
@@ -85,8 +85,8 @@ class PaymentStatesMatchTheSchemaTest extends DatabaseTest {
 				.as("the rule names no states at all, so this is comparing an empty set")
 				.isNotEmpty();
 		assertThat(saidInTheRule)
-				.as("the schema and RecordingAPayment.STATES no longer say the same thing")
-				.isEqualTo(RecordingAPayment.STATES);
+				.as("the schema and RecordingAPayment.STATES_THE_TABLE_HOLDS no longer say the same thing")
+				.isEqualTo(RecordingAPayment.STATES_THE_TABLE_HOLDS);
 	}
 
 	/**

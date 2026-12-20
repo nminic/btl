@@ -89,9 +89,14 @@ class BookingAPayment {
 	 */
 	private final CurrencyOfMember currencyOf;
 
+	/** Every activation confirms the member's address, and the letter of a first confirmation goes with it. */
+	private final AnActivationConfirmsTheAddress confirming;
+
 	BookingAPayment(JdbcClient db, Clock clock, MemberNumbers numbers, MemberOfAccount memberOfAccount,
-			PriceRows priceRows, BalanceBook book, CurrencyOfMember currencyOf) {
+			PriceRows priceRows, BalanceBook book, CurrencyOfMember currencyOf,
+			AnActivationConfirmsTheAddress confirming) {
 		this.db = db;
+		this.confirming = confirming;
 		this.clock = clock;
 		this.numbers = numbers;
 		this.memberOfAccount = memberOfAccount;
@@ -130,7 +135,10 @@ class BookingAPayment {
 		}
 
 		Optional<ExistingPayment> existing = db.sql(
-						"select id, state from payment where competitor_id = ? and season = ?")
+						"select id, state from payment where competitor_id = ? and season = ?"
+								/* THE PAYMENT THAT STANDS, and never a cancelled one: a cancelled payment stays
+								   beside the one written after it (V121), and is no payment of the season. */
+								+ " and state <> 'cancelled'")
 				.params(competitor.get().id(), season)
 				.query((row, i) -> new ExistingPayment(row.getLong(1), row.getString(2)))
 				.optional();
@@ -147,7 +155,11 @@ class BookingAPayment {
 		Currency his = currencyOf.of(competitor.get().id());
 
 		ResponseEntity<?> answer = switch (outcome) {
-			case ALREADY_RECORDED -> alreadyRecorded(existing.orElseThrow(), competitor.get(), his);
+			/* A PAYMENT THAT STANDS WITHOUT ITS MEMBERSHIP is a season the member left, and the way back is the
+			   reactivation, never the harmless repeat (`PaymentApi.THE_PAYMENT_OF_THE_SEASON_STANDS`). */
+			case ALREADY_RECORDED -> theSeasonIsAlreadyHeld(competitor.get().id(), season)
+					? alreadyRecorded(existing.orElseThrow(), competitor.get(), his)
+					: PaymentApi.no(HttpStatus.CONFLICT, PaymentApi.THE_PAYMENT_OF_THE_SEASON_STANDS);
 			case RECORD_IT, RECORD_IT_AND_NUMBER_HIM -> {
 				/* THE REFERENCE IS CHECKED HERE, ONLY ONCE THE OUTCOME IS KNOWN, AND
 				   THAT ORDER IS DELIBERATE. Checked before the outcome, a SECOND
@@ -165,9 +177,9 @@ class BookingAPayment {
 				/* AND THE SEASON ITSELF, ASKED HERE FOR THE SAME REASON THE REFERENCE
 				   IS: this is the only branch that inserts a `membership` row, so it
 				   is the only branch the key can be taken under. `ALREADY_RECORDED`
-				   cannot reach it - a payment in that state was written by this class
-				   in one transaction with its own membership row, so the key it would
-				   find is the very row it is about to answer with. */
+				   asks the same key above, for its own reason: since V121 a payment
+				   that stands may have lost its membership (a season the member left),
+				   and that is refused there rather than answered as the repeat. */
 				if (theSeasonIsAlreadyHeld(competitor.get().id(), season)) {
 					yield PaymentApi.no(HttpStatus.CONFLICT, PaymentApi.THE_MEMBERSHIP_IS_ALREADY_HELD);
 				}
@@ -195,7 +207,10 @@ class BookingAPayment {
 	}
 
 	private boolean referenceIsTaken(String reference) {
-		return Boolean.TRUE.equals(db.sql("select exists(select 1 from payment where reference = ?)")
+		/* A CANCELLED PAYMENT KEEPS ITS REFERENCE (V121), and the reference is the season and the number run
+		   together, so the new payment of a cancelled season carries the same one. */
+		return Boolean.TRUE.equals(db.sql("select exists(select 1 from payment where reference = ?"
+						+ " and state <> 'cancelled')")
 				.param(reference).query(Boolean.class).single());
 	}
 
@@ -313,6 +328,7 @@ class BookingAPayment {
 
 		db.sql("insert into membership (competitor_id, season, basis, payment_id) values (?, ?, 'payment', ?)")
 				.params(competitor.id(), season, paymentId).update();
+		confirming.of(competitor.id());
 
 		/* AND NOW, AND NOT ONE MOMENT EARLIER, THE BALANCE IS SPENT. Owner, 26.09.2026: „balans se
 		   skida tek kad uplata bude proknjizena. Ako clan ne plati, balans mu ostaje."

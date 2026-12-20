@@ -45,10 +45,10 @@ import java.util.Optional;
  * </ul>
  *
  * <p><b>WHO MAY</b>: the administration over the members, PDL P8 „[izabrao uz moju preporuku] Ko sme:
- * superadmin i moderator sa pravom nad članovima, uz trag ko i kada.” That is
- * {@link CompetitorApi#OVER_THE_MEMBERS}, the right the row itself is read under, and not
- * {@code queue:payments}: a moderator who works only the payments queue is answered 404 here (ADL A8),
- * and one over the members may record a payment here although he may not on the payments screen. On
+ * superadmin i moderator sa pravom nad članovima, uz trag ko i kada.”, widened by the owner on 19.12.2026:
+ * „Članstvo i uplate menja svako ko ima pravo nad Članovima ili pravo nad Uplatama”. So
+ * {@link CompetitorApi#OVER_THE_MEMBERS} or {@link RosterApi#PAYMENTS} opens this door, as either opens the
+ * payments screen's; anybody else is answered 404 (ADL A8). On
  * his own row as well (PDL P8, „Moderator i superadmin smeju da rade na sopstvenom redu, uz trag koji
  * ih imenuje”), so nothing compares the account with the member. The trail is the one the payment row
  * has always carried: {@code recorded_by}, its name and its instant (V16).
@@ -103,7 +103,7 @@ class MemberPaymentApi {
 	}
 
 	@PostMapping("/api/members/{memberNumber}/payment")
-	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
+	@RightIsNeeded({CompetitorApi.OVER_THE_MEMBERS, RosterApi.PAYMENTS})
 	ResponseEntity<?> record(@PathVariable String memberNumber, @RequestBody Paid typed,
 			@AuthenticationPrincipal WhoIsAsking.Member asking) {
 

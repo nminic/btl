@@ -765,6 +765,45 @@ class StatementApiTest {
 	}
 
 	/**
+	 * A LINE OF A STATEMENT IS THE PAYMENTS' RIGHT ALONE, AND ITS REFUSALS DO NOT REACH ANYBODY ELSE. Since
+	 * 19.12.2026 {@code POST /api/payments} opens to the right over the members too („Članstvo i uplate menja svako
+	 * ko ima pravo nad Članovima ili pravo nad Uplatama, kao danas”), and that right has never read or booked a line
+	 * (`GET /api/statements/lines` answers it 404). So a request of his that names a line is the address that is
+	 * not there: the same 404 with an empty body whether the amount is wrong, right for a member who pays in euro,
+	 * or the line unknown, and nothing is written. The payments' own moderator, sent the very same wrong amount,
+	 * meets the sentence, so the refusal exists and only does not reach the other right. And without a line the
+	 * route books for the right over the members as the door says.
+	 */
+	@Test
+	void aLineIsBookedOnlyByTheRightOverThePaymentsAndTellsNobodyElseAnythingAboutIt() throws Exception {
+		long marko = competitor("000027", "Marko", "Markovic", A_TOWN_IN_SERBIA);
+		long janko = competitor("000031", "Janko", "Jankovic", A_TOWN_IN_SERBIA);
+		long abroad = competitor("000044", "Iz", "Inostranstva", A_TOWN_ABROAD);
+		String overTheMembers = account("clanovi-izvod@primer.rs", "moderator", "Mira", "Clanovic");
+		db.sql("insert into account_admin_right (account_id, right_code)"
+						+ " values ((select id from account where email = ?), 'entity:members')")
+				.param("clanovi-izvod@primer.rs").update();
+
+		long markos = lineId(taken(statement(28).credit("MARKO MARKOVIĆ", "4100.00", null, order())), 0);
+
+		for (MockHttpServletResponse refused : List.of(bookedAs(marko, "4200.00", markos, overTheMembers),
+				bookedAs(marko, "4100.00", markos, overTheMembers), bookedAs(abroad, "4100.00", markos, overTheMembers),
+				bookedAs(marko, "4100.00", 999999L, overTheMembers))) {
+			assertThat(refused.getStatus()).isEqualTo(404);
+			assertThat(refused.getContentAsString()).isEmpty();
+		}
+
+		assertThat(paymentCount()).isZero();
+		assertThat(payers(waiting())).containsExactly("MARKO MARKOVIĆ");
+		assertThat(refusalOf(bookedAs(marko, "4200.00", markos, moderatorCookie), 400))
+				.isEqualTo("theAmountIsNotTheStatementLines");
+
+		assertThat(bookedAs(janko, "4100.00", null, overTheMembers).getStatus()).isEqualTo(201);
+		assertThat(db.sql("select competitor_id from payment").query(Long.class).list()).containsExactly(janko);
+		assertThat(payers(waiting())).containsExactly("MARKO MARKOVIĆ");
+	}
+
+	/**
 	 * A MEMBER WHO PAYS IN EURO IS NOT BOOKED FROM A LINE OF THE DINAR ACCOUNT: the dinars would be read as
 	 * euro. And a member who does not exist is answered as the booking always answers him.
 	 */
@@ -926,9 +965,15 @@ class StatementApiTest {
 
 	/** The row on the Payments screen, opened from a line, pressing „Aktiviraj" with the box ticked. */
 	private MockHttpServletResponse booked(long competitorId, String received, Long line) throws Exception {
+		return bookedAs(competitorId, received, line, moderatorCookie);
+	}
+
+	/** The same, by whoever the cookie names; a line of null is a payment typed by hand. */
+	private MockHttpServletResponse bookedAs(long competitorId, String received, Long line, String cookie)
+			throws Exception {
 		return http.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
 						.post("/api/payments").with(csrf())
-						.cookie(new Cookie(SessionCookie.NAME, moderatorCookie))
+						.cookie(new Cookie(SessionCookie.NAME, cookie))
 						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
 						.content("{\"competitorId\": " + competitorId + ", \"received\": " + received
 								+ ", \"useTheBalance\": true, \"method\": \"ips\", \"statementLine\": " + line + "}"))

@@ -8,6 +8,8 @@ import com.btl.portal.domain.token.SecretToken;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -839,6 +841,37 @@ class ARaceCorrectedRecountsItsRunsTest {
 	void aCorrectionThatTakesAMemberBackUnderTheThresholdOpensHisCategoryAgainAndHeIsTold()
 			throws Exception {
 		theRookieIsCarriedBackUnderTheThresholdAndToldHisCategoryOpensAgainFor2028();
+	}
+
+	/**
+	 * A SEASON HE LEFT STILL SHUTS THE CATEGORY, AND A CORRECTION THAT TAKES HIM UNDER THE THRESHOLD OPENS IT AGAIN
+	 * AND HE IS TOLD, which is the other road down kept by the owner's decision of 19.12.2026, against the
+	 * recommendation: „Pad bodova i dalje vraća početničku ... sa porukom iz odluke od 10.10.2026”. The rookie leaves
+	 * 2027 before the correction, written as {@code MemberMembershipApi} writes a deactivation (the row goes, the trail
+	 * says why), and over the threshold: for „Odustajanje” 2028 stays shut until the correction, which opens it and
+	 * tells him („Za „Stornirana uplata”, „Odustajanje” i „Drugi razlog” zatvorena početnička ostaje zatvorena”); for
+	 * „Greška u evidenciji” 2027 was never his, the category was open before the correction and nothing about it is
+	 * said („vraća, bez poruke”).
+	 */
+	@ParameterizedTest
+	@CsvSource({"withdrawal, true", "recordingError, false"})
+	void aSeasonLeftShutsTheCategoryUnlessItWasAnErrorAndACorrectionUnderTheThresholdOpensItAndSaysSo(String reason,
+			boolean told) throws Exception {
+		db.sql("update result set seconds = 2880, points = ? where id = ?")
+				.params(counted("10", 120, 110, 2880), rookiesRun).update();
+		db.sql("delete from membership where competitor_id = ? and season = 2027").param(rookie).update();
+		db.sql("insert into membership_change (competitor_id, season, action, basis_before, basis_after, reason,"
+						+ " decided_by, decided_by_name, decided_at) values (?, 2027, 'cancelled', 'feeExempt', null, ?,"
+						+ " null, 'Probni Probic', timestamptz '2027-10-01 09:00:00+00')")
+				.params(rookie, reason).update();
+
+		assertThat(change(anotherEventsTen, ofALength("Desetka", THE_TENS_DAY, "9.5", 120, 110))
+				.getStatus()).isEqualTo(200);
+
+		assertThat(linesTo(rookie)).extracting(Line::subject)
+				.as("the line about the category after the season was left for %s", reason)
+				.isEqualTo(told ? List.of(RECOUNTED, "Početnička kategorija ti je ponovo otvorena") : List.of(RECOUNTED));
+		assertThat(linesTo(third)).extracting(Line::subject).containsExactly(RECOUNTED);
 	}
 
 	/**

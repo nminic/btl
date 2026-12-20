@@ -161,7 +161,7 @@ export async function aFeeMember(state: State, who: string, making: Making): Pro
 
     const season = (await hisRecord(person)).membershipSeason
 
-    expectMade(`cancelling the season of ${firstName}`, await admin.send('DELETE', `/api/members/${memberNumber}/membership`, { basis: 'payment', season }))
+    expectMade(`cancelling the season of ${firstName}`, await admin.send('DELETE', `/api/members/${memberNumber}/membership`, { basis: 'payment', season, reason: 'recordingError' }))
 
     const after = await hisRecord(person)
 

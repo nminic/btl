@@ -178,7 +178,7 @@ test('P4: a hidden member is words and never a link to whoever is neither an act
   const member: unknown = typeof me === 'object' && me !== null && 'member' in me ? me.member : undefined
   const season = typeof member === 'object' && member !== null && 'membershipSeason' in member ? member.membershipSeason : undefined
 
-  expectMade('cancelling the season of the member who lapses', await theSuperadmin(state).send('DELETE', `/api/members/${lapsed.memberNumber}/membership`, { basis: 'payment', season }))
+  expectMade('cancelling the season of the member who lapses', await theSuperadmin(state).send('DELETE', `/api/members/${lapsed.memberNumber}/membership`, { basis: 'payment', season, reason: 'recordingError' }))
 
   const his = await aVisitorWith(browser, state, hidden.session)
   const visitor = await aVisitor(browser, state)

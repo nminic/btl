@@ -1020,11 +1020,27 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
 			new Applied("120", "V120__the_presidents_word_takes_the_proofreaders_corrections.sql", 298253643),
 
+			/* V121. A cancelled payment stays, marked, and a deactivation says why (owner, 19.12.2026, PDL „Storno ne briše
+			   uplatu” and „Deaktiviranje članstva ima četiri razloga”); a reactivation is one more act on the trail.
+			   Measured over the rows production holds (ACancellationSaysWhyCarriedOverTest). 121 and no other: main stood at
+			   V120.
+
+			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			new Applied("121", "V121__a_cancelled_payment_stays_and_a_deactivation_says_why.sql", 615978170),
+
+			/* V122. An activated membership confirms the address, for the members activated before the portal did it by
+			   itself (owner, 19.12.2026, PDL „Aktiviranje članstva potvrđuje adresu e-pošte”). No schema touched; measured
+			   over the accounts production holds (AnActivationConfirmsTheAddressCarriedOverTest). 122 and no other: main
+			   stood at V120, and V121 is this branch's.
+
+			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			new Applied("122", "V122__an_activated_membership_confirms_the_address.sql", -949223153),
+
 			/* V123. A sponsor keeps its logo cut for each place the front page draws it in (owner, PDL 19.12.2026,
 			   „Sponzor čuva sliku pogodnu za boks „Sponzor dana” i sliku pogodnu za traku na dnu”): the table
 			   `sponsor_logo_cut` and V54's rule taught the seventh holder. One table made and none touched, so no
-			   row standing can refuse it. 123 and not 121: PR 932 (phase 2 of Takmicari) holds 121 and 122, and
-			   whichever of the two is merged second moves. Pinned LAST, when the file was final (CLAUDE.md,
+			   row standing can refuse it. 123 and not 121: PR 932 (phase 2 of Takmicari) holds 121 and 122 and was
+			   merged first. Pinned LAST, when the file was final (CLAUDE.md,
 			   section 9). */
 			new Applied("123", "V123__a_sponsor_keeps_its_logo_cut_for_each_place.sql", -1014223166));
 

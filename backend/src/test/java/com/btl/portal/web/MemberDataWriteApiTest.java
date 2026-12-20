@@ -56,6 +56,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -1210,11 +1211,19 @@ class MemberDataWriteApiTest {
 		assertThat(body(read("000007", OVER_THE_MEMBERS)).path("idNumber").asString()).isEqualTo("NEW1");
 	}
 
+	/**
+	 * AN ADDRESS IS CORRECTED ONLY ON AN ACCOUNT, AND A CONFIRMED ONE ONLY OF AN ACTIVATED MEMBER (owner, 19.12.2026,
+	 * „Administrator sme da ispravi i potvrđenu adresu aktiviranog člana”): the confirmed address here is of a
+	 * registration that never got a number, which stays his.
+	 */
 	@Test
 	void anAddressIsCorrectedOnlyOnAnAccountAndOnlyWhileItIsNotConfirmed() throws Exception {
+		long neverActivated = competitor(null, "ab", "Nikadaktiviran", "M", "1988-02-02", A_TOWN_IN_SERBIA);
+		account("nikad-aktiviran@primer.rs", "competitor", neverActivated, "Nikad", "Aktiviran", true);
 		Map<String, Object> before = everythingNow();
 
-		MockHttpServletResponse confirmedOne = corrected("000008", "{\"email\": \"druga@primer.rs\"}",
+		MockHttpServletResponse confirmedOne = sent(put("/api/members/unnumbered/" + neverActivated + "/data")
+				.with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"email\": \"druga@primer.rs\"}"),
 				OVER_THE_MEMBERS);
 		MockHttpServletResponse noAccount = corrected("000007", "{\"email\": \"prva@primer.rs\"}",
 				OVER_THE_MEMBERS);
@@ -1244,6 +1253,79 @@ class MemberDataWriteApiTest {
 		/* The superadmin's own address is confirmed, so not even he moves it through the portal. */
 		assertThat(corrected("000009", "{\"email\": \"novi-super@primer.rs\"}", THE_SUPERADMIN).getStatus())
 				.isEqualTo(409);
+	}
+
+	/**
+	 * „ADMINISTRATOR SME DA ISPRAVI I POTVRĐENU ADRESU AKTIVIRANOG ČLANA, I NOVA ADRESA ODMAH VAŽI KAO POTVRĐENA”
+	 * (owner, 19.12.2026, against the recommendation, the cost said: „greška u kucanju odseče člana od pisama i
+	 * prijave”). The member with a number and a confirmed address is moved to the new one, which stays confirmed at
+	 * the moment it was, is sent no link to confirm it, and every link to the old address is retired; the member
+	 * beside him keeps his. He is told in his inbox, as of every correction.
+	 */
+	@Test
+	void anActivatedMembersConfirmedAddressIsCorrectedAndStaysConfirmedWithNoLink() throws Exception {
+		for (String email : List.of(A_CONFIRMED_ONE, AN_ACTIVE_MEMBER)) {
+			db.sql("insert into password_reset_token (account_id, token_hash)"
+							+ " values ((select id from account where email = ?), ?)")
+					.params(email, SecretToken.fresh().hash()).update();
+		}
+
+		MockHttpServletResponse answer = corrected("000008", "{\"email\": \" Nova.Potvrdjena@Primer.rs \"}",
+				OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).as(answer.getContentAsString()).isEqualTo(200);
+		assertThat(body(answer).path("emailConfirmed").asBoolean()).isTrue();
+		assertThat(db.sql("select email || ' ' || to_char(email_confirmed_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI')"
+						+ " from account where competitor_id = ?").param(confirmed).query(String.class).single())
+				.isEqualTo("nova.potvrdjena@primer.rs 2026-09-02 10:00");
+		verify(postman, never()).send(any(Said.class), eq("nova.potvrdjena@primer.rs"));
+		assertThat(count("select count(*) from password_reset_token t join account a on a.id = t.account_id"
+				+ " where a.competitor_id = ?", confirmed)).isZero();
+		assertThat(count("select count(*) from email_verification_token t join account a on a.id = t.account_id"
+				+ " where a.competitor_id = ?", confirmed)).isZero();
+		assertThat(count("select count(*) from password_reset_token t join account a on a.id = t.account_id"
+				+ " where a.competitor_id = ?", first)).isEqualTo(2);
+	}
+
+	/**
+	 * AN ACTIVATED MEMBER WITH NO PASSWORD, whose address the activation confirmed, is still sent the link to set one
+	 * at the corrected address (owner, 23.10.2026): it is his only way in. The address stays confirmed.
+	 */
+	@Test
+	void anActivatedMemberWithNoPasswordIsSentTheLinkToSetOneAtHisCorrectedConfirmedAddress() throws Exception {
+		db.sql("update account set email_confirmed_at = timestamptz '2026-11-01 10:00:00+00' where competitor_id = ?")
+				.param(withNoPassword).update();
+
+		assertThat(corrected("000011", "{\"email\": \"pozvana@primer.rs\"}", OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+
+		ArgumentCaptor<Said> letter = ArgumentCaptor.forClass(Said.class);
+
+		verify(postman, times(1)).send(letter.capture(), eq("pozvana@primer.rs"));
+		assertThat(letter.getValue().body()).contains("nova-lozinka?token=");
+		assertThat(db.sql("select email_confirmed_at is not null from account where competitor_id = ?")
+				.param(withNoPassword).query(Boolean.class).single()).isTrue();
+	}
+
+	/**
+	 * WHAT STILL HOLDS A CONFIRMED ADDRESS: the address of another account, in any letters, and the settings'
+	 * superadmin address are refused as before; and a moderator who races, number and all, keeps his, because a
+	 * confirmed address is the way into the rights his account holds (my reasoning, the class note).
+	 */
+	@Test
+	void aConfirmedAddressStillMeetsEveryOtherRefusalAndAModeratorsStaysHis() throws Exception {
+		Map<String, Object> before = everythingNow();
+
+		MockHttpServletResponse taken = corrected("000008", "{\"email\": \"CLAN-PODACI@primer.rs\"}",
+				OVER_THE_MEMBERS);
+		MockHttpServletResponse aModerators = corrected("000003", "{\"email\": \"moderator-nova@primer.rs\"}",
+				THE_SUPERADMIN);
+
+		assertThat(taken.getStatus()).isEqualTo(409);
+		assertThat(reasonIn(taken)).isEqualTo(MemberDataWriteApi.THE_ADDRESS_IS_TAKEN);
+		assertThat(aModerators.getStatus()).isEqualTo(409);
+		assertThat(reasonIn(aModerators)).isEqualTo(MemberDataWriteApi.THE_ADDRESS_IS_CONFIRMED);
+		nothingWasWritten(before);
 	}
 
 	// --- floors over the form ---

@@ -53,6 +53,11 @@ import java.util.Set;
  * member number is not touched by any of that: it stays his (PDL P8, 14.09.2026, „Posle
  * storna clanski broj ostaje rezervisan za istog coveka i vraca mu se kad ponovo plati"),
  * which is the {@link Outcome#RECORD_IT} a renewal already takes.
+ *
+ * <p><b>THE CANCELLED PAYMENT CAME BACK ON 19.12.2026, AND NOT AS A STATE THIS DECISION READS.</b> The owner:
+ * „Storno ne briše uplatu: zapis ostaje sa iznosom, označen kao storniran, uz razlog, ko i kad” (V121,
+ * {@link #CANCELLED}). A cancelled payment is no payment of its season, so the booking hands this class only
+ * the payment that stands and a renewal is written beside the cancelled one.
  */
 public final class RecordingAPayment {
 
@@ -71,6 +76,17 @@ public final class RecordingAPayment {
 	 * actually says rather than comparing one written pattern against another.
 	 */
 	public static final Set<String> STATES = Set.of(AWAITED, RECORDED);
+
+	/**
+	 * Cancelled, and kept as it was (PDL, 19.12.2026, „Storno ne briše uplatu: zapis ostaje sa iznosom,
+	 * označen kao storniran”). NOT one of {@link #STATES}: a cancelled payment is no payment of the season
+	 * any more, so the booking never hands one to {@link #decide} ({@code BookingAPayment} reads only the
+	 * payment that stands), and a new payment of the same season is written beside it.
+	 */
+	public static final String CANCELLED = "cancelled";
+
+	/** Every state the table holds: the two of a payment that stands, and the cancelled one. */
+	public static final Set<String> STATES_THE_TABLE_HOLDS = Set.of(AWAITED, RECORDED, CANCELLED);
 
 	private RecordingAPayment() {
 	}

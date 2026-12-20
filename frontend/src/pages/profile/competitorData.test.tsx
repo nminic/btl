@@ -301,13 +301,24 @@ describe('the card the administration opens', () => {
     expect(screen.queryByText(sr.account.saved)).toBeNull()
   }, SLOW)
 
-  it('holds the address of post where it is confirmed, and draws no box for it where there is no account', async () => {
-    theAdministrationsServer(SOMEBODY, { emailConfirmed: true })
+  /* „ADMINISTRATOR SME DA ISPRAVI I POTVRĐENU ADRESU AKTIVIRANOG ČLANA, I NOVA ADRESA ODMAH VAŽI KAO POTVRĐENA” (owner,
+     19.12.2026): a member with a number was activated, so his confirmed address is a box like any other, and the
+     correction sends it. The confirmed address of somebody with no number is held, `paymentsRowCleanup.test.tsx`. */
+  it('lets the confirmed address of a member with a number be corrected', async () => {
+    const user = setupUser()
+    const asked = theAdministrationsServer(SOMEBODY, { emailConfirmed: true })
     asTheAdministration()
 
     const email = await screen.findByRole('textbox', { name: /Adresa elektronske pošte/ })
 
-    expect(email).toHaveAttribute('readonly')
+    expect(email).not.toHaveAttribute('readonly')
+
+    await user.clear(email)
+    await user.type(email, 'nova@primer.rs')
+    await user.click(screen.getByRole('button', { name: sr.account.save }))
+    await screen.findByText(sr.account.saved)
+
+    expect(corrections(asked)).toEqual([{ email: 'nova@primer.rs' }])
   }, SLOW)
 
   it('draws no box for the address of post for a member with no account', async () => {

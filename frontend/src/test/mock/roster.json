@@ -25,6 +25,8 @@
           "ranked": true
         }
       ],
+      "payments": [],
+      "changes": [],
       "currency": "RSD",
       "expected": 4800,
       "price": 4800,
@@ -56,6 +58,26 @@
       "city": "Banja Luka",
       "country": "BA",
       "memberships": [],
+      "payments": [
+        {
+          "season": 2027,
+          "amount": 43,
+          "currency": "EUR",
+          "recordedOn": "2026-11-04",
+          "recordedBy": "Nikola Minić",
+          "cancelled": false
+        }
+      ],
+      "changes": [
+        {
+          "season": 2027,
+          "action": "cancelled",
+          "basisBefore": "payment",
+          "reason": "withdrawal",
+          "decidedOn": "2026-11-20",
+          "decidedBy": "Nikola Minić"
+        }
+      ],
       "currency": "EUR",
       "expected": 43,
       "price": 40,
@@ -93,6 +115,8 @@
           "ranked": true
         }
       ],
+      "payments": [],
+      "changes": [],
       "currency": "RSD",
       "expected": 4800,
       "price": 4800,
@@ -137,6 +161,17 @@
           "paidCurrency": "RSD"
         }
       ],
+      "payments": [
+        {
+          "season": 2027,
+          "amount": 4200,
+          "currency": "RSD",
+          "recordedOn": "2026-11-05",
+          "recordedBy": "Nikola Minić",
+          "cancelled": false
+        }
+      ],
+      "changes": [],
       "currency": "RSD",
       "expected": 4800,
       "price": 4800,
@@ -176,6 +211,35 @@
           "paidCurrency": "RSD"
         }
       ],
+      "payments": [
+        {
+          "season": 2027,
+          "amount": 4200,
+          "currency": "RSD",
+          "recordedOn": "2026-11-03",
+          "recordedBy": "Nikola Minić",
+          "cancelled": true
+        },
+        {
+          "season": 2027,
+          "amount": 4800,
+          "currency": "RSD",
+          "recordedOn": "2026-11-12",
+          "recordedBy": "Nikola Minić",
+          "cancelled": false
+        }
+      ],
+      "changes": [
+        {
+          "season": 2027,
+          "action": "cancelled",
+          "basisBefore": "payment",
+          "reason": "recordingError",
+          "note": "uplata drugog člana",
+          "decidedOn": "2026-11-10",
+          "decidedBy": "Nikola Minić"
+        }
+      ],
       "currency": "RSD",
       "expected": 4800,
       "price": 4800,
@@ -212,6 +276,26 @@
       "city": "Zagreb",
       "country": "HR",
       "memberships": [],
+      "payments": [
+        {
+          "season": 2027,
+          "amount": 43,
+          "currency": "EUR",
+          "recordedOn": "2026-11-02",
+          "recordedBy": "Nikola Minić",
+          "cancelled": true
+        }
+      ],
+      "changes": [
+        {
+          "season": 2027,
+          "action": "cancelled",
+          "basisBefore": "payment",
+          "reason": "paymentReversed",
+          "decidedOn": "2026-11-15",
+          "decidedBy": "Nikola Minić"
+        }
+      ],
       "currency": "EUR",
       "expected": 43,
       "price": 40,
@@ -251,6 +335,17 @@
           "paidCurrency": "EUR"
         }
       ],
+      "payments": [
+        {
+          "season": 2027,
+          "amount": 43,
+          "currency": "EUR",
+          "recordedOn": "2026-11-06",
+          "recordedBy": "Nikola Minić",
+          "cancelled": false
+        }
+      ],
+      "changes": [],
       "currency": "EUR",
       "expected": 43,
       "price": 40,
@@ -288,6 +383,8 @@
       "city": "Subotica",
       "country": "RS",
       "memberships": [],
+      "payments": [],
+      "changes": [],
       "currency": "RSD",
       "expected": 4800,
       "price": 4800,
@@ -323,6 +420,8 @@
       "city": "Kragujevac",
       "country": "RS",
       "memberships": [],
+      "payments": [],
+      "changes": [],
       "currency": "RSD",
       "expected": 4800,
       "price": 4800,
@@ -357,6 +456,8 @@
       "city": "Novi Sad",
       "country": "RS",
       "memberships": [],
+      "payments": [],
+      "changes": [],
       "currency": "RSD",
       "expected": 4800,
       "price": 4800,

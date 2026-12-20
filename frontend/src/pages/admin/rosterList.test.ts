@@ -17,11 +17,17 @@ import {
   unconfirmed,
   tableColumns,
   dueOf,
+  leftIn,
+  standingIn,
+  withTheTasksShown,
   COLUMN_WIDTHS,
   type Operational,
 } from './rosterList'
 
 const EVERY_KIND = new Set(['payment', 'bio', 'photo', 'unconfirmed', 'reminder'] as const)
+
+/** Every kind the screen draws until phase 4: all but the reminder (owner, 19.12.2026). */
+const EVERY_KIND_SHOWN = new Set(['payment', 'bio', 'photo', 'unconfirmed'] as const)
 
 function row(over: Partial<RosterRow> & { competitorId: number }): RosterRow {
   return {
@@ -302,7 +308,7 @@ describe('the choice the screen opens on', () => {
   }
 
   it('is the address\'s when it says a filter, whole, with every kind when it names none', () => {
-    expect(choiceOf(new URLSearchParams('prikaz=akcija'), KEPT)).toEqual({ operational: 'action', kinds: EVERY_KIND })
+    expect(choiceOf(new URLSearchParams('prikaz=akcija'), KEPT)).toEqual({ operational: 'action', kinds: EVERY_KIND_SHOWN })
     expect(choiceOf(new URLSearchParams('prikaz=akcija&vrsta=photo'), KEPT)).toEqual({
       operational: 'action',
       kinds: new Set(['photo']),
@@ -314,8 +320,69 @@ describe('the choice the screen opens on', () => {
     expect(choiceOf(new URLSearchParams('vrsta=photo'), KEPT)).toEqual({ operational: 'all', kinds: new Set<RosterTaskKind>(['bio']) })
     expect(choiceOf(new URLSearchParams(''), { operational: 'action', kinds: null })).toEqual({
       operational: 'action',
-      kinds: EVERY_KIND,
+      kinds: EVERY_KIND_SHOWN,
     })
-    expect(choiceOf(new URLSearchParams(''), null)).toEqual({ operational: null, kinds: EVERY_KIND })
+    expect(choiceOf(new URLSearchParams(''), null)).toEqual({ operational: null, kinds: EVERY_KIND_SHOWN })
+  })
+})
+
+describe('phase 2: what a season left says, and what it can be activated on again', () => {
+  const PAID = { season: 2027, amount: 4800, currency: 'RSD' as const, recordedOn: '2026-11-04', recordedBy: 'N. N.' }
+
+  it('draws and counts no reminder until phase 4, and keeps every other task', () => {
+    const rows = [
+      row({ competitorId: 1, tasks: [{ kind: 'reminder', since: '2026-11-20' }] }),
+      row({ competitorId: 2, tasks: [{ kind: 'reminder', since: '2026-11-20' }, { kind: 'bio', since: '2026-12-01' }] }),
+    ]
+
+    expect(countsOf(withTheTasksShown(rows))).toEqual({
+      all: 2,
+      action: 1,
+      kinds: { payment: 0, bio: 1, photo: 0, unconfirmed: 0, reminder: 0 },
+    })
+  })
+
+  it('says why a season not held was left, by the last act on that season and no other', () => {
+    const changes = [
+      { season: 2027, action: 'cancelled' as const, basisBefore: 'payment' as const, reason: 'withdrawal' as const, decidedOn: '2026-11-20', decidedBy: 'N. N.' },
+      { season: 2028, action: 'cancelled' as const, basisBefore: 'payment' as const, reason: 'other' as const, note: 'x', decidedOn: '2027-11-25', decidedBy: 'N. N.' },
+    ]
+
+    expect(leftIn(row({ competitorId: 1, memberships: [], changes }), 2027)).toBe('withdrawal')
+    expect(leftIn(row({ competitorId: 1, memberships: [], changes }), 2028)).toBe('other')
+    /* A cancellation written before the reasons is a storno. */
+    const before = { season: 2027, action: 'cancelled' as const, basisBefore: 'payment' as const, decidedOn: '2026-11-20', decidedBy: 'N. N.' }
+
+    expect(leftIn(row({ competitorId: 1, memberships: [], changes: [before] }), 2027)).toBe('cancelled')
+    /* Activated again: nothing was left. */
+    expect(
+      leftIn(
+        row({
+          competitorId: 1,
+          memberships: [],
+          changes: [...changes, { season: 2027, action: 'reactivated', basisAfter: 'payment', decidedOn: '2026-11-22', decidedBy: 'N. N.' }],
+        }),
+        2027,
+      ),
+    ).toBeNull()
+    /* A row served without its history (a right that does not read the money) says nothing either. */
+    expect(leftIn(row({ competitorId: 1, memberships: [] }), 2027)).toBeNull()
+    /* Held: nothing to say. */
+    expect(
+      leftIn(row({ competitorId: 1, memberships: [{ season: 2027, basis: 'payment', ranked: true }], changes }), 2027),
+    ).toBeNull()
+  })
+
+  it('activates again only on the payment of that season that stands, never a cancelled one or another season\'s', () => {
+    const payments = [
+      { ...PAID, cancelled: true },
+      { ...PAID, season: 2028, recordedOn: '2027-11-22', cancelled: false },
+    ]
+
+    expect(standingIn(row({ competitorId: 1, memberships: [], payments }), 2027)).toBeUndefined()
+    expect(standingIn(row({ competitorId: 1, memberships: [], payments }), 2028)).toEqual(payments[1])
+    expect(
+      standingIn(row({ competitorId: 1, memberships: [{ season: 2028, basis: 'payment', ranked: true }], payments }), 2028),
+    ).toBeUndefined()
   })
 })

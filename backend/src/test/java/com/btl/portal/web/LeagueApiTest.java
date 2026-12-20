@@ -793,7 +793,7 @@ class LeagueApiTest {
 		assertThat(db.sql("select code from admin_right").query(String.class).list())
 				.contains(LeagueApi.OVER_THE_LEAGUES);
 		assertThat(LeagueWriteApi.class.getDeclaredMethod("add", LeagueWriteApi.Upsert.class)
-				.getAnnotation(RightIsNeeded.class).value()).isEqualTo(LeagueApi.OVER_THE_LEAGUES);
+				.getAnnotation(RightIsNeeded.class).value()).containsExactly(LeagueApi.OVER_THE_LEAGUES);
 	}
 
 	/**

@@ -804,6 +804,21 @@ const aRosterAnswer: Roster = {
       city: 'Beograd',
       country: 'RS',
       memberships: [{ season: 2027, basis: 'payment', ranked: true, paid: 4200, paidCurrency: 'RSD' }],
+      payments: [
+        { season: 2027, amount: 4200, currency: 'RSD', recordedOn: '2026-11-03', recordedBy: 'Mira Clanovic', cancelled: true },
+        { season: 2027, amount: 4200, currency: 'RSD', recordedOn: '2026-11-12', recordedBy: 'Mira Clanovic', cancelled: false },
+      ],
+      changes: [
+        {
+          season: 2027,
+          action: 'cancelled',
+          basisBefore: 'payment',
+          reason: 'recordingError',
+          note: 'uplata tudja',
+          decidedOn: '2026-11-10',
+          decidedBy: 'Mira Clanovic',
+        },
+      ],
       currency: 'RSD',
       expected: 4800,
       price: 4800,

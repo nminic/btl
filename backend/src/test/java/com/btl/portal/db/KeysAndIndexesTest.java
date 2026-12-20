@@ -256,10 +256,9 @@ class KeysAndIndexesTest extends DatabaseTest {
 			   that statement has to name one payment; and one payment a season, because paying
 			   twice for a season is not two payments but a conversation. */
 			new Key("payment_pk", false, "a surrogate key nothing outside the portal sees"),
-			new Key("payment_reference_unique", false,
-					"one line of a bank statement names one payment; looked up as the statement is read"),
-			new Key("payment_one_a_season", false,
-					"one payment per member per season, looked up by the pair and carrying no order"),
+			/* `payment_reference_unique` and `payment_one_a_season` stood here until V121, and are unique
+			   INDEXES over the payments that are not cancelled since then (below), because a cancelled payment
+			   stays beside the one written after it (owner, 19.12.2026). */
 
 			/* V81. The wish for a category is one per member per season, and it goes with him (it is
 			   his profile, not bookkeeping), so the pair is the whole key, the shape V22 had before
@@ -575,6 +574,15 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Index("payment_price_row_idx", "the payments made at one price"),
 			new Index("payment_recorded_by_idx", "what one person has recognised"),
 			new Index("payment_season_state_idx", "everything still waiting for one season"),
+			/* V121. The two uniquenesses of V16, over the payments that stand: a cancelled payment stays (owner,
+			   19.12.2026), and the payment written after it for the same season carries the same reference.
+			   And the end of payment_cancelled_by_change_fk, unique because one act cancels one payment. */
+			new Index("payment_one_living_a_season",
+					"one payment that stands per member per season; a cancelled one stays beside it"),
+			new Index("payment_living_reference_unique",
+					"one line of a bank statement names one payment that stands; looked up as the statement is read"),
+			new Index("payment_cancelled_by_change_unique",
+					"one act of the trail cancels one payment, and the end of payment_cancelled_by_change_fk"),
 			/* V22. Asked from the season's side, which is how every table of a season is drawn.
 			   The member's side - in which seasons was he a member, the question V22 was written
 			   for - is already served by the key, whose first column he is. The receipt's side is

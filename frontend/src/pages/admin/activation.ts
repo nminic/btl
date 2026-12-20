@@ -301,6 +301,9 @@ export const WHEN_BOOKING_A_PAYMENT: Record<string, string> = {
   theReferenceIsTaken: 'verification.activationRefused.theReferenceIsTaken',
   theMembershipIsAlreadyHeld: 'verification.activationRefused.theMembershipIsAlreadyHeld',
   theMembershipCostsNothing: 'verification.activationRefused.theMembershipCostsNothing',
+  /* A SEASON THE MEMBER LEFT, ITS PAYMENT STANDING (owner, 19.12.2026): the way back is the reactivation on that
+     payment, never a second one (`PaymentApi.THE_PAYMENT_OF_THE_SEASON_STANDS`). */
+  thePaymentOfTheSeasonStands: 'verification.activationRefused.thePaymentOfTheSeasonStands',
   /* A ROW OPENED FROM A LINE OF A BANK STATEMENT (owner, 25.10.2026, PDL „Učitavanje izvoda: dva odgovora
      od 25.10.2026"): the booking names the line, and these are the ways the line can say no. */
   theStatementLineIsNotKnown: 'verification.activationRefused.theStatementLineIsNotKnown',

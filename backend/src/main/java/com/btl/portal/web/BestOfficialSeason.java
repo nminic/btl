@@ -47,6 +47,26 @@ import java.util.Set;
  * odgovori pre izrade": „Njegovi bodovi se računaju u prag od 12 bodova koji zatvara početničku
  * kategoriju (izabrao uz moju preporuku)." So the join asks for a membership and never whether it ranks.
  *
+ * <p><b>AND A SEASON HE LEFT, UNLESS IT WAS WRITTEN IN ERROR.</b> The owner, 19.12.2026, chosen between the
+ * outcomes put to him, with the recommendation: „Početnička kategorija se vraća samo kad je članstvo upisano
+ * greškom. Storno sa razlogom „Greška u evidenciji” znači da sezona nikad nije bila članova, pa se početnička
+ * za narednu sezonu vraća, bez poruke. Za „Stornirana uplata”, „Odustajanje” i „Drugi razlog” zatvorena
+ * početnička ostaje zatvorena.” So a season whose membership row is gone still counts while the LAST
+ * cancellation of it on the trail ({@code membership_change}, V121) gave one of those three reasons, and
+ * stops counting when it gave {@code recordingError}. A cancellation written before V121 carries no reason,
+ * and counts as it always did, which is not at all: it opened the category when it was written, and reading
+ * it now as closing would move the category of a season nobody touched. <b>The other road down is
+ * untouched</b>, by the same evening's decision against the recommendation: „Pad bodova i dalje vraća
+ * početničku”, so a correction of a race or a deleted run lowers the total here as before. This is the one
+ * place the reason is read for the category; {@link ResultApi}'s {@code inItsSeason} and the tables still
+ * ask for a membership alone, because the decision names the category and nothing else. <b>One boundary of
+ * that, written down rather than found</b>: the freeze writes {@code season_points_at_freeze} off
+ * {@link #live}, so a season left before its freeze is in the snapshot, which it has to be, or the category
+ * would open at the freeze for exactly the member the decision keeps shut. The board „najbolji napredak” reads
+ * the season before off the same snapshot ({@code TheTablesOfASeason}, {@code TopBoards.tsx}), so such a
+ * member, a member of the next season, is measured against the season he left. My reasoning, open in the
+ * report of the branch: no decision says either way.
+ *
  * <p><b>A FROZEN SEASON IS COUNTED AT ITS FREEZE, AND NOTHING WRITTEN INTO IT AFTERWARDS MOVES THE
  * RIGHT.</b> PDL, owner, 30.10.2026, „Prag od 12 bodova koji zatvara početničku broji bodove sezone u
  * trenutku njenog zamrzavanja": „Dakle mora u trenutku zamrzavanja sezone da ima 12 bodova da bi presla u
@@ -115,6 +135,17 @@ import java.util.Set;
 @Component
 class BestOfficialSeason {
 
+	/**
+	 * EVERY SEASON THAT COUNTS AS HIS (see the note on this class): one he holds, and one whose last
+	 * cancellation gave a reason other than „Greška u evidenciji”. A {@code union}, so a season he holds and
+	 * also left once is one row, and the join stays one row per result.
+	 */
+	private static final String SEASONS_HE_WAS_A_MEMBER_IN = "select competitor_id, season from membership"
+			+ " union select c.competitor_id, c.season from membership_change c"
+			+ " where c.action = 'cancelled' and c.reason <> 'recordingError'"
+			+ " and c.id = (select max(l.id) from membership_change l where l.competitor_id = c.competitor_id"
+			+ " and l.season = c.season and l.action = 'cancelled')";
+
 	private final JdbcClient db;
 
 	BestOfficialSeason(JdbcClient db) {
@@ -158,7 +189,7 @@ class BestOfficialSeason {
 	 * one text, and „the best season BEFORE the one asked" is {@link #bestBefore}, one Java line.
 	 *
 	 * <p>ONLY A SEASON HE WAS A MEMBER IN IS A SEASON OF HIS AT ALL, and the join says so (see the
-	 * note on this class). {@code membership_one_a_season} is the member and the season, so the join
+	 * note on this class). The seasons are a {@code union}, one row a member and a season, so the join
 	 * is one row per result or none, and never two. Nothing before {@link SeasonClock#FIRST_SEASON}.
 	 *
 	 * <p><b>A SEASON THAT HAS BEEN FROZEN IS ITS POINTS AT THE FREEZE</b> (see the note on this class): its
@@ -201,7 +232,7 @@ class BestOfficialSeason {
 		   included. */
 		db.sql("select r.competitor_id, cast(extract(year from r.race_date) as integer), sum(r.points)"
 						+ " from result r join scored_race s on s.id = r.race_id"
-						+ " join membership m on m.competitor_id = r.competitor_id"
+						+ " join (" + SEASONS_HE_WAS_A_MEMBER_IN + ") m on m.competitor_id = r.competitor_id"
 						+ " and m.season = extract(year from r.race_date)"
 						+ " where extract(year from r.race_date) >= :first"
 						+ " and (cast(:onlyOf as bigint) is null or r.competitor_id = cast(:onlyOf as bigint))"

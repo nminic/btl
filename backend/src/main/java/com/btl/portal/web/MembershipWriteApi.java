@@ -282,7 +282,7 @@ class MembershipWriteApi {
 	}
 
 	@PostMapping("/api/memberships")
-	@RightIsNeeded("queue:payments")
+	@RightIsNeeded({CompetitorApi.OVER_THE_MEMBERS, RosterApi.PAYMENTS})
 	ResponseEntity<?> free(@RequestBody Grant typed,
 			@AuthenticationPrincipal WhoIsAsking.Member asking) {
 

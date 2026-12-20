@@ -103,6 +103,29 @@ class PaymentConstraintsTest extends DatabaseTest {
 				+ ")";
 	}
 
+	/** An act of the trail that cancels, for the cancelled payments of the rows below (V121). */
+	private static final String A_CANCELLATION = "insert into membership_change (competitor_id, season, action,"
+			+ " basis_before, reason, decided_by_name, decided_at) values (" + A_MEMBER + ", 2027, 'cancelled',"
+			+ " 'payment', 'recordingError', 'Blagajnik Probni', " + AN_INSTANT + ") returning id";
+
+	/** A cancelled payment of the member's 2027, naming the act {@code act} (an SQL expression), or none. */
+	private static String cancelled(String act, String reference) {
+		return "insert into payment (" + COLUMNS + ", received, cancelled_by_change) select " + A_MEMBER + ", 2027, "
+				+ reference + ", " + A_PRICE_ROW + ", 35.00, 'EUR', 3.00, 'paypal', 'cancelled', " + AN_INSTANT + ", "
+				+ AN_ACCOUNT + ", 'Blagajnik Probni', 38.00, " + act;
+	}
+
+	/** A statement that writes the act and then {@code payments} cancelled payments naming it, in one go. */
+	private static String cancelledTimes(int payments) {
+		StringBuilder sql = new StringBuilder("with act as (" + A_CANCELLATION + ")");
+
+		for (int one = 1; one < payments; one++) {
+			sql.append(", p").append(one).append(" as (").append(cancelled("act.id", "null")).append(" from act)");
+		}
+
+		return sql.append(" ").append(cancelled("act.id", "null")).append(" from act").toString();
+	}
+
 	/** Waiting: no reference yet, because he has no number yet, and nobody has recognised it. */
 	private static final String GOOD_AWAITED = payment(AN_APPLICANT + ", 2028, null, " + A_PRICE_ROW
 			+ ", 35.00, 'EUR', 3.00, 'paypal', 'awaited', null, null, null");
@@ -157,8 +180,8 @@ class PaymentConstraintsTest extends DatabaseTest {
 				Violation.of("payment_season_not_before_the_league",
 						payment(A_MEMBER + ", 2026, null, " + A_PRICE_ROW + ", 35, 'EUR', 0, 'paypal',"
 								+ " 'awaited', null, null, null")),
-				/* One payment per member per season: the probe already holds 2027 for him. */
-				Violation.of("payment_one_a_season",
+				/* One payment THAT STANDS per member per season (V121): the probe already holds 2027 for him. */
+				Violation.of("payment_one_living_a_season",
 						payment(A_MEMBER + ", 2027, null, " + A_PRICE_ROW + ", 35, 'EUR', 0, 'paypal',"
 								+ " 'awaited', null, null, null")),
 
@@ -185,7 +208,7 @@ class PaymentConstraintsTest extends DatabaseTest {
 				Violation.of("payment_reference_shape",
 						payment(A_MEMBER + ", 2028, '202810000a', " + A_PRICE_ROW + ", 35, 'EUR', 0, 'paypal',"
 								+ " 'awaited', null, null, null")),
-				Violation.of("payment_reference_unique",
+				Violation.of("payment_living_reference_unique",
 						payment(A_MEMBER + ", 2028, '2027001000', " + A_PRICE_ROW + ", 35, 'EUR', 0, 'paypal',"
 								+ " 'awaited', null, null, null")),
 
@@ -266,6 +289,18 @@ class PaymentConstraintsTest extends DatabaseTest {
 						payment(A_MEMBER + ", 2029, '2029001000', " + A_PRICE_ROW + ", 40.00, 'EUR', 3.00,"
 								+ " 'paypal', 'reversed', " + AN_INSTANT + ", " + AN_ACCOUNT
 								+ ", 'Blagajnik Probni'")),
+
+				/* A CANCELLED PAYMENT NAMES THE ACT THAT CANCELLED IT, and only a cancelled one does; the act is one
+				   that exists, and it cancels one payment (V121, owner, 19.12.2026). */
+				Violation.of("payment_a_cancellation_is_named",
+						"with act as (" + A_CANCELLATION + ") " + cancelled("null", "null") + " from act"),
+				Violation.of("payment_a_cancellation_is_named",
+						"with act as (" + A_CANCELLATION + ") insert into payment (" + COLUMNS
+								+ ", received, cancelled_by_change) select " + A_MEMBER + ", 2028, null, " + A_PRICE_ROW
+								+ ", 35.00, 'EUR', 3.00, 'paypal', 'recorded', " + AN_INSTANT + ", " + AN_ACCOUNT
+								+ ", 'Blagajnik Probni', 38.00, act.id from act"),
+				Violation.of("payment_cancelled_by_change_fk", cancelled("999999", "null")),
+				Violation.of("payment_cancelled_by_change_unique", cancelledTimes(2)),
 
 				/* RECOGNISED SAYS WHEN AND BY WHOM, both directions of each. */
 				Violation.of("payment_recognised_says_when",
@@ -348,10 +383,10 @@ class PaymentConstraintsTest extends DatabaseTest {
 		   is true exactly when its columns strictly contain the columns of some OTHER unique key
 		   on the same table: the narrower one is checked first and always fires instead.
 
-		   DISTINCT, which the Axis copy does not need and this one does. The key here contains TWO
-		   narrower keys - `payment_pk` over (id) and `payment_one_a_season` over
-		   (competitor_id, season) - so the join matches it once per narrower key and the name came
-		   back twice. Measured rather than foreseen: without it this failed asking for a list that
+		   DISTINCT, which the Axis copy does not need and this one did: until V121 the key here
+		   contained TWO narrower keys - `payment_pk` over (id) and `payment_one_a_season` over
+		   (competitor_id, season), an index over the payments that stand since then - so the join
+		   matched it once per narrower key and the name came back twice. Measured rather than foreseen: without it this failed asking for a list that
 		   held one name to equal a list that held the same name twice, which says nothing about
 		   any key. A key that is unbreakable through two others is not more exempt than one. */
 		List<String> reallyUnbreakable = db
@@ -369,7 +404,10 @@ class PaymentConstraintsTest extends DatabaseTest {
 	}
 
 	static List<String> legitimateRows() {
-		return List.of(GOOD_AWAITED, GOOD_RECORDED);
+		return List.of(GOOD_AWAITED, GOOD_RECORDED,
+				/* A cancelled payment of 2027 beside the one of 2027 that stands, with the same reference: the
+				   two uniquenesses are over the payments that stand (V121). */
+				"with act as (" + A_CANCELLATION + ") " + cancelled("act.id", "'2027001000'") + " from act");
 	}
 
 	@ParameterizedTest

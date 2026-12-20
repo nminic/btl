@@ -155,9 +155,11 @@ class TheMoneyOutlivesADeletedMemberCarriedOverTest extends DatabaseTest {
 		db.sql("insert into balance_entry (competitor_id, amount, currency, reason, season, occurred_at,"
 				+ " recorded_by, recorded_by_name) values (" + member("009001") + ", 5, 'EUR', 'overpayment',"
 				+ " 2028, " + AN_INSTANT + ", " + AN_ACCOUNT + ", 'Blagajnik Probni')").update();
+		/* A cancellation says why since V121 (owner, 19.12.2026, the four reasons). */
 		db.sql("insert into membership_change (competitor_id, season, action, basis_before, basis_after,"
-				+ " decided_by, decided_by_name, decided_at) values (" + member("009000") + ", 2029,"
-				+ " 'cancelled', 'feeExempt', null, " + AN_ACCOUNT + ", 'Blagajnik Probni', " + AN_INSTANT + ")")
+				+ " decided_by, decided_by_name, decided_at, reason) values (" + member("009000") + ", 2029,"
+				+ " 'cancelled', 'feeExempt', null, " + AN_ACCOUNT + ", 'Blagajnik Probni', " + AN_INSTANT
+				+ ", 'recordingError')")
 				.update();
 	}
 
