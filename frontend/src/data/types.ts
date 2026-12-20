@@ -879,8 +879,9 @@ export type RacingPair = {
   memberNumbers: [string, string]
 }
 
-/** On what ground a member leads a team (`TeamApi.groundOf`): chosen in „Podaci tima”, the founder, or the longest in it. */
-export type LeadingGround = 'chosen' | 'founder' | 'longest'
+/** On what ground a member leads a team (`TeamApi.groundOf`): chosen in „Podaci tima”, the founder, the longest in it, or
+ *  named into the seat by the job of 1 January (owner, PDL 20.12.2026, „Timovi faza 1, PR 938” (b)). */
+export type LeadingGround = 'chosen' | 'founder' | 'longest' | 'named'
 
 /** Who leads a team and who would after him, as the administration is told it (`TeamApi.Leading`). */
 export type TeamLeading = {

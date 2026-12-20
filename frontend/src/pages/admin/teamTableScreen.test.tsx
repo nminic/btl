@@ -54,7 +54,7 @@ function ground(said: string | null): LeadingGround | null {
   return LEADING_GROUNDS.find((one) => one === said) ?? null
 }
 
-const LEADING_GROUNDS = ['chosen', 'founder', 'longest'] as const
+const LEADING_GROUNDS = ['chosen', 'founder', 'longest', 'named'] as const
 
 function teams(): Team[] {
   return structuredClone(teamsServed).map((one) => ({
@@ -170,7 +170,9 @@ describe('the screen „Timovi”', () => {
         ? { ...one, leading: { memberNumber: '000007', ground: 'longest' as const, nextMemberNumber: null, nextGround: null } }
         : one.id === 4
           ? { ...one, firstSeason: undefined }
-          : one,
+          : one.id === 3
+            ? { ...one, leading: { memberNumber: '000009', ground: 'named' as const, nextMemberNumber: null, nextGround: null } }
+            : one,
     )
     const server = serving([PROPOSAL], () => null, served)
     const user = setupUser()
@@ -186,6 +188,9 @@ describe('the screen „Timovi”', () => {
     expect(within(rowOf('Fruškogorski vukovi')).getByText('000058 · predlaže')).toBeInTheDocument()
     expect(within(rowOf('Fruškogorski vukovi')).getByText('Jelena Marković')).toBeInTheDocument()
     expect(within(rowOf('Vardarski krug')).getByText('boduje od 2027')).toBeInTheDocument()
+    /* Named into the seat by the job of 1 January (owner, 20.12.2026, PR 938 (b)): provisionally in the words of the
+       reason the job names him for, until the owner gives a word of its own. */
+    expect(within(rowOf('Vardarski krug')).getByText('000009 · najduže u timu')).toBeInTheDocument()
     expect(within(rowOf('Novoosnovani tim')).queryByText(/boduje od/)).toBeNull()
 
     server.stop()

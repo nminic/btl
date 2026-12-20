@@ -2412,6 +2412,7 @@
       "chosen": "chosen",
       "founder": "founder",
       "longest": "longest in the team",
+      "named": "longest in the team",
       "proposes": "proposes"
     },
     "lastMemberGoes": "This is the last member of {team}. Once taken out, the team is gone, as the rule already says.",

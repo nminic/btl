@@ -2319,6 +2319,25 @@ class TeamApiTest {
 				.isEqualTo("000006 longest > nobody");
 	}
 
+	/**
+	 * A SEAT THE TURN OF A SEASON FILLED LEADS BEFORE A FOUNDER WHO COMES BACK (owner, PDL 20.12.2026, „Timovi faza 1, PR
+	 * 938” (b): „Osnivač koji se vrati u tim posle 1. januara NE preuzima vođenje automatski: vodi onaj kome je posao od
+	 * 1. januara javio da vodi, dok se ručno ne promeni.”), and reads as named and not as chosen. The founder 000005 stands
+	 * in the team, which is the founder come back.
+	 */
+	@Test
+	void aSeatTheTurnFilledLeadsBeforeAFounderWhoCameBack() throws Exception {
+		founded("000005", "vardarski-krug");
+		sits(competitor("000006"), "vardarski-krug");
+		db.sql("update team set admin_named_by_the_turn = true where slug = 'vardarski-krug'").update();
+
+		assertThat(leadingOf("vardarski-krug")).isEqualTo("000006 named > 000005 founder");
+
+		db.sql("update team set admin_named_by_the_turn = false where slug = 'vardarski-krug'").update();
+
+		assertThat(leadingOf("vardarski-krug")).as("a seat chosen by hand").isEqualTo("000006 chosen > 000005 founder");
+	}
+
 	/** And the other order of M05: A leaves before C, so C leads until he goes, and then B. */
 	@Test
 	void aFounderWhoLeftFirstIsPassedOverWhenTheChosenGoes() throws Exception {

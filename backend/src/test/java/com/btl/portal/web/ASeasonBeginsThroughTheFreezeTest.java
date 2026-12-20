@@ -187,15 +187,14 @@ class ASeasonBeginsThroughTheFreezeTest {
 				.containsExactly("Cana -", "Dane 2028");
 		assertThat(db.sql("select count(*) from racing_pair where season = 2029").query(Long.class).single())
 				.as("and the pair of 2029 he was in is broken").isZero();
-		/* The lead passes to Cana by the rule, and the seat that named him empties (owner, PDL 20.12.2026, R2: the
-		   seat is the administration's choice alone, so the job writes nobody into it). */
+		/* The lead passes to Cana, and she is named in the seat by the turn (owner, PDL 20.12.2026, „Timovi faza 1, PR 938” (b)). */
 		assertThat(db.sql("with standing as (" + TeamApi.whoStandsInATeam(java.time.ZonedDateTime.of(2029, 1, 2, 12, 0, 0, 0,
 								com.btl.portal.domain.season.SeasonClock.ZONE)) + ")"
 						+ " select " + TeamApi.WHO_ADMINISTERS_IT + " from team t where t.id = ?")
 				.param(treci).query(Long.class).single())
 				.as("the lead that was his passes to Cana").isEqualTo(cana);
 		assertThat(db.sql("select coalesce(admin_id, 0) from team where id = ?").param(treci).query(Long.class).single())
-				.as("the seat that named him was written with somebody").isZero();
+				.as("the seat that named him passes to Cana, named by the turn (owner, PDL 20.12.2026, PR 938 (b))").isEqualTo(cana);
 		assertThat(db.sql("select count(*) from team").query(Long.class).single())
 				.as("Prvi tim and Drugi tim hold nobody who renewed 2029 and go; Treci tim stays")
 				.isEqualTo(1);

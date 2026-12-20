@@ -550,6 +550,10 @@ class TeamApi {
 	 * window that takes a member out names (owner, PDL 20.12.2026, R2: „prozor izbacivanja imenuje naslednika”).
 	 * One text with {@link #WHO_ADMINISTERS_IT}, so the leader and the successor cannot be worked out by two rules.
 	 *
+	 * <p><b>A SEAT THE TURN OF A SEASON FILLED IS A SEAT</b> (owner, PDL 20.12.2026, „Timovi faza 1, PR 938” (b): „vodi
+	 * onaj kome je posao od 1. januara javio da vodi, dok se ručno ne promeni”): the job writes the member it names into
+	 * {@code admin_id}, so he leads before a founder who comes back, and nothing in this text has to know it.
+	 *
 	 * <p><b>THREE STEPS SINCE 20.12.2026</b> (owner, PDL „Druga recenzija administracije R2”: „ručno izabrani član
 	 * ima prednost dok je u timu; posle njegovog izlaska vodi osnivač ako je član, pa član sa najdužim stažom”):
 	 * the seat ({@code admin_id}, the one the administration chose) while he stands, then the founder
@@ -576,13 +580,15 @@ class TeamApi {
 	 * ON WHAT GROUND {@code leader} LEADS THE TEAM ALIASED {@code t}, the second line of the column Organizator
 	 * (owner, PDL 20.12.2026, R2: „Drugi podred kaže stvarni osnov („000012 · izabran”)”): {@code chosen} where he is
 	 * the seat and not the founder, {@code founder} where he is the founder, {@code longest} otherwise, and NULL where
-	 * nobody leads. A founder whom the administration chose again is the founder, since that is what he is.
+	 * nobody leads, and {@code named} where the job of 1 January filled the seat ({@code admin_named_by_the_turn}, V124).
+	 * A founder whom the administration chose again is the founder, since that is what he is.
 	 *
 	 * @param leader an SQL expression for the key of the member who leads, one of the rule's own answers
 	 */
 	static String groundOf(String leader) {
 		return " case when " + leader + " is null then null"
 				+ " when " + leader + " = t.founder_id then 'founder'"
+				+ " when " + leader + " = t.admin_id and t.admin_named_by_the_turn then 'named'"
 				+ " when " + leader + " = t.admin_id then 'chosen'"
 				+ " else 'longest' end";
 	}

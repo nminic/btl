@@ -650,6 +650,36 @@ class TeamAdministrationWriteApiTest {
 		assertThat(theSeat()).isEqualTo(competitorId(THE_SEAT));
 	}
 
+	/** Whether the seat of the team was filled by the turn of a season (V124). */
+	private boolean namedByTheTurn() {
+		return db.sql("select admin_named_by_the_turn from team where id = ?").param(theTeam()).query(Boolean.class).single();
+	}
+
+	/**
+	 * A SEAT THE TURN OF A SEASON FILLED STAYS THE TURN'S UNTIL IT IS CHANGED BY HAND (owner, PDL 20.12.2026, „Timovi faza
+	 * 1, PR 938” (b): „vodi onaj kome je posao od 1. januara javio da vodi, dok se ručno ne promeni”): a change naming no
+	 * seat and a change naming the same member leave the mark, and a change naming another member takes it away, so he
+	 * reads as chosen from then on.
+	 */
+	@Test
+	void aSeatTheTurnFilledStaysTheTurnsUntilAnotherMemberIsChosen() throws Exception {
+		seatOf(THE_TEAM, competitorId(THE_LONGEST));
+		db.sql("update team set admin_named_by_the_turn = true where id = ?").param(theTeam()).update();
+
+		assertThat(changeAs(MODERATOR_OVER_TEAMS, theTeam(), form("Dunavski trkači", "Novi Sad", "RS", "")).getStatus())
+				.isEqualTo(200);
+		assertThat(namedByTheTurn()).as("a change that named no seat took the mark away").isTrue();
+
+		assertThat(changeAs(MODERATOR_OVER_TEAMS, theTeam(), form("Dunavski trkači", "Novi Sad", "RS", THE_LONGEST))
+				.getStatus()).isEqualTo(200);
+		assertThat(namedByTheTurn()).as("the same member sent again took the mark away").isTrue();
+
+		assertThat(changeAs(MODERATOR_OVER_TEAMS, theTeam(), form("Dunavski trkači", "Novi Sad", "RS", THE_SEAT))
+				.getStatus()).isEqualTo(200);
+		assertThat(theSeat()).isEqualTo(competitorId(THE_SEAT));
+		assertThat(namedByTheTurn()).as("another member chosen by hand still reads as named by the turn").isFalse();
+	}
+
 	@Test
 	void aTeamThatIsNotThereIsNotFoundAndNothingIsWritten() throws Exception {
 		long nobodysKey = db.sql("select max(id) + 1000 from team").query(Long.class).single();

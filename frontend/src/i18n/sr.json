@@ -2412,6 +2412,7 @@
       "chosen": "izabran",
       "founder": "osnivač",
       "longest": "najduže u timu",
+      "named": "najduže u timu",
       "proposes": "predlaže"
     },
     "lastMemberGoes": "Ovo je poslednji član tima {team}. Posle izbacivanja tim nestaje, po postojećem pravilu.",

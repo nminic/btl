@@ -27,6 +27,17 @@ alter table team add constraint team_founder_fk foreign key (founder_id) referen
 
 create index team_founder_idx on team (founder_id);
 
+/*
+ * AND WHETHER THE SEAT WAS FILLED BY THE TURN OF A SEASON RATHER THAN BY HAND (owner, PDL 20.12.2026, „Timovi faza 1,
+ * PR 938” (b): „Osnivač koji se vrati u tim posle 1. januara NE preuzima vođenje automatski: vodi onaj kome je posao
+ * od 1. januara javio da vodi, dok se ručno ne promeni.”). The job of 1 January writes the member it names into the
+ * seat, so the seat goes on leading before the founder while he stands, which is the whole of that exception; this
+ * column says only that it was the job and not the administration, so the table does not call him chosen by hand.
+ * False on every team that stands: the job first runs on 1 January 2028 (`ASeasonBegins`), so no seat was ever
+ * filled by it.
+ */
+alter table team add column admin_named_by_the_turn boolean not null default false;
+
 update team t
    set founder_id = coalesce(
        (select m.competitor_id from team_membership m where m.team_id = t.id order by m.id limit 1),

@@ -304,21 +304,23 @@ class ASeasonBeginsTest {
 	}
 
 	/**
-	 * THE NEW ADMINISTRATOR LEADS BY THE RULE AND IS TOLD, AND NOTHING IS WRITTEN INTO THE SEAT FOR HIM: since
-	 * 20.12.2026 the seat is the one the administration chose and the rule reads it first while he stands (owner,
-	 * PDL R2), so a member this job named there would read as chosen by hand. ~~The column says Ceca~~. A seat that
-	 * named a dropped member does not go on naming him.
+	 * THE NEW ADMINISTRATOR IS NAMED IN THE SEAT AND MARKED AS NAMED BY THE TURN (owner, PDL 20.12.2026, „Timovi faza 1,
+	 * PR 938” (b): „vodi onaj kome je posao od 1. januara javio da vodi, dok se ručno ne promeni”), so a founder who comes
+	 * back does not take the team back and the table does not call him chosen by hand. A seat that named a dropped member
+	 * does not go on naming him, and a seat whose member renewed is not marked.
 	 */
 	@Test
-	void theNewAdministratorLeadsByTheRuleAndTheSeatOfTheOldOneIsEmptied() {
+	void theNewAdministratorIsNamedInTheSeatAsTheTurnsAndTheOldOneIsNot() {
 		begins.begin(SEASON);
 
 		assertThat(adminOf("prvi-tim")).isEqualTo(ceca);
 		assertThat(adminOf("cetvrti-tim")).isEqualTo(kosta);
 		assertThat(adminOf("treci-tim")).isEqualTo(hana);
-		assertThat(seatOf("prvi-tim")).as("Aca dropped, and the job wrote Ceca into the seat").isZero();
-		assertThat(seatOf("cetvrti-tim")).as("Jova dropped, and the job wrote Kosta into the seat").isZero();
+		assertThat(seatOf("prvi-tim")).as("the job did not name Ceca in the seat").isEqualTo(ceca);
+		assertThat(seatOf("cetvrti-tim")).as("the job did not name Kosta in the seat").isEqualTo(kosta);
 		assertThat(seatOf("treci-tim")).as("Hana renewed, and her seat was touched").isEqualTo(hana);
+		assertThat(namedByTheTurn()).as("the seats the job filled, and only they, say so")
+				.containsExactly("cetvrti-tim", "prvi-tim");
 	}
 
 	/**
@@ -567,7 +569,12 @@ class ASeasonBeginsTest {
 				.param(slug).query(Long.class).single();
 	}
 
-	/** Who sits in the seat, which since 20.12.2026 is the administration's choice alone, or 0 where nobody does. */
+	/** The teams whose seat the turn of a season filled (V124), by address. */
+	private List<String> namedByTheTurn() {
+		return db.sql("select slug from team where admin_named_by_the_turn order by slug").query(String.class).list();
+	}
+
+	/** Who sits in the seat, or 0 where nobody does. */
 	private long seatOf(String slug) {
 		return db.sql("select coalesce(admin_id, 0) from team where slug = ?").param(slug).query(Long.class).single();
 	}

@@ -9,7 +9,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * V124 OVER THE TEAMS PRODUCTION HOLDS (the repository's {@code CLAUDE.md}, section 11). Measured read only on the
+ * V124 OVER THE TEAMS PRODUCTION HOLDS, its founder and the mark of a seat the turn filled (the repository's {@code CLAUDE.md}, section 11). Measured read only on the
  * production database of 20.12.2026: four teams, every one seated, and for every one the seat and the first
  * membership row name the same member.
  *
@@ -61,6 +61,7 @@ class ATeamsFounderCarriedOverTest extends DatabaseTest {
 	@Test
 	void theFounderIsTheFirstMembershipRowAndTheSeatWhereThatIsGone() {
 		jdbc.execute("alter table team drop column founder_id cascade");
+		jdbc.execute("alter table team drop column admin_named_by_the_turn cascade");
 
 		long a = competitor("009201");
 		long b = competitor("009202");
@@ -100,5 +101,7 @@ class ATeamsFounderCarriedOverTest extends DatabaseTest {
 
 		assertThat(founders()).containsExactly("a-slaze-se 009201", "b-izabran 009202", "c-ispraznjeno 009205",
 				"d-samo-sediste 009207", "e-niko -");
+		assertThat(db.sql("select count(*) from team where admin_named_by_the_turn").query(Long.class).single())
+				.as("a seat that stood before the job of 1 January ever ran reads as filled by it").isZero();
 	}
 }
