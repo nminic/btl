@@ -1894,28 +1894,46 @@ class MemberMembershipApiTest {
 	}
 
 	/**
-	 * ONLY A SURPLUS TAKEN BACK FREES THE LINE: when all of it was spent, „Greška u evidenciji” takes nothing off the
-	 * balance and writes no reversal („Kredit ... je već potrošen, pa se sa balansa ništa ne skida”), so the surplus
-	 * still stands, and a second surplus out of the same line is refused.
+	 * „„GREŠKA U EVIDENCIJI” UVEK OSLOBAĐA STAVKU IZVODA, I KAD JE POGREŠNI ČLAN KREDIT POTROŠIO CEO ILI DELIMIČNO: PRAVI
+	 * ČLAN UVEK MOŽE DA DOBIJE ČLANARINU I SVOJ VIŠAK IZ TE STAVKE; ONO ŠTO JE POGREŠNI ČLAN POTROŠIO OSTAJE GREŠKA KOJA SE
+	 * REŠAVA RUČNO (BALANS I DALJE NE IDE U MINUS)” (owner, 20.12.2026, PDL „1g”). The wrong member spent none, part
+	 * (500) or all of the credit before the error was found: in every row the line is freed (the trail names it), the
+	 * right member gets the membership and the whole surplus, and the wrong member's balance does not go below nothing.
 	 */
-	@Test
-	void aSurplusSpentWholeIsNotTakenBackAndTheLineStaysSpent() throws Exception {
+	@ParameterizedTest
+	@CsvSource({"none", "part", "whole"})
+	void anErrorFreesTheLineHoweverMuchOfTheCreditWasSpent(String spent) throws Exception {
 		long wrong = aMemberInDinars("000016", "d3");
 		long right = aMemberInDinars("000017", "d4");
 		long line = aFreeStatementLine("6000.00");
 
 		assertThat(confirmed(wrong, "6000", line).getStatus()).isEqualTo(201);
-		lineIn(wrong, balanceOf(wrong).negate().toPlainString(), "RSD", "membership", 2027);
+		BigDecimal theSurplus = balanceOf(wrong);
+		BigDecimal spentOfIt = switch (spent) {
+			case "part" -> new BigDecimal("500");
+			case "whole" -> theSurplus;
+			default -> BigDecimal.ZERO;
+		};
+
+		if (spentOfIt.signum() > 0) {
+			lineIn(wrong, spentOfIt.negate().toPlainString(), "RSD", "membership", 2027);
+		}
 
 		assertThat(deactivated("000016", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
 				.isEqualTo(200);
+		assertThat(balanceOf(wrong)).as("the wrong member's balance").isEqualByComparingTo("0");
+		assertThat(count("select count(*) from membership_change where freed_statement_line_id = ?", line))
+				.as("the trail of the error names the line it freed").isOne();
 		assertThat(lineBoundTo(line)).isZero();
+
+		assertThat(confirmed(right, "6000", line).getStatus()).isEqualTo(201);
+		assertThat(seasonsOf(right)).containsExactly("2028 payment 2028");
+		assertThat(balanceOf(right)).as("the right member's surplus").isEqualByComparingTo(theSurplus);
 
 		MockHttpServletResponse again = confirmed(right, "6000", line);
 
 		assertThat(again.getStatus()).isEqualTo(409);
-		assertThat(body(again).path("reason").asString()).isEqualTo("theStatementLineHasGivenItsSurplus");
-		assertThat(balanceOf(right)).isEqualByComparingTo("0");
+		assertThat(balanceOf(right)).isEqualByComparingTo(theSurplus);
 	}
 
 	/**
