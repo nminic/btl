@@ -108,7 +108,7 @@ for (const at of WIDTHS) {
     }
     const { page, probe } = await open(at, '/sr', '.sponsor-strip__logo', answers)
 
-    await page.evaluate(() => Promise.all([...document.querySelectorAll('img.sponsor-day__logo, img.sponsor-strip__logo')].map((one) => (one as HTMLImageElement).decode())))
+    await page.evaluate(() => Promise.all([...document.querySelectorAll<HTMLImageElement>('img.sponsor-day__logo, img.sponsor-strip__logo')].map((one) => one.decode())))
 
     const seen = await page.evaluate(() => {
       const box = (element: Element | null) => {
