@@ -169,15 +169,16 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 				Violation.of("membership_change_a_balance_is_left_two_ways",
 						changeSaying(THE_MEMBER + ", 2028, 'cancelled', 'balance', null, " + THE_MODERATOR
 								+ ", 'Moderator Probni', " + AN_INSTANT, "'other'", "'zato'")),
-				/* HOW FAR THE BOOK HAD COME (V126, owner 20.12.2026, „Granica u tragu storna”): only a cancellation of
-				   a payment that leaves the credit remembers it, so each of the three conditions is broken by itself. */
-				Violation.of("membership_change_book_reached_by_a_credit_left",
-						remembering(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'recordingError'", "7")),
-				Violation.of("membership_change_book_reached_by_a_credit_left",
-						remembering(THE_MEMBER + ", 2028, 'cancelled', 'balance', null, " + THE_MODERATOR
-								+ ", 'Moderator Probni', " + AN_INSTANT, "'paymentReversed'", "7")),
-				Violation.of("membership_change_book_reached_by_a_credit_left",
-						remembering(THE_MEMBER + ", 2028, 'basisChanged', 'payment', 'feeExempt', " + THE_MODERATOR
+				/* HOW FAR THE BOOK HAD COME (V126, „Granica u tragu storna”, and one threshold for every act that ends a
+				   pass, review of PR 936, round five): a withdrawal, a change from an exemption and a reactivation end no
+				   pass, so none of them may carry it. */
+				Violation.of("membership_change_book_reached_by_a_pass_that_ended",
+						remembering(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'withdrawal'", "7")),
+				Violation.of("membership_change_book_reached_by_a_pass_that_ended",
+						remembering(THE_MEMBER + ", 2028, 'basisChanged', 'feeExempt', 'payment', " + THE_MODERATOR
+								+ ", 'Moderator Probni', " + AN_INSTANT, "null", "7")),
+				Violation.of("membership_change_book_reached_by_a_pass_that_ended",
+						remembering(THE_MEMBER + ", 2028, 'reactivated', null, 'payment', " + THE_MODERATOR
 								+ ", 'Moderator Probni', " + AN_INSTANT, "null", "7")),
 				/* „GREŠKA U EVIDENCIJI” AND NO OTHER ACT FREES A LINE (owner, 20.12.2026, PDL „1f” (b) and „1g”, V126). */
 				Violation.of("membership_change_only_an_error_frees_a_line", freeing("'withdrawal'")),
@@ -330,6 +331,12 @@ class MembershipChangeConstraintsTest extends DatabaseTest {
 				/* A cancellation of a payment that left the credit, for either reason that leaves it (V126). */
 				remembering(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'paymentReversed'", "7"),
 				remembering(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'other'", "7"),
+				/* Every act that ends a pass: an error, a balance left, a payment made an exemption. */
+				remembering(THE_MEMBER + ", " + A_GOOD_CANCELLATION, "'recordingError'", "7"),
+				remembering(THE_MEMBER + ", 2028, 'cancelled', 'balance', null, " + THE_MODERATOR
+						+ ", 'Moderator Probni', " + AN_INSTANT, "'paymentReversed'", "7"),
+				remembering(THE_MEMBER + ", 2028, 'basisChanged', 'payment', 'feeExempt', " + THE_MODERATOR
+						+ ", 'Moderator Probni', " + AN_INSTANT, "null", "7"),
 				/* „Greška u evidenciji” freeing the line whose surplus stands (V126). */
 				freeing("'recordingError'"),
 				/* And an account already gone, its name standing. */

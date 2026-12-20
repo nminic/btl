@@ -125,7 +125,7 @@ class ACancellationRemembersTheBookCarriedOverTest extends DatabaseTest {
 				.query(Long.class).single())
 				.as("a key of the book was written into a row nobody cancelled leaving a credit").isEqualTo(4);
 		assertThat(db.sql("select convalidated from pg_constraint where conrelid = 'membership_change'::regclass"
-						+ " and conname = 'membership_change_book_reached_by_a_credit_left'")
+						+ " and conname = 'membership_change_book_reached_by_a_pass_that_ended'")
 				.query(Boolean.class).single())
 				.as("the rule is said to hold of the rows that stood").isTrue();
 	}
