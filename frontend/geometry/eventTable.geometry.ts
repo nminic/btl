@@ -283,7 +283,7 @@ async function theBoxesOfTheEntry(page: Page) {
 }
 
 test('the row of a free race stands in one line on 1280px, six small boxes after the member, sr', async ({ open }) => {
-  const { page, probe } = await open(DESKTOPS[0].at, LANGUAGES[0].path, READY, FREE)
+  const { page, probe } = await open({ width: 1280, text: 100, height: 800 }, LANGUAGES[0].path, READY, FREE)
 
   await unfoldTheFirst(page, LANGUAGES[0].unfold, LANGUAGES[0].add)
 
