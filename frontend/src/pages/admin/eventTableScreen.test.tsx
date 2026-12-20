@@ -641,14 +641,14 @@ describe('the kinds of race and the shapes of a result', () => {
     expect(await screen.findByText('Upiši sve tražene vrednosti.')).toBeInTheDocument()
     await user.type(screen.getByRole('textbox', { name: 'Pređeno (km)' }), '142,05')
     await user.type(screen.getByRole('textbox', { name: 'Uspon (m)' }), '10')
-    await user.type(screen.getByRole('textbox', { name: 'Spust (m)' }), '10')
+    await user.type(screen.getByRole('textbox', { name: 'Spust (m)' }), '12')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
 
     await waitFor(() => {
       expect(writes(server.asked)).toHaveLength(1)
     })
     expect(bodyOf(writes(server.asked)[0])).toEqual({
-      rows: [{ memberNumber: '000004', distanceKm: 142.05, ascentM: 10, descentM: 10, seconds: null }],
+      rows: [{ memberNumber: '000004', distanceKm: 142.05, ascentM: 10, descentM: 12, seconds: null }],
     })
     expect(await screen.findByText(/Palić 24h, 142,05 km\.$/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Odustani' }))
