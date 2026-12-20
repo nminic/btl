@@ -65,10 +65,10 @@ import java.util.Set;
  *
  * <p><b>THE SEAT IS READ BEFORE AND AFTER, THROUGH THE PORTAL'S OWN RULE.</b> {@link TeamApi#WHO_ADMINISTERS_IT}
  * (the named member while he stands, else the longest in the team by season of joining and then the smaller
- * member number, PDL 04.09.2026) is asked before anybody is dropped and again after. Where the answer moved
- * to somebody, he is NAMED in {@code team.admin_id} and told: named, because a founder who renews and comes
- * back to the same team in a later window would otherwise take the seat back from the member the job told
- * he holds it. A seat that names a member who drops is emptied first, as {@link TeamWriteApi} empties it when
+ * member number; since 20.12.2026 with the founder between the two, owner, PDL R2) is asked before anybody is
+ * dropped and again after. Where the answer moved to somebody, he is told. ~~He is NAMED in {@code team.admin_id}~~:
+ * since 20.12.2026 the seat is the administration's choice alone, and a member the job named there would read as
+ * chosen by hand. A seat that names a member who drops is emptied first, as {@link TeamWriteApi} empties it when
  * he walks out.
  */
 @Component
@@ -345,7 +345,11 @@ class ASeasonBegins implements WhatFollowsTheFreeze {
 			Long now = seated.get(team);
 
 			if (now != null && !now.equals(before.get(team))) {
-				db.sql("update team set admin_id = ? where id = ?").params(now, team).update();
+				/* TOLD AND NOT WRITTEN INTO THE SEAT, since 20.12.2026: the seat is who the administration CHOSE, and
+				   the rule reads him first while he stands (owner, PDL 20.12.2026, R2: „ručno izabrani član ima
+				   prednost dok je u timu; posle njegovog izlaska vodi osnivač ako je član, pa član sa najdužim
+				   stažom"). Written there, the member this job names would read as chosen by hand and a founder who
+				   comes back would not lead again. He leads by the rule, which is what he is told. */
 
 				String name = db.sql("select name from team where id = ?").param(team).query(String.class).single();
 

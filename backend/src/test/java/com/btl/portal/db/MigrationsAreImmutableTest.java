@@ -1042,7 +1042,11 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   row standing can refuse it. 123 and not 121: PR 932 (phase 2 of Takmicari) holds 121 and 122 and was
 			   merged first. Pinned LAST, when the file was final (CLAUDE.md,
 			   section 9). */
-			new Applied("123", "V123__a_sponsor_keeps_its_logo_cut_for_each_place.sql", -1014223166));
+			new Applied("123", "V123__a_sponsor_keeps_its_logo_cut_for_each_place.sql", -1014223166),
+
+			/* V124. A team remembers its founder apart from its seat (owner, PDL 20.12.2026, R2: „ručno izabrani član
+			   ima prednost dok je u timu; posle njegovog izlaska vodi osnivač ako je član, pa član sa najdužim stažom”). */
+			new Applied("124", "V124__a_team_remembers_its_founder_apart_from_its_seat.sql", 412518720));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

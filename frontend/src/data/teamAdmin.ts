@@ -42,6 +42,13 @@ import type { Competitor, Team } from './types'
  * a best guess.
  */
 export function teamAdminOf(team: Team, competitors: Competitor[]): string | null {
+  /* THE SERVER'S ANSWER WHERE THERE IS ONE (owner, PDL 20.12.2026, R2: „Isti obračun važi u tabeli, prozorima,
+     pravima organizatora i obradi izmena”): the administration is told who leads by the one rule, which knows the
+     founder this list does not (`TeamApi.whoAdministersItBut`). What follows is for a record that carries none. */
+  if (team.leading !== undefined) {
+    return team.leading?.memberNumber ?? null
+  }
+
   const inTeam = competitors.filter((one) => one.teamId === team.id)
 
   /* The seat as the ANSWER gives it, and nothing where the reader was not told:

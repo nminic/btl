@@ -224,6 +224,10 @@
     "adminRoster": {
       "title": "Competitors (administration)",
       "description": "Every competitor in one place: membership, payments, profile and communication."
+    },
+    "adminTeamTable": {
+      "title": "Teams, new screen (administration)",
+      "description": "Every team and everything about one that waits for a decision in one place: proposals, changes and logos."
     }
   },
   "shell": {
@@ -2374,5 +2378,94 @@
     "historyNote": "Note: {note}",
     "historyNone": "No payments and no changes.",
     "moderationTitle": "Profile moderation: {name}"
+  },
+  "teamTable": {
+    "title": "Teams (new screen)",
+    "navLabel": "Teams (new screen)",
+    "table": "Teams (administration)",
+    "views": "Teams shown",
+    "all": "All teams",
+    "action": "Needs action",
+    "kinds": "Kinds of the work list",
+    "kind": {
+      "proposal": "New teams",
+      "edit": "Changes",
+      "logo": "Logos"
+    },
+    "search": "Team name, town or organizer",
+    "newTeam": "New team",
+    "columns": {
+      "team": "Team",
+      "place": "Town",
+      "organizer": "Organizer",
+      "members": "Members",
+      "profile": "Profile",
+      "actions": "Actions"
+    },
+    "noneFound": "No team for “{term}”.",
+    "clearSearch": "Clear the search",
+    "noTeams": "There are no teams.",
+    "noneOfTheKind": "Nothing waits of the kind chosen.",
+    "noMore": "No more requests.",
+    "noAction": "No team needs action.",
+    "ground": {
+      "chosen": "chosen",
+      "founder": "founder",
+      "longest": "longest in the team",
+      "proposes": "proposes"
+    },
+    "lastMemberGoes": "This is the last member of {team}. Once taken out, the team is gone, as the rule already says.",
+    "nextLeads": "{member} leads this team. Once taken out, the team is led by {next}, {ground}.",
+    "approveProposal": "Approve the proposal",
+    "approveEdit": "Approve the change",
+    "approveLogo": "Approve the logo",
+    "dataTip": "Edit the team's details, the town and the country included",
+    "scoresFrom": "scores from {season}",
+    "members": {
+      "one": "{count} member",
+      "other": "{count} members"
+    },
+    "addMember": "Add a member",
+    "bio": "Description",
+    "addBio": "Add a description",
+    "logo": "Logo",
+    "addLogo": "Add a logo",
+    "delete": "Delete the team",
+    "deleteNamed": "Delete the team {team}",
+    "deleteAsk": "Delete the team?",
+    "deleteYes": "Delete",
+    "cancel": "Cancel",
+    "deleteWho": {
+      "one": "{team} · {count} member",
+      "other": "{team} · {count} members"
+    },
+    "deleteSays": {
+      "one": "The team {team} is gone, and its {count} member is left without a team. This cannot be undone.",
+      "other": "The team {team} is gone, and its {count} members are left without a team. This cannot be undone."
+    },
+    "close": "Close",
+    "membersTitle": "Members of {team} ({count})",
+    "logoTitle": "Team logo: {team}",
+    "dataTitle": "Team details: {team}",
+    "byTheRule": "By the rule: {who} ({ground})",
+    "byTheRuleNobody": "By the rule: nobody leads the team",
+    "moderate": {
+      "proposal": "Team proposal: {team}",
+      "edit": "Team change: {team}",
+      "logo": "Team logo: {team}"
+    },
+    "sentBy": "{who} · {number} · sent {day}",
+    "compare": "The team as it is and the change asked for",
+    "now": "Now",
+    "asked": "Asks",
+    "field": {
+      "name": "Name",
+      "city": "Town",
+      "country": "Country",
+      "bio": "Description",
+      "link": "Link"
+    },
+    "nothing": "none",
+    "changed": "changed"
   }
 }

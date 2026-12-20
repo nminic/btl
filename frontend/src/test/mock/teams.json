@@ -11,6 +11,13 @@
     "smallLogo": "/mock/logo/dunav.small.svg",
     "alsoInTheTeam": [],
     "organizerMemberNumber": "000001",
+    "leading": {
+      "memberNumber": "000001",
+      "ground": "founder",
+      "nextMemberNumber": "000007",
+      "nextGround": "longest"
+    },
+    "firstSeason": 2027,
     "crop": {
       "x": 0.5,
       "y": 0.35,
@@ -29,6 +36,13 @@
     "smallLogo": null,
     "alsoInTheTeam": [],
     "organizerMemberNumber": "000005",
+    "leading": {
+      "memberNumber": "000005",
+      "ground": "chosen",
+      "nextMemberNumber": "000011",
+      "nextGround": "longest"
+    },
+    "firstSeason": 2027,
     "crop": {
       "x": 0.5,
       "y": 0.5,
@@ -47,6 +61,13 @@
     "smallLogo": null,
     "alsoInTheTeam": [],
     "organizerMemberNumber": "000003",
+    "leading": {
+      "memberNumber": "000003",
+      "ground": "founder",
+      "nextMemberNumber": "000009",
+      "nextGround": "longest"
+    },
+    "firstSeason": 2027,
     "crop": {
       "x": 0.5,
       "y": 0.5,
@@ -65,6 +86,8 @@
     "smallLogo": null,
     "alsoInTheTeam": [],
     "organizerMemberNumber": "",
+    "leading": null,
+    "firstSeason": 2027,
     "crop": {
       "x": 0.5,
       "y": 0.5,

@@ -56,6 +56,12 @@ class TeamApiTest {
 	/** Named here with the reason, because a lost field and a withheld one look alike. */
 	private static final String WHO_ADMINISTERS_THE_TEAM = "organizerMemberNumber";
 
+	/** Who leads the team and who would after him, and its first season: the administration's alone, as the seat is
+	 *  (owner, PDL 20.12.2026, R2), so withheld from every other reader by name. */
+	private static final String WHO_LEADS_IT = "leading";
+
+	private static final String WHEN_IT_SCORES_FROM = "firstSeason";
+
 	/** What the seat is answered AS, once the resource knows who is asking. */
 	private static final String WHETHER_THE_SEAT_IS_MINE = "foundedByMe";
 
@@ -868,6 +874,16 @@ class TeamApiTest {
 	 * told nothing, fails here before any number is looked for. It is EVERY reader's excuse and not
 	 * a reader's own, which is why it is applied to all of them.
 	 */
+	/**
+	 * THE ADMINISTRATION'S ANSWER WITHOUT WHO LEADS EACH TEAM AND ITS FIRST SEASON (`leading`, `firstSeason`, owner,
+	 * PDL 20.12.2026, R2), cut on the text by the exact shape the route writes them in. Who leads and who would
+	 * after him are two member numbers the administration is owed on every team; they are a fact about the team and
+	 * not its roster, which stays `/api/competitors`' one answer, so the cases about the roster ask what is left.
+	 */
+	private static String withoutWhoLeads(String answer) {
+		return answer.replaceAll(",\"leading\":(null|\\{[^}]*\\}),\"firstSeason\":\\d+", "");
+	}
+
 	private String withTheMembersWhoLeftEmptied(String answer) throws Exception {
 		List<Left> left = db.sql("select t.slug, c.member_number, m.season_from, m.season_to"
 						+ " from team_membership m"
@@ -956,7 +972,7 @@ class TeamApiTest {
 	@Test
 	void everyFieldThePortalReadsIsOneTheServerAnswersWith() throws Exception {
 		Answers.everyFieldThePortalReadsIsAnswered("/api/teams", answer(), "teams.json",
-				java.util.Set.of(ENDED_MEMBERSHIPS), WHO_ADMINISTERS_THE_TEAM);
+				java.util.Set.of(ENDED_MEMBERSHIPS), WHO_ADMINISTERS_THE_TEAM, WHO_LEADS_IT, WHEN_IT_SCORES_FROM);
 	}
 
 	@Test
@@ -1048,7 +1064,7 @@ class TeamApiTest {
 				+ " asserts nothing about the roster").isNotEmpty();
 
 		for (String administration : THE_ADMINISTRATION) {
-			String whole = withTheMembersWhoLeftEmptied(whole(administration));
+			String whole = withoutWhoLeads(withTheMembersWhoLeftEmptied(whole(administration)));
 
 			for (String number : inNoSeat) {
 				assertThat(whole).as("a member number (%s) that sits in no team's seat left the"
@@ -1655,7 +1671,7 @@ class TeamApiTest {
 		Answers.everyFieldThePortalReadsIsAnswered("/api/teams asked by a member",
 				new ObjectMapper().readTree(whole(FOUNDED_THE_SECOND_TEAM)), "teams.json",
 				java.util.Set.of(WHETHER_THE_SEAT_IS_MINE, WHETHER_I_ADMINISTER_IT, ENDED_MEMBERSHIPS),
-				WHO_ADMINISTERS_THE_TEAM);
+				WHO_ADMINISTERS_THE_TEAM, WHO_LEADS_IT, WHEN_IT_SCORES_FROM);
 	}
 
 	/**
@@ -2248,10 +2264,105 @@ class TeamApiTest {
 	 * owner asked for by name, measured here rather than assumed: the two fields arrive
 	 * together, and neither is the other's condition.
 	 */
+	/** Who leads this team, on what ground and who would after him, as the superadmin is told it, in one line. */
+	private String leadingOf(String slug) throws Exception {
+		for (JsonNode one : new ObjectMapper().readTree(whole(THE_SUPERADMIN))) {
+			if (one.path("slug").asString().equals(slug)) {
+				JsonNode leading = one.path("leading");
+
+				return leading.isNull() ? "nobody"
+						: leading.path("memberNumber").asString() + " " + leading.path("ground").asString() + " > "
+								+ (leading.path("nextMemberNumber").isNull() ? "nobody"
+										: leading.path("nextMemberNumber").asString() + " "
+												+ leading.path("nextGround").asString());
+			}
+		}
+
+		throw new AssertionError("no team " + slug);
+	}
+
+	/** He leaves the team for the season he joined in, and the seat is left as it was, so the rule alone moves. */
+	private void leaves(String number, String slug) {
+		db.sql("update team_membership set season_to = season_from, left_reason = 'Otisao'"
+						+ " where competitor_id = ? and team_id = (select id from team where slug = ?) and season_to is null")
+				.params(competitor(number), slug).update();
+	}
+
+	private void founded(String number, String slug) {
+		db.sql("update team set founder_id = ? where slug = ?").params(competitor(number), slug).update();
+	}
+
+	/**
+	 * WHO LEADS, IN THE ORDER THE OWNER GAVE (PDL 20.12.2026, R2, „Organizator tima: ručno izabrani član ima prednost
+	 * dok je u timu; posle njegovog izlaska vodi osnivač ako je član, pa član sa najdužim stažom"), and the plan's
+	 * case M05 word for word: „A osnivač, B najduži staž posle njega, C ručno izabran: odlaze C, pa A; zatim A pre C.
+	 * Dok je C član vodi C; po odlasku C vodi A; kad ode i A vodi B; ako A ode pre C, C vodi do svog odlaska, pa B."
+	 *
+	 * <p>On {@code vardarski-krug}: A is {@code 000005}, who joined LAST (2029), so the founder is never the longest
+	 * and the founder's step is measured apart from the longest one; B is {@code 000006}, the longest (2028, the
+	 * smaller number of the two of 2028); C is {@code 000007}. The seat is not emptied when C leaves, so the rule's
+	 * own „dok je u timu" is what moves the lead, not the write that usually comes with leaving.
+	 */
+	@Test
+	void theChosenLeadsWhileHeStandsThenTheFounderThenTheLongest() throws Exception {
+		sits(competitor("000007"), "vardarski-krug");
+		founded("000005", "vardarski-krug");
+
+		assertThat(leadingOf("vardarski-krug")).isEqualTo("000007 chosen > 000005 founder");
+
+		leaves("000007", "vardarski-krug");
+		assertThat(leadingOf("vardarski-krug")).as("C left, and the founder leads before the longest")
+				.isEqualTo("000005 founder > 000006 longest");
+
+		leaves("000005", "vardarski-krug");
+		assertThat(leadingOf("vardarski-krug")).as("A left too, and nobody else stands to lead after B")
+				.isEqualTo("000006 longest > nobody");
+	}
+
+	/** And the other order of M05: A leaves before C, so C leads until he goes, and then B. */
+	@Test
+	void aFounderWhoLeftFirstIsPassedOverWhenTheChosenGoes() throws Exception {
+		sits(competitor("000007"), "vardarski-krug");
+		founded("000005", "vardarski-krug");
+
+		leaves("000005", "vardarski-krug");
+		assertThat(leadingOf("vardarski-krug")).isEqualTo("000007 chosen > 000006 longest");
+
+		leaves("000007", "vardarski-krug");
+		assertThat(leadingOf("vardarski-krug")).isEqualTo("000006 longest > nobody");
+	}
+
+	/**
+	 * A FOUNDER IN THE SEAT IS THE FOUNDER, which is what a team is from the day it is made (`FoundingATeam` writes
+	 * him into both), and a team with nobody standing is led by nobody: JSON null, not a missing key. And the first
+	 * season it scores in comes with it, to the administration.
+	 */
+	@Test
+	void aFounderInTheSeatLeadsAsTheFounderAndATeamOfNobodyIsLedByNobody() throws Exception {
+		founded("000001", "novosadski-trkaci");
+
+		assertThat(leadingOf("novosadski-trkaci")).as("000003 joined first and his fee has lapsed, so 000002 is next")
+				.isEqualTo("000001 founder > 000002 longest");
+		assertThat(leadingOf("klub-lovcen")).as("the seat names 000003, whose fee has lapsed, and 000004 stands")
+				.isEqualTo("000004 longest > nobody");
+
+		db.sql("update team_membership set season_to = season_from, left_reason = 'Otisao'"
+				+ " where team_id = (select id from team where slug = 'klub-lovcen')").update();
+
+		assertThat(leadingOf("klub-lovcen")).isEqualTo("nobody");
+
+		for (JsonNode one : new ObjectMapper().readTree(whole(THE_SUPERADMIN))) {
+			assertThat(one.path("firstSeason").asInt())
+					.as("the first season of %s", one.path("slug").asString())
+					.isEqualTo(db.sql("select first_season from team where slug = ?").param(one.path("slug").asString())
+							.query(Integer.class).single());
+		}
+	}
+
 	@Test
 	void theAdministrationsAnswerIsTheVisitorsWithTheSeatAdded() throws Exception {
 		for (String administration : THE_ADMINISTRATION) {
-			String whole = whole(administration);
+			String whole = withoutWhoLeads(whole(administration));
 
 			for (JsonNode one : new ObjectMapper().readTree(whole)) {
 				whole = whole.replace(",\"" + WHO_ADMINISTERS_THE_TEAM + "\":\""

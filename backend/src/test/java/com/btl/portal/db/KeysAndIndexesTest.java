@@ -515,6 +515,8 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Index("team_country_idx", "the teams that name one country of the codebook"),
 			new Index("team_logo_idx", "the team a mark belongs to"),
 			new Index("team_admin_idx", "the teams one member is named to administer"),
+			/* V124. The teams one member founded, which `team_founder_fk` sets to null when he is deleted. */
+			new Index("team_founder_idx", "the teams one member founded"),
 			new Index("team_membership_competitor_idx",
 					"every team one member has been in, which his own profile draws"),
 			new Index("team_membership_team_idx", "the members of one team, which is the team page"),
