@@ -990,7 +990,12 @@ describe('the windows and the actions, at their edges', () => {
     await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
 
     await user.click(within(rowOf('Petar Lazić')).getByRole('checkbox', { name: 'Viber, Petar Lazić' }))
-    await waitFor(() => expect(screen.getByText(/Viber/, { selector: '.roster__said *, .roster__said' })).toBeVisible())
+    await waitFor(() =>
+      expect(screen.getAllByRole('status').some((one) => one.textContent?.includes('Viber') === true)).toBe(true),
+    )
+    /* THE REFUSAL IS A BUBBLE OVER THE SCREEN AND NOT A LINE IN IT (owner, 19.12.2026): it stands in a status of its
+       own and nowhere in the table, so the table is where it was. */
+    expect(within(screen.getByRole('table')).queryByText(/Viber zajednic/)).toBeNull()
 
     refusing = false
     await user.click(within(rowOf('Petar Lazić')).getByRole('checkbox', { name: 'Viber, Petar Lazić' }))

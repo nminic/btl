@@ -6,6 +6,8 @@ import { SearchIcon } from '../../app/icons'
 import { useToday } from '../../clock/useClock'
 import { FilterRow } from '../../components/FilterRow'
 import { Resource } from '../../components/Resource'
+import { Toast } from '../../components/Toast'
+import { useToast } from '../../components/useToast'
 import { Datum, TwoLinesCell, TwoLinesRow, TwoLinesTable } from '../../components/TwoLines'
 import { clearResourceCache } from '../../data/client'
 import { categoryCodeFor, categoryLabel } from '../../data/categories'
@@ -127,7 +129,7 @@ export function Roster() {
   const [term, setTerm] = useState('')
   const [season, setSeason] = useState<number | null>(null)
   const [opened, setOpened] = useState<Opened | null>(null)
-  const [said, setSaid] = useState<ReactNode>(null)
+  const [said, setSaid] = useToast()
   const outstanding = useRef(false)
 
   const rights = {
@@ -360,9 +362,6 @@ export function Roster() {
                   </Link>
                 )}
               </FilterRow>
-              <p role="status" className="roster__said">
-                {said}
-              </p>
               {rows.length === 0 ? (
                 <p className="roster__empty">{t(operational === 'action' ? 'rosterScreen.emptyAction' : 'rosterScreen.emptyAll')}</p>
               ) : (
@@ -393,6 +392,7 @@ export function Roster() {
           )
         }}
       </Resource>
+      <Toast said={said} />
     </div>
   )
 }

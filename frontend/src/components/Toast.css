@@ -1,0 +1,49 @@
+/*
+ * THE BUBBLE OF AN ACTION'S OUTCOME (owner, 19.12.2026, the anchor „Poruka o ishodu radnje na Takmičarima je
+ * oblačić”). Fixed over the content, so it takes no room and the table under it never moves.
+ *
+ * Mobile-first: the narrow rule has no query. On a telephone it is the whole width less a gutter, at the bottom;
+ * from 35em it is a box in the lower corner, as wide as its words up to a limit.
+ */
+.toast {
+  position: fixed;
+  inset-inline: var(--space-16);
+  inset-block-end: var(--space-16);
+  z-index: 70;
+  /* The element itself is an empty region most of the time and must not stand over anything: only the bubble
+     takes the pointer, so it can be held. */
+  pointer-events: none;
+}
+
+.toast__bubble {
+  margin: 0;
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 var(--space-4) var(--space-20) rgb(20 24 31 / 35%);
+  pointer-events: auto;
+  overflow-wrap: anywhere;
+  animation: toast-in 0.18s ease-out;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-8));
+  }
+}
+
+@media (min-width: 35em) {
+  .toast {
+    inset-inline-start: auto;
+    max-inline-size: 26rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast__bubble {
+    animation: none;
+  }
+}
