@@ -377,6 +377,12 @@ class PaymentApi {
 	static final String THE_STATEMENT_LINE_IS_SETTLED = "theStatementLineIsSettled";
 
 	/**
+	 * The line has credited its one surplus already (owner, 20.12.2026, „Jedan bankovni prenos daje najviše jedan
+	 * višak”): the booking would credit a second one out of the same transfer, and the schema refuses it (V126).
+	 */
+	static final String THE_STATEMENT_LINE_HAS_GIVEN_ITS_SURPLUS = "theStatementLineHasGivenItsSurplus";
+
+	/**
 	 * What the row sends as arrived is not what the line says arrived, in whole dinars. The line is the
 	 * money: the field is written in from it and may be changed, and a booking that names a line books
 	 * exactly that line. Owner, 26.10.2026 (PDL): „Stavka izvoda sa parama (npr. 4.200,50) knjiži se kroz
@@ -639,17 +645,36 @@ class PaymentApi {
 			int season = SeasonClock.seasonBeingPaidFor(ZonedDateTime.now(clock));
 			ABeginnersCategoryAMembershipMoves.Before before = category.before(typed.competitorId(), season);
 
-			ResponseEntity<?> answer = booking.book(typed, reference, asking, season).answer();
+			/* ONE TRANSFER, ONE SURPLUS, SAID BY THE SCHEMA AND ANSWERED HERE (owner, 20.12.2026, „Jedan bankovni prenos
+			   daje najviše jedan višak”, V126 `balance_entry_one_standing_surplus_a_line`): whatever order the acts came in, a
+			   second surplus out of the same line is refused, and the booking is taken back whole to the savepoint, so
+			   nothing it wrote stands. A savepoint in SQL and not a transaction marked to roll back, for the reason
+			   `MemberMembershipApi.aPaymentOverTheExemption` gives: it holds whether this transaction is the request's
+			   own or one it joined, and the manager refuses nested transactions. */
+			db.sql("savepoint before_the_booking").update();
+
+			ResponseEntity<?> answer;
+
+			try {
+				answer = booking.book(typed, reference, asking, season).answer();
+			}
+			catch (BalanceBook.ALineGaveItsSurplus refused) {
+				db.sql("rollback to savepoint before_the_booking").update();
+
+				return no(HttpStatus.CONFLICT, THE_STATEMENT_LINE_HAS_GIVEN_ITS_SURPLUS);
+			}
+
+			db.sql("release savepoint before_the_booking").update();
 
 			category.tellHimIfItMoved(before);
 
-			/* ONLY A NEW PAYMENT IS WRITTEN ONTO THE LINE: a refusal books nothing, and the harmless
-			   repeat (200) is a payment that stood before this press and is not the line's. */
-			if (typed.statementLine() != null && answer.getStatusCode() == HttpStatus.CREATED) {
-				db.sql("update bank_statement_line set payment_id = ?, waits_because = null where id = ?")
-						.params(((Confirmed) java.util.Objects.requireNonNull(answer.getBody())).paymentId(),
-								typed.statementLine())
-						.update();
+			/* THE PAYMENT IS WRITTEN ONTO THE LINE, THE NEW ONE AND THE ONE THAT STOOD: „Potvrda stavke izvoda koja
+			   nađe već upisanu uplatu veže stavku za tu uplatu” (owner, 20.12.2026), which changes the rule „samo
+			   nova uplata ide na stavku”. A refusal books nothing and binds nothing. `ALineFindsItsPayment` says
+			   when a payment that stood is not this line's. */
+			if (typed.statementLine() != null && answer.getStatusCode().is2xxSuccessful()) {
+				ALineFindsItsPayment.bound(db, typed.statementLine(),
+						((Confirmed) java.util.Objects.requireNonNull(answer.getBody())).paymentId());
 			}
 
 			return answer;

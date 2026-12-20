@@ -116,7 +116,7 @@ class BalanceBookReversesASeasonTest {
 		List<String> referrersBefore = linesOf(referrer);
 		Balance.Money balanceBefore = book.of(member, Currency.EUR);
 
-		assertThat(book.reversed(member, SEASON, Currency.EUR, moderator, "Moderator Probni"))
+		assertThat(book.reversed(member, SEASON, Currency.EUR, false, moderator, "Moderator Probni"))
 				.contains(new Reversal(new BigDecimal("35.00"), Currency.EUR));
 
 		assertThat(linesOf(member)).as("the lines that stood were touched, or the reversal is not one line")
@@ -137,7 +137,7 @@ class BalanceBookReversesASeasonTest {
 	void aCreditOfTheSeasonIsTakenBack() {
 		line(member, "7.00", "EUR", "overpayment", null, SEASON);
 
-		assertThat(book.reversed(member, SEASON, Currency.EUR, moderator, "Moderator Probni"))
+		assertThat(book.reversed(member, SEASON, Currency.EUR, false, moderator, "Moderator Probni"))
 				.contains(new Reversal(new BigDecimal("-7.00"), Currency.EUR));
 		assertThat(linesOf(member)).last().isEqualTo("reversal 2028 -7.00 EUR");
 	}
@@ -147,7 +147,7 @@ class BalanceBookReversesASeasonTest {
 	void aSeasonThatHoldsNothingWritesNothing() {
 		List<String> before = linesOf(member);
 
-		assertThat(book.reversed(member, SEASON, Currency.EUR, moderator, "Moderator Probni")).isEmpty();
+		assertThat(book.reversed(member, SEASON, Currency.EUR, false, moderator, "Moderator Probni")).isEmpty();
 		assertThat(linesOf(member)).containsExactlyElementsOf(before);
 	}
 
@@ -158,13 +158,13 @@ class BalanceBookReversesASeasonTest {
 	@Test
 	void whatAMembershipTookIsWhatTheMembershipThatStandsTook() {
 		line(member, "-30.00", "EUR", "membership", null, SEASON);
-		book.reversed(member, SEASON, Currency.EUR, moderator, "Moderator Probni");
+		book.reversed(member, SEASON, Currency.EUR, false, moderator, "Moderator Probni");
 		book.spentOnAMembership(member, SEASON, new Balance.Money(new BigDecimal("20.00"), Currency.EUR),
 				moderator, "Moderator Probni");
 
 		assertThat(book.whatAMembershipTook(member, SEASON, Currency.EUR))
 				.isEqualTo(new Balance.Money(new BigDecimal("20.00"), Currency.EUR));
-		assertThat(book.reversed(member, SEASON, Currency.EUR, moderator, "Moderator Probni"))
+		assertThat(book.reversed(member, SEASON, Currency.EUR, false, moderator, "Moderator Probni"))
 				.contains(new Reversal(new BigDecimal("20.00"), Currency.EUR));
 	}
 
@@ -180,13 +180,13 @@ class BalanceBookReversesASeasonTest {
 		Balance.Money ten = new Balance.Money(new BigDecimal("10.00"), Currency.EUR);
 
 		line(member, "-30.00", "EUR", "membership", null, SEASON);
-		book.reversed(member, SEASON, Currency.EUR, moderator, "Moderator Probni");
+		book.reversed(member, SEASON, Currency.EUR, false, moderator, "Moderator Probni");
 		book.spentOnAMembership(member, SEASON, twenty, moderator, "Moderator Probni");
-		book.reversed(member, SEASON, Currency.EUR, moderator, "Moderator Probni");
+		book.reversed(member, SEASON, Currency.EUR, false, moderator, "Moderator Probni");
 		book.spentOnAMembership(member, SEASON, ten, moderator, "Moderator Probni");
 
 		assertThat(book.whatAMembershipTook(member, SEASON, Currency.EUR)).isEqualTo(ten);
-		assertThat(book.reversed(member, SEASON, Currency.EUR, moderator, "Moderator Probni"))
+		assertThat(book.reversed(member, SEASON, Currency.EUR, false, moderator, "Moderator Probni"))
 				.contains(new Reversal(new BigDecimal("10.00"), Currency.EUR));
 	}
 
@@ -204,7 +204,7 @@ class BalanceBookReversesASeasonTest {
 		book.translated(movedAbroad, new Balance.Money(new BigDecimal("600.00"), Currency.RSD),
 				new Balance.Money(new BigDecimal("5.00"), Currency.EUR), moderator, "Moderator Probni");
 
-		assertThat(book.reversed(movedAbroad, SEASON, Currency.EUR, moderator, "Moderator Probni"))
+		assertThat(book.reversed(movedAbroad, SEASON, Currency.EUR, false, moderator, "Moderator Probni"))
 				.contains(new Reversal(new BigDecimal("5.00"), Currency.EUR));
 		assertThat(book.of(movedAbroad, Currency.EUR).amount()).isEqualByComparingTo("10.00");
 	}

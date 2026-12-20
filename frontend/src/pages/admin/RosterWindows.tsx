@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Prompt } from '../../components/Prompt'
 import { FIRST_SEASON } from '../../data/season'
 import { limitOf } from '../../forms/records'
@@ -26,11 +26,13 @@ import {
   membershipOnTheRow,
   offeredFor,
   reactivating,
+  readThePaymentOfTheSeason,
   reasonsFor,
   TO_THE_EXEMPTION,
   WHEN_CANCELLING,
   WHEN_CHANGING_TO_THE_EXEMPTION,
   WHEN_GRANTING_AN_EXEMPTION,
+  type PaymentOfTheSeason,
 } from './memberMembership'
 import { Asking } from './Payments'
 import { PendingQueue } from './PendingQueue'
@@ -296,7 +298,7 @@ export function RosterDeactivate({
   onDone: () => void
   onClose: () => void
 }) {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const [reason, setReason] = useState<DeactivationReason | null>(null)
   const [undoes, setUndoes] = useState<boolean | null>(null)
   const [note, setNote] = useState('')
@@ -310,6 +312,60 @@ export function RosterDeactivate({
   const undoLegend = useId()
   const noteId = useId()
   const asking = reason !== null && asksAboutThePayment(basis, reason)
+  const [split, setSplit] = useState<PaymentOfTheSeason | null>(null)
+
+  /* THE PAYMENT OF THE SEASON, SPLIT, read once the window opens over a season on a payment: „Prozor pre potvrde
+     pokazuje oba iznosa” (owner, 20.12.2026). Nothing is read for an exemption or a balance, which hold no payment. */
+  useEffect(() => {
+    if (basis === 'payment') {
+      void readThePaymentOfTheSeason(memberNumber, season).then(setSplit)
+    }
+  }, [basis, memberNumber, season])
+
+  /* „STORNO PLAĆENE ČLANARINE STORNIRA SAMO IZNOS KNJIŽEN KAO ČLANARINA; VIŠAK KNJIŽEN U BALANS OSTAJE” (owner,
+     20.12.2026), said with both amounts once „Stornirana uplata” is chosen and the payment credited a surplus, and
+     once „Drugi razlog” undoes the payment: „„Drugi razlog” uz „Da, poništava se”: višak ostaje, kao kod „Stornirane
+     uplate”” (owner, the same day). Not beside „Greška u evidenciji”, which takes the surplus back. */
+  const leavesTheCredit = reason === 'paymentReversed' || (asking && undoes === true)
+  const theCreditStays = leavesTheCredit && split !== null && split.credit > 0 ? split : null
+
+  /* WHAT EACH REASON DOES, beside it. „Greška u evidenciji” says what it does with the real amounts and not „isto kao
+     storno”: „Uplata i članstvo za 2027. se poništavaju, kao da ih nije bilo. Kredit od 1.200 RSD se skida sa
+     balansa.” (owner, 20.12.2026), „rečenica o kreditu samo kad ga ima”. An exemption has no payment to undo, so it
+     is said of the membership alone. */
+  const says = (one: DeactivationReason): string => {
+    if (basis === 'balance') {
+      return t(`rosterScreen.reasonSaysBalance.${one}`)
+    }
+
+    if (one !== 'recordingError') {
+      return t(`rosterScreen.reasonSays.${one}`)
+    }
+
+    const undone = t(
+      basis === 'payment' ? 'rosterScreen.recordingErrorSays.payment' : 'rosterScreen.recordingErrorSays.feeExempt',
+      { season },
+    )
+
+    return split !== null && split.credit > 0 ? `${undone} ${creditSays(split)}` : undone
+  }
+
+  /* THE CREDIT AND WHAT REALLY COMES OFF THE BALANCE, which is never more than the balance holds (19.10.2026): „Kredit
+     od 1.200 RSD se poništava; sa balansa se skida 700 RSD, koliko je od njega ostalo.” When all of it is spent:
+     „Kredit od 1.200 RSD je već potrošen, pa se sa balansa ništa ne skida.” When none of it is: „Kredit od 1.200 RSD
+     se skida sa balansa.” (owner, 20.12.2026). The amount taken is the server's, from the function that takes it. */
+  const creditSays = (one: PaymentOfTheSeason): string => {
+    if (one.takenBack === 0) {
+      return t('rosterScreen.creditAlreadySpent', { credit: `${money(one.credit, locale)} ${one.currency}` })
+    }
+
+    return one.takenBack === one.credit
+      ? t('rosterScreen.creditTakenBack', { credit: `${money(one.credit, locale)} ${one.currency}` })
+      : t('rosterScreen.creditCancelledPartly', {
+          credit: `${money(one.credit, locale)} ${one.currency}`,
+          takenBack: `${money(one.takenBack, locale)} ${one.takenBackCurrency}`,
+        })
+  }
 
   return (
     <Prompt
@@ -364,11 +420,21 @@ export function RosterDeactivate({
             />
             <span>{t(`rosterScreen.reason.${one}`)}</span>
             <span className="roster__reason-says">
-              {t(basis === 'balance' ? `rosterScreen.reasonSaysBalance.${one}` : `rosterScreen.reasonSays.${one}`)}
+              {says(one)}
             </span>
           </label>
         ))}
       </fieldset>
+      {theCreditStays !== null && (
+        <p>
+          {t('rosterScreen.creditStays', {
+            season,
+            received: `${money(theCreditStays.received, locale)} ${theCreditStays.currency}`,
+            asMembership: `${money(theCreditStays.asMembership, locale)} ${theCreditStays.currency}`,
+            credit: `${money(theCreditStays.credit, locale)} ${theCreditStays.currency}`,
+          })}
+        </p>
+      )}
       {unchosen && <p className="activate__wrong">{t('rosterScreen.chooseReason')}</p>}
       {asking && (
         <fieldset className="roster__reasons" aria-labelledby={undoLegend}>
