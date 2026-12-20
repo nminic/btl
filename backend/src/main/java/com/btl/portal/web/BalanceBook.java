@@ -452,8 +452,18 @@ class BalanceBook {
 	Optional<ReversingAMembership.Reversal> reversed(long competitorId, int season, Currency today,
 			Long account, String accountName) {
 
-		return written(competitorId, season, ReversingAMembership.reversal(linesOf(competitorId), season,
-				bookReached(competitorId, season), today), account, accountName);
+		return written(competitorId, season, whatAReversalWouldWrite(competitorId, season, today), account, accountName);
+	}
+
+	/**
+	 * THE LINE {@link #reversed} WOULD WRITE NOW, AND NOTHING WRITTEN: the one function both ask, so the window of a
+	 * deactivation says what the cancellation then takes off. The owner, 20.12.2026: „Iznos koji se skida računa ista
+	 * funkcija kojom ga ruta skida”.
+	 *
+	 * @param today the money he is billed in today
+	 */
+	Optional<ReversingAMembership.Reversal> whatAReversalWouldWrite(long competitorId, int season, Currency today) {
+		return ReversingAMembership.reversal(linesOf(competitorId), season, bookReached(competitorId, season), today);
 	}
 
 	/**

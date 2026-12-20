@@ -1,9 +1,11 @@
 package com.btl.portal.web;
 
 import com.btl.portal.domain.balance.Balance;
+import com.btl.portal.domain.balance.ReversingAMembership;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Said;
 import com.btl.portal.domain.membership.Basis;
 import com.btl.portal.domain.membership.WhatAMembershipChangeSays;
+import com.btl.portal.domain.pricing.Currency;
 import com.btl.portal.domain.season.SeasonClock;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -332,9 +334,12 @@ class MemberMembershipApi {
 	 * @param received     what arrived: „uplata od 6.000 RSD”
 	 * @param asMembership what of it was booked as the membership: „članarina od 4.800 RSD”
 	 * @param credit       what of it went onto the balance as a surplus: „kredit od 1.200 RSD”, nought when nothing did
+	 * @param takenBack    what „Greška u evidenciji” would take off the balance now, in {@code takenBackCurrency}:
+	 *                     „Kredit od 1.200 RSD se poništava; sa balansa se skida 700 RSD, koliko je od njega ostalo”
+	 *                     (owner, 20.12.2026), nought when nothing would come off
 	 */
 	record ThePaymentOfTheSeason(int season, String basis, BigDecimal received, BigDecimal asMembership,
-			BigDecimal credit, String currency) {
+			BigDecimal credit, String currency, BigDecimal takenBack, String takenBackCurrency) {
 	}
 
 	/** What the season holds, read under the lock. */
@@ -392,22 +397,47 @@ class MemberMembershipApi {
 
 		if (held.isEmpty() || held.get().paymentId() == null) {
 			return ResponseEntity.ok(new ThePaymentOfTheSeason(asked, held.map(Held::basis).orElse(null), null, null,
-					null, null));
+					null, null, null, null));
 		}
 
+		/* WHAT „GREŠKA U EVIDENCIJI” WOULD TAKE OFF THE BALANCE, asked of the very function its cancellation writes the
+		   line from (`BalanceBook.whatAReversalWouldWrite`): „Iznos koji se skida računa ista funkcija kojom ga ruta
+		   skida” (owner, 20.12.2026). A line that gives something back takes nothing off. */
+		Currency today = currencyOf.of(member.get());
+		BigDecimal takenBack = book.whatAReversalWouldWrite(member.get(), asked, today)
+				.map(ReversingAMembership.Reversal::amount)
+				.filter(amount -> amount.signum() < 0)
+				.map(BigDecimal::negate)
+				.orElse(BigDecimal.ZERO);
+
+		return ResponseEntity.ok(thePaymentOf(held.get().paymentId(), (received, credit, currency) ->
+				new ThePaymentOfTheSeason(asked, held.get().basis(), received, received.subtract(credit), credit,
+						currency, takenBack, today.name())));
+	}
+
+	private interface ASplit<T> {
+		T of(BigDecimal received, BigDecimal credit, String currency);
+	}
+
+	/**
+	 * ONE PAYMENT SPLIT INTO WHAT ARRIVED AND THE SURPLUS IT CREDITED, read off its row: the surplus is what arrived
+	 * over what the price list expected, „visak ulazi u balans kao kredit” (owner, 27.09.2026, PDL 19), which is the
+	 * line `BookingAPayment` writes. Read by the window's route and by the cancellation, which keeps the line of a
+	 * bank statement bound to a payment whose surplus stays ({@link #cancelled}), so the two cannot disagree about
+	 * whether there was one.
+	 */
+	private <T> T thePaymentOf(long payment, ASplit<T> split) {
 		/* WHAT ARRIVED IS `received`, and where the schema lets it be empty (V42, `received is null or received > 0`)
 		   it is what was expected, which is what V42 wrote into every row it found. */
-		return ResponseEntity.ok(db.sql("select coalesce(received, amount + fee), amount + fee, currency"
-						+ " from payment where id = ?")
-				.param(held.get().paymentId())
+		return db.sql("select coalesce(received, amount + fee), amount + fee, currency from payment where id = ?")
+				.param(payment)
 				.query((row, i) -> {
 					BigDecimal received = row.getBigDecimal(1);
-					BigDecimal credit = received.subtract(row.getBigDecimal(2)).max(BigDecimal.ZERO);
 
-					return new ThePaymentOfTheSeason(asked, held.get().basis(), received, received.subtract(credit),
-							credit, row.getString(3));
+					return split.of(received, received.subtract(row.getBigDecimal(2)).max(BigDecimal.ZERO),
+							row.getString(3));
 				})
-				.single());
+				.single();
 	}
 
 	@DeleteMapping("/api/members/{memberNumber}/membership")
@@ -567,7 +597,8 @@ class MemberMembershipApi {
 		db.sql("delete from membership where competitor_id = ? and season = ?").params(member.get(), season).update();
 
 		if (undoes && held.get().paymentId() != null) {
-			cancelled(held.get().paymentId(), change);
+			cancelled(held.get().paymentId(), change, theCreditStays
+					&& thePaymentOf(held.get().paymentId(), (received, credit, currency) -> credit.signum() > 0));
 		}
 
 		/* AND A SEASON THAT HAS BEGUN TAKES HIM OUT OF HIS TEAM AND HIS PAIR AT ONCE, PDL 05.11.2026, „Storno
@@ -934,11 +965,22 @@ class MemberMembershipApi {
 	 * line of a bank statement it was booked from goes back to the lines that wait, as it did while a
 	 * cancellation deleted the payment (`bank_statement_line_payment_fk`, ON DELETE SET NULL): a line booked to
 	 * the wrong man or returned by the bank is a line the payments screen settles again.
+	 *
+	 * <p><b>EXCEPT WHEN THE SURPLUS OF THE PAYMENT STAYS ON THE BALANCE.</b> The owner, 20.12.2026: „Storno koji
+	 * ostavlja višak ne vraća stavku izvoda u red za potvrđivanje: stavka ostaje vezana za storniranu uplatu, jer se
+	 * deo tog novca (kredit) i dalje priznaje, pa ista stavka ne može da se proknjiži ponovo.” Returned, the same line
+	 * could be confirmed again and credit a new surplus every time (the security review of PR 936 measured 700, 2500,
+	 * 4300, 6100). Bound, it is settled (`PaymentApi.whatIsWrongWithTheLine`, `StatementApi`'s lines that wait).
+	 *
+	 * @param keepTheLine whether the cancellation leaves a surplus this payment credited
 	 */
-	private void cancelled(long payment, long change) {
+	private void cancelled(long payment, long change, boolean keepTheLine) {
 		db.sql("update payment set state = 'cancelled', cancelled_by_change = ? where id = ?")
 				.params(change, payment).update();
-		db.sql("update bank_statement_line set payment_id = null where payment_id = ?").param(payment).update();
+
+		if (!keepTheLine) {
+			db.sql("update bank_statement_line set payment_id = null where payment_id = ?").param(payment).update();
+		}
 	}
 
 	/**

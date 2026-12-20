@@ -1638,6 +1638,103 @@ class MemberMembershipApiTest {
 		assertThat(bookReachedOf(member)).containsExactly("2028 paymentReversed -");
 	}
 
+	/** A line of a bank statement of this amount, booked to this payment. */
+	private long aStatementLineOf(long payment, String amount) {
+		long statement = db.sql("insert into bank_statement (account, number, dated, loaded_at, loaded_by_name)"
+						+ " values ('160-0000000000000-00', 2, date '2027-11-20', timestamptz '2027-11-20 10:00:00+00',"
+						+ " 'Blagajnik Probni') returning id")
+				.query(Long.class).single();
+
+		return db.sql("insert into bank_statement_line (statement_id, position, order_number, payer, amount,"
+						+ " purpose, season, payment_id) values (?, 1, 'NALOG-2', 'Probni Clan', ?::numeric,"
+						+ " 'clanarina', 2028, ?) returning id")
+				.params(statement, amount, payment).query(Long.class).single();
+	}
+
+	private long paymentOf(long competitor, int season) {
+		return db.sql("select id from payment where competitor_id = ? and season = ? order by id desc limit 1")
+				.params(competitor, season).query(Long.class).single();
+	}
+
+	private long lineBoundTo(long line) {
+		return db.sql("select coalesce(payment_id, 0) from bank_statement_line where id = ?").param(line)
+				.query(Long.class).single();
+	}
+
+	/**
+	 * „STORNO KOJI OSTAVLJA VIŠAK NE VRAĆA STAVKU IZVODA U RED ZA POTVRĐIVANJE: STAVKA OSTAJE VEZANA ZA STORNIRANU
+	 * UPLATU, JER SE DEO TOG NOVCA (KREDIT) I DALJE PRIZNAJE, PA ISTA STAVKA NE MOŽE DA SE PROKNJIŽI PONOVO” (owner,
+	 * 20.12.2026). The security review of PR 936 measured the other way: the same line confirmed again after each
+	 * cancellation, and the balance went 700, 2500, 4300, 6100. Here the line stays bound to the cancelled payment, the
+	 * confirmation of the same line is refused as a line already settled, and the balance stays 700, through the
+	 * payments screen's own route and for both reasons that leave the surplus.
+	 */
+	@ParameterizedTest
+	@CsvSource({"paymentReversed, -", "other, vraceno uplatiocu"})
+	void aLineWhoseSurplusStaysIsNotConfirmedAgain(String reason, String note) throws Exception {
+		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+		long payment = paymentOf(dinars, 2028);
+		long line = aStatementLineOf(payment, "6000.00");
+
+		assertThat(deactivated("000015", 2028, "payment", reason, "-".equals(note) ? null : note,
+				"other".equals(reason) ? Boolean.TRUE : null, OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		assertThat(lineBoundTo(line)).as("the line went back to the lines that wait").isEqualTo(payment);
+
+		MockHttpServletResponse again = sent(post("/api/payments"), "{\"competitorId\": " + dinars
+				+ ", \"received\": 6000, \"useTheBalance\": false, \"method\": \"ips\", \"statementLine\": "
+				+ line + "}", THE_SUPERADMIN);
+
+		assertThat(again.getStatus()).isEqualTo(409);
+		assertThat(body(again).path("reason").asString()).isEqualTo("theStatementLineIsSettled");
+		assertThat(balanceOf(dinars)).isEqualByComparingTo("700.00");
+		assertThat(seasonsOf(dinars)).containsExactly("2027 feeExempt -");
+	}
+
+	/**
+	 * A CANCELLATION THAT LEAVES NO SURPLUS HANDS THE LINE BACK, as it always did: „Greška u evidenciji” takes the
+	 * surplus back, and „Stornirana uplata” of a payment that credited none recognises none of the money.
+	 */
+	@ParameterizedTest
+	@CsvSource({"recordingError, 6000.00", "paymentReversed, 4800.00"})
+	void aLineWhoseSurplusDoesNotStayGoesBackToTheLinesThatWait(String reason, String received) throws Exception {
+		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+		long payment = paymentOf(dinars, 2028);
+		db.sql("update payment set received = ?::numeric where id = ?").params(received, payment).update();
+		long line = aStatementLineOf(payment, received);
+
+		assertThat(deactivated("000015", 2028, "payment", reason, null, OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		assertThat(lineBoundTo(line)).isZero();
+	}
+
+	/**
+	 * „GREŠKA U EVIDENCIJI” TAKES OFF WHAT THE WINDOW SAID, read of the same function (owner, 20.12.2026, „Iznos koji
+	 * se skida računa ista funkcija kojom ga ruta skida”): the credit of 1200 whole while nothing of it is spent, the
+	 * 700 left of it after 500 went on 2027, and nothing once all of it went. Each row moves the balance of the fixture
+	 * (700) by one more line of its own: 500 more onto it (so 1200 stands), nothing, or 700 more spent on 2027. Each
+	 * reads the window, cancels, and finds the line the cancellation wrote to be exactly what the window said.
+	 */
+	@ParameterizedTest
+	@CsvSource({"conversion, 500.00, 1200.00", "-, -, 700.00", "membership, -700.00, 0.00"})
+	void theWindowSaysWhatGreskaUEvidencijiTakesOff(String reason, String amount, String takenBack) throws Exception {
+		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+
+		if (!"-".equals(reason)) {
+			lineIn(dinars, amount, "RSD", reason, "membership".equals(reason) ? 2027 : null);
+		}
+
+		MockHttpServletResponse window = paymentOf("000015", "2028", OVER_THE_MEMBERS);
+
+		assertThat(body(window).path("credit").decimalValue()).isEqualByComparingTo("1200.00");
+		assertThat(body(window).path("takenBack").decimalValue()).isEqualByComparingTo(takenBack);
+		assertThat(body(window).path("takenBackCurrency").asString()).isEqualTo("RSD");
+
+		assertThat(deactivated("000015", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(db.sql("select coalesce(sum(amount), 0) from balance_entry where competitor_id = ? and reason ="
+						+ " 'reversal'").param(dinars).query(BigDecimal.class).single())
+				.isEqualByComparingTo(new BigDecimal(takenBack).negate());
+	}
+
 	private MockHttpServletResponse paymentOf(String number, String season, String email) throws Exception {
 		MockHttpServletRequestBuilder asks = get("/api/members/" + number + "/membership"
 				+ (season == null ? "" : "?season=" + season));
