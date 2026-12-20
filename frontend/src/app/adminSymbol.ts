@@ -41,6 +41,9 @@ export const ADMIN_SYMBOL = {
   /* Two people: the screen „Takmičari” (owner, 19.12.2026), everybody in one list, and a drawing of its own beside
      „Članovi”'s card (`adminStrip.test.tsx`: every screen of the strip has a drawing nobody else has). */
   people: 'people',
+  /* A sheet of a calendar with rows written on it: the screen „Događaji” (phase 1, 20.12.2026), every event with its
+     races and results in one list, and a drawing of its own beside the old „Događaji”'s flag. */
+  calendarRows: 'calendarRows',
   /* Two vests, one behind the other: the screen „Timovi” (phase 1, 20.12.2026), every team and what waits for it in one
      list, and a drawing of its own beside the old „Timovi”'s one vest. */
   vests: 'vests',

@@ -10,6 +10,7 @@ import { WHEN_WRITING_AN_EVENT } from '../admin/eventWrites'
 import { EVENTS } from '../admin/entityForms'
 import { ran } from './ran'
 import { useMay } from '../admin/rights'
+import { useEventFormPath } from '../admin/eventFormPath'
 import { SYMBOL } from '../../app/actionSymbol'
 import { ActionButton } from '../../components/ActionButton'
 import { DeleteSheet } from '../admin/DeleteSheet'
@@ -52,6 +53,7 @@ export function EventActions({
 }) {
   const { locale, t } = useI18n()
   const may = useMay()
+  const formPath = useEventFormPath()
   const { memberNumber } = useSession()
   const navigate = useNavigate()
   const today = useToday()
@@ -92,7 +94,7 @@ export function EventActions({
    * about its name or its place.
    */
   function change() {
-    void navigate(`/${locale}/${EVENTS.path}?izmena=${String(event.id)}`)
+    void navigate(`/${locale}/${formPath}?izmena=${String(event.id)}`)
   }
 
   /**
@@ -128,7 +130,7 @@ export function EventActions({
      * other event a season later, and neither the shape of its id nor its `copiedFrom`
      * would still say „copy" then (owner, 23.08.2026, the title at the top).
      */
-    void navigate(`/${locale}/${EVENTS.path}?kopija=${String(event.id)}`)
+    void navigate(`/${locale}/${formPath}?kopija=${String(event.id)}`)
   }
 
   /**

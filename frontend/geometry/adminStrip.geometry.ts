@@ -108,7 +108,7 @@ for (const at of WIDE) {
 
     expect(probe.sideways, 'sideways').toBe(0)
     expect(seen.toggles, 'the two buttons are not drawn beside the strip').toEqual([])
-    expect(seen.links.length, 'sixteen screens for the superadmin: the fourteen of before, Takmicari and Timovi (novi ekran)').toBe(16)
+    expect(seen.links.length, 'seventeen screens for the superadmin: the fourteen of before, Takmicari, Dogadjaji (novi ekran) and Timovi (novi ekran)').toBe(17)
 
     for (const one of seen.links) {
       expect(one.box?.width).toBeCloseTo(2.5 * rem, 0)
@@ -200,7 +200,15 @@ test('the box with the name opens beside the icon on the pointer, and Escape put
   const at: At = { width: 1280, text: 100 }
   const { page } = await open(at, SCREEN, '.adminsection__link.active', ANSWERS)
   const link = page.getByRole('link', { name: /^Komentari, \d+ na čekanju$/ })
+  /* THE ICON MEASURED IS ONE THE WINDOW SHOWS (owner, 20.12.2026, PR 941, (j)). With seventeen screens the strip is taller than
+     the window of 900px at the top of the page, so this icon stood 14px under its edge, and a box is held inside the window
+     (`useTip`, `EDGE`) and so was 14px from the middle of an icon it was never meant to be measured against. The page is
+     scrolled until the icon is in the middle of the window, away from the edge that would hold the box back (an icon left at the edge passes by that hold, as it did with `scrollIntoViewIfNeeded`); the claim, at most 1px from the middle of the icon, is not weakened. */
+  await link.evaluate((one) => { one.scrollIntoView({ block: 'center' }) })
   const field = await link.boundingBox()
+
+  expect((field?.y ?? 0) + (field?.height ?? 0), 'the icon measured is well inside the window, not at its edge').toBeLessThanOrEqual((at.height ?? 900) - 60)
+  expect(field?.y ?? -1, 'the icon measured is inside the window').toBeGreaterThanOrEqual(0)
 
   await link.hover()
 
@@ -226,7 +234,8 @@ test('the box with the name opens beside the icon on the pointer, and Escape put
 test('the box with the name opens on the keyboard reaching an icon, at 1280px', async ({ open }) => {
   const at: At = { width: 1280, text: 100 }
   const { page } = await open(at, SCREEN, '.adminsection__link.active', ANSWERS)
-  const events = page.getByRole('link', { name: 'Događaji' })
+  /* Exactly the old „Događaji”, beside which „Događaji (novi ekran)” now stands for the superadmin (20.12.2026). */
+  const events = page.getByRole('link', { name: 'Događaji', exact: true })
 
   await page.getByRole('link', { name: 'Članovi' }).focus()
   await page.keyboard.press('Tab')

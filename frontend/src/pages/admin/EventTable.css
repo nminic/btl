@@ -1,0 +1,590 @@
+/* THE SCREEN „DOGAĐAJI” OF THE ADMINISTRATION, PHASE 1 (`EventTable.tsx`). A table of three levels whose every row is
+   ONE line (owner, 19.12.2026: „Redovi trka moraju biti ekonomičniji, u jednom redu”), six columns with „Akcije” last,
+   and cards where the content has less than about 1040px (65em) of width, the threshold of the screen „Takmičari”
+   (`components/TwoLines.css`). The words of an action, a datum and a window are copied from „Takmičari” and „Timovi”
+   rather than shared, so the screens can move apart. */
+
+.event-table {
+  --event-table-tool: calc(var(--row-control) + var(--space-4));
+  /* The heights of the plan of 20.12.2026: „Red događaja i red trke su visoki 38 px, red rezultata 34 px”. */
+  --event-table-row: 38px;
+  --event-table-result: 34px;
+  --event-table-pad: 9px;
+  --event-table-step: 22px;
+  --event-table-date: 96px;
+  /* The arrow that folds a row, and the room it takes before the name: a result stands where a race's name begins. */
+  --event-table-fold: 22px;
+}
+
+/* THE BAR OVER THE TABLE: the period, the year, the search and „Novi događaj” in one row of one height. */
+.event-table__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  margin-block-end: var(--space-12);
+}
+
+.event-table__choice {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  block-size: var(--event-table-tool);
+  font-size: 0.88rem;
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+}
+
+.event-table__choice:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Opaque, as every other select of the portal (`Roster.css`), so Chrome does not paint the open list in its own light
+   ground under the light words of the options. */
+.event-table__choice select {
+  block-size: 100%;
+  padding-block: 0;
+  padding-inline-start: var(--space-10);
+  font: inherit;
+  color: var(--text);
+  background-color: var(--surface);
+  border: 0;
+  border-radius: var(--radius-8);
+}
+
+.event-table__choice select:focus-visible {
+  outline: none;
+}
+
+.event-table__search {
+  position: relative;
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+}
+
+.event-table__search input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: var(--event-table-tool);
+  padding-block: 0;
+  padding-inline: var(--space-32) var(--space-10);
+  font: inherit;
+  font-size: 0.88rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+}
+
+.event-table__search input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.event-table__search-icon {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--space-10);
+  margin-block: auto;
+  inline-size: 1rem;
+  block-size: 1rem;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.button.event-table__new {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  block-size: var(--event-table-tool);
+  padding-block: 0;
+  padding-inline: var(--space-14);
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.event-table__empty {
+  margin-block: var(--space-16);
+  color: var(--text-muted);
+}
+
+/* THE TABLE, as wide as its box and never wider: a datum is cut, an action never is. */
+.event-table__frame {
+  container-type: inline-size;
+}
+
+/* Clipped and not scrolled, as the table of „Takmičari” (`TwoLines.css`): the table is never wider than its box, and a
+   box that scrolls would be the box a sticky head sticks to. */
+.event-table__frame.table-scroll {
+  overflow-x: clip;
+}
+
+.event-table__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  /* 13px at the browser's own size, and growing with the reader's text (WCAG 1.4.4). */
+  font-size: 0.8125rem;
+  line-height: 20px;
+}
+
+.event-table__col--date {
+  inline-size: var(--event-table-date);
+}
+
+.event-table__col--name {
+  inline-size: 62%;
+}
+
+.event-table__col--place {
+  inline-size: 38%;
+}
+
+.event-table__col--results {
+  inline-size: 214px;
+}
+
+.event-table__col--comments {
+  inline-size: 124px;
+}
+
+.event-table__col--actions {
+  inline-size: 112px;
+}
+
+.event-table__table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--space-8) var(--event-table-pad);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-block-end: 1px solid var(--border);
+}
+
+.event-table__table td {
+  block-size: var(--event-table-row);
+  padding-block: 0;
+  padding-inline: var(--event-table-pad);
+  border-block-end: 1px solid var(--border);
+  vertical-align: middle;
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.event-table__row--result > td {
+  block-size: var(--event-table-result);
+}
+
+.event-table__row--event > td {
+  font-weight: 600;
+}
+
+.event-table__row--race > td {
+  background: var(--surface);
+}
+
+/* THE LEVEL OF A ROW, said by how far its name stands in: a race under its event, a result under its race. */
+.event-table__row--race > .event-table__name {
+  padding-inline-start: calc(var(--event-table-pad) + var(--event-table-step));
+}
+
+.event-table__row--result > .event-table__name {
+  padding-inline-start: calc(var(--event-table-pad) + 2 * var(--event-table-step) + var(--event-table-fold));
+}
+
+.event-table__name,
+.event-table__results,
+.event-table__comments {
+  font-weight: inherit;
+}
+
+.event-table__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* The flex cell above draws no table cell; it is put back to one and lines its content up inside a box of its own. */
+.event-table__table td.event-table__name {
+  display: table-cell;
+}
+
+.event-table__table td > * {
+  vertical-align: middle;
+}
+
+.event-table__fold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: calc(var(--event-table-fold) - var(--space-4));
+  block-size: 24px;
+  padding: 0;
+  margin-inline-end: var(--space-4);
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+/* THE NAME OF AN EVENT OR A RACE, a button drawn as a link, which opens „Podaci događaja”: the datum, so it is what is
+   cut, whole on the pointer. */
+.event-table__open {
+  max-inline-size: calc(100% - 26px);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.event-table__cut {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.event-table__who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  max-inline-size: 100%;
+  overflow: hidden;
+}
+
+.event-table__member {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--accent);
+}
+
+.event-table__number {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.event-table__results {
+  font-variant-numeric: tabular-nums;
+}
+
+.event-table__count {
+  margin-inline-end: var(--space-8);
+}
+
+.event-table__quiet {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/* A word that does something, in a line: never cut („Nijedan naziv radnje se ne skraćuje”). */
+.event-table__link,
+.event-table__time {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.event-table__time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* THE COLUMN „AKCIJE”: on a computer the drawing alone, centred by the box of the drawing (owner, 20.12.2026: „simboli
+   unutar dugmica akcija … treba da budu” vertikalno centrirani), the words in the box and in the name. */
+.event-table__icons {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.event-table__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.event-table__icon--danger {
+  color: var(--danger);
+}
+
+.event-table__symbol {
+  display: block;
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.event-table__icon-word {
+  display: none;
+}
+
+/* THE ROW THAT ENTERS OR CHANGES A RESULT: the boxes in one line under the race, and the sentence under them. */
+.event-table__row--entry > td.event-table__entry-cell {
+  block-size: auto;
+  padding-block: var(--space-6);
+  padding-inline-start: calc(var(--event-table-pad) + var(--event-table-date) + 2 * var(--event-table-step));
+  white-space: normal;
+  overflow: visible;
+  background: var(--surface);
+}
+
+.event-table__entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.event-table__entry-member {
+  flex: 0 1 18rem;
+  min-inline-size: 12rem;
+}
+
+.event-table__figure input {
+  inline-size: 7.5rem;
+}
+
+/* THE THREE BOXES OF THE TIME are small, as the event's page has them: two or three digits each. */
+.event-table__figure--hours input,
+.event-table__figure--minutes input,
+.event-table__figure--seconds input {
+  inline-size: 4.5rem;
+}
+
+.event-table__figure-word {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.event-table__keys {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.event-table__entry-buttons {
+  display: none;
+  gap: var(--space-8);
+}
+
+.event-table__sending {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.event-table__problem {
+  margin: var(--space-6) 0 0;
+  color: var(--danger);
+}
+
+/* „PODACI DOGAĐAJA”: the window is wider than a question, since it holds the form of an event with its races. */
+.event-table__window .prompt__sheet {
+  max-inline-size: 64rem;
+}
+
+.event-table__window-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin-block-start: var(--space-16);
+}
+
+.event-table__danger.event-table__danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+/* CARDS WHERE THE TABLE DOES NOT FIT (owner, 19.12.2026, „Kartice umesto tabele ispod oko 1040 px raspoložive širine
+   sadržaja”): every row a block, the event a card that unfolds the same way, the actions with their words and folded
+   into a line of their own when they do not fit, the entry with its boxes one under the other and „Sačuvaj” and
+   „Odustani”, since a telephone has no Enter and no Esc (the plan, „Telefon”). */
+@container (width < 65em) {
+  .event-table__table,
+  .event-table__table tbody {
+    display: block;
+  }
+
+  .event-table__table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .event-table__table colgroup {
+    display: none;
+  }
+
+  .event-table__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--space-12);
+    row-gap: var(--space-4);
+    padding: var(--space-8) var(--space-12);
+    border-block-end: 1px solid var(--border);
+  }
+
+  .event-table__row--event {
+    margin-block-start: var(--space-12);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-10) var(--radius-10) 0 0;
+    background: var(--surface);
+  }
+
+  .event-table__row--race {
+    padding-inline-start: calc(var(--space-12) + var(--event-table-step));
+  }
+
+  .event-table__row--result,
+  .event-table__row--entry {
+    padding-inline-start: calc(var(--space-12) + 2 * var(--event-table-step));
+  }
+
+  .event-table__table td,
+  .event-table__row--result > td,
+  .event-table__table td.event-table__name {
+    display: block;
+    block-size: auto;
+    min-block-size: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    white-space: normal;
+    overflow: visible;
+  }
+
+  .event-table__table td:empty {
+    display: none;
+  }
+
+  .event-table__row > .event-table__name,
+  .event-table__table td.event-table__name {
+    display: flex;
+    flex: 1 1 12rem;
+    min-inline-size: 0;
+    padding: 0;
+  }
+
+  .event-table__row--race > .event-table__name,
+  .event-table__row--result > .event-table__name {
+    padding-inline-start: 0;
+  }
+
+  .event-table__open,
+  .event-table__member {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .event-table__place,
+  .event-table__comments {
+    flex: 1 1 100%;
+    color: var(--text-muted);
+  }
+
+  .event-table__actions {
+    flex: 1 1 100%;
+  }
+
+  .event-table__icons {
+    flex-wrap: wrap;
+    row-gap: var(--space-4);
+    column-gap: var(--space-16);
+  }
+
+  .event-table__icon-word {
+    display: inline;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .event-table__row--entry > td.event-table__entry-cell {
+    padding: 0;
+    flex: 1 1 100%;
+  }
+
+  .event-table__entry {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .event-table__entry-member {
+    flex: none;
+    min-inline-size: 0;
+  }
+
+  .event-table__figure {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .event-table__figure input {
+    inline-size: 100%;
+  }
+
+  .event-table__figure-word {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    clip-path: none;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+  }
+
+  .event-table__keys {
+    display: none;
+  }
+
+  .event-table__entry-buttons {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+
+/* THE PAGES UNDER THE TABLE fold their two steps under each other where a telephone at a large text has no room for
+   them in one line (measured 20.12.2026: 360px at 200% put „Sledeća” 199px past the edge). */
+.event-table .pager__steps {
+  flex-wrap: wrap;
+}

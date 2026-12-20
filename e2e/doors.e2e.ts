@@ -33,7 +33,7 @@
  */
 import { expect, test, type Browser } from '@playwright/test'
 import { readTheRouter } from './support/addresses.ts'
-import { addressOf, attribute, sortTheRequests, wherePart, type Entry, type Visit } from './support/attribution.ts'
+import { ALLOWED, addressOf, attribute, sortTheRequests, wherePart, type Entry, type Visit } from './support/attribution.ts'
 import { whatWasHeard } from './support/listening.ts'
 import { aVisitor, open } from './support/opening.ts'
 import { Person } from './support/portal.ts'
@@ -213,6 +213,7 @@ for (const role of ['visitor', 'standing', 'moderator', 'superadmin']) {
           return endedOn(new URL(visit.page.url()).pathname, address)
         },
         async (request) => (await him.send('GET', request)).status,
+        ALLOWED,
       )
 
       expect(parted, `where the door of the screen and the answer of the server part, for ${role}`).toEqual([])

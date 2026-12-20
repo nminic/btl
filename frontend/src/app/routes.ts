@@ -304,6 +304,9 @@ const UNLISTED_ROUTES: RouteDef[] = [
   /* THE SCREEN „TAKMIČARI” (owner, 19.12.2026), reached from the navigation by the superadmin alone while its
      phases are being built (`needs.ts`). */
   { path: 'administracija/takmicari', labelKey: 'rosterScreen.title', seoKey: 'adminRoster' },
+  /* THE SCREEN „DOGAĐAJI”, PHASE 1 (owner, 19.12.2026 and 20.12.2026), to the superadmin alone while its phases are
+     built (`needs.ts`), at a provisional address while the old „Događaji” holds its own (`eventTableList.ts`). */
+  { path: 'administracija/dogadjaji-pregled', labelKey: 'eventTable.title', seoKey: 'adminEventTable' },
   /* THE SCREEN „TIMOVI”, PHASE 1 (owner, 19.12.2026 and 20.12.2026), to the superadmin alone while its phases are
      built (`needs.ts`), at a provisional address while the old „Timovi” holds its own (`teamTable.ts`). */
   { path: 'administracija/timovi-pregled', labelKey: 'teamTable.title', seoKey: 'adminTeamTable' },

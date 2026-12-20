@@ -7,7 +7,7 @@
  */
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { addressOf, attribute, sortTheRequests, wherePart, type Entry, type Visit } from './attribution.ts'
+import { ALLOWED, addressOf, attribute, sortTheRequests, wherePart, type Entry, type Visit } from './attribution.ts'
 
 const LINES = '/api/statements/lines'
 
@@ -131,4 +131,49 @@ test('what the page asked before the address was opened is not asked of a visito
   })
 
   assert.deepEqual(sorted, { own: ['/api/mine'], hiding: [] })
+})
+
+/* THE ONE EXCEPTION (owner, 20.12.2026, PR 941, (i)): the new screen of events counts the comments over `/api/comments`,
+   which the page of an event reads for every member, so a signed-in person with the door of THAT screen shut is answered
+   200 there. Narrow: this request, this screen, and the signed-in way only. */
+const SCREEN = 'administracija/dogadjaji-pregled'
+const COMMENTS = '/api/comments'
+const THE_SCREEN: Entry[] = [{ address: SCREEN, own: [COMMENTS, '/api/results'] }]
+
+test('the comments of the new screen of events answer a moderator 200 behind a shut door, and that is allowed', async () => {
+  const parted = await wherePart('moderator', true, THE_SCREEN, async () => false, async (request) => (request === COMMENTS ? 200 : 404), ALLOWED)
+
+  assert.deepEqual(parted, [])
+})
+
+test('the allowance is of that request and not of the screen: another request of the same screen answered 200 behind a shut door parts', async () => {
+  const parted = await wherePart('moderator', true, THE_SCREEN, async () => false, async () => 200, ALLOWED)
+
+  assert.deepEqual(parted, [`/sr/${SCREEN} is shut to moderator, and /api/results answers 200 instead of 404`])
+})
+
+test('the allowance is of that route and of its query, and not of a route whose name only begins like it', async () => {
+  const entries: Entry[] = [{ address: SCREEN, own: [`${COMMENTS}?event=7`, `${COMMENTS}-of-others`] }]
+  const parted = await wherePart('moderator', true, entries, async () => false, async () => 200, ALLOWED)
+
+  assert.deepEqual(parted, [`/sr/${SCREEN} is shut to moderator, and ${COMMENTS}-of-others answers 200 instead of 404`])
+})
+
+test('the allowance is of that screen and not of the route: the same request at another screen answered 200 behind a shut door parts', async () => {
+  const parted = await wherePart('moderator', true, [{ address: 'administracija/clanovi', own: [COMMENTS] }], async () => false, async () => 200, ALLOWED)
+
+  assert.deepEqual(parted, [`/sr/administracija/clanovi is shut to moderator, and ${COMMENTS} answers 200 instead of 404`])
+})
+
+test('the allowance is for a signed-in person: a visitor answered 200 where 401 is owed at that request still parts, and so does a 500', async () => {
+  const visitor = await wherePart('visitor', false, THE_SCREEN, async () => false, async () => 200, ALLOWED)
+  const broken = await wherePart('moderator', true, THE_SCREEN, async () => false, async (request) => (request === COMMENTS ? 500 : 404), ALLOWED)
+
+  assert.deepEqual(visitor, [`/sr/${SCREEN} is shut to visitor, and ${COMMENTS} answers 200 instead of 401`, `/sr/${SCREEN} is shut to visitor, and /api/results answers 200 instead of 401`])
+  assert.deepEqual(broken, [`/sr/${SCREEN} is shut to moderator, and ${COMMENTS} answers 500 instead of 404`])
+})
+
+test('an open door is owed 200 and the allowance changes nothing there; without the allowance the same answer parts', async () => {
+  assert.deepEqual(await wherePart('superadmin', true, THE_SCREEN, async () => true, async () => 200, ALLOWED), [])
+  assert.deepEqual(await wherePart('moderator', true, THE_SCREEN, async () => false, async (request) => (request === COMMENTS ? 200 : 404)), [`/sr/${SCREEN} is shut to moderator, and ${COMMENTS} answers 200 instead of 404`])
 })

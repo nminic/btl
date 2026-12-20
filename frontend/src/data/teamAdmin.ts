@@ -87,56 +87,28 @@ export function teamAdminOf(team: Team, competitors: Competitor[]): string | nul
  * WHETHER THIS READER MAY ADMINISTER THIS TEAM, and it is the question every screen
  * with a control on it actually asks.
  *
- * **Why it is not `teamAdminOf(...) === reader`, which is what it was until
- * 21.09.2026 and was a hole.** That reads the seat, and a member is not told who sits
- * in it: `/api/teams` gives `organizerMemberNumber` to the administration alone and
- * answers everybody else `foundedByMe` (P-javno, 13.09.2026, and `TeamApi`). With no
- * seat to read, the comparison fell through to the standing rule - „whoever has been
- * here longest takes an empty seat" - and handed the team to a member who had not
- * founded it and whose seat was held by somebody else. Measured on a team whose seat
- * names one member while another has been in it longer: the second was given the
- * whole edit screen, and with it the way to delete the team and to decide who joins.
+ * **It reads the RIGHT and not the SEAT, since 20.12.2026** (PDL 21.09.2026, „Server primenjuje
+ * celo pravilo o sedištu administratora i članu odgovara jednim poljem: „ja administriram" ili
+ * ne."). `administeredByMe` is the owner's rule of 04.09.2026 and of R2 worked out on the server
+ * (the member the seat names while he stands in the team, otherwise the founder, otherwise the
+ * member who has been in it longest), so a member who leads by the rule and founded nothing is
+ * told yes, and a founder whose seat has been given to somebody else is told no. Until this
+ * change it read `foundedByMe`, which is the seat alone and disagrees with the right in BOTH
+ * directions (PENDING S-k2-1, review of PR 938).
  *
- * **So the three readers are answered by three different facts, and each is
- * definite.**
+ * **Why it is not `teamAdminOf(...) === reader`, which is what it was until 21.09.2026 and was a
+ * hole.** That reads the seat, and a member is not told who sits in it: `/api/teams` gives
+ * `organizerMemberNumber` to the administration alone (P-javno, 13.09.2026). With no seat to read,
+ * the comparison fell through to the standing rule and handed the team to a member who had not
+ * founded it. A definite „no" became „maybe yes", so the field is read, not worked out here.
  *
- * - **Anybody the server knows as a member** is answered `foundedByMe`, which says
- *   exactly „the seat is yours" or „the seat is not yours". `false` is a NO and never a
- *   maybe: it does not say whether the seat is empty, so the standing rule may not be
- *   reached for it.
- * - **A record that carries the seat and no `foundedByMe`** has the whole rule worked
- *   out and compared.
- * - **A visitor** is answered neither, and draws no control this decides.
- *
- * **WHICH OF THE THREE A REAL ANSWER TAKES, said exactly, because the first draft of
- * this said something that is not true of `/api/teams`.** It called the second arm „the
- * administration", and the administration does not go through it: `TeamApi` answers
- * `founded_by_me` to EVERY caller who has a row in `competitor`, the administration
- * included, and withholds only the seat. So an administrator who also races meets the
- * first arm, and one who does not race has no member number in the session and is turned
- * away by the line above. Measured 21.09.2026: a record carrying `organizerMemberNumber:
- * '000001'` beside `foundedByMe: false` answers FALSE for reader `000001`, although the
- * seat names him - and that is the safe side, so the sentence is corrected rather than
- * the code.
- *
- * **What really walks the second arm is the development role switch**, which is where a
- * team comes from a record that carries the seat and was never answered to anybody
- * (`roles/RoleSwitch.tsx`, and the records administration enters by hand through the
- * overlay). It is kept for those, and it is what the cases about the four states of the
- * seat measure.
- *
- * **The founder only while they are still in it**, which is the half `foundedByMe`
- * cannot carry on its own: it compares the seat to the caller's key and says nothing
- * about the roster, and a moderator moving the founder to another team empties the
- * seat without changing that field.
- *
- * **What this costs, written down rather than left to be found.** A member who did
- * not found a team can no longer take an empty seat by having been there longest, and
- * that is the half of the owner's rule of 04.09.2026 the answer cannot reach.
- * `TeamApi` names the same gap from its own side: „what is still owed is the same
- * question asked by a MEMBER, who is answered `foundedByMe` and nothing else". It is
- * in `PENDING.md` as a question for the owner rather than settled here, and the safe
- * side is the one taken meanwhile.
+ * - **Anybody the server knows as a member** is answered `administeredByMe`, a definite yes or a
+ *   definite no. `false` is a NO and never a maybe: the standing rule may not be reached for it.
+ * - **A record that carries the seat and no `administeredByMe`** has the rule worked out and
+ *   compared. No answer `/api/teams` gives takes this line for a signed in reader; what walks it
+ *   is the development role switch and the records administration enters by hand
+ *   (`roles/RoleSwitch.tsx`).
+ * - **A visitor** is answered neither and draws no control this decides.
  */
 export function readerAdministers(
   team: Team,
@@ -147,20 +119,14 @@ export function readerAdministers(
     return false
   }
 
-  if (team.foundedByMe !== undefined) {
-    /* A member. The seat is his or it is not, and „his" still needs him in the team:
-       the field is about the seat and says nothing about the roster. */
-    return (
-      team.foundedByMe &&
-      competitors.some((one) => one.teamId === team.id && one.memberNumber === reader)
-    )
+  if (team.administeredByMe !== undefined) {
+    /* The server's own answer to „do you administer this team", the rule already applied to
+       the roster of this moment. Nothing is added to it here: a second reading of „is he still
+       in it" would be a second home for the rule. */
+    return team.administeredByMe
   }
 
-  /* A record that carries the seat and no `foundedByMe`, which the whole rule can be
-     worked out from. No answer `/api/teams` gives takes this line - it hands
-     `foundedByMe` to every caller with a row in `competitor` - so what walks it is the
-     development role switch and the records administration enters by hand; the note on
-     this function says so at length. A visitor reaches neither line, having been sent
-     away above. */
+  /* A record that carries the seat and no `administeredByMe`, which the whole rule can be worked
+     out from. A visitor reaches neither line, having been sent away above. */
   return teamAdminOf(team, competitors) === reader
 }

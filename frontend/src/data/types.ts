@@ -929,10 +929,19 @@ export type Team = {
    * Absent - not false - from a visitor's answer, because „you did not found this" and „I do not
    * know who you are" are two sentences and a visitor must be told the second (`TeamApi`).
    *
-   * This is what `data/teamAdmin.ts` reads since 21.09.2026, and the whole reason it may: the
-   * question every screen asks is whether the READER administers the team, never who does.
+   * This is the SEAT and never the right: it is no longer read by `data/teamAdmin.ts`, which asks
+   * `administeredByMe` below (20.12.2026). Both are answered together to every signed in member.
    */
   foundedByMe?: boolean
+  /**
+   * Whether the one asking ADMINISTERS this team by the owner's whole rule (PDL 21.09.2026: „Server
+   * primenjuje celo pravilo o sedištu administratora i članu odgovara jednim poljem: „ja administriram"
+   * ili ne."), AND ONLY WHEN SOMEBODY IS ASKING, in the shape `foundedByMe` has (`TeamApi`).
+   *
+   * It names nobody: false is „not you" and never „it is him". `data/teamAdmin.ts` reads it for every
+   * control of the team's page, the edit screen and „Pozovi u tim".
+   */
+  administeredByMe?: boolean
   /**
    * What the team says about itself, as published.
    *
