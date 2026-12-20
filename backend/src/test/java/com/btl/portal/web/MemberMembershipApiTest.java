@@ -1478,6 +1478,75 @@ class MemberMembershipApiTest {
 		assertThat(messages()).isEmpty();
 	}
 
+	/**
+	 * A MEMBER IN DINARS WHO PAID MORE THAN THE FEE, with part of the surplus spent since: a payment of 6000 for
+	 * 2028 against a fee of 4800 credited 1200 to his balance, and 500 of it went on 2027, so his balance stands at
+	 * 700. Every number is his own and none is the fixture's other member's, so a reversal that read another book
+	 * or another season would show.
+	 */
+	private long aMemberWhoPaidOverAndSpentPartOfIt(String number, String suffix) {
+		long dinars = competitor(number, suffix, null);
+		db.sql("update competitor set place_id = (select id from place where country_id ="
+						+ " (select id from country where code = 'RS') order by rank limit 1) where id = ?")
+				.param(dinars).update();
+
+		long payment = db.sql("insert into payment (competitor_id, season, price_row_id, amount, currency, fee,"
+						+ " method, state, recorded_at, recorded_by_name, received) values (?, 2028,"
+						+ " (select id from price_row order by sort_order limit 1), 4800.00, 'RSD', 0, 'ips',"
+						+ " 'recorded', timestamptz '2027-11-20 10:00:00+00', 'Blagajnik Probni', 6000.00)"
+						+ " returning id")
+				.param(dinars).query(Long.class).single();
+		db.sql("insert into membership (competitor_id, season, basis, payment_id) values (?, 2028, 'payment', ?)")
+				.params(dinars, payment).update();
+		lineIn(dinars, "1200.00", "RSD", "overpayment", 2028);
+
+		HeldOn.season(db, dinars, 2027, "feeExempt");
+		lineIn(dinars, "-500.00", "RSD", "membership", 2027);
+
+		return dinars;
+	}
+
+	private BigDecimal balanceOf(long competitor) {
+		return db.sql("select coalesce(sum(amount), 0) from balance_entry where competitor_id = ?")
+				.param(competitor).query(BigDecimal.class).single();
+	}
+
+	/**
+	 * „STORNO PLAĆENE ČLANARINE STORNIRA SAMO IZNOS KNJIŽEN KAO ČLANARINA; VIŠAK KNJIŽEN U BALANS OSTAJE” (owner,
+	 * 20.12.2026, PDL „višak knjižen u balans ostaje”), for the reason „Stornirana uplata”: the season goes, the
+	 * payment is marked, and the 700 he holds stays 700, with no line written; a second press finds nothing to
+	 * cancel and moves nothing. „Greška u evidenciji” keeps the counter-entry of 18.10.2026 („skida višak koji je
+	 * otišao u balans”), taken only as far as the balance reaches (19.10.2026), so there the 700 goes. One member,
+	 * one season and one book for both rows: nothing but the reason tells them apart.
+	 */
+	@ParameterizedTest
+	@CsvSource({"paymentReversed, 700.00, false", "recordingError, 0.00, true"})
+	void aSurplusOfAPaymentStaysOnTheBalanceWhenThePaymentIsReversedAndGoesWhenItWasAnError(String reason,
+			String after, boolean takenBack) throws Exception {
+		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+		List<String> before = bookOf(dinars);
+
+		assertThat(balanceOf(dinars)).isEqualByComparingTo("700.00");
+
+		assertThat(deactivated("000015", 2028, "payment", reason, null, OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+
+		assertThat(seasonsOf(dinars)).containsExactly("2027 feeExempt -");
+		assertThat(paymentsOf(dinars)).containsExactly("2028 cancelled " + reason);
+		assertThat(bookOf(dinars)).as("the book after %s", reason).isEqualTo(takenBack
+				? java.util.stream.Stream.concat(before.stream(), java.util.stream.Stream.of("reversal -700.00 2028"))
+						.toList()
+				: before);
+		assertThat(balanceOf(dinars)).isEqualByComparingTo(after);
+
+		/* THE SECOND PRESS: the season is gone, so nothing is cancelled and nothing is written. */
+		List<String> afterTheFirst = bookOf(dinars);
+
+		assertThat(deactivated("000015", 2028, "payment", reason, null, OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		assertThat(bookOf(dinars)).isEqualTo(afterTheFirst);
+		assertThat(balanceOf(dinars)).isEqualByComparingTo(after);
+		assertThat(reasonsOf(dinars)).containsExactly("2028 cancelled payment " + reason + " -");
+	}
+
 	/** An exemption held no money; a balance is not left by withdrawal or another reason (owner, 19.12.2026). */
 	@ParameterizedTest
 	@CsvSource({"feeExempt, paymentReversed", "balance, withdrawal", "balance, other"})
