@@ -6,18 +6,19 @@ import { useI18n } from '../../i18n/useI18n'
  * owner 18.11.2026).
  *
  * The logo centred at the top, 82px tall (64 until 20.12.2026; 85 percent of the 96 tried for a day, „Smanji
- * ga na 85% trenutnog"), and the name centred under it, both one link, and the description under them,
- * aligned left, in the size of the page (the owner tried it three times as large and took it back: „ostaje
- * font kakav je bio, ali vise teksta"), in a box as tall as the three of them need („Boks je visok koliko
- * mu treba"; the calendar above it takes what is left of the column, `rowsThatFit.ts`): „Opis je poravnat levo, a logo i naziv su
- * centrirani." The domain is not written out anywhere („Domen sponzora se ne ispisuje"), and there
+ * ga na 85% trenutnog"), and it alone is the link; the name is no longer written under it („Kako bi bilo da se
+ * izbaci linkovan naziv, nego da samo logo bude link? A da se u kalendaru dobije prostor za sedmi red?",
+ * 20.12.2026), and the description under it, aligned left, in the size of the page (the owner tried it three times as large and took it back: „ostaje
+ * font kakav je bio, ali vise teksta"), in a box as tall as the two of them need („Boks je visok koliko
+ * mu treba"; the calendar above it takes what is left of the column, `rowsThatFit.ts`): „Opis je poravnat levo, a logo je
+ * centriran." The domain is not written out anywhere („Domen sponzora se ne ispisuje"), and there
  * are no links at the foot of the box („Dve veze na dnu boksa se ne prave").
  *
- * **One link around the logo and the name, not two**, as the draft the owner approved draws it
- * (`predlozi/sponzori-nacrt-desna-kolona.html`, „Veze, i zašto jedna"): a press on either goes to the
- * sponsor, a keyboard takes one step instead of two, and a screen reader hears the name once. The
- * logo is therefore decoration inside the link (`alt=""`); the name of the link is the name of the
- * sponsor, and the sentence that it opens in a new window.
+ * **The logo is the link, and carries the name** (derived from ADL A7, not a sentence of the owner's): with the
+ * name gone from the page, the logo's `alt` is the sponsor's name, so a screen reader still hears who it is,
+ * and the name of the link is that name and the sentence that it opens in a new window, as on a tile of
+ * the strip. The link has the focus ring of every link of the portal. A sponsor is answered only with a
+ * logo (`SponsorShown.logo`), so there is no box with a name written out in place of one.
  *
  * Drawn only for a sponsor there is. Which one, and whether there is one at all, is the server's
  * answer (`SponsorApi`, „„Sponzor dana” se smenjuje po danu, a glavni sponzor ide duplo češće od bilo
@@ -40,8 +41,7 @@ export function Sponsor({ sponsor }: { sponsor: SponsorShown }) {
       </h2>
       <div className="sponsor-day__top">
         <a className="sponsor-day__link" href={sponsor.url} target="_blank" rel="noreferrer noopener">
-          <img className="sponsor-day__logo" src={sponsor.logo} alt="" />
-          <span className="sponsor-day__name">{sponsor.name}</span>{' '}
+          <img className="sponsor-day__logo" src={sponsor.logo} alt={sponsor.name} />{' '}
           <span className="visually-hidden">{t('home.opensInNewWindow')}</span>
         </a>
       </div>
