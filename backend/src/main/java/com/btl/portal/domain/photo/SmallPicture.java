@@ -180,6 +180,93 @@ public final class SmallPicture {
 	}
 
 	/**
+	 * THE WHOLE PICTURE, UPRIGHT AND PREMULTIPLIED, DECODED NO FINER THAN {@code workingPixels}.
+	 *
+	 * <p>For a sponsor's logo, which is never cut into a circle and is made small for two places of the front
+	 * page ({@link SponsorLogoCut}). It is decoded HERE, beside {@link #square}, for the reason that method
+	 * gives: one decoder of a sent picture, on the same ceilings ({@link #AT_MOST_PIXELS},
+	 * {@link #AT_MOST_WEBP_PIXELS}) and the same turning by EXIF, and not a second one with a ceiling of its own.
+	 *
+	 * <p><b>Subsampled, so the heap never holds more than {@code workingPixels}</b>, for the reason
+	 * {@link #square} decodes only twice its side: a logo of twenty five million pixels held whole is a hundred
+	 * megabytes of a heap of some 350.
+	 *
+	 * @param workingPixels the most pixels the decoded picture may have; the picture is read every n-th pixel
+	 *                      across and down, the smallest n that keeps it at or under this
+	 * @throws IOException for the reasons {@link #of} gives
+	 */
+	static BufferedImage whole(byte[] original, String mediaType, long workingPixels) throws IOException {
+		ImageReader reader = readerFor(mediaType);
+
+		try (ImageInputStream in = new MemoryCacheImageInputStream(
+				new ByteArrayInputStream(original))) {
+			reader.setInput(in, true, true);
+
+			int width = reader.getWidth(0);
+			int height = reader.getHeight(0);
+			long pixels = pixelsIn(width, height, original, mediaType);
+
+			if (pixels > ceilingOf(mediaType) || Math.max(width, height) > AT_MOST_EDGE) {
+				throw new IOException(width + " by " + height + " (" + pixels
+						+ " pixels in its largest frame) is more than this cuts");
+			}
+
+			int turn = "image/jpeg".equals(mediaType) ? orientationOf(original) : 1;
+			ImageReadParam param = reader.getDefaultReadParam();
+			int step = 1;
+
+			while ((long) ceilingDiv(width, step) * ceilingDiv(height, step) > workingPixels) {
+				step++;
+			}
+
+			param.setSourceSubsampling(step, step, 0, 0);
+
+			return upright(reader.read(0, param), turn);
+		} finally {
+			reader.dispose();
+		}
+	}
+
+	private static int ceilingDiv(int length, int step) {
+		return (length + step - 1) / step;
+	}
+
+	/**
+	 * A picture of any size, as JPEG or as PNG, by the rule {@link #written} keeps for a circle and for the reason
+	 * it gives, with one more case where it is PNG: when the caller says the picture is a drawing. A logo sent as
+	 * PNG or WebP is a drawing of flat colour and sharp edges, which JPEG blurs; one sent as JPEG already is
+	 * one, and stays one.
+	 *
+	 * @param drawing whether to keep it PNG even where nothing in it can be seen through
+	 */
+	static Cut written(BufferedImage picture, boolean drawing) throws IOException {
+		int width = picture.getWidth();
+		int height = picture.getHeight();
+
+		if (drawing || seeThrough(picture)) {
+			return new Cut(encoded(drawn(picture, width, height, BufferedImage.TYPE_INT_ARGB), "png", null),
+					"image/png");
+		}
+
+		return new Cut(encoded(drawn(picture, width, height, BufferedImage.TYPE_INT_RGB), "jpeg", squeezed()),
+				"image/jpeg");
+	}
+
+	/**
+	 * Down to the width and the height asked for, by halves while a half is still at least that big and then in
+	 * one last step, as {@link #scaled(BufferedImage, int)} makes a square small.
+	 */
+	static BufferedImage scaled(BufferedImage picture, int width, int height) {
+		BufferedImage now = picture;
+
+		while (now.getWidth() / 2 >= width && now.getHeight() / 2 >= height) {
+			now = drawn(now, now.getWidth() / 2, now.getHeight() / 2, BufferedImage.TYPE_INT_ARGB_PRE);
+		}
+
+		return drawn(now, width, height, BufferedImage.TYPE_INT_ARGB_PRE);
+	}
+
+	/**
 	 * WHETHER THIS PICTURE IS LARGER THAN THE CUT TAKES, ASKED OF ITS HEADER AND OF NOTHING DECODED.
 	 *
 	 * <p>The routes a picture is sent through ask it before they keep one (PDL 23.11.2026, „Administracija
@@ -359,21 +446,21 @@ public final class SmallPicture {
 		BufferedImage now = square;
 
 		while (now.getWidth() / 2 >= side) {
-			now = drawn(now, now.getWidth() / 2, BufferedImage.TYPE_INT_ARGB_PRE);
+			now = drawn(now, now.getWidth() / 2, now.getWidth() / 2, BufferedImage.TYPE_INT_ARGB_PRE);
 		}
 
-		return drawn(now, side, BufferedImage.TYPE_INT_ARGB_PRE);
+		return drawn(now, side, side, BufferedImage.TYPE_INT_ARGB_PRE);
 	}
 
-	private static BufferedImage drawn(BufferedImage from, int side, int type) {
-		BufferedImage to = new BufferedImage(side, side, type);
+	private static BufferedImage drawn(BufferedImage from, int width, int height, int type) {
+		BufferedImage to = new BufferedImage(width, height, type);
 		Graphics2D pen = to.createGraphics();
 
 		try {
 			pen.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
 					RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 			pen.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-			pen.drawImage(from, 0, 0, side, side, null);
+			pen.drawImage(from, 0, 0, width, height, null);
 		} finally {
 			pen.dispose();
 		}
@@ -383,23 +470,24 @@ public final class SmallPicture {
 
 	/** As JPEG, unless something in it can be seen through; then as PNG, which keeps that. */
 	private static Cut written(BufferedImage small) throws IOException {
-		if (seeThrough(small)) {
-			return new Cut(encoded(drawn(small, SIDE, BufferedImage.TYPE_INT_ARGB), "png", null),
-					"image/png");
-		}
+		return written(small, false);
+	}
 
+	/** How hard a JPEG is squeezed, {@link #JPEG_QUALITY}, as a writer is told it. */
+	private static ImageWriteParam squeezed() {
 		ImageWriter jpeg = ImageIO.getImageWritersByFormatName("jpeg").next();
 		ImageWriteParam squeeze = jpeg.getDefaultWriteParam();
 		squeeze.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
 		squeeze.setCompressionQuality(JPEG_QUALITY);
 		jpeg.dispose();
 
-		return new Cut(encoded(drawn(small, SIDE, BufferedImage.TYPE_INT_RGB), "jpeg", squeeze),
-				"image/jpeg");
+		return squeeze;
 	}
 
 	private static boolean seeThrough(BufferedImage small) {
-		for (int pixel : small.getRGB(0, 0, SIDE, SIDE, null, 0, SIDE)) {
+		int width = small.getWidth();
+
+		for (int pixel : small.getRGB(0, 0, width, small.getHeight(), null, 0, width)) {
 			if (pixel >>> 24 != 0xFF) {
 				return true;
 			}

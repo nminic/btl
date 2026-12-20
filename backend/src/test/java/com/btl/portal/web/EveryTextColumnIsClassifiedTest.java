@@ -110,7 +110,7 @@ class EveryTextColumnIsClassifiedTest {
 				"season_board.board", "season_board.gender", "season_board.length", "season_competitor.category",
 				"season_competitor.gender", "season_league_standing.gender", "season_pair_half.gender",
 				"season_team_length.length", "season_team_member.gender", "shared_card.address", "shared_card.card",
-				"shared_card.member_number", "sponsor.url", "static_page.slug", "static_page_section.gallery",
+				"shared_card.member_number", "sponsor.url", "sponsor_logo_cut.place", "static_page.slug", "static_page_section.gallery",
 				"static_page_section_translation.language", "static_page_translation.language", "team.link",
 				"team.slug", "verification.queue", "verification.right_code", "verification.state",
 				"text_translation.field", "text_translation.language", "text_translation.origin",

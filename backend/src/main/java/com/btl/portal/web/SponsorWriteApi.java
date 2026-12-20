@@ -113,10 +113,14 @@ class SponsorWriteApi {
 	/**
 	 * One sponsor as the administration's list draws it.
 	 *
-	 * @param logo the public address of the logo, or null where none has been sent
+	 * @param logo      the public address of the logo as it was sent, or null where none has been sent
+	 * @param boxLogo   the address the box „Sponzor dana” draws it from, its cut for the box (V123) or, where it
+	 *                  has none, the original, exactly as {@link SponsorApi} answers the front page; null where no
+	 *                  logo has been sent
+	 * @param stripLogo the same for the strip
 	 */
 	record Entered(long id, String name, String url, String descriptionSr, String descriptionEn, boolean main,
-			boolean inRotation, boolean inStrip, int position, String logo) {
+			boolean inRotation, boolean inStrip, int position, String logo, String boxLogo, String stripLogo) {
 	}
 
 	record Written(long id) {
@@ -126,7 +130,7 @@ class SponsorWriteApi {
 	}
 
 	private record Row(long id, String name, String url, String descriptionSr, String descriptionEn, boolean main,
-			boolean inRotation, boolean inStrip, int position, String digest) {
+			boolean inRotation, boolean inStrip, int position, String digest, String box, String strip) {
 	}
 
 	/** Every sponsor, in the order of the strip: the main one first, then the manual order. */
@@ -134,13 +138,22 @@ class SponsorWriteApi {
 	@RightIsNeeded("entity:sponsors")
 	List<Entered> all() {
 		return db.sql("select s.id, s.name, s.url, s.description_sr, s.description_en, s.main, s.in_rotation,"
-						+ " s.in_strip, s.position, p.digest from sponsor s left join photo p on p.id = s.logo_id"
+						+ " s.in_strip, s.position, p.digest, coalesce(bp.digest, p.digest) as box,"
+						+ " coalesce(sp.digest, p.digest) as strip from sponsor s left join photo p on p.id = s.logo_id"
+						+ " left join sponsor_logo_cut b on b.sponsor_id = s.id and b.place = 'box'"
+						+ " left join photo bp on bp.id = b.photo_id"
+						+ " left join sponsor_logo_cut st on st.sponsor_id = s.id and st.place = 'strip'"
+						+ " left join photo sp on sp.id = st.photo_id"
 						+ " order by s.main desc, s.position, s.id")
 				.query(Row.class).list().stream()
 				.map(one -> new Entered(one.id(), one.name(), one.url(), one.descriptionSr(), one.descriptionEn(),
-						one.main(), one.inRotation(), one.inStrip(), one.position(),
-						one.digest() == null ? null : "/api/photos/" + one.digest()))
+						one.main(), one.inRotation(), one.inStrip(), one.position(), address(one.digest()),
+						address(one.box()), address(one.strip())))
 				.toList();
+	}
+
+	private static String address(String digest) {
+		return digest == null ? null : "/api/photos/" + digest;
 	}
 
 	/** A new sponsor, at the end of the manual order. */

@@ -7,6 +7,7 @@ import { renderAt } from '../../test/render'
 import { refused, serverThat, type Asked } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { setupUser, type Pressing } from '../../test/user'
+import { drawnIn } from './sponsorWrites'
 
 /**
  * THE LOGO OF A SPONSOR, IN ITS FORM (owner, PDL 24.11.2026: „... da se ucitava znak sponzora (njegov
@@ -16,6 +17,10 @@ import { setupUser, type Pressing } from '../../test/user'
  *
  * <p>Two sponsors, one with a logo and one without, and the first is never the one the box is opened
  * on in the cases that send: an address built off the wrong row sends to `/api/sponsors/7/logo`.
+ *
+ * <p>And since 19.12.2026 („Jedno otpremanje, portal seče", PDL) each frame draws the cut of its own place,
+ * so the original, the cut for the box and the cut for the strip are three different addresses everywhere
+ * they are served here, and a frame that drew another's is a different answer.
  */
 
 configure({ asyncUtilTimeout: SLOW / 2 })
@@ -31,6 +36,8 @@ const VOLT: SponsorEntered = {
   inStrip: true,
   position: 1,
   logo: '/api/photos/5e1f0a9c',
+  boxLogo: '/api/photos/5e1f0b01',
+  stripLogo: '/api/photos/5e1f0b02',
 }
 const SOFRA: SponsorEntered = {
   id: 3,
@@ -43,8 +50,21 @@ const SOFRA: SponsorEntered = {
   inStrip: true,
   position: 0,
   logo: null,
+  boxLogo: null,
+  stripLogo: null,
 }
-const MINT: SponsorEntered = { ...SOFRA, id: 4, name: 'Mint', position: 2, logo: '/api/photos/77aa01bc' }
+const MINT: SponsorEntered = {
+  ...SOFRA,
+  id: 4,
+  name: 'Mint',
+  position: 2,
+  logo: '/api/photos/77aa01bc',
+  boxLogo: '/api/photos/77aa01bd',
+  stripLogo: '/api/photos/77aa01be',
+}
+
+/** What the route answers to a logo sent: the original, and a cut for each place, three addresses. */
+const SENT = { logo: '/api/photos/ab12', boxLogo: '/api/photos/ab13', stripLogo: '/api/photos/ab14' }
 
 const stops: (() => void)[] = []
 
@@ -59,7 +79,7 @@ function json(body: unknown, status = 200): Response {
 }
 
 function serving(
-  toALogo: (init: RequestInit | undefined) => Response = () => json({ logo: '/api/photos/ab12' }),
+  toALogo: (init: RequestInit | undefined) => Response = () => json(SENT),
   sponsors: SponsorEntered[] = [VOLT, SOFRA, MINT],
 ): Asked[] {
   clearResourceCache()
@@ -109,9 +129,9 @@ describe('the logo of a sponsor, in its form', () => {
     const box = await theBoxOf(setupUser(), 'Mint')
 
     expect(box.getByText('Ovako logo sada stoji na naslovnoj strani, u boksu "Sponzor dana" i u traci.')).toBeVisible()
-    /* Two frames of one picture: named in the first, and decoration in the second. */
-    expect(box.getByRole('img', { name: 'Logo sponzora Mint' })).toHaveAttribute('src', '/api/photos/77aa01bc')
-    expect(box.getAllByRole('presentation').map((one) => one.getAttribute('src'))).toEqual(['/api/photos/77aa01bc'])
+    /* Two frames of one logo: named in the first, and decoration in the second; each the cut of its place. */
+    expect(box.getByRole('img', { name: 'Logo sponzora Mint' })).toHaveAttribute('src', '/api/photos/77aa01bd')
+    expect(box.getAllByRole('presentation').map((one) => one.getAttribute('src'))).toEqual(['/api/photos/77aa01be'])
     expect(box.getByRole('button', { name: 'Ukloni logo' })).toBeVisible()
   }, SLOW)
 
@@ -130,7 +150,7 @@ describe('the logo of a sponsor, in its form', () => {
       expect(
         box.queryByText('Ovako logo sada stoji na naslovnoj strani, u boksu "Sponzor dana" i u traci.') !== null,
       ).toBe(said)
-      expect(box.getByRole('img', { name: 'Logo sponzora Mint' })).toHaveAttribute('src', '/api/photos/77aa01bc')
+      expect(box.getByRole('img', { name: 'Logo sponzora Mint' })).toHaveAttribute('src', '/api/photos/77aa01bd')
       expect(box.getByRole('button', { name: 'Ukloni logo' })).toBeVisible()
     },
     SLOW,
@@ -206,9 +226,27 @@ describe('the logo of a sponsor, in its form', () => {
     /* The front page in both its languages and the list are answers that are now wrong. */
     expect(timesDropped('sponsors')).toBe(strip + 2)
     expect(timesDropped('sponsors/all')).toBe(list + 1)
-    /* And the one that stands now can be taken down. */
+    /* And the one that stands now is drawn from what the route made of it, each frame from its own cut, and can
+       be taken down. */
+    expect(box.getByRole('img', { name: 'Logo sponzora Sofra' })).toHaveAttribute('src', SENT.boxLogo)
+    expect(box.getAllByRole('presentation').map((one) => one.getAttribute('src'))).toEqual([SENT.stripLogo])
     expect(box.getByRole('button', { name: 'Ukloni logo' })).toBeVisible()
     expect(box.getByText('Ovako logo sada stoji na naslovnoj strani, u boksu "Sponzor dana" i u traci.')).toBeVisible()
+  }, SLOW)
+
+  it('draws the logo as it was sent in both frames where the route could not cut it', async () => {
+    const user = setupUser()
+
+    serving(() => json({ logo: '/api/photos/ab12', boxLogo: null, stripLogo: null }))
+
+    const box = await theBoxOf(user, 'Sofra')
+
+    await choose(user, box, A_PNG)
+    await user.click(box.getByRole('button', { name: 'Sačuvaj logo' }))
+
+    expect(await box.findByText('Logo je sačuvan.')).toBeVisible()
+    expect(box.getByRole('img', { name: 'Logo sponzora Sofra' })).toHaveAttribute('src', '/api/photos/ab12')
+    expect(box.getAllByRole('presentation').map((one) => one.getAttribute('src'))).toEqual(['/api/photos/ab12'])
   }, SLOW)
 
   it('sends once for two presses that come before the answer', async () => {
@@ -234,7 +272,7 @@ describe('the logo of a sponsor, in its form', () => {
     await choose(user, box, A_PNG)
     await user.click(box.getByRole('button', { name: 'Sačuvaj logo' }))
     await user.click(box.getByRole('button', { name: 'Sačuvaj logo' }))
-    answer(json({ logo: '/api/photos/ab12' }))
+    answer(json(SENT))
 
     expect(await box.findByText('Logo je sačuvan.')).toBeVisible()
     expect(toTheLogo(asked)).toHaveLength(1)
@@ -277,7 +315,8 @@ describe('the logo of a sponsor, in its form', () => {
     fireEvent.change(box.getByLabelText('Izaberi logo'), { target: { files: [] } })
 
     expect(await box.findByText('Ovako logo sada stoji na naslovnoj strani, u boksu "Sponzor dana" i u traci.')).toBeVisible()
-    expect(box.getByRole('img', { name: 'Logo sponzora Mint' })).toHaveAttribute('src', '/api/photos/77aa01bc')
+    expect(box.getByRole('img', { name: 'Logo sponzora Mint' })).toHaveAttribute('src', '/api/photos/77aa01bd')
+    expect(box.getAllByRole('presentation').map((one) => one.getAttribute('src'))).toEqual(['/api/photos/77aa01be'])
     expect(box.getByRole('button', { name: 'Sačuvaj logo' })).toHaveAttribute('aria-disabled', 'true')
   }, SLOW)
 
@@ -324,4 +363,18 @@ describe('the logo of a sponsor, in its form', () => {
     expect(await screen.findByRole('heading', { name: 'Novi sponzor' })).toBeVisible()
     expect(screen.queryByRole('region', { name: 'Logo sponzora' })).toBeNull()
   }, SLOW)
+})
+
+describe('what the two frames draw, off the answer to a logo sent', () => {
+  it.each([
+    ['a cut for each place', SENT, { box: SENT.boxLogo, strip: SENT.stripLogo }],
+    ['a cut for the box only', { logo: '/o', boxLogo: '/b', stripLogo: null }, { box: '/b', strip: '/o' }],
+    ['no cut', { logo: '/o' }, { box: '/o', strip: '/o' }],
+    ['no logo named at all', {}, { box: 'data:sent', strip: 'data:sent' }],
+    ['something that is not an answer', 'nije odgovor', { box: 'data:sent', strip: 'data:sent' }],
+    ['nothing', null, { box: 'data:sent', strip: 'data:sent' }],
+    ['a field that is not an address', { logo: 7, boxLogo: true }, { box: 'data:sent', strip: 'data:sent' }],
+  ])('with %s', (_what, body, drawn) => {
+    expect(drawnIn(body, 'data:sent')).toEqual(drawn)
+  })
 })

@@ -48,6 +48,14 @@ import java.util.regex.Pattern;
  * English page as Serbian for a screen reader, which is the field {@link PageApi.Page} carries for the same
  * reason.
  *
+ * <p><b>EACH PLACE DRAWS THE LOGO CUT FOR IT, AND THE ORIGINAL WHERE THERE IS NO CUT.</b> Owner, PDL 19.12.2026:
+ * „Na nivou sponzora moraju da se sacuvaju i slike pogodnog formata za widget za sponzore i za donju straftu.”, and
+ * „portal sam pravi obe verzije (opseca prazan prostor i smanjuje za svako mesto) i čuva ih uz sponzora”. So the
+ * sponsor of the day is answered with its cut for the box and each sponsor of the strip with its cut for the strip
+ * ({@code sponsor_logo_cut}, V123), under the same field {@code logo}, so neither place can be handed the other's.
+ * A sponsor whose logo was sent before the cuts existed, or whose logo the cut could not read
+ * ({@link SponsorLogoApi}), has none, and is answered with the original, as it was until then.
+ *
  * <p><b>Nobody in either is not an error</b>: „kad nijedan sponzor nije u rotaciji, boksa nema i kalendar ide
  * do dna, kao danas” (the plan approved 24.11.2026). The answer is then {@code ofTheDay: null} and an empty
  * strip, and the front page is the page it has been since 20.11.2026.
@@ -78,7 +86,8 @@ class SponsorApi {
 	 * @param id          the sponsor, for the key of a list and nothing a reader is shown
 	 * @param name        the name, which is the link on the box and the name of the tile
 	 * @param url         where both lead, in a new window; never written out („Domen sponzora se ne ispisuje")
-	 * @param logo        the public address of the logo, the whole picture and never a cut
+	 * @param logo        the public address of the logo as this place draws it: its cut for the box or for the
+	 *                    strip, its empty rim cut away and made small (V123), or the original where it has none
 	 * @param description the two lines of the box, in {@code language}
 	 * @param language    the language {@code description} is really written in, {@code sr} or {@code en}
 	 */
@@ -94,7 +103,7 @@ class SponsorApi {
 	record FrontPage(Shown ofTheDay, List<Shown> strip) {
 	}
 
-	private record Row(long id, String name, String url, String digest, String descriptionSr,
+	private record Row(long id, String name, String url, String box, String strip, String descriptionSr,
 			String descriptionEn, boolean main, boolean inRotation, boolean inStrip) {
 	}
 
@@ -111,8 +120,13 @@ class SponsorApi {
 		}
 
 		boolean english = ENGLISH.equals(lang);
-		List<Row> rows = db.sql("select s.id, s.name, s.url, p.digest, s.description_sr, s.description_en,"
+		List<Row> rows = db.sql("select s.id, s.name, s.url, coalesce(bp.digest, p.digest) as box,"
+						+ " coalesce(sp.digest, p.digest) as strip, s.description_sr, s.description_en,"
 						+ " s.main, s.in_rotation, s.in_strip from sponsor s join photo p on p.id = s.logo_id"
+						+ " left join sponsor_logo_cut b on b.sponsor_id = s.id and b.place = 'box'"
+						+ " left join photo bp on bp.id = b.photo_id"
+						+ " left join sponsor_logo_cut st on st.sponsor_id = s.id and st.place = 'strip'"
+						+ " left join photo sp on sp.id = st.photo_id"
 						+ " order by s.main desc, s.position, s.id")
 				.query(Row.class).list();
 
@@ -121,16 +135,17 @@ class SponsorApi {
 				.map(one -> new InRotation(one.id(), one.main())).toList(), today);
 
 		Shown shown = ofTheDay.flatMap(id -> rows.stream().filter(one -> one.id() == id).findFirst())
-				.map(one -> shown(one, english)).orElse(null);
-		List<Shown> strip = rows.stream().filter(Row::inStrip).map(one -> shown(one, english)).toList();
+				.map(one -> shown(one, one.box(), english)).orElse(null);
+		List<Shown> strip = rows.stream().filter(Row::inStrip).map(one -> shown(one, one.strip(), english))
+				.toList();
 
 		return ResponseEntity.ok(new FrontPage(shown, strip));
 	}
 
-	private static Shown shown(Row row, boolean english) {
+	private static Shown shown(Row row, String digest, boolean english) {
 		boolean inEnglish = english && row.descriptionEn() != null;
 
-		return new Shown(row.id(), row.name(), row.url(), "/api/photos/" + row.digest(),
+		return new Shown(row.id(), row.name(), row.url(), "/api/photos/" + digest,
 				inEnglish ? row.descriptionEn() : row.descriptionSr(), inEnglish ? ENGLISH : THE_ORIGINAL);
 	}
 }
