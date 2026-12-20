@@ -1096,8 +1096,10 @@
   gap: var(--space-8);
 }
 
-/* „Sponzor dana" (PDL P24, owner 18.11.2026): the logo at the top, centred, the name centred under it,
-   both one link, and the description under them, aligned left (`home/Sponsor.tsx`).
+/* „Sponzor dana" (PDL P24, owner 18.11.2026): the logo at the top, centred, and under it the description,
+   aligned left (`home/Sponsor.tsx`). **Since 20.12.2026 the logo alone is the link and the name is not written
+   out** („Kako bi bilo da se izbaci linkovan naziv, nego da samo logo bude link?"): the height that took is the
+   calendar's (`home/rowsThatFit.ts`).
 
    **Changed 20.12.2026** (owner: „treba da se smanji visina, poveca logo"; then, after the first look:
    „NE BRE TAKO VECI, NEGO DUZI OBIM TEKSTA - ostaje font kakav je bio, ali vise teksta. A logo je sad
@@ -1105,7 +1107,16 @@
    and no taller, the logo is 82px tall (85 percent of the 96 it was for a day; 64 before), and the text is
    the 16px of the page, as it was, with more words in it. The text three times the size (48px) was tried
    and measured: the box came out 607px tall where it had been 424. A word that does not fit the column is
-   broken and never cut off or pushed out sideways (WCAG 1.4.10). */
+   broken and never cut off or pushed out sideways (WCAG 1.4.10).
+
+   **Closer together since 20.12.2026** (owner: „Smanji još boks za 5 px", PDL „Boks se smanjuje još oko 5 px"):
+   the title, the logo and the text stand 6px apart where the other cards of the page keep 10, which takes
+   8px off the box. The logo (82px) and the text (16px) are what they were. Measured: the calendar was 4.8px
+   short of a seventh race on 2026-09-30. */
+.home .sponsor-day {
+  gap: var(--space-6);
+}
+
 .sponsor-day__top {
   display: flex;
   align-items: center;
@@ -1114,9 +1125,7 @@
 
 .sponsor-day__link {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-10);
+  justify-content: center;
   border-radius: var(--radius-8);
   text-decoration: none;
 }
@@ -1129,12 +1138,6 @@
   inline-size: auto;
   max-inline-size: 100%;
   object-fit: contain;
-}
-
-.sponsor-day__name {
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
 
 .sponsor-day__text {
