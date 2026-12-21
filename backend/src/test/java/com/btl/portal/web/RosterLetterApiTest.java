@@ -318,7 +318,7 @@ class RosterLetterApiTest {
 		assertThat(remembered(ids.get("saraAccount"))).hasSize(1);
 		assertThat(send(THE_SUPERADMIN, "sara", "reminder", first).getStatus()).isEqualTo(200);
 		assertThat(remembered(ids.get("saraAccount"))).hasSize(2);
-		/* Sara's two with the slip, Tara's from abroad with PayPal and no attachment. */
+		/* Sara's two with the slip, Tara's from abroad with PayPal and no picture. */
 		verify(postman, times(2)).sendWith(any(Said.class), eq("sara-pisma@primer.rs"), any());
 		verify(postman, times(1)).send(any(Said.class), eq("tara-pisma@primer.rs"));
 	}

@@ -21,7 +21,7 @@ import java.util.Set;
  *
  * <p>The owner, 23.10.2026 (PDL „Poruka posle potvrde adrese i rok nedovršene registracije"): once
  * his address is confirmed, a member from Serbia is sent the payment details with the IPS QR code
- * attached and a member from abroad the PayPal details with no code, and in the owner's own words
+ * in the body of the letter (since 21.12.2026; first attached) and a member from abroad the PayPal details with no code, and in the owner's own words
  * „oslobođen ili pokriven balansom dobija poruku na koji je način njegova članarina izmirena". On
  * 24.10.2026 he chose, with my recommendation, F, for a member whose payment was recorded before he confirmed, and G, for a
  * balance that covers the whole fee while the membership has not been taken out of it yet; and he
@@ -55,7 +55,7 @@ public final class WhatTheWelcomeSays {
 	/** The six, by the letter of the example each one is. */
 	public enum Letter {
 
-		/** B: from Serbia, the slip and the code in the attachment. */
+		/** B: from Serbia, the slip and the code, a picture in the body of the HTML version. */
 		WITH_A_SLIP("welcomeWithASlip"),
 
 		/** C: from abroad, PayPal and no code. */
@@ -200,7 +200,7 @@ public final class WhatTheWelcomeSays {
 		return written(letter, in, reader, String.valueOf(season), membershipPage(portal, in));
 	}
 
-	/** B, with the payee and the amount written out beside the code in the attachment, for a man with no number. */
+	/** B, with the payee and the amount written out beside the code in the body, for a man with no number. */
 	public static Said withASlip(MailLanguage in, Gender reader, int season, String recipient, String account,
 			String amount, String purpose, Portal portal) {
 		return withASlip(in, reader, season, recipient, account, amount, purpose, portal, null);
