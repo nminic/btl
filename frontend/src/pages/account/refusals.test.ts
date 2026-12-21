@@ -422,6 +422,7 @@ const NOT_A_REASON_OF_A_CLASS_NOT_ON_THE_TABLE: Record<string, string[]> = {
     'reliable',
     'nobodyNamed',
     'unbound',
+    'pairedMemberLeft',
     'unknownReference',
     'anotherSeason',
     'noReference',

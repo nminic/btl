@@ -1552,7 +1552,7 @@ describe('the window of a statement (owner, 19.12.2026 and 20.12.2026, phase 3)'
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sezona' }), '2027')
 
     expect(within(rowOf('Milica Tasić')).queryByRole('button', { name: 'Potvrdi uplatu' })).toBeNull()
-    expect(within(rowOf('Milica Tasić')).getByRole('button', { name: 'Uplata 2028' })).toBeVisible()
+    expect(within(rowOf('Milica Tasić')).getByRole('button', { name: 'Uplata za 2028' })).toBeVisible()
 
     server.stop()
   }, SLOW)
@@ -1584,13 +1584,13 @@ describe('the window of a statement (owner, 19.12.2026 and 20.12.2026, phase 3)'
 
     await user.click(
       within(rowOf('Nikola Jovanović')).getByRole('button', {
-        name: 'Obriši prijavu: Nikola Jovanović, nije dostupno dok čeka uparena uplata',
+        name: 'Obriši prijavu: Nikola Jovanović, nije dostupno dok uparena uplata čeka',
       }),
     )
 
     const held = await screen.findByRole('dialog', { name: 'Obriši prijavu: nije dostupno' })
 
-    expect(within(held).getByText('Brisanje nije dostupno dok se uplata ne razreši ili odveže.')).toBeVisible()
+    expect(within(held).getByText('Brisanje nije dostupno dok se uplata ne razreši ili ne odveže.')).toBeVisible()
 
     /* „Pregledaj uplatu” opens the window of a statement; „Odveži stavku” stands on the row's own „Potvrdi uplatu”. */
     await user.click(within(held).getByRole('button', { name: 'Pregledaj uplatu' }))
@@ -1656,8 +1656,8 @@ describe('every way through the window of a statement (phase 3)', () => {
     await user.upload(pick, new File(['%PDF-1.7'], 'izvod.pdf', { type: 'application/pdf' }))
     expect(
       await within(sheet).findByText(
-        'Izvod broj 9 od 18.12.2026. je učitan. Ništa se ne knjiži samo. Uplate koje čekaju tvoju potvrdu: 1, od' +
-          ' toga pouzdano uparenih: 1. Uplate koje su već bile evidentirane: 0.',
+        'Izvod broj 9 od 18.12.2026. je učitan. Ništa se ne knjiži samo od sebe. Uplate koje čekaju tvoju potvrdu: 1, a' +
+          ' među njima je pouzdano uparenih: 1. Uplate koje su već bile evidentirane: 0.',
       ),
     ).toBeVisible()
 
@@ -1734,10 +1734,10 @@ describe('every way through the window of a statement (phase 3)', () => {
 
     await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Ispravi' }))
     await user.type(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'), 'Milica')
-    expect(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi Milica Tasić · bez broja' })).toBeVisible()
+    expect(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Milica Tasić · bez broja' })).toBeVisible()
     await user.clear(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'))
     await user.type(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'), 'Petar')
-    await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi Petar Lazić · 000027' }))
+    await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Petar Lazić · 000027' }))
 
     let decision = await theWindowNamed('Aktiviranje članstva, 2027')
 
@@ -1747,7 +1747,7 @@ describe('every way through the window of a statement (phase 3)', () => {
     sheet = await theWindowNamed('Import izvoda')
     await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Ispravi' }))
     await user.type(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'), 'Petar')
-    await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi Petar Lazić · 000027' }))
+    await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Petar Lazić · 000027' }))
     decision = await theWindowNamed('Aktiviranje članstva, 2027')
     await user.click(within(decision).getByRole('button', { name: 'Aktiviraj' }))
     await screen.findByText('Uplata je upisana.')
@@ -1823,9 +1823,9 @@ describe('every way through the window of a statement (phase 3)', () => {
     await table()
     await user.click(screen.getByRole('button', { name: /^Svi takmičari/ }))
 
-    /* A man with a number: „Sve sezone · Uplata 2027”, which opens his activation of the season on sale. */
+    /* A man with a number: „Sve sezone · Uplata za 2027”, which opens his activation of the season on sale. */
     expect(within(rowOf('Petar Lazić')).getByRole('button', { name: 'Sve sezone' })).toBeVisible()
-    await user.click(within(rowOf('Petar Lazić')).getByRole('button', { name: 'Uplata 2027' }))
+    await user.click(within(rowOf('Petar Lazić')).getByRole('button', { name: 'Uplata za 2027' }))
     await user.click(within(await theWindowNamed('Aktiviranje članstva, 2028')).getByRole('button', { name: 'Odustani' }))
 
     /* Two lines of another season: „Uplate (2)”, which opens the window of a statement. */
@@ -1838,7 +1838,7 @@ describe('every way through the window of a statement (phase 3)', () => {
 
     const buys = await theWindowNamed('Aktiviranje članstva, 2028')
 
-    expect(within(buys).getByText(/Potvrda kupuje sezonu 2028, sezonu u prodaji\./)).toBeVisible()
+    expect(within(buys).getByText(/Potvrdom se kupuje sezona 2028, koja je sada u prodaji\./)).toBeVisible()
     await user.click(within(buys).getByRole('button', { name: 'Odustani' }))
 
     /* The box of the season opens the activation with no line, and so with no „Odveži stavku”. */

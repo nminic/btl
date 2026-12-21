@@ -68,7 +68,7 @@ describe('why a payment on a statement waits', () => {
       (one) => one[1] ?? '',
     )
 
-    expect(declared, 'the class names no reason, so this measures nothing').toHaveLength(13)
+    expect(declared, 'the class names no reason, so this measures nothing').toHaveLength(14)
     expect(Object.keys(WHY_IT_WAITS).sort()).toEqual([...declared].sort())
   })
 
@@ -178,6 +178,7 @@ describe('the four groups of the window of a statement', () => {
     ['twoLines', 'waiting', 'manual'],
     ['aCancelledPayment', 'waiting', 'manual'],
     ['noNumber', 'waiting', 'manual'],
+    ['pairedMemberLeft', 'waiting', 'manual'],
     ['reliable', 'alreadyRecorded', 'already'],
   ])('the word %s on a line %s is the group %s', (word, state, group) => {
     const line = linesIn([aLine({ waitsBecause: word, state })])?.[0]

@@ -107,8 +107,8 @@ describe('the statement box', () => {
 
     expect(
       await screen.findByText(
-        'Izvod broj 1 od 23.10.2026. je učitan. Ništa se ne knjiži samo. Uplate koje čekaju tvoju potvrdu: 1,' +
-          ' od toga pouzdano uparenih: 0. Uplate koje su već bile evidentirane: 1.',
+        'Izvod broj 1 od 23.10.2026. je učitan. Ništa se ne knjiži samo od sebe. Uplate koje čekaju tvoju potvrdu: 1,' +
+          ' a među njima je pouzdano uparenih: 0. Uplate koje su već bile evidentirane: 1.',
       ),
     ).toBeVisible()
     expect(screen.getByText('Već evidentirano: Duško Kunić (000004), Beograd, sezona 2027')).toBeVisible()

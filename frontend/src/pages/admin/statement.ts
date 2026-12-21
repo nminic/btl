@@ -154,6 +154,7 @@ export const WHY_IT_WAITS: Record<string, string> = {
   reliable: 'review.statement.why.reliable',
   nobodyNamed: 'review.statement.why.nobodyNamed',
   unbound: 'review.statement.why.unbound',
+  pairedMemberLeft: 'review.statement.why.pairedMemberLeft',
   noNumber: 'review.statement.why.noNumber',
   notTheSeasonOnSale: 'review.statement.why.notTheSeasonOnSale',
   aPaymentStands: 'review.statement.why.aPaymentStands',
