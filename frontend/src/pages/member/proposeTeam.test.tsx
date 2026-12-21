@@ -352,7 +352,7 @@ describe('a proposal a member sends', () => {
        happened to a comment he posted. */
     const user = setupUser()
     const { router } = renderAt(
-      '/sr/administracija/verifikacija/komentari',
+      '/sr/administracija/verifikacija/trkacki-profil',
       'moderator',
       '000002',
       undefined,
@@ -394,7 +394,7 @@ describe('a proposal a member sends', () => {
     try {
       const user = setupUser()
       const { router } = renderAt(
-        '/sr/administracija/verifikacija/komentari',
+        '/sr/administracija/verifikacija/trkacki-profil',
         'moderator',
         '000002',
         undefined,

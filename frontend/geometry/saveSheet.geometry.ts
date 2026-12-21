@@ -57,7 +57,9 @@ for (const at of WIDTHS) {
 
         return { left: found.left, right: found.right, top: found.top, bottom: found.bottom }
       }
-      const dialog = document.querySelector('[role="dialog"]')
+      /* The question, and not the window „Podaci događaja” the form stands in since phase 4 of „Događaji”: the last dialog
+         drawn, which is the one over the other. */
+      const dialog = [...document.querySelectorAll('[role="dialog"]')].at(-1) ?? null
 
       if (dialog === null) {
         return null

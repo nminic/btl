@@ -190,8 +190,10 @@ for (const at of NARROW) {
 
     const opened = await boxes(page)
 
-    /* Five: the queue „Novi timovi” left the verification with phase 3 of the screen „Timovi” (21.12.2026), so six became five. */
-    expect(opened.links.length).toBe(5)
+    /* Two: the queue „Novi timovi” left the verification with phase 3 of the screen „Timovi”, and „Rezultati”, „Komentari” and
+       „Unos rezultata za događaj” with phase 4 of the screen „Događaji” (21.12.2026), so six became two: Uplate and Trkački
+       profil. */
+    expect(opened.links.length).toBe(2)
     /* The list says its words, and draws no drawing. */
     expect(opened.links.every((one) => one.symbol === null)).toBe(true)
     /* Under the row of buttons, not between them. */

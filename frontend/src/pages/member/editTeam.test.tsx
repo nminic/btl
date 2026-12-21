@@ -318,7 +318,7 @@ describe('the form a team is changed on', () => {
        without the first half the case would pass with or without the drop. The same case as the
        proposal's (`proposeTeam.test.tsx`), for the other write that queues a row of the teams. */
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000001')
+    const { router } = renderAt('/sr/administracija/verifikacija/trkacki-profil', 'moderator', '000001')
 
     await screen.findByRole('list', { name: /Čeka/ })
 

@@ -2,6 +2,7 @@ import { configure, fireEvent, getConfig, screen, waitFor, within } from '@testi
 import sr from '../../i18n/sr.json'
 import { must } from '../../test/at'
 import { renderAt } from '../../test/render'
+import { THE_COMMENTS_WAITING, openTheWaitingComments } from '../../test/theScreenOfEvents'
 import { did, refused, serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
@@ -620,11 +621,12 @@ describe('when the route says the picture is not the one the card drew', () => {
         expect(screen.getByRole('alert')).toHaveTextContent(SOMEBODY_ANSWERED_IT_ALREADY)
       })
 
-      await user.click(screen.getByRole('link', { name: /Komentari/ }))
+      /* The payments, since the comments are no queue of the strip after phase 4 of „Događaji”. */
+      await user.click(screen.getByRole('link', { name: /Uplate i aktivacija/ }))
 
       /* The other queue's own heading, so the assertion below is made on the other queue and not
-         on the one just left, which also says „Nema nijedne stavke na čekanju." */
-      await screen.findByRole('heading', { level: 1, name: 'Komentari' })
+         on the one just left. */
+      await screen.findByRole('heading', { level: 1, name: 'Uplate i aktivacija članova' })
       expect(screen.queryByRole('alert')).toBeNull()
     } finally {
       stop()
@@ -638,11 +640,13 @@ describe('when the route says the picture is not the one the card drew', () => {
        Asserted by waiting for the sentence and then for the macrotask a read would have taken, since
        „no second read" cannot be waited for. */
     let reads = 0
+    /* On an event the screen „Događaji” draws, whose window holds the comments since its phase 4 (the plan of 20.12.2026). */
     const aComment = {
       ...aBiography,
       queue: 'comments' as const,
       kind: '' as const,
-      subject: 'Trka na Ovčaru',
+      subject: 'Srebrno jezero polumaraton',
+      subjectId: '1114',
     }
     const { stop } = serverThat((path) => {
       if (path === '/api/verification') {
@@ -657,17 +661,19 @@ describe('when the route says the picture is not the one the card drew', () => {
     try {
       const user = setupUser()
 
-      renderAt(`/sr/${QUEUE.comments.path}`, 'superadmin')
-      await screen.findByRole('list', { name: /Čeka/ })
+      renderAt(THE_COMMENTS_WAITING, 'superadmin')
 
-      await user.click(cardOf('Trka na Ovčaru').getByRole('button', { name: 'Odobri' }))
+      const window = within(await openTheWaitingComments(user))
+      const before = reads
 
-      expect(await cardOf('Trka na Ovčaru').findByRole('alert')).toHaveTextContent(
-        SOMEBODY_ANSWERED_IT_ALREADY,
-      )
+      expect(before, 'the list was never read').toBeGreaterThan(0)
+
+      await user.click(window.getByRole('button', { name: 'Odobri' }))
+
+      expect(await window.findByRole('alert')).toHaveTextContent(SOMEBODY_ANSWERED_IT_ALREADY)
       await new Promise((resolve) => setTimeout(resolve, 50))
 
-      expect(reads).toBe(1)
+      expect(reads).toBe(before)
     } finally {
       stop()
     }
