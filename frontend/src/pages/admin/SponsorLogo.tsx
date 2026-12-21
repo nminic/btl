@@ -24,7 +24,7 @@ function drawnOf(sponsor: SponsorEntered): Drawn | null {
  * same and refused by the route, which knows a picture by its bytes and never by its name
  * (`SponsorLogoApi`, ADL A12a), and the refusal is said here.
  */
-const THE_TYPES_OFFERED = 'image/png,image/webp,image/jpeg'
+export const THE_TYPES_OFFERED = 'image/png,image/webp,image/jpeg'
 
 /**
  * THE LOGO OF A SPONSOR, IN ITS FORM, SENT AND TAKEN DOWN AT ONCE (owner, PDL 24.11.2026: „Potrebno mi je

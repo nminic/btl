@@ -56,6 +56,9 @@ export const SYMBOL = {
   /* „Nova trka” in the column Akcije of the screen „Događaji” (the plan of 20.12.2026: „⎘ Kopiraj događaj · ＋ Nova
      trka · × Obriši događaj”). */
   plus: 'plus',
+  /* „Pogledaj na naslovnoj” in the column Akcije of the screen „Sponzori” (the plan of 21.12.2026: „ikonice: Pogledaj na
+     naslovnoj, Obriši sponzora”, drawn there as „◫”): a frame with a band along its foot, the front page with its strip. */
+  frontPage: 'frontPage',
 } as const
 
 export type ActionSymbol = (typeof SYMBOL)[keyof typeof SYMBOL]

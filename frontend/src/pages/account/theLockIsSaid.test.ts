@@ -378,7 +378,12 @@ const OPENING: { file: string; how: How; why: string }[] = [
   {
     file: 'pages/admin/AdminSponsors.tsx',
     how: 'says',
-    why: 'MY REASONING, read off the code on 24.11.2026: saving a sponsor goes through `ServerSaid` in the form, and its deletion and the two arrows of the order keep the answer beside its row and draw it through `ServerSaid`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
+    why: 'MY REASONING, read off the code on 21.12.2026: a press of a switch and of an arrow says every answer that is not done through `ServerSaid` in the bubble in the corner (owner, 20.12.2026, „Poruka o ishodu”); the windows are `SponsorWindows.tsx`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
+  },
+  {
+    file: 'pages/admin/SponsorWindows.tsx',
+    how: 'says',
+    why: 'MY REASONING, read off the code on 21.12.2026: the form of a sponsor hands its refusal to `EntityEditor` through `ServerSaid` as the old screen did, a logo of a new sponsor refused is said through `ServerSaid` in the window of its logo, and the deletion keeps every answer that is not done and draws it through `ServerSaid` in its window. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
   },
   {
     file: 'pages/admin/SponsorLogo.tsx',

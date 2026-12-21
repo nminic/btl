@@ -760,6 +760,34 @@ describe('a sentence with a value put into it', () => {
       /* „Logo sponzora {name}", the name of a sponsor's logo in its box in the administration: the sponsor's
          own name after „sponzora", which names it and is not declined. */
       'sponsorLogo.alt',
+      /* THE SCREEN „SPONZORI” (21.12.2026): a sponsor's name after a colon or after the word „sponzor” it stands beside
+         („Sponzor Sofra je sada u traci.”), which names it and is not declined, so a name of either gender reads the same;
+         a count of sponsors standing alone before „u boksu” and „u traci”, which takes no noun; the letters of a
+         description against its ceiling („Srpski · 46/200”); and a place in the strip written as an ordinal figure. */
+      'sponsorTable.addLogoNamed',
+      'sponsorTable.boxNamed',
+      'sponsorTable.dataTitle',
+      'sponsorTable.english',
+      'sponsorTable.frontPageNamed',
+      'sponsorTable.inTheBox',
+      'sponsorTable.inTheStrip',
+      'sponsorTable.logoNamed',
+      'sponsorTable.main',
+      'sponsorTable.mainTakesOver',
+      'sponsorTable.now',
+      'sponsorTable.nowBoxOnly',
+      'sponsorTable.nowStripOnly',
+      'sponsorTable.onWithoutALogo',
+      'sponsorTable.outOfTheBox',
+      'sponsorTable.outOfTheStrip',
+      'sponsorTable.place',
+      'sponsorTable.saved',
+      'sponsorTable.savedLogoNot',
+      'sponsorTable.serbian',
+      'sponsorTable.stripNamed',
+      'sponsorTable.unseenBoth',
+      'sponsorTable.unseenBox',
+      'sponsorTable.unseenStrip',
       /* THE SCREEN „TIMOVI” (20.12.2026): the name of a team or a member, a member number, a season, the number of
          members (a plural, so the case is the dictionary's), the words a reader searched for, and the day an item
          was sent. */
