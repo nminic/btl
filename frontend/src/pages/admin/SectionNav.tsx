@@ -9,7 +9,7 @@ import { formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { EVENT_TABLE_PATH } from './eventTableList'
 import { useMayOpen, usePermittedEntities } from './mayOpen'
-import { QUEUE, standsInTheStrip } from './queues'
+import { QUEUE, carriesANumberInTheStrip, standsInTheStrip } from './queues'
 import { useQueueCounts } from './useQueueCounts'
 import { ROSTER_PATH } from './rosterList'
 import { useRosterCount } from './useRosterCount'
@@ -362,7 +362,8 @@ function useDrawnSections(): Drawn[] {
             path: queue.path,
             label: t(queue.labelKey),
             symbol: queue.symbol,
-            count,
+            /* No number on the two rows whose work the screen „Događaji” counts (`carriesANumberInTheStrip`); the row stays, to be clicked. */
+            count: carriesANumberInTheStrip(queue, mayOpen(EVENT_TABLE_PATH)) ? count : undefined,
           })),
         /* AND THE MODERATOR'S OWN SCREEN, „Unos rezultata za događaj” (PDL P9, the
            item approved 19.10.2026), under the queue whose right opens it, with no

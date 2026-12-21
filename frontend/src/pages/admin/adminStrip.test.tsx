@@ -165,12 +165,11 @@ describe('the strip', () => {
     server = serve(waitingOf(3, 2, 1))
     renderAt('/sr/administracija/clanovi', 'superadmin')
 
-    /* Results nought, payments four (the sample's accounts), teams three, profile two, comments one. */
+    /* Payments four (the sample's accounts), teams three, profile two. Results and comments are a row with no tally at all,
+       whatever waits in them: the screen „Događaji” counts that work (`carriesANumberInTheStrip`). */
     const said = [
-      ['Rezultati', 0],
       ['Uplate i aktivacija članova', 4],
       ['Trkački profil', 2],
-      ['Komentari', 1],
     ] as const
 
     for (const [name, count] of said) {
@@ -180,6 +179,12 @@ describe('the strip', () => {
       expect(tally.textContent).toBe(String(count))
       expect(tally.getAttribute('aria-hidden')).toBe('true')
       expect(tally.classList.contains('adminsection__count--waiting')).toBe(count > 0)
+    }
+
+    for (const name of ['Rezultati', 'Komentari']) {
+      expect(
+        (await queues().findByRole('link', { name })).querySelector('.adminsection__count'),
+      ).toBeNull()
     }
 
     /* The teams are not a row of the verification any more: their three are the tally of the screen „Timovi”, in the records,
@@ -196,10 +201,10 @@ describe('the strip', () => {
   })
 
   it('says more than 99 as „99+”, and the name says the whole number', async () => {
-    server = serve(waitingOf(0, 0, 120))
+    server = serve(waitingOf(0, 120, 0))
     renderAt('/sr/administracija/clanovi', 'superadmin')
 
-    const link = await queues().findByRole('link', { name: 'Komentari, 120 na čekanju' })
+    const link = await queues().findByRole('link', { name: 'Trkački profil, 120 na čekanju' })
 
     expect(must(link.querySelector('.adminsection__count'), 'the tally').textContent).toBe('99+')
   })

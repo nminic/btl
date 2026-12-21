@@ -471,7 +471,7 @@ describe('the queue of results as the server answers it', () => {
     }
   })
 
-  it('counts beside Rezultati what the server answers, and drops one the moment it is decided', async () => {
+  it('leaves Rezultati with no number, which the screen „Događaji” says instead, and drops one the moment it is decided', async () => {
     const user = setupUser()
     const server = serverWith(RUNS)
 
@@ -482,15 +482,21 @@ describe('the queue of results as the server answers it', () => {
         within(screen.getByRole('navigation', { name: 'Odeljak Verifikacija' })).getByRole('link', {
           name: /Rezultati/,
         })
+      const events = () =>
+        within(screen.getByRole('navigation', { name: 'Odeljak Podaci' })).getByRole('link', { name: /^Događaji \(novi ekran\)/ })
+      const tally = () => events().querySelector('.adminsection__count')?.textContent
 
       await rowOf(RUNNER)
-      expect(within(results()).getByText('5')).toBeVisible()
+      /* The row stays to be clicked and carries no tally of its own (`carriesANumberInTheStrip`); the number is the screen's. */
+      expect(results().querySelector('.adminsection__count')).toBeNull()
+      /* The tasks of the work list the sample holds, which is a number the strip draws beside the screen and nowhere else. */
+      await waitFor(() => expect(tally()).toBe('8'))
 
       await user.click((await rowOf(RUNNER)).getByRole('button', { name: sr.review.approve }))
 
       await untilItHasAnswered()
 
-      expect(within(results()).getByText('4')).toBeVisible()
+      await waitFor(() => expect(tally()).toBe('7'))
     } finally {
       server.stop()
     }

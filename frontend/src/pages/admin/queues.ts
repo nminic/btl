@@ -195,6 +195,26 @@ export function standsInTheStrip(queue: Queue): boolean {
 }
 
 /**
+ * WHETHER THE ROW OF A QUEUE CARRIES A NUMBER IN THE STRIP, which is every row that stands there but the two whose work the
+ * screen „Događaji” already counts: „Rezultati” (the reports, corrections and new races of its work list) and „Komentari”
+ * (the comments that wait on its events). The rows stay, to be clicked, and the number is the screen's alone (owner,
+ * 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)", (e): „Dok stari ekrani stoje, stara stavka trake čiji
+ * posao već broji novi ekran (npr. „Komentari”, čije komentare broji „Događaji”) gubi broj, a ostaje da se klikne;
+ * zaglavlje je zbir onoga što traka pokazuje, i svaka stavka se broji jednom.”). Read by the strip (`SectionNav`) and by the
+ * number in the header (`app/Shell`), so the header is the sum of the numbers the strip draws and the two cannot part.
+ *
+ * @param eventsScreenCounts whether the reader may open the screen „Događaji”, which is whether it counts anything for him:
+ *        a reader who may not (my derivation from the same decision, there is nobody else to count that work) keeps the
+ *        numbers on the two rows, as he had them, and the screen adds nothing for him
+ */
+export function carriesANumberInTheStrip(queue: Queue, eventsScreenCounts: boolean): boolean {
+  return (
+    standsInTheStrip(queue) &&
+    !(eventsScreenCounts && (queue.id === QUEUE.results.id || queue.id === QUEUE.comments.id))
+  )
+}
+
+/**
  * Whether this item can be handed back at all.
  *
  * One queue asks for a reason the member is meant to act on, and there the

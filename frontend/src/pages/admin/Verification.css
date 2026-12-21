@@ -254,6 +254,12 @@
 .pending__item {
   padding: var(--space-10) var(--space-12);
   gap: 0;
+  /* THE CARD MAY BE NARROWER THAN ITS FIELDS WANT TO BE. It stands in `.submissions`, a grid with one column of no stated
+     width, whose column is as wide as the widest minimum its cards ask for, and an open „Ispravi” asks for the width of a
+     text field (measured 21.12.2026 in Chrome at 360px: the card ran from 36 to 380 in a sheet that ends at 344, and the
+     sheet clipped the right edge of the fields, the „Sakrij” button and the line with the sender). With the minimum at
+     nought the column is the width of the sheet and the fields fit it (`geometry/teamWindowCard.geometry.ts`). */
+  min-inline-size: 0;
 }
 
 .pending__who {

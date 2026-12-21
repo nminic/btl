@@ -1183,8 +1183,10 @@ describe('payment payloads', () => {
 
     const sector = within(await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' }))
 
-    expect(sector.getByRole('link', { name: /^Rezultati, / })).toHaveAccessibleName(
-      /^Rezultati, \d+ (na čekanju|na čekanja|nema)/,
+    /* „Uplate”, and not „Rezultati” or „Komentari”: those two rows lose their number for the superadmin, whose screen „Događaji”
+       counts that work (`carriesANumberInTheStrip`), and a row with no number has no name to say it in. */
+    expect(sector.getByRole('link', { name: /^Uplate i aktivacija članova, / })).toHaveAccessibleName(
+      /^Uplate i aktivacija članova, \d+ (na čekanju|na čekanja|nema)/,
     )
   })
 
@@ -1390,7 +1392,11 @@ describe('verification', () => {
 
     // Nought is shown as well, unlike the ducat in the header: here it is the
     // answer to "is there anything left", and nothing is not an answer.
-    expect(within(nav.getByRole('link', { name: /Rezultati/ })).getByText('0')).toBeVisible()
+    expect(within(nav.getByRole('link', { name: /Uplate i aktivacija/ })).getByText('4')).toBeVisible()
+    /* And the two rows whose work the screen „Događaji” counts stay in the strip with no number at all, not even nought. */
+    for (const name of ['Rezultati', 'Komentari']) {
+      expect(nav.getByRole('link', { name }).querySelector('.adminsection__count')).toBeNull()
+    }
   })
 
   it('names the queue for the tab and the screen reader, and nowhere on the screen', async () => {
