@@ -7,7 +7,7 @@ import { Prompt } from '../../components/Prompt'
 import { Stars } from '../../components/Stars'
 import { outsideHost, outsideLink } from '../../data/outsideLink'
 import { raceKind } from '../../data/raceKind'
-import { RATING_MARKS, type PendingItem, type Race, type Result } from '../../data/types'
+import { RATING_MARKS, type BtlEvent, type PendingItem, type Race, type Result } from '../../data/types'
 import { AskedLabel } from '../../forms/AskedLabel'
 import { formatDistance, formatNumber, formatNumericDate, formatShortDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
@@ -197,6 +197,8 @@ export function RunWindow({
   count,
   next,
   frozen,
+  events,
+  races,
   onClose,
 }: {
   task: RunTask
@@ -209,6 +211,9 @@ export function RunWindow({
   next: EventTask | undefined
   /** The seasons the freeze has written down, or nothing while not known. */
   frozen: readonly number[] | null
+  /** The events and the races the screen has read, which the panel that names a race offers (`RaceForTheRun`). */
+  events: BtlEvent[]
+  races: Race[]
   onClose: () => void
 }) {
   const { locale, t } = useI18n()
@@ -442,6 +447,8 @@ export function RunWindow({
         {placing !== null && (
           <RaceForTheRun
             placing={placing}
+            events={events}
+            races={races}
             deciding={deciding}
             working={working}
             approveKey={KEY.approve}

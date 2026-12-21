@@ -367,6 +367,8 @@ export function EventTable() {
         count={order.length}
         next={order[at]}
         frozen={frozen}
+        events={everyEvent}
+        races={everyRace}
         onClose={close}
       />
     )

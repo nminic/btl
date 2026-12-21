@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
+import type { BtlEvent, Race } from '../../data/types'
 import { useToday } from '../../clock/useClock'
 import { raceKind } from '../../data/raceKind'
-import { combinePair, useEvents, useRaces } from '../../data/useResource'
 import { AskedLabel } from '../../forms/AskedLabel'
 import { dogadjaj, unosRezultata } from '../../forms/definitions'
 import { PlaceField } from '../../forms/PlaceField'
@@ -56,6 +56,8 @@ import type { Answered } from './verificationWrites'
  */
 export function RaceForTheRun({
   placing,
+  events,
+  races,
   deciding,
   working,
   onChange,
@@ -64,6 +66,13 @@ export function RaceForTheRun({
   approveKey,
 }: {
   placing: Placing
+  /**
+   * The events and the races the screen „Događaji” has read: handed in rather than read here, because the panel stands
+   * only in a window over that screen's table, which draws nothing until both are here (phase 4 of „Događaji”, the plan
+   * of 20.12.2026). Read here, the panel answered a loading and a failed read that its one screen never lets it meet.
+   */
+  events: BtlEvent[]
+  races: Race[]
   deciding: boolean
   /** Whether the decision about the run this panel is open over is out with the route. */
   working: boolean
@@ -75,34 +84,28 @@ export function RaceForTheRun({
 }) {
   const { locale, t } = useI18n()
   const today = useToday()
-  const events = useEvents()
-  const races = useRaces()
   /* The events of the run's year, as the member's form offers events, and the races of the event
      linked, as it offers races: once for the data and not on every letter typed, and empty until
      both files are here (`member/NewResult.tsx` says why both). */
   const year = Number(placing.day.slice(0, 4))
   const offeredEvents = useMemo(
-    () => (events.status === 'ready' ? eventsToOffer(events.data, [year], today) : []),
+    () => eventsToOffer(events, [year], today),
     [events, year, today],
   )
   const linked = placing.event?.eventId
   const offered = useMemo(
     () =>
-      events.status === 'ready' && races.status === 'ready' && linked !== undefined
+      linked !== undefined
         ? racesToOffer(
-            events.data.filter((one) => one.id === linked),
-            races.data,
+            events.filter((one) => one.id === linked),
+            races,
             today,
             locale,
           )
         : [],
     [events, races, linked, today, locale],
   )
-  /* The two files as one read, so a list that could not be read SAYS so under the box, with the
-     way to ask again, rather than passing for a calendar with no race in it (decision of
-     03.10.2026, `forms/types.ts`, `UnreadableList`). */
-  const offering = combinePair(events, races)
-  const known = races.status === 'ready' ? races.data : []
+  const known = races
   const asked = figuresFor(placing, known)
   const errors = whatIsWrong(placing, known)
   const wrong = [...errors.values()][0] ?? null
@@ -135,9 +138,6 @@ export function RaceForTheRun({
             }}
             value={placing.eventName}
             suggestions={offeredEvents}
-            unreadable={
-              events.status === 'error' ? { said: t('data.error'), named: t('admin.events'), read: events } : undefined
-            }
             onType={(next) => onChange(typingTheEvent(placing, next, offeredEvents))}
             onChoose={(one) => onChange(choosingTheEvent(placing, one))}
           />
@@ -160,9 +160,6 @@ export function RaceForTheRun({
             }}
             value={placing.raceName}
             suggestions={offered}
-            unreadable={
-              offering.status === 'error' ? { said: t('data.error'), named: t('event.races'), read: offering } : undefined
-            }
             /* Typing over a chosen race lets go of it (owner, 23.08.2026, for the member's form):
                a name typed freely is a race the approval makes, not the one that was chosen. */
             onType={(next) => onChange({ ...placing, raceName: next, chosen: null })}
