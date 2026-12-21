@@ -2190,9 +2190,9 @@
     "hiddenUntil": "hidden until {day}",
     "frozenOn": "frozen {day}",
     "outside": {
-      "one": "· {count} race not in the competition",
-      "few": "· {count} races not in the competition",
-      "other": "· {count} races not in the competition"
+      "one": "· {count} race not in it",
+      "few": "· {count} races not in it",
+      "other": "· {count} races not in it"
     },
     "addRace": "Add a race",
     "onlyDropping": "only dropping",
