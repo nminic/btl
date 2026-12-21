@@ -292,9 +292,13 @@
     text-underline-offset: 2px;
   }
 
-  .league-table__icons {
+  /* On a card the two actions carry their words, so the pair may be wider than the card: it takes the whole line
+     and breaks between the two, instead of standing past the edge of the screen (measured at 360 and 768). */
+  .league-table .two-lines__first > .league-table__icons {
+    flex: 1 1 100%;
     flex-wrap: wrap;
-    gap: var(--space-12);
+    min-inline-size: 0;
+    gap: var(--space-6) var(--space-12);
   }
 }
 
