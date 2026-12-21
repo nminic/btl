@@ -38,6 +38,7 @@ import { holding, hisInbox } from './support/inbox.ts'
 import { aMark, aPaidMember, aPictureOfNoise, theSuperadmin, type Member } from './support/league.ts'
 import { aVisitor, aVisitorWith, open, untilItStopsTalking, type Visit } from './support/opening.ts'
 import { Person } from './support/portal.ts'
+import { literally } from './support/reading.ts'
 import { aModeratorWith, digestIn, theDigestOf, theModeratorWithoutTheRight } from './support/profile.ts'
 import { THE_WINDOW_IS_OPEN_ON } from './support/seed.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
@@ -142,16 +143,37 @@ async function theLogosHeIsServed(editor: Member, team: PublicTeam): Promise<{ w
   return { waiting: photo('waiting'), standing: photo('standing') }
 }
 
-/** The administration's form of a team, opened from its row, with the logo panel under it. */
+/** The row of a team on the screen „Timovi”, on the view of all the teams (phase 3 of it, 21.12.2026: no table of forms any more, a window per action). */
+async function theRowOfTheTeam(desk: Visit, name: string) {
+  await open(desk, `${state.portal}/sr/administracija/timovi?prikaz=svi`)
+
+  const row = desk.page.getByRole('row').filter({ hasText: name })
+
+  await expect(row, `the table of teams does not hold ${name} once`).toHaveCount(1)
+
+  return row
+}
+
+/** The administration's window „Podaci tima” of a team, opened from the name in its row. */
 async function opensTheTeamInTheAdministration(desk: Visit, name: string) {
-  await open(desk, `${state.portal}/sr/administracija/timovi`)
-  await press(desk.page.getByRole('button', { name: words('admin.form.openNamed', { name }), exact: true }))
+  await press((await theRowOfTheTeam(desk, name)).getByRole('button', { name, exact: true }))
 
-  const form = desk.page.getByRole('form', { name: words('admin.form.edit.teams') })
+  const form = desk.page.getByRole('dialog', { name: words('teamTable.dataTitle', { team: name }) })
 
-  await shown(form, 'the administration\'s form of the team did not open')
+  await shown(form, 'the administration\'s window of the team did not open')
 
   return form
+}
+
+/** The administration's window „Logo tima” of a team, opened from the logo in its row, with the logo panel in it. */
+async function opensTheLogoOfTheTeam(desk: Visit, name: string) {
+  await press((await theRowOfTheTeam(desk, name)).getByRole('button', { name: new RegExp(`^(${literally(words('teamTable.logo'))}|${literally(words('teamTable.addLogo'))})$`) }))
+
+  const window = desk.page.getByRole('dialog', { name: words('teamTable.logoTitle', { team: name }) })
+
+  await shown(window, 'the administration\'s window of the logo of the team did not open')
+
+  return window
 }
 
 /** The administration's logo panel of a team: a picture chosen, its circle open, and „Sačuvaj logo" pressed. */
@@ -171,10 +193,10 @@ if (!windowIsOpen) {
     const desk = await aVisitor(browser, state, 'superadmin')
 
     await withVisits([desk], async () => {
-      await open(desk, `${state.portal}/sr/administracija/timovi`)
-      await press(desk.page.getByRole('button', { name: words('admin.form.new.teams'), exact: true }))
+      await open(desk, `${state.portal}/sr/administracija/timovi?prikaz=svi`)
+      await press(desk.page.getByRole('button', { name: words('teamTable.newTeam'), exact: true }))
 
-      const form = desk.page.getByRole('form', { name: words('admin.form.new.teams') })
+      const form = desk.page.getByRole('dialog', { name: words('teamTable.newTeam') })
 
       await form.getByLabel(words('admin.field.teamName'), { exact: true }).fill(name)
       await form.getByLabel(words('admin.field.city'), { exact: true }).fill('Beograd')
@@ -213,10 +235,10 @@ if (windowIsOpen) {
 
     await withVisits([desk, visitor], async () => {
       /* „NOVI TIM", THROUGH THE SCREEN OF THE ADMINISTRATION. */
-      await open(desk, `${state.portal}/sr/administracija/timovi`)
-      await press(desk.page.getByRole('button', { name: words('admin.form.new.teams'), exact: true }))
+      await open(desk, `${state.portal}/sr/administracija/timovi?prikaz=svi`)
+      await press(desk.page.getByRole('button', { name: words('teamTable.newTeam'), exact: true }))
 
-      const form = desk.page.getByRole('form', { name: words('admin.form.new.teams') })
+      const form = desk.page.getByRole('dialog', { name: words('teamTable.newTeam') })
 
       await form.getByLabel(words('admin.field.teamName'), { exact: true }).fill(name)
       await form.getByLabel(words('admin.field.city'), { exact: true }).fill('Beograd')
@@ -228,7 +250,7 @@ if (windowIsOpen) {
 
       expect(making.status(), `what the administration's making of a team answered: ${await whatItSaid(making)}`).toBe(201)
       expect(new URL(making.url()).origin, 'the making did not go through nginx').toBe(new URL(state.portal).origin)
-      await shown(desk.page.getByRole('heading', { name: words('admin.form.saved'), exact: true }), 'the screen did not say the team was saved')
+      await shown(form.getByRole('status', { name: words('admin.form.saved') }), 'the screen did not say the team was saved')
       quiet(desk, 'the administration made a team')
 
       /* AT ONCE: public with its description, its organizer in it, nothing in the queue, and he alone is told. */
@@ -308,11 +330,8 @@ if (windowIsOpen) {
     expect(await inTheTeam(), 'the newcomer is in the team before anybody added him').not.toContain(newcomer.memberNumber)
 
     await withVisits([desk], async () => {
-      await open(desk, `${state.portal}/sr/administracija/timovi`)
-
-      const heads = desk.page.getByRole('button', { name: new RegExp(`${words('admin.teamMembersOf', { team: name })}$`) })
-
-      await press(heads)
+      /* The members of a team are the window „Članovi tima” over the screen „Timovi”, opened from the count in its row. */
+      await press((await theRowOfTheTeam(desk, name)).getByRole('button', { name: /^\d+ (član|člana|članova)$/ }))
 
       const members = desk.page.getByRole('region', { name: words('admin.teamMembersOf', { team: name }), exact: true })
 
@@ -371,7 +390,7 @@ if (windowIsOpen) {
     expect(await thePublicLogoOf(team.id), 'the team carries a logo before anybody set one').toBe('')
 
     await withVisits([desk], async () => {
-      await opensTheTeamInTheAdministration(desk, name)
+      await opensTheLogoOfTheTeam(desk, name)
 
       const setting = await theAdministrationSetsALogo(desk, team, picture)
 
@@ -545,7 +564,7 @@ if (windowIsOpen) {
       expect((await withoutTheRight.send('GET', `/api/verification/${String(cards[0]?.id)}/photo`)).status, 'a moderator without queue:teams is served the logo that waits').toBe(404)
 
       /* THE ADMINISTRATION SETS ITS OWN WHILE HIS WAITS: it stands at once, and his still waits. */
-      await opensTheTeamInTheAdministration(desk, name)
+      await opensTheLogoOfTheTeam(desk, name)
 
       const set = await theAdministrationSetsALogo(desk, team, theirs)
 
