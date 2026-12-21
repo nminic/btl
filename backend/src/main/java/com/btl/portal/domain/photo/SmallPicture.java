@@ -187,9 +187,11 @@ public final class SmallPicture {
 	 * gives: one decoder of a sent picture, on the same ceilings ({@link #AT_MOST_PIXELS},
 	 * {@link #AT_MOST_WEBP_PIXELS}) and the same turning by EXIF, and not a second one with a ceiling of its own.
 	 *
-	 * <p><b>Subsampled, so the heap never holds more than {@code workingPixels}</b>, for the reason
+	 * <p><b>Subsampled, so the picture that is decoded never has more than {@code workingPixels}</b>, for the reason
 	 * {@link #square} decodes only twice its side: a logo of twenty five million pixels held whole is a hundred
-	 * megabytes of a heap of some 350.
+	 * megabytes of a heap of some 350. That bounds the decoded picture and not the heap: the cut that follows
+	 * ({@link SponsorLogoCut}) reads its pixels into an array and draws a smaller copy, so a few copies of the
+	 * decoded picture stand at once.
 	 *
 	 * @param workingPixels the most pixels the decoded picture may have; the picture is read every n-th pixel
 	 *                      across and down, the smallest n that keeps it at or under this
