@@ -262,6 +262,12 @@ const STAYS_A_WORD = new Map([
   ['rosterScreen.paymentsOf', 'several payments of other seasons in the second line of the column Članstvo (owner, 20.12.2026, „Uplate (N)”)'],
   ['rosterScreen.confirmPayment', 'a word in the line of the column Članstvo (owner, 19.12.2026: „„2027 · Potvrdi uplatu” umesto „2027 · čeka potvrdu””)'],
   ['rosterScreen.importStatement', 'the button over the table the specification names „Import izvoda”, accepted by the owner (19.12.2026)'],
+  /* Phase 5a (owner, 21.12.2026, N1; the draft `finalno/takmicari-faza5-nacrt-v1.html`, „Filteri · Filteri (2)”). */
+  ['rosterScreen.panel.button', 'the button over the table that opens the panel „Filteri”, not an action on one thing (owner, 21.12.2026, N1)'],
+  ['rosterScreen.panel.buttonWith', 'the same button with how many filters are chosen (the draft: „Filteri (2)”)'],
+  ['rosterScreen.close', 'the word that shuts the panel „Filteri”, as it shuts every window of the screen (the draft: „Zatvori”)'],
+  ['rosterScreen.panel.clear', 'clears every filter of the panel at once, in the panel, in the row of the choice and under an empty list (the draft: „Poništi filtere”)'],
+  ['rosterScreen.panel.show', 'the button at the foot of the panel on a telephone, which only shuts it (the draft: „Prikaži 6 takmičara”)'],
   ['myProfile.signOut', LISTED],
   ['myResults.add', LISTED],
   ['nav.login', NOT_AN_ACTION],

@@ -2520,7 +2520,146 @@
       "theMemberIsNotExempt": "This person is no longer exempt for the season on sale. Refresh the window.",
       "theFormIsNotComplete": "No line was chosen."
     },
-    "sortByActions": "Sort by actions",
+    "sort": {
+      "by": {
+        "lastName": "Sort by last name",
+        "registered": "Sort by registration date",
+        "place": "Sort by place",
+        "viber": "Sort by Viber",
+        "standing": "Sort by membership standing",
+        "referrals": "Sort by number of referrals",
+        "bio": "Sort by bio",
+        "actions": "Sort by actions"
+      },
+      "detail": {
+        "lastName": "last name",
+        "firstName": "first name",
+        "number": "member number",
+        "category": "category",
+        "registered": "registration date",
+        "place": "place",
+        "country": "country",
+        "viber": "Viber",
+        "standing": "membership standing",
+        "basis": "basis",
+        "amount": "amount",
+        "referrals": "number of referrals",
+        "balance": "balance",
+        "bio": "bio",
+        "photo": "photo",
+        "actions": "actions"
+      },
+      "defaultAll": "Default: by member number",
+      "defaultAction": "Default: by kind of task",
+      "ascending": "Ascending",
+      "descending": "Descending",
+      "chip": {
+        "ascending": "Sorted by {detail}, ascending",
+        "descending": "Sorted by {detail}, descending"
+      },
+      "backToDefault": "Back to the default order"
+    },
+    "panel": {
+      "button": "Filters",
+      "buttonWith": "Filters ({count})",
+      "title": "Filters",
+      "says": "Your choice changes the list behind the panel at once. Different filters must all hold together, and several values chosen in one filter mean any of them.",
+      "sortBy": "Sort by",
+      "order": "Direction",
+      "sortHint": "Clicking a column heading sorts by its first detail; all of them are here.",
+      "group": {
+        "account": "Account and registration",
+        "membership": "Membership in {season}",
+        "place": "Place, profile and money"
+      },
+      "filter": {
+        "address": "Address",
+        "link": "Unconfirmed registration",
+        "registered": "Registered",
+        "membership": "Membership {season}",
+        "basis": "Basis",
+        "payment": "Payment",
+        "category": "Category in {season}",
+        "country": "Country",
+        "place": "Place",
+        "viber": "Viber",
+        "bio": "Bio",
+        "photo": "Photo",
+        "referrals": "Referrals",
+        "balance": "Balance"
+      },
+      "value": {
+        "address": {
+          "confirmed": "confirmed",
+          "unconfirmed": "unconfirmed",
+          "invitation": "invitation without a password",
+          "noAccount": "no account"
+        },
+        "link": {
+          "valid": "link still valid",
+          "expired": "link expired"
+        },
+        "membership": {
+          "active": "active",
+          "inactive": "inactive"
+        },
+        "basis": {
+          "payment": "payment",
+          "feeExempt": "exemption",
+          "balance": "balance"
+        },
+        "payment": {
+          "awaiting": "awaiting confirmation",
+          "reversed": "reversed",
+          "withdrew": "withdrew",
+          "deactivated": "deactivated",
+          "notPaid": "not paid"
+        },
+        "viber": {
+          "yes": "yes",
+          "no": "no"
+        },
+        "bio": {
+          "none": "none",
+          "waiting": "awaiting approval",
+          "approved": "approved"
+        },
+        "photo": {
+          "none": "none",
+          "waiting": "awaiting approval",
+          "approved": "approved"
+        },
+        "referrals": {
+          "some": "some",
+          "none": "none"
+        },
+        "balance": {
+          "some": "some",
+          "none": "none"
+        }
+      },
+      "from": "from {day}",
+      "to": "to {day}",
+      "fromWord": "from",
+      "toWord": "to",
+      "fromLabel": "Registered from",
+      "toLabel": "Registered to",
+      "typePlace": "Type a place",
+      "removePlace": "Remove the place {place}",
+      "any": "any",
+      "or": "or",
+      "clear": "Clear filters",
+      "note": "Esc or a click outside the panel closes it; your choice stays.",
+      "show": {
+        "one": "Show {count} competitor",
+        "few": "Show {count} competitors",
+        "other": "Show {count} competitors"
+      },
+      "choice": "Chosen filters and order",
+      "shown": "Showing {shown} of {total}",
+      "removeFilter": "Remove the filter {filter}",
+      "empty": "No competitor matches the chosen filters. You can change them or clear them."
+    },
     "actionOf": "{action}, {name}",
     "letter": {
       "reminder": "Payment reminder",

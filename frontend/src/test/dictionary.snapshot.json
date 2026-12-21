@@ -2520,7 +2520,146 @@
       "theMemberIsNotExempt": "Ova osoba više nije oslobođena za sezonu u prodaji. Osveži prozor.",
       "theFormIsNotComplete": "Nije izabrana nijedna stavka."
     },
-    "sortByActions": "Poređaj po akcijama",
+    "sort": {
+      "by": {
+        "lastName": "Poređaj po prezimenu",
+        "registered": "Poređaj po datumu prijave",
+        "place": "Poređaj po mestu",
+        "viber": "Poređaj po Viberu",
+        "standing": "Poređaj po stanju članstva",
+        "referrals": "Poređaj po broju preporuka",
+        "bio": "Poređaj po biografiji",
+        "actions": "Poređaj po akcijama"
+      },
+      "detail": {
+        "lastName": "prezime",
+        "firstName": "ime",
+        "number": "članski broj",
+        "category": "kategorija",
+        "registered": "datum prijave",
+        "place": "mesto",
+        "country": "država",
+        "viber": "Viber",
+        "standing": "stanje članstva",
+        "basis": "osnov",
+        "amount": "iznos",
+        "referrals": "broj preporuka",
+        "balance": "balans",
+        "bio": "biografija",
+        "photo": "fotografija",
+        "actions": "akcije"
+      },
+      "defaultAll": "Podrazumevano: po članskom broju",
+      "defaultAction": "Podrazumevano: po vrsti zadatka",
+      "ascending": "Rastuće",
+      "descending": "Opadajuće",
+      "chip": {
+        "ascending": "Poređano: {detail}, rastuće",
+        "descending": "Poređano: {detail}, opadajuće"
+      },
+      "backToDefault": "Vrati podrazumevani redosled"
+    },
+    "panel": {
+      "button": "Filteri",
+      "buttonWith": "Filteri ({count})",
+      "title": "Filteri",
+      "says": "Izbor odmah menja spisak iza panela. Različiti filteri moraju da važe svi zajedno, a više izabranih vrednosti u jednom filteru znači bilo koja od njih.",
+      "sortBy": "Poređaj po",
+      "order": "Smer",
+      "sortHint": "Klik na zaglavlje kolone poređa po prvom podatku; ovde su svi.",
+      "group": {
+        "account": "Nalog i prijava",
+        "membership": "Članstvo u sezoni {season}",
+        "place": "Mesto, profil i novac"
+      },
+      "filter": {
+        "address": "Potvrda adrese",
+        "link": "Nepotvrđena prijava",
+        "registered": "Datum prijave",
+        "membership": "Članstvo {season}",
+        "basis": "Osnov",
+        "payment": "Stanje uplate",
+        "category": "Kategorija u {season}",
+        "country": "Država",
+        "place": "Mesto",
+        "viber": "Viber",
+        "bio": "Biografija",
+        "photo": "Fotografija",
+        "referrals": "Preporuke",
+        "balance": "Balans"
+      },
+      "value": {
+        "address": {
+          "confirmed": "potvrđena",
+          "unconfirmed": "nepotvrđena",
+          "invitation": "pozivnica bez lozinke",
+          "noAccount": "bez naloga"
+        },
+        "link": {
+          "valid": "link važi",
+          "expired": "link istekao"
+        },
+        "membership": {
+          "active": "aktivno",
+          "inactive": "neaktivno"
+        },
+        "basis": {
+          "payment": "uplata",
+          "feeExempt": "oslobođenje",
+          "balance": "balans"
+        },
+        "payment": {
+          "awaiting": "čeka potvrdu",
+          "reversed": "stornirano",
+          "withdrew": "odustao",
+          "deactivated": "deaktiviran",
+          "notPaid": "nije platio"
+        },
+        "viber": {
+          "yes": "da",
+          "no": "ne"
+        },
+        "bio": {
+          "none": "nema",
+          "waiting": "čeka odobrenje",
+          "approved": "odobrena"
+        },
+        "photo": {
+          "none": "nema",
+          "waiting": "čeka odobrenje",
+          "approved": "odobrena"
+        },
+        "referrals": {
+          "some": "ima",
+          "none": "nema"
+        },
+        "balance": {
+          "some": "ima",
+          "none": "nema"
+        }
+      },
+      "from": "od {day}",
+      "to": "do {day}",
+      "fromWord": "od",
+      "toWord": "do",
+      "fromLabel": "Datum prijave od",
+      "toLabel": "Datum prijave do",
+      "typePlace": "Upiši mesto",
+      "removePlace": "Ukloni mesto {place}",
+      "any": "sve",
+      "or": "ili",
+      "clear": "Poništi filtere",
+      "note": "Esc ili klik van panela ga zatvara; izbor ostaje.",
+      "show": {
+        "one": "Prikaži {count} takmičara",
+        "few": "Prikaži {count} takmičara",
+        "other": "Prikaži {count} takmičara"
+      },
+      "choice": "Izabrani filteri i redosled",
+      "shown": "Prikazano {shown} od {total}",
+      "removeFilter": "Ukloni filter {filter}",
+      "empty": "Nijedan takmičar ne odgovara izabranim filterima. Možeš da ih promeniš ili poništiš."
+    },
     "actionOf": "{action}, {name}",
     "letter": {
       "reminder": "Podsetnik za uplatu",
