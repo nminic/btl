@@ -267,7 +267,9 @@ for (const at of NARROW) {
   }
 }
 
-for (const { at, name } of [...DESKTOPS, { at: { width: 360, text: 100, height: 640 }, name: '360' }]) {
+const WINDOWS: { at: At; name: string }[] = [...DESKTOPS, { at: { width: 360, text: 100, height: 640 }, name: '360' }]
+
+for (const { at, name } of WINDOWS) {
   for (const { path, language } of LANGUAGES) {
     test(`the window of a league opens over the table with no page moving sideways, ${language}, at ${label(at)}`, async ({ open }) => {
       const { page, probe } = await open(at, `${path}?izmena=1`, '[role="dialog"]', SAMPLE)
