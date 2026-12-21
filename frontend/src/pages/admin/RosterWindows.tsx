@@ -73,6 +73,7 @@ import {
   type LineGroup,
   type StatementLine,
 } from './statement'
+import { useTheLettersOfAQueue } from './useTheLettersOfAQueue'
 import './Activation.css'
 
 /**
@@ -608,6 +609,7 @@ export function RosterModeration({
   onClose: () => void
 }) {
   const { t } = useI18n()
+  const letters = useTheLettersOfAQueue()
 
   return (
     <Prompt
@@ -616,7 +618,9 @@ export function RosterModeration({
       decline={t('rosterScreen.close')}
       onDecline={onClose}
     >
-      <PendingQueue queue={QUEUE.profiles} only={row.memberNumber} />
+      <div {...letters}>
+        <PendingQueue queue={QUEUE.profiles} only={row.memberNumber} />
+      </div>
     </Prompt>
   )
 }
