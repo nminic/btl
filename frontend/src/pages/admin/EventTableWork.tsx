@@ -16,6 +16,7 @@ import { KEY, useRunDecisions, writtenFrom, type Fixing } from './runDecision'
 import { AmendPanel, ProofPicture } from './RunPanels'
 import { aRefusal, anApproval, anApprovalWith } from './verificationWrites'
 import { WhatTheServerSaid } from './WhatTheServerSaid'
+import { hand, isTheQuickSecondPress, theLetterThatCameBefore, windowLeft } from './lettersHand'
 
 /*
  * THE WINDOWS OF THE WORK LIST OF „DOGAĐAJI” (the plan of 20.12.2026, „Faza 2: radna lista … prozori Prijava rezultata,
@@ -46,16 +47,21 @@ const TYPING = 'input:focus, textarea:focus, select:focus'
  * press that is a repeat of the one before it is no press, so a hand still on the O when the window goes on to the next
  * task decides nothing of it.
  */
-function pressTheKeyedControl(pressed: KeyboardEvent, within: HTMLElement): void {
+function pressTheKeyedControl(pressed: KeyboardEvent, within: HTMLElement, wasQuick: (letter: string) => boolean): void {
   if (pressed.repeat || pressed.altKey || pressed.ctrlKey || pressed.metaKey || within.querySelector(TYPING) !== null) {
     return
   }
 
-  const control = within.querySelector<HTMLElement>(`[data-key="${pressed.key.toLowerCase()}"]`)
+  const letter = pressed.key.toLowerCase()
+  const control = within.querySelector<HTMLElement>(`[data-key="${letter}"]`)
 
   if (control !== null) {
     pressed.preventDefault()
-    control.click()
+
+    if (!wasQuick(letter)) {
+      hand.letter = letter
+      control.click()
+    }
   }
 }
 
@@ -71,21 +77,25 @@ function pressTheKeyedControl(pressed: KeyboardEvent, within: HTMLElement): void
 function useTheKeysOfTheWindow() {
   return useCallback((body: HTMLDivElement) => {
     let drawn = false
+    let shownAt = 0
+    const before = theLetterThatCameBefore()
     const hear = (pressed: KeyboardEvent) => {
       if (drawn) {
-        pressTheKeyedControl(pressed, body)
+        pressTheKeyedControl(pressed, body, (letter) => isTheQuickSecondPress(letter, before, shownAt))
       }
     }
     let second = 0
     const first = requestAnimationFrame(() => {
       second = requestAnimationFrame(() => {
         drawn = true
+        shownAt = performance.now()
       })
     })
 
     body.ownerDocument.addEventListener('keydown', hear)
 
     return () => {
+      windowLeft()
       cancelAnimationFrame(first)
       cancelAnimationFrame(second)
       body.ownerDocument.removeEventListener('keydown', hear)
@@ -106,12 +116,14 @@ const DECIDING = new Set([KEY.approve, KEY.refuse, KEY.amend].map((one) => one.t
  * one, and a comment is approved or deleted and never corrected), so a letter is never typed here.
  */
 function useTheLettersOfTheComments() {
-  const gate = useRef({ shut: false, first: 0, second: 0 })
+  const gate = useRef({ shut: false, first: 0, second: 0, shownAt: 0, before: '' })
 
   useEffect(() => {
     const own = gate.current
+    own.before = theLetterThatCameBefore()
 
     return () => {
+      windowLeft()
       cancelAnimationFrame(own.first)
       cancelAnimationFrame(own.second)
     }
@@ -128,15 +140,28 @@ function useTheLettersOfTheComments() {
     own.first = requestAnimationFrame(() => {
       own.second = requestAnimationFrame(() => {
         own.shut = false
+        own.shownAt = performance.now()
       })
     })
   }, [])
 
   const onKeyDownCapture = useCallback((pressed: React.KeyboardEvent<HTMLElement>) => {
-    if (DECIDING.has(pressed.key.toLowerCase()) && (pressed.repeat || gate.current.shut)) {
+    const own = gate.current
+    const letter = pressed.key.toLowerCase()
+
+    if (!DECIDING.has(letter)) {
+      return
+    }
+
+    if (pressed.repeat || own.shut || isTheQuickSecondPress(letter, own.before, own.shownAt)) {
       pressed.preventDefault()
       pressed.stopPropagation()
+
+      return
     }
+
+    own.before = letter
+    hand.letter = letter
   }, [])
 
   return { onFocusCapture, onKeyDownCapture }

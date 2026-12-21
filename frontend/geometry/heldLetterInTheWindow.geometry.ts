@@ -187,7 +187,13 @@ for (const at of SCREENS) {
  * approved the second comment in 5 of 20 tries), and one pressed from the first frame asked for once the next report stands
  * is not heard either: the second frame of the window is what the gate waits for, and a gate of one frame lets it through.
  */
-const COMMENT_EVENT = sample<{ id: number; name: string }[]>('events')[0]
+/** The event of the first race that has a result, as the work list of the reviewer's probe took it. */
+const COMMENT_EVENT = (() => {
+  const races = sample<{ id: number; eventId: number }[]>('races')
+  const results = sample<{ raceId: number }[]>('results')
+  const race = races.find((one) => results.some((result) => result.raceId === one.id))
+  return sample<{ id: number; name: string }[]>('events').find((one) => one.id === race?.eventId)
+})()
 
 const COMMENTS = Array.from({ length: 4 }, (_, at) => ({
   ...sample<Record<string, unknown>[]>('verification').find((one) => one.queue === 'comments'),
@@ -212,6 +218,8 @@ test('an O pressed when the focus reaches the next comment, before a frame, deci
   await dialog.waitFor({ state: 'visible' })
   await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
   await dialog.locator('li[tabindex]').first().focus()
+  /* The focus put on the first card is a card reached, so the gate is shut for two frames, as for the first of any. */
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 
   /* The first comment leaves the page and the focus reaches a card: an O is pressed from a task of its own at that very moment,
      as a key that arrives between two tasks does, and the number of frames since the first card went is kept. */
