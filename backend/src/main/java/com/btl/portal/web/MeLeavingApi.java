@@ -29,8 +29,10 @@ import java.util.Optional;
  * something nothing answers. The route takes no body, and CSRF stays on, as on every write.
  *
  * <p><b>THE ORDER IS THE ONE EVERY DELETION OF A MEMBER KEEPS</b> ({@link ProfilesPastTheirKeepingAreDeleted},
- * {@link ARegistrationIsDeletedApi}): his account held first, then his row, and the condition
- * asked under both holds and not before them. A payment, a season or a team written for him in the same
+ * {@link ARegistrationIsDeletedApi}): his account held first, then his row together with the row of every
+ * member his deletion touches, in the order of their keys ({@link
+ * CompetitorWriteApi#holdHimAndEveryMemberHisGoingTouches}, never his row alone, which would take it out of that
+ * order), and the condition asked under the holds and not before them. A payment, a season or a team written for him in the same
  * instant either commits before the hold and the question finds it, or waits on his row (a row that
  * points at his takes a share of its lock) and finds him gone. Asked before the holds, it would delete a
  * member whose payment had just been booked, and the payment would stay without his name (V79). The
@@ -109,8 +111,7 @@ class MeLeavingApi {
 
 		long member = his.orElseThrow();
 
-		db.sql("select id from competitor where id = ? for update")
-				.param(member).query(Long.class).list();
+		members.holdHimAndEveryMemberHisGoingTouches(member);
 
 		if (!whoMay.may(member)) {
 			return false;

@@ -412,6 +412,7 @@ class StatementApi {
 		/* OPTIONAL: the man this line names may have been deleted while this waited for his row (review of PR 943,
 		   round 2, V1): the deleting holds the row of the member first, and what it leaves behind is a line that names
 		   nobody, which the second reading below answers as not reliable. */
+		book.holdTheOlderReferrerFirst(who);
 		db.sql("select id from competitor where id = ? for update").param(who).query(Long.class).optional();
 		db.sql("select id from bank_statement_line where id = ? for update").param(id).query(Long.class).single();
 
