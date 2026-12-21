@@ -450,3 +450,45 @@ describe('the words a member wrote beside the result', () => {
     expect(empty.line).toBeNull()
   })
 })
+
+/**
+ * WHAT THE ROW OF THE OLD QUEUE SAID OF A RUN BESIDES, CARRIED INTO THE WINDOW in phase 4 of „Događaji” (the plan of 20.12.2026):
+ * the town the member wrote, in its own direction and with its country (owner, 10.10.2026: „moderator u redu vidi mesto koje je
+ * član upisao”), and that he sent it as a run of an unscored race (PDL, 15.11.2026). Both stated and both left out, so a window
+ * that drew either always, or never, is told here.
+ */
+describe('the window of a run, besides the address and the words', () => {
+  async function windowOf(over: Partial<ServedPendingItem>) {
+    clearResourceCache()
+    standing.push(
+      serverThat((path, init) =>
+        path === '/api/verification' && (init?.method ?? 'GET') === 'GET'
+          ? new Response(JSON.stringify([{ ...aRunWith(''), ...over }]), {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+            })
+          : null,
+      ).stop,
+    )
+    renderAt(WORK_LIST, 'superadmin', ME)
+
+    return within(await theWindowOfTheRun())
+  }
+
+  it('says the town the member wrote, with its country, and that the race is unscored', async () => {
+    const window = await windowOf({ city: 'Pirot', country: 'RS', eventKind: 'unscored' })
+
+    expect(window.getByText('Mesto')).toBeVisible()
+    expect(must(window.getByText('Pirot').closest('dd'), 'the fact of the town').textContent).toBe('Pirot (Srbija)')
+    expect(window.getByText('Pirot').tagName).toBe('BDI')
+    expect(window.getByText('Vrsta događaja')).toBeVisible()
+    expect(window.getByText('Nebodovana trka')).toBeVisible()
+  })
+
+  it('says neither where the run names no town and is of a scored race', async () => {
+    const window = await windowOf({ city: '', country: '', eventKind: 'race' })
+
+    expect(window.queryByText('Mesto')).toBeNull()
+    expect(window.queryByText('Nebodovana trka')).toBeNull()
+  })
+})
