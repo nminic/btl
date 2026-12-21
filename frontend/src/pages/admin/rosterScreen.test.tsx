@@ -771,7 +771,11 @@ describe('who is drawn the screen and its number', () => {
   it('gives the superadmin the item „Takmičari” with the number of people its work list holds', async () => {
     renderAt('/sr/administracija/clanovi', 'superadmin')
 
-    expect(await screen.findByRole('link', { name: 'Takmičari, 5 na čekanju' })).toHaveAttribute('href', ADDRESS)
+    /* Found by its shape and then asked its number, so a count that is wrong fails on the number and not by waiting. */
+    const item = await screen.findByRole('link', { name: /^Takmičari, \d+ na čekanju$/ })
+
+    expect(item).toHaveAccessibleName('Takmičari, 5 na čekanju')
+    expect(item).toHaveAttribute('href', ADDRESS)
   }, SLOW)
 
   it('gives the item no number while nobody needs anything', async () => {
@@ -1983,9 +1987,11 @@ describe('phase 4: the column Akcije and its letters', () => {
     expect(within(link).getByText('05.12.2026. 09:12')).toBeVisible()
     expect(within(link).getByText('Nepotvrđena · 14 d.')).toBeVisible()
     await user.click(within(link).getByRole('button', { name: 'Pošalji' }))
-    expect(
-      await within(link).findByText('Pošta trenutno ne prima poruke, pa pismo nije poslato. Pokušaj ponovo za koji minut.'),
-    ).toBeVisible()
+    /* WAITED FOR AS ANY WORDS AND THEN READ, so a refusal said in other words fails on the words and not by waiting. */
+    const said = must(link.querySelector<HTMLElement>('.activate__said'), 'the place of a refusal in the window')
+
+    await waitFor(() => expect(said.textContent).not.toBe(''))
+    expect(said).toHaveTextContent('Pošta trenutno ne prima poruke, pa pismo nije poslato. Pokušaj ponovo za koji minut.')
     /* THE WINDOW STAYS FOR ANOTHER PRESS, and nothing closes it before the server says the letter went. */
     expect(screen.getByRole('dialog', { name: 'Nova potvrda maila' })).toBe(link)
 
@@ -2051,5 +2057,58 @@ describe('phase 4: the column Akcije and its letters', () => {
 
     server.stop()
   }, SLOW)
-})
 
+  /**
+   * THE TWO SOURCES OF ORANGE AND OF A LAST SENDING ARE KEPT APART: a row with a task that is not his letter's is not
+   * orange (Ivana's invitation beside a bio that waits), an unconfirmed registration whose link still holds is not orange
+   * (Nikola with no task), and each window shows the sending of its own letter (Sara's reset is not her reminder).
+   */
+  it('draws orange only the letter that is due and gives each window the last sending of its own letter', async () => {
+    const server = serving(
+      sample((rows) =>
+        rows.map((one) =>
+          one.competitorId === 107
+            ? { ...one, tasks: [{ kind: 'bio' as const, since: '2026-12-01' }] }
+            : one.competitorId === 109
+              ? { ...one, tasks: [] }
+              : one.competitorId === 110
+                ? {
+                    ...one,
+                    lastSent: {
+                      reminder: { id: 8, at: '2026-12-01T09:00:00Z' },
+                      newPassword: { id: 9, at: '2026-12-15T13:00:00Z' },
+                    },
+                  }
+                : one,
+        ),
+      ),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+
+    expect(within(rowOf('Ivana Đorđević-Vukmirović')).getByRole('button', { name: /^Pošalji pozivnicu,/ })).toHaveClass(
+      'roster__icon--plain',
+    )
+    expect(within(rowOf('Nikola Jovanović')).getByRole('button', { name: /^Nova potvrda maila,/ })).toHaveClass(
+      'roster__icon--plain',
+    )
+    expect(within(rowOf('Nikola Jovanović')).getByText('Nepotvrđena · 14 d.').closest('.roster__attention')).toBeNull()
+
+    await user.click(within(rowOf('Sara Nikolić')).getByRole('button', { name: 'Reset lozinke, Sara Nikolić' }))
+    const reset = await screen.findByRole('dialog', { name: 'Reset lozinke' })
+
+    expect(within(reset).getByText('15.12.2026. 14:00')).toBeVisible()
+    expect(within(reset).queryByText('01.12.2026. 10:00')).toBeNull()
+    await user.click(within(reset).getByRole('button', { name: 'Odustani' }))
+
+    await user.click(within(rowOf('Sara Nikolić')).getByRole('button', { name: 'Podsetnik za uplatu, Sara Nikolić' }))
+    const reminder = await screen.findByRole('dialog', { name: 'Podsetnik za uplatu' })
+
+    expect(within(reminder).getByText('01.12.2026. 10:00')).toBeVisible()
+
+    server.stop()
+  }, SLOW)
+})
