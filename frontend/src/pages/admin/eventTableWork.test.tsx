@@ -1,4 +1,4 @@
-import { act, configure, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import { formatDuration } from '../../i18n/format'
@@ -585,5 +585,336 @@ describe('the keys of the table', () => {
     await user.keyboard('o')
     expect(writes(server.asked)).toEqual([])
     expect(screen.queryByRole('dialog')).toBeNull()
+  }, SLOW)
+})
+
+describe('the states of the screen', () => {
+  it('opens „Događaji” where what waits cannot be read, and says what was not read', async () => {
+    serving((path) => (path === '/api/verification' ? new Response('', { status: 500 }) : null))
+    await opened()
+
+    expect(screen.getByRole('button', { name: 'Događaji' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByRole('alert').some((one) => one.textContent?.includes('Deo podataka nije učitan'))).toBe(true)
+  }, SLOW)
+
+  it('says „Zahteva akciju” is loading while what waits is on its way, and draws no number beside it', async () => {
+    let answer: (value: Response) => void = () => undefined
+
+    serving((path) => (path === '/api/verification' ? new Promise<Response>((resolve) => (answer = resolve)) : null))
+    renderAt(`${ADDRESS}?prikaz=akcija`, 'superadmin', null, undefined, TODAY)
+
+    /* The bar is drawn, with no number beside the view, and the list says it loads. */
+    await screen.findByRole('button', { name: 'Zahteva akciju' })
+    expect(screen.getByText('Učitava se…')).toBeInTheDocument()
+    act(() => answer(json([])))
+    expect(await screen.findByText('Ništa ne čeka odluku.')).toBeInTheDocument()
+  }, SLOW)
+
+  it('says a kind unchosen holds nothing, chooses it again, and moves between the views', async () => {
+    const user = setupUser()
+
+    theServer()
+    await opened()
+
+    for (const kind of ['Prijave 2', 'Ispravke 1', 'Nove trke 2', 'Komentari 2']) {
+      await user.click(screen.getByRole('button', { name: kind }))
+    }
+
+    expect(await screen.findByText('Među izabranim vrstama ništa ne čeka.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Komentari 2' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: `Podaci događaja: ${COPY.name}` })).toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: 'Događaji' }))
+    expect(await screen.findByRole('combobox', { name: 'Period' })).toHaveValue('past')
+  }, SLOW)
+
+  it('says a search of the work list that finds nothing', async () => {
+    const user = setupUser()
+
+    theServer()
+    await opened()
+    await user.type(screen.getByRole('searchbox'), 'nema ga nigde')
+
+    expect(await screen.findByText('U radnoj listi nema pogotka za "nema ga nigde".')).toBeInTheDocument()
+  }, SLOW)
+
+  it('walks the tasks up as well', async () => {
+    const user = setupUser()
+
+    theServer()
+    await opened()
+    screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }).focus()
+    await user.keyboard('{ArrowUp}')
+
+    expect(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` })).toHaveFocus()
+  }, SLOW)
+
+  it('says the comments that wait where the published ones are not known', async () => {
+    serving((path) => (path === '/api/comments' ? new Promise<Response>(() => undefined) : null))
+    theServer()
+    await opened()
+
+    expect(screen.getByRole('button', { name: `Komentari na čekanju: ${E1.name}, 1` })).toHaveTextContent(/^1 čeka$/)
+  }, SLOW)
+})
+
+describe('the windows of a run, further', () => {
+  it('closes after the last task, and says which comes next where the next is a comment', async () => {
+    const user = setupUser()
+
+    theServer([B, D])
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
+
+    const window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+
+    expect(window).toHaveTextContent(`Sledeće: komentari, ${E1.name}.`)
+    await user.click(within(window).getByRole('button', { name: 'Odobri (O)' }))
+    /* The next is the comments of the event, in their own window. */
+    expect(await screen.findByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })).toBeInTheDocument()
+  }, SLOW)
+
+  it('closes once the last task is decided', async () => {
+    const user = setupUser()
+
+    theServer([B])
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Odobri (O)' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  }, SLOW)
+
+  it('shows a correction as what is counted and what is asked, and says the counted one is not read yet', async () => {
+    const user = setupUser()
+
+    theServer()
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri ispravku: Cvetko Treći, ${R2.name}` }))
+
+    const window = await screen.findByRole('dialog', { name: `Ispravka uračunatog rezultata: ${R2.name}` })
+
+    expect(window).toHaveTextContent(`Uračunato${formatDuration(COUNTED.seconds)}`)
+    expect(window).toHaveTextContent(`Traži${formatDuration(COUNTED.seconds + 100)}`)
+    expect(within(window).getByRole('button', { name: 'Odobri ispravku (O)' })).toBeInTheDocument()
+  }, SLOW)
+
+  it('says nothing is counted yet where the results have not arrived', async () => {
+    const user = setupUser()
+
+    serving((path) => (path === '/api/results' ? new Promise<Response>(() => undefined) : null))
+    theServer()
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri ispravku: Cvetko Treći, ${R2.name}` }))
+
+    expect(await screen.findByRole('dialog', { name: `Ispravka uračunatog rezultata: ${R2.name}` })).toHaveTextContent(
+      'Uračunatonije učitano',
+    )
+  }, SLOW)
+
+  it('names the race of a new race in the window and approves through it, and its „Odustani” closes the window', async () => {
+    const user = setupUser()
+    const server = theServer()
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: 'Upiši trku: Zimska trka Zemunski kej, Filip Šesti' }))
+
+    const window = await screen.findByRole('dialog', { name: 'Upiši trku: Zimska trka Zemunski kej' })
+
+    expect(window).toHaveTextContent('trke nema u kalendaru')
+    /* No correction of the figures alone on a race the calendar does not hold: the panel is where they are set. */
+    await user.keyboard('i')
+    expect(within(window).queryByRole('group', { name: 'Ispravka pre odluke' })).toBeNull()
+    await user.keyboard('o')
+
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    expect(JSON.parse(String(must(writes(server.asked)[0], 'the decision').init?.body))).toHaveProperty('newRace')
+
+    await user.click(screen.getByRole('button', { name: 'Upiši trku: Nova trka 10 km, Goran Sedmi' }))
+    const under = await screen.findByRole('dialog', { name: 'Upiši trku: Nova trka 10 km' })
+
+    await user.click(within(within(under).getByRole('group', { name: 'Trka za ovu prijavu' })).getByRole('button', { name: 'Odustani' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  }, SLOW)
+
+  it('corrects the figures with I and approves them with O, and puts the panel away with „Odustani”', async () => {
+    const user = setupUser()
+    const server = theServer()
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+    const window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+
+    await user.keyboard('i')
+    const panel = within(window).getByRole('group', { name: 'Ispravka pre odluke' })
+
+    await user.click(within(panel).getByRole('button', { name: 'Odustani' }))
+    expect(within(window).queryByRole('group', { name: 'Ispravka pre odluke' })).toBeNull()
+
+    await user.keyboard('i')
+    await user.click(within(window).getByRole('heading', { name: `Prijava rezultata: ${R1.name}` }))
+    await user.keyboard('o')
+
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    expect(JSON.parse(String(must(writes(server.asked)[0], 'the decision').init?.body))).toHaveProperty('amended')
+  }, SLOW)
+
+  it('holds „Odobri” shut until the picture of the proof has been seen, and says a picture that cannot be', async () => {
+    const user = setupUser()
+    const withPicture = { ...A, photoId: 77, link: 'https://rezultati.example/2026' }
+
+    theServer([withPicture, { ...B, photoId: 78 }])
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+
+    const window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+    const approve = within(window).getByRole('button', { name: 'Odobri (O)' })
+
+    expect(within(window).getByRole('link', { name: 'rezultati.example' })).toBeInTheDocument()
+    expect(approve).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.load(within(window).getByRole('img'))
+    await waitFor(() => expect(approve).toHaveAttribute('aria-disabled', 'false'))
+
+    await user.click(within(window).getByRole('button', { name: 'Zatvori' }))
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
+    const other = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+
+    fireEvent.error(within(other).getByRole('img'))
+    expect(await within(other).findByText('Slika se ne može učitati, pa se ne može ni odobriti. Odbijanje radi.')).toBeInTheDocument()
+  }, SLOW)
+
+  it('keeps the box of a refusal while it is out, and lets nothing but the answer close it', async () => {
+    const user = setupUser()
+    let answer: (value: Response) => void = () => undefined
+
+    theServer()
+    serving((path, init) =>
+      path === '/api/verification/502/decision' && init?.method === 'POST'
+        ? new Promise<Response>((resolve) => (answer = resolve))
+        : null,
+    )
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
+    const window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+
+    await user.click(within(window).getByRole('button', { name: 'Odbij, uz razlog (V)' }))
+    await user.type(within(window).getByRole('textbox', { name: /Razlog odbijanja/ }), 'Nema dokaza')
+    await user.click(within(window).getByRole('button', { name: 'Odbij uz ovaj razlog' }))
+    await user.click(within(window).getByRole('button', { name: 'Odustani' }))
+
+    expect(within(window).getByRole('textbox', { name: /Razlog odbijanja/ })).toHaveValue('Nema dokaza')
+    act(() => answer(json({ id: 502, state: 'rejected' })))
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: /Razlog odbijanja/ })).toBeNull())
+  }, SLOW)
+
+  it('puts the box of a refusal away with „Odustani” while nothing is out', async () => {
+    const user = setupUser()
+
+    theServer()
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
+    const window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+
+    await user.keyboard('v')
+    await user.click(within(window).getByRole('button', { name: 'Odustani' }))
+
+    expect(within(window).queryByRole('textbox', { name: /Razlog odbijanja/ })).toBeNull()
+  }, SLOW)
+
+  it('decides nothing on a letter pressed with a modifier, or on a letter that is no key', async () => {
+    const user = setupUser()
+    const server = theServer()
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
+    await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+
+    await user.keyboard('{Control>}o{/Control}{Alt>}o{/Alt}{Meta>}o{/Meta}x')
+    expect(writes(server.asked)).toEqual([])
+  }, SLOW)
+
+  it('says what the route said, and reads the list again where it says the list is stale', async () => {
+    const user = setupUser()
+
+    const server = theServer()
+
+    serving((path, init) =>
+      path === '/api/verification/502/decision' && init?.method === 'POST'
+        ? new Response(JSON.stringify({ reason: 'O stavci je već odlučeno.' }), {
+            status: 409,
+            headers: { 'content-type': 'application/json' },
+          })
+        : null,
+    )
+
+    await opened()
+    const before = server.asked.filter((one) => one.path === '/api/verification').length
+
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Odobri (O)' }))
+
+    expect(await screen.findByText('O stavci je već odlučeno.')).toBeInTheDocument()
+    await waitFor(() => expect(server.asked.filter((one) => one.path === '/api/verification').length).toBeGreaterThan(before))
+  }, SLOW)
+
+  it('says the distance run on a race to a time limit, and no length', async () => {
+    const user = setupUser()
+    const timed = { ...A, raceKind: 'time', distanceKm: 168.42 }
+
+    theServer([timed])
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+
+    const window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+
+    expect(window).toHaveTextContent('Pređeno168,420 km')
+    expect(window).not.toHaveTextContent('Dužina')
+  }, SLOW)
+})
+
+describe('the season of a row being entered, and of a result deleted', () => {
+  const race2027 = must(servedRaces.find((race) => race.date.startsWith('2027')), 'a race of 2027')
+  const event2027 = must(servedEvents.find((one) => one.id === race2027.eventId), 'its event')
+
+  it('says above the row of a frozen season that the table does not move, and nothing where it is not frozen', async () => {
+    const user = setupUser()
+
+    theServer([])
+    serving((path) => (path === '/api/frozen-seasons' ? json([{ season: 2027 }]) : null))
+    await opened(`${ADDRESS}?prikaz=dogadjaji&period=predstojeci&godina=2027`)
+    await user.click(screen.getByRole('button', { name: `Raširi: ${event2027.name}` }))
+    await user.click(screen.getByRole('button', { name: `+ Rezultat: ${race2027.name}` }))
+
+    expect(await screen.findByText(/Sezona 2027 je zamrznuta: rezultat ide na profil/)).toBeInTheDocument()
+  }, SLOW)
+
+  it('says nothing above the row where the season is not frozen', async () => {
+    const user = setupUser()
+
+    theServer([])
+    serving((path) => (path === '/api/frozen-seasons' ? json([]) : null))
+    await opened(`${ADDRESS}?prikaz=dogadjaji&period=predstojeci&godina=2027`)
+    await user.click(screen.getByRole('button', { name: `Raširi: ${event2027.name}` }))
+    await user.click(screen.getByRole('button', { name: `+ Rezultat: ${race2027.name}` }))
+
+    await screen.findByRole('combobox', { name: `Član, ${race2027.name}` })
+    expect(screen.queryByText(/zamrznuta|pre prve sezone/)).toBeNull()
+  }, SLOW)
+
+  it('says before deleting a result of a frozen season that the table stays as it is', async () => {
+    const user = setupUser()
+    const there = { ...must(servedResults[0], 'a result'), id: 99001, raceId: race2027.id, date: race2027.date }
+
+    theServer([])
+    serving((path) =>
+      path === '/api/frozen-seasons' ? json([{ season: 2027 }]) : path === '/api/results' ? json([...servedResults, there]) : null,
+    )
+    await opened(`${ADDRESS}?prikaz=dogadjaji&period=predstojeci&godina=2027`)
+    await user.click(screen.getByRole('button', { name: `Raširi: ${event2027.name}` }))
+    await user.click(screen.getByRole('button', { name: new RegExp(`^Obriši rezultat .*, ${race2027.name}$`) }))
+
+    expect(await screen.findByRole('dialog', { name: 'Obriši rezultat?' })).toHaveTextContent(
+      'Sezona 2027 je zamrznuta: tabela, plasmani i nagrade ostaju kakvi jesu.',
+    )
   }, SLOW)
 })
