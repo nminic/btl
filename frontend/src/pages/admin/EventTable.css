@@ -25,6 +25,13 @@
   margin-block-end: var(--space-12);
 }
 
+/* Beside the views of the row of filters (`FilterRow`, phase 2) the bar takes the rest of the line, as it took the whole
+   of it in phase 1, so the search grows and „Novi događaj” stays at its end. */
+.filter-row__tools > .event-table__tools {
+  flex: 1 1 auto;
+  margin-block-end: 0;
+}
+
 .event-table__choice {
   display: inline-flex;
   flex: none;
