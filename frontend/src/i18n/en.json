@@ -2182,6 +2182,7 @@
     "year": "Year",
     "allYears": "All years",
     "search": "Name of the competition",
+    "searchLabel": "Search the competitions by name",
     "newLeague": "New competition",
     "filters": "Filters ({count})",
     "removeFilter": "Remove the filter {filter}",

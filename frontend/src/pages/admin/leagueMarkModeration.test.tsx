@@ -129,7 +129,7 @@ describe('the mark of a league, in its moderation', () => {
     /* TAKEN DOWN AGAIN, at the same league's address: the second league, so a removal built from the first
        league of the list is told apart (the first is the one the file gives a mark). */
     await user.click(box.getByRole('button', { name: sr.leagueMark.remove }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: sr.admin.form.delete }))
+    await user.click(within(await screen.findByRole('dialog', { name: sr.leagueMark.removeAsks })).getByRole('button', { name: sr.admin.form.delete }))
 
     expect(await box.findByText(sr.leagueMark.removed)).toHaveAttribute('role', 'status')
     expect(timesDropped('leagues'), 'the list of the leagues was not dropped after the removal').toBe(dropped + 2)
@@ -232,7 +232,7 @@ describe('the mark of a league, in its moderation', () => {
     const box = await theBox(1)
 
     await user.click(box.getByRole('button', { name: sr.leagueMark.remove }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: sr.admin.form.delete }))
+    await user.click(within(await screen.findByRole('dialog', { name: sr.leagueMark.removeAsks })).getByRole('button', { name: sr.admin.form.delete }))
 
     expect(await box.findByText(sr.admin.leagueSaveRefused.theSeasonIsFrozen)).toBeVisible()
     expect(box.getByText(sr.leagueMark.standing)).toBeVisible()

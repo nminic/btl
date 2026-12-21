@@ -2182,6 +2182,7 @@
     "year": "Godina",
     "allYears": "Sve godine",
     "search": "Naziv lige",
+    "searchLabel": "Pretraži lige po nazivu",
     "newLeague": "Nova liga",
     "filters": "Filteri ({count})",
     "removeFilter": "Ukloni filter {filter}",

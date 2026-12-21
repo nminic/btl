@@ -109,12 +109,13 @@ function partStart(sheet: HTMLElement | null, league: League, part: LeaguePart):
   const id = String(league.id)
   const selector: Record<LeaguePart, string> = {
     data: `#league-data-${id}`,
-    rules: `#league-data-${id} [name="rules"]`,
-    prizes: `#league-data-${id} [name="prizes"]`,
+    rules: `#league-data-${id} #field-rules`,
+    prizes: `#league-data-${id} #field-prizes`,
     mark: `#league-mark-${id}`,
-    races: `#league-races-${id}-box, #league-races-${id}-title`,
+    races: `#league-races-${id}-box`,
   }
-  const found = sheet.querySelector(selector[part])
+  /* The box of races, and its title where a frozen league or a season with nothing left to take has no box. */
+  const found = sheet.querySelector(selector[part]) ?? (part === 'races' ? sheet.querySelector(`#league-races-${id}-title`) : null)
 
   return found instanceof HTMLElement ? found : null
 }
@@ -161,18 +162,25 @@ export function LeagueChange({
   /* AT THE PART IT WAS OPENED FOR, after the window has put the focus on its own title (`components/Prompt.tsx`), so
      what the press was about is the first thing in view and under the cursor. */
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      if (part === 'data') {
-        return
-      }
+    if (part === 'data') {
+      return undefined
+    }
+
+    /* Asked again for a while, because the editor of the texts arrives a moment after the window (`TextEditor`). */
+    let tries = 0
+    const timer = setInterval(() => {
+      tries += 1
 
       const start = partStart(sheet.current, league, part)
 
-      start?.scrollIntoView({ block: 'start' })
-      start?.focus()
-    })
+      if (start !== null || tries > 40) {
+        clearInterval(timer)
+        start?.scrollIntoView({ block: 'start' })
+        start?.focus()
+      }
+    }, 50)
 
-    return () => cancelAnimationFrame(frame)
+    return () => clearInterval(timer)
     /* Once, as the window opens: a list read again must not take the reader back to where he started. */
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -249,7 +257,7 @@ export function LeagueChange({
             </p>
           </section>
         ) : (
-          <LeagueMarkModeration key={`${String(league.id)}-${league.logo ?? ''}`} league={league} />
+          <LeagueMarkModeration league={league} />
         )}
 
         <LeagueRaceModeration league={league} races={races} events={events} onWritten={onSaid} />

@@ -148,7 +148,7 @@ export function AdminLeagues() {
                     </select>
                   </label>
                   <label className="league-table__search">
-                    <span className="visually-hidden">{t('leagueTable.search')}</span>
+                    <span className="visually-hidden">{t('leagueTable.searchLabel')}</span>
                     <SearchIcon className="league-table__search-icon" />
                     <input
                       type="search"
