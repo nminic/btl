@@ -367,6 +367,7 @@ class TheLetterAfterTheAddressTest {
 		assertThat(letter.contentId()).isEqualTo("<" + TheLetterAfterTheAddress.QR_CONTENT_ID + ">");
 		assertThat(letter.html())
 				.contains("<img src=\"cid:" + letter.contentId().replaceAll("^<|>$", "") + "\"")
+				.contains("alt=\"IPS QR kod za uplatu članarine\"")
 				.contains("width=\"320\"")
 				.contains("skeniranjem QR koda ispod u aplikaciji svoje banke")
 				.contains(theAmountLine).contains("Račun: 105-0000000003284-71")
@@ -410,6 +411,28 @@ class TheLetterAfterTheAddressTest {
 		assertThat(one.pictureIn()).startsWith("multipart/related");
 		assertThat(one.attached()).isFalse();
 		assertThat(one.disposition()).isEqualTo(Part.INLINE);
+	}
+
+	/**
+	 * THE LETTER AN ACTIVATION SENDS HAS THE WELCOME FOR ITS FIRST SENTENCE IN BOTH VERSIONS, even where it is the one with
+	 * the code (owner, 20.12.2026: „ostatak pisma ostaje isti"). An activation writes a membership first, so the road
+	 * itself sends only the letters that say a season is his; asked of the class directly, for a member who holds
+	 * nothing, because the HTML of the letter is a second home of its first sentence and the first one that is not asked
+	 * would keep the thanks for a confirmation nobody made.
+	 */
+	@Test
+	void theLetterThatAsksForMoneyBeginsWithTheWelcomeInTheTextAndInTheHtmlWhenAnActivationSendsIt() throws Exception {
+		long account = aMember("aktiviranje-uplatnica@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
+
+		welcome.sendAfterAnActivation(account);
+
+		Opened letter = opened(theOnlyLetterTo("aktiviranje-uplatnica@primer.rs"));
+		String welcomed = "Dobrodošao u Balkansku trkačku ligu, drago nam je što si sa nama.";
+
+		assertThat(letter.text()).startsWith(welcomed + "\n\n").doesNotContain("potvrdio svoju adresu");
+		assertThat(letter.html()).startsWith("<!DOCTYPE html><html><body><p>" + welcomed + "</p>")
+				.doesNotContain("potvrdio svoju adresu");
+		assertThat(letter.html()).contains("skeniranjem QR koda ispod u aplikaciji");
 	}
 
 	/** THE LETTERS THAT HAVE NO CODE HAVE NO PICTURE AND NO HTML: the one for PayPal, and the five that say what is paid. */
