@@ -351,6 +351,17 @@ const SHEETS: Sheet[] = [
     opener: (page) => page.getByRole('button', { name: /^Obriši tim / }).filter({ visible: true }).first(),
   },
   {
+    /* The screen „Sponzori” (21.12.2026): the question „Obriši sponzora?” of a sponsor, opened from the symbol of its
+       column Akcije. The screen is the superadmin's alone; the sample's sponsors are used, and the first symbol is pressed. */
+    draws: 'pages/admin/SponsorWindows.tsx',
+    reaches: { width: 360, text: 200 },
+    path: '/sr/administracija/sponzori',
+    ready: 'table.two-lines__table tbody tr .sponsor-switch',
+    answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [] },
+    asks: 'Obriši sponzora?',
+    opener: (page) => page.getByRole('button', { name: /^Obriši: / }).filter({ visible: true }).first(),
+  },
+  {
     /* The screen „Lige” (21.12.2026): the question „Obriši ligu?” of a league, opened from the symbol of its column
        Akcije, which on a telephone carries its words; the windows „Nova liga” and „Izmena lige” of the same file hold
        no question of their own. The sample's leagues are used, and the first symbol is pressed. */

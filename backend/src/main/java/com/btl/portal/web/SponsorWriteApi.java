@@ -68,6 +68,15 @@ import java.util.regex.Pattern;
  * Moving the first one up or the last one down changes nothing and is not an error: the list is then as it
  * was asked to be.
  *
+ * <p><b>A NEW SPONSOR IS ENTERED SWITCHED OFF, AND ITS TWO SWITCHES ARE WRITTEN ONLY BY A DOOR OF THEIR OWN</b>
+ * (owner, PDL 21.12.2026, the plan of the screen Sponzori accepted whole, „Potvrdjujem sve”): „(1) prekidač u redu
+ * deluje odmah, uz oblačić, i isti klik vraća; […] (3) novi sponzor nastaje sa oba prekidača isključena”. So
+ * {@link #add} writes both off whatever the request carries, {@link #change} writes neither, and
+ * {@link #shown} writes the one or the two it is sent and nothing else. [IZVEDENO 21.12.2026, my reasoning] Until then
+ * a change read a box missing from the request as unticked; the window „Podaci sponzora” carries no box, so a change of
+ * a description would have switched off a sponsor the owner had switched on, and GB3 and Sportska prodavnica stand on
+ * the production with exactly those two switches for him to turn.
+ *
  * <p><b>DELETING A SPONSOR DELETES ITS LOGO</b> (the plan approved 24.11.2026, „brisanje sponzora briše i
  * njegov logo"): the {@code photo} row goes at the end of the transaction by V111's trigger, and its file with
  * the sweep ({@code ThePicturesFolderIsSwept}), as every picture of the portal does.
@@ -107,11 +116,21 @@ class SponsorWriteApi {
 	}
 
 	/**
-	 * What a sponsor is entered as. Every field may be missing from the request; a missing box is not
-	 * ticked, a missing English description is none.
+	 * What a sponsor is entered and changed as. Every field may be missing from the request; a missing box is not
+	 * ticked, a missing English description is none. The two switches are not here: a new sponsor is entered with
+	 * both off, and they are turned by {@link #shown} alone.
 	 */
-	record Upsert(String name, String url, String descriptionSr, String descriptionEn, Boolean main,
-			Boolean inRotation, Boolean inStrip) {
+	record Upsert(String name, String url, String descriptionSr, String descriptionEn, Boolean main) {
+	}
+
+	/**
+	 * What one press of a switch asks: the state the switch is to stand in, never „the other one”, so a request sent
+	 * twice leaves it where the press put it. A switch left out of the request stays as it is.
+	 *
+	 * @param inRotation whether the sponsor takes its turn in the box „Sponzor dana”, or null to leave it
+	 * @param inStrip    whether it stands in the strip at the foot of the front page, or null to leave it
+	 */
+	record Switches(Boolean inRotation, Boolean inStrip) {
 	}
 
 	/**
@@ -179,18 +198,22 @@ class SponsorWriteApi {
 			db.sql("update sponsor set main = false where main").update();
 		}
 
+		/* BOTH SWITCHES OFF, written out and not left to the columns' defaults: „novi sponzor nastaje sa oba prekidača
+		   isključena” (owner, 21.12.2026), so it is looked at before a visitor sees it. */
 		long id = db.sql("insert into sponsor (name, url, description_sr, description_en, main, in_rotation,"
-						+ " in_strip, position) values (?, ?, ?, ?, ?, ?, ?,"
+						+ " in_strip, position) values (?, ?, ?, ?, ?, false, false,"
 						+ " (select coalesce(max(position) + 1, 0) from sponsor)) returning id")
 				.params(typed.name().strip(), typed.url().strip(), typed.descriptionSr().strip(),
-						englishOf(typed), main, Boolean.TRUE.equals(typed.inRotation()),
-						Boolean.TRUE.equals(typed.inStrip()))
+						englishOf(typed), main)
 				.query(Long.class).single();
 
 		return ResponseEntity.status(HttpStatus.CREATED).body(new Written(id));
 	}
 
-	/** A sponsor changed. Its place in the order and its logo are not on the form and stay as they were. */
+	/**
+	 * A sponsor changed. Its place in the order, its logo and its two switches are not on the form and stay as they
+	 * were.
+	 */
 	@PutMapping("/api/sponsors/{id}")
 	@RightIsNeeded("entity:sponsors")
 	@Transactional
@@ -219,14 +242,40 @@ class SponsorWriteApi {
 			db.sql("update sponsor set main = false where main and id <> ?").param(id).update();
 		}
 
-		db.sql("update sponsor set name = ?, url = ?, description_sr = ?, description_en = ?,"
-						+ " main = ?, in_rotation = ?, in_strip = ? where id = ?")
+		db.sql("update sponsor set name = ?, url = ?, description_sr = ?, description_en = ?, main = ? where id = ?")
 				.params(typed.name().strip(), typed.url().strip(), typed.descriptionSr().strip(),
-						englishOf(typed), main, Boolean.TRUE.equals(typed.inRotation()),
-						Boolean.TRUE.equals(typed.inStrip()), id)
+						englishOf(typed), main, id)
 				.update();
 
 		return ResponseEntity.ok(new Written(id));
+	}
+
+	/**
+	 * ONE PRESS OF A SWITCH IN THE ROW, AT ONCE (owner, 21.12.2026: „prekidač u redu deluje odmah, uz oblačić, i isti
+	 * klik vraća”). Writes the switch or the two it is sent, on this sponsor alone, and nothing else of it. A switch
+	 * may be turned on for a sponsor that has no logo yet: the front page does not draw it until it has one
+	 * ({@link SponsorApi}), and the screen says so in its row.
+	 *
+	 * @return 204, or 400 {@link #THE_FORM_IS_NOT_COMPLETE} where the request names neither switch
+	 */
+	@PutMapping("/api/sponsors/{id}/shown")
+	@RightIsNeeded("entity:sponsors")
+	@Transactional
+	ResponseEntity<?> shown(@PathVariable long id, @RequestBody Switches pressed, HttpServletResponse response)
+			throws IOException {
+		if (pressed.inRotation() == null && pressed.inStrip() == null) {
+			return no(THE_FORM_IS_NOT_COMPLETE);
+		}
+
+		lock();
+
+		int written = db.sql("update sponsor set in_rotation = coalesce(cast(? as boolean), in_rotation),"
+						+ " in_strip = coalesce(cast(? as boolean), in_strip)"
+						+ " where id = ?")
+				.params(pressed.inRotation(), pressed.inStrip(), id)
+				.update();
+
+		return written == 0 ? away(response) : ResponseEntity.noContent().build();
 	}
 
 	/** A sponsor deleted, and with it its logo. */

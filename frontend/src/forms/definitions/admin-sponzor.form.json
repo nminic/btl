@@ -36,18 +36,6 @@
       "type": "checkbox",
       "labelKey": "admin.field.sponsorMain",
       "noOptionalWord": true
-    },
-    {
-      "name": "inRotation",
-      "type": "checkbox",
-      "labelKey": "admin.field.sponsorInRotation",
-      "noOptionalWord": true
-    },
-    {
-      "name": "inStrip",
-      "type": "checkbox",
-      "labelKey": "admin.field.sponsorInStrip",
-      "noOptionalWord": true
     }
   ]
 }

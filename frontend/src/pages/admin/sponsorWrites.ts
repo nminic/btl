@@ -6,11 +6,13 @@ import { WHEN_SENDING_A_PICTURE } from '../member/photoWrites'
  * WHAT A SPONSOR IS WRITTEN AS (`SponsorWriteApi.Upsert`), for `POST /api/sponsors` and
  * `PUT /api/sponsors/{id}` alike.
  *
- * <p>Every one of the three boxes travels as a boolean, ticked or not: the route reads a missing box as
- * unticked, and a box that is not sent would be a box this screen cannot untick. The English description
- * travels as it was typed; the route stores nothing where nothing but white space was sent, and that is
- * the English front page showing the Serbian one („ako engleska nije upisana, engleska naslovna pokazuje
- * srpsku", PDL 24.11.2026).
+ * <p>The box „Glavni sponzor” travels as a boolean, ticked or not: the route reads a missing box as unticked, and a
+ * box that is not sent would be a box this screen cannot untick. <b>The two switches do not travel here at all</b>
+ * (owner, PDL 21.12.2026: „prekidač u redu deluje odmah, uz oblačić, i isti klik vraća”, and „novi sponzor nastaje sa
+ * oba prekidača isključena”): they are pressed in the row, through their own door (`theSwitchesOf`), and the route
+ * leaves them as they stand on a change and writes them off on a new sponsor. The English description travels as it
+ * was typed; the route stores nothing where nothing but white space was sent, and that is the English front page
+ * showing the Serbian one („ako engleska nije upisana, engleska naslovna pokazuje srpsku", PDL 24.11.2026).
  */
 export type Upsert = {
   name: string
@@ -18,8 +20,6 @@ export type Upsert = {
   descriptionSr: string
   descriptionEn: string
   main: boolean
-  inRotation: boolean
-  inStrip: boolean
 }
 
 export function upsertFrom(values: Record<string, string | boolean>): Upsert {
@@ -31,8 +31,6 @@ export function upsertFrom(values: Record<string, string | boolean>): Upsert {
     descriptionSr: text('descriptionSr'),
     descriptionEn: text('descriptionEn'),
     main: values.main === true,
-    inRotation: values.inRotation === true,
-    inStrip: values.inStrip === true,
   }
 }
 
@@ -44,6 +42,22 @@ export function theSponsor(id: number): string {
 /** Where one sponsor's logo is sent and taken down, at once. */
 export function theLogoOf(id: number): string {
   return `${theSponsor(id)}/logo`
+}
+
+/** Where the two switches of one sponsor are pressed, at once (`SponsorWriteApi.shown`). */
+export function theSwitchesOf(id: number): string {
+  return `${theSponsor(id)}/shown`
+}
+
+/** The switch a press turns: the box „Sponzor dana”, or the strip at the foot of the front page. */
+export type Place = 'box' | 'strip'
+
+/**
+ * WHAT ONE PRESS OF A SWITCH SENDS: the state the switch is to stand in, and only that switch, so the other is left
+ * as it stands and a request sent twice leaves it where the press put it (`SponsorWriteApi.Switches`).
+ */
+export function aPressOf(place: Place, on: boolean): { inRotation: boolean } | { inStrip: boolean } {
+  return place === 'box' ? { inRotation: on } : { inStrip: on }
 }
 
 /** Where one sponsor is moved one place earlier or later in the manual order. */
