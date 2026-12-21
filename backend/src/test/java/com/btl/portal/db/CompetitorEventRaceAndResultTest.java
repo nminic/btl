@@ -573,7 +573,7 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				"bank_statement_line.bank_statement_line_set_aside_by_fk set null",
 				"bank_statement_line.bank_statement_line_statement_fk cascade",
 				"bank_statement_line_unbound.bank_statement_line_unbound_by_fk set null",
-				"bank_statement_line_unbound.bank_statement_line_unbound_competitor_fk cascade",
+				"bank_statement_line_unbound.bank_statement_line_unbound_competitor_fk set null",
 				"bank_statement_line_unbound.bank_statement_line_unbound_line_fk cascade",
 				// O6: the next running of the race stays, its link empties
 				"btl_event.btl_event_copied_from_fk set null",

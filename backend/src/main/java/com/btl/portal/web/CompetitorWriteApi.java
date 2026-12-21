@@ -257,6 +257,8 @@ class CompetitorWriteApi {
 	/** What Facebook holds of his profile, which a deletion asks Facebook to read again (PDL P11, 16.11.2026, item 14). */
 	private final WhatFacebookHasRead facebookHasRead;
 
+	private final StatementApi statements;
+
 	/**
 	 * @param folder the same setting {@link MePhotoApi} and {@link PhotoApi} read, for his own
 	 *               picture's file, so that this class and theirs never carry two folders the
@@ -269,7 +271,8 @@ class CompetitorWriteApi {
 			TransactionTemplate inOneTransaction, TheNamedSuperadmin namedSuperadmin,
 			Postman postman, Clock clock, ATownFromTheCodebookOrTyped towns,
 			@Value("${btl.photos.folder}") String folder,
-			@Value("${btl.portal.address}") String address, WhatFacebookHasRead facebookHasRead) {
+			@Value("${btl.portal.address}") String address, WhatFacebookHasRead facebookHasRead,
+			StatementApi statements) {
 
 		this.db = db;
 		this.emptyTeams = emptyTeams;
@@ -281,6 +284,7 @@ class CompetitorWriteApi {
 		this.folder = Path.of(folder);
 		this.portal = new Portal(address);
 		this.facebookHasRead = facebookHasRead;
+		this.statements = statements;
 	}
 
 	record Refused(String reason) {
@@ -432,6 +436,12 @@ class CompetitorWriteApi {
 		   the partners above are read the same way, by the caller, before this line. */
 		List<Long> teams = emptyTeams.teamsOf(gone);
 		Optional<Long> photo = photoOf(gone);
+
+		/* AND WHICH LINE OF A BANK STATEMENT WAS PAIRED WITH HIM: who a line names is read off the men that stand, so
+		   once he goes the line names nobody and nothing could say it ever named him (owner, 20.12.2026, phase 3
+		   (a): „ako se član obriše, stavka ostaje bez kandidata u „Ručnoj proveri””). Here, as the road every
+		   deletion of a member takes. */
+		statements.rememberThatHeWent(gone);
 
 		/* AND THE QUEUE ROW OF THE LOGO OF A TEAM HE IS THE ONLY ONE IN, taken before the delete below: that statement
 		   writes the row of every team that names him in `admin_id` (`team_admin_fk`, `on delete set null`) and the

@@ -286,6 +286,22 @@ class StatementApi {
 	}
 
 	/**
+	 * THE LINES THAT WAIT AND ARE PAIRED WITH A MAN WHO IS ABOUT TO BE DELETED REMEMBER THAT HE WENT (owner, 20.12.2026,
+	 * phase 3 (a): „ako se član obriše, stavka ostaje bez kandidata u „Ručnoj proveri””, and not in „Verovatno nije
+	 * članarina”, which is a line that never named anybody, phase 3 (e)). Called by the one road that deletes a member,
+	 * BEFORE the delete, because who a line names is read off the men that stand.
+	 *
+	 * <p>The line is written only while it waits, so a line a payment settled meanwhile keeps what it is; nothing is
+	 * written for a man no line is paired with, which is almost every deletion.
+	 */
+	void rememberThatHeWent(long gone) {
+		for (Line line : paired().getOrDefault(gone, List.of())) {
+			db.sql("update bank_statement_line set paired_member_left_at = ? where id = ? and not " + SETTLED_LINE)
+					.params(Timestamp.from(clock.instant()), line.id()).update();
+		}
+	}
+
+	/**
 	 * „NIJE ČLANARINA": THE LINE IS CLOSED WITHOUT A BOOKING, AND WHO CLOSED IT AND WHEN IS KEPT (owner,
 	 * 25.10.2026, PDL „Učitavanje izvoda: dva odgovora od 25.10.2026").
 	 *
@@ -597,7 +613,7 @@ class StatementApi {
 	 */
 	private record Stored(long id, LocalDate dated, int statement, int position, String payer,
 			String payerAccount, BigDecimal amount, String paymentCode, String purpose, String reference,
-			int season, boolean booked, boolean credited, Long bookedTo, boolean setAside) {
+			int season, boolean booked, boolean credited, Long bookedTo, boolean setAside, boolean pairedMemberLeft) {
 	}
 
 	private static final String LINES = "select l.id, s.dated, s.number, l.position, l.payer, l.payer_account,"
@@ -606,7 +622,8 @@ class StatementApi {
 			+ " coalesce(p.competitor_id, case when l.credited_at is not null then (select b.competitor_id from"
 			+ " balance_entry b where b.statement_line_id = l.id and b.reason = 'overpayment' order by b.id desc"
 			+ " limit 1) end),"
-			+ " l.set_aside_at is not null, l.payment_id is not null, l.credited_at is not null"
+			+ " l.set_aside_at is not null, l.payment_id is not null, l.credited_at is not null,"
+			+ " l.paired_member_left_at is not null"
 			+ " from bank_statement_line l"
 			+ " join bank_statement s on s.id = l.statement_id"
 			+ " left join payment p on p.id = l.payment_id";
@@ -618,7 +635,7 @@ class StatementApi {
 		return new Stored(row.getLong(1), row.getDate(2).toLocalDate(), row.getInt(3), row.getInt(4),
 				row.getString(5), row.getString(6), row.getBigDecimal(7), row.getString(8), row.getString(9),
 				row.getString(10), row.getInt(11), row.getBoolean(14), row.getBoolean(15), bookedTo,
-				row.getBoolean(13));
+				row.getBoolean(13), row.getBoolean(16));
 	}
 
 	private List<Stored> linesWithOrders(List<String> orders) {
@@ -634,12 +651,20 @@ class StatementApi {
 				.query(StatementApi::stored).list();
 	}
 
-	/** Every man every line was unbound from (V127). */
+	/**
+	 * Every man every line was unbound from (V127), and a line that was unbound from a man since deleted has its entry
+	 * with that man missing: the row stays when he goes, with his key emptied.
+	 */
 	private Map<Long, Set<Long>> unbound() {
 		Map<Long, Set<Long>> unbound = new HashMap<>();
 
 		db.sql("select line_id, competitor_id from bank_statement_line_unbound")
-				.query((row, i) -> unbound.computeIfAbsent(row.getLong(1), any -> new HashSet<>()).add(row.getLong(2)))
+				.query((row, i) -> {
+					Set<Long> from = unbound.computeIfAbsent(row.getLong(1), any -> new HashSet<>());
+					Long man = row.getObject(2, Long.class);
+
+					return man == null || from.add(man);
+				})
 				.list();
 
 		return unbound;
@@ -649,7 +674,8 @@ class StatementApi {
 	 * A line that is not settled, before the question „why does it wait” is asked of it.
 	 *
 	 * @param suggested whom it may be about, never a man it was unbound from
-	 * @param unbound   whether it was ever unbound from anybody
+	 * @param unbound   whether it stands unbound: from a man who stands, or from one since deleted when it now names
+	 *                  nobody
 	 */
 	private record Open(Stored line, Suggested suggested, boolean unbound, boolean alreadyRecorded) {
 	}
@@ -724,7 +750,11 @@ class StatementApi {
 				: known.stream().filter(k -> !from.contains(k.candidate().competitorId())).toList());
 		List<Candidate> candidates = suggested.candidates();
 
-		return new Open(one, suggested, !from.isEmpty(), candidates.size() == 1 && !suggested.onlyInsideTheText()
+		/* UNBOUND FROM A MAN WHO STANDS, or from one who has gone and nobody is named now: a line that names somebody
+		   else since is read as it stands, as it was before the row outlived him (V127, review of PR 943, N3). */
+		boolean unboundNow = !from.isEmpty() || unbound.containsKey(one.id()) && candidates.isEmpty();
+
+		return new Open(one, suggested, unboundNow, candidates.size() == 1 && !suggested.onlyInsideTheText()
 				&& holds(candidates.getFirst().competitorId(), one.season()));
 	}
 
@@ -744,7 +774,7 @@ class StatementApi {
 		}
 
 		if (read.suggested().candidates().isEmpty()) {
-			return WhyALineWaits.NOBODY_NAMED;
+			return one.pairedMemberLeft() ? WhyALineWaits.PAIRED_MEMBER_LEFT : WhyALineWaits.NOBODY_NAMED;
 		}
 
 		long who;

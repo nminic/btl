@@ -87,6 +87,12 @@ class BankStatementConstraintsTest extends DatabaseTest {
 				+ " unbound_by_name) values (" + line + ", " + competitor + ", " + at + ", " + by + ", " + name + ")";
 	}
 
+	/** The same row with its key given, which is what the primary key is measured over. */
+	private static String unboundWithId(String id, String line, String competitor) {
+		return "insert into bank_statement_line_unbound (id, line_id, competitor_id, unbound_at, unbound_by_name)"
+				+ " values (" + id + ", " + line + ", " + competitor + ", now(), 'Blagajnik Probni')";
+	}
+
 	private static final String THE_LINE = "(select id from bank_statement_line where order_number = 'A')";
 
 	private static final String THE_MEMBER = "(select id from competitor where member_number = '007000')";
@@ -195,8 +201,8 @@ class BankStatementConstraintsTest extends DatabaseTest {
 				/* UNBOUND (V127): a line and a man that exist, once each, with who and when. */
 				Violation.notNull("bank_statement_line_unbound_line_id_not_null", "line_id",
 						unbound("null", THE_MEMBER, "now()", "null", "'Blagajnik Probni'")),
-				Violation.notNull("bank_statement_line_unbound_competitor_id_not_null", "competitor_id",
-						unbound(THE_LINE, "null", "now()", "null", "'Blagajnik Probni'")),
+				Violation.notNull("bank_statement_line_unbound_id_not_null", "id",
+						unboundWithId("null", THE_LINE, THE_MEMBER)),
 				Violation.notNull("bank_statement_line_unbound_unbound_at_not_null", "unbound_at",
 						unbound(THE_LINE, THE_MEMBER, "null", "null", "'Blagajnik Probni'")),
 				Violation.notNull("bank_statement_line_unbound_unbound_by_name_not_null", "unbound_by_name",
@@ -211,6 +217,9 @@ class BankStatementConstraintsTest extends DatabaseTest {
 						unbound("(select id from bank_statement_line where order_number = 'Z')", THE_MEMBER, "now()",
 								"999999", "'Blagajnik Probni'")),
 				Violation.of("bank_statement_line_unbound_pk",
+						unboundWithId("(select id from bank_statement_line_unbound limit 1)", THE_LINE, "null")),
+				/* ONE ROW A LINE AND A MAN WHO STANDS; the rows of men who went (key empty) are not counted. */
+				Violation.of("bank_statement_line_unbound_one_man_once",
 						unbound(THE_LINE, THE_MEMBER, "now()", "null", "'Blagajnik Drugi'")));
 	}
 
@@ -288,6 +297,8 @@ class BankStatementConstraintsTest extends DatabaseTest {
 				/* The first line unbound from a second man, by an account already gone. */
 				unbound(THE_LINE, "(select id from competitor where member_number = '007001')", "now()", "null",
 						"'Blagajnik Probni'"),
+				/* The first line unbound from a man since deleted: his key is empty and the row stays (N3). */
+				unbound(THE_LINE, "null", "now()", "null", "'Blagajnik Probni'"),
 				/* The statement of another day with the same number, which a new year starts again. */
 				statement("'105-0000000003284-71', 1, date '2027-01-05', now(), null, 'Blagajnik Probni'"));
 	}
@@ -312,12 +323,19 @@ class BankStatementConstraintsTest extends DatabaseTest {
 		assertThat(db.sql("select count(*) from bank_statement_line_unbound").query(Long.class).single()).isZero();
 	}
 
-	/** And with its man, whose deletion leaves the line standing (V127). */
+	/**
+	 * BUT NOT WITH ITS MAN: who unbound a line from him and when is a fact about the line and the person who decided,
+	 * and it outlives him as the name of an account does (review of PR 943, N3, 21.12.2026). His key empties, the line
+	 * and the row stay with the person and the day.
+	 */
 	@Test
-	void anUnbindingGoesWithItsMan() {
+	void anUnbindingOutlivesItsMan() {
 		db.sql("delete from competitor where member_number = '007000'").update();
 
-		assertThat(db.sql("select count(*) from bank_statement_line_unbound").query(Long.class).single()).isZero();
+		assertThat(db.sql("select count(*) from bank_statement_line_unbound where competitor_id is null"
+				+ " and unbound_by_name = 'Blagajnik Probni' and unbound_by is not null and unbound_at is not null")
+				.query(Long.class).single()).isOne();
+		assertThat(db.sql("select count(*) from bank_statement_line_unbound").query(Long.class).single()).isOne();
 		assertThat(db.sql("select count(*) from bank_statement_line where order_number = 'A'").query(Long.class)
 				.single()).isOne();
 	}

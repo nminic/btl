@@ -201,6 +201,112 @@ class ARegistrationIsDeletedApiTest {
 		assertThat(stands(him)).isFalse();
 	}
 
+	/**
+	 * „AKO SE ČLAN OBRIŠE, STAVKA OSTAJE BEZ KANDIDATA U „RUČNOJ PROVERI”” (owner, 20.12.2026, phase 3 (a)), and not in
+	 * „Verovatno nije članarina”, which is a line that never named anybody (phase 3 (e): „ni poziv na broj ni ime
+	 * uplatioca ne odgovaraju nijednom članu ni prijavi”). Review of PR 943, V1.
+	 *
+	 * <p><b>The sources are told apart:</b> three lines wait, the payer of the first is a registration with no number
+	 * that LEAVES (paired with him by the name alone), the payer of the second is another registration that STAYS,
+	 * the payer of the third is nobody at all. Only the first changes: it names nobody and says why, the second still
+	 * names its man, the third stays what it always was. The column that keeps it is read too, so a mark on the line
+	 * of the man who stays, or on a line that never named anybody, turns a case here.
+	 */
+	@Test
+	void aLineThatWasPairedWithAManWhoLeavesHimselfIsForAPersonAndNotProbablyNoFee() throws Exception {
+		long lone = competitorNamed(null, "Zivadin", "Jedinstven");
+		account("zivadin@primer.rs", "competitor", lone);
+		competitorNamed(null, "Mirko", "Preostali");
+
+		long leaving = aLineOf("N5", "ZIVADIN JEDINSTVEN");
+		long staying = aLineOf("N6", "MIRKO PREOSTALI");
+		long nobody = aLineOf("N7", "KOMUNALNO PREDUZECE");
+
+		assertThat(wordsOfTheLines()).as("before he leaves").containsEntry(leaving, "noNumber")
+				.containsEntry(staying, "noNumber").containsEntry(nobody, "nobodyNamed");
+		assertThat(candidatesOfTheLines().get(leaving)).isOne();
+
+		assertThat(sent(delete("/api/me").with(csrf()), "zivadin@primer.rs").getStatus()).isEqualTo(204);
+
+		assertThat(stands(lone)).isFalse();
+		assertThat(wordsOfTheLines()).as("after he leaves")
+				.containsEntry(leaving, "pairedMemberLeft")
+				.containsEntry(staying, "noNumber")
+				.containsEntry(nobody, "nobodyNamed");
+		assertThat(candidatesOfTheLines()).containsEntry(leaving, 0).containsEntry(staying, 1)
+				.containsEntry(nobody, 0);
+		assertThat(markedAsOneWhoseManWent()).containsExactly(leaving);
+	}
+
+	/**
+	 * A LINE UNBOUND FROM A MAN WHO THEN LEAVES KEEPS WHO UNBOUND IT AND WHEN (owner, 20.12.2026: „zapis ko i kad”;
+	 * review of PR 943, N3), and stays in „Ručna provera” with the word of the unbinding. The row is read off the table
+	 * with his key empty, and the word is read off the screen's list.
+	 */
+	@Test
+	void aLineUnboundFromAManWhoThenLeavesKeepsTheTraceOfWhoAndWhen() throws Exception {
+		long lone = competitorNamed(null, "Zivadin", "Jedinstven");
+		account("zivadin@primer.rs", "competitor", lone);
+
+		long line = aLineOf("N5", "ZIVADIN JEDINSTVEN");
+
+		unbound(line, lone);
+
+		assertThat(sent(delete("/api/me").with(csrf()), "zivadin@primer.rs").getStatus()).isEqualTo(204);
+
+		assertThat(db.sql("select unbound_by_name || '|' || (unbound_at is not null) from bank_statement_line_unbound"
+				+ " where line_id = ? and competitor_id is null").param(line).query(String.class).list())
+				.as("the row of the unbinding, with his key empty").containsExactly("Probni|true");
+		assertThat(wordsOfTheLines()).containsEntry(line, "unbound");
+		assertThat(markedAsOneWhoseManWent()).as("it was not paired with him when he went").isEmpty();
+	}
+
+	/** A line of a statement paid by the payer, naming whoever that name names, and nobody else. */
+	private long aLineOf(String order, String payer) {
+		db.sql("insert into bank_statement (account, number, dated, loaded_at, loaded_by_name) values"
+				+ " ('105-0000000003284-71', 1, date '2026-12-01', now(), 'Probni') on conflict do nothing").update();
+
+		return db.sql("insert into bank_statement_line (statement_id, position, order_number, payer, amount, purpose,"
+						+ " season) values ((select id from bank_statement where number = 1), ?, ?, ?, 4800.00,"
+						+ " 'Clanarina', 2027) returning id")
+				.params(order.charAt(1) - '0', order, payer).query(Long.class).single();
+	}
+
+	private JsonNode theLines() throws Exception {
+		MockHttpServletResponse answer = sent(get("/api/statements/lines"), OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).as("GET /api/statements/lines").isEqualTo(200);
+
+		return mapper.readTree(answer.getContentAsString(StandardCharsets.UTF_8));
+	}
+
+	/** The word of every line that waits, by its key. */
+	private Map<Long, String> wordsOfTheLines() throws Exception {
+		Map<Long, String> words = new LinkedHashMap<>();
+
+		for (JsonNode line : theLines()) {
+			words.put(line.get("id").asLong(), line.get("waitsBecause").asText());
+		}
+
+		return words;
+	}
+
+	private Map<Long, Integer> candidatesOfTheLines() throws Exception {
+		Map<Long, Integer> counts = new LinkedHashMap<>();
+
+		for (JsonNode line : theLines()) {
+			counts.put(line.get("id").asLong(), line.get("candidates").size());
+		}
+
+		return counts;
+	}
+
+	/** The lines that remember that the man they were paired with went. */
+	private List<Long> markedAsOneWhoseManWent() {
+		return db.sql("select id from bank_statement_line where paired_member_left_at is not null order by id")
+				.query(Long.class).list();
+	}
+
 	/** A line of a statement paid by „BORKO OLAR”, unbound from every Borko but him, so it is paired with him alone. */
 	private long aLineOfBorko(String order) {
 		db.sql("insert into bank_statement (account, number, dated, loaded_at, loaded_by_name) values"
@@ -224,12 +330,16 @@ class ARegistrationIsDeletedApiTest {
 	}
 
 	private long competitor(String number) {
+		return competitorNamed(number, "Borko", "Olar");
+	}
+
+	private long competitorNamed(String number, String first, String last) {
 		return db.sql("insert into competitor (member_number, first_name, last_name, gender, birth_date,"
 						+ " place_id, first_season, referral_code, bio, profile_hidden, birthday_shown,"
 						+ " father_name, address, shirt_size, health_statement_at)"
-						+ " values (?, 'Borko', 'Olar', 'M', date '1990-01-01', " + ThingsOfTheLeague.A_TOWN_IN_SERBIA
+						+ " values (?, ?, ?, 'M', date '1990-01-01', " + ThingsOfTheLeague.A_TOWN_IN_SERBIA
 						+ ", 2027, ?, '', false, 'none', 'Otac', 'Ulica 1', 'M', now()) returning id")
-				.params(number, String.format("%016x", 0x0b0dL * 1000 + ++issued))
+				.params(number, first, last, String.format("%016x", 0x0b0dL * 1000 + ++issued))
 				.query(Long.class).single();
 	}
 

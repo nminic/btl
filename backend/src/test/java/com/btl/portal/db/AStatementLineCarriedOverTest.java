@@ -29,7 +29,8 @@ class AStatementLineCarriedOverTest extends DatabaseTest {
 	void linesAsTheyStoodBeforeV127() {
 		jdbc.execute("drop table bank_statement_line_unbound");
 		jdbc.execute("alter table bank_statement_line drop column credited_at cascade,"
-				+ " drop column credited_by cascade, drop column credited_by_name cascade");
+				+ " drop column credited_by cascade, drop column credited_by_name cascade,"
+				+ " drop column paired_member_left_at cascade");
 		jdbc.execute("alter table bank_statement_line add column waits_because text,"
 				+ " add constraint bank_statement_line_waits_for_a_known_reason check (waits_because in"
 				+ " ('noReference', 'unknownReference', 'anotherSeason', 'notInDinars', 'notTheExpectedAmount',"
@@ -71,6 +72,8 @@ class AStatementLineCarriedOverTest extends DatabaseTest {
 		assertThat(db.sql("select count(*) from information_schema.columns where table_name = 'bank_statement_line'"
 				+ " and column_name = 'waits_because'").query(Long.class).single()).as("the kept reason stayed").isZero();
 		assertThat(db.sql("select count(*) from bank_statement_line_unbound").query(Long.class).single()).isZero();
+		assertThat(db.sql("select count(*) from bank_statement_line where paired_member_left_at is not null")
+				.query(Long.class).single()).as("no line is marked as one whose man went").isZero();
 
 		/* AND THE NEW RULES ARE RULES OVER THEM: a booked line cannot also be credited. */
 		org.assertj.core.api.Assertions.assertThatThrownBy(() -> db.sql("update bank_statement_line set credited_at ="

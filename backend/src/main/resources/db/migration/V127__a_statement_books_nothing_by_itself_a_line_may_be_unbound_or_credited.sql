@@ -23,8 +23,24 @@
  * kad, bez obaveznog razloga.” A line is paired with a man when it waits and names him alone; unbinding is a row
  * here, the line and the man, who and when, and from then on the line does not name him. A table and not a column,
  * because a line that named two men (two namesakes) and was unbound from one names the other, and may be unbound
- * from him too. The account may go and the name stays (V16's reason); a man deleted takes his rows with him, and
- * so does a line.
+ * from him too. The account may go and the name stays (V16's reason). THE MAN MAY GO AND THE ROW STAYS: the row says
+ * who unbound a line from him and when, which is a fact about the line and about the person who decided, and it
+ * outlives him as the name of the account does, so his key is emptied (`on delete set null`) and the row is no
+ * longer keyed by it (a surrogate key, and one row a line and a man while he stands). A line goes and its rows go
+ * with it. Review of PR 943, N3 (21.12.2026): until then the row went with the man by `on delete cascade`.
+ *
+ *
+ * A MAN WHO LEAVES WHILE A LINE IS PAIRED WITH HIM
+ * ------------------------------------------------
+ * The owner, 20.12.2026, phase 3 (a): „Uparena uplata sprečava samo administraciju da obriše prijavu, ne i člana da
+ * sam obriše nalog; ako se član obriše, stavka ostaje bez kandidata u „Ručnoj proveri”.” The line is paired with
+ * him when it waits and names him alone, which is read off the men that stand, so the moment he goes the line names
+ * nobody, and nothing but the line could say that it ever named him: without it the line meets the definition of
+ * „Verovatno nije članarina” (phase 3 (e), „ni poziv na broj ni ime uplatioca ne odgovaraju nijednom članu ni
+ * prijavi”) and lands in the wrong group (review of PR 943, V1, 21.12.2026). So the line itself keeps WHEN the man
+ * it was paired with went: one column, on the line, with no key to anybody, which therefore cannot go with him.
+ * Written by the one road that deletes a member (`CompetitorWriteApi.takeAway`), over the lines that wait and that
+ * were paired with him at that moment.
  *
  *
  * A LINE CREDITED TO THE BALANCE
@@ -51,6 +67,8 @@ alter table bank_statement_line add column credited_by bigint;
 
 alter table bank_statement_line add column credited_by_name text collate sr_latn;
 
+alter table bank_statement_line add column paired_member_left_at timestamptz;
+
 alter table bank_statement_line
     add constraint bank_statement_line_credited_by_fk foreign key (credited_by) references account (id)
         on delete set null;
@@ -73,17 +91,19 @@ comment on column bank_statement_line.credited_at is
         '20.12.2026); the line of his book that names this line says who and how much. Empty for every other line.';
 
 create table bank_statement_line_unbound (
+    id              bigserial,
     line_id         bigint      not null,
-    competitor_id   bigint      not null,
+    competitor_id   bigint,
     unbound_at      timestamptz not null,
     unbound_by      bigint,
     unbound_by_name text        collate sr_latn not null,
 
-    constraint bank_statement_line_unbound_pk primary key (line_id, competitor_id),
+    constraint bank_statement_line_unbound_pk primary key (id),
+    constraint bank_statement_line_unbound_one_man_once unique (line_id, competitor_id),
     constraint bank_statement_line_unbound_line_fk foreign key (line_id) references bank_statement_line (id)
         on delete cascade,
     constraint bank_statement_line_unbound_competitor_fk foreign key (competitor_id) references competitor (id)
-        on delete cascade,
+        on delete set null,
     constraint bank_statement_line_unbound_by_fk foreign key (unbound_by) references account (id)
         on delete set null,
     constraint bank_statement_line_unbound_by_name_not_blank check (btrim(unbound_by_name) <> '')
@@ -93,6 +113,11 @@ create index bank_statement_line_unbound_competitor_idx on bank_statement_line_u
 
 create index bank_statement_line_unbound_by_idx on bank_statement_line_unbound (unbound_by);
 
+comment on column bank_statement_line.paired_member_left_at is
+    'When the man this line waited paired with was deleted (owner, 20.12.2026, phase 3 (a): the line stays without a '
+        'candidate in „Ručna provera”). No key to him, so it outlives him. Empty for every other line.';
+
 comment on table bank_statement_line_unbound is
     'A line of a bank statement unbound from the man it was paired with, with who and when (owner, 20.12.2026: '
-        '„Odvezivanje uplate od prijave: stavka izvoda se vraća u „Ručnu proveru”, uz zapis ko i kad”).';
+        '„Odvezivanje uplate od prijave: stavka izvoda se vraća u „Ručnu proveru”, uz zapis ko i kad”). The man''s key '
+        'empties when he is deleted and the row stays (review of PR 943, N3).';

@@ -440,6 +440,8 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Key("bank_statement_line_one_position_once", false,
 					"the place of a payment on its statement, as the bank printed it; read, never moved"),
 			new Key("bank_statement_line_unbound_pk", false,
+					"a surrogate key: the row outlives the man it was made for (his key empties, review of PR 943, N3)"),
+			new Key("bank_statement_line_unbound_one_man_once", false,
 					"a line is unbound from one man once (V127), and „Odveži” asks the line and the man together"));
 
 	/** One index of the schema that no key owns, and what it is for. */
