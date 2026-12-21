@@ -1,526 +1,580 @@
-import { Fragment, useState } from 'react'
-import { Link } from 'react-router'
+import { useState, type ReactNode } from 'react'
+import { SYMBOL } from '../../app/actionSymbol'
+import { ActionSymbolIcon, LinkIcon, SearchIcon } from '../../app/icons'
 import { useFilterParams } from '../../app/useFilterParams'
 import { useToday } from '../../clock/useClock'
+import { useTip } from '../../components/ActionButton'
 import { Resource } from '../../components/Resource'
+import { Toast } from '../../components/Toast'
+import { useToast } from '../../components/useToast'
+import { Datum, TwoLinesCell, TwoLinesRow, TwoLinesTable } from '../../components/TwoLines'
 import { clearResourceCache } from '../../data/client'
-import type { League } from '../../data/types'
-import { failed, useEvents, useLeagues, useRaces } from '../../data/useResource'
-import { formatNumber } from '../../i18n/format'
+import type { BtlEvent, League, Race } from '../../data/types'
+import { failed, useEvents, useHowManyTimesDropped, useLeagues, useRaces } from '../../data/useResource'
+import { formatNumber, formatShortDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
-import { askTheServer, type Answer } from '../account/askTheServer'
+import { askTheServer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
-import type { FormValues } from '../../forms/types'
-import { recordKey } from '../../session/context'
-import { DeletionSaid } from './DeletionSaid'
-import { EntityBar, EntityEditor, RowActions, type Saving } from './EntityEditor'
-import { LeagueMarkModeration } from './LeagueMarkModeration'
-import { LeagueRaceModeration } from './LeagueRaceModeration'
-import { countedDaysOf, countedRacesOf } from './leagueCounted'
-import { LEAGUES, recordsOf, type Editing, type Overlay } from './entityForms'
-import { WHEN_WRITING_A_LEAGUE, identityIn, upsertFrom } from './leagueWrites'
-import { seasonChoices } from './leagueSeasons'
+import { LeagueMark } from '../league/LeagueMark'
+import { countedDaysOf } from './leagueCounted'
+import {
+  addressWithYear,
+  CHANGE_PARAM,
+  elsewhere,
+  freezesOn,
+  outsideCount,
+  publicFrom,
+  shown,
+  stateOf,
+  yearIn,
+  yearsOf,
+} from './leagueTableList'
+import { DeleteLeague, LeagueChange, LeagueNew, type LeaguePart } from './LeagueWindows'
+import { WHEN_WRITING_A_LEAGUE } from './leagueWrites'
 import '../member/Member.css'
+import './LeagueTable.css'
 
-/** An overlay holding nothing, which is what this screen starts every visit with. */
-const NOTHING_YET: Overlay = { edits: {}, creations: {}, deletions: {} }
+/** Every window of the screen, one at a time. „Izmena lige” is named by the address and not held here (below). */
+type Opened = { act: 'new' } | { act: 'delete'; league: League }
 
-/**
- * HOW MANY DAYS A COMPETITION COUNTS, WORKED OUT OF THE RACES IT COUNTS AND NOT OF THE
- * `eventIds` THE ANSWER CARRIED.
- *
- * **The fault this closes reached QA and the owner read it as work lost** (28.09.2026:
- * „Popunim ovo ovako i onda se nista ne sacuva, nije se kreirala Liga sa ovim dogadjajem").
- * Nothing was lost - `league` held the row, `league_race` held four, and `GET /api/leagues`
- * answered with all of it - but this cell was drawing `league.eventIds.length` off the answer
- * the screen had been served BEFORE the panel under it wrote anything, and a competition made
- * during a visit carries the empty list `entityForms.ts` gives a new record. So the truest
- * record the portal has had a false sentence written over it, which is the worst shape a fault
- * can take.
- *
- * **Three states and not two, which is the shape `pages/Leagues.tsx` already gives the same
- * number on the public list, word for word.** Nothing while the calendar is coming, because a
- * nought drawn before the races have landed is this cell telling the same lie in a smaller
- * size; the word for „unknown" if they will not come at all; the number when they are here.
- *
- * **WHAT IT COSTS, NAMED AS A DECISION.** The number used to appear with the name of the
- * competition, out of an answer of a few kilobytes, and now waits on the races and the events.
- * That is the same bargain the public list took on 13.09.2026 and for the same reason, and
- * both files are here rather than one because the two read DIFFERENT lists: the public one has
- * no panel and reads the days off `eventIds`, this one reads what the screen is holding.
- */
-function CountedDays({ counted }: { counted: number[] }) {
-  const { locale, t } = useI18n()
-  const events = useEvents()
-  const races = useRaces()
+/** The widths of the six columns, as shares of the table (the plan, „Nacrt 1280”). */
+const COLUMNS = [
+  { key: 'league', width: 30 },
+  { key: 'season', width: 17 },
+  { key: 'events', width: 17 },
+  { key: 'text', width: 14 },
+  { key: 'show', width: 14 },
+  { key: 'actions', width: 8 },
+] as const
 
-  if (failed(events, races)) {
-    return <>{t('leagues.unknown')}</>
-  }
-
-  if (events.status !== 'ready' || races.status !== 'ready') {
-    return null
-  }
-
-  const days = countedDaysOf(counted, races.data, events.data).length
-
-  return days === 0 ? (
-    <span className="tag tag--checking">{t('admin.noEvents')}</span>
-  ) : (
-    <>{formatNumber(days, locale)}</>
-  )
-}
+type Column = (typeof COLUMNS)[number]['key']
 
 /**
- * Leagues, with the number of events each one carries. A league with no events
- * is the one to notice: it is announced, it appears in the navigation, and it
- * has nothing to rank.
+ * THE SCREEN „LIGE” OF THE ADMINISTRATION (owner, 21.12.2026: „Potvrdjujem sve, radi dalje bez stajanja”, the plan
+ * `predlozi/finalno/lige-plan-v1.html` accepted whole, one phase): „tabela od šest kolona, izbor godine i pretraga,
+ * stanje sezone u redu, prozor Izmena lige sa tri dela, prozor Nova liga koji posle prvog čuvanja postaje Izmena, i
+ * zaključan prikaz zamrznute lige. Stara forma preko cele strane nestaje u istom potezu, jer ekran koristi samo
+ * superadmin.”
  *
- * **THIS SCREEN WRITES TO THE SERVER AND SIX OTHERS STILL DO NOT** (PDL P28c point 2,
- * owner 24.09.2026: „Svi ekrani administracije prestaju da pisu u sesijski sloj i pocinju
- * da zovu rute", with his reason - „bez toga nijedan entitet unet kroz portal stvarno ne
- * postoji, pa se ni liga ne moze isprobati iako su joj rute gotove"). The competitions go
- * first because they are the entity whose routes were already finished and unreachable:
- * `LeagueWriteApi` has been able to make, change and delete one since B40 while nothing
- * called it.
+ * <p><b>The six answers of 21.12.2026</b> (PDL „[ODLUKE 21.12.2026 …]”, Lige, and „[IZMENA 21.12.2026 …]”): the screen
+ * opens on „Sve godine”, the newest first; a race of an event the league counts that the league does not count is a
+ * grey „· N trka nije u ligi” in the row and „2 od 3 trke” in the window, and not a task; „Istakni događaje” in the row
+ * acts at once, with the bubble; races are added only here, in the change of a league; no copy of a league for the
+ * next season; no „Zahteva akciju” and no number beside „Lige”. The icon of the column „Akcije” opens the league on
+ * the page „Lige” (P2 (b)), and the address in the row its table.
  *
- * **WHAT THAT COST BEFORE TODAY, AND IT IS A MEASUREMENT RATHER THAN AN ARGUMENT.** A
- * competition entered here was remembered as an overlay, and an entity filed under `id`
- * takes its identity from `admin/raceIds.ts`, which counts DOWN from nought so that
- * nothing it hands out can collide with a `bigserial`. So the first competition entered
- * during a visit was number `-1`, and the panel of races of its form - which HAS been
- * speaking to the server since 24.09.2026 - posted to `/api/leagues/-1/races`. The screen
- * confirmed a save, drew a row, and every race put into that row went nowhere.
- *
- * **NOTHING ABOUT THE OTHER SIX ENTITIES MOVES.** `EntityEditor` and `RowActions` grew one
- * optional argument each and behave exactly as they did where it is not passed, which is
- * every other screen. A change to what a member or an event does on save is six screens'
- * worth of risk riding on one competition's, and this increment is not that.
+ * <p><b>Every write is the route the old screen called</b> (`LeagueWriteApi`, `LeagueMarkApi`), and the list is read
+ * again after each one (`useHowManyTimesDropped`), so the row and the window never say two things about a league.
  */
 export function AdminLeagues() {
   const { locale, t } = useI18n()
-  /** What was opened by pressing something on this screen. */
-  const [pressed, setPressed] = useState<Editing | null>(null)
-  const state = useLeagues()
-  /**
-   * WHICH COMPETITION IS BEING CHANGED, NAMED BY ITS OWN IDENTITY IN THE ADDRESS (`?izmena=`), the way
-   * `AdminEvents.tsx` names an event.
-   *
-   * **The page of a competition sends the reader here with it** (the pencil in its head; PDL, owner
-   * 21.11.2026: the form the administration already has is the one that opens, and not a second one
-   * drawn on that page). Nothing is written by the press: the form opens on the competition as it
-   * stands, in the mode a row of the list opens it in, with its box of races in it.
-   *
-   * Read on every render and looked for inside the `Resource` below, because the list is not here when
-   * the address is. What somebody pressed wins over it (`pressed`), and leaving the form empties the
-   * address (`onDone`), so coming back to this screen does not open it again.
-   */
+  const state = useLeagues(useHowManyTimesDropped('leagues'))
+  const events = useEvents()
+  const races = useRaces()
   const [params, setParams] = useFilterParams()
-  const changedId = params.get('izmena')
-  const today = useToday()
+  const year = yearIn(params)
+  const [term, setTerm] = useState('')
+  const [said, say] = useToast()
+  const [opened, setOpened] = useState<Opened | null>(null)
+  /* The part „Izmena lige” is opened at: the address names the league (`?izmena=`, the pencil on the page of a league
+     has always sent it, owner 21.11.2026) and the press names the part. A fresh address opens it at „Podaci”. */
+  const [part, setPart] = useState<LeaguePart>('data')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const changing = params.get(CHANGE_PARAM)
 
-  /**
-   * WHAT THIS VISIT HAS WRITTEN, ON TOP OF WHAT THE SERVER ANSWERED WITH.
-   *
-   * **The same three-part overlay the session keeps, over a different store, and merged
-   * by the same `recordsOf`.** Writing a second merge here would be a second answer to
-   * „what does this list show", and the first fault of that shape is always the one the
-   * session's own note names: a record somebody deleted going on standing in a list,
-   * which reads as a screen that has not refreshed.
-   *
-   * **Why anything is held at all, when the server now knows.** A screen that is still
-   * mounted never asks its resource again - `useResource`'s effect runs once, on the
-   * name, which does not change while this stands - so there is nothing here to re-read
-   * the moment a write comes back. What is held is therefore what the server has just
-   * ACCEPTED, never what this screen hopes it did: every one of the three is written
-   * inside the branch that ran only because an answer said the write went through. That
-   * is the arrangement `LeagueRaceModeration` in its form already uses and gives its
-   * reason for.
-   *
-   * **AND, SINCE 25.09.2026, THE CACHE BEHIND ALL OF THIS DOES NOT OUTLIVE A SUCCESSFUL
-   * WRITE EITHER.** A review measured what holding this locally cost the moment it
-   * stopped being the session's: the session survives a screen unmounting and this does
-   * not, so a competition made or renamed here was gone the instant the router carried a
-   * reader to another screen and back - the row was never lost, only what this component
-   * remembered was. `saveOne` and `deleteOne` below call `clearResourceCache('leagues')`
-   * once the route confirms the write, so the NEXT mount - of this screen or of the
-   * public list - asks the server again rather than reading the array this visit fetched
-   * before anything was saved.
-   */
-  const [written, setWritten] = useState<Overlay>(NOTHING_YET)
+  function openChange(league: League, at: LeaguePart) {
+    setPart(at)
+    const next = new URLSearchParams(params)
 
-  /**
-   * WHICH RACES EACH COMPETITION COUNTS, AS THIS VISIT HAS LEFT IT, over what was served.
-   *
-   * **The one home for a fact two things on this screen draw**, and it is here rather than in
-   * the panel because the panel is not the only reader: the count in the row of the list is the
-   * other, and until 28.09.2026 the two were separate stores. The panel held its own
-   * `useState` and the row counted `League.eventIds` off the served answer, so a race written
-   * through the panel reached one of them and not the other. That is what the owner met on QA
-   * and read as a competition that had not saved.
-   *
-   * **The shape is „what this visit wrote into it, or what was served"**, and nothing is put
-   * in that a route has not accepted.
-   *
-   * **And it outlives the editor, which the panel's own state did not.** Closing the form
-   * unmounts the panel, and opening it mounts a new one; this component is
-   * not, so a race entered and then a form opened and closed no longer reads as a race that
-   * went away.
-   */
-  const [counting, setCounting] = useState<Record<number, number[]>>({})
-
-  /** What just happened, for whoever is not watching the list. */
-  const [said, setSaid] = useState('')
-
-  /** Why a deletion did not happen, beside the row it was pressed on. */
-  const [refused, setRefused] = useState<{
-    id: number
-    answer: Exclude<Answer, { got: 'done' }>
-  } | null>(null)
-
-  /** The words for an answer that was not „it was done". */
-  function saying(answer: Exclude<Answer, { got: 'done' }>) {
-    return <ServerSaid answer={answer} refusals={WHEN_WRITING_A_LEAGUE} />
+    next.set(CHANGE_PARAM, String(league.id))
+    setParams(next)
   }
 
-  /**
-   * MAKING ONE OR CHANGING ONE, AND THE IDENTITY COMES BACK FROM THE DATABASE.
-   *
-   * **`POST` answers 201 with the id it handed out** (`LeagueWriteApi.Written`), and that
-   * id is the whole of what the row, the panel of races in its form and both of the other two
-   * routes are addressed by. Read off the answer through `identityIn`, which refuses
-   * anything that is not a whole number above nought - the range a `bigserial` lives in,
-   * and deliberately not the range the session overlay used to hand out.
-   *
-   * **`PUT` answers 200 with the record**, and nothing of it is read: what the screen puts
-   * in the row after a save is what was typed, which it already holds. Reading the record
-   * back would make this a second home for the competition's own data.
-   */
-  async function saveOne(
-    values: FormValues,
-    text: Record<string, string>,
-    editing: Editing,
-  ): Promise<Saving> {
-    /* THE FORM THAT IS OPEN, handed in and not read off state: a form opened from the address is held
-       by no state at all, and a save that read `pressed` would find nothing, take the competition for
-       a new one and `POST` it a second time. */
-    const mine = editing.mode === 'one' ? editing.record : null
-    const id = mine === null ? null : Number(mine[LEAGUES.idField])
-    const answer = await askTheServer(
-      id === null ? '/api/leagues' : `/api/leagues/${id}`,
-      upsertFrom(values),
-      id === null ? 'POST' : 'PUT',
-    )
+  function closeChange() {
+    const next = new URLSearchParams(params)
 
-    if (answer.got !== 'done') {
-      return { said: saying(answer) }
-    }
-
-    /* THE NEXT MOUNT READS THE SERVER AND NOT THIS VISIT'S FIRST ANSWER. Cleared here
-       rather than left to the two branches below, because both of them count as the
-       write this screen exists to close: a made competition and a renamed one are
-       equally gone from a remounted screen if only the local overlay is fixed and the
-       cache is not (review, 25.09.2026).
-
-       AND THE CALENDAR WITH IT, because what the calendar draws gold is worked out from the box „Istakni
-       događaje" that this save may have moved (`CalendarApi`, owner PDL 24.11.2026): an answer of
-       `/api/events` kept from before it is an answer that is now wrong. */
-    clearResourceCache('leagues')
-    clearResourceCache('events')
-
-    if (id !== null) {
-      setWritten((was) => ({
-        ...was,
-        edits: { ...was.edits, [recordKey(LEAGUES.id, id)]: text },
-      }))
-
-      return { written: String(id) }
-    }
-
-    /* THE ONE ANSWER THAT IS NEITHER A REFUSAL NOR SOMETHING THIS SCREEN CAN DRAW. The
-       write happened - the route answered 201 - but without the identity there is no
-       address for the row, for the panel in its form or for either of the other two routes.
-       Drawing a row anyway is exactly the fault this whole increment closes, one number
-       further along, so nothing is drawn and the reader is told the truth: it is saved,
-       and the screen has to be reloaded to see it. */
-    const made = identityIn(answer.body)
-
-    if (made === null) {
-      return {
-        said: (
-          <p className="field__error" role="alert">
-            {t('admin.leagueSavedUnseen')}
-          </p>
-        ),
-      }
-    }
-
-    setWritten((was) => ({
-      ...was,
-      creations: {
-        ...was.creations,
-        [LEAGUES.id]: [...(was.creations[LEAGUES.id] ?? []), { id: String(made), values: text }],
-      },
-    }))
-
-    return { written: String(made) }
+    next.delete(CHANGE_PARAM)
+    setPart('data')
+    setParams(next, { replace: true })
   }
 
-  /**
-   * AND TAKING ONE AWAY, WHATEVER SEASON IT BELONGS TO AND WHETHER OR NOT IT HAS FROZEN.
-   *
-   * PDL P15c point 1, owner 22.09.2026, choosing between three outcomes: a competition
-   * running alongside is deleted at any moment, frozen season or not. So this draws no
-   * condition of its own and asks the route nothing extra: `LeagueWriteApi.remove` is the
-   * one of its four routes that does not ask whether the season is frozen, and a screen
-   * that refused first would be a second rule over a decision already taken.
-   */
-  async function deleteOne(league: League): Promise<void> {
-    const answer = await askTheServer(`/api/leagues/${league.id}`, {}, 'DELETE')
-
-    if (answer.got !== 'done') {
-      setRefused({ id: league.id, answer })
-      /* The sentence of an earlier deletion is not about this one (`DeletionSaid.tsx`). */
-      setSaid('')
-
-      return
-    }
-
-    /* Cleared for the same reason `saveOne` clears it: a deletion this visit made is
-       held below as an overlay over what the cache still carries, and a remounted
-       screen reading that same stale array would draw the row back as though the
-       delete had never happened, which is worse than a row that merely vanished. The calendar is dropped
-       beside it: a league that highlighted its events takes the highlight with it when it goes. */
-    clearResourceCache('leagues')
-    clearResourceCache('events')
-    setRefused(null)
-    setSaid(t('admin.leagueGone'))
-    setWritten((was) => ({
-      ...was,
-      /* OUT OF BOTH STORES, because a competition entered during this visit is held as a
-         CREATION and one that was served is filtered out by a DELETION. Written into the
-         second only, the row somebody just made would go on standing and he would press
-         Delete on it again, against a competition the server has already forgotten. */
-      creations: {
-        ...was.creations,
-        [LEAGUES.id]: (was.creations[LEAGUES.id] ?? []).filter(
-          (one) => one.id !== String(league.id),
-        ),
-      },
-      deletions: {
-        ...was.deletions,
-        [LEAGUES.id]: [...(was.deletions[LEAGUES.id] ?? []), String(league.id)],
-      },
-    }))
+  function chooseYear(chosen: number | null) {
+    setParams(addressWithYear(params, chosen), { replace: true })
   }
+
+  const active = (year === null ? 0 : 1) + (term.trim() === '' ? 0 : 1)
 
   return (
-    <div className="member">
-      {/* The name of the screen is in the navigation beside it and in the
-          browser tab (owner, 30.07.2026). It stays in the markup so the page
-          has a name for anyone who cannot see which entry is marked. */}
-      <h1 className="visually-hidden">{t('admin.leagues')}</h1>
-
+    <div className="member league-table">
+      <h1 className="visually-hidden">{t('leagueTable.title')}</h1>
       <Resource state={state}>
         {(leagues) => {
-          /* EVERY LEAGUE SERVED IS OFFERED, AND NOTHING IS FILTERED OFF THIS
-             SCREEN. Until 24.09.2026 a row at `btl-2027` was taken out here and
-             on the public list, on the reading that the portal's own league was
-             a row of this table like any other. The owner settled the shape on
-             22.09.2026 (PDL P15a): „Balkanska trkacka liga je globalno
-             takmicenje ... Ne kreira se i ne moderira", and „BTL ne treba da se
-             cuva na isti nacin kao ostale lige jer je potpuno drugaciji
-             koncept." So this table is the competitions that run ALONGSIDE,
-             there is no such row, and a filter against one was a guard over an
-             assumption that had already been overturned. */
-          const rows = recordsOf(LEAGUES, leagues, written)
-
-          /* The competition a change is asked for, found in the whole list and compared as text, so that
-             `9` is the address of one and `09` and `9abc` are not. Undefined where the address names none
-             this list has, and that draws the list and not a form: a stale link is not worth a blank
-             form, and a blank form is a way to make a competition nobody meant to make (`AdminEvents`,
-             measured 29.09.2026). */
-          const changeSource =
-            changedId === null ? undefined : rows.find((one) => String(one.id) === changedId)
-          const editing: Editing | null =
-            pressed ?? (changeSource === undefined ? null : { mode: 'one', record: changeSource })
-
-          /** Which races a competition counts now: what this visit wrote, or what was served. */
-          function counted(id: number): number[] {
-            return counting[id] ?? countedRacesOf(leagues, id)
-          }
-
-          /**
-           * THE PANEL'S ROUTE HAS ACCEPTED A CHANGE, AND BOTH THINGS THAT READ IT HEAR ABOUT IT.
-           *
-           * **Two writes and not one, for the two different lifetimes this fact has.** The state
-           * is what THIS mount draws, count and panel alike, because nothing re-reads a resource
-           * a mounted screen already holds. The cache is what the NEXT mount reads - this screen
-           * entered again, or the public list at `/lige` - and `POST /api/leagues/{id}/races`
-           * changes what `GET /api/leagues` answers with, so an answer kept from before it is an
-           * answer that is now wrong. `saveOne` and `deleteOne` above have cleared it since
-           * 25.09.2026 for the same reason and this was the third write on this screen and the
-           * only one that cleared nothing.
-           *
-           * The change arrives as a function of what was, rather than as the list it makes,
-           * because two presses can be answered between one render and the next.
-           */
-          function nowCounting(id: number, change: (was: number[]) => number[]): void {
-            clearResourceCache('leagues')
-            /* A race entering or leaving a league that highlights its events moves what the calendar draws
-               gold („Ako ih izbacim iz lige, istaknutost se gubi", owner PDL 24.11.2026). */
-            clearResourceCache('events')
-            setCounting((was) => ({ ...was, [id]: change(was[id] ?? countedRacesOf(leagues, id)) }))
-          }
-
-          if (editing !== null) {
-            return (
-              <EntityEditor
-                entity={LEAGUES}
-                editing={editing}
-                /* THE SEASON IS CHOSEN OUT OF THE YEAR AND THE NEXT, never before 2027 (owner, 23.11.2026, PDL
-                   „Tri brze izmene administracije"), with the competition's own where it is another
-                   (`leagueSeasons.ts`). */
-                options={{
-                  season: seasonChoices(today, editing.mode === 'one' ? String(editing.record.season) : ''),
-                }}
-                /* WHO REFUSES AN ADDRESS SOMEBODY ALREADY ANSWERS AT, AND SINCE
-                   25.09.2026 IT IS THE ROUTE ALONE. `taken` used to carry every
-                   address on the screen, and `takenAddress` coloured the field
-                   before anything was sent. That list can only ever be
-                   INCOMPLETE - it is what this browser was served plus what this
-                   visit made, while the table is what every administrator has
-                   entered - so it refused some collisions and let others through
-                   to a route that refuses all of them by name. Two sentences
-                   about one fact, one of which cannot be made right. The route
-                   decides: `add` writes with `on conflict (slug) do nothing` and
-                   `change` with a `not exists` clause inside the statement, both
-                   of which answer `theAddressIsTaken`. */
-                save={(values, text) => saveOne(values, text, editing)}
-                /* THE RACES THIS COMPETITION COUNTS STAND IN ITS OWN FORM, UNDER THE FIELD OF
-                   PRIZES (PDL, owner 21.11.2026: „U administraciji liga spisak „Trke u ligi"
-                   više ne stoji ispod tabele liga, nego u izmeni same lige, ispod polja
-                   Nagrade"). Drawn only for a competition that already exists: a new one has no
-                   identity until the route hands it out, and the panel writes to
-                   `/api/leagues/{id}/races`. Found in `rows` by identity rather than read off the
-                   record, so what is drawn is the competition as this visit left it, and drawn
-                   through `filter` and `map` so that „no such row" is an empty list and not a
-                   branch. The panel writes at once and not with the button that saves the
-                   form, as it always did; it holds nothing the form holds. */
-                beneath={
-                  editing.mode === 'one'
-                    ? () =>
-                        rows
-                          .filter((one) => one.id === Number(editing.record[LEAGUES.idField]))
-                          .map((league) => (
-                            <Fragment key={league.id}>
-                              {/* THE MARK OF THE COMPETITION, in its moderation (owner, 23.11.2026, PDL
-                                  „Pravi logo lige”: „administracija ... u moderaciji lige, bez
-                                  odobravanja, i odmah važi”). It writes at once, as the box of races
-                                  under it does, and holds nothing the form holds. */}
-                              <LeagueMarkModeration league={league} />
-                              <LeagueRaceModeration
-                                league={league}
-                                counted={counted(league.id)}
-                                onCounted={(change) => nowCounting(league.id, change)}
-                              />
-                            </Fragment>
-                          ))
-                    : undefined
-                }
-                onDone={() => {
-                  setPressed(null)
-                  /* And the address forgets it, so leaving the form and coming back to this screen
-                     does not open it again. */
-                  setParams({}, { replace: true })
-                }}
-              />
-            )
-          }
+          const rows = shown(leagues, year, term, locale)
+          const years = yearsOf(leagues)
+          const other = elsewhere(leagues, year, term)
+          const asked = changing === null ? undefined : leagues.find((one) => String(one.id) === changing)
+          const eventsHere = events.status === 'ready' ? events.data : null
+          const racesHere = races.status === 'ready' ? races.data : null
 
           return (
             <>
-              <EntityBar entity={LEAGUES} onNew={() => setPressed({ mode: 'new' })} />
-
-              {/* What the deletion said, DRAWN and not only said (owner, 23.10.2026: the deletion asks and
-                  answers as the member's row does, `DeletionSaid.tsx`). */}
-              <DeletionSaid said={said} clear={setSaid} />
-
-              <div className="table-scroll">
-                <table className="table">
-                  <caption className="visually-hidden">{t('admin.leagues')}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('leagues.name')}</th>
-                      <th scope="col">{t('admin.address')}</th>
-                      <th scope="col">{t('rankings.season')}</th>
-                      {/* „Događaja", not `event.races`: this column has never counted races
-                          (PDL, 28.09.2026, „Kolona u administraciji liga broji DANE, pa se
-                          tako i zove"). The header used to borrow `event.races` and said
-                          „Trke" over a cell that counts days, which is the same lie the public
-                          list corrected on 13.09.2026 for the same fact - so this reads the
-                          list's own key, `leagues.events`, rather than adding a second name
-                          for one number. `event.races` stays exactly as it is for the three
-                          screens that really do show races (`AdminEvents.tsx`, `EventDetail.tsx`
-                          twice): reusing it here would have renamed their heading too. */}
-                      <th scope="col">{t('leagues.events')}</th>
-                      <th scope="col">{t('admin.form.record')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((league) => (
-                      <tr key={league.id}>
-                        {/* Read, not edited in place. Deliberate, and the
-                            owner's own record of it (PENDING, 10.08.2026): a
-                            league is changed on the form that now asks for
-                            everything it answers at, so there is one place
-                            where its name and its address are settled
-                            together. The other five lists keep their cell. */}
-                        <td>{league.name}</td>
-                        <td>
-                          {/* The whole address, read as well as clicked. The
-                              written pages show one segment because that is
-                              their whole address; a league answers a segment
-                              below /liga, so showing the last part alone is a
-                              404 to anybody who copies what they read rather
-                              than following the link. */}
-                          <Link to={`/${locale}/liga/${league.slug}`}>/liga/{league.slug}</Link>
-                        </td>
-                        <td>{league.season}</td>
-                        <td>
-                          {/* OFF THE SAME LIST THE BOX IN ITS FORM DRAWS, which is what
-                              stops the two saying different things about one competition. */}
-                          <CountedDays counted={counted(league.id)} />
-                        </td>
-                        <td>
-                          <RowActions
-                            entity={LEAGUES}
-                            asks={t('admin.leagueDeleteAsk')}
-                            record={league}
-                            name={league.name}
-                            onOpen={() => setPressed({ mode: 'one', record: league })}
-                            deleteRecord={() => deleteOne(league)}
-                            /* The sentence of an earlier refusal of THIS row goes when the reader
-                               puts the question away (registry item 311). */
-                            onKeep={() => setRefused((was) => (was !== null && was.id === league.id ? null : was))}
-                          />
-                          {/* Why this one did not go, in the row it was pressed in.
-                              The question closed with the answer and the focus is back
-                              on this row's own „Obriši" (`DeleteSheet`, owner
-                              02.10.2026), so the sentence stands beside the button and
-                              carries itself: `ServerSaid` draws it in an alert. */}
-                          {refused !== null && refused.id === league.id && saying(refused.answer)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="league-table__bar">
+                <button
+                  type="button"
+                  className="league-table__filters-toggle"
+                  aria-expanded={filtersOpen}
+                  aria-controls="league-table-filters"
+                  onClick={() => setFiltersOpen((was) => !was)}
+                >
+                  {t('leagueTable.filters', { count: active })}
+                </button>
+                <div
+                  id="league-table-filters"
+                  className={filtersOpen ? 'league-table__tools league-table__tools--open' : 'league-table__tools'}
+                >
+                  <label className="league-table__choice">
+                    <span className="visually-hidden">{t('leagueTable.year')}</span>
+                    <select
+                      className="dropdown"
+                      value={year === null ? '' : String(year)}
+                      onChange={(chosen) => chooseYear(chosen.target.value === '' ? null : Number(chosen.target.value))}
+                    >
+                      <option value="">{t('leagueTable.allYears')}</option>
+                      {years.map((one) => (
+                        <option key={one} value={String(one)}>
+                          {one}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="league-table__search">
+                    <span className="visually-hidden">{t('leagueTable.search')}</span>
+                    <SearchIcon className="league-table__search-icon" />
+                    <input
+                      type="search"
+                      value={term}
+                      placeholder={t('leagueTable.search')}
+                      onChange={(typed) => setTerm(typed.target.value)}
+                    />
+                  </label>
+                </div>
+                <button type="button" className="button league-table__new" onClick={() => setOpened({ act: 'new' })}>
+                  {t('leagueTable.newLeague')}
+                </button>
               </div>
 
+              {/* WHAT IS CHOSEN, ON A TELEPHONE, while the filters are put away behind their button (owner, 18.12.2026:
+                  „Na telefonu su filteri iza dugmeta „Filteri (N)”, sa čipom za svaki izabran filter”): each a button
+                  that takes its own filter away. */}
+              {active > 0 && !filtersOpen && (
+                <p className="league-table__chips">
+                  {year !== null && (
+                    <button
+                      type="button"
+                      className="league-table__chip"
+                      aria-label={t('leagueTable.removeFilter', { filter: String(year) })}
+                      onClick={() => chooseYear(null)}
+                    >
+                      {year} ×
+                    </button>
+                  )}
+                  {term.trim() !== '' && (
+                    <button
+                      type="button"
+                      className="league-table__chip"
+                      aria-label={t('leagueTable.removeFilter', { filter: term.trim() })}
+                      onClick={() => setTerm('')}
+                    >
+                      „{term.trim()}” ×
+                    </button>
+                  )}
+                </p>
+              )}
+
+              {rows.length === 0 ? (
+                <Empty
+                  any={leagues.length > 0}
+                  year={year}
+                  term={term}
+                  elsewhere={other}
+                  onAllYears={() => chooseYear(null)}
+                  onClear={() => setTerm('')}
+                />
+              ) : (
+                <TwoLinesTable
+                  label={t('leagueTable.table')}
+                  columns={COLUMNS.map((column) => ({ ...column, head: t(`leagueTable.columns.${column.key}`) }))}
+                >
+                  {rows.map((league) => (
+                    <LeagueRow
+                      key={league.id}
+                      league={league}
+                      races={racesHere}
+                      events={eventsHere}
+                      countsFailed={failed(events, races)}
+                      onChange={openChange}
+                      onDelete={(one) => setOpened({ act: 'delete', league: one })}
+                      onSaid={say}
+                    />
+                  ))}
+                </TwoLinesTable>
+              )}
+
+              {asked !== undefined && eventsHere !== null && racesHere !== null && (
+                <LeagueChange
+                  key={asked.id}
+                  league={asked}
+                  races={racesHere}
+                  events={eventsHere}
+                  part={part}
+                  onSaid={say}
+                  onClose={closeChange}
+                />
+              )}
+              {opened?.act === 'new' && (
+                <LeagueNew
+                  onMade={(id) => {
+                    setOpened(null)
+                    setPart('races')
+                    const next = new URLSearchParams(params)
+
+                    next.set(CHANGE_PARAM, String(id))
+                    setParams(next)
+                  }}
+                  onClose={() => setOpened(null)}
+                />
+              )}
+              {opened?.act === 'delete' && (
+                <DeleteLeague
+                  league={opened.league}
+                  onDone={() => {
+                    setOpened(null)
+                    say(t('admin.leagueGone'))
+                  }}
+                  onClose={() => setOpened(null)}
+                />
+              )}
             </>
           )
         }}
       </Resource>
+      <Toast said={said} />
     </div>
+  )
+}
+
+/** The words of an empty list, each for its own reason (the plan, „Stanja ekrana”). */
+function Empty({
+  any,
+  year,
+  term,
+  elsewhere: found,
+  onAllYears,
+  onClear,
+}: {
+  any: boolean
+  year: number | null
+  term: string
+  elsewhere: number | null
+  onAllYears: () => void
+  onClear: () => void
+}) {
+  const { t } = useI18n()
+  const asked = term.trim()
+
+  if (!any) {
+    return <p className="league-table__empty">{t('leagueTable.none')}</p>
+  }
+
+  if (asked === '') {
+    return (
+      <p className="league-table__empty">
+        {t('leagueTable.noneInYear', { year: year ?? '' })}{' '}
+        <button type="button" className="league-table__action" onClick={onAllYears}>
+          {t('leagueTable.allYears')}
+        </button>
+      </p>
+    )
+  }
+
+  return (
+    <p className="league-table__empty" role="status">
+      {t(year === null ? 'leagueTable.noHit' : 'leagueTable.noHitYear', { term: asked, year: year ?? '' })}{' '}
+      {found !== null && (
+        <>
+          <button type="button" className="league-table__action" onClick={onAllYears}>
+            {t('leagueTable.hitsElsewhere', { count: found })}
+          </button>{' '}
+        </>
+      )}
+      <button type="button" className="league-table__action" onClick={onClear}>
+        {t('leagueTable.clearSearch')}
+      </button>
+    </p>
+  )
+}
+
+/**
+ * AN ACTION OF THE COLUMN „AKCIJE”: on a computer a symbol, with its words in the box and in the name a reader hears;
+ * in a card, the words beside it (owner, 20.12.2026). The shape of `TeamTable.tsx`, copied and not shared, so the
+ * screens can move apart.
+ */
+function IconAction({
+  icon,
+  word,
+  name,
+  onClick,
+  to,
+}: {
+  icon: ReactNode
+  word: string
+  name: string
+  onClick?: () => void
+  to?: string
+}) {
+  const { held, tip } = useTip(word)
+  const inside = (
+    <>
+      {icon}
+      <span className="league-table__icon-word" aria-hidden="true">
+        {word}
+      </span>
+    </>
+  )
+
+  return (
+    <>
+      {to === undefined ? (
+        <button type="button" className="league-table__icon league-table__icon--danger" aria-label={name} onClick={onClick} {...held}>
+          {inside}
+        </button>
+      ) : (
+        <a className="league-table__icon" href={to} target="_blank" rel="noopener noreferrer" aria-label={name} {...held}>
+          {inside}
+        </a>
+      )}
+      {tip}
+    </>
+  )
+}
+
+/** The words of the state of the season of a league, in the second line of the column „Sezona” (the plan). */
+function seasonWords(league: League, today: string, locale: string, t: ReturnType<typeof useI18n>['t']): string {
+  switch (stateOf(league, today)) {
+    case 'frozen':
+      return t('leagueTable.frozenOn', { day: formatShortDate(freezesOn(league.season), locale) })
+    case 'hidden':
+      return t('leagueTable.hiddenUntil', { day: formatShortDate(publicFrom(league.season), locale) })
+    case 'public':
+      return t('leagueTable.publicFrom', { day: formatShortDate(publicFrom(league.season), locale) })
+  }
+}
+
+/** One league: two lines in six columns (the plan, „Kolone”). */
+function LeagueRow({
+  league,
+  races,
+  events,
+  countsFailed,
+  onChange,
+  onDelete,
+  onSaid,
+}: {
+  league: League
+  races: readonly Race[] | null
+  events: readonly BtlEvent[] | null
+  countsFailed: boolean
+  onChange: (league: League, part: LeaguePart) => void
+  onDelete: (league: League) => void
+  onSaid: (words: ReactNode) => void
+}) {
+  const { locale, t } = useI18n()
+  const today = useToday()
+  const head = (column: Column) => t(`leagueTable.columns.${column}`)
+  const frozen = league.frozen
+  /* The box as the reader last set it, while its write is out: it goes back to the server's word whatever the answer
+     is, so a refused write leaves it as it stood before the press (the plan: „kućica „Istakni događaje” se vraća u
+     stanje pre klika”). */
+  const [pressing, setPressing] = useState<boolean | null>(null)
+  const ticked = pressing ?? league.highlightsEvents
+
+  async function highlight(next: boolean) {
+    setPressing(next)
+
+    const answer = await askTheServer(
+      `/api/leagues/${String(league.id)}`,
+      {
+        name: league.name,
+        slug: league.slug,
+        season: league.season,
+        rules: league.rules,
+        prizes: league.prizes,
+        highlightsEvents: next,
+      },
+      'PUT',
+    )
+
+    if (answer.got === 'done') {
+      clearResourceCache('leagues')
+      clearResourceCache('events')
+      onSaid(
+        !next
+          ? t('leagueTable.notHighlighted', { league: league.name })
+          : stateOf(league, today) === 'hidden'
+            ? t('leagueTable.highlightedLater', {
+                league: league.name,
+                day: formatShortDate(publicFrom(league.season), locale),
+              })
+            : t('leagueTable.highlighted', { league: league.name }),
+      )
+    } else {
+      onSaid(<ServerSaid answer={answer} refusals={WHEN_WRITING_A_LEAGUE} />)
+    }
+
+    setPressing(null)
+  }
+
+  /** The count of the column „Događaja”: the days of the races it counts, as the old screen counted them. */
+  function counted(): ReactNode {
+    if (countsFailed) {
+      return t('leagues.unknown')
+    }
+
+    if (races === null || events === null) {
+      return null
+    }
+
+    const days = countedDaysOf(league.raceIds, [...races], [...events]).length
+    const outside = outsideCount(league, races, events)
+
+    return (
+      <>
+        <button type="button" className="league-table__action" onClick={() => onChange(league, 'races')}>
+          {days === 0 ? t('admin.noEvents') : formatNumber(days, locale)}
+        </button>
+        {outside > 0 && <span className="league-table__outside">{t('leagueTable.outside', { count: outside })}</span>}
+      </>
+    )
+  }
+
+  /** „Propozicije” and „Nagrade”, or the grey invitation to write them, or, frozen, that there are none. */
+  function text(filled: boolean, at: 'rules' | 'prizes'): ReactNode {
+    if (filled) {
+      return (
+        <button type="button" className="league-table__action" onClick={() => onChange(league, at)}>
+          {t(`leagueTable.${at}`)}
+        </button>
+      )
+    }
+
+    if (frozen) {
+      return <span className="league-table__none">{t(at === 'rules' ? 'leagueTable.noRules' : 'leagueTable.noPrizes')}</span>
+    }
+
+    return (
+      <button type="button" className="league-table__action league-table__action--quiet" onClick={() => onChange(league, at)}>
+        {t(at === 'rules' ? 'leagueTable.addRules' : 'leagueTable.addPrizes')}
+      </button>
+    )
+  }
+
+  function mark(): ReactNode {
+    if (league.logo !== null) {
+      return (
+        <button type="button" className="league-table__action" onClick={() => onChange(league, 'mark')}>
+          {t('leagueTable.mark')}
+        </button>
+      )
+    }
+
+    if (frozen) {
+      return <span className="league-table__none">{t('leagueTable.noMark')}</span>
+    }
+
+    return (
+      <button type="button" className="league-table__action league-table__action--quiet" onClick={() => onChange(league, 'mark')}>
+        {t('leagueTable.addMark')}
+      </button>
+    )
+  }
+
+  return (
+    <TwoLinesRow attention={false}>
+      <TwoLinesCell
+        head={head('league')}
+        first={
+          <>
+            <span className="league-table__mark" aria-hidden="true">
+              <LeagueMark league={league} />
+            </span>
+            <button
+              type="button"
+              className="league-table__link two-lines__datum"
+              title={league.name}
+              onClick={() => onChange(league, 'data')}
+            >
+              {league.name}
+            </button>
+          </>
+        }
+        second={
+          <Datum whole={`/liga/${league.slug}`}>
+            <a href={`/${locale}/liga/${league.slug}`} target="_blank" rel="noopener noreferrer">
+              /liga/{league.slug}
+            </a>
+          </Datum>
+        }
+      />
+      <TwoLinesCell head={head('season')} first={String(league.season)} second={seasonWords(league, today, locale, t)} />
+      <TwoLinesCell
+        head={head('events')}
+        first={counted()}
+        second={
+          frozen ? (
+            <span className="league-table__none">{t('leagueTable.onlyDropping')}</span>
+          ) : (
+            <button type="button" className="league-table__action" onClick={() => onChange(league, 'races')}>
+              {t('leagueTable.addRace')}
+            </button>
+          )
+        }
+      />
+      <TwoLinesCell head={head('text')} first={text(league.rules !== '', 'rules')} second={text(league.prizes !== '', 'prizes')} />
+      <TwoLinesCell
+        head={head('show')}
+        first={mark()}
+        second={
+          <label className={frozen ? 'league-table__box league-table__box--locked' : 'league-table__box'}>
+            <input
+              type="checkbox"
+              checked={ticked}
+              disabled={frozen || pressing !== null}
+              aria-label={t('leagueTable.highlightNamed', { league: league.name })}
+              onChange={(changed) => void highlight(changed.target.checked)}
+            />
+            <span aria-hidden="true">{t('leagueTable.highlight')}</span>
+          </label>
+        }
+      />
+      <TwoLinesCell
+        head={head('actions')}
+        first={
+          <span className="league-table__icons">
+            <IconAction
+              icon={<LinkIcon className="league-table__symbol" />}
+              word={t('leagueTable.view')}
+              name={t('leagueTable.viewNamed', { league: league.name })}
+              to={`/${locale}/lige?liga=${encodeURIComponent(league.slug)}`}
+            />
+            <IconAction
+              icon={<ActionSymbolIcon of={SYMBOL.cross} className="league-table__symbol" />}
+              word={t('leagueTable.delete')}
+              name={t('leagueTable.deleteNamed', { league: league.name })}
+              onClick={() => onDelete(league)}
+            />
+          </span>
+        }
+      />
+    </TwoLinesRow>
   )
 }

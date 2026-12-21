@@ -1,54 +1,14 @@
 /**
- * WHICH RACES A COMPETITION COUNTS, READ OFF THE ANSWER ITSELF.
+ * HOW MANY DAYS A LEAGUE COUNTS, WORKED OUT OF THE RACES IT COUNTS (`League.raceIds`).
  *
- * **Why this reads the field off the answer and not off `League.raceIds`, and it is a leftover
- * named as one.** `/api/leagues` has answered with `raceIds` since B40, and the moderation of a
- * competition was the first screen that had to ask for it: from B40 on a day of four distances
- * may count one of them, so `eventIds` answers „which days" and cannot answer „which races".
- * The portal's own type did not carry the field then, which is what this module was written
- * around. **It does since 01.10.2026**, because the standing and the list of competitions count
- * by it now (`pages/league/leagueCounting.ts`, `data/types.ts`), and this module was not moved
- * with them: moving it is a change to the screens of the administration, and the increment that
- * moved the public ones touches nothing under `admin/`. The answer read here is the same one,
- * so nothing disagrees; the day somebody does move it, it is `league.raceIds` and this reading
- * of an `unknown` goes.
- *
- * **Read without an assertion (ADL A14).** What comes off the wire is `unknown` and is
- * narrowed by looking at it, so an answer of some other shape yields an empty list rather
- * than being claimed to hold one. That is the same rule `pages/account/askTheServer.ts`
- * reads a refusal by, and it is what makes this safe to point at a resource whose type says
- * nothing about the field.
+ * **Until 21.12.2026 this module also read `raceIds` off the answer as an `unknown`** (`countedRacesOf`), a leftover
+ * of the days before the portal's type carried the field; its own note said „the day somebody does move it, it is
+ * `league.raceIds` and this reading of an `unknown` goes”. The screen „Lige” of 21.12.2026 reads `league.raceIds`,
+ * so it went.
  */
 
 import type { BtlEvent, Race } from '../../data/types'
 import { racesByEvent, type EventRaces } from '../league/leagueCounting'
-
-/** A number that really is one, which `JSON.parse` does not promise. */
-function numbersIn(value: unknown): number[] {
-  return Array.isArray(value) ? value.filter((one) => typeof one === 'number') : []
-}
-
-/**
- * The races the competition with this key counts, oldest first as the server ordered them,
- * or nothing at all where the answer says nothing about it.
- *
- * **Nothing and an empty list are deliberately one answer.** A competition that counts no
- * race yet is a real state - the state every one of them is in before its season - and a
- * screen that told it apart from „the answer did not carry the field" would be drawing a
- * difference nobody can act on.
- */
-export function countedRacesOf(served: unknown, leagueId: number): number[] {
-  if (!Array.isArray(served)) {
-    return []
-  }
-
-  const mine = served.find(
-    (one: unknown) =>
-      typeof one === 'object' && one !== null && Reflect.get(one, 'id') === leagueId,
-  )
-
-  return mine === undefined ? [] : numbersIn(Reflect.get(mine, 'raceIds'))
-}
 
 /**
  * THOSE RACES UNDER THE DAY EACH OF THEM BELONGS TO, AND IT IS ONE CALL SO THAT THE COUNT IN THE ROW

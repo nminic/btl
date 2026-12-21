@@ -99,6 +99,7 @@ const league: League = {
   crop: null,
   smallLogo: null,
   highlightsEvents: false,
+  frozen: false,
 }
 
 const events = [event(4, '2019-05-01'), event(5, '2019-03-01'), event(6, '2019-04-01')]
@@ -354,6 +355,7 @@ describe('a competition that counts only some of the races of a day', () => {
     crop: null,
     smallLogo: null,
     highlightsEvents: false,
+    frozen: false,
   }
 
   /* **One member on a counted race and on two it does not count, all of one day.** 10 + 7 is 17,

@@ -795,7 +795,7 @@ export const useEventsInTheReadersLanguage = () => {
  */
 export const useAttendance = (revision?: number) =>
   useResource<Attending[]>('attendance', { revision })
-export const useLeagues = () => useResource<League[]>('leagues')
+export const useLeagues = (revision?: number) => useResource<League[]>('leagues', { revision })
 /**
  * THE LEAGUES, IN THE LANGUAGE OF THE ADDRESS THE READER IS ON, so that each says what that reader is shown of its
  * rules and its prizes (`League.rulesShown`, `prizesShown`; owner, PDL P18, 25.11.2026). **Read by the screen that
