@@ -2,6 +2,7 @@ import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { label, settle, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
+import { THE_READER_OF_THE_OLD_QUEUE } from './support/theReaderOfTheOldQueue.ts'
 
 /**
  * THE CARDS OF VERIFICATION AFTER THE APPROVED DRAFT (owner, 28.11.2026; `predlozi/admin/nacrti/07-kartice.html`),
@@ -76,6 +77,10 @@ const ANSWERS: Answers = {
   '/api/teams': [],
   '/api/verification': [...PROFILES, ...COMMENTS, ...TEAMS],
 }
+
+/** The queue of teams is opened by the one who still meets it: the superadmin is sent on from that address to the new
+ *  screen (phase 2 of „Timovi”), so asked as one the case would measure that screen and not this queue. */
+const ASKED_AS_THE_READER_OF_THE_QUEUE_OF_TEAMS: Answers = { ...ANSWERS, '/api/me': THE_READER_OF_THE_OLD_QUEUE }
 
 const SCREENS = [
   { queue: 'profiles', path: '/sr/administracija/verifikacija/trkacki-profil' },
@@ -157,7 +162,7 @@ const measured = (page: Page) =>
 for (const at of WIDTHS) {
   for (const { queue, path } of SCREENS) {
     test(`the cards of ${queue} slide nowhere and keep their actions in their heads, at ${label(at)}`, async ({ open }, info) => {
-      const { page, probe } = await open(at, path, '.pending__item', ANSWERS)
+      const { page, probe } = await open(at, path, '.pending__item', queue === 'teams' ? ASKED_AS_THE_READER_OF_THE_QUEUE_OF_TEAMS : ANSWERS)
 
       await page.route('**/api/verification/*/photo*', (route) =>
         route.fulfill({ status: 200, contentType: 'image/svg+xml', body: TALL }),

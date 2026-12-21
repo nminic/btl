@@ -1728,7 +1728,7 @@ describe('activating a membership from the payments screen', () => {
             ...namesThatReadTheFlag().filter((name) => name !== READS_THE_FLAG_AND_IS_NOT_DROPPED),
             'members',
           ]),
-        ].filter((name) => name !== 'payments')
+        ].filter((name) => name !== 'payments' && name !== 'teams') // `teams` is held by the strip's number beside „Timovi (novi ekran)” and asked again at once: counted below
       }
 
       it.each([
@@ -1765,6 +1765,9 @@ describe('activating a membership from the payments screen', () => {
 
         await waitFor(() =>
           expect(server.asked.filter((one) => one.path === '/api/payments' && (one.init?.method ?? 'GET') === 'GET')).toHaveLength(2),
+        )
+        await waitFor(() =>
+          expect(server.asked.filter((one) => one.path === '/api/teams' && (one.init?.method ?? 'GET') === 'GET')).toHaveLength(2),
         )
 
         server.stop()

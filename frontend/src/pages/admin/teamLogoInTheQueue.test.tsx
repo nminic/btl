@@ -81,7 +81,7 @@ describe('a team’s logo on the queue of teams', () => {
     try {
       const user = setupUser()
 
-      renderAt(`/sr/${QUEUE.teams.path}`, 'superadmin')
+      renderAt(`/sr/${QUEUE.teams.path}`, 'moderator')
       await screen.findByRole('list', { name: /Čeka/ })
 
       const card = within(must(screen.getByRole('heading', { name: 'Dunavski trkači' }).closest('li'), 'the card'))
@@ -113,7 +113,7 @@ describe('a team’s logo on the queue of teams', () => {
     try {
       const user = setupUser()
 
-      renderAt(`/sr/${QUEUE.teams.path}`, 'superadmin')
+      renderAt(`/sr/${QUEUE.teams.path}`, 'moderator')
       await screen.findByRole('list', { name: /Čeka/ })
 
       const card = within(must(screen.getByRole('heading', { name: 'Dunavski trkači' }).closest('li'), 'the card'))
@@ -147,7 +147,7 @@ describe('a team’s logo on the queue of teams', () => {
     try {
       const user = setupUser()
 
-      renderAt(`/sr/${QUEUE.teams.path}`, 'superadmin')
+      renderAt(`/sr/${QUEUE.teams.path}`, 'moderator')
       await screen.findByRole('list', { name: /Čeka/ })
 
       expect(screen.getByText(sr.verification.teamLogoNotYours)).toBeVisible()

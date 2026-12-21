@@ -1374,7 +1374,7 @@ describe('verification', () => {
   })
 
   it('names the queue for the tab and the screen reader, and nowhere on the screen', async () => {
-    renderAt(`/sr/${QUEUE.teams.path}`, 'superadmin')
+    renderAt(`/sr/${QUEUE.teams.path}`, 'moderator')
 
     /* Everything above the work is gone (owner, 30.07.2026). The name stays in
        the markup, because a page with no name is a page a screen reader cannot
@@ -2541,7 +2541,7 @@ describe('the five queues read from the file', () => {
     const day = '2026-08-15'
     const queue = fakeQueue()
 
-    renderAt(`/sr/${QUEUE.teams.path}`, 'superadmin', '000004', undefined, day)
+    renderAt(`/sr/${QUEUE.teams.path}`, 'moderator', '000004', undefined, day)
     await screen.findByRole('heading', { level: 1, name: 'Novi timovi' })
 
     const card = within(

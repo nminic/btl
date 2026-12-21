@@ -202,7 +202,7 @@ function thePictureArrivesWhole(name: string): void {
   fireEvent.load(picture)
 }
 
-const openProfiles = () => renderAt(`/sr/${QUEUE.profiles.path}`, 'superadmin')
+const openProfiles = () => renderAt(`/sr/${QUEUE.profiles.path}`, 'moderator')
 
 /** The queue of teams decides nothing until it knows who is in a team (`whyNoDecision`), so a case waits for it. */
 async function theMembersAreRead(): Promise<void> {
@@ -958,7 +958,7 @@ describe('the keys of the list of cards', () => {
 })
 
 describe('the correction of a team', () => {
-  const openTeams = () => renderAt(`/sr/${QUEUE.teams.path}`, 'superadmin')
+  const openTeams = () => renderAt(`/sr/${QUEUE.teams.path}`, 'moderator')
 
   it('draws no field until „Ispravi", and while it is open the head has no Odobri and the sweep skips it', async () => {
     const server = aQueueOf([TIMOK, MORAVA, NISAVA])
@@ -1182,7 +1182,7 @@ describe('the correction of a team', () => {
  * member's, „Odobri" and „Odobri sve" send the team as the member sent it, and what was typed does not refuse it.
  */
 describe('a correction left open when the screen is left', () => {
-  const openTeams = () => renderAt(`/sr/${QUEUE.teams.path}`, 'superadmin')
+  const openTeams = () => renderAt(`/sr/${QUEUE.teams.path}`, 'moderator')
 
   /** „Ispravi" on Morava, a new name, a new town and a link typed, and the screen left for Rezultati and back. */
   async function typedAndLeft(user: ReturnType<typeof setupUser>, router: { navigate: (to: string) => Promise<void> }) {

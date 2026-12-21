@@ -13,6 +13,7 @@ import { QUEUE } from './queues'
 import { useQueueCounts } from './useQueueCounts'
 import { ROSTER_PATH } from './rosterList'
 import { useRosterCount } from './useRosterCount'
+import { useTeamTableCount } from './useTeamTableCount'
 import { TEAM_TABLE_PATH } from './teamTableList'
 import './SectionNav.css'
 
@@ -278,6 +279,7 @@ function useDrawnSections(): Drawn[] {
   const entities = usePermittedEntities()
   const { counted, failed } = useQueueCounts()
   const rosterCount = useRosterCount()
+  const teamTableCount = useTeamTableCount()
   const mayOpen = useMayOpen()
   const drawn: Drawn[] = []
 
@@ -308,10 +310,18 @@ function useDrawnSections(): Drawn[] {
         ...(mayOpen(EVENT_TABLE_PATH)
           ? [{ path: EVENT_TABLE_PATH, label: t('eventTable.navLabel'), symbol: ADMIN_SYMBOL.calendarRows }]
             : []),
-        /* AND THE SCREEN „TIMOVI”, phase 1, to the superadmin alone and with no number: the number beside it is phase 2
-           (the plan of 20.12.2026: „Faza 2: navigacija i adrese. Broj uz „Timovi” bez nule”). */
+        /* AND THE SCREEN „TIMOVI”, to the superadmin alone, with the number of rows its view „Zahteva akciju” holds
+           and with no number at all while it holds none (the plan of 20.12.2026: „Faza 2: navigacija i adrese. Broj
+           uz „Timovi” bez nule”, and the owner, 19.12.2026: „broj se pokazuje samo od 1 naviše”). */
         ...(mayOpen(TEAM_TABLE_PATH)
-          ? [{ path: TEAM_TABLE_PATH, label: t('teamTable.navLabel'), symbol: ADMIN_SYMBOL.vests }]
+          ? [
+              {
+                path: TEAM_TABLE_PATH,
+                label: t('teamTable.navLabel'),
+                symbol: ADMIN_SYMBOL.vests,
+                count: teamTableCount !== undefined && teamTableCount > 0 ? teamTableCount : undefined,
+              },
+            ]
           : []),
         ...entities.map((entity) => ({ path: entity.path, label: t(entity.labelKey), symbol: entity.symbol })),
       ],

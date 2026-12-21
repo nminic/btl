@@ -975,6 +975,14 @@ export const useFrozenSeasons = () => useResource<FrozenSeason[]>('frozen-season
  *   passes none.
  */
 export const useTeams = (revision?: number) => useResource<Team[]>(THE_TEAMS, { revision })
+
+/**
+ * THE SAME LIST FOR THE NUMBER BESIDE „TIMOVI” IN THE NAVIGATION, which stands beside the outlet and is never
+ * remounted, so it reads again whenever anybody drops `teams`; asked for only by whoever may open the screen
+ * (`useRosterForTheCount` is the shape).
+ */
+export const useTeamsForTheCount = (asked: boolean) =>
+  useResource<Team[]>(THE_TEAMS, { revision: useHowManyTimesDropped(THE_TEAMS), asked })
 /** THE TEAMS IN THE READER'S LANGUAGE (`Team.bioShown`), read by the page of one team and nothing else. */
 export const useTeamsInTheReadersLanguage = () => {
   const { locale } = useI18n()

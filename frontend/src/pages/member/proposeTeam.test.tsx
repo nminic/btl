@@ -344,7 +344,7 @@ describe('a proposal a member sends', () => {
     const user = setupUser()
     const { router } = renderAt(
       '/sr/administracija/verifikacija/timovi',
-      'superadmin',
+      'moderator',
       '000002',
       undefined,
       DAY,
@@ -386,7 +386,7 @@ describe('a proposal a member sends', () => {
       const user = setupUser()
       const { router } = renderAt(
         '/sr/administracija/verifikacija/timovi',
-        'superadmin',
+        'moderator',
         '000002',
         undefined,
         DAY,
@@ -942,7 +942,7 @@ describe('a member who founds a team', () => {
        the decision, and the two lists it reads again agree on one team with its founder in
        it, from the season the server named. */
     const user = setupUser()
-    const { router } = renderAt('/sr/novi-tim', 'superadmin', '000002', undefined, DAY, <Saved />)
+    const { router } = renderAt('/sr/novi-tim', 'moderator', '000002', undefined, DAY, <Saved />)
 
     await user.type(await screen.findByLabelText(/Naziv tima/), 'Trkači Morave')
     await typeATownTheCodebookKnows(user, 'Čačak', 'RS')
@@ -998,7 +998,7 @@ describe('a member who has founded one team', () => {
        and founded a second team the same minute — two teams, one organiser, measured
        in review on 05.09.2026. */
     const user = setupUser()
-    const { router } = renderAt('/sr/novi-tim', 'superadmin', '000002', undefined, DAY)
+    const { router } = renderAt('/sr/novi-tim', 'moderator', '000002', undefined, DAY)
 
     await found(user, 'Trkači Morave')
     await router.navigate('/sr/administracija/verifikacija/timovi')
@@ -1030,7 +1030,7 @@ describe('a member who has founded one team', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const { router } = renderAt(
       '/sr/administracija/verifikacija/timovi',
-      'superadmin',
+      'moderator',
       '000002',
       undefined,
       DAY,
@@ -1060,7 +1060,7 @@ describe('a member who has founded one team', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const { router } = renderAt(
       '/sr/administracija/verifikacija/timovi',
-      'superadmin',
+      'moderator',
       '000002',
       undefined,
       DAY,
@@ -1128,7 +1128,7 @@ describe('the queue of teams without the members', () => {
       const user = setupUser()
       const { router } = renderAt(
         '/sr/administracija/verifikacija/timovi',
-        'superadmin',
+        'moderator',
         '000002',
         undefined,
         DAY,
@@ -1159,7 +1159,7 @@ describe('the queue of teams without the members', () => {
     const back = await withMembers(async () => new Promise<Response>(() => undefined))
 
     try {
-      renderAt('/sr/administracija/verifikacija/timovi', 'superadmin', '000002', undefined, DAY)
+      renderAt('/sr/administracija/verifikacija/timovi', 'moderator', '000002', undefined, DAY)
 
       expect(await screen.findByText(/čeka spisak članova/)).toBeVisible()
       expect(screen.getAllByRole('button', { name: 'Odobri' })[0]).toHaveAttribute(
@@ -1175,7 +1175,7 @@ describe('the queue of teams without the members', () => {
     const back = await withMembers(async () => new Response('', { status: 500 }))
 
     try {
-      renderAt('/sr/administracija/verifikacija/timovi', 'superadmin', '000002', undefined, DAY)
+      renderAt('/sr/administracija/verifikacija/timovi', 'moderator', '000002', undefined, DAY)
 
       expect(await screen.findByText(/ne može učitati/)).toBeVisible()
     } finally {
@@ -1196,7 +1196,7 @@ describe('the queue of teams without the members', () => {
     const back = await withMembers(async () => new Response('', { status: 500 }))
 
     try {
-      renderAt('/sr/administracija/verifikacija/timovi', 'superadmin', '000002', undefined, DAY)
+      renderAt('/sr/administracija/verifikacija/timovi', 'moderator', '000002', undefined, DAY)
 
       const said = await screen.findByText(sr.verification.membersFailed)
 
@@ -1243,7 +1243,7 @@ describe('the queue of teams without the members', () => {
     const back = await withMembers(async () => new Promise<Response>(() => undefined))
 
     try {
-      renderAt('/sr/administracija/verifikacija/timovi', 'superadmin', '000002', undefined, DAY)
+      renderAt('/sr/administracija/verifikacija/timovi', 'moderator', '000002', undefined, DAY)
 
       expect(await screen.findByText(sr.verification.waitingForMembers)).toBeVisible()
       expect(screen.queryByText(sr.verification.membersFailed)).toBeNull()
@@ -1276,7 +1276,7 @@ describe('a team the moment it is approved', () => {
     const user = setupUser()
     const { router } = renderAt(
       '/sr/administracija/verifikacija/timovi',
-      'superadmin',
+      'moderator',
       '000004',
       undefined,
       A_WINDOW_DAY_OF_THE_FIRST_SEASON,
@@ -1314,7 +1314,7 @@ describe('a team the moment it is approved', () => {
     const user = setupUser()
     const { router } = renderAt(
       '/sr/administracija/verifikacija/timovi',
-      'superadmin',
+      'moderator',
       '000004',
       undefined,
       DAY,
@@ -1457,7 +1457,7 @@ describe('a proposal from somebody the member list does not hold', () => {
     const user = setupUser()
     /* Signed in as the superadmin, so the queue can be opened at the end of it,
        but under a number the member list does not hold. */
-    const { router } = renderAt('/sr/novi-tim', 'superadmin', '999999', undefined, DAY)
+    const { router } = renderAt('/sr/novi-tim', 'moderator', '999999', undefined, DAY)
 
     await user.type(await screen.findByLabelText(/Naziv tima/), 'Trkači Morave')
     await typeATownTheCodebookKnows(user, 'Čačak', 'RS')
@@ -1478,7 +1478,7 @@ describe('the queue of new teams', () => {
        which of two waiting teams came from a file and which from a member,
        because once there is a database there is no such difference. */
     const user = setupUser()
-    const { router } = renderAt('/sr/novi-tim', 'superadmin', '000002', undefined, DAY)
+    const { router } = renderAt('/sr/novi-tim', 'moderator', '000002', undefined, DAY)
 
     await user.type(await screen.findByLabelText(/Naziv tima/), 'Trkači Morave')
     await typeATownTheCodebookKnows(user, 'Čačak', 'RS')
@@ -1522,7 +1522,7 @@ describe('the queue of new teams', () => {
        country is the one the codebook writes beside Kranj and nobody chooses it
        any more (PDL, 03.10.2026), so the case waits for it and does not pick it. */
     const user = setupUser()
-    const { router } = renderAt('/sr/novi-tim', 'superadmin', '000002', undefined, DAY)
+    const { router } = renderAt('/sr/novi-tim', 'moderator', '000002', undefined, DAY)
 
     await user.type(await screen.findByLabelText(/Naziv tima/), 'Kranjski tekači')
     await typeATownTheCodebookKnows(user, 'Kranj', 'SI')
@@ -1557,7 +1557,7 @@ describe('the queue of new teams', () => {
        told nothing is waiting, on a screen about to show them something, stops
        believing the number. */
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/verifikacija/timovi', 'superadmin', '000002', undefined, DAY)
+    const { router } = renderAt('/sr/administracija/verifikacija/timovi', 'moderator', '000002', undefined, DAY)
 
     const named = () =>
       must(
@@ -1601,7 +1601,7 @@ describe('a proposal a moderator accepts', () => {
        approval is asked of the route and that a second sentence is not written beside the
        route's, which is what the member used to read twice. */
     const user = setupUser()
-    const { router } = renderAt('/sr/novi-tim', 'superadmin', '000002', undefined, DAY)
+    const { router } = renderAt('/sr/novi-tim', 'moderator', '000002', undefined, DAY)
 
     await propose(user, 'Trkači Morave')
 
@@ -1632,7 +1632,7 @@ describe('a proposal a moderator accepts', () => {
 
   it('makes the team, with the member who proposed it as its organiser', async () => {
     const user = setupUser()
-    const { router } = renderAt('/sr/novi-tim', 'superadmin', '000002', undefined, DAY)
+    const { router } = renderAt('/sr/novi-tim', 'moderator', '000002', undefined, DAY)
 
     await propose(user, 'Trkači Morave')
 
@@ -1663,7 +1663,7 @@ describe('a proposal a moderator accepts', () => {
     /* The other half. A refusal makes no team and writes to nobody: the reason
        is written down, and this queue hands nothing back to a member. */
     const user = setupUser()
-    const { router } = renderAt('/sr/novi-tim', 'superadmin', '000002', undefined, DAY)
+    const { router } = renderAt('/sr/novi-tim', 'moderator', '000002', undefined, DAY)
 
     await propose(user, 'Trkači Morave')
 
@@ -1693,7 +1693,7 @@ describe('what a moderator may do before accepting a proposal', () => {
      told (PDL P13, 03.08.2026). The name, the town and the country arrive as the
      member typed them and the team carries them from then on. */
   const open = async () => {
-    const rendered = renderAt('/sr/administracija/verifikacija/timovi', 'superadmin', '000002', undefined, DAY)
+    const rendered = renderAt('/sr/administracija/verifikacija/timovi', 'moderator', '000002', undefined, DAY)
     await screen.findByRole('list', { name: /Čeka/ })
 
     return rendered
@@ -1845,7 +1845,7 @@ describe('what a moderator may do before accepting a proposal', () => {
     const user = setupUser()
     const { router } = renderAt(
       '/sr/administracija/verifikacija/timovi',
-      'superadmin',
+      'moderator',
       /* Not 000007, who sent both proposals in the file. */
       '000001',
     )

@@ -209,7 +209,8 @@ export const BEHIND: [string, Role, string | null, string][] = [
   ['/sr/administracija/verifikacija', 'superadmin', ADMIN, 'Red za proveru rezultata'],
   ['/sr/administracija/verifikacija/rezultati', 'superadmin', ADMIN, 'Red za proveru rezultata'],
   ['/sr/administracija/verifikacija/uplate', 'superadmin', ADMIN, 'Uplate i aktivacija članova'],
-  ['/sr/administracija/verifikacija/timovi', 'superadmin', ADMIN, 'Novi timovi'],
+  /* The old address of the row „Novi timovi” sends the superadmin on to the new screen (Timovi, phase 2). */
+  ['/sr/administracija/verifikacija/timovi', 'superadmin', ADMIN, 'Timovi (novi ekran)'],
   ['/sr/administracija/verifikacija/trkacki-profil', 'superadmin', ADMIN, 'Trkački profil'],
   ['/sr/administracija/verifikacija/komentari', 'superadmin', ADMIN, 'Komentari'],
   ['/sr/administracija/cenovnik', 'superadmin', ADMIN, 'Cenovnik'],
