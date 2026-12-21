@@ -228,6 +228,10 @@
     "adminEventTable": {
       "title": "Events (administration, new screen)",
       "description": "Events, races and results in one place: entering and correcting results in the row, and the data of an event."
+    },
+    "adminTeamsOldAddress": {
+      "title": "Teams (administration)",
+      "description": "The old address of the screen Teams, which leads on to it."
     }
   },
   "shell": {

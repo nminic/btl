@@ -376,6 +376,8 @@ export const EXTRA_ADDRESSES: Address[] = [
    * day it is added, instead of being called "Ove strane nema" until somebody
    * notices. */
   { path: 'administracija/verifikacija/:queue', seoKey: 'verificationQueue' },
+  /* The address the screen „Timovi” stood at in phases 1 and 2, which leads on to it (`TeamAddressesThatLeadHere.tsx`). */
+  { path: 'administracija/timovi-pregled', seoKey: 'adminTeamsOldAddress' },
 ]
 
 /** Every address the router has to know about, navigation entry or not. */

@@ -228,6 +228,10 @@
     "adminEventTable": {
       "title": "Događaji (administracija, novi ekran)",
       "description": "Događaji, trke i rezultati na jednom mestu: unos i ispravka rezultata u redu i podaci događaja."
+    },
+    "adminTeamsOldAddress": {
+      "title": "Timovi (administracija)",
+      "description": "Stara adresa ekrana Timovi, koja vodi na njega."
     }
   },
   "shell": {

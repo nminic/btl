@@ -121,7 +121,7 @@
     },
     "adminTeams": {
       "title": "Timovi (administracija)",
-      "description": "Osnivanje timova i ispravka njihovih podataka i sastava."
+      "description": "Svi timovi i sve što o njima čeka odluku na jednom mestu: predlozi, izmene i logoi."
     },
     "adminLeagues": {
       "title": "Lige (administracija)",
@@ -229,9 +229,9 @@
       "title": "Događaji (administracija, novi ekran)",
       "description": "Događaji, trke i rezultati na jednom mestu: unos i ispravka rezultata u redu i podaci događaja."
     },
-    "adminTeamTable": {
-      "title": "Timovi, novi ekran (administracija)",
-      "description": "Svi timovi i sve što o njima čeka odluku na jednom mestu: predlozi, izmene i logoi."
+    "adminTeamsOldAddress": {
+      "title": "Timovi (administracija)",
+      "description": "Stara adresa ekrana Timovi, koja vodi na njega."
     }
   },
   "shell": {
@@ -2552,8 +2552,8 @@
     "resultWhose": "{who}, {race}, {figure}"
   },
   "teamTable": {
-    "title": "Timovi (novi ekran)",
-    "navLabel": "Timovi (novi ekran)",
+    "title": "Timovi",
+    "navLabel": "Timovi",
     "table": "Timovi (administracija)",
     "views": "Prikaz timova",
     "all": "Svi timovi",

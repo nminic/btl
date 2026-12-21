@@ -121,7 +121,7 @@
     },
     "adminTeams": {
       "title": "Teams (administration)",
-      "description": "Founding teams and correcting their details and their line-ups."
+      "description": "Every team and everything about one that waits for a decision in one place: proposals, changes and logos."
     },
     "adminLeagues": {
       "title": "Competitions (administration)",
@@ -229,9 +229,9 @@
       "title": "Events (administration, new screen)",
       "description": "Events, races and results in one place: entering and correcting results in the row, and the data of an event."
     },
-    "adminTeamTable": {
-      "title": "Teams, new screen (administration)",
-      "description": "Every team and everything about one that waits for a decision in one place: proposals, changes and logos."
+    "adminTeamsOldAddress": {
+      "title": "Teams (administration)",
+      "description": "The old address of the screen Teams, which leads on to it."
     }
   },
   "shell": {
@@ -2552,8 +2552,8 @@
     "resultWhose": "{who}, {race}, {figure}"
   },
   "teamTable": {
-    "title": "Teams (new screen)",
-    "navLabel": "Teams (new screen)",
+    "title": "Teams",
+    "navLabel": "Teams",
     "table": "Teams (administration)",
     "views": "Teams shown",
     "all": "All teams",

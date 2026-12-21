@@ -168,7 +168,7 @@
     },
     "adminTeams": {
       "title": "Timovi (administracija)",
-      "description": "Osnivanje timova i ispravka njihovih podataka i sastava."
+      "description": "Svi timovi i sve što o njima čeka odluku na jednom mestu: predlozi, izmene i logoi."
     },
     "adminLeagues": {
       "title": "Lige (administracija)",
@@ -182,9 +182,9 @@
       "title": "Takmičari (administracija)",
       "description": "Svi takmičari na jednom mestu: članstvo, uplate, profil i komunikacija."
     },
-    "adminTeamTable": {
-      "title": "Timovi, novi ekran (administracija)",
-      "description": "Svi timovi i sve što o njima čeka odluku na jednom mestu: predlozi, izmene i logoi."
+    "adminTeamsOldAddress": {
+      "title": "Timovi (administracija)",
+      "description": "Stara adresa ekrana Timovi, koja vodi na njega."
     },
     "adminPricing": {
       "title": "Cenovnik (administracija)",
