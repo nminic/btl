@@ -93,7 +93,8 @@ export function LeagueMarkModeration({ league }: { league: League }) {
 
   return (
     <section className="leagues__counting" aria-labelledby={`league-mark-${String(league.id)}`}>
-      <h2 className="leagues__counting-title" id={`league-mark-${String(league.id)}`}>
+      {/* Focusable, because the window „Izmena lige” opens at it and its link at the top goes to it (`LeagueWindows.tsx`). */}
+      <h2 className="leagues__counting-title" id={`league-mark-${String(league.id)}`} tabIndex={-1}>
         {t('leagueMark.title')}
       </h2>
 

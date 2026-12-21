@@ -60,6 +60,7 @@ const league: League = {
   crop: null,
   smallLogo: null,
   highlightsEvents: false,
+  frozen: false,
 }
 
 const events = [

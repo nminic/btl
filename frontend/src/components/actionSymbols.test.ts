@@ -170,7 +170,6 @@ const STAYS_A_WORD = new Map([
   ['admin.changeToExemption', LISTED],
   ['admin.form.back', NOT_AN_ACTION],
   ['admin.form.new.races', LISTED],
-  ['admin.leagueRaces', NOT_AN_ACTION],
   ['bio.send', FORM],
   ['calendar.today', NOT_AN_ACTION],
   ['data.retry', LISTED],
@@ -216,6 +215,18 @@ const STAYS_A_WORD = new Map([
   ['eventTable.save', 'the same, „Sačuvaj”'],
   ['eventTable.copy', 'a button of the window „Podaci događaja” (the plan: „Obriši događaj Kopiraj Odustani Sačuvaj”); in the column Akcije it is a symbol already'],
   ['eventTable.deleteEvent', 'the red button of the window „Podaci događaja” (the plan, the same row); in the column Akcije it is a symbol already'],
+  /* THE SCREEN „LIGE” (the plan of 21.12.2026 accepted whole, owner 21.12.2026). On a telephone the filters stand
+     behind a button that names how many are chosen (owner, 18.12.2026: „Filteri (N)”). */
+  ['leagueTable.filters', NOT_AN_ACTION],
+  ['leagueTable.newLeague', 'the button at the end of the row of the search (owner, PDL P28a, 30.07.2026, „Dugme „Nov [entitet]” stoji na kraju reda u kom je pretraga”), as „Nova liga” of the old screen'],
+  ['leagueTable.allYears', 'a word under an empty year that chooses every year again (the plan of 21.12.2026, „Prazno za izabranu godinu”, uz vezu „Sve godine”)'],
+  ['leagueTable.hitsElsewhere', 'a word under a search that found nothing in the year chosen, which says where it finds something (the plan of 21.12.2026, „istim obrascem kao ekran Događaji”)'],
+  ['leagueTable.clearSearch', 'a word under an empty result of the search, as on the screen „Timovi”'],
+  ['leagueTable.addRules', 'a word in the column Tekst (the plan of 21.12.2026, sivo „Dodaj propozicije”)'],
+  ['leagueTable.addPrizes', 'a word in the column Tekst (the plan of 21.12.2026, sivo „Dodaj nagrade”)'],
+  ['leagueTable.mark', 'a word in the column Prikaz that opens the window at „Znak lige” (the plan of 21.12.2026)'],
+  ['leagueTable.addMark', 'a word in the column Prikaz (the plan of 21.12.2026, sivo „Dodaj znak”)'],
+  ['leagueTable.addRace', 'a word in the second line of the column Događaja that opens the window at „Trke u ligi” (the plan of 21.12.2026, „Dodaj trku”)'],
   /* PHASE 2 (21.12.2026): the three decisions of a window of the work list, drawn as words in the window (the plan,
      „Prozori”: „Odbij, uz razlog (V) Ispravi (I) Odobri (O)”), with the letter that presses each. */
   ['review.keyed', 'the buttons of a window of the work list of „Događaji”, drawn as words with their letter (the plan of 20.12.2026, „Odbij, uz razlog (V) Ispravi (I) Odobri (O)”)'],

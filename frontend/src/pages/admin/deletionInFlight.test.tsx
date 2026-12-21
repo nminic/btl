@@ -333,7 +333,9 @@ describe('a deletion that is out with the server', () => {
         /* AND IT IS THE SHEET'S DESCRIPTION, which is what a reader hears after the question (PDL, 25.10.2026). */
         expect(sheet).toHaveAccessibleDescription(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
       } else {
-        expect(sheet.querySelectorAll('.prompt__body p')).toHaveLength(0)
+        /* `:scope`, because a sheet may stand inside a window of its own (the mark of a league, in „Izmena lige” since
+           21.12.2026), and a selector asked of an element matches against ancestors outside it as well. */
+        expect(sheet.querySelectorAll(':scope .prompt__body p')).toHaveLength(0)
       }
     }, SLOW)
 
@@ -357,7 +359,7 @@ describe('a deletion that is out with the server', () => {
          nothing was pressed to close it. */
       settle(did)
       await waitFor(() => {
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(screen.queryByRole('dialog', { name: one.asks })).not.toBeInTheDocument()
       })
       expect(sending()).toHaveLength(0)
 
@@ -373,7 +375,7 @@ describe('a deletion that is out with the server', () => {
       settle(() => answeredWith(refusal))
 
       await waitFor(() => {
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(screen.queryByRole('dialog', { name: one.asks })).not.toBeInTheDocument()
       })
 
       /* The focus goes back a tick after the sheet is gone, so it is waited for like the sheet is: read once, it
@@ -394,7 +396,7 @@ describe('a deletion that is out with the server', () => {
 
       settle(() => answeredWith(refusal))
       await waitFor(() => {
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(screen.queryByRole('dialog', { name: one.asks })).not.toBeInTheDocument()
       })
 
       await user.click(ask)
@@ -414,7 +416,7 @@ describe('a deletion that is out with the server', () => {
 
       /* AND THE SECOND REFUSAL BRINGS THE FOCUS BACK AS WELL. */
       await waitFor(() => {
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(screen.queryByRole('dialog', { name: one.asks })).not.toBeInTheDocument()
       })
       expect(ask).toHaveFocus()
 
@@ -426,13 +428,13 @@ describe('a deletion that is out with the server', () => {
 
       settle(() => answeredWith(refusal))
       await waitFor(() => {
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(screen.queryByRole('dialog', { name: one.asks })).not.toBeInTheDocument()
       })
 
       await user.click(ask)
       await user.click(within(await theSheet(one.asks)).getByRole('button', { name: 'Odustani' }))
 
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { name: one.asks })).not.toBeInTheDocument()
       expect(ask).toHaveFocus()
 
       server.stop()
@@ -539,7 +541,7 @@ describe('what the screen says once a deletion is through', () => {
       const { server } = await deleteWith(() => answeredWith(one.refusal ?? 404))
 
       await waitFor(() => {
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(screen.queryByRole('dialog', { name: one.asks })).not.toBeInTheDocument()
       })
 
       expect(screen.queryByText(one.gone)).toBeNull()
