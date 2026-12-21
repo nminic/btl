@@ -1086,7 +1086,7 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   of what stands; measured over accounts that carry links of every kind (EveryLetterSentCarriedOverTest).
 			   Changed in place on 21.12.2026 (the fifth word 'afterTheAddress', owner tačke i, k and l), which the rule allows
 			   only because no database had run it: production and QA were both at 127, read over ssh from
-			   `flyway_schema_history` that day. Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			   the table of Flyway's own history that day. Pinned LAST, when the file was final (CLAUDE.md, section 9). */
 			new Applied("128", "V128__every_letter_of_four_kinds_is_remembered_when_it_went.sql", 2022943633));
 
 	@Test

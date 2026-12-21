@@ -51,8 +51,8 @@ class TheLettersSent {
 		 * the column Akcije (the route never accepts it, {@code RosterLetterApi.kindOf}) but a fifth word the table keeps,
 		 * because the owner, 21.12.2026, split two readers: „(i) važi samo za prozor „poslednje slanje”: prvi podsetnik
 		 * u radnoj listi dolazi 7 dana posle registracije, kako je odlučeno 19.12.2026, a pismo posle potvrde adrese
-		 * se ne računa za rok radne liste”. The window of the reminder reads it ({@link #shownIn}); the work list reads
-		 * only {@link #REMINDER}.
+		 * se ne računa za rok radne liste”. The window of the reminder reads it ({@code RosterApi#theWindowsShow} and {@link TheLettersSent#newest}); the
+		 * work list reads only {@link #REMINDER}.
 		 */
 		AFTER_THE_ADDRESS("afterTheAddress");
 
@@ -64,11 +64,6 @@ class TheLettersSent {
 
 		String column() {
 			return column;
-		}
-
-		/** The kind whose window shows this one as its last sending: its own, except the letter after the address. */
-		Kind shownIn() {
-			return this == AFTER_THE_ADDRESS ? REMINDER : this;
 		}
 	}
 
