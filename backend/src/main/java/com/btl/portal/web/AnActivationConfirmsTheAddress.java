@@ -93,7 +93,7 @@ class AnActivationConfirmsTheAddress {
 
 						@Override
 						public void afterCommit() {
-							ofItsOwn.executeWithoutResult(writing -> welcome.sendTo(account.id()));
+							ofItsOwn.executeWithoutResult(writing -> welcome.sendAfterAnActivation(account.id()));
 						}
 					});
 				});

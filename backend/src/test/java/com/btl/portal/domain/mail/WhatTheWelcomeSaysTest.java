@@ -120,8 +120,8 @@ class WhatTheWelcomeSaysTest {
 
 		assertThat(b.subject()).isEqualTo("Uplatnica za članarinu za 2027. godinu");
 		assertThat(b.body()).isEqualTo(String.join("\n", HELLO, "",
-				"Članarinu za 2027. godinu možeš da uplatiš skeniranjem QR koda iz priloga u aplikaciji"
-						+ " svoje banke, ili ručno, sa ovim podacima:",
+				"Članarinu za 2027. godinu možeš da uplatiš skeniranjem QR koda iz HTML verzije ovog pisma u"
+						+ " aplikaciji svoje banke, ili ručno, sa ovim podacima:",
 				"",
 				"Primalac: Sportsko udruženje BTL, Bulevar Arsenija Čarnojevića 77, 11070 Novi Beograd",
 				"Račun: 105-0000000003284-71",
@@ -134,6 +134,49 @@ class WhatTheWelcomeSaysTest {
 				"Iste podatke uvek možeš naći i na strani Moja članarina:"
 						+ " https://balkanskatrkackaliga.net/moja-clanarina",
 				"", TAIL));
+	}
+
+	/**
+	 * THE QR CODE IS IN THE BODY OF THE LETTER (owner, 21.12.2026, PDL „QR kod za plaćanje u pismu ide u telo pisma, ne kao
+	 * prilog": (a) HTML „sa istim tekstom kao danas i QR slikom u telu", (b) „QR koda iz priloga” postaje „QR koda ispod”,
+	 * a u tekstualnom delu rečenica kaže da je QR u HTML verziji pisma). The HTML version is the plain letter word for word
+	 * but for that one phrase, with the picture in a paragraph of its own under the sentence about the reference, and the
+	 * text version has no picture and no empty paragraph where it would be. Both languages, a member with and one with no
+	 * number, and the three things that must be gone: the attachment, and the word for it, in either version.
+	 */
+	@Test
+	void theHtmlOfBIsTheSameLetterWithThePictureBelowAndTheTextSaysWhereTheCodeIs() {
+		for (MailLanguage in : MailLanguage.values()) {
+			boolean serbian = in == MailLanguage.SERBIAN;
+
+			for (String reference : new String[] {null, "2028000004"}) {
+				Said text = WhatTheWelcomeSays.withASlip(in, Gender.MAN, 2027, "R", "A", "1,00 RSD", "P", PORTAL, reference);
+				String html = WhatTheWelcomeSays.withASlipForHtml(in, Gender.MAN, 2027, "R", "A", "1,00 RSD", "P", PORTAL,
+						reference);
+
+				assertThat(html).as("the picture is a paragraph of its own, under the sentence about the reference")
+						.contains("\n\n" + WhatTheWelcomeSays.THE_PICTURE + "\n\n")
+						.containsOnlyOnce(WhatTheWelcomeSays.THE_PICTURE);
+				assertThat(text.body()).as("no picture and no hole where it is").doesNotContain(WhatTheWelcomeSays.THE_PICTURE)
+						.doesNotContain("\n\n\n");
+				assertThat(html.replace("\n\n" + WhatTheWelcomeSays.THE_PICTURE, "")
+						.replace(serbian ? "QR koda ispod" : "QR code below",
+								serbian ? "QR koda iz HTML verzije ovog pisma" : "QR code in the HTML version of this letter"))
+						.as("the same letter word for word").isEqualTo(text.body());
+				assertThat(html).contains(serbian ? "skeniranjem QR koda ispod u aplikaciji svoje banke"
+						: "scanning the QR code below with your banking app");
+				assertThat(text.body()).contains(serbian ? "skeniranjem QR koda iz HTML verzije ovog pisma u aplikaciji"
+						: "scanning the QR code in the HTML version of this letter with your banking app");
+				assertThat(html).doesNotContain(serbian ? "iz priloga" : "attachment")
+						.doesNotContain(serbian ? "HTML verzije" : "HTML version");
+				assertThat(text.body()).doesNotContain(serbian ? "iz priloga" : "attachment");
+			}
+		}
+
+		assertThat(WhatTheWelcomeSays.pictureIs(MailLanguage.SERBIAN)).isEqualTo("IPS QR kod za uplatu članarine");
+		assertThat(WhatTheWelcomeSays.pictureIs(MailLanguage.ENGLISH)).isEqualTo("IPS QR code for the membership payment");
+		assertThat(WhatTheWelcomeSays.withASlipForHtml(MailLanguage.SERBIAN, Gender.WOMAN, 2027, "R", "A", "1,00 RSD", "P",
+				PORTAL, null)).startsWith("Hvala što si potvrdila svoju adresu, dobrodošla");
 	}
 
 	@Test
@@ -216,6 +259,47 @@ class WhatTheWelcomeSaysTest {
 				+ payPal.body().substring(payPal.body().indexOf('\n')));
 		assertThat(reminded.body()).doesNotContain("Hvala što si potvrdi");
 		assertThat(remindedInEnglish.body()).doesNotContain("Thank you for confirming");
+	}
+
+	/**
+	 * A LETTER SENT BECAUSE AN ACTIVATION CONFIRMED THE ADDRESS HAS A FIRST SENTENCE OF A WELCOME (owner, 20.12.2026,
+	 * chosen with my recommendation: „Kad aktiviranje potvrdi adresu, prva rečenica pisma dobrodošlice glasi „Dobrodošao u
+	 * Balkansku trkačku ligu, drago nam je što si sa nama.” (engleski: „Welcome to BTL, we are glad to have you with
+	 * us.”), umesto „Hvala što si potvrdio svoju adresu, dobrodošao u Balkansku trkačku ligu.”; ostatak pisma ostaje isti”).
+	 * Asked of all six letters, both languages and both sexes, with the HTML words too: the thanks are gone, the rest is
+	 * the letter as it was, and the subject is untouched. The feminine form is mine, from the rule of 21.11.2026.
+	 */
+	@Test
+	void aLetterSentAfterAnActivationBeginsWithTheWelcomeAndNothingElseChanges() {
+		for (MailLanguage in : MailLanguage.values()) {
+			for (Gender reader : Gender.values()) {
+				String expected = in == MailLanguage.ENGLISH ? "Welcome to BTL, we are glad to have you with us."
+						: (reader == Gender.WOMAN ? "Dobrodošla" : "Dobrodošao") + " u Balkansku trkačku ligu, drago nam je što si sa nama.";
+
+				for (Said letter : new Said[] {
+						WhatTheWelcomeSays.about(Letter.FREED_OF_THE_FEE, in, 2027, PORTAL, reader),
+						WhatTheWelcomeSays.about(Letter.PAID, in, 2027, PORTAL, reader),
+						WhatTheWelcomeSays.about(Letter.PAID_FROM_THE_BALANCE, in, 2027, PORTAL, reader),
+						WhatTheWelcomeSays.about(Letter.THE_BALANCE_COVERS, in, 2027, PORTAL, reader),
+						WhatTheWelcomeSays.withASlip(in, reader, 2027, "R", "A", "1,00 RSD", "P", PORTAL),
+						WhatTheWelcomeSays.withPayPal(in, reader, 2027, "P", "1,00 EUR", "R", PORTAL)}) {
+					Said welcomed = WhatTheWelcomeSays.asAWelcome(letter, in, reader);
+
+					assertThat(welcomed.subject()).isEqualTo(letter.subject());
+					assertThat(welcomed.body()).isEqualTo(expected + letter.body().substring(letter.body().indexOf('\n')));
+					assertThat(welcomed.body()).doesNotContain(in == MailLanguage.ENGLISH ? "Thank you for confirming"
+							: "potvrdi");
+				}
+
+				String html = WhatTheWelcomeSays.withASlipForHtml(in, reader, 2027, "R", "A", "1,00 RSD", "P", PORTAL, null);
+
+				assertThat(WhatTheWelcomeSays.asAWelcome(html, in, reader))
+						.isEqualTo(expected + html.substring(html.indexOf('\n')));
+			}
+		}
+
+		assertThatThrownBy(() -> WhatTheWelcomeSays.asAWelcome("x\ny", MailLanguage.SERBIAN, null))
+				.isInstanceOf(NullPointerException.class).hasMessage("reader");
 	}
 
 	/**
@@ -309,6 +393,10 @@ class WhatTheWelcomeSaysTest {
 			/* THE FIRST SENTENCE OF A REMINDER, which replaces the first sentence of a letter that asks for money (owner,
 			   21.12.2026, Takmičari faza 4, (b)); a sentence and not a letter, so it is no seventh key of Letter. */
 			expected.add("reminder.opening");
+			/* THE FIRST SENTENCE OF A LETTER SENT AFTER AN ACTIVATION (owner, 20.12.2026), and where the QR code is, in the words
+			   of the sentence that names it, and what the picture is called to a reader who cannot see it (owner, 21.12.2026). */
+			expected.addAll(Set.of("activation.opening", Letter.WITH_A_SLIP.key() + ".codeBelow",
+					Letter.WITH_A_SLIP.key() + ".codeInTheHtml", Letter.WITH_A_SLIP.key() + ".codeAlt"));
 			/* THE SENTENCE ABOUT THE REFERENCE of the two letters that ask for money: the one they always had, for a man with
 			   no number, and the two for a member who has one (21.12.2026, tačka g). */
 			expected.addAll(Set.of(Letter.WITH_A_SLIP.key() + ".noNumber", Letter.WITH_PAYPAL.key() + ".noNumber",
@@ -331,7 +419,8 @@ class WhatTheWelcomeSaysTest {
 		ResourceBundle woman = WhatTheWelcomeSays.wordsForAWoman(MailLanguage.SERBIAN);
 
 		assertThat(woman.keySet()).containsExactlyInAnyOrderElementsOf(
-				Arrays.stream(Letter.values()).map(one -> one.key() + ".body").toList());
+				Stream.concat(Arrays.stream(Letter.values()).map(one -> one.key() + ".body"), Stream.of("activation.opening"))
+						.toList());
 
 		for (String key : woman.keySet()) {
 			assertThat(woman.getString(key)).as(key).isNotEqualTo(man.getString(key));

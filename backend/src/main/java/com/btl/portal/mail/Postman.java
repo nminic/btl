@@ -1,17 +1,19 @@
 package com.btl.portal.mail;
 
 import com.btl.portal.domain.mail.WhatTheMessageSays.Said;
+import com.btl.portal.domain.mail.WhatTheWelcomeSays;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
 
 import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.util.ByteArrayDataSource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * THE ONE THING ON THIS SERVER THAT SPEAKS TO THE OUTSIDE WORLD.
@@ -211,18 +213,44 @@ public class Postman {
 	}
 
 	/**
-	 * A FILE THAT GOES WITH A LETTER, and the bytes of it are made only when the letter is.
+	 * THE PICTURE A LETTER SHOWS IN ITS BODY, and the HTML version of the letter it is shown in.
 	 *
-	 * @param name        what the reader's mail client calls it
-	 * @param contentType its media type, {@code image/png} for the slip
-	 * @param drawn       makes the bytes; asked inside the message being prepared, so whatever it
-	 *                    throws reaches whoever sent the letter as the relay's own kind of failure
-	 *                    ({@code MailPreparationException}), and is answered where the relay's are
+	 * <p>The owner, 21.12.2026 (PDL „QR kod za plaćanje u pismu ide u telo pisma, ne kao prilog"): „Kad se QR šalje
+	 * mailom, želim da bude u telu maila, da se lakse skenira, a ne kao attachment." So the letter is
+	 * {@code multipart/related}: the plain text and its HTML as {@code multipart/alternative}, and the picture
+	 * beside them with a Content-ID and {@code Content-Disposition: inline}, which the HTML shows with
+	 * {@code <img src="cid:...">}. The shape of {@code fit-platform} commit {@code e75294b}, which does it for the payment code
+	 * of another service over the same relay.
+	 *
+	 * @param html      the words of the HTML version, written as the plain ones are: paragraphs are told apart by an empty
+	 *                  line, and the paragraph that is exactly {@link WhatTheWelcomeSays#THE_PICTURE} is where the
+	 *                  picture goes. Escaped here, so nothing in it is ever read as markup
+	 * @param contentId the name the HTML refers to the picture by, lower-case ASCII in the shape {@code local@domain}
+	 *                  (RFC 2392 names a Content-ID as an address), so it is written into the header and into
+	 *                  the {@code cid:} link without any encoding; the {@code src} is built from this one value
+	 * @param name      what the reader's mail client calls the picture
+	 * @param alt       what a reader who cannot see the picture is told it is
+	 * @param drawn     makes the bytes of the PNG; asked inside the message being prepared, so whatever it throws
+	 *                  reaches whoever sent the letter as the relay's own kind of failure
+	 *                  ({@code MailPreparationException}), and is answered where the relay's are
 	 */
-	public record Attachment(String name, String contentType, Drawn drawn) {
+	public record Slip(String html, String contentId, String name, String alt, Drawn drawn) {
+
+		private static final Pattern CONTENT_ID = Pattern.compile("[a-z0-9][a-z0-9.-]*@[a-z0-9][a-z0-9.-]*");
+
+		public Slip {
+			Objects.requireNonNull(html, "html");
+			Objects.requireNonNull(name, "name");
+			Objects.requireNonNull(alt, "alt");
+			Objects.requireNonNull(drawn, "drawn");
+
+			if (contentId == null || !CONTENT_ID.matcher(contentId).matches()) {
+				throw new IllegalArgumentException("A Content-ID is lower-case ASCII in the shape local@domain");
+			}
+		}
 	}
 
-	/** The bytes of an attachment, drawn when the message is. */
+	/** The bytes of a picture, drawn when the message is. */
 	@FunctionalInterface
 	public interface Drawn {
 
@@ -230,31 +258,59 @@ public class Postman {
 	}
 
 	/**
-	 * SENDS WHAT WAS SAID TO ONE ADDRESS, WITH ONE FILE BESIDE IT AND NOBODY COPIED IN.
+	 * SENDS WHAT WAS SAID TO ONE ADDRESS, WITH THE PICTURE INSIDE THE BODY AND NOBODY COPIED IN.
 	 *
-	 * <p>The first letter of this portal that carries anything but words: the payment slip a member
-	 * from Serbia is sent once his address is confirmed (owner, 23.10.2026: the IPS QR code goes
-	 * as an attachment). A {@link SimpleMailMessage} cannot carry a file, so this one is a MIME message,
-	 * with the same three things every message here is given - who it is from, who it is to, and
-	 * that a reply goes to the league (ADL A4c) - and its text in UTF-8, which is what the plain
-	 * ones are sent in too.
+	 * <p>The letter that is not only words: the payment slip a member is sent (owner, 23.10.2026, and since
+	 * 21.12.2026 the IPS QR code is in the body and not an attachment, the picture being easier to scan
+	 * there). A {@link SimpleMailMessage} cannot carry a picture, so this one is a MIME message, with
+	 * the same three things every message here is given - who it is from, who it is to, and that a reply
+	 * goes to the league (ADL A4c) - and its text in UTF-8. The plain text stays whole for a reader whose mail
+	 * program shows no HTML, and no part of the message is an attachment.
 	 */
-	public void sendWith(Said said, String to, Attachment attachment) {
+	public void sendWith(Said said, String to, Slip slip) {
 		Objects.requireNonNull(said, "said");
 		Objects.requireNonNull(to, "to");
-		Objects.requireNonNull(attachment, "attachment");
+		Objects.requireNonNull(slip, "slip");
 
 		relay.send(message -> {
-			MimeMessageHelper letter = new MimeMessageHelper(message, true,
+			MimeMessageHelper letter = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
 					StandardCharsets.UTF_8.name());
 
 			letter.setFrom(theLeagueWritingFrom());
 			letter.setTo(to);
 			letter.setReplyTo(league);
 			letter.setSubject(said.subject());
-			letter.setText(said.body());
-			letter.addAttachment(attachment.name(),
-					new ByteArrayResource(attachment.drawn().bytes()), attachment.contentType());
+			letter.setText(said.body(), htmlOf(slip));
+
+			letter.addInline(slip.contentId(), slip.name(),
+					new ByteArrayDataSource(slip.drawn().bytes(), "image/png"));
 		});
+	}
+
+	/** The most the picture is shown wide, in pixels: what the owner asked, 21.12.2026 („do oko 320 px širine"). */
+	static final int PICTURE_WIDTH = 320;
+
+	/**
+	 * THE HTML OF THE LETTER, made out of the same words as the plain text: a paragraph for every empty line, a line
+	 * break for every other, everything escaped, and the picture where the words say it goes. No logo and no colours
+	 * (owner, 21.12.2026, a: „bez logoa i boja").
+	 */
+	static String htmlOf(Slip slip) {
+		StringBuilder html = new StringBuilder("<!DOCTYPE html><html><body>");
+
+		for (String paragraph : slip.html().split("\n{2,}")) {
+			if (paragraph.strip().equals(WhatTheWelcomeSays.THE_PICTURE)) {
+				html.append("<p><img src=\"cid:").append(slip.contentId()).append("\" alt=\"").append(escaped(slip.alt()))
+						.append("\" width=\"").append(PICTURE_WIDTH).append("\" style=\"max-width:100%;height:auto\"></p>");
+			} else {
+				html.append("<p>").append(escaped(paragraph.strip()).replace("\n", "<br>")).append("</p>");
+			}
+		}
+
+		return html.append("</body></html>").toString();
+	}
+
+	private static String escaped(String text) {
+		return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
 	}
 }

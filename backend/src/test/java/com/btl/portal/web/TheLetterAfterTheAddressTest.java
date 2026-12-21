@@ -258,35 +258,63 @@ class TheLetterAfterTheAddressTest {
 		return letters.get(0);
 	}
 
-	/** The words of a letter, and the file beside them if there is one. */
-	private record Opened(String subject, String text, byte[] file, String fileName) {
+	/**
+	 * What a letter is made of, read off the message that arrived: its words in both versions, and the picture in its body
+	 * with what carries it. {@code file} is the picture's bytes whether it is in the body or beside it, so the cases that
+	 * read the code off the picture ask the same of either; {@code attached} is whether ANY part is an attachment, which
+	 * since 21.12.2026 none is.
+	 */
+	private record Opened(String subject, String text, String html, byte[] file, String fileName, String contentId,
+			String disposition, String pictureIn, boolean attached) {
 	}
 
 	private static Opened opened(MimeMessage letter) throws Exception {
-		Object content = letter.getContent();
+		List<Part> leaves = new ArrayList<>();
+		List<String> parents = new ArrayList<>();
 
-		if (!(content instanceof Multipart parts)) {
-			return new Opened(letter.getSubject(), content.toString(), null, null);
-		}
+		leavesOf(letter, "message", leaves, parents);
 
 		String text = null;
+		String html = null;
 		byte[] file = null;
 		String name = null;
+		String contentId = null;
+		String disposition = null;
+		String pictureIn = null;
+		boolean attached = false;
 
-		for (int one = 0; one < parts.getCount(); one++) {
-			BodyPart part = parts.getBodyPart(one);
+		for (int one = 0; one < leaves.size(); one++) {
+			Part part = leaves.get(one);
 
-			if (part.getContent() instanceof Multipart inner) {
-				text = inner.getBodyPart(0).getContent().toString();
-			} else if (Part.ATTACHMENT.equalsIgnoreCase(part.getDisposition())) {
+			if (part.isMimeType("text/plain")) {
+				text = part.getContent().toString().replace("\r\n", "\n");
+			} else if (part.isMimeType("text/html")) {
+				html = part.getContent().toString();
+			} else {
 				file = part.getInputStream().readAllBytes();
 				name = part.getFileName();
-			} else {
-				text = part.getContent().toString();
+				contentId = part.getHeader("Content-ID") == null ? null : part.getHeader("Content-ID")[0];
+				disposition = part.getDisposition();
+				pictureIn = parents.get(one);
 			}
+
+			attached |= Part.ATTACHMENT.equalsIgnoreCase(part.getDisposition());
 		}
 
-		return new Opened(letter.getSubject(), text, file, name);
+		return new Opened(letter.getSubject(), text, html, file, name, contentId, disposition, pictureIn, attached);
+	}
+
+	private static void leavesOf(Part part, String parent, List<Part> leaves, List<String> parents) throws Exception {
+		if (part.getContent() instanceof Multipart inner) {
+			for (int one = 0; one < inner.getCount(); one++) {
+				leavesOf(inner.getBodyPart(one), inner.getContentType(), leaves, parents);
+			}
+
+			return;
+		}
+
+		leaves.add(part);
+		parents.add(parent);
 	}
 
 	private static String dinars(BigDecimal amount) {
@@ -321,6 +349,111 @@ class TheLetterAfterTheAddressTest {
 		assertThat(letter.fileName()).isEqualTo("uplatnica-2027.png");
 		assertThat(ReadingTheCode.in(letter.file()).bytes())
 				.isEqualTo(IpsSlip.payload(ON_SALE, fee, "Žarko Čačić").getBytes(StandardCharsets.UTF_8));
+		theCodeIsInTheBodyAndNotBesideIt(letter, "Iznos: " + dinars(fee));
+	}
+
+	/**
+	 * THE CODE IS A PICTURE IN THE BODY OF THE LETTER, NOT A FILE BESIDE IT (owner, 21.12.2026, PDL „QR kod za plaćanje u
+	 * pismu ide u telo pisma, ne kao prilog"), asked of the message that arrived: the picture is inline with a Content-ID,
+	 * sits in {@code multipart/related}, and NO part of the letter is an attachment; the HTML shows it by the Content-ID
+	 * the picture's own header carries (read off the header, not off {@link TheLetterAfterTheAddress#QR_CONTENT_ID}, so a
+	 * second home of the name shows); the HTML has the same facts as the text, its sentence says „ispod" where the text
+	 * says where to find the code, and neither version says „iz priloga" any more.
+	 */
+	private static void theCodeIsInTheBodyAndNotBesideIt(Opened letter, String theAmountLine) {
+		assertThat(letter.disposition()).isEqualTo(Part.INLINE);
+		assertThat(letter.attached()).as("no part of the letter is an attachment").isFalse();
+		assertThat(letter.pictureIn()).startsWith("multipart/related");
+		assertThat(letter.contentId()).isEqualTo("<" + TheLetterAfterTheAddress.QR_CONTENT_ID + ">");
+		assertThat(letter.html())
+				.contains("<img src=\"cid:" + letter.contentId().replaceAll("^<|>$", "") + "\"")
+				.contains("alt=\"IPS QR kod za uplatu članarine\"")
+				.contains("width=\"320\"")
+				.contains("skeniranjem QR koda ispod u aplikaciji svoje banke")
+				.contains(theAmountLine).contains("Račun: 105-0000000003284-71")
+				.contains("Svrha uplate: Članarina za 2027. godinu")
+				.contains("<p>Hvala što si potvrdio svoju adresu, dobrodošao u Balkansku trkačku ligu.</p>")
+				.doesNotContain("iz priloga").doesNotContain(com.btl.portal.domain.mail.WhatTheWelcomeSays.THE_PICTURE);
+		assertThat(letter.text())
+				.contains("skeniranjem QR koda iz HTML verzije ovog pisma u aplikaciji svoje banke")
+				.contains(theAmountLine).contains("Račun: 105-0000000003284-71")
+				.doesNotContain("iz priloga");
+	}
+
+	/**
+	 * THE CODE IN THE BODY CARRIES THE REFERENCE OF A MEMBER WHO HAS A NUMBER AND NONE FOR ONE WHO HAS NONE (owner,
+	 * 21.12.2026: „član sa brojem" gets his own reference in the code, PDL Takmičari faza 4, tačka g), asked of the picture
+	 * that arrived in the body, the reminder being the only road to a member with a number. Two members beside each other,
+	 * the one with the number second, so a reference read off the wrong member or off the first row shows.
+	 */
+	@Test
+	void theCodeInTheBodyOfAReminderCarriesTheReferenceOfAMemberWithANumberAndNoneForAManWithNone() throws Exception {
+		long withNone = aMember("bez-broja-podsetnik@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
+		long withOne = aMember("sa-brojem-podsetnik@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
+
+		db.sql("update competitor set member_number = '009901' where id = ?").param(memberOf(withOne)).update();
+		named(withNone, "Bez", "Broja");
+		named(withOne, "Sa", "Brojem");
+
+		assertThat(welcome.remind(withNone)).isTrue();
+		assertThat(welcome.remind(withOne)).isTrue();
+
+		Opened none = opened(theOnlyLetterTo("bez-broja-podsetnik@primer.rs"));
+		Opened one = opened(theOnlyLetterTo("sa-brojem-podsetnik@primer.rs"));
+
+		assertThat(new String(ReadingTheCode.in(none.file()).bytes(), StandardCharsets.UTF_8)).doesNotContain("RO:");
+		assertThat(new String(ReadingTheCode.in(one.file()).bytes(), StandardCharsets.UTF_8)).endsWith("|RO:2027009901");
+		assertThat(none.html()).contains("jer članski broj još nemaš").doesNotContain("2027009901");
+		assertThat(one.html()).contains("Poziv na broj je 2027009901").doesNotContain("članski broj još nemaš")
+				.startsWith("<!DOCTYPE html><html><body><p>Podsećamo te da članarina za 2027. godinu još nije uplaćena.</p>");
+		assertThat(one.text()).startsWith("Podsećamo te da članarina za 2027. godinu još nije uplaćena.\n\n")
+				.contains("Poziv na broj je 2027009901");
+		assertThat(one.pictureIn()).startsWith("multipart/related");
+		assertThat(one.attached()).isFalse();
+		assertThat(one.disposition()).isEqualTo(Part.INLINE);
+	}
+
+	/**
+	 * THE LETTER AN ACTIVATION SENDS HAS THE WELCOME FOR ITS FIRST SENTENCE IN BOTH VERSIONS, even where it is the one with
+	 * the code (owner, 20.12.2026: „ostatak pisma ostaje isti"). An activation writes a membership first, so the road
+	 * itself sends only the letters that say a season is his; asked of the class directly, for a member who holds
+	 * nothing, because the HTML of the letter is a second home of its first sentence and the first one that is not asked
+	 * would keep the thanks for a confirmation nobody made.
+	 */
+	@Test
+	void theLetterThatAsksForMoneyBeginsWithTheWelcomeInTheTextAndInTheHtmlWhenAnActivationSendsIt() throws Exception {
+		long account = aMember("aktiviranje-uplatnica@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
+
+		welcome.sendAfterAnActivation(account);
+
+		Opened letter = opened(theOnlyLetterTo("aktiviranje-uplatnica@primer.rs"));
+		String welcomed = "Dobrodošao u Balkansku trkačku ligu, drago nam je što si sa nama.";
+
+		assertThat(letter.text()).startsWith(welcomed + "\n\n").doesNotContain("potvrdio svoju adresu");
+		assertThat(letter.html()).startsWith("<!DOCTYPE html><html><body><p>" + welcomed + "</p>")
+				.doesNotContain("potvrdio svoju adresu");
+		assertThat(letter.html()).contains("skeniranjem QR koda ispod u aplikaciji");
+	}
+
+	/** THE LETTERS THAT HAVE NO CODE HAVE NO PICTURE AND NO HTML: the one for PayPal, and the five that say what is paid. */
+	@Test
+	void aLetterThatAsksForNoCodeIsOnlyWordsWithNoPictureAndNoHtml() throws Exception {
+		long abroad = aMember("bez-slike-paypal@primer.rs", A_TOWN_ABROAD, "1990-01-01", true);
+		long covered = aMember("bez-slike-balans@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
+
+		thePeriodCosts("5", "600");
+		onHisBook(covered, "600");
+		confirm(aConfirmationLink(abroad));
+		confirm(aConfirmationLink(covered));
+
+		for (String address : new String[] {"bez-slike-paypal@primer.rs", "bez-slike-balans@primer.rs"}) {
+			Opened letter = opened(theOnlyLetterTo(address));
+
+			assertThat(letter.html()).as(address).isNull();
+			assertThat(letter.file()).as(address).isNull();
+			assertThat(letter.attached()).as(address).isFalse();
+			assertThat(letter.text()).as(address).doesNotContain("QR");
+		}
 	}
 
 	/**
