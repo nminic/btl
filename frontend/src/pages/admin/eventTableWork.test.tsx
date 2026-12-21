@@ -356,8 +356,10 @@ describe('the window of a report', () => {
     await waitFor(() => expect(writes(server.asked).map((one) => one.path)).toEqual(['/api/verification/501/decision']))
     expect(JSON.parse(String(must(writes(server.asked)[0], 'the decision').init?.body))).toMatchObject({ approved: true })
     /* On to the next, by the order the list was opened with. */
-    /* The list is six now, and the next stands where the decided one stood. */
+    /* The list is six now, and the next stands where the decided one stood; the navigation counts the decision too,
+       before the server's answer is read again (which, here, still serves it). */
     await screen.findByText('2 od 6 u radnoj listi', { exact: false })
+    await waitFor(() => expect(entry()).toHaveAccessibleName('Događaji (novi ekran), 6 na čekanju'))
     expect(screen.getByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })).toHaveTextContent('Bojan Drugi')
   }, SLOW)
 
