@@ -1,3 +1,4 @@
+import { asTheSuperadmin } from '../test/theCardOfTeams'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { configure, screen, waitFor, within } from '@testing-library/react'
@@ -273,7 +274,7 @@ describe('a team its administrator takes down', () => {
     const dunav = teamAt('dunavski-trkaci')
     const server = aServerThatDeletes()
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/timovi', 'moderator', '000001', undefined, DAY)
+    const { router } = renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000001', undefined, DAY)
 
     const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
     const row = must(
@@ -316,7 +317,7 @@ describe('a team its administrator takes down', () => {
     const server = fakeQueue()
     const user = setupUser()
     const { router } = renderAt(
-      '/sr/administracija/verifikacija/timovi',
+      '/sr/administracija/verifikacija/komentari',
       'moderator',
       '000004',
       undefined,
@@ -328,9 +329,9 @@ describe('a team its administrator takes down', () => {
 
     await user.click(card.getByRole('button', { name: 'Odobri' }))
 
-    await router.navigate('/sr/administracija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
+    const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
     const row = must(
       listed.getAllByRole('row').find((one) => /Timočka trkačka družina/.test(one.textContent ?? '')),
       'the row of the team just approved',
@@ -350,7 +351,7 @@ describe('a team its administrator takes down', () => {
     /* And nobody else lost their team with it: emptying every member rather than this
        team's would pass everything below. Dunav keeps its six. */
     const dunav = must(
-      within(await screen.findByRole('table', { name: 'Timovi' }))
+      within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
         .getAllByRole('row')
         .find((one) => /Dunavski trkači/.test(one.textContent ?? '')),
       'the row of the team nobody deleted',
@@ -575,7 +576,7 @@ describe('a team its administrator takes down', () => {
         const server = fakeQueue()
         const user = setupUser()
         const { router } = renderAt(
-          '/sr/administracija/verifikacija/timovi',
+          '/sr/administracija/verifikacija/komentari',
           'moderator',
           '000004',
           undefined,

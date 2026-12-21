@@ -1,0 +1,83 @@
+import { screen, within } from '@testing-library/react'
+import { must } from './at'
+import type { setupUser } from './user'
+
+/**
+ * THE CARD OF AN ITEM OF THE QUEUE OF TEAMS, OPENED THE WAY THE SCREEN „TIMOVI” OPENS IT.
+ *
+ * <p>Since phase 3 of that screen (the plan of 20.12.2026) the queue „Novi timovi” is gone and its cards are decided in the
+ * window of one item, over the table at `administracija/timovi`. The cases that used to find a card in the list of the queue
+ * find it here instead: the row whose text carries `of` is looked up in the table, its action is pressed (the name of a
+ * proposal opens its window, „Odobri izmenu” and „Odobri logo” open the others), and the card is the list item of the window,
+ * which is `PendingQueue` itself drawing the one item, so every button, field and sentence on it is the old card's own.
+ *
+ * <p>Waits for the table by its name, and for the window by its dialog role, so a case that arrives before the answers do
+ * waits on them and not on the clock.
+ */
+export async function openTheCardOf(user: ReturnType<typeof setupUser>, of: RegExp): Promise<HTMLElement> {
+  const table = await screen.findByRole('table', { name: 'Timovi (administracija)' })
+  const row = must(
+    within(table)
+      .getAllByRole('row')
+      .find((one) => of.test(one.textContent ?? '')),
+    `a row of the table of teams for ${String(of)}`,
+  )
+  const action = within(row).queryByRole('button', { name: /^Odobri (izmenu|logo)/ })
+
+  await user.click(action ?? within(row).getAllByRole('button')[0]!)
+
+  const window = await screen.findByRole('dialog', { name: /^(Predlog tima|Izmena tima|Logo tima):/ })
+
+  return within(window).getAllByRole('listitem')[0]!
+}
+
+/**
+ * THE CASES THAT PROPOSE A TEAM AS A MEMBER AND DECIDE IT AS THE ADMINISTRATION, in one visit.
+ *
+ * <p>The queue they decided in was open to a moderator. The screen „Timovi” is the superadmin's alone while the screens are
+ * built (the owner, 19.12.2026), and a superadmin has no member number for good (PDL P21), so a case that begins as the member
+ * who proposes switches the role the way the portal's own switch does, and then goes to the screen.
+ */
+export async function asTheSuperadmin(
+  user: ReturnType<typeof setupUser>,
+  router: { navigate: (to: string) => Promise<void> },
+): Promise<void> {
+  await user.selectOptions(await screen.findByLabelText('Uloga'), 'superadmin')
+  await router.navigate('/sr/administracija/timovi')
+}
+
+/**
+ * THE HEADING OF A CARD OF THE QUEUE OF TEAMS, found the way the screen „Timovi” shows it: in the window of its item.
+ *
+ * <p>A window that is already open and holds the heading answers at once (after a decision the window goes on to the next
+ * item by itself, so the next card is already there). Otherwise every item that waits is opened in turn from its action in the
+ * table (a proposal, a change and a logo each have one) and closed again until the heading is the one asked for, which is
+ * what a reader would have to do to find a change whose card is headed by the name it asks for and not by the team's own.
+ */
+export async function theHeadingOfTheCard(user: ReturnType<typeof setupUser>, name: string): Promise<HTMLElement> {
+  const windows = () => screen.queryAllByRole('dialog', { name: /^(Predlog tima|Izmena tima|Logo tima):/ })
+  const inOpen = () => windows().map((one) => within(one).queryByRole('heading', { name })).find((one) => one !== null && one !== undefined)
+
+  const already = inOpen()
+
+  if (already !== undefined) {
+    return already
+  }
+
+  const table = await screen.findByRole('table', { name: 'Timovi (administracija)' })
+
+  for (const action of within(table).getAllByRole('button', { name: /^Odobri (predlog|izmenu|logo)/ })) {
+    await user.click(action)
+    await screen.findAllByRole('dialog', { name: /^(Predlog tima|Izmena tima|Logo tima):/ })
+
+    const found = inOpen()
+
+    if (found !== undefined) {
+      return found
+    }
+
+    await user.click(within(must(windows()[0], 'the window just opened')).getByRole('button', { name: 'Zatvori' }))
+  }
+
+  return screen.findByRole('heading', { name })
+}

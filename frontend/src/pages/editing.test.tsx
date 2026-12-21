@@ -1,4 +1,4 @@
-import { configure, screen, waitFor, within } from '@testing-library/react'
+import { configure, screen, within } from '@testing-library/react'
 import { at, must } from '../test/at'
 import { SLOW } from '../test/slow'
 import { renderAt } from '../test/render'

@@ -1,3 +1,4 @@
+import { asTheSuperadmin, openTheCardOf, theHeadingOfTheCard } from '../../test/theCardOfTeams'
 import { configure, screen, waitFor, within } from '@testing-library/react'
 import sr from '../../i18n/sr.json'
 import { must } from '../../test/at'
@@ -343,14 +344,14 @@ describe('a proposal a member sends', () => {
        happened to a comment he posted. */
     const user = setupUser()
     const { router } = renderAt(
-      '/sr/administracija/verifikacija/timovi',
+      '/sr/administracija/verifikacija/komentari',
       'moderator',
       '000002',
       undefined,
       DAY,
     )
 
-    await screen.findByRole('list', { name: /Čeka/ })
+    await screen.findByRole('table', { name: 'Timovi (administracija)' })
 
     const held = arrivedResource('verification')
 
@@ -372,9 +373,9 @@ describe('a proposal a member sends', () => {
       { timeout: 3000 },
     )
 
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    expect(await screen.findByRole('heading', { name: 'Trkači Morave' })).toBeVisible()
+    expect(await theHeadingOfTheCard(user, 'Trkači Morave')).toBeVisible()
   })
 
   it("keeps the moderator's queue when the server refuses the proposal, because nothing was queued", async () => {
@@ -385,14 +386,14 @@ describe('a proposal a member sends', () => {
     try {
       const user = setupUser()
       const { router } = renderAt(
-        '/sr/administracija/verifikacija/timovi',
+        '/sr/administracija/verifikacija/komentari',
         'moderator',
         '000002',
         undefined,
         DAY,
       )
 
-      await screen.findByRole('list', { name: /Čeka/ })
+      await screen.findByRole('table', { name: 'Timovi (administracija)' })
       await router.navigate('/sr/novi-tim')
       await fill(user, 'Trkači Morave')
       await screen.findByText('Izabrana država nije prepoznata.')
@@ -949,9 +950,9 @@ describe('a member who founds a team', () => {
     await user.click(screen.getByRole('button', { name: 'Pošalji predlog' }))
     await screen.findByRole('heading', { name: 'Predlog je poslat' })
 
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const heading = await screen.findByRole('heading', { name: 'Trkači Morave' })
+    const heading = await theHeadingOfTheCard(user, 'Trkači Morave')
     const card = within(must(heading.closest('li'), 'the card the heading stands in'))
 
     await user.click(card.getByRole('button', { name: 'Odobri' }))
@@ -1001,7 +1002,7 @@ describe('a member who has founded one team', () => {
     const { router } = renderAt('/sr/novi-tim', 'moderator', '000002', undefined, DAY)
 
     await found(user, 'Trkači Morave')
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
     await approve(user, 'Trkači Morave')
 
     await router.navigate('/sr/timovi')
@@ -1029,7 +1030,7 @@ describe('a member who has founded one team', () => {
     const user = setupUser()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const { router } = renderAt(
-      '/sr/administracija/verifikacija/timovi',
+      '/sr/administracija/verifikacija/komentari',
       'moderator',
       '000002',
       undefined,
@@ -1037,12 +1038,12 @@ describe('a member who has founded one team', () => {
     )
 
     try {
-      await screen.findByRole('list', { name: /Čeka/ })
+      await screen.findByRole('table', { name: 'Timovi (administracija)' })
       await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
 
-      await router.navigate('/sr/administracija/timovi')
+      await asTheSuperadmin(user, router)
 
-      const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
+      const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
 
       /* One of the two, not both: the first one settled puts its member into a team,
          and the second is refused by the same rule the door keeps. */
@@ -1059,7 +1060,7 @@ describe('a member who has founded one team', () => {
     const user = setupUser()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const { router } = renderAt(
-      '/sr/administracija/verifikacija/timovi',
+      '/sr/administracija/verifikacija/komentari',
       'moderator',
       '000002',
       undefined,
@@ -1067,11 +1068,11 @@ describe('a member who has founded one team', () => {
     )
 
     try {
-      await screen.findByRole('list', { name: /Čeka/ })
+      await screen.findByRole('table', { name: 'Timovi (administracija)' })
       await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-      await router.navigate('/sr/administracija/verifikacija/timovi')
+      await asTheSuperadmin(user, router)
 
-      const heading = await screen.findByRole('heading', { name: 'Moravski maratonci' })
+      const heading = await theHeadingOfTheCard(user, 'Moravski maratonci')
       const card = within(must(heading.closest('li'), 'the card of the second proposal'))
 
       expect(await card.findByText(/već u timu/)).toBeVisible()
@@ -1127,7 +1128,7 @@ describe('the queue of teams without the members', () => {
     try {
       const user = setupUser()
       const { router } = renderAt(
-        '/sr/administracija/verifikacija/timovi',
+        '/sr/administracija/verifikacija/komentari',
         'moderator',
         '000002',
         undefined,
@@ -1144,9 +1145,9 @@ describe('the queue of teams without the members', () => {
         }
       }
 
-      await router.navigate('/sr/administracija/timovi')
+      await asTheSuperadmin(user, router)
 
-      const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
+      const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
 
       expect(listed.getByText('Timočka trkačka družina')).toBeVisible()
       expect(listed.queryByText('Moravski maratonci')).toBeNull()
@@ -1159,7 +1160,7 @@ describe('the queue of teams without the members', () => {
     const back = await withMembers(async () => new Promise<Response>(() => undefined))
 
     try {
-      renderAt('/sr/administracija/verifikacija/timovi', 'moderator', '000002', undefined, DAY)
+      renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000002', undefined, DAY)
 
       expect(await screen.findByText(/čeka spisak članova/)).toBeVisible()
       expect(screen.getAllByRole('button', { name: 'Odobri' })[0]).toHaveAttribute(
@@ -1175,7 +1176,7 @@ describe('the queue of teams without the members', () => {
     const back = await withMembers(async () => new Response('', { status: 500 }))
 
     try {
-      renderAt('/sr/administracija/verifikacija/timovi', 'moderator', '000002', undefined, DAY)
+      renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000002', undefined, DAY)
 
       expect(await screen.findByText(/ne može učitati/)).toBeVisible()
     } finally {
@@ -1196,7 +1197,7 @@ describe('the queue of teams without the members', () => {
     const back = await withMembers(async () => new Response('', { status: 500 }))
 
     try {
-      renderAt('/sr/administracija/verifikacija/timovi', 'moderator', '000002', undefined, DAY)
+      renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000002', undefined, DAY)
 
       const said = await screen.findByText(sr.verification.membersFailed)
 
@@ -1243,7 +1244,7 @@ describe('the queue of teams without the members', () => {
     const back = await withMembers(async () => new Promise<Response>(() => undefined))
 
     try {
-      renderAt('/sr/administracija/verifikacija/timovi', 'moderator', '000002', undefined, DAY)
+      renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000002', undefined, DAY)
 
       expect(await screen.findByText(sr.verification.waitingForMembers)).toBeVisible()
       expect(screen.queryByText(sr.verification.membersFailed)).toBeNull()
@@ -1275,7 +1276,7 @@ describe('a team the moment it is approved', () => {
 
     const user = setupUser()
     const { router } = renderAt(
-      '/sr/administracija/verifikacija/timovi',
+      '/sr/administracija/verifikacija/komentari',
       'moderator',
       '000004',
       undefined,
@@ -1313,7 +1314,7 @@ describe('a team the moment it is approved', () => {
        window begins in (`transfersTakeEffect`), so the founder is on its roster, on nought. */
     const user = setupUser()
     const { router } = renderAt(
-      '/sr/administracija/verifikacija/timovi',
+      '/sr/administracija/verifikacija/komentari',
       'moderator',
       '000004',
       undefined,
@@ -1464,8 +1465,8 @@ describe('a proposal from somebody the member list does not hold', () => {
     await user.click(screen.getByRole('button', { name: 'Pošalji predlog' }))
 
     expect(await screen.findByRole('heading', { name: 'Predlog je poslat' })).toBeVisible()
-    await router.navigate('/sr/administracija/verifikacija/timovi')
-    const waiting = await screen.findByRole('list', { name: /Čeka/ })
+    await asTheSuperadmin(user, router)
+    const waiting = await screen.findByRole('table', { name: 'Timovi (administracija)' })
 
     expect(within(waiting).getByText('Trkači Morave')).toBeVisible()
     expect(within(waiting).queryByText(/undefined/)).toBeNull()
@@ -1485,9 +1486,9 @@ describe('the queue of new teams', () => {
     await user.type(screen.getByLabelText(/^Opis tima/), 'Trčimo zajedno već tri godine.')
     await user.click(screen.getByRole('button', { name: 'Pošalji predlog' }))
     await screen.findByRole('heading', { name: 'Predlog je poslat' })
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const waiting = await screen.findByRole('list', { name: /Čeka/ })
+    const waiting = await screen.findByRole('table', { name: 'Timovi (administracija)' })
     const items = within(waiting).getAllByRole('listitem')
 
     /* Beside the ones from the file, not instead of them. */
@@ -1529,9 +1530,9 @@ describe('the queue of new teams', () => {
     await user.type(screen.getByLabelText(/^Opis tima/), 'Trčimo Julijske Alpe.')
     await user.click(screen.getByRole('button', { name: 'Pošalji predlog' }))
     await screen.findByRole('heading', { name: 'Predlog je poslat' })
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const waiting = await screen.findByRole('list', { name: /Čeka/ })
+    const waiting = await screen.findByRole('table', { name: 'Timovi (administracija)' })
     const card = within(
       must(
         within(waiting)
@@ -1557,7 +1558,7 @@ describe('the queue of new teams', () => {
        told nothing is waiting, on a screen about to show them something, stops
        believing the number. */
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/verifikacija/timovi', 'moderator', '000002', undefined, DAY)
+    const { router } = renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000002', undefined, DAY)
 
     const named = () =>
       must(
@@ -1568,7 +1569,7 @@ describe('the queue of new teams', () => {
         'veza ka redu novih timova sa brojem',
       )[1]
 
-    await screen.findByRole('list', { name: /Čeka/ })
+    await screen.findByRole('table', { name: 'Timovi (administracija)' })
     const before = Number(named())
 
     await router.navigate('/sr/novi-tim')
@@ -1576,8 +1577,8 @@ describe('the queue of new teams', () => {
     await typeATownTheCodebookKnows(user, 'Čačak', 'RS')
     await user.click(screen.getByRole('button', { name: 'Pošalji predlog' }))
     await screen.findByRole('heading', { name: 'Predlog je poslat' })
-    await router.navigate('/sr/administracija/verifikacija/timovi')
-    await screen.findByRole('list', { name: /Čeka/ })
+    await asTheSuperadmin(user, router)
+    await screen.findByRole('table', { name: 'Timovi (administracija)' })
 
     expect(Number(named())).toBe(before + 1)
   })
@@ -1591,7 +1592,7 @@ describe('a proposal a moderator accepts', () => {
     await user.type(await screen.findByLabelText(/Naziv tima/), name)
     await typeATownTheCodebookKnows(user, 'Čačak', 'RS')
     await user.click(screen.getByRole('button', { name: 'Pošalji predlog' }))
-    await screen.findByRole('heading', { name: 'Predlog je poslat' })
+    await theHeadingOfTheCard(user, 'Predlog je poslat')
   }
 
   it('leaves the notice to the member who asked for it to the route, and writes none of its own', async () => {
@@ -1605,14 +1606,8 @@ describe('a proposal a moderator accepts', () => {
 
     await propose(user, 'Trkači Morave')
 
-    await router.navigate('/sr/administracija/verifikacija/timovi')
-    const waiting = await screen.findByRole('list', { name: /Čeka/ })
-    const mine = must(
-      within(waiting)
-        .getAllByRole('listitem')
-        .find((item) => /Trkači Morave/.test(item.textContent ?? '')),
-      'predlog u redu čekanja',
-    )
+    await asTheSuperadmin(user, router)
+    const mine = await openTheCardOf(user, /Trkači Morave/)
 
     await user.click(within(mine).getByRole('button', { name: 'Odobri' }))
 
@@ -1636,21 +1631,15 @@ describe('a proposal a moderator accepts', () => {
 
     await propose(user, 'Trkači Morave')
 
-    await router.navigate('/sr/administracija/verifikacija/timovi')
-    const waiting = await screen.findByRole('list', { name: /Čeka/ })
-    const mine = must(
-      within(waiting)
-        .getAllByRole('listitem')
-        .find((item) => /Trkači Morave/.test(item.textContent ?? '')),
-      'predlog u redu čekanja',
-    )
+    await asTheSuperadmin(user, router)
+    const mine = await openTheCardOf(user, /Trkači Morave/)
 
     await user.click(within(mine).getByRole('button', { name: 'Odobri' }))
 
     /* A record like any other from that moment: in the administration's list of
        teams, with the town it was proposed with. */
-    await router.navigate('/sr/administracija/timovi')
-    const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
+    await asTheSuperadmin(user, router)
+    const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
     const row = must(
       listed.getAllByRole('row').find((one) => /Trkači Morave/.test(one.textContent ?? '')),
       'red novog tima',
@@ -1667,21 +1656,15 @@ describe('a proposal a moderator accepts', () => {
 
     await propose(user, 'Trkači Morave')
 
-    await router.navigate('/sr/administracija/verifikacija/timovi')
-    const waiting = await screen.findByRole('list', { name: /Čeka/ })
-    const mine = must(
-      within(waiting)
-        .getAllByRole('listitem')
-        .find((item) => /Trkači Morave/.test(item.textContent ?? '')),
-      'predlog u redu čekanja',
-    )
+    await asTheSuperadmin(user, router)
+    const mine = await openTheCardOf(user, /Trkači Morave/)
 
     await user.click(within(mine).getByRole('button', { name: 'Odbij' }))
     await user.type(screen.getByLabelText(/Razlog/), 'Već postoji tim tog imena u Čačku.')
     await user.click(screen.getByRole('button', { name: 'Odbij uz ovaj razlog' }))
 
-    await router.navigate('/sr/administracija/timovi')
-    const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
+    await asTheSuperadmin(user, router)
+    const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
 
     expect(listed.queryByText('Trkači Morave')).toBeNull()
   })
@@ -1693,8 +1676,8 @@ describe('what a moderator may do before accepting a proposal', () => {
      told (PDL P13, 03.08.2026). The name, the town and the country arrive as the
      member typed them and the team carries them from then on. */
   const open = async () => {
-    const rendered = renderAt('/sr/administracija/verifikacija/timovi', 'moderator', '000002', undefined, DAY)
-    await screen.findByRole('list', { name: /Čeka/ })
+    const rendered = renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000002', undefined, DAY)
+    await screen.findByRole('table', { name: 'Timovi (administracija)' })
 
     return rendered
   }
@@ -1734,8 +1717,8 @@ describe('what a moderator may do before accepting a proposal', () => {
 
     await user.click(within(card(/Timočka družina/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
-    await router.navigate('/sr/administracija/timovi')
-    const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
+    await asTheSuperadmin(user, router)
+    const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
 
     expect(listed.getByText('Timočka družina')).toBeVisible()
     expect(listed.queryByText('Timočka trkačka družina')).toBeNull()
@@ -1753,8 +1736,8 @@ describe('what a moderator may do before accepting a proposal', () => {
     /* Still waiting: nothing was settled and nothing was made. */
     expect(card(/dunavski trkači/)).toBeVisible()
 
-    await router.navigate('/sr/administracija/timovi')
-    const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
+    await asTheSuperadmin(user, router)
+    const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
 
     expect(listed.queryByText('dunavski trkači')).toBeNull()
   })
@@ -1770,8 +1753,8 @@ describe('what a moderator may do before accepting a proposal', () => {
 
     await user.click(within(card(/Dunavski trkači Novi Sad/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
-    await router.navigate('/sr/administracija/timovi')
-    const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
+    await asTheSuperadmin(user, router)
+    const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
 
     expect(listed.getByText('Dunavski trkači Novi Sad')).toBeVisible()
   })
@@ -1788,8 +1771,8 @@ describe('what a moderator may do before accepting a proposal', () => {
 
     expect(card(/Timočka/)).toBeVisible()
 
-    await router.navigate('/sr/administracija/timovi')
-    const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
+    await asTheSuperadmin(user, router)
+    const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
 
     expect(listed.queryByText('Timočka trkačka družina')).toBeNull()
   })
@@ -1806,8 +1789,8 @@ describe('what a moderator may do before accepting a proposal', () => {
 
     /* Read on the team's own form, because the list of teams has no column for
        a country: the record is what has to carry it. */
-    await router.navigate('/sr/administracija/timovi')
-    await screen.findByRole('table', { name: 'Timovi' })
+    await asTheSuperadmin(user, router)
+    await screen.findByRole('table', { name: 'Timovi (administracija)' })
     await user.click(screen.getByRole('button', { name: /^Otvori: Timočka/ }))
 
     expect(await screen.findByLabelText(/^Država/)).toHaveValue('BA')
@@ -1822,8 +1805,8 @@ describe('what a moderator may do before accepting a proposal', () => {
 
     await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Odobri' }))
 
-    await router.navigate('/sr/administracija/timovi')
-    const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
+    await asTheSuperadmin(user, router)
+    const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
     const row = must(
       listed.getAllByRole('row').find((one) => /Timočka/.test(one.textContent ?? '')),
       'red novog tima',
@@ -1844,13 +1827,13 @@ describe('what a moderator may do before accepting a proposal', () => {
        tell a letter from an announcement. */
     const user = setupUser()
     const { router } = renderAt(
-      '/sr/administracija/verifikacija/timovi',
+      '/sr/administracija/verifikacija/komentari',
       'moderator',
       /* Not 000007, who sent both proposals in the file. */
       '000001',
     )
 
-    await screen.findByRole('list', { name: /Čeka/ })
+    await screen.findByRole('table', { name: 'Timovi (administracija)' })
     await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Odobri' }))
 
     await router.navigate('/sr/poruke')
@@ -1889,9 +1872,9 @@ describe('what a moderator may do before accepting a proposal', () => {
 
       expect(await screen.findByText(/^Rešen.* 1 stavk/)).toBeVisible()
 
-      await router.navigate('/sr/administracija/timovi')
+      await asTheSuperadmin(user, router)
       const listed = () => within(screen.getByRole('table', { name: 'Timovi' }))
-      await screen.findByRole('table', { name: 'Timovi' })
+      await screen.findByRole('table', { name: 'Timovi (administracija)' })
 
       /* Told apart by changing one and reading the other. The overlay of edits
          is keyed by identity, so under one identity a change to either reaches
@@ -1905,7 +1888,7 @@ describe('what a moderator may do before accepting a proposal', () => {
       await user.type(city, 'Knjaževac')
       await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
       await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
-      await screen.findByRole('table', { name: 'Timovi' })
+      await screen.findByRole('table', { name: 'Timovi (administracija)' })
 
       const rows = listed()
         .getAllByRole('row')
@@ -1948,8 +1931,8 @@ describe('what a moderator may do before accepting a proposal', () => {
       expect(await screen.findByText(/^Rešen.* 1 stavk/)).toBeVisible()
       expect(screen.getByRole('heading', { name: 'Timočka trkačka družina' })).toBeVisible()
 
-      await router.navigate('/sr/administracija/timovi')
-      const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
+      await asTheSuperadmin(user, router)
+      const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
 
       expect(listed.getAllByText('Timočka trkačka družina')).toHaveLength(1)
     } finally {
@@ -1973,8 +1956,8 @@ describe('what a moderator may do before accepting a proposal', () => {
 
     await user.click(within(card(/Dunavski Trkaci/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
-    await router.navigate('/sr/administracija/timovi')
-    const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
+    await asTheSuperadmin(user, router)
+    const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
 
     expect(listed.queryByText('Dunavski Trkaci')).toBeNull()
   })
@@ -2047,9 +2030,9 @@ describe('what a moderator may do before accepting a proposal', () => {
     await user.type(name, 'Timočka družina')
     await user.click(within(card(/Timočka družina/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
-    await router.navigate('/sr/administracija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const teams = within(await screen.findByRole('table', { name: 'Timovi' }))
+    const teams = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
 
     expect(teams.getByText('Timočka družina')).toBeVisible()
     expect(teams.queryByText('Timočka trkačka družina')).toBeNull()
@@ -2071,9 +2054,9 @@ describe('what a moderator may do before accepting a proposal', () => {
     await user.type(name, 'Dunavski trkači Novi Sad')
     await user.click(within(card(/Dunavski trkači Novi Sad/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
-    await router.navigate('/sr/administracija/timovi')
+    await asTheSuperadmin(user, router)
     const listed = () => within(screen.getByRole('table', { name: 'Timovi' }))
-    await screen.findByRole('table', { name: 'Timovi' })
+    await screen.findByRole('table', { name: 'Timovi (administracija)' })
 
     /* Told apart the only way that sees it: by changing one and reading the
        other. Two rows under one identity are both drawn, so counting them
@@ -2086,7 +2069,7 @@ describe('what a moderator may do before accepting a proposal', () => {
     await user.type(city, 'Knjaževac')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
     await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
-    await screen.findByRole('table', { name: 'Timovi' })
+    await screen.findByRole('table', { name: 'Timovi (administracija)' })
 
     const rows = listed()
       .getAllByRole('row')
