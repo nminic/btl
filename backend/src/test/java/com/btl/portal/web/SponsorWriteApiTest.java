@@ -573,6 +573,14 @@ class SponsorWriteApiTest {
 		switched(planinar, true, null, OVER_THE_SPONSORS);
 
 		assertThat(everySwitch()).contains("Planinar true false");
+
+		/* AND THE SAME FROM THE OTHER SIDE (independent review of PR 948, round 2, V2): both switches off and the press names
+		   only the strip, so the box that is left out stays off and is not read as on either. */
+		db.sql("update sponsor set in_rotation = false, in_strip = false where id = ?").param(planinar).update();
+
+		switched(planinar, null, true, OVER_THE_SPONSORS);
+
+		assertThat(everySwitch()).contains("Planinar false true");
 	}
 
 	@Test
