@@ -500,10 +500,10 @@ for (const width of [1000, 1100, 1280]) {
  * „NOVI DOGAĐAJ" WEARS THE LETTERS OF THE PORTAL AND THE HAND, as on every screen where the button is the child of
  * the bar of the list (review of PR 859, 29.11.2026): there `.entity-bar > .button` gives it `font: inherit` and
  * `cursor: pointer`, and on the events it stands in the end of the bar of the table, where that rule does not reach, so
- * it drew in Arial with an arrow. Read off the button on the screen of the leagues, where it is the child of the bar,
- * so no typeface is written out here.
+ * it drew in Arial with an arrow. Read off the button on the screen of the moderators, where it is the child of the bar,
+ * so no typeface is written out here (the leagues, read until 21.12.2026, have a screen of their own since).
  */
-test('„Novi događaj" has the letters and the hand of the same button on the leagues', async ({ open }) => {
+test('„Novi događaj" has the letters and the hand of the same button on the moderators', async ({ open }) => {
   const read = (page: Page) =>
     page.getByRole('button', { name: /^Nov/ }).first().evaluate((one) => {
       const style = getComputedStyle(one)
@@ -513,10 +513,10 @@ test('„Novi događaj" has the letters and the hand of the same button on the l
 
   const events = await open({ width: 1280, text: 100, height: 900 }, SCREEN, ROW, ANSWERS)
   const here = await read(events.page)
-  const leagues = await open({ width: 1280, text: 100, height: 900 }, '/sr/administracija/lige', '.entity-bar__new', ANSWERS)
-  const there = await read(leagues.page)
+  const moderators = await open({ width: 1280, text: 100, height: 900 }, '/sr/administracija/moderatori', '.entity-bar__new', ANSWERS)
+  const there = await read(moderators.page)
 
-  expect(there.cursor, 'the hand on the leagues').toBe('pointer')
+  expect(there.cursor, 'the hand on the moderators').toBe('pointer')
   expect(here.family, 'the letters of the portal').toBe(there.family)
   expect(here.cursor, 'the hand').toBe(there.cursor)
 })
