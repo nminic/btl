@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import { expect } from 'vitest'
 import { must } from './at'
 import type { setupUser } from './user'
 
@@ -43,6 +44,10 @@ export async function asTheSuperadmin(
   router: { navigate: (to: string) => Promise<void> },
 ): Promise<void> {
   await user.selectOptions(await screen.findByLabelText('Uloga'), 'superadmin')
+  /* Waited for by what the switch itself shows, so the navigation below is made as the superadmin and not before the role changed. */
+  await waitFor(() => {
+    expect(screen.getByLabelText('Uloga')).toHaveValue('superadmin')
+  })
   await router.navigate('/sr/administracija/timovi')
 }
 

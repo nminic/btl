@@ -11,6 +11,10 @@ import { did, refused, serverThat, type Asked } from '../test/serverAnswers'
 import { playTheHistoryAsLeagueSeasons } from '../test/leagueSeasons'
 import { SLOW } from '../test/slow'
 import { setupUser } from '../test/user'
+import { vi } from 'vitest'
+
+/* Every case here walks the screen „Timovi” after the one that made or changed the team, which is a whole screen drawn and then a window over it (phase 3 of the screen; `test/theCardOfTeams.ts`), so each is given what a case that draws a screen is given. */
+vi.setConfig({ testTimeout: SLOW })
 
 /* Every wait is given half of what a case is given, for the reason `rowMembership.test.tsx` gives: a
    mutation then fails on its assertion and not on the clock of the case. */

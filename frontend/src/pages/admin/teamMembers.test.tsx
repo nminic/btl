@@ -55,6 +55,12 @@ describe('members of a team moved by the administration', () => {
         return listOf(TEAMS)
       }
 
+      /* NOTHING WAITS, so the screen opens on „Svi timovi” and draws every team (it opens on „Zahteva akciju” when anything
+         waits, and the mock's proposals would be what it drew instead). */
+      if (how === 'GET' && path === '/api/verification') {
+        return listOf([])
+      }
+
       if (how === 'GET' && path === '/api/competitors') {
         return listOf(MEMBERS)
       }
@@ -77,11 +83,19 @@ describe('members of a team moved by the administration', () => {
     return asked.filter((one) => one.path === path && (one.init?.method ?? 'GET') === 'GET').length
   }
 
-  /** Opens the members under the acted team's row, by the button its head count is. */
-  async function openTheTeam(user: ReturnType<typeof setupUser>) {
-    await user.click(await screen.findByRole('button', { name: `2 Članovi tima ${ITS_NAME}` }))
+  /** The row of a team in the table of the screen „Timovi”, by the button its name is. */
+  async function rowOf(name: string): Promise<HTMLElement> {
+    return must((await screen.findByRole('button', { name })).closest('tr'), `the row of ${name}`)
+  }
 
-    return screen.getByRole('region', { name: `Članovi tima ${ITS_NAME}` })
+  /**
+   * Opens the window „Članovi tima” of the acted team, by the button its head count is (phase 3 of the screen „Timovi”: the
+   * members stood under the row of the old screen, and are in a window over the table now, with the same panel in it).
+   */
+  async function openTheTeam(user: ReturnType<typeof setupUser>) {
+    await user.click(within(await rowOf(ITS_NAME)).getByRole('button', { name: '2 člana' }))
+
+    return screen.findByRole('dialog', { name: `Članovi tima ${ITS_NAME} (2)` })
   }
 
   const IN_WINDOW = '2026-11-25'
@@ -101,14 +115,10 @@ describe('members of a team moved by the administration', () => {
       const user = setupUser()
       renderAt('/sr/administracija/timovi', 'superadmin', null, undefined, IN_WINDOW)
 
-      const toggle = await screen.findByRole('button', { name: `2 Članovi tima ${ITS_NAME}` })
-
-      expect(toggle).toHaveAttribute('aria-expanded', 'false')
-      expect(screen.queryByRole('region', { name: `Članovi tima ${ITS_NAME}` })).toBeNull()
+      expect(screen.queryByRole('dialog', { name: `Članovi tima ${ITS_NAME} (2)` })).toBeNull()
 
       const panel = await openTheTeam(user)
 
-      expect(toggle).toHaveAttribute('aria-expanded', 'true')
       expect(within(panel).getAllByRole('listitem').map((one) => one.textContent)).toEqual([
         'Relja Momčilović (000002)',
         'Strahinja Vukićević (000007)',
@@ -130,25 +140,22 @@ describe('members of a team moved by the administration', () => {
       server.stop()
     }, SLOW)
 
-  it('opens one team at a time, shuts it on a second press, and says a team with nobody is empty', async () => {
+  it('says a team with nobody is empty, in a window of its own that is put away with „Zatvori”', async () => {
     const server = serving()
     const user = setupUser()
     renderAt('/sr/administracija/timovi', 'superadmin', null, undefined, IN_WINDOW)
 
-    const acted = await screen.findByRole('button', { name: `2 Članovi tima ${ITS_NAME}` })
-    const empty = screen.getByRole('button', { name: '0 Članovi tima Dunavski trkači' })
+    await user.click(within(await rowOf('Dunavski trkači')).getByRole('button', { name: '0 članova' }))
 
-    await user.click(acted)
-    await user.click(empty)
+    const empty = await screen.findByRole('dialog', { name: 'Članovi tima Dunavski trkači (0)' })
 
-    expect(screen.queryByRole('region', { name: `Članovi tima ${ITS_NAME}` })).toBeNull()
-    expect(within(screen.getByRole('region', { name: 'Članovi tima Dunavski trkači' }))
-      .getByText('U timu nema nikoga.')).toBeVisible()
+    expect(within(empty).getByText('U timu nema nikoga.')).toBeVisible()
+    /* One window at a time: the other team's members are not drawn beside it (it was one panel at a time under the rows). */
+    expect(screen.queryByRole('dialog', { name: `Članovi tima ${ITS_NAME} (2)` })).toBeNull()
 
-    await user.click(empty)
+    await user.click(within(empty).getByRole('button', { name: 'Zatvori' }))
 
-    expect(empty).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByRole('region', { name: 'Članovi tima Dunavski trkači' })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
 
     server.stop()
   }, SLOW)
@@ -335,6 +342,12 @@ describe('members of a team moved by the administration', () => {
 
       if (how === 'GET' && path === '/api/teams') {
         return listOf(TEAMS)
+      }
+
+      /* NOTHING WAITS, so the screen opens on „Svi timovi” and draws every team (it opens on „Zahteva akciju” when anything
+         waits, and the mock's proposals would be what it drew instead). */
+      if (how === 'GET' && path === '/api/verification') {
+        return listOf([])
       }
 
       if (how === 'GET' && path === '/api/competitors') {

@@ -16,6 +16,10 @@ import { recordKey } from '../session/context'
 import { MEMBERS } from './admin/entityForms'
 import { useSession } from '../session/useSession'
 import { serverThat, type Asked } from '../test/serverAnswers'
+import { vi } from 'vitest'
+
+/* Every case here walks the screen „Timovi” after the one that made or changed the team, which is a whole screen drawn and then a window over it (phase 3 of the screen; `test/theCardOfTeams.ts`), so each is given what a case that draws a screen is given. */
+vi.setConfig({ testTimeout: SLOW })
 
 /* A SERVER IN FRONT OF `POST /api/teams`, THE FOUR CASES HERE THAT PROPOSE ONE THROUGH
  * THE FORM AND THEN OPEN THE MODERATOR'S QUEUE IN THE SAME VISIT. `test/setup.ts`
