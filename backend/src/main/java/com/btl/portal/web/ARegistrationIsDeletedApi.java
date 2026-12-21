@@ -51,8 +51,9 @@ import java.util.Optional;
  * obriše nalog” (owner, 20.12.2026, phase 3 (a)).
  *
  * <p><b>THE ORDER OF THE HOLDS IS {@link MeLeavingApi}'s, AND FOR ITS REASON</b>: the account first, then his
- * row, and the question asked under both and not before them, so a payment written for him at the same
- * instant either commits before the holds and is found, or waits on his row and finds him gone. Taken in the
+ * row together with every member row his deletion touches, in the order of their keys ({@link
+ * CompetitorWriteApi#holdHimAndEveryMemberHisGoingTouches}), and the question asked under the holds and not
+ * before them, so a payment written for him at the same instant either commits before the holds and is found, or waits on his row and finds him gone. Taken in the
  * same order as that route, the two can never wait on each other.
  *
  * <p><b>THE DELETING IS {@link CompetitorWriteApi#takeAway(long)}</b>, the one act every deletion of a member
@@ -130,8 +131,7 @@ class ARegistrationIsDeletedApi {
 				.query(Long.class)
 				.optional();
 
-		db.sql("select id from competitor where id = ? for update")
-				.param(registration).query(Long.class).list();
+		members.holdHimAndEveryMemberHisGoingTouches(registration);
 
 		return account.filter(his -> whoMay.may(registration) && !statements.paired().containsKey(registration))
 				.map(his -> {

@@ -698,20 +698,19 @@ class BalanceBook {
 	 * that rule is lifted. The no-line test is the member's and not the referrer's book, in the statement that
 	 * holds: a referrer rewarded for one member is still held for the next.
 	 *
-	 * <p><b>The order of locks, as measured and not as hoped.</b> Every caller holds the new member's row
-	 * {@code for update} first ({@code PaymentApi}, {@link MyMembershipWriteApi}, {@link MembershipWriteApi}
-	 * through {@link GrantingASeason}). An activation that writes a line then takes his referrer's second:
-	 * member, then referrer. Two other writers take the pair the other way round.
-	 * {@code ResultsByTheLeagueApi#judged} locks every member a save names in one statement,
-	 * {@code order by id for update}, and the referrer is the older row, so referrer first and member second.
-	 * {@code CompetitorWriteApi#deleting} deletes the referrer and
-	 * {@code competitor_referred_by_fk ... ON DELETE SET NULL} then updates his member: referrer first, member
-	 * second. So where a line is written these orders cross and the database can break a deadlock. That
-	 * crossing is not the hold's doing: before it, the line's own insert took {@code FOR KEY SHARE} on the
-	 * referrer's row, which a {@code for update} and a delete both wait for, and the same cycle was there. It is
-	 * a finding of its own and is not decided here. Where no line is written there is no insert and no hold, and
-	 * the activation is on neither side of it: a renewal that has its line, a renewal whose reward is nought
-	 * and a first activation whose reward is nought.
+	 * <p><b>The order of locks: the order of the keys (findings S1 and S2 of the narrow round 4 of PR 943).</b> Two
+	 * other writers hold the member and his referrer together. {@code ResultsByTheLeagueApi#judged} locks every member a
+	 * save names in one statement, {@code order by id for update}; the deletion of a member holds him and every member
+	 * he brought in the same way ({@link CompetitorWriteApi#holdHimAndEveryMemberHisGoingTouches}). An activation that
+	 * writes a line keeps that order too. Every door that activates calls {@link #holdTheOlderReferrerFirst} before it
+	 * holds the new member's row ({@code PaymentApi}, {@code StatementApi#confirmReliable}, {@link MemberPaymentApi},
+	 * {@link MemberMembershipApi}, {@link MyMembershipWriteApi}, {@link MembershipWriteApi}), so a referrer with the
+	 * smaller key is held before his member; a referrer with the larger key is held here, after the member, which is the
+	 * order of the keys as well. Until 21.12.2026 every activation held the member first and the referrer here, so
+	 * where the referrer was the older row the orders crossed: measured as {@code deadlock detected} against his
+	 * deletion (S2), and against a save over both (PENDING, „Prva aktivacija preporucenog clana i snimanje lige”).
+	 * Where no line is written there is no insert and no hold, and the activation is on neither side of it: a renewal
+	 * that has its line, a renewal whose reward is nought and a first activation whose reward is nought.
 	 * {@code AReferrerIsHeldWhileHisRewardIsWorkedOutTest} measures each of those three with the save of results
 	 * (and the first two with the real deletion), stopped behind a hold on the referrer while the member is
 	 * activated, and measures the turn-taking of the activation that writes with a change of his country, and
@@ -783,6 +782,35 @@ class BalanceBook {
 
 	/** Who brought a member in, and what that is worth to him in his own money. */
 	private record Reward(long referrer, Balance.Money money) {
+	}
+
+	/**
+	 * THE REFERRER HELD BEFORE HIS MEMBER WHEN HIS KEY IS THE SMALLER, AND ONLY WHEN A LINE IS ABOUT TO BE WRITTEN.
+	 * Called by every door that activates a member, before it holds the member's row, so that an activation takes the
+	 * two rows in the order of their keys, the order the save of results and the deletion of a member keep (see the
+	 * order of locks at {@link #aReferralWasActivated}).
+	 *
+	 * <p>The same question and the same hold that {@link #aReferralWasActivated} puts, asked earlier: the worth without
+	 * the hold, to decide whether to wait at all, and then {@code for no key update} on the referrer of a member who has
+	 * no line yet. One more condition: the referrer's key is smaller than the member's. A referrer with the larger key
+	 * is held after the member, where {@link #aReferralWasActivated} holds him, which is the order of the keys too. What
+	 * decides the line is still asked under the hold, there; this decides only when to wait. A member nobody brought in,
+	 * a reward worth nothing and a member whose line is written take nothing here, as they take nothing there.
+	 *
+	 * @param newMember {@code competitor.id} of the member a door is about to activate; a key nobody has holds nothing
+	 */
+	void holdTheOlderReferrerFirst(long newMember) {
+		if (theRewardOf(newMember).isEmpty()) {
+			return;
+		}
+
+		db.sql("select r.id from competitor r"
+						+ " where r.id = (select c.referred_by from competitor c where c.id = ?) and r.id < ?"
+						+ " and not exists (select 1 from balance_entry line where line.referred_competitor_id = ?)"
+						+ " for no key update")
+				.params(newMember, newMember, newMember)
+				.query(Long.class)
+				.optional();
 	}
 
 	/**

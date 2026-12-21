@@ -406,24 +406,98 @@ class CompetitorWriteApi {
 	 * decided it.
 	 */
 	void takeAway(long gone) {
-		holdTheMember(gone);
+		holdHimAndEveryMemberHisGoingTouches(gone);
 		takeAway(gone, partnersOf(gone));
 	}
 
 	/**
-	 * HIS ROW IS HELD BEFORE ANYTHING ELSE THAT DELETING TOUCHES, and it is held here, in the one act, so that no road to
-	 * it can forget (review of PR 943, round 2, V1). A deletion that has begun owns its man: a booking of a payment for
-	 * him, a confirmation of his line or „Odveži stavku” takes his row first ({@link PaymentApi#booked},
-	 * {@link StatementApi#confirmReliable}, {@link StatementApi#unbind}), so it waits for the deletion to end and then
-	 * finds a line that names nobody and says that its man went, which it refuses in order, instead of booking a payment
-	 * for a man whose deletion has already decided. The deleting no longer touches the row of any line
-	 * ({@link StatementApi#writeDownTheLinesPairedWith}, review of PR 943, round 3), so this hold is about that outcome
-	 * and not about a cycle. The roads that held him before calling ({@link MeLeavingApi},
-	 * {@link ARegistrationIsDeletedApi}, {@link ProfilesPastTheirKeepingAreDeleted}) take the same row again and wait
-	 * for nobody; the administration's own road, which held only his account, takes it here.
+	 * A member whose row his deletion touches, and how hard: {@code 1} a partner of a pair of his, whom the deletion
+	 * tells and so names in a message ({@code FOR KEY SHARE}); {@code 2} a member he brought in, whose row
+	 * {@code competitor_referred_by_fk ... on delete set null} writes ({@code FOR NO KEY UPDATE}); {@code 3} himself,
+	 * whose row goes ({@code FOR UPDATE}).
 	 */
-	private void holdTheMember(long gone) {
-		db.sql("select id from competitor where id = ? for update").param(gone).query(Long.class).optional();
+	private record Touched(long member, int strength) {
+	}
+
+	/**
+	 * HIS ROW AND THE ROW OF EVERY MEMBER HIS DELETION TOUCHES ARE HELD BEFORE ANYTHING ELSE IT DOES, ALL OF THEM IN THE
+	 * ORDER OF THEIR KEYS (findings S1 and S2 of the narrow round 4 of PR 943, both measured as {@code deadlock
+	 * detected}).
+	 *
+	 * <p><b>Why the order of the keys and no other.</b> The deletion writes three kinds of member row: his own, which it
+	 * deletes; the row of every partner of a pair of his, whom it tells, so that the message's key takes
+	 * {@code FOR KEY SHARE} on it; and the row of every member he brought in, which {@code ON DELETE SET NULL} writes.
+	 * Two writers take the same rows in an order of their own. The save of a league's results holds every member it
+	 * names in one statement, {@code order by id for update} ({@link ResultsByTheLeagueApi}), and an activation that
+	 * writes a referrer's reward holds the member and then the referrer ({@link BalanceBook#aReferralWasActivated}).
+	 * Held him first and the others when it reached them, the deletion met the save as soon as the partner's key was
+	 * the smaller (S1), and the activation as soon as the referrer was the one going (S2). The keys are the one order
+	 * the save already keeps, so the deletion keeps it too, and the activation takes the referrer before the member
+	 * when his key is the smaller ({@link BalanceBook#holdTheOlderReferrerFirst}).
+	 *
+	 * <p><b>Each row as hard as the deletion needs it and no harder.</b> A partner is only named, so {@code FOR KEY
+	 * SHARE}, which a writer naming him too (a message, a line of his book) passes; a member he brought in is written,
+	 * so {@code FOR NO KEY UPDATE}; he himself goes, so {@code FOR UPDATE}. Held harder, a partner would stop a writer
+	 * that holds the man going and names the partner, which is a cycle the deletion never had.
+	 *
+	 * <p><b>The rows are read, held, and read again, and held again from the start when the reading changed.</b> A pair
+	 * or a member brought in that is written between the reading and the holds names him, and naming him takes his row,
+	 * which the holds stop from the moment his row is held; so once the holds are granted the reading cannot change, and
+	 * a second reading that differs from the first is a row that arrived in between. It is held by going back to the
+	 * savepoint, which lets every hold of this pass go, and taking all of them again in order: holding only the newcomer
+	 * would take one row out of the order. Each pass needs a pair or a referral naming him written in the instant
+	 * before his row was held, so the loop ends.
+	 *
+	 * <p><b>Package visible, and called by every road that deletes a member before it asks whether he goes</b>
+	 * ({@link MeLeavingApi}, {@link ARegistrationIsDeletedApi}, {@link ProfilesPastTheirKeepingAreDeleted}), in place of
+	 * the hold on his row alone that each took before: a road that held him first would take his row out of the order
+	 * however this ordered the rest. Called again here, in the one act, so that no road can forget it; after the
+	 * road's own call every row is already held and this waits for nobody. His account is held before all of it, by
+	 * every road, as it was before this order existed; the member rows are what this order is about, and a writer that
+	 * holds the man going and then his account (an activation that confirms his address,
+	 * {@link AnActivationConfirmsTheAddress}) is a crossing of its own that this does not decide.
+	 *
+	 * <p>A deletion that has begun owns its man (review of PR 943, round 2, V1): a booking of a payment for him, a
+	 * confirmation of his line or „Odveži stavku” takes his row first ({@link PaymentApi#booked},
+	 * {@link StatementApi#confirmReliable}, {@link StatementApi#unbind}), so it waits for the deletion to end and then
+	 * finds a line that names nobody and says that its man went.
+	 */
+	void holdHimAndEveryMemberHisGoingTouches(long gone) {
+		while (true) {
+			db.sql("savepoint before_his_going_was_held").update();
+
+			List<Touched> read = whomHisGoingTouches(gone);
+
+			for (Touched one : read) {
+				db.sql("select id from competitor where id = ? " + switch (one.strength()) {
+							case 1 -> "for key share";
+							case 2 -> "for no key update";
+							default -> "for update";
+						})
+						.param(one.member()).query(Long.class).optional();
+			}
+
+			if (whomHisGoingTouches(gone).equals(read)) {
+				db.sql("release savepoint before_his_going_was_held").update();
+
+				return;
+			}
+
+			db.sql("rollback to savepoint before_his_going_was_held").update();
+		}
+	}
+
+	/** Him and every member his deletion touches, each once at the strongest hold it needs, in the order of the keys. */
+	private List<Touched> whomHisGoingTouches(long gone) {
+		return db.sql("select member, max(strength) from ("
+						+ " select cast(:gone as bigint) as member, 3 as strength"
+						+ " union all select case when p.man_id = :gone then p.woman_id else p.man_id end, 1"
+						+ " from racing_pair p where p.man_id = :gone or p.woman_id = :gone"
+						+ " union all select c.id, 2 from competitor c where c.referred_by = :gone"
+						+ ") touched group by member order by member")
+				.param("gone", gone)
+				.query((row, i) -> new Touched(row.getLong(1), row.getInt(2)))
+				.list();
 	}
 
 	/**
@@ -441,7 +515,7 @@ class CompetitorWriteApi {
 	 * act, so it is the same lines; only the list of whom to tell is empty.
 	 */
 	void takeAwayWithoutAWord(long gone) {
-		holdTheMember(gone);
+		holdHimAndEveryMemberHisGoingTouches(gone);
 		takeAway(gone, List.of());
 	}
 
