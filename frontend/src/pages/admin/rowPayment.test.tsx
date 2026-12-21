@@ -33,7 +33,7 @@ configure({ asyncUtilTimeout: SLOW / 2 })
 /** The two the screen asks for again the moment they are dropped, so their landing back in the cache
  *  proves nothing: a drop of theirs is a second request, and that is what is counted (as in
  *  `rowMembership.test.tsx`). */
-const ASKED_AGAIN_AT_ONCE: ResourceName[] = ['members', 'competitors']
+const ASKED_AGAIN_AT_ONCE: ResourceName[] = ['members', 'competitors', 'teams'] // `teams` since the strip's number beside „Timovi (novi ekran)” reads it (`useTeamTableCount`)
 
 describe('recording a payment on a member’s row', () => {
   const HOLDS_IT = '000002'

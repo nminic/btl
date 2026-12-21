@@ -273,7 +273,7 @@ describe('a team its administrator takes down', () => {
     const dunav = teamAt('dunavski-trkaci')
     const server = aServerThatDeletes()
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/timovi', 'superadmin', '000001', undefined, DAY)
+    const { router } = renderAt('/sr/administracija/timovi', 'moderator', '000001', undefined, DAY)
 
     const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
     const row = must(
@@ -317,7 +317,7 @@ describe('a team its administrator takes down', () => {
     const user = setupUser()
     const { router } = renderAt(
       '/sr/administracija/verifikacija/timovi',
-      'superadmin',
+      'moderator',
       '000004',
       undefined,
       DAY,
@@ -576,7 +576,7 @@ describe('a team its administrator takes down', () => {
         const user = setupUser()
         const { router } = renderAt(
           '/sr/administracija/verifikacija/timovi',
-          'superadmin',
+          'moderator',
           '000004',
           undefined,
           DAY,

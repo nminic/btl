@@ -791,7 +791,7 @@ describe('the third door writes the season the other two write', () => {
     const user = setupUser()
     const { router } = renderAt(
       '/sr/novi-tim',
-      'superadmin',
+      'moderator',
       '000002',
       undefined,
       IN_WINDOW,
@@ -926,7 +926,7 @@ describe('the day the notice carries, on the other two doors', () => {
     const user = setupUser()
     const { router } = renderAt(
       FREE,
-      'superadmin',
+      'moderator',
       '000007',
       undefined,
       IN_WINDOW,
@@ -987,7 +987,7 @@ describe('the third door, and the team that was joined', () => {
     const user = setupUser()
     const { router } = renderAt(
       FREE,
-      'superadmin',
+      'moderator',
       '000007',
       undefined,
       IN_WINDOW,
@@ -1044,7 +1044,7 @@ describe('the third door, and the team that was joined', () => {
     const user = setupUser()
     const { router } = renderAt(
       FREE,
-      'superadmin',
+      'moderator',
       '000007',
       undefined,
       IN_WINDOW,
@@ -1108,7 +1108,7 @@ describe('the third door, and the team that was joined', () => {
     const user = setupUser()
     const { router } = renderAt(
       FREE,
-      'superadmin',
+      'moderator',
       '000007',
       undefined,
       IN_WINDOW,

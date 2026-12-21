@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import { label, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
+import { THE_READER_OF_THE_OLD_QUEUE } from './support/theReaderOfTheOldQueue.ts'
 
 /**
  * FOUR SMALL FAULTS OF THE ADMINISTRATION, ASKED OF CHROME (the UX agent's survey of 28.11.2026, over the
@@ -49,7 +50,8 @@ test('the description of a proposed team is dressed as the boxes beside it', asy
     '/sr/administracija/verifikacija/timovi',
     '.pending__item',
     {
-      ...ME,
+      /* The one who still meets the queue: the superadmin is sent on to the new screen from this address (phase 2 of „Timovi”). */
+      '/api/me': THE_READER_OF_THE_OLD_QUEUE,
       '/api/verification': SAMPLE_OF<Record<string, unknown>[]>('verification').filter((one) => one.queue === 'teams'),
       '/api/competitors': [],
       '/api/teams': [],

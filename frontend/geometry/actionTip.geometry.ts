@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import { label, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
+import { THE_READER_OF_THE_OLD_QUEUE } from './support/theReaderOfTheOldQueue.ts'
 
 /**
  * THE BOX WITH THE WORD OF A SYMBOL, ASKED OF CHROME (owner, 20.10.2026: the word shows in a small
@@ -300,6 +301,9 @@ function everyAnswer(dir = MOCK, prefix = ''): Record<string, unknown> {
    snapshot this file does not serve (`test/setup.ts` answers the suite the same way, for the same reason). */
 const SAMPLE = { ...everyAnswer(), '/api/frozen-seasons': [] }
 const SUPERADMIN = { role: 'superadmin', account: 41, membershipBasis: null }
+/** Who is asked as on each queue: the queue of teams is opened by the one who still meets it, and the superadmin is sent on
+ *  to the new screen from it (phase 2 of „Timovi”); the other two queues are the superadmin's as ever. */
+const meOnTheQueue = (path: string) => (path.endsWith('/verifikacija/timovi') ? THE_READER_OF_THE_OLD_QUEUE : SUPERADMIN)
 
 /** A member of the sample, answering `/api/me` with his own record. */
 function member(number: string) {
@@ -344,7 +348,7 @@ const SCREENS: { path: string; me: unknown; least: number; extra?: Record<string
     extra: { '/api/verification': [...sample<unknown[]>('verification'), ...RUNS] },
   },
   { path: '/sr/administracija/verifikacija/uplate', me: SUPERADMIN, least: 2 },
-  { path: '/sr/administracija/verifikacija/timovi', me: SUPERADMIN, least: 3 },
+  { path: '/sr/administracija/verifikacija/timovi', me: THE_READER_OF_THE_OLD_QUEUE, least: 3 },
   { path: '/sr/administracija/verifikacija/trkacki-profil', me: SUPERADMIN, least: 3 },
   { path: '/sr/administracija/verifikacija/komentari', me: SUPERADMIN, least: 3 },
   { path: '/sr/kalendar/zimski-nocni-polumaraton-2020', me: SUPERADMIN, least: 20 },
@@ -523,7 +527,7 @@ for (const path of QUEUES) {
     [1280, false],
   ] as const) {
     test(`the toggle of a card is ${drawn ? '' : 'not '}drawn on ${path} at ${String(width)}px`, async ({ open }) => {
-      const { page } = await open({ width, text: 100 }, path, '.action:visible', { ...SAMPLE, '/api/me': SUPERADMIN })
+      const { page } = await open({ width, text: 100 }, path, '.action:visible', { ...SAMPLE, '/api/me': meOnTheQueue(path) })
 
       const toggles = await page.evaluate(() =>
         [...document.querySelectorAll('.pending__toggle')].map((one) => getComputedStyle(one).display !== 'none'),
@@ -711,7 +715,7 @@ for (const at of WIDTHS) {
 for (const path of QUEUES) {
   for (const width of [360, 768]) {
     test(`the toggle of a card stands on the line of its heading on ${path} at ${String(width)}px`, async ({ open }) => {
-      const { page } = await open({ width, text: 100 }, path, '.action:visible', { ...SAMPLE, '/api/me': SUPERADMIN })
+      const { page } = await open({ width, text: 100 }, path, '.action:visible', { ...SAMPLE, '/api/me': meOnTheQueue(path) })
       const seen = (await page.evaluate(offTheLine)).filter((one) => one.name?.startsWith('Prikaži') === true)
 
       /* Measured, not assumed: at least one toggle stands beside words, so the case is never passed
