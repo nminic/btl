@@ -218,7 +218,8 @@ class RosterApiTest {
 		Set<String> money = Set.of("city", "country", "memberships", "payments", "changes", "currency", "expected",
 				"price", "balance", "referrals");
 		Set<String> picture = Set.of("bio", "photo");
-		Set<String> members = Set.of("phone", "viber", "invitation", "emailConfirmed", "mayBeDeleted");
+		Set<String> members = Set.of("phone", "viber", "invitation", "emailConfirmed", "mayBeDeleted",
+				"aPaymentHoldsTheDeletion");
 
 		assertThat(Answers.fieldsOf(row(rosterFor(OVER_THE_PROFILES), "Rade Renic")))
 				.containsExactlyInAnyOrderElementsOf(union(always, picture));
@@ -253,6 +254,49 @@ class RosterApiTest {
 
 		assertThat(task.path("line").asLong()).isEqualTo(ids.get("line"));
 		assertThat(task.path("amount").decimalValue()).isEqualByComparingTo("4750.00");
+		assertThat(task.path("season").asInt()).as("„svaka uplata u prikazu nosi svoju godinu”").isEqualTo(2028);
+	}
+
+	/**
+	 * THE SEASON A PAYMENT TASK NAMES IS ITS LINE'S, NOT THE SEASON ON SALE: a line taken for the season before (set as
+	 * a taking of a year ago set it) is still her task, and it says that year, so the column draws it as „Uplata
+	 * 2027” and not as the season shown (owner, 20.12.2026, „Sezone”).
+	 */
+	@Test
+	void aPaymentTaskNamesTheSeasonOfItsLineAndNotTheSeasonOnSale() throws Exception {
+		db.sql("update bank_statement_line set season = 2027 where id = ?").param(ids.get("line")).update();
+
+		JsonNode task = row(rosterFor(THE_SUPERADMIN), "Milica Tasic").path("tasks").get(0);
+
+		assertThat(task.path("kind").asString()).isEqualTo("payment");
+		assertThat(task.path("season").asInt()).isEqualTo(2027);
+	}
+
+	/**
+	 * „UPARENA NEPOTVRĐENA UPLATA BLOKIRA „OBRIŠI PRIJAVU” DOK SE NE RAZREŠI ILI ODVEŽE” (owner, 20.12.2026): Milica
+	 * never became a member and would be deletable, but a line waits paired with her, so the row says the deletion
+	 * waits on a payment instead of offering it. Sara, another registration with nothing waiting, is the second source:
+	 * the flags are hers and not the table's. Once the line is unbound from Milica, the deletion is hers again.
+	 */
+	@Test
+	void aRegistrationWithAPairedPaymentIsNotDeletableAndTheRowSaysWhy() throws Exception {
+		JsonNode roster = rosterFor(OVER_THE_MEMBERS);
+
+		assertThat(row(roster, "Milica Tasic").path("mayBeDeleted").asBoolean()).isFalse();
+		assertThat(row(roster, "Milica Tasic").path("aPaymentHoldsTheDeletion").asBoolean()).isTrue();
+		assertThat(row(roster, "Sara Sveza").path("mayBeDeleted").asBoolean()).isTrue();
+		assertThat(row(roster, "Sara Sveza").path("aPaymentHoldsTheDeletion").asBoolean()).isFalse();
+		assertThat(row(roster, "Rade Renic").path("aPaymentHoldsTheDeletion").asBoolean())
+				.as("a member is no registration, whatever waits").isFalse();
+
+		db.sql("insert into bank_statement_line_unbound (line_id, competitor_id, unbound_at, unbound_by_name)"
+				+ " values (?, ?, now(), 'Blagajnik Probni')").params(ids.get("line"), ids.get("paying")).update();
+
+		JsonNode unbound = rosterFor(OVER_THE_MEMBERS);
+
+		assertThat(row(unbound, "Milica Tasic").path("mayBeDeleted").asBoolean()).isTrue();
+		assertThat(row(unbound, "Milica Tasic").path("aPaymentHoldsTheDeletion").asBoolean()).isFalse();
+		assertThat(row(unbound, "Milica Tasic").path("tasks").toString()).doesNotContain("payment");
 	}
 
 	@Test

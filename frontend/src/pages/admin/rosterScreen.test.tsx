@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { ClockProvider } from '../../clock/ClockProvider'
 import { I18nProvider } from '../../i18n/I18nProvider'
@@ -40,6 +40,7 @@ function serving(
   roster: Roster,
   write: (path: string, init: RequestInit | undefined) => Response | Promise<Response> | null = () => null,
   frozen: { season: number }[] = [{ season: 2027 }],
+  lines: unknown[] = [],
 ) {
   clearResourceCache()
 
@@ -50,6 +51,10 @@ function serving(
 
     if (path === '/api/frozen-seasons') {
       return json(frozen)
+    }
+
+    if (path === '/api/statements/lines') {
+      return json(lines)
     }
 
     return path === '/api/roster' ? json(roster) : null
@@ -888,7 +893,7 @@ describe('the screen as each right draws it', () => {
         .map((one) => one.textContent),
     ).toEqual(['Biografije 1', 'Fotografije 1'])
     expect(namesIn(drawn)).toEqual(['Jovana Radić', 'Ana Kovač'])
-    expect(screen.queryByRole('link', { name: 'Import izvoda' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Import izvoda' })).toBeNull()
 
     await setupUser().click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
 
@@ -934,7 +939,8 @@ describe('the screen as each right draws it', () => {
     ])
     expect(namesIn(drawn)).toEqual(['Milica Tasić'])
     expect(within(rowOf('Milica Tasić')).getByRole('button', { name: 'Potvrdi uplatu' })).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Import izvoda' })).toHaveAttribute('href', '/sr/administracija/verifikacija/uplate')
+    /* „Import izvoda” opens the window of a statement over the table (phase 3), no longer the old screen Uplate. */
+    expect(screen.getByRole('button', { name: 'Import izvoda' })).toBeVisible()
 
     server.stop()
   }, SLOW)
@@ -1399,6 +1405,449 @@ describe('phase 2: the four reasons, the reactivation, the history and the windo
 
     await user.click(within(sheet).getByRole('button', { name: 'Zatvori' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+
+    server.stop()
+  }, SLOW)
+})
+
+/** A line of a statement as `GET /api/statements/lines` answers it, about Milica unless the case says otherwise. */
+function aLineOfAStatement(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: 7,
+    dated: '2026-12-17',
+    statement: 3,
+    position: 1,
+    payer: 'MILICA TASIC, SUBOTICA',
+    payerAccount: null,
+    amount: 4800,
+    currency: 'RSD',
+    paymentCode: '289',
+    purpose: 'Clanarina 2027',
+    reference: null,
+    season: 2027,
+    state: 'waiting',
+    member: null,
+    candidates: [{ competitorId: 108, memberNumber: null, firstName: 'Milica', lastName: 'Tasić', city: 'Subotica' }],
+    waitsBecause: 'reliable',
+    ...overrides,
+  }
+}
+
+const PETAR = { competitorId: 105, memberNumber: '000027', firstName: 'Petar', lastName: 'Lazić', city: 'Beograd' }
+const STEVAN = { competitorId: 101, memberNumber: '000003', firstName: 'Stevan', lastName: 'Ilić', city: 'Niš' }
+
+describe('the window of a statement (owner, 19.12.2026 and 20.12.2026, phase 3)', () => {
+  /* „POTVRDI SVE POUZDANE (N)” SENDS THE LINES THE SERVER CALLS RELIABLE AND NO OTHER: the line of two lines has the
+     same expected amount and one man, so a screen that worked out „reliable” for itself would send it too. The four
+     groups are counted off the server's words. */
+  it('groups the lines by the server’s words and confirms only the reliable ones at once', async () => {
+    const lines = [
+      aLineOfAStatement(),
+      aLineOfAStatement({ id: 8, payer: 'PETAR LAZIC', candidates: [PETAR], waitsBecause: 'twoLines' }),
+      aLineOfAStatement({ id: 9, payer: 'KOMUNALNO', candidates: [], waitsBecause: 'nobodyNamed', amount: 1250 }),
+      aLineOfAStatement({ id: 10, payer: 'STEVAN ILIC', candidates: [], member: STEVAN, state: 'alreadyRecorded', waitsBecause: null }),
+    ]
+    const server = serving(
+      sample(),
+      (path) => (path === '/api/statements/lines/confirm-reliable' ? json([{ line: 7, outcome: 'booked', reason: null }]) : null),
+      undefined,
+      lines,
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Import izvoda' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Import izvoda' })
+
+    expect(await within(sheet).findByText('Pouzdano 1 · Ručna provera 1 · Verovatno nije članarina 1 · Već evidentirano 1')).toBeVisible()
+
+    await user.click(within(sheet).getByRole('button', { name: 'Potvrdi sve pouzdane (1)' }))
+
+    const sent = must(
+      server.asked.find((one) => one.path === '/api/statements/lines/confirm-reliable'),
+      'the group confirmation',
+    )
+
+    expect(bodyOf(sent.init)).toEqual({ lines: [7] })
+    expect(await within(sheet).findByText('Proknjiženo: 1. Nije proknjiženo: 0.')).toBeVisible()
+
+    server.stop()
+  }, SLOW)
+
+  /* „POTVRDI” ON A LINE FOR A PERSON OPENS THE WINDOW OF THE DECISION: the activation of the season on sale with the
+     line's amount written in, and the booking names the line; on the line of an exempt man it is the credit to his
+     balance (owner, 20.12.2026). A line naming nobody has „Potvrdi” greyed until „Ispravi” chose the man. */
+  it('opens the decision for a person and the credit for an exempt man, and greys „Potvrdi” without a man', async () => {
+    const lines = [
+      aLineOfAStatement({ id: 8, payer: 'PETAR LAZIC', amount: 6000, candidates: [PETAR], waitsBecause: 'notTheExpectedAmount' }),
+      aLineOfAStatement({ id: 10, payer: 'STEVAN ILIC', amount: 2400, candidates: [], member: STEVAN, state: 'alreadyRecorded', waitsBecause: null }),
+      aLineOfAStatement({ id: 11, payer: 'NEKO', candidates: [], waitsBecause: 'nobodyNamed' }),
+    ]
+    const server = serving(
+      sample((rows) => rows.map((one) => (one.competitorId === 105 ? { ...one, memberships: [] } : one))),
+      (path) => (path === '/api/payments' ? json({ paymentId: 1 }) : path.endsWith('/to-the-balance') ? json({}) : null),
+      undefined,
+      lines,
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Import izvoda' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Import izvoda' })
+    const items = await within(sheet).findAllByRole('listitem')
+    const nobody = must(items.find((one) => one.textContent.includes('NEKO')), 'the line of nobody')
+
+    expect(within(nobody).getByRole('button', { name: 'Potvrdi' })).toBeDisabled()
+
+    await user.click(within(must(items.find((one) => one.textContent.includes('STEVAN')), 'Stevan')).getByRole('button', { name: 'Potvrdi' }))
+
+    /* WHICHEVER WINDOW OPENED, asked by its name at once, so a wrong window fails on this line and not on the clock of
+       the case (`btl/CLAUDE.md`, section 25). */
+    const credit = await screen.findByRole('dialog', { name: /^(Ručna provera|Aktiviranje članstva)/ })
+
+    expect(credit).toHaveAccessibleName('Ručna provera: Stevan Ilić')
+
+    await user.click(within(credit).getByRole('button', { name: 'Potvrdi' }))
+    await waitFor(() => expect(server.asked.some((one) => one.path === '/api/statements/lines/10/to-the-balance')).toBe(true))
+    expect(bodyOf(server.asked.find((one) => one.path === '/api/statements/lines/10/to-the-balance')?.init)).toEqual({
+      competitorId: 101,
+    })
+
+    const again = await screen.findByRole('dialog', { name: 'Import izvoda' })
+    const petar = must((await within(again).findAllByRole('listitem')).find((one) => one.textContent.includes('PETAR')), 'Petar')
+
+    await user.click(within(petar).getByRole('button', { name: 'Potvrdi' }))
+
+    const decision = await screen.findByRole('dialog', { name: 'Aktiviranje članstva, 2027' })
+
+    expect(within(decision).getByRole('textbox', { name: 'Uplaćeno (RSD)' })).toHaveValue('6000')
+    expect(within(decision).queryByRole('button', { name: 'Odveži stavku' })).toBeNull()
+
+    server.stop()
+  }, SLOW)
+
+  /* A LINE OF ANOTHER SEASON THAN THE ONE CHOSEN IS IN THE SECOND LINE OF THE COLUMN, WITH ITS YEAR („Uplata 2028”),
+     and never „Potvrdi uplatu” in the first: the season of the task, not the season shown. */
+  it('draws a payment of another season in the second line with its year', async () => {
+    const server = serving(
+      sample(
+        (rows) =>
+          rows.map((one) =>
+            one.competitorId === 108 ? { ...one, tasks: [{ kind: 'payment', since: '2027-11-25', line: 7, amount: 4800, season: 2028 }] } : one,
+          ),
+        2028,
+      ),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    expect(within(rowOf('Milica Tasić')).getByRole('button', { name: 'Potvrdi uplatu' })).toBeVisible()
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sezona' }), '2027')
+
+    expect(within(rowOf('Milica Tasić')).queryByRole('button', { name: 'Potvrdi uplatu' })).toBeNull()
+    expect(within(rowOf('Milica Tasić')).getByRole('button', { name: 'Uplata za 2028' })).toBeVisible()
+
+    server.stop()
+  }, SLOW)
+
+  /* „ODVEŽI STAVKU” FROM THE PAIRED LINE OF HIS ROW, and „Obriši prijavu” dimmed while it waits, its window naming the
+     payment (owner, 20.12.2026, R2 and R4). */
+  it('unbinds the paired line from the row and dims the deletion a paired payment holds', async () => {
+    const server = serving(
+      sample((rows) =>
+        rows.map((one) =>
+          one.competitorId === 109
+            ? {
+                ...one,
+                mayBeDeleted: false,
+                aPaymentHoldsTheDeletion: true,
+                tasks: [{ kind: 'payment', since: '2026-12-17', line: 12, amount: 4800, season: 2027 }],
+              }
+            : one,
+        ),
+      ),
+      (path) => (path === '/api/statements/lines/12/unbind' ? did() : null),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    expect(within(rowOf('Nikola Jovanović')).queryByRole('button', { name: 'Obriši prijavu' })).toBeNull()
+
+    await user.click(
+      within(rowOf('Nikola Jovanović')).getByRole('button', {
+        name: 'Obriši prijavu: Nikola Jovanović, nije dostupno dok uparena uplata čeka',
+      }),
+    )
+
+    const held = await screen.findByRole('dialog', { name: 'Obriši prijavu: nije dostupno' })
+
+    expect(within(held).getByText('Brisanje nije dostupno dok se uplata ne razreši ili ne odveže.')).toBeVisible()
+
+    /* „Pregledaj uplatu” opens the window of a statement; „Odveži stavku” stands on the row's own „Potvrdi uplatu”. */
+    await user.click(within(held).getByRole('button', { name: 'Pregledaj uplatu' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Import izvoda' })).getByRole('button', { name: 'Zatvori' }))
+    await user.click(within(rowOf('Nikola Jovanović')).getByRole('button', { name: 'Potvrdi uplatu' }))
+
+    const activation = await screen.findByRole('dialog', { name: 'Aktiviranje članstva, 2027' })
+
+    await user.click(within(activation).getByRole('button', { name: 'Odveži stavku' }))
+    await screen.findByText('Stavka je odvezana i vraćena u ručnu proveru.')
+    expect(bodyOf(server.asked.find((one) => one.path === '/api/statements/lines/12/unbind')?.init)).toEqual({
+      competitorId: 109,
+    })
+
+    server.stop()
+  }, SLOW)
+})
+
+/**
+ * THE WINDOW THAT OPENED, asked by its name at once: whichever window opened is found, and its name is the assertion,
+ * so a wrong window fails on that line and not on the clock of the case (`btl/CLAUDE.md`, section 25).
+ */
+async function theWindowNamed(name: string): Promise<HTMLElement> {
+  const sheet = await screen.findByRole('dialog')
+
+  expect(sheet).toHaveAccessibleName(name)
+
+  return sheet
+}
+
+describe('every way through the window of a statement (phase 3)', () => {
+  function inTheWindow(lines: unknown[], write: (path: string, init: RequestInit | undefined) => Response | null) {
+    return serving(sample(), write, undefined, lines)
+  }
+
+  async function theWindow(user: ReturnType<typeof setupUser>): Promise<HTMLElement> {
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Import izvoda' }))
+
+    return screen.findByRole('dialog', { name: 'Import izvoda' })
+  }
+
+  function lineOf(sheet: HTMLElement, payer: string): HTMLElement {
+    return must(
+      within(sheet)
+        .getAllByRole('listitem')
+        .find((one) => one.textContent.includes(payer)),
+      payer,
+    )
+  }
+
+  /* A statement taken in the window says what it holds and reads the lines again; an answer that is no statement says
+     it could not be read; a picking called off sends nothing. */
+  it('takes a statement and says what it holds, or that it could not read it', async () => {
+    let taken: unknown = { number: 9, dated: '2026-12-18', lines: [aLineOfAStatement()] }
+    const server = inTheWindow([], (path) => (path === '/api/statements' ? json(taken) : null))
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const sheet = await theWindow(user)
+    const pick = within(sheet).getByLabelText('Izaberi PDF izvoda')
+
+    await user.upload(pick, new File(['%PDF-1.7'], 'izvod.pdf', { type: 'application/pdf' }))
+    expect(
+      await within(sheet).findByText(
+        'Izvod broj 9 od 18.12.2026. je učitan. Ništa se ne knjiži samo od sebe. Uplate koje čekaju tvoju potvrdu: 1, a' +
+          ' među njima je pouzdano uparenih: 1. Uplate koje su već bile evidentirane: 0.',
+      ),
+    ).toBeVisible()
+
+    taken = { nothing: true }
+    await user.upload(pick, new File(['%PDF-1.7'], 'izvod2.pdf', { type: 'application/pdf' }))
+    expect(await within(sheet).findByText('Izvod je primljen. Osveži stranu da vidiš proknjižene stavke.')).toBeVisible()
+
+    const sentBefore = server.asked.filter((one) => one.path === '/api/statements').length
+
+    fireEvent.change(pick, { target: { files: [] } })
+    expect(server.asked.filter((one) => one.path === '/api/statements')).toHaveLength(sentBefore)
+
+    server.stop()
+  }, SLOW)
+
+  /* „Potvrdi” on a reliable line is the group of one; an answer that is no list of outcomes books nothing it can name;
+     „Nije članarina” closes a line; a word the screen does not know is not said. Closed after a change, the list of
+     competitors is read again. */
+  it('confirms one reliable line, sets one aside, and reads the list again when it closes after a change', async () => {
+    const server = inTheWindow(
+      [aLineOfAStatement(), aLineOfAStatement({ id: 9, payer: 'NOVA RECENICA', candidates: [], waitsBecause: 'somethingNew' })],
+      (path) => (path === '/api/statements/lines/confirm-reliable' ? json({}) : path.endsWith('/set-aside') ? did() : null),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const sheet = await theWindow(user)
+
+    expect(lineOf(sheet, 'NOVA RECENICA').textContent).not.toContain('somethingNew')
+
+    await user.click(within(lineOf(sheet, 'MILICA')).getByRole('button', { name: 'Potvrdi' }))
+    expect(await within(sheet).findByText('Proknjiženo: 0. Nije proknjiženo: 0.')).toBeVisible()
+    expect(bodyOf(server.asked.find((one) => one.path === '/api/statements/lines/confirm-reliable')?.init)).toEqual({
+      lines: [7],
+    })
+
+    await user.click(within(lineOf(sheet, 'NOVA RECENICA')).getByRole('button', { name: 'Nije članarina' }))
+    await waitFor(() => expect(server.asked.some((one) => one.path === '/api/statements/lines/9/set-aside')).toBe(true))
+
+    const readBefore = server.asked.filter((one) => one.path === '/api/roster').length
+
+    await user.click(within(sheet).getByRole('button', { name: 'Zatvori' }))
+    await waitFor(() => expect(server.asked.filter((one) => one.path === '/api/roster').length).toBeGreaterThan(readBefore))
+
+    server.stop()
+  }, SLOW)
+
+  /* „ISPRAVI” CHOOSES THE MAN, and the decision opened from the window goes back to it: closed without a word, or
+     booked, after which the list is read again. A man with no number is named so. A man the list does not hold opens
+     nothing. Closed with nothing changed, the window goes and the list is not read again. */
+  it('corrects the man of a line, decides for him, and goes back to the window', async () => {
+    const server = inTheWindow(
+      [
+        aLineOfAStatement({ id: 11, payer: 'NEKO', candidates: [], waitsBecause: 'nobodyNamed' }),
+        aLineOfAStatement({ id: 13, payer: 'DVA IMENJAKA', candidates: [PETAR, STEVAN], waitsBecause: 'noReference' }),
+        aLineOfAStatement({ id: 12, payer: 'ISTORIJA', candidates: [{ ...PETAR, competitorId: 999 }], waitsBecause: 'noReference' }),
+      ],
+      (path) => (path === '/api/payments' ? json({ paymentId: 1 }) : null),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    let sheet = await theWindow(user)
+
+    expect(lineOf(sheet, 'DVA IMENJAKA').textContent).toContain('2 predloga')
+    expect(within(lineOf(sheet, 'DVA IMENJAKA')).getByRole('button', { name: 'Potvrdi' })).toBeDisabled()
+
+    await user.click(within(lineOf(sheet, 'ISTORIJA')).getByRole('button', { name: 'Potvrdi' }))
+    expect(screen.getByRole('dialog', { name: 'Import izvoda' })).toBeVisible()
+
+    await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Ispravi' }))
+    await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Ispravi' }))
+    expect(within(lineOf(sheet, 'NEKO')).queryByRole('searchbox')).toBeNull()
+
+    await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Ispravi' }))
+    await user.type(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'), 'Milica')
+    expect(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Milica Tasić · bez broja' })).toBeVisible()
+    await user.clear(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'))
+    await user.type(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'), 'Petar')
+    await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Petar Lazić · 000027' }))
+
+    let decision = await theWindowNamed('Aktiviranje članstva, 2027')
+
+    expect(within(decision).queryByRole('button', { name: 'Odveži stavku' })).toBeNull()
+    await user.click(within(decision).getByRole('button', { name: 'Odustani' }))
+
+    sheet = await theWindowNamed('Import izvoda')
+    await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Ispravi' }))
+    await user.type(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'), 'Petar')
+    await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Petar Lazić · 000027' }))
+    decision = await theWindowNamed('Aktiviranje članstva, 2027')
+    await user.click(within(decision).getByRole('button', { name: 'Aktiviraj' }))
+    await screen.findByText('Uplata je upisana.')
+    expect(await theWindowNamed('Import izvoda')).toBeVisible()
+    expect(
+      bodyOf(server.asked.find((one) => one.path === '/api/payments' && one.init?.method === 'POST')?.init),
+    ).toMatchObject({
+      competitorId: 105,
+      statementLine: 11,
+    })
+
+    const readBefore = server.asked.filter((one) => one.path === '/api/roster').length
+
+    await user.click(within(screen.getByRole('dialog', { name: 'Import izvoda' })).getByRole('button', { name: 'Zatvori' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(server.asked.filter((one) => one.path === '/api/roster')).toHaveLength(readBefore)
+
+    server.stop()
+  }, SLOW)
+
+  /* THE CREDIT CLOSED WITHOUT A WORD goes back to the window, and so does the credit given, with the list read again. */
+  it('goes back to the window from the credit, given or not', async () => {
+    const server = inTheWindow(
+      [aLineOfAStatement({ id: 10, payer: 'STEVAN ILIC', amount: 2400, candidates: [], member: STEVAN, state: 'alreadyRecorded', waitsBecause: null })],
+      (path) => (path.endsWith('/to-the-balance') ? json({}) : null),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const sheet = await theWindow(user)
+
+    await user.click(within(lineOf(sheet, 'STEVAN')).getByRole('button', { name: 'Potvrdi' }))
+    await user.click(within(await theWindowNamed('Ručna provera: Stevan Ilić')).getByRole('button', { name: 'Odustani' }))
+
+    const again = await theWindowNamed('Import izvoda')
+
+    await user.click(within(lineOf(again, 'STEVAN')).getByRole('button', { name: 'Potvrdi' }))
+    await user.click(within(await theWindowNamed('Ručna provera: Stevan Ilić')).getByRole('button', { name: 'Potvrdi' }))
+    await screen.findByText('Iznos je upisan u balans.')
+    expect(await theWindowNamed('Import izvoda')).toBeVisible()
+
+    server.stop()
+  }, SLOW)
+
+  /* A LINE TAKEN FOR THE SEASON SHOWN BUT NOT ON SALE: the window says which season the confirmation buys (owner,
+     20.12.2026, phase 3 (d)). Two lines of other seasons are „Uplate (2)”, which opens the window of a statement; one,
+     on a man with a number, stands beside „Sve sezone” and opens his activation. The box of the season opens the
+     activation with no line, and so with no „Odveži stavku”. */
+  it('says the season a confirmation buys, draws the payments of other seasons, and offers no unbinding without a line', async () => {
+    const server = serving(
+      sample(
+        (rows) =>
+          rows.map((one) =>
+            one.competitorId === 108
+              ? {
+                  ...one,
+                  tasks: [
+                    { kind: 'payment', since: '2027-11-20', line: 7, amount: 4800, season: 2027 },
+                    { kind: 'payment', since: '2027-11-21', line: 10, amount: 4800, season: 2027 },
+                    { kind: 'payment', since: '2027-11-25', line: 8, amount: 4800, season: 2028 },
+                  ],
+                }
+              : one.competitorId === 105
+                ? { ...one, tasks: [{ kind: 'payment', since: '2027-11-25', line: 9, amount: 4800, season: 2027 }] }
+                : one,
+          ),
+        2028,
+      ),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: /^Svi takmičari/ }))
+
+    /* A man with a number: „Sve sezone · Uplata za 2027”, which opens his activation of the season on sale. */
+    expect(within(rowOf('Petar Lazić')).getByRole('button', { name: 'Sve sezone' })).toBeVisible()
+    await user.click(within(rowOf('Petar Lazić')).getByRole('button', { name: 'Uplata za 2027' }))
+    await user.click(within(await theWindowNamed('Aktiviranje članstva, 2028')).getByRole('button', { name: 'Odustani' }))
+
+    /* Two lines of another season: „Uplate (2)”, which opens the window of a statement. */
+    await user.click(within(rowOf('Milica Tasić')).getByRole('button', { name: 'Uplate (2)' }))
+    await user.click(within(await theWindowNamed('Import izvoda')).getByRole('button', { name: 'Zatvori' }))
+
+    /* The season shown is the line's and not the one on sale: the window says which season it buys. */
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sezona' }), '2027')
+    await user.click(within(rowOf('Milica Tasić')).getByRole('button', { name: 'Potvrdi uplatu' }))
+
+    const buys = await theWindowNamed('Aktiviranje članstva, 2028')
+
+    expect(within(buys).getByText(/Potvrdom se kupuje sezona 2028, koja je sada u prodaji\./)).toBeVisible()
+    await user.click(within(buys).getByRole('button', { name: 'Odustani' }))
+
+    /* The box of the season opens the activation with no line, and so with no „Odveži stavku”. */
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sezona' }), '2028')
+    await user.click(within(rowOf('Sara Nikolić')).getByRole('checkbox', { name: 'Članstvo 2028, Sara Nikolić' }))
+
+    const box = await theWindowNamed('Aktiviranje članstva, 2028')
+
+    expect(within(box).queryByRole('button', { name: 'Odveži stavku' })).toBeNull()
 
     server.stop()
   }, SLOW)

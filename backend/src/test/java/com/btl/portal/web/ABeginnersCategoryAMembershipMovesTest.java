@@ -60,7 +60,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * /api/members/{n}/payment}), an exemption and a balance from the payments screen ({@code POST
  * /api/memberships}), the member's own activation ({@code POST /api/me/membership}) and the
  * cancellation on his row ({@code DELETE /api/members/{n}/membership}), and since 25.10.2026 a bank
- * statement that books a payment by itself ({@code POST /api/statements}, PDL 24.10.2026). The change of basis
+ * statement, which since 19.12.2026 books its reliable line through „Potvrdi sve pouzdane (N)” ({@code POST
+ * /api/statements/lines/confirm-reliable}). The change of basis
  * ({@code PUT} on the same address) deletes and writes the row in one go and is held to saying
  * nothing.
  *
@@ -563,10 +564,16 @@ class ABeginnersCategoryAMembershipMovesTest {
 						.cookie(new Cookie(SessionCookie.NAME, cookies.get(THE_SUPERADMIN))))
 				.andReturn().getResponse();
 
-		assertThat(mapper.readTree(answer.getContentAsString(StandardCharsets.UTF_8)).get("bookedNow").asInt())
-				.as("the statement booked his payment").isEqualTo(1);
+		/* THE STATEMENT BOOKS NOTHING (owner, 19.12.2026); its reliable line is booked by „Potvrdi sve pouzdane (N)”. */
+		long line = mapper.readTree(answer.getContentAsString(StandardCharsets.UTF_8)).get("lines").get(0).get("id")
+				.asLong();
+		MockHttpServletResponse confirmed = sent(post("/api/statements/lines/confirm-reliable"),
+				"{\"lines\": [" + line + "]}", THE_SUPERADMIN);
 
-		return answer;
+		assertThat(mapper.readTree(confirmed.getContentAsString(StandardCharsets.UTF_8)).get(0).get("outcome").asString())
+				.as("the group booked his reliable line").isEqualTo("booked");
+
+		return confirmed;
 	}
 
 	/** A deactivation of the season on sale, with its reason and, for „Drugi razlog”, whether the payment goes. */

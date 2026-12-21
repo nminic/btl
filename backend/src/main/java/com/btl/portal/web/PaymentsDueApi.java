@@ -266,9 +266,13 @@ class PaymentsDueApi {
 	 */
 	private final LeavingBeforeBecomingAMember neverMembers;
 
+	/** Whom a line of a statement that waits is paired with, which holds „Obriši” (owner, 20.12.2026). */
+	private final StatementApi statements;
+
 	PaymentsDueApi(JdbcClient db, Clock clock, PriceRows priceRows, BalanceBook book,
-			LeavingBeforeBecomingAMember neverMembers, WhatHeMayDo mayHe) {
+			LeavingBeforeBecomingAMember neverMembers, WhatHeMayDo mayHe, StatementApi statements) {
 		this.mayHe = mayHe;
+		this.statements = statements;
 		this.db = db;
 		this.clock = clock;
 		this.priceRows = priceRows;
@@ -472,7 +476,12 @@ class PaymentsDueApi {
 		   screen drew the button only to whoever holds the right over the members: that decision is now the
 		   server's, and the screen's copy of it is a second line of the same sentence. */
 		Set<Long> deletable = mayHe.may(CompetitorApi.OVER_THE_MEMBERS)
-				? neverMembers.whoOf(monies.keySet()) : Set.of();
+				? new java.util.HashSet<>(neverMembers.whoOf(monies.keySet())) : new java.util.HashSet<>();
+
+		/* AND NOT WHILE A LINE OF A STATEMENT THAT WAITS IS PAIRED WITH HIM (owner, 20.12.2026, R2: „uparena
+		   nepotvrđena uplata blokira „Obriši prijavu” dok se ne razreši ili odveže”), the rule the route behind the
+		   button asks (`ARegistrationIsDeletedApi`), so the old screen and the new one meet it on the same day. */
+		deletable.removeAll(statements.paired().keySet());
 
 		LocalDate today = LocalDate.ofInstant(clock.instant(), SeasonClock.ZONE);
 

@@ -36,15 +36,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 
 /**
- * TAKING A BANK STATEMENT ON THE PAYMENTS SCREEN, END TO END: what books by itself, what waits and why,
- * whom a waiting line is suggested for, and that nothing is booked twice.
+ * TAKING A BANK STATEMENT, END TO END: that nothing books itself, what is reliable, what waits for a person and
+ * why, whom a waiting line is suggested for, and that nothing is booked twice.
  *
- * <p>The decisions are the owner's of 24.10.2026 (PDL „Učitavanje izvoda iz banke na ekranu Uplate"):
- * „Kad poziv na broj imenuje člana i sezonu (YYYYNNNNNN) i iznos je tačno očekivani, uplata se evidentira
- * sama. Sve ostalo (manji ili veći iznos, nepoznat broj) ide na ručnu potvrdu."; since 26.11.2026 „Uplata
- * bez poziva na broj knjiži se sama po imenu kad imenu i prezimenu uplatioca odgovara tačno jedan član"
- * and „Ime unutar teksta uplatioca daje predlog, nikad knjiženje"; „Server pamti broj izvoda i stavke (da se
- * isti izvod ne knjiži dvaput)".
+ * <p>The decisions: „Uvoz izvoda ne knjiži ništa sam. Sve stavke idu u predlog; pouzdano uparene se potvrđuju jednim
+ * klikom („Potvrdi sve pouzdane (N)”)." (owner, 19.12.2026), over what booked by itself until then and is reliable
+ * now (24.10.2026, „Kad poziv na broj imenuje člana i sezonu (YYYYNNNNNN) i iznos je tačno očekivani"; 26.11.2026,
+ * the payer's name being one member); „Ime unutar teksta uplatioca daje predlog, nikad knjiženje"; „Server pamti
+ * broj izvoda i stavke (da se isti izvod ne knjiži dvaput)". And what a person does with a line: the group
+ * confirmation, the unbinding, the credit of an exempt member (owner, 19.12.2026 and 20.12.2026).
  *
  * <p><b>The clock is {@code PaymentApiTest}'s</b>, 20 October 2027: the season being paid for is 2028,
  * and a member in Serbia born in 1990 is expected to send 4.200 dinars. So a reference of the season is
@@ -125,19 +125,20 @@ class StatementApiTest {
 	}
 
 	/* ------------------------------------------------------------------------------------
-	   WHAT BOOKS BY ITSELF
+	   NOTHING BOOKS ITSELF, AND WHAT DID IS RELIABLE
 	   ------------------------------------------------------------------------------------ */
 
 	/**
-	 * A REFERENCE OF THIS SEASON AND EXACTLY THE EXPECTED AMOUNT BOOKS BY ITSELF, as the payments screen
-	 * would book it: one payment of the member the reference names, {@code ips}, the reference on it,
-	 * what arrived as what arrived, recorded by whoever took the statement, and his membership.
+	 * A REFERENCE OF THIS SEASON AND EXACTLY THE EXPECTED AMOUNT BOOKS NOTHING AT THE TAKING AND IS RELIABLE
+	 * (owner, 19.12.2026), and „Potvrdi sve pouzdane" books it as the payments screen would: one payment of the
+	 * member the reference names, {@code ips}, the reference on it, what arrived as what arrived, recorded by whoever
+	 * confirmed it, and his membership.
 	 *
 	 * <p>The second payment on the statement names another member and sends another amount, so a booking
 	 * that took the amount or the member off the wrong line is a booking of the wrong man.
 	 */
 	@Test
-	void aReferenceOfThisSeasonAndTheExpectedAmountIsBookedToTheMemberItNames() throws Exception {
+	void aReferenceOfThisSeasonAndTheExpectedAmountIsReliableAndBookedOnlyWhenConfirmed() throws Exception {
 		long marko = competitor("000027", "Marko", "Markovic", A_TOWN_IN_SERBIA);
 		long janko = competitor("000031", "Janko", "Jankovic", A_TOWN_IN_SERBIA);
 
@@ -146,10 +147,12 @@ class StatementApiTest {
 				.credit("MARKO MARKOVIĆ, ULICA 1, BEOGRAD", EXPECTED, "2028000027", order())
 				.fee("19.50", order()));
 
-		assertThat(taken.get("bookedNow").asInt()).isEqualTo(1);
-		assertThat(states(taken)).containsExactly("waiting", "booked");
-		assertThat(taken.get("lines").get(1).get("member").get("competitorId").asLong()).isEqualTo(marko);
-		assertThat(taken.get("lines").get(0).get("waitsBecause").asString()).isEqualTo("notTheExpectedAmount");
+		assertThat(states(taken)).containsExactly("waiting", "waiting");
+		assertThat(field(taken, "waitsBecause")).containsExactly("notTheExpectedAmount", "reliable");
+		assertThat(candidates(taken, 1)).containsExactly(marko);
+		assertThat(paymentCount()).as("the taking booked a line by itself").isZero();
+
+		assertThat(confirmedReliable(lineId(taken, 1))).containsExactly("booked");
 
 		assertThat(db.sql("select competitor_id || '|' || season || '|' || reference || '|' || method || '|'"
 						+ " || received || '|' || recorded_by_name from payment")
@@ -170,7 +173,8 @@ class StatementApiTest {
 	/**
 	 * LESS, MORE, A REFERENCE OF ANOTHER SEASON, A REFERENCE THAT NAMES NOBODY, AND A MEMBER WHO PAYS IN
 	 * EURO: each waits, each with its own reason, and nothing is booked. The member the reference names is
-	 * still suggested, whatever season it names.
+	 * still suggested, whatever season it names. A line whose reference and payer name nobody is „Verovatno nije
+	 * članarina" (owner, 20.12.2026, phase 3 (e)).
 	 */
 	@Test
 	void everythingElseWaitsForAPersonWithItsReason() throws Exception {
@@ -187,10 +191,9 @@ class StatementApiTest {
 				.credit("IZ INOSTRANSTVA", EXPECTED, "2028000044", order())
 				.credit("KRATAK BROJ", EXPECTED, "202800004", order()));
 
-		assertThat(taken.get("bookedNow").asInt()).isZero();
 		assertThat(states(taken)).containsOnly("waiting");
 		assertThat(field(taken, "waitsBecause")).containsExactly("notTheExpectedAmount", "notTheExpectedAmount",
-				"anotherSeason", "unknownReference", "notInDinars", "unknownReference");
+				"anotherSeason", "nobodyNamed", "notInDinars", "nobodyNamed");
 		assertThat(firstCandidates(taken)).containsExactly(less, more, earlier, null, abroad, null);
 		assertThat(db.sql("select count(*) from payment").query(Long.class).single()).isZero();
 		assertThat(db.sql("select count(*) from membership").query(Long.class).single()).isZero();
@@ -224,12 +227,12 @@ class StatementApiTest {
 	   ------------------------------------------------------------------------------------ */
 
 	/**
-	 * THE ONE MEMBER OF THE PAYER'S NAME IS BOOKED BY ITSELF (owner, 26.11.2026): „Uplata bez poziva na broj
-	 * knjiži se sama po imenu kad imenu i prezimenu uplatioca odgovara tačno jedan član, iznos je tačno onaj
-	 * koji se od njega očekuje, a član za tu sezonu još nije aktivan." In either order of the two names and
-	 * whether or not his bank kept the Serbian letters (owner, 27.11.2026), as the suggestion compared them.
+	 * THE ONE MEMBER OF THE PAYER'S NAME IS RELIABLE (owner, 26.11.2026, and since 19.12.2026 „ni po imenu se ne
+	 * knjiži samo, nego ulazi u „Potvrdi pouzdane""): „kad imenu i prezimenu uplatioca odgovara tačno jedan član, iznos
+	 * je tačno onaj koji se od njega očekuje, a član za tu sezonu još nije aktivan." In either order of the two names
+	 * and whether or not his bank kept the Serbian letters (owner, 27.11.2026), as the suggestion compared them.
 	 *
-	 * <p>Booked as a reference books: {@code ips}, what arrived, by whoever took the statement, and with no
+	 * <p>Booked when confirmed as a reference books: {@code ips}, what arrived, by whoever confirmed it, and with no
 	 * reference, because none arrived. Djordje held 2027 and not 2028, so a season ago is not „already
 	 * active" for the season the line is taken for.
 	 *
@@ -238,7 +241,7 @@ class StatementApiTest {
 	 * the name books him; every line is another member, so a booking off the wrong line books the wrong man.
 	 */
 	@Test
-	void aPaymentWithoutAReferenceIsBookedToTheOneMemberOfThePayersName() throws Exception {
+	void aPaymentWithoutAReferenceIsReliableForTheOneMemberOfThePayersName() throws Exception {
 		long decoy = competitor("000001", "Aca", "Aleksić", A_TOWN_IN_SERBIA);
 		long valentina = competitor("000043", "Valentina", "Suslov", A_TOWN_IN_SERBIA);
 		long dusko = competitor("000004", "Duško", "Kunić", A_TOWN_IN_SERBIA);
@@ -253,10 +256,14 @@ class StatementApiTest {
 				.credit("ČOLIĆ ĐORĐE", EXPECTED, null, order());
 		JsonNode taken = taken(statement);
 
-		assertThat(taken.get("bookedNow").asInt()).isEqualTo(3);
-		assertThat(states(taken)).containsOnly("booked");
-		assertThat(List.of(member(taken, 0), member(taken, 1), member(taken, 2)))
-				.containsExactly(valentina, dusko, djordje);
+		assertThat(states(taken)).containsOnly("waiting");
+		assertThat(field(taken, "waitsBecause")).containsOnly("reliable");
+		assertThat(firstCandidates(taken)).containsExactly(valentina, dusko, djordje);
+		assertThat(paymentCount()).isZero();
+
+		assertThat(confirmedReliable(lineId(taken, 0), lineId(taken, 1), lineId(taken, 2)))
+				.containsExactly("booked", "booked", "booked");
+		assertThat(states(taken(statement))).containsOnly("booked");
 		assertThat(db.sql("select competitor_id || '|' || season || '|' || coalesce(reference, '-') || '|' || method"
 						+ " || '|' || received || '|' || recorded_by_name from payment order by competitor_id")
 				.query(String.class).list())
@@ -267,7 +274,7 @@ class StatementApiTest {
 				.query(Long.class).single()).isZero();
 
 		/* AND TAKEN AGAIN IT BOOKS NOTHING MORE („da se isti izvod ne knjiži dvaput"). */
-		assertThat(taken(statement).get("bookedNow").asInt()).isZero();
+		taken(statement);
 		assertThat(paymentCount()).isEqualTo(3);
 	}
 
@@ -280,7 +287,8 @@ class StatementApiTest {
 	 * potvrdi" (owner, 26.11.2026), and both are suggested;
 	 * <li>a payer who is no member's name suggests nobody;
 	 * <li>a registration with no member number yet (owner, 27.11.2026): „Prijavljen koji još nema članski
-	 * broj se po imenu ne knjiži sam; njegova uplata ostaje predlog sa „Potvrdi"";
+	 * broj se po imenu ne knjiži sam; njegova uplata ostaje predlog sa „Potvrdi"", and since 20.12.2026 (phase 3
+	 * (b)) it is for a person, with a word of its own;
 	 * <li>the name only inside the payer's text, the post office's own line of statement 10 (owner,
 	 * 26.11.2026): „Ime unutar teksta uplatioca daje predlog, nikad knjiženje";
 	 * <li>the whole name of one member and another member's name inside the rest of the text, because „adresa
@@ -305,9 +313,9 @@ class StatementApiTest {
 				.credit("POSTA ZA MILEVIC BRANKO STEVANA OPACICA 30 BEOGRAD", EXPECTED, null, order())
 				.credit("MARKO MARKOVIC, KOD PETAR PETROVIC, BEOGRAD", EXPECTED, null, order()));
 
-		assertThat(taken.get("bookedNow").asInt()).isZero();
 		assertThat(states(taken)).containsOnly("waiting");
-		assertThat(field(taken, "waitsBecause")).containsOnly("noReference");
+		assertThat(field(taken, "waitsBecause")).containsExactly("noReference", "nobodyNamed", "noNumber",
+				"noReference", "noReference");
 		assertThat(candidates(taken, 0)).containsExactlyInAnyOrder(ana, anotherAna);
 		assertThat(candidates(taken, 1)).isEmpty();
 		assertThat(candidates(taken, 2)).containsExactly(mila);
@@ -323,10 +331,10 @@ class StatementApiTest {
 	 * purpose too would make the line „a second name in it" and leave it waiting.
 	 *
 	 * <p>The other line pays under a name that is nobody's and writes a member's name only in the purpose,
-	 * so it books nobody. Every line is another member, so a booking off the wrong line books the wrong man.
+	 * so it names nobody. Every line is another member, so a line read off the wrong line names the wrong man.
 	 */
 	@Test
-	void aNameInThePurposeOfAPaymentNeitherStopsABookingNorMakesOne() throws Exception {
+	void aNameInThePurposeOfAPaymentNeitherStopsALineBeingReliableNorMakesOne() throws Exception {
 		long valentina = competitor("000043", "Valentina", "Suslov", A_TOWN_IN_SERBIA);
 		long marko = competitor("000027", "Marko", "Markovic", A_TOWN_IN_SERBIA);
 		long petar = competitor("000028", "Petar", "Petrović", A_TOWN_IN_SERBIA);
@@ -335,14 +343,10 @@ class StatementApiTest {
 				.credit("Valentina Suslov", EXPECTED, null, order(), "Clanarina za Marko Markovic")
 				.credit("DONATOR", EXPECTED, null, order(), "Clanarina za Petar Petrovic"));
 
-		assertThat(taken.get("bookedNow").asInt()).isEqualTo(1);
-		assertThat(states(taken)).containsExactly("booked", "waiting");
-		assertThat(member(taken, 0)).isEqualTo(valentina);
-		assertThat(db.sql("select competitor_id from payment").query(Long.class).list())
-				.containsExactly(valentina);
+		assertThat(field(taken, "waitsBecause")).containsExactly("reliable", "nobodyNamed");
+		assertThat(candidates(taken, 0)).containsExactly(valentina).doesNotContain(marko);
 		assertThat(candidates(taken, 1)).isEmpty();
-		assertThat(db.sql("select count(*) from payment where competitor_id in (?, ?)").params(marko, petar)
-				.query(Long.class).single()).isZero();
+		assertThat(candidates(taken, 1)).doesNotContain(petar);
 	}
 
 	/**
@@ -390,18 +394,19 @@ class StatementApiTest {
 				.credit("RANIJA SEZONA", EXPECTED, "2027000047", order())
 				.credit("KRATAK BROJ", EXPECTED, "202800004", order()));
 
-		assertThat(taken.get("bookedNow").asInt()).isZero();
 		assertThat(field(taken, "waitsBecause")).containsExactly("notTheExpectedAmount", "notTheExpectedAmount",
 				"notTheExpectedAmount", "notInDinars", "unknownReference", "anotherSeason", "unknownReference");
 		assertThat(paymentCount()).isZero();
 	}
 
 	/**
-	 * ONE MEMBER ON TWO LINES, AND LINES BY REFERENCE AND BY NAME ON ONE STATEMENT. The first line of his
-	 * books him and the second finds him active and waits; a reference and a name book side by side.
+	 * ONE MEMBER ON TWO LINES OF ONE SEASON, BESIDE A RELIABLE REFERENCE OF ANOTHER MEMBER: „Dve različite stavke
+	 * izvoda za istog takmičara i istu sezonu idu obe na ručnu proveru i ne ulaze u „Potvrdi sve pouzdane”" (owner,
+	 * 20.12.2026, R4, 2). Each of his lines alone would be reliable; Janko's stays reliable, so the word is about
+	 * the man and not about the statement.
 	 */
 	@Test
-	void oneMemberOnTwoLinesIsBookedOnceBesideAReferenceBooking() throws Exception {
+	void oneMemberOnTwoLinesOfOneSeasonSendsBothToAPersonBesideAReliableReference() throws Exception {
 		long marko = competitor("000027", "Marko", "Markovic", A_TOWN_IN_SERBIA);
 		long janko = competitor("000031", "Janko", "Jankovic", A_TOWN_IN_SERBIA);
 
@@ -410,11 +415,10 @@ class StatementApiTest {
 				.credit("JANKO JANKOVIĆ, ULICA 2", EXPECTED, "2028000031", order())
 				.credit("MARKOVIĆ MARKO", EXPECTED, null, order()));
 
-		assertThat(taken.get("bookedNow").asInt()).isEqualTo(2);
-		assertThat(states(taken)).containsExactly("booked", "booked", "alreadyRecorded");
-		assertThat(member(taken, 0)).isEqualTo(marko);
-		assertThat(member(taken, 1)).isEqualTo(janko);
-		assertThat(paymentCount()).isEqualTo(2);
+		assertThat(states(taken)).containsOnly("waiting");
+		assertThat(field(taken, "waitsBecause")).containsExactly("twoLines", "reliable", "twoLines");
+		assertThat(firstCandidates(taken)).containsExactly(marko, janko, marko);
+		assertThat(paymentCount()).isZero();
 	}
 
 	/**
@@ -459,7 +463,6 @@ class StatementApiTest {
 				.credit("DUŠKO KUNIĆ, KRALJEVAČKIH ŽRTAVA 1, BEOGRAD", EXPECTED, "2028000004", order())
 				.credit("ANA ANIĆ", EXPECTED, null, order()));
 
-		assertThat(taken.get("bookedNow").asInt()).isZero();
 		assertThat(states(taken)).containsExactly("alreadyRecorded", "alreadyRecorded", "waiting");
 		assertThat(taken.get("lines").get(0).get("member").get("memberNumber").asString()).isEqualTo("000004");
 		assertThat(db.sql("select count(*) from payment").query(Long.class).single()).isEqualTo(2);
@@ -471,8 +474,8 @@ class StatementApiTest {
 	   ------------------------------------------------------------------------------------ */
 
 	/**
-	 * THE SAME STATEMENT TAKEN TWICE BOOKS NOTHING THE SECOND TIME and is not refused: it answers the
-	 * lines as they stand, the booked one still booked.
+	 * THE SAME STATEMENT TAKEN TWICE ADDS NOTHING THE SECOND TIME and is not refused: it answers the lines as they
+	 * stand, the one confirmed meanwhile booked („Ponovni uvoz iste transakcije nije druga stavka", owner, 20.12.2026).
 	 */
 	@Test
 	void theSameStatementTakenTwiceBooksNothingTheSecondTime() throws Exception {
@@ -483,10 +486,11 @@ class StatementApiTest {
 				.credit("NEKO DRUGI", "100.00", null, order());
 
 		JsonNode first = taken(statement);
+
+		assertThat(confirmedReliable(lineId(first, 0))).containsExactly("booked");
+
 		JsonNode second = taken(statement);
 
-		assertThat(first.get("bookedNow").asInt()).isEqualTo(1);
-		assertThat(second.get("bookedNow").asInt()).isZero();
 		assertThat(states(second)).containsExactly("booked", "waiting");
 		assertThat(db.sql("select count(*) from payment").query(Long.class).single()).isEqualTo(1);
 		assertThat(db.sql("select count(*) from bank_statement").query(Long.class).single()).isEqualTo(1);
@@ -503,14 +507,15 @@ class StatementApiTest {
 		long janko = competitor("000031", "Janko", "Jankovic", A_TOWN_IN_SERBIA);
 		String shared = order();
 
-		taken(statement(6).credit("MARKO MARKOVIĆ", EXPECTED, "2028000027", shared));
+		assertThat(confirmedReliable(lineId(taken(statement(6).credit("MARKO MARKOVIĆ", EXPECTED, "2028000027",
+				shared)), 0))).containsExactly("booked");
 
 		JsonNode second = taken(statement(7)
 				.credit("MARKO MARKOVIĆ", EXPECTED, "2028000027", shared)
 				.credit("JANKO JANKOVIĆ", EXPECTED, "2028000031", order()));
 
-		assertThat(second.get("bookedNow").asInt()).isEqualTo(1);
-		assertThat(states(second)).containsExactly("booked", "booked");
+		assertThat(states(second)).containsExactly("booked", "waiting");
+		assertThat(confirmedReliable(lineId(second, 1))).containsExactly("booked");
 		assertThat(db.sql("select competitor_id from payment order by competitor_id").query(Long.class).list())
 				.containsExactly(marko, janko);
 		assertThat(db.sql("select count(*) from bank_statement_line").query(Long.class).single()).isEqualTo(2);
@@ -535,7 +540,8 @@ class StatementApiTest {
 	/**
 	 * THE LINES THAT WAIT, OVER EVERY STATEMENT, OLDEST FIRST: not the booked one; the one already recorded
 	 * stays, marked so, until it is set aside (owner, 26.10.2026); and a booked one whose payment has since
-	 * been cancelled waits again.
+	 * been cancelled waits again, for a person: „Sezona u kojoj član ima samo storniranu uplatu: nova stavka ide na
+	 * ručnu proveru" (owner, 20.12.2026, phase 3 (c)).
 	 */
 	@Test
 	void theWaitingLinesAreEveryLineNotBookedAndTheAlreadyRecordedStayMarked() throws Exception {
@@ -545,10 +551,10 @@ class StatementApiTest {
 		bookedByHand(dusko);
 
 		taken(statement(10).dated("20.11.2027").credit("JANKO JANKOVIĆ", "10.00", null, order()));
-		taken(statement(9).dated("19.11.2027")
+		assertThat(confirmedReliable(lineId(taken(statement(9).dated("19.11.2027")
 				.credit("MARKO MARKOVIĆ", EXPECTED, "2028000027", order())
 				.credit("DUŠKO KUNIĆ", EXPECTED, null, order())
-				.credit("NEKO TREĆI", "50.00", null, order()));
+				.credit("NEKO TREĆI", "50.00", null, order())), 0))).containsExactly("booked");
 
 		JsonNode first = waiting();
 
@@ -560,14 +566,21 @@ class StatementApiTest {
 		assertThat(setAsideAs(first.get(0).get("id").asLong(), moderatorCookie).getStatus()).isEqualTo(204);
 		assertThat(payers(waiting())).containsExactly("NEKO TREĆI", "JANKO JANKOVIĆ");
 
-		/* AND A CANCELLED PAYMENT, as the member's row cancels one: the row goes and the line waits. */
-		db.sql("delete from membership where competitor_id = ?").param(marko).update();
-		db.sql("delete from payment where competitor_id = ?").param(marko).update();
+		/* AND A CANCELLED PAYMENT, as the member's box cancels one: the payment stays cancelled, the line waits. */
+		MockHttpServletResponse cancelled = http.perform(org.springframework.test.web.servlet.request
+						.MockMvcRequestBuilders.delete("/api/members/000027/membership").with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, moderatorCookie))
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("{\"basis\": \"payment\", \"season\": " + SEASON
+								+ ", \"reason\": \"paymentReversed\"}"))
+				.andReturn().getResponse();
+
+		assertThat(cancelled.getStatus()).as(cancelled.getContentAsString()).isEqualTo(200);
 
 		JsonNode again = waiting();
 
 		assertThat(payers(again)).containsExactly("MARKO MARKOVIĆ", "NEKO TREĆI", "JANKO JANKOVIĆ");
-		assertThat(again.get(0).get("waitsBecause").asString()).isEqualTo("notBooked");
+		assertThat(again.get(0).get("waitsBecause").asString()).isEqualTo("aCancelledPayment");
 		assertThat(again.get(0).get("candidates").get(0).get("competitorId").asLong()).isEqualTo(marko);
 	}
 
@@ -601,29 +614,37 @@ class StatementApiTest {
 	}
 
 	/**
-	 * A MEMBER ON TWO LINES IS BOOKED BY THE LINE THE BANK PRINTED FIRST, WHATEVER THE ORDER NUMBERS RUN (PENDING,
-	 * review of PR 844, 28.11.2026). The lines are written in the order of their numbers, and a member's two lines
-	 * tie in the sort that takes the members' rows in one order, so the tie must be broken by the position the line was
-	 * printed at and not by the order it was written in: this statement prints the larger number first, which is the
-	 * line written second. The one that books is the one at position 1, and the other finds him active.
+	 * TWO LINES OF ONE MAN ARE A COLLISION ONLY IN ONE SEASON, AND OVER EVERY STATEMENT: „Stavke za istu osobu u dve
+	 * različite sezone nisu kolizija." (owner, 20.12.2026, R4, 2). His first line was taken for the season before
+	 * (the season of a line is the clock's at the taking, so it is set as a taking of a year ago would have set it):
+	 * it waits for a person because that season is not on sale any more („nikad ne ulazi u grupnu potvrdu", phase 3
+	 * (d)), and the line of this season stays reliable. A second line of THIS season, on another statement, sends
+	 * both of this season's lines to a person, and the earlier season's keeps its own word.
 	 */
 	@Test
-	void aMemberOnTwoLinesIsBookedByTheLinePrintedFirstWhateverTheOrderNumbersRun() throws Exception {
+	void twoLinesOfOneManCollideOnlyInOneSeasonAndOverEveryStatement() throws Exception {
 		long member = competitor("000052", "Dvaput", "Stampan", A_TOWN_IN_SERBIA);
-		String larger = String.format("59%014d (19%014d-1)", 9102, 9102);
-		String smaller = String.format("59%014d (19%014d-1)", 9101, 9101);
 
-		JsonNode taken = taken(statement(33).credit("DVAPUT STAMPAN", EXPECTED, null, larger)
-				.credit("STAMPAN DVAPUT", EXPECTED, null, smaller));
+		long earlier = lineId(taken(statement(33).credit("DVAPUT STAMPAN", EXPECTED, null, order())), 0);
+		db.sql("update bank_statement_line set season = ? where id = ?").params(SEASON - 1, earlier).update();
 
-		assertThat(taken.get("bookedNow").asInt()).isEqualTo(1);
-		assertThat(db.sql("select position from bank_statement_line where payment_id is not null")
-				.query(Integer.class).list())
-				.as("the member was booked by the line that was printed second")
-				.containsExactly(1);
+		JsonNode now = taken(statement(34).credit("STAMPAN DVAPUT", EXPECTED, null, order()));
+
+		assertThat(field(now, "waitsBecause")).containsExactly("reliable");
+		assertThat(states(waiting())).containsExactly("waiting", "waiting");
+		assertThat(waiting().get(0).get("waitsBecause").asString()).isEqualTo("notTheSeasonOnSale");
+
+		/* THE ANSWER TO THE TAKING ITSELF, which shows only the lines of this statement, still counts the line of the
+		   earlier one: two lines are asked over every line that waits, not over the lines a request asks about. */
+		assertThat(field(taken(statement(35).credit("DVAPUT STAMPAN, ULICA 5", EXPECTED, null, order())), "waitsBecause"))
+				.containsExactly("twoLines");
+
+		List<String> words = new ArrayList<>();
+		waiting().forEach(line -> words.add(line.get("waitsBecause").asString()));
+
+		assertThat(words).containsExactly("notTheSeasonOnSale", "twoLines", "twoLines");
 		assertThat(db.sql("select count(*) from payment where competitor_id = ?").param(member)
-				.query(Long.class).single()).isEqualTo(1);
-		assertThat(states(taken)).containsExactlyInAnyOrder("booked", "alreadyRecorded");
+				.query(Long.class).single()).isZero();
 	}
 
 	/** A STATEMENT WITH NOTHING BUT THE BANK'S CHARGES ON IT is taken, and has no payment to show. */
@@ -660,7 +681,7 @@ class StatementApiTest {
 		assertThat(line.get("statement").asInt()).isEqualTo(11);
 		assertThat(line.get("dated").asString()).isEqualTo("2027-11-19");
 		assertThat(line.get("season").asInt()).isEqualTo(SEASON);
-		assertThat(line.get("waitsBecause").asString()).isEqualTo("unknownReference");
+		assertThat(line.get("waitsBecause").asString()).isEqualTo("nobodyNamed");
 	}
 
 	/* ------------------------------------------------------------------------------------
@@ -731,10 +752,10 @@ class StatementApiTest {
 		MockHttpServletResponse answer = booked(marko, "4100.00", markos);
 
 		assertThat(answer.getStatus()).as(answer.getContentAsString()).isEqualTo(201);
-		assertThat(db.sql("select l.id || ' ' || p.competitor_id || ' ' || p.received || ' ' || coalesce(l.waits_because,"
-						+ " 'nothing') from bank_statement_line l join payment p on p.id = l.payment_id")
+		assertThat(db.sql("select l.id || ' ' || p.competitor_id || ' ' || p.received"
+						+ " from bank_statement_line l join payment p on p.id = l.payment_id")
 				.query(String.class).list())
-				.containsExactly(markos + " " + marko + " 4100.00 nothing");
+				.containsExactly(markos + " " + marko + " 4100.00");
 		assertThat(payers(waiting())).containsExactly("JANKO JANKOVIĆ");
 		assertThat(db.sql("select payment_id is null from bank_statement_line where id = ?").param(janko)
 				.query(Boolean.class).single()).isTrue();
@@ -891,7 +912,7 @@ class StatementApiTest {
 
 		ASyntheticStatement statement = statement(24).credit("MARKO MARKOVIĆ", EXPECTED, "2028000027", order());
 
-		assertThat(states(taken(statement))).containsExactly("booked");
+		assertThat(confirmedReliable(lineId(taken(statement), 0))).containsExactly("booked");
 
 		competitor("000099", "Marko", "Markovic", A_TOWN_IN_SERBIA);
 		db.sql("delete from competitor where id = ?").param(marko).update();
@@ -939,6 +960,7 @@ class StatementApiTest {
 				.credit("MARKO MARKOVIĆ", EXPECTED, "2028000027", order())
 				.credit("DONATOR", "10.00", null, order()));
 
+		assertThat(confirmedReliable(lineId(taken, 0))).containsExactly("booked");
 		assertThat(setAsideAs(lineId(taken, 1), moderatorCookie).getStatus()).isEqualTo(204);
 		assertThat(refusalOf(setAsideAs(lineId(taken, 1), moderatorCookie), 409)).isEqualTo("theStatementLineIsSettled");
 		assertThat(refusalOf(setAsideAs(lineId(taken, 0), moderatorCookie), 409)).isEqualTo("theStatementLineIsSettled");
@@ -959,6 +981,349 @@ class StatementApiTest {
 				.query(Long.class).single()).isZero();
 	}
 
+	/* ------------------------------------------------------------------------------------
+	   „POTVRDI SVE POUZDANE (N)" (owner, 19.12.2026)
+	   ------------------------------------------------------------------------------------ */
+
+	/**
+	 * THE GROUP BOOKS THE LINES IT NAMES THAT ARE STILL RELIABLE, AND SAYS WHAT EACH CAME TO. Six reliable lines of six
+	 * men, every one with exactly the expected amount and a reference of the season:
+	 * <ul>
+	 * <li>Prvi is named and books;
+	 * <li>Drugi is reliable and NOT named: „Potvrdi sve pouzdane (N)" is what the person saw, so a line read as
+	 * reliable when the group arrives is not booked unless he sent it;
+	 * <li>Treći was confirmed alone while the window was open („Stavka proknjižena pojedinačno dok je prozor otvoren ne
+	 * ulazi više u grupnu potvrdu"), and Četvrti set aside: both are settled;
+	 * <li>Peti was freed of the fee meanwhile, so he holds the season and his line is for a person now: not reliable;
+	 * <li>Šesti sent less, which was never reliable; and a key that is no line is settled.
+	 * </ul>
+	 * Every one of them is another man, so a booking written for the wrong line books the wrong man.
+	 */
+	@Test
+	void theGroupBooksTheLinesItNamesThatAreStillReliableAndSaysWhatEachCameTo() throws Exception {
+		long prvi = competitor("000061", "Prvi", "Pouzdan", A_TOWN_IN_SERBIA);
+		long drugi = competitor("000062", "Drugi", "Pouzdan", A_TOWN_IN_SERBIA);
+		long treci = competitor("000063", "Treci", "Pouzdan", A_TOWN_IN_SERBIA);
+		competitor("000064", "Cetvrti", "Pouzdan", A_TOWN_IN_SERBIA);
+		long peti = competitor("000065", "Peti", "Pouzdan", A_TOWN_IN_SERBIA);
+		competitor("000066", "Sesti", "Pouzdan", A_TOWN_IN_SERBIA);
+
+		JsonNode taken = taken(statement(40)
+				.credit("PRVI POUZDAN", EXPECTED, "2028000061", order())
+				.credit("DRUGI POUZDAN", EXPECTED, "2028000062", order())
+				.credit("TRECI POUZDAN", EXPECTED, "2028000063", order())
+				.credit("CETVRTI POUZDAN", EXPECTED, "2028000064", order())
+				.credit("PETI POUZDAN", EXPECTED, "2028000065", order())
+				.credit("SESTI POUZDAN", "4100.00", "2028000066", order()));
+
+		assertThat(field(taken, "waitsBecause")).containsExactly("reliable", "reliable", "reliable", "reliable",
+				"reliable", "notTheExpectedAmount");
+
+		assertThat(booked(treci, EXPECTED, lineId(taken, 2)).getStatus()).isEqualTo(201);
+		assertThat(setAsideAs(lineId(taken, 3), moderatorCookie).getStatus()).isEqualTo(204);
+		db.sql("insert into membership (competitor_id, season, basis, decided_by_name, decided_at)"
+						+ " values (?, ?, 'feeExempt', 'Probni Odbor', timestamptz '2027-11-20 10:00:00+00')")
+				.params(peti, SEASON).update();
+
+		assertThat(confirmedReliable(lineId(taken, 0), lineId(taken, 2), lineId(taken, 3), lineId(taken, 4),
+				lineId(taken, 5), 999999L))
+				.containsExactly("booked", "settled", "settled", "notReliable", "notReliable", "settled");
+
+		assertThat(db.sql("select competitor_id || '|' || season || '|' || coalesce(reference, '-') || '|' || method"
+						+ " || '|' || received from payment order by competitor_id").query(String.class).list())
+				.containsExactly(prvi + "|2028|2028000061|ips|4200.00", treci + "|2028|-|ips|4200.00");
+		assertThat(db.sql("select count(*) from payment where competitor_id = ?").param(drugi)
+				.query(Long.class).single()).as("a reliable line the group did not name was booked").isZero();
+		assertThat(db.sql("select payment_id = (select id from payment where competitor_id = ?) from"
+						+ " bank_statement_line where id = ?").params(prvi, lineId(taken, 0))
+				.query(Boolean.class).single()).isTrue();
+	}
+
+	/**
+	 * THE GROUP BOOKS THROUGH THE ONE BODY „POTVRDI" BOOKS THROUGH, AND A REFUSAL OF IT IS SAID FOR THAT LINE ALONE: a
+	 * payment of another member typed by hand with Marko's reference keeps Marko's reliable line from being booked
+	 * (`theReferenceIsTaken`, {@code BookingAPayment}), and Janko's line beside it books.
+	 */
+	@Test
+	void aRefusalOfTheBookingIsSaidForItsLineAndTheOthersBook() throws Exception {
+		competitor("000027", "Marko", "Markovic", A_TOWN_IN_SERBIA);
+		long janko = competitor("000031", "Janko", "Jankovic", A_TOWN_IN_SERBIA);
+		long other = competitor("000032", "Treci", "Covek", A_TOWN_IN_SERBIA);
+
+		MockHttpServletResponse typed = http.perform(org.springframework.test.web.servlet.request
+						.MockMvcRequestBuilders.post("/api/payments").with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, moderatorCookie))
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("{\"competitorId\": " + other + ", \"received\": " + EXPECTED
+								+ ", \"useTheBalance\": false, \"method\": \"ips\", \"reference\": \"2028000027\"}"))
+				.andReturn().getResponse();
+
+		assertThat(typed.getStatus()).as(typed.getContentAsString()).isEqualTo(201);
+
+		JsonNode taken = taken(statement(41)
+				.credit("MARKO MARKOVIĆ", EXPECTED, "2028000027", order())
+				.credit("JANKO JANKOVIĆ", EXPECTED, "2028000031", order()));
+
+		MockHttpServletResponse answer = http.perform(org.springframework.test.web.servlet.request
+						.MockMvcRequestBuilders.post("/api/statements/lines/confirm-reliable").with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, moderatorCookie))
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("{\"lines\": [" + lineId(taken, 0) + ", " + lineId(taken, 1) + "]}"))
+				.andReturn().getResponse();
+		JsonNode outcomes = mapper.readTree(answer.getContentAsString(StandardCharsets.UTF_8));
+
+		assertThat(outcomes.get(0).get("outcome").asString()).isEqualTo("refused");
+		assertThat(outcomes.get(0).get("reason").asString()).isEqualTo("theReferenceIsTaken");
+		assertThat(outcomes.get(1).get("outcome").asString()).isEqualTo("booked");
+		assertThat(outcomes.get(1).get("reason").isNull()).isTrue();
+		assertThat(db.sql("select competitor_id from payment order by competitor_id").query(Long.class).list())
+				.containsExactly(janko, other);
+	}
+
+	/** A GROUP OF NOTHING IS A FORM NOT FILLED IN, and the group takes the tick of the payments. */
+	@Test
+	void aGroupOfNothingIsRefusedAndTheGroupTakesTheTick() throws Exception {
+		competitor("000027", "Marko", "Markovic", A_TOWN_IN_SERBIA);
+		long line = lineId(taken(statement(42).credit("MARKO MARKOVIĆ", EXPECTED, "2028000027", order())), 0);
+
+		for (String body : List.of("{}", "{\"lines\": []}", "{\"lines\": [null]}")) {
+			assertThat(refusalOf(postedAs("/api/statements/lines/confirm-reliable", body, moderatorCookie), 400))
+					.isEqualTo("theFormIsNotComplete");
+		}
+
+		String one = "{\"lines\": [" + line + "]}";
+
+		assertThat(postedAs("/api/statements/lines/confirm-reliable", one, noRightsCookie).getStatus()).isEqualTo(404);
+		assertThat(postedAs("/api/statements/lines/confirm-reliable", one, null).getStatus()).isEqualTo(401);
+		assertThat(paymentCount()).isZero();
+	}
+
+	/* ------------------------------------------------------------------------------------
+	   WHAT SENDS A RELIABLE MAN TO A PERSON (owner, 19.12.2026 and 20.12.2026)
+	   ------------------------------------------------------------------------------------ */
+
+	/**
+	 * „AKO OSOBA ZA ISTU SEZONU VEĆ IMA … EVIDENTIRANU UPLATU …, NOVA STAVKA IDE NA RUČNU PROVERU" (owner, 19.12.2026),
+	 * and „Sezona u kojoj član ima samo storniranu uplatu: nova stavka ide na ručnu proveru" (20.12.2026, phase 3 (c)).
+	 * Three men, each of whom the line would be reliable for on its own: one left the season on its payment
+	 * („Odustajanje", the payment stands without the membership), one had it cancelled, and the third has a payment
+	 * standing for the season BEFORE, which is no question about this one.
+	 */
+	@Test
+	void aPaymentThatStandsOrWasCancelledForTheSeasonSendsTheLineToAPerson() throws Exception {
+		long stands = competitor("000071", "Odustao", "Ranije", A_TOWN_IN_SERBIA);
+		long cancelled = competitor("000072", "Storniran", "Ranije", A_TOWN_IN_SERBIA);
+		long before = competitor("000073", "Proslogodisnji", "Platio", A_TOWN_IN_SERBIA);
+		bookedByHand(stands);
+		bookedByHand(cancelled);
+		cancelledAs(stands, "000071", SEASON, "withdrawal");
+		cancelledAs(cancelled, "000072", SEASON, "paymentReversed");
+		db.sql("insert into payment (competitor_id, season, price_row_id, amount, currency, fee, method, state,"
+						+ " recorded_at, recorded_by_name, received) values (?, ?, (select id from price_row"
+						+ " order by id limit 1), 4200.00, 'RSD', 0, 'ips', 'recorded', now(), 'Probni', 4200.00)")
+				.params(before, SEASON - 1).update();
+
+		JsonNode taken = taken(statement(43)
+				.credit("ODUSTAO RANIJE", EXPECTED, null, order())
+				.credit("STORNIRAN RANIJE", EXPECTED, null, order())
+				.credit("PROSLOGODISNJI PLATIO", EXPECTED, null, order()));
+
+		assertThat(field(taken, "waitsBecause")).containsExactly("aPaymentStands", "aCancelledPayment", "reliable");
+	}
+
+	/**
+	 * A LINE TAKEN FOR A SEASON NO LONGER ON SALE WAITS FOR A PERSON: „Stavka učitana do 20.11, a potvrđena od 21.11,
+	 * kupuje sezonu u prodaji na dan klika … takva stavka nikad ne ulazi u grupnu potvrdu" (owner, 20.12.2026, phase 3
+	 * (d)). The season it was taken for is set as a taking of a year ago set it, so the same line with this season
+	 * is reliable and the group books it; with the other it is not, and the group does not.
+	 */
+	@Test
+	void aLineOfASeasonNoLongerOnSaleIsNeverInTheGroup() throws Exception {
+		competitor("000027", "Marko", "Markovic", A_TOWN_IN_SERBIA);
+		long line = lineId(taken(statement(44).credit("MARKO MARKOVIĆ", EXPECTED, null, order())), 0);
+
+		db.sql("update bank_statement_line set season = ? where id = ?").params(SEASON - 1, line).update();
+
+		assertThat(waiting().get(0).get("waitsBecause").asString()).isEqualTo("notTheSeasonOnSale");
+		assertThat(confirmedReliable(line)).containsExactly("notReliable");
+		assertThat(paymentCount()).isZero();
+
+		db.sql("update bank_statement_line set season = ? where id = ?").params(SEASON, line).update();
+
+		assertThat(confirmedReliable(line)).containsExactly("booked");
+	}
+
+	/* ------------------------------------------------------------------------------------
+	   „ODVEŽI STAVKU" (owner, 20.12.2026)
+	   ------------------------------------------------------------------------------------ */
+
+	/**
+	 * A LINE PAIRED WITH A MAN IS UNBOUND FROM HIM, WITH WHO AND WHEN, AND RETURNS TO A PERSON: „stavka izvoda se vraća
+	 * u „Ručnu proveru”, uz zapis ko i kad, bez obaveznog razloga." From then on it names nobody, so it is no task of
+	 * his and is not reliable even with the amount and the name that made it so. His other line, paired with him for
+	 * the same season, is not unbound with it.
+	 */
+	@Test
+	void aLineUnboundFromTheManItWasPairedWithNamesHimNoMoreAndWaitsForAPerson() throws Exception {
+		long mila = competitor("000081", "Mila", "Milic", A_TOWN_IN_SERBIA);
+
+		JsonNode taken = taken(statement(45)
+				.credit("MILA MILIC", EXPECTED, null, order())
+				.credit("MILIC MILA, ULICA 3", "100.00", null, order()));
+
+		assertThat(firstCandidates(taken)).containsExactly(mila, mila);
+
+		assertThat(postedAs(unbindAt(lineId(taken, 0)), whom(mila), moderatorCookie).getStatus()).isEqualTo(204);
+
+		assertThat(db.sql("select competitor_id || ' ' || unbound_by_name || ' ' || (unbound_at = ?) || ' '"
+						+ " || (unbound_by = (select id from account where email = ?)) from bank_statement_line_unbound"
+						+ " where line_id = ?").params(Timestamp.from(NOW), MODERATOR, lineId(taken, 0))
+				.query(String.class).single())
+				.isEqualTo(mila + " Blagajnik Izvoda true true");
+
+		JsonNode lines = waiting();
+
+		assertThat(lines.get(0).get("candidates")).isEmpty();
+		assertThat(lines.get(0).get("waitsBecause").asString()).isEqualTo("unbound");
+		assertThat(lines.get(1).get("candidates").get(0).get("competitorId").asLong()).isEqualTo(mila);
+		assertThat(confirmedReliable(lineId(taken, 0))).containsExactly("notReliable");
+	}
+
+	/**
+	 * A LINE NAMING TWO NAMESAKES IS PAIRED WITH NOBODY, SO NEITHER IS UNBOUND FROM IT; and once one of them is unbound
+	 * through his own line… there is no such line: „Odveži" stands only where the line is paired with that man. The
+	 * refusals: a line paired with somebody else, a line already recorded, a line settled, a line nobody kept, a form
+	 * with nobody in it, and the tick.
+	 */
+	@Test
+	void aLineIsUnboundOnlyFromTheOneManItIsPairedWith() throws Exception {
+		long ana = competitor("000006", "Ana", "Anić", A_TOWN_IN_SERBIA);
+		competitor("000007", "Ana", "Anić", A_TOWN_IN_SERBIA);
+		long marko = competitor("000027", "Marko", "Markovic", A_TOWN_IN_SERBIA);
+		long dusko = competitor("000004", "Duško", "Kunić", A_TOWN_IN_SERBIA);
+		bookedByHand(dusko);
+
+		JsonNode taken = taken(statement(46)
+				.credit("ANA ANIĆ", EXPECTED, null, order())
+				.credit("MARKO MARKOVIĆ", EXPECTED, null, order())
+				.credit("DUŠKO KUNIĆ", EXPECTED, null, order())
+				.credit("DONATOR", "10.00", null, order()));
+
+		assertThat(refusalOf(postedAs(unbindAt(lineId(taken, 0)), whom(ana), moderatorCookie), 409))
+				.isEqualTo("theStatementLineIsNotHis");
+		assertThat(refusalOf(postedAs(unbindAt(lineId(taken, 1)), whom(ana), moderatorCookie), 409))
+				.isEqualTo("theStatementLineIsNotHis");
+		assertThat(refusalOf(postedAs(unbindAt(lineId(taken, 2)), whom(dusko), moderatorCookie), 409))
+				.isEqualTo("theStatementLineIsNotHis");
+		assertThat(setAsideAs(lineId(taken, 3), moderatorCookie).getStatus()).isEqualTo(204);
+		assertThat(refusalOf(postedAs(unbindAt(lineId(taken, 3)), whom(marko), moderatorCookie), 409))
+				.isEqualTo("theStatementLineIsSettled");
+		assertThat(postedAs(unbindAt(999999L), whom(marko), moderatorCookie).getStatus()).isEqualTo(404);
+		assertThat(refusalOf(postedAs(unbindAt(lineId(taken, 1)), "{}", moderatorCookie), 400))
+				.isEqualTo("theFormIsNotComplete");
+		assertThat(postedAs(unbindAt(lineId(taken, 1)), whom(marko), noRightsCookie).getStatus()).isEqualTo(404);
+		assertThat(postedAs(unbindAt(lineId(taken, 1)), whom(marko), null).getStatus()).isEqualTo(401);
+		assertThat(db.sql("select count(*) from bank_statement_line_unbound").query(Long.class).single()).isZero();
+	}
+
+	/* ------------------------------------------------------------------------------------
+	   THE PAYMENT OF AN EXEMPT MEMBER GOES ONTO HIS BALANCE (owner, 20.12.2026)
+	   ------------------------------------------------------------------------------------ */
+
+	/**
+	 * „UPLATA OD ČLANA KOJI JE ZA TU SEZONU VEĆ OSLOBOĐEN: „POTVRDI” PREDLAŽE DA CEO IZNOS UĐE U NJEGOV BALANS KAO
+	 * KREDIT, A OSLOBOĐENJE OSTAJE." The whole amount in whole dinars, one surplus in his book naming the line, the
+	 * line credited to him and waiting no more, the exemption standing, no payment. Another exempt member, named by no
+	 * line, is the other source the credit could land on.
+	 */
+	@Test
+	void theLineOfAnExemptMemberGoesWholeOntoHisBalanceAndTheExemptionStays() throws Exception {
+		long stevan = competitor("000003", "Stevan", "Ilić", A_TOWN_IN_SERBIA);
+		long other = competitor("000002", "Drugi", "Oslobodjen", A_TOWN_IN_SERBIA);
+		exempt(stevan);
+		exempt(other);
+
+		ASyntheticStatement statement = statement(47).credit("STEVAN ILIĆ", "2400.50", null, order());
+		long line = lineId(taken(statement), 0);
+
+		assertThat(states(waiting())).containsExactly("alreadyRecorded");
+
+		MockHttpServletResponse answer = postedAs(toTheBalanceAt(line), whom(stevan), moderatorCookie);
+
+		assertThat(answer.getStatus()).as(answer.getContentAsString()).isEqualTo(201);
+		assertThat(mapper.readTree(answer.getContentAsString()).get("amount").decimalValue()).isEqualByComparingTo("2400");
+		assertThat(db.sql("select competitor_id || '|' || amount || '|' || currency || '|' || reason || '|' || season"
+						+ " || '|' || statement_line_id || '|' || recorded_by_name from balance_entry")
+				.query(String.class).list())
+				.containsExactly(stevan + "|2400.00|RSD|overpayment|2028|" + line + "|Blagajnik Izvoda");
+		assertThat(db.sql("select credited_by_name || ' ' || (credited_at = ?) || ' ' || (credited_by = (select id from"
+						+ " account where email = ?)) from bank_statement_line where id = ?")
+				.params(Timestamp.from(NOW), MODERATOR, line).query(String.class).single())
+				.isEqualTo("Blagajnik Izvoda true true");
+		assertThat(db.sql("select basis from membership where competitor_id = ? and season = ?")
+				.params(stevan, SEASON).query(String.class).single()).isEqualTo("feeExempt");
+		assertThat(paymentCount()).isZero();
+		assertThat(waiting()).isEmpty();
+		assertThat(states(taken(statement))).containsExactly("credited");
+		assertThat(member(taken(statement), 0)).isEqualTo(stevan);
+	}
+
+	/**
+	 * WHAT IS NOT A CREDIT OF AN EXEMPT MEMBER: a member who holds the season on a payment, or not at all; a member who
+	 * pays in euro; a line settled or credited already; a line nobody kept; nobody; a form with nobody in it; and a line
+	 * that gave its one surplus already (V126), as a database that holds such a surplus would. And the tick.
+	 */
+	@Test
+	void aCreditIsRefusedToAnybodyButAnExemptMemberInDinarsOnALineThatStillWaits() throws Exception {
+		long stevan = competitor("000003", "Stevan", "Ilić", A_TOWN_IN_SERBIA);
+		long paid = competitor("000027", "Marko", "Markovic", A_TOWN_IN_SERBIA);
+		long nothing = competitor("000031", "Janko", "Jankovic", A_TOWN_IN_SERBIA);
+		long abroad = competitor("000044", "Iz", "Inostranstva", A_TOWN_ABROAD);
+		exempt(stevan);
+		exempt(abroad);
+		bookedByHand(paid);
+
+		JsonNode taken = taken(statement(48)
+				.credit("STEVAN ILIĆ", "2400.00", null, order())
+				.credit("DONATOR", "10.00", null, order())
+				.credit("NEKO TRECI", "500.00", null, order()));
+		long line = lineId(taken, 0);
+
+		assertThat(refusalOf(postedAs(toTheBalanceAt(line), whom(paid), moderatorCookie), 409))
+				.isEqualTo("theMemberIsNotExempt");
+		assertThat(refusalOf(postedAs(toTheBalanceAt(line), whom(nothing), moderatorCookie), 409))
+				.isEqualTo("theMemberIsNotExempt");
+		assertThat(refusalOf(postedAs(toTheBalanceAt(line), whom(abroad), moderatorCookie), 400))
+				.isEqualTo("theMemberDoesNotPayInDinars");
+		assertThat(refusalOf(postedAs(toTheBalanceAt(line), whom(999999L), moderatorCookie), 400))
+				.isEqualTo("theCompetitorDoesNotExist");
+		assertThat(refusalOf(postedAs(toTheBalanceAt(999999L), whom(stevan), moderatorCookie), 400))
+				.isEqualTo("theStatementLineIsNotKnown");
+		assertThat(refusalOf(postedAs(toTheBalanceAt(line), "{}", moderatorCookie), 400))
+				.isEqualTo("theFormIsNotComplete");
+		assertThat(setAsideAs(lineId(taken, 1), moderatorCookie).getStatus()).isEqualTo(204);
+		assertThat(refusalOf(postedAs(toTheBalanceAt(lineId(taken, 1)), whom(stevan), moderatorCookie), 409))
+				.isEqualTo("theStatementLineIsSettled");
+
+		/* A SURPLUS THAT STANDS FOR A LINE THAT STILL WAITS, written as a database holding one would hold it. */
+		db.sql("insert into balance_entry (competitor_id, amount, currency, reason, season, statement_line_id,"
+						+ " occurred_at, recorded_by_name) values (?, 500.00, 'RSD', 'overpayment', ?, ?, now(), 'Probni')")
+				.params(nothing, SEASON, lineId(taken, 2)).update();
+		assertThat(refusalOf(postedAs(toTheBalanceAt(lineId(taken, 2)), whom(stevan), moderatorCookie), 409))
+				.isEqualTo("theStatementLineHasGivenItsSurplus");
+
+		assertThat(postedAs(toTheBalanceAt(line), whom(stevan), noRightsCookie).getStatus()).isEqualTo(404);
+		assertThat(postedAs(toTheBalanceAt(line), whom(stevan), null).getStatus()).isEqualTo(401);
+
+		assertThat(postedAs(toTheBalanceAt(line), whom(stevan), moderatorCookie).getStatus()).isEqualTo(201);
+		assertThat(refusalOf(postedAs(toTheBalanceAt(line), whom(stevan), moderatorCookie), 409))
+				.isEqualTo("theStatementLineIsSettled");
+		assertThat(refusalOf(booked(stevan, "2400.00", line), 409)).isEqualTo("theStatementLineIsSettled");
+		assertThat(setAsideAs(line, moderatorCookie).getStatus()).isEqualTo(409);
+		assertThat(db.sql("select count(*) from balance_entry where competitor_id = ?").param(stevan)
+				.query(Long.class).single()).isEqualTo(1);
+	}
+
 	private long lineId(JsonNode taken, int line) {
 		return taken.get("lines").get(line).get("id").asLong();
 	}
@@ -967,9 +1332,75 @@ class StatementApiTest {
 		return db.sql("select count(*) from payment").query(Long.class).single();
 	}
 
-	/** Whom a line was booked to, or who already holds its season. */
+	/** Whom a line was booked or credited to, or who already holds its season. */
 	private static long member(JsonNode taken, int line) {
 		return taken.get("lines").get(line).get("member").get("competitorId").asLong();
+	}
+
+	private static String unbindAt(long line) {
+		return "/api/statements/lines/" + line + "/unbind";
+	}
+
+	private static String toTheBalanceAt(long line) {
+		return "/api/statements/lines/" + line + "/to-the-balance";
+	}
+
+	private static String whom(long competitorId) {
+		return "{\"competitorId\": " + competitorId + "}";
+	}
+
+	/** A POST of a JSON body by whoever the cookie names; no cookie is a stranger. */
+	private MockHttpServletResponse postedAs(String at, String body, String cookie) throws Exception {
+		org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request =
+				org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(at).with(csrf())
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(body);
+
+		return http.perform(cookie == null ? request : request.cookie(new Cookie(SessionCookie.NAME, cookie)))
+				.andReturn().getResponse();
+	}
+
+	/** The season freed of the fee, with who and when, as the box writes it. */
+	private void exempt(long competitorId) {
+		db.sql("insert into membership (competitor_id, season, basis, decided_by_name, decided_at)"
+						+ " values (?, ?, 'feeExempt', 'Probni Odbor', timestamptz '2027-11-20 10:00:00+00')")
+				.params(competitorId, SEASON).update();
+	}
+
+	/** The season deactivated through the box in the column Članstvo, for one of the reasons. */
+	private void cancelledAs(long competitorId, String memberNumber, int season, String reason) throws Exception {
+		MockHttpServletResponse answer = http.perform(org.springframework.test.web.servlet.request
+						.MockMvcRequestBuilders.delete("/api/members/" + memberNumber + "/membership").with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, moderatorCookie))
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("{\"basis\": \"payment\", \"season\": " + season + ", \"reason\": \"" + reason
+								+ "\"}"))
+				.andReturn().getResponse();
+
+		assertThat(answer.getStatus()).as(competitorId + " " + answer.getContentAsString()).isEqualTo(200);
+	}
+
+	/** „Potvrdi sve pouzdane (N)" over these lines, and what each came to. */
+	private List<String> confirmedReliable(long... lines) throws Exception {
+		StringBuilder ids = new StringBuilder();
+
+		for (long line : lines) {
+			ids.append(ids.isEmpty() ? "" : ", ").append(line);
+		}
+
+		MockHttpServletResponse answer = http.perform(org.springframework.test.web.servlet.request
+						.MockMvcRequestBuilders.post("/api/statements/lines/confirm-reliable").with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, moderatorCookie))
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("{\"lines\": [" + ids + "]}"))
+				.andReturn().getResponse();
+
+		assertThat(answer.getStatus()).as(answer.getContentAsString()).isEqualTo(200);
+
+		List<String> outcomes = new ArrayList<>();
+		mapper.readTree(answer.getContentAsString(StandardCharsets.UTF_8))
+				.forEach(one -> outcomes.add(one.get("outcome").asString()));
+
+		return outcomes;
 	}
 
 	/** The row on the Payments screen, opened from a line, pressing „Aktiviraj" with the box ticked. */

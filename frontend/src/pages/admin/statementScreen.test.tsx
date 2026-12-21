@@ -94,7 +94,6 @@ describe('the statement box', () => {
         json({
           number: 1,
           dated: '2026-10-23',
-          bookedNow: 0,
           lines: [
             aLine({ id: 1, state: 'alreadyRecorded', member: DUSKO, waitsBecause: null }),
             aLine({ id: 2, payer: 'NEKO DRUGI', candidates: [] }),
@@ -108,8 +107,8 @@ describe('the statement box', () => {
 
     expect(
       await screen.findByText(
-        'Izvod broj 1 od 23.10.2026. je učitan. Uplate proknjižene same od sebe: 0. Uplate koje čekaju' +
-          ' tvoju potvrdu: 1. Uplate koje su već bile evidentirane: 1.',
+        'Izvod broj 1 od 23.10.2026. je učitan. Ništa se ne knjiži samo od sebe. Uplate koje čekaju tvoju potvrdu: 1,' +
+          ' a među njima je pouzdano uparenih: 0. Uplate koje su već bile evidentirane: 1.',
       ),
     ).toBeVisible()
     expect(screen.getByText('Već evidentirano: Duško Kunić (000004), Beograd, sezona 2027')).toBeVisible()
@@ -139,14 +138,14 @@ describe('the statement box', () => {
 
     expect(await screen.findByText('Čitam izvod izvod-oktobar.pdf…')).toBeVisible()
 
-    answer(json({ number: 5, dated: '2026-10-27', bookedNow: 0, lines: [] }))
+    answer(json({ number: 5, dated: '2026-10-27', lines: [] }))
 
     expect(await screen.findByText(/Izvod broj 5 od 27\.10\.2026\. je učitan/)).toBeVisible()
     expect(screen.queryByText(/Čitam izvod/)).not.toBeInTheDocument()
   })
 
   it('takes a real PDF whose type the machine never wrote down', async () => {
-    const asked = aServer({ taken: () => json({ number: 2, dated: '2026-10-24', bookedNow: 0, lines: [] }) })
+    const asked = aServer({ taken: () => json({ number: 2, dated: '2026-10-24', lines: [] }) })
     renderAt(PAYMENTS, 'superadmin')
 
     /* Handed over rather than picked, because `user.upload` matches `accept` against the type alone;
@@ -196,7 +195,7 @@ describe('the statement box', () => {
   })
 
   it('replaces what it said last time rather than piling messages up', async () => {
-    aServer({ taken: () => json({ number: 3, dated: '2026-10-25', bookedNow: 0, lines: [] }) })
+    aServer({ taken: () => json({ number: 3, dated: '2026-10-25', lines: [] }) })
     const user = setupUser()
     renderAt(PAYMENTS, 'superadmin')
 
@@ -253,14 +252,16 @@ describe('the statement box', () => {
    * A STATEMENT THAT BOOKED A PAYMENT CHANGES WHO OWES, so the list is read again, as after an
    * activation; and what the box said about it is still there once the list is back.
    */
-  it('reads the list of who owes again when the statement booked a payment, and still says what it did', async () => {
+  it('reads what waits again after a statement, and says a line confirmed earlier is already booked', async () => {
     const asked = aServer({
       taken: () =>
         json({
           number: 4,
           dated: '2026-10-26',
-          bookedNow: 1,
-          lines: [aLine({ state: 'booked', member: DUSKO, reference: '2027000004', waitsBecause: null })],
+          lines: [
+            aLine({ state: 'booked', member: DUSKO, reference: '2027000004', waitsBecause: null }),
+            aLine({ id: 2, state: 'credited', member: DUSKO, amount: 2400, waitsBecause: null }),
+          ],
         }),
     })
     const user = setupUser()
@@ -268,8 +269,9 @@ describe('the statement box', () => {
 
     await user.upload(await screen.findByLabelText('Izaberi PDF izvoda'), A_PDF())
 
-    expect(await screen.findByText('Proknjiženo samo od sebe: Duško Kunić (000004), Beograd, 4.200 RSD'))
-      .toBeVisible()
+    expect(await screen.findByText('Već proknjiženo: Duško Kunić (000004), Beograd, 4.200 RSD')).toBeVisible()
+    /* AND A LINE CREDITED WHOLE TO THE BALANCE OF AN EXEMPT MEMBER (owner, 20.12.2026). */
+    expect(screen.getByText('Upisano u balans: Duško Kunić (000004), Beograd, 2.400 RSD')).toBeVisible()
     await waitFor(() =>
       expect(asked.filter((one) => one.path === STATEMENT_LINES).length).toBeGreaterThanOrEqual(2),
     )
@@ -330,11 +332,11 @@ describe('the payments that wait', () => {
     expect(wife.queryByText(/^Šifra plaćanja/)).not.toBeInTheDocument()
   })
 
-  it('read a reason the screen does not know as a payment not booked', async () => {
+  it('say a reason the screen does not know in its own word, the way a refusal it does not know is said', async () => {
     aServer({ lines: [aLine({ waitsBecause: 'somethingNew' })] })
     renderAt(PAYMENTS, 'superadmin')
 
-    expect(await screen.findByText('Uplata nije proknjižena.')).toBeVisible()
+    expect(await screen.findByText('somethingNew')).toBeVisible()
   })
 
   it('are not drawn into a screen that has already gone', async () => {

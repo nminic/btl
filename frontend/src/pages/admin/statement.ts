@@ -19,14 +19,85 @@ export type Candidate = {
 }
 
 /**
- * What a payment on a statement is: booked, already settled by the member it is about, set aside as no
- * membership fee („Nije članarina", owner, 25.10.2026), or waiting.
+ * What a payment on a statement is: booked, credited whole to the balance of an exempt member (owner, 20.12.2026),
+ * already settled by the member it is about, set aside as no membership fee („Nije članarina", owner, 25.10.2026),
+ * or waiting.
  */
-export type LineState = 'booked' | 'alreadyRecorded' | 'setAside' | 'waiting'
+export type LineState = 'booked' | 'credited' | 'alreadyRecorded' | 'setAside' | 'waiting'
 
 /** Where „Nije članarina" closes one line. */
 export function setAsideAt(line: number): string {
   return `${STATEMENT_LINES}/${line}/set-aside`
+}
+
+/** „Potvrdi sve pouzdane (N)” (owner, 19.12.2026): the lines the window showed as reliable. */
+export const CONFIRM_RELIABLE = `${STATEMENT_LINES}/confirm-reliable`
+
+/** „Odveži stavku” (owner, 20.12.2026). */
+export function unbindAt(line: number): string {
+  return `${STATEMENT_LINES}/${line}/unbind`
+}
+
+/** The whole amount of the line onto the balance of an exempt member (owner, 20.12.2026). */
+export function toTheBalanceAt(line: number): string {
+  return `${STATEMENT_LINES}/${line}/to-the-balance`
+}
+
+/** What the group confirmation can be refused with as a whole. */
+export const WHEN_CONFIRMING_THE_GROUP: Record<string, string> = {
+  theFormIsNotComplete: 'rosterScreen.statementRefused.theFormIsNotComplete',
+}
+
+/** What „Odveži stavku” can be refused with. */
+export const WHEN_UNBINDING: Record<string, string> = {
+  theFormIsNotComplete: 'rosterScreen.statementRefused.theFormIsNotComplete',
+  theStatementLineIsSettled: 'review.statement.setAsideRefused.theStatementLineIsSettled',
+  theStatementLineIsNotHis: 'rosterScreen.statementRefused.theStatementLineIsNotHis',
+}
+
+/** What the credit of an exempt member can be refused with: its own word, and the booking's for the line. */
+export const WHEN_CREDITING: Record<string, string> = {
+  theFormIsNotComplete: 'rosterScreen.statementRefused.theFormIsNotComplete',
+  theMemberIsNotExempt: 'rosterScreen.statementRefused.theMemberIsNotExempt',
+  theCompetitorDoesNotExist: 'verification.activationRefused.theCompetitorDoesNotExist',
+  theStatementLineIsNotKnown: 'verification.activationRefused.theStatementLineIsNotKnown',
+  theStatementLineIsSettled: 'verification.activationRefused.theStatementLineIsSettled',
+  theStatementLineHasGivenItsSurplus: 'verification.activationRefused.theStatementLineHasGivenItsSurplus',
+  theMemberDoesNotPayInDinars: 'verification.activationRefused.theMemberDoesNotPayInDinars',
+}
+
+/** What one line of the group confirmation came to (`StatementApi.Outcome`). */
+export type Outcome = { line: number; outcome: 'booked' | 'settled' | 'notReliable' | 'refused'; reason: string | null }
+
+/** The outcomes of a group confirmation, narrowed by looking at them (ADL A14), or null when they are not. */
+export function outcomesIn(body: unknown): Outcome[] | null {
+  if (!Array.isArray(body)) {
+    return null
+  }
+
+  const outcomes: Outcome[] = []
+
+  for (const one of body) {
+    if (typeof one !== 'object' || one === null) {
+      return null
+    }
+
+    const line: unknown = Reflect.get(one, 'line')
+    const outcome: unknown = Reflect.get(one, 'outcome')
+    const reason: unknown = Reflect.get(one, 'reason')
+
+    if (
+      typeof line !== 'number' ||
+      (outcome !== 'booked' && outcome !== 'settled' && outcome !== 'notReliable' && outcome !== 'refused') ||
+      (reason !== null && typeof reason !== 'string')
+    ) {
+      return null
+    }
+
+    outcomes.push({ line, outcome, reason })
+  }
+
+  return outcomes
 }
 
 /** What closing a line can be refused with (`StatementApi`, `refusals.test.ts` reads the route). */
@@ -63,12 +134,10 @@ export type StatementLine = {
   waitsBecause: string
 }
 
-/** What taking a statement did. */
+/** What taking a statement did: nothing is booked by itself (owner, 19.12.2026), so only its lines. */
 export type Taken = {
   number: number
   dated: string
-  /** How many of its payments this taking booked; nought for a statement taken before. */
-  bookedNow: number
   lines: StatementLine[]
 }
 
@@ -82,7 +151,44 @@ export const WHY_IT_WAITS: Record<string, string> = {
   anotherSeason: 'review.statement.why.anotherSeason',
   notInDinars: 'review.statement.why.notInDinars',
   notTheExpectedAmount: 'review.statement.why.notTheExpectedAmount',
-  notBooked: 'review.statement.why.notBooked',
+  reliable: 'review.statement.why.reliable',
+  nobodyNamed: 'review.statement.why.nobodyNamed',
+  unbound: 'review.statement.why.unbound',
+  pairedMemberLeft: 'review.statement.why.pairedMemberLeft',
+  noNumber: 'review.statement.why.noNumber',
+  notTheSeasonOnSale: 'review.statement.why.notTheSeasonOnSale',
+  aPaymentStands: 'review.statement.why.aPaymentStands',
+  aCancelledPayment: 'review.statement.why.aCancelledPayment',
+  twoLines: 'review.statement.why.twoLines',
+}
+
+/**
+ * THE FOUR GROUPS OF THE WINDOW OF A STATEMENT, read off the server's words and never worked out here: „Pouzdano”
+ * is the word `reliable`, „Verovatno nije članarina” the word `nobodyNamed`, „Već evidentirano” the state
+ * `alreadyRecorded`, and every other waiting line is „Ručna provera” (owner, 19.12.2026 and 20.12.2026).
+ */
+export type LineGroup = 'reliable' | 'manual' | 'notAFee' | 'already'
+
+/**
+ * WHOM A LINE THAT WAITS IS ABOUT, when it is about one man: the member who already holds the season of a line
+ * „already recorded”, or the one candidate; null for a line naming nobody or several, which „Ispravi” settles first.
+ */
+export function whomItIsAbout(line: StatementLine): Candidate | null {
+  if (line.state === 'alreadyRecorded') {
+    return line.member
+  }
+
+  const [one, ...more] = line.candidates
+
+  return one === undefined || more.length > 0 ? null : one
+}
+
+export function groupOf(line: StatementLine): LineGroup {
+  if (line.state === 'alreadyRecorded') {
+    return 'already'
+  }
+
+  return line.waitsBecause === 'reliable' ? 'reliable' : line.waitsBecause === 'nobodyNamed' ? 'notAFee' : 'manual'
 }
 
 /** What `POST /api/statements` can refuse, each to its sentence (`refusals.test.ts` reads the route). */
@@ -138,14 +244,13 @@ export function takenIn(body: unknown): Taken | null {
 
   const number: unknown = Reflect.get(body, 'number')
   const dated: unknown = Reflect.get(body, 'dated')
-  const bookedNow: unknown = Reflect.get(body, 'bookedNow')
   const lines = linesIn(Reflect.get(body, 'lines'))
 
-  if (typeof number !== 'number' || typeof dated !== 'string' || typeof bookedNow !== 'number') {
+  if (typeof number !== 'number' || typeof dated !== 'string') {
     return null
   }
 
-  return lines === null ? null : { number, dated, bookedNow, lines }
+  return lines === null ? null : { number, dated, lines }
 }
 
 /** A list of lines, every one of them looked at, or null when any one is not a line. */
@@ -214,7 +319,11 @@ function lineIn(body: unknown): StatementLine | null {
     typeof statement !== 'number' ||
     typeof amount !== 'number' ||
     typeof season !== 'number' ||
-    (state !== 'booked' && state !== 'alreadyRecorded' && state !== 'setAside' && state !== 'waiting') ||
+    (state !== 'booked' &&
+      state !== 'credited' &&
+      state !== 'alreadyRecorded' &&
+      state !== 'setAside' &&
+      state !== 'waiting') ||
     dated === null ||
     payer === null ||
     payerAccount === null ||

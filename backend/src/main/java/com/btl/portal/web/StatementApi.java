@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.balance.Balance;
 import com.btl.portal.domain.pricing.Currency;
 import com.btl.portal.domain.pricing.MembershipPrice;
 import com.btl.portal.domain.season.SeasonClock;
@@ -14,76 +15,60 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
- * A BANK STATEMENT TAKEN ON THE PAYMENTS SCREEN, AND THE PAYMENTS ON IT THAT STILL WAIT.
+ * A BANK STATEMENT TAKEN BY THE ADMINISTRATION, THE PAYMENTS ON IT THAT STILL WAIT, AND WHAT A PERSON DOES WITH THEM.
  *
- * <p><b>Owner, 24.10.2026</b> (PDL „Učitavanje izvoda iz banke na ekranu Uplate", all four chosen with
- * my recommendation):
+ * <p><b>Nothing books itself.</b> The owner, 19.12.2026 (PDL „Ekran „Takmičari” u administraciji”, chosen with my
+ * recommendation): „Uvoz izvoda ne knjiži ništa sam. Sve stavke idu u predlog; pouzdano uparene se potvrđuju jednim
+ * klikom („Potvrdi sve pouzdane (N)”).” It overturns the two decisions that booked a line by itself (24.10.2026 by
+ * the reference, 26.11.2026 by the name); what they booked is what is RELIABLE now, the one word of
+ * {@link WhyALineWaits} that lets a line into {@link #confirmReliable}, and everything else is for a person.
+ *
+ * <p><b>What stays of 24.10.2026</b> (PDL „Učitavanje izvoda iz banke na ekranu Uplate”):
  * <ul>
- * <li>„Server iz PDF izvoda (AIK banka, račun 105-0000000003284-71) čita svaku uplatu koja potražuje:
- * uplatioca, njegov račun, iznos, šifru plaćanja, svrhu i poziv na broj kad postoji. Isplate (naknade
- * banke) se preskaču." That is {@link AikStatement}.
- * <li>„Kad poziv na broj imenuje člana i sezonu ({@code YYYYNNNNNN}) i iznos je tačno očekivani, uplata
- * se evidentira sama. Sve ostalo (manji ili veći iznos, nepoznat broj) ide na ručnu potvrdu." That is
- * {@link #take}.
- * <li>A payment without a reference, owner, 26.11.2026: „Uplata bez poziva na broj knjiži se sama po imenu
- * kad imenu i prezimenu uplatioca odgovara tačno jedan član, iznos je tačno onaj koji se od njega
- * očekuje, a član za tu sezonu još nije aktivan. Sve ostalo (dva ili više imenjaka, drugi iznos) ostaje
- * predlog na potvrdi." And „Ime unutar teksta uplatioca daje predlog, nikad knjiženje." The member the
- * name books is {@link ByName#theOneItBooks}, and the suggestion is {@link #candidatesFor}. The click
- * that confirms a suggestion is the owner's of 25.10.2026 (PDL „Učitavanje izvoda: dva odgovora od 25.10.2026"): it
- * opens the member's row on the Payments screen with the line's amount written in, and the booking goes
- * through {@link PaymentApi}, which writes it onto the line ({@link PaymentApi.Confirm#statementLine}).
- * It stands on every line that waits, with a reference or without one (coordinator, 25.10.2026).
- * <li>A line that is no membership fee „zatvara se dugmetom „Nije članarina", bez knjiženja; portal pamti
- * ko ju je zatvorio i kad" (owner, 25.10.2026): {@link #setAside}.
- * <li>„Server pamti broj izvoda i stavke (da se isti izvod ne knjiži dvaput), a sam PDF ne čuva." The
- * statement and its lines are V74; the file is read in memory here and kept nowhere.
+ * <li>„Server iz PDF izvoda (AIK banka, račun 105-0000000003284-71) čita svaku uplatu koja potražuje: uplatioca,
+ * njegov račun, iznos, šifru plaćanja, svrhu i poziv na broj kad postoji. Isplate (naknade banke) se preskaču."
+ * That is {@link AikStatement}.
+ * <li>„Server pamti broj izvoda i stavke (da se isti izvod ne knjiži dvaput), a sam PDF ne čuva." The statement and
+ * its lines are V74; the file is read in memory here and kept nowhere. A line is known by the bank's order number
+ * over every statement, so one payment printed on two statements, or one statement taken twice, is one line:
+ * „Ponovni uvoz iste transakcije nije druga stavka” (owner, 20.12.2026).
+ * <li>A line that is no membership fee „zatvara se dugmetom „Nije članarina", bez knjiženja; portal pamti ko ju je
+ * zatvorio i kad" (owner, 25.10.2026): {@link #setAside}.
  * </ul>
  *
- * <p><b>„TAČNO OČEKIVANI" IS THE AMOUNT ON THE LABEL „Očekivan iznos"</b>, derived by the coordinator
- * on 25.10.2026 from the owner's decision of 27.09.2026 („Labela „Ocekivan iznos: IZNOS", koja prikazuje
- * koliku uplatu portal očekuje od tog člana"), and not the owner's own words: the price with its fee,
- * {@link MembershipPrice.Price#expected}, the one home both the label and this read. So a member who
- * has a balance and paid what his QR code asked, which is less, goes to the manual confirmation.
+ * <p><b>What a line is, read whenever it is shown and kept nowhere</b> (V127): booked onto a payment, credited to a
+ * balance, set aside, „already recorded” (its one member holds the season, owner, 26.10.2026), or waiting with the
+ * word of {@link WhyALineWaits} that says whether it is reliable, probably no fee, or for a person and why.
  *
- * <p><b>THERE IS ONE WAY TO BOOK A PAYMENT AND THIS IS NOT A SECOND ONE.</b> A line that qualifies is
- * booked by {@link BookingAPayment#book}, the body {@link PaymentApi} and {@link MemberPaymentApi}
- * already share, with the member's row taken {@code for update} first as both of them take it, and the
- * beginners' category asked before and after exactly as {@link PaymentApi#confirm} asks it. What this
- * class adds is only the question of WHICH lines qualify, and every line that does not is left for a
- * person. The money is {@code ips}, because a slip into the dinar account is what that word means
- * (PDL 23b); the balance is not asked to pay, because an amount that is exactly the expected one
- * leaves nothing owed for it to pay; and the reference goes onto the payment, as a moderator typing it
- * would put it. Whoever took the statement is who recorded the payment.
+ * <p><b>THE SEASON A CONFIRMATION BUYS IS THE CLOCK'S ON THE DAY OF THE CLICK</b> (PDL, POTVRDJENO 13.09.2026, „dan
+ * knjiženja određuje sezonu”, and owner, 20.12.2026, phase 3 (d)): a line taken for a season that is no longer on
+ * sale is never reliable.
  *
- * <p><b>THE SEASON IS THE CLOCK'S, NEVER THE REFERENCE'S</b> (PDL, POTVRDJENO 13.09.2026: the day the
- * money is booked decides the season it buys), read once for the whole statement. A reference naming
- * another year is a reference this does not trust to book by itself, and its line waits.
- *
- * <p><b>The same statement taken twice books nothing the second time</b>, and is not refused either:
- * its key is found and its lines are shown as they stand. A line is known by the bank's order number
- * over every statement, so one payment printed on two statements is one line. Two takings of one
- * statement at once meet on those keys and the second waits for the first, then adds nothing.
- *
- * <p><b>Rights:</b> {@code queue:payments}, the tick the screen it serves is opened by; a stranger is
- * 401 and a member or a moderator without the tick 404 (ADL A8).
+ * <p><b>Rights:</b> {@code queue:payments}, the tick the Payments screen is opened by, on every route here; a stranger
+ * is 401 and a member without the tick 404 (ADL A8). Moderators do not exist (owner, 20.12.2026), so the tick is held
+ * by the superadmin alone today.
  */
 @RestController
 class StatementApi {
@@ -96,11 +81,23 @@ class StatementApi {
 
 	static final String THE_STATEMENT_IS_OF_ANOTHER_ACCOUNT = "theStatementIsOfAnotherAccount";
 
-	/** A line set aside that was booked already, or set aside already. */
+	/** A line set aside, unbound or credited that was booked, set aside or credited already. */
 	static final String THE_LINE_IS_SETTLED = "theStatementLineIsSettled";
+
+	/** „Odveži stavku” on a line that is not paired with that man (it names nobody else alone, or not him). */
+	static final String THE_LINE_IS_NOT_HIS = "theStatementLineIsNotHis";
+
+	/** A line credited to a balance whose man does not hold the season on sale on an exemption. */
+	static final String THE_MEMBER_IS_NOT_EXEMPT = "theMemberIsNotExempt";
+
+	/** The group confirmation named no line. */
+	static final String THE_FORM_IS_NOT_COMPLETE = "theFormIsNotComplete";
 
 	/** What a line is, as the screen is told. */
 	static final String BOOKED = "booked";
+
+	/** Credited whole to the balance of an exempt member (owner, 20.12.2026). */
+	static final String CREDITED = "credited";
 
 	static final String ALREADY_RECORDED = "alreadyRecorded";
 
@@ -108,6 +105,20 @@ class StatementApi {
 
 	/** Closed by „Nije članarina", with no payment (owner, 25.10.2026). */
 	static final String SET_ASIDE = "setAside";
+
+	/** What one line of the group confirmation came to, beside {@link #BOOKED}. */
+	static final String SETTLED = "settled";
+
+	static final String NOT_RELIABLE = "notReliable";
+
+	static final String REFUSED = "refused";
+
+	/**
+	 * WHETHER A LINE IS SETTLED, over {@code bank_statement_line} read bare: booked, set aside or credited (V74, V127).
+	 * One home, read by every route that settles a line, {@link PaymentApi}'s included.
+	 */
+	static final String SETTLED_LINE =
+			"(payment_id is not null or set_aside_at is not null or credited_at is not null)";
 
 	/** The only money the account the statement is of holds (PDL P8). */
 	private static final Currency DINARS = Currency.RSD;
@@ -118,9 +129,9 @@ class StatementApi {
 
 	private final TransactionTemplate inOneTransaction;
 
-	private final BookingAPayment booking;
+	private final PaymentApi payments;
 
-	private final ABeginnersCategoryAMembershipMoves category;
+	private final BalanceBook book;
 
 	private final CurrencyOfMember currencyOf;
 
@@ -128,20 +139,19 @@ class StatementApi {
 
 	private final MemberOfAccount memberOfAccount;
 
-	StatementApi(JdbcClient db, Clock clock, TransactionTemplate inOneTransaction, BookingAPayment booking,
-			ABeginnersCategoryAMembershipMoves category, CurrencyOfMember currencyOf, PriceRows priceRows,
-			MemberOfAccount memberOfAccount) {
+	StatementApi(JdbcClient db, Clock clock, TransactionTemplate inOneTransaction, PaymentApi payments,
+			BalanceBook book, CurrencyOfMember currencyOf, PriceRows priceRows, MemberOfAccount memberOfAccount) {
 		this.db = db;
 		this.clock = clock;
 		this.inOneTransaction = inOneTransaction;
-		this.booking = booking;
-		this.category = category;
+		this.payments = payments;
+		this.book = book;
 		this.currencyOf = currencyOf;
 		this.priceRows = priceRows;
 		this.memberOfAccount = memberOfAccount;
 	}
 
-	/** Why a statement was refused. */
+	/** Why a request was refused. */
 	record Refused(String reason) {
 	}
 
@@ -152,13 +162,14 @@ class StatementApi {
 	/**
 	 * One payment of a statement, as it stands.
 	 *
-	 * @param state        {@link #BOOKED}, {@link #ALREADY_RECORDED}, {@link #SET_ASIDE} or {@link #WAITING}
-	 * @param member       whom it was booked to, or who already holds the season; null while it waits
-	 * @param candidates   while it waits, whom it may be about: the member its reference names, or the
-	 *                     members of the payer's name, both namesakes when there are two, and after them
-	 *                     every member whose name stands inside the payer's text; empty when nothing
-	 *                     names anybody
-	 * @param waitsBecause why it was not booked by itself, while it waits
+	 * @param state        {@link #BOOKED}, {@link #CREDITED}, {@link #ALREADY_RECORDED}, {@link #SET_ASIDE} or
+	 *                     {@link #WAITING}
+	 * @param member       whom it was booked or credited to, or who already holds the season; null while it waits
+	 * @param candidates   while it waits, whom it may be about: the member its reference names, or the members of the
+	 *                     payer's name, both namesakes when there are two, and after them every member whose name
+	 *                     stands inside the payer's text; never one it was unbound from; empty when nothing names
+	 *                     anybody
+	 * @param waitsBecause while it waits, the word of {@link WhyALineWaits}; null in every other state
 	 */
 	record Line(long id, LocalDate dated, int statement, int position, String payer, String payerAccount,
 			BigDecimal amount, String currency, String paymentCode, String purpose, String reference, int season,
@@ -168,10 +179,32 @@ class StatementApi {
 	/**
 	 * What taking a statement did.
 	 *
-	 * @param bookedNow how many of its payments this taking booked; nought when it was taken before
-	 * @param lines     every payment on it, as it stands now
+	 * @param lines every payment on it, as it stands now
 	 */
-	record Taken(int number, LocalDate dated, int bookedNow, List<Line> lines) {
+	record Taken(int number, LocalDate dated, List<Line> lines) {
+	}
+
+	/** The lines the window showed as reliable and asks to book: „Potvrdi sve pouzdane (N)”. */
+	record Confirming(List<Long> lines) {
+	}
+
+	/**
+	 * What one line of the group confirmation came to.
+	 *
+	 * @param outcome {@link #BOOKED}; {@link #SETTLED} when it was booked, set aside or credited meanwhile, or is
+	 *                no line; {@link #NOT_RELIABLE} when it waits for a person now; {@link #REFUSED} when the
+	 *                booking itself said no
+	 * @param reason  for {@link #REFUSED}, the booking's own word ({@link PaymentApi}); null otherwise
+	 */
+	record Outcome(long line, String outcome, String reason) {
+	}
+
+	/** A man a line is unbound from, or credited to. */
+	record Whom(Long competitorId) {
+	}
+
+	/** A line credited to a balance: how much, in what money, to whom. */
+	record Credited(long line, long competitorId, BigDecimal amount, String currency) {
 	}
 
 	@PostMapping(path = "/api/statements", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -202,11 +235,11 @@ class StatementApi {
 
 		int season = SeasonClock.seasonBeingPaidFor(ZonedDateTime.now(clock));
 
-		int bookedNow = inOneTransaction.execute(committing -> keep(read, season, asking));
+		inOneTransaction.executeWithoutResult(committing -> keep(read, season, asking));
 
 		List<String> orders = read.credits().stream().map(AikStatement.Credit::orderNumber).toList();
 
-		return ResponseEntity.ok(new Taken(read.number(), read.dated(), bookedNow,
+		return ResponseEntity.ok(new Taken(read.number(), read.dated(),
 				orders.isEmpty() ? List.of() : seen(linesWithOrders(orders))));
 	}
 
@@ -223,20 +256,75 @@ class StatementApi {
 	}
 
 	/**
-	 * The lines {@link #waiting()} answers, as one read that a second route may ask too: the list of
-	 * competitors of the administration ({@link RosterApi}) names the man a waiting line is about, and it
-	 * asks this method rather than writing the state of a line a second time.
+	 * The lines {@link #waiting()} answers, as one read that other routes may ask too: the list of competitors of
+	 * the administration ({@link RosterApi}) names the man a waiting line is paired with, and the deletion of a
+	 * registration ({@link ARegistrationIsDeletedApi}) asks whether one is, and both ask this method rather than
+	 * writing the state of a line a second time.
 	 */
 	List<Line> stillOpen() {
-		/* WHETHER A LINE WAITS IS ANSWERED ONCE, by the state `seen` gives it, and not a second time here:
-		   a line set aside reads as set aside and is left out below with every line that does not wait. */
-		List<Line> lines = seen(db.sql(LINES + " where l.payment_id is null"
-						+ " order by s.dated, s.number, l.position")
-				.query(StatementApi::stored).list());
+		/* NOTHING TO FILTER: a line that is neither booked, set aside nor credited is waiting or already recorded, the
+		   two states of an open line. */
+		return seen(open());
+	}
 
-		return lines.stream()
-				.filter(line -> WAITING.equals(line.state()) || ALREADY_RECORDED.equals(line.state()))
-				.toList();
+	/**
+	 * EVERY MAN A LINE THAT WAITS IS PAIRED WITH, AND THE LINES: a line that waits and names him alone. „Uplata
+	 * zahteva potvrđivanje” in the portal means „stavka izvoda koja je uparena sa čovekom a nije potvrđena” (the
+	 * draft the owner gave its author, 19.12.2026), and „uparena nepotvrđena uplata blokira „Obriši prijavu” dok se
+	 * ne razreši ili odveže” (owner, 20.12.2026). One home for both: the work list and the deletion.
+	 */
+	Map<Long, List<Line>> paired() {
+		Map<Long, List<Line>> paired = new HashMap<>();
+
+		for (Line line : stillOpen()) {
+			if (WAITING.equals(line.state()) && line.candidates().size() == 1) {
+				paired.computeIfAbsent(line.candidates().getFirst().competitorId(), any -> new ArrayList<>()).add(line);
+			}
+		}
+
+		return paired;
+	}
+
+	/**
+	 * THE LINES PAIRED WITH A MAN WHO IS ABOUT TO BE DELETED ARE WRITTEN DOWN, AND NOT ONE OF THEM IS TOUCHED (owner,
+	 * 20.12.2026, phase 3 (a): „ako se član obriše, stavka ostaje bez kandidata u „Ručnoj proveri””, and not in
+	 * „Verovatno nije članarina”, which is a line that never named anybody, phase 3 (e)). Called by the one road that
+	 * deletes a member, BEFORE the delete, because who a line names is read off the men that stand.
+	 *
+	 * <p><b>A row of its own, with no key to anybody, and never a write into the line.</b> Until review of PR 943,
+	 * round 3, the deleting wrote the row of the line, and every road that holds a line beside another row (a
+	 * confirmation, „Odveži stavku”, a booking for the partner through „Ispravi”) made a new order of locks with it:
+	 * three rounds, three cycles, each closed by an order and each order opening the next. Here the deleting only
+	 * READS the lines (a plain read takes no lock in Postgres) and INSERTS into
+	 * {@code bank_statement_line_man_gone}, which has no foreign key at all: a key to the line would take a share
+	 * lock on the line's row with every insert, which is the old write under another name.
+	 *
+	 * <p><b>What the row holds is the line and the moment, and nothing of him</b>: „Kod izričitog brisanja mora se
+	 * ukloniti i članski broj, i obrisati veza broj naspram osobe” (PDL, P23), so neither his name nor his number is
+	 * kept to be matched again later; the line itself is a money trace the portal keeps anyway.
+	 *
+	 * <p><b>Paired is asked by the one function that pairs</b> ({@link #pairedWith}), and not through the word a line
+	 * waits with, so the deletion of a man does not read the price list (review of PR 943, round 2, N2). A line that
+	 * a payment settles a moment later keeps its row and nothing reads it: only lines that are open are told why they
+	 * wait. Nothing is written for a man no line is paired with, which is almost every deletion.
+	 */
+	void writeDownTheLinesPairedWith(long gone) {
+		List<Stored> lines = open();
+
+		if (lines.isEmpty()) {
+			return;
+		}
+
+		List<Known> known = known(everybody());
+		Map<Long, Set<Long>> unbound = unbound();
+		Timestamp now = Timestamp.from(clock.instant());
+
+		for (Stored one : lines) {
+			if (pairedWith(read(one, known, unbound)).filter(man -> man == gone).isPresent()) {
+				db.sql("insert into bank_statement_line_man_gone (line_id, gone_at) values (?, ?)")
+						.params(one.id(), now).update();
+			}
+		}
 	}
 
 	/**
@@ -251,9 +339,7 @@ class StatementApi {
 	@RightIsNeeded("queue:payments")
 	ResponseEntity<?> setAside(@PathVariable long id, @AuthenticationPrincipal WhoIsAsking.Member asking) {
 		return inOneTransaction.execute(committing -> {
-			Optional<Boolean> settled = db.sql("select payment_id is not null or set_aside_at is not null"
-							+ " from bank_statement_line where id = ? for update")
-					.param(id).query(Boolean.class).optional();
+			Optional<Boolean> settled = settledUnderLock(id);
 
 			if (settled.isEmpty()) {
 				return ResponseEntity.notFound().build();
@@ -263,8 +349,8 @@ class StatementApi {
 				return ResponseEntity.status(HttpStatus.CONFLICT).body(new Refused(THE_LINE_IS_SETTLED));
 			}
 
-			db.sql("update bank_statement_line set set_aside_at = ?, set_aside_by = ?, set_aside_by_name = ?,"
-							+ " waits_because = null where id = ?")
+			db.sql("update bank_statement_line set set_aside_at = ?, set_aside_by = ?, set_aside_by_name = ?"
+							+ " where id = ?")
 					.params(Timestamp.from(clock.instant()), asking.account(),
 							memberOfAccount.nameOf(asking.account()), id)
 					.update();
@@ -274,160 +360,280 @@ class StatementApi {
 	}
 
 	/**
-	 * The statement and its new lines written, and every new line that qualifies booked. Answers how
-	 * many were booked.
+	 * „POTVRDI SVE POUZDANE (N)”: EVERY LINE THE WINDOW SHOWED AS RELIABLE AND THAT STILL IS, BOOKED, EACH IN ITS OWN
+	 * TRANSACTION, WITH AN OUTCOME FOR EACH (owner, 19.12.2026; the plan of the screen: „grupna potvrda daje ishod za
+	 * svaku stavku”, „Stavka proknjižena pojedinačno dok je prozor otvoren ne ulazi više u grupnu potvrdu”).
+	 *
+	 * <p><b>Only the lines the request names</b>, never „every line that is reliable now”: N is what the person saw,
+	 * and a line that became reliable after the window was drawn was not looked at.
+	 *
+	 * <p><b>Asked again under the locks.</b> The line is read once to learn whom it is about, then his row and the
+	 * line are taken {@code for update} in the order every booking takes them ({@link PaymentApi}), and the line is
+	 * read again: if it is no longer reliable, or reliable for somebody else, it is left for a person.
+	 *
+	 * <p><b>One body of booking</b>: {@link PaymentApi#booked}, the one „Potvrdi” books through, with what the
+	 * statement printed (the amount in whole dinars, the reference, {@code ips}, nothing off the balance, as the
+	 * booking by itself was until 19.12.2026), so the guards of one surplus a line and of the line bound to the
+	 * payment it found (owner, 20.12.2026, 1d and 1e) hold here as they hold there.
 	 */
-	private int keep(AikStatement.Read read, int season, WhoIsAsking.Member asking) {
-		/* THE FREEZE IS HELD STILL FIRST, before the rows of the members it books and before the clock ({@link ASeasonBegins#holdTheFreezeStill}). */
+	@PostMapping("/api/statements/lines/confirm-reliable")
+	@RightIsNeeded("queue:payments")
+	ResponseEntity<?> confirmReliable(@RequestBody Confirming typed,
+			@AuthenticationPrincipal WhoIsAsking.Member asking) {
+		if (typed.lines() == null || typed.lines().isEmpty() || typed.lines().contains(null)) {
+			return no(THE_FORM_IS_NOT_COMPLETE);
+		}
+
+		List<Outcome> outcomes = new ArrayList<>();
+
+		for (long line : new java.util.LinkedHashSet<>(typed.lines())) {
+			outcomes.add(inOneTransaction.execute(committing -> confirmedOne(line, asking)));
+		}
+
+		return ResponseEntity.ok(outcomes);
+	}
+
+	private Outcome confirmedOne(long id, WhoIsAsking.Member asking) {
+		/* THE FREEZE FIRST, as every booking takes it ({@link ASeasonBegins#holdTheFreezeStill}). */
 		ASeasonBegins.holdTheFreezeStill(db);
 
-		String name = memberOfAccount.nameOf(asking.account());
-		Timestamp now = Timestamp.from(clock.instant());
+		Optional<Line> before = openLine(id);
 
+		if (before.isEmpty()) {
+			return new Outcome(id, SETTLED, null);
+		}
+
+		if (!WhyALineWaits.RELIABLE.equals(before.get().waitsBecause())) {
+			return new Outcome(id, NOT_RELIABLE, null);
+		}
+
+		long who = before.get().candidates().getFirst().competitorId();
+
+		/* OPTIONAL: the man this line names may have been deleted while this waited for his row (review of PR 943,
+		   round 2, V1): the deleting holds the row of the member first, and what it leaves behind is a line that names
+		   nobody, which the second reading below answers as not reliable. */
+		db.sql("select id from competitor where id = ? for update").param(who).query(Long.class).optional();
+		db.sql("select id from bank_statement_line where id = ? for update").param(id).query(Long.class).single();
+
+		Optional<Line> now = openLine(id);
+
+		if (now.isEmpty()) {
+			return new Outcome(id, SETTLED, null);
+		}
+
+		if (!WhyALineWaits.RELIABLE.equals(now.get().waitsBecause())) {
+			return new Outcome(id, NOT_RELIABLE, null);
+		}
+
+		/* WHOM IT IS ABOUT IS READ AGAIN AND NOT CARRIED OVER: a reliable line names one man by its own text and the
+		   members' numbers and names, so it is the man held above unless a member was renamed in between, and then
+		   the booking takes the right one's row itself ({@link PaymentApi#booked}). */
+		ResponseEntity<?> answer = payments.booked(new PaymentApi.Confirm(
+				now.get().candidates().getFirst().competitorId(), wholeDinars(now.get().amount()), false, "ips",
+				now.get().reference(), id), now.get().reference(), asking);
+
+		if (answer.getStatusCode() == HttpStatus.CREATED) {
+			return new Outcome(id, BOOKED, null);
+		}
+
+		return new Outcome(id, REFUSED, ((PaymentApi.Refused) java.util.Objects.requireNonNull(answer.getBody())).reason());
+	}
+
+	/**
+	 * „ODVEŽI STAVKU”: THE LINE IS UNBOUND FROM THE MAN IT IS PAIRED WITH AND RETURNS TO „RUČNA PROVERA”, WITH WHO AND
+	 * WHEN AND NO REASON ASKED (owner, 20.12.2026). From then on the line does not name him, and so neither the work
+	 * list nor the deletion of his registration waits on it.
+	 *
+	 * <p>Only a line that waits and is paired with exactly this man: the decision is about „uparena uplata”, and a
+	 * line naming two namesakes is paired with nobody. The line is taken {@code for update}, the lock every booking
+	 * and „Nije članarina” take on it.
+	 *
+	 * <p><b>His row first, then the line</b>, the order every booking takes them in ({@link PaymentApi#booked}). The
+	 * row this writes names him by a foreign key, so it needs his row too, and taken in the other order (the line,
+	 * then his row through the key) it waited for a deletion of him that had begun: a cycle while the deletion wrote
+	 * the line (review of PR 943, round 3, V1), and a foreign key refused with a 500 once it no longer did (round 2,
+	 * S2, measured before the deletion wrote anything). Held first, it waits for the deletion to end and then finds a
+	 * line that no longer names him, which is a refusal in order.
+	 */
+	@PostMapping("/api/statements/lines/{id}/unbind")
+	@RightIsNeeded("queue:payments")
+	ResponseEntity<?> unbind(@PathVariable long id, @RequestBody Whom typed,
+			@AuthenticationPrincipal WhoIsAsking.Member asking) {
+		if (typed.competitorId() == null) {
+			return no(THE_FORM_IS_NOT_COMPLETE);
+		}
+
+		return inOneTransaction.execute(committing -> {
+			/* OPTIONAL: a man who is gone, or never was, is no row to hold; the line below then names somebody else
+			   or nobody, and is refused as not his. */
+			db.sql("select id from competitor where id = ? for update").param(typed.competitorId()).query(Long.class)
+					.optional();
+
+			Optional<Boolean> settled = settledUnderLock(id);
+
+			if (settled.isEmpty()) {
+				return ResponseEntity.notFound().build();
+			}
+
+			if (settled.get()) {
+				return ResponseEntity.status(HttpStatus.CONFLICT).body(new Refused(THE_LINE_IS_SETTLED));
+			}
+
+			/* NOT SETTLED, SO IT IS AMONG THE LINES THAT ARE OPEN, waiting or already recorded. */
+			Line line = openLine(id).orElseThrow();
+
+			if (!WAITING.equals(line.state()) || line.candidates().size() != 1
+					|| line.candidates().getFirst().competitorId() != typed.competitorId()) {
+				return ResponseEntity.status(HttpStatus.CONFLICT).body(new Refused(THE_LINE_IS_NOT_HIS));
+			}
+
+			db.sql("insert into bank_statement_line_unbound (line_id, competitor_id, unbound_at, unbound_by,"
+							+ " unbound_by_name) values (?, ?, ?, ?, ?)")
+					.params(id, typed.competitorId(), Timestamp.from(clock.instant()), asking.account(),
+							memberOfAccount.nameOf(asking.account()))
+					.update();
+
+			return ResponseEntity.noContent().build();
+		});
+	}
+
+	/**
+	 * THE PAYMENT OF A MEMBER EXEMPT FROM THE FEE GOES WHOLE ONTO HIS BALANCE, AND THE EXEMPTION STAYS (owner,
+	 * 20.12.2026: „Uplata od člana koji je za tu sezonu već oslobođen: „Potvrdi” predlaže da ceo iznos uđe u njegov
+	 * balans kao kredit, a oslobođenje ostaje.”, and of phase 3 (f): „poništavanje takvog kredita je ručna ispravka
+	 * knjige”, a boundary and no route).
+	 *
+	 * <ul>
+	 * <li><b>The season is the one on sale on the day of the click</b> (13.09.2026, phase 3 (d)), and he must hold it
+	 * on an exemption; anything else is the booking of a payment, which is {@link PaymentApi}'s.
+	 * <li><b>In whole dinars, rounded down</b>, as „Potvrdi” books a line (owner, 26.10.2026), and only to a member
+	 * who is billed in dinars, the money of the account (PDL P8).
+	 * <li><b>One surplus a line</b> (V126): the credit is a surplus of the line in the book, so a line that gave one
+	 * already is refused by the schema and answered here, taken back to the savepoint.
+	 * <li><b>The line says when and by whom it was credited</b> (V127), which settles it; the line of his book names
+	 * the line (V126), and that is whom it went to.
+	 * <li><b>No message to him</b>: none is approved for it, and a credit is no change of his membership (my
+	 * reasoning).
+	 * </ul>
+	 *
+	 * <p>The locks are a booking's: the freeze, his row, the line ({@link PaymentApi}).
+	 */
+	@PostMapping("/api/statements/lines/{id}/to-the-balance")
+	@RightIsNeeded("queue:payments")
+	ResponseEntity<?> toTheBalance(@PathVariable long id, @RequestBody Whom typed,
+			@AuthenticationPrincipal WhoIsAsking.Member asking) {
+		if (typed.competitorId() == null) {
+			return no(THE_FORM_IS_NOT_COMPLETE);
+		}
+
+		return inOneTransaction.execute(committing -> {
+			ASeasonBegins.holdTheFreezeStill(db);
+
+			if (db.sql("select id from competitor where id = ? for update").param(typed.competitorId())
+					.query(Long.class).optional().isEmpty()) {
+				return PaymentApi.no(HttpStatus.BAD_REQUEST, PaymentApi.THE_COMPETITOR_DOES_NOT_EXIST);
+			}
+
+			Optional<Boolean> settled = settledUnderLock(id);
+
+			if (settled.isEmpty()) {
+				return PaymentApi.no(HttpStatus.BAD_REQUEST, PaymentApi.THE_STATEMENT_LINE_IS_NOT_KNOWN);
+			}
+
+			if (settled.get()) {
+				return PaymentApi.no(HttpStatus.CONFLICT, PaymentApi.THE_STATEMENT_LINE_IS_SETTLED);
+			}
+
+			int season = SeasonClock.seasonBeingPaidFor(ZonedDateTime.now(clock));
+
+			boolean exempt = Boolean.TRUE.equals(db.sql("select exists(select 1 from membership where competitor_id = ?"
+							+ " and season = ? and basis = 'feeExempt')")
+					.params(typed.competitorId(), season).query(Boolean.class).single());
+
+			if (!exempt) {
+				return PaymentApi.no(HttpStatus.CONFLICT, THE_MEMBER_IS_NOT_EXEMPT);
+			}
+
+			if (currencyOf.of(typed.competitorId()) != DINARS) {
+				return PaymentApi.no(HttpStatus.BAD_REQUEST, PaymentApi.THE_MEMBER_DOES_NOT_PAY_IN_DINARS);
+			}
+
+			BigDecimal amount = wholeDinars(db.sql("select amount from bank_statement_line where id = ?").param(id)
+					.query(BigDecimal.class).single());
+
+			db.sql("savepoint before_the_credit").update();
+
+			String name = memberOfAccount.nameOf(asking.account());
+
+			try {
+				book.creditedAnOverpayment(typed.competitorId(), season, new Balance.Money(amount, DINARS), id,
+						asking.account(), name);
+			}
+			catch (BalanceBook.ALineGaveItsSurplus refused) {
+				db.sql("rollback to savepoint before_the_credit").update();
+
+				return PaymentApi.no(HttpStatus.CONFLICT, PaymentApi.THE_STATEMENT_LINE_HAS_GIVEN_ITS_SURPLUS);
+			}
+
+			db.sql("release savepoint before_the_credit").update();
+			db.sql("update bank_statement_line set credited_at = ?, credited_by = ?, credited_by_name = ? where id = ?")
+					.params(Timestamp.from(clock.instant()), asking.account(), name, id).update();
+
+			return ResponseEntity.status(HttpStatus.CREATED)
+					.body(new Credited(id, typed.competitorId(), amount, DINARS.name()));
+		});
+	}
+
+	/** Whether the line is settled, with the line taken {@code for update}; empty when there is no such line. */
+	private Optional<Boolean> settledUnderLock(long id) {
+		return db.sql("select " + SETTLED_LINE + " from bank_statement_line where id = ? for update")
+				.param(id).query(Boolean.class).optional();
+	}
+
+	/** The line as {@link #stillOpen} answers it, or empty when it is settled or no line. */
+	private Optional<Line> openLine(long id) {
+		return stillOpen().stream().filter(line -> line.id() == id).findFirst();
+	}
+
+	/** In whole dinars, rounded down: the paras are not followed (owner, 26.10.2026). */
+	private static BigDecimal wholeDinars(BigDecimal amount) {
+		return amount.setScale(0, RoundingMode.FLOOR);
+	}
+
+	/**
+	 * The statement and its new lines written, and nothing booked (owner, 19.12.2026).
+	 *
+	 * <p><b>IN THE ORDER OF THE ORDER NUMBERS AND NOT OF THE FILE</b>, because `bank_statement_line_one_order_once`
+	 * (V74) is one number for the whole table and `on conflict do nothing` WAITS for an uncommitted line of another
+	 * statement that carries the same number. Two statements that share two numbers and print them in opposite
+	 * orders are a cycle: each holds the first and waits for the second. Measured on PostgreSQL 18 with the same
+	 * statements in two sessions: `deadlock detected` after one second (PENDING, PR 843, 28.11.2026). Taken in one
+	 * order by both, the second waits for the first and then finds the lines already kept. The `position` is each
+	 * line's own and does not follow the order they are inserted in.
+	 */
+	private void keep(AikStatement.Read read, int season, WhoIsAsking.Member asking) {
 		db.sql("insert into bank_statement (account, number, dated, loaded_at, loaded_by, loaded_by_name)"
 						+ " values (?, ?, ?, ?, ?, ?) on conflict do nothing")
-				.params(read.account(), read.number(), read.dated(), now, asking.account(), name)
+				.params(read.account(), read.number(), read.dated(), Timestamp.from(clock.instant()), asking.account(),
+						memberOfAccount.nameOf(asking.account()))
 				.update();
 
 		long statementId = db.sql("select id from bank_statement where account = ? and number = ? and dated = ?")
 				.params(read.account(), read.number(), read.dated())
 				.query(Long.class).single();
 
-		record Fresh(long line, AikStatement.Credit credit) {
-		}
-
-		List<Fresh> fresh = new ArrayList<>();
-
-		/* IN THE ORDER OF THE ORDER NUMBERS AND NOT OF THE FILE, because `bank_statement_line_one_order_once`
-		   (V74) is one number for the whole table and `on conflict do nothing` WAITS for an uncommitted line of
-		   another statement that carries the same number. Two statements that share two numbers and print them in
-		   opposite orders are a cycle: each holds the first and waits for the second. Measured on PostgreSQL 18
-		   with the same statements in two sessions: `deadlock detected` after one second, one of the two
-		   uploads answered 500 and nothing was written by it (PENDING, PR 843, 28.11.2026). Taken in one order
-		   by both, the second waits for the first and then finds the lines already kept. The `position` is each
-		   line's own and does not follow the order they are inserted in. */
 		List<AikStatement.Credit> inTheOrderOfTheNumbers = read.credits().stream()
 				.sorted(Comparator.comparing(AikStatement.Credit::orderNumber)).toList();
 
 		for (AikStatement.Credit credit : inTheOrderOfTheNumbers) {
 			db.sql("insert into bank_statement_line (statement_id, position, order_number, payer, payer_account,"
 							+ " amount, payment_code, purpose, reference, season)"
-							+ " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict do nothing returning id")
+							+ " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict do nothing")
 					.params(statementId, credit.position(), credit.orderNumber(), credit.payer(),
 							credit.payerAccount(), credit.amount(), credit.paymentCode(), credit.purpose(),
 							credit.reference(), season)
-					.query(Long.class).optional()
-					.ifPresent(line -> fresh.add(new Fresh(line, credit)));
+					.update();
 		}
-
-		/* WHOM EACH NEW LINE'S REFERENCE OR, WITHOUT ONE, ITS PAYER'S NAME BOOKS, and the lines that book
-		   nobody wait at once. A line WITH a reference is never booked by the name, whatever the reference
-		   is: „Sve ostalo (manji ili veći iznos, nepoznat broj) ide na ručnu potvrdu" (owner, 24.10.2026). */
-		record Bookable(long line, long competitorId, AikStatement.Credit credit) {
-		}
-
-		List<Bookable> bookable = new ArrayList<>();
-		List<Known> everybody = fresh.stream().anyMatch(one -> one.credit().reference() == null)
-				? known(everybody()) : List.of();
-
-		for (Fresh one : fresh) {
-			if (one.credit().reference() == null) {
-				Optional<Candidate> byName = ByName.of(one.credit().payer(), everybody).theOneItBooks();
-
-				if (byName.isEmpty()) {
-					waits(one.line(), WhyALineWaits.NO_REFERENCE);
-				}
-				else {
-					bookable.add(new Bookable(one.line(), byName.get().competitorId(), one.credit()));
-				}
-
-				continue;
-			}
-
-			Optional<Long> named = whomTheReferenceNames(one.credit().reference(), season);
-
-			if (named.isEmpty()) {
-				waits(one.line(), whyTheReferenceDoesNotBook(one.credit().reference(), season));
-			}
-			else {
-				bookable.add(new Bookable(one.line(), named.get(), one.credit()));
-			}
-		}
-
-		/* IN THE ORDER OF THE MEMBERS AND NOT OF THE STATEMENT, so that two statements taken at once
-		   that book the same two members take their rows in one order and cannot hold each other. The
-		   lines booked by the name are in this one list for that reason: a second loop after it would
-		   take a row out of that order.
-
-		   AND, FOR TWO LINES OF ONE MEMBER, THE ONE THE BANK PRINTED FIRST: `fresh` goes in the order of the order
-		   numbers since PR 844 (above), so a tie in this sort used to be broken by the numbers and not by the
-		   statement, and a member who is on two lines was booked by the second payment when the numbers ran the
-		   other way (PENDING, review of PR 844, 28.11.2026). The outcome of a booking is the one it had before that
-		   PR; only the order the rows were INSERTED in changed, and that is the loop above. */
-		bookable.sort(Comparator.comparingLong(Bookable::competitorId)
-				.thenComparingInt(one -> one.credit().position()));
-
-		int booked = 0;
-
-		for (Bookable one : bookable) {
-			if (book(one.line(), one.competitorId(), one.credit(), season, asking)) {
-				booked++;
-			}
-		}
-
-		return booked;
-	}
-
-	/**
-	 * Books one line, when its amount is the one expected of the member in dinars, and says whether it
-	 * did. Every refusal leaves the line waiting with its reason.
-	 */
-	private boolean book(long line, long competitorId, AikStatement.Credit credit, int season,
-			WhoIsAsking.Member asking) {
-		/* HIS ROW FIRST, BEFORE ANYTHING ABOUT HIM IS READ, which is the lock `PaymentApi.lockTheMember`
-		   takes and for its reasons: his money and his book are read below, and a change of country or
-		   a press on his row must take turns with this. */
-		db.sql("select id from competitor where id = ? for update")
-				.param(competitorId).query(Long.class).single();
-
-		if (currencyOf.of(competitorId) != DINARS) {
-			waits(line, WhyALineWaits.NOT_IN_DINARS);
-
-			return false;
-		}
-
-		if (credit.amount().compareTo(expectedOf(competitorId, season)) != 0) {
-			waits(line, WhyALineWaits.NOT_THE_EXPECTED_AMOUNT);
-
-			return false;
-		}
-
-		ABeginnersCategoryAMembershipMoves.Before before = category.before(competitorId, season);
-
-		/* THE BOOKING NAMES NO LINE, and the rule of one surplus a line (V126) has nothing to ask of it: a statement
-		   books by itself only the amount the label expects (above), so it never credits a surplus. */
-		ResponseEntity<?> answer = booking.book(
-				new PaymentApi.Confirm(competitorId, credit.amount(), false, "ips", credit.reference()),
-				credit.reference(), asking, season).answer();
-
-		category.tellHimIfItMoved(before);
-
-		/* ONLY A NEW PAYMENT IS THIS LINE'S WHEN THE STATEMENT BOOKS IT BY ITSELF. The harmless repeat (200) is a
-		   payment that already stood, booked by somebody else's hand, and the line waits as „Već evidentirano” for a
-		   person: a person's confirmation of it binds it to that payment (owner, 20.12.2026, „Potvrda stavke izvoda
-		   koja nađe već upisanu uplatu veže stavku za tu uplatu”, `ALineFindsItsPayment`). A refusal is no payment at
-		   all. */
-		if (answer.getStatusCode() != HttpStatus.CREATED) {
-			waits(line, WhyALineWaits.NOT_BOOKED);
-
-			return false;
-		}
-
-		long payment = ((PaymentApi.Confirmed) Objects.requireNonNull(answer.getBody())).paymentId();
-
-		db.sql("update bank_statement_line set payment_id = ? where id = ?").params(payment, line).update();
-
-		return true;
 	}
 
 	/** What the label „Očekivan iznos" says this member sends for this season, in dinars. */
@@ -440,52 +646,25 @@ class StatementApi {
 	}
 
 	/**
-	 * The member a reference names, when it is a reference of this season and he exists. A line without a
-	 * reference never gets here: it is booked or held by its payer's name above.
-	 */
-	private Optional<Long> whomTheReferenceNames(String reference, int season) {
-		if (!PaymentApi.A_REFERENCE.matcher(reference).matches()
-				|| Integer.parseInt(reference.substring(0, 4)) != season) {
-			return Optional.empty();
-		}
-
-		return byNumber(reference.substring(4));
-	}
-
-	private String whyTheReferenceDoesNotBook(String reference, int season) {
-		if (PaymentApi.A_REFERENCE.matcher(reference).matches()
-				&& Integer.parseInt(reference.substring(0, 4)) != season) {
-			return WhyALineWaits.ANOTHER_SEASON;
-		}
-
-		return WhyALineWaits.UNKNOWN_REFERENCE;
-	}
-
-	private Optional<Long> byNumber(String memberNumber) {
-		return db.sql("select id from competitor where member_number = ?")
-				.param(memberNumber).query(Long.class).optional();
-	}
-
-	private void waits(long line, String because) {
-		db.sql("update bank_statement_line set waits_because = ? where id = ?").params(because, line).update();
-	}
-
-	/**
-	 * A line as V74 holds it.
+	 * A line as V74 and V127 hold it.
 	 *
-	 * @param booked   whether the line names a payment, asked of the line itself
-	 * @param bookedTo whose that payment is, and null when it names none OR when its member has since been
-	 *                 deleted: since V79 the payment outlives him without a pointer at him (PDL,
-	 *                 29.10.2026), so the line stays booked and there is nobody left to draw beside it
+	 * @param bookedTo whose payment or credit it is, and null when it names none OR when its member has since been
+	 *                 deleted: since V79 the payment outlives him without a pointer at him (PDL, 29.10.2026), so the
+	 *                 line stays booked and there is nobody left to draw beside it
 	 */
 	private record Stored(long id, LocalDate dated, int statement, int position, String payer,
 			String payerAccount, BigDecimal amount, String paymentCode, String purpose, String reference,
-			int season, boolean booked, Long bookedTo, String waitsBecause, boolean setAside) {
+			int season, boolean booked, boolean credited, Long bookedTo, boolean setAside, boolean pairedMemberLeft) {
 	}
 
 	private static final String LINES = "select l.id, s.dated, s.number, l.position, l.payer, l.payer_account,"
-			+ " l.amount, l.payment_code, l.purpose, l.reference, l.season, p.competitor_id, l.waits_because,"
-			+ " l.set_aside_at is not null, l.payment_id is not null"
+			+ " l.amount, l.payment_code, l.purpose, l.reference, l.season,"
+			/* WHOM IT WENT TO: the payment's man, or for a credited line the man of the surplus that names it (V126). */
+			+ " coalesce(p.competitor_id, case when l.credited_at is not null then (select b.competitor_id from"
+			+ " balance_entry b where b.statement_line_id = l.id and b.reason = 'overpayment' order by b.id desc"
+			+ " limit 1) end),"
+			+ " l.set_aside_at is not null, l.payment_id is not null, l.credited_at is not null,"
+			+ " exists (select 1 from bank_statement_line_man_gone g where g.line_id = l.id)"
 			+ " from bank_statement_line l"
 			+ " join bank_statement s on s.id = l.statement_id"
 			+ " left join payment p on p.id = l.payment_id";
@@ -496,8 +675,8 @@ class StatementApi {
 
 		return new Stored(row.getLong(1), row.getDate(2).toLocalDate(), row.getInt(3), row.getInt(4),
 				row.getString(5), row.getString(6), row.getBigDecimal(7), row.getString(8), row.getString(9),
-				row.getString(10), row.getInt(11), row.getBoolean(15), bookedTo, row.getString(13),
-				row.getBoolean(14));
+				row.getString(10), row.getInt(11), row.getBoolean(14), row.getBoolean(15), bookedTo,
+				row.getBoolean(13), row.getBoolean(16));
 	}
 
 	private List<Stored> linesWithOrders(List<String> orders) {
@@ -506,43 +685,215 @@ class StatementApi {
 				.query(StatementApi::stored).list();
 	}
 
+	/** Every line that is neither booked, set aside nor credited, oldest statement first. */
+	private List<Stored> open() {
+		return db.sql(LINES + " where l.payment_id is null and l.set_aside_at is null and l.credited_at is null"
+						+ " order by s.dated, s.number, l.position")
+				.query(StatementApi::stored).list();
+	}
+
 	/**
-	 * Each line as the screen is told it: booked, already settled by the member it is about, or waiting
-	 * with whom it may be about.
+	 * Every man every line was unbound from (V127), and a line that was unbound from a man since deleted has its entry
+	 * with that man missing: the row stays when he goes, with his key emptied.
+	 */
+	private Map<Long, Set<Long>> unbound() {
+		Map<Long, Set<Long>> unbound = new HashMap<>();
+
+		db.sql("select line_id, competitor_id from bank_statement_line_unbound")
+				.query((row, i) -> {
+					Set<Long> from = unbound.computeIfAbsent(row.getLong(1), any -> new HashSet<>());
+					Long man = row.getObject(2, Long.class);
+
+					if (man != null) {
+						from.add(man);
+					}
+
+					return from;
+				})
+				.list();
+
+		return unbound;
+	}
+
+	/**
+	 * A line that is not settled, before the question „why does it wait” is asked of it.
+	 *
+	 * @param suggested whom it may be about, never a man it was unbound from
+	 * @param unbound   whether it stands unbound: from a man who stands, or from one since deleted when it now names
+	 *                  nobody
+	 */
+	private record Open(Stored line, Suggested suggested, boolean unbound, boolean alreadyRecorded) {
+	}
+
+	/**
+	 * Each line as the screen is told it: booked, credited, set aside, already settled by the member it is about, or
+	 * waiting with whom it may be about and the word of {@link WhyALineWaits}.
+	 *
+	 * <p><b>Two lines of one man and one season are asked over EVERY line that waits</b>, not only over those asked
+	 * about here: a statement taken today and a line of an earlier one that waits for the same man are two lines
+	 * (owner, 20.12.2026, „Dve različite stavke izvoda za istog takmičara i istu sezonu idu obe na ručnu proveru”).
 	 */
 	private List<Line> seen(List<Stored> lines) {
-		List<Candidate> everybody = lines.isEmpty() ? List.of() : everybody();
+		if (lines.isEmpty()) {
+			return List.of();
+		}
+
+		List<Candidate> everybody = everybody();
 		List<Known> known = known(everybody);
+		Map<Long, Set<Long>> unbound = unbound();
+		int onSale = SeasonClock.seasonBeingPaidFor(ZonedDateTime.now(clock));
+
+		/* HOW MANY LINES THAT WAIT ARE PAIRED WITH ONE MAN IN ONE SEASON, the man a line names alone. */
+		Map<String, Integer> pairs = new HashMap<>();
+
+		for (Stored one : open()) {
+			pairedWith(read(one, known, unbound)).ifPresent(man -> pairs.merge(pairOf(man, one.season()), 1,
+					Integer::sum));
+		}
 
 		return lines.stream().map(one -> {
 			/* BOOKED IS A FACT ABOUT THE LINE, AND WHOSE IS A FACT ABOUT THE PAYMENT. Read off the payment's
 			   member, a line booked to somebody since deleted read as waiting in the answer to a statement
 			   taken again, while the queue, which asks the line, left it out. */
-			if (one.booked()) {
-				return line(one, BOOKED, one.bookedTo() == null ? null : find(everybody, one.bookedTo()),
-						List.of(), null);
+			if (one.booked() || one.credited()) {
+				return line(one, one.booked() ? BOOKED : CREDITED,
+						one.bookedTo() == null ? null : find(everybody, one.bookedTo()), List.of(), null);
 			}
 
 			if (one.setAside()) {
 				return line(one, SET_ASIDE, null, List.of(), null);
 			}
 
-			Suggested suggested = candidatesFor(one, known);
-			List<Candidate> candidates = suggested.candidates();
+			Open read = read(one, known, unbound);
 
-			/* ALREADY RECORDED ONLY WHEN THE LINE IS ABOUT ONE MEMBER, and he holds the season the line was
-			   taken for, on whatever basis: two namesakes are a question a person answers, whichever of
-			   them has paid. And not when that one member's name was found only inside the payer's text
-			   (owner, 27.11.2026): „stavka čeka i nudi „Drugi član", a ne „Već evidentirano", jer adresa
-			   ume da nosi ime aktivnog člana dok je uplatio neko drugi." */
-			if (candidates.size() == 1 && !suggested.onlyInsideTheText()
-					&& holds(candidates.getFirst().competitorId(), one.season())) {
-				return line(one, ALREADY_RECORDED, candidates.getFirst(), List.of(), null);
+			if (read.alreadyRecorded()) {
+				return line(one, ALREADY_RECORDED, read.suggested().candidates().getFirst(), List.of(), null);
 			}
 
-			return line(one, WAITING, null, candidates,
-					one.waitsBecause() == null ? WhyALineWaits.NOT_BOOKED : one.waitsBecause());
+			return line(one, WAITING, null, read.suggested().candidates(), why(read, known, onSale, pairs));
 		}).toList();
+	}
+
+	/**
+	 * THE ONE MAN A LINE THAT IS NOT SETTLED IS PAIRED WITH: it waits (it is not „already recorded”) and names him
+	 * alone. Asked here once, by the count of two lines of one man ({@link #seen}) and by the deletion of a man
+	 * ({@link #writeDownTheLinesPairedWith}), so the two cannot part; {@link #paired} reads the same off the line it
+	 * answers (state {@code waiting} and one candidate).
+	 */
+	private static Optional<Long> pairedWith(Open read) {
+		List<Candidate> candidates = read.suggested().candidates();
+
+		return read.alreadyRecorded() || candidates.size() != 1 ? Optional.empty()
+				: Optional.of(candidates.getFirst().competitorId());
+	}
+
+	private static String pairOf(long competitorId, int season) {
+		return competitorId + "|" + season;
+	}
+
+	/**
+	 * Whom a line that is not settled may be about, never a man it was unbound from, and whether its one member holds
+	 * the season it was taken for. ALREADY RECORDED ONLY WHEN THE LINE IS ABOUT ONE MEMBER, and he holds the season
+	 * on whatever basis: two namesakes are a question a person answers, whichever of them has paid. And not when that
+	 * one member's name was found only inside the payer's text (owner, 27.11.2026): „stavka čeka i nudi „Drugi
+	 * član", a ne „Već evidentirano", jer adresa ume da nosi ime aktivnog člana dok je uplatio neko drugi."
+	 */
+	private Open read(Stored one, List<Known> known, Map<Long, Set<Long>> unbound) {
+		Set<Long> from = unbound.getOrDefault(one.id(), Set.of());
+		Suggested suggested = candidatesFor(one, from.isEmpty() ? known
+				: known.stream().filter(k -> !from.contains(k.candidate().competitorId())).toList());
+		List<Candidate> candidates = suggested.candidates();
+
+		/* UNBOUND FROM A MAN WHO STANDS, or from one who has gone and nobody is named now: a line that names somebody
+		   else since is read as it stands, as it was before the row outlived him (V127, review of PR 943, N3). */
+		boolean unboundNow = !from.isEmpty() || unbound.containsKey(one.id()) && candidates.isEmpty();
+
+		return new Open(one, suggested, unboundNow, candidates.size() == 1 && !suggested.onlyInsideTheText()
+				&& holds(candidates.getFirst().competitorId(), one.season()));
+	}
+
+	/**
+	 * THE WORD A LINE THAT WAITS IS TOLD WITH, the first check below that sends it to a person, or
+	 * {@link WhyALineWaits#RELIABLE} when none does. Whom a reliable line is about is exactly whom the decisions that
+	 * booked by themselves named: the member a reference of the season names (24.10.2026), and without a reference
+	 * the one member with a number who IS the payer's name, with no other name in the payer's text (26.11.2026,
+	 * 27.11.2026). A line with a reference is never read by the name: „Sve ostalo (manji ili veći iznos, nepoznat
+	 * broj) ide na ručnu potvrdu".
+	 */
+	private String why(Open read, List<Known> known, int onSale, Map<String, Integer> pairs) {
+		Stored one = read.line();
+
+		if (read.unbound()) {
+			return WhyALineWaits.UNBOUND;
+		}
+
+		if (read.suggested().candidates().isEmpty()) {
+			return one.pairedMemberLeft() ? WhyALineWaits.PAIRED_MEMBER_LEFT : WhyALineWaits.NOBODY_NAMED;
+		}
+
+		long who;
+
+		if (one.reference() != null) {
+			Optional<Candidate> named = PaymentApi.A_REFERENCE.matcher(one.reference()).matches()
+					? known.stream().map(Known::candidate)
+							.filter(k -> one.reference().substring(4).equals(k.memberNumber())).findFirst()
+					: Optional.empty();
+
+			if (named.isEmpty()) {
+				return WhyALineWaits.UNKNOWN_REFERENCE;
+			}
+
+			if (Integer.parseInt(one.reference().substring(0, 4)) != one.season()) {
+				return WhyALineWaits.ANOTHER_SEASON;
+			}
+
+			who = named.get().competitorId();
+		}
+		else {
+			ByName byName = ByName.of(one.payer(), known);
+
+			if (byName.whole().size() != 1 || !byName.inside().isEmpty()) {
+				return WhyALineWaits.NO_REFERENCE;
+			}
+
+			if (byName.whole().getFirst().memberNumber() == null) {
+				return WhyALineWaits.NO_NUMBER;
+			}
+
+			who = byName.whole().getFirst().competitorId();
+		}
+
+		if (one.season() != onSale) {
+			return WhyALineWaits.NOT_THE_SEASON_ON_SALE;
+		}
+
+		if (currencyOf.of(who) != DINARS) {
+			return WhyALineWaits.NOT_IN_DINARS;
+		}
+
+		if (one.amount().compareTo(expectedOf(who, onSale)) != 0) {
+			return WhyALineWaits.NOT_THE_EXPECTED_AMOUNT;
+		}
+
+		/* „ako osoba za istu sezonu već ima aktivno članstvo, evidentiranu uplatu ili oslobođenje, nova stavka ide na
+		   ručnu proveru” (owner, 19.12.2026): a membership made the line „already recorded” above, so what is left is a
+		   payment without one (a season he left) and a cancelled one (phase 3 (c)). */
+		List<String> payments = db.sql("select state from payment where competitor_id = ? and season = ?")
+				.params(who, one.season()).query(String.class).list();
+
+		if (payments.contains("recorded")) {
+			return WhyALineWaits.A_PAYMENT_STANDS;
+		}
+
+		if (payments.contains("cancelled")) {
+			return WhyALineWaits.A_CANCELLED_PAYMENT;
+		}
+
+		if (pairs.getOrDefault(pairOf(who, one.season()), 0) > 1) {
+			return WhyALineWaits.TWO_LINES;
+		}
+
+		return WhyALineWaits.RELIABLE;
 	}
 
 	/**
@@ -573,8 +924,8 @@ class StatementApi {
 	}
 
 	/**
-	 * WHOM A PAYER'S NAME IS ABOUT, asked in one place by the booking ({@link #keep}) and by the
-	 * suggestion ({@link #seen}), so the two cannot part.
+	 * WHOM A PAYER'S NAME IS ABOUT, asked in one place by the suggestion ({@link #candidatesFor}) and by the word a
+	 * line waits with ({@link #why}), so the two cannot part.
 	 *
 	 * @param whole  every member the payer, as far as the first comma, IS ({@link PayerName#names})
 	 * @param inside every OTHER member whose name stands inside the whole payer field
@@ -599,20 +950,6 @@ class StatementApi {
 			all.addAll(inside);
 
 			return List.copyOf(all);
-		}
-
-		/**
-		 * THE MEMBER THE NAME BOOKS BY ITSELF, when there is exactly one: exactly one member IS the name,
-		 * and no other is named anywhere in the payer's text, because „adresa ume da nosi tuđe ime"
-		 * (owner, 26.11.2026) and a second name in it is a question for a person (coordinator, 27.11.2026,
-		 * from the agent's reasoning). And he has a member number already (owner, 27.11.2026): „Prijavljen
-		 * koji još nema članski broj se po imenu ne knjiži sam", because a booking in error would spend a
-		 * number, and numbers are not given back. Whether he holds the season already, and whether the
-		 * amount is the expected one in dinars, is asked by {@link #book}, as for a reference.
-		 */
-		Optional<Candidate> theOneItBooks() {
-			return whole.size() == 1 && inside.isEmpty() && whole.getFirst().memberNumber() != null
-					? Optional.of(whole.getFirst()) : Optional.empty();
 		}
 	}
 

@@ -1365,10 +1365,10 @@
       "title": "A bank statement",
       "choose": "Choose a statement PDF",
       "taking": "Reading the statement {name}…",
-      "taken": "Statement number {number} of {dated} has been taken. Payments booked by themselves: {booked}. Payments waiting for your confirmation: {waiting}. Payments that had already been recorded: {already}.",
+      "taken": "Statement number {number} of {dated} has been loaded. Nothing is booked automatically. Payments waiting for your confirmation: {waiting}, of which reliably matched: {reliable}. Payments that had already been recorded: {already}.",
       "notUnderstood": "The statement is received. Refresh the page to see the booked items.",
       "wrongKind": "A statement must be a PDF.",
-      "bookedLine": "Booked by itself: {whose}, {amount}",
+      "bookedLine": "Already booked: {whose}, {amount}",
       "alreadyLine": "Already recorded: {whose}, season {season}",
       "candidate": "{whose} ({number}), {city}",
       "candidateWithoutNumber": "{whose}, {city}",
@@ -1399,7 +1399,15 @@
         "anotherSeason": "The reference number is for another season.",
         "notInDinars": "The member pays in euro, and the payment arrived in the dinar account.",
         "notTheExpectedAmount": "The amount is not the one expected of the member.",
-        "notBooked": "The payment has not been booked."
+        "reliable": "Reliably matched, waiting only for your confirmation.",
+        "nobodyNamed": "Neither the payment reference nor the payer names any member or registration.",
+        "unbound": "The line was unbound from the person it was matched with.",
+        "pairedMemberLeft": "The person this line was matched with is no longer in the portal.",
+        "noNumber": "The payer is a registration without a member number, so it was recognised by the name alone.",
+        "notTheSeasonOnSale": "The line was loaded for a season that is no longer on sale, so a confirmation buys the season that is on sale now.",
+        "aPaymentStands": "A payment from this person already stands for this season.",
+        "aCancelledPayment": "This person has a cancelled payment for this season.",
+        "twoLines": "Another line waits for the same person and the same season."
       },
       "refused": {
         "theStatementIsMissing": "The statement did not reach the server. Choose the statement PDF again.",
@@ -1421,7 +1429,8 @@
         "byReferenceNotChosen": "suggested by the reference number, not chosen",
         "severalNotChosen": "{count} suggestions by name, none chosen",
         "unoffered": "suggested: {whose}"
-      }
+      },
+      "creditedLine": "Credited to the balance: {whose}, {amount}"
     },
     "reasonNeeded": "Enter a reason."
   },
@@ -2389,7 +2398,46 @@
     "historyReactivated": "Activated again {day} with the payment that stands, {who}",
     "historyNote": "Note: {note}",
     "historyNone": "No payments and no changes.",
-    "moderationTitle": "Profile moderation: {name}"
+    "moderationTitle": "Profile moderation: {name}",
+    "statementTitle": "Import statement",
+    "statementGroups": {
+      "reliable": "Reliable",
+      "manual": "Manual check",
+      "notAFee": "Probably not a fee",
+      "already": "Already recorded"
+    },
+    "confirmReliable": "Confirm all reliable ({count})",
+    "lineConfirm": "Confirm",
+    "lineCorrect": "Correct",
+    "lineNotAFee": "Not a fee",
+    "lineSeason": "Season {season}",
+    "lineNobody": "No suggestion",
+    "lineSeveral": "{count} suggestions",
+    "withoutNumber": "no number",
+    "linesNone": "No payment from a statement is waiting for confirmation.",
+    "groupOutcome": "Booked: {booked}. Not booked: {other}.",
+    "correctSearch": "Competitor's name, surname or number",
+    "correctPick": "Choose {name}",
+    "paymentOf": "Payment for {season}",
+    "paymentsOf": "Payments ({count})",
+    "unbind": "Unbind the line",
+    "unbound": "The line was unbound and returned to manual check.",
+    "lineInWindow": "Statement line of {dated}, payer {payer}, amount {amount}",
+    "buysSeason": "The confirmation buys season {season}, which is on sale now.",
+    "creditTitle": "Manual check: {name}",
+    "creditNow": "Currently the exemption stands for season {season}.",
+    "creditProposal": "The proposal is that the whole amount of {amount} goes to the balance as a credit and the exemption stays.",
+    "credited": "The amount was credited to the balance.",
+    "deleteHeldTitle": "Delete registration: not available",
+    "deleteHeldSays": "Deleting is not available until the payment is settled or unbound.",
+    "deleteHeldPayment": "Matched payment: {dated}, {amount}, for season {season}, waiting for confirmation.",
+    "reviewPayment": "Review the payment",
+    "deleteHeldOf": "Delete registration: {name}, not available while a matched payment waits",
+    "statementRefused": {
+      "theStatementLineIsNotHis": "This line is no longer matched with this person. Refresh the window.",
+      "theMemberIsNotExempt": "This person is no longer exempt for the season on sale. Refresh the window.",
+      "theFormIsNotComplete": "No line was chosen."
+    }
   },
   "eventTable": {
     "title": "Events (new screen)",
@@ -2502,7 +2550,7 @@
     "raceTakesNothing": "The race has no results.",
     "raceTakesUnknown": "How many results go with the race is not known yet.",
     "resultWhose": "{who}, {race}, {figure}"
-    },
+  },
   "teamTable": {
     "title": "Teams (new screen)",
     "navLabel": "Teams (new screen)",

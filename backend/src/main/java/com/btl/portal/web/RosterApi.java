@@ -227,9 +227,13 @@ class RosterApi {
 	 * @param line   the line of a bank statement a payment task is about, so the window opens on it
 	 * @param amount what arrived on that line, which the window writes into its field („sa već upisanim
 	 *               iznosom sa stavke”, owner, 25.10.2026, as the screen Uplate does)
+	 * @param season the season that line was taken for: „svaka uplata u prikazu nosi svoju godinu”, and a line of
+	 *               another season than the one chosen is drawn in the second line of the column, „Uplata 2028”
+	 *               (owner, 20.12.2026, „Sezone”)
 	 */
 	record Task(String kind, LocalDate since, @JsonInclude(JsonInclude.Include.NON_NULL) Long line,
-			@JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal amount) {
+			@JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal amount,
+			@JsonInclude(JsonInclude.Include.NON_NULL) Integer season) {
 	}
 
 	/**
@@ -247,7 +251,11 @@ class RosterApi {
 	 * @param phone        as he wrote it: the screen tidies the display and never the datum (owner,
 	 *                     19.12.2026: „Telefon: sređuje se samo prikaz”)
 	 * @param invitation   {@code due}, {@code passwordSet} or {@code noAccount}, as {@link MembersApi}
-	 * @param mayBeDeleted whether „Obriši prijavu” may delete him ({@link LeavingBeforeBecomingAMember})
+	 * @param mayBeDeleted whether „Obriši prijavu” may delete him ({@link LeavingBeforeBecomingAMember}) and no line
+	 *                     of a statement that waits is paired with him
+	 * @param aPaymentHoldsTheDeletion whether „Obriši prijavu” would delete him but for a line of a statement that
+	 *                     waits and is paired with him: „uparena nepotvrđena uplata blokira „Obriši prijavu” dok se ne
+	 *                     razreši ili odveže” (owner, 20.12.2026), so the screen draws the action dimmed and says why
 	 */
 	record Competitor(long competitorId,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String memberNumber,
@@ -269,6 +277,7 @@ class RosterApi {
 			@JsonInclude(JsonInclude.Include.NON_NULL) String invitation,
 			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean emailConfirmed,
 			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean mayBeDeleted,
+			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean aPaymentHoldsTheDeletion,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String bio,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String photo) {
 	}
@@ -300,7 +309,8 @@ class RosterApi {
 		Map<Long, List<Held>> held = held();
 		Map<Long, List<Paid>> paid = rights.money() ? paid() : Map.of();
 		Map<Long, List<Change>> changes = rights.money() ? changes() : Map.of();
-		Map<Long, List<Task>> tasks = tasks(rows, held, now);
+		Map<Long, List<StatementApi.Line>> paired = statements.paired();
+		Map<Long, List<Task>> tasks = tasks(rows, held, paired, now);
 		CategoryOfASeason.Book categoryBook = categories.everybody();
 
 		Map<Long, Currency> monies = rows.stream().collect(
@@ -341,7 +351,8 @@ class RosterApi {
 					rights.members() ? one.viber() : null,
 					rights.members() ? one.invitation() : null,
 					rights.members() ? one.emailConfirmed() : null,
-					rights.members() ? deletable.contains(one.id()) : null,
+					rights.members() ? deletable.contains(one.id()) && !paired.containsKey(one.id()) : null,
+					rights.members() ? deletable.contains(one.id()) && paired.containsKey(one.id()) : null,
 					rights.picture() ? stateOf(one.bioApproved(), rights.profiles() && hasTask(open, BIO)) : null,
 					rights.picture() ? stateOf(one.photoApproved(), rights.profiles() && hasTask(open, PHOTO)) : null);
 		}).toList();
@@ -479,9 +490,9 @@ class RosterApi {
 	 * <ul>
 	 * <li><b>A payment</b> is a line of a bank statement that waits and names exactly one competitor:
 	 * „„Uplata zahteva potvrđivanje” u portalu znači samo jedno: stavka izvoda koja je uparena sa čovekom a
-	 * nije potvrđena” (the draft the owner gave its author, 19.12.2026). Read off {@link StatementApi}, the
+	 * nije potvrđena” (the draft the owner gave its author, 19.12.2026). Read off {@link StatementApi#paired}, the
 	 * one home of the state of a line. A line with no candidate or with several is about nobody yet, and it is
-	 * the window of the statement's to settle (phase 3).
+	 * the window of the statement's to settle; so is a line unbound from him (owner, 20.12.2026).
 	 * <li><b>A bio and a photo</b> are the items of the queue of the profiles that wait for him.
 	 * <li><b>An unconfirmed registration</b> is one whose last link ran out.
 	 * <li><b>A reminder</b> (owner, 19.12.2026): „za čoveka koji je potvrdio adresu, nije član sezone u
@@ -491,22 +502,20 @@ class RosterApi {
 	 * anywhere yet (phase 4), so none was sent in the last 14 days and that clause takes nobody out today.
 	 * </ul>
 	 */
-	private Map<Long, List<Task>> tasks(List<Row> rows, Map<Long, List<Held>> held, ZonedDateTime now) {
+	private Map<Long, List<Task>> tasks(List<Row> rows, Map<Long, List<Held>> held,
+			Map<Long, List<StatementApi.Line>> paired, ZonedDateTime now) {
 		Map<Long, List<Task>> tasks = new HashMap<>();
 
-		for (StatementApi.Line line : statements.stillOpen()) {
-			if (StatementApi.WAITING.equals(line.state()) && line.candidates().size() == 1) {
-				tasks.computeIfAbsent(line.candidates().getFirst().competitorId(), any -> new ArrayList<>())
-						.add(new Task(PAYMENT, line.dated(), line.id(), line.amount()));
-			}
-		}
+		paired.forEach((competitor, lines) -> lines.forEach(line -> tasks
+				.computeIfAbsent(competitor, any -> new ArrayList<>())
+				.add(new Task(PAYMENT, line.dated(), line.id(), line.amount(), line.season()))));
 
 		db.sql("select v.competitor_id, v.photo_id is not null, v.raised_at from verification v"
 						+ " where v.queue = 'profiles' and v.state = 'waiting' and v.competitor_id is not null"
 						+ " order by v.raised_at, v.id")
 				.query((row, i) -> tasks.computeIfAbsent(row.getLong(1), any -> new ArrayList<>())
 						.add(new Task(row.getBoolean(2) ? PHOTO : BIO,
-								LocalDate.ofInstant(row.getTimestamp(3).toInstant(), SeasonClock.ZONE), null, null)))
+								LocalDate.ofInstant(row.getTimestamp(3).toInstant(), SeasonClock.ZONE), null, null, null)))
 				.list();
 
 		Instant reminderFrom = now.toInstant().minus(java.time.Duration.ofDays(DAYS_BEFORE_A_REMINDER));
@@ -515,7 +524,7 @@ class RosterApi {
 			List<Task> his = tasks.computeIfAbsent(one.id(), any -> new ArrayList<>());
 
 			if (one.linkRanOut() != null) {
-				his.add(new Task(UNCONFIRMED, LocalDate.ofInstant(one.linkRanOut(), SeasonClock.ZONE), null, null));
+				his.add(new Task(UNCONFIRMED, LocalDate.ofInstant(one.linkRanOut(), SeasonClock.ZONE), null, null, null));
 			}
 
 			boolean paymentWaits = his.stream().anyMatch(task -> task.kind().equals(PAYMENT));
@@ -529,7 +538,7 @@ class RosterApi {
 			if (one.emailConfirmed() && neverAMember && !paymentWaits && !one.registeredAt().isAfter(reminderFrom)) {
 				his.add(new Task(REMINDER,
 						LocalDate.ofInstant(one.registeredAt(), SeasonClock.ZONE).plusDays(DAYS_BEFORE_A_REMINDER),
-						null, null));
+						null, null, null));
 			}
 
 			his.sort(Comparator.comparing(Task::since));

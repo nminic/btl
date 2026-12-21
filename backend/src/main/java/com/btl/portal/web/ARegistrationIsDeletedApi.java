@@ -43,6 +43,13 @@ import java.util.Optional;
  * payment booked a moment ago, a second press in another tab), and then the row is no longer what the
  * button was drawn for.
  *
+ * <p><b>AND NOT WHILE A LINE OF A BANK STATEMENT THAT WAITS IS PAIRED WITH HIM</b> (owner, 20.12.2026, R2: „Brisanje
+ * prijave: uparena nepotvrđena uplata blokira „Obriši prijavu” dok se ne razreši ili odveže. Server proverava uslov
+ * pri izvršenju”), asked of {@link StatementApi#paired}, the one home of the pairing, under the same holds and
+ * refused with the same 404. Only here and not in {@link LeavingBeforeBecomingAMember}, which the member's own
+ * „Obriši nalog” reads too: „Uparena uplata sprečava samo administraciju da obriše prijavu, ne i člana da sam
+ * obriše nalog” (owner, 20.12.2026, phase 3 (a)).
+ *
  * <p><b>THE ORDER OF THE HOLDS IS {@link MeLeavingApi}'s, AND FOR ITS REASON</b>: the account first, then his
  * row, and the question asked under both and not before them, so a payment written for him at the same
  * instant either commits before the holds and is found, or waits on his row and finds him gone. Taken in the
@@ -78,9 +85,12 @@ class ARegistrationIsDeletedApi {
 
 	private final Clock clock;
 
+	private final StatementApi statements;
+
 	ARegistrationIsDeletedApi(JdbcClient db, MemberDataApi registrations, LeavingBeforeBecomingAMember whoMay,
-			CompetitorWriteApi members, TransactionTemplate inOneTransaction, Clock clock) {
+			CompetitorWriteApi members, TransactionTemplate inOneTransaction, Clock clock, StatementApi statements) {
 		this.db = db;
+		this.statements = statements;
 		this.registrations = registrations;
 		this.whoMay = whoMay;
 		this.members = members;
@@ -123,10 +133,11 @@ class ARegistrationIsDeletedApi {
 		db.sql("select id from competitor where id = ? for update")
 				.param(registration).query(Long.class).list();
 
-		return account.filter(his -> whoMay.may(registration)).map(his -> {
-			members.takeAway(registration);
+		return account.filter(his -> whoMay.may(registration) && !statements.paired().containsKey(registration))
+				.map(his -> {
+					members.takeAway(registration);
 
-			return his;
-		});
+					return his;
+				});
 	}
 }

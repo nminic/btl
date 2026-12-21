@@ -17,6 +17,7 @@ import {
   unconfirmed,
   tableColumns,
   dueOf,
+  pairedPaymentsOf,
   leftIn,
   standingIn,
   withTheTasksShown,
@@ -384,5 +385,23 @@ describe('phase 2: what a season left says, and what it can be activated on agai
     expect(
       standingIn(row({ competitorId: 1, memberships: [{ season: 2028, basis: 'payment', ranked: true }], payments }), 2028),
     ).toBeUndefined()
+  })
+})
+
+describe('the lines of a statement paired with a man', () => {
+  const base = { kind: 'payment' as const, since: '2027-11-25' }
+
+  it('are the tasks of a payment that name their line, what arrived and its season, and no other task', () => {
+    const tasks: RosterTask[] = [
+      { ...base, line: 7, amount: 4800, season: 2027 },
+      { ...base, line: 8, amount: 4800 },
+      { ...base, line: 9, season: 2027 },
+      { ...base, amount: 4800, season: 2027 },
+      { kind: 'bio', since: '2027-11-20' },
+    ]
+
+    expect(pairedPaymentsOf(row({ competitorId: 1, tasks }))).toEqual([
+      { kind: 'payment', since: '2027-11-25', line: 7, amount: 4800, season: 2027 },
+    ])
   })
 })

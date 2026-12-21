@@ -129,6 +129,43 @@
   color: var(--danger);
 }
 
+/* „Obriši prijavu” held by a paired payment (owner, 20.12.2026, R2: „ikonica × je prigušena i isprekidana”): the
+   place stays, dimmed and with a dashed line, and the window it opens says why. Not the danger colour, since it
+   deletes nothing. */
+.roster__action--held {
+  color: var(--quiet-link);
+  text-decoration-style: dashed;
+  text-decoration-color: var(--control-border);
+}
+
+/* THE WINDOW OF A STATEMENT (phase 3): one line of the statement under another, each with its three words. */
+.roster__lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.roster__line {
+  border-top: 1px solid var(--control-border);
+  padding-block: var(--space-8);
+}
+
+.roster__line p {
+  margin-block: var(--space-4);
+}
+
+.roster__line-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.roster__correct ul {
+  list-style: none;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+}
+
 .roster__action--quiet {
   color: var(--quiet-link);
   text-decoration-color: var(--control-border);

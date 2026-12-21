@@ -440,7 +440,7 @@ async function theWaitingLines(admin: Person): Promise<{ id: number; payer: stri
 }
 
 test.describe('C3: a statement of the bank, sent through the screen, read by the server and settled line by line', () => {
-  test('C3: the superadmin sends a statement, the one payment whose reference names a member and the season on sale for what he owes is booked by itself, the rest wait with their reasons, and „Nije članarina" closes one line and no other', async ({ browser }) => {
+  test('C3: the superadmin sends a statement, nothing is booked by itself, the reliable lines are booked when he confirms them, the rest wait with their reasons, and „Nije članarina" closes one line and no other', async ({ browser }) => {
     test.setTimeout(300_000)
 
     const admin = theSuperadminOf(state)
@@ -451,7 +451,11 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
        the season after it (anything else „ide na ručnu potvrdu"); a member with no number named by the payer's name
        („Prijavljen koji još nema članski broj se po imenu ne knjiži sam"); and a member who pays in euro, whose dinars
        are not booked (`theMemberDoesNotPayInDinars`). */
-    const byReference = await aFeeMember(state, `Izvodpoziv${mark}`, { from: 'RS', paid: 'lapsed' })
+    /* THE MEMBERS A LINE IS RELIABLE FOR ARE FREED OF THE FEE AND THAT CANCELLED: a number, no season on sale and no
+       payment of it. A member paid and cancelled holds a cancelled payment of the season, and his line waits for a
+       person (owner, 20.12.2026, phase 3 (c)); `cancelledBefore` below is that one. */
+    const byReference = await aFeeMember(state, `Izvodpoziv${mark}`, { from: 'RS', paid: 'freedThenCancelled' })
+    const cancelledBefore = await aFeeMember(state, `Izvodstorno${mark}`, { from: 'RS', paid: 'lapsed' })
     const anotherSeason = await aFeeMember(state, `Izvodsezona${mark}`, { from: 'RS', paid: 'lapsed' })
     const byName = await aFeeMember(state, `Izvodime${mark}`, { from: 'RS', paid: 'never' })
     const inEuro = await aFeeMember(state, `Izvodevri${mark}`, { from: 'abroad', paid: 'lapsed' })
@@ -461,7 +465,7 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
        its payer is the very member the reference names, so a server that books by the payer's name first and uses the
        reference only when no name is found books it all the same (review of PR 898, round 1). Here the two answers are
        two members, and each is one that could be booked: the second has a number and owes what the line pays. */
-    const namedByTheReference = await aFeeMember(state, `Izvodbroj${mark}`, { from: 'RS', paid: 'lapsed' })
+    const namedByTheReference = await aFeeMember(state, `Izvodbroj${mark}`, { from: 'RS', paid: 'freedThenCancelled' })
     const namedByThePayer = await aFeeMember(state, `Izvodplatilac${mark}`, { from: 'RS', paid: 'lapsed' })
     /* TWO MORE, EACH ANSWERING A HALF THE LINES ABOVE LEAVE OPEN (PENDING, PR 898, round 1, medium):
        - a member with a number who pays LESS than he owes, with the right reference and the right season: the line waits
@@ -471,10 +475,10 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
          is a member with no number and the others carry a reference, so only the negative half of „Uplata bez poziva na
          broj knjiži se sama po imenu" was held). */
     const paysLess = await aFeeMember(state, `Izvodmanje${mark}`, { from: 'RS', paid: 'lapsed' })
-    const byNameWithANumber = await aFeeMember(state, `Izvodimebroj${mark}`, { from: 'RS', paid: 'lapsed' })
+    const byNameWithANumber = await aFeeMember(state, `Izvodimebroj${mark}`, { from: 'RS', paid: 'freedThenCancelled' })
     const owed = await hisDueOrNone(admin, byReference)
 
-    for (const one of [namedByTheReference, namedByThePayer, paysLess, byNameWithANumber]) {
+    for (const one of [namedByTheReference, namedByThePayer, paysLess, byNameWithANumber, cancelledBefore]) {
       const his = await hisDueOrNone(admin, one)
 
       if (his.currency !== owed.currency || his.expected !== owed.expected) {
@@ -504,6 +508,7 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
       { payer: namedByThePayer.name, amount: owed.expected, reference: theReferenceOf(namedByTheReference, season), order: `${String(number)}0006`, purpose: 'Članarina' },
       { payer: paysLess.name, amount: owed.expected - 100, reference: theReferenceOf(paysLess, season), order: `${String(number)}0007`, purpose: 'Članarina' },
       { payer: byNameWithANumber.name, amount: owed.expected, reference: null, order: `${String(number)}0008`, purpose: 'Članarina' },
+      { payer: cancelledBefore.name, amount: owed.expected, reference: theReferenceOf(cancelledBefore, season), order: `${String(number)}0009`, purpose: 'Članarina' },
     ])
 
     if (owed.currency !== 'RSD') {
@@ -523,20 +528,33 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
       expect(answered.status(), `what POST /api/statements answered: ${await whatItSaid(answered)}`).toBe(200)
       expect(new URL(answered.url()).origin, 'the statement did not go through nginx').toBe(new URL(state.portal).origin)
 
-      /* THE SCREEN SAYS WHAT THE SERVER MADE OF IT: two booked by itself, four waiting, none recorded before. */
+      /* THE SCREEN SAYS WHAT THE SERVER MADE OF IT: nothing booked by itself (owner, 19.12.2026, „Uvoz izvoda ne knjiži
+         ništa sam”), eight lines waiting, three of them reliable, none recorded before. */
       const taken = new RegExp(
-        `^${literally(words('review.statement.taken', { number, dated: '\u0000', booked: 3, waiting: 5, already: 0 })).replace('\u0000', literally(`${dated}.`))}$`,
+        `^${literally(words('review.statement.taken', { number, dated: '\u0000', reliable: 3, waiting: 9, already: 0 })).replace('\u0000', literally(`${dated}.`))}$`,
       )
 
-      await shown(desk.page.getByRole('status').filter({ hasText: taken }), 'the screen does not say three payments were booked by itself and five wait')
-      await expect(
-        desk.page.getByRole('listitem').filter({ hasText: new RegExp(`^${literally(words('review.statement.bookedLine', { whose: '\u0000', amount: '\u0001' })).replace('\u0000', `${literally(byReference.name)}.*`).replace('\u0001', '.+')}$`) }),
-        'the screen does not say whose payment was booked by itself',
-      ).toHaveCount(1)
-      await expect(
-        desk.page.getByRole('listitem').filter({ hasText: new RegExp(`^${literally(words('review.statement.bookedLine', { whose: '\u0000', amount: '\u0001' })).replace('\u0000', '.*').replace('\u0001', '.+')}$`) }),
-        'the screen does not say that exactly three payments were booked by itself',
-      ).toHaveCount(3)
+      await shown(desk.page.getByRole('status').filter({ hasText: taken }), 'the screen does not say nine payments wait, three of them reliable')
+
+      for (const member of [byReference, byNameWithANumber, namedByTheReference]) {
+        expect((await hisRecord(member.person)).active, `${member.name} was booked by the taking itself`).toBe(false)
+      }
+
+      /* „POTVRDI SVE POUZDANE (N)”, as the window of the screen Takmičari sends it: the three reliable lines and no other. */
+      const reliable = (await theWaitingLines(admin)).filter((one) =>
+        [byReference.name, byNameWithANumber.name, namedByThePayer.name].includes(one.payer),
+      )
+
+      expect(reliable, 'the route does not serve the three reliable lines').toHaveLength(3)
+
+      const confirmed = await admin.send('POST', '/api/statements/lines/confirm-reliable', { lines: reliable.map((one) => one.id) })
+      const outcomes: unknown = confirmed.json()
+
+      expect(
+        (Array.isArray(outcomes) ? outcomes : []).map((one: unknown) => (typeof one === 'object' && one !== null && 'outcome' in one ? one.outcome : null)),
+        'the group did not book the three reliable lines',
+      ).toEqual(['booked', 'booked', 'booked'])
+      await desk.page.reload()
 
       /* THE ONE BOOKED IS A MEMBER OF THE SEASON ON SALE, AND THE OTHERS ARE NOT. */
       expect(await hisRecord(byReference.person), 'the payment whose reference names him and the season on sale did not make him a member of it').toMatchObject({ active: true, membershipSeason: season })
@@ -555,6 +573,7 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
         [byName, 'he has no number and is named only by the payer'],
         [inEuro, 'he pays in euro and the money came in dinars'],
         [paysLess, 'the amount is less than the one expected of him'],
+        [cancelledBefore, 'the season holds a cancelled payment of his, which sends the line to a person'],
       ] as const) {
         expect((await hisRecord(member.person)).active, `${member.name} was booked although ${why}`).toBe(false)
       }
@@ -563,22 +582,25 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
       const table = desk.page.getByRole('table', { name: new RegExp(`^${literally(words('review.statement.waitingTitle'))}`) })
 
       for (const [payer, why] of [
-        [nobody, 'noReference'],
+        [nobody, 'nobodyNamed'],
         [anotherSeason.name, 'anotherSeason'],
-        [byName.name, 'noReference'],
+        [byName.name, 'noNumber'],
         [inEuro.name, 'notInDinars'],
         [paysLess.name, 'notTheExpectedAmount'],
+        [cancelledBefore.name, 'aCancelledPayment'],
       ] as const) {
         expect(await theCellUnder(table, theRowWith(table, payer), words('review.statement.columns.why')), `the line of ${payer} waits for another reason`).toBe(words(`review.statement.why.${why}`))
       }
 
-      await expect(theRowWith(table, byReference.name), 'the line booked by itself still waits').toHaveCount(0)
+      await expect(theRowWith(table, byReference.name), 'the line booked by the group still waits').toHaveCount(0)
 
       /* „NIJE ČLANARINA" ON THE STRANGER'S LINE: it is closed, and every other line still waits. */
-      const before = (await theWaitingLines(admin)).filter((one) => [nobody, anotherSeason.name, byName.name, inEuro.name, paysLess.name].includes(one.payer))
+      const before = (await theWaitingLines(admin)).filter((one) =>
+        [nobody, anotherSeason.name, byName.name, inEuro.name, paysLess.name, cancelledBefore.name].includes(one.payer),
+      )
       const strangers = before.find((one) => one.payer === nobody)
 
-      expect(before, 'the route does not serve the five lines that wait').toHaveLength(5)
+      expect(before, 'the route does not serve the six lines that wait').toHaveLength(6)
 
       const [setAside] = await Promise.all([
         desk.page.waitForResponse((one) => /^\/api\/statements\/lines\/\d+\/set-aside$/.test(new URL(one.url()).pathname) && one.request().method() === 'POST'),

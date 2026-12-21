@@ -564,15 +564,29 @@ class AMembershipWrittenAsTheSeasonBeginsTest {
 						String.format("59%014d (19%014d-1)", number, number))
 				.bytes();
 
-		return () -> {
-			MockHttpServletResponse answer = http.perform(multipart("/api/statements")
+		/* THE STATEMENT IS TAKEN NOW AND BOOKS NOTHING (owner, 19.12.2026, „Uvoz izvoda ne knjiži ništa sam”); the write
+		   into the season is „Potvrdi sve pouzdane (N)”, which is what the road runs. */
+		String line;
+
+		try {
+			MockHttpServletResponse taken = http.perform(multipart("/api/statements")
 							.file(new MockMultipartFile("statement", "izvod.pdf", "application/pdf", statement))
 							.with(csrf())
 							.cookie(new Cookie(SessionCookie.NAME, cookie)))
 					.andReturn().getResponse();
 
+			line = taken.getContentAsString(StandardCharsets.UTF_8).replaceAll("(?s).*?\"lines\":\\[\\{\"id\":(\\d+).*", "$1");
+		}
+		catch (Exception unexpected) {
+			throw new AssertionError(unexpected);
+		}
+
+		return () -> {
+			MockHttpServletResponse answer = sent(post("/api/statements/lines/confirm-reliable"),
+					"{\"lines\": [" + line + "]}", cookie);
+
 			assertThat(answer.getContentAsString(StandardCharsets.UTF_8))
-					.as("the statement booked his payment").contains("\"bookedNow\":1");
+					.as("the group did not book his reliable line").contains("\"outcome\":\"booked\"");
 
 			return answer;
 		};

@@ -37,6 +37,7 @@
       "invitation": "passwordSet",
       "emailConfirmed": true,
       "mayBeDeleted": false,
+      "aPaymentHoldsTheDeletion": false,
       "bio": "none",
       "photo": "approved"
     },
@@ -88,6 +89,7 @@
       "invitation": "passwordSet",
       "emailConfirmed": true,
       "mayBeDeleted": false,
+      "aPaymentHoldsTheDeletion": false,
       "bio": "approved",
       "photo": "none"
     },
@@ -127,6 +129,7 @@
       "invitation": "passwordSet",
       "emailConfirmed": true,
       "mayBeDeleted": false,
+      "aPaymentHoldsTheDeletion": false,
       "bio": "approved",
       "photo": "approved"
     },
@@ -182,6 +185,7 @@
       "invitation": "passwordSet",
       "emailConfirmed": true,
       "mayBeDeleted": false,
+      "aPaymentHoldsTheDeletion": false,
       "bio": "waiting",
       "photo": "approved"
     },
@@ -250,6 +254,7 @@
       "invitation": "passwordSet",
       "emailConfirmed": true,
       "mayBeDeleted": false,
+      "aPaymentHoldsTheDeletion": false,
       "bio": "approved",
       "photo": "approved"
     },
@@ -306,6 +311,7 @@
       "invitation": "passwordSet",
       "emailConfirmed": true,
       "mayBeDeleted": false,
+      "aPaymentHoldsTheDeletion": false,
       "bio": "approved",
       "photo": "waiting"
     },
@@ -356,6 +362,7 @@
       "invitation": "due",
       "emailConfirmed": false,
       "mayBeDeleted": false,
+      "aPaymentHoldsTheDeletion": false,
       "bio": "none",
       "photo": "none"
     },
@@ -376,7 +383,8 @@
           "kind": "payment",
           "since": "2026-12-17",
           "line": 7,
-          "amount": 4800
+          "amount": 4800,
+          "season": 2027
         }
       ],
       "registeredOn": "2026-12-10",
@@ -394,7 +402,8 @@
       "viber": true,
       "invitation": "passwordSet",
       "emailConfirmed": true,
-      "mayBeDeleted": true,
+      "mayBeDeleted": false,
+      "aPaymentHoldsTheDeletion": true,
       "bio": "none",
       "photo": "none"
     },
@@ -431,6 +440,7 @@
       "invitation": "passwordSet",
       "emailConfirmed": false,
       "mayBeDeleted": true,
+      "aPaymentHoldsTheDeletion": false,
       "bio": "none",
       "photo": "none"
     },
@@ -468,6 +478,7 @@
       "invitation": "passwordSet",
       "emailConfirmed": true,
       "mayBeDeleted": true,
+      "aPaymentHoldsTheDeletion": false,
       "bio": "none",
       "photo": "none"
     }

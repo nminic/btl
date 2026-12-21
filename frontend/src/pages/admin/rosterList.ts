@@ -373,6 +373,21 @@ export function columnsFor(rights: { members: boolean; payments: boolean; profil
  * reader's rights left its money out: the activation is offered only where the server answered what he is
  * expected to send, in which money, and what his balance holds.
  */
+/** A line of a statement paired with the man of a row, every field of it known (`RosterApi.Task`). */
+export type PairedPayment = { kind: 'payment'; since: string; line: number; amount: number; season: number }
+
+/**
+ * THE LINES OF A STATEMENT PAIRED WITH HIM, as the tasks of his row name them: the server sends the line, what arrived
+ * and the season it was taken for on every task of a payment, and a task that lacks one is no payment to draw.
+ */
+export function pairedPaymentsOf(row: RosterRow): PairedPayment[] {
+  return row.tasks.flatMap((task) =>
+    task.kind === 'payment' && task.line !== undefined && task.amount !== undefined && task.season !== undefined
+      ? [{ kind: 'payment', since: task.since, line: task.line, amount: task.amount, season: task.season }]
+      : [],
+  )
+}
+
 export function dueOf(row: RosterRow): MembershipDue | null {
   const { currency, expected, price, balance } = row
 

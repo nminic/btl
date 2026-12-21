@@ -257,6 +257,8 @@ class CompetitorWriteApi {
 	/** What Facebook holds of his profile, which a deletion asks Facebook to read again (PDL P11, 16.11.2026, item 14). */
 	private final WhatFacebookHasRead facebookHasRead;
 
+	private final StatementApi statements;
+
 	/**
 	 * @param folder the same setting {@link MePhotoApi} and {@link PhotoApi} read, for his own
 	 *               picture's file, so that this class and theirs never carry two folders the
@@ -269,7 +271,8 @@ class CompetitorWriteApi {
 			TransactionTemplate inOneTransaction, TheNamedSuperadmin namedSuperadmin,
 			Postman postman, Clock clock, ATownFromTheCodebookOrTyped towns,
 			@Value("${btl.photos.folder}") String folder,
-			@Value("${btl.portal.address}") String address, WhatFacebookHasRead facebookHasRead) {
+			@Value("${btl.portal.address}") String address, WhatFacebookHasRead facebookHasRead,
+			StatementApi statements) {
 
 		this.db = db;
 		this.emptyTeams = emptyTeams;
@@ -281,6 +284,7 @@ class CompetitorWriteApi {
 		this.folder = Path.of(folder);
 		this.portal = new Portal(address);
 		this.facebookHasRead = facebookHasRead;
+		this.statements = statements;
 	}
 
 	record Refused(String reason) {
@@ -398,7 +402,25 @@ class CompetitorWriteApi {
 	 * decided it.
 	 */
 	void takeAway(long gone) {
+		holdTheMember(gone);
 		takeAway(gone, partnersOf(gone));
+	}
+
+	/**
+	 * HIS ROW IS HELD BEFORE ANYTHING ELSE THAT DELETING TOUCHES, and it is held here, in the one act, so that no road to
+	 * it can forget (review of PR 943, round 2, V1). A deletion that has begun owns its man: a booking of a payment for
+	 * him, a confirmation of his line or „Odveži stavku” takes his row first ({@link PaymentApi#booked},
+	 * {@link StatementApi#confirmReliable}, {@link StatementApi#unbind}), so it waits for the deletion to end and then
+	 * finds a line that names nobody and says that its man went, which it refuses in order, instead of booking a payment
+	 * for a man whose deletion has already decided. The deleting no longer touches the row of any line
+	 * ({@link StatementApi#writeDownTheLinesPairedWith}, review of PR 943, round 3), so this hold is about that outcome
+	 * and not about a cycle. The roads that held him before calling ({@link MeLeavingApi},
+	 * {@link ARegistrationIsDeletedApi}, {@link ProfilesPastTheirKeepingAreDeleted}) take the same row again and wait
+	 * for nobody; the administration's own road and {@link UnconfirmedAccountsAreSwept}, which held only his account,
+	 * take it here.
+	 */
+	private void holdTheMember(long gone) {
+		db.sql("select id from competitor where id = ? for update").param(gone).query(Long.class).optional();
 	}
 
 	/**
@@ -416,6 +438,7 @@ class CompetitorWriteApi {
 	 * act, so it is the same lines; only the list of whom to tell is empty.
 	 */
 	void takeAwayWithoutAWord(long gone) {
+		holdTheMember(gone);
 		takeAway(gone, List.of());
 	}
 
@@ -432,6 +455,13 @@ class CompetitorWriteApi {
 		   the partners above are read the same way, by the caller, before this line. */
 		List<Long> teams = emptyTeams.teamsOf(gone);
 		Optional<Long> photo = photoOf(gone);
+
+		/* AND WHICH LINE OF A BANK STATEMENT WAS PAIRED WITH HIM: who a line names is read off the men that stand, so
+		   once he goes the line names nobody and nothing could say it ever named him (owner, 20.12.2026, phase 3
+		   (a): „ako se član obriše, stavka ostaje bez kandidata u „Ručnoj proveri””). Here, as the road every
+		   deletion of a member takes; written down in a table of its own and never into the line, so the deleting
+		   holds no row of a line (review of PR 943, round 3). */
+		statements.writeDownTheLinesPairedWith(gone);
 
 		/* AND THE QUEUE ROW OF THE LOGO OF A TEAM HE IS THE ONLY ONE IN, taken before the delete below: that statement
 		   writes the row of every team that names him in `admin_id` (`team_admin_fk`, `on delete set null`) and the
