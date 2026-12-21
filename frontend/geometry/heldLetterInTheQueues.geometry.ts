@@ -151,6 +151,22 @@ for (const at of SCREENS) {
     await expect.poll(() => sent.length).toBe(2)
   })
 
+  test(`„Takmičari”: another letter in the first moments of the next card is a press of its own, at ${where}`, async ({ open }) => {
+    const { page } = await open(at, '/sr/administracija/takmicari?prikaz=akcija', 'table tbody tr', TAKMICARI)
+    const sent = await decisionsOf(page)
+    const window = await takmicari(page)
+
+    await page.keyboard.press('o')
+    await expect.poll(() => sent.length).toBe(1)
+    await expect.poll(() => window.locator('li[tabindex]').count()).toBe(2)
+    await page.evaluate(TWO_FRAMES)
+    await page.waitForTimeout(60)
+    /* V is not the letter that decided the card before: the half second of (e) is about the same letter alone. */
+    await page.keyboard.press('v')
+    await expect(window.locator('li[tabindex]').first().getByRole('textbox')).toBeVisible()
+    expect(sent).toHaveLength(1)
+  })
+
   test(`„Takmičari”: an O sent when the focus reaches the next card, before a frame, decides nothing, at ${where}`, async ({ open }) => {
     const { page } = await open(at, '/sr/administracija/takmicari?prikaz=akcija', 'table tbody tr', TAKMICARI)
     const sent = await decisionsOf(page)
