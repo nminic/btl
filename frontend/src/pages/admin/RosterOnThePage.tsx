@@ -1,6 +1,8 @@
 import { useId, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
+import { SYMBOL } from '../../app/actionSymbol'
 import { useToday } from '../../clock/useClock'
+import { ActionButton } from '../../components/ActionButton'
 import { Resource } from '../../components/Resource'
 import { Toast } from '../../components/Toast'
 import { useToast } from '../../components/useToast'
@@ -233,9 +235,15 @@ function TheLetter({ row, kind, onOpen }: { row: RosterRow; kind: RosterLetterKi
       <span className="roster-page__last">
         {last === undefined ? `${t('rosterScreen.lastSent')}: ${t('rosterScreen.never')}` : t('rosterScreen.lastSentAt', { moment: formatMoment(last.at) })}
       </span>
-      <button type="button" className="roster__action" aria-describedby={named} onClick={() => onOpen({ act: 'letter', row, kind })}>
-        {t('rosterScreen.page.send')}
-      </button>
+      {/* THE ENVELOPE OF THE COLUMN AKCIJE, with its box „Pošalji pismo” (owner, 21.12.2026, N9: „Dugme „Pošalji…” na
+          stranici takmičara je simbol ✉, kao u koloni Akcije, uz oblačić „Pošalji pismo””); the word stays its name. */}
+      <ActionButton
+        symbol={SYMBOL.envelope}
+        word={t('rosterScreen.page.send')}
+        tipped={t('rosterScreen.page.sendTip')}
+        aria-describedby={named}
+        onClick={() => onOpen({ act: 'letter', row, kind })}
+      />
     </li>
   )
 }

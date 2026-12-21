@@ -100,6 +100,8 @@ const SYMBOL_OF = new Map<string, { symbol: ActionSymbol; word: string }>([
   ['admin.form.open', { symbol: SYMBOL.pencil, word: 'Otvori' }],
   ['admin.recordPayment', { symbol: SYMBOL.banknote, word: 'Upiši uplatu' }],
   /* The envelope on the member's row (owner, 25.10.2026). */
+  /* „Pošalji…” beside a letter on the page of a competitor (owner, 21.12.2026, N9), on the envelope of the column Akcije; its box says „Pošalji pismo”. */
+  ['rosterScreen.page.send', { symbol: SYMBOL.envelope, word: 'Pošalji…' }],
   ['admin.sendNewInvitation', { symbol: SYMBOL.envelope, word: 'Pošalji novu pozivnicu' }],
   /* And what its box says where it cannot act (owner, 25.10.2026), on the same envelope. */
   ['admin.invitationNotNeeded', { symbol: SYMBOL.envelope, word: 'Član je već postavio lozinku.' }],

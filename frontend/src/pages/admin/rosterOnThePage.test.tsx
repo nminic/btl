@@ -1,4 +1,4 @@
-import { configure, screen, waitFor, within } from '@testing-library/react'
+import { configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import type { Roster, RosterRow } from '../../data/types'
@@ -155,6 +155,26 @@ describe('the blocks of the row under the head, and the deletion at the foot (N5
     server.stop()
   }, SLOW)
 
+  it('draws „Pošalji…” as the envelope of the column Akcije: the word is its name, and its box says „Pošalji pismo” (N9)', async () => {
+    const server = serving({ roster: sample() })
+    renderAt(`/sr/takmicar/${HIS}/podaci`, 'superadmin', null, undefined, '2026-12-19')
+
+    const letters = await block(sr.rosterScreen.page.lettersTitle)
+    const send = within(letters).getByRole('button', { name: 'Pošalji…' })
+
+    expect(send).toHaveTextContent('Pošalji…')
+    expect(send.querySelector('svg')).not.toBeNull()
+    expect(send.querySelector('.visually-hidden')).toHaveTextContent('Pošalji…')
+    expect(document.querySelector('.action-tip')).toBeNull()
+
+    fireEvent.pointerOver(send, { pointerType: 'mouse' })
+
+    /* The box draws its words out of an attribute and holds no text (`ActionButton.tsx`). */
+    expect(document.querySelector('.action-tip__words')?.getAttribute('data-word')).toBe('Pošalji pismo')
+
+    server.stop()
+  }, SLOW)
+
   it('draws the blocks for a member the public list does not carry, under the heading of his data (C4)', async () => {
     const server = serving({ roster: sample() })
     /* The list as the server serves it: every member whose fee stands, and 000032 is not one. */
@@ -297,6 +317,7 @@ describe('the deletion from the page (N6, N7, C1, C5)', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Obriši profil?' })
 
     expect(within(sheet).getByText(sr.rosterScreen.deleteProfileSays)).toBeVisible()
+    expect(within(sheet).getByText(sr.rosterScreen.deleteProfileOthers)).toBeVisible()
     await user.click(within(sheet).getByRole('button', { name: 'Obriši' }))
 
     expect(await screen.findByText('Član je obrisan.')).toBeVisible()

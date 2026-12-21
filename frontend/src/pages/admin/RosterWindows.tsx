@@ -997,6 +997,10 @@ export function RosterDeleteProfile({
       {/* WHAT GOES, AND THAT IT CANNOT COME BACK, in one sentence (owner, 21.12.2026, N7: „prozor brisanja se zove „Obriši
           profil?” kao ikonica i jednom rečenicom kaže šta odlazi i da se ne može vratiti”). */}
       <p>{t('rosterScreen.deleteProfileSays')}</p>
+      {/* AND WHAT IT DOES TO OTHERS, measured in `CompetitorWriteApi.takeAway` (owner, 21.12.2026, N11): the pair rows go and the
+          other half of every pair is told (`partnersOf`, `THE_PAIR_IS_BROKEN`), a team he was the last of goes
+          (`emptyTeams.goIfEmpty`), and the payments, memberships and book lines lose the pointer at him and stay (V79). */}
+      <p>{t('rosterScreen.deleteProfileOthers')}</p>
       <Said refused={refused} />
     </Prompt>
   )
