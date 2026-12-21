@@ -25,11 +25,11 @@ export async function openTheCardOf(user: ReturnType<typeof setupUser>, of: RegE
   )
   const action = within(row).queryByRole('button', { name: /^Odobri (izmenu|logo)/ })
 
-  await user.click(action ?? within(row).getAllByRole('button')[0]!)
+  await user.click(action ?? must(within(row).getAllByRole('button')[0], 'the name of the proposal on its row'))
 
   const window = await screen.findByRole('dialog', { name: /^(Predlog tima|Izmena tima|Logo tima):/ })
 
-  return within(window).getAllByRole('listitem')[0]!
+  return must(within(window).getAllByRole('listitem')[0], 'the card in the window')
 }
 
 /**
