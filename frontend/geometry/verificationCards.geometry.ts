@@ -2,7 +2,6 @@ import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { label, settle, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
-import { THE_READER_OF_THE_OLD_QUEUE } from './support/theReaderOfTheOldQueue.ts'
 
 /**
  * THE CARDS OF VERIFICATION AFTER THE APPROVED DRAFT (owner, 28.11.2026; `predlozi/admin/nacrti/07-kartice.html`),
@@ -78,14 +77,9 @@ const ANSWERS: Answers = {
   '/api/verification': [...PROFILES, ...COMMENTS, ...TEAMS],
 }
 
-/** The queue of teams is opened by the one who still meets it: the superadmin is sent on from that address to the new
- *  screen (phase 2 of „Timovi”), so asked as one the case would measure that screen and not this queue. */
-const ASKED_AS_THE_READER_OF_THE_QUEUE_OF_TEAMS: Answers = { ...ANSWERS, '/api/me': THE_READER_OF_THE_OLD_QUEUE }
-
 const SCREENS = [
   { queue: 'profiles', path: '/sr/administracija/verifikacija/trkacki-profil' },
   { queue: 'comments', path: '/sr/administracija/verifikacija/komentari' },
-  { queue: 'teams', path: '/sr/administracija/verifikacija/timovi' },
 ] as const
 
 const WIDTHS: At[] = [
@@ -162,7 +156,7 @@ const measured = (page: Page) =>
 for (const at of WIDTHS) {
   for (const { queue, path } of SCREENS) {
     test(`the cards of ${queue} slide nowhere and keep their actions in their heads, at ${label(at)}`, async ({ open }, info) => {
-      const { page, probe } = await open(at, path, '.pending__item', queue === 'teams' ? ASKED_AS_THE_READER_OF_THE_QUEUE_OF_TEAMS : ANSWERS)
+      const { page, probe } = await open(at, path, '.pending__item', ANSWERS)
 
       await page.route('**/api/verification/*/photo*', (route) =>
         route.fulfill({ status: 200, contentType: 'image/svg+xml', body: TALL }),
@@ -188,11 +182,56 @@ for (const at of WIDTHS) {
            the longest card at 206 px, and the plan 822 px before it). The card of a picture is the picture's. */
         const texts = queue === 'profiles' ? seen.heights.filter((_, at) => at !== 2) : seen.heights
 
-        /* A team: the row of the name holds the symbols of 32 px, so a closed card is that row and the line under it,
-           measured 71.3 px (the draft measured 58 px with the symbols beside both lines; they stand on the line of the
-           name here, which `actionTip.geometry.ts` asks of every symbol). */
-        expect(Math.max(...texts), JSON.stringify(seen.heights)).toBeLessThanOrEqual(queue === 'teams' ? 72 : 220)
+        expect(Math.max(...texts), JSON.stringify(seen.heights)).toBeLessThanOrEqual(220)
       }
     })
   }
+}
+
+/**
+ * THE CARDS OF THE PROPOSALS OF TEAMS, EACH IN THE WINDOW OF ITS ITEM over the screen „Timovi” (phase 3 of it, 21.12.2026), which is where the
+ * queue „Novi timovi” went. The same questions as above of the same card: it slides nowhere, no name is broken inside a word, and its actions
+ * stand in its head. A team: the row of the name holds the symbols of 32 px, so a closed card is that row and the line under it, measured 71.3
+ * px at 1280 (the draft measured 58 px with the symbols beside both lines; they stand on the line of the name here, which
+ * `actionTip.geometry.ts` asks of every symbol).
+ */
+for (const at of WIDTHS) {
+  test(`the cards of the proposals of teams, in their windows, slide nowhere and keep their actions in their heads, at ${label(at)}`, async ({ open }, info) => {
+    const { page, probe } = await open(at, '/sr/administracija/timovi', '.team-table table tbody tr', ANSWERS)
+
+    const opening = page.getByRole('button', { name: /^Odobri predlog/ })
+    const count = await opening.count()
+
+    expect(count, 'the proposals waiting in the table').toBeGreaterThan(1)
+
+    const heights: number[] = []
+
+    for (let one = 0; one < count; one += 1) {
+      await opening.nth(one).click()
+
+      const window = page.getByRole('dialog', { name: /^Predlog tima:/ })
+
+      await window.waitFor()
+
+      const seen = await measured(page)
+
+      heights.push(...seen.heights)
+      expect(seen.broken).toEqual([])
+      expect(seen.out).toEqual([])
+      expect(seen.acts.every(Boolean), JSON.stringify(seen.acts)).toBe(true)
+      expect(seen.page.split('/')[0], 'the page scrolls sideways with the window open').toBe(seen.page.split('/')[1])
+
+      /* The window is put away without a decision, so the table is as it was and the next proposal is the next of it. */
+      await window.getByRole('button', { name: 'Zatvori' }).click()
+      await window.waitFor({ state: 'detached' })
+    }
+
+    info.annotations.push({ type: 'measured', description: `teams, ${label(at)}: cards ${heights.join(', ')} px` })
+    expect(probe.sideways).toBe(0)
+    expect(probe.widened).toBe(0)
+
+    if (at.text === 100 && at.width === 1280) {
+      expect(Math.max(...heights), JSON.stringify(heights)).toBeLessThanOrEqual(72)
+    }
+  })
 }

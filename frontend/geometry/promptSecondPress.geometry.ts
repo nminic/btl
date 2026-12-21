@@ -271,12 +271,13 @@ const SHEETS: Sheet[] = [
   {
     draws: 'pages/admin/TeamMembers.tsx',
     reaches: { width: 360, text: 200 },
-    path: '/sr/administracija/timovi',
-    ready: '.entity-open',
+    path: '/sr/administracija/timovi?prikaz=svi',
+    ready: '.team-table table tbody tr',
     answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [] },
     asks: 'Izbaci člana iz tima?',
+    /* The members of a team are the window „Članovi tima” since phase 3 of the screen „Timovi”, opened from the count in its row. */
     before: async (page) => {
-      await page.locator('.entity-open[aria-controls$="-members"]').first().click()
+      await page.getByRole('button', { name: /^\d+ člana?|^\d+ članova/ }).filter({ visible: true }).first().click()
     },
     opener: (page) => page.getByRole('button', { name: /^Izbaci/ }).filter({ visible: true }).first(),
   },
@@ -297,7 +298,7 @@ const SHEETS: Sheet[] = [
        column Akcije. The screen is the superadmin's alone; the sample's teams are used, and the first symbol is pressed. */
     draws: 'pages/admin/TeamTable.tsx',
     reaches: { width: 360, text: 200 },
-    path: '/sr/administracija/timovi-pregled?prikaz=svi',
+    path: '/sr/administracija/timovi?prikaz=svi',
     ready: '.team-table table tbody tr',
     answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [] },
     asks: 'Obriši tim?',

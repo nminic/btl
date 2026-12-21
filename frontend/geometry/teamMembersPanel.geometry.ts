@@ -11,7 +11,9 @@ import type { Answers, At } from './support/harness.ts'
  * scroll bar. Nema potrebe uopšte da dropdown bude ovoliko širok, može da bude mnogo uži. Na telefonu može jedan
  * red dropdown, a drugi dugme, ali na kompu sve ovo može mnogo uže i bez scrollbara."; ADL A63).
  *
- * <p>The panel of a team stands in a row of a table inside `.table-scroll`, which clips (`overflow-x: auto` makes the
+ * <p>[Since phase 3 of the screen „Timovi” (21.12.2026) the panel is the window „Članovi tima” over the table, and the questions below are
+ * asked of the dialog as they were of the frame of the table: where the sentences say „frame”, read the window.] The panel of a team stood in a row
+ * of a table inside `.table-scroll`, which clips (`overflow-x: auto` makes the
  * vertical overflow clip too). A list that is `absolute` inside its box was cut to the height of the row, and the
  * table grew a scroll bar beside it. Asked of Chrome, **with the list open**, on a telephone, a tablet and a desktop,
  * and **in the two places the list was cut**: a table with ONE team, and the LAST row of a table with
@@ -101,24 +103,28 @@ for (const [which, answers, pick, phoneOnly] of [
     test(`the list of members of a team opens whole and no scroll bar comes of it, ${which}, ${label(at)}`, async ({
       open,
     }) => {
-      const { page } = await open(at, '/sr/administracija/timovi', '.entity-open', answers)
+      const { page } = await open(at, '/sr/administracija/timovi?prikaz=svi', '.team-table table tbody tr', answers)
 
-      const openers = page.locator('.entity-open[aria-controls$="-members"]')
+      /* The members of a team are the window „Članovi tima” of the screen „Timovi” since phase 3 of it, opened from the count in the
+         row of the team. */
+      const openers = page.getByRole('button', { name: /^\d+ (član|člana|članova)$/ }).filter({ visible: true })
       const opener = pick === 'first' ? openers.first() : openers.last()
-      const rowId = await opener.getAttribute('aria-controls')
-      const team = /^team-(\d+)-members$/.exec(rowId ?? '')?.[1]
-
-      if (team === undefined) {
-        throw notMeasured('the button that opens the panel names no team')
-      }
 
       await opener.click()
+      await page.getByRole('dialog', { name: /^Članovi tima/ }).waitFor()
+
+      const boxId = await page.locator('input[id^="team-"][id$="-member"]').first().getAttribute('id')
+      const team = /^team-(\d+)-member$/.exec(boxId ?? '')?.[1]
+
+      if (team === undefined) {
+        throw notMeasured('the window of the members of a team draws no box that names one')
+      }
 
       const box = page.locator(`#team-${team}-member`)
       /* What the table scrolls sideways by itself, with the panel open and the list shut: a wide table scrolls inside
          its own frame on a telephone, by design (`styles/table.css`), and what is asked is what the LIST adds. */
       const before = await box.evaluate((one) => {
-        const frame = one.closest('.table-scroll')
+        const frame = one.closest('[role="dialog"]')
 
         return {
           frame: frame === null ? Number.NaN : frame.scrollWidth - frame.clientWidth,
@@ -137,7 +143,7 @@ for (const [which, answers, pick, phoneOnly] of [
          that runs out of it has no arrow to be seen and a focus ring that is cut. The right edge of the box, with the
          ring's room, is not past where the frame shows (`left + clientWidth`), at every text size. */
       const standing = await box.evaluate((one) => {
-        const frame = one.closest('.table-scroll')
+        const frame = one.closest('[role="dialog"]')
 
         if (frame === null) {
           return null
@@ -203,7 +209,7 @@ for (const [which, answers, pick, phoneOnly] of [
         const list = document.getElementById(`${id}-list`)
         const input = document.getElementById(id)
         const button = input?.closest('.leagues__adding')?.querySelector('button.button')
-        const frame = input?.closest('.table-scroll')
+        const frame = input?.closest('[role="dialog"]')
 
         if (list === null || input === null || button === null || button === undefined || frame === null || frame === undefined) {
           return null
@@ -240,7 +246,7 @@ for (const [which, answers, pick, phoneOnly] of [
           cutBy: Math.max(0, ...rows.map((one) => one.scrollWidth - one.clientWidth)),
           field: { left: field.left, right: field.right, top: field.top, bottom: field.bottom },
           button: { left: next.left, top: next.top, bottom: next.bottom },
-          cell: input.closest('td')?.getBoundingClientRect().width ?? Number.NaN,
+          cell: frame.getBoundingClientRect().width,
         }
       }, `team-${team}-member`)
 

@@ -105,7 +105,10 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'the teams',
-    path: '/sr/administracija/timovi',
+    path: '/sr/administracija/timovi?prikaz=svi',
+    ready: '.team-table table tbody tr',
+    /* The cross of a team in the column Akcije of the screen „Timovi”: „Obriši tim {team}”. */
+    cross: /^Obriši tim /,
     asks: 'Obriši tim?',
     gone: 'Tim je obrisan.',
     answers: { '/api/me': ME, '/api/teams': sample('teams'), '/api/competitors': sample('competitors') },
