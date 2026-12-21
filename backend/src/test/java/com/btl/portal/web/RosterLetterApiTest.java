@@ -170,7 +170,7 @@ class RosterLetterApiTest {
 				.param(statement).update();
 
 		/* A REGISTRATION WITH NO NUMBER THAT HOLDS THE SEASON ON SALE, which no route of the portal writes and the schema
-		   allows: the row offers the reminder (no number, nothing waits), and the letter itself has nothing to ask for. */
+		   allows: the row does not offer the reminder (he holds the season), and the route refuses it. */
 		long petra = competitor(null, "Petra", "Prosla");
 		HeldOn.season(db, petra, 2028, "feeExempt");
 		ids.put("petraAccount", account("petra-pisma@primer.rs", petra, "2027-11-01 09:00:00+00", true, true, "sr"));
@@ -360,8 +360,7 @@ class RosterLetterApiTest {
 		assertThat(send(THE_SUPERADMIN, "sara", "invitation", null).getStatus()).as("the invitation's own route")
 				.isEqualTo(400);
 
-		/* THE ROW OFFERS A REMINDER THE LETTER HAS NOTHING FOR: a season on sale held with no number. Refused, and the
-		   claim taken back, so nothing is remembered. */
+		/* A man who holds the season on sale with no number is refused by the row's rule, the same as one with a number. */
 		MockHttpServletResponse nothingToAsk = send(THE_SUPERADMIN, "petra", "reminder", null);
 
 		assertThat(nothingToAsk.getStatus()).isEqualTo(409);
@@ -371,6 +370,24 @@ class RosterLetterApiTest {
 						.cookie(new Cookie(SessionCookie.NAME, sessions.get(THE_SUPERADMIN).secret()))
 						.contentType(MediaType.APPLICATION_JSON).content("{\"kind\": \"reminder\"}"))
 				.andReturn().getResponse().getStatus()).as("nobody").isEqualTo(404);
+		verify(postman, never()).send(any(Said.class), anyString());
+		verify(postman, never()).sendWith(any(Said.class), anyString(), any());
+		assertThat(db.sql("select count(*) from letter_sent").query(Long.class).single()).isZero();
+	}
+
+	/**
+	 * A REMINDER THE ROW OFFERS AND THE LETTER HAS NOTHING FOR: a fee of nought (owner, 24.10.2026: nothing is sent for it).
+	 * Refused as not this letter, the claim taken back so nothing is remembered, and nothing goes.
+	 */
+	@Test
+	void aReminderForAFeeOfNoughtIsRefusedAndTheClaimIsTakenBack() throws Exception {
+		db.sql("update price_row set eur = 0, rsd = 0 where kind = 'period'").update();
+
+		MockHttpServletResponse nothingToAsk = send(THE_SUPERADMIN, "sara", "reminder", null);
+
+		assertThat(nothingToAsk.getStatus()).isEqualTo(409);
+		assertThat(nothingToAsk.getContentAsString(StandardCharsets.UTF_8))
+				.isEqualTo("{\"reason\":\"" + RosterLetterApi.NOT_THIS_LETTER + "\"}");
 		verify(postman, never()).send(any(Said.class), anyString());
 		verify(postman, never()).sendWith(any(Said.class), anyString(), any());
 		assertThat(db.sql("select count(*) from letter_sent").query(Long.class).single()).isZero();

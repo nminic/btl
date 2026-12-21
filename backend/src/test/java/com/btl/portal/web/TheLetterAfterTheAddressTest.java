@@ -113,6 +113,9 @@ class TheLetterAfterTheAddressTest {
 	@Autowired
 	private JdbcClient db;
 
+	@Autowired
+	private TheLetterAfterTheAddress welcome;
+
 	@MockitoSpyBean
 	private com.btl.portal.mail.Postman postman;
 
@@ -570,6 +573,25 @@ class TheLetterAfterTheAddressTest {
 				.param(memberOf(account)).query(Long.class).single())
 				.as("a balance that covers the fee mints no code, so nothing is promised")
 				.isZero();
+	}
+
+	/**
+	 * A REMINDER FOR A MAN WHO HOLDS THE SEASON ON SALE HAS NOTHING TO ASK FOR, and the letter itself says so even where
+	 * the row and the route have not (a membership written between the press and the sending): only a letter that asks
+	 * for money is a reminder, so the three that say a season is already his send nothing and remember nothing.
+	 */
+	@Test
+	void aReminderForAManWhoAlreadyHoldsTheSeasonSendsNothing() throws Exception {
+		long account = aMember("drzi-sezonu@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
+
+		db.sql("insert into membership (competitor_id, season, basis, payment_id, decided_by,"
+						+ " decided_by_name, decided_at) values (?, ?, 'feeExempt', null,"
+						+ " (select id from account where email = ?), 'Probni Probic', ?)")
+				.params(memberOf(account), ON_SALE, THE_MODERATOR, Timestamp.from(NOW)).update();
+
+		assertThat(welcome.remind(account)).isFalse();
+		assertThat(theLettersTo("drzi-sezonu@primer.rs")).isEmpty();
+		assertThat(db.sql("select count(*) from letter_sent").query(Long.class).single()).isZero();
 	}
 
 	/** Nothing for a fee of nought (owner, 24.10.2026). */
