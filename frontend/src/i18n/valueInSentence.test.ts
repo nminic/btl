@@ -280,7 +280,6 @@ describe('a sentence with a value put into it', () => {
          values: a count of letters after „Najviše" or „Najmanje", or a bound after „vrednost
          je", all in figures, so none has a case to be wrong in. */
       '? (RaceForTheRun.tsx)',
-      '? (ReviewQueue.tsx)',
       /* What goes in the window before a letter, by the letter's kind (`rosterScreen.whatGoesOf.*`, the season in the
          reminder's): the key is built from the kind (phase 4 of „Takmičari”). */
       '? (RosterWindows.tsx)',
