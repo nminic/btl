@@ -27,12 +27,12 @@
   gap: var(--space-16);
 }
 
-/* ----------------------------------------------------------------------------------------- the block */
+/* ---------------------------------------------------------------------------------------- the group */
 
 /* `min-inline-size: 0`, because a fieldset carries `min-content` from the browser and the widest control would
-   otherwise set a floor under the whole block and a telephone would scroll sideways (`pages/admin/Entity.css`,
-   `.race`, says the same of the same element). */
-.league-block,
+   otherwise set a floor under the whole group and a telephone would scroll sideways (`pages/admin/Entity.css`,
+   `.race`, says the same of the same element). The block of the event and the race that stood above it on the
+   moderator's own screen went with that screen (the plan of 20.12.2026, „Faza 4: prelaz”). */
 .league-rows-set {
   min-inline-size: 0;
   margin: 0;
@@ -42,82 +42,10 @@
 }
 
 /* The name of the group, in the full colour of the text (WCAG 2.2 SC 1.4.3). */
-.league-block__legend,
 .league-rows-set__legend {
   padding-inline: var(--space-6);
   color: var(--text);
   font-weight: 700;
-}
-
-.league-block__boxes {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-12);
-  align-items: start;
-}
-
-/* A box may be narrower than what it holds: the control takes the share it was given. */
-.league-block__boxes > .league-block__box {
-  min-inline-size: 0;
-}
-
-@media (min-width: 51.25em) {
-  .league-block__boxes {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: var(--space-8) var(--space-10);
-  }
-
-  /* The share of each box is handed by the screen (`shareOf`, `EnterResults.tsx`). */
-  .league-block__boxes > .league-block__box {
-    grid-column: span var(--league-box-share, 3);
-  }
-
-  /* THE SENTENCE OF A RACE OF A TIME STANDS UNDER THE LINE OF ITS BOXES, across the block (PDL, 04.12.2026: „Blok
-     nove vremenske trke na"): the kind and the hours, minutes and seconds are four of three twelfths in one line,
-     as the kind and the three figures of a length are, so the block is four lines and not five. It is drawn last
-     by `order` and not moved in the document, so a telephone keeps its order, and the three boxes of the time are
-     described by it (`LIMIT_NOTE_ID`, `EnterResults.tsx`), so a reader is told it where he types the time. */
-  .league-block__boxes > .league-block__note {
-    grid-column: 1 / -1;
-    order: 1;
-    margin: 0;
-  }
-
-  /* ON AN EVENT OF THE CALENDAR THAT IS NOT A NEW EDITION the block draws no town and no kind of event, so the name and
-     the kind of the race fill the second line (five and three of twelve) and the hours would stay beside them, with
-     the minutes and the seconds in the next line. The hours start a line of their own, so the three boxes of the
-     time are together, and the sentence is under them. */
-  .league-block__boxes > .league-block__box[data-opens-a-line] {
-    grid-column: 1 / span var(--league-box-share, 3);
-  }
-
-  /* THE TOWN AND THE COUNTRY SIDE BY SIDE IN THEIR SEVEN TWELFTHS, four to three, as the draft draws „Mesto" and
-     „Država". The areas are the ones `forms/PlaceField.css` gives the town, the country and its name; the town's
-     own name stands in this box and not in a `.field__head`, so it is given its area here. The box is the one that
-     holds the place (`:has(> .place)`), and the rule outranks `.field` (`forms/FormRenderer.css`) whichever sheet
-     comes last. */
-  .league-block__boxes > .field.league-block__box:has(> .place) {
-    display: grid;
-    grid-template-columns: minmax(0, 4fr) minmax(0, 3fr);
-    grid-template-areas:
-      'townName countryName'
-      'town country';
-    gap: var(--space-4) var(--space-10);
-  }
-
-  .league-block__box:has(> .place) > .asked {
-    grid-area: townName;
-  }
-
-  /* On one line the country's name is at the top of its column like the town's, with nothing above it. */
-  .league-block__box:has(> .place) .place__country-pick > .asked {
-    margin-block-start: 0;
-  }
-
-  /* What is wrong with the town or the country, under both. */
-  .league-block__box:has(> .place) > .field__error {
-    grid-column: 1 / -1;
-  }
 }
 
 /* ----------------------------------------------------------------------------- the rows, on a telephone */

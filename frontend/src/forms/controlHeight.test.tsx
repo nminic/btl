@@ -469,13 +469,6 @@ describe('how tall a control in a form is', () => {
          race has one height wherever it stands. What holds it is that the wrapper is a `.field`, which
          is why this screen is on the list and not outside it. */
       'pages/admin/EventRaces.tsx',
-      /* THE BLOCK OF THE EVENT AND THE RACE ON THE LEAGUE'S OWN ENTRY OF RESULTS (PDL P9, 19.10.2026), whose
-         boxes are fields written by hand. Its rows of members were fields too until 04.12.2026, when they
-         became the rows of a table that wear no `.field` (owner, PDL „Ekran „Unos rezultata za događaj” po
-         nacrtu 08”, (1): „polja gornjeg bloka ... ostaju 3rem kao svuda u formama, a samo redovi rezultata su
-         2,25rem"). Held in Chrome by `geometry/enterResults.geometry.ts` at 360, 768, 1000 and 1280 and at
-         125%, 150% and 200% text: every box of the block is 3rem, every box of a row and its cross 2.25rem. */
-      'pages/event/EnterResults.tsx',
       /* THE GROUP OF TWO RADIOS FOR THE LANGUAGE OF A MEMBER'S MAIL (JM-B, 17.10.2026), written as
          the choice of the theme on the same screen was until 24.11.2026: a `.field--radio` with a
          `.field__confirm` a radio. Measured in Chrome over the built package at 360, 768 and 1280, for a member whose

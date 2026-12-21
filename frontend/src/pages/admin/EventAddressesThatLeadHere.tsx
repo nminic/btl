@@ -14,26 +14,31 @@ import { addressWithView, EVENT_TASKS, type EventTaskKind, type EventView } from
  * stay in the history to be walked back into. The view and the kinds are written into the address, which is what makes
  * them win over whatever the reader chose last.
  */
-function To({ view, kinds }: { view: EventView; kinds: readonly EventTaskKind[] }) {
+function To({ search }: { search: URLSearchParams }) {
   const { locale } = useI18n()
 
-  return <Navigate to={`/${locale}/${EVENT_TABLE_PATH}?${addressWithView(new URLSearchParams(), view, new Set(kinds)).toString()}`} replace />
+  return <Navigate to={`/${locale}/${EVENT_TABLE_PATH}?${search.toString()}`} replace />
+}
+
+/** The address of a view with these kinds chosen. */
+function viewOf(view: EventView, kinds: readonly EventTaskKind[]): URLSearchParams {
+  return addressWithView(new URLSearchParams(), view, new Set(kinds))
 }
 
 /** „Rezultati” leads to „Zahteva akciju” with the three kinds its queue held: the reports, the corrections and the new
  *  races (the plan, „Spisak prijava koje čekaju … „Zahteva akciju”, vrste Prijave, Ispravke, Nove trke”). */
 export function TheOldQueueOfResults() {
-  return <To view="action" kinds={['report', 'correction', 'newRace']} />
+  return <To search={viewOf('action', ['report', 'correction', 'newRace'])} />
 }
 
 /** „Komentari” leads to „Zahteva akciju” with its own kind. */
 export function TheOldQueueOfComments() {
-  return <To view="action" kinds={['comment']} />
+  return <To search={viewOf('action', ['comment'])} />
 }
 
 /** „Unos rezultata za događaj” leads to the view „Događaji”, where a result is entered under its race („+ Rezultat”). */
 export function TheOldEntryOfResults() {
-  return <To view="events" kinds={EVENT_TASKS} />
+  return <To search={viewOf('events', EVENT_TASKS)} />
 }
 
 /** The address of phases 1 to 3, `administracija/dogadjaji-pregled`, with whatever the reader had chosen in it. */
