@@ -325,7 +325,7 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 				.as("the team took the logo of a member who does not administer it").isTrue();
 
 		assertThat(decideLogo(hers, photo, false).getStatus()).as("the refusal was held to who sent it").isEqualTo(200);
-		assertThat(stateOf(hers)).isEqualTo("rejected");
+		assertThat(stateOf(hers)).isEqualTo("refused");
 
 		long other = aPhoto(2);
 		long his = aLogoFor(THE_LEADER, other);
