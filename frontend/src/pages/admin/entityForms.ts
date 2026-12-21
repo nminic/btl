@@ -383,10 +383,6 @@ export const TEAMS: ListedEntity = {
   symbol: ADMIN_SYMBOL.vest,
   labelKey: 'admin.teams',
   path: 'administracija/timovi',
-  /* THE SCREEN AT THIS ADDRESS IS THE SUPERADMIN'S ALONE since phase 3 (the plan of 20.12.2026; owner, 19.12.2026: „Do tada
-     se ekran završava sa današnjim pravima, a vidi ga samo superadmin”; the right by page is a job of its own after all
-     the screens are merged), so a box for it in the matrix would be ticked and mean nothing. */
-  superadminOnly: true,
   form: tim,
   idField: 'id',
   /* What the form does not ask for but every team carries. A screen reads

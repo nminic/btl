@@ -888,7 +888,7 @@ describe('a competition made, changed and taken away', () => {
      */
     async function awayAndBack(router: ReturnType<typeof renderAt>['router']) {
       await router.navigate('/sr/administracija/timovi')
-      await screen.findByRole('table', { name: 'Timovi' })
+      await screen.findByRole('table', { name: 'Timovi (administracija)' })
       await router.navigate('/sr/administracija/lige')
     }
 
