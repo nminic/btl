@@ -2,15 +2,13 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { screen, within } from '@testing-library/react'
 import { clearResourceCache } from '../../data/client'
-import { NO_RATING, type Race, type ServedPendingItem } from '../../data/types'
+import type { Race } from '../../data/types'
 import sr from '../../i18n/sr.json'
 import { at, must } from '../../test/at'
 import { moderatorWith, renderAt } from '../../test/render'
-import { serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
-import { everyRule, rulesInMedia } from '../../test/stylesheet'
-import { QUEUE } from './queues'
+import { everyRule } from '../../test/stylesheet'
 
 /**
  * FIVE SMALL FAULTS OF THE ADMINISTRATION, FOUND BY THE UX SURVEY OF 28.11.2026 over the screens as they
@@ -183,14 +181,8 @@ describe('the entry of results of the moderator', () => {
     return races.filter((one) => one.eventId === id).map((one) => one.id)
   }
 
-  it('keeps its name for a reader of the screen and draws none', async () => {
-    renderAt('/sr/administracija/unos-rezultata', 'moderator', null, moderatorWith(['queue:results']))
-
-    const heading = await screen.findByRole('heading', { level: 1, name: sr.leagueResults.forAnEvent })
-
-    expect(heading.classList.contains('visually-hidden')).toBe(true)
-  }, SLOW)
-
+  /* „keeps its name for a reader of the screen and draws none" stood here, about the moderator's own screen „Unos rezultata za
+     događaj”, which went with the old screens in phase 4 of „Događaji” (the plan of 20.12.2026). */
   it('and the entry on the page of an event, which is no screen of the administration, draws its title', async () => {
     renderAt(
       `/sr/kalendar/${EVENT}/rezultati?trka=${String(at(racesOfEvent(), 3))}`,
@@ -225,114 +217,5 @@ describe('the entry of results of the moderator', () => {
   }, SLOW)
 })
 
-describe('the member of a run in the queue of results', () => {
-  /* The sheet of the queue's own table since its screen was built after the approved draft (29.11.2026):
-     the name and the number on one line at the width of a desktop, and the number under the arrow on a
-     telephone. */
-  const css = read('pages/admin/ReviewQueue.css')
-
-  const A_RUN = {
-    queue: 'results' as const,
-    subjectId: '',
-    city: '',
-    country: '',
-    photoId: null,
-    crop: null,
-    rating: NO_RATING,
-    kind: '' as const,
-    date: '2027-03-08',
-    body: '',
-    raceId: 11,
-    raceDate: '2027-03-06',
-    raceKind: 'length' as const,
-    distanceKm: 10,
-    ascentM: 50,
-    descentM: 40,
-    seconds: 3300,
-    link: '',
-    eventId: null,
-    eventName: null,
-    eventKind: null,
-  }
-
-  /** Three members, none of them the one signed in (000001), and none of them in any list of the portal. */
-  const RUNS: ServedPendingItem[] = [
-    { ...A_RUN, id: 801, memberNumber: '000701', who: 'Zvezdana Zvezdić', subject: 'Beogradska desetka' },
-    { ...A_RUN, id: 802, memberNumber: '000702', who: 'Konstantin Karađorđević-Obrenović', subject: 'Šestočasovna' },
-    { ...A_RUN, id: 803, memberNumber: '000703', who: '', subject: 'Brdska trka' },
-  ]
-
-  it('is a name and a number on one line at the width of a desktop, and the name is never cut', () => {
-    const wide = rulesInMedia(css, '(min-width: 1000px)', 'ReviewQueue.css')
-    const number = wide.filter((rule) => rule.selectorText === '.review-table .review__member .table__member-number')
-
-    expect(number.map((one) => one.style.getPropertyValue('display'))).toEqual(['inline'])
-    /* On one line: the cell of the member does not wrap where the row is one row of 40 px. */
-    expect(
-      wide.some(
-        (rule) =>
-          rule.selectorText.split(',').some((one) => one.trim() === '.table.table--compact.review-table td.review-table__member') &&
-          rule.style.getPropertyValue('white-space') === 'nowrap',
-      ),
-    ).toBe(true)
-    /* NEVER CUT: „ime se ne skraćuje". No rule of the sheet clips, hides or dots the name or its cell. */
-    const aboutTheName = everyRule(css, 'ReviewQueue.css').filter(
-      (each) =>
-        subjectsOf(each.selectorText).includes('.review__who') || each.selectorText.includes('td.review-table__member'),
-    )
-
-    expect(aboutTheName.length).toBeGreaterThan(2)
-
-    for (const one of aboutTheName) {
-      expect(one.cssText).not.toMatch(/text-overflow|overflow\s*:\s*hidden|-webkit-line-clamp|display\s*:\s*none/)
-    }
-  })
-
-  it('holds the name the row carries and the number, the name from the ROW and never from a list of members', async () => {
-    clearResourceCache()
-
-    const server = serverThat((path, init) =>
-      path === '/api/verification' && (init?.method ?? 'GET') === 'GET'
-        ? new Response(JSON.stringify(RUNS), { status: 200, headers: { 'content-type': 'application/json' } })
-        : null,
-    )
-
-    try {
-      renderAt(`/sr/${QUEUE.results.path}`, 'superadmin', '000001')
-
-      const table = await screen.findByRole('table', { name: sr.review.waiting })
-      const column = within(table)
-        .getAllByRole('columnheader')
-        .findIndex((one) => one.textContent === sr.competitors.columns.member)
-
-      expect(column).toBeGreaterThanOrEqual(0)
-
-      const cells = within(table)
-        .getAllByRole('row')
-        .slice(1)
-        .map((row) => at(within(row).getAllByRole('cell'), column))
-
-      expect(cells).toHaveLength(3)
-
-      const [first, second, nobody] = cells
-
-      expect(must(first, 'the first member').querySelector('.review__who')?.textContent).toBe('Zvezdana Zvezdić')
-      expect(must(first, 'the first member').querySelector('.table__member-number')?.textContent).toBe('000701')
-      expect(must(second, 'the second member').querySelector('.review__who')?.textContent).toBe(
-        'Konstantin Karađorđević-Obrenović',
-      )
-      expect(must(second, 'the second member').querySelector('.table__member-number')?.textContent).toBe('000702')
-
-      /* A row naming nobody has the number alone, and no empty block where a name would stand. */
-      expect(must(nobody, 'the row of nobody').querySelector('.review__who')).toBeNull()
-      expect(must(nobody, 'the row of nobody').querySelector('.table__member-number')?.textContent).toBe('000703')
-
-      for (const cell of cells) {
-        expect(must(cell, 'a cell').classList.contains('review__member')).toBe(true)
-      }
-    } finally {
-      server.stop()
-    }
-
-  }, SLOW)
-})
+/* THE MEMBER OF A RUN IN THE QUEUE OF RESULTS stood here, its sheet and its row, and went with that queue in phase 4 of
+   „Događaji” (the plan of 20.12.2026); the member of a run is a fact of the window of the screen „Događaji”. */

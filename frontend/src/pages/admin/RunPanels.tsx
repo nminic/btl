@@ -7,7 +7,6 @@ import { amendedFrom, figuresAsked, type Figure } from './amendFields'
 import type { Outcome } from './cardPicture'
 import { KEY, type Fixing } from './runDecision'
 import { photoPath, type Amended } from './verificationWrites'
-import '../../styles/outsideLink.css'
 import './Verification.css'
 import './ReviewQueue.css'
 

@@ -28,6 +28,7 @@ import { AmendPanel, ProofPicture } from './RunPanels'
 import { aRefusal, anApproval, anApprovalWith } from './verificationWrites'
 import { WhatTheServerSaid } from './WhatTheServerSaid'
 import { hand, isTheQuickSecondPress, theLetterThatCameBefore, windowLeft } from './lettersHand'
+import '../../styles/outsideLink.css'
 
 /*
  * THE WINDOWS OF THE WORK LIST OF „DOGAĐAJI” (the plan of 20.12.2026, „Faza 2: radna lista … prozori Prijava rezultata,

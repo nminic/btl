@@ -382,11 +382,6 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     ],
   },
   {
-    file: 'pages/event/EnterResults.tsx',
-    how: 'says',
-    why: 'THE FILE\'S OWN: the league\'s entry of results on the event page waits for the event, its races, its results and the members through `<Resource>`, which says a read that failed with its „Pokušaj ponovo”. The moderator\'s own screen „Unos rezultata za događaj”, which offered the calendar to a box and said beside it when the calendar could not be read, is gone with the old screens (the plan of 20.12.2026, „Faza 4: prelaz”).',
-  },
-  {
     file: 'pages/event/EventComments.tsx',
     how: 'boundary',
     why: 'THE FILE\'S OWN, and held by `pages/event/eventWaiting.test.tsx`: for an event still to be run the part is drawn by nothing at all, and an alert about a part nobody was going to be shown is worse than the silence. An event that has been run goes through `<Resource>` and says it.',
