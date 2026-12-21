@@ -5,6 +5,7 @@ import type { Roster, RosterRow } from '../../data/types'
 import sr from '../../i18n/sr.json'
 import { forgetTheRosterChoice } from '../../session/theRosterChoiceOfTheReader'
 import served from '../../test/mock/roster.json'
+import { must } from '../../test/at'
 import { renderAt } from '../../test/render'
 import { did, membersAsServed, serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
@@ -77,6 +78,7 @@ function serving(
   state: { roster: Roster },
   write: (path: string, init: RequestInit | undefined) => Response | null = () => null,
   more: (path: string) => Response | null = () => null,
+  frozen: () => Response = () => json([{ season: 2027 }]),
 ) {
   clearResourceCache()
 
@@ -90,7 +92,7 @@ function serving(
     }
 
     if (path === '/api/frozen-seasons') {
-      return json([{ season: 2027 }])
+      return frozen()
     }
 
     const data = /^\/api\/members\/(\d{6})\/data$/.exec(path)
@@ -196,6 +198,22 @@ describe('the windows of the row, opened from the page (C2, Master 5.4)', () => 
     server.stop()
   }, SLOW)
 
+  it('says under „Sve sezone” that the past seasons cannot be changed where the frozen seasons were not read', async () => {
+    const server = serving({ roster: sample() }, () => null, () => null, () => new Response('{}', { status: 500 }))
+    const user = setupUser()
+    renderAt(`/sr/takmicar/${HIS}/podaci`, 'superadmin', null, undefined, '2026-12-19')
+
+    const membership = await block(sr.rosterScreen.page.membershipTitle)
+
+    await user.click(within(membership).getByRole('button', { name: 'Sve sezone' }))
+
+    const window = await screen.findByRole('dialog', { name: 'Sve sezone: Vladan Đurišić' })
+
+    expect(within(window).getByText(sr.admin.pastSeasonsCannotBeChanged)).toBeVisible()
+
+    server.stop()
+  }, SLOW)
+
   it('opens „Preporuke” in the season on sale, whatever season the list was left on', async () => {
     const roster = sample((rows) => rows, 2028)
     const server = serving({ roster }, () => null, (path) =>
@@ -235,7 +253,7 @@ describe('the windows of the row, opened from the page (C2, Master 5.4)', () => 
     const letters = await block(sr.rosterScreen.page.lettersTitle)
 
     expect(within(letters).getByText('Podsetnik za uplatu')).toHaveClass('roster__attention')
-    await user.click(within(letters).getAllByRole('button', { name: 'Pošalji…' })[0] as HTMLElement)
+    await user.click(must(within(letters).getAllByRole('button', { name: 'Pošalji…' })[0], 'the first „Pošalji…”'))
 
     const window = await screen.findByRole('dialog', { name: 'Podsetnik za uplatu' })
 
