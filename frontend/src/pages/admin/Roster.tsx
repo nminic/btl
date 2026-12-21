@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { SYMBOL, type ActionSymbol } from '../../app/actionSymbol'
 import { useFilterParams } from '../../app/useFilterParams'
 import { unnumberedDataPath } from '../../app/routes'
@@ -86,6 +86,7 @@ import {
   RosterWindow,
   type Opened,
 } from './RosterRowParts'
+import { goneIn } from './rosterGone'
 import '../member/Member.css'
 import './Roster.css'
 
@@ -157,6 +158,17 @@ export function Roster() {
   const [term, setTerm] = useState(rememberedRosterTerm)
   const [opened, setOpened] = useState<Opened | null>(null)
   const [said, setSaid] = useToast()
+  const arrived = useLocation().state
+
+  /* „ČLAN JE OBRISAN.” FOR WHOEVER THE PAGE OF A COMPETITOR SENT BACK HERE AFTER A DELETION (owner, 21.12.2026, N6:
+     „posle brisanja sa stranice ekran vodi nazad na spisak, uz oblačić”), and nothing for any other arrival. */
+  useEffect(() => {
+    const gone = goneIn(arrived)
+
+    if (gone !== null) {
+      setSaid(t(GONE_WORDS[gone]))
+    }
+  }, [arrived, setSaid, t])
   const outstanding = useRef(false)
 
   const rights = {

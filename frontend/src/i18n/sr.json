@@ -2670,6 +2670,15 @@
       "newPassword": "Reset lozinke"
     },
     "deleteProfile": "Obriši profil",
+    "deleteProfileAsk": "Obriši profil?",
+    "deleteProfileSays": "Odlaze profil, nalog, rezultati i slika člana, i to ne može da se vrati.",
+    "page": {
+      "membershipTitle": "Članstvo i preporuke",
+      "lettersTitle": "Pisma i nalog",
+      "balance": "Balans",
+      "send": "Pošalji…",
+      "noLetter": "Nijedno pismo se sada ne nudi."
+    },
     "whatGoes": "Šta odlazi",
     "whatGoesOf": {
       "reminder": "Postojeće pismo sa podacima za uplatu članarine za {season}. godinu",

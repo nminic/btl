@@ -1,6 +1,7 @@
 import { useParams } from 'react-router'
 import { useI18n } from '../../i18n/useI18n'
 import { NotFound } from '../NotFound'
+import { RosterOnThePage } from './RosterOnThePage'
 import { addressOfTheUnnumbered, TheMembersData } from '../profile/TheMembersData'
 import '../Profile.css'
 import '../member/Member.css'
@@ -41,7 +42,11 @@ export function UnnumberedMemberData() {
   return (
     <div className="profile">
       <h1>{t('profile.parts.data')}</h1>
-      <TheMembersData address={addressOfTheUnnumbered(competitorId)} />
+      {/* THE SAME BLOCKS AS A MEMBER'S PAGE, and „Obriši prijavu” at the foot with the hold of a paired payment (the plan
+          of phase 5c; owner, 20.12.2026, R2). */}
+      <RosterOnThePage on={{ competitorId: Number(competitorId) }}>
+        <TheMembersData address={addressOfTheUnnumbered(competitorId)} />
+      </RosterOnThePage>
     </div>
   )
 }

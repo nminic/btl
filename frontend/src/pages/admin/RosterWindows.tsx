@@ -949,9 +949,10 @@ export function RosterLetterWindow({
 }
 
 /**
- * „OBRIŠI PROFIL” OF A MEMBER WITH A NUMBER, from the column Akcije: the deletion of the screen Članovi, its question,
- * its route and its refusals (the plan: „po postojećim pravilima brisanja i anonimizacije”). The account goes with him,
- * the one word the route accepts (`DELETE_THE_ACCOUNT`), and every list the visit keeps that named him is read again.
+ * „OBRIŠI PROFIL” OF A MEMBER WITH A NUMBER, from the column Akcije and from the foot of his page: the deletion of the
+ * screen Članovi, its route and its refusals (the plan: „po postojećim pravilima brisanja i anonimizacije”), asked under
+ * the icon's own name since phase 5c (owner, 21.12.2026, N7). The account goes with him, the one word the route accepts
+ * (`DELETE_THE_ACCOUNT`), and every list the visit keeps that named him is read again.
  */
 export function RosterDeleteProfile({
   row,
@@ -967,7 +968,7 @@ export function RosterDeleteProfile({
 
   return (
     <Prompt
-      title={t('admin.memberDeleteAsk')}
+      title={t('rosterScreen.deleteProfileAsk')}
       choices={[
         {
           label: t('admin.form.delete'),
@@ -993,6 +994,9 @@ export function RosterDeleteProfile({
       <p>
         {row.firstName} {row.lastName}, {row.memberNumber}
       </p>
+      {/* WHAT GOES, AND THAT IT CANNOT COME BACK, in one sentence (owner, 21.12.2026, N7: „prozor brisanja se zove „Obriši
+          profil?” kao ikonica i jednom rečenicom kaže šta odlazi i da se ne može vratiti”). */}
+      <p>{t('rosterScreen.deleteProfileSays')}</p>
       <Said refused={refused} />
     </Prompt>
   )
