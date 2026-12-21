@@ -433,6 +433,64 @@
   border-color: var(--danger);
 }
 
+/* WHAT WAITS (phase 2): orange only for what asks the administrator for something, with an orange line at the start
+   of its row, and never the colour alone: the word always stands with it (owner, 19.12.2026, „Mirna tabela”). */
+.event-table__row--attention > td:first-child {
+  box-shadow: inset 3px 0 0 var(--attention);
+}
+
+.event-table__waiting {
+  color: var(--attention);
+  font-weight: 600;
+}
+
+.event-table__link--attention {
+  color: var(--attention);
+  font-weight: 600;
+}
+
+.event-table__season {
+  margin: 0 0 var(--space-8);
+  color: var(--text-muted);
+}
+
+.event-table__row--season > td.event-table__season {
+  margin: 0;
+  white-space: normal;
+}
+
+/* A WINDOW OF THE WORK LIST: who sent it and where it stands, what it says, the season, the decisions. */
+.event-work__who {
+  margin: 0 0 var(--space-12);
+  color: var(--text-muted);
+}
+
+.event-work__facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: var(--space-16);
+  row-gap: var(--space-4);
+  margin: 0 0 var(--space-12);
+}
+
+.event-work__facts dt {
+  color: var(--text-muted);
+}
+
+.event-work__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.event-work__season,
+.event-work__next {
+  margin: var(--space-12) 0;
+}
+
+.event-work__next {
+  color: var(--text-muted);
+}
+
 /* CARDS WHERE THE TABLE DOES NOT FIT (owner, 19.12.2026, „Kartice umesto tabele ispod oko 1040 px raspoložive širine
    sadržaja”): every row a block, the event a card that unfolds the same way, the actions with their words and folded
    into a line of their own when they do not fit, the entry with its boxes one under the other and „Sačuvaj” and
@@ -575,6 +633,18 @@
 
   .event-table__keys {
     display: none;
+  }
+
+  .event-table__row--attention {
+    box-shadow: inset 3px 0 0 var(--attention);
+  }
+
+  .event-table__row--attention > td:first-child {
+    box-shadow: none;
+  }
+
+  .event-table__row--season > td.event-table__season {
+    flex: 1 1 100%;
   }
 
   .event-table__entry-buttons {
