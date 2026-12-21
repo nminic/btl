@@ -218,7 +218,13 @@ export function Roster() {
   const sortSaid = sortIn(params)
   const sort: Sort | null = sortSaid !== null && columns.includes(columnOf(sortSaid.detail)) ? sortSaid : null
   const filters = filtersIn(params)
-  const write = (next: URLSearchParams) => setParams(next, { replace: true })
+  /* AN EMPTY CHOICE IS KEPT AS A CHOICE, the same as a full one: written over the memory before the address moves, so the
+     last filter taken off, „Poništi filtere” and the third press on a heading leave the screen as it stands and not as it
+     was when the menu was last entered (the address says nothing then, and the memory would answer with what was taken off). */
+  const write = (next: URLSearchParams) => {
+    rememberRosterAddress(screenParamsOf(next).toString())
+    setParams(next, { replace: true })
+  }
   const onFilters = (next: Filters) => write(addressWithFilters(params, next))
   const onSort = (next: Sort | null) => write(addressWithSort(params, next))
 

@@ -459,6 +459,76 @@ describe('what stays', () => {
   }, SLOW)
 })
 
+describe('what is taken off stays off, entered through the menu (V1)', () => {
+  /* The address of the menu says nothing at all: no `prikaz` either, since the work list is the default view. Every case
+     begins there, where the memory is read, and not at `?prikaz=svi`, where the address always has a word. */
+  const ways: readonly [string, (user: ReturnType<typeof setupUser>) => Promise<void>][] = [
+    [
+      'the ✕ of the last chip',
+      async (user) => {
+        await user.click(within(choice()).getByRole('button', { name: 'Ukloni filter Država' }))
+      },
+    ],
+    [
+      '„Poništi filtere”',
+      async (user) => {
+        await user.click(within(choice()).getByRole('button', { name: 'Poništi filtere' }))
+      },
+    ],
+  ]
+
+  it.each(ways)('%s leaves the filter off, on the screen and on the next entry through the menu', async (_name, take) => {
+    const server = serving(sample())
+    const user = setupUser()
+    const first = renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+    const drawn = await table()
+    const before = namesIn(drawn).length
+
+    await user.click(screen.getByRole('button', { name: 'Filteri' }))
+    await user.click(within(filterBox('Država')).getByRole('checkbox', { name: 'Hrvatska' }))
+    await user.keyboard('{Escape}')
+    expect(namesIn(drawn).length).toBeLessThan(before)
+
+    await take(user)
+    expect(screen.getByRole('button', { name: 'Filteri' })).toBeVisible()
+    expect(namesIn(drawn)).toHaveLength(before)
+    expect(screen.queryByRole('group', { name: 'Izabrani filteri i redosled' })).toBeNull()
+    first.unmount()
+
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+    expect(namesIn(await table())).toHaveLength(before)
+    expect(screen.getByRole('button', { name: 'Filteri' })).toBeVisible()
+
+    server.stop()
+  }, SLOW)
+
+  it('the third press on a heading gives the default order back, and the next entry finds it', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    const first = renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+
+    const head = () => screen.getByRole('button', { name: 'Poređaj po prezimenu' }).closest('th')
+
+    await user.click(screen.getByRole('button', { name: 'Poređaj po prezimenu' }))
+    expect(head()).toHaveAttribute('aria-sort', 'ascending')
+    await user.click(screen.getByRole('button', { name: 'Poređaj po prezimenu' }))
+    expect(head()).toHaveAttribute('aria-sort', 'descending')
+    await user.click(screen.getByRole('button', { name: 'Poređaj po prezimenu' }))
+    expect(head()).not.toHaveAttribute('aria-sort', 'ascending')
+    expect(head()).not.toHaveAttribute('aria-sort', 'descending')
+    first.unmount()
+
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+    await table()
+    expect(head()).not.toHaveAttribute('aria-sort', 'ascending')
+    expect(head()).not.toHaveAttribute('aria-sort', 'descending')
+
+    server.stop()
+  }, SLOW)
+})
+
 describe('on a telephone', () => {
   it('every filter opens on a press and says what is chosen while shut, and the button at the foot only shuts', async () => {
     window.matchMedia = matchingMedia((query) => query === PHONE_PANEL)
