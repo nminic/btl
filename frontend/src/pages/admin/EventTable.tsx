@@ -217,9 +217,17 @@ export function EventTable() {
     }
 
     const next = opened.order.slice(opened.order.indexOf(opened.id) + 1).find((id) => still.has(id))
-    const nextEvent = next === undefined ? '' : (events[ids.indexOf(next)] ?? '')
 
-    setOpened(next === undefined ? null : { ...opened, id: next, event: nextEvent === '' ? null : Number(nextEvent) })
+    if (next === undefined) {
+      setOpened(null)
+
+      return
+    }
+
+    /* On a comment the window is the window of its event, on any other task there is no event. */
+    const nextEvent = events[ids.indexOf(next)]
+
+    setOpened({ ...opened, id: next, event: nextEvent ? Number(nextEvent) : null })
   }, [opened, tasksKey, eventsKey])
 
   function openTheWindow(word: (typeof WINDOW_WORDS)[number], value: string) {

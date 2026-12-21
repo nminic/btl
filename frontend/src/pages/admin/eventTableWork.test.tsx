@@ -513,6 +513,32 @@ describe('the window of the comments, past the first comment decided', () => {
     expect(next).toHaveTextContent('Ana Prva')
   }, SLOW)
 
+  it('goes on from the last comment of an event to the comments of another, which stay in turn while one of them waits', async () => {
+    const user = setupUser()
+    const E2 = { ...E, id: '531', date: '2026-07-11', body: 'Drugi komentar na izdanju.' }
+    const server = theServer([D1, D2, E, E2])
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Komentari na čekanju: ${E1.name}, 2` }))
+    const first = await screen.findByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })
+
+    must(within(first).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'the first card').focus()
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(2))
+
+    /* The comments of the other event, the older of its two decided: the window is still theirs and holds the other. */
+    const second = await screen.findByRole('dialog', { name: `Komentari na čekanju: ${COPY.name}` })
+
+    expect(second).toHaveTextContent(String(E.body))
+    must(within(second).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'its first card').focus()
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked).map((one) => one.path)).toContain('/api/verification/505/decision'))
+    await waitFor(() => expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${COPY.name}` })).toHaveTextContent(E2.body))
+    expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${COPY.name}` })).not.toHaveTextContent(String(E.body))
+  }, SLOW)
+
   it('writes only „1 čeka” in the column of an event with no published comment, and counts the comment of another event nowhere in it', async () => {
     const ZERO = must(servedEvents.find((one) => one.id === 3), 'an event with no published comment')
     const OWN = { ...D, id: '530', date: '2026-07-04', subjectId: String(ZERO.id), subject: ZERO.name, body: 'Jedini komentar koji čeka.' }
