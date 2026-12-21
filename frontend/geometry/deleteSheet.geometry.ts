@@ -84,18 +84,8 @@ const SCREENS: Screen[] = [
       '/api/results': [],
     },
   },
-  {
-    name: 'the competitions',
-    path: '/sr/administracija/lige',
-    asks: 'Obriši ligu?',
-    gone: 'Liga je obrisana.',
-    answers: {
-      '/api/me': ME,
-      '/api/leagues': sample('leagues'),
-      '/api/races': sample('races'),
-      '/api/events': sample('events'),
-    },
-  },
+  /* Not the competitions since 21.12.2026: the screen „Lige” asks „Obriši ligu?” in a window of its own from the column
+     „Akcije” and draws no cross of `RowActions` (the plan of 21.12.2026), as the screen „Timovi” does. */
   {
     name: 'the moderators',
     path: '/sr/administracija/moderatori',

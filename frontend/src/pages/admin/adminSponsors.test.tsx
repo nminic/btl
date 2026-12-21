@@ -1027,7 +1027,7 @@ describe('who reaches the sponsors', () => {
     serving([VOLT])
     renderAt('/sr/administracija/lige', 'moderator', null, moderatorWith(['entity:leagues']))
 
-    expect(await screen.findByRole('table', { name: 'Lige' })).toBeVisible()
+    expect(await screen.findByRole('table', { name: 'Lige (administracija)' })).toBeVisible()
     expect(screen.queryByRole('link', { name: 'Sponzori' })).toBeNull()
   }, SLOW)
 })

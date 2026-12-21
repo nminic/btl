@@ -1081,6 +1081,13 @@ export type League = {
    */
   highlightsEvents: boolean
   /**
+   * WHETHER THE SEASON OF THIS LEAGUE HAS FROZEN AT THE MOMENT OF THE ANSWER, worked out by the server with the very
+   * question its routes ask before they refuse a change (`SeasonClock.isFrozen`, `LeagueApi`). The screen of the
+   * leagues locks what the route would refuse by it, before anything is typed (owner, 21.12.2026, the plan of the
+   * screen „Lige” accepted whole). Read off the server and not off the day, because the freeze falls at 16:00.
+   */
+  frozen: boolean
+  /**
    * WHAT A READER OF THE LANGUAGE ASKED FOR IS SHOWN OF THE RULES, and only in an answer asked for in a language
    * (owner, PDL P18, 25.11.2026, „Automatski prevod sadržaja koji posetilac vidi"): absent from the answer with
    * no `lang`, which is what every other screen reads. `rules` above stays what was written, in every answer,

@@ -203,6 +203,7 @@
     "crop.x",
     "crop.y",
     "eventIds",
+    "frozen",
     "highlightsEvents",
     "id",
     "logo",

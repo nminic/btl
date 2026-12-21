@@ -2356,7 +2356,7 @@ describe('nothing is filtered off the list of competitions', () => {
 
     renderAt('/sr/administracija/lige', 'superadmin')
 
-    const rows = await table('Lige')
+    const rows = await table('Lige (administracija)')
     const words = rows.getAllByRole('row').map((one) => one.textContent ?? '')
 
     for (const league of leagues) {
@@ -2426,7 +2426,7 @@ describe('nothing is filtered off the list of competitions', () => {
 
     renderAt('/sr/administracija/lige', 'superadmin')
 
-    const rows = await table('Lige')
+    const rows = await table('Lige (administracija)')
 
     expect(rows.getAllByRole('row').map((one) => one.textContent ?? '').join(' '))
       .toContain('Liga na toj adresi')
@@ -2871,7 +2871,7 @@ describe('leagues', () => {
   it('marks a league that carries no events', async () => {
     renderAt('/sr/administracija/lige', 'superadmin')
 
-    const rows = await table('Lige')
+    const rows = await table('Lige (administracija)')
 
     /* WAITED FOR, SINCE 28.09.2026, and the wait is the change rather than an accident of
        timing. The cell counts the DAYS OF THE RACES the competition counts, which is what the
@@ -2897,7 +2897,7 @@ describe('leagues', () => {
        lost the field, so the way back is to add it, and then this fails first. */
     renderAt('/sr/administracija/lige', 'superadmin')
 
-    const rows = await table('Lige')
+    const rows = await table('Lige (administracija)')
 
     expect(rows.queryAllByText(/^Da$|^Ne$/)).toEqual([])
     expect(rows.queryByText('Po kategorijama')).toBeNull()

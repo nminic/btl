@@ -580,7 +580,7 @@ describe('a team taken away from the administration', () => {
      */
     async function awayAndBack(router: ReturnType<typeof renderAt>['router']) {
       await router.navigate('/sr/administracija/lige')
-      await screen.findByRole('table', { name: 'Lige' })
+      await screen.findByRole('table', { name: 'Lige (administracija)' })
       await router.navigate('/sr/administracija/timovi')
     }
 

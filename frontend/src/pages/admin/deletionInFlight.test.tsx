@@ -50,12 +50,6 @@ type Screen = {
   gone: string
   /** Whether the page is left once the deletion is through (the team's, the event's), so nothing more can be asked of it. */
   leaves?: true
-  /**
-   * The window the sheet is asked from, by its name, where the screen draws the thing deleted in a window over a table
-   * (the logo of a sponsor, since 21.12.2026, `SponsorWindows.tsx`): it stays when the sheet goes, so it is the one
-   * dialog a case lets stand. Left out, no dialog stands once the sheet is gone.
-   */
-  inWindow?: string
   /** Where it is drawn, as whom, and on which day. */
   at: string
   role: Role
@@ -183,7 +177,6 @@ const SCREENS: Screen[] = [
     asks: sr.sponsorLogo.removeAsks,
     gone: sr.sponsorLogo.removed,
     leaves: true,
-    inWindow: 'Logo sponzora: Volt',
     source: 'admin/SponsorLogo.tsx',
     at: '/sr/administracija/sponzori',
     role: 'superadmin',
@@ -268,12 +261,6 @@ function holdingEveryDeletion() {
   return { server, settle }
 }
 
-/** The dialogs on the page once a sheet should be gone: every one but the window the sheet was asked from. */
-const dialogsBut = (one: Screen): HTMLElement[] =>
-  screen
-    .queryAllByRole('dialog')
-    .filter((each) => one.inWindow === undefined || each.querySelector(':scope > .prompt__title')?.textContent !== one.inWindow)
-
 /** The sentence that says a request is out, wherever on the page it was drawn. */
 const sending = () =>
   screen.queryAllByRole('status').filter((one) => one.textContent === sr.results.sending)
@@ -347,7 +334,8 @@ describe('a deletion that is out with the server', () => {
         /* AND IT IS THE SHEET'S DESCRIPTION, which is what a reader hears after the question (PDL, 25.10.2026). */
         expect(sheet).toHaveAccessibleDescription(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
       } else {
-        /* Its own body, and not the body of a window it stands in (`inWindow`). */
+        /* `:scope`, because a sheet may stand inside a window of its own (the mark of a league, in „Izmena lige” since
+           21.12.2026), and a selector asked of an element matches against ancestors outside it as well. */
         expect(sheet.querySelectorAll(':scope .prompt__body p')).toHaveLength(0)
       }
     }, SLOW)
@@ -372,7 +360,7 @@ describe('a deletion that is out with the server', () => {
          nothing was pressed to close it. */
       settle(did)
       await waitFor(() => {
-        expect(dialogsBut(one)).toEqual([])
+        expect(screen.queryByRole('dialog', { name: one.asks })).not.toBeInTheDocument()
       })
       expect(sending()).toHaveLength(0)
 
@@ -388,7 +376,7 @@ describe('a deletion that is out with the server', () => {
       settle(() => answeredWith(refusal))
 
       await waitFor(() => {
-        expect(dialogsBut(one)).toEqual([])
+        expect(screen.queryByRole('dialog', { name: one.asks })).not.toBeInTheDocument()
       })
 
       /* The focus goes back a tick after the sheet is gone, so it is waited for like the sheet is: read once, it
@@ -409,7 +397,7 @@ describe('a deletion that is out with the server', () => {
 
       settle(() => answeredWith(refusal))
       await waitFor(() => {
-        expect(dialogsBut(one)).toEqual([])
+        expect(screen.queryByRole('dialog', { name: one.asks })).not.toBeInTheDocument()
       })
 
       await user.click(ask)
@@ -429,7 +417,7 @@ describe('a deletion that is out with the server', () => {
 
       /* AND THE SECOND REFUSAL BRINGS THE FOCUS BACK AS WELL. */
       await waitFor(() => {
-        expect(dialogsBut(one)).toEqual([])
+        expect(screen.queryByRole('dialog', { name: one.asks })).not.toBeInTheDocument()
       })
       expect(ask).toHaveFocus()
 
@@ -441,13 +429,13 @@ describe('a deletion that is out with the server', () => {
 
       settle(() => answeredWith(refusal))
       await waitFor(() => {
-        expect(dialogsBut(one)).toEqual([])
+        expect(screen.queryByRole('dialog', { name: one.asks })).not.toBeInTheDocument()
       })
 
       await user.click(ask)
       await user.click(within(await theSheet(one.asks)).getByRole('button', { name: 'Odustani' }))
 
-      expect(dialogsBut(one)).toEqual([])
+      expect(screen.queryByRole('dialog', { name: one.asks })).not.toBeInTheDocument()
       expect(ask).toHaveFocus()
 
       server.stop()
@@ -554,7 +542,7 @@ describe('what the screen says once a deletion is through', () => {
       const { server } = await deleteWith(() => answeredWith(one.refusal ?? 404))
 
       await waitFor(() => {
-        expect(dialogsBut(one)).toEqual([])
+        expect(screen.queryByRole('dialog', { name: one.asks })).not.toBeInTheDocument()
       })
 
       expect(screen.queryByText(one.gone)).toBeNull()
