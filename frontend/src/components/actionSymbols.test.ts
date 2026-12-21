@@ -268,6 +268,7 @@ const STAYS_A_WORD = new Map([
   ['rosterScreen.close', 'the word that shuts the panel „Filteri”, as it shuts every window of the screen (the draft: „Zatvori”)'],
   ['rosterScreen.panel.clear', 'clears every filter of the panel at once, in the panel, in the row of the choice and under an empty list (the draft: „Poništi filtere”)'],
   ['rosterScreen.panel.show', 'the button at the foot of the panel on a telephone, which only shuts it (the draft: „Prikaži 6 takmičara”)'],
+  ['rosterScreen.balanceHistory', 'a link in the window „Preporuke” that goes to another window, not an action on one thing: „„Istorija balansa” u prozoru Preporuke ostaje reč, kao veza: to je prelaz na drugi prozor, ne radnja nad stavkom” (owner, 21.12.2026, N10)'],
   ['myProfile.signOut', LISTED],
   ['myResults.add', LISTED],
   ['nav.login', NOT_AN_ACTION],
