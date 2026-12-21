@@ -1176,6 +1176,15 @@ export function PendingQueue({ queue, only, onlyItem }: { queue: Queue; only?: s
           continue
         }
 
+        /* A LOGO OF A MEMBER WHO NO LONGER RUNS THE TEAM IS LEFT OUT, BY CLICK AND BY KEY ALIKE. The state is reachable: the
+           administration changes the organiser while the logo waits (`TeamTable`'s „Podaci tima”), and the button says
+           `aria-disabled` but a press on it, and the letter O, still reach `approveOne`, which asks only this walk. This skip
+           is the one place that holds the rule on the screen; the route holds it too (`VerificationWriteApi`,
+           `THE_LOGO_IS_NOT_OF_ITS_EDITOR`). */
+        if (isTeamLogo(one) && logoRefusal(one, teams, allMembers) !== null) {
+          continue
+        }
+
         /* THE SERVER DECIDES, AND NOTHING LOCAL HAPPENS BEFORE IT ANSWERS.
          *
          * Until 26.09.2026 the walk began at the `settle` below, so a moderator who approved a

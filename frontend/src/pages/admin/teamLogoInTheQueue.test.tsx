@@ -1,4 +1,4 @@
-import { configure, screen, within } from '@testing-library/react'
+import { act, configure, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { timesDropped } from '../../data/client'
 import type { PendingItem } from '../../data/types'
@@ -148,6 +148,42 @@ describe('a team’s logo on the queue of teams', () => {
       expect(
         asked.filter((one) => one.path.endsWith('/decision')),
         'a logo of a member who no longer runs the team was decided without being asked',
+      ).toEqual([])
+    } finally {
+      stop()
+    }
+  }, SLOW)
+
+  /* THE STATE IS REACHABLE (the administration changes the organiser while the logo waits), so the held „Odobri” is pressed
+     the two ways a moderator presses it, by the button and by the letter O in the card, and neither sends the decision
+     (review of PR 946, V1). Nothing but the picture is waited for, then a moment, because the thing measured is an absence. */
+  it('sends nothing when the held „Odobri” of the logo of a member who no longer runs the team is pressed, by the button or by O', async () => {
+    const { asked, stop } = serverThat((path) =>
+      path === '/api/verification' ? asTheList([NOT_HIS]) : path === decisionPath('42') ? did() : null,
+    )
+
+    try {
+      const user = setupUser()
+
+      renderAt('/sr/administracija/timovi', 'superadmin')
+
+      const card = await openTheCardOf(user, /Dunavski trkači/)
+      const within_ = within(card)
+
+      thePictureArrives(within_)
+      const button = within_.getByRole('button', { name: 'Odobri' })
+
+      expect(button).toHaveAttribute('aria-disabled', 'true')
+      await user.click(button)
+      act(() => {
+        card.focus()
+      })
+      await user.keyboard('o')
+      await new Promise((resolve) => setTimeout(resolve, 300))
+
+      expect(
+        asked.filter((one) => one.path.endsWith('/decision')).map((one) => one.path),
+        'the held „Odobri” of a logo of a member who no longer runs the team sent a decision',
       ).toEqual([])
     } finally {
       stop()
