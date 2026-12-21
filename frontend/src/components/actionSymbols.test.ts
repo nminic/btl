@@ -92,6 +92,9 @@ const SYMBOL_OF = new Map<string, { symbol: ActionSymbol; word: string }>([
      map already draws for a card that opens and folds. MY CHOICE of symbol, not a decision. */
   ['admin.sponsorUp', { symbol: SYMBOL.up, word: 'Pomeri gore' }],
   ['admin.sponsorDown', { symbol: SYMBOL.down, word: 'Pomeri dole' }],
+  /* „Pogledaj na naslovnoj” in the column Akcije of the screen „Sponzori” (owner, 21.12.2026, (5), the plan drawing it
+     as „◫”): the front page with its strip. */
+  ['sponsorTable.frontPage', { symbol: SYMBOL.frontPage, word: 'Pogledaj na naslovnoj' }],
   /* The row of a race in the form of an event (PDL 20.10.2026, derived from the map). */
   ['admin.form.delete', { symbol: SYMBOL.cross, word: 'Obriši' }],
   ['admin.form.open', { symbol: SYMBOL.pencil, word: 'Otvori' }],
@@ -215,6 +218,14 @@ const STAYS_A_WORD = new Map([
   ['eventTable.save', 'the same, „Sačuvaj”'],
   ['eventTable.copy', 'a button of the window „Podaci događaja” (the plan: „Obriši događaj Kopiraj Odustani Sačuvaj”); in the column Akcije it is a symbol already'],
   ['eventTable.deleteEvent', 'the red button of the window „Podaci događaja” (the plan, the same row); in the column Akcije it is a symbol already'],
+  /* THE SCREEN „SPONZORI” (21.12.2026): the actions of the column Akcije are symbols already; these are the words of
+     the bar and of the lines of a row, as the plan draws them. */
+  ['sponsorTable.newSponsor', 'the button at the end of the row of the sentence over the table (the plan of 21.12.2026, „Novi sponzor”), as „Novi sponzor” of the old screen'],
+  ['sponsorTable.logo', 'a word in the first line of the column Logo that opens „Logo sponzora” (the plan of 21.12.2026, „Sličica loga … i veza „Logo””)'],
+  ['sponsorTable.addLogo', 'a word in the second line of the column Logo (the plan of 21.12.2026, „Dodaj logo”, orange where the sponsor is switched on, grey where not)'],
+  ['sponsorTable.serbian', 'a word in the first line of the column Opis that opens „Podaci sponzora” (the plan of 21.12.2026, „Srpski · 143/200”)'],
+  ['sponsorTable.english', 'a word in the second line of the column Opis (the plan of 21.12.2026, „Engleski · 165/200”)'],
+  ['sponsorTable.addEnglish', 'a word in the second line of the column Opis (the plan of 21.12.2026, „Dodaj engleski”, prigušeno)'],
   /* THE SCREEN „LIGE” (the plan of 21.12.2026 accepted whole, owner 21.12.2026). On a telephone the filters stand
      behind a button that names how many are chosen (owner, 18.12.2026: „Filteri (N)”). */
   ['leagueTable.filters', NOT_AN_ACTION],

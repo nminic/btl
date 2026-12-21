@@ -77,16 +77,9 @@ const SCREENS: Screen[] = [
   /* NOT THE COMPETITIONS SINCE 21.12.2026: the screen „Lige” asks „Obriši ligu?” in a window of its own from the
      column „Akcije” and draws no `RowActions` (the plan of 21.12.2026 accepted whole), the shape of the screen
      „Timovi”. What its question sends, and what it says of a refusal, is asked in `adminLeagues.test.tsx`. */
-  {
-    /* Since 24.11.2026 (PDL, „Strana za upravljanje sponzorima"): the sheet says what goes with the sponsor,
-       its logo (the plan approved that day, „brisanje sponzora briše i njegov logo"). */
-    name: 'the sponsors',
-    source: 'admin/AdminSponsors.tsx',
-    at: '/sr/administracija/sponzori',
-    asks: sr.admin.sponsorDeleteAsk,
-    gone: sr.admin.sponsorGone,
-    under: new RegExp(sr.admin.sponsorDeleteWith.replace(/[.]/g, '\\.')),
-  },
+  /* THE SPONSORS LEFT THIS TABLE ON 21.12.2026: the screen „Sponzori” asks „Obriši sponzora?” in a window of its own
+     from the column Akcije (`SponsorWindows.tsx`, `DeleteSponsor`), the shape „Timovi” and „Događaji” took, and says the
+     outcome in the bubble (owner, 20.12.2026, „Poruka o ishodu”). Its cases are in `adminSponsors.test.tsx`. */
   {
     name: 'the moderators',
     source: 'admin/AdminModerators.tsx',
