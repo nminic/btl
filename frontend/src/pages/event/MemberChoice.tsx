@@ -87,6 +87,8 @@ export function MemberChoice({
   describedBy,
   fitted = false,
   placeholder,
+  required = true,
+  listLabel,
   onType,
   onChoose,
 }: {
@@ -103,6 +105,11 @@ export function MemberChoice({
    *  (owner, 04.12.2026, PDL „Ekran „Unos rezultata za događaj” po nacrtu 08”: „polje izbora člana u redu dobija
    *  opis „Ime ili članski broj” kao u nacrtu, samo na redovima rezultata”). Nothing anywhere else. */
   placeholder?: string
+  /** Whether a choice is asked for: true for a member of a row of results, false where the box only adds to a list
+   *  (the box of the races of a league, `admin/LeagueRaceModeration.tsx`), so a reader is not told it is required. */
+  required?: boolean
+  /** What the list is called, where it is not a list of members (the box of the races of a league). */
+  listLabel?: string
   onType: (next: string) => void
   onChoose: (one: Suggestion) => void
 }) {
@@ -213,7 +220,7 @@ export function MemberChoice({
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={highlighted === undefined ? undefined : `${listId}-${String(at)}`}
-        aria-required
+        aria-required={required}
         aria-invalid={invalid}
         aria-describedby={describedBy}
         value={value}
@@ -249,7 +256,7 @@ export function MemberChoice({
           className={fitted ? 'member-choice__list member-choice__list--fitted' : 'member-choice__list'}
           id={listId}
           role="listbox"
-          aria-label={t('form.members')}
+          aria-label={listLabel ?? t('form.members')}
           style={{
             '--member-choice-room': `${String(seat.room)}px`,
             '--member-choice-bottom': `${String(seat.bottom)}px`,

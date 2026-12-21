@@ -100,4 +100,6 @@ import '../pages/admin/Roster.css'
 import '../pages/admin/EventTable.css'
 /* The screen „Timovi” of the administration, phase 1 (20.12.2026): every selector its own (`team-table`). */
 import '../pages/admin/TeamTable.css'
+/* The screen „Lige” of the administration (21.12.2026): every selector its own (`league-table`, `league-window`). */
+import '../pages/admin/LeagueTable.css'
 import '../components/Toast.css'

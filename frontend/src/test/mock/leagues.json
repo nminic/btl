@@ -34,7 +34,8 @@
       "size": 1
     },
     "smallLogo": "/mock/logo/runtrace-liga.small.svg",
-    "highlightsEvents": false
+    "highlightsEvents": false,
+    "frozen": false
   },
   {
     "id": 2,
@@ -48,7 +49,8 @@
     "logo": null,
     "crop": null,
     "smallLogo": null,
-    "highlightsEvents": false
+    "highlightsEvents": false,
+    "frozen": false
   },
   {
     "id": 3,
@@ -89,6 +91,7 @@
     "logo": null,
     "crop": null,
     "smallLogo": null,
-    "highlightsEvents": false
+    "highlightsEvents": false,
+    "frozen": true
   }
 ]

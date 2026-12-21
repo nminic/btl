@@ -225,6 +225,7 @@ function inputs(season: Fixture) {
     crop: null,
     smallLogo: null,
     highlightsEvents: false,
+    frozen: false,
   }))
 
   return { competitors, results, teams, pairs, events, allRaces, leagues }

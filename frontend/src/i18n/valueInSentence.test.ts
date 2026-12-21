@@ -359,7 +359,6 @@ describe('a sentence with a value put into it', () => {
          locative - and a competition's name is a proper name the portal never declines
          anywhere („Poredak takmičenja", „Događaji i trke, {name}"), so this is the same
          answer `leagues.countingOf` already gives one screen along. */
-      'admin.leagueRacesOf',
       /* „U kalendaru nema nijednog događaja iz sezone {season}.", and the season is a
          number: a year written in figures has no case to be wrong in. */
       'admin.noEventsOfSeason',
@@ -516,6 +515,30 @@ describe('a sentence with a value put into it', () => {
       /* „Izmeni ligu: {name}", the name of the pencil in the head of the sheet of a competition
          (owner, 21.11.2026). After a colon, so nothing governs the name and it stands as it is
          written, the shape `admin.changeNamed` („Izmeni rezultat: {name}") already has. */
+      'leagueTable.addEventOrRace',
+      'leagueTable.addRaceNamed',
+      'leagueTable.changeTitle',
+      'leagueTable.dataSaved',
+      'leagueTable.deleteNamed',
+      'leagueTable.filters',
+      'leagueTable.frozenOn <- formatShortDate',
+      'leagueTable.frozenSince <- formatShortDate',
+      'leagueTable.hiddenUntil <- formatShortDate',
+      'leagueTable.highlightNamed',
+      'leagueTable.highlighted',
+      'leagueTable.highlightedLater <- formatShortDate',
+      'leagueTable.hitsElsewhere',
+      'leagueTable.noHit',
+      'leagueTable.noHitYear',
+      'leagueTable.noneInYear',
+      'leagueTable.notHighlighted',
+      'leagueTable.ofTheRaces',
+      'leagueTable.offered',
+      'leagueTable.outside',
+      'leagueTable.publicFrom <- formatShortDate',
+      'leagueTable.racesNote',
+      'leagueTable.removeFilter',
+      'leagueTable.viewNamed',
       'leagues.change',
       /* The name of the competition inside the name of the control that opens its list of events
          and races, and inside the wait under it. Nominative, because the competition is what the

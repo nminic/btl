@@ -139,10 +139,18 @@ class LeagueApi {
 	 *                 only in an answer asked for in a language; the answer with no {@code lang} is the answer it
 	 *                 always was, field for field (owner, PDL P18, 25.11.2026)
 	 * @param prizesShown the same of the prizes
+	 * @param frozen   whether the league's season has frozen at this moment, asked of {@link SeasonClock#isFrozen}
+	 *                 and of nothing else, which is the very question {@link LeagueWriteApi} and {@link LeagueMarkApi}
+	 *                 ask before they refuse a change with {@code theSeasonIsFrozen}. The screen of the leagues reads
+	 *                 it to lock what the route would refuse before anything is typed (owner, 21.12.2026, the plan of
+	 *                 the screen accepted whole: „zamrznuta liga u prozoru ne nudi nijedno polje koje bi server
+	 *                 odbio"). Answered by the server and not worked out by the screen, because the screen knows a
+	 *                 day and the freeze falls at 16:00 on 1 January: a day would lock sixteen hours early. Not the
+	 *                 record of the freeze ({@code season_frozen}) either, which the route does not ask
 	 */
 	record League(long id, String slug, String name, int season, String rules, String prizes,
 			List<Long> raceIds, List<Long> eventIds, String logo, Crop crop, String smallLogo,
-			boolean highlightsEvents,
+			boolean highlightsEvents, boolean frozen,
 			@JsonInclude(JsonInclude.Include.NON_NULL) TranslatedText.Shown rulesShown,
 			@JsonInclude(JsonInclude.Include.NON_NULL) TranslatedText.Shown prizesShown) {
 	}
@@ -234,6 +242,7 @@ class LeagueApi {
 									: PhotoApi.addressOfTheSmall(mark, row.getBigDecimal(10),
 											row.getBigDecimal(11), row.getBigDecimal(12)),
 							row.getBoolean(13),
+							SeasonClock.isFrozen(row.getInt(4), now),
 							TranslatedText.read(row, 14, row.getString(5), lang),
 							TranslatedText.read(row, 17, row.getString(6), lang));
 				})
