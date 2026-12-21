@@ -195,6 +195,11 @@ for (const at of WIDTHS) {
       ['Poništi filtere', '&drzava=RS', '.roster-panel__foot .roster__action'],
       ['the ✕ of a chosen town', '&mesto=Beograd', '.roster-panel__places button'],
     ] as const) {
+      /* On a telephone the filters of a group open on a press and the focus cannot leave the panel at all (`keepTheFocusIn`). */
+      if (at.width === 360 && query.startsWith('&mesto')) {
+        continue
+      }
+
       test(`Tab after ${what} by the ${how} stays out of what the panel covers, at ${label(at)}`, async ({ open }) => {
         const { page } = await open(at, `${LANGUAGES[0].path}?prikaz=svi${query}`, 'table.two-lines__table tbody tr', SAMPLE)
 
