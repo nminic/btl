@@ -458,3 +458,8 @@
 .review__decide .button.review__place {
   white-space: normal;
 }
+
+/* The box that hears a held letter over a queue of cards in a window draws nothing of its own (`useTheLettersOfAQueue`). */
+.pending-letters {
+  display: contents;
+}

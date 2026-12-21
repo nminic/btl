@@ -27,6 +27,7 @@ import { usePending, waitingIn } from './pending'
 import { QUEUE } from './queues'
 import { addressesIn, nameError } from './teamProposal'
 import { TeamLogoModeration } from './TeamLogoModeration'
+import { useTheLettersOfAQueue } from './useTheLettersOfAQueue'
 import { TeamMembers } from './TeamMembers'
 import {
   addressWithChoice,
@@ -765,6 +766,7 @@ function Moderation({ item, team, onClose }: { item: PendingItem; team: Team | u
      A closing by any road asks (the cross, Escape): all of them reach `onDecline`. Nothing is kept after „Odbaci”: the window is
      gone, and a correction opened again starts from the member's own words (`openTheCorrection`). */
   const unsent = useRef(false)
+  const letters = useTheLettersOfAQueue()
   const [asking, setAsking] = useState(false)
   const kind = item.kind === 'teamEdit' ? 'edit' : item.kind === 'teamLogo' ? 'logo' : 'proposal'
   const title = t(`teamTable.moderate.${kind}`, { team: kind === 'proposal' ? item.subject : (team?.name ?? item.subject) })
@@ -774,7 +776,9 @@ function Moderation({ item, team, onClose }: { item: PendingItem; team: Team | u
       <Prompt title={title} choices={[]} decline={t('teamTable.close')} onDecline={() => (unsent.current ? setAsking(true) : onClose())}>
         <p className="team-table__who">{t('teamTable.sentBy', { who: item.who, number: item.memberNumber, day: formatNumericDate(item.date) })}</p>
         {kind === 'edit' && team !== undefined && <NowAndAsked team={team} item={item} />}
-        <PendingQueue queue={QUEUE.teams} onlyItem={item.id} unsent={unsent} />
+        <div {...letters}>
+          <PendingQueue queue={QUEUE.teams} onlyItem={item.id} unsent={unsent} />
+        </div>
       </Prompt>
       {asking && (
         <Prompt
