@@ -274,6 +274,32 @@ export function useWaitingRuns(revision?: number): ResourceState<WaitingRun[]> {
   )
 }
 
+/**
+ * THE WORK OF THE SCREEN „DOGAĐAJI”, the runs of the results tab and the comments, out of the one answer every other tab
+ * is read from (`useWaitingRuns` says why it is one answer). It reads again whenever anybody drops `verification`,
+ * because the screen and the number beside it in the navigation both stand while a window decides an item under them
+ * (`usePendingForTheCount` says why a drop alone tells nobody).
+ *
+ * @param asked whether it is asked at all: the number in the navigation asks it only for a reader who may open the screen
+ */
+export function useWorkOfTheEvents(asked = true): ResourceState<{ runs: WaitingRun[]; comments: PendingItem[] }> {
+  const state = useResource<ServedPendingItem[]>('verification', { revision: useHowManyTimesDropped('verification'), asked })
+
+  return useMemo(
+    () =>
+      state.status === 'ready'
+        ? {
+            status: 'ready',
+            data: {
+              runs: state.data.filter((one) => one.queue === 'results').map(runFrom),
+              comments: state.data.filter((one) => one.queue === 'comments').map(itemFrom),
+            },
+          }
+        : state,
+    [state],
+  )
+}
+
 /** One waiting run: the item as every tab reads it, and the ten names of its run taken
  *  across by name rather than by a spread, so the type says what the screen holds. */
 function runFrom(served: ServedPendingItem): WaitingRun {

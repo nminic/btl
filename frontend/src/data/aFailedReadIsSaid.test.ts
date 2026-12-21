@@ -331,6 +331,11 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'MY REASONING, the shape `useRosterCount.ts` and `useQueueCounts.ts` have (the plan of 20.12.2026, phase 2, „Broj uz „Timovi” bez nule”): a COUNT beside „Timovi” in the strip, not a list. A count that waited for the two files would hold up the strip, but it does not hold up anything: while either of the two is on its way or failed (`combinePair`) it answers `undefined` and no number is drawn beside the item (owner, 19.12.2026: „broj se pokazuje samo od 1 naviše”; the plan: „brojevi uz prikaze i u navigaciji se ne pišu dok nisu poznati”), and the screen itself says a failed read when it is opened (`TeamTable.tsx`, through `Resource`). Counted over one answer and an empty list for the other, every edit and logo would be a row of its own and the strip would say four where the screen says three (PR 944, review V1); held by `pages/admin/teamTableNavigation.test.tsx` ("while the teams are on their way").',
   },
   {
+    file: 'pages/admin/useEventTableCount.ts',
+    how: 'boundary',
+    why: 'MY REASONING, the shape `useTeamTableCount.ts` has (the plan of 20.12.2026, „Faza 2: radna lista. … broj uz „Događaji” bez nule”): a COUNT beside „Događaji” in the strip, not a list. While any of the three answers (the events, the races, what waits) is on its way or failed it answers `undefined` and no number is drawn beside the item (the plan: „brojevi uz prikaze i u navigaciji se ne pišu dok nisu poznati”), and the screen itself says a failed read when it is opened (`EventTable.tsx`). Held by `pages/admin/eventTableWork.test.tsx` ("is not written until the events and the races have arrived").',
+  },
+  {
     file: 'pages/admin/PendingQueue.tsx',
     how: 'says',
     why: 'THE FILE\'S OWN: the queue of teams says `verification.membersFailed` and refuses the decision while the list of members failed, two states and not one. HELD since 07.11.2026 by `pages/member/proposeTeam.test.tsx` ("the queue of teams without the members"): the sentence is asked by its words from the dictionary, once, as the description of every button that would decide, with a press that takes nothing, and the state on its way is asked not to say it. No case held it before (a search of the tests for its key and its words found none).',

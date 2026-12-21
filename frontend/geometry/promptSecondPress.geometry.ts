@@ -66,6 +66,34 @@ function everyAnswer(dir = MOCK, prefix = ''): Record<string, unknown> {
 
 const ADMIN = { role: 'superadmin', account: 41, membershipBasis: null }
 
+/** Reports waiting at the first race of the sample that has a result, as `/api/verification` serves them. */
+const REPORTS = Array.from({ length: 30 }, (_, at) => {
+  const races = sample<{ id: number; name: string; date: string }[]>('races')
+  const results = sample<{ raceId: number }[]>('results')
+  const race = races.find((one) => results.some((result) => result.raceId === one.id))
+  const comment = sample<Record<string, unknown>[]>('verification').find((one) => one.queue === 'comments')
+
+  return {
+    ...comment,
+    id: String(9101 + at),
+    queue: 'results',
+    kind: '',
+    subjectId: '',
+    body: '',
+    memberNumber: '000003',
+    who: 'Milica Pavlović',
+    subject: race?.name,
+    raceId: race?.id,
+    raceDate: race?.date,
+    raceKind: 'length',
+    distanceKm: 10,
+    ascentM: 50,
+    descentM: 50,
+    seconds: 3600 + at,
+    eventKind: 'race',
+  }
+})
+
 /** Somebody who registered and never paid, who is the one the page of his fee offers „Obriši nalog" to. */
 const {
   memberNumber: _number,
@@ -288,11 +316,28 @@ const SHEETS: Sheet[] = [
        events are used, and the first is pressed. */
     draws: 'pages/admin/EventTableWindows.tsx',
     reaches: { width: 360, text: 200 },
-    path: '/sr/administracija/dogadjaji-pregled',
+    /* „Događaji”, named: since phase 2 the screen opens on „Zahteva akciju” where something waits, as the sample does. */
+    path: '/sr/administracija/dogadjaji-pregled?prikaz=dogadjaji',
     ready: '.event-table__table tbody tr',
     answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [] },
     asks: 'Obriši događaj?',
     opener: (page) => page.getByRole('button', { name: /^Obriši događaj / }).filter({ visible: true }).first(),
+  },
+  {
+    /* The screen „Događaji”, phase 2 (21.12.2026): the window of a report waiting, opened from its orange „Odobri” in the
+       work list. The sample holds no report, so one is served at the first race of the sample that has a result. */
+    draws: 'pages/admin/EventTableWork.tsx',
+    /* A telephone at the reader's own text: at 200% the window is taller than the screen, and no opener can be scrolled
+       under its „Zatvori”, measured. */
+    reaches: { width: 360, text: 100 },
+    path: '/sr/administracija/dogadjaji-pregled?prikaz=akcija',
+    ready: '.event-table__table tbody tr',
+    /* Thirty of them, and one from the middle pressed: the list is short otherwise, its first opener stands above every
+       button of the window and its last one has no page left under it to scroll by, so no scroll could put either under
+       a button of the window. */
+    answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [], '/api/verification': REPORTS },
+    asks: /^Prijava rezultata: /,
+    opener: (page) => page.getByRole('button', { name: /^Odobri prijavu: / }).filter({ visible: true }).nth(15),
   },
   {
     /* The screen „Timovi” (phase 1, 20.12.2026): the question „Obriši tim?” of a team, opened from the symbol of its

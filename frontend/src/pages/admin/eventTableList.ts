@@ -1,7 +1,7 @@
 import { PER_PAGE } from '../../components/pageOf'
 import { editionsOf } from '../../data/editions'
 import { inEventOrder } from '../../data/raceOrder'
-import { kindHasRaces, type BtlEvent, type EventComment, type Race, type Result, type Runner } from '../../data/types'
+import { kindHasRaces, type BtlEvent, type EventComment, type Race, type Result, type Runner, type WaitingRun } from '../../data/types'
 import type { ResourceState } from '../../data/useResource'
 
 /**
@@ -116,8 +116,8 @@ export function folded(text: string): string {
  *
  * <p>The box searches the event, its town and the member (owner, 19.12.2026: „Pretraga nalazi i člana (ime ili broj):
  * pokazuje događaje na kojima ima rezultat ili prijavu, raširene do njegovih redova”). An event found by its name or
- * town unfolds nothing; an event found through a member unfolds the races he ran at. Phase 1 knows only the results
- * that are in: a report waiting is phase 2's (the plan, „Faza 2: radna lista”).
+ * town unfolds nothing; an event found through a member unfolds the races he ran at, and since phase 2 the races he
+ * has a report or a correction waiting at, and the event a new race of his names (the plan, „Faza 2: radna lista”).
  *
  * <p><b>Answered here and not by the server</b>, and that is measured, not assumed: the plan expected a question to
  * the server because it took the results to arrive event by event, but no route answers one event's results, and the
@@ -151,6 +151,7 @@ export function search(
   results: readonly Result[],
   runners: readonly Runner[],
   term: string,
+  waiting: readonly WaitingRun[] = [],
 ): Found | null {
   const asked = folded(term.trim())
 
@@ -169,19 +170,33 @@ export function search(
   const members = membersMatching(runners, term)
   const eventOfRace = new Map(races.map((race) => [race.id, race.eventId]))
 
-  for (const result of results) {
-    const event = eventOfRace.get(result.raceId)
+  const unfold = (event: number, race: number | null) => {
+    const unfolded = found.unfold.get(event) ?? new Set<number>()
 
-    if (event === undefined || result.memberNumber === null || !members.has(result.memberNumber)) {
-      continue
+    if (race !== null) {
+      unfolded.add(race)
     }
 
     found.events.add(event)
-
-    const unfolded = found.unfold.get(event) ?? new Set<number>()
-
-    unfolded.add(result.raceId)
     found.unfold.set(event, unfolded)
+  }
+
+  for (const result of results) {
+    const event = eventOfRace.get(result.raceId)
+
+    if (event !== undefined && result.memberNumber !== null && members.has(result.memberNumber)) {
+      unfold(event, result.raceId)
+    }
+  }
+
+  /* A RUN OF HIS STILL WAITING, at a race of the calendar or as a new race under the event he chose (owner, 19.12.2026:
+     „pokazuje događaje na kojima ima rezultat ili prijavu, raširene do njegovih redova”). */
+  for (const run of waiting) {
+    const event = run.raceId === null ? run.eventId : (eventOfRace.get(run.raceId) ?? null)
+
+    if (event !== null && members.has(run.memberNumber)) {
+      unfold(event, run.raceId)
+    }
   }
 
   return found

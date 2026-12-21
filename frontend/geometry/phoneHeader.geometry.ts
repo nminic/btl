@@ -247,8 +247,9 @@ for (const reader of READERS) {
 
 /* THE FLAG AND THE CARET OF THE LANGUAGE BUTTON NEVER OVERLAP (owner, 23.11.2026: the room between them was taken
    back to make the caret of the dropdowns fit, „U redu”, on condition that they never overlap). Asked of the boxes:
-   the right edge of the flag is at most the left edge of the caret box, and neither box holds the other. Measured:
-   the drawn chevron is 2px from the flag at 100% text, 4px at 200%. Every width of a telephone. */
+   the right edge of the flag is at most the left edge of the caret box, and neither box holds the other. Measured on
+   23.11.2026, when the button had no gap between them: the drawn chevron was 2px from the flag at 100% text, 4px at
+   200%; since 20.12.2026 (PR 939) the button has a gap of `--space-6` there. Every width of a telephone. */
 for (const width of [320, 360, 390, 414]) {
   for (const text of [100, 200] as const) {
     {

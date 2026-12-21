@@ -122,7 +122,8 @@ describe('the cell holding what a member may do with a counted result', () => {
        above and closed the same way.
 
        Comments blanked, so a note naming the class is not read as using it. */
-    expect(bare(readFileSync(join(process.cwd(), 'src/pages/admin/ReviewQueue.tsx'), 'utf-8'))).toContain(
+    /* The row of the queue moved, unchanged, into the module both screens of results draw (21.12.2026, `RunPanels.tsx`). */
+    expect(bare(readFileSync(join(process.cwd(), 'src/pages/admin/RunPanels.tsx'), 'utf-8'))).toContain(
       'className="review__new"',
     )
   })

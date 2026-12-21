@@ -251,6 +251,12 @@ describe('a sentence with a value put into it', () => {
          what was typed, in quotation marks, a year in figures after „za”, and a count in figures after „ima”, so none
          has a case to be wrong in. */
       '? (EventTable.tsx)',
+      /* The screen „Događaji”, phase 2 (21.12.2026): what else goes with a deletion, its key chosen by the deletion
+         (`GoesToo`, `eventTable.goes.*`), with a count in figures as its one value; and the title of the window of the
+         work list chosen by the kind of the task (`eventTable.work.*Title`), with the name of the race after a colon,
+         where a name has no case to be wrong in. */
+      '? (EventTableWindows.tsx)',
+      '? (EventTableWork.tsx)',
       '? (FormRenderer.tsx)',
       /* The question before a cancellation on the member's row, chosen by the basis
          (`memberMembership.ts#askingToCancel`): „Storniraj uplatu / oslobođenje / aktivaciju iz
@@ -278,6 +284,9 @@ describe('a sentence with a value put into it', () => {
       /* What goes in the window before a letter, by the letter's kind (`rosterScreen.whatGoesOf.*`, the season in the
          reminder's): the key is built from the kind (phase 4 of „Takmičari”). */
       '? (RosterWindows.tsx)',
+      /* The panel over a run from the calendar, moved unchanged out of `ReviewQueue.tsx` into the module both screens of
+         results draw (phase 2 of „Događaji”, 21.12.2026): the same call, with the same values. */
+      '? (RunPanels.tsx)',
       '? (SendBack.tsx)',
       /* The sentence of the unpaid season, made by the inbox line of an invitation from a key held
          in a map (`words[standing.accept]`, `member/teamWrites.ts`), with the season as its one
@@ -466,8 +475,24 @@ describe('a sentence with a value put into it', () => {
       'eventTable.resultSaved',
       'eventTable.resultWhose',
       'eventTable.results',
+      /* Phase 2 of „Događaji” (21.12.2026). A season in figures after „Sezona”; a member's name and a race's name after a
+         colon or in a list; a count or a place in the list in figures; a day in figures after „poslato”; what was typed,
+         in quotation marks. None has a case to be wrong in. */
+      'eventTable.season.frozen',
+      'eventTable.season.frozenDelete',
       'eventTable.timed',
       'eventTable.unfold',
+      'eventTable.work.approveCorrectionNamed',
+      'eventTable.work.approveNamed',
+      'eventTable.work.commentsNamed',
+      'eventTable.work.commentsTitle',
+      'eventTable.work.next',
+      'eventTable.work.nextComments',
+      'eventTable.work.noHit',
+      'eventTable.work.placeRaceNamed',
+      'eventTable.work.position',
+      'eventTable.work.sentBy <- formatNumericDate',
+      'eventTable.work.waiting',
       'form.pasteCut',
       'form.suggested',
       'home.place',

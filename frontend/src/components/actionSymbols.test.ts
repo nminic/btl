@@ -216,6 +216,9 @@ const STAYS_A_WORD = new Map([
   ['eventTable.save', 'the same, „Sačuvaj”'],
   ['eventTable.copy', 'a button of the window „Podaci događaja” (the plan: „Obriši događaj Kopiraj Odustani Sačuvaj”); in the column Akcije it is a symbol already'],
   ['eventTable.deleteEvent', 'the red button of the window „Podaci događaja” (the plan, the same row); in the column Akcije it is a symbol already'],
+  /* PHASE 2 (21.12.2026): the three decisions of a window of the work list, drawn as words in the window (the plan,
+     „Prozori”: „Odbij, uz razlog (V) Ispravi (I) Odobri (O)”), with the letter that presses each. */
+  ['review.keyed', 'the buttons of a window of the work list of „Događaji”, drawn as words with their letter (the plan of 20.12.2026, „Odbij, uz razlog (V) Ispravi (I) Odobri (O)”)'],
   ['teamTable.newTeam', 'the button at the end of the row of the search (owner, PDL P28a, 30.07.2026, „Dugme „Nov [entitet]” stoji na kraju reda u kom je pretraga”), as „Novi tim” of the old screen'],
   ['teamTable.clearSearch', 'a word under an empty result of the search (the plan of 20.12.2026, „Pretraga bez pogotka: … uz poništavanje pretrage”)'],
   ['teamTable.members', 'a word in the first line of the column Članovi that opens „Članovi tima” (the plan of 20.12.2026, „12 članova”, link)'],
