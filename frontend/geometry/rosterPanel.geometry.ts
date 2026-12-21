@@ -138,6 +138,53 @@ for (const at of WIDTHS) {
   }
 }
 
+/* THE FOCUS NEVER STANDS ON WHAT THE OPEN PANEL COVERS (V2, WCAG 2.2 2.4.11): Tab from the sheet through the panel and on,
+   every control that takes the focus is asked what stands at its centre. On a computer and a tablet the panel shuts when the
+   focus leaves it, so what comes after is the page and uncovered; on a telephone the focus does not leave. */
+for (const at of WIDTHS) {
+  test(`Tab never lands on a control the panel covers, at ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, `${LANGUAGES[0].path}?prikaz=svi`, 'table.two-lines__table tbody tr', SAMPLE)
+
+    await page.locator('.roster-panel__button').click()
+    await page.locator('.roster-panel__sheet').waitFor()
+
+    for (let step = 0; step < 90; step += 1) {
+      await page.keyboard.press('Tab')
+
+      const where = await page.evaluate(() => {
+        const on = document.activeElement
+        const sheet = document.querySelector('.roster-panel__sheet')
+
+        if (!(on instanceof HTMLElement) || on === document.body) {
+          return { covered: false, inside: false, open: sheet !== null, name: 'body' }
+        }
+
+        const rect = on.getBoundingClientRect()
+        const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+
+        return {
+          covered: sheet !== null && !sheet.contains(on) && top !== null && sheet.contains(top),
+          inside: sheet !== null && sheet.contains(on),
+          open: sheet !== null,
+          name: on.textContent?.trim().slice(0, 30) ?? '',
+        }
+      })
+
+      expect(where.covered, `the focus stands on „${where.name}”, which the panel covers (step ${step})`).toBe(false)
+
+      if (at.width === 360) {
+        expect(where.inside, `the focus left the panel of a telephone at „${where.name}” (step ${step})`).toBe(true)
+      } else if (!where.open) {
+        break
+      }
+    }
+
+    if (at.width !== 360) {
+      expect(await page.locator('.roster-panel__sheet').count(), 'the panel stayed open while the focus went on').toBe(0)
+    }
+  })
+}
+
 for (const { path, language } of LANGUAGES) {
   const at: At = { width: 1280, text: 100, height: 800 }
 
