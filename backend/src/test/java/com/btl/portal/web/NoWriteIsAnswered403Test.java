@@ -252,6 +252,25 @@ class NoWriteIsAnswered403Test {
 	}
 
 	/**
+	 * THE TWO CALLERS ARE SIGNED IN, ASKED OF THE SERVER AND NOT TAKEN FROM THE SET-UP (PENDING, PR 929, medium 1).
+	 * A cookie of a session the server does not know makes both of them nobody: the sweep above would still be green,
+	 * and would measure the chain for three nobodies and never the handlers behind the door. The same address is asked
+	 * of nobody, which the chain answers 401, and of each caller with a session made as the sweep makes it, which it
+	 * does not.
+	 */
+	@Test
+	void theTwoCallersAreSignedInAndNotNobodyUnderAnotherName() throws Exception {
+		assertThat(http.perform(request(HttpMethod.GET, "/api/me")).andReturn().getResponse().getStatus())
+				.as("nobody signed in").isEqualTo(401);
+
+		for (String email : List.of(A_COMPETITOR, THE_SUPERADMIN)) {
+			assertThat(http.perform(request(HttpMethod.GET, "/api/me").cookie(aFreshSession(email))).andReturn()
+					.getResponse().getStatus()).as("%s with a session of the kind the sweep makes", email)
+					.isNotEqualTo(401);
+		}
+	}
+
+	/**
 	 * AND THE SWEEP SEES A 403 WHEN THERE IS ONE: a write sent WITHOUT the token is refused by the filter whose answer
 	 * the sweep above takes out of the question, so this is the same request asked the other way, and what it measures is
 	 * that the number is read from the answer of the chain and not from something the sweep assumed. Without it a sweep
