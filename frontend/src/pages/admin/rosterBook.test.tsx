@@ -153,7 +153,7 @@ describe('„Preporuke”', () => {
     expect(within(sheet).getByRole('link', { name: 'Luka Marić · 000045' })).toHaveAttribute('href', '/sr/takmicar/000045/podaci')
     expect(
       within(sheet).getByText(
-        '1 nagrada je od člana koji je u međuvremenu obrisan. On se ovde više ne navodi, a nagrada ostaje u istoriji balansa.',
+        '1 nagrada ovde nije navedena jer je preporučeni član u međuvremenu obrisan. Ostaje u istoriji balansa.',
       ),
     ).toBeVisible()
     expect(within(sheet).getByText('Ko je došao preko linka, a nije postao član, ovde se ne navodi i ne broji.')).toBeVisible()
