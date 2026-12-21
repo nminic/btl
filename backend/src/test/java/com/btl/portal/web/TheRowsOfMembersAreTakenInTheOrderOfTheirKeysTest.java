@@ -630,8 +630,24 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 	}
 
 	/**
-	 * S2 THE OTHER WAY ROUND, AT EVERY DOOR: the activation first, stopped at the season it writes (the case holds the
-	 * table of memberships), and the deletion of the referrer behind it. The referrer has the smaller key. An activation
+	 * Where a door is stopped: after it holds the member and before it reaches the referrer where it held him until
+	 * 21.12.2026. For six doors that is the season it writes (the case holds the table of memberships). The reliable
+	 * lines take the line between the member and the booking, and the booking holds the referrer before it writes
+	 * the season; stopped at the season, the door would already hold both, and a door that skipped its own hold of the
+	 * referrer would pass (measured: the mutation that takes it out survived that stop). So it is stopped at the line.
+	 */
+	private Consumer<JdbcClient> stopFor(Door door) {
+		if (door != Door.THE_RELIABLE_LINES) {
+			return holdingTheTable("membership");
+		}
+
+		return holding -> holding.sql("select l.id from bank_statement_line l join bank_statement s on s.id ="
+				+ " l.statement_id where s.number = ? for update of l").param(STATEMENT).query(Long.class).single();
+	}
+
+	/**
+	 * S2 THE OTHER WAY ROUND, AT EVERY DOOR: the activation first, stopped after it holds the member ({@link
+	 * #stopFor}), and the deletion of the referrer behind it. The referrer has the smaller key. An activation
 	 * that held the member and took the referrer only when it wrote his reward held the member while the deletion,
 	 * holding the referrer, waited to write the member's row. Taken in the order of the keys, the activation holds the
 	 * referrer first, the deletion waits for it, and the reward is written before he goes.
@@ -645,7 +661,7 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		String email = "redosled-kljuceva-vrata-" + door.name().toLowerCase().replace('_', '-') + "@primer.rs";
 		before(door, brought, email);
 
-		Came came = raced(holdingTheTable("membership"), () -> activated(door, brought, email),
+		Came came = raced(stopFor(door), () -> activated(door, brought, email),
 				() -> deletedByTheAdministration(referrer));
 
 		came.assertNoDeadlock();

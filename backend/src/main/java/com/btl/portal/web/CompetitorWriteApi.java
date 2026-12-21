@@ -429,16 +429,16 @@ class CompetitorWriteApi {
 	 * {@code FOR KEY SHARE} on it; and the row of every member he brought in, which {@code ON DELETE SET NULL} writes.
 	 * Two writers take the same rows in an order of their own. The save of a league's results holds every member it
 	 * names in one statement, {@code order by id for update} ({@link ResultsByTheLeagueApi}), and an activation that
-	 * writes a referrer's reward holds the member and then the referrer ({@link BalanceBook#aReferralWasActivated}).
-	 * Held him first and the others when it reached them, the deletion met the save as soon as the partner's key was
+	 * writes a referrer's reward held the member and then the referrer ({@link BalanceBook#aReferralWasActivated})
+	 * until 21.12.2026. Held him first and the others when it reached them, the deletion met the save as soon as the partner's key was
 	 * the smaller (S1), and the activation as soon as the referrer was the one going (S2). The keys are the one order
 	 * the save already keeps, so the deletion keeps it too, and the activation takes the referrer before the member
 	 * when his key is the smaller ({@link BalanceBook#holdTheOlderReferrerFirst}).
 	 *
 	 * <p><b>Each row as hard as the deletion needs it and no harder.</b> A partner is only named, so {@code FOR KEY
 	 * SHARE}, which a writer naming him too (a message, a line of his book) passes; a member he brought in is written,
-	 * so {@code FOR NO KEY UPDATE}; he himself goes, so {@code FOR UPDATE}. Held harder, a partner would stop a writer
-	 * that holds the man going and names the partner, which is a cycle the deletion never had.
+	 * so {@code FOR NO KEY UPDATE}; he himself goes, so {@code FOR UPDATE}. Held harder, a partner would also stop every
+	 * writer that only names her, which the deletion has no reason to do.
 	 *
 	 * <p><b>The rows are read, held, and read again, and held again from the start when the reading changed.</b> A pair
 	 * or a member brought in that is written between the reading and the holds names him, and naming him takes his row,
