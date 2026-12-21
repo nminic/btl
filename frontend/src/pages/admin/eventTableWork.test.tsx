@@ -10,6 +10,7 @@ import servedResults from '../../test/mock/results.json'
 import servedRunners from '../../test/mock/results/runners.json'
 import servedVerification from '../../test/mock/verification.json'
 import { renderAt } from '../../test/render'
+import { forgetTheHand } from './lettersHand'
 import { serverThat, type Asked } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
@@ -33,6 +34,23 @@ configure({ asyncUtilTimeout: SLOW / 2 })
 
 /** One item as `/api/verification` serves it, loosely: the mock's own type knows only the values it happens to hold. */
 type Served = Record<string, unknown>
+
+/** Two frames, which is what a window waits for before it hears a letter (`useTheKeysOfTheWindow`): the ones its own ref
+ *  asked for are ahead of these, so by the time these run the window has been drawn and is heard. */
+const drawn = (): Promise<void> =>
+  act(
+    () =>
+      new Promise<void>((done) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            done()
+          })
+        })
+      }),
+  )
+
+/** Half a second and a little over, which is what a second press of the same letter waits after a task is shown (`SECOND_PRESS_WITHIN`). */
+const halfASecond = (): Promise<void> => act(() => new Promise<void>((done) => setTimeout(done, 540)))
 
 const json = (body: unknown): Response =>
   new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
@@ -206,6 +224,7 @@ function writes(asked: Asked[]): Asked[] {
 
 beforeEach(() => {
   clearResourceCache()
+  forgetTheHand()
 })
 
 afterEach(() => {
@@ -351,6 +370,7 @@ describe('the window of a report', () => {
     /* The race is before the league's first season, and the window says so before the decision. */
     expect(window).toHaveTextContent('Trka je pre prve sezone lige')
 
+    await drawn()
     await user.keyboard('o')
 
     await waitFor(() => expect(writes(server.asked).map((one) => one.path)).toEqual(['/api/verification/501/decision']))
@@ -370,6 +390,7 @@ describe('the window of a report', () => {
     await opened()
     await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
     await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+    await drawn()
     await user.keyboard('v')
 
     const confirm = screen.getByRole('button', { name: 'Odbij uz ovaj razlog' })
@@ -496,17 +517,23 @@ describe('the window of the comments, past the first comment decided', () => {
     expect(window).toHaveTextContent(`Sledeća: Ana Prva, ${R1.name}.`)
 
     must(within(window).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'the first card').focus()
+    await drawn()
     await user.keyboard('o')
     await waitFor(() => expect(writes(server.asked).map((one) => one.path)).toEqual(['/api/verification/520/decision']))
     /* The comment decided, the others wait: the window of the comments is still the window, and no longer holds the first. */
     await waitFor(() => expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })).not.toHaveTextContent(D1.body))
 
+    /* The O is heard at the next card once it has been drawn and the half second of (e) has passed. */
+    await drawn()
+    await halfASecond()
     await user.keyboard('o')
     await waitFor(() => expect(writes(server.asked)).toHaveLength(2))
     /* The second decided, the report A stands between it and the third comment, and the window does not go to it. */
     expect(screen.queryByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })).toBeNull()
     expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })).toHaveTextContent(D.body)
 
+    await drawn()
+    await halfASecond()
     await user.keyboard('o')
     await waitFor(() => expect(writes(server.asked)).toHaveLength(3))
     expect(writes(server.asked).map((one) => one.path)).toEqual([
@@ -541,6 +568,7 @@ describe('the window of the comments, past the first comment decided', () => {
     const first = await screen.findByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })
 
     must(within(first).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'the first card').focus()
+    await drawn()
     await user.keyboard('o')
     await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
 
@@ -548,6 +576,8 @@ describe('the window of the comments, past the first comment decided', () => {
 
     expect(second).toHaveTextContent(Y1.body)
     must(within(second).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'its first card').focus()
+    await drawn()
+    await halfASecond()
     await user.keyboard('o')
     await waitFor(() => expect(writes(server.asked).map((one) => one.path)).toContain('/api/verification/531/decision'))
     /* The report Z stands after it, and the window of the edition stays for the comment still waiting. */
@@ -567,6 +597,221 @@ describe('the window of the comments, past the first comment decided', () => {
     expect(button).toHaveTextContent(/^1 čeka$/)
     expect(button).not.toHaveTextContent('Komentari')
     expect(button).not.toHaveTextContent('0')
+  }, SLOW)
+})
+
+describe('a held letter in the windows of the work list (owner, 21.12.2026, PDL „Događaji faza 2 (radna lista)”, (d))', () => {
+  /** The window of the first report, drawn and heard. */
+  async function theFirstReportDrawn() {
+    const user = setupUser()
+    const server = theServer()
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+    await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+    await drawn()
+
+    return { user, server }
+  }
+
+  it('counts a letter held as one press: the repeats of the O approve nothing', async () => {
+    const { user, server } = await theFirstReportDrawn()
+
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    await screen.findByText('2 od 6 u radnoj listi', { exact: false })
+    await drawn()
+    /* The hand is still on the O when the next report stands drawn and heard, which is what a held key is. */
+    const next = must(document.activeElement ?? document.body, 'the focus')
+
+    for (let repeat = 0; repeat < 5; repeat += 1) {
+      fireEvent.keyDown(next, { key: 'o', repeat: true })
+    }
+
+    await drawn()
+    expect(writes(server.asked)).toHaveLength(1)
+  }, SLOW)
+
+  it('counts the repeats of V and I as nothing as well, and a press that is not a repeat as one', async () => {
+    const { user } = await theFirstReportDrawn()
+    const window = screen.getByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+
+    fireEvent.keyDown(window, { key: 'v', repeat: true })
+    fireEvent.keyDown(window, { key: 'i', repeat: true })
+    expect(within(window).queryByRole('textbox', { name: /Razlog odbijanja/ })).toBeNull()
+    expect(within(window).queryByRole('group', { name: 'Ispravka pre odluke' })).toBeNull()
+
+    await user.keyboard('v')
+    expect(await within(window).findByRole('textbox', { name: /Razlog odbijanja/ })).toBeInTheDocument()
+  }, SLOW)
+
+  it('hears a letter only once the next task is drawn: an O before the frame decides nothing, and an O after it decides the new task', async () => {
+    const { user, server } = await theFirstReportDrawn()
+
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    await screen.findByText('2 od 6 u radnoj listi', { exact: false })
+    /* The window of the next task is on the page, and no frame has been drawn since: the letter was pressed at something
+       nobody has seen. */
+    await user.keyboard('o')
+    expect(writes(server.asked)).toHaveLength(1)
+
+    await drawn()
+    await halfASecond()
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(2))
+    expect(JSON.parse(String(must(writes(server.asked)[1], 'the second decision').init?.body))).toMatchObject({ approved: true })
+    expect(writes(server.asked).map((one) => one.path)[1]).not.toBe(writes(server.asked).map((one) => one.path)[0])
+  }, SLOW)
+
+  /* (e) Measured from the moment the new task is shown: the second O of a hand that did not stop, 60 ms or so after the task
+     was drawn, is one nobody meant for it. The three windows of the runs, then the comments. */
+  const TWO_CORRECTIONS = [C, { ...C, id: '563', date: '2026-07-03' }]
+  const TWO_NEW_RACES = [
+    F,
+    { ...F, id: '564', date: '2026-07-05', subject: 'Druga trka Zemunski kej', eventName: 'Druga trka Zemunski kej' },
+  ]
+
+  it.each([
+    ['a report', [A, B], /^Odobri prijavu: /, 'Prijava rezultata: '],
+    ['a correction', TWO_CORRECTIONS, /^Odobri ispravku: /, 'Ispravka uračunatog rezultata: '],
+    ['a new race', TWO_NEW_RACES, /^Upiši trku: /, 'Upiši trku: '],
+  ])('does not count a second O in the half second after the next task of %s is shown, and counts one after it', async (_kind, queue, opener, title) => {
+    const user = setupUser()
+    const server = theServer(queue)
+
+    await opened()
+    await user.click(screen.getAllByRole('button', { name: opener })[0] ?? document.body)
+    await screen.findByRole('dialog', { name: new RegExp(`^${title}`) })
+    await drawn()
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    await screen.findByText('1 od 1 u radnoj listi', { exact: false })
+    await drawn()
+    /* Drawn, and the hand is still on the letter: heard by (d), not counted by (e). */
+    await user.keyboard('o')
+    expect(writes(server.asked)).toHaveLength(1)
+
+    await halfASecond()
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(2))
+  }, SLOW)
+
+  it('measures the half second from the moment the next task is shown and not from the first press', async () => {
+    const user = setupUser()
+    const server = serving((path, init) =>
+      path === '/api/verification'
+        ? json([A, B])
+        : path === '/api/races'
+          ? json(RACES)
+          : path === '/api/results/runners'
+            ? json([...servedRunners, ANA, BOJAN])
+            : /^\/api\/verification\/\d+\/decision$/.test(path) && init?.method === 'POST'
+              ? /* The answer takes longer than the half second, so the task is shown after it has gone by. */
+                new Promise<Response>((answer) => setTimeout(() => answer(json({ id: 1, state: 'approved' })), 600))
+              : null,
+    )
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+    await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+    await drawn()
+    await user.keyboard('o')
+    await screen.findByText('1 od 1 u radnoj listi', { exact: false })
+    await drawn()
+    /* More than half a second since the first press, and a few frames since the task was shown. */
+    await user.keyboard('o')
+    expect(writes(server.asked)).toHaveLength(1)
+  }, SLOW)
+
+  it('does not count a second O in the half second after the next comment is shown, and counts one after it', async () => {
+    const D1 = { ...D, id: '520', date: '2026-07-03', body: 'Prvi komentar koji čeka.' }
+    const D2 = { ...D, id: '521', date: '2026-07-04', body: 'Drugi komentar koji čeka.' }
+    const user = setupUser()
+    const server = theServer([D1, D2, D])
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Komentari na čekanju: ${E1.name}, 3` }))
+    const window = await screen.findByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })
+
+    must(within(window).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'the first card').focus()
+    await drawn()
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    await waitFor(() => expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })).not.toHaveTextContent(D1.body))
+    await drawn()
+    await user.keyboard('o')
+    expect(writes(server.asked)).toHaveLength(1)
+
+    await halfASecond()
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(2))
+  }, SLOW)
+
+  it('counts a letter held in the window of the comments as one press', async () => {
+    const D1 = { ...D, id: '520', date: '2026-07-03', body: 'Prvi komentar koji čeka.' }
+    const D2 = { ...D, id: '521', date: '2026-07-04', body: 'Drugi komentar koji čeka.' }
+    const user = setupUser()
+    const server = theServer([A, D1, D2, D])
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Komentari na čekanju: ${E1.name}, 3` }))
+    const window = await screen.findByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })
+
+    must(within(window).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'the first card').focus()
+    await drawn()
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    await waitFor(() => expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })).not.toHaveTextContent(D1.body))
+    await drawn()
+
+    /* The next card holds the focus now, and the hand is still on the O. */
+    for (const letter of ['o', 'v', 'i']) {
+      fireEvent.keyDown(must(document.activeElement ?? document.body, 'the focus'), { key: letter, repeat: true })
+    }
+
+    await drawn()
+    expect(writes(server.asked)).toHaveLength(1)
+    expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })).not.toHaveTextContent(D1.body)
+  }, SLOW)
+
+  it('lets the walk of the list through the box of the comments: a button taking the focus and a key that decides nothing are no business of the gate', async () => {
+    const D1 = { ...D, id: '520', date: '2026-07-03', body: 'Prvi komentar koji čeka.' }
+    const D2 = { ...D, id: '521', date: '2026-07-04', body: 'Drugi komentar koji čeka.' }
+    const user = setupUser()
+
+    theServer([D1, D2, D])
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Komentari na čekanju: ${E1.name}, 3` }))
+    const window = await screen.findByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })
+    const card = must(within(window).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'the first card')
+
+    /* A button of the card takes the focus: no card is reached, so the gate does not shut. */
+    within(card).getAllByRole('button')[0]?.focus()
+    await drawn()
+    card.focus()
+    await drawn()
+    await user.keyboard('j')
+    expect(document.activeElement).not.toBe(card)
+    expect(within(window).getAllByRole('button', { name: /^Odobri/ })).toHaveLength(3)
+  }, SLOW)
+
+  it('has no field in a card of the comments, so a letter held there is never one typed', async () => {
+    const D1 = { ...D, id: '520', date: '2026-07-03', body: 'Prvi komentar koji čeka.' }
+    const user = setupUser()
+
+    theServer([D1])
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Komentari na čekanju: ${E1.name}, 1` }))
+    const window = await screen.findByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })
+
+    must(within(window).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'the card').focus()
+
+    for (const letter of ['v', 'i', 'o']) {
+      await user.keyboard(letter)
+    }
+
+    expect(within(window).queryAllByRole('textbox')).toEqual([])
   }, SLOW)
 })
 
@@ -821,6 +1066,7 @@ describe('the windows of a run, further', () => {
 
     expect(window).toHaveTextContent('trke nema u kalendaru')
     /* No correction of the figures alone on a race the calendar does not hold: the panel is where they are set. */
+    await drawn()
     await user.keyboard('i')
     expect(within(window).queryByRole('group', { name: 'Ispravka pre odluke' })).toBeNull()
     await user.keyboard('o')
@@ -843,6 +1089,7 @@ describe('the windows of a run, further', () => {
     await user.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
     const window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
 
+    await drawn()
     await user.keyboard('i')
     const panel = within(window).getByRole('group', { name: 'Ispravka pre odluke' })
 
@@ -871,6 +1118,7 @@ describe('the windows of a run, further', () => {
     expect(within(window).getByRole('link', { name: 'rezultati.example' })).toBeInTheDocument()
     expect(approve).toHaveAttribute('aria-disabled', 'true')
     /* A refusal waits too while the picture is on its way, and its letter with it. */
+    await drawn()
     await user.keyboard('v')
     expect(within(window).queryByRole('textbox', { name: /Razlog odbijanja/ })).toBeNull()
     fireEvent.load(within(window).getByRole('img'))
@@ -916,6 +1164,7 @@ describe('the windows of a run, further', () => {
     await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
     const window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
 
+    await drawn()
     await user.keyboard('v')
     await user.click(within(window).getByRole('button', { name: 'Odustani' }))
 
@@ -930,6 +1179,7 @@ describe('the windows of a run, further', () => {
     await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
     await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
 
+    await drawn()
     await user.keyboard('{Control>}o{/Control}{Alt>}o{/Alt}{Meta>}o{/Meta}x')
     expect(writes(server.asked)).toEqual([])
   }, SLOW)

@@ -517,6 +517,11 @@
   color: var(--text-muted);
 }
 
+/* The box that hears a held letter in the window of comments draws nothing of its own. */
+.event-work__comments {
+  display: contents;
+}
+
 /* CARDS WHERE THE TABLE DOES NOT FIT (owner, 19.12.2026, „Kartice umesto tabele ispod oko 1040 px raspoložive širine
    sadržaja”): every row a block, the event a card that unfolds the same way, the actions with their words and folded
    into a line of their own when they do not fit, the entry with its boxes one under the other and „Sačuvaj” and

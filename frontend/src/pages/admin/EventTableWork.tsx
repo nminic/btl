@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Prompt } from '../../components/Prompt'
 import { outsideHost, outsideLink } from '../../data/outsideLink'
 import { raceKind } from '../../data/raceKind'
@@ -16,6 +16,7 @@ import { KEY, useRunDecisions, writtenFrom, type Fixing } from './runDecision'
 import { AmendPanel, ProofPicture } from './RunPanels'
 import { aRefusal, anApproval, anApprovalWith } from './verificationWrites'
 import { WhatTheServerSaid } from './WhatTheServerSaid'
+import { hand, isTheQuickSecondPress, theLetterThatCameBefore, windowLeft } from './lettersHand'
 
 /*
  * THE WINDOWS OF THE WORK LIST OF „DOGAĐAJI” (the plan of 20.12.2026, „Faza 2: radna lista … prozori Prijava rezultata,
@@ -40,33 +41,130 @@ const TYPING = 'input:focus, textarea:focus, select:focus'
  * letter in its box, so a key is never a second door with rules of its own (the old queue's `onRowKey`, the same words),
  * and never while the focus is in one of its fields. The window is a dialog that holds the focus (`Prompt`), so a key
  * pressed while it stands is pressed in it.
+ *
+ * <p>**A HELD LETTER IS ONE PRESS** (owner, 21.12.2026, PDL „Događaji faza 2 (radna lista)”, (d): „Držano slovo u
+ * prozoru radne liste (O, V, I, S) računa se kao jedan pritisak”, the way a held Enter is one press in `Prompt`): a
+ * press that is a repeat of the one before it is no press, so a hand still on the O when the window goes on to the next
+ * task decides nothing of it.
  */
-function pressTheKeyedControl(pressed: KeyboardEvent, within: HTMLElement): void {
-  if (pressed.altKey || pressed.ctrlKey || pressed.metaKey || within.querySelector(TYPING) !== null) {
+function pressTheKeyedControl(pressed: KeyboardEvent, within: HTMLElement, wasQuick: (letter: string) => boolean): void {
+  if (pressed.repeat || pressed.altKey || pressed.ctrlKey || pressed.metaKey || within.querySelector(TYPING) !== null) {
     return
   }
 
-  const control = within.querySelector<HTMLElement>(`[data-key="${pressed.key.toLowerCase()}"]`)
+  const letter = pressed.key.toLowerCase()
+  const control = within.querySelector<HTMLElement>(`[data-key="${letter}"]`)
 
   if (control !== null) {
     pressed.preventDefault()
-    control.click()
+
+    if (!wasQuick(letter)) {
+      hand.letter = letter
+      control.click()
+    }
   }
 }
 
-/** The letters of the window, heard for as long as its body stands (a ref that cleans up after itself, React 19). */
+/**
+ * The letters of the window, heard for as long as its body stands (a ref that cleans up after itself, React 19), and
+ * **only once the task it stands on has been drawn** (owner, 21.12.2026, (d): „slovo deluje tek kad se nova stavka
+ * prikaže”): a window is put on the page with the task it is about, so a letter pressed in the moment between the
+ * answer that went on to it and the first frame that shows it was pressed at something nobody has seen. Measured in
+ * Chrome (`geometry/heldLetterInTheWindow.geometry.ts`): an O pressed 60 ms after the answer approved the next report.
+ * The window is heard from the frame after the one that drew it (two frames asked for, the second of which runs after the
+ * first has been painted), and a letter pressed before that is not counted.
+ */
 function useTheKeysOfTheWindow() {
   return useCallback((body: HTMLDivElement) => {
+    let drawn = false
+    let shownAt = 0
+    const before = theLetterThatCameBefore()
     const hear = (pressed: KeyboardEvent) => {
-      pressTheKeyedControl(pressed, body)
+      if (drawn) {
+        pressTheKeyedControl(pressed, body, (letter) => isTheQuickSecondPress(letter, before, shownAt))
+      }
     }
+    let second = 0
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        drawn = true
+        shownAt = performance.now()
+      })
+    })
 
     body.ownerDocument.addEventListener('keydown', hear)
 
     return () => {
+      windowLeft()
+      cancelAnimationFrame(first)
+      cancelAnimationFrame(second)
       body.ownerDocument.removeEventListener('keydown', hear)
     }
   }, [])
+}
+
+/** The letters of a card that decide it, as the queue of comments hears them (`PendingQueue`, `KEYED`). */
+const DECIDING = new Set([KEY.approve, KEY.refuse, KEY.amend].map((one) => one.toLowerCase()))
+
+/**
+ * The letters of the comments, as the box around the queue lets them through (owner, 21.12.2026, (d)). A repeat of a letter
+ * that decides a card stops here, and **so does any letter between the moment the focus reaches a card and the second frame
+ * after it** (the same gate as `useTheKeysOfTheWindow`, in the capture phase of this box since `PendingQueue`, which the
+ * other queues share, is not touched): the queue gives the focus to the next card from an effect that may run before the
+ * frame that shows it, and measured in Chrome (`geometry/heldLetterInTheWindow.geometry.ts`) an O pressed in that moment
+ * approved the second comment in 5 of 20 tries. No field stands in the cards of the comments (V opens no box of a reason on
+ * one, and a comment is approved or deleted and never corrected), so a letter is never typed here.
+ */
+function useTheLettersOfTheComments() {
+  const gate = useRef({ shut: false, first: 0, second: 0, shownAt: 0, before: '' })
+
+  useEffect(() => {
+    const own = gate.current
+    own.before = theLetterThatCameBefore()
+
+    return () => {
+      windowLeft()
+      cancelAnimationFrame(own.first)
+      cancelAnimationFrame(own.second)
+    }
+  }, [])
+
+  const onFocusCapture = useCallback((focused: React.FocusEvent<HTMLElement>) => {
+    if (!focused.target.matches('li[tabindex]')) {
+      return
+    }
+    const own = gate.current
+    cancelAnimationFrame(own.first)
+    cancelAnimationFrame(own.second)
+    own.shut = true
+    own.first = requestAnimationFrame(() => {
+      own.second = requestAnimationFrame(() => {
+        own.shut = false
+        own.shownAt = performance.now()
+      })
+    })
+  }, [])
+
+  const onKeyDownCapture = useCallback((pressed: React.KeyboardEvent<HTMLElement>) => {
+    const own = gate.current
+    const letter = pressed.key.toLowerCase()
+
+    if (!DECIDING.has(letter)) {
+      return
+    }
+
+    if (pressed.repeat || own.shut || isTheQuickSecondPress(letter, own.before, own.shownAt)) {
+      pressed.preventDefault()
+      pressed.stopPropagation()
+
+      return
+    }
+
+    own.before = letter
+    hand.letter = letter
+  }, [])
+
+  return { onFocusCapture, onKeyDownCapture }
 }
 
 /** What a task is called when the window says which comes next. */
@@ -402,16 +500,23 @@ export function CommentsWindow({
   onClose: () => void
 }) {
   const { t } = useI18n()
+  const letters = useTheLettersOfTheComments()
 
   return (
     <Prompt title={t('eventTable.work.commentsTitle', { event: name })} choices={[]} decline={t('eventTable.close')} onDecline={onClose}>
-      <PendingQueue
-        queue={QUEUE.comments}
-        onlyAbout={String(event)}
-        warningOf={(one: PendingItem) =>
-          authorHasAResult(one, event, races, results) === false ? t('eventTable.work.authorLost') : null
-        }
-      />
+      {/* A HELD LETTER IS ONE PRESS here as in the windows of the runs (owner, 21.12.2026, (d)): the card of the next
+          comment takes the focus once this one is decided, and a hand still on the O would decide it too. Taken in the
+          capture phase of a box that draws nothing of its own, so `PendingQueue`, which the other queues share and which
+          is not touched here, never hears the repeat; the arrows are not among the letters, and walk the list held. */}
+      <div className="event-work__comments" {...letters}>
+        <PendingQueue
+          queue={QUEUE.comments}
+          onlyAbout={String(event)}
+          warningOf={(one: PendingItem) =>
+            authorHasAResult(one, event, races, results) === false ? t('eventTable.work.authorLost') : null
+          }
+        />
+      </div>
       {next !== undefined && <p className="event-work__next">{nextWords(next, t)}</p>}
     </Prompt>
   )
