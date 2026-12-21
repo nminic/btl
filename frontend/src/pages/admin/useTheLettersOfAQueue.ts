@@ -35,7 +35,17 @@ export function useTheLettersOfAQueue() {
     /* The half second of (e) is measured from the new task appearing (owner, 21.12.2026), which for a window is its being put on the page. */
     own.shownAt = performance.now()
 
+    /* Heard on the document: the Tab that brings the focus into the box is pressed outside it, at the title of the window. */
+    const moving = (pressed: KeyboardEvent) => {
+      if (MOVING.has(pressed.key.toLowerCase())) {
+        own.movedAt = performance.now()
+      }
+    }
+
+    document.addEventListener('keydown', moving, true)
+
     return () => {
+      document.removeEventListener('keydown', moving, true)
       windowLeft()
       cancelAnimationFrame(own.first)
       cancelAnimationFrame(own.second)
@@ -67,10 +77,6 @@ export function useTheLettersOfAQueue() {
   const onKeyDownCapture = useCallback((pressed: React.KeyboardEvent<HTMLElement>) => {
     const own = gate.current
     const letter = pressed.key.toLowerCase()
-
-    if (MOVING.has(letter)) {
-      own.movedAt = performance.now()
-    }
 
     if (!DECIDING.has(letter) || pressed.altKey || pressed.ctrlKey || pressed.metaKey || typedInto(pressed.target)) {
       return
