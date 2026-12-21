@@ -233,7 +233,8 @@ describe('the window of every comment of an event', () => {
   }, SLOW)
 
   it('holds the published alone where nothing waits, and closes once the last of them is deleted', async () => {
-    theServer({ published: [CARRIED], waiting: [] })
+    /* A comment waits, at another event: the cards of the queue are of this event and do not stand here. */
+    theServer({ published: [CARRIED], waiting: [WAITING_ELSEWHERE] })
     await opened(`${ADDRESS}?prikaz=dogadjaji&godina=2024`)
     const user = setupUser()
 
