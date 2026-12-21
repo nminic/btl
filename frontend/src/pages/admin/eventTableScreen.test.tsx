@@ -481,6 +481,36 @@ describe('a result changed and deleted in its row', () => {
 })
 
 describe('the window „Podaci događaja”', () => {
+  it('opens a copy with the cursor in its date, and gives the focus back to the button that opened it when it is closed', async () => {
+    /* The cursor in the date of a copy is the owner's (03.08.2026), and the window takes the focus to its title for every
+       other form, so it is the field that asked for the cursor which keeps it (`components/Prompt.tsx`). Where the focus
+       goes back to is the button that was pressed, read as the window was first drawn and not after the field took it. */
+    const user = setupUser()
+
+    await opened(`${ADDRESS}?godina=2026`)
+
+    const copy = must(
+      within(rowOf(OF_TODAY.name)).getAllByRole('button', { name: `Kopiraj događaj ${OF_TODAY.name}` })[0],
+      'the copy of the event of today',
+    )
+
+    await user.click(copy)
+
+    const sheet = await screen.findByRole('dialog', { name: `Kopija događaja: ${OF_TODAY.name}` })
+
+    await waitFor(() => {
+      expect(within(sheet).getByRole('textbox', { name: 'Datum' })).toHaveFocus()
+    })
+
+    await user.click(within(sheet).getByRole('button', { name: 'Zatvori' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    expect(
+      within(rowOf(OF_TODAY.name)).getAllByRole('button', { name: `Kopiraj događaj ${OF_TODAY.name}` })[0],
+    ).toHaveFocus()
+  }, SLOW)
+
   it('opens the form of THIS event over the table, and closing it gives the list back its choice', async () => {
     const user = setupUser()
     const { router } = await opened(`${ADDRESS}?godina=2026`)
