@@ -108,7 +108,7 @@ for (const at of WIDE) {
 
     expect(probe.sideways, 'sideways').toBe(0)
     expect(seen.toggles, 'the two buttons are not drawn beside the strip').toEqual([])
-    expect(seen.links.length, 'seventeen screens for the superadmin: the fourteen of before, Takmicari, Dogadjaji (novi ekran) and Timovi (novi ekran)').toBe(17)
+    expect(seen.links.length, 'fifteen screens for the superadmin: the seventeen of phase 2 less the row „Novi timovi” of the verification and the second row of the teams, which is one (phase 3 of Timovi, 21.12.2026)').toBe(15)
 
     for (const one of seen.links) {
       expect(one.box?.width).toBeCloseTo(2.5 * rem, 0)
@@ -187,7 +187,8 @@ for (const at of NARROW) {
 
     const opened = await boxes(page)
 
-    expect(opened.links.length).toBe(6)
+    /* Five: the queue „Novi timovi” left the verification with phase 3 of the screen „Timovi” (21.12.2026), so six became five. */
+    expect(opened.links.length).toBe(5)
     /* The list says its words, and draws no drawing. */
     expect(opened.links.every((one) => one.symbol === null)).toBe(true)
     /* Under the row of buttons, not between them. */

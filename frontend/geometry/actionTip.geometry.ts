@@ -333,7 +333,7 @@ const SCREENS: { path: string; me: unknown; least: number; extra?: Record<string
   { path: '/sr/administracija/clanovi', me: SUPERADMIN, least: 30 },
   { path: '/sr/administracija/dogadjaji', me: SUPERADMIN, least: 20 },
   { path: '/sr/administracija/cenovnik', me: SUPERADMIN, least: 3 },
-  { path: '/sr/administracija/timovi', me: SUPERADMIN, least: 4 },
+  /* `/sr/administracija/timovi` is the screen „Timovi” since phase 3 (21.12.2026), whose symbols are `.team-table__icon` and not `.action`; their middle and their line are asked of it in `teamTable.geometry.ts`. */
   { path: '/sr/administracija/lige', me: SUPERADMIN, least: 4 },
   { path: '/sr/administracija/moderatori', me: SUPERADMIN, least: 4 },
   {
@@ -546,13 +546,8 @@ for (const path of QUEUES) {
 const NEIGHBOURS: { path: string; width: number; from: RegExp; to: RegExp; answers: Answers }[] = [
   { path: '/sr/administracija/clanovi', width: 360, from: /^Obriši: /, to: /^Storniraj$/, answers: ANSWERS },
   { path: '/sr/administracija/clanovi', width: 1280, from: /^Obriši: /, to: /^Storniraj$/, answers: ANSWERS },
-  {
-    path: '/sr/administracija/timovi',
-    width: 360,
-    from: /^Obriši: /,
-    to: /^Otvori: /,
-    answers: { ...SAMPLE, '/api/me': SUPERADMIN },
-  },
+  /* The teams' cross and „Otvori" beside it were the old table's; the screen „Timovi” has one symbol in its column Akcije, so no neighbour
+     is left to press (phase 3, 21.12.2026). */
 ]
 
 for (const one of NEIGHBOURS) {
@@ -713,15 +708,12 @@ for (const path of QUEUES) {
 
       /* Measured, not assumed: at least one toggle stands beside words, so the case is never passed
          for having nothing to ask. Not every one does: at 360 a long heading takes the line and the
-         head wraps (`flex-wrap`, Verification.css), and the toggle then stands on a line of its own.
-         On the queue of teams at 360 NONE does, and that is the approved draft (07c, 28.11.2026: on a
-         telephone the actions „kad ih je više, silaze u red ispod teksta"): four symbols of 40 px leave no
-         room beside a name. There the toggles are asked to stand on a line of their own, every one. */
+         head wraps (`flex-wrap`, Verification.css), and the toggle then stands on a line of its own. (The queue of teams, where NONE did,
+         is no queue any more: its cards are the windows of the screen „Timovi”, 21.12.2026.) */
       const measured = seen.filter((one) => one.off !== null)
-      const below = path.endsWith('/timovi') && width === 360
 
       expect(seen.length, 'the toggles drawn').toBeGreaterThan(0)
-      expect(measured.length, 'toggles with words on their line')[below ? 'toBe' : 'toBeGreaterThan'](0)
+      expect(measured.length, 'toggles with words on their line').toBeGreaterThan(0)
       expect(measured.filter((one) => Math.abs(one.off ?? 0) > ON_THE_LINE)).toEqual([])
     })
   }

@@ -165,6 +165,9 @@ for (const [which, answers, pick, phoneOnly] of [
 
         return {
           shownRight: framed.left + frame.clientWidth,
+          /* What the window leaves to its content, less the room it keeps round it (`padding-right`, in rem, so it grows with the text): the
+             box is asked to take THAT, and not the window's own padding. */
+          roomRight: framed.left + frame.clientWidth - parseFloat(getComputedStyle(frame).paddingRight),
           shownLeft: framed.left,
           left: inside.left,
           right: inside.right,
@@ -193,7 +196,7 @@ for (const [which, answers, pick, phoneOnly] of [
            more than the cell's padding at both ends and the room of the ring. A ceiling in a unit that grows with
            the text (`100vw - 4.5rem`) leaves the box well short of it, and cuts the name for nothing. */
         expect(
-          standing.shownRight - standing.right,
+          standing.roomRight - standing.right,
           'the box stops well short of what the frame shows, so the names are cut for nothing',
         ).toBeLessThanOrEqual(standing.pad * 2)
       }
@@ -203,7 +206,34 @@ for (const [which, answers, pick, phoneOnly] of [
       await page.locator(`#team-${team}-member-list`).waitFor({ state: 'visible' })
       /* What a reader does where the box is near the foot of the window: scrolls to the list. The page has to be
          long enough to let him, which is what a list that is part of the document gives (`MemberChoice.tsx`). */
+      /* What a reader does where the box is near the foot of the window: scrolls the WINDOW (the sheet scrolls inside itself, and the
+         list, which stands in the body, follows the box) until the box is up, and then to the list. Scrolling the list alone moved the
+         document under a window that does not move with it, and left the box where it was. */
+      await box.evaluate((one) => one.scrollIntoView({ block: 'start' }))
       await page.locator(`#team-${team}-member-list`).evaluate((list) => list.scrollIntoView({ block: 'nearest' }))
+      /* The window scrolls smoothly, so what is read is read once the list has stopped moving (five frames at the same place), and not in
+         the middle of the scroll. */
+      await page.locator(`#team-${team}-member-list`).evaluate(
+        (list) =>
+          new Promise<void>((resolve) => {
+            let last = Number.NaN
+            let still = 0
+            const look = () => {
+              const now = list.getBoundingClientRect().top
+
+              still = now === last ? still + 1 : 0
+              last = now
+
+              if (still >= 5) {
+                resolve()
+              } else {
+                requestAnimationFrame(look)
+              }
+            }
+
+            look()
+          }),
+      )
 
       const seen = await page.evaluate((id) => {
         const list = document.getElementById(`${id}-list`)

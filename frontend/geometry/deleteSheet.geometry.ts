@@ -111,7 +111,7 @@ const SCREENS: Screen[] = [
     cross: /^Obriši tim /,
     asks: 'Obriši tim?',
     gone: 'Tim je obrisan.',
-    answers: { '/api/me': ME, '/api/teams': sample('teams'), '/api/competitors': sample('competitors') },
+    answers: { '/api/me': ME, '/api/teams': sample('teams'), '/api/competitors': sample('competitors'), '/api/verification': sample('verification') },
   },
   /* THE FOUR PLACES OUTSIDE THE ADMINISTRATION (owner, 24.10.2026, PDL „Odgovori od 24.10.2026 (popodne)"): the
      team's own page, a result on the page of its event, a member's own results and his own rating. They say

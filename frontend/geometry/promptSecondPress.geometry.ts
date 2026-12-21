@@ -151,8 +151,10 @@ type Sheet = {
    *  arrives after the page: the case holds it back and waits for the box itself before a point is read off the page. */
   editor?: string
   /** The screen on which the press MUST land on a button of the sheet, measured: without one, the row would ask
-   *  nothing a sheet without the rule would not pass. */
-  reaches: At
+   *  nothing a sheet without the rule would not pass. None where the opener stands in a window that does not scroll with the page (the members
+   *  of a team, phase 3 of „Timovi”): no scroll of the page moves it, and the press at once somewhere else on the sheet (3 below) is what that
+   *  row asks. */
+  reaches?: At
 }
 
 const SHEETS: Sheet[] = [
@@ -270,7 +272,6 @@ const SHEETS: Sheet[] = [
   },
   {
     draws: 'pages/admin/TeamMembers.tsx',
-    reaches: { width: 360, text: 200 },
     path: '/sr/administracija/timovi?prikaz=svi',
     ready: '.team-table table tbody tr',
     answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [] },
@@ -376,7 +377,9 @@ const boxOf = (one: Locator): Promise<Box> =>
 /** The buttons of the open sheet, in the window. */
 const buttonsOf = (page: Page): Promise<Box[]> =>
   page.evaluate(() =>
-    [...document.querySelectorAll('[role="dialog"].prompt__sheet button')].map((element) => {
+    /* The sheet on top, which is the last one drawn: the question that lets a member go stands over the window „Članovi tima” (phase 3 of the
+       screen „Timovi”), and the buttons of the window under it are not the sheet's. */
+    [...(([...document.querySelectorAll('[role="dialog"].prompt__sheet')].at(-1))?.querySelectorAll('button') ?? [])].map((element) => {
       const box = element.getBoundingClientRect()
 
       return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, text: (element.textContent ?? '').trim() }
@@ -387,8 +390,9 @@ const buttonsOf = (page: Page): Promise<Box[]> =>
 const sheetButtonAt = (page: Page, point: { x: number; y: number }) =>
   page.evaluate(({ x, y }) => {
     const button = document.elementFromPoint(x, y)?.closest('[role="dialog"].prompt__sheet button')
+    const top = [...document.querySelectorAll('[role="dialog"].prompt__sheet')].at(-1)
 
-    return button === null || button === undefined ? null : (button.textContent ?? '').trim()
+    return button === null || button === undefined || top === undefined || !top.contains(button) ? null : (button.textContent ?? '').trim()
   }, point)
 
 /** What stands at a point and where the page is scrolled, said in words (for the sentence of a press that opened nothing). */
@@ -697,7 +701,7 @@ for (const sheet of SHEETS) {
         test.info().annotations.push({ type: 'elsewhere', description: away === undefined ? 'none' : 'pressed' })
         test.info().annotations.push({ type: 'reached', description: reached.join(', ') || 'none' })
 
-        if (label(base) === label(sheet.reaches) && base.height === sheet.reaches.height) {
+        if (sheet.reaches !== undefined && label(base) === label(sheet.reaches) && base.height === sheet.reaches.height) {
           /* The way out among them, so the press made later (2) was asked on this screen as well. */
           expect(reached, 'no press of this screen landed on the way out of the sheet, so it measured nothing').toContain(
             out.text,
