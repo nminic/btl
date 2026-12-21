@@ -185,7 +185,7 @@ export function AdminLeagues() {
                       aria-label={t('leagueTable.removeFilter', { filter: term.trim() })}
                       onClick={() => setTerm('')}
                     >
-                      „{term.trim()}” ×
+                      "{term.trim()}" ×
                     </button>
                   )}
                 </p>

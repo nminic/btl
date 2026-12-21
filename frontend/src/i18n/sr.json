@@ -2220,8 +2220,8 @@
     "deleteSays": "Liga nestaje sa strane Lige, a njeni događaji gube istaknutost u kalendaru. Rezultati članova i BTL bodovi ostaju. Liga se briše u bilo kom trenutku; zamrznuta sezona čuva svoju kopiju imena lige, pa se zapis te sezone ne menja.",
     "none": "Još nema nijedne prateće lige. Balkanska trkačka liga broji sve trke i ne pravi se ovde.",
     "noneInYear": "Za {year}. nema nijedne lige.",
-    "noHit": "Nema lige za „{term}”.",
-    "noHitYear": "U {year}. nema lige za „{term}”.",
+    "noHit": "Nema lige za \"{term}\".",
+    "noHitYear": "U {year}. nema lige za \"{term}\".",
     "hitsElsewhere": {
       "one": "U svim godinama ima {count} pogodak",
       "few": "U svim godinama ima {count} pogotka",
@@ -2236,7 +2236,7 @@
       "races": "Trke u ligi"
     },
     "dataSaved": "Podaci lige {league} su sačuvani.",
-    "highlightHint": "Kad je „Istakni događaje” uključeno, svi događaji ove lige su istaknuti u kalendaru; događaj izbačen iz lige gubi istaknutost.",
+    "highlightHint": "Kad je \"Istakni događaje\" uključeno, svi događaji ove lige su istaknuti u kalendaru; događaj izbačen iz lige gubi istaknutost.",
     "frozenReadOnly": "Podaci, propozicije, nagrade i znak se čitaju, ali se ne menjaju.",
     "frozenTable": "Zamrznuta tabela se ne preračunava: trka nestaje sa spiska lige, a tabela ostaje kakva je bila u trenutku zamrzavanja.",
     "frozenSince": "Sezona ove lige je zamrznuta {day} u 16 h.",
