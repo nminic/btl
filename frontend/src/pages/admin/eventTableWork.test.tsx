@@ -104,7 +104,7 @@ function run(over: Served): Served {
 }
 
 /* The reports: two at the first race, by two members, sent on two days. */
-const A = run({ id: '501', date: '2026-07-05', memberNumber: ANA.memberNumber, who: 'Ana Prva', subject: R1.name, raceId: R1.id, raceDate: R1.date, seconds: 3600 })
+const A = run({ id: '501', date: '2026-07-05', memberNumber: ANA.memberNumber, who: 'Ana Prva', body: 'Startni broj 214.', subject: R1.name, raceId: R1.id, raceDate: R1.date, seconds: 3600 })
 const B = run({ id: '502', date: '2026-07-08', memberNumber: BOJAN.memberNumber, who: 'Bojan Drugi', subject: R1.name, raceId: R1.id, raceDate: R1.date, seconds: 3700 })
 /* A correction of a counted result, the oldest task of the list. */
 const C = run({
@@ -772,6 +772,9 @@ describe('the windows of a run, further', () => {
 
     expect(within(window).getByRole('link', { name: 'rezultati.example' })).toBeInTheDocument()
     expect(approve).toHaveAttribute('aria-disabled', 'true')
+    /* A refusal waits too while the picture is on its way, and its letter with it. */
+    await user.keyboard('v')
+    expect(within(window).queryByRole('textbox', { name: /Razlog odbijanja/ })).toBeNull()
     fireEvent.load(within(window).getByRole('img'))
     await waitFor(() => expect(approve).toHaveAttribute('aria-disabled', 'false'))
 

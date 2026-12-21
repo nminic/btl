@@ -7,7 +7,7 @@ import { AskedLabel } from '../../forms/AskedLabel'
 import { formatDistance, formatNumber, formatNumericDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { cardPictureOf, mayApprove, mayRefuse } from './cardPicture'
-import { authorHasAResult, figureOf, seasonSentenceOf, type EventTask, type RunTask } from './eventWork'
+import { authorHasAResult, figureOf, nameOfANewRace, seasonSentenceOf, type EventTask, type RunTask } from './eventWork'
 import { PendingQueue } from './PendingQueue'
 import type { Placing } from './placingTheRace'
 import { QUEUE } from './queues'
@@ -117,7 +117,7 @@ export function RunWindow({
           day: task.day,
           raceName: one.subject,
           chosen: null,
-          eventName: one.eventName ?? one.subject,
+          eventName: nameOfANewRace(task),
           event: one.eventId === null ? null : { eventId: one.eventId, said: String(one.eventName) },
           city: one.city,
           country: one.country,
@@ -175,10 +175,10 @@ export function RunWindow({
           <dd>
             {`${one.subject}, ${formatNumericDate(day)}`}
           </dd>
-          {task.kind === 'newRace' && one.eventName !== null && (
+          {task.kind === 'newRace' && (
             <>
               <dt>{t('eventTable.work.event')}</dt>
-              <dd>{one.eventName}</dd>
+              <dd>{nameOfANewRace(task)}</dd>
             </>
           )}
           {!timed && (
