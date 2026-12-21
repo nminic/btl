@@ -1230,19 +1230,17 @@ describe('a team the moment it is approved', () => {
     queue = fakeQueue([], 2028)
 
     const user = setupUser()
-    const { router } = renderAt(
-      '/sr/administracija/verifikacija/komentari',
-      'moderator',
-      '000004',
-      undefined,
-      A_WINDOW_DAY_OF_THE_FIRST_SEASON,
-    )
+    const { router } = renderAt('/sr/administracija/timovi', 'superadmin', '000004', undefined, A_WINDOW_DAY_OF_THE_FIRST_SEASON)
 
-    const heading = await screen.findByRole('heading', { name: 'Timočka trkačka družina' })
-    const card = within(must(heading.closest('li'), 'the card the heading stands in'))
+    const card = within(await openTheCardOf(user, /Timočka trkačka družina/))
 
     await user.click(card.getByRole('button', { name: 'Odobri' }))
+    await waitFor(() => {
+      expect(decisionsSent()).toHaveLength(1)
+    })
 
+    /* The founder reads his team's page as himself, which the screen „Timovi” does not let him do. */
+    await user.selectOptions(await screen.findByLabelText('Uloga'), 'competitor')
     await router.navigate('/sr/tim/timocka-trkacka-druzina')
 
     expect(
@@ -1268,19 +1266,16 @@ describe('a team the moment it is approved', () => {
        on a day of 2026 the page of a team opens on 2027, which is the season a team founded in this
        window begins in (`transfersTakeEffect`), so the founder is on its roster, on nought. */
     const user = setupUser()
-    const { router } = renderAt(
-      '/sr/administracija/verifikacija/komentari',
-      'moderator',
-      '000004',
-      undefined,
-      DAY,
-    )
+    const { router } = renderAt('/sr/administracija/timovi', 'superadmin', '000004', undefined, DAY)
 
-    const heading = await screen.findByRole('heading', { name: 'Timočka trkačka družina' })
-    const card = within(must(heading.closest('li'), 'the card the heading stands in'))
+    const card = within(await openTheCardOf(user, /Timočka trkačka družina/))
 
     await user.click(card.getByRole('button', { name: 'Odobri' }))
+    await waitFor(() => {
+      expect(decisionsSent()).toHaveLength(1)
+    })
 
+    await user.selectOptions(await screen.findByLabelText('Uloga'), 'competitor')
     await router.navigate('/sr/tim/timocka-trkacka-druzina')
 
     expect(
@@ -1444,15 +1439,12 @@ describe('the queue of new teams', () => {
     await asTheSuperadmin(user, router)
 
     const waiting = await screen.findByRole('table', { name: 'Timovi (administracija)' })
-    const items = within(waiting).getAllByRole('listitem')
 
-    /* Beside the ones from the file, not instead of them. */
-    expect(items.length).toBeGreaterThan(1)
+    /* Beside the ones from the file, not instead of them: the header row and more than one proposal. */
+    expect(within(waiting).getAllByRole('row').length).toBeGreaterThan(2)
     expect(within(waiting).getByText('Trkači Morave')).toBeVisible()
 
-    const card = within(
-      must(items.find((one) => /Trkači Morave/.test(one.textContent ?? '')), 'the card just sent'),
-    )
+    const card = within(await openTheCardOf(user, /Trkači Morave/))
 
     /* Carrying what they said, which is what a moderator decides on: `body` is the
        description the member wrote (`VerificationApi`, since 23.11.2026; the note is gone),
@@ -1488,14 +1480,7 @@ describe('the queue of new teams', () => {
     await asTheSuperadmin(user, router)
 
     const waiting = await screen.findByRole('table', { name: 'Timovi (administracija)' })
-    const card = within(
-      must(
-        within(waiting)
-          .getAllByRole('listitem')
-          .find((one) => /Kranjski tekači/.test(one.textContent ?? '')),
-        'the card just sent',
-      ),
-    )
+    const card = within(await openTheCardOf(user, /Kranjski tekači/))
 
     /* The country is on the card as its own field now (`TeamFields`), read by the
        code the form sent and drawn as the name the select already shows it under -
@@ -1504,6 +1489,7 @@ describe('the queue of new teams', () => {
     await user.click(card.getByRole('button', { name: 'Ispravi' }))
 
     expect(card.getByLabelText(/^Država/)).toHaveValue('SI')
+    expect(card.queryByText(/country\./)).toBeNull()
     expect(within(waiting).queryByText(/country\./)).toBeNull()
   })
 
@@ -1513,20 +1499,20 @@ describe('the queue of new teams', () => {
        told nothing is waiting, on a screen about to show them something, stops
        believing the number. */
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000002', undefined, DAY)
+    const { router } = renderAt('/sr/administracija/timovi', 'superadmin', '000002', undefined, DAY)
 
-    const named = () =>
-      must(
-        screen
-          .getAllByRole('link')
-          .map((link) => /^Novi timovi(\d+)$/.exec(link.textContent ?? ''))
-          .find((found) => found !== null),
-        'veza ka redu novih timova sa brojem',
-      )[1]
+    /* The tally of the screen „Timovi” in the records of the administration (`adminStrip.test.tsx` names it so): one place, read by the
+       strip and by the screen's own view „Zahteva akciju”. */
+    const named = async () => {
+      const link = await screen.findByRole('link', { name: /^Timovi, \d+ na čekanju$/ })
 
-    await screen.findByRole('list', { name: /Čeka/ })
-    const before = Number(named())
+      return Number(/^Timovi, (\d+)/.exec(link.getAttribute('aria-label') ?? link.textContent ?? '')?.[1])
+    }
 
+    await screen.findByRole('table', { name: 'Timovi (administracija)' })
+    const before = await named()
+
+    await user.selectOptions(await screen.findByLabelText('Uloga'), 'competitor')
     await router.navigate('/sr/novi-tim')
     await user.type(await screen.findByLabelText(/Naziv tima/), 'Trkači Morave')
     await typeATownTheCodebookKnows(user, 'Čačak', 'RS')
@@ -1535,7 +1521,7 @@ describe('the queue of new teams', () => {
     await asTheSuperadmin(user, router)
     await screen.findByRole('table', { name: 'Timovi (administracija)' })
 
-    expect(Number(named())).toBe(before + 1)
+    expect(await named()).toBe(before + 1)
   })
 })
 
@@ -1547,7 +1533,7 @@ describe('a proposal a moderator accepts', () => {
     await user.type(await screen.findByLabelText(/Naziv tima/), name)
     await typeATownTheCodebookKnows(user, 'Čačak', 'RS')
     await user.click(screen.getByRole('button', { name: 'Pošalji predlog' }))
-    await theHeadingOfTheCard(user, 'Predlog je poslat')
+    await screen.findByRole('heading', { name: 'Predlog je poslat' })
   }
 
   it('leaves the notice to the member who asked for it to the route, and writes none of its own', async () => {
@@ -1630,8 +1616,8 @@ describe('what a moderator may do before accepting a proposal', () => {
      may or may not change the team's data, and if they accept, the member is
      told (PDL P13, 03.08.2026). The name, the town and the country arrive as the
      member typed them and the team carries them from then on. */
-  const open = async () => {
-    const rendered = renderAt('/sr/administracija/timovi', 'superadmin', null, undefined, DAY)
+  const open = async (member: string | null = null) => {
+    const rendered = renderAt('/sr/administracija/timovi', 'superadmin', member, undefined, DAY)
     await screen.findByRole('table', { name: 'Timovi (administracija)' })
 
     return rendered
@@ -1669,9 +1655,10 @@ describe('what a moderator may do before accepting a proposal', () => {
     await user.click(within((await card(/Timočka družina/))).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
     await asTheSuperadmin(user, router)
-    const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
+    const row = await theRowOfTheTeam(user, /Timočka družina/)
+    const listed = within(screen.getByRole('table', { name: 'Timovi (administracija)' }))
 
-    expect(listed.getByText('Timočka družina')).toBeVisible()
+    expect(within(row).getByText('Timočka družina')).toBeVisible()
     expect(listed.queryByText('Timočka trkačka družina')).toBeNull()
   })
 
@@ -1686,11 +1673,11 @@ describe('what a moderator may do before accepting a proposal', () => {
 
     /* Still waiting: nothing was settled and nothing was made. */
     expect((await card(/dunavski trkači/))).toBeVisible()
+    expect(decisionsSent()).toEqual([])
 
     await asTheSuperadmin(user, router)
-    const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
 
-    expect(listed.queryByText('dunavski trkači')).toBeNull()
+    expect(within(await theRowOfTheTeam(user, /dunavski trkači/)).getByRole('button', { name: /^Odobri predlog/ })).toBeVisible()
   })
 
   it('takes it once the name is put right', async () => {
@@ -1705,9 +1692,8 @@ describe('what a moderator may do before accepting a proposal', () => {
     await user.click(within((await card(/Dunavski trkači Novi Sad/))).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
     await asTheSuperadmin(user, router)
-    const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
 
-    expect(listed.getByText('Dunavski trkači Novi Sad')).toBeVisible()
+    expect(within(await theRowOfTheTeam(user, /Dunavski trkači Novi Sad/)).getByText('Dunavski trkači Novi Sad')).toBeVisible()
   })
 
   it('refuses one that is missing something a team cannot be made without', async () => {
@@ -1721,11 +1707,11 @@ describe('what a moderator may do before accepting a proposal', () => {
     await user.click(within((await card(/Timočka/))).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
     expect((await card(/Timočka/))).toBeVisible()
+    expect(decisionsSent()).toEqual([])
 
     await asTheSuperadmin(user, router)
-    const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
 
-    expect(listed.queryByText('Timočka trkačka družina')).toBeNull()
+    expect(within(await theRowOfTheTeam(user, /Timočka trkačka družina/)).getByRole('button', { name: /^Odobri predlog/ })).toBeVisible()
   })
 
   it('takes a country the moderator chooses instead of the one that arrived', async () => {
@@ -1741,10 +1727,9 @@ describe('what a moderator may do before accepting a proposal', () => {
     /* Read on the team's own form, because the list of teams has no column for
        a country: the record is what has to carry it. */
     await asTheSuperadmin(user, router)
-    await screen.findByRole('table', { name: 'Timovi (administracija)' })
-    await user.click(screen.getByRole('button', { name: /^Otvori: Timočka/ }))
+    await user.click(within(await theRowOfTheTeam(user, /Timočka/)).getByRole('button', { name: 'Timočka trkačka družina' }))
 
-    expect(await screen.findByLabelText(/^Država/)).toHaveValue('BA')
+    expect(await within(await screen.findByRole('dialog', { name: /^Podaci tima: Timočka/ })).findByLabelText(/^Država/)).toHaveValue('BA')
   })
 
   it('makes the member who proposed it the organiser of the team', async () => {
@@ -1757,11 +1742,7 @@ describe('what a moderator may do before accepting a proposal', () => {
     await user.click(within((await card(/Timočka/))).getByRole('button', { name: 'Odobri' }))
 
     await asTheSuperadmin(user, router)
-    const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
-    const row = must(
-      listed.getAllByRole('row').find((one) => /Timočka/.test(one.textContent ?? '')),
-      'red novog tima',
-    )
+    const row = await theRowOfTheTeam(user, /Timočka/)
 
     /* The member who sent that proposal in, by the name the portal knows them
        by, and not "Nema organizatora". The seeded proposal comes from a member with
@@ -1777,18 +1758,17 @@ describe('what a moderator may do before accepting a proposal', () => {
        than the one that proposed it, because approving as the proposer cannot
        tell a letter from an announcement. */
     const user = setupUser()
-    const { router } = renderAt(
-      '/sr/administracija/verifikacija/komentari',
-      'moderator',
-      /* Not 000007, who sent both proposals in the file. */
-      '000001',
-    )
+    /* Not 000007, who sent both proposals in the file. */
+    const { router } = renderAt('/sr/administracija/timovi', 'superadmin', '000001', undefined, DAY)
 
-    await screen.findByRole('list', { name: /Čeka/ })
     await user.click(within((await card(/Timočka/))).getByRole('button', { name: 'Odobri' }))
+    await waitFor(() => {
+      expect(decisionsSent()).toHaveLength(1)
+    })
 
+    await user.selectOptions(await screen.findByLabelText('Uloga'), 'competitor')
     await router.navigate('/sr/poruke')
-    const inbox = within(await screen.findByRole('list'))
+        const inbox = within(await screen.findByRole('list'))
 
     expect(inbox.queryByText(/Timočka trkačka družina.*prihvaćen|prihvaćen.*Timočka/)).toBeNull()
   })
@@ -1800,95 +1780,86 @@ describe('what a moderator may do before accepting a proposal', () => {
        them under one key, an edit to either reaches both, and deleting one
        deletes both. */
     const user = setupUser()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { router } = await open()
 
-    try {
-      const { router } = await open()
+    /* Renamed so both go through, since the second carries a name the league already has. Approved with its correction by the correction's own
+       button, and the other proposal is then approved in its own window (the sweep that took it is gone from the teams: owner, 19.12.2026, PDL:
+       „„Odobri sve” se uklanja sa timova”; svaka stavka se odobrava u svom prozoru). */
+    await user.click(within((await card(/dunavski trkači/))).getByRole('button', { name: 'Ispravi' }))
 
-      /* Renamed so both go through, since the second carries a name the league
-         already has. Approved with its correction by the correction's own button, because the sweep never
-         sends a correction (approved draft 07c: it skips the proposal whose correction is open), and the
-         sweep then takes the other. */
-      await user.click(within((await card(/dunavski trkači/))).getByRole('button', { name: 'Ispravi' }))
+    const name = within((await card(/dunavski trkači/))).getByLabelText('Naziv tima')
+    await user.clear(name)
+    await user.type(name, 'Dunavski trkači Novi Sad')
+    await user.click(within((await card(/Dunavski trkači Novi Sad/))).getByRole('button', { name: 'Odobri sa ispravkom' }))
+    await waitFor(() => {
+      expect(decisionsSent()).toHaveLength(1)
+    })
 
-      const name = within((await card(/dunavski trkači/))).getByLabelText('Naziv tima')
-      await user.clear(name)
-      await user.type(name, 'Dunavski trkači Novi Sad')
-      await user.click(within((await card(/Dunavski trkači Novi Sad/))).getByRole('button', { name: 'Odobri sa ispravkom' }))
-      await waitFor(() => {
-        expect(screen.queryByRole('heading', { name: 'Dunavski trkači Novi Sad' })).toBeNull()
-      })
+    await user.click(within((await card(/Timočka/))).getByRole('button', { name: 'Odobri' }))
+    await waitFor(() => {
+      expect(decisionsSent()).toHaveLength(2)
+    })
 
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
+    await asTheSuperadmin(user, router)
+    await theRowOfTheTeam(user, /Timočka/)
 
-      expect(await screen.findByText(/^Rešen.* 1 stavk/)).toBeVisible()
+    const listed = () => within(screen.getByRole('table', { name: 'Timovi (administracija)' }))
 
-      await asTheSuperadmin(user, router)
-      const listed = () => within(screen.getByRole('table', { name: 'Timovi' }))
-      await screen.findByRole('table', { name: 'Timovi (administracija)' })
+    /* Told apart by changing one and reading the other. The overlay of edits is keyed by identity, so under one identity a change to either
+       reaches both: that is the fault, and it is the only thing that sees it. */
+    await user.click(within(await theRowOfTheTeam(user, /Timočka/)).getByRole('button', { name: 'Timočka trkačka družina' }))
 
-      /* Told apart by changing one and reading the other. The overlay of edits
-         is keyed by identity, so under one identity a change to either reaches
-         both: that is the fault, and it is the only thing that sees it. Deleting
-         one does not, because two rows under one key leave a stale row behind
-         and the screen looks right for the wrong reason. */
-      await user.click(listed().getByRole('button', { name: /^Otvori: Timočka/ }))
+    const window = await screen.findByRole('dialog', { name: /^Podaci tima: Timočka/ })
+    const city = within(window).getByLabelText(/^Mesto/)
+    await user.clear(city)
+    await user.type(city, 'Knjaževac')
+    await user.click(within(window).getByRole('button', { name: 'Sačuvaj' }))
+    await user.click(await within(window).findByRole('button', { name: 'Nazad na spisak' }))
+    await theRowOfTheTeam(user, /Timočka/)
 
-      const city = await screen.findByLabelText(/^Mesto/)
-      await user.clear(city)
-      await user.type(city, 'Knjaževac')
-      await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
-      await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
-      await screen.findByRole('table', { name: 'Timovi (administracija)' })
+    const rows = listed()
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => row.textContent ?? '')
 
-      const rows = listed()
-        .getAllByRole('row')
-        .slice(1)
-        .map((row) => row.textContent ?? '')
-
-      expect(rows.filter((row) => /Knjaževac/.test(row))).toHaveLength(1)
-      expect(rows.filter((row) => /Dunavski trkači Novi Sad/.test(row))).toHaveLength(1)
-      /* And the one that was not touched did not take the change with it. Said
-         of that row by name, so the count above cannot be what makes it pass. */
-      expect(rows.find((row) => /Dunavski trkači Novi Sad/.test(row))).not.toMatch(/Knjaževac/)
-    } finally {
-      confirm.mockRestore()
-    }
+    expect(rows.filter((row) => /Knjaževac/.test(row))).toHaveLength(1)
+    expect(rows.filter((row) => /Dunavski trkači Novi Sad/.test(row))).toHaveLength(1)
+    /* And the one that was not touched did not take the change with it. Said of that row by name, so the count above cannot be what makes it pass. */
+    expect(rows.find((row) => /Dunavski trkači Novi Sad/.test(row))).not.toMatch(/Knjaževac/)
   })
 
   it('lets no two proposals of one name through one after the other', async () => {
-    /* The second card has to see the team the first approval has just made. Two proposals of one name in ONE
-       sweep are held by `pages/admin/cardsScreen.test.tsx`, since the sweep never sends a correction (approved
-       draft 07c) and the served files hold no two proposals of one name. */
+    /* The second card has to see the team the first approval has just made. The sweep that took the second in one go is gone from the teams
+       (owner, 19.12.2026, PDL: „„Odobri sve” se uklanja sa timova”), so the second proposal is read in its own window after the first is settled. */
     const user = setupUser()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { router } = await open()
 
-    try {
-      const { router } = await open()
+    await user.click(within((await card(/dunavski trkači/))).getByRole('button', { name: 'Ispravi' }))
 
-      await user.click(within((await card(/dunavski trkači/))).getByRole('button', { name: 'Ispravi' }))
+    const name = within((await card(/dunavski trkači/))).getByLabelText('Naziv tima')
+    await user.clear(name)
+    await user.type(name, 'Timočka trkačka družina')
+    await user.click(within((await card(/Novi Sad/))).getByRole('button', { name: 'Odobri sa ispravkom' }))
+    await waitFor(() => {
+      expect(decisionsSent()).toHaveLength(1)
+    })
 
-      const name = within((await card(/dunavski trkači/))).getByLabelText('Naziv tima')
-      await user.clear(name)
-      await user.type(name, 'Timočka trkačka družina')
-      await user.click(within((await card(/Novi Sad/))).getByRole('button', { name: 'Odobri sa ispravkom' }))
-      await waitFor(() => {
-        expect(screen.getAllByRole('heading', { name: 'Timočka trkačka družina' })).toHaveLength(1)
-      })
+    /* The proposal of the same name is left standing with the reason on it, and its button says it cannot act. */
+    const second = within(await showTheCard(user, /Timočka trkačka družina/))
 
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
+    expect(await second.findByText(/već postoji u ligi/)).toBeVisible()
+    expect(second.getByRole('button', { name: 'Odobri' })).toHaveAttribute('aria-disabled', 'true')
 
-      /* One, the third proposal of the file, and the one of the same name left standing with the reason on it. */
-      expect(await screen.findByText(/^Rešen.* 1 stavk/)).toBeVisible()
-      expect(screen.getByRole('heading', { name: 'Timočka trkačka družina' })).toBeVisible()
+    await asTheSuperadmin(user, router)
+    await theRowOfTheTeam(user, /Timočka trkačka družina/)
 
-      await asTheSuperadmin(user, router)
-      const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
+    /* Two rows carry the name, and one of them is the team: the other still waits. */
+    const rows = within(screen.getByRole('table', { name: 'Timovi (administracija)' }))
+      .getAllByRole('row')
+      .filter((row) => /Timočka trkačka družina/.test(row.textContent ?? ''))
 
-      expect(listed.getAllByText('Timočka trkačka družina')).toHaveLength(1)
-    } finally {
-      confirm.mockRestore()
-    }
+    expect(rows).toHaveLength(2)
+    expect(rows.filter((row) => within(row).queryByRole('button', { name: /^Odobri predlog/ }) === null)).toHaveLength(1)
   }, SLOW)
 
   it('refuses a name that is spelt differently and answers at the same address', async () => {
@@ -2006,23 +1977,20 @@ describe('what a moderator may do before accepting a proposal', () => {
     await user.click(within((await card(/Dunavski trkači Novi Sad/))).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
     await asTheSuperadmin(user, router)
-    const listed = () => within(screen.getByRole('table', { name: 'Timovi' }))
-    await screen.findByRole('table', { name: 'Timovi (administracija)' })
 
-    /* Told apart the only way that sees it: by changing one and reading the
-       other. Two rows under one identity are both drawn, so counting them
-       proves nothing; but the overlay of edits is keyed by identity, so under
-       one identity a change to either reaches both. */
-    await user.click(listed().getByRole('button', { name: /^Otvori: Timočka/ }))
+    /* Told apart the only way that sees it: by changing one and reading the other. Two rows under one identity are both drawn, so counting
+       them proves nothing; but the overlay of edits is keyed by identity, so under one identity a change to either reaches both. */
+    await user.click(within(await theRowOfTheTeam(user, /Timočka/)).getByRole('button', { name: 'Timočka trkačka družina' }))
 
-    const city = await screen.findByLabelText(/^Mesto/)
+    const window = await screen.findByRole('dialog', { name: /^Podaci tima: Timočka/ })
+    const city = within(window).getByLabelText(/^Mesto/)
     await user.clear(city)
     await user.type(city, 'Knjaževac')
-    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
-    await screen.findByRole('table', { name: 'Timovi (administracija)' })
+    await user.click(within(window).getByRole('button', { name: 'Sačuvaj' }))
+    await user.click(await within(window).findByRole('button', { name: 'Nazad na spisak' }))
+    await theRowOfTheTeam(user, /Timočka/)
 
-    const rows = listed()
+    const rows = within(screen.getByRole('table', { name: 'Timovi (administracija)' }))
       .getAllByRole('row')
       .slice(1)
       .map((row) => row.textContent ?? '')
@@ -2037,10 +2005,14 @@ describe('what a moderator may do before accepting a proposal', () => {
        form, which took the proposal and handed the queue something it was then
        bound to refuse. */
     const user = setupUser()
-    const { router } = await open()
+    const { router } = await open('000002')
 
     await user.click(within((await card(/Timočka/))).getByRole('button', { name: 'Odobri' }))
+    await waitFor(() => {
+      expect(decisionsSent()).toHaveLength(1)
+    })
 
+    await user.selectOptions(await screen.findByLabelText('Uloga'), 'competitor')
     await router.navigate('/sr/novi-tim')
     await screen.findByRole('button', { name: 'Pošalji predlog' })
     await user.type(screen.getByLabelText(/Naziv tima/), 'Timočka trkačka družina')
@@ -2051,21 +2023,8 @@ describe('what a moderator may do before accepting a proposal', () => {
     expect(screen.queryByRole('heading', { name: 'Predlog je poslat' })).toBeNull()
   })
 
-  it('counts only what the sweep really settled', async () => {
-    /* One of the two waiting proposals carries a name the league already has, so
-       "approve all" leaves it standing. The line under the button has to say two
-       when it settled one, or it says a number the queue disagrees with. */
-    const user = setupUser()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-
-    try {
-      await open()
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-
-      expect(await screen.findByText(/^Rešen.* 1 stavk/)).toBeVisible()
-      expect((await card(/dunavski trkači/))).toBeVisible()
-    } finally {
-      confirm.mockRestore()
-    }
-  })
+  /* The case „counts only what the sweep really settled” is gone: it pressed „Odobri sve” on the queue of teams and read the line of what the
+     sweep settled, and that button and line are gone from the teams (owner, 19.12.2026, PDL: „„Odobri sve” se uklanja sa timova”; svaka stavka se
+     odobrava u svom prozoru). What it held about the proposal that carries a name the league already has, that it is left standing, is held by
+     „refuses a name a team in the league already answers to” above, in the window. */
 })

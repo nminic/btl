@@ -17,13 +17,15 @@ import type { setupUser } from './user'
  */
 export async function openTheCardOf(user: ReturnType<typeof setupUser>, of: RegExp): Promise<HTMLElement> {
   const table = await screen.findByRole('table', { name: 'Timovi (administracija)' })
+  const named = within(table)
+    .getAllByRole('row')
+    .filter((one) => of.test(one.textContent ?? ''))
+  /* A proposal and the team made of an earlier one can carry one name, and only the row that waits has a window to open. */
   const row = must(
-    within(table)
-      .getAllByRole('row')
-      .find((one) => of.test(one.textContent ?? '')),
+    named.find((one) => within(one).queryByRole('button', { name: /^Odobri (predlog|izmenu|logo)/ }) !== null) ?? named[0],
     `a row of the table of teams for ${String(of)}`,
   )
-  const action = within(row).queryByRole('button', { name: /^Odobri (izmenu|logo)/ })
+  const action = within(row).queryByRole('button', { name: /^Odobri (predlog|izmenu|logo)/ })
 
   await user.click(action ?? must(within(row).getAllByRole('button')[0], 'the name of the proposal on its row'))
 
