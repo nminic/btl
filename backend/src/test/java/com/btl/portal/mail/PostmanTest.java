@@ -291,8 +291,7 @@ class PostmanTest {
 
 		SMTP.purgeEmailFromAllMailboxes();
 
-		postman.sendWith(new Said("Naslov", "Telo"), "clan@primer.rs",
-				new Postman.Attachment("a.png", "image/png", () -> new byte[]{1}));
+		postman.sendWith(new Said("Naslov", "Telo"), "clan@primer.rs", aSlip("Telo", () -> new byte[]{1}));
 		MimeMessage withFile = waitForOne();
 
 		for (MimeMessage arrived : List.of(plain, withFile)) {
@@ -509,22 +508,58 @@ class PostmanTest {
 				.contains("važi");
 	}
 
+	/** The Content-ID the cases below give the picture, and the one the HTML must show it by. */
+	private static final String CID = "ips-qr@btl.mail";
+
+	private static Postman.Slip aSlip(String html, Postman.Drawn drawn) {
+		return new Postman.Slip(html, CID, "uplatnica-2027.png", "IPS QR kod", drawn);
+	}
+
+	/** One leaf of what arrived, with the type of the multipart it sits in. */
+	private record Leaf(jakarta.mail.Part part, String parent, String type) {
+	}
+
+	private static String dispositionOf(Leaf leaf) {
+		try {
+			return leaf.part().getDisposition();
+		} catch (jakarta.mail.MessagingException unreadable) {
+			throw new IllegalStateException(unreadable);
+		}
+	}
+
+	private static List<Leaf> leaves(jakarta.mail.Part part, String parent) throws Exception {
+		if (part.getContent() instanceof jakarta.mail.Multipart inner) {
+			List<Leaf> all = new java.util.ArrayList<>();
+
+			for (int one = 0; one < inner.getCount(); one++) {
+				all.addAll(leaves(inner.getBodyPart(one), inner.getContentType()));
+			}
+
+			return all;
+		}
+
+		return List.of(new Leaf(part, parent, part.getContentType()));
+	}
+
 	/**
-	 * A LETTER WITH A FILE BESIDE IT ARRIVES AS ONE LETTER, WITH THE FILE, AND EVERYTHING ELSE A
-	 * LETTER OF THIS PORTAL CARRIES.
+	 * THE PICTURE IS IN THE BODY OF THE LETTER AND NOT BESIDE IT, AND THE LETTER IS EVERYTHING A PLAIN ONE IS.
 	 *
-	 * <p>The slip a member from Serbia is mailed once his address is confirmed (owner, 23.10.2026: the
-	 * IPS QR code goes as an attachment) is the first letter that is not a {@code SimpleMailMessage}, so the
-	 * three things every plain one is given are asked of it here: from {@code no-reply@}, a reply to
-	 * the league, and its words in their own letters. And the file: its name, its type, and its
-	 * bytes, the very ones that were drawn.
+	 * <p>The owner, 21.12.2026 (PDL „QR kod za plaćanje u pismu ide u telo pisma, ne kao prilog"): „želim da bude u telu
+	 * maila, da se lakse skenira, a ne kao attachment". So it is asked what that is made of, in the shape of
+	 * {@code fit-platform} commit {@code e75294b}: the picture is {@code image/png} with a Content-ID and
+	 * {@code Content-Disposition: inline}, it sits in {@code multipart/related} with the HTML, the HTML shows it with
+	 * {@code <img src="cid:...">} and the {@code src} is the very Content-ID the picture HEADER carries (read off the
+	 * received message, not off the constant of this file, so two homes of one name show), and no part of the letter
+	 * is an attachment. The plain text beside the HTML stays whole, and the three things every plain letter is given
+	 * are asked of it here: from {@code no-reply@}, a reply to the league, and its words in their own letters.
 	 */
 	@Test
-	void aLetterWithAFileCarriesTheFileAndEverythingAPlainLetterCarries() throws Exception {
+	void thePictureIsInTheBodyUnderItsContentIdAndNoPartOfTheLetterIsAnAttachment() throws Exception {
 		byte[] drawn = {(byte) 0x89, 'P', 'N', 'G', 0, 1, 2, 3};
 
-		postman.sendWith(new Said("Uplatnica za članarinu", "Hvala što ste potvrdili svoju adresu."),
-				"clan@primer.rs", new Postman.Attachment("uplatnica-2027.png", "image/png", () -> drawn));
+		postman.sendWith(new Said("Uplatnica za članarinu", "Hvala što ste potvrdili svoju adresu.\n\nPrimalac: A & B <c>"),
+				"clan@primer.rs", aSlip("Hvala što ste potvrdili svoju adresu.\n\nPrimalac: A & B <c>\n\n"
+						+ com.btl.portal.domain.mail.WhatTheWelcomeSays.THE_PICTURE + "\n\nKraj", () -> drawn));
 
 		MimeMessage arrived = waitForOne();
 
@@ -533,37 +568,64 @@ class PostmanTest {
 		assertThat(arrived.getReplyTo()[0].toString()).isEqualTo(league);
 		assertThat(arrived.getAllRecipients()).extracting(Object::toString).containsExactly("clan@primer.rs");
 
-		jakarta.mail.Multipart parts = (jakarta.mail.Multipart) arrived.getContent();
-		String text = null;
-		jakarta.mail.BodyPart file = null;
+		List<Leaf> leaves = leaves(arrived, "message");
+		List<Leaf> pictures = leaves.stream().filter(leaf -> leaf.type().startsWith("image/png")).toList();
 
-		for (int one = 0; one < parts.getCount(); one++) {
-			jakarta.mail.BodyPart part = parts.getBodyPart(one);
+		assertThat(pictures).as("the letter arrived with exactly one picture").hasSize(1);
 
-			if (part.getContent() instanceof jakarta.mail.Multipart inner) {
-				text = inner.getBodyPart(0).getContent().toString();
-			} else if (jakarta.mail.Part.ATTACHMENT.equalsIgnoreCase(part.getDisposition())) {
-				file = part;
-			} else {
-				text = part.getContent().toString();
-			}
+		Leaf picture = pictures.get(0);
+
+		assertThat(picture.part().getDisposition()).isEqualTo(jakarta.mail.Part.INLINE);
+		assertThat(picture.part().getHeader("Content-ID")).containsExactly("<" + CID + ">");
+		assertThat(picture.part().getFileName()).isEqualTo("uplatnica-2027.png");
+		assertThat(picture.parent()).as("the picture sits next to the HTML that names it").startsWith("multipart/related");
+		assertThat(picture.part().getInputStream().readAllBytes()).isEqualTo(drawn);
+		assertThat(leaves).as("no part of the letter is an attachment")
+				.noneMatch(leaf -> jakarta.mail.Part.ATTACHMENT.equalsIgnoreCase(dispositionOf(leaf)));
+
+		List<Leaf> html = leaves.stream().filter(leaf -> leaf.type().startsWith("text/html")).toList();
+
+		assertThat(html).hasSize(1);
+		assertThat(html.get(0).parent()).startsWith("multipart/alternative");
+
+		String shown = html.get(0).part().getContent().toString();
+		String headerId = picture.part().getHeader("Content-ID")[0].replaceAll("^<|>$", "");
+
+		assertThat(shown).as("the HTML shows the picture by the Content-ID the picture carries")
+				.contains("<img src=\"cid:" + headerId + "\"")
+				.contains("alt=\"IPS QR kod\"").contains("width=\"320\"")
+				.contains("<p>Hvala što ste potvrdili svoju adresu.</p>").contains("<p>Kraj</p>")
+				.as("what is written is escaped, never read as markup")
+				.contains("Primalac: A &amp; B &lt;c&gt;").doesNotContain("<c>")
+				.as("the place of the picture is the picture and not a paragraph about it")
+				.doesNotContain(com.btl.portal.domain.mail.WhatTheWelcomeSays.THE_PICTURE);
+
+		List<Leaf> text = leaves.stream().filter(leaf -> leaf.type().startsWith("text/plain")).toList();
+
+		assertThat(text).hasSize(1);
+		assertThat(text.get(0).parent()).startsWith("multipart/alternative");
+		assertThat(text.get(0).part().getContent().toString().strip().replace("\r\n", "\n"))
+				.isEqualTo("Hvala što ste potvrdili svoju adresu.\n\nPrimalac: A & B <c>");
+	}
+
+	/** THE CONTENT-ID IS THE ONE NAME THE PICTURE AND THE HTML BOTH GO BY: a shape that is not an address is refused. */
+	@Test
+	void aContentIdThatIsNotLowerCaseAsciiInTheShapeOfAnAddressIsRefused() {
+		for (String bad : new String[] {null, "", "ips-qr", "IPS-QR@btl.mail", "ips qr@btl.mail", "ips-qr@", "@btl.mail",
+				"šifra@btl.mail"}) {
+			assertThatThrownBy(() -> new Postman.Slip("x", bad, "a.png", "alt", () -> new byte[0]))
+					.as("%s", bad).isInstanceOf(IllegalArgumentException.class);
 		}
-
-		assertThat(text).isEqualTo("Hvala što ste potvrdili svoju adresu.");
-		assertThat(file).as("the letter arrived without its file").isNotNull();
-		assertThat(file.getFileName()).isEqualTo("uplatnica-2027.png");
-		assertThat(file.getContentType()).startsWith("image/png");
-		assertThat(file.getInputStream().readAllBytes()).isEqualTo(drawn);
 	}
 
 	/**
-	 * A FILE THAT CANNOT BE DRAWN IS THE RELAY'S KIND OF FAILURE, so whoever sent the letter answers
+	 * A PICTURE THAT CANNOT BE DRAWN IS THE RELAY'S KIND OF FAILURE, so whoever sent the letter answers
 	 * it where he answers a relay that will not take one, and nothing leaves.
 	 */
 	@Test
-	void aFileThatCannotBeDrawnFailsTheLetterAsTheRelayWould() {
+	void aPictureThatCannotBeDrawnFailsTheLetterAsTheRelayWould() {
 		assertThatThrownBy(() -> postman.sendWith(new Said("Naslov", "Telo"), "clan@primer.rs",
-				new Postman.Attachment("x.png", "image/png", () -> {
+				aSlip("Telo", () -> {
 					throw new java.io.IOException("could not be drawn");
 				})))
 				.isInstanceOf(org.springframework.mail.MailException.class);

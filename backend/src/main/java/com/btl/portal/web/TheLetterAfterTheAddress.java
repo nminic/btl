@@ -84,8 +84,28 @@ class TheLetterAfterTheAddress {
 		this.portal = new Portal(address);
 	}
 
-	/** What goes out, to whom, and the slip's picture where there is one. */
-	private record Written(String to, Said said, Postman.Attachment slip, boolean asksForMoney) {
+	/**
+	 * THE NAME THE QR CODE CARRIES IN THE LETTER, written once: the Content-ID of the picture and the {@code cid:} the
+	 * HTML shows it by are both made out of this one value ({@link Postman.Slip}), lower-case in the shape
+	 * {@code local@domain} (RFC 2392).
+	 */
+	static final String QR_CONTENT_ID = "ips-qr@btl.mail";
+
+	/** What goes out, to whom, and the slip's picture, with the HTML that shows it, where there is one. */
+	private record Written(String to, Said said, Postman.Slip slip, boolean asksForMoney) {
+	}
+
+	/** WHY THE LETTER IS WRITTEN, which decides its first sentence. */
+	private enum Why {
+
+		/** The member confirmed his address: the thanks for it are the first sentence. */
+		THE_MEMBER_CONFIRMED,
+
+		/** The activation of his membership confirmed it (owner, 20.12.2026): the welcome is the first sentence. */
+		THE_ACTIVATION_CONFIRMED,
+
+		/** The administration reminds him of an unpaid fee: the reminder is the first sentence. */
+		A_REMINDER
 	}
 
 	/** The account, as much of it as the letter needs. */
@@ -93,12 +113,26 @@ class TheLetterAfterTheAddress {
 	}
 
 	/**
-	 * Called once an address has been confirmed and that confirmation has committed.
+	 * Called once an address has been confirmed by the member and that confirmation has committed.
 	 *
 	 * @param account the account whose address was confirmed by the caller's own statement
 	 */
 	void sendTo(long account) {
-		Written letter = inOneTransaction.execute(writing -> written(account, false));
+		sendTo(account, Why.THE_MEMBER_CONFIRMED);
+	}
+
+	/**
+	 * Called once the ACTIVATION of a membership has confirmed the address and that has committed: the same letter,
+	 * with the first sentence of a welcome, because the member has not thanked anybody for confirming anything (owner,
+	 * 20.12.2026: „Kad aktiviranje potvrdi adresu, prva rečenica pisma dobrodošlice glasi „Dobrodošao u Balkansku
+	 * trkačku ligu, drago nam je što si sa nama.""; „ostatak pisma ostaje isti").
+	 */
+	void sendAfterAnActivation(long account) {
+		sendTo(account, Why.THE_ACTIVATION_CONFIRMED);
+	}
+
+	private void sendTo(long account, Why why) {
+		Written letter = inOneTransaction.execute(writing -> written(account, why));
 
 		if (letter == null) {
 			return;
@@ -141,7 +175,7 @@ class TheLetterAfterTheAddress {
 	 * @throws MailException when the relay did not take it
 	 */
 	boolean remind(long account) {
-		Written letter = inOneTransaction.execute(writing -> written(account, true));
+		Written letter = inOneTransaction.execute(writing -> written(account, Why.A_REMINDER));
 
 		if (letter == null) {
 			return false;
@@ -165,13 +199,8 @@ class TheLetterAfterTheAddress {
 				.single();
 	}
 
-	private Written written(long account, boolean asAReminder) {
-		java.util.function.Predicate<Letter> onlyAReminder = asAReminder ? WhatTheWelcomeSays.ASKING_FOR_MONEY::contains : null;
-
-		return written(account, onlyAReminder);
-	}
-
-	private Written written(long account, java.util.function.Predicate<Letter> onlyAReminder) {
+	private Written written(long account, Why why) {
+		boolean asAReminder = why == Why.A_REMINDER;
 		Reader reader = readerOf(account);
 
 		/* AN ACCOUNT THAT NAMES NO MEMBER HAS NO MEMBERSHIP TO BE TOLD ABOUT: a moderator who does
@@ -190,10 +219,10 @@ class TheLetterAfterTheAddress {
 		   21.12.2026, Takmicari faza 4, tacka g), so the question „has he a number" is put to `which` only for the
 		   letter after the address. */
 		Letter letter = WhatTheWelcomeSays.which(owed.holds(), today.fee().isNothing(),
-				onlyAReminder == null && owed.numberHeAlreadyHas() != null, today.coveredByTheBalance(),
+				!asAReminder && owed.numberHeAlreadyHas() != null, today.coveredByTheBalance(),
 				today.fee().currency().isEuro()).orElse(null);
 
-		if (letter == null || onlyAReminder != null && !onlyAReminder.test(letter)) {
+		if (letter == null || asAReminder && !WhatTheWelcomeSays.ASKING_FOR_MONEY.contains(letter)) {
 			return null;
 		}
 
@@ -202,9 +231,20 @@ class TheLetterAfterTheAddress {
 				: WhatTheWelcomeSays.referenceOf(owed.season(), owed.numberHeAlreadyHas().written());
 		Written written = writtenOut(letter, reader, me, owed, in, reference);
 
-		return onlyAReminder == null ? written
-				: new Written(written.to(), WhatTheWelcomeSays.asAReminder(written.said(), in, owed.season()), written.slip(),
-						written.asksForMoney());
+		return switch (why) {
+			case THE_MEMBER_CONFIRMED -> written;
+			case A_REMINDER -> new Written(written.to(), WhatTheWelcomeSays.asAReminder(written.said(), in, owed.season()),
+					re(written.slip(), html -> WhatTheWelcomeSays.asAReminder(html, in, owed.season())), written.asksForMoney());
+			case THE_ACTIVATION_CONFIRMED -> new Written(written.to(),
+					WhatTheWelcomeSays.asAWelcome(written.said(), in, reader.gender()),
+					re(written.slip(), html -> WhatTheWelcomeSays.asAWelcome(html, in, reader.gender())), written.asksForMoney());
+		};
+	}
+
+	/** The HTML version of a letter with its first sentence changed the way the plain one was, or none where there is none. */
+	private static Postman.Slip re(Postman.Slip slip, java.util.function.UnaryOperator<String> reopened) {
+		return slip == null ? null : new Postman.Slip(reopened.apply(slip.html()), slip.contentId(), slip.name(), slip.alt(),
+				slip.drawn());
 	}
 
 	/** @param reference the reference of a member who has a number, {@code null} for one who has none */
@@ -221,9 +261,11 @@ class TheLetterAfterTheAddress {
 			return new Written(reader.address(),
 					WhatTheWelcomeSays.withASlip(in, reader.gender(), owed.season(), IpsSlip.recipientAsWritten(),
 							IpsSlip.accountAsWritten(), amount, purpose, portal, reference),
-					new Postman.Attachment("uplatnica-" + owed.season() + ".png", "image/png",
-							() -> IpsPicture.png(payload,
-									List.of(WhatTheWelcomeSays.caption(in), purpose, amount))),
+					new Postman.Slip(
+							WhatTheWelcomeSays.withASlipForHtml(in, reader.gender(), owed.season(), IpsSlip.recipientAsWritten(),
+									IpsSlip.accountAsWritten(), amount, purpose, portal, reference),
+							QR_CONTENT_ID, "uplatnica-" + owed.season() + ".png", WhatTheWelcomeSays.pictureIs(in),
+							() -> IpsPicture.png(payload, List.of(WhatTheWelcomeSays.caption(in), purpose, amount))),
 					true);
 		}
 
