@@ -553,6 +553,29 @@ class SponsorWriteApiTest {
 	}
 
 	@Test
+	void aPressThatLeavesOneSwitchOutLeavesThatSwitchWhereItWasInBothDirections() throws Exception {
+		/* THE OTHER HALF OF THE SAME CLAIM (independent review of PR 948, V1): the sponsor pressed has the switch
+		   that is NOT in the press already ON, so a missing switch read as off, or as anything but the stored
+		   value, changes the row. Both switches are told apart, in both directions. */
+		db.sql("update sponsor set in_rotation = false, in_strip = true where id = ?").param(planinar).update();
+
+		assertThat(switched(planinar, true, null, OVER_THE_SPONSORS).getStatus()).isEqualTo(204);
+		assertThat(everySwitch()).contains("Planinar true true");
+
+		db.sql("update sponsor set in_rotation = true, in_strip = false where id = ?").param(planinar).update();
+
+		assertThat(switched(planinar, null, true, OVER_THE_SPONSORS).getStatus()).isEqualTo(204);
+		assertThat(everySwitch()).contains("Planinar true true");
+
+		/* AND THE SWITCH THAT IS LEFT OUT STAYS OFF WHEN IT WAS OFF, so on is not the default either. */
+		db.sql("update sponsor set in_rotation = false, in_strip = false where id = ?").param(planinar).update();
+
+		switched(planinar, true, null, OVER_THE_SPONSORS);
+
+		assertThat(everySwitch()).contains("Planinar true false");
+	}
+
+	@Test
 	void theSamePressTakesItBackAndAPressSentTwiceLeavesItWhereThePressPutIt() throws Exception {
 		db.sql("update sponsor set in_rotation = true, in_strip = true where id = ?").param(sofra).update();
 
