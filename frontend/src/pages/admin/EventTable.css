@@ -149,8 +149,10 @@
   inline-size: 38%;
 }
 
+/* Wide enough for „1:09:57 → 1:46:40 Approve correction” with its 8px of room on the fonts of Linux (252px left
+   −0.9px there, measured in CI, 21.12.2026). */
 .event-table__col--results {
-  inline-size: 252px;
+  inline-size: 272px;
 }
 
 /* Wide enough for „Komentari 3 · 1 čeka” and „Comments 3 · 1 waiting” (phase 2, the plan's own words in the column)
