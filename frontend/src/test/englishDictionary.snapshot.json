@@ -121,7 +121,7 @@
     },
     "adminTeams": {
       "title": "Teams (administration)",
-      "description": "Founding teams and correcting their details and their line-ups."
+      "description": "Every team and everything about one that waits for a decision in one place: proposals, changes and logos."
     },
     "adminLeagues": {
       "title": "Competitions (administration)",
@@ -229,9 +229,9 @@
       "title": "Events (administration, new screen)",
       "description": "Events, races and results in one place: entering and correcting results in the row, and the data of an event."
     },
-    "adminTeamTable": {
-      "title": "Teams, new screen (administration)",
-      "description": "Every team and everything about one that waits for a decision in one place: proposals, changes and logos."
+    "adminTeamsOldAddress": {
+      "title": "Teams, old address (administration)",
+      "description": "The old address of the screen Teams, which leads on to it."
     }
   },
   "shell": {
@@ -1946,8 +1946,6 @@
     "title": "Records"
   },
   "verification": {
-    "waitingForMembers": "The decision is waiting for the list of members, so that it is known whether the applicant already has a team.",
-    "membersFailed": "The list of members cannot be loaded, so a decision is not possible. Refresh the page.",
     "teamMemberHasTeam": "The applicant is already in a team, so the proposal cannot be approved.",
     "teamGone": "The team is deleted in the meantime. Refuse the change with an explanation.",
     "teamNotYours": "This change was sent by a member who no longer leads that team. Refuse the change with an explanation.",
@@ -2724,8 +2722,8 @@
     }
   },
   "teamTable": {
-    "title": "Teams (new screen)",
-    "navLabel": "Teams (new screen)",
+    "title": "Teams",
+    "navLabel": "Teams",
     "table": "Teams (administration)",
     "views": "Teams shown",
     "all": "All teams",
@@ -2780,6 +2778,10 @@
     "deleteNamed": "Delete the team {team}",
     "deleteAsk": "Delete the team?",
     "deleteYes": "Delete",
+    "discardAsk": "Discard the correction?",
+    "discardSays": "What you typed in the correction has not been sent and is lost when the window closes.",
+    "discardYes": "Discard",
+    "discardKeep": "Keep correcting",
     "cancel": "Cancel",
     "deleteWho": {
       "one": "{team} · {count} member",

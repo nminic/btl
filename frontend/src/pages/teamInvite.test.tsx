@@ -1,3 +1,4 @@
+import { asTheSuperadmin, theHeadingOfTheCard } from '../test/theCardOfTeams'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { screen, waitFor, within } from '@testing-library/react'
@@ -15,6 +16,10 @@ import { recordKey } from '../session/context'
 import { MEMBERS } from './admin/entityForms'
 import { useSession } from '../session/useSession'
 import { serverThat, type Asked } from '../test/serverAnswers'
+import { vi } from 'vitest'
+
+/* Every case here walks the screen „Timovi” after the one that made or changed the team, which is a whole screen drawn and then a window over it (phase 3 of the screen; `test/theCardOfTeams.ts`), so each is given what a case that draws a screen is given. */
+vi.setConfig({ testTimeout: SLOW })
 
 /* A SERVER IN FRONT OF `POST /api/teams`, THE FOUR CASES HERE THAT PROPOSE ONE THROUGH
  * THE FORM AND THEN OPEN THE MODERATOR'S QUEUE IN THE SAME VISIT. `test/setup.ts`
@@ -815,9 +820,9 @@ describe('the third door writes the season the other two write', () => {
        What it writes now is the first season that has not begun, which is what the other two
        doors write and what the concept is called (`transfersTakeEffect`). */
     await user.click(screen.getByRole('button', { name: 'danas je 2027-01-05' }))
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const heading = await screen.findByRole('heading', { name: 'Trkači Morave' })
+    const heading = await theHeadingOfTheCard(user, 'Trkači Morave')
     const card = within(must(heading.closest('li'), 'the card the proposal stands on'))
 
     await user.click(card.getByRole('button', { name: 'Odobri' }))
@@ -956,9 +961,9 @@ describe('the day the notice carries, on the other two doors', () => {
 
     await user.click(screen.getByRole('button', { name: 'danas je 2027-01-05' }))
     await user.click(screen.getByRole('button', { name: 'postani 000007' }))
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const heading = await screen.findByRole('heading', { name: 'Trkači Morave' })
+    const heading = await theHeadingOfTheCard(user, 'Trkači Morave')
     const card = within(must(heading.closest('li'), 'the card the proposal stands on'))
 
     await user.click(card.getByRole('button', { name: 'Odobri' }))
@@ -1015,9 +1020,9 @@ describe('the third door, and the team that was joined', () => {
     await user.click(screen.getByRole('button', { name: 'Pošalji predlog' }))
 
     await screen.findByRole('heading', { name: 'Predlog je poslat' })
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const heading = await screen.findByRole('heading', { name: 'Trkači Morave' })
+    const heading = await theHeadingOfTheCard(user, 'Trkači Morave')
     const card = within(must(heading.closest('li'), 'the card the proposal stands on'))
 
     await user.click(card.getByRole('button', { name: 'Odobri' }))
@@ -1072,9 +1077,9 @@ describe('the third door, and the team that was joined', () => {
     await user.click(screen.getByRole('button', { name: 'Pošalji predlog' }))
 
     await screen.findByRole('heading', { name: 'Predlog je poslat' })
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const heading = await screen.findByRole('heading', { name: 'Trkači Morave' })
+    const heading = await theHeadingOfTheCard(user, 'Trkači Morave')
     const card = within(must(heading.closest('li'), 'the card the proposal stands on'))
 
     /* **The proposal is approved by somebody else**, because the sentence names whoever went
@@ -1131,9 +1136,9 @@ describe('the third door, and the team that was joined', () => {
     await user.click(screen.getByRole('button', { name: 'Pošalji predlog' }))
 
     await screen.findByRole('heading', { name: 'Predlog je poslat' })
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const heading = await screen.findByRole('heading', { name: 'Trkačice Morave' })
+    const heading = await theHeadingOfTheCard(user, 'Trkačice Morave')
     const card = within(must(heading.closest('li'), 'the card the proposal stands on'))
 
     /* Approved by somebody else, for the reason given in the walk above, and the one who is told

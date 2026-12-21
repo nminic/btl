@@ -10,7 +10,7 @@ import { tim } from '../../forms/definitions'
 import { limitOf } from '../../forms/records'
 import { useToday } from '../../clock/useClock'
 import { Resource } from '../../components/Resource'
-import { combinePair, dataOr, failed, useCompetitors, useTeams } from '../../data/useResource'
+import { combinePair, dataOr, useCompetitors, useTeams } from '../../data/useResource'
 import { Stars } from '../../components/Stars'
 import { CropChooser } from '../../components/CropChooser'
 import type { Crop } from '../../components/crop'
@@ -693,6 +693,7 @@ export function PendingQueue({
   onlyItem,
   onlyAbout,
   warningOf,
+  unsent,
 }: {
   queue: Queue
   only?: string
@@ -706,6 +707,14 @@ export function PendingQueue({
   /** A sentence of warning a card carries in its head, or nothing (R4, 3: „Autor više nema odobren rezultat na ovom
    *  događaju.”); it changes nothing the card does, both decisions stay. */
   warningOf?: (one: PendingItem) => string | null
+  /**
+   * Written on every render with whether a correction of a team is open on a card shown AND differs from what the member
+   * sent, which is what is typed and not sent (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)", (a)): the
+   * window that holds this card asks „Odbaciti ispravku?" before it closes while it is true. A ref and not a state, as
+   * `tabStop` and `listed` are: the window reads it at the moment of the press that closes it, and a render it would ask for
+   * is one the press cannot wait for.
+   */
+  unsent?: { current: boolean }
 }) {
   /* IN A WINDOW OVER A TABLE, one member's items (`only`, „Takmičari”), one item (`onlyItem`, „Timovi”) or one record's
      items (`onlyAbout`, „Događaji”): no heading of its own and no „Odobri sve”. */
@@ -845,8 +854,7 @@ export function PendingQueue({
   /**
    * The same fact as a render can see, so the two buttons that start a walk
    * can say they are inert while one is out - the way this screen already
-   * says a button cannot act (`aria-disabled`, beside `decisionUnknown` and
-   * `why` below). No sentence of its own the way `ProposeTeam.tsx`'s
+   * says a button cannot act (`aria-disabled`, beside `why` below). No sentence of its own the way `ProposeTeam.tsx`'s
    * `sending` has one: the dictionaries this screen reads are held by other
    * branches this round, and this file already has a way to say a control
    * cannot act without asking either for a new line.
@@ -1023,32 +1031,6 @@ export function PendingQueue({
   const allMembers = recordsOf(MEMBERS, dataOr(membersState, []), overlay)
 
   /**
-   * Why no decision can be taken on this queue just now, or nothing.
-   *
-   * Only the queue of teams, and only for the members: approving a proposal
-   * without them would make a second team for somebody who already has one, and
-   * nothing brings that back.
-   *
-   * Two states and not one, because `dataOr` answers the same for a file on its
-   * way and one that failed. Told to wait for something that will never come, a
-   * moderator who holds the right is refused it for good and reads a sentence
-   * that is not true (AdminEvents does the same thing for the same reason).
-   *
-   * The schedule queue asked the identical question of the races and the events
-   * until PDL P10a, 22.09.2026 took the queue itself away: „Redova je pet, ne
-   * šest." What answered it, `verification.racesFailed` and
-   * `verification.waitingForRaces`, left the dictionary the same day nothing here
-   * asked for them any more.
-   */
-  const whyNoDecision =
-    queue.id === 'teams' && membersState.status !== 'ready'
-      ? failed(membersState)
-        ? t('verification.membersFailed')
-        : t('verification.waitingForMembers')
-      : null
-  const decisionUnknown = whyNoDecision !== null
-
-  /**
    * THE LIST READ AGAIN, after the route refused a decision about a picture.
    *
    * <p>A refusal in the route's own words about a card that drew a picture says the screen is
@@ -1222,6 +1204,13 @@ export function PendingQueue({
           continue
         }
 
+        /* A LOGO OF A MEMBER WHO NO LONGER RUNS THE TEAM IS LEFT OUT, BY CLICK AND BY KEY ALIKE. The state is reachable: the
+           administration changes the organiser while the logo waits (`TeamTable`'s „Podaci tima”), and the button says
+           `aria-disabled` but a press on it, and the letter O, still reach `approveOne`, which asks only this walk. This skip
+           is the one place the rule is held: the route does not hold it (`TeamLogoApiTest`,
+           `anApprovedLogoStandsOnTheTeamTheRowNamesWithTheModeratorsCircle`, approves the logo of a member who has left
+           the team, and the rule is the derived one of 25.11.2026, not a sentence of the owner's), so it stands beside
+           the button, the key and the walk and nowhere else. */
         if (isTeamLogo(one) && logoRefusal(one, teams, allMembers) !== null) {
           continue
         }
@@ -1702,6 +1691,12 @@ export function PendingQueue({
           tabStop.current = stop
           listed.current = waiting.map((one) => one.id)
 
+          if (unsent !== undefined) {
+            unsent.current = waiting.some(
+              (one) => correcting.has(one.id) && TEAM_FIELDS.some((field) => teamOn(one)[field] !== proposed(one)[field]),
+            )
+          }
+
           /** What a card is called on the screen: the team's name as it will be if the card is taken,
            *  the subject for every other queue. One home for the heading of a card and for the sentence
            *  that names a card elsewhere (`refusedElsewhere`). */
@@ -1721,9 +1716,7 @@ export function PendingQueue({
           /**
            * ONE PRESS OF A CARD'S OWN „ODOBRI", from the head or from the correction of a team.
            *
-           * <p>Approving a proposed team without the members would risk a second team for somebody who already
-           * has one, so until they are here there is nothing safe to decide (`whyNoDecision`). Held back while a
-           * walk is already out (`outstanding`), the sweep's own or another card's. And asked of
+           * <p>Held back while a walk is already out (`outstanding`), the sweep's own or another card's. And asked of
            * `pictureOutcomesRef`, the ref and not the render, whether the picture can be seen at the press (PDL.md
            * „29.", owner 27.09.2026, and 11.10.2026): `approveAll` reports what it settled through `sayIt`
            * unconditionally, so a walk started here over a card it will skip would clear another card's refusal.
@@ -1731,7 +1724,6 @@ export function PendingQueue({
            */
           const approveOne = (one: PendingItem): void => {
             if (
-              !decisionUnknown &&
               !outstanding.current &&
               mayApprove(cardPictureOf(one, pictureOutcomesRef.current))
             ) {
@@ -1841,10 +1833,9 @@ export function PendingQueue({
                     className="button button--secondary"
                     title={t('verification.approveAllSkips')}
                     /* Held back while the members are not known, and while a walk is already out. */
-                    aria-disabled={decisionUnknown || deciding}
-                    aria-describedby={decisionUnknown ? `${waitingId}-blocked` : undefined}
+                    aria-disabled={deciding}
                     onClick={() => {
-                      if (decisionUnknown || outstanding.current) {
+                      if (outstanding.current) {
                         return
                       }
 
@@ -1874,13 +1865,6 @@ export function PendingQueue({
                   >
                     {t('verification.approveAll')}
                   </button>
-                )}
-
-                {/* Said once for the whole queue rather than on every card. */}
-                {whyNoDecision !== null && (
-                  <p className="pending__blocked" id={`${waitingId}-blocked`}>
-                    {whyNoDecision}
-                  </p>
                 )}
 
                 <Swept count={swept} />
@@ -1921,15 +1905,13 @@ export function PendingQueue({
                       const boxOpen = open === one.id
                       /* Approving cannot act, and why, said in one place for both doors that approve. */
                       const approvalHeld =
-                        why !== null || decisionUnknown || deciding || !mayApprove(picture)
+                        why !== null || deciding || !mayApprove(picture)
                       const approvalSaidBy =
                         why !== null
                           ? `${one.id}-blocked`
-                          : decisionUnknown
-                            ? `${waitingId}-blocked`
-                            : picture === 'failed'
-                              ? `${one.id}-picture-unavailable`
-                              : undefined
+                          : picture === 'failed'
+                            ? `${one.id}-picture-unavailable`
+                            : undefined
 
                       return (
                         <li

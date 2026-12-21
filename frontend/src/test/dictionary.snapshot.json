@@ -121,7 +121,7 @@
     },
     "adminTeams": {
       "title": "Timovi (administracija)",
-      "description": "Osnivanje timova i ispravka njihovih podataka i sastava."
+      "description": "Svi timovi i sve što o njima čeka odluku na jednom mestu: predlozi, izmene i logoi."
     },
     "adminLeagues": {
       "title": "Lige (administracija)",
@@ -229,9 +229,9 @@
       "title": "Događaji (administracija, novi ekran)",
       "description": "Događaji, trke i rezultati na jednom mestu: unos i ispravka rezultata u redu i podaci događaja."
     },
-    "adminTeamTable": {
-      "title": "Timovi, novi ekran (administracija)",
-      "description": "Svi timovi i sve što o njima čeka odluku na jednom mestu: predlozi, izmene i logoi."
+    "adminTeamsOldAddress": {
+      "title": "Timovi, stara adresa (administracija)",
+      "description": "Stara adresa ekrana Timovi, koja vodi na njega."
     }
   },
   "shell": {
@@ -1946,8 +1946,6 @@
     "title": "Podaci"
   },
   "verification": {
-    "waitingForMembers": "Odluka čeka spisak članova, da bi se znalo da li podnosilac već ima tim.",
-    "membersFailed": "Spisak članova se ne može učitati, pa odluka nije moguća. Osveži stranu.",
     "teamMemberHasTeam": "Podnosilac je već u timu, pa se predlog ne može odobriti.",
     "teamGone": "Tim je u međuvremenu obrisan. Odbij izmenu uz objašnjenje.",
     "teamNotYours": "Ovu izmenu je poslao član koji više ne vodi taj tim. Odbij izmenu uz objašnjenje.",
@@ -2724,8 +2722,8 @@
     }
   },
   "teamTable": {
-    "title": "Timovi (novi ekran)",
-    "navLabel": "Timovi (novi ekran)",
+    "title": "Timovi",
+    "navLabel": "Timovi",
     "table": "Timovi (administracija)",
     "views": "Prikaz timova",
     "all": "Svi timovi",
@@ -2780,6 +2778,10 @@
     "deleteNamed": "Obriši tim {team}",
     "deleteAsk": "Obriši tim?",
     "deleteYes": "Obriši",
+    "discardAsk": "Odbaciti ispravku?",
+    "discardSays": "Ono što si otkucao u ispravci nije poslato i gubi se kad se prozor zatvori.",
+    "discardYes": "Odbaci",
+    "discardKeep": "Nastavi sa ispravkom",
     "cancel": "Odustani",
     "deleteWho": {
       "one": "{team} · {count} član",

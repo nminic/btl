@@ -13,8 +13,8 @@ import { expectFrontPage, renderAt } from '../../test/render'
 import { answeredWith, serverThat } from '../../test/serverAnswers'
 import { setupUser } from '../../test/user'
 import { SLOW } from '../../test/slow'
+import { theRowOfTheTeam } from '../../test/theCardOfTeams'
 import { categoryOf } from '../../data/raceCategory'
-import { EditableCell } from './EditableCell'
 import { EntityEditor } from './EntityEditor'
 import {
   ENTITY_FORMS,
@@ -117,7 +117,6 @@ type Screen = {
 const SCREENS: Screen[] = [
   { entity: MEMBERS, path: 'administracija/clanovi', list: 'Članovi' },
   { entity: EVENTS, path: 'administracija/dogadjaji', list: 'Događaji' },
-  { entity: TEAMS, path: 'administracija/timovi', list: 'Timovi' },
   { entity: LEAGUES, path: 'administracija/lige', list: 'Lige' },
   /* The last of them. It is entered and changed by the same renderer reading the
      same kind of JSON as the four above, which is the whole point of it being an
@@ -284,14 +283,16 @@ describe('every entity can be opened and changed whole', () => {
 })
 
 describe('the confirmation that a record was saved', () => {
+  /* The form of a team is the window „Podaci tima” of the screen „Timovi” since phase 3 of it, which is no entity screen of the list above. */
   it('takes the focus, because the form it replaced had it', async () => {
     const user = setupUser()
-    const title = t('admin.form.edit.teams')
     renderAt('/sr/administracija/timovi', 'superadmin')
 
-    const table = await screen.findByRole('table', { name: 'Timovi' })
-    await user.click(first(within(table).getAllByRole('button', { name: /^Otvori:/ })))
-    await user.click(open(title).getByRole('button', { name: t('form.submit') }))
+    await user.click(within(await theRowOfTheTeam(user, /Dunavski trkači/)).getByRole('button', { name: 'Dunavski trkači' }))
+
+    const window = await screen.findByRole('dialog', { name: /^Podaci tima: Dunavski trkači/ })
+
+    await user.click(within(window).getByRole('button', { name: t('form.submit') }))
 
     /* The whole form goes away and the confirmation takes its place, so the button
        that was pressed is no longer on the page. Without this the focus is on
@@ -299,7 +300,7 @@ describe('the confirmation that a record was saved', () => {
        reader also reads the confirmation from its heading down. Awaited, because the
        confirmation is the server's answer and not the press since 23.11.2026 (`PUT
        /api/teams/{id}`). */
-    const saved = await screen.findByRole('status', { name: t('admin.form.saved') })
+    const saved = await within(window).findByRole('status', { name: t('admin.form.saved') })
 
     await waitFor(() => {
       expect(saved).toHaveFocus()
@@ -586,11 +587,11 @@ describe('the identity of a record', () => {
    * edit below then reaches the second team as well as the first. */
   it('keeps the first when a second is entered in the same visit', async () => {
     const user = setupUser()
-    const title = t('admin.form.new.teams')
     renderAt('/sr/administracija/timovi', 'superadmin')
 
-    const before = within(await screen.findByRole('table', { name: 'Timovi' }))
-    const rows = before.getAllByRole('row').length
+    await theRowOfTheTeam(user, /Dunavski trkači/)
+
+    const rows = within(screen.getByRole('table', { name: 'Timovi (administracija)' })).getAllByRole('row').length
 
     /* TWO ORGANIZERS, because the server refuses a team to somebody who is in one already
        (`TeamAdministrationWriteApi`: 000001 is in Dunavski trkači), and one who has just been made the
@@ -599,9 +600,9 @@ describe('the identity of a record', () => {
       ['Prvi novi tim', '000002'],
       ['Drugi novi tim', '000004'],
     ] as const) {
-      await user.click(screen.getByRole('button', { name: title }))
+      await user.click(screen.getByRole('button', { name: 'Novi tim' }))
 
-      const form = open(title)
+      const form = within(await screen.findByRole('dialog', { name: 'Novi tim' }))
 
       await user.type(form.getByLabelText(labelled(t('admin.field.teamName'))), name)
       await user.type(form.getByLabelText(labelled(t('admin.field.city'))), 'Čačak')
@@ -609,33 +610,35 @@ describe('the identity of a record', () => {
       await user.selectOptions(form.getByLabelText(labelled(t('admin.field.teamOrganizer'))), organizer)
       await user.click(form.getByRole('button', { name: t('form.submit') }))
       await screen.findByRole('status', { name: t('admin.form.saved') })
-      await user.click(screen.getByRole('button', { name: t('admin.form.back') }))
+      await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
     }
 
-    const list = within(await screen.findByRole('table', { name: 'Timovi' }))
+    await theRowOfTheTeam(user, /Prvi novi tim/)
+
+    const list = within(screen.getByRole('table', { name: 'Timovi (administracija)' }))
 
     /* Both, and the first named as well as the second: a second entry that overwrote the
        first would leave the row count right and one of the two names missing. */
-    expect(list.getByRole('button', { name: 'Otvori: Prvi novi tim' })).toBeVisible()
-    expect(list.getByRole('button', { name: 'Otvori: Drugi novi tim' })).toBeVisible()
+    expect(list.getByRole('button', { name: 'Prvi novi tim' })).toBeVisible()
+    expect(list.getByRole('button', { name: 'Drugi novi tim' })).toBeVisible()
     expect(list.getAllByRole('row')).toHaveLength(rows + 2)
 
     /* And distinct, not merely listed twice: editing the first's town must not reach
        the second, which is what a shared identity would do. */
-    await user.click(list.getByRole('button', { name: 'Otvori: Prvi novi tim' }))
-    const editForm = open(t('admin.form.edit.teams'))
+    await user.click(list.getByRole('button', { name: 'Prvi novi tim' }))
+
+    const editForm = within(await screen.findByRole('dialog', { name: /^Podaci tima: Prvi novi tim/ }))
+
     await user.clear(editForm.getByLabelText(labelled(t('admin.field.city'))))
     await user.type(editForm.getByLabelText(labelled(t('admin.field.city'))), 'Vranje')
     await user.click(editForm.getByRole('button', { name: t('form.submit') }))
     await screen.findByRole('status', { name: t('admin.form.saved') })
-    await user.click(screen.getByRole('button', { name: t('admin.form.back') }))
+    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
 
-    const after = within(await screen.findByRole('table', { name: 'Timovi' }))
-    const second = must(
-      after.getByText('Drugi novi tim').closest('tr'),
-      'the row of the team that was not edited',
-    )
+    const second = await theRowOfTheTeam(user, /Drugi novi tim/)
+
     expect(within(second).getByText('Čačak')).toBeVisible()
+    expect(within(await theRowOfTheTeam(user, /Prvi novi tim/)).getByText('Vranje')).toBeVisible()
   }, SLOW)
 
   /**
@@ -997,94 +1000,32 @@ describe('the identity a new record is handed', () => {
   })
 })
 
-describe('a field changed in the row rather than on the form', () => {
-  /* WHAT IT IS FILED UNDER, which since 20.09.2026 is the family AND the number
-   * and not the number alone (`session/context.ts`, `recordKey`).
-   *
-   * The cell was writing the bare number for a day while every reader of it had
-   * moved on to the pair, so the two never met: the cell drew the new value out
-   * of its own writing and everything that reads a record through `recordsOf`
-   * went on showing the old one. Six cells on four screens, and on the public
-   * side a member's town and a written page's title.
-   *
-   * **Read off something the cell does not write**, or the case proves nothing:
-   * the cell's own text is new either way, because it falls back to what it
-   * wrote under whatever key it used. The button that opens the record is fed
-   * from `recordsOf`, so it is the one that tells a key that meets from one that
-   * does not, and it tells a wrong FAMILY apart as well - a cell handed the
-   * wrong one writes and reads a key of its own just as happily.
-   *
-   * MOVED OFF `AdminPages.tsx` ON 27.09.2026, ONTO A FIXTURE ENTITY RATHER THAN A
-   * SCREEN, AND THIS IS THE SECOND MOVE OF THE SAME CASE. It measured a
-   * moderator's first name until B106, then a written page's title from B106
-   * until this move: moderators lost their cell first (`AdminModerators.tsx`'s
-   * class comment names why), and a written page's title was, after that, the
-   * one remaining screen whose cell IS the row's own name - teams and members
-   * also keep a cell, but theirs is a town beside a name the cell does not
-   * touch, which cannot show the „Otvori" button moving with it.
-   *
-   * Pages left too (ADL.md, resolved 18.09.2026: a written page is never
-   * entered or changed through the portal, so `AdminPages.tsx` dropped
-   * `EditableCell` along with every other control that wrote). No entity's
-   * screen puts a name in a cell at all any more, so what is measured here no
-   * longer has a screen that shows it and stands on a fixture instead: `TEAMS`,
-   * borrowed for its shape and not exercised for being a team, the same way
-   * `deleting.test.tsx` already borrows it for a case that is not about teams
-   * either. The sweep over the other cells is still the compiler's, as before:
-   * the family is a required prop, so a cell that does not take one does not
-   * build. What it cannot answer is whether the family handed in is the right
-   * one, which is what this measures. */
-  /* ~~The case that stood here measured the key the cell wrote into the session.~~ Since
-     23.11.2026 the cell writes nothing of its own: it hands the typed value to its caller
-     (`AdminTeams.tsx` sends it to `PUT /api/teams/{id}`), so what is measured is that it hands
-     exactly that value, once, and nothing where the value did not change. */
-  it('hands the typed value to its caller and nothing where it did not change', async () => {
-    const user = setupUser()
-    const commit = vi.fn()
-
-    render(
-      <I18nProvider locale="sr">
-        <EditableCell value="Prvobitno" label="Mesto" commit={commit} />
-      </I18nProvider>,
-    )
-
-    await user.click(screen.getByRole('button', { name: `Mesto: Prvobitno. ${t('admin.change')}` }))
-    await user.tab()
-
-    expect(commit, 'leaving the box as it was sent something').not.toHaveBeenCalled()
-
-    await user.click(screen.getByRole('button', { name: `Mesto: Prvobitno. ${t('admin.change')}` }))
-    await user.clear(screen.getByRole('textbox', { name: 'Mesto' }))
-    await user.type(screen.getByRole('textbox', { name: 'Mesto' }), 'Izmenjeno{Enter}')
-
-    expect(commit.mock.calls).toEqual([['Izmenjeno']])
-
-    await user.click(screen.getByRole('button', { name: `Mesto: Prvobitno. ${t('admin.change')}` }))
-    await user.type(screen.getByRole('textbox', { name: 'Mesto' }), 'x{Escape}')
-
-    expect(commit, 'Escape sent what was typed').toHaveBeenCalledTimes(1)
-  })
-})
+/* „A field changed in the row rather than on the form” is gone, and `EditableCell` with it: the cell was the one control that wrote a field of a
+   team in its row, and the table of the screen „Timovi” is read-only (owner, 19.12.2026, PDL: „Mesto se menja u prozoru „Podaci tima”, zajedno
+   sa državom; tabela je samo za čitanje”), so nothing in the portal draws it any more. Its single case measured that the cell hands the typed
+   value to its caller once and nothing where it did not change. */
 
 describe('two teams under one name', () => {
   /* A name already taken is refused (PDL P13), and refused by the address it
      makes: the address is read off the name, so two names that make one address
      are two teams at one address. The queue that approves proposals refuses it;
-     this is the other door. */
+     this is the other door, the window „Novi tim” of the screen „Timovi”. */
   it('cannot be entered in the administration either', async () => {
     const user = setupUser()
     renderAt('/sr/administracija/timovi', 'superadmin')
 
-    await screen.findByRole('table', { name: t('admin.teams') })
+    await screen.findByRole('table', { name: 'Timovi (administracija)' })
     await user.click(screen.getByRole('button', { name: 'Novi tim' }))
+
+    const window = within(await screen.findByRole('dialog', { name: 'Novi tim' }))
 
     /* Spelt differently on purpose: the address is what collides, and the
        address drops the case and the diacritics. */
-    await user.type(screen.getByLabelText(/^Naziv tima/), 'DUNAVSKI TRKACI')
-    await user.type(screen.getByLabelText(/^Mesto/), 'Novi Sad')
-    await user.selectOptions(screen.getByLabelText(/^Država/), 'RS')
-    await user.selectOptions(screen.getByLabelText(/^Organizator tima/), '000001')
-    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+    await user.type(window.getByLabelText(/^Naziv tima/), 'DUNAVSKI TRKACI')
+    await user.type(window.getByLabelText(/^Mesto/), 'Novi Sad')
+    await user.selectOptions(window.getByLabelText(/^Država/), 'RS')
+    await user.selectOptions(window.getByLabelText(/^Organizator tima/), '000002')
+    await user.click(window.getByRole('button', { name: 'Sačuvaj' }))
 
     /* By the sentence that says why these two are one name, and not only by
        "already exists": the words have to match what is compared, or a member
@@ -1097,20 +1038,20 @@ describe('two teams under one name', () => {
   it('cannot be made by renaming one in the list either', async () => {
     /* The third door, and the one that was open. A cell writes one field of one
        record: it cannot refuse a name the league already answers to, and it
-       cannot put the address right after it, so a team renamed in the row kept
-       the address of the name it used to have. Both of those live on the form,
-       so the name is read in the list and changed there. The town beside it
-       carries neither, and stays a cell. */
+       cannot put the address right after it. The table of the screen „Timovi”
+       is read-only (owner, 19.12.2026, PDL: „Mesto se menja u prozoru „Podaci
+       tima”, zajedno sa državom; tabela je samo za čitanje”), so neither the
+       name nor the town is a cell: the name is the button that opens the window,
+       whose form carries the refusal above, and the town is text. */
+    const user = setupUser()
     renderAt('/sr/administracija/timovi', 'superadmin')
 
-    await screen.findByRole('table', { name: t('admin.teams') })
+    const row = within(await theRowOfTheTeam(user, /Dunavski trkači/))
 
-    expect(
-      screen.getByRole('button', { name: `Mesto: Novi Sad. ${t('admin.change')}` }),
-    ).toBeVisible()
-    /* "Tim", which is what the column of names is called. */
-    expect(screen.queryByRole('button', { name: new RegExp(`^${t('teams.name')}:`) })).toBeNull()
-    expect(screen.getByRole('cell', { name: 'Dunavski trkači' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: new RegExp(`^${t('admin.field.city')}:`) })).toBeNull()
+    expect(within(screen.getByRole('table', { name: 'Timovi (administracija)' })).queryByRole('textbox')).toBeNull()
+    expect(row.getByText('Novi Sad')).toBeVisible()
+    expect(row.getByRole('button', { name: 'Dunavski trkači' })).toBeVisible()
   })
 
   it('does not refuse a team that is being saved under the name it already has', async () => {
@@ -1119,15 +1060,15 @@ describe('two teams under one name', () => {
     const user = setupUser()
     renderAt('/sr/administracija/timovi', 'superadmin')
 
-    await screen.findByRole('table', { name: t('admin.teams') })
-    await user.click(screen.getByRole('button', { name: /^Otvori: Dunavski trkači$/ }))
+    await user.click(within(await theRowOfTheTeam(user, /Dunavski trkači/)).getByRole('button', { name: 'Dunavski trkači' }))
 
-    const city = await screen.findByLabelText(/^Mesto/)
+    const window = within(await screen.findByRole('dialog', { name: /^Podaci tima: Dunavski trkači/ }))
+    const city = await window.findByLabelText(/^Mesto/)
     await user.clear(city)
     await user.type(city, 'Petrovaradin')
-    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+    await user.click(window.getByRole('button', { name: 'Sačuvaj' }))
 
-    expect(await screen.findByRole('status', { name: 'Sačuvano' })).toBeVisible()
+    expect(await window.findByRole('status', { name: 'Sačuvano' })).toBeVisible()
   })
 })
 

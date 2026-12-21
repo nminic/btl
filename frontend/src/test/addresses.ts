@@ -209,8 +209,8 @@ export const BEHIND: [string, Role, string | null, string][] = [
   ['/sr/administracija/verifikacija', 'superadmin', ADMIN, 'Red za proveru rezultata'],
   ['/sr/administracija/verifikacija/rezultati', 'superadmin', ADMIN, 'Red za proveru rezultata'],
   ['/sr/administracija/verifikacija/uplate', 'superadmin', ADMIN, 'Uplate i aktivacija članova'],
-  /* The old address of the row „Novi timovi” sends the superadmin on to the new screen (Timovi, phase 2). */
-  ['/sr/administracija/verifikacija/timovi', 'superadmin', ADMIN, 'Timovi (novi ekran)'],
+  /* The old address of the row „Novi timovi” sends the superadmin on to the screen Timovi (phase 2, and for everybody since phase 3). */
+  ['/sr/administracija/verifikacija/timovi', 'superadmin', ADMIN, 'Timovi'],
   ['/sr/administracija/verifikacija/trkacki-profil', 'superadmin', ADMIN, 'Trkački profil'],
   ['/sr/administracija/verifikacija/komentari', 'superadmin', ADMIN, 'Komentari'],
   ['/sr/administracija/cenovnik', 'superadmin', ADMIN, 'Cenovnik'],
@@ -225,8 +225,8 @@ export const BEHIND: [string, Role, string | null, string][] = [
   ['/sr/administracija/takmicari', 'superadmin', ADMIN, 'Takmičari'],
   /* The screen „Događaji”, phase 1 (20.12.2026), which the route table asks for. */
   ['/sr/administracija/dogadjaji-pregled', 'superadmin', ADMIN, 'Događaji (novi ekran)'],
-  /* The screen „Timovi”, phase 1 (20.12.2026), which the route table asks for. */
-  ['/sr/administracija/timovi-pregled', 'superadmin', ADMIN, 'Timovi (novi ekran)'],
+  /* The address the screen „Timovi” stood at in phases 1 and 2, which leads on to it since phase 3. */
+  ['/sr/administracija/timovi-pregled', 'superadmin', ADMIN, 'Timovi'],
   /* The moderator's own screen, „Unos rezultata za događaj” (PDL P9, 19.10.2026). */
   ['/sr/administracija/unos-rezultata', 'superadmin', ADMIN, 'Unos rezultata za događaj'],
   /* The data of somebody with no member number, from the pencil on Uplate (owner, 10.11.2026), at the

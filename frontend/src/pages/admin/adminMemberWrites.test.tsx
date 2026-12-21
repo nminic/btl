@@ -129,7 +129,7 @@ describe('the members screen', () => {
    *  navigations with nothing between them do not unmount anything. */
   async function awayAndBack(router: ReturnType<typeof renderAt>['router']) {
     await router.navigate('/sr/administracija/timovi')
-    await screen.findByRole('table', { name: 'Timovi' })
+    await screen.findByRole('table', { name: 'Timovi (administracija)' })
     await router.navigate('/sr/administracija/clanovi')
     await screen.findByRole('table', { name: 'Članovi' })
   }
@@ -524,7 +524,7 @@ describe('the members screen', () => {
     const user = setupUser()
     const { router } = renderAt('/sr/administracija/timovi', 'superadmin')
 
-    await screen.findByRole('table', { name: 'Timovi' })
+    await screen.findByRole('table', { name: 'Timovi (administracija)' })
     expect(reads(server.asked, '/api/teams')).toBe(1)
 
     await router.navigate('/sr/administracija/clanovi')
@@ -564,7 +564,7 @@ describe('the members screen', () => {
     )
 
     await router.navigate('/sr/administracija/timovi')
-    await screen.findByRole('table', { name: 'Timovi' })
+    await screen.findByRole('table', { name: 'Timovi (administracija)' })
     await router.navigate('/sr/administracija/clanovi')
     await screen.findByRole('table', { name: 'Članovi' })
 

@@ -48,6 +48,15 @@ describe('every administrative address', () => {
     expect(needFor('dukati')).toBeUndefined()
   })
 
+  /* THE ONE BOX NO SCREEN ASKS FOR, BY DECISION AND UNTIL A JOB OF ITS OWN. The screen „Timovi” took over the address of the old
+     „Timovi” in phase 3 (the plan of 20.12.2026), and it is the superadmin's alone while the screens are built (owner, 19.12.2026:
+     „Pušta se kao Takmičari: faze idu na produkciju, novi ekran vidi samo superadmin dok sve nije gotovo”). The box
+     `entity:teams` is therefore ticked and means nothing, as `queue:teams` is asked only by the address that leads on to
+     the screen; the owner's decision of 19.12.2026 („posle spajanja svaki moderator dobija pristup strani i na njoj sve
+     radnje, zasebnim poslom koji prevodi postojeća prava”) is the job that gives both boxes their meaning again. There is
+     no moderator holding either today. */
+  const ASKED_BY_NOBODY_FOR_NOW = new Set(['entity:teams'])
+
   it('leaves no box in the matrix that no screen ever asks for', () => {
     /* Turned round. It used to check that every need names a right the matrix
        carries, and after the rights of the queues and the entities came to be
@@ -64,7 +73,7 @@ describe('every administrative address', () => {
         .filter((need) => need.of === 'right')
         .map((need) => need.right.key),
     )
-    const orphans = RIGHTS.map((right) => right.key).filter((key) => !asked.has(key))
+    const orphans = RIGHTS.map((right) => right.key).filter((key) => !asked.has(key) && !ASKED_BY_NOBODY_FOR_NOW.has(key))
 
     expect(orphans).toEqual([])
   })

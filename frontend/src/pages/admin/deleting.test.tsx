@@ -1,7 +1,7 @@
 import { SLOW } from '../../test/slow'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { configure, render, screen, waitFor, within } from '@testing-library/react'
+import { configure, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { livePage } from '../../data/pages'
 import { I18nProvider } from '../../i18n/I18nProvider'
@@ -9,9 +9,8 @@ import { RoleProvider } from '../../roles/RoleProvider'
 import { SessionProvider } from '../../session/SessionProvider'
 import { first, must } from '../../test/at'
 import { Decided } from '../../test/decided'
-import { sayYes, theSheet } from '../../test/deleteSheet'
+import { sayYes } from '../../test/deleteSheet'
 import { moderatorWith, expectFrontPage, renderAt } from '../../test/render'
-import { serverThat } from '../../test/serverAnswers'
 import { setupUser } from '../../test/user'
 import { Entities } from './Entities'
 import { TEAMS } from './entityForms'
@@ -61,98 +60,14 @@ configure({ asyncUtilTimeout: SLOW / 2 })
  */
 
 
-describe('a record entered during this visit and then deleted', () => {
-  it('goes altogether, rather than being filtered out of a list it is still in', async () => {
-    const user = setupUser()
-    renderAt('/sr/administracija/timovi', 'superadmin')
-
-    await screen.findByRole('table', { name: 'Timovi' })
-    const table = () => within(screen.getByRole('table', { name: 'Timovi' }))
-    const before = table().getAllByRole('row').length
-
-    await user.click(screen.getByRole('button', { name: 'Novi tim' }))
-    await user.type(screen.getByLabelText(/^Naziv tima/), 'Probni tim')
-    await user.type(screen.getByLabelText(/^Mesto/), 'Čačak')
-    await user.selectOptions(screen.getByLabelText(/^Država/), 'RS')
-    /* Free, because the server refuses a team to somebody who is in one (000001 is in Dunavski trkači). */
-    await user.selectOptions(screen.getByLabelText(/^Organizator tima/), '000002')
-    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
-    await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
-
-    await screen.findByText('Probni tim')
-    expect(table().getAllByRole('row')).toHaveLength(before + 1)
-
-    await user.click(table().getByRole('button', { name: 'Obriši: Probni tim' }))
-
-    /* The teams' list asks in a sheet over the page, as the members' list does since 22.10.2026 (PDL
-       „Tri odgovora od 23.10.2026": every screen of the administration that deletes). The row asks
-       nothing of its own any more. */
-    const sheet = await theSheet('Obriši tim?')
-
-    expect(within(sheet).getByText('Probni tim')).toBeInTheDocument()
-    expect(table().queryByRole('button', { name: 'Potvrdi brisanje: Probni tim' })).toBeNull()
-
-    await sayYes(user, 'Obriši tim?')
-
-    await waitFor(() => {
-      expect(table().queryByText('Probni tim')).not.toBeInTheDocument()
-    })
-    expect(table().getAllByRole('row')).toHaveLength(before)
-  }, SLOW)
-})
-
+/**
+ * THE THREE CASES THAT DELETED A TEAM THROUGH THE ROW OF THE OLD SCREEN OF TEAMS WENT WITH IT (phase 3 of the screen „Timovi”, the plan of
+ * 20.12.2026: „Obriši tim” is the cross of the column Akcije and a button of the window „Podaci tima”, and both open the one question „Obriši tim?”).
+ * The question and its answers are measured on that screen (`admin/teamTableScreen.test.tsx`); the focus after a deletion in the rows of the other
+ * screens that delete is measured below and in `admin/deletionSheet.test.tsx`. What the new screen does with the focus after a deletion is not measured
+ * here (see the report of the phase).
+ */
 describe('the focus after a row is deleted', () => {
-  it('goes to the one control on the screen that cannot be the row just deleted', async () => {
-    /**
-     * A SERVER THAT CONFIRMS THE DELETION, WHICH THIS CASE NEEDS SINCE 26.09.2026 AND
-     * WOULD HAVE BEEN GREEN WITHOUT.
-     *
-     * The row acted on here is the FIRST SERVED team, so its delete goes to
-     * `DELETE /api/teams/{id}` (`admin/AdminTeams.tsx`). The disc reader behind these
-     * cases answers by resource name and its pattern is `^\/api\/([a-z]+)$`
-     * (`test/setup.ts`), which an address carrying an id does not match - so the request
-     * came back 404 and the row STAYED, with a refusal drawn beside it.
-     *
-     * **And the assertion below would not have noticed.** `RowActions.deleteRow` moves the
-     * focus before it asks anybody, so the focus lands on „Novi tim" whatever the server
-     * says. The case would have gone on passing while measuring a refused deletion, which
-     * is worse than a red one: the thing it is named after would be the only thing still
-     * true about it.
-     *
-     * **Its own server rather than a branch in `test/setup.ts`**, deliberately: that file
-     * is read by every case in the suite, and three other branches are writing to it this
-     * week. What this case needs is one answer, so it holds one answer.
-     */
-    const server = serverThat(() => null)
-    const user = setupUser()
-    renderAt('/sr/administracija/timovi', 'superadmin')
-
-    const table = () => within(screen.getByRole('table', { name: 'Timovi' }))
-    await screen.findByRole('table', { name: 'Timovi' })
-
-    const remove = first(table().getAllByRole('button', { name: /^Obriši:/ }))
-    const name = must(remove.getAttribute('aria-label'), 'a name on the delete control').replace('Obriši: ', '')
-
-    await user.click(remove)
-    await sayYes(user, 'Obriši tim?')
-
-    /* AND THE ROW REALLY WENT, which is what makes the sentence below about a row that is „no longer on
-       the page" true rather than aspirational. Awaited, because the row leaves on the answer, and so
-       does the focus since 23.10.2026: the question is a sheet over the page, and a sheet that stands
-       keeps the focus inside it. */
-    await waitFor(() => {
-      expect(table().queryByText(name)).not.toBeInTheDocument()
-    })
-
-    /* Without this the focus is on a button that is no longer on the page and
-       the next Tab starts from the top; the move is also the only word a screen
-       reader gets that anything happened. */
-    expect(screen.getByRole('button', { name: 'Novi tim' })).toHaveFocus()
-
-    server.stop()
-  }, SLOW)
-
   it('does not go looking for it where there is none', async () => {
     /* RowActions drawn on its own, without the strip that carries the control.
        Nothing to move the focus to is not a reason to refuse to delete. */
@@ -184,34 +99,6 @@ describe('the focus after a row is deleted', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(cross).toHaveFocus()
   })
-})
-
-describe('the focus when the question is asked from the keyboard', () => {
-  it('goes to the question of the sheet, and not to the document, when the row that asked is the second of the list', async () => {
-    /* PENDING 28269 and 29822. Enter on „Obriši" took the opener out of the page, so the focus fell to
-       the document and the next Tab started the page from the top. A click does not show it. The
-       question is a sheet since 23.10.2026 and the focus goes to its heading, which is read first
-       (`components/Prompt.tsx`); the row that asks is the SECOND, so a sheet that read the first row is
-       told from the right one by the name it carries. */
-    const user = setupUser()
-    renderAt('/sr/administracija/timovi', 'superadmin')
-
-    const table = () => within(screen.getByRole('table', { name: 'Timovi' }))
-    await screen.findByRole('table', { name: 'Timovi' })
-
-    const openers = table().getAllByRole('button', { name: /^Obriši:/ })
-    const second = must(openers[1], 'the delete control of the second row')
-    const name = must(second.getAttribute('aria-label'), 'a name on the delete control').replace('Obriši: ', '')
-
-    second.focus()
-    await user.keyboard('{Enter}')
-
-    const sheet = await theSheet('Obriši tim?')
-
-    expect(within(sheet).getByRole('heading', { name: 'Obriši tim?' })).toHaveFocus()
-    expect(within(sheet).getByText(name)).toBeInTheDocument()
-    expect(document.body).not.toHaveFocus()
-  }, SLOW)
 })
 
 describe('a deleted written page', () => {

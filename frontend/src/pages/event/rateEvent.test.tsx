@@ -11,7 +11,7 @@ import { aWaitingRating, fakeQueue } from '../../test/fakeQueue'
 import { membersAsServed, refused, serverThat } from '../../test/serverAnswers'
 import type { Asked } from '../../test/serverAnswers'
 import type { BtlEvent, Competitor, EventComment, PendingItem } from '../../data/types'
-import { QUEUE } from '../admin/queues'
+
 import { overall, rated } from './overall'
 
 /* EVERY CASE HERE HAS A SERVER IN FRONT OF IT FOR `POST /api/comments`, BECAUSE SINCE
@@ -801,7 +801,7 @@ describe('a comment a moderator lets out', () => {
 
     for (const [address, named] of [
       ['trkacki-profil', 'Trkački profil'],
-      ['timovi', 'Novi timovi'],
+      ['rezultati', 'Red za proveru rezultata'],
     ] as const) {
       await router.navigate(`/sr/administracija/verifikacija/${address}`)
       /* Waited for by the name of the queue that was asked for: the list of
@@ -1322,19 +1322,21 @@ describe('a comment a moderator lets out', () => {
     try {
       const user = setupUser()
 
-      renderAt(`/sr/${QUEUE.teams.path}`, 'moderator')
+      /* THE EDIT IS DECIDED IN ITS WINDOW on the screen „Timovi” (phase 3: the queue „Novi timovi” is gone), the same card
+         with the same button, which `PendingQueue` draws for the one item. */
+      renderAt('/sr/administracija/timovi', 'superadmin')
 
       /* Held first, so that its staying is something this case can see: an answer that was
          never held is absent whether or not the approval dropped it. */
       await loadResource<EventComment[]>('comments')
       expect(arrivedResource('comments')).toBeDefined()
 
-      await user.click(await screen.findByRole('button', { name: 'Odobri' }))
+      await user.click(await screen.findByRole('button', { name: /^Odobri izmenu/ }))
+      await user.click(within(await screen.findByRole('dialog', { name: 'Izmena tima: Dunavski trkači' })).getByRole('button', { name: /^Odobri/ }))
 
-      /* The decision itself still has to land - a card gone from the queue is
-         the only sign this test would otherwise have that anything happened
-         at all - before the absence beside it means something. */
-      await waitFor(() => expect(screen.queryByRole('button', { name: 'Odobri' })).toBeNull())
+      /* The decision itself still has to land - a window closed after the last item is the only sign this test would
+         otherwise have that anything happened at all - before the absence beside it means something. */
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
       expect(arrivedResource('comments')).toBeDefined()
     } finally {
       globalThis.fetch = served

@@ -95,10 +95,13 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'the teams',
-    path: '/sr/administracija/timovi',
+    path: '/sr/administracija/timovi?prikaz=svi',
+    ready: '.team-table table tbody tr',
+    /* The cross of a team in the column Akcije of the screen „Timovi”: „Obriši tim {team}”. */
+    cross: /^Obriši tim /,
     asks: 'Obriši tim?',
     gone: 'Tim je obrisan.',
-    answers: { '/api/me': ME, '/api/teams': sample('teams'), '/api/competitors': sample('competitors') },
+    answers: { '/api/me': ME, '/api/teams': sample('teams'), '/api/competitors': sample('competitors'), '/api/verification': sample('verification') },
   },
   /* THE FOUR PLACES OUTSIDE THE ADMINISTRATION (owner, 24.10.2026, PDL „Odgovori od 24.10.2026 (popodne)"): the
      team's own page, a result on the page of its event, a member's own results and his own rating. They say

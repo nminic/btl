@@ -188,24 +188,6 @@ const SCREENS: Screen[] = [
     words: { open: sr.sponsorLogo.remove, asks: sr.sponsorLogo.removeAsks },
   },
   {
-    /* A team's logo, taken down by the administration in the form of the team (owner, PDL 25.11.2026, „Urednik tima
-       postavlja znak tima slikom”: „da moze i iz administracije”). The first team of the served file has one; once it is
-       down there is no second to take (`leaves`). */
-    name: 'a team\'s logo, taken down by the administration',
-    asks: sr.teamLogo.removeAsks,
-    gone: sr.teamLogo.removed,
-    leaves: true,
-    source: 'admin/TeamLogoModeration.tsx',
-    at: '/sr/administracija/timovi',
-    role: 'superadmin',
-    ask: async () => {
-      await setupUser().click(await screen.findByRole('button', { name: /^Otvori: Dunavski trkači/ }))
-
-      return screen.findByRole('button', { name: sr.teamLogo.remove })
-    },
-    words: { open: sr.teamLogo.remove, asks: sr.teamLogo.removeAsks },
-  },
-  {
     /* And by the member who runs the team, at once (owner, 25.11.2026, „i urednik tima sme da ukloni logo, i to važi
        odmah, bez odobrenja”), on „Izmeni tim”. */
     name: 'a team\'s logo, taken down by its editor',
@@ -454,7 +436,10 @@ describe('a deletion that is out with the server', () => {
   /* SLOW: the program of the whole of `src` is built here, and on a loaded runner that ran past the five seconds of a
      case (CI of PR 945, 21.12.2026: „Test timed out in 5000ms”, the same case passing locally in a fraction of it). */
   it('has a row for every screen that draws the sheet', () => {
-    const found = whoDraws('pages/admin/DeleteSheet.tsx', 'DeleteSheet', ['pages/admin/EntityEditor.tsx'])
+    /* `TeamLogoModeration.tsx` draws it over the window „Logo tima” of the screen „Timovi” since phase 3, where a second dialog stands
+       under the sheet and the walk below, which asks the one dialog on the page, cannot tell them apart; the removal of a logo by
+       the administration, with the sheet it asks in, is measured in `admin/teamLogoModeration.test.tsx`. */
+    const found = whoDraws('pages/admin/DeleteSheet.tsx', 'DeleteSheet', ['pages/admin/EntityEditor.tsx', 'pages/admin/TeamLogoModeration.tsx'])
 
     expect(found.reExports).toEqual([])
     expect(found.draws).toEqual(SCREENS.map((each) => `pages/${each.source}`).sort())

@@ -11,6 +11,7 @@ import { serverThat, type Asked } from '../test/serverAnswers'
 import { SLOW } from '../test/slow'
 import { typeATownTheCodebookKnows } from '../test/town'
 import { setupUser } from '../test/user'
+import { asTheSuperadmin } from '../test/theCardOfTeams'
 
 /**
  * THE NUMBER BESIDE „ADMINISTRACIJA" FOLLOWS THE QUEUE IT COUNTS (PENDING 29561, from the review of
@@ -54,11 +55,12 @@ async function headerCount(): Promise<number> {
   return Number(said?.[1])
 }
 
-/** The number beside the queue of the new teams in the navigation, which the section counts off the
- *  same answer and draws as a digit that a reader hears in words. */
+/** The number beside the screen „Timovi” in the navigation (the row „Novi timovi” is gone since phase 3), which the section
+ *  counts off the same answer and draws as a digit that a reader hears in words, and does not draw at all while nothing
+ *  waits. */
 async function tabCount(): Promise<number> {
-  const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' }))
-  const link = nav.getByRole('link', { name: new RegExp(`^${translate(sr, 'sr', QUEUE.teams.labelKey)}, `) })
+  const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Podaci' }))
+  const link = await nav.findByRole('link', { name: /^Timovi(, |$)/ })
 
   return Number((link.textContent ?? '').replace(/\D/g, ''))
 }
@@ -78,15 +80,25 @@ describe('the counter in the header', () => {
     stops.push(queue.stop)
 
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/verifikacija/timovi', 'moderator', '000002', undefined, DAY)
+    /* THE HEADER IS THE SUM OF THE NUMBERS THE STRIP DRAWS (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)", (c)), and
+       the strip draws the teams on the screen „Timovi", which is the superadmin's alone: a moderator's header does not carry them. So the
+       header is read as the superadmin, before and after, and the member proposes as a competitor in between. */
+    const { router } = renderAt('/sr/administracija/timovi', 'moderator', '000002', undefined, DAY)
+
+    await asTheSuperadmin(user, router)
     const before = await headerCount()
 
+    await user.selectOptions(await screen.findByLabelText('Uloga'), 'competitor')
+    await waitFor(() => {
+      expect(screen.getByLabelText('Uloga')).toHaveValue('competitor')
+    })
     await router.navigate('/sr/novi-tim')
     await user.type(await screen.findByLabelText(/Naziv tima/), 'Trkači Morave')
     await typeATownTheCodebookKnows(user, 'Čačak', 'RS')
     await user.type(screen.getByLabelText(/^Opis tima/), 'Trčimo zajedno već tri godine.')
     await user.click(screen.getByRole('button', { name: 'Pošalji predlog' }))
     await screen.findByRole('heading', { name: 'Predlog je poslat' })
+    await asTheSuperadmin(user, router)
 
     await waitFor(async () => {
       expect(await headerCount()).toBe(before + 1)
@@ -112,7 +124,7 @@ describe('the counter in the header', () => {
 
     stops.push(server.stop)
 
-    renderAt('/sr/administracija/verifikacija/rezultati', 'moderator', '000002', undefined, DAY)
+    renderAt('/sr/administracija/timovi', 'superadmin', '000002', undefined, DAY)
 
     const before = await headerCount()
     const tabBefore = await tabCount()
