@@ -15,7 +15,18 @@ function typedInto(at: EventTarget): boolean {
   return at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement || at instanceof HTMLSelectElement
 }
 
-type Gate = { shut: boolean; first: number; second: number; shownAt: number; before: string; cards: Set<Element> }
+type Gate = {
+  shut: boolean
+  first: number
+  second: number
+  shownAt: number
+  before: string
+  cards: Set<Element>
+  /** Whether the card the new item stands at has not yet been reached by the focus, which is the card to guard. */
+  waiting: boolean
+  /** The one card the gate and the half second guard: the one the focus reached first after the item appeared. */
+  guarded: Element | null
+}
 
 /** The cards of a box, which are the items of the queue it draws. */
 function cardsOf(box: HTMLElement): Set<Element> {
@@ -27,10 +38,14 @@ function theSame(one: Set<Element>, other: Set<Element>): boolean {
 }
 
 /** A new item has appeared: nothing is heard until the second frame after it, and the half second is counted from there. */
-function appears(own: Gate): void {
+function appears(own: Gate, box: HTMLElement): void {
   cancelAnimationFrame(own.first)
   cancelAnimationFrame(own.second)
   own.shut = true
+  /* A card that already holds the focus when the list changes is one the hand walked to while the answer was out, and is no new
+     card; with the focus anywhere else, the queue gives it to the card in turn, and that card is the one to guard. */
+  own.waiting = !box.contains(document.activeElement) || document.activeElement?.closest('li[tabindex]') === null
+  own.guarded = null
   own.first = requestAnimationFrame(() => {
     own.second = requestAnimationFrame(() => {
       own.shut = false
@@ -68,7 +83,7 @@ function appears(own: Gate): void {
  * Timovi hold a reason and a correction, and a held „o” there is a letter held, not a decision.
  */
 export function useTheLettersOfAQueue() {
-  const gate = useRef<Gate>({ shut: true, first: 0, second: 0, shownAt: 0, before: '', cards: new Set() })
+  const gate = useRef<Gate>({ shut: true, first: 0, second: 0, shownAt: 0, before: '', cards: new Set(), waiting: true, guarded: null })
 
   /* A ref that cleans up after itself (React 19): the box is the window's own, so it is put on the page with a new item. */
   const ref = useCallback((box: HTMLDivElement | null) => {
@@ -80,14 +95,14 @@ export function useTheLettersOfAQueue() {
 
     own.before = theLetterThatCameBefore()
     own.cards = cardsOf(box)
-    appears(own)
+    appears(own, box)
 
     const watch = new MutationObserver(() => {
       const now = cardsOf(box)
 
       if (!theSame(now, own.cards)) {
         own.cards = now
-        appears(own)
+        appears(own, box)
       }
     })
 
@@ -98,6 +113,21 @@ export function useTheLettersOfAQueue() {
       windowLeft()
       cancelAnimationFrame(own.first)
       cancelAnimationFrame(own.second)
+    }
+  }, [])
+
+  /* THE CARD THAT JUST APPEARED, and no other (owner, 21.12.2026, PDL „Događaji faza 2 (radna lista)”, (h): „Pola sekunde štiti samo
+     karticu koja se upravo pojavila: posle odluke o kartici 1, strelica do kartice 3 koja je bila na ekranu sve vreme pa O u prvih
+     pola sekunde odobrava karticu 3”): the card the focus reaches first after the item appeared, which is the card the queue
+     gives the focus to once the one before is decided and the card a window has when it is put on the page. A card the hand walks to
+     over the page is guarded by nothing. */
+  const onFocusCapture = useCallback((focused: React.FocusEvent<HTMLElement>) => {
+    const own = gate.current
+    const card = focused.target.closest('li[tabindex]')
+
+    if (own.waiting && card !== null) {
+      own.waiting = false
+      own.guarded = card
     }
   }, [])
 
@@ -114,7 +144,10 @@ export function useTheLettersOfAQueue() {
       return
     }
 
-    if (pressed.repeat || own.shut || isTheQuickSecondPress(letter, own.before, own.shownAt)) {
+    const card = pressed.target instanceof Element ? pressed.target.closest('li[tabindex]') : null
+    const guarded = own.waiting || card === null || card === own.guarded
+
+    if (pressed.repeat || (guarded && (own.shut || isTheQuickSecondPress(letter, own.before, own.shownAt)))) {
       pressed.preventDefault()
       pressed.stopPropagation()
 
@@ -125,5 +158,5 @@ export function useTheLettersOfAQueue() {
     hand.letter = letter
   }, [])
 
-  return { className: 'pending-letters', ref, onPointerDownCapture, onKeyDownCapture }
+  return { className: 'pending-letters', ref, onFocusCapture, onPointerDownCapture, onKeyDownCapture }
 }
