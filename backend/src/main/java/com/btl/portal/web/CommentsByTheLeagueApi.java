@@ -18,10 +18,12 @@ import org.springframework.web.bind.annotation.RestController;
  * one row of {@code event_comment} is one rating, so the row goes, and a rating of marks alone goes the same way. Its
  * translations go with it by the schema ({@code text_translation_event_comment_fk … on delete cascade}, V115).
  *
- * <p><b>Nothing else is written.</b> No trace and no note, (b) of the same entry („Bez traga i bez polja za
- * napomenu”), and nothing to the author: „autor ne dobija poruku” (19.12.2026, the same anchor as above). A rating of
- * the same member that still WAITS is another row in another table and stays in the queue: what was asked about is the
- * published one.
+ * <p><b>Nothing else is written, and nothing else goes.</b> No trace and no note, (b) of the same entry („Bez traga i
+ * bez polja za napomenu”), and nothing to the author: „autor ne dobija poruku” (19.12.2026, the same anchor as above).
+ * The member's newer rating that still WAITS stays in the queue, which is where this road parts from his own deletion
+ * ({@link CommentWriteApi}, which takes both): (f) of the same entry, „Kad administracija briše objavljen komentar,
+ * odlazi samo objavljen zapis; članova novija ocena koja čeka ostaje u radnoj listi”. „Kao kad član sam briše” in (a)
+ * is the marks going with the words, not what waits.
  *
  * <p><b>The row named, and only under the event named.</b> The shape of {@link ResultsByTheLeagueApi#remove}: the
  * comment sits under its event in the address, and a key that names a comment of another event is answered as one that

@@ -294,4 +294,43 @@ describe('the window of the comments from the work list', () => {
     expect(within(window).queryByRole('list', { name: 'Objavljeni' })).toBeNull()
     expect(within(window).queryByRole('heading', { name: 'Čekaju odobrenje' })).toBeNull()
   }, SLOW)
+
+  /* THE ROW OF AN EVENT WHERE A REPORT WAITS AND NO COMMENT DOES, with comments published (review of PR 954, V1): in the
+     work list its column says how many and opens nothing, since the window of the work list holds what waits alone. */
+  it('opens nothing from a row whose comments are all published', async () => {
+    const RUN = {
+      ...COMMENT,
+      queue: 'results',
+      kind: '',
+      subjectId: '',
+      body: '',
+      rating: { organisation: 0, value: 0, ambience: 0 },
+      raceKind: 'distance',
+      distanceKm: 42.2,
+      ascentM: 0,
+      descentM: 0,
+      eventKind: 'race',
+      id: '603',
+      date: '2027-01-26',
+      memberNumber: '000901',
+      who: 'Ana Prva',
+      subject: EDITION.name,
+      raceId: 1096,
+      raceDate: '2027-01-16',
+      seconds: 12600,
+    }
+
+    theServer({ waiting: [RUN, WAITING_ELSEWHERE] })
+    await opened(ADDRESS)
+
+    const row = must(
+      (await screen.findByRole('button', { name: `Podaci događaja: ${EDITION.name}` })).closest('tr'),
+      'the row of the edition in the work list',
+    )
+    const cell = must(row.querySelector('td.event-table__comments'), 'its column of comments')
+
+    expect(cell).toHaveTextContent(/^Komentari 4$/)
+    expect(within(cell).queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  }, SLOW)
 })

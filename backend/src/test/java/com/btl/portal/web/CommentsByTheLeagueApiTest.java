@@ -117,7 +117,8 @@ class CommentsByTheLeagueApiTest {
 
 		assertThat(published()).containsExactlyInAnyOrder(hisOnTheOtherEvent, theNewerOne, marksAlone,
 				ofAMemberWhoIsGone);
-		/* His newer rating that waits is another row and stays in the queue, still waiting. */
+		/* His newer rating that waits stays in the queue, still waiting (PDL „Događaji faza 3 (komentari)”, (f): „odlazi
+		   samo objavljen zapis; članova novija ocena koja čeka ostaje u radnoj listi”). */
 		assertThat(db.sql("select state from verification where id = ?").param(hisWaitingCard)
 				.query(String.class).single()).isEqualTo("waiting");
 		/* And nothing is told to anybody (19.12.2026, „autor ne dobija poruku”). */

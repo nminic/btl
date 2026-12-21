@@ -1198,7 +1198,7 @@ function EventLines({
               name={t('eventTable.work.commentsNamed', { name: event.name, count: commentsWaiting.length })}
               onTask={onTask}
             />
-          ) : commentWords !== '' ? (
+          ) : commentWords !== '' && !inTheWorkList ? (
             /* On the screen „Događaji”, the window of every comment of the event, what waits and what is published
                (faza 3, (e): „pun prozor (čekaju i objavljeni) otvara se sa ekrana „Događaji””), orange while one waits.
                It stays a task the arrows walk to while one waits. */
@@ -1213,6 +1213,10 @@ function EventLines({
             >
               {commentWords}
             </button>
+          ) : commentWords !== '' ? (
+            /* In the work list a row where no comment waits opens nothing: what is published is not a task, and the
+               window of the work list holds only what waits (faza 3, (e)). */
+            <span>{commentWords}</span>
           ) : comments === null ? null : (
             <span className="event-table__quiet">{t('eventTable.noComments')}</span>
           )}
