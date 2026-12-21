@@ -756,6 +756,9 @@ describe('a sentence with a value put into it', () => {
       'rosterScreen.lineSeveral',
       'rosterScreen.membershipOf',
       'rosterScreen.moderationTitle',
+      /* The day the work list takes a man next, said first and in no case, after the letter that went when his address
+         was confirmed (owner, 21.12.2026, Takmičari faza 4, tačka k). */
+      'rosterScreen.nextReminderOn <- formatNumericDate',
       'rosterScreen.paymentOf',
       'rosterScreen.paymentsOf',
       'rosterScreen.reactivateSays <- formatNumericDate, money',
