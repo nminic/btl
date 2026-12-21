@@ -10,7 +10,7 @@ import type { Answers, At } from './support/harness.ts'
  * filtera da bude ovako odvratan? Nisi ga tako crtao”; the draft `predlozi/takmicari/feedback.html`: the search,
  * „Sezona 2027 ▾” and „Import izvoda” in one row, one height, in the style of the fields of the portal).
  *
- * 1. **The search, the season and the import are one height**, the 36px of the bar of the members' screen
+ * 1. **The search, the season, „Filteri” and the import are one height**, the 36px of the bar of the members' screen
  *    (`AdminMembers.css`), and the ones that share a row stand on one line (one middle).
  * 2. **Each is drawn as a field of the portal**: a border of a control and the surface, never the browser's own grey.
  * 3. **The words in them keep 4.5:1** against the ground they stand on, and the season shows its ring of focus.
@@ -83,6 +83,9 @@ async function readTheTools(page: Page) {
     const tools = [
       { name: 'the search', at: document.querySelector('.roster__search input') },
       { name: 'the season', at: document.querySelector('.roster__season') },
+      /* The button „Filteri” of phase 5a, between the season and the import (the draft of phase 5: „Dugme „Filteri” stoji
+         gde je i danas, između izbora sezone i „Import izvoda””). */
+      { name: 'the filters', at: document.querySelector('.roster-panel__button') },
       { name: 'the import', at: document.querySelector('.roster__import') },
     ]
 
@@ -170,7 +173,7 @@ for (const at of WIDTHS) {
       }
 
       if (at.width === 1280) {
-        expect(rows.length, 'at 1280 the three tools are not one row').toBe(1)
+        expect(rows.length, 'at 1280 the four tools are not one row').toBe(1)
 
         /* And the operational filters stand on the same middle as the tools beside them. */
         const filters = await page.evaluate(() => {
