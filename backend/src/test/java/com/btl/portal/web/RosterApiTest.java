@@ -218,8 +218,10 @@ class RosterApiTest {
 		Set<String> money = Set.of("city", "country", "memberships", "payments", "changes", "currency", "expected",
 				"price", "balance", "referrals");
 		Set<String> picture = Set.of("bio", "photo");
+		/* AND THE COLUMN AKCIJE (phase 4): the reset and every last sending; the letter itself is absent on this row, a
+		   member with a number to whom no letter is offered (`RosterLetterApiTest` holds which row offers which). */
 		Set<String> members = Set.of("phone", "viber", "invitation", "emailConfirmed", "mayBeDeleted",
-				"aPaymentHoldsTheDeletion");
+				"aPaymentHoldsTheDeletion", "mayReset", "lastSent");
 
 		assertThat(Answers.fieldsOf(row(rosterFor(OVER_THE_PROFILES), "Rade Renic")))
 				.containsExactlyInAnyOrderElementsOf(union(always, picture));

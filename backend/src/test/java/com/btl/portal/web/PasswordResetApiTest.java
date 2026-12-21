@@ -239,6 +239,10 @@ class PasswordResetApiTest {
 				.param(SecretToken.hashOf(secret)).query(Long.class).single();
 
 		assertThat(opens).isEqualTo(account);
+		/* AND IT IS A SENDING THE COLUMN AKCIJE COUNTS (owner, 21.12.2026, „Poslednje slanje je svako slanje tog pisma,
+		   ko god ga je pokrenuo”). */
+		assertThat(db.sql("select kind from letter_sent where account_id = ?").param(account).query(String.class).list())
+				.containsExactly("newPassword");
 	}
 
 	/**
@@ -405,6 +409,8 @@ class PasswordResetApiTest {
 				.param(account).query(Integer.class).single())
 				.as("the fresh token did not survive a relay that refused the message")
 				.isOne();
+		assertThat(db.sql("select count(*) from letter_sent where account_id = ?").param(account).query(Integer.class)
+				.single()).as("a letter the relay refused is remembered as one that went").isZero();
 	}
 
 	@Test

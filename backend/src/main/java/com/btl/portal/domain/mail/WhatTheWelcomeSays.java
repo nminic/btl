@@ -9,10 +9,12 @@ import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.text.MessageFormat;
+import java.util.EnumSet;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.Set;
 
 /**
  * THE LETTER A MEMBER IS SENT THE MOMENT HIS ADDRESS IS CONFIRMED, AND WHICH OF SIX IT IS.
@@ -117,6 +119,27 @@ public final class WhatTheWelcomeSays {
 		}
 
 		return Optional.of(paysInEuro ? Letter.WITH_PAYPAL : Letter.WITH_A_SLIP);
+	}
+
+	/**
+	 * THE LETTERS THAT ASK FOR MONEY, the ones a reminder of an unpaid fee is (owner, 19.12.2026: „Podsetnik je
+	 * postojeće pismo sa podacima za uplatu”): B, C and G. D, E and F say a season is already his, and there is
+	 * nothing to remind him of.
+	 */
+	public static final Set<Letter> ASKING_FOR_MONEY = EnumSet.of(Letter.WITH_A_SLIP, Letter.WITH_PAYPAL,
+			Letter.THE_BALANCE_COVERS);
+
+	/**
+	 * A LETTER SENT AGAIN AS A REMINDER: its first sentence, the thanks for a confirmed address, is the reminder's own
+	 * (owner, 21.12.2026, chosen with my recommendation, „Podsetnik za neuplaćenu članarinu dobija svoju prvu
+	 * rečenicu”; the words are mine and go to the proofreader), and the rest of the letter is as it is. Every letter
+	 * that asks for money begins with that one sentence and an empty line, and the reminder keeps the empty line.
+	 */
+	public static Said asAReminder(Said letter, MailLanguage in, int season) {
+		String opening = new MessageFormat(words(in).getString("reminder.opening"), Locale.ROOT)
+				.format(new Object[] {String.valueOf(season)});
+
+		return new Said(letter.subject(), opening + letter.body().substring(letter.body().indexOf('\n')));
 	}
 
 	/** The address of „Moja članarina" in the reader's language, built like every other link. */

@@ -238,6 +238,9 @@ class MemberDataWriteApi {
 
 	private final Postman postman;
 
+	/** When each letter went (V128, `TheLettersSent`). */
+	private final TheLettersSent letters;
+
 	private final Portal portal;
 
 	private final TheNamedSuperadmin superadmin;
@@ -245,8 +248,10 @@ class MemberDataWriteApi {
 	MemberDataWriteApi(JdbcClient db, MemberDataApi data, MemberOfAccount memberOfAccount,
 			WhatHeMayDo mayHe, TownNamed towns, ACountryMovesTheMoney money, BalanceBook book,
 			ObjectMapper json, TransactionTemplate inOneTransaction, Clock clock, Postman postman,
-			@Value("${btl.portal.address}") String portalAddress, TheNamedSuperadmin superadmin) {
+			@Value("${btl.portal.address}") String portalAddress, TheNamedSuperadmin superadmin,
+			TheLettersSent letters) {
 
+		this.letters = letters;
 		this.db = db;
 		this.data = data;
 		this.memberOfAccount = memberOfAccount;
@@ -395,6 +400,8 @@ class MemberDataWriteApi {
 					? WhatTheMessageSays.about(made.message(), made.language(), portal, made.link(), made.endsAt(), sex)
 					: WhatTheMessageSays.about(made.message(), portal, made.link(), sex, made.endsAt()),
 					made.address());
+			letters.went(made.account(), made.message() == Message.INVITED_AS_A_MEMBER
+					? TheLettersSent.Kind.INVITATION : TheLettersSent.Kind.CONFIRMATION);
 		} catch (MailException theRelayDidNotTakeIt) {
 			LOG.warn("a link for account {} after the administration corrected its address did not go out;"
 					+ " the token is written and asking again is what gets him out of it",
@@ -748,8 +755,7 @@ class MemberDataWriteApi {
 					endsAt = AnInvitationOfAMember.mint(db, clock, hisAccount, fresh);
 				} else {
 					/* THE LINK TO CONFIRM ENDS AT THE MOMENT `TheMomentAConfirmationLinkEnds` GIVES, and the
-					   letter says that same moment: a correction on the tenth day gives a link that ends on the
-					   fourteenth, not on the seventeenth (PDL 24.10.2026, „Rok nepotvrđene prijave"). */
+					   letter says that same moment. */
 					endsAt = TheMomentAConfirmationLinkEnds.write(db, clock, hisAccount, fresh);
 				}
 

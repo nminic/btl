@@ -335,5 +335,49 @@ class MemberInvitationApiTest {
 		assertThat(answer.getStatus()).isEqualTo(503);
 		assertThat(answer.getContentAsString(StandardCharsets.UTF_8))
 				.isEqualTo("{\"reason\":\"" + MemberInvitationApi.THE_POST_DID_NOT_TAKE_IT + "\"}");
+		assertThat(invitationsRemembered(invited))
+				.as("an invitation the relay refused is remembered as one that went").isZero();
+	}
+
+	/** How many invitations to his account went, by V128. */
+	private long invitationsRemembered(long competitor) {
+		return db.sql("select count(*) from letter_sent l join account a on a.id = l.account_id"
+				+ " where a.competitor_id = ? and l.kind = 'invitation'").param(competitor).query(Long.class).single();
+	}
+
+	private MockHttpServletResponse inviteFromTheWindow(String number, String lastSent) throws Exception {
+		return http.perform(post("/api/members/" + number + "/invitation").with(csrf())
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("{\"seen\": true, \"lastSent\": " + lastSent + "}")
+						.cookie(new Cookie(SessionCookie.NAME, cookies.get(THE_SUPERADMIN))))
+				.andReturn().getResponse();
+	}
+
+	/**
+	 * „SERVER ODBIJA DRUGO SLANJE AKO JE U MEĐUVREMENU POSLATO NOVIJE” (owner, 21.12.2026): the window of the column
+	 * Akcije says which invitation it showed, and a newer one refuses it, with no letter and no link moved. The old
+	 * screen Članovi shows none and is asked nothing. The first man of the fixture (000002) also has no password, and
+	 * his invitations are not his neighbour's: a check against any invitation of anybody would let the second press
+	 * through.
+	 */
+	@Test
+	void aWindowThatShowedAnOlderInvitationIsRefusedAndTheOldScreenIsAskedNothing() throws Exception {
+		assertThat(invite("000002", THE_SUPERADMIN).getStatus()).as("the neighbour's").isEqualTo(200);
+		assertThat(inviteFromTheWindow("000005", "null").getStatus()).as("„nikad”, and true").isEqualTo(200);
+
+		long first = db.sql("select max(l.id) from letter_sent l join account a on a.id = l.account_id"
+				+ " where a.competitor_id = ?").param(invited).query(Long.class).single();
+		long linksBefore = linksOf("password_reset_token", invited);
+
+		MockHttpServletResponse stale = inviteFromTheWindow("000005", "null");
+
+		assertThat(stale.getStatus()).as("„nikad” after one went").isEqualTo(409);
+		assertThat(stale.getContentAsString(StandardCharsets.UTF_8))
+				.isEqualTo("{\"reason\":\"" + RosterLetterApi.A_NEWER_ONE_WENT + "\"}");
+		assertThat(linksOf("password_reset_token", invited)).as("a refused press moved no link").isEqualTo(linksBefore);
+		assertThat(inviteFromTheWindow("000005", String.valueOf(first)).getStatus()).as("the one it showed").isEqualTo(200);
+		assertThat(invite("000005", THE_SUPERADMIN).getStatus()).as("the old screen").isEqualTo(200);
+		verify(postman, times(4)).send(any(Said.class), anyString());
+		assertThat(invitationsRemembered(invited)).isEqualTo(3);
 	}
 }

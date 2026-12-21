@@ -192,6 +192,39 @@ class WhatTheWelcomeSaysTest {
 		}
 	}
 
+	/**
+	 * A REMINDER IS THE SAME LETTER WITH A FIRST SENTENCE OF ITS OWN (owner, 21.12.2026, Takmičari faza 4, (b)): the
+	 * thanks for a confirmed address goes, the season the reminder is about stands in its place, and every other line,
+	 * the subject included, is the letter as it was. Asked of both letters that carry the most below their first line
+	 * and in both languages, with the season of the reminder another than the one the letter names, so an opening that
+	 * read the letter's own season would say 2027.
+	 */
+	@Test
+	void aReminderIsTheLetterWithItsOwnFirstSentenceAndNothingElseChanged() {
+		Said slip = WhatTheWelcomeSays.withASlip(MailLanguage.SERBIAN, Gender.WOMAN, 2027, "R", "A", "3.600,00 RSD",
+				"Članarina za 2027. godinu", PORTAL);
+		Said payPal = WhatTheWelcomeSays.withPayPal(MailLanguage.ENGLISH, Gender.MAN, 2027, "P", "32.00 EUR", "U", PORTAL);
+
+		Said reminded = WhatTheWelcomeSays.asAReminder(slip, MailLanguage.SERBIAN, 2028);
+		Said remindedInEnglish = WhatTheWelcomeSays.asAReminder(payPal, MailLanguage.ENGLISH, 2028);
+
+		assertThat(reminded.subject()).isEqualTo(slip.subject());
+		assertThat(reminded.body()).isEqualTo("Podsećamo te da članarina za 2028. godinu još nije uplaćena."
+				+ slip.body().substring(slip.body().indexOf('\n')));
+		assertThat(remindedInEnglish.subject()).isEqualTo(payPal.subject());
+		assertThat(remindedInEnglish.body()).isEqualTo("A reminder that your membership fee for 2028 has not been paid yet."
+				+ payPal.body().substring(payPal.body().indexOf('\n')));
+		assertThat(reminded.body()).doesNotContain("Hvala što si potvrdi");
+		assertThat(remindedInEnglish.body()).doesNotContain("Thank you for confirming");
+	}
+
+	/** The letters a reminder may be are the three that ask for money, and the three that say a season is his are not. */
+	@Test
+	void onlyTheLettersThatAskForMoneyAreReminders() {
+		assertThat(WhatTheWelcomeSays.ASKING_FOR_MONEY)
+				.containsExactlyInAnyOrder(Letter.WITH_A_SLIP, Letter.WITH_PAYPAL, Letter.THE_BALANCE_COVERS);
+	}
+
 	@Test
 	void anAmountIsWrittenAsItsReaderWritesOne() {
 		assertThat(WhatTheWelcomeSays.amount(new BigDecimal("3600"), "RSD", MailLanguage.SERBIAN))
@@ -230,6 +263,9 @@ class WhatTheWelcomeSaysTest {
 					.collect(Collectors.toSet());
 
 			expected.add(Letter.WITH_A_SLIP.key() + ".caption");
+			/* THE FIRST SENTENCE OF A REMINDER, which replaces the first sentence of a letter that asks for money (owner,
+			   21.12.2026, Takmičari faza 4, (b)); a sentence and not a letter, so it is no seventh key of Letter. */
+			expected.add("reminder.opening");
 
 			assertThat(WhatTheWelcomeSays.words(in).keySet())
 					.as("the words in %s and the six letters no longer name the same things", in)

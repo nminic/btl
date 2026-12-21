@@ -94,7 +94,7 @@ class TheLetterAfterTheAddress {
 	 * @param account the account whose address was confirmed by the caller's own statement
 	 */
 	void sendTo(long account) {
-		Written letter = inOneTransaction.execute(writing -> written(account));
+		Written letter = inOneTransaction.execute(writing -> written(account, false));
 
 		if (letter == null) {
 			return;
@@ -112,13 +112,52 @@ class TheLetterAfterTheAddress {
 		}
 	}
 
-	private Written written(long account) {
-		Reader reader = db.sql("select a.email, a.mail_language, a.competitor_id, c.gender from account a"
+	/**
+	 * THE REMINDER OF AN UNPAID FEE, sent by the administration from the column Akcije (owner, 19.12.2026: „Podsetnik
+	 * je postojeće pismo sa podacima za uplatu; šalje ga administrator klikom”), with its own first sentence instead
+	 * of the thanks for a confirmed address (owner, 21.12.2026, „Podsetnik za neuplaćenu članarinu dobija svoju prvu
+	 * rečenicu”). Only a letter that asks for money is a reminder: none of the letters that say a season is already
+	 * his, and nothing where the letter after the address would say nothing.
+	 *
+	 * <p>Sent HERE and not left to the caller, and a relay that does not take it is thrown to the caller, which says
+	 * so on the screen („Prozor kaže da pismo nije poslato”, the plan of 20.12.2026).
+	 *
+	 * @return whether there was a reminder to send; {@code false} sends nothing
+	 * @throws MailException when the relay did not take it
+	 */
+	boolean remind(long account) {
+		Written letter = inOneTransaction.execute(writing -> written(account, true));
+
+		if (letter == null) {
+			return false;
+		}
+
+		if (letter.slip() == null) {
+			postman.send(letter.said(), letter.to());
+		} else {
+			postman.sendWith(letter.said(), letter.to(), letter.slip());
+		}
+
+		return true;
+	}
+
+	private Reader readerOf(long account) {
+		return db.sql("select a.email, a.mail_language, a.competitor_id, c.gender from account a"
 				+ " left join competitor c on c.id = a.competitor_id where a.id = ?")
 				.param(account)
 				.query((row, i) -> new Reader(row.getString(1), MailLanguage.ofTheColumn(row.getString(2)),
 						row.getObject(3, Long.class), row.getString(4) == null ? null : Gender.ofTheColumn(row.getString(4))))
 				.single();
+	}
+
+	private Written written(long account, boolean asAReminder) {
+		java.util.function.Predicate<Letter> onlyAReminder = asAReminder ? WhatTheWelcomeSays.ASKING_FOR_MONEY::contains : null;
+
+		return written(account, onlyAReminder);
+	}
+
+	private Written written(long account, java.util.function.Predicate<Letter> onlyAReminder) {
+		Reader reader = readerOf(account);
 
 		/* AN ACCOUNT THAT NAMES NO MEMBER HAS NO MEMBERSHIP TO BE TOLD ABOUT: a moderator who does
 		   not race, invited and taking his account over through the same link. `GET
@@ -135,11 +174,18 @@ class TheLetterAfterTheAddress {
 				owed.numberHeAlreadyHas() != null, today.coveredByTheBalance(),
 				today.fee().currency().isEuro()).orElse(null);
 
-		if (letter == null) {
+		if (letter == null || onlyAReminder != null && !onlyAReminder.test(letter)) {
 			return null;
 		}
 
 		MailLanguage in = reader.language();
+		Written written = writtenOut(letter, reader, me, owed, in);
+
+		return onlyAReminder == null ? written
+				: new Written(written.to(), WhatTheWelcomeSays.asAReminder(written.said(), in, owed.season()), written.slip());
+	}
+
+	private Written writtenOut(Letter letter, Reader reader, long me, MembershipInvoice.Invoice owed, MailLanguage in) {
 
 		if (letter == Letter.WITH_A_SLIP) {
 			Balance.Settlement slip = invoice.asTheSlipPromises(me, owed);

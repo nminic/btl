@@ -275,6 +275,9 @@ class GroupEntryTest {
 
 		assertThat(theLetterTo(stored)).as("no letter reached the second man's own address")
 				.isNotNull();
+		/* EACH INVITATION IS A SENDING THE COLUMN AKCIJE COUNTS (owner, 21.12.2026). */
+		assertThat(db.sql("select l.kind from letter_sent l join account a on a.id = l.account_id where a.email = ?")
+				.param(stored).query(String.class).list()).containsExactly("invitation");
 	}
 
 	/**

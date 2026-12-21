@@ -39,7 +39,9 @@
       "mayBeDeleted": false,
       "aPaymentHoldsTheDeletion": false,
       "bio": "none",
-      "photo": "approved"
+      "photo": "approved",
+      "mayReset": true,
+      "lastSent": {}
     },
     {
       "competitorId": 102,
@@ -91,7 +93,9 @@
       "mayBeDeleted": false,
       "aPaymentHoldsTheDeletion": false,
       "bio": "approved",
-      "photo": "none"
+      "photo": "none",
+      "mayReset": true,
+      "lastSent": {}
     },
     {
       "competitorId": 103,
@@ -131,7 +135,9 @@
       "mayBeDeleted": false,
       "aPaymentHoldsTheDeletion": false,
       "bio": "approved",
-      "photo": "approved"
+      "photo": "approved",
+      "mayReset": true,
+      "lastSent": {}
     },
     {
       "competitorId": 104,
@@ -187,7 +193,9 @@
       "mayBeDeleted": false,
       "aPaymentHoldsTheDeletion": false,
       "bio": "waiting",
-      "photo": "approved"
+      "photo": "approved",
+      "mayReset": true,
+      "lastSent": {}
     },
     {
       "competitorId": 105,
@@ -256,7 +264,14 @@
       "mayBeDeleted": false,
       "aPaymentHoldsTheDeletion": false,
       "bio": "approved",
-      "photo": "approved"
+      "photo": "approved",
+      "mayReset": true,
+      "lastSent": {
+        "newPassword": {
+          "id": 4,
+          "at": "2026-12-18T14:05:00Z"
+        }
+      }
     },
     {
       "competitorId": 106,
@@ -313,7 +328,9 @@
       "mayBeDeleted": false,
       "aPaymentHoldsTheDeletion": false,
       "bio": "approved",
-      "photo": "waiting"
+      "photo": "waiting",
+      "mayReset": true,
+      "lastSent": {}
     },
     {
       "competitorId": 107,
@@ -364,7 +381,15 @@
       "mayBeDeleted": false,
       "aPaymentHoldsTheDeletion": false,
       "bio": "none",
-      "photo": "none"
+      "photo": "none",
+      "letter": "invitation",
+      "mayReset": false,
+      "lastSent": {
+        "invitation": {
+          "id": 5,
+          "at": "2026-12-10T09:30:00Z"
+        }
+      }
     },
     {
       "competitorId": 108,
@@ -405,7 +430,9 @@
       "mayBeDeleted": false,
       "aPaymentHoldsTheDeletion": true,
       "bio": "none",
-      "photo": "none"
+      "photo": "none",
+      "mayReset": true,
+      "lastSent": {}
     },
     {
       "competitorId": 109,
@@ -442,7 +469,15 @@
       "mayBeDeleted": true,
       "aPaymentHoldsTheDeletion": false,
       "bio": "none",
-      "photo": "none"
+      "photo": "none",
+      "letter": "confirmation",
+      "mayReset": false,
+      "lastSent": {
+        "confirmation": {
+          "id": 7,
+          "at": "2026-12-05T08:12:00Z"
+        }
+      }
     },
     {
       "competitorId": 110,
@@ -480,7 +515,10 @@
       "mayBeDeleted": true,
       "aPaymentHoldsTheDeletion": false,
       "bio": "none",
-      "photo": "none"
+      "photo": "none",
+      "letter": "reminder",
+      "mayReset": true,
+      "lastSent": {}
     }
   ]
 }

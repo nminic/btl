@@ -643,6 +643,8 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				"league.league_logo_fk set null",
 				"league_race.league_race_league_fk cascade",
 				"league_race.league_race_race_fk cascade",
+				/* V128. A letter that went is a fact about an account and nothing once the account is gone. */
+				"letter_sent.letter_sent_account_fk cascade",
 				/* V22, AND ITS FIRST HALF HELD UNTIL V79. A membership is a fact ABOUT a member and
 				   means nothing without him, the same as his payment and his team membership, so both
 				   keys CASCADE - until the owner decided on 29.10.2026 that the bookkeeping outlives

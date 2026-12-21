@@ -237,6 +237,9 @@ class CompetitorWriteApi {
 
 	private final Postman postman;
 
+	/** When each letter went (V128, `TheLettersSent`). */
+	private final TheLettersSent letters;
+
 	private final Clock clock;
 
 	/** One home for „where is he from", asked by this route and by {@link RegistrationApi}. */
@@ -272,9 +275,10 @@ class CompetitorWriteApi {
 			Postman postman, Clock clock, ATownFromTheCodebookOrTyped towns,
 			@Value("${btl.photos.folder}") String folder,
 			@Value("${btl.portal.address}") String address, WhatFacebookHasRead facebookHasRead,
-			StatementApi statements) {
+			StatementApi statements, TheLettersSent letters) {
 
 		this.db = db;
+		this.letters = letters;
 		this.emptyTeams = emptyTeams;
 		this.inOneTransaction = inOneTransaction;
 		this.namedSuperadmin = namedSuperadmin;
@@ -393,11 +397,11 @@ class CompetitorWriteApi {
 	 * THE DELETING ITSELF, ONCE EVERY REFUSAL IS BEHIND: his account, him, the other half of every
 	 * pair he was in told, a team he was the last of gone, and the file of his picture.
 	 *
-	 * <p><b>Package visible because a second door uses it, and it is the same act.</b> The owner,
-	 * 23.10.2026: a registration not confirmed in seven days is deleted by itself, and so is a member
-	 * the administration entered who set no password and has neither a payment nor a number
-	 * ({@link UnconfirmedAccountsAreSwept}). That is a member deleted with his account, and a second
-	 * copy of these lines would be a second place to forget his pairs, his team or his picture.
+	 * <p><b>Package visible because other doors use it, and it is the same act</b>: a member deleting himself
+	 * ({@link MeLeavingApi}), a registration the administration deletes ({@link ARegistrationIsDeletedApi}) and an
+	 * account past its keeping ({@link ProfilesPastTheirKeepingAreDeleted}). A second copy of these lines would be a
+	 * second place to forget his pairs, his team or his picture. (Until 21.12.2026 a sweep of unconfirmed
+	 * registrations called it too; „Nepotvrđena prijava se ne briše sama”, owner, 19.12.2026.)
 	 * Whoever calls this has already decided he goes, and calls it inside the transaction that
 	 * decided it.
 	 */
@@ -416,8 +420,7 @@ class CompetitorWriteApi {
 	 * ({@link StatementApi#writeDownTheLinesPairedWith}, review of PR 943, round 3), so this hold is about that outcome
 	 * and not about a cycle. The roads that held him before calling ({@link MeLeavingApi},
 	 * {@link ARegistrationIsDeletedApi}, {@link ProfilesPastTheirKeepingAreDeleted}) take the same row again and wait
-	 * for nobody; the administration's own road and {@link UnconfirmedAccountsAreSwept}, which held only his account,
-	 * take it here.
+	 * for nobody; the administration's own road, which held only his account, takes it here.
 	 */
 	private void holdTheMember(long gone) {
 		db.sql("select id from competitor where id = ? for update").param(gone).query(Long.class).optional();
@@ -1076,9 +1079,8 @@ class CompetitorWriteApi {
 	 * role is a form somebody enters a superadmin with.
 	 */
 	private Optional<Made> accountFor(Reading reading, Timestamp now) {
-		/* `created_at` IS WRITTEN HERE and not left to V72's `now()`: the fourteenth day of an
-		   unconfirmed account, and so the end of his invitation, is counted from it against this
-		   server's clock (`WhatTimeItIs`, `AnInvitationOfAMember`). */
+		/* `created_at` IS WRITTEN HERE and not left to V72's `now()`: the day of the registration is read off it
+		   against this server's clock (`WhatTimeItIs`), by the column „Datum prijave” and by the reminder. */
 		return db.sql("insert into account (first_name, last_name, email, role_id, created_at)"
 						+ " values (?, ?, ?, (select id from role where code = 'competitor'), ?)"
 						+ " on conflict ((lower(email))) do nothing"
@@ -1188,6 +1190,7 @@ class CompetitorWriteApi {
 			postman.send(WhatTheMessageSays.about(Message.INVITED_AS_A_MEMBER, portal,
 					invitation.link(), TheSexOfAMember.ofTheAccount(db, invitation.account()).orElseThrow(),
 					invitation.endsAt()), invitation.to());
+			letters.went(invitation.account(), TheLettersSent.Kind.INVITATION);
 		} catch (MailException theRelayDidNotTakeIt) {
 			LOG.warn("an invitation to somebody entered in a group did not go out; a password"
 					+ " reset request at the same address is what gets him another link",
