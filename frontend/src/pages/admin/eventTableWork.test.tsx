@@ -2,7 +2,7 @@ import { act, configure, fireEvent, screen, waitFor, within } from '@testing-lib
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import { formatDuration } from '../../i18n/format'
-import { must } from '../../test/at'
+import { inputElement, must } from '../../test/at'
 import servedComments from '../../test/mock/comments.json'
 import servedEvents from '../../test/mock/events.json'
 import servedRaces from '../../test/mock/races.json'
@@ -1130,6 +1130,99 @@ describe('the windows of a run, further', () => {
 
     fireEvent.error(within(other).getByRole('img'))
     expect(await within(other).findByText('Slika se ne može učitati, pa se ne može ni odobriti. Odbijanje radi.')).toBeInTheDocument()
+  }, SLOW)
+
+  it('sends nothing for „Odobri” pressed before the picture is seen, and names the picture it saw once it is', async () => {
+    /* Told off and not switched off, so the press reaches the decision, which refuses it (`runDecision.ts`, `decide`):
+       the owner's „I odobravanje slike traži viđenu sliku.” And once seen, the approval names the picture by its key
+       (`verificationWrites.ts`, `namingTheProof`), so a picture that moved on is refused by the route. Asked of the
+       window of a report since phase 4 of „Događaji”, where the queue of results that asked it went. */
+    const user = setupUser()
+    const server = theServer([{ ...A, photoId: 77 }, B])
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+
+    const window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+    const approve = within(window).getByRole('button', { name: 'Odobri (O)' })
+
+    fireEvent.click(approve)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(writes(server.asked), 'an approval left over a picture nobody has seen').toEqual([])
+
+    fireEvent.load(within(window).getByRole('img'))
+    await waitFor(() => expect(approve).toHaveAttribute('aria-disabled', 'false'))
+    fireEvent.click(approve)
+
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    expect(JSON.parse(String(must(writes(server.asked)[0], 'the decision').init?.body))).toMatchObject({
+      approved: true,
+      seenPhotoId: 77,
+    })
+  }, SLOW)
+
+  it('sends one decision for two presses of „Odobri” with nothing awaited between them', async () => {
+    /* The second press lands before the first has drawn the button told off, and the decision that is out holds it back
+       (`runDecision.ts`, `whileNothingElseIsOut`). */
+    const user = setupUser()
+    const server = theServer()
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
+
+    const window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+    const approve = within(window).getByRole('button', { name: 'Odobri (O)' })
+
+    fireEvent.click(approve)
+    fireEvent.click(approve)
+
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(writes(server.asked), 'two presses sent two decisions').toHaveLength(1)
+  }, SLOW)
+
+  it('takes a figure typed into the correction, sends nothing while a box is wrong, and holds „Odustani” while it is out', async () => {
+    const user = setupUser()
+    let answer: (value: Response) => void = () => undefined
+
+    theServer()
+
+    const server = serving((path, init) =>
+      path === '/api/verification/502/decision' && init?.method === 'POST'
+        ? new Promise<Response>((resolve) => (answer = resolve))
+        : null,
+    )
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
+
+    const window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+
+    await drawn()
+    await user.keyboard('i')
+
+    const panel = within(within(window).getByRole('group', { name: 'Ispravka pre odluke' }))
+    const box = must(panel.getAllByRole('textbox')[0], 'the first figure')
+    const was = inputElement(box).value
+
+    await user.clear(box)
+    await user.type(box, 'x')
+    expect(box).toHaveValue('x')
+
+    await user.click(panel.getByRole('button', { name: /^Odobri sa ispravkom/ }))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(writes(server.asked), 'a correction with a wrong box was sent').toEqual([])
+
+    await user.clear(box)
+    await user.type(box, was)
+    await user.click(panel.getByRole('button', { name: /^Odobri sa ispravkom/ }))
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+
+    await user.click(panel.getByRole('button', { name: 'Odustani' }))
+    expect(within(window).getByRole('group', { name: 'Ispravka pre odluke' }), 'the panel went while its approval was out').toBeInTheDocument()
+
+    act(() => answer(json({ id: 502, state: 'approved' })))
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Ispravka pre odluke' })).toBeNull())
   }, SLOW)
 
   it('keeps the box of a refusal while it is out, and lets nothing but the answer close it', async () => {

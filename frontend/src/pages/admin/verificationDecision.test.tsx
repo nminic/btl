@@ -308,6 +308,39 @@ describe('a decision on a queue served by the pending screen', () => {
     }
   })
 
+  it('reads nothing again where the route refuses deleting a comment, which names no picture and no text', async () => {
+    /* The other side of `drewWhatItNames` on a refusal (`PendingQueue.tsx`, `handBack`): a refusal about a picture or a
+       biography says the list is stale and reads it again, and a comment names neither, so the card says the route's
+       sentence and nothing is read. In the window of the comments of an event since phase 4 of „Događaji”. */
+    const user = setupUser()
+    let reads = 0
+    const server = serverThat((path, init) => {
+      if (path === '/api/verification' && (init?.method ?? 'GET') === 'GET') {
+        reads += 1
+
+        return null
+      }
+
+      return init?.method === 'POST' && path.includes('/decision') ? refusal() : null
+    })
+
+    try {
+      renderAt(THE_COMMENTS_WAITING, 'superadmin', null, undefined, null, <Decided />)
+
+      const first = within(must(within(await openTheWaitingComments(user)).getAllByRole('listitem')[0], 'the comment'))
+      const before = reads
+
+      await user.click(first.getByRole('button', { name: /^Obriši:/ }))
+      await user.click(await screen.findByRole('button', { name: 'Obriši komentar' }))
+
+      expect(await first.findByRole('alert')).toHaveTextContent('O stavci je već odlučeno.')
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(reads, 'the list was read again over a refusal about a comment').toBe(before)
+    } finally {
+      server.stop()
+    }
+  })
+
   it('sends one for a picture and one for a text, which are two sorts on one queue', async () => {
     /* PDL P28a: the racing profile carries both, and the schema is what tells them
        apart - `verification.photo_id` - which is how `VerificationWriteApi` chooses

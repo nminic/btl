@@ -1,4 +1,4 @@
-import { configure, getConfig, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, getConfig, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import type { BtlEvent, Race, Result } from '../../data/types'
@@ -530,6 +530,27 @@ describe('the window „Podaci događaja”', () => {
     expect(screen.getByRole('treegrid', { name: 'Događaji (administracija)' })).toBeInTheDocument()
 
     await user.click(within(sheet).getByRole('button', { name: 'Zatvori' }))
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    await waitFor(() => {
+      expect(router.state.location.search).toBe('?godina=2026')
+    })
+  }, SLOW)
+
+  it('gives the list its choice back when the window is left by an address that names none', async () => {
+    /* The way out that is not „Zatvori”: the back of the browser, or a link of the page that names the bare screen. The
+       choice the list stood on when the window opened comes back with it (`EventTable.tsx`, `beforeTheWindow`). */
+    const user = setupUser()
+    const { router } = await opened(`${ADDRESS}?godina=2026`)
+
+    await user.click(rowOf(OF_TODAY.name).querySelector('.event-table__open') ?? document.body)
+    await screen.findByRole('dialog', { name: `Podaci događaja: ${OF_TODAY.name}` })
+
+    await act(async () => {
+      await router.navigate(ADDRESS)
+    })
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull()
