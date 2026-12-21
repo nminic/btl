@@ -247,6 +247,70 @@ for (const at of NARROW) {
   }
 }
 
+/* THE MARK „NEBODOVANA TRKA” BESIDE THE NAME (owner, 21.12.2026, PDL „Događaji faza 4 (prelaz)”, (a): „Tabela Događaja nosi
+   sitnu sivu oznaku „nebodovan” uz naziv događaja čije se trke ne boduju”), asked on every event of a page by serving every
+   event as unscored, with the longest names of the sample: on a desktop the row keeps its one line and its height and the
+   name is what is cut, never the mark; on a card the mark stands whole inside the card, under the name where the line has no
+   room for both. Nothing scrolls sideways at any of the three widths. */
+const ALL_UNSCORED: Answers = {
+  ...LONG,
+  '/api/events': (LONG['/api/events'] as Served[]).map((one) => ({ ...one, kind: 'unscored' })),
+}
+
+for (const at of [{ width: 1280, text: 100, height: 800 }, ...NARROW] satisfies At[]) {
+  for (const { path, language } of LANGUAGES) {
+    test(`the mark of an unscored event stands whole beside the longest name, ${language}, at ${label(at)}`, async ({ open }) => {
+      const { page, probe } = await open(at, path, READY, ALL_UNSCORED)
+
+      expect(probe.sideways, 'the page scrolls sideways').toBe(0)
+
+      const seen = await page.evaluate(() =>
+        [...document.querySelectorAll('.event-table__row--event')].map((row) => {
+          const mark = row.querySelector('.event-table__unscored')
+          const name = row.querySelector('.event-table__open')
+          const cell = row.querySelector('td.event-table__name')
+
+          if (!(mark instanceof HTMLElement) || !(name instanceof HTMLElement) || !(cell instanceof HTMLElement)) {
+            return null
+          }
+
+          const box = mark.getBoundingClientRect()
+          const room = cell.getBoundingClientRect()
+          const style = getComputedStyle(cell)
+
+          return {
+            words: mark.textContent ?? '',
+            width: box.width,
+            whole: mark.scrollWidth <= mark.clientWidth + 0.5,
+            inside: box.right <= room.right - parseFloat(style.paddingRight) + 0.5 && box.left >= room.left - 0.5,
+            nameCut: name.scrollWidth > name.clientWidth + 0.5,
+            height: row.getBoundingClientRect().height,
+            table: getComputedStyle(row).display === 'table-row',
+          }
+        }),
+      )
+
+      expect(seen.length, 'a page of events').toBeGreaterThan(0)
+
+      for (const one of seen) {
+        expect(one, 'an event served as unscored draws no mark').not.toBeNull()
+        expect(one?.words).toBe(language === 'sr' ? 'Nebodovana trka' : 'Unscored race')
+        expect(one?.width, 'the mark draws no box').toBeGreaterThan(0)
+        expect(one?.whole, 'the mark is cut').toBe(true)
+        expect(one?.inside, 'the mark stands outside its cell').toBe(true)
+
+        if (one?.table === true) {
+          expect(Math.abs((one?.height ?? 0) - 38), 'a row of an event with the mark is not 38px tall').toBeLessThanOrEqual(0.5)
+        }
+      }
+
+      if (at.width === 1280) {
+        expect(seen.some((one) => one?.nameCut === true), 'no longest name gave way to the mark').toBe(true)
+      }
+    })
+  }
+}
+
 test('a card says the same numbers as the table, sr, at 360px against 1280px', async ({ open }) => {
   const wide = await open({ width: 1280, text: 100, height: 800 }, LANGUAGES[0].path, READY, SAMPLE)
 
