@@ -5,10 +5,6 @@ import { hand, isTheQuickSecondPress, theLetterThatCameBefore, windowLeft } from
 /** The letters of a card that decide it, as `PendingQueue` hears them (`KEYED`). */
 const DECIDING = new Set([KEY.approve, KEY.refuse, KEY.amend].map((one) => one.toLowerCase()))
 
-/** The keys that move the focus from card to card, and how long after one of them a focus on a card is the hand's own. */
-const MOVING = new Set(['tab', 'arrowdown', 'arrowup', 'j', 'k'])
-const MOVED_BY_HAND = 100
-
 /** Whether a key was pressed in something that is typed into, where a letter is a letter and is never the hand of a decision. */
 function typedInto(at: EventTarget): boolean {
   return at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement || at instanceof HTMLSelectElement
@@ -27,25 +23,13 @@ function typedInto(at: EventTarget): boolean {
  * Takmičari and Timovi hold a reason and a correction, and a held „o” there is a letter held, not a decision.
  */
 export function useTheLettersOfAQueue() {
-  const gate = useRef({ shut: false, first: 0, second: 0, shownAt: 0, before: '', movedAt: Number.NEGATIVE_INFINITY })
+  const gate = useRef({ shut: false, first: 0, second: 0, shownAt: 0, before: '' })
 
   useEffect(() => {
     const own = gate.current
     own.before = theLetterThatCameBefore()
-    /* The half second of (e) is measured from the new task appearing (owner, 21.12.2026), which for a window is its being put on the page. */
-    own.shownAt = performance.now()
-
-    /* Heard on the document: the Tab that brings the focus into the box is pressed outside it, at the title of the window. */
-    const moving = (pressed: KeyboardEvent) => {
-      if (MOVING.has(pressed.key.toLowerCase())) {
-        own.movedAt = performance.now()
-      }
-    }
-
-    document.addEventListener('keydown', moving, true)
 
     return () => {
-      document.removeEventListener('keydown', moving, true)
       windowLeft()
       cancelAnimationFrame(own.first)
       cancelAnimationFrame(own.second)
@@ -57,12 +41,6 @@ export function useTheLettersOfAQueue() {
       return
     }
     const own = gate.current
-
-    /* A focus that a hand moved with Tab or an arrow is no new task and no card nobody has seen: the gate stays open and the half second is not started again (owner, 21.12.2026: the half second is measured only from a new task appearing). */
-    if (performance.now() - own.movedAt < MOVED_BY_HAND) {
-      return
-    }
-
     cancelAnimationFrame(own.first)
     cancelAnimationFrame(own.second)
     own.shut = true

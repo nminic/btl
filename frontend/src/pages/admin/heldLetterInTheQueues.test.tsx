@@ -172,22 +172,6 @@ for (const one of SCREENS) {
       return { user, opened, card }
     }
 
-    it('lets an O pressed at once after the hand moved the focus to the card with Tab decide it: the half second is measured from a new task, not from a Tab', async () => {
-      const user = setupUser()
-      const opened = await one.open(user)
-
-      await waitFor(() => expect(theCardIn(opened.first())).toBeInTheDocument())
-      await drawn()
-
-      for (let step = 0; step < 6 && document.activeElement !== theCardIn(opened.first()); step += 1) {
-        await user.tab()
-      }
-
-      expect(document.activeElement).toBe(theCardIn(opened.first()))
-      await user.keyboard('o')
-      await waitFor(() => expect(decisions(opened.server.asked)).toHaveLength(1))
-    }, SLOW)
-
     it('counts an O held down as one press: the repeats decide nothing of the next task', async () => {
       const { opened, card } = await afterTheFirst()
 
