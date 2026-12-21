@@ -1,4 +1,4 @@
-import { asTheSuperadmin, theHeadingOfTheCard } from '../../test/theCardOfTeams'
+import { asTheSuperadmin, theHeadingOfTheCard, theRowOfTheTeam } from '../../test/theCardOfTeams'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { configure, screen, waitFor, within } from '@testing-library/react'
@@ -79,18 +79,15 @@ describe('the way to change a team', () => {
        ekran je i dalje davao „Izmeni" članu koga je moderator upravo zamenio, a
        njegova odobrena izmena se upisivala u zapis tima (review, 05.09.2026). */
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000001')
+    const { router } = renderAt('/sr/administracija/timovi', 'superadmin', '000001')
 
-    const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
-    const row = must(
-      listed.getAllByRole('row').find((one) => /Dunavski trkači/.test(one.textContent ?? '')),
-      'the row of the team being handed over',
-    )
+    await user.click(within(await theRowOfTheTeam(user, /Dunavski trkači/)).getByRole('button', { name: 'Dunavski trkači' }))
 
-    await user.click(within(row).getByRole('button', { name: /^Otvori/ }))
-    await user.selectOptions(await screen.findByLabelText(/Organizator tima/), '000007')
-    /* The form's own button, and not the one of the team's logo in the box beneath it („Sačuvaj logo”). */
-    await user.click(screen.getByRole('button', { name: /^Sačuvaj$/ }))
+    const window = await screen.findByRole('dialog', { name: 'Podaci tima: Dunavski trkači' })
+
+    await user.selectOptions(within(window).getByLabelText(/^Organizator tima/), '000007')
+    await user.click(within(window).getByRole('button', { name: 'Sačuvaj' }))
+    await user.click(await within(window).findByRole('button', { name: 'Nazad na spisak' }))
 
     await router.navigate('/sr/tim/dunavski-trkaci')
     await screen.findByRole('heading', { level: 1, name: 'Dunavski trkači' })
@@ -100,7 +97,7 @@ describe('the way to change a team', () => {
     await router.navigate('/sr/tim/dunavski-trkaci/izmena')
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/sr')
+      expect(router.state.location.pathname, 'the member was not sent to the front page').toBe('/sr')
     })
   }, SLOW)
 
@@ -671,12 +668,20 @@ describe('a change waiting on the queue of teams', () => {
     router: { navigate: (to: string) => Promise<void> },
     name: string,
     slug = 'dunavski-trkaci',
+    opensOn = '',
   ) => {
     await router.navigate(`/sr/tim/${slug}/izmena`)
+
+    /* Typed over once the form says what the team is called NOW: a decision drops the teams, and the form that arrives with the
+       read after it is seeded again over whatever was typed meanwhile. */
+    if (opensOn !== '') {
+      await screen.findByDisplayValue(opensOn)
+    }
+
     await user.clear(await screen.findByLabelText(/Naziv tima/))
     await user.type(screen.getByLabelText(/Naziv tima/), name)
     await user.click(screen.getByRole('button', { name: 'Pošalji izmenu' }))
-    await theHeadingOfTheCard(user, 'Izmena je poslata')
+    await screen.findByRole('heading', { name: 'Izmena je poslata' })
   }
 
   it('leaves one card of the team, with the words sent last, when a second change is sent while the first waits', async () => {
@@ -724,7 +729,7 @@ describe('a change waiting on the queue of teams', () => {
       expect(decisionsSent()).toHaveLength(1)
     })
 
-    await sendAChange(user, router, 'Dunavski klub', 'dunavska-druzina')
+    await sendAChange(user, router, 'Dunavski klub', 'dunavska-druzina', 'Dunavska družina')
     await asTheSuperadmin(user, router)
 
     expect(await theHeadingOfTheCard(user, 'Dunavski klub')).toBeVisible()
@@ -947,37 +952,11 @@ describe('a change waiting on the queue of teams', () => {
     expect(sent.seenTeam).toEqual({ name: 'Dunavska družina', city: 'Novi Sad', country: 'RS', bio: DUNAV.bio, link: DUNAV.link })
   }, SLOW)
 
-  it('leaves the correction of another card of the same queue where it was when the 409 reads it again', async () => {
-    const user = setupUser()
-    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
-
-    await sendAChange(user, router, 'Dunavska družina')
-    await asTheSuperadmin(user, router)
-
-    const other = await theHeadingOfTheCard(user, 'Timočka trkačka družina')
-    const theirs = within(must(other.closest('li'), 'the card of another proposal'))
-
-    await user.click(theirs.getByRole('button', { name: 'Ispravi' }))
-    await user.clear(theirs.getByLabelText('Mesto'))
-    await user.type(theirs.getByLabelText('Mesto'), 'Bor')
-
-    const first = screen.getByRole('heading', { name: 'Dunavska družina' })
-
-    await sendBehindHisBack('Dunavski klub', THE_NEW_WORDS)
-    await user.click(
-      within(must(first.closest('li'), 'the card of the first change')).getByRole('button', {
-        name: 'Odobri',
-      }),
-    )
-    await screen.findByText(THE_CHANGE_WAS_CHANGED)
-    await theHeadingOfTheCard(user, 'Dunavski klub')
-
-    const again = screen.getByRole('heading', { name: 'Timočka trkačka družina' })
-
-    expect(
-      within(must(again.closest('li'), 'the card of another proposal')).getByLabelText('Mesto'),
-    ).toHaveValue('Bor')
-  }, SLOW)
+  /* The case „leaves the correction of another card of the same queue where it was when the 409 reads it again” is gone: it held that two
+     cards of one list stand side by side while one of them is re-read, and since phase 3 of the screen „Timovi” there is one card at a
+     time, in the window of its item (owner, 19.12.2026, PDL: „„Odobri sve” se uklanja sa timova”; svaka stavka se odobrava u svom prozoru). The
+     claim that stays is the one of the card that IS re-read: its own correction is not kept over the new words, which the two cases above
+     hold. A correction of a window put away is not kept either; that is a consequence of the same plan, said in the report. */
 
   it('cannot be approved once the team it names has been deleted', async () => {
     /* Approved anyway it wrote into an identity nothing answers to, settled the item,
@@ -999,13 +978,9 @@ describe('a change waiting on the queue of teams', () => {
 
     await asTheSuperadmin(user, router)
 
-    const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
-    const row = must(
-      listed.getAllByRole('row').find((one) => /Dunavski trkači/.test(one.textContent ?? '')),
-      'the row of the team being deleted',
-    )
+    const row = await theRowOfTheTeam(user, /Dunavski trkači/)
 
-    await user.click(within(row).getByRole('button', { name: /^Obriši/ }))
+    await user.click(within(row).getByRole('button', { name: /^Obriši tim Dunavski trkači/ }))
     await sayYes(user, 'Obriši tim?')
 
     /* THE DELETION IS REALLY THROUGH BEFORE THE WALK GOES ON, because it lands on the answer
@@ -1013,7 +988,7 @@ describe('a change waiting on the queue of teams', () => {
        measuring a team that had not been deleted yet. */
     await waitFor(() => {
       expect(
-        within(screen.getByRole('table', { name: 'Timovi' })).queryByText('Dunavski trkači'),
+        within(screen.getByRole('table', { name: 'Timovi (administracija)' })).queryByRole('button', { name: /^Obriši tim Dunavski trkači/ }),
       ).toBeNull()
     })
 
@@ -1051,7 +1026,11 @@ describe('a change waiting on the queue of teams', () => {
     /* One row of that name, and the town it was changed to. Counted, because a
        creation would leave the old row standing beside a new one. */
     expect(await table.findAllByText('Dunavski trkači')).toHaveLength(1)
-    expect(table.getByText('Sremski Karlovci')).toBeVisible()
-    expect(table.queryByText('Novi Sad')).toBeNull()
+
+    /* The town is read off the row of the team, because the proposal of another team that waits on the same screen is in Novi Sad. */
+    const row = within(await theRowOfTheTeam(user, /Dunavski trkači/))
+
+    expect(row.getByText('Sremski Karlovci')).toBeVisible()
+    expect(row.queryByText('Novi Sad')).toBeNull()
   })
 })
