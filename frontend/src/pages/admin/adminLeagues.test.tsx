@@ -231,6 +231,9 @@ describe('the table of the leagues', () => {
 
     expect(router.state.location.search).toBe('?godina=2019')
     expect(within(await screen.findByRole('table', { name: TABLE })).getAllByRole('row')).toHaveLength(2)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Godina' }), '')
+    expect(router.state.location.search).toBe('')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Godina' }), '2019')
 
     await user.type(screen.getByRole('searchbox', { name: 'Pretraži lige po nazivu' }), 'liga 2027')
 
@@ -344,6 +347,82 @@ describe('the table of the leagues', () => {
   }, SLOW)
 })
 
+describe('the controls of the bar and of the row', () => {
+  it('puts the filters behind their button, takes a chosen one away by its chip, and clears a search', async () => {
+    const server = serving()
+    const user = setupUser()
+    const { router } = renderAt('/sr/administracija/lige?godina=2027', 'superadmin')
+
+    const toggle = await screen.findByRole('button', { name: 'Filteri (1)' })
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await user.type(screen.getByRole('searchbox', { name: 'Pretraži lige po nazivu' }), 'nema je')
+    expect(await screen.findByText(/^U 2027\. nema lige za "nema je"\./)).toBeVisible()
+    await user.click(toggle)
+
+    expect(screen.getByRole('button', { name: 'Filteri (2)' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Ukloni filter 2027' }))
+    expect(router.state.location.search).toBe('')
+    await user.click(screen.getByRole('button', { name: 'Ukloni filter nema je' }))
+    expect(await screen.findByRole('table', { name: TABLE })).toBeVisible()
+
+    await user.type(screen.getByRole('searchbox', { name: 'Pretraži lige po nazivu' }), 'nema je')
+    await user.click(await screen.findByRole('button', { name: 'Poništi pretragu' }))
+    expect(screen.getByRole('searchbox', { name: 'Pretraži lige po nazivu' })).toHaveValue('')
+
+    server.stop()
+  }, SLOW)
+
+  it('opens the window from every word of a row, and the question of a deletion is put away untouched', async () => {
+    const server = serving()
+    const user = setupUser()
+
+    renderAt('/sr/administracija/lige', 'superadmin')
+
+    for (const [name, word] of [
+      [ITS_NAME, '1'],
+      [ITS_NAME, 'Dodaj nagrade'],
+      [BESIDE_NAME, 'Dodaj propozicije'],
+      [BESIDE_NAME, 'Nagrade'],
+      [ITS_NAME, 'Dodaj znak'],
+    ] as const) {
+      await user.click(await within(await rowOf(name)).findByRole('button', { name: word }))
+      expect(await screen.findByRole('dialog', { name: `Izmena lige: ${name}` })).toBeVisible()
+      await user.click(screen.getByRole('button', { name: 'Zatvori' }))
+    }
+
+    await user.click(within(await rowOf(ITS_NAME)).getByRole('button', { name: `Obriši ligu ${ITS_NAME}` }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Obriši ligu?' })).getByRole('button', { name: 'Otkaži' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(writes(server.asked)).toEqual([])
+
+    server.stop()
+  }, SLOW)
+
+  it('says the count is unknown where the calendar could not be read, and not nought', async () => {
+    clearResourceCache()
+    const server = serverThat((path, init) => {
+      if ((init?.method ?? 'GET') !== 'GET') {
+        return null
+      }
+
+      if (path === '/api/leagues') {
+        return json(theLeagues())
+      }
+
+      return path === '/api/races' ? new Response(null, { status: 500 }) : null
+    })
+
+    renderAt('/sr/administracija/lige', 'superadmin')
+
+    expect(await within(await rowOf(ITS_NAME)).findByText('nepoznato')).toBeVisible()
+
+    server.stop()
+  }, SLOW)
+})
+
 describe('the box „Istakni događaje” in the row (owner, 21.12.2026, Lige (3): at once, with the bubble)', () => {
   it('sends THIS league whole with the box turned, drops the calendar, reads the list again and says so', async () => {
     const server = serving()
@@ -369,6 +448,19 @@ describe('the box „Istakni događaje” in the row (owner, 21.12.2026, Lige (3
     expect(timesDropped('events'), 'the calendar was not dropped').toBe(events + 1)
     await waitFor(() => expect(readsOfTheList(server.asked)).toBe(reads + 1))
     await waitFor(() => expect(within(screen.getByRole('table', { name: TABLE })).getByRole('checkbox', { name: `Istakni događaje lige ${ITS_NAME}` })).not.toBeChecked())
+
+    server.stop()
+  }, SLOW)
+
+  it('says the events of a public league are highlighted when its box is ticked', async () => {
+    const server = serving()
+    const user = setupUser()
+
+    renderAt('/sr/administracija/lige', 'superadmin')
+
+    await user.click(within(await rowOf(BESIDE_NAME)).getByRole('checkbox', { name: `Istakni događaje lige ${BESIDE_NAME}` }))
+
+    expect(await screen.findByText(`Događaji lige ${BESIDE_NAME} su istaknuti u kalendaru.`)).toBeVisible()
 
     server.stop()
   }, SLOW)
@@ -725,19 +817,58 @@ describe('and the window of one is opened from the address (the pencil on the pa
     server.stop()
   }, SLOW)
 
-  it('opens at the part the press in the row is about', async () => {
+  it('opens at the part the press in the row is about, and its links go to each part', async () => {
     const server = serving()
     const user = setupUser()
 
     renderAt('/sr/administracija/lige', 'superadmin')
 
+    /* The texts: their field, waited for, since the editor arrives after the window. */
     await user.click(within(await rowOf(ITS_NAME)).getByRole('button', { name: 'Propozicije' }))
     await waitFor(() => expect(scrolledTo.map((one) => one.id)).toContain('field-rules'))
+    expect(document.activeElement?.id).toBe('field-rules')
     await user.click(screen.getByRole('button', { name: 'Zatvori' }))
 
+    /* The races: the box. */
     await user.click(within(await rowOf(ITS_NAME)).getByRole('button', { name: 'Dodaj trku' }))
     await waitFor(() => expect(screen.getByRole('combobox', { name: /^Dodaj događaj ili trku/ })).toHaveFocus())
     expect(scrolledTo.at(-1)).toBe(screen.getByRole('combobox', { name: /^Dodaj događaj ili trku/ }))
+
+    /* And the links at the top of the window, to the mark and back to the data. */
+    const window = within(screen.getByRole('dialog', { name: `Izmena lige: ${ITS_NAME}` }))
+
+    await user.click(window.getByRole('button', { name: 'Znak lige' }))
+    expect(screen.getByRole('heading', { name: 'Znak lige' })).toHaveFocus()
+    await user.click(window.getByRole('button', { name: 'Podaci' }))
+    expect(scrolledTo.at(-1)?.id).toBe('league-data-9')
+    await user.click(window.getByRole('button', { name: 'Zatvori' }))
+
+    /* The mark of a league with one, at its part. */
+    await user.click(within(await rowOf(HIDDEN_NAME)).getByRole('button', { name: 'Znak lige' }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Znak lige' })).toHaveFocus())
+    await user.click(screen.getByRole('button', { name: 'Zatvori' }))
+
+    /* A frozen league has no box, so its races open at their heading. */
+    await user.click(within(await rowOf(FROZEN_NAME)).getByRole('button', { name: 'Bez događaja' }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Trke u ligi' })).toHaveFocus())
+
+    server.stop()
+  }, SLOW)
+
+  it('closes the window from „Nazad na spisak” where nothing was saved, and keeps it after a refused change', async () => {
+    const server = serving(() => refused('theAddressIsTaken', 409))
+    const user = setupUser()
+
+    renderAt('/sr/administracija/lige', 'superadmin')
+
+    const window = within(await openIt(user))
+
+    await user.click(window.getByRole('button', { name: 'Sačuvaj' }))
+    expect(await window.findByRole('alert')).toHaveTextContent('Na toj adresi već stoji jedna liga.')
+    expect(screen.queryByText(/su sačuvani\.$/)).toBeNull()
+
+    await user.click(window.getByRole('button', { name: 'Nazad na spisak' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
     server.stop()
   }, SLOW)

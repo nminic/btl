@@ -30,8 +30,11 @@ const LEAGUES = [
     raceIds: [125, 126], highlightsEvents: false, frozen: false, logo: null, crop: null, smallLogo: null },
   { id: ACTED, slug: 'druga-2027', name: 'Druga liga 2027', season: 2027, rules: '', prizes: '', eventIds: [1133],
     raceIds: [125], highlightsEvents: true, frozen: false, logo: null, crop: null, smallLogo: null },
-  { id: FROZEN, slug: 'stara-2019', name: 'Stara liga 2019', season: 2019, rules: '', prizes: '', eventIds: [599],
-    raceIds: [], highlightsEvents: false, frozen: true, logo: null, crop: null, smallLogo: null },
+  /* Frozen, with rules, a mark and its events highlighted, so the window reads all three as text (the league of the
+     frozen season in `adminLeagues.test.tsx` has none of them). */
+  { id: FROZEN, slug: 'stara-2019', name: 'Stara liga 2019', season: 2019, rules: 'Pravila **stare** lige', prizes: 'Medalje _stare_ lige',
+    eventIds: [599], raceIds: [], highlightsEvents: true, frozen: true, logo: '/mock/logo/runtrace-liga.svg', crop: null,
+    smallLogo: '/mock/logo/runtrace-liga.small.svg' },
   { id: EMPTY, slug: 'daleka-2035', name: 'Daleka liga 2035', season: 2035, rules: '', prizes: '', eventIds: [],
     raceIds: [], highlightsEvents: false, frozen: false, logo: null, crop: null, smallLogo: null },
 ]
@@ -137,6 +140,34 @@ describe('the races of a league, in its window', () => {
     server.stop()
   }, SLOW)
 
+  it('sends one race where one race is chosen in the box', async () => {
+    const server = serving()
+    const user = setupUser()
+    const part = within(await thePart(ACTED))
+    const box = await part.findByRole('combobox', { name: 'Dodaj događaj ili trku iz 2027.' })
+
+    await user.type(box, 'Beogradski maraton')
+    fireEvent.mouseDown(await screen.findByRole('option', { name: /^Beogradski maraton · (?!.*Ceo događaj)/ }))
+
+    await waitFor(() =>
+      expect(writes(server.asked)).toEqual([{ path: `/api/leagues/${String(ACTED)}/races`, how: 'POST', body: { raceId: 126 } }]),
+    )
+
+    server.stop()
+  }, SLOW)
+
+  it('falls back to one sentence where the route answered with no reason at all', async () => {
+    const server = serving(() => new Response(null, { status: 500 }))
+    const user = setupUser()
+    const part = within(await thePart(ACTED))
+
+    await user.click(await part.findByRole('button', { name: /^Izbaci trku/ }))
+
+    expect(await part.findByRole('alert')).toHaveTextContent('Portal nije prihvatio izmenu. Osveži stranu pa pokušaj ponovo.')
+
+    server.stop()
+  }, SLOW)
+
   it('takes a race out of THIS league at its own address, drops the list and the calendar, and says so', async () => {
     const server = serving()
     const user = setupUser()
@@ -211,6 +242,13 @@ describe('the races of a league, in its window', () => {
     expect(part.queryByRole('combobox')).toBeNull()
     expect(part.queryByRole('button', { name: /^Dodaj u ligu/ })).toBeNull()
     expect(part.getByText(/^Zamrznuta tabela se ne preračunava/)).toBeVisible()
+
+    const window = within(screen.getByRole('dialog', { name: 'Izmena lige: Stara liga 2019' }))
+
+    expect(window.getByText('stare', { selector: 'strong' })).toBeVisible()
+    expect(window.getByText('stare', { selector: 'em' })).toBeVisible()
+    expect(window.getByText('da')).toBeVisible()
+    expect(window.getByText('Ovo je znak koji liga sada nosi.')).toBeVisible()
 
     server.stop()
   }, SLOW)

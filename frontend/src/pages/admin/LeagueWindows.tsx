@@ -94,30 +94,36 @@ export function LeagueNew({ onMade, onClose }: { onMade: (id: number) => void; o
 }
 
 /** The words of the part links, in the order the parts stand. */
-const PARTS: { part: LeaguePart; key: string }[] = [
+const PARTS: { part: 'data' | 'mark' | 'races'; key: string }[] = [
   { part: 'data', key: 'leagueTable.part.data' },
   { part: 'mark', key: 'leagueTable.part.mark' },
   { part: 'races', key: 'leagueTable.part.races' },
 ]
 
-/** Where a part of the window starts, for the press that opens the window at it and for the links at its top. */
-function partStart(sheet: HTMLElement | null, league: League, part: LeaguePart): HTMLElement | null {
-  if (sheet === null) {
-    return null
-  }
-
+/**
+ * WHERE A PART OF THE WINDOW STARTS, for the press that opens the window at it and for the links at its top: the part
+ * „Podaci” itself and its two fields of text, the heading of „Znak lige”, and in „Trke u ligi” the box of races or,
+ * where a frozen league or a season with nothing left to take has none, its heading (`data-part-start`,
+ * `LeagueRaceModeration.tsx`).
+ */
+function startOf(league: League, part: LeaguePart): string {
   const id = String(league.id)
-  const selector: Record<LeaguePart, string> = {
+
+  return {
     data: `#league-data-${id}`,
     rules: `#league-data-${id} #field-rules`,
     prizes: `#league-data-${id} #field-prizes`,
     mark: `#league-mark-${id}`,
-    races: `#league-races-${id}-box`,
-  }
-  /* The box of races, and its title where a frozen league or a season with nothing left to take has no box. */
-  const found = sheet.querySelector(selector[part]) ?? (part === 'races' ? sheet.querySelector(`#league-races-${id}-title`) : null)
+    races: `#league-races-${id} [data-part-start], #league-races-${id} [data-part-start] input`,
+  }[part]
+}
 
-  return found instanceof HTMLElement ? found : null
+/** Scrolls to every element the selector finds and gives the last of them the focus, in the order of the document. */
+function goTo(selector: string) {
+  for (const start of document.querySelectorAll<HTMLElement>(selector)) {
+    start.scrollIntoView({ block: 'start' })
+    start.focus()
+  }
 }
 
 /**
@@ -152,7 +158,6 @@ export function LeagueChange({
 }) {
   const { locale, t } = useI18n()
   const today = useToday()
-  const sheet = useRef<HTMLDivElement>(null)
   /* A save of the data hands back the confirmation of the form; the form is drawn again over the league as it now
      stands once it is put away, and the window stays: two parts beside it are still to be worked in. */
   const [round, setRound] = useState(0)
@@ -160,37 +165,35 @@ export function LeagueChange({
   const record = recordsOf(LEAGUES, [league], NOTHING)[0]
 
   /* AT THE PART IT WAS OPENED FOR, after the window has put the focus on its own title (`components/Prompt.tsx`), so
-     what the press was about is the first thing in view and under the cursor. */
+     what the press was about is the first thing in view and under the cursor. The editor of the texts arrives a moment
+     after the window (`TextEditor`), so the part is waited for as the document changes, and once found it is not
+     looked for again: a list read again must not take the reader back to where he started. */
   useEffect(() => {
     if (part === 'data') {
       return undefined
     }
 
-    /* Asked again for a while, because the editor of the texts arrives a moment after the window (`TextEditor`). */
-    let tries = 0
-    const timer = setInterval(() => {
-      tries += 1
+    const selector = startOf(league, part)
+    const watching = new MutationObserver(look)
+    const frame = requestAnimationFrame(() => {
+      watching.observe(document.body, { childList: true, subtree: true })
+      look()
+    })
 
-      const start = partStart(sheet.current, league, part)
-
-      if (start !== null || tries > 40) {
-        clearInterval(timer)
-        start?.scrollIntoView({ block: 'start' })
-        start?.focus()
+    function look() {
+      for (const start of document.querySelectorAll<HTMLElement>(selector)) {
+        watching.disconnect()
+        start.scrollIntoView({ block: 'start' })
+        start.focus()
       }
-    }, 50)
+    }
 
-    return () => clearInterval(timer)
-    /* Once, as the window opens: a list read again must not take the reader back to where he started. */
+    return () => {
+      cancelAnimationFrame(frame)
+      watching.disconnect()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  function goTo(to: LeaguePart) {
-    const start = partStart(sheet.current, league, to)
-
-    start?.scrollIntoView({ block: 'start' })
-    start?.focus()
-  }
 
   return (
     <Prompt
@@ -199,10 +202,10 @@ export function LeagueChange({
       decline={t('leagueTable.close')}
       onDecline={onClose}
     >
-      <div className="league-window" ref={sheet}>
+      <div className="league-window">
         <nav className="league-window__parts" aria-label={t('leagueTable.parts')}>
           {PARTS.map((one) => (
-            <button key={one.part} type="button" className="league-window__part-link" onClick={() => goTo(one.part)}>
+            <button key={one.part} type="button" className="league-window__part-link" onClick={() => goTo(startOf(league, one.part))}>
               {t(one.key)}
             </button>
           ))}

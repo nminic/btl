@@ -289,7 +289,7 @@ function Empty({
   if (asked === '') {
     return (
       <p className="league-table__empty">
-        {t('leagueTable.noneInYear', { year: year ?? '' })}{' '}
+        {t('leagueTable.noneInYear', { year: String(year) })}{' '}
         <button type="button" className="league-table__action" onClick={onAllYears}>
           {t('leagueTable.allYears')}
         </button>
@@ -299,7 +299,7 @@ function Empty({
 
   return (
     <p className="league-table__empty" role="status">
-      {t(year === null ? 'leagueTable.noHit' : 'leagueTable.noHitYear', { term: asked, year: year ?? '' })}{' '}
+      {t(year === null ? 'leagueTable.noHit' : 'leagueTable.noHitYear', { term: asked, year: String(year) })}{' '}
       {found !== null && (
         <>
           <button type="button" className="league-table__action" onClick={onAllYears}>

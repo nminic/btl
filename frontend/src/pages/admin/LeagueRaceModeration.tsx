@@ -126,7 +126,13 @@ export function LeagueRaceModeration({
 
   return (
     <section className="league-window__part" id={partId} aria-labelledby={`${partId}-title`}>
-      <h2 className="leagues__counting-title" id={`${partId}-title`} tabIndex={-1}>
+      {/* Where the window opened at this part starts (`LeagueWindows.tsx`): the box, or the heading where there is none. */}
+      <h2
+        className="leagues__counting-title"
+        id={`${partId}-title`}
+        tabIndex={-1}
+        data-part-start={league.frozen || offers.length === 0 ? true : undefined}
+      >
         {t('admin.leagueRaces')}
       </h2>
 
@@ -134,7 +140,7 @@ export function LeagueRaceModeration({
       {league.frozen ? null : offers.length === 0 ? (
         <p className="profile__empty">{t('admin.noEventsOfSeason', { season: league.season })}</p>
       ) : (
-        <div className="rankings__field league-window__box">
+        <div className="rankings__field league-window__box" data-part-start>
           <label htmlFor={boxId}>{t('leagueTable.addEventOrRace', { season: league.season })}</label>
           <MemberChoice
             id={boxId}
@@ -147,11 +153,9 @@ export function LeagueRaceModeration({
             listLabel={t('leagueTable.offered', { season: league.season })}
             onType={setTyped}
             onChoose={(one) => {
-              const offer = offers.find((each) => each.id === one.id)
-
               setTyped('')
 
-              if (offer !== undefined) {
+              for (const offer of offers.filter((each) => each.id === one.id)) {
                 add(offer)
               }
             }}

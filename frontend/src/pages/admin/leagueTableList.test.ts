@@ -136,6 +136,10 @@ describe('the rows of the table', () => {
     ])
   })
 
+  it('keeps two leagues of one name and one season in the order of their keys', () => {
+    expect(inOrder([league(21, 'Ista', 2027, []), league(20, 'Ista', 2027, [])], 'sr').map((one) => one.id)).toEqual([20, 21])
+  })
+
   it('offers the years of which a league stands, the newest first, each once', () => {
     expect(yearsOf(MANY)).toEqual([2029, 2028, 2027])
   })
@@ -192,6 +196,19 @@ describe('the races of the events a league counts (owner, 21.12.2026, Lige (2) a
     /* 103 is left out; 104 is of the year after, which the league may not take, so it is not offered. */
     expect(listed[0]?.outside.map((one) => one.id)).toEqual([103])
     expect(listed[1]?.outside).toEqual([])
+  })
+
+  it('keeps two events of one day in the order of their keys', () => {
+    const sameDay = [event(51, 'Drugi', '2028-05-01'), event(50, 'Prvi', '2028-05-01')]
+    const both = [race(501, 50, '2028-05-01', 5), race(511, 51, '2028-05-01', 5)]
+
+    expect(eventsInTheLeague(league(4, 'L', 2028, [501, 511]), both, sameDay).map((one) => one.event.id)).toEqual([50, 51])
+    expect(offersFor(league(4, 'L', 2028, []), both, sameDay, (one) => one.name, () => '5 km').map((one) => one.id)).toEqual([
+      'e50',
+      'r501',
+      'e51',
+      'r511',
+    ])
   })
 
   it('counts the races left out of THIS league, and not of the other one over the same event', () => {
