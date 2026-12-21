@@ -307,12 +307,11 @@ const UNLISTED_ROUTES: RouteDef[] = [
   /* THE SCREEN „DOGAĐAJI”, PHASE 1 (owner, 19.12.2026 and 20.12.2026), to the superadmin alone while its phases are
      built (`needs.ts`), at a provisional address while the old „Događaji” holds its own (`eventTableList.ts`). */
   { path: 'administracija/dogadjaji-pregled', labelKey: 'eventTable.title', seoKey: 'adminEventTable' },
-  /* THE SCREEN „TIMOVI”, PHASE 1 (owner, 19.12.2026 and 20.12.2026), to the superadmin alone while its phases are
-     built (`needs.ts`), at a provisional address while the old „Timovi” holds its own (`teamTable.ts`). */
-  { path: 'administracija/timovi-pregled', labelKey: 'teamTable.title', seoKey: 'adminTeamTable' },
   { path: 'administracija/clanovi', labelKey: 'admin.members', seoKey: 'adminMembers' },
   { path: 'administracija/dogadjaji', labelKey: 'admin.events', seoKey: 'adminEvents' },
-  { path: 'administracija/timovi', labelKey: 'admin.teams', seoKey: 'adminTeams' },
+  /* THE SCREEN „TIMOVI” (owner, 19.12.2026 and 20.12.2026), which took this address over from the old „Timovi” in phase 3
+     and is opened by the superadmin alone until the rights are carried over by page (`needs.ts`). */
+  { path: 'administracija/timovi', labelKey: 'teamTable.title', seoKey: 'adminTeams' },
   { path: 'administracija/lige', labelKey: 'admin.leagues', seoKey: 'adminLeagues' },
   { path: 'administracija/sponzori', labelKey: 'admin.sponsors', seoKey: 'adminSponsors' },
   { path: 'administracija/strane', labelKey: 'admin.pages', seoKey: 'adminPages' },

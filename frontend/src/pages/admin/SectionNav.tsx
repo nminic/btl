@@ -323,7 +323,12 @@ function useDrawnSections(): Drawn[] {
               },
             ]
           : []),
-        ...entities.map((entity) => ({ path: entity.path, label: t(entity.labelKey), symbol: entity.symbol })),
+        /* THE RECORD „TIMOVI” IS NOT DRAWN A SECOND TIME: the screen above took over its address in phase 3, and the door of
+           that address is the superadmin's (`needs.ts`), so a record entry for it would be a second „Timovi” beside the
+           first and a dead link for whoever holds only the old right. */
+        ...entities
+          .filter((entity) => entity.path !== TEAM_TABLE_PATH)
+          .map((entity) => ({ path: entity.path, label: t(entity.labelKey), symbol: entity.symbol })),
       ],
     })
   }
@@ -336,12 +341,18 @@ function useDrawnSections(): Drawn[] {
          not (owner, 29.08.2026: „Neka ipak ne nestaju stavke iz Verifikacije kad se
          odobre. Neka ostane vidljiva i neka piše 0."). */
       items: [
-        ...counted.map(({ queue, count }) => ({
-          path: queue.path,
-          label: t(queue.labelKey),
-          symbol: queue.symbol,
-          count,
-        })),
+        /* „NOVI TIMOVI” IS NOT A ROW ANY MORE (the plan of 20.12.2026, phase 3: „tek onda nestaju stavka „Novi timovi” i stari
+           ekrani”): what waited there waits in the view „Zahteva akciju” of the screen „Timovi”, and the number beside
+           it is counted from the same two files. The queue still counts for the number beside „Administracija” and in the
+           choice of where it opens (`useQueueCounts`), which is the one place the header is counted. */
+        ...counted
+          .filter(({ queue }) => queue !== QUEUE.teams)
+          .map(({ queue, count }) => ({
+            path: queue.path,
+            label: t(queue.labelKey),
+            symbol: queue.symbol,
+            count,
+          })),
         /* AND THE MODERATOR'S OWN SCREEN, „Unos rezultata za događaj” (PDL P9, the
            item approved 19.10.2026), under the queue whose right opens it, with no
            number since nothing waits behind it, and set apart by a line because it

@@ -3,6 +3,7 @@ import type { RouteObject } from 'react-router'
 import { Guard } from '../pages/admin/Guard'
 import { needFor } from '../pages/admin/needs'
 import { QUEUE } from '../pages/admin/queues'
+import { TEAM_TABLE_PROVISIONAL_PATH } from '../pages/admin/teamTableList'
 import { AdminSections } from '../pages/admin/SectionNav'
 import { Placeholder } from '../pages/Placeholder'
 import { UNNUMBERED_DATA_ADDRESS, type RouteDef } from './routes'
@@ -72,11 +73,10 @@ export const SCREENS: Record<string, Load> = {
   'administracija/verifikacija': of(() => import('../pages/admin/Verification'), (m) => <m.Verification />),
   'administracija/takmicari': of(() => import('../pages/admin/Roster'), (m) => <m.Roster />),
   'administracija/dogadjaji-pregled': of(() => import('../pages/admin/EventTable'), (m) => <m.EventTable />),
-  'administracija/timovi-pregled': of(() => import('../pages/admin/TeamTable'), (m) => <m.TeamTable />),
   'administracija/clanovi': of(() => import('../pages/admin/AdminMembers'), (m) => <m.AdminMembers />),
   'administracija/dogadjaji': of(() => import('../pages/admin/AdminEvents'), (m) => <m.AdminEvents />),
   'administracija/cenovnik': of(() => import('../pages/admin/AdminPricing'), (m) => <m.AdminPricing />),
-  'administracija/timovi': of(() => import('../pages/admin/AdminTeams'), (m) => <m.AdminTeams />),
+  'administracija/timovi': of(() => import('../pages/admin/TeamTable'), (m) => <m.TeamTable />),
   'administracija/lige': of(() => import('../pages/admin/AdminLeagues'), (m) => <m.AdminLeagues />),
   'administracija/sponzori': of(() => import('../pages/admin/AdminSponsors'), (m) => <m.AdminSponsors />),
   'administracija/strane': of(() => import('../pages/admin/AdminPages'), (m) => <m.AdminPages />),
@@ -134,9 +134,10 @@ export const DETAILS: { path: string; load: Load }[] = [
      row that points nowhere. */
   { path: QUEUE.results.path, load: of(() => import('../pages/admin/ReviewQueue'), (m) => <m.ReviewQueue />) },
   { path: QUEUE.payments.path, load: of(() => import('../pages/admin/Payments'), (m) => <m.Payments />) },
-  /* „Novi timovi” leads to the new screen „Timovi” for whoever may open it, and is the queue for everybody else
-     (the plan of 20.12.2026, phase 2; `TeamsQueueOrTable.tsx`). */
-  { path: QUEUE.teams.path, load: of(() => import('../pages/admin/TeamsQueueOrTable'), (m) => <m.TeamsQueueOrTable />) },
+  /* „Novi timovi” is gone with the old screens (the plan of 20.12.2026, phase 3), and its address leads to the view
+     „Zahteva akciju” of the screen „Timovi”, as the provisional address of phases 1 and 2 leads to the screen. */
+  { path: QUEUE.teams.path, load: of(() => import('../pages/admin/TeamAddressesThatLeadHere'), (m) => <m.TheOldQueueOfTeams />) },
+  { path: TEAM_TABLE_PROVISIONAL_PATH, load: of(() => import('../pages/admin/TeamAddressesThatLeadHere'), (m) => <m.TheProvisionalAddressOfTeams />) },
   { path: QUEUE.profiles.path, load: of(() => import('../pages/admin/PendingQueue'), (m) => <m.PendingQueue queue={QUEUE.profiles} />) },
   { path: QUEUE.comments.path, load: of(() => import('../pages/admin/PendingQueue'), (m) => <m.PendingQueue queue={QUEUE.comments} />) },
 ]
