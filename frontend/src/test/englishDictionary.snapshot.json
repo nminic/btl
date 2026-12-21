@@ -2566,7 +2566,7 @@
         "few": "{count} waiting",
         "other": "{count} waiting"
       },
-      "approveCorrection": "Approve the correction",
+      "approveCorrection": "Approve correction",
       "approveNamed": "Approve the report: {who}, {race}",
       "approveCorrectionNamed": "Approve the correction: {who}, {race}",
       "placeRace": "Enter the race",
