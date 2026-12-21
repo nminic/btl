@@ -86,3 +86,24 @@ export async function theHeadingOfTheCard(user: ReturnType<typeof setupUser>, na
 
   return screen.findByRole('heading', { name })
 }
+
+/**
+ * THE CARD OF AN ITEM, WHETHER ITS WINDOW IS ALREADY OPEN OR NOT: the list item of the open window when its text is the one asked
+ * for, and otherwise the window is put away and the item's own is opened (`openTheCardOf`). For the cases that walk several cards
+ * of one queue in turn and used to find each in the list they all stood in.
+ */
+export async function showTheCard(user: ReturnType<typeof setupUser>, of: RegExp): Promise<HTMLElement> {
+  const open = screen.queryAllByRole('dialog', { name: /^(Predlog tima|Izmena tima|Logo tima):/ }).at(-1)
+
+  if (open !== undefined) {
+    const card = within(open).queryAllByRole('listitem')[0]
+
+    if (card !== undefined && of.test(card.textContent ?? '')) {
+      return card
+    }
+
+    await user.click(within(open).getByRole('button', { name: 'Zatvori' }))
+  }
+
+  return openTheCardOf(user, of)
+}

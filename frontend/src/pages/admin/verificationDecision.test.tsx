@@ -286,7 +286,6 @@ describe('a decision on a queue served by the pending screen', () => {
   })
 
   it.each([
-    [QUEUE.teams, 'ver-tim-1'],
     [QUEUE.comments, 'ver-kom-1'],
   ])('sends one from the queue of $id too, which is a different row', async (queue, id) => {
     /* One route, three rows, and the consequence of an approval differs on each: a
@@ -298,7 +297,7 @@ describe('a decision on a queue served by the pending screen', () => {
     const server = serverThatRecords()
 
     try {
-      renderAt(`/sr/${queue.path}`, queue === QUEUE.teams ? 'moderator' : 'superadmin', null, undefined, null, <Decided />)
+      renderAt(`/sr/${queue.path}`, 'superadmin', null, undefined, null, <Decided />)
 
       const waiting = within(await cardsIn())
       const first = within(waiting.getAllByRole('listitem')[0] ?? document.createElement('li'))

@@ -1,4 +1,4 @@
-import { asTheSuperadmin, openTheCardOf, theHeadingOfTheCard } from '../../test/theCardOfTeams'
+import { asTheSuperadmin, openTheCardOf, showTheCard, theHeadingOfTheCard } from '../../test/theCardOfTeams'
 import { configure, screen, waitFor, within } from '@testing-library/react'
 import sr from '../../i18n/sr.json'
 import { must } from '../../test/at'
@@ -1680,25 +1680,21 @@ describe('what a moderator may do before accepting a proposal', () => {
      told (PDL P13, 03.08.2026). The name, the town and the country arrive as the
      member typed them and the team carries them from then on. */
   const open = async () => {
-    const rendered = renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000002', undefined, DAY)
-    await screen.findByRole('list', { name: /Čeka/ })
+    const rendered = renderAt('/sr/administracija/timovi', 'superadmin', null, undefined, DAY)
+    await screen.findByRole('table', { name: 'Timovi (administracija)' })
 
     return rendered
   }
 
-  const card = (name: RegExp) =>
-    must(
-      within(screen.getByRole('list', { name: /Čeka/ }))
-        .getAllByRole('listitem')
-        .find((item) => name.test(item.textContent ?? '')),
-      'kartica predloga',
-    )
+  /* The card of a proposal, in the window of its item over the screen „Timovi” (phase 3 of the screen): shown by the text it carries, and the window
+     it stands in is put away when another card is asked for. */
+  const card = (name: RegExp) => showTheCard(setupUser(), name)
 
   it('offers the three things the team will be made of', async () => {
     const user = setupUser()
     await open()
 
-    const mine = within(card(/Timočka/))
+    const mine = within((await card(/Timočka/)))
 
     /* On „Ispravi", and not before it (owner, 28.11.2026, O4: „predlog tima je zatvoren red"). */
     expect(mine.queryByLabelText('Naziv tima')).toBeNull()
@@ -1714,12 +1710,12 @@ describe('what a moderator may do before accepting a proposal', () => {
     const user = setupUser()
     const { router } = await open()
 
-    await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Ispravi' }))
-    const name = within(card(/Timočka/)).getByLabelText('Naziv tima')
+    await user.click(within((await card(/Timočka/))).getByRole('button', { name: 'Ispravi' }))
+    const name = within((await card(/Timočka/))).getByLabelText('Naziv tima')
     await user.clear(name)
     await user.type(name, 'Timočka družina')
 
-    await user.click(within(card(/Timočka družina/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
+    await user.click(within((await card(/Timočka družina/))).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
     await asTheSuperadmin(user, router)
     const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
@@ -1735,10 +1731,10 @@ describe('what a moderator may do before accepting a proposal', () => {
     const user = setupUser()
     const { router } = await open()
 
-    await user.click(within(card(/dunavski trkači/)).getByRole('button', { name: 'Odobri' }))
+    await user.click(within((await card(/dunavski trkači/))).getByRole('button', { name: 'Odobri' }))
 
     /* Still waiting: nothing was settled and nothing was made. */
-    expect(card(/dunavski trkači/)).toBeVisible()
+    expect((await card(/dunavski trkači/))).toBeVisible()
 
     await asTheSuperadmin(user, router)
     const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
@@ -1750,12 +1746,12 @@ describe('what a moderator may do before accepting a proposal', () => {
     const user = setupUser()
     const { router } = await open()
 
-    await user.click(within(card(/dunavski trkači/)).getByRole('button', { name: 'Ispravi' }))
-    const name = within(card(/dunavski trkači/)).getByLabelText('Naziv tima')
+    await user.click(within((await card(/dunavski trkači/))).getByRole('button', { name: 'Ispravi' }))
+    const name = within((await card(/dunavski trkači/))).getByLabelText('Naziv tima')
     await user.clear(name)
     await user.type(name, 'Dunavski trkači Novi Sad')
 
-    await user.click(within(card(/Dunavski trkači Novi Sad/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
+    await user.click(within((await card(/Dunavski trkači Novi Sad/))).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
     await asTheSuperadmin(user, router)
     const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
@@ -1767,13 +1763,13 @@ describe('what a moderator may do before accepting a proposal', () => {
     const user = setupUser()
     const { router } = await open()
 
-    await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Ispravi' }))
-    const city = within(card(/Timočka/)).getByLabelText('Mesto')
+    await user.click(within((await card(/Timočka/))).getByRole('button', { name: 'Ispravi' }))
+    const city = within((await card(/Timočka/))).getByLabelText('Mesto')
     await user.clear(city)
 
-    await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
+    await user.click(within((await card(/Timočka/))).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
-    expect(card(/Timočka/)).toBeVisible()
+    expect((await card(/Timočka/))).toBeVisible()
 
     await asTheSuperadmin(user, router)
     const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
@@ -1787,9 +1783,9 @@ describe('what a moderator may do before accepting a proposal', () => {
     const user = setupUser()
     const { router } = await open()
 
-    await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Ispravi' }))
-    await user.selectOptions(within(card(/Timočka/)).getByLabelText(/^Država/), 'BA')
-    await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
+    await user.click(within((await card(/Timočka/))).getByRole('button', { name: 'Ispravi' }))
+    await user.selectOptions(within((await card(/Timočka/))).getByLabelText(/^Država/), 'BA')
+    await user.click(within((await card(/Timočka/))).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
     /* Read on the team's own form, because the list of teams has no column for
        a country: the record is what has to carry it. */
@@ -1807,7 +1803,7 @@ describe('what a moderator may do before accepting a proposal', () => {
     const user = setupUser()
     const { router } = await open()
 
-    await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Odobri' }))
+    await user.click(within((await card(/Timočka/))).getByRole('button', { name: 'Odobri' }))
 
     await asTheSuperadmin(user, router)
     const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
@@ -1838,7 +1834,7 @@ describe('what a moderator may do before accepting a proposal', () => {
     )
 
     await screen.findByRole('list', { name: /Čeka/ })
-    await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Odobri' }))
+    await user.click(within((await card(/Timočka/))).getByRole('button', { name: 'Odobri' }))
 
     await router.navigate('/sr/poruke')
     const inbox = within(await screen.findByRole('list'))
@@ -1862,12 +1858,12 @@ describe('what a moderator may do before accepting a proposal', () => {
          already has. Approved with its correction by the correction's own button, because the sweep never
          sends a correction (approved draft 07c: it skips the proposal whose correction is open), and the
          sweep then takes the other. */
-      await user.click(within(card(/dunavski trkači/)).getByRole('button', { name: 'Ispravi' }))
+      await user.click(within((await card(/dunavski trkači/))).getByRole('button', { name: 'Ispravi' }))
 
-      const name = within(card(/dunavski trkači/)).getByLabelText('Naziv tima')
+      const name = within((await card(/dunavski trkači/))).getByLabelText('Naziv tima')
       await user.clear(name)
       await user.type(name, 'Dunavski trkači Novi Sad')
-      await user.click(within(card(/Dunavski trkači Novi Sad/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
+      await user.click(within((await card(/Dunavski trkači Novi Sad/))).getByRole('button', { name: 'Odobri sa ispravkom' }))
       await waitFor(() => {
         expect(screen.queryByRole('heading', { name: 'Dunavski trkači Novi Sad' })).toBeNull()
       })
@@ -1919,12 +1915,12 @@ describe('what a moderator may do before accepting a proposal', () => {
     try {
       const { router } = await open()
 
-      await user.click(within(card(/dunavski trkači/)).getByRole('button', { name: 'Ispravi' }))
+      await user.click(within((await card(/dunavski trkači/))).getByRole('button', { name: 'Ispravi' }))
 
-      const name = within(card(/dunavski trkači/)).getByLabelText('Naziv tima')
+      const name = within((await card(/dunavski trkači/))).getByLabelText('Naziv tima')
       await user.clear(name)
       await user.type(name, 'Timočka trkačka družina')
-      await user.click(within(card(/Novi Sad/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
+      await user.click(within((await card(/Novi Sad/))).getByRole('button', { name: 'Odobri sa ispravkom' }))
       await waitFor(() => {
         expect(screen.getAllByRole('heading', { name: 'Timočka trkačka družina' })).toHaveLength(1)
       })
@@ -1951,14 +1947,14 @@ describe('what a moderator may do before accepting a proposal', () => {
     const user = setupUser()
     const { router } = await open()
 
-    await user.click(within(card(/dunavski trkači/)).getByRole('button', { name: 'Ispravi' }))
-    const name = within(card(/dunavski trkači/)).getByLabelText('Naziv tima')
+    await user.click(within((await card(/dunavski trkači/))).getByRole('button', { name: 'Ispravi' }))
+    const name = within((await card(/dunavski trkači/))).getByLabelText('Naziv tima')
     await user.clear(name)
     await user.type(name, 'Dunavski Trkaci')
 
-    expect(within(card(/Dunavski Trkaci/)).getByText(/istu adresu/)).toBeVisible()
+    expect(within((await card(/Dunavski Trkaci/))).getByText(/istu adresu/)).toBeVisible()
 
-    await user.click(within(card(/Dunavski Trkaci/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
+    await user.click(within((await card(/Dunavski Trkaci/))).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
     await asTheSuperadmin(user, router)
     const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
@@ -1973,13 +1969,13 @@ describe('what a moderator may do before accepting a proposal', () => {
     const user = setupUser()
     await open()
 
-    expect(within(card(/dunavski trkači/)).getByText(/već postoji u ligi/)).toBeVisible()
+    expect(within((await card(/dunavski trkači/))).getByText(/već postoji u ligi/)).toBeVisible()
 
-    await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Ispravi' }))
-    const city = within(card(/Timočka/)).getByLabelText('Mesto')
+    await user.click(within((await card(/Timočka/))).getByRole('button', { name: 'Ispravi' }))
+    const city = within((await card(/Timočka/))).getByLabelText('Mesto')
     await user.clear(city)
 
-    expect(within(card(/Timočka/)).getByText(/moraju biti popunjeni/)).toBeVisible()
+    expect(within((await card(/Timočka/))).getByText(/moraju biti popunjeni/)).toBeVisible()
   })
 
   it('says it out loud, and the button that cannot act points at the reason', async () => {
@@ -1994,7 +1990,7 @@ describe('what a moderator may do before accepting a proposal', () => {
     const user = setupUser()
     await open()
 
-    const blocked = within(card(/dunavski trkači/))
+    const blocked = within((await card(/dunavski trkači/)))
     const reason = blocked.getByRole('status')
     const approve = blocked.getByRole('button', { name: 'Odobri' })
 
@@ -2005,7 +2001,7 @@ describe('what a moderator may do before accepting a proposal', () => {
     /* And on a proposal with nothing wrong with it: the same line is standing
        there empty, because a live region that arrives with its words is one
        nobody is told about, and the button neither refuses nor points at it. */
-    const fine = within(card(/Timočka/))
+    const fine = within((await card(/Timočka/)))
 
     expect(fine.getByRole('status')).toBeEmptyDOMElement()
     expect(fine.getByRole('button', { name: 'Odobri' })).toHaveAttribute('aria-disabled', 'false')
@@ -2017,7 +2013,7 @@ describe('what a moderator may do before accepting a proposal', () => {
     await user.click(fine.getByRole('button', { name: 'Ispravi' }))
     await user.clear(fine.getByLabelText('Naziv tima'))
 
-    expect(within(card(/Zaječar/)).getByRole('status')).toHaveTextContent(/moraju biti popunjeni/)
+    expect(within((await card(/Zaječar/))).getByRole('status')).toHaveTextContent(/moraju biti popunjeni/)
   })
 
   it('makes the team under the name it was corrected to, not the one that arrived', async () => {
@@ -2028,11 +2024,11 @@ describe('what a moderator may do before accepting a proposal', () => {
     const user = setupUser()
     const { router } = await open()
 
-    await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Ispravi' }))
-    const name = within(card(/Timočka/)).getByLabelText('Naziv tima')
+    await user.click(within((await card(/Timočka/))).getByRole('button', { name: 'Ispravi' }))
+    const name = within((await card(/Timočka/))).getByLabelText('Naziv tima')
     await user.clear(name)
     await user.type(name, 'Timočka družina')
-    await user.click(within(card(/Timočka družina/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
+    await user.click(within((await card(/Timočka družina/))).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
     await asTheSuperadmin(user, router)
 
@@ -2050,13 +2046,13 @@ describe('what a moderator may do before accepting a proposal', () => {
     const user = setupUser()
     const { router } = await open()
 
-    await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Odobri' }))
+    await user.click(within((await card(/Timočka/))).getByRole('button', { name: 'Odobri' }))
 
-    await user.click(within(card(/dunavski trkači/)).getByRole('button', { name: 'Ispravi' }))
-    const name = within(card(/dunavski trkači/)).getByLabelText('Naziv tima')
+    await user.click(within((await card(/dunavski trkači/))).getByRole('button', { name: 'Ispravi' }))
+    const name = within((await card(/dunavski trkači/))).getByLabelText('Naziv tima')
     await user.clear(name)
     await user.type(name, 'Dunavski trkači Novi Sad')
-    await user.click(within(card(/Dunavski trkači Novi Sad/)).getByRole('button', { name: 'Odobri sa ispravkom' }))
+    await user.click(within((await card(/Dunavski trkači Novi Sad/))).getByRole('button', { name: 'Odobri sa ispravkom' }))
 
     await asTheSuperadmin(user, router)
     const listed = () => within(screen.getByRole('table', { name: 'Timovi' }))
@@ -2092,7 +2088,7 @@ describe('what a moderator may do before accepting a proposal', () => {
     const user = setupUser()
     const { router } = await open()
 
-    await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Odobri' }))
+    await user.click(within((await card(/Timočka/))).getByRole('button', { name: 'Odobri' }))
 
     await router.navigate('/sr/novi-tim')
     await screen.findByRole('button', { name: 'Pošalji predlog' })
@@ -2116,7 +2112,7 @@ describe('what a moderator may do before accepting a proposal', () => {
       await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
 
       expect(await screen.findByText(/^Rešen.* 1 stavk/)).toBeVisible()
-      expect(card(/dunavski trkači/)).toBeVisible()
+      expect((await card(/dunavski trkači/))).toBeVisible()
     } finally {
       confirm.mockRestore()
     }
