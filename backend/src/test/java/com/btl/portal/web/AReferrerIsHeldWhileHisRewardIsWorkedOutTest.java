@@ -63,8 +63,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * <p><b>The lock order, measured and not argued.</b> {@link #aGrantAndAPaymentForTwoMembersOfOneReferrerTakeTurnsAndBreakNoDeadlock}
  * holds the referrer's row {@code for update}, which is what a payment booked for the referrer himself holds,
  * and sends the two doors that reach {@code aReferralWasActivated} for two of his members at the same time:
- * the administration's grant ({@link GrantingASeason}) and a booked payment ({@link BookingAPayment}). Each
- * holds its own member's row first and wants the referrer's second, and both must be let through in turn,
+ * the administration's grant ({@link GrantingASeason}) and a booked payment ({@link BookingAPayment}). The referrer
+ * has the smaller key, so each takes his row before its own member's ({@link BalanceBook#holdTheOlderReferrerFirst},
+ * since 21.12.2026; until then each held its member first and the referrer second), and both must be let through in turn,
  * with a reward line for each and without the database breaking a deadlock.
  *
  * <p><b>AN ACTIVATION THAT WRITES NO LINE TAKES NOTHING OF THE REFERRER (review of PR 611, rounds 1 and 2).</b> The
@@ -246,8 +247,8 @@ class AReferrerIsHeldWhileHisRewardIsWorkedOutTest {
 	 * A GRANT AND A BOOKED PAYMENT FOR TWO MEMBERS OF ONE REFERRER, STOPPED BEHIND A HOLD ON HIM, TAKE TURNS.
 	 *
 	 * <p>The hold is {@code for update}, what a payment booked for the referrer himself keeps from its first
-	 * statement to its commit. Both requests hold their own member first, reach the referrer's row second and
-	 * stand there; when the hold is let go the first takes the row, writes its reward and commits, and the
+	 * statement to its commit. Both requests reach the referrer's row before their own member's, his key being the
+	 * smaller, and stand there; when the hold is let go the first takes the row, writes its reward and commits, and the
 	 * second takes it in turn. Both are answered 201, each member's reward is on the referrer's book, and the
 	 * database broke no deadlock.
 	 */

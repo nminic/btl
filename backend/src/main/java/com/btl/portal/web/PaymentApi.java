@@ -480,9 +480,14 @@ class PaymentApi {
 
 	private final WhatHeMayDo mayHe;
 
+	/** Asked for one thing: the referrer held before the member when his key is the smaller. */
+	private final BalanceBook book;
+
 	PaymentApi(BookingAPayment booking, TransactionTemplate inOneTransaction, JdbcClient db, Clock clock,
-			ABeginnersCategoryAMembershipMoves category, CurrencyOfMember currencyOf, WhatHeMayDo mayHe) {
+			ABeginnersCategoryAMembershipMoves category, CurrencyOfMember currencyOf, WhatHeMayDo mayHe,
+			BalanceBook book) {
 		this.booking = booking;
+		this.book = book;
 		this.mayHe = mayHe;
 		this.inOneTransaction = inOneTransaction;
 		this.db = db;
@@ -758,6 +763,10 @@ class PaymentApi {
 	}
 
 	private void lockTheMember(long competitorId) {
+		/* AND HIS REFERRER BEFORE HIM WHEN THE REFERRER'S KEY IS THE SMALLER, so an activation that writes a reward
+		   takes the two rows in the order of the keys (`BalanceBook.holdTheOlderReferrerFirst`). */
+		book.holdTheOlderReferrerFirst(competitorId);
+
 		db.sql("select id from competitor where id = ? for update")
 				.param(competitorId)
 				.query(Long.class)

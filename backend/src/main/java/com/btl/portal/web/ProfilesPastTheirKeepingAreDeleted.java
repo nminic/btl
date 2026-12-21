@@ -89,7 +89,9 @@ import java.util.concurrent.TimeUnit;
  * adds tomorrow is covered the day it arrives, by its own declaration.
  *
  * <p><b>ONE MEMBER AT A TIME, EACH IN A TRANSACTION OF ITS OWN, HIS ACCOUNT HELD FIRST AND THEN HIS
- * ROW</b>, and whether he goes is asked again under both holds: the order of {@link MeLeavingApi}. A season activated for him in the same instant either commits before the hold, and the
+ * ROW</b>, together with every member row his deletion touches in the order of their keys ({@link
+ * CompetitorWriteApi#holdHimAndEveryMemberHisGoingTouches}), and whether he goes is asked again under the holds:
+ * the order of {@link MeLeavingApi}. A season activated for him in the same instant either commits before the hold, and the
  * question finds it, or waits on the hold on his row - a new {@code membership} row takes a lock on the
  * row it names - and then finds him gone. The walk only says whom to ask.
  *
@@ -207,8 +209,7 @@ class ProfilesPastTheirKeepingAreDeleted {
 	boolean goes(long member, ZonedDateTime now) {
 		db.sql("select id from account where competitor_id = ? for update")
 				.param(member).query(Long.class).list();
-		db.sql("select id from competitor where id = ? for update")
-				.param(member).query(Long.class).list();
+		members.holdHimAndEveryMemberHisGoingTouches(member);
 
 		boolean stillMayGo = db.sql("select exists (select 1" + MAY_GO + " and c.id = :member)")
 				.param("lastSeasonGone", lastSeasonGone(now)).param("openedBy", openedBy(now))
