@@ -489,6 +489,28 @@ describe('a switch of a row', () => {
     expect(readsOfTheList(asked)).toBe(1)
   }, SLOW)
 
+  it('takes the box out with the same press, and the box says its own words', async () => {
+    const user = setupUser()
+    const inTheBox = EVERY.map((one) => (one.id === SOFRA.id ? { ...one, inRotation: true } : one))
+    const asked = serving(inTheBox, () => did(), (was) => was.map((one) => (one.id === SOFRA.id ? { ...one, inRotation: false } : one)))
+
+    drawn()
+
+    await user.click(theSwitch(rowOf(await theList(), 'Sofra'), 'Sponzor dana: Sofra'))
+
+    await waitFor(() => expect(bubble()).toBe('Sponzor Sofra više nije u boksu "Sponzor dana".'))
+    expect(writes(asked).map((one) => one.body)).toEqual([{ inRotation: false }])
+  }, SLOW)
+
+  it('draws the logo itself where a sponsor has no cut for the strip', async () => {
+    serving(EVERY.map((one) => (one.id === SOFRA.id ? { ...one, stripLogo: null } : one)))
+    drawn()
+
+    const sofra = rowOf(await theList(), 'Sofra')
+
+    expect(must(sofra.querySelector('.sponsor-table__thumb img'), 'the picture').getAttribute('src')).toBe(SOFRA.logo)
+  }, SLOW)
+
   it('is sent once for two presses that come before the answer', async () => {
     let answer: (response: Response) => void = () => undefined
     const asked = serving(EVERY, () => did())
@@ -513,6 +535,28 @@ describe('a switch of a row', () => {
 })
 
 describe('a sponsor moved in the manual order', () => {
+  it('is sent once for two moves that come before the answer', async () => {
+    let answer: (response: Response) => void = () => undefined
+    const asked = serving(EVERY, () => did())
+    const { asked: held, stop } = serverThat((path, init) =>
+      /\/(up|down)$/.test(path) && init?.method === 'POST' ? new Promise<Response>((resolve) => (answer = resolve)) : null,
+    )
+
+    stops.push(stop)
+    drawn()
+
+    const down = within(rowOf(await theList(), 'Sofra')).getByRole('button', { name: 'Pomeri dole: Sofra' })
+
+    act(() => {
+      fireEvent.click(down)
+      fireEvent.click(down)
+    })
+
+    await waitFor(() => expect(held.filter((one) => /\/(up|down)$/.test(one.path))).toHaveLength(1))
+    act(() => answer(did()))
+    expect(writes(asked).filter((one) => /\/(up|down)$/.test(one.path)).length).toBeLessThanOrEqual(1)
+  }, SLOW)
+
   it('is sent one place down, the list is read again in its new order, and the focus stays on the arrow', async () => {
     const user = setupUser()
     const asked = serving(EVERY, () => did(), () => [VOLT, PLANINAR, SOFRA, TEMPO])
