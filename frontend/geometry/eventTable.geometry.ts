@@ -250,8 +250,7 @@ for (const at of NARROW) {
 /* THE MARK „NEBODOVANA TRKA” BESIDE THE NAME (owner, 21.12.2026, PDL „Događaji faza 4 (prelaz)”, (a): „Tabela Događaja nosi
    sitnu sivu oznaku „nebodovan” uz naziv događaja čije se trke ne boduju”), asked on every event of a page by serving every
    event as unscored, with the longest names of the sample: on a desktop the row keeps its one line and its height and the
-   name is what is cut, never the mark; on a card the mark stands whole inside the card, under the name where the line has no
-   room for both. Nothing scrolls sideways at any of the three widths. */
+   name is what is cut, never the mark; on a card the name wraps and the mark stands whole beside it, inside the card. Nothing scrolls sideways at any of the three widths. */
 const ALL_UNSCORED: Answers = {
   ...LONG,
   '/api/events': (LONG['/api/events'] as Served[]).map((one) => ({ ...one, kind: 'unscored' })),

@@ -665,11 +665,6 @@
     overflow-wrap: anywhere;
   }
 
-  /* On a telephone the name wraps, and the mark goes under it where the line has no room for both. */
-  .event-table__titled {
-    flex-wrap: wrap;
-  }
-
   .event-table__place,
   .event-table__comments {
     flex: 1 1 100%;
