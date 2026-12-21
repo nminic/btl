@@ -106,6 +106,8 @@ for (const at of SCREENS) {
 
     await openedAndDrawn(page)
 
+    const first = (await page.locator('.event-work__who').textContent()) ?? ''
+
     /* Held: down again and again without up, which Chrome sends as repeats of the key. */
     for (let repeat = 0; repeat < 12; repeat += 1) {
       await page.keyboard.down('o')
@@ -117,7 +119,8 @@ for (const at of SCREENS) {
 
     expect(sent).toHaveLength(1)
     /* And the window has gone on to the next report, which nobody decided. */
-    await expect(page.locator('.event-work__who')).toContainText('2 od ')
+    await expect(page.locator('.event-work__who')).not.toHaveText(first)
+    await expect(page.locator('.event-work__who')).toContainText(/^Član \d/)
   })
 
   test(`an O pressed before the next task is drawn decides nothing of it, and after it does, at ${where}`, async ({ open }) => {
