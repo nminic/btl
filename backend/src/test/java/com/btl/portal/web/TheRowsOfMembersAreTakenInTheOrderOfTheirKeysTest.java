@@ -689,4 +689,41 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		assertThat(came).isEqualTo(new Came("HTTP 201", "HTTP 204"));
 		assertThat(rewarded(brought)).isTrue();
 	}
+
+	/**
+	 * A REWARD THAT FALLS TO NOUGHT WHILE AN ACTIVATION WAITS FOR A REFERRER WITH THE LARGER KEY IS NOT WRITTEN. Such a
+	 * referrer is held where {@link BalanceBook#aReferralWasActivated} holds him, after the member, so that is where the
+	 * activation waits, and the worth it asks once he is granted is the one that decides the line. The administrator
+	 * holds him and sets the price {@code referral} to nought in the same transaction; the grant reads a reward, stops
+	 * behind the hold, and when the administrator commits asks again and writes nothing. (With the referrer the older
+	 * row the activation waits earlier, at {@link BalanceBook#holdTheOlderReferrerFirst}, and
+	 * {@code AReferrerIsHeldWhileHisRewardIsWorkedOutTest} measures that order.)
+	 */
+	@Test
+	void aRewardThatFallsToNoughtWhileAnActivationWaitsForAReferrerWithTheLargerKeyIsNotWritten() throws Exception {
+		long brought = member("Doveden", "Bez Nagrade", "M", false);
+		long referrer = member("Preporucilac", "Bez Nagrade", "M", true);
+		broughtIn(brought, referrer);
+		List<java.math.BigDecimal> was = db.sql("select eur, rsd from price_row where key = 'referral'")
+				.query((row, i) -> List.of(row.getBigDecimal(1), row.getBigDecimal(2))).single();
+
+		try {
+			Came came = raced(holding -> {
+						holding.sql("select id from competitor where id = ? for update").param(referrer)
+								.query(Long.class).single();
+						holding.sql("update price_row set eur = 0, rsd = 0 where key = 'referral'").update();
+					},
+					() -> sent(post("/api/memberships").with(csrf()).cookie(new Cookie(SessionCookie.NAME, cookie))
+							.contentType(MediaType.APPLICATION_JSON)
+							.content("{\"competitorId\": " + brought + ", \"ground\": \"feeExempt\"}")),
+					() -> aSaveOfResultsOver(brought, referrer));
+
+			came.assertNoDeadlock();
+			assertThat(came).isEqualTo(new Came("HTTP 201", "locked both"));
+			assertThat(rewarded(brought)).as("a reward worked out before the hold was written after it").isFalse();
+		} finally {
+			db.sql("update price_row set eur = ?, rsd = ? where key = 'referral'").params(was.get(0), was.get(1))
+					.update();
+		}
+	}
 }
