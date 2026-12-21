@@ -1,18 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Prompt } from '../../components/Prompt'
 import { outsideHost, outsideLink } from '../../data/outsideLink'
 import { raceKind } from '../../data/raceKind'
 import type { PendingItem, Race, Result } from '../../data/types'
 import { AskedLabel } from '../../forms/AskedLabel'
-import { formatDistance, formatDuration, formatNumber, formatNumericDate } from '../../i18n/format'
+import { formatDistance, formatNumber, formatNumericDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { cardPictureOf, mayApprove, mayRefuse } from './cardPicture'
-import { authorHasAResult, figureOfARun, seasonSentenceOf, type EventTask, type RunTask } from './eventWork'
+import { authorHasAResult, figureOf, seasonSentenceOf, type EventTask, type RunTask } from './eventWork'
 import { PendingQueue } from './PendingQueue'
 import type { Placing } from './placingTheRace'
-import { QUEUE, refusalTo } from './queues'
+import { QUEUE } from './queues'
 import { RaceForTheRun } from './RaceForTheRun'
-import { countedOf, KEY, useRunDecisions, writtenFrom, type Fixing } from './runDecision'
+import { KEY, useRunDecisions, writtenFrom, type Fixing } from './runDecision'
 import { AmendPanel, ProofPicture } from './RunPanels'
 import { aRefusal, anApproval, anApprovalWith } from './verificationWrites'
 import { WhatTheServerSaid } from './WhatTheServerSaid'
@@ -32,28 +32,21 @@ import { WhatTheServerSaid } from './WhatTheServerSaid'
  * server („O stavci je već odlučeno.”), whose sentence the window says.
  */
 
-/** Whether a key pressed in the window lands in a field, where a letter is a letter and never a decision. */
-function inAField(target: EventTarget): boolean {
-  return target instanceof HTMLElement && (target.closest('input, textarea, select, [contenteditable="true"]') !== null)
-}
+/** The fields of a window, where a letter is a letter and never a decision. */
+const TYPING = 'input:focus, textarea:focus, select:focus'
 
 /**
- * ONE KEY PRESSED IN A WINDOW: the four letters press the window's OWN control that says the letter in its box, so a key
- * is never a second door with rules of its own (the old queue's `onRowKey`, the same words). Heard on the whole window,
- * its heading included, because the window opens with the focus on its heading (`Prompt`), and never from a field.
+ * ONE KEY PRESSED WHILE A WINDOW OF THE WORK LIST STANDS: the four letters press the window's OWN control that says the
+ * letter in its box, so a key is never a second door with rules of its own (the old queue's `onRowKey`, the same words),
+ * and never while the focus is in one of its fields. The window is a dialog that holds the focus (`Prompt`), so a key
+ * pressed while it stands is pressed in it.
  */
 function pressTheKeyedControl(pressed: KeyboardEvent, within: HTMLElement): void {
-  if (pressed.altKey || pressed.ctrlKey || pressed.metaKey || pressed.target === null || inAField(pressed.target)) {
+  if (pressed.altKey || pressed.ctrlKey || pressed.metaKey || within.querySelector(TYPING) !== null) {
     return
   }
 
-  const key = pressed.key.toLowerCase()
-
-  if (![KEY.approve, KEY.refuse, KEY.amend, KEY.picture].some((one) => one.toLowerCase() === key)) {
-    return
-  }
-
-  const control = within.querySelector<HTMLElement>(`[data-key="${key}"]`)
+  const control = within.querySelector<HTMLElement>(`[data-key="${pressed.key.toLowerCase()}"]`)
 
   if (control !== null) {
     pressed.preventDefault()
@@ -61,38 +54,26 @@ function pressTheKeyedControl(pressed: KeyboardEvent, within: HTMLElement): void
   }
 }
 
-/** The letters of the window, heard on the dialog that holds `body` for as long as it stands. */
+/** The letters of the window, heard for as long as its body stands (a ref that cleans up after itself, React 19). */
 function useTheKeysOfTheWindow() {
-  const body = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const dialog = body.current?.closest<HTMLElement>('[role="dialog"]')
-
-    if (dialog === null || dialog === undefined) {
-      return
-    }
-
+  return useCallback((body: HTMLDivElement) => {
     const hear = (pressed: KeyboardEvent) => {
-      if (body.current !== null) {
-        pressTheKeyedControl(pressed, body.current)
-      }
+      pressTheKeyedControl(pressed, body)
     }
 
-    dialog.addEventListener('keydown', hear)
+    body.ownerDocument.addEventListener('keydown', hear)
 
     return () => {
-      dialog.removeEventListener('keydown', hear)
+      body.ownerDocument.removeEventListener('keydown', hear)
     }
   }, [])
-
-  return body
 }
 
 /** What a task is called when the window says which comes next. */
 function nextWords(task: EventTask, t: (key: string, params?: Record<string, string | number>) => string): string {
   return task.kind === 'comment'
     ? t('eventTable.work.nextComments', { event: task.item.subject })
-    : t('eventTable.work.next', { who: task.item.who === '' ? task.item.memberNumber : task.item.who, race: task.item.subject })
+    : t('eventTable.work.next', { who: task.item.who, race: task.item.subject })
 }
 
 /**
@@ -101,7 +82,6 @@ function nextWords(task: EventTask, t: (key: string, params?: Record<string, str
  */
 export function RunWindow({
   task,
-  race,
   counted,
   at,
   count,
@@ -110,8 +90,6 @@ export function RunWindow({
   onClose,
 }: {
   task: RunTask
-  /** The race of the calendar it was run at, where there is one. */
-  race: Race | undefined
   /** The counted result a correction would replace, where it is among those read. */
   counted: Result | undefined
   /** Where it stands in the work list, counting from one, and how many the list holds. */
@@ -126,17 +104,17 @@ export function RunWindow({
   const { locale, t } = useI18n()
   const one = task.item
   const { deciding, outFor, said, proofs, reportTheProof, decide } = useRunDecisions()
-  const figures = countedOf(one)
+  const figures = task.counted
   const [reason, setReason] = useState<string | null>(null)
   const [fixing, setFixing] = useState<Fixing | null>(null)
   /* THE PANEL THAT NAMES THE RACE IS OPEN FROM THE START on a new race: it is the only way such a run is approved (the
      owner's answer of 10.10.2026, „red NOVO se odobrava samo kroz panel u kom se upisuje ili bira trka”). */
   const [placing, setPlacing] = useState<Placing | null>(() =>
-    task.kind !== 'newRace' || figures === null || one.raceDate === null
+    task.kind !== 'newRace'
       ? null
       : {
           id: one.id,
-          day: one.raceDate,
+          day: task.day,
           raceName: one.subject,
           chosen: null,
           eventName: one.eventName ?? one.subject,
@@ -152,8 +130,8 @@ export function RunWindow({
   const body = useTheKeysOfTheWindow()
   const working = outFor === one.id
   const proof = cardPictureOf(one, proofs)
-  const day = one.raceDate ?? race?.date ?? null
-  const season = day === null ? null : seasonSentenceOf(day, frozen)
+  const day = task.day
+  const season = seasonSentenceOf(day, frozen)
   const timed = raceKind(one.raceKind) === 'time'
   const link = outsideLink(one.link)
   const title =
@@ -183,7 +161,7 @@ export function RunWindow({
         <p className="event-work__who">
           {[
             t('eventTable.work.sentBy', {
-              who: one.who === '' ? one.memberNumber : one.who,
+              who: one.who,
               number: one.memberNumber,
               day: formatNumericDate(one.date),
             }),
@@ -195,8 +173,7 @@ export function RunWindow({
         <dl className="event-work__facts">
           <dt>{t('eventTable.work.race')}</dt>
           <dd>
-            {one.subject}
-            {day === null ? null : `, ${formatNumericDate(day)}`}
+            {`${one.subject}, ${formatNumericDate(day)}`}
           </dd>
           {task.kind === 'newRace' && one.eventName !== null && (
             <>
@@ -204,7 +181,7 @@ export function RunWindow({
               <dd>{one.eventName}</dd>
             </>
           )}
-          {figures !== null && !timed && (
+          {!timed && (
             <>
               <dt>{t('eventTable.work.length')}</dt>
               <dd>{formatDistance(figures.distanceKm, locale, 2, 0)}</dd>
@@ -212,18 +189,17 @@ export function RunWindow({
               <dd>{`+${formatNumber(figures.ascentM, locale)} −${formatNumber(figures.descentM, locale)} m`}</dd>
             </>
           )}
-          {figures !== null && task.kind === 'correction' && (
+          {task.kind === 'correction' ? (
             <>
               <dt>{t('eventTable.work.counted')}</dt>
-              <dd>{counted === undefined ? t('eventTable.work.notRead') : timed ? formatDistance(counted.distanceKm, locale, 3) : formatDuration(counted.seconds)}</dd>
+              <dd>{counted === undefined ? t('eventTable.work.notRead') : figureOf(one.raceKind, counted, locale)}</dd>
               <dt>{t('eventTable.work.asked')}</dt>
-              <dd>{figureOfARun(one, locale)}</dd>
+              <dd>{figureOf(one.raceKind, figures, locale)}</dd>
             </>
-          )}
-          {figures !== null && task.kind !== 'correction' && (
+          ) : (
             <>
               <dt>{t(timed ? 'eventTable.work.distanceRun' : 'eventTable.work.time')}</dt>
-              <dd>{figureOfARun(one, locale)}</dd>
+              <dd>{figureOf(one.raceKind, figures, locale)}</dd>
             </>
           )}
           {(link !== undefined || one.photoId !== null) && (
@@ -275,7 +251,7 @@ export function RunWindow({
               })}
             </button>
           )}
-          {task.kind !== 'newRace' && figures !== null && race !== undefined && (
+          {task.kind !== 'newRace' && (
             <button
               type="button"
               className="button button--secondary"
@@ -308,7 +284,8 @@ export function RunWindow({
           </button>
         </div>
 
-        {said !== null && said.id === one.id && <WhatTheServerSaid answer={said.answer} />}
+        {/* The decisions of this window are about this run alone, so what the route said is about it. */}
+        {said !== null && <WhatTheServerSaid answer={said.answer} />}
 
         {fixing !== null && (
           <AmendPanel
@@ -349,11 +326,8 @@ export function RunWindow({
                 type="text"
                 value={reason}
                 aria-required="true"
-                placeholder={t(
-                  refusalTo(QUEUE.results, { kind: '', memberNumber: one.memberNumber }) === null
-                    ? 'review.reasonKeptPlaceholder'
-                    : 'review.reasonPlaceholder',
-                )}
+                /* A run is always sent by a member, so the reason always reaches him (`refusalTo`). */
+                placeholder={t('review.reasonPlaceholder')}
                 onChange={(typed) => {
                   setReason(typed.target.value)
                 }}

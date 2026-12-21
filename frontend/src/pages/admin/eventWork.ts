@@ -2,7 +2,7 @@ import { FIRST_SEASON } from '../../data/season'
 import type { BtlEvent, EventComment, PendingItem, Race, Result, WaitingRun } from '../../data/types'
 import { raceKind } from '../../data/raceKind'
 import { formatDistance, formatDuration } from '../../i18n/format'
-import { countedOf, onARaceNotInTheCalendar } from './runDecision'
+import { countedOf, onARaceNotInTheCalendar, type Counted } from './runDecision'
 import type { Period } from './eventTableList'
 
 /*
@@ -17,33 +17,37 @@ export const EVENT_TASKS = ['report', 'correction', 'newRace', 'comment'] as con
 
 export type EventTaskKind = (typeof EVENT_TASKS)[number]
 
-/** A run waiting on the administration, by its kind. */
-export type RunTask = { kind: 'report' | 'correction' | 'newRace'; item: WaitingRun }
+/**
+ * A run waiting on the administration, by its kind, with the four figures it would be counted at and the day it was RUN
+ * (never the day it was sent): both are there on every run, and a row without them is not a run (`taskOfRun`).
+ */
+export type RunTask = { kind: 'report' | 'correction' | 'newRace'; item: WaitingRun; counted: Counted; day: string }
 
-/** A comment with its text waiting to be published (a mark alone is published at once and never waits). */
-export type CommentTask = { kind: 'comment'; item: PendingItem }
+/** A comment with its text waiting to be published (a mark alone is published at once and never waits), and the event of
+ *  the screen it is about. */
+export type CommentTask = { kind: 'comment'; item: PendingItem; event: BtlEvent }
 
 export type EventTask = RunTask | CommentTask
 
 /**
- * WHICH KIND OF TASK A WAITING RUN IS, or nothing.
+ * WHICH TASK A WAITING RUN IS, or nothing.
  *
  * <p>A correction is what the server says it is (`kind = 'correction'`, read off V32's pointer), and a correction always
  * names its race (`result_submission_a_correction_keeps_the_race_it_corrects`), so the two kinds never meet. A run on a
  * race the calendar does not hold is the one predicate the old queue asks (`onARaceNotInTheCalendar`). A results row
- * naming no run at all (V10 permits it, nothing writes one) is nothing here: it has no race and no day, so it has no
+ * naming no run at all (V10 permits it, nothing writes one) is nothing here: it has no figures and no day, so it has no
  * place in the table and is neither drawn nor counted (PDL, „Događaji faza 2”, derived 21.12.2026).
  */
-export function kindOfRun(run: WaitingRun): RunTask['kind'] | null {
-  if (run.kind === 'correction') {
-    return 'correction'
+export function taskOfRun(run: WaitingRun): RunTask | null {
+  const counted = countedOf(run)
+
+  if (counted === null || run.raceDate === null) {
+    return null
   }
 
-  if (onARaceNotInTheCalendar(run)) {
-    return 'newRace'
-  }
+  const kind = run.kind === 'correction' ? 'correction' : onARaceNotInTheCalendar(run) ? 'newRace' : 'report'
 
-  return run.raceId === null ? null : 'report'
+  return { kind, item: run, counted, day: run.raceDate }
 }
 
 /**
@@ -70,7 +74,7 @@ export function workOf(
   runs: readonly WaitingRun[],
   comments: readonly PendingItem[],
 ): EventWork {
-  const drawn = new Set(shown.map((event) => event.id))
+  const drawn = new Map(shown.map((event) => [event.id, event]))
   const eventOfRace = new Map(races.map((race) => [race.id, race.eventId]))
   const byEvent = new Map<number, EventTask[]>()
   const loose: RunTask[] = []
@@ -80,34 +84,27 @@ export function workOf(
   }
 
   for (const item of runs) {
-    const kind = kindOfRun(item)
+    const task = taskOfRun(item)
 
-    if (kind === null) {
+    if (task === null) {
       continue
     }
 
-    if (kind === 'newRace') {
-      if (item.eventId !== null && drawn.has(item.eventId)) {
-        under(item.eventId, { kind, item })
-      } else {
-        loose.push({ kind, item })
-      }
+    /* A new race under the event its member chose, where the screen draws that event, and on its own otherwise. */
+    const event = task.kind === 'newRace' ? item.eventId : (eventOfRace.get(item.raceId ?? NaN) ?? null)
 
-      continue
-    }
-
-    const event = item.raceId === null ? undefined : eventOfRace.get(item.raceId)
-
-    if (event !== undefined && drawn.has(event)) {
-      under(event, { kind, item })
+    if (event !== null && drawn.has(event)) {
+      under(event, task)
+    } else if (task.kind === 'newRace') {
+      loose.push(task)
     }
   }
 
   for (const item of comments) {
-    const event = Number(item.subjectId)
+    const event = drawn.get(Number(item.subjectId))
 
-    if (item.subjectId !== '' && drawn.has(event)) {
-      under(event, { kind: 'comment', item })
+    if (event !== undefined) {
+      under(event.id, { kind: 'comment', item, event })
     }
   }
 
@@ -178,11 +175,6 @@ export function workOrder(lines: readonly WorkLine[]): EventTask[] {
   return lines.flatMap((line) => (line.sort === 'event' ? line.tasks : [line.task]))
 }
 
-/** The day a new race standing on its own is drawn on: the day the member says it was run, never the day it was sent. */
-export function dayOfANewRace(task: RunTask): string {
-  return task.item.raceDate ?? task.item.date
-}
-
 /**
  * „PROŠLI” AND „PREDSTOJEĆI” WITH THE NEW RACES ON THEIR OWN DAYS among the events (owner, 20.12.2026: „stoji i u
  * „Prošli”, na svom datumu”), in the period's own order, filtered by the period and the year exactly as an event is.
@@ -195,7 +187,7 @@ export function linesOfPeriod(
   today: string,
 ): WorkLine[] {
   const own = work.loose.filter((task) => {
-    const day = dayOfANewRace(task)
+    const day = task.day
 
     /* Today's is „Prošli”, as an event of today is (`periodOf`). */
     return (day <= today ? 'past' : 'upcoming') === period && (year === null || Number(day.slice(0, 4)) === year)
@@ -203,7 +195,7 @@ export function linesOfPeriod(
   const sign = period === 'past' ? -1 : 1
   const dated: { line: WorkLine; day: string; at: number }[] = [
     ...inPeriod.map((event, at) => ({ line: eventLine(event, work), day: event.date, at })),
-    ...own.map((task, at) => ({ line: looseLine(task), day: dayOfANewRace(task), at: inPeriod.length + at })),
+    ...own.map((task, at) => ({ line: looseLine(task), day: task.day, at: inPeriod.length + at })),
   ]
 
   /* The events keep the order `inPeriod` gave them; a new race takes its place by its day, after the events of that day. */
@@ -400,14 +392,19 @@ export function addressWithView(params: URLSearchParams, view: EventView, kinds:
   return next
 }
 
-/** The figure a run says in a row: the time, or the distance run on a race to a time limit. */
-export function figureOfARun(run: WaitingRun, locale: string): string | null {
-  const counted = countedOf(run)
-
-  if (counted === null) {
-    return null
-  }
-
-  return raceKind(run.raceKind) === 'time' ? formatDistance(counted.distanceKm, locale, 3) : formatDuration(counted.seconds)
+/** What a run says in a row: the time, or the distance run on a race to a time limit. */
+export function figureOf(kind: string, figures: { distanceKm: number; seconds: number }, locale: string): string {
+  return raceKind(kind) === 'time' ? formatDistance(figures.distanceKm, locale, 3) : formatDuration(figures.seconds)
 }
 
+/** What a new race measures, in the column „Mesto · mere”: its length, and nothing on a race to a time limit, whose
+ *  length is what was run. */
+export function measureOfANewRace(task: RunTask, locale: string): string {
+  return raceKind(task.item.raceKind) === 'time' ? '' : formatDistance(task.counted.distanceKm, locale, 2, 0)
+}
+
+/** What a new race standing on its own is called: the event its member named, or the race where he named none (a run
+ *  sent before V66 named no event). */
+export function nameOfANewRace(task: RunTask): string {
+  return task.item.eventName ?? task.item.subject
+}

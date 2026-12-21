@@ -16,7 +16,6 @@ import { raceMeasure } from '../../data/raceLabel'
 import type { BtlEvent, EventComment, PendingItem, Race, Result, Runner, WaitingRun } from '../../data/types'
 import { dataOr, useFrozenSeasons, useHowManyTimesDropped, useResource, type ResourceState } from '../../data/useResource'
 import { formatDistance, formatDuration, formatNumber, formatNumericDate } from '../../i18n/format'
-import { countedOf } from './runDecision'
 import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
 import { dropWhatAnEventTakesWithIt } from '../whatAnEventTakesWithIt'
@@ -28,12 +27,13 @@ import {
   correctionsOfResult,
   countedFor,
   countsOf,
-  dayOfANewRace,
   EVENT_TASKS,
   everyTask,
-  figureOfARun,
+  figureOf,
   linesOfAction,
   linesOfPeriod,
+  measureOfANewRace,
+  nameOfANewRace,
   newRacesAt,
   reportsAtRace,
   runsWaitingAt,
@@ -176,8 +176,9 @@ export function EventTable() {
       ? null
       : workOf(eventsShown(events.data), races.data, waiting.runs, waiting.comments)
   const counts = theWork === null ? null : countsOf(theWork)
+  const allTasks: EventTask[] = theWork === null ? [] : everyTask(theWork)
   /* The tasks by their identity, as one word the effect below can follow, and nothing while they are not known. */
-  const tasksKey = theWork === null ? null : everyTask(theWork).map((one) => one.item.id).join(',')
+  const tasksKey = theWork === null ? null : allTasks.map((one) => one.item.id).join(',')
 
   /* THE RULE OF OPENING, ONCE (the plan: „Ekran se otvara na „Zahteva akciju” kad nešto čeka, inače na „Događaji”,
      „Prošli””), and only once the number is known: an answer still on its way decides nothing, so the screen does not
@@ -291,11 +292,8 @@ export function EventTable() {
 
   /** The window of the work list as it stands: the task it is open on, where it is, and what comes after it. */
   function theWorkWindow(open: { id: string; order: readonly string[] }) {
-    if (theWork === null) {
-      return null
-    }
-
-    const all = everyTask(theWork)
+    const all = allTasks
+    /* Nothing for the one drawing between a decision that took the task and the effect above that moves on. */
     const task = all.find((one) => one.item.id === open.id)
 
     if (task === undefined) {
@@ -305,19 +303,12 @@ export function EventTable() {
     const close = () => setOpened(null)
     const order = open.order.flatMap((id) => all.filter((one) => one.item.id === id))
     const at = order.findIndex((one) => one.item.id === open.id) + 1
-    /* What comes after it, and never another comment of the same event: those are in the same window. */
-    const next = order
-      .slice(at)
-      .find((one) => !(task.kind === 'comment' && one.kind === 'comment' && one.item.subjectId === task.item.subjectId))
-
     if (task.kind === 'comment') {
-      const event = Number(task.item.subjectId)
-
       return (
         <CommentsWindow
-          key={`comments-${task.item.subjectId}`}
-          event={event}
-          name={everyEvent.find((one) => one.id === event)?.name ?? task.item.subject}
+          key={`comments-${String(task.event.id)}`}
+          event={task.event.id}
+          name={task.event.name}
           races={everyRace}
           results={allResults}
           onClose={close}
@@ -329,11 +320,10 @@ export function EventTable() {
       <RunWindow
         key={task.item.id}
         task={task}
-        race={everyRace.find((one) => one.id === task.item.raceId)}
         counted={allResults === null ? undefined : countedFor(task.item, allResults)}
         at={at}
         count={order.length}
-        next={next}
+        next={order[at]}
         frozen={frozen}
         onClose={close}
       />
@@ -749,13 +739,12 @@ function TheList({
 function LooseNewRace({ task, onTask }: { task: RunTask; onTask: (task: EventTask) => void }) {
   const { locale, t } = useI18n()
   const one = task.item
-  const name = one.eventName ?? one.subject
-  const figure = figureOfARun(one, locale)
+  const name = nameOfANewRace(task)
 
   return (
     <tr className="event-table__row event-table__row--event event-table__row--attention" aria-level={1}>
       <td className="event-table__date" data-head={t('eventTable.columns.date')}>
-        {formatNumericDate(dayOfANewRace(task))}
+        {formatNumericDate(task.day)}
       </td>
       <td className="event-table__name" data-head={t('eventTable.columns.name')}>
         <Cut whole={`${name} · ${t('eventTable.work.outsideCalendar')}`} />
@@ -765,12 +754,12 @@ function LooseNewRace({ task, onTask }: { task: RunTask; onTask: (task: EventTas
       </td>
       <td className="event-table__results" data-head={t('eventTable.columns.results')}>
         <span className="event-table__count">
-          {figure === null ? t('eventTable.work.report') : `${t('eventTable.work.report')} · ${figure}`}
+          {`${t('eventTable.work.report')} · ${figureOf(one.raceKind, task.counted, locale)}`}
         </span>
         <TaskButton
           task={task}
           word={t('eventTable.work.placeRace')}
-          name={t('eventTable.work.placeRaceNamed', { name, who: one.who === '' ? one.memberNumber : one.who })}
+          name={t('eventTable.work.placeRaceNamed', { name, who: one.who })}
           onTask={onTask}
         />
       </td>
@@ -955,8 +944,8 @@ function WaitingRow({
 }) {
   const { locale, t } = useI18n()
   const one = task.item
-  const who = one.who === '' ? one.memberNumber : one.who
-  const asked = figureOfARun(one, locale) ?? ''
+  const who = one.who
+  const asked = figureOf(one.raceKind, task.counted, locale)
   const counted = results === null ? undefined : countedFor(one, results)
   const correction = task.kind === 'correction'
 
@@ -996,34 +985,30 @@ function WaitingRow({
  * A NEW RACE UNDER THE EVENT ITS MEMBER CHOSE, beside the event's races (owner, 21.12.2026, (b): „Prijava nove trke
  * koja je izabrala postojeći događaj stoji kao red ispod tog događaja, uz njegove trke”), with its orange „Upiši trku”.
  */
-function NewRaceUnder({ task, event, onTask }: { task: RunTask; event: BtlEvent; onTask: (task: EventTask) => void }) {
+function NewRaceUnder({ task, onTask }: { task: RunTask; onTask: (task: EventTask) => void }) {
   const { locale, t } = useI18n()
   const one = task.item
-  const figure = figureOfARun(one, locale)
-  const counted = countedOf(one)
-  const day = dayOfANewRace(task)
 
   return (
     <tr className="event-table__row event-table__row--race event-table__row--attention" aria-level={2}>
       <td className="event-table__date" data-head={t('eventTable.columns.date')}>
-        {day === event.date ? null : formatNumericDate(day)}
+        {/* Always the member's day, which the window of the race keeps and does not ask again. */}
+        {formatNumericDate(task.day)}
       </td>
       <td className="event-table__name" data-head={t('eventTable.columns.name')}>
         <Cut whole={`${one.subject} · ${t('eventTable.work.outsideCalendar')}`} />
       </td>
       <td className="event-table__place" data-head={t('eventTable.columns.place')}>
-        {counted === null || raceKind(one.raceKind) === 'time' ? null : (
-          <Cut whole={formatDistance(counted.distanceKm, locale, 2, 0)} />
-        )}
+        <Cut whole={measureOfANewRace(task, locale)} />
       </td>
       <td className="event-table__results" data-head={t('eventTable.columns.results')}>
         <span className="event-table__count">
-          {figure === null ? t('eventTable.work.report') : `${t('eventTable.work.report')} · ${figure}`}
+          {`${t('eventTable.work.report')} · ${figureOf(one.raceKind, task.counted, locale)}`}
         </span>
         <TaskButton
           task={task}
           word={t('eventTable.work.placeRace')}
-          name={t('eventTable.work.placeRaceNamed', { name: one.subject, who: one.who === '' ? one.memberNumber : one.who })}
+          name={t('eventTable.work.placeRaceNamed', { name: one.subject, who: one.who })}
           onTask={onTask}
         />
       </td>
@@ -1358,7 +1343,7 @@ function EventLines({
       {open &&
         newRacesAt(known)
           .toSorted(byAge)
-          .map((task) => <NewRaceUnder key={task.item.id} task={task} event={event} onTask={onTask} />)}
+          .map((task) => <NewRaceUnder key={task.item.id} task={task} onTask={onTask} />)}
     </>
   )
 }

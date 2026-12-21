@@ -52,11 +52,13 @@ const E1 = must(
   }),
   'a past event of two races with two members at each',
 )
-const [FIRST, SECOND] = servedRaces.filter(
+const BOTH = servedRaces.filter(
   (race) =>
     race.eventId === E1.id &&
     new Set(servedResults.filter((one) => one.raceId === race.id).map((one) => one.memberNumber)).size >= 2,
-) as [(typeof servedRaces)[number], (typeof servedRaces)[number]]
+)
+const FIRST = must(BOTH[0], 'the first race')
+const SECOND = must(BOTH[1], 'the second race')
 /* The sample names every race of an event as the event; the races of the first event are served under names of their
    own, so a word about one race cannot be read off the other. */
 const R1 = { ...FIRST, name: `${FIRST.name} 21K` }
