@@ -239,10 +239,14 @@ class MembershipWriteApi {
 
 	private final ABeginnersCategoryAMembershipMoves category;
 
+	/** Asked for one thing: the referrer held before the member when his key is the smaller. */
+	private final BalanceBook book;
+
 	MembershipWriteApi(JdbcClient db, Clock clock, TransactionTemplate inOneTransaction,
 			GrantingASeason granting, MembershipInvoice invoice, CurrencyOfMember currencyOf,
-			ABeginnersCategoryAMembershipMoves category) {
+			ABeginnersCategoryAMembershipMoves category, BalanceBook book) {
 		this.db = db;
+		this.book = book;
 		this.clock = clock;
 		this.inOneTransaction = inOneTransaction;
 		this.granting = granting;
@@ -330,6 +334,10 @@ class MembershipWriteApi {
 		   is the mechanism `VerificationDecisionConcurrencyTest` measured on 22.09.2026 for
 		   `verification_lock` and its parent; here it is read off the same rule rather than measured
 		   again, and nothing in this route depends on it. */
+		/* AND HIS REFERRER BEFORE HIM WHEN THE REFERRER'S KEY IS THE SMALLER, so a grant that writes a reward takes the
+		   two rows in the order of the keys (`BalanceBook.holdTheOlderReferrerFirst`). */
+		book.holdTheOlderReferrerFirst(typed.competitorId());
+
 		Optional<CompetitorRow> competitor = db.sql(
 						"select id, member_number from competitor where id = ? for update")
 				.param(typed.competitorId())

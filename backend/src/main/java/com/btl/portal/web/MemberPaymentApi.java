@@ -83,9 +83,13 @@ class MemberPaymentApi {
 
 	private final ABeginnersCategoryAMembershipMoves category;
 
+	/** Asked for one thing: the referrer held before the member when his key is the smaller. */
+	private final BalanceBook book;
+
 	MemberPaymentApi(JdbcClient db, BookingAPayment booking, TransactionTemplate inOneTransaction, Clock clock,
-			ABeginnersCategoryAMembershipMoves category) {
+			ABeginnersCategoryAMembershipMoves category, BalanceBook book) {
 		this.db = db;
+		this.book = book;
 		this.booking = booking;
 		this.inOneTransaction = inOneTransaction;
 		this.clock = clock;
@@ -118,6 +122,11 @@ class MemberPaymentApi {
 	private ResponseEntity<?> recording(String memberNumber, Paid typed, WhoIsAsking.Member asking) {
 		/* THE FREEZE IS HELD STILL FIRST, before his row and before the clock ({@link ASeasonBegins#holdTheFreezeStill}). */
 		ASeasonBegins.holdTheFreezeStill(db);
+
+		/* AND HIS REFERRER BEFORE HIM WHEN THE REFERRER'S KEY IS THE SMALLER (`BalanceBook.holdTheOlderReferrerFirst`),
+		   which needs his key before his row is held. */
+		db.sql("select id from competitor where member_number = ?").param(memberNumber).query(Long.class).optional()
+				.ifPresent(book::holdTheOlderReferrerFirst);
 
 		Optional<Long> member = db.sql("select id from competitor where member_number = ? for update")
 				.param(memberNumber)

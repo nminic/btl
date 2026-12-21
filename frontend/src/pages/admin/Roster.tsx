@@ -28,7 +28,14 @@ import {
 import { dataOr, failed, useFrozenSeasons, useRoster } from '../../data/useResource'
 import { formatMoment, formatNumericDate, money } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
-import { rememberedRosterChoice, rememberRosterChoice } from '../../session/theRosterChoiceOfTheReader'
+import {
+  rememberedRosterAddress,
+  rememberedRosterChoice,
+  rememberedRosterTerm,
+  rememberRosterAddress,
+  rememberRosterChoice,
+  rememberRosterTerm,
+} from '../../session/theRosterChoiceOfTheReader'
 import { askTheServer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
 import { THE_DATA } from '../profile/whoReadsTheData'
@@ -37,7 +44,6 @@ import { actsOn, basisWordOf } from './memberMembership'
 import { useMay } from './rights'
 import {
   addressWithChoice,
-  addressWithTheNextSort,
   categoryIn,
   choiceInAddress,
   choiceOf,
@@ -46,14 +52,12 @@ import {
   daysBetween,
   heldIn,
   inTheOrderOfAction,
-  inTheOrderOfActions,
   inTheOrderOfAll,
   leftIn,
   letterIsDue,
   matches,
   phoneShown,
   seasonsOffered,
-  sortInAddress,
   standingIn,
   unconfirmed,
   tableColumns,
@@ -63,6 +67,25 @@ import {
   type PairedPayment,
   type RosterColumn,
 } from './rosterList'
+import {
+  addressWithFilters,
+  addressWithSort,
+  chosenCount,
+  columnOf,
+  DETAILS_OF,
+  filtersIn,
+  inTheOrderOf,
+  meetsFilters,
+  nextSortOf,
+  NO_FILTERS,
+  screenParamsOf,
+  SEASON_PARAM,
+  seasonIn,
+  sortIn,
+  type Filters,
+  type Sort,
+} from './rosterFilters'
+import { RosterChoiceRow, RosterFiltersButton } from './RosterPanel'
 import {
   RosterActivation,
   RosterCredit,
@@ -150,19 +173,31 @@ export function Roster() {
      stands on, so a choice is not a step back. Where the address says nothing, the one the reader made earlier in
      this visit is read (`session/theRosterChoiceOfTheReader.ts`), and what the address says is written into it:
      „Izbor se pamti dok se ne promeni” (owner, PDL). */
-  const [params, setParams] = useFilterParams()
-  const paramsText = params.toString()
+  const [address, setParams] = useFilterParams()
+  /* SINCE PHASE 5a THE WHOLE CHOICE IS KEPT, the season, the panel and the sort with it (owner, 19.12.2026, „Pamti se”;
+     the draft of phase 5: „panel, redosled, pretraga i sezona ostaju posle prozora, posle povratka sa stranice
+     takmičara i posle dugmeta Nazad”): where the address says nothing of the screen, the words it said last are read,
+     and every choice is written over them, so a return through the menu finds the panel as it was left. */
+  const own = screenParamsOf(address)
+  const params = own.size > 0 ? address : new URLSearchParams(rememberedRosterAddress() ?? '')
+  const paramsText = own.toString()
   const { operational: chosen, kinds } = choiceOf(params, rememberedRosterChoice())
 
   useEffect(() => {
-    const said = choiceInAddress(new URLSearchParams(paramsText))
+    const said = new URLSearchParams(paramsText)
+    const choice = choiceInAddress(said)
 
-    if (said.operational !== null) {
-      rememberRosterChoice({ operational: said.operational, kinds: said.kinds })
+    if (said.size > 0) {
+      rememberRosterAddress(paramsText)
+    }
+
+    if (choice.operational !== null) {
+      rememberRosterChoice({ operational: choice.operational, kinds: choice.kinds })
     }
   }, [paramsText])
-  const [term, setTerm] = useState('')
-  const [season, setSeason] = useState<number | null>(null)
+  /* THE WORDS SEARCHED FOR ARE KEPT AS LONG AS THE REST, BUT NEVER IN THE ADDRESS: „je to često ime nekoga ko još nije
+     član, a adresa se pri osvežavanju šalje serveru i ostaje u njegovom zapisu” (the draft; ADL, 07.11.2026). */
+  const [term, setTerm] = useState(rememberedRosterTerm)
   const [opened, setOpened] = useState<Opened | null>(null)
   const [said, setSaid] = useToast()
   const outstanding = useRef(false)
@@ -178,8 +213,20 @@ export function Roster() {
      faze 4”), each to the reader whose right settles it; a payment to the members as well (owner, 19.12.2026,
      „Članstvo i uplate menja svako ko ima pravo nad Članovima ili pravo nad Uplatama”). */
   const ownKinds = ROSTER_TASKS.filter((kind) => may(RIGHT_OF[kind]) || (kind === 'payment' && rights.members))
-  /* THE SORT BY AKCIJE STANDS IN THE ADDRESS, as the filters do (owner, 21.12.2026, (f): „izbor stoji u adresi”). */
-  const sort = sortInAddress(params)
+  /* THE SORT STANDS IN THE ADDRESS, as the filters do (owner, 21.12.2026, (f): „izbor stoji u adresi”), by any detail of
+     any column drawn since phase 5a (owner, 21.12.2026, P2). */
+  const sortSaid = sortIn(params)
+  const sort: Sort | null = sortSaid !== null && columns.includes(columnOf(sortSaid.detail)) ? sortSaid : null
+  const filters = filtersIn(params)
+  /* AN EMPTY CHOICE IS KEPT AS A CHOICE, the same as a full one: written over the memory before the address moves, so the
+     last filter taken off, „Poništi filtere” and the third press on a heading leave the screen as it stands and not as it
+     was when the menu was last entered (the address says nothing then, and the memory would answer with what was taken off). */
+  const write = (next: URLSearchParams) => {
+    rememberRosterAddress(screenParamsOf(next).toString())
+    setParams(next, { replace: true })
+  }
+  const onFilters = (next: Filters) => write(addressWithFilters(params, next))
+  const onSort = (next: Sort | null) => write(addressWithSort(params, next))
 
   /** After an action has gone through: the list is read again, and so is everything an active flag moves. */
   function settled(words: ReactNode) {
@@ -398,16 +445,23 @@ export function Roster() {
       <h1 className="visually-hidden">{t('rosterScreen.title')}</h1>
       <Resource state={state}>
         {(roster) => {
-          const shownSeason = season ?? roster.seasonOnSale
+          const offeredSeasons = seasonsOffered(FIRST_SEASON, roster.seasonOnSale)
+          const shownSeason = seasonIn(params, offeredSeasons) ?? roster.seasonOnSale
           const shown = roster.competitors
+          /* THE COUNTS ARE OVER THE WHOLE LIST, never over what the panel leaves: „Broj uz „Svi takmičari”, „Zahteva
+             akciju”, uz vrste, uz stavku trake i u zaglavlju je ukupan i ne menja se sa filterom” (the draft; Master
+             specification 2.3; owner, 30.07.2026, „pa se tri broja ne mogu razići”). */
           const counts = countsOf(shown)
           const operational: Operational = chosen ?? (counts.action > 0 ? 'action' : 'all')
-          const found = shown.filter((row) => matches(row, term))
-          const inOrder =
+          const inView =
             operational === 'action'
-              ? inTheOrderOfAction(found, new Set(ownKinds.filter((kind) => kinds.has(kind))))
-              : inTheOrderOfAll(found)
-          const rows = sort === null ? inOrder : inTheOrderOfActions(inOrder, sort)
+              ? inTheOrderOfAction(shown, new Set(ownKinds.filter((kind) => kinds.has(kind))))
+              : inTheOrderOfAll(shown)
+          const found = inView.filter((row) => matches(row, term) && meetsFilters(row, filters, shownSeason))
+          /* A SORT CHOSEN TAKES THE PLACE OF THE ORDER OF THE VIEW, in the work list as well (the draft: „U „Zahteva akciju”
+             izabran redosled zamenjuje redosled po vrsti zadatka”). */
+          const rows = sort === null ? found : inTheOrderOf(found, sort, shownSeason, roster.seasonOnSale)
+          const filtered = chosenCount(filters) > 0
 
           return (
             <>
@@ -449,19 +503,41 @@ export function Roster() {
                     type="search"
                     value={term}
                     placeholder={t('rosterScreen.search')}
-                    onChange={(event) => setTerm(event.target.value)}
+                    onChange={(event) => {
+                      setTerm(event.target.value)
+                      rememberRosterTerm(event.target.value)
+                    }}
                   />
                 </label>
                 <label className="roster__season">
                   <span>{t('rosterScreen.season')}</span>
-                  <select value={shownSeason} onChange={(event) => setSeason(Number(event.target.value))}>
-                    {seasonsOffered(FIRST_SEASON, roster.seasonOnSale).map((year) => (
+                  <select
+                    value={shownSeason}
+                    onChange={(event) => {
+                      const next = new URLSearchParams(params)
+
+                      next.set(SEASON_PARAM, event.target.value)
+                      write(next)
+                    }}
+                  >
+                    {offeredSeasons.map((year) => (
                       <option key={year} value={year}>
                         {year}
                       </option>
                     ))}
                   </select>
                 </label>
+                <RosterFiltersButton
+                  rows={shown}
+                  season={shownSeason}
+                  operational={operational}
+                  columns={columns}
+                  filters={filters}
+                  sort={sort}
+                  shown={rows.length}
+                  onFilters={onFilters}
+                  onSort={onSort}
+                />
                 {rights.payments && (
                   <button
                     type="button"
@@ -472,24 +548,51 @@ export function Roster() {
                   </button>
                 )}
               </FilterRow>
+              <RosterChoiceRow
+                filters={filters}
+                sort={sort}
+                season={shownSeason}
+                searched={term.trim() !== ''}
+                shown={rows.length}
+                total={inView.length}
+                onFilters={onFilters}
+                onSort={onSort}
+              />
               {rows.length === 0 ? (
-                <p className="roster__empty">{t(operational === 'action' ? 'rosterScreen.emptyAction' : 'rosterScreen.emptyAll')}</p>
+                filtered ? (
+                  <p className="roster__empty">
+                    {t('rosterScreen.panel.empty')}{' '}
+                    <button type="button" className="roster__action" onClick={() => onFilters(NO_FILTERS)}>
+                      {t('rosterScreen.panel.clear')}
+                    </button>
+                  </p>
+                ) : (
+                  <p className="roster__empty">{t(operational === 'action' ? 'rosterScreen.emptyAction' : 'rosterScreen.emptyAll')}</p>
+                )
               ) : (
                 <TwoLinesTable
                   label={t('rosterScreen.table')}
-                  columns={tableColumns(columns).map((column) => ({
-                    ...column,
-                    head: head(column.key),
-                    ...(column.key === 'actions'
-                      ? {
-                          sort: {
-                            order: sort ?? 'none',
-                            label: t('rosterScreen.sortByActions'),
-                            onSort: () => setParams(addressWithTheNextSort(params), { replace: true }),
-                          },
-                        }
-                      : {}),
-                  }))}
+                  columns={tableColumns(columns).map((column) => {
+                    /* THE HEAD SORTS BY THE FIRST DETAIL OF ITS COLUMN, and says by which detail the table stands when it
+                       is its column's (owner, 21.12.2026, N3: „izabran redosled se vidi strelicom u zaglavlju i čipom
+                       „Poređano: …”"). */
+                    const here = sort !== null && columnOf(sort.detail) === column.key ? sort : null
+                    const first = DETAILS_OF[column.key][0]
+
+                    return {
+                      ...column,
+                      head: head(column.key),
+                      sort: {
+                        order: here?.order ?? 'none',
+                        label: t(`rosterScreen.sort.by.${first}`),
+                        tip:
+                          here === null
+                            ? t(`rosterScreen.sort.by.${first}`)
+                            : t(`rosterScreen.sort.chip.${here.order}`, { detail: t(`rosterScreen.sort.detail.${here.detail}`) }),
+                        onSort: () => onSort(nextSortOf(column.key, sort)),
+                      },
+                    }
+                  })}
                 >
                   {rows.map((row) => (
                     <RosterLine

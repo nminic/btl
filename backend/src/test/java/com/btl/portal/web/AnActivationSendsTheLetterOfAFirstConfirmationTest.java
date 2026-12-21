@@ -194,6 +194,33 @@ class AnActivationSendsTheLetterOfAFirstConfirmationTest {
 				.toList();
 	}
 
+	/** The words of every letter the postman was handed. */
+	private List<String> bodies() {
+		ArgumentCaptor<Said> said = ArgumentCaptor.forClass(Said.class);
+
+		verify(postman, org.mockito.Mockito.atLeast(0)).send(said.capture(), anyString());
+
+		return said.getAllValues().stream().map(Said::body).toList();
+	}
+
+	/**
+	 * THE LETTER AN ACTIVATION SENDS BEGINS WITH A WELCOME AND NOT WITH A THANKS FOR A CONFIRMED ADDRESS (owner,
+	 * 20.12.2026, chosen with my recommendation: „Kad aktiviranje potvrdi adresu, prva rečenica pisma dobrodošlice glasi
+	 * „Dobrodošao u Balkansku trkačku ligu, drago nam je što si sa nama.”... ostatak pisma ostaje isti”): nobody confirmed
+	 * anything, so nobody is thanked for it. Asked of both roads an activation sends it by.
+	 */
+	@Test
+	void theLetterAnActivationSendsBeginsWithTheWelcomeAndNotWithTheThanksForAConfirmation() throws Exception {
+		assertThat(sent(post("/api/members/" + HIS_NUMBER + "/payment"), "{\"received\": 38, \"method\": \"paypal\"}")
+				.getStatus()).isEqualTo(201);
+		assertThat(sent(post("/api/memberships"), "{\"competitorId\": " + unnumbered + ", \"ground\": \"feeExempt\"}")
+				.getStatus()).isEqualTo(201);
+
+		assertThat(bodies()).hasSize(2).allSatisfy(body -> assertThat(body)
+				.startsWith("Dobrodošao u Balkansku trkačku ligu, drago nam je što si sa nama.\n\n")
+				.doesNotContain("Hvala što si potvrdio").doesNotContain("potvrdio svoju adresu"));
+	}
+
 	@Test
 	void theFirstActivationOfAnUnconfirmedAddressSendsTheLetterOnceAndNothingElseSendsItAgain() throws Exception {
 		MockHttpServletResponse paid = sent(post("/api/members/" + HIS_NUMBER + "/payment"),

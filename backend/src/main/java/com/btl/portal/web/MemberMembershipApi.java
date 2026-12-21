@@ -660,7 +660,7 @@ class MemberMembershipApi {
 		/* THE FREEZE IS HELD STILL FIRST, before his row and before the clock ({@link ASeasonBegins#holdTheFreezeStill}). */
 		ASeasonBegins.holdTheFreezeStill(db);
 
-		Optional<Long> member = locked(memberNumber);
+		Optional<Long> member = lockedForAnActivation(memberNumber);
 
 		if (member.isEmpty()) {
 			return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
@@ -721,7 +721,7 @@ class MemberMembershipApi {
 		   change deletes the row of the season and writes it again carrying the first day
 		   ({@code first_activation_carried}, V82), so a snapshot sees the old row or the new one and both answer
 		   the same moment. Every road that writes a NEW moment takes it ({@link ASeasonBegins#holdTheFreezeStill}). */
-		Optional<Long> member = locked(memberNumber);
+		Optional<Long> member = lockedForAnActivation(memberNumber);
 
 		if (member.isEmpty()) {
 			return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
@@ -858,6 +858,19 @@ class MemberMembershipApi {
 		tell(member, WhatAMembershipChangeSays.basisChanged(season, Basis.PAYMENT));
 
 		return ResponseEntity.ok(new Changed(season, Basis.PAYMENT.word()));
+	}
+
+	/**
+	 * The member's row as {@link #locked} takes it, for a route that may activate him, with his referrer held before
+	 * him when the referrer's key is the smaller ({@link BalanceBook#holdTheOlderReferrerFirst}): a grant of an
+	 * exemption and a change of basis both write a season, and a season may write a reward. A cancellation writes
+	 * none, so it takes {@link #locked} alone.
+	 */
+	private Optional<Long> lockedForAnActivation(String memberNumber) {
+		db.sql("select id from competitor where member_number = ?").param(memberNumber).query(Long.class).optional()
+				.ifPresent(book::holdTheOlderReferrerFirst);
+
+		return locked(memberNumber);
 	}
 
 	/** The member's row, locked for the rest of the transaction, or nothing for a number nobody has. */

@@ -7,7 +7,15 @@ import { setupUser } from '../test/user'
 import { SessionProvider } from './SessionProvider'
 import { readerOf } from './theCachesFollowTheReader'
 import type { RosterTaskKind } from '../data/types'
-import { rememberedRosterChoice, rememberRosterChoice, type RosterChoice } from './theRosterChoiceOfTheReader'
+import {
+  rememberedRosterAddress,
+  rememberedRosterChoice,
+  rememberedRosterTerm,
+  rememberRosterAddress,
+  rememberRosterChoice,
+  rememberRosterTerm,
+  type RosterChoice,
+} from './theRosterChoiceOfTheReader'
 import { useSession } from './useSession'
 
 /**
@@ -549,31 +557,46 @@ describe('who is asking', () => {
 
 describe('the choice of the filters of „Takmičari”, which is the reader\'s own', () => {
   const MADE: RosterChoice = { operational: 'all', kinds: new Set<RosterTaskKind>(['payment']) }
+  /* Since phase 5a the whole choice and the words searched for are kept with it (owner, 19.12.2026, „Pamti se”), and
+     they are the reader's as much as the choice: a name searched for is often of somebody who is not yet a member. */
+  const ADDRESS = 'prikaz=svi&drzava=RS&redosled=mesto'
+
+  function remember() {
+    rememberRosterChoice(MADE)
+    rememberRosterAddress(ADDRESS)
+    rememberRosterTerm('Petrović')
+  }
 
   it('is gone when the reader signs out, so the next one in the same visit opens on the default', async () => {
     const user = visit('000101')
 
-    rememberRosterChoice(MADE)
+    remember()
     await user.click(screen.getByRole('button', { name: 'signs out' }))
 
     expect(rememberedRosterChoice()).toBeNull()
+    expect(rememberedRosterAddress()).toBeNull()
+    expect(rememberedRosterTerm()).toBe('')
   })
 
   it('is gone when somebody else signs in behind him', async () => {
     const user = visit('000101')
 
-    rememberRosterChoice(MADE)
+    remember()
     await user.click(screen.getByRole('button', { name: 'another member signs in' }))
 
     expect(rememberedRosterChoice()).toBeNull()
+    expect(rememberedRosterAddress()).toBeNull()
+    expect(rememberedRosterTerm()).toBe('')
   })
 
   it('stays when the same member is only told again', async () => {
     const user = visit('000101')
 
-    rememberRosterChoice(MADE)
+    remember()
     await user.click(screen.getByRole('button', { name: 'the same member is told again' }))
 
     expect(rememberedRosterChoice()).toEqual(MADE)
+    expect(rememberedRosterAddress()).toBe(ADDRESS)
+    expect(rememberedRosterTerm()).toBe('Petrović')
   })
 })

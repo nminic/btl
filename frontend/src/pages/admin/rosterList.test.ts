@@ -20,10 +20,8 @@ import {
   pairedPaymentsOf,
   leftIn,
   standingIn,
-  addressWithTheNextSort,
   inTheOrderOfActions,
   letterIsDue,
-  sortInAddress,
   COLUMN_WIDTHS,
   type Operational,
 } from './rosterList'
@@ -445,12 +443,4 @@ describe('phase 4: the letter of a row and the sort by Akcije', () => {
       .toEqual([5, 6, 4, 3, 1, 2])
   })
 
-  it('keeps the sort in the address, the next press turning it, and reads nothing it does not know', () => {
-    expect(sortInAddress(new URLSearchParams(''))).toBeNull()
-    expect(sortInAddress(new URLSearchParams('redosled=nesto'))).toBeNull()
-    expect(sortInAddress(addressWithTheNextSort(new URLSearchParams('prikaz=svi')))).toBe('ascending')
-    expect(addressWithTheNextSort(new URLSearchParams('prikaz=svi')).get('prikaz')).toBe('svi')
-    expect(sortInAddress(addressWithTheNextSort(new URLSearchParams('redosled=akcije')))).toBe('descending')
-    expect(sortInAddress(addressWithTheNextSort(new URLSearchParams('redosled=akcije-obrnuto')))).toBe('ascending')
-  })
 })

@@ -21,7 +21,7 @@ import java.util.Set;
  *
  * <p>The owner, 23.10.2026 (PDL „Poruka posle potvrde adrese i rok nedovršene registracije"): once
  * his address is confirmed, a member from Serbia is sent the payment details with the IPS QR code
- * attached and a member from abroad the PayPal details with no code, and in the owner's own words
+ * in the body of the letter (since 21.12.2026; first attached) and a member from abroad the PayPal details with no code, and in the owner's own words
  * „oslobođen ili pokriven balansom dobija poruku na koji je način njegova članarina izmirena". On
  * 24.10.2026 he chose, with my recommendation, F, for a member whose payment was recorded before he confirmed, and G, for a
  * balance that covers the whole fee while the membership has not been taken out of it yet; and he
@@ -42,13 +42,20 @@ public final class WhatTheWelcomeSays {
 	 */
 	public static final String MEMBERSHIP_PAGE = "/moja-clanarina";
 
+	/**
+	 * THE PARAGRAPH THAT HOLDS THE PICTURE in the words of the HTML version of a letter: the words are plain, and this
+	 * is the one paragraph of them that the postman turns into the picture the letter carries in its body (owner,
+	 * 21.12.2026, „QR kod za plaćanje u pismu ide u telo pisma, ne kao prilog").
+	 */
+	public static final String THE_PICTURE = "<<picture>>";
+
 	private WhatTheWelcomeSays() {
 	}
 
 	/** The six, by the letter of the example each one is. */
 	public enum Letter {
 
-		/** B: from Serbia, the slip and the code in the attachment. */
+		/** B: from Serbia, the slip and the code, a picture in the body of the HTML version. */
 		WITH_A_SLIP("welcomeWithASlip"),
 
 		/** C: from abroad, PayPal and no code. */
@@ -138,10 +145,35 @@ public final class WhatTheWelcomeSays {
 	 * that asks for money begins with that one sentence and an empty line, and the reminder keeps the empty line.
 	 */
 	public static Said asAReminder(Said letter, MailLanguage in, int season) {
-		String opening = new MessageFormat(words(in).getString("reminder.opening"), Locale.ROOT)
-				.format(new Object[] {String.valueOf(season)});
+		return new Said(letter.subject(), asAReminder(letter.body(), in, season));
+	}
 
-		return new Said(letter.subject(), opening + letter.body().substring(letter.body().indexOf('\n')));
+	/** The same, for the words of the HTML version, which begin as the plain ones do. */
+	public static String asAReminder(String words, MailLanguage in, int season) {
+		return reopened(words, new MessageFormat(words(in).getString("reminder.opening"), Locale.ROOT)
+				.format(new Object[] {String.valueOf(season)}));
+	}
+
+	/**
+	 * A LETTER SENT WHEN THE ACTIVATION OF THE MEMBERSHIP CONFIRMED THE ADDRESS: its first sentence is not a thanks for
+	 * a confirmed address, because the member confirmed nothing (owner, 20.12.2026, chosen with my recommendation:
+	 * „Kad aktiviranje potvrdi adresu, prva rečenica pisma dobrodošlice glasi „Dobrodošao u Balkansku trkačku ligu, drago
+	 * nam je što si sa nama.""; „ostatak pisma ostaje isti"). A woman reads the feminine one, as everywhere else.
+	 */
+	public static Said asAWelcome(Said letter, MailLanguage in, Gender reader) {
+		return new Said(letter.subject(), asAWelcome(letter.body(), in, reader));
+	}
+
+	/** The same, for the words of the HTML version. */
+	public static String asAWelcome(String words, MailLanguage in, Gender reader) {
+		Objects.requireNonNull(reader, "reader");
+
+		return reopened(words, reader.words(words(in), wordsForAWoman(in), "activation.opening"));
+	}
+
+	/** The first sentence of the words changed for another, and the empty line after it and everything below kept. */
+	private static String reopened(String words, String opening) {
+		return opening + words.substring(words.indexOf('\n'));
 	}
 
 	/** The reference a payment of this member for this season is recognised by: the season and his number, ten digits. */
@@ -168,7 +200,7 @@ public final class WhatTheWelcomeSays {
 		return written(letter, in, reader, String.valueOf(season), membershipPage(portal, in));
 	}
 
-	/** B, with the payee and the amount written out beside the code in the attachment, for a man with no number. */
+	/** B, with the payee and the amount written out beside the code in the body, for a man with no number. */
 	public static Said withASlip(MailLanguage in, Gender reader, int season, String recipient, String account,
 			String amount, String purpose, Portal portal) {
 		return withASlip(in, reader, season, recipient, account, amount, purpose, portal, null);
@@ -182,8 +214,33 @@ public final class WhatTheWelcomeSays {
 	 */
 	public static Said withASlip(MailLanguage in, Gender reader, int season, String recipient, String account,
 			String amount, String purpose, Portal portal, String reference) {
+		ResourceBundle words = words(in);
+
+		/* THE PLAIN TEXT HAS NO PICTURE (owner, 21.12.2026, (b): „u tekstualnom delu rečenica kaže da je QR u HTML verziji
+		   pisma"): the place of the picture is empty and the sentence says where the code is. */
 		return written(Letter.WITH_A_SLIP, in, reader, String.valueOf(season), recipient, account, amount,
-				purpose, membershipPage(portal, in), aboutTheReference(Letter.WITH_A_SLIP, in, reference));
+				purpose, membershipPage(portal, in), aboutTheReference(Letter.WITH_A_SLIP, in, reference),
+				words.getString("welcomeWithASlip.codeInTheHtml"), "");
+	}
+
+	/**
+	 * THE WORDS OF B FOR ITS HTML VERSION: the same letter, word for word, with the picture in the place the sentence
+	 * about the code says it is (owner, 21.12.2026, (a) „pismo dobija HTML deo sa istim tekstom kao danas i QR slikom u
+	 * telu", (b) „QR koda ispod"). The place is the paragraph {@link #THE_PICTURE}, under the sentence about the
+	 * reference and over the line about the page.
+	 */
+	public static String withASlipForHtml(MailLanguage in, Gender reader, int season, String recipient, String account,
+			String amount, String purpose, Portal portal, String reference) {
+		ResourceBundle words = words(in);
+
+		return written(Letter.WITH_A_SLIP, in, reader, String.valueOf(season), recipient, account, amount,
+				purpose, membershipPage(portal, in), aboutTheReference(Letter.WITH_A_SLIP, in, reference),
+				words.getString("welcomeWithASlip.codeBelow"), "\n\n" + THE_PICTURE).body();
+	}
+
+	/** What a reader who cannot see the picture of B is told it is. */
+	public static String pictureIs(MailLanguage in) {
+		return words(in).getString(Letter.WITH_A_SLIP.key() + ".codeAlt");
 	}
 
 	/**
