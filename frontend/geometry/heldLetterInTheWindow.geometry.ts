@@ -271,7 +271,9 @@ test('an O pressed when the focus reaches the next comment, before a frame, deci
     )
   })
 
-  await page.keyboard.press('o')
+  /* The first comment is approved with the pointer and not the letter, so that the O sent at the next card is no quick second press of
+     the letter before it (that half second is measured below) and what this case asks is the gate of the card alone. */
+  await dialog.getByRole('button', { name: /^Odobri/ }).first().click()
   await page.waitForTimeout(600)
 
   const seen: { pressed: boolean; framesAtPress: number } = await page.evaluate(() => {
@@ -315,7 +317,8 @@ test('an O pressed in the first frame asked for once the next report stands is n
     }).observe(document.body, { subtree: true, childList: true, characterData: true })
   })
 
-  await page.keyboard.press('o')
+  /* With the pointer, so that the letter in the first frame is no quick second press of the one before it, which (e) would not count whatever the gate. */
+  await page.getByRole('dialog', { name: /^Prijava rezultata: / }).getByRole('button', { name: /^Odobri/ }).first().click()
   await page.waitForTimeout(500)
 
   const asked: boolean = await page.evaluate(() => Reflect.get(Reflect.get(window, 'inTheFirstFrame'), 'asked') === true)
