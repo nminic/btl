@@ -300,6 +300,30 @@ export function formatNumericDate(isoDate: string): string {
   return `${isoDate.slice(8, 10)}.${isoDate.slice(5, 7)}.${isoDate.slice(0, 4)}.`
 }
 
+/* THE MOMENT IN THE LEAGUE'S ZONE, built once with the zone written out (`clock/context.ts` gives the reason). */
+const A_MOMENT_IN_BELGRADE = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Europe/Belgrade',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+/**
+ * "17.12.2026. 13:00" from an instant, in Belgrade: when a letter last went, in the window before the next one and
+ * in the box over the age of a registration (owner, 19.12.2026: „Vreme poslednjeg slanja stoji u prozoru pre
+ * slanja”). The numeric shape of {@link formatNumericDate} with the hour after it, the same in both languages.
+ */
+export function formatMoment(instant: string): string {
+  const part = Object.fromEntries(
+    A_MOMENT_IN_BELGRADE.formatToParts(new Date(instant)).map(({ type, value }) => [type, value]),
+  )
+
+  return `${part.day}.${part.month}.${part.year}. ${part.hour}:${part.minute}`
+}
+
 /**
  * "2019." from "2019-01-05", the year of a day and nothing else.
  *

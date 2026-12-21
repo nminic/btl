@@ -28,8 +28,8 @@ import java.util.Optional;
  * it: his session rows went with his account, and a browser that kept the cookie would go on sending
  * something nothing answers. The route takes no body, and CSRF stays on, as on every write.
  *
- * <p><b>THE ORDER IS THE ONE EVERY DELETION OF A MEMBER KEEPS</b> ({@link UnconfirmedAccountsAreSwept},
- * {@link ProfilesPastTheirKeepingAreDeleted}): his account held first, then his row, and the condition
+ * <p><b>THE ORDER IS THE ONE EVERY DELETION OF A MEMBER KEEPS</b> ({@link ProfilesPastTheirKeepingAreDeleted},
+ * {@link ARegistrationIsDeletedApi}): his account held first, then his row, and the condition
  * asked under both holds and not before them. A payment, a season or a team written for him in the same
  * instant either commits before the hold and the question finds it, or waits on his row (a row that
  * points at his takes a share of its lock) and finds him gone. Asked before the holds, it would delete a

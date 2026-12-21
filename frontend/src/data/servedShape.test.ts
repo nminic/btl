@@ -832,6 +832,8 @@ const aRosterAnswer: Roster = {
       aPaymentHoldsTheDeletion: false,
       bio: 'waiting',
       photo: 'approved',
+      mayReset: true,
+      lastSent: { newPassword: { id: 3, at: '2027-11-20T09:00:00Z' } },
     },
     {
       competitorId: 42,
@@ -840,6 +842,7 @@ const aRosterAnswer: Roster = {
       gender: 'M',
       categories: [{ season: 2027, ageBand: '25-39', beginner: true }],
       tasks: [{ kind: 'reminder', since: '2027-11-24' }],
+      letter: 'reminder',
     },
   ],
 }

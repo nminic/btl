@@ -131,7 +131,11 @@ class EveryMailIsAMandatoryOneTest {
 			Map.entry("welcomeFreedOfTheFee", "the letter after a confirmed address: freed of the fee (PDL 23.10.2026, D)"),
 			Map.entry("welcomePaidFromTheBalance", "the letter after a confirmed address: paid from the balance (PDL 23.10.2026, E)"),
 			Map.entry("welcomePaid", "the letter after a confirmed address: paid before he confirmed (PDL 24.10.2026, F)"),
-			Map.entry("welcomeTheBalanceCovers", "the letter after a confirmed address: the balance covers the fee (PDL 24.10.2026, G)"));
+			Map.entry("welcomeTheBalanceCovers", "the letter after a confirmed address: the balance covers the fee (PDL 24.10.2026, G)"),
+			/* THE SAME LETTERS SENT AGAIN AS A REMINDER, by the administration, one man a press (owner, 19.12.2026,
+			   „Podsetnik je postojeće pismo sa podacima za uplatu”), with a first sentence of their own (21.12.2026).
+			   Not on the list P22 keeps either, and named by the owner as the letter after the address is. */
+			Map.entry("reminder", "the letter after a confirmed address sent again as a reminder of an unpaid fee (PDL 19.12.2026 and 21.12.2026)"));
 
 	@Test
 	void thePortalHasWordsForNoOccasionThatIsNotAMandatoryMail() {

@@ -1138,6 +1138,8 @@ describe('the correction of a team', () => {
       act(() => {
         must(within(screen.getByRole('dialog', { name: /^Predlog tima:/ })).getAllByRole('listitem')[0], 'the card').focus()
       })
+      /* A focus given from the code is a card nobody has seen until a frame has drawn it (`useTheLettersOfAQueue`). */
+      await act(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
       await user.keyboard('i')
 
       const name = card().getByLabelText('Naziv tima')

@@ -952,15 +952,14 @@ class MemberDataWriteApiTest {
 	}
 
 	/**
-	 * THE LINK ENDS WHEN THE REGISTRATION DOES: a member registered nine days before the correction gets
-	 * the fourteenth day, not seven days from the correction, in the letter and in the row of the token.
+	 * THE LINK ENDS SEVEN DAYS FROM THE CORRECTION, whatever day of the registration it is: „Nepotvrđena prijava se ne
+	 * briše sama” (owner, 19.12.2026), carried out on 21.12.2026, took the fourteenth day away.
 	 */
 	@Test
-	void theNewLinkOnTheTenthDayEndsOnTheFourteenthAndSaysSoInTheLetterAndInTheRow() throws Exception {
-		/* HE WAS REGISTERED NINE DAYS BEFORE THE CORRECTION, so seven days from the correction (27.10.2027)
-		   is not the end of the link: the registration is deleted on the fourteenth day (PDL 24.10.2026,
-		   „Rok nepotvrđene prijave"), 25.10.2027 at 09:00 UTC, 11:00 in Belgrade. The two days differ, so
-		   a letter that said the seventh day from the sending, or a row left at the default, fails here. */
+	void theNewLinkOnTheTenthDayEndsSevenDaysOnAndSaysSoInTheLetterAndInTheRow() throws Exception {
+		/* HE WAS REGISTERED NINE DAYS BEFORE THE CORRECTION, so the old fourteenth day (25.10.2027) and seven days
+		   from the correction (27.10.2027 at 09:00 UTC, 11:00 in Belgrade) are two days apart: a link cut back to the
+		   fourteenth day, or a row left at the default, fails here. */
 		db.sql("update account set created_at = ? where competitor_id = ?")
 				.params(java.sql.Timestamp.from(TODAY.minus(java.time.Duration.ofDays(9))), corrected).update();
 
@@ -970,10 +969,10 @@ class MemberDataWriteApiTest {
 		ArgumentCaptor<Said> letter = ArgumentCaptor.forClass(Said.class);
 
 		verify(postman, times(1)).send(letter.capture(), anyString());
-		assertThat(letter.getValue().body()).contains("Link važi do 25.10.2027. 11:00. Posle toga");
+		assertThat(letter.getValue().body()).contains("Link važi do 27.10.2027. 11:00.").doesNotContain("briše");
 		assertThat(db.sql("select t.expires_at from email_verification_token t join account a on a.id = t.account_id"
 						+ " where a.competitor_id = ?").param(corrected).query(java.sql.Timestamp.class).single()
-				.toInstant()).isEqualTo(Instant.parse("2027-10-25T09:00:00Z"));
+				.toInstant()).isEqualTo(Instant.parse("2027-10-27T09:00:00Z"));
 	}
 
 	/** The new link is written in the language the account's mail is written in, not always Serbian. */

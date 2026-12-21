@@ -42,10 +42,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * THE LETTER THAT CONFIRMS AN ADDRESS SAYS THE MOMENT ITS LINK ENDS, AND THE LINK'S ROW ENDS THEN.
  *
- * <p>The owner, 20.11.2026: „Ispravi tekst da kaže tačan rok". The letter said „Link važi sedam dana"
- * on every day; the owner decided on 24.10.2026 (PDL „Rok nepotvrđene prijave") that „nova poruka za potvrdu
- * daje novih 7 dana, ali se prijava svakako briše najkasnije 14 dana posle registracije". So a link asked for
- * on the tenth day ends on the fourteenth. {@code UnconfirmedAccountsAreSwept} deletes it then.
+ * <p>The owner, 20.11.2026: „Ispravi tekst da kaže tačan rok". Since 19.12.2026 („Nepotvrđena prijava se ne
+ * briše sama”, carried out on 21.12.2026 with phase 4 of the screen Takmičari) no registration is deleted by itself,
+ * so the fourteenth day from the registration that shortened a link is gone, and every link ends seven days after it
+ * is sent, which is the moment the letter says.
  *
  * <p><b>Asked through the route a member presses, {@code POST /api/email-confirmation/resend}</b>, the one
  * place a link can be asked for on any day of the account's life. The other two routes that mint it
@@ -58,10 +58,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * letter against the row it ends, so a row written by the column's default (seven days from the
  * transaction's own start, which is today and not a day in December 2026) fails every one.
  *
- * <p>The cases name their axes: the account younger than the week or older (so „seven days from the
- * sending" or „fourteen from the registration" is the earlier), the sending near midnight in UTC (when
- * the Belgrade day is the next), the language of the letter, an account with no recorded day of being
- * written, and an account already past its fourteenth day that the sweep keeps.
+ * <p>The cases name their axes: the account younger than the week or older (the old rule took the earlier of
+ * „seven days from the sending" and „fourteen from the registration", so the older ones are where it would come
+ * back), the sending near midnight in UTC (when the Belgrade day is the next), the language of the letter, an account
+ * with no recorded day of being written, and an account already past its fourteenth day.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -123,44 +123,41 @@ class TheMomentAConfirmationLinkEndsTest {
 		return Stream.of(
 				new Case("younger than a week: seven days from the sending", "sr",
 						THREE_DAYS_BEFORE_THE_SENDING, Instant.parse("2026-12-10T12:00:00Z"),
-						Instant.parse("2026-12-17T12:00:00Z"), "do 17.12.2026. 13:00. Posle toga"),
+						Instant.parse("2026-12-17T12:00:00Z"), "do 17.12.2026. 13:00.\n"),
 				new Case("younger than a week: seven days from the sending", "en",
 						THREE_DAYS_BEFORE_THE_SENDING, Instant.parse("2026-12-10T12:00:00Z"),
-						Instant.parse("2026-12-17T12:00:00Z"), "until 17 December 2026 at 13:00. After that"),
-				new Case("older than a week: fourteen days from the registration", "sr",
+						Instant.parse("2026-12-17T12:00:00Z"), "until 17 December 2026 at 13:00.\n"),
+				new Case("older than a week: still seven days from the sending", "sr",
 						Instant.parse("2026-12-01T12:00:00Z"), Instant.parse("2026-12-10T12:00:00Z"),
-						Instant.parse("2026-12-15T12:00:00Z"), "do 15.12.2026. 13:00. Posle toga"),
-				new Case("older than a week: fourteen days from the registration", "en",
+						Instant.parse("2026-12-17T12:00:00Z"), "do 17.12.2026. 13:00.\n"),
+				new Case("older than a week: still seven days from the sending", "en",
 						Instant.parse("2026-12-01T12:00:00Z"), Instant.parse("2026-12-10T12:00:00Z"),
-						Instant.parse("2026-12-15T12:00:00Z"), "until 15 December 2026 at 13:00. After that"),
+						Instant.parse("2026-12-17T12:00:00Z"), "until 17 December 2026 at 13:00.\n"),
 				new Case("sent at half past eleven at night in UTC, younger", "sr",
 						THREE_DAYS_BEFORE_THE_SENDING, Instant.parse("2026-12-10T23:30:00Z"),
-						Instant.parse("2026-12-17T23:30:00Z"), "do 18.12.2026. 00:30. Posle toga"),
+						Instant.parse("2026-12-17T23:30:00Z"), "do 18.12.2026. 00:30.\n"),
 				new Case("sent at half past eleven at night in UTC, younger", "en",
 						THREE_DAYS_BEFORE_THE_SENDING, Instant.parse("2026-12-10T23:30:00Z"),
-						Instant.parse("2026-12-17T23:30:00Z"), "until 18 December 2026 at 00:30. After that"),
+						Instant.parse("2026-12-17T23:30:00Z"), "until 18 December 2026 at 00:30.\n"),
 				new Case("sent at half past eleven at night in UTC, older", "sr",
 						Instant.parse("2026-12-01T23:30:00Z"), Instant.parse("2026-12-10T23:30:00Z"),
-						Instant.parse("2026-12-15T23:30:00Z"), "do 16.12.2026. 00:30. Posle toga"),
+						Instant.parse("2026-12-17T23:30:00Z"), "do 18.12.2026. 00:30.\n"),
 				new Case("sent at half past eleven at night in UTC, older", "en",
 						Instant.parse("2026-12-01T23:30:00Z"), Instant.parse("2026-12-10T23:30:00Z"),
-						Instant.parse("2026-12-15T23:30:00Z"), "until 16 December 2026 at 00:30. After that"),
+						Instant.parse("2026-12-17T23:30:00Z"), "until 18 December 2026 at 00:30.\n"),
 				new Case("no recorded day of being written: seven days from the sending", "sr",
 						null, Instant.parse("2026-12-10T12:00:00Z"),
-						Instant.parse("2026-12-17T12:00:00Z"), "do 17.12.2026. 13:00. Posle toga"),
+						Instant.parse("2026-12-17T12:00:00Z"), "do 17.12.2026. 13:00.\n"),
 				new Case("no recorded day of being written: seven days from the sending", "en",
 						null, Instant.parse("2026-12-10T12:00:00Z"),
-						Instant.parse("2026-12-17T12:00:00Z"), "until 17 December 2026 at 13:00. After that"),
-				/* PAST ITS FOURTEENTH DAY, AN ACCOUNT WITH NO NUMBER AND NO PAYMENT (the only kind this fixture
-				   writes: the sweep deletes it, the row is just still here): a link that ended before it was
-				   sent could never confirm it, so it is seven days from the sending. An account the sweep
-				   keeps is not set up here. */
+						Instant.parse("2026-12-17T12:00:00Z"), "until 17 December 2026 at 13:00.\n"),
+				/* PAST WHAT WAS ITS FOURTEENTH DAY: no day of the registration shortens a link any more. */
 				new Case("past its fourteenth day, an account with no number and no payment: seven days from the sending", "sr",
 						Instant.parse("2026-11-20T12:00:00Z"), Instant.parse("2026-12-10T12:00:00Z"),
-						Instant.parse("2026-12-17T12:00:00Z"), "do 17.12.2026. 13:00. Posle toga"),
+						Instant.parse("2026-12-17T12:00:00Z"), "do 17.12.2026. 13:00.\n"),
 				new Case("past its fourteenth day, an account with no number and no payment: seven days from the sending", "en",
 						Instant.parse("2026-11-20T12:00:00Z"), Instant.parse("2026-12-10T12:00:00Z"),
-						Instant.parse("2026-12-17T12:00:00Z"), "until 17 December 2026 at 13:00. After that"));
+						Instant.parse("2026-12-17T12:00:00Z"), "until 17 December 2026 at 13:00.\n"));
 	}
 
 	@Autowired
@@ -200,6 +197,14 @@ class TheMomentAConfirmationLinkEndsTest {
 		assertThat(letter.getValue().body())
 				.as("the letter named another moment than the one the link ends")
 				.contains((theCase.language().equals("sr") ? "Link važi " : "The link is valid ") + theCase.said());
+		/* AND THE LETTER NO LONGER SAYS THE REGISTRATION GOES: „Nepotvrđena prijava se ne briše sama” (owner,
+		   19.12.2026), carried out with the letters on 21.12.2026. */
+		assertThat(letter.getValue().body()).doesNotContain("briše").doesNotContain("deleted");
+		/* AND THE MEMBER'S OWN ASKING IS A SENDING THE WINDOW OF THE COLUMN AKCIJE COUNTS: „Poslednje slanje je svako
+		   slanje tog pisma, ko god ga je pokrenuo” (owner, 21.12.2026). */
+		assertThat(db.sql("select kind || ' ' || cast(sent_at = ? as text) from letter_sent where account_id = ?")
+				.params(Timestamp.from(theCase.sent()), account).query(String.class).list())
+				.containsExactly("confirmation true");
 		assertThat(db.sql("select expires_at from email_verification_token where account_id = ?")
 				.param(account).query(Timestamp.class).single().toInstant())
 				.as("the row ends another moment than the letter says")
@@ -207,21 +212,16 @@ class TheMomentAConfirmationLinkEndsTest {
 	}
 
 	/**
-	 * THE FOURTEENTH DAY ITSELF IS ALREADY OVER, AND ONE SECOND BEFORE IT IS NOT. A link sent at the very
-	 * moment the fourteenth day arrives would end the moment it is sent, so it is seven days from the
-	 * sending; one sent a second earlier ends on the fourteenth day, which is one second away. Held on the
-	 * rule itself, because the moments in {@link #theCases()} are days away from the line.
+	 * A SECOND BEFORE WHAT WAS THE FOURTEENTH DAY, THE LINK IS STILL SEVEN DAYS: the line the cases above stand days
+	 * away from, held on the rule itself, where the old rule ended the link one second after it was sent.
 	 */
 	@Test
-	void aLinkSentOnTheVeryMomentOfTheFourteenthDayEndsSevenDaysOnAndOneASecondBeforeEndsOnTheDay() {
+	void aLinkSentASecondBeforeTheFourteenthDayStillEndsSevenDaysOn() {
 		Instant sentAt = Instant.parse("2026-12-15T12:00:00Z");
 
-		assertThat(TheMomentAConfirmationLinkEnds.of(sentAt, Instant.parse("2026-12-01T12:00:00Z")))
-				.as("registered exactly fourteen days before the sending")
-				.isEqualTo(Instant.parse("2026-12-22T12:00:00Z"));
-		assertThat(TheMomentAConfirmationLinkEnds.of(sentAt, Instant.parse("2026-12-01T12:00:01Z")))
+		assertThat(TheMomentAConfirmationLinkEnds.of(sentAt))
 				.as("registered a second less than fourteen days before the sending")
-				.isEqualTo(Instant.parse("2026-12-15T12:00:01Z"));
+				.isEqualTo(Instant.parse("2026-12-22T12:00:00Z"));
 	}
 
 	/**

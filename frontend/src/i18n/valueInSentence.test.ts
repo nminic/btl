@@ -280,6 +280,9 @@ describe('a sentence with a value put into it', () => {
          values: a count of letters after „Najviše" or „Najmanje", or a bound after „vrednost
          je", all in figures, so none has a case to be wrong in. */
       '? (RaceForTheRun.tsx)',
+      /* What goes in the window before a letter, by the letter's kind (`rosterScreen.whatGoesOf.*`, the season in the
+         reminder's): the key is built from the kind (phase 4 of „Takmičari”). */
+      '? (RosterWindows.tsx)',
       /* The panel over a run from the calendar, moved unchanged out of `ReviewQueue.tsx` into the module both screens of
          results draw (phase 2 of „Događaji”, 21.12.2026): the same call, with the same values. */
       '? (RunPanels.tsx)',
@@ -711,6 +714,7 @@ describe('a sentence with a value put into it', () => {
       'rights.granted',
       /* THE SCREEN „TAKMIČARI” (19.12.2026): the season a window or a box is about, the name of the man, the
          number of referrals and the days a registration has waited, each a value put into its sentence. */
+      'rosterScreen.actionOf',
       'rosterScreen.activateTitle',
       'rosterScreen.buysSeason',
       'rosterScreen.confirmReliable',
@@ -736,12 +740,18 @@ describe('a sentence with a value put into it', () => {
       'rosterScreen.historyPaid <- formatNumericDate, money',
       'rosterScreen.historyPaidCancelled <- formatNumericDate, money',
       'rosterScreen.historyReactivated',
+      /* When a letter last went, in the box over the age of a registration (owner, 19.12.2026, phase 4). */
+      'rosterScreen.lastSentAt <- formatMoment',
+      'rosterScreen.letterSent',
       'rosterScreen.lineInWindow <- formatNumericDate',
       'rosterScreen.lineInWindow <- formatNumericDate, money',
       'rosterScreen.lineSeason',
       'rosterScreen.lineSeveral',
       'rosterScreen.membershipOf',
       'rosterScreen.moderationTitle',
+      /* The day the work list takes a man next, said first and in no case, after the letter that went when his address
+         was confirmed (owner, 21.12.2026, Takmičari faza 4, tačka k). */
+      'rosterScreen.nextReminderOn <- formatNumericDate',
       'rosterScreen.paymentOf',
       'rosterScreen.paymentsOf',
       'rosterScreen.reactivateSays <- formatNumericDate, money',
@@ -749,6 +759,7 @@ describe('a sentence with a value put into it', () => {
       'rosterScreen.recordingErrorSays.feeExempt',
       'rosterScreen.recordingErrorSays.payment',
       'rosterScreen.referrals',
+      'rosterScreen.registeredLine <- formatNumericDate',
       'rosterScreen.seasonsTitle',
       'rosterScreen.unconfirmedFor',
       'rosterScreen.viberOf',

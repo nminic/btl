@@ -41,6 +41,18 @@
   border-block-end: 1px solid var(--border);
 }
 
+/* A HEAD THAT SORTS: the words of the head, drawn as the head, and the arrow of its order after them. */
+.two-lines__sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .two-lines__cell {
   padding: var(--two-lines-padding);
   border-block-end: 1px solid var(--border);

@@ -257,7 +257,9 @@ const SHEETS: Sheet[] = [
     ready: '.roster table tbody tr',
     answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [] },
     asks: 'Obriši prijavu?',
-    opener: (page) => page.getByRole('button', { name: 'Obriši prijavu' }).filter({ visible: true }).first(),
+    /* Since phase 4 the deletion is a symbol of the column Akcije, named „Obriši prijavu, <ime>”; one a paired payment
+       holds is named „Obriši prijavu: <ime>, nije dostupno…” and opens another window, so the comma tells them apart. */
+    opener: (page) => page.getByRole('button', { name: /^Obriši prijavu, / }).filter({ visible: true }).first(),
   },
   {
     draws: 'pages/admin/TeamMembers.tsx',

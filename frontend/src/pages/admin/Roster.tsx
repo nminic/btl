@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { SYMBOL, type ActionSymbol } from '../../app/actionSymbol'
 import { useFilterParams } from '../../app/useFilterParams'
 import { unnumberedDataPath } from '../../app/routes'
-import { SearchIcon } from '../../app/icons'
+import { ActionSymbolIcon, SearchIcon } from '../../app/icons'
+import { useTip } from '../../components/ActionButton'
 import { useToday } from '../../clock/useClock'
 import { FilterRow } from '../../components/FilterRow'
 import { Resource } from '../../components/Resource'
@@ -14,26 +16,28 @@ import { categoryCodeFor, categoryLabel } from '../../data/categories'
 import { countryName } from '../../data/countryName'
 import { FIRST_SEASON } from '../../data/season'
 import {
+  ROSTER_TASKS,
   type MembershipBasis,
   type MembershipDue,
+  type RosterLetterKind,
   type RosterPaid,
   type RosterRow,
   type RosterTask,
   type RosterTaskKind,
 } from '../../data/types'
 import { dataOr, failed, useFrozenSeasons, useRoster } from '../../data/useResource'
-import { formatNumericDate, money } from '../../i18n/format'
+import { formatMoment, formatNumericDate, money } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { rememberedRosterChoice, rememberRosterChoice } from '../../session/theRosterChoiceOfTheReader'
 import { askTheServer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
 import { THE_DATA } from '../profile/whoReadsTheData'
 import { WHEN_CORRECTING_A_MEMBER } from '../profile/memberData'
-import { addressIn, invitationOnTheRow, WHEN_SENDING_AN_INVITATION } from './memberInvitation'
 import { actsOn, basisWordOf } from './memberMembership'
 import { useMay } from './rights'
 import {
   addressWithChoice,
+  addressWithTheNextSort,
   categoryIn,
   choiceInAddress,
   choiceOf,
@@ -42,15 +46,16 @@ import {
   daysBetween,
   heldIn,
   inTheOrderOfAction,
+  inTheOrderOfActions,
   inTheOrderOfAll,
   leftIn,
+  letterIsDue,
   matches,
   phoneShown,
   seasonsOffered,
-  SHOWN_TASKS,
+  sortInAddress,
   standingIn,
   unconfirmed,
-  withTheTasksShown,
   tableColumns,
   dueOf,
   pairedPaymentsOf,
@@ -63,8 +68,10 @@ import {
   RosterCredit,
   RosterDeactivate,
   RosterDeleteHeld,
+  RosterDeleteProfile,
   RosterDeleteRegistration,
   RosterGrant,
+  RosterLetterWindow,
   RosterModeration,
   RosterReactivate,
   RosterSeasons,
@@ -105,6 +112,8 @@ type Opened =
   | { act: 'reactivate'; row: RosterRow & { memberNumber: string }; season: number; standing: RosterPaid }
   | { act: 'moderate'; row: RosterRow & { memberNumber: string } }
   | { act: 'delete'; row: RosterRow }
+  | { act: 'deleteProfile'; row: RosterRow & { memberNumber: string } }
+  | { act: 'letter'; row: RosterRow; kind: RosterLetterKind }
 
 function numbered(row: RosterRow): (RosterRow & { memberNumber: string }) | null {
   return row.memberNumber === undefined ? null : { ...row, memberNumber: row.memberNumber }
@@ -119,6 +128,10 @@ function numbered(row: RosterRow): (RosterRow & { memberNumber: string }) | null
  * <p><b>Phase 2</b> (owner, 19.12.2026): the four reasons of a deactivation and the payment that stays, „Sve
  * sezone” with the history, the reactivation on the payment of a season left, the window of moderation over the
  * table, no reminder drawn or counted until phase 4, and the membership the members' and the payments' alike.
+ *
+ * <p><b>Phase 4</b> (owner, 19.12.2026 to 21.12.2026): the column Akcije in place of Komunikacija, its three places (a
+ * letter, the reset, the deletion), the window before every letter with its last sending, the reminder in the work list,
+ * the age of an unconfirmed registration in the second line of „Datum prijave”, and the sort by Akcije.
  *
  * <p>Only the superadmin reaches it until every phase is done (`needs.ts`), and the old screens Članovi, Uplate
  * and Trkački profil stay as they are. The columns are drawn by the reader's rights and the server serves only
@@ -161,10 +174,12 @@ export function Roster() {
   }
   const columns = columnsFor(rights)
   const head = (column: RosterColumn) => t(`rosterScreen.columns.${column}`)
-  /* THE KINDS DRAWN: every kind but the reminder until phase 4 (owner, 19.12.2026, `SHOWN_TASKS`), each to the
-     reader whose right settles it; a payment to the members as well (owner, 19.12.2026, „Članstvo i uplate menja
-     svako ko ima pravo nad Članovima ili pravo nad Uplatama”). */
-  const ownKinds = SHOWN_TASKS.filter((kind) => may(RIGHT_OF[kind]) || (kind === 'payment' && rights.members))
+  /* THE KINDS DRAWN, the reminder among them since phase 4 (owner, 19.12.2026, „Vrsta „Podsetnici” se ne prikazuje do
+     faze 4”), each to the reader whose right settles it; a payment to the members as well (owner, 19.12.2026,
+     „Članstvo i uplate menja svako ko ima pravo nad Članovima ili pravo nad Uplatama”). */
+  const ownKinds = ROSTER_TASKS.filter((kind) => may(RIGHT_OF[kind]) || (kind === 'payment' && rights.members))
+  /* THE SORT BY AKCIJE STANDS IN THE ADDRESS, as the filters do (owner, 21.12.2026, (f): „izbor stoji u adresi”). */
+  const sort = sortInAddress(params)
 
   /** After an action has gone through: the list is read again, and so is everything an active flag moves. */
   function settled(words: ReactNode) {
@@ -176,7 +191,7 @@ export function Roster() {
     setSaid(words)
   }
 
-  /** An action that asks nothing first (a new invitation, the wish for Viber), through one guard. */
+  /** An action that asks nothing first (the wish for Viber), through one guard. */
   function atOnce(request: () => Promise<Parameters<typeof settled>[0] | { refused: ReactNode }>) {
     if (outstanding.current) {
       return
@@ -197,20 +212,6 @@ export function Roster() {
       .finally(() => {
         outstanding.current = false
       })
-  }
-
-  function invite(row: RosterRow & { memberNumber: string }) {
-    atOnce(async () => {
-      const answer = await askTheServer(invitationOnTheRow(row.memberNumber), {}, 'POST')
-
-      if (answer.got !== 'done') {
-        return { refused: <ServerSaid answer={answer} refusals={WHEN_SENDING_AN_INVITATION} announce={false} /> }
-      }
-
-      const to = addressIn(answer.body)
-
-      return to === null ? t('admin.invitationSentSomewhere') : t('admin.invitationSent', { email: to })
-    })
   }
 
   function viber(row: RosterRow, wants: boolean) {
@@ -362,6 +363,33 @@ export function Roster() {
             onClose={close}
           />
         )
+      case 'deleteProfile':
+        return (
+          <RosterDeleteProfile row={opened.row} onDone={() => settled(t('admin.memberGone'))} onClose={close} />
+        )
+      case 'letter':
+        return (
+          <RosterLetterWindow
+            row={opened.row}
+            kind={opened.kind}
+            seasonOnSale={roster.seasonOnSale}
+            today={today}
+            onDone={(to) =>
+              settled(
+                /* THE INVITATION SAYS ITS OWN SENTENCE, the one of the screen Članovi (owner, 25.10.2026), and every other
+                   letter where it went. */
+                opened.kind === 'invitation'
+                  ? to === null
+                    ? t('admin.invitationSentSomewhere')
+                    : t('admin.invitationSent', { email: to })
+                  : to === null
+                    ? t('rosterScreen.letterSentSomewhere')
+                    : t('rosterScreen.letterSent', { email: to }),
+              )
+            }
+            onClose={close}
+          />
+        )
     }
   }
 
@@ -371,14 +399,15 @@ export function Roster() {
       <Resource state={state}>
         {(roster) => {
           const shownSeason = season ?? roster.seasonOnSale
-          const shown = withTheTasksShown(roster.competitors)
+          const shown = roster.competitors
           const counts = countsOf(shown)
           const operational: Operational = chosen ?? (counts.action > 0 ? 'action' : 'all')
           const found = shown.filter((row) => matches(row, term))
-          const rows =
+          const inOrder =
             operational === 'action'
               ? inTheOrderOfAction(found, new Set(ownKinds.filter((kind) => kinds.has(kind))))
               : inTheOrderOfAll(found)
+          const rows = sort === null ? inOrder : inTheOrderOfActions(inOrder, sort)
 
           return (
             <>
@@ -448,7 +477,19 @@ export function Roster() {
               ) : (
                 <TwoLinesTable
                   label={t('rosterScreen.table')}
-                  columns={tableColumns(columns).map((column) => ({ ...column, head: head(column.key) }))}
+                  columns={tableColumns(columns).map((column) => ({
+                    ...column,
+                    head: head(column.key),
+                    ...(column.key === 'actions'
+                      ? {
+                          sort: {
+                            order: sort ?? 'none',
+                            label: t('rosterScreen.sortByActions'),
+                            onSort: () => setParams(addressWithTheNextSort(params), { replace: true }),
+                          },
+                        }
+                      : {}),
+                  }))}
                 >
                   {rows.map((row) => (
                     <RosterLine
@@ -462,7 +503,6 @@ export function Roster() {
                       rights={rights}
                       frozen={frozen}
                       onOpen={setOpened}
-                      onInvite={invite}
                       onViber={viber}
                     />
                   ))}
@@ -489,7 +529,6 @@ function RosterLine({
   rights,
   frozen,
   onOpen,
-  onInvite,
   onViber,
 }: {
   row: RosterRow
@@ -501,7 +540,6 @@ function RosterLine({
   rights: { members: boolean; payments: boolean; profiles: boolean }
   frozen: readonly number[] | null
   onOpen: (opened: Opened) => void
-  onInvite: (row: RosterRow & { memberNumber: string }) => void
   onViber: (row: RosterRow, wants: boolean) => void
 }) {
   const { locale, t } = useI18n()
@@ -539,8 +577,8 @@ function RosterLine({
             second={
               /* THE NUMBER AND THE CATEGORY, WHETHER OR NOT THE ADDRESS IS CONFIRMED. The owner, 19.12.2026, chosen
                  between the outcomes put to him, with the recommendation: „Član sa nepotvrđenom adresom e-pošte i
-                 dalje pokazuje broj i kategoriju u koloni Takmičar („000013 · M 40-54”); „Nova potvrda maila” za njega
-                 ide u kolonu Komunikacija, uz „Nepotvrđena · N dana” (od faze 4, kad link postoji).” */
+                 dalje pokazuje broj i kategoriju u koloni Takmičar („000013 · M 40-54”)”; „Nova potvrda maila” stands in
+                 the column Akcije and the age in „Datum prijave” (owner, 20.12.2026). */
               <Datum whole={[row.memberNumber, categoryWords].filter(Boolean).join(' · ')}>
                 {[row.memberNumber, categoryWords].filter(Boolean).join(' · ')}
               </Datum>
@@ -553,6 +591,7 @@ function RosterLine({
             key={column}
             head={head(column)}
             first={row.registeredOn === undefined ? <span aria-hidden="true">–</span> : formatNumericDate(row.registeredOn)}
+            second={age()}
           />
         )
       case 'location':
@@ -617,10 +656,8 @@ function RosterLine({
             second={profile(row.photo, 'photo')}
           />
         )
-      case 'communication':
-        return (
-          <TwoLinesCell key={column} head={head(column)} first={communicationFirst()} second={communicationSecond()} />
-        )
+      case 'actions':
+        return <TwoLinesCell key={column} head={head(column)} first={actions()} />
     }
   }
 
@@ -786,51 +823,153 @@ function RosterLine({
     ) : null
   }
 
-  function communicationFirst(): ReactNode {
-    if (unconfirmed(row) && row.registeredOn !== undefined) {
-      return (
-        <span className="roster__attention">
-          {t('rosterScreen.unconfirmedFor', { count: Math.max(daysBetween(row.registeredOn, today), 0) })}
-        </span>
-      )
+  /**
+   * „NEPOTVRĐENA · 9 D.” IN THE SECOND LINE OF „DATUM PRIJAVE” (owner, 20.12.2026, chosen against the recommendation,
+   * „Kod nepotvrđene prijave drugi podred kolone „Datum prijave” piše starost”), orange once his link ran out, and the
+   * last sending of the link in the box over it („Vreme poslednjeg slanja je u oblačiću i u prozoru pre slanja”).
+   */
+  function age(): ReactNode {
+    if (!unconfirmed(row) || row.registeredOn === undefined) {
+      return null
     }
 
-    /* „RESET LOZINKE” IS PHASE 4, and the place stays; a member the administration entered and who has no
-       password yet is offered a new invitation in its place (owner, 19.12.2026, „Postojeće funkcije ... ostaju
-       ... nova pozivnica u koloni Komunikacija umesto „Reset lozinke” dok član nema lozinku”). */
-    return row.invitation === 'due' && hisNumber !== null ? (
-      <button type="button" className="roster__action" onClick={() => onInvite(hisNumber)}>
-        {t('rosterScreen.sendInvitation')}
-      </button>
-    ) : null
+    const last = row.lastSent?.confirmation
+    const words = t('rosterScreen.unconfirmedFor', { count: Math.max(daysBetween(row.registeredOn, today), 0) })
+
+    return (
+      <span className={row.tasks.some((task) => task.kind === 'unconfirmed') ? 'roster__attention' : undefined}>
+        <Datum whole={last === undefined ? undefined : t('rosterScreen.lastSentAt', { moment: formatMoment(last.at) })}>
+          {words}
+        </Datum>
+      </span>
+    )
   }
 
-  function communicationSecond(): ReactNode {
-    /* „Obriši prijavu” for a registration that has not confirmed its address stands in the table (owner,
-       19.12.2026: „za nepotvrđenu prijavu ostaje u tabeli”), and only where the route would let it through
-       (`mayBeDeleted`). „Podsetnik za uplatu” is phase 4, and its place stays. */
-    if (unconfirmed(row) && row.aPaymentHoldsTheDeletion === true) {
-      /* EVERY PAYMENT PAIRED WITH HIM is named in the window, so no one of them has to be chosen here. */
-      /* „DOK OSOBA IMA UPARENU NEPOTVRĐENU UPLATU, „OBRIŠI PRIJAVU” JE PRIGUŠENO” (owner, 20.12.2026, R2): the place
-         stays and says why, and the window it opens names the payment. */
+  /**
+   * THE COLUMN AKCIJE, ITS THREE PLACES IN THE SAME ORDER ON EVERY ROW (owner, 20.12.2026, „Akcije usvajam”; the plan:
+   * „✉ pismo (podsetnik za uplatu, nova potvrda maila ili nova pozivnica), ↻ reset lozinke, × obriši prijavu ili
+   * profil. Mesto bez komande ostaje prazno”). Which letter and whether the reset stand is the server's (`WhichLetter`);
+   * every one opens its window before anything is sent.
+   */
+  function actions(): ReactNode {
+    const letter = row.letter
+    const letterAct =
+      letter === undefined || (letter === 'invitation' && hisNumber === null) ? null : (
+        <RosterIcon
+          symbol={SYMBOL.envelope}
+          word={t(`rosterScreen.letter.${letter}`)}
+          whose={whose}
+          look={letterIsDue(row) ? 'attention' : 'plain'}
+          onClick={() => onOpen({ act: 'letter', row, kind: letter })}
+        />
+      )
+    const resetAct =
+      row.mayReset === true ? (
+        <RosterIcon
+          symbol={SYMBOL.again}
+          word={t('rosterScreen.letter.newPassword')}
+          whose={whose}
+          look="plain"
+          onClick={() => onOpen({ act: 'letter', row, kind: 'newPassword' })}
+        />
+      ) : null
+
+    return (
+      <span className="roster__acts">
+        <span className="roster__act">{letterAct}</span>
+        <span className="roster__act">{resetAct}</span>
+        <span className="roster__act">{deletion()}</span>
+      </span>
+    )
+  }
+
+  /**
+   * × „OBRIŠI PRIJAVU” FOR WHOEVER NEVER BECAME A MEMBER, confirmed or not (owner, 19.12.2026, „„Obriši prijavu” ostaje
+   * za svakoga ko nikad nije postao član”; since 20.12.2026 in the column Akcije), only where the route would let it
+   * through (`mayBeDeleted`), and dimmed while a paired payment holds it (owner, 20.12.2026, R2). „OBRIŠI PROFIL” for a
+   * member with a number, through the deletion of the screen Članovi (the plan: „Kod člana sa brojem ista ikonica znači
+   * „Obriši profil” i otvara svoj prozor, po postojećim pravilima brisanja i anonimizacije”).
+   */
+  function deletion(): ReactNode {
+    if (hisNumber !== null) {
       return (
-        <button
-          type="button"
-          className="roster__action roster__action--held"
-          aria-label={t('rosterScreen.deleteHeldOf', { name: whose })}
-          onClick={() => onOpen({ act: 'deleteHeld', row, payments })}
-        >
-          {t('rosterScreen.deleteRegistration')}
-        </button>
+        <RosterIcon
+          symbol={SYMBOL.cross}
+          word={t('rosterScreen.deleteProfile')}
+          whose={whose}
+          look="danger"
+          onClick={() => onOpen({ act: 'deleteProfile', row: hisNumber })}
+        />
       )
     }
 
-    return unconfirmed(row) && row.mayBeDeleted === true ? (
-      <button type="button" className="roster__action roster__action--danger" onClick={() => onOpen({ act: 'delete', row })}>
-        {t('rosterScreen.deleteRegistration')}
-      </button>
+    if (row.aPaymentHoldsTheDeletion === true) {
+      /* EVERY PAYMENT PAIRED WITH HIM is named in the window, so no one of them has to be chosen here. */
+      return (
+        <RosterIcon
+          symbol={SYMBOL.cross}
+          word={t('rosterScreen.deleteRegistration')}
+          whose={whose}
+          name={t('rosterScreen.deleteHeldOf', { name: whose })}
+          look="held"
+          onClick={() => onOpen({ act: 'deleteHeld', row, payments })}
+        />
+      )
+    }
+
+    return row.mayBeDeleted === true ? (
+      <RosterIcon
+        symbol={SYMBOL.cross}
+        word={t('rosterScreen.deleteRegistration')}
+        whose={whose}
+        look="danger"
+        onClick={() => onOpen({ act: 'delete', row })}
+      />
     ) : null
   }
 
   return <TwoLinesRow attention={row.tasks.length > 0}>{columns.map((column) => cell(column))}</TwoLinesRow>
+}
+
+/**
+ * ONE ACTION OF THE COLUMN AKCIJE: on a computer the symbol alone, with its words in the box and in the name a reader
+ * hears; in a card the words beside it (owner, 20.12.2026: „Na računaru je akcija samo ikonica, a tekst je u oblačiću
+ * (na prelaz mišem i na fokus) i u imenu za čitač ekrana; na telefonu, u kartici, akcija nosi tekst”), the shape of
+ * `TeamTable`'s. Orange only for a letter that is due, red for a deletion, dimmed for a deletion a payment holds.
+ */
+function RosterIcon({
+  symbol,
+  word,
+  whose,
+  name,
+  look,
+  onClick,
+}: {
+  symbol: ActionSymbol
+  word: string
+  whose: string
+  name?: string
+  look: 'plain' | 'attention' | 'danger' | 'held'
+  onClick: () => void
+}) {
+  const { t } = useI18n()
+  const { held, tip } = useTip(word)
+
+  return (
+    <>
+      <button
+        type="button"
+        className={`roster__icon roster__icon--${look}`}
+        aria-label={name ?? t('rosterScreen.actionOf', { action: word, name: whose })}
+        onClick={onClick}
+        {...held}
+      >
+        <ActionSymbolIcon of={symbol} className="roster__symbol" />
+        <span className="roster__icon-word" aria-hidden="true">
+          {word}
+        </span>
+      </button>
+      {tip}
+    </>
+  )
 }

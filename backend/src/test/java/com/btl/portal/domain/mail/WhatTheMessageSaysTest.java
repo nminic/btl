@@ -83,8 +83,8 @@ class WhatTheMessageSaysTest {
 	 * THE INVITATION OF A MEMBER SAYS WHAT HAPPENS AFTER A WEEK, IN THE OWNER'S SENTENCE.
 	 *
 	 * <p>PDL, 24.10.2026, „Pozivnica člana kog upiše administracija dobija rečenicu": it replaced
-	 * the one that sent him to „Zaboravljena lozinka", because after seven days with no password his
-	 * entry is deleted and a link from the sign-in page is no longer a way in. Asserted as the whole
+	 * the one that sent him to „Zaboravljena lozinka". Since 21.12.2026 (owner, Takmičari faza 4, (a)) the entry is
+	 * no longer deleted, and the sentence says only whom to write to for a new link. Asserted as the whole
 	 * sentence the owner wrote, rendered: the seven days in it come from {@link Message#lasts}.
 	 */
 	@Test
@@ -92,8 +92,8 @@ class WhatTheMessageSaysTest {
 		assertThat(WhatTheMessageSays.about(Message.INVITED_AS_A_MEMBER, PORTAL, TOKEN, Gender.MAN, THE_LINK_ENDS)
 				.body())
 				.contains("Link važi do 17.12.2026. 13:00 i može da se upotrebi jednom. Ako ga za to vreme ne otvoriš,"
-						+ " tvoj upis se briše, osim ako je članarina već evidentirana; u tom slučaju piši na"
-						+ " info@balkanskatrkackaliga.net i poslaćemo ti novi.")
+						+ " piši na info@balkanskatrkackaliga.net i poslaćemo ti novi.")
+				.doesNotContain("briše")
 				.doesNotContain("Zaboravljena lozinka");
 	}
 
@@ -108,8 +108,7 @@ class WhatTheMessageSaysTest {
 				"Adresu potvrđuješ otvaranjem ovog linka:",
 				linkOf(Message.CONFIRM_THE_ADDRESS, MailLanguage.SERBIAN),
 				"",
-				"Link važi do 17.12.2026. 13:00. Posle toga se nepotvrđena prijava briše, a sa ove adrese možeš da se"
-						+ " registruješ ponovo.",
+				"Link važi do 17.12.2026. 13:00.",
 				"",
 				"Ako se nisi registrovao kod nas, zanemari ovu poruku.",
 				"",
@@ -149,8 +148,7 @@ class WhatTheMessageSaysTest {
 				"Tvoj nalog postoji, ali još nema lozinku. Otvori ovaj link i postavi je sam:",
 				linkOf(Message.INVITED_AS_A_MEMBER, MailLanguage.SERBIAN),
 				"",
-				"Link važi do 17.12.2026. 13:00 i može da se upotrebi jednom. Ako ga za to vreme ne otvoriš, tvoj upis"
-						+ " se briše, osim ako je članarina već evidentirana; u tom slučaju piši na"
+				"Link važi do 17.12.2026. 13:00 i može da se upotrebi jednom. Ako ga za to vreme ne otvoriš, piši na"
 						+ " info@balkanskatrkackaliga.net i poslaćemo ti novi.",
 				"",
 				tail));
@@ -162,8 +160,7 @@ class WhatTheMessageSaysTest {
 				"You confirm the address by opening this link:",
 				linkOf(Message.CONFIRM_THE_ADDRESS, MailLanguage.ENGLISH),
 				"",
-				"The link is valid until 17 December 2026 at 13:00. After that the unconfirmed registration is deleted, and you"
-						+ " can register again from this address.",
+				"The link is valid until 17 December 2026 at 13:00.",
 				"",
 				"If you did not register with us, ignore this message.",
 				"",
@@ -725,8 +722,7 @@ class WhatTheMessageSaysTest {
 				"Adresu potvrđuješ otvaranjem ovog linka:",
 				linkOf(Message.CONFIRM_THE_ADDRESS, MailLanguage.SERBIAN),
 				"",
-				"Link važi do 17.12.2026. 13:00. Posle toga se nepotvrđena prijava briše, a sa ove adrese možeš da"
-						+ " se registruješ ponovo.",
+				"Link važi do 17.12.2026. 13:00.",
 				"",
 				"Ako ova registracija nije tvoja, zanemari ovu poruku.",
 				"",

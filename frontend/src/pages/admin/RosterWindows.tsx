@@ -3,8 +3,18 @@ import { Prompt } from '../../components/Prompt'
 import { FIRST_SEASON } from '../../data/season'
 import { limitOf } from '../../forms/records'
 import type { FormDef } from '../../forms/types'
-import type { DeactivationReason, MembershipBasis, MembershipDue, RosterChange, RosterPaid, RosterRow, RosterTask } from '../../data/types'
-import { formatNumericDate, money } from '../../i18n/format'
+import type {
+  DeactivationReason,
+  MembershipBasis,
+  MembershipDue,
+  RosterChange,
+  RosterLetterKind,
+  RosterPaid,
+  RosterRow,
+  RosterTask,
+} from '../../data/types'
+import { clearResourceCache } from '../../data/client'
+import { formatMoment, formatNumericDate, money } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
@@ -34,10 +44,14 @@ import {
   WHEN_GRANTING_AN_EXEMPTION,
   type PaymentOfTheSeason,
 } from './memberMembership'
+import { addressIn, invitationOnTheRow, WHEN_SENDING_AN_INVITATION } from './memberInvitation'
+import { DELETE_THE_ACCOUNT, WHEN_DELETING_A_MEMBER } from './memberWrites'
+import { WHAT_THE_NUMBER_SAYS_OF_A_LETTER, WHEN_SENDING_A_LETTER } from './rosterLetter'
 import { Asking } from './Payments'
 import { PendingQueue } from './PendingQueue'
 import { QUEUE } from './queues'
-import { heldIn, seasonsOffered, standingIn, type PairedPayment } from './rosterList'
+import { shiftDate } from '../../forms/dateField'
+import { daysBetween, heldIn, seasonsOffered, standingIn, type PairedPayment } from './rosterList'
 import {
   CONFIRM_RELIABLE,
   groupOf,
@@ -59,6 +73,7 @@ import {
   type LineGroup,
   type StatementLine,
 } from './statement'
+import { useTheLettersOfAQueue } from './useTheLettersOfAQueue'
 import './Activation.css'
 
 /**
@@ -594,6 +609,7 @@ export function RosterModeration({
   onClose: () => void
 }) {
   const { t } = useI18n()
+  const letters = useTheLettersOfAQueue()
 
   return (
     <Prompt
@@ -602,7 +618,9 @@ export function RosterModeration({
       decline={t('rosterScreen.close')}
       onDecline={onClose}
     >
-      <PendingQueue queue={QUEUE.profiles} only={row.memberNumber} />
+      <div {...letters}>
+        <PendingQueue queue={QUEUE.profiles} only={row.memberNumber} />
+      </div>
     </Prompt>
   )
 }
@@ -811,6 +829,170 @@ export function RosterDeleteRegistration({
         {row.firstName} {row.lastName}
       </p>
       <p>{t('admin.registrationDeleteFinal')}</p>
+      <Said refused={refused} />
+    </Prompt>
+  )
+}
+
+/** Days from the registration to the first reminder of the work list (`RosterApi.DAYS_BEFORE_A_REMINDER`, owner 19.12.2026). */
+const DAYS_BEFORE_A_REMINDER = 7
+
+/**
+ * THE WINDOW BEFORE EVERY LETTER OF THE COLUMN AKCIJE (the plan of 20.12.2026, „Podsetnik za uplatu”: „Isti oblik, sa
+ * vremenom poslednjeg slanja pre slanja, imaju „Nova potvrda maila” (uz starost prijave), „Reset lozinke” i „Pošalji
+ * pozivnicu””; owner, 19.12.2026, „Vreme poslednjeg slanja stoji u prozoru pre slanja”).
+ *
+ * <p>It says whom, what goes, when that letter last went („nikad” where it never did), for a reminder when the man
+ * comes back to the work list, and for a new link the age of the registration. „Pošalji” sends the key of the last
+ * sending it showed, and the server refuses it if a newer one went since (owner, 21.12.2026, (e)); the button is
+ * locked while the answer is out, and nothing says „poslato” before the server does.
+ */
+export function RosterLetterWindow({
+  row,
+  kind,
+  seasonOnSale,
+  today,
+  onDone,
+  onClose,
+}: {
+  row: RosterRow
+  kind: RosterLetterKind
+  seasonOnSale: number
+  today: string
+  onDone: (to: string | null) => void
+  onClose: () => void
+}) {
+  const { t } = useI18n()
+  const { working, refused, send } = useOneAtATime()
+  const last = row.lastSent?.[kind]
+  const whose = `${row.firstName} ${row.lastName}`
+  const who = [
+    whose,
+    row.memberNumber ?? t('rosterScreen.withoutNumber'),
+    row.registeredOn === undefined ? null : t('rosterScreen.registeredLine', { date: formatNumericDate(row.registeredOn) }),
+  ]
+    .filter((one) => one !== null)
+    .join(' · ')
+  const age =
+    kind === 'confirmation' && row.registeredOn !== undefined
+      ? t('rosterScreen.unconfirmedFor', { count: Math.max(daysBetween(row.registeredOn, today), 0) })
+      : null
+
+  /* WHEN THE WORK LIST TAKES HIM NEXT (owner, 21.12.2026, tačka k: „prvi podsetnik u radnoj listi dolazi 7 dana posle
+     registracije ... a pismo posle potvrde adrese se ne računa za rok radne liste ... Sledeći podsetnici idu 14 dana
+     posle prethodnog podsetnika”). The last sending the window shows is the letter after the address when the server
+     says so, and then the next time is the seventh day of the registration, not fourteen days from that letter. */
+  const afterTheLetter = last?.afterTheAddress === true && row.registeredOn !== undefined
+  const firstDue = row.registeredOn === undefined ? '' : shiftDate(row.registeredOn, DAYS_BEFORE_A_REMINDER)
+  const nextReminder = !afterTheLetter
+    ? t('rosterScreen.nextReminder')
+    : firstDue > today
+      ? t('rosterScreen.nextReminderOn', { date: formatNumericDate(firstDue) })
+      : t('rosterScreen.nextReminderDue')
+
+  function sending(): Promise<Answer> {
+    const lastSent = last === undefined ? null : last.id
+
+    /* THE INVITATION HAS ITS OWN ROUTE, which the screen Članovi sends too, and it is told what this window showed. */
+    return kind === 'invitation' && row.memberNumber !== undefined
+      ? askTheServer(invitationOnTheRow(row.memberNumber), { seen: true, lastSent }, 'POST')
+      : askTheServer(`/api/roster/${row.competitorId}/letter`, { kind, lastSent }, 'POST')
+  }
+
+  return (
+    <Prompt
+      title={t(`rosterScreen.letter.${kind}`)}
+      choices={[
+        {
+          label: t('rosterScreen.send'),
+          onChoose: () =>
+            send(
+              sending,
+              kind === 'invitation' ? { ...WHEN_SENDING_AN_INVITATION, ...WHEN_SENDING_A_LETTER } : WHEN_SENDING_A_LETTER,
+              (body) => onDone(addressIn(body)),
+            ),
+        },
+      ]}
+      decline={t('admin.form.keep')}
+      onDecline={onClose}
+      working={working ? t('results.sending') : undefined}
+    >
+      <p>{who}</p>
+      <dl className="roster-letter">
+        <dt>{t('rosterScreen.whatGoes')}</dt>
+        <dd>{t(`rosterScreen.whatGoesOf.${kind}`, { season: seasonOnSale })}</dd>
+        <dt>{t('rosterScreen.lastSent')}</dt>
+        <dd>{last === undefined ? t('rosterScreen.never') : formatMoment(last.at)}</dd>
+        {/* THE WORK LIST HOLDS ONLY A MAN WHO WAS NEVER A MEMBER (`RosterApi.tasks`), so for a man with a number, who is
+            reminded from his row and from nowhere else (owner, 21.12.2026, tačka g), there is no „next time in the list”. */}
+        {kind === 'reminder' && row.memberNumber === undefined && (
+          <>
+            <dt>{t('rosterScreen.nextInTheList')}</dt>
+            <dd>{nextReminder}</dd>
+          </>
+        )}
+        {age !== null && (
+          <>
+            <dt>{t('rosterScreen.columns.registered')}</dt>
+            <dd>{age}</dd>
+          </>
+        )}
+      </dl>
+      {/* A RELAY THAT DID NOT TAKE THE LETTER IS A BARE 503 to the portal's reading, and it is said in the window's words. */}
+      <div className="activate__said" role="status">
+        {refused === null ? null : (
+          <ServerSaid answer={refused.answer} refusals={refused.refusals} numbers={WHAT_THE_NUMBER_SAYS_OF_A_LETTER} />
+        )}
+      </div>
+    </Prompt>
+  )
+}
+
+/**
+ * „OBRIŠI PROFIL” OF A MEMBER WITH A NUMBER, from the column Akcije: the deletion of the screen Članovi, its question,
+ * its route and its refusals (the plan: „po postojećim pravilima brisanja i anonimizacije”). The account goes with him,
+ * the one word the route accepts (`DELETE_THE_ACCOUNT`), and every list the visit keeps that named him is read again.
+ */
+export function RosterDeleteProfile({
+  row,
+  onDone,
+  onClose,
+}: {
+  row: RosterRow & { memberNumber: string }
+  onDone: () => void
+  onClose: () => void
+}) {
+  const { t } = useI18n()
+  const { working, refused, send } = useOneAtATime()
+
+  return (
+    <Prompt
+      title={t('admin.memberDeleteAsk')}
+      choices={[
+        {
+          label: t('admin.form.delete'),
+          onChoose: () =>
+            send(
+              () => askTheServer(`/api/competitors/${row.memberNumber}?account=${DELETE_THE_ACCOUNT}`, {}, 'DELETE'),
+              WHEN_DELETING_A_MEMBER,
+              () => {
+                /* EVERY RESOURCE A DELETED MEMBER STOOD IN, the list `AdminMembers.deleteOne` reads again and why. */
+                for (const resource of ['members', 'competitors', 'teams', 'results', 'pairs', 'attendance', 'comments', 'payments'] as const) {
+                  clearResourceCache(resource)
+                }
+
+                onDone()
+              },
+            ),
+        },
+      ]}
+      decline={t('admin.form.keep')}
+      onDecline={onClose}
+      working={working ? t('results.sending') : undefined}
+    >
+      <p>
+        {row.firstName} {row.lastName}, {row.memberNumber}
+      </p>
       <Said refused={refused} />
     </Prompt>
   )

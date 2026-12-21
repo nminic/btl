@@ -99,7 +99,7 @@ async function readTheRows(page: Page) {
         const inner = cell.getBoundingClientRect().right - parseFloat(style.paddingRight)
 
         for (const line of cell.querySelectorAll('.two-lines__first, .two-lines__second')) {
-          const actions = [...line.querySelectorAll('.roster__action, .roster__box, .roster__check')]
+          const actions = [...line.querySelectorAll('.roster__action, .roster__box, .roster__check, .roster__icon')]
 
           if (actions.length === 0) {
             continue
@@ -117,7 +117,29 @@ async function readTheRows(page: Page) {
         }
       })
 
+      /* THE SYMBOLS OF THE COLUMN AKCIJE ARE CENTRED IN THEIR BUTTONS (owner, 20.12.2026: „Simboli u dugmićima akcija su
+         vertikalno centrirani”, measured by the box of the drawing against the box of the button, at most 0.5px). */
+      const offCentre = [...row.querySelectorAll('.roster__icon')].flatMap((button) => {
+        const drawing = button.querySelector('svg')
+
+        if (drawing === null) {
+          return [`${button.getAttribute('aria-label') ?? ''}: no drawing`]
+        }
+
+        const outer = button.getBoundingClientRect()
+        const inner = drawing.getBoundingClientRect()
+        const down = Math.abs(inner.top + inner.height / 2 - (outer.top + outer.height / 2))
+        const across = Math.abs(inner.left + inner.width / 2 - (outer.left + outer.width / 2))
+
+        return down > 0.5 || across > 0.5 ? [`${button.getAttribute('aria-label') ?? ''}: ${down.toFixed(2)} ${across.toFixed(2)}`] : []
+      })
+      /* THE THREE PLACES OF AKCIJE STAND ONE UNDER ANOTHER DOWN THE TABLE (the plan: „Mesto bez komande ostaje prazno, pa
+         ikonice stoje jedna ispod druge u svim redovima”): the left edge of each place. */
+      const places = [...row.querySelectorAll('.roster__act')].map((one) => one.getBoundingClientRect().left)
+
       return {
+        offCentre,
+        places,
         height: row.getBoundingClientRect().height,
         firstTops: firsts.map((one) => one.top),
         secondTops: seconds.map((one) => one.top),
@@ -159,10 +181,18 @@ for (const { at, name } of DESKTOPS) {
           expect(row.firstHeights.every((one) => Math.abs(one - TWO_LINES.first) <= 0.5)).toBe(true)
           expect(row.secondHeights.every((one) => Math.abs(one - TWO_LINES.second) <= 0.5)).toBe(true)
           expect(row.cut, 'an action is cut').toEqual([])
+          expect(row.offCentre, 'a symbol is not centred in its button').toEqual([])
+          expect(row.places, 'the three places of Akcije').toHaveLength(3)
 
           for (const one of row.spare) {
             expect(one.room, `„${one.words}” leaves ${one.room.toFixed(1)}px in its cell`).toBeGreaterThanOrEqual(8)
           }
+        }
+
+        for (const place of [0, 1, 2]) {
+          const lefts = rows.map((row) => row.places[place] ?? 0)
+
+          expect(Math.max(...lefts) - Math.min(...lefts), `place ${place + 1} of Akcije down the table`).toBeLessThanOrEqual(0.5)
         }
 
         if (PICTURES !== undefined && what === 'the sample') {

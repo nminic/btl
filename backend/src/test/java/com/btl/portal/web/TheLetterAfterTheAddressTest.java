@@ -113,6 +113,9 @@ class TheLetterAfterTheAddressTest {
 	@Autowired
 	private JdbcClient db;
 
+	@Autowired
+	private TheLetterAfterTheAddress welcome;
+
 	@MockitoSpyBean
 	private com.btl.portal.mail.Postman postman;
 
@@ -384,6 +387,54 @@ class TheLetterAfterTheAddressTest {
 		assertThat(letter.file()).isNull();
 	}
 
+	/**
+	 * „PISMO SA PODACIMA ZA UPLATU KOJE ODE POSLE POTVRDE ADRESE RAČUNA SE KAO SLANJE PODSETNIKA” (owner, 21.12.2026,
+	 * Takmičari faza 4, tačka i): the slip and PayPal are the letters that have the data for a payment, and each is
+	 * remembered once, at the moment it went, on the account it went to and on no other, under the word of the letter
+	 * after the address and NOT under the word of a reminder, which the work list counts (tačka k: „pismo posle potvrde
+	 * adrese se ne računa za rok radne liste”). The letters that say a season is already his are no reminder of
+	 * anything, a second press adds nothing, and the letter that says the balance covers the fee is written nowhere
+	 * (tačka l: „Pismo „balans pokriva” (bez podataka za uplatu) se ne računa kao slanje podsetnika, ni za prozor ni
+	 * za rok”).
+	 */
+	@Test
+	void theLetterThatAsksForMoneyIsRememberedAsAReminderAndTheOnesThatDoNotAreNot() throws Exception {
+		long slip = aMember("pamti-uplatnicu@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
+		long payPal = aMember("pamti-paypal@primer.rs", A_TOWN_ABROAD, "1990-01-01", true);
+		long freed = aMember("pamti-oslobodjenog@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
+		long beside = aMember("pored-pamcenja@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
+		long covered = aMember("pokriven-pamcenje@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
+
+		db.sql("insert into membership (competitor_id, season, basis, payment_id, decided_by,"
+						+ " decided_by_name, decided_at) values (?, ?, 'feeExempt', null,"
+						+ " (select id from account where email = ?), 'Probni Probic', ?)")
+				.params(memberOf(freed), ON_SALE, THE_MODERATOR, Timestamp.from(NOW)).update();
+		thePeriodCosts("5", "600");
+		onHisBook(covered, "600");
+
+		for (long one : new long[] {slip, payPal, freed, covered}) {
+			String link = aConfirmationLink(one);
+
+			assertThat(confirm(link)).isEqualTo(204);
+			assertThat(confirm(link)).as("a second press").isEqualTo(204);
+		}
+
+		assertThat(remindersRemembered(slip)).containsExactly(Timestamp.from(NOW).toString());
+		assertThat(remindersRemembered(payPal)).containsExactly(Timestamp.from(NOW).toString());
+		assertThat(remindersRemembered(freed)).as("a season already his is no reminder").isEmpty();
+		assertThat(remindersRemembered(covered)).as("the balance that covers has no data for a payment").isEmpty();
+		assertThat(theLettersTo("pokriven-pamcenje@primer.rs")).as("but the letter itself goes").hasSize(1);
+		assertThat(remindersRemembered(beside)).as("another account's").isEmpty();
+		assertThat(db.sql("select count(*) from letter_sent where kind <> 'afterTheAddress'").query(Long.class).single())
+				.as("none of them is written as a reminder, which the work list counts")
+				.isZero();
+	}
+
+	private List<String> remindersRemembered(long account) {
+		return db.sql("select sent_at from letter_sent where account_id = ? and kind = 'afterTheAddress' order by id")
+				.param(account).query((row, i) -> row.getTimestamp(1).toString()).list();
+	}
+
 	/** D: FREED OF THE FEE FOR THE SEASON ON SALE, read off his membership of that season. */
 	@Test
 	void aMemberFreedOfTheSeasonOnSaleIsToldSo() throws Exception {
@@ -532,6 +583,25 @@ class TheLetterAfterTheAddressTest {
 				.param(memberOf(account)).query(Long.class).single())
 				.as("a balance that covers the fee mints no code, so nothing is promised")
 				.isZero();
+	}
+
+	/**
+	 * A REMINDER FOR A MAN WHO HOLDS THE SEASON ON SALE HAS NOTHING TO ASK FOR, and the letter itself says so even where
+	 * the row and the route have not (a membership written between the press and the sending): only a letter that asks
+	 * for money is a reminder, so the three that say a season is already his send nothing and remember nothing.
+	 */
+	@Test
+	void aReminderForAManWhoAlreadyHoldsTheSeasonSendsNothing() throws Exception {
+		long account = aMember("drzi-sezonu@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
+
+		db.sql("insert into membership (competitor_id, season, basis, payment_id, decided_by,"
+						+ " decided_by_name, decided_at) values (?, ?, 'feeExempt', null,"
+						+ " (select id from account where email = ?), 'Probni Probic', ?)")
+				.params(memberOf(account), ON_SALE, THE_MODERATOR, Timestamp.from(NOW)).update();
+
+		assertThat(welcome.remind(account)).isFalse();
+		assertThat(theLettersTo("drzi-sezonu@primer.rs")).isEmpty();
+		assertThat(db.sql("select count(*) from letter_sent").query(Long.class).single()).isZero();
 	}
 
 	/** Nothing for a fee of nought (owner, 24.10.2026). */

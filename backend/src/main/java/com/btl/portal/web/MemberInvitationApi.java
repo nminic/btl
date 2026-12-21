@@ -16,6 +16,7 @@ import org.springframework.mail.MailException;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Clock;
@@ -90,8 +91,11 @@ class MemberInvitationApi {
 
 	private final Clock clock;
 
+	private final TheLettersSent letters;
+
 	MemberInvitationApi(JdbcClient db, TransactionTemplate inOneTransaction, Postman postman, Clock clock,
-			@Value("${btl.portal.address}") String portalAddress) {
+			@Value("${btl.portal.address}") String portalAddress, TheLettersSent letters) {
+		this.letters = letters;
 		this.clock = clock;
 		this.db = db;
 		this.inOneTransaction = inOneTransaction;
@@ -103,15 +107,27 @@ class MemberInvitationApi {
 	record Sent(String email) {
 	}
 
+	/**
+	 * What the window of the column Akcije says it showed (phase 4 of the screen Takmičari): {@code seen} true, and the
+	 * key of the newest invitation it showed, nothing for „nikad”. The old screen Članovi sends no body, or one with
+	 * neither, and is asked nothing about it, since it shows no last sending (owner, 25.10.2026: „šalje se bez prozora
+	 * potvrde”).
+	 */
+	record Seen(Boolean seen, Long lastSent) {
+	}
+
 	/** What the transaction decided: a refusal, or the letter to send once it has committed. */
 	private record Decided(ResponseEntity<?> refused, String address, String link, Gender sex,
-			Instant endsAt) {
+			Instant endsAt, long account, long claim) {
 	}
 
 	@PostMapping("/api/members/{memberNumber}/invitation")
 	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
-	ResponseEntity<?> send(@PathVariable String memberNumber) {
-		Decided decided = inOneTransaction.execute(committing -> decide(memberNumber));
+	ResponseEntity<?> send(@PathVariable String memberNumber,
+			@RequestBody(required = false) Seen seen) {
+		Optional<Long> sawLastSent = seen != null && Boolean.TRUE.equals(seen.seen())
+				? Optional.of(seen.lastSent() == null ? 0L : seen.lastSent()) : Optional.empty();
+		Decided decided = inOneTransaction.execute(committing -> decide(memberNumber, sawLastSent));
 
 		if (decided.refused() != null) {
 			return decided.refused();
@@ -124,6 +140,7 @@ class MemberInvitationApi {
 			/* An account and never an address in the log: an address is a personal datum (ADL A12). */
 			LOG.warn("a new invitation to member {} did not go out; pressing again writes another",
 					memberNumber, theRelayDidNotTakeIt);
+			letters.forget(decided.claim());
 
 			return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
 					.body(new MeWriteApi.Refused(THE_POST_DID_NOT_TAKE_IT));
@@ -132,12 +149,17 @@ class MemberInvitationApi {
 		return ResponseEntity.ok(new Sent(decided.address()));
 	}
 
-	private Decided decide(String memberNumber) {
+	/**
+	 * @param sawLastSent the key of the newest invitation the window showed, 0 for „nikad”, and nothing where the
+	 *                    screen showed none: „Server odbija drugo slanje ako je u međuvremenu poslato novije” (owner,
+	 *                    21.12.2026)
+	 */
+	private Decided decide(String memberNumber, Optional<Long> sawLastSent) {
 		Optional<Long> member = db.sql("select id from competitor where member_number = ?")
 				.param(memberNumber).query(Long.class).optional();
 
 		if (member.isEmpty()) {
-			return new Decided(ResponseEntity.notFound().build(), null, null, null, null);
+			return new Decided(ResponseEntity.notFound().build(), null, null, null, null, 0, 0);
 		}
 
 		/* THE ACCOUNT HELD FIRST, and whether it has a password asked under the hold: a password set in
@@ -153,14 +175,21 @@ class MemberInvitationApi {
 				.optional();
 
 		if (held.isEmpty()) {
-			return new Decided(conflict(THERE_IS_NO_ACCOUNT), null, null, null, null);
+			return new Decided(conflict(THERE_IS_NO_ACCOUNT), null, null, null, null, 0, 0);
 		}
 
 		if (!held.get().hasNoPassword()) {
-			return new Decided(conflict(THE_PASSWORD_IS_SET), null, null, null, null);
+			return new Decided(conflict(THE_PASSWORD_IS_SET), null, null, null, null, 0, 0);
 		}
 
 		long account = held.get().id();
+
+		if (sawLastSent.isPresent()
+				&& letters.newest(account, TheLettersSent.Kind.INVITATION).orElse(0L) != sawLastSent.get().longValue()) {
+			return new Decided(conflict(RosterLetterApi.A_NEWER_ONE_WENT), null, null, null, null, 0, 0);
+		}
+
+		long claim = letters.claim(account, TheLettersSent.Kind.INVITATION);
 
 		db.sql("delete from password_reset_token where account_id = ?").param(account).update();
 		db.sql("delete from email_verification_token where account_id = ?").param(account).update();
@@ -170,7 +199,7 @@ class MemberInvitationApi {
 		Instant endsAt = AnInvitationOfAMember.mint(db, clock, account, invitation);
 
 		return new Decided(null, held.get().email(), invitation.secret(), TheSexOfAMember.of(db, member.get()),
-				endsAt);
+				endsAt, account, claim);
 	}
 
 	private static ResponseEntity<?> conflict(String reason) {
