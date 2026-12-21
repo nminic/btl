@@ -341,9 +341,9 @@ const OPENING: { file: string; how: How; why: string }[] = [
     why: 'THE FILE\'S OWN, and held by `serverWords.test.ts`: where the owner\'s sentence is chosen (`server.locked`), for every component that draws an answer.',
   },
   {
-    file: 'pages/admin/AdminEvents.tsx',
+    file: 'pages/admin/EventForm.tsx',
     how: 'says',
-    why: 'MY REASONING, read off the code on 25.10.2026: the event and its deletion go through `ServerSaid` (`saying`), and the races of an event through `EventRaces`, which draws the way to a new tab once for the list (`NotSaved.locked`). No case puts the lock on this screen.',
+    why: 'MY REASONING, read off the code on 25.10.2026: the event goes through `ServerSaid` (`saying`), and the races of an event through `EventRaces`, which draws the way to a new tab once for the list (`NotSaved.locked`). No case puts the lock on this screen.',
   },
   {
     file: 'pages/admin/AdminLeagues.tsx',
@@ -416,14 +416,9 @@ const OPENING: { file: string; how: How; why: string }[] = [
     why: 'MY REASONING, read off the code on 25.10.2026: every answer that is not done goes whole into `WhatTheServerSaid`, which draws the lock (`TheSiteIsLocked`). No case puts the lock on this screen; `WhatTheServerSaid`\'s own case is in `theSiteIsLocked.test.tsx`.',
   },
   {
-    file: 'pages/admin/ReviewQueue.tsx',
-    how: 'says',
-    why: 'MY REASONING, read off the code on 25.10.2026: every answer that is not done goes whole into `WhatTheServerSaid`. Of a sweep of several rows the first refusal is the one drawn, and on a locked site every row meets the same lock. No case puts the lock on this screen.',
-  },
-  {
     file: 'pages/admin/runDecision.ts',
     how: 'hands on',
-    why: 'MY REASONING, read off the code on 21.12.2026: the one decision about a waiting run, moved out of `ReviewQueue.tsx` for both screens of results (phase 2 of „Događaji”), hands every answer that is not done on, whole, in `said`, to `ReviewQueue.tsx` (its row is below) and to the window of a run of „Događaji” (`EventTableWork.tsx`, whose row is below and is about another answer), and both draw it through `WhatTheServerSaid`.',
+    why: 'MY REASONING, read off the code on 21.12.2026: the one decision about a waiting run, moved out of `ReviewQueue.tsx` for both screens of results (phase 2 of „Događaji”), hands every answer that is not done on, whole, in `said`, to the window of a run of „Događaji” (`EventTableWork.tsx`, whose row is below and is about another answer), which draws it through `WhatTheServerSaid`; the old queue that read it as well is gone since phase 4.',
   },
   {
     file: 'pages/admin/EventTableEntry.tsx',
@@ -438,7 +433,7 @@ const OPENING: { file: string; how: How; why: string }[] = [
   {
     file: 'pages/admin/EventTableWindows.tsx',
     how: 'says',
-    why: 'MY REASONING, read off the code on 20.12.2026: the three deletions keep every answer that is not done and draw it through `ServerSaid` in their window; the form of an event is the old screen\'s own (`AdminEvents`), which has its row.',
+    why: 'MY REASONING, read off the code on 20.12.2026: the three deletions keep every answer that is not done and draw it through `ServerSaid` in their window; the form of an event is `EventForm`, which has its row.',
   },
   {
     file: 'pages/admin/Roster.tsx',
@@ -468,7 +463,7 @@ const OPENING: { file: string; how: How; why: string }[] = [
   {
     file: 'pages/event/EnterResults.tsx',
     how: 'says',
-    why: 'MY REASONING, read off the code on 25.10.2026: the three writes of the league\'s entry keep the answer and draw it through `ServerSaid`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
+    why: 'MY REASONING, read off the code on 25.10.2026: the writes of the league\'s entry keep the answer and draw it through `ServerSaid`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
   },
   {
     file: 'pages/event/EventActions.tsx',

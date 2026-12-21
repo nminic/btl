@@ -148,8 +148,8 @@ type Props = {
    */
   title?: string
   /**
-   * Whether the heading of `title` is kept for a reader and not drawn, where the form stands in a window whose own title
-   * already says what it is (`EntityEditor`, `inAWindow`). The form is still named by it.
+   * Whether the heading of `title` is not drawn, where the form stands in a window whose own title already says what it is
+   * (`EntityEditor`, `inAWindow`). The form is still named by its words.
    */
   titleUnseen?: boolean
   /** Choices for selects whose list is data: the events a race can belong to,
@@ -1669,15 +1669,24 @@ export function FormRenderer({
     <form /* Wide where the screen has put a table under the fields: the ceiling on
          a form is a measure for reading, and a table is not prose
          (FormRenderer.css). */
-      className={beneath === undefined ? 'form' : 'form form--wide'} aria-labelledby={titleId} onSubmit={handleSubmit} noValidate ref={sheet}>
+      className={beneath === undefined ? 'form' : 'form form--wide'}
+      /* Named by the words of its heading where it draws none (`titleUnseen`), so a window's title is not said twice
+         as a heading and the form is still a region with a name. */
+      aria-labelledby={titleUnseen ? undefined : titleId}
+      aria-label={titleUnseen ? title : undefined}
+      onSubmit={handleSubmit}
+      noValidate
+      ref={sheet}>
       {title === undefined ? (
         <h1 className="form__title" id={titleId}>
           {t(form.titleKey)}
         </h1>
       ) : (
-        <h2 className={titleUnseen ? 'form__title visually-hidden' : 'form__title'} id={titleId}>
-          {title}
-        </h2>
+        !titleUnseen && (
+          <h2 className="form__title" id={titleId}>
+            {title}
+          </h2>
+        )
       )}
 
       {above}

@@ -136,7 +136,7 @@ test('what the page asked before the address was opened is not asked of a visito
 /* THE ONE EXCEPTION (owner, 20.12.2026, PR 941, (i)): the new screen of events counts the comments over `/api/comments`,
    which the page of an event reads for every member, so a signed-in person with the door of THAT screen shut is answered
    200 there. Narrow: this request, this screen, and the signed-in way only. */
-const SCREEN = 'administracija/dogadjaji-pregled'
+const SCREEN = 'administracija/dogadjaji'
 const COMMENTS = '/api/comments'
 const THE_SCREEN: Entry[] = [{ address: SCREEN, own: [COMMENTS, '/api/results'] }]
 

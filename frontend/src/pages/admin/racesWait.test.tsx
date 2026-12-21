@@ -6,10 +6,11 @@ import { kindHasRaces } from '../../data/types'
 import type { BtlEvent, Race } from '../../data/types'
 import { RESULTS } from '../../data/useResource'
 import { dogadjaj } from '../../forms/definitions'
-import { formatShortDate } from '../../i18n/format'
+import { formatNumericDate, formatShortDate } from '../../i18n/format'
 import sr from '../../i18n/sr.json'
 import { must } from '../../test/at'
 import { renderAt } from '../../test/render'
+import { openTheDataOf } from '../../test/theScreenOfEvents'
 import { answeredWith, refused, serverThat } from '../../test/serverAnswers'
 import { whatWasSent, whereItWrote } from '../../test/sent'
 import { SLOW } from '../../test/slow'
@@ -113,19 +114,6 @@ describe('an event whose races wait', () => {
         await user.type(day, race.day)
       }
     }
-  }
-
-  /** How many rows of the list of events carry this name. */
-  async function rowsCalled(user: Pressing, name: string): Promise<number> {
-    const search = await screen.findByPlaceholderText('Naziv ili mesto')
-
-    await user.clear(search)
-    await user.type(search, name)
-
-    return within(await screen.findByRole('table', { name: 'Događaji' }))
-      .getAllByRole('row')
-      .slice(1)
-      .filter((row) => (row.textContent ?? '').includes(name)).length
   }
 
   /** A served event of a race with two races or more, and its races in the order the table
@@ -232,10 +220,6 @@ describe('an event whose races wait', () => {
     /* (e) and (a), over both presses. */
     expect(writtenSince(0).filter((one) => one === 'POST /api/events')).toHaveLength(1)
     expect(writtenSince(0).some((one) => one.startsWith('DELETE /api/events'))).toBe(false)
-
-    /* And the list shows the event once, not once for each press. */
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
-    expect(await rowsCalled(user, 'BBKT proba')).toBe(1)
   }, SLOW)
 
   it.each(['a copy', 'an event that stands'])(
@@ -290,7 +274,7 @@ describe('an event whose races wait', () => {
         expect(racesWritten).toBe(2)
       })
 
-      const back = screen.getByRole('button', { name: 'Nazad na spisak' })
+      const back = screen.getByRole('button', { name: 'Zatvori' })
 
       await user.click(back)
 
@@ -625,24 +609,10 @@ describe('an event whose races wait', () => {
     expect(name).toHaveValue('BBKT odbijenx')
   }, SLOW)
 
-  it('leaves the saved event in the list when the reader goes back while its races wait', async () => {
-    /* (a) seen from the list: the event is on the server, so the list must not hide it, or the
-       reader enters it again and is told its address is taken by itself. */
-    answering = (path, init) =>
-      path === '/api/races' && init?.method === 'POST'
-        ? refused('theDistanceIsNotKeptExactly')
-        : null
-
-    const user = setupUser()
-
-    renderAt('/sr/administracija/dogadjaji', 'superadmin')
-    await aNewEventWith(user, 'BBKT ostaje', [{ name: 'Prva trka', km: '10' }])
-    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
-    await screen.findByText(sr.admin.eventSavedRacesRefused)
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
-
-    expect(await rowsCalled(user, 'BBKT ostaje')).toBe(1)
-  }, SLOW)
+  /* „leaves the saved event in the list when the reader goes back while its races wait” read the old list, which held the
+     event the server had taken so that the reader would not enter it again. The list is gone with the old screen (the plan of
+     20.12.2026, „Faza 4: prelaz”), and the table of the screen „Događaji” reads the events from the server again once a write
+     drops them. */
 
   /**
    * A FORM OPENED FROM THE ADDRESS GOES AWAY WITH THE ADDRESS, and leaving it that way is not
@@ -650,7 +620,7 @@ describe('an event whose races wait', () => {
    * form, new or opened, or that form's first press would send only races under an event it
    * is not about and write nothing of its own.
    */
-  async function leftWhileWaiting(user: Pressing): Promise<void> {
+  async function leftWhileWaiting(user: Pressing): Promise<{ navigate: (to: string) => Promise<void> }> {
     const { event } = await aServedEventWithRaces()
 
     answering = (path, init) =>
@@ -671,6 +641,8 @@ describe('an event whose races wait', () => {
       await router.navigate('/sr/administracija/dogadjaji')
     })
     answering = () => null
+
+    return router
   }
 
   it('makes a new event after a form whose races waited went away with its address', async () => {
@@ -707,12 +679,13 @@ describe('an event whose races wait', () => {
       'an event with no races, so one press is one request',
     )
 
-    await leftWhileWaiting(user)
+    const router = await leftWhileWaiting(user)
 
-    const search = await screen.findByPlaceholderText('Naziv ili mesto')
-
-    await user.type(search, other.name)
-    await user.click(await screen.findByRole('button', { name: `Otvori: ${other.name}` }))
+    /* By the address, which is how the calendar opens it: an event that is not a race is not a row of the screen „Događaji”
+       (owner, 19.12.2026: „Treninzi i skupovi se ne prikazuju na ovom ekranu”), and the address is the one way into its form. */
+    await act(async () => {
+      await router.navigate(`/sr/administracija/dogadjaji?izmena=${String(other.id)}`)
+    })
 
     /* Open, as the new form above is, and for the same reason. */
     expect(await screen.findByLabelText(/^Opis događaja/)).not.toHaveAttribute('aria-disabled')
@@ -1327,133 +1300,15 @@ describe('an event whose races wait', () => {
     )
   }, SLOW)
 
-  /** Opens the row of an event of the list by pressing its own button, found by its name AND its day,
-   *  because one race is run in many seasons and the name alone is many rows. */
+  /** Opens the row of an event of the screen by pressing its own name, found by its name AND its day, because one race
+   *  is run in many seasons and the name alone is many rows. */
   async function openTheRowOf(user: Pressing, event: BtlEvent): Promise<void> {
-    const search = await screen.findByPlaceholderText('Naziv ili mesto')
-
-    await user.clear(search)
-    await user.type(search, event.name)
-
-    const row = must(
-      within(await screen.findByRole('table', { name: 'Događaji' }))
-        .getAllByRole('row')
-        .find((one) => (one.textContent ?? '').includes(formatShortDate(event.date, 'sr-Latn'))),
-      `the row of ${event.name} on ${event.date}`,
-    )
-
-    await user.click(within(row).getByRole('button', { name: `Otvori: ${event.name}` }))
+    await openTheDataOf(user, event.name, formatNumericDate(event.date))
   }
-  /**
-   * WHAT THE SERVER TOOK GOES INTO THIS SCREEN'S LIST AS IT IS TAKEN (round 3 of the review of PR 483;
-   * PDL, P6, „Dok čuvanje događaja traje").
-   *
-   * <p>Round 2 held these writes with cases in which the reader left a form while a press was out and
-   * the writes were still made. He cannot leave any more, so the cases are the ordinary ones: a press that
-   * ends, and the list he goes back to. One case for each write a press makes into the list (the event
-   * changed, the races made, changed and taken away), so a mutation that drops one falls on the case about
-   * that one and not on the one beside it. The event made is held by the case above that goes back while
-   * its races wait.
-   */
-  describe('what the server took', () => {
-    /** The cell that counts the races of the row of an event, on the day if one is given. */
-    async function racesCellOf(
-      user: Pressing,
-      which: { name: string; date?: string },
-    ): Promise<string | null> {
-      const search = await screen.findByPlaceholderText('Naziv ili mesto')
 
-      await user.clear(search)
-      await user.type(search, which.name)
-
-      const row = within(await screen.findByRole('table', { name: 'Događaji' }))
-        .getAllByRole('row')
-        .slice(1)
-        .find(
-          (one) =>
-            (one.textContent ?? '').includes(which.name) &&
-            (which.date === undefined ||
-              (one.textContent ?? '').includes(formatShortDate(which.date, 'sr-Latn'))),
-        )
-
-      return must(
-        within(must(row, `the row of ${which.name}`)).getAllByRole('cell')[3],
-        'the cell that counts the races',
-      ).textContent
-    }
-
-    it('counts both races of a copy in the list the reader goes back to', async () => {
-      const user = setupUser()
-
-      renderAt('/sr/administracija/dogadjaji?kopija=32', 'superadmin')
-      await screen.findByRole('heading', { name: /^Trke na događaju/ })
-
-      const name = screen.getByLabelText(/^Naziv događaja/)
-
-      await user.clear(name)
-      await user.type(name, 'BBKT u spisku')
-      await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
-      await screen.findByRole('status', { name: 'Sačuvano' })
-      await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
-
-      expect(await racesCellOf(user, { name: 'BBKT u spisku' })).toBe('2')
-    }, SLOW)
-
-    it('shows an event that was renamed under its new name', async () => {
-      const { event } = await aServedEventWithRaces()
-      const user = setupUser()
-
-      renderAt(`/sr/administracija/dogadjaji?izmena=${String(event.id)}`, 'superadmin')
-
-      const name = await screen.findByLabelText(/^Naziv događaja/)
-
-      await user.clear(name)
-      await user.type(name, 'Preimenovan u spisku')
-      await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
-      await screen.findByRole('status', { name: 'Sačuvano' })
-      await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
-
-      expect(await rowsCalled(user, 'Preimenovan u spisku')).toBe(1)
-    }, SLOW)
-
-    it('gives the event opened again the name the route took for a race that was changed', async () => {
-      const { event } = await aServedEventWithRaces()
-      const user = setupUser()
-
-      renderAt(`/sr/administracija/dogadjaji?izmena=${String(event.id)}`, 'superadmin')
-
-      const called = await screen.findByLabelText('Trka, 1. trka')
-
-      await user.clear(called)
-      await user.type(called, 'Preimenovana u spisku')
-      await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
-      await screen.findByRole('status', { name: 'Sačuvano' })
-      await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
-      await openTheRowOf(user, event)
-      await screen.findByRole('heading', { name: /^Trke na događaju/ })
-
-      expect(screen.getByLabelText('Trka, 1. trka')).toHaveValue('Preimenovana u spisku')
-    }, SLOW)
-
-    it('counts no race for an event saved as a gathering, whose races the route took away', async () => {
-      const { event } = await aServedEventWithRaces()
-
-      /* Read before the press, so the sheet that asks first says a number (`asksBeforeSaving`). */
-      await loadResource(RESULTS)
-
-      const user = setupUser()
-
-      renderAt(`/sr/administracija/dogadjaji?izmena=${String(event.id)}`, 'superadmin')
-      await user.selectOptions(
-        await screen.findByLabelText(/^Vrsta događaja/),
-        sr.event.kind.gathering,
-      )
-      await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
-      await sayYesToTheSave(user)
-      await screen.findByRole('status', { name: 'Sačuvano' })
-      await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
-
-      expect(await racesCellOf(user, { name: event.name, date: event.date })).toBe('0')
-    }, SLOW)
-  })
+  /* WHAT THE SERVER TOOK WENT INTO THE OLD LIST AS IT WAS TAKEN (round 3 of the review of PR 483), and four cases read that
+     list after the press: the races counted in its row, the new name, a race renamed, no race for a gathering. The list is gone
+     with the old screen (the plan of 20.12.2026, „Faza 4: prelaz”); the screen „Događaji” reads the events and the races from
+     the server again whenever a write drops them (`EventTable.tsx`, `useHowManyTimesDropped`), which „drops what was read
+     before a press that sends only races” above measures, so what the server took is what the table draws. */
 })

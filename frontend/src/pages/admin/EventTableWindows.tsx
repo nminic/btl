@@ -41,6 +41,9 @@ export function EventData({
   onClose: () => void
 }) {
   const { t } = useI18n()
+  /* WHETHER THE FORM'S SAVE IS OUT, and with it the window's „Zatvori”, Escape and the two buttons under the form: the form
+     cannot be left in any way while its save is out (owner, 04.10.2026, PDL, P6, „Dok čuvanje događaja traje”). */
+  const [held, setHeld] = useState(false)
   const event = asked.word === 'nov' ? undefined : events.find((one) => String(one.id) === asked.value)
   const title =
     event === undefined
@@ -49,9 +52,9 @@ export function EventData({
 
   return (
     <div className="event-table__window">
-      <Prompt title={title} choices={[]} decline={t('eventTable.close')} onDecline={onClose}>
-        <EventForm onClose={onClose} />
-        {asked.word === 'izmena' && event !== undefined && (
+      <Prompt title={title} choices={[]} decline={t('eventTable.close')} onDecline={onClose} working={held ? t('results.sending') : undefined}>
+        <EventForm onClose={onClose} onHeld={setHeld} />
+        {asked.word === 'izmena' && event !== undefined && !held && (
           <p className="event-table__window-actions">
             <button type="button" className="button button--secondary" onClick={() => onCopy(event)}>
               {t('eventTable.copy')}

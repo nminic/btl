@@ -99,7 +99,7 @@ export function whatTheServerOwes(signedIn: boolean, doorIsOpen: boolean): numbe
 export type Allowed = { address: string; request: string; reason: string }
 
 /**
- * THE ONE EXCEPTION OF A1, from the owner's decision of 20.12.2026 on the screen „Događaji (novi ekran)” (PDL, block
+ * THE ONE EXCEPTION OF A1, from the owner's decision of 20.12.2026 on the screen „Događaji” (PDL, block
  * „ODLUKE 20.12.2026, vlasnik, Događaji faza 1, PR 941”, (i)): „Ekran broji komentare preko iste rute `/api/comments`
  * koju čita strana događaja svakog člana, bez posebne rute; savetodavni e2e test koji traži 404 za rute zatvorenog
  * ekrana dobija izuzetak sa tim razlogom”. The route is read by the page of an event of every member and of every
@@ -107,7 +107,7 @@ export type Allowed = { address: string; request: string; reason: string }
  */
 export const ALLOWED: readonly Allowed[] = [
   {
-    address: 'administracija/dogadjaji-pregled',
+    address: 'administracija/dogadjaji',
     request: '/api/comments',
     reason: 'the count of the comments is read over the route the page of an event reads for every member (owner, 20.12.2026, PR 941, (i))',
   },

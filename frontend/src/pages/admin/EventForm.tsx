@@ -136,10 +136,12 @@ function racesUnder(all: Record<string, unknown>[], event: string): RaceOfRow[] 
  * (`?nov=`, `?izmena=`, `?kopija=`). An address that names no event this list has opens no form: a stale link is not
  * worth a blank form, and a blank form is a way to make an event nobody meant to make.
  *
+ * @param onHeld told whether the reader is held on the form while its save is out, so the window holds its „Zatvori” and
+ *        Escape for as long (owner, 04.10.2026, PDL, P6, „Dok čuvanje događaja traje”)
  * @param onClose what the window does to close itself, handed to the form as the way out it would otherwise draw („Nazad
  *        na spisak”), which a window does not draw: its own „Zatvori” is that way (`EntityEditor`, `inAWindow`)
  */
-export function EventForm({ onClose }: { onClose: () => void }) {
+export function EventForm({ onClose, onHeld }: { onClose: () => void; onHeld: (held: boolean) => void }) {
   const { locale, t } = useI18n()
   /**
    * WHAT THIS VISIT HAS WRITTEN, HELD HERE AND NO LONGER IN THE SESSION.
@@ -1272,6 +1274,7 @@ export function EventForm({ onClose }: { onClose: () => void }) {
                     /* THE WINDOW'S OWN WAY OUT, and the form draws none of its own (`inAWindow`): „Zatvori” closes the window,
                        which empties the address, and the form goes with it and with everything it held. */
                     inAWindow
+                    onHeld={onHeld}
                     onDone={onClose}
                   />
                 )}
