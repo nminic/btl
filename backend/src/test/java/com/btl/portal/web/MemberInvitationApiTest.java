@@ -377,7 +377,12 @@ class MemberInvitationApiTest {
 		assertThat(linksOf("password_reset_token", invited)).as("a refused press moved no link").isEqualTo(linksBefore);
 		assertThat(inviteFromTheWindow("000005", String.valueOf(first)).getStatus()).as("the one it showed").isEqualTo(200);
 		assertThat(invite("000005", THE_SUPERADMIN).getStatus()).as("the old screen").isEqualTo(200);
-		verify(postman, times(4)).send(any(Said.class), anyString());
-		assertThat(invitationsRemembered(invited)).isEqualTo(3);
+		/* THE OLD SCREEN'S BODY, which names no window, is asked nothing either. */
+		assertThat(http.perform(post("/api/members/000005/invitation").with(csrf())
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON).content("{}")
+						.cookie(new Cookie(SessionCookie.NAME, cookies.get(THE_SUPERADMIN))))
+				.andReturn().getResponse().getStatus()).as("the old screen's empty body").isEqualTo(200);
+		verify(postman, times(5)).send(any(Said.class), anyString());
+		assertThat(invitationsRemembered(invited)).isEqualTo(4);
 	}
 }

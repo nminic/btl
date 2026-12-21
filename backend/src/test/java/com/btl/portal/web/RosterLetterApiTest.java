@@ -102,8 +102,11 @@ class RosterLetterApiTest {
 		ids.put("saraAccount", account("sara-pisma@primer.rs", sara, "2027-11-17 09:00:00+00", true, true, "en"));
 		ids.put("sara", sara);
 
-		/* A SECOND NEW REGISTRATION, five days old: the reminder is offered and not yet due. */
+		/* A SECOND NEW REGISTRATION, five days old, from abroad: the reminder is offered and not yet due, and it is the
+		   letter with PayPal and no code. */
 		long tara = competitor(null, "Tara", "Tek");
+		db.sql("update competitor set place_id = (select id from place where country_id = (select id from country"
+				+ " where code = 'HR') order by rank limit 1) where id = ?").param(tara).update();
 		ids.put("taraAccount", account("tara-pisma@primer.rs", tara, "2027-11-21 09:00:00+00", true, true, "sr"));
 		ids.put("tara", tara);
 
@@ -144,6 +147,17 @@ class RosterLetterApiTest {
 		db.sql("insert into bank_statement_line (statement_id, position, order_number, payer, amount, purpose, season)"
 						+ " values (?, 1, 'NALOG-71', 'Milica Tasic', 4750.00, 'Clanarina', 2028)")
 				.param(statement).update();
+
+		/* A REGISTRATION WITH NO NUMBER THAT HOLDS THE SEASON ON SALE, which no route of the portal writes and the schema
+		   allows: the row offers the reminder (no number, nothing waits), and the letter itself has nothing to ask for. */
+		long petra = competitor(null, "Petra", "Prosla");
+		HeldOn.season(db, petra, 2028, "feeExempt");
+		ids.put("petraAccount", account("petra-pisma@primer.rs", petra, "2027-11-01 09:00:00+00", true, true, "sr"));
+		ids.put("petra", petra);
+
+		/* AN ACCOUNT WITH NO PASSWORD AND NO NUMBER: the invitation is addressed by the number, so no letter at all. */
+		long ivo = competitor(null, "Ivo", "Bezbroja");
+		account("ivo-pisma@primer.rs", ivo, "2027-11-01 09:00:00+00", false, false, "sr");
 
 		staff(THE_SUPERADMIN, "superadmin", null);
 		staff(OVER_THE_PAYMENTS, "moderator", "queue:payments");
@@ -218,7 +232,9 @@ class RosterLetterApiTest {
 		assertThat(remembered(ids.get("saraAccount"))).hasSize(1);
 		assertThat(send(THE_SUPERADMIN, "sara", "reminder", first).getStatus()).isEqualTo(200);
 		assertThat(remembered(ids.get("saraAccount"))).hasSize(2);
-		verify(postman, times(3)).sendWith(any(Said.class), anyString(), any());
+		/* Sara's two with the slip, Tara's from abroad with PayPal and no attachment. */
+		verify(postman, times(2)).sendWith(any(Said.class), eq("sara-pisma@primer.rs"), any());
+		verify(postman, times(1)).send(any(Said.class), eq("tara-pisma@primer.rs"));
 	}
 
 	/** A NEW LINK TO CONFIRM: seven days from the sending in the row and in the letter, and the row leaves the list. */
@@ -273,6 +289,14 @@ class RosterLetterApiTest {
 
 		assertThat(send(THE_SUPERADMIN, "sara", "invitation", null).getStatus()).as("the invitation's own route")
 				.isEqualTo(400);
+
+		/* THE ROW OFFERS A REMINDER THE LETTER HAS NOTHING FOR: a season on sale held with no number. Refused, and the
+		   claim taken back, so nothing is remembered. */
+		MockHttpServletResponse nothingToAsk = send(THE_SUPERADMIN, "petra", "reminder", null);
+
+		assertThat(nothingToAsk.getStatus()).isEqualTo(409);
+		assertThat(nothingToAsk.getContentAsString(StandardCharsets.UTF_8))
+				.isEqualTo("{\"reason\":\"" + RosterLetterApi.NOT_THIS_LETTER + "\"}");
 		assertThat(http.perform(post("/api/roster/999999999/letter").with(csrf())
 						.cookie(new Cookie(SessionCookie.NAME, sessions.get(THE_SUPERADMIN).secret()))
 						.contentType(MediaType.APPLICATION_JSON).content("{\"kind\": \"reminder\"}"))
@@ -322,6 +346,7 @@ class RosterLetterApiTest {
 		assertThat(row(roster, "Rade Renic").has("letter")).isFalse();
 		assertThat(row(roster, "Milica Tasic").has("letter")).isFalse();
 		assertThat(row(roster, "Nada Nalogic").has("letter")).isFalse();
+		assertThat(row(roster, "Ivo Bezbroja").has("letter")).as("no password and no number").isFalse();
 		assertThat(row(roster, "Sara Sveza").path("mayReset").asBoolean()).isTrue();
 		assertThat(row(roster, "Rade Renic").path("mayReset").asBoolean()).isTrue();
 		assertThat(row(roster, "Uros Uzalud").path("mayReset").asBoolean()).isFalse();

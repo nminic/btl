@@ -55,16 +55,6 @@ class TheLettersSent {
 		String column() {
 			return column;
 		}
-
-		static Kind ofTheColumn(String column) {
-			for (Kind kind : values()) {
-				if (kind.column.equals(column)) {
-					return kind;
-				}
-			}
-
-			throw new IllegalArgumentException(column);
-		}
 	}
 
 	private final JdbcClient db;
