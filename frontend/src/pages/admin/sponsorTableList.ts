@@ -72,7 +72,10 @@ export function onTheFrontPage(sponsors: readonly SponsorEntered[]): FrontPageNo
   return {
     box: drawn.filter((one) => one.inRotation).length,
     strip: drawn.filter((one) => one.inStrip).length,
-    main: sponsors.find((one) => one.main) ?? null,
+    /* THE MAIN ONE IS NAMED ONLY WHERE A VISITOR SEES IT (owner, 21.12.2026: „Rečenica iznad tabele imenuje glavnog
+       sponzora samo kad ga posetilac vidi (uključen i sa logom), isto kao što broji ostale.”): the same `drawn`
+       the counts above are taken from, switched on in the box or in the strip. */
+    main: drawn.find((one) => one.main && (one.inRotation || one.inStrip)) ?? null,
     unseen: sponsors
       .filter((one) => needsALogo(one))
       .map((one) => ({ sponsor: one, box: one.inRotation, strip: one.inStrip })),

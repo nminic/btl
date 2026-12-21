@@ -347,6 +347,22 @@ describe('the sentence over the table', () => {
     )
   }, SLOW)
 
+  /* THE THREE STATES OF THE MAIN SPONSOR (owner, 21.12.2026, „Rečenica iznad tabele imenuje glavnog sponzora samo kad
+     ga posetilac vidi (uključen i sa logom)”), each beside the same other sponsor, so the name cannot come from
+     anywhere but the main one. */
+  it.each([
+    ['switched off', { inRotation: false, inStrip: false }, false],
+    ['switched on with no logo', { logo: null, boxLogo: null, stripLogo: null }, false],
+    ['switched on with a logo', {}, true],
+  ] as const)('names the main sponsor %s', async (_state, own, named) => {
+    serving([{ ...VOLT, main: true, ...own }, { ...SOFRA, main: false }])
+    drawn()
+
+    await theList()
+
+    expect(said().includes('Glavni: Volt')).toBe(named)
+  }, SLOW)
+
   it('says that the box is not shown and the calendar runs to the bottom, where only the strip has somebody', async () => {
     serving([{ ...SOFRA, main: false }, TEMPO])
     drawn()
