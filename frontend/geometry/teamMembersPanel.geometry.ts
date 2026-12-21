@@ -11,7 +11,9 @@ import type { Answers, At } from './support/harness.ts'
  * scroll bar. Nema potrebe uopšte da dropdown bude ovoliko širok, može da bude mnogo uži. Na telefonu može jedan
  * red dropdown, a drugi dugme, ali na kompu sve ovo može mnogo uže i bez scrollbara."; ADL A63).
  *
- * <p>The panel of a team stands in a row of a table inside `.table-scroll`, which clips (`overflow-x: auto` makes the
+ * <p>[Since phase 3 of the screen „Timovi” (21.12.2026) the panel is the window „Članovi tima” over the table, and the questions below are
+ * asked of the dialog as they were of the frame of the table: where the sentences say „frame”, read the window.] The panel of a team stood in a row
+ * of a table inside `.table-scroll`, which clips (`overflow-x: auto` makes the
  * vertical overflow clip too). A list that is `absolute` inside its box was cut to the height of the row, and the
  * table grew a scroll bar beside it. Asked of Chrome, **with the list open**, on a telephone, a tablet and a desktop,
  * and **in the two places the list was cut**: a table with ONE team, and the LAST row of a table with
@@ -101,24 +103,28 @@ for (const [which, answers, pick, phoneOnly] of [
     test(`the list of members of a team opens whole and no scroll bar comes of it, ${which}, ${label(at)}`, async ({
       open,
     }) => {
-      const { page } = await open(at, '/sr/administracija/timovi', '.entity-open', answers)
+      const { page } = await open(at, '/sr/administracija/timovi?prikaz=svi', '.team-table table tbody tr', answers)
 
-      const openers = page.locator('.entity-open[aria-controls$="-members"]')
+      /* The members of a team are the window „Članovi tima” of the screen „Timovi” since phase 3 of it, opened from the count in the
+         row of the team. */
+      const openers = page.getByRole('button', { name: /^\d+ (član|člana|članova)$/ }).filter({ visible: true })
       const opener = pick === 'first' ? openers.first() : openers.last()
-      const rowId = await opener.getAttribute('aria-controls')
-      const team = /^team-(\d+)-members$/.exec(rowId ?? '')?.[1]
-
-      if (team === undefined) {
-        throw notMeasured('the button that opens the panel names no team')
-      }
 
       await opener.click()
+      await page.getByRole('dialog', { name: /^Članovi tima/ }).waitFor()
+
+      const boxId = await page.locator('input[id^="team-"][id$="-member"]').first().getAttribute('id')
+      const team = /^team-(\d+)-member$/.exec(boxId ?? '')?.[1]
+
+      if (team === undefined) {
+        throw notMeasured('the window of the members of a team draws no box that names one')
+      }
 
       const box = page.locator(`#team-${team}-member`)
       /* What the table scrolls sideways by itself, with the panel open and the list shut: a wide table scrolls inside
          its own frame on a telephone, by design (`styles/table.css`), and what is asked is what the LIST adds. */
       const before = await box.evaluate((one) => {
-        const frame = one.closest('.table-scroll')
+        const frame = one.closest('[role="dialog"]')
 
         return {
           frame: frame === null ? Number.NaN : frame.scrollWidth - frame.clientWidth,
@@ -137,7 +143,7 @@ for (const [which, answers, pick, phoneOnly] of [
          that runs out of it has no arrow to be seen and a focus ring that is cut. The right edge of the box, with the
          ring's room, is not past where the frame shows (`left + clientWidth`), at every text size. */
       const standing = await box.evaluate((one) => {
-        const frame = one.closest('.table-scroll')
+        const frame = one.closest('[role="dialog"]')
 
         if (frame === null) {
           return null
@@ -159,6 +165,9 @@ for (const [which, answers, pick, phoneOnly] of [
 
         return {
           shownRight: framed.left + frame.clientWidth,
+          /* What the window leaves to its content, less the room it keeps round it (`padding-right`, in rem, so it grows with the text): the
+             box is asked to take THAT, and not the window's own padding. */
+          roomRight: framed.left + frame.clientWidth - parseFloat(getComputedStyle(frame).paddingRight),
           shownLeft: framed.left,
           left: inside.left,
           right: inside.right,
@@ -187,7 +196,7 @@ for (const [which, answers, pick, phoneOnly] of [
            more than the cell's padding at both ends and the room of the ring. A ceiling in a unit that grows with
            the text (`100vw - 4.5rem`) leaves the box well short of it, and cuts the name for nothing. */
         expect(
-          standing.shownRight - standing.right,
+          standing.roomRight - standing.right,
           'the box stops well short of what the frame shows, so the names are cut for nothing',
         ).toBeLessThanOrEqual(standing.pad * 2)
       }
@@ -197,13 +206,40 @@ for (const [which, answers, pick, phoneOnly] of [
       await page.locator(`#team-${team}-member-list`).waitFor({ state: 'visible' })
       /* What a reader does where the box is near the foot of the window: scrolls to the list. The page has to be
          long enough to let him, which is what a list that is part of the document gives (`MemberChoice.tsx`). */
+      /* What a reader does where the box is near the foot of the window: scrolls the WINDOW (the sheet scrolls inside itself, and the
+         list, which stands in the body, follows the box) until the box is up, and then to the list. Scrolling the list alone moved the
+         document under a window that does not move with it, and left the box where it was. */
+      await box.evaluate((one) => one.scrollIntoView({ block: 'start' }))
       await page.locator(`#team-${team}-member-list`).evaluate((list) => list.scrollIntoView({ block: 'nearest' }))
+      /* The window scrolls smoothly, so what is read is read once the list has stopped moving (five frames at the same place), and not in
+         the middle of the scroll. */
+      await page.locator(`#team-${team}-member-list`).evaluate(
+        (list) =>
+          new Promise<void>((resolve) => {
+            let last = Number.NaN
+            let still = 0
+            const look = () => {
+              const now = list.getBoundingClientRect().top
+
+              still = now === last ? still + 1 : 0
+              last = now
+
+              if (still >= 5) {
+                resolve()
+              } else {
+                requestAnimationFrame(look)
+              }
+            }
+
+            look()
+          }),
+      )
 
       const seen = await page.evaluate((id) => {
         const list = document.getElementById(`${id}-list`)
         const input = document.getElementById(id)
         const button = input?.closest('.leagues__adding')?.querySelector('button.button')
-        const frame = input?.closest('.table-scroll')
+        const frame = input?.closest('[role="dialog"]')
 
         if (list === null || input === null || button === null || button === undefined || frame === null || frame === undefined) {
           return null
@@ -240,7 +276,8 @@ for (const [which, answers, pick, phoneOnly] of [
           cutBy: Math.max(0, ...rows.map((one) => one.scrollWidth - one.clientWidth)),
           field: { left: field.left, right: field.right, top: field.top, bottom: field.bottom },
           button: { left: next.left, top: next.top, bottom: next.bottom },
-          cell: input.closest('td')?.getBoundingClientRect().width ?? Number.NaN,
+          /* The room of the row: the window's content, less its padding on both sides (the cell of the table it was in until phase 3). */
+          cell: frame.clientWidth - parseFloat(getComputedStyle(frame).paddingLeft) - parseFloat(getComputedStyle(frame).paddingRight),
         }
       }, `team-${team}-member`)
 
@@ -269,7 +306,9 @@ for (const [which, answers, pick, phoneOnly] of [
 
       if (at.width >= 768) {
         /* A desktop and a tablet: the box is as wide as its longest name and no wider, and the button is at its side. */
-        expect(seen.field.right - seen.field.left, 'the box takes the whole row').toBeLessThan(seen.cell * 0.6)
+        /* 0.85 of the room of the window, and not the 0.6 of the wide cell of the table: the window is narrower than the cell was, so the same
+           box is a larger part of it (measured on Linux, Chrome 154: 334 of 504 px, 0.66). A box that takes the whole row is 1.0. */
+        expect(seen.field.right - seen.field.left, 'the box takes the whole row').toBeLessThan(seen.cell * 0.85)
         expect(seen.button.left, 'the button starts before the box ends').toBeGreaterThanOrEqual(seen.field.right - SLACK)
         expect(seen.button.left - seen.field.right, 'the button is not at the side of the box').toBeLessThanOrEqual(40)
         expect(seen.button.top, 'the button is under the box, not beside it').toBeLessThan(seen.field.bottom)

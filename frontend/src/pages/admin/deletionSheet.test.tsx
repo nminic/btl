@@ -88,13 +88,6 @@ const SCREENS: Screen[] = [
     gone: sr.admin.moderatorGone,
     under: new RegExp(sr.admin.moderatorDeleteNote.replace(/[.]/g, '\\.')),
   },
-  {
-    name: 'the teams of the administration',
-    source: 'admin/AdminTeams.tsx',
-    at: '/sr/administracija/timovi',
-    asks: sr.admin.teamDeleteAsk,
-    gone: sr.admin.teamGone,
-  },
 ]
 
 /** The crosses on the page, one per row. */

@@ -179,8 +179,10 @@ type Sheet = {
    *  arrives after the page: the case holds it back and waits for the box itself before a point is read off the page. */
   editor?: string
   /** The screen on which the press MUST land on a button of the sheet, measured: without one, the row would ask
-   *  nothing a sheet without the rule would not pass. */
-  reaches: At
+   *  nothing a sheet without the rule would not pass. None where the opener stands in a window that does not scroll with the page (the members
+   *  of a team, phase 3 of „Timovi”): no scroll of the page moves it, and the press at once somewhere else on the sheet (3 below) is what that
+   *  row asks. */
+  reaches?: At
 }
 
 const SHEETS: Sheet[] = [
@@ -298,13 +300,18 @@ const SHEETS: Sheet[] = [
   },
   {
     draws: 'pages/admin/TeamMembers.tsx',
-    reaches: { width: 360, text: 200 },
-    path: '/sr/administracija/timovi',
-    ready: '.entity-open',
+    path: '/sr/administracija/timovi?prikaz=svi',
+    ready: '.team-table table tbody tr',
     answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [] },
     asks: 'Izbaci člana iz tima?',
+    /* The members of a team are the window „Članovi tima” since phase 3 of the screen „Timovi”, opened from the count in its row. */
     before: async (page) => {
-      await page.locator('.entity-open[aria-controls$="-members"]').first().click()
+      await page.getByRole('button', { name: /^\d+ člana?|^\d+ članova/ }).filter({ visible: true }).first().click()
+      /* The window of the members is itself a sheet, and since 21.12.2026 (`Prompt`, the controls of its body) a press of a pointer from where it was
+         opened, made at once, answers nothing on „Izbaci” either. This case is about the question „Izbaci člana iz tima?”, whose first opening is a hand
+         that has read the window, so it waits out the half second the window itself holds back (`SECOND_PRESS_WITHIN`, a little more than it). */
+      await page.getByRole('dialog', { name: /^Članovi tima/ }).waitFor({ state: 'visible', timeout: OPENS_WITHIN })
+      await page.waitForTimeout(700)
     },
     opener: (page) => page.getByRole('button', { name: /^Izbaci/ }).filter({ visible: true }).first(),
   },
@@ -342,7 +349,7 @@ const SHEETS: Sheet[] = [
        column Akcije. The screen is the superadmin's alone; the sample's teams are used, and the first symbol is pressed. */
     draws: 'pages/admin/TeamTable.tsx',
     reaches: { width: 360, text: 200 },
-    path: '/sr/administracija/timovi-pregled?prikaz=svi',
+    path: '/sr/administracija/timovi?prikaz=svi',
     ready: '.team-table table tbody tr',
     answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [] },
     asks: 'Obriši tim?',
@@ -443,7 +450,9 @@ const boxOf = (one: Locator): Promise<Box> =>
 /** The buttons of the open sheet, in the window. */
 const buttonsOf = (page: Page): Promise<Box[]> =>
   page.evaluate(() =>
-    [...document.querySelectorAll('[role="dialog"].prompt__sheet button')].map((element) => {
+    /* The sheet on top, which is the last one drawn: the question that lets a member go stands over the window „Članovi tima” (phase 3 of the
+       screen „Timovi”), and the buttons of the window under it are not the sheet's. */
+    [...(([...document.querySelectorAll('[role="dialog"].prompt__sheet')].at(-1))?.querySelectorAll('button') ?? [])].map((element) => {
       const box = element.getBoundingClientRect()
 
       return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, text: (element.textContent ?? '').trim() }
@@ -454,8 +463,9 @@ const buttonsOf = (page: Page): Promise<Box[]> =>
 const sheetButtonAt = (page: Page, point: { x: number; y: number }) =>
   page.evaluate(({ x, y }) => {
     const button = document.elementFromPoint(x, y)?.closest('[role="dialog"].prompt__sheet button')
+    const top = [...document.querySelectorAll('[role="dialog"].prompt__sheet')].at(-1)
 
-    return button === null || button === undefined ? null : (button.textContent ?? '').trim()
+    return button === null || button === undefined || top === undefined || !top.contains(button) ? null : (button.textContent ?? '').trim()
   }, point)
 
 /** What stands at a point and where the page is scrolled, said in words (for the sentence of a press that opened nothing). */
@@ -580,6 +590,19 @@ async function theEditorArrived(page: Page, sheet: Sheet): Promise<void> {
   }
 }
 
+/**
+ * WHERE THE OPENER STANDS IN A BODY OF ANOTHER SHEET, a fresh opening press has to come more than a double click after the last
+ * press at that spot: the browser counts two clicks close together as one double press (`detail` 2), which a sheet answers nothing
+ * to on any control of its body since 21.12.2026 (`Prompt`). On the page itself that count is nobody's rule, so only a sheet
+ * with a `before` (a window opened first) waits.
+ */
+async function aDoubleClickApart(page: Page, sheet: Sheet): Promise<void> {
+  if (sheet.before !== undefined) {
+    await page.waitForTimeout(600)
+  }
+}
+
+
 /** Waits for the sheet's arrival to end, so a box read off it is where it stays. */
 const settled = (page: Page) =>
   page.waitForFunction(() => document.getAnimations().length === 0, undefined, { timeout: OPENS_WITHIN })
@@ -652,6 +675,7 @@ for (const sheet of SHEETS) {
           }
 
           /* 1. TWO PRESSES ON THAT SPOT, the first opening the sheet. */
+          await aDoubleClickApart(page, sheet)
           await opened(page, dialog, await pressAt(page, at, point), point)
 
           const under = await sheetButtonAt(page, point)
@@ -674,6 +698,7 @@ for (const sheet of SHEETS) {
           /* 2. THE SAME TWO PRESSES, MORE THAN HALF A SECOND APART: the second is an answer. Asked of the one way
              out, whose answer is the same on every sheet and writes nothing: it puts the sheet away. */
           if (target === buttons[buttons.length - 1]) {
+            await aDoubleClickApart(page, sheet)
             await opened(page, dialog, await pressAt(page, at, point), point)
             await page.waitForTimeout(LATER)
             await pressAt(page, at, point)
@@ -709,6 +734,8 @@ for (const sheet of SHEETS) {
         )
 
         if (away !== undefined) {
+          await aDoubleClickApart(page, sheet)
+
           const pressed = performance.now()
 
           await opened(page, dialog, await pressAt(page, at, middle(from)), middle(from))
@@ -764,7 +791,7 @@ for (const sheet of SHEETS) {
         test.info().annotations.push({ type: 'elsewhere', description: away === undefined ? 'none' : 'pressed' })
         test.info().annotations.push({ type: 'reached', description: reached.join(', ') || 'none' })
 
-        if (label(base) === label(sheet.reaches) && base.height === sheet.reaches.height) {
+        if (sheet.reaches !== undefined && label(base) === label(sheet.reaches) && base.height === sheet.reaches.height) {
           /* The way out among them, so the press made later (2) was asked on this screen as well. */
           expect(reached, 'no press of this screen landed on the way out of the sheet, so it measured nothing').toContain(
             out.text,

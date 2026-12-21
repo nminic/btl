@@ -182,6 +182,23 @@ test('A1: every administrative address is open to the superadmin, and the reques
   }
 })
 
+/* THE TWO OLD ADDRESSES OF THE TEAMS LEAD THE SUPERADMIN ON TO THE SCREEN „TIMOVI” (phase 3, 21.12.2026): the queue „Novi timovi”, which is no queue any
+   more, and the address the table stood at in phases 1 and 2. Told on its own because the table of addresses above reads the router, and
+   the queue is no entry of it (it is the `:queue` of the verification), so no other case here opens it. */
+test('A1: the old addresses of the teams lead the superadmin on to administracija/timovi', async ({ browser }) => {
+  const visit = await aVisitor(browser, state, 'superadmin')
+
+  try {
+    for (const old of ['administracija/verifikacija/timovi', 'administracija/timovi-pregled']) {
+      await open(visit, `${state.portal}/sr/${old}`)
+
+      expect(new URL(visit.page.url()).pathname, `/sr/${old} did not lead on to the screen Timovi`).toBe('/sr/administracija/timovi')
+    }
+  } finally {
+    await visit.context.close()
+  }
+})
+
 for (const role of ['visitor', 'standing', 'moderator', 'superadmin']) {
   test(`A1: for ${role} the door of every administrative address and the answer of the server agree`, async ({ browser }) => {
     test.setTimeout(900_000)

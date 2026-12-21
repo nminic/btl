@@ -217,6 +217,17 @@
   margin: 0;
 }
 
+/* THE LIST OF A FIELD DOES NOT SET THE WIDTH OF THE CARD. A select is as wide as its longest option, and the card stands in
+   `.submissions`, a grid with one column of no stated width, which is as wide as the widest minimum its cards ask for: an open
+   „Ispravi” on a proposal asked for the width of the longest country and pushed the card from 36 to 380 at 360px, in a sheet
+   that ends at 344, so the sheet clipped the right edge of the fields, „Sakrij” and the line with the sender (measured
+   21.12.2026 in Chrome, `geometry/teamWindowCard.geometry.ts`). Nought wide to everything that measures a minimum, the whole
+   width of its field to everything that draws it. The name of a card keeps its minimum, as it always had (see below). */
+.pending__fields select {
+  inline-size: 0;
+  min-inline-size: 100%;
+}
+
 /* The three marks a comment carries, drawn for the moderator who is deciding
    about it (owner, 06.08.2026), in one line that wraps where it must (plan of
    administration 8.7: „Ocene komentara u jednom redu"), each mark beside its word. */

@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import { label, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
-import { THE_READER_OF_THE_OLD_QUEUE } from './support/theReaderOfTheOldQueue.ts'
 
 /**
  * FOUR SMALL FAULTS OF THE ADMINISTRATION, ASKED OF CHROME (the UX agent's survey of 28.11.2026, over the
@@ -47,16 +46,19 @@ const ME: Answers = { '/api/me': { role: 'superadmin', account: 41, membershipBa
 test('the description of a proposed team is dressed as the boxes beside it', async ({ open }) => {
   const { page } = await open(
     { width: 1280, text: 100 },
-    '/sr/administracija/verifikacija/timovi',
-    '.pending__item',
+    '/sr/administracija/timovi',
+    '.team-table table tbody tr',
     {
-      /* The one who still meets the queue: the superadmin is sent on to the new screen from this address (phase 2 of „Timovi”). */
-      '/api/me': THE_READER_OF_THE_OLD_QUEUE,
+      '/api/me': ME['/api/me'],
       '/api/verification': SAMPLE_OF<Record<string, unknown>[]>('verification').filter((one) => one.queue === 'teams'),
       '/api/competitors': [],
       '/api/teams': [],
     },
   )
+
+  /* The card of a proposal is in the window of its item since phase 3 of the screen „Timovi”. */
+  await page.getByRole('button', { name: /^Odobri predlog/ }).first().click()
+  await page.getByRole('dialog', { name: /^Predlog tima:/ }).waitFor()
 
   /* The fields of a proposal are drawn on „Ispravi" (owner, 28.11.2026, O4; approved draft 07c). */
   await page.getByRole('button', { name: 'Ispravi' }).first().click()

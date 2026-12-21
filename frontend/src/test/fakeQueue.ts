@@ -422,6 +422,9 @@ export function fakeQueue(
         crop: null,
         alsoInTheTeam: [],
         organizerMemberNumber: card.memberNumber,
+        /* WHO LEADS IT, as the server answers for a team it has just made (`TeamApi.whoAdministersItBut`): its founder, on his own ground. The
+           screen „Timovi” names the organizer by this and not by the seat alone. */
+        leading: { memberNumber: card.memberNumber ?? '', ground: 'founder', nextMemberNumber: null, nextGround: null },
       }
 
       all.push(team)

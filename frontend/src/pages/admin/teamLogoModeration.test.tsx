@@ -50,20 +50,29 @@ function aServerThatTakes(answer: (method: string) => Response | null = () => nu
 
 const writes = (asked: Asked[]) => asked.filter((one) => one.init?.method === 'POST' || one.init?.method === 'DELETE')
 
+/** The question „Obriši” asks, which stands over the window of the logo, so it is the last dialog of the page. */
+async function theSheetOverTheWindow(): Promise<HTMLElement> {
+  return must((await screen.findAllByRole('dialog')).at(-1), 'the sheet over the window')
+}
+
 async function theBox(team: string) {
   const user = setupUser()
 
   renderAt('/sr/administracija/timovi', 'superadmin', null)
 
-  const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
+  /* „Svi timovi” is chosen, because the screen opens on „Zahteva akciju” while anything waits, and the served queue holds three. */
+  await user.click(await screen.findByRole('button', { name: /^Svi timovi/ }))
+
+  const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
   const row = must(
     listed.getAllByRole('row').find((one) => one.textContent?.includes(team) === true),
     `the row of ${team}`,
   )
 
-  await user.click(within(row).getByRole('button', { name: /^Otvori/ }))
+  /* The logo is a window over the table since phase 3 (it was the box under the form of the old screen), with the same panel in it. */
+  await user.click(within(row).getByRole('button', { name: /^(Logo|Dodaj logo)$/ }))
 
-  return { user, box: within(await screen.findByRole('region', { name: sr.teamLogo.title })) }
+  return { user, box: within(await screen.findByRole('dialog', { name: /^Logo tima:/ })) }
 }
 
 describe('the logo of a team, in the administration', () => {
@@ -101,7 +110,7 @@ describe('the logo of a team, in the administration', () => {
     expect(body instanceof FormData ? body.get('picture') : null).toBeInstanceOf(File)
 
     await user.click(box.getByRole('button', { name: sr.teamLogo.remove }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: sr.admin.form.delete }))
+    await user.click(within(await theSheetOverTheWindow()).getByRole('button', { name: sr.admin.form.delete }))
 
     expect(await box.findByText(sr.teamLogo.removed)).toHaveAttribute('role', 'status')
     expect(timesDropped('teams')).toBe(dropped + 2)
@@ -125,7 +134,7 @@ describe('the logo of a team, in the administration', () => {
       await user.click(box.getByRole('button', { name: sr.teamLogo.save }))
     } else {
       await user.click(box.getByRole('button', { name: sr.teamLogo.remove }))
-      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: sr.admin.form.delete }))
+      await user.click(within(await theSheetOverTheWindow()).getByRole('button', { name: sr.admin.form.delete }))
     }
 
     expect(await box.findByText(sr.picture.sendRefused.thisIsNotAPicture)).toBeVisible()

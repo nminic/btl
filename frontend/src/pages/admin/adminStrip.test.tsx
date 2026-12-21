@@ -97,10 +97,11 @@ const stripLinks = () => [
 const drawingOf = (link: HTMLElement) =>
   [...link.querySelectorAll('svg[data-symbol]')].map((one) => one.getAttribute('data-symbol'))
 
-/** The row „Novi timovi” stays in the strip until phase 3 of „Timovi”, and its address sends the superadmin on to the new
- *  screen (the plan of 20.12.2026: „stara adresa reda „Novi timovi” vodi na novi ekran”), so it is named and is not a
- *  screen to stay on. */
-const ENTRIES_THAT_SEND_ON = ['administracija/verifikacija/timovi']
+/** No entry of the strip sends on any more: the row „Novi timovi” went out of it in phase 3 of „Timovi” (the plan of
+ *  20.12.2026: „tek onda nestaju stavka „Novi timovi” i stari ekrani”), and its address, like the address the screen stood at
+ *  before, sends on without being in the strip (`TeamAddressesThatLeadHere`). The two sections and the way in are
+ *  the other addresses that send on, and none of them is in the strip either. */
+const ENTRIES_THAT_SEND_ON: string[] = []
 
 describe('the strip', () => {
   it(
@@ -164,13 +165,11 @@ describe('the strip', () => {
     server = serve(waitingOf(3, 2, 1))
     renderAt('/sr/administracija/clanovi', 'superadmin')
 
-    /* Results nought, payments four (the sample's accounts), teams three, profile two, comments one. */
+    /* Payments four (the sample's accounts), teams three, profile two. Results and comments are a row with no tally at all,
+       whatever waits in them: the screen „Događaji” counts that work (`carriesANumberInTheStrip`). */
     const said = [
-      ['Rezultati', 0],
       ['Uplate i aktivacija članova', 4],
-      ['Novi timovi', 3],
       ['Trkački profil', 2],
-      ['Komentari', 1],
     ] as const
 
     for (const [name, count] of said) {
@@ -182,6 +181,19 @@ describe('the strip', () => {
       expect(tally.classList.contains('adminsection__count--waiting')).toBe(count > 0)
     }
 
+    for (const name of ['Rezultati', 'Komentari']) {
+      expect(
+        (await queues().findByRole('link', { name })).querySelector('.adminsection__count'),
+      ).toBeNull()
+    }
+
+    /* The teams are not a row of the verification any more: their three are the tally of the screen „Timovi”, in the records,
+       and the row „Novi timovi” is nowhere in the strip. */
+    expect(queues().queryByRole('link', { name: /^Novi timovi/ })).toBeNull()
+    expect(
+      must((await records().findByRole('link', { name: 'Timovi, 3 na čekanju' })).querySelector('.adminsection__count'), 'the tally of Timovi')
+        .textContent,
+    ).toBe('3')
     expect(records().getByRole('link', { name: 'Članovi' }).querySelector('.adminsection__count')).toBeNull()
     expect(
       queues().getByRole('link', { name: 'Unos rezultata za događaj' }).querySelector('.adminsection__count'),
@@ -189,10 +201,10 @@ describe('the strip', () => {
   })
 
   it('says more than 99 as „99+”, and the name says the whole number', async () => {
-    server = serve(waitingOf(0, 0, 120))
+    server = serve(waitingOf(0, 120, 0))
     renderAt('/sr/administracija/clanovi', 'superadmin')
 
-    const link = await queues().findByRole('link', { name: 'Komentari, 120 na čekanju' })
+    const link = await queues().findByRole('link', { name: 'Trkački profil, 120 na čekanju' })
 
     expect(must(link.querySelector('.adminsection__count'), 'the tally').textContent).toBe('99+')
   })
@@ -211,14 +223,13 @@ describe('the strip', () => {
       '/sr/administracija/dogadjaji',
       'moderator',
       null,
-      moderatorWith(['entity:events', 'queue:teams', 'queue:comments']),
+      moderatorWith(['entity:events', 'queue:comments']),
     )
 
     await records().findByRole('link', { name: 'Događaji', current: 'page' })
 
     expect(stripLinks().map((one) => one.getAttribute('href'))).toEqual([
       '/sr/administracija/dogadjaji',
-      '/sr/administracija/verifikacija/timovi',
       '/sr/administracija/verifikacija/komentari',
     ])
   })
@@ -243,13 +254,13 @@ describe('the box with the name beside an icon', () => {
     server = serve(waitingOf(3, 2, 1))
     renderAt('/sr/administracija/clanovi', 'superadmin')
 
-    const link = await queues().findByRole('link', { name: 'Novi timovi, 3 na čekanju' })
+    const link = await queues().findByRole('link', { name: 'Trkački profil, 2 na čekanju' })
 
     expect(box()).toBeNull()
 
     fireEvent.pointerOver(link, { pointerType: 'mouse' })
 
-    expect(words()).toBe('Novi timovi, 3 na čekanju')
+    expect(words()).toBe('Trkački profil, 2 na čekanju')
     expect(must(box(), 'the box').parentElement).toBe(document.body)
 
     await user.keyboard('{Escape}')

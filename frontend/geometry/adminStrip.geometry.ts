@@ -108,7 +108,7 @@ for (const at of WIDE) {
 
     expect(probe.sideways, 'sideways').toBe(0)
     expect(seen.toggles, 'the two buttons are not drawn beside the strip').toEqual([])
-    expect(seen.links.length, 'seventeen screens for the superadmin: the fourteen of before, Takmicari, Dogadjaji (novi ekran) and Timovi (novi ekran)').toBe(17)
+    expect(seen.links.length, 'fifteen screens for the superadmin: the seventeen of phase 2 less the row „Novi timovi” of the verification and the second row of the teams, which is one (phase 3 of Timovi, 21.12.2026)').toBe(15)
 
     for (const one of seen.links) {
       expect(one.box?.width).toBeCloseTo(2.5 * rem, 0)
@@ -187,7 +187,8 @@ for (const at of NARROW) {
 
     const opened = await boxes(page)
 
-    expect(opened.links.length).toBe(6)
+    /* Five: the queue „Novi timovi” left the verification with phase 3 of the screen „Timovi” (21.12.2026), so six became five. */
+    expect(opened.links.length).toBe(5)
     /* The list says its words, and draws no drawing. */
     expect(opened.links.every((one) => one.symbol === null)).toBe(true)
     /* Under the row of buttons, not between them. */
@@ -199,7 +200,7 @@ for (const at of NARROW) {
 test('the box with the name opens beside the icon on the pointer, and Escape puts it away, at 1280px', async ({ open }) => {
   const at: At = { width: 1280, text: 100 }
   const { page } = await open(at, SCREEN, '.adminsection__link.active', ANSWERS)
-  const link = page.getByRole('link', { name: /^Komentari, \d+ na čekanju$/ })
+  const link = page.getByRole('link', { name: /^Trkački profil, \d+ na čekanju$/ })
   /* THE ICON MEASURED IS ONE THE WINDOW SHOWS (owner, 20.12.2026, PR 941, (j)). With seventeen screens the strip is taller than
      the window of 900px at the top of the page, so this icon stood 14px under its edge, and a box is held inside the window
      (`useTip`, `EDGE`) and so was 14px from the middle of an icon it was never meant to be measured against. The page is
@@ -221,7 +222,7 @@ test('the box with the name opens beside the icon on the pointer, and Escape put
   expect(box).not.toBeNull()
   expect(Math.abs((box?.x ?? 0) - ((field?.x ?? 0) + (field?.width ?? 0)))).toBeLessThanOrEqual(1)
   expect(Math.abs((box?.y ?? 0) + (box?.height ?? 0) / 2 - ((field?.y ?? 0) + (field?.height ?? 0) / 2))).toBeLessThanOrEqual(1)
-  expect(await tip.locator('.action-tip__words').getAttribute('data-word')).toMatch(/^Komentari, \d+ na čekanju$/)
+  expect(await tip.locator('.action-tip__words').getAttribute('data-word')).toMatch(/^Trkački profil, \d+ na čekanju$/)
 
   /* The pointer may move onto the box without it going (WCAG 2.2 SC 1.4.13). */
   await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) - 4, (box?.y ?? 0) + (box?.height ?? 0) / 2, { steps: 4 })
