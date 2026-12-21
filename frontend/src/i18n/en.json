@@ -2563,10 +2563,10 @@
       "button": "Filters",
       "buttonWith": "Filters ({count})",
       "title": "Filters",
-      "says": "Your choice changes the list behind the panel at once. Different filters must all hold together, and several values chosen in one filter mean any of them.",
+      "says": "Your choice changes the list behind the panel at once. Different filters apply together, and several values in one filter mean any one of them.",
       "sortBy": "Sort by",
       "order": "Direction",
-      "sortHint": "Clicking a column heading sorts by its first detail; all of them are here.",
+      "sortHint": "Clicking a column heading sorts by its first detail; here you can pick any of them.",
       "group": {
         "account": "Account and registration",
         "membership": "Membership in {season}",
@@ -2649,7 +2649,7 @@
       "any": "any",
       "or": "or",
       "clear": "Clear filters",
-      "note": "Esc or a click outside the panel closes it; your choice stays.",
+      "note": "Esc or a click outside closes the panel; your choice stays.",
       "show": {
         "one": "Show {count} competitor",
         "few": "Show {count} competitors",

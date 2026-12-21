@@ -2563,10 +2563,10 @@
       "button": "Filteri",
       "buttonWith": "Filteri ({count})",
       "title": "Filteri",
-      "says": "Izbor odmah menja spisak iza panela. Različiti filteri moraju da važe svi zajedno, a više izabranih vrednosti u jednom filteru znači bilo koja od njih.",
+      "says": "Izbor odmah menja spisak iza panela. Različiti filteri važe zajedno, a kad u jednom filteru izabereš više vrednosti, dovoljna je bilo koja.",
       "sortBy": "Poređaj po",
       "order": "Smer",
-      "sortHint": "Klik na zaglavlje kolone poređa po prvom podatku; ovde su svi.",
+      "sortHint": "Klik na zaglavlje kolone poređa po njenom prvom podatku, a ovde možeš da izabereš bilo koji.",
       "group": {
         "account": "Nalog i prijava",
         "membership": "Članstvo u sezoni {season}",
@@ -2649,7 +2649,7 @@
       "any": "sve",
       "or": "ili",
       "clear": "Poništi filtere",
-      "note": "Esc ili klik van panela ga zatvara; izbor ostaje.",
+      "note": "Panel zatvaraju Esc i klik van njega; izbor ostaje.",
       "show": {
         "one": "Prikaži {count} takmičara",
         "few": "Prikaži {count} takmičara",
