@@ -421,15 +421,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('what the queue says about a run on a race the calendar does not hold', () => {
-
-  /* THE FIGURES OF A TELEPHONE, WITHOUT A PRESS (the owner's answer of 10.10.2026: „Red za proveru na telefonu
-     pokazuje brojke (dužina, uspon, spust i „Poslato") ispod naziva trke"), in the two lines under the name that the
-     queue draws below the width of its table (`ReviewQueue.css`): the time, the distance, the day it was RUN and the
-     race, in that order (the plan of administration, 28.11.2026: „vreme · km · datum · trka"), and the climb, the
-     fall and the day it was SENT. The two days differ in every run here, so a line fed from the other day is a
-     different line. */
-})
+/* „WHAT THE QUEUE SAYS ABOUT A RUN ON A RACE THE CALENDAR DOES NOT HOLD” stood here, the figures of a telephone in the row of the
+   queue of results, and went with that queue in phase 4 of „Događaji” (the plan of 20.12.2026). */
 
 describe('the box drawn on a telephone only', () => {
   it('is hidden everywhere and drawn under the same query, in the same unit, that takes the columns away', () => {

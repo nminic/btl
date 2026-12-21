@@ -112,13 +112,14 @@ function useFollowing<T>(name: 'events' | 'races' | 'results' | 'unscored-result
 type Waiting = { runs: WaitingRun[]; comments: PendingItem[] }
 
 /**
- * THE SCREEN „DOGAĐAJI” OF THE ADMINISTRATION, PHASES 1 TO 3 OF FOUR (owner, 19.12.2026 and 20.12.2026, PDL „Ekran
+ * THE SCREEN „DOGAĐAJI” OF THE ADMINISTRATION, AT `administracija/dogadjaji` SINCE PHASE 4 (owner, 19.12.2026 and 20.12.2026, PDL „Ekran
  * „Događaji” u administraciji”; the plan of 20.12.2026, „Faza 1: ekran i unos” and „Faza 2: radna lista. „Zahteva
  * akciju” sa četiri vrste, prozori Prijava rezultata, Ispravka i Upiši trku sa svim današnjim radnjama i prečicama, …
  * broj uz „Događaji” bez nule, rečenice zamrznute sezone”).
  *
- * <p><b>What it does not draw</b>, by the same plan: the moving of the old addresses (phase 4). The comments of an event
- * open in one window (phase 3): from the screen every comment, what waits and what is published, and from the work list
+ * <p><b>The old addresses lead here</b> (phase 4, „Faza 4: prelaz”): those of the queues „Rezultati” and „Komentari” to the work
+ * list with their own kinds, that of „Unos rezultata za događaj” and the provisional one to the view „Događaji”
+ * (`EventAddressesThatLeadHere.tsx`). The comments of an event open in one window (phase 3): from the screen every comment, what waits and what is published, and from the work list
  * what waits alone (PDL „Događaji faza 3 (komentari)”, (e)). No lock is taken (PDL „Događaji faza 2”, derived
  * 21.12.2026).
  *
