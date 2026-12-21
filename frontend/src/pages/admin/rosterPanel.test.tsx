@@ -529,6 +529,92 @@ describe('what is taken off stays off, entered through the menu (V1)', () => {
   }, SLOW)
 })
 
+describe('where the focus goes from the open panel (V2, WCAG 2.2 2.4.11)', () => {
+  it('on a computer Tab past its last control shuts it, and no control under it takes the focus while it is open', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    renderAt(`${ADDRESS}?prikaz=svi`, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Filteri' }))
+    expect(panel()).toHaveFocus()
+
+    let steps = 0
+
+    while (screen.queryByRole('dialog', { name: 'Filteri' }) !== null && steps < 120) {
+      await user.tab()
+      steps += 1
+
+      const stillOpen = screen.queryByRole('dialog', { name: 'Filteri' })
+
+      if (stillOpen !== null) {
+        expect(stillOpen.contains(document.activeElement)).toBe(true)
+      }
+    }
+
+    expect(screen.queryByRole('dialog', { name: 'Filteri' })).toBeNull()
+    expect(steps).toBeGreaterThan(10)
+    expect(document.activeElement).not.toBe(document.body)
+
+    server.stop()
+  }, SLOW)
+
+  it('on a telephone the focus walks round inside the panel both ways, and Esc gives it back to the button', async () => {
+    window.matchMedia = matchingMedia((query) => query === PHONE_PANEL)
+
+    const server = serving(sample())
+    const user = setupUser()
+    renderAt(`${ADDRESS}?prikaz=svi`, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+
+    const button = screen.getByRole('button', { name: 'Filteri' })
+
+    await user.click(button)
+    expect(panel()).toHaveAttribute('aria-modal', 'true')
+
+    const seen = new Set<Element | null>()
+
+    for (let step = 0; step < 40; step += 1) {
+      await user.tab()
+      expect(panel().contains(document.activeElement)).toBe(true)
+      seen.add(document.activeElement)
+    }
+
+    /* Round, not stuck: more than a few different controls were visited, the first of them again among them. */
+    expect(seen.size).toBeGreaterThan(5)
+
+    /* Backwards from the first control of the panel, and from the sheet itself where the focus stands on opening. */
+    for (let step = 0; step < 40; step += 1) {
+      await user.tab({ shift: true })
+      expect(panel().contains(document.activeElement)).toBe(true)
+    }
+
+    panel().focus()
+    await user.tab({ shift: true })
+    expect(panel().contains(document.activeElement)).toBe(true)
+    expect(panel()).not.toHaveFocus()
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Filteri' })).toBeNull()
+    expect(button).toHaveFocus()
+
+    server.stop()
+  }, SLOW)
+
+  it('on a computer the panel is not modal', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    renderAt(`${ADDRESS}?prikaz=svi`, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Filteri' }))
+    expect(panel()).not.toHaveAttribute('aria-modal')
+
+    server.stop()
+  }, SLOW)
+})
+
 describe('on a telephone', () => {
   it('every filter opens on a press and says what is chosen while shut, and the button at the foot only shuts', async () => {
     window.matchMedia = matchingMedia((query) => query === PHONE_PANEL)

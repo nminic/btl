@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { categoryLabel } from '../../data/categories'
 import { countryName } from '../../data/countryName'
 import type { RosterRow } from '../../data/types'
@@ -32,6 +32,33 @@ import './RosterPanel.css'
  * ends with „Prikaži N takmičara” (the draft, „5a. Telefon”), so the document itself differs.
  */
 export const PHONE_PANEL = '(max-width: 34.99875em)'
+
+/** What takes the focus in the panel and is on the way of Tab: the heading and a switched off button are not. */
+const ON_THE_WAY = 'input:not([type="hidden"]):not(:disabled), select:not(:disabled), button:not(:disabled)'
+
+/**
+ * THE FOCUS CANNOT LEAVE THE PANEL ON A TELEPHONE, where it is the whole screen and everything under it is covered
+ * (`components/Prompt.tsx` does the same for its sheet, and is the one other window of the portal that is `aria-modal`):
+ * Tab off the last control goes to the first, Shift+Tab off the first, or off the sheet itself where the focus stands
+ * when it opens, goes to the last. Read at the moment of the press, because what is on the way changes with the filters
+ * opened.
+ */
+function keepTheFocusIn(pressed: ReactKeyboardEvent<HTMLElement>): void {
+  if (pressed.key !== 'Tab') {
+    return
+  }
+
+  const sheet = pressed.currentTarget
+  const ring = Array.from(sheet.querySelectorAll<HTMLElement>(ON_THE_WAY))
+  const back = pressed.shiftKey
+  const edge = back ? ring[0] : ring[ring.length - 1]
+  const wrapTo = back ? ring[ring.length - 1] : ring[0]
+
+  if ((document.activeElement === edge || (back && document.activeElement === sheet)) && wrapTo !== undefined) {
+    pressed.preventDefault()
+    wrapTo.focus()
+  }
+}
 
 function subscribe(changed: () => void): () => void {
   const query = window.matchMedia(PHONE_PANEL)
@@ -171,7 +198,22 @@ export function RosterFiltersButton({
   }, [open])
 
   return (
-    <div className="roster-panel" ref={box}>
+    <div
+      className="roster-panel"
+      ref={box}
+      /* ON A COMPUTER AND A TABLET THE PANEL SHUTS WHEN THE FOCUS LEAVES THE BOX, the way `app/Dropdown.tsx` does it (its
+         `onBlur`, and its note on why `relatedTarget` that is null leaves it open): Tab past the last control of the panel
+         otherwise walked on to the controls of the table that the panel lies over, and the focus stood on something
+         nobody could see (WCAG 2.2, 2.4.11). The focus is not put back: it went where the reader sent it. On a telephone the
+         panel is the whole screen and the focus cannot leave it at all (`keepTheFocusIn`). */
+      onBlur={(event) => {
+        const to = event.relatedTarget
+
+        if (!phone && to !== null && !event.currentTarget.contains(to)) {
+          setOpen(false)
+        }
+      }}
+    >
       <button
         ref={button}
         type="button"
@@ -188,6 +230,7 @@ export function RosterFiltersButton({
           id={id}
           role="dialog"
           aria-labelledby={`${id}-title`}
+          {...(phone ? { 'aria-modal': true, onKeyDown: keepTheFocusIn } : {})}
           tabIndex={-1}
           className={phone ? 'roster-panel__sheet roster-panel__sheet--phone' : 'roster-panel__sheet'}
         >
