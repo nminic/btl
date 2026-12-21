@@ -224,6 +224,75 @@ for (const one of SCREENS) {
       expect(decisions(opened.server.asked)).toHaveLength(1)
     }, SLOW)
 
+    it('lets a hand that moves the focus over a card already on the page decide it at once: Tab, then O, however soon', async () => {
+      const { user, opened, card } = await afterTheFirst()
+
+      await drawn()
+      await halfASecond()
+      /* The card has stood for more than half a second. The focus leaves it and comes back, as Tab and an arrow bring it. */
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur()
+      }
+
+      /* As Tab brings it: the key goes to the document and the focus follows. */
+      fireEvent.keyDown(document.body, { key: 'Tab' })
+      card.focus()
+      await user.keyboard('o')
+      await waitFor(() => expect(decisions(opened.server.asked)).toHaveLength(2))
+    }, SLOW)
+
+    it('measures the half second from the card shown and not from the window put on the page', async () => {
+      const user = setupUser()
+      const opened = await one.open(user)
+
+      await waitFor(() => expect(theCardIn(opened.first())).toBeInTheDocument())
+      /* The window has stood for more than half a second when the first card is decided. */
+      await drawn()
+      await halfASecond()
+      fireEvent.keyDown(document.body, { key: 'Tab' })
+      theCardIn(opened.first()).focus()
+      /* Longer than a focus counts as the hand's own after a key (100 ms), so the next card, which the queue focuses itself, is a new one. */
+      await act(() => new Promise<void>((done) => setTimeout(done, 150)))
+      await user.keyboard('o')
+      await waitFor(() => expect(decisions(opened.server.asked)).toHaveLength(1))
+      const next = await opened.second()
+
+      await waitFor(() => expect(within(next).getAllByRole('button', { name: /^Odobri/ })).toHaveLength(one.name === 'Timovi' ? 1 : 2))
+      const card = theCardIn(next)
+
+      if (document.activeElement !== card) {
+        card.focus()
+      }
+
+      await drawn()
+      await sixtyMs()
+      await user.keyboard('o')
+      await drawn()
+      expect(decisions(opened.server.asked)).toHaveLength(1)
+    }, SLOW)
+
+    it('counts the first O at a card after a card decided with the pointer as a first press, though an O decided the one before that', async () => {
+      const { user, opened } = await afterTheFirst()
+
+      await drawn()
+      await halfASecond()
+      await user.click(must(within(await opened.second()).getAllByRole('button', { name: /^Odobri/ })[0], 'its approval'))
+      await waitFor(() => expect(decisions(opened.server.asked)).toHaveLength(2))
+      const last = one.name === 'Timovi' ? await screen.findByRole('dialog', { name: 'Predlog tima: Tim 22' }) : await opened.second()
+
+      await waitFor(() => expect(within(last).getAllByRole('button', { name: /^Odobri/ })).toHaveLength(1))
+      const card = theCardIn(last)
+
+      if (document.activeElement !== card) {
+        card.focus()
+      }
+
+      await drawn()
+      await sixtyMs()
+      await user.keyboard('o')
+      await waitFor(() => expect(decisions(opened.server.asked)).toHaveLength(3))
+    }, SLOW)
+
     it('leaves a letter held in a field, and a letter with a modifier, to the field and to the browser', async () => {
       const { user, card } = await afterTheFirst()
 

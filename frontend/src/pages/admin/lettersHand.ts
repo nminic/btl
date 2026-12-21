@@ -32,6 +32,15 @@ export function isTheQuickSecondPress(letter: string, before: string, shownAt: n
   return letter === before && performance.now() - shownAt < SECOND_PRESS_WITHIN
 }
 
+/**
+ * A pointer was put down in the window: nothing is held on the keyboard any more (owner, 21.12.2026, PDL „Događaji faza 2
+ * (radna lista)”, (g), and the S1 of the reviews of PRs 951 and 952): a task decided with a click leaves no letter in the hand,
+ * so the first O at the next task is a first press and is not swallowed as the second of an O that was never pressed.
+ */
+export function putTheLetterDown(): void {
+  hand.letter = ''
+}
+
 /** For a case that must start with no hand behind it. */
 export function forgetTheHand(): void {
   hand.letter = ''
