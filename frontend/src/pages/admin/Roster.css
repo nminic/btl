@@ -193,7 +193,13 @@
 }
 
 @container (width < 65em) {
-  .roster__acts {
+  /* ON A CARD THE PLACES WRAP INSIDE THE CELL: an action of a line never shrinks (`TwoLines.css`), so the box of the
+     three is let shrink to the cell instead and its actions go under one another, where the line, grown to the words
+     it holds, keeps every one of them in reach (found in Chrome at 768px, 21.12.2026: „Obriši prijavu” stood outside
+     the line and under nothing a pointer could press). */
+  .roster .two-lines__first > .roster__acts {
+    flex: 1 1 auto;
+    min-width: 0;
     flex-wrap: wrap;
   }
 

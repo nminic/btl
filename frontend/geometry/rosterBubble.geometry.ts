@@ -104,11 +104,12 @@ for (const { at } of SCREENS) {
       const box = document.querySelector('.toast__bubble')?.getBoundingClientRect()
 
       if (box === undefined) {
-        return { overlapped: 0, reached: 0 }
+        return { overlapped: 0, reached: 0, missed: [] }
       }
 
       let overlapped = 0
       let reachedIt = 0
+      const missed: string[] = []
 
       for (const control of document.querySelectorAll<HTMLElement>('main button, main input, main a')) {
         const now = control.getBoundingClientRect()
@@ -137,14 +138,17 @@ for (const { at } of SCREENS) {
           (hit === control || control.contains(hit) || (label !== null && hit.closest('label') === label))
         ) {
           reachedIt += 1
+        } else {
+          missed.push(`${control.getAttribute('aria-label') ?? control.textContent ?? ''} -> ${hit?.className.toString() ?? 'nothing'}`)
         }
       }
 
-      return { overlapped, reached: reachedIt }
+      return { overlapped, reached: reachedIt, missed }
     })
 
     expect(reached.overlapped, 'a control stood under the bubble, so the case measures something').toBeGreaterThan(0)
-    expect(reached.reached, 'every control under the bubble was reached by the pointer').toBe(reached.overlapped)
+    expect(reached.missed, 'every control under the bubble was reached by the pointer').toEqual([])
+    expect(reached.reached).toBe(reached.overlapped)
 
     /* The foot of the page: scrolled to the end, the last link of the footer ends above the bubble. */
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
