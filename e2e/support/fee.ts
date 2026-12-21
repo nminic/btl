@@ -110,8 +110,13 @@ export type FeeMember = {
 export type Making = {
   /** Where he lives: `RS`, or anywhere else, which is the seed's own town abroad. */
   from: 'RS' | 'abroad'
-  /** Never paid, or paid and his season cancelled, which leaves him a number and no season on sale. */
-  paid: 'never' | 'lapsed'
+  /**
+   * Never paid; paid and his season cancelled, which leaves him a number, no season on sale and a cancelled payment
+   * of it; or freed of the fee and that cancelled, which leaves him a number, no season on sale and NO payment of it,
+   * the shape a line of a statement can be reliable for (owner, 20.12.2026, phase 3 (c): „Sezona u kojoj član ima samo
+   * storniranu uplatu: nova stavka ide na ručnu proveru.”).
+   */
+  paid: 'never' | 'lapsed' | 'freedThenCancelled'
   /** The code of the member who brought him. */
   referredBy?: string
 }
@@ -167,6 +172,25 @@ export async function aFeeMember(state: State, who: string, making: Making): Pro
 
     if (after.active !== false || after.memberNumber !== memberNumber) {
       throw notMeasured(`${firstName} was paid for and cancelled, and is not a member with a number and no season: ${JSON.stringify(after)}`)
+    }
+  }
+
+  if (making.paid === 'freedThenCancelled') {
+    expectMade(`freeing ${firstName} of the fee`, await admin.send('POST', '/api/memberships', { competitorId: due.competitorId, ground: 'feeExempt' }))
+
+    const freed = await hisRecord(person)
+
+    memberNumber = freed.memberNumber ?? null
+
+    expectMade(
+      `cancelling the exemption of ${firstName}`,
+      await admin.send('DELETE', `/api/members/${memberNumber ?? ''}/membership`, { basis: 'feeExempt', season: freed.membershipSeason, reason: 'recordingError' }),
+    )
+
+    const after = await hisRecord(person)
+
+    if (after.active !== false || memberNumber === null || after.memberNumber !== memberNumber) {
+      throw notMeasured(`${firstName} was freed of the fee and cancelled, and is not a member with a number and no season: ${JSON.stringify(after)}`)
     }
   }
 
