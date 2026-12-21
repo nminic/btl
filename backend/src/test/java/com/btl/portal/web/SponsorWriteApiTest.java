@@ -180,6 +180,28 @@ class SponsorWriteApiTest {
 		return sent(post("/api/sponsors/" + id + "/" + way).with(csrf()), email);
 	}
 
+	/** One press of the switches, with what was sent as it was sent: a switch left out is not in the body at all. */
+	private MockHttpServletResponse switched(long id, Boolean inRotation, Boolean inStrip, String email) throws Exception {
+		Map<String, Object> body = new LinkedHashMap<>();
+
+		if (inRotation != null) {
+			body.put("inRotation", inRotation);
+		}
+
+		if (inStrip != null) {
+			body.put("inStrip", inStrip);
+		}
+
+		return sent(put("/api/sponsors/" + id + "/shown").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content(mapper.writeValueAsString(body)), email);
+	}
+
+	/** Every sponsor's two switches, by identity: the box „Sponzor dana” and the strip. */
+	private List<String> everySwitch() {
+		return db.sql("select name || ' ' || in_rotation || ' ' || in_strip from sponsor order by id").query(String.class)
+				.list();
+	}
+
 	private MockHttpServletResponse all(String email) throws Exception {
 		return sent(get("/api/sponsors/all"), email);
 	}
@@ -213,7 +235,9 @@ class SponsorWriteApiTest {
 		assertThat(removed(volt, null).getStatus()).isEqualTo(401);
 		assertThat(moved(volt, "up", null).getStatus()).isEqualTo(401);
 		assertThat(moved(volt, "down", null).getStatus()).isEqualTo(401);
+		assertThat(switched(volt, true, true, null).getStatus()).isEqualTo(401);
 		assertThat(everySponsor()).containsExactlyElementsOf(asItWas());
+		assertThat(everySwitch()).allMatch(one -> one.endsWith(" false false"));
 	}
 
 	@Test
@@ -225,9 +249,11 @@ class SponsorWriteApiTest {
 			assertThat(removed(volt, email).getStatus()).as(email).isEqualTo(404);
 			assertThat(moved(volt, "up", email).getStatus()).as(email).isEqualTo(404);
 			assertThat(moved(volt, "down", email).getStatus()).as(email).isEqualTo(404);
+			assertThat(switched(volt, true, true, email).getStatus()).as(email).isEqualTo(404);
 		}
 
 		assertThat(everySponsor()).containsExactlyElementsOf(asItWas());
+		assertThat(everySwitch()).allMatch(one -> one.endsWith(" false false"));
 	}
 
 	@Test
@@ -247,7 +273,9 @@ class SponsorWriteApiTest {
 		assertThat(removed(nobodys, OVER_THE_SPONSORS).getStatus()).isEqualTo(404);
 		assertThat(moved(nobodys, "up", OVER_THE_SPONSORS).getStatus()).isEqualTo(404);
 		assertThat(moved(nobodys, "down", OVER_THE_SPONSORS).getStatus()).isEqualTo(404);
+		assertThat(switched(nobodys, true, true, OVER_THE_SPONSORS).getStatus()).isEqualTo(404);
 		assertThat(everySponsor()).containsExactlyElementsOf(asItWas());
+		assertThat(everySwitch()).allMatch(one -> one.endsWith(" false false"));
 	}
 
 	@Test
@@ -318,9 +346,11 @@ class SponsorWriteApiTest {
 	// ADDING -------------------------------------------------------------------------------------------
 
 	@Test
-	void aNewSponsorStandsLastInTheManualOrderWithWhatWasSent() throws Exception {
+	void aNewSponsorStandsLastInTheManualOrderWithWhatWasSentAndBothSwitchesOff() throws Exception {
+		/* SENT WITH BOTH SWITCHES ON, AND ENTERED WITH BOTH OFF: „novi sponzor nastaje sa oba prekidača isključena”
+		   (owner, 21.12.2026). The request asks for them, so a route that read them would write them. */
 		MockHttpServletResponse answer = added(form("  Novi  ", " https://novi.primer.rs/ ", " Kratak opis ",
-				" In English ", false, true, false), OVER_THE_SPONSORS);
+				" In English ", false, true, true), OVER_THE_SPONSORS);
 
 		assertThat(answer.getStatus()).as(answer.getContentAsString()).isEqualTo(201);
 
@@ -330,7 +360,7 @@ class SponsorWriteApiTest {
 						+ " || main || '|' || in_rotation || '|' || in_strip || '|' || position || '|'"
 						+ " || coalesce(logo_id::text, '-') from sponsor where id = ?")
 				.param(id).query(String.class).single())
-				.isEqualTo("Novi|https://novi.primer.rs/|Kratak opis|In English|false|true|false|4|-");
+				.isEqualTo("Novi|https://novi.primer.rs/|Kratak opis|In English|false|false|false|4|-");
 		assertThat(theList(OVER_THE_SPONSORS)).containsExactly("Glavni", "Sofra", "Planinar", "Volt", "Novi");
 	}
 
@@ -471,20 +501,92 @@ class SponsorWriteApiTest {
 	// CHANGING -----------------------------------------------------------------------------------------
 
 	@Test
-	void aChangeWritesTheFormAndLeavesThePlaceAndTheLogoWhereTheyWere() throws Exception {
+	void aChangeWritesTheFormAndLeavesThePlaceTheLogoAndTheSwitchesWhereTheyWere() throws Exception {
+		/* THE SPONSOR IS SWITCHED ON IN BOTH, AS THE OWNER WILL SWITCH GB3 AND SPORTSKA PRODAVNICA ON, AND THE CHANGE
+		   SENDS BOTH OFF: a change of its data from the window „Podaci sponzora” leaves the switches as they stand
+		   (owner, 21.12.2026, „prekidač u redu deluje odmah”). The other sponsor is switched on in one only, so a write
+		   that reached past its row, or swapped the two columns, is seen as well. */
+		db.sql("update sponsor set in_rotation = true, in_strip = true where id = ?").param(main).update();
+		db.sql("update sponsor set in_strip = true where id = ?").param(sofra).update();
+
 		MockHttpServletResponse answer = changed(main, form("Preimenovan", "https://novo.primer.rs/", "Nov opis",
-				"New", true, false, true), OVER_THE_SPONSORS);
+				"New", true, false, false), OVER_THE_SPONSORS);
 
 		assertThat(answer.getStatus()).as(answer.getContentAsString()).isEqualTo(200);
 		assertThat(body(answer).path("id").asLong()).isEqualTo(main);
 		assertThat(db.sql("select name || '|' || url || '|' || description_sr || '|' || description_en || '|'"
 						+ " || main || '|' || in_rotation || '|' || in_strip || '|' || position from sponsor where id = ?")
 				.param(main).query(String.class).single())
-				.isEqualTo("Preimenovan|https://novo.primer.rs/|Nov opis|New|true|false|true|2");
+				.isEqualTo("Preimenovan|https://novo.primer.rs/|Nov opis|New|true|true|true|2");
 		assertThat(db.sql("select logo_id is not null from sponsor where id = ?").param(main).query(Boolean.class)
 				.single()).isTrue();
 		assertThat(everySponsor()).containsExactly("Volt 3 false", "Sofra 0 false", "Preimenovan 2 true",
 				"Planinar 1 false");
+		assertThat(everySwitch()).containsExactly("Volt false false", "Sofra false true", "Preimenovan true true",
+				"Planinar false false");
+	}
+
+	@Test
+	void aChangeOfASponsorSwitchedOffLeavesItOffWhateverTheRequestCarries() throws Exception {
+		/* The other state of the same axis: off, and the request asks for on. */
+		changed(volt, form("Volt", "https://volt.primer.rs/", "Opis", null, false, true, true), OVER_THE_SPONSORS);
+
+		assertThat(everySwitch()).allMatch(one -> one.endsWith(" false false"));
+	}
+
+	// THE SWITCHES -------------------------------------------------------------------------------------
+
+	@Test
+	void aPressOnTheBoxWritesTheBoxOfThatSponsorAloneAndLeavesItsStripAndEveryOtherSponsor() throws Exception {
+		/* Planinar is neither the first by identity nor the first by place nor the main one, and Volt beside it is
+		   already in the strip, so the row, the column and the value are each told apart. */
+		db.sql("update sponsor set in_strip = true where id = ?").param(volt).update();
+
+		assertThat(switched(planinar, true, null, OVER_THE_SPONSORS).getStatus()).isEqualTo(204);
+		assertThat(everySwitch()).containsExactly("Volt false true", "Sofra false false", "Glavni false false",
+				"Planinar true false");
+
+		assertThat(switched(planinar, null, true, OVER_THE_SPONSORS).getStatus()).isEqualTo(204);
+		assertThat(everySwitch()).containsExactly("Volt false true", "Sofra false false", "Glavni false false",
+				"Planinar true true");
+		assertThat(everySponsor()).containsExactlyElementsOf(asItWas());
+	}
+
+	@Test
+	void theSamePressTakesItBackAndAPressSentTwiceLeavesItWhereThePressPutIt() throws Exception {
+		db.sql("update sponsor set in_rotation = true, in_strip = true where id = ?").param(sofra).update();
+
+		/* „isti klik vraća” (owner, 21.12.2026): the press asks for a state, so sent twice it is that state. */
+		switched(sofra, null, false, OVER_THE_SPONSORS);
+		switched(sofra, null, false, OVER_THE_SPONSORS);
+
+		assertThat(everySwitch()).contains("Sofra true false");
+
+		switched(sofra, false, true, THE_SUPERADMIN);
+
+		assertThat(everySwitch()).contains("Sofra false true");
+	}
+
+	@Test
+	void aSponsorWithNoLogoMayBeSwitchedOnAndTheFrontPageStillDoesNotDrawIt() throws Exception {
+		/* Volt has no logo: the screen shows it switched on with no logo, in orange, and the front page leaves it out
+		   (`SponsorApi` joins the logo), which is the state the plan draws for „Putokaz putovanja”. */
+		assertThat(switched(volt, true, true, OVER_THE_SPONSORS).getStatus()).isEqualTo(204);
+		assertThat(everySwitch()).contains("Volt true true");
+
+		JsonNode front = body(sent(get("/api/sponsors"), null));
+
+		assertThat(front.get("ofTheDay").isNull()).isTrue();
+		assertThat(front.path("strip").size()).isZero();
+	}
+
+	@Test
+	void aPressThatNamesNeitherSwitchIsNotCompleteAndChangesNothing() throws Exception {
+		MockHttpServletResponse answer = switched(volt, null, null, OVER_THE_SPONSORS);
+
+		assertThat(answer.getStatus()).isEqualTo(400);
+		assertThat(body(answer).path("reason").asString()).isEqualTo(SponsorWriteApi.THE_FORM_IS_NOT_COMPLETE);
+		assertThat(everySwitch()).allMatch(one -> one.endsWith(" false false"));
 	}
 
 	@Test
