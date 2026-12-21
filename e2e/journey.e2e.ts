@@ -851,7 +851,7 @@ test('T6 at 16:30 on 1.1.2028: the pair whose one half did not renew is broken a
  * 03.10.2026, „Trka sme da se izbaci i iz zamrznute lige, ali se zamrznuta tabela NE preracunava."). The league's mark is
  * refused too, and that is derived (`LeagueMarkApi`, from the same refusal of a change), not said by the owner.
  */
-test('A4 at 16:30 on 1.1.2028: the league of 2027 refuses a change on the screen and says why, refuses a race and a mark, lets a race go, and its frozen table does not move, while the league of 2028 still changes', async ({ browser }) => {
+test('A4 at 16:30 on 1.1.2028: the league of 2027 offers no change on the screen and says why, refuses a race and a mark, lets a race go, and its frozen table does not move, while the league of 2028 still changes', async ({ browser }) => {
   const [ten, five, three] = ofTheLeague.races
 
   if (ten === undefined || five === undefined || three === undefined) {
