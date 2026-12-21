@@ -349,6 +349,14 @@ class RosterLetterApiTest {
 					.isEqualTo("{\"reason\":\"" + RosterLetterApi.NOT_THIS_LETTER + "\"}");
 		}
 
+		/* A MAN WHO HOLDS THE SEASON ON SALE IS REFUSED BEFORE ANY CLAIM, even by a window that is stale: the answer is
+		   „not this letter” and not „a newer one went”, which a route that asked the letter itself and not the row would
+		   say. */
+		MockHttpServletResponse stale = send(THE_SUPERADMIN, "dara", "reminder", 999999L);
+
+		assertThat(stale.getContentAsString(StandardCharsets.UTF_8))
+				.isEqualTo("{\"reason\":\"" + RosterLetterApi.NOT_THIS_LETTER + "\"}");
+
 		assertThat(send(THE_SUPERADMIN, "sara", "invitation", null).getStatus()).as("the invitation's own route")
 				.isEqualTo(400);
 

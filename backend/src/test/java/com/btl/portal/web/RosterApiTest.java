@@ -123,7 +123,7 @@ class RosterApiTest {
 		ids.put("paying", paying);
 
 		/* AN ACCOUNT OLDER THAN THE DAY THE PORTAL KEPT: shown as 23.10.2026. */
-		long older = competitor("000006", "Olga", "Ostala", "F", "", null, false);
+		long older = competitor("000006", "Olga", "Ostala", "F", "", "+381 64 333 4444", false);
 		/* A BOOK NEVER GOES BELOW NOUGHT: the season held on a balance stands on money credited first. */
 		db.sql("insert into balance_entry (competitor_id, amount, currency, reason, season, occurred_at,"
 						+ " recorded_by_name) values (?, 30.00, 'EUR', 'overpayment', 2027,"

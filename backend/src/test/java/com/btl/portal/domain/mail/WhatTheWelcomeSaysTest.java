@@ -240,11 +240,11 @@ class WhatTheWelcomeSaysTest {
 			assertThat(payPalOf.body()).contains(serbian ? "Uplatu ćemo prepoznati po tvom imenu."
 					: "We will recognise the payment by your name.");
 			assertThat(slipHis.body()).contains(serbian
-					? "Poziv na broj je 2028000004: čine ga godina i tvoj članski broj, i po njemu prepoznajemo tvoju uplatu."
+					? "Poziv na broj je 2028000004: čine ga godina i tvoj članski broj, a po njemu prepoznajemo tvoju uplatu."
 					: "The reference number is 2028000004: it is the year followed by your member number, and we recognise"
 							+ " your payment by it.");
 			assertThat(payPalHis.body()).contains(serbian
-					? "U napomenu uplate upiši 2028000004: to su godina i tvoj članski broj, i po njemu prepoznajemo tvoju"
+					? "U napomenu uplate upiši 2028000004: čine ga godina i tvoj članski broj, a po njemu prepoznajemo tvoju"
 							+ " uplatu."
 					: "Put 2028000004 in the note of the payment: it is the year followed by your member number, and we"
 							+ " recognise your payment by it.");
