@@ -650,6 +650,8 @@ describe('a held letter in the windows of the work list (owner, 21.12.2026, PDL 
   }, SLOW)
 
   it('counts a letter held in the window of the comments as one press', async () => {
+    const D1 = { ...D, id: '520', date: '2026-07-03', body: 'Prvi komentar koji čeka.' }
+    const D2 = { ...D, id: '521', date: '2026-07-04', body: 'Drugi komentar koji čeka.' }
     const user = setupUser()
     const server = theServer([A, D1, D2, D])
 
