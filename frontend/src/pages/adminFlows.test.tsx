@@ -13,12 +13,13 @@ import { Decided } from '../test/decided'
 import { sayNo } from '../test/deleteSheet'
 import { at, first, must } from '../test/at'
 import { expectFrontPage, moderatorWith, renderAt } from '../test/render'
+import { THE_COMMENTS_WAITING, openTheWaitingComments } from '../test/theScreenOfEvents'
 import { unremarked } from '../test/stylesheet'
 import { setupUser } from '../test/user'
 import { ENTITIES } from './admin/entityList'
 import type { PendingItem, PendingQueueId } from '../data/types'
 import { NO_RATING } from '../data/types'
-import { canSendBack, countFor, QUEUE, QUEUES, returned } from './admin/queues'
+import { canSendBack, countFor, QUEUE, QUEUES, returned, standsInTheStrip } from './admin/queues'
 import {
   ipsPayload,
   methodsFor,
@@ -107,7 +108,9 @@ describe('the panel', () => {
   })
 
   it.each([
-    ['queue:results', /^Verifikacija/],
+    /* The racing profile and not the results: the results are the screen „Događaji” since its phase 4, which is the
+       superadmin's alone until the rights are carried over by page (the plan of 20.12.2026). */
+    ['queue:profiles', /^Verifikacija/],
     /* Both sides, because either sector on its own is enough: asked only about
        the queues, a moderator who keeps records and decides nothing was turned
        away from a screen with his own work standing on it. */
@@ -124,14 +127,14 @@ describe('the panel', () => {
        held nothing in opened an empty list: a control that answers nothing, and
        an inventory of the rooms he is being kept out of. */
     renderAt(
-      '/sr/administracija/verifikacija/rezultati',
+      `/sr/${QUEUE.profiles.path}`,
       'moderator',
       null,
-      moderatorWith(['queue:results']),
+      moderatorWith(['queue:profiles']),
     )
 
     /* The button of the section says the screen in view as well (owner, 28.11.2026, O5). */
-    expect(await screen.findByRole('button', { name: 'Verifikacija, sada Rezultati' })).toBeVisible()
+    expect(await screen.findByRole('button', { name: 'Verifikacija, sada Trkački profil' })).toBeVisible()
     expect(screen.queryByRole('button', { name: /^Podaci/ })).toBeNull()
   })
 
@@ -207,7 +210,7 @@ describe('the panel', () => {
     expect(
       await screen.findByRole('link', { name: 'Uplate i aktivacija članova, 4 na čekanju', current: 'page' }),
     ).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Rezultati, 0 na čekanju' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('link', { name: /^Trkački profil, / })).not.toHaveAttribute('aria-current')
     expect(screen.queryByRole('heading', { level: 1, name: 'Administracija' })).toBeNull()
     expect(screen.getByRole('button', { name: /^Podaci/ })).toBeVisible()
     expect(screen.getByRole('button', { name: /^Verifikacija/ })).toBeVisible()
@@ -297,11 +300,12 @@ describe('events', () => {
 
     expect(await screen.findByLabelText(/^Datum$/)).toHaveValue('08/05/2027')
 
-    /* And the same screen without it opens on the list, with nothing being
-       written. */
+    /* And the same screen without it opens on the table with no window over it, with nothing being written. */
+    cleanup()
     renderAt('/sr/administracija/dogadjaji', 'superadmin')
 
-    expect(await screen.findByRole('table', { name: 'Događaji' })).toBeVisible()
+    expect(await screen.findByRole('treegrid', { name: 'Događaji (administracija)' })).toBeVisible()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('opens the form empty when the address carries a day that does not exist', async () => {
@@ -314,18 +318,10 @@ describe('events', () => {
     expect(await screen.findByLabelText(/^Datum$/)).toHaveValue('')
   })
 
-  it('opens on what is still ahead, and searches the whole calendar', async () => {
-    const user = setupUser()
-    renderAt('/sr/administracija/dogadjaji', 'superadmin')
-
-    const table = await screen.findByRole('table', { name: 'Događaji' })
-    const ahead = within(table).getAllByRole('row').length
-
-    await user.type(screen.getByLabelText('Pretraga'), 'maraton')
-
-    expect(within(screen.getByRole('table', { name: 'Događaji' })).getAllByRole('row').length)
-      .not.toBe(ahead)
-  })
+  /* „OPENS ON WHAT IS STILL AHEAD, AND SEARCHES THE WHOLE CALENDAR” stood here, over the old list of events, which opened on
+     what was ahead and searched every event once a word was typed. The list is gone with the old screen (the plan of
+     20.12.2026, „Faza 4: prelaz”); the screen „Događaji” opens on „Prošli” and searches the period chosen, saying where else
+     there is a hit (owner, 19.12.2026), which `pages/admin/eventTableScreen.test.tsx` asks. */
 })
 
 /** The warning about a running season, as the dictionary writes it, with the season
@@ -1184,28 +1180,16 @@ describe('payment payloads', () => {
     const sector = within(await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' }))
 
     /* „Uplate”, and not „Rezultati” or „Komentari”: those two rows lose their number for the superadmin, whose screen „Događaji”
-       counts that work (`carriesANumberInTheStrip`), and a row with no number has no name to say it in. */
+       counts that work, and they are no rows of the strip since its phase 4 (`standsInTheStrip`). */
     expect(sector.getByRole('link', { name: /^Uplate i aktivacija članova, / })).toHaveAccessibleName(
       /^Uplate i aktivacija članova, \d+ (na čekanju|na čekanja|nema)/,
     )
   })
 
-  it('says how many events a search found, not only how many it drew', async () => {
-    /* The list stops at sixty. The screen of races said so and the screen of
-       events never did, and since 06.08.2026 this is the only way to a race: a
-       search matching five hundred events drew the earliest sixty and said
-       "Prikazano: 60", with everything from this season on behind a cut that
-       nothing on the page mentioned. */
-    const user = setupUser()
-    renderAt('/sr/administracija/dogadjaji', 'superadmin')
-
-    await user.type(await screen.findByLabelText(/Pretraga/), 'a')
-
-    const count = await screen.findByText(/Prikazano: 60/)
-
-    expect(count).toHaveTextContent(/od \d/)
-    expect(count).toHaveTextContent(/Suzi pretragu/)
-  })
+  /* „SAYS HOW MANY EVENTS A SEARCH FOUND, NOT ONLY HOW MANY IT DREW” stood here, over the old list of events, which stopped
+     at sixty. The list is gone with the old screen (the plan of 20.12.2026, „Faza 4: prelaz”); the screen „Događaji” draws
+     fifty to a page and every page of what it found (owner, 19.12.2026, „Stranice u pregledaču”), which
+     `pages/admin/eventTableScreen.test.tsx` asks. */
 
   /* A CASE STOOD HERE ABOUT THE COUNTRY UNDER THE TOWN and it is gone with the field
      (27.09.2026). It held that the Uplate row spelled „Srbija" rather than the code `RS` or a
@@ -1319,15 +1303,9 @@ describe('payment payloads', () => {
   })
 })
 
-describe('an empty queue', () => {
-  it('says so and offers no decisions', async () => {
-    renderAt('/sr/administracija/verifikacija/rezultati', 'moderator')
-
-    // Nothing is waiting, so the queue says so and offers no decisions.
-    expect(await screen.findByText('Ništa ne čeka.')).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Odobri' })).not.toBeInTheDocument()
-  })
-})
+/* „AN EMPTY QUEUE SAYS SO AND OFFERS NO DECISIONS” stood here, on the queue of results, whose address leads to the screen
+   „Događaji” since its phase 4. The empty queue that remains is asked in „keeps the queue in view even after the last thing in
+   it is decided” below, and the empty work list of „Događaji” in `pages/admin/eventTableWork.test.tsx`. */
 
 /* THE WHOLE DESCRIBE OF „the queue of results" STOOD HERE UNTIL R1 OF THE RESULTS FLOWS,
  * and it is a move rather than a deletion. Every case in it handed `ReviewQueue` a double of
@@ -1361,18 +1339,17 @@ async function openTheFirstCardOfTeams() {
   return user
 }
 
-/** THE QUEUES THE STRIP DRAWS: all of them but „Novi timovi”, which went out of it in phase 3 of the screen „Timovi” (the plan of 20.12.2026) and is the work list of that screen. */
-const DRAWN = QUEUES.filter((queue) => queue !== QUEUE.teams)
+/** THE QUEUES THE STRIP DRAWS: all of them but „Novi timovi”, „Rezultati” and „Komentari”, which went out of it in phase 3 of
+ *  the screen „Timovi” and in phase 4 of the screen „Događaji” (the plan of 20.12.2026) and are the work lists of those screens. */
+const DRAWN = QUEUES.filter(standsInTheStrip)
 
 describe('verification', () => {
   it('puts every queue in the navigation beside the work, with its count', async () => {
     /* The section has no screen of its own any more (owner, 30.07.2026): its
-       address opens the first queue, so this lands on the results. */
+       address opens the first queue, the results, whose address leads to the screen „Događaji” since its phase 4. */
     renderAt('/sr/administracija/verifikacija', 'superadmin')
 
-    expect(
-      await screen.findByRole('heading', { level: 2, name: /Čeka proveru/ }),
-    ).toBeVisible()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Događaji' })).toBeInTheDocument()
 
     // The eight, in the order of QUEUES, and nothing above them: the way in is
     // not an entry, because there is no longer anything at it.
@@ -1383,19 +1360,16 @@ describe('verification', () => {
        addresses against the whole list of queues, in order. It fails on a
        missing row, an extra one, a wrong address and a wrong order alike, and
        when it fails it prints both lists instead of one href. */
-    expect(rows.map((row) => within(row).getByRole('link').getAttribute('href'))).toEqual([
-      ...DRAWN.map((queue) => `/sr/${queue.path}`),
-      /* And under them the moderator's own screen, which the right of the results opens (PDL P9,
-         „Unos rezultata za događaj”, 19.10.2026), with no number beside it. */
-      '/sr/administracija/unos-rezultata',
-    ])
+    expect(rows.map((row) => within(row).getByRole('link').getAttribute('href'))).toEqual(
+      DRAWN.map((queue) => `/sr/${queue.path}`),
+    )
 
     // Nought is shown as well, unlike the ducat in the header: here it is the
     // answer to "is there anything left", and nothing is not an answer.
     expect(within(nav.getByRole('link', { name: /Uplate i aktivacija/ })).getByText('4')).toBeVisible()
-    /* And the two rows whose work the screen „Događaji” counts stay in the strip with no number at all, not even nought. */
-    for (const name of ['Rezultati', 'Komentari']) {
-      expect(nav.getByRole('link', { name }).querySelector('.adminsection__count')).toBeNull()
+    /* And the two rows whose work the screen „Događaji” counts are not in the strip, nor the tool that stood under them. */
+    for (const name of [/^Rezultati/, /^Komentari/, /^Unos rezultata/]) {
+      expect(nav.queryByRole('link', { name })).toBeNull()
     }
   })
 
@@ -1423,16 +1397,8 @@ describe('verification', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('leads to the queue of results', async () => {
-    const user = setupUser()
-    renderAt('/sr/administracija/verifikacija', 'superadmin')
-
-    await user.click(await screen.findByRole('link', { name: /Rezultati/ }))
-
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Red za proveru rezultata' }),
-    ).toBeVisible()
-  })
+  /* „LEADS TO THE QUEUE OF RESULTS” stood here: the queue is no row of the strip since phase 4 of „Događaji”, and its address
+     leads to the view „Zahteva akciju” of that screen (`EventAddressesThatLeadHere.tsx`, `routes.test.ts`). */
 
   /* „COUNTS A RESULT FROM THE MOMENT IT IS SENT IN" stood here: a member sent a result through
      the form and the number beside Rezultati went up, because both read the browser's session.
@@ -1461,20 +1427,17 @@ describe('verification', () => {
         : served(input))
 
     try {
-      renderAt('/sr/administracija/verifikacija', 'moderator')
+      renderAt(`/sr/${QUEUE.profiles.path}`, 'moderator')
 
-      /* The file feeds the rows, the results among them since R1 of the results
-         flows, so a failure reads nought on them: a failure used to take the whole
-         screen down with it. The header treats the same failure the other way round
-         (src/app/Shell.tsx), and this still matches it. */
-      const results = await screen.findByRole('link', { name: /Rezultati/ })
-      expect(within(results).getByText('0')).toBeVisible()
+      /* The file feeds the rows, so a failure reads nought on them: a failure used to take the whole screen down with it.
+         The header treats the same failure the other way round (src/app/Shell.tsx), and this still matches it. */
+      const profiles = await screen.findByRole('link', { name: /Trkački profil/ })
+      expect(within(profiles).getByText('0')).toBeVisible()
       expect(screen.getByRole('link', { name: /Uplate i aktivacija članova/ })).toBeVisible()
 
-      /* What a failure must not do is pass for an empty queue without a word: the column
-         says its numbers may be short, and the queue of results, which reads the same file
-         since R1 of the results flows, says it could not read it rather than drawing an
-         empty table. Two alerts, each where it belongs. */
+      /* What a failure must not do is pass for an empty queue without a word: the column says its numbers may be short,
+         and the queue in view, which reads the same file, says it could not read it rather than drawing an empty list. Two
+         alerts, each where it belongs. (It was the queue of results until phase 4 of „Događaji”.) */
       expect(
         await within(screen.getByRole('navigation', { name: 'Odeljak Verifikacija' })).findByRole('alert'),
       ).toHaveTextContent(/nije dostupan/)
@@ -1571,8 +1534,8 @@ describe('verification', () => {
         await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' }),
       )
 
-      /* The queues, and the moderator's own screen under them (`SectionNav.tsx`). */
-      expect(nav.getAllByRole('link')).toHaveLength(DRAWN.length + 1)
+      /* The queues the strip draws (`SectionNav.tsx`). */
+      expect(nav.getAllByRole('link')).toHaveLength(DRAWN.length)
       for (const queue of DRAWN) {
         expect(
           nav.getByRole('link', {
@@ -1595,7 +1558,7 @@ describe('verification', () => {
         : served(input))
 
     try {
-      renderAt('/sr/administracija/verifikacija', 'moderator')
+      renderAt(`/sr/${QUEUE.payments.path}`, 'moderator')
 
       /* Nothing here is counted off the member list any more (PDL P8, 30.07.2026),
          so with only that file down every one of the numbers is right. The screen still
@@ -1631,9 +1594,9 @@ describe('verification', () => {
     /* Any queue other than the one already open, which is what makes the tab
        name change at all. */
     const nav = within(screen.getByRole('navigation', { name: 'Odeljak Verifikacija' }))
-    await user.click(nav.getByRole('link', { name: /Komentari/ }))
+    await user.click(nav.getByRole('link', { name: /Trkački profil/ }))
 
-    await waitFor(() => expect(document.title).toContain('Komentari (administracija)'))
+    await waitFor(() => expect(document.title).toContain('Trkački profil (administracija)'))
   })
 
   it('keeps an empty queue in the navigation, and says nought beside it', async () => {
@@ -1642,17 +1605,24 @@ describe('verification', () => {
        nothing was left out of the list (owner, 06.08.2026), so the column
        changed length while a moderator worked down it.
 
-       Standing on the comments, so the empty row is not the one being worked in.
-       That one survived emptying under the old rule too, and a test taken there
-       would pass whichever rule is in force. The results are the empty one: the
-       served file holds no run. */
-    renderAt(`/sr/${QUEUE.comments.path}`, 'moderator')
+       Standing on the payments, so the empty row is not the one being worked in: a test taken there would pass whichever
+       rule is in force. The racing profile is the empty one: the file served holds nothing. (It stood on the comments, with
+       the results empty, until phase 4 of „Događaji” took both rows out of the strip.) */
+    const served = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL) =>
+      String(input).endsWith('/api/verification') ? new Response('[]', { status: 200 }) : served(input))
 
-    const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' }))
-    const empty = nav.getByRole('link', { name: /Rezultati/ })
+    try {
+      renderAt(`/sr/${QUEUE.payments.path}`, 'moderator')
 
-    expect(empty).toBeVisible()
-    expect(within(empty).getByText('0')).toBeVisible()
+      const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' }))
+      const empty = await nav.findByRole('link', { name: /Trkački profil, 0/ })
+
+      expect(empty).toBeVisible()
+      expect(within(empty).getByText('0')).toBeVisible()
+    } finally {
+      globalThis.fetch = served
+    }
   })
 
   it('draws every queue where the moderator has nothing waiting anywhere', async () => {
@@ -1670,7 +1640,7 @@ describe('verification', () => {
 
       const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' }))
 
-      expect(nav.getAllByRole('link')).toHaveLength(DRAWN.length + 1)
+      expect(nav.getAllByRole('link')).toHaveLength(DRAWN.length)
     } finally {
       vi.stubGlobal('fetch', served)
     }
@@ -1839,8 +1809,9 @@ describe('the five queues read from the file', () => {
        through four to reach the third (owner, 06.08.2026). The control is drawn
        at every width in the markup and hidden by the stylesheet from 51.25em up,
        exactly as the sectors of the navigation are, so what is held here is the
-       folding itself. */
-    const user = await open('comments', 'Komentari')
+       folding itself. On the racing profile, the one queue left that draws its cards as a list (the comments are the window
+       of an event on the screen „Događaji” since its phase 4). */
+    const user = await open('profiles', 'Trkački profil')
 
     const cards = within(waitingList()).getAllByRole('listitem')
     const first_card = within(at(cards, 0))
@@ -1887,7 +1858,7 @@ describe('the five queues read from the file', () => {
     /* The control says which region it opens, so a screen reader moving by
        controls knows what is about to appear rather than hearing "Prikaži" four
        times over. */
-    await open('comments', 'Komentari')
+    await open('profiles', 'Trkački profil')
 
     const card = within(first(within(waitingList()).getAllByRole('listitem')))
     const opens = card.getByRole('button', { name: /^Prikaži: / }).getAttribute('aria-controls')
@@ -1909,54 +1880,59 @@ describe('the five queues read from the file', () => {
    * report.
    */
 
+  /* THE COMMENTS ARE DECIDED IN THE WINDOW OF AN EVENT ON THE SCREEN „DOGAĐAJI” since its phase 4 (the plan of 20.12.2026),
+     and the card in it is the old queue's own (`PendingQueue`), so the two cases below ask the same card there. */
   it('deletes a comment with a note nobody has to write', async () => {
-    const user = await open('comments', 'Komentari')
+    const user = setupUser()
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Čeka proveru 4' })).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Odbij' })).not.toBeInTheDocument()
+    renderAt(THE_COMMENTS_WAITING, 'superadmin', null, undefined, null, <Decided />)
 
-    await user.click(first(screen.getAllByRole('button', { name: /^Obriši: / })))
+    const window = within(await openTheWaitingComments(user))
+
+    expect(window.queryByRole('button', { name: 'Odbij' })).not.toBeInTheDocument()
+
+    await user.click(first(window.getAllByRole('button', { name: /^Obriši: / })))
 
     /* Not a reason: the words say what it is and what it is for, and so does
        the name of the box around them. The one word this queue must not use is
        "Odbij": a deleted comment is not kept anywhere it could be brought back
        from (queues.ts). */
-    expect(screen.getByRole('group', { name: /^Brisanje komentara: / })).toBeVisible()
-    expect(screen.queryByRole('group', { name: /^Odbijanje: / })).toBeNull()
+    expect(window.getByRole('group', { name: /^Brisanje komentara: / })).toBeVisible()
+    expect(window.queryByRole('group', { name: /^Odbijanje: / })).toBeNull()
 
     /* „(neobavezno)" beside its name, as every optional field on the portal
        carries: this is the one hand written field that may be left empty, and it
        said nothing at all about itself while the obligatory ones beside it
        carried a star (forms/AskedLabel.tsx). */
-    const note = screen.getByLabelText('Napomena o brisanju (neobavezno)')
-    expect(screen.queryByLabelText('Razlog odbijanja')).not.toBeInTheDocument()
+    const note = window.getByLabelText('Napomena o brisanju (neobavezno)')
+    expect(window.queryByLabelText('Razlog odbijanja')).not.toBeInTheDocument()
 
-    const confirm = screen.getByRole('button', { name: 'Obriši komentar' })
+    const confirm = window.getByRole('button', { name: 'Obriši komentar' })
     // Empty is an answer here, unlike everywhere else the box is opened.
     expect(confirm).toBeEnabled()
 
     await user.type(note, 'Reklama za prodavnicu opreme.')
     await user.click(confirm)
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Čeka proveru 3' })).toBeVisible()
-
-    const decided = within(screen.getByRole('list', { name: 'session decisions' }))
-    expect(decided.getAllByRole('listitem')).toHaveLength(1)
+    const decided = within(await screen.findByRole('list', { name: 'session decisions' }))
+    await waitFor(() => expect(decided.getAllByRole('listitem')).toHaveLength(1))
     expect(decided.getByText(/Reklama za prodavnicu opreme\./)).toBeVisible()
   })
 
   it('takes an empty note for a deletion, which is the whole point of it', async () => {
-    const user = await open('comments', 'Komentari')
+    const user = setupUser()
 
-    await user.click(first(screen.getAllByRole('button', { name: /^Obriši: / })))
-    await user.click(screen.getByRole('button', { name: 'Obriši komentar' }))
+    renderAt(THE_COMMENTS_WAITING, 'superadmin', null, undefined, null, <Decided />)
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'Čeka proveru 3' })).toBeVisible()
-    expect(
-      within(screen.getByRole('list', { name: 'session decisions' })).getAllByRole('listitem'),
-    ).toHaveLength(1)
+    const window = within(await openTheWaitingComments(user))
+
+    await user.click(first(window.getAllByRole('button', { name: /^Obriši: / })))
+    await user.click(window.getByRole('button', { name: 'Obriši komentar' }))
+
+    await waitFor(() =>
+      expect(within(screen.getByRole('list', { name: 'session decisions' })).getAllByRole('listitem')).toHaveLength(1),
+    )
   })
-
 
   it('holds the text and the picture in one queue, decided each its own way', async () => {
     /* Owner, 06.08.2026: the same member's profile is one thing to look at, so
@@ -2481,9 +2457,10 @@ describe('the five queues read from the file', () => {
        taking the press away left it green. */
     const user = await open('profiles', 'Trkački profil')
 
-    await user.click(sectionNav().getByRole('link', { name: /Komentari/ }))
+    /* To the payments, since the comments are no row of the strip after phase 4 of „Događaji”. */
+    await user.click(sectionNav().getByRole('link', { name: /Uplate i aktivacija/ }))
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Komentari' })).toBeVisible()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Uplate i aktivacija članova' })).toBeInTheDocument()
   })
 
   it('hands the next queue a clean screen, not what the last one was in the middle of', async () => {
@@ -2498,8 +2475,8 @@ describe('the five queues read from the file', () => {
     expect(screen.getByLabelText('Razlog odbijanja')).toBeVisible()
 
     // Away without cancelling, then back.
-    await user.click(sectionNav().getByRole('link', { name: /Komentari/ }))
-    await screen.findByRole('heading', { level: 1, name: 'Komentari' })
+    await user.click(sectionNav().getByRole('link', { name: /Uplate i aktivacija/ }))
+    await screen.findByRole('heading', { level: 1, name: 'Uplate i aktivacija članova' })
 
     // The box must not be standing open on a screen just arrived at, with the
     // focus taken into it (SendBack takes the focus as it appears).
@@ -2554,12 +2531,17 @@ describe('the five queues read from the file', () => {
   it('draws no star on a queue where nothing is obligatory', async () => {
     /* The comments queue is the one where nothing is obligatory: the only field
        on it is the note that goes with a deletion, and that note may be left
-       blank, so it carries no star and no `aria-required`. */
-    const user = await open('comments', 'Komentari')
+       blank, so it carries no star and no `aria-required`. In the window of an event on the screen „Događaji” since its
+       phase 4. */
+    const user = setupUser()
+
+    renderAt(THE_COMMENTS_WAITING, 'superadmin')
+
+    const window = within(await openTheWaitingComments(user))
 
     expect(document.querySelectorAll('.field__required')).toHaveLength(0)
 
-    await user.click(first(screen.getAllByRole('button', { name: /^Obriši:/ })))
+    await user.click(first(window.getAllByRole('button', { name: /^Obriši:/ })))
 
     expect(screen.getByLabelText(/Napomena/)).toBeVisible()
     expect(screen.getByLabelText(/Napomena/)).not.toHaveAttribute('aria-required')
@@ -2639,8 +2621,13 @@ describe('the five queues read from the file', () => {
   })
 
   it('shows a comment of one word, and the name it is clearly a copy of', async () => {
-    await open('comments', 'Komentari')
-    expect(screen.getByText('Odlično')).toBeVisible()
+    /* In the window of its event on the screen „Događaji” since its phase 4: the sample's comment of one word is on
+       „Srebrno jezero polumaraton”. */
+    const user = setupUser()
+
+    renderAt(THE_COMMENTS_WAITING, 'superadmin')
+    await user.click(await screen.findByRole('button', { name: /^Komentari na čekanju: Srebrno jezero polumaraton, / }))
+    expect(within(await screen.findByRole('dialog', { name: /^Komentari na čekanju: / })).getByText('Odlično')).toBeVisible()
 
     cleanup()
     renderAt('/sr/administracija/timovi', 'superadmin')
@@ -2873,7 +2860,9 @@ describe('the section of entities', () => {
 
     for (const name of names) {
       /* „Timovi” is drawn by the screen of that name, with the number of what waits beside it when anything does. */
-      expect(nav.getByRole('link', { name: name === 'Timovi' ? /^Timovi(, \d+ na čekanju)?$/ : name })).toBeVisible()
+      expect(
+        nav.getByRole('link', { name: name === 'Timovi' || name === 'Događaji' ? new RegExp(`^${name}(, \\d+ na čekanju)?$`) : name }),
+      ).toBeVisible()
     }
 
     expect(nav.getByRole('link', { name: 'Članovi' })).toHaveAttribute(
@@ -2889,7 +2878,7 @@ describe('the section of entities', () => {
 
     await screen.findByRole('heading', { level: 1, name: 'Članovi' })
 
-    expect(sectionNav().getByRole('link', { name: 'Događaji' })).toBeVisible()
+    expect(sectionNav().getByRole('link', { name: /^Događaji(, \d+ na čekanju)?$/ })).toBeVisible()
   })
 
   it('names the entity for the tab and the screen reader, and nowhere on the screen', async () => {
@@ -2914,11 +2903,11 @@ describe('the section of entities', () => {
     await screen.findByRole('navigation', { name: 'Odeljak Podaci' })
     const nav = sectionNav()
 
-    expect(nav.getByRole('link', { name: 'Događaji' })).toBeVisible()
     expect(nav.getByRole('link', { name: 'Lige' })).toBeVisible()
-    /* The screen „Timovi” is the superadmin's alone while the screens are built (the plan of 20.12.2026), so a moderator is
-       not offered it whatever box is ticked for the old one. */
+    /* The screens „Timovi” and „Događaji” are the superadmin's alone while the screens are built (the plan of 20.12.2026), so
+       a moderator is not offered them whatever box is ticked for the old ones. */
     expect(nav.queryByRole('link', { name: /^Timovi/ })).not.toBeInTheDocument()
+    expect(nav.queryByRole('link', { name: /^Događaji/ })).not.toBeInTheDocument()
     expect(nav.queryByRole('link', { name: 'Članovi' })).not.toBeInTheDocument()
     expect(nav.queryByRole('link', { name: 'Cenovnik' })).not.toBeInTheDocument()
   })

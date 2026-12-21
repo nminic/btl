@@ -102,3 +102,19 @@ export async function openTheFirstEvent(user: Pressing): Promise<HTMLElement> {
 
   return theWindowOfTheEvent()
 }
+
+/**
+ * THE WINDOW OF THE COMMENTS THAT WAIT ON ONE EVENT, opened from the work list of the screen „Događaji” the way the
+ * administration opens it since phase 2 (PDL „Događaji faza 2”, (a)): the view „Zahteva akciju” with the kind „Komentari”,
+ * and the first event that has one. The comments were decided on the queue „Komentari” until phase 4; the card in the window
+ * is that queue's own (`PendingQueue`), so every button, box and sentence on it is the old card's.
+ */
+export async function openTheWaitingComments(user: Pressing): Promise<HTMLElement> {
+  await screen.findByRole('treegrid', { name: 'Događaji (administracija)' })
+  await user.click(must(screen.getAllByRole('button', { name: /^Komentari na čekanju: / })[0], 'an event with a comment waiting'))
+
+  return screen.findByRole('dialog', { name: /^Komentari na čekanju: / })
+}
+
+/** The work list of the screen „Događaji” with only the comments chosen, where the cases of the old queue „Komentari” begin. */
+export const THE_COMMENTS_WAITING = '/sr/administracija/dogadjaji?prikaz=akcija&vrsta=komentari'
