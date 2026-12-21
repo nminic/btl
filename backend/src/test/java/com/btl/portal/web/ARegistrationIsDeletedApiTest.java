@@ -261,6 +261,32 @@ class ARegistrationIsDeletedApiTest {
 		assertThat(markedAsOneWhoseManWent()).as("it was not paired with him when he went").isEmpty();
 	}
 
+	/**
+	 * A LINE UNBOUND FROM A MAN WHO WENT, WHILE ANOTHER OF THE SAME NAME STANDS, IS READ AS IT STANDS: it names the one
+	 * who stays, and only the trace of the unbinding outlives the other. Before he goes it is „odvezana” (the line was
+	 * unbound from one of two namesakes); after, the row has no man to hold the line away from, so it is the line of
+	 * the man who stays, as it was before the row outlived him (review of PR 943, N3).
+	 */
+	@Test
+	void aLineUnboundFromOneOfTwoNamesakesWhoThenLeavesNamesTheOneWhoStays() throws Exception {
+		long leaving = competitorNamed(null, "Zivadin", "Jedinstven");
+		account("zivadin@primer.rs", "competitor", leaving);
+		competitorNamed(null, "Zivadin", "Jedinstven");
+
+		long line = aLineOf("N5", "ZIVADIN JEDINSTVEN");
+
+		unbound(line, leaving);
+
+		assertThat(wordsOfTheLines()).containsEntry(line, "unbound");
+		assertThat(candidatesOfTheLines()).containsEntry(line, 1);
+
+		assertThat(sent(delete("/api/me").with(csrf()), "zivadin@primer.rs").getStatus()).isEqualTo(204);
+
+		assertThat(wordsOfTheLines()).containsEntry(line, "noNumber");
+		assertThat(candidatesOfTheLines()).containsEntry(line, 1);
+		assertThat(markedAsOneWhoseManWent()).isEmpty();
+	}
+
 	/** A line of a statement paid by the payer, naming whoever that name names, and nobody else. */
 	private long aLineOf(String order, String payer) {
 		db.sql("insert into bank_statement (account, number, dated, loaded_at, loaded_by_name) values"

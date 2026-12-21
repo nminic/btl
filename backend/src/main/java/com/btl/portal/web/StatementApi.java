@@ -663,7 +663,11 @@ class StatementApi {
 					Set<Long> from = unbound.computeIfAbsent(row.getLong(1), any -> new HashSet<>());
 					Long man = row.getObject(2, Long.class);
 
-					return man == null || from.add(man);
+					if (man != null) {
+						from.add(man);
+					}
+
+					return from;
 				})
 				.list();
 
