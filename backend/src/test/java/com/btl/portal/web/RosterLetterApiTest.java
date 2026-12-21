@@ -382,6 +382,29 @@ class RosterLetterApiTest {
 	}
 
 	/**
+	 * THE NEWER OF THE TWO IS THE ONE THE WINDOW SHOWS, whichever it is: a reminder older than the letter after the
+	 * address (no route writes that order, but the table allows it and the window must not depend on it) gives way to
+	 * the letter, and a letter older than a reminder gives way to the reminder (the test above).
+	 */
+	@Test
+	void aReminderOlderThanTheLetterAfterTheAddressGivesWayToTheLetterInTheWindow() throws Exception {
+		long vera = competitor(null, "Vera", "Vesela");
+		long veraAccount = account("vera-pisma@primer.rs", vera, "2027-11-10 09:00:00+00", true, true, "sr");
+
+		db.sql("insert into letter_sent (account_id, kind, sent_at) values (?, 'reminder', timestamptz '2027-11-11 10:00:00+00')")
+				.param(veraAccount).update();
+		db.sql("insert into letter_sent (account_id, kind, sent_at)"
+						+ " values (?, 'afterTheAddress', timestamptz '2027-11-12 10:00:00+00')")
+				.param(veraAccount).update();
+
+		JsonNode shown = row(rosterFor(), "Vera Vesela").path("lastSent").path("reminder");
+
+		assertThat(shown.path("id").asLong()).isEqualTo(newest(veraAccount));
+		assertThat(shown.path("at").asString()).isEqualTo("2027-11-12T10:00:00Z");
+		assertThat(shown.path("afterTheAddress").asBoolean()).isTrue();
+	}
+
+	/**
 	 * „PISMO „BALANS POKRIVA” (BEZ PODATAKA ZA UPLATU) SE NE RAČUNA KAO SLANJE PODSETNIKA, NI ZA PROZOR NI ZA ROK” (owner,
 	 * 21.12.2026, tačka l), asked of the column Akcije: a man whose balance reaches the whole fee has no reminder to be
 	 * sent, the route refuses it as one the row no longer offers, and no sending is written under any word.
