@@ -72,18 +72,8 @@ const ME = { role: 'superadmin', account: 41, membershipBasis: null }
 const NONE_FROZEN = { '/api/frozen-seasons': [] }
 
 const SCREENS: Screen[] = [
-  {
-    name: 'the events',
-    path: '/sr/administracija/dogadjaji',
-    asks: 'Obriši događaj?',
-    gone: 'Događaj je obrisan, sa svojim trkama i rezultatima.',
-    answers: {
-      '/api/me': ME,
-      '/api/events': sample('events'),
-      '/api/races': sample('races'),
-      '/api/results': [],
-    },
-  },
+  /* Not the events since phase 4 of „Događaji” (21.12.2026): the old list is gone, and the screen „Događaji” asks „Obriši
+     događaj?” in a window of its own from the column „Akcije”, whose cross is measured in `eventTable.geometry.ts`. */
   /* Not the competitions since 21.12.2026: the screen „Lige” asks „Obriši ligu?” in a window of its own from the column
      „Akcije” and draws no cross of `RowActions` (the plan of 21.12.2026), as the screen „Timovi” does. */
   {

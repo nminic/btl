@@ -108,7 +108,10 @@ for (const at of WIDE) {
 
     expect(probe.sideways, 'sideways').toBe(0)
     expect(seen.toggles, 'the two buttons are not drawn beside the strip').toEqual([])
-    expect(seen.links.length, 'fifteen screens for the superadmin: the seventeen of phase 2 less the row „Novi timovi” of the verification and the second row of the teams, which is one (phase 3 of Timovi, 21.12.2026)').toBe(15)
+    expect(
+      seen.links.length,
+      'eleven screens for the superadmin: the fifteen of phase 3 of Timovi less the rows „Rezultati”, „Komentari” and „Unos rezultata za događaj” of the verification and the second row of the events, which is one (phase 4 of Događaji, 21.12.2026)',
+    ).toBe(11)
 
     for (const one of seen.links) {
       expect(one.box?.width).toBeCloseTo(2.5 * rem, 0)

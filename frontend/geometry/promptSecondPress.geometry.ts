@@ -122,34 +122,6 @@ const OWED = {
   payer: 'Žarko Čačić',
 }
 
-/** Six runs waiting in the queue of results (`resultsQueue.geometry.ts`), which is what draws the line of keys. */
-const RUNS = Array.from({ length: 6 }, (_, at) => ({
-  queue: 'results',
-  id: 950 + at,
-  subjectId: '',
-  who: `Član ${String(at + 1)}`,
-  memberNumber: String(at + 1).padStart(6, '0'),
-  subject: `Trka ${String(at + 1)}`,
-  kind: '',
-  date: `2027-0${String(at + 1)}-10`,
-  raceId: 100 + at,
-  raceDate: `2027-0${String(at + 1)}-01`,
-  raceKind: 'length',
-  distanceKm: 10,
-  ascentM: 20,
-  descentM: 20,
-  seconds: 3300 + at * 977,
-  link: 'https://primer.rs/rezultati',
-  body: '',
-  city: '',
-  country: '',
-  photoId: null,
-  crop: null,
-  rating: { organisation: 0, value: 0, ambience: 0 },
-  eventId: null,
-  eventName: null,
-  eventKind: null,
-}))
 
 /** The first member of the sample, who holds the team of the sample's first team page. */
 const THE_FIRST_MEMBER = {
@@ -270,22 +242,8 @@ const SHEETS: Sheet[] = [
       { width: 1280, text: 100, height: 500 },
     ],
   },
-  {
-    draws: 'pages/admin/ReviewQueue.tsx',
-    reaches: { width: 1280, text: 100, height: 500 },
-    path: '/sr/administracija/verifikacija/rezultati',
-    ready: '.review-table tbody tr',
-    answers: { '/api/me': ADMIN, '/api/competitors': [], '/api/teams': [], '/api/races': [], '/api/events': [], '/api/verification': RUNS },
-    asks: 'Prečice',
-    opener: (page) => page.getByRole('button', { name: /sve prečice/ }),
-    /* The line of keys is drawn only where the strip of icons stands beside the page (`ReviewQueue.css`, 51.25em),
-       and under a short list: a window 500px high is what lets the page scroll the line up under „Zatvori"
-       (measured: at 900px high the page scrolls 69px and the line stands 300px below the button). */
-    at: [
-      { width: 900, text: 100, height: 500 },
-      { width: 1280, text: 100, height: 500 },
-    ],
-  },
+  /* „Prečice” of the queue of results stood here, and went with that queue in phase 4 of „Događaji” (21.12.2026); the keys of
+     the work list of „Događaji” are asked in `heldLetterInTheWindow.geometry.ts`. */
   {
     /* The roster of competitors (PR 930, 19.12.2026): the question „Obriši prijavu?” of a registration that never
        confirmed its address, opened from its row. The roster is served whole, so the sample's own answer is used,
