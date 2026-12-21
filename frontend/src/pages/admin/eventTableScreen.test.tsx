@@ -18,7 +18,7 @@ import servedResults from '../../test/mock/results.json'
  * from somewhere else (another event's races, every race) is a count this file sees.
  */
 
-const ADDRESS = '/sr/administracija/dogadjaji-pregled'
+const ADDRESS = '/sr/administracija/dogadjaji'
 
 /* EVERY WAIT OF THIS FILE HAS HALF THE CLOCK OF A CASE (the shape of `saveWhileSaving.test.tsx`, `btl/CLAUDE.md`
    section 25), so a wait that does not come true fails on its own assertion and never on the clock of the case: a series
@@ -490,12 +490,16 @@ describe('the window „Podaci događaja”', () => {
     const sheet = await screen.findByRole('dialog', { name: `Podaci događaja: ${OF_TODAY.name}` })
 
     expect(router.state.location.search).toBe(`?izmena=${String(OF_TODAY.id)}`)
-    expect(await within(sheet).findByRole('heading', { name: 'Izmena događaja' })).toBeInTheDocument()
+    expect(await within(sheet).findByRole('form', { name: 'Izmena događaja' })).toBeInTheDocument()
+    /* And no way back to a list of its own, and no heading of the old screen: the window's title and its „Zatvori” are
+       both (the coordinator's instruction of 21.12.2026, from the pictures taken before the old screens went). */
+    expect(within(sheet).queryByRole('button', { name: 'Nazad na spisak' })).toBeNull()
+    expect(within(sheet).queryByRole('heading', { name: 'Izmena događaja' })).toBeNull()
     expect(within(sheet).getAllByLabelText(/^Naziv događaja/)[0]).toHaveValue(OF_TODAY.name)
     /* The table stands behind it. */
     expect(screen.getByRole('treegrid', { name: 'Događaji (administracija)' })).toBeInTheDocument()
 
-    await user.click(within(sheet).getByRole('button', { name: 'Nazad na spisak' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Zatvori' }))
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull()

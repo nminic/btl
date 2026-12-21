@@ -416,7 +416,11 @@ export function EventTable() {
         onDeleteEvent={askToDelete}
         onSaid={say}
       />
-      {dataAsked !== undefined && (
+      {/* ONLY ON AN EVENT THE SCREEN HAS, where the address names one: a stale link of the calendar or a bookmark that names
+          an event which is not there draws the table and no window, rather than a blank form that would make an event nobody
+          meant to make (the old screen's rule, measured 29.09.2026, `event/eventActions.test.tsx`). */}
+      {dataAsked !== undefined &&
+        (dataAsked.word === 'nov' || everyEvent.some((one) => String(one.id) === dataAsked.value)) && (
         <EventData
           key={`${dataAsked.word}=${dataAsked.value}`}
           asked={dataAsked}

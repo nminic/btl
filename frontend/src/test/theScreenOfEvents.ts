@@ -60,11 +60,11 @@ export async function eventsCalled(user: Pressing, name: string): Promise<number
 }
 
 /**
- * Opens the window „Podaci događaja” of the first event whose name holds these words, from its row, found by a search over
- * both periods (the way the old list was searched), and on
- * this day where one is given (`dd.mm.gggg.`, as the column „Datum” writes it), because one race is run in many seasons.
+ * THE ROW OF THE FIRST EVENT WHOSE NAME HOLDS THESE WORDS, brought onto the table by a search over both periods (the way the
+ * old list was searched), and on this day where one is given (`dd.mm.gggg.`, as the column „Datum” writes it), because one
+ * race is run in many seasons. Answers the name of the event in its row, which is the button that opens its window.
  */
-export async function openTheDataOf(user: Pressing, name: string, day?: string): Promise<HTMLElement> {
+export async function showTheEvent(user: Pressing, name: string, day?: string): Promise<HTMLElement> {
   await theTableOfEvents(user)
 
   for (const period of ['past', 'upcoming']) {
@@ -81,13 +81,18 @@ export async function openTheDataOf(user: Pressing, name: string, day?: string):
       .filter((one) => day === undefined || (one.closest('tr')?.textContent ?? '').includes(day))
 
     if (found.length > 0) {
-      await user.click(must(found[0], `the name of ${name}`))
-
-      return theWindowOfTheEvent()
+      return must(found[0], `the name of ${name}`)
     }
   }
 
   throw new Error(`no event of the screen is called ${name}${day === undefined ? '' : ` on ${day}`}`)
+}
+
+/** Opens the window „Podaci događaja” of that event from its row (`showTheEvent`). */
+export async function openTheDataOf(user: Pressing, name: string, day?: string): Promise<HTMLElement> {
+  await user.click(await showTheEvent(user, name, day))
+
+  return theWindowOfTheEvent()
 }
 
 /** Opens the window „Podaci događaja” of the first event the table draws, where any event of a race will do. */

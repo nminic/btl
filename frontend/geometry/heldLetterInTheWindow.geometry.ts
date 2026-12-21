@@ -69,7 +69,7 @@ const EVERY_ANSWER = Object.fromEntries(
 )
 
 const ANSWERS = { ...EVERY_ANSWER, '/api/me': ADMIN, '/api/frozen-seasons': [], '/api/verification': REPORTS }
-const PATH = '/sr/administracija/dogadjaji-pregled?prikaz=akcija'
+const PATH = '/sr/administracija/dogadjaji?prikaz=akcija'
 const READY = '.event-table__table tbody tr'
 
 const SCREENS: At[] = [

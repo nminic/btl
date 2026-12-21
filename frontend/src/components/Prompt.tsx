@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import './Prompt.css'
 
 /**
@@ -229,9 +229,12 @@ export function Prompt({
      rows, having to count down to the one he was working on. Read at mount rather than at
      close, because by then the element may be gone. */
   const opener = useRef<Element | null>(null)
+  /* READ AS THE SHEET IS FIRST DRAWN, before anything in it can take the focus: a field of a form in the sheet that asks
+     for the cursor (`autoFocus`) takes it while the sheet is put on the page, before the effect below runs. */
+  const [openedOn] = useState(() => document.activeElement)
 
   useEffect(() => {
-    opener.current = document.activeElement
+    opener.current = openedOn
 
     /* THE FIRST THING IN IT TAKES THE FOCUS, and that is the dialog's own heading rather than
        a button. Landing on „Da" means a reader who presses space before reading has agreed to
@@ -240,7 +243,12 @@ export function Prompt({
        else, which is why it carries `tabIndex={-1}` and not a role. */
     const first = sheet.current?.querySelector<HTMLElement>('[data-prompt-first]')
 
-    first?.focus()
+    /* UNLESS A FIELD IN IT HAS ALREADY TAKEN IT, which a form does only where the work has one place to begin and the owner
+       named it: the date of a copy of an event (owner, 03.08.2026; `EntityEditor`, `openAt`). The heading still names the
+       sheet to a screen reader, which reads the dialog's name as the focus enters it. */
+    if (sheet.current?.contains(document.activeElement) !== true) {
+      first?.focus()
+    }
 
     return () => {
       /* PUT BACK ONLY IF IT IS STILL THERE AND CAN TAKE IT. A row that has left the list takes

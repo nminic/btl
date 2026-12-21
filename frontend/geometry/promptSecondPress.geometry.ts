@@ -322,7 +322,7 @@ const SHEETS: Sheet[] = [
     draws: 'pages/admin/EventTableWindows.tsx',
     reaches: { width: 360, text: 200 },
     /* „Događaji”, named: since phase 2 the screen opens on „Zahteva akciju” where something waits, as the sample does. */
-    path: '/sr/administracija/dogadjaji-pregled?prikaz=dogadjaji',
+    path: '/sr/administracija/dogadjaji?prikaz=dogadjaji',
     ready: '.event-table__table tbody tr',
     answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [] },
     asks: 'Obriši događaj?',
@@ -335,7 +335,7 @@ const SHEETS: Sheet[] = [
     /* A telephone at the reader's own text: at 200% the window is taller than the screen, and no opener can be scrolled
        under its „Zatvori”, measured. */
     reaches: { width: 360, text: 100 },
-    path: '/sr/administracija/dogadjaji-pregled?prikaz=akcija',
+    path: '/sr/administracija/dogadjaji?prikaz=akcija',
     ready: '.event-table__table tbody tr',
     /* Thirty of them, and one from the middle pressed: the list is short otherwise, its first opener stands above every
        button of the window and its last one has no page left under it to scroll by, so no scroll could put either under

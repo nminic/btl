@@ -27,7 +27,7 @@ import { setupUser } from '../../test/user'
  * run apart from the day it was sent; an edition whose earlier edition has comments of its own.
  */
 
-const ADDRESS = '/sr/administracija/dogadjaji-pregled'
+const ADDRESS = '/sr/administracija/dogadjaji'
 const TODAY = '2026-07-11'
 
 configure({ asyncUtilTimeout: SLOW / 2 })
@@ -253,7 +253,7 @@ describe('the work list', () => {
     await opened()
 
     expect(screen.getByRole('button', { name: 'Zahteva akciju 7' })).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() => expect(entry()).toHaveAccessibleName('Događaji (novi ekran), 7 na čekanju'))
+    await waitFor(() => expect(entry()).toHaveAccessibleName('Događaji, 7 na čekanju'))
     /* The kinds, each with its own number. */
     const kinds = screen.getByRole('group', { name: 'Vrste radne liste' })
 
@@ -271,7 +271,7 @@ describe('the work list', () => {
 
     expect(screen.getByRole('button', { name: 'Događaji' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('combobox', { name: 'Period' })).toHaveValue('past')
-    await waitFor(() => expect(entry()).toHaveAccessibleName('Događaji (novi ekran)'))
+    await waitFor(() => expect(entry()).toHaveAccessibleName('Događaji'))
   }, SLOW)
 
   it('puts the line of the oldest task first, whatever its kind, and draws an event only on what waits', async () => {
@@ -379,7 +379,7 @@ describe('the window of a report', () => {
     /* The list is six now, and the next stands where the decided one stood; the navigation counts the decision too,
        before the server's answer is read again (which, here, still serves it). */
     await screen.findByText('2 od 6 u radnoj listi', { exact: false })
-    await waitFor(() => expect(entry()).toHaveAccessibleName('Događaji (novi ekran), 6 na čekanju'))
+    await waitFor(() => expect(entry()).toHaveAccessibleName('Događaji, 6 na čekanju'))
     expect(screen.getByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })).toHaveTextContent('Bojan Drugi')
   }, SLOW)
 
@@ -907,10 +907,10 @@ describe('the number beside the entry', () => {
     await waitFor(() => expect(entry()).toBeInTheDocument())
     /* What waits is here, the events are not: no number, and never the number of items alone. */
     await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(entry()).toHaveAccessibleName('Događaji (novi ekran)')
+    expect(entry()).toHaveAccessibleName('Događaji')
 
     act(() => events(json(servedEvents)))
-    await waitFor(() => expect(entry()).toHaveAccessibleName('Događaji (novi ekran), 7 na čekanju'))
+    await waitFor(() => expect(entry()).toHaveAccessibleName('Događaji, 7 na čekanju'))
   }, SLOW)
 })
 

@@ -29,7 +29,7 @@ import { forgetTheHand } from './lettersHand'
  * </ul>
  */
 
-const ADDRESS = '/sr/administracija/dogadjaji-pregled'
+const ADDRESS = '/sr/administracija/dogadjaji'
 const ON_THE_SCREEN = `${ADDRESS}?prikaz=dogadjaji&godina=2027`
 const TODAY = '2027-02-01'
 const EDITION = { id: 1120, name: 'Šidski novogodišnji maraton' }

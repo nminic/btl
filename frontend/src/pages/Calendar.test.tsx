@@ -331,7 +331,7 @@ describe('the shortcut that starts an event on a day', () => {
       /* INTO THE WINDOW „PODACI DOGAĐAJA” OF THE SCREEN „DOGAĐAJI”, which the superadmin may open (the plan of
          20.12.2026, „Faza 1”: „veze iz kalendara otvaraju prozor”); a moderator who has the events is sent to the old
          screen, the case below. */
-      days.map((day) => `/sr/administracija/dogadjaji-pregled?nov=2027-05-${day}`),
+      days.map((day) => `/sr/administracija/dogadjaji?nov=2027-05-${day}`),
     )
 
     const names = ways.map((one) => one.getAttribute('aria-label') ?? '')

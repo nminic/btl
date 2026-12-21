@@ -71,8 +71,8 @@ const DESKTOPS: { at: At; name: string }[] = [
 /* „Događaji”, named in the address: since phase 2 the screen opens on „Zahteva akciju” where something waits, and the
    sample holds comments waiting (the plan: „Ekran se otvara na „Zahteva akciju” kad nešto čeka”). */
 const LANGUAGES = [
-  { path: '/sr/administracija/dogadjaji-pregled?prikaz=dogadjaji', unfold: /^Raširi/, add: /^\+ Rezultat/, language: 'sr' },
-  { path: '/en/administracija/dogadjaji-pregled?prikaz=dogadjaji', unfold: /^Expand/, add: /^\+ Result/, language: 'en' },
+  { path: '/sr/administracija/dogadjaji?prikaz=dogadjaji', unfold: /^Raširi/, add: /^\+ Rezultat/, language: 'sr' },
+  { path: '/en/administracija/dogadjaji?prikaz=dogadjaji', unfold: /^Expand/, add: /^\+ Result/, language: 'en' },
 ] as const
 
 const READY = '.event-table__table tbody tr'
@@ -373,8 +373,8 @@ const WORK_LIST = [
 const WORK: Answers = { ...SAMPLE, '/api/verification': WORK_LIST }
 const WORK_LONG: Answers = { ...LONG, '/api/verification': WORK_LIST }
 const WORK_PATHS = [
-  { path: '/sr/administracija/dogadjaji-pregled?prikaz=akcija', language: 'sr', approve: /^Odobri prijavu/ },
-  { path: '/en/administracija/dogadjaji-pregled?prikaz=akcija', language: 'en', approve: /^Approve the report/ },
+  { path: '/sr/administracija/dogadjaji?prikaz=akcija', language: 'sr', approve: /^Odobri prijavu/ },
+  { path: '/en/administracija/dogadjaji?prikaz=akcija', language: 'en', approve: /^Approve the report/ },
 ] as const
 
 for (const { at, name } of DESKTOPS) {
@@ -474,8 +474,8 @@ const COMMENTS: Record<string, unknown>[] = JSON.parse(readFileSync(join(MOCK, '
 /* The first event of the sample, one of three of its year, so it stands on the first page of „Prošli”. */
 const OF_THE_EVENT = EVENTS.find((one) => one.id === 1)
 const ALL_COMMENTS_PATHS = [
-  { path: `/sr/administracija/dogadjaji-pregled?prikaz=dogadjaji&godina=${String(OF_THE_EVENT?.date.slice(0, 4))}`, language: 'sr' },
-  { path: `/en/administracija/dogadjaji-pregled?prikaz=dogadjaji&godina=${String(OF_THE_EVENT?.date.slice(0, 4))}`, language: 'en' },
+  { path: `/sr/administracija/dogadjaji?prikaz=dogadjaji&godina=${String(OF_THE_EVENT?.date.slice(0, 4))}`, language: 'sr' },
+  { path: `/en/administracija/dogadjaji?prikaz=dogadjaji&godina=${String(OF_THE_EVENT?.date.slice(0, 4))}`, language: 'en' },
 ] as const
 /* Every published comment of the sample put on that event, and one comment of it waiting, so the window holds both kinds. */
 const ON_THE_EVENT = COMMENTS.map((one): Record<string, unknown> => ({ ...one, eventId: OF_THE_EVENT?.id }))

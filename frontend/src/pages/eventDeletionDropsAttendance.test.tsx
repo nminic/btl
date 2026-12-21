@@ -3,8 +3,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { clearResourceCache, loadResource } from '../data/client'
 import type { BtlEvent, Race } from '../data/types'
 import { must } from '../test/at'
+import { formatNumericDate } from '../i18n/format'
 import { renderAt } from '../test/render'
-import { sayYes } from '../test/deleteSheet'
+import { showTheEvent } from '../test/theScreenOfEvents'
+import { sayYes, theSheet } from '../test/deleteSheet'
 import { sayYesToTheSave } from '../test/saveSheet'
 import { did, serverThat } from '../test/serverAnswers'
 import { SLOW } from '../test/slow'
@@ -81,11 +83,12 @@ describe('what members said they are going to, after a deletion', () => {
     await loadResource('attendance')
 
     const held = attendanceReads()
-    const table = within(await screen.findByRole('table', { name: 'Događaji' }))
+    /* From the column „Akcije” of the screen „Događaji”, which since its phase 4 is the list of events of administration. */
+    const row = must((await showTheEvent(user, one.name, formatNumericDate(one.date))).closest('tr'), 'the row of the event')
 
-    await user.click(table.getByRole('button', { name: `Obriši: ${one.name}` }))
-    await sayYes(user, 'Obriši događaj?')
-    await screen.findByText('Događaj je obrisan, sa svojim trkama i rezultatima.')
+    await user.click(within(row).getByRole('button', { name: `Obriši događaj ${one.name}` }))
+    await user.click(within(await theSheet('Obriši događaj?')).getByRole('button', { name: 'Obriši događaj' }))
+    await screen.findByText(/obrisan/)
 
     expect(await askedAgainAfter(held), 'the announcements read before the deletion were handed out again').toBe(true)
   }, SLOW)
