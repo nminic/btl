@@ -40,9 +40,11 @@ import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -90,7 +92,7 @@ class RosterLetterApiTest {
 	@Autowired
 	private AClockTheCaseMoves clock;
 
-	@Autowired
+	@MockitoSpyBean
 	private TheLetterAfterTheAddress afterTheAddress;
 
 	@MockitoSpyBean
@@ -464,6 +466,29 @@ class RosterLetterApiTest {
 		assertThat(tasksOf("Mira Delimicna")).containsExactly("reminder 2027-11-17");
 		assertThat(send(THE_SUPERADMIN, "mira", "reminder", null).getStatus()).isEqualTo(200);
 		assertThat(remembered(miraAccount)).hasSize(1);
+	}
+
+	/**
+	 * THE LETTER ASKS ONCE MORE WHETHER IT HAS ANYTHING TO SEND, and a route that was told „no” by it gives the claim
+	 * back and answers as it would have answered the row: the second question is the safety of the first, and since
+	 * (m) the row and the route no longer reach it for a man whose balance covers the fee, so it is asked here by a
+	 * letter that answers „nothing to send” for a man the row offers the envelope.
+	 */
+	@Test
+	void aLetterThatFindsNothingToSendIsRefusedAsOneTheRowDoesNotOfferAndLeavesNothingBehind() throws Exception {
+		long mira = competitor(null, "Mira", "Delimicna");
+		long miraAccount = account("mira-pisma@primer.rs", mira, "2027-11-10 09:00:00+00", true, true, "sr");
+		ids.put("mira", mira);
+
+		doReturn(false).when(afterTheAddress).remind(anyLong());
+
+		MockHttpServletResponse refused = send(THE_SUPERADMIN, "mira", "reminder", null);
+
+		assertThat(refused.getStatus()).isEqualTo(409);
+		assertThat(refused.getContentAsString(StandardCharsets.UTF_8))
+				.isEqualTo("{\"reason\":\"" + RosterLetterApi.NOT_THIS_LETTER + "\"}");
+		assertThat(remembered(miraAccount)).isEmpty();
+		verify(postman, never()).send(any(Said.class), eq("mira-pisma@primer.rs"));
 	}
 
 	/** A NEW LINK TO CONFIRM: seven days from the sending in the row and in the letter, and the row leaves the list. */
