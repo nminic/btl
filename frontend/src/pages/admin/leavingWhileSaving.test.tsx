@@ -222,6 +222,10 @@ describe('an event whose save is out cannot be left', () => {
     expect(back).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByText(sr.results.sending)).toBeVisible()
 
+    /* And the two buttons under the form of an event that stands, which would open another window or a question over it. */
+    expect(screen.queryByRole('button', { name: 'Kopiraj događaj' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Obriši događaj' })).toBeNull()
+
     await user.click(back)
     /* And Escape, which is the window's other way out. */
     await user.keyboard('{Escape}')
@@ -578,6 +582,10 @@ describe('an event whose save is out cannot be left', () => {
       const { router } = renderAt(address, 'superadmin', '000001')
 
       await screen.findByRole('heading', { name: /^Trke na događaju/ })
+      /* The two buttons under the form of an event that stands are there before the press, which is what makes their
+         going while it is out (`expectHeld`) mean something. */
+      expect(screen.getByRole('button', { name: 'Kopiraj događaj' })).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Obriši događaj' })).toBeVisible()
       /* Each race is changed, because only the races somebody changed are sent. */
       await touchEveryRace(user)
       await press(user)
@@ -593,6 +601,9 @@ describe('an event whose save is out cannot be left', () => {
       await screen.findByRole('status', { name: 'Sačuvano' })
 
       expect(whereItWrote(watching.asked)).toHaveLength(races.length + 1)
+      /* And they come back with the last answer, as the window's „Zatvori” does. */
+      expect(screen.getByRole('button', { name: 'Kopiraj događaj' })).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Zatvori' })).not.toHaveAttribute('aria-disabled')
     }, SLOW)
 
     it('holds an event saved as a gathering until the last race has been taken away', async () => {
