@@ -2331,7 +2331,6 @@
       "few": "Nepotvrđena · {count} d.",
       "other": "Nepotvrđena · {count} d."
     },
-    "sendInvitation": "Pošalji pozivnicu",
     "deleteRegistration": "Obriši prijavu",
     "membershipOf": "Članstvo {season}, {name}",
     "viberOf": "Viber, {name}",

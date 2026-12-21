@@ -275,6 +275,9 @@ describe('a sentence with a value put into it', () => {
          je", all in figures, so none has a case to be wrong in. */
       '? (RaceForTheRun.tsx)',
       '? (ReviewQueue.tsx)',
+      /* What goes in the window before a letter, by the letter's kind (`rosterScreen.whatGoesOf.*`, the season in the
+         reminder's): the key is built from the kind (phase 4 of „Takmičari”). */
+      '? (RosterWindows.tsx)',
       '? (SendBack.tsx)',
       /* The sentence of the unpaid season, made by the inbox line of an invitation from a key held
          in a map (`words[standing.accept]`, `member/teamWrites.ts`), with the season as its one
@@ -671,6 +674,7 @@ describe('a sentence with a value put into it', () => {
       'rights.granted',
       /* THE SCREEN „TAKMIČARI” (19.12.2026): the season a window or a box is about, the name of the man, the
          number of referrals and the days a registration has waited, each a value put into its sentence. */
+      'rosterScreen.actionOf',
       'rosterScreen.activateTitle',
       'rosterScreen.buysSeason',
       'rosterScreen.confirmReliable',
@@ -696,6 +700,9 @@ describe('a sentence with a value put into it', () => {
       'rosterScreen.historyPaid <- formatNumericDate, money',
       'rosterScreen.historyPaidCancelled <- formatNumericDate, money',
       'rosterScreen.historyReactivated',
+      /* When a letter last went, in the box over the age of a registration (owner, 19.12.2026, phase 4). */
+      'rosterScreen.lastSentAt <- formatMoment',
+      'rosterScreen.letterSent',
       'rosterScreen.lineInWindow <- formatNumericDate',
       'rosterScreen.lineInWindow <- formatNumericDate, money',
       'rosterScreen.lineSeason',
@@ -709,6 +716,7 @@ describe('a sentence with a value put into it', () => {
       'rosterScreen.recordingErrorSays.feeExempt',
       'rosterScreen.recordingErrorSays.payment',
       'rosterScreen.referrals',
+      'rosterScreen.registeredLine <- formatNumericDate',
       'rosterScreen.seasonsTitle',
       'rosterScreen.unconfirmedFor',
       'rosterScreen.viberOf',

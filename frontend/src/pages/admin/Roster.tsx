@@ -859,7 +859,7 @@ function RosterLine({
           symbol={SYMBOL.envelope}
           word={t(`rosterScreen.letter.${letter}`)}
           whose={whose}
-          tone={letterIsDue(row) ? 'attention' : 'plain'}
+          look={letterIsDue(row) ? 'attention' : 'plain'}
           onClick={() => onOpen({ act: 'letter', row, kind: letter })}
         />
       )
@@ -869,7 +869,7 @@ function RosterLine({
           symbol={SYMBOL.again}
           word={t('rosterScreen.letter.newPassword')}
           whose={whose}
-          tone="plain"
+          look="plain"
           onClick={() => onOpen({ act: 'letter', row, kind: 'newPassword' })}
         />
       ) : null
@@ -897,7 +897,7 @@ function RosterLine({
           symbol={SYMBOL.cross}
           word={t('rosterScreen.deleteProfile')}
           whose={whose}
-          tone="danger"
+          look="danger"
           onClick={() => onOpen({ act: 'deleteProfile', row: hisNumber })}
         />
       )
@@ -911,7 +911,7 @@ function RosterLine({
           word={t('rosterScreen.deleteRegistration')}
           whose={whose}
           name={t('rosterScreen.deleteHeldOf', { name: whose })}
-          tone="held"
+          look="held"
           onClick={() => onOpen({ act: 'deleteHeld', row, payments })}
         />
       )
@@ -922,7 +922,7 @@ function RosterLine({
         symbol={SYMBOL.cross}
         word={t('rosterScreen.deleteRegistration')}
         whose={whose}
-        tone="danger"
+        look="danger"
         onClick={() => onOpen({ act: 'delete', row })}
       />
     ) : null
@@ -942,14 +942,14 @@ function RosterIcon({
   word,
   whose,
   name,
-  tone,
+  look,
   onClick,
 }: {
   symbol: ActionSymbol
   word: string
   whose: string
   name?: string
-  tone: 'plain' | 'attention' | 'danger' | 'held'
+  look: 'plain' | 'attention' | 'danger' | 'held'
   onClick: () => void
 }) {
   const { t } = useI18n()
@@ -959,7 +959,7 @@ function RosterIcon({
     <>
       <button
         type="button"
-        className={`roster__icon roster__icon--${tone}`}
+        className={`roster__icon roster__icon--${look}`}
         aria-label={name ?? t('rosterScreen.actionOf', { action: word, name: whose })}
         onClick={onClick}
         {...held}

@@ -2331,7 +2331,6 @@
       "few": "Unconfirmed · {count} d.",
       "other": "Unconfirmed · {count} d."
     },
-    "sendInvitation": "Send invitation",
     "deleteRegistration": "Delete registration",
     "membershipOf": "Membership {season}, {name}",
     "viberOf": "Viber, {name}",

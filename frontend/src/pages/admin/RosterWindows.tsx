@@ -46,6 +46,7 @@ import {
 } from './memberMembership'
 import { addressIn, invitationOnTheRow, WHEN_SENDING_AN_INVITATION } from './memberInvitation'
 import { DELETE_THE_ACCOUNT, WHEN_DELETING_A_MEMBER } from './memberWrites'
+import { WHAT_THE_NUMBER_SAYS_OF_A_LETTER, WHEN_SENDING_A_LETTER } from './rosterLetter'
 import { Asking } from './Payments'
 import { PendingQueue } from './PendingQueue'
 import { QUEUE } from './queues'
@@ -826,18 +827,6 @@ export function RosterDeleteRegistration({
       <Said refused={refused} />
     </Prompt>
   )
-}
-
-/** What the route of a letter refuses, in the window's words (`RosterLetterApi`, `MemberInvitationApi`). */
-const WHEN_SENDING_A_LETTER: Record<string, string> = {
-  aNewerOneWent: 'rosterScreen.letterRefused.aNewerOneWent',
-  notThisLetter: 'rosterScreen.letterRefused.notThisLetter',
-  thePostDidNotTakeIt: 'rosterScreen.letterRefused.thePostDidNotTakeIt',
-}
-
-/** The one bare number the route of a letter gives a meaning to: the relay did not take it. */
-const WHAT_THE_NUMBER_SAYS_OF_A_LETTER: Record<number, string> = {
-  503: 'rosterScreen.letterRefused.thePostDidNotTakeIt',
 }
 
 /**

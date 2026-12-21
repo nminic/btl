@@ -62,6 +62,7 @@ import { WHEN_WRITING_AN_EVENT, WHEN_WRITING_A_RACE } from '../admin/eventWrites
 import { THE_LEAGUE_ENTERING } from '../event/leagueResultWrites'
 import { SHARED_WITH_THE_MEMBERS_OWN, WHEN_CORRECTING_A_MEMBER } from '../profile/memberData'
 import { WHEN_SENDING_AN_INVITATION } from '../admin/memberInvitation'
+import { WHEN_SENDING_A_LETTER } from '../admin/rosterLetter'
 import { WHEN_WRITING_A_SPONSOR } from '../admin/sponsorWrites'
 
 /**
@@ -759,7 +760,13 @@ describe('the reasons the server can name', () => {
     /* ADDED 25.10.2026 WITH THE ENVELOPE ON THE MEMBER'S ROW (`admin/MemberRow.tsx`): three constants, all
        three refusals of `POST /api/members/{memberNumber}/invitation`. The third arrives with a 503 and is
        said through the number as well (`admin/memberInvitation.ts`). */
-    ['MemberInvitationApi.java', [WHEN_SENDING_AN_INVITATION], 3],
+    /* AND THE WINDOW BEFORE A LETTER OF THE COLUMN AKCIJE SINCE 21.12.2026 (phase 4 of „Takmičari”), which sends the
+       last sending it showed and meets `aNewerOneWent`, named by `RosterLetterApi` and answered by the same map. */
+    ['MemberInvitationApi.java', [WHEN_SENDING_AN_INVITATION, WHEN_SENDING_A_LETTER], 3],
+    /* ADDED 21.12.2026 WITH THE COLUMN AKCIJE (phase 4 of „Takmičari”): a new link, the reset and the reminder, refused
+       when the row no longer offers the letter, when a newer one went, or when the relay did not take it (a 503, said
+       through the number as well). Two constants of its own: the third word is `MemberInvitationApi`'s, read from there. */
+    ['RosterLetterApi.java', [WHEN_SENDING_A_LETTER], 2],
     /* ADDED 28.09.2026 WITH THE SCREEN THAT ANSWERS A SERVED INVITATION INTO A RACING PAIR.
        Seven constants, and the count splits three ways: three are not refusals at all
        (`NOT_A_REASON` above), two are real refusals of the act that ASKS rather than answers
