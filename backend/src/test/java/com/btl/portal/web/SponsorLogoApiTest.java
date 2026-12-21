@@ -165,6 +165,18 @@ class SponsorLogoApiTest {
 		return cuts;
 	}
 
+	/**
+	 * THIS SPONSOR GIVEN CUTS OF ITS OWN, returned as they stand. A sponsor of the set-up has none, so a refusal that
+	 * took cuts away would take away nothing and no case would see it; a refusal is an answer and not an error, so what
+	 * it did before it answered is kept (PENDING, PR 933 security review, low 3).
+	 */
+	private Map<String, Long> thisOnesCutsStand() {
+		cut(this1, "box", aPhotoRow());
+		cut(this1, "strip", aPhotoRow());
+
+		return cutsOf(this1);
+	}
+
 	private Map<String, Long> theOthersCuts() {
 		return Map.of("box", theOthersBoxCut, "strip", theOthersStripCut);
 	}
@@ -397,16 +409,21 @@ class SponsorLogoApiTest {
 
 	@Test
 	void anSvgIsRefusedAsSomethingThatIsNotAPicture() throws Exception {
+		Map<String, Long> theCutsThatStood = thisOnesCutsStand();
+
 		/* „ne SVG” (SVG može da nosi skriptu). Sent under a picture's name and type, which decide nothing. */
 		byte[] svg = ("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\">"
 				+ "<script>alert(1)</script><rect width=\"10\" height=\"10\"/></svg>").getBytes(StandardCharsets.UTF_8);
 
 		assertThat(reason(logo(this1, svg, OVER_THE_SPONSORS))).isEqualTo(MePhotoApi.THIS_IS_NOT_A_PICTURE);
 		assertThat(everyLogo()).containsExactlyElementsOf(asItWas());
+		assertThat(cutsOf(this1)).as("a refusal leaves the cuts that stood").isEqualTo(theCutsThatStood);
 	}
 
 	@Test
 	void aLogoIsRefusedForWhatAMembersPictureIsRefusedFor() throws Exception {
+		Map<String, Long> theCutsThatStood = thisOnesCutsStand();
+
 		assertThat(reason(logo(this1, null, OVER_THE_SPONSORS))).isEqualTo(MePhotoApi.THE_FORM_IS_NOT_COMPLETE);
 		assertThat(reason(logo(this1, new byte[0], OVER_THE_SPONSORS))).isEqualTo(MePhotoApi.THE_FORM_IS_NOT_COMPLETE);
 		assertThat(reason(logo(this1, "nije slika".getBytes(StandardCharsets.UTF_8), OVER_THE_SPONSORS)))
@@ -414,6 +431,7 @@ class SponsorLogoApiTest {
 		assertThat(reason(logo(this1, "GIF89a\u0001\u0000".getBytes(StandardCharsets.ISO_8859_1), OVER_THE_SPONSORS)))
 				.isEqualTo(MePhotoApi.THIS_IS_NOT_A_PICTURE);
 		assertThat(everyLogo()).containsExactlyElementsOf(asItWas());
+		assertThat(cutsOf(this1)).as("a refusal leaves the cuts that stood").isEqualTo(theCutsThatStood);
 	}
 
 	@Test
@@ -434,16 +452,21 @@ class SponsorLogoApiTest {
 
 	@Test
 	void aLogoOfMorePixelsThanTheCutTakesIsRefusedOnEachCeiling() throws Exception {
+		Map<String, Long> theCutsThatStood = thisOnesCutsStand();
+
 		assertThat(reason(logo(this1, PicturesOfASize.png(5_000, 5_001), OVER_THE_SPONSORS)))
 				.isEqualTo(MePhotoApi.THE_PICTURE_IS_TOO_BIG);
 		assertThat(reason(logo(this1, PicturesOfASize.webpOverItsCeiling(), OVER_THE_SPONSORS)))
 				.isEqualTo(MePhotoApi.THE_PICTURE_IS_TOO_BIG);
 		assertThat(logoOf(this1)).isEqualTo(thisOnesLogo);
+		assertThat(cutsOf(this1)).as("a refusal leaves the cuts that stood").isEqualTo(theCutsThatStood);
 		assertThat(logo(this1, PicturesOfASize.png(5_000, 5_000), OVER_THE_SPONSORS).getStatus()).isEqualTo(200);
 	}
 
 	@Test
 	void aLogoOfALongEdgeMoreThanTheCutTakesIsRefusedAtTheDoorWhateverItsPixelsAre() throws Exception {
+		Map<String, Long> theCutsThatStood = thisOnesCutsStand();
+
 		/* ADL: „Uz granicu piksela važi i granica od najviše 8000 piksela po strani, na svakim vratima kroz koja slika
 		 * ulazi.” 25 000 000 by 1 is under the ceiling of pixels and is a PNG of some 97 KB, so only the edge refuses it,
 		 * and it must do so before anything is decoded or kept: the logo that stood still stands. */
@@ -454,11 +477,14 @@ class SponsorLogoApiTest {
 		assertThat(reason(logo(this1, PicturesOfASize.png(1, 8_001), OVER_THE_SPONSORS)))
 				.isEqualTo(MePhotoApi.THE_PICTURE_IS_TOO_BIG);
 		assertThat(logoOf(this1)).isEqualTo(thisOnesLogo);
+		assertThat(cutsOf(this1)).as("a refusal leaves the cuts that stood").isEqualTo(theCutsThatStood);
 		assertThat(logo(this1, PicturesOfASize.png(8_000, 1), OVER_THE_SPONSORS).getStatus()).isEqualTo(200);
 	}
 
 	@Test
 	void aLogoWhoseHeaderIsOnlyMendedByTakingTheMetadataOffIsMeasuredAsMended() throws Exception {
+		Map<String, Long> theCutsThatStood = thisOnesCutsStand();
+
 		/* The header the doors read first is the one the reader cannot read, because a text block stands before
 		 * IHDR; what is stored and decoded is the file with the block taken off. The edge is the edge of THAT
 		 * file (ADL: „…na svakim vratima kroz koja slika ulazi.”). */
@@ -467,6 +493,7 @@ class SponsorLogoApiTest {
 		assertThat(reason(logo(this1, PicturesOfASize.pngBehindANote(25_000_000), OVER_THE_SPONSORS)))
 				.isEqualTo(MePhotoApi.THE_PICTURE_IS_TOO_BIG);
 		assertThat(logoOf(this1)).isEqualTo(thisOnesLogo);
+		assertThat(cutsOf(this1)).as("a refusal leaves the cuts that stood").isEqualTo(theCutsThatStood);
 		assertThat(logo(this1, PicturesOfASize.pngBehindANote(8_000), OVER_THE_SPONSORS).getStatus()).isEqualTo(200);
 	}
 

@@ -161,14 +161,32 @@ class SponsorLogoCutTest {
 	}
 
 	@Test
-	void aCornerThatIsHalfSeeThroughIsSeenAndNotCut() throws IOException {
-		/* Alpha 100 is seen, so it is not rim. */
-		BufferedImage picture = drawn(90, 40, WHITE, 40, 8, 32, 16);
-
-		picture.setRGB(0, 0, 0x64FFFFFF);
+	void anOpaqueDarkGroundIsKeptWhateverItsColourIs() throws IOException {
+		/* „Pločica i neprovidna pozadina ostaju kakve jesu” (PDL 19.12.2026). Black is not nothing: the rim is what
+		   is see-through, and the cut reads the alpha and no colour. A cut that took black for nothing (the colour
+		   channels all nought) or read a colour channel for the alpha would cut this to the mark, 32 by 16. */
+		BufferedImage picture = drawn(90, 40, 0xFF000000, 40, 8, 32, 16);
 
 		assertThat(size(read(SponsorLogoCut.of(written(picture, "png"), "image/png").get(Place.STRIP))))
 				.isEqualTo("90x40");
+	}
+
+	@Test
+	void aGroundOfAlphaUnderTheFloorIsNothingAndOneAtTheFloorIsSeen() throws IOException {
+		/* The floor is alpha 16 ({@code SponsorLogoCut.EMPTY_ALPHA}). Alpha 15 is nothing, so the rim goes and the mark
+		   stands alone (32 by 16); alpha 16 is seen, so the picture is whole (90 by 40). Alpha 1 is the case a cut that
+		   took only a pixel of nought for nothing would keep. */
+		for (int faint : new int[] { 1, 8, 15 }) {
+			BufferedImage picture = drawn(90, 40, (faint << 24) | 0xFFFFFF, 40, 8, 32, 16);
+
+			assertThat(size(read(SponsorLogoCut.of(written(picture, "png"), "image/png").get(Place.STRIP))))
+					.as("alpha " + faint).isEqualTo("32x16");
+		}
+
+		BufferedImage atTheFloor = drawn(90, 40, (16 << 24) | 0xFFFFFF, 40, 8, 32, 16);
+
+		assertThat(size(read(SponsorLogoCut.of(written(atTheFloor, "png"), "image/png").get(Place.STRIP))))
+				.as("alpha 16").isEqualTo("90x40");
 	}
 
 	@Test
@@ -297,7 +315,7 @@ class SponsorLogoCutTest {
 	@Test
 	void aJpegIsTurnedTheWayTheTelephoneSaysBeforeItIsCut() throws IOException {
 		/* The drawing of 64 by 48, with the note that it is shown a quarter turned: as a browser shows it, it is 48
-		   wide and 64 tall, which is what the box takes it as. Its corners disagree, so nothing is cut away. */
+		   wide and 64 tall, which is what the box takes it as. A JPEG has no pixel that can be seen through, so nothing is cut away. */
 		BufferedImage cut = read(SponsorLogoCut.of(PicturesThatCarryMetadata.aTelephoneJpeg(6), "image/jpeg")
 				.get(Place.BOX));
 
@@ -320,12 +338,16 @@ class SponsorLogoCutTest {
 
 	@Test
 	void theWholeRefusesALongEdgeOnItsOwnAsTheSquareDoes() throws IOException {
-		/* 8001 by 1 is nowhere near the ceiling of pixels, so only the edge refuses it; 8000 by 1 is taken. The decoder
+		/* 8001 by 1 and 1 by 8001 are nowhere near the ceiling of pixels, so only the edge refuses them; 8000 by 1 and 1 by 8000 are taken. The decoder
 		   does not lean on the door in front of it. */
 		assertThatThrownBy(() -> SmallPicture.whole(written(drawn(8001, 1, 0, 0, 0, 1, 1), "png"), "image/png",
 				SponsorLogoCut.WORKING_PIXELS)).isInstanceOf(IOException.class);
 		assertThat(SmallPicture.whole(written(drawn(8000, 1, 0, 0, 0, 1, 1), "png"), "image/png",
 				SponsorLogoCut.WORKING_PIXELS).getWidth()).isEqualTo(8000);
+		assertThatThrownBy(() -> SmallPicture.whole(written(drawn(1, 8001, 0, 0, 0, 1, 1), "png"), "image/png",
+				SponsorLogoCut.WORKING_PIXELS)).as("the height is asked as the width is").isInstanceOf(IOException.class);
+		assertThat(SmallPicture.whole(written(drawn(1, 8000, 0, 0, 0, 1, 1), "png"), "image/png",
+				SponsorLogoCut.WORKING_PIXELS).getHeight()).isEqualTo(8000);
 	}
 
 	@Test
