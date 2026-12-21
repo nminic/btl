@@ -389,6 +389,7 @@ export function CommentsWindow({
   name,
   races,
   results,
+  next,
   onClose,
 }: {
   event: number
@@ -396,6 +397,8 @@ export function CommentsWindow({
   races: readonly Race[]
   /** Every approved result, or nothing while not known: no warning is said then, since it may not be true. */
   results: readonly Result[] | null
+  /** The task the window goes on to when the last comment of the event is decided, said as the other windows say it. */
+  next: EventTask | undefined
   onClose: () => void
 }) {
   const { t } = useI18n()
@@ -409,6 +412,7 @@ export function CommentsWindow({
           authorHasAResult(one, event, races, results) === false ? t('eventTable.work.authorLost') : null
         }
       />
+      {next !== undefined && <p className="event-work__next">{nextWords(next, t)}</p>}
     </Prompt>
   )
 }

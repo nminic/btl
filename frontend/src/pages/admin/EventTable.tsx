@@ -95,8 +95,9 @@ type Opened =
   | { act: 'deleteResult'; result: Result; race: Race; who: string; figure: string; corrections: number | null }
   /* A WINDOW OF THE WORK LIST, by the identity of the task it was opened on and the order of the list at that moment, so
      a decision that takes the task away moves the window on to the next one still waiting (the plan: „Posle odluke
-     prozor sam prelazi na sledeću stavku radne liste”), the shape of the screen „Timovi” (`TeamTable.tsx`). */
-  | { act: 'work'; id: string; order: readonly string[] }
+     prozor sam prelazi na sledeću stavku radne liste”), the shape of the screen „Timovi” (`TeamTable.tsx`). `event` is
+     the event of a window of comments, which holds the comments of that event and so outlives the one it was opened on. */
+  | { act: 'work'; id: string; order: readonly string[]; event: number | null }
 
 /** A read that follows every drop of its name, so a write anywhere on the page draws the table again. */
 function useFollowing<T>(name: 'events' | 'races' | 'results' | 'unscored-results' | 'comments'): ResourceState<T> {
@@ -180,6 +181,8 @@ export function EventTable() {
   const allTasks: EventTask[] = theWork === null ? [] : everyTask(theWork)
   /* The tasks by their identity, as one word the effect below can follow, and nothing while they are not known. */
   const tasksKey = theWork === null ? null : allTasks.map((one) => one.item.id).join(',')
+  /* The event of each of them, beside it in the same order: of a comment its event, of any other task nothing. */
+  const eventsKey = allTasks.map((one) => (one.kind === 'comment' ? String(one.event.id) : '')).join(',')
 
   /* THE RULE OF OPENING, ONCE (the plan: „Ekran se otvara na „Zahteva akciju” kad nešto čeka, inače na „Događaji”,
      „Prošli””), and only once the number is known: an answer still on its way decides nothing, so the screen does not
@@ -198,22 +201,26 @@ export function EventTable() {
 
   /* AFTER A DECISION THE WINDOW GOES ON TO THE NEXT TASK OF THE WORK LIST, chosen by its identity in the order the
      window was opened with, so a line that moved does not skip a task. The window of the comments of an event stays
-     while any comment of that event waits. */
+     while any comment of that event waits (it holds all of them, so one decided leaves the others in front of the
+     reader), and goes on only when the last is decided. */
   useEffect(() => {
     if (opened?.act !== 'work' || tasksKey === null) {
       return
     }
 
-    const still = new Set(tasksKey.split(','))
+    const ids = tasksKey.split(',')
+    const events = eventsKey.split(',')
+    const still = new Set(ids)
 
-    if (still.has(opened.id)) {
+    if (opened.event === null ? still.has(opened.id) : events.includes(String(opened.event))) {
       return
     }
 
     const next = opened.order.slice(opened.order.indexOf(opened.id) + 1).find((id) => still.has(id))
+    const nextEvent = next === undefined ? '' : (events[ids.indexOf(next)] ?? '')
 
-    setOpened(next === undefined ? null : { ...opened, id: next })
-  }, [opened, tasksKey])
+    setOpened(next === undefined ? null : { ...opened, id: next, event: nextEvent === '' ? null : Number(nextEvent) })
+  }, [opened, tasksKey, eventsKey])
 
   function openTheWindow(word: (typeof WINDOW_WORDS)[number], value: string) {
     beforeTheWindow.current = WINDOW_WORDS.some((one) => params.has(one)) ? beforeTheWindow.current : paramsText
@@ -288,14 +295,23 @@ export function EventTable() {
 
   /** A window of the work list opened on this task, with the order of the list as it stands now. */
   function openTheTask(task: EventTask, lines: readonly WorkLine[]) {
-    setOpened({ act: 'work', id: task.item.id, order: workOrder(lines).map((one) => one.item.id) })
+    setOpened({
+      act: 'work',
+      id: task.item.id,
+      order: workOrder(lines).map((one) => one.item.id),
+      event: task.kind === 'comment' ? task.event.id : null,
+    })
   }
 
   /** The window of the work list as it stands: the task it is open on, where it is, and what comes after it. */
-  function theWorkWindow(open: { id: string; order: readonly string[] }) {
+  function theWorkWindow(open: { id: string; order: readonly string[]; event: number | null }) {
     const all = allTasks
-    /* Nothing for the one drawing between a decision that took the task and the effect above that moves on. */
-    const task = all.find((one) => one.item.id === open.id)
+    /* A window of comments is found by its event, since the comment it was opened on may be decided while another waits.
+       Nothing for the one drawing between a decision that took the task and the effect above that moves on. */
+    const task =
+      open.event === null
+        ? all.find((one) => one.item.id === open.id)
+        : all.find((one) => one.kind === 'comment' && one.event.id === open.event)
 
     if (task === undefined) {
       return null
@@ -305,6 +321,11 @@ export function EventTable() {
     const order = open.order.flatMap((id) => all.filter((one) => one.item.id === id))
     const at = order.findIndex((one) => one.item.id === open.id) + 1
     if (task.kind === 'comment') {
+      /* What comes after the comments of this event: the next task of the order it was opened with that is not one of them. */
+      const after = open.order
+        .slice(open.order.indexOf(open.id) + 1)
+        .flatMap((id) => all.filter((one) => one.item.id === id && !(one.kind === 'comment' && one.event.id === open.event)))[0]
+
       return (
         <CommentsWindow
           key={`comments-${String(task.event.id)}`}
@@ -312,6 +333,7 @@ export function EventTable() {
           name={task.event.name}
           races={everyRace}
           results={allResults}
+          next={after}
           onClose={close}
         />
       )
@@ -1127,11 +1149,13 @@ function EventLines({
         </td>
         <td className="event-table__comments" data-head={t('eventTable.columns.comments')}>
           {firstComment !== undefined ? (
-            /* „Komentari N · M čeka”, orange, opening the window of the comments that wait (owner, 21.12.2026, (a)). */
+            /* „Komentari N · M čeka”, orange, opening the window of the comments that wait (owner, 21.12.2026, (a)); with none
+               published only „M čeka”, never „Komentari 0” (owner, 21.12.2026, (c): „piše samo „N čeka” (npr. „1 čeka”), bez
+               „Komentari 0””). */
             <TaskButton
               task={firstComment}
               word={[
-                ...(comments === null ? [] : [t('eventTable.comments', { count: comments })]),
+                ...(comments === null || comments === 0 ? [] : [t('eventTable.comments', { count: comments })]),
                 t('eventTable.work.waiting', { count: commentsWaiting.length }),
               ].join(' · ')}
               name={t('eventTable.work.commentsNamed', { name: event.name, count: commentsWaiting.length })}
