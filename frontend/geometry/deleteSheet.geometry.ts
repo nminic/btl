@@ -266,7 +266,9 @@ async function readTheSheet(page: Page) {
 for (const screen of SCREENS) {
   for (const width of WIDTHS) {
     for (const text of TEXTS) {
-      const at: At = { width, text }
+      /* 600px high at a desktop, so the page is taller than the window and draws its scrollbar, which the harness asks for: the
+         strip has eleven entries since phase 4 of „Događaji” and no longer makes every screen taller than 900px. */
+      const at: At = width >= 1000 ? { width, text, height: 600 } : { width, text }
 
       test(`${screen.name}: the sheet stands inside the window and its text at its start at ${label(at)}`, async ({ open }) => {
         const { page, probe } = await open(at, screen.path, screen.ready ?? READY, screen.answers)
@@ -341,7 +343,9 @@ for (const screen of SCREENS) {
 
   for (const width of screen.gone === undefined ? [] : WIDTHS) {
     for (const text of TEXTS) {
-      const at: At = { width, text }
+      /* 600px high at a desktop, so the page is taller than the window and draws its scrollbar, which the harness asks for: the
+         strip has eleven entries since phase 4 of „Događaji” and no longer makes every screen taller than 900px. */
+      const at: At = width >= 1000 ? { width, text, height: 600 } : { width, text }
 
       test(`${screen.name}: the sentence after a deletion is drawn, whole and not cut off, in the window, before its table, at ${label(at)}`, async ({ open }) => {
         const { page, probe } = await open(at, screen.path, screen.ready ?? READY, screen.answers)

@@ -30,7 +30,11 @@ function SAMPLE_OF<T>(name: string): T {
 const WIDTHS: At[] = [
   { width: 360, text: 100 },
   { width: 768, text: 100 },
-  { width: 1280, text: 100 },
+  /* 600px high, so the page is taller than the window and the desktop draws its scrollbar, which the harness asks for
+     (`support/harness.ts`): since phase 4 of „Događaji” the strip has eleven entries and no longer makes every screen of the
+     administration taller than 900px. Headless Chrome reserves the gutter of `scrollbar-gutter: stable` only for a page that
+     scrolls, measured 21.12.2026. */
+  { width: 1280, text: 100, height: 600 },
 ]
 
 const ME: Answers = { '/api/me': { role: 'superadmin', account: 41, membershipBasis: null } }
@@ -45,7 +49,8 @@ const ME: Answers = { '/api/me': { role: 'superadmin', account: 41, membershipBa
 
 test('the description of a proposed team is dressed as the boxes beside it', async ({ open }) => {
   const { page } = await open(
-    { width: 1280, text: 100 },
+    /* 600px high, for the reason beside `WIDTHS`. */
+    { width: 1280, text: 100, height: 600 },
     '/sr/administracija/timovi',
     '.team-table table tbody tr',
     {

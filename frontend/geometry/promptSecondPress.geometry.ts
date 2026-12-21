@@ -169,7 +169,10 @@ const SHEETS: Sheet[] = [
   },
   {
     draws: 'pages/admin/EntityEditor.tsx',
-    reaches: { width: 360, text: 200 },
+    /* NO WIDTH WHERE A PRESS FROM THE OPENER LANDS ON THE QUESTION, since phase 4 of „Događaji”: the form is the window „Podaci
+       događaja”, and the question stands over the window and not over „Sačuvaj” (measured 21.12.2026 at 360 at 100% and 200%,
+       768 and 1280: no press lands). It stood at 360px and 200% text over the old screen. What is still asked is that the
+       question answers nothing to a second press at once and does later, which is the half every row asks. */
     path: '/sr/administracija/dogadjaji?izmena=309',
     ready: '.entity-editor',
     answers: { '/api/me': ADMIN, '/api/events': sample('events'), '/api/races': sample('races'), '/api/results': sample('results') },

@@ -85,8 +85,10 @@ const WIDTHS: At[] = [
   { width: 768, text: 100 },
   /* Between the two queries: the block in three lines and the rows still in the shape of a telephone. */
   { width: 900, text: 100 },
-  { width: 1000, text: 100 },
-  { width: 1280, text: 100 },
+  /* 600px high, so the event's page is taller than the window and the desktop draws its scrollbar, which the harness asks for
+     (`support/harness.ts`); these cases stood on the moderator's own screen until phase 4 of „Događaji”, which was taller. */
+  { width: 1000, text: 100, height: 600 },
+  { width: 1280, text: 100, height: 600 },
   { width: 360, text: 125 },
   { width: 360, text: 150 },
   { width: 360, text: 200 },
@@ -189,7 +191,7 @@ for (const at of OF_AN_EVENT) {
    button and not a submit, and Chrome presses it on Enter as it does on a click; jsdom is told how a browser behaves
    (`user-event`), so it is asked of the browser itself: a row is added, the cursor is on its member, nothing is sent. */
 test('Enter on „+ Dodaj člana" adds a row, puts the cursor on its member and sends nothing, in Chrome', async ({ open }) => {
-  const { page } = await open({ width: 1280, text: 100 }, `/sr/kalendar/${EVENT}/rezultati?trka=${String(theRace())}`, 'table.league-rows', ANSWERS)
+  const { page } = await open({ width: 1280, text: 100, height: 600 }, `/sr/kalendar/${EVENT}/rezultati?trka=${String(theRace())}`, 'table.league-rows', ANSWERS)
   const sent: string[] = []
 
   page.on('request', (request) => {
