@@ -245,9 +245,29 @@ export function resultsAt(results: readonly Result[], races: readonly Race[]): n
  * the one that page walks (`editionsOf`, `data/editions.ts`); a comment of any other event is not counted.
  */
 export function commentsAt(comments: readonly EventComment[], events: BtlEvent[], eventId: number): number {
-  const editions = new Set(editionsOf(events, eventId).map((one) => one.id))
+  return publishedAt(comments, events, eventId).length
+}
 
-  return comments.filter((one) => editions.has(one.eventId)).length
+/** A published comment of an event's chain, with the year of the earlier edition it was written about, or nothing. */
+export type CarriedComment = { comment: EventComment; from: string | null }
+
+/**
+ * THE PUBLISHED COMMENTS AN EVENT CARRIES, the very list `commentsAt` counts, so the column and the window „Komentari”
+ * cannot disagree (owner, 20.12.2026, (h)): every comment of the event and of the editions it was copied from, in the
+ * order the server answers them, newest first (`CommentApi`, „order by c.published_at desc, c.id desc”), the order the
+ * plan draws them in („najnoviji prvi”). A comment of an earlier edition carries its year, as the event's page says it
+ * („Izdanje 2024.”, `EventComments.tsx`).
+ */
+export function publishedAt(comments: readonly EventComment[], events: BtlEvent[], eventId: number): CarriedComment[] {
+  const editions = new Map(editionsOf(events, eventId).map((one) => [one.id, one]))
+
+  return comments.flatMap((comment) => {
+    const edition = editions.get(comment.eventId)
+
+    return edition === undefined
+      ? []
+      : [{ comment, from: edition.id === eventId ? null : edition.date.slice(0, 4) }]
+  })
 }
 
 /** Seconds written as h:mm:ss, for the words said back after a result is saved or changed. */

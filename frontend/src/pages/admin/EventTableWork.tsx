@@ -1,14 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { SYMBOL } from '../../app/actionSymbol'
+import { ActionButton } from '../../components/ActionButton'
 import { Prompt } from '../../components/Prompt'
+import { Stars } from '../../components/Stars'
 import { outsideHost, outsideLink } from '../../data/outsideLink'
 import { raceKind } from '../../data/raceKind'
-import type { PendingItem, Race, Result } from '../../data/types'
+import { RATING_MARKS, type PendingItem, type Race, type Result } from '../../data/types'
 import { AskedLabel } from '../../forms/AskedLabel'
-import { formatDistance, formatNumber, formatNumericDate } from '../../i18n/format'
+import { formatDistance, formatNumber, formatNumericDate, formatShortDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
+import { type Answer } from '../account/askTheServer'
+import { ServerSaid } from '../account/ServerSaid'
+import { saysNothing } from '../event/commentWrites'
+import { overall, rated } from '../event/overall'
 import { cardPictureOf, mayApprove, mayRefuse } from './cardPicture'
 import { authorHasAResult, figureOf, nameOfANewRace, seasonSentenceOf, type EventTask, type RunTask } from './eventWork'
+import type { CarriedComment } from './eventTableList'
 import { PendingQueue } from './PendingQueue'
+import { thePublishedCommentDeleted } from './publishedCommentWrites'
 import type { Placing } from './placingTheRace'
 import { QUEUE } from './queues'
 import { RaceForTheRun } from './RaceForTheRun'
@@ -477,10 +486,21 @@ export function RunWindow({
 }
 
 /**
- * „KOMENTARI NA ČEKANJU” OF ONE EVENT (owner, 21.12.2026, (a): „Komentar na čekanju u radnoj listi otvara prozor sa
- * komentarima tog događaja koji čekaju, sa današnjim „Odobri” i „Obriši”, i sa upozorenjem „Autor više nema odobren
- * rezultat na ovom događaju.” kad važi (R4, 3), već u fazi 2, pre ekrana komentara iz faze 3”). The cards of the old
- * queue of comments, one event's alone, so the decisions, the keys and the checks are its own.
+ * „KOMENTARI” OF ONE EVENT, in two shapes (PDL „Događaji faza 3 (komentari)”, (e): „Prozor otvoren iz radne liste
+ * („Zahteva akciju”) pokazuje samo komentare koji čekaju, kao u fazi 2; pun prozor (čekaju i objavljeni) otvara se sa
+ * ekrana „Događaji””).
+ *
+ * <p><b>From the work list</b> (no `published`): the comments of the event that wait (owner, 21.12.2026, faza 2, (a):
+ * „Komentar na čekanju u radnoj listi otvara prozor sa komentarima tog događaja koji čekaju, sa današnjim „Odobri” i
+ * „Obriši”, i sa upozorenjem „Autor više nema odobren rezultat na ovom događaju.” kad važi (R4, 3)”). The cards of the
+ * old queue of comments, one event's alone, so the decisions, the keys and the checks are its own.
+ *
+ * <p><b>From the screen „Događaji”</b> (`published` given): the same cards on top, and under them every published
+ * comment of the event and of its earlier editions, newest first ((c): „gore stoje oni koji čekaju, ispod objavljeni,
+ * najnoviji prvi”), each with „Obriši”, the marks-only rating too ((a): „„Obriši” stoji i uz ocenu samo zvezdicama”).
+ * A published comment carries no warning about its author ((d)), and its deletion asks no note and leaves no trace
+ * ((b)). In both shapes the words of every card are whole (owner, 19.12.2026: „Komentari se vide celi”), the cards that
+ * wait included (`PendingQueue`, `wholeText`).
  */
 export function CommentsWindow({
   event,
@@ -488,6 +508,9 @@ export function CommentsWindow({
   races,
   results,
   next,
+  published,
+  waiting = true,
+  onSaid,
   onClose,
 }: {
   event: number
@@ -497,27 +520,177 @@ export function CommentsWindow({
   results: readonly Result[] | null
   /** The task the window goes on to when the last comment of the event is decided, said as the other windows say it. */
   next: EventTask | undefined
+  /** The published comments of the event's chain, newest first, or nothing while they are not known: given by the
+   *  screen „Događaji” alone, whose window holds every comment. */
+  published?: readonly CarriedComment[] | null
+  /** Whether a comment of the event waits, so the cards of the queue stand in the window. */
+  waiting?: boolean
+  /** What a deletion said, in the bubble of the screen. */
+  onSaid?: (words: ReactNode) => void
   onClose: () => void
 }) {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const letters = useTheLettersOfTheComments()
+  const whole = published !== undefined
+  const [asking, setAsking] = useState<CarriedComment | null>(null)
+  const [working, setWorking] = useState(false)
+  const [refused, setRefused] = useState<Exclude<Answer, { got: 'done' }> | null>(null)
+  /* Nothing left to read once the last comment went: the window has nothing to hold, and closes. */
+  const empty = whole && published !== null && published.length === 0 && !waiting
+
+  useEffect(() => {
+    if (empty) {
+      onClose()
+    }
+  }, [empty, onClose])
+
+  if (asking !== null) {
+    /* „OBRIŠI KOMENTAR?” (the plan: „Komentar nestaje sa strane događaja. Ovo ne može da se vrati.”), in place of the
+       window while it asks, the shape of every deletion on this screen (`EventTableWindows.tsx`). No note
+       ((b): „Bez traga i bez polja za napomenu”), and Enter never confirms it: the window opens on its heading. */
+    const goes = asking
+
+    return (
+      <Prompt
+        title={t('eventTable.commentDeleteAsk')}
+        choices={[
+          {
+            label: t('verification.delete'),
+            onChoose: () => {
+              setWorking(true)
+              void thePublishedCommentDeleted(goes.comment)
+                .then((answer) => {
+                  /* Gone, or already gone (the member took it back or replaced it while the window stood): the
+                     window goes back to the list, which is read again and draws what the server has. Only a deletion
+                     that happened is said. */
+                  if (answer.got === 'done' || saysNothing(answer)) {
+                    setRefused(null)
+                    setAsking(null)
+                    if (answer.got === 'done') {
+                      onSaid?.(t('eventTable.commentGone'))
+                    }
+                  } else {
+                    setRefused(answer)
+                  }
+                })
+                .finally(() => {
+                  setWorking(false)
+                })
+            },
+          },
+        ]}
+        decline={t('eventTable.cancel')}
+        onDecline={() => {
+          setRefused(null)
+          setAsking(null)
+        }}
+        working={working ? t('results.sending') : undefined}
+      >
+        <p>{[goes.comment.who, name, formatShortDate(goes.comment.date, locale)].join(' · ')}</p>
+        <p>
+          {t('eventTable.commentGoes')} {t('eventTable.cannotBeUndone')}
+        </p>
+        <div role="status">{refused === null ? null : <ServerSaid answer={refused} refusals={{}} />}</div>
+      </Prompt>
+    )
+  }
 
   return (
-    <Prompt title={t('eventTable.work.commentsTitle', { event: name })} choices={[]} decline={t('eventTable.close')} onDecline={onClose}>
-      {/* A HELD LETTER IS ONE PRESS here as in the windows of the runs (owner, 21.12.2026, (d)): the card of the next
-          comment takes the focus once this one is decided, and a hand still on the O would decide it too. Taken in the
-          capture phase of a box that draws nothing of its own, so `PendingQueue`, which the other queues share and which
-          is not touched here, never hears the repeat; the arrows are not among the letters, and walk the list held. */}
-      <div className="event-work__comments" {...letters}>
-        <PendingQueue
-          queue={QUEUE.comments}
-          onlyAbout={String(event)}
-          warningOf={(one: PendingItem) =>
-            authorHasAResult(one, event, races, results) === false ? t('eventTable.work.authorLost') : null
-          }
-        />
-      </div>
+    <Prompt
+      title={t(whole ? 'eventTable.commentsTitle' : 'eventTable.work.commentsTitle', { event: name })}
+      choices={[]}
+      decline={t('eventTable.close')}
+      onDecline={onClose}
+    >
+      {waiting && (
+        <>
+          {whole && <h3 className="event-comments__heading">{t('eventTable.commentsWaiting')}</h3>}
+          {/* A HELD LETTER IS ONE PRESS here as in the windows of the runs (owner, 21.12.2026, (d)): the card of the next
+              comment takes the focus once this one is decided, and a hand still on the O would decide it too. Taken in
+              the capture phase of a box that draws nothing of its own, so `PendingQueue`, which the other queues share
+              and which is not touched here, never hears the repeat; the arrows are not among the letters, and walk the
+              list held. */}
+          <div className={whole ? 'event-work__comments event-comments__waiting' : 'event-work__comments'} {...letters}>
+            <PendingQueue
+              queue={QUEUE.comments}
+              onlyAbout={String(event)}
+              wholeText
+              warningOf={(one: PendingItem) =>
+                authorHasAResult(one, event, races, results) === false ? t('eventTable.work.authorLost') : null
+              }
+            />
+          </div>
+        </>
+      )}
+      {whole && (
+        <>
+          <h3 className="event-comments__heading">{t('eventTable.commentsPublished')}</h3>
+          {published === null ? (
+            <p className="event-comments__quiet">{t('eventTable.loading')}</p>
+          ) : (
+            <ul className="submissions event-comments" aria-label={t('eventTable.commentsPublished')}>
+              {published.map((one) => (
+                <PublishedComment key={one.comment.id} carried={one} onDelete={() => setAsking(one)} />
+              ))}
+            </ul>
+          )}
+        </>
+      )}
       {next !== undefined && <p className="event-work__next">{nextWords(next, t)}</p>}
     </Prompt>
+  )
+}
+
+/**
+ * ONE PUBLISHED COMMENT, drawn as the card of a comment that waits is drawn above it (`PendingQueue`): who, his number
+ * while there is a profile to lead to (`CommentApi`), the day, the year of an earlier edition where it is one, the three
+ * marks and the whole of its words, and „Obriši”.
+ */
+function PublishedComment({ carried, onDelete }: { carried: CarriedComment; onDelete: () => void }) {
+  const { locale, t } = useI18n()
+  const { comment, from } = carried
+
+  return (
+    <li className="submissions__item pending__item">
+      <div className="pending__head">
+        <div className="pending__who">
+          <h4 className="pending__subject">{comment.who}</h4>
+          <p className="pending__meta">
+            {[
+              ...(comment.memberNumber === null ? [] : [comment.memberNumber]),
+              formatShortDate(comment.date, locale),
+              ...(from === null ? [] : [t('event.fromEdition', { year: from })]),
+            ].join(' · ')}
+          </p>
+        </div>
+        <div className="pending__acts">
+          <ActionButton
+            symbol={SYMBOL.cross}
+            word={t('verification.delete')}
+            className="button button--secondary"
+            /* The visible word inside the name it is read by (WCAG 2.2 SC 2.5.3). */
+            name={t('verification.deleteNamed', { name: comment.who })}
+            onClick={onDelete}
+          />
+        </div>
+      </div>
+      <dl className="pending__marks">
+        {RATING_MARKS.map((mark) => (
+          <div key={mark}>
+            <dt>{t(`event.rating.${mark}`)}</dt>
+            <dd>
+              <Stars label={t(`event.rating.${mark}`)} value={comment.rating[mark]} />
+            </dd>
+          </div>
+        ))}
+        <div>
+          <dt>{t('event.rating.overall')}</dt>
+          <dd className="pending__overall">
+            {rated(comment.rating) ? formatNumber(overall(comment.rating), locale, 1) : t('event.rating.unrated')}
+          </dd>
+        </div>
+      </dl>
+      {comment.body !== '' && <p className="pending__body">{comment.body}</p>}
+    </li>
   )
 }
