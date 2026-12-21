@@ -36,7 +36,8 @@ class BankStatementConstraintsTest extends DatabaseTest {
 		}
 	}
 
-	static final List<String> TABLES = List.of("bank_statement", "bank_statement_line", "bank_statement_line_unbound");
+	static final List<String> TABLES = List.of("bank_statement", "bank_statement_line", "bank_statement_line_man_gone",
+			"bank_statement_line_unbound");
 
 	private static final String THE_MODERATOR = "(select id from account where email = 'izvod@primer.rs')";
 
@@ -91,6 +92,12 @@ class BankStatementConstraintsTest extends DatabaseTest {
 	private static String unboundWithId(String id, String line, String competitor) {
 		return "insert into bank_statement_line_unbound (id, line_id, competitor_id, unbound_at, unbound_by_name)"
 				+ " values (" + id + ", " + line + ", " + competitor + ", now(), 'Blagajnik Probni')";
+	}
+
+	/** A line whose man went, and when (V127): the line and the moment, and no key to either. */
+	private static String manGone(String id, String line, String at) {
+		return "insert into bank_statement_line_man_gone (id, line_id, gone_at) values (" + id + ", " + line + ", "
+				+ at + ")";
 	}
 
 	private static final String THE_LINE = "(select id from bank_statement_line where order_number = 'A')";
@@ -218,6 +225,14 @@ class BankStatementConstraintsTest extends DatabaseTest {
 								"999999", "'Blagajnik Probni'")),
 				Violation.of("bank_statement_line_unbound_pk",
 						unboundWithId("(select id from bank_statement_line_unbound limit 1)", THE_LINE, "null")),
+				/* A LINE WHOSE MAN WENT (V127): the line and the moment, both given, and the key its own. */
+				Violation.notNull("bank_statement_line_man_gone_id_not_null", "id", manGone("null", THE_LINE, "now()")),
+				Violation.notNull("bank_statement_line_man_gone_line_id_not_null", "line_id",
+						manGone("default", "null", "now()")),
+				Violation.notNull("bank_statement_line_man_gone_gone_at_not_null", "gone_at",
+						manGone("default", THE_LINE, "null")),
+				Violation.of("bank_statement_line_man_gone_pk",
+						manGone("(select id from bank_statement_line_man_gone limit 1)", THE_LINE, "now()")),
 				/* ONE ROW A LINE AND A MAN WHO STANDS; the rows of men who went (key empty) are not counted. */
 				Violation.of("bank_statement_line_unbound_one_man_once",
 						unbound(THE_LINE, THE_MEMBER, "now()", "null", "'Blagajnik Drugi'")));
@@ -247,6 +262,7 @@ class BankStatementConstraintsTest extends DatabaseTest {
 		db.sql("insert into bank_statement_line (statement_id, position, order_number, payer, amount, purpose, season)"
 				+ " values (" + THE_STATEMENT + ", 9, 'Z', 'P', 10.00, '', 2028)").update();
 		db.sql(unbound(THE_LINE, THE_MEMBER, "now()", THE_MODERATOR, "'Blagajnik Probni'")).update();
+		db.sql(manGone("default", THE_LINE, "now()")).update();
 	}
 
 	@ParameterizedTest
@@ -299,6 +315,8 @@ class BankStatementConstraintsTest extends DatabaseTest {
 						"'Blagajnik Probni'"),
 				/* The first line unbound from a man since deleted: his key is empty and the row stays (N3). */
 				unbound(THE_LINE, "null", "now()", "null", "'Blagajnik Probni'"),
+				/* The first line, whose man went, and again for a second man who went (V127). */
+				manGone("default", THE_LINE, "now()"),
 				/* The statement of another day with the same number, which a new year starts again. */
 				statement("'105-0000000003284-71', 1, date '2027-01-05', now(), null, 'Blagajnik Probni'"));
 	}

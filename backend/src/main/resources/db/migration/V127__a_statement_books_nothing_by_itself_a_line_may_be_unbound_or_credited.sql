@@ -37,10 +37,22 @@
  * him when it waits and names him alone, which is read off the men that stand, so the moment he goes the line names
  * nobody, and nothing but the line could say that it ever named him: without it the line meets the definition of
  * „Verovatno nije članarina” (phase 3 (e), „ni poziv na broj ni ime uplatioca ne odgovaraju nijednom članu ni
- * prijavi”) and lands in the wrong group (review of PR 943, V1, 21.12.2026). So the line itself keeps WHEN the man
- * it was paired with went: one column, on the line, with no key to anybody, which therefore cannot go with him.
- * Written by the one road that deletes a member (`CompetitorWriteApi.takeAway`), over the lines that wait and that
- * were paired with him at that moment.
+ * prijavi”) and lands in the wrong group (review of PR 943, V1, 21.12.2026). So a row of its own says WHICH LINE
+ * was paired with a man who went, and WHEN: the line and the moment, and nothing of him. Written by the one road
+ * that deletes a member (`CompetitorWriteApi.takeAway`), over the lines that wait and that were paired with him at
+ * that moment.
+ *
+ * NOT A COLUMN ON THE LINE, AND NO FOREIGN KEY AT ALL. Until review of PR 943, round 3, this was a column on the
+ * line, so the deleting wrote the row of the line, and every road that holds a line beside another row (a
+ * confirmation, „Odveži stavku”, a booking for a partner through „Ispravi”) made a new cycle of locks with it, three
+ * rounds in a row. A key from this table to the line would take a share lock on the row of the line with every
+ * insert, the same lock under another name, and a key to the man would go with him; so there is neither, and the
+ * deleting only reads lines and inserts here. Lines are never deleted by the portal, so the row has nobody to
+ * outlive.
+ *
+ * NOTHING OF HIM, NEITHER HIS NAME NOR HIS NUMBER: „Kod izričitog brisanja mora se ukloniti i članski broj, i
+ * obrisati veza broj naspram osobe” (PDL, P23). The line itself is a money trace the portal keeps anyway, and this
+ * row adds only that it was paired with somebody who is gone.
  *
  *
  * A LINE CREDITED TO THE BALANCE
@@ -66,8 +78,6 @@ alter table bank_statement_line add column credited_at timestamptz;
 alter table bank_statement_line add column credited_by bigint;
 
 alter table bank_statement_line add column credited_by_name text collate sr_latn;
-
-alter table bank_statement_line add column paired_member_left_at timestamptz;
 
 alter table bank_statement_line
     add constraint bank_statement_line_credited_by_fk foreign key (credited_by) references account (id)
@@ -113,9 +123,18 @@ create index bank_statement_line_unbound_competitor_idx on bank_statement_line_u
 
 create index bank_statement_line_unbound_by_idx on bank_statement_line_unbound (unbound_by);
 
-comment on column bank_statement_line.paired_member_left_at is
-    'When the man this line waited paired with was deleted (owner, 20.12.2026, phase 3 (a): the line stays without a '
-        'candidate in „Ručna provera”). No key to him, so it outlives him. Empty for every other line.';
+create table bank_statement_line_man_gone (
+    id      bigserial,
+    line_id bigint      not null,
+    gone_at timestamptz not null,
+
+    constraint bank_statement_line_man_gone_pk primary key (id)
+);
+
+comment on table bank_statement_line_man_gone is
+    'A line of a bank statement that waited paired with a man who was then deleted, and when (owner, 20.12.2026, '
+        'phase 3 (a): the line stays without a candidate in „Ručna provera”). No foreign key, so the deleting takes no '
+        'lock on the line, and nothing of the man (PDL, P23).';
 
 comment on table bank_statement_line_unbound is
     'A line of a bank statement unbound from the man it was paired with, with who and when (owner, 20.12.2026: '

@@ -286,18 +286,44 @@ class StatementApi {
 	}
 
 	/**
-	 * THE LINES THAT WAIT AND ARE PAIRED WITH A MAN WHO IS ABOUT TO BE DELETED REMEMBER THAT HE WENT (owner, 20.12.2026,
-	 * phase 3 (a): „ako se član obriše, stavka ostaje bez kandidata u „Ručnoj proveri””, and not in „Verovatno nije
-	 * članarina”, which is a line that never named anybody, phase 3 (e)). Called by the one road that deletes a member,
-	 * BEFORE the delete, because who a line names is read off the men that stand.
+	 * THE LINES PAIRED WITH A MAN WHO IS ABOUT TO BE DELETED ARE WRITTEN DOWN, AND NOT ONE OF THEM IS TOUCHED (owner,
+	 * 20.12.2026, phase 3 (a): „ako se član obriše, stavka ostaje bez kandidata u „Ručnoj proveri””, and not in
+	 * „Verovatno nije članarina”, which is a line that never named anybody, phase 3 (e)). Called by the one road that
+	 * deletes a member, BEFORE the delete, because who a line names is read off the men that stand.
 	 *
-	 * <p>The line is written only while it waits, so a line a payment settled meanwhile keeps what it is; nothing is
-	 * written for a man no line is paired with, which is almost every deletion.
+	 * <p><b>A row of its own, with no key to anybody, and never a write into the line.</b> Until review of PR 943,
+	 * round 3, the deleting wrote the row of the line, and every road that holds a line beside another row (a
+	 * confirmation, „Odveži stavku”, a booking for the partner through „Ispravi”) made a new order of locks with it:
+	 * three rounds, three cycles, each closed by an order and each order opening the next. Here the deleting only
+	 * READS the lines (a plain read takes no lock in Postgres) and INSERTS into
+	 * {@code bank_statement_line_man_gone}, which has no foreign key at all: a key to the line would take a share
+	 * lock on the line's row with every insert, which is the old write under another name.
+	 *
+	 * <p><b>What the row holds is the line and the moment, and nothing of him</b>: „Kod izričitog brisanja mora se
+	 * ukloniti i članski broj, i obrisati veza broj naspram osobe” (PDL, P23), so neither his name nor his number is
+	 * kept to be matched again later; the line itself is a money trace the portal keeps anyway.
+	 *
+	 * <p><b>Paired is asked by the one function that pairs</b> ({@link #pairedWith}), and not through the word a line
+	 * waits with, so the deletion of a man does not read the price list (review of PR 943, round 2, N2). A line that
+	 * a payment settles a moment later keeps its row and nothing reads it: only lines that are open are told why they
+	 * wait. Nothing is written for a man no line is paired with, which is almost every deletion.
 	 */
-	void rememberThatHeWent(long gone) {
-		for (Line line : paired().getOrDefault(gone, List.of())) {
-			db.sql("update bank_statement_line set paired_member_left_at = ? where id = ? and not " + SETTLED_LINE)
-					.params(Timestamp.from(clock.instant()), line.id()).update();
+	void writeDownTheLinesPairedWith(long gone) {
+		List<Stored> lines = open();
+
+		if (lines.isEmpty()) {
+			return;
+		}
+
+		List<Known> known = known(everybody());
+		Map<Long, Set<Long>> unbound = unbound();
+		Timestamp now = Timestamp.from(clock.instant());
+
+		for (Stored one : lines) {
+			if (pairedWith(read(one, known, unbound)).filter(man -> man == gone).isPresent()) {
+				db.sql("insert into bank_statement_line_man_gone (line_id, gone_at) values (?, ?)")
+						.params(one.id(), now).update();
+			}
 		}
 	}
 
@@ -421,6 +447,13 @@ class StatementApi {
 	 * <p>Only a line that waits and is paired with exactly this man: the decision is about „uparena uplata”, and a
 	 * line naming two namesakes is paired with nobody. The line is taken {@code for update}, the lock every booking
 	 * and „Nije članarina” take on it.
+	 *
+	 * <p><b>His row first, then the line</b>, the order every booking takes them in ({@link PaymentApi#booked}). The
+	 * row this writes names him by a foreign key, so it needs his row too, and taken in the other order (the line,
+	 * then his row through the key) it waited for a deletion of him that had begun: a cycle while the deletion wrote
+	 * the line (review of PR 943, round 3, V1), and a foreign key refused with a 500 once it no longer did (round 2,
+	 * S2, measured before the deletion wrote anything). Held first, it waits for the deletion to end and then finds a
+	 * line that no longer names him, which is a refusal in order.
 	 */
 	@PostMapping("/api/statements/lines/{id}/unbind")
 	@RightIsNeeded("queue:payments")
@@ -431,6 +464,11 @@ class StatementApi {
 		}
 
 		return inOneTransaction.execute(committing -> {
+			/* OPTIONAL: a man who is gone, or never was, is no row to hold; the line below then names somebody else
+			   or nobody, and is refused as not his. */
+			db.sql("select id from competitor where id = ? for update").param(typed.competitorId()).query(Long.class)
+					.optional();
+
 			Optional<Boolean> settled = settledUnderLock(id);
 
 			if (settled.isEmpty()) {
@@ -626,7 +664,7 @@ class StatementApi {
 			+ " balance_entry b where b.statement_line_id = l.id and b.reason = 'overpayment' order by b.id desc"
 			+ " limit 1) end),"
 			+ " l.set_aside_at is not null, l.payment_id is not null, l.credited_at is not null,"
-			+ " l.paired_member_left_at is not null"
+			+ " exists (select 1 from bank_statement_line_man_gone g where g.line_id = l.id)"
 			+ " from bank_statement_line l"
 			+ " join bank_statement s on s.id = l.statement_id"
 			+ " left join payment p on p.id = l.payment_id";
@@ -709,12 +747,8 @@ class StatementApi {
 		Map<String, Integer> pairs = new HashMap<>();
 
 		for (Stored one : open()) {
-			Open read = read(one, known, unbound);
-
-			if (!read.alreadyRecorded() && read.suggested().candidates().size() == 1) {
-				pairs.merge(pairOf(read.suggested().candidates().getFirst().competitorId(), one.season()), 1,
-						Integer::sum);
-			}
+			pairedWith(read(one, known, unbound)).ifPresent(man -> pairs.merge(pairOf(man, one.season()), 1,
+					Integer::sum));
 		}
 
 		return lines.stream().map(one -> {
@@ -738,6 +772,19 @@ class StatementApi {
 
 			return line(one, WAITING, null, read.suggested().candidates(), why(read, known, onSale, pairs));
 		}).toList();
+	}
+
+	/**
+	 * THE ONE MAN A LINE THAT IS NOT SETTLED IS PAIRED WITH: it waits (it is not „already recorded”) and names him
+	 * alone. Asked here once, by the count of two lines of one man ({@link #seen}) and by the deletion of a man
+	 * ({@link #writeDownTheLinesPairedWith}), so the two cannot part; {@link #paired} reads the same off the line it
+	 * answers (state {@code waiting} and one candidate).
+	 */
+	private static Optional<Long> pairedWith(Open read) {
+		List<Candidate> candidates = read.suggested().candidates();
+
+		return read.alreadyRecorded() || candidates.size() != 1 ? Optional.empty()
+				: Optional.of(candidates.getFirst().competitorId());
 	}
 
 	private static String pairOf(long competitorId, int season) {

@@ -439,6 +439,9 @@ class KeysAndIndexesTest extends DatabaseTest {
 							+ " printed on two statements is one line"),
 			new Key("bank_statement_line_one_position_once", false,
 					"the place of a payment on its statement, as the bank printed it; read, never moved"),
+			new Key("bank_statement_line_man_gone_pk", false,
+					"a surrogate key: the row names a line and a moment and has no key to anybody, so that the deletion"
+							+ " of a man takes no lock on a line (review of PR 943, round 3)"),
 			new Key("bank_statement_line_unbound_pk", false,
 					"a surrogate key: the row outlives the man it was made for (his key empties, review of PR 943, N3)"),
 			new Key("bank_statement_line_unbound_one_man_once", false,

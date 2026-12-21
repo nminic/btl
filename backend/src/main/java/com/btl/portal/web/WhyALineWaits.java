@@ -43,8 +43,8 @@ final class WhyALineWaits {
 	/**
 	 * The one man the line was paired with was deleted, and the line names nobody now: „ako se član obriše, stavka
 	 * ostaje bez kandidata u „Ručnoj proveri”” (owner, 20.12.2026, phase 3 (a)). Not {@link #NOBODY_NAMED}, which is
-	 * a line that never named anybody (phase 3 (e)); the difference is the only thing the line remembers of him
-	 * ({@code bank_statement_line.paired_member_left_at}, V127), and not who he was.
+	 * a line that never named anybody (phase 3 (e)); the difference is the only thing kept of him, the line and the
+	 * moment he went ({@code bank_statement_line_man_gone}, V127), and not who he was.
 	 */
 	static final String PAIRED_MEMBER_LEFT = "pairedMemberLeft";
 

@@ -239,6 +239,36 @@ class ARegistrationIsDeletedApiTest {
 	}
 
 	/**
+	 * HIS LEAVING WRITES NO LINE (review of PR 943, round 3): which line was paired with him is written down in a table of
+	 * its own, so the row of every line is the very row it was, read by where it stands ({@code ctid}, which every write
+	 * of a row moves; {@code xmin} would not tell, the case being one transaction). And a line taken AFTER he went, by
+	 * the same name, was never paired with him: it names nobody and is „Verovatno nije članarina” (phase 3 (e)).
+	 */
+	@Test
+	void hisLeavingWritesNoLineAndALineTakenAfterHeWentNamesNobody() throws Exception {
+		long lone = competitorNamed(null, "Zivadin", "Jedinstven");
+		account("zivadin@primer.rs", "competitor", lone);
+
+		long before = aLineOf("N5", "ZIVADIN JEDINSTVEN");
+		aLineOf("N7", "KOMUNALNO PREDUZECE");
+		List<String> rows = whereTheLinesStand();
+
+		assertThat(sent(delete("/api/me").with(csrf()), "zivadin@primer.rs").getStatus()).isEqualTo(204);
+
+		assertThat(whereTheLinesStand()).as("no line was written").isEqualTo(rows);
+
+		long after = aLineOf("N6", "ZIVADIN JEDINSTVEN");
+
+		assertThat(wordsOfTheLines()).containsEntry(before, "pairedMemberLeft").containsEntry(after, "nobodyNamed");
+		assertThat(markedAsOneWhoseManWent()).containsExactly(before);
+	}
+
+	private List<String> whereTheLinesStand() {
+		return db.sql("select id || ' ' || ctid::text from bank_statement_line order by id").query(String.class)
+				.list();
+	}
+
+	/**
 	 * A LINE UNBOUND FROM A MAN WHO THEN LEAVES KEEPS WHO UNBOUND IT AND WHEN (owner, 20.12.2026: „zapis ko i kad”;
 	 * review of PR 943, N3), and stays in „Ručna provera” with the word of the unbinding. The row is read off the table
 	 * with his key empty, and the word is read off the screen's list.
@@ -329,7 +359,7 @@ class ARegistrationIsDeletedApiTest {
 
 	/** The lines that remember that the man they were paired with went. */
 	private List<Long> markedAsOneWhoseManWent() {
-		return db.sql("select id from bank_statement_line where paired_member_left_at is not null order by id")
+		return db.sql("select distinct line_id from bank_statement_line_man_gone order by line_id")
 				.query(Long.class).list();
 	}
 

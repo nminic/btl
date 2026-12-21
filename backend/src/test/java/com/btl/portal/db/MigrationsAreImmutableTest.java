@@ -1075,10 +1075,12 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   on 20.12.2026), the who and when of a credit, and the table of unbinding. Measured over the rows production
 			   holds (AStatementLineCarriedOverTest). Changed in place on 21.12.2026 for the review of PR 943 (V1: the line
 			   remembers that the man it was paired with went; N3: the row of an unbinding outlives the man it names), while it had
-			   been applied to no database (production and QA at 126, read only over ssh on 21.12.2026). Pinned LAST, when the
-			   file was final (CLAUDE.md, section 9). */
+			   been applied to no database (production and QA at 126, read only over ssh on 21.12.2026). Changed in place again
+			   the same day for round 3 of that review: the column on the line became a table of its own with no key, so the
+			   deletion of a man writes no line (production and QA still at 126, read again only over ssh). Pinned LAST, when
+			   the file was final (CLAUDE.md, section 9). */
 			new Applied("127", "V127__a_statement_books_nothing_by_itself_a_line_may_be_unbound_or_credited.sql",
-					2145533522));
+					-260106346));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

@@ -408,14 +408,16 @@ class CompetitorWriteApi {
 
 	/**
 	 * HIS ROW IS HELD BEFORE ANYTHING ELSE THAT DELETING TOUCHES, and it is held here, in the one act, so that no road to
-	 * it can forget (review of PR 943, round 2, V1). Booking a payment takes the row of the member and then the row of
-	 * the line of a statement ({@link PaymentApi#booked}, {@link StatementApi#confirmReliable}); the deleting now writes the
-	 * row of a line too ({@link StatementApi#rememberThatHeWent}), so a road that took the line before the member
-	 * made a cycle with every booking, and Postgres ended it by throwing one of the two out: measured with real beans,
-	 * {@code deadlock detected}, and the cashier read a 500. The roads that held him before calling
-	 * ({@link MeLeavingApi}, {@link ARegistrationIsDeletedApi}, {@link ProfilesPastTheirKeepingAreDeleted}) take the
-	 * same row again and wait for nobody; the administration's own road and {@link UnconfirmedAccountsAreSwept}, which
-	 * held only his account, now take it here.
+	 * it can forget (review of PR 943, round 2, V1). A deletion that has begun owns its man: a booking of a payment for
+	 * him, a confirmation of his line or „Odveži stavku” takes his row first ({@link PaymentApi#booked},
+	 * {@link StatementApi#confirmReliable}, {@link StatementApi#unbind}), so it waits for the deletion to end and then
+	 * finds a line that names nobody and says that its man went, which it refuses in order, instead of booking a payment
+	 * for a man whose deletion has already decided. The deleting no longer touches the row of any line
+	 * ({@link StatementApi#writeDownTheLinesPairedWith}, review of PR 943, round 3), so this hold is about that outcome
+	 * and not about a cycle. The roads that held him before calling ({@link MeLeavingApi},
+	 * {@link ARegistrationIsDeletedApi}, {@link ProfilesPastTheirKeepingAreDeleted}) take the same row again and wait
+	 * for nobody; the administration's own road and {@link UnconfirmedAccountsAreSwept}, which held only his account,
+	 * take it here.
 	 */
 	private void holdTheMember(long gone) {
 		db.sql("select id from competitor where id = ? for update").param(gone).query(Long.class).optional();
@@ -457,8 +459,9 @@ class CompetitorWriteApi {
 		/* AND WHICH LINE OF A BANK STATEMENT WAS PAIRED WITH HIM: who a line names is read off the men that stand, so
 		   once he goes the line names nobody and nothing could say it ever named him (owner, 20.12.2026, phase 3
 		   (a): „ako se član obriše, stavka ostaje bez kandidata u „Ručnoj proveri””). Here, as the road every
-		   deletion of a member takes. */
-		statements.rememberThatHeWent(gone);
+		   deletion of a member takes; written down in a table of its own and never into the line, so the deleting
+		   holds no row of a line (review of PR 943, round 3). */
+		statements.writeDownTheLinesPairedWith(gone);
 
 		/* AND THE QUEUE ROW OF THE LOGO OF A TEAM HE IS THE ONLY ONE IN, taken before the delete below: that statement
 		   writes the row of every team that names him in `admin_id` (`team_admin_fk`, `on delete set null`) and the

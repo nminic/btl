@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * and 3 set aside, every one with {@code waits_because} empty. QA may hold a line that waited with a reason, so one
  * such line is here too: the column goes and the line stays, and nothing else about any line moves. The new columns
  * of the credit are empty on every line, and the checks on them hold over all of them, which is the proof that the
- * new rules meet the old rows; and the table of unbinding starts empty.
+ * new rules meet the old rows; and the tables of unbinding and of the lines whose man went start empty.
  */
 class AStatementLineCarriedOverTest extends DatabaseTest {
 
@@ -28,9 +28,9 @@ class AStatementLineCarriedOverTest extends DatabaseTest {
 	@BeforeEach
 	void linesAsTheyStoodBeforeV127() {
 		jdbc.execute("drop table bank_statement_line_unbound");
+		jdbc.execute("drop table bank_statement_line_man_gone");
 		jdbc.execute("alter table bank_statement_line drop column credited_at cascade,"
-				+ " drop column credited_by cascade, drop column credited_by_name cascade,"
-				+ " drop column paired_member_left_at cascade");
+				+ " drop column credited_by cascade, drop column credited_by_name cascade");
 		jdbc.execute("alter table bank_statement_line add column waits_because text,"
 				+ " add constraint bank_statement_line_waits_for_a_known_reason check (waits_because in"
 				+ " ('noReference', 'unknownReference', 'anotherSeason', 'notInDinars', 'notTheExpectedAmount',"
@@ -72,8 +72,8 @@ class AStatementLineCarriedOverTest extends DatabaseTest {
 		assertThat(db.sql("select count(*) from information_schema.columns where table_name = 'bank_statement_line'"
 				+ " and column_name = 'waits_because'").query(Long.class).single()).as("the kept reason stayed").isZero();
 		assertThat(db.sql("select count(*) from bank_statement_line_unbound").query(Long.class).single()).isZero();
-		assertThat(db.sql("select count(*) from bank_statement_line where paired_member_left_at is not null")
-				.query(Long.class).single()).as("no line is marked as one whose man went").isZero();
+		assertThat(db.sql("select count(*) from bank_statement_line_man_gone").query(Long.class).single())
+				.as("no line is marked as one whose man went").isZero();
 
 		/* AND THE NEW RULES ARE RULES OVER THEM: a booked line cannot also be credited. */
 		org.assertj.core.api.Assertions.assertThatThrownBy(() -> db.sql("update bank_statement_line set credited_at ="
