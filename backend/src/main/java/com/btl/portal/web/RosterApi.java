@@ -84,6 +84,12 @@ class RosterApi {
 	 */
 	static final int DAYS_BEFORE_A_REMINDER = 7;
 
+	/**
+	 * How long after a reminder went the man stays out of the work list (owner, 19.12.2026: „pa na svakih 14 dana …
+	 * Posle slanja izlazi iz liste na 14 dana”).
+	 */
+	static final int DAYS_BETWEEN_TWO_REMINDERS = 14;
+
 	/** The five kinds of the work list (owner, 19.12.2026: „Uplate, Biografije, Fotografije, Nepotvrđene
 	 *  prijave, Podsetnici”). */
 	static final String PAYMENT = "payment";
@@ -256,6 +262,13 @@ class RosterApi {
 	 * @param aPaymentHoldsTheDeletion whether „Obriši prijavu” would delete him but for a line of a statement that
 	 *                     waits and is paired with him: „uparena nepotvrđena uplata blokira „Obriši prijavu” dok se ne
 	 *                     razreši ili odveže” (owner, 20.12.2026), so the screen draws the action dimmed and says why
+	 * @param letter       which letter stands in the first place of the column Akcije, by the word
+	 *                     {@link TheLettersSent.Kind} keeps, and absent where none does ({@link WhichLetter})
+	 * @param mayReset     whether „Reset lozinke” stands in its second place ({@link WhichLetter#mayReset})
+	 * @param lastSent     when each of the four letters last went to his account, by the word of its kind, with the
+	 *                     key of that sending, which the window sends back so that a newer one is refused (V128;
+	 *                     owner, 21.12.2026, „Poslednje slanje” and „Server odbija drugo slanje ako je u međuvremenu
+	 *                     poslato novije”)
 	 */
 	record Competitor(long competitorId,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String memberNumber,
@@ -279,7 +292,24 @@ class RosterApi {
 			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean mayBeDeleted,
 			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean aPaymentHoldsTheDeletion,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String bio,
-			@JsonInclude(JsonInclude.Include.NON_NULL) String photo) {
+			@JsonInclude(JsonInclude.Include.NON_NULL) String photo,
+			@JsonInclude(JsonInclude.Include.NON_NULL) String letter,
+			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean mayReset,
+			@JsonInclude(JsonInclude.Include.NON_NULL) Map<String, Sent> lastSent) {
+	}
+
+	/**
+	 * One letter that went (V128): the key of the sending, and when.
+	 *
+	 * @param afterTheAddress present, and true, where the sending was the letter after the address was confirmed (owner,
+	 *                        21.12.2026, tačka k: it is shown as the last sending of a reminder, and the work list does not
+	 *                        count it), so the window can say when the next one comes
+	 */
+	record Sent(long id, Instant at, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean afterTheAddress) {
+
+		Sent(long id, Instant at) {
+			this(id, at, null);
+		}
 	}
 
 	/**
@@ -310,13 +340,22 @@ class RosterApi {
 		Map<Long, List<Paid>> paid = rights.money() ? paid() : Map.of();
 		Map<Long, List<Change>> changes = rights.money() ? changes() : Map.of();
 		Map<Long, List<StatementApi.Line>> paired = statements.paired();
-		Map<Long, List<Task>> tasks = tasks(rows, held, paired, now);
+		Map<Long, Map<String, Sent>> sent = sent();
 		CategoryOfASeason.Book categoryBook = categories.everybody();
 
 		Map<Long, Currency> monies = rows.stream().collect(
 				Collectors.toMap(Row::id, one -> Currency.of(one.countryCode())));
-		Map<Long, Balance.Money> books = rights.money() ? book.forEveryOneOf(monies) : Map.of();
-		List<MembershipPrice.Row> priceList = rights.money() ? priceRows.all() : List.of();
+		/* THE BOOK AND THE PRICE LIST ARE READ FOR EVERY READER, because whether a man's balance covers the fee decides
+		   his reminder (tačka m), and a reader with the members right alone is shown the letter and the task. What
+		   is shown of the money still follows `rights.money()`. */
+		Map<Long, Balance.Money> books = book.forEveryOneOf(monies);
+		List<MembershipPrice.Row> priceList = priceRows.all();
+		Map<Long, MembershipPrice.Price> prices = rows.stream().collect(Collectors.toMap(Row::id,
+				one -> MembershipPrice.on(priceList, today, one.birthYear(), sold, monies.get(one.id()))));
+		Map<Long, Boolean> balanceCovers = rows.stream().collect(Collectors.toMap(Row::id,
+				one -> WhichLetter.balanceCovers(
+						new Balance.Money(prices.get(one.id()).amount(), monies.get(one.id())), books.get(one.id()))));
+		Map<Long, List<Task>> tasks = tasks(rows, held, paired, sent, balanceCovers, sold, now);
 		Set<Long> deletable = rights.members() ? neverMembers.whoOf(monies.keySet()) : Set.of();
 
 		List<Competitor> competitors = rows.stream().map(one -> {
@@ -332,8 +371,7 @@ class RosterApi {
 					.filter(task -> rights.task(task.kind())).toList();
 
 			Currency currency = monies.get(one.id());
-			MembershipPrice.Price price = rights.money()
-					? MembershipPrice.on(priceList, today, one.birthYear(), sold, currency) : null;
+			MembershipPrice.Price price = rights.money() ? prices.get(one.id()) : null;
 
 			return new Competitor(one.id(), one.memberNumber(), one.firstName(), one.lastName(), one.gender(),
 					one.registeredOn(), List.copyOf(his), open,
@@ -354,7 +392,14 @@ class RosterApi {
 					rights.members() ? deletable.contains(one.id()) && !paired.containsKey(one.id()) : null,
 					rights.members() ? deletable.contains(one.id()) && paired.containsKey(one.id()) : null,
 					rights.picture() ? stateOf(one.bioApproved(), rights.profiles() && hasTask(open, BIO)) : null,
-					rights.picture() ? stateOf(one.photoApproved(), rights.profiles() && hasTask(open, PHOTO)) : null);
+					rights.picture() ? stateOf(one.photoApproved(), rights.profiles() && hasTask(open, PHOTO)) : null,
+					rights.members() ? WhichLetter.onTheEnvelope(one.invitation(), one.emailConfirmed(),
+							one.memberNumber() != null,
+							held.getOrDefault(one.id(), List.of()).stream().anyMatch(was -> was.season() == sold),
+							paired.containsKey(one.id()), balanceCovers.get(one.id()))
+							.map(TheLettersSent.Kind::column).orElse(null) : null,
+					rights.members() ? WhichLetter.mayReset(one.invitation(), one.emailConfirmed()) : null,
+					rights.members() ? theWindowsShow(sent.getOrDefault(one.id(), Map.of())) : null);
 		}).toList();
 
 		return new Roster(sold, competitors);
@@ -485,6 +530,42 @@ class RosterApi {
 	}
 
 	/**
+	 * WHEN EACH LETTER LAST WENT TO EACH MAN'S ACCOUNT (V128), by his key and the word of the kind: the newest
+	 * sending of every kind, its key and its moment.
+	 */
+	private Map<Long, Map<String, Sent>> sent() {
+		Map<Long, Map<String, Sent>> sent = new HashMap<>();
+
+		db.sql("select a.competitor_id, l.kind, l.id, l.sent_at from letter_sent l"
+						+ " join account a on a.id = l.account_id"
+						+ " where a.competitor_id is not null"
+						+ " and l.id = (select max(newer.id) from letter_sent newer"
+						+ "   where newer.account_id = l.account_id and newer.kind = l.kind)")
+				.query((row, i) -> sent.computeIfAbsent(row.getLong(1), any -> new HashMap<>())
+						.put(row.getString(2), new Sent(row.getLong(3), row.getTimestamp(4).toInstant())))
+				.list();
+
+		return sent;
+	}
+
+	/**
+	 * WHAT THE WINDOWS SHOW as the last sending of each letter: the window of the reminder shows the newest of the
+	 * reminders and of the letter after the address (owner, 21.12.2026, tačka i: it „računa kao slanje podsetnika u
+	 * prozoru „poslednje slanje””). The work list does not read this; it reads {@code sent} as it is (tačka k).
+	 */
+	private static Map<String, Sent> theWindowsShow(Map<String, Sent> sent) {
+		Map<String, Sent> shown = new HashMap<>(sent);
+		Sent after = shown.remove(TheLettersSent.Kind.AFTER_THE_ADDRESS.column());
+		Sent reminder = shown.get(TheLettersSent.Kind.REMINDER.column());
+
+		if (after != null && (reminder == null || after.id() > reminder.id())) {
+			shown.put(TheLettersSent.Kind.REMINDER.column(), new Sent(after.id(), after.at(), true));
+		}
+
+		return Map.copyOf(shown);
+	}
+
+	/**
 	 * EVERY TASK OF THE WORK LIST, of every kind, before the reader's rights take theirs out.
 	 *
 	 * <ul>
@@ -498,12 +579,17 @@ class RosterApi {
 	 * <li><b>A reminder</b> (owner, 19.12.2026): „za čoveka koji je potvrdio adresu, nije član sezone u
 	 * prodaji, registrovan je pre više od 7 dana i nije dobio podsetnik u poslednjih 14 dana”, and, of the
 	 * same day, „U radnu listu kao „Podsetnik” ulaze samo nove prijave, ljudi koji nikad nisu bili članovi”,
-	 * and „Podsetnik za uplatu nije primenljiv dok postoji uplata koja čeka potvrdu”. No reminder is recorded
-	 * anywhere yet (phase 4), so none was sent in the last 14 days and that clause takes nobody out today.
+	 * and „Podsetnik za uplatu nije primenljiv dok postoji uplata koja čeka potvrdu”. A reminder that went (V128)
+	 * takes him out for fourteen days from its sending, and the task begins on the later of the two days. <b>Only a
+	 * reminder is counted, never the letter sent after the address was confirmed</b> (owner, 21.12.2026, tačka k:
+	 * „prvi podsetnik u radnoj listi dolazi 7 dana posle registracije, kako je odlučeno 19.12.2026, a pismo posle potvrde
+	 * adrese se ne računa za rok radne liste ... Sledeći podsetnici idu 14 dana posle prethodnog podsetnika”), and
+	 * never the letter that says the balance covers the fee (tačka l), which is written nowhere.
 	 * </ul>
 	 */
 	private Map<Long, List<Task>> tasks(List<Row> rows, Map<Long, List<Held>> held,
-			Map<Long, List<StatementApi.Line>> paired, ZonedDateTime now) {
+			Map<Long, List<StatementApi.Line>> paired, Map<Long, Map<String, Sent>> sent,
+			Map<Long, Boolean> balanceCovers, int sold, ZonedDateTime now) {
 		Map<Long, List<Task>> tasks = new HashMap<>();
 
 		paired.forEach((competitor, lines) -> lines.forEach(line -> tasks
@@ -535,10 +621,25 @@ class RosterApi {
 
 			/* No test of `registeredAt` against nothing: it is null only with no account, and then the address is
 			   not confirmed, so the first term has already said no. */
-			if (one.emailConfirmed() && neverAMember && !paymentWaits && !one.registeredAt().isAfter(reminderFrom)) {
-				his.add(new Task(REMINDER,
-						LocalDate.ofInstant(one.registeredAt(), SeasonClock.ZONE).plusDays(DAYS_BEFORE_A_REMINDER),
-						null, null, null));
+			Sent lastReminder = sent.getOrDefault(one.id(), Map.of()).get(TheLettersSent.Kind.REMINDER.column());
+			Instant again = lastReminder == null ? null
+					: lastReminder.at().plus(java.time.Duration.ofDays(DAYS_BETWEEN_TWO_REMINDERS));
+
+			/* THE QUESTION „DOES HE GET A REMINDER” IS PUT TO THE FUNCTION THE ROW AND THE ROUTE ASK (owner, 21.12.2026, tačka
+			   m), so a man whose balance covers the fee is in the list neither. The list adds only its own terms: a man
+			   who was never a member, and the days. */
+			boolean aReminderIsHis = WhichLetter.onTheEnvelope(one.invitation(), one.emailConfirmed(),
+					one.memberNumber() != null,
+					held.getOrDefault(one.id(), List.of()).stream().anyMatch(was -> was.season() == sold),
+					paymentWaits, balanceCovers.get(one.id()))
+					.filter(TheLettersSent.Kind.REMINDER::equals).isPresent();
+
+			if (aReminderIsHis && neverAMember && !one.registeredAt().isAfter(reminderFrom)
+					&& (again == null || !again.isAfter(now.toInstant()))) {
+				LocalDate firstDue = LocalDate.ofInstant(one.registeredAt(), SeasonClock.ZONE).plusDays(DAYS_BEFORE_A_REMINDER);
+				LocalDate dueAgain = again == null ? firstDue : LocalDate.ofInstant(again, SeasonClock.ZONE);
+
+				his.add(new Task(REMINDER, dueAgain.isAfter(firstDue) ? dueAgain : firstDue, null, null, null));
 			}
 
 			his.sort(Comparator.comparing(Task::since));

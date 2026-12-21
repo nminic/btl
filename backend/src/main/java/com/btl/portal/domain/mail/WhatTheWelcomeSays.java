@@ -9,10 +9,12 @@ import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.text.MessageFormat;
+import java.util.EnumSet;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.Set;
 
 /**
  * THE LETTER A MEMBER IS SENT THE MOMENT HIS ADDRESS IS CONFIRMED, AND WHICH OF SIX IT IS.
@@ -119,6 +121,34 @@ public final class WhatTheWelcomeSays {
 		return Optional.of(paysInEuro ? Letter.WITH_PAYPAL : Letter.WITH_A_SLIP);
 	}
 
+	/**
+	 * THE LETTERS THAT ASK FOR MONEY, the ones a reminder of an unpaid fee is (owner, 19.12.2026: „Podsetnik je
+	 * postojeće pismo sa podacima za uplatu”): B and C. D, E and F say a season is already his, and there is
+	 * nothing to remind him of. <b>G, the letter that says his balance covers the fee, is not one</b>: it has no data
+	 * for a payment, and the owner, 21.12.2026, Takmičari faza 4, tačka l: „Pismo „balans pokriva” (bez podataka za
+	 * uplatu) se ne računa kao slanje podsetnika, ni za prozor ni za rok.” So it is written down nowhere as a
+	 * reminder, and the column Akcije has no reminder to send to a man whose balance covers the fee.
+	 */
+	public static final Set<Letter> ASKING_FOR_MONEY = EnumSet.of(Letter.WITH_A_SLIP, Letter.WITH_PAYPAL);
+
+	/**
+	 * A LETTER SENT AGAIN AS A REMINDER: its first sentence, the thanks for a confirmed address, is the reminder's own
+	 * (owner, 21.12.2026, chosen with my recommendation, „Podsetnik za neuplaćenu članarinu dobija svoju prvu
+	 * rečenicu”; the words are mine and go to the proofreader), and the rest of the letter is as it is. Every letter
+	 * that asks for money begins with that one sentence and an empty line, and the reminder keeps the empty line.
+	 */
+	public static Said asAReminder(Said letter, MailLanguage in, int season) {
+		String opening = new MessageFormat(words(in).getString("reminder.opening"), Locale.ROOT)
+				.format(new Object[] {String.valueOf(season)});
+
+		return new Said(letter.subject(), opening + letter.body().substring(letter.body().indexOf('\n')));
+	}
+
+	/** The reference a payment of this member for this season is recognised by: the season and his number, ten digits. */
+	public static String referenceOf(int season, String memberNumber) {
+		return season + memberNumber;
+	}
+
 	/** The address of „Moja članarina" in the reader's language, built like every other link. */
 	public static String membershipPage(Portal portal, MailLanguage in) {
 		return portal.address() + in.prefix() + MEMBERSHIP_PAGE;
@@ -138,11 +168,22 @@ public final class WhatTheWelcomeSays {
 		return written(letter, in, reader, String.valueOf(season), membershipPage(portal, in));
 	}
 
-	/** B, with the payee and the amount written out beside the code in the attachment. */
+	/** B, with the payee and the amount written out beside the code in the attachment, for a man with no number. */
 	public static Said withASlip(MailLanguage in, Gender reader, int season, String recipient, String account,
 			String amount, String purpose, Portal portal) {
+		return withASlip(in, reader, season, recipient, account, amount, purpose, portal, null);
+	}
+
+	/**
+	 * B for a member who may carry a member number: the sentence about the reference is the one that says he has none
+	 * yet, or, for a member with one, the one that gives him his own ({@link #aboutTheReference}).
+	 *
+	 * @param reference the season and his member number written together, or {@code null} for a man with no number
+	 */
+	public static Said withASlip(MailLanguage in, Gender reader, int season, String recipient, String account,
+			String amount, String purpose, Portal portal, String reference) {
 		return written(Letter.WITH_A_SLIP, in, reader, String.valueOf(season), recipient, account, amount,
-				purpose, membershipPage(portal, in));
+				purpose, membershipPage(portal, in), aboutTheReference(Letter.WITH_A_SLIP, in, reference));
 	}
 
 	/**
@@ -153,8 +194,32 @@ public final class WhatTheWelcomeSays {
 	 */
 	public static Said withPayPal(MailLanguage in, Gender reader, int season, String paypal, String amount,
 			String recipient, Portal portal) {
+		return withPayPal(in, reader, season, paypal, amount, recipient, portal, null);
+	}
+
+	/** C for a member who may carry a member number; {@code reference} is as in {@link #withASlip}. */
+	public static Said withPayPal(MailLanguage in, Gender reader, int season, String paypal, String amount,
+			String recipient, Portal portal, String reference) {
 		return written(Letter.WITH_PAYPAL, in, reader, String.valueOf(season), paypal, amount,
-				membershipPage(portal, in), recipient);
+				membershipPage(portal, in), recipient, aboutTheReference(Letter.WITH_PAYPAL, in, reference));
+	}
+
+	/**
+	 * THE SENTENCE ABOUT THE REFERENCE, one of the two the letters that ask for money carry (B in {@code {6}}, C in
+	 * {@code {5}}): for a man with no member number the sentence they always had, „članski broj još nemaš", and for a
+	 * member who has one his own, with his reference in it (owner, 21.12.2026, Takmičari faza 4, tačka g; „isto
+	 * pismo, ali član sa brojem dobija svoju rečenicu o pozivu na broj (svoj članski broj) umesto „članski broj još
+	 * nemaš"; ostatak pisma isti").
+	 */
+	private static String aboutTheReference(Letter letter, MailLanguage in, String reference) {
+		ResourceBundle words = words(in);
+
+		if (reference == null) {
+			return words.getString(letter.key() + ".noNumber");
+		}
+
+		return new MessageFormat(words.getString(letter == Letter.WITH_A_SLIP ? "reminder.slipHisNumber"
+				: "reminder.payPalHisNumber"), Locale.ROOT).format(new Object[] {reference});
 	}
 
 	/** The first of the three lines under the code, „IPS QR kod za uplatu". */

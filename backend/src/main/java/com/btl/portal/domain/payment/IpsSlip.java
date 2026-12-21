@@ -2,6 +2,7 @@ package com.btl.portal.domain.payment;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -74,11 +75,12 @@ public final class IpsSlip {
 	 * THE TEXT THE CODE CARRIES, tag for tag what {@code ipsPayload} writes for a member with no
 	 * number.
 	 *
-	 * <p><b>Never with a reference, because the letter is never sent to anybody who has one.</b>
+	 * <p><b>Without a reference: the letter after the address is never sent to anybody who has one.</b>
 	 * {@code RO} is left out for a member with no number rather than sent empty (PDL P8,
 	 * 10.10.2026, „Prvu članarinu nov član plaća bez poziva na broj"), and a member who already
-	 * has a number and no membership of the season on sale is sent no letter at all (owner,
-	 * 24.10.2026), so there is no slip of this server that would carry one.
+	 * has a number and no membership of the season on sale is sent no letter after his address
+	 * (owner, 24.10.2026). The one slip that does carry a reference is the reminder to a member
+	 * who has a number ({@link #payload(int, BigDecimal, String, String)}).
 	 *
 	 * <p><b>The payer's tag {@code P} stands after the amount and before the payment code</b>, where
 	 * the IPS order puts it (K, V, C, R, N, I, FT, P, SF, S, RO), and it is written the way
@@ -91,11 +93,29 @@ public final class IpsSlip {
 	 * @param payer     who sends it, as {@link #payerName} wrote him
 	 */
 	public static String payload(int season, BigDecimal amountRsd, String payer) {
-		return String.join("|", List.of("K:PR", "V:01", "C:1", "R:" + RECIPIENT_ACCOUNT,
+		return payload(season, amountRsd, payer, null);
+	}
+
+	/**
+	 * THE SAME TEXT FOR A MEMBER WHO HAS A NUMBER, with the reference the way the page „Moja članarina" writes it:
+	 * {@code RO} is the last tag and is left out where there is none. The letter that reminds a member who has a number
+	 * of an unpaid fee (owner, 21.12.2026, Takmičari faza 4, tačka g) names his reference in a sentence, and the code
+	 * he scans carries the same one, so the two cannot disagree (my reasoning, not a decision of the owner).
+	 *
+	 * @param reference the season and the member number written together, or {@code null}
+	 */
+	public static String payload(int season, BigDecimal amountRsd, String payer, String reference) {
+		List<String> tags = new ArrayList<>(List.of("K:PR", "V:01", "C:1", "R:" + RECIPIENT_ACCOUNT,
 				"N:" + RECIPIENT_NAME,
 				"I:RSD" + amountRsd.setScale(2, RoundingMode.UNNECESSARY).toPlainString().replace('.', ','),
 				"P:" + payer,
 				"SF:" + PAYMENT_CODE, "S:" + purpose(season)));
+
+		if (reference != null) {
+			tags.add("RO:" + reference);
+		}
+
+		return String.join("|", tags);
 	}
 
 	/**

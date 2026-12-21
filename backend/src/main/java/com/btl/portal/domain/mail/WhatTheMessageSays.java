@@ -241,7 +241,7 @@ public final class WhatTheMessageSays {
 		 * The owner chose among the options offered, with my recommendation (PDL 23.10.2026,
 		 * „Poruka posle potvrde adrese i rok nedovršene registracije"), that the invitation of a
 		 * member the administration entered lasts seven days, as long as the confirmation link and
-		 * no longer one hour, and that after those seven days the entry is deleted unless he has a
+		 * no longer one hour, and (overturned 19.12.2026: no entry is deleted by itself any more) that after those seven days the entry is deleted unless he has a
 		 * payment or a number. That overturns the one hour of 25.09.2026 and keeps what that decision
 		 * kept: no table of its own (ADL A53, „ne kao druga tabela i drugi razred"), and the
 		 * column default this row shares with a forgotten password stays one hour, which is the
@@ -284,13 +284,11 @@ public final class WhatTheMessageSays {
 		 * it lasts, „sedam dana".
 		 *
 		 * <p>True for the confirmation of an address and for the invitation of a member, and for nothing
-		 * else. The confirmation's link lasts seven days from the sending but no longer than fourteen
-		 * from the registration (PDL 24.10.2026, „Rok nepotvrđene prijave"), so „sedam dana" is true of
-		 * the first letter and untrue of the one asked for on the tenth day; only the moment is true of
-		 * both, and it is worked out by {@code web.TheMomentAConfirmationLinkEnds} and handed here, never
-		 * worked out from {@link #lasts}. The member's invitation is the same road with the same
-		 * deleting behind it (PDL 24.10.2026, „Granica od 14 dana važi i za pozivnicu"), and its moment
-		 * is worked out by {@code web.AnInvitationOfAMember}. The others end a fixed time after they
+		 * else. The owner asked for the moment („Ispravi tekst da kaže tačan rok", 20.11.2026), when a link
+		 * could end before its seven days; since 21.12.2026 it is seven days from the sending again
+		 * („Nepotvrđena prijava se ne briše sama”, 19.12.2026), and the letter still says the moment, worked
+		 * out by {@code web.TheMomentAConfirmationLinkEnds} and {@code web.AnInvitationOfAMember} and handed
+		 * here, never worked out from {@link #lasts}. The others end a fixed time after they
 		 * are written, and say how long.
 		 */
 		public boolean saysWhenItEnds() {
@@ -378,8 +376,7 @@ public final class WhatTheMessageSays {
 	 *
 	 * <p>The same shape as the confirmation of an address and for the same reason (PDL 24.10.2026,
 	 * „Rok nepotvrđene prijave", and the owner's „Ispravi tekst da kaže tačan rok", 20.11.2026): the
-	 * invitation said „Link važi sedam dana" on every day, and the entry it belongs to is deleted
-	 * fourteen days after it was written at the latest. Only the words before the placeholder change,
+	 * invitation says the moment its link ends, seven days from the sending. Only the words before the placeholder change,
 	 * „Link važi do ..."; the rest of the sentence the owner approved on 24.10.2026 is as it was. The
 	 * moment is the one written onto the link's row ({@code web.AnInvitationOfAMember}), so the letter
 	 * and the table cannot disagree.
@@ -437,9 +434,8 @@ public final class WhatTheMessageSays {
 	 * A MESSAGE THAT SAYS THE MOMENT ITS LINK ENDS, in its reader's language and in the league's zone
 	 * ({@link WhatANoticeSays#moment}, the one way a moment is written to a member).
 	 *
-	 * <p>The confirmation of an address is the one message that does (PDL 24.10.2026, „Rok nepotvrđene
-	 * prijave": a new link gives seven new days, but the registration is deleted fourteen days after it
-	 * was written at the latest). The moment is the one written onto the link's row, so the letter and
+	 * <p>The confirmation of an address is the one message that does (owner, 20.11.2026, „Ispravi tekst da
+	 * kaže tačan rok"), seven days from the sending. The moment is the one written onto the link's row, so the letter and
 	 * the table cannot disagree.
 	 *
 	 * @param endsAt the instant the link stops working, the same one the row carries

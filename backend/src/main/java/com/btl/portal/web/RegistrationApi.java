@@ -259,6 +259,9 @@ class RegistrationApi {
 
 	private final Postman postman;
 
+	/** When each letter went (V128, `TheLettersSent`). */
+	private final TheLettersSent letters;
+
 	private final Clock clock;
 
 	/**
@@ -305,10 +308,11 @@ class RegistrationApi {
 	 */
 	RegistrationApi(JdbcClient db, Postman postman, Clock clock,
 			TransactionTemplate inOneTransaction, ATownFromTheCodebookOrTyped towns, AttemptsAtTheDoor door,
-			@Value("${btl.portal.address}") String address) {
+			@Value("${btl.portal.address}") String address, TheLettersSent letters) {
 
 		this.db = db;
 		this.postman = postman;
+		this.letters = letters;
 		this.clock = clock;
 		this.inOneTransaction = inOneTransaction;
 		this.towns = towns;
@@ -569,6 +573,7 @@ class RegistrationApi {
 			postman.send(WhatTheMessageSays.about(Message.CONFIRM_THE_ADDRESS, made.language(),
 					portal, made.link(), made.endsAt(), TheSexOfAMember.ofTheAccount(db, made.account()).orElseThrow()),
 					made.address());
+			letters.went(made.account(), TheLettersSent.Kind.CONFIRMATION);
 		} catch (MailException theRelayDidNotTakeIt) {
 			LOG.warn("the confirmation message for account {} did not go out, so nobody has"
 					+ " told him his address; the token is written and asking for the link"
@@ -612,8 +617,8 @@ class RegistrationApi {
 			String address, LocalDate today, HttpServletRequest asking) {
 
 		/* ONE READING for the account, his member record and his statements. `created_at` is
-		   written here rather than left to V72's `now()`, because the fourteenth day of an
-		   unconfirmed account is counted from it against this server's clock (`WhatTimeItIs`). */
+		   written here rather than left to V72's `now()`, because the day of the registration is read off it
+		   against this server's clock (`WhatTimeItIs`). */
 		Timestamp now = Timestamp.from(clock.instant());
 
 		Optional<Long> account = db.sql("insert into account"
@@ -815,8 +820,8 @@ class RegistrationApi {
 	 * the token as it appears in the link is a column of ready made keys, and a backup, a
 	 * dump or a line in a log opens every account that has an unspent one. How long it lasts
 	 * is not worked out here either - {@link TheMomentAConfirmationLinkEnds} writes
-	 * {@code expires_at} (seven days from sending, fourteen from registering at the latest; owner,
-	 * PDL 23.10.2026 and 24.10.2026) and the letter says that same moment.
+	 * {@code expires_at} (seven days from sending; owner, PDL 23.10.2026, and since 21.12.2026 with no
+	 * fourteenth day) and the letter says that same moment.
 	 */
 	private Made theLinkToSend(long account) {
 		SecretToken link = SecretToken.fresh();

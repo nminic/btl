@@ -123,7 +123,7 @@ class RosterApiTest {
 		ids.put("paying", paying);
 
 		/* AN ACCOUNT OLDER THAN THE DAY THE PORTAL KEPT: shown as 23.10.2026. */
-		long older = competitor("000006", "Olga", "Ostala", "F", "", null, false);
+		long older = competitor("000006", "Olga", "Ostala", "F", "", "+381 64 333 4444", false);
 		/* A BOOK NEVER GOES BELOW NOUGHT: the season held on a balance stands on money credited first. */
 		db.sql("insert into balance_entry (competitor_id, amount, currency, reason, season, occurred_at,"
 						+ " recorded_by_name) values (?, 30.00, 'EUR', 'overpayment', 2027,"
@@ -206,7 +206,9 @@ class RosterApiTest {
 
 	@Test
 	void theSuperadminIsServedEveryFieldTheScreenReads() throws Exception {
-		JsonNode renewal = row(rosterFor(THE_SUPERADMIN), "Rade Renic");
+		/* A MEMBER WITH A NUMBER WHO HOLDS THE SEASON ON SALE, to whom no letter is offered: the first row of the served
+		   file carries none. Rade, who has not renewed, is offered the reminder since 21.12.2026 (tačka g). */
+		JsonNode renewal = row(rosterFor(THE_SUPERADMIN), "Olga Ostala");
 
 		assertThat(Answers.fieldsOf(renewal)).isEqualTo(Answers.servedFieldsUnder("roster.json", "competitors"));
 	}
@@ -218,14 +220,16 @@ class RosterApiTest {
 		Set<String> money = Set.of("city", "country", "memberships", "payments", "changes", "currency", "expected",
 				"price", "balance", "referrals");
 		Set<String> picture = Set.of("bio", "photo");
+		/* AND THE COLUMN AKCIJE (phase 4): the reset and every last sending; the letter itself is absent on this row, a
+		   member with a number to whom no letter is offered (`RosterLetterApiTest` holds which row offers which). */
 		Set<String> members = Set.of("phone", "viber", "invitation", "emailConfirmed", "mayBeDeleted",
-				"aPaymentHoldsTheDeletion");
+				"aPaymentHoldsTheDeletion", "mayReset", "lastSent");
 
-		assertThat(Answers.fieldsOf(row(rosterFor(OVER_THE_PROFILES), "Rade Renic")))
+		assertThat(Answers.fieldsOf(row(rosterFor(OVER_THE_PROFILES), "Olga Ostala")))
 				.containsExactlyInAnyOrderElementsOf(union(always, picture));
-		assertThat(Answers.fieldsOf(row(rosterFor(OVER_THE_PAYMENTS), "Rade Renic")))
+		assertThat(Answers.fieldsOf(row(rosterFor(OVER_THE_PAYMENTS), "Olga Ostala")))
 				.containsExactlyInAnyOrderElementsOf(union(always, money));
-		assertThat(Answers.fieldsOf(row(rosterFor(OVER_THE_MEMBERS), "Rade Renic")))
+		assertThat(Answers.fieldsOf(row(rosterFor(OVER_THE_MEMBERS), "Olga Ostala")))
 				.containsExactlyInAnyOrderElementsOf(union(always, union(money, union(picture, members))));
 	}
 

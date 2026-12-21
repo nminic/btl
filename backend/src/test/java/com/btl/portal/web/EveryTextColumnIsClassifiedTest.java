@@ -96,6 +96,8 @@ class EveryTextColumnIsClassifiedTest {
 				"balance_entry.currency", "balance_promise.currency", "bank_statement.account",
 				"bank_statement_line.order_number", "bank_statement_line.payer_account",
 				"bank_statement_line.payment_code", "bank_statement_line.reference", "btl_event.kind", "btl_event.link",
+				/* V128: which of four letters went, a word of the code. */
+				"letter_sent.kind",
 				"btl_event.slug", "competitor.birthday_shown", "competitor.gender", "competitor.member_number",
 				"competitor.referral_code", "competitor.shirt_size", "country.code", "ducat.art", "ducat.code",
 				"ducat.kind", "ducat.mark", "ducat.period", "ducat.period_at", "ducat_award.kind", "ducat_award.period",

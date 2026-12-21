@@ -204,3 +204,31 @@ for (const { at, name } of PHASE_3_WIDTHS) {
     })
   }
 }
+
+/* PHASE 4 (owner, 19.12.2026 to 21.12.2026): the window before a letter, with its last sending, and the deletion of a
+   profile, at the three widths the column Akcije is drawn in, a table at 1280 and cards below. */
+for (const { at, name } of PHASE_3_WIDTHS) {
+  for (const { path, all, language } of LANGUAGES) {
+    test(`the windows of phase 4 stand inside the screen, ${language}, at ${label(at)}`, async ({ open }) => {
+      const { page } = await open(at, path, 'table.two-lines__table tbody tr, .two-lines__card', SAMPLE)
+
+      await page.getByRole('button', { name: all }).click()
+      await expect(page.getByRole('button', { name: all })).toHaveAttribute('aria-pressed', 'true')
+
+      for (const [action, what] of [
+        [/^(Podsetnik za uplatu|Payment reminder), Sara Nikolić$/, 'podsetnik'],
+        [/^(Nova potvrda maila|New email confirmation), Nikola Jovanović$/, 'nova-potvrda'],
+        [/^(Reset lozinke|Password reset), Petar Lazić$/, 'reset'],
+        [/^(Pošalji pozivnicu|Send invitation), Ivana Đorđević-Vukmirović$/, 'pozivnica'],
+        [/^(Obriši profil|Delete profile), Stevan Ilić$/, 'brisanje-profila'],
+      ] as const) {
+        await page.getByRole('button', { name: action }).click()
+        await standsInside(page, `the window ${what}`)
+        await picture(page, `${what}-${language}-${name}.png`)
+        await page.keyboard.press('Escape')
+        await expect(page.getByRole('dialog')).toHaveCount(0)
+      }
+    })
+  }
+}
+

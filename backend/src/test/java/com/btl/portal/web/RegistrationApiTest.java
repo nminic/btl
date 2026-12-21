@@ -758,7 +758,13 @@ class RegistrationApiTest {
 				.isBetween(before.plus(aWeek).minusMillis(1), after.plus(aWeek).plusMillis(1));
 		assertThat(waitForOne().getContent().toString())
 				.contains("Link važi do " + com.btl.portal.domain.mail.WhatANoticeSays.moment(ends,
-						com.btl.portal.domain.mail.MailLanguage.SERBIAN) + ". Posle toga");
+						com.btl.portal.domain.mail.MailLanguage.SERBIAN) + ".")
+				.as("„Nepotvrđena prijava se ne briše sama” (owner, 19.12.2026), and the letter no longer says it is")
+				.doesNotContain("briše");
+		/* THE REGISTRATION'S OWN LETTER IS A SENDING THE COLUMN AKCIJE COUNTS (owner, 21.12.2026, „Poslednje slanje je
+		   svako slanje tog pisma, ko god ga je pokrenuo”). */
+		assertThat(db.sql("select l.kind from letter_sent l join account a on a.id = l.account_id where a.email = ?")
+				.param(ADDRESS).query(String.class).list()).containsExactly("confirmation");
 	}
 
 	/**

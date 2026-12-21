@@ -41,11 +41,11 @@ import java.util.concurrent.TimeUnit;
  * <li><b>Twelve months from the opening of an account that never became a member.</b> PDL 05.11.2026:
  * „nalog koji nikad nije postao član (nema nijednu sezonu članstva ni članski broj) 12 meseci od
  * otvaranja", and in the same decision „Nalog bez potvrđene adrese se briše kao danas (7 do 14
- * dana)", which is {@link UnconfirmedAccountsAreSwept}. So this asks only of a CONFIRMED account, and
- * an unconfirmed one is that class's business whatever it decides about it. <b>Never one with any
+ * dana)". That second half is overturned (owner, 19.12.2026, „Nepotvrđena prijava se ne briše sama. Stoji dok je
+ * administrator ne obriše”, carried out on 21.12.2026), so an unconfirmed account is deleted by nobody but the
+ * administration, and this still asks only of a CONFIRMED account. <b>Never one with any
  * payment beside it</b> (PDL 05.11.2026, „Nalog uz koji postoji ikakva uplata (i ona koja čeka
- * knjiženje) ne briše se po roku od 12 meseci"), whether it was recorded or still awaits its booking,
- * as {@link UnconfirmedAccountsAreSwept} keeps an unconfirmed one with a payment (PDL 23.10.2026).
+ * knjiženje) ne briše se po roku od 12 meseci"), whether it was recorded or still awaits its booking.
  * The opening is
  * {@code account.created_at} (V72) and, for an account that stood before V72 and has no moment,
  * {@code competitor.health_statement_at}: the registration writes it at the moment the form is sent
@@ -89,8 +89,7 @@ import java.util.concurrent.TimeUnit;
  * adds tomorrow is covered the day it arrives, by its own declaration.
  *
  * <p><b>ONE MEMBER AT A TIME, EACH IN A TRANSACTION OF ITS OWN, HIS ACCOUNT HELD FIRST AND THEN HIS
- * ROW</b>, and whether he goes is asked again under both holds: {@link UnconfirmedAccountsAreSwept}'s
- * order. A season activated for him in the same instant either commits before the hold, and the
+ * ROW</b>, and whether he goes is asked again under both holds: the order of {@link MeLeavingApi}. A season activated for him in the same instant either commits before the hold, and the
  * question finds it, or waits on the hold on his row - a new {@code membership} row takes a lock on the
  * row it names - and then finds him gone. The walk only says whom to ask.
  *
@@ -193,7 +192,7 @@ class ProfilesPastTheirKeepingAreDeleted {
 			}
 		}
 
-		/* A COUNT AND NEVER A NAME, for the reason `UnconfirmedAccountsAreSwept` gives (ADL A12), and
+		/* A COUNT AND NEVER A NAME: a log is read by whoever can read the disk (ADL A12), and
 		   nothing at all when nothing went. */
 		if (gone > 0) {
 			LOG.info("{} profile(s) whose keeping had run out were deleted", gone);

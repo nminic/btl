@@ -8,6 +8,7 @@ import com.btl.portal.domain.mail.MailLanguage;
 import com.btl.portal.domain.mail.WhatTheMessageSays;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Message;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Portal;
+import com.btl.portal.domain.mail.WhatTheMessageSays.Said;
 import com.btl.portal.domain.token.SecretToken;
 import com.btl.portal.mail.Postman;
 import org.slf4j.Logger;
@@ -108,6 +109,9 @@ class EmailConfirmationApi {
 
 	private final Postman postman;
 
+	/** When each letter went (V128, `TheLettersSent`). */
+	private final TheLettersSent letters;
+
 	private final TransactionTemplate inOneTransaction;
 
 	private final Portal portal;
@@ -120,11 +124,12 @@ class EmailConfirmationApi {
 
 	EmailConfirmationApi(JdbcClient db, Postman postman, TransactionTemplate inOneTransaction,
 			TheLetterAfterTheAddress welcome, Clock clock, AttemptsAtTheDoor door,
-			@Value("${btl.portal.address}") String address) {
+			@Value("${btl.portal.address}") String address, TheLettersSent letters) {
 		this.clock = clock;
 		this.door = door;
 		this.db = db;
 		this.postman = postman;
+		this.letters = letters;
 		this.inOneTransaction = inOneTransaction;
 		this.welcome = welcome;
 		/* THIS IS NO LONGER THE ONLY CONSTRUCTOR THAT DOES THIS, and the comment on
@@ -354,9 +359,8 @@ class EmailConfirmationApi {
 		   precisely so a second link can be issued without retiring the first - ADL-posta
 		   asked for the resend button on the strength of that column shape before this
 		   route existed to use it. */
-		/* THE LINK ENDS AT THE MOMENT `TheMomentAConfirmationLinkEnds` GIVES (seven days from now, but no
-		   later than fourteen from the day the account was written; PDL 24.10.2026, „Rok nepotvrđene
-		   prijave"), and the letter says that same moment. */
+		/* THE LINK ENDS AT THE MOMENT `TheMomentAConfirmationLinkEnds` GIVES, seven days from now, and the letter
+		   says that same moment. */
 		Instant endsAt = TheMomentAConfirmationLinkEnds.write(db, clock, found.orElseThrow().id(), link);
 
 		return new ToSend(found.orElseThrow().id(), found.orElseThrow().email(), link.secret(),
@@ -372,21 +376,27 @@ class EmailConfirmationApi {
 	 * transaction holds a connection out of a pool of ten, and this row is worth
 	 * nothing to anybody who is not the one connection waiting on it.
 	 */
-	private void send(ToSend made) {
-		Optional<Gender> sex = TheSexOfAMember.ofTheAccount(db, made.account());
+	/** The letter with a link to confirm an address, in the words its account is written ({@link #send}). */
+	static Said theLetter(JdbcClient db, Portal portal, long account, MailLanguage language, String link,
+			Instant endsAt) {
+		Optional<Gender> sex = TheSexOfAMember.ofTheAccount(db, account);
 
+		return sex.isPresent()
+				? WhatTheMessageSays.about(Message.CONFIRM_THE_ADDRESS, language, portal, link, endsAt, sex.get())
+				: WhatTheMessageSays.aboutToAnAccountThatNamesNoMember(Message.CONFIRM_THE_ADDRESS, language, portal, link,
+						endsAt);
+	}
+
+	private void send(ToSend made) {
 		try {
 			/* AN ACCOUNT THAT NAMES NO MEMBER (a moderator who does not race, invited and not yet through
 			   the link) HAS NO SEX, and the letter has words for a woman and for a man. He is written the
 			   words of {@code mail/sr-no-member}, in „ti" with no verb that has a sex (owner, 22.11.2026),
 			   and the route does what it did for everybody: an answer that differed would tell whoever asks
 			   that this address is such an account. */
-			postman.send(sex.isPresent()
-					? WhatTheMessageSays.about(Message.CONFIRM_THE_ADDRESS, made.language(), portal, made.link(),
-							made.endsAt(), sex.get())
-					: WhatTheMessageSays.aboutToAnAccountThatNamesNoMember(Message.CONFIRM_THE_ADDRESS,
-							made.language(), portal, made.link(), made.endsAt()),
+			postman.send(theLetter(db, portal, made.account(), made.language(), made.link(), made.endsAt()),
 					made.address());
+			letters.went(made.account(), TheLettersSent.Kind.CONFIRMATION);
 		} catch (MailException theRelayDidNotTakeIt) {
 			LOG.warn("a resent confirmation message for account {} did not go out; the token is"
 					+ " written and asking again is what gets him out of it",

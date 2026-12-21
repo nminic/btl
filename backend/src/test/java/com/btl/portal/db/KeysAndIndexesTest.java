@@ -445,7 +445,9 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Key("bank_statement_line_unbound_pk", false,
 					"a surrogate key: the row outlives the man it was made for (his key empties, review of PR 943, N3)"),
 			new Key("bank_statement_line_unbound_one_man_once", false,
-					"a line is unbound from one man once (V127), and „Odveži” asks the line and the man together"));
+					"a line is unbound from one man once (V127), and „Odveži” asks the line and the man together"),
+			new Key("letter_sent_pk", false,
+					"the key of one sending (V128), which a window sends back so that a newer sending is refused"));
 
 	/** One index of the schema that no key owns, and what it is for. */
 	record Index(String name, String forWhat) {
@@ -684,7 +686,9 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Index("bank_statement_line_unbound_competitor_idx",
 					"the other end of bank_statement_line_unbound_competitor_fk, which a deleted man takes with him"),
 			new Index("bank_statement_line_unbound_by_idx",
-					"the other end of bank_statement_line_unbound_by_fk, which a deleted account empties"));
+					"the other end of bank_statement_line_unbound_by_fk, which a deleted account empties"),
+			new Index("letter_sent_account_idx",
+					"the newest sending of one kind to one account (V128), and the other end of letter_sent_account_fk"));
 
 	/**
 	 * Every primary key and unique key in the schema, with what the catalogue says

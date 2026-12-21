@@ -2385,7 +2385,20 @@ export type RosterRow = {
   aPaymentHoldsTheDeletion?: boolean
   bio?: ProfileState
   photo?: ProfileState
+  /** Which letter stands in the first place of the column Akcije (`WhichLetter`), and absent where none does. */
+  letter?: RosterLetter
+  /** Whether „Reset lozinke” stands in its second place. */
+  mayReset?: boolean
+  /** When each letter last went to his account, with the key of that sending (V128), by its kind. */
+  lastSent?: Partial<Record<RosterLetterKind, { id: number; at: string; afterTheAddress?: true }>>
 }
+
+/** The letters the first place of the column Akcije holds (owner, 20.12.2026: „podsetnik za uplatu, nova potvrda maila
+ *  ili nova pozivnica”). */
+export type RosterLetter = 'reminder' | 'confirmation' | 'invitation'
+
+/** The four letters whose sending is remembered (V128), the reset among them. */
+export type RosterLetterKind = RosterLetter | 'newPassword'
 
 /** The whole answer of `GET /api/roster`: the season on sale once, and every competitor. */
 export type Roster = {

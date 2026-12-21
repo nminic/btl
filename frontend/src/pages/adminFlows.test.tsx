@@ -235,12 +235,14 @@ describe('the panel', () => {
        (`pages/admin/rosterScreen.test.tsx`).
 
        NINETEEN SINCE PHASE 2 (owner, 19.12.2026, „Vrsta „Podsetnici” se ne prikazuje do faze 4 ... Ni broj „Zahteva
-       akciju” do tada ne broji podsetnike”): of the five, the one whose only task is a reminder is not counted. */
+       akciju” do tada ne broji podsetnike”): of the five, the one whose only task is a reminder is not counted.
+
+       TWENTY AGAIN SINCE PHASE 4 (owner, 21.12.2026): the reminder is drawn and counted, and the five are five. */
     renderAt('/sr/administracija/verifikacija/rezultati', 'superadmin')
 
     const said = await screen.findByRole('link', { name: /^Administracija, \d+ na čekanju$/ })
 
-    expect(said).toHaveAccessibleName('Administracija, 19 na čekanju')
+    expect(said).toHaveAccessibleName('Administracija, 20 na čekanju')
   })
 })
 

@@ -2394,7 +2394,7 @@
       "membership": "Membership",
       "referrals": "Referrals",
       "profile": "Profile",
-      "communication": "Communication"
+      "actions": "Actions"
     },
     "allSeasons": "All seasons",
     "confirmPayment": "Confirm payment",
@@ -2410,11 +2410,10 @@
     "addBio": "Add bio",
     "addPhoto": "Add photo",
     "unconfirmedFor": {
-      "one": "Unconfirmed · {count} day",
-      "few": "Unconfirmed · {count} days",
-      "other": "Unconfirmed · {count} days"
+      "one": "Unconfirmed · {count} d.",
+      "few": "Unconfirmed · {count} d.",
+      "other": "Unconfirmed · {count} d."
     },
-    "sendInvitation": "Send invitation",
     "deleteRegistration": "Delete registration",
     "membershipOf": "Membership {season}, {name}",
     "viberOf": "Viber, {name}",
@@ -2520,6 +2519,38 @@
       "theStatementLineIsNotHis": "This line is no longer matched with this person. Refresh the window.",
       "theMemberIsNotExempt": "This person is no longer exempt for the season on sale. Refresh the window.",
       "theFormIsNotComplete": "No line was chosen."
+    },
+    "sortByActions": "Sort by actions",
+    "actionOf": "{action}, {name}",
+    "letter": {
+      "reminder": "Payment reminder",
+      "confirmation": "New email confirmation",
+      "invitation": "Send invitation",
+      "newPassword": "Password reset"
+    },
+    "deleteProfile": "Delete profile",
+    "whatGoes": "What will be sent",
+    "whatGoesOf": {
+      "reminder": "The existing letter with the payment details of the {season} membership",
+      "confirmation": "The existing letter with the link to confirm the address, valid for 7 days",
+      "invitation": "The existing invitation with the link to set a password, valid for 7 days; the earlier link stops working",
+      "newPassword": "The existing letter with the link to a new password, valid for 1 hour"
+    },
+    "lastSent": "Last sent",
+    "never": "never",
+    "lastSentAt": "Last sent: {moment}",
+    "nextInTheList": "Next in the work list",
+    "nextReminder": "14 days after it is sent, unless the fee is paid by then",
+    "nextReminderOn": "{date}, 7 days after the registration, unless the fee is paid by then",
+    "nextReminderDue": "Already in the list, the registration is older than 7 days",
+    "send": "Send",
+    "letterSent": "The letter was sent to {email}.",
+    "letterSentSomewhere": "The letter was sent.",
+    "registeredLine": "registered {date}",
+    "letterRefused": {
+      "aNewerOneWent": "This letter was sent in the meantime. Close the window and open it again.",
+      "notThisLetter": "This letter is no longer offered to this competitor.",
+      "thePostDidNotTakeIt": "The mail is not accepting messages right now, so the letter was not sent. Try again in a few minutes."
     }
   },
   "eventTable": {

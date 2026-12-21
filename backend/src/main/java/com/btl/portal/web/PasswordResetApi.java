@@ -10,6 +10,7 @@ import com.btl.portal.domain.mail.MailLanguage;
 import com.btl.portal.domain.mail.WhatTheMessageSays;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Message;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Portal;
+import com.btl.portal.domain.mail.WhatTheMessageSays.Said;
 import com.btl.portal.domain.token.SecretToken;
 import com.btl.portal.mail.Postman;
 import org.slf4j.Logger;
@@ -117,6 +118,9 @@ class PasswordResetApi {
 
 	private final Postman postman;
 
+	/** When each letter went (V128, `TheLettersSent`). */
+	private final TheLettersSent letters;
+
 	private final TransactionTemplate inOneTransaction;
 
 	private final Portal portal;
@@ -134,11 +138,12 @@ class PasswordResetApi {
 
 	PasswordResetApi(JdbcClient db, Postman postman, TransactionTemplate inOneTransaction,
 			TheLetterAfterTheAddress welcome, AttemptsAtTheDoor door, Clock clock,
-			@Value("${btl.portal.address}") String address) {
+			@Value("${btl.portal.address}") String address, TheLettersSent letters) {
 		this.db = db;
 		this.clock = clock;
 		this.door = door;
 		this.postman = postman;
+		this.letters = letters;
 		this.inOneTransaction = inOneTransaction;
 		this.welcome = welcome;
 		/* A THIRD CONSTRUCTOR THAT BUILDS A `Portal` OUT OF CONFIGURATION, beside
@@ -246,13 +251,7 @@ class PasswordResetApi {
 		   two against each other (`expires_at > created_at`, `used_at >= created_at`), so a beginning
 		   by one clock and an end by the other refuses the row on a pinned day behind the machine's.
 		   The hour is the one the letter tells him (`Message.SET_A_NEW_PASSWORD`). */
-		Instant now = clock.instant();
-
-		db.sql("insert into password_reset_token (account_id, token_hash, created_at, expires_at)"
-						+ " values (?, ?, ?, ?)")
-				.params(found.orElseThrow().id(), link.hash(), Timestamp.from(now),
-						Timestamp.from(now.plus(Message.SET_A_NEW_PASSWORD.lasts())))
-				.update();
+		theLinkWritten(db, clock, found.orElseThrow().id(), link);
 
 		/* SENT TO THE ROW'S OWN SPELLING, NOT TO WHAT WAS TYPED - the same choice
 		   `RegistrationApi.theLinkToSend` makes and for the same reason, stated
@@ -264,17 +263,35 @@ class PasswordResetApi {
 				found.orElseThrow().language());
 	}
 
+	/**
+	 * THE ROW OF A LINK TO SET A NEW PASSWORD, written in one place for the two routes that send one: the member who
+	 * forgot his and the column Akcije of the screen Takmičari (owner, 21.12.2026: „Reset koji šalje administracija
+	 * koristi postojeće pismo i rok od jednog sata”).
+	 */
+	static void theLinkWritten(JdbcClient db, Clock clock, long account, SecretToken link) {
+		Instant now = clock.instant();
+
+		db.sql("insert into password_reset_token (account_id, token_hash, created_at, expires_at)"
+						+ " values (?, ?, ?, ?)")
+				.params(account, link.hash(), Timestamp.from(now), Timestamp.from(now.plus(Message.SET_A_NEW_PASSWORD.lasts())))
+				.update();
+	}
+
+	/** The letter with a link to set a new password, in the words its account is written ({@link #send}). */
+	static Said theLetter(JdbcClient db, Portal portal, long account, MailLanguage language, String link) {
+		return TheSexOfAMember.ofTheAccount(db, account).isPresent()
+				? WhatTheMessageSays.about(Message.SET_A_NEW_PASSWORD, language, portal, link)
+				: WhatTheMessageSays.aboutToAnAccountThatNamesNoMember(Message.SET_A_NEW_PASSWORD, language, portal, link);
+	}
+
 	private void send(ToSend made) {
 		try {
 			/* AN ACCOUNT THAT NAMES NO MEMBER IS WRITTEN THE WORDS WITH NO SEX, A MEMBER THE WORDS HE ALWAYS HAD
 			   (owner, 21.11.2026: „Samo nalozi bez profila. Neka za članove ostane kako jeste"). Which of the
 			   two is asked of the row, the way `EmailConfirmationApi` asks it; the answer to whoever asked for
 			   the link is the same in both cases, so this tells nobody which kind of account an address is. */
-			postman.send(TheSexOfAMember.ofTheAccount(db, made.account()).isPresent()
-					? WhatTheMessageSays.about(Message.SET_A_NEW_PASSWORD, made.language(), portal, made.link())
-					: WhatTheMessageSays.aboutToAnAccountThatNamesNoMember(Message.SET_A_NEW_PASSWORD,
-							made.language(), portal, made.link()),
-					made.address());
+			postman.send(theLetter(db, portal, made.account(), made.language(), made.link()), made.address());
+			letters.went(made.account(), TheLettersSent.Kind.NEW_PASSWORD);
 		} catch (MailException theRelayDidNotTakeIt) {
 			LOG.warn("a password reset message for account {} did not go out; asking again is"
 					+ " what gets him another one", made.account(), theRelayDidNotTakeIt);
