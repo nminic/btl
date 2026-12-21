@@ -299,18 +299,21 @@ describe('the button that sends, while the save of an event is out', () => {
     it('says it, as the same form, when the address really is taken: the sentence the cases above keep out', async () => {
       /* THE FLOOR OF THE CASES ABOVE. They ask that a sentence is NOT there, and a sentence nobody can
          ever draw would let them pass for ever. This is the same form with nothing out, and the address
-         it shows is the address of an event it has just made: it says the sentence under the date and
-         takes the cursor there, which is exactly what a press that waits must not do. */
-      const user = await aNewEventOfOneRace()
+         it shows is the address of an event the calendar already has: it says the sentence under the date and
+         takes the cursor there, which is exactly what a press that waits must not do. Until phase 4 the taken
+         address was the event this case had just made, which the old list kept for the visit; the window of the
+         screen „Događaji” reads the events from the server and this server keeps nothing, so a served event
+         stands in for it. */
+      const user = setupUser()
+      const taken = must(
+        (await loadResource<BtlEvent[]>('events')).find((one) => one.name === 'Fruškogorski maraton' && one.date === '2010-05-08'),
+        'an event of the sample',
+      )
 
-      await press(user)
-      await answer(null, 'another write')
-      await answer(null, 'the end')
-      await screen.findByRole('status', { name: 'Sačuvano' })
-      await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
+      renderAt(THE_LIST, 'superadmin', '000001')
       await user.click(await screen.findByRole('button', { name: 'Novi događaj' }))
-      await user.type(theName(), 'BBKT zadržan')
-      await user.type(screen.getByLabelText(/^Datum/), '10012027')
+      await user.type(theName(), taken.name)
+      await user.type(screen.getByLabelText(/^Datum/), '01012010')
       await user.type(screen.getByLabelText(/^Mesto/), 'Niš')
       await user.click(save())
 

@@ -8,6 +8,7 @@ import { formatPoints } from '../i18n/format'
 import type { Race } from '../data/types'
 import { first, must } from '../test/at'
 import { renderAt } from '../test/render'
+import { openTheFirstEvent } from '../test/theScreenOfEvents'
 import { setupUser } from '../test/user'
 
 /**
@@ -230,13 +231,7 @@ describe('a race that fixes no length', () => {
     try {
       renderAt('/sr/administracija/dogadjaji', 'superadmin')
 
-      const rows = within(await screen.findByRole('table', { name: 'Događaji' })).getAllByRole(
-        'row',
-      )
-
-      await user.click(
-        within(must(rows[1], 'the first event')).getByRole('button', { name: /^Otvori/ }),
-      )
+      await openTheFirstEvent(user)
       await screen.findByRole('region', { name: /^Trke na događaju/ })
       await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
 
@@ -273,13 +268,7 @@ describe('a race that fixes no length', () => {
     try {
       renderAt('/sr/administracija/dogadjaji', 'superadmin')
 
-      const rows = within(await screen.findByRole('table', { name: 'Događaji' })).getAllByRole(
-        'row',
-      )
-
-      await user.click(
-        within(must(rows[1], 'the first event')).getByRole('button', { name: /^Otvori/ }),
-      )
+      await openTheFirstEvent(user)
 
       const races = within(await screen.findByRole('region', { name: /^Trke na događaju/ }))
 
@@ -332,13 +321,7 @@ describe('a race that fixes no length', () => {
     try {
       renderAt('/sr/administracija/dogadjaji', 'superadmin')
 
-      const rows = within(await screen.findByRole('table', { name: 'Događaji' })).getAllByRole(
-        'row',
-      )
-
-      await user.click(
-        within(must(rows[1], 'the first event')).getByRole('button', { name: /^Otvori/ }),
-      )
+      await openTheFirstEvent(user)
       await screen.findByRole('region', { name: /^Trke na događaju/ })
       await user.click(screen.getByRole('button', { name: 'Nova trka' }))
       await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))

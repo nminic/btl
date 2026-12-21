@@ -6,6 +6,7 @@ import { dogadjaj, registracija, unosRezultata } from '../../forms/definitions'
 import { storedDates } from '../../forms/records'
 import { must } from '../../test/at'
 import { renderAt } from '../../test/render'
+import { theTableOfEvents } from '../../test/theScreenOfEvents'
 import { serverThat, type Asked } from '../../test/serverAnswers'
 import { setupUser } from '../../test/user'
 import { SLOW } from '../../test/slow'
@@ -223,7 +224,9 @@ describe('the calendar screen', () => {
 
     renderAt('/sr/administracija/dogadjaji', 'superadmin')
 
-    const openers = await screen.findAllByRole('button', { name: /^Otvori: / }, { timeout: 20000 })
+    await theTableOfEvents(user)
+
+    const openers = screen.getAllByRole('button', { name: /^Podaci događaja: / })
 
     /* THE SECOND AND NOT THE FIRST, because the served file is read below to say what the
        right answer is: opened on the first row, `events[0].date` and „the date of the event
@@ -315,7 +318,9 @@ describe('the calendar screen', () => {
 
     renderAt('/sr/administracija/dogadjaji', 'superadmin')
 
-    const openers = await screen.findAllByRole('button', { name: /^Otvori: / }, { timeout: 20000 })
+    await theTableOfEvents(user)
+
+    const openers = screen.getAllByRole('button', { name: /^Podaci događaja: / })
 
     await user.click(must(openers[1], 'a second event to open'))
     await screen.findByRole('combobox', { name: /Mesto/ }, { timeout: 20000 })

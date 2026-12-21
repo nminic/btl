@@ -3,6 +3,9 @@ import { arrivedResource, type ResourceName } from '../data/client'
 import { must } from '../test/at'
 import { inLeague, playTheHistoryAsLeagueSeasons } from '../test/leagueSeasons'
 import { renderAt } from '../test/render'
+import { theTableOfEvents } from '../test/theScreenOfEvents'
+import { setupUser } from '../test/user'
+import sr from '../i18n/sr.json'
 import { serverThat } from '../test/serverAnswers'
 import { SLOW } from '../test/slow'
 
@@ -461,10 +464,13 @@ describe('a screen waits only on the data it shows', () => {
     restore = breakResource('results')
     renderAt('/sr/administracija/dogadjaji', 'superadmin')
 
-    const table = within(await screen.findByRole('table', { name: 'Događaji' }))
+    /* The screen „Događaji” since phase 4, which says the part that was not read and keeps the table (the plan of
+       20.12.2026: „Greška pri učitavanju: Rečenica šta nije uspelo i dugme „Ponovi”; pretraga, izbor i mesto u spisku
+       ostaju”). */
+    const table = within(await theTableOfEvents(setupUser()))
 
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(table.getAllByRole('button', { name: /^Otvori/ }).length).toBeGreaterThan(0)
+    expect(screen.getByText(sr.eventTable.partNotRead)).toBeVisible()
+    expect(table.getAllByRole('button', { name: /^Podaci događaja: / }).length).toBeGreaterThan(0)
 
     /**
      * AND THE DELETION IS OFFERED, WHICH IT WAS NOT UNTIL 28.09.2026.
@@ -482,9 +488,7 @@ describe('a screen waits only on the data it shows', () => {
      * file that FAILED and a file still on its way get one sentence between them, because
      * to somebody about to press they are the same fact.
      */
-    expect(table.getAllByRole('button', { name: /^Obriši/ }).length).toBeGreaterThan(0)
-    expect(table.queryByText(/rezultati se ne mogu učitati/)).toBeNull()
-    expect(table.queryByText('Brisanje čeka rezultate')).toBeNull()
+    expect(table.getAllByRole('button', { name: /^Obriši događaj / }).length).toBeGreaterThan(0)
   })
 
   it('offers to delete an event while its results are still on their way', async () => {
@@ -507,12 +511,11 @@ describe('a screen waits only on the data it shows', () => {
     restore = stalled.restore
     renderAt('/sr/administracija/dogadjaji', 'superadmin')
 
-    const table = within(await screen.findByRole('table', { name: 'Događaji' }))
+    const table = within(await theTableOfEvents(setupUser()))
 
-    expect(table.getAllByRole('button', { name: /^Obriši/ }).length).toBeGreaterThan(0)
-    expect(table.queryByText('Brisanje čeka rezultate')).toBeNull()
+    expect(table.getAllByRole('button', { name: /^Obriši događaj / }).length).toBeGreaterThan(0)
     /* And the other control is there, so the row is a row rather than empty. */
-    expect(table.getAllByRole('button', { name: /^Otvori/ }).length).toBeGreaterThan(0)
+    expect(table.getAllByRole('button', { name: /^Podaci događaja: / }).length).toBeGreaterThan(0)
   })
 
   /*
