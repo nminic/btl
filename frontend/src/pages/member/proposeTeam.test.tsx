@@ -1,4 +1,4 @@
-import { asTheSuperadmin, openTheCardOf, showTheCard, theHeadingOfTheCard } from '../../test/theCardOfTeams'
+import { asTheSuperadmin, openTheCardOf, showTheCard, theHeadingOfTheCard, theRowOfTheTeam } from '../../test/theCardOfTeams'
 import { configure, screen, waitFor, within } from '@testing-library/react'
 import sr from '../../i18n/sr.json'
 import { must } from '../../test/at'
@@ -56,6 +56,10 @@ afterEach(() => {
   queue?.stop()
   queue = null
 })
+
+/** The decisions the screen sent to the route, in the order it sent them. */
+const decisionsSent = (): Asked[] =>
+  must(queue, 'the fake server').asked.filter((one) => one.init?.method === 'POST' && /^\/api\/verification\/[^/]+\/decision$/.test(one.path))
 
 /* A team put forward by a member, and the queue that has been waiting for one.
  *
@@ -990,8 +994,7 @@ describe('a member who has founded one team', () => {
   }
 
   const approve = async (user: ReturnType<typeof setupUser>, name: string) => {
-    const heading = await screen.findByRole('heading', { name })
-    const card = within(must(heading.closest('li'), 'the card the heading stands in'))
+    const card = within(await openTheCardOf(user, new RegExp(name)))
 
     await user.click(card.getByRole('button', { name: 'Odobri' }))
   }
@@ -1009,6 +1012,8 @@ describe('a member who has founded one team', () => {
     await asTheSuperadmin(user, router)
     await approve(user, 'Trkači Morave')
 
+    /* The founder reads the portal as himself, which the screen „Timovi” does not let him do. */
+    await user.selectOptions(await screen.findByLabelText('Uloga'), 'competitor')
     await router.navigate('/sr/timovi')
     await screen.findByRole('table', { name: 'Timovi' })
 
@@ -1032,57 +1037,44 @@ describe('a member who has founded one team', () => {
        second walk through the form: the sweep is where the answer has to be carried,
        since the session does not change while a loop runs. */
     const user = setupUser()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    const { router } = renderAt(
-      '/sr/administracija/verifikacija/komentari',
-      'moderator',
-      '000002',
-      undefined,
-      DAY,
-    )
 
-    try {
-      await screen.findByRole('list', { name: /Čeka/ })
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
+    renderAt('/sr/administracija/timovi', 'superadmin', '000002', undefined, DAY)
 
-      await asTheSuperadmin(user, router)
+    /* „Odobri sve” is gone from the teams (owner, 19.12.2026, PDL: „„Odobri sve” se uklanja sa timova”; svaka stavka se odobrava u svom
+       prozoru), so the two proposals are decided one in its window and then the other in its own: the first one settled puts its member into a
+       team, and the second is refused by the same rule the door keeps. */
+    await user.click(within(await openTheCardOf(user, /Timočka trkačka družina/)).getByRole('button', { name: 'Odobri' }))
+    await waitFor(() => {
+      expect(decisionsSent()).toHaveLength(1)
+    })
 
-      const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
+    const second = within(await showTheCard(user, /Moravski maratonci/))
 
-      /* One of the two, not both: the first one settled puts its member into a team,
-         and the second is refused by the same rule the door keeps. */
-      expect(await listed.findByText('Timočka trkačka družina')).toBeVisible()
-      expect(listed.queryByText('Moravski maratonci')).toBeNull()
-    } finally {
-      confirm.mockRestore()
-    }
+    expect(await second.findByText(/već u timu/)).toBeVisible()
+    expect(second.getByRole('button', { name: 'Odobri' })).toHaveAttribute('aria-disabled', 'true')
+    await user.click(second.getByRole('button', { name: 'Odobri' }))
+
+    /* One of the two, not both. */
+    expect(decisionsSent()).toHaveLength(1)
+    expect(within(await theRowOfTheTeam(user, /Moravski maratonci/)).getByRole('button', { name: /^Odobri predlog/ })).toBeVisible()
+    expect(within(await theRowOfTheTeam(user, /Timočka trkačka družina/)).queryByRole('button', { name: /^Odobri predlog/ })).toBeNull()
   }, SLOW)
 
   it('is told why the second one cannot be taken', async () => {
     /* Said rather than merely done, which is the shape this queue already keeps for
        every other reason a proposal cannot be approved (`teamProposal.ts`). */
     const user = setupUser()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    const { router } = renderAt(
-      '/sr/administracija/verifikacija/komentari',
-      'moderator',
-      '000002',
-      undefined,
-      DAY,
-    )
 
-    try {
-      await screen.findByRole('list', { name: /Čeka/ })
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-      await asTheSuperadmin(user, router)
+    renderAt('/sr/administracija/timovi', 'superadmin', '000002', undefined, DAY)
 
-      const heading = await theHeadingOfTheCard(user, 'Moravski maratonci')
-      const card = within(must(heading.closest('li'), 'the card of the second proposal'))
+    await user.click(within(await openTheCardOf(user, /Timočka trkačka družina/)).getByRole('button', { name: 'Odobri' }))
+    await waitFor(() => {
+      expect(decisionsSent()).toHaveLength(1)
+    })
 
-      expect(await card.findByText(/već u timu/)).toBeVisible()
-    } finally {
-      confirm.mockRestore()
-    }
+    const card = within(await showTheCard(user, /Moravski maratonci/))
+
+    expect(await card.findByText(/već u timu/)).toBeVisible()
   }, SLOW)
 })
 
@@ -1131,17 +1123,11 @@ describe('the queue of teams without the members', () => {
 
     try {
       const user = setupUser()
-      const { router } = renderAt(
-        '/sr/administracija/verifikacija/komentari',
-        'moderator',
-        '000002',
-        undefined,
-        DAY,
-      )
+
+      renderAt('/sr/administracija/timovi', 'superadmin', '000002', undefined, DAY)
 
       for (const name of ['Timočka trkačka družina', 'Moravski maratonci']) {
-        const heading = await screen.findByRole('heading', { name })
-        const card = within(must(heading.closest('li'), `the card of ${name}`))
+        const card = within(await showTheCard(user, new RegExp(name)))
         const decide = card.getByRole('button', { name: 'Odobri' })
 
         if (decide.getAttribute('aria-disabled') !== 'true') {
@@ -1149,28 +1135,25 @@ describe('the queue of teams without the members', () => {
         }
       }
 
-      await asTheSuperadmin(user, router)
-
-      const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
-
-      expect(listed.getByText('Timočka trkačka družina')).toBeVisible()
-      expect(listed.queryByText('Moravski maratonci')).toBeNull()
+      expect(within(await theRowOfTheTeam(user, /Timočka trkačka družina/)).queryByRole('button', { name: /^Odobri predlog/ })).toBeNull()
+      expect(within(await theRowOfTheTeam(user, /Moravski maratonci/)).getByRole('button', { name: /^Odobri predlog/ })).toBeVisible()
     } finally {
       back()
     }
   }, SLOW)
 
+  /* THE THREE STATES OF THE LIST OF MEMBERS ARE SAID BY THE SCREEN „TIMOVI” ITSELF since phase 3: the table is drawn from the teams and the
+     members together (`combineResources`), so a window of a proposal opens only on a list that has arrived, and a list that is still coming or
+     has failed leaves the screen on the sentence of its own state and no control that could decide. */
   it('says it is waiting for them while they are still coming', async () => {
     const back = await withMembers(async () => new Promise<Response>(() => undefined))
 
     try {
-      renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000002', undefined, DAY)
+      renderAt('/sr/administracija/timovi', 'superadmin', '000002', undefined, DAY)
 
-      expect(await screen.findByText(/čeka spisak članova/)).toBeVisible()
-      expect(screen.getAllByRole('button', { name: 'Odobri' })[0]).toHaveAttribute(
-        'aria-disabled',
-        'true',
-      )
+      expect((await screen.findAllByText(sr.data.loading)).length).toBeGreaterThan(0)
+      expect(screen.queryByRole('table', { name: 'Timovi (administracija)' })).toBeNull()
+      expect(screen.queryByRole('button', { name: /^Odobri/ })).toBeNull()
     } finally {
       back()
     }
@@ -1180,59 +1163,28 @@ describe('the queue of teams without the members', () => {
     const back = await withMembers(async () => new Response('', { status: 500 }))
 
     try {
-      renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000002', undefined, DAY)
+      renderAt('/sr/administracija/timovi', 'superadmin', '000002', undefined, DAY)
 
-      expect(await screen.findByText(/ne može učitati/)).toBeVisible()
+      expect(await screen.findByText(sr.data.error)).toBeVisible()
+      expect(screen.queryByRole('button', { name: /^Odobri/ })).toBeNull()
     } finally {
       back()
     }
   }, SLOW)
 
-  it('says in the words of the dictionary that no decision is possible, once, and takes none', async () => {
-    /* THE SENTENCE OF `verification.membersFailed`, asked by its words and not by a fragment of
-       them (`data/aFailedReadIsSaid.test.ts` said no case held it): `/ne može učitati/` is a
-       pattern any sentence about a list may satisfy, and a queue that said the OTHER state's
-       sentence, or the screen's `data.error`, would have passed it. Said ONCE for the whole queue
-       and pointed at by every button that cannot act (`pending__blocked`), so the two states are
-       told apart by what each is: the failed one says the list cannot be loaded, the one on its way
-       says the decision waits for it. */
-    const user = setupUser()
+  it('says in the words of the dictionary that no list is to be had, once, and takes no decision', async () => {
+    /* THE SENTENCE OF `data.error`, asked by its words and not by a fragment of them: `/ne može učitati/` is a pattern any sentence about a list
+       may satisfy. Said ONCE for the screen, and nothing is written meanwhile. */
     const server = serverThat(() => null)
     const back = await withMembers(async () => new Response('', { status: 500 }))
 
     try {
-      renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000002', undefined, DAY)
+      renderAt('/sr/administracija/timovi', 'superadmin', '000002', undefined, DAY)
 
-      const said = await screen.findByText(sr.verification.membersFailed)
-
-      expect(said).toBeVisible()
-      expect(screen.getAllByText(sr.verification.membersFailed)).toHaveLength(1)
-      expect(screen.queryByText(sr.verification.waitingForMembers)).toBeNull()
-
-      const decide = screen.getAllByRole('button', { name: 'Odobri' })
-
-      expect(decide.length, 'one button cannot tell a button from the first button').toBeGreaterThan(1)
-
-      /* EVERY BUTTON THAT WOULD DECIDE says it cannot, and the ones with no reason of their own point
-         at THIS sentence. A card whose name is already taken points at its own reason first
-         (`why`), which is why the fixture's second proposal is not asked to agree. */
-      const describedBy = decide.map(
-        (one) => document.getElementById(one.getAttribute('aria-describedby') ?? '')?.textContent ?? null,
-      )
-
-      for (const one of decide) {
-        expect(one).toHaveAttribute('aria-disabled', 'true')
-      }
-
-      expect(describedBy).toContain(sr.verification.membersFailed)
-      expect(describedBy).not.toContain(sr.verification.waitingForMembers)
-
-      /* AND A PRESS TAKES NOTHING: the proposal is still on the queue and nothing was written. */
-      const names = screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)
-
-      await user.click(must(decide[0], 'the first button'))
-
-      expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual(names)
+      expect(await screen.findByText(sr.data.error)).toBeVisible()
+      expect(screen.getAllByText(sr.data.error)).toHaveLength(1)
+      expect(screen.queryByText(sr.data.loading)).toBeNull()
+      expect(screen.queryByRole('button', { name: /^Odobri/ })).toBeNull()
       expect(
         server.asked.filter((one) => one.init?.method !== undefined && one.init.method !== 'GET'),
       ).toEqual([])
@@ -1243,15 +1195,14 @@ describe('the queue of teams without the members', () => {
   }, SLOW)
 
   it('does not say the list failed while it is still coming', async () => {
-    /* THE OTHER HALF OF THE PAIR, so a queue that swapped the two sentences, or said the failed one
-       for both states, does not pass on the strength of the case above. */
+    /* THE OTHER HALF OF THE PAIR, so a screen that said the failed sentence for both states does not pass on the strength of the case above. */
     const back = await withMembers(async () => new Promise<Response>(() => undefined))
 
     try {
-      renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000002', undefined, DAY)
+      renderAt('/sr/administracija/timovi', 'superadmin', '000002', undefined, DAY)
 
-      expect(await screen.findByText(sr.verification.waitingForMembers)).toBeVisible()
-      expect(screen.queryByText(sr.verification.membersFailed)).toBeNull()
+      expect((await screen.findAllByText(sr.data.loading)).length).toBeGreaterThan(0)
+      expect(screen.queryByText(sr.data.error)).toBeNull()
     } finally {
       back()
     }
