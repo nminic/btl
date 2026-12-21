@@ -234,7 +234,7 @@ describe('the table of the leagues', () => {
 
     await user.type(screen.getByRole('searchbox', { name: 'Pretraži lige po nazivu' }), 'liga 2027')
 
-    expect(await screen.findByText(/^U 2019\. nema lige za „liga 2027”\./)).toBeVisible()
+    expect(await screen.findByText(/^U 2019\. nema lige za "liga 2027"\./)).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'U svim godinama ima 3 pogotka' }))
 
     expect(router.state.location.search).toBe('')
@@ -477,6 +477,56 @@ describe('a league made, changed and taken away', () => {
 
     await waitFor(() => expect(writes(server.asked).filter((one) => one.how === 'POST')).toHaveLength(1))
 
+    server.stop()
+  }, SLOW)
+
+  it('opens „Nova liga” with every field of the form of a league, and refuses an empty obligatory one', async () => {
+    /* Held for every entity by `entityForms.test.tsx` until 21.12.2026, which no longer reaches this screen: the
+       form is drawn in a window under the name of its part, „Podaci”. */
+    const server = serving()
+    const user = setupUser()
+
+    renderAt('/sr/administracija/lige', 'superadmin')
+
+    await user.click(await screen.findByRole('button', { name: 'Nova liga' }))
+
+    const window = within(await screen.findByRole('dialog', { name: 'Nova liga' }))
+    const form = within(window.getByRole('form', { name: 'Podaci' }))
+
+    for (const label of [/^Naziv lige/, /^Adresa/, /^Sezona/, /^Propozicije/, /^Nagrade/, /^Istakni događaje/]) {
+      expect(form.getAllByLabelText(label).length, String(label)).toBeGreaterThan(0)
+    }
+
+    await user.click(form.getByRole('button', { name: 'Sačuvaj' }))
+
+    expect(form.getByLabelText(/^Naziv lige/)).toHaveAttribute('aria-invalid', 'true')
+    expect(writes(server.asked)).toEqual([])
+
+    server.stop()
+  }, SLOW)
+
+  it('leaves the window and its fields open while a save is out: only the events hold the reader', async () => {
+    /* Owner, 04.10.2026 („blokada važi samo za obrazac događaja”), held of the leagues by
+       `fieldsWhileSaving.test.tsx` until 21.12.2026. */
+    let answer = (): void => {}
+    const held = new Promise<Response>((settle) => {
+      answer = () => settle(json({ id: 4212, slug: 'vojvodjanska-2027' }, 201))
+    })
+    const server = serving(() => held)
+    const user = setupUser()
+
+    renderAt('/sr/administracija/lige', 'superadmin')
+
+    await makeOne(user)
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+
+    expect(screen.getByLabelText(/^Naziv lige/)).not.toBeDisabled()
+    expect(screen.getByLabelText(/^Naziv lige/)).not.toHaveAttribute('aria-disabled')
+    expect(screen.getByRole('button', { name: 'Nazad na spisak' })).not.toHaveAttribute('aria-disabled')
+
+    answer()
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nova liga' })).toBeNull())
     server.stop()
   }, SLOW)
 

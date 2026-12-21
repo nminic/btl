@@ -274,7 +274,7 @@ describe('a part of a screen waits without covering the page', () => {
       restore = stalled.restore
       renderAt('/sr/administracija/lige', 'superadmin')
 
-      const table = await screen.findByRole('table', { name: 'Lige' })
+      const table = await screen.findByRole('table', { name: 'Lige (administracija)' })
 
       /* **And what DID arrive is waited for**, the same positive anchor as above: read the
          instant the screen mounts, every row would still say nothing and the case would pass
@@ -306,7 +306,9 @@ describe('a part of a screen waits without covering the page', () => {
       expect(rows, 'no league row to measure the day column on').not.toHaveLength(0)
 
       for (const row of rows) {
-        const cell = within(row).getAllByRole('cell')[dayColumn]
+        /* The FIRST LINE of the cell, which is where the count stands since 21.12.2026 (the screen „Lige” of two
+           lines, `AdminLeagues.tsx`); the second carries „Dodaj trku”, and a card repeats the head of its column. */
+        const cell = within(row).getAllByRole('cell')[dayColumn]?.querySelector('.two-lines__first')
 
         expect(
           cell?.textContent,

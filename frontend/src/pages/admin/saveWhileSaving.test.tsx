@@ -459,19 +459,10 @@ describe('what is not held', () => {
   }
 
   const OTHERS: Other[] = [
-    {
-      which: 'a competition',
-      box: /^Naziv lige/,
-      save: { how: 'POST', path: '/api/leagues' },
-      took: json(201, { id: 4212, slug: 'vojvodjanska-2027' }),
-      open: async (user) => {
-        renderAt('/sr/administracija/lige', 'superadmin')
-        await user.click(await screen.findByRole('button', { name: 'Nova liga' }))
-        await user.type(screen.getByLabelText(/^Naziv lige/), 'Vojvođanska liga 2027')
-        await user.type(screen.getByLabelText(/^Adresa/), 'vojvodjanska-2027')
-        await user.selectOptions(screen.getByLabelText(/^Sezona/), '2027')
-      },
-    },
+    /* NOT THE COMPETITIONS SINCE 21.12.2026: their new league is made in the window of the screen „Lige”, and after the
+       first „Sačuvaj” that window becomes „Izmena lige” at „Trke u ligi” (the plan of 21.12.2026, accepted whole), so
+       there is no „Sačuvano” to wait for. What this case held of them is held in `adminLeagues.test.tsx`: one POST
+       for presses fired together, and the window left open while the save is out. */
     {
       which: 'a moderator',
       box: /^Ime/,
