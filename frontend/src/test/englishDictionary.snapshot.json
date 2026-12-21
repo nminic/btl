@@ -2670,6 +2670,15 @@
       "newPassword": "Password reset"
     },
     "deleteProfile": "Delete profile",
+    "deleteProfileAsk": "Delete profile?",
+    "deleteProfileSays": "The member's profile, account, results and photo go, and this cannot be undone.",
+    "page": {
+      "membershipTitle": "Membership and referrals",
+      "lettersTitle": "Letters and account",
+      "balance": "Balance",
+      "send": "Send…",
+      "noLetter": "No letter is offered now."
+    },
     "whatGoes": "What will be sent",
     "whatGoesOf": {
       "reminder": "The existing letter with the payment details of the {season} membership",
