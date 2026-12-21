@@ -96,6 +96,10 @@ import '../pages/event/EnterResults.css'
 import '../components/TwoLines.css'
 import '../components/FilterRow.css'
 import '../pages/admin/Roster.css'
+/* The panel „Filteri” and the row of the choice of the screen „Takmičari”, phase 5a (21.12.2026): beside the sheet of its
+   screen; every selector its own (`roster-panel`, `roster-choice`) but the one about a disabled `.roster__action` in its
+   foot, which is two classes and wins over the one of `Roster.css`. */
+import '../pages/admin/RosterPanel.css'
 /* The screen „Događaji” of the administration, phase 1 (20.12.2026): every selector its own (`event-table`). */
 import '../pages/admin/EventTable.css'
 /* The screen „Timovi” of the administration, phase 1 (20.12.2026): every selector its own (`team-table`). */

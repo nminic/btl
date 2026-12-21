@@ -121,7 +121,7 @@ for (const at of WIDTHS) {
         /* The button at its foot is within the window. */
         const foot = await page.evaluate(() => document.querySelector('.roster-panel__show')?.getBoundingClientRect().bottom ?? Infinity)
 
-        expect(foot).toBeLessThanOrEqual(at.height + 0.5)
+        expect(foot).toBeLessThanOrEqual((sheet?.window.height ?? 0) + 0.5)
       } else {
         expect(sheet?.position).toBe('absolute')
         expect(sheet?.left ?? -1, 'the panel runs out of the window at its start').toBeGreaterThanOrEqual(0)
