@@ -17,7 +17,7 @@ import { kindHasRaces } from '../data/types'
 import type { BtlEvent, League, Race, Result } from '../data/types'
 import { fieldDate, isoDate, shiftDate } from '../forms/dateField'
 import { renderAt } from '../test/render'
-import { openTheFirstEvent, showTheEvent } from '../test/theScreenOfEvents'
+import { openTheFirstEvent, showTheEvent, theWayOutOfTheWindow } from '../test/theScreenOfEvents'
 import { setupUser, type Pressing } from '../test/user'
 import { touchEveryRace } from '../test/touchEveryRace'
 
@@ -424,7 +424,7 @@ describe('the races of an event', () => {
 
     expect(await screen.findByRole('status', { name: 'Sačuvano' })).toBeVisible()
 
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
+    await user.click(await theWayOutOfTheWindow())
 
     /* Opened again off the list already on the screen rather than by rendering
        the screen a second time: what is being asked is what the save left behind,
@@ -642,7 +642,7 @@ describe('the races of an event', () => {
     await user.type(must(screen.getAllByLabelText(/^Dužina/)[1], 'the second length'), '21.1')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
     await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
+    await user.click(await theWayOutOfTheWindow())
 
     const again = within(await screen.findByRole('table', { name: 'Događaji' }))
 
@@ -958,7 +958,7 @@ describe('the races of an event', () => {
     await fill(user, lastRow(), { km: '33' })
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
     await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
+    await user.click(await theWayOutOfTheWindow())
 
     const again = within(await screen.findByRole('table', { name: 'Događaji' }))
 
@@ -1021,7 +1021,7 @@ describe('the races of an event', () => {
     await user.type(race, before.replace(/\D/g, ''))
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
     await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
+    await user.click(await theWayOutOfTheWindow())
 
     const again = within(await screen.findByRole('table', { name: 'Događaji' }))
 
@@ -1112,7 +1112,7 @@ describe('the races of an event', () => {
 
     await enter('15012026', '30122026')
     expect(await screen.findByRole('status', { name: 'Sačuvano' })).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
+    await user.click(await theWayOutOfTheWindow())
 
     await enter('15012027', '30122026')
 
@@ -1149,7 +1149,7 @@ describe('the races of an event', () => {
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
     await sayYesToTheSave(user)
     await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
+    await user.click(await theWayOutOfTheWindow())
 
     const again = within(await screen.findByRole('table', { name: 'Događaji' }))
 
@@ -1215,7 +1215,7 @@ describe('the races of an event', () => {
     await put('88')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
     await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
+    await user.click(await theWayOutOfTheWindow())
 
     const open = async () => {
       const list = within(await screen.findByRole('table', { name: 'Događaji' }))
@@ -1240,13 +1240,13 @@ describe('the races of an event', () => {
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
     await sayYesToTheSave(user)
     await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
+    await user.click(await theWayOutOfTheWindow())
 
     await open()
     await put('99')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
     await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
+    await user.click(await theWayOutOfTheWindow())
 
     await open()
 
@@ -1628,7 +1628,7 @@ describe('the races of an event', () => {
     await user.type(screen.getByLabelText(/^Mesto/), 'Niš')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
     await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
+    await user.click(await theWayOutOfTheWindow())
 
     await user.click(await screen.findByRole('button', { name: 'Novi događaj' }))
     await user.type(screen.getByLabelText(/^Naziv događaja/), 'Drugi novi događaj')
@@ -1667,7 +1667,7 @@ describe('the races of an event', () => {
     await user.type(screen.getByLabelText(/^Mesto/), 'Niš')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
     await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
+    await user.click(await theWayOutOfTheWindow())
 
     await user.click(await openRowOf(mine, user))
     await user.type(await screen.findByLabelText(/^Opis događaja/), 'jedna rečenica')
@@ -1886,16 +1886,16 @@ describe('the races of an event', () => {
         `the row for ${mine.name} on ${shown}`,
       )
 
-    await user.click(within(await find()).getByRole('button', { name: `Otvori: ${mine.name}` }))
+    await user.click(within(await find()).getByRole('button', { name: new RegExp(`^Podaci događaja: ${mine.name}`) }))
     await user.type(await screen.findByLabelText(/^Opis događaja/), 'prva izmena')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
     await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
+    await user.click(await theWayOutOfTheWindow())
 
     /* Opened again, so the form is handed the record this visit has written, and saved
        again without touching the name or the day - which is what "keep the address"
        means on both sides of the wire. */
-    await user.click(within(await find()).getByRole('button', { name: `Otvori: ${mine.name}` }))
+    await user.click(within(await find()).getByRole('button', { name: new RegExp(`^Podaci događaja: ${mine.name}`) }))
     await user.type(await screen.findByLabelText(/^Opis događaja/), ' i druga')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
 
@@ -2007,7 +2007,7 @@ describe('the races of an event', () => {
        the kind), so the name is read off the cell's title rather than off all of its text. */
     const named = must(within(first).getAllByRole('cell')[1]?.querySelector('[title]')?.textContent, 'the event')
 
-    await user.click(within(first).getByRole('button', { name: `Otvori: ${named}` }))
+    await user.click(within(first).getByRole('button', { name: new RegExp(`^Podaci događaja: ${named}`) }))
 
     const city = await screen.findByLabelText(/^Mesto/)
 
@@ -2053,7 +2053,7 @@ describe('the races of an event', () => {
       'that event in the list',
     )
 
-    await user.click(within(row).getByRole('button', { name: `Otvori: ${its.name}` }))
+    await user.click(within(row).getByRole('button', { name: new RegExp(`^Podaci događaja: ${its.name}`) }))
     await screen.findByRole('heading', { name: /^Trke na događaju/ })
 
     const climbs = screen.getAllByLabelText(/^Uspon/)
@@ -2092,7 +2092,7 @@ describe('the races of an event', () => {
     expect(screen.getByLabelText(/^Vrsta događaja/)).toHaveValue('race')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
     await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
+    await user.click(await theWayOutOfTheWindow())
 
     const rows = await table('Događaji')
     const made = must(
@@ -2113,7 +2113,7 @@ describe('the races of an event', () => {
    *  screen rather than by rendering a second time, or what the save left behind is
    *  not what is read. */
   async function openAgain(user: Pressing) {
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
+    await user.click(await theWayOutOfTheWindow())
 
     const again = await table('Događaji')
 
@@ -2482,7 +2482,7 @@ describe('what the form for a new event asks for', () => {
        races of its own lost every row and the screen still said it was saved. The
        list is opened again and the event reopened, because that is the only thing
        that reads the record back. */
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
+    await user.click(await theWayOutOfTheWindow())
     await user.type(await screen.findByPlaceholderText('Naziv ili mesto'), 'Trka sa trkama')
 
     const found = within(await screen.findByRole('table', { name: 'Događaji' }))
@@ -2980,7 +2980,7 @@ describe('an event that is deleted', () => {
 
       expect(raced, 'one number cannot tell the races from the results').not.toBe(under)
 
-      await user.click(within(row).getByRole('button', { name: `Obriši: ${event.name}` }))
+      await user.click(within(row).getByRole('button', { name: `Obriši događaj ${event.name}` }))
 
       expect(
         await askedWith(),
@@ -3041,7 +3041,7 @@ describe('an event that is deleted', () => {
 
     const row = await rowOf(asked.event, user)
 
-    await user.click(within(row).getByRole('button', { name: `Obriši: ${asked.event.name}` }))
+    await user.click(within(row).getByRole('button', { name: `Obriši događaj ${asked.event.name}` }))
 
     expect(
       padded.filter((one) => one.eventSlug === asked.event.slug).length,
@@ -3087,7 +3087,7 @@ describe('an event that is deleted', () => {
 
     const row = await rowOf(mine, user)
 
-    await user.click(within(row).getByRole('button', { name: `Otvori: ${mine.name}` }))
+    await user.click(within(row).getByRole('button', { name: new RegExp(`^Podaci događaja: ${mine.name}`) }))
     await screen.findByRole('heading', { name: /^Trke na događaju/ })
 
     const was = screen.getAllByLabelText(/^Dužina/).length
@@ -3101,9 +3101,9 @@ describe('an event that is deleted', () => {
 
     /* It confirms, because the event and the race really were written. */
     await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
+    await user.click(await theWayOutOfTheWindow())
     await user.click(
-      within(await rowOf(mine, user)).getByRole('button', { name: `Otvori: ${mine.name}` }),
+      within(await rowOf(mine, user)).getByRole('button', { name: new RegExp(`^Podaci događaja: ${mine.name}`) }),
     )
     await screen.findByRole('heading', { name: /^Trke na događaju/ })
 
@@ -3130,12 +3130,12 @@ describe('an event that is deleted', () => {
 
     const row = await rowOf(mine, user)
 
-    await user.click(within(row).getByRole('button', { name: `Obriši: ${mine.name}` }))
+    await user.click(within(row).getByRole('button', { name: `Obriši događaj ${mine.name}` }))
     await sayYes(user, 'Obriši događaj?')
 
     expect(within(row).getByRole('alert')).toBeVisible()
     /* And the row is still there, because nothing was deleted. */
-    expect(within(row).getByRole('button', { name: `Otvori: ${mine.name}` })).toBeVisible()
+    expect(within(row).getByRole('button', { name: new RegExp(`^Podaci događaja: ${mine.name}`) })).toBeVisible()
   }, SLOW)
 
   it('takes an event made in this visit out of both stores when it is deleted', async () => {
@@ -3165,7 +3165,7 @@ describe('an event that is deleted', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
     await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
+    await user.click(await theWayOutOfTheWindow())
 
     const search = await screen.findByPlaceholderText('Naziv ili mesto')
 
@@ -3212,7 +3212,7 @@ describe('an event that is deleted', () => {
 
     const row = await rowOf(mine, user)
 
-    await user.click(within(row).getByRole('button', { name: `Obriši: ${mine.name}` }))
+    await user.click(within(row).getByRole('button', { name: `Obriši događaj ${mine.name}` }))
 
     expect(whereItWrote(watching.asked), 'the first press already deleted it').toEqual([])
 
@@ -3264,7 +3264,7 @@ describe('an event that is deleted', () => {
 
     const row = await rowOf(mine, user)
 
-    await user.click(within(row).getByRole('button', { name: `Obriši: ${mine.name}` }))
+    await user.click(within(row).getByRole('button', { name: `Obriši događaj ${mine.name}` }))
 
     const words = await askedWith()
 
