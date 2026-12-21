@@ -681,7 +681,8 @@ describe('a read that failed', () => {
     )
 
     expect(gone, 'a place that no longer stands in the code: delete it from the row').toEqual([])
-  })
+    /* `SLOW`, like the cases above: it parses the whole portal, and on a runner under load it passed 5 s (CI of PR 946, 21.12.2026). */
+  }, SLOW)
 })
 
 /**
