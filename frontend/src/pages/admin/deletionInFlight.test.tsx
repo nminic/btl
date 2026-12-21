@@ -430,6 +430,8 @@ describe('a deletion that is out with the server', () => {
    * out: it draws the sheet inside `RowActions`, whose callers are on the table of `deletionSheet.test.tsx`.
    * A file that re-exports the sheet is a door the import cannot follow, so there is none.
    */
+  /* SLOW: the program of the whole of `src` is built here, and on a loaded runner that ran past the five seconds of a
+     case (CI of PR 945, 21.12.2026: „Test timed out in 5000ms”, the same case passing locally in a fraction of it). */
   it('has a row for every screen that draws the sheet', () => {
     /* `TeamLogoModeration.tsx` draws it over the window „Logo tima” of the screen „Timovi” since phase 3, where a second dialog stands
        under the sheet and the walk below, which asks the one dialog on the page, cannot tell them apart; the removal of a logo by
@@ -438,7 +440,7 @@ describe('a deletion that is out with the server', () => {
 
     expect(found.reExports).toEqual([])
     expect(found.draws).toEqual(SCREENS.map((each) => `pages/${each.source}`).sort())
-  })
+  }, SLOW)
 })
 
 /**

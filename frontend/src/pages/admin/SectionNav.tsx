@@ -14,6 +14,7 @@ import { useQueueCounts } from './useQueueCounts'
 import { ROSTER_PATH } from './rosterList'
 import { useRosterCount } from './useRosterCount'
 import { useTeamTableCount } from './useTeamTableCount'
+import { useEventTableCount } from './useEventTableCount'
 import { TEAM_TABLE_PATH } from './teamTableList'
 import './SectionNav.css'
 
@@ -280,6 +281,7 @@ function useDrawnSections(): Drawn[] {
   const { counted, failed } = useQueueCounts()
   const rosterCount = useRosterCount()
   const teamTableCount = useTeamTableCount()
+  const eventTableCount = useEventTableCount()
   const mayOpen = useMayOpen()
   const drawn: Drawn[] = []
 
@@ -305,11 +307,19 @@ function useDrawnSections(): Drawn[] {
                 count: rosterCount > 0 ? rosterCount : undefined,
               },
             ]),
-        /* AND THE SCREEN „DOGAĐAJI”, phase 1, to the superadmin alone and with no number: the number beside it is phase 2
-           (the plan of 20.12.2026: „Faza 2: radna lista. … broj uz „Događaji” bez nule”). */
+        /* AND THE SCREEN „DOGAĐAJI”, to the superadmin alone, with the number of tasks its view „Zahteva akciju” holds and
+           with no number at all while it holds none or while it is not known (the plan of 20.12.2026: „Faza 2: radna
+           lista. … broj uz „Događaji” bez nule”, and the owner, 19.12.2026: „broj se pokazuje samo od 1 naviše”). */
         ...(mayOpen(EVENT_TABLE_PATH)
-          ? [{ path: EVENT_TABLE_PATH, label: t('eventTable.navLabel'), symbol: ADMIN_SYMBOL.calendarRows }]
-            : []),
+          ? [
+              {
+                path: EVENT_TABLE_PATH,
+                label: t('eventTable.navLabel'),
+                symbol: ADMIN_SYMBOL.calendarRows,
+                count: eventTableCount !== undefined && eventTableCount > 0 ? eventTableCount : undefined,
+              },
+            ]
+          : []),
         /* AND THE SCREEN „TIMOVI”, to the superadmin alone, with the number of rows its view „Zahteva akciju” holds
            and with no number at all while it holds none (the plan of 20.12.2026: „Faza 2: navigacija i adrese. Broj
            uz „Timovi” bez nule”, and the owner, 19.12.2026: „broj se pokazuje samo od 1 naviše”). */

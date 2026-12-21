@@ -7,6 +7,7 @@ import { ServerSaid } from '../account/ServerSaid'
 import { theLeagueDeleted, THE_LEAGUE_ENTERING } from '../event/leagueResultWrites'
 import { AdminEvents } from './AdminEvents'
 import { whatGoesWith } from './eventDeletionWords'
+import type { seasonSentenceOf } from './eventWork'
 import { WHEN_WRITING_A_RACE, WHEN_WRITING_AN_EVENT } from './eventWrites'
 
 /** Which form the window „Podaci događaja” opens, as the address names it (`AdminEvents.tsx`: `?nov=`, `?izmena=`,
@@ -100,6 +101,17 @@ function useOneRequest() {
   return { working, refused, send }
 }
 
+/** What else goes with a deletion: a sentence only where there is something, and unknown where it is not known. */
+function GoesToo({ count, words, unknown }: { count: number | null; words: string; unknown: string }) {
+  const { t } = useI18n()
+
+  if (count === null) {
+    return <p>{t(unknown)}</p>
+  }
+
+  return count === 0 ? null : <p>{t(words, { count })}</p>
+}
+
 /**
  * „OBRIŠI DOGAĐAJ?”, from the symbol of the column Akcije or from the window „Podaci događaja” (owner, 20.12.2026:
  * „Akcije usvajam”; the plan: „Destruktivne radnje (brisanje) su crvena dugmad u prozoru i uvek pitaju još jednom”),
@@ -110,12 +122,18 @@ export function DeleteEvent({
   event,
   races,
   results,
+  reports,
+  comments,
   onDone,
   onClose,
 }: {
   event: BtlEvent
   races: number
   results: number | null
+  /** The reports and corrections waiting at its races, which go with it, or nothing while not known (phase 2). */
+  reports: number | null
+  /** Its comments, published and waiting, which go with it, or nothing while not known (phase 2). */
+  comments: number | null
   onDone: () => void
   onClose: () => void
 }) {
@@ -137,6 +155,11 @@ export function DeleteEvent({
     >
       <p>{event.name}</p>
       <p>{whatGoesWith(t, races, results)}</p>
+      {/* AND WHAT WAITS AND WHAT WAS WRITTEN ABOUT IT (owner, 20.12.2026, (g): „Pitanje pred brisanje događaja broji i
+          prijave na čekanju i komentare tek u fazi 2”), each said only where there is one, and said unknown where it
+          is not known: never a nought that is not one. */}
+      <GoesToo count={reports} words="eventTable.goes.reportsEvent" unknown="eventTable.goes.reportsUnknown" />
+      <GoesToo count={comments} words="eventTable.goes.commentsEvent" unknown="eventTable.goes.commentsUnknown" />
       <p>{t('eventTable.cannotBeUndone')}</p>
       <Refused answer={refused} refusals={WHEN_WRITING_AN_EVENT} />
     </Prompt>
@@ -150,12 +173,15 @@ export function DeleteEvent({
 export function DeleteRace({
   race,
   results,
+  reports,
   onDone,
   onClose,
 }: {
   race: Race
   /** The results at the race, or nothing while they are not known (a read on its way or failed). */
   results: number | null
+  /** The reports and corrections waiting at the race, which go with it (R4, 5), or nothing while not known. */
+  reports: number | null
   onDone: () => void
   onClose: () => void
 }) {
@@ -183,6 +209,7 @@ export function DeleteRace({
             ? t('eventTable.raceTakesNothing')
             : t('eventTable.raceTakes', { count: results })}
       </p>
+      <GoesToo count={reports} words="eventTable.goes.reportsRace" unknown="eventTable.goes.reportsUnknown" />
       <p>{t('eventTable.cannotBeUndone')}</p>
       <Refused answer={refused} refusals={WHEN_WRITING_A_RACE} />
     </Prompt>
@@ -198,6 +225,8 @@ export function DeleteResult({
   race,
   who,
   figure,
+  corrections,
+  season,
   onDone,
   onClose,
 }: {
@@ -206,6 +235,11 @@ export function DeleteResult({
   who: string
   /** The time, or the distance on a race to a time limit, as the row says it. */
   figure: string
+  /** The correction waiting on it, which goes with it (R4, 5), or nothing while not known. */
+  corrections: number | null
+  /** What the season of its race makes of the deletion (the plan: „u zamrznutoj sezoni sa rečenicom da tabela ostaje
+   *  kakva je”), or nothing. */
+  season: ReturnType<typeof seasonSentenceOf>
   onDone: () => void
   onClose: () => void
 }) {
@@ -226,6 +260,14 @@ export function DeleteResult({
       working={working ? t('results.sending') : undefined}
     >
       <p>{t('eventTable.resultWhose', { who, race: race.name, figure })}</p>
+      <GoesToo count={corrections} words="eventTable.goes.correctionResult" unknown="eventTable.goes.reportsUnknown" />
+      {season !== null && (
+        <p>
+          {season.said === 'before'
+            ? t('eventTable.season.before')
+            : t('eventTable.season.frozenDelete', { season: season.season })}
+        </p>
+      )}
       <p>{t('eventTable.cannotBeUndone')}</p>
       <Refused answer={refused} refusals={THE_LEAGUE_ENTERING} />
     </Prompt>

@@ -687,10 +687,29 @@ function TeamFields({ item }: { item: PendingItem }) {
  *             odobrava po čoveku, u prozoru sa celim sadržajem”). The screen of the queue passes nothing and is as it
  *             was until the old screens go.
  */
-export function PendingQueue({ queue, only, onlyItem }: { queue: Queue; only?: string; onlyItem?: string }) {
-  /* IN A WINDOW OVER A TABLE, one member's items (`only`, „Takmičari”) or one item (`onlyItem`, „Timovi”): no heading of
-     its own and no „Odobri sve”. */
-  const inAWindow = only !== undefined || onlyItem !== undefined
+export function PendingQueue({
+  queue,
+  only,
+  onlyItem,
+  onlyAbout,
+  warningOf,
+}: {
+  queue: Queue
+  only?: string
+  onlyItem?: string
+  /**
+   * The key of the one record whose items are shown (`subjectId`), for the window of the comments waiting on one event
+   * over the table „Događaji” (owner, 21.12.2026, PDL „Događaji faza 2”, (a): „Komentar na čekanju u radnoj listi otvara
+   * prozor sa komentarima tog događaja koji čekaju, sa današnjim „Odobri” i „Obriši””): the same cards and keys.
+   */
+  onlyAbout?: string
+  /** A sentence of warning a card carries in its head, or nothing (R4, 3: „Autor više nema odobren rezultat na ovom
+   *  događaju.”); it changes nothing the card does, both decisions stay. */
+  warningOf?: (one: PendingItem) => string | null
+}) {
+  /* IN A WINDOW OVER A TABLE, one member's items (`only`, „Takmičari”), one item (`onlyItem`, „Timovi”) or one record's
+     items (`onlyAbout`, „Događaji”): no heading of its own and no „Odobri sve”. */
+  const inAWindow = only !== undefined || onlyItem !== undefined || onlyAbout !== undefined
   const { locale, t } = useI18n()
   const { decisions, edit, edits, notify, settle } = useSession()
   const overlay = useOverlay()
@@ -1649,7 +1668,10 @@ export function PendingQueue({ queue, only, onlyItem }: { queue: Queue; only?: s
                 )
               : null
           const waiting = waitingIn(items, decisions, queue.id).filter(
-            (one) => (only === undefined || one.memberNumber === only) && (onlyItem === undefined || one.id === onlyItem),
+            (one) =>
+              (only === undefined || one.memberNumber === only) &&
+              (onlyItem === undefined || one.id === onlyItem) &&
+              (onlyAbout === undefined || one.subjectId === onlyAbout),
           )
           /* THE ONE CARD THE TAB KEY STOPS AT: the card last in focus while it is still in the list, and the first
              card otherwise (`ReviewQueue.tsx`, the same words). */
@@ -2058,6 +2080,7 @@ export function PendingQueue({ queue, only, onlyItem }: { queue: Queue; only?: s
                                   „Kartice verifikacije, pitanja P1 do P5"), the correction that is open (approved
                                   draft 07c), the team that cannot be made (`Refused`, a live region that stands
                                   with nothing in it), and the card with nobody to hand it back to. */}
+                              {(warningOf?.(one) ?? null) !== null && <p className="pending__skip">{warningOf?.(one)}</p>}
                               {picture === 'failed' && (
                                 <p className="pending__skip" id={`${one.id}-picture-unavailable`}>
                                   {t('verification.pictureUnavailable')}

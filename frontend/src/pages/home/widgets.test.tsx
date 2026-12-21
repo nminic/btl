@@ -136,6 +136,10 @@ describe('Sponsor', () => {
     const box = screen.getByRole('region', { name: 'Sponzor dana' })
 
     expect(within(box).queryByText('VOLT')).toBeNull()
+    /* Nor inside a sentence: `queryByText` finds only an element whose whole text is the name, so the name set
+       after a prefix, or outside the link, would pass it. The text of the box holds it nowhere (the `alt` of the
+       logo is not text). */
+    expect(box.textContent).not.toContain('VOLT')
   })
 
   it('is reached by the keyboard: the logo is the one stop of the box', async () => {

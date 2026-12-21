@@ -646,7 +646,9 @@ describe('the block of a new event on the moderator’s own screen, when the cou
     renderAt('/sr/administracija/unos-rezultata', 'superadmin')
 
     await screen.findByRole('heading', { level: 1, name: sr.leagueResults.forAnEvent })
-    await user.type(screen.getByLabelText(/^Događaj/), 'Davna trka')
+    /* The box by its role: since phase 2 of „Događaji” the entry of the strip is named „Događaji (novi ekran), N na
+       čekanju” as well. */
+    await user.type(screen.getByRole('textbox', { name: /^Događaj/ }), 'Davna trka')
     await user.type(screen.getByLabelText(/^Datum$/), '06062015')
     await user.type(screen.getByLabelText(/^Mesto/), 'Selo koje šifarnik ne zna')
     await user.type(screen.getByLabelText(/^Naziv trke/), 'Nova staza')

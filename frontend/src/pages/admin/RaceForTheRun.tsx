@@ -61,6 +61,7 @@ export function RaceForTheRun({
   onChange,
   onApprove,
   onCancel,
+  approveKey,
 }: {
   placing: Placing
   deciding: boolean
@@ -69,6 +70,8 @@ export function RaceForTheRun({
   onChange: (next: Placing) => void
   onApprove: (answered: Answered) => void
   onCancel: () => void
+  /** The letter that presses the approval from the window of „Događaji” (O, the old queue's own), or nothing. */
+  approveKey?: string
 }) {
   const { locale, t } = useI18n()
   const today = useToday()
@@ -242,6 +245,8 @@ export function RaceForTheRun({
           className="button button--primary"
           aria-disabled={waits || deciding}
           aria-describedby={waits ? 'place-waits' : undefined}
+          data-key={approveKey?.toLowerCase()}
+          aria-keyshortcuts={approveKey}
           onClick={() => {
             /* Reachable means pressable, so the refusal lives here as well as on the attribute;
                a decision already out is held back by `decide`, as for every button of the queue. */
