@@ -1,23 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
-import { AddressesAsLinks } from '../../components/AddressesAsLinks'
 import { Prompt } from '../../components/Prompt'
 import { Resource } from '../../components/Resource'
 import { TableBar } from '../../components/TableBar'
 import { clearResourceCache } from '../../data/client'
-import { countryName } from '../../data/countryName'
-import { outsideHost, outsideLink } from '../../data/outsideLink'
 import { raceKind } from '../../data/raceKind'
-import type { RaceKind, WaitingRun } from '../../data/types'
+import type { WaitingRun } from '../../data/types'
 import { AskedLabel } from '../../forms/AskedLabel'
-import { inBoxes, noTime } from '../../forms/clock'
-import { validateField } from '../../forms/validate'
 import { formatDuration, formatNumber, formatShortDate } from '../../i18n/format'
-import type { Translate } from '../../i18n/context'
 import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
-import { askTheServer, type Answer } from '../account/askTheServer'
-import { amendedFrom, figuresAsked, type Figure } from './amendFields'
+import { askTheServer } from '../account/askTheServer'
 import { useWaitingRuns, waitingIn } from './pending'
 import { useQueueCounts } from './useQueueCounts'
 import { QueueMeta } from './QueueMeta'
@@ -25,19 +18,21 @@ import { QUEUE, refusalTo } from './queues'
 import { RaceForTheRun } from './RaceForTheRun'
 import type { Placing } from './placingTheRace'
 import { Swept } from './Swept'
+import { aRefusal, anApproval, anApprovalWith, decisionPath, namingTheProof, type Answered } from './verificationWrites'
+import { cardPictureOf, mayApprove, mayRefuse } from './cardPicture'
 import {
-  aRefusal,
-  anApproval,
-  anApprovalWith,
-  decisionPath,
-  namingTheProof,
-  photoPath,
-  type Amended,
-  type Answered,
-} from './verificationWrites'
-import { cardPictureOf, mayApprove, mayRefuse, pictureKey, type Outcome, type Outcomes } from './cardPicture'
+  countedOf,
+  KEY,
+  onARaceNotInTheCalendar,
+  raceInWords,
+  saysTheListIsStale,
+  useRunDecisions,
+  writtenFrom,
+  type Fixing,
+  type ServerRefusal,
+} from './runDecision'
+import { AmendPanel, ProofPicture, RaceLine } from './RunPanels'
 import { WhatTheServerSaid } from './WhatTheServerSaid'
-import '../../styles/outsideLink.css'
 import '../member/Member.css'
 /* For `.pending__bar`, the row that carries the heading and the one decision
    for the whole queue. Every sheet is bundled into one and the class would work
@@ -72,105 +67,11 @@ import { ActionButton } from '../../components/ActionButton'
  * the numbers his approval writes.
  */
 
-/**
- * THE KEYS OF THE LIST (owner, 28.11.2026, O11), each said once: in the box of its control, in the line under the
- * list and in the box of keys, and heard on the row (`onRowKey`). The same letters in both languages, since a
- * moderator's hand learns the key and not the word.
- */
-const KEY = {
-  approve: 'O',
-  refuse: 'V',
-  amend: 'I',
-  picture: 'S',
-  up: '↑',
-  down: '↓',
-  upToo: 'K',
-  downToo: 'J',
-  enter: 'Enter',
-  list: '?',
-} as const
-
 /** The letters that press a control of the row in focus, each the control that carries it as `data-key`. */
 const KEYED = new Set([KEY.approve, KEY.refuse, KEY.amend, KEY.picture].map((one) => one.toLowerCase()))
 
 /** Everything in a row that takes the focus of its own accord, or was given it. */
 const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]'
-
-/** A row the route would not settle, and what it said about it. Carried with the row's
- *  identity because the sentence belongs on the row it is about. */
-type ServerRefusal = { id: string; answer: Exclude<Answer, { got: 'done' }> }
-
-/**
- * Whether this is a run on a race the calendar does not hold: a run, because it carries the
- * day it was run, and on no race of the calendar. A row naming no run carries neither and is
- * not one. Asked in one place, because the mark in the corner of the row, the buttons it
- * offers and the sentence that counts what a sweep stepped over are about the same rows.
- */
-function onARaceNotInTheCalendar(one: WaitingRun): one is WaitingRun & { raceDate: string } {
-  return one.raceId === null && one.raceDate !== null
-}
-
-/**
- * WHETHER THE ROUTE'S REFUSAL SAYS THE LIST ON THE SCREEN IS NO LONGER THE QUEUE, so the list is
- * read again rather than left standing (the review of T5, PENDING, „Odbijanje koje dokazuje da je
- * ekran zastareo ostavlja zastareo crtež", whose fix this is for the queue of results).
- *
- * <p>A refusal in the route's own words, and an empty 404, are both about the row or the race as
- * the screen drew them: a run another moderator decided, a race gone from the calendar or moved
- * into the future since the list was read, an event made meanwhile. Read again, what is drawn is
- * what is so, and a sentence about a row the list no longer holds is said over the table instead
- * (`said` below). A fault of the server, a token refused and an answer that never came say
- * nothing about the list, so they leave it as it is: the class the author of P2 derived for the
- * same shape (PENDING, „imenovano odbijanje ili prazan 404 baca `me/applications` i čita ga
- * ponovo" and „5xx, 403 i izostanak odgovora ne diraju ništa").
- */
-function saysTheListIsStale(answer: Exclude<Answer, { got: 'done' }>): boolean {
-  return answer.got === 'refused' || (answer.got === 'wrong' && answer.status === 404)
-}
-
-/** The four figures a run is counted on, all of them there. */
-type Counted = { distanceKm: number; ascentM: number; descentM: number; seconds: number }
-
-/**
- * THE FIGURES A RUN WOULD BE COUNTED AT, or nothing where the row carries none.
- *
- * <p>Nothing on exactly one kind of row, and it is a state the schema permits rather than a
- * fault: V10 lets a results row name no submission („A results row without a submission is a
- * real thing"), the server then answers all four as nothing, and approving such a row is
- * refused with „Stavka ne nosi prijavljen rezultat." Nothing writes one today. Asked once,
- * here, so the table and the panels cannot each decide it their own way.
- */
-function countedOf(one: WaitingRun): Counted | null {
-  if (one.distanceKm === null || one.ascentM === null || one.descentM === null || one.seconds === null) {
-    return null
-  }
-
-  return { distanceKm: one.distanceKm, ascentM: one.ascentM, descentM: one.descentM, seconds: one.seconds }
-}
-
-/**
- * The boxes of the panel as they are written, and they are text because a box holds text.
- * All six are always held, and a race of each kind draws its own few of them
- * (`figuresAsked`), so a box the kind does not ask for is simply never drawn.
- */
-type Written = Record<Figure, string>
-
-/** The panel that sets the runner's figures before approving, open on one row. */
-/** The panel over one run of the calendar: its race's kind, whether that race is scored (at an unscored
- *  one the climb and the fall may be left out, PDL 14.11.2026), and the boxes as they are written. */
-type Fixing = { id: string; kind: RaceKind; scored: boolean; written: Written }
-
-/** The boxes seeded with the figures the row shows, so the moderator corrects a number
- *  rather than typing every one again. The distance with the dot the server keeps, which
- *  a box reads exactly as it reads the comma (`forms/numberField.ts`). */
-function writtenFrom(counted: Counted): Written {
-  return {
-    distanceKm: String(counted.distanceKm),
-    ascentM: String(counted.ascentM),
-    descentM: String(counted.descentM),
-    ...inBoxes(counted.seconds),
-  }
-}
 
 export function ReviewQueue() {
   const { locale, t } = useI18n()
@@ -219,55 +120,26 @@ export function ReviewQueue() {
   const [opening, setOpening] = useState(0)
   /** How many the last sweep settled, and null until there has been one. */
   const [swept, setSwept] = useState<number | null>(null)
-  /** The one row the route last refused, and what it said. */
-  const [said, setSaid] = useState<ServerRefusal | null>(null)
   /**
-   * Whether a decision is out with the route, so a second press before the first has
-   * answered cannot send a second one.
-   *
-   * <p>A ref and a state, which is the arrangement `PendingQueue.tsx` has and its reason: a
-   * second click fired before the render the state would cause reads the ref, and the
-   * buttons read the state to say they are inert while one is out.
+   * THE DECISIONS THEMSELVES, in the module both screens of results share (`runDecision.ts`): the guard against a second
+   * press, the picture of a proof that must have been seen, the run whose single decision is out (`outFor`, which the
+   * boxes below read so that „Odustani” is told off only over their own run, owner, 02.10.2026), and the sentence of the
+   * last refusal. A refusal that says the list is stale bumps the revision, so the list is read again while this screen
+   * stays.
    */
-  const outstanding = useRef(false)
-  const [deciding, setDeciding] = useState(false)
-  /* WHAT BECAME OF EACH PICTURE SENT AS PROOF, as its own element reported it (`cardPicture.ts`, the profile
-     cards' arrangement): an approval waits for the picture it names and is never sent while that picture
-     cannot be seen (PDL, „Dokaz uz rezultat (DK)": „Slika dokaza koja ne može da se učita drži „Odobri"
-     onemogućenim"), and a refusal waits while it is still on its way. Keyed by the row and the picture, so an
-     outcome cannot be read against another picture than the one that produced it. */
-  const [proofs, setProofs] = useState<Outcomes>(new Map())
-  const reportTheProof = (id: string, photoId: number, outcome: Outcome): void => {
-    setProofs((were) => new Map(were).set(pictureKey(id, photoId), outcome))
-  }
-  /**
-   * THE RUN WHOSE SINGLE DECISION IS OUT WITH THE ROUTE, or nothing where none is: which of the two
-   * boxes is waiting for an answer, which `deciding` above cannot say.
-   *
-   * <p><b>„Ne", „Odustani" i Escape dok zahtev još putuje ka serveru su onemogućeni, uz vidljivo
-   * stanje rada</b> (owner, 02.10.2026, choosing between three outcomes he was priced; PDL, „Odluke iz
-   * ciscenja nalaza"), and the second item of the same day names the reason box among the screens it
-   * holds for (anchor „Odbijanje zatvara pitanje kao i uspeh": „vraćanje sa razlogom"). A box put away
-   * over a request that goes on is a box whose answer arrives to nothing: the reason typed in it is
-   * gone, and a refusal that comes back is read against no words. So the box over the run of a
-   * decision that is out tells „Odustani" off and says in words that it is sending (`SendBack.tsx`,
-   * `working`, is the precedent, and so is the queue of cards), and the answer closes it
-   * (`closeOver`), whichever answer it is.
-   *
-   * <p><b>The run and not the flag</b>, for the reason the queue of cards gives (`PendingQueue.tsx`,
-   * `handingBack`): `deciding` is true for any decision on the tab, a sweep among them, and a box
-   * opened over ANOTHER run has nothing of its own out. Told off for work that is not its own it would
-   * say a request is out that is not, and its „Odustani" would refuse the moderator who opened it to
-   * think.
-   *
-   * <p><b>What this does not cover, written down rather than left to be found.</b> The sweep: it asks the
-   * route about one run after another and closes the boxes over the runs it settled when it is done
-   * (`closeOver`), so a box over the run it is asking about is not told off meanwhile. And a box that
-   * is REPLACED: the buttons that open a box are never told off (opening decides nothing), so a
-   * moderator can open one over another run while a request is out, as he can on the queue of cards;
-   * the request goes on, and its answer settles its own run.
-   */
-  const [outFor, setOutFor] = useState<string | null>(null)
+  const {
+    deciding,
+    outFor,
+    said,
+    setSaid,
+    proofs,
+    reportTheProof,
+    whileNothingElseIsOut,
+    readTheListAgain,
+    decide: decideOne,
+  } = useRunDecisions(() => {
+    setRevision((was) => was + 1)
+  })
 
   /**
    * THE BUTTON THAT OPENED EACH BOX, so the focus goes back to it when the box is put away (PDL 06.11.2026,
@@ -390,141 +262,21 @@ export function ReviewQueue() {
     setPlacing((now) => (now !== null && ids.has(now.id) ? null : now))
   }
 
-  /**
-   * THE LIST READ AGAIN, after a refusal that says it is stale (`saysTheListIsStale`).
-   *
-   * <p>The cached answer is dropped and the revision bumped, which is what reads it again while
-   * this screen stays mounted: dropped alone, the screen would go on drawing the answer it holds
-   * (`data/useResource.ts`, `revision`). The races and the events go too, which is what the
-   * panel's list of races is read from: the panel closes on any answer, so the next one opened
-   * reads them afresh - a race added through the administration after the route said the event
-   * was there among them.
-   */
-  const readTheListAgain = (): void => {
-    clearResourceCache('verification')
-    clearResourceCache('races')
-    clearResourceCache('events')
-    /* A decision of another hand is what makes the list stale, and a result decided is a result
-       counted or sent back: `attendance` says it in `resultEntered`. */
-    clearResourceCache('attendance')
-    setRevision((was) => was + 1)
-  }
-
-  /**
-   * ONE ROW TO THE ROUTE, and what is written down here only once it says it did it.
-   *
-   * <p>`settle` takes the row off this table and the number off the navigation at once,
-   * through the same `decisions` every other queue is counted against (`queues.ts`,
-   * `countFor`). The cached answer is dropped as well, so a screen mounted later reads the
-   * server and not this visit's first answer (`PendingQueue.tsx` says why, and what it cost
-   * when it was not). An approval drops the results too: it is the one decision on the
-   * portal that changes the standings, and a table read before it would go on drawing them
-   * as they were. And an approval that makes a race drops the calendar's two files, for the
-   * panel that offers the races (`decide`, below, says why it is that one and no other).
-   *
-   * <p>**No message is written to the member from here, unlike until R1.** The route writes
-   * the line in his inbox itself on a refusal (`VerificationWriteApi.tell`) and posts the
-   * letter on an approval, so a second line written in the browser would be the same message
-   * in two homes.
-   *
-   * @return whether the route recorded it
-   */
-  const sendOne = async (one: WaitingRun, answered: Answered): Promise<boolean> => {
-    const answer = await askTheServer(decisionPath(one.id), namingTheProof(answered, one.photoId, one.crop))
-
-    if (answer.got !== 'done') {
-      setSaid({ id: one.id, answer })
-
-      if (saysTheListIsStale(answer)) {
-        readTheListAgain()
-      }
-
-      return false
-    }
-
-    settle(one.id, {
-      status: answered.approved ? 'approved' : 'rejected',
-      note: answered.reason,
-      basis: '',
-      memberNumber: '',
-    })
-
-    return true
-  }
-
-  /** A single row's decision, guarded against a second press while one is out. */
+  /** A single row's decision (`runDecision.ts`), and around it what this screen does with the answer: the focus goes
+   *  to the row after it where the route took it, and the boxes over it close on any answer. */
   const decide = async (one: WaitingRun, answered: Answered): Promise<void> => {
-    /* AN APPROVAL OF A PICTURE NOBODY HAS SEEN IS NOT SENT, whichever door it comes by: the row's own Odobri,
-       the figures set first, or the race named first. A refusal waits at the button that opens its box, which a
-       picture still on its way keeps shut, and a picture that has arrived or failed does not go back. */
-    const proof = cardPictureOf(one, proofs)
-
-    if (outstanding.current || (answered.approved && !mayApprove(proof))) {
-      return
-    }
-
-    outstanding.current = true
-    setDeciding(true)
-    setOutFor(one.id)
-
-    /* The row after this one, or the one before where this is the last: read before the request goes, while
-       this row is still in the list. */
+    /* The row after this one, or the one before where this is the last: read before the request goes, while this row
+       is still in the list. */
     const at = listed.current.indexOf(one.id)
     const after = listed.current[at + 1] ?? listed.current[at - 1] ?? null
 
-    try {
-      if (await sendOne(one, answered)) {
-        setSaid(null)
+    await decideOne(one, answered, (done) => {
+      if (done) {
         setFocusRow(after)
-        clearResourceCache('verification')
-        /* BOTH ANSWERS MOVE IT: an approval counts the run, and a refusal stops a run that waited from
-           being one the profile counts (`AttendanceApi`, `resultEntered`; PDL P6, 07.12.2026). */
-        clearResourceCache('attendance')
-
-        if (answered.approved) {
-          clearResourceCache('results')
-        }
-
-        /* THE CALENDAR, DROPPED WITH THE ANSWER THAT SAYS THE APPROVAL WROTE INTO IT. An approval that
-           names a race to make (`newRace`) writes an event and a race (`VerificationWriteApi`,
-           `makeTheEventAndTheRace`), and the list the panel offers is built from those two files
-           (`RaceForTheRun.tsx`, `racesToOffer`). That list is what the owner's sentence of 30.08.2026
-           asks for (PDL, „Verifikacija menja naziv događaja, naziv trke, vrstu i vreme, i upisuje
-           događaj i trku u kalendar"): „kad odem da verifikujem drugom članu mogu da zamenim njegov
-           naziv događaja i izbor trke autocompletom sad već postojeće trke". Left in the cache, the
-           next panel opened in this visit would offer the calendar as it stood before the approval,
-           so the race the first approval made could not be chosen for the second member's run: it
-           could only be made again, which the route refuses where the event's address is taken
-           (`THE_EVENT_IS_IN_THE_CALENDAR_ALREADY`).
-
-           BOTH NAMES, as `AdminEvents.tsx` and `EventActions.tsx` drop them after a write into the
-           calendar: the offered list is the pairs of an event and its races (`racesToOffer`), so a
-           race read again under an event that was not is left out of it, and the other way round.
-
-           ONLY HERE, AFTER THE ANSWER: dropped before the request goes, a panel opened while it is
-           out would read the calendar as it stood and leave that read in the cache for the answer
-           to find.
-
-           AND ONLY FOR THIS BODY. Every other approval writes the result and nothing the calendar
-           serves (`CalendarApi.Event` and `Race` carry nothing derived from results), and a refusal
-           writes neither, so neither has a reason to make the next panel read two files again. A
-           refusal that says the list is stale drops them anyway (`readTheListAgain`).
-
-           What this does not reach: a panel already open over ANOTHER run when the answer comes
-           keeps the list it read, because dropping a cache tells no reader that is mounted
-           (`data/useResource.ts`, `revision`). */
-        if (answered.newRace !== undefined) {
-          clearResourceCache('events')
-          clearResourceCache('races')
-        }
       }
 
       closeOver(new Set([one.id]))
-    } finally {
-      outstanding.current = false
-      setDeciding(false)
-      setOutFor(null)
-    }
+    })
   }
 
   /**
@@ -542,14 +294,7 @@ export function ReviewQueue() {
    * answers arriving in no order over one table.
    */
   const sweep = async (rows: WaitingRun[]): Promise<void> => {
-    if (outstanding.current) {
-      return
-    }
-
-    outstanding.current = true
-    setDeciding(true)
-
-    try {
+    await whileNothingElseIsOut(async () => {
       const refusals: ServerRefusal[] = []
       const settled = new Set<string>()
 
@@ -581,10 +326,7 @@ export function ReviewQueue() {
       setSaid(refusals[0] ?? null)
       closeOver(settled)
       setSwept(settled.size)
-    } finally {
-      outstanding.current = false
-      setDeciding(false)
-    }
+    })
   }
 
   /* Whether the decision that is out is about the run each box is open over, which is all that
@@ -1220,283 +962,4 @@ export function ReviewQueue() {
       </Resource>
     </div>
   )
-}
-
-/**
- * THE PANEL THAT APPROVES A RUN AT FIGURES OF THE MODERATOR'S OWN.
- *
- * <p><b>What it asks is what the member's own form asks on a race of this kind</b>
- * (`admin/amendFields.ts`): the time on a race of a length, the distance, the climb and the
- * drop on a race to a limit, all four on a free race. A figure the race fixes is never
- * offered, because it is corrected on the race, where the correction reaches everybody who
- * ran it. Each box is held to the rule that box is held to on that form, in the words that
- * form uses (`forms/validate.ts`), and the time to „not nought" (owner, 31.08.2026: „Ne sme da
- * se popuni 0:0:0!").
- *
- * <p><b>Nothing is said to the member per change</b>: the owner's decision of 30.08.2026 is one
- * standing sentence in the rulebook rather than a note beside each run.
- */
-function AmendPanel({
-  fixing,
-  deciding,
-  working,
-  onChange,
-  onApprove,
-  onCancel,
-}: {
-  fixing: Fixing
-  deciding: boolean
-  /**
-   * Whether the decision about the run this panel is open over is out with the route.
-   *
-   * <p><b>While it is, „Odustani" answers nothing</b> (owner, 02.10.2026: „Ne", „Odustani" i Escape
-   * dok zahtev još putuje ka serveru su onemogućeni, uz vidljivo stanje rada): putting the panel away
-   * would close it over an approval that goes on, with the figures the moderator typed gone while
-   * the approval they belong to is still on its way. It says so with `aria-disabled`, is refused in its
-   * handler as well, and the portal's own sentence for a request that is out is said under the
-   * buttons. The caller closes the panel when the answer arrives, whichever answer it is. Not
-   * `deciding`: that is true for any decision on the tab, and a panel open over another run has
-   * nothing of its own out (`outFor` in `ReviewQueue` says why).
-   */
-  working: boolean
-  onChange: (next: Fixing) => void
-  onApprove: (amended: Amended) => void
-  onCancel: () => void
-}) {
-  const { t } = useI18n()
-  const asked = figuresAsked(fixing.kind, fixing.scored)
-  const has = (name: Figure): boolean => asked.some((one) => one.name === name)
-  /* Box by box, in the order they are drawn, and kept per box: a form draws each message
-     under its own field, so each control says of itself that it is wrong, and the line
-     below names the box its sentence came from (review, 31.08.2026). */
-  const errors = new Map(
-    asked.flatMap(({ name, field }) => {
-      const wrong = validateField(field, fixing.written[name])
-
-      return wrong === null ? [] : [[name, { label: field.labelKey, said: wrong }] as const]
-    }),
-  )
-  const wrong = [...errors.values()][0] ?? null
-  /* The box before the sum, and that order is the point: a box holding a minus or a word
-     makes the sum negative or not a number, which reads as „no time" and would name a
-     problem nobody has while hiding the one they do. */
-  const waits = wrong !== null || (has('seconds') && noTime(fixing.written))
-
-  return (
-    <div className="review__reason" role="group" aria-label={t('review.amendTitle')}>
-      {/* What this panel is for, said before the boxes: the figures the race fixes are not
-          the moderator's to set on one run. */}
-      <p className="profile__empty">{t('review.amendNote')}</p>
-
-      {asked.map(({ name, field }) => (
-        <div className="rankings__field" key={name}>
-          <AskedLabel id={`amend-${name}`} asked={field.required === true}>
-            {t(field.labelKey)}
-          </AskedLabel>
-          <input
-            id={`amend-${name}`}
-            type="text"
-            inputMode={field.integer === true ? 'numeric' : 'decimal'}
-            aria-required={field.required === true}
-            aria-invalid={errors.has(name)}
-            value={fixing.written[name]}
-            onChange={(event) => onChange({ ...fixing, written: { ...fixing.written, [name]: event.target.value } })}
-          />
-        </div>
-      ))}
-
-      <div className="member__links">
-        <button
-          type="button"
-          className="button button--primary"
-          aria-disabled={waits || deciding}
-          aria-describedby={waits ? 'amend-waits' : undefined}
-          onClick={() => {
-            /* Reachable means pressable, as everywhere else on this portal, so the refusal
-               lives here as well as on the attribute above. A decision already out is held back
-               by `decide`, as it is for every other button of this queue, and not here a
-               second time. */
-            if (waits) {
-              return
-            }
-
-            /* Only what was asked travels, so the figures the race fixes are never sent at all;
-               how a box becomes a number has one home (`amendedFrom`). */
-            onApprove(amendedFrom(asked, fixing.written))
-          }}
-        >
-          {t('review.amendSave')}
-        </button>
-        <button
-          type="button"
-          className="button button--secondary"
-          aria-disabled={working ? true : undefined}
-          onClick={() => {
-            /* PUT AWAY ONLY WHEN NOTHING IS OUT, for the reason `working` gives. */
-            if (working) {
-              return
-            }
-
-            onCancel()
-          }}
-        >
-          {t('review.amendCancel')}
-        </button>
-      </div>
-
-      {/* SAID IN WORDS, ONLY WHILE IT IS TRUE (WCAG 2.2 AA, 4.1.3), in the portal's own sentence for
-          a request that is out (`results.sending`), under the buttons that cannot act. */}
-      {working && (
-        <p className="rate__hint" role="status">
-          {t('results.sending')}
-        </p>
-      )}
-
-      {/* And why it will not go, said rather than left to be guessed. */}
-      {waits && (
-        <p className="field__error" id="amend-waits">
-          {wrong === null ? t('newResult.needsTime') : `${t(wrong.label)}: ${t(wrong.said.key, wrong.said.params)}`}
-        </p>
-      )}
-    </div>
-  )
-}
-
-/**
- * THE PICTURE A MEMBER SENT AS THE PROOF OF HIS RUN, small in the row and whole behind a press.
- *
- * <p>Served by the route that serves a moderator the picture of a row he may decide
- * (`PhotoApi.waitingOn`), at the address that carries the picture's key (`photoPath`), so the picture drawn and
- * the picture the decision names are one value. The element reports what became of its picture
- * (`cardPicture.ts`), and a picture that cannot be loaded says so with the sentence the profile cards use, in
- * place of a broken image: approving it stays shut (`mayApprove`).
- *
- * <p>Nothing where the run came with no picture: there is nothing to fail, so nothing is reported missing.
- */
-function ProofPicture({
-  one,
-  broken,
-  onOutcome,
-}: {
-  one: WaitingRun
-  broken: boolean
-  onOutcome: (id: string, photoId: number, outcome: Outcome) => void
-}) {
-  const { t } = useI18n()
-  const { photoId } = one
-
-  if (photoId === null) {
-    return null
-  }
-
-  if (broken) {
-    return <span className="review__proof review__proof--unavailable">{t('verification.pictureUnavailable')}</span>
-  }
-
-  const address = photoPath(one.id, photoId)
-
-  return (
-    /* S opens it whole from the keyboard, as a press does (O11: „S slika"). */
-    <a className="review__proof" href={address} target="_blank" rel="noopener" data-key={KEY.picture.toLowerCase()}>
-      <img
-        key={photoId}
-        className="review__proof-picture"
-        src={address}
-        alt={t('review.proofAlt', { who: one.who })}
-        onLoad={() => onOutcome(one.id, photoId, 'loaded')}
-        onError={() => onOutcome(one.id, photoId, 'failed')}
-      />
-    </a>
-  )
-}
-
-/**
- * THE RACE OF A RUN, ON ONE LINE AT THE WIDTH OF A DESKTOP (owner, 28.11.2026, the approved draft: one row of
- * 40 px at 1280), in two parts: the race's name, which keeps its whole width while it fits, and after it what
- * the run carries besides, which the dots take first, from its end: the town, then the member's words or the
- * address, then the marks (plan of administration, 28.11.2026: „tri tačke prvo dobija mesto trke, pa veza, pa
- * naziv trke"). On a telephone the arrow opens it, a part to a line (`ReviewQueue.css`).
- */
-function RaceLine({ one }: { one: WaitingRun }) {
-  const { t } = useI18n()
-  const link = outsideLink(one.link)
-
-  return (
-    <span className="review-table__trk">
-      <span className="review-table__name">
-        {/* That the calendar does not hold this race, said before its name (owner, 31.08.2026: „te trke
-            treba da imaju posebnu naznaku NOVO negde u ćošku"). A run with a day and no race is what that
-            is; a row naming no run has neither and is not one. */}
-        {onARaceNotInTheCalendar(one) && (
-          <span className="review__new">
-            {t('review.newRace')}
-            {/* And what it means, for whoever cannot see a corner. */}
-            <span className="visually-hidden">{t('review.newRaceTitle')}</span>
-          </span>
-        )}
-        {/* A link only where the address is one this portal is willing to hand a browser
-            (`data/outsideLink.ts` says why both sides ask), and the name alone otherwise. The race and
-            not the event it was run at (owner, 23.08.2026), as it is named today. `noreferrer` because
-            the host is one the member chose, and without it the address of this administrative screen
-            travels there in the `Referer`; `noopener` is written out rather than left to a browser's
-            default. */}
-        {link === undefined ? (
-          one.subject
-        ) : (
-          <a href={link} rel="noreferrer noopener" target="_blank">
-            {one.subject}
-            <span className="outside-host">{outsideHost(one.link)}</span>
-          </a>
-        )}
-      </span>
-      <span className="review-table__rest">
-        {/* That this corrects a result already counted, and nothing about what changed (owner,
-            27.08.2026: „samo labela, ne šta je ispravljano"). */}
-        {one.kind === 'correction' && <span className="tag tag--corrected">{t('admin.corrected')}</span>}
-        {/* THAT THE MEMBER SENT IT AS A RUN OF AN UNSCORED RACE, as a fact and never as a choice (PDL,
-            15.11.2026, „moderator vrstu ne menja. Vrsta je onakva kakvu je član izabrao; ako je pogrešio,
-            moderator odbija prijavu uz razlog"). A scored race is the ordinary case and carries no word. */}
-        {one.eventKind === 'unscored' && <span className="tag">{t('event.kind.unscored')}</span>}
-        {/* That something was sent which the portal will not open. */}
-        {link === undefined && one.link !== '' && <span className="outside-host">{t('review.unusableLink')}</span>}
-        {/* What the member wrote in his own words: a start number, a watch that stopped. Its own part
-            and never the link under the name, which it once was, and became an address made of his
-            sentence. An address IN the words is a link the moderator may press, and only one that
-            `addressesIn` accepts (owner, 03.10.2026, PDL P9: „prepoznavanje linka kao u opisu lige");
-            every other word stays as it was typed. */}
-        {one.body !== '' && (
-          <span className="review__said">
-            <AddressesAsLinks text={one.body} />
-          </span>
-        )}
-        {/* WHERE THE MEMBER SAID THE RACE WAS RUN, and its country: the owner's answer of 10.10.2026,
-            „moderator u redu vidi mesto koje je član upisao", the town the event his approval makes will
-            stand in. Typed by a member, so it stands in its own direction (`bdi`). A run from the
-            calendar is answered with no town (`VerificationApi`). */}
-        {one.city !== '' && (
-          <span className="review__town">
-            {t('newResult.city')}: <bdi>{one.city}</bdi>
-            {one.country !== '' && ` (${countryName(one.country)})`}
-          </span>
-        )}
-      </span>
-    </span>
-  )
-}
-
-/** The words of the race's cell, whole, in the order it draws them: what the pointer is shown over a cut line. */
-function raceInWords(one: WaitingRun, t: Translate): string {
-  const link = outsideLink(one.link)
-
-  return [
-    onARaceNotInTheCalendar(one) ? t('review.newRace') : '',
-    link === undefined ? one.subject : `${one.subject} ${outsideHost(one.link)}`,
-    one.kind === 'correction' ? t('admin.corrected') : '',
-    one.eventKind === 'unscored' ? t('event.kind.unscored') : '',
-    link === undefined && one.link !== '' ? t('review.unusableLink') : '',
-    one.body,
-    one.city === '' ? '' : `${t('newResult.city')}: ${one.city}${one.country === '' ? '' : ` (${countryName(one.country)})`}`,
-  ]
-    .filter((part) => part !== '')
-    .join(' · ')
 }

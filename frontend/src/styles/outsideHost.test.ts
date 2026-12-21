@@ -90,7 +90,9 @@ describe('the host beside a link that leaves the portal', () => {
        class or moved into another span of the same anchor, is a screen this file has to be
        told about. That the anchor itself carries nothing beside its words is asked of the
        page (`pages/details.test.tsx`). */
-    expect(drawing()).toEqual(['src/pages/admin/ReviewQueue.tsx'])
+    /* The queue's row moved, unchanged, into the module both screens of results draw on 21.12.2026 (phase 2 of
+       „Događaji”, `RunPanels.tsx`), and the old queue draws it from there. */
+    expect(drawing()).toEqual(['src/pages/admin/RunPanels.tsx'])
   })
 
   it('leaves nothing behind on the name it had before the move', () => {

@@ -2549,7 +2549,87 @@
     },
     "raceTakesNothing": "Trka nema rezultata.",
     "raceTakesUnknown": "Broj rezultata koji odlaze sa trkom još nije poznat.",
-    "resultWhose": "{who}, {race}, {figure}"
+    "resultWhose": "{who}, {race}, {figure}",
+    "work": {
+      "views": "Prikazi događaja",
+      "eventsView": "Događaji",
+      "action": "Zahteva akciju",
+      "kinds": "Vrste radne liste",
+      "kind": {
+        "report": "Prijave",
+        "correction": "Ispravke",
+        "newRace": "Nove trke",
+        "comment": "Komentari"
+      },
+      "waiting": {
+        "one": "{count} čeka",
+        "few": "{count} čekaju",
+        "other": "{count} čeka"
+      },
+      "approveCorrection": "Odobri ispravku",
+      "approveNamed": "Odobri prijavu: {who}, {race}",
+      "approveCorrectionNamed": "Odobri ispravku: {who}, {race}",
+      "placeRace": "Upiši trku",
+      "placeRaceNamed": "Upiši trku: {name}, {who}",
+      "commentsNamed": "Komentari na čekanju: {name}, {count}",
+      "outsideCalendar": "van kalendara",
+      "report": "prijava",
+      "reportTitle": "Prijava rezultata: {race}",
+      "correctionTitle": "Ispravka uračunatog rezultata: {race}",
+      "newRaceTitle": "Upiši trku: {race}",
+      "commentsTitle": "Komentari na čekanju: {event}",
+      "sentBy": "{who} · {number} · poslato {day}",
+      "position": "{at} od {count} u radnoj listi",
+      "notInCalendar": "trke nema u kalendaru",
+      "race": "Trka",
+      "event": "Događaj",
+      "length": "Dužina",
+      "climb": "Uspon, spust",
+      "time": "Vreme",
+      "distanceRun": "Pređeno",
+      "counted": "Uračunato",
+      "asked": "Traženo",
+      "notRead": "nije učitano",
+      "proof": "Dokaz",
+      "said": "Komentar člana",
+      "refuse": "Odbij, uz razlog",
+      "next": "Sledeća: {who}, {race}.",
+      "nextComments": "Sledeće: komentari, {event}.",
+      "authorLost": "Autor više nema odobren rezultat na ovom događaju.",
+      "nothingWaits": "Ništa ne čeka odluku.",
+      "noneOfTheKind": "Među izabranim vrstama ništa ne čeka.",
+      "noHit": "Ništa u radnoj listi ne odgovara pretrazi \"{term}\"."
+    },
+    "season": {
+      "frozen": "Sezona {season} je zamrznuta: rezultat ide na profil, a tabela, plasmani i nagrade se ne menjaju.",
+      "frozenDelete": "Sezona {season} je zamrznuta: tabela, plasmani i nagrade ostaju kakvi jesu.",
+      "before": "Trka je pre prve sezone lige: rezultat ostaje u istoriji i ne ulazi ni u jednu tabelu."
+    },
+    "freezeComing": "Do 16:00 se proknjižava sve što je stiglo do 10:00.",
+    "goes": {
+      "reportsEvent": {
+        "one": "Sa događajem odlazi i {count} prijava rezultata koja čeka.",
+        "few": "Sa događajem odlaze i {count} prijave rezultata koje čekaju.",
+        "other": "Sa događajem odlazi i {count} prijava rezultata koje čekaju."
+      },
+      "reportsRace": {
+        "one": "Sa trkom odlazi i {count} prijava rezultata koja čeka.",
+        "few": "Sa trkom odlaze i {count} prijave rezultata koje čekaju.",
+        "other": "Sa trkom odlazi i {count} prijava rezultata koje čekaju."
+      },
+      "correctionResult": {
+        "one": "Sa rezultatom odlazi i {count} ispravka koja čeka.",
+        "few": "Sa rezultatom odlaze i {count} ispravke koje čekaju.",
+        "other": "Sa rezultatom odlazi i {count} ispravki koje čekaju."
+      },
+      "commentsEvent": {
+        "one": "Sa događajem odlazi i {count} komentar.",
+        "few": "Sa događajem odlaze i {count} komentara.",
+        "other": "Sa događajem odlazi i {count} komentara."
+      },
+      "reportsUnknown": "Broj prijava na čekanju koje odlaze još nije poznat.",
+      "commentsUnknown": "Broj komentara koji odlaze još nije poznat."
+    }
   },
   "teamTable": {
     "title": "Timovi (novi ekran)",

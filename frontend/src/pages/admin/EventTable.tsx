@@ -5,6 +5,7 @@ import { ActionSymbolIcon, SearchIcon } from '../../app/icons'
 import { useFilterParams } from '../../app/useFilterParams'
 import { useToday } from '../../clock/useClock'
 import { useTip } from '../../components/ActionButton'
+import { FilterRow } from '../../components/FilterRow'
 import { Pager } from '../../components/Pager'
 import { pageFrom } from '../../components/pageOf'
 import { Toast } from '../../components/Toast'
@@ -12,11 +13,46 @@ import { useToast } from '../../components/useToast'
 import { countryName } from '../../data/countryName'
 import { raceKind } from '../../data/raceKind'
 import { raceMeasure } from '../../data/raceLabel'
-import type { BtlEvent, EventComment, Race, Result, Runner } from '../../data/types'
-import { dataOr, useHowManyTimesDropped, useResource, type ResourceState } from '../../data/useResource'
+import type { BtlEvent, EventComment, PendingItem, Race, Result, Runner, WaitingRun } from '../../data/types'
+import { dataOr, useFrozenSeasons, useHowManyTimesDropped, useResource, type ResourceState } from '../../data/useResource'
 import { formatDistance, formatDuration, formatNumber, formatNumericDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
+import { useSession } from '../../session/useSession'
 import { dropWhatAnEventTakesWithIt } from '../whatAnEventTakesWithIt'
+import { CommentsWindow, RunWindow } from './EventTableWork'
+import {
+  addressWithView,
+  byAge,
+  commentsWaitingAt,
+  correctionsOfResult,
+  countedFor,
+  countsOf,
+  dayUnderItsEvent,
+  EVENT_TASKS,
+  everyTask,
+  figureOf,
+  linesOfAction,
+  linesOfPeriod,
+  measureOfANewRace,
+  nameOfANewRace,
+  newRacesAt,
+  reportsAtRace,
+  runsWaitingAt,
+  seasonSentenceOf,
+  theFreezeIsComing,
+  viewInAddress,
+  waitingAtRace,
+  whatGoesWithAnEvent,
+  workOf,
+  workOrder,
+  type EventTask,
+  type EventTaskKind,
+  type EventView,
+  type EventWork,
+  type RunTask,
+  type WorkLine,
+} from './eventWork'
+import { useWorkOfTheEvents, waitingIn } from './pending'
 import { DeleteEvent, DeleteRace, DeleteResult, EventData, type DataWindow } from './EventTableWindows'
 import {
   addressWith,
@@ -28,6 +64,8 @@ import {
   periodIn,
   racesOf,
   everyResult,
+  folded,
+  membersMatching,
   resultsAt,
   resultsOf,
   search,
@@ -45,36 +83,52 @@ const WINDOW_WORDS = ['nov', 'izmena', 'kopija'] as const
 
 /** Every window of the table besides „Podaci događaja”, one at a time. */
 type Opened =
-  | { act: 'deleteEvent'; event: BtlEvent; races: number; results: number | null }
-  | { act: 'deleteRace'; race: Race; results: number | null }
-  | { act: 'deleteResult'; result: Result; race: Race; who: string; figure: string }
+  | {
+      act: 'deleteEvent'
+      event: BtlEvent
+      races: number
+      results: number | null
+      reports: number | null
+      comments: number | null
+    }
+  | { act: 'deleteRace'; race: Race; results: number | null; reports: number | null }
+  | { act: 'deleteResult'; result: Result; race: Race; who: string; figure: string; corrections: number | null }
+  /* A WINDOW OF THE WORK LIST, by the identity of the task it was opened on and the order of the list at that moment, so
+     a decision that takes the task away moves the window on to the next one still waiting (the plan: „Posle odluke
+     prozor sam prelazi na sledeću stavku radne liste”), the shape of the screen „Timovi” (`TeamTable.tsx`). `event` is
+     the event of a window of comments, which holds the comments of that event and so outlives the one it was opened on. */
+  | { act: 'work'; id: string; order: readonly string[]; event: number | null }
 
 /** A read that follows every drop of its name, so a write anywhere on the page draws the table again. */
 function useFollowing<T>(name: 'events' | 'races' | 'results' | 'unscored-results' | 'comments'): ResourceState<T> {
   return useResource<T>(name, { revision: useHowManyTimesDropped(name) })
 }
 
+/** What waits, with the session's decisions taken off, or nothing while it is not known. */
+type Waiting = { runs: WaitingRun[]; comments: PendingItem[] }
+
 /**
- * THE SCREEN „DOGAĐAJI” OF THE ADMINISTRATION, PHASE 1 OF FOUR (owner, 19.12.2026 and 20.12.2026, PDL „Ekran
- * „Događaji” u administraciji”; the plan of 20.12.2026, „Faza 1: ekran i unos. Tabela sa tri jednoredna nivoa, šest
- * kolona sa Akcijama, i kartica, „Prošli” i „Predstojeći”, „Sve godine”, stranice, pretraga sa članom; unos preko
- * „+ Rezultat” i izmena na mestu; prozor Podaci događaja sa kopiranjem i brisanjem; veze iz kalendara otvaraju prozor.
- * Vidi ga samo superadmin; stari ekrani rade dalje.”).
+ * THE SCREEN „DOGAĐAJI” OF THE ADMINISTRATION, PHASES 1 AND 2 OF FOUR (owner, 19.12.2026 and 20.12.2026, PDL „Ekran
+ * „Događaji” u administraciji”; the plan of 20.12.2026, „Faza 1: ekran i unos” and „Faza 2: radna lista. „Zahteva
+ * akciju” sa četiri vrste, prozori Prijava rezultata, Ispravka i Upiši trku sa svim današnjim radnjama i prečicama, …
+ * broj uz „Događaji” bez nule, rečenice zamrznute sezone”).
  *
- * <p><b>What phase 1 does not draw</b>, by the same plan: the work list „Zahteva akciju”, the rows of a report that
- * waits with its „Odobri”, „Upiši trku” and the „· N čeka” beside a count (phase 2), and the window of the comments
- * (phase 3). The counts here are of approved results only, which is all a count ever counts (owner, 20.12.2026, R2).
+ * <p><b>What it does not draw</b>, by the same plan: the window of every comment of an event with the deletion of a
+ * published one (phase 3), and the moving of the old addresses (phase 4). A comment waiting opens the cards of the old
+ * queue, that event's alone (owner, 21.12.2026, (a)). No lock is taken (PDL „Događaji faza 2”, derived 21.12.2026).
  *
  * <p><b>The data are the routes of today</b>, as the plan says („Za podatke ne treba nova ruta”): the events, the
- * races, every result (scored and unscored, as the old screen reads them) and the published comments. Each is read
- * again whenever a write anywhere drops it (`useHowManyTimesDropped`), so the table follows the window and the row.
+ * races, every result, the published comments, and what waits (`/api/verification`). Each is read again whenever a
+ * write anywhere drops it (`useHowManyTimesDropped`), so the table follows the window and the row.
  */
 export function EventTable() {
   const { t } = useI18n()
   const today = useToday()
+  const { decisions } = useSession()
   const [params, setParams] = useFilterParams()
   const period = periodIn(params)
   const year = yearIn(params)
+  const asked = viewInAddress(params)
   const [term, setTerm] = useState('')
   const [said, say] = useToast()
   const [opened, setOpened] = useState<Opened | null>(null)
@@ -83,7 +137,7 @@ export function EventTable() {
   const beforeTheWindow = useRef<string | null>(null)
   const paramsText = params.toString()
   /* The window the address asks for, and what it names: the first of the three words the address carries. */
-  const asked: DataWindow | undefined = WINDOW_WORDS.flatMap((word) => {
+  const dataAsked: DataWindow | undefined = WINDOW_WORDS.flatMap((word) => {
     const value = params.get(word)
 
     return value === null ? [] : [{ word, value }]
@@ -108,6 +162,73 @@ export function EventTable() {
   const unscored = useFollowing<Result[]>('unscored-results')
   const comments = useFollowing<EventComment[]>('comments')
   const runners = useResource<Runner[]>('results/runners')
+  const work = useWorkOfTheEvents()
+  const frozenRead = useFrozenSeasons()
+  const frozen = frozenRead.status === 'ready' ? frozenRead.data.map((one) => one.season) : null
+
+  /* WHAT WAITS, with what this visit already decided taken off (`waitingIn`, the one subtraction every count of the
+     portal makes), and the work list over the events this screen draws, through the one function the number in the
+     navigation counts with (`useEventTableCount`). Nothing while any of the three answers is not here. */
+  const waiting: Waiting | null =
+    work.status === 'ready'
+      ? { runs: waitingIn(work.data.runs, decisions, 'results'), comments: waitingIn(work.data.comments, decisions, 'comments') }
+      : null
+  const theWork: EventWork | null =
+    waiting === null || events.status !== 'ready' || races.status !== 'ready'
+      ? null
+      : workOf(eventsShown(events.data), races.data, waiting.runs, waiting.comments)
+  const counts = theWork === null ? null : countsOf(theWork)
+  const allTasks: EventTask[] = theWork === null ? [] : everyTask(theWork)
+  /* The tasks by their identity, as one word the effect below can follow, and nothing while they are not known. */
+  const tasksKey = theWork === null ? null : allTasks.map((one) => one.item.id).join(',')
+  /* The event of each of them, beside it in the same order: of a comment its event, of any other task nothing. */
+  const eventsKey = allTasks.map((one) => (one.kind === 'comment' ? String(one.event.id) : '')).join(',')
+
+  /* THE RULE OF OPENING, ONCE (the plan: „Ekran se otvara na „Zahteva akciju” kad nešto čeka, inače na „Događaji”,
+     „Prošli””), and only once the number is known: an answer still on its way decides nothing, so the screen does not
+     open on one view and jump to the other. A work list that cannot be read opens „Događaji”. */
+  const [firstView, setFirstView] = useState<EventView | null>(null)
+  const opening: EventView | null =
+    firstView ?? (counts !== null ? (counts.action > 0 ? 'action' : 'events') : work.status === 'error' ? 'events' : null)
+
+  useEffect(() => {
+    if (firstView === null && opening !== null) {
+      setFirstView(opening)
+    }
+  }, [firstView, opening])
+
+  const view = asked.view ?? opening
+
+  /* AFTER A DECISION THE WINDOW GOES ON TO THE NEXT TASK OF THE WORK LIST, chosen by its identity in the order the
+     window was opened with, so a line that moved does not skip a task. The window of the comments of an event stays
+     while any comment of that event waits (it holds all of them, so one decided leaves the others in front of the
+     reader), and goes on only when the last is decided. */
+  useEffect(() => {
+    if (opened?.act !== 'work' || tasksKey === null) {
+      return
+    }
+
+    const ids = tasksKey.split(',')
+    const events = eventsKey.split(',')
+    const still = new Set(ids)
+
+    if (opened.event === null ? still.has(opened.id) : events.includes(String(opened.event))) {
+      return
+    }
+
+    const next = opened.order.slice(opened.order.indexOf(opened.id) + 1).find((id) => still.has(id))
+
+    if (next === undefined) {
+      setOpened(null)
+
+      return
+    }
+
+    /* On a comment the window is the window of its event, on any other task there is no event. */
+    const nextEvent = events[ids.indexOf(next)]
+
+    setOpened({ ...opened, id: next, event: nextEvent ? Number(nextEvent) : null })
+  }, [opened, tasksKey, eventsKey])
 
   function openTheWindow(word: (typeof WINDOW_WORDS)[number], value: string) {
     beforeTheWindow.current = WINDOW_WORDS.some((one) => params.has(one)) ? beforeTheWindow.current : paramsText
@@ -124,7 +245,7 @@ export function EventTable() {
     setParams(new URLSearchParams(back), { replace: true })
   }
 
-  if (events.status !== 'ready' || races.status !== 'ready') {
+  if (events.status !== 'ready' || races.status !== 'ready' || view === null) {
     return (
       <div className="member event-table">
         <h1 className="visually-hidden">{t('eventTable.title')}</h1>
@@ -156,18 +277,88 @@ export function EventTable() {
      written as nought (the plan, „Rezultati događaja se učitavaju: … broj rezultata se ne izmišlja”). */
   const allResults = everyResult(scored, unscored)
   /* A READ BESIDE THE LIST THAT FAILED IS SAID, with the button that asks again (the plan, „Greška pri učitavanju:
-     Rečenica šta nije uspelo i dugme „Ponovi”; pretraga, izbor i mesto u spisku ostaju”): the results, without which
-     no count is known and no member is found; the comments; and the members, without whom a row names a number and
-     the box of a member offers nobody. The table stands, because the events and the races are here. */
-  const failedBeside = [scored, unscored, comments, runners].flatMap((read) => (read.status === 'error' ? [read] : []))
+     Rečenica šta nije uspelo i dugme „Ponovi”; pretraga, izbor i mesto u spisku ostaju”): the results, the comments,
+     the members, and what waits. The table stands, because the events and the races are here. */
+  const failedBeside = [scored, unscored, comments, runners, work].flatMap((read) =>
+    read.status === 'error' ? [read] : [],
+  )
+
+  const everyRace = races.data
+  const everyEvent = events.data
 
   /** „Obriši događaj?”, from the column Akcije or from the window, with what goes with the event as far as it is known. */
-  const everyRace = races.data
-
   function askToDelete(event: BtlEvent) {
     const mine = everyRace.filter((race) => race.eventId === event.id)
+    const goes = whatGoesWithAnEvent(event.id, everyRace, waiting, dataOr(comments, null))
 
-    setOpened({ act: 'deleteEvent', event, races: mine.length, results: allResults === null ? null : resultsAt(allResults, mine) })
+    setOpened({
+      act: 'deleteEvent',
+      event,
+      races: mine.length,
+      results: allResults === null ? null : resultsAt(allResults, mine),
+      reports: goes.reports,
+      comments: goes.comments,
+    })
+  }
+
+  /** A window of the work list opened on this task, with the order of the list as it stands now. */
+  function openTheTask(task: EventTask, lines: readonly WorkLine[]) {
+    setOpened({
+      act: 'work',
+      id: task.item.id,
+      order: workOrder(lines).map((one) => one.item.id),
+      event: task.kind === 'comment' ? task.event.id : null,
+    })
+  }
+
+  /** The window of the work list as it stands: the task it is open on, where it is, and what comes after it. */
+  function theWorkWindow(open: { id: string; order: readonly string[]; event: number | null }) {
+    const all = allTasks
+    /* A window of comments is found by its event, since the comment it was opened on may be decided while another waits.
+       Nothing for the one drawing between a decision that took the task and the effect above that moves on. */
+    const task =
+      open.event === null
+        ? all.find((one) => one.item.id === open.id)
+        : all.find((one) => one.kind === 'comment' && one.event.id === open.event)
+
+    if (task === undefined) {
+      return null
+    }
+
+    const close = () => setOpened(null)
+    const order = open.order.flatMap((id) => all.filter((one) => one.item.id === id))
+    const at = order.findIndex((one) => one.item.id === open.id) + 1
+    if (task.kind === 'comment') {
+      /* What comes after the comments of this event: the next task of the order it was opened with that is not one of them. */
+      const after = open.order
+        .slice(open.order.indexOf(open.id) + 1)
+        .flatMap((id) => all.filter((one) => one.item.id === id && !(one.kind === 'comment' && one.event.id === open.event)))[0]
+
+      return (
+        <CommentsWindow
+          key={`comments-${String(task.event.id)}`}
+          event={task.event.id}
+          name={task.event.name}
+          races={everyRace}
+          results={allResults}
+          next={after}
+          onClose={close}
+        />
+      )
+    }
+
+    return (
+      <RunWindow
+        key={task.item.id}
+        task={task}
+        counted={allResults === null ? undefined : countedFor(task.item, allResults)}
+        at={at}
+        count={order.length}
+        next={order[at]}
+        frozen={frozen}
+        onClose={close}
+      />
+    )
   }
 
   return (
@@ -190,29 +381,36 @@ export function EventTable() {
         </p>
       )}
       <TheList
-        events={eventsShown(events.data)}
-        races={races.data}
+        events={eventsShown(everyEvent)}
+        races={everyRace}
         results={allResults}
         resultsFailed={[scored, unscored].some((read) => read.status === 'error')}
         comments={dataOr(comments, null)}
         runners={dataOr(runners, [])}
+        work={theWork}
+        waiting={waiting}
+        frozen={frozen}
         today={today}
+        view={view}
+        kinds={asked.kinds}
         period={period}
         year={year}
         term={term}
         page={params.get(PAGE_PARAM)}
         onTerm={setTerm}
         onChoose={(nextPeriod, nextYear) => setParams(addressWith(params, nextPeriod, nextYear), { replace: true })}
+        onView={(nextView, nextKinds) => setParams(addressWithView(params, nextView, nextKinds), { replace: true })}
         onWindow={openTheWindow}
         onOpen={setOpened}
+        onTask={openTheTask}
         onDeleteEvent={askToDelete}
         onSaid={say}
       />
-      {asked !== undefined && (
+      {dataAsked !== undefined && (
         <EventData
-          key={`${asked.word}=${asked.value}`}
-          asked={asked}
-          events={events.data}
+          key={`${dataAsked.word}=${dataAsked.value}`}
+          asked={dataAsked}
+          events={everyEvent}
           onCopy={(event) => openTheWindow('kopija', String(event.id))}
           onDelete={(event) => {
             closeTheWindow()
@@ -226,6 +424,8 @@ export function EventTable() {
           event={opened.event}
           races={opened.races}
           results={opened.results}
+          reports={opened.reports}
+          comments={opened.comments}
           onDone={() => {
             setOpened(null)
             dropWhatAnEventTakesWithIt()
@@ -238,6 +438,7 @@ export function EventTable() {
         <DeleteRace
           race={opened.race}
           results={opened.results}
+          reports={opened.reports}
           onDone={() => {
             setOpened(null)
             dropWhatAnEventTakesWithIt()
@@ -252,6 +453,8 @@ export function EventTable() {
           race={opened.race}
           who={opened.who}
           figure={opened.figure}
+          corrections={opened.corrections}
+          season={seasonSentenceOf(opened.race.date, frozen)}
           onDone={() => {
             setOpened(null)
             say(t('eventTable.resultGone', { who: opened.who, race: opened.race.name }))
@@ -259,8 +462,20 @@ export function EventTable() {
           onClose={() => setOpened(null)}
         />
       )}
+      {opened?.act === 'work' && theWorkWindow(opened)}
       <Toast said={said} />
     </div>
+  )
+}
+
+/** Whether a new race standing on its own answers what was typed: by its names, its town or its member. */
+function looseMatches(task: RunTask, runners: readonly Runner[], term: string): boolean {
+  const asked = folded(term.trim())
+
+  return (
+    asked === '' ||
+    folded(`${task.item.subject} ${task.item.eventName ?? ''} ${task.item.city}`).includes(asked) ||
+    membersMatching(runners, term).has(task.item.memberNumber)
   )
 }
 
@@ -272,15 +487,22 @@ function TheList({
   resultsFailed,
   comments,
   runners,
+  work,
+  waiting,
+  frozen,
   today,
+  view,
+  kinds,
   period,
   year,
   term,
   page: pageAsked,
   onTerm,
   onChoose,
+  onView,
   onWindow,
   onOpen,
+  onTask,
   onDeleteEvent,
   onSaid,
 }: {
@@ -290,22 +512,41 @@ function TheList({
   resultsFailed: boolean
   comments: EventComment[] | null
   runners: Runner[]
+  /** The work list, or nothing while what waits is not known. */
+  work: EventWork | null
+  waiting: Waiting | null
+  frozen: readonly number[] | null
   today: string
+  view: EventView
+  kinds: ReadonlySet<EventTaskKind>
   period: Period
   year: number | null
   term: string
   page: string | null
   onTerm: (term: string) => void
   onChoose: (period: Period, year: number | null) => void
+  onView: (view: EventView, kinds: ReadonlySet<EventTaskKind>) => void
   onWindow: (word: 'nov' | 'izmena' | 'kopija', value: string) => void
   onOpen: (opened: Opened) => void
+  onTask: (task: EventTask, lines: readonly WorkLine[]) => void
   onDeleteEvent: (event: BtlEvent) => void
   onSaid: (words: ReactNode) => void
 }) {
   const { t } = useI18n()
-  const found = useMemo(() => search(events, races, results ?? [], runners, term), [events, races, results, runners, term])
+  const found = useMemo(
+    () => search(events, races, results ?? [], runners, term, waiting?.runs ?? []),
+    [events, races, results, runners, term, waiting],
+  )
   const kept = (from: BtlEvent[]) => (found === null ? from : from.filter((event) => found.events.has(event.id)))
-  const shown = kept(inPeriod(events, period, year, today))
+  const theWork: EventWork = work ?? { byEvent: new Map(), loose: [] }
+  /* A new race standing on its own is kept by a search the way an event is: by its names, its town or its member. */
+  const searched: EventWork = { byEvent: theWork.byEvent, loose: theWork.loose.filter((task) => looseMatches(task, runners, term)) }
+  const counts = work === null ? null : countsOf(work)
+  const actionLines = linesOfAction(kept(events), searched, kinds)
+  /* THE ORDER A WINDOW GOES ON IN IS THE WHOLE WORK LIST, every kind, whatever view the window was opened from. */
+  const everyLine = linesOfAction(events, theWork, new Set(EVENT_TASKS))
+  const shown =
+    view === 'action' ? actionLines : linesOfPeriod(kept(inPeriod(events, period, year, today)), searched, period, year, today)
   const page = pageFrom(pageAsked, shown.length)
   const rows = onePage(shown, page)
   const years = yearsOf(events)
@@ -314,7 +555,7 @@ function TheList({
      delu kaže gde ima pogodaka („U Prošlim nema pogotka; u Predstojećim ima 2”) uz link koji prebacuje izbor”): the
      other period in the same year, then this period in every year, then the other in every year. */
   const elsewhere =
-    found === null || shown.length > 0
+    view === 'action' || found === null || shown.length > 0
       ? null
       : ([
           { period: other, year },
@@ -323,66 +564,128 @@ function TheList({
           .map((place) => ({ ...place, count: kept(inPeriod(events, place.period, place.year, today)).length }))
           .find((place) => place.count > 0) ?? null)
 
+  /* THE ARROWS WALK THE TASKS OF THE TABLE (the plan: „u tabeli strelice i Enter otvaraju sledeću stavku”): Up and Down
+     move between the words that open a task, and Enter is the word's own press, which opens its window. A letter never
+     decides from the table (owner, 19.12.2026: „taster O odobrava u njemu, nikad iz tabele”). */
+  function walkTheTasks(pressed: KeyboardEvent<HTMLTableElement>) {
+    const all = [...pressed.currentTarget.querySelectorAll<HTMLElement>('[data-task]')]
+    const from = all.findIndex((one) => one === pressed.target)
+
+    if (from === -1 || (pressed.key !== 'ArrowDown' && pressed.key !== 'ArrowUp')) {
+      return
+    }
+
+    const to = all[from + (pressed.key === 'ArrowDown' ? 1 : -1)]
+
+    if (to !== undefined) {
+      pressed.preventDefault()
+      to.focus()
+    }
+  }
+
   return (
     <>
-      <div className="event-table__tools">
-        <label className="event-table__choice">
-          <span className="visually-hidden">{t('eventTable.period')}</span>
-          <select
-            className="dropdown"
-            value={period}
-            onChange={(chosen) => onChoose(chosen.target.value === 'upcoming' ? 'upcoming' : 'past', year)}
-          >
-            <option value="past">{t('eventTable.past')}</option>
-            <option value="upcoming">{t('eventTable.upcoming')}</option>
-          </select>
-        </label>
-        <label className="event-table__choice">
-          <span className="visually-hidden">{t('eventTable.year')}</span>
-          <select
-            className="dropdown"
-            value={year === null ? '' : String(year)}
-            onChange={(chosen) => onChoose(period, chosen.target.value === '' ? null : Number(chosen.target.value))}
-          >
-            <option value="">{t('eventTable.allYears')}</option>
-            {years.map((one) => (
-              <option key={one} value={String(one)}>
-                {one}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="event-table__search">
-          <span className="visually-hidden">{t('eventTable.search')}</span>
-          <SearchIcon className="event-table__search-icon" />
-          <input
-            type="search"
-            value={term}
-            placeholder={t('eventTable.search')}
-            onChange={(typed) => onTerm(typed.target.value)}
-          />
-        </label>
-        <button type="button" className="button event-table__new" onClick={() => onWindow('nov', '')}>
-          {t('eventTable.newEvent')}
-        </button>
-      </div>
+      <FilterRow
+        label={t('eventTable.work.views')}
+        operational={[
+          { key: 'events', label: t('eventTable.work.eventsView') },
+          { key: 'action', label: t('eventTable.work.action'), ...(counts === null ? {} : { count: counts.action }) },
+        ]}
+        value={view}
+        onChange={(next: EventView) => onView(next, kinds)}
+        kinds={
+          view === 'action' && counts !== null
+            ? EVENT_TASKS.map((kind) => ({
+                key: kind,
+                label: t(`eventTable.work.kind.${kind}`),
+                count: counts.kinds[kind],
+                on: kinds.has(kind),
+              }))
+            : undefined
+        }
+        kindsLabel={t('eventTable.work.kinds')}
+        onKind={(kind: EventTaskKind) => {
+          const now = new Set(kinds)
 
-      {rows.length === 0 ? (
+          if (now.has(kind)) {
+            now.delete(kind)
+          } else {
+            now.add(kind)
+          }
+
+          onView(view, now)
+        }}
+      >
+        <div className="event-table__tools">
+          {/* „Zahteva akciju” knows no period (the plan: „izbor „Prošli” i godine se u tom prikazu ne vide”). */}
+          {view === 'events' && (
+            <>
+              <label className="event-table__choice">
+                <span className="visually-hidden">{t('eventTable.period')}</span>
+                <select
+                  className="dropdown"
+                  value={period}
+                  onChange={(chosen) => onChoose(chosen.target.value === 'upcoming' ? 'upcoming' : 'past', year)}
+                >
+                  <option value="past">{t('eventTable.past')}</option>
+                  <option value="upcoming">{t('eventTable.upcoming')}</option>
+                </select>
+              </label>
+              <label className="event-table__choice">
+                <span className="visually-hidden">{t('eventTable.year')}</span>
+                <select
+                  className="dropdown"
+                  value={year === null ? '' : String(year)}
+                  onChange={(chosen) => onChoose(period, chosen.target.value === '' ? null : Number(chosen.target.value))}
+                >
+                  <option value="">{t('eventTable.allYears')}</option>
+                  {years.map((one) => (
+                    <option key={one} value={String(one)}>
+                      {one}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
+          <label className="event-table__search">
+            <span className="visually-hidden">{t('eventTable.search')}</span>
+            <SearchIcon className="event-table__search-icon" />
+            <input
+              type="search"
+              value={term}
+              placeholder={t('eventTable.search')}
+              onChange={(typed) => onTerm(typed.target.value)}
+            />
+          </label>
+          <button type="button" className="button event-table__new" onClick={() => onWindow('nov', '')}>
+            {t('eventTable.newEvent')}
+          </button>
+        </div>
+      </FilterRow>
+
+      {view === 'action' && theFreezeIsComing(today, frozen) && (
+        <p className="event-table__season">{t('eventTable.freezeComing')}</p>
+      )}
+
+      {view === 'action' && work === null ? (
+        <p className="event-table__empty">{t('eventTable.loading')}</p>
+      ) : rows.length === 0 ? (
         <p className="event-table__empty" role="status">
-          {found === null
-            ? t(period === 'past' ? 'eventTable.nonePast' : 'eventTable.noneUpcoming')
-            : t(`eventTable.noHit${period === 'past' ? 'Past' : 'Upcoming'}${year === null ? '' : 'Year'}`, {
-                term: term.trim(),
-                year: year ?? '',
-              })}
+          {view === 'action'
+            ? found === null
+              ? t(counts !== null && counts.action > 0 ? 'eventTable.work.noneOfTheKind' : 'eventTable.work.nothingWaits')
+              : t('eventTable.work.noHit', { term: term.trim() })
+            : found === null
+              ? t(period === 'past' ? 'eventTable.nonePast' : 'eventTable.noneUpcoming')
+              : t(`eventTable.noHit${period === 'past' ? 'Past' : 'Upcoming'}${year === null ? '' : 'Year'}`, {
+                  term: term.trim(),
+                  year: year ?? '',
+                })}
           {elsewhere !== null && (
             <>
               {' '}
-              <button
-                type="button"
-                className="event-table__link"
-                onClick={() => onChoose(elsewhere.period, elsewhere.year)}
-              >
+              <button type="button" className="event-table__link" onClick={() => onChoose(elsewhere.period, elsewhere.year)}>
                 {t(
                   `eventTable.hits${elsewhere.period === 'past' ? 'Past' : 'Upcoming'}${
                     elsewhere.year !== null ? 'Year' : year !== null ? 'All' : ''
@@ -395,7 +698,12 @@ function TheList({
         </p>
       ) : (
         <div className="event-table__frame table-scroll">
-          <table className="event-table__table" role="treegrid" aria-label={t('eventTable.table')}>
+          <table
+            className="event-table__table"
+            role="treegrid"
+            aria-label={t('eventTable.table')}
+            onKeyDown={walkTheTasks}
+          >
             <colgroup>
               <col className="event-table__col--date" />
               <col className="event-table__col--name" />
@@ -415,28 +723,105 @@ function TheList({
               </tr>
             </thead>
             <tbody>
-              {rows.map((event) => (
-                <EventLines
-                  key={event.id}
-                  event={event}
-                  races={racesOf(races, event.id)}
-                  results={results}
-                  counting={t(resultsFailed ? 'eventTable.notCounted' : 'eventTable.counting')}
-                  comments={comments === null ? null : commentsAt(comments, events, event.id)}
-                  runners={runners}
-                  unfoldedBySearch={found?.unfold.get(event.id) ?? null}
-                  onWindow={onWindow}
-                  onOpen={onOpen}
-                  onDeleteEvent={onDeleteEvent}
-                  onSaid={onSaid}
-                />
-              ))}
+              {rows.map((line) =>
+                line.sort === 'newRace' ? (
+                  <LooseNewRace
+                    key={`new-${line.task.item.id}`}
+                    task={line.task}
+                    onTask={(task) => onTask(task, everyLine)}
+                  />
+                ) : (
+                  <EventLines
+                    key={`${view}-${String(line.event.id)}`}
+                    event={line.event}
+                    races={racesOf(races, line.event.id)}
+                    results={results}
+                    tasks={work === null ? null : line.tasks}
+                    inTheWorkList={view === 'action'}
+                    frozen={frozen}
+                    waitingRuns={waiting?.runs ?? null}
+                    counting={t(resultsFailed ? 'eventTable.notCounted' : 'eventTable.counting')}
+                    comments={comments === null ? null : commentsAt(comments, events, line.event.id)}
+                    runners={runners}
+                    unfoldedBySearch={found?.unfold.get(line.event.id) ?? null}
+                    onWindow={onWindow}
+                    onOpen={onOpen}
+                    onTask={(task) => onTask(task, everyLine)}
+                    onDeleteEvent={onDeleteEvent}
+                    onSaid={onSaid}
+                  />
+                ),
+              )}
             </tbody>
           </table>
         </div>
       )}
       <Pager page={page} rows={shown.length} label={t('eventTable.pages')} />
     </>
+  )
+}
+
+/**
+ * A NEW RACE STANDING ON ITS OWN DAY, before the calendar holds its event (owner, 20.12.2026: „Prijava rezultata sa
+ * trke koje nema u kalendaru stoji i u „Prošli”, na svom datumu, sa narandžastom radnjom „Upiši trku”, pre nego što
+ * odobrenjem nastanu događaj i trka”). Its name is not a link, because there is no event yet (the plan: „ime u njemu
+ * nije link, jer događaja još nema”).
+ */
+function LooseNewRace({ task, onTask }: { task: RunTask; onTask: (task: EventTask) => void }) {
+  const { locale, t } = useI18n()
+  const one = task.item
+  const name = nameOfANewRace(task)
+
+  return (
+    <tr className="event-table__row event-table__row--event event-table__row--attention" aria-level={1}>
+      <td className="event-table__date" data-head={t('eventTable.columns.date')}>
+        {formatNumericDate(task.day)}
+      </td>
+      <td className="event-table__name" data-head={t('eventTable.columns.name')}>
+        <Cut whole={`${name} · ${t('eventTable.work.outsideCalendar')}`} />
+      </td>
+      <td className="event-table__place" data-head={t('eventTable.columns.place')}>
+        <Cut whole={[one.city, countryName(one.country)].filter(Boolean).join(', ')} />
+      </td>
+      <td className="event-table__results" data-head={t('eventTable.columns.results')}>
+        <span className="event-table__count">
+          {`${t('eventTable.work.report')} · ${figureOf(one.raceKind, task.counted, locale)}`}
+        </span>
+        <TaskButton
+          task={task}
+          word={t('eventTable.work.placeRace')}
+          name={t('eventTable.work.placeRaceNamed', { name, who: one.who })}
+          onTask={onTask}
+        />
+      </td>
+      <td className="event-table__comments" aria-hidden="true" />
+      <td className="event-table__actions" aria-hidden="true" />
+    </tr>
+  )
+}
+
+/** The orange word that opens a task's window: the task waits, and the word says what the window decides. */
+function TaskButton({
+  task,
+  word,
+  name,
+  onTask,
+}: {
+  task: EventTask
+  word: string
+  name: string
+  onTask: (task: EventTask) => void
+}) {
+  return (
+    <button
+      type="button"
+      className="event-table__link event-table__link--attention"
+      data-task={task.item.id}
+      aria-label={name}
+      onClick={() => onTask(task)}
+    >
+      {word}
+    </button>
   )
 }
 
@@ -552,23 +937,147 @@ function whoseName(result: Result, runners: readonly Runner[], t: (key: string) 
   return runner === undefined ? (result.memberNumber ?? t('event.someMember')) : `${runner.firstName} ${runner.lastName}`
 }
 
+/** The sentence of the season above a row being entered or changed (the plan: „Ista rečenica iznad reda za unos,
+ *  odnosno iznad dugmadi; unos je dozvoljen”), or nothing. */
+function SeasonLine({ day, frozen }: { day: string; frozen: readonly number[] | null }) {
+  const { t } = useI18n()
+  const season = seasonSentenceOf(day, frozen)
+
+  if (season === null) {
+    return null
+  }
+
+  return (
+    <tr className="event-table__row event-table__row--season">
+      <td colSpan={6} className="event-table__season">
+        {season.said === 'before' ? t('eventTable.season.before') : t('eventTable.season.frozen', { season: season.season })}
+      </td>
+    </tr>
+  )
+}
+
+/**
+ * A RUN WAITING UNDER ITS RACE: a report with its time and an orange „Odobri”, or a correction with what is counted and
+ * what is asked (owner, 19.12.2026: „ako treba da se odobri, može da stoji pored Approve run”; „Red ispravke već
+ * uračunatog rezultata pokazuje i uračunatu vrednost”). The column „Akcije” is empty: refusing is in the window, never a
+ * deletion (the plan: „kod prijave i ispravke prazno”).
+ */
+function WaitingRow({
+  task,
+  race,
+  results,
+  onTask,
+}: {
+  task: RunTask
+  race: Race
+  results: Result[] | null
+  onTask: (task: EventTask) => void
+}) {
+  const { locale, t } = useI18n()
+  const one = task.item
+  const who = one.who
+  const asked = figureOf(one.raceKind, task.counted, locale)
+  const counted = results === null ? undefined : countedFor(one, results)
+  const correction = task.kind === 'correction'
+
+  return (
+    <tr className="event-table__row event-table__row--result event-table__row--attention" aria-level={3}>
+      <td className="event-table__date" aria-hidden="true" />
+      <td className="event-table__name" data-head={t('eventTable.columns.member')}>
+        <span className="event-table__who">
+          <Link className="event-table__member" to={`/${locale}/takmicar/${one.memberNumber}`} title={who}>
+            {who}
+          </Link>
+          <span className="event-table__number">· {one.memberNumber}</span>
+        </span>
+      </td>
+      <td className="event-table__place" aria-hidden="true" />
+      <td className="event-table__results" data-head={t('eventTable.columns.result')}>
+        <span className="event-table__count">
+          {correction && counted !== undefined ? `${resultShown(counted, race, locale)} → ${asked}` : asked}
+        </span>
+        <TaskButton
+          task={task}
+          word={t(correction ? 'eventTable.work.approveCorrection' : 'review.approve')}
+          name={t(correction ? 'eventTable.work.approveCorrectionNamed' : 'eventTable.work.approveNamed', {
+            who,
+            race: race.name,
+          })}
+          onTask={onTask}
+        />
+      </td>
+      <td className="event-table__comments" aria-hidden="true" />
+      <td className="event-table__actions" aria-hidden="true" />
+    </tr>
+  )
+}
+
+/**
+ * A NEW RACE UNDER THE EVENT ITS MEMBER CHOSE, beside the event's races (owner, 21.12.2026, (b): „Prijava nove trke
+ * koja je izabrala postojeći događaj stoji kao red ispod tog događaja, uz njegove trke”), with its orange „Upiši trku”.
+ */
+function NewRaceUnder({ task, event, onTask }: { task: RunTask; event: BtlEvent; onTask: (task: EventTask) => void }) {
+  const { locale, t } = useI18n()
+  const one = task.item
+
+  return (
+    <tr className="event-table__row event-table__row--race event-table__row--attention" aria-level={2}>
+      <td className="event-table__date" data-head={t('eventTable.columns.date')}>
+        {dayUnderItsEvent(task, event)}
+      </td>
+      <td className="event-table__name" data-head={t('eventTable.columns.name')}>
+        <Cut whole={`${one.subject} · ${t('eventTable.work.outsideCalendar')}`} />
+      </td>
+      <td className="event-table__place" data-head={t('eventTable.columns.place')}>
+        <Cut whole={measureOfANewRace(task, locale)} />
+      </td>
+      <td className="event-table__results" data-head={t('eventTable.columns.results')}>
+        <span className="event-table__count">
+          {`${t('eventTable.work.report')} · ${figureOf(one.raceKind, task.counted, locale)}`}
+        </span>
+        <TaskButton
+          task={task}
+          word={t('eventTable.work.placeRace')}
+          name={t('eventTable.work.placeRaceNamed', { name: one.subject, who: one.who })}
+          onTask={onTask}
+        />
+      </td>
+      <td className="event-table__comments" aria-hidden="true" />
+      <td className="event-table__actions" aria-hidden="true" />
+    </tr>
+  )
+}
+
 /** One event and, unfolded, its races and their results, each in one line. */
 function EventLines({
   event,
   races,
   results,
+  tasks,
+  inTheWorkList,
+  frozen,
+  waitingRuns,
   counting,
   comments,
   runners,
   unfoldedBySearch,
   onWindow,
   onOpen,
+  onTask,
   onDeleteEvent,
   onSaid,
 }: {
   event: BtlEvent
   races: Race[]
   results: Result[] | null
+  /** What waits at the event, or nothing while what waits is not known (then nothing is said of it). */
+  tasks: readonly EventTask[] | null
+  /** Drawn in „Zahteva akciju”: unfolded at once, and only on what waits (the plan: „svaki raširen samo na ono što
+   *  čeka”). */
+  inTheWorkList: boolean
+  frozen: readonly number[] | null
+  /** Every run waiting, for what a deletion takes with it, or nothing while not known. */
+  waitingRuns: readonly WaitingRun[] | null
   /** What the column says while the results are not here: on their way, or failed. */
   counting: string
   comments: number | null
@@ -576,24 +1085,31 @@ function EventLines({
   unfoldedBySearch: ReadonlySet<number> | null
   onWindow: (word: 'nov' | 'izmena' | 'kopija', value: string) => void
   onOpen: (opened: Opened) => void
+  onTask: (task: EventTask) => void
   onDeleteEvent: (event: BtlEvent) => void
   onSaid: (words: ReactNode) => void
 }) {
   const { locale, t } = useI18n()
-  /* Unfolded where the reader unfolded it, and otherwise where a search for a member found him on it (owner,
-     19.12.2026: „pokazuje događaje na kojima ima rezultat …, raširene do njegovih redova”). */
+  /* Unfolded where the reader unfolded it, where a search for a member found him on it (owner, 19.12.2026: „pokazuje
+     događaje na kojima ima rezultat …, raširene do njegovih redova”), and in the work list from the start. */
   const [flipped, setFlipped] = useState<boolean | null>(null)
-  const open = flipped ?? unfoldedBySearch !== null
+  const open = flipped ?? (inTheWorkList || unfoldedBySearch !== null)
   const [racesFlipped, setRacesFlipped] = useState<ReadonlyMap<number, boolean>>(new Map())
   const [entering, setEntering] = useState<number | null>(null)
   const [editing, setEditing] = useState<number | null>(null)
   const scored = event.kind !== 'unscored'
   const resultCount = results === null ? null : resultsAt(results, races)
+  const known = tasks ?? []
+  const runsWaiting = runsWaitingAt(known).length
+  const commentsWaiting = commentsWaitingAt(known)
+  const firstComment = commentsWaiting[0]
+  /* In the work list only the races with a run waiting are drawn, and under them only what waits. */
+  const drawnRaces = inTheWorkList ? races.filter((race) => waitingAtRace(known, race.id).length > 0) : races
 
   /* An unfolded event shows every race and every result at once (the plan: „raširen događaj odmah pokazuje sve trke i
      sve rezultate, bez trećeg klika”); under a search for a member, the races he did not run stay folded. */
   const raceOpen = (race: Race) =>
-    racesFlipped.get(race.id) ?? (unfoldedBySearch === null || unfoldedBySearch.has(race.id))
+    racesFlipped.get(race.id) ?? (inTheWorkList || unfoldedBySearch === null || unfoldedBySearch.has(race.id))
 
   function flipRace(race: Race, to: boolean) {
     setRacesFlipped((was) => new Map(was).set(race.id, to))
@@ -606,7 +1122,15 @@ function EventLines({
 
   return (
     <>
-      <tr className="event-table__row event-table__row--event" aria-level={1} aria-expanded={open}>
+      <tr
+        className={
+          known.length > 0
+            ? 'event-table__row event-table__row--event event-table__row--attention'
+            : 'event-table__row event-table__row--event'
+        }
+        aria-level={1}
+        aria-expanded={open}
+      >
         <td className="event-table__date" data-head={t('eventTable.columns.date')}>
           {formatNumericDate(event.date)}
         </td>
@@ -626,10 +1150,26 @@ function EventLines({
           <Cut whole={placeOf(event)} />
         </td>
         <td className="event-table__results" data-head={t('eventTable.columns.results')}>
-          <span className="event-table__count">{counts}</span>
+          <span className="event-table__count">
+            {counts}
+            {runsWaiting > 0 && <span className="event-table__waiting"> · {t('eventTable.work.waiting', { count: runsWaiting })}</span>}
+          </span>
         </td>
         <td className="event-table__comments" data-head={t('eventTable.columns.comments')}>
-          {comments === null ? null : comments === 0 ? (
+          {firstComment !== undefined ? (
+            /* „Komentari N · M čeka”, orange, opening the window of the comments that wait (owner, 21.12.2026, (a)); with none
+               published only „M čeka”, never „Komentari 0” (owner, 21.12.2026, (c): „piše samo „N čeka” (npr. „1 čeka”), bez
+               „Komentari 0””). */
+            <TaskButton
+              task={firstComment}
+              word={[
+                ...(comments === null || comments === 0 ? [] : [t('eventTable.comments', { count: comments })]),
+                t('eventTable.work.waiting', { count: commentsWaiting.length }),
+              ].join(' · ')}
+              name={t('eventTable.work.commentsNamed', { name: event.name, count: commentsWaiting.length })}
+              onTask={onTask}
+            />
+          ) : comments === null ? null : comments === 0 ? (
             <span className="event-table__quiet">{t('eventTable.noComments')}</span>
           ) : (
             <span>{t('eventTable.comments', { count: comments })}</span>
@@ -660,13 +1200,22 @@ function EventLines({
         </td>
       </tr>
       {open &&
-        races.map((race) => {
+        drawnRaces.map((race) => {
           const ran = results === null ? null : resultsOf(results, race.id, scored)
           const unfolded = raceOpen(race)
+          const waitingHere = waitingAtRace(known, race.id).toSorted(byAge)
 
           return (
             <Fragment key={race.id}>
-              <tr className="event-table__row event-table__row--race" aria-level={2} aria-expanded={unfolded}>
+              <tr
+                className={
+                  waitingHere.length > 0
+                    ? 'event-table__row event-table__row--race event-table__row--attention'
+                    : 'event-table__row event-table__row--race'
+                }
+                aria-level={2}
+                aria-expanded={unfolded}
+              >
                 <td className="event-table__date" data-head={t('eventTable.columns.date')}>
                   {race.date === event.date ? null : formatNumericDate(race.date)}
                 </td>
@@ -688,6 +1237,9 @@ function EventLines({
                 <td className="event-table__results" data-head={t('eventTable.columns.results')}>
                   <span className="event-table__count">
                     {ran === null ? counting : t('eventTable.results', { count: ran.length })}
+                    {waitingHere.length > 0 && (
+                      <span className="event-table__waiting"> · {t('eventTable.work.waiting', { count: waitingHere.length })}</span>
+                    )}
                   </span>
                   <button
                     type="button"
@@ -710,11 +1262,19 @@ function EventLines({
                       danger
                       word={t('eventTable.deleteRace')}
                       name={t('eventTable.deleteRaceNamed', { name: race.name })}
-                      onClick={() => onOpen({ act: 'deleteRace', race, results: ran === null ? null : ran.length })}
+                      onClick={() =>
+                        onOpen({
+                          act: 'deleteRace',
+                          race,
+                          results: ran === null ? null : ran.length,
+                          reports: reportsAtRace(race.id, waitingRuns),
+                        })
+                      }
                     />
                   </span>
                 </td>
               </tr>
+              {unfolded && entering === race.id && <SeasonLine day={race.date} frozen={frozen} />}
               {unfolded && entering === race.id && (
                 <ResultEntry
                   race={race}
@@ -725,22 +1285,25 @@ function EventLines({
                 />
               )}
               {unfolded &&
+                !inTheWorkList &&
                 (ran ?? []).map((result) => {
                   const who = whoseName(result, runners, t)
 
                   return editing === result.id ? (
-                    <ResultEdit
-                      key={result.id}
-                      result={result}
-                      race={race}
-                      scored={scored}
-                      who={who}
-                      onSaved={(words) => {
-                        setEditing(null)
-                        onSaid(words)
-                      }}
-                      onClose={() => setEditing(null)}
-                    />
+                    <Fragment key={result.id}>
+                      <SeasonLine day={race.date} frozen={frozen} />
+                      <ResultEdit
+                        result={result}
+                        race={race}
+                        scored={scored}
+                        who={who}
+                        onSaved={(words) => {
+                          setEditing(null)
+                          onSaid(words)
+                        }}
+                        onClose={() => setEditing(null)}
+                      />
+                    </Fragment>
                   ) : (
                     <tr key={result.id} className="event-table__row event-table__row--result" aria-level={3}>
                       <td className="event-table__date" aria-hidden="true" />
@@ -787,7 +1350,14 @@ function EventLines({
                             word={t('eventTable.deleteResult')}
                             name={t('eventTable.deleteResultNamed', { who, race: race.name })}
                             onClick={() =>
-                              onOpen({ act: 'deleteResult', result, race, who, figure: resultShown(result, race, locale) })
+                              onOpen({
+                                act: 'deleteResult',
+                                result,
+                                race,
+                                who,
+                                figure: resultShown(result, race, locale),
+                                corrections: correctionsOfResult(result, waitingRuns),
+                              })
                             }
                           />
                         </span>
@@ -795,9 +1365,17 @@ function EventLines({
                     </tr>
                   )
                 })}
+              {unfolded &&
+                waitingHere.map((task) => (
+                  <WaitingRow key={task.item.id} task={task} race={race} results={results} onTask={onTask} />
+                ))}
             </Fragment>
           )
         })}
+      {open &&
+        newRacesAt(known)
+          .toSorted(byAge)
+          .map((task) => <NewRaceUnder key={task.item.id} task={task} event={event} onTask={onTask} />)}
     </>
   )
 }
