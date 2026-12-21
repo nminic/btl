@@ -893,6 +893,13 @@ export function EventForm({ onClose, onHeld }: { onClose: () => void; onHeld: (h
           async function theRacesOf(values: FormValues, event: number): Promise<Saving> {
             const refusals = await writeTheRaces(values, String(event))
 
+            /* AND ONCE MORE WHEN THE RACES ARE WRITTEN. Since phase 4 of „Događaji” the form stands in a window over the
+               table of that screen, which reads the server again the moment a name is dropped: the read the drop above
+               started can answer before the races are written, and the table and the next opening of this window would
+               then hold the event without them (measured 21.12.2026: the second of two sittings opened without the races
+               of the first press). */
+            forgetWhatWasRead()
+
             if (refusals.length > 0) {
               setNotSaved(refusals)
               waitFor(event)

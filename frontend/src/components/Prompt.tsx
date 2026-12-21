@@ -88,8 +88,13 @@ import './Prompt.css'
  * therefore in every sheet (PDL, „Odgovori od 25.10.2026 (noć): prozor brisanja"): the member's row and the payments
  * included. The body is read as one description, whatever it holds.
  */
-/** What a press inside the sheet may give the focus to: anything that takes it of its own accord. */
-const TAKES_THE_FOCUS = 'button, input, select, textarea, a[href], [tabindex]'
+/**
+ * What a press inside the sheet may give the focus to: anything that takes it of its own accord, and an editor of text
+ * (`[contenteditable]`, the editor of a description), which takes it and the caret where it is pressed. Left out, a press
+ * on the description of an event in the window „Podaci događaja” put the caret nowhere and the words typed after it went
+ * nowhere either (measured 21.12.2026, phase 4 of „Događaji”, where that window became the only form of an event).
+ */
+const TAKES_THE_FOCUS = 'button, input, select, textarea, a[href], [tabindex], [contenteditable="true"]'
 
 /**
  * HOW LONG AFTER THE SHEET OPENS A PRESS FROM WHERE IT WAS OPENED IS STILL THE HAND THAT OPENED IT, in
@@ -260,7 +265,7 @@ export function Prompt({
         back.focus()
       }
     }
-  }, [])
+  }, [openedOn])
 
   /**
    * ESCAPE, AND TAB THAT CANNOT LEAVE.

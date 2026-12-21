@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { must } from './at'
 import type { Pressing } from './user'
 
@@ -71,18 +71,30 @@ export async function showTheEvent(user: Pressing, name: string, day?: string): 
   for (const period of ['past', 'upcoming']) {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Period' }), period)
 
+    /* Over every year, which is what the old list searched: „Prošli” opens on one season. */
+    const year = screen.queryByRole('combobox', { name: /^(Godina|Year)$/ })
+
+    if (year !== null) {
+      await user.selectOptions(year, within(year).getByRole('option', { name: /^(Sve godine|All years)$/ }))
+    }
+
     const search = screen.getByRole('searchbox', { name: /^(Događaj, mesto ili član|Event, town or member)$/ })
 
     await user.clear(search)
     await user.type(search, name)
 
-    const found = screen
-      .queryAllByRole('button', { name: /^(Podaci događaja|Event data): / })
-      .filter((one) => (one.textContent ?? '').includes(name))
-      .filter((one) => day === undefined || (one.closest('tr')?.textContent ?? '').includes(day))
+    const found = () =>
+      screen
+        .queryAllByRole('button', { name: /^(Podaci događaja|Event data): / })
+        .filter((one) => (one.textContent ?? '').includes(name))
+        .filter((one) => day === undefined || (one.closest('tr')?.textContent ?? '').includes(day))
 
-    if (found.length > 0) {
-      return must(found[0], `the name of ${name}`)
+    /* Waited for: over every year the table draws a thousand events, and what was searched stands a while after the last
+       letter (measured 21.12.2026: not there after one second on a loaded machine, there after a little more). */
+    const there = await waitFor(() => must(found()[0], `the name of ${name}`), { timeout: 4000 }).catch(() => null)
+
+    if (there !== null) {
+      return there
     }
   }
 

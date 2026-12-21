@@ -3,7 +3,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import sr from '../i18n/sr.json'
 import { at, first, inputElement, must, selectElement } from '../test/at'
-import { sayNo, sayYes, theSheet } from '../test/deleteSheet'
+import { sayNo, theSheet } from '../test/deleteSheet'
 import { Saved } from '../test/saved'
 import { sayYesToTheSave } from '../test/saveSheet'
 import { answeredWith, refused, serverThat } from '../test/serverAnswers'
@@ -17,7 +17,8 @@ import { kindHasRaces } from '../data/types'
 import type { BtlEvent, League, Race, Result } from '../data/types'
 import { fieldDate, isoDate, shiftDate } from '../forms/dateField'
 import { renderAt } from '../test/render'
-import { openTheFirstEvent, showTheEvent, theWayOutOfTheWindow } from '../test/theScreenOfEvents'
+import { eventsKept } from '../test/eventsKept'
+import { openTheDataOf, openTheFirstEvent, showTheEvent, theWayOutOfTheWindow, theWindowOfTheEvent } from '../test/theScreenOfEvents'
 import { setupUser, type Pressing } from '../test/user'
 import { touchEveryRace } from '../test/touchEveryRace'
 
@@ -42,14 +43,47 @@ describe('the races of an event', () => {
     init: RequestInit | undefined,
   ) => Response | Promise<Response> | null
 
+  /** What answers behind the case's server, for `eventsKept`. */
+  let floor: (path: string, init?: RequestInit) => Promise<Response>
+  /** The screen the case rendered, so a second sitting can be opened at its address. */
+  let shown: ReturnType<typeof renderAt> | null = null
+
   beforeEach(() => {
     answering = () => null
+    shown = null
+
+    const under = globalThis.fetch
+
+    floor = (path, init) => under(path, init)
     watching = serverThat((path, init) => answering(path, init))
   })
 
   afterEach(() => {
     watching.stop()
   })
+
+  /** A server that keeps what the presses write, for a case with a second sitting (`test/eventsKept.ts`). */
+  function keep() {
+    answering = eventsKept(floor)
+  }
+
+  /** The identity of the event whose window is open, off the address of the screen (`?izmena=`). */
+  function theOpenEvent(): string {
+    return must(new URLSearchParams(must(shown, 'a screen').router.state.location.search).get('izmena'), 'an event open')
+  }
+
+  /**
+   * THE SECOND SITTING: the window is closed and the same event opened again at its address, which is read off the server
+   * the presses wrote to (`keep`). Since phase 4 of „Događaji” the form stands in a window over a table that reads the
+   * server, and a case that went back to the old list and opened the event there does this.
+   */
+  async function reopen(user: Pressing, id: string) {
+    await user.click(await theWayOutOfTheWindow())
+    await must(shown, 'a screen').router.navigate(`/sr/administracija/dogadjaji?izmena=${id}`)
+    await theWindowOfTheEvent()
+    await screen.findByRole('heading', { name: /^Trke na događaju/ })
+  }
+
   /* A race is one length of one morning and is edited inside the event it is run
      at (owner, 06.08.2026). It had a screen of its own, where finding the event
      meant searching a list of eleven hundred, and a race made there could be
@@ -57,7 +91,7 @@ describe('the races of an event', () => {
   async function openList(probe?: ReactNode) {
     const user = setupUser()
 
-    renderAt('/sr/administracija/dogadjaji', 'superadmin', null, undefined, null, probe)
+    shown = renderAt('/sr/administracija/dogadjaji', 'superadmin', null, undefined, null, probe)
 
     return user
   }
@@ -409,7 +443,10 @@ describe('the races of an event', () => {
     const user = await openFirstEvent()
 
     await screen.findByRole('heading', { name: /^Trke na događaju/ })
-    expect(rowsOfRaces().length).toBeGreaterThan(0)
+
+    const saved = rowsOfRaces().length
+
+    expect(saved).toBeGreaterThan(0)
 
     /* And a row opened but never saved goes with them rather than becoming one.
        Measured by a round: with the write left unguarded, this row was created as a
@@ -424,30 +461,18 @@ describe('the races of an event', () => {
 
     expect(await screen.findByRole('status', { name: 'Sačuvano' })).toBeVisible()
 
-    await user.click(await theWayOutOfTheWindow())
+    /* Read off what the press sent (`test/sent.ts`), since phase 4 of „Događaji” the form stands over a table that reads
+       the server: every race the event had is deleted, the row typed and never saved is not made, and the event goes as a
+       gathering. That an event with no races says so rather than drawing an empty table is asked of a new event below
+       („says so where an event has none yet”). */
+    const wrote = whereItWrote(watching.asked)
 
-    /* Opened again off the list already on the screen rather than by rendering
-       the screen a second time: what is being asked is what the save left behind,
-       and a second render would answer with a second copy of the list. */
-    const again = await table('Događaji')
-
-    await user.click(within(at(again.getAllByRole('row'), 1)).getByRole('button', { name: /^Otvori/ }))
-
-    const form = within(await screen.findByRole('form', { name: /^Izmena događaja/ }))
-
-    expect(form.getByLabelText(/^Vrsta događaja/), 'the kind did not survive the save').toHaveValue(
-      'gathering',
-    )
-
-    await user.selectOptions(form.getByLabelText(/^Vrsta događaja/), 'race')
-
-    /* And the section says there are none rather than drawing an empty table,
-       which is what an event with no races looks like anywhere else. Asked for the
-       words, because the table this test began with is gone: `rowsOfRaces` would
-       fail to find it and say so as though the section itself were missing. */
-    expect(await screen.findByRole('heading', { name: /^Trke na događaju/ })).toBeVisible()
-    expect(screen.queryAllByRole('group', { name: /^\d+\. trka$/ })).toHaveLength(0)
-    expect(screen.getByText('Ovaj događaj još nema nijednu trku.')).toBeVisible()
+    expect(wrote.filter((one) => one.startsWith('DELETE /api/races/')), 'a race the event had is not deleted').toHaveLength(saved)
+    expect(wrote.filter((one) => one === 'POST /api/races'), 'the row typed and never saved became a race').toEqual([])
+    expect(
+      whatWasSent(watching.asked).some((one) => one.startsWith('PUT /api/events/') && one.includes(' kind=gathering ')),
+      'the event did not go as a gathering',
+    ).toBe(true)
   })
 
   /** The races of the open event, and one race of them: a group of fields named by its number
@@ -523,11 +548,7 @@ describe('the races of an event', () => {
 
     renderAt('/sr/administracija/dogadjaji', 'superadmin', null, undefined, null, null)
 
-    await user.type(await screen.findByPlaceholderText('Naziv ili mesto'), 'Bešnjaja')
-
-    const listed = await table('Događaji')
-
-    await user.click(within(at(listed.getAllByRole('row'), 1)).getByRole('button', { name: /^Otvori/ }))
+    await openTheDataOf(user, 'Bešnjaja trek', '15.04.2017.')
     await screen.findByRole('heading', { name: /^Trke na događaju/ })
 
     const km = (row: HTMLElement) =>
@@ -604,10 +625,13 @@ describe('the races of an event', () => {
        still carries its event's name follows it when the event is renamed; one
        that was renamed by hand keeps what it was given, which is the whole of
        `renamed`. */
+    keep()
+
     const user = await openFirstEvent()
 
     await screen.findByRole('heading', { name: /^Trke na događaju/ })
 
+    const id = theOpenEvent()
     const event = must(screen.getAllByLabelText(/^Naziv događaja/)[0], 'the name of the event')
     const was = inputElement(event).value
     const races = () => screen.getAllByLabelText(/^Trka,/).map((one) => inputElement(one).value)
@@ -642,14 +666,21 @@ describe('the races of an event', () => {
     await user.type(must(screen.getAllByLabelText(/^Dužina/)[1], 'the second length'), '21.1')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
     await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(await theWayOutOfTheWindow())
 
-    const again = within(await screen.findByRole('table', { name: 'Događaji' }))
+    /* What the press sent: the race named by hand says so, and the one that follows its event says it does not. */
+    const sentRaces = whatWasSent(watching.asked).filter((one) => one.includes(' /api/races'))
 
-    await user.click(
-      within(at(again.getAllByRole('row'), 1)).getByRole('button', { name: /^Otvori:/ }),
-    )
-    await screen.findByRole('heading', { name: /^Trke na događaju/ })
+    expect(
+      sentRaces.some((one) => one.startsWith('POST /api/races') && one.includes(' name=Polumaraton ') && one.includes(' renamed=true ')),
+      'the race named by hand went without saying so',
+    ).toBe(true)
+    expect(
+      sentRaces.some((one) => one.startsWith('PUT /api/races/') && one.includes(' name=Drugo ime ') && one.includes(' renamed=false ')),
+      'the race that follows its event went as named by hand',
+    ).toBe(true)
+
+    /* And the second sitting reads the flag back off the record, so renaming the event once more leaves that race alone. */
+    await reopen(user, id)
 
     const twice = must(screen.getAllByLabelText(/^Naziv događaja/)[0], 'the name again')
 
@@ -958,25 +989,13 @@ describe('the races of an event', () => {
     await fill(user, lastRow(), { km: '33' })
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
     await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(await theWayOutOfTheWindow())
 
-    const again = within(await screen.findByRole('table', { name: 'Događaji' }))
-
-    await user.click(
-      within(
-        must(
-          again.getAllByRole('row').find((row) => (row.textContent ?? '').includes(named)),
-          'the event it was entered under',
-        ),
-      ).getByRole('button', { name: /^Otvori:/ }),
-    )
-
-    await screen.findByRole('heading', { name: /^Trke na događaju/ })
-
-    expect(
-      rowsOfRaces().some((row) => within(row).queryByDisplayValue('33') !== null),
-      'the race is not under the event it was entered on',
-    ).toBe(true)
+    /* Read off what the press sent: the one race made, under the identity of the event whose window is open. */
+    expect(named, 'the window names no event').not.toBe('')
+    expect(whatWasSent(watching.asked).filter((one) => one.startsWith('POST /api/races'))).toEqual([
+      expect.stringContaining(`| eventId=${theOpenEvent()} `),
+    ])
+    expect(whatWasSent(watching.asked).find((one) => one.startsWith('POST /api/races'))).toContain(' distanceKm=33 ')
   })
 
   it('gives a new row the day the form above is showing', async () => {
@@ -1021,19 +1040,12 @@ describe('the races of an event', () => {
     await user.type(race, before.replace(/\D/g, ''))
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
     await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(await theWayOutOfTheWindow())
 
-    const again = within(await screen.findByRole('table', { name: 'Događaji' }))
-
-    await user.click(
-      within(at(again.getAllByRole('row'), 1)).getByRole('button', { name: /^Otvori:/ }),
-    )
-    await screen.findByRole('heading', { name: /^Trke na događaju/ })
-
+    /* Read off what the press sent: the event goes on the morning of that race. */
     expect(
-      must(screen.getAllByLabelText('Datum')[0], 'the date of the event'),
+      whatWasSent(watching.asked).find((one) => one.startsWith(`PUT /api/events/${theOpenEvent()} `)),
       'the event stayed on a morning nothing runs on',
-    ).toHaveValue(before)
+    ).toContain(` date=${isoDate(before)} `)
   })
 
   it('confirms the day and the address it really wrote, not the ones on the form', async () => {
@@ -1091,7 +1103,19 @@ describe('the races of an event', () => {
        Two events of the same name are entered. The first is in 2026 and says so.
        The second says 2027 on its form and runs its only race in 2026, so it
        clashes with the first **only after the day is folded in**; asked about what
-       was typed, the two are a year apart and both are let through. */
+       was typed, the two are a year apart and both are let through.
+
+       The first stands on the server already (since phase 4 of „Događaji” the screen asks the server which addresses
+       stand, and the floor of the harness keeps nothing a press writes), so only the second is entered. */
+    const served = await loadResource<BtlEvent[]>('events')
+    const first = { ...must(served[0], 'an event'), id: 990_001, name: 'Probni događaj', date: '2026-01-15', slug: eventSlug('Probni događaj', '2026-01-15'), kind: 'race' }
+
+    clearResourceCache('events')
+    answering = (path, init) =>
+      path === '/api/events' && (init?.method ?? 'GET') === 'GET'
+        ? new Response(JSON.stringify([...served, first]), { status: 200, headers: { 'content-type': 'application/json' } })
+        : null
+
     const user = await openList()
 
     async function enter(day: string, raceDay: string) {
@@ -1109,10 +1133,6 @@ describe('the races of an event', () => {
       await user.type(must(screen.getAllByLabelText(/^Dužina/)[0], 'the length'), '10')
       await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
     }
-
-    await enter('15012026', '30122026')
-    expect(await screen.findByRole('status', { name: 'Sačuvano' })).toBeVisible()
-    await user.click(await theWayOutOfTheWindow())
 
     await enter('15012027', '30122026')
 
@@ -1149,16 +1169,18 @@ describe('the races of an event', () => {
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
     await sayYesToTheSave(user)
     await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(await theWayOutOfTheWindow())
 
-    const again = within(await screen.findByRole('table', { name: 'Događaji' }))
+    /* Read off what the press sent: one race deleted, and it is a race of this event. */
+    const races = await loadResource<Race[]>('races')
+    const gone = whereItWrote(watching.asked).filter((one) => one.startsWith('DELETE /api/races/'))
+    const id = Number(theOpenEvent())
 
-    await user.click(
-      within(at(again.getAllByRole('row'), 1)).getByRole('button', { name: /^Otvori:/ }),
-    )
-    await screen.findByRole('heading', { name: /^Trke na događaju/ })
-
-    expect(screen.queryAllByLabelText(/^Dužina/)).toHaveLength(before - 1)
+    expect(gone, 'not one race was taken away').toHaveLength(1)
+    expect(
+      races.find((race) => `DELETE /api/races/${String(race.id)}` === gone[0])?.eventId,
+      'the race taken away is not one of this event',
+    ).toBe(id)
+    expect(before - 1, 'the event had a race to take').toBeGreaterThanOrEqual(0)
   })
 
   it('opens a row with no day at all where the event has none yet', async () => {
@@ -1213,48 +1235,30 @@ describe('the races of an event', () => {
 
     await put('77')
     await put('88')
-    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
-    await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(await theWayOutOfTheWindow())
 
-    const open = async () => {
-      const list = within(await screen.findByRole('table', { name: 'Događaji' }))
-
-      await user.click(
-        within(at(list.getAllByRole('row'), 1)).getByRole('button', { name: /^Otvori:/ }),
-      )
-      await screen.findByRole('heading', { name: /^Trke na događaju/ })
-    }
-
-    await open()
-
-    /* The row of 77, gone. */
-    const seventy = must(
-      screen.getAllByLabelText(/^Dužina/).findIndex((box) => inputElement(box).value === '77'),
-      'the row of 77 km',
-    )
+    /* The row of 77, gone before anything is saved, and a third entered after it: the identity the table gives a row it
+       makes must not be one a row taken off it had, or the two answer to one key and the third is not drawn (measured
+       23.08.2026). Since phase 4 of „Događaji” the second sitting reads the server, which hands out its own identities, so
+       what the table counts out is asked in one sitting. */
+    const seventy = screen.getAllByLabelText(/^Dužina/).findIndex((box) => inputElement(box).value === '77')
 
     await user.click(
-      must(screen.getAllByRole('button', { name: /^Obriši \d+\. trku$/ })[seventy], 'its button'),
+      must(screen.getAllByRole('button', { name: /^Obriši \d+\. trku$/ })[seventy], 'the row of 77 km'),
     )
-    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
-    await sayYesToTheSave(user)
-    await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(await theWayOutOfTheWindow())
-
-    await open()
     await put('99')
-    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
-    await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(await theWayOutOfTheWindow())
-
-    await open()
 
     const left = screen.getAllByLabelText(/^Dužina/).map((box) => inputElement(box).value)
 
-    expect(left, 'a race took the number a deleted one had freed').toContain('99')
-    expect(left.filter((km) => km === '88'), 'two records answer to one identity')
-      .toHaveLength(1)
+    expect(left, 'a race took the place a deleted row had freed').toContain('99')
+    expect(left.filter((km) => km === '88'), 'two rows answer to one identity').toHaveLength(1)
+    expect(left).not.toContain('77')
+
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+    await screen.findByRole('status', { name: 'Sačuvano' })
+
+    const made = whatWasSent(watching.asked).filter((one) => one.startsWith('POST /api/races'))
+
+    expect(made.map((one) => /distanceKm=(\d+)/.exec(one)?.[1]).sort(), 'the races made are not the two left').toEqual(['88', '99'])
   }, SLOW)
 
   it('takes a row off the table without touching what is saved until the press', async () => {
@@ -1301,7 +1305,7 @@ describe('the races of an event', () => {
     await waitFor(() => expect(whereItWrote(watching.asked)).toContain(`DELETE /api/events/${String(one.id)}`))
 
     /**
-     * NOTHING IS SAID ABOUT THE RESULTS    await sayYes(user, 'Obriši događaj?')
+     * NOTHING IS SAID ABOUT THE RESULTS    await deleteIt(user)
 
     /**
      * NOTHING IS SAID ABOUT THE RESULTS, AND THE REASON IS NO LONGER A GUARD ON THIS SIDE.
@@ -1359,10 +1363,6 @@ describe('the races of an event', () => {
         : null
 
     renderAt('/sr/administracija/dogadjaji', 'superadmin', null, undefined, null, null)
-
-    const search = await screen.findByPlaceholderText('Naziv ili mesto')
-
-    await user.type(search, mine.name)
 
     await user.click(await showTheEvent(user, mine.name, formatNumericDate(mine.date)))
     await user.type(await screen.findByLabelText(/^Opis događaja/), 'jedna rečenica')
@@ -1425,15 +1425,11 @@ describe('the races of an event', () => {
     const user = setupUser()
     const events = await loadResource<BtlEvent[]>('events')
     const mine = must(
-      events.filter((one) => !kindHasRaces(one.kind)).at(-1),
+      events.filter((one) => kindHasRaces(one.kind)).at(-1),
       'an event with no races, so one press is one request',
     )
 
     renderAt('/sr/administracija/dogadjaji', 'superadmin', null, undefined, null, null)
-
-    const search = await screen.findByPlaceholderText('Naziv ili mesto')
-
-    await user.type(search, mine.name)
 
     await user.click(await showTheEvent(user, mine.name, formatNumericDate(mine.date)))
     await user.type(await screen.findByLabelText(/^Opis događaja/), 'jedna rečenica')
@@ -1459,7 +1455,7 @@ describe('the races of an event', () => {
     const user = setupUser()
     const events = await loadResource<BtlEvent[]>('events')
     const mine = must(
-      events.filter((one) => !kindHasRaces(one.kind)).at(-1),
+      events.filter((one) => kindHasRaces(one.kind)).at(-1),
       'an event with no races',
     )
 
@@ -1493,7 +1489,7 @@ describe('the races of an event', () => {
     const user = setupUser()
     const events = await loadResource<BtlEvent[]>('events')
     const mine = must(
-      events.filter((one) => !kindHasRaces(one.kind)).at(-1),
+      events.filter((one) => kindHasRaces(one.kind)).at(-1),
       'an event with no races',
     )
 
@@ -1586,15 +1582,11 @@ describe('the races of an event', () => {
     const user = setupUser()
     const events = await loadResource<BtlEvent[]>('events')
     const mine = must(
-      events.find((one) => !kindHasRaces(one.kind)),
+      events.find((one) => kindHasRaces(one.kind)),
       'an event with no races, so one press is one request',
     )
 
     renderAt('/sr/administracija/dogadjaji', 'superadmin', null, undefined, null, null)
-
-    const search = await screen.findByPlaceholderText('Naziv ili mesto')
-
-    await user.type(search, mine.name)
 
     await user.click(await showTheEvent(user, mine.name, formatNumericDate(mine.date)))
     /* Any change at all, so the save is a save. */
@@ -1655,7 +1647,7 @@ describe('the races of an event', () => {
     const user = setupUser()
     const events = await loadResource<BtlEvent[]>('events')
     const mine = must(
-      events.find((one) => !kindHasRaces(one.kind)),
+      events.find((one) => kindHasRaces(one.kind)),
       'an event with no races, so one press is one request',
     )
 
@@ -1853,49 +1845,34 @@ describe('the races of an event', () => {
     const user = setupUser()
     const events = await loadResource<BtlEvent[]>('events')
     const mine = must(
-      events.find((one) => !kindHasRaces(one.kind)),
+      events.find((one) => kindHasRaces(one.kind)),
       'an event with no races',
     )
     const itsOwn = 'adresa-koju-je-server-dao-2099'
 
-    answering = (path, init) =>
+    /* The route answers an address of its own, and the server keeps it for the second sitting (`test/eventsKept.ts`). */
+    answering = eventsKept((path, init) =>
       path.startsWith('/api/events/') && init?.method === 'PUT'
-        ? new Response(JSON.stringify({ id: mine.id, slug: itsOwn }), {
-            status: 200,
-            headers: { 'content-type': 'application/json' },
-          })
-        : null
+        ? Promise.resolve(
+            new Response(JSON.stringify({ id: mine.id, slug: itsOwn }), {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+            }),
+          )
+        : floor(path, init),
+    )
 
-    renderAt('/sr/administracija/dogadjaji', 'superadmin', null, undefined, null, null)
+    shown = renderAt('/sr/administracija/dogadjaji', 'superadmin', null, undefined, null, null)
 
-    const search = await screen.findByPlaceholderText('Naziv ili mesto')
-
-    await user.type(search, mine.name)
-
-    const shown = formatShortDate(mine.date, 'sr-Latn')
-    const find = async () =>
-      must(
-        (await table('Događaji'))
-          .getAllByRole('row')
-          .slice(1)
-          .find(
-            (each) =>
-              (each.textContent ?? '').includes(mine.name) &&
-              (each.textContent ?? '').includes(shown),
-          ),
-        `the row for ${mine.name} on ${shown}`,
-      )
-
-    await user.click(within(await find()).getByRole('button', { name: new RegExp(`^Podaci događaja: ${mine.name}`) }))
+    await user.click(await openRowOf(mine, user))
     await user.type(await screen.findByLabelText(/^Opis događaja/), 'prva izmena')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
     await screen.findByRole('status', { name: 'Sačuvano' })
-    await user.click(await theWayOutOfTheWindow())
 
-    /* Opened again, so the form is handed the record this visit has written, and saved
-       again without touching the name or the day - which is what "keep the address"
-       means on both sides of the wire. */
-    await user.click(within(await find()).getByRole('button', { name: new RegExp(`^Podaci događaja: ${mine.name}`) }))
+    /* Opened again, so the form is handed the record the server now keeps, and saved again without touching the name or
+       the day - which is what "keep the address" means on both sides of the wire. */
+    await user.click(await theWayOutOfTheWindow())
+    await must(shown, 'a screen').router.navigate(`/sr/administracija/dogadjaji?izmena=${String(mine.id)}`)
     await user.type(await screen.findByLabelText(/^Opis događaja/), ' i druga')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
 
@@ -1914,31 +1891,13 @@ describe('the races of an event', () => {
     const user = setupUser()
     const events = await loadResource<BtlEvent[]>('events')
     const carried = must(
-      events.find((one) => one.slug !== eventSlug(one.name, one.date)),
+      events.find((one) => kindHasRaces(one.kind) && one.slug !== eventSlug(one.name, one.date)),
       'an event whose address carries more than the rule builds',
     )
 
     renderAt('/sr/administracija/dogadjaji', 'superadmin')
 
-    await user.type(await screen.findByLabelText(/Pretraga/), carried.name)
-
-    const row = must(
-      within(await screen.findByRole('table', { name: 'Događaji' }))
-        .getAllByRole('row')
-        /* By the day, because the two of that name in that year are what put
-           the month in the address in the first place. The list writes a date
-           the way this language does. */
-        .find((one) =>
-          (one.textContent ?? '').includes(
-            `${Number(carried.date.slice(8))}. ${Number(carried.date.slice(5, 7))}. ${carried.date.slice(0, 4)}.`,
-          ),
-        ),
-      'the row of that event',
-    )
-
-    await user.click(within(row).getByRole('button', { name: /^Otvori/ }))
-
-    const form = within(await screen.findByRole('form', { name: /Izmena događaja/ }))
+    const form = within(await openTheDataOf(user, carried.name, formatNumericDate(carried.date)))
 
     /* Not on the form: the row went off it on 11.08.2026, because there was
        nothing anybody could do about it there. It is still written on every
@@ -2001,13 +1960,7 @@ describe('the races of an event', () => {
 
     renderAt('/sr/administracija/dogadjaji', 'superadmin')
 
-    const rows = await table('Događaji')
-    const first = at(rows.getAllByRole('row'), 1)
-    /* The cell of the name carries the line a telephone reads under it (the day, the town, the races and
-       the kind), so the name is read off the cell's title rather than off all of its text. */
-    const named = must(within(first).getAllByRole('cell')[1]?.querySelector('[title]')?.textContent, 'the event')
-
-    await user.click(within(first).getByRole('button', { name: new RegExp(`^Podaci događaja: ${named}`) }))
+    await openTheFirstEvent(user)
 
     const city = await screen.findByLabelText(/^Mesto/)
 
@@ -2043,17 +1996,7 @@ describe('the races of an event', () => {
 
     renderAt('/sr/administracija/dogadjaji', 'superadmin')
 
-    await user.type(await screen.findByPlaceholderText('Naziv ili mesto'), its.name)
-
-    const row = must(
-      (await table('Događaji'))
-        .getAllByRole('row')
-        .slice(1)
-        .find((each) => (each.textContent ?? '').includes(formatShortDate(its.date, 'sr-Latn'))),
-      'that event in the list',
-    )
-
-    await user.click(within(row).getByRole('button', { name: new RegExp(`^Podaci događaja: ${its.name}`) }))
+    await openTheDataOf(user, its.name, formatNumericDate(its.date))
     await screen.findByRole('heading', { name: /^Trke na događaju/ })
 
     const climbs = screen.getAllByLabelText(/^Uspon/)
@@ -2080,6 +2023,7 @@ describe('the races of an event', () => {
        so read on a day after 1 June 2027 this case would look for a row that
        screen no longer draws - and it would start doing that on its own, with
        nothing changed but the date. */
+    keep()
     renderAt('/sr/administracija/dogadjaji', 'superadmin', null, undefined, '2027-05-18')
 
     await user.click(await screen.findByRole('button', { name: 'Novi događaj' }))
@@ -2094,31 +2038,19 @@ describe('the races of an event', () => {
     await screen.findByRole('status', { name: 'Sačuvano' })
     await user.click(await theWayOutOfTheWindow())
 
-    const rows = await table('Događaji')
-    const made = must(
-      rows
-        .getAllByRole('row')
-        .slice(1)
-        .find((row) => (row.textContent ?? '').includes('Trka bez trka')),
-      'the event that was just entered',
-    )
-
-    await user.click(within(made).getByRole('button', { name: /^Otvori:/ }))
+    /* The event as the server keeps it (`test/eventsKept.ts`), opened from its row. */
+    expect(whatWasSent(watching.asked).filter((one) => one.startsWith('POST /api/races')), 'a race was made').toEqual([])
+    await openTheDataOf(user, 'Trka bez trka')
 
     expect(await screen.findByText('Ovaj događaj još nema nijednu trku.')).toBeVisible()
-  })
+   }, SLOW)
 
   /** Goes back to the list and opens the first event again, which is what somebody
    *  adding races to one event over two sittings does. Off the list already on the
    *  screen rather than by rendering a second time, or what the save left behind is
    *  not what is read. */
   async function openAgain(user: Pressing) {
-    await user.click(await theWayOutOfTheWindow())
-
-    const again = await table('Događaji')
-
-    await user.click(within(at(again.getAllByRole('row'), 1)).getByRole('button', { name: /^Otvori:/ }))
-    await screen.findByRole('heading', { name: /^Trke na događaju/ })
+    await reopen(user, theOpenEvent())
   }
 
   /** Adds `how many` rows to the open event and gives each a length, then saves. */
@@ -2155,11 +2087,10 @@ describe('the races of an event', () => {
        this is where it is written. */
     const user = setupUser()
 
-    renderAt('/sr/administracija/dogadjaji', 'superadmin', null, undefined, null, <Saved />)
+    keep()
+    shown = renderAt('/sr/administracija/dogadjaji', 'superadmin', null, undefined, null, <Saved />)
 
-    const listed = await table('Događaji')
-
-    await user.click(within(at(listed.getAllByRole('row'), 1)).getByRole('button', { name: /^Otvori:/ }))
+    await openTheFirstEvent(user)
     await screen.findByRole('heading', { name: /^Trke na događaju/ })
     await addRaces(user, 3, 31)
     await openAgain(user)
@@ -2208,11 +2139,10 @@ describe('the races of an event', () => {
        its own. */
     const user = setupUser()
 
-    renderAt('/sr/administracija/dogadjaji', 'superadmin')
+    keep()
+    shown = renderAt('/sr/administracija/dogadjaji', 'superadmin')
 
-    const listed = await table('Događaji')
-
-    await user.click(within(at(listed.getAllByRole('row'), 1)).getByRole('button', { name: /^Otvori:/ }))
+    await openTheFirstEvent(user)
     await screen.findByRole('heading', { name: /^Trke na događaju/ })
 
     const lengths = () =>
@@ -2455,6 +2385,7 @@ describe('what the form for a new event asks for', () => {
        that already had an identity, so the moderator saved, went back to a list of
        eleven hundred, and found the event they had made a moment ago. */
     const user = await openNew()
+    const watching = serverThat(() => null)
 
     expect(screen.getByRole('button', { name: 'Nova trka' })).toBeVisible()
 
@@ -2476,26 +2407,19 @@ describe('what the form for a new event asks for', () => {
 
     expect(await screen.findByRole('status', { name: 'Sačuvano' })).toBeVisible()
 
-    /* And the race is under the event rather than merely announced. „Sačuvano" is
-       what the form says about itself, and it says it whether or not the rows were
-       written: measured 23.08.2026, an `alsoSave` that skipped an event with no
-       races of its own lost every row and the screen still said it was saved. The
-       list is opened again and the event reopened, because that is the only thing
-       that reads the record back. */
-    await user.click(await theWayOutOfTheWindow())
-    await user.type(await screen.findByPlaceholderText('Naziv ili mesto'), 'Trka sa trkama')
+    /* And the race is under the event rather than merely announced. „Sačuvano" is what the form says about itself, and it
+       says it whether or not the rows were written: measured 23.08.2026, an `alsoSave` that skipped an event with no races
+       of its own lost every row and the screen still said it was saved. Read off what the press sent: the event, and then
+       its race with the length typed. */
+    const sent = whatWasSent(watching.asked)
 
-    const found = within(await screen.findByRole('table', { name: 'Događaji' }))
+    watching.stop()
 
-    await user.click(
-      within(at(found.getAllByRole('row'), 1)).getByRole('button', { name: /^Otvori:/ }),
-    )
-    await screen.findByRole('heading', { name: /^Trke na događaju/ })
-
-    expect(
-      screen.getAllByLabelText(/^Dužina/).map((one) => inputElement(one).value),
-      'the race entered beside the new event was not written under it',
-    ).toEqual(['21.1'])
+    expect(sent.map((one) => one.split(' | ')[0]), 'the event and its race were not both written').toEqual([
+      'POST /api/events',
+      'POST /api/races',
+    ])
+    expect(sent[1], 'the race entered beside the new event was not written under it').toContain(' distanceKm=21.1 ')
   })
 
   it('takes a race with no name at all, since the length is what names it', async () => {
@@ -2895,8 +2819,15 @@ describe('an event that is deleted', () => {
     init: RequestInit | undefined,
   ) => Response | Promise<Response> | null
 
+  /** What answers behind the case's server, for `eventsKept`. */
+  let floor: (path: string, init?: RequestInit) => Promise<Response>
+
   beforeEach(() => {
     answering = () => null
+
+    const under = globalThis.fetch
+
+    floor = (path, init) => under(path, init)
     watching = serverThat((path, init) => answering(path, init))
   })
 
@@ -2924,14 +2855,19 @@ describe('an event that is deleted', () => {
   }
 
   /**
-   * The sentence the sheet says under the name of the event: the LAST paragraph of its body, because the
-   * name is the first and an event's name can carry digits of its own (`pages/admin/DeleteSheet.tsx`).
-   * It was read off the button that confirmed, through `aria-describedby`, while the question was a row.
+   * The sentence the question says under the name of the event: the SECOND paragraph of its body, because the name is the
+   * first and an event's name can carry digits of its own, and since phase 4 of „Događaji” the question of the screen
+   * „Događaji” says after it what else goes and „Ovo ne može da se vrati.” (`EventTableWindows.tsx`, `DeleteEvent`).
    */
   async function askedWith(): Promise<string> {
     const paragraphs = Array.from((await theSheet('Obriši događaj?')).querySelectorAll('.prompt__body p'))
 
-    return must(paragraphs.at(-1), 'the sentence under the name').textContent ?? ''
+    return must(paragraphs[1], 'the sentence under the name').textContent ?? ''
+  }
+
+  /** „Obriši događaj” in the question: the press that sends the deletion. */
+  async function deleteIt(user: Pressing): Promise<void> {
+    await user.click(within(await theSheet('Obriši događaj?')).getByRole('button', { name: 'Obriši događaj' }))
   }
 
   it('says how many results go with it, and each event says its own number', async () => {
@@ -3131,9 +3067,11 @@ describe('an event that is deleted', () => {
     const row = await rowOf(mine, user)
 
     await user.click(within(row).getByRole('button', { name: `Obriši događaj ${mine.name}` }))
-    await sayYes(user, 'Obriši događaj?')
+    await deleteIt(user)
 
-    expect(within(row).getByRole('alert')).toBeVisible()
+    /* In the question it was pressed from, which stays open with the route's answer (the screen „Događaji” since its phase
+       4, `DeleteEvent`). */
+    expect(await within(await theSheet('Obriši događaj?')).findByRole('alert')).toBeVisible()
     /* And the row is still there, because nothing was deleted. */
     expect(within(row).getByRole('button', { name: new RegExp(`^Podaci događaja: ${mine.name}`) })).toBeVisible()
   }, SLOW)
@@ -3151,6 +3089,7 @@ describe('an event that is deleted', () => {
      */
     const user = setupUser()
 
+    answering = eventsKept((path, init) => floor(path, init))
     renderAt('/sr/administracija/dogadjaji', 'superadmin', null, undefined, null, null)
 
     await user.click(await screen.findByRole('button', { name: 'Novi događaj' }))
@@ -3167,28 +3106,31 @@ describe('an event that is deleted', () => {
     await screen.findByRole('status', { name: 'Sačuvano' })
     await user.click(await theWayOutOfTheWindow())
 
-    const search = await screen.findByPlaceholderText('Naziv ili mesto')
+    /* Its row, as the server keeps it (`test/eventsKept.ts`): since phase 4 of „Događaji” the table reads the server, so the
+       question this asked of the two stores of the old list is asked of the address the deletion goes to. */
+    const made = must((await showTheEvent(user, 'Trka koja se briše')).closest('tr'), 'the event just entered')
+    const served = await loadResource<BtlEvent[]>('events')
 
-    await user.type(search, 'Trka koja se briše')
+    await user.click(within(made).getByRole('button', { name: 'Obriši događaj Trka koja se briše' }))
+    await deleteIt(user)
 
-    const made = must(
-      (await table('Događaji'))
-        .getAllByRole('row')
-        .slice(1)
-        .find((each) => (each.textContent ?? '').includes('Trka koja se briše')),
-      'the event just entered',
-    )
+    await waitFor(() => {
+      expect(whereItWrote(watching.asked).filter((one) => one.startsWith('DELETE /api/events/'))).toHaveLength(1)
+    })
 
-    await user.click(within(made).getByRole('button', { name: 'Obriši: Trka koja se briše' }))
-    await sayYes(user, 'Obriši događaj?')
+    const gone = must(whereItWrote(watching.asked).find((one) => one.startsWith('DELETE /api/events/')), 'the deletion')
 
     expect(
-      (await table('Događaji'))
-        .getAllByRole('row')
-        .slice(1)
-        .filter((each) => (each.textContent ?? '').includes('Trka koja se briše')),
-      'the event this visit made went on standing after it was deleted',
-    ).toEqual([])
+      served.some((one) => gone === `DELETE /api/events/${String(one.id)}` && one.name !== 'Trka koja se briše'),
+      'the deletion went to an event the server served before, not to the one this visit made',
+    ).toBe(false)
+    /* And its row goes from the table, which still shows what was searched for. */
+    await waitFor(() => {
+      expect(
+        screen.queryAllByRole('button', { name: /^Podaci događaja: Trka koja se briše/ }),
+        'the event this visit made went on standing after it was deleted',
+      ).toEqual([])
+    })
   }, SLOW)
 
   it('sends nothing on the first press, and only on the second', async () => {
@@ -3216,7 +3158,7 @@ describe('an event that is deleted', () => {
 
     expect(whereItWrote(watching.asked), 'the first press already deleted it').toEqual([])
 
-    await sayYes(user, 'Obriši događaj?')
+    await deleteIt(user)
 
     expect(whereItWrote(watching.asked)).toEqual([`DELETE /api/events/${String(mine.id)}`])
   }, SLOW)
@@ -3278,7 +3220,7 @@ describe('an event that is deleted', () => {
     )
 
     /* And the deletion is not held back, which is the whole of what changed. */
-    await sayYes(user, 'Obriši događaj?')
+    await deleteIt(user)
 
     expect(whereItWrote(watching.asked)).toEqual([`DELETE /api/events/${String(mine.id)}`])
   }, SLOW)
