@@ -174,7 +174,11 @@ const WIDTHS: At[] = [
   /* A telephone of 360 by 640, the window the cap on the member's chooser was measured in. */
   { width: 360, text: 100, height: 640 },
   { width: 768, text: 100 },
-  { width: 1280, text: 100 },
+  /* 600px high, so the page is taller than the window and the desktop draws its scrollbar, which the harness asks for
+     (`support/harness.ts`): since phase 4 of „Događaji” the strip has eleven entries and no longer makes every screen of the
+     administration taller than 900px. Headless Chrome reserves the gutter of `scrollbar-gutter: stable` only for a page that
+     scrolls, measured 21.12.2026. */
+  { width: 1280, text: 100, height: 600 },
 ]
 
 /** A picture route answered with the tall photograph, then the page read again so the picture is drawn. */
@@ -494,7 +498,11 @@ const SIZES: At[] = [
   { width: 360, text: 200, height: 640 },
   { width: 768, text: 100 },
   { width: 768, text: 200 },
-  { width: 1280, text: 100 },
+  /* 600px high, so the page is taller than the window and the desktop draws its scrollbar, which the harness asks for
+     (`support/harness.ts`): since phase 4 of „Događaji” the strip has eleven entries and no longer makes every screen of the
+     administration taller than 900px. Headless Chrome reserves the gutter of `scrollbar-gutter: stable` only for a page that
+     scrolls, measured 21.12.2026. */
+  { width: 1280, text: 100, height: 600 },
   { width: 1280, text: 200 },
 ]
 

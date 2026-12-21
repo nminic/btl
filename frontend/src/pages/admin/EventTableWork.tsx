@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { SYMBOL } from '../../app/actionSymbol'
 import { ActionButton } from '../../components/ActionButton'
+import { AddressesAsLinks } from '../../components/AddressesAsLinks'
+import { countryName } from '../../data/countryName'
 import { Prompt } from '../../components/Prompt'
 import { Stars } from '../../components/Stars'
 import { outsideHost, outsideLink } from '../../data/outsideLink'
@@ -288,6 +290,25 @@ export function RunWindow({
               <dd>{nameOfANewRace(task)}</dd>
             </>
           )}
+          {/* WHAT THE ROW OF THE OLD QUEUE SAID AND THE WINDOW DID NOT, carried over with phase 4 (the plan of 20.12.2026: „tek
+              onda nestaju … stari ekrani”): the town the member wrote, in its own direction (owner, 10.10.2026: „moderator u
+              redu vidi mesto koje je član upisao”), and that he sent it as a run of an unscored race, as a fact (PDL,
+              15.11.2026, „moderator vrstu ne menja”). */}
+          {one.city !== '' && (
+            <>
+              <dt>{t('newResult.city')}</dt>
+              <dd>
+                <bdi>{one.city}</bdi>
+                {one.country !== '' && ` (${countryName(one.country)})`}
+              </dd>
+            </>
+          )}
+          {one.eventKind === 'unscored' && (
+            <>
+              <dt>{t('admin.field.kind')}</dt>
+              <dd>{t('event.kind.unscored')}</dd>
+            </>
+          )}
           {!timed && (
             <>
               <dt>{t('eventTable.work.length')}</dt>
@@ -309,7 +330,7 @@ export function RunWindow({
               <dd>{figureOf(one.raceKind, figures, locale)}</dd>
             </>
           )}
-          {(link !== undefined || one.photoId !== null) && (
+          {(one.link !== '' || one.photoId !== null) && (
             <>
               <dt>{t('eventTable.work.proof')}</dt>
               <dd>
@@ -318,6 +339,9 @@ export function RunWindow({
                     {outsideHost(one.link)}
                   </a>
                 )}
+                {/* That something was sent which the portal will not open (the old queue, review of 28.08.2026): the
+                    address itself is not drawn, so nobody copies out what this screen will not hand a browser. */}
+                {link === undefined && one.link !== '' && <span className="outside-host">{t('review.unusableLink')}</span>}
                 <ProofPicture one={one} broken={proof === 'failed'} onOutcome={reportTheProof} />
               </dd>
             </>
@@ -325,7 +349,11 @@ export function RunWindow({
           {one.body !== '' && (
             <>
               <dt>{t('eventTable.work.said')}</dt>
-              <dd>{one.body}</dd>
+              {/* An address in his words is a link the moderator may press, and only one `addressesIn` accepts (owner,
+                  03.10.2026, PDL P9: „prepoznavanje linka kao u opisu lige”); every other word stays as it was typed. */}
+              <dd className="review__said">
+                <AddressesAsLinks text={one.body} />
+              </dd>
             </>
           )}
         </dl>

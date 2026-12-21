@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { cleanup, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import { NO_RATING, type ServedPendingItem } from '../../data/types'
@@ -15,7 +15,6 @@ import sr from '../../i18n/sr.json'
 import { translate } from '../../i18n/translate'
 import { renderAt } from '../../test/render'
 import { serverThat } from '../../test/serverAnswers'
-import { QUEUE } from './queues'
 
 /**
  * The one address a member types that the portal hands to a browser.
@@ -248,7 +247,20 @@ afterEach(() => {
   }
 })
 
-describe('the queue the moderator decides in', () => {
+/**
+ * THE WINDOW OF A REPORT ON THE SCREEN „DOGAĐAJI”, where a run is decided since phase 4 of that screen (the plan of 20.12.2026):
+ * the queue „Rezultati” and its table are gone, and the window draws the address and the member's words among the facts of the
+ * run (`EventTableWork.tsx`). Opened by „Odobri” on the row of the run, which is what opens it.
+ */
+const WORK_LIST = '/sr/administracija/dogadjaji?prikaz=akcija'
+
+async function theWindowOfTheRun(): Promise<HTMLElement> {
+  fireEvent.click(await screen.findByRole('button', { name: /^Odobri prijavu: Probni Član/ }))
+
+  return screen.findByRole('dialog', { name: /^Prijava rezultata/ })
+}
+
+describe('the window the moderator decides in', () => {
   /** The queue, with one run waiting in it. The cache is dropped first because the case
    *  that walks several addresses renders the queue once per address in one visit. */
   async function queueWith(link: string) {
@@ -263,14 +275,14 @@ describe('the queue the moderator decides in', () => {
           : null,
       ).stop,
     )
-    renderAt(`/sr/${QUEUE.results.path}`, 'superadmin', ME)
+    renderAt(WORK_LIST, 'superadmin', ME)
 
-    return within(await screen.findByRole('table', { name: 'Čeka proveru' }))
+    return within(await theWindowOfTheRun())
   }
 
   it('opens the address the member sent, and says nothing of this screen on the way', async () => {
     const table = await queueWith('https://primer.rs/rezultati')
-    const link = table.getByRole('link', { name: /Probna trka/ })
+    const link = table.getByRole('link', { name: /primer\.rs/ })
 
     expect(link).toHaveAttribute('href', 'https://primer.rs/rezultati')
     /* `noreferrer`, because the host on the other end is one the member chose and
@@ -295,11 +307,12 @@ describe('the queue the moderator decides in', () => {
        the text, because `@` ends the user part of an address and a host read by eye
        is exactly the trick this is drawn against. */
     const table = await queueWith('https://primer.rs@zlo.example/rezultati')
-    const link = table.getByRole('link', { name: /Probna trka/ })
+    const link = table.getByRole('link', { name: /zlo\.example/ })
 
+    /* The host, and nothing of the user part a reader's eye would take for it. The window draws the race in a fact of its own,
+       so the link is the host alone (it was the name of the race and the host in the row of the old queue). */
     expect(link).toHaveTextContent('zlo.example')
-    expect(link, 'the name the member wrote is still what is read first')
-      .toHaveTextContent(/^Probna trka/)
+    expect(link).not.toHaveTextContent('primer.rs')
   })
 
   it('draws a name and no link at all where what was stored is not an address', async () => {
@@ -309,12 +322,9 @@ describe('the queue the moderator decides in', () => {
     for (const said of ['javascript:alert(1)', 'data:text/html,<b>x</b>', '//zlo.example/p']) {
       const table = await queueWith(said)
 
-      expect(
-        table.queryByRole('link', { name: /Probna trka/ }),
-        `${said} was drawn as a link`,
-      ).toBeNull()
-      /* Asked of the cell of the race: the line under the name on a telephone says the race's name as well. */
-      expect(within(must(table.getAllByRole('cell')[2], 'the cell of the race')).getByText(/Probna trka/)).toBeVisible()
+      expect(table.queryAllByRole('link'), `${said} was drawn as a link`).toEqual([])
+      /* The race is still said, because the moderator still has a result to decide about. */
+      expect(table.getAllByText(/Probna trka/).length).toBeGreaterThan(0)
       /* And the moderator is told that something was sent, which is the half that
          was missing: without it a member who attached a picture and no address
          and a member who sent an address the portal refuses draw the same row. */
@@ -330,8 +340,7 @@ describe('the queue the moderator decides in', () => {
        would be complaining about every second result. */
     const table = await queueWith('')
 
-    /* Asked of the cell of the race: the line under the name on a telephone says the race's name as well. */
-    expect(within(must(table.getAllByRole('cell')[2], 'the cell of the race')).getByText(/Probna trka/)).toBeVisible()
+    expect(table.getAllByText(/Probna trka/).length).toBeGreaterThan(0)
     expect(table.queryByText(t('review.unusableLink'))).toBeNull()
   })
 
@@ -348,7 +357,7 @@ describe('the queue the moderator decides in', () => {
        somebody who might copy it out. */
     const table = await queueWith('https://primer.rs:99999/rezultati')
 
-    expect(table.queryByRole('link', { name: /Probna trka/ })).toBeNull()
+    expect(table.queryAllByRole('link')).toEqual([])
     expect(table.getByText(t('review.unusableLink'))).toBeVisible()
     expect(table.queryByText(/99999/)).toBeNull()
   })
@@ -379,11 +388,11 @@ describe('the words a member wrote beside the result', () => {
           : null,
       ).stop,
     )
-    renderAt(`/sr/${QUEUE.results.path}`, 'superadmin', ME)
+    renderAt(WORK_LIST, 'superadmin', ME)
 
-    const table = await screen.findByRole('table', { name: 'Čeka proveru' })
+    const window = await theWindowOfTheRun()
 
-    return { line: table.querySelector<HTMLElement>('.review__said') }
+    return { line: window.querySelector<HTMLElement>('.review__said') }
   }
 
   it('draws an address in them as a link the moderator may press, and every other word as it was typed', async () => {
