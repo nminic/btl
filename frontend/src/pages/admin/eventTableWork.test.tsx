@@ -997,6 +997,7 @@ describe('the windows of a run, further', () => {
     expect(within(window).getByRole('link', { name: 'rezultati.example' })).toBeInTheDocument()
     expect(approve).toHaveAttribute('aria-disabled', 'true')
     /* A refusal waits too while the picture is on its way, and its letter with it. */
+    await drawn()
     await user.keyboard('v')
     expect(within(window).queryByRole('textbox', { name: /Razlog odbijanja/ })).toBeNull()
     fireEvent.load(within(window).getByRole('img'))
