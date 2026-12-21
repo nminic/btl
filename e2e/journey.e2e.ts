@@ -869,21 +869,20 @@ test('A4 at 16:30 on 1.1.2028: the league of 2027 refuses a change on the screen
   const desk = await aVisitor(browser, journey.state, 'superadmin')
 
   await withVisits([desk], async () => {
-    /* A CHANGE ON THE SCREEN: refused, and the screen says why. */
+    /* ON THE SCREEN THE FROZEN LEAGUE OFFERS NO FIELD AND SAYS WHY BEFORE ANYTHING IS TYPED (the screen „Lige” of
+       21.12.2026: „zamrznuta liga u prozoru ne nudi nijedno polje koje bi server odbio”); the route refuses it all the
+       same, which is the half asked below. */
     await open(desk, `${journey.state.portal}/sr/administracija/lige`)
-    await press(desk.page.getByRole('button', { name: words('admin.form.openNamed', { name: leagueOf2027.name }), exact: true }))
+    await press(desk.page.getByRole('button', { name: leagueOf2027.name, exact: true }))
 
-    const form = desk.page.getByRole('form', { name: words('admin.form.edit.leagues') })
+    const window = desk.page.getByRole('dialog', { name: words('leagueTable.changeTitle', { league: leagueOf2027.name }), exact: true })
 
-    await form.getByLabel(words('admin.field.leagueName'), { exact: true }).fill(`${leagueOf2027.name} preimenovana`)
+    await shown(window.getByText(words('admin.leagueRefused.theSeasonIsFrozen'), { exact: true }), 'the screen does not say the league\'s season is frozen')
+    expect(await window.getByRole('textbox').count(), 'the window of a frozen league offers a field the route would refuse').toBe(0)
 
-    const [refused] = await Promise.all([
-      desk.page.waitForResponse((one) => new URL(one.url()).pathname === `/api/leagues/${String(leagueOf2027.id)}` && one.request().method() === 'PUT', { timeout: 60_000 }),
-      press(form.getByRole('button', { name: words('form.submit'), exact: true })),
-    ])
+    const refused = await admin.send('PUT', `/api/leagues/${String(leagueOf2027.id)}`, { name: `${leagueOf2027.name} preimenovana`, slug: leagueOf2027.slug, season: 2027, rules: '', prizes: '', highlightsEvents: false })
 
-    expect(refused.status(), 'a change of the frozen league was not refused').toBe(409)
-    await shown(desk.page.getByText(words('admin.leagueSaveRefused.theSeasonIsFrozen'), { exact: true }), 'the screen does not say the league\'s season is frozen')
+    expect(refused.status, 'a change of the frozen league was not refused').toBe(409)
 
     /* THE SEASON IS ASKED OF THE LEAGUE AND NOT OF THE FORM: sent with 2028, the change of the league of 2027 is refused all the same. */
     const named2028 = await admin.send('PUT', `/api/leagues/${String(leagueOf2027.id)}`, { name: `${leagueOf2027.name} preimenovana`, slug: leagueOf2027.slug, season: 2028, rules: '', prizes: '', highlightsEvents: false })
@@ -909,8 +908,9 @@ test('A4 at 16:30 on 1.1.2028: the league of 2027 refuses a change on the screen
     expect((await admin.sendForm('POST', `/api/leagues/${String(leagueOf2027.id)}/logo`, mark)).status, 'the frozen league took a mark').toBe(409)
     expect(await theServedLeague(leagueOf2027), 'the frozen league moved').toEqual(before)
 
-    /* A RACE OUT, ON THE SCREEN: let go, and the frozen table stays as it was frozen. */
-    await press(form.getByRole('button', { name: words('admin.leagueRacesOf', { name: leagueOf2027.name }), exact: true }))
+    /* A RACE OUT, ON THE SCREEN: let go, and the frozen table stays as it was frozen. The part „Trke u ligi” of the window
+       is open with the rest of it, with „Izbaci” the one control a frozen league keeps. */
+    const form = window.getByRole('region', { name: words('admin.leagueRaces'), exact: true })
 
     const [dropped] = await Promise.all([
       desk.page.waitForResponse((one) => new URL(one.url()).pathname === `/api/leagues/${String(leagueOf2027.id)}/races/${String(five.id)}` && one.request().method() === 'DELETE', { timeout: 60_000 }),
