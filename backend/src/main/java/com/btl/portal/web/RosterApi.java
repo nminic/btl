@@ -341,13 +341,21 @@ class RosterApi {
 		Map<Long, List<Change>> changes = rights.money() ? changes() : Map.of();
 		Map<Long, List<StatementApi.Line>> paired = statements.paired();
 		Map<Long, Map<String, Sent>> sent = sent();
-		Map<Long, List<Task>> tasks = tasks(rows, held, paired, sent, now);
 		CategoryOfASeason.Book categoryBook = categories.everybody();
 
 		Map<Long, Currency> monies = rows.stream().collect(
 				Collectors.toMap(Row::id, one -> Currency.of(one.countryCode())));
-		Map<Long, Balance.Money> books = rights.money() ? book.forEveryOneOf(monies) : Map.of();
-		List<MembershipPrice.Row> priceList = rights.money() ? priceRows.all() : List.of();
+		/* THE BOOK AND THE PRICE LIST ARE READ FOR EVERY READER, because whether a man's balance covers the fee decides
+		   his reminder (tačka m), and a reader with the members right alone is shown the letter and the task. What
+		   is shown of the money still follows `rights.money()`. */
+		Map<Long, Balance.Money> books = book.forEveryOneOf(monies);
+		List<MembershipPrice.Row> priceList = priceRows.all();
+		Map<Long, MembershipPrice.Price> prices = rows.stream().collect(Collectors.toMap(Row::id,
+				one -> MembershipPrice.on(priceList, today, one.birthYear(), sold, monies.get(one.id()))));
+		Map<Long, Boolean> balanceCovers = rows.stream().collect(Collectors.toMap(Row::id,
+				one -> WhichLetter.balanceCovers(
+						new Balance.Money(prices.get(one.id()).amount(), monies.get(one.id())), books.get(one.id()))));
+		Map<Long, List<Task>> tasks = tasks(rows, held, paired, sent, balanceCovers, sold, now);
 		Set<Long> deletable = rights.members() ? neverMembers.whoOf(monies.keySet()) : Set.of();
 
 		List<Competitor> competitors = rows.stream().map(one -> {
@@ -363,8 +371,7 @@ class RosterApi {
 					.filter(task -> rights.task(task.kind())).toList();
 
 			Currency currency = monies.get(one.id());
-			MembershipPrice.Price price = rights.money()
-					? MembershipPrice.on(priceList, today, one.birthYear(), sold, currency) : null;
+			MembershipPrice.Price price = rights.money() ? prices.get(one.id()) : null;
 
 			return new Competitor(one.id(), one.memberNumber(), one.firstName(), one.lastName(), one.gender(),
 					one.registeredOn(), List.copyOf(his), open,
@@ -389,7 +396,7 @@ class RosterApi {
 					rights.members() ? WhichLetter.onTheEnvelope(one.invitation(), one.emailConfirmed(),
 							one.memberNumber() != null,
 							held.getOrDefault(one.id(), List.of()).stream().anyMatch(was -> was.season() == sold),
-							paired.containsKey(one.id()))
+							paired.containsKey(one.id()), balanceCovers.get(one.id()))
 							.map(TheLettersSent.Kind::column).orElse(null) : null,
 					rights.members() ? WhichLetter.mayReset(one.invitation(), one.emailConfirmed()) : null,
 					rights.members() ? theWindowsShow(sent.getOrDefault(one.id(), Map.of())) : null);
@@ -581,7 +588,8 @@ class RosterApi {
 	 * </ul>
 	 */
 	private Map<Long, List<Task>> tasks(List<Row> rows, Map<Long, List<Held>> held,
-			Map<Long, List<StatementApi.Line>> paired, Map<Long, Map<String, Sent>> sent, ZonedDateTime now) {
+			Map<Long, List<StatementApi.Line>> paired, Map<Long, Map<String, Sent>> sent,
+			Map<Long, Boolean> balanceCovers, int sold, ZonedDateTime now) {
 		Map<Long, List<Task>> tasks = new HashMap<>();
 
 		paired.forEach((competitor, lines) -> lines.forEach(line -> tasks
@@ -617,7 +625,16 @@ class RosterApi {
 			Instant again = lastReminder == null ? null
 					: lastReminder.at().plus(java.time.Duration.ofDays(DAYS_BETWEEN_TWO_REMINDERS));
 
-			if (one.emailConfirmed() && neverAMember && !paymentWaits && !one.registeredAt().isAfter(reminderFrom)
+			/* THE QUESTION „DOES HE GET A REMINDER” IS PUT TO THE FUNCTION THE ROW AND THE ROUTE ASK (owner, 21.12.2026, tačka
+			   m), so a man whose balance covers the fee is in the list neither. The list adds only its own terms: a man
+			   who was never a member, and the days. */
+			boolean aReminderIsHis = WhichLetter.onTheEnvelope(one.invitation(), one.emailConfirmed(),
+					one.memberNumber() != null,
+					held.getOrDefault(one.id(), List.of()).stream().anyMatch(was -> was.season() == sold),
+					paymentWaits, balanceCovers.get(one.id()))
+					.filter(TheLettersSent.Kind.REMINDER::equals).isPresent();
+
+			if (aReminderIsHis && neverAMember && !one.registeredAt().isAfter(reminderFrom)
 					&& (again == null || !again.isAfter(now.toInstant()))) {
 				LocalDate firstDue = LocalDate.ofInstant(one.registeredAt(), SeasonClock.ZONE).plusDays(DAYS_BEFORE_A_REMINDER);
 				LocalDate dueAgain = again == null ? firstDue : LocalDate.ofInstant(again, SeasonClock.ZONE);

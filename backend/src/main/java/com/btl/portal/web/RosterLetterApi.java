@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.balance.Balance;
 import com.btl.portal.domain.mail.MailLanguage;
 import com.btl.portal.domain.season.SeasonClock;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Portal;
@@ -85,10 +86,12 @@ class RosterLetterApi {
 
 	private final StatementApi statements;
 
+	private final MembershipInvoice invoice;
+
 	private final Portal portal;
 
 	RosterLetterApi(JdbcClient db, TransactionTemplate inOneTransaction, Postman postman, Clock clock,
-			TheLettersSent letters, TheLetterAfterTheAddress welcome, StatementApi statements,
+			TheLettersSent letters, TheLetterAfterTheAddress welcome, StatementApi statements, MembershipInvoice invoice,
 			@Value("${btl.portal.address}") String portalAddress) {
 		this.db = db;
 		this.inOneTransaction = inOneTransaction;
@@ -97,6 +100,7 @@ class RosterLetterApi {
 		this.letters = letters;
 		this.welcome = welcome;
 		this.statements = statements;
+		this.invoice = invoice;
 		this.portal = new Portal(portalAddress);
 	}
 
@@ -170,6 +174,13 @@ class RosterLetterApi {
 		return ResponseEntity.ok(new Sent(decided.address()));
 	}
 
+	/** Whether his balance covers the fee of the season on sale, asked of the same invoice the letter is written from. */
+	private boolean theBalanceCovers(long competitorId) {
+		Balance.Settlement settled = invoice.forMember(competitorId).settled();
+
+		return WhichLetter.balanceCovers(settled.fee(), settled.balance());
+	}
+
 	/** Whether he holds a membership of the season on sale, the one the row of the screen is about. */
 	private boolean holdsTheSeasonOnSale(long competitorId) {
 		return db.sql("select exists (select 1 from membership where competitor_id = ? and season = ?)")
@@ -226,7 +237,8 @@ class RosterLetterApi {
 				? WhichLetter.mayReset(held.invitation(), held.confirmed())
 				: WhichLetter.onTheEnvelope(held.invitation(), held.confirmed(), him.get().memberNumber() != null,
 						holdsTheSeasonOnSale(competitorId),
-						kind == TheLettersSent.Kind.REMINDER && statements.paired().containsKey(competitorId))
+						kind == TheLettersSent.Kind.REMINDER && statements.paired().containsKey(competitorId),
+						theBalanceCovers(competitorId))
 						.filter(kind::equals).isPresent();
 
 		if (!offered) {

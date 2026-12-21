@@ -422,6 +422,14 @@ class RosterLetterApiTest {
 						+ " (select id from account where email = ?), 'Blagajnik Probni')")
 				.params(ana, ids.get("tara"), Timestamp.from(TODAY.minusSeconds(86_400)), THE_SUPERADMIN).update();
 
+		/* THE ROW, THE WORK LIST AND THE ROUTE ARE ONE ANSWER (tačka m): sixteen days after registering, confirmed and
+		   never written to, Ana would be in the list as a reminder and her row would offer the envelope, were it not for
+		   her balance. */
+		JsonNode ana16 = row(rosterFor(), "Ana Pokrivena");
+
+		assertThat(ana16.has("letter")).as("the row offers no envelope to a man who owes nothing").isFalse();
+		assertThat(tasksOf("Ana Pokrivena")).as("and the work list holds no reminder for him").isEmpty();
+
 		MockHttpServletResponse refused = send(THE_SUPERADMIN, "ana", "reminder", null);
 
 		assertThat(refused.getStatus()).isEqualTo(409);
@@ -432,6 +440,30 @@ class RosterLetterApiTest {
 		afterTheAddress.sendTo(anaAccount);
 		assertThat(remembered(anaAccount)).as("and not written after the address either").isEmpty();
 		verify(postman, times(1)).send(any(Said.class), eq("ana-pisma@primer.rs"));
+	}
+
+	/**
+	 * A MAN WHOSE BALANCE COVERS ONLY PART OF THE FEE IS STILL ASKED FOR THE REST (tačka m, the other side of the line):
+	 * the row offers the envelope, the work list holds the reminder and the route sends it, all three off the one
+	 * {@code WhichLetter}. Mira has the same registration day as Ana and 599 of the 600, one dinar short.
+	 */
+	@Test
+	void aManWhoseBalanceCoversOnlyPartOfTheFeeIsOfferedTheReminderByTheRowTheListAndTheRoute() throws Exception {
+		long mira = competitor(null, "Mira", "Delimicna");
+		long miraAccount = account("mira-pisma@primer.rs", mira, "2027-11-10 09:00:00+00", true, true, "sr");
+		ids.put("mira", mira);
+
+		db.sql("update price_row set eur = 5, rsd = 600 where kind = 'period' and day_from <= ? and day_to >= ?")
+				.params("11-26", "11-26").update();
+		db.sql("insert into balance_entry (competitor_id, amount, currency, reason, referred_competitor_id, occurred_at,"
+						+ " recorded_by, recorded_by_name) values (?, 599, 'RSD', 'referral', ?, ?,"
+						+ " (select id from account where email = ?), 'Blagajnik Probni')")
+				.params(mira, ids.get("tara"), Timestamp.from(TODAY.minusSeconds(86_400)), THE_SUPERADMIN).update();
+
+		assertThat(row(rosterFor(), "Mira Delimicna").path("letter").asString()).isEqualTo("reminder");
+		assertThat(tasksOf("Mira Delimicna")).containsExactly("reminder 2027-11-17");
+		assertThat(send(THE_SUPERADMIN, "mira", "reminder", null).getStatus()).isEqualTo(200);
+		assertThat(remembered(miraAccount)).hasSize(1);
 	}
 
 	/** A NEW LINK TO CONFIRM: seven days from the sending in the row and in the letter, and the row leaves the list. */

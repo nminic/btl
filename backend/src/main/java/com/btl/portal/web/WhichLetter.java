@@ -1,5 +1,7 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.balance.Balance;
+
 import java.util.Optional;
 
 /**
@@ -22,7 +24,9 @@ import java.util.Optional;
  * čeka potvrdu” (owner, 19.12.2026), and never for a man who already holds the season on sale. <b>It goes to a man who
  * carries a member number too</b> (owner, 21.12.2026, Takmičari faza 4, tačka g: „Podsetnik ide i bivšem članu sa
  * članskim brojem: isto pismo, ali član sa brojem dobija svoju rečenicu o pozivu na broj”), who has no season on
- * sale: for him „holds the season” is what stops the letter, where for a man with no number there is nothing to hold.</li>
+ * sale: for him „holds the season” is what stops the letter, where for a man with no number there is nothing to hold.
+ * <b>And never for a man whose balance covers the fee</b> (owner, 21.12.2026, tačka m): he owes nothing, the letter
+ * he would be sent has no data for a payment, and the row, the work list and the route all ask {@link #balanceCovers}.</li>
  * </ol>
  *
  * <p>Whether a reminder has a letter to send at all (a season already held, a fee of nought) is asked once more by the
@@ -39,9 +43,10 @@ final class WhichLetter {
 	 * @param numbered     whether he carries a member number
 	 * @param holdsTheSeason whether he already holds a membership of the season on sale
 	 * @param paymentWaits whether a line of a bank statement waits paired with him
+	 * @param balanceCovers whether his balance covers the fee of the season on sale ({@link #balanceCovers})
 	 */
 	static Optional<TheLettersSent.Kind> onTheEnvelope(String invitation, boolean confirmed, boolean numbered,
-			boolean holdsTheSeason, boolean paymentWaits) {
+			boolean holdsTheSeason, boolean paymentWaits, boolean balanceCovers) {
 		if ("noAccount".equals(invitation)) {
 			return Optional.empty();
 		}
@@ -54,7 +59,18 @@ final class WhichLetter {
 			return Optional.of(TheLettersSent.Kind.CONFIRMATION);
 		}
 
-		return holdsTheSeason || paymentWaits ? Optional.empty() : Optional.of(TheLettersSent.Kind.REMINDER);
+		return holdsTheSeason || paymentWaits || balanceCovers ? Optional.empty() : Optional.of(TheLettersSent.Kind.REMINDER);
+	}
+
+	/**
+	 * WHETHER HIS BALANCE COVERS THE FEE, the one reading of it that the row, the work list and the route all take
+	 * (owner, 21.12.2026, Takmičari faza 4, tačka m: „Članu čiji balans pokriva članarinu podsetnik se ne šalje ni
+	 * ručno: takav član ne duguje ništa, pa njegov red ne nudi ✉, a ruta takav zahtev odbija.”). It is the very
+	 * {@link Balance.Settlement#coveredByTheBalance()} the letter itself asks, so the three cannot name a man the
+	 * letter does not.
+	 */
+	static boolean balanceCovers(Balance.Money fee, Balance.Money balance) {
+		return Balance.against(fee, balance).coveredByTheBalance();
 	}
 
 	/**
