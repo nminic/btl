@@ -8,6 +8,7 @@ import verificationServed from '../../test/mock/verification.json'
 import { renderAt } from '../../test/render'
 import { serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
+import { useTeamTableCount } from './useTeamTableCount'
 
 /**
  * THE SCREEN „TIMOVI”, PHASE 2: NAVIGATION AND ADDRESSES (the plan of 20.12.2026: „Broj uz „Timovi” bez nule; stara adresa
@@ -107,9 +108,18 @@ describe('the number beside „Timovi (novi ekran)”', () => {
     })
   }
 
+  /* What the hook answers is read beside the strip, because the strip draws a nought and `undefined` alike: it is the
+     only place where waiting for the items, which hold the number, can be told from not waiting for them. */
+  function WhatTheHookSays() {
+    return <output data-testid="the-count">{String(useTeamTableCount())}</output>
+  }
+
+  const renderWithTheHook = () => renderAt('/sr/administracija/clanovi', 'superadmin', null, undefined, null, <WhatTheHookSays />)
+
   const drawsNoNumber = () => {
     expect(entry()).toHaveAccessibleName('Timovi (novi ekran)')
     expect(entry()?.querySelector('.adminsection__count')).toBeNull()
+    expect(screen.getByTestId('the-count')).toHaveTextContent('undefined')
   }
 
   it('draws no number while the teams are on their way, though the items have come', async () => {
@@ -117,7 +127,7 @@ describe('the number beside „Timovi (novi ekran)”', () => {
     const server = serverThat((path) =>
       path === '/api/teams' ? NEVER() : path === '/api/verification' ? json(FOUR_ITEMS) : null,
     )
-    renderAt('/sr/administracija/clanovi', 'superadmin')
+    renderWithTheHook()
 
     await drawnAfterBothWereAsked(server)
     drawsNoNumber()
@@ -134,7 +144,7 @@ describe('the number beside „Timovi (novi ekran)”', () => {
           ? json(FOUR_ITEMS)
           : null,
     )
-    renderAt('/sr/administracija/clanovi', 'superadmin')
+    renderWithTheHook()
 
     await drawnAfterBothWereAsked(server)
     drawsNoNumber()
@@ -147,7 +157,7 @@ describe('the number beside „Timovi (novi ekran)”', () => {
     const server = serverThat((path) =>
       path === '/api/teams' ? json(teamsServed) : path === '/api/verification' ? NEVER() : null,
     )
-    renderAt('/sr/administracija/clanovi', 'superadmin')
+    renderWithTheHook()
 
     await drawnAfterBothWereAsked(server)
     drawsNoNumber()
@@ -164,7 +174,7 @@ describe('the number beside „Timovi (novi ekran)”', () => {
           ? new Response('{}', { status: 500 })
           : null,
     )
-    renderAt('/sr/administracija/clanovi', 'superadmin')
+    renderWithTheHook()
 
     await drawnAfterBothWereAsked(server)
     drawsNoNumber()
