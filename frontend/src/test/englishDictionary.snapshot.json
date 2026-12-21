@@ -2671,15 +2671,15 @@
     },
     "deleteProfile": "Delete profile",
     "deleteProfileAsk": "Delete profile?",
-    "deleteProfileSays": "The member's profile, account, results and photo go, and this cannot be undone.",
-    "deleteProfileOthers": "If the member has a racing pair, the pair is broken and the other half is told; if the member was the last in a team, the team goes; payments stay without a name.",
+    "deleteProfileSays": "The member's profile, account, results and photo are deleted, and this cannot be undone.",
+    "deleteProfileOthers": "If the member has a racing pair, the pair is broken up and the other person in it is told. If the member was the last one in a team, the team goes too, and the payments stay recorded without a name.",
     "page": {
       "membershipTitle": "Membership and referrals",
       "lettersTitle": "Letters and account",
       "balance": "Balance",
       "send": "Send…",
-      "sendTip": "Send the letter",
-      "noLetter": "No letter is offered now."
+      "sendTip": "Send a letter",
+      "noLetter": "There is no letter to send right now."
     },
     "whatGoes": "What will be sent",
     "whatGoesOf": {

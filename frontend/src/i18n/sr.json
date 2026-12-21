@@ -2672,14 +2672,14 @@
     "deleteProfile": "Obriši profil",
     "deleteProfileAsk": "Obriši profil?",
     "deleteProfileSays": "Odlaze profil, nalog, rezultati i slika člana, i to ne može da se vrati.",
-    "deleteProfileOthers": "Ako član ima trkački par, par se raskida i druga polovina dobija obaveštenje; ako je bio poslednji član tima, tim odlazi; uplate ostaju bez imena.",
+    "deleteProfileOthers": "Ako član ima trkački par, par se raskida i drugom članu para stiže obaveštenje. Ako je bio poslednji u timu, odlazi i tim, a njegove uplate ostaju zabeležene bez imena.",
     "page": {
       "membershipTitle": "Članstvo i preporuke",
       "lettersTitle": "Pisma i nalog",
       "balance": "Balans",
       "send": "Pošalji…",
       "sendTip": "Pošalji pismo",
-      "noLetter": "Nijedno pismo se sada ne nudi."
+      "noLetter": "Trenutno nema nijednog pisma za slanje."
     },
     "whatGoes": "Šta odlazi",
     "whatGoesOf": {
