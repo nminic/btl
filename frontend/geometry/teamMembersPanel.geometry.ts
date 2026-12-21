@@ -276,7 +276,8 @@ for (const [which, answers, pick, phoneOnly] of [
           cutBy: Math.max(0, ...rows.map((one) => one.scrollWidth - one.clientWidth)),
           field: { left: field.left, right: field.right, top: field.top, bottom: field.bottom },
           button: { left: next.left, top: next.top, bottom: next.bottom },
-          cell: frame.getBoundingClientRect().width,
+          /* The room of the row: the window's content, less its padding on both sides (the cell of the table it was in until phase 3). */
+          cell: frame.clientWidth - parseFloat(getComputedStyle(frame).paddingLeft) - parseFloat(getComputedStyle(frame).paddingRight),
         }
       }, `team-${team}-member`)
 
@@ -305,7 +306,9 @@ for (const [which, answers, pick, phoneOnly] of [
 
       if (at.width >= 768) {
         /* A desktop and a tablet: the box is as wide as its longest name and no wider, and the button is at its side. */
-        expect(seen.field.right - seen.field.left, 'the box takes the whole row').toBeLessThan(seen.cell * 0.6)
+        /* 0.85 of the room of the window, and not the 0.6 of the wide cell of the table: the window is narrower than the cell was, so the same
+           box is a larger part of it (measured on Linux, Chrome 154: 334 of 504 px, 0.66). A box that takes the whole row is 1.0. */
+        expect(seen.field.right - seen.field.left, 'the box takes the whole row').toBeLessThan(seen.cell * 0.85)
         expect(seen.button.left, 'the button starts before the box ends').toBeGreaterThanOrEqual(seen.field.right - SLACK)
         expect(seen.button.left - seen.field.right, 'the button is not at the side of the box').toBeLessThanOrEqual(40)
         expect(seen.button.top, 'the button is under the box, not beside it').toBeLessThan(seen.field.bottom)
