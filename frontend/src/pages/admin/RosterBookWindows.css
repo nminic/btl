@@ -54,10 +54,14 @@
     clip-path: inset(50%);
   }
 
+  /* TWO ROWS: what and how much on the first, the day, the balance after and who on the second. The change takes the
+     whole width but the amount's (at most 7rem, „−12.750,00 EUR”), so the day never fits beside them and starts the
+     second row, and a change of many words wraps in the width of the sheet and not in a column. */
   .roster-book__line {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    column-gap: var(--space-6);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-8);
     padding-block: var(--space-6);
     border-block-end: 1px solid var(--border);
   }
@@ -68,32 +72,27 @@
     border: 0;
   }
 
-  .roster-book__table .roster-book__money {
-    text-align: start;
-  }
-
-  .roster-book__on {
-    grid-column: 1;
-  }
-
   .roster-book__what {
-    grid-column: 2;
+    flex: 1 1 calc(100% - 7rem - var(--space-8));
+    min-width: 0;
   }
 
-  .roster-book__table .roster-book__amount {
-    grid-column: 3;
+  .roster-book__table .roster-book__money {
+    flex: 0 0 auto;
     text-align: end;
   }
 
-  .roster-book__after {
-    grid-column: 1 / span 2;
+  .roster-book__on,
+  .roster-book__table .roster-book__after,
+  .roster-book__who {
     color: var(--text-muted);
+    text-align: start;
+    /* After what and how much, whatever the order of the cells. */
+    order: 1;
   }
 
   .roster-book__who {
-    grid-column: 3;
-    color: var(--text-muted);
-    text-align: end;
+    margin-inline-start: auto;
   }
 
   .roster-book__label {
@@ -101,18 +100,9 @@
   }
 
   /* A member brought in: the name and the reward on one row, the standing under them. */
-  .roster-book__line--brought .roster-book__what {
-    grid-column: 1 / span 2;
-  }
-
-  .roster-book__line--brought .roster-book__money {
-    grid-column: 3;
-    text-align: end;
-  }
-
   .roster-book__standing {
-    grid-column: 1 / span 3;
-    grid-row: 2;
+    flex: 1 0 100%;
+    order: 1;
     color: var(--text-muted);
   }
 }

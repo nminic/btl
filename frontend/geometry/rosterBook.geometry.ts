@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, type Page } from '@playwright/test'
@@ -15,6 +15,16 @@ import type { Answers, At } from './support/harness.ts'
 test.use({ theDay: '2026-12-19' })
 
 const MOCK = fileURLToPath(new URL('../src/test/mock/', import.meta.url))
+
+/* A picture of every window beside the report, where asked (`BTL_ROSTER_PICTURES`), as `rosterWindows.geometry.ts`. */
+const PICTURES = process.env.BTL_ROSTER_PICTURES
+
+async function picture(page: Page, name: string) {
+  if (PICTURES !== undefined) {
+    mkdirSync(PICTURES, { recursive: true })
+    await page.screenshot({ path: join(PICTURES, name), fullPage: true })
+  }
+}
 
 function everyAnswer(dir = MOCK, prefix = ''): Record<string, unknown> {
   return Object.fromEntries(
@@ -122,6 +132,7 @@ for (const { at, table } of WIDTHS) {
       await page.getByRole('button', { name: /(Preporuke|Referrals): Petar Lazić$/ }).click()
       await expect(page.getByRole('dialog').locator('tbody tr')).toHaveCount(3)
       await standsInside(page, '„Preporuke”')
+      await picture(page, `preporuke-${language}-${at.width}.png`)
 
       const brought = await firstLine(page)
 
@@ -136,14 +147,17 @@ for (const { at, table } of WIDTHS) {
       await page.getByRole('button', { name: /(Istorija balansa|Balance history): Petar Lazić$/ }).click()
       await expect(page.getByRole('dialog').locator('tbody tr')).toHaveCount(5)
       await standsInside(page, '„Istorija balansa”')
+      await picture(page, `istorija-balansa-${language}-${at.width}.png`)
 
       const line = await firstLine(page)
 
       expect(line.head, 'the head of the book').toBe(table)
-      /* The day, the change and the amount on the first row; the balance after and who on the second. */
-      expect(new Set(line.tops.slice(0, 3)).size, 'the day, the change and the amount').toBe(1)
-      expect(line.tops[3] === line.tops[0], 'the balance after beside the amount').toBe(table)
-      expect(line.tops[4] === line.tops[3], 'who beside the balance after').toBe(true)
+      /* A table: every cell of a line on one row. Two rows: the change and the amount on the first, the day, the balance
+         after and who on the second, so a change of many words wraps in the width of the sheet. */
+      expect(line.tops[1], 'the change and the amount').toBe(line.tops[2])
+      expect(line.tops[3], 'the day and the balance after').toBe(line.tops[0])
+      expect(line.tops[4], 'who beside the balance after').toBe(line.tops[3])
+      expect((line.tops[0] ?? 0) > (line.tops[1] ?? 0), 'the day under the change').toBe(!table)
     })
   }
 }
