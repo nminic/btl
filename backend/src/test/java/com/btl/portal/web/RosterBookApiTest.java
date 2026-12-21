@@ -112,10 +112,13 @@ class RosterBookApiTest {
 		line(ana, "-1530.00", "RSD", "conversion", null, null, "2026-12-01 10:00:00+00", "Ana Kovac");
 		line(ana, "12.75", "EUR", "conversion", null, null, "2026-12-01 10:00:00+00", "Ana Kovac");
 
-		/* A THIRD MAN WITH A BOOK OF HIS OWN, and Stevan, who earned and spent, so his balance is nought and has a
+		/* A THIRD MAN WITH A BOOK OF HIS OWN, IN BOTH MONIES: a few euros the schema lets stand beside his dinars, so a
+		   balance after summed across the two monies says 505 where his dinars say 500 (no line of Ana's can tell the two
+		   apart, since a change of country takes the whole of the old money out). And Stevan, who earned and spent, so his balance is nought and has a
 		   history. */
 		long treci = competitor("000099", "Treci", "Covek", "RS");
 		ids.put("treci", treci);
+		line(treci, "5.00", "EUR", "overpayment", 2028, null, "2026-10-30 10:00:00+00", "Neko Treci");
 		line(treci, "500.00", "RSD", "overpayment", 2027, null, "2026-11-01 10:00:00+00", "Neko Treci");
 		long stevan = competitor("000003", "Stevan", "Ilic", "RS");
 		ids.put("stevan", stevan);
@@ -271,7 +274,8 @@ class RosterBookApiTest {
 	@Test
 	void theBookIsHisAndNobodyElses() throws Exception {
 		assertThat(linesOf(read(THE_SUPERADMIN, "/api/roster/" + ids.get("treci") + "/balance")))
-				.containsExactly("2026-11-01 overpayment 2027 500.00 RSD after 500.00 by Neko Treci");
+				.containsExactly("2026-11-01 overpayment 2027 500.00 RSD after 500.00 by Neko Treci",
+						"2026-10-30 overpayment 2028 5.00 EUR after 5.00 by Neko Treci");
 		assertThat(linesOf(read(THE_SUPERADMIN, "/api/roster/" + ids.get("sara") + "/balance")))
 				.containsExactly("2026-11-30 referral - 600.00 RSD after 600.00 by Milena Savic for Vuk Vukovic 000070");
 		assertThat(read(THE_SUPERADMIN, "/api/roster/" + ids.get("luka") + "/balance").path("lines")).isEmpty();

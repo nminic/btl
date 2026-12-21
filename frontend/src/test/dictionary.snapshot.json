@@ -2609,6 +2609,8 @@
           "balance": "balans"
         },
         "payment": {
+          "full": "pun iznos",
+          "reduced": "umanjen iznos",
           "awaiting": "čeka potvrdu",
           "reversed": "stornirano",
           "withdrew": "odustao",
@@ -2690,7 +2692,57 @@
       "aNewerOneWent": "U međuvremenu je ovo pismo već poslato. Zatvori prozor i otvori ga ponovo.",
       "notThisLetter": "Ovo pismo se ovom takmičaru više ne nudi.",
       "thePostDidNotTakeIt": "Pošta trenutno ne prima poruke, pa pismo nije poslato. Pokušaj ponovo za koji minut."
-    }
+    },
+    "referralsTitle": "Preporuke: {name}",
+    "referralsLeadM": {
+      "one": "{name} je preporučio {count} člana. Ovde su svi koji su preko njegovog linka postali članovi bar jedne sezone, sa stanjem u sezoni {season} i nagradom koju je za njih dobio.",
+      "few": "{name} je preporučio {count} člana. Ovde su svi koji su preko njegovog linka postali članovi bar jedne sezone, sa stanjem u sezoni {season} i nagradom koju je za njih dobio.",
+      "other": "{name} je preporučio {count} članova. Ovde su svi koji su preko njegovog linka postali članovi bar jedne sezone, sa stanjem u sezoni {season} i nagradom koju je za njih dobio."
+    },
+    "referralsLeadF": {
+      "one": "{name} je preporučila {count} člana. Ovde su svi koji su preko njenog linka postali članovi bar jedne sezone, sa stanjem u sezoni {season} i nagradom koju je za njih dobila.",
+      "few": "{name} je preporučila {count} člana. Ovde su svi koji su preko njenog linka postali članovi bar jedne sezone, sa stanjem u sezoni {season} i nagradom koju je za njih dobila.",
+      "other": "{name} je preporučila {count} članova. Ovde su svi koji su preko njenog linka postali članovi bar jedne sezone, sa stanjem u sezoni {season} i nagradom koju je za njih dobila."
+    },
+    "referredHead": "Preporučen",
+    "standingHead": "Stanje u {season}",
+    "rewardHead": "Nagrada",
+    "memberIn": "član {season}",
+    "notMemberIn": "nije član {season}",
+    "noReward": "bez nagrade",
+    "rewardsOfTheDeleted": {
+      "one": "{count} nagrada je od člana koji je u međuvremenu obrisan. On se ovde više ne navodi, a nagrada ostaje u istoriji balansa.",
+      "few": "{count} nagrade su od članova koji su u međuvremenu obrisani. Oni se ovde više ne navode, a nagrade ostaju u istoriji balansa.",
+      "other": "{count} nagrada je od članova koji su u međuvremenu obrisani. Oni se ovde više ne navode, a nagrade ostaju u istoriji balansa."
+    },
+    "onlyMembersCounted": "Ko je došao preko linka a nije postao član, ovde se ne navodi i ne broji.",
+    "balanceToday": "Balans danas: {amount}",
+    "balanceHistory": "Istorija balansa",
+    "historyTitle": "Istorija balansa: {name}",
+    "historyLead": "Svaka promena balansa, najnovija prva. Zapis se nikad ne menja: ispravka je uvek nova stavka ispod koje stara ostaje.",
+    "historyEmpty": "Balans se još nije menjao.",
+    "bookHead": {
+      "on": "Datum",
+      "what": "Promena",
+      "amount": "Iznos",
+      "after": "Balans posle",
+      "who": "Ko je upisao"
+    },
+    "afterShort": "posle:",
+    "bookSays": {
+      "referral": "Preporuka: {name}",
+      "referralOfTheDeleted": "Preporuka (član je obrisan)",
+      "membership": "Članarina {season} iz balansa",
+      "overpayment": "Višak uplate za {season}",
+      "conversionOut": "Promena zemlje: iz {currency}",
+      "conversionIn": "Promena zemlje: u {currency}, po kursu {rate}",
+      "reversalGiven": "Poništeno za {season}: vraćeno na balans",
+      "reversalTaken": "Poništeno za {season}: višak skinut sa balansa"
+    },
+    "referralsUnreadable": "Preporuke se trenutno ne mogu učitati. Pokušaj ponovo za koji trenutak.",
+    "historyUnreadable": "Istorija balansa se trenutno ne može učitati. Pokušaj ponovo za koji trenutak.",
+    "openReferralsOf": "Preporuke: {name}",
+    "openHistoryOf": "Istorija balansa: {name}"
   },
   "eventTable": {
     "title": "Događaji (novi ekran)",

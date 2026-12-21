@@ -1,0 +1,149 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { expect, type Page } from '@playwright/test'
+import { label, test } from './support/harness.ts'
+import type { Answers, At } from './support/harness.ts'
+
+/**
+ * THE WINDOWS „PREPORUKE” AND „ISTORIJA BALANSA” OF PHASE 5b, ASKED OF CHROME, at 1280, 768 and 360 on both languages:
+ * each window stands inside the screen, the page never scrolls sideways and the sheet never inside itself, and where the
+ * sheet has room the book is a table with its head, while below that every line is two rows, what and how much on the
+ * first and the balance after and who on the second (the draft of phase 5: „Na telefonu je svaka stavka u dva reda”).
+ */
+
+test.use({ theDay: '2026-12-19' })
+
+const MOCK = fileURLToPath(new URL('../src/test/mock/', import.meta.url))
+
+function everyAnswer(dir = MOCK, prefix = ''): Record<string, unknown> {
+  return Object.fromEntries(
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry): [string, unknown][] => {
+      const at = join(dir, entry.name)
+
+      if (entry.isDirectory()) {
+        return Object.entries(everyAnswer(at, `${prefix}${entry.name}/`))
+      }
+
+      return entry.name.endsWith('.json')
+        ? [[`/api/${prefix}${entry.name.slice(0, -'.json'.length)}`, JSON.parse(readFileSync(at, 'utf-8'))]]
+        : []
+    }),
+  )
+}
+
+/* A name as long as the portal holds one and a line of the book as long as its words get, so the narrowest sheet is
+   measured with the most it ever carries. */
+const SAMPLE: Answers = {
+  ...everyAnswer(),
+  '/api/frozen-seasons': [],
+  '/api/me': { role: 'superadmin', account: 41, membershipBasis: null },
+  '/api/roster/105/referrals': {
+    brought: [
+      { competitorId: 201, memberNumber: '000045', firstName: 'Luka', lastName: 'Marić', seasons: [2027], reward: 600, rewardCurrency: 'RSD' },
+      { competitorId: 202, memberNumber: '000058', firstName: 'Ivana', lastName: 'Đorđević-Vukmirović', seasons: [], reward: 600, rewardCurrency: 'RSD' },
+      { competitorId: 203, memberNumber: '000061', firstName: 'Mira', lastName: 'Simić', seasons: [2027] },
+    ],
+    rewardsOfTheDeleted: 1,
+    balance: { amount: 1800, currency: 'RSD' },
+  },
+  '/api/roster/105/balance': {
+    lines: [
+      { on: '2026-12-14', reason: 'reversal', season: 2027, amount: -1200, currency: 'RSD', after: 1800, recordedBy: 'Milena Savić' },
+      { on: '2026-12-12', reason: 'overpayment', season: 2027, amount: 1200, currency: 'RSD', after: 3000, recordedBy: 'Milena Savić' },
+      { on: '2026-12-01', reason: 'conversion', amount: 1800, currency: 'RSD', after: 1800, recordedBy: 'Ivana Đorđević-Vukmirović' },
+      { on: '2026-12-01', reason: 'conversion', amount: -15, currency: 'EUR', after: 0, recordedBy: 'Ivana Đorđević-Vukmirović' },
+      {
+        on: '2026-11-12',
+        reason: 'referral',
+        amount: 600,
+        currency: 'RSD',
+        after: 600,
+        recordedBy: 'Milena Savić',
+        referred: { firstName: 'Ivana', lastName: 'Đorđević-Vukmirović', memberNumber: '000058' },
+      },
+    ],
+    balance: { amount: 1800, currency: 'RSD' },
+  },
+}
+
+const WIDTHS: { at: At; name: string; table: boolean }[] = [
+  { at: { width: 1280, text: 100, height: 800 }, name: '1280', table: true },
+  { at: { width: 768, text: 100, height: 1024 }, name: '768', table: true },
+  { at: { width: 360, text: 100, height: 780 }, name: '360', table: false },
+]
+
+const LANGUAGES = [
+  { path: '/sr/administracija/takmicari?prikaz=svi', language: 'sr' },
+  { path: '/en/administracija/takmicari?prikaz=svi', language: 'en' },
+] as const
+
+/** The open window stands inside the screen, the page does not scroll sideways, and nothing in the sheet is wider than it. */
+async function standsInside(page: Page, what: string) {
+  const sheet = page.getByRole('dialog')
+
+  await expect(sheet, `${what} is not open`).toBeVisible()
+
+  const box = await sheet.boundingBox()
+  const width = await page.evaluate(() => document.documentElement.clientWidth)
+
+  expect(box, `${what} has no box`).not.toBeNull()
+  expect((box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= width + 0.5, `${what} stands outside the screen`).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+  expect(
+    await page.evaluate(() =>
+      [...document.querySelectorAll('[role="dialog"] .roster-book')].map((one) => one.scrollWidth - one.clientWidth),
+    ),
+    `${what} scrolls inside itself`,
+  ).toEqual([0])
+}
+
+/** Whether the head of the book is drawn, and the top of each cell of the first line, in the order of the cells. */
+async function firstLine(page: Page): Promise<{ head: boolean; tops: number[] }> {
+  return page.evaluate(() => {
+    const table = document.querySelector('[role="dialog"] .roster-book__table')
+    const head = table?.querySelector('thead')
+    const cells = [...(table?.querySelector('tbody tr')?.querySelectorAll('td') ?? [])]
+
+    return {
+      head: head !== null && head !== undefined && head.getBoundingClientRect().height > 2,
+      tops: cells.map((one) => Math.round(one.getBoundingClientRect().top)),
+    }
+  })
+}
+
+for (const { at, name, table } of WIDTHS) {
+  for (const { path, language } of LANGUAGES) {
+    test(`„Preporuke” and „Istorija balansa” stand inside the screen, ${language}, at ${label(at)}`, async ({ open }) => {
+      const { page, probe } = await open(at, path, 'table.two-lines__table tbody tr, .two-lines__card', SAMPLE)
+
+      expect(probe.sideways, 'the page scrolls sideways').toBe(0)
+
+      await page.getByRole('button', { name: /(Preporuke|Referrals): Petar Lazić$/ }).click()
+      await expect(page.getByRole('dialog').locator('tbody tr')).toHaveCount(3)
+      await standsInside(page, '„Preporuke”')
+
+      const brought = await firstLine(page)
+
+      expect(brought.head, 'the head of „Preporuke”').toBe(table)
+      /* A table: the three cells on one line. Two rows: the name and the reward on the first, the standing under them. */
+      expect(brought.tops[0], 'the name and the reward').toBe(brought.tops[2])
+      expect((brought.tops[1] ?? 0) > (brought.tops[0] ?? 0), 'the standing under the name').toBe(!table)
+
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+
+      await page.getByRole('button', { name: /(Istorija balansa|Balance history): Petar Lazić$/ }).click()
+      await expect(page.getByRole('dialog').locator('tbody tr')).toHaveCount(5)
+      await standsInside(page, '„Istorija balansa”')
+
+      const line = await firstLine(page)
+
+      expect(line.head, 'the head of the book').toBe(table)
+      /* The day, the change and the amount on the first row; the balance after and who on the second. */
+      expect(new Set(line.tops.slice(0, 3)).size, 'the day, the change and the amount').toBe(1)
+      expect(line.tops[3] === line.tops[0], 'the balance after beside the amount').toBe(table)
+      expect(line.tops[4] === line.tops[3], 'who beside the balance after').toBe(true)
+    })
+  }
+}

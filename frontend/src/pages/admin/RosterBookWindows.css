@@ -1,0 +1,118 @@
+@import '../../styles/table.css';
+
+/* THE WINDOWS „PREPORUKE” AND „ISTORIJA BALANSA” (phase 5b): a table where the sheet has room for its columns, and below
+   that every line in two rows, what and how much, then the balance after and who wrote it (the draft of phase 5: „Na
+   telefonu je svaka stavka u dva reda”). Asked of the box the table stands in, as the table of the screen asks it
+   (`TwoLines.css`), so the sheet decides and not the window. */
+.roster-book {
+  container-type: inline-size;
+  margin-block-start: var(--space-12);
+}
+
+.roster-book__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.roster-book__table th {
+  color: var(--text-muted);
+  font-weight: 600;
+  text-align: start;
+  padding: var(--space-4) var(--space-6);
+  border-block-end: 1px solid var(--border);
+}
+
+.roster-book__table td {
+  padding: var(--space-6);
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.roster-book__table .roster-book__money {
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* „posle:” is the head of the column on a card, where the head is not drawn. */
+.roster-book__label {
+  display: none;
+}
+
+@container (width < 30em) {
+  .roster-book__table,
+  .roster-book__table tbody {
+    display: block;
+  }
+
+  .roster-book__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .roster-book__line {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: var(--space-6);
+    padding-block: var(--space-6);
+    border-block-end: 1px solid var(--border);
+  }
+
+  .roster-book__table td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .roster-book__table .roster-book__money {
+    text-align: start;
+  }
+
+  .roster-book__on {
+    grid-column: 1;
+  }
+
+  .roster-book__what {
+    grid-column: 2;
+  }
+
+  .roster-book__table .roster-book__amount {
+    grid-column: 3;
+    text-align: end;
+  }
+
+  .roster-book__after {
+    grid-column: 1 / span 2;
+    color: var(--text-muted);
+  }
+
+  .roster-book__who {
+    grid-column: 3;
+    color: var(--text-muted);
+    text-align: end;
+  }
+
+  .roster-book__label {
+    display: inline;
+  }
+
+  /* A member brought in: the name and the reward on one row, the standing under them. */
+  .roster-book__line--brought .roster-book__what {
+    grid-column: 1 / span 2;
+  }
+
+  .roster-book__line--brought .roster-book__money {
+    grid-column: 3;
+    text-align: end;
+  }
+
+  .roster-book__standing {
+    grid-column: 1 / span 3;
+    grid-row: 2;
+    color: var(--text-muted);
+  }
+}

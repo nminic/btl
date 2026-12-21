@@ -85,6 +85,7 @@ import {
   type Filters,
   type Sort,
 } from './rosterFilters'
+import { RosterBalanceHistoryWindow, RosterReferralsWindow } from './RosterBookWindows'
 import { RosterChoiceRow, RosterFiltersButton } from './RosterPanel'
 import {
   RosterActivation,
@@ -137,6 +138,8 @@ type Opened =
   | { act: 'delete'; row: RosterRow }
   | { act: 'deleteProfile'; row: RosterRow & { memberNumber: string } }
   | { act: 'letter'; row: RosterRow; kind: RosterLetterKind }
+  | { act: 'referrals'; row: RosterRow; season: number }
+  | { act: 'history'; row: RosterRow }
 
 function numbered(row: RosterRow): (RosterRow & { memberNumber: string }) | null {
   return row.memberNumber === undefined ? null : { ...row, memberNumber: row.memberNumber }
@@ -414,6 +417,19 @@ export function Roster() {
         return (
           <RosterDeleteProfile row={opened.row} onDone={() => settled(t('admin.memberGone'))} onClose={close} />
         )
+      case 'referrals':
+        /* „PREPORUKE” AND, FROM IT, „ISTORIJA BALANSA” (phase 5b): two readings, nothing written, so nothing is read again
+           on the way out. */
+        return (
+          <RosterReferralsWindow
+            row={opened.row}
+            season={opened.season}
+            onHistory={opened.row.balanceHistory === true ? () => setOpened({ act: 'history', row: opened.row }) : null}
+            onClose={close}
+          />
+        )
+      case 'history':
+        return <RosterBalanceHistoryWindow row={opened.row} onClose={close} />
       case 'letter':
         return (
           <RosterLetterWindow
@@ -746,8 +762,8 @@ function RosterLine({
           <TwoLinesCell
             key={column}
             head={head(column)}
-            first={row.referrals === undefined ? null : t('rosterScreen.referrals', { count: row.referrals })}
-            second={due === null ? null : `${money(due.balance, locale)} ${due.currency}`}
+            first={referrals()}
+            second={balance()}
           />
         )
       case 'profile':
@@ -847,6 +863,51 @@ function RosterLine({
           )
         )}
       </>
+    )
+  }
+
+  /* THE NUMBER AND THE BALANCE OPEN THEIR WINDOWS ONLY WHERE THE WINDOW HAS SOMETHING TO SHOW (the draft of phase 5,
+     accepted 21.12.2026): „„0 preporuka” je običan tekst, a balans je veza čim knjiga ima bar jednu stavku”, so a balance
+     of nought earned and spent opens its history and one that never moved does not. */
+  function referrals(): ReactNode {
+    if (row.referrals === undefined) {
+      return null
+    }
+
+    const words = t('rosterScreen.referrals', { count: row.referrals })
+
+    return row.referrals === 0 ? (
+      words
+    ) : (
+      <button
+        type="button"
+        className="roster__action"
+        aria-label={`${words}, ${t('rosterScreen.openReferralsOf', { name: whose })}`}
+        onClick={() => onOpen({ act: 'referrals', row, season })}
+      >
+        {words}
+      </button>
+    )
+  }
+
+  function balance(): ReactNode {
+    if (due === null) {
+      return null
+    }
+
+    const words = `${money(due.balance, locale)} ${due.currency}`
+
+    return row.balanceHistory !== true ? (
+      words
+    ) : (
+      <button
+        type="button"
+        className="roster__action"
+        aria-label={`${words}, ${t('rosterScreen.openHistoryOf', { name: whose })}`}
+        onClick={() => onOpen({ act: 'history', row })}
+      >
+        {words}
+      </button>
     )
   }
 

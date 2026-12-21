@@ -2609,6 +2609,8 @@
           "balance": "balance"
         },
         "payment": {
+          "full": "full amount",
+          "reduced": "reduced amount",
           "awaiting": "awaiting confirmation",
           "reversed": "reversed",
           "withdrew": "withdrew",
@@ -2690,7 +2692,57 @@
       "aNewerOneWent": "This letter was sent in the meantime. Close the window and open it again.",
       "notThisLetter": "This letter is no longer offered to this competitor.",
       "thePostDidNotTakeIt": "The mail is not accepting messages right now, so the letter was not sent. Try again in a few minutes."
-    }
+    },
+    "referralsTitle": "Referrals: {name}",
+    "referralsLeadM": {
+      "one": "{name} has referred {count} member. Here are all who became members for at least one season through their link, with their standing in {season} and the reward earned for them.",
+      "few": "{name} has referred {count} members. Here are all who became members for at least one season through their link, with their standing in {season} and the reward earned for them.",
+      "other": "{name} has referred {count} members. Here are all who became members for at least one season through their link, with their standing in {season} and the reward earned for them."
+    },
+    "referralsLeadF": {
+      "one": "{name} has referred {count} member. Here are all who became members for at least one season through their link, with their standing in {season} and the reward earned for them.",
+      "few": "{name} has referred {count} members. Here are all who became members for at least one season through their link, with their standing in {season} and the reward earned for them.",
+      "other": "{name} has referred {count} members. Here are all who became members for at least one season through their link, with their standing in {season} and the reward earned for them."
+    },
+    "referredHead": "Referred",
+    "standingHead": "Standing in {season}",
+    "rewardHead": "Reward",
+    "memberIn": "member in {season}",
+    "notMemberIn": "not a member in {season}",
+    "noReward": "no reward",
+    "rewardsOfTheDeleted": {
+      "one": "{count} reward came from a member who has since been deleted. They are no longer listed here, and the reward stays in the balance history.",
+      "few": "{count} rewards came from members who have since been deleted. They are no longer listed here, and the rewards stay in the balance history.",
+      "other": "{count} rewards came from members who have since been deleted. They are no longer listed here, and the rewards stay in the balance history."
+    },
+    "onlyMembersCounted": "Anyone who came through the link but never became a member is neither listed nor counted here.",
+    "balanceToday": "Balance today: {amount}",
+    "balanceHistory": "Balance history",
+    "historyTitle": "Balance history: {name}",
+    "historyLead": "Every change of the balance, newest first. A line is never changed: a correction is always a new line, and the old one stays below it.",
+    "historyEmpty": "The balance has not changed yet.",
+    "bookHead": {
+      "on": "Date",
+      "what": "Change",
+      "amount": "Amount",
+      "after": "Balance after",
+      "who": "Recorded by"
+    },
+    "afterShort": "after:",
+    "bookSays": {
+      "referral": "Referral: {name}",
+      "referralOfTheDeleted": "Referral (the member has been deleted)",
+      "membership": "{season} membership paid from the balance",
+      "overpayment": "Overpayment for {season}",
+      "conversionOut": "Change of country: out of {currency}",
+      "conversionIn": "Change of country: into {currency}, at {rate}",
+      "reversalGiven": "Undone for {season}: given back to the balance",
+      "reversalTaken": "Undone for {season}: the surplus taken off the balance"
+    },
+    "referralsUnreadable": "The referrals cannot be loaded right now. Try again in a moment.",
+    "historyUnreadable": "The balance history cannot be loaded right now. Try again in a moment.",
+    "openReferralsOf": "Referrals: {name}",
+    "openHistoryOf": "Balance history: {name}"
   },
   "eventTable": {
     "title": "Events (new screen)",

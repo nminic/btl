@@ -803,7 +803,7 @@ const aRosterAnswer: Roster = {
       tasks: [{ kind: 'payment', since: '2027-11-25', line: 7, amount: 4750, season: 2028 }],
       city: 'Beograd',
       country: 'RS',
-      memberships: [{ season: 2027, basis: 'payment', ranked: true, paid: 4200, paidCurrency: 'RSD' }],
+      memberships: [{ season: 2027, basis: 'payment', ranked: true, paid: 4200, paidCurrency: 'RSD', reduced: true }],
       payments: [
         { season: 2027, amount: 4200, currency: 'RSD', recordedOn: '2026-11-03', recordedBy: 'Mira Clanovic', cancelled: true },
         { season: 2027, amount: 4200, currency: 'RSD', recordedOn: '2026-11-12', recordedBy: 'Mira Clanovic', cancelled: false },
@@ -824,6 +824,7 @@ const aRosterAnswer: Roster = {
       price: 4800,
       balance: 0,
       referrals: 1,
+      balanceHistory: false,
       phone: '064 123 4567',
       viber: true,
       invitation: 'passwordSet',
