@@ -64,6 +64,8 @@ class TheLetterAfterTheAddress {
 
 	private final Postman postman;
 
+	private final TheLettersSent letters;
+
 	private final Portal portal;
 
 	/**
@@ -72,16 +74,18 @@ class TheLetterAfterTheAddress {
 	 * such constructors is not counted anywhere.
 	 */
 	TheLetterAfterTheAddress(JdbcClient db, TransactionTemplate inOneTransaction,
-			MembershipInvoice invoice, Postman postman, @Value("${btl.portal.address}") String address) {
+			MembershipInvoice invoice, Postman postman, TheLettersSent letters,
+			@Value("${btl.portal.address}") String address) {
 		this.db = db;
 		this.inOneTransaction = inOneTransaction;
 		this.invoice = invoice;
 		this.postman = postman;
+		this.letters = letters;
 		this.portal = new Portal(address);
 	}
 
 	/** What goes out, to whom, and the slip's picture where there is one. */
-	private record Written(String to, Said said, Postman.Attachment slip) {
+	private record Written(String to, Said said, Postman.Attachment slip, boolean asksForMoney) {
 	}
 
 	/** The account, as much of it as the letter needs. */
@@ -105,6 +109,14 @@ class TheLetterAfterTheAddress {
 				postman.send(letter.said(), letter.to());
 			} else {
 				postman.sendWith(letter.said(), letter.to(), letter.slip());
+			}
+
+			/* „Pismo sa podacima za uplatu koje ode posle potvrde adrese računa se kao slanje podsetnika” (owner,
+			   21.12.2026, Takmičari faza 4, tačka i): the window „poslednje slanje” of the reminder shows it. Written once
+			   the relay has taken it, through the one place every other route writes, and only for a letter that asks
+			   for money: the three that say a season is already his are no reminder of anything. */
+			if (letter.asksForMoney()) {
+				letters.went(account, TheLettersSent.Kind.REMINDER);
 			}
 		} catch (MailException theRelayDidNotTakeIt) {
 			LOG.warn("the letter after the address of account {} was confirmed did not go out; the"
@@ -170,8 +182,12 @@ class TheLetterAfterTheAddress {
 		MembershipInvoice.Invoice owed = invoice.forMember(me);
 		Balance.Settlement today = owed.settled();
 
+		/* A MEMBER WHO ALREADY HAS A NUMBER is sent no letter when his address is confirmed (owner, 24.10.2026), but
+		   is reminded of an unpaid fee, in the same letter with his own sentence about the reference (owner,
+		   21.12.2026, Takmicari faza 4, tacka g), so the question „has he a number" is put to `which` only for the
+		   letter after the address. */
 		Letter letter = WhatTheWelcomeSays.which(owed.holds(), today.fee().isNothing(),
-				owed.numberHeAlreadyHas() != null, today.coveredByTheBalance(),
+				onlyAReminder == null && owed.numberHeAlreadyHas() != null, today.coveredByTheBalance(),
 				today.fee().currency().isEuro()).orElse(null);
 
 		if (letter == null || onlyAReminder != null && !onlyAReminder.test(letter)) {
@@ -179,27 +195,33 @@ class TheLetterAfterTheAddress {
 		}
 
 		MailLanguage in = reader.language();
-		Written written = writtenOut(letter, reader, me, owed, in);
+		String reference = owed.numberHeAlreadyHas() == null ? null
+				: WhatTheWelcomeSays.referenceOf(owed.season(), owed.numberHeAlreadyHas().written());
+		Written written = writtenOut(letter, reader, me, owed, in, reference);
 
 		return onlyAReminder == null ? written
-				: new Written(written.to(), WhatTheWelcomeSays.asAReminder(written.said(), in, owed.season()), written.slip());
+				: new Written(written.to(), WhatTheWelcomeSays.asAReminder(written.said(), in, owed.season()), written.slip(),
+						written.asksForMoney());
 	}
 
-	private Written writtenOut(Letter letter, Reader reader, long me, MembershipInvoice.Invoice owed, MailLanguage in) {
+	/** @param reference the reference of a member who has a number, {@code null} for one who has none */
+	private Written writtenOut(Letter letter, Reader reader, long me, MembershipInvoice.Invoice owed, MailLanguage in,
+			String reference) {
 
 		if (letter == Letter.WITH_A_SLIP) {
 			Balance.Settlement slip = invoice.asTheSlipPromises(me, owed);
 			String purpose = IpsSlip.purpose(owed.season());
 			String amount = WhatTheWelcomeSays.amount(slip.toTransfer().amount(),
 					slip.toTransfer().currency().name(), in);
-			String payload = IpsSlip.payload(owed.season(), slip.toTransfer().amount(), owed.payer());
+			String payload = IpsSlip.payload(owed.season(), slip.toTransfer().amount(), owed.payer(), reference);
 
 			return new Written(reader.address(),
 					WhatTheWelcomeSays.withASlip(in, reader.gender(), owed.season(), IpsSlip.recipientAsWritten(),
-							IpsSlip.accountAsWritten(), amount, purpose, portal),
+							IpsSlip.accountAsWritten(), amount, purpose, portal, reference),
 					new Postman.Attachment("uplatnica-" + owed.season() + ".png", "image/png",
 							() -> IpsPicture.png(payload,
-									List.of(WhatTheWelcomeSays.caption(in), purpose, amount))));
+									List.of(WhatTheWelcomeSays.caption(in), purpose, amount))),
+					true);
 		}
 
 		if (letter == Letter.WITH_PAYPAL) {
@@ -209,10 +231,12 @@ class TheLetterAfterTheAddress {
 					slip.toTransfer().currency().name(), in);
 
 			return new Written(reader.address(), WhatTheWelcomeSays.withPayPal(in,
-					reader.gender(), owed.season(), IpsSlip.PAYPAL_ADDRESS, amount, IpsSlip.RECIPIENT_NAME, portal), null);
+					reader.gender(), owed.season(), IpsSlip.PAYPAL_ADDRESS, amount, IpsSlip.RECIPIENT_NAME, portal, reference),
+					null, true);
 		}
 
 		return new Written(reader.address(),
-				WhatTheWelcomeSays.about(letter, in, owed.season(), portal, reader.gender()), null);
+				WhatTheWelcomeSays.about(letter, in, owed.season(), portal, reader.gender()), null,
+				WhatTheWelcomeSays.ASKING_FOR_MONEY.contains(letter));
 	}
 }

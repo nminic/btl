@@ -377,7 +377,9 @@ class RosterApi {
 					rights.picture() ? stateOf(one.bioApproved(), rights.profiles() && hasTask(open, BIO)) : null,
 					rights.picture() ? stateOf(one.photoApproved(), rights.profiles() && hasTask(open, PHOTO)) : null,
 					rights.members() ? WhichLetter.onTheEnvelope(one.invitation(), one.emailConfirmed(),
-							one.memberNumber() != null, paired.containsKey(one.id()))
+							one.memberNumber() != null,
+							held.getOrDefault(one.id(), List.of()).stream().anyMatch(was -> was.season() == sold),
+							paired.containsKey(one.id()))
 							.map(TheLettersSent.Kind::column).orElse(null) : null,
 					rights.members() ? WhichLetter.mayReset(one.invitation(), one.emailConfirmed()) : null,
 					rights.members() ? Map.copyOf(sent.getOrDefault(one.id(), Map.of())) : null);

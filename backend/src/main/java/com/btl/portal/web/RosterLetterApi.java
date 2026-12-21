@@ -1,6 +1,7 @@
 package com.btl.portal.web;
 
 import com.btl.portal.domain.mail.MailLanguage;
+import com.btl.portal.domain.season.SeasonClock;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Portal;
 import com.btl.portal.domain.token.SecretToken;
 import com.btl.portal.mail.Postman;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZonedDateTime;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -168,6 +170,13 @@ class RosterLetterApi {
 		return ResponseEntity.ok(new Sent(decided.address()));
 	}
 
+	/** Whether he holds a membership of the season on sale, the one the row of the screen is about. */
+	private boolean holdsTheSeasonOnSale(long competitorId) {
+		return db.sql("select exists (select 1 from membership where competitor_id = ? and season = ?)")
+				.param(competitorId).param(SeasonClock.seasonBeingPaidFor(ZonedDateTime.now(clock)))
+				.query(Boolean.class).single();
+	}
+
 	/** The three letters this route sends, by their words; the invitation is {@link MemberInvitationApi}'s. */
 	private static Optional<TheLettersSent.Kind> kindOf(String word) {
 		for (TheLettersSent.Kind kind : TheLettersSent.Kind.values()) {
@@ -215,6 +224,7 @@ class RosterLetterApi {
 		boolean offered = kind == TheLettersSent.Kind.NEW_PASSWORD
 				? WhichLetter.mayReset(held.invitation(), held.confirmed())
 				: WhichLetter.onTheEnvelope(held.invitation(), held.confirmed(), him.get().memberNumber() != null,
+						holdsTheSeasonOnSale(competitorId),
 						kind == TheLettersSent.Kind.REMINDER && statements.paired().containsKey(competitorId))
 						.filter(kind::equals).isPresent();
 

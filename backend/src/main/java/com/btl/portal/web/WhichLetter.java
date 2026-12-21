@@ -19,9 +19,10 @@ import java.util.Optional;
  * <li><b>a new link to confirm the address</b>, for an address not confirmed: „Ko nije potvrdio adresu dobija postojeći
  * mejl za potvrdu adrese” (owner, 20.11.2026);</li>
  * <li><b>the reminder of an unpaid fee</b>, for the rest: „Podsetnik za uplatu nije primenljiv dok postoji uplata koja
- * čeka potvrdu” (owner, 19.12.2026), and never for a man who carries a member number, because every letter that asks
- * for money tells him „članski broj još nemaš” and the owner chose on 24.10.2026 that such a man is sent none of them.
- * Whether a man who was a member gets a letter of his own is a question put to the owner, not decided here.</li>
+ * čeka potvrdu” (owner, 19.12.2026), and never for a man who already holds the season on sale. <b>It goes to a man who
+ * carries a member number too</b> (owner, 21.12.2026, Takmičari faza 4, tačka g: „Podsetnik ide i bivšem članu sa
+ * članskim brojem: isto pismo, ali član sa brojem dobija svoju rečenicu o pozivu na broj”), who has no season on
+ * sale: for him „holds the season” is what stops the letter, where for a man with no number there is nothing to hold.</li>
  * </ol>
  *
  * <p>Whether a reminder has a letter to send at all (a season already held, a fee of nought) is asked once more by the
@@ -36,10 +37,11 @@ final class WhichLetter {
 	 * @param invitation   {@code noAccount}, {@code due} (an account with no password) or {@code passwordSet}
 	 * @param confirmed    whether the account's address is confirmed
 	 * @param numbered     whether he carries a member number
+	 * @param holdsTheSeason whether he already holds a membership of the season on sale
 	 * @param paymentWaits whether a line of a bank statement waits paired with him
 	 */
 	static Optional<TheLettersSent.Kind> onTheEnvelope(String invitation, boolean confirmed, boolean numbered,
-			boolean paymentWaits) {
+			boolean holdsTheSeason, boolean paymentWaits) {
 		if ("noAccount".equals(invitation)) {
 			return Optional.empty();
 		}
@@ -52,7 +54,7 @@ final class WhichLetter {
 			return Optional.of(TheLettersSent.Kind.CONFIRMATION);
 		}
 
-		return numbered || paymentWaits ? Optional.empty() : Optional.of(TheLettersSent.Kind.REMINDER);
+		return holdsTheSeason || paymentWaits ? Optional.empty() : Optional.of(TheLettersSent.Kind.REMINDER);
 	}
 
 	/**

@@ -1,6 +1,7 @@
 package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
+import com.btl.portal.domain.payment.ReadingTheCode;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Said;
 import com.btl.portal.domain.token.SecretToken;
 import com.btl.portal.mail.Postman;
@@ -75,6 +76,11 @@ class RosterLetterApiTest {
 
 	private static final String A_COMPETITOR = "takmicar-pisma@primer.rs";
 
+	/** An administrator who is a member with a number of his own, so the sender and the man written to are two numbers. */
+	private static final String THE_SENDER_WITH_A_NUMBER = "posiljalac-pisma@primer.rs";
+
+	private static final String THE_SENDERS_NUMBER = "000777";
+
 	@Autowired
 	private MockMvc http;
 
@@ -119,11 +125,26 @@ class RosterLetterApiTest {
 		ids.put("uros", uros);
 		ids.put("urosAccount", urosAccount);
 
-		/* A MEMBER OF 2027 WHO HAS NOT RENEWED: a number, so no reminder, and the reset. */
+		/* A MEMBER OF 2027 WHO HAS NOT RENEWED: a number and no season on sale, so the reminder with a sentence of his own
+		   (owner, 21.12.2026, tacka g), and the reset. From Serbia, so the letter with the slip. */
 		long rade = competitor("000004", "Rade", "Renic");
 		HeldOn.season(db, rade, 2027, "payment");
 		ids.put("radeAccount", account("rade-pisma@primer.rs", rade, "2026-11-01 10:00:00+00", true, true, "sr"));
 		ids.put("rade", rade);
+
+		/* THE SAME FROM ABROAD AND WHO READS ENGLISH: the letter with PayPal, and the number not Rade's. */
+		long hana = competitor("000011", "Hana", "Hrvat");
+		db.sql("update competitor set place_id = (select id from place where country_id = (select id from country"
+				+ " where code = 'HR') order by rank limit 1) where id = ?").param(hana).update();
+		HeldOn.season(db, hana, 2027, "payment");
+		ids.put("hanaAccount", account("hana-pisma@primer.rs", hana, "2026-11-01 10:00:00+00", true, true, "en"));
+		ids.put("hana", hana);
+
+		/* A MEMBER WHO HOLDS THE SEASON ON SALE AND HAS A NUMBER: nothing to remind him of, the row does not offer it. */
+		long dara = competitor("000012", "Dara", "Dobra");
+		HeldOn.season(db, dara, 2028, "payment");
+		ids.put("dara", dara);
+		account("dara-pisma@primer.rs", dara, "2026-11-01 10:00:00+00", true, true, "sr");
 
 		/* A MEMBER THE ADMINISTRATION ENTERED, with no password: the invitation, and neither a reset nor a link. */
 		long bez = competitor("000009", "Bez", "Lozinke");
@@ -160,6 +181,9 @@ class RosterLetterApiTest {
 		account("ivo-pisma@primer.rs", ivo, "2027-11-01 09:00:00+00", false, false, "sr");
 
 		staff(THE_SUPERADMIN, "superadmin", null);
+		staff(THE_SENDER_WITH_A_NUMBER, "superadmin", null);
+		db.sql("update account set competitor_id = ? where email = ?")
+				.params(competitor(THE_SENDERS_NUMBER, "Posiljalac", "Pisma"), THE_SENDER_WITH_A_NUMBER).update();
 		staff(OVER_THE_PAYMENTS, "moderator", "queue:payments");
 		staff(A_COMPETITOR, "competitor", null);
 	}
@@ -196,7 +220,8 @@ class RosterLetterApiTest {
 		verify(postman, times(1)).sendWith(letter.capture(), eq("sara-pisma@primer.rs"), any());
 		assertThat(letter.getValue().body())
 				.startsWith("A reminder that your membership fee for 2028 has not been paid yet.\n\n")
-				.doesNotContain("Thank you for confirming");
+				.doesNotContain("Thank you for confirming")
+				.contains("because you do not have a member number yet");
 		assertThat(remembered(ids.get("saraAccount"))).containsExactly("reminder " + TODAY);
 		assertThat(remembered(ids.get("taraAccount"))).as("the other new registration").isEmpty();
 
@@ -211,6 +236,43 @@ class RosterLetterApiTest {
 
 		clock.moveTo(TODAY.plus(Duration.ofDays(14)));
 		assertThat(tasksOf("Sara Sveza")).as("the day they end").containsExactly("reminder 2027-12-10");
+	}
+
+	/**
+	 * A MEMBER WITH A NUMBER IS REMINDED IN THE SAME LETTER WITH HIS OWN SENTENCE ABOUT THE REFERENCE (owner,
+	 * 21.12.2026, tacka g: „član sa brojem dobija svoju rečenicu o pozivu na broj (svoj članski broj) umesto „članski
+	 * broj još nemaš”; ostatak pisma isti”): the season and HIS number, in the words and in the code of the slip, and
+	 * not the number of the administrator who pressed it, who is a member too with a number that is not his.
+	 */
+	@Test
+	void aMemberWithANumberIsRemindedWithTheReferenceOfHisOwnNumberAndNotTheSenders() throws Exception {
+		assertThat(send(THE_SENDER_WITH_A_NUMBER, "rade", "reminder", null).getStatus()).isEqualTo(200);
+
+		ArgumentCaptor<Said> slip = ArgumentCaptor.forClass(Said.class);
+		ArgumentCaptor<Postman.Attachment> picture = ArgumentCaptor.forClass(Postman.Attachment.class);
+
+		verify(postman, times(1)).sendWith(slip.capture(), eq("rade-pisma@primer.rs"), picture.capture());
+		assertThat(slip.getValue().body())
+				.startsWith("Podsećamo te da članarina za 2028. godinu još nije uplaćena.\n\n")
+				.contains("Poziv na broj je 2028000004: čine ga godina i tvoj članski broj")
+				.contains("Primalac: ").contains("Račun: ").contains("Iznos: ")
+				.doesNotContain("članski broj još nemaš").doesNotContain("Članski broj dobijaš")
+				.doesNotContain(THE_SENDERS_NUMBER);
+		assertThat(new String(ReadingTheCode.in(picture.getValue().drawn().bytes()).bytes(), StandardCharsets.UTF_8))
+				.as("the code he scans carries the same reference as the sentence").endsWith("|RO:2028000004")
+				.doesNotContain(THE_SENDERS_NUMBER);
+		assertThat(remembered(ids.get("radeAccount"))).containsExactly("reminder " + TODAY);
+
+		assertThat(send(THE_SENDER_WITH_A_NUMBER, "hana", "reminder", null).getStatus()).isEqualTo(200);
+
+		ArgumentCaptor<Said> payPal = ArgumentCaptor.forClass(Said.class);
+
+		verify(postman, times(1)).send(payPal.capture(), eq("hana-pisma@primer.rs"));
+		assertThat(payPal.getValue().body())
+				.startsWith("A reminder that your membership fee for 2028 has not been paid yet.\n\n")
+				.contains("Put 2028000011 in the note of the payment")
+				.doesNotContain("you do not have a member number yet").doesNotContain(THE_SENDERS_NUMBER);
+		verify(postman, never()).sendWith(any(Said.class), eq("hana-pisma@primer.rs"), any());
 	}
 
 	/**
@@ -277,7 +339,7 @@ class RosterLetterApiTest {
 	 */
 	@Test
 	void aLetterTheRowDoesNotOfferIsRefusedAndNothingGoes() throws Exception {
-		for (List<String> refused : List.of(List.of("rade", "reminder"), List.of("milica", "reminder"),
+		for (List<String> refused : List.of(List.of("dara", "reminder"), List.of("milica", "reminder"),
 				List.of("uros", "newPassword"), List.of("sara", "confirmation"), List.of("bez", "newPassword"),
 				List.of("bez", "confirmation"), List.of("nada", "reminder"))) {
 			MockHttpServletResponse answer = send(THE_SUPERADMIN, refused.get(0), refused.get(1), null);
@@ -343,7 +405,10 @@ class RosterLetterApiTest {
 		assertThat(row(roster, "Tara Tek").path("letter").asString()).isEqualTo("reminder");
 		assertThat(row(roster, "Uros Uzalud").path("letter").asString()).isEqualTo("confirmation");
 		assertThat(row(roster, "Bez Lozinke").path("letter").asString()).isEqualTo("invitation");
-		assertThat(row(roster, "Rade Renic").has("letter")).isFalse();
+		assertThat(row(roster, "Rade Renic").path("letter").asString()).as("a former member with a number")
+				.isEqualTo("reminder");
+		assertThat(row(roster, "Hana Hrvat").path("letter").asString()).isEqualTo("reminder");
+		assertThat(row(roster, "Dara Dobra").has("letter")).as("holds the season on sale").isFalse();
 		assertThat(row(roster, "Milica Tasic").has("letter")).isFalse();
 		assertThat(row(roster, "Nada Nalogic").has("letter")).isFalse();
 		assertThat(row(roster, "Ivo Bezbroja").has("letter")).as("no password and no number").isFalse();
