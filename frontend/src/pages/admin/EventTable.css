@@ -143,11 +143,12 @@
 }
 
 .event-table__col--results {
-  inline-size: 214px;
+  inline-size: 252px;
 }
 
+/* Wide enough for „Komentari 3 · 1 čeka” (phase 2, the plan's own words in the column) with its 8px of room. */
 .event-table__col--comments {
-  inline-size: 124px;
+  inline-size: 168px;
 }
 
 .event-table__col--actions {
@@ -315,6 +316,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A WORD THAT ACTS, BESIDE A COUNT: drawn by its box's middle it sat 0.9px under the words of the row (measured in
+   Chrome, 21.12.2026), which a row that also says its day (a new race on its own) carried past the one pixel the plan
+   allows („Red … u jednoj liniji”). One pixel up puts its words on the middle the count keeps. */
+.event-table__table td.event-table__results > .event-table__link {
+  vertical-align: -1px;
+}
+
 /* THE COLUMN „AKCIJE”: on a computer the drawing alone, centred by the box of the drawing (owner, 20.12.2026: „simboli
    unutar dugmica akcija … treba da budu” vertikalno centrirani), the words in the box and in the name. */
 .event-table__icons {
@@ -449,6 +457,13 @@
   font-weight: 600;
 }
 
+/* A word alone in its cell stands as a block of its own width, so its words keep the middle the other cells keep: as an
+   inline box it sat 0.9px lower (measured in Chrome, 21.12.2026), off the line of the row. */
+.event-table__table td.event-table__comments > .event-table__link {
+  display: block;
+  inline-size: fit-content;
+}
+
 .event-table__season {
   margin: 0 0 var(--space-8);
   color: var(--text-muted);
@@ -467,7 +482,8 @@
 
 .event-work__facts {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  /* Neither column may push the window wider than the screen at a large text (measured at 360px and 200%). */
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
   column-gap: var(--space-16);
   row-gap: var(--space-4);
   margin: 0 0 var(--space-12);

@@ -7,6 +7,7 @@ import {
   correctionsOfResult,
   countedFor,
   countsOf,
+  dayUnderItsEvent,
   everyTask,
   figureOf,
   linesOfAction,
@@ -299,6 +300,11 @@ describe('the words of a run', () => {
   it('measures a new race by its length, and not one to a time limit', () => {
     expect(measureOfANewRace(task(runOf('1', '2026-01-01', { raceId: null })), 'sr')).toBe('10 km')
     expect(measureOfANewRace(task(runOf('1', '2026-01-01', { raceId: null, raceKind: 'time' })), 'sr')).toBe('')
+  })
+
+  it('says the day of a new race under its event only where it is not the event’s own', () => {
+    expect(dayUnderItsEvent(task(runOf('1', '2026-01-01', { raceId: null, raceDate: '2026-01-01' })), E1)).toBe('')
+    expect(dayUnderItsEvent(task(runOf('1', '2026-01-01', { raceId: null, raceDate: '2026-01-02' })), E1)).toBe('02.01.2026.')
   })
 
   it('names a new race by the event its member named, or by the race where he named none', () => {

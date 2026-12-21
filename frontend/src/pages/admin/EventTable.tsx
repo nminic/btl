@@ -27,6 +27,7 @@ import {
   correctionsOfResult,
   countedFor,
   countsOf,
+  dayUnderItsEvent,
   EVENT_TASKS,
   everyTask,
   figureOf,
@@ -985,15 +986,14 @@ function WaitingRow({
  * A NEW RACE UNDER THE EVENT ITS MEMBER CHOSE, beside the event's races (owner, 21.12.2026, (b): „Prijava nove trke
  * koja je izabrala postojeći događaj stoji kao red ispod tog događaja, uz njegove trke”), with its orange „Upiši trku”.
  */
-function NewRaceUnder({ task, onTask }: { task: RunTask; onTask: (task: EventTask) => void }) {
+function NewRaceUnder({ task, event, onTask }: { task: RunTask; event: BtlEvent; onTask: (task: EventTask) => void }) {
   const { locale, t } = useI18n()
   const one = task.item
 
   return (
     <tr className="event-table__row event-table__row--race event-table__row--attention" aria-level={2}>
       <td className="event-table__date" data-head={t('eventTable.columns.date')}>
-        {/* Always the member's day, which the window of the race keeps and does not ask again. */}
-        {formatNumericDate(task.day)}
+        {dayUnderItsEvent(task, event)}
       </td>
       <td className="event-table__name" data-head={t('eventTable.columns.name')}>
         <Cut whole={`${one.subject} · ${t('eventTable.work.outsideCalendar')}`} />
@@ -1343,7 +1343,7 @@ function EventLines({
       {open &&
         newRacesAt(known)
           .toSorted(byAge)
-          .map((task) => <NewRaceUnder key={task.item.id} task={task} onTask={onTask} />)}
+          .map((task) => <NewRaceUnder key={task.item.id} task={task} event={event} onTask={onTask} />)}
     </>
   )
 }

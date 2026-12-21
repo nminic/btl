@@ -1,7 +1,7 @@
 import { FIRST_SEASON } from '../../data/season'
 import type { BtlEvent, EventComment, PendingItem, Race, Result, WaitingRun } from '../../data/types'
 import { raceKind } from '../../data/raceKind'
-import { formatDistance, formatDuration } from '../../i18n/format'
+import { formatDistance, formatDuration, formatNumericDate } from '../../i18n/format'
 import { countedOf, onARaceNotInTheCalendar, type Counted } from './runDecision'
 import type { Period } from './eventTableList'
 
@@ -401,6 +401,14 @@ export function figureOf(kind: string, figures: { distanceKm: number; seconds: n
  *  length is what was run. */
 export function measureOfANewRace(task: RunTask, locale: string): string {
   return raceKind(task.item.raceKind) === 'time' ? '' : formatDistance(task.counted.distanceKm, locale, 2, 0)
+}
+
+/**
+ * The day a new race under its event says in the column „Datum”: nothing where it is the event's own day, as a race of
+ * the event says nothing then, and the member's day otherwise.
+ */
+export function dayUnderItsEvent(task: RunTask, event: BtlEvent): string {
+  return task.day === event.date ? '' : formatNumericDate(task.day)
 }
 
 /** What a new race standing on its own is called: the event its member named, or the race where he named none (a run

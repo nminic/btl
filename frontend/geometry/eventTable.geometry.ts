@@ -438,11 +438,21 @@ for (const at of [{ width: 1280, text: 100, height: 800 }, ...NARROW] satisfies 
       const box = await dialog.evaluate((one) => {
         const rect = one.getBoundingClientRect()
 
-        return { left: rect.left, right: rect.right, width: document.documentElement.clientWidth, inner: one.scrollWidth - one.clientWidth }
+        return {
+          left: rect.left,
+          right: rect.right,
+          width: document.documentElement.clientWidth,
+          inner: one.scrollWidth - one.clientWidth,
+          /* What reaches past the window's right edge, named, so a window that scrolls says why. */
+          past: [...one.querySelectorAll('*')]
+            .filter((inside) => inside.getBoundingClientRect().right > rect.right + 0.5)
+            .map((inside) => `${inside.tagName.toLowerCase()}.${inside.className}: ${(inside.textContent ?? '').slice(0, 40)}`),
+        }
       })
 
       expect(box.left, 'the window leaves the screen on the left').toBeGreaterThanOrEqual(0)
       expect(box.right, 'the window leaves the screen on the right').toBeLessThanOrEqual(box.width + 0.5)
+      expect(box.past, 'something reaches past the window').toEqual([])
       expect(box.inner, 'the window scrolls sideways').toBeLessThanOrEqual(0)
       expect(probe.sideways, 'the page scrolls sideways under the window').toBe(0)
 
