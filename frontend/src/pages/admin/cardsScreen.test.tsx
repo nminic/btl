@@ -6,6 +6,7 @@ import { matchingMedia } from '../../test/media'
 import { renderAt } from '../../test/render'
 import { did, serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
+import { openTheCardOf } from '../../test/theCardOfTeams'
 import { setupUser } from '../../test/user'
 import { pictureOn, thePictureFails } from '../../test/waitingPicture'
 import { decisionPath } from './verificationWrites'
@@ -204,13 +205,6 @@ function thePictureArrivesWhole(name: string): void {
 
 const openProfiles = () => renderAt(`/sr/${QUEUE.profiles.path}`, 'moderator')
 
-/** The queue of teams decides nothing until it knows who is in a team (`whyNoDecision`), so a case waits for it. */
-async function theMembersAreRead(): Promise<void> {
-  await waitFor(() => {
-    expect(screen.getByRole('button', { name: 'Odobri sve' })).toHaveAttribute('aria-disabled', 'false')
-  })
-}
-
 describe('the text on a card', () => {
   it('offers the whole text where it is cut, shows it on the press and hides it again, and nothing where it fits', async () => {
     const lines = measuringTheLines()
@@ -290,15 +284,20 @@ describe('the text on a card', () => {
       /* The three marks in one line, each said in words. */
       expect(cardOf('Mrazaton').getByRole('img', { name: 'Ambijent: 5 od 5' })).toBeVisible()
 
-      await router.navigate(`/sr/${QUEUE.teams.path}`)
-      await screen.findByRole('heading', { name: 'Timočki vukovi' })
+      /* The proposals are cards in the windows of the screen „Timovi” since phase 3 of it, which is the superadmin's alone. */
+      const user = setupUser()
 
-      expect(
-        cardOf('Timočki vukovi').getByText('Časlav Radenković 000004 · 20. 9. 2026. · Tim iz grada, Timočki vukovi.'),
-      ).toBeVisible()
-      expect(cardOf('Timočki vukovi').getByText('· Zaječar, Srbija')).toBeVisible()
+      await user.selectOptions(await screen.findByLabelText('Uloga'), 'superadmin')
+      await router.navigate('/sr/administracija/timovi')
+
+      const timok = within(await openTheCardOf(user, /Timočki vukovi/))
+
+      expect(timok.getByText('Časlav Radenković 000004 · 20. 9. 2026. · Tim iz grada, Timočki vukovi.')).toBeVisible()
+      expect(timok.getByText('· Zaječar, Srbija')).toBeVisible()
+      await user.click(screen.getByRole('button', { name: 'Zatvori' }))
+
       /* A proposal that names no country says the town alone, with no comma and no empty name after it. */
-      expect(cardOf('Nišavski koraci').getByText('· Zaječar')).toBeVisible()
+      expect(within(await openTheCardOf(user, /Nišavski koraci/)).getByText('· Zaječar')).toBeVisible()
     } finally {
       server.stop()
     }
@@ -943,10 +942,11 @@ describe('the keys of the list of cards', () => {
       expect(commentKeys.queryByText(sr.verification.keys.picture)).toBeNull()
 
       await user.click(commentKeys.getByRole('button', { name: 'Zatvori' }))
-      await router.navigate(`/sr/${QUEUE.teams.path}`)
-      await screen.findByRole('heading', { name: 'Timočki vukovi' })
-
-      expect(line()).toBe('↑↓ kartica · O odobri · V odbij · I ispravi · Enter otvori · ? sve prečice')
+      /* The proposal of a team has its own card in a window of the screen „Timovi” and no list of cards to walk, so the line of keys of that
+         queue is what the window carries. */
+      await user.selectOptions(await screen.findByLabelText('Uloga'), 'superadmin')
+      await router.navigate('/sr/administracija/timovi')
+      await openTheCardOf(user, /Timočki vukovi/)
 
       await user.click(screen.getByRole('button', { name: /sve prečice/ }))
 
@@ -957,61 +957,66 @@ describe('the keys of the list of cards', () => {
   }, SLOW)
 })
 
+/**
+ * THE CORRECTION OF A TEAM, IN THE WINDOW OF ITS PROPOSAL. Since phase 3 of the screen „Timovi” a proposal is decided in its own window over
+ * the table (owner, 19.12.2026, PDL: „„Odobri sve” se uklanja sa timova”; svaka stavka se odobrava u svom prozoru), so there is one card on
+ * the screen at a time, and what these cases held about several cards standing in one list (the sweep that skipped an open correction, the
+ * correction kept on each of two cards, the key that opened the correction of the card in focus among them) has no card to stand on. What is
+ * held here is what a card of a proposal does for itself.
+ */
 describe('the correction of a team', () => {
-  const openTeams = () => renderAt(`/sr/${QUEUE.teams.path}`, 'moderator')
+  const openTeams = () => renderAt('/sr/administracija/timovi', 'superadmin')
 
-  it('draws no field until „Ispravi", and while it is open the head has no Odobri and the sweep skips it', async () => {
+  /** The window of the proposal asked for is opened over the table, and the card in it is the one the cases below look at, asked again every time. */
+  async function openedOn(user: ReturnType<typeof setupUser>, name: string): Promise<void> {
+    await openTheCardOf(user, new RegExp(name))
+  }
+
+  const card = () =>
+    within(must(within(screen.getByRole('dialog', { name: /^Predlog tima:/ })).getAllByRole('listitem')[0], 'the card in the window'))
+
+  it('draws no field until „Ispravi”, and while it is open the head has no Odobri', async () => {
     const server = aQueueOf([TIMOK, MORAVA, NISAVA])
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
 
     try {
       const user = setupUser()
 
       openTeams()
-      await screen.findByRole('heading', { name: 'Moravski maratonci' })
-      await theMembersAreRead()
+      await openedOn(user, 'Moravski maratonci')
 
       expect(screen.queryByLabelText('Naziv tima')).toBeNull()
 
-      const correct = cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' })
+      const correct = card().getByRole('button', { name: 'Ispravi' })
 
       expect(correct).toHaveAttribute('aria-expanded', 'false')
 
       await user.click(correct)
 
       expect(correct).toHaveAttribute('aria-expanded', 'true')
-      expect(cardOf('Moravski maratonci').getByLabelText('Naziv tima')).toHaveValue('Moravski maratonci')
-      expect(cardOf('Moravski maratonci').queryByRole('button', { name: 'Odobri' })).toBeNull()
-      expect(cardOf('Moravski maratonci').getByText(sr.verification.correcting)).toBeVisible()
-      expect(cardOf('Timočki vukovi').getByRole('button', { name: 'Odobri' })).toBeVisible()
-
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-
-      await waitFor(() => {
-        expect(decisionsIn(server.asked).map((one) => one.path)).toEqual([decisionPath('31'), decisionPath('33')])
-      })
+      expect(card().getByLabelText('Naziv tima')).toHaveValue('Moravski maratonci')
+      expect(card().queryByRole('button', { name: 'Odobri' })).toBeNull()
+      expect(card().getByText(sr.verification.correcting)).toBeVisible()
+      expect(decisionsIn(server.asked)).toEqual([])
     } finally {
-      confirm.mockRestore()
       server.stop()
     }
   }, SLOW)
 
-  it('sends what was corrected on „Odobri sa ispravkom", beside the words the card showed', async () => {
+  it('sends what was corrected on „Odobri sa ispravkom”, beside the words the card showed', async () => {
     const server = aQueueOf([TIMOK, MORAVA, NISAVA])
 
     try {
       const user = setupUser()
 
       openTeams()
-      await screen.findByRole('heading', { name: 'Moravski maratonci' })
-      await theMembersAreRead()
-      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' }))
+      await openedOn(user, 'Moravski maratonci')
+      await user.click(card().getByRole('button', { name: 'Ispravi' }))
 
-      const name = cardOf('Moravski maratonci').getByLabelText('Naziv tima')
+      const name = card().getByLabelText('Naziv tima')
 
       await user.clear(name)
       await user.type(name, 'Moravski orlovi')
-      await user.click(cardOf('Moravski orlovi').getByRole('button', { name: 'Odobri sa ispravkom' }))
+      await user.click(card().getByRole('button', { name: 'Odobri sa ispravkom' }))
 
       await waitFor(() => {
         expect(decisionsIn(server.asked)).toHaveLength(1)
@@ -1027,27 +1032,26 @@ describe('the correction of a team', () => {
     }
   }, SLOW)
 
-  it('gives up on „Odustani": the proposal is as it was sent, the focus is on „Ispravi", and Odobri sends it as sent', async () => {
+  it('gives up on „Odustani”: the proposal is as it was sent, the focus is on „Ispravi”, and Odobri sends it as sent', async () => {
     const server = aQueueOf([TIMOK, MORAVA, NISAVA])
 
     try {
       const user = setupUser()
 
       openTeams()
-      await screen.findByRole('heading', { name: 'Moravski maratonci' })
-      await theMembersAreRead()
-      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' }))
+      await openedOn(user, 'Moravski maratonci')
+      await user.click(card().getByRole('button', { name: 'Ispravi' }))
 
-      const name = cardOf('Moravski maratonci').getByLabelText('Naziv tima')
+      const name = card().getByLabelText('Naziv tima')
 
       await user.clear(name)
       await user.type(name, 'Moravski orlovi')
-      await user.click(cardOf('Moravski orlovi').getByRole('button', { name: 'Odustani' }))
+      await user.click(card().getByRole('button', { name: 'Odustani' }))
 
-      expect(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' })).toHaveFocus()
+      expect(card().getByRole('button', { name: 'Ispravi' })).toHaveFocus()
       expect(screen.queryByLabelText('Naziv tima')).toBeNull()
 
-      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Odobri' }))
+      await user.click(card().getByRole('button', { name: 'Odobri' }))
 
       await waitFor(() => {
         expect(decisionsIn(server.asked)).toHaveLength(1)
@@ -1058,60 +1062,35 @@ describe('the correction of a team', () => {
     }
   }, SLOW)
 
-  it('gives up the same way on „Ispravi" pressed again, and on „Odbij" on the same card', async () => {
+  it('gives up the same way on „Ispravi” pressed again, and on „Odbij” on the same card', async () => {
     const server = aQueueOf([TIMOK, MORAVA, NISAVA])
 
     try {
       const user = setupUser()
 
       openTeams()
-      await screen.findByRole('heading', { name: 'Moravski maratonci' })
-      await theMembersAreRead()
+      await openedOn(user, 'Moravski maratonci')
 
       for (const away of ['Ispravi', 'Odbij']) {
-        await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' }))
+        await user.click(card().getByRole('button', { name: 'Ispravi' }))
 
-        const name = cardOf('Moravski maratonci').getByLabelText('Naziv tima')
+        const name = card().getByLabelText('Naziv tima')
 
         await user.clear(name)
         await user.type(name, 'Moravski orlovi')
-        await user.click(cardOf('Moravski orlovi').getByRole('button', { name: away }))
+        await user.click(card().getByRole('button', { name: away }))
 
-        expect(screen.getByRole('heading', { name: 'Moravski maratonci' })).toBeVisible()
+        expect(card().getByRole('heading', { name: 'Moravski maratonci' })).toBeVisible()
         expect(screen.queryByLabelText('Naziv tima')).toBeNull()
       }
 
       await user.click(screen.getByRole('button', { name: 'Odustani' }))
-      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Odobri' }))
+      await user.click(card().getByRole('button', { name: 'Odobri' }))
 
       await waitFor(() => {
         expect(decisionsIn(server.asked)).toHaveLength(1)
       })
       expect(decisionsIn(server.asked)[0]?.body.team).toMatchObject({ name: 'Moravski maratonci' })
-    } finally {
-      server.stop()
-    }
-  }, SLOW)
-
-  it('keeps each correction open on its own card, with what was typed in it', async () => {
-    const server = aQueueOf([TIMOK, MORAVA, NISAVA])
-
-    try {
-      const user = setupUser()
-
-      openTeams()
-      await screen.findByRole('heading', { name: 'Moravski maratonci' })
-      await theMembersAreRead()
-      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' }))
-
-      const name = cardOf('Moravski maratonci').getByLabelText('Naziv tima')
-
-      await user.clear(name)
-      await user.type(name, 'Moravski orlovi')
-      await user.click(cardOf('Nišavski koraci').getByRole('button', { name: 'Ispravi' }))
-
-      expect(cardOf('Moravski orlovi').getByLabelText('Naziv tima')).toHaveValue('Moravski orlovi')
-      expect(cardOf('Nišavski koraci').getByLabelText('Naziv tima')).toHaveValue('Nišavski koraci')
     } finally {
       server.stop()
     }
@@ -1124,22 +1103,21 @@ describe('the correction of a team', () => {
       const user = setupUser()
 
       openTeams()
-      await screen.findByRole('heading', { name: 'Moravski maratonci' })
-      await theMembersAreRead()
+      await openedOn(user, 'Moravski maratonci')
 
       act(() => {
-        cardElement('Moravski maratonci').focus()
+        must(within(screen.getByRole('dialog', { name: /^Predlog tima:/ })).getAllByRole('listitem')[0], 'the card').focus()
       })
       await user.keyboard('i')
 
-      const name = cardOf('Moravski maratonci').getByLabelText('Naziv tima')
+      const name = card().getByLabelText('Naziv tima')
 
       await user.type(name, 'o')
-      await user.selectOptions(cardOf('Moravski maratonci' + 'o').getByLabelText(/^Država/), 'BA')
+      await user.selectOptions(card().getByLabelText(/^Država/), 'BA')
 
       /* THE BOX OF THE DESCRIPTION IS A BOX TO TYPE IN TOO (`typedInto`, review of PR 869): „v” there is the letter of
          „Odbij” and „i” the letter of „Ispravi”, and neither is pressed. */
-      const bio = cardOf('Moravski maratonci' + 'o').getByLabelText('Opis tima')
+      const bio = card().getByLabelText('Opis tima')
 
       await user.type(bio, 'vi')
 
@@ -1152,46 +1130,38 @@ describe('the correction of a team', () => {
     }
   }, SLOW)
 
-  it('lets no two proposals of one name through in one sweep: the second sees the team the first made', async () => {
-    const server = aQueueOf([TIMOK, { ...MORAVA, subject: 'Timočki vukovi' }])
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-
-    try {
-      const user = setupUser()
-
-      openTeams()
-      await waitFor(() => {
-        expect(screen.getAllByRole('heading', { name: 'Timočki vukovi' })).toHaveLength(2)
-      })
-      await theMembersAreRead()
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-
-      expect(await screen.findByText(/^Rešen.* 1 stavk/)).toBeVisible()
-      expect(decisionsIn(server.asked).map((one) => one.path)).toEqual([decisionPath('31')])
-    } finally {
-      confirm.mockRestore()
-      server.stop()
-    }
-  }, SLOW)
+  /* Gone from this describe: „lets no two proposals of one name through in one sweep: the second sees the team the first made” pressed the
+     sweep, which is gone from the teams (owner, 19.12.2026, PDL: „„Odobri sve” se uklanja sa timova”; svaka stavka se odobrava u svom prozoru).
+     The second proposal is now refused by the team the SERVER made of the first and read again, which this file's server (it decides and makes
+     nothing) cannot answer; the same claim is held with the server that does, in `member/proposeTeam.test.tsx`, „lets no two proposals of one name
+     through one after the other”. */
 })
 
 /**
  * A CORRECTION LEFT OPEN WHEN THE MODERATOR LEAVES THE SCREEN (review of PR 869, V1). What is typed is kept by the
  * session, which outlives the screen; which correction is open is the screen's, and the card comes back closed. What
  * is not on the card is not sent and not shown: its heading is the member's name for the team, its town is the
- * member's, „Odobri" and „Odobri sve" send the team as the member sent it, and what was typed does not refuse it.
+ * member's, „Odobri" sends the team as the member sent it, and what was typed does not refuse it. The card is the one in the window of its
+ * proposal since phase 3 of the screen „Timovi”, and the window goes with the screen.
  */
 describe('a correction left open when the screen is left', () => {
-  const openTeams = () => renderAt(`/sr/${QUEUE.teams.path}`, 'moderator')
+  const openTeams = () => renderAt('/sr/administracija/timovi', 'superadmin')
 
-  /** „Ispravi" on Morava, a new name, a new town and a link typed, and the screen left for Rezultati and back. */
+  async function openedOn(user: ReturnType<typeof setupUser>, name: string): Promise<void> {
+    await openTheCardOf(user, new RegExp(name))
+  }
+
+  const card = () =>
+    within(must(within(screen.getByRole('dialog', { name: /^Predlog tima:/ })).getAllByRole('listitem')[0], 'the card in the window'))
+
+  /** „Ispravi" on Morava, a new name, a new town and a link typed, and the screen left for Rezultati and back, with the window of Morava opened again. */
   async function typedAndLeft(user: ReturnType<typeof setupUser>, router: { navigate: (to: string) => Promise<void> }) {
-    await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' }))
+    await openedOn(user, 'Moravski maratonci')
+    await user.click(card().getByRole('button', { name: 'Ispravi' }))
 
-    const card = cardOf('Moravski maratonci')
-    const name = card.getByLabelText('Naziv tima')
-    const town = card.getByLabelText('Mesto')
-    const link = card.getByLabelText('Link')
+    const name = card().getByLabelText('Naziv tima')
+    const town = card().getByLabelText('Mesto')
+    const link = card().getByLabelText('Link')
 
     await user.clear(town)
     await user.type(town, 'Bor')
@@ -1201,29 +1171,26 @@ describe('a correction left open when the screen is left', () => {
 
     await router.navigate(`/sr/${QUEUE.results.path}`)
     await screen.findByRole('heading', { name: 'Red za proveru rezultata', level: 1 })
-    await router.navigate(`/sr/${QUEUE.teams.path}`)
-    await screen.findByRole('heading', { name: 'Moravski maratonci' })
-    await theMembersAreRead()
+    await router.navigate('/sr/administracija/timovi')
+    await openedOn(user, 'Moravski maratonci')
   }
 
-  it('comes back closed, under the name and in the town the member sent, and „Odobri" sends the team as sent', async () => {
+  it('comes back closed, under the name and in the town the member sent, and „Odobri” sends the team as sent', async () => {
     const server = aQueueOf([TIMOK, MORAVA, NISAVA])
 
     try {
       const user = setupUser()
       const { router } = openTeams()
 
-      await screen.findByRole('heading', { name: 'Moravski maratonci' })
-      await theMembersAreRead()
       await typedAndLeft(user, router)
 
       expect(screen.queryByRole('heading', { name: 'Moravski orlovi' })).toBeNull()
       expect(screen.queryByLabelText('Naziv tima')).toBeNull()
-      expect(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' })).toHaveAttribute('aria-expanded', 'false')
-      expect(cardOf('Moravski maratonci').getByText('· Zaječar, Srbija')).toBeVisible()
-      expect(cardOf('Moravski maratonci').queryByText(/Bor/)).toBeNull()
+      expect(card().getByRole('button', { name: 'Ispravi' })).toHaveAttribute('aria-expanded', 'false')
+      expect(card().getByText('· Zaječar, Srbija')).toBeVisible()
+      expect(card().queryByText(/Bor/)).toBeNull()
 
-      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Odobri' }))
+      await user.click(card().getByRole('button', { name: 'Odobri' }))
 
       await waitFor(() => {
         expect(decisionsIn(server.asked)).toHaveLength(1)
@@ -1240,38 +1207,6 @@ describe('a correction left open when the screen is left', () => {
     }
   }, SLOW)
 
-  it('and „Odobri sve" sends it as sent as well', async () => {
-    const server = aQueueOf([TIMOK, MORAVA, NISAVA])
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-
-    try {
-      const user = setupUser()
-      const { router } = openTeams()
-
-      await screen.findByRole('heading', { name: 'Moravski maratonci' })
-      await theMembersAreRead()
-      await typedAndLeft(user, router)
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-
-      await waitFor(() => {
-        expect(decisionsIn(server.asked)).toHaveLength(3)
-      })
-
-      const morava = decisionsIn(server.asked).find((one) => one.path === decisionPath('32'))
-
-      expect(morava?.body.team).toEqual({
-        name: 'Moravski maratonci',
-        city: 'Zaječar',
-        country: 'RS',
-        bio: MORAVA.body,
-        link: '',
-      })
-    } finally {
-      confirm.mockRestore()
-      server.stop()
-    }
-  }, SLOW)
-
   it('is not a reason to refuse the card, and opened again it starts from what the member sent', async () => {
     const server = aQueueOf([TIMOK, MORAVA, NISAVA])
 
@@ -1279,26 +1214,24 @@ describe('a correction left open when the screen is left', () => {
       const user = setupUser()
       const { router } = openTeams()
 
-      await screen.findByRole('heading', { name: 'Moravski maratonci' })
-      await theMembersAreRead()
-      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' }))
+      await openedOn(user, 'Moravski maratonci')
+      await user.click(card().getByRole('button', { name: 'Ispravi' }))
       /* A town left empty, which a team cannot be made without (`refusal`). */
-      await user.clear(cardOf('Moravski maratonci').getByLabelText('Mesto'))
+      await user.clear(card().getByLabelText('Mesto'))
 
-      expect(cardOf('Moravski maratonci').getByRole('status')).toHaveTextContent(/moraju biti popunjeni/)
+      expect(card().getByRole('status')).toHaveTextContent(/moraju biti popunjeni/)
 
       await router.navigate(`/sr/${QUEUE.results.path}`)
       await screen.findByRole('heading', { name: 'Red za proveru rezultata', level: 1 })
-      await router.navigate(`/sr/${QUEUE.teams.path}`)
-      await screen.findByRole('heading', { name: 'Moravski maratonci' })
-      await theMembersAreRead()
+      await router.navigate('/sr/administracija/timovi')
+      await openedOn(user, 'Moravski maratonci')
 
-      expect(cardOf('Moravski maratonci').getByRole('status')).toBeEmptyDOMElement()
-      expect(cardOf('Moravski maratonci').getByRole('button', { name: 'Odobri' })).toHaveAttribute('aria-disabled', 'false')
+      expect(card().getByRole('status')).toBeEmptyDOMElement()
+      expect(card().getByRole('button', { name: 'Odobri' })).toHaveAttribute('aria-disabled', 'false')
 
-      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' }))
+      await user.click(card().getByRole('button', { name: 'Ispravi' }))
 
-      expect(cardOf('Moravski maratonci').getByLabelText('Mesto')).toHaveValue('Zaječar')
+      expect(card().getByLabelText('Mesto')).toHaveValue('Zaječar')
     } finally {
       server.stop()
     }
@@ -1307,7 +1240,8 @@ describe('a correction left open when the screen is left', () => {
   /**
    * THE CORRECTION OPEN IS ANOTHER CARD'S (review of PR 869, round 2). „Odustani" does not take the typed name back
    * from the session (that is done when a correction is opened), so what was typed on Morava stays there while the
-   * correction open is Nisava's. Only the card whose correction is open may read it.
+   * correction open is Nisava's. Only the card whose correction is open may read it: here the two cards are opened one
+   * after the other, each in its own window.
    */
   it('what was typed on one card and given up is not read by it while another card is the one open', async () => {
     const server = aQueueOf([TIMOK, MORAVA, NISAVA])
@@ -1316,21 +1250,26 @@ describe('a correction left open when the screen is left', () => {
       const user = setupUser()
 
       openTeams()
-      await screen.findByRole('heading', { name: 'Moravski maratonci' })
-      await theMembersAreRead()
-      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' }))
+      await openedOn(user, 'Moravski maratonci')
+      await user.click(card().getByRole('button', { name: 'Ispravi' }))
 
-      const name = cardOf('Moravski maratonci').getByLabelText('Naziv tima')
+      const name = card().getByLabelText('Naziv tima')
 
       await user.clear(name)
       await user.type(name, 'Moravski orlovi')
-      await user.click(cardOf('Moravski orlovi').getByRole('button', { name: 'Odustani' }))
-      await user.click(cardOf('Nišavski koraci').getByRole('button', { name: 'Ispravi' }))
+      await user.click(card().getByRole('button', { name: 'Odustani' }))
+      await user.click(within(screen.getByRole('dialog', { name: /^Predlog tima:/ })).getByRole('button', { name: 'Zatvori' }))
+
+      await openedOn(user, 'Nišavski koraci')
+      await user.click(card().getByRole('button', { name: 'Ispravi' }))
+      await user.click(within(screen.getByRole('dialog', { name: /^Predlog tima:/ })).getByRole('button', { name: 'Zatvori' }))
+
+      await openedOn(user, 'Moravski maratonci')
 
       expect(screen.queryByRole('heading', { name: 'Moravski orlovi' })).toBeNull()
-      expect(cardOf('Moravski maratonci').getByRole('button', { name: 'Odobri' })).toBeVisible()
+      expect(card().getByRole('button', { name: 'Odobri' })).toBeVisible()
 
-      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Odobri' }))
+      await user.click(card().getByRole('button', { name: 'Odobri' }))
 
       await waitFor(() => {
         expect(decisionsIn(server.asked)).toHaveLength(1)
@@ -1349,26 +1288,26 @@ describe('a correction left open when the screen is left', () => {
       const user = setupUser()
       const { router } = openTeams()
 
-      await screen.findByRole('heading', { name: 'Moravski maratonci' })
-      await theMembersAreRead()
-      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Ispravi' }))
+      await openedOn(user, 'Moravski maratonci')
+      await user.click(card().getByRole('button', { name: 'Ispravi' }))
 
-      const name = cardOf('Moravski maratonci').getByLabelText('Naziv tima')
+      const name = card().getByLabelText('Naziv tima')
 
       await user.clear(name)
       await user.type(name, 'Moravski orlovi')
-      await user.click(cardOf('Moravski orlovi').getByRole('button', { name: 'Odustani' }))
+      await user.click(card().getByRole('button', { name: 'Odustani' }))
 
       await router.navigate(`/sr/${QUEUE.results.path}`)
       await screen.findByRole('heading', { name: 'Red za proveru rezultata', level: 1 })
-      await router.navigate(`/sr/${QUEUE.teams.path}`)
-      await screen.findByRole('heading', { name: 'Moravski maratonci' })
-      await theMembersAreRead()
-      await user.click(cardOf('Nišavski koraci').getByRole('button', { name: 'Ispravi' }))
+      await router.navigate('/sr/administracija/timovi')
+      await openedOn(user, 'Nišavski koraci')
+      await user.click(card().getByRole('button', { name: 'Ispravi' }))
+      await user.click(within(screen.getByRole('dialog', { name: /^Predlog tima:/ })).getByRole('button', { name: 'Zatvori' }))
+      await openedOn(user, 'Moravski maratonci')
 
       expect(screen.queryByRole('heading', { name: 'Moravski orlovi' })).toBeNull()
 
-      await user.click(cardOf('Moravski maratonci').getByRole('button', { name: 'Odobri' }))
+      await user.click(card().getByRole('button', { name: 'Odobri' }))
 
       await waitFor(() => {
         expect(decisionsIn(server.asked)).toHaveLength(1)
@@ -1379,4 +1318,8 @@ describe('a correction left open when the screen is left', () => {
       server.stop()
     }
   }, SLOW)
+
+  /* Gone from this describe, with the sweep: „and „Odobri sve" sends it as sent as well” pressed the sweep over the three proposals of the list, and
+     that button is gone from the teams (owner, 19.12.2026, PDL: „„Odobri sve” se uklanja sa timova”; svaka stavka se odobrava u svom prozoru). What
+     it held about the team sent as the member sent it is held by the first case here, through „Odobri”. */
 })
