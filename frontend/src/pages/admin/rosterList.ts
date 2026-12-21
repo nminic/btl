@@ -2,6 +2,7 @@ import {
   ROSTER_TASKS,
   type DeactivationReason,
   type MembershipDue,
+  type RosterLetter,
   type RosterPaid,
   type RosterRow,
   type RosterTaskKind,
@@ -49,7 +50,7 @@ export function choiceInAddress(params: URLSearchParams): {
     kinds:
       kinds === null
         ? null
-        : new Set(SHOWN_TASKS.filter((kind) => kinds.split(',').includes(kind))),
+        : new Set(ROSTER_TASKS.filter((kind) => kinds.split(',').includes(kind))),
   }
 }
 
@@ -65,7 +66,7 @@ export function choiceOf(
 ): { operational: Operational | null; kinds: ReadonlySet<RosterTaskKind> } {
   const said = choiceInAddress(params)
   const own = said.operational === null ? remembered : said
-  const every: ReadonlySet<RosterTaskKind> = new Set(SHOWN_TASKS)
+  const every: ReadonlySet<RosterTaskKind> = new Set(ROSTER_TASKS)
 
   return {
     operational: own === null ? null : own.operational,
@@ -84,10 +85,10 @@ export function addressWithChoice(
 
   next.set(OPERATIONAL_PARAM, OPERATIONAL_IN_ADDRESS[operational])
 
-  if (SHOWN_TASKS.every((kind) => kinds.has(kind))) {
+  if (ROSTER_TASKS.every((kind) => kinds.has(kind))) {
     next.delete(KINDS_PARAM)
   } else {
-    next.set(KINDS_PARAM, SHOWN_TASKS.filter((kind) => kinds.has(kind)).join(','))
+    next.set(KINDS_PARAM, ROSTER_TASKS.filter((kind) => kinds.has(kind)).join(','))
   }
 
   return next
@@ -104,19 +105,6 @@ export const PRIORITY: Record<RosterTaskKind, number> = {
   photo: 1,
   unconfirmed: 2,
   reminder: 3,
-}
-
-/**
- * THE KINDS THE SCREEN DRAWS AND COUNTS UNTIL PHASE 4: every kind but the reminder (owner, 19.12.2026, „Vrsta
- * „Podsetnici” se ne prikazuje do faze 4. Dugme „Podsetnik za uplatu” stiže u fazi 4, pa do tada radna lista ima
- * četiri vrste i nikad ne nudi zadatak bez radnje. Ni broj „Zahteva akciju” do tada ne broji podsetnike.”). The
- * server keeps the rule and serves the task; only the drawing and the counting leave it out.
- */
-export const SHOWN_TASKS: readonly RosterTaskKind[] = ROSTER_TASKS.filter((kind) => kind !== 'reminder')
-
-/** The rows with only the tasks the screen draws, which is what every count and filter of the screen reads. */
-export function withTheTasksShown(rows: readonly RosterRow[]): RosterRow[] {
-  return rows.map((row) => ({ ...row, tasks: row.tasks.filter((task) => SHOWN_TASKS.includes(task.kind)) }))
 }
 
 /** The kinds a row has a task of, each once. */
@@ -335,13 +323,16 @@ export function seasonsOffered(first: number, onSale: number): number[] {
  */
 export const COLUMN_WIDTHS = {
   who: 13.7,
-  registered: 9.49,
+  /* WIDER THAN THE DRAFT v3 BY WHAT THE COLUMN AKCIJE GAVE UP (phase 4): its second line holds the age of an unconfirmed
+     registration, „Nepotvrđena · 14 d.” (owner, 20.12.2026), and Akcije holds three symbols where Komunikacija held
+     words. */
+  registered: 12.2,
   location: 9.96,
   phone: 11.59,
   membership: 18.2,
   referrals: 9.39,
   profile: 12.46,
-  communication: 15.21,
+  actions: 12.5,
 } as const
 
 export type RosterColumn = keyof typeof COLUMN_WIDTHS
@@ -351,7 +342,7 @@ export type RosterColumn = keyof typeof COLUMN_WIDTHS
  * (owner, 19.12.2026: „Moderator vidi samo kolone svog prava. Pravo samo nad Trkačkim profilom: ime i kolona
  * Profil ...”; „Moderator profila vidi i datum prijave”): the competitor and the day of registration to
  * any of the three rights, the location, the membership and the referrals to the members or the payments,
- * the telephone and the communication to the members, the profile to the members or the profiles
+ * the telephone and the actions to the members, the profile to the members or the profiles
  * (`RosterApi.Rights`, where the choices that are the assistant's reasoning are said).
  */
 export function columnsFor(rights: { members: boolean; payments: boolean; profiles: boolean }): RosterColumn[] {
@@ -364,7 +355,7 @@ export function columnsFor(rights: { members: boolean; payments: boolean; profil
     ...(rights.members ? (['phone'] as const) : []),
     ...(money ? (['membership', 'referrals'] as const) : []),
     ...(rights.members || rights.profiles ? (['profile'] as const) : []),
-    ...(rights.members ? (['communication'] as const) : []),
+    ...(rights.members ? (['actions'] as const) : []),
   ]
 }
 
@@ -414,4 +405,59 @@ export function tableColumns(columns: readonly RosterColumn[]): { key: RosterCol
   const whole = columns.reduce((sum, column) => sum + COLUMN_WIDTHS[column], 0)
 
   return columns.map((key) => ({ key, width: (COLUMN_WIDTHS[key] / whole) * 100 }))
+}
+
+/**
+ * WHETHER THE LETTER OF A ROW IS DUE, the one thing drawn orange in the column Akcije (the plan of 20.12.2026:
+ * „Narandžasto je samo pismo koje je dospelo (istekao link, dospeo podsetnik)”): a new link where his last one ran out,
+ * a reminder where the work list holds it. The tasks are the server's (`RosterApi`), and so is the letter.
+ */
+export function letterIsDue(row: RosterRow): boolean {
+  const dueAs: Record<RosterLetter, RosterTaskKind | null> = {
+    confirmation: 'unconfirmed',
+    reminder: 'reminder',
+    invitation: null,
+  }
+  const task = row.letter === undefined ? null : dueAs[row.letter]
+
+  return task !== null && row.tasks.some((one) => one.kind === task)
+}
+
+/** The parameter of the address that holds the sort by the column Akcije, and its two values. */
+export const SORT_PARAM = 'redosled'
+
+export type ActionsSort = 'ascending' | 'descending'
+
+const SORT_IN_ADDRESS = { ascending: 'akcije', descending: 'akcije-obrnuto' } satisfies Record<ActionsSort, string>
+
+/** What the address says of the sort, `null` while it says nothing the screen knows. */
+export function sortInAddress(params: URLSearchParams): ActionsSort | null {
+  const said = params.get(SORT_PARAM)
+
+  return said === SORT_IN_ADDRESS.ascending ? 'ascending' : said === SORT_IN_ADDRESS.descending ? 'descending' : null
+}
+
+/** The address with the next press on the head of Akcije written into it: none, then ascending, then descending. */
+export function addressWithTheNextSort(params: URLSearchParams): URLSearchParams {
+  const next = new URLSearchParams(params)
+
+  next.set(SORT_PARAM, SORT_IN_ADDRESS[sortInAddress(params) === 'ascending' ? 'descending' : 'ascending'])
+
+  return next
+}
+
+/**
+ * „SORTIRANJE PO AKCIJAMA (PO STANJU, NE PO IKONICI)” (the plan of 20.12.2026), in the order the owner chose on
+ * 21.12.2026, (f): „prvo dospela pisma, pa pisma koja mogu a nisu dospela, pa redovi bez pisma; unutar grupe najstarije
+ * poslednje slanje prvo, „nikad” pre svih; drugi klik obrće”. The last sending is the one of the letter the row offers.
+ * Rows the order cannot tell apart keep the order they came in, so a sort over the work list keeps its own order
+ * within a tie.
+ */
+export function inTheOrderOfActions(rows: readonly RosterRow[], sort: ActionsSort): RosterRow[] {
+  const step = (row: RosterRow) => (letterIsDue(row) ? 0 : row.letter !== undefined ? 1 : 2)
+  /* „Nikad” before every moment: the empty string is before every moment written the same way. */
+  const last = (row: RosterRow) => (row.letter === undefined ? '' : (row.lastSent?.[row.letter]?.at ?? ''))
+  const sign = sort === 'ascending' ? 1 : -1
+
+  return [...rows].sort((one, other) => sign * (step(one) - step(other) || last(one).localeCompare(last(other))))
 }

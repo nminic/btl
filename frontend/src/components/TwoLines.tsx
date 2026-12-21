@@ -38,6 +38,11 @@ export type TwoLinesColumn = {
   head: string
   /** Its width, in per cent of the table. */
   width: number
+  /**
+   * A column the table may be sorted by: the head becomes a button that asks for the next order, and the head says
+   * the order it stands in (`aria-sort`). The first such column is Akcije of the screen Takmičari (phase 4).
+   */
+  sort?: { order: 'ascending' | 'descending' | 'none'; label: string; onSort: () => void }
 }
 
 /**
@@ -65,8 +70,22 @@ export function TwoLinesTable({
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column.key} scope="col" className="two-lines__head">
-                {column.head}
+              <th
+                key={column.key}
+                scope="col"
+                className="two-lines__head"
+                aria-sort={column.sort === undefined ? undefined : column.sort.order}
+              >
+                {column.sort === undefined ? (
+                  column.head
+                ) : (
+                  <button type="button" className="two-lines__sort" aria-label={column.sort.label} onClick={column.sort.onSort}>
+                    {column.head}
+                    <span aria-hidden="true">
+                      {column.sort.order === 'ascending' ? ' ↑' : column.sort.order === 'descending' ? ' ↓' : ''}
+                    </span>
+                  </button>
+                )}
               </th>
             ))}
           </tr>

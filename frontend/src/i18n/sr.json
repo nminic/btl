@@ -2311,7 +2311,7 @@
       "membership": "Članstvo",
       "referrals": "Preporuke",
       "profile": "Profil",
-      "communication": "Komunikacija"
+      "actions": "Akcije"
     },
     "allSeasons": "Sve sezone",
     "confirmPayment": "Potvrdi uplatu",
@@ -2327,9 +2327,9 @@
     "addBio": "Dodaj biografiju",
     "addPhoto": "Dodaj fotografiju",
     "unconfirmedFor": {
-      "one": "Nepotvrđena · {count} dan",
-      "few": "Nepotvrđena · {count} dana",
-      "other": "Nepotvrđena · {count} dana"
+      "one": "Nepotvrđena · {count} d.",
+      "few": "Nepotvrđena · {count} d.",
+      "other": "Nepotvrđena · {count} d."
     },
     "sendInvitation": "Pošalji pozivnicu",
     "deleteRegistration": "Obriši prijavu",
@@ -2437,6 +2437,36 @@
       "theStatementLineIsNotHis": "Ova stavka više nije uparena sa ovom osobom. Osveži prozor.",
       "theMemberIsNotExempt": "Ova osoba više nije oslobođena za sezonu u prodaji. Osveži prozor.",
       "theFormIsNotComplete": "Nije izabrana nijedna stavka."
+    },
+    "sortByActions": "Poređaj po akcijama",
+    "actionOf": "{action}, {name}",
+    "letter": {
+      "reminder": "Podsetnik za uplatu",
+      "confirmation": "Nova potvrda maila",
+      "invitation": "Pošalji pozivnicu",
+      "newPassword": "Reset lozinke"
+    },
+    "deleteProfile": "Obriši profil",
+    "whatGoes": "Šta odlazi",
+    "whatGoesOf": {
+      "reminder": "Postojeće pismo sa podacima za uplatu članarine za {season}. godinu",
+      "confirmation": "Postojeće pismo sa linkom za potvrdu adrese, koji važi 7 dana",
+      "invitation": "Postojeća pozivnica sa linkom za postavljanje lozinke, koji važi 7 dana; prethodni link prestaje da važi",
+      "newPassword": "Postojeće pismo sa linkom za novu lozinku, koji važi 1 sat"
+    },
+    "lastSent": "Poslednje slanje",
+    "never": "nikad",
+    "lastSentAt": "Poslednje slanje: {moment}",
+    "nextInTheList": "Sledeći put u radnoj listi",
+    "nextReminder": "14 dana posle ovog slanja, ako do tada ne plati",
+    "send": "Pošalji",
+    "letterSent": "Pismo je poslato na {email}.",
+    "letterSentSomewhere": "Pismo je poslato.",
+    "registeredLine": "prijava {date}",
+    "letterRefused": {
+      "aNewerOneWent": "U međuvremenu je ovo pismo već poslato. Zatvori prozor i otvori ga ponovo.",
+      "notThisLetter": "Ovo pismo se ovom takmičaru više ne nudi.",
+      "thePostDidNotTakeIt": "Pošta trenutno ne prima poruke, pa pismo nije poslato. Pokušaj ponovo za koji minut."
     }
   },
   "eventTable": {

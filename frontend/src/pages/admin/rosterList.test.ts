@@ -20,7 +20,10 @@ import {
   pairedPaymentsOf,
   leftIn,
   standingIn,
-  withTheTasksShown,
+  addressWithTheNextSort,
+  inTheOrderOfActions,
+  letterIsDue,
+  sortInAddress,
   COLUMN_WIDTHS,
   type Operational,
 } from './rosterList'
@@ -28,7 +31,7 @@ import {
 const EVERY_KIND = new Set(['payment', 'bio', 'photo', 'unconfirmed', 'reminder'] as const)
 
 /** Every kind the screen draws until phase 4: all but the reminder (owner, 19.12.2026). */
-const EVERY_KIND_SHOWN = new Set(['payment', 'bio', 'photo', 'unconfirmed'] as const)
+const EVERY_KIND_SHOWN = new Set(['payment', 'bio', 'photo', 'unconfirmed', 'reminder'] as const)
 
 function row(over: Partial<RosterRow> & { competitorId: number }): RosterRow {
   return {
@@ -239,7 +242,7 @@ describe('the columns a reader is drawn', () => {
       'membership',
       'referrals',
       'profile',
-      'communication',
+      'actions',
     ])
     expect(columnsFor({ ...all, payments: false, profiles: false })).toEqual(columnsFor(all))
     expect(columnsFor({ members: false, payments: false, profiles: true })).toEqual(['who', 'registered', 'profile'])
@@ -330,16 +333,17 @@ describe('the choice the screen opens on', () => {
 describe('phase 2: what a season left says, and what it can be activated on again', () => {
   const PAID = { season: 2027, amount: 4800, currency: 'RSD' as const, recordedOn: '2026-11-04', recordedBy: 'N. N.' }
 
-  it('draws and counts no reminder until phase 4, and keeps every other task', () => {
+  it('draws and counts the reminder since phase 4, a man with two kinds once', () => {
     const rows = [
       row({ competitorId: 1, tasks: [{ kind: 'reminder', since: '2026-11-20' }] }),
       row({ competitorId: 2, tasks: [{ kind: 'reminder', since: '2026-11-20' }, { kind: 'bio', since: '2026-12-01' }] }),
+      row({ competitorId: 3 }),
     ]
 
-    expect(countsOf(withTheTasksShown(rows))).toEqual({
-      all: 2,
-      action: 1,
-      kinds: { payment: 0, bio: 1, photo: 0, unconfirmed: 0, reminder: 0 },
+    expect(countsOf(rows)).toEqual({
+      all: 3,
+      action: 2,
+      kinds: { payment: 0, bio: 1, photo: 0, unconfirmed: 0, reminder: 2 },
     })
   })
 
@@ -403,5 +407,50 @@ describe('the lines of a statement paired with a man', () => {
     expect(pairedPaymentsOf(row({ competitorId: 1, tasks }))).toEqual([
       { kind: 'payment', since: '2027-11-25', line: 7, amount: 4800, season: 2027 },
     ])
+  })
+})
+
+describe('phase 4: the letter of a row and the sort by Akcije', () => {
+  it('calls a letter due only where the work list holds the task of that same letter', () => {
+    /* A REMINDER TASK IS NO DUE LINK, and an expired link no due reminder: the task and the letter are two sources. */
+    expect(letterIsDue(row({ competitorId: 1, letter: 'reminder', tasks: [task('reminder', '2026-11-27')] }))).toBe(true)
+    expect(letterIsDue(row({ competitorId: 1, letter: 'confirmation', tasks: [task('unconfirmed', '2026-11-27')] }))).toBe(true)
+    expect(letterIsDue(row({ competitorId: 1, letter: 'confirmation', tasks: [task('reminder', '2026-11-27')] }))).toBe(false)
+    expect(letterIsDue(row({ competitorId: 1, letter: 'reminder', tasks: [task('unconfirmed', '2026-11-27')] }))).toBe(false)
+    expect(letterIsDue(row({ competitorId: 1, letter: 'invitation', tasks: [task('unconfirmed', '2026-11-27')] }))).toBe(false)
+    expect(letterIsDue(row({ competitorId: 1, tasks: [task('reminder', '2026-11-27')] }))).toBe(false)
+  })
+
+  it('puts the due letters first, then the ones that may go, then the rows with none, the oldest sending first and „nikad” before all', () => {
+    const dueOld = row({
+      competitorId: 1,
+      letter: 'reminder',
+      tasks: [task('reminder', '2026-11-27')],
+      lastSent: { reminder: { id: 1, at: '2026-11-01T10:00:00Z' } },
+    })
+    const dueNever = row({ competitorId: 2, letter: 'confirmation', tasks: [task('unconfirmed', '2026-11-27')] })
+    /* THE LAST SENDING OF ANOTHER LETTER THAN THE ROW'S OWN: a reset long ago is not his reminder's „nikad”. */
+    const mayNever = row({
+      competitorId: 3,
+      letter: 'reminder',
+      lastSent: { newPassword: { id: 9, at: '2026-01-01T10:00:00Z' } },
+    })
+    const mayRecent = row({ competitorId: 4, letter: 'invitation', lastSent: { invitation: { id: 2, at: '2026-12-01T10:00:00Z' } } })
+    const none = row({ competitorId: 5 })
+    const noneToo = row({ competitorId: 6 })
+
+    expect(inTheOrderOfActions([none, mayRecent, dueOld, noneToo, mayNever, dueNever], 'ascending').map((one) => one.competitorId))
+      .toEqual([2, 1, 3, 4, 5, 6])
+    expect(inTheOrderOfActions([none, mayRecent, dueOld, noneToo, mayNever, dueNever], 'descending').map((one) => one.competitorId))
+      .toEqual([5, 6, 4, 3, 1, 2])
+  })
+
+  it('keeps the sort in the address, the next press turning it, and reads nothing it does not know', () => {
+    expect(sortInAddress(new URLSearchParams(''))).toBeNull()
+    expect(sortInAddress(new URLSearchParams('redosled=nesto'))).toBeNull()
+    expect(sortInAddress(addressWithTheNextSort(new URLSearchParams('prikaz=svi')))).toBe('ascending')
+    expect(addressWithTheNextSort(new URLSearchParams('prikaz=svi')).get('prikaz')).toBe('svi')
+    expect(sortInAddress(addressWithTheNextSort(new URLSearchParams('redosled=akcije')))).toBe('descending')
+    expect(sortInAddress(addressWithTheNextSort(new URLSearchParams('redosled=akcije-obrnuto')))).toBe('ascending')
   })
 })
