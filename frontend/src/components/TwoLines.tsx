@@ -42,7 +42,14 @@ export type TwoLinesColumn = {
    * A column the table may be sorted by: the head becomes a button that asks for the next order, and the head says
    * the order it stands in (`aria-sort`). The first such column is Akcije of the screen Takmičari (phase 4).
    */
-  sort?: { order: 'ascending' | 'descending' | 'none'; label: string; onSort: () => void }
+  sort?: {
+    order: 'ascending' | 'descending' | 'none'
+    label: string
+    /** What the box under the pointer says of the head, where it says more than its name (the screen Takmičari: by which
+     *  detail of the column the table stands, owner, 21.12.2026, N3). */
+    tip?: string
+    onSort: () => void
+  }
 }
 
 /**
@@ -79,7 +86,13 @@ export function TwoLinesTable({
                 {column.sort === undefined ? (
                   column.head
                 ) : (
-                  <button type="button" className="two-lines__sort" aria-label={column.sort.label} onClick={column.sort.onSort}>
+                  <button
+                    type="button"
+                    className="two-lines__sort"
+                    aria-label={column.sort.label}
+                    title={column.sort.tip}
+                    onClick={column.sort.onSort}
+                  >
                     {column.head}
                     <span aria-hidden="true">
                       {column.sort.order === 'ascending' ? ' ↑' : column.sort.order === 'descending' ? ' ↓' : ''}

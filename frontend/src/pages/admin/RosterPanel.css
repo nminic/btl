@@ -1,0 +1,349 @@
+/* THE PANEL „FILTERI” AND THE ROW OF THE CHOICE OF THE SCREEN „TAKMIČARI”, PHASE 5a (`RosterPanel.tsx`; owner, 21.12.2026,
+   N1: „panel „Filteri” na računaru je preklop ispod dugmeta preko tabele”; the draft `finalno/takmicari-faza5-nacrt-v1.html`). */
+
+/* The box the panel hangs under, in the row of the tools beside the season. */
+.roster-panel {
+  position: relative;
+  flex: none;
+}
+
+/* THE BUTTON, as tall as the search and the season beside it and in their style (`Roster.css`, `.roster__season`); with a
+   filter chosen it says how many and wears the colour of attention, so a shut panel is seen as well (the draft: „Kad je
+   bar jedan filter izabran, piše „Filteri (2)” i ima narandžast okvir”). The number is in the words too, so the colour is
+   never the only sign. */
+.roster-panel__button {
+  display: inline-flex;
+  align-items: center;
+  block-size: var(--roster-tool);
+  padding-block: 0;
+  padding-inline: var(--space-12);
+  font: inherit;
+  font-size: 0.88rem;
+  color: var(--text);
+  white-space: nowrap;
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+  cursor: pointer;
+}
+
+.roster-panel__button--chosen {
+  border-color: var(--attention);
+  color: var(--attention);
+}
+
+.roster-panel__button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* THE PANEL ON A COMPUTER: under the button and over the table, which it does not push (owner, N1). Its right edge is the
+   button's, so it opens towards the table and never past the edge of the screen. */
+.roster-panel__sheet {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-6));
+  inset-inline-end: 0;
+  z-index: 5;
+  display: grid;
+  gap: var(--space-12);
+  inline-size: min(44rem, calc(100vw - 2 * var(--space-16)));
+  max-block-size: min(70vh, 44rem);
+  overflow-y: auto;
+  padding: var(--space-16);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+  font-size: 0.88rem;
+}
+
+.roster-panel__sheet:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* THE PANEL ON A TELEPHONE IS THE WHOLE SCREEN, its button at the foot within reach of a thumb (the draft, „5a. Telefon”). */
+.roster-panel__sheet--phone {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  inline-size: auto;
+  max-block-size: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  align-content: start;
+}
+
+.roster-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+
+.roster-panel__title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.roster-panel__close {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.roster-panel__says,
+.roster-panel__hint,
+.roster-panel__note {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.roster-panel__sort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.roster-panel__sort-label {
+  font-weight: 600;
+}
+
+.roster-panel__select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  block-size: var(--roster-tool);
+  padding-inline: var(--space-8);
+  font: inherit;
+  color: var(--text);
+  background-color: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+}
+
+.roster-panel__orders {
+  display: inline-flex;
+  gap: var(--space-6);
+}
+
+.roster-panel__order {
+  min-block-size: var(--row-control);
+  padding: 0 var(--space-10);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-round);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The direction chosen says so in words as well (`aria-pressed`), so its colour is never the only sign. */
+.roster-panel__order[aria-pressed='true'] {
+  border-color: var(--attention);
+  color: var(--attention);
+}
+
+.roster-panel__order:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.roster-panel__hint {
+  flex-basis: 100%;
+}
+
+.roster-panel__group {
+  display: grid;
+  gap: var(--space-8);
+  margin: 0;
+  padding: var(--space-12) 0 0;
+  border: 0;
+  border-block-start: 1px solid var(--border);
+}
+
+.roster-panel__legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.roster-panel__filter {
+  display: grid;
+  grid-template-columns: 11rem 1fr;
+  align-items: start;
+  gap: var(--space-4) var(--space-12);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+/* The legend of a filter is floated so it stands in the first column of its grid, beside its values. */
+.roster-panel__name {
+  float: inline-start;
+  padding: var(--space-4) 0 0;
+  color: var(--text-muted);
+}
+
+.roster-panel__values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6) var(--space-12);
+  grid-column: 2;
+  min-inline-size: 0;
+}
+
+.roster-panel__box {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-block-size: 24px;
+  cursor: pointer;
+}
+
+.roster-panel__box input {
+  inline-size: 14px;
+  block-size: 14px;
+  margin: 0;
+}
+
+.roster-panel__days,
+.roster-panel__places {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.roster-panel__day {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.roster-panel__mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 0 var(--space-4) 0 var(--space-10);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-round);
+}
+
+.roster-panel__unmark,
+.roster-choice__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.roster-panel__place {
+  inline-size: 12rem;
+  max-inline-size: 100%;
+  block-size: var(--roster-tool);
+  padding-inline: var(--space-10);
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+}
+
+.roster-panel__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  padding-block-start: var(--space-12);
+  border-block-start: 1px solid var(--border);
+}
+
+.roster-panel__foot .roster__action:disabled {
+  color: var(--quiet-link);
+  cursor: default;
+}
+
+/* ON A TELEPHONE every filter is a line that opens on a press and says what is chosen while it is shut. */
+.roster-panel__sheet--phone .roster-panel__filter {
+  grid-template-columns: 1fr;
+}
+
+.roster-panel__sheet--phone .roster-panel__values {
+  grid-column: 1;
+}
+
+.roster-panel__toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-8);
+  inline-size: 100%;
+  min-block-size: var(--row-control);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.roster-panel__toggle-chosen {
+  color: var(--text-muted);
+  text-align: end;
+}
+
+.roster-panel__sheet--phone .roster-panel__foot {
+  position: sticky;
+  inset-block-end: 0;
+  margin-inline: calc(-1 * var(--space-16));
+  margin-block-end: calc(-1 * var(--space-16));
+  padding: var(--space-12) var(--space-16);
+  background: var(--surface);
+}
+
+/* THE ROW OF THE CHOICE OVER THE TABLE: „Prikazano N od M”, a chip for every filter and for the sort, „Poništi filtere”. */
+.roster-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  margin-block-end: var(--space-12);
+  font-size: 0.8125rem;
+}
+
+.roster-choice__shown {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.roster-choice__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-inline-size: 100%;
+  padding-inline: var(--space-10) var(--space-2);
+  border: 1px solid var(--attention);
+  border-radius: var(--radius-round);
+  color: var(--text);
+}
+
+.roster-choice__words {
+  overflow-wrap: anywhere;
+}

@@ -282,6 +282,12 @@ describe('a sentence with a value put into it', () => {
       '? (RaceForTheRun.tsx)',
       /* What goes in the window before a letter, by the letter's kind (`rosterScreen.whatGoesOf.*`, the season in the
          reminder's): the key is built from the kind (phase 4 of „Takmičari”). */
+      /* The screen „Takmičari”, phase 5a (owner, 21.12.2026, P2 and N3): the head of a column says by which detail the table
+         stands (`rosterScreen.sort.chip.*`, the detail a word in the nominative after a colon); the panel names a filter
+         and a group with the chosen season in figures (`rosterScreen.panel.filter.*`, `rosterScreen.panel.group.*`), and
+         its chip and the chip of the sort carry the same words. None has a case to be wrong in. */
+      '? (Roster.tsx)',
+      '? (RosterPanel.tsx)',
       '? (RosterWindows.tsx)',
       /* The panel over a run from the calendar, moved unchanged out of `ReviewQueue.tsx` into the module both screens of
          results draw (phase 2 of „Događaji”, 21.12.2026): the same call, with the same values. */
@@ -763,6 +769,17 @@ describe('a sentence with a value put into it', () => {
       /* The day the work list takes a man next, said first and in no case, after the letter that went when his address
          was confirmed (owner, 21.12.2026, Takmičari faza 4, tačka k). */
       'rosterScreen.nextReminderOn <- formatNumericDate',
+      /* Phase 5a: the number of filters chosen and how many rows are shown of how many, in figures; a day of
+         registration after „od” and „do”, in figures; the name of a filter or of a town after „Ukloni”, which has no case
+         to be wrong in where it is a name; and how many the button of a telephone shows, in figures before „takmičara”,
+         which is the same word for one, a few and many. */
+      'rosterScreen.panel.buttonWith <- formatNumber',
+      'rosterScreen.panel.from <- formatNumericDate',
+      'rosterScreen.panel.removeFilter',
+      'rosterScreen.panel.removePlace',
+      'rosterScreen.panel.show',
+      'rosterScreen.panel.shown <- formatNumber',
+      'rosterScreen.panel.to <- formatNumericDate',
       'rosterScreen.paymentOf',
       'rosterScreen.paymentsOf',
       'rosterScreen.reactivateSays <- formatNumericDate, money',
