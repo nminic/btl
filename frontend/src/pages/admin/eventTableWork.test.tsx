@@ -62,10 +62,11 @@ const [FIRST, SECOND] = servedRaces.filter(
 const R1 = { ...FIRST, name: `${FIRST.name} 21K` }
 const R2 = { ...SECOND, name: `${SECOND.name} 10K` }
 const RACES = servedRaces.map((race) => (race.id === R1.id ? R1 : race.id === R2.id ? R2 : race))
-/** The counted result a correction would replace, and another member's result at the same race. */
-const COUNTED = must(servedResults.find((one) => one.raceId === R2.id), 'a result at the second race')
-const OTHER_AT_R2 = must(
-  servedResults.find((one) => one.raceId === R2.id && one.memberNumber !== COUNTED.memberNumber),
+/** The counted result a correction would replace, and another member's result at the same race, served FIRST: read by
+ *  the race alone, the correction would find the other member's. */
+const OTHER_AT_R2 = must(servedResults.find((one) => one.raceId === R2.id), 'a result at the second race')
+const COUNTED = must(
+  servedResults.find((one) => one.raceId === R2.id && one.memberNumber !== OTHER_AT_R2.memberNumber),
   'another member at the second race',
 )
 /** Another past event, which a member chose for a new race of his. */
@@ -131,7 +132,8 @@ const E = {
   date: '2026-07-10',
   subjectId: String(COPY.id),
   subject: COPY.name,
-  memberNumber: '000903',
+  /* A member with results at other events and none at this one: asked of any event, he would seem to have one. */
+  memberNumber: must(COUNTED.memberNumber, 'n'),
   who: 'Đorđe Peti',
   body: 'Nisam trčao, ali sam navijao ceo dan.',
 }
@@ -166,7 +168,10 @@ const G = run({
 const H = { ...COMMENT, id: '508', date: '2026-07-01', subjectId: String(TRAINING.id), subject: TRAINING.name }
 const I = { ...TEAM_ITEM, id: '509', date: '2026-07-01' }
 
-const WAITING = [A, B, C, D, E, F, G, H, I]
+/* A results row naming no run at all (V10 permits it, nothing writes one): no race and no day, neither drawn nor counted. */
+const J = run({ id: '510', date: '2026-07-01', memberNumber: '000907', who: 'Jovan Bez Trke', subject: 'Bez trke', raceId: null, raceDate: null, distanceKm: null, ascentM: null, descentM: null, seconds: null })
+
+const WAITING = [A, B, C, D, E, F, G, H, I, J]
 
 const servers: (() => void)[] = []
 
@@ -394,6 +399,53 @@ describe('the window of a report', () => {
       'Sezona 2027 je zamrznuta: rezultat ide na profil',
     )
   }, SLOW)
+
+  it('says nothing of a freeze the record has not written down, whatever the year', async () => {
+    const user = setupUser()
+    const race2027 = must(servedRaces.find((race) => race.date.startsWith('2027')), 'a race of 2027')
+    const late = run({ id: '600', date: '2026-07-06', memberNumber: '000906', who: 'Zoran Kasni', subject: race2027.name, raceId: race2027.id, raceDate: race2027.date, seconds: 4000 })
+
+    theServer([late])
+    serving((path) => (path === '/api/frozen-seasons' ? json([]) : null))
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Zoran Kasni, ${race2027.name}` }))
+
+    const window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${race2027.name}` })
+
+    expect(window).not.toHaveTextContent('zamrznuta')
+    expect(window).not.toHaveTextContent('pre prve sezone')
+  }, SLOW)
+})
+
+describe('the sentences of the season over the list and the row', () => {
+  it('says on 1 January what is being booked while the freeze has not written the season down', async () => {
+    theServer()
+    serving((path) => (path === '/api/frozen-seasons' ? json([]) : null))
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2028-01-01')
+
+    expect(await screen.findByText('Do 16:00 se proknjižava sve što je stiglo do 10:00.')).toBeInTheDocument()
+  }, SLOW)
+
+  it('says nothing of it once the freeze has written the season down', async () => {
+    theServer()
+    serving((path) => (path === '/api/frozen-seasons' ? json([{ season: 2027 }]) : null))
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2028-01-01')
+
+    await screen.findByRole('treegrid', { name: 'Događaji (administracija)' })
+    expect(screen.queryByText('Do 16:00 se proknjižava sve što je stiglo do 10:00.')).toBeNull()
+  }, SLOW)
+
+  it('says above the row being entered that the race is before the first season', async () => {
+    const user = setupUser()
+
+    theServer()
+    await opened()
+    await user.click(screen.getByRole('button', { name: `+ Rezultat: ${R1.name}` }))
+
+    expect(
+      await screen.findByText('Trka je pre prve sezone lige: rezultat ostaje u istoriji i ne ulazi ni u jednu tabelu.'),
+    ).toBeInTheDocument()
+  }, SLOW)
 })
 
 describe('the window of the comments', () => {
@@ -451,6 +503,24 @@ describe('a deletion', () => {
     await user.click(screen.getByRole('button', { name: `Obriši događaj ${E3.name}` }))
 
     expect(await screen.findByRole('dialog', { name: 'Obriši događaj?' })).not.toHaveTextContent('prijav')
+  }, SLOW)
+
+  it('names the correction a result takes, and only of that member', async () => {
+    const user = setupUser()
+    const whose = (one: (typeof servedResults)[number]) => `${one.runner.firstName} ${one.runner.lastName}`
+
+    theServer()
+    await opened(`${ADDRESS}?prikaz=dogadjaji&godina=${E1.date.slice(0, 4)}`)
+    await user.click(screen.getByRole('button', { name: `Raširi: ${E1.name}` }))
+
+    await user.click(screen.getByRole('button', { name: `Obriši rezultat ${whose(COUNTED)}, ${R2.name}` }))
+    const ask = await screen.findByRole('dialog', { name: 'Obriši rezultat?' })
+
+    expect(ask).toHaveTextContent('Sa rezultatom odlazi i 1 ispravka koja čeka.')
+    await user.click(within(ask).getByRole('button', { name: 'Odustani' }))
+
+    await user.click(screen.getByRole('button', { name: `Obriši rezultat ${whose(OTHER_AT_R2)}, ${R2.name}` }))
+    expect(await screen.findByRole('dialog', { name: 'Obriši rezultat?' })).not.toHaveTextContent('ispravk')
   }, SLOW)
 
   it('names the reports a race takes, and only that race’s', async () => {
