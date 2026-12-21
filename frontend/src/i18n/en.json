@@ -2686,6 +2686,10 @@
     "deleteNamed": "Delete the team {team}",
     "deleteAsk": "Delete the team?",
     "deleteYes": "Delete",
+    "discardAsk": "Discard the correction?",
+    "discardSays": "What you typed in the correction has not been sent and is lost when the window closes.",
+    "discardYes": "Discard",
+    "discardKeep": "Keep correcting",
     "cancel": "Cancel",
     "deleteWho": {
       "one": "{team} · {count} member",

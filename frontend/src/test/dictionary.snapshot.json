@@ -2686,6 +2686,10 @@
     "deleteNamed": "Obriši tim {team}",
     "deleteAsk": "Obriši tim?",
     "deleteYes": "Obriši",
+    "discardAsk": "Odbaciti ispravku?",
+    "discardSays": "Ono što si otkucao u ispravci nije poslato i gubi se kad se prozor zatvori.",
+    "discardYes": "Odbaci",
+    "discardKeep": "Nastavi sa ispravkom",
     "cancel": "Odustani",
     "deleteWho": {
       "one": "{team} · {count} član",

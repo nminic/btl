@@ -284,6 +284,55 @@ describe('the screen „Timovi”', () => {
     server.stop()
   }, SLOW)
 
+  it('asks „Odbaciti ispravku?” before it closes over a correction that was typed and not sent, by the button and by Escape, and loses it on „Odbaci”', async () => {
+    const server = serving()
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+
+    const open = async () => {
+      await user.click(within(rowOf('Fruškogorski vukovi')).getByRole('button', { name: 'Fruškogorski vukovi' }))
+
+      return screen.findByRole('dialog', { name: 'Predlog tima: Fruškogorski vukovi' })
+    }
+    const asking = () => screen.queryByRole('dialog', { name: 'Odbaciti ispravku?' })
+
+    /* A correction opened and left as the member sent it is nothing typed: the window closes without a question. */
+    let window = await open()
+    await user.click(within(window).getByRole('button', { name: 'Ispravi' }))
+    await user.click(within(window).getByRole('button', { name: 'Zatvori' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    window = await open()
+    await user.click(within(window).getByRole('button', { name: 'Ispravi' }))
+    const name = within(window).getByLabelText('Naziv tima')
+    await user.clear(name)
+    await user.type(name, 'Fruškogorski orlovi')
+
+    /* The button asks, and „Nastavi sa ispravkom” goes back to the card with the correction as it was typed. */
+    await user.click(within(window).getByRole('button', { name: 'Zatvori' }))
+    expect(await screen.findByRole('dialog', { name: 'Odbaciti ispravku?' })).toBeInTheDocument()
+    await user.click(within(must(asking(), 'the question')).getByRole('button', { name: 'Nastavi sa ispravkom' }))
+    expect(asking()).toBeNull()
+    expect(within(window).getByLabelText('Naziv tima')).toHaveValue('Fruškogorski orlovi')
+
+    /* Escape asks the same, and sends nothing to the server: the question is the only thing that happens. */
+    await user.keyboard('{Escape}')
+    await screen.findByRole('dialog', { name: 'Odbaciti ispravku?' })
+    expect(within(window).getByLabelText('Naziv tima')).toHaveValue('Fruškogorski orlovi')
+
+    await user.click(within(must(asking(), 'the question')).getByRole('button', { name: 'Odbaci' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(server.asked.filter((one) => one.init?.method !== undefined && one.init.method !== 'GET')).toEqual([])
+
+    /* And what was typed is lost: the window opened again, a correction starts from the member's own words. */
+    window = await open()
+    await user.click(within(window).getByRole('button', { name: 'Ispravi' }))
+    expect(within(window).getByLabelText('Naziv tima')).toHaveValue('Fruškogorski vukovi')
+
+    server.stop()
+  }, SLOW)
+
   it('deletes a team from the column Akcije, after asking, through the route of the old screen', async () => {
     const deleted: string[] = []
     const server = serving([], (path, init) => {

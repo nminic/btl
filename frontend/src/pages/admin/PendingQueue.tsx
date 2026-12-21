@@ -693,6 +693,7 @@ export function PendingQueue({
   onlyItem,
   onlyAbout,
   warningOf,
+  unsent,
 }: {
   queue: Queue
   only?: string
@@ -706,6 +707,14 @@ export function PendingQueue({
   /** A sentence of warning a card carries in its head, or nothing (R4, 3: „Autor više nema odobren rezultat na ovom
    *  događaju.”); it changes nothing the card does, both decisions stay. */
   warningOf?: (one: PendingItem) => string | null
+  /**
+   * Written on every render with whether a correction of a team is open on a card shown AND differs from what the member
+   * sent, which is what is typed and not sent (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)", (a)): the
+   * window that holds this card asks „Odbaciti ispravku?" before it closes while it is true. A ref and not a state, as
+   * `tabStop` and `listed` are: the window reads it at the moment of the press that closes it, and a render it would ask for
+   * is one the press cannot wait for.
+   */
+  unsent?: { current: boolean }
 }) {
   /* IN A WINDOW OVER A TABLE, one member's items (`only`, „Takmičari”), one item (`onlyItem`, „Timovi”) or one record's
      items (`onlyAbout`, „Događaji”): no heading of its own and no „Odobri sve”. */
@@ -1679,6 +1688,12 @@ export function PendingQueue({
 
           tabStop.current = stop
           listed.current = waiting.map((one) => one.id)
+
+          if (unsent !== undefined) {
+            unsent.current = waiting.some(
+              (one) => correcting.has(one.id) && TEAM_FIELDS.some((field) => teamOn(one)[field] !== proposed(one)[field]),
+            )
+          }
 
           /** What a card is called on the screen: the team's name as it will be if the card is taken,
            *  the subject for every other queue. One home for the heading of a card and for the sentence
