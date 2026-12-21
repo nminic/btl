@@ -210,6 +210,8 @@ describe('the windows of the row, opened from the page (C2, Master 5.4)', () => 
     const window = await screen.findByRole('dialog', { name: 'Sve sezone: Vladan Đurišić' })
 
     expect(within(window).getByText(sr.admin.pastSeasonsCannotBeChanged)).toBeVisible()
+    await user.click(within(window).getByRole('button', { name: 'Zatvori' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
     server.stop()
   }, SLOW)
