@@ -25,86 +25,12 @@ afterEach(() => {
 })
 
 /**
- * THE CELL IS MEASURED THROUGH THE SCREEN OF TEAMS SINCE B107, AND THIS IS THE SECOND TIME
- * IT HAS MOVED.
- *
- * <p>It was the events screen until 11.08.2026 and the members screen until 26.09.2026. Both
- * times the reason was the same shape: the screen stopped having a cell, and the cases had to
- * follow it rather than be deleted with it. The members screen lost its town cell because
- * there is no `PUT /api/competitors/{memberNumber}` for it to write to (see the note on
- * `admin/AdminMembers.tsx`), so the cell was writing a correction nobody could keep.
- *
- * <p><b>`admin/AdminTeams.tsx:338` is where it lives now</b>, and it is the same field under
- * the same label - `city`, „Mesto" - so nothing about these three cases changes except the
- * address they open. The first move taught this file what happens otherwise, and that note
- * is still below on the Enter case: a screen losing a caller quietly loses a guard, and
- * Enter went untested for a month and a half that way.
+ * THE TOWN OF A TEAM IS NOT A CELL ANY MORE (phase 3 of the screen „Timovi”, the plan of 20.12.2026: „Promena mesta i države u samoj
+ * ćeliji” goes to the window „Podaci tima”, and „tabela je samo za čitanje”). The three cases that measured the cell through the
+ * old screen of teams went with it; the cell itself (Enter, Escape, a value left as it was) is measured on its own in
+ * `admin/entityForms.test.tsx`, and the window that took its place in `admin/teamTableScreen.test.tsx`.
  */
 describe('changing data in administration', () => {
-  it('changes a value in the row it sits in, and keeps it', async () => {
-    const user = setupUser()
-    renderAt('/sr/administracija/timovi', 'superadmin')
-
-    const table = await screen.findByRole('table', { name: 'Timovi' })
-    const row = at(within(table).getAllByRole('row'), 1)
-    // Named, because the row also carries the control that opens the whole
-    // record on a form.
-    const city = within(row).getByRole('button', { name: /^Mesto:/ })
-    const before = must(city.textContent, 'the place on the row')
-
-    await user.click(city)
-    const box = within(row).getByRole('textbox')
-    await user.clear(box)
-    await user.type(box, 'Vršac')
-    await user.tab()
-
-    /* AWAITED: the town is written to the server (`PUT /api/teams/{id}`) and the row draws what the list
-       holds when it is read again, so the cell shows the new town on the answer and not on the press. */
-    await waitFor(() => {
-      expect(within(row).getByRole('button', { name: /^Mesto:/ })).toHaveTextContent('Vršac')
-    })
-    expect(within(row).getByRole('button', { name: /^Mesto:/ })).not.toHaveTextContent(before)
-}, SLOW)
-
-  it('takes Enter as done, without reaching for the mouse', async () => {
-    /* The cell used to be tested through the events screen, whose town stopped
-       being a cell on 11.08.2026 (it carries a country now, and a cell writes
-       one field). Enter went untested with it, which is how a screen losing a
-       caller quietly loses a guard. */
-    const user = setupUser()
-    renderAt('/sr/administracija/timovi', 'superadmin')
-
-    const table = await screen.findByRole('table', { name: 'Timovi' })
-    const row = at(within(table).getAllByRole('row'), 1)
-
-    await user.click(within(row).getByRole('button', { name: /^Mesto:/ }))
-    const box = within(row).getByRole('textbox')
-    await user.clear(box)
-    await user.type(box, 'Kikinda{Enter}')
-
-    await waitFor(() => {
-      expect(within(row).getByRole('button', { name: /^Mesto:/ })).toHaveTextContent('Kikinda')
-    })
-}, SLOW)
-
-  it('lets an edit be abandoned', async () => {
-    const user = setupUser()
-    renderAt('/sr/administracija/timovi', 'superadmin')
-
-    const table = await screen.findByRole('table', { name: 'Timovi' })
-    const row = at(within(table).getAllByRole('row'), 1)
-    const before = must(
-      within(row).getByRole('button', { name: /^Mesto:/ }).textContent,
-      'the place on the row',
-    )
-
-    await user.click(within(row).getByRole('button', { name: /^Mesto:/ }))
-    await user.type(within(row).getByRole('textbox'), 'nešto')
-    await user.keyboard('{Escape}')
-
-    expect(within(row).getByRole('button', { name: /^Mesto:/ })).toHaveTextContent(before)
-  })
-
   it('changes the place of an event on its form and nowhere else', async () => {
     /* The town was a cell until 11.08.2026, and stopped being one when it began
        carrying the country it is in (forms/types.ts). A cell writes one field
