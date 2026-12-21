@@ -559,6 +559,38 @@ describe('where the focus goes from the open panel (V2, WCAG 2.2 2.4.11)', () =>
     server.stop()
   }, SLOW)
 
+  it('a control of the panel that is switched off under the focus gives the focus to the panel, and one that does not leave it alone (VK2-1)', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    renderAt(`${ADDRESS}?prikaz=svi&viber=da`, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Filteri (1)' }))
+
+    const clear = within(panel()).getByRole('button', { name: 'Poništi filtere' })
+
+    /* What Chrome does when the press switches the button off: the blur has a null `relatedTarget` and the focus is on the body. */
+    clear.focus()
+    act(() => clear.blur())
+    await waitFor(() => expect(panel()).toHaveFocus())
+
+    /* The window losing the focus blurs the same way and leaves the focus on its control: that is left alone. */
+    const sort = within(panel()).getByRole('combobox', { name: 'Poređaj po' })
+
+    sort.focus()
+    fireEvent.blur(sort)
+    await new Promise((resolve) => window.setTimeout(resolve, 20))
+    expect(sort).toHaveFocus()
+
+    /* A panel that was shut in the turn between has nothing to give the focus to. */
+    act(() => sort.blur())
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await new Promise((resolve) => window.setTimeout(resolve, 20))
+    expect(screen.queryByRole('dialog', { name: 'Filteri' })).toBeNull()
+
+    server.stop()
+  }, SLOW)
+
   it('on a telephone the focus walks round inside the panel both ways, and Esc gives it back to the button', async () => {
     window.matchMedia = matchingMedia((query) => query === PHONE_PANEL)
 
