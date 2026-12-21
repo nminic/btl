@@ -546,7 +546,7 @@ describe('a new sponsor, in one window with its logo', () => {
 
     expect(
       window.getByText(
-        'Novi sponzor nastaje isključen: ne stoji ni u boksu ni u traci dok ga ne uključiš u njegovom redu. Tako možeš da ga pogledaš pre nego što ga vide posetioci.',
+        'Novi sponzor se dodaje isključen, pa ne stoji ni u boksu ni u traci dok ga ne uključiš u njegovom redu. Tako možeš da ga pogledaš pre nego što ga vide posetioci.',
       ),
     ).toBeVisible()
     expect(window.queryByRole('checkbox', { name: /Sponzor dana|traci/ })).toBeNull()
@@ -652,14 +652,14 @@ describe('the window „Podaci sponzora”', () => {
 
     expect(
       within(await screen.findByRole('dialog', { name: 'Podaci sponzora: Planinar plus' })).getByText(
-        'Glavni sponzor je najviše jedan. Ako ovo označiš, sponzor Volt prestaje da bude glavni, a ovaj sponzor ide prvi u traci i dvaput češće u boksu.',
+        'Glavni može biti samo jedan sponzor. Ako ovo označiš, sponzor Volt prestaje da bude glavni, a ovaj sponzor stoji prvi u traci i dvaput češće se smenjuje u boksu.',
       ),
     ).toBeVisible()
 
     await user.click(screen.getByRole('button', { name: 'Zatvori' }))
     await user.click(within(rowOf(await theList(), 'Volt')).getByRole('button', { name: 'Volt' }))
 
-    expect(within(await screen.findByRole('dialog', { name: 'Podaci sponzora: Volt' })).queryByText(/Glavni sponzor je najviše jedan/)).toBeNull()
+    expect(within(await screen.findByRole('dialog', { name: 'Podaci sponzora: Volt' })).queryByText(/Glavni može biti samo jedan sponzor/)).toBeNull()
   }, SLOW)
 
   it('names no main sponsor where there is none, though a sponsor stands first', async () => {
@@ -671,7 +671,7 @@ describe('the window „Podaci sponzora”', () => {
 
     expect(
       within(await screen.findByRole('dialog', { name: 'Podaci sponzora: Planinar plus' })).getByText(
-        'Glavni sponzor je najviše jedan. Ako ovo označiš, ovaj sponzor ide prvi u traci i dvaput češće u boksu.',
+        'Glavni može biti samo jedan sponzor. Ako ovo označiš, ovaj sponzor stoji prvi u traci i dvaput češće se smenjuje u boksu.',
       ),
     ).toBeVisible()
   }, SLOW)

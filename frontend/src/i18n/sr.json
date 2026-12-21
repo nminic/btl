@@ -2692,10 +2692,10 @@
     "noStripToday": "Traka sponzora se danas ne prikazuje.",
     "close": "Zatvori",
     "dataTitle": "Podaci sponzora: {name}",
-    "mainTakesOver": "Glavni sponzor je najviše jedan. Ako ovo označiš, sponzor {old} prestaje da bude glavni, a ovaj sponzor ide prvi u traci i dvaput češće u boksu.",
-    "mainAlone": "Glavni sponzor je najviše jedan. Ako ovo označiš, ovaj sponzor ide prvi u traci i dvaput češće u boksu.",
+    "mainTakesOver": "Glavni može biti samo jedan sponzor. Ako ovo označiš, sponzor {old} prestaje da bude glavni, a ovaj sponzor stoji prvi u traci i dvaput češće se smenjuje u boksu.",
+    "mainAlone": "Glavni može biti samo jedan sponzor. Ako ovo označiš, ovaj sponzor stoji prvi u traci i dvaput češće se smenjuje u boksu.",
     "logoField": "Logo (PNG, WebP ili JPEG, sa providnom pozadinom)",
-    "startsOff": "Novi sponzor nastaje isključen: ne stoji ni u boksu ni u traci dok ga ne uključiš u njegovom redu. Tako možeš da ga pogledaš pre nego što ga vide posetioci.",
+    "startsOff": "Novi sponzor se dodaje isključen, pa ne stoji ni u boksu ni u traci dok ga ne uključiš u njegovom redu. Tako možeš da ga pogledaš pre nego što ga vide posetioci.",
     "saved": "Sponzor {name} je sačuvan.",
     "savedLogoNot": "Sponzor {name} je sačuvan, ali logo nije. Izaberi logo ponovo."
   }

@@ -2692,10 +2692,10 @@
     "noStripToday": "The strip of sponsors is not shown today.",
     "close": "Close",
     "dataTitle": "Sponsor details: {name}",
-    "mainTakesOver": "There is at most one main sponsor. If you tick this, the sponsor {old} stops being the main one, and this sponsor goes first in the strip and twice as often in the box.",
-    "mainAlone": "There is at most one main sponsor. If you tick this, this sponsor goes first in the strip and twice as often in the box.",
+    "mainTakesOver": "Only one sponsor can be the main one. If you tick this, the sponsor {old} stops being the main one, and this sponsor comes first in the strip and takes its turn in the box twice as often.",
+    "mainAlone": "Only one sponsor can be the main one. If you tick this, this sponsor comes first in the strip and takes its turn in the box twice as often.",
     "logoField": "Logo (PNG, WebP or JPEG, with a transparent background)",
-    "startsOff": "A new sponsor starts switched off: it stands neither in the box nor in the strip until you switch it on in its row. That way you can look at it before visitors see it.",
+    "startsOff": "A new sponsor is added switched off, so it appears neither in the box nor in the strip until you switch it on in its row. That way you can check it before visitors see it.",
     "saved": "The sponsor {name} is saved.",
     "savedLogoNot": "The sponsor {name} is saved, but the logo is not. Choose the logo again."
   }
