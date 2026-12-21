@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Prompt } from '../../components/Prompt'
 import { outsideHost, outsideLink } from '../../data/outsideLink'
 import { raceKind } from '../../data/raceKind'
@@ -39,10 +39,11 @@ function inAField(target: EventTarget): boolean {
 
 /**
  * ONE KEY PRESSED IN A WINDOW: the four letters press the window's OWN control that says the letter in its box, so a key
- * is never a second door with rules of its own (the old queue's `onRowKey`, the same words).
+ * is never a second door with rules of its own (the old queue's `onRowKey`, the same words). Heard on the whole window,
+ * its heading included, because the window opens with the focus on its heading (`Prompt`), and never from a field.
  */
-function pressTheKeyedControl(pressed: KeyboardEvent<HTMLElement>): void {
-  if (pressed.altKey || pressed.ctrlKey || pressed.metaKey || inAField(pressed.target)) {
+function pressTheKeyedControl(pressed: KeyboardEvent, within: HTMLElement): void {
+  if (pressed.altKey || pressed.ctrlKey || pressed.metaKey || pressed.target === null || inAField(pressed.target)) {
     return
   }
 
@@ -52,12 +53,39 @@ function pressTheKeyedControl(pressed: KeyboardEvent<HTMLElement>): void {
     return
   }
 
-  const control = pressed.currentTarget.querySelector<HTMLElement>(`[data-key="${key}"]`)
+  const control = within.querySelector<HTMLElement>(`[data-key="${key}"]`)
 
   if (control !== null) {
     pressed.preventDefault()
     control.click()
   }
+}
+
+/** The letters of the window, heard on the dialog that holds `body` for as long as it stands. */
+function useTheKeysOfTheWindow() {
+  const body = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const dialog = body.current?.closest<HTMLElement>('[role="dialog"]')
+
+    if (dialog === null || dialog === undefined) {
+      return
+    }
+
+    const hear = (pressed: KeyboardEvent) => {
+      if (body.current !== null) {
+        pressTheKeyedControl(pressed, body.current)
+      }
+    }
+
+    dialog.addEventListener('keydown', hear)
+
+    return () => {
+      dialog.removeEventListener('keydown', hear)
+    }
+  }, [])
+
+  return body
 }
 
 /** What a task is called when the window says which comes next. */
@@ -121,6 +149,7 @@ export function RunWindow({
           written: writtenFrom(figures),
         },
   )
+  const body = useTheKeysOfTheWindow()
   const working = outFor === one.id
   const proof = cardPictureOf(one, proofs)
   const day = one.raceDate ?? race?.date ?? null
@@ -150,7 +179,7 @@ export function RunWindow({
       onDecline={onClose}
       working={working ? t('results.sending') : undefined}
     >
-      <div className="event-work" onKeyDown={pressTheKeyedControl}>
+      <div className="event-work" ref={body}>
         <p className="event-work__who">
           {[
             t('eventTable.work.sentBy', {

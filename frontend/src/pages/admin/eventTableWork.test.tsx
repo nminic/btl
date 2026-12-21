@@ -1,0 +1,517 @@
+import { act, configure, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { clearResourceCache } from '../../data/client'
+import { formatDuration } from '../../i18n/format'
+import { must } from '../../test/at'
+import servedComments from '../../test/mock/comments.json'
+import servedEvents from '../../test/mock/events.json'
+import servedRaces from '../../test/mock/races.json'
+import servedResults from '../../test/mock/results.json'
+import servedRunners from '../../test/mock/results/runners.json'
+import servedVerification from '../../test/mock/verification.json'
+import { renderAt } from '../../test/render'
+import { serverThat, type Asked } from '../../test/serverAnswers'
+import { SLOW } from '../../test/slow'
+import { setupUser } from '../../test/user'
+
+/**
+ * THE SCREEN „DOGAĐAJI”, PHASE 2: THE WORK LIST (the plan of 20.12.2026, „Faza 2: radna lista. „Zahteva akciju” sa četiri
+ * vrste, prozori Prijava rezultata, Ispravka i Upiši trku sa svim današnjim radnjama i prečicama, … broj uz „Događaji”
+ * bez nule, rečenice zamrznute sezone”; owner, 21.12.2026, PDL „Događaji faza 2 (radna lista)”, (a) and (b)).
+ *
+ * <p>The set-up holds both states of every axis the list reads: all four kinds, two kinds on one event and two of one kind
+ * on one race; a correction whose race holds another member's result as well; a new race on its own and one under the
+ * event its member chose; a comment whose author has a result at the event and one whose author has none there; a
+ * comment on a training, which the screen does not draw, and an item of another queue, neither counted; the day a run was
+ * run apart from the day it was sent; an edition whose earlier edition has comments of its own.
+ */
+
+const ADDRESS = '/sr/administracija/dogadjaji-pregled'
+const TODAY = '2026-07-11'
+
+configure({ asyncUtilTimeout: SLOW / 2 })
+
+/** One item as `/api/verification` serves it, loosely: the mock's own type knows only the values it happens to hold. */
+type Served = Record<string, unknown>
+
+const json = (body: unknown): Response =>
+  new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+
+/** The two races of a past event, each with results of two members or more. */
+const E1 = must(
+  servedEvents.find((event) => {
+    const mine = servedRaces.filter((race) => race.eventId === event.id)
+
+    return (
+      event.date < TODAY &&
+      event.kind === 'race' &&
+      mine.length >= 2 &&
+      mine.filter((race) => new Set(servedResults.filter((one) => one.raceId === race.id).map((one) => one.memberNumber)).size >= 2)
+        .length >= 2
+    )
+  }),
+  'a past event of two races with two members at each',
+)
+const [FIRST, SECOND] = servedRaces.filter(
+  (race) =>
+    race.eventId === E1.id &&
+    new Set(servedResults.filter((one) => one.raceId === race.id).map((one) => one.memberNumber)).size >= 2,
+) as [(typeof servedRaces)[number], (typeof servedRaces)[number]]
+/* The sample names every race of an event as the event; the races of the first event are served under names of their
+   own, so a word about one race cannot be read off the other. */
+const R1 = { ...FIRST, name: `${FIRST.name} 21K` }
+const R2 = { ...SECOND, name: `${SECOND.name} 10K` }
+const RACES = servedRaces.map((race) => (race.id === R1.id ? R1 : race.id === R2.id ? R2 : race))
+/** The counted result a correction would replace, and another member's result at the same race. */
+const COUNTED = must(servedResults.find((one) => one.raceId === R2.id), 'a result at the second race')
+const OTHER_AT_R2 = must(
+  servedResults.find((one) => one.raceId === R2.id && one.memberNumber !== COUNTED.memberNumber),
+  'another member at the second race',
+)
+/** Another past event, which a member chose for a new race of his. */
+const E3 = must(
+  servedEvents.find((one) => one.kind === 'race' && one.date < TODAY && one.id !== E1.id && servedRaces.some((race) => race.eventId === one.id)),
+  'another past event',
+)
+/** An edition copied from an earlier one, both with comments of their own. */
+const COPY = must(servedEvents.find((one) => one.id === 1120), 'the edition 2027 of Šidski novogodišnji maraton')
+const TRAINING = must(servedEvents.find((one) => one.kind === 'gathering'), 'a gathering, which the screen does not draw')
+
+const COMMENT: Served = must(servedVerification.find((one) => one.queue === 'comments'), 'a comment in the mock')
+/** Two members of the league with no result anywhere, so a search finds them by a report alone. */
+const ANA = { memberNumber: '000901', firstName: 'Ana', lastName: 'Prva' }
+const BOJAN = { memberNumber: '000902', firstName: 'Bojan', lastName: 'Drugi' }
+const TEAM_ITEM = must(servedVerification.find((one) => one.queue === 'teams'), 'a team item in the mock')
+
+function run(over: Served): Served {
+  return {
+    ...COMMENT,
+    queue: 'results',
+    kind: '',
+    subjectId: '',
+    body: '',
+    rating: { organisation: 0, value: 0, ambience: 0 },
+    raceKind: 'distance',
+    distanceKm: 10,
+    ascentM: 50,
+    descentM: 50,
+    eventKind: 'race',
+    ...over,
+  }
+}
+
+/* The reports: two at the first race, by two members, sent on two days. */
+const A = run({ id: '501', date: '2026-07-05', memberNumber: ANA.memberNumber, who: 'Ana Prva', subject: R1.name, raceId: R1.id, raceDate: R1.date, seconds: 3600 })
+const B = run({ id: '502', date: '2026-07-08', memberNumber: BOJAN.memberNumber, who: 'Bojan Drugi', subject: R1.name, raceId: R1.id, raceDate: R1.date, seconds: 3700 })
+/* A correction of a counted result, the oldest task of the list. */
+const C = run({
+  id: '503',
+  date: '2026-07-02',
+  kind: 'correction',
+  memberNumber: must(COUNTED.memberNumber, 'a member number'),
+  who: 'Cvetko Treći',
+  subject: R2.name,
+  raceId: R2.id,
+  raceDate: R2.date,
+  seconds: COUNTED.seconds + 100,
+})
+/* A comment on the first event by a member who ran there, and one on the edition whose author ran nowhere there. */
+const D = {
+  ...COMMENT,
+  id: '504',
+  date: '2026-07-09',
+  subjectId: String(E1.id),
+  subject: E1.name,
+  memberNumber: must(COUNTED.memberNumber, 'n'),
+  body: 'Odlična staza, a okrepa je stigla na vreme.',
+}
+const E = {
+  ...COMMENT,
+  id: '505',
+  date: '2026-07-10',
+  subjectId: String(COPY.id),
+  subject: COPY.name,
+  memberNumber: '000903',
+  who: 'Đorđe Peti',
+  body: 'Nisam trčao, ali sam navijao ceo dan.',
+}
+/* A new race on its own, run on one day and sent on another, and a new race under the event its member chose. */
+const F = run({
+  id: '506',
+  date: '2026-07-04',
+  memberNumber: '000904',
+  who: 'Filip Šesti',
+  subject: 'Zimska trka Zemunski kej',
+  eventName: 'Zimska trka Zemunski kej',
+  raceId: null,
+  raceDate: '2026-06-20',
+  city: 'Beograd',
+  country: 'RS',
+  seconds: 2480,
+  distanceKm: 8,
+})
+const G = run({
+  id: '507',
+  date: '2026-07-07',
+  memberNumber: '000905',
+  who: 'Goran Sedmi',
+  subject: 'Nova trka 10 km',
+  eventId: E3.id,
+  eventName: E3.name,
+  raceId: null,
+  raceDate: E3.date,
+  seconds: 2900,
+})
+/* Neither counted nor drawn: a comment on a training, and an item of another queue. */
+const H = { ...COMMENT, id: '508', date: '2026-07-01', subjectId: String(TRAINING.id), subject: TRAINING.name }
+const I = { ...TEAM_ITEM, id: '509', date: '2026-07-01' }
+
+const WAITING = [A, B, C, D, E, F, G, H, I]
+
+const servers: (() => void)[] = []
+
+function serving(answers: Parameters<typeof serverThat>[0]) {
+  const server = serverThat(answers)
+
+  servers.push(server.stop)
+
+  return server
+}
+
+/** The waiting list, and a decision taken by the server. */
+function theServer(queue: unknown[] = WAITING) {
+  return serving((path, init) =>
+    path === '/api/verification'
+      ? json(queue)
+      : path === '/api/races'
+        ? json(RACES)
+        : path === '/api/results/runners'
+          ? json([...servedRunners, ANA, BOJAN])
+      : /^\/api\/verification\/\d+\/decision$/.test(path) && init?.method === 'POST'
+        ? json({ id: 1, state: 'approved' })
+        : null,
+  )
+}
+
+function writes(asked: Asked[]): Asked[] {
+  return asked.filter((one) => (one.init?.method ?? 'GET') !== 'GET')
+}
+
+beforeEach(() => {
+  clearResourceCache()
+})
+
+afterEach(() => {
+  for (const stop of servers.splice(0).reverse()) {
+    stop()
+  }
+})
+
+async function opened(path = ADDRESS) {
+  const drawn = renderAt(path, 'superadmin', null, undefined, TODAY)
+
+  await screen.findByRole('treegrid', { name: 'Događaji (administracija)' })
+
+  return drawn
+}
+
+const entry = () => document.querySelector(`a[href="${ADDRESS}"]`)
+
+function rowOf(name: string): HTMLElement {
+  return must(screen.getByRole('button', { name: `Podaci događaja: ${name}` }).closest('tr'), `the row of ${name}`)
+}
+
+describe('the work list', () => {
+  it('opens on „Zahteva akciju” with seven tasks, not four events, beside the view and in the navigation', async () => {
+    theServer()
+    await opened()
+
+    expect(screen.getByRole('button', { name: 'Zahteva akciju 7' })).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(entry()).toHaveAccessibleName('Događaji (novi ekran), 7 na čekanju'))
+    /* The kinds, each with its own number. */
+    const kinds = screen.getByRole('group', { name: 'Vrste radne liste' })
+
+    expect(within(kinds).getByRole('button', { name: 'Prijave 2' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(kinds).getByRole('button', { name: 'Ispravke 1' })).toBeInTheDocument()
+    expect(within(kinds).getByRole('button', { name: 'Nove trke 2' })).toBeInTheDocument()
+    expect(within(kinds).getByRole('button', { name: 'Komentari 2' })).toBeInTheDocument()
+    /* „Zahteva akciju” knows no period. */
+    expect(screen.queryByRole('combobox', { name: 'Period' })).toBeNull()
+  }, SLOW)
+
+  it('opens on „Događaji”, „Prošli”, where nothing waits, and the navigation draws no number', async () => {
+    theServer([H, I])
+    await opened()
+
+    expect(screen.getByRole('button', { name: 'Događaji' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('combobox', { name: 'Period' })).toHaveValue('past')
+    await waitFor(() => expect(entry()).toHaveAccessibleName('Događaji (novi ekran)'))
+  }, SLOW)
+
+  it('puts the line of the oldest task first, whatever its kind, and draws an event only on what waits', async () => {
+    theServer()
+    await opened()
+
+    const lines = screen
+      .getAllByRole('row')
+      .filter((row) => row.getAttribute('aria-level') === '1')
+      .map((row) => row.querySelector('.event-table__open, .event-table__cut')?.textContent ?? '')
+
+    expect(lines).toEqual([E1.name, 'Zimska trka Zemunski kej · van kalendara', E3.name, COPY.name])
+    /* The first event, unfolded on its two races, with what waits under each and nothing counted under them. */
+    expect(within(rowOf(E1.name)).getByText(/3 čekaju/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /izmeni rezultat/ })).toBeNull()
+  }, SLOW)
+
+  it('shows a correction as what is counted and what is asked, the counted one his and not another member’s', async () => {
+    theServer()
+    await opened()
+
+    const button = screen.getByRole('button', { name: `Odobri ispravku: Cvetko Treći, ${R2.name}` })
+    const row = must(button.closest('tr'), 'the row of the correction')
+
+    expect(row).toHaveTextContent(`${formatDuration(COUNTED.seconds)} → ${formatDuration(COUNTED.seconds + 100)}`)
+    expect(row).not.toHaveTextContent(formatDuration(OTHER_AT_R2.seconds))
+  }, SLOW)
+
+  it('stands a new race on its own day, not the day it was sent, and one under the event its member chose', async () => {
+    theServer()
+    await opened()
+
+    const loose = must(screen.getByRole('button', { name: 'Upiši trku: Zimska trka Zemunski kej, Filip Šesti' }).closest('tr'), 'its row')
+
+    expect(loose).toHaveTextContent('20.06.2026.')
+    expect(loose).not.toHaveTextContent('04.07.2026.')
+    const under = must(screen.getByRole('button', { name: 'Upiši trku: Nova trka 10 km, Goran Sedmi' }).closest('tr'), 'its row')
+
+    expect(under).toHaveAttribute('aria-level', '2')
+    /* Under its event: the row before it, going up, that opens an event is E3's. */
+    let before = under.previousElementSibling
+
+    while (before !== null && before.getAttribute('aria-level') !== '1') {
+      before = before.previousElementSibling
+    }
+
+    expect(before).toBe(rowOf(E3.name))
+  }, SLOW)
+
+  it('draws a new race on its own day in „Prošli” as well', async () => {
+    theServer()
+    await opened(`${ADDRESS}?prikaz=dogadjaji&godina=2026`)
+
+    expect(screen.getByRole('button', { name: 'Upiši trku: Zimska trka Zemunski kej, Filip Šesti' })).toBeInTheDocument()
+  }, SLOW)
+
+  it('leaves out the kinds unchosen, and keeps the choice in the address', async () => {
+    const user = setupUser()
+
+    theServer()
+    const { router } = await opened()
+
+    await user.click(screen.getByRole('button', { name: 'Komentari 2' }))
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: `Podaci događaja: ${COPY.name}` })).toBeNull())
+    expect(router.state.location.search).toContain('vrsta=prijave%2Cispravke%2Cnove-trke')
+    /* E1 stays, on what it has besides the comment. */
+    expect(screen.getByRole('button', { name: `Podaci događaja: ${E1.name}` })).toBeInTheDocument()
+  }, SLOW)
+
+  it('finds a member by a report he has waiting, where he has no result', async () => {
+    const user = setupUser()
+
+    theServer()
+    await opened(`${ADDRESS}?prikaz=dogadjaji`)
+    await user.type(screen.getByRole('searchbox'), ANA.memberNumber)
+
+    await waitFor(() => expect(screen.getByRole('button', { name: `Podaci događaja: ${E1.name}` })).toBeInTheDocument())
+  }, SLOW)
+})
+
+describe('the window of a report', () => {
+  it('approves with O in the window, says where it stands and goes on to the next task', async () => {
+    const user = setupUser()
+    const server = theServer()
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+
+    const window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+
+    expect(window).toHaveTextContent('2 od 7 u radnoj listi')
+    expect(window).toHaveTextContent(`Sledeća: Bojan Drugi, ${R1.name}.`)
+    /* The race is before the league's first season, and the window says so before the decision. */
+    expect(window).toHaveTextContent('Trka je pre prve sezone lige')
+
+    await user.keyboard('o')
+
+    await waitFor(() => expect(writes(server.asked).map((one) => one.path)).toEqual(['/api/verification/501/decision']))
+    expect(JSON.parse(String(must(writes(server.asked)[0], 'the decision').init?.body))).toMatchObject({ approved: true })
+    /* On to the next, by the order the list was opened with. */
+    /* The list is six now, and the next stands where the decided one stood. */
+    await screen.findByText('2 od 6 u radnoj listi', { exact: false })
+    expect(screen.getByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })).toHaveTextContent('Bojan Drugi')
+  }, SLOW)
+
+  it('refuses only with a reason, and V opens the box', async () => {
+    const user = setupUser()
+    const server = theServer()
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
+    await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+    await user.keyboard('v')
+
+    const confirm = screen.getByRole('button', { name: 'Odbij uz ovaj razlog' })
+
+    await user.click(confirm)
+    expect(writes(server.asked)).toEqual([])
+
+    await user.type(screen.getByRole('textbox', { name: /Razlog odbijanja/ }), 'Nema dokaza')
+    await user.click(confirm)
+
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    expect(JSON.parse(String(must(writes(server.asked)[0], 'the decision').init?.body))).toMatchObject({
+      approved: false,
+      reason: 'Nema dokaza',
+    })
+  }, SLOW)
+
+  it('says the season is frozen where the freeze has written it down', async () => {
+    const user = setupUser()
+    const race2027 = must(servedRaces.find((race) => race.date.startsWith('2027')), 'a race of 2027')
+    const event2027 = must(servedEvents.find((one) => one.id === race2027.eventId), 'its event')
+    const late = run({ id: '600', date: '2026-07-06', memberNumber: '000906', who: 'Zoran Kasni', subject: race2027.name, raceId: race2027.id, raceDate: race2027.date, seconds: 4000 })
+
+    theServer([late])
+    serving((path) => (path === '/api/frozen-seasons' ? json([{ season: 2027 }]) : null))
+    await opened()
+    expect(screen.getByRole('button', { name: `Podaci događaja: ${event2027.name}` })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Zoran Kasni, ${race2027.name}` }))
+
+    expect(await screen.findByRole('dialog', { name: `Prijava rezultata: ${race2027.name}` })).toHaveTextContent(
+      'Sezona 2027 je zamrznuta: rezultat ide na profil',
+    )
+  }, SLOW)
+})
+
+describe('the window of the comments', () => {
+  it('holds the comments of that event alone, and warns of an author with no result there', async () => {
+    const user = setupUser()
+
+    theServer()
+    await opened()
+
+    await user.click(screen.getByRole('button', { name: `Komentari na čekanju: ${COPY.name}, 1` }))
+    const window = await screen.findByRole('dialog', { name: `Komentari na čekanju: ${COPY.name}` })
+
+    expect(window).toHaveTextContent('Autor više nema odobren rezultat na ovom događaju.')
+    expect(within(window).queryByText(D.body)).toBeNull()
+
+    await user.click(within(window).getByRole('button', { name: 'Zatvori' }))
+    await user.click(screen.getByRole('button', { name: `Komentari na čekanju: ${E1.name}, 1` }))
+
+    const other = await screen.findByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })
+
+    expect(other).not.toHaveTextContent('Autor više nema odobren rezultat')
+  }, SLOW)
+})
+
+describe('a deletion', () => {
+  it('names the reports at the races and the comments of this edition alone, never of the edition before', async () => {
+    const user = setupUser()
+
+    theServer()
+    await opened()
+
+    await user.click(screen.getByRole('button', { name: `Obriši događaj ${COPY.name}` }))
+    const ask = await screen.findByRole('dialog', { name: 'Obriši događaj?' })
+    const own = servedComments.filter((one) => one.eventId === COPY.id).length
+
+    /* Its own published comments and the one waiting: the column counts the edition before as well, the deletion does not. */
+    expect(own + 1).toBe(2)
+    expect(ask).toHaveTextContent('Sa događajem odlaze i 2 komentara.')
+    expect(ask).not.toHaveTextContent('prijav')
+
+    await user.click(within(ask).getByRole('button', { name: 'Odustani' }))
+    await user.click(screen.getByRole('button', { name: `Obriši događaj ${E1.name}` }))
+
+    expect(await screen.findByRole('dialog', { name: 'Obriši događaj?' })).toHaveTextContent(
+      'Sa događajem odlaze i 3 prijave rezultata koje čekaju.',
+    )
+  }, SLOW)
+
+  it('does not count a new race whose member chose the event, which stays waiting', async () => {
+    const user = setupUser()
+
+    theServer()
+    await opened()
+
+    await user.click(screen.getByRole('button', { name: `Obriši događaj ${E3.name}` }))
+
+    expect(await screen.findByRole('dialog', { name: 'Obriši događaj?' })).not.toHaveTextContent('prijav')
+  }, SLOW)
+
+  it('names the reports a race takes, and only that race’s', async () => {
+    const user = setupUser()
+
+    theServer()
+    await opened()
+
+    await user.click(screen.getByRole('button', { name: `Obriši trku ${R1.name}` }))
+
+    expect(await screen.findByRole('dialog', { name: 'Obriši trku?' })).toHaveTextContent(
+      'Sa trkom odlaze i 2 prijave rezultata koje čekaju.',
+    )
+  }, SLOW)
+
+  it('says the reports are not known yet while what waits has not arrived', async () => {
+    const user = setupUser()
+    let answer: (value: Response) => void = () => undefined
+
+    serving((path) => (path === '/api/verification' ? new Promise<Response>((resolve) => (answer = resolve)) : null))
+    await opened(`${ADDRESS}?prikaz=dogadjaji&godina=${E1.date.slice(0, 4)}`)
+
+    await user.click(screen.getByRole('button', { name: `Obriši događaj ${E1.name}` }))
+    expect(await screen.findByRole('dialog', { name: 'Obriši događaj?' })).toHaveTextContent(
+      'Broj prijava na čekanju koje odlaze još nije poznat.',
+    )
+    act(() => answer(json([])))
+  }, SLOW)
+})
+
+describe('the number beside the entry', () => {
+  it('is not written until the events and the races have arrived as well as what waits', async () => {
+    let events: (value: Response) => void = () => undefined
+
+    theServer()
+    serving((path) => (path === '/api/events' ? new Promise<Response>((resolve) => (events = resolve)) : null))
+    renderAt('/sr/administracija/clanovi', 'superadmin', null, undefined, TODAY)
+
+    await waitFor(() => expect(entry()).toBeInTheDocument())
+    /* What waits is here, the events are not: no number, and never the number of items alone. */
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(entry()).toHaveAccessibleName('Događaji (novi ekran)')
+
+    act(() => events(json(servedEvents)))
+    await waitFor(() => expect(entry()).toHaveAccessibleName('Događaji (novi ekran), 7 na čekanju'))
+  }, SLOW)
+})
+
+describe('the keys of the table', () => {
+  it('walks the tasks with the arrows, and a letter in the table decides nothing', async () => {
+    const user = setupUser()
+    const server = theServer()
+
+    await opened()
+    const first = screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` })
+
+    first.focus()
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` })).toHaveFocus()
+    await user.keyboard('o')
+    expect(writes(server.asked)).toEqual([])
+    expect(screen.queryByRole('dialog')).toBeNull()
+  }, SLOW)
+})
