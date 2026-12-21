@@ -69,6 +69,17 @@ class LetterSentConstraintsTest extends DatabaseTest {
 				.hasMessageContaining(violation.evidence());
 	}
 
+	/**
+	 * THE FIFTH WORD (owner, 21.12.2026, tačka k): the letter after the address is written under a word of its own, so
+	 * the work list can leave it out and the window of the reminder can read it. The constraint that rejects 'welcome'
+	 * accepts exactly this one more.
+	 */
+	@Test
+	void theLetterAfterTheAddressHasAWordOfItsOwn() {
+		assertThat(db.sql("insert into letter_sent (account_id, kind, sent_at) values (" + THE_ACCOUNT
+				+ ", 'afterTheAddress', now())").update()).isEqualTo(1);
+	}
+
 	/** The floor under the list above, read out of the database. */
 	@Test
 	void everyConstraintOnTheseTablesHasARowThatBreaksIt() {

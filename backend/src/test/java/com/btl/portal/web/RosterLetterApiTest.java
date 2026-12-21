@@ -90,6 +90,9 @@ class RosterLetterApiTest {
 	@Autowired
 	private AClockTheCaseMoves clock;
 
+	@Autowired
+	private TheLetterAfterTheAddress afterTheAddress;
+
 	@MockitoSpyBean
 	private Postman postman;
 
@@ -297,6 +300,115 @@ class RosterLetterApiTest {
 		/* Sara's two with the slip, Tara's from abroad with PayPal and no attachment. */
 		verify(postman, times(2)).sendWith(any(Said.class), eq("sara-pisma@primer.rs"), any());
 		verify(postman, times(1)).send(any(Said.class), eq("tara-pisma@primer.rs"));
+	}
+
+	/**
+	 * „PRVI PODSETNIK U RADNOJ LISTI DOLAZI 7 DANA POSLE REGISTRACIJE ... A PISMO POSLE POTVRDE ADRESE SE NE RAČUNA ZA
+	 * ROK RADNE LISTE ... SLEDEĆI PODSETNICI IDU 14 DANA POSLE PRETHODNOG PODSETNIKA” (owner, 21.12.2026, Takmičari
+	 * faza 4, tačka k). The example he was shown: registration on day 0, confirmation and the letter on day 1, and the
+	 * reminder in the work list on day 7 from the registration, not 14 days from the letter. The two things the
+	 * answer could come from are told apart: the letter after the address went on day 1 (so a rule from that letter
+	 * would say day 15), and the reminder the administration sends later is the one the fourteen days run from.
+	 */
+	@Test
+	void theFirstReminderOfTheWorkListIsSevenDaysFromTheRegistrationWhateverLetterWentAfterTheAddress() throws Exception {
+		long vera = competitor(null, "Vera", "Vesela");
+		long veraAccount = account("vera-pisma@primer.rs", vera, "2027-11-10 09:00:00+00", true, true, "sr");
+		ids.put("vera", vera);
+
+		clock.moveTo(Instant.parse("2027-11-11T10:00:00Z"));
+		afterTheAddress.sendTo(veraAccount);
+		assertThat(remembered(veraAccount)).as("the letter went and is written under its own word")
+				.containsExactly("afterTheAddress 2027-11-11T10:00:00Z");
+
+		clock.moveTo(Instant.parse("2027-11-16T10:00:00Z"));
+		assertThat(tasksOf("Vera Vesela")).as("the sixth day").isEmpty();
+
+		clock.moveTo(Instant.parse("2027-11-18T10:00:00Z"));
+		assertThat(tasksOf("Vera Vesela")).as("the eighth day of the example, from the registration and not from the letter")
+				.containsExactly("reminder 2027-11-17");
+
+		assertThat(send(THE_SUPERADMIN, "vera", "reminder", newest(veraAccount)).getStatus()).isEqualTo(200);
+		assertThat(tasksOf("Vera Vesela")).as("out of the list once a reminder went").isEmpty();
+
+		clock.moveTo(Instant.parse("2027-12-01T10:00:00Z"));
+		assertThat(tasksOf("Vera Vesela")).as("thirteen days after the reminder").isEmpty();
+
+		clock.moveTo(Instant.parse("2027-12-02T10:00:00Z"));
+		assertThat(tasksOf("Vera Vesela")).as("fourteen days after the reminder, and not after the letter")
+				.containsExactly("reminder 2027-12-02");
+	}
+
+	/**
+	 * THE WINDOW SHOWS THE LETTER AFTER THE ADDRESS AS THE LAST SENDING OF A REMINDER (tačka i), and the refusal of a
+	 * second sending (e) reads the same key the window showed: a window that showed „nikad” is refused after the letter,
+	 * a window that showed the letter sends, and the word of the letter after the address is no word the route accepts.
+	 */
+	@Test
+	void theWindowOfTheReminderShowsTheLetterAfterTheAddressAndTheRefusalOfASecondSendingReadsTheSameKey() throws Exception {
+		long vera = competitor(null, "Vera", "Vesela");
+		long veraAccount = account("vera-pisma@primer.rs", vera, "2027-11-10 09:00:00+00", true, true, "sr");
+		ids.put("vera", vera);
+
+		clock.moveTo(Instant.parse("2027-11-11T10:00:00Z"));
+		afterTheAddress.sendTo(veraAccount);
+
+		long theLetter = newest(veraAccount);
+		JsonNode shown = row(rosterFor(), "Vera Vesela").path("lastSent").path("reminder");
+
+		assertThat(shown.path("id").asLong()).isEqualTo(theLetter);
+		assertThat(shown.path("at").asString()).isEqualTo("2027-11-11T10:00:00Z");
+		assertThat(shown.path("afterTheAddress").asBoolean()).isTrue();
+		assertThat(row(rosterFor(), "Vera Vesela").path("lastSent").has("afterTheAddress")).isFalse();
+		assertThat(row(rosterFor(), "Sara Sveza").path("lastSent").has("reminder")).as("another man's").isFalse();
+
+		MockHttpServletResponse stale = send(THE_SUPERADMIN, "vera", "reminder", null);
+
+		assertThat(stale.getStatus()).as("a window that showed „nikad”").isEqualTo(409);
+		assertThat(stale.getContentAsString(StandardCharsets.UTF_8))
+				.isEqualTo("{\"reason\":\"" + RosterLetterApi.A_NEWER_ONE_WENT + "\"}");
+		assertThat(send(THE_SUPERADMIN, "vera", "afterTheAddress", theLetter).getStatus())
+				.as("the word is the table's and not a letter of the column").isEqualTo(400);
+		assertThat(remembered(veraAccount)).hasSize(1);
+
+		assertThat(send(THE_SUPERADMIN, "vera", "reminder", theLetter).getStatus()).isEqualTo(200);
+		assertThat(remembered(veraAccount)).containsExactly("afterTheAddress 2027-11-11T10:00:00Z",
+				"reminder 2027-11-11T10:00:00Z");
+
+		JsonNode now = row(rosterFor(), "Vera Vesela").path("lastSent").path("reminder");
+
+		assertThat(now.path("id").asLong()).as("the newer of the two").isEqualTo(newest(veraAccount));
+		assertThat(now.has("afterTheAddress")).as("and it is a reminder").isFalse();
+	}
+
+	/**
+	 * „PISMO „BALANS POKRIVA” (BEZ PODATAKA ZA UPLATU) SE NE RAČUNA KAO SLANJE PODSETNIKA, NI ZA PROZOR NI ZA ROK” (owner,
+	 * 21.12.2026, tačka l), asked of the column Akcije: a man whose balance reaches the whole fee has no reminder to be
+	 * sent, the route refuses it as one the row no longer offers, and no sending is written under any word.
+	 */
+	@Test
+	void aManWhoseBalanceCoversTheFeeHasNoReminderToBeSentAndNothingIsWritten() throws Exception {
+		long ana = competitor(null, "Ana", "Pokrivena");
+		long anaAccount = account("ana-pisma@primer.rs", ana, "2027-11-10 09:00:00+00", true, true, "sr");
+		ids.put("ana", ana);
+
+		db.sql("update price_row set eur = 5, rsd = 600 where kind = 'period' and day_from <= ? and day_to >= ?")
+				.params("11-26", "11-26").update();
+		db.sql("insert into balance_entry (competitor_id, amount, currency, reason, referred_competitor_id, occurred_at,"
+						+ " recorded_by, recorded_by_name) values (?, 600, 'RSD', 'referral', ?, ?,"
+						+ " (select id from account where email = ?), 'Blagajnik Probni')")
+				.params(ana, ids.get("tara"), Timestamp.from(TODAY.minusSeconds(86_400)), THE_SUPERADMIN).update();
+
+		MockHttpServletResponse refused = send(THE_SUPERADMIN, "ana", "reminder", null);
+
+		assertThat(refused.getStatus()).isEqualTo(409);
+		assertThat(refused.getContentAsString(StandardCharsets.UTF_8))
+				.isEqualTo("{\"reason\":\"" + RosterLetterApi.NOT_THIS_LETTER + "\"}");
+		assertThat(remembered(anaAccount)).isEmpty();
+
+		afterTheAddress.sendTo(anaAccount);
+		assertThat(remembered(anaAccount)).as("and not written after the address either").isEmpty();
+		verify(postman, times(1)).send(any(Said.class), eq("ana-pisma@primer.rs"));
 	}
 
 	/** A NEW LINK TO CONFIRM: seven days from the sending in the row and in the letter, and the row leaves the list. */

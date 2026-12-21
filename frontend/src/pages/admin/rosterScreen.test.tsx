@@ -1958,6 +1958,34 @@ describe('phase 4: the column Akcije and its letters', () => {
     server.stop()
   }, SLOW)
 
+  /* (k) OF 21.12.2026: „prvi podsetnik u radnoj listi dolazi 7 dana posle registracije ... a pismo posle potvrde adrese se
+     ne računa za rok radne liste ... Sledeći podsetnici idu 14 dana posle prethodnog podsetnika”. The three cases differ
+     in the two things the sentence is chosen by, the flag of the sending and the day of the registration against today
+     (2026-12-19): a real reminder keeps fourteen days; the letter after the address names the seventh day of the
+     registration when it has not come, and says he is already in the list when it has. */
+  it.each([
+    ['a real reminder keeps „14 dana posle ovog slanja”', { id: 8, at: '2026-12-10T09:00:00Z' }, '2026-12-15', '14 dana posle ovog slanja, ako do tada ne plati'],
+    ['the letter after the address names the seventh day of the registration', { id: 8, at: '2026-12-16T09:00:00Z', afterTheAddress: true as const }, '2026-12-15', '22.12.2026., 7 dana posle prijave, ako do tada ne plati'],
+    ['the letter after the address of an old registration says he is already in the list', { id: 8, at: '2026-12-16T09:00:00Z', afterTheAddress: true as const }, '2026-11-20', 'Već je u listi, prijava je starija od 7 dana'],
+  ])('%s', async (_name, sending, registeredOn, sentence) => {
+    const server = serving(
+      sample((rows) =>
+        rows.map((one) => (one.competitorId === 110 ? { ...one, registeredOn, lastSent: { reminder: sending } } : one)),
+      ),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+    await user.click(within(rowOf('Sara Nikolić')).getByRole('button', { name: 'Podsetnik za uplatu, Sara Nikolić' }))
+
+    const window = await screen.findByRole('dialog', { name: 'Podsetnik za uplatu' })
+
+    expect(within(window).getByText('Sledeći put u radnoj listi')).toBeVisible()
+    expect(within(window).getByText(sentence)).toBeVisible()
+    server.stop()
+  }, SLOW)
+
   it('a reminder to a man with a number names no next time in the work list, because he is never in it', async () => {
     const server = serving(
       sample((rows) => rows.map((one) => (one.competitorId === 105 ? { ...one, letter: 'reminder' as const } : one))),

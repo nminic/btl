@@ -111,12 +111,15 @@ class TheLetterAfterTheAddress {
 				postman.sendWith(letter.said(), letter.to(), letter.slip());
 			}
 
-			/* „Pismo sa podacima za uplatu koje ode posle potvrde adrese računa se kao slanje podsetnika” (owner,
-			   21.12.2026, Takmičari faza 4, tačka i): the window „poslednje slanje” of the reminder shows it. Written once
-			   the relay has taken it, through the one place every other route writes, and only for a letter that asks
-			   for money: the three that say a season is already his are no reminder of anything. */
+			/* „Pismo sa podacima za uplatu koje ode posle potvrde adrese računa se kao slanje podsetnika u prozoru
+			   „poslednje slanje”” (owner, 21.12.2026, Takmičari faza 4, tačka i), and (k): „(i) važi samo za prozor
+			   „poslednje slanje”: ... pismo posle potvrde adrese se ne računa za rok radne liste”. So it is written under
+			   a word of its own, which the window reads and the work list does not. Written once the relay has taken it,
+			   through the one place every other route writes, and only for a letter that has the data for a payment: the
+			   three that say a season is already his are no reminder of anything, and (l): „Pismo „balans pokriva”
+			   (bez podataka za uplatu) se ne računa kao slanje podsetnika, ni za prozor ni za rok”. */
 			if (letter.asksForMoney()) {
-				letters.went(account, TheLettersSent.Kind.REMINDER);
+				letters.wentAfterTheAddress(account);
 			}
 		} catch (MailException theRelayDidNotTakeIt) {
 			LOG.warn("the letter after the address of account {} was confirmed did not go out; the"
@@ -237,6 +240,8 @@ class TheLetterAfterTheAddress {
 
 		return new Written(reader.address(),
 				WhatTheWelcomeSays.about(letter, in, owed.season(), portal, reader.gender()), null,
-				WhatTheWelcomeSays.ASKING_FOR_MONEY.contains(letter));
+				/* The three that are left, a season already his and the balance that covers the fee, carry no data for a
+				   payment (owner, 21.12.2026, tačka l). */
+				false);
 	}
 }

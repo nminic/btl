@@ -389,9 +389,13 @@ class TheLetterAfterTheAddressTest {
 
 	/**
 	 * „PISMO SA PODACIMA ZA UPLATU KOJE ODE POSLE POTVRDE ADRESE RAČUNA SE KAO SLANJE PODSETNIKA” (owner, 21.12.2026,
-	 * Takmičari faza 4, tačka i): the slip, PayPal and the balance that covers are all letters that ask for money, and
-	 * each is remembered once as a reminder, at the moment it went, on the account it went to and on no other. The
-	 * letters that say a season is already his are no reminder of anything, and a second press adds nothing.
+	 * Takmičari faza 4, tačka i): the slip and PayPal are the letters that have the data for a payment, and each is
+	 * remembered once, at the moment it went, on the account it went to and on no other, under the word of the letter
+	 * after the address and NOT under the word of a reminder, which the work list counts (tačka k: „pismo posle potvrde
+	 * adrese se ne računa za rok radne liste”). The letters that say a season is already his are no reminder of
+	 * anything, a second press adds nothing, and the letter that says the balance covers the fee is written nowhere
+	 * (tačka l: „Pismo „balans pokriva” (bez podataka za uplatu) se ne računa kao slanje podsetnika, ni za prozor ni
+	 * za rok”).
 	 */
 	@Test
 	void theLetterThatAsksForMoneyIsRememberedAsAReminderAndTheOnesThatDoNotAreNot() throws Exception {
@@ -399,13 +403,16 @@ class TheLetterAfterTheAddressTest {
 		long payPal = aMember("pamti-paypal@primer.rs", A_TOWN_ABROAD, "1990-01-01", true);
 		long freed = aMember("pamti-oslobodjenog@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
 		long beside = aMember("pored-pamcenja@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
+		long covered = aMember("pokriven-pamcenje@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
 
 		db.sql("insert into membership (competitor_id, season, basis, payment_id, decided_by,"
 						+ " decided_by_name, decided_at) values (?, ?, 'feeExempt', null,"
 						+ " (select id from account where email = ?), 'Probni Probic', ?)")
 				.params(memberOf(freed), ON_SALE, THE_MODERATOR, Timestamp.from(NOW)).update();
+		thePeriodCosts("5", "600");
+		onHisBook(covered, "600");
 
-		for (long one : new long[] {slip, payPal, freed}) {
+		for (long one : new long[] {slip, payPal, freed, covered}) {
 			String link = aConfirmationLink(one);
 
 			assertThat(confirm(link)).isEqualTo(204);
@@ -415,13 +422,16 @@ class TheLetterAfterTheAddressTest {
 		assertThat(remindersRemembered(slip)).containsExactly(Timestamp.from(NOW).toString());
 		assertThat(remindersRemembered(payPal)).containsExactly(Timestamp.from(NOW).toString());
 		assertThat(remindersRemembered(freed)).as("a season already his is no reminder").isEmpty();
+		assertThat(remindersRemembered(covered)).as("the balance that covers has no data for a payment").isEmpty();
+		assertThat(theLettersTo("pokriven-pamcenje@primer.rs")).as("but the letter itself goes").hasSize(1);
 		assertThat(remindersRemembered(beside)).as("another account's").isEmpty();
-		assertThat(db.sql("select count(*) from letter_sent where kind <> 'reminder'").query(Long.class).single())
+		assertThat(db.sql("select count(*) from letter_sent where kind <> 'afterTheAddress'").query(Long.class).single())
+				.as("none of them is written as a reminder, which the work list counts")
 				.isZero();
 	}
 
 	private List<String> remindersRemembered(long account) {
-		return db.sql("select sent_at from letter_sent where account_id = ? and kind = 'reminder' order by id")
+		return db.sql("select sent_at from letter_sent where account_id = ? and kind = 'afterTheAddress' order by id")
 				.param(account).query((row, i) -> row.getTimestamp(1).toString()).list();
 	}
 

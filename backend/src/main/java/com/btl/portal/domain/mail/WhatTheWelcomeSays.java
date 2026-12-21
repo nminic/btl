@@ -123,11 +123,13 @@ public final class WhatTheWelcomeSays {
 
 	/**
 	 * THE LETTERS THAT ASK FOR MONEY, the ones a reminder of an unpaid fee is (owner, 19.12.2026: „Podsetnik je
-	 * postojeće pismo sa podacima za uplatu”): B, C and G. D, E and F say a season is already his, and there is
-	 * nothing to remind him of.
+	 * postojeće pismo sa podacima za uplatu”): B and C. D, E and F say a season is already his, and there is
+	 * nothing to remind him of. <b>G, the letter that says his balance covers the fee, is not one</b>: it has no data
+	 * for a payment, and the owner, 21.12.2026, Takmičari faza 4, tačka l: „Pismo „balans pokriva” (bez podataka za
+	 * uplatu) se ne računa kao slanje podsetnika, ni za prozor ni za rok.” So it is written down nowhere as a
+	 * reminder, and the column Akcije has no reminder to send to a man whose balance covers the fee.
 	 */
-	public static final Set<Letter> ASKING_FOR_MONEY = EnumSet.of(Letter.WITH_A_SLIP, Letter.WITH_PAYPAL,
-			Letter.THE_BALANCE_COVERS);
+	public static final Set<Letter> ASKING_FOR_MONEY = EnumSet.of(Letter.WITH_A_SLIP, Letter.WITH_PAYPAL);
 
 	/**
 	 * A LETTER SENT AGAIN AS A REMINDER: its first sentence, the thanks for a confirmed address, is the reminder's own

@@ -257,11 +257,15 @@ class WhatTheWelcomeSaysTest {
 		assertThat(WhatTheWelcomeSays.referenceOf(2028, "000004")).isEqualTo("2028000004");
 	}
 
-	/** The letters a reminder may be are the three that ask for money, and the three that say a season is his are not. */
+	/**
+	 * The letters a reminder may be are the two that carry the data for a payment; the three that say a season is his
+	 * are not, and nor is the one that says the balance covers the fee (owner, 21.12.2026, tačka l: „Pismo „balans
+	 * pokriva” (bez podataka za uplatu) se ne računa kao slanje podsetnika, ni za prozor ni za rok”).
+	 */
 	@Test
 	void onlyTheLettersThatAskForMoneyAreReminders() {
 		assertThat(WhatTheWelcomeSays.ASKING_FOR_MONEY)
-				.containsExactlyInAnyOrder(Letter.WITH_A_SLIP, Letter.WITH_PAYPAL, Letter.THE_BALANCE_COVERS);
+				.containsExactlyInAnyOrder(Letter.WITH_A_SLIP, Letter.WITH_PAYPAL);
 	}
 
 	@Test

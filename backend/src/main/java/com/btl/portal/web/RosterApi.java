@@ -298,8 +298,18 @@ class RosterApi {
 			@JsonInclude(JsonInclude.Include.NON_NULL) Map<String, Sent> lastSent) {
 	}
 
-	/** One letter that went (V128): the key of the sending, and when. */
-	record Sent(long id, Instant at) {
+	/**
+	 * One letter that went (V128): the key of the sending, and when.
+	 *
+	 * @param afterTheAddress present, and true, where the sending was the letter after the address was confirmed (owner,
+	 *                        21.12.2026, tačka k: it is shown as the last sending of a reminder, and the work list does not
+	 *                        count it), so the window can say when the next one comes
+	 */
+	record Sent(long id, Instant at, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean afterTheAddress) {
+
+		Sent(long id, Instant at) {
+			this(id, at, null);
+		}
 	}
 
 	/**
@@ -382,7 +392,7 @@ class RosterApi {
 							paired.containsKey(one.id()))
 							.map(TheLettersSent.Kind::column).orElse(null) : null,
 					rights.members() ? WhichLetter.mayReset(one.invitation(), one.emailConfirmed()) : null,
-					rights.members() ? Map.copyOf(sent.getOrDefault(one.id(), Map.of())) : null);
+					rights.members() ? theWindowsShow(sent.getOrDefault(one.id(), Map.of())) : null);
 		}).toList();
 
 		return new Roster(sold, competitors);
@@ -532,6 +542,23 @@ class RosterApi {
 	}
 
 	/**
+	 * WHAT THE WINDOWS SHOW as the last sending of each letter: the window of the reminder shows the newest of the
+	 * reminders and of the letter after the address (owner, 21.12.2026, tačka i: it „računa kao slanje podsetnika u
+	 * prozoru „poslednje slanje””). The work list does not read this; it reads {@code sent} as it is (tačka k).
+	 */
+	private static Map<String, Sent> theWindowsShow(Map<String, Sent> sent) {
+		Map<String, Sent> shown = new HashMap<>(sent);
+		Sent after = shown.remove(TheLettersSent.Kind.AFTER_THE_ADDRESS.column());
+		Sent reminder = shown.get(TheLettersSent.Kind.REMINDER.column());
+
+		if (after != null && (reminder == null || after.id() > reminder.id())) {
+			shown.put(TheLettersSent.Kind.REMINDER.column(), new Sent(after.id(), after.at(), true));
+		}
+
+		return Map.copyOf(shown);
+	}
+
+	/**
 	 * EVERY TASK OF THE WORK LIST, of every kind, before the reader's rights take theirs out.
 	 *
 	 * <ul>
@@ -546,7 +573,11 @@ class RosterApi {
 	 * prodaji, registrovan je pre više od 7 dana i nije dobio podsetnik u poslednjih 14 dana”, and, of the
 	 * same day, „U radnu listu kao „Podsetnik” ulaze samo nove prijave, ljudi koji nikad nisu bili članovi”,
 	 * and „Podsetnik za uplatu nije primenljiv dok postoji uplata koja čeka potvrdu”. A reminder that went (V128)
-	 * takes him out for fourteen days from its sending, and the task begins on the later of the two days.
+	 * takes him out for fourteen days from its sending, and the task begins on the later of the two days. <b>Only a
+	 * reminder is counted, never the letter sent after the address was confirmed</b> (owner, 21.12.2026, tačka k:
+	 * „prvi podsetnik u radnoj listi dolazi 7 dana posle registracije, kako je odlučeno 19.12.2026, a pismo posle potvrde
+	 * adrese se ne računa za rok radne liste ... Sledeći podsetnici idu 14 dana posle prethodnog podsetnika”), and
+	 * never the letter that says the balance covers the fee (tačka l), which is written nowhere.
 	 * </ul>
 	 */
 	private Map<Long, List<Task>> tasks(List<Row> rows, Map<Long, List<Held>> held,

@@ -21,6 +21,14 @@
  * since the window was opened („Server odbija drugo slanje ako je u međuvremenu poslato novije”, 21.12.2026), which
  * the key of the newest row says.
  *
+ * A FIFTH WORD, AND IT IS NOT A FIFTH LETTER OF THE COLUMN: 'afterTheAddress' is the letter sent the moment an
+ * address is confirmed for the first time, when it asks for money. The owner, 21.12.2026: „(i) važi samo za prozor
+ * „poslednje slanje”: prvi podsetnik u radnoj listi dolazi 7 dana posle registracije ... a pismo posle potvrde
+ * adrese se ne računa za rok radne liste”. So the window of the reminder shows it as the last sending, and the work
+ * list does not count it: the two readers read two words. The letter that says the balance covers the fee has no
+ * row at all („Pismo „balans pokriva” ... se ne računa kao slanje podsetnika, ni za prozor ni za rok”).
+ *
+ *
  * NO ROW FOR WHAT WENT BEFORE THIS: „slanja pre izmene nemaju zapis” (21.12.2026), so nothing is read back out of
  * the links that stand, and the table begins empty.
  *
@@ -35,7 +43,7 @@ create table letter_sent (
 
     constraint letter_sent_pk primary key (id),
     constraint letter_sent_account_fk foreign key (account_id) references account (id) on delete cascade,
-    constraint letter_sent_kind_known check (kind in ('confirmation', 'invitation', 'newPassword', 'reminder'))
+    constraint letter_sent_kind_known check (kind in ('confirmation', 'invitation', 'newPassword', 'reminder', 'afterTheAddress'))
 );
 
 create index letter_sent_account_idx on letter_sent (account_id, kind, id);

@@ -180,7 +180,8 @@ class RosterLetterApi {
 	/** The three letters this route sends, by their words; the invitation is {@link MemberInvitationApi}'s. */
 	private static Optional<TheLettersSent.Kind> kindOf(String word) {
 		for (TheLettersSent.Kind kind : TheLettersSent.Kind.values()) {
-			if (kind != TheLettersSent.Kind.INVITATION && kind.column().equals(word)) {
+			if (kind != TheLettersSent.Kind.INVITATION && kind != TheLettersSent.Kind.AFTER_THE_ADDRESS
+					&& kind.column().equals(word)) {
 				return Optional.of(kind);
 			}
 		}

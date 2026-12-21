@@ -2543,6 +2543,8 @@
     "lastSentAt": "Last sent: {moment}",
     "nextInTheList": "Next in the work list",
     "nextReminder": "14 days after it is sent, unless the fee is paid by then",
+    "nextReminderOn": "{date}, 7 days after the registration, unless the fee is paid by then",
+    "nextReminderDue": "Already in the list, the registration is older than 7 days",
     "send": "Send",
     "letterSent": "The letter was sent to {email}.",
     "letterSentSomewhere": "The letter was sent.",

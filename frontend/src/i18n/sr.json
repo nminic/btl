@@ -2543,6 +2543,8 @@
     "lastSentAt": "Poslednje slanje: {moment}",
     "nextInTheList": "Sledeći put u radnoj listi",
     "nextReminder": "14 dana posle ovog slanja, ako do tada ne plati",
+    "nextReminderOn": "{date}, 7 dana posle prijave, ako do tada ne plati",
+    "nextReminderDue": "Već je u listi, prijava je starija od 7 dana",
     "send": "Pošalji",
     "letterSent": "Pismo je poslato na {email}.",
     "letterSentSomewhere": "Pismo je poslato.",

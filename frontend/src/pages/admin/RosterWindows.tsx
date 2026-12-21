@@ -50,6 +50,7 @@ import { WHAT_THE_NUMBER_SAYS_OF_A_LETTER, WHEN_SENDING_A_LETTER } from './roste
 import { Asking } from './Payments'
 import { PendingQueue } from './PendingQueue'
 import { QUEUE } from './queues'
+import { shiftDate } from '../../forms/dateField'
 import { daysBetween, heldIn, seasonsOffered, standingIn, type PairedPayment } from './rosterList'
 import {
   CONFIRM_RELIABLE,
@@ -829,6 +830,9 @@ export function RosterDeleteRegistration({
   )
 }
 
+/** Days from the registration to the first reminder of the work list (`RosterApi.DAYS_BEFORE_A_REMINDER`, owner 19.12.2026). */
+const DAYS_BEFORE_A_REMINDER = 7
+
 /**
  * THE WINDOW BEFORE EVERY LETTER OF THE COLUMN AKCIJE (the plan of 20.12.2026, „Podsetnik za uplatu”: „Isti oblik, sa
  * vremenom poslednjeg slanja pre slanja, imaju „Nova potvrda maila” (uz starost prijave), „Reset lozinke” i „Pošalji
@@ -870,6 +874,18 @@ export function RosterLetterWindow({
       ? t('rosterScreen.unconfirmedFor', { count: Math.max(daysBetween(row.registeredOn, today), 0) })
       : null
 
+  /* WHEN THE WORK LIST TAKES HIM NEXT (owner, 21.12.2026, tačka k: „prvi podsetnik u radnoj listi dolazi 7 dana posle
+     registracije ... a pismo posle potvrde adrese se ne računa za rok radne liste ... Sledeći podsetnici idu 14 dana
+     posle prethodnog podsetnika”). The last sending the window shows is the letter after the address when the server
+     says so, and then the next time is the seventh day of the registration, not fourteen days from that letter. */
+  const afterTheLetter = last?.afterTheAddress === true && row.registeredOn !== undefined
+  const firstDue = row.registeredOn === undefined ? '' : shiftDate(row.registeredOn, DAYS_BEFORE_A_REMINDER)
+  const nextReminder = !afterTheLetter
+    ? t('rosterScreen.nextReminder')
+    : firstDue > today
+      ? t('rosterScreen.nextReminderOn', { date: formatNumericDate(firstDue) })
+      : t('rosterScreen.nextReminderDue')
+
   function sending(): Promise<Answer> {
     const lastSent = last === undefined ? null : last.id
 
@@ -908,7 +924,7 @@ export function RosterLetterWindow({
         {kind === 'reminder' && row.memberNumber === undefined && (
           <>
             <dt>{t('rosterScreen.nextInTheList')}</dt>
-            <dd>{t('rosterScreen.nextReminder')}</dd>
+            <dd>{nextReminder}</dd>
           </>
         )}
         {age !== null && (

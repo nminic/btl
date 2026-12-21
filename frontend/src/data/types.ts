@@ -2390,7 +2390,7 @@ export type RosterRow = {
   /** Whether „Reset lozinke” stands in its second place. */
   mayReset?: boolean
   /** When each letter last went to his account, with the key of that sending (V128), by its kind. */
-  lastSent?: Partial<Record<RosterLetterKind, { id: number; at: string }>>
+  lastSent?: Partial<Record<RosterLetterKind, { id: number; at: string; afterTheAddress?: true }>>
 }
 
 /** The letters the first place of the column Akcije holds (owner, 20.12.2026: „podsetnik za uplatu, nova potvrda maila

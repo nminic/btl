@@ -44,7 +44,17 @@ class TheLettersSent {
 
 		NEW_PASSWORD("newPassword"),
 
-		REMINDER("reminder");
+		REMINDER("reminder"),
+
+		/**
+		 * THE LETTER SENT WHEN AN ADDRESS IS CONFIRMED FOR THE FIRST TIME, where it asks for money. Not a fifth letter of
+		 * the column Akcije (the route never accepts it, {@code RosterLetterApi.kindOf}) but a fifth word the table keeps,
+		 * because the owner, 21.12.2026, split two readers: „(i) važi samo za prozor „poslednje slanje”: prvi podsetnik
+		 * u radnoj listi dolazi 7 dana posle registracije, kako je odlučeno 19.12.2026, a pismo posle potvrde adrese
+		 * se ne računa za rok radne liste”. The window of the reminder reads it ({@link #shownIn}); the work list reads
+		 * only {@link #REMINDER}.
+		 */
+		AFTER_THE_ADDRESS("afterTheAddress");
 
 		private final String column;
 
@@ -54,6 +64,11 @@ class TheLettersSent {
 
 		String column() {
 			return column;
+		}
+
+		/** The kind whose window shows this one as its last sending: its own, except the letter after the address. */
+		Kind shownIn() {
+			return this == AFTER_THE_ADDRESS ? REMINDER : this;
 		}
 	}
 
@@ -92,11 +107,20 @@ class TheLettersSent {
 		db.sql("delete from letter_sent where id = ?").param(letter).update();
 	}
 
-	/** The key of the newest letter of this kind to this account, the one a window has to have seen. */
+	/**
+	 * The key of the newest letter the window of this kind shows to this account, the one a window has to have seen:
+	 * the window of the reminder shows the letter after the address too, so a second press is refused for either
+	 * (owner, 21.12.2026, „Server odbija drugo slanje ako je u međuvremenu poslato novije”, with (e) and (i)).
+	 */
 	Optional<Long> newest(long account, Kind kind) {
-		return db.sql("select id from letter_sent where account_id = ? and kind = ? order by id desc limit 1")
-				.params(account, kind.column())
+		return db.sql("select id from letter_sent where account_id = ? and kind in (?, ?) order by id desc limit 1")
+				.params(account, kind.column(), kind == Kind.REMINDER ? Kind.AFTER_THE_ADDRESS.column() : kind.column())
 				.query(Long.class)
 				.optional();
+	}
+
+	/** A letter after the address the relay has taken: written like any other, under its own word. */
+	void wentAfterTheAddress(long account) {
+		went(account, Kind.AFTER_THE_ADDRESS);
 	}
 }
