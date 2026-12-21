@@ -762,6 +762,28 @@ describe('the window „Na naslovnoj danas”', () => {
     expect(writes(asked)).toEqual([])
   }, SLOW)
 
+  /* THE OTHER STATE OF THE BOX: nobody in it today and somebody in the strip (the plan, „Nijedan u boksu, a neki u
+     traci … Ovo nije greška nego izbor”). The window says the box is not shown and draws the strip; a window that asked
+     the strip whether there is a box would draw the first of the strip in it. */
+  it('says that the box is not shown today and draws the strip, where only the strip has somebody', async () => {
+    const user = setupUser()
+    const today: FrontPageSponsors = {
+      ofTheDay: null,
+      strip: [{ id: 3, name: 'Sofra', url: SOFRA.url, logo: '/api/photos/b07d42e3', description: SOFRA.descriptionSr, language: 'sr' }],
+    }
+
+    serving([{ ...SOFRA }], () => did(), (was) => was, today)
+    drawn()
+    await user.click(within(rowOf(await theList(), 'Sofra')).getByRole('button', { name: 'Pogledaj na naslovnoj: Sofra' }))
+
+    const window = within(await screen.findByRole('dialog', { name: 'Na naslovnoj danas' }))
+
+    expect(await window.findByText('Boks "Sponzor dana" se danas ne prikazuje, a kalendar na naslovnoj ide do dna.')).toBeVisible()
+    expect(window.queryByRole('region', { name: 'Sponzor dana' })).toBeNull()
+    expect(window.getAllByRole('img').map((one) => one.getAttribute('alt'))).toEqual(['Sofra'])
+    expect(window.queryByText('Traka sponzora se danas ne prikazuje.')).toBeNull()
+  }, SLOW)
+
   it('says that the box and the strip are not shown today, where the front page has nobody', async () => {
     const user = setupUser()
 
