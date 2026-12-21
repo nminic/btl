@@ -20,7 +20,8 @@ import { useTeamTableCount } from './useTeamTableCount'
  * address names.
  */
 
-const NEW_SCREEN = '/sr/administracija/timovi-pregled'
+const NEW_SCREEN = '/sr/administracija/timovi'
+const PROVISIONAL = '/sr/administracija/timovi-pregled'
 const OLD_ADDRESS = '/sr/administracija/verifikacija/timovi'
 
 const json = (body: unknown): Response =>
@@ -54,13 +55,13 @@ configure({ asyncUtilTimeout: SLOW / 2 })
 
 beforeEach(forgetTheTeamTableChoice)
 
-describe('the number beside „Timovi (novi ekran)”', () => {
+describe('the number beside „Timovi”', () => {
   it('counts the rows its view „Zahteva akciju” holds, a team with two things waiting once', async () => {
     const server = serving([PROPOSAL, EDIT, LOGO_OF_ANOTHER, LOGO_OF_THE_SAME])
     renderAt('/sr/administracija/clanovi', 'superadmin')
 
     /* Four items and three rows, so reading the number off the items of the queue „Novi timovi” (four) says four. */
-    await waitFor(() => expect(entry()).toHaveAccessibleName('Timovi (novi ekran), 3 na čekanju'))
+    await waitFor(() => expect(entry()).toHaveAccessibleName('Timovi, 3 na čekanju'))
     expect(entry()).toHaveAttribute('href', NEW_SCREEN)
 
     server.stop()
@@ -70,7 +71,7 @@ describe('the number beside „Timovi (novi ekran)”', () => {
     const server = serving([PROPOSAL])
     renderAt('/sr/administracija/clanovi', 'superadmin')
 
-    await waitFor(() => expect(entry()).toHaveAccessibleName('Timovi (novi ekran), 1 na čekanju'))
+    await waitFor(() => expect(entry()).toHaveAccessibleName('Timovi, 1 na čekanju'))
 
     server.stop()
   }, SLOW)
@@ -87,7 +88,7 @@ describe('the number beside „Timovi (novi ekran)”', () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
 
-    expect(entry()).toHaveAccessibleName('Timovi (novi ekran)')
+    expect(entry()).toHaveAccessibleName('Timovi')
     expect(entry()?.querySelector('.adminsection__count')).toBeNull()
 
     server.stop()
@@ -117,7 +118,7 @@ describe('the number beside „Timovi (novi ekran)”', () => {
   const renderWithTheHook = () => renderAt('/sr/administracija/clanovi', 'superadmin', null, undefined, null, <WhatTheHookSays />)
 
   const drawsNoNumber = () => {
-    expect(entry()).toHaveAccessibleName('Timovi (novi ekran)')
+    expect(entry()).toHaveAccessibleName('Timovi')
     expect(entry()?.querySelector('.adminsection__count')).toBeNull()
     expect(screen.getByTestId('the-count')).toHaveTextContent('undefined')
   }
@@ -182,20 +183,22 @@ describe('the number beside „Timovi (novi ekran)”', () => {
     server.stop()
   }, SLOW)
 
-  it('does not change the number in the header, which „Novi timovi” already counts', async () => {
+  it('does not change the number in the header, which counts the four waiting items of the teams although the strip no longer draws their row', async () => {
     const server = serving([PROPOSAL, EDIT, LOGO_OF_ANOTHER, LOGO_OF_THE_SAME])
     renderAt('/sr/administracija/clanovi', 'superadmin')
 
-    await waitFor(() => expect(entry()).toHaveAccessibleName('Timovi (novi ekran), 3 na čekanju'))
+    await waitFor(() => expect(entry()).toHaveAccessibleName('Timovi, 3 na čekanju'))
 
-    /* The header is the sum of the numbers beside the other entries of the strip (the queues, and „Takmičari”): the three
-       rows beside „Timovi” are the work the queue „Novi timovi” already counts, and are not added a second time. */
+    /* The header is the sum of the numbers beside the other entries of the strip (the queues, and „Takmičari”) and of what
+       waits for the teams, which since phase 3 has no row of its own: the FOUR items (the number beside „Timovi” counts
+       rows, and a team with two things waiting is one) are counted once, by the queue, and the three rows are not added a
+       second time. */
     const said = (link: Element) => Number(/(\d+) na čekanju$/.exec(link.getAttribute('aria-label') ?? '')?.[1] ?? 0)
     const others = [...document.querySelectorAll('.adminsection__link')].filter((one) => one !== entry()).map(said)
     const header = await screen.findByRole('link', { name: /^Administracija, \d+ na čekanju$/ })
 
     expect(others.reduce((one, other) => one + other, 0)).toBeGreaterThanOrEqual(4)
-    expect(said(header)).toBe(others.reduce((one, other) => one + other, 0))
+    expect(said(header)).toBe(others.reduce((one, other) => one + other, 0) + 4)
 
     server.stop()
   }, SLOW)
@@ -209,7 +212,7 @@ describe('the old address of the row „Novi timovi”', () => {
     const server = serving([PROPOSAL, EDIT, LOGO_OF_ANOTHER])
     const { router } = renderAt(address, 'superadmin', '000001')
 
-    await screen.findByRole('heading', { name: 'Timovi (novi ekran)' })
+    await screen.findByRole('heading', { name: 'Timovi' })
 
     expect(router.state.location.pathname).toBe(NEW_SCREEN)
     expect(router.state.location.search).toBe('?prikaz=akcija')
@@ -223,7 +226,7 @@ describe('the old address of the row „Novi timovi”', () => {
     const server = serving([])
     const { router } = renderAt(OLD_ADDRESS, 'superadmin', '000001')
 
-    await screen.findByRole('heading', { name: 'Timovi (novi ekran)' })
+    await screen.findByRole('heading', { name: 'Timovi' })
 
     expect(router.state.location.search).toBe('?prikaz=akcija')
     expect(await screen.findByRole('button', { name: 'Zahteva akciju 0' })).toHaveAttribute('aria-pressed', 'true')
@@ -239,7 +242,7 @@ describe('the old address of the row „Novi timovi”', () => {
     await act(async () => {
       await router.navigate(OLD_ADDRESS)
     })
-    await screen.findByRole('heading', { name: 'Timovi (novi ekran)' })
+    await screen.findByRole('heading', { name: 'Timovi' })
     await act(async () => {
       await router.navigate(-1)
     })
@@ -261,3 +264,50 @@ describe('the old address of the row „Novi timovi”', () => {
     server.stop()
   }, SLOW)
 })
+
+describe('the address the screen stood at in phases 1 and 2', () => {
+  it.each([
+    ['bare', PROVISIONAL, ''],
+    ['with the view and the kinds the reader had chosen', `${PROVISIONAL}?prikaz=akcija&vrsta=logoi`, '?prikaz=akcija&vrsta=logoi'],
+  ])('sends on to the screen at its own address, %s, keeping what was chosen', async (_how, address, search) => {
+    const server = serving([PROPOSAL, EDIT, LOGO_OF_ANOTHER])
+    const { router } = renderAt(address, 'superadmin', '000001')
+
+    await screen.findByRole('heading', { name: 'Timovi' })
+
+    expect(router.state.location.pathname).toBe(NEW_SCREEN)
+    expect(router.state.location.search).toBe(search)
+
+    server.stop()
+  }, SLOW)
+
+  it('is not left in the history, so Back does not return to an address that sends on at once', async () => {
+    const server = serving([PROPOSAL])
+    const { router } = renderAt('/sr/administracija/clanovi', 'superadmin', '000001')
+
+    await screen.findByRole('table', { name: 'Članovi' })
+    await act(async () => {
+      await router.navigate(PROVISIONAL)
+    })
+    await screen.findByRole('heading', { name: 'Timovi' })
+    await act(async () => {
+      await router.navigate(-1)
+    })
+
+    expect(router.state.location.pathname).toBe('/sr/administracija/clanovi')
+
+    server.stop()
+  }, SLOW)
+
+  it('is shut to whoever may not open the screen, as the screen itself is, and sends him nowhere', async () => {
+    const server = serving([PROPOSAL])
+    const { router } = renderAt(PROVISIONAL, 'competitor', '000002')
+
+    await screen.findByRole('heading', { level: 1, name: 'Balkanska trkačka liga' })
+
+    expect(router.state.location.pathname).not.toBe(NEW_SCREEN)
+
+    server.stop()
+  }, SLOW)
+})
+
