@@ -1,8 +1,9 @@
 import { configure, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import sr from '../../i18n/sr.json'
+import { must } from '../../test/at'
 import { renderAt } from '../../test/render'
-import { openTheDataOf } from '../../test/theScreenOfEvents'
+import { openTheDataOf, showTheEvent } from '../../test/theScreenOfEvents'
 import { refused, serverThat } from '../../test/serverAnswers'
 import { whatWasSent, whereItWrote } from '../../test/sent'
 import { SLOW } from '../../test/slow'
@@ -252,11 +253,37 @@ describe('an event of the kind that is not scored', () => {
     expect(whereItWrote(watching.asked)).toEqual([])
   }, SLOW)
 
-  /* (e) „is shown in the list under its own name” read the column „Vrsta” of the old list of events (plan of 14.11.2026,
-     `plan-nebodovane-trke.md`, step 2: „kolona „Vrsta” na listi događaja”). The list is gone with the old screen (the plan of
-     20.12.2026, „Faza 4: prelaz”), and the table of the screen „Događaji” has no column of the kind (the plan: six columns,
-     Datum, Događaj · trka · član, Mesto · mere, Rezultati, Komentari, Akcije). Whether the table says an unscored race in
-     some other way is a question put to the owner in the report of phase 4, and not decided here. */
+  it('is said beside its own name on the screen „Događaji”, and beside no other (e)', async () => {
+    /* The owner, 21.12.2026, PDL „Događaji faza 4 (prelaz)”, (a): „Tabela Događaja nosi sitnu sivu oznaku „nebodovan” uz
+       naziv događaja čije se trke ne boduju”, in the words of the column „Vrsta” of the old list, which this case read until
+       phase 4 („Nebodovana trka”). Both events asked: a mark drawn on every event, or on none, fails on one of them. */
+    const user = setupUser()
+
+    renderAt('/sr/administracija/dogadjaji', 'superadmin')
+
+    for (const [name, marked] of [
+      [THE_TRIATHLON, true],
+      [THE_TREK, false],
+    ] as const) {
+      const cell = must((await showTheEvent(user, name)).closest('td'), `the cell of ${name}`)
+
+      if (marked) {
+        expect(within(cell).getByText('Nebodovana trka')).toBeVisible()
+      } else {
+        expect(within(cell).queryByText('Nebodovana trka')).toBeNull()
+      }
+    }
+  }, SLOW)
+
+  it('says it in English on the English screen', async () => {
+    const user = setupUser()
+
+    renderAt('/en/administracija/dogadjaji', 'superadmin')
+
+    const cell = must((await showTheEvent(user, THE_TRIATHLON)).closest('td'), 'the cell of the triathlon')
+
+    expect(within(cell).getByText('Unscored race')).toBeVisible()
+  }, SLOW)
 
   it('holds an event that has a result to the kind it has, between a scored and an unscored race (c)', async () => {
     const user = setupUser()

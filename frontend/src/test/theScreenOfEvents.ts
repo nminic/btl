@@ -27,8 +27,9 @@ export async function theWayOutOfTheWindow(): Promise<HTMLElement> {
  * something waits (the plan: „Ekran se otvara na „Zahteva akciju” kad nešto čeka”), and the old list had no such view.
  */
 export async function theTableOfEvents(user: Pressing): Promise<HTMLElement> {
-  const table = await screen.findByRole('treegrid', { name: 'Događaji (administracija)' })
-  const view = screen.getByRole('button', { name: 'Događaji' })
+  /* In either language, so a case on `/en` walks the same table. */
+  const table = await screen.findByRole('treegrid', { name: /^(Događaji \(administracija\)|Events \(administration\))$/ })
+  const view = screen.getByRole('button', { name: /^(Događaji|Events)$/ })
 
   if (view.getAttribute('aria-pressed') !== 'true') {
     await user.click(view)
@@ -49,7 +50,7 @@ export async function eventsCalled(user: Pressing, name: string): Promise<number
   for (const period of ['past', 'upcoming']) {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Period' }), period)
 
-    const search = screen.getByRole('searchbox', { name: 'Događaj, mesto ili član' })
+    const search = screen.getByRole('searchbox', { name: /^(Događaj, mesto ili član|Event, town or member)$/ })
 
     await user.clear(search)
     await user.type(search, name)
@@ -70,13 +71,13 @@ export async function showTheEvent(user: Pressing, name: string, day?: string): 
   for (const period of ['past', 'upcoming']) {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Period' }), period)
 
-    const search = screen.getByRole('searchbox', { name: 'Događaj, mesto ili član' })
+    const search = screen.getByRole('searchbox', { name: /^(Događaj, mesto ili član|Event, town or member)$/ })
 
     await user.clear(search)
     await user.type(search, name)
 
     const found = screen
-      .queryAllByRole('button', { name: /^Podaci događaja: / })
+      .queryAllByRole('button', { name: /^(Podaci događaja|Event data): / })
       .filter((one) => (one.textContent ?? '').includes(name))
       .filter((one) => day === undefined || (one.closest('tr')?.textContent ?? '').includes(day))
 

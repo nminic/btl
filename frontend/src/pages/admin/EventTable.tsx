@@ -1174,15 +1174,23 @@ function EventLines({
         </td>
         <td className="event-table__name" data-head={t('eventTable.columns.name')}>
           <Fold open={open} name={event.name} onFlip={setFlipped} />
-          <button
-            type="button"
-            className="event-table__open"
-            title={event.name}
-            aria-label={t('eventTable.dataOf', { name: event.name })}
-            onClick={() => onWindow('izmena', String(event.id))}
-          >
-            {event.name}
-          </button>
+          {/* THE NAME, AND BESIDE IT A SMALL GREY „NEBODOVANA TRKA” WHERE THE RACES OF THE EVENT ARE NOT SCORED (owner,
+              21.12.2026, PDL „Događaji faza 4 (prelaz)”, (a): „Tabela Događaja nosi sitnu sivu oznaku „nebodovan” uz naziv
+              događaja čije se trke ne boduju”), in the words the column „Vrsta” of the old list said it. Text beside the
+              button and not in its name, so a reader of the screen hears it in the cell after the name, and the name is what
+              is cut where the row is narrow, never the mark. */}
+          <span className="event-table__titled">
+            <button
+              type="button"
+              className="event-table__open"
+              title={event.name}
+              aria-label={t('eventTable.dataOf', { name: event.name })}
+              onClick={() => onWindow('izmena', String(event.id))}
+            >
+              {event.name}
+            </button>
+            {event.kind === 'unscored' && <span className="event-table__unscored">{t('event.kind.unscored')}</span>}
+          </span>
         </td>
         <td className="event-table__place" data-head={t('eventTable.columns.place')}>
           <Cut whole={placeOf(event)} />
