@@ -78,11 +78,15 @@ const SCREENS: At[] = [
 ]
 
 /** Every decision the page sent, as it was sent; each is answered with 200 and the list is read again as it was. */
-async function decisionsOf(page: Page): Promise<string[]> {
+async function decisionsOf(page: Page, answersAfter = 0): Promise<string[]> {
   const sent: string[] = []
 
-  await page.route('**/api/verification/*/decision', (route) => {
+  await page.route('**/api/verification/*/decision', async (route) => {
     sent.push(new URL(route.request().url()).pathname)
+
+    if (answersAfter > 0) {
+      await new Promise((done) => setTimeout(done, answersAfter))
+    }
 
     return route.fulfill({ status: 200, json: {} })
   })
@@ -173,8 +177,9 @@ for (const at of SCREENS) {
     /* The first press decided the first report; the one made before the frame of the next decided nothing. */
     expect(sent).toHaveLength(1)
 
-    /* After it was drawn, the same letter decides the new task. */
+    /* After it was drawn and the half second of (e) has gone by, the same letter decides the new task. */
     await settle(page, '.event-work__who')
+    await page.waitForTimeout(540)
     await page.keyboard.press('o')
     await expect.poll(() => sent.length).toBe(2)
     expect(new Set(sent).size).toBe(2)
@@ -283,8 +288,8 @@ test('an O pressed when the focus reaches the next comment, before a frame, deci
   expect(seen.framesAtPress).toBeLessThan(2)
   expect(sent).toHaveLength(1)
 
-  /* And once it is drawn, the same letter decides the next comment. */
-  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+  /* And once it is drawn and the half second of (e) has gone by, the same letter decides the next comment. */
+  await page.waitForTimeout(540)
   await page.keyboard.press('o')
   await expect.poll(() => sent.length).toBe(2)
 })
@@ -320,4 +325,127 @@ test('an O pressed in the first frame asked for once the next report stands is n
   }
 
   expect(sent).toHaveLength(1)
+})
+
+/**
+ * A QUICK SECOND O IN THE HALF SECOND AFTER THE NEXT TASK IS SHOWN IS NOT COUNTED, IN ALL FOUR WINDOWS, AND ONE AFTER IT IS
+ * (owner, 21.12.2026, PDL „Događaji faza 2 (radna lista)”, (e)): the O is sent from the page 60 ms after the second frame
+ * that follows the arrival of the next task, as a hand that did not stop would send it. With an answer of the server that
+ * takes 600 ms the first press is more than half a second behind when the task is shown, and the second is still not
+ * counted: the half second runs from the moment of showing, never from the first press.
+ */
+function waiting(at: number, kind: 'report' | 'correction' | 'newRace') {
+  return {
+    ...REPORTS[0],
+    id: String(9401 + at),
+    kind: kind === 'correction' ? 'correction' : '',
+    who: `Član ${String(at + 1)}`,
+    subject: kind === 'newRace' ? `Nova trka ${String(at + 1)}` : REPORTS[0]?.subject,
+    raceId: kind === 'newRace' ? null : REPORTS[0]?.raceId,
+    eventName: kind === 'newRace' ? `Nova trka ${String(at + 1)}` : null,
+    city: 'Beograd',
+    country: 'RS',
+  }
+}
+
+const WINDOWS = [
+  { name: 'report', opener: /^Odobri prijavu: /, dialog: /^Prijava rezultata: /, queue: [0, 1, 2].map((at) => waiting(at, 'report')) },
+  { name: 'correction', opener: /^Odobri ispravku: /, dialog: /^Ispravka uračunatog rezultata: /, queue: [0, 1, 2].map((at) => waiting(at, 'correction')) },
+  { name: 'new race', opener: /^Upiši trku: /, dialog: /^Upiši trku: /, queue: [0, 1, 2].map((at) => waiting(at, 'newRace')) },
+]
+
+for (const answer of [0, 600]) {
+  for (const one of WINDOWS) {
+    test(`a second O 60 ms after the next ${one.name} is shown is not counted, and one after half a second is, the answer taking ${String(answer)} ms`, async ({ open }) => {
+      const { page } = await open(SCREENS[1] ?? { width: 1280, text: 100 }, PATH, READY, { ...ANSWERS, '/api/verification': one.queue })
+      const sent = await decisionsOf(page, answer)
+
+      await page.getByRole('button', { name: one.opener }).filter({ visible: true }).first().click()
+      await page.getByRole('dialog', { name: one.dialog }).waitFor({ state: 'visible' })
+      await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+      await page.evaluate(() => {
+        const who = () => document.querySelector('.event-work__who')?.textContent ?? ''
+        const first = who()
+        const seen = { pressed: false }
+
+        Reflect.set(window, 'quickSecond', seen)
+
+        new MutationObserver(() => {
+          if (who() !== first && !seen.pressed) {
+            seen.pressed = true
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() =>
+                setTimeout(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true })), 60),
+              ),
+            )
+          }
+        }).observe(document.body, { subtree: true, childList: true, characterData: true })
+      })
+
+      await page.keyboard.press('o')
+      await page.waitForTimeout(answer + 500)
+
+      const pressed: boolean = await page.evaluate(() => Reflect.get(Reflect.get(window, 'quickSecond'), 'pressed') === true)
+
+      if (!pressed) {
+        throw notMeasured('the observer never saw the next task arrive, so no second O was sent')
+      }
+
+      expect(sent).toHaveLength(1)
+
+      await page.waitForTimeout(540)
+      await page.keyboard.press('o')
+      await expect.poll(() => sent.length).toBe(2)
+    })
+  }
+}
+
+test('a second O 60 ms after the next comment is shown is not counted, and one after half a second is', async ({ open }) => {
+  const { page } = await open(SCREENS[1] ?? { width: 1280, text: 100 }, PATH, READY, { ...ANSWERS, '/api/verification': COMMENTS })
+  const sent = await decisionsOf(page)
+
+  await page.getByRole('button', { name: /^Komentari na čekanju: / }).filter({ visible: true }).first().click()
+
+  const dialog = page.getByRole('dialog', { name: /^Komentari na čekanju: / })
+
+  await dialog.waitFor({ state: 'visible' })
+  await dialog.locator('li[tabindex]').first().focus()
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+  await page.evaluate(() => {
+    const seen = { pressed: false }
+
+    Reflect.set(window, 'quickSecondComment', seen)
+
+    document.addEventListener(
+      'focusin',
+      (focused) => {
+        const card = focused.target
+
+        if (!seen.pressed && card instanceof HTMLElement && card.matches('li[tabindex]') && !(card.textContent ?? '').includes('Komentar broj 1')) {
+          seen.pressed = true
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() =>
+              setTimeout(() => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true })), 60),
+            ),
+          )
+        }
+      },
+      true,
+    )
+  })
+
+  await page.keyboard.press('o')
+  await page.waitForTimeout(500)
+
+  const pressed: boolean = await page.evaluate(() => Reflect.get(Reflect.get(window, 'quickSecondComment'), 'pressed') === true)
+
+  if (!pressed) {
+    throw notMeasured('the focus never reached the next comment, so no second O was sent')
+  }
+
+  expect(sent).toHaveLength(1)
+
+  await page.waitForTimeout(540)
+  await page.keyboard.press('o')
+  await expect.poll(() => sent.length).toBe(2)
 })
