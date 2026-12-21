@@ -198,7 +198,7 @@ describe('the number beside „Timovi”', () => {
     const strip = [...document.querySelectorAll('.adminsection__link')].map(said)
     const header = await screen.findByRole('link', { name: /^Administracija, \d+ na čekanju$/ })
 
-    expect(said(entry() as Element), 'the number beside „Timovi" is its rows').toBe(3)
+    expect(said(must(entry(), 'the entry „Timovi"')), 'the number beside „Timovi" is its rows').toBe(3)
     expect(said(header)).toBe(strip.reduce((one, other) => one + other, 0))
 
     server.stop()
