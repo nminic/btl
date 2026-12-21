@@ -402,7 +402,23 @@ class CompetitorWriteApi {
 	 * decided it.
 	 */
 	void takeAway(long gone) {
+		holdTheMember(gone);
 		takeAway(gone, partnersOf(gone));
+	}
+
+	/**
+	 * HIS ROW IS HELD BEFORE ANYTHING ELSE THAT DELETING TOUCHES, and it is held here, in the one act, so that no road to
+	 * it can forget (review of PR 943, round 2, V1). Booking a payment takes the row of the member and then the row of
+	 * the line of a statement ({@link PaymentApi#booked}, {@link StatementApi#confirmReliable}); the deleting now writes the
+	 * row of a line too ({@link StatementApi#rememberThatHeWent}), so a road that took the line before the member
+	 * made a cycle with every booking, and Postgres ended it by throwing one of the two out: measured with real beans,
+	 * {@code deadlock detected}, and the cashier read a 500. The roads that held him before calling
+	 * ({@link MeLeavingApi}, {@link ARegistrationIsDeletedApi}, {@link ProfilesPastTheirKeepingAreDeleted}) take the
+	 * same row again and wait for nobody; the administration's own road and {@link UnconfirmedAccountsAreSwept}, which
+	 * held only his account, now take it here.
+	 */
+	private void holdTheMember(long gone) {
+		db.sql("select id from competitor where id = ? for update").param(gone).query(Long.class).optional();
 	}
 
 	/**
@@ -420,6 +436,7 @@ class CompetitorWriteApi {
 	 * act, so it is the same lines; only the list of whom to tell is empty.
 	 */
 	void takeAwayWithoutAWord(long gone) {
+		holdTheMember(gone);
 		takeAway(gone, List.of());
 	}
 
