@@ -463,3 +463,79 @@ for (const at of [{ width: 1280, text: 100, height: 800 }, ...NARROW] satisfies 
     })
   }
 }
+
+/**
+ * PHASE 3: THE WINDOW OF EVERY COMMENT OF AN EVENT (the plan of 20.12.2026, „Faza 3: komentari”; PDL „Događaji faza 3
+ * (komentari)”, (c)), opened from the screen „Događaji” with a comment waiting and the published under it: the window
+ * stays inside the screen at every width, nothing reaches past it, nothing in it scrolls sideways and no action is cut,
+ * with the sample and with the longest name and the longest word a comment can carry.
+ */
+const COMMENTS: Record<string, unknown>[] = JSON.parse(readFileSync(join(MOCK, 'comments.json'), 'utf-8'))
+const OF_THE_EVENT = EVENTS.find((one) => one.id === FIRST_RACE?.eventId)
+const ALL_COMMENTS_PATHS = [
+  { path: `/sr/administracija/dogadjaji-pregled?prikaz=dogadjaji&godina=${String(OF_THE_EVENT?.date.slice(0, 4))}`, language: 'sr' },
+  { path: `/en/administracija/dogadjaji-pregled?prikaz=dogadjaji&godina=${String(OF_THE_EVENT?.date.slice(0, 4))}`, language: 'en' },
+] as const
+/* Every published comment of the sample put on the event whose comment waits, so the window holds both kinds. */
+const ON_THE_EVENT = COMMENTS.map((one): Record<string, unknown> => ({ ...one, eventId: OF_THE_EVENT?.id }))
+const COMMENTS_SAMPLE: Answers = { ...WORK, '/api/comments': ON_THE_EVENT }
+const COMMENTS_LONG: Answers = {
+  ...WORK,
+  '/api/comments': ON_THE_EVENT.map((one) => ({
+    ...one,
+    who: 'Aleksandra Karađorđević-Obrenović-Hadživukašinović',
+    body: `${String(one.body)} Najneverovatnijeorganizovanatrkanaplanetizemljiikadaodrzana.`,
+  })),
+}
+
+for (const at of [{ width: 1280, text: 100, height: 800 }, ...NARROW] satisfies At[]) {
+  for (const { path, language } of ALL_COMMENTS_PATHS) {
+    for (const [what, answers] of [
+      ['the sample', COMMENTS_SAMPLE],
+      ['the longest names', COMMENTS_LONG],
+    ] as const) {
+      test(`the window of every comment stays inside the screen, ${language}, ${what}, at ${label(at)}`, async ({ open }) => {
+        const { page, probe } = await open(at, path, READY, answers)
+
+        await page.locator('td.event-table__comments .event-table__link--attention').first().click()
+
+        const dialog = page.getByRole('dialog')
+
+        await expect(dialog).toBeVisible()
+        await expect(dialog.locator('.pending__marks').first()).toBeVisible()
+
+        const box = await dialog.evaluate((one) => {
+          const rect = one.getBoundingClientRect()
+
+          return {
+            left: rect.left,
+            right: rect.right,
+            width: document.documentElement.clientWidth,
+            inner: one.scrollWidth - one.clientWidth,
+            cards: one.querySelectorAll('.submissions__item').length,
+            past: [...one.querySelectorAll('*')]
+              .filter((inside) => inside.getBoundingClientRect().right > rect.right + 0.5)
+              .map((inside) => `${inside.tagName.toLowerCase()}.${inside.className}: ${(inside.textContent ?? '').slice(0, 40)}`),
+            cut: [...one.querySelectorAll('button')]
+              .filter((inside) => inside.scrollWidth > inside.clientWidth + 0.5)
+              .map((inside) => inside.textContent),
+          }
+        })
+
+        /* The comment that waits and every published comment of the sample. */
+        expect(box.cards, 'the cards of the window').toBe(1 + COMMENTS.length)
+        expect(box.left, 'the window leaves the screen on the left').toBeGreaterThanOrEqual(0)
+        expect(box.right, 'the window leaves the screen on the right').toBeLessThanOrEqual(box.width + 0.5)
+        expect(box.past, 'something reaches past the window').toEqual([])
+        expect(box.inner, 'the window scrolls sideways').toBeLessThanOrEqual(0)
+        expect(box.cut, 'a button of the window is cut').toEqual([])
+        expect(probe.sideways, 'the page scrolls sideways under the window').toBe(0)
+
+        if (PICTURES !== undefined && what === 'the sample') {
+          mkdirSync(PICTURES, { recursive: true })
+          await page.screenshot({ path: join(PICTURES, `komentari-${language}-${at.width}-${at.text}.png`) })
+        }
+      })
+    }
+  }
+}
