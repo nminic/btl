@@ -212,6 +212,19 @@ export function RosterFiltersButton({
         if (!phone && to !== null && !event.currentTarget.contains(to)) {
           setOpen(false)
         }
+
+        /* A CONTROL OF THE PANEL THAT THE PRESS SWITCHES OFF OR TAKES AWAY („Poništi filtere”, the ✕ of a chosen place)
+           blurs with a null `relatedTarget` and leaves the focus on the `body`, so the panel stays open and the next Tab
+           starts from nowhere and walks the controls it lies over (WCAG 2.2, 2.4.11). The focus stays in the panel, on
+           the sheet that takes it when it opens. Asked one turn later, because while the blur runs the focus is on the
+           `body` for a press on plain text too, and for the window losing the focus, which leave it where it was. */
+        if (to === null) {
+          window.setTimeout(() => {
+            if (sheet.current !== null && document.activeElement === document.body) {
+              sheet.current.focus()
+            }
+          }, 0)
+        }
       }}
     >
       <button

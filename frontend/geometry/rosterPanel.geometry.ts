@@ -185,6 +185,58 @@ for (const at of WIDTHS) {
   })
 }
 
+/* THE FOCUS DOES NOT FALL ON THE BODY WHEN A CONTROL OF THE PANEL IS SWITCHED OFF OR TAKEN AWAY (VK2-1): „Poništi filtere” is
+   switched off by the press that works it and the ✕ of a chosen town goes with the town, and Chrome sends the focus to the
+   `body` with a null `relatedTarget`, which left the panel open and Tab walking what it lies over. The focus stays in the panel,
+   so Tab goes on in it and nothing it lies over is reached. 12 presses of Tab, by the keyboard and by the mouse. */
+for (const at of WIDTHS) {
+  for (const how of ['keyboard', 'mouse'] as const) {
+    for (const [what, query, control] of [
+      ['Poništi filtere', '&drzava=RS', '.roster-panel__foot .roster__action'],
+      ['the ✕ of a chosen town', '&mesto=Beograd', '.roster-panel__places button'],
+    ] as const) {
+      test(`Tab after ${what} by the ${how} stays out of what the panel covers, at ${label(at)}`, async ({ open }) => {
+        const { page } = await open(at, `${LANGUAGES[0].path}?prikaz=svi${query}`, 'table.two-lines__table tbody tr', SAMPLE)
+
+        await page.locator('.roster-panel__button').click()
+        await page.locator('.roster-panel__sheet').waitFor()
+
+        if (how === 'mouse') {
+          await page.locator(control).first().click()
+        } else {
+          await page.locator(control).first().focus()
+          await page.keyboard.press('Enter')
+        }
+
+        await page.waitForTimeout(100)
+
+        for (let step = 0; step < 12; step += 1) {
+          await page.keyboard.press('Tab')
+
+          const where = await page.evaluate(() => {
+            const on = document.activeElement
+            const sheet = document.querySelector('.roster-panel__sheet')
+
+            if (!(on instanceof HTMLElement) || on === document.body) {
+              return { covered: false, name: 'body' }
+            }
+
+            const rect = on.getBoundingClientRect()
+            const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+
+            return {
+              covered: sheet !== null && !sheet.contains(on) && top !== null && sheet.contains(top),
+              name: on.textContent?.trim().slice(0, 30) ?? '',
+            }
+          })
+
+          expect(where.covered, `the focus stands on „${where.name}”, which the panel covers (step ${step})`).toBe(false)
+        }
+      })
+    }
+  }
+}
+
 for (const { path, language } of LANGUAGES) {
   const at: At = { width: 1280, text: 100, height: 800 }
 
