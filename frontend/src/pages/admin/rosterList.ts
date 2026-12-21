@@ -423,28 +423,11 @@ export function letterIsDue(row: RosterRow): boolean {
   return task !== null && row.tasks.some((one) => one.kind === task)
 }
 
-/** The parameter of the address that holds the sort by the column Akcije, and its two values. */
+/** The parameter of the address that holds the sort (`rosterFilters.ts` reads and writes it, by any detail of any column
+ *  since phase 5a; „redosled=akcije” is phase 4's own word and still means what it meant). */
 export const SORT_PARAM = 'redosled'
 
 export type ActionsSort = 'ascending' | 'descending'
-
-const SORT_IN_ADDRESS = { ascending: 'akcije', descending: 'akcije-obrnuto' } satisfies Record<ActionsSort, string>
-
-/** What the address says of the sort, `null` while it says nothing the screen knows. */
-export function sortInAddress(params: URLSearchParams): ActionsSort | null {
-  const said = params.get(SORT_PARAM)
-
-  return said === SORT_IN_ADDRESS.ascending ? 'ascending' : said === SORT_IN_ADDRESS.descending ? 'descending' : null
-}
-
-/** The address with the next press on the head of Akcije written into it: none, then ascending, then descending. */
-export function addressWithTheNextSort(params: URLSearchParams): URLSearchParams {
-  const next = new URLSearchParams(params)
-
-  next.set(SORT_PARAM, SORT_IN_ADDRESS[sortInAddress(params) === 'ascending' ? 'descending' : 'ascending'])
-
-  return next
-}
 
 /**
  * „SORTIRANJE PO AKCIJAMA (PO STANJU, NE PO IKONICI)” (the plan of 20.12.2026), in the order the owner chose on

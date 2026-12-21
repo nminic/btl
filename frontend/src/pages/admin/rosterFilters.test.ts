@@ -188,11 +188,18 @@ describe('filters together and values within one', () => {
   })
 
   it('a man with no town meets no choice of a town, and the towns offered are only the ones the list holds', () => {
-    const towns = [row({ competitorId: 1, city: 'Čačak' }), row({ competitorId: 2, city: 'Beograd' }), row({ competitorId: 3, city: 'Cerovac' }), row({ competitorId: 4 })]
+    const towns = [
+      row({ competitorId: 1, city: 'Čačak' }),
+      row({ competitorId: 2, city: 'Zrenjanin' }),
+      row({ competitorId: 3, city: 'Šabac' }),
+      row({ competitorId: 4 }),
+      row({ competitorId: 5, city: 'Beograd' }),
+    ]
 
     expect(meetsFilters(row({ competitorId: 4 }), only({ place: ['Beograd'] }), 2027)).toBe(false)
-    /* „Č” after „C” and never at the end: the Serbian alphabet. */
-    expect(offeredOf('place', towns, 2027)).toEqual(['Beograd', 'Cerovac', 'Čačak'])
+    /* „Č” after „C” and „Š” before „Z”, never at the end where the order of the code points puts them: the Serbian
+       alphabet. */
+    expect(offeredOf('place', towns, 2027)).toEqual(['Beograd', 'Čačak', 'Šabac', 'Zrenjanin'])
   })
 
   it('the categories offered in the order of the panel, only those the chosen season holds', () => {
