@@ -153,9 +153,10 @@
   inline-size: 252px;
 }
 
-/* Wide enough for „Komentari 3 · 1 čeka” (phase 2, the plan's own words in the column) with its 8px of room. */
+/* Wide enough for „Komentari 3 · 1 čeka” and „Comments 3 · 1 waiting” (phase 2, the plan's own words in the column)
+   with their 8px of room, on the fonts of Linux too (168px left 4.8px there, measured in CI, 21.12.2026). */
 .event-table__col--comments {
-  inline-size: 168px;
+  inline-size: 184px;
 }
 
 .event-table__col--actions {

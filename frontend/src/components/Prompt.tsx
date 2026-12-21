@@ -203,7 +203,7 @@ export function Prompt({
   }, [])
 
   /** Whether a press of a pointer is the hand that opened the sheet pressing again (see the note on this component). */
-  function fromWhereItWasOpened(pressed: MouseEvent<HTMLButtonElement>): boolean {
+  function fromWhereItWasOpened(pressed: MouseEvent<HTMLElement>): boolean {
     const box = openedFrom.current
 
     return (
@@ -386,7 +386,28 @@ export function Prompt({
           {title}
         </h2>
 
-        <div className="prompt__body" id={bodyId}>
+        {/* AND THE CONTROLS OF THE BODY TOO (21.12.2026): the owner's rule of 30.11.2026 is about every button of the
+            sheet („ne sme da aktivira dugme prozora, i to važi za sve prozore portala”), and a sheet that holds its
+            own decisions in its body (the window of a report of „Događaji”, which approves) had them answering the
+            hand that opened it, measured in Chrome (`geometry/promptSecondPress.geometry.ts`). So a press of a
+            pointer from where the sheet was opened, made at once, and the second click of a double press, are
+            swallowed before they reach any control of the body; the keyboard (`detail` 0) passes, as on the sheet's
+            own buttons. */}
+        <div
+          className="prompt__body"
+          id={bodyId}
+          onClickCapture={(pressed) => {
+            /* Only a press on something that acts: a field or a box keeps every click a hand gives it. */
+            const acts = pressed.nativeEvent
+              .composedPath()
+              .some((one) => one instanceof Element && one.matches('button, a[href]'))
+
+            if (acts && (pressed.detail > 1 || (pressed.detail === 1 && fromWhereItWasOpened(pressed)))) {
+              pressed.preventDefault()
+              pressed.stopPropagation()
+            }
+          }}
+        >
           {children}
         </div>
 

@@ -281,6 +281,62 @@ describe('the question sheet', () => {
       fireEvent.click(button, { detail: 1, ...at })
     }
 
+    it('answers no control of its body pressed at once from where it was opened, nor a double press, and leaves a box its clicks (21.12.2026)', () => {
+      const inTheBody = vi.fn()
+      const ticked = vi.fn()
+
+      function Screen() {
+        const [asking, setAsking] = useState(false)
+
+        return (
+          <div>
+            <button type="button" onClick={() => setAsking(true)}>
+              Odobri prijavu: Ana Ilić
+            </button>
+            {asking && (
+              <Prompt title="Prijava rezultata" choices={[]} decline="Zatvori" onDecline={() => undefined}>
+                <button type="button" onClick={inTheBody}>
+                  Odobri (O)
+                </button>
+                <label>
+                  <input type="checkbox" onChange={ticked} /> Kućica
+                </label>
+              </Prompt>
+            )}
+          </div>
+        )
+      }
+
+      render(<Screen />)
+
+      const opener = screen.getByRole('button', { name: 'Odobri prijavu: Ana Ilić' })
+
+      boxes.set(opener, CROSS)
+      now = 1000
+      fireEvent.pointerDown(opener)
+      fireEvent.click(opener)
+
+      const sheet = screen.getByRole('dialog', { name: 'Prijava rezultata' })
+      const decide = within(sheet).getByRole('button', { name: 'Odobri (O)' })
+
+      now = 1200
+      fireEvent.click(decide, { detail: 1, ...ON_IT })
+      fireEvent.click(decide, { detail: 2, clientX: 330, clientY: 620 })
+      expect(inTheBody).not.toHaveBeenCalled()
+
+      /* At once but elsewhere, and from the keyboard: somebody answering. */
+      fireEvent.click(decide, { detail: 1, clientX: 330, clientY: 620 })
+      fireEvent.click(decide, { detail: 0 })
+      expect(inTheBody).toHaveBeenCalledTimes(2)
+
+      /* A box keeps every click a hand gives it, the second of a double press included. */
+      const box = within(sheet).getByRole('checkbox', { name: 'Kućica' })
+
+      fireEvent.click(box, { detail: 1, ...ON_IT })
+      fireEvent.click(box, { detail: 2, ...ON_IT })
+      expect(ticked).toHaveBeenCalledTimes(2)
+    })
+
     it('answers neither button when the press lands on the cross at once', () => {
       const { answers, cross } = aScreen()
       const sheet = open(cross)
