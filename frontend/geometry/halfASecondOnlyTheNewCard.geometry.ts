@@ -117,6 +117,27 @@ for (const at of SCREENS) {
     expect({ sent: sent.length }).toEqual({ sent: 2 })
   })
 
+  test(`R1 Takmicari: O with a slow answer, ArrowDown to card 2 while it is out, O 100 ms after card 1 left, ${where}`, async ({ open }) => {
+    const { page } = await open(at, '/sr/administracija/takmicari?prikaz=akcija', 'table tbody tr', TAKMICARI)
+    const sent: string[] = []
+
+    await page.route('**/api/verification/*/decision', async (route) => {
+      sent.push(new URL(route.request().url()).pathname)
+      await new Promise((done) => setTimeout(done, 400))
+
+      return route.fulfill({ status: 200, json: {} })
+    })
+    const window = await takmicari(page)
+
+    await page.waitForTimeout(800)
+    await page.keyboard.press('o')
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => window.locator('li[tabindex]').count()).toBe(2)
+    await page.waitForTimeout(100)
+    await page.keyboard.press('o')
+    await expect.poll(() => sent.length).toBe(2)
+  })
+
   test(`R2c Takmicari: the same, O 600 ms after the arrow, ${where}`, async ({ open }) => {
     const { page } = await open(at, '/sr/administracija/takmicari?prikaz=akcija', 'table tbody tr', TAKMICARI)
     const sent = await decisionsOf(page)
