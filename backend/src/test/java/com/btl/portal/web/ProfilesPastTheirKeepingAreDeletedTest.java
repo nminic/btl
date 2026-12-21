@@ -322,9 +322,12 @@ class ProfilesPastTheirKeepingAreDeletedTest {
 	}
 
 	/**
-	 * WHAT THE TWELVE MONTHS DO NOT REACH: an unconfirmed account, which is {@link
-	 * UnconfirmedAccountsAreSwept}'s; and an account behind a season or a trail of one, even without a
-	 * number, which is a state only a fixture writes and is asked here because the decision names both.
+	 * WHAT THE TWELVE MONTHS DO NOT REACH: an unconfirmed account, which no job deletes any more (owner,
+	 * 21.12.2026, Takmičari faza 4, (h): „Nepotvrđena prijava ostaje dok je vlasnik ne obriše, i posle 12 meseci;
+	 * Politika privatnosti se ne menja.” The Policy says „12 meseci od otvaranja naloga” of an account never
+	 * activated, and the owner chose with that price shown to him: it stays until he deletes it by hand); and an
+	 * account behind a season or a trail of one, even without a number, which is a state only a fixture writes and is
+	 * asked here because the decision names both.
 	 */
 	@Test
 	void theTwelveMonthsReachNeitherAnUnconfirmedAccountNorASeason() {

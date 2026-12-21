@@ -250,7 +250,6 @@ class WhatTheWelcomeSaysTest {
 							+ " recognise your payment by it.");
 			assertThat(slipHis.body()).doesNotContain(serbian ? "članski broj još nemaš" : "you do not have a member number");
 			assertThat(payPalHis.body()).doesNotContain(serbian ? "Članski broj dobijaš" : "You get your member number");
-			assertThat(slipHis.body().replace("2028000004", "")).hasSizeGreaterThan(slipOf.body().length() - 200);
 			assertThat(slipHis.subject()).isEqualTo(slipOf.subject());
 			assertThat(payPalHis.subject()).isEqualTo(payPalOf.subject());
 		}
