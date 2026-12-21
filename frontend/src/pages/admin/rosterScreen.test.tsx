@@ -2111,4 +2111,58 @@ describe('phase 4: the column Akcije and its letters', () => {
 
     server.stop()
   }, SLOW)
+
+  /**
+   * THE EDGES OF A ROW: a registration the route would not let go offers no deletion; a man whose account has no day of
+   * registration is named in a window without one; an invitation the server names for a man with no number is not drawn
+   * (it has no address); and two presses on the wish for Viber send one request, the one guard of the actions that ask
+   * nothing first.
+   */
+  it('draws no deletion the route refuses, names a man without his day, draws no invitation without a number, and sends Viber once', async () => {
+    let settle: (answer: Response) => void = () => undefined
+    const server = serving(
+      sample((rows) =>
+        rows.map((one) =>
+          one.competitorId === 110
+            ? { ...one, mayBeDeleted: false }
+            : one.competitorId === 101
+              ? { ...one, registeredOn: undefined }
+              : one.competitorId === 109
+                ? { ...one, letter: 'invitation' as const }
+                : one,
+        ),
+      ),
+      (path) =>
+        path === '/api/members/000019/data'
+          ? new Promise<Response>((resolve) => {
+              settle = resolve
+            })
+          : null,
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+
+    expect(within(rowOf('Sara Nikolić')).queryByRole('button', { name: /^Obriši/ })).toBeNull()
+    expect(within(rowOf('Nikola Jovanović')).queryByRole('button', { name: /^Pošalji pozivnicu/ })).toBeNull()
+
+    await user.click(within(rowOf('Stevan Ilić')).getByRole('button', { name: 'Reset lozinke, Stevan Ilić' }))
+    expect(within(await screen.findByRole('dialog', { name: 'Reset lozinke' })).getByText('Stevan Ilić · 000003')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Odustani' }))
+
+    const viber = within(rowOf('Jovana Radić')).getByRole('checkbox', { name: 'Viber, Jovana Radić' })
+
+    act(() => {
+      viber.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+      viber.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    })
+    await waitFor(() => expect(server.asked.some((one) => one.path === '/api/members/000019/data')).toBe(true))
+    settle(did())
+    await screen.findByText(/Viber zajednicu/)
+    expect(server.asked.filter((one) => one.path === '/api/members/000019/data')).toHaveLength(1)
+
+    server.stop()
+  }, SLOW)
 })
