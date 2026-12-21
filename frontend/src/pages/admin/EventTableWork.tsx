@@ -626,7 +626,7 @@ export function CommentsWindow({
           {published === null ? (
             <p className="event-comments__quiet">{t('eventTable.loading')}</p>
           ) : (
-            <ul className="submissions" aria-label={t('eventTable.commentsPublished')}>
+            <ul className="submissions event-comments" aria-label={t('eventTable.commentsPublished')}>
               {published.map((one) => (
                 <PublishedComment key={one.comment.id} carried={one} onDelete={() => setAsking(one)} />
               ))}
