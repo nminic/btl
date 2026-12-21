@@ -253,11 +253,15 @@
   cursor: not-allowed;
 }
 
-.sponsor-table__arrow .action__symbol,
-.sponsor-table__icon .action__symbol {
+.sponsor-table__symbol {
   display: block;
+  flex: none;
   inline-size: 16px;
   block-size: 16px;
+}
+
+.sponsor-table__icon-word {
+  display: none;
 }
 
 .sponsor-table__icon--danger {
@@ -293,20 +297,26 @@
     display: inline;
   }
 
-  .sponsor-table__icon .visually-hidden {
-    position: static;
-    inline-size: auto;
-    block-size: auto;
-    margin: 0;
-    overflow: visible;
-    clip-path: none;
+  .sponsor-table__icon-word {
+    display: inline;
     white-space: nowrap;
     text-decoration: underline;
     text-underline-offset: 2px;
   }
 
-  .sponsor-table__actions {
+  .sponsor-table__order {
     flex-wrap: wrap;
+    gap: var(--space-4) var(--space-12);
+  }
+
+  /* THE GROUPS OF A LINE WRAP INSIDE THE CARD, so an action that carries its words never stands past the edge of its
+     line, where the line would cut it. */
+  .sponsor-table__actions,
+  .sponsor-table__order {
+    display: flex;
+    flex-wrap: wrap;
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
 }
 

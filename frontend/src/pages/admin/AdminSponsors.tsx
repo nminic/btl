@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { SYMBOL } from '../../app/actionSymbol'
-import { ActionButton } from '../../components/ActionButton'
+import { SYMBOL, type ActionSymbol } from '../../app/actionSymbol'
+import { ActionSymbolIcon } from '../../app/icons'
+import { useTip } from '../../components/ActionButton'
 import { Resource } from '../../components/Resource'
 import { Toast } from '../../components/Toast'
 import { Datum, TwoLinesCell, TwoLinesRow, TwoLinesTable } from '../../components/TwoLines'
@@ -489,24 +490,70 @@ function SponsorRow({
         head={head('actions')}
         first={
           <span className="sponsor-table__actions">
-            <ActionButton
+            <IconAction
               symbol={SYMBOL.frontPage}
               word={t('sponsorTable.frontPage')}
               name={t('sponsorTable.frontPageNamed', { name: sponsor.name })}
-              className="sponsor-table__icon"
               onClick={() => onOpen({ act: 'frontPage' })}
             />
-            <ActionButton
+            <IconAction
               symbol={SYMBOL.cross}
               word={t('admin.form.delete')}
               name={t('admin.form.deleteNamed', { name: sponsor.name })}
-              className="sponsor-table__icon sponsor-table__icon--danger"
+              danger
               onClick={() => onOpen({ act: 'delete', sponsor })}
             />
           </span>
         }
       />
     </TwoLinesRow>
+  )
+}
+
+/**
+ * AN ACTION DRAWN AS A SYMBOL: on a computer the drawing alone, with its words in the box the pointer and the focus open
+ * and in the name a reader hears; in a card, the words beside it (owner, 20.12.2026: „Na računaru je akcija samo
+ * ikonica, a tekst je u oblačiću i u imenu za čitač ekrana; na telefonu, u kartici, akcija nosi tekst”). The shape of
+ * `IconAction` on the screen „Timovi” (`TeamTable.tsx`), copied rather than shared, so the screens can move apart.
+ */
+function IconAction({
+  symbol,
+  word,
+  name,
+  danger = false,
+  id,
+  held,
+  onClick,
+}: {
+  symbol: ActionSymbol
+  word: string
+  name: string
+  danger?: boolean
+  id?: string
+  /** Where it is given, the action may be told off (`aria-disabled`), and says so whether it is or not. */
+  held?: boolean
+  onClick: () => void
+}) {
+  const { held: tipped, tip } = useTip(word)
+
+  return (
+    <>
+      <button
+        type="button"
+        id={id}
+        className={danger ? 'sponsor-table__icon sponsor-table__icon--danger' : held === undefined ? 'sponsor-table__icon' : 'sponsor-table__arrow'}
+        aria-label={name}
+        aria-disabled={held}
+        onClick={onClick}
+        {...tipped}
+      >
+        <ActionSymbolIcon of={symbol} className="sponsor-table__symbol" />
+        <span className="sponsor-table__icon-word" aria-hidden="true">
+          {word}
+        </span>
+      </button>
+      {tip}
+    </>
   )
 }
 
@@ -519,13 +566,12 @@ function Arrow({ sponsor, way, held, onMove }: { sponsor: SponsorEntered; way: '
   const { t } = useI18n()
 
   return (
-    <ActionButton
+    <IconAction
       id={arrowOf(sponsor.id, way)}
       symbol={way === 'up' ? SYMBOL.up : SYMBOL.down}
       word={t(way === 'up' ? 'admin.sponsorUp' : 'admin.sponsorDown')}
       name={t(way === 'up' ? 'admin.sponsorUpNamed' : 'admin.sponsorDownNamed', { name: sponsor.name })}
-      className="sponsor-table__arrow"
-      aria-disabled={held}
+      held={held}
       onClick={() => {
         if (!held) {
           onMove()

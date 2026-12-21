@@ -217,14 +217,48 @@ for (const at of NARROW) {
       const shape = await page.evaluate(() => {
         const row = document.querySelector('table.two-lines__table tbody tr')
         const word = document.querySelector('.sponsor-switch__word')
-        const icon = document.querySelector('.sponsor-table__icon .visually-hidden')
+        const icon = document.querySelector('.sponsor-table__icon .sponsor-table__icon-word')
         const widest = Math.max(...[...document.querySelectorAll('.two-lines__row')].map((one) => one.getBoundingClientRect().right))
+        /* EVERY TWO ACTIONS OF A CARD STAND APART: their boxes do not meet. Measured because the words of an action drawn
+           out of a box made for a symbol once lay over the next one at 360 px. */
+        const met: string[] = []
+        /* AND NONE STANDS PAST THE EDGE OF ITS LINE, where the line would cut it (measured: „Obriši” and „Pomeri dole” once
+           stood there at 360 px, whole and unseen). */
+        const cut: string[] = []
+
+        for (const one of document.querySelectorAll('.sponsor-table__icon, .sponsor-table__arrow, .sponsor-switch')) {
+          const line = one.closest('.two-lines__first, .two-lines__second')
+
+          if (line !== null && one.getBoundingClientRect().right > line.getBoundingClientRect().right + 0.5) {
+            cut.push(one.textContent ?? '')
+          }
+        }
+
+        for (const card of document.querySelectorAll('.two-lines__row')) {
+          const boxes = [...card.querySelectorAll('.sponsor-table__icon, .sponsor-table__arrow, .sponsor-switch')].map((one) => ({
+            box: one.getBoundingClientRect(),
+            words: one.textContent ?? '',
+          }))
+
+          boxes.forEach((one, index) => {
+            for (const other of boxes.slice(index + 1)) {
+              const across = Math.min(one.box.right, other.box.right) - Math.max(one.box.left, other.box.left)
+              const down = Math.min(one.box.bottom, other.box.bottom) - Math.max(one.box.top, other.box.top)
+
+              if (across > 0.5 && down > 0.5) {
+                met.push(`${one.words} / ${other.words}`)
+              }
+            }
+          })
+        }
 
         return {
           row: row === null ? '' : getComputedStyle(row).display,
           word: word === null ? 'none' : getComputedStyle(word).display,
           icon: icon === null ? 0 : icon.getBoundingClientRect().width,
           past: widest - document.documentElement.clientWidth,
+          met,
+          cut,
         }
       })
 
@@ -232,6 +266,8 @@ for (const at of NARROW) {
       expect(shape.word, 'a switch of a card does not say its state in a word').not.toBe('none')
       expect(shape.icon, 'an action of a card does not carry its words').toBeGreaterThan(1)
       expect(shape.past, 'a card stands past the edge of the page').toBeLessThanOrEqual(0)
+      expect(shape.met, 'two actions of a card lie over each other').toEqual([])
+      expect(shape.cut, 'an action of a card stands past the edge of its line').toEqual([])
 
       if (PICTURES !== undefined) {
         mkdirSync(PICTURES, { recursive: true })
