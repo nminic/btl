@@ -68,9 +68,11 @@ const DESKTOPS: { at: At; name: string }[] = [
   { at: { width: 1366, text: 100, height: 768 }, name: '1366x768' },
 ]
 
+/* „Događaji”, named in the address: since phase 2 the screen opens on „Zahteva akciju” where something waits, and the
+   sample holds comments waiting (the plan: „Ekran se otvara na „Zahteva akciju” kad nešto čeka”). */
 const LANGUAGES = [
-  { path: '/sr/administracija/dogadjaji-pregled', unfold: /^Raširi/, add: /^\+ Rezultat/, language: 'sr' },
-  { path: '/en/administracija/dogadjaji-pregled', unfold: /^Expand/, add: /^\+ Result/, language: 'en' },
+  { path: '/sr/administracija/dogadjaji-pregled?prikaz=dogadjaji', unfold: /^Raširi/, add: /^\+ Rezultat/, language: 'sr' },
+  { path: '/en/administracija/dogadjaji-pregled?prikaz=dogadjaji', unfold: /^Expand/, add: /^\+ Result/, language: 'en' },
 ] as const
 
 const READY = '.event-table__table tbody tr'
@@ -89,7 +91,8 @@ async function unfoldTheFirst(page: Page, unfold: RegExp, add: RegExp): Promise<
 /** What every row of the table says of its height, its middles, the room its actions leave and its symbols. */
 async function readTheRows(page: Page) {
   return page.evaluate(() => {
-    const rows = [...document.querySelectorAll('.event-table__table tbody tr:not(.event-table__row--entry)')]
+    /* The row being entered and the sentence of the season above it are not rows of the list. */
+    const rows = [...document.querySelectorAll('.event-table__table tbody tr:not(.event-table__row--entry):not(.event-table__row--season)')]
 
     return rows.map((row) => {
       const kind = row.classList.contains('event-table__row--event')
@@ -316,4 +319,137 @@ for (const at of NARROW.slice(1)) {
     expect(boxes.overshoot, 'a box leaves the screen on the right').toBeLessThanOrEqual(0)
     expect(boxes.undershoot, 'a box leaves the screen on the left').toBeGreaterThanOrEqual(0)
   })
+}
+
+/**
+ * PHASE 2: THE WORK LIST AND ITS WINDOWS (the plan of 20.12.2026, „Faza 2: radna lista”), measured on the same three
+ * rules as the list: one line a row, every action whole with 8px of room, and nothing sideways; and a window that stays
+ * inside the screen at every width. The sample waits with every kind: reports at two races of one event, a correction of a
+ * counted result, a new race under the event its member chose and one on its own day, and a comment.
+ */
+const RESULTS: Record<string, unknown>[] = JSON.parse(readFileSync(join(MOCK, 'results.json'), 'utf-8'))
+const VERIFICATION: Record<string, unknown>[] = JSON.parse(readFileSync(join(MOCK, 'verification.json'), 'utf-8'))
+const COMMENT = VERIFICATION.filter((one) => one.queue === 'comments')[0]
+const RACED = RACES.filter((race) => race.date < '2026-09-01' && RESULTS.some((one) => one.raceId === race.id))
+const FIRST_RACE = RACED[0]
+const COUNTED = RESULTS.find((one) => one.raceId === FIRST_RACE?.id)
+
+function waiting(over: Record<string, unknown>): Record<string, unknown> {
+  return {
+    ...COMMENT,
+    queue: 'results',
+    kind: '',
+    subjectId: '',
+    body: '',
+    raceKind: 'length',
+    distanceKm: 21.1,
+    ascentM: 250,
+    descentM: 250,
+    seconds: 6300,
+    eventKind: 'race',
+    ...over,
+  }
+}
+
+const WORK_LIST = [
+  waiting({ id: '9001', date: '2026-09-10', memberNumber: '000003', who: 'Milica Pavlović', subject: FIRST_RACE?.name, raceId: FIRST_RACE?.id, raceDate: FIRST_RACE?.date }),
+  waiting({ id: '9002', date: '2026-09-11', memberNumber: '000004', who: 'Stefan Đorđević', subject: FIRST_RACE?.name, raceId: FIRST_RACE?.id, raceDate: FIRST_RACE?.date }),
+  waiting({
+    id: '9003',
+    date: '2026-09-09',
+    kind: 'correction',
+    memberNumber: COUNTED?.memberNumber,
+    who: 'Nikola Ilić',
+    subject: FIRST_RACE?.name,
+    raceId: FIRST_RACE?.id,
+    raceDate: FIRST_RACE?.date,
+    seconds: 6400,
+  }),
+  waiting({ id: '9004', date: '2026-09-12', memberNumber: '000005', who: 'Luka Marić', subject: 'Zimska trka Zemunski kej', eventName: 'Zimska trka Zemunski kej', raceId: null, raceDate: '2026-09-05', city: 'Beograd', country: 'RS' }),
+  waiting({ id: '9005', date: '2026-09-13', memberNumber: '000006', who: 'Jelena Marković', subject: 'Nova trka 10 km', eventId: FIRST_RACE?.eventId, eventName: 'x', raceId: null, raceDate: FIRST_RACE?.date }),
+  { ...COMMENT, id: '9006', date: '2026-09-14', subjectId: String(FIRST_RACE?.eventId) },
+]
+
+const WORK: Answers = { ...SAMPLE, '/api/verification': WORK_LIST }
+const WORK_LONG: Answers = { ...LONG, '/api/verification': WORK_LIST }
+const WORK_PATHS = [
+  { path: '/sr/administracija/dogadjaji-pregled?prikaz=akcija', language: 'sr', approve: /^Odobri prijavu/ },
+  { path: '/en/administracija/dogadjaji-pregled?prikaz=akcija', language: 'en', approve: /^Approve report/ },
+] as const
+
+for (const { at, name } of DESKTOPS) {
+  for (const { path, language } of WORK_PATHS) {
+    for (const [what, answers] of [
+      ['the sample', WORK],
+      ['the longest names', WORK_LONG],
+    ] as const) {
+      test(`the work list stands in one line a row with room for every action, ${language}, ${what}, at ${label(at)}`, async ({ open }) => {
+        const { page, probe } = await open(at, path, READY, answers)
+
+        await page.mouse.move(1, 1)
+        expect(probe.sideways, 'the page scrolls sideways').toBe(0)
+
+        const rows = await readTheRows(page)
+
+        expect(rows.filter((row) => row.kind === 'result').length, 'the runs that wait, under their races').toBe(3)
+
+        for (const row of rows) {
+          const tall = row.kind === 'result' ? 34 : 38
+
+          expect(Math.abs(row.height - tall), `a row of ${row.kind} ${row.height}px tall`).toBeLessThanOrEqual(0.5)
+          expect(Math.max(...row.middles) - Math.min(...row.middles), `the words of a row of ${row.kind} on one middle`).toBeLessThanOrEqual(1)
+          expect(row.cut, 'an action is cut').toEqual([])
+
+          for (const one of row.spare) {
+            expect(one.room, `„${one.words}” leaves ${one.room.toFixed(1)}px in its cell`).toBeGreaterThanOrEqual(8)
+          }
+        }
+
+        if (PICTURES !== undefined && what === 'the sample') {
+          mkdirSync(PICTURES, { recursive: true })
+          await page.screenshot({ path: join(PICTURES, `radna-lista-${language}-${name}.png`) })
+        }
+      })
+    }
+  }
+}
+
+for (const at of [{ width: 1280, text: 100, height: 800 }, ...NARROW] satisfies At[]) {
+  for (const { path, language, approve } of WORK_PATHS) {
+    test(`the work list and the window of a report stay inside the screen, ${language}, at ${label(at)}`, async ({ open }) => {
+      const { page, probe } = await open(at, path, READY, WORK)
+
+      expect(probe.sideways, 'the page scrolls sideways').toBe(0)
+
+      const clipped = await page.evaluate(() =>
+        [...document.querySelectorAll('.event-table__link, .filter-row__kind')]
+          .filter((one) => one instanceof HTMLElement && one.scrollWidth > one.clientWidth + 0.5)
+          .map((one) => one.textContent),
+      )
+
+      expect(clipped, 'an action or a kind is cut').toEqual([])
+
+      await page.getByRole('button', { name: approve }).first().click()
+
+      const dialog = page.getByRole('dialog')
+
+      await expect(dialog).toBeVisible()
+
+      const box = await dialog.evaluate((one) => {
+        const rect = one.getBoundingClientRect()
+
+        return { left: rect.left, right: rect.right, width: document.documentElement.clientWidth, inner: one.scrollWidth - one.clientWidth }
+      })
+
+      expect(box.left, 'the window leaves the screen on the left').toBeGreaterThanOrEqual(0)
+      expect(box.right, 'the window leaves the screen on the right').toBeLessThanOrEqual(box.width + 0.5)
+      expect(box.inner, 'the window scrolls sideways').toBeLessThanOrEqual(0)
+      expect(probe.sideways, 'the page scrolls sideways under the window').toBe(0)
+
+      if (PICTURES !== undefined) {
+        mkdirSync(PICTURES, { recursive: true })
+        await page.screenshot({ path: join(PICTURES, `prozor-${language}-${at.width}-${at.text}.png`) })
+      }
+    })
+  }
 }
