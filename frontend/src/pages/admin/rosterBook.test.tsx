@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { configure, getConfig, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import type { Roster, RosterBook, RosterRow } from '../../data/types'
@@ -105,6 +105,10 @@ function cellsOf(sheet: HTMLElement): string[][] {
 
 beforeEach(forgetTheRosterChoice)
 
+/* EVERY WAIT OF THIS FILE IS GIVEN HALF OF THE TIME A CASE HAS, as `saveWhileSaving.test.tsx` does and for its reason: a
+   wait that never succeeds then fails on its own words, never on the clock of the case. */
+configure({ asyncUtilTimeout: SLOW / 2 })
+
 describe('the column „Preporuke” opens its two windows', () => {
   it('the number only where somebody was brought in, and the balance only where the book has a line, at nought too', async () => {
     const server = serving(sample())
@@ -182,7 +186,7 @@ describe('„Preporuke”', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Preporuke: Sara Nikolić · bez broja' })
 
     await within(sheet).findByText(/^Sara je preporučila 1 člana\. Ovde su svi koji su preko njenog linka/)
-    expect(within(sheet).queryByText(/nagrada je od člana/)).toBeNull()
+    expect(within(sheet).queryByText(/u međuvremenu obrisan/)).toBeNull()
     /* A member with no number has no page to lead to: his name, and no link. */
     expect(cellsOf(sheet)).toEqual([['Bez Broja', 'član 2027', '+600 RSD']])
     expect(within(sheet).queryByRole('link')).toBeNull()
@@ -314,4 +318,10 @@ describe('„Istorija balansa”', () => {
 
     server.stop()
   }, SLOW)
+})
+
+describe('the waits of this file', () => {
+  it('are shorter than a case, so a wait that never succeeds says why', () => {
+    expect(getConfig().asyncUtilTimeout).toBeLessThan(SLOW)
+  })
 })
