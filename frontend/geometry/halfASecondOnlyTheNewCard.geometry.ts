@@ -50,18 +50,6 @@ const BIOGRAPHIES = Array.from({ length: 3 }, (_, at) => ({
   date: `2026-12-1${String(at + 1)}`,
 }))
 
-/** Three proposals of teams waiting, of members who lead no team, so each is a window of its own when the one before is decided. */
-const PROPOSALS = Array.from({ length: 3 }, (_, at) => ({
-  ...VERIFICATION.find((one) => one.queue === 'teams'),
-  id: String(20 + at),
-  date: `2026-12-${String(17 + at)}`,
-  kind: '',
-  subjectId: '',
-  subject: `Tim ${String(20 + at)}`,
-  memberNumber: `00090${String(at)}`,
-  who: `Član ${String(20 + at)}`,
-}))
-
 const TAKMICARI: Answers = {
   ...everyAnswer(),
   '/api/frozen-seasons': [],
