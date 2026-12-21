@@ -142,9 +142,16 @@ for (const at of SCREENS) {
         if (who() !== first && !seen.pressedBeforeTheFrame) {
           seen.pressedBeforeTheFrame = true
           seen.frames = 0
-          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true }))
+          const press = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true }))
+
+          press()
+          /* And again at the first frame asked for after the task arrived: the window asks for its own two before this one
+             (it asked when it was put on the page), so this runs after its first frame and before its second, and before
+             anything of the task has been drawn. Both are made: the one of the microtask lands while the first decision may still be
+             out, and this one is the one that was measured to send a second decision from a window made to hear at once. */
           requestAnimationFrame(() => {
             seen.frames += 1
+            press()
           })
         }
       })
@@ -155,7 +162,9 @@ for (const at of SCREENS) {
     await page.keyboard.press('o')
     await page.waitForTimeout(400)
 
-    const seen = await page.evaluate(() => Reflect.get(window, 'beforeTheFrame') as { pressedBeforeTheFrame: boolean; frames: number })
+    const seen: { pressedBeforeTheFrame: boolean } = await page.evaluate(() => ({
+      pressedBeforeTheFrame: Reflect.get(Reflect.get(window, 'beforeTheFrame'), 'pressedBeforeTheFrame') === true,
+    }))
 
     if (!seen.pressedBeforeTheFrame) {
       throw notMeasured('the observer never saw the next task arrive, so no letter was pressed before its frame')

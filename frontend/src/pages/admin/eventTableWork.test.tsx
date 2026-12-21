@@ -674,6 +674,24 @@ describe('a held letter in the windows of the work list (owner, 21.12.2026, PDL 
     expect(writes(server.asked)).toHaveLength(1)
     expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })).not.toHaveTextContent(D1.body)
   }, SLOW)
+
+  it('has no field in a card of the comments, so a letter held there is never one typed', async () => {
+    const D1 = { ...D, id: '520', date: '2026-07-03', body: 'Prvi komentar koji čeka.' }
+    const user = setupUser()
+
+    theServer([D1])
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Komentari na čekanju: ${E1.name}, 1` }))
+    const window = await screen.findByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })
+
+    must(within(window).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'the card').focus()
+
+    for (const letter of ['v', 'i', 'o']) {
+      await user.keyboard(letter)
+    }
+
+    expect(within(window).queryAllByRole('textbox')).toEqual([])
+  }, SLOW)
 })
 
 describe('a deletion', () => {

@@ -70,7 +70,6 @@ function pressTheKeyedControl(pressed: KeyboardEvent, within: HTMLElement): void
  */
 function useTheKeysOfTheWindow() {
   return useCallback((body: HTMLDivElement) => {
-    const view = body.ownerDocument.defaultView ?? window
     let drawn = false
     const hear = (pressed: KeyboardEvent) => {
       if (drawn) {
@@ -78,8 +77,8 @@ function useTheKeysOfTheWindow() {
       }
     }
     let second = 0
-    const first = view.requestAnimationFrame(() => {
-      second = view.requestAnimationFrame(() => {
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
         drawn = true
       })
     })
@@ -87,8 +86,8 @@ function useTheKeysOfTheWindow() {
     body.ownerDocument.addEventListener('keydown', hear)
 
     return () => {
-      view.cancelAnimationFrame(first)
-      view.cancelAnimationFrame(second)
+      cancelAnimationFrame(first)
+      cancelAnimationFrame(second)
       body.ownerDocument.removeEventListener('keydown', hear)
     }
   }, [])
@@ -97,11 +96,12 @@ function useTheKeysOfTheWindow() {
 /** The letters of a card that decide it, as the queue of comments hears them (`PendingQueue`, `KEYED`). */
 const DECIDING = new Set([KEY.approve, KEY.refuse, KEY.amend].map((one) => one.toLowerCase()))
 
-/** A repeat of a letter that decides a card stops here, unless it was typed into a field, where a letter is a letter. */
+/**
+ * A repeat of a letter that decides a card stops here. No field stands in the cards of the comments (measured: V opens
+ * no box of a reason on one, and a comment is approved or deleted and never corrected), so a letter is never typed here.
+ */
 function onlyTheFirstOfAHeldLetter(pressed: React.KeyboardEvent<HTMLElement>): void {
-  const at = pressed.target
-
-  if (pressed.repeat && DECIDING.has(pressed.key.toLowerCase()) && !(at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement || at instanceof HTMLSelectElement)) {
+  if (pressed.repeat && DECIDING.has(pressed.key.toLowerCase())) {
     pressed.preventDefault()
     pressed.stopPropagation()
   }
