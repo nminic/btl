@@ -307,6 +307,11 @@ const SHEETS: Sheet[] = [
     /* The members of a team are the window „Članovi tima” since phase 3 of the screen „Timovi”, opened from the count in its row. */
     before: async (page) => {
       await page.getByRole('button', { name: /^\d+ člana?|^\d+ članova/ }).filter({ visible: true }).first().click()
+      /* The window of the members is itself a sheet, and since 21.12.2026 (`Prompt`, the controls of its body) a press of a pointer from where it was
+         opened, made at once, answers nothing on „Izbaci” either. This case is about the question „Izbaci člana iz tima?”, whose first opening is a hand
+         that has read the window, so it waits out the half second the window itself holds back (`SECOND_PRESS_WITHIN`, a little more than it). */
+      await page.getByRole('dialog', { name: /^Članovi tima/ }).waitFor({ state: 'visible', timeout: OPENS_WITHIN })
+      await page.waitForTimeout(700)
     },
     opener: (page) => page.getByRole('button', { name: /^Izbaci/ }).filter({ visible: true }).first(),
   },
@@ -562,6 +567,19 @@ async function theEditorArrived(page: Page, sheet: Sheet): Promise<void> {
   }
 }
 
+/**
+ * WHERE THE OPENER STANDS IN A BODY OF ANOTHER SHEET, a fresh opening press has to come more than a double click after the last
+ * press at that spot: the browser counts two clicks close together as one double press (`detail` 2), which a sheet answers nothing
+ * to on any control of its body since 21.12.2026 (`Prompt`). On the page itself that count is nobody's rule, so only a sheet
+ * with a `before` (a window opened first) waits.
+ */
+async function aDoubleClickApart(page: Page, sheet: Sheet): Promise<void> {
+  if (sheet.before !== undefined) {
+    await page.waitForTimeout(600)
+  }
+}
+
+
 /** Waits for the sheet's arrival to end, so a box read off it is where it stays. */
 const settled = (page: Page) =>
   page.waitForFunction(() => document.getAnimations().length === 0, undefined, { timeout: OPENS_WITHIN })
@@ -634,6 +652,7 @@ for (const sheet of SHEETS) {
           }
 
           /* 1. TWO PRESSES ON THAT SPOT, the first opening the sheet. */
+          await aDoubleClickApart(page, sheet)
           await opened(page, dialog, await pressAt(page, at, point), point)
 
           const under = await sheetButtonAt(page, point)
@@ -656,6 +675,7 @@ for (const sheet of SHEETS) {
           /* 2. THE SAME TWO PRESSES, MORE THAN HALF A SECOND APART: the second is an answer. Asked of the one way
              out, whose answer is the same on every sheet and writes nothing: it puts the sheet away. */
           if (target === buttons[buttons.length - 1]) {
+            await aDoubleClickApart(page, sheet)
             await opened(page, dialog, await pressAt(page, at, point), point)
             await page.waitForTimeout(LATER)
             await pressAt(page, at, point)
@@ -691,6 +711,8 @@ for (const sheet of SHEETS) {
         )
 
         if (away !== undefined) {
+          await aDoubleClickApart(page, sheet)
+
           const pressed = performance.now()
 
           await opened(page, dialog, await pressAt(page, at, middle(from)), middle(from))
