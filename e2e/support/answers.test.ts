@@ -196,7 +196,8 @@ test('the tokens issued are those the answers of the browser set, read from ever
   /* Nothing issued yet: the header is a token nobody handed out. */
   assert.equal(await tokens.theCookieRace(write), false)
 
-  tokens.saw(issuing('XSRF-TOKEN=od-citanja; Path=/; SameSite=Lax', 'other=1; Path=/'))
+  /* The token is on the SECOND line: reading only the first line of the header would miss it. */
+  tokens.saw(issuing('other=1; Path=/', 'XSRF-TOKEN=od-citanja; Path=/; SameSite=Lax'))
   tokens.saw(issuing('other=2'))
   tokens.saw(issuing())
   /* The judging comes straight after the answer was seen, before its headers were read: the judging waits. */
