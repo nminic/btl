@@ -24,6 +24,7 @@ const ACTED = 9
 const BESIDE = 7
 const FROZEN = 11
 const EMPTY = 13
+const FROZEN_WITH_RACES = 15
 
 const LEAGUES = [
   { id: BESIDE, slug: 'prva-2027', name: 'Prva liga 2027', season: 2027, rules: '', prizes: '', eventIds: [1133],
@@ -35,6 +36,10 @@ const LEAGUES = [
   { id: FROZEN, slug: 'stara-2019', name: 'Stara liga 2019', season: 2019, rules: 'Pravila **stare** lige', prizes: 'Medalje _stare_ lige',
     eventIds: [599], raceIds: [], highlightsEvents: true, frozen: true, logo: '/mock/logo/runtrace-liga.svg', crop: null,
     smallLogo: '/mock/logo/runtrace-liga.small.svg' },
+  /* Frozen AND counting one of the two races of an event of its season, so the window has a race left out of it to
+     offer and nothing may offer it (the league of the frozen season above counts none, and so lists no event). */
+  { id: FROZEN_WITH_RACES, slug: 'zamrznuta-2027', name: 'Zamrznuta liga 2027', season: 2027, rules: '', prizes: '', eventIds: [1133],
+    raceIds: [125], highlightsEvents: false, frozen: true, logo: null, crop: null, smallLogo: null },
   { id: EMPTY, slug: 'daleka-2035', name: 'Daleka liga 2035', season: 2035, rules: '', prizes: '', eventIds: [],
     raceIds: [], highlightsEvents: false, frozen: false, logo: null, crop: null, smallLogo: null },
 ]
@@ -249,6 +254,21 @@ describe('the races of a league, in its window', () => {
     expect(window.getByText('stare', { selector: 'em' })).toBeVisible()
     expect(window.getByText('da')).toBeVisible()
     expect(window.getByText('Ovo je znak koji liga sada nosi.')).toBeVisible()
+
+    server.stop()
+  }, SLOW)
+
+  it('offers a frozen league that counts a race of an event no way to add the other race, only to drop the one it counts', async () => {
+    const server = serving()
+    const part = within(await thePart(FROZEN_WITH_RACES))
+
+    /* The share stays as a fact to read, and the race left out is named as such with nothing to press on it. */
+    expect(await part.findByText('1 od 2 trke')).toBeVisible()
+    expect(part.getByText(/· nije u ligi$/)).toBeVisible()
+    expect(part.getAllByRole('button', { name: /^Izbaci trku/ })).toHaveLength(1)
+    expect(part.queryByRole('button', { name: /^Dodaj u ligu/ })).toBeNull()
+    expect(part.queryByRole('combobox')).toBeNull()
+    expect(part.queryByRole('textbox')).toBeNull()
 
     server.stop()
   }, SLOW)

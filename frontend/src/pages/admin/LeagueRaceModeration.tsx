@@ -199,14 +199,18 @@ export function LeagueRaceModeration({
                         <span>
                           {raceLabel(race, all, locale)} · {t('leagueTable.notInTheLeague')}
                         </span>
-                        <button
-                          type="button"
-                          className="button button--secondary"
-                          aria-label={t('leagueTable.addRaceNamed', { race: raceLabel(race, all, locale) })}
-                          onClick={() => addOne(race)}
-                        >
-                          {t('admin.addRace')}
-                        </button>
+                        {/* A frozen league is locked but for dropping a race and being deleted (owner, 03.10.2026; the
+                            plan of 21.12.2026): the race it does not count is a fact to read, with no way in. */}
+                        {league.frozen ? null : (
+                          <button
+                            type="button"
+                            className="button button--secondary"
+                            aria-label={t('leagueTable.addRaceNamed', { race: raceLabel(race, all, locale) })}
+                            onClick={() => addOne(race)}
+                          >
+                            {t('admin.addRace')}
+                          </button>
+                        )}
                       </li>
                     ),
                   )}
