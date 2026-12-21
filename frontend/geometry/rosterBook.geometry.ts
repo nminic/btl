@@ -67,10 +67,10 @@ const SAMPLE: Answers = {
   },
 }
 
-const WIDTHS: { at: At; name: string; table: boolean }[] = [
-  { at: { width: 1280, text: 100, height: 800 }, name: '1280', table: true },
-  { at: { width: 768, text: 100, height: 1024 }, name: '768', table: true },
-  { at: { width: 360, text: 100, height: 780 }, name: '360', table: false },
+const WIDTHS: { at: At; table: boolean }[] = [
+  { at: { width: 1280, text: 100, height: 800 }, table: true },
+  { at: { width: 768, text: 100, height: 1024 }, table: true },
+  { at: { width: 360, text: 100, height: 780 }, table: false },
 ]
 
 const LANGUAGES = [
@@ -112,7 +112,7 @@ async function firstLine(page: Page): Promise<{ head: boolean; tops: number[] }>
   })
 }
 
-for (const { at, name, table } of WIDTHS) {
+for (const { at, table } of WIDTHS) {
   for (const { path, language } of LANGUAGES) {
     test(`„Preporuke” and „Istorija balansa” stand inside the screen, ${language}, at ${label(at)}`, async ({ open }) => {
       const { page, probe } = await open(at, path, 'table.two-lines__table tbody tr, .two-lines__card', SAMPLE)
