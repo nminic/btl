@@ -372,6 +372,10 @@ describe('what a screen says in its own voice', () => {
       'strokeWidth',
       'target',
       'textAnchor',
+      /* THE KEY OF THE TITLE OF A FORM, 21.12.2026, and it is machinery rather than speech: it names a sentence of the
+         dictionary, and the reader hears that sentence („Podaci”), never the key. The window „Izmena lige” calls the
+         form of a league by the name of its part (`pages/admin/LeagueWindows.tsx`, the plan of 21.12.2026). */
+      'titleKey',
       'transform',
       'type',
       'unit',

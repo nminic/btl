@@ -468,7 +468,9 @@ export const LEAGUES: ListedEntity = {
      **And no mark** (V108, owner 23.11.2026, PDL „Pravi logo lige”): a competition is made with none and
      drawn with its initials, the three halves null together as the server answers them, so the box of the
      mark in its form starts from what a new one really is. */
-  blank: { raceIds: [], eventIds: [], logo: null, crop: null, smallLogo: null },
+  /* And not frozen: a league is made for this season or the next (PDL P15a, 22.09.2026), neither of which has
+     frozen (`SeasonClock.aLeagueMayBeMadeFor`), so `false` is what the server answers for it (`League.frozen`). */
+  blank: { raceIds: [], eventIds: [], logo: null, crop: null, smallLogo: null, frozen: false },
 }
 
 /**

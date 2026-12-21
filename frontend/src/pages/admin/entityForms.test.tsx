@@ -145,7 +145,10 @@ const SCREENS: Screen[] = [
  * that button by name and requires it absent - a question one look answers.
  */
 const SCREENS_WITH_A_NEW_RECORD_FORM: Screen[] = SCREENS.filter(
-  ({ entity }) => entity !== MEMBERS,
+  /* AND NOT THE COMPETITIONS SINCE 21.12.2026: the screen „Lige” draws its form in a window, under the name of its
+     part („Podaci”), and becomes „Izmena lige” once it is saved (the plan of 21.12.2026 accepted whole). Every field of
+     the form and the refusal of an empty one are asked of it in `adminLeagues.test.tsx`. */
+  ({ entity }) => entity !== MEMBERS && entity !== LEAGUES,
 )
 
 describe('every entity has a form for a record that does not exist yet', () => {
@@ -210,7 +213,9 @@ describe('every entity can be opened and changed whole', () => {
    * also out of `SCREENS_WITH_A_NEW_RECORD_FORM` above.
    */
   const SCREENS_WITH_AN_EXISTING_ROW_TO_OPEN: Screen[] = SCREENS.filter(
-    ({ entity }) => entity !== MODERATORS && entity !== MEMBERS,
+    /* And not the competitions since 21.12.2026, whose row opens a window by the name of the league and not
+       „Otvori”; a change sent on its own address and read again is asked in `adminLeagues.test.tsx`. */
+    ({ entity }) => entity !== MODERATORS && entity !== MEMBERS && entity !== LEAGUES,
   )
 
   /**

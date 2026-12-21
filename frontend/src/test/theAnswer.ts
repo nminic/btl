@@ -226,6 +226,7 @@ export const aLeague = {
   crop: null,
   smallLogo: null,
   highlightsEvents: false,
+  frozen: false,
 }
 
 /* Handed to the names the screens read them through, here rather than in the guard, so

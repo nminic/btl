@@ -356,6 +356,18 @@ const SHEETS: Sheet[] = [
     opener: (page) => page.getByRole('button', { name: /^Obriši tim / }).filter({ visible: true }).first(),
   },
   {
+    /* The screen „Lige” (21.12.2026): the question „Obriši ligu?” of a league, opened from the symbol of its column
+       Akcije, which on a telephone carries its words; the windows „Nova liga” and „Izmena lige” of the same file hold
+       no question of their own. The sample's leagues are used, and the first symbol is pressed. */
+    draws: 'pages/admin/LeagueWindows.tsx',
+    reaches: { width: 360, text: 100 },
+    path: '/sr/administracija/lige',
+    ready: 'table.two-lines__table tbody tr',
+    answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [] },
+    asks: 'Obriši ligu?',
+    opener: (page) => page.getByRole('button', { name: /^Obriši ligu / }).filter({ visible: true }).first(),
+  },
+  {
     draws: 'pages/member/LeaveThePortal.tsx',
     reaches: { width: 360, text: 200 },
     path: '/sr/moja-clanarina',

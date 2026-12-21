@@ -74,13 +74,9 @@ const SCREENS: Screen[] = [
     gone: sr.admin.eventGone,
     under: /Ovim brišeš i \d+ trk[aue]( i \d+ rezultat|, a broj rezultata koji odlaze)|Događaj nema trka ni rezultata/,
   },
-  {
-    name: 'the competitions',
-    source: 'admin/AdminLeagues.tsx',
-    at: '/sr/administracija/lige',
-    asks: sr.admin.leagueDeleteAsk,
-    gone: sr.admin.leagueGone,
-  },
+  /* NOT THE COMPETITIONS SINCE 21.12.2026: the screen „Lige” asks „Obriši ligu?” in a window of its own from the
+     column „Akcije” and draws no `RowActions` (the plan of 21.12.2026 accepted whole), the shape of the screen
+     „Timovi”. What its question sends, and what it says of a refusal, is asked in `adminLeagues.test.tsx`. */
   {
     /* Since 24.11.2026 (PDL, „Strana za upravljanje sponzorima"): the sheet says what goes with the sponsor,
        its logo (the plan approved that day, „brisanje sponzora briše i njegov logo"). */

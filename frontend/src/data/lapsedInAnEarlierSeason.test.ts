@@ -296,6 +296,7 @@ describe('the grid of a competition of an earlier season drawn live', () => {
     crop: null,
     smallLogo: null,
     highlightsEvents: false,
+    frozen: false,
   }
   const event: BtlEvent = {
     id: 1,

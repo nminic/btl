@@ -107,9 +107,12 @@ test('A4: a league made on the screen for a season the form offers, a race of it
   await withVisits([desk, visitor], async () => {
     /* „NOVA LIGA", THROUGH THE SCREEN, for the newest season the form offers. */
     await open(desk, `${state.portal}/sr/administracija/lige`)
-    await press(desk.page.getByRole('button', { name: words('admin.form.new.leagues'), exact: true }))
+    await press(desk.page.getByRole('button', { name: words('leagueTable.newLeague'), exact: true }))
 
-    const form = desk.page.getByRole('form', { name: words('admin.form.new.leagues') })
+    /* THE FORM IN A WINDOW, under the name of its part (the screen „Lige” of 21.12.2026). */
+    const form = desk.page
+      .getByRole('dialog', { name: words('leagueTable.newLeague'), exact: true })
+      .getByRole('form', { name: words('leagueTable.part.data') })
     const seasons = (await form.getByLabel(words('rankings.season'), { exact: true }).locator('option').evaluateAll((all) => all.map((one) => one.getAttribute('value') ?? '')))
       .filter((one) => /^\d{4}$/.test(one))
       .map(Number)
@@ -157,23 +160,23 @@ test('A4: a league made on the screen for a season the form offers, a race of it
       throw notMeasured('the events of A4 were made without their races')
     }
 
-    /* ONE RACE OF THE DAY, THROUGH THE SCREEN, in the form of the league under its prizes. */
-    await press(desk.page.getByRole('button', { name: words('admin.form.back'), exact: true }))
+    /* ONE RACE OF THE DAY, THROUGH THE SCREEN: the window the new league was saved in is its change now, at „Trke u
+       ligi”; opened again from its row, as the events above were made after it, so the box offers them. */
     await open(desk, `${state.portal}/sr/administracija/lige`)
-    await press(desk.page.getByRole('button', { name: words('admin.form.openNamed', { name }), exact: true }))
+    await press(desk.page.getByRole('button', { name, exact: true }))
 
-    const edit = desk.page.getByRole('form', { name: words('admin.form.edit.leagues') })
+    const edit = desk.page.getByRole('dialog', { name: words('leagueTable.changeTitle', { league: name }), exact: true })
+    const box = edit.getByRole('combobox', { name: words('leagueTable.addEventOrRace', { season }), exact: true })
 
-    await press(edit.getByRole('button', { name: words('admin.leagueRacesOf', { name }), exact: true }))
+    await shown(box, 'the box of races of the league is not drawn')
+    await box.fill(ours.name)
 
-    const events = edit.getByLabel(words('admin.chooseEvent'), { exact: true })
+    const offered = desk.page.getByRole('listbox', { name: words('leagueTable.offered', { season }), exact: true })
 
-    await shown(events, 'the races of the league did not open')
-    expect(await events.locator('option').allTextContents(), 'the screen offers an event of another season').not.toContain(next.name)
-    await events.selectOption({ label: ours.name })
-    await edit.getByLabel(words('admin.chooseRace'), { exact: true }).selectOption(String(ten.id))
+    await shown(offered, 'the box offers nothing for the event of the league\'s season')
+    expect(await offered.getByRole('option').allTextContents(), 'the screen offers an event of another season').not.toContain(next.name)
 
-    const adding = await writesTo(desk.page, new RegExp(`^/api/leagues/${String(made?.id)}/races$`), 'POST', edit.getByRole('button', { name: words('admin.addRace'), exact: true }))
+    const adding = await writesTo(desk.page, new RegExp(`^/api/leagues/${String(made?.id)}/races$`), 'POST', offered.getByRole('option').filter({ hasText: ten.name }))
 
     expect(adding.status(), `what „Dodaj u ligu" answered: ${await whatItSaid(adding)}`).toBeLessThan(300)
     expect(adding.request().postDataJSON(), 'the screen put another race in the league than the one chosen').toEqual({ raceId: ten.id })
