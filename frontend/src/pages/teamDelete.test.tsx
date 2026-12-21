@@ -1,4 +1,4 @@
-import { asTheSuperadmin } from '../test/theCardOfTeams'
+import { openTheCardOf, theRowOfTheTeam } from '../test/theCardOfTeams'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { configure, screen, waitFor, within } from '@testing-library/react'
@@ -278,15 +278,11 @@ describe('a team its administrator takes down', () => {
     const dunav = teamAt('dunavski-trkaci')
     const server = aServerThatDeletes()
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000001', undefined, DAY)
+    const { router } = renderAt('/sr/administracija/timovi', 'superadmin', '000001', undefined, DAY)
 
-    const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
-    const row = must(
-      listed.getAllByRole('row').find((one) => /Dunavski trkači/.test(one.textContent ?? '')),
-      'the row of the team being deleted',
-    )
+    const row = await theRowOfTheTeam(user, /Dunavski trkači/)
 
-    await user.click(within(row).getByRole('button', { name: /^Obriši: Dunavski trkači/ }))
+    await user.click(within(row).getByRole('button', { name: /^Obriši tim Dunavski trkači/ }))
     await sayYes(user, 'Obriši tim?')
 
     /* THE SCREEN ASKED THE ROUTE, at the address of the team in the row and nowhere else. */
@@ -298,6 +294,8 @@ describe('a team its administrator takes down', () => {
       ).toEqual([`DELETE /api/teams/${String(dunav.id)}`])
     })
 
+    /* The switch gives the role back to the member whose team it was, which the screen „Timovi” does not let him see. */
+    await user.selectOptions(await screen.findByLabelText('Uloga'), 'competitor')
     await router.navigate('/sr/timovi')
 
     /* The same answer the team's own page gives: nobody is left in a team that is gone,
@@ -320,26 +318,14 @@ describe('a team its administrator takes down', () => {
        which takes the team and every seat in it (`fakeQueue` stands in for both writes). */
     const server = fakeQueue()
     const user = setupUser()
-    const { router } = renderAt(
-      '/sr/administracija/verifikacija/komentari',
-      'moderator',
-      '000004',
-      undefined,
-      DAY,
-    )
+    const { router } = renderAt('/sr/administracija/timovi', 'superadmin', '000004', undefined, DAY)
 
-    const waiting = await screen.findByRole('heading', { name: 'Timočka trkačka družina' })
-    const card = within(must(waiting.closest('li'), 'the card the team stands on'))
+    /* The proposal is decided in the window of its item over the screen „Timovi” (phase 3), and the table goes on from there. */
+    const card = within(await openTheCardOf(user, /Timočka trkačka družina/))
 
     await user.click(card.getByRole('button', { name: 'Odobri' }))
 
-    await asTheSuperadmin(user, router)
-
-    const listed = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
-    const row = must(
-      listed.getAllByRole('row').find((one) => /Timočka trkačka družina/.test(one.textContent ?? '')),
-      'the row of the team just approved',
-    )
+    const row = await theRowOfTheTeam(user, /Timočka trkačka družina/)
 
     /* **The state before the deletion, said out loud, because the founder is free at the
        start of this walk too.** 000004 has no team in the file, so „Prijavi tim" is
@@ -347,22 +333,18 @@ describe('a team its administrator takes down', () => {
        anything here happening at all (review, 05.09.2026). What says the approval landed
        is the roster this screen counts: one member, and it is counted through the same
        layer the deletion reads. */
-    expect(within(row).getByText('1')).toBeVisible()
+    expect(within(row).getByText('1 član')).toBeVisible()
 
-    await user.click(within(row).getByRole('button', { name: /^Obriši: Timočka/ }))
+    await user.click(within(row).getByRole('button', { name: /^Obriši tim Timočka/ }))
     await sayYes(user, 'Obriši tim?')
 
     /* And nobody else lost their team with it: emptying every member rather than this
        team's would pass everything below. Dunav keeps its six. */
-    const dunav = must(
-      within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
-        .getAllByRole('row')
-        .find((one) => /Dunavski trkači/.test(one.textContent ?? '')),
-      'the row of the team nobody deleted',
-    )
+    const dunav = await theRowOfTheTeam(user, /Dunavski trkači/)
 
-    expect(within(dunav).getByText('6')).toBeVisible()
+    expect(within(dunav).getByText('6 članova')).toBeVisible()
 
+    await user.selectOptions(await screen.findByLabelText('Uloga'), 'competitor')
     await router.navigate('/sr/timovi')
 
     /* The founder is free again, which is the whole of what the roster being taken along
@@ -579,16 +561,9 @@ describe('a team its administrator takes down', () => {
       + 'frees its founder', async () => {
         const server = fakeQueue()
         const user = setupUser()
-        const { router } = renderAt(
-          '/sr/administracija/verifikacija/komentari',
-          'moderator',
-          '000004',
-          undefined,
-          DAY,
-        )
+        const { router } = renderAt('/sr/administracija/timovi', 'superadmin', '000004', undefined, DAY)
 
-        const waiting = await screen.findByRole('heading', { name: 'Timočka trkačka družina' })
-        const card = within(must(waiting.closest('li'), 'the card the team stands on'))
+        const card = within(await openTheCardOf(user, /Timočka trkačka družina/))
 
         await user.click(card.getByRole('button', { name: 'Odobri' }))
 
@@ -596,6 +571,7 @@ describe('a team its administrator takes down', () => {
         await waitFor(() => {
           expect(writes(server.asked)).toHaveLength(1)
         })
+        await user.selectOptions(await screen.findByLabelText('Uloga'), 'competitor')
         await router.navigate('/sr/timovi')
         await user.click(await screen.findByRole('link', { name: 'Timočka trkačka družina' }))
 

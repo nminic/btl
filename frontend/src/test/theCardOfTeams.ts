@@ -107,3 +107,26 @@ export async function showTheCard(user: ReturnType<typeof setupUser>, of: RegExp
 
   return openTheCardOf(user, of)
 }
+
+/**
+ * THE ROW OF A TEAM IN THE TABLE „TIMOVI”, WHICHEVER OF THE TWO VIEWS THE SCREEN OPENED ON.
+ *
+ * <p>The screen opens on „Zahteva akciju” when anything waits and on „Svi timovi” when nothing does (owner, 19.12.2026), so a
+ * team that waits on nothing is not a row of the first view. The view „Svi timovi” is pressed when it is not the one on, and the
+ * row is the one whose text carries `of`.
+ */
+export async function theRowOfTheTeam(user: ReturnType<typeof setupUser>, of: RegExp): Promise<HTMLElement> {
+  await screen.findByRole('table', { name: 'Timovi (administracija)' })
+  const all = await screen.findByRole('button', { name: /^Svi timovi \d+$/ })
+
+  if (all.getAttribute('aria-pressed') !== 'true') {
+    await user.click(all)
+  }
+
+  return must(
+    within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
+      .getAllByRole('row')
+      .find((one) => of.test(one.textContent ?? '')),
+    `a row of the table of teams for ${String(of)}`,
+  )
+}
