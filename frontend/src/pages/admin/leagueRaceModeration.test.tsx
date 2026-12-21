@@ -121,11 +121,11 @@ describe('the races of a league, in its window', () => {
     const server = serving()
     const user = setupUser()
     const part = within(await thePart(ACTED))
-    const box = await part.findByRole('combobox', { name: 'Dodaj događaj ili trku iz 2027.' })
+    const box = await part.findByRole('combobox', { name: 'Dodaj događaj ili trku iz sezone 2027.' })
 
     await user.click(box)
 
-    const offered = within(await screen.findByRole('listbox', { name: 'Događaji i trke iz 2027.' }))
+    const offered = within(await screen.findByRole('listbox', { name: 'Događaji i trke iz sezone 2027.' }))
       .getAllByRole('option')
       .map((one) => one.textContent ?? '')
 
@@ -149,7 +149,7 @@ describe('the races of a league, in its window', () => {
     const server = serving()
     const user = setupUser()
     const part = within(await thePart(ACTED))
-    const box = await part.findByRole('combobox', { name: 'Dodaj događaj ili trku iz 2027.' })
+    const box = await part.findByRole('combobox', { name: 'Dodaj događaj ili trku iz sezone 2027.' })
 
     await user.type(box, 'Beogradski maraton')
     fireEvent.mouseDown(await screen.findByRole('option', { name: /^Beogradski maraton · (?!.*Ceo događaj)/ }))

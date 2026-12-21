@@ -520,7 +520,7 @@ describe('a league made, changed and taken away', () => {
     ])
 
     /* The box of races of the new league writes to ITS address, the identity the route handed out. */
-    const box = await within(window).findByRole('combobox', { name: /^Dodaj događaj ili trku iz 2027/ })
+    const box = await within(window).findByRole('combobox', { name: /^Dodaj događaj ili trku iz sezone 2027/ })
 
     await user.click(box)
     await user.type(box, 'Beogradski maraton')
@@ -712,7 +712,7 @@ describe('a league made, changed and taken away', () => {
     expect(window.queryByRole('combobox')).toBeNull()
     expect(window.queryByRole('button', { name: 'Sačuvaj' })).toBeNull()
     expect(window.queryByRole('button', { name: 'Izaberi znak' })).toBeNull()
-    expect(window.getByText('Zamrznuta tabela se ne preračunava: trka nestaje sa spiska lige, a tabela ostaje kakva je bila u trenutku zamrzavanja.')).toBeVisible()
+    expect(window.getByText('Zamrznuta tabela se ne preračunava: izbačena trka nestaje sa spiska lige, a tabela ostaje onakva kakva je bila kad je zamrznuta.')).toBeVisible()
 
     server.stop()
   }, SLOW)

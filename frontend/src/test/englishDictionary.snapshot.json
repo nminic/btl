@@ -2181,7 +2181,7 @@
     },
     "year": "Year",
     "allYears": "All years",
-    "search": "Name of the competition",
+    "search": "Competition name",
     "searchLabel": "Search the competitions by name",
     "newLeague": "New competition",
     "filters": "Filters ({count})",
@@ -2190,12 +2190,12 @@
     "hiddenUntil": "hidden until {day}",
     "frozenOn": "frozen {day}",
     "outside": {
-      "one": "· {count} race not in it",
-      "few": "· {count} races not in it",
-      "other": "· {count} races not in it"
+      "one": "· {count} race not in the competition",
+      "few": "· {count} races not in the competition",
+      "other": "· {count} races not in the competition"
     },
     "addRace": "Add a race",
-    "onlyDropping": "dropping only",
+    "onlyDropping": "only dropping",
     "rules": "Rules",
     "addRules": "Add the rules",
     "noRules": "no rules",
@@ -2233,17 +2233,17 @@
     "part": {
       "data": "Details",
       "mark": "Competition mark",
-      "races": "Competition races"
+      "races": "Races in the competition"
     },
     "dataSaved": "The details of {league} are saved.",
     "highlightHint": "With \"Highlight events\" on, every event of this competition is highlighted in the calendar; an event dropped from it loses the highlight.",
     "frozenReadOnly": "The details, the rules, the prizes and the mark can be read but not changed.",
-    "frozenTable": "A frozen table is not worked out again: the race leaves the competition's list, and the table stays as it was when it froze.",
+    "frozenTable": "A frozen table is not worked out again: a dropped race leaves the competition's list, and the table stays as it was when it froze.",
     "frozenSince": "The season of this competition froze on {day} at 16:00.",
     "yes": "yes",
     "no": "no",
-    "addEventOrRace": "Add an event or a race of {season}",
-    "offered": "Events and races of {season}",
+    "addEventOrRace": "Add an event or a race from the season {season}",
+    "offered": "Events and races of the season {season}",
     "ofTheRaces": {
       "one": "{counted} of {count} race",
       "few": "{counted} of {count} races",
