@@ -101,8 +101,9 @@ describe('what a button that acts on one thing says', () => {
        button that granted the exemption, which is a box of the member's list of seasons now. Eleven since
        25.10.2026, with the envelope of „Pošalji novu pozivnicu" on the member's row. Thirteen since 22.11.2026, with
        the two invitations at the end of the row of the name on a profile. Fourteen since 20.12.2026, with the plus of
-       „Nova trka" on the table of events. */
-    expect(symbols).toHaveLength(14)
+       „Nova trka" on the table of events. Fifteen since 21.12.2026, with „Pogledaj na naslovnoj" on the table of the
+       sponsors. */
+    expect(symbols).toHaveLength(15)
 
     for (const one of symbols) {
       const drawing = must(screen.getByRole('button', { name: one }).querySelector('svg'), one)

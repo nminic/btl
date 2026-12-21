@@ -54,28 +54,286 @@
   object-fit: contain;
 }
 
-/* The logo in a row of the list: the height of a line of text, on the same surface, so a row with a
-   logo is not taller than a row without one. */
-.sponsor-row__logo {
-  display: inline-flex;
+/* THE SCREEN „SPONZORI” OF THE ADMINISTRATION (`AdminSponsors.tsx`, the plan of 21.12.2026). The table and its two
+   lines are `components/TwoLines.css`; what is here is how a datum, an action, a switch and a window look inside it,
+   in the words of the screens „Takmičari” and „Timovi” (`Roster.css`, `TeamTable.css`), copied rather than shared, so
+   the screens can move apart. Orange only for what asks for the administrator, red only for deleting, the green of a
+   switch that is on discreet; every colour clears 4,5:1 (ADL A7). */
+
+/* THE SENTENCE OF THE FRONT PAGE AND „NOVI SPONZOR” IN ONE ROW, the sentence taking what the button leaves. */
+.sponsor-table__bar {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  inline-size: 5rem;
-  block-size: 2rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-6);
-  background: var(--surface);
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-16);
+  margin-block-end: var(--space-8);
 }
 
-.sponsor-row__logo img {
+.sponsor-table__now {
+  flex: 1 1 20rem;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.sponsor-table__main {
+  color: var(--text-muted);
+}
+
+.button.sponsor-table__new {
+  flex: none;
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.sponsor-table__warning {
+  margin-block: 0 var(--space-8);
+  color: var(--attention);
+  font-size: 0.88rem;
+}
+
+.sponsor-table__empty {
+  margin-block: var(--space-16);
+  color: var(--text-muted);
+}
+
+/* THE NAME, a button drawn as a link, which opens „Podaci sponzora”; it is cut at its end like every datum. */
+.sponsor-table__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* An action in a line never shrinks and is never cut (`TwoLines.css`). */
+.sponsor-table__action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sponsor-table__action--attention {
+  color: var(--attention);
+  font-weight: 600;
+}
+
+.sponsor-table__action--quiet {
+  color: var(--quiet-link);
+  text-decoration-color: var(--control-border);
+}
+
+.sponsor-table__muted {
+  color: var(--text-muted);
+}
+
+/* THE LOGO IN THE ROW, „kako stoji na tamnoj podlozi” (the plan): the picture the strip draws, as tall as the line, on
+   no plate of its own, and the word that opens its window beside it. */
+.sponsor-table__logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.sponsor-table__thumb {
+  display: inline-flex;
+  align-items: center;
+  inline-size: 3.5rem;
+  block-size: 1.25rem;
+}
+
+.sponsor-table__thumb img {
   display: block;
   max-inline-size: 100%;
   max-block-size: 100%;
   object-fit: contain;
 }
 
-/* The two arrows of the manual order, side by side in their cell. */
-.sponsor-row__order {
+/* THE SWITCH: a track with its knob, and the word of the place beside it. On, the track is green and the knob stands to
+   the right; the state is said to a reader by `aria-checked` and written in a card, never carried by the colour alone. */
+.sponsor-switch {
   display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sponsor-switch[aria-disabled='true'] {
+  cursor: progress;
+}
+
+.sponsor-switch__track {
+  position: relative;
+  flex: none;
+  inline-size: 1.625rem;
+  block-size: 0.875rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+  background: var(--surface);
+}
+
+.sponsor-switch__knob {
+  position: absolute;
+  inset-block: var(--space-2);
+  inset-inline-start: var(--space-2);
+  inline-size: 0.5rem;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.sponsor-switch--on .sponsor-switch__track {
+  border-color: var(--up);
+  background: color-mix(in srgb, var(--up) 35%, var(--surface));
+}
+
+.sponsor-switch--on .sponsor-switch__knob {
+  inset-inline-start: auto;
+  inset-inline-end: var(--space-2);
+  background: var(--up);
+}
+
+.sponsor-switch__word {
+  display: none;
+  color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sponsor-switch__knob {
+    transition: inset-inline-start 0.12s ease;
+  }
+}
+
+/* THE PLACE IN THE STRIP AND THE TWO ARROWS: an arrow that has nowhere to go stands where it is, faint, so nothing in
+   the row moves („strelica koja nema kuda ostaje na svom mestu, providna”, the plan). */
+.sponsor-table__order {
+  display: inline-flex;
+  align-items: center;
   gap: var(--space-4);
+}
+
+.sponsor-table__place {
+  min-inline-size: 1.5rem;
+}
+
+.sponsor-table__arrow,
+.sponsor-table__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  min-inline-size: 20px;
+  min-block-size: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sponsor-table__arrow[aria-disabled='true'] {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.sponsor-table__symbol {
+  display: block;
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.sponsor-table__icon-word {
+  display: none;
+}
+
+.sponsor-table__icon--danger {
+  color: var(--danger);
+}
+
+.sponsor-table__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+/* THE TABLE BEFORE THE LIST IS HERE: a grey bar the height of the two lines of a row, three times. */
+.sponsor-table__waiting {
+  block-size: calc(var(--two-lines-first) + var(--two-lines-gap) + var(--two-lines-second));
+}
+
+.sponsor-table__bar-of-a-row {
+  display: block;
+  block-size: 100%;
+  border-radius: var(--radius-6);
+  background: var(--surface);
+}
+
+.sponsor-table__main-note {
+  margin-block: var(--space-8) 0;
+}
+
+/* A CARD, under about 1040 px of content: the switch carries its word, and an action of the column Akcije its words
+   beside its symbol (owner, 20.12.2026: „na telefonu, u kartici, akcija nosi tekst”). */
+@container (width < 65em) {
+  .sponsor-switch__word {
+    display: inline;
+  }
+
+  .sponsor-table__icon-word {
+    display: inline;
+    white-space: nowrap;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .sponsor-table__order {
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-12);
+  }
+
+  /* THE GROUPS OF A LINE WRAP INSIDE THE CARD, so an action that carries its words never stands past the edge of its
+     line, where the line would cut it. */
+  .sponsor-table__actions,
+  .sponsor-table__order {
+    display: flex;
+    flex-wrap: wrap;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+}
+
+/* „NA NASLOVNOJ DANAS”: the box and the strip on the ground of the front page, one under the other. */
+.sponsor-preview {
+  display: grid;
+  gap: var(--space-16);
+  padding: var(--space-16);
+  border-radius: var(--radius-10);
+  background: var(--bg);
+}
+
+.sponsor-preview__box {
+  max-inline-size: 22rem;
+}
+
+.sponsor-preview__none {
+  margin: 0;
+  color: var(--text-muted);
 }

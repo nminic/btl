@@ -169,9 +169,10 @@ const SCREENS: Screen[] = [
     words: { open: sr.leagueMark.remove, asks: sr.leagueMark.removeAsks },
   },
   {
-    /* The logo of a sponsor, taken down in its form (owner, PDL 24.11.2026, „Strana za upravljanje sponzorima").
-       The first sponsor of the served file has one, and the form is opened off its row; once it is down there
-       is no second to take, so the page is as good as left (`leaves`). */
+    /* The logo of a sponsor, taken down in its window (owner, PDL 24.11.2026, „Strana za upravljanje sponzorima"; the
+       window „Logo sponzora” of the column Logo since 21.12.2026). The first sponsor of the served file has one, and
+       the window is opened off its row; once it is down there is no second to take, so the page is as good as left
+       (`leaves`). */
     name: 'a sponsor\'s logo, taken down by the administration',
     asks: sr.sponsorLogo.removeAsks,
     gone: sr.sponsorLogo.removed,
@@ -180,7 +181,7 @@ const SCREENS: Screen[] = [
     at: '/sr/administracija/sponzori',
     role: 'superadmin',
     ask: async () => {
-      await setupUser().click(await screen.findByRole('button', { name: 'Otvori: Volt' }))
+      await setupUser().click(await screen.findByRole('button', { name: 'Logo sponzora: Volt' }))
 
       return screen.findByRole('button', { name: sr.sponsorLogo.remove })
     },

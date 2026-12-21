@@ -99,20 +99,19 @@ function serving(
 
 const toTheLogo = (asked: Asked[]) => asked.filter((one) => one.path.endsWith('/logo'))
 
+/**
+ * The box of one sponsor's logo, in the window „Logo sponzora” opened off its row (the plan of 21.12.2026: „Blok „Logo
+ * sponzora” ispod forme → Prozor Logo sponzora, iz kolone Logo”): off „Logo” where it has one and off „Dodaj logo” where
+ * it has none.
+ */
 async function theBoxOf(user: Pressing, name: string) {
   renderAt('/sr/administracija/sponzori', 'superadmin')
 
-  const table = await screen.findByRole('table', { name: 'Sponzori' })
-  const row = must(
-    within(table)
-      .getAllByRole('row')
-      .find((one) => within(one).queryByRole('cell', { name }) !== null),
-    `the row of ${name}`,
-  )
+  await user.click(await screen.findByRole('button', { name: new RegExp(`^(Logo sponzora|Dodaj logo): ${name}$`) }))
 
-  await user.click(within(row).getByRole('button', { name: `Otvori: ${name}` }))
+  const window = await screen.findByRole('dialog', { name: `Logo sponzora: ${name}` })
 
-  return within(await screen.findByRole('region', { name: 'Logo sponzora' }))
+  return within(within(window).getByRole('region', { name: 'Logo sponzora' }))
 }
 
 async function choose(user: Pressing, box: ReturnType<typeof within>, file: File): Promise<void> {
@@ -353,14 +352,18 @@ describe('the logo of a sponsor, in its form', () => {
     await waitFor(() => expect(box.getByRole('img', { name: 'Logo sponzora Mint' })).toBeVisible())
   }, SLOW)
 
-  it('is not in the form of a new sponsor, which has no address to send a logo to yet', async () => {
+  /* The window of a new sponsor offers its logo as a field of its own form, sent after the sponsor with the one
+     „Sačuvaj” (owner, 21.12.2026, (2); `adminSponsors.test.tsx`), and not this box, which sends at once to the address of
+     a sponsor that is there. */
+  it('is not the box in the window of a new sponsor, which sends the logo with the sponsor', async () => {
     const user = setupUser()
 
     serving()
     renderAt('/sr/administracija/sponzori', 'superadmin')
-    await user.click(await screen.findByRole('button', { name: 'Novi sponzor' }))
+    await screen.findByRole('switch', { name: 'Traka: Volt' })
+    await user.click(screen.getByRole('button', { name: 'Novi sponzor' }))
 
-    expect(await screen.findByRole('heading', { name: 'Novi sponzor' })).toBeVisible()
+    expect(await screen.findByRole('dialog', { name: 'Novi sponzor' })).toBeVisible()
     expect(screen.queryByRole('region', { name: 'Logo sponzora' })).toBeNull()
   }, SLOW)
 })
