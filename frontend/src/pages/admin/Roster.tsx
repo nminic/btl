@@ -571,7 +571,7 @@ export function Roster() {
                        is its column's (owner, 21.12.2026, N3: „izabran redosled se vidi strelicom u zaglavlju i čipom
                        „Poređano: …”"). */
                     const here = sort !== null && columnOf(sort.detail) === column.key ? sort : null
-                    const first = DETAILS_OF[column.key][0] ?? 'actions'
+                    const first = DETAILS_OF[column.key][0]
 
                     return {
                       ...column,

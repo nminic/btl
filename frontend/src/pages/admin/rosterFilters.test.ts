@@ -214,6 +214,57 @@ describe('filters together and values within one', () => {
   })
 })
 
+describe('a row that has nothing for a filter or a detail', () => {
+  /* What a reader with fewer rights is served, or a man who never typed a town: no value meets any choice, and every sort
+     puts him at the end. */
+  const bare = row({ competitorId: 1, memberNumber: '000001', city: '' })
+  const full = row({
+    competitorId: 2,
+    memberNumber: '000002',
+    city: 'Beograd',
+    country: 'RS',
+    referrals: 0,
+    balance: 5,
+    currency: 'RSD',
+    bio: 'none',
+    photo: 'none',
+  })
+
+  it('meets no choice of the address, the town, and counts no referral and no balance', () => {
+    expect(valuesOf('address', bare, 2027)).toEqual([])
+    expect(valuesOf('category', bare, 2027)).toEqual([])
+    expect(valuesOf('country', bare, 2027)).toEqual([])
+    expect(valuesOf('place', bare, 2027)).toEqual([])
+    expect(valuesOf('referrals', bare, 2027)).toEqual(['none'])
+    expect(valuesOf('balance', bare, 2027)).toEqual(['none'])
+  })
+
+  it('stands at the end of every sort it has nothing for', () => {
+    for (const detail of ['place', 'country', 'referrals', 'balance', 'bio', 'photo'] as const) {
+      expect(ids(inTheOrderOf([bare, full], { detail, order: 'ascending' }, 2027, 2027))).toEqual([2, 1])
+      expect(ids(inTheOrderOf([bare, full], { detail, order: 'descending' }, 2027, 2027))).toEqual([2, 1])
+    }
+  })
+
+  it('a balance in a money the portal does not know goes after the euros', () => {
+    const rows = [row({ competitorId: 1, balance: 1 }), row({ competitorId: 2, balance: 9, currency: 'EUR' })]
+
+    expect(ids(inTheOrderOf(rows, { detail: 'balance', order: 'ascending' }, 2027, 2027))).toEqual([2, 1])
+  })
+
+  it('has no amount while a line waits for the season, nor where nothing of his money is served', () => {
+    const waits = row({
+      competitorId: 1,
+      memberships: [{ season: 2027, basis: 'payment', ranked: true, paid: 1, paidCurrency: 'RSD' }],
+      tasks: [task('payment', '2027-01-01', 2027)],
+    })
+    const unknown = row({ competitorId: 2 })
+    const known = row({ competitorId: 3, memberships: [{ season: 2027, basis: 'payment', ranked: true, paid: 9000, paidCurrency: 'RSD' }] })
+
+    expect(ids(inTheOrderOf([waits, unknown, known], { detail: 'amount', order: 'ascending' }, 2027, 2027))).toEqual([3, 1, 2])
+  })
+})
+
 describe('the choice in the address', () => {
   it('goes there and comes back whole, and a word nobody knows is dropped', () => {
     const filters = only({ address: ['noAccount'], country: ['RS', 'HR'], place: ['Novi Sad'], payment: ['awaiting'] }, '2026-11-01', null)
@@ -387,5 +438,11 @@ describe('the order', () => {
     expect(ids(inTheOrderOf(rows, { detail: 'referrals', order: 'ascending' }, 2027, 2027))).toEqual([1, 2])
     expect(ids(inTheOrderOf(rows, { detail: 'photo', order: 'ascending' }, 2027, 2027))).toEqual([2, 1])
     expect(ids(inTheOrderOf(rows, { detail: 'basis', order: 'ascending' }, 2027, 2027))).toEqual([1, 2])
+
+    /* The basis in the order of the panel: payment, exemption, balance; nothing held at the end. */
+    const held = (competitorId: number, basis: 'payment' | 'feeExempt' | 'balance') =>
+      row({ competitorId, memberships: [{ season: 2027, basis, ranked: true }] })
+
+    expect(ids(inTheOrderOf([held(1, 'balance'), row({ competitorId: 2 }), held(3, 'payment'), held(4, 'feeExempt')], { detail: 'basis', order: 'ascending' }, 2027, 2027))).toEqual([3, 4, 1, 2])
   })
 })

@@ -273,6 +273,8 @@ function SortChoice({
           </option>
         ))}
       </select>
+      {/* The two directions turn a chosen detail; with the default order there is nothing to turn, and they are drawn
+          switched off. */}
       <span className="roster-panel__orders" role="group" aria-label={t('rosterScreen.panel.order')}>
         {(['ascending', 'descending'] as const).map((order) => (
           <button
@@ -280,8 +282,7 @@ function SortChoice({
             type="button"
             className="roster-panel__order"
             aria-pressed={sort?.order === order}
-            disabled={sort === null}
-            onClick={() => (sort === null ? undefined : onSort({ detail: sort.detail, order }))}
+            {...(sort === null ? { disabled: true } : { onClick: () => onSort({ detail: sort.detail, order }) })}
           >
             <span aria-hidden="true">{order === 'ascending' ? '↑ ' : '↓ '}</span>
             {t(`rosterScreen.sort.${order}`)}

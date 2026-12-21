@@ -224,6 +224,10 @@ describe('the panel „Filteri”', () => {
     /* A town nobody lives in is not taken. */
     await user.type(field, 'Tokio{Enter}')
     expect(namesIn(drawn)).toHaveLength(3)
+    /* A town already chosen is not taken twice. */
+    await user.clear(field)
+    await user.type(field, 'Niš{Enter}')
+    expect(within(filterBox('Mesto')).getAllByRole('button', { name: 'Ukloni mesto Niš' })).toHaveLength(1)
     await user.click(within(filterBox('Mesto')).getByRole('button', { name: 'Ukloni mesto Novi Sad' }))
     expect(namesIn(drawn)).toEqual(['Stevan Ilić'])
 
@@ -244,6 +248,51 @@ describe('the panel „Filteri”', () => {
     expect(opened.router.state.location.search).toBe('?prikaz=svi&od=2026-11-02&do=2026-12-05')
     expect(namesIn(drawn)).toEqual(['Petar Lazić', 'Ana Kovač', 'Nikola Jovanović', 'Sara Nikolić'])
     expect(within(choice()).getByText('Datum prijave: od 02.11.2026. do 05.12.2026.')).toBeVisible()
+
+    /* A box emptied is no bound: from the second of November on, Milica is back. */
+    const to = within(filterBox('Datum prijave')).getByRole('textbox', { name: 'Datum prijave do' })
+
+    await user.clear(to)
+    expect(opened.router.state.location.search).toBe('?prikaz=svi&od=2026-11-02')
+    expect(namesIn(drawn)).toContain('Milica Tasić')
+    expect(within(choice()).getByText('Datum prijave: od 02.11.2026.')).toBeVisible()
+    await user.type(to, '05122026')
+
+    /* Shut and opened again, the boxes say the days the address holds; the filters cleared in the panel, both are empty. */
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Filteri (1)' }))
+    expect(within(filterBox('Datum prijave')).getByRole('textbox', { name: 'Datum prijave od' })).toHaveValue('02/11/2026')
+    expect(within(filterBox('Datum prijave')).getByRole('textbox', { name: 'Datum prijave do' })).toHaveValue('05/12/2026')
+    await user.click(within(panel()).getByRole('button', { name: 'Poništi filtere' }))
+    expect(within(filterBox('Datum prijave')).getByRole('textbox', { name: 'Datum prijave od' })).toHaveValue('')
+    expect(within(filterBox('Datum prijave')).getByRole('textbox', { name: 'Datum prijave do' })).toHaveValue('')
+    expect(namesIn(drawn)).toHaveLength(10)
+
+    /* And a chip takes the day away as well. */
+    await user.type(within(filterBox('Datum prijave')).getByRole('textbox', { name: 'Datum prijave do' }), '01112026')
+    expect(namesIn(drawn)).toHaveLength(5)
+    await user.click(within(choice()).getByRole('button', { name: 'Ukloni filter Datum prijave' }))
+    expect(namesIn(drawn)).toHaveLength(10)
+
+    server.stop()
+  }, SLOW)
+  it('takes a box away on a second press, and names a category the way the column does', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    const opened = renderAt(`${ADDRESS}?prikaz=svi`, 'superadmin', null, undefined, '2026-12-19')
+
+    const drawn = await table()
+
+    await user.click(screen.getByRole('button', { name: 'Filteri' }))
+
+    const box = within(filterBox('Kategorija u 2027')).getAllByRole('checkbox')[0]
+
+    await user.click(must(box, 'the first category'))
+    expect(namesIn(drawn).length).toBeLessThan(10)
+    expect(within(choice()).getByText(/^Kategorija u 2027: /)).toBeVisible()
+    await user.click(must(box, 'the first category'))
+    expect(opened.router.state.location.search).toBe('?prikaz=svi')
+    expect(namesIn(drawn)).toHaveLength(10)
 
     server.stop()
   }, SLOW)
@@ -301,6 +350,20 @@ describe('the sort', () => {
     await user.keyboard('{Escape}')
     await user.click(head)
     expect(within(choice()).getByText('Poređano: mesto, rastuće')).toBeVisible()
+
+    /* Another detail keeps the direction chosen, and the first option is the default order. */
+    await user.click(screen.getByRole('button', { name: 'Filteri' }))
+    await user.selectOptions(within(panel()).getByRole('combobox', { name: 'Poređaj po' }), 'Takmičar: ime')
+    expect(within(choice()).getByText('Poređano: ime, rastuće')).toBeVisible()
+    await user.click(within(panel()).getByRole('button', { name: /Opadajuće/ }))
+    await user.selectOptions(within(panel()).getByRole('combobox', { name: 'Poređaj po' }), 'Takmičar: članski broj')
+    expect(within(choice()).getByText('Poređano: članski broj, opadajuće')).toBeVisible()
+    expect(namesIn(drawn)[0]).toBe('Ivana Đorđević-Vukmirović')
+    await user.selectOptions(within(panel()).getByRole('combobox', { name: 'Poređaj po' }), 'Podrazumevano: po članskom broju')
+    expect(screen.queryByText(/Poređano:/)).toBeNull()
+    expect(within(panel()).getByRole('button', { name: /Rastuće/ })).toBeDisabled()
+    await user.selectOptions(within(panel()).getByRole('combobox', { name: 'Poređaj po' }), 'Lokacija: država')
+    await user.keyboard('{Escape}')
 
     /* The ✕ of the chip gives the default order back. */
     await user.click(within(choice()).getByRole('button', { name: 'Vrati podrazumevani redosled' }))

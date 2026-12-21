@@ -158,7 +158,9 @@ export function filtersIn(params: URLSearchParams): Filters {
     const words: Record<string, string> = FIXED_VALUES[key]
     const said = params.getAll(FILTER_PARAM[key])
 
-    return Object.keys(words).filter((value) => said.includes(words[value] ?? ''))
+    return Object.entries(words)
+      .filter(([, word]) => said.includes(word))
+      .map(([value]) => value)
   }
   const open = (key: OpenFilter): string[] => [...new Set(params.getAll(FILTER_PARAM[key]).filter((one) => one !== ''))]
   const day = (word: string): string | null => {
@@ -195,10 +197,16 @@ export function addressWithFilters(params: URLSearchParams, filters: Filters): U
   for (const key of VALUED_FILTERS) {
     next.delete(FILTER_PARAM[key])
 
-    const words: Record<string, string> | undefined = isFixed(key) ? FIXED_VALUES[key] : undefined
+    const chosen = filters.values[key]
+    /* A fixed filter writes its words in the order the panel offers them, an open one what was chosen. */
+    const written = isFixed(key)
+      ? Object.entries(FIXED_VALUES[key])
+          .filter(([value]) => chosen.includes(value))
+          .map(([, word]) => word)
+      : chosen
 
-    for (const value of filters.values[key]) {
-      next.append(FILTER_PARAM[key], words === undefined ? value : (words[value] ?? value))
+    for (const word of written) {
+      next.append(FILTER_PARAM[key], word)
     }
   }
 
@@ -374,7 +382,7 @@ export const CATEGORY_ORDER: readonly string[] = [
 ]
 
 /** Words in the order of the Serbian alphabet, Č, Ć, Đ, Š and Ž in their places (the draft, the table „Redosled”). */
-const ALPHABET = new Intl.Collator('sr-Latn', { sensitivity: 'base' })
+const ALPHABET = new Intl.Collator('sr-Latn')
 
 /** The open values a filter offers: only what the list holds („samo države koje u spisku postoje”, the draft). */
 export function offeredOf(key: OpenFilter, rows: readonly RosterRow[], season: number): string[] {
@@ -396,7 +404,7 @@ export function offeredOf(key: OpenFilter, rows: readonly RosterRow[], season: n
  * P2: „Klik na zaglavlje sortira po prvom podatku kolone; izbor „Poređaj po” u panelu Filteri nudi sve podatke i jedini
  * je put na telefonu”), and the word the address writes each with.
  */
-export const DETAILS_OF: Record<RosterColumn, readonly SortDetail[]> = {
+export const DETAILS_OF: Record<RosterColumn, readonly [SortDetail, ...SortDetail[]]> = {
   who: ['lastName', 'firstName', 'number', 'category'],
   registered: ['registered'],
   location: ['place', 'country'],
@@ -507,7 +515,7 @@ export function addressWithSort(params: URLSearchParams, sort: Sort | null): URL
  * podatak, rastuće” (the draft, the table „Redosled”, accepted by the owner, 21.12.2026).
  */
 export function nextSortOf(column: RosterColumn, now: Sort | null): Sort | null {
-  const first = DETAILS_OF[column][0] ?? 'actions'
+  const first = DETAILS_OF[column][0]
 
   if (now === null || now.detail !== first) {
     return { detail: first, order: 'ascending' }
@@ -616,9 +624,7 @@ function keyOf(detail: Exclude<SortDetail, 'actions'>, row: RosterRow, season: n
 }
 
 function compareValues(one: number | string, other: number | string): number {
-  return typeof one === 'string' && typeof other === 'string'
-    ? ALPHABET.compare(one, other) || (one < other ? -1 : one > other ? 1 : 0)
-    : Number(one) - Number(other)
+  return typeof one === 'string' && typeof other === 'string' ? ALPHABET.compare(one, other) : Number(one) - Number(other)
 }
 
 /**
