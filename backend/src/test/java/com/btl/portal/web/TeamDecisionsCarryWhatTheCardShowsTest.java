@@ -300,58 +300,6 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 		return item;
 	}
 
-	/**
-	 * A TEAM'S LOGO IS APPROVED ONLY WHEN THE MEMBER WHO SENT IT STILL ADMINISTERS THE TEAM (review of PR 946, V1).
-	 *
-	 * <p>Two sources of one value are kept apart: the sender is the founder, who administers ANOTHER team, so a route that
-	 * asked whether the sender administers any team, or the moderator's own account, or the team of the logo's row read as
-	 * the sender's, would approve. The refusal of the same row is not held to it, and the leader's own logo is approved.
-	 */
-	@Test
-	void aLogoOfAMemberWhoNoLongerAdministersTheTeamIsNotApprovedAndTheOneOfItsAdministratorIs() throws Exception {
-		db.sql("insert into team_membership (competitor_id, team_id, season_from) values (?, ?, 2027)")
-				.params(id(THE_FOUNDER), teamKey("savski-trkaci")).update();
-		db.sql("update team set admin_id = ? where slug = 'savski-trkaci'").param(id(THE_FOUNDER)).update();
-
-		long photo = aPhoto(1);
-		long hers = aLogoFor(THE_FOUNDER, photo);
-
-		MockHttpServletResponse approved = decideLogo(hers, photo, true);
-
-		assertThat(approved.getStatus()).as("a logo of a member who administers another team was approved").isEqualTo(409);
-		assertThat(approved.getContentAsString()).contains("Ovaj logo je poslao član koji više ne vodi taj tim.");
-		assertThat(stateOf(hers)).isEqualTo("waiting");
-		assertThat(db.sql("select logo_id is null from team where slug = ?").param(THE_TEAM).query(Boolean.class).single())
-				.as("the team took the logo of a member who does not administer it").isTrue();
-
-		assertThat(decideLogo(hers, photo, false).getStatus()).as("the refusal was held to who sent it").isEqualTo(200);
-		assertThat(stateOf(hers)).isEqualTo("refused");
-
-		long other = aPhoto(2);
-		long his = aLogoFor(THE_LEADER, other);
-
-		assertThat(decideLogo(his, other, true).getStatus()).as("the logo of the administrator was refused").isEqualTo(200);
-		assertThat(db.sql("select logo_id from team where slug = ?").param(THE_TEAM).query(Long.class).single())
-				.isEqualTo(other);
-	}
-
-	private long aPhoto(int which) {
-		return db.sql("insert into photo (media_type, byte_size, digest, crop_x, crop_y, crop_diameter)"
-						+ " values ('image/png', 4096, ?, 0.3, 0.7, 0.45) returning id")
-				.param(String.format("%064x", 0x5a00 + which)).query(Long.class).single();
-	}
-
-	private long aLogoFor(String memberNumber, long photo) {
-		return db.sql("insert into verification (queue, competitor_id, subject, body, photo_id, team_id)"
-						+ " values ('teams', ?, 'Dunavski trkači', '', ?, ?) returning id")
-				.params(id(memberNumber), photo, teamKey(THE_TEAM)).query(Long.class).single();
-	}
-
-	private MockHttpServletResponse decideLogo(long item, long photo, boolean approved) throws Exception {
-		return decide(item, "{\"approved\":" + approved + ",\"reason\":\"" + (approved ? "" : "Mutan.") + "\",\"seenPhotoId\":"
-				+ photo + ",\"seenCrop\":{\"x\":0.3,\"y\":0.7,\"size\":0.45}}");
-	}
-
 	@ParameterizedTest
 	@ValueSource(strings = {"name", "city", "country", "bio", "link"})
 	void aChangeWrittenOverWhileTheModeratorLookedIsRefusedForEachWordAndTheTeamStays(String field)

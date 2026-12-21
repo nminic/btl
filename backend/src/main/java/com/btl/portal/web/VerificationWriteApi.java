@@ -43,7 +43,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -372,16 +371,6 @@ class VerificationWriteApi {
 	private static final String THE_NAME_IS_TAKEN = "Tim sa tim nazivom već postoji.";
 
 	private static final String HE_IS_ALREADY_IN_A_TEAM = "Osnivač je već u nekom timu.";
-
-	/**
-	 * A LOGO SENT BY A MEMBER WHO NO LONGER ADMINISTERS ITS TEAM IS NOT APPROVED (review of PR 946, V1; the rule the screen
-	 * holds in {@code logoRefusal}, derived on 25.11.2026 from PDL 05.09.2026, „Izmena koju je poslao smenjen administrator se
-	 * ne odobrava", which is not a sentence of the owner's). Asked of the route as well because the screen is not the only
-	 * door: a window left open while the administration changes the organiser still shows the button, and the route is the
-	 * one place the answer cannot be pressed past. A refusal is not held to it: the moderator may always hand the logo back.
-	 */
-	private static final String THE_LOGO_IS_NOT_OF_ITS_EDITOR =
-			"Ovaj logo je poslao član koji više ne vodi taj tim.";
 
 	/**
 	 * THE FOUNDER HAS NOT PAID THE SEASON THE TEAM WOULD TAKE HIM IN FOR, SAID TO THE MODERATOR
@@ -1462,16 +1451,6 @@ class VerificationWriteApi {
 			if (refused.isPresent()) {
 				return new Carried(refused.get(), null, null);
 			}
-		}
-
-		/* AND A TEAM'S LOGO IS HELD TO WHO SENT IT, asked at the same place and for the same reason as the questions above:
-		   before the row is claimed, writing nothing. Only an approval; only a logo names a team (`verification_team_fk`
-		   carries no proposal, V112), and the member
-		   who sent it may be gone (`-1` administers nothing), which is the same refusal. */
-		if (answer.yes() && item.teamId() != null
-				&& !TeamApi.administers(db, Objects.requireNonNullElse(item.competitorId(), -1L), item.teamId(),
-						clock.instant().atZone(SeasonClock.ZONE))) {
-			return new Carried(no(HttpStatus.CONFLICT, THE_LOGO_IS_NOT_OF_ITS_EDITOR), null, null);
 		}
 
 		/* AND THE SAME FOR A RESULT: asked before the row is claimed, writing nothing, so a
