@@ -475,68 +475,84 @@ describe('the window of the comments', () => {
 })
 
 describe('the window of the comments, past the first comment decided', () => {
-  /* Two comments waiting at the first event, both older than the report A, so the list runs: comment, comment, report. The
-     window opens on the oldest comment, and the task right after it is the other comment, never the report. */
+  /* Three comments waiting at the first event with the report A between the second and the third (the list runs: comment,
+     comment, report, comment), so the task right after the first comment is another comment of the event, and the task
+     after the second is no comment of it. */
   const D1 = { ...D, id: '520', date: '2026-07-03', body: 'Prvi komentar koji čeka.' }
-  const D2 = { ...D, date: '2026-07-04' }
+  const D2 = { ...D, id: '521', date: '2026-07-04', body: 'Drugi komentar koji čeka.' }
 
-  it('stays on the comments of the event while another waits, so the second O decides the second comment and not the report', async () => {
+  it('stays on the comments of the event while another waits, so the O after each decides the next comment and never the report', async () => {
     const user = setupUser()
-    const server = theServer([A, B, C, D1, D2, E, F, G, H, I, J])
+    const server = theServer([A, D1, D2, D])
 
     await opened()
-    await user.click(screen.getByRole('button', { name: `Komentari na čekanju: ${E1.name}, 2` }))
+    await user.click(screen.getByRole('button', { name: `Komentari na čekanju: ${E1.name}, 3` }))
     const window = await screen.findByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })
 
     expect(window).toHaveTextContent(D1.body)
     expect(window).toHaveTextContent(D.body)
-    /* The window says where it goes on to when the last comment is decided: the next task of the list that is no comment of
-       this event, which is the report A (sent after both comments). */
+    /* The window says where it goes on to when the last comment is decided: the first task of the list after the comments
+       of this event, which is the report A (not the second comment). */
     expect(window).toHaveTextContent(`Sledeća: Ana Prva, ${R1.name}.`)
 
-    const card = must(within(window).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'the first card')
-
-    card.focus()
+    must(within(window).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'the first card').focus()
     await user.keyboard('o')
     await waitFor(() => expect(writes(server.asked).map((one) => one.path)).toEqual(['/api/verification/520/decision']))
-    /* The comment decided, the other waits: the window of the comments is still the window, and holds the other one alone. */
+    /* The comment decided, the others wait: the window of the comments is still the window, and no longer holds the first. */
     await waitFor(() => expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })).not.toHaveTextContent(D1.body))
-    expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })).toHaveTextContent(D.body)
-    expect(screen.queryByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })).toBeNull()
 
     await user.keyboard('o')
-    await waitFor(() => expect(writes(server.asked).map((one) => one.path)).toEqual(['/api/verification/520/decision', '/api/verification/504/decision']))
-    expect(writes(server.asked).map((one) => one.path)).not.toContain('/api/verification/501/decision')
-    /* Only now, the last of them decided, the window goes on, to the report, and says so as the other windows do. */
-    const next = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(2))
+    /* The second decided, the report A stands between it and the third comment, and the window does not go to it. */
+    expect(screen.queryByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })).toBeNull()
+    expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })).toHaveTextContent(D.body)
 
-    expect(next).toHaveTextContent('Ana Prva')
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(3))
+    expect(writes(server.asked).map((one) => one.path)).toEqual([
+      '/api/verification/520/decision',
+      '/api/verification/521/decision',
+      '/api/verification/504/decision',
+    ])
+    /* Only now, the last of them decided, the window goes on, to the report, and says so as the other windows do. */
+    expect(await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })).toHaveTextContent('Ana Prva')
   }, SLOW)
 
   it('goes on from the last comment of an event to the comments of another, which stay in turn while one of them waits', async () => {
     const user = setupUser()
-    const E2 = { ...E, id: '531', date: '2026-07-11', body: 'Drugi komentar na izdanju.' }
-    const server = theServer([D1, D2, E, E2])
+    /* The comments of the edition, with a report at its race between them: the first comes right after the only comment of
+       the first event. */
+    const Y1 = { ...E, id: '531', date: '2026-07-04', body: 'Prvi komentar na izdanju.' }
+    const RACE_OF_THE_EDITION = must(servedRaces.find((race) => race.eventId === COPY.id), 'a race of the edition')
+    const Z = run({
+      id: '541',
+      date: '2026-07-06',
+      memberNumber: ANA.memberNumber,
+      who: 'Ana Prva',
+      subject: RACE_OF_THE_EDITION.name,
+      raceId: RACE_OF_THE_EDITION.id,
+      raceDate: RACE_OF_THE_EDITION.date,
+      seconds: 3600,
+    })
+    const server = theServer([D1, Y1, Z, E])
 
     await opened()
-    await user.click(screen.getByRole('button', { name: `Komentari na čekanju: ${E1.name}, 2` }))
+    await user.click(screen.getByRole('button', { name: `Komentari na čekanju: ${E1.name}, 1` }))
     const first = await screen.findByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })
 
     must(within(first).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'the first card').focus()
     await user.keyboard('o')
     await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
-    await user.keyboard('o')
-    await waitFor(() => expect(writes(server.asked)).toHaveLength(2))
 
-    /* The comments of the other event, the older of its two decided: the window is still theirs and holds the other. */
     const second = await screen.findByRole('dialog', { name: `Komentari na čekanju: ${COPY.name}` })
 
-    expect(second).toHaveTextContent(String(E.body))
+    expect(second).toHaveTextContent(Y1.body)
     must(within(second).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'its first card').focus()
     await user.keyboard('o')
-    await waitFor(() => expect(writes(server.asked).map((one) => one.path)).toContain('/api/verification/505/decision'))
-    await waitFor(() => expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${COPY.name}` })).toHaveTextContent(E2.body))
-    expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${COPY.name}` })).not.toHaveTextContent(String(E.body))
+    await waitFor(() => expect(writes(server.asked).map((one) => one.path)).toContain('/api/verification/531/decision'))
+    /* The report Z stands after it, and the window of the edition stays for the comment still waiting. */
+    await waitFor(() => expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${COPY.name}` })).toHaveTextContent(String(E.body)))
+    expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${COPY.name}` })).not.toHaveTextContent(Y1.body)
   }, SLOW)
 
   it('writes only „1 čeka” in the column of an event with no published comment, and counts the comment of another event nowhere in it', async () => {
