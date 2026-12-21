@@ -92,6 +92,86 @@ describe('the number beside „Timovi (novi ekran)”', () => {
     server.stop()
   }, SLOW)
 
+  /* The two answers the strip counts over, each in both its states: the items waiting (four, in three rows: team 3 has an
+     edit and a logo) and the teams. A number counted over one answer and an empty list for the other says four where the
+     screen says three, and a number is not drawn until it is known (the plan of 20.12.2026, „Stanja ekrana”). */
+  const FOUR_ITEMS = [PROPOSAL, EDIT, LOGO_OF_ANOTHER, LOGO_OF_THE_SAME]
+  const NEVER = (): Promise<Response> => new Promise(() => undefined)
+
+  async function drawnAfterBothWereAsked(server: { asked: { path: string }[] }) {
+    await waitFor(() => expect(entry()).not.toBeNull())
+    await waitFor(() => expect(server.asked.some((one) => one.path === '/api/verification')).toBe(true))
+    await waitFor(() => expect(server.asked.some((one) => one.path === '/api/teams')).toBe(true))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+  }
+
+  const drawsNoNumber = () => {
+    expect(entry()).toHaveAccessibleName('Timovi (novi ekran)')
+    expect(entry()?.querySelector('.adminsection__count')).toBeNull()
+  }
+
+  it('draws no number while the teams are on their way, though the items have come', async () => {
+    clearResourceCache()
+    const server = serverThat((path) =>
+      path === '/api/teams' ? NEVER() : path === '/api/verification' ? json(FOUR_ITEMS) : null,
+    )
+    renderAt('/sr/administracija/clanovi', 'superadmin')
+
+    await drawnAfterBothWereAsked(server)
+    drawsNoNumber()
+
+    server.stop()
+  }, SLOW)
+
+  it('draws no number while the teams cannot be read, though the items have come', async () => {
+    clearResourceCache()
+    const server = serverThat((path) =>
+      path === '/api/teams'
+        ? new Response('{}', { status: 500 })
+        : path === '/api/verification'
+          ? json(FOUR_ITEMS)
+          : null,
+    )
+    renderAt('/sr/administracija/clanovi', 'superadmin')
+
+    await drawnAfterBothWereAsked(server)
+    drawsNoNumber()
+
+    server.stop()
+  }, SLOW)
+
+  it('draws no number while the items are on their way, though the teams have come', async () => {
+    clearResourceCache()
+    const server = serverThat((path) =>
+      path === '/api/teams' ? json(teamsServed) : path === '/api/verification' ? NEVER() : null,
+    )
+    renderAt('/sr/administracija/clanovi', 'superadmin')
+
+    await drawnAfterBothWereAsked(server)
+    drawsNoNumber()
+
+    server.stop()
+  }, SLOW)
+
+  it('draws no number while the items cannot be read, though the teams have come', async () => {
+    clearResourceCache()
+    const server = serverThat((path) =>
+      path === '/api/teams'
+        ? json(teamsServed)
+        : path === '/api/verification'
+          ? new Response('{}', { status: 500 })
+          : null,
+    )
+    renderAt('/sr/administracija/clanovi', 'superadmin')
+
+    await drawnAfterBothWereAsked(server)
+    drawsNoNumber()
+
+    server.stop()
+  }, SLOW)
+
   it('does not change the number in the header, which „Novi timovi” already counts', async () => {
     const server = serving([PROPOSAL, EDIT, LOGO_OF_ANOTHER, LOGO_OF_THE_SAME])
     renderAt('/sr/administracija/clanovi', 'superadmin')

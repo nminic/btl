@@ -328,8 +328,7 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
   {
     file: 'pages/admin/useTeamTableCount.ts',
     how: 'boundary',
-    why: 'MY REASONING, the shape `useRosterCount.ts` and `useQueueCounts.ts` have (the plan of 20.12.2026, phase 2, „Broj uz „Timovi” bez nule”): a COUNT beside „Timovi” in the strip, not a list. A count that waited for the two files would hold up the strip; while either is on its way or failed the count is nought and no number is drawn beside the item (owner, 19.12.2026: „broj se pokazuje samo od 1 naviše”), and the screen itself says a failed read when it is opened (`TeamTable.tsx`, through `Resource`). The two empty lists are what a number is counted over, never drawn.',
-    calls: [{ shape: 'dataOr', call: 'dataOr(teams, [])' }, { shape: 'dataOr', call: 'dataOr(items, [])' }],
+    why: 'MY REASONING, the shape `useRosterCount.ts` and `useQueueCounts.ts` have (the plan of 20.12.2026, phase 2, „Broj uz „Timovi” bez nule”): a COUNT beside „Timovi” in the strip, not a list. A count that waited for the two files would hold up the strip, but it does not hold up anything: while either of the two is on its way or failed (`combinePair`) it answers `undefined` and no number is drawn beside the item (owner, 19.12.2026: „broj se pokazuje samo od 1 naviše”; the plan: „brojevi uz prikaze i u navigaciji se ne pišu dok nisu poznati”), and the screen itself says a failed read when it is opened (`TeamTable.tsx`, through `Resource`). Counted over one answer and an empty list for the other, every edit and logo would be a row of its own and the strip would say four where the screen says three (PR 944, review V1); held by `pages/admin/teamTableNavigation.test.tsx` ("while the teams are on their way").',
   },
   {
     file: 'pages/admin/PendingQueue.tsx',
