@@ -5,7 +5,6 @@ import {
   theLeagueChanged,
   theLeagueDeleted,
   theLeagueEntered,
-  theLeagueEnteredOnAnEvent,
 } from './leagueResultWrites'
 
 /**
@@ -50,22 +49,6 @@ describe('what each write of the league leaves stale', () => {
 
   it.each([
     ['several members are entered on a race', async () => theLeagueEntered(7, [{ memberNumber: '000010', ...FIGURES }])],
-    [
-      'several members are entered on an event',
-      async () =>
-        theLeagueEnteredOnAnEvent({
-          event: { id: 3 },
-          race: {
-            name: 'Half marathon',
-            kind: 'length',
-            distanceKm: 21.1,
-            ascentM: null,
-            descentM: null,
-            limitSeconds: null,
-          },
-          rows: [{ memberNumber: '000010', ...FIGURES }],
-        }),
-    ],
     ['one result is changed', async () => theLeagueChanged(7, 41, FIGURES)],
     ['one result is deleted', async () => theLeagueDeleted(7, 41)],
   ])('drops all four names where %s', async (_what, act) => {

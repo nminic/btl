@@ -5,7 +5,7 @@ import { useI18n } from '../../i18n/useI18n'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
 import { theLeagueDeleted, THE_LEAGUE_ENTERING } from '../event/leagueResultWrites'
-import { AdminEvents } from './AdminEvents'
+import { EventForm } from './EventForm'
 import { whatGoesWith } from './eventDeletionWords'
 import type { seasonSentenceOf } from './eventWork'
 import { WHEN_WRITING_A_RACE, WHEN_WRITING_AN_EVENT } from './eventWrites'
@@ -18,11 +18,11 @@ export type DataWindow = { word: 'nov' | 'izmena' | 'kopija'; value: string }
  * „PODACI DOGAĐAJA” (the plan of 20.12.2026: „Današnja forma događaja sa trkama u sebi i jednim „Sačuvaj” na dnu, u
  * prozoru. Isti prozor, prazan, otvara dugme „Novi događaj” i veza iz kalendara.”), over the table.
  *
- * <p><b>The form in it IS the old screen's form</b>, `AdminEvents` opened by the address exactly as the calendar and
- * the event's page open it there, and not a second form written beside it: the event and its races are one question
+ * <p><b>The form in it IS the old screen's form</b>, `EventForm`, opened by the address as the calendar and the event's
+ * page open it, and not a second form written beside it: the event and its races are one question
  * asked once, and every rule of that save (the races that wait, the kind held by its results, the day that follows the
- * first race) lives in that one file, which this phase does not touch. The old form empties the address when it is
- * done, and the table closes the window on that (`EventTable.tsx`).
+ * first race) lives in that one file. It draws no way out of its own in the window (`inAWindow`): „Zatvori” closes the
+ * window, and the table empties the address (`EventTable.tsx`).
  *
  * <p>„Kopiraj” and „Obriši događaj” stand under the form of an event that is there (the plan: „Obriši događaj, Kopiraj,
  * Odustani, Sačuvaj”); „Odustani” and „Sačuvaj” are the form's own.
@@ -50,7 +50,7 @@ export function EventData({
   return (
     <div className="event-table__window">
       <Prompt title={title} choices={[]} decline={t('eventTable.close')} onDecline={onClose}>
-        <AdminEvents />
+        <EventForm onClose={onClose} />
         {asked.word === 'izmena' && event !== undefined && (
           <p className="event-table__window-actions">
             <button type="button" className="button button--secondary" onClick={() => onCopy(event)}>

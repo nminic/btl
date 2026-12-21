@@ -102,13 +102,6 @@
   gap: var(--space-2);
 }
 
-/* The tool under the queues is set apart from them by a line: it is not a queue. */
-.adminsection__item--tool {
-  border-top: 1px solid var(--border);
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
-}
-
 .adminsection__link {
   position: relative;
   display: flex;
@@ -246,22 +239,6 @@
   .adminsection__list {
     align-items: center;
     gap: var(--space-6);
-  }
-
-  .adminsection__item--tool {
-    margin-top: 0;
-    padding-top: var(--space-6);
-    border-top-color: transparent;
-    position: relative;
-  }
-
-  .adminsection__item--tool::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: var(--space-4);
-    right: var(--space-4);
-    border-top: 1px solid var(--border);
   }
 
   .adminsection__link {

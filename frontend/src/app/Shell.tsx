@@ -5,9 +5,8 @@ import { DEV_TOOLS_IN_THIS_BUILD } from '../dev/tools'
 import { useI18n } from '../i18n/useI18n'
 import { useMayOpen, usePermittedQueues, useWhatTheCountsMayAsk } from '../pages/admin/mayOpen'
 import { usePendingForTheCount } from '../pages/admin/pending'
-import { carriesANumberInTheStrip, notMembersYetIn, totalWaiting } from '../pages/admin/queues'
+import { notMembersYetIn, standsInTheStrip, totalWaiting } from '../pages/admin/queues'
 import { useRosterCount } from '../pages/admin/useRosterCount'
-import { EVENT_TABLE_PATH } from '../pages/admin/eventTableList'
 import { useEventTableCount } from '../pages/admin/useEventTableCount'
 import { useTeamTableCount } from '../pages/admin/useTeamTableCount'
 import { useRole } from '../roles/useRole'
@@ -98,11 +97,10 @@ function useWaiting(): number {
      two logos waiting is three items and one row, and the strip says 1. Nought for a reader who may not open the screen. */
   const teamRows = useTeamTableCount() ?? 0
   /* AND THE TASKS OF THE SCREEN „DOGAĐAJI”, the number the strip draws beside it (`useEventTableCount`). The rows „Rezultati” and
-     „Komentari” keep their place in the strip and lose their number, because the screen counts that work (`carriesANumberInTheStrip`):
+     „Komentari” are gone from the strip with their old screens (the plan of 20.12.2026, Događaji phase 4; `standsInTheStrip`),
      so the header is the sum of what the strip shows and every task is counted once (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 …
-     Timovi faza 3 (PR 946)", (c) and (e); review of PR 946, round 2, V1). Nought for a reader who may not open the screen. */
+     Timovi faza 3 (PR 946)", (c) and (e)). Nought for a reader who may not open the screen. */
   const eventTasks = useEventTableCount() ?? 0
-  const eventsScreenCounts = useMayOpen()(EVENT_TABLE_PATH)
 
   return roster + teamRows + eventTasks + totalWaiting(
     {
@@ -110,7 +108,7 @@ function useWaiting(): number {
       items: dataOr(items, []),
       decisions,
     },
-    queues.filter((queue) => carriesANumberInTheStrip(queue, eventsScreenCounts)),
+    queues.filter(standsInTheStrip),
   )
 }
 

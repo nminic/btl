@@ -304,11 +304,10 @@ const UNLISTED_ROUTES: RouteDef[] = [
   /* THE SCREEN „TAKMIČARI” (owner, 19.12.2026), reached from the navigation by the superadmin alone while its
      phases are being built (`needs.ts`). */
   { path: 'administracija/takmicari', labelKey: 'rosterScreen.title', seoKey: 'adminRoster' },
-  /* THE SCREEN „DOGAĐAJI”, PHASE 1 (owner, 19.12.2026 and 20.12.2026), to the superadmin alone while its phases are
-     built (`needs.ts`), at a provisional address while the old „Događaji” holds its own (`eventTableList.ts`). */
-  { path: 'administracija/dogadjaji-pregled', labelKey: 'eventTable.title', seoKey: 'adminEventTable' },
   { path: 'administracija/clanovi', labelKey: 'admin.members', seoKey: 'adminMembers' },
-  { path: 'administracija/dogadjaji', labelKey: 'admin.events', seoKey: 'adminEvents' },
+  /* THE SCREEN „DOGAĐAJI” (owner, 19.12.2026 and 20.12.2026), which took this address over from the old „Događaji” in
+     phase 4 and is opened by the superadmin alone until the rights are carried over by page (`needs.ts`). */
+  { path: 'administracija/dogadjaji', labelKey: 'eventTable.title', seoKey: 'adminEvents' },
   /* THE SCREEN „TIMOVI” (owner, 19.12.2026 and 20.12.2026), which took this address over from the old „Timovi” in phase 3
      and is opened by the superadmin alone until the rights are carried over by page (`needs.ts`). */
   { path: 'administracija/timovi', labelKey: 'teamTable.title', seoKey: 'adminTeams' },
@@ -318,10 +317,6 @@ const UNLISTED_ROUTES: RouteDef[] = [
   /* An entity like the six beside it, reached from the same list,
      and shown there to the superadmin alone (PDL P21, P28a). */
   { path: 'administracija/moderatori', labelKey: 'admin.moderators', seoKey: 'adminModerators' },
-  /* „Unos rezultata za događaj”, the moderator's own screen (PDL P9, 19.10.2026), reached from the
-     navigation beside the queues for whoever checks results; named for the search as the event page's
-     entry is, since it is the same work. */
-  { path: 'administracija/unos-rezultata', labelKey: 'leagueResults.menu', seoKey: 'leagueResultsForAnEvent' },
 ]
 
 /* Addresses the router serves that the navigation never names: the home page,
@@ -378,6 +373,10 @@ export const EXTRA_ADDRESSES: Address[] = [
   { path: 'administracija/verifikacija/:queue', seoKey: 'verificationQueue' },
   /* The address the screen „Timovi” stood at in phases 1 and 2, which leads on to it (`TeamAddressesThatLeadHere.tsx`). */
   { path: 'administracija/timovi-pregled', seoKey: 'adminTeamsOldAddress' },
+  /* The address the screen „Događaji” stood at in phases 1 to 3, and the address of the old „Unos rezultata za
+     događaj”, which both lead on to it (`EventAddressesThatLeadHere.tsx`). */
+  { path: 'administracija/dogadjaji-pregled', seoKey: 'adminEventsOldAddress' },
+  { path: 'administracija/unos-rezultata', seoKey: 'adminEnterResultsOldAddress' },
 ]
 
 /** Every address the router has to know about, navigation entry or not. */

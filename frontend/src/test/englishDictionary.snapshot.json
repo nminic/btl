@@ -117,7 +117,7 @@
     },
     "adminEvents": {
       "title": "Events (administration)",
-      "description": "Entering and correcting the events of the calendar, with a date, a town and an organiser."
+      "description": "Events, races and results in one place: entering and correcting results in the row, and the data of an event."
     },
     "adminTeams": {
       "title": "Teams (administration)",
@@ -197,9 +197,9 @@
       "title": "Entering results",
       "description": "A moderator enters the results of members from a BTL race."
     },
-    "leagueResultsForAnEvent": {
-      "title": "Results entry for an event",
-      "description": "A moderator enters an event, a race and the results of members of the Balkan Running League."
+    "adminEnterResultsOldAddress": {
+      "title": "Results entry, old address (administration)",
+      "description": "The old address of the screen Results entry for an event, which leads on to the screen Events."
     },
     "reportResult": {
       "title": "Reporting a result",
@@ -225,9 +225,9 @@
       "title": "Competitors (administration)",
       "description": "Every competitor in one place: membership, payments, profile and communication."
     },
-    "adminEventTable": {
-      "title": "Events (administration, new screen)",
-      "description": "Events, races and results in one place: entering and correcting results in the row, and the data of an event."
+    "adminEventsOldAddress": {
+      "title": "Events, old address (administration)",
+      "description": "The old address of the screen Events, which leads on to it."
     },
     "adminTeamsOldAddress": {
       "title": "Teams, old address (administration)",
@@ -2523,8 +2523,8 @@
     }
   },
   "eventTable": {
-    "title": "Events (new screen)",
-    "navLabel": "Events (new screen)",
+    "title": "Events",
+    "navLabel": "Events",
     "table": "Events (administration)",
     "notRead": "The events could not be loaded.",
     "again": "Try again",

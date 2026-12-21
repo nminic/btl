@@ -66,6 +66,7 @@ export function EntityEditor({
   fixed,
   holdsWhileSaving = false,
   asksBeforeSaving,
+  inAWindow = false,
 }: {
   entity: EntityDef
   editing: Editing
@@ -234,6 +235,15 @@ export function EntityEditor({
    * prices) write only what the server took, and the teams write into the session. Left out, nothing
    * about them moves, which is the condition `save` and `fixed` were written under as well.
    */
+  /**
+   * WHETHER THE FORM IS DRAWN IN A WINDOW THAT HAS A NAME AND A WAY OUT OF ITS OWN, which is the window „Podaci događaja”
+   * of the screen „Događaji” (the plan of 20.12.2026, „Faza 4: prelaz”, and the coordinator's instruction of 21.12.2026
+   * from the pictures taken before the old screens went: the window draws neither „Nazad na spisak” nor the old screen's
+   * heading). Then the form draws no button of its own back to a list, before the save or after it, and its heading is
+   * kept for a reader and not drawn: the window's title says what the form is and its „Zatvori” is the way out, as in
+   * every other window of that screen.
+   */
+  inAWindow?: boolean
   holdsWhileSaving?: boolean
   /**
    * A QUESTION THE SCREEN PUTS TO THE READER BEFORE ITS OWN SAVE IS SENT, for the save that takes something
@@ -440,9 +450,11 @@ export function EntityEditor({
           </dl>
         </div>
 
-        <button type="button" className="button button--secondary" onClick={onDone}>
-          {t('admin.form.back')}
-        </button>
+        {!inAWindow && (
+          <button type="button" className="button button--secondary" onClick={onDone}>
+            {t('admin.form.back')}
+          </button>
+        )}
       </div>
     )
   }
@@ -470,23 +482,26 @@ export function EntityEditor({
           focus along with the sentence saying why. `aria-disabled` stops nothing by itself, so the
           press is refused in the handler as well, off the ref: a press that comes in the tick the
           save began in finds the render not drawn yet. */}
-      <button
-        type="button"
-        className="button button--secondary"
-        aria-disabled={holding ? true : undefined}
-        onClick={() => {
-          if (holdsWhileSaving && asking.current) {
-            return
-          }
+      {!inAWindow && (
+        <button
+          type="button"
+          className="button button--secondary"
+          aria-disabled={holding ? true : undefined}
+          onClick={() => {
+            if (holdsWhileSaving && asking.current) {
+              return
+            }
 
-          onDone()
-        }}
-      >
-        {t('admin.form.back')}
-      </button>
+            onDone()
+          }}
+        >
+          {t('admin.form.back')}
+        </button>
+      )}
 
       <FormRenderer
         form={form}
+        titleUnseen={inAWindow}
         title={t(
           titleKey ??
             (editing.mode === 'new'

@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { useToday } from '../../clock/useClock'
 import { daysBetween, fieldDate, isoDate, shiftDate } from '../../forms/dateField'
 import { copyOf } from '../event/copyOf'
 import { Resource } from '../../components/Resource'
@@ -17,10 +16,9 @@ import { formatShortDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
-import { isTheSessionEnded, wordsFor } from '../account/serverWords'
 import { dropWhatAnEventTakesWithIt } from '../whatAnEventTakesWithIt'
-import { DeletionSaid } from './DeletionSaid'
-import { EntityEditor, NewRecord, RowActions, type Saving } from './EntityEditor'
+import { isTheSessionEnded, wordsFor } from '../account/serverWords'
+import { EntityEditor, type Saving } from './EntityEditor'
 import {
   EVENTS,
   RACES,
@@ -38,7 +36,7 @@ import { EventRaces } from './EventRaces'
 import { raceKind } from '../../data/raceKind'
 import { allFinished, isChanged, rowsOf, storedRow, type RaceOfRow, type RaceRow } from './raceRows'
 import { nextSeason } from './nextSeason'
-import { whatGoesWith, whatSaveTakes } from './eventDeletionWords'
+import { whatSaveTakes } from './eventDeletionWords'
 import {
   WHEN_WRITING_AN_EVENT,
   WHEN_WRITING_A_RACE,
@@ -48,16 +46,10 @@ import {
   writtenIn,
 } from './eventWrites'
 import '../member/Member.css'
-import './AdminEvents.css'
-import { TableBar } from '../../components/TableBar'
-import { SearchIcon } from '../../app/icons'
 import { useFilterParams } from '../../app/useFilterParams'
 
 /** An overlay holding nothing, which is what this screen starts every visit with. */
 const NOTHING_YET: Overlay = { edits: {}, creations: {}, deletions: {} }
-
-/** Where the search box is, so its label points at it. */
-const SEARCH_ID = 'events-search'
 
 /**
  * ONE RACE A PRESS DID NOT SAVE, AND THE ANSWER THAT SAID SO.
@@ -134,10 +126,20 @@ function racesUnder(all: Record<string, unknown>[], event: string): RaceOfRow[] 
     }))
 }
 
-/* The calendar from the other side. Between 15 and 30 September this is the
- * screen the owner spends the period of looking around on, filling the season
- * in, so it opens on what is still ahead rather than on the whole archive. */
-export function AdminEvents() {
+/**
+ * THE FORM OF AN EVENT AND ITS RACES, as the window „Podaci događaja” of the screen „Događaji” draws it
+ * (`EventTableWindows.tsx`, `EventData`). It was the old screen „Događaji” until phase 4 of the plan of 20.12.2026 („tek
+ * onda nestaju … stari ekrani”), which drew this form over its list; the list is gone with that screen, and the form
+ * stayed where every rule of the save lives.
+ *
+ * <p>Opened by the address alone, by the three words the calendar, the event's page and the screen write into it
+ * (`?nov=`, `?izmena=`, `?kopija=`). An address that names no event this list has opens no form: a stale link is not
+ * worth a blank form, and a blank form is a way to make an event nobody meant to make.
+ *
+ * @param onClose what the window does to close itself, handed to the form as the way out it would otherwise draw („Nazad
+ *        na spisak”), which a window does not draw: its own „Zatvori” is that way (`EntityEditor`, `inAWindow`)
+ */
+export function EventForm({ onClose }: { onClose: () => void }) {
   const { locale, t } = useI18n()
   /**
    * WHAT THIS VISIT HAS WRITTEN, HELD HERE AND NO LONGER IN THE SESSION.
@@ -166,7 +168,6 @@ export function AdminEvents() {
    */
   const [written, setWritten] = useState<Overlay>(NOTHING_YET)
   const overlay = written
-  const [search, setSearch] = useState('')
   /* And what was opened by pressing something somewhere else. The calendar
      sends a date here (`?nov=2027-05-08`), which is a `+` pressed on that day
      (owner, 12.08.2026). Read once, into the same state a press on this screen
@@ -177,10 +178,10 @@ export function AdminEvents() {
      not a shape test, because „2027-13-45" has the shape of a date and is not
      one: `isoDate` gives back only what a calendar really holds, so a day that
      survives the journey there and back is a day that exists. */
-  const [params, setParams] = useFilterParams()
+  const [params] = useFilterParams()
   const askedDate = params.get('nov')
   const askedDay = askedDate === null ? '' : fieldDate(askedDate)
-  const [chosen, setChosen] = useState<Editing | null>(
+  const [chosen] = useState<Editing | null>(
     askedDate === null ? null : { mode: 'new', start: { date: isoDate(askedDay) === askedDate ? askedDay : '' } },
   )
   /* The event entered a moment ago, so its races can be added under it while
@@ -228,7 +229,6 @@ export function AdminEvents() {
      event's, so one event's results are all on one of the two lists and the sum counts none twice. */
   const resultsState = useEveryResult()
   const results = dataOr(resultsState, null)
-  const today = useToday()
   /*
    * `?zapis=<id>` WAS READ HERE AND IS NOT ANY MORE, because nothing produces it.
    *
@@ -315,118 +315,13 @@ export function AdminEvents() {
     setRacesWait(event !== null)
   }
 
-  /**
-   * EVERYTHING A FORM LEAVES BEHIND ON THIS SCREEN, forgotten in the one place, so that no way into
-   * the next form can forget less than another.
-   *
-   * <p>A form holds five things that belong to its visit and to no other: the event it has just
-   * made (`justMade`), the table of races it holds (`held`), whether its last press was refused
-   * over a row (`refused`), whether its event is saved and its races wait (`waitFor`), and what its
-   * last press did not save (`notSaved`). A form opened from the address (`?kopija=`, `?izmena=`)
-   * goes away with the address - the browser's Back, a link to this list - and calls nothing of its
-   * own, so the way OUT is not where the next form can be given a clean start; the way IN is.
-   * `onDone`, `onNew` and `onOpen` are every way into or out of a form on this screen, and each
-   * calls this.
-   *
-   * <p><b>Review of PR 483, round 1, finding V2.</b> `onNew` and `onOpen` forgot two of the five,
-   * the table and the sign that the last press was refused: a new form opened after a copy whose
-   * races waited held the copy's rows, wrote them under the NEW event, and the event followed the
-   * day of the first of them (an event entered for 2027 stood on the day of a race of 2015, and
-   * the screen said „Sačuvano"). A copy and a new event are both the table `nov`, which is why the
-   * table was taken. The same held where the copy's first race had been taken and the second
-   * refused, which the review measured on `main` as well.
-   *
-   * <p><b>What a reader who leaves gives up</b> is what waited, and none of it is handed to the
-   * next form, whichever way he left. The one thing this does not do is forget on the way OUT, so
-   * the browser's Back to the very address he left by finds the form as he left it (`saveOne`
-   * says what that is).
-   *
-   * <p><b>A press never writes into the NEXT form</b> (review of PR 483, round 2, finding V1, and the
-   * owner's choice of 04.10.2026 that answers it): the reader cannot leave a form while a press is out
-   * (`holdsWhileSaving` below), so what a press writes after an answer lands in the form it began in. Left
-   * to be answered write by write, the next form had a new road found into it by every round of review.
-   * A form's address changed straight into another form's address, with no list between, is not a way
-   * into a form this answers for either: the form does not follow the address at all (the first event's
-   * values stay under the second event's address, measured on `main` as well), and no link of the portal
-   * builds one (read, not measured).
-   */
-  function forgetTheForm(): void {
-    setJustMade(null)
-    setHeld({ of: '', rows: [] })
-    setRefused(false)
-    waitFor(null)
-    setNotSaved([])
-  }
-
-  /** What just happened, for whoever is not watching the list. */
-  const [said, setSaid] = useState('')
-
-  /** Why a deletion did not happen, beside the row it was pressed on. */
-  const [refusedDelete, setRefusedDelete] = useState<{
-    id: number
-    answer: Exclude<Answer, { got: 'done' }>
-  } | null>(null)
-
   /** The words for an answer that was not „it was done". */
   function saying(answer: Exclude<Answer, { got: 'done' }>, refusals: Record<string, string>) {
     return <ServerSaid answer={answer} refusals={refusals} />
   }
 
-  /**
-   * AND TAKING ONE AWAY, WITH EVERYTHING THAT HANGS OFF IT.
-   *
-   * <p>One request, because `DELETE /api/events/{id}` is one statement and the schema
-   * cascades the rest: the races from the event, the results from the race, and the
-   * attendance and the comments beside them. Owner, 03.08.2026: an event is deleted with
-   * all of its races, and that is the only action there is.
-   *
-   * <p><b>Every name in `WHAT_AN_EVENT_TAKES_WITH_IT` is dropped from the cache, not just the
-   * event's.</b> The races, the results and the announcements this took down are still sitting in
-   * the arrays this visit fetched, and a screen that asked for them again would draw races (and
-   * members going to them) belonging to an event that is gone. The overlay below only says the EVENT is gone, because that is all it can say
-   * honestly: which races went with it is the database's answer, and the next read is
-   * where it comes from.
-   */
-  async function deleteOne(event: BtlEvent): Promise<void> {
-    const answer = await askTheServer(`/api/events/${String(event.id)}`, {}, 'DELETE')
-
-    if (answer.got !== 'done') {
-      setRefusedDelete({ id: event.id, answer })
-      /* The sentence of an earlier deletion is not about this one (`DeletionSaid.tsx`). */
-      setSaid('')
-
-      return
-    }
-
-    dropWhatAnEventTakesWithIt()
-    setRefusedDelete(null)
-    setSaid(t('admin.eventGone'))
-    setWritten((before) => ({
-      ...before,
-      /* OUT OF BOTH STORES, because an event entered during this visit is held as a
-         CREATION and one that was served is filtered out by a DELETION. Written into the
-         second only, the row somebody just made would go on standing and he would press
-         Delete on it again, against an event the server has already forgotten. */
-      creations: {
-        ...before.creations,
-        [EVENTS.id]: (before.creations[EVENTS.id] ?? []).filter(
-          (made) => made.id !== String(event.id),
-        ),
-      },
-      deletions: {
-        ...before.deletions,
-        [EVENTS.id]: [...(before.deletions[EVENTS.id] ?? []), String(event.id)],
-      },
-    }))
-  }
-
   return (
-    <div className="member admin-events">
-      {/* The name of the screen is in the navigation beside it and in the
-          browser tab (owner, 30.07.2026). It stays in the markup so the page
-          has a name for anyone who cannot see which entry is marked. */}
-      <h1 className="visually-hidden">{t('admin.events')}</h1>
-
+    <div className="member">
       <Resource state={state}>
         {([events, races]) => {
           const all = recordsOf(EVENTS, events, overlay)
@@ -1374,283 +1269,17 @@ export function AdminEvents() {
                         : { ...values, date: first }
                     }}
                     onCreated={setJustMade}
-                    onDone={() => {
-                      setChosen(null)
-                      /* And the address forgets it, so leaving the form and coming
-                         back to this screen does not open it again. */
-                      setParams({}, { replace: true })
-                      /* AND WHAT THE FORM HELD IS FORGOTTEN WITH IT, all five things, by the one
-                         function every way into or out of a form calls. Left standing, the event
-                         whose races waited would answer for a form that has nothing to do with it:
-                         the next event opened or entered would send only races, under the wrong
-                         event, which is the shape the ref this replaced (`madeHere`) was measured
-                         to have before leaving the form cleared it. What a reader who leaves gives
-                         up is the races that still waited, and none of it is handed to the next
-                         form (`forgetTheForm`). */
-                      forgetTheForm()
-                    }}
+                    /* THE WINDOW'S OWN WAY OUT, and the form draws none of its own (`inAWindow`): „Zatvori” closes the window,
+                       which empties the address, and the form goes with it and with everything it held. */
+                    inAWindow
+                    onDone={onClose}
                   />
                 )}
               </>
             )
           }
 
-          /**
-           * WHAT ELSE THIS DELETION TAKES, SAID WITH A NUMBER, AND THE TWO STATES IT HAS.
-           *
-           * <p>Owner, 28.09.2026, choosing between three outcomes he was priced: the
-           * button works at once, and before the deletion is sent the reader is told how
-           * many results go with it. The gate that used to stand here instead HELD THE
-           * BUTTON BACK until the results arrived, because this screen took them down
-           * itself; the route deletes the event in one statement and the schema cascades
-           * them (`result_race_fk` from the race), so there is nothing left to wait for.
-           *
-           * <p><b>And since 25.10.2026 it names the races too</b> (owner, PDL „Rečenica u
-           * prozoru brisanja događaja imenuje i trke i rezultate koji odlaze"), in the words
-           * the event's own page says it in (`eventDeletionWords.ts`). The races are this
-           * screen's to count at once, since it does not draw without them, so they are named
-           * in both states below.
-           *
-           * <p><b>Counted through the RACES and not through the address</b>, because that
-           * is what the database will really do. A result names its event by address as
-           * well, and the two answers differ exactly where two events answer at one
-           * address, so the address would say „and 40 results" over an event that has none
-           * of them. **No such pair exists in the shipped data and none can be saved today**
-           * (the address of an event is unique, and a copy is moved to the next season before
-           * it is saved), so the data alone cannot tell the two counts apart; the case
-           * „counts the results through the races of the event and not through its address"
-           * (`adminEntities.test.tsx`) serves the file with results that carry the address and
-           * not the races, which is what holds the choice.
-           *
-           * <p><b>The second state is that the number is not yet known, and it is said
-           * rather than guessed.</b> The results are the largest file the portal has and
-           * this screen deliberately draws without waiting for it, so a press can land
-           * before it is here. An approximate number is what the owner's decision rules
-           * out; nought would be a lie in the one direction that costs something. So the
-           * question says the number is not known, and the deletion still works, which is
-           * the half of his decision that replaced the waiting.
-           *
-           * <p><b>A file on its way and a file that failed get ONE sentence here, and
-           * that is a change from the gate this replaces</b>, which had two. The
-           * difference mattered while it decided whether to WAIT - „waiting" over a file
-           * that will never come asks somebody to wait forever. It decides nothing now,
-           * and to the reader about to press, both states are the same fact: the portal
-           * cannot tell him the number at this moment.
-           */
-          const goingWith = (event: BtlEvent): string => {
-            const mine = new Set(
-              allRaces.filter((race) => race.eventId === event.id).map((race) => String(race.id)),
-            )
-
-            return whatGoesWith(
-              t,
-              mine.size,
-              results === null ? null : results.filter((made) => mine.has(String(made.raceId))).length,
-            )
-          }
-
-          const needle = search.trim().toLowerCase()
-          const found = all
-            .filter((one) => (needle === '' ? one.date >= today : true))
-            .filter((one) => `${one.name} ${one.city}`.toLowerCase().includes(needle))
-            .sort((left, right) => left.date.localeCompare(right.date))
-          /* Sixty rows and no more, of eleven hundred. */
-          const rows = found.slice(0, 60)
-
-          return (
-            <div className="events-list">
-              {/* THE BAR OVER THE TABLE, IN ONE ROW (owner, 28.11.2026, the approved draft `05-dogadjaji`):
-                  the search, how many are shown as quiet words, and „Novi događaj" at the end of the row
-                  the search is in (owner, 30.07.2026, PDL P21). The search says what it searches in the box
-                  itself and beside a magnifier, and keeps its label for a reader (plan of administration
-                  7.1: „Labela ostaje vezana za polje (WCAG 3.3.2), samo nije vidljiva iznad njega ako polje
-                  već nosi natpis i ikonu lupe"). */}
-              <TableBar
-                count={
-                  /* And how many were left out, which used to be said only on the
-                     screen of races. That screen is gone since 06.08.2026 and this
-                     one is the way to every race, so a search that matches five
-                     hundred events drew sixty of them, the earliest sixty, and said
-                     nothing: everything from this season on was behind a cut with
-                     no sign of it. */
-                  <>
-                    {t('admin.showing', { count: rows.length })}
-                    {found.length > rows.length ? ` ${t('admin.ofMany', { count: found.length })}` : ''}
-                  </>
-                }
-                action={
-                  <NewRecord
-                    entity={EVENTS}
-                    onNew={() => {
-                      /* Same reason as `onDone`, and reachable without it: a form opened from
-                         the address (`?kopija=`, `?izmena=`) goes away when the address does - the
-                         browser's Back, a link to this list - and `onDone` is never called. A fresh
-                         "new" editor must then inherit nothing of it: not the event whose races
-                         waited, or its first press would send only races, under that event, and make
-                         nothing; and not the table the form held, or it would write the rows of a
-                         copy under the new event. */
-                      forgetTheForm()
-                      setChosen({ mode: 'new' })
-                    }}
-                  />
-                }
-              >
-                <div className="events-search">
-                  <label className="visually-hidden" htmlFor={SEARCH_ID}>
-                    {t('competitors.search')}
-                  </label>
-                  <SearchIcon className="events-search__icon" />
-                  <input
-                    id={SEARCH_ID}
-                    type="search"
-                    value={search}
-                    placeholder={t('admin.searchEvents')}
-                    onChange={(event) => setSearch(event.target.value)}
-                  />
-                </div>
-              </TableBar>
-
-              {/* What the deletion said, DRAWN and not only said (owner, 23.10.2026: the deletion asks and
-                  answers as the member's row does, `DeletionSaid.tsx`). */}
-              <DeletionSaid said={said} clear={setSaid} />
-
-              {/* ONE TABLE AT EVERY WIDTH, IN TWO SHAPES (owner, 28.11.2026, the approved draft `05-dogadjaji`,
-                  and O3 of the plan of administration): from 1000px a compact row of about 40px, below it a
-                  row of two lines, the name over the day, the town, the races and the kind, with the pencil
-                  and the x beside the words where they fit and under them where they do not
-                  (`AdminEvents.css`). */}
-              <div className="table-scroll">
-                <table className="table table--compact events-table">
-                  <caption className="visually-hidden">{t('admin.events')}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('profile.columns.date')}</th>
-                      <th scope="col">{t('profile.columns.event')}</th>
-                      <th scope="col">{t('event.place')}</th>
-                      <th scope="col" className="events-table__races">
-                        {t('event.races')}
-                      </th>
-                      <th scope="col">{t('admin.field.kind')}</th>
-                      <th scope="col" className="events-table__act">
-                        {t('admin.form.record')}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((one) => {
-                      /* The day in full and the kind in words, at every width (owner, 28.11.2026, the
-                         drafts as approved: „datumi i vrste događaja pune"). */
-                      const day = formatShortDate(one.date, locale)
-                      /* Counted from the races themselves rather than from
-                         a list the event carries. The list is filled by the
-                         generator and by nothing else, so an event entered or
-                         copied here said it had none while its races were in
-                         the next screen along. */
-                      const racesOfIt = allRaces.filter((race) => race.eventId === one.id).length
-                      /* What is being put on, in words. Every event has a
-                         kind: the type requires it, the form opens on Trka,
-                         and the copy carries it (owner, 10.08.2026). There
-                         is no fallback here, and the day a backend answers
-                         without the field this cell prints the name of the
-                         key, which is the loudest way to find out. */
-                      const kind = t(`event.kind.${one.kind}`)
-
-                      return (
-                      <tr key={one.id}>
-                        <td>{day}</td>
-                        {/* Read here and changed on the form, unlike the town
-                            beside it: the address an event answers at is made
-                            out of its name and its year (entityForms.ts), and a
-                            cell writes one field and cannot put the address
-                            right after it. Renamed in a cell, an event kept the
-                            address of the name it used to have. */}
-                        <td className="events-table__name">
-                          {/* Cut to an ellipsis where the compact row has no room for all of it, and
-                              whole in the title and for a reader (plan of administration 7.2). */}
-                          <span className="events-table__title" title={one.name}>
-                            {one.name}
-                          </span>{' '}
-                          {/* THE SECOND LINE OF A TELEPHONE (the approved draft): the day, the town, the
-                              races and the kind under the name, the kind last so the ellipsis takes it
-                              first. Drawn below 1000px only, where the cells that say the same are not
-                              drawn and so are not read (`AdminEvents.css`). One run of text after the day,
-                              so it says each fact once to whatever reads the text of the row. */}
-                          <span className="events-table__line">
-                            <b>{day}</b>
-                            {` · ${one.city} · ${t('units.raceCount', { count: racesOfIt })} · ${kind}`}
-                          </span>
-                        </td>
-                        {/* Read here and changed on the form, like the name
-                            beside it. A town carries the country it is in and a
-                            cell writes one field, so a town corrected here left
-                            the event in the country of the town it used to be
-                            in, and nothing on any screen shows a country. */}
-                        <td>{one.city}</td>
-                        <td className="events-table__races">{racesOfIt}</td>
-                        <td>{kind}</td>
-                        <td className="events-table__act">
-                          <RowActions
-                            entity={EVENTS}
-                            asks={t('admin.eventDeleteAsk')}
-                            record={one}
-                            name={one.name}
-                            onOpen={() => {
-                              /* Same reason as `onNew`: opening a served event must not
-                                 inherit anything of a form that went away without `onDone`,
-                                 or its first press sends only races, under THAT event, and
-                                 never writes this one. */
-                              forgetTheForm()
-                              setChosen({ mode: 'one', record: one })
-                            }}
-                            asksWith={goingWith(one)}
-                            /* WITH ITS RACES AND ITS RESULTS, AND THE DATABASE IS
-                               WHAT TAKES THEM. `DELETE /api/events/{id}` is one
-                               statement, and `race_event_fk`, `attending_event_fk`
-                               and `event_comment_event_fk` all cascade from the
-                               event while `result_race_fk` cascades from the race
-                               (`EventWriteApi`'s own class note names all four).
-
-                               So the loop that used to stand here is gone, and its
-                               going is the point rather than a tidy-up: it filed
-                               the races and the results as SESSION deletions, which
-                               `useLive` reads (`data/useResource.ts`), so a
-                               moderator who deleted an event took it off the public
-                               calendar for the rest of his visit while the row
-                               stood in the database and every other visitor still
-                               saw it. Written on this side as well it would now be
-                               a second answer to a question the schema has already
-                               answered.
-
-                               The `shares` guard went with it for the same reason,
-                               and nothing is lost: it existed because a result is
-                               joined to its event by ADDRESS, so two events at one
-                               address made it impossible to say whose result was
-                               whose. The cascade joins by the race's own key, which
-                               answers for one race and no other. */
-                            deleteRecord={() => deleteOne(one)}
-                            /* THE SENTENCE OF AN EARLIER REFUSAL OF THIS ROW GOES WHEN THE
-                               READER PUTS THE QUESTION AWAY (registry item 311), and only this
-                               row's: another row's refusal is still the last word about it. */
-                            onKeep={() =>
-                              setRefusedDelete((was) => (was !== null && was.id === one.id ? null : was))
-                            }
-                          />
-                          {/* Beside the row it was pressed on, because a refusal that
-                              named no row would be a sentence about one of sixty. The
-                              same place `admin/AdminLeagues.tsx` puts it. */}
-                          {refusedDelete !== null &&
-                            refusedDelete.id === one.id &&
-                            saying(refusedDelete.answer, WHEN_WRITING_AN_EVENT)}
-                        </td>
-                      </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-            </div>
-          )
+          return null
         }}
       </Resource>
     </div>

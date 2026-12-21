@@ -4,7 +4,7 @@ import { useToday } from '../clock/useClock'
 import { DeletionSaid } from './admin/DeletionSaid'
 import { EVENTS } from './admin/entityForms'
 import { useMay } from './admin/rights'
-import { useEventFormPath } from './admin/eventFormPath'
+import { EVENT_TABLE_PATH } from './admin/eventTableList'
 import { Resource } from '../components/Resource'
 import {
   defaultMonth,
@@ -87,7 +87,6 @@ function Day({
      shortcut and the screen it leads to can never disagree about who may use
      them (PDL P10, 12.08.2026). */
   const may = useMay()
-  const formPath = useEventFormPath()
   const date = `${month}-${String(day).padStart(2, '0')}`
 
   return (
@@ -128,7 +127,7 @@ function Day({
       {may(`entity:${EVENTS.id}`) && (
         <Link
           className="day__add"
-          to={`/${locale}/${formPath}?nov=${date}`}
+          to={`/${locale}/${EVENT_TABLE_PATH}?nov=${date}`}
           aria-label={t('calendar.addOnDay', { date: formatShortDate(date, locale) })}
         >
           <span aria-hidden="true">{'+'}</span>

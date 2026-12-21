@@ -184,34 +184,20 @@ export const QUEUE: { [K in QueueId]: Queue & { id: K } } = {
 export const QUEUES: Queue[] = PENDING_QUEUE_IDS.map((id) => QUEUE[id])
 
 /**
- * WHETHER A QUEUE STANDS AS A ROW OF THE STRIP BESIDE ADMINISTRATION, which is every queue but „Novi timovi" (the plan of
- * 20.12.2026, phase 3: what waited there waits in the view „Zahteva akciju" of the screen „Timovi", whose number is counted in
- * rows, `useTeamTableCount`). The one place the strip (`SectionNav`) and the number in the header (`app/Shell`) both read it,
- * so the header is the sum of the numbers the strip draws and the two cannot part (owner, 21.12.2026, PDL „ODLUKE
- * 21.12.2026 … Timovi faza 3 (PR 946)", (c): „Zaglavlje „Administracija N" je zbir brojeva koji stoje uz stavke trake").
+ * WHETHER A QUEUE STANDS AS A ROW OF THE STRIP BESIDE ADMINISTRATION, which is every queue but the three whose old screens are
+ * gone: „Novi timovi" (the plan of 20.12.2026, Timovi phase 3: what waited there waits in the view „Zahteva akciju" of the screen
+ * „Timovi", whose number is counted in rows, `useTeamTableCount`), and „Rezultati" and „Komentari" (the plan of 20.12.2026,
+ * Događaji phase 4: „tek onda nestaju stavke Rezultati, Unos rezultata i Komentari i stari ekrani"; what waited in them waits in
+ * the view „Zahteva akciju" of the screen „Događaji", whose number counts it, `useEventTableCount`). The one place the strip
+ * (`SectionNav`) and the number in the header (`app/Shell`) both read it, so the header is the sum of the numbers the strip
+ * draws and the two cannot part (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)", (c): „Zaglavlje
+ * „Administracija N" je zbir brojeva koji stoje uz stavke trake").
+ *
+ * <p>The three stay queues: `/api/verification` serves their items, the new screens read them from there, and their addresses
+ * lead to those screens (`TeamAddressesThatLeadHere.tsx`, `EventAddressesThatLeadHere.tsx`).
  */
 export function standsInTheStrip(queue: Queue): boolean {
-  return queue.id !== QUEUE.teams.id
-}
-
-/**
- * WHETHER THE ROW OF A QUEUE CARRIES A NUMBER IN THE STRIP, which is every row that stands there but the two whose work the
- * screen „Događaji” already counts: „Rezultati” (the reports, corrections and new races of its work list) and „Komentari”
- * (the comments that wait on its events). The rows stay, to be clicked, and the number is the screen's alone (owner,
- * 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)", (e): „Dok stari ekrani stoje, stara stavka trake čiji
- * posao već broji novi ekran (npr. „Komentari”, čije komentare broji „Događaji”) gubi broj, a ostaje da se klikne;
- * zaglavlje je zbir onoga što traka pokazuje, i svaka stavka se broji jednom.”). Read by the strip (`SectionNav`) and by the
- * number in the header (`app/Shell`), so the header is the sum of the numbers the strip draws and the two cannot part.
- *
- * @param eventsScreenCounts whether the reader may open the screen „Događaji”, which is whether it counts anything for him:
- *        a reader who may not (my derivation from the same decision, there is nobody else to count that work) keeps the
- *        numbers on the two rows, as he had them, and the screen adds nothing for him
- */
-export function carriesANumberInTheStrip(queue: Queue, eventsScreenCounts: boolean): boolean {
-  return (
-    standsInTheStrip(queue) &&
-    !(eventsScreenCounts && (queue.id === QUEUE.results.id || queue.id === QUEUE.comments.id))
-  )
+  return queue.id !== QUEUE.teams.id && queue.id !== QUEUE.results.id && queue.id !== QUEUE.comments.id
 }
 
 /**

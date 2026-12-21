@@ -147,6 +147,11 @@ type Props = {
    * list it was opened from, because a page has one first level heading.
    */
   title?: string
+  /**
+   * Whether the heading of `title` is kept for a reader and not drawn, where the form stands in a window whose own title
+   * already says what it is (`EntityEditor`, `inAWindow`). The form is still named by it.
+   */
+  titleUnseen?: boolean
   /** Choices for selects whose list is data: the events a race can belong to,
    *  the members who can run a team. Keyed by field name. */
   options?: Record<string, FieldOption[]>
@@ -1094,6 +1099,7 @@ export function FormRenderer({
   onSubmit,
   initial,
   title,
+  titleUnseen = false,
   options = {},
   suggests = {},
   follows = {},
@@ -1669,7 +1675,7 @@ export function FormRenderer({
           {t(form.titleKey)}
         </h1>
       ) : (
-        <h2 className="form__title" id={titleId}>
+        <h2 className={titleUnseen ? 'form__title visually-hidden' : 'form__title'} id={titleId}>
           {title}
         </h2>
       )}

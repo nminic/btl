@@ -1,7 +1,6 @@
 import { clearResourceCache } from '../../data/client'
 import { theInboxHasChanged } from '../../data/useResource'
 import { askTheServer, type Answer } from '../account/askTheServer'
-import type { EventAndRaceSent } from './eventAndRace'
 import type { FiguresSent } from './leagueResultRows'
 
 /**
@@ -113,29 +112,6 @@ export async function theLeagueEntered(
   whatAWriteChanges(answer)
 
   return answer
-}
-
-/**
- * `POST /api/results/on-a-race-of-an-event`: the event, the race and the rows of the moderator's own
- * screen in one save, the event and the race by their keys where the calendar has them.
- */
-export async function theLeagueEnteredOnAnEvent(
-  sent: EventAndRaceSent & { rows: (FiguresSent & { memberNumber: string })[] },
-): Promise<Answer> {
-  const answer = await askTheServer('/api/results/on-a-race-of-an-event', sent)
-
-  whatAWriteChanges(answer)
-
-  return answer
-}
-
-/** The address of the event a save of that screen is on, which the answer carries
- *  (`ResultsByTheLeagueApi.EnteredOn`), or nothing where the answer carried none. */
-export function theEventSavedOn(answer: Answer): string | null {
-  const body = answer.got === 'done' ? answer.body : undefined
-  const event: unknown = typeof body === 'object' && body !== null ? Reflect.get(body, 'event') : undefined
-
-  return typeof event === 'string' && event !== '' ? event : null
 }
 
 /** `PUT /api/races/{race}/results/{result}`: the pencil, the figures and nothing else. */
