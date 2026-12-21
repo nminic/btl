@@ -54,8 +54,13 @@ describe('every administrative address', () => {
      `entity:teams` is therefore ticked and means nothing, as `queue:teams` is asked only by the address that leads on to
      the screen; the owner's decision of 19.12.2026 („posle spajanja svaki moderator dobija pristup strani i na njoj sve
      radnje, zasebnim poslom koji prevodi postojeća prava”) is the job that gives both boxes their meaning again. There is
-     no moderator holding either today. */
-  const ASKED_BY_NOBODY_FOR_NOW = new Set(['entity:teams'])
+     no moderator holding either today.
+
+     AND `entity:events`, FOR THE SAME REASON SINCE PHASE 4 OF „DOGAĐAJI” (the plan of 20.12.2026, „Faza 4: prelaz”): the
+     screen „Događaji” took over the address of the old „Događaji” and is the superadmin's alone (the plan, „Jedno pravo po
+     strani”: „Do tada nove ekrane vidi samo superadmin.”), and `queue:results` and `queue:comments` are asked only by the
+     addresses that lead on to it. */
+  const ASKED_BY_NOBODY_FOR_NOW = new Set(['entity:teams', 'entity:events'])
 
   it('leaves no box in the matrix that no screen ever asks for', () => {
     /* Turned round. It used to check that every need names a right the matrix
@@ -115,16 +120,19 @@ describe('a moderator without the right for a screen', () => {
   it('is never offered it in the navigation either, which is the point', async () => {
     /* The door and the navigation ask the same question of the same table
        (needs.ts), so a screen cannot be named in one and refused by the other. */
+    /* The racing profile and not the comments: the comments are the screen „Događaji” since its phase 4, the superadmin's
+       alone until the rights are carried over by page. */
     renderAt(
-      '/sr/administracija/verifikacija/komentari',
+      `/sr/administracija/verifikacija/trkacki-profil`,
       'moderator',
       null,
-      moderatorWith(['queue:comments']),
+      moderatorWith(['queue:profiles']),
     )
 
     const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' }))
 
-    expect(nav.getByRole('link', { name: /Komentari/ })).toBeVisible()
+    expect(nav.getByRole('link', { name: /Trkački profil/ })).toBeVisible()
+    expect(nav.queryByRole('link', { name: /Komentari/ })).not.toBeInTheDocument()
     expect(nav.queryByRole('link', { name: /Profilne slike/ })).not.toBeInTheDocument()
     expect(nav.queryByRole('link', { name: /Uplate/ })).not.toBeInTheDocument()
   })

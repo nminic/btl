@@ -151,7 +151,7 @@ describe('the counter in the header', () => {
 
     stops.push(server.stop)
 
-    renderAt('/sr/administracija/verifikacija/rezultati', 'moderator', '000002', undefined, DAY)
+    renderAt('/sr/administracija/verifikacija/trkacki-profil', 'moderator', '000002', undefined, DAY)
     await headerCount()
 
     const held = timesAskedForTheQueue(server.asked)
@@ -267,7 +267,7 @@ describe('the counters of who owes a fee', () => {
   it('follows a drop of the list from another screen, and does not move for a drop of another name', async () => {
     const { pay } = serving()
 
-    renderAt('/sr/administracija/verifikacija/rezultati', 'moderator', '000002', undefined, DAY)
+    renderAt('/sr/administracija/verifikacija/trkacki-profil', 'moderator', '000002', undefined, DAY)
 
     const before = await headerCount()
 

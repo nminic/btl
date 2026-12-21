@@ -230,11 +230,11 @@ function aRunWaiting() {
 }
 
 describe('the header with every sort of work waiting at once', () => {
-  it('is the sum of the numbers the strip draws, each piece of work counted once: Rezultati and Komentari keep a row and lose their number to „Događaji”', async () => {
+  it('is the sum of the numbers the strip draws, each piece of work counted once: Rezultati and Komentari are no rows, their work is „Događaji”', async () => {
     /* A FULL ROW OF THE VERIFICATION, which is where the header and the strip parted (review of PR 946, round 2, V1): the
        mock holds payments, profiles and comments, a run is added for the results, and four items of the teams stand in
        three rows. The strip drew Događaji, Rezultati and Komentari each with its own number and the header added only
-       the last two. */
+       the last two. Since phase 4 of „Događaji” the two old rows are not in the strip at all (`standsInTheStrip`). */
     const server = serving([
       ...verificationServed.filter((one) => one.queue !== 'teams'),
       aRunWaiting(),
@@ -249,20 +249,19 @@ describe('the header with every sort of work waiting at once', () => {
 
     const said = (link: Element) => Number(/(\d+) na čekanju$/.exec(link.getAttribute('aria-label') ?? '')?.[1] ?? 0)
     const link = (name: RegExp) => screen.getByRole('link', { name })
-    const events = await screen.findByRole('link', { name: /^Događaji \(novi ekran\), \d+ na čekanju$/ })
+    const events = await screen.findByRole('link', { name: /^Događaji, \d+ na čekanju$/ })
 
     /* The screen „Događaji” counts the comment of the sample four times and the run once: the work of the two old rows. */
     expect(said(events)).toBe(5)
 
-    /* The two old rows are still in the strip, to be clicked, and say no number at all. */
-    for (const name of [/^Rezultati$/, /^Komentari$/]) {
-      expect(link(name).querySelector('.adminsection__count')).toBeNull()
-      expect(link(name)).not.toHaveAttribute('aria-label')
+    /* The two old rows are not in the strip any more. */
+    for (const name of [/^Rezultati/, /^Komentari/]) {
+      expect(screen.queryByRole('link', { name })).toBeNull()
     }
 
     const strip = [...document.querySelectorAll('.adminsection__link')].map(said)
     const header = await screen.findByRole('link', { name: /^Administracija, \d+ na čekanju$/ })
-    const named = [/^Takmičari, /, /^Događaji \(novi ekran\), /, /^Timovi, /, /^Uplate i aktivacija članova, /, /^Trkački profil, /]
+    const named = [/^Takmičari, /, /^Događaji, /, /^Timovi, /, /^Uplate i aktivacija članova, /, /^Trkački profil, /]
 
     expect(said(header)).toBe(strip.reduce((one, other) => one + other, 0))
     expect(said(header)).toBe(named.reduce((sum, name) => sum + said(link(name)), 0))

@@ -69,12 +69,14 @@ function Role() {
 
 describe('a moderator the server names', () => {
   it('is let through the door his box opens, and the queue stands in the navigation beside him', async () => {
-    aServerThatNames(anAccount('moderator', 7, ['queue:results']))
-    renderAt('/sr/administracija/verifikacija/rezultati')
+    /* The racing profile and not the results, which are the screen „Događaji” since its phase 4, the superadmin's alone until
+       the rights are carried over by page. */
+    aServerThatNames(anAccount('moderator', 7, ['queue:profiles']))
+    renderAt('/sr/administracija/verifikacija/trkacki-profil')
 
     const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' }))
 
-    expect(nav.getByRole('link', { name: /Rezultati/ })).toBeVisible()
+    expect(nav.getByRole('link', { name: /Trkački profil/ })).toBeVisible()
     /* AND NOTHING HE WAS NOT GIVEN: one box opens one queue, and the boxes of the other queues stay shut. A server
        answer read as „every right there is" fails here. */
     expect(nav.queryByRole('link', { name: /Uplate/ })).not.toBeInTheDocument()
@@ -214,7 +216,7 @@ describe('the boxes a superadmin changed in this tab', () => {
       }
 
       if (path === '/api/sign-in') {
-        who = anAccount('moderator', NENAD, ['queue:results'])
+        who = anAccount('moderator', NENAD, ['queue:profiles'])
 
         return new Response(null, { status: 204 })
       }
@@ -251,10 +253,10 @@ describe('the boxes a superadmin changed in this tab', () => {
     expect(screen.queryByRole('heading', { level: 1, name: t('admin.pricing') })).not.toBeInTheDocument()
 
     /* And the box the server does say is his is: the door above was shut by his boxes, not by his having none. */
-    await act(() => router.navigate('/sr/administracija/verifikacija/rezultati'))
+    await act(() => router.navigate('/sr/administracija/verifikacija/trkacki-profil'))
     expect(
       within(await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' })).getByRole('link', {
-        name: /Rezultati/,
+        name: /Trkački profil/,
       }),
     ).toBeVisible()
   }, SLOW)

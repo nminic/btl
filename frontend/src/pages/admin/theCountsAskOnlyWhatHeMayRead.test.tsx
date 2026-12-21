@@ -65,13 +65,14 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 150))
 
 describe('a moderator who holds one queue and not the payments', () => {
   it('asks for the queue that counts him and never for who owes a fee', async () => {
-    const asked = aServerThatNames('moderator', ['queue:results'])
+    /* The racing profile, a queue that stands in the strip (the results are the screen „Događaji” since its phase 4). */
+    const asked = aServerThatNames('moderator', ['queue:profiles'])
 
-    renderAt('/sr/administracija/verifikacija/rezultati')
+    renderAt('/sr/administracija/verifikacija/trkacki-profil')
 
     const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' }))
 
-    expect(nav.getByRole('link', { name: /Rezultati/ })).toBeVisible()
+    expect(nav.getByRole('link', { name: /Trkački profil/ })).toBeVisible()
     await waitFor(() => expect(timesAsked(asked, '/api/verification')).toBeGreaterThan(0))
     await settle()
 
