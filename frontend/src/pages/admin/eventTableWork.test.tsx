@@ -775,6 +775,27 @@ describe('a held letter in the windows of the work list (owner, 21.12.2026, PDL 
     expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })).not.toHaveTextContent(D1.body)
   }, SLOW)
 
+  it('lets the walk of the list through the box of the comments: a button taking the focus and a key that decides nothing are no business of the gate', async () => {
+    const D1 = { ...D, id: '520', date: '2026-07-03', body: 'Prvi komentar koji čeka.' }
+    const D2 = { ...D, id: '521', date: '2026-07-04', body: 'Drugi komentar koji čeka.' }
+    const user = setupUser()
+
+    theServer([D1, D2, D])
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Komentari na čekanju: ${E1.name}, 3` }))
+    const window = await screen.findByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })
+    const card = must(within(window).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'the first card')
+
+    /* A button of the card takes the focus: no card is reached, so the gate does not shut. */
+    within(card).getAllByRole('button')[0]?.focus()
+    await drawn()
+    card.focus()
+    await drawn()
+    await user.keyboard('j')
+    expect(document.activeElement).not.toBe(card)
+    expect(within(window).getAllByRole('button', { name: /^Odobri/ })).toHaveLength(3)
+  }, SLOW)
+
   it('has no field in a card of the comments, so a letter held there is never one typed', async () => {
     const D1 = { ...D, id: '520', date: '2026-07-03', body: 'Prvi komentar koji čeka.' }
     const user = setupUser()
