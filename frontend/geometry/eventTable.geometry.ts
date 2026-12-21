@@ -55,10 +55,13 @@ const EVENTS: Served[] = JSON.parse(readFileSync(join(MOCK, 'events.json'), 'utf
 const RACES: Served[] = JSON.parse(readFileSync(join(MOCK, 'races.json'), 'utf-8'))
 const RUNNERS: Record<string, unknown>[] = JSON.parse(readFileSync(join(MOCK, 'results/runners.json'), 'utf-8'))
 
+/** The longest names an event and its town can carry, on every event. */
+const LONG_EVENTS = EVENTS.map((one) => ({ ...one, name: `${one.name} Ultra Trail Fruška gora Memorijal`, city: 'Sremski Karlovci' }))
+
 /** The widest data the sample can carry: the longest names of an event, a race, a town and a member, on every row. */
 const LONG: Answers = {
   ...SAMPLE,
-  '/api/events': EVENTS.map((one) => ({ ...one, name: `${one.name} Ultra Trail Fruška gora Memorijal`, city: 'Sremski Karlovci' })),
+  '/api/events': LONG_EVENTS,
   '/api/races': RACES.map((one) => ({ ...one, name: `${one.name} Ultra Trail Fruška gora Memorijal 108K` })),
   '/api/results/runners': RUNNERS.map((one) => ({ ...one, lastName: 'Karađorđević-Obrenović-Hadživukašinović' })),
 }
@@ -253,7 +256,7 @@ for (const at of NARROW) {
    name is what is cut, never the mark; on a card the name wraps and the mark stands whole beside it, inside the card. Nothing scrolls sideways at any of the three widths. */
 const ALL_UNSCORED: Answers = {
   ...LONG,
-  '/api/events': (LONG['/api/events'] as Served[]).map((one) => ({ ...one, kind: 'unscored' })),
+  '/api/events': LONG_EVENTS.map((one) => ({ ...one, kind: 'unscored' })),
 }
 
 for (const at of [{ width: 1280, text: 100, height: 800 }, ...NARROW] satisfies At[]) {

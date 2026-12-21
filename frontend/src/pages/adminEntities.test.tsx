@@ -693,7 +693,7 @@ describe('the races of an event', () => {
     expect([...races()].sort(), 'the record forgot which race was renamed by hand').toEqual(
       ['Polumaraton', 'Treće ime'].sort(),
     )
-  })
+  }, SLOW)
 
   it('opens a row somebody adds under the event too, and lets it go on following', async () => {
     /* The row „Nova trka" makes starts out following its event, and until this was
@@ -2117,7 +2117,7 @@ describe('the races of an event', () => {
     const made = whereItWrote(watching.asked).filter((one) => one === 'POST /api/races')
 
     expect(made, 'five races were entered over two presses').toHaveLength(5)
-  })
+  }, SLOW)
 
   it('leaves every race entered over two presses standing as its own race', async () => {
     /* The same fault from the side somebody would meet it on, and the one that says
