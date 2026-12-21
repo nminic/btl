@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BtlEvent, Race, Result, Runner } from '../../data/types'
+import type { BtlEvent, Race, Result, Runner, WaitingRun } from '../../data/types'
 import { at } from '../../test/at'
 import {
   addressWith,
@@ -180,6 +180,52 @@ describe('the search', () => {
     const found = search(EVENTS, RACES, RESULTS, RUNNERS, 'Ana')
 
     expect([...(found?.unfold.get(1) ?? [])].sort()).toEqual([11, 12])
+  })
+
+  it('finds a member by a run of his still waiting, at a race or as a new race under the event he chose (phase 2)', () => {
+    const waiting = (raceId: number | null, eventId: number | null, memberNumber: string): WaitingRun => ({
+      id: 'w',
+      queue: 'results',
+      kind: '',
+      date: '2026-01-01',
+      memberNumber,
+      who: '',
+      subject: '',
+      subjectId: '',
+      body: '',
+      picture: '',
+      crop: { x: 0.5, y: 0.5, size: 1 },
+      photoId: null,
+      currentDate: '',
+      proposedDate: '',
+      rating: { organisation: 0, value: 0, ambience: 0 },
+      email: '',
+      city: '',
+      country: '',
+      raceId,
+      raceDate: '2026-01-01',
+      raceKind: 'length',
+      distanceKm: 10,
+      ascentM: 0,
+      descentM: 0,
+      seconds: 3600,
+      link: '',
+      eventId,
+      eventName: null,
+      eventKind: 'race',
+    })
+    const found = search(EVENTS, RACES, [], RUNNERS, '000008', [
+      waiting(41, null, '000008'),
+      waiting(null, 5, '000008'),
+      /* At a race the list does not hold, on its own, and another member's: none of them found. */
+      waiting(99, null, '000008'),
+      waiting(null, null, '000008'),
+      waiting(11, null, '000001'),
+    ])
+
+    expect([...(found?.events ?? [])].sort()).toEqual([4, 5])
+    expect([...(found?.unfold.get(4) ?? [])]).toEqual([41])
+    expect([...(found?.unfold.get(5) ?? [])]).toEqual([])
   })
 
   it('answers nothing to an empty box, so the list is not narrowed', () => {

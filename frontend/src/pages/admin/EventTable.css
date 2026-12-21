@@ -25,6 +25,13 @@
   margin-block-end: var(--space-12);
 }
 
+/* Beside the views of the row of filters (`FilterRow`, phase 2) the bar takes the rest of the line, as it took the whole
+   of it in phase 1, so the search grows and „Novi događaj” stays at its end. */
+.filter-row__tools > .event-table__tools {
+  flex: 1 1 auto;
+  margin-block-end: 0;
+}
+
 .event-table__choice {
   display: inline-flex;
   flex: none;
@@ -142,12 +149,16 @@
   inline-size: 38%;
 }
 
+/* Wide enough for „1:09:57 → 1:46:40 Approve correction” with its 8px of room on the fonts of Linux (252px left
+   −0.9px there, measured in CI, 21.12.2026). */
 .event-table__col--results {
-  inline-size: 214px;
+  inline-size: 272px;
 }
 
+/* Wide enough for „Komentari 3 · 1 čeka” and „Comments 3 · 1 waiting” (phase 2, the plan's own words in the column)
+   with their 8px of room, on the fonts of Linux too (168px left 4.8px there, measured in CI, 21.12.2026). */
 .event-table__col--comments {
-  inline-size: 124px;
+  inline-size: 184px;
 }
 
 .event-table__col--actions {
@@ -315,6 +326,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A WORD THAT ACTS, BESIDE A COUNT: drawn by its box's middle it sat 0.9px under the words of the row (measured in
+   Chrome, 21.12.2026), which a row that also says its day (a new race on its own) carried past the one pixel the plan
+   allows („Red … u jednoj liniji”). One pixel up puts its words on the middle the count keeps. */
+.event-table__table td.event-table__results > .event-table__link {
+  vertical-align: -1px;
+}
+
 /* THE COLUMN „AKCIJE”: on a computer the drawing alone, centred by the box of the drawing (owner, 20.12.2026: „simboli
    unutar dugmica akcija … treba da budu” vertikalno centrirani), the words in the box and in the name. */
 .event-table__icons {
@@ -431,6 +449,72 @@
 .event-table__danger.event-table__danger {
   color: var(--danger);
   border-color: var(--danger);
+}
+
+/* WHAT WAITS (phase 2): orange only for what asks the administrator for something, with an orange line at the start
+   of its row, and never the colour alone: the word always stands with it (owner, 19.12.2026, „Mirna tabela”). */
+.event-table__row--attention > td:first-child {
+  box-shadow: inset 3px 0 0 var(--attention);
+}
+
+.event-table__waiting {
+  color: var(--attention);
+  font-weight: 600;
+}
+
+.event-table__link--attention {
+  color: var(--attention);
+  font-weight: 600;
+}
+
+/* A word alone in its cell stands as a block of its own width, so its words keep the middle the other cells keep: as an
+   inline box it sat 0.9px lower (measured in Chrome, 21.12.2026), off the line of the row. */
+.event-table__table td.event-table__comments > .event-table__link {
+  display: block;
+  inline-size: fit-content;
+}
+
+.event-table__season {
+  margin: 0 0 var(--space-8);
+  color: var(--text-muted);
+}
+
+.event-table__row--season > td.event-table__season {
+  margin: 0;
+  white-space: normal;
+}
+
+/* A WINDOW OF THE WORK LIST: who sent it and where it stands, what it says, the season, the decisions. */
+.event-work__who {
+  margin: 0 0 var(--space-12);
+  color: var(--text-muted);
+}
+
+.event-work__facts {
+  display: grid;
+  /* Neither column may push the window wider than the screen at a large text (measured at 360px and 200%). */
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  column-gap: var(--space-16);
+  row-gap: var(--space-4);
+  margin: 0 0 var(--space-12);
+}
+
+.event-work__facts dt {
+  color: var(--text-muted);
+}
+
+.event-work__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.event-work__season,
+.event-work__next {
+  margin: var(--space-12) 0;
+}
+
+.event-work__next {
+  color: var(--text-muted);
 }
 
 /* CARDS WHERE THE TABLE DOES NOT FIT (owner, 19.12.2026, „Kartice umesto tabele ispod oko 1040 px raspoložive širine
@@ -575,6 +659,18 @@
 
   .event-table__keys {
     display: none;
+  }
+
+  .event-table__row--attention {
+    box-shadow: inset 3px 0 0 var(--attention);
+  }
+
+  .event-table__row--attention > td:first-child {
+    box-shadow: none;
+  }
+
+  .event-table__row--season > td.event-table__season {
+    flex: 1 1 100%;
   }
 
   .event-table__entry-buttons {

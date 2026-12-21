@@ -450,12 +450,14 @@ describe('a deletion that is out with the server', () => {
    * out: it draws the sheet inside `RowActions`, whose callers are on the table of `deletionSheet.test.tsx`.
    * A file that re-exports the sheet is a door the import cannot follow, so there is none.
    */
+  /* SLOW: the program of the whole of `src` is built here, and on a loaded runner that ran past the five seconds of a
+     case (CI of PR 945, 21.12.2026: „Test timed out in 5000ms”, the same case passing locally in a fraction of it). */
   it('has a row for every screen that draws the sheet', () => {
     const found = whoDraws('pages/admin/DeleteSheet.tsx', 'DeleteSheet', ['pages/admin/EntityEditor.tsx'])
 
     expect(found.reExports).toEqual([])
     expect(found.draws).toEqual(SCREENS.map((each) => `pages/${each.source}`).sort())
-  })
+  }, SLOW)
 })
 
 /**
