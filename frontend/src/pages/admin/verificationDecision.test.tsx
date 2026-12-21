@@ -1,7 +1,10 @@
 import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { must } from '../../test/at'
 import { renderAt } from '../../test/render'
+import { THE_COMMENTS_WAITING, openTheWaitingComments } from '../../test/theScreenOfEvents'
 import { setupUser } from '../../test/user'
 import { Decided, Inbox } from '../../test/decided'
 import { answeredWith, refused, serverThat, type Asked } from '../../test/serverAnswers'
@@ -104,6 +107,58 @@ const serverThatRefuses = (answer: () => Response) =>
   )
 
 const cardsIn = () => screen.findByRole('list', { name: /Čeka/ })
+
+/**
+ * FOUR CARDS OF TEXT ON ONE QUEUE WITH A SWEEP, which is what most cases below need and what the queue of comments was until
+ * phase 4 of „Događaji” (the plan of 20.12.2026): the comments are decided in a window of the screen „Događaji” since, with no
+ * sweep (`PendingQueue.tsx`, `inAWindow`). The same four items, by their own ids and words, are served as the biographies of
+ * the racing profile and nothing else is, so the cases still name `ver-kom-1` to `ver-kom-4` and the place each stands in.
+ * What changes is the other decision: a biography is sent back with a reason, where a comment was deleted with none.
+ */
+const THE_FOUR: unknown[] = (() => {
+  const queue: { queue: string }[] = JSON.parse(
+    readFileSync(join(process.cwd(), 'src/test/mock/verification.json'), 'utf-8'),
+  )
+
+  return [
+    ...queue.filter((one) => one.queue !== 'profiles' && one.queue !== 'comments'),
+    ...queue.filter((one) => one.queue === 'comments').map((one) => ({ ...one, queue: 'profiles', kind: 'bio' })),
+  ]
+})()
+
+let served: unknown[] | null = null
+let serving: { stop: () => void } | null = null
+
+beforeEach(() => {
+  serving = serverThat((path, init) =>
+    served !== null && path === '/api/verification' && (init?.method ?? 'GET') === 'GET'
+      ? new Response(JSON.stringify(served), { status: 200, headers: { 'content-type': 'application/json' } })
+      : null,
+  )
+})
+
+afterEach(() => {
+  served = null
+  serving?.stop()
+  serving = null
+})
+
+/** The racing profile, holding the four. */
+function renderTheFour(...rest: Parameters<typeof renderAt> extends [unknown, ...infer R] ? R : never) {
+  served = THE_FOUR
+
+  return renderAt(`/sr/${QUEUE.profiles.path}`, ...rest)
+}
+
+/** The reason a biography is sent back with, and the button that sends it. */
+const REASON = 'Tekst je prekratak.'
+const CONFIRM = 'Odbij uz ovaj razlog'
+
+/** Opens the box on this card and types the reason, which is what „Obriši" did on a comment with no words to type. */
+async function openTheBox(user: ReturnType<typeof setupUser>, card: ReturnType<typeof within>) {
+  await user.click(card.getByRole('button', { name: 'Odbij' }))
+  await user.type(await screen.findByLabelText(/^Razlog odbijanja/), REASON)
+}
 
 const decidedIn = () => within(screen.getByRole('list', { name: 'session decisions' }))
 
@@ -235,10 +290,11 @@ describe('a decision on a queue served by the pending screen', () => {
     const server = serverThatRecords()
 
     try {
-      renderAt(`/sr/${QUEUE.comments.path}`, 'superadmin', null, undefined, null, <Decided />)
+      /* In the window of the comments of an event on the screen „Događaji”, where a comment is deleted since phase 4 of that
+         screen (the plan of 20.12.2026), with the same box. */
+      renderAt(THE_COMMENTS_WAITING, 'superadmin', null, undefined, null, <Decided />)
 
-      const waiting = within(await cardsIn())
-      const first = within(waiting.getAllByRole('listitem')[0] ?? document.createElement('li'))
+      const first = within(must(within(await openTheWaitingComments(user)).getAllByRole('listitem')[0], 'the comment'))
 
       await user.click(first.getByRole('button', { name: /^Obriši:/ }))
       await user.click(await screen.findByRole('button', { name: 'Obriši komentar' }))
@@ -285,28 +341,29 @@ describe('a decision on a queue served by the pending screen', () => {
     }
   })
 
-  it.each([
-    [QUEUE.comments, 'ver-kom-1'],
-  ])('sends one from the queue of $id too, which is a different row', async (queue, id) => {
+  it('sends one from the window of the comments of an event too, which is a different row', async () => {
     /* One route, three rows, and the consequence of an approval differs on each: a
        team is made and its founder written into it, a comment is published onto its
        event, a profile has its text or its picture moved onto the member. Measured on
-       more than one queue because „the screen sends" is satisfied by a screen that
-       sends from one of them and not by the screen this change is about. */
+       more than one screen because „the screen sends" is satisfied by a screen that
+       sends from one of them and not by the screen this change is about. The comments are decided in a window of the
+       screen „Događaji” since phase 4 of it (the plan of 20.12.2026), and the one sent is the comment of that window's event. */
     const user = setupUser()
     const server = serverThatRecords()
 
     try {
-      renderAt(`/sr/${queue.path}`, 'superadmin', null, undefined, null, <Decided />)
+      renderAt(THE_COMMENTS_WAITING, 'superadmin', null, undefined, null, <Decided />)
 
-      const waiting = within(await cardsIn())
-      const first = within(waiting.getAllByRole('listitem')[0] ?? document.createElement('li'))
+      const sheet = await openTheWaitingComments(user)
+      const event = String(sheet.getAttribute('aria-label') ?? sheet.textContent).replace(/^Komentari na čekanju: /, '')
+      const queue: { id: string; queue: string; subject: string }[] = JSON.parse(
+        readFileSync(join(process.cwd(), 'src/test/mock/verification.json'), 'utf-8'),
+      )
+      const id = must(queue.find((one) => one.queue === 'comments' && event.startsWith(one.subject)), 'the comment of the event').id
 
-      await user.click(first.getByRole('button', { name: 'Odobri' }))
+      await user.click(within(must(within(sheet).getAllByRole('listitem')[0], 'the comment')).getByRole('button', { name: 'Odobri' }))
 
-      expect(decisionsIn(server.asked).map((one) => one.path)).toEqual([
-        `/api/verification/${id}/decision`,
-      ])
+      expect(decisionsIn(server.asked).map((one) => one.path)).toEqual([`/api/verification/${id}/decision`])
     } finally {
       server.stop()
     }
@@ -614,7 +671,7 @@ describe('a decision on a queue served by the pending screen', () => {
     })
 
     try {
-      renderAt(`/sr/${QUEUE.comments.path}`, 'superadmin', null, undefined, null, <Decided />)
+      renderTheFour('superadmin', null, undefined, null, <Decided />)
 
       await cardsIn()
       await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
@@ -665,7 +722,7 @@ describe('a decision on a queue served by the pending screen', () => {
     })
 
     try {
-      renderAt(`/sr/${QUEUE.comments.path}`, 'superadmin', null, undefined, null, <Decided />)
+      renderTheFour('superadmin', null, undefined, null, <Decided />)
 
       const waiting = within(await cardsIn())
       const sweep = screen.getByRole('button', { name: 'Odobri sve' })
@@ -719,7 +776,7 @@ describe('a decision on a queue served by the pending screen', () => {
     )
 
     try {
-      renderAt(`/sr/${QUEUE.comments.path}`, 'superadmin', null, undefined, null, <Decided />)
+      renderTheFour('superadmin', null, undefined, null, <Decided />)
 
       await cardsIn()
 
@@ -781,7 +838,7 @@ describe('a decision on a queue served by the pending screen', () => {
       const server = refusing({ ids: ['ver-kom-2', 'ver-kom-4'] })
 
       try {
-        renderAt(`/sr/${QUEUE.comments.path}`, 'superadmin', null, undefined, null, <Decided />)
+        renderTheFour('superadmin', null, undefined, null, <Decided />)
         await cardsIn()
 
         await user.click(toggleOf('ver-kom-4'))
@@ -831,7 +888,7 @@ describe('a decision on a queue served by the pending screen', () => {
       const server = refusing({ ids: [] })
 
       try {
-        renderAt(`/sr/${QUEUE.comments.path}`, 'superadmin', null, undefined, null, <Decided />)
+        renderTheFour('superadmin', null, undefined, null, <Decided />)
         await cardsIn()
 
         expect(lineOverTheCards()).toHaveAttribute('role', 'status')
@@ -847,7 +904,7 @@ describe('a decision on a queue served by the pending screen', () => {
       const server = refusing({ ids: ['ver-kom-2', 'ver-kom-4'] })
 
       try {
-        renderAt(`/sr/${QUEUE.comments.path}`, 'superadmin', null, undefined, null, <Decided />)
+        renderTheFour('superadmin', null, undefined, null, <Decided />)
         await cardsIn()
 
         await user.click(toggleOf('ver-kom-4'))
@@ -883,7 +940,7 @@ describe('a decision on a queue served by the pending screen', () => {
       const server = refusing({ ids: ['ver-kom-2', 'ver-kom-4'] })
 
       try {
-        renderAt(`/sr/${QUEUE.comments.path}`, 'superadmin', null, undefined, null, <Decided />)
+        renderTheFour('superadmin', null, undefined, null, <Decided />)
         await cardsIn()
 
         await user.click(toggleOf('ver-kom-4'))
@@ -908,7 +965,7 @@ describe('a decision on a queue served by the pending screen', () => {
       const server = refusing(refusedNow)
 
       try {
-        renderAt(`/sr/${QUEUE.comments.path}`, 'superadmin', null, undefined, null, <Decided />)
+        renderTheFour('superadmin', null, undefined, null, <Decided />)
         await cardsIn()
 
         await user.click(toggleOf('ver-kom-4'))
@@ -936,7 +993,7 @@ describe('a decision on a queue served by the pending screen', () => {
       const server = refusing({ ids: ['ver-kom-2'] })
 
       try {
-        renderAt(`/sr/${QUEUE.comments.path}`, 'superadmin', null, undefined, null, <Decided />)
+        renderTheFour('superadmin', null, undefined, null, <Decided />)
         await cardsIn()
 
         await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
@@ -978,7 +1035,7 @@ describe('a decision on a queue served by the pending screen', () => {
       const server = refusing({ ids: ['ver-kom-2', 'ver-kom-4'] })
 
       try {
-        renderAt(`/sr/${QUEUE.comments.path}`, 'superadmin', null, undefined, null, <Decided />)
+        renderTheFour('superadmin', null, undefined, null, <Decided />)
         await cardsIn()
 
         await user.click(toggleOf('ver-kom-4'))
@@ -1012,7 +1069,7 @@ describe('a decision on a queue served by the pending screen', () => {
       const server = refusing(refusedNow)
 
       try {
-        renderAt(`/sr/${QUEUE.comments.path}`, 'superadmin', null, undefined, null, <Decided />)
+        renderTheFour('superadmin', null, undefined, null, <Decided />)
 
         const waiting = within(await cardsIn())
         const second = within(
@@ -1022,22 +1079,22 @@ describe('a decision on a queue served by the pending screen', () => {
         /* B is the one he reads, and A is the one he sends back. „Obriši" stands in the head of A since the
            approved draft 07, and opens A, where its box is drawn; so he opens B again before the answer comes. */
         await user.click(toggleOf('ver-kom-4'))
-        await user.click(second.getByRole('button', { name: /^Obriši: / }))
+        await openTheBox(user, second)
         await user.click(toggleOf('ver-kom-4'))
-        await user.click(screen.getByRole('button', { name: 'Obriši komentar' }))
+        await user.click(screen.getByRole('button', { name: CONFIRM }))
         await screen.findByRole('alert')
 
         const sentence = `Odgovor za "${headingOfCard('ver-kom-2')}" nije prihvaćen. Otvori karticu.`
 
         expect(lineOverTheCards()).toHaveTextContent(sentence)
 
-        await user.click(second.getByRole('button', { name: /^Obriši: / }))
+        await openTheBox(user, second)
         await user.click(toggleOf('ver-kom-4'))
 
         /* Watched from here: opening A and B again moved the line as well, and what is measured is the press. */
         const line = watchTheLine()
 
-        await user.click(screen.getByRole('button', { name: 'Obriši komentar' }))
+        await user.click(screen.getByRole('button', { name: CONFIRM }))
         await waitFor(() => {
           expect(line.seen.at(-1)).toBe(sentence)
         })
@@ -1060,7 +1117,7 @@ describe('a decision on a queue served by the pending screen', () => {
       const server = refusing(refusedNow)
 
       try {
-        renderAt(`/sr/${QUEUE.comments.path}`, 'superadmin', null, undefined, null, <Decided />)
+        renderTheFour('superadmin', null, undefined, null, <Decided />)
         await cardsIn()
 
         await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
@@ -1309,7 +1366,7 @@ describe('a refusal that is out with the route', () => {
     const { server, settle } = serverThatHoldsTheDecision()
 
     try {
-      renderAt(`/sr/${QUEUE.comments.path}`, 'superadmin', null, undefined, null, <Decided />)
+      renderTheFour('superadmin', null, undefined, null, <Decided />)
 
       const cards = within(await cardsIn()).getAllByRole('listitem')
 
@@ -1319,13 +1376,13 @@ describe('a refusal that is out with the route', () => {
 
       const last = within(cards[cards.length - 1] ?? document.createElement('li'))
 
-      await user.click(last.getByRole('button', { name: /^Obriši:/ }))
+      await openTheBox(user, last)
 
       expect(screen.getByRole('button', { name: 'Odustani' })).not.toHaveAttribute(
         'aria-disabled',
         'true',
       )
-      expect(screen.getByRole('button', { name: 'Obriši komentar' })).not.toHaveAttribute(
+      expect(screen.getByRole('button', { name: CONFIRM })).not.toHaveAttribute(
         'aria-disabled',
         'true',
       )
@@ -1333,15 +1390,15 @@ describe('a refusal that is out with the route', () => {
 
       await user.click(screen.getByRole('button', { name: 'Odustani' }))
 
-      expect(screen.queryByRole('button', { name: 'Obriši komentar' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: CONFIRM })).not.toBeInTheDocument()
 
       /* AND IT SENDS WHAT IT IS PRESSED FOR, which the attributes above cannot say and which is the
          half of this case that was missing: it read the box as live and never pressed it, so a
          press that was silently dropped beside a button that looked live - the guard asked
          `outstanding`, the whole sweep's, while the display asked the card's own - read as green.
          The box is opened again and pressed, and the decision for THAT card is on its way. */
-      await user.click(last.getByRole('button', { name: /^Obriši:/ }))
-      await user.click(screen.getByRole('button', { name: 'Obriši komentar' }))
+      await openTheBox(user, last)
+      await user.click(screen.getByRole('button', { name: CONFIRM }))
 
       await waitFor(() => {
         expect(
@@ -1400,15 +1457,6 @@ describe('when the route refuses a refusal', () => {
       opener: 'Odbij',
       typed: 'Tekst je prekratak.',
       confirm: 'Odbij uz ovaj razlog',
-    },
-    {
-      /* The comments have a button of their own to open the box, and it is a second place the focus
-         has to come back to: one that was left out would leave this queue the only one that drops it. */
-      name: 'the comments',
-      path: QUEUE.comments.path,
-      opener: /^Obriši:/,
-      typed: '',
-      confirm: 'Obriši komentar',
     },
   ]
 
@@ -1543,21 +1591,21 @@ describe('when the route refuses a refusal', () => {
     const { server, settle } = serverThatHoldsTheDecision()
 
     try {
-      renderAt(`/sr/${QUEUE.comments.path}`, 'superadmin', null, undefined, null, <Decided />)
+      renderTheFour('superadmin', null, undefined, null, <Decided />)
 
       const cards = within(await cardsIn()).getAllByRole('listitem')
       const last = within(cards[3] ?? document.createElement('li'))
       const third = within(cards[2] ?? document.createElement('li'))
 
-      await user.click(last.getByRole('button', { name: /^Obriši:/ }))
-      await user.click(screen.getByRole('button', { name: 'Obriši komentar' }))
+      await openTheBox(user, last)
+      await user.click(screen.getByRole('button', { name: CONFIRM }))
       await waitFor(() => {
         expect(decisionsIn(server.asked)).toHaveLength(1)
       })
 
       /* The box on the last card is replaced, with its request still out. */
-      await user.click(third.getByRole('button', { name: /^Obriši:/ }))
-      expect(third.getByRole('button', { name: 'Obriši komentar' })).toBeInTheDocument()
+      await openTheBox(user, third)
+      expect(third.getByRole('button', { name: CONFIRM })).toBeInTheDocument()
 
       settle(answer)
 
@@ -1568,7 +1616,7 @@ describe('when the route refuses a refusal', () => {
         ).toBe(1)
       })
 
-      expect(third.getByRole('button', { name: 'Obriši komentar' })).toBeInTheDocument()
+      expect(third.getByRole('button', { name: CONFIRM })).toBeInTheDocument()
     } finally {
       server.stop()
     }
@@ -1671,7 +1719,7 @@ describe('a confirming press, in every state the queue can be in', () => {
     const user = setupUser()
     const { server, release } = serverThatHolds(held, refusing)
 
-    renderAt(`/sr/${QUEUE.comments.path}`, 'superadmin', null, undefined, null, <Decided />)
+    renderTheFour('superadmin', null, undefined, null, <Decided />)
 
     const cards = within(await cardsIn()).getAllByRole('listitem')
 
@@ -1684,14 +1732,9 @@ describe('a confirming press, in every state the queue can be in', () => {
       release,
       sweep: () => fireEvent.click(screen.getByRole('button', { name: 'Odobri sve' })),
       card: (index: number) => within(cards[index] ?? document.createElement('li')),
-      open: (card: number) =>
-        user.click(
-          within(cards[card] ?? document.createElement('li')).getByRole('button', {
-            name: /^Obriši:/,
-          }),
-        ),
-      confirm: () => screen.getByRole('button', { name: 'Obriši komentar' }),
-      press: () => user.click(screen.getByRole('button', { name: 'Obriši komentar' })),
+      open: (card: number) => openTheBox(user, within(cards[card] ?? document.createElement('li'))),
+      confirm: () => screen.getByRole('button', { name: CONFIRM }),
+      press: () => user.click(screen.getByRole('button', { name: CONFIRM })),
       /** The request leaves a few turns after the press (the token is read first), so it is waited for. */
       sentTo: (id: string, times: number) =>
         waitFor(() => {
@@ -1817,7 +1860,7 @@ describe('a confirming press, in every state the queue can be in', () => {
         await page.press()
         await page.sentTo(THIRD.id, 1)
         await waitFor(() => {
-          expect(screen.queryByRole('button', { name: 'Obriši komentar' })).not.toBeInTheDocument()
+          expect(screen.queryByRole('button', { name: CONFIRM })).not.toBeInTheDocument()
         })
         await page.open(LAST.index)
       },
@@ -1937,7 +1980,8 @@ describe('a confirming press, in every state the queue can be in', () => {
           (one) => one.path === pathOf(scene.target),
         )[before]
 
-        expect(bodyOf(mine)).toEqual({ approved: false, reason: '' })
+        /* With the words a biography is sent back with, and the words it was read as (`decidingOnTheTextHeRead.test.tsx`). */
+        expect(bodyOf(mine)).toMatchObject({ approved: false, reason: REASON })
       }
 
       /* Let everything go, so that nothing is left in flight when the case ends. */
@@ -2008,7 +2052,7 @@ describe('a confirming press, in every state the queue can be in', () => {
 
       expect(
         bodyOf(decisionsIn(page.server.asked).find((one) => one.path === pathOf(FIRST.id))),
-      ).toEqual({ approved: true, reason: '' })
+      ).toMatchObject({ approved: true, reason: '' })
 
       page.release()
     } finally {
