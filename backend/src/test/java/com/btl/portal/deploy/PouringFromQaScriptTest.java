@@ -398,6 +398,15 @@ class PouringFromQaScriptTest {
 				.allMatch(at -> at < firstDump);
 		assertThat(compared).as("the comparison comes after both questions").isGreaterThan(Math.max(askedOfTheReference, askedOfQa));
 		assertThat(code.get(compared)).as("a difference ends the pour").contains("|| fail ");
+
+		/* The question itself: the helper asks the container it is GIVEN, and asks it for the version of pg_dump and of
+		   nothing else. Asked of a fixed container, QA would never be asked; asked for another program's version, the
+		   two answers would agree whatever the two pg_dumps are (PENDING, PR 929, medium 3). */
+		List<String> helper = code.stream().filter(one -> one.startsWith("pg_dump_of()")).toList();
+
+		assertThat(helper).as("the one helper that asks which pg_dump a container has").hasSize(1);
+		assertThat(helper.get(0)).as("it asks the container it is given").contains("docker exec \"$1\"");
+		assertThat(helper.get(0)).as("it asks for the version of pg_dump").contains("pg_dump --version");
 	}
 
 	private static int firstLineWith(List<String> code, String needle) {
