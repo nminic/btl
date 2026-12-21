@@ -11,6 +11,7 @@ import { serverThat, type Asked } from '../test/serverAnswers'
 import { SLOW } from '../test/slow'
 import { typeATownTheCodebookKnows } from '../test/town'
 import { setupUser } from '../test/user'
+import { asTheSuperadmin } from '../test/theCardOfTeams'
 
 /**
  * THE NUMBER BESIDE „ADMINISTRACIJA" FOLLOWS THE QUEUE IT COUNTS (PENDING 29561, from the review of
@@ -79,15 +80,25 @@ describe('the counter in the header', () => {
     stops.push(queue.stop)
 
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000002', undefined, DAY)
+    /* THE HEADER IS THE SUM OF THE NUMBERS THE STRIP DRAWS (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)", (c)), and
+       the strip draws the teams on the screen „Timovi", which is the superadmin's alone: a moderator's header does not carry them. So the
+       header is read as the superadmin, before and after, and the member proposes as a competitor in between. */
+    const { router } = renderAt('/sr/administracija/timovi', 'moderator', '000002', undefined, DAY)
+
+    await asTheSuperadmin(user, router)
     const before = await headerCount()
 
+    await user.selectOptions(await screen.findByLabelText('Uloga'), 'competitor')
+    await waitFor(() => {
+      expect(screen.getByLabelText('Uloga')).toHaveValue('competitor')
+    })
     await router.navigate('/sr/novi-tim')
     await user.type(await screen.findByLabelText(/Naziv tima/), 'Trkači Morave')
     await typeATownTheCodebookKnows(user, 'Čačak', 'RS')
     await user.type(screen.getByLabelText(/^Opis tima/), 'Trčimo zajedno već tri godine.')
     await user.click(screen.getByRole('button', { name: 'Pošalji predlog' }))
     await screen.findByRole('heading', { name: 'Predlog je poslat' })
+    await asTheSuperadmin(user, router)
 
     await waitFor(async () => {
       expect(await headerCount()).toBe(before + 1)
