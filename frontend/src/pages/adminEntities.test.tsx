@@ -1,14 +1,7 @@
 import { SLOW } from '../test/slow'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router'
-import { ClockProvider } from '../clock/ClockProvider'
-import { I18nProvider } from '../i18n/I18nProvider'
 import sr from '../i18n/sr.json'
-import { RoleProvider } from '../roles/RoleProvider'
-import { SessionProvider } from '../session/SessionProvider'
-import { useSession } from '../session/useSession'
-import { AdminEvents } from './admin/AdminEvents'
 import { at, first, inputElement, must, selectElement } from '../test/at'
 import { sayNo, sayYes, theSheet } from '../test/deleteSheet'
 import { Saved } from '../test/saved'
@@ -19,11 +12,12 @@ import { clearResourceCache, loadResource } from '../data/client'
 import { eventSlug } from './admin/entityForms'
 import { SEASON } from '../data/pricing'
 import { inEventOrder } from '../data/raceOrder'
-import { formatShortDate } from '../i18n/format'
+import { formatNumericDate, formatShortDate } from '../i18n/format'
 import { kindHasRaces } from '../data/types'
 import type { BtlEvent, League, Race, Result } from '../data/types'
 import { fieldDate, isoDate, shiftDate } from '../forms/dateField'
 import { renderAt } from '../test/render'
+import { openTheFirstEvent, showTheEvent } from '../test/theScreenOfEvents'
 import { setupUser, type Pressing } from '../test/user'
 import { touchEveryRace } from '../test/touchEveryRace'
 
@@ -68,13 +62,11 @@ describe('the races of an event', () => {
     return user
   }
 
+  /* The first event of the table of the screen „Događaji”, in the window „Podaci događaja” (since phase 4 of that screen). */
   async function openFirstEvent(probe?: ReactNode) {
     const user = await openList(probe)
 
-    const rows = await table('Događaji')
-    const first = at(rows.getAllByRole('row'), 1)
-
-    await user.click(within(first).getByRole('button', { name: /^Otvori/ }))
+    await openTheFirstEvent(user)
 
     return user
   }
@@ -1297,38 +1289,19 @@ describe('the races of an event', () => {
       'an event that has results',
     )
 
-    render(
-      <ClockProvider>
-        <I18nProvider locale="sr">
-          <MemoryRouter initialEntries={['/sr/administracija/dogadjaji']}>
-            <RoleProvider initialRole="superadmin" initialModerator={null}>
-              <SessionProvider>
-                <Copy of={one} />
-                <Routes>
-                  <Route path="/sr/administracija/dogadjaji" element={<AdminEvents />} />
-                </Routes>
-              </SessionProvider>
-            </RoleProvider>
-          </MemoryRouter>
-        </I18nProvider>
-      </ClockProvider>,
-    )
+    /* From the column „Akcije” of the screen „Događaji”, which since its phase 4 is the list of events of administration (the
+       plan of 20.12.2026). The copy that stood beside it was made in the session by the old event page, which makes nothing
+       before „Sačuvaj” since 28.09.2026, so it is not made here. */
+    renderAt('/sr/administracija/dogadjaji', 'superadmin')
 
-    /* The copy, made the way the button on the event makes it: same name, same
-       day, so the same address. */
-    await user.click(await screen.findByRole('button', { name: 'kopiraj' }))
-    await user.type(await screen.findByPlaceholderText('Naziv ili mesto'), one.name)
+    const row = must((await showTheEvent(user, one.name, formatNumericDate(one.date))).closest('tr'), 'that event in the table')
 
-    const row = must(
-      (await table('Događaji'))
-        .getAllByRole('row')
-        .slice(1)
-        .find((each) => (each.textContent ?? '').includes(formatShortDate(one.date, 'sr-Latn'))),
-      'that event in the list',
-    )
+    await user.click(within(row).getByRole('button', { name: `Obriši događaj ${one.name}` }))
+    await user.click(within(await theSheet('Obriši događaj?')).getByRole('button', { name: 'Obriši događaj' }))
+    await waitFor(() => expect(whereItWrote(watching.asked)).toContain(`DELETE /api/events/${String(one.id)}`))
 
-    await user.click(within(row).getByRole('button', { name: `Obriši: ${one.name}` }))
-    await sayYes(user, 'Obriši događaj?')
+    /**
+     * NOTHING IS SAID ABOUT THE RESULTS    await sayYes(user, 'Obriši događaj?')
 
     /**
      * NOTHING IS SAID ABOUT THE RESULTS, AND THE REASON IS NO LONGER A GUARD ON THIS SIDE.
@@ -1391,20 +1364,7 @@ describe('the races of an event', () => {
 
     await user.type(search, mine.name)
 
-    const shown = formatShortDate(mine.date, 'sr-Latn')
-    const row = must(
-      (await table('Događaji'))
-        .getAllByRole('row')
-        .slice(1)
-        .find(
-          (each) =>
-            (each.textContent ?? '').includes(mine.name) &&
-            (each.textContent ?? '').includes(shown),
-        ),
-      `the row for ${mine.name} on ${shown}`,
-    )
-
-    await user.click(within(row).getByRole('button', { name: `Otvori: ${mine.name}` }))
+    await user.click(await showTheEvent(user, mine.name, formatNumericDate(mine.date)))
     await user.type(await screen.findByLabelText(/^Opis događaja/), 'jedna rečenica')
     /* Every race is changed, because only the races somebody changed are sent (owner, 20.10.2026, ADL
        „Čuvanje događaja šalje samo trke koje su promenjene"); one that was not touched has no write to
@@ -1475,20 +1435,7 @@ describe('the races of an event', () => {
 
     await user.type(search, mine.name)
 
-    const shown = formatShortDate(mine.date, 'sr-Latn')
-    const row = must(
-      (await table('Događaji'))
-        .getAllByRole('row')
-        .slice(1)
-        .find(
-          (each) =>
-            (each.textContent ?? '').includes(mine.name) &&
-            (each.textContent ?? '').includes(shown),
-        ),
-      `the row for ${mine.name} on ${shown}`,
-    )
-
-    await user.click(within(row).getByRole('button', { name: `Otvori: ${mine.name}` }))
+    await user.click(await showTheEvent(user, mine.name, formatNumericDate(mine.date)))
     await user.type(await screen.findByLabelText(/^Opis događaja/), 'jedna rečenica')
 
     const read = () =>
@@ -1617,26 +1564,8 @@ describe('the races of an event', () => {
 
   /** Opens one event's form from the list, found by its name and its day. */
   async function openRowOf(event: BtlEvent, user: Pressing): Promise<HTMLElement> {
-    const search = await screen.findByPlaceholderText('Naziv ili mesto')
-
-    await user.clear(search)
-    await user.type(search, event.name)
-
-    const shown = formatShortDate(event.date, 'sr-Latn')
-
-    return within(
-      must(
-        (await table('Događaji'))
-          .getAllByRole('row')
-          .slice(1)
-          .find(
-            (each) =>
-              (each.textContent ?? '').includes(event.name) &&
-              (each.textContent ?? '').includes(shown),
-          ),
-        `the row for ${event.name} on ${shown}`,
-      ),
-    ).getByRole('button', { name: `Otvori: ${event.name}` })
+    /* The name of the event in its row of the screen „Događaji”, which opens its window (since phase 4 of that screen). */
+    return showTheEvent(user, event.name, formatNumericDate(event.date))
   }
 
   it('changes a served event through its own address, and makes no second one', async () => {
@@ -1667,20 +1596,7 @@ describe('the races of an event', () => {
 
     await user.type(search, mine.name)
 
-    const shown = formatShortDate(mine.date, 'sr-Latn')
-    const row = must(
-      (await table('Događaji'))
-        .getAllByRole('row')
-        .slice(1)
-        .find(
-          (each) =>
-            (each.textContent ?? '').includes(mine.name) &&
-            (each.textContent ?? '').includes(shown),
-        ),
-      `the row for ${mine.name} on ${shown}`,
-    )
-
-    await user.click(within(row).getByRole('button', { name: `Otvori: ${mine.name}` }))
+    await user.click(await showTheEvent(user, mine.name, formatNumericDate(mine.date)))
     /* Any change at all, so the save is a save. */
     await user.type(await screen.findByLabelText(/^Opis događaja/), 'jedna rečenica')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
@@ -2622,26 +2538,8 @@ describe('the country an event is filed in', () => {
    * same name, so "the row saying Fruškogorski maraton" is a dozen rows, and
    * the first one is not the one whose country was read. */
   async function openRow(event: BtlEvent, user: Pressing): Promise<HTMLElement> {
-    /* Searched for first: the screen shows sixty rows of eleven hundred, and
-       an event from 2010 is not among them. */
-    await table('Događaji')
-    await user.type(screen.getByLabelText(/^Pretraga/), event.name)
-
-    const rows = await table('Događaji')
-    const day = formatShortDate(event.date, 'sr-Latn')
-    const mine = must(
-      rows
-        .getAllByRole('row')
-        .slice(1)
-        .find((row) => {
-          const words = row.textContent ?? ''
-
-          return words.includes(event.name) && words.includes(day)
-        }),
-      `the row for ${event.name} on ${day}`,
-    )
-
-    return within(mine).getByRole('button', { name: `Otvori: ${event.name}` })
+    /* The name of the event in its row of the screen „Događaji”, which opens its window (since phase 4 of that screen). */
+    return showTheEvent(user, event.name, formatNumericDate(event.date))
   }
 
   /** A server in front of the floor for the length of each case, watching and answering
@@ -2981,29 +2879,6 @@ describe('the written pages', () => {
   })
 })
 
-/** Makes a copy of an event the way the button on its own page does: the same
- *  name and the same day, so the same address (event/EventActions.tsx). */
-function Copy({ of }: { of: BtlEvent }) {
-  const { create } = useSession()
-
-  return (
-    <button
-      type="button"
-      onClick={() =>
-        create('events', `${of.id}-kopija-1`, {
-          name: of.name,
-          date: `${of.date.slice(8, 10)}/${of.date.slice(5, 7)}/${of.date.slice(0, 4)}`,
-          city: of.city,
-          country: of.country,
-          kind: of.kind,
-        })
-      }
-    >
-      kopiraj
-    </button>
-  )
-}
-
 /** What the session has been told to remove, drawn beside the screen that tells
  *  it. The only way to see a race that is no longer anywhere: nothing on the
  *  portal draws a race outside its event, which is the whole reason the deletion
@@ -3032,24 +2907,8 @@ describe('an event that is deleted', () => {
   /** The row of one event, found by its name AND its day: the same race is run every
    *  year, so a dozen rows carry that name and only one of them is this morning. */
   async function rowOf(event: BtlEvent, user: Pressing): Promise<HTMLElement> {
-    const search = await screen.findByPlaceholderText('Naziv ili mesto')
-
-    await user.clear(search)
-    await user.type(search, event.name)
-
-    const shown = formatShortDate(event.date, 'sr-Latn')
-
-    return must(
-      (await table('Događaji'))
-        .getAllByRole('row')
-        .slice(1)
-        .find(
-          (each) =>
-            (each.textContent ?? '').includes(event.name) &&
-            (each.textContent ?? '').includes(shown),
-        ),
-      `the row for ${event.name} on ${shown}`,
-    )
+    /* The row of the event on the screen „Događaji” (since phase 4 of that screen). */
+    return must((await showTheEvent(user, event.name, formatNumericDate(event.date))).closest('tr'), `the row for ${event.name}`)
   }
 
   /** How many results really hang off an event, counted the way the database counts them:
@@ -3457,43 +3316,18 @@ describe('an event that is deleted', () => {
 
     expect(its.length).toBeGreaterThan(0)
 
-    render(
-      <ClockProvider>
-        <I18nProvider locale="sr">
-          <MemoryRouter initialEntries={['/sr/administracija/dogadjaji']}>
-            <RoleProvider initialRole="superadmin" initialModerator={null}>
-              <SessionProvider>
-                <Routes>
-                  <Route path="/sr/administracija/dogadjaji" element={<AdminEvents />} />
-                </Routes>
-              </SessionProvider>
-            </RoleProvider>
-          </MemoryRouter>
-        </I18nProvider>
-      </ClockProvider>,
-    )
+    /* From the column „Akcije” of the screen „Događaji”, by the name and the day both: the same race is run every year
+       (the list of events of administration since phase 4 of that screen, the plan of 20.12.2026). */
+    renderAt('/sr/administracija/dogadjaji', 'superadmin')
 
-    await user.type(await screen.findByPlaceholderText('Naziv ili mesto'), one.name)
+    const row = must((await showTheEvent(user, one.name, formatNumericDate(one.date))).closest('tr'), 'that event in the table')
 
-    /* By the name and the day both: the same race is run every year, so eight
-       rows carry that name and only one of them is this morning. */
-    const shown = formatShortDate(one.date, 'sr-Latn')
-    const row = must(
-      (await table('Događaji'))
-        .getAllByRole('row')
-        .slice(1)
-        .find(
-          (each) =>
-            (each.textContent ?? '').includes(one.name) &&
-            (each.textContent ?? '').includes(shown),
-        ),
-      'that event in the list',
-    )
-
-    await user.click(within(row).getByRole('button', { name: `Obriši: ${one.name}` }))
-    await sayYes(user, 'Obriši događaj?')
+    await user.click(within(row).getByRole('button', { name: `Obriši događaj ${one.name}` }))
+    await user.click(within(await theSheet('Obriši događaj?')).getByRole('button', { name: 'Obriši događaj' }))
+    await waitFor(() => expect(whereItWrote(watching.asked).length).toBeGreaterThan(0))
 
     /**
+     * ONE STATEMENT TAKES ALL OF IT, AND THAT IS WHAT IS MEASURED NOW.    /**
      * ONE STATEMENT TAKES ALL OF IT, AND THAT IS WHAT IS MEASURED NOW.
      *
      * <p>This case used to read the session, where the screen filed a deletion for the
@@ -3545,43 +3379,10 @@ describe('an event that is deleted', () => {
     expect(its.length).toBeGreaterThan(0)
     expect(scored.length).toBeGreaterThan(0)
 
-    /* A DATA ROUTER, as the portal has (`app/App.tsx`), and no longer a plain one: the form of an event
-       holds the reader while its save is out, and what holds him is the router's own refusal, which
-       only a data router has (`admin/BlocksLeaving.tsx`). The other two mounts of this screen in this
-       file never open the form, so they keep the plain one they had. */
-    render(
-      <ClockProvider>
-        <I18nProvider locale="sr">
-          <RoleProvider initialRole="superadmin" initialModerator={null}>
-            <SessionProvider>
-              <RouterProvider
-                router={createMemoryRouter(
-                  [{ path: '/sr/administracija/dogadjaji', element: <AdminEvents /> }],
-                  { initialEntries: ['/sr/administracija/dogadjaji'] },
-                )}
-              />
-            </SessionProvider>
-          </RoleProvider>
-        </I18nProvider>
-      </ClockProvider>,
-    )
-
-    await user.type(await screen.findByPlaceholderText('Naziv ili mesto'), one.name)
-
-    const shown = formatShortDate(one.date, 'sr-Latn')
-    const row = must(
-      (await table('Događaji'))
-        .getAllByRole('row')
-        .slice(1)
-        .find(
-          (each) =>
-            (each.textContent ?? '').includes(one.name) &&
-            (each.textContent ?? '').includes(shown),
-        ),
-      'that event in the list',
-    )
-
-    await user.click(within(row).getByRole('button', { name: /^Otvori/ }))
+    /* The window „Podaci događaja” of the screen „Događaji”, opened from the row of the event by its name and its day (the
+       form of an event since phase 4 of that screen, the plan of 20.12.2026). */
+    renderAt('/sr/administracija/dogadjaji', 'superadmin')
+    await user.click(await showTheEvent(user, one.name, formatNumericDate(one.date)))
 
     const form = within(await screen.findByRole('form', { name: /^Izmena događaja/ }))
 

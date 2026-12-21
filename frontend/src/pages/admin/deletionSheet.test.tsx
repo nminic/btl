@@ -66,14 +66,10 @@ type Screen = {
 }
 
 const SCREENS: Screen[] = [
-  {
-    name: 'the events',
-    source: 'admin/AdminEvents.tsx',
-    at: '/sr/administracija/dogadjaji',
-    asks: sr.admin.eventDeleteAsk,
-    gone: sr.admin.eventGone,
-    under: /Ovim brišeš i \d+ trk[aue]( i \d+ rezultat|, a broj rezultata koji odlaze)|Događaj nema trka ni rezultata/,
-  },
+  /* NOT THE EVENTS SINCE PHASE 4 OF „DOGAĐAJI” (the plan of 20.12.2026, „Faza 4: prelaz”): the old list of events is gone,
+     and the screen „Događaji” asks „Obriši događaj?” in a window of its own from the column Akcije, with what goes with the
+     event (`EventTableWindows.tsx`, `DeleteEvent`), the shape „Timovi” took. Its cases are in `eventTableScreen.test.tsx` and
+     `eventTableWork.test.tsx`. */
   /* NOT THE COMPETITIONS SINCE 21.12.2026: the screen „Lige” asks „Obriši ligu?” in a window of its own from the
      column „Akcije” and draws no `RowActions` (the plan of 21.12.2026 accepted whole), the shape of the screen
      „Timovi”. What its question sends, and what it says of a refusal, is asked in `adminLeagues.test.tsx`. */
@@ -578,27 +574,8 @@ describe.each(SCREENS)('the sheet that asks before $name delete a row', (one) =>
   }, SLOW)
 })
 
-describe('the sheet that asks before an event is deleted', () => {
-  it('says what goes with the event, under its name, where the reader who pressed once reads it', async () => {
-    const user = setupUser()
-
-    renderAt('/sr/administracija/dogadjaji', 'superadmin')
-
-    const { second } = await twoRows()
-
-    await user.click(second)
-
-    const sheet = await theSheet(sr.admin.eventDeleteAsk)
-
-    /* The races, and either the number of results that go with them or the sentence that the number is not known yet:
-       the two states of the same fact (`AdminEvents.tsx`, `goingWith`; owner, 25.10.2026, the races beside the results). */
-    expect(
-      within(sheet).getByText(
-        /^(Ovim brišeš i \d+ trk[aue]( i \d+ rezultata?\.|, a broj rezultata koji odlaze još nije poznat\.)|Događaj nema trka ni rezultata\.)$/,
-      ),
-    ).toBeInTheDocument()
-  }, SLOW)
-})
+/* „THE SHEET THAT ASKS BEFORE AN EVENT IS DELETED” stood here, over the old list of events; the window „Obriši događaj?” of the
+   screen „Događaji” says what goes with the event, and `eventTableWork.test.tsx` asks it. */
 
 /**
  * THE FLOOR: NO SCREEN DRAWS `RowActions` WITHOUT BEING ON THE TABLE ABOVE.
