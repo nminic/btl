@@ -1,9 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { must } from '../test/at'
 import { SLOW } from '../test/slow'
 import { clearResourceCache, loadResource } from './client'
+import { THE_COMMENTS_WAITING } from '../test/theScreenOfEvents'
 import { renderAt } from '../test/render'
 import { theCookieNames } from '../test/setup'
 import { anInvoice, invoiceAsServed, membersAsServed, serverThat } from '../test/serverAnswers'
@@ -676,6 +677,13 @@ function queueAsServed(): Record<string, unknown>[] {
 }
 
 /** One card off a queue screen, by something only that card says. */
+/** The window of the comments that wait on this event, opened from the work list of the screen „Događaji”. */
+async function commentsOf(event: string): Promise<HTMLElement> {
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^Komentari na čekanju: ${event}, `) }))
+
+  return screen.findByRole('dialog', { name: `Komentari na čekanju: ${event}` })
+}
+
 function cardSaying(waiting: HTMLElement, said: string): HTMLElement {
   return must(
     within(waiting)
@@ -762,10 +770,10 @@ describe('a queue of things waiting, on the answer the server gives', () => {
     const { stop } = answering(queueAsServed(), '/api/verification')
 
     try {
-      renderAt('/sr/administracija/verifikacija/komentari', 'superadmin')
+      /* In the window of the comments of its event on the screen „Događaji”, since phase 4 of that screen. */
+      renderAt(THE_COMMENTS_WAITING, 'superadmin')
 
-      const waiting = await screen.findByRole('list', { name: /Čeka/ })
-      const card = cardSaying(waiting, 'Trčao sam ovo tri godine zaredom')
+      const card = cardSaying(await commentsOf('Resolution Run'), 'Trčao sam ovo tri godine zaredom')
 
       expect(within(card).getByText('Bez ocene')).toBeVisible()
     } finally {
@@ -784,10 +792,9 @@ describe('a queue of things waiting, on the answer the server gives', () => {
     const { stop } = answering(queueAsServed(), '/api/verification')
 
     try {
-      renderAt('/sr/administracija/verifikacija/komentari', 'superadmin')
+      renderAt(THE_COMMENTS_WAITING, 'superadmin')
 
-      const waiting = await screen.findByRole('list', { name: /Čeka/ })
-      const card = cardSaying(waiting, 'Organizacija na nivou')
+      const card = cardSaying(await commentsOf('Južni pripravnički FG maraton'), 'Organizacija na nivou')
 
       expect(within(card).queryByText('Bez ocene')).not.toBeInTheDocument()
       expect(within(card).getByRole('img', { name: 'Organizacija: 5 od 5' })).toBeInTheDocument()

@@ -157,7 +157,7 @@ describe('one decision for a whole queue', () => {
     })
 
     try {
-      renderAt('/sr/administracija/verifikacija/komentari', 'superadmin', null, undefined, null, <Decided />)
+      renderAt('/sr/administracija/verifikacija/trkacki-profil', 'superadmin', null, undefined, null, <Decided />)
 
       const waiting = await screen.findByRole('list', { name: /Čeka/ })
       const before = within(waiting).getAllByRole('listitem').length
@@ -289,7 +289,7 @@ describe('one decision for a whole queue', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
 
     try {
-      renderAt('/sr/administracija/verifikacija/komentari', 'superadmin')
+      renderAt('/sr/administracija/verifikacija/trkacki-profil', 'superadmin')
 
       const waiting = await screen.findByRole('list', { name: /Čeka/ })
       const before = within(waiting).getAllByRole('listitem').length
@@ -319,7 +319,7 @@ describe('one decision for a whole queue', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
 
     try {
-      renderAt('/sr/administracija/verifikacija/komentari', 'superadmin')
+      renderAt('/sr/administracija/verifikacija/trkacki-profil', 'superadmin')
 
       const waiting = await screen.findByRole('list', { name: /Čeka/ })
       const before = within(waiting).getAllByRole('listitem').length
