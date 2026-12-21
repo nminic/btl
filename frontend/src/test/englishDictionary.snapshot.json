@@ -2549,7 +2549,87 @@
     },
     "raceTakesNothing": "The race has no results.",
     "raceTakesUnknown": "How many results go with the race is not known yet.",
-    "resultWhose": "{who}, {race}, {figure}"
+    "resultWhose": "{who}, {race}, {figure}",
+    "work": {
+      "views": "Views of the events",
+      "eventsView": "Events",
+      "action": "Needs action",
+      "kinds": "Kinds of the work list",
+      "kind": {
+        "report": "Reports",
+        "correction": "Corrections",
+        "newRace": "New races",
+        "comment": "Comments"
+      },
+      "waiting": {
+        "one": "{count} waiting",
+        "few": "{count} waiting",
+        "other": "{count} waiting"
+      },
+      "approveCorrection": "Approve correction",
+      "approveNamed": "Approve report: {who}, {race}",
+      "approveCorrectionNamed": "Approve correction: {who}, {race}",
+      "placeRace": "Enter race",
+      "placeRaceNamed": "Enter race: {name}, {who}",
+      "commentsNamed": "Comments waiting: {name}, {count}",
+      "outsideCalendar": "not in the calendar",
+      "report": "report",
+      "reportTitle": "Result report: {race}",
+      "correctionTitle": "Correction of a counted result: {race}",
+      "newRaceTitle": "Enter race: {race}",
+      "commentsTitle": "Comments waiting: {event}",
+      "sentBy": "{who} · {number} · sent {day}",
+      "position": "{at} of {count} in the work list",
+      "notInCalendar": "the race is not in the calendar",
+      "race": "Race",
+      "event": "Event",
+      "length": "Length",
+      "climb": "Climb, descent",
+      "time": "Time",
+      "distanceRun": "Distance run",
+      "counted": "Counted",
+      "asked": "Asked",
+      "notRead": "not loaded",
+      "proof": "Proof",
+      "said": "Member's note",
+      "refuse": "Refuse, with a reason",
+      "next": "Next: {who}, {race}.",
+      "nextComments": "Next: comments, {event}.",
+      "authorLost": "The author no longer has an approved result at this event.",
+      "nothingWaits": "Nothing is waiting for a decision.",
+      "noneOfTheKind": "Nothing of the chosen kinds is waiting.",
+      "noHit": "Nothing in the work list matches \"{term}\"."
+    },
+    "season": {
+      "frozen": "Season {season} is frozen: the result goes on the profile, and the table, placings and awards do not change.",
+      "frozenDelete": "Season {season} is frozen: the table, placings and awards stay as they are.",
+      "before": "The race is before the league's first season: the result stays in the history and enters no table."
+    },
+    "freezeComing": "Until 16:00 everything that arrived by 10:00 is being booked.",
+    "goes": {
+      "reportsEvent": {
+        "one": "{count} result report waiting goes with the event.",
+        "few": "{count} result reports waiting go with the event.",
+        "other": "{count} result reports waiting go with the event."
+      },
+      "reportsRace": {
+        "one": "{count} result report waiting goes with the race.",
+        "few": "{count} result reports waiting go with the race.",
+        "other": "{count} result reports waiting go with the race."
+      },
+      "correctionResult": {
+        "one": "{count} correction waiting goes with the result.",
+        "few": "{count} corrections waiting go with the result.",
+        "other": "{count} corrections waiting go with the result."
+      },
+      "commentsEvent": {
+        "one": "{count} comment goes with the event.",
+        "few": "{count} comments go with the event.",
+        "other": "{count} comments go with the event."
+      },
+      "reportsUnknown": "The number of waiting reports that go with it is not known yet.",
+      "commentsUnknown": "The number of comments that go with it is not known yet."
+    }
   },
   "teamTable": {
     "title": "Teams (new screen)",

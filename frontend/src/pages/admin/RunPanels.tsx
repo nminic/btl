@@ -42,6 +42,7 @@ export function AmendPanel({
   onChange,
   onApprove,
   onCancel,
+  approveKey,
 }: {
   fixing: Fixing
   deciding: boolean
@@ -61,6 +62,8 @@ export function AmendPanel({
   onChange: (next: Fixing) => void
   onApprove: (amended: Amended) => void
   onCancel: () => void
+  /** The letter that presses the approval from the window of „Događaji” (O, the old queue's own), or nothing. */
+  approveKey?: string
 }) {
   const { t } = useI18n()
   const asked = figuresAsked(fixing.kind, fixing.scored)
@@ -110,6 +113,8 @@ export function AmendPanel({
           className="button button--primary"
           aria-disabled={waits || deciding}
           aria-describedby={waits ? 'amend-waits' : undefined}
+          data-key={approveKey?.toLowerCase()}
+          aria-keyshortcuts={approveKey}
           onClick={() => {
             /* Reachable means pressable, as everywhere else on this portal, so the refusal
                lives here as well as on the attribute above. A decision already out is held back

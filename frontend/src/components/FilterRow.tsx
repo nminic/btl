@@ -23,7 +23,9 @@ export function FilterRow<K extends string, C extends string>({
 }: {
   /** What the group of operational filters is, for a reader. */
   label: string
-  operational: readonly { key: K; label: string; count: number }[]
+  /** Each with how many it holds, or with no number where the screen draws none beside it (the view „Događaji”, and
+   *  any view while its number is not known: „brojevi uz prikaze … se ne pišu dok nisu poznati”). */
+  operational: readonly { key: K; label: string; count?: number }[]
   value: K
   onChange: (key: K) => void
   /** The kinds a work list is made of, each with how many it holds and whether it is chosen. */
@@ -45,7 +47,13 @@ export function FilterRow<K extends string, C extends string>({
             key: one.key,
             content: (
               <>
-                {one.label} <span className="filter-row__count">{formatNumber(one.count, locale)}</span>
+                {one.label}
+                {one.count !== undefined && (
+                  <>
+                    {' '}
+                    <span className="filter-row__count">{formatNumber(one.count, locale)}</span>
+                  </>
+                )}
               </>
             ),
           }))}
