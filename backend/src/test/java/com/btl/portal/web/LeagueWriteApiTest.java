@@ -675,6 +675,41 @@ class LeagueWriteApiTest {
 	}
 
 	/**
+	 * WHAT THE LIST OF LEAGUES SAYS OF A FROZEN SEASON IS WHAT THIS ROUTE REFUSES, ON BOTH SIDES OF 16:00 ON 1 JANUARY.
+	 *
+	 * <p>The screen of the leagues locks a league whose {@code frozen} the list answers {@code true}, before anything is
+	 * typed (owner, 21.12.2026, the plan of the screen accepted whole: „zamrznuta liga u prozoru ne nudi nijedno polje
+	 * koje bi server odbio"). That promise holds only while the field and the refusal are one answer, so the case asks
+	 * both of the same league at the same moment: one second before the freeze and at it. A field read off the record of
+	 * the freeze, or off the day, or off the season of the clock, answers one of the two moments differently from the
+	 * refusal; so does a route that stopped asking {@link SeasonClock#isFrozen}.
+	 */
+	@Test
+	void theListSaysAFrozenSeasonExactlyWhereThisRouteRefusesIt() throws Exception {
+		for (Instant moment : List.of(Instant.parse("2028-01-01T14:59:59Z"), Instant.parse("2028-01-01T15:00:00Z"))) {
+			clock.moveTo(moment);
+
+			boolean said = false;
+
+			for (var one : new ObjectMapper().readTree(http.perform(get("/api/leagues")
+							.cookie(new Cookie(SessionCookie.NAME, session)))
+					.andReturn().getResponse().getContentAsString())) {
+				if (one.path("id").asLong() == frozen) {
+					said = one.path("frozen").asBoolean();
+				}
+			}
+
+			MockHttpServletResponse answer = change(frozen, new LeagueWriteApi.Upsert("Zimska liga 2027",
+					"zimska-2027", FROZEN, "", ""));
+
+			assertThat(answer.getContentAsString().contains(LeagueWriteApi.THE_SEASON_IS_FROZEN))
+					.as("at %s the list says frozen=%s", moment, said)
+					.isEqualTo(said);
+			assertThat(said).as("at %s", moment).isEqualTo(moment.equals(Instant.parse("2028-01-01T15:00:00Z")));
+		}
+	}
+
+	/**
 	 * AND A FORM IS JUDGED ON THE WAY IN HERE TOO, WHICH IS THE HALF THIS FILE WAS MISSING.
 	 *
 	 * <p><b>Found by the coverage gate on 24.09.2026 and not by reading.</b> Every other

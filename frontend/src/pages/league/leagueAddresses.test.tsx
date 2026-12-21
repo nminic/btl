@@ -55,6 +55,7 @@ const league = (id: number, name: string, rules: string, prizes: string): League
   crop: null,
   smallLogo: null,
   highlightsEvents: false,
+  frozen: false,
 })
 
 const LEAGUES = [

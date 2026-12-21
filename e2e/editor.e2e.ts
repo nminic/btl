@@ -141,9 +141,12 @@ test('A5, the league: Propozicije and Nagrade written with the editor\'s buttons
 
   await withVisits([desk, visitor], async () => {
     await open(desk, `${state.portal}/sr/administracija/lige`)
-    await press(desk.page.getByRole('button', { name: words('admin.form.openNamed', { name }), exact: true }))
+    await press(desk.page.getByRole('button', { name, exact: true }))
 
-    const form = desk.page.getByRole('form', { name: words('admin.form.edit.leagues') })
+    /* „Izmena lige” is a window over the table, and its form is named after its part (the screen „Lige”, 21.12.2026). */
+    const form = desk.page
+      .getByRole('dialog', { name: words('leagueTable.changeTitle', { league: name }), exact: true })
+      .getByRole('form', { name: words('leagueTable.part.data') })
     const theRules = form.getByRole('textbox', { name: new RegExp(`^${words('leagues.rules')}`) })
     const thePrizes = form.getByRole('textbox', { name: new RegExp(`^${words('leagues.prizes')}`) })
 
@@ -188,9 +191,12 @@ test('A5, the league: Propozicije and Nagrade written with the editor\'s buttons
     /* AND OPENED AGAIN, THE EDITOR SHOWS THEM AS THEY WERE WRITTEN, EACH IN ITS OWN BOX: Nagrade opened from Propozicije
        would be saved over by them on the next save (PENDING, PR 905, medium 2). */
     await open(desk, `${state.portal}/sr/administracija/lige`)
-    await press(desk.page.getByRole('button', { name: words('admin.form.openNamed', { name }), exact: true }))
+    await press(desk.page.getByRole('button', { name, exact: true }))
 
-    const opened = desk.page.getByRole('form', { name: words('admin.form.edit.leagues') })
+    /* „Izmena lige” is a window over the table, and its form is named after its part (the screen „Lige”, 21.12.2026). */
+    const opened = desk.page
+      .getByRole('dialog', { name: words('leagueTable.changeTitle', { league: name }), exact: true })
+      .getByRole('form', { name: words('leagueTable.part.data') })
     const rulesAgain = opened.getByRole('textbox', { name: new RegExp(`^${words('leagues.rules')}`) })
     const prizesAgain = opened.getByRole('textbox', { name: new RegExp(`^${words('leagues.prizes')}`) })
 

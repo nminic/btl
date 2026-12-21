@@ -339,7 +339,9 @@ const SCREENS: { path: string; me: unknown; least: number; extra?: Record<string
   { path: '/sr/administracija/dogadjaji', me: SUPERADMIN, least: 20 },
   { path: '/sr/administracija/cenovnik', me: SUPERADMIN, least: 3 },
   { path: '/sr/administracija/timovi', me: SUPERADMIN, least: 4 },
-  { path: '/sr/administracija/lige', me: SUPERADMIN, least: 4 },
+  /* The window of one competition since 21.12.2026, where its races stand with „Izbaci” (the screen „Lige”, the plan of
+     21.12.2026): the table has no `.action` any more, its two symbols are measured in `leagueTable.geometry.ts`. */
+  { path: '/sr/administracija/lige?izmena=1', me: SUPERADMIN, least: 4 },
   { path: '/sr/administracija/moderatori', me: SUPERADMIN, least: 4 },
   {
     path: '/sr/administracija/verifikacija/rezultati',

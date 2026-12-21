@@ -348,7 +348,12 @@ const OPENING: { file: string; how: How; why: string }[] = [
   {
     file: 'pages/admin/AdminLeagues.tsx',
     how: 'says',
-    why: 'MY REASONING, read off the code on 25.10.2026: saving a league and its deletion go through `ServerSaid` (`saying`). No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
+    why: 'MY REASONING, read off the code on 21.12.2026 (the screen „Lige” of that day): the box „Istakni događaje” in a row draws every answer that is not done through `ServerSaid` in the bubble, and goes back to where it stood. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
+  },
+  {
+    file: 'pages/admin/LeagueWindows.tsx',
+    how: 'says',
+    why: 'MY REASONING, read off the code on 21.12.2026: the form of a league in its window hands every answer that is not done to `EntityEditor` through `ServerSaid`, as the old screen did, and „Obriši ligu?” keeps it in its window and draws it through `ServerSaid`; the mark and the races are `LeagueMarkModeration.tsx` and `LeagueRaceModeration.tsx`, which have their rows. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
   },
   {
     file: 'pages/admin/AdminMembers.tsx',
