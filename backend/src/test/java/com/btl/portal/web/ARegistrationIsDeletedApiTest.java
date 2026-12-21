@@ -263,6 +263,34 @@ class ARegistrationIsDeletedApiTest {
 		assertThat(markedAsOneWhoseManWent()).containsExactly(before);
 	}
 
+	/**
+	 * WRITTEN DOWN IS WHAT WAS PAIRED WITH HIM WHEN HE WENT, by the one function that pairs, and not every line that
+	 * names him: a line naming two namesakes is paired with nobody, so the first who leaves leaves it naming the other,
+	 * and only when the other leaves too is it a line whose man went (owner, 20.12.2026, phase 3 (a)).
+	 */
+	@Test
+	void aLineOfTwoNamesakesIsWrittenDownOnlyWhenTheOneItIsPairedWithLeaves() throws Exception {
+		long first = competitorNamed(null, "Zivadin", "Jedinstven");
+		account("zivadin@primer.rs", "competitor", first);
+		long second = competitorNamed(null, "Zivadin", "Jedinstven");
+		account("zivadin-drugi@primer.rs", "competitor", second);
+
+		long line = aLineOf("N5", "ZIVADIN JEDINSTVEN");
+
+		assertThat(candidatesOfTheLines()).containsEntry(line, 2);
+
+		assertThat(sent(delete("/api/me").with(csrf()), "zivadin@primer.rs").getStatus()).isEqualTo(204);
+
+		assertThat(markedAsOneWhoseManWent()).as("it named two when the first went").isEmpty();
+		assertThat(wordsOfTheLines()).containsEntry(line, "noNumber");
+		assertThat(candidatesOfTheLines()).containsEntry(line, 1);
+
+		assertThat(sent(delete("/api/me").with(csrf()), "zivadin-drugi@primer.rs").getStatus()).isEqualTo(204);
+
+		assertThat(markedAsOneWhoseManWent()).containsExactly(line);
+		assertThat(wordsOfTheLines()).containsEntry(line, "pairedMemberLeft");
+	}
+
 	private List<String> whereTheLinesStand() {
 		return db.sql("select id || ' ' || ctid::text from bank_statement_line order by id").query(String.class)
 				.list();
