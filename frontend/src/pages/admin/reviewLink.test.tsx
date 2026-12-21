@@ -485,6 +485,12 @@ describe('the window of a run, besides the address and the words', () => {
     expect(window.getByText('Nebodovana trka')).toBeVisible()
   })
 
+  it('says the town alone where the member named no country', async () => {
+    const window = await windowOf({ city: 'Struga', country: '' })
+
+    expect(must(window.getByText('Struga').closest('dd'), 'the fact of the town').textContent).toBe('Struga')
+  })
+
   it('says neither where the run names no town and is of a scored race', async () => {
     const window = await windowOf({ city: '', country: '', eventKind: 'race' })
 
