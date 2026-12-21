@@ -355,7 +355,7 @@ describe('a proposal a member sends', () => {
       DAY,
     )
 
-    await screen.findByRole('table', { name: 'Timovi (administracija)' })
+    await screen.findByRole('list', { name: /Čeka/ })
 
     const held = arrivedResource('verification')
 
@@ -397,7 +397,7 @@ describe('a proposal a member sends', () => {
         DAY,
       )
 
-      await screen.findByRole('table', { name: 'Timovi (administracija)' })
+      await screen.findByRole('list', { name: /Čeka/ })
       await router.navigate('/sr/novi-tim')
       await fill(user, 'Trkači Morave')
       await screen.findByText('Izabrana država nije prepoznata.')
@@ -1042,7 +1042,7 @@ describe('a member who has founded one team', () => {
     )
 
     try {
-      await screen.findByRole('table', { name: 'Timovi (administracija)' })
+      await screen.findByRole('list', { name: /Čeka/ })
       await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
 
       await asTheSuperadmin(user, router)
@@ -1072,7 +1072,7 @@ describe('a member who has founded one team', () => {
     )
 
     try {
-      await screen.findByRole('table', { name: 'Timovi (administracija)' })
+      await screen.findByRole('list', { name: /Čeka/ })
       await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
       await asTheSuperadmin(user, router)
 
@@ -1573,7 +1573,7 @@ describe('the queue of new teams', () => {
         'veza ka redu novih timova sa brojem',
       )[1]
 
-    await screen.findByRole('table', { name: 'Timovi (administracija)' })
+    await screen.findByRole('list', { name: /Čeka/ })
     const before = Number(named())
 
     await router.navigate('/sr/novi-tim')
@@ -1681,7 +1681,7 @@ describe('what a moderator may do before accepting a proposal', () => {
      member typed them and the team carries them from then on. */
   const open = async () => {
     const rendered = renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000002', undefined, DAY)
-    await screen.findByRole('table', { name: 'Timovi (administracija)' })
+    await screen.findByRole('list', { name: /Čeka/ })
 
     return rendered
   }
@@ -1837,7 +1837,7 @@ describe('what a moderator may do before accepting a proposal', () => {
       '000001',
     )
 
-    await screen.findByRole('table', { name: 'Timovi (administracija)' })
+    await screen.findByRole('list', { name: /Čeka/ })
     await user.click(within(card(/Timočka/)).getByRole('button', { name: 'Odobri' }))
 
     await router.navigate('/sr/poruke')

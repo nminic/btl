@@ -323,7 +323,7 @@ describe('the form a team is changed on', () => {
     const user = setupUser()
     const { router } = renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000001')
 
-    await screen.findByRole('table', { name: 'Timovi (administracija)' })
+    await screen.findByRole('list', { name: /Čeka/ })
 
     const held = arrivedResource('verification')
 
