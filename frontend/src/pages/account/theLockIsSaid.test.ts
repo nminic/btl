@@ -428,12 +428,17 @@ const OPENING: { file: string; how: How; why: string }[] = [
   {
     file: 'pages/admin/runDecision.ts',
     how: 'hands on',
-    why: 'MY REASONING, read off the code on 21.12.2026: the one decision about a waiting run, moved out of `ReviewQueue.tsx` for both screens of results (phase 2 of „Događaji”), hands every answer that is not done on, whole, in `said`, to `ReviewQueue.tsx` (its row is below) and to the window of a run of „Događaji” (`EventTableWork.tsx`, which opens no answer of its own and so has no row), and both draw it through `WhatTheServerSaid`.',
+    why: 'MY REASONING, read off the code on 21.12.2026: the one decision about a waiting run, moved out of `ReviewQueue.tsx` for both screens of results (phase 2 of „Događaji”), hands every answer that is not done on, whole, in `said`, to `ReviewQueue.tsx` (its row is below) and to the window of a run of „Događaji” (`EventTableWork.tsx`, whose row is below and is about another answer), and both draw it through `WhatTheServerSaid`.',
   },
   {
     file: 'pages/admin/EventTableEntry.tsx',
     how: 'says',
     why: 'MY REASONING, read off the code on 20.12.2026: the row that enters a result and the row that changes one keep every answer that is not done and draw it through `ServerSaid` under the row, which says the lock as it says any refusal. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
+  },
+  {
+    file: 'pages/admin/EventTableWork.tsx',
+    how: 'says',
+    why: 'MY REASONING, read off the code on 21.12.2026: the one answer it opens is the deletion of a published comment (phase 3 of „Događaji”), and every answer that is neither done nor 404 stays in the window „Obriši komentar?” and is drawn through `ServerSaid`, which says the lock as it says any refusal. The answers of the runs it hands to `runDecision.ts` and does not open. No case puts the lock on this window; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
   },
   {
     file: 'pages/admin/EventTableWindows.tsx',

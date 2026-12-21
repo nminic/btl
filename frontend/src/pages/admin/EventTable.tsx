@@ -57,6 +57,7 @@ import { DeleteEvent, DeleteRace, DeleteResult, EventData, type DataWindow } fro
 import {
   addressWith,
   commentsAt,
+  publishedAt,
   eventsShown,
   inPeriod,
   onePage,
@@ -98,6 +99,9 @@ type Opened =
      prozor sam prelazi na sledeću stavku radne liste”), the shape of the screen „Timovi” (`TeamTable.tsx`). `event` is
      the event of a window of comments, which holds the comments of that event and so outlives the one it was opened on. */
   | { act: 'work'; id: string; order: readonly string[]; event: number | null }
+  /* THE WINDOW OF EVERY COMMENT OF AN EVENT, from the screen „Događaji” (PDL „Događaji faza 3 (komentari)”, (e)): it
+     holds what waits and what is published, and stays open when a decision is made, since it goes on to nothing. */
+  | { act: 'comments'; event: BtlEvent }
 
 /** A read that follows every drop of its name, so a write anywhere on the page draws the table again. */
 function useFollowing<T>(name: 'events' | 'races' | 'results' | 'unscored-results' | 'comments'): ResourceState<T> {
@@ -108,14 +112,15 @@ function useFollowing<T>(name: 'events' | 'races' | 'results' | 'unscored-result
 type Waiting = { runs: WaitingRun[]; comments: PendingItem[] }
 
 /**
- * THE SCREEN „DOGAĐAJI” OF THE ADMINISTRATION, PHASES 1 AND 2 OF FOUR (owner, 19.12.2026 and 20.12.2026, PDL „Ekran
+ * THE SCREEN „DOGAĐAJI” OF THE ADMINISTRATION, PHASES 1 TO 3 OF FOUR (owner, 19.12.2026 and 20.12.2026, PDL „Ekran
  * „Događaji” u administraciji”; the plan of 20.12.2026, „Faza 1: ekran i unos” and „Faza 2: radna lista. „Zahteva
  * akciju” sa četiri vrste, prozori Prijava rezultata, Ispravka i Upiši trku sa svim današnjim radnjama i prečicama, …
  * broj uz „Događaji” bez nule, rečenice zamrznute sezone”).
  *
- * <p><b>What it does not draw</b>, by the same plan: the window of every comment of an event with the deletion of a
- * published one (phase 3), and the moving of the old addresses (phase 4). A comment waiting opens the cards of the old
- * queue, that event's alone (owner, 21.12.2026, (a)). No lock is taken (PDL „Događaji faza 2”, derived 21.12.2026).
+ * <p><b>What it does not draw</b>, by the same plan: the moving of the old addresses (phase 4). The comments of an event
+ * open in one window (phase 3): from the screen every comment, what waits and what is published, and from the work list
+ * what waits alone (PDL „Događaji faza 3 (komentari)”, (e)). No lock is taken (PDL „Događaji faza 2”, derived
+ * 21.12.2026).
  *
  * <p><b>The data are the routes of today</b>, as the plan says („Za podatke ne treba nova ruta”): the events, the
  * races, every result, the published comments, and what waits (`/api/verification`). Each is read again whenever a
@@ -301,6 +306,11 @@ export function EventTable() {
     })
   }
 
+  /** The window of every comment of an event put away. */
+  function closeTheComments() {
+    setOpened(null)
+  }
+
   /** A window of the work list opened on this task, with the order of the list as it stands now. */
   function openTheTask(task: EventTask, lines: readonly WorkLine[]) {
     setOpened({
@@ -463,6 +473,22 @@ export function EventTable() {
         />
       )}
       {opened?.act === 'work' && theWorkWindow(opened)}
+      {opened?.act === 'comments' && (
+        <CommentsWindow
+          key={`all-comments-${String(opened.event.id)}`}
+          event={opened.event.id}
+          name={opened.event.name}
+          races={everyRace}
+          results={allResults}
+          next={undefined}
+          published={comments.status === 'ready' ? publishedAt(comments.data, everyEvent, opened.event.id) : null}
+          /* The cards of the queue stand while a comment of this event waits, the filter the queue itself applies
+             (`PendingQueue`, `onlyAbout`); while what waits is not known they stand too, and say what they find. */
+          waiting={waiting === null || waiting.comments.some((one) => one.subjectId === String(opened.event.id))}
+          onSaid={say}
+          onClose={closeTheComments}
+        />
+      )}
       <Toast said={said} />
     </div>
   )
@@ -1103,6 +1129,13 @@ function EventLines({
   const runsWaiting = runsWaitingAt(known).length
   const commentsWaiting = commentsWaitingAt(known)
   const firstComment = commentsWaiting[0]
+  /* „Komentari N · M čeka”; with none published only „M čeka”, never „Komentari 0” (owner, 21.12.2026, faza 2, (c):
+     „piše samo „N čeka” (npr. „1 čeka”), bez „Komentari 0””); with nothing waiting „Komentari N”; empty where there is
+     neither, or the published are not known and nothing waits. */
+  const commentWords = [
+    ...(comments === null || comments === 0 ? [] : [t('eventTable.comments', { count: comments })]),
+    ...(commentsWaiting.length === 0 ? [] : [t('eventTable.work.waiting', { count: commentsWaiting.length })]),
+  ].join(' · ')
   /* In the work list only the races with a run waiting are drawn, and under them only what waits. */
   const drawnRaces = inTheWorkList ? races.filter((race) => waitingAtRace(known, race.id).length > 0) : races
 
@@ -1156,23 +1189,32 @@ function EventLines({
           </span>
         </td>
         <td className="event-table__comments" data-head={t('eventTable.columns.comments')}>
-          {firstComment !== undefined ? (
-            /* „Komentari N · M čeka”, orange, opening the window of the comments that wait (owner, 21.12.2026, (a)); with none
-               published only „M čeka”, never „Komentari 0” (owner, 21.12.2026, (c): „piše samo „N čeka” (npr. „1 čeka”), bez
-               „Komentari 0””). */
+          {inTheWorkList && firstComment !== undefined ? (
+            /* In the work list, the window of the comments that wait (owner, 21.12.2026, faza 2, (a), and faza 3, (e):
+               „Prozor otvoren iz radne liste („Zahteva akciju”) pokazuje samo komentare koji čekaju, kao u fazi 2”). */
             <TaskButton
               task={firstComment}
-              word={[
-                ...(comments === null || comments === 0 ? [] : [t('eventTable.comments', { count: comments })]),
-                t('eventTable.work.waiting', { count: commentsWaiting.length }),
-              ].join(' · ')}
+              word={commentWords}
               name={t('eventTable.work.commentsNamed', { name: event.name, count: commentsWaiting.length })}
               onTask={onTask}
             />
-          ) : comments === null ? null : comments === 0 ? (
+          ) : commentWords !== '' ? (
+            /* On the screen „Događaji”, the window of every comment of the event, what waits and what is published
+               (faza 3, (e): „pun prozor (čekaju i objavljeni) otvara se sa ekrana „Događaji””), orange while one waits.
+               It stays a task the arrows walk to while one waits. */
+            <button
+              type="button"
+              className={
+                firstComment === undefined ? 'event-table__link' : 'event-table__link event-table__link--attention'
+              }
+              data-task={firstComment?.item.id}
+              aria-label={t('eventTable.commentsOpenNamed', { words: commentWords, name: event.name })}
+              onClick={() => onOpen({ act: 'comments', event })}
+            >
+              {commentWords}
+            </button>
+          ) : comments === null ? null : (
             <span className="event-table__quiet">{t('eventTable.noComments')}</span>
-          ) : (
-            <span>{t('eventTable.comments', { count: comments })}</span>
           )}
         </td>
         <td className="event-table__actions" data-head={t('eventTable.columns.actions')}>

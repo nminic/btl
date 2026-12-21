@@ -450,6 +450,10 @@ describe('a sentence with a value put into it', () => {
          the count (`races`, `results`, `raceTakes`, `comments`). */
       'eventTable.addResultTo',
       'eventTable.comments',
+      /* The words of the column put into the name of its button, then the event, after a comma; and the event after a
+         colon in the heading of its window. */
+      'eventTable.commentsOpenNamed',
+      'eventTable.commentsTitle',
       'eventTable.copyNamed',
       'eventTable.copyTitle',
       'eventTable.dataOf',
