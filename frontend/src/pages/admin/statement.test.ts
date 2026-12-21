@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import en from '../../i18n/en.json'
 import sr from '../../i18n/sr.json'
+import { must } from '../../test/at'
 import { serverThat } from '../../test/serverAnswers'
 import {
   CONFIRM_RELIABLE,
@@ -11,6 +12,7 @@ import {
   outcomesIn,
   toTheBalanceAt,
   unbindAt,
+  whomItIsAbout,
   setAsideAt,
   STATEMENT_LINES,
   statementToSend,
@@ -263,5 +265,21 @@ describe('the file sent', () => {
 
     expect([...sent.keys()]).toEqual(['statement'])
     expect(part instanceof File ? part.name : null).toBe(file.name)
+  })
+})
+
+describe('whom a line that waits is about', () => {
+  const ana = { competitorId: 4, memberNumber: '000004', firstName: 'Ana', lastName: 'A', city: 'B' }
+  const ivo = { competitorId: 5, memberNumber: '', firstName: 'Ivo', lastName: 'I', city: '' }
+
+  it.each([
+    ['the member of a line already recorded', { state: 'alreadyRecorded', member: ana, candidates: [] }, 4],
+    ['its one candidate', { candidates: [ana] }, 4],
+    ['nobody, for no candidate', { candidates: [] }, null],
+    ['nobody, for two', { candidates: [ana, ivo] }, null],
+  ])('is %s', (_what, overrides, expected) => {
+    const line = must(linesIn([aLine(overrides)])?.[0], 'a line')
+
+    expect(whomItIsAbout(line)?.competitorId ?? null).toBe(expected)
   })
 })

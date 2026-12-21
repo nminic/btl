@@ -37,7 +37,7 @@ import {
 import { Asking } from './Payments'
 import { PendingQueue } from './PendingQueue'
 import { QUEUE } from './queues'
-import { heldIn, seasonsOffered, standingIn } from './rosterList'
+import { heldIn, seasonsOffered, standingIn, type PairedPayment } from './rosterList'
 import {
   CONFIRM_RELIABLE,
   groupOf,
@@ -55,6 +55,7 @@ import {
   WHEN_TAKING_A_STATEMENT,
   WHEN_UNBINDING,
   WHY_IT_WAITS,
+  whomItIsAbout,
   type LineGroup,
   type StatementLine,
 } from './statement'
@@ -181,15 +182,16 @@ export function RosterActivation({
     )
   }
 
+  const lineToUnbind = line?.line
   const unbinding =
-    onUnbound === undefined || line?.line === undefined
+    onUnbound === undefined || lineToUnbind === undefined
       ? []
       : [
           {
             label: t('rosterScreen.unbind'),
             onChoose: () =>
               send(
-                () => askTheServer(unbindAt(line.line ?? 0), { competitorId: due.competitorId }),
+                () => askTheServer(unbindAt(lineToUnbind), { competitorId: due.competitorId }),
                 WHEN_UNBINDING,
                 () => onUnbound(),
               ),
@@ -224,7 +226,7 @@ export function RosterActivation({
             payer: line.payer ?? '',
             amount: `${money(line.amount, locale)} RSD`,
           })}
-          {line.season === undefined || line.season === season ? null : ` ${t('rosterScreen.buysSeason', { season })}`}
+          {line.season === season ? null : ` ${t('rosterScreen.buysSeason', { season })}`}
         </p>
       )}
       <p>{t('verification.askGroundExpected', { amount: inHisCurrency(due.expected) })}</p>
@@ -948,7 +950,16 @@ export function RosterStatement({
           <ul className="roster__lines">
             {lines.map((one) => {
               const group = groupOf(one)
-              const him = one.state === 'alreadyRecorded' ? one.member : one.candidates.length === 1 ? one.candidates[0] : null
+              const him = whomItIsAbout(one)
+              const why: string | undefined = WHY_IT_WAITS[one.waitsBecause]
+              /* „Potvrdi” on a reliable line is the group of one; on any other it opens the decision; on a line about
+                 nobody or several it is greyed until „Ispravi” chose the man. */
+              const act =
+                him === null
+                  ? undefined
+                  : group === 'reliable'
+                    ? () => confirm([one.id])
+                    : () => onDecide(one, him.competitorId)
 
               return (
                 <li key={one.id} className="roster__line">
@@ -956,7 +967,7 @@ export function RosterStatement({
                     {formatNumericDate(one.dated)} · {one.payer} · {money(one.amount, locale)} {one.currency}
                   </p>
                   <p>
-                    {him === null || him === undefined
+                    {him === null
                       ? one.candidates.length === 0
                         ? t('rosterScreen.lineNobody')
                         : t('rosterScreen.lineSeveral', { count: one.candidates.length })
@@ -966,23 +977,10 @@ export function RosterStatement({
                   </p>
                   <p className={group === 'reliable' ? 'roster__settled' : 'roster__attention'}>
                     {t(`rosterScreen.statementGroups.${group}`)}
-                    {one.waitsBecause === '' || WHY_IT_WAITS[one.waitsBecause] === undefined
-                      ? null
-                      : ` · ${t(WHY_IT_WAITS[one.waitsBecause] ?? '')}`}
+                    {why === undefined ? null : ` · ${t(why)}`}
                   </p>
                   <p className="roster__line-acts">
-                    <button
-                      type="button"
-                      className="button button--secondary"
-                      disabled={him === null || him === undefined}
-                      onClick={() =>
-                        group === 'reliable'
-                          ? confirm([one.id])
-                          : him === null || him === undefined
-                            ? undefined
-                            : onDecide(one, him.competitorId)
-                      }
-                    >
+                    <button type="button" className="button button--secondary" disabled={act === undefined} onClick={act}>
                       {t('rosterScreen.lineConfirm')}
                     </button>
                     <button
@@ -1102,12 +1100,12 @@ export function RosterCredit({
  */
 export function RosterDeleteHeld({
   row,
-  task,
+  payments,
   onReview,
   onClose,
 }: {
   row: RosterRow
-  task: RosterTask | undefined
+  payments: readonly PairedPayment[]
   onReview: () => void
   onClose: () => void
 }) {
@@ -1116,7 +1114,7 @@ export function RosterDeleteHeld({
   return (
     <Prompt
       title={t('rosterScreen.deleteHeldTitle')}
-      choices={task === undefined ? [] : [{ label: t('rosterScreen.reviewPayment'), onChoose: onReview }]}
+      choices={[{ label: t('rosterScreen.reviewPayment'), onChoose: onReview }]}
       decline={t('rosterScreen.close')}
       onDecline={onClose}
     >
@@ -1124,15 +1122,15 @@ export function RosterDeleteHeld({
         {row.firstName} {row.lastName}
       </p>
       <p>{t('rosterScreen.deleteHeldSays')}</p>
-      {task === undefined || task.amount === undefined ? null : (
-        <p>
+      {payments.map((one) => (
+        <p key={one.line}>
           {t('rosterScreen.deleteHeldPayment', {
-            dated: formatNumericDate(task.since),
-            amount: `${money(task.amount, locale)} RSD`,
-            season: task.season ?? '',
+            dated: formatNumericDate(one.since),
+            amount: `${money(one.amount, locale)} RSD`,
+            season: one.season,
           })}
         </p>
-      )}
+      ))}
     </Prompt>
   )
 }

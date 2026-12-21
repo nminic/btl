@@ -447,6 +447,7 @@ function WaitingLine({
   /* ALREADY RECORDED, AND STILL HERE (owner, 26.10.2026): „ostaje na spisku sa oznakom „Već evidentirano"
      i dugmetom „Nije članarina"". Nothing to book, so no choice of a member and no „Potvrdi"; only the closing. */
   const recorded = one.state === 'alreadyRecorded' ? one.member : null
+  const why: string | undefined = WHY_IT_WAITS[one.waitsBecause]
   const boxId = `line-member-${one.id}`
   const saidId = `line-member-said-${one.id}`
   const detailsId = `line-details-${one.id}`
@@ -522,9 +523,9 @@ function WaitingLine({
 
       <td className="statement__why">
         {recorded === null
-          ? WHY_IT_WAITS[one.waitsBecause] === undefined
+          ? why === undefined
             ? one.waitsBecause
-            : t(WHY_IT_WAITS[one.waitsBecause] ?? '')
+            : t(why)
           : t('review.statement.alreadyLine', { whose: whose(recorded), season: one.season })}
       </td>
 

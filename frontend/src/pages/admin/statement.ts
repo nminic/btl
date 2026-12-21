@@ -168,6 +168,20 @@ export const WHY_IT_WAITS: Record<string, string> = {
  */
 export type LineGroup = 'reliable' | 'manual' | 'notAFee' | 'already'
 
+/**
+ * WHOM A LINE THAT WAITS IS ABOUT, when it is about one man: the member who already holds the season of a line
+ * „already recorded”, or the one candidate; null for a line naming nobody or several, which „Ispravi” settles first.
+ */
+export function whomItIsAbout(line: StatementLine): Candidate | null {
+  if (line.state === 'alreadyRecorded') {
+    return line.member
+  }
+
+  const [one, ...more] = line.candidates
+
+  return one === undefined || more.length > 0 ? null : one
+}
+
 export function groupOf(line: StatementLine): LineGroup {
   if (line.state === 'alreadyRecorded') {
     return 'already'

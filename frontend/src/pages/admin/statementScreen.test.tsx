@@ -258,7 +258,10 @@ describe('the statement box', () => {
         json({
           number: 4,
           dated: '2026-10-26',
-          lines: [aLine({ state: 'booked', member: DUSKO, reference: '2027000004', waitsBecause: null })],
+          lines: [
+            aLine({ state: 'booked', member: DUSKO, reference: '2027000004', waitsBecause: null }),
+            aLine({ id: 2, state: 'credited', member: DUSKO, amount: 2400, waitsBecause: null }),
+          ],
         }),
     })
     const user = setupUser()
@@ -267,6 +270,8 @@ describe('the statement box', () => {
     await user.upload(await screen.findByLabelText('Izaberi PDF izvoda'), A_PDF())
 
     expect(await screen.findByText('Već proknjiženo: Duško Kunić (000004), Beograd, 4.200 RSD')).toBeVisible()
+    /* AND A LINE CREDITED WHOLE TO THE BALANCE OF AN EXEMPT MEMBER (owner, 20.12.2026). */
+    expect(screen.getByText('Upisano u balans: Duško Kunić (000004), Beograd, 2.400 RSD')).toBeVisible()
     await waitFor(() =>
       expect(asked.filter((one) => one.path === STATEMENT_LINES).length).toBeGreaterThanOrEqual(2),
     )

@@ -440,7 +440,7 @@ async function theWaitingLines(admin: Person): Promise<{ id: number; payer: stri
 }
 
 test.describe('C3: a statement of the bank, sent through the screen, read by the server and settled line by line', () => {
-  test('C3: the superadmin sends a statement, the one payment whose reference names a member and the season on sale for what he owes is booked by itself, the rest wait with their reasons, and „Nije članarina" closes one line and no other', async ({ browser }) => {
+  test('C3: the superadmin sends a statement, nothing is booked by itself, the reliable lines are booked when he confirms them, the rest wait with their reasons, and „Nije članarina" closes one line and no other', async ({ browser }) => {
     test.setTimeout(300_000)
 
     const admin = theSuperadminOf(state)
@@ -523,20 +523,33 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
       expect(answered.status(), `what POST /api/statements answered: ${await whatItSaid(answered)}`).toBe(200)
       expect(new URL(answered.url()).origin, 'the statement did not go through nginx').toBe(new URL(state.portal).origin)
 
-      /* THE SCREEN SAYS WHAT THE SERVER MADE OF IT: two booked by itself, four waiting, none recorded before. */
+      /* THE SCREEN SAYS WHAT THE SERVER MADE OF IT: nothing booked by itself (owner, 19.12.2026, „Uvoz izvoda ne knjiži
+         ništa sam”), eight lines waiting, three of them reliable, none recorded before. */
       const taken = new RegExp(
-        `^${literally(words('review.statement.taken', { number, dated: '\u0000', booked: 3, waiting: 5, already: 0 })).replace('\u0000', literally(`${dated}.`))}$`,
+        `^${literally(words('review.statement.taken', { number, dated: '\u0000', reliable: 3, waiting: 8, already: 0 })).replace('\u0000', literally(`${dated}.`))}$`,
       )
 
-      await shown(desk.page.getByRole('status').filter({ hasText: taken }), 'the screen does not say three payments were booked by itself and five wait')
-      await expect(
-        desk.page.getByRole('listitem').filter({ hasText: new RegExp(`^${literally(words('review.statement.bookedLine', { whose: '\u0000', amount: '\u0001' })).replace('\u0000', `${literally(byReference.name)}.*`).replace('\u0001', '.+')}$`) }),
-        'the screen does not say whose payment was booked by itself',
-      ).toHaveCount(1)
-      await expect(
-        desk.page.getByRole('listitem').filter({ hasText: new RegExp(`^${literally(words('review.statement.bookedLine', { whose: '\u0000', amount: '\u0001' })).replace('\u0000', '.*').replace('\u0001', '.+')}$`) }),
-        'the screen does not say that exactly three payments were booked by itself',
-      ).toHaveCount(3)
+      await shown(desk.page.getByRole('status').filter({ hasText: taken }), 'the screen does not say eight payments wait, three of them reliable')
+
+      for (const member of [byReference, byNameWithANumber, namedByTheReference]) {
+        expect((await hisRecord(member.person)).active, `${member.name} was booked by the taking itself`).toBe(false)
+      }
+
+      /* „POTVRDI SVE POUZDANE (N)”, as the window of the screen Takmičari sends it: the three reliable lines and no other. */
+      const reliable = (await theWaitingLines(admin)).filter((one) =>
+        [byReference.name, byNameWithANumber.name, namedByThePayer.name].includes(one.payer),
+      )
+
+      expect(reliable, 'the route does not serve the three reliable lines').toHaveLength(3)
+
+      const confirmed = await admin.send('POST', '/api/statements/lines/confirm-reliable', { lines: reliable.map((one) => one.id) })
+      const outcomes: unknown = confirmed.json()
+
+      expect(
+        (Array.isArray(outcomes) ? outcomes : []).map((one: unknown) => (typeof one === 'object' && one !== null && 'outcome' in one ? one.outcome : null)),
+        'the group did not book the three reliable lines',
+      ).toEqual(['booked', 'booked', 'booked'])
+      await desk.page.reload()
 
       /* THE ONE BOOKED IS A MEMBER OF THE SEASON ON SALE, AND THE OTHERS ARE NOT. */
       expect(await hisRecord(byReference.person), 'the payment whose reference names him and the season on sale did not make him a member of it').toMatchObject({ active: true, membershipSeason: season })
@@ -563,16 +576,16 @@ test.describe('C3: a statement of the bank, sent through the screen, read by the
       const table = desk.page.getByRole('table', { name: new RegExp(`^${literally(words('review.statement.waitingTitle'))}`) })
 
       for (const [payer, why] of [
-        [nobody, 'noReference'],
+        [nobody, 'nobodyNamed'],
         [anotherSeason.name, 'anotherSeason'],
-        [byName.name, 'noReference'],
+        [byName.name, 'noNumber'],
         [inEuro.name, 'notInDinars'],
         [paysLess.name, 'notTheExpectedAmount'],
       ] as const) {
         expect(await theCellUnder(table, theRowWith(table, payer), words('review.statement.columns.why')), `the line of ${payer} waits for another reason`).toBe(words(`review.statement.why.${why}`))
       }
 
-      await expect(theRowWith(table, byReference.name), 'the line booked by itself still waits').toHaveCount(0)
+      await expect(theRowWith(table, byReference.name), 'the line booked by the group still waits').toHaveCount(0)
 
       /* „NIJE ČLANARINA" ON THE STRANGER'S LINE: it is closed, and every other line still waits. */
       const before = (await theWaitingLines(admin)).filter((one) => [nobody, anotherSeason.name, byName.name, inEuro.name, paysLess.name].includes(one.payer))

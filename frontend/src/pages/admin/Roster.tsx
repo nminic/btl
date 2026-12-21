@@ -53,7 +53,9 @@ import {
   withTheTasksShown,
   tableColumns,
   dueOf,
+  pairedPaymentsOf,
   type Operational,
+  type PairedPayment,
   type RosterColumn,
 } from './rosterList'
 import {
@@ -86,10 +88,17 @@ const RIGHT_OF: Record<RosterTaskKind, string> = {
 
 /** Every window a row can open, one at a time. */
 type Opened =
-  | { act: 'activate'; row: RosterRow; due: MembershipDue; task?: RosterTask & { payer?: string } }
+  | {
+      act: 'activate'
+      row: RosterRow
+      due: MembershipDue
+      task?: RosterTask & { payer?: string }
+      /** Opened from the window of a statement, which it goes back to. */
+      fromStatement?: boolean
+    }
   | { act: 'statement' }
-  | { act: 'decide'; row: RosterRow; line: StatementLine }
-  | { act: 'deleteHeld'; row: RosterRow; task: RosterTask | undefined }
+  | { act: 'credit'; row: RosterRow; line: StatementLine }
+  | { act: 'deleteHeld'; row: RosterRow; payments: PairedPayment[] }
   | { act: 'cancel'; row: RosterRow & { memberNumber: string }; season: number; basis: MembershipBasis }
   | { act: 'grant' | 'toTheExemption'; row: RosterRow & { memberNumber: string }; season: number }
   | { act: 'seasons'; row: RosterRow & { memberNumber: string } }
@@ -226,17 +235,24 @@ export function Roster() {
     }
 
     const close = () => setOpened(null)
+    /* Back to the window of a statement after a decision it opened, with the list read again. */
+    const back = (words: ReactNode) => {
+      settled(words)
+      setOpened({ act: 'statement' })
+    }
 
     switch (opened.act) {
       case 'activate':
+        /* OPENED FROM A ROW, its line is his, and „Odveži stavku” stands; opened from the window of a statement through
+           „Potvrdi” or „Ispravi”, the line is not necessarily his, so it does not, and both ways lead back there. */
         return (
           <RosterActivation
             due={opened.due}
             season={roster.seasonOnSale}
             line={opened.task}
-            onDone={() => settled(t('admin.paymentRecorded'))}
-            onClose={close}
-            onUnbound={() => settled(t('rosterScreen.unbound'))}
+            onDone={() => (opened.fromStatement === true ? back(t('admin.paymentRecorded')) : settled(t('admin.paymentRecorded')))}
+            onClose={opened.fromStatement === true ? () => setOpened({ act: 'statement' }) : close}
+            onUnbound={opened.fromStatement === true ? undefined : () => settled(t('rosterScreen.unbound'))}
           />
         )
       case 'statement':
@@ -244,56 +260,45 @@ export function Roster() {
           <RosterStatement
             rows={roster.competitors}
             onDecide={(line, competitorId) => {
+              /* THE WINDOW OF THE DECISION: an exempt man's payment goes whole onto his balance (owner, 20.12.2026), any
+                 other's is the activation of the season on sale with the line written in. A man who is not on the list
+                 (the history of races) is nobody a payment can be booked to, and nothing opens. */
               const row = roster.competitors.find((one) => one.competitorId === competitorId)
+              const due = row === undefined ? null : dueOf(row)
 
-              if (row !== undefined) {
-                setOpened({ act: 'decide', row, line })
+              if (row !== undefined && heldIn(row, roster.seasonOnSale)?.basis === 'feeExempt') {
+                setOpened({ act: 'credit', row, line })
+              } else if (row !== undefined && due !== null) {
+                setOpened({
+                  act: 'activate',
+                  row,
+                  due,
+                  task: { kind: 'payment', since: line.dated, line: line.id, amount: line.amount, season: line.season, payer: line.payer },
+                  fromStatement: true,
+                })
               }
             }}
             onClose={(changed) => (changed ? settled(null) : close())}
           />
         )
-      case 'decide': {
-        /* THE WINDOW OF THE DECISION OPENED FROM A LINE OF A STATEMENT: an exempt man's payment goes whole onto his
-           balance (owner, 20.12.2026), any other's is the activation of the season on sale with the line written in.
-           Back to the window of the statement either way, with the list read again. */
-        const back = (words: ReactNode) => {
-          settled(words)
-          setOpened({ act: 'statement' })
-        }
-        const due = dueOf(opened.row)
-        const line = opened.line
-
-        return heldIn(opened.row, roster.seasonOnSale)?.basis === 'feeExempt' ? (
+      case 'credit':
+        return (
           <RosterCredit
             row={opened.row}
-            line={line}
+            line={opened.line}
             season={roster.seasonOnSale}
             onDone={() => back(t('rosterScreen.credited'))}
             onClose={() => setOpened({ act: 'statement' })}
           />
-        ) : due === null ? null : (
-          <RosterActivation
-            due={due}
-            season={roster.seasonOnSale}
-            line={{ kind: 'payment', since: line.dated, line: line.id, amount: line.amount, season: line.season, payer: line.payer }}
-            onDone={() => back(t('admin.paymentRecorded'))}
-            onClose={() => setOpened({ act: 'statement' })}
-          />
         )
-      }
       case 'deleteHeld':
+        /* „Pregledaj uplatu” opens the window of a statement, where the paired line stands with „Potvrdi”, „Ispravi” and
+           „Nije članarina”; „Odveži stavku” stands on the row's own „Potvrdi uplatu”. */
         return (
           <RosterDeleteHeld
             row={opened.row}
-            task={opened.task}
-            onReview={() => {
-              const due = dueOf(opened.row)
-
-              if (due !== null && opened.task !== undefined) {
-                setOpened({ act: 'activate', row: opened.row, due, task: opened.task })
-              }
-            }}
+            payments={opened.payments}
+            onReview={() => setOpened({ act: 'statement' })}
             onClose={close}
           />
         )
@@ -515,7 +520,7 @@ function RosterLine({
   /* THE LINES OF A STATEMENT PAIRED WITH HIM, by the season each was taken for: the one of the chosen season is
      „2027 · Potvrdi uplatu” in the first line of the column, the others go in the second, „Uplata 2028” or „Uplate
      (N)”, „svaka uplata u prikazu nosi svoju godinu” (owner, 20.12.2026, „Sezone”). */
-  const payments = row.tasks.filter((task) => task.kind === 'payment')
+  const payments = pairedPaymentsOf(row)
   const paymentHere = payments.find((task) => task.season === season)
   const paymentsElsewhere = payments.filter((task) => task.season !== season)
 
@@ -713,29 +718,33 @@ function RosterLine({
           {t('rosterScreen.allSeasons')}
         </button>
       ) : null
+    /* ONE LINE OF ANOTHER SEASON IS „Uplata 2028”, opening his activation with it; MORE ARE „Uplate (N)”, opening the
+       window of a statement, where each carries its year. */
     const elsewhere =
-      !mayChange || due === null || paymentsElsewhere.length === 0 ? null : paymentsElsewhere.length === 1 ? (
-        <button
-          type="button"
-          className="roster__action roster__action--attention"
-          onClick={() => onOpen({ act: 'activate', row, due, task: paymentsElsewhere[0] })}
-        >
-          {t('rosterScreen.paymentOf', { season: paymentsElsewhere[0]?.season ?? '' })}
-        </button>
-      ) : (
-        <button
-          type="button"
-          className="roster__action roster__action--attention"
-          onClick={() => onOpen({ act: 'statement' })}
-        >
-          {t('rosterScreen.paymentsOf', { count: paymentsElsewhere.length })}
-        </button>
-      )
+      !mayChange || due === null
+        ? null
+        : paymentsElsewhere.length > 1
+          ? (
+              <button type="button" className="roster__action roster__action--attention" onClick={() => onOpen({ act: 'statement' })}>
+                {t('rosterScreen.paymentsOf', { count: paymentsElsewhere.length })}
+              </button>
+            )
+          : paymentsElsewhere.map((one) => (
+              <button
+                key={one.line}
+                type="button"
+                className="roster__action roster__action--attention"
+                onClick={() => onOpen({ act: 'activate', row, due, task: one })}
+              >
+                {t('rosterScreen.paymentOf', { season: one.season })}
+              </button>
+            ))
+    const anyElsewhere = paymentsElsewhere.length > 0 && elsewhere !== null
 
-    return seasons === null || elsewhere === null ? (seasons ?? elsewhere) : (
+    return seasons === null && !anyElsewhere ? null : (
       <>
         {seasons}
-        <span aria-hidden="true"> · </span>
+        {seasons !== null && anyElsewhere && <span aria-hidden="true"> · </span>}
         {elsewhere}
       </>
     )
@@ -801,6 +810,7 @@ function RosterLine({
        19.12.2026: „za nepotvrđenu prijavu ostaje u tabeli”), and only where the route would let it through
        (`mayBeDeleted`). „Podsetnik za uplatu” is phase 4, and its place stays. */
     if (unconfirmed(row) && row.aPaymentHoldsTheDeletion === true) {
+      /* EVERY PAYMENT PAIRED WITH HIM is named in the window, so no one of them has to be chosen here. */
       /* „DOK OSOBA IMA UPARENU NEPOTVRĐENU UPLATU, „OBRIŠI PRIJAVU” JE PRIGUŠENO” (owner, 20.12.2026, R2): the place
          stays and says why, and the window it opens names the payment. */
       return (
@@ -808,7 +818,7 @@ function RosterLine({
           type="button"
           className="roster__action roster__action--held"
           aria-label={t('rosterScreen.deleteHeldOf', { name: whose })}
-          onClick={() => onOpen({ act: 'deleteHeld', row, task: payments[0] })}
+          onClick={() => onOpen({ act: 'deleteHeld', row, payments })}
         >
           {t('rosterScreen.deleteRegistration')}
         </button>
