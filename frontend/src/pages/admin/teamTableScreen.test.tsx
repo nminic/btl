@@ -439,6 +439,9 @@ describe('the screen „Timovi”', () => {
     renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
     await table()
 
+    /* WHILE THE EDITOR'S LOGO WAITS THE ROW OFFERS ONLY „Odobri logo" (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3
+       (PR 946)", (b)): the administration decides on his first, and only then can it set its own. */
+    expect(within(rowOf('Nišavski maraton klub')).queryByRole('button', { name: /^(Logo|Dodaj logo)$/ })).toBeNull()
     await user.click(within(rowOf('Nišavski maraton klub')).getByRole('button', { name: 'Odobri logo' }))
     const logo = await screen.findByRole('dialog', { name: 'Logo tima: Nišavski maraton klub' })
     await user.click(within(logo).getByRole('button', { name: 'Zatvori' }))

@@ -563,17 +563,14 @@ if (windowIsOpen) {
       expect((await checker.person.send('GET', `/api/verification/${String(cards[0]?.id)}/photo`)).status, 'the moderator over the teams is not served the logo that waits').toBe(200)
       expect((await withoutTheRight.send('GET', `/api/verification/${String(cards[0]?.id)}/photo`)).status, 'a moderator without queue:teams is served the logo that waits').toBe(404)
 
-      /* THE ADMINISTRATION SETS ITS OWN WHILE HIS WAITS: it stands at once, and his still waits. */
-      await opensTheLogoOfTheTeam(desk, name)
+      /* WHILE HIS WAITS THE ROW OFFERS ONLY „Odobri logo" (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)", (b)): the
+         administration decides on the editor's logo first, and only then can it set its own, so there are never two logos in play. */
+      const row = await theRowOfTheTeam(desk, name)
 
-      const set = await theAdministrationSetsALogo(desk, team, theirs)
+      await expect(row.getByRole('button', { name: words('teamTable.approveLogo'), exact: true }), 'the row of a team whose editor\'s logo waits does not offer „Odobri logo"').toHaveCount(1)
+      await expect(row.getByRole('button', { name: new RegExp(`^(${literally(words('teamTable.logo'))}|${literally(words('teamTable.addLogo'))})$`) }), 'the row of a team whose editor\'s logo waits offers to set another logo').toHaveCount(0)
 
-      expect(set.status(), `what „Sačuvaj logo" answered: ${await whatItSaid(set)}`).toBeLessThan(300)
-      expect(await thePublicLogoOf(team.id), 'the administration\'s logo does not stand at once').toBe(theDigestOf(theirs))
-      expect(ofTheTeam(await theTeamsQueue(checker.person), team, 'teamLogo').map((one) => one.id), 'the editor\'s logo left the queue when the administration set its own').toEqual(cards.map((one) => one.id))
-      expect((await theLogosHeIsServed(editor, team)).waiting, 'the editor\'s logo stopped waiting when the administration set its own').toBe(theDigestOf(his))
-
-      /* THE APPROVAL, THROUGH THE QUEUE OF TEAMS: his logo goes up over the administration's, and he is told nothing. */
+      /* THE APPROVAL, THROUGH THE QUEUE OF TEAMS: his logo goes up, and he is told nothing. */
       const told = (await hisInbox(editor.person)).length
 
       const card = (await theCardOfTheItem(moderator, state.portal, name, 'teamTable.approveLogo')).filter({ hasText: words('verification.teamLogo') })
@@ -602,6 +599,14 @@ if (windowIsOpen) {
 
       expect(taking.status(), `what the editor's „Ukloni logo" answered: ${await whatItSaid(taking)}`).toBeLessThan(300)
       expect(await thePublicLogoOf(team.id), 'the logo the editor took down is still served').toBe('')
+
+      /* NOW THE ADMINISTRATION SETS ITS OWN: the editor's is decided and taken down, so the row offers to add a logo again, and the administration's stands at once. */
+      await opensTheLogoOfTheTeam(desk, name)
+
+      const set = await theAdministrationSetsALogo(desk, team, theirs)
+
+      expect(set.status(), `what „Sačuvaj logo" answered: ${await whatItSaid(set)}`).toBeLessThan(300)
+      expect(await thePublicLogoOf(team.id), 'the administration\'s logo does not stand at once').toBe(theDigestOf(theirs))
     })
   })
 }
