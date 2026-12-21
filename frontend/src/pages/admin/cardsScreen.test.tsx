@@ -304,6 +304,25 @@ describe('the text on a card', () => {
   }, SLOW)
 })
 
+describe('a card whose sender is nobody in the record', () => {
+  it('says so in the line under the name, in the window of its proposal', async () => {
+    /* A row may be about nobody in the record at all (V9): the member was deleted after the proposal was sent. */
+    const server = aQueueOf([{ ...TIMOK, who: '', memberNumber: '' }])
+
+    try {
+      const user = setupUser()
+
+      renderAt('/sr/administracija/timovi', 'superadmin')
+
+      const card = within(await openTheCardOf(user, /Timočki vukovi/))
+
+      expect(card.getByText(new RegExp(`^${sr.verification.sentByAnonymous}`))).toBeVisible()
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+})
+
 describe('„Odobri sve" on the cards', () => {
   it('takes a long text whose end was never opened, and skips a picture that has not been seen', async () => {
     const lines = measuringTheLines()

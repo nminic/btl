@@ -1946,8 +1946,6 @@
     "title": "Podaci"
   },
   "verification": {
-    "waitingForMembers": "Odluka čeka spisak članova, da bi se znalo da li podnosilac već ima tim.",
-    "membersFailed": "Spisak članova se ne može učitati, pa odluka nije moguća. Osveži stranu.",
     "teamMemberHasTeam": "Podnosilac je već u timu, pa se predlog ne može odobriti.",
     "teamGone": "Tim je u međuvremenu obrisan. Odbij izmenu uz objašnjenje.",
     "teamNotYours": "Ovu izmenu je poslao član koji više ne vodi taj tim. Odbij izmenu uz objašnjenje.",

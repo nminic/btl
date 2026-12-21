@@ -41,7 +41,7 @@ import { Person } from './support/portal.ts'
 import { aModeratorWith, digestIn, theDigestOf, theModeratorWithoutTheRight } from './support/profile.ts'
 import { THE_WINDOW_IS_OPEN_ON } from './support/seed.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
-import { aCountry, aTeamOf, theTeamNamed, type PublicTeam } from './support/teams.ts'
+import { aCountry, aTeamOf, theCardOfTheItem, theTeamNamed, type PublicTeam } from './support/teams.ts'
 import { press, quiet, shown, withVisits } from './support/visits.ts'
 import { words } from './support/words.ts'
 
@@ -419,7 +419,8 @@ if (windowIsOpen) {
 
     const his = await aVisitorWith(browser, state, editor.session)
     const member = await aVisitorWith(browser, state, inside.session)
-    const moderator = await aVisitorWith(browser, state, checker.session)
+    /* The one who decides is the superadmin: the screen „Timovi” is his alone (phase 3, 21.12.2026). */
+    const moderator = await aVisitor(browser, state, 'superadmin')
     const visitor = await aVisitor(browser, state)
 
     await withVisits([his, member, moderator, visitor], async () => {
@@ -468,12 +469,10 @@ if (windowIsOpen) {
         'a moderator without queue:teams decided the change of a team',
       ).toBe(404)
 
-      /* THE APPROVAL, THROUGH THE SCREEN OF THE QUEUE OF TEAMS, writes into this team and no other. */
-      await open(moderator, `${state.portal}/sr/administracija/verifikacija/timovi`)
+      /* THE APPROVAL, IN THE WINDOW OF THE CHANGE OVER THE SCREEN „TIMOVI”, writes into this team and no other. */
+      const card = (await theCardOfTheItem(moderator, state.portal, name, 'teamTable.approveEdit')).filter({ hasText: second })
 
-      const card = moderator.page.getByRole('listitem').filter({ hasText: second })
-
-      await expect(card, 'the queue of teams does not draw the change once').toHaveCount(1)
+      await expect(card, 'the window of the change does not draw it once').toHaveCount(1)
 
       const decided = await writesTo(moderator.page, /^\/api\/verification\/\d+\/decision$/, 'POST', card.getByRole('button', { name: words('review.approve'), exact: true }))
 
@@ -507,7 +506,8 @@ if (windowIsOpen) {
 
     const editing = await aVisitorWith(browser, state, editor.session)
     const desk = await aVisitor(browser, state, 'superadmin')
-    const moderator = await aVisitorWith(browser, state, checker.session)
+    /* The one who decides is the superadmin: the screen „Timovi” is his alone (phase 3, 21.12.2026). */
+    const moderator = await aVisitor(browser, state, 'superadmin')
 
     await withVisits([editing, desk, moderator], async () => {
       /* THE EDITOR SENDS HIS LOGO, ON THE PAGE OF THE CHANGE, IN ITS OWN BOX. */
@@ -557,11 +557,9 @@ if (windowIsOpen) {
       /* THE APPROVAL, THROUGH THE QUEUE OF TEAMS: his logo goes up over the administration's, and he is told nothing. */
       const told = (await hisInbox(editor.person)).length
 
-      await open(moderator, `${state.portal}/sr/administracija/verifikacija/timovi`)
+      const card = (await theCardOfTheItem(moderator, state.portal, name, 'teamTable.approveLogo')).filter({ hasText: words('verification.teamLogo') })
 
-      const card = moderator.page.getByRole('listitem').filter({ hasText: words('verification.teamLogo') }).filter({ hasText: name })
-
-      await expect(card, 'the queue of teams does not draw the editor\'s logo once').toHaveCount(1)
+      await expect(card, 'the window of the logo does not draw the editor\'s logo once').toHaveCount(1)
 
       const decided = await writesTo(moderator.page, /^\/api\/verification\/\d+\/decision$/, 'POST', card.getByRole('button', { name: words('review.approve'), exact: true }))
 
