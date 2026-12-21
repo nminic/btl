@@ -1207,8 +1207,10 @@ export function PendingQueue({
         /* A LOGO OF A MEMBER WHO NO LONGER RUNS THE TEAM IS LEFT OUT, BY CLICK AND BY KEY ALIKE. The state is reachable: the
            administration changes the organiser while the logo waits (`TeamTable`'s „Podaci tima”), and the button says
            `aria-disabled` but a press on it, and the letter O, still reach `approveOne`, which asks only this walk. This skip
-           is the one place that holds the rule on the screen; the route holds it too (`VerificationWriteApi`,
-           `THE_LOGO_IS_NOT_OF_ITS_EDITOR`). */
+           is the one place the rule is held: the route does not hold it (`TeamLogoApiTest`,
+           `anApprovedLogoStandsOnTheTeamTheRowNamesWithTheModeratorsCircle`, approves the logo of a member who has left
+           the team, and the rule is the derived one of 25.11.2026, not a sentence of the owner's), so it stands beside
+           the button, the key and the walk and nowhere else. */
         if (isTeamLogo(one) && logoRefusal(one, teams, allMembers) !== null) {
           continue
         }
