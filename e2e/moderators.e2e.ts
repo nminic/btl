@@ -299,10 +299,10 @@ test('A2: the superadmin names a moderator, his letter sets his password, he wor
 
     expect(await whatTheServerSays(him), 'what the server says of him once he is given a right').toEqual({ status: 200, role: 'moderator', rights: ['entity:events'] })
 
-    /* WITH IT: the routes of the events, and not the screen of leagues. The way in is not shown to him since phase 4 of
-       „Događaji”: the box of the events opens no screen until the rights are carried over by page (the boundary below). */
+    /* WITH IT: the way in, the routes of the events, and not the screen of leagues. The way in is still shown to him (CI,
+       22.12.2026), and the screen of the events is not his since phase 4 of „Događaji” (the boundary below). */
     await open(his, `${state.portal}/sr`)
-    await expect(theWayIn(his.page), 'a moderator whose only box is the events is shown the way into administration').toHaveCount(0)
+    await expect(theWayIn(his.page).first(), 'a moderator with a right is not shown the way into administration').toBeAttached()
     await open(his, `${state.portal}/sr/administracija/lige`)
     expect(whereItEnded(his), 'a moderator over the events was let into the screen of leagues').toBe('/sr')
     /* A BOUNDARY SINCE PHASE 4 OF „DOGAĐAJI” (21.12.2026), written down and not decided: the address of the events is the
