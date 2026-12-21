@@ -647,6 +647,21 @@ describe('a new sponsor, in one window with its logo', () => {
     expect(sent instanceof FormData ? sent.get('picture') : null).toBe(A_PNG)
   }, SLOW)
 
+  it('says only that the sponsor is saved where the answer to the write names no address for its logo, and sends no logo', async () => {
+    const user = setupUser()
+    const asked = serving(EVERY, (path) => (path === '/api/sponsors' ? json({}, 201) : did()))
+
+    drawn()
+    await theList()
+    await user.click(screen.getByRole('button', { name: 'Novi sponzor' }))
+    await typeANewOne(user)
+    await user.upload(screen.getByLabelText('Logo (PNG, WebP ili JPEG, sa providnom pozadinom)'), A_PNG)
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+
+    expect(await screen.findByText('Sponzor je sačuvan.')).toBeVisible()
+    expect(writes(asked).map((one) => one.path)).toEqual(['/api/sponsors'])
+  }, SLOW)
+
   it('keeps the sponsor and says so where the logo is refused, in the window of its logo, and enters it once', async () => {
     const user = setupUser()
     const asked = serving(EVERY, (path) => (path === '/api/sponsors' ? json({ id: 9 }, 201) : refused('thisIsNotAPicture')))
