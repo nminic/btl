@@ -9,7 +9,7 @@ import { formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { EVENT_TABLE_PATH } from './eventTableList'
 import { useMayOpen, usePermittedEntities } from './mayOpen'
-import { QUEUE } from './queues'
+import { QUEUE, standsInTheStrip } from './queues'
 import { useQueueCounts } from './useQueueCounts'
 import { ROSTER_PATH } from './rosterList'
 import { useRosterCount } from './useRosterCount'
@@ -353,10 +353,11 @@ function useDrawnSections(): Drawn[] {
       items: [
         /* „NOVI TIMOVI” IS NOT A ROW ANY MORE (the plan of 20.12.2026, phase 3: „tek onda nestaju stavka „Novi timovi” i stari
            ekrani”): what waited there waits in the view „Zahteva akciju” of the screen „Timovi”, and the number beside
-           it is counted from the same two files. The queue still counts for the number beside „Administracija” and in the
-           choice of where it opens (`useQueueCounts`), which is the one place the header is counted. */
+           it is counted from the same two files. The header counts that number and not the queue (`standsInTheStrip`, `app/Shell`),
+           so the header is the sum of the numbers drawn here; the queue still counts in the choice of where administration
+           opens (`useQueueCounts`). */
         ...counted
-          .filter(({ queue }) => queue !== QUEUE.teams)
+          .filter(({ queue }) => standsInTheStrip(queue))
           .map(({ queue, count }) => ({
             path: queue.path,
             label: t(queue.labelKey),

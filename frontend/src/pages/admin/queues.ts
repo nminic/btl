@@ -184,6 +184,17 @@ export const QUEUE: { [K in QueueId]: Queue & { id: K } } = {
 export const QUEUES: Queue[] = PENDING_QUEUE_IDS.map((id) => QUEUE[id])
 
 /**
+ * WHETHER A QUEUE STANDS AS A ROW OF THE STRIP BESIDE ADMINISTRATION, which is every queue but „Novi timovi" (the plan of
+ * 20.12.2026, phase 3: what waited there waits in the view „Zahteva akciju" of the screen „Timovi", whose number is counted in
+ * rows, `useTeamTableCount`). The one place the strip (`SectionNav`) and the number in the header (`app/Shell`) both read it,
+ * so the header is the sum of the numbers the strip draws and the two cannot part (owner, 21.12.2026, PDL „ODLUKE
+ * 21.12.2026 … Timovi faza 3 (PR 946)", (c): „Zaglavlje „Administracija N" je zbir brojeva koji stoje uz stavke trake").
+ */
+export function standsInTheStrip(queue: Queue): boolean {
+  return queue.id !== QUEUE.teams.id
+}
+
+/**
  * Whether this item can be handed back at all.
  *
  * One queue asks for a reason the member is meant to act on, and there the

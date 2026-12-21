@@ -183,22 +183,23 @@ describe('the number beside „Timovi”', () => {
     server.stop()
   }, SLOW)
 
-  it('does not change the number in the header, which counts the four waiting items of the teams although the strip no longer draws their row', async () => {
+  it('carries in the header the sum of the numbers the strip draws, and so counts the three rows of the teams and not their four items', async () => {
     const server = serving([PROPOSAL, EDIT, LOGO_OF_ANOTHER, LOGO_OF_THE_SAME])
     renderAt('/sr/administracija/clanovi', 'superadmin')
 
     await waitFor(() => expect(entry()).toHaveAccessibleName('Timovi, 3 na čekanju'))
 
-    /* The header is the sum of the numbers beside the other entries of the strip (the queues, and „Takmičari”) and of what
-       waits for the teams, which since phase 3 has no row of its own: the FOUR items (the number beside „Timovi” counts
-       rows, and a team with two things waiting is one) are counted once, by the queue, and the three rows are not added a
-       second time. */
+    /* THE HEADER IS THE SUM OF THE NUMBERS THE STRIP DRAWS (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)", (c):
+       „Zaglavlje „Administracija N" je zbir brojeva koji stoje uz stavke trake (Timovi po redovima, ostale stavke po svom
+       pravilu), pa se zaglavlje i traka nikad ne razilaze"). The teams are four items in three rows (a team with a logo of two
+       members waiting is one row), and the strip says three: the header says it once, and no number of the strip is missing
+       from it. It used to say four (review of PR 946, S3). */
     const said = (link: Element) => Number(/(\d+) na čekanju$/.exec(link.getAttribute('aria-label') ?? '')?.[1] ?? 0)
-    const others = [...document.querySelectorAll('.adminsection__link')].filter((one) => one !== entry()).map(said)
+    const strip = [...document.querySelectorAll('.adminsection__link')].map(said)
     const header = await screen.findByRole('link', { name: /^Administracija, \d+ na čekanju$/ })
 
-    expect(others.reduce((one, other) => one + other, 0)).toBeGreaterThanOrEqual(4)
-    expect(said(header)).toBe(others.reduce((one, other) => one + other, 0) + 4)
+    expect(said(entry() as Element), 'the number beside „Timovi" is its rows').toBe(3)
+    expect(said(header)).toBe(strip.reduce((one, other) => one + other, 0))
 
     server.stop()
   }, SLOW)
