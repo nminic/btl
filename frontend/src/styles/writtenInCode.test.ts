@@ -375,6 +375,11 @@ describe('what a screen says in its own voice', () => {
       'transform',
       'type',
       'unit',
+      /* WHICH SENTENCE OF THE DICTIONARY A DELETION SAYS OF WHAT ELSE GOES WITH IT, 21.12.2026, and it is machinery
+         rather than speech: the key of the sentence where the number is known (`words`) and where it is not
+         (`unknown`). A reader meets the sentence the key names, never the key. `admin/EventTableWindows.tsx`
+         (`GoesToo`) is the only thing that writes them. */
+      'unknown',
       /* The identity of a choice and never its words: a reader hears what stands between
          the tags of an `<option>`, which is a sentence of the dictionary in all four the
          portal writes. Three of those four carry an empty one, which this reading does
@@ -390,6 +395,8 @@ describe('what a screen says in its own voice', () => {
       'way',
       'why',
       'width',
+      /* The other half of `unknown` above: the key of the sentence where the number is known. */
+      'words',
       'x',
       'y',
     ])

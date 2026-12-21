@@ -227,6 +227,9 @@ const STAYS_A_WORD = new Map([
   ['sponsorTable.serbian', 'a word in the first line of the column Opis that opens „Podaci sponzora” (the plan of 21.12.2026, „Srpski · 143/200”)'],
   ['sponsorTable.english', 'a word in the second line of the column Opis (the plan of 21.12.2026, „Engleski · 165/200”)'],
   ['sponsorTable.addEnglish', 'a word in the second line of the column Opis (the plan of 21.12.2026, „Dodaj engleski”, prigušeno)'],
+  /* PHASE 2 (21.12.2026): the three decisions of a window of the work list, drawn as words in the window (the plan,
+     „Prozori”: „Odbij, uz razlog (V) Ispravi (I) Odobri (O)”), with the letter that presses each. */
+  ['review.keyed', 'the buttons of a window of the work list of „Događaji”, drawn as words with their letter (the plan of 20.12.2026, „Odbij, uz razlog (V) Ispravi (I) Odobri (O)”)'],
   ['teamTable.newTeam', 'the button at the end of the row of the search (owner, PDL P28a, 30.07.2026, „Dugme „Nov [entitet]” stoji na kraju reda u kom je pretraga”), as „Novi tim” of the old screen'],
   ['teamTable.clearSearch', 'a word under an empty result of the search (the plan of 20.12.2026, „Pretraga bez pogotka: … uz poništavanje pretrage”)'],
   ['teamTable.members', 'a word in the first line of the column Članovi that opens „Članovi tima” (the plan of 20.12.2026, „12 članova”, link)'],

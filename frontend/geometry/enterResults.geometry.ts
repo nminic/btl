@@ -358,7 +358,7 @@ for (const at of WIDTHS.filter(lined)) {
   test(`the time of a new race on an event of the calendar, ${label(at)}`, async ({ open }) => {
     const { page } = await open(at, '/sr/administracija/unos-rezultata', 'table.league-rows', ANSWERS)
 
-    await page.getByLabel(/^Događaj/).fill('Maraton maratona')
+    await page.getByRole('textbox', { name: /^Događaj/ }).fill('Maraton maratona')
     await page.getByRole('button', { name: /Maraton maratona – / }).first().click()
     await page.getByLabel(/^Naziv trke/).fill('Nova staza za merenje')
     await page.getByLabel(/^Vrsta trke/).selectOption('time')
@@ -405,7 +405,7 @@ for (const at of WIDTHS.filter(lined)) {
       '/api/events': [...everyEvent(), { ...Object(everyEvent()[0]), id: 99001, slug: 'jezero-jednog-izdanja-2026', name: 'Jezero jednog izdanja', date: '2026-03-07' }],
     })
 
-    await page.getByLabel(/^Događaj/).fill('Jezero jednog izdanja')
+    await page.getByRole('textbox', { name: /^Događaj/ }).fill('Jezero jednog izdanja')
     await page.getByRole('button', { name: /Jezero jednog izdanja – / }).first().click()
     await page.getByLabel(/^Datum trke/).click()
     await page.keyboard.press('Control+a')

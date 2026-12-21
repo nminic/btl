@@ -98,6 +98,17 @@ afterEach(() => {
   }
 })
 
+/* PHASE 1 IS READ WITH NOTHING WAITING: since phase 2 the screen opens on „Zahteva akciju” when something waits (the
+   plan: „Ekran se otvara na „Zahteva akciju” kad nešto čeka, inače na „Događaji”, „Prošli””), and the sample holds four
+   comments waiting on events of the screen. What waits is read in `eventTableWork.test.tsx`. */
+beforeEach(() => {
+  serving((path) =>
+    path === '/api/verification'
+      ? new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } })
+      : null,
+  )
+})
+
 describe('the list', () => {
   it('opens on Prošli, the newest first and today among them, fifty to a page, with no training and no gathering', async () => {
     await opened()
