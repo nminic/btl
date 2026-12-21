@@ -475,13 +475,14 @@ describe('the window of the comments', () => {
 })
 
 describe('the window of the comments, past the first comment decided', () => {
-  /* Two comments waiting at the first event, the OLDER of them older than the report A and the other newer, so the list
-     runs: comment, report, comment. The window opens on the oldest comment. */
+  /* Two comments waiting at the first event, both older than the report A, so the list runs: comment, comment, report. The
+     window opens on the oldest comment, and the task right after it is the other comment, never the report. */
   const D1 = { ...D, id: '520', date: '2026-07-03', body: 'Prvi komentar koji čeka.' }
+  const D2 = { ...D, date: '2026-07-04' }
 
   it('stays on the comments of the event while another waits, so the second O decides the second comment and not the report', async () => {
     const user = setupUser()
-    const server = theServer([A, B, C, D1, D, E, F, G, H, I, J])
+    const server = theServer([A, B, C, D1, D2, E, F, G, H, I, J])
 
     await opened()
     await user.click(screen.getByRole('button', { name: `Komentari na čekanju: ${E1.name}, 2` }))
@@ -490,7 +491,7 @@ describe('the window of the comments, past the first comment decided', () => {
     expect(window).toHaveTextContent(D1.body)
     expect(window).toHaveTextContent(D.body)
     /* The window says where it goes on to when the last comment is decided: the next task of the list that is no comment of
-       this event, which is the report A (sent after D1 and before D). */
+       this event, which is the report A (sent after both comments). */
     expect(window).toHaveTextContent(`Sledeća: Ana Prva, ${R1.name}.`)
 
     const card = must(within(window).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'the first card')
