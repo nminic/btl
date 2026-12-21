@@ -197,7 +197,7 @@ for (const { at, name } of PHASE_3_WIDTHS) {
 
       await page.getByRole('button', { name: all }).click()
       await page
-        .getByRole('button', { name: /^(Obriši prijavu: Nikola Jovanović|Delete the registration: Nikola Jovanović)/ })
+        .getByRole('button', { name: /^(Obriši prijavu: Nikola Jovanović|Delete registration: Nikola Jovanović)/ })
         .click()
       await standsInside(page, 'the window of a deletion a payment holds')
       await picture(page, `brisanje-nije-dostupno-${language}-${name}.png`)
