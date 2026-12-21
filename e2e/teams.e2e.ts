@@ -38,7 +38,7 @@ import { aModeratorWith, theModeratorWithoutTheRight } from './support/profile.t
 import { literally, theCellUnder, theRowWith } from './support/reading.ts'
 import { THE_WINDOW_IS_OPEN_ON } from './support/seed.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
-import { aCountry, aTeamOf, theTeamNamed } from './support/teams.ts'
+import { aCountry, aTeamOf, theCardOfTheItem, theTeamNamed } from './support/teams.ts'
 import { press, quiet, shown, withVisits } from './support/visits.ts'
 import { words } from './support/words.ts'
 
@@ -155,7 +155,8 @@ if (windowIsOpen) {
     const laterName = aTeamName('Kasniji predlog')
 
     const his = await aVisitorWith(browser, state, founder.session)
-    const moderator = await aVisitorWith(browser, state, checker.session)
+    /* The one who decides is the superadmin: the screen „Timovi” is his alone (phase 3, 21.12.2026), and the route's own answers to a moderator are asked below through `checker`. */
+    const moderator = await aVisitor(browser, state, 'superadmin')
     const visitor = await aVisitor(browser, state)
 
     await withVisits([his, moderator, visitor], async () => {
@@ -216,12 +217,10 @@ if (windowIsOpen) {
         'a moderator without queue:teams decided a proposal of a team',
       ).toBe(404)
 
-      /* THE APPROVAL, THROUGH THE SCREEN OF THE QUEUE OF TEAMS. */
-      await open(moderator, `${state.portal}/sr/administracija/verifikacija/timovi`)
+      /* THE APPROVAL, IN THE WINDOW OF THE PROPOSAL OVER THE SCREEN „TIMOVI”. */
+      const card = await theCardOfTheItem(moderator, state.portal, name, 'teamTable.approveProposal')
 
-      const card = moderator.page.getByRole('listitem').filter({ hasText: name })
-
-      await expect(card, 'the queue of teams does not hold the proposal once').toHaveCount(1)
+      await expect(card, 'the window of the proposal does not hold its card once').toHaveCount(1)
       await expect(card, 'the card of the proposal does not name the member who proposed it').toContainText(founder.name)
 
       const decided = await writesTo(moderator.page, /^\/api\/verification\/\d+\/decision$/, 'POST', card.getByRole('button', { name: words('review.approve'), exact: true }))
@@ -237,10 +236,11 @@ if (windowIsOpen) {
       expect(holding(await hisInbox(later.person), laterName), 'a member whose proposal waits is told about it').toEqual([])
       expect((await served()).length, 'deciding the proposal measured decided another item of the queue of teams too, or none').toBe(ids.length - 1)
       expect(await served(), 'the item decided is still in the queue of teams').not.toContain(itemId)
-      await open(moderator, `${state.portal}/sr/administracija/verifikacija/timovi`)
-      await expect(moderator.page.getByRole('listitem').filter({ hasText: earlierName }), 'the proposal made before is not in the queue once').toHaveCount(1)
-      await expect(moderator.page.getByRole('listitem').filter({ hasText: laterName }), 'the proposal made after is not in the queue once').toHaveCount(1)
-      await expect(moderator.page.getByRole('listitem').filter({ hasText: name }), 'the proposal decided is still in the queue').toHaveCount(0)
+      await open(moderator, `${state.portal}/sr/administracija/timovi`)
+      await expect(moderator.page.getByRole('row').filter({ hasText: earlierName }), 'the proposal made before is not in the table once').toHaveCount(1)
+      await expect(moderator.page.getByRole('row').filter({ hasText: laterName }), 'the proposal made after is not in the table once').toHaveCount(1)
+      /* The one decided is a team now, so its row says no proposal waits in it. */
+      await expect(moderator.page.getByRole('row').filter({ hasText: name }).getByRole('button', { name: new RegExp(`^${literally(words('teamTable.approveProposal'))}`) }), 'the proposal decided still waits in the table').toHaveCount(0)
 
       /* PUBLIC, WITH ITS FOUNDER, COUNTED FROM THE SEASON AFTER THE DAY. */
       const team = await theTeamNamed(state, name)

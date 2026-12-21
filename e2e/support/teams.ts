@@ -6,9 +6,14 @@
  * held to the server by `public.e2e.ts`): PDL, „Prozor za osnivanje tima vezuje oba pozivaoca: i člana, i administraciju
  * kad tim pravi direktno." (26.09.2026). A case that needs one on another day is not made, never reached for by SQL.
  */
+import { expect, type Locator } from '@playwright/test'
 import { theSuperadmin, type Member } from './league.ts'
+import { open, type Visit } from './opening.ts'
 import { Person } from './portal.ts'
+import { literally } from './reading.ts'
 import { notMeasured, type State } from './stack.ts'
+import { press, shown } from './visits.ts'
+import { words } from './words.ts'
 
 export type PublicTeam = { id: number; slug: string; name: string }
 
@@ -59,4 +64,32 @@ export async function aTeamOf(state: State, name: string, organizer: Member): Pr
   }
 
   return team
+}
+
+/**
+ * THE CARD OF AN ITEM OF THE QUEUE OF TEAMS, in the window of its item over the screen „Timovi” (phase 3 of it, 21.12.2026: the queue „Novi
+ * timovi” is gone, and the screen is the superadmin's alone while the others are built).
+ *
+ * The row whose text carries `of` is looked up in the table, the action of its kind is pressed („Odobri predlog”, „Odobri izmenu”, „Odobri logo”;
+ * the name of a team that waits is the row's own), and the card is the list item of the window, which is the card of the old queue drawn once.
+ * Waits for what it opens, so a case that arrives before the answers do waits on them and not on the clock.
+ */
+export async function theCardOfTheItem(
+  visit: Visit,
+  portal: string,
+  of: string,
+  action: 'teamTable.approveProposal' | 'teamTable.approveEdit' | 'teamTable.approveLogo',
+): Promise<Locator> {
+  await open(visit, `${portal}/sr/administracija/timovi`)
+
+  const row = visit.page.getByRole('row').filter({ hasText: of })
+
+  await expect(row, `the table of teams does not hold ${of} once`).toHaveCount(1)
+  await press(row.getByRole('button', { name: new RegExp(`^${literally(words(action))}`) }))
+
+  const window = visit.page.getByRole('dialog', { name: /^(Predlog tima|Izmena tima|Logo tima):/ })
+
+  await shown(window, `the window of ${of} did not open`)
+
+  return window.getByRole('listitem')
 }

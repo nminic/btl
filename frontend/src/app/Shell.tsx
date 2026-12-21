@@ -5,8 +5,11 @@ import { DEV_TOOLS_IN_THIS_BUILD } from '../dev/tools'
 import { useI18n } from '../i18n/useI18n'
 import { useMayOpen, usePermittedQueues, useWhatTheCountsMayAsk } from '../pages/admin/mayOpen'
 import { usePendingForTheCount } from '../pages/admin/pending'
-import { notMembersYetIn, totalWaiting } from '../pages/admin/queues'
+import { carriesANumberInTheStrip, notMembersYetIn, totalWaiting } from '../pages/admin/queues'
 import { useRosterCount } from '../pages/admin/useRosterCount'
+import { EVENT_TABLE_PATH } from '../pages/admin/eventTableList'
+import { useEventTableCount } from '../pages/admin/useEventTableCount'
+import { useTeamTableCount } from '../pages/admin/useTeamTableCount'
 import { useRole } from '../roles/useRole'
 import { useServerIsStillBeingAsked } from '../session/useServerIsStillBeingAsked'
 import { useSession } from '../session/useSession'
@@ -89,14 +92,25 @@ function useWaiting(): number {
   /* AND THE WORK LIST OF THE SCREEN „TAKMIČARI”, for whoever may open it: „zaglavlje „Administracija N” ostaje
      zbir brojeva svih stavki” (owner's log, 19.12.2026, derived and told). Nought for everybody else. */
   const roster = useRosterCount() ?? 0
+  /* AND THE ROWS OF THE SCREEN „TIMOVI”, the very number the strip draws beside it (`useTeamTableCount`), and not the items of
+     the queue of teams, which the strip no longer names: „Zaglavlje „Administracija N” je zbir brojeva koji stoje uz stavke
+     trake" (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)", (c); review of PR 946, S3). A team with an edit and
+     two logos waiting is three items and one row, and the strip says 1. Nought for a reader who may not open the screen. */
+  const teamRows = useTeamTableCount() ?? 0
+  /* AND THE TASKS OF THE SCREEN „DOGAĐAJI”, the number the strip draws beside it (`useEventTableCount`). The rows „Rezultati” and
+     „Komentari” keep their place in the strip and lose their number, because the screen counts that work (`carriesANumberInTheStrip`):
+     so the header is the sum of what the strip shows and every task is counted once (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 …
+     Timovi faza 3 (PR 946)", (c) and (e); review of PR 946, round 2, V1). Nought for a reader who may not open the screen. */
+  const eventTasks = useEventTableCount() ?? 0
+  const eventsScreenCounts = useMayOpen()(EVENT_TABLE_PATH)
 
-  return roster + totalWaiting(
+  return roster + teamRows + eventTasks + totalWaiting(
     {
       notMembersYet: notMembersYetIn(dataOr(due, null)),
       items: dataOr(items, []),
       decisions,
     },
-    queues,
+    queues.filter((queue) => carriesANumberInTheStrip(queue, eventsScreenCounts)),
   )
 }
 

@@ -1,15 +1,16 @@
+import { theHeadingOfTheCard } from '../test/theCardOfTeams'
 import { SLOW } from '../test/slow'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import sr from '../i18n/sr.json'
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { JUNIOR, PRICES, PROCESSING_FEE_EUR } from '../data/pricing'
 import servedMembers from '../test/mock/members.json'
 import servedPrices from '../test/mock/pricing.json'
 import { refused, serverThat } from '../test/serverAnswers'
 import { translate } from '../i18n/translate'
 import { Decided } from '../test/decided'
-import { sayNo, sayYes } from '../test/deleteSheet'
+import { sayNo } from '../test/deleteSheet'
 import { at, first, must } from '../test/at'
 import { expectFrontPage, moderatorWith, renderAt } from '../test/render'
 import { unremarked } from '../test/stylesheet'
@@ -1184,8 +1185,10 @@ describe('payment payloads', () => {
 
     const sector = within(await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' }))
 
-    expect(sector.getByRole('link', { name: /^Rezultati, / })).toHaveAccessibleName(
-      /^Rezultati, \d+ (na čekanju|na čekanja|nema)/,
+    /* „Uplate”, and not „Rezultati” or „Komentari”: those two rows lose their number for the superadmin, whose screen „Događaji”
+       counts that work (`carriesANumberInTheStrip`), and a row with no number has no name to say it in. */
+    expect(sector.getByRole('link', { name: /^Uplate i aktivacija članova, / })).toHaveAccessibleName(
+      /^Uplate i aktivacija članova, \d+ (na čekanju|na čekanja|nema)/,
     )
   })
 
@@ -1344,6 +1347,25 @@ describe('an empty queue', () => {
  * file holds that the sentence is what the moderator reads.
  */
 
+/**
+ * THE FIRST CARD OF THE QUEUE OF TEAMS, in its window over the screen „Timovi” (phase 3 of the screen: the queue „Novi timovi” is
+ * gone, and its card is the window of one item, which is `PendingQueue` itself drawing that one card). For the cases that measure
+ * the card of a proposed team through the queue that used to hold it.
+ */
+async function openTheFirstCardOfTeams() {
+  const user = setupUser()
+
+  renderAt('/sr/administracija/timovi', 'superadmin')
+
+  await user.click(first(await screen.findAllByRole('button', { name: /^Odobri predlog/ })))
+  await screen.findByRole('dialog', { name: /^Predlog tima:/ })
+
+  return user
+}
+
+/** THE QUEUES THE STRIP DRAWS: all of them but „Novi timovi”, which went out of it in phase 3 of the screen „Timovi” (the plan of 20.12.2026) and is the work list of that screen. */
+const DRAWN = QUEUES.filter((queue) => queue !== QUEUE.teams)
+
 describe('verification', () => {
   it('puts every queue in the navigation beside the work, with its count', async () => {
     /* The section has no screen of its own any more (owner, 30.07.2026): its
@@ -1364,7 +1386,7 @@ describe('verification', () => {
        missing row, an extra one, a wrong address and a wrong order alike, and
        when it fails it prints both lists instead of one href. */
     expect(rows.map((row) => within(row).getByRole('link').getAttribute('href'))).toEqual([
-      ...QUEUES.map((queue) => `/sr/${queue.path}`),
+      ...DRAWN.map((queue) => `/sr/${queue.path}`),
       /* And under them the moderator's own screen, which the right of the results opens (PDL P9,
          „Unos rezultata za događaj”, 19.10.2026), with no number beside it. */
       '/sr/administracija/unos-rezultata',
@@ -1372,16 +1394,20 @@ describe('verification', () => {
 
     // Nought is shown as well, unlike the ducat in the header: here it is the
     // answer to "is there anything left", and nothing is not an answer.
-    expect(within(nav.getByRole('link', { name: /Rezultati/ })).getByText('0')).toBeVisible()
+    expect(within(nav.getByRole('link', { name: /Uplate i aktivacija/ })).getByText('4')).toBeVisible()
+    /* And the two rows whose work the screen „Događaji” counts stay in the strip with no number at all, not even nought. */
+    for (const name of ['Rezultati', 'Komentari']) {
+      expect(nav.getByRole('link', { name }).querySelector('.adminsection__count')).toBeNull()
+    }
   })
 
   it('names the queue for the tab and the screen reader, and nowhere on the screen', async () => {
-    renderAt(`/sr/${QUEUE.teams.path}`, 'moderator')
+    renderAt(`/sr/${QUEUE.profiles.path}`, 'moderator')
 
     /* Everything above the work is gone (owner, 30.07.2026). The name stays in
        the markup, because a page with no name is a page a screen reader cannot
        announce and a browser tab cannot title. */
-    const name = await screen.findByRole('heading', { level: 1, name: 'Novi timovi' })
+    const name = await screen.findByRole('heading', { level: 1, name: 'Trkački profil' })
 
     expect(name).toHaveClass('visually-hidden')
 
@@ -1394,7 +1420,7 @@ describe('verification', () => {
        green. */
     expect(
       within(screen.getByRole('main')).queryByText(
-        translate(dictionary, 'sr', QUEUE.teams.sourceKey),
+        translate(dictionary, 'sr', QUEUE.profiles.sourceKey),
       ),
     ).not.toBeInTheDocument()
   })
@@ -1473,7 +1499,7 @@ describe('verification', () => {
          06.08.2026 and the numbers are in the navigation beside every screen: a
          moderator who opens a queue directly sees eight quiet noughts in the
          column beside him and reads them as an afternoon's work already done. */
-      renderAt(`/sr/${QUEUE.teams.path}`, 'moderator')
+      renderAt(`/sr/${QUEUE.profiles.path}`, 'moderator')
 
       const nav = within(
         await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' }),
@@ -1548,8 +1574,8 @@ describe('verification', () => {
       )
 
       /* The queues, and the moderator's own screen under them (`SectionNav.tsx`). */
-      expect(nav.getAllByRole('link')).toHaveLength(QUEUES.length + 1)
-      for (const queue of QUEUES) {
+      expect(nav.getAllByRole('link')).toHaveLength(DRAWN.length + 1)
+      for (const queue of DRAWN) {
         expect(
           nav.getByRole('link', {
             name: `${translate(dictionary, 'sr', queue.labelKey)}, 0 na čekanju`,
@@ -1646,7 +1672,7 @@ describe('verification', () => {
 
       const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' }))
 
-      expect(nav.getAllByRole('link')).toHaveLength(QUEUES.length + 1)
+      expect(nav.getAllByRole('link')).toHaveLength(DRAWN.length + 1)
     } finally {
       vi.stubGlobal('fetch', served)
     }
@@ -1750,7 +1776,6 @@ describe('the five queues read from the file', () => {
   const sectionNav = () => within(screen.getByRole('navigation', { name: 'Odeljak Verifikacija' }))
 
   const QUEUES: [PendingQueueId, string, number][] = [
-    ['teams', 'Novi timovi', 3],
     ['profiles', 'Trkački profil', 4],
   ]
 
@@ -1801,49 +1826,6 @@ describe('the five queues read from the file', () => {
       ).toBeVisible()
     },
   )
-
-  it('does nothing when a decision is pressed while the member list is still unknown', async () => {
-    /* `aria-disabled` marks both buttons and only marks them: unlike the native
-       attribute it does not stop a click from reaching the handler, so each
-       handler has to refuse the press itself (PendingQueue.tsx,
-       `decisionUnknown`, read off `whyNoDecision`). Without its own check a
-       sweep, or a single card's own „Odobri", would run against a list the
-       screen had just said it could not vouch for, and two proposals from the
-       same person could both go through unrefused. Teams is the one queue
-       this reaches: `whyNoDecision` asks nothing of `membersState` on any
-       other, so both checks live only here. */
-    const confirm = vi.spyOn(window, 'confirm')
-    const served = globalThis.fetch
-    globalThis.fetch = (async (input: RequestInfo | URL) =>
-      String(input).endsWith('/api/competitors')
-        ? new Response('nema', { status: 500 })
-        : served(input))
-
-    try {
-      const user = await open('teams', 'Novi timovi')
-
-      const sweep = await screen.findByRole('button', { name: 'Odobri sve' })
-      expect(sweep).toHaveAttribute('aria-disabled', 'true')
-
-      await user.click(sweep)
-
-      // Never reached: no confirmation asked, no card settled.
-      expect(confirm).not.toHaveBeenCalled()
-
-      const single = first(screen.getAllByRole('button', { name: 'Odobri' }))
-
-      expect(single).toHaveAttribute('aria-disabled', 'true')
-
-      await user.click(single)
-
-      expect(
-        screen.getByRole('heading', { level: 2, name: 'Čeka proveru 3' }),
-      ).toBeVisible()
-    } finally {
-      confirm.mockRestore()
-      globalThis.fetch = served
-    }
-  })
 
   /* Comments go their own way (PDL P22, 30.07.2026): accepted or deleted, and
      nothing at all is sent to the member either way. The word is half the
@@ -2106,7 +2088,7 @@ describe('the five queues read from the file', () => {
        behaviour and the name did not, which is worse than a wrong assertion,
        because a reader scanning the list of tests is told the opposite of what
        the portal does. */
-    const user = await open('teams', 'Novi timovi')
+    const user = await openTheFirstCardOfTeams()
 
     await user.click(first(screen.getAllByRole('button', { name: 'Odbij' })))
 
@@ -2219,52 +2201,9 @@ describe('the five queues read from the file', () => {
      termina je vraćena"; the dictionary lookup below is what would have
      caught that swap, and goes on catching its like without needing the
      schedule queue itself alive to do it. */
-  const WRITES_TO = [
-    { queue: QUEUE.teams, who: 'Časlav Radenković', member: '000004', heading: 'Predlog tima je vraćen' },
-  ] as const
-
-  /** Every heading a refusal could arrive under, read off the dictionary rather
-   *  than written out again here, so a heading added to it joins this guard
-   *  without anybody having to remember to. */
-  const EVERY_RETURNED_HEADING = Object.entries(sr.verification)
-    .filter((entry): entry is [string, string] => entry[0].endsWith('Returned') && typeof entry[1] === 'string')
-    .map(([, text]) => text)
-
-  it.each(WRITES_TO)(
-    'sends the refusal on $queue.id under the heading that queue owns',
-    async ({ queue, who, member, heading }) => {
-      const user = setupUser()
-      renderAt(`/sr/${queue.path}`, 'moderator', member)
-
-      const card = within(
-        must(
-          (await within(await screen.findByRole('list', { name: /Čeka proveru/ }))
-            .findAllByRole('listitem'))
-            .find((one) => within(one).queryByText(new RegExp(who)) !== null),
-          `a waiting card carrying the item of ${who}`,
-        ),
-      )
-
-      await user.click(card.getByRole('button', { name: 'Odbij' }))
-      await user.type(screen.getByLabelText('Razlog odbijanja'), 'Ne može ovako, evo zašto.')
-      await user.click(screen.getByRole('button', { name: 'Odbij uz ovaj razlog' }))
-
-      await user.click(screen.getByRole('button', { name: /Otvori poruke/ }))
-      await user.click(screen.getByRole('link', { name: new RegExp(heading) }))
-
-      expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeVisible()
-      expect(screen.getByText(/evo zašto/)).toBeVisible()
-
-      /* And it is not one of the others, which is the whole point: the fault is
-         a heading that belongs to a different queue, and a test that only asks
-         „is there a heading" cannot see it. */
-      for (const other of EVERY_RETURNED_HEADING) {
-        if (other !== heading) {
-          expect(screen.queryByText(other)).not.toBeInTheDocument()
-        }
-      }
-    },
-  )
+  /* THE ONE ROW THAT WAS LEFT HERE, THE QUEUE OF TEAMS, WENT WITH THE QUEUE (phase 3 of the screen „Timovi”, the plan of 20.12.2026): its card is
+     decided in a window over that screen now, and what the member is told when the proposal or the change is turned down, under
+     which heading and with which words, is measured there, in `member/proposeTeam.test.tsx` and `member/editTeam.test.tsx`. */
 
   it('promises the message only where one is actually sent', async () => {
     /* Owner, R10: the screen must not promise what the code does not do. The
@@ -2519,56 +2458,22 @@ describe('the five queues read from the file', () => {
        work, and its numbers come down as the work is settled, without leaving
        the screen. Before this the only place that said how much was left
        anywhere was the list of queues, which meant walking back to it. */
-    const user = await open('teams', 'Novi timovi')
+    const user = await open('profiles', 'Trkački profil')
 
-    expect(within(sectionNav().getByRole('link', { name: /Novi timovi/ })).getByText('3'))
+    expect(within(sectionNav().getByRole('link', { name: /Trkački profil/ })).getByText('4'))
       .toBeVisible()
 
     await user.click(first(screen.getAllByRole('button', { name: 'Odobri' })))
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'Čeka proveru 2' })).toBeVisible()
-    expect(within(sectionNav().getByRole('link', { name: /Novi timovi/ })).getByText('2'))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Čeka proveru 3' })).toBeVisible()
+    expect(within(sectionNav().getByRole('link', { name: /Trkački profil/ })).getByText('3'))
       .toBeVisible()
   })
 
-  it('leaves the telling of the member whose team was accepted to the route, and writes nothing of its own', async () => {
-    /* The other place on these screens that wrote to a member, and until 23.11.2026 the one that
-       wrote a sentence of its own: „Tvoj predlog tima ... je prihvaćen. Ti si njegov organizator.",
-       from the league and never from the moderator by name (PDL P22). The route writes the notice
-       now, in the one transaction that makes the team (`FoundingATeam`; the sentence and who it comes
-       from are `TeamDecisionsCarryWhatTheCardShowsTest`'s, in Java), and a second one written here
-       stood beside the server's own. What is held on this screen is that the approval is asked of
-       the route, and that the session holds no message about it. */
-    const user = setupUser()
-    const day = '2026-08-15'
-    const queue = fakeQueue()
-
-    renderAt(`/sr/${QUEUE.teams.path}`, 'moderator', '000004', undefined, day)
-    await screen.findByRole('heading', { level: 1, name: 'Novi timovi' })
-
-    const card = within(
-      must(
-        within(waitingList())
-          .getAllByRole('listitem')
-          .find((one) => within(one).queryByText('Timočka trkačka družina') !== null),
-        'the card carrying the team proposed by the member at the keyboard',
-      ),
-    )
-
-    await user.click(card.getByRole('button', { name: 'Odobri' }))
-
-    await waitFor(() => {
-      expect(
-        queue.asked.filter((one) => one.init?.method === 'POST' && one.path === '/api/verification/ver-tim-1/decision'),
-      ).toHaveLength(1)
-    })
-
-    await user.click(screen.getByRole('button', { name: /Otvori poruke/ }))
-
-    expect(screen.queryByRole('link', { name: /Timočka trkačka družina/ })).toBeNull()
-
-    queue.stop()
-  })
+  /* „LEAVES THE TELLING OF THE MEMBER WHOSE TEAM WAS ACCEPTED TO THE ROUTE” was measured here through the queue of teams, as the member at the
+     keyboard. Since phase 3 of the screen „Timovi” the approval is made in its window by the superadmin, who has no inbox, and the
+     same case stands in `member/proposeTeam.test.tsx` („leaves the notice to the member who asked for it to the route, and writes
+     none of its own”), where the member proposes, the administration approves and the member's inbox is read. */
 
   it('leads from one queue straight to the next', async () => {
     /* From one queue to a different one, which is the whole of what this measures.
@@ -2578,9 +2483,9 @@ describe('the five queues read from the file', () => {
        taking the press away left it green. */
     const user = await open('profiles', 'Trkački profil')
 
-    await user.click(sectionNav().getByRole('link', { name: /Novi timovi/ }))
+    await user.click(sectionNav().getByRole('link', { name: /Komentari/ }))
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Novi timovi' })).toBeVisible()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Komentari' })).toBeVisible()
   })
 
   it('hands the next queue a clean screen, not what the last one was in the middle of', async () => {
@@ -2589,21 +2494,21 @@ describe('the five queues read from the file', () => {
        this one down with it. Now both are the same element in the same place in
        the tree, and React Router does not key what it renders, so the state of
        one would be waiting on the next. */
-    const user = await open('teams', 'Novi timovi')
+    const user = await open('profiles', 'Trkački profil')
 
     await user.click(first(screen.getAllByRole('button', { name: 'Odbij' })))
     expect(screen.getByLabelText('Razlog odbijanja')).toBeVisible()
 
     // Away without cancelling, then back.
-    await user.click(sectionNav().getByRole('link', { name: /Trkački profil/ }))
-    await screen.findByRole('heading', { level: 1, name: 'Trkački profil' })
+    await user.click(sectionNav().getByRole('link', { name: /Komentari/ }))
+    await screen.findByRole('heading', { level: 1, name: 'Komentari' })
 
     // The box must not be standing open on a screen just arrived at, with the
     // focus taken into it (SendBack takes the focus as it appears).
     expect(screen.queryByLabelText('Razlog odbijanja')).not.toBeInTheDocument()
 
-    await user.click(sectionNav().getByRole('link', { name: /Novi timovi/ }))
-    await screen.findByRole('heading', { level: 1, name: 'Novi timovi' })
+    await user.click(sectionNav().getByRole('link', { name: /Trkački profil/ }))
+    await screen.findByRole('heading', { level: 1, name: 'Trkački profil' })
 
     expect(screen.queryByLabelText('Razlog odbijanja')).not.toBeInTheDocument()
   })
@@ -2621,7 +2526,7 @@ describe('the five queues read from the file', () => {
        a star means went on 16.10.2026 (owner: „ovo za obavezna polja sa
        zvezdicom pobriši svuda sa sajta"), and nothing on this screen brings it
        back. */
-    const user = await open('teams', 'Novi timovi')
+    const user = await openTheFirstCardOfTeams()
 
     expect(screen.queryByText('Polja sa zvezdicom su obavezna.')).not.toBeInTheDocument()
 
@@ -2663,37 +2568,6 @@ describe('the five queues read from the file', () => {
     expect(document.querySelectorAll('.field__required')).toHaveLength(0)
   })
 
-  it('draws no star on a queue that has emptied', async () => {
-    /* The three fields of a proposed team are drawn once per proposal, so a
-       queue with nothing left in it has no star on it either. */
-    const user = await open('teams', 'Novi timovi')
-    const asked = vi.spyOn(window, 'confirm').mockReturnValue(true)
-
-    try {
-      /* The fields are drawn on „Ispravi", and put away again before the sweep, which skips a proposal whose
-         correction is open (approved draft 07c). */
-      await user.click(first(screen.getAllByRole('button', { name: 'Ispravi' })))
-
-      expect(document.querySelectorAll('.field__required').length).toBeGreaterThan(0)
-
-      await user.click(screen.getByRole('button', { name: 'Odustani' }))
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-
-      /* The sweep leaves the proposals it cannot take, so they are refused by hand
-         to empty the queue. Two of them since 05.09.2026: one whose name is already a
-         team's, and one from a member the first approval has just put into a team. */
-      for (const why of ['Naziv je već zauzet.', 'Član je već u timu.']) {
-        await user.click(first(screen.getAllByRole('button', { name: 'Odbij' })))
-        await user.type(screen.getByLabelText('Razlog odbijanja'), why)
-        await user.click(screen.getByRole('button', { name: 'Odbij uz ovaj razlog' }))
-      }
-    } finally {
-      asked.mockRestore()
-    }
-
-    expect(document.querySelectorAll('.field__required')).toHaveLength(0)
-  })
-
   it('takes the reason away with the card the sweep settled, and the star with it', async () => {
     /* On a queue with no fields of its own the only star there is the reason's,
        so when the sweep takes the card away the box has to go too. The box was
@@ -2720,31 +2594,6 @@ describe('the five queues read from the file', () => {
 
     expect(screen.queryByLabelText('Razlog odbijanja')).not.toBeInTheDocument()
     expect(document.querySelectorAll('.field__required')).toHaveLength(0)
-  })
-
-  it('will not send anything back without a reason', async () => {
-    // A team rather than a biography: biographies stopped going back at all
-    // (PDL P22, 30.07.2026), so there is nothing to refuse on that queue.
-    const user = await open('teams', 'Novi timovi')
-
-    await user.click(first(screen.getAllByRole('button', { name: 'Odbij' })))
-
-    const confirm = screen.getByRole('button', { name: 'Odbij uz ovaj razlog' })
-    /* Told off, not switched off: the button stays reachable so the line saying
-       why it will not go is reachable with it. */
-    expect(confirm).toHaveAttribute('aria-disabled', 'true')
-    expect(confirm).not.toBeDisabled()
-    expect(screen.getByRole('heading', { level: 2, name: 'Čeka proveru 3' })).toBeVisible()
-
-    await user.type(screen.getByLabelText('Razlog odbijanja'), 'Naziv je već zauzet.')
-    await user.click(confirm)
-
-    expect(screen.getByRole('heading', { level: 2, name: 'Čeka proveru 2' })).toBeVisible()
-    expect(
-      within(screen.getByRole('list', { name: 'session decisions' })).getByText(
-        /Naziv je već zauzet\./,
-      ),
-    ).toBeVisible()
   })
 
   it('says so when the last item has been decided', async () => {
@@ -2795,10 +2644,11 @@ describe('the five queues read from the file', () => {
     await open('comments', 'Komentari')
     expect(screen.getByText('Odlično')).toBeVisible()
 
-    await open('teams', 'Novi timovi')
+    cleanup()
+    renderAt('/sr/administracija/timovi', 'superadmin')
     // The same name as an approved team but for the capitals, which is exactly
     // the case a person has to see to catch (PDL P13).
-    expect(screen.getByRole('heading', { level: 3, name: 'dunavski trkači' })).toBeVisible()
+    expect(await theHeadingOfTheCard(setupUser(), 'dunavski trkači')).toBeVisible()
   })
 
   /*
@@ -3024,7 +2874,8 @@ describe('the section of entities', () => {
     const nav = sectionNav()
 
     for (const name of names) {
-      expect(nav.getByRole('link', { name })).toBeVisible()
+      /* „Timovi” is drawn by the screen of that name, with the number of what waits beside it when anything does. */
+      expect(nav.getByRole('link', { name: name === 'Timovi' ? /^Timovi(, \d+ na čekanju)?$/ : name })).toBeVisible()
     }
 
     expect(nav.getByRole('link', { name: 'Članovi' })).toHaveAttribute(
@@ -3059,14 +2910,17 @@ describe('the section of entities', () => {
       '/sr/administracija/entiteti',
       'moderator',
       null,
-      moderatorWith(['entity:teams', 'entity:leagues']),
+      moderatorWith(['entity:events', 'entity:leagues']),
     )
 
     await screen.findByRole('navigation', { name: 'Odeljak Podaci' })
     const nav = sectionNav()
 
-    expect(nav.getByRole('link', { name: 'Timovi' })).toBeVisible()
+    expect(nav.getByRole('link', { name: 'Događaji' })).toBeVisible()
     expect(nav.getByRole('link', { name: 'Lige' })).toBeVisible()
+    /* The screen „Timovi” is the superadmin's alone while the screens are built (the plan of 20.12.2026), so a moderator is
+       not offered it whatever box is ticked for the old one. */
+    expect(nav.queryByRole('link', { name: /^Timovi/ })).not.toBeInTheDocument()
     expect(nav.queryByRole('link', { name: 'Članovi' })).not.toBeInTheDocument()
     expect(nav.queryByRole('link', { name: 'Cenovnik' })).not.toBeInTheDocument()
   })
@@ -3129,51 +2983,19 @@ describe('the section of entities', () => {
     )
   })
 
-  it('removes a record, once it has been asked twice', async () => {
-    /* Owner, 30.07.2026: every row can be deleted. Twice, because nothing brings
-       it back and the control stands in a row of twenty beside the one that
-       merely opens the record. */
-
-    /* A SERVER THAT CONFIRMS IT, WHICH THIS CASE NEEDS SINCE 26.09.2026. The row acted on is
-       a SERVED team, and `admin/AdminTeams.tsx` now sends `DELETE /api/teams/{id}` for one of
-       those. The disc reader behind these cases answers by resource name and its pattern does
-       not match an address carrying an id (`test/setup.ts`), so the request came back 404 and
-       the row stayed. Its own answer rather than a branch in `test/setup.ts`, which every case
-       in the suite reads. */
-    const server = serverThat(() => null)
-    const user = setupUser()
-    renderAt('/sr/administracija/timovi', 'superadmin')
-
-    const table = () => within(screen.getByRole('table', { name: 'Timovi' }))
-    const before = (await screen.findAllByRole('button', { name: /^Obriši:/ })).length
-    const remove = first(table().getAllByRole('button', { name: /^Obriši:/ }))
-    const name = must(remove.getAttribute('aria-label'), 'a name on the delete control').replace('Obriši: ', '')
-
-    await user.click(remove)
-    // Asking is not doing: the row is still there while the question stands, and so is the name in the sheet.
-    expect(table().getAllByText(name)).toHaveLength(2)
-
-    await sayYes(user, 'Obriši tim?')
-
-    /* AWAITED, BECAUSE THE ROW LEAVES ON THE ANSWER AND NOT ON THE PRESS. Read as it was, this
-       measured the moment between the two and would fail on a screen that was working. */
-    await waitFor(() => {
-      expect(table().queryAllByRole('button', { name: /^Obriši:/ })).toHaveLength(before - 1)
-    })
-    expect(table().queryByText(name)).not.toBeInTheDocument()
-
-    server.stop()
-  }, SLOW)
+  /* „REMOVES A RECORD, ONCE IT HAS BEEN ASKED TWICE” walked the cross of the row of the old screen of teams; the question and its two answers are
+     measured on every screen that still has such a row, in `admin/deletionSheet.test.tsx`, and on the screen „Timovi” in
+     `admin/teamTableScreen.test.tsx`. */
 
   it('puts the question away again on second thoughts', async () => {
     const user = setupUser()
-    renderAt('/sr/administracija/timovi', 'superadmin')
+    renderAt('/sr/administracija/sponzori', 'superadmin')
 
-    const table = () => within(screen.getByRole('table', { name: 'Timovi' }))
+    const table = () => within(screen.getByRole('table', { name: 'Sponzori' }))
     const before = (await screen.findAllByRole('button', { name: /^Obriši:/ })).length
 
     await user.click(first(table().getAllByRole('button', { name: /^Obriši:/ })))
-    await sayNo(user, 'Obriši tim?')
+    await sayNo(user, 'Obriši sponzora?')
 
     expect(table().queryAllByRole('button', { name: /^Obriši:/ })).toHaveLength(before)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

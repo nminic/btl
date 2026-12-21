@@ -13,8 +13,9 @@ import { countsOf, linesOf, TEAM_TABLE_PATH } from './teamTableList'
  * (`linesOf`, `countsOf`), so the number beside the entry and the number beside the view cannot part. The members
  * are not asked for: which rows wait does not depend on who stands in a team.
  *
- * It is NOT added to the number in the header: the items it counts are the ones „Novi timovi” already counts there,
- * and a second count of them would be a number standing in two places that adds up wrong.
+ * It IS the number the header carries for teams (`app/Shell`, `useWaiting`): the header is the sum of the numbers the strip
+ * draws (owner, 21.12.2026, „Timovi faza 3 (PR 946)", (c)), so the rows counted here stand in the header once and the items of
+ * the queue of teams, which the strip no longer names, do not (`standsInTheStrip`).
  *
  * **Both answers or no number** (the plan of 20.12.2026, „Stanja ekrana”: „brojevi uz prikaze i u navigaciji se ne pišu
  * dok nisu poznati”), the way the screen itself waits for its lists (`combinePair`, as `TeamTable.tsx` reads them). Counted over

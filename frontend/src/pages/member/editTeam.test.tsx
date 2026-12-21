@@ -1,3 +1,4 @@
+import { asTheSuperadmin, theHeadingOfTheCard, theRowOfTheTeam } from '../../test/theCardOfTeams'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { configure, screen, waitFor, within } from '@testing-library/react'
@@ -10,6 +11,10 @@ import { refused, serverThat, type Asked } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { typeATownTheCodebookKnows } from '../../test/town'
 import { setupUser } from '../../test/user'
+import { vi } from 'vitest'
+
+/* Every case here walks the screen „Timovi” after the one that made or changed the team, which is a whole screen drawn and then a window over it (phase 3 of the screen; `test/theCardOfTeams.ts`), so each is given what a case that draws a screen is given. */
+vi.setConfig({ testTimeout: SLOW })
 
 /* Every wait is given half of what a case is given, for the reason `admin/deleting.test.tsx` gives and
    `admin/saveWhileSaving.test.tsx` is the precedent of: a wait that is stuck then fails on its own
@@ -74,18 +79,15 @@ describe('the way to change a team', () => {
        ekran je i dalje davao „Izmeni" članu koga je moderator upravo zamenio, a
        njegova odobrena izmena se upisivala u zapis tima (review, 05.09.2026). */
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/timovi', 'moderator', '000001')
+    const { router } = renderAt('/sr/administracija/timovi', 'superadmin', '000001')
 
-    const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
-    const row = must(
-      listed.getAllByRole('row').find((one) => /Dunavski trkači/.test(one.textContent ?? '')),
-      'the row of the team being handed over',
-    )
+    await user.click(within(await theRowOfTheTeam(user, /Dunavski trkači/)).getByRole('button', { name: 'Dunavski trkači' }))
 
-    await user.click(within(row).getByRole('button', { name: /^Otvori/ }))
-    await user.selectOptions(await screen.findByLabelText(/Organizator tima/), '000007')
-    /* The form's own button, and not the one of the team's logo in the box beneath it („Sačuvaj logo”). */
-    await user.click(screen.getByRole('button', { name: /^Sačuvaj$/ }))
+    const window = await screen.findByRole('dialog', { name: 'Podaci tima: Dunavski trkači' })
+
+    await user.selectOptions(within(window).getByLabelText(/^Organizator tima/), '000007')
+    await user.click(within(window).getByRole('button', { name: 'Sačuvaj' }))
+    await user.click(await within(window).findByRole('button', { name: 'Nazad na spisak' }))
 
     await router.navigate('/sr/tim/dunavski-trkaci')
     await screen.findByRole('heading', { level: 1, name: 'Dunavski trkači' })
@@ -95,7 +97,7 @@ describe('the way to change a team', () => {
     await router.navigate('/sr/tim/dunavski-trkaci/izmena')
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/sr')
+      expect(router.state.location.pathname, 'the member was not sent to the front page').toBe('/sr')
     })
   }, SLOW)
 
@@ -267,9 +269,9 @@ describe('the form a team is changed on', () => {
 
       await user.click(screen.getByRole('button', { name: 'Pošalji izmenu' }))
       await screen.findByRole('heading', { name: 'Izmena je poslata' })
-      await router.navigate('/sr/administracija/verifikacija/timovi')
+      await asTheSuperadmin(user, router)
 
-      const heading = await screen.findByRole('heading', { name: 'Dunavski trkači' })
+      const heading = await theHeadingOfTheCard(user, 'Dunavski trkači')
       const card = within(must(heading.closest('li'), 'the card the heading stands in'))
 
       await user.click(card.getByRole('button', { name: 'Ispravi' }))
@@ -297,9 +299,9 @@ describe('the form a team is changed on', () => {
       await typeATownTheCodebookKnows(user, 'Kranj', 'SI')
       await user.click(screen.getByRole('button', { name: 'Pošalji izmenu' }))
       await screen.findByRole('heading', { name: 'Izmena je poslata' })
-      await router.navigate('/sr/administracija/verifikacija/timovi')
+      await asTheSuperadmin(user, router)
 
-      const heading = await screen.findByRole('heading', { name: 'Dunavski trkači' })
+      const heading = await theHeadingOfTheCard(user, 'Dunavski trkači')
       const card = within(must(heading.closest('li'), 'the card the heading stands in'))
 
       await user.click(card.getByRole('button', { name: 'Ispravi' }))
@@ -316,7 +318,7 @@ describe('the form a team is changed on', () => {
        without the first half the case would pass with or without the drop. The same case as the
        proposal's (`proposeTeam.test.tsx`), for the other write that queues a row of the teams. */
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/verifikacija/timovi', 'moderator', '000001')
+    const { router } = renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000001')
 
     await screen.findByRole('list', { name: /Čeka/ })
 
@@ -337,9 +339,9 @@ describe('the form a team is changed on', () => {
       { timeout: 3000 },
     )
 
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    expect(await screen.findByRole('heading', { name: 'Dunavska družina' })).toBeVisible()
+    expect(await theHeadingOfTheCard(user, 'Dunavska družina')).toBeVisible()
   }, SLOW)
 
   it('does not refuse the team its own name', async () => {
@@ -465,9 +467,9 @@ describe('a change waiting on the queue of teams', () => {
     await user.click(screen.getByRole('button', { name: 'Pošalji izmenu' }))
     await screen.findByRole('heading', { name: 'Izmena je poslata' })
 
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const heading = await screen.findByRole('heading', { name: 'Dunavska družina' })
+    const heading = await theHeadingOfTheCard(user, 'Dunavska družina')
     const card = within(must(heading.closest('li'), 'the card the heading stands in'))
 
     /* And **which** team, by the name it carries now. „Izmena postojećeg tima" alone
@@ -496,9 +498,9 @@ describe('a change waiting on the queue of teams', () => {
     await user.click(screen.getByRole('button', { name: 'Pošalji izmenu' }))
     await screen.findByRole('heading', { name: 'Izmena je poslata' })
 
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const heading = await screen.findByRole('heading', { name: 'Dunavski trkači' })
+    const heading = await theHeadingOfTheCard(user, 'Dunavski trkači')
     const card = within(must(heading.closest('li'), 'the card the heading stands in'))
 
     expect(card.queryByText(/Tim sa ovim nazivom već postoji/)).toBeNull()
@@ -523,9 +525,9 @@ describe('a change waiting on the queue of teams', () => {
     await user.click(screen.getByRole('button', { name: 'Pošalji izmenu' }))
     await screen.findByRole('heading', { name: 'Izmena je poslata' })
 
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const heading = await screen.findByRole('heading', { name: 'Dunavski trkači' })
+    const heading = await theHeadingOfTheCard(user, 'Dunavski trkači')
     const card = within(must(heading.closest('li'), 'the card the heading stands in'))
 
     await user.click(card.getByRole('button', { name: 'Odbij' }))
@@ -562,9 +564,9 @@ describe('a change waiting on the queue of teams', () => {
     await user.click(screen.getByRole('button', { name: 'Pošalji izmenu' }))
     await screen.findByRole('heading', { name: 'Izmena je poslata' })
 
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const heading = await screen.findByRole('heading', { name: 'Dunavski trkači' })
+    const heading = await theHeadingOfTheCard(user, 'Dunavski trkači')
     const card = within(must(heading.closest('li'), 'the card the heading stands in'))
 
     await user.click(card.getByRole('button', { name: 'Odobri' }))
@@ -598,14 +600,14 @@ describe('a change waiting on the queue of teams', () => {
     await user.click(screen.getByRole('button', { name: 'Pošalji izmenu' }))
     await screen.findByRole('heading', { name: 'Izmena je poslata' })
 
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const oursHeading = await screen.findByRole('heading', { name: 'Dunavski trkači' })
+    const oursHeading = await theHeadingOfTheCard(user, 'Dunavski trkači')
     const ours = within(must(oursHeading.closest('li'), 'the card of the change this visit just made'))
 
     await user.click(ours.getByRole('button', { name: 'Odobri' }))
 
-    const servedHeading = await screen.findByRole('heading', { name: 'Timočka trkačka družina' })
+    const servedHeading = await theHeadingOfTheCard(user, 'Timočka trkačka družina')
     const served = within(must(servedHeading.closest('li'), 'a card served off the file, waiting beside it'))
 
     await user.click(served.getByRole('button', { name: 'Odobri' }))
@@ -630,16 +632,16 @@ describe('a change waiting on the queue of teams', () => {
     await user.click(screen.getByRole('button', { name: 'Pošalji izmenu' }))
     await screen.findByRole('heading', { name: 'Izmena je poslata' })
 
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const oursHeading = await screen.findByRole('heading', { name: 'Dunavski trkači' })
+    const oursHeading = await theHeadingOfTheCard(user, 'Dunavski trkači')
     const ours = within(must(oursHeading.closest('li'), 'the card of the change this visit just made'))
 
     await user.click(ours.getByRole('button', { name: 'Odbij' }))
     await user.type(screen.getByLabelText('Razlog odbijanja'), 'Mesto se ne poklapa sa prijavom.')
     await user.click(screen.getByRole('button', { name: 'Odbij uz ovaj razlog' }))
 
-    const servedHeading = await screen.findByRole('heading', { name: 'Timočka trkačka družina' })
+    const servedHeading = await theHeadingOfTheCard(user, 'Timočka trkačka družina')
     const served = within(must(servedHeading.closest('li'), 'a card served off the file, waiting beside it'))
 
     await user.click(served.getByRole('button', { name: 'Odbij' }))
@@ -666,8 +668,16 @@ describe('a change waiting on the queue of teams', () => {
     router: { navigate: (to: string) => Promise<void> },
     name: string,
     slug = 'dunavski-trkaci',
+    opensOn = '',
   ) => {
     await router.navigate(`/sr/tim/${slug}/izmena`)
+
+    /* Typed over once the form says what the team is called NOW: a decision drops the teams, and the form that arrives with the
+       read after it is seeded again over whatever was typed meanwhile. */
+    if (opensOn !== '') {
+      await screen.findByDisplayValue(opensOn)
+    }
+
     await user.clear(await screen.findByLabelText(/Naziv tima/))
     await user.type(screen.getByLabelText(/Naziv tima/), name)
     await user.click(screen.getByRole('button', { name: 'Pošalji izmenu' }))
@@ -680,9 +690,9 @@ describe('a change waiting on the queue of teams', () => {
 
     await sendAChange(user, router, 'Dunavska družina')
     await sendAChange(user, router, 'Dunavski klub')
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    expect(await screen.findByRole('heading', { name: 'Dunavski klub' })).toBeVisible()
+    expect(await theHeadingOfTheCard(user, 'Dunavski klub')).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Dunavska družina' })).toBeNull()
   }, SLOW)
 
@@ -692,9 +702,9 @@ describe('a change waiting on the queue of teams', () => {
 
     await sendAChange(user, router, 'Dunavska družina')
     await sendAChange(user, router, 'Dunavski klub')
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const heading = await screen.findByRole('heading', { name: 'Timočka trkačka družina' })
+    const heading = await theHeadingOfTheCard(user, 'Timočka trkačka družina')
     const card = within(must(heading.closest('li'), 'the proposal of the new team'))
 
     await user.click(card.getByRole('button', { name: 'Ispravi' }))
@@ -706,9 +716,9 @@ describe('a change waiting on the queue of teams', () => {
     const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await sendAChange(user, router, 'Dunavska družina')
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const first = await screen.findByRole('heading', { name: 'Dunavska družina' })
+    const first = await theHeadingOfTheCard(user, 'Dunavska družina')
 
     await user.click(
       within(must(first.closest('li'), 'the card of the first change')).getByRole('button', {
@@ -719,10 +729,10 @@ describe('a change waiting on the queue of teams', () => {
       expect(decisionsSent()).toHaveLength(1)
     })
 
-    await sendAChange(user, router, 'Dunavski klub', 'dunavska-druzina')
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await sendAChange(user, router, 'Dunavski klub', 'dunavska-druzina', 'Dunavska družina')
+    await asTheSuperadmin(user, router)
 
-    expect(await screen.findByRole('heading', { name: 'Dunavski klub' })).toBeVisible()
+    expect(await theHeadingOfTheCard(user, 'Dunavski klub')).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Dunavska družina' })).toBeNull()
     expect(decisionsSent()).toHaveLength(1)
   }, SLOW)
@@ -759,9 +769,9 @@ describe('a change waiting on the queue of teams', () => {
     const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await sendAChange(user, router, 'Dunavska družina')
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const first = await screen.findByRole('heading', { name: 'Dunavska družina' })
+    const first = await theHeadingOfTheCard(user, 'Dunavska družina')
 
     await sendBehindHisBack('Dunavski klub')
     await user.click(
@@ -769,7 +779,7 @@ describe('a change waiting on the queue of teams', () => {
     )
 
     expect(await screen.findByText(THE_CHANGE_WAS_CHANGED)).toBeVisible()
-    expect(await screen.findByRole('heading', { name: 'Dunavski klub' })).toBeVisible()
+    expect(await theHeadingOfTheCard(user, 'Dunavski klub')).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Dunavska družina' })).toBeNull()
     expect(await theTeamIsCalled()).toBe('Dunavski trkači')
 
@@ -793,9 +803,9 @@ describe('a change waiting on the queue of teams', () => {
     const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await sendAChange(user, router, 'Dunavska družina')
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const first = await screen.findByRole('heading', { name: 'Dunavska družina' })
+    const first = await theHeadingOfTheCard(user, 'Dunavska družina')
 
     await sendBehindHisBack('Dunavski klub')
     await user.click(
@@ -805,7 +815,7 @@ describe('a change waiting on the queue of teams', () => {
     await user.click(screen.getByRole('button', { name: 'Odbij uz ovaj razlog' }))
 
     expect(await screen.findByText(THE_CHANGE_WAS_CHANGED)).toBeVisible()
-    expect(await screen.findByRole('heading', { name: 'Dunavski klub' })).toBeVisible()
+    expect(await theHeadingOfTheCard(user, 'Dunavski klub')).toBeVisible()
   }, SLOW)
 
   it('names what the card showed and not what the moderator typed over it, beside the correction', async () => {
@@ -813,9 +823,9 @@ describe('a change waiting on the queue of teams', () => {
     const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await sendAChange(user, router, 'Dunavska družina')
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const heading = await screen.findByRole('heading', { name: 'Dunavska družina' })
+    const heading = await theHeadingOfTheCard(user, 'Dunavska družina')
     const card = within(must(heading.closest('li'), 'the card of the change'))
 
     await user.click(card.getByRole('button', { name: 'Ispravi' }))
@@ -846,9 +856,9 @@ describe('a change waiting on the queue of teams', () => {
     const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await sendAChange(user, router, 'Dunavska družina')
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const first = await screen.findByRole('heading', { name: 'Dunavska družina' })
+    const first = await theHeadingOfTheCard(user, 'Dunavska družina')
     const card = within(must(first.closest('li'), 'the card of the first change'))
 
     /* He corrects every box he is given, so every one of them can show the old correction. */
@@ -867,7 +877,7 @@ describe('a change waiting on the queue of teams', () => {
 
     expect(await screen.findByText(THE_CHANGE_WAS_CHANGED)).toBeVisible()
 
-    const heading = await screen.findByRole('heading', { name: 'Dunavski klub' })
+    const heading = await theHeadingOfTheCard(user, 'Dunavski klub')
     const now = within(must(heading.closest('li'), 'the card he reads now'))
 
     expect(screen.queryByRole('heading', { name: /Dunavska/i })).toBeNull()
@@ -882,9 +892,9 @@ describe('a change waiting on the queue of teams', () => {
     const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await sendAChange(user, router, 'Dunavska družina')
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const first = await screen.findByRole('heading', { name: 'Dunavska družina' })
+    const first = await theHeadingOfTheCard(user, 'Dunavska družina')
     const card = within(must(first.closest('li'), 'the card of the first change'))
 
     await user.click(card.getByRole('button', { name: 'Ispravi' }))
@@ -894,7 +904,7 @@ describe('a change waiting on the queue of teams', () => {
     await user.click(card.getByRole('button', { name: 'Odobri sa ispravkom' }))
     await screen.findByText(THE_CHANGE_WAS_CHANGED)
 
-    const heading = await screen.findByRole('heading', { name: 'Dunavski klub' })
+    const heading = await theHeadingOfTheCard(user, 'Dunavski klub')
 
     /* The correction is still open over the card read again, so its own button is the one approval. */
     await user.click(
@@ -918,9 +928,9 @@ describe('a change waiting on the queue of teams', () => {
     const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
     await sendAChange(user, router, 'Dunavska družina')
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const first = await screen.findByRole('heading', { name: 'Dunavska družina' })
+    const first = await theHeadingOfTheCard(user, 'Dunavska družina')
     const card = within(must(first.closest('li'), 'the card of the change'))
 
     await user.click(card.getByRole('button', { name: 'Ispravi' }))
@@ -942,37 +952,11 @@ describe('a change waiting on the queue of teams', () => {
     expect(sent.seenTeam).toEqual({ name: 'Dunavska družina', city: 'Novi Sad', country: 'RS', bio: DUNAV.bio, link: DUNAV.link })
   }, SLOW)
 
-  it('leaves the correction of another card of the same queue where it was when the 409 reads it again', async () => {
-    const user = setupUser()
-    const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
-
-    await sendAChange(user, router, 'Dunavska družina')
-    await router.navigate('/sr/administracija/verifikacija/timovi')
-
-    const other = await screen.findByRole('heading', { name: 'Timočka trkačka družina' })
-    const theirs = within(must(other.closest('li'), 'the card of another proposal'))
-
-    await user.click(theirs.getByRole('button', { name: 'Ispravi' }))
-    await user.clear(theirs.getByLabelText('Mesto'))
-    await user.type(theirs.getByLabelText('Mesto'), 'Bor')
-
-    const first = screen.getByRole('heading', { name: 'Dunavska družina' })
-
-    await sendBehindHisBack('Dunavski klub', THE_NEW_WORDS)
-    await user.click(
-      within(must(first.closest('li'), 'the card of the first change')).getByRole('button', {
-        name: 'Odobri',
-      }),
-    )
-    await screen.findByText(THE_CHANGE_WAS_CHANGED)
-    await screen.findByRole('heading', { name: 'Dunavski klub' })
-
-    const again = screen.getByRole('heading', { name: 'Timočka trkačka družina' })
-
-    expect(
-      within(must(again.closest('li'), 'the card of another proposal')).getByLabelText('Mesto'),
-    ).toHaveValue('Bor')
-  }, SLOW)
+  /* The case „leaves the correction of another card of the same queue where it was when the 409 reads it again” is gone: it held that two
+     cards of one list stand side by side while one of them is re-read, and since phase 3 of the screen „Timovi” there is one card at a
+     time, in the window of its item (owner, 19.12.2026, PDL: „„Odobri sve” se uklanja sa timova”; svaka stavka se odobrava u svom prozoru). The
+     claim that stays is the one of the card that IS re-read: its own correction is not kept over the new words, which the two cases above
+     hold. A correction of a window put away is not kept either; that is a consequence of the same plan, said in the report. */
 
   it('cannot be approved once the team it names has been deleted', async () => {
     /* Approved anyway it wrote into an identity nothing answers to, settled the item,
@@ -992,15 +976,11 @@ describe('a change waiting on the queue of teams', () => {
     await user.click(screen.getByRole('button', { name: 'Pošalji izmenu' }))
     await screen.findByRole('heading', { name: 'Izmena je poslata' })
 
-    await router.navigate('/sr/administracija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const listed = within(await screen.findByRole('table', { name: 'Timovi' }))
-    const row = must(
-      listed.getAllByRole('row').find((one) => /Dunavski trkači/.test(one.textContent ?? '')),
-      'the row of the team being deleted',
-    )
+    const row = await theRowOfTheTeam(user, /Dunavski trkači/)
 
-    await user.click(within(row).getByRole('button', { name: /^Obriši/ }))
+    await user.click(within(row).getByRole('button', { name: /^Obriši tim Dunavski trkači/ }))
     await sayYes(user, 'Obriši tim?')
 
     /* THE DELETION IS REALLY THROUGH BEFORE THE WALK GOES ON, because it lands on the answer
@@ -1008,13 +988,13 @@ describe('a change waiting on the queue of teams', () => {
        measuring a team that had not been deleted yet. */
     await waitFor(() => {
       expect(
-        within(screen.getByRole('table', { name: 'Timovi' })).queryByText('Dunavski trkači'),
+        within(screen.getByRole('table', { name: 'Timovi (administracija)' })).queryByRole('button', { name: /^Obriši tim Dunavski trkači/ }),
       ).toBeNull()
     })
 
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const heading = await screen.findByRole('heading', { name: 'Dunavski trkači' })
+    const heading = await theHeadingOfTheCard(user, 'Dunavski trkači')
     const card = within(must(heading.closest('li'), 'the card the heading stands in'))
 
     expect(card.getByText(/je u međuvremenu obrisan/)).toBeVisible()
@@ -1033,20 +1013,24 @@ describe('a change waiting on the queue of teams', () => {
     await user.click(screen.getByRole('button', { name: 'Pošalji izmenu' }))
     await screen.findByRole('heading', { name: 'Izmena je poslata' })
 
-    await router.navigate('/sr/administracija/verifikacija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const heading = await screen.findByRole('heading', { name: 'Dunavski trkači' })
+    const heading = await theHeadingOfTheCard(user, 'Dunavski trkači')
     const card = within(must(heading.closest('li'), 'the card the heading stands in'))
 
     await user.click(card.getByRole('button', { name: 'Odobri' }))
-    await router.navigate('/sr/administracija/timovi')
+    await asTheSuperadmin(user, router)
 
-    const table = within(await screen.findByRole('table', { name: 'Timovi' }))
+    const table = within(await screen.findByRole('table', { name: 'Timovi (administracija)' }))
 
     /* One row of that name, and the town it was changed to. Counted, because a
        creation would leave the old row standing beside a new one. */
     expect(await table.findAllByText('Dunavski trkači')).toHaveLength(1)
-    expect(table.getByText('Sremski Karlovci')).toBeVisible()
-    expect(table.queryByText('Novi Sad')).toBeNull()
+
+    /* The town is read off the row of the team, because the proposal of another team that waits on the same screen is in Novi Sad. */
+    const row = within(await theRowOfTheTeam(user, /Dunavski trkači/))
+
+    expect(row.getByText('Sremski Karlovci')).toBeVisible()
+    expect(row.queryByText('Novi Sad')).toBeNull()
   })
 })

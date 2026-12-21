@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { SYMBOL, type ActionSymbol } from '../../app/actionSymbol'
 import { ActionSymbolIcon, SearchIcon } from '../../app/icons'
 import { useFilterParams } from '../../app/useFilterParams'
@@ -757,15 +757,36 @@ function TeamData({
  */
 function Moderation({ item, team, onClose }: { item: PendingItem; team: Team | undefined; onClose: () => void }) {
   const { t } = useI18n()
+  /* WHAT IS TYPED IN A CORRECTION AND NOT SENT is asked before the window closes (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi
+     faza 3 (PR 946)", (a): „Ispravka otkucana u prozoru stavke koja nije poslata se pre zatvaranja prozora pita „Odbaciti
+     ispravku?”, kao ostale forme portala; posle odbacivanja se gubi”). The card says whether it holds one (`unsent`), and the
+     one question is the shape of the others on this screen: a sheet with a way of saying yes and a way of declining (`DeleteTeam`),
+     drawn BESIDE this window and not instead of it, so the card, with the correction as it was typed, stays under it for „Nastavi”.
+     A closing by any road asks (the cross, Escape): all of them reach `onDecline`. Nothing is kept after „Odbaci”: the window is
+     gone, and a correction opened again starts from the member's own words (`openTheCorrection`). */
+  const unsent = useRef(false)
+  const [asking, setAsking] = useState(false)
   const kind = item.kind === 'teamEdit' ? 'edit' : item.kind === 'teamLogo' ? 'logo' : 'proposal'
   const title = t(`teamTable.moderate.${kind}`, { team: kind === 'proposal' ? item.subject : (team?.name ?? item.subject) })
 
   return (
-    <Prompt title={title} choices={[]} decline={t('teamTable.close')} onDecline={onClose}>
-      <p className="team-table__who">{t('teamTable.sentBy', { who: item.who, number: item.memberNumber, day: formatNumericDate(item.date) })}</p>
-      {kind === 'edit' && team !== undefined && <NowAndAsked team={team} item={item} />}
-      <PendingQueue queue={QUEUE.teams} onlyItem={item.id} />
-    </Prompt>
+    <>
+      <Prompt title={title} choices={[]} decline={t('teamTable.close')} onDecline={() => (unsent.current ? setAsking(true) : onClose())}>
+        <p className="team-table__who">{t('teamTable.sentBy', { who: item.who, number: item.memberNumber, day: formatNumericDate(item.date) })}</p>
+        {kind === 'edit' && team !== undefined && <NowAndAsked team={team} item={item} />}
+        <PendingQueue queue={QUEUE.teams} onlyItem={item.id} unsent={unsent} />
+      </Prompt>
+      {asking && (
+        <Prompt
+          title={t('teamTable.discardAsk')}
+          choices={[{ label: t('teamTable.discardYes'), onChoose: onClose }]}
+          decline={t('teamTable.discardKeep')}
+          onDecline={() => setAsking(false)}
+        >
+          <p>{t('teamTable.discardSays')}</p>
+        </Prompt>
+      )}
+    </>
   )
 }
 

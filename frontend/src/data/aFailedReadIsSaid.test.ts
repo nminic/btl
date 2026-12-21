@@ -342,8 +342,8 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
   },
   {
     file: 'pages/admin/PendingQueue.tsx',
-    how: 'says',
-    why: 'THE FILE\'S OWN: the queue of teams says `verification.membersFailed` and refuses the decision while the list of members failed, two states and not one. HELD since 07.11.2026 by `pages/member/proposeTeam.test.tsx` ("the queue of teams without the members"): the sentence is asked by its words from the dictionary, once, as the description of every button that would decide, with a press that takes nothing, and the state on its way is asked not to say it. No case held it before (a search of the tests for its key and its words found none).',
+    how: 'boundary',
+    why: 'THE FILE\'S OWN: the queue of teams is drawn only in the window of one item over the screen „Timovi” since phase 3 of it (21.12.2026), and that screen draws nothing until the list of members has arrived (`combineResources`, held by `pages/member/proposeTeam.test.tsx`, „the queue of teams without the members”): a window never stands over a list that failed or is on its way, so this read has no state to say of its own. Until then the file said `verification.membersFailed` and refused the decision while the list failed; the sentence is gone with the state that could not be reached (the coverage threshold named it).',
     calls: [{ shape: 'dataOr', call: 'dataOr(membersState, [])' }],
   },
   {
@@ -691,7 +691,8 @@ describe('a read that failed', () => {
     )
 
     expect(gone, 'a place that no longer stands in the code: delete it from the row').toEqual([])
-  })
+    /* `SLOW`, like the cases above: it parses the whole portal, and on a runner under load it passed 5 s (CI of PR 946, 21.12.2026). */
+  }, SLOW)
 })
 
 /**

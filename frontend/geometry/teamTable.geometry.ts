@@ -73,8 +73,8 @@ const DESKTOPS: { at: At; name: string }[] = [
 ]
 
 const LANGUAGES = [
-  { path: '/sr/administracija/timovi-pregled', all: /^Svi timovi/, language: 'sr' },
-  { path: '/en/administracija/timovi-pregled', all: /^All teams/, language: 'en' },
+  { path: '/sr/administracija/timovi', all: /^Svi timovi/, language: 'sr' },
+  { path: '/en/administracija/timovi', all: /^All teams/, language: 'en' },
 ] as const
 
 /** What every row says of its two lines, its height, the room its actions leave and where its symbol stands. */

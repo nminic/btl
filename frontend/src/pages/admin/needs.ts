@@ -3,7 +3,7 @@ import { isStaff, type Role } from '../../roles/context'
 import { ENTITY_FORMS, MEMBERS, type EntityDef } from './entityForms'
 import { EVENT_TABLE_PATH } from './eventTableList'
 import { ROSTER_PATH } from './rosterList'
-import { TEAM_TABLE_PATH } from './teamTableList'
+import { TEAM_TABLE_PATH, TEAM_TABLE_PROVISIONAL_PATH } from './teamTableList'
 import { QUEUE, QUEUES, type Queue } from './queues'
 import { entityRight, queueRight, type Right } from './rights'
 
@@ -102,6 +102,8 @@ export const NEEDS: Record<string, Need> = {
   /* AND THE SCREEN „TIMOVI”, THE SAME WAY (owner, 19.12.2026: „Pušta se kao Takmičari: faze idu na produkciju, novi
      ekran vidi samo superadmin dok sve nije gotovo, stari „Timovi” i „Novi timovi” rade dalje”). */
   [TEAM_TABLE_PATH]: { of: 'superadmin' },
+  /* AND THE ADDRESS IT STOOD AT BEFORE PHASE 3, which leads on to it behind the same door. */
+  [TEAM_TABLE_PROVISIONAL_PATH]: { of: 'superadmin' },
 }
 
 /** What an address asks for, or nothing where it asks for nothing: every screen

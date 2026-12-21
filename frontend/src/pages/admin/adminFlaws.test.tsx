@@ -111,15 +111,21 @@ describe('the description of a proposed team', () => {
 
   it('stands in a field of the portal beside the boxes it is dressed like, on every proposal of the queue', async () => {
     clearResourceCache()
-    renderAt(`/sr/${QUEUE.teams.path}`, 'moderator')
+    renderAt('/sr/administracija/timovi', 'superadmin')
 
-    /* The fields of a proposal are drawn on „Ispravi" (approved draft 07c), each on its own card. */
-    const correct = await screen.findAllByRole('button', { name: 'Ispravi' })
+    /* The fields of a proposal are drawn on „Ispravi" (approved draft 07c), each on its own card, which is the window of its proposal on
+       the screen „Timovi” since phase 3. */
+    const opening = await screen.findAllByRole('button', { name: /^Odobri predlog/ })
     const user = setupUser()
 
-    expect(correct.length).toBeGreaterThan(1)
+    expect(opening.length).toBeGreaterThan(1)
 
-    for (const press of correct) {
+    for (const open of opening) {
+      await user.click(open)
+
+      const window = await screen.findByRole('dialog', { name: /^Predlog tima:/ })
+      const press = within(window).getByRole('button', { name: 'Ispravi' })
+
       await user.click(press)
 
       const box = within(must(press.closest('li'), 'the card of the proposal')).getByLabelText(/^Opis tima/)
@@ -130,6 +136,8 @@ describe('the description of a proposed team', () => {
       const name = must(field.parentElement?.querySelector('input[type="text"]'), 'the box of the name')
 
       expect(name.closest('.rankings__field')).not.toBeNull()
+
+      await user.click(within(window).getByRole('button', { name: 'Zatvori' }))
     }
   }, SLOW)
 })

@@ -1,13 +1,13 @@
-import { configure, screen, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { act, configure, screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
 import { timesDropped } from '../../data/client'
 import type { PendingItem } from '../../data/types'
 import sr from '../../i18n/sr.json'
-import { must } from '../../test/at'
 import { renderAt } from '../../test/render'
 import { did, serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
+import { openTheCardOf } from '../../test/theCardOfTeams'
 import { thePictureArrives } from '../../test/waitingPicture'
 import { QUEUE, returned } from './queues'
 import { isChange, isTeamLogo } from './teamProposal'
@@ -81,10 +81,9 @@ describe('a team’s logo on the queue of teams', () => {
     try {
       const user = setupUser()
 
-      renderAt(`/sr/${QUEUE.teams.path}`, 'moderator')
-      await screen.findByRole('list', { name: /Čeka/ })
+      renderAt('/sr/administracija/timovi', 'superadmin')
 
-      const card = within(must(screen.getByRole('heading', { name: 'Dunavski trkači' }).closest('li'), 'the card'))
+      const card = within(await openTheCardOf(user, /Dunavski trkači/))
 
       /* Said in the line under the team's name (approved draft 07c), among who sent it and the day. */
       expect(card.getByText(new RegExp(` · ${sr.verification.teamLogo}$`))).toBeVisible()
@@ -113,10 +112,9 @@ describe('a team’s logo on the queue of teams', () => {
     try {
       const user = setupUser()
 
-      renderAt(`/sr/${QUEUE.teams.path}`, 'moderator')
-      await screen.findByRole('list', { name: /Čeka/ })
+      renderAt('/sr/administracija/timovi', 'superadmin')
 
-      const card = within(must(screen.getByRole('heading', { name: 'Dunavski trkači' }).closest('li'), 'the card'))
+      const card = within(await openTheCardOf(user, /Dunavski trkači/))
 
       thePictureArrives(card)
       await user.click(card.getByRole('button', { name: 'Odbij' }))
@@ -134,38 +132,86 @@ describe('a team’s logo on the queue of teams', () => {
     }
   }, SLOW)
 
-  it('says why the logo of a member who no longer runs the team cannot be approved, and the sweep leaves it', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  it('says why the logo of a member who no longer runs the team cannot be approved', async () => {
     const { asked, stop } = serverThat((path) =>
-      path === '/api/verification'
-        ? asTheList([NOT_HIS, HIS, OF_A_TEAM_GONE])
-        : [decisionPath('41'), decisionPath('42'), decisionPath('43')].includes(path)
-          ? did()
-          : null,
+      path === '/api/verification' ? asTheList([NOT_HIS]) : path === decisionPath('42') ? did() : null,
     )
 
     try {
       const user = setupUser()
 
-      renderAt(`/sr/${QUEUE.teams.path}`, 'moderator')
-      await screen.findByRole('list', { name: /Čeka/ })
+      renderAt('/sr/administracija/timovi', 'superadmin')
 
-      expect(screen.getByText(sr.verification.teamLogoNotYours)).toBeVisible()
+      const card = within(await openTheCardOf(user, /Dunavski trkači/))
 
-      for (const one of [...screen.getAllByRole('heading', { name: 'Dunavski trkači' }), screen.getByRole('heading', { name: 'Obrisan tim' })]) {
-        thePictureArrives(within(must(one.closest('li'), 'a card')))
-      }
-
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-
-      await screen.findByText(sr.verification.teamLogoNotYours)
+      expect(card.getByText(sr.verification.teamLogoNotYours)).toBeVisible()
       expect(
-        asked.filter((one) => one.path.endsWith('/decision')).map((one) => one.path),
-        'the sweep approved the logo of a member who no longer runs the team',
-      ).toEqual([decisionPath('41'), decisionPath('43')])
+        asked.filter((one) => one.path.endsWith('/decision')),
+        'a logo of a member who no longer runs the team was decided without being asked',
+      ).toEqual([])
     } finally {
       stop()
-      confirm.mockRestore()
+    }
+  }, SLOW)
+
+  /* THE STATE IS REACHABLE (the administration changes the organiser while the logo waits), so the held „Odobri” is pressed
+     the two ways a moderator presses it, by the button and by the letter O in the card, and neither sends the decision
+     (review of PR 946, V1). Nothing but the picture is waited for, then a moment, because the thing measured is an absence. */
+  it('sends nothing when the held „Odobri” of the logo of a member who no longer runs the team is pressed, by the button or by O', async () => {
+    const { asked, stop } = serverThat((path) =>
+      path === '/api/verification' ? asTheList([NOT_HIS]) : path === decisionPath('42') ? did() : null,
+    )
+
+    try {
+      const user = setupUser()
+
+      renderAt('/sr/administracija/timovi', 'superadmin')
+
+      const card = await openTheCardOf(user, /Dunavski trkači/)
+      const within_ = within(card)
+
+      thePictureArrives(within_)
+      const button = within_.getByRole('button', { name: 'Odobri' })
+
+      expect(button).toHaveAttribute('aria-disabled', 'true')
+      await user.click(button)
+      act(() => {
+        card.focus()
+      })
+      await user.keyboard('o')
+      await new Promise((resolve) => setTimeout(resolve, 300))
+
+      expect(
+        asked.filter((one) => one.path.endsWith('/decision')).map((one) => one.path),
+        'the held „Odobri” of a logo of a member who no longer runs the team sent a decision',
+      ).toEqual([])
+    } finally {
+      stop()
+    }
+  }, SLOW)
+
+  /* The sweep this case used to press, „Odobri sve” on the queue of teams, is gone (owner, 19.12.2026, PDL: „„Odobri sve” se uklanja sa
+     timova”; each item is approved in its own window), so what is kept of it is what it left standing: the screen does not refuse the
+     logo of a team the list no longer has, and the route answers the decision. */
+  it('is approved from its own window when the team it was sent for is gone from the list', async () => {
+    const { asked, stop } = serverThat((path) =>
+      path === '/api/verification' ? asTheList([OF_A_TEAM_GONE]) : path === decisionPath('43') ? did() : null,
+    )
+
+    try {
+      const user = setupUser()
+
+      renderAt('/sr/administracija/timovi', 'superadmin')
+
+      const card = within(await openTheCardOf(user, /Obrisan tim/))
+
+      expect(card.queryByText(sr.verification.teamLogoNotYours)).toBeNull()
+      thePictureArrives(card)
+      await user.click(card.getByRole('button', { name: 'Odobri' }))
+
+      expect(asked.filter((one) => one.path.endsWith('/decision')).map((one) => one.path)).toEqual([decisionPath('43')])
+    } finally {
+      stop()
     }
   }, SLOW)
 })

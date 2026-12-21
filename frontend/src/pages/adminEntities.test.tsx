@@ -2853,7 +2853,7 @@ describe('teams', () => {
   it('shows each team with its organiser and its head count', async () => {
     renderAt('/sr/administracija/timovi', 'superadmin')
 
-    const rows = await table('Timovi')
+    const rows = await table('Timovi (administracija)')
     expect(rows.getAllByRole('columnheader').map((one) => one.textContent)).toContain(
       'Organizator',
     )

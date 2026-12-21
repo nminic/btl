@@ -819,7 +819,7 @@ describe('the moderators screen', () => {
   it('resyncs the switch off every right the answer confirmed, not only the one that was pressed',
     async () => {
       /* Zoran already holds `entity:events` - the fixture at the top of this
-         file. Ticking `entity:teams` does not have to touch it, so a resync that
+         file. Ticking `entity:leagues` does not have to touch it, so a resync that
          copied only the pressed box into the session would still happen to look
          right about it: its value is never written, and what `useMay` falls back
          to is the STALE record `become()` was handed, which is this test's own
@@ -831,7 +831,7 @@ describe('the moderators screen', () => {
       const server = serving((_path, init) =>
         init?.method === 'PUT'
           ? new Response(
-              JSON.stringify({ id: TWO_RIGHTS, rights: rightsOf('queue:payments', 'entity:teams') }),
+              JSON.stringify({ id: TWO_RIGHTS, rights: rightsOf('queue:payments', 'entity:leagues') }),
               { status: 200, headers: { 'content-type': 'application/json' } },
             )
           : did(),
@@ -841,7 +841,7 @@ describe('the moderators screen', () => {
       renderAt('/sr/administracija/moderatori', 'superadmin')
 
       const matrix = await openMatrix()
-      const teamsBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, uređivanje timova' })
+      const teamsBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, uređivanje liga' })
 
       await user.click(teamsBox)
       await waitFor(() => expect(teamsBox).toBeChecked())
@@ -855,7 +855,7 @@ describe('the moderators screen', () => {
       const dataNav = within(await screen.findByRole('navigation', { name: 'Odeljak Podaci' }))
 
       /* The box just pressed - his the moment the switch resyncs at all. */
-      expect(dataNav.getByRole('link', { name: 'Timovi' })).toBeVisible()
+      expect(dataNav.getByRole('link', { name: 'Lige' })).toBeVisible()
       /* Taken away by the ANSWER, without this click ever having asked for that -
          the one right a resync narrowed to the pressed box has no way to see,
          because it was never the box that was pressed. */
@@ -965,7 +965,7 @@ describe('the moderators screen', () => {
      *  anything. */
     async function awayAndBack(router: ReturnType<typeof renderAt>['router']) {
       await router.navigate('/sr/administracija/timovi')
-      await screen.findByRole('table', { name: 'Timovi' })
+      await screen.findByRole('table', { name: 'Timovi (administracija)' })
       await router.navigate('/sr/administracija/moderatori')
     }
 
