@@ -3,6 +3,7 @@ package com.btl.portal.web;
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.payment.ReadingTheCode;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Said;
+import com.btl.portal.domain.mail.WhatTheWelcomeSays;
 import com.btl.portal.domain.token.SecretToken;
 import com.btl.portal.mail.Postman;
 import jakarta.servlet.http.Cookie;
@@ -221,12 +222,24 @@ class RosterLetterApiTest {
 		assertThat(answer.getContentAsString(StandardCharsets.UTF_8)).isEqualTo("{\"email\":\"sara-pisma@primer.rs\"}");
 
 		ArgumentCaptor<Said> letter = ArgumentCaptor.forClass(Said.class);
+		ArgumentCaptor<Postman.Slip> inTheBody = ArgumentCaptor.forClass(Postman.Slip.class);
 
-		verify(postman, times(1)).sendWith(letter.capture(), eq("sara-pisma@primer.rs"), any());
+		verify(postman, times(1)).sendWith(letter.capture(), eq("sara-pisma@primer.rs"), inTheBody.capture());
 		assertThat(letter.getValue().body())
 				.startsWith("A reminder that your membership fee for 2028 has not been paid yet.\n\n")
 				.doesNotContain("Thank you for confirming")
-				.contains("because you do not have a member number yet");
+				.contains("because you do not have a member number yet")
+				.as("the plain text has no picture and says where the code is")
+				.contains("scanning the QR code in the HTML version of this letter")
+				.doesNotContain(WhatTheWelcomeSays.THE_PICTURE);
+		/* THE HTML VERSION OF THE REMINDER IS THE SAME LETTER, with the reminder's own first sentence (owner, 21.12.2026,
+		   „ostatak pisma isti") and the code below, in its own paragraph. */
+		assertThat(inTheBody.getValue().html())
+				.startsWith("A reminder that your membership fee for 2028 has not been paid yet.\n\n")
+				.doesNotContain("Thank you for confirming")
+				.contains("scanning the QR code below with your banking app")
+				.contains("once the payment is recorded.\n\n" + WhatTheWelcomeSays.THE_PICTURE
+						+ "\n\nThe same details are always on the My membership page");
 		assertThat(remembered(ids.get("saraAccount"))).containsExactly("reminder " + TODAY);
 		assertThat(remembered(ids.get("taraAccount"))).as("the other new registration").isEmpty();
 
@@ -254,7 +267,7 @@ class RosterLetterApiTest {
 		assertThat(send(THE_SENDER_WITH_A_NUMBER, "rade", "reminder", null).getStatus()).isEqualTo(200);
 
 		ArgumentCaptor<Said> slip = ArgumentCaptor.forClass(Said.class);
-		ArgumentCaptor<Postman.Attachment> picture = ArgumentCaptor.forClass(Postman.Attachment.class);
+		ArgumentCaptor<Postman.Slip> picture = ArgumentCaptor.forClass(Postman.Slip.class);
 
 		verify(postman, times(1)).sendWith(slip.capture(), eq("rade-pisma@primer.rs"), picture.capture());
 		assertThat(slip.getValue().body())
@@ -265,6 +278,12 @@ class RosterLetterApiTest {
 				.doesNotContain(THE_SENDERS_NUMBER);
 		assertThat(new String(ReadingTheCode.in(picture.getValue().drawn().bytes()).bytes(), StandardCharsets.UTF_8))
 				.as("the code he scans carries the same reference as the sentence").endsWith("|RO:2028000004")
+				.doesNotContain(THE_SENDERS_NUMBER);
+		assertThat(picture.getValue().html())
+				.as("the HTML version carries the member's own reference too, and its own first sentence")
+				.startsWith("Podsećamo te da članarina za 2028. godinu još nije uplaćena.\n\n")
+				.contains("Poziv na broj je 2028000004: čine ga godina i tvoj članski broj")
+				.contains("skeniranjem QR koda ispod u aplikaciji")
 				.doesNotContain(THE_SENDERS_NUMBER);
 		assertThat(remembered(ids.get("radeAccount"))).containsExactly("reminder " + TODAY);
 

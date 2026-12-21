@@ -135,7 +135,10 @@ class EveryMailIsAMandatoryOneTest {
 			/* THE SAME LETTERS SENT AGAIN AS A REMINDER, by the administration, one man a press (owner, 19.12.2026,
 			   „Podsetnik je postojeće pismo sa podacima za uplatu”), with a first sentence of their own (21.12.2026).
 			   Not on the list P22 keeps either, and named by the owner as the letter after the address is. */
-			Map.entry("reminder", "the letter after a confirmed address sent again as a reminder of an unpaid fee (PDL 19.12.2026 and 21.12.2026)"));
+			Map.entry("reminder", "the letter after a confirmed address sent again as a reminder of an unpaid fee (PDL 19.12.2026 and 21.12.2026)"),
+			/* THE SAME LETTER SENT BECAUSE THE ACTIVATION OF THE MEMBERSHIP CONFIRMED THE ADDRESS (owner, 19.12.2026 evening:
+			   „Pismo posle prve potvrde ... odlazi pri aktiviranju”), with the first sentence of a welcome (20.12.2026). */
+			Map.entry("activation", "the letter after a confirmed address sent because the activation of the membership confirmed it (PDL 19.12.2026 and 20.12.2026)"));
 
 	@Test
 	void thePortalHasWordsForNoOccasionThatIsNotAMandatoryMail() {
