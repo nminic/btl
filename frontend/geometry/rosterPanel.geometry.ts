@@ -150,12 +150,19 @@ for (const { path, language } of LANGUAGES) {
 
     expect(heads, 'not every head sorts').toBe(8)
 
+    /* The height of the head and where every first line of the first row stands inside its row: the row of the choice comes
+       over the table once a sort is chosen and moves the whole table down, which is the draft's and not the arrow's. */
     const lines = async () =>
-      page.evaluate(() =>
-        [...document.querySelectorAll('table.two-lines__table tbody tr:first-child .two-lines__first')].map(
-          (one) => one.getBoundingClientRect().top,
-        ),
-      )
+      page.evaluate(() => {
+        const head = document.querySelector('table.two-lines__table thead')?.getBoundingClientRect().height ?? -1
+        const row = document.querySelector('table.two-lines__table tbody tr:first-child')
+        const top = row?.getBoundingClientRect().top ?? 0
+
+        return [
+          head,
+          ...[...(row?.querySelectorAll('.two-lines__first') ?? [])].map((one) => one.getBoundingClientRect().top - top),
+        ]
+      })
     const plain = await lines()
 
     for (let column = 0; column < heads; column += 1) {
@@ -181,7 +188,7 @@ for (const { path, language } of LANGUAGES) {
 
       expect(room.cut, `„${room.words}” is cut`).toBe(false)
       expect(room.spare, `„${room.words}” leaves ${room.spare.toFixed(1)}px`).toBeGreaterThanOrEqual(8)
-      expect(await lines(), 'the first lines moved when the arrow came').toEqual(plain)
+      expect(await lines(), 'the head or the first lines moved when the arrow came').toEqual(plain)
     }
   })
 }
