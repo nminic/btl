@@ -662,6 +662,70 @@ describe('a new sponsor, in one window with its logo', () => {
     expect(writes(asked).map((one) => one.path)).toEqual(['/api/sponsors'])
   }, SLOW)
 
+  it('sends the English description that was typed together with the logo, to the address the server gave', async () => {
+    const user = setupUser()
+    const asked = serving(EVERY, (path) => (path === '/api/sponsors' ? json({ id: 9 }, 201) : json({ logo: '/api/photos/ab12' })))
+
+    drawn()
+    await theList()
+    await user.click(screen.getByRole('button', { name: 'Novi sponzor' }))
+    await typeANewOne(user)
+    await user.type(screen.getByLabelText(/^Opis na engleskom/), 'A short one.')
+    await user.upload(screen.getByLabelText('Logo (PNG, WebP ili JPEG, sa providnom pozadinom)'), A_PNG)
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+
+    await waitFor(() => expect(bubble()).toBe('Sponzor Novi je sačuvan.'))
+    expect(writes(asked).map((one) => [one.how, one.path])).toEqual([
+      ['POST', '/api/sponsors'],
+      ['POST', '/api/sponsors/9/logo'],
+    ])
+    expect(writes(asked)[0]?.body).toEqual({
+      name: 'Novi',
+      url: 'https://novi.primer.rs/',
+      descriptionSr: 'Kratak opis.',
+      descriptionEn: 'A short one.',
+      main: false,
+    })
+  }, SLOW)
+
+  it('hands the English description that was typed to the window of the logo where the logo is refused', async () => {
+    const user = setupUser()
+
+    serving(EVERY, (path) => (path === '/api/sponsors' ? json({ id: 9 }, 201) : refused('thisIsNotAPicture')))
+    drawn()
+    await theList()
+    await user.click(screen.getByRole('button', { name: 'Novi sponzor' }))
+    await typeANewOne(user)
+    await user.type(screen.getByLabelText(/^Opis na engleskom/), 'A short one.')
+    await user.upload(screen.getByLabelText('Logo (PNG, WebP ili JPEG, sa providnom pozadinom)'), A_PNG)
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+
+    expect(
+      within(await screen.findByRole('dialog', { name: 'Logo sponzora: Novi' })).getByText(
+        'Sponzor Novi je sačuvan, ali logo nije. Izaberi logo ponovo.',
+      ),
+    ).toBeVisible()
+  }, SLOW)
+
+  it('sends no logo where the one that was chosen is taken out again before the press', async () => {
+    const user = setupUser()
+    const asked = serving(EVERY, (path) => (path === '/api/sponsors' ? json({ id: 9 }, 201) : did()))
+
+    drawn()
+    await theList()
+    await user.click(screen.getByRole('button', { name: 'Novi sponzor' }))
+    await typeANewOne(user)
+
+    const logo = screen.getByLabelText('Logo (PNG, WebP ili JPEG, sa providnom pozadinom)')
+
+    await user.upload(logo, A_PNG)
+    fireEvent.change(logo, { target: { files: [] } })
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+
+    await waitFor(() => expect(bubble()).toBe('Sponzor Novi je sačuvan.'))
+    expect(writes(asked).map((one) => one.path)).toEqual(['/api/sponsors'])
+  }, SLOW)
+
   it('keeps the sponsor and says so where the logo is refused, in the window of its logo, and enters it once', async () => {
     const user = setupUser()
     const asked = serving(EVERY, (path) => (path === '/api/sponsors' ? json({ id: 9 }, 201) : refused('thisIsNotAPicture')))
