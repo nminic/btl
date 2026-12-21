@@ -159,6 +159,9 @@ describe('the window of every comment of an event', () => {
     expect(within(within(window).getByRole('list', { name: 'Objavljeni' })).queryByText(/Autor više nema odobren rezultat/)).toBeNull()
     /* The words whole: never the class that cuts them to four lines. */
     expect(within(window).getByText(NEWEST.body)).not.toHaveClass('pending__body--cut')
+    /* And the words of the comment that waits as well, the card of the queue drawn whole in this window. */
+    expect(within(window).getByText(WAITING_HERE.body)).toHaveClass('pending__body')
+    expect(within(window).getByText(WAITING_HERE.body)).not.toHaveClass('pending__body--cut')
   }, SLOW)
 
   it('deletes a published rating under its own event, asks first with no note, says it, and reads the list again', async () => {
@@ -293,6 +296,9 @@ describe('the window of the comments from the work list', () => {
     expect(window).not.toHaveTextContent(NEWEST.body)
     expect(within(window).queryByRole('list', { name: 'Objavljeni' })).toBeNull()
     expect(within(window).queryByRole('heading', { name: 'Čekaju odobrenje' })).toBeNull()
+    /* Its words whole (owner, 19.12.2026: „Komentari se vide celi”), as in the whole window. */
+    expect(within(window).getByText(WAITING_HERE.body)).not.toHaveClass('pending__body--cut')
+    expect(within(window).queryByRole('button', { name: 'Prikaži ceo tekst' })).toBeNull()
   }, SLOW)
 
   /* THE ROW OF AN EVENT WHERE A REPORT WAITS AND NO COMMENT DOES, with comments published (review of PR 954, V1): in the
@@ -327,7 +333,7 @@ describe('the window of the comments from the work list', () => {
       (await screen.findByRole('button', { name: `Podaci događaja: ${EDITION.name}` })).closest('tr'),
       'the row of the edition in the work list',
     )
-    const cell = must(row.querySelector('td.event-table__comments'), 'its column of comments')
+    const cell = must(row.querySelector<HTMLElement>('td.event-table__comments'), 'its column of comments')
 
     expect(cell).toHaveTextContent(/^Komentari 4$/)
     expect(within(cell).queryByRole('button')).toBeNull()

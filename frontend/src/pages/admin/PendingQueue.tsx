@@ -693,6 +693,7 @@ export function PendingQueue({
   onlyItem,
   onlyAbout,
   warningOf,
+  wholeText = false,
   unsent,
 }: {
   queue: Queue
@@ -707,6 +708,10 @@ export function PendingQueue({
   /** A sentence of warning a card carries in its head, or nothing (R4, 3: „Autor više nema odobren rezultat na ovom
    *  događaju.”); it changes nothing the card does, both decisions stay. */
   warningOf?: (one: PendingItem) => string | null
+  /** The text of every card whole, with no „Prikaži ceo tekst”: the window of the comments of an event over the table
+   *  „Događaji” (owner, 19.12.2026, PDL „Ekran „Događaji” u administraciji”: „Komentari se vide celi”). The screen of the
+   *  queue passes nothing, and cuts as it did. */
+  wholeText?: boolean
   /**
    * Written on every render with whether a correction of a team is open on a card shown AND differs from what the member
    * sent, which is what is typed and not sent (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)", (a)): the
@@ -2122,7 +2127,11 @@ export function PendingQueue({
                                 more (owner, 28.11.2026, O4). Read, not edited (PDL P22, 06.08.2026). A card of a
                                 picture carries no text. */}
                             {queue.id !== 'teams' && one.body !== '' && (
-                              <CutText id={`${one.id}-text`} text={one.body} />
+                              wholeText ? (
+                                <p className="pending__body">{one.body}</p>
+                              ) : (
+                                <CutText id={`${one.id}-text`} text={one.body} />
+                              )
                             )}
 
                             {/* What the team says about itself, under the name on a telephone, where the line

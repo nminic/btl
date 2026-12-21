@@ -498,8 +498,9 @@ export function RunWindow({
  * <p><b>From the screen „Događaji”</b> (`published` given): the same cards on top, and under them every published
  * comment of the event and of its earlier editions, newest first ((c): „gore stoje oni koji čekaju, ispod objavljeni,
  * najnoviji prvi”), each with „Obriši”, the marks-only rating too ((a): „„Obriši” stoji i uz ocenu samo zvezdicama”).
- * A published comment carries no warning about its author ((d)), its words are whole (owner, 19.12.2026: „Komentari se
- * vide celi”), and its deletion asks no note and leaves no trace ((b)).
+ * A published comment carries no warning about its author ((d)), and its deletion asks no note and leaves no trace
+ * ((b)). In both shapes the words of every card are whole (owner, 19.12.2026: „Komentari se vide celi”), the cards that
+ * wait included (`PendingQueue`, `wholeText`).
  */
 export function CommentsWindow({
   event,
@@ -613,6 +614,7 @@ export function CommentsWindow({
             <PendingQueue
               queue={QUEUE.comments}
               onlyAbout={String(event)}
+              wholeText
               warningOf={(one: PendingItem) =>
                 authorHasAResult(one, event, races, results) === false ? t('eventTable.work.authorLost') : null
               }
