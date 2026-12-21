@@ -384,6 +384,44 @@ class TheLetterAfterTheAddressTest {
 		assertThat(letter.file()).isNull();
 	}
 
+	/**
+	 * „PISMO SA PODACIMA ZA UPLATU KOJE ODE POSLE POTVRDE ADRESE RAČUNA SE KAO SLANJE PODSETNIKA” (owner, 21.12.2026,
+	 * Takmičari faza 4, tačka i): the slip, PayPal and the balance that covers are all letters that ask for money, and
+	 * each is remembered once as a reminder, at the moment it went, on the account it went to and on no other. The
+	 * letters that say a season is already his are no reminder of anything, and a second press adds nothing.
+	 */
+	@Test
+	void theLetterThatAsksForMoneyIsRememberedAsAReminderAndTheOnesThatDoNotAreNot() throws Exception {
+		long slip = aMember("pamti-uplatnicu@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
+		long payPal = aMember("pamti-paypal@primer.rs", A_TOWN_ABROAD, "1990-01-01", true);
+		long freed = aMember("pamti-oslobodjenog@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
+		long beside = aMember("pored-pamcenja@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
+
+		db.sql("insert into membership (competitor_id, season, basis, payment_id, decided_by,"
+						+ " decided_by_name, decided_at) values (?, ?, 'feeExempt', null,"
+						+ " (select id from account where email = ?), 'Probni Probic', ?)")
+				.params(memberOf(freed), ON_SALE, THE_MODERATOR, Timestamp.from(NOW)).update();
+
+		for (long one : new long[] {slip, payPal, freed}) {
+			String link = aConfirmationLink(one);
+
+			assertThat(confirm(link)).isEqualTo(204);
+			assertThat(confirm(link)).as("a second press").isEqualTo(204);
+		}
+
+		assertThat(remindersRemembered(slip)).containsExactly(Timestamp.from(NOW).toString());
+		assertThat(remindersRemembered(payPal)).containsExactly(Timestamp.from(NOW).toString());
+		assertThat(remindersRemembered(freed)).as("a season already his is no reminder").isEmpty();
+		assertThat(remindersRemembered(beside)).as("another account's").isEmpty();
+		assertThat(db.sql("select count(*) from letter_sent where kind <> 'reminder'").query(Long.class).single())
+				.isZero();
+	}
+
+	private List<String> remindersRemembered(long account) {
+		return db.sql("select sent_at from letter_sent where account_id = ? and kind = 'reminder' order by id")
+				.param(account).query((row, i) -> row.getTimestamp(1).toString()).list();
+	}
+
 	/** D: FREED OF THE FEE FOR THE SEASON ON SALE, read off his membership of that season. */
 	@Test
 	void aMemberFreedOfTheSeasonOnSaleIsToldSo() throws Exception {

@@ -903,7 +903,9 @@ export function RosterLetterWindow({
         <dd>{t(`rosterScreen.whatGoesOf.${kind}`, { season: seasonOnSale })}</dd>
         <dt>{t('rosterScreen.lastSent')}</dt>
         <dd>{last === undefined ? t('rosterScreen.never') : formatMoment(last.at)}</dd>
-        {kind === 'reminder' && (
+        {/* THE WORK LIST HOLDS ONLY A MAN WHO WAS NEVER A MEMBER (`RosterApi.tasks`), so for a man with a number, who is
+            reminded from his row and from nowhere else (owner, 21.12.2026, tačka g), there is no „next time in the list”. */}
+        {kind === 'reminder' && row.memberNumber === undefined && (
           <>
             <dt>{t('rosterScreen.nextInTheList')}</dt>
             <dd>{t('rosterScreen.nextReminder')}</dd>

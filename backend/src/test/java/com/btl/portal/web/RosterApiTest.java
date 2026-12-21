@@ -206,7 +206,9 @@ class RosterApiTest {
 
 	@Test
 	void theSuperadminIsServedEveryFieldTheScreenReads() throws Exception {
-		JsonNode renewal = row(rosterFor(THE_SUPERADMIN), "Rade Renic");
+		/* A MEMBER WITH A NUMBER WHO HOLDS THE SEASON ON SALE, to whom no letter is offered: the first row of the served
+		   file carries none. Rade, who has not renewed, is offered the reminder since 21.12.2026 (tačka g). */
+		JsonNode renewal = row(rosterFor(THE_SUPERADMIN), "Olga Ostala");
 
 		assertThat(Answers.fieldsOf(renewal)).isEqualTo(Answers.servedFieldsUnder("roster.json", "competitors"));
 	}
@@ -223,11 +225,11 @@ class RosterApiTest {
 		Set<String> members = Set.of("phone", "viber", "invitation", "emailConfirmed", "mayBeDeleted",
 				"aPaymentHoldsTheDeletion", "mayReset", "lastSent");
 
-		assertThat(Answers.fieldsOf(row(rosterFor(OVER_THE_PROFILES), "Rade Renic")))
+		assertThat(Answers.fieldsOf(row(rosterFor(OVER_THE_PROFILES), "Olga Ostala")))
 				.containsExactlyInAnyOrderElementsOf(union(always, picture));
-		assertThat(Answers.fieldsOf(row(rosterFor(OVER_THE_PAYMENTS), "Rade Renic")))
+		assertThat(Answers.fieldsOf(row(rosterFor(OVER_THE_PAYMENTS), "Olga Ostala")))
 				.containsExactlyInAnyOrderElementsOf(union(always, money));
-		assertThat(Answers.fieldsOf(row(rosterFor(OVER_THE_MEMBERS), "Rade Renic")))
+		assertThat(Answers.fieldsOf(row(rosterFor(OVER_THE_MEMBERS), "Olga Ostala")))
 				.containsExactlyInAnyOrderElementsOf(union(always, union(money, union(picture, members))));
 	}
 

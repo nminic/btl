@@ -72,6 +72,21 @@ class IpsSlipTest {
 		assertThat(fields[4]).isEqualTo("N:" + IpsSlip.RECIPIENT_NAME);
 	}
 
+	/**
+	 * THE REFERENCE IS THE LAST TAG AND ONLY WHEN THERE IS ONE (the reminder to a member who has a number, owner,
+	 * 21.12.2026, tačka g): the text with none is the text it always was, and the one with a reference is that text and
+	 * then {@code RO}, which the page writes last as well.
+	 */
+	@Test
+	void aReferenceIsTheLastTagAndAbsentWithNone() {
+		String without = IpsSlip.payload(2027, new java.math.BigDecimal("3600"), "Ana Jovanović");
+
+		assertThat(IpsSlip.payload(2027, new java.math.BigDecimal("3600"), "Ana Jovanović", null)).isEqualTo(without);
+		assertThat(without).doesNotContain("RO:");
+		assertThat(IpsSlip.payload(2028, new java.math.BigDecimal("3600"), "Ana Jovanović", "2028000004"))
+				.endsWith("|S:" + IpsSlip.purpose(2028) + "|RO:2028000004");
+	}
+
 	@Test
 	void theNameIsTheFirstNameAndTheLastNameAndNothingElse() {
 		assertThat(IpsSlip.payerName("Ana", "Jovanović")).isEqualTo("Ana Jovanović");

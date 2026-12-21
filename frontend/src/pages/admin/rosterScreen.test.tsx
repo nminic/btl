@@ -1958,6 +1958,26 @@ describe('phase 4: the column Akcije and its letters', () => {
     server.stop()
   }, SLOW)
 
+  it('a reminder to a man with a number names no next time in the work list, because he is never in it', async () => {
+    const server = serving(
+      sample((rows) => rows.map((one) => (one.competitorId === 105 ? { ...one, letter: 'reminder' as const } : one))),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
+    await user.click(within(rowOf('Petar Lazić')).getByRole('button', { name: 'Podsetnik za uplatu, Petar Lazić' }))
+
+    const window = await screen.findByRole('dialog', { name: 'Podsetnik za uplatu' })
+
+    expect(within(window).getByText(/Petar Lazić · 000027/)).toBeVisible()
+    expect(within(window).getByText('Šta odlazi')).toBeVisible()
+    expect(within(window).queryByText('Sledeći put u radnoj listi')).not.toBeInTheDocument()
+    expect(within(window).queryByText('14 dana posle ovog slanja, ako do tada ne plati')).not.toBeInTheDocument()
+    server.stop()
+  }, SLOW)
+
   it('a reset names the last sending and sends its key; a new link says the age; a refusal stays in the window', async () => {
     let answer: () => Response = () => json({ email: 'petar@primer.rs' })
     const server = serving(sample(), (path) => (path.endsWith('/letter') ? answer() : null))

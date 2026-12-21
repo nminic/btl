@@ -218,6 +218,46 @@ class WhatTheWelcomeSaysTest {
 		assertThat(remindedInEnglish.body()).doesNotContain("Thank you for confirming");
 	}
 
+	/**
+	 * THE SENTENCE ABOUT THE REFERENCE, FOR BOTH LETTERS THAT CARRY ONE, IN BOTH LANGUAGES, FOR A MAN WITH NO NUMBER AND
+	 * FOR A MEMBER WITH ONE (owner, 21.12.2026, tačka g): the first has the sentence the letters always had, the second
+	 * his own, with his reference in it, and each is the letter as it was in every other line. The words are mine, so
+	 * they are written out here the way the proofreader reads them.
+	 */
+	@Test
+	void aMemberWithANumberIsToldHisReferenceWhereAManWithNoneIsToldHeHasNone() {
+		for (MailLanguage in : MailLanguage.values()) {
+			boolean serbian = in == MailLanguage.SERBIAN;
+			Said slipOf = WhatTheWelcomeSays.withASlip(in, Gender.MAN, 2027, "R", "A", "1,00 RSD", "P", PORTAL);
+			Said slipHis = WhatTheWelcomeSays.withASlip(in, Gender.MAN, 2027, "R", "A", "1,00 RSD", "P", PORTAL,
+					"2028000004");
+			Said payPalOf = WhatTheWelcomeSays.withPayPal(in, Gender.MAN, 2027, "P", "1,00 EUR", "U", PORTAL);
+			Said payPalHis = WhatTheWelcomeSays.withPayPal(in, Gender.MAN, 2027, "P", "1,00 EUR", "U", PORTAL,
+					"2028000004");
+
+			assertThat(slipOf.body()).contains(serbian ? "Uplata nema poziv na broj, jer članski broj još nemaš."
+					: "The payment has no reference number, because you do not have a member number yet.");
+			assertThat(payPalOf.body()).contains(serbian ? "Uplatu ćemo prepoznati po tvom imenu."
+					: "We will recognise the payment by your name.");
+			assertThat(slipHis.body()).contains(serbian
+					? "Poziv na broj je 2028000004: čine ga godina i tvoj članski broj, i po njemu prepoznajemo tvoju uplatu."
+					: "The reference number is 2028000004: it is the year followed by your member number, and we recognise"
+							+ " your payment by it.");
+			assertThat(payPalHis.body()).contains(serbian
+					? "U napomenu uplate upiši 2028000004: to su godina i tvoj članski broj, i po njemu prepoznajemo tvoju"
+							+ " uplatu."
+					: "Put 2028000004 in the note of the payment: it is the year followed by your member number, and we"
+							+ " recognise your payment by it.");
+			assertThat(slipHis.body()).doesNotContain(serbian ? "članski broj još nemaš" : "you do not have a member number");
+			assertThat(payPalHis.body()).doesNotContain(serbian ? "Članski broj dobijaš" : "You get your member number");
+			assertThat(slipHis.body().replace("2028000004", "")).hasSizeGreaterThan(slipOf.body().length() - 200);
+			assertThat(slipHis.subject()).isEqualTo(slipOf.subject());
+			assertThat(payPalHis.subject()).isEqualTo(payPalOf.subject());
+		}
+
+		assertThat(WhatTheWelcomeSays.referenceOf(2028, "000004")).isEqualTo("2028000004");
+	}
+
 	/** The letters a reminder may be are the three that ask for money, and the three that say a season is his are not. */
 	@Test
 	void onlyTheLettersThatAskForMoneyAreReminders() {
@@ -266,6 +306,10 @@ class WhatTheWelcomeSaysTest {
 			/* THE FIRST SENTENCE OF A REMINDER, which replaces the first sentence of a letter that asks for money (owner,
 			   21.12.2026, Takmičari faza 4, (b)); a sentence and not a letter, so it is no seventh key of Letter. */
 			expected.add("reminder.opening");
+			/* THE SENTENCE ABOUT THE REFERENCE of the two letters that ask for money: the one they always had, for a man with
+			   no number, and the two for a member who has one (21.12.2026, tačka g). */
+			expected.addAll(Set.of(Letter.WITH_A_SLIP.key() + ".noNumber", Letter.WITH_PAYPAL.key() + ".noNumber",
+					"reminder.slipHisNumber", "reminder.payPalHisNumber"));
 
 			assertThat(WhatTheWelcomeSays.words(in).keySet())
 					.as("the words in %s and the six letters no longer name the same things", in)

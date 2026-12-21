@@ -2446,7 +2446,7 @@
       "newPassword": "Password reset"
     },
     "deleteProfile": "Delete profile",
-    "whatGoes": "What goes",
+    "whatGoes": "What will be sent",
     "whatGoesOf": {
       "reminder": "The existing letter with the payment details of the {season} membership",
       "confirmation": "The existing letter with the link to confirm the address, valid for 7 days",
@@ -2457,7 +2457,7 @@
     "never": "never",
     "lastSentAt": "Last sent: {moment}",
     "nextInTheList": "Next in the work list",
-    "nextReminder": "14 days after this sending, unless paid by then",
+    "nextReminder": "14 days after it is sent, unless the fee is paid by then",
     "send": "Send",
     "letterSent": "The letter was sent to {email}.",
     "letterSentSomewhere": "The letter was sent.",
