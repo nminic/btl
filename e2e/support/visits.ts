@@ -41,9 +41,6 @@ export const theRacesOfTheEvent = (page: Page) => page.getByRole('table', { name
 export const theWayToEnter = (page: Page, race: string) =>
   theRowWith(theRacesOfTheEvent(page), race).getByRole('link', { name: new RegExp(`^${literally(words('event.enterResult'))}`) })
 
-/** The queue of results as the moderator is shown it. */
-export const theQueueOfResults = (page: Page) => page.getByRole('table', { name: words('review.waiting'), exact: true })
-
 /** The table of the races of a member on his profile. */
 export const theRacesOnTheProfile = (page: Page) => page.getByRole('table', { name: words('profile.racesHeading'), exact: true })
 
