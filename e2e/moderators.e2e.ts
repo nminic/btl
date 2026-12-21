@@ -299,13 +299,17 @@ test('A2: the superadmin names a moderator, his letter sets his password, he wor
 
     expect(await whatTheServerSays(him), 'what the server says of him once he is given a right').toEqual({ status: 200, role: 'moderator', rights: ['entity:events'] })
 
-    /* WITH IT: the way in, the screen of events, and not the screen of leagues. */
+    /* WITH IT: the routes of the events, and not the screen of leagues. The way in is not shown to him since phase 4 of
+       „Događaji”: the box of the events opens no screen until the rights are carried over by page (the boundary below). */
     await open(his, `${state.portal}/sr`)
-    await expect(theWayIn(his.page).first(), 'a moderator with a right is not shown the way into administration').toBeAttached()
+    await expect(theWayIn(his.page), 'a moderator whose only box is the events is shown the way into administration').toHaveCount(0)
     await open(his, `${state.portal}/sr/administracija/lige`)
     expect(whereItEnded(his), 'a moderator over the events was let into the screen of leagues').toBe('/sr')
+    /* A BOUNDARY SINCE PHASE 4 OF „DOGAĐAJI” (21.12.2026), written down and not decided: the address of the events is the
+       screen „Događaji”, the superadmin's alone until the rights are carried over by page (the plan of 20.12.2026, „Jedno pravo
+       po strani”), so the box opens the routes below and not the screen. There are no moderators (owner, 20.12.2026). */
     await open(his, `${state.portal}/sr/administracija/dogadjaji`)
-    expect(whereItEnded(his), 'a moderator over the events was sent away from the screen of events').toBe('/sr/administracija/dogadjaji')
+    expect(whereItEnded(his), 'a moderator over the events was let into the screen „Događaji”, which is the superadmin\'s alone').toBe('/sr')
 
     /* HE WRITES WHAT HE MAY, AND NOT WHAT HE MAY NOT; THE OTHER TWO THE OTHER WAY ROUND. */
     expect((await him.send('POST', '/api/events', anEventNamed(`E2e Adva njegov ${mark}`))).status, 'the moderator over the events could not make an event').toBe(201)

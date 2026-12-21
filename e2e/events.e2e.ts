@@ -137,9 +137,9 @@ test('E2: saving an event in which one timed race was renamed sends that race al
   const visitor = await aVisitor(browser, state)
 
   await withVisits([admin, visitor], async () => {
-    await open(admin, `${state.portal}/sr/administracija/dogadjaji`)
-    await admin.page.getByRole('searchbox').fill(event.name)
-    await press(admin.page.getByRole('button', { name: words('admin.form.openNamed', { name: event.name }), exact: true }))
+    /* The window „Podaci događaja” of the screen „Događaji”, opened by its address, which is the road its row and the calendar
+       take (phase 4 of „Događaji”, 21.12.2026). */
+    await open(admin, `${state.portal}/sr/administracija/dogadjaji?izmena=${String(event.id)}`)
 
     const form = admin.page.getByRole('form', { name: words('admin.form.edit.events') })
 
@@ -226,12 +226,14 @@ test('E3: a member who ran the event rates it with a comment, nobody reads it be
     await open(reader, `${state.portal}/sr/kalendar/${event.slug}`)
     await expect(hisComment(reader.page, member), 'his rating with a comment is published before anybody approved it').toHaveCount(0)
 
-    /* THE SUPERADMIN APPROVES HIS, found by his name and the event, in a queue that holds another one of the same event. */
-    await open(admin, `${state.portal}/sr/administracija/verifikacija/komentari`)
+    /* THE SUPERADMIN APPROVES HIS, found by his name, in the window of the comments that wait on the event, which holds another
+       one of the same event (the work list of the screen „Događaji” since its phase 4, 21.12.2026). */
+    await open(admin, `${state.portal}/sr/administracija/dogadjaji?prikaz=akcija&vrsta=komentari`)
+    await press(admin.page.getByRole('button', { name: new RegExp(`^${words('eventTable.work.commentsTitle', { event: event.name }).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, `) }))
 
-    const card = admin.page.getByRole('list', { name: startingWith(words('review.waiting')) }).getByRole('listitem').filter({ hasText: member.name }).filter({ hasText: event.name })
+    const card = admin.page.getByRole('dialog', { name: words('eventTable.work.commentsTitle', { event: event.name }) }).getByRole('listitem').filter({ hasText: member.name })
 
-    await expect(card, 'his comment is not in the queue of comments').toHaveCount(1)
+    await expect(card, 'his comment is not in the window of the comments of the event').toHaveCount(1)
     await expect(card, 'the queue does not carry what he wrote').toContainText(text)
     await press(card.getByRole('button', { name: words('review.approve'), exact: true }))
     await expect(card, 'his comment is still in the queue after it was approved').toHaveCount(0)
