@@ -512,17 +512,21 @@ describe('the window of the comments, past the first comment decided', () => {
     expect(window).toHaveTextContent(`Sledeća: Ana Prva, ${R1.name}.`)
 
     must(within(window).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'the first card').focus()
+    await drawn()
     await user.keyboard('o')
     await waitFor(() => expect(writes(server.asked).map((one) => one.path)).toEqual(['/api/verification/520/decision']))
     /* The comment decided, the others wait: the window of the comments is still the window, and no longer holds the first. */
     await waitFor(() => expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })).not.toHaveTextContent(D1.body))
 
+    /* The O is heard at the next card once it has been drawn (owner, 21.12.2026, (d)). */
+    await drawn()
     await user.keyboard('o')
     await waitFor(() => expect(writes(server.asked)).toHaveLength(2))
     /* The second decided, the report A stands between it and the third comment, and the window does not go to it. */
     expect(screen.queryByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })).toBeNull()
     expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })).toHaveTextContent(D.body)
 
+    await drawn()
     await user.keyboard('o')
     await waitFor(() => expect(writes(server.asked)).toHaveLength(3))
     expect(writes(server.asked).map((one) => one.path)).toEqual([
@@ -557,6 +561,7 @@ describe('the window of the comments, past the first comment decided', () => {
     const first = await screen.findByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })
 
     must(within(first).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'the first card').focus()
+    await drawn()
     await user.keyboard('o')
     await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
 
@@ -564,6 +569,7 @@ describe('the window of the comments, past the first comment decided', () => {
 
     expect(second).toHaveTextContent(Y1.body)
     must(within(second).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'its first card').focus()
+    await drawn()
     await user.keyboard('o')
     await waitFor(() => expect(writes(server.asked).map((one) => one.path)).toContain('/api/verification/531/decision'))
     /* The report Z stands after it, and the window of the edition stays for the comment still waiting. */
@@ -660,6 +666,7 @@ describe('a held letter in the windows of the work list (owner, 21.12.2026, PDL 
     const window = await screen.findByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })
 
     must(within(window).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'the first card').focus()
+    await drawn()
     await user.keyboard('o')
     await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
     await waitFor(() => expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })).not.toHaveTextContent(D1.body))

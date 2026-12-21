@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Prompt } from '../../components/Prompt'
 import { outsideHost, outsideLink } from '../../data/outsideLink'
 import { raceKind } from '../../data/raceKind'
@@ -97,14 +97,49 @@ function useTheKeysOfTheWindow() {
 const DECIDING = new Set([KEY.approve, KEY.refuse, KEY.amend].map((one) => one.toLowerCase()))
 
 /**
- * A repeat of a letter that decides a card stops here. No field stands in the cards of the comments (measured: V opens
- * no box of a reason on one, and a comment is approved or deleted and never corrected), so a letter is never typed here.
+ * The letters of the comments, as the box around the queue lets them through (owner, 21.12.2026, (d)). A repeat of a letter
+ * that decides a card stops here, and **so does any letter between the moment the focus reaches a card and the second frame
+ * after it** (the same gate as `useTheKeysOfTheWindow`, in the capture phase of this box since `PendingQueue`, which the
+ * other queues share, is not touched): the queue gives the focus to the next card from an effect that may run before the
+ * frame that shows it, and measured in Chrome (`geometry/heldLetterInTheWindow.geometry.ts`) an O pressed in that moment
+ * approved the second comment in 5 of 20 tries. No field stands in the cards of the comments (V opens no box of a reason on
+ * one, and a comment is approved or deleted and never corrected), so a letter is never typed here.
  */
-function onlyTheFirstOfAHeldLetter(pressed: React.KeyboardEvent<HTMLElement>): void {
-  if (pressed.repeat && DECIDING.has(pressed.key.toLowerCase())) {
-    pressed.preventDefault()
-    pressed.stopPropagation()
-  }
+function useTheLettersOfTheComments() {
+  const gate = useRef({ shut: false, first: 0, second: 0 })
+
+  useEffect(() => {
+    const own = gate.current
+
+    return () => {
+      cancelAnimationFrame(own.first)
+      cancelAnimationFrame(own.second)
+    }
+  }, [])
+
+  const onFocusCapture = useCallback((focused: React.FocusEvent<HTMLElement>) => {
+    if (!focused.target.matches('li[tabindex]')) {
+      return
+    }
+    const own = gate.current
+    cancelAnimationFrame(own.first)
+    cancelAnimationFrame(own.second)
+    own.shut = true
+    own.first = requestAnimationFrame(() => {
+      own.second = requestAnimationFrame(() => {
+        own.shut = false
+      })
+    })
+  }, [])
+
+  const onKeyDownCapture = useCallback((pressed: React.KeyboardEvent<HTMLElement>) => {
+    if (DECIDING.has(pressed.key.toLowerCase()) && (pressed.repeat || gate.current.shut)) {
+      pressed.preventDefault()
+      pressed.stopPropagation()
+    }
+  }, [])
+
+  return { onFocusCapture, onKeyDownCapture }
 }
 
 /** What a task is called when the window says which comes next. */
@@ -440,6 +475,7 @@ export function CommentsWindow({
   onClose: () => void
 }) {
   const { t } = useI18n()
+  const letters = useTheLettersOfTheComments()
 
   return (
     <Prompt title={t('eventTable.work.commentsTitle', { event: name })} choices={[]} decline={t('eventTable.close')} onDecline={onClose}>
@@ -447,7 +483,7 @@ export function CommentsWindow({
           comment takes the focus once this one is decided, and a hand still on the O would decide it too. Taken in the
           capture phase of a box that draws nothing of its own, so `PendingQueue`, which the other queues share and which
           is not touched here, never hears the repeat; the arrows are not among the letters, and walk the list held. */}
-      <div className="event-work__comments" onKeyDownCapture={onlyTheFirstOfAHeldLetter}>
+      <div className="event-work__comments" {...letters}>
         <PendingQueue
           queue={QUEUE.comments}
           onlyAbout={String(event)}

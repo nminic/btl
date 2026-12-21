@@ -180,3 +180,136 @@ for (const at of SCREENS) {
     expect(new Set(sent).size).toBe(2)
   })
 }
+
+/**
+ * AN O PRESSED AT THE NEXT CARD OF THE COMMENTS, BEFORE A FRAME HAS SHOWN IT, DECIDES NOTHING (the reviewer of PR 951, 21.12.2026:
+ * the queue gives the focus to the next card from an effect that may run before the frame, and an O pressed in that moment
+ * approved the second comment in 5 of 20 tries), and one pressed from the first frame asked for once the next report stands
+ * is not heard either: the second frame of the window is what the gate waits for, and a gate of one frame lets it through.
+ */
+const COMMENT_EVENT = sample<{ id: number; name: string }[]>('events')[0]
+
+const COMMENTS = Array.from({ length: 4 }, (_, at) => ({
+  ...sample<Record<string, unknown>[]>('verification').find((one) => one.queue === 'comments'),
+  id: String(9301 + at),
+  queue: 'comments',
+  kind: '',
+  subjectId: String(COMMENT_EVENT?.id),
+  subject: COMMENT_EVENT?.name,
+  body: `Komentar broj ${String(at + 1)} koji čeka.`,
+  who: `Autor ${String(at + 1)}`,
+  date: `2026-07-0${String(at + 1)}`,
+}))
+
+test('an O pressed when the focus reaches the next comment, before a frame, decides nothing of it, at 1280px', async ({ open }) => {
+  const { page } = await open(SCREENS[1] ?? { width: 1280, text: 100 }, PATH, READY, { ...ANSWERS, '/api/verification': COMMENTS })
+  const sent = await decisionsOf(page)
+
+  await page.getByRole('button', { name: /^Komentari na čekanju: / }).filter({ visible: true }).first().click()
+
+  const dialog = page.getByRole('dialog', { name: /^Komentari na čekanju: / })
+
+  await dialog.waitFor({ state: 'visible' })
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+  await dialog.locator('li[tabindex]').first().focus()
+
+  /* The first comment leaves the page and the focus reaches a card: an O is pressed from a task of its own at that very moment,
+     as a key that arrives between two tasks does, and the number of frames since the first card went is kept. */
+  await page.evaluate(() => {
+    const seen = { removedAt: -1, pressed: false, framesAtPress: -1 }
+    let frames = 0
+
+    Reflect.set(window, 'atTheNextCard', seen)
+
+    const tick = () => {
+      frames += 1
+      requestAnimationFrame(tick)
+    }
+
+    requestAnimationFrame(tick)
+
+    new MutationObserver((records) => {
+      const gone = records.some((one) =>
+        [...one.removedNodes].some((node) => node instanceof HTMLElement && (node.textContent ?? '').includes('Komentar broj 1')),
+      )
+
+      if (seen.removedAt < 0 && gone) {
+        seen.removedAt = frames
+      }
+    }).observe(document.body, { subtree: true, childList: true })
+
+    document.addEventListener(
+      'focusin',
+      (focused) => {
+        const card = focused.target
+
+        if (seen.removedAt >= 0 && !seen.pressed && card instanceof HTMLElement && card.matches('li[tabindex]')) {
+          seen.pressed = true
+          const channel = new MessageChannel()
+
+          channel.port1.onmessage = () => {
+            seen.framesAtPress = frames - seen.removedAt
+            ;(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true }))
+          }
+          channel.port2.postMessage(0)
+        }
+      },
+      true,
+    )
+  })
+
+  await page.keyboard.press('o')
+  await page.waitForTimeout(600)
+
+  const seen: { pressed: boolean; framesAtPress: number } = await page.evaluate(() => {
+    const read = Reflect.get(window, 'atTheNextCard')
+
+    return { pressed: Reflect.get(read, 'pressed') === true, framesAtPress: Number(Reflect.get(read, 'framesAtPress')) }
+  })
+
+  if (!seen.pressed) {
+    throw notMeasured('the focus never reached a next comment, so no letter was pressed at it')
+  }
+
+  /* Only the O of the keyboard decided: the one sent at the focus, before two frames, did not. */
+  expect(seen.framesAtPress).toBeLessThan(2)
+  expect(sent).toHaveLength(1)
+
+  /* And once it is drawn, the same letter decides the next comment. */
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+  await page.keyboard.press('o')
+  await expect.poll(() => sent.length).toBe(2)
+})
+
+test('an O pressed in the first frame asked for once the next report stands is not heard, at 1280px', async ({ open }) => {
+  const { page } = await open(SCREENS[1] ?? { width: 1280, text: 100 }, PATH, READY, ANSWERS)
+  const sent = await decisionsOf(page)
+
+  await openedAndDrawn(page)
+
+  /* The observer asks for a frame when the next report stands, in the same task as the window itself, so this runs after
+     the first of the two the window asked for and before its second. */
+  await page.evaluate(() => {
+    const seen = { asked: false }
+
+    Reflect.set(window, 'inTheFirstFrame', seen)
+
+    new MutationObserver(() => {
+      if (!seen.asked && (document.querySelector('.event-work__who')?.textContent ?? '').startsWith('Član 2')) {
+        seen.asked = true
+        requestAnimationFrame(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true })))
+      }
+    }).observe(document.body, { subtree: true, childList: true, characterData: true })
+  })
+
+  await page.keyboard.press('o')
+  await page.waitForTimeout(500)
+
+  const asked: boolean = await page.evaluate(() => Reflect.get(Reflect.get(window, 'inTheFirstFrame'), 'asked') === true)
+
+  if (!asked) {
+    throw notMeasured('the observer never saw the second report arrive, so no letter was pressed in its first frame')
+  }
+
+  expect(sent).toHaveLength(1)
+})
