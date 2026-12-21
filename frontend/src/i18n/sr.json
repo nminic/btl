@@ -2588,7 +2588,7 @@
       "time": "Vreme",
       "distanceRun": "Pređeno",
       "counted": "Uračunato",
-      "asked": "Traži",
+      "asked": "Traženo",
       "notRead": "nije učitano",
       "proof": "Dokaz",
       "said": "Komentar člana",
@@ -2598,7 +2598,7 @@
       "authorLost": "Autor više nema odobren rezultat na ovom događaju.",
       "nothingWaits": "Ništa ne čeka odluku.",
       "noneOfTheKind": "Među izabranim vrstama ništa ne čeka.",
-      "noHit": "U radnoj listi nema pogotka za \"{term}\"."
+      "noHit": "Ništa u radnoj listi ne odgovara pretrazi \"{term}\"."
     },
     "season": {
       "frozen": "Sezona {season} je zamrznuta: rezultat ide na profil, a tabela, plasmani i nagrade se ne menjaju.",

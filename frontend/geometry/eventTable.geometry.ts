@@ -374,7 +374,7 @@ const WORK: Answers = { ...SAMPLE, '/api/verification': WORK_LIST }
 const WORK_LONG: Answers = { ...LONG, '/api/verification': WORK_LIST }
 const WORK_PATHS = [
   { path: '/sr/administracija/dogadjaji-pregled?prikaz=akcija', language: 'sr', approve: /^Odobri prijavu/ },
-  { path: '/en/administracija/dogadjaji-pregled?prikaz=akcija', language: 'en', approve: /^Approve report/ },
+  { path: '/en/administracija/dogadjaji-pregled?prikaz=akcija', language: 'en', approve: /^Approve the report/ },
 ] as const
 
 for (const { at, name } of DESKTOPS) {

@@ -733,7 +733,7 @@ describe('the states of the screen', () => {
     await opened()
     await user.type(screen.getByRole('searchbox'), 'nema ga nigde')
 
-    expect(await screen.findByText('U radnoj listi nema pogotka za "nema ga nigde".')).toBeInTheDocument()
+    expect(await screen.findByText('Ništa u radnoj listi ne odgovara pretrazi "nema ga nigde".')).toBeInTheDocument()
   }, SLOW)
 
   it('walks the tasks up as well', async () => {
@@ -793,7 +793,7 @@ describe('the windows of a run, further', () => {
     const window = await screen.findByRole('dialog', { name: `Ispravka uračunatog rezultata: ${R2.name}` })
 
     expect(window).toHaveTextContent(`Uračunato${formatDuration(COUNTED.seconds)}`)
-    expect(window).toHaveTextContent(`Traži${formatDuration(COUNTED.seconds + 100)}`)
+    expect(window).toHaveTextContent(`Traženo${formatDuration(COUNTED.seconds + 100)}`)
     expect(within(window).getByRole('button', { name: 'Odobri ispravku (O)' })).toBeInTheDocument()
   }, SLOW)
 

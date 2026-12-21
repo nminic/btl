@@ -2551,7 +2551,7 @@
     "raceTakesUnknown": "How many results go with the race is not known yet.",
     "resultWhose": "{who}, {race}, {figure}",
     "work": {
-      "views": "Views of the events",
+      "views": "Event views",
       "eventsView": "Events",
       "action": "Needs action",
       "kinds": "Kinds of the work list",
@@ -2566,17 +2566,17 @@
         "few": "{count} waiting",
         "other": "{count} waiting"
       },
-      "approveCorrection": "Approve correction",
-      "approveNamed": "Approve report: {who}, {race}",
-      "approveCorrectionNamed": "Approve correction: {who}, {race}",
-      "placeRace": "Enter race",
-      "placeRaceNamed": "Enter race: {name}, {who}",
+      "approveCorrection": "Approve the correction",
+      "approveNamed": "Approve the report: {who}, {race}",
+      "approveCorrectionNamed": "Approve the correction: {who}, {race}",
+      "placeRace": "Enter the race",
+      "placeRaceNamed": "Enter the race: {name}, {who}",
       "commentsNamed": "Comments waiting: {name}, {count}",
       "outsideCalendar": "not in the calendar",
       "report": "report",
       "reportTitle": "Result report: {race}",
-      "correctionTitle": "Correction of a counted result: {race}",
-      "newRaceTitle": "Enter race: {race}",
+      "correctionTitle": "Correction of the counted result: {race}",
+      "newRaceTitle": "Enter the race: {race}",
       "commentsTitle": "Comments waiting: {event}",
       "sentBy": "{who} · {number} · sent {day}",
       "position": "{at} of {count} in the work list",
@@ -2586,49 +2586,49 @@
       "length": "Length",
       "climb": "Climb, descent",
       "time": "Time",
-      "distanceRun": "Distance run",
+      "distanceRun": "Distance covered",
       "counted": "Counted",
-      "asked": "Asked",
+      "asked": "Requested",
       "notRead": "not loaded",
       "proof": "Proof",
-      "said": "Member's note",
-      "refuse": "Refuse, with a reason",
+      "said": "Member's comment",
+      "refuse": "Refuse with a reason",
       "next": "Next: {who}, {race}.",
       "nextComments": "Next: comments, {event}.",
       "authorLost": "The author no longer has an approved result at this event.",
       "nothingWaits": "Nothing is waiting for a decision.",
-      "noneOfTheKind": "Nothing of the chosen kinds is waiting.",
+      "noneOfTheKind": "Nothing is waiting among the chosen kinds.",
       "noHit": "Nothing in the work list matches \"{term}\"."
     },
     "season": {
-      "frozen": "Season {season} is frozen: the result goes on the profile, and the table, placings and awards do not change.",
+      "frozen": "Season {season} is frozen: the result goes on the profile, while the table, placings and awards do not change.",
       "frozenDelete": "Season {season} is frozen: the table, placings and awards stay as they are.",
-      "before": "The race is before the league's first season: the result stays in the history and enters no table."
+      "before": "The race is before the league's first season: the result stays in the history and does not count in any table."
     },
-    "freezeComing": "Until 16:00 everything that arrived by 10:00 is being booked.",
+    "freezeComing": "By 16:00, everything that arrived by 10:00 is booked.",
     "goes": {
       "reportsEvent": {
-        "one": "{count} result report waiting goes with the event.",
-        "few": "{count} result reports waiting go with the event.",
-        "other": "{count} result reports waiting go with the event."
+        "one": "{count} waiting result report is also removed with the event.",
+        "few": "{count} waiting result reports are also removed with the event.",
+        "other": "{count} waiting result reports are also removed with the event."
       },
       "reportsRace": {
-        "one": "{count} result report waiting goes with the race.",
-        "few": "{count} result reports waiting go with the race.",
-        "other": "{count} result reports waiting go with the race."
+        "one": "{count} waiting result report is also removed with the race.",
+        "few": "{count} waiting result reports are also removed with the race.",
+        "other": "{count} waiting result reports are also removed with the race."
       },
       "correctionResult": {
-        "one": "{count} correction waiting goes with the result.",
-        "few": "{count} corrections waiting go with the result.",
-        "other": "{count} corrections waiting go with the result."
+        "one": "{count} waiting correction is also removed with the result.",
+        "few": "{count} waiting corrections are also removed with the result.",
+        "other": "{count} waiting corrections are also removed with the result."
       },
       "commentsEvent": {
-        "one": "{count} comment goes with the event.",
-        "few": "{count} comments go with the event.",
-        "other": "{count} comments go with the event."
+        "one": "{count} comment is also removed with the event.",
+        "few": "{count} comments are also removed with the event.",
+        "other": "{count} comments are also removed with the event."
       },
-      "reportsUnknown": "The number of waiting reports that go with it is not known yet.",
-      "commentsUnknown": "The number of comments that go with it is not known yet."
+      "reportsUnknown": "The number of waiting reports removed with it is not yet known.",
+      "commentsUnknown": "The number of comments removed with it is not yet known."
     }
   },
   "teamTable": {
