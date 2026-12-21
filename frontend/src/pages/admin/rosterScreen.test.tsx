@@ -1609,6 +1609,18 @@ describe('the window of a statement (owner, 19.12.2026 and 20.12.2026, phase 3)'
   }, SLOW)
 })
 
+/**
+ * THE WINDOW THAT OPENED, asked by its name at once: whichever window opened is found, and its name is the assertion,
+ * so a wrong window fails on that line and not on the clock of the case (`btl/CLAUDE.md`, section 25).
+ */
+async function theWindowNamed(name: string): Promise<HTMLElement> {
+  const sheet = await screen.findByRole('dialog')
+
+  expect(sheet).toHaveAccessibleName(name)
+
+  return sheet
+}
+
 describe('every way through the window of a statement (phase 3)', () => {
   function inTheWindow(lines: unknown[], write: (path: string, init: RequestInit | undefined) => Response | null) {
     return serving(sample(), write, undefined, lines)
@@ -1727,19 +1739,19 @@ describe('every way through the window of a statement (phase 3)', () => {
     await user.type(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'), 'Petar')
     await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi Petar Lazić · 000027' }))
 
-    let decision = await screen.findByRole('dialog', { name: 'Aktiviranje članstva, 2027' })
+    let decision = await theWindowNamed('Aktiviranje članstva, 2027')
 
     expect(within(decision).queryByRole('button', { name: 'Odveži stavku' })).toBeNull()
     await user.click(within(decision).getByRole('button', { name: 'Odustani' }))
 
-    sheet = await screen.findByRole('dialog', { name: 'Import izvoda' })
+    sheet = await theWindowNamed('Import izvoda')
     await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Ispravi' }))
     await user.type(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'), 'Petar')
     await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi Petar Lazić · 000027' }))
-    decision = await screen.findByRole('dialog', { name: 'Aktiviranje članstva, 2027' })
+    decision = await theWindowNamed('Aktiviranje članstva, 2027')
     await user.click(within(decision).getByRole('button', { name: 'Aktiviraj' }))
     await screen.findByText('Uplata je upisana.')
-    expect(await screen.findByRole('dialog', { name: 'Import izvoda' })).toBeVisible()
+    expect(await theWindowNamed('Import izvoda')).toBeVisible()
     expect(
       bodyOf(server.asked.find((one) => one.path === '/api/payments' && one.init?.method === 'POST')?.init),
     ).toMatchObject({
@@ -1768,14 +1780,14 @@ describe('every way through the window of a statement (phase 3)', () => {
     const sheet = await theWindow(user)
 
     await user.click(within(lineOf(sheet, 'STEVAN')).getByRole('button', { name: 'Potvrdi' }))
-    await user.click(within(await screen.findByRole('dialog', { name: 'Ručna provera: Stevan Ilić' })).getByRole('button', { name: 'Odustani' }))
+    await user.click(within(await theWindowNamed('Ručna provera: Stevan Ilić')).getByRole('button', { name: 'Odustani' }))
 
-    const again = await screen.findByRole('dialog', { name: 'Import izvoda' })
+    const again = await theWindowNamed('Import izvoda')
 
     await user.click(within(lineOf(again, 'STEVAN')).getByRole('button', { name: 'Potvrdi' }))
-    await user.click(within(await screen.findByRole('dialog', { name: 'Ručna provera: Stevan Ilić' })).getByRole('button', { name: 'Potvrdi' }))
+    await user.click(within(await theWindowNamed('Ručna provera: Stevan Ilić')).getByRole('button', { name: 'Potvrdi' }))
     await screen.findByText('Iznos je upisan u balans.')
-    expect(await screen.findByRole('dialog', { name: 'Import izvoda' })).toBeVisible()
+    expect(await theWindowNamed('Import izvoda')).toBeVisible()
 
     server.stop()
   }, SLOW)
@@ -1814,17 +1826,17 @@ describe('every way through the window of a statement (phase 3)', () => {
     /* A man with a number: „Sve sezone · Uplata 2027”, which opens his activation of the season on sale. */
     expect(within(rowOf('Petar Lazić')).getByRole('button', { name: 'Sve sezone' })).toBeVisible()
     await user.click(within(rowOf('Petar Lazić')).getByRole('button', { name: 'Uplata 2027' }))
-    await user.click(within(await screen.findByRole('dialog', { name: 'Aktiviranje članstva, 2028' })).getByRole('button', { name: 'Odustani' }))
+    await user.click(within(await theWindowNamed('Aktiviranje članstva, 2028')).getByRole('button', { name: 'Odustani' }))
 
     /* Two lines of another season: „Uplate (2)”, which opens the window of a statement. */
     await user.click(within(rowOf('Milica Tasić')).getByRole('button', { name: 'Uplate (2)' }))
-    await user.click(within(await screen.findByRole('dialog', { name: 'Import izvoda' })).getByRole('button', { name: 'Zatvori' }))
+    await user.click(within(await theWindowNamed('Import izvoda')).getByRole('button', { name: 'Zatvori' }))
 
     /* The season shown is the line's and not the one on sale: the window says which season it buys. */
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sezona' }), '2027')
     await user.click(within(rowOf('Milica Tasić')).getByRole('button', { name: 'Potvrdi uplatu' }))
 
-    const buys = await screen.findByRole('dialog', { name: 'Aktiviranje članstva, 2028' })
+    const buys = await theWindowNamed('Aktiviranje članstva, 2028')
 
     expect(within(buys).getByText(/Potvrda kupuje sezonu 2028, sezonu u prodaji\./)).toBeVisible()
     await user.click(within(buys).getByRole('button', { name: 'Odustani' }))
@@ -1833,7 +1845,7 @@ describe('every way through the window of a statement (phase 3)', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sezona' }), '2028')
     await user.click(within(rowOf('Sara Nikolić')).getByRole('checkbox', { name: 'Članstvo 2028, Sara Nikolić' }))
 
-    const box = await screen.findByRole('dialog', { name: 'Aktiviranje članstva, 2028' })
+    const box = await theWindowNamed('Aktiviranje članstva, 2028')
 
     expect(within(box).queryByRole('button', { name: 'Odveži stavku' })).toBeNull()
 
