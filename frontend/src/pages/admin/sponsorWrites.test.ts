@@ -1,13 +1,13 @@
 import { arrivedResource, clearResourceCache, loadResource } from '../../data/client'
 import { LOCALES } from '../../i18n/config'
-import { theSponsorsHaveChanged, upsertFrom } from './sponsorWrites'
+import { aPressOf, theSponsorsHaveChanged, theSwitchesOf, upsertFrom } from './sponsorWrites'
 
 /**
  * WHAT THE ADMINISTRATION SENDS WHEN IT WRITES A SPONSOR. A module and not a screen, as
  * `leagueWrites.test.ts` is: the question is about the body, so the function that builds it is asked.
  */
 describe('the body a sponsor is written with', () => {
-  it('sends an empty string for a field the form did not carry, and the three boxes as unticked', () => {
+  it('sends an empty string for a field the form did not carry, and the box „Glavni sponzor” as unticked', () => {
     /* A key left out of the JSON binds as null, and the route answers `theFormIsNotComplete` to a blank
        name: a sentence the reader can act on, which a field dropped from the body would not be. */
     expect(upsertFrom({ name: 'Volt' })).toEqual({
@@ -16,17 +16,31 @@ describe('the body a sponsor is written with', () => {
       descriptionSr: '',
       descriptionEn: '',
       main: false,
-      inRotation: false,
-      inStrip: false,
     })
   })
 
-  it('sends the three boxes as flags, and only a tick is true', () => {
-    expect(upsertFrom({ main: true, inRotation: 'true', inStrip: false })).toMatchObject({
-      main: true,
-      inRotation: false,
-      inStrip: false,
-    })
+  it('sends the box as a flag, only a tick is true, and never the two switches', () => {
+    /* „prekidač u redu deluje odmah” and „novi sponzor nastaje sa oba prekidača isključena” (owner, 21.12.2026):
+       values for them, were a form ever to carry them, are not what the body sends. */
+    const sent = upsertFrom({ main: true, inRotation: true, inStrip: true })
+
+    expect(sent.main).toBe(true)
+    expect(Object.keys(sent)).not.toContain('inRotation')
+    expect(Object.keys(sent)).not.toContain('inStrip')
+    expect(upsertFrom({ main: 'true' }).main).toBe(false)
+  })
+})
+
+describe('one press of a switch', () => {
+  it('names the switch pressed and the state it is to stand in, and nothing of the other', () => {
+    expect(aPressOf('box', true)).toEqual({ inRotation: true })
+    expect(aPressOf('box', false)).toEqual({ inRotation: false })
+    expect(aPressOf('strip', true)).toEqual({ inStrip: true })
+    expect(aPressOf('strip', false)).toEqual({ inStrip: false })
+  })
+
+  it('is sent to the door of the switches of that sponsor', () => {
+    expect(theSwitchesOf(7)).toBe('/api/sponsors/7/shown')
   })
 })
 

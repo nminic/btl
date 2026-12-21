@@ -316,6 +316,11 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'MY REASONING: `everyResult` answers nothing (and never an empty list) while either list of results is on its way or failed, and `EventTable.tsx`, which has its row, says the failure with `eventTable.partNotRead` and writes `eventTable.notCounted` in place of a count.',
   },
   {
+    file: 'pages/admin/AdminSponsors.tsx',
+    how: 'says',
+    why: 'The plan of 21.12.2026, „Stanja ekrana”: „Učitavanje: Zaglavlje tabele i tri sive trake visine reda” and „Greška pri učitavanju: Tabela se ne crta; stoji rečenica da portal nije mogao da učita sponzore i dugme „Pokušaj ponovo””. The screen reads the status of the list only to draw the empty table while the first read is on its way; every read after it, and a failure of any, is `Resource`\'s, which says `data.error` with the button that asks again and draws no switch over a list that did not come. Held by `pages/admin/adminSponsors.test.tsx` („offers to ask again and nothing over the list that did not come”).',
+  },
+  {
     file: 'pages/admin/TeamTable.tsx',
     how: 'says',
     why: 'The three lists of the screen „Timovi” (the teams, the competitors and the waiting items of the queue of teams) are read through `Resource`, which says a failed read with the button that asks again; the rows and the numbers are drawn only when all three are there (`combineResources`), so no nought is drawn that is not one (the plan of 20.12.2026, „Učitavanje: … brojevi … se ne pišu dok nisu poznati”). Held by `pages/admin/teamTableScreen.test.tsx` for the drawn screen; the failure itself is `Resource`\'s own case.',

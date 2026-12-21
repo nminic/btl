@@ -763,6 +763,10 @@ describe('what a held button wears', () => {
     ],
     'src/pages/Home.css': [".button[aria-disabled='true']"],
     'src/pages/admin/Entity.css': [".entity-open[aria-disabled='true']"],
+    /* The screen „Sponzori” (21.12.2026): an arrow of the manual order with nowhere to go („ostaje na svom mestu,
+       providna”, the plan), and a switch whose press is out. Each a symbol or a track and not a `.button`, so the
+       dress of a button does not reach them. */
+    'src/pages/admin/Sponsors.css': [".sponsor-switch[aria-disabled='true']", ".sponsor-table__arrow[aria-disabled='true']"],
   }
 
   /** Every rule of every sheet that dresses a held thing, by the sheet, as a selector with the quotes

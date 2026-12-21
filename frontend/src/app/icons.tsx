@@ -113,6 +113,14 @@ const DRAWN: Record<ActionSymbol, React.ReactNode> = {
   /* A cross standing up: „Nova trka” in the column Akcije of the screen „Događaji” (the plan of 20.12.2026, „＋ Nova
      trka”), the plus the calendar draws on a day as a word. */
   plus: <path d="M12 5v14M5 12h14" />,
+  /* A page, and the strip along its foot: the front page as the sponsors stand on it („◫” in the plan of the screen
+     „Sponzori”, 21.12.2026). */
+  frontPage: (
+    <>
+      <rect x="3.5" y="4" width="17" height="16" rx="2" />
+      <path d="M3.5 15h17M12 4v11" />
+    </>
+  ),
 }
 
 /** One of the action symbols, drawn. */
