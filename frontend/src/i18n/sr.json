@@ -2711,15 +2711,15 @@
     "notMemberIn": "nije član {season}",
     "noReward": "bez nagrade",
     "rewardsOfTheDeleted": {
-      "one": "{count} nagrada je od člana koji je u međuvremenu obrisan. On se ovde više ne navodi, a nagrada ostaje u istoriji balansa.",
-      "few": "{count} nagrade su od članova koji su u međuvremenu obrisani. Oni se ovde više ne navode, a nagrade ostaju u istoriji balansa.",
-      "other": "{count} nagrada je od članova koji su u međuvremenu obrisani. Oni se ovde više ne navode, a nagrade ostaju u istoriji balansa."
+      "one": "{count} nagrada ovde nije navedena jer je preporučeni član u međuvremenu obrisan. Ostaje u istoriji balansa.",
+      "few": "{count} nagrade ovde nisu navedene jer su preporučeni članovi u međuvremenu obrisani. Ostaju u istoriji balansa.",
+      "other": "{count} nagrada ovde nije navedeno jer su preporučeni članovi u međuvremenu obrisani. Ostaju u istoriji balansa."
     },
-    "onlyMembersCounted": "Ko je došao preko linka a nije postao član, ovde se ne navodi i ne broji.",
+    "onlyMembersCounted": "Ko je došao preko linka, a nije postao član, ovde se ne navodi i ne broji.",
     "balanceToday": "Balans danas: {amount}",
     "balanceHistory": "Istorija balansa",
     "historyTitle": "Istorija balansa: {name}",
-    "historyLead": "Svaka promena balansa, najnovija prva. Zapis se nikad ne menja: ispravka je uvek nova stavka ispod koje stara ostaje.",
+    "historyLead": "Svaka promena balansa, najnovija prva. Stavka se nikad ne menja: ispravka je nova stavka, a stara ostaje ispod nje.",
     "historyEmpty": "Balans se još nije menjao.",
     "bookHead": {
       "on": "Datum",

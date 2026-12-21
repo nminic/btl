@@ -2711,9 +2711,9 @@
     "notMemberIn": "not a member in {season}",
     "noReward": "no reward",
     "rewardsOfTheDeleted": {
-      "one": "{count} reward came from a member who has since been deleted. They are no longer listed here, and the reward stays in the balance history.",
-      "few": "{count} rewards came from members who have since been deleted. They are no longer listed here, and the rewards stay in the balance history.",
-      "other": "{count} rewards came from members who have since been deleted. They are no longer listed here, and the rewards stay in the balance history."
+      "one": "{count} reward is not listed here because the member it came from has since been deleted. It stays in the balance history.",
+      "few": "{count} rewards are not listed here because the members they came from have since been deleted. They stay in the balance history.",
+      "other": "{count} rewards are not listed here because the members they came from have since been deleted. They stay in the balance history."
     },
     "onlyMembersCounted": "Anyone who came through the link but never became a member is neither listed nor counted here.",
     "balanceToday": "Balance today: {amount}",
@@ -2735,7 +2735,7 @@
       "membership": "{season} membership paid from the balance",
       "overpayment": "Overpayment for {season}",
       "conversionOut": "Change of country: out of {currency}",
-      "conversionIn": "Change of country: into {currency}, at {rate}",
+      "conversionIn": "Change of country: into {currency}, at a rate of {rate}",
       "reversalGiven": "Undone for {season}: given back to the balance",
       "reversalTaken": "Undone for {season}: the surplus taken off the balance"
     },

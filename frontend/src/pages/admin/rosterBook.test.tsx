@@ -156,7 +156,7 @@ describe('„Preporuke”', () => {
         '1 nagrada je od člana koji je u međuvremenu obrisan. On se ovde više ne navodi, a nagrada ostaje u istoriji balansa.',
       ),
     ).toBeVisible()
-    expect(within(sheet).getByText('Ko je došao preko linka a nije postao član, ovde se ne navodi i ne broji.')).toBeVisible()
+    expect(within(sheet).getByText('Ko je došao preko linka, a nije postao član, ovde se ne navodi i ne broji.')).toBeVisible()
     expect(within(sheet).getByText(/^Balans danas: 1\.800 RSD/)).toBeVisible()
 
     /* AND FROM IT THE HISTORY, since his book has a line. */
