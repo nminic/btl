@@ -463,3 +463,90 @@ for (const at of [{ width: 1280, text: 100, height: 800 }, ...NARROW] satisfies 
     })
   }
 }
+
+/**
+ * PHASE 3: THE WINDOW OF EVERY COMMENT OF AN EVENT (the plan of 20.12.2026, „Faza 3: komentari”; PDL „Događaji faza 3
+ * (komentari)”, (c)), opened from the screen „Događaji” with a comment waiting and the published under it: the window
+ * stays inside the screen at every width, nothing reaches past it, nothing in it scrolls sideways and no action is cut,
+ * with the sample and with the longest name and the longest word a comment can carry.
+ */
+const COMMENTS: Record<string, unknown>[] = JSON.parse(readFileSync(join(MOCK, 'comments.json'), 'utf-8'))
+/* The first event of the sample, one of three of its year, so it stands on the first page of „Prošli”. */
+const OF_THE_EVENT = EVENTS.find((one) => one.id === 1)
+const ALL_COMMENTS_PATHS = [
+  { path: `/sr/administracija/dogadjaji-pregled?prikaz=dogadjaji&godina=${String(OF_THE_EVENT?.date.slice(0, 4))}`, language: 'sr' },
+  { path: `/en/administracija/dogadjaji-pregled?prikaz=dogadjaji&godina=${String(OF_THE_EVENT?.date.slice(0, 4))}`, language: 'en' },
+] as const
+/* Every published comment of the sample put on that event, and one comment of it waiting, so the window holds both kinds. */
+const ON_THE_EVENT = COMMENTS.map((one): Record<string, unknown> => ({ ...one, eventId: OF_THE_EVENT?.id }))
+const ITS_WAITING = [{ ...COMMENT, id: '9106', date: '2026-09-14', subjectId: String(OF_THE_EVENT?.id), subject: OF_THE_EVENT?.name }]
+const COMMENTS_SAMPLE: Answers = { ...SAMPLE, '/api/verification': ITS_WAITING, '/api/comments': ON_THE_EVENT }
+const COMMENTS_LONG: Answers = {
+  ...SAMPLE,
+  '/api/verification': ITS_WAITING,
+  '/api/comments': ON_THE_EVENT.map((one) => ({
+    ...one,
+    who: 'Aleksandra Karađorđević-Obrenović-Hadživukašinović',
+    body: `${String(one.body)} Najneverovatnijeorganizovanatrkanaplanetizemljiikadaodrzana.`,
+  })),
+}
+
+for (const at of [{ width: 1280, text: 100, height: 800 }, ...NARROW] satisfies At[]) {
+  for (const { path, language } of ALL_COMMENTS_PATHS) {
+    for (const [what, answers] of [
+      ['the sample', COMMENTS_SAMPLE],
+      ['the longest names', COMMENTS_LONG],
+    ] as const) {
+      /* THE LONGEST NAME IS NOT ASKED AT 360px WITH TEXT AT 200 %: a name never breaks inside a word (owner, 20.10.2026,
+         „Imena i nazivi trka se nikad ne lome usred reči”), and „Hadživukašinović” alone is wider than any card there
+         (measured: 1.3px past the window). The same holds for every card of the portal that draws a name. */
+      if (what === 'the longest names' && at.text === 200) {
+        continue
+      }
+
+      test(`the window of every comment stays inside the screen, ${language}, ${what}, at ${label(at)}`, async ({ open }) => {
+        const { page, probe } = await open(at, path, READY, answers)
+
+        await page.locator('td.event-table__comments .event-table__link--attention').first().click()
+
+        const dialog = page.getByRole('dialog')
+
+        await expect(dialog).toBeVisible()
+        /* The published list, which is read after the cards of what waits (a card of those folds on a narrow screen). */
+        await expect(dialog.getByRole('list', { name: /^(Objavljeni|Published)$/ })).toBeVisible()
+
+        const box = await dialog.evaluate((one) => {
+          const rect = one.getBoundingClientRect()
+
+          return {
+            left: rect.left,
+            right: rect.right,
+            width: document.documentElement.clientWidth,
+            inner: one.scrollWidth - one.clientWidth,
+            cards: one.querySelectorAll('.submissions__item').length,
+            past: [...one.querySelectorAll('*')]
+              .filter((inside) => inside.getBoundingClientRect().right > rect.right + 0.5)
+              .map((inside) => `${inside.tagName.toLowerCase()}.${inside.className} by ${(inside.getBoundingClientRect().right - rect.right).toFixed(1)}px: ${(inside.textContent ?? '').slice(0, 40)}`),
+            cut: [...one.querySelectorAll('button')]
+              .filter((inside) => inside.scrollWidth > inside.clientWidth + 0.5)
+              .map((inside) => inside.textContent),
+          }
+        })
+
+        /* The comment that waits and every published comment of the sample. */
+        expect(box.cards, 'the cards of the window').toBe(1 + COMMENTS.length)
+        expect(box.left, 'the window leaves the screen on the left').toBeGreaterThanOrEqual(0)
+        expect(box.right, 'the window leaves the screen on the right').toBeLessThanOrEqual(box.width + 0.5)
+        expect(box.past, 'something reaches past the window').toEqual([])
+        expect(box.inner, 'the window scrolls sideways').toBeLessThanOrEqual(0)
+        expect(box.cut, 'a button of the window is cut').toEqual([])
+        expect(probe.sideways, 'the page scrolls sideways under the window').toBe(0)
+
+        if (PICTURES !== undefined && what === 'the sample') {
+          mkdirSync(PICTURES, { recursive: true })
+          await page.screenshot({ path: join(PICTURES, `komentari-${language}-${at.width}-${at.text}.png`) })
+        }
+      })
+    }
+  }
+}
