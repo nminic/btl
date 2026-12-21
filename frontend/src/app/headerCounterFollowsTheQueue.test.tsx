@@ -54,11 +54,12 @@ async function headerCount(): Promise<number> {
   return Number(said?.[1])
 }
 
-/** The number beside the queue of the new teams in the navigation, which the section counts off the
- *  same answer and draws as a digit that a reader hears in words. */
+/** The number beside the screen „Timovi” in the navigation (the row „Novi timovi” is gone since phase 3), which the section
+ *  counts off the same answer and draws as a digit that a reader hears in words, and does not draw at all while nothing
+ *  waits. */
 async function tabCount(): Promise<number> {
-  const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' }))
-  const link = nav.getByRole('link', { name: new RegExp(`^${translate(sr, 'sr', QUEUE.teams.labelKey)}, `) })
+  const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Podaci' }))
+  const link = await nav.findByRole('link', { name: /^Timovi(, |$)/ })
 
   return Number((link.textContent ?? '').replace(/\D/g, ''))
 }
@@ -78,7 +79,7 @@ describe('the counter in the header', () => {
     stops.push(queue.stop)
 
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/verifikacija/timovi', 'moderator', '000002', undefined, DAY)
+    const { router } = renderAt('/sr/administracija/verifikacija/komentari', 'moderator', '000002', undefined, DAY)
     const before = await headerCount()
 
     await router.navigate('/sr/novi-tim')
@@ -112,7 +113,7 @@ describe('the counter in the header', () => {
 
     stops.push(server.stop)
 
-    renderAt('/sr/administracija/verifikacija/rezultati', 'moderator', '000002', undefined, DAY)
+    renderAt('/sr/administracija/timovi', 'superadmin', '000002', undefined, DAY)
 
     const before = await headerCount()
     const tabBefore = await tabCount()
