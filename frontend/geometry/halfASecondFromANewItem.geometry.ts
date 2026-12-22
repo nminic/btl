@@ -132,6 +132,11 @@ const SCREENS: At[] = [
   { width: 1280, text: 100 },
 ]
 
+/* „Timovi” is measured 600px high at 1280: since phase 4 of „Događaji” the strip has eleven entries and no longer makes the
+   screen taller than 900px, so a window that high draws no scrollbar and the harness says NOT MEASURED. Headless Chrome reserves
+   the gutter of `scrollbar-gutter: stable` only for a page that scrolls, the same as in `adminStrip.geometry.ts`. */
+const tallEnoughToScroll = (at: At): At => (at.width === 1280 ? { ...at, height: 600 } : at)
+
 const TWO_FRAMES = () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
 
 async function decisionsOf(page: Page): Promise<string[]> {
@@ -240,7 +245,7 @@ for (const at of SCREENS) {
   })
 
   test(`„Timovi”: Tab to a card of a window that has stood for a while, then an O at once, decides it, at ${where}`, async ({ open }) => {
-    const { page } = await open(at, '/sr/administracija/timovi?prikaz=akcija', '.team-table table tbody tr', TIMOVI)
+    const { page } = await open(tallEnoughToScroll(at), '/sr/administracija/timovi?prikaz=akcija', '.team-table table tbody tr', TIMOVI)
     const sent = await decisionsOf(page)
 
     await page.getByRole('button', { name: 'Tim 20' }).filter({ visible: true }).first().click()
@@ -256,7 +261,7 @@ for (const at of SCREENS) {
   })
 
   test(`„Timovi”: the first O at a window after a window decided with the pointer decides it though an O decided the one before, at ${where}`, async ({ open }) => {
-    const { page } = await open(at, '/sr/administracija/timovi?prikaz=akcija', '.team-table table tbody tr', TIMOVI)
+    const { page } = await open(tallEnoughToScroll(at), '/sr/administracija/timovi?prikaz=akcija', '.team-table table tbody tr', TIMOVI)
     const sent = await decisionsOf(page)
 
     await page.getByRole('button', { name: 'Tim 20' }).filter({ visible: true }).first().click()
