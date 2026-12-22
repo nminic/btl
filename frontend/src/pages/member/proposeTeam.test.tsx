@@ -554,6 +554,27 @@ describe('a proposal a member sends', () => {
     }
   })
 
+  it('names the season being run in the refusal of the fee on 10 February', async () => {
+    /* From 1 January to 31 March a member with no team founds a team of the season being run (owner,
+       22.12.2026, PDL P13), so the season the refusal names on 10 February 2027 is 2027, not 2028. */
+    const server = serverThat((path, init) =>
+      path === '/api/teams' && init?.method === 'POST' ? refused('theSeasonIsNotPaid', 409) : null,
+    )
+
+    try {
+      const user = setupUser()
+      renderAt('/sr/novi-tim', 'competitor', '000002', undefined, '2027-02-10')
+
+      await fill(user, 'Trkači Morave')
+
+      expect(
+        await screen.findByText(sr.teams.joinWhenPaid.replace('{season}', '2027')),
+      ).toBeVisible()
+    } finally {
+      server.stop()
+    }
+  })
+
   it('refuses a second press while the first is still out', async () => {
     /* The guard `Registration.tsx` and `RateEvent.tsx` both keep, measured here rather
        than assumed: a request is held open with a promise nothing has resolved yet
