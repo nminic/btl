@@ -416,8 +416,8 @@ describe('the sending', () => {
     await waitFor(() => expect(reads()).toBeGreaterThan(before))
   }, SLOW)
 
-  it('reads the comments again where a comment was published, and not where none was', async () => {
-    const server = theServer(() => [A, D], (id) => (id === '504' ? json({ id: 1, state: 'approved' }) : json({ id: 1, state: 'approved' })))
+  it('reads the comments again where a comment was published', async () => {
+    const server = theServer(() => [A, D], () => json({ id: 1, state: 'approved' }))
     const reads = () => server.asked.filter((one) => one.path === '/api/comments').length
 
     await opened()
