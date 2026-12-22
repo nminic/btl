@@ -324,6 +324,32 @@ class ASeasonBeginsTest {
 	}
 
 	/**
+	 * A JOB THAT DROPS ONE MEMBER ONLY, AND HE LED HIS TEAM, names the next one in the seat as a job that drops many
+	 * does: what decides it is that it is the job, not how many it drops (owner, PDL 20.12.2026, PR 938 (b); review
+	 * of PR 938, N-k2-3). Everybody else who held 2027 holds 2028 here, so Aca is the only one who lapsed.
+	 */
+	@Test
+	void aJobThatDropsOnlyTheLeaderNamesTheNextOneInTheSeat() {
+		db.sql("delete from membership where season = ?").param(SEASON).update();
+
+		for (long each : db.sql("select competitor_id from membership where season = 2027 and competitor_id <> ?"
+				+ " order by competitor_id").param(aca).query(Long.class).list()) {
+			HeldOn.season(db, each, SEASON, "feeExempt");
+		}
+
+		/* Tara holds no season at all (the fixture took hers away) and would be the second to lapse. */
+		HeldOn.season(db, tara, SEASON, "feeExempt");
+
+		begins.begin(SEASON);
+
+		assertThat(memberships()).filteredOn(one -> one.endsWith(Membership.THE_FEE_LAPSED))
+				.containsExactly("Aca Prvi tim 2027 2027 " + Membership.THE_FEE_LAPSED);
+		assertThat(seatOf("prvi-tim")).as("the job did not name the next one in the seat")
+				.isEqualTo(adminOf("prvi-tim")).isNotEqualTo(aca).isNotZero();
+		assertThat(namedByTheTurn()).containsExactly("prvi-tim");
+	}
+
+	/**
 	 * A SEASON CANCELLED AFTER IT BEGAN, IN FEBRUARY: out at once, with the same messages, and a team he
 	 * was alone in goes. It has begun when the job of 1 January has frozen the season before it, and that is
 	 * the row of {@code season_frozen} ({@link #aCancellationTakesHimOutOnlyOnceTheJobHasFrozenTheSeasonBefore}
@@ -542,6 +568,8 @@ class ASeasonBeginsTest {
 				"Zeka Tim 2029 2027 -");
 		assertThat(pairs()).doesNotContain("2029 Yoze Wera");
 		assertThat(adminOf("tim-2029")).isEqualTo(zeka);
+		/* A cancellation in the year writes nothing into the seat in 2029 either (owner, PDL 20.12.2026, PR 938 (d)). */
+		assertThat(seatOf("tim-2029")).as("the cancellation of 2029 wrote the one it told into the seat").isZero();
 		assertThat(messages()).contains(
 				zeka + " Ti si administrator tima Tim 2029 | Od danas ti si administrator tima Tim 2029, jer je"
 						+ " dosadašnjem administratoru istekla članarina, a ti si član koji je najduže u timu. Ako ne"
