@@ -35,6 +35,14 @@ import sr from './sr.json'
  */
 const KEPT = 'admin.form.back'
 
+/**
+ * THE STEP BACK INSIDE THE WINDOW OF THE GROUP REVIEW, and the sentence of that window that names it. Owner, 22.12.2026
+ * (PDL „[ODLUKE 22.12.2026, vlasnik, grupni pregled, Događaji]”, (c), chosen as recommended): „Dugme „Nazad” unutar
+ * prozora grupnog pregleda je dozvoljeno: to je korak unutar prozora (sa potvrde nazad na grupe), ne veza na prethodnu
+ * stranu.” The rule of 05.09.2026 still holds for pages; these two keys are the named exception and nothing beside them.
+ */
+const IN_THE_GROUP_REVIEW = ['groupReview.back', 'groupReview.onlyStep']
+
 /*
  * (There was a second sentence here, `membership.leaveTeamAsk`, from 10.10.2026 until 10.11.2026: its „Nazad"
  * was about coming back INTO A TEAM, and the case below let it through by name. The owner's words of
@@ -60,7 +68,7 @@ describe('the portal offers no way back of its own', () => {
       .filter(([, value]) => value.includes('Nazad'))
       .map(([name]) => name)
 
-    expect([...saying].sort()).toEqual([KEPT])
+    expect([...saying].sort()).toEqual([KEPT, ...IN_THE_GROUP_REVIEW].sort())
   })
 
   it('is not vacuous: the sentence it allows is really there', () => {
@@ -69,5 +77,11 @@ describe('the portal offers no way back of its own', () => {
     const kept = every(sr).find(([name]) => name === KEPT)
 
     expect(kept?.[1]).toBe('Nazad na spisak')
+
+    /* And the two of the group review are there, and say the word: allowed and not said, the allowance would be a
+       blank cheque the next „Nazad” could cash under their names. */
+    for (const name of IN_THE_GROUP_REVIEW) {
+      expect(every(sr).find(([key]) => key === name)?.[1]).toContain('Nazad')
+    }
   })
 })

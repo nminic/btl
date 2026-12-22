@@ -92,7 +92,9 @@ describe('the host beside a link that leaves the portal', () => {
        page (`pages/details.test.tsx`). */
     /* The window of a run on the screen „Događaji” since phase 4 of it (the plan of 20.12.2026): the row of the queue of
        results, which drew it until then from `RunPanels.tsx`, went with that queue. */
-    expect(drawing()).toEqual(['src/pages/admin/EventTableWork.tsx'])
+    /* And the window of the group review of „Događaji” (22.12.2026), which shows the proof of a run as the window of one
+       run shows it, the address the portal will not open included. */
+    expect(drawing()).toEqual(['src/pages/admin/EventTableWork.tsx', 'src/pages/admin/GroupReview.tsx'])
   })
 
   it('leaves nothing behind on the name it had before the move', () => {

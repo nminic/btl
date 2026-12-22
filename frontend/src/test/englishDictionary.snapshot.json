@@ -3108,5 +3108,87 @@
     "startsOff": "A new sponsor is added switched off, so it appears neither in the box nor in the strip until you switch it on in its row. That way you can check it before visitors see it.",
     "saved": "The sponsor {name} is saved.",
     "savedLogoNot": "The sponsor {name} is saved, but the logo is not. Choose the logo again."
+  },
+  "groupReview": {
+    "open": "Approve all",
+    "title": "Group review: {screen}",
+    "scope": {
+      "one": "In this review: {count} item from \"Needs action\" (kinds: {kinds})",
+      "few": "In this review: {count} items from \"Needs action\" (kinds: {kinds})",
+      "other": "In this review: {count} items from \"Needs action\" (kinds: {kinds})"
+    },
+    "cannot": "Cannot go into a group: {count}",
+    "ready": "Ready: {count}",
+    "skipped": "Skipped: {count}",
+    "steps": "Steps of the review",
+    "stepOf": "{kind} {at} of {of}",
+    "confirm": "Confirmation",
+    "outcome": "Outcome",
+    "groupSaid": {
+      "one": "Group {at} of {of}, {kind}, {count} item",
+      "few": "Group {at} of {of}, {kind}, {count} items",
+      "other": "Group {at} of {of}, {kind}, {count} items"
+    },
+    "kindOne": {
+      "report": "Report",
+      "correction": "Correction",
+      "newRace": "New race",
+      "comment": "Comment"
+    },
+    "itemName": "{kind}: {who}, {subject}",
+    "skip": "Skip",
+    "skipNamed": "Skip: {name}",
+    "unskip": "Restore",
+    "unskipNamed": "Restore: {name}",
+    "skippedNote": "skipped, stays in the work list",
+    "preparedNote": "prepared",
+    "next": "Reviewed ({count}), next",
+    "onward": "Next",
+    "back": "Back",
+    "onlyStep": "Moving on to the next group is the only step that changes a status. Scrolling and \"Back\" change nothing.",
+    "reviewed": {
+      "one": "{count} item has been reviewed.",
+      "few": "{count} items have been reviewed.",
+      "other": "{count} items have been reviewed."
+    },
+    "listOf": "{kind} ({count})",
+    "staysNote": "What is not approved stays orange in the work list.",
+    "arrived": {
+      "one": "{count} more item arrived while the review was open; it is not in this review.",
+      "few": "{count} more items arrived while the review was open; they are not in this review.",
+      "other": "{count} more items arrived while the review was open; they are not in this review."
+    },
+    "approveAll": "Approve all reviewed ({count})",
+    "onlyPublishing": "This is the only button that publishes.",
+    "sending": "Sending {at} of {count}.",
+    "done": "Finished.",
+    "stopped": "Sending has stopped.",
+    "got": {
+      "approved": "Approved",
+      "decided": "Already decided",
+      "gone": "No longer there",
+      "refused": "Refused by the server",
+      "notSent": "Not sent"
+    },
+    "gotCount": "{label}: {count}",
+    "goneSaid": "The item is no longer in the work list.",
+    "retry": "Try again ({count})",
+    "closeAsk": "Close the review?",
+    "closeAskSaid": {
+      "one": "{count} item is prepared and not yet approved. If you close, the choice is lost and everything stays in the work list as before the review.",
+      "few": "{count} items are prepared and none is approved. If you close, the choice is lost and everything stays in the work list as before the review.",
+      "other": "{count} items are prepared and none is approved. If you close, the choice is lost and everything stays in the work list as before the review."
+    },
+    "keepGoing": "Continue the review",
+    "closeAnyway": "Close without approving",
+    "barredLine": "{name}: {why}",
+    "barredWhy": {
+      "newRace": "the race is not in the calendar, so it goes through \"Enter the race\".",
+      "authorLost": "the author no longer has an approved result at this event.",
+      "authorUnknown": "the results have not loaded, so it is not known whether the author has an approved result.",
+      "countedUnknown": "the counted result has not loaded.",
+      "pictureFailed": "the picture cannot be loaded, so it cannot be approved either.",
+      "pictureLate": "the picture had not arrived when \"Reviewed\" was pressed."
+    }
   }
 }

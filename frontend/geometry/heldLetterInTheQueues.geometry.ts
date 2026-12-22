@@ -185,12 +185,12 @@ for (const at of SCREENS) {
         (focused) => {
           if (!seen.pressed && focused.target instanceof HTMLElement && focused.target.matches('li[tabindex]')) {
             seen.pressed = true
-            const channel = new MessageChannel()
 
-            channel.port1.onmessage = () => {
+            /* A microtask of the task that moved the focus: before any frame whatever the load, where a message heard in a later task could
+               arrive two frames on and measure a gate that had already opened. */
+            queueMicrotask(() => {
               ;(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true }))
-            }
-            channel.port2.postMessage(0)
+            })
           }
         },
         true,

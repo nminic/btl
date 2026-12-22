@@ -20,6 +20,8 @@ import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
 import { dropWhatAnEventTakesWithIt } from '../whatAnEventTakesWithIt'
 import { CommentsWindow, RunWindow } from './EventTableWork'
+import { GroupReview } from './GroupReview'
+import { nonEmpty, scopeOf, type GroupTask, type NonEmpty, type Scope } from './groupReviewRules'
 import {
   addressWithView,
   byAge,
@@ -576,6 +578,46 @@ function TheList({
   const searched: EventWork = { byEvent: theWork.byEvent, loose: theWork.loose.filter((task) => looseMatches(task, runners, term)) }
   const counts = work === null ? null : countsOf(work)
   const actionLines = linesOfAction(kept(events), searched, kinds)
+  /* THE GROUP REVIEW („Odobri sve”, the plan `grupni-pregled-plan-v1.html`): what „Zahteva akciju” shows at this moment,
+     the kinds chosen and the search, over every page and not only the one drawn (the plan, §1), frozen when the window
+     opens. The button is drawn only where something of it may go into a group (question 4: „„Odobri sve” se ne crta kad
+     nijedna stavka nije podobna”). */
+  const [group, setGroup] = useState<{
+    scope: { fit: NonEmpty<GroupTask>; barred: Scope['barred'] }
+    ids: ReadonlySet<string>
+  } | null>(null)
+  const inAction = workOrder(actionLines)
+  const scopeNow = scopeOf(inAction, races, results)
+  const fitNow = scopeNow.fit
+  /* WHERE THE FOCUS GOES WHEN THE REVIEW CLOSES AND ITS BUTTON IS NO MORE (owner, 22.12.2026, PDL „grupni pregled, Događaji”, (f):
+     „Kad posle zatvaranja prozora dugmeta „Odobri sve” više nema, fokus ide na naslov radne liste „Zahteva akciju”.”): where
+     the sheet gave the focus back to the button that opened it, the focus is there and nothing is done; where that button has
+     left (everything fit was approved, so nothing of the list may go into a group) the focus is on the body, and the title of
+     the work list is the pressed one of the views, which says „Zahteva akciju”. */
+  const [justClosed, setJustClosed] = useState(false)
+  const buttonGone = !nonEmpty(fitNow)
+
+  useEffect(() => {
+    if (!justClosed) {
+      return
+    }
+
+    setJustClosed(false)
+
+    /* Where the button is still drawn, putting the focus back on it is `Prompt`'s, and is left to it. */
+    if (!buttonGone || (document.activeElement !== null && document.activeElement !== document.body)) {
+      return
+    }
+
+    for (const views of document.querySelectorAll('[role="group"]')) {
+      if (views.getAttribute('aria-label') === t('eventTable.work.views')) {
+        views.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus()
+      }
+    }
+  }, [justClosed, buttonGone, t])
+  /* What came into the work list while the window stood, of the kinds and the search it was opened with (the plan, §1:
+     „Stavka koja stigne dok je prozor otvoren ne ulazi u ovaj pregled”). */
+  const arrived = group === null ? 0 : inAction.filter((task) => !group.ids.has(task.item.id)).length
   /* THE ORDER A WINDOW GOES ON IN IS THE WHOLE WORK LIST, every kind, whatever view the window was opened from. */
   const everyLine = linesOfAction(events, theWork, new Set(EVENT_TASKS))
   const shown =
@@ -691,6 +733,17 @@ function TheList({
               onChange={(typed) => onTerm(typed.target.value)}
             />
           </label>
+          {view === 'action' && nonEmpty(fitNow) && (
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() =>
+                setGroup({ scope: { fit: fitNow, barred: scopeNow.barred }, ids: new Set(inAction.map((task) => task.item.id)) })
+              }
+            >
+              {t('groupReview.open')}
+            </button>
+          )}
           <button type="button" className="button event-table__new" onClick={() => onWindow('nov', '')}>
             {t('eventTable.newEvent')}
           </button>
@@ -790,6 +843,18 @@ function TheList({
         </div>
       )}
       <Pager page={page} rows={shown.length} label={t('eventTable.pages')} />
+      {group !== null && (
+        <GroupReview
+          scope={group.scope}
+          arrived={arrived}
+          results={results}
+          frozen={frozen}
+          onClose={() => {
+            setGroup(null)
+            setJustClosed(true)
+          }}
+        />
+      )}
     </>
   )
 }
