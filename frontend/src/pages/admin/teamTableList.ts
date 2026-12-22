@@ -43,7 +43,7 @@ export function kindOf(item: PendingItem): TeamTaskKind {
 }
 
 /** The order of two waiting items, oldest first: the day sent, then the order they were written in. */
-function byAge(one: PendingItem, other: PendingItem): number {
+export function byAge(one: PendingItem, other: PendingItem): number {
   return one.date.localeCompare(other.date) || one.id.localeCompare(other.id, undefined, { numeric: true })
 }
 

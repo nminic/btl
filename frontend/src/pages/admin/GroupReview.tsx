@@ -12,33 +12,40 @@ import { useSession } from '../../session/useSession'
 import type { Answer } from '../account/askTheServer'
 import { overall, rated } from '../event/overall'
 import { cardPictureOf, mayApprove, pictureKey, type Outcome as PictureOutcome, type Outcomes } from './cardPicture'
-import { EVENT_TASKS, figureOf, seasonSentenceOf, type EventTask } from './eventWork'
+import { EVENT_TASKS, figureOf, seasonSentenceOf } from './eventWork'
 import {
   ALREADY_DECIDED,
+  approvalOf,
+  approvedOf,
   countedWords,
   layOut,
   prepared,
   readyIn,
+  saysItIsStale,
   sendAll,
   standing,
-  type Barred,
+  whatBecameOf,
   type GroupTask,
   type Mark,
   type NonEmpty,
   type Outcome,
+  type Reviewed,
   type Scope,
+  type Sent,
 } from './groupReviewRules'
 import { SECOND_PRESS_WITHIN } from './lettersHand'
 import { dropTheStaleList, dropWhatADecisionMoves, KEY } from './runDecision'
 import { ProofPicture } from './RunPanels'
+import type { Answered } from './verificationWrites'
 import { WhatTheServerSaid } from './WhatTheServerSaid'
 import '../../styles/outsideLink.css'
 import './GroupReview.css'
 
 /*
- * THE WINDOW OF THE GROUP REVIEW OF „DOGAĐAJI” (the plan `grupni-pregled-plan-v1.html`, accepted whole on 21.12.2026; the
- * rules it carries are quoted in `groupReviewRules.ts`). One window, whose body changes: the groups of whole items, kind by
- * kind; the confirmation; the sending; and what became of each item.
+ * THE WINDOW OF THE GROUP REVIEW (the plan `grupni-pregled-plan-v1.html`, accepted whole on 21.12.2026; the rules it
+ * carries are quoted in `groupReviewRules.ts`). One window, whose body changes: the groups of whole items, kind by kind; the
+ * confirmation; the sending; and what became of each item. `GroupReviewWindow` is the window of every screen, handed what is
+ * the screen's own (`ScreenOfAReview`); `GroupReview` below it is „Događaji”, and `GroupReviewOfTeams.tsx` is „Timovi”.
  *
  * <p><b>Nothing here publishes but „Odobri sve pregledane (N)”</b> (the plan, §4: „jedino dugme u celom toku koje
  * objavljuje”). „Preskoči”, „Vrati”, „Nazad”, a scroll, a change of the window's size and the move from group to group
@@ -49,13 +56,32 @@ import './GroupReview.css'
 /** The step the window stands on. */
 type Step = { at: 'groups' } | { at: 'confirm' } | { at: 'outcome' }
 
-/** The words an item is named by, to a screen reader and in the lists of the confirmation and the outcome. */
-function nameOf(task: EventTask, t: (key: string, params?: Record<string, string | number>) => string): string {
-  return t('groupReview.itemName', {
-    kind: t(`groupReview.kindOne.${task.kind}`),
-    who: task.item.who,
-    subject: task.item.subject,
-  })
+/** What a screen draws the facts of its item with: whether its picture has failed, and where the picture reports. */
+export type OfItsPicture = {
+  broken: boolean
+  onPicture: (id: string, photoId: number, outcome: PictureOutcome) => void
+}
+
+/** WHAT IS A SCREEN'S OWN IN THE WINDOW: its words, the order of its kinds, how an item is drawn, sent and forgotten. */
+export type ScreenOfAReview<T extends Reviewed> = {
+  /** The title of the screen, after „Grupni pregled:”. */
+  title: string
+  /** „Zatvori”, the screen's own word of it. */
+  close: string
+  /** Every kind of the screen's work list, in the order of its filter. */
+  kinds: readonly string[]
+  /** A kind as the filter of the screen calls it. */
+  kindName: (kind: string) => string
+  /** What an item is about, in its name: the race, the event, the team. */
+  subjectOf: (task: Reviewed) => string
+  /** Who sent an item and when. */
+  sentBy: (task: T) => string
+  /** The facts of an item, whole. */
+  facts: (task: T, picture: OfItsPicture) => ReactNode
+  /** The approval an item sends, which is the one its own window sends. */
+  approval: (task: T) => Answered
+  /** The caches a sending moves, dropped once, after its last answer. */
+  forget: (sent: Sent<T>) => void
 }
 
 /**
@@ -107,24 +133,21 @@ function useTheHalfSecondOfAGroup() {
   }
 }
 
-export function GroupReview({
+export function GroupReviewWindow<T extends Reviewed>({
   scope,
   arrived,
-  results,
-  frozen,
+  screen,
   onClose,
 }: {
-  /** What this review holds, frozen at its opening; it is opened only where one item at least may go into a group. */
-  scope: { fit: NonEmpty<GroupTask>; barred: Scope['barred'] }
+  /** What this review holds, frozen at its opening; it is opened only where one item at least may go into a group. What may
+      not go in comes with the words that say why. */
+  scope: { fit: NonEmpty<T>; barred: readonly { task: Reviewed; why: string }[] }
   /** How many tasks of the same kinds and search came into the work list while the window stood. */
   arrived: number
-  /** Every approved result, which a correction is read against; never nothing here, since a correction without it is barred. */
-  results: readonly Result[] | null
-  /** The seasons the freeze has written down, or nothing while not known. */
-  frozen: readonly number[] | null
+  screen: ScreenOfAReview<T>
   onClose: () => void
 }) {
-  const { locale, t } = useI18n()
+  const { t } = useI18n()
   const { settle } = useSession()
   const { fit, barred } = scope
   const [marks, setMarks] = useState<ReadonlyMap<string, Mark>>(new Map())
@@ -147,6 +170,10 @@ export function GroupReview({
   const scroller = useRef<HTMLDivElement>(null)
   /* Every item as it is drawn, by its key, which is what is measured. */
   const itemsDrawn = useRef(new Map<string, HTMLLIElement | null>())
+
+  /** The words an item is named by, to a screen reader and in the lists of the confirmation and the outcome. */
+  const nameOf = (task: Reviewed): string =>
+    t('groupReview.itemName', { kind: t(`groupReview.kindOne.${task.kind}`), who: task.item.who, subject: screen.subjectOf(task) })
 
   const reportTheProof = useCallback((id: string, photoId: number, outcome: PictureOutcome) => {
     setProofs((were) => {
@@ -275,10 +302,9 @@ export function GroupReview({
    * „ODOBRI SVE PREGLEDANE (N)”, or „POKUŠAJ PONOVO (N)” over what was not sent: one by one, through the route each
    * window sends by (`sendAll`), guarded against a second press while it runs. An approval is written into the session
    * as the answer says it was taken, so every count of the portal moves at once (`settle`); the caches it moves are
-   * dropped once, after the last answer, the ones a single decision drops (`dropWhatADecisionMoves`), the comments where
-   * a comment was published, and the list read again where an answer says it is stale.
+   * dropped once, after the last answer, by the screen the review was opened from (`forget`).
    */
-  async function send(items: readonly GroupTask[]) {
+  async function send(items: readonly T[]) {
     if (outstanding.current) {
       return
     }
@@ -289,6 +315,7 @@ export function GroupReview({
 
     try {
       const sent = await sendAll(items, {
+        approval: screen.approval,
         failed: (task) => cardPictureOf(task.item, proofsNow.current) === 'failed',
         onProgress: setSendingAt,
         onAnswer: (task, outcome) => {
@@ -297,20 +324,8 @@ export function GroupReview({
           }
         },
       })
-      const all = [...sent.outcomes.values()]
 
-      if (all.some((one) => one.got === 'approved')) {
-        dropWhatADecisionMoves({ approved: true, reason: '' })
-      }
-
-      if (items.some((task) => task.kind === 'comment' && sent.outcomes.get(task.item.id)?.got === 'approved')) {
-        clearResourceCache('comments')
-      }
-
-      if (all.some((one) => one.got === 'decided' || one.got === 'gone' || one.got === 'refused')) {
-        dropTheStaleList()
-      }
-
+      screen.forget(whatBecameOf(items, sent.outcomes))
       setOutcomes((were) => new Map([...were, ...sent.outcomes]))
       setBroke(sent.broke)
       setStep({ at: 'outcome' })
@@ -344,7 +359,7 @@ export function GroupReview({
     }
   }
 
-  const title = t('groupReview.title', { screen: t('eventTable.title') })
+  const title = t('groupReview.title', { screen: screen.title })
 
   if (asking) {
     return (
@@ -361,19 +376,19 @@ export function GroupReview({
 
   /* The kinds of the review in the order of the work list's own choices, whichever of them the barred alone bring. */
   const present = new Set([...fit, ...barred.map((one) => one.task)].map((task) => task.kind))
-  const kindsInScope = EVENT_TASKS.filter((kind) => present.has(kind))
+  const kindsInScope = screen.kinds.filter((kind) => present.has(kind))
   /** The lines of „Ne može u grupu”: what was barred at the opening, and what could not be made ready since. */
   const cannot: { key: string; line: string }[] = [
-    ...barred.map(({ task, why }: { task: EventTask; why: Barred }) => ({
+    ...barred.map(({ task, why }) => ({
       key: task.item.id,
-      line: t('groupReview.barredLine', { name: nameOf(task, t), why: t(`groupReview.barredWhy.${why}`) }),
+      line: t('groupReview.barredLine', { name: nameOf(task), why }),
     })),
     ...(step.at === 'groups'
       ? []
       : unprepared.map((task) => ({
           key: task.item.id,
           line: t('groupReview.barredLine', {
-            name: nameOf(task, t),
+            name: nameOf(task),
             why: t(
               cardPictureOf(task.item, proofs) === 'failed' ? 'groupReview.barredWhy.pictureFailed' : 'groupReview.barredWhy.pictureLate',
             ),
@@ -386,7 +401,7 @@ export function GroupReview({
       <p className="group-review__scope">
         {t('groupReview.scope', {
           count: fit.length + barred.length,
-          kinds: kindsInScope.map((kind) => t(`eventTable.work.kind.${kind}`)).join(', '),
+          kinds: kindsInScope.map(screen.kindName).join(', '),
         })}
       </p>
       <p className="group-review__counts">
@@ -406,8 +421,8 @@ export function GroupReview({
         {groups.map((one, place) => (
           <li key={`${one.kind}-${String(one.nth)}`} aria-current={step.at === 'groups' && place === at ? 'step' : undefined}>
             {one.of > 1
-              ? t('groupReview.stepOf', { kind: t(`eventTable.work.kind.${one.kind}`), at: one.nth, of: one.of })
-              : t(`eventTable.work.kind.${one.kind}`)}
+              ? t('groupReview.stepOf', { kind: screen.kindName(one.kind), at: one.nth, of: one.of })
+              : screen.kindName(one.kind)}
           </li>
         ))}
         <li aria-current={step.at === 'confirm' ? 'step' : undefined}>{t('groupReview.confirm')}</li>
@@ -428,7 +443,7 @@ export function GroupReview({
           {t('groupReview.groupSaid', {
             at: at + 1,
             of: groups.length,
-            kind: t(`eventTable.work.kind.${group.kind}`),
+            kind: screen.kindName(group.kind),
             count: group.ids.length,
           })}
         </p>
@@ -453,15 +468,13 @@ export function GroupReview({
                   inert={!here}
                 >
                   <GroupItem
-                    task={task}
+                    name={nameOf(task)}
+                    who={`${screen.sentBy(task)} · ${t(`groupReview.kindOne.${task.kind}`)}`}
                     mark={marks.get(task.item.id)}
-                    results={results}
-                    frozen={frozen}
-                    broken={cardPictureOf(task.item, proofs) === 'failed'}
-                    onProof={reportTheProof}
                     onToggle={() => toggle(task.item.id)}
-                    locale={locale}
-                  />
+                  >
+                    {screen.facts(task, { broken: cardPictureOf(task.item, proofs) === 'failed', onPicture: reportTheProof })}
+                  </GroupItem>
                 </li>
               )
             })}
@@ -496,14 +509,14 @@ export function GroupReview({
             const mine = ready.filter((task) => task.kind === kind)
 
             return mine.length === 0 ? null : (
-              <ListOf key={kind} label={t('groupReview.listOf', { kind: t(`eventTable.work.kind.${kind}`), count: mine.length })}>
-                {mine.map((task) => nameOf(task, t)).join('; ')}
+              <ListOf key={kind} label={t('groupReview.listOf', { kind: screen.kindName(kind), count: mine.length })}>
+                {mine.map(nameOf).join('; ')}
               </ListOf>
             )
           })}
           {skipped.length > 0 && (
             <ListOf label={t('groupReview.skipped', { count: skipped.length })}>
-              {`${skipped.map((task) => nameOf(task, t)).join('; ')}. ${t('groupReview.staysNote')}`}
+              {`${skipped.map(nameOf).join('; ')}. ${t('groupReview.staysNote')}`}
             </ListOf>
           )}
           {cannot.length > 0 && (
@@ -545,13 +558,9 @@ export function GroupReview({
     )
   } else {
     /* Every item sent, or not sent, with what became of it; a skipped item was never among them. */
-    const sent = fit.flatMap((task) => {
-      const outcome = outcomes.get(task.item.id)
-
-      return outcome === undefined ? [] : [{ task, outcome }]
-    })
+    const sent = whatBecameOf(fit, outcomes)
     const notSent = sent.filter((one) => one.outcome.got === 'notSent').map((one) => one.task)
-    const kinds = (['approved', 'decided', 'gone', 'refused', 'notSent'] as const).flatMap((got) => {
+    const kinds = (['approved', 'decided', 'changed', 'gone', 'refused', 'notSent'] as const).flatMap((got) => {
       const count = sent.filter((one) => one.outcome.got === got).length
 
       return count === 0 ? [] : [{ got, count }]
@@ -570,7 +579,7 @@ export function GroupReview({
         <ul className="group-review__outcomes">
           {sent.map(({ task, outcome }) => (
             <li key={task.item.id}>
-              <span className="group-review__outcome-name">{nameOf(task, t)}</span>
+              <span className="group-review__outcome-name">{nameOf(task)}</span>
               <span className={`group-review__got group-review__got--${outcome.got}`}>{t(`groupReview.got.${outcome.got}`)}</span>
               <OutcomeWords outcome={outcome} />
             </li>
@@ -599,7 +608,7 @@ export function GroupReview({
     <Prompt
       title={title}
       choices={[]}
-      decline={t('eventTable.close')}
+      decline={screen.close}
       onDecline={close}
       working={sendingAt === null ? undefined : t('groupReview.sending', { at: Math.max(sendingAt, 1), count: sendingOf })}
     >
@@ -632,53 +641,38 @@ function OutcomeWords({ outcome }: { outcome: Outcome }) {
   const words =
     outcome.got === 'decided'
       ? ALREADY_DECIDED
-      : outcome.got === 'gone'
-        ? t('groupReview.goneSaid')
-        : outcome.got === 'notSent' && outcome.picture
-          ? t('verification.pictureUnavailable')
-          : null
+      : outcome.got === 'changed'
+        ? outcome.said
+        : outcome.got === 'gone'
+          ? t('groupReview.goneSaid')
+          : outcome.got === 'notSent' && outcome.picture
+            ? t('verification.pictureUnavailable')
+            : null
 
   return words === null ? null : <span className="group-review__said">{words}</span>
 }
 
-/**
- * ONE ITEM OF A GROUP, whole (the plan, „Šta ulazi”: a report or a correction shows „član, broj, dan slanja, trka i datum,
- * dužina, uspon i spust, vreme (na vremenskoj trci pređeno), dokaz, ceo komentar člana”, a correction „„Uračunato” i
- * „Traži” jedno uz drugo, uz dokaz”, a comment „autor, događaj, ceo tekst”), with „Preskoči” or „Vrati” and nothing that
- * decides it.
- */
+/** ONE ITEM OF A GROUP, whole: who sent it and what it is, its facts, and „Preskoči” or „Vrati”, and nothing that decides it. */
 function GroupItem({
-  task,
+  name,
+  who,
   mark,
-  results,
-  frozen,
-  broken,
-  onProof,
   onToggle,
-  locale,
+  children,
 }: {
-  task: GroupTask
+  name: string
+  who: string
   mark: Mark | undefined
-  results: readonly Result[] | null
-  frozen: readonly number[] | null
-  broken: boolean
-  onProof: (id: string, photoId: number, outcome: PictureOutcome) => void
   onToggle: () => void
-  locale: string
+  children: ReactNode
 }) {
   const { t } = useI18n()
-  const one = task.item
-  const name = nameOf(task, t)
   const skipped = mark === 'skipped'
 
   return (
     <div role="group" aria-label={name} className={skipped ? 'group-review__card group-review__card--skipped' : 'group-review__card'}>
       <div className="group-review__card-head">
-        <p className="group-review__who">
-          {t('eventTable.work.sentBy', { who: one.who, number: one.memberNumber, day: formatNumericDate(one.date) })}
-          {' · '}
-          {t(`groupReview.kindOne.${task.kind}`)}
-        </p>
+        <p className="group-review__who">{who}</p>
         {mark !== undefined && (
           <span className="group-review__mark">{t(skipped ? 'groupReview.skippedNote' : 'groupReview.preparedNote')}</span>
         )}
@@ -691,13 +685,74 @@ function GroupItem({
           {t(skipped ? 'groupReview.unskip' : 'groupReview.skip')}
         </button>
       </div>
-      {task.kind === 'comment' ? (
-        <CommentFacts task={task} locale={locale} />
-      ) : (
-        <RunFacts task={task} results={results} frozen={frozen} broken={broken} onProof={onProof} locale={locale} />
-      )}
+      {children}
     </div>
   )
+}
+
+/**
+ * THE GROUP REVIEW OF „DOGAĐAJI” (the plan, „Šta ulazi”: a report or a correction shows „član, broj, dan slanja, trka i
+ * datum, dužina, uspon i spust, vreme (na vremenskoj trci pređeno), dokaz, ceo komentar člana”, a correction „„Uračunato” i
+ * „Traži” jedno uz drugo, uz dokaz”, a comment „autor, događaj, ceo tekst”).
+ */
+export function GroupReview({
+  scope,
+  arrived,
+  results,
+  frozen,
+  onClose,
+}: {
+  scope: { fit: NonEmpty<GroupTask>; barred: Scope['barred'] }
+  arrived: number
+  /** Every approved result, which a correction is read against; never nothing here, since a correction without it is barred. */
+  results: readonly Result[] | null
+  /** The seasons the freeze has written down, or nothing while not known. */
+  frozen: readonly number[] | null
+  onClose: () => void
+}) {
+  const { locale, t } = useI18n()
+
+  return (
+    <GroupReviewWindow
+      scope={{ fit: scope.fit, barred: scope.barred.map(({ task, why }) => ({ task, why: t(`groupReview.barredWhy.${why}`) })) }}
+      arrived={arrived}
+      onClose={onClose}
+      screen={{
+        title: t('eventTable.title'),
+        close: t('eventTable.close'),
+        kinds: EVENT_TASKS,
+        kindName: (kind) => t(`eventTable.work.kind.${kind}`),
+        subjectOf: (task) => task.item.subject,
+        sentBy: ({ item }) => t('eventTable.work.sentBy', { who: item.who, number: item.memberNumber, day: formatNumericDate(item.date) }),
+        facts: (task, { broken, onPicture }) =>
+          task.kind === 'comment' ? (
+            <CommentFacts task={task} locale={locale} />
+          ) : (
+            <RunFacts task={task} results={results} frozen={frozen} broken={broken} onProof={onPicture} locale={locale} />
+          ),
+        approval: approvalOf,
+        forget: forgetOnTheEvents,
+      }}
+    />
+  )
+}
+
+/** What the sending moves on „Događaji”: what a single approval drops, the comments where one was published, and the work
+    list with the calendar where an answer says it is stale. */
+function forgetOnTheEvents(sent: Sent<GroupTask>): void {
+  const approved = approvedOf(sent)
+
+  if (approved.length > 0) {
+    dropWhatADecisionMoves({ approved: true, reason: '' })
+  }
+
+  if (approved.some((task) => task.kind === 'comment')) {
+    clearResourceCache('comments')
+  }
+
+  if (saysItIsStale(sent)) {
+    dropTheStaleList()
+  }
 }
 
 function RunFacts({

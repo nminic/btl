@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
-import { label, notMeasured, test } from './support/harness.ts'
+import { answer, label, notMeasured, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 
 /**
@@ -71,7 +71,7 @@ for (const at of AT) {
       const sheet = page.getByRole('dialog', { name: one.title })
 
       await sheet.waitFor()
-      await sheet.getByRole('button', { name: 'Ispravi', exact: true }).click()
+      await answer(sheet.getByRole('button', { name: 'Ispravi', exact: true }))
       await sheet.getByRole('textbox').first().waitFor()
       await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)))
 
