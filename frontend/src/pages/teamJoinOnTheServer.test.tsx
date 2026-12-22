@@ -886,6 +886,32 @@ describe('who is offered „Prijavi se u tim"', () => {
     }
   }, SLOW)
 
+  /* FROM 1 JANUARY TO 31 MARCH A MEMBER WITH NO TEAM MAY ENTER ONE (owner, 22.12.2026, PDL P13: „Od 1.
+     januara do 31. marta član koji nema tim sme da uđe u tim”), so the button is there in February and
+     gone on 1 April. */
+  it.each([
+    ['2027-02-10', true],
+    ['2027-03-31', true],
+    ['2027-04-01', false],
+  ])('on %s is offered to a member with no team: %s', async (day, offered) => {
+    const server = aServerForTheAsker()
+
+    try {
+      renderAt(at(THIS.slug), 'competitor', ASKER, undefined, day)
+
+      await heading(THIS.name)
+      await whatHeWaitsOnHasLanded()
+
+      if (offered) {
+        expect(await screen.findByRole('button', { name: sr.teams.join })).toBeVisible()
+      } else {
+        expect(applyButton()).toBeNull()
+      }
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
   it('is not offered outside the transfer window', async () => {
     const server = aServerForTheAsker()
 

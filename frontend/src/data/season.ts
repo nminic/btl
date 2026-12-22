@@ -285,6 +285,43 @@ export function transfersTakeEffect(today: string): number {
 }
 
 /**
+ * The last day of the year on which a member with no team may still enter one, for the season being
+ * run. Owner, 22.12.2026 (PDL P13): „Od 1. januara do 31. marta član koji nema tim sme da uđe u tim;
+ * prelazak iz tima u tim i izlazak ostaju samo u prelaznom roku do 31. decembra.” The same entry ties
+ * the day to the price list: „Rok 31. mart je isti kao rok za uplatu koja daje plasman (P8)”, so
+ * `data/enteringATeamAlone.test.ts` holds this to the last day of the ranked period of the running
+ * season in `PRICES`, and the server reads it off `SeasonClock.lastDayAnActivationRanks`.
+ */
+export const ENTERING_ALONE_UNTIL = '03-31'
+
+/**
+ * Whether a member with no team may enter one on this day although the transfer window is shut: from
+ * 1 January to `ENTERING_ALONE_UNTIL`, and never in a year before the first season. Leaving, deleting
+ * and founding a team do not ask this: they stay in the window (`inYearlyWindow`). The server's twin
+ * is `SeasonClock.aTeamMayBeEnteredAloneDuringTheSeason`.
+ */
+export function aTeamMayBeEnteredAloneDuringTheSeason(today: string): boolean {
+  return Number(today.slice(0, 4)) >= FIRST_SEASON && today.slice(5) <= ENTERING_ALONE_UNTIL
+}
+
+/** Whether a member may enter a team on this day at all: the window, or 1 January to 31 March
+ *  (`SeasonClock.aTeamMayBeEntered`). Whether HE may (no team, the season paid) is the server's. */
+export function aTeamMayBeEntered(today: string): boolean {
+  return inYearlyWindow(today) || aTeamMayBeEnteredAloneDuringTheSeason(today)
+}
+
+/**
+ * The season a member who enters a team on this day runs for it from: the next one in the window
+ * (`transfersTakeEffect`), and the one being run from 1 January to 31 March, because „Ako uđe, upisuju
+ * se bodovi do tada novom timu u toj godini” (owner, 22.12.2026). `inTeamIn` then counts every run of
+ * that season, the ones before he entered included. The server's twin is
+ * `SeasonClock.seasonATeamIsEnteredFor`.
+ */
+export function seasonATeamIsEnteredFor(today: string): number {
+  return aTeamMayBeEnteredAloneDuringTheSeason(today) ? Number(today.slice(0, 4)) : transfersTakeEffect(today)
+}
+
+/**
  * THE SEASON THAT HAS NOT BEGUN, WHEN A TABLE OF IT IS TO BE OFFERED, OR NOTHING.
  *
  * PDL, owner, 26.09.2026: „portal člana kroz to vreme prikazuje u poretku naredne sezone po tekućem

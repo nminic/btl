@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type ReactElement } from 'react'
 import { CompetitorName } from '../components/CompetitorName'
 import { Unreadable } from '../components/Unreadable'
-import { inYearlyWindow } from '../data/season'
+import { aTeamMayBeEntered } from '../data/season'
 import type { Competitor } from '../data/types'
 import { formatShortDate } from '../i18n/format'
 import { useI18n } from '../i18n/useI18n'
@@ -71,7 +71,7 @@ export function TeamQueue({
   const { locale, t } = useI18n()
   const { applications, invitations, reading, readAgain, busy, refused, decide, takeBack } =
     useTeamQueue(team)
-  const mayTakeHimIn = inYearlyWindow(today)
+  const mayTakeHimIn = aTeamMayBeEntered(today)
 
   /**
    * WHERE THE KEYBOARD GOES WHEN A LIST THAT COULD NOT BE READ IS READ AGAIN AND WORKS (PENDING 28785;

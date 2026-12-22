@@ -8,7 +8,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { THE_BEHIND_A_DOOR, THE_VISITOR_OPENS, isBehindADoor, readTheRouter } from './addresses.ts'
-import { THE_WINDOW_IS_OPEN_ON } from './seed.ts'
+import { A_TEAM_MAY_BE_MADE_ON, THE_WINDOW_IS_OPEN_ON } from './seed.ts'
 import { DAYS } from './stack.ts'
 
 const router = readTheRouter()
@@ -37,4 +37,7 @@ test('nothing on the two lists is an address the router does not serve', () => {
 
 test('the window of the transfers is said for every day of the suite and for no other', () => {
   assert.deepEqual(Object.keys(THE_WINDOW_IS_OPEN_ON).sort(), [...DAYS].sort())
+  assert.deepEqual(Object.keys(A_TEAM_MAY_BE_MADE_ON).sort(), [...DAYS].sort())
+  /* A team may be made wherever the window is open, and on top of that from 1 January to 31 March: the second table is never narrower than the first. */
+  assert.deepEqual(Object.keys(THE_WINDOW_IS_OPEN_ON).filter((day) => THE_WINDOW_IS_OPEN_ON[day] === true && A_TEAM_MAY_BE_MADE_ON[day] !== true), [])
 })

@@ -203,6 +203,15 @@ class TeamJoiningWriteApiTest {
 	@Autowired
 	private AClockTheCaseMoves clock;
 
+	@Autowired
+	private QuestionsToATeamExpire expiring;
+
+	@Autowired
+	private ASeasonBegins begins;
+
+	@Autowired
+	private TheTablesOfASeason tables;
+
 	private final Map<String, SecretToken> sessions = new HashMap<>();
 
 	private int issued;
@@ -291,6 +300,275 @@ class TeamJoiningWriteApiTest {
 		/* A QUESTION OF THE IDENTICAL SHAPE THAT NO CASE IS ABOUT, so that every assertion
 		   which counts rows is telling „the one named" from „all of them". */
 		applicationOf(NOBODY_ELSE, THE_TEAM);
+	}
+
+	// ----- PDL P13, 22.12.2026: FROM 1 JANUARY TO 31 MARCH A MEMBER WITH NO TEAM MAY ENTER ONE -------
+
+	/**
+	 * A DAY BETWEEN 1 JANUARY AND 31 MARCH, of the season the fixture's members hold (2028), and in
+	 * the middle of it so that neither end is what passes the case.
+	 */
+	private static final Instant IN_FEBRUARY = Instant.parse("2028-02-10T09:00:00Z");
+
+	/** Half past eleven at night on 31 March in Belgrade (summer time, UTC+2): the last day, still in. */
+	private static final Instant THE_LAST_EVENING = Instant.parse("2028-03-31T21:30:00Z");
+
+	/**
+	 * Half past midnight on 1 April in Belgrade, which is still 31 March in UTC: shut in the league's
+	 * zone and open for anybody who reads the day off the machine.
+	 */
+	private static final Instant THE_FIRST_NIGHT_OF_APRIL = Instant.parse("2028-03-31T22:30:00Z");
+
+	/**
+	 * Half past midnight on 1 January 2028 in Belgrade, which is still 2027 in UTC, and before the
+	 * tables of 2027 freeze at 16:00.
+	 */
+	private static final Instant THE_FIRST_NIGHT_OF_THE_YEAR = Instant.parse("2027-12-31T23:30:00Z");
+
+	/**
+	 * A MEMBER WITH NO TEAM ENTERS ONE IN FEBRUARY, AND RUNS FOR IT FROM THE SEASON BEING RUN.
+	 *
+	 * <p>Owner, 22.12.2026 (PDL P13): „Od 1. januara do 31. marta član koji nema tim sme da uđe u tim”,
+	 * and of the points: „Ako uđe, upisuju se bodovi do tada novom timu u toj godini”. A membership
+	 * from 2028 is what puts every run of 2028 in the team's sum, the ones before he entered included;
+	 * one from 2029 would give the team nothing of this season. Both the question and the membership
+	 * carry the season, so both are asked.
+	 */
+	@Test
+	void fromJanuaryToMarchAMemberWithNoTeamEntersForTheSeasonBeingRun() throws Exception {
+		theDayIs(IN_FEBRUARY);
+
+		MockHttpServletResponse asked = applyTo(THE_TEAM, ME);
+
+		assertThat(asked.getStatus()).as("the application is taken in February").isEqualTo(201);
+
+		long application = theApplicationOf(ME, THE_TEAM);
+
+		assertThat(db.sql("select season from team_application where id = ?").param(application)
+				.query(Integer.class).single())
+				.as("the question names the season being run, not the next one")
+				.isEqualTo(2028);
+
+		assertThat(decide(THE_TEAM, application, answered(true), LEADER).getStatus()).isEqualTo(204);
+		assertThat(membershipsOf(ME)).containsExactly(THE_TEAM + " from 2028");
+		assertThat(inboxOf(ME))
+				.as("and he is told the season being run, in February the current one")
+				.containsExactly("Primljen si u tim \"Sava Runners\" | Od sezone 2028 trčiš za tim \"Sava Runners\".");
+	}
+
+	/**
+	 * AN INVITATION SENT IN THE WINDOW IS ACCEPTED IN JANUARY, FOR THE SEASON BEING RUN.
+	 *
+	 * <p>Sent in December 2027 it names 2028, and on the first night of 2028 (before the tables of 2027
+	 * freeze) it is accepted for 2028: until 22.12.2026 „Prihvati” was refused from 1 January. An
+	 * invitation of an earlier season can no longer be met here: by 1 April it has expired
+	 * ({@link QuestionsToATeamExpire}), which is the owner's addition of the same day.
+	 */
+	@Test
+	void anInvitationFromTheWindowIsAcceptedInJanuaryForTheSeasonBeingRun() throws Exception {
+		theDayIs(THE_FIRST_NIGHT_OF_THE_YEAR);
+
+		long invitation = invitationTo(ME, THE_TEAM, 2028);
+
+		messageCarrying(ME, invitation);
+
+		assertThat(answer(THE_TEAM, invitation, answered(true), ME).getStatus()).isEqualTo(204);
+		assertThat(membershipsOf(ME)).containsExactly(THE_TEAM + " from 2028");
+	}
+
+	/**
+	 * A MEMBER WHO HAS A TEAM STILL MOVES ONLY IN THE WINDOW: neither his own application nor the
+	 * invitation of another team gets him across in February.
+	 *
+	 * <p>PDL P13, 22.12.2026: „prelazak iz tima u tim i izlazak ostaju samo u prelaznom roku do 31.
+	 * decembra”. „Has a team” is a membership standing in the way of the season being run: one with no
+	 * end, and one ENDED WITH that season (the case of a membership ended during it, which still counts
+	 * him in the old team for 2028). One ended with 2027 is a member who left in the window and has no
+	 * team in 2028, and he may enter.
+	 */
+	@Test
+	void fromJanuaryToMarchAMemberWhoHasATeamDoesNotEnterAnother() throws Exception {
+		theDayIs(IN_FEBRUARY);
+
+		assertThat(applyTo(THE_TEAM, OUTSIDER).getStatus())
+				.as("a member in another team is refused his own application")
+				.isEqualTo(404);
+		assertThat(reasonIn(invite(THE_TEAM, asking(OUTSIDER), LEADER)))
+				.as("and is not asked by another team")
+				.isEqualTo(TeamJoiningWriteApi.HE_IS_ALREADY_IN_A_TEAM);
+
+		wasInATeam(ME, A_THIRD_TEAM, 2027, 2028);
+
+		assertThat(reasonIn(invite(THE_TEAM, asking(ME), LEADER)))
+				.as("a membership that still counts him in 2028 is a team he has")
+				.isEqualTo(TeamJoiningWriteApi.HE_IS_ALREADY_IN_A_TEAM);
+
+		db.sql("update team_membership set season_to = 2027 where competitor_id = " + who())
+				.param(ME)
+				.update();
+
+		assertThat(invite(THE_TEAM, asking(ME), LEADER).getStatus())
+				.as("one that ended with 2027 is a member who has no team in 2028")
+				.isEqualTo(201);
+		assertThat(db.sql("select season from team_invitation where competitor_id = " + who()).param(ME)
+				.query(Integer.class).single())
+				.as("the invitation names the season being run, not the next one")
+				.isEqualTo(2028);
+		assertThat(inboxOf(ME))
+				.as("and so does the message that carries it")
+				.containsExactly("Poziv u tim \"Sava Runners\" | Tim \"Sava Runners\" te poziva da od sezone 2028"
+						+ " trčiš za njih.");
+	}
+
+	/**
+	 * A MEMBER WHO FELL OUT OF HIS TEAM ON 1 JANUARY BECAUSE HE HAD NOT PAID COMES BACK WHEN HE PAYS, into
+	 * the team he fell out of as into any other, and that team counts everything he ran this season.
+	 *
+	 * <p>Owner, 22.12.2026 (PDL P13, (d) under „Od 1. januara do 31. marta član koji nema tim sme da uđe u
+	 * tim”): „Član koji je ispao iz tima 1. januara jer nije platio, kad plati sme da uđe u tim do 31. marta,
+	 * i u onaj iz kog je ispao.” The turn of the season itself takes him out here
+	 * ({@link ASeasonBegins}), and not a row this case writes. Before he pays, on the same day, he is not an
+	 * active member, so neither his application, nor a new invitation, nor one sent before the turn gets him in.
+	 *
+	 * <p><b>The points are read off the tables of 2028</b> ({@link TheTablesOfASeason}): a run of January, when
+	 * he was in no team, and one of May, and not the one of 2027. The team is told from the other by the
+	 * second team, which must bring nothing.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = { THE_TEAM, A_THIRD_TEAM })
+	void whoFellOutOnTheFirstOfJanuaryAndPaysEntersATeamAgainTheOneHeFellOutOfIncluded(String team)
+			throws Exception {
+		inATeam(ME, THE_TEAM, 2027);
+		holdsOnly(ME, 2027);
+		aRunOf(ME, "2027-10-10", 77);
+		aRunOf(ME, "2028-01-15", 20);
+		aRunOf(ME, "2028-05-20", 30);
+
+		begins.begin(2028);
+
+		assertThat(membershipsOf(ME)).as("the turn took him out").containsExactly(THE_TEAM + " from 2027 to 2027");
+
+		theDayIs(IN_FEBRUARY);
+
+		String leader = team.equals(THE_TEAM) ? LEADER : THIRD;
+
+		assertThat(applyTo(team, ME).getStatus()).as("he has not paid, so he does not apply").isEqualTo(404);
+		assertThat(howManyOf("team_application", ME)).isZero();
+		assertThat(invite(team, asking(ME), leader).getStatus()).as("nor is he asked").isEqualTo(404);
+		assertThat(howManyOf("team_invitation", ME)).isZero();
+
+		long fromDecember = invitationTo(ME, team, 2028);
+
+		messageCarrying(ME, fromDecember);
+
+		assertThat(answer(team, fromDecember, answered(true), ME).getStatus())
+				.as("nor does he accept what he was asked before the turn")
+				.isEqualTo(404);
+		assertThat(membershipsOf(ME)).containsExactly(THE_TEAM + " from 2027 to 2027");
+
+		alsoHolds(ME, 2028);
+
+		assertThat(applyTo(team, ME).getStatus()).as("he has paid").isEqualTo(201);
+		assertThat(decide(team, theApplicationOf(ME, team), answered(true), leader).getStatus()).isEqualTo(204);
+		assertThat(membershipsOf(ME)).containsExactly(THE_TEAM + " from 2027 to 2027", team + " from 2028");
+
+		db.sql("insert into season_frozen (season, frozen_at) values (2028, timestamptz '2029-01-01 15:00:00+00')")
+				.update();
+		tables.write(2028);
+
+		assertThat(db.sql("select t.slug || ' ' || s.points || ' ' || s.races from season_team s"
+						+ " join team t on t.id = s.team_id where s.season = 2028 and s.points > 0")
+				.query(String.class).list())
+				.as("both runs of 2028 are the team's, the one before he entered included")
+				.containsExactly(team + " 50.00 2");
+	}
+
+	/** A run of his, on a race of its own, on that day and worth that many points. */
+	private void aRunOf(String memberNumber, String day, int points) {
+		long event = db.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link)"
+						+ " values (?, ?, cast(? as date), (select id from place where rank = 1), 'race', false, '', '')"
+						+ " returning id")
+				.params("trka-" + day, "Trka " + day, day).query(Long.class).single();
+		long race = db.sql("insert into race (event_id, name, renamed, date, kind, limit_seconds, distance_km,"
+						+ " ascent_m, descent_m) values (?, 'Krug', false, cast(? as date), 'length', 0, 10, 0, 0)"
+						+ " returning id")
+				.params(event, day).query(Long.class).single();
+
+		db.sql("insert into result (competitor_id, race_id, race_date, distance_km, ascent_m, descent_m, seconds,"
+						+ " points) values (" + who() + ", ?, cast(? as date), 10, 0, 0, 3000, ?)")
+				.params(memberNumber, race, day, points).update();
+	}
+
+	private long howManyOf(String table, String memberNumber) {
+		return db.sql("select count(*) from " + table + " where competitor_id = " + who())
+				.param(memberNumber).query(Long.class).single();
+	}
+
+	/**
+	 * THE LAST DAY IS 31 MARCH IN BELGRADE, and from 1 April entering waits for the window again.
+	 *
+	 * <p>Half past midnight on 1 April in Belgrade is still 31 March in UTC, so a route that read the
+	 * day off the machine would take the application; half past eleven the evening before is in on
+	 * both readings.
+	 */
+	@Test
+	void theLastDayIsTheThirtyFirstOfMarchInTheLeaguesZone() throws Exception {
+		theDayIs(THE_FIRST_NIGHT_OF_APRIL);
+
+		MockHttpServletResponse shut = applyTo(THE_TEAM, ME);
+
+		assertThat(shut.getStatus()).as("1 April in Belgrade").isEqualTo(404);
+		assertThat(shut.getContentAsString()).isEmpty();
+
+		long invitation = invitationTo(ME, THE_TEAM, 2028);
+
+		messageCarrying(ME, invitation);
+
+		assertThat(reasonIn(answer(THE_TEAM, invitation, answered(true), ME)))
+				.as("an invitation is not accepted on 1 April either")
+				.isEqualTo(TeamJoiningWriteApi.THE_WINDOW_IS_SHUT);
+		assertThat(invitationStands(invitation)).isTrue();
+
+		theDayIs(THE_LAST_EVENING);
+
+		assertThat(answer(THE_TEAM, invitation, answered(true), ME).getStatus())
+				.as("31 March in Belgrade, the last evening")
+				.isEqualTo(204);
+		assertThat(membershipsOf(ME)).containsExactly(THE_TEAM + " from 2028");
+	}
+
+	/**
+	 * A QUESTION NOBODY DECIDED BY 31 MARCH EXPIRES (owner, 22.12.2026, PDL P13, the additions to „Od 1.
+	 * januara do 31. marta član koji nema tim sme da uđe u tim”: „ističe i ne može se prihvatiti”).
+	 *
+	 * <p>On the last evening of 31 March in Belgrade the pass takes nothing; half past midnight on 1
+	 * April, still 31 March in UTC, it takes every application and invitation of 2028, the fixture's own
+	 * included, and keeps the message that carried the invitation, emptied of its question. A question of
+	 * 2029 stands: it is not of a season earlier than the one a team is now entered for.
+	 */
+	@Test
+	void aQuestionNobodyDecidedByTheThirtyFirstOfMarchExpires() throws Exception {
+		theDayIs(THE_LAST_EVENING);
+
+		long application = applicationOf(ME, THE_OTHER_TEAM);
+		long invitation = invitationTo(ME, THE_TEAM, 2028);
+		long message = messageCarrying(ME, invitation);
+		long later = invitationTo(ME, A_THIRD_TEAM, 2029);
+
+		expiring.expire();
+
+		assertThat(List.of(applicationStands(application), invitationStands(invitation), invitationStands(later)))
+				.as("31 March in Belgrade is still a day the questions stand")
+				.containsExactly(true, true, true);
+
+		theDayIs(THE_FIRST_NIGHT_OF_APRIL);
+		expiring.expire();
+
+		assertThat(howManyApplications()).as("every application of 2028 expired, the fixture's too").isZero();
+		assertThat(invitationStands(invitation)).isFalse();
+		assertThat(invitationStands(later)).as("a question of 2029 is not of an earlier season").isTrue();
+		assertThat(messageStands(message)).as("the message stays in his inbox").isTrue();
+		assertThat(pointerOf(message)).as("and asks nothing any more").isNull();
 	}
 
 	// ----- PDL 30.10.2026: ENTERING A TEAM ASKS FOR THE SEASON ON SALE --------------------------
@@ -642,6 +920,18 @@ class TeamJoiningWriteApiTest {
 		SecretToken session = ASessionOfACase.openFor(db, email, clock.instant());
 
 		sessions.put(email, session);
+	}
+
+	/**
+	 * THE CLOCK MOVED MONTHS AHEAD, AND EVERY SESSION OPENED AGAIN ON THAT DAY: a session opened in the
+	 * fixture's November has lapsed by February, and a 401 would measure the session and not the route.
+	 */
+	private void theDayIs(Instant when) {
+		clock.moveTo(when);
+
+		for (String email : List.copyOf(sessions.keySet())) {
+			openSession(email);
+		}
 	}
 
 	private Cookie cookieOf(String memberNumber) {
@@ -997,7 +1287,7 @@ class TeamJoiningWriteApiTest {
 
 		assertThat(inboxOf(ME)).containsExactly(
 				TeamJoiningWriteApi.heIsInTheTeamReads("Sava Runners") + " | "
-						+ TeamJoiningWriteApi.theSeasonHeRunsFromReads("Sava Runners"));
+						+ TeamJoiningWriteApi.theSeasonHeRunsFromReads("Sava Runners", 2028));
 
 		String missed = TeamJoiningWriteApi.THE_INVITATION_WAS_MISSED + " | "
 				+ TeamJoiningWriteApi.theMissedInvitationReads("Probni Probić" + ME, "M",
@@ -1389,7 +1679,7 @@ class TeamJoiningWriteApiTest {
 
 		assertThat(inboxOf(ME)).containsExactly(
 				TeamJoiningWriteApi.theInvitationReads("Sava Runners") + " | "
-						+ TeamJoiningWriteApi.theInvitationBodyReads("Sava Runners"));
+						+ TeamJoiningWriteApi.theInvitationBodyReads("Sava Runners", 2028));
 
 		assertThat(db.sql("select count(*) from message where team_invitation_id = ?")
 				.param(invitation).query(Long.class).single())
@@ -1914,7 +2204,7 @@ class TeamJoiningWriteApiTest {
 	 *
 	 * <ul>
 	 * <li>no team, window open - {@code overtaken} false, and he may accept;
-	 * <li>no team, window shut - still false, because {@code teams.inviteWaits} („Poziv čeka")
+	 * <li>no team, window shut - still false, because {@code teams.inviteWaits} (it has expired)
 	 * is a different sentence from {@code teams.inviteOvertaken}. <b>This is the half a
 	 * condition carrying the window would get wrong for nine months of the year</b>;
 	 * <li>a team, either day - true.
@@ -1995,7 +2285,7 @@ class TeamJoiningWriteApiTest {
 		assertThat(filled(teams, "joinDoneSubject", team, name))
 				.isEqualTo(TeamJoiningWriteApi.heIsInTheTeamReads(team));
 		assertThat(filled(teams, "joinDoneBody", team, name))
-				.isEqualTo(TeamJoiningWriteApi.theSeasonHeRunsFromReads(team));
+				.isEqualTo(TeamJoiningWriteApi.theSeasonHeRunsFromReads(team, 2028));
 		assertThat(filled(teams, "joinNoSubject", team, name))
 				.isEqualTo(TeamJoiningWriteApi.theApplicationWasRefusedReads(team));
 		assertThat(filled(teams, "joinNoBody", team, name))
@@ -2003,7 +2293,7 @@ class TeamJoiningWriteApiTest {
 		assertThat(filled(teams, "inviteSubject", team, name))
 				.isEqualTo(TeamJoiningWriteApi.theInvitationReads(team));
 		assertThat(filled(teams, "inviteBody", team, name))
-				.isEqualTo(TeamJoiningWriteApi.theInvitationBodyReads(team));
+				.isEqualTo(TeamJoiningWriteApi.theInvitationBodyReads(team, 2028));
 		assertThat(filled(teams, "inviteMissedSubject", team, name))
 				.isEqualTo(TeamJoiningWriteApi.THE_INVITATION_WAS_MISSED);
 		assertThat(filled(teams, "inviteMissedBody", team, name))
@@ -2034,22 +2324,23 @@ class TeamJoiningWriteApiTest {
 
 		assertThat(TeamJoiningWriteApi.heIsInTheTeamReads(team))
 				.isEqualTo("Primljen si u tim \"Sava Runners\"");
-		assertThat(TeamJoiningWriteApi.theSeasonHeRunsFromReads(team))
-				.isEqualTo("Od naredne sezone trčiš za tim \"Sava Runners\".");
+		assertThat(TeamJoiningWriteApi.theSeasonHeRunsFromReads(team, 2028))
+				.isEqualTo("Od sezone 2028 trčiš za tim \"Sava Runners\".");
 		assertThat(TeamJoiningWriteApi.theApplicationWasRefusedReads(team))
 				.isEqualTo("Prijava u tim \"Sava Runners\" nije prihvaćena");
 		assertThat(TeamJoiningWriteApi.theRefusalReads(team))
 				.isEqualTo("Tim \"Sava Runners\" nije prihvatio tvoju prijavu.");
 		assertThat(TeamJoiningWriteApi.theInvitationReads(team))
 				.isEqualTo("Poziv u tim \"Sava Runners\"");
-		assertThat(TeamJoiningWriteApi.theInvitationBodyReads(team))
-				.isEqualTo("Tim \"Sava Runners\" te poziva da od naredne sezone trčiš za njih.");
+		assertThat(TeamJoiningWriteApi.theInvitationBodyReads(team, 2028))
+				.isEqualTo("Tim \"Sava Runners\" te poziva da od sezone 2028 trčiš za njih.");
 		assertThat(TeamJoiningWriteApi.theMissedInvitationReads("Petar Petrović", "M", team))
 				.isEqualTo("Petar Petrović je u međuvremenu ušao u tim \"Sava Runners\".");
 	}
 
 	private static String filled(JsonNode teams, String key, String team, String name) {
-		return teams.get(key).stringValue().replace("{team}", team).replace("{name}", name);
+		return teams.get(key).stringValue().replace("{team}", team).replace("{name}", name)
+				.replace("{season}", "2028");
 	}
 
 	/**

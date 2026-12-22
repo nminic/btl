@@ -7,8 +7,8 @@
  *       and are fixed in the code (`session/theCachesFollowTheReader.ts`, PENDING 28771 and PR 473), so these
  *       cases hold the CORRECT behaviour: the competitors are asked for again for the next reader, and the team
  *       of a member who hides his profile is the same team after a sign-in in place as after a load. The second
- *       half needs a team, which exists only on the days the window of transfers is open
- *       (`THE_WINDOW_IS_OPEN_ON`): on the days it is shut it is NOT measured, and that is a written boundary. The queue
+ *       half needs a team, which exists only on the days a team may be made
+ *       (`A_TEAM_MAY_BE_MADE_ON`): on the days it is shut it is NOT measured, and that is a written boundary. The queue
  *       of the administration (`GET /api/verification`) being asked for again for the next person is NOT measured
  *       by any case here, and the note under the first case says why.</li>
  *   <li><b>N10, the session gone in the middle of a form.</b> The cookie is taken out of the browser
@@ -29,13 +29,13 @@ import { readTheRouter } from './support/addresses.ts'
 import { whatWasHeard } from './support/listening.ts'
 import { aVisitor, open, untilItStopsTalking, type Visit } from './support/opening.ts'
 import { Person } from './support/portal.ts'
-import { THE_WINDOW_IS_OPEN_ON } from './support/seed.ts'
+import { A_TEAM_MAY_BE_MADE_ON } from './support/seed.ts'
 import { signsOutThroughTheMenu, theAccountMenu, theFormSignsIn, theServerSaysOf } from './support/signingIn.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
 import { words } from './support/words.ts'
 
 const day = theDay()
-const windowIsOpen = THE_WINDOW_IS_OPEN_ON[day] === true
+const teamMayBeMade = A_TEAM_MAY_BE_MADE_ON[day] === true
 
 let state: State
 
@@ -132,7 +132,7 @@ async function goWithoutALoad(visit: Visit, to: string): Promise<void> {
   await untilItStopsTalking(visit)
 }
 
-if (windowIsOpen) {
+if (teamMayBeMade) {
   test('N9: a member who hides his profile is in his team after he signs in without the page being loaded again, exactly as after a load', async ({ browser }) => {
     const slug = state.facts.team?.slug
     const standing = state.roles.standing

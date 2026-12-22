@@ -8,7 +8,7 @@ import { whoTheServerSaysIAm } from '../../session/theServer'
 import { CopyField } from '../../components/CopyField'
 import { Resource } from '../../components/Resource'
 import { FIRST_SEASON_POINTS, categoryLabel } from '../../data/categories'
-import { inYearlyWindow } from '../../data/season'
+import { aTeamMayBeEnteredAloneDuringTheSeason, inYearlyWindow } from '../../data/season'
 import { useResults } from '../../data/useResource'
 import {
   methodsFor,
@@ -526,6 +526,11 @@ export function Membership() {
         const payingSeason = seasonBeingPaidFor(today)
         const payable = windowOpen || (registrationOpen(today) && who.standing !== 'standing')
         const team = teams.find((one) => one.id === myTeamId)
+        /* FROM 1 JANUARY TO 31 MARCH A MEMBER WITH NO TEAM MAY STILL ENTER ONE OR FOUND ONE (owner,
+           22.12.2026, PDL P13), and the panel below says it by his state: to him that the door is open
+           until 31 March, to a member in a team that the window is shut and when it opens („Moja
+           članarina” od 1. januara piše dve rečenice po stanju, the owner's addition of the same day). */
+        const enteringAlone = team === undefined && aTeamMayBeEnteredAloneDuringTheSeason(today)
         /* THE FOUR AMOUNTS THIS SCREEN QUOTES, EACH AS A LIST OF NONE OR ONE.
          *
            A list even where exactly one row is expected, which is the portal's own idiom
@@ -1024,7 +1029,9 @@ export function Membership() {
               <p className="member__note">
                 {windowOpen
                   ? t('membership.transferOpen', { season: nextSeason })
-                  : t('membership.transferShut')}
+                  : enteringAlone
+                    ? t('membership.transferAlone')
+                    : t('membership.transferShut')}
               </p>
               {/* HOW A MEMBER GETS INTO A TEAM, in the words the owner chose on 10.10.2026 (T5,
                   between offered outcomes, the agent's wording): „U tim ulaziš prijavom na
@@ -1037,7 +1044,7 @@ export function Membership() {
                   and that the administration enrols the member, which was written on
                   26.09.2026 while neither way in had a route a screen called. From T5 on that
                   was the opposite of PDL P13, „Učlanjenje ide u oba smera kroz portal". */}
-              {windowOpen && <p className="member__note">{t('membership.askToJoin')}</p>}
+              {(windowOpen || enteringAlone) && <p className="member__note">{t('membership.askToJoin')}</p>}
 
               {/* AND THE ONE THING A MEMBER MAY REALLY DO TO HIS OWN MEMBERSHIP OF A TEAM,
                   since this branch: `DELETE /api/teams/{id}/membership` has existed since

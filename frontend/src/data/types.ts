@@ -2134,10 +2134,9 @@ export type WhatIsWaiting = {
    *
    * **It is NOT the transfer window and must not be read as one**, which is
    * `MyApplicationsApi.Waiting#alreadyInATeam`'s own warning in as many words: the two are
-   * two sentences on this portal's own screen, `teams.inviteWaits` for a shut window,
-   * which is still answerable in October, and the overtaken sentence for one that never
-   * will be. „Folded together they would call every waiting invitation dead for nine
-   * months of the year."
+   * two sentences on this portal's own screen, `teams.inviteWaits` for a shut window, when
+   * the invitation has expired (owner, 22.12.2026), and the overtaken sentence for a member
+   * who has a team.
    *
    * **And it is NOT `GET /api/me`'s `teamId` either**, which is the nearer trap: that
    * field is „the team of the membership that has NOT ENDED" and its own note says „WHAT

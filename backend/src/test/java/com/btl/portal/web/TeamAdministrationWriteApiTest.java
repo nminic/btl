@@ -966,6 +966,33 @@ class TeamAdministrationWriteApiTest {
 		assertThat(everyTeam()).isEqualTo(before);
 	}
 
+	/**
+	 * FROM 1 JANUARY TO 31 MARCH THE ADMINISTRATION MAKES A TEAM AS WELL, FOR THE SEASON BEING RUN.
+	 *
+	 * <p>Owner, 22.12.2026 (PDL P13, the additions to „Od 1. januara do 31. marta član koji nema tim sme
+	 * da uđe u tim”): a member with no team may found one then, and the new team gets its members' points
+	 * of the whole year; the window for founding binds the administration as it binds the member
+	 * (26.09.2026). So on 10 February 2028 the team and its organizer are of 2028, not 2029.
+	 */
+	@Test
+	void inFebruaryATeamIsMadeForTheSeasonBeingRun() throws Exception {
+		freeMembersInsideTheWindow();
+		clock.moveTo(Instant.parse("2028-02-10T10:00:00Z"));
+
+		for (String email : List.copyOf(sessions.keySet())) {
+			openSession(email);
+		}
+
+		assertThat(makeAs(MODERATOR_OVER_TEAMS, whole(THE_NEW_TEAMS_NAME, FREE, "", "")).getStatus())
+				.isEqualTo(201);
+		assertThat(db.sql("select first_season from team where slug = ?").param(THE_NEW_TEAM)
+				.query(Integer.class).single())
+				.isEqualTo(2028);
+		assertThat(db.sql("select m.season_from from team_membership m join team t on t.id = m.team_id"
+						+ " where t.slug = ?").param(THE_NEW_TEAM).query(Integer.class).list())
+				.containsExactly(2028);
+	}
+
 	@Test
 	void outsideTheWindowNoTeamIsMade() throws Exception {
 		freeMembersInsideTheWindow();

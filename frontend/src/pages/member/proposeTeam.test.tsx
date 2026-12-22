@@ -93,7 +93,7 @@ describe('the way to propose a team', () => {
      it, and after the cards: nothing of it stands above them. On a day in the window and on one out of it. */
   it.each([
     ['in the window', DAY, /^Prijavi tim$/],
-    ['out of it', '2027-06-01', /^Tim se osniva u prelaznom roku/],
+    ['out of it', '2027-06-01', /^Tim se osniva od 21\. novembra do 31\. marta/],
   ] as const)('stands under the table of the teams, %s', async (_when, day, words) => {
     renderAt('/sr/timovi', 'competitor', '000002', undefined, day)
 
@@ -119,7 +119,7 @@ describe('the way to propose a team', () => {
 
     await screen.findByRole('table')
     expect(screen.queryByText('Prijavi tim')).toBeNull()
-    expect(screen.queryByText(/^Tim se osniva u prelaznom roku/)).toBeNull()
+    expect(screen.queryByText(/^Tim se osniva od 21\. novembra do 31\. marta/)).toBeNull()
   })
 
   it('is not offered to a member who already has one', async () => {
@@ -199,6 +199,25 @@ describe('the way to propose a team', () => {
     expect(screen.queryByLabelText(/Naziv tima/)).toBeNull()
   })
 
+  /* FROM 1 JANUARY TO 31 MARCH A MEMBER WITH NO TEAM MAY FOUND ONE (owner, 22.12.2026, PDL P13, the
+     additions to „Od 1. januara do 31. marta član koji nema tim sme da uđe u tim”), so on 10 February
+     2027 the address is the form, and on 1 April it sends him to the front page. */
+  it.each([
+    ['2027-02-10', true],
+    ['2027-04-01', false],
+  ])('on %s the address is the form for a member with no team: %s', async (day, open) => {
+    const { router } = renderAt('/sr/novi-tim', 'competitor', '000002', undefined, day)
+
+    if (open) {
+      expect(await screen.findByLabelText(/Naziv tima/)).toBeVisible()
+    } else {
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe('/sr')
+      })
+      expect(screen.queryByLabelText(/Naziv tima/)).toBeNull()
+    }
+  })
+
   it('is not offered outside the transfer window, and the address is not a page then either', async () => {
     /* A team is founded from 15 October to 31 December (owner, 05.09.2026), the same
        window every other change of team is asked in. Read on a day in September: the
@@ -211,7 +230,8 @@ describe('the way to propose a team', () => {
     await screen.findByRole('table', { name: 'Timovi' })
 
     expect(screen.queryByRole('link', { name: /^Prijavi\s+tim$/ })).toBeNull()
-    expect(screen.getByText(/od 21. novembra do 31. decembra/)).toBeVisible()
+    /* Since 22.12.2026 a member with no team founds one from 21 November to 31 March (owner, PDL P13). */
+    expect(screen.getByText(/od 21\. novembra do 31\. marta/)).toBeVisible()
 
     await router.navigate('/sr/novi-tim')
 
@@ -231,7 +251,7 @@ describe('the way to propose a team', () => {
 
     await screen.findByRole('table', { name: 'Timovi' })
 
-    expect(screen.queryByText(/od 21. novembra do 31. decembra/)).toBeNull()
+    expect(screen.queryByText(/od 21\. novembra do 31\. marta/)).toBeNull()
     expect(screen.queryByRole('link', { name: /^Prijavi\s+tim$/ })).toBeNull()
   })
 
@@ -529,6 +549,27 @@ describe('a proposal a member sends', () => {
         await screen.findByText(sr.teams.joinWhenPaid.replace('{season}', '2027')),
       ).toBeVisible()
       expect(screen.queryByRole('heading', { name: 'Predlog je poslat' })).toBeNull()
+    } finally {
+      server.stop()
+    }
+  })
+
+  it('names the season being run in the refusal of the fee on 10 February', async () => {
+    /* From 1 January to 31 March a member with no team founds a team of the season being run (owner,
+       22.12.2026, PDL P13), so the season the refusal names on 10 February 2027 is 2027, not 2028. */
+    const server = serverThat((path, init) =>
+      path === '/api/teams' && init?.method === 'POST' ? refused('theSeasonIsNotPaid', 409) : null,
+    )
+
+    try {
+      const user = setupUser()
+      renderAt('/sr/novi-tim', 'competitor', '000002', undefined, '2027-02-10')
+
+      await fill(user, 'Trkači Morave')
+
+      expect(
+        await screen.findByText(sr.teams.joinWhenPaid.replace('{season}', '2027')),
+      ).toBeVisible()
     } finally {
       server.stop()
     }
@@ -1224,8 +1265,8 @@ describe('a team the moment it is approved', () => {
        measures is the founding and not the arithmetic. Both states pass these three assertions, so the
        day has to be pinned or the walk quietly changes what it measures on 15 October
        (review, 05.09.2026). */
-    /* The server names the season the founder is in from, off the day (`transfersTakeEffect`):
-       on a day of the window of 2027 it is 2028. The fake is told it, because it has no clock. */
+    /* The server names the season the founder is in from, off the day the proposal was sent
+       (`SeasonClock.seasonAProposedTeamIsOf`): sent in the window of 2027 it is 2028. The fake is told it, because it has no clock. */
     queue?.stop()
     queue = fakeQueue([], 2028)
 
@@ -1264,7 +1305,7 @@ describe('a team the moment it is approved', () => {
   it('puts the founder on the roster of the first season, when the team is founded before it', async () => {
     /* The other half of the case above, and the one the owner's decision of 17.10.2026 creates: read
        on a day of 2026 the page of a team opens on 2027, which is the season a team founded in this
-       window begins in (`transfersTakeEffect`), so the founder is on its roster, on nought. */
+       window begins in, so the founder is on its roster, on nought. */
     const user = setupUser()
     const { router } = renderAt('/sr/administracija/timovi', 'superadmin', '000004', undefined, DAY)
 

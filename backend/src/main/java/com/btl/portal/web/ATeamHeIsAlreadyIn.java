@@ -37,10 +37,10 @@ import java.util.List;
  * pamti kao odgovoren nego se pravo na odgovor računa u trenutku iscrtavanja. Čim član ima
  * tim, nijedan drugi poziv ne nudi „Prihvati"." {@link MyApplicationsApi} is that reading,
  * and the two states it has to tell apart are exactly the two the dictionary draws two
- * different sentences for: {@code teams.inviteWaits} („Poziv čeka") for a shut window,
- * which is still answerable in October, and {@code teams.inviteOvertaken} („U međuvremenu
- * si ušao/la u tim") for one that never will be. Asked with the window in it, the two
- * would be one answer and the portal would call a waiting invitation dead every January.
+ * different sentences for: {@code teams.inviteWaits} for a shut window, when the invitation has
+ * expired (owner, 22.12.2026), and {@code teams.inviteOvertaken} („Već si u timu") for a member who
+ * has a team. Asked with the window in it, the two would be one answer and a member with no team
+ * would be told that he has one.
  * </ul>
  *
  * <p><b>THE RULE ITSELF IS NOT WRITTEN HERE AND MUST NOT BE.</b> What stands in the way is
@@ -53,7 +53,13 @@ import java.util.List;
  * is a different increment with a different review.</b> A mutation to the record's method
  * therefore fails every caller of this class at once, which is the point of it.
  *
- * <p><b>THE SEASON IS {@link SeasonClock#transfersTakeEffect} AND THAT IS THE ONE PLACE
+ * <p><b>THE SEASON IS {@link SeasonClock#seasonATeamIsEnteredFor} since 22.12.2026</b>, the season a
+ * member entering a team at this moment would run for it from: the next one inside the transfer
+ * window, and the one being run from 1 January to 31 March (PDL P13, „Od 1. januara do 31. marta član
+ * koji nema tim sme da uđe u tim”). On every other day it is {@link SeasonClock#transfersTakeEffect},
+ * which is what the rest of this paragraph, written before that day, calls it.
+ *
+ * <p><b>THE SEASON WAS {@link SeasonClock#transfersTakeEffect} AND THAT IS THE ONE PLACE
  * THIS CLASS COULD DISAGREE WITH {@code mayJoin}, so it is measured rather than assumed.</b>
  * {@code mayJoin} asks {@code seasonHeWouldJoin}, which is
  * {@link SeasonClock#seasonBeingPaidFor}, and the two methods genuinely differ for nine
@@ -90,7 +96,7 @@ class ATeamHeIsAlreadyIn {
 	 *                   {@link SeasonClock}
 	 */
 	boolean standsInHisWay(long competitor, ZonedDateTime at) {
-		int season = SeasonClock.transfersTakeEffect(at);
+		int season = SeasonClock.seasonATeamIsEnteredFor(at);
 
 		return everyOneHeHasHad(competitor).stream()
 				.anyMatch(one -> one.standsInTheWayOfJoiningIn(season));

@@ -52,19 +52,19 @@ import { whatItSaid } from './support/answers.ts'
 import { aVisitor, aVisitorWith, open, type Visit } from './support/opening.ts'
 import { thePublicListAsText, thePublicRecordOf } from './support/profile.ts'
 import { literally } from './support/reading.ts'
-import { THE_WINDOW_IS_OPEN_ON } from './support/seed.ts'
+import { A_TEAM_MAY_BE_MADE_ON } from './support/seed.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
 import { aTeamOf } from './support/teams.ts'
 import { press, quiet, shown, theResultsOfTheEvent, withVisits } from './support/visits.ts'
 import { words } from './support/words.ts'
 
 const day = theDay()
-const windowIsOpen = THE_WINDOW_IS_OPEN_ON[day]
+const teamMayBeMade = A_TEAM_MAY_BE_MADE_ON[day]
 const thePairLineStands = THE_PAIR_LINE_STANDS_ON[day]
 const aLapsedRunIsWithheld = A_LAPSED_RUN_IS_WITHHELD_ON[day]
 const aResultStands = A_RESULT_STANDS_ON[day]
 
-if (windowIsOpen === undefined || thePairLineStands === undefined || aLapsedRunIsWithheld === undefined || aResultStands === undefined) {
+if (teamMayBeMade === undefined || thePairLineStands === undefined || aLapsedRunIsWithheld === undefined || aResultStands === undefined) {
   throw notMeasured(`${day} is a day of the suite and a table of the days does not name it`)
 }
 
@@ -167,7 +167,7 @@ test('P4: a hidden member is words and never a link to whoever is neither an act
   expect(pairSeason === shownSeason, `the pair was made for ${String(pairSeason)}, and THE_PAIR_LINE_STANDS_ON says otherwise of ${day}`).toBe(thePairLineStands)
 
   /* THE TEAM, where a team can be: the administration adds the hidden member to a team the visible one leads. */
-  const team = windowIsOpen ? await aTeamOf(state, `Privatnost ${mark.charAt(0).toUpperCase()}${mark.slice(1)}`, shown_) : undefined
+  const team = teamMayBeMade ? await aTeamOf(state, `Privatnost ${mark.charAt(0).toUpperCase()}${mark.slice(1)}`, shown_) : undefined
 
   if (team !== undefined) {
     expectMade('adding the hidden member to the team', await theSuperadmin(state).send('POST', `/api/teams/${String(team.id)}/members`, { memberNumber: hidden.memberNumber }))

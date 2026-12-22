@@ -30,6 +30,10 @@ describe('what the teams offer whoever is reading', () => {
     ['a member in no team, out of it', '000003', SHUT, 'sentence'],
     /* A signed-in person the league keeps no record of is not in a team either. */
     ['somebody with no record, in the window', '999999', OPEN, 'button'],
+    /* From 1 January to 31 March a member with no team may found one too (owner, 22.12.2026, PDL P13). */
+    ['a member in no team, on 10 February', '000003', '2028-02-10', 'button'],
+    ['a member in no team, on 1 April', '000003', '2028-04-01', 'sentence'],
+    ['a member in a team, on 10 February', '000004', '2028-02-10', 'nothing'],
   ] as const)('offers %s: %s', (_who, memberNumber, today, offered) => {
     expect(whatTheTeamsOffer(memberNumber, MEMBERS, today)).toBe(offered)
   })

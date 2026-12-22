@@ -297,7 +297,7 @@ for (const [reader, answers] of READERS) {
       const windowOpen = theDay === THE_OTHER_DAY_THE_SUITE_IS_READ_AS
       const { page } = await open(at, '/sr/timovi', CARDS, answers)
       const button = page.getByRole('link', { name: 'Prijavi tim', exact: true })
-      const sentence = page.getByText('Tim se osniva u prelaznom roku', { exact: false })
+      const sentence = page.getByText('Tim se osniva od 21. novembra do 31. marta', { exact: false })
       const offered = reader === WITH_NO_TEAM
 
       expect(await button.count(), 'the button').toBe(offered && windowOpen ? 1 : 0)
