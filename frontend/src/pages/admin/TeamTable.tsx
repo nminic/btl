@@ -22,11 +22,16 @@ import { askTheServer, type Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
 import { EntityEditor, type Saving } from './EntityEditor'
 import { recordsOf, TEAMS, type Overlay } from './entityForms'
+import { GroupReviewOfTeams } from './GroupReviewOfTeams'
+import { nonEmpty, type NonEmpty } from './groupReviewRules'
+import { scopeOfTeams, tasksInView, type ScopeOfTeams, type TeamReviewTask } from './groupReviewTeams'
+import { NowAndAsked } from './NowAndAsked'
 import { PendingQueue } from './PendingQueue'
 import { usePending, waitingIn } from './pending'
 import { QUEUE } from './queues'
 import { addressesIn, nameError } from './teamProposal'
 import { TeamLogoModeration } from './TeamLogoModeration'
+import { useTheFocusAfterTheReview } from './useTheFocusAfterTheReview'
 import { useTheLettersOfAQueue } from './useTheLettersOfAQueue'
 import { TeamMembers } from './TeamMembers'
 import {
@@ -115,6 +120,19 @@ export function TeamTable() {
   /* Read in the render too, so the first drawing is already the view the rule opens on and nothing flashes. */
   const opening: Operational | null = firstView ?? (ready === null ? null : counts.action > 0 ? 'action' : 'all')
   const operational: Operational = own?.operational ?? opening ?? 'all'
+
+  /* THE GROUP REVIEW („Odobri sve”, the plan `grupni-pregled-plan-v1.html`): what „Zahteva akciju” shows at this moment, the kinds
+     chosen and the search, frozen when the window opens. The button is drawn only where something of it may go into a group. */
+  const [group, setGroup] = useState<{
+    scope: { fit: NonEmpty<TeamReviewTask>; barred: ScopeOfTeams['barred'] }
+    ids: ReadonlySet<string>
+  } | null>(null)
+  const inAction = ready === null || operational !== 'action' ? [] : tasksInView(lines, ready[1], term, kinds)
+  const scopeNow: ScopeOfTeams = ready === null ? { fit: [], barred: [] } : scopeOfTeams(inAction, ready[0], ready[1])
+  const fitNow = scopeNow.fit
+  const theReviewClosed = useTheFocusAfterTheReview(!nonEmpty(fitNow), t('teamTable.views'))
+  /* What came into the work list while the window stood, of the kinds and the search it was opened with (the plan, §1). */
+  const arrived = group === null ? 0 : inAction.filter((task) => !group.ids.has(task.item.id)).length
 
   useEffect(() => {
     const now = choiceInAddress(new URLSearchParams(paramsText))
@@ -292,6 +310,17 @@ export function TeamTable() {
                   <SearchIcon className="team-table__search-icon" />
                   <input type="search" value={term} placeholder={t('teamTable.search')} onChange={(event) => setTerm(event.target.value)} />
                 </label>
+                {nonEmpty(fitNow) && (
+                  <button
+                    type="button"
+                    className="button button--secondary"
+                    onClick={() =>
+                      setGroup({ scope: { fit: fitNow, barred: scopeNow.barred }, ids: new Set(inAction.map((task) => task.item.id)) })
+                    }
+                  >
+                    {t('groupReview.open')}
+                  </button>
+                )}
                 <button type="button" className="button team-table__new" onClick={() => setOpened({ act: 'data', team: null })}>
                   {t('teamTable.newTeam')}
                 </button>
@@ -329,6 +358,19 @@ export function TeamTable() {
           )
         }}
       </Resource>
+      {/* OUTSIDE OF THE THREE LISTS, which are read again after a sending: a list that could not be read then would take the window,
+          and what became of each item in it, off the screen. Each item holds its team as it was at the opening, for a list that is not there. */}
+      {group !== null && (
+        <GroupReviewOfTeams
+          scope={group.scope}
+          arrived={arrived}
+          teams={ready === null ? [] : ready[0]}
+          onClose={() => {
+            setGroup(null)
+            theReviewClosed()
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -791,44 +833,5 @@ function Moderation({ item, team, onClose }: { item: PendingItem; team: Team | u
         </Prompt>
       )}
     </>
-  )
-}
-
-/** „Sada” and „Traži”, every one of the five fields, with „promenjeno” beside what moves (the plan, R2 09). */
-function NowAndAsked({ team, item }: { team: Team; item: PendingItem }) {
-  const { t } = useI18n()
-  const rows: { key: string; now: string; asked: string }[] = [
-    { key: 'name', now: team.name, asked: item.subject },
-    { key: 'city', now: team.city, asked: item.city },
-    { key: 'country', now: countryName(team.country), asked: countryName(item.country) },
-    { key: 'bio', now: team.bio, asked: item.body },
-    { key: 'link', now: team.link ?? '', asked: item.link ?? '' },
-  ]
-
-  return (
-    <div className="table-scroll">
-    <table className="team-table__compare">
-      <caption className="visually-hidden">{t('teamTable.compare')}</caption>
-      <thead>
-        <tr>
-          <td />
-          <th scope="col">{t('teamTable.now')}</th>
-          <th scope="col">{t('teamTable.asked')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.key} className={row.now === row.asked ? undefined : 'team-table__changed'}>
-            <th scope="row">{t(`teamTable.field.${row.key}`)}</th>
-            <td data-head={t('teamTable.now')}>{row.now === '' ? t('teamTable.nothing') : row.now}</td>
-            <td data-head={t('teamTable.asked')}>
-              {row.asked === '' ? t('teamTable.nothing') : row.asked}
-              {row.now !== row.asked && <span className="team-table__changed-word"> {t('teamTable.changed')}</span>}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-    </div>
   )
 }

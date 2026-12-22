@@ -205,6 +205,171 @@ for (const { at, path, open, onward, approve } of SCREENS) {
 }
 
 /**
+ * THE SAME WINDOW OPENED FROM „TIMOVI” (22.12.2026), with what only it holds: the warning of two items of which one can pass, the
+ * five fields of a change, and the circles of a logo now and asked for, whose picture arrives while the window stands. Asked of a
+ * real picture taller than it is wide, since a circle that grew with it would lay the groups out again under the hand.
+ */
+const TEAM_ITEM = WAITING.find((one) => one.queue === 'teams') ?? {}
+const teamItem = (id: number, over: Record<string, unknown>) => ({
+  ...TEAM_ITEM,
+  id: String(id),
+  date: `2026-07-${String(id - 940).padStart(2, '0')}`,
+  kind: '',
+  subjectId: '',
+  photoId: null,
+  crop: { x: 0.5, y: 0.25, size: 0.5 },
+  city: 'Sremska Kamenica',
+  country: 'BA',
+  body: 'Devet ljudi iz Zaječara i Knjaževca, trče zajedno od 2019.',
+  link: 'https://www.runtrace.example/timovi/timocka-trkacka-druzina-iz-zajecara',
+  ...over,
+})
+const LONG_NAME = 'Timočka trkačka družina Karađorđević Šumadijsko-pomoravskog okruga'
+const TEAMS_SAMPLE: Answers = {
+  ...SAMPLE,
+  '/api/verification': [
+    teamItem(941, { memberNumber: '000004', who: 'Časlav Radenković', subject: LONG_NAME }),
+    teamItem(942, { memberNumber: '000004', who: 'Časlav Radenković', subject: 'Moravski maratonci', body: LONG_WORDS }),
+    teamItem(943, { memberNumber: '000008', who: 'Ognjen Perišić', subject: LONG_NAME.toUpperCase() }),
+    teamItem(951, { kind: 'teamEdit', subjectId: '3', memberNumber: '000003', who: 'Anđelija Vukotić', subject: 'Vardarski krug Skoplje' }),
+    teamItem(961, { kind: 'teamLogo', subjectId: '2', memberNumber: '000005', who: 'Bogoljub Nikolajević', subject: 'Nišavski maraton klub', photoId: 17 }),
+    teamItem(962, { kind: 'teamLogo', subjectId: '1', memberNumber: '000001', who: 'Vladan Đurišić', subject: 'Dunavski trkači', photoId: 18 }),
+  ],
+}
+const TALL_LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="2400" viewBox="0 0 1080 2400"><rect width="1080" height="2400" fill="rgb(40,120,200)"/></svg>'
+
+const EVERY_SCREEN: typeof SCREENS = [
+  ...SCREENS,
+  { at: { width: 360, text: 100, height: 812 }, path: '/en/', open: 'Approve all', onward: /^(Reviewed \(\d+\), next|Next)$/, approve: /^Approve all reviewed \(6\)/ },
+  { at: { width: 360, text: 200, height: 812 }, path: '/sr/', open: 'Odobri sve', onward: /^(Pregledane \(\d+\), dalje|Dalje)$/, approve: /^Odobri sve pregledane/ },
+]
+const TEAM_SCREENS = EVERY_SCREEN.map((one) => ({ ...one, path: `${one.path.slice(0, 4)}administracija/timovi?prikaz=akcija` }))
+
+for (const { at, path, open, onward, approve } of TEAM_SCREENS) {
+  test(`the group review of the teams holds whole items and circles of one size, ${path.slice(1, 3)}, at ${label(at)}`, async ({ open: openThe }) => {
+    const { page } = await openThe(at, path, '.team-table table tbody tr', TEAMS_SAMPLE)
+    let release = (): void => undefined
+    const held = new Promise<void>((go) => {
+      release = go
+    })
+
+    await page.route('**/api/verification/*/photo*', async (route) => {
+      await held
+      await route.fulfill({ status: 200, contentType: 'image/svg+xml', body: TALL_LOGO })
+    })
+    await page.getByRole('button', { name: open, exact: true }).click()
+    await page.locator('.group-review__group').waitFor({ state: 'visible' })
+    await page.evaluate(async () => {
+      await document.fonts.ready
+    })
+
+    const circles = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('.group-review__logos .team-mark')].map((one) => {
+          const box = one.getBoundingClientRect()
+
+          return { width: box.width, height: box.height, arrived: (one.querySelector('img')?.naturalWidth ?? 0) > 0 }
+        }),
+      )
+    const itemHeights = () =>
+      page.evaluate(() => [...document.querySelectorAll('[data-group-item]')].map((one) => one.getBoundingClientRect().height))
+    const before = { circles: await circles(), heights: await itemHeights() }
+
+    expect(before.circles, 'the two circles of each of the two logos').toHaveLength(4)
+    release()
+    await expect.poll(async () => (await circles()).filter((one) => one.arrived).length, { message: 'the new logos never arrived' }).toBeGreaterThanOrEqual(2)
+
+    const after = await circles()
+
+    for (const [nth, one] of after.entries()) {
+      expect(Math.abs(one.width - one.height), 'a logo is not in a circle').toBeLessThanOrEqual(0.5)
+      expect(Math.abs(one.width - (before.circles[nth]?.width ?? 0)), 'the circle grew with its picture').toBeLessThanOrEqual(0.5)
+      expect(one.width, 'the circle is not the size a logo is judged at').toBeGreaterThanOrEqual(95)
+    }
+
+    for (const [nth, height] of (await itemHeights()).entries()) {
+      expect(Math.abs(height - (before.heights[nth] ?? 0)), 'an item changed its height as the logo came').toBeLessThanOrEqual(0.5)
+    }
+
+    let warned = 0
+    let labelled = 0
+    let seen = 0
+
+    for (let step = 0; step < 20; step += 1) {
+      const read = await readTheWindow(page)
+
+      expect(read.sideways, 'the page scrolls sideways under the window').toBe(0)
+      expect(read.groupSideways, 'the group scrolls sideways').toBeLessThanOrEqual(0)
+      expect(read.left).toBeGreaterThanOrEqual(0)
+      expect(read.right).toBeLessThanOrEqual(read.viewport + 0.5)
+
+      /* Nothing of an item is cut by the item, nor scrolls inside of it: a change says all five fields without a scroll of its own. At 200% of the text
+         on a phone the table may scroll in its own box, as every wide table of the portal does: the other way is columns of one letter. */
+      const cut = await page.evaluate((large) =>
+        [...document.querySelectorAll('.group-review__item:not(.group-review__item--away) :is(.table-scroll, .group-review__facts, .group-review__clash, dd, td)')]
+          .filter((one) => one.scrollWidth > one.clientWidth + 1 && !(large && one.matches('.table-scroll')))
+          .map((one) => `${one.className || one.tagName}: ${String(one.scrollWidth)} in ${String(one.clientWidth)}`), at.text > 100)
+
+      expect(cut, 'something in an item is wider than its place').toEqual([])
+
+      /* The name of a field and the word „promenjeno” stand on one line, never broken by its letters, and a warning keeps its room from what is under it. */
+      const drawn = await page.evaluate(() => {
+        const here = '.group-review__item:not(.group-review__item--away)'
+        const lines = [...document.querySelectorAll(`${here} .team-table__compare :is(tbody th, .team-table__changed-word)`)].map((one) => {
+          const words = document.createRange()
+
+          words.selectNodeContents(one)
+
+          return { words: one.textContent, lines: words.getClientRects().length }
+        })
+        const rooms = [...document.querySelectorAll(`${here} :is(.group-review__clash, .group-review__team)`)].map(
+          (one) => (one.nextElementSibling?.getBoundingClientRect().top ?? Infinity) - one.getBoundingClientRect().bottom,
+        )
+
+        return { lines, rooms }
+      })
+
+      labelled += drawn.lines.length
+
+      for (const one of drawn.lines) {
+        expect(one.lines, `„${one.words ?? ''}” is broken over lines`).toBe(1)
+      }
+
+      for (const room of drawn.rooms) {
+        expect(room, 'a warning or a name leans on what is under it').toBeGreaterThanOrEqual(7.5)
+      }
+
+      if (read.heights.length > 1) {
+        expect(read.heights.reduce((sum, one) => sum + one, 0), 'a group of several items is taller than its room').toBeLessThanOrEqual(read.room + 0.5)
+      }
+
+      /* The rule of the 8px is of the reader's own text (19.12.2026); „Preskoči” at 360px and 200% is the shared window's. */
+      for (const one of at.text === 100 ? read.buttons : []) {
+        expect(one.cut, `„${one.words}” is cut`).toBe(false)
+        expect(one.spare, `„${one.words}” leaves ${one.spare.toFixed(1)}px in its row`).toBeGreaterThanOrEqual(8)
+        expect(one.out, `„${one.words}” pokes out of its row`).toBeLessThanOrEqual(0.5)
+      }
+
+      seen += read.heights.length
+      warned += await page.locator('.group-review__item:not(.group-review__item--away) .group-review__clash').count()
+
+      const next = page.getByRole('dialog').getByRole('button', { name: onward })
+
+      if ((await next.count()) === 0) {
+        break
+      }
+
+      await answer(next)
+    }
+
+    expect(seen, 'the groups showed each of the six items once').toBe(6)
+    expect(labelled, 'the five fields of the one change, each changed').toBe(10)
+    expect(warned, 'the member of two proposals and the two of one name are each told').toBe(4)
+    await expect(page.getByRole('dialog').getByRole('button', { name: approve })).toContainText('(6)')
+  })
+}
+
+/**
  * V1 OF THE REVIEW OF PR 963 (`rec-963.md`): **a new group stands at its own top, and its top is on the screen.** The box of the
  * groups is one element for every group, so the scroll of an item read to its end stayed under the next group, whose member,
  * number and race then stood above the box, and the scroll of the window stayed where the press left it. Measured by the
@@ -322,13 +487,15 @@ test('a second separate click of a mouse in the half second of a new group moves
   await page.evaluate(async () => {
     await document.fonts.ready
 
-    const clicks: { at: number; detail: number }[] = []
+    const clicks: { detail: number; afterTheGroup: number }[] = []
     const box = document.querySelector('.group-review__group')
 
     document.addEventListener(
       'click',
       (one) => {
-        clicks.push({ at: performance.now(), detail: one.detail })
+        /* Read as the click arrives and before the window answers it: read afterwards, a click that came late and moved the group
+           would count from the group it brought itself, and would always look early. */
+        clicks.push({ detail: one.detail, afterTheGroup: performance.now() - Number(document.documentElement.dataset.theChange ?? '-Infinity') })
         document.documentElement.dataset.theClicks = JSON.stringify(clicks)
       },
       true,
@@ -349,29 +516,37 @@ test('a second separate click of a mouse in the half second of a new group moves
     await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2)
   }
 
-  const first = await theGroupOnTheScreen(page)
+  /**
+   * One group forward and a second click right after it. A click that a busy machine brought later than the half second measured
+   * nothing (it is somebody answering, and it moves a group: 554 ms, 22.12.2026), so it is asked again of the group it brought.
+   */
+  const askedInTime = async () => {
+    const first = await theGroupOnTheScreen(page)
 
-  await page.waitForTimeout(700)
-  await click()
-  await page.waitForFunction((was) => {
-    const now = [...document.querySelectorAll('.group-review__item:not(.group-review__item--away) .group-review__who')].map((one) => one.textContent).join('|')
+    await page.waitForTimeout(700)
+    await click()
+    await page.waitForFunction((was) => {
+      const now = [...document.querySelectorAll('.group-review__item:not(.group-review__item--away) .group-review__who')].map((one) => one.textContent).join('|')
 
-    return now !== was
-  }, first)
+      return now !== was
+    }, first)
 
-  const second = await theGroupOnTheScreen(page)
+    const brought = await theGroupOnTheScreen(page)
 
-  expect(second, 'the first press moved no group').not.toBe(first)
-  await page.waitForTimeout(150)
-  await click()
-  await page.waitForTimeout(100)
+    await page.waitForTimeout(150)
+    await click()
+    await page.waitForTimeout(100)
 
-  const premise = await page.evaluate(() => ({ clicks: document.documentElement.dataset.theClicks ?? '[]', changed: document.documentElement.dataset.theChange ?? '0' }))
-  const clicks: { at: number; detail: number }[] = JSON.parse(premise.clicks)
-  const turnedAway = clicks.at(-1)
+    const clicks: { detail: number; afterTheGroup: number | null }[] = JSON.parse(await page.evaluate(() => document.documentElement.dataset.theClicks ?? '[]'))
 
-  expect(clicks.slice(-2).map((one) => one.detail), 'the two clicks are not two separate clicks').toEqual([1, 1])
-  expect((turnedAway?.at ?? Infinity) - Number(premise.changed), 'the second group stood for half a second before the second click, so nothing is measured').toBeLessThan(500)
+    expect(clicks.slice(-2).map((one) => one.detail), 'the two clicks are not two separate clicks').toEqual([1, 1])
+
+    return (clicks.at(-1)?.afterTheGroup ?? Infinity) < 500 ? brought : null
+  }
+
+  const second = (await askedInTime()) ?? (await askedInTime()) ?? (await askedInTime())
+
+  expect(second, 'the second click came after the half second three times, so nothing is measured').not.toBeNull()
   expect(await theGroupOnTheScreen(page), 'the second click, inside the half second, moved a group').toBe(second)
 
   /* After the half second it is somebody answering, and a double click is one press. */
@@ -422,7 +597,8 @@ test('the half second runs from the group a press brought, and not from groups l
     await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2)
   }
   const changes = async (was: string) => {
-    await expect.poll(() => theGroupOnTheScreen(page)).not.toBe(was)
+    /* Asked often: the steps the poll takes on its own (100, 250 ms) spend most of the half second before the click is made. */
+    await expect.poll(() => theGroupOnTheScreen(page), { intervals: [20] }).not.toBe(was)
 
     return theGroupOnTheScreen(page)
   }

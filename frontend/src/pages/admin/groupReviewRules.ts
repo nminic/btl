@@ -1,11 +1,13 @@
-import type { Race, Result } from '../../data/types'
+import type { PendingItem, Race, Result } from '../../data/types'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { isTheSessionEnded } from '../account/serverWords'
 import { authorHasAResult, byAge, countedFor, EVENT_TASKS, figureOf, type CommentTask, type EventTask, type EventTaskKind, type RunTask } from './eventWork'
 import { anApproval, decisionPath, namingTheProof, type Answered } from './verificationWrites'
 
 /*
- * THE GROUP REVIEW OF „DOGAĐAJI” („Odobri sve”), worked out here once and drawn by `GroupReview.tsx`.
+ * THE GROUP REVIEW („Odobri sve”), worked out here once and drawn by `GroupReview.tsx`. The rules of the window itself (the
+ * groups, the marks, the sending, what an answer makes of an item) hold for every screen that opens it; what may go into a
+ * group and in what order is each screen's own: „Događaji” here, „Timovi” in `groupReviewTeams.ts`.
  *
  * <p>The owner's decisions it carries out, word for word:
  * - 20.12.2026: „„Odobri sve” se vraća kao grupni pregled … dugme otvara prozor koji vodi kroz svaku stavku, a na kraju
@@ -28,6 +30,9 @@ import { anApproval, decisionPath, namingTheProof, type Answered } from './verif
  * pravilo ne piše dvaput”): each approval is the very request the window of one task sends, so the server asks of it
  * everything it asks of one, and the group can be no looser than a single press.
  */
+
+/** What the rules of the window ask of an item of any screen: the kind it is grouped by, and the waiting item itself. */
+export type Reviewed = { kind: string; item: PendingItem }
 
 /** The kinds a group may hold: every kind of the work list but a new race, which never goes into one (question 1). */
 export type GroupTask = RunTask | CommentTask
@@ -138,16 +143,20 @@ export function groupsOf<T>(items: readonly [T, ...T[]], heightOf: (one: T) => n
 }
 
 /** One group of a review: its kind, its items, and its place among the groups of that kind. */
-export type Group = { kind: EventTaskKind; ids: NonEmpty<string>; nth: number; of: number }
+export type Group<K extends string = EventTaskKind> = { kind: K; ids: NonEmpty<string>; nth: number; of: number }
 
 /**
  * THE GROUPS OF A REVIEW, kind by kind (question 3: „grupa nikad ne meša vrste”), each kind split by the room. The items
  * come in the order of the review (`scopeOf`), so a kind is one run of them.
  */
-export function layOut(fit: readonly [GroupTask, ...GroupTask[]], heightOf: (id: string) => number, room: number): NonEmpty<Group> {
+export function layOut<T extends Reviewed>(
+  fit: readonly [T, ...T[]],
+  heightOf: (id: string) => number,
+  room: number,
+): NonEmpty<Group<T['kind']>> {
   const [first, ...rest] = fit
-  let kind: NonEmpty<GroupTask> = [first]
-  const kinds: NonEmpty<NonEmpty<GroupTask>> = [kind]
+  let kind: NonEmpty<T> = [first]
+  const kinds: NonEmpty<NonEmpty<T>> = [kind]
 
   for (const one of rest) {
     if (one.kind === kind[0].kind) {
@@ -161,7 +170,7 @@ export function layOut(fit: readonly [GroupTask, ...GroupTask[]], heightOf: (id:
   const [head, ...tail] = mapEvery(kinds, (one) => {
     const split = groupsOf(one, (task) => heightOf(task.item.id), room)
 
-    return mapEvery(split, (group): Group => ({
+    return mapEvery(split, (group): Group<T['kind']> => ({
       kind: one[0].kind,
       ids: mapEvery(group, (task) => task.item.id),
       nth: split.indexOf(group) + 1,
@@ -169,7 +178,7 @@ export function layOut(fit: readonly [GroupTask, ...GroupTask[]], heightOf: (id:
     }))
   })
 
-  return tail.reduce<NonEmpty<Group>>((all, groups) => [...all, ...groups], head)
+  return tail.reduce<NonEmpty<Group<T['kind']>>>((all, groups) => [...all, ...groups], head)
 }
 
 /**
@@ -177,7 +186,10 @@ export function layOut(fit: readonly [GroupTask, ...GroupTask[]], heightOf: (id:
  * prozora: grupe se slažu iznova, ali pripremljene i preskočene ostaju vezane za stavku”), the first group where none is
  * kept yet, and the groups on either side of it.
  */
-export function standing(groups: NonEmpty<Group>, anchor: string | null): { at: number; group: Group; before: Group | null; after: Group | null } {
+export function standing<K extends string>(
+  groups: NonEmpty<Group<K>>,
+  anchor: string | null,
+): { at: number; group: Group<K>; before: Group<K> | null; after: Group<K> | null } {
   const group = groups.find((one) => anchor !== null && one.ids.includes(anchor)) ?? groups[0]
   const at = groups.indexOf(group)
 
@@ -231,6 +243,17 @@ export function readyIn(group: readonly string[], marks: ReadonlyMap<string, Mar
 export const ALREADY_DECIDED = 'O stavci je već odlučeno.'
 
 /**
+ * THE SERVER'S OWN SENTENCES FOR AN ITEM THAT WAS CHANGED WHILE THE REVIEW STOOD (`VerificationWriteApi`,
+ * `THE_CHANGE_OF_THE_TEAM_WAS_CHANGED` and `THE_PICTURE_WAS_CHANGED`): the member sent another change of the team, another
+ * picture or the same one with its circle moved, so what was reviewed is not what waits (the plan, §5: „Promenjeno, pogledaj
+ * ponovo”). Held to the Java constants by `groupReviewRules.test.ts`, as the sentence above is.
+ */
+export const CHANGED_MEANWHILE: readonly string[] = [
+  'Izmena tima je promenjena, pogledaj je ponovo.',
+  'Slika je promenjena, pogledaj je ponovo.',
+]
+
+/**
  * WHAT BECAME OF ONE ITEM (the plan, §5: „Odobreno, „Već odlučeno” …, „Server je odbio” sa rečenicom servera, i „Nije
  * poslato” kad veza pukne”), and „Nema je više” for an item the route no longer has (owner, 22.12.2026).
  *
@@ -242,6 +265,7 @@ export const ALREADY_DECIDED = 'O stavci je već odlučeno.'
 export type Outcome =
   | { got: 'approved' }
   | { got: 'decided' }
+  | { got: 'changed'; said: string }
   | { got: 'gone' }
   | { got: 'refused'; answer: Exclude<Answer, { got: 'done' }> }
   | { got: 'notSent'; picture: boolean }
@@ -265,6 +289,11 @@ export function outcomeOf(answer: Answer): Outcome {
 
   if (answer.got === 'refused' && answer.reason === ALREADY_DECIDED) {
     return { got: 'decided' }
+  }
+
+  /* Not tried again by „Pokušaj ponovo”: what would be sent is what was reviewed, and that is what no longer waits. */
+  if (answer.got === 'refused' && CHANGED_MEANWHILE.includes(answer.reason)) {
+    return { got: 'changed', said: answer.reason }
   }
 
   if (answer.got === 'wrong' && answer.status === 404) {
@@ -294,23 +323,26 @@ export function approvalOf(task: GroupTask): Answered {
  * picture has failed, and such an item is not sent. Where the way to the server breaks, the item and every one after it
  * are „not sent”, and the answer that broke it is handed back so the window can say it.
  *
+ * @param approval   what an item sends, the approval its own window sends
  * @param ask        the request, `askTheServer` but for a test
  * @param failed     whether an item's picture has failed, asked live at each turn
  * @param onProgress told before each request, with its place counting from one
  * @param onAnswer   told of each answer as it comes, so what the server did is written down at once
  */
-export async function sendAll(
-  items: readonly GroupTask[],
+export async function sendAll<T extends Reviewed>(
+  items: readonly T[],
   {
+    approval,
     ask = askTheServer,
     failed,
     onProgress,
     onAnswer,
   }: {
+    approval: (task: T) => Answered
     ask?: (path: string, body: Answered) => Promise<Answer>
-    failed: (task: GroupTask) => boolean
+    failed: (task: T) => boolean
     onProgress: (at: number) => void
-    onAnswer: (task: GroupTask, outcome: Outcome) => void
+    onAnswer: (task: T, outcome: Outcome) => void
   },
 ): Promise<{ outcomes: Map<string, Outcome>; broke: Exclude<Answer, { got: 'done' }> | null }> {
   const outcomes = new Map<string, Outcome>()
@@ -329,7 +361,7 @@ export async function sendAll(
 
     onProgress(at + 1)
 
-    const answer = await ask(decisionPath(task.item.id), approvalOf(task))
+    const answer = await ask(decisionPath(task.item.id), approval(task))
     const outcome = outcomeOf(answer)
 
     if (answer.got !== 'done' && stopsTheSending(answer)) {
@@ -341,4 +373,27 @@ export async function sendAll(
   }
 
   return { outcomes, broke }
+}
+
+/** Items of a review beside what became of each, in the order of the review. */
+export type Sent<T> = readonly { task: T; outcome: Outcome }[]
+
+/** Each of these items beside what became of it, in their order; an item of which nothing is known yet is left out. */
+export function whatBecameOf<T extends Reviewed>(items: readonly T[], outcomes: ReadonlyMap<string, Outcome>): Sent<T> {
+  return items.flatMap((task) => {
+    const outcome = outcomes.get(task.item.id)
+
+    return outcome === undefined ? [] : [{ task, outcome }]
+  })
+}
+
+/** What was approved, of everything sent. */
+export function approvedOf<T>(sent: Sent<T>): T[] {
+  return sent.filter((one) => one.outcome.got === 'approved').map((one) => one.task)
+}
+
+/** Whether an answer says the work list on the screen is not what the server holds: every answer about the item itself but
+    an approval. An item that was not sent says nothing of the list. */
+export function saysItIsStale(sent: Sent<unknown>): boolean {
+  return sent.some(({ outcome }) => outcome.got !== 'approved' && outcome.got !== 'notSent')
 }

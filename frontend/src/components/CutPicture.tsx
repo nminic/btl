@@ -40,6 +40,8 @@ export function CutPicture({
   small,
   alt = '',
   lazy,
+  onLoaded,
+  onFailed,
 }: {
   /** The classes of the circle itself; `crop-fitted` is added here. */
   className: string
@@ -50,6 +52,10 @@ export function CutPicture({
   alt?: string
   /** Loaded when it comes near rather than with the page, for long lists of circles. */
   lazy: boolean
+  /** What became of the picture, for a screen that waits for it: a logo is approved only once it was seen
+      (`GroupReviewOfTeams.tsx`). Failed is said of the original alone, since a small one that fails is replaced by it. */
+  onLoaded?: () => void
+  onFailed?: () => void
 }) {
   const [failed, setFailed] = useState<string | null>(null)
   const cut = small !== null && small !== failed ? small : null
@@ -63,7 +69,8 @@ export function CutPicture({
         height={64}
         loading={lazy ? 'lazy' : undefined}
         decoding="async"
-        onError={cut === null ? undefined : () => setFailed(cut)}
+        onLoad={onLoaded}
+        onError={cut === null ? onFailed : () => setFailed(cut)}
         style={cut === null ? fittedTo(cropIn(crop)) : undefined}
       />
     </span>

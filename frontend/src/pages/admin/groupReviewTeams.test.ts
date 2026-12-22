@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest'
+import type { Competitor, PendingItem, Team } from '../../data/types'
+import { must } from '../../test/at'
+import { aCompetitor } from '../../test/theAnswer'
+import { approvalOfATeamTask, clashesOf, scopeOfTeams, tasksInView, type TeamReviewTask } from './groupReviewTeams'
+import type { TeamLine, TeamTask, TeamTaskKind } from './teamTableList'
+
+/**
+ * THE RULES OF THE GROUP REVIEW OF „TIMOVI” (`groupReviewTeams.ts`), over a sample in which the wrong rule answers otherwise: the
+ * oldest item is not of the first kind, an item barred is never the only one of its kind, the item asked about is never the first
+ * of the review unless the case is about being first, and a third item always stands by that has nothing to do with the two.
+ */
+
+const team = (id: number, name: string, leader: string): Team => ({
+  id,
+  slug: `t-${String(id)}`,
+  name,
+  city: 'Niš',
+  country: 'RS',
+  bio: '',
+  logo: null,
+  crop: null,
+  smallLogo: null,
+  alsoInTheTeam: [],
+  leading: { memberNumber: leader, ground: 'longest', nextMemberNumber: null, nextGround: null },
+  firstSeason: 2027,
+})
+
+const member = (memberNumber: string, teamId: number | null): Competitor => ({ ...aCompetitor, memberNumber, teamId, teamSince: 2027 })
+
+const TEAMS = [team(1, 'Dunavski trkači', '000001'), team(2, 'Nišavski klub', '000005'), team(3, 'Vardarski krug', '000003')]
+const MEMBERS = [member('000001', 1), member('000005', 2), member('000003', 3), member('000004', null), member('000006', null), member('000008', null)]
+
+const item = (id: string, date: string, more: Partial<PendingItem> = {}): PendingItem => ({
+  id,
+  queue: 'teams',
+  kind: '',
+  date,
+  memberNumber: '000006',
+  who: 'Ana',
+  subject: 'Novi tim',
+  subjectId: '',
+  body: '',
+  picture: '',
+  crop: { x: 0.5, y: 0.5, size: 1 },
+  photoId: null,
+  currentDate: '',
+  proposedDate: '',
+  rating: { organisation: 0, value: 0, ambience: 0 },
+  email: '',
+  city: 'Zaječar',
+  country: 'RS',
+  ...more,
+})
+
+const proposal = (id: string, date: string, memberNumber: string, subject: string): TeamTask => ({ kind: 'proposal', item: item(id, date, { memberNumber, subject }) })
+const edit = (id: string, date: string, teamId: number, memberNumber: string, subject: string): TeamTask => ({
+  kind: 'edit',
+  item: item(id, date, { kind: 'teamEdit', subjectId: String(teamId), memberNumber, subject }),
+})
+const logo = (id: string, date: string, teamId: number, memberNumber: string, photoId: number | null = 17): TeamTask => ({
+  kind: 'logo',
+  item: item(id, date, { kind: 'teamLogo', subjectId: String(teamId), memberNumber, photoId }),
+})
+
+const fitOf = (tasks: TeamTask[]): readonly TeamReviewTask[] => scopeOfTeams(tasks, TEAMS, MEMBERS).fit
+const ids = (tasks: readonly { item: PendingItem }[]) => tasks.map((one) => one.item.id)
+
+describe('what goes into the review', () => {
+  it('goes kind by kind in the order of the filter, the oldest first within a kind, whatever the age between kinds', () => {
+    const tasks = [
+      logo('l2', '2026-12-05', 1, '000001'),
+      logo('l1', '2026-12-01', 2, '000005'),
+      edit('e1', '2026-12-02', 3, '000003', 'Vardarski krug Skoplje'),
+      proposal('p2', '2026-12-09', '000004', 'Timočka družina'),
+      proposal('p1', '2026-12-08', '000006', 'Zapadni trkači'),
+    ]
+
+    expect(ids(fitOf(tasks))).toEqual(['p1', 'p2', 'e1', 'l1', 'l2'])
+  })
+
+  it('bars what the window of one item would not let through, each with the sentence that window says', () => {
+    const { fit, barred } = scopeOfTeams(
+      [
+        proposal('taken', '2026-12-01', '000004', 'dunavski TRKAČI'),
+        proposal('has', '2026-12-02', '000001', 'Drugi tim'),
+        proposal('good', '2026-12-03', '000006', 'Zapadni trkači'),
+        edit('gone', '2026-12-01', 99, '000003', 'Nema ga'),
+        edit('notHis', '2026-12-02', 3, '000005', 'Vardarski krug'),
+        edit('takenToo', '2026-12-03', 2, '000005', 'Dunavski trkači'),
+        logo('goneLogo', '2026-12-01', 99, '000003'),
+        logo('notHisLogo', '2026-12-02', 1, '000005'),
+        logo('noPicture', '2026-12-03', 2, '000005', null),
+      ],
+      TEAMS,
+      MEMBERS,
+    )
+
+    expect(ids(fit)).toEqual(['good'])
+    expect(barred.map(({ task, why }) => [task.item.id, why])).toEqual([
+      ['taken', 'verification.teamTaken'],
+      ['has', 'verification.teamMemberHasTeam'],
+      ['gone', 'verification.teamGone'],
+      ['notHis', 'verification.teamNotYours'],
+      ['takenToo', 'verification.teamTaken'],
+      ['goneLogo', 'verification.teamGone'],
+      ['notHisLogo', 'verification.teamLogoNotYours'],
+      ['noPicture', 'groupReview.barredWhy.pictureFailed'],
+    ])
+  })
+
+  it('takes of the rows the search keeps only the tasks of the kinds chosen, and none of a row it does not keep', () => {
+    const lines: TeamLine[] = [
+      { sort: 'team', key: 'a', team: must(TEAMS[1], 'team 2'), members: [], tasks: [edit('e', '2026-12-02', 2, '000005', 'Nišavski klub'), logo('l', '2026-12-01', 2, '000005')] },
+      { sort: 'team', key: 'b', team: must(TEAMS[0], 'team 1'), members: [], tasks: [logo('other', '2026-12-03', 1, '000001')] },
+    ]
+    const inView = (term: string, ...kinds: TeamTaskKind[]) => ids(tasksInView(lines, MEMBERS, term, new Set(kinds)))
+
+    expect(inView('', 'edit', 'logo')).toEqual(['e', 'l', 'other'])
+    expect(inView('', 'logo')).toEqual(['l', 'other'])
+    expect(inView('niša', 'logo')).toEqual(['l'])
+    expect(inView('')).toEqual([])
+  })
+})
+
+describe('(a) two of which only one can pass', () => {
+  const HIS_FIRST = proposal('p1', '2026-12-01', '000004', 'Timočka družina')
+  const NOT_IN_IT = proposal('p2', '2026-12-02', '000006', 'Zapadni trkači')
+  const HIS_SECOND = proposal('p3', '2026-12-03', '000004', 'Moravski maratonci')
+  const SAME_NAME = proposal('p4', '2026-12-04', '000008', 'timocka DRUŽINA')
+  const CHANGE_TO_IT = edit('e1', '2026-12-01', 2, '000005', 'Timočka Družina')
+  const KEEPS_ITS_NAME = edit('e2', '2026-12-02', 3, '000003', 'Vardarski Krug')
+  const LOGO = logo('l1', '2026-12-01', 1, '000001')
+  const fit = fitOf([LOGO, KEEPS_ITS_NAME, CHANGE_TO_IT, SAME_NAME, HIS_SECOND, NOT_IN_IT, HIS_FIRST])
+  const told = (id: string, among = fit) =>
+    clashesOf(must(among.find((one) => one.item.id === id), id), among).map(({ on, others, first }) => [on, ids(others), first.item.id])
+
+  it('names the other proposal of the same member, and whoever asks for the same name, a change of a name among them', () => {
+    expect(ids(fit)).toEqual(['p1', 'p2', 'p3', 'p4', 'e1', 'e2', 'l1'])
+    expect(told('p1')).toEqual([
+      ['member', ['p3'], 'p1'],
+      ['name', ['p4', 'e1'], 'p1'],
+    ])
+    expect(told('p3')).toEqual([['member', ['p1'], 'p1']])
+    expect(told('p4')).toEqual([['name', ['p1', 'e1'], 'p1']])
+    expect(told('e1')).toEqual([['name', ['p1', 'p4'], 'p1']])
+  })
+
+  it('says nothing of an item nobody stands in the way of, a change that keeps its name and a logo among them', () => {
+    expect(told('p2')).toEqual([])
+    expect(told('e2')).toEqual([])
+    expect(told('l1')).toEqual([])
+  })
+
+  it('takes a member’s change and his logo beside his proposal for no clash of his, since only founding is once', () => {
+    const both: TeamReviewTask[] = [
+      { kind: 'proposal', item: { ...NOT_IN_IT.item, memberNumber: '000005' } },
+      { kind: 'edit', item: edit('e9', '2026-12-01', 2, '000005', 'Nišavski klub nov').item, team: must(TEAMS[1], 'team 2') },
+      { kind: 'logo', item: logo('l9', '2026-12-01', 2, '000005', 24).item, team: must(TEAMS[1], 'team 2'), photoId: 24 },
+    ]
+
+    expect(told('p2', both)).toEqual([])
+    expect(told('e9', both)).toEqual([])
+    expect(told('l9', both)).toEqual([])
+  })
+
+  it('names the first of those that stay in the review and not of the ones barred from it', () => {
+    const barredFirst = proposal('p0', '2026-11-01', '000001', 'Timočka družina')
+
+    expect(told('p4', fitOf([barredFirst, SAME_NAME, HIS_FIRST]))).toEqual([['name', ['p1'], 'p1']])
+  })
+})
+
+describe('the approval an item sends', () => {
+  it('is what the member asked for, seen as it is sent, and a logo by its key and its circle', () => {
+    const crop = { x: 0.25, y: 0.75, size: 0.5 }
+    const [asked, picture] = fitOf([
+      { kind: 'edit', item: { ...edit('e1', '2026-12-01', 2, '000005', 'Nov naziv').item, body: 'Reči', link: 'https://a.example' } },
+      { kind: 'logo', item: { ...logo('l1', '2026-12-01', 1, '000001', 23).item, crop } },
+    ])
+    const team = { name: 'Nov naziv', city: 'Zaječar', country: 'RS', bio: 'Reči', link: 'https://a.example' }
+
+    expect(approvalOfATeamTask(must(asked, 'the change'))).toEqual({ approved: true, reason: '', team, seenTeam: team })
+    expect(approvalOfATeamTask(must(picture, 'the logo'))).toEqual({ approved: true, reason: '', seenPhotoId: 23, seenCrop: crop })
+  })
+})

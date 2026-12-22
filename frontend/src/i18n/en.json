@@ -3133,9 +3133,19 @@
       "report": "Report",
       "correction": "Correction",
       "newRace": "New race",
-      "comment": "Comment"
+      "comment": "Comment",
+      "proposal": "Team proposal",
+      "edit": "Team change",
+      "logo": "Team logo"
     },
     "itemName": "{kind}: {who}, {subject}",
+    "newLogo": "New logo: {team}",
+    "clash": {
+      "member": "The same member also sent: {others}. Counting this item too, only one can pass: the first in order that is not skipped.",
+      "name": "The same name is also asked for by: {others}. Counting this item too, only one can pass: the first in order that is not skipped.",
+      "thisFirst": "This item is the first in order.",
+      "first": "First in order: {name}."
+    },
     "skip": "Skip",
     "skipNamed": "Skip: {name}",
     "unskip": "Restore",
@@ -3166,6 +3176,7 @@
     "got": {
       "approved": "Approved",
       "decided": "Already decided",
+      "changed": "Changed",
       "gone": "No longer there",
       "refused": "Refused by the server",
       "notSent": "Not sent"
