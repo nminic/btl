@@ -2,6 +2,7 @@ import { act, configure, fireEvent, screen, waitFor, within } from '@testing-lib
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PER_PAGE } from '../../components/pageOf'
 import { clearResourceCache } from '../../data/client'
+import sr from '../../i18n/sr.json'
 import { must } from '../../test/at'
 import servedEvents from '../../test/mock/events.json'
 import servedRaces from '../../test/mock/races.json'
@@ -445,6 +446,40 @@ describe('the sending', () => {
       '/api/verification/503/decision',
       '/api/verification/504/decision',
     ])
+    expect(window).toHaveTextContent('Odobreno: 4')
+  }, SLOW)
+
+  it('says the site is locked when it locks under the sending, and takes what was not sent again (owner, 22.10.2026)', async () => {
+    let locked = true
+    const challenge = () => new Response('', { status: 401, headers: { 'www-authenticate': 'Basic realm="restricted"' } })
+    const server = theServer(
+      () => WAITING,
+      (id) => (id === '502' && locked ? challenge() : json({ id: 1, state: 'approved' })),
+    )
+
+    await opened()
+
+    const window = await theWindow()
+
+    await toTheConfirmation(window)
+    await press(window, 'Odobri sve pregledane (4)')
+
+    await within(window).findByText('Slanje je stalo.')
+    expect(within(window).getByRole('alert')).toHaveTextContent(sr.server.locked)
+    expect(within(window).getByRole('link', { name: sr.server.lockedOpen })).toHaveAttribute('href', '/sr')
+    expect(writes(server.asked)).toEqual(['/api/verification/501/decision', '/api/verification/502/decision'])
+    expect(window).toHaveTextContent('Nije poslato: 3')
+
+    locked = false
+    await press(window, 'Pokušaj ponovo (3)')
+
+    await within(window).findByText('Završeno.')
+    expect(writes(server.asked).slice(2)).toEqual([
+      '/api/verification/502/decision',
+      '/api/verification/503/decision',
+      '/api/verification/504/decision',
+    ])
+    expect(within(window).queryByRole('alert')).toBeNull()
     expect(window).toHaveTextContent('Odobreno: 4')
   }, SLOW)
 
