@@ -339,6 +339,51 @@ class ThePaymentsScreenLocksTheMemberTest {
 	}
 
 	/**
+	 * AND HIS OWN ACTIVATION WAITS FOR AN ACT THAT HOLDS HIS ROW AND NOT HIS ACCOUNT, which is what the cancellation of a
+	 * season does ({@link MemberMembershipApi}), and it may take money off his book. His account orders his activation
+	 * with a booking and with his own changes; only his row orders it with this. The case is that act: it holds his row,
+	 * takes the hundred euro off his book and commits while the activation waits, and the activation reads what is
+	 * left. Read before the hold was over, the hundred would be spent as well.
+	 */
+	@Test
+	void hisActivationReadsWhatAnActThatHoldsHisRowAloneLeftOnHisBook() throws Exception {
+		db.sql("insert into balance_entry (competitor_id, amount, currency, reason,"
+						+ " referred_competitor_id, occurred_at, recorded_by_name) values"
+						+ " (?, 100, 'EUR', 'referral', ?, timestamptz '2027-10-03 09:00:00+00',"
+						+ " 'Neko Ko Je Knjizio')")
+				.params(himself, referrer).update();
+
+		ExecutorService pool = Executors.newFixedThreadPool(1);
+		List<Future<MockHttpServletResponse>> submitted = new ArrayList<>();
+
+		try {
+			holdingTheRow.executeWithoutResult(held -> {
+				db.sql("select 1 from competitor where id = ? for update").param(himself).query(Integer.class).single();
+				db.sql("delete from balance_entry where competitor_id = ? and referred_competitor_id = ?")
+						.params(himself, referrer).update();
+
+				try {
+					submitted.add(pool.submit(this::heActivatesHimself));
+					untilThisManyAreStopped(1, submitted);
+				} catch (InterruptedException e) {
+					throw new IllegalStateException(e);
+				}
+			});
+
+			MockHttpServletResponse answered = within30Seconds(submitted.getFirst(), "his activation");
+
+			assertThat(answered.getStatus())
+					.as("he was let in on money that was off his book: %s", answered.getContentAsString())
+					.isEqualTo(409);
+			assertThat(answered.getContentAsString()).contains(MyMembershipWriteApi.NOT_ENOUGH);
+		} finally {
+			pool.shutdownNow();
+		}
+
+		assertNoCurrencyOfHisBookIsBelowNought();
+	}
+
+	/**
 	 * THE BOOKING IS STARTED AND STOPPED BEHIND THE HELD ROW, HIS CHANGE OF COUNTRY IS SENT AND STOPS BEHIND THE
 	 * BOOKING, and only then is the hold let go. Answers the booking first and the change second.
 	 */
