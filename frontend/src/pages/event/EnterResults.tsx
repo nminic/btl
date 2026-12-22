@@ -229,9 +229,9 @@ function Rows({
    *  to the first control that is wrong. Set on the press and spent by the effect below, so a redraw
    *  for any other reason (typing, a row taken away, the server's refusal) never moves the cursor. */
   const owed = useRef(false)
-  /** Whether „+ Dodaj člana" was just pressed, and the cursor is therefore owed to the box of the member of
-   *  the row it added. Set by the press, by a mouse or by Enter alike, and spent by the effect below. */
-  const added = useRef(false)
+  /** How many rows there are once the row of a press of „+ Dodaj člana" is drawn, while the cursor is still owed
+   *  to the box of its member. Set by the press, by a mouse or by Enter alike, and spent by the effect below. */
+  const added = useRef<number | null>(null)
 
   /**
    * THE CURSOR GOES TO THE BOX OF THE MEMBER OF THE ROW „+ DODAJ ČLANA" HAS JUST ADDED (owner, 04.12.2026, PDL
@@ -241,16 +241,16 @@ function Rows({
    * refusal leave `added` alone.
    */
   useEffect(() => {
-    if (!added.current) {
+    /* A number and not a yes: an effect still waiting from the draw before the press (the first one of the screen
+       among them) is run with the press already made and the old number of rows, and a yes would send the cursor to
+       the row before the new one (seen in loaded runs of the tests, 22.12.2026). */
+    if (added.current !== rows.length) {
       return
     }
 
-    added.current = false
+    added.current = null
     sheet.current?.querySelector<HTMLElement>(`#league-row-${String(rows.length)}-member`)?.focus()
-    /* Run only after a draw that changed how many rows there are. Run after every draw, one still waiting from the
-       draw before the press would be flushed with the flag already set and the old number of rows, and the cursor
-       would go to the row before the new one (seen once in a loaded run of the tests, 22.12.2026). */
-  }, [rows.length])
+  })
 
   /**
    * THE CURSOR GOES TO THE FIRST CONTROL THAT IS WRONG, AFTER A PRESS THIS SCREEN REFUSED ITSELF.
@@ -499,7 +499,7 @@ function Rows({
                 onClick={() => {
                   /* Enter on the button presses it as a click does, so both arrive here (PDL, 04.12.2026, (3):
                      „Enter na „+ Dodaj člana” dodaje red"); Enter in a box still saves, as the form's own. */
-                  added.current = true
+                  added.current = rows.length + 1
                   setRows((were) => [...were, newLeagueRow()])
                 }}
               >
