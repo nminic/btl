@@ -55,6 +55,29 @@
   text-underline-offset: 0.2em;
 }
 
+/* THE ONE LINE IN PLACE OF THE STEPS, under the width where a telephone is one (the portal's own, `DateSwitch.css`): thirty
+   groups stood as thirty steps and pushed every button under the screen (owner, 22.12.2026). In em, so a large text on a narrow
+   window gets the line as well. */
+.group-review__where {
+  display: none;
+}
+
+/* Over `.prompt__body p`, as the warning below. */
+.group-review .group-review__where {
+  margin-block-start: var(--space-12);
+  font-weight: 700;
+}
+
+@media (max-width: 34.99875em) {
+  .group-review__steps {
+    display: none;
+  }
+
+  .group-review__where {
+    display: block;
+  }
+}
+
 /*
  * THE GROUP: a box of a fixed height, which is the room the items are counted into (the plan, §2), scrolled only where
  * one item is taller than it on its own. The gutter is kept so a scrollbar that comes and goes does not change the width
@@ -135,6 +158,44 @@
   margin: 0 0 var(--space-8);
   font-weight: 700;
   overflow-wrap: anywhere;
+}
+
+/*
+ * WHERE THE FACTS HAVE NO ROOM FOR TWO COLUMNS, as on a telephone at 200% of the text, the name of a field stands over what is
+ * said: side by side the words broke by their letters, „Timo/čka”, „Vard/arski” (the review of PR 967, S2). Asked of the box the
+ * facts stand in and in its own letters, so it turns over with the text as well as with the window.
+ */
+.group-review__facts {
+  container-type: inline-size;
+}
+
+@container (width < 16em) {
+  .group-review__proposal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .group-review__facts .team-table__compare,
+  .group-review__facts .team-table__compare :is(tbody, tr, th, td) {
+    display: block;
+  }
+
+  .group-review__facts .team-table__compare thead {
+    display: none;
+  }
+
+  .group-review__facts .team-table__compare :is(th, td) {
+    padding-inline: 0;
+  }
+
+  .group-review__facts .team-table__compare th {
+    border-block-end: 0;
+  }
+
+  .group-review__facts .team-table__compare td::before {
+    display: block;
+    color: var(--text-muted);
+    content: attr(data-head);
+  }
 }
 
 /* What the member wrote keeps its lines, as on the page of the team. */

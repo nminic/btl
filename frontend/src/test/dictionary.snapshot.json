@@ -3124,6 +3124,7 @@
     "stepOf": "{kind} {at} od {of}",
     "confirm": "Potvrda",
     "outcome": "Ishod",
+    "where": "Grupa {at} od {of}: {kind}",
     "groupSaid": {
       "one": "Grupa {at} od {of}, {kind}, {count} stavka",
       "few": "Grupa {at} od {of}, {kind}, {count} stavke",
@@ -3141,10 +3142,16 @@
     "itemName": "{kind}: {who}, {subject}",
     "newLogo": "Novi logo: {team}",
     "clash": {
-      "member": "Isti član je poslao i: {others}. Računajući i ovu stavku, može da prođe samo jedna: prva po redu koja nije preskočena.",
-      "name": "Isti naziv traži i: {others}. Računajući i ovu stavku, može da prođe samo jedna: prva po redu koja nije preskočena.",
+      "member": "Isti član je poslao i: {others}. Računajući i ovu stavku, samo jedna može da prođe, a prednost ima prva po redu koja nije preskočena.",
+      "name": "Isti naziv traži i: {others}. Računajući i ovu stavku, samo jedna može da prođe, a prednost ima prva po redu koja nije preskočena.",
       "thisFirst": "Prva po redu je ova stavka.",
       "first": "Prva po redu: {name}."
+    },
+    "clashOutside": {
+      "memberOne": "Isti član ima i drugi predlog, koji nije u ovom pregledu: {others}. Samo jedan od ta dva može da prođe.",
+      "memberMore": "Isti član ima i druge predloge, koji nisu u ovom pregledu: {others}. Računajući i ovaj, samo jedan može da prođe.",
+      "nameOne": "Isti naziv traži i druga stavka, koja nije u ovom pregledu: {others}. Samo jedna od te dve može da prođe.",
+      "nameMore": "Isti naziv traže i druge stavke, koje nisu u ovom pregledu: {others}. Računajući i ovu, samo jedna može da prođe."
     },
     "skip": "Preskoči",
     "skipNamed": "Preskoči: {name}",

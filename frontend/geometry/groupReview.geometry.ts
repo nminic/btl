@@ -16,6 +16,8 @@ import type { Answers, At } from './support/harness.ts'
  * 3. **No button of the window is cut, and each leaves at least 8px in the row it stands in** (the rule of 19.12.2026:
  *    „Akcija se nikad ne skraćuje tačkama i ima bar 8 px rezerve”).
  * 4. **The window is 820px wide on a desktop** (the plan: „pravog prozora (820 px)”).
+ * 5. **On a telephone the groups are said in one line**, so thirty one of them leave the button where one does (owner,
+ *    22.12.2026).
  */
 
 const MOCK = fileURLToPath(new URL('../src/test/mock/', import.meta.url))
@@ -293,6 +295,7 @@ for (const { at, path, open, onward, approve } of TEAM_SCREENS) {
 
     let warned = 0
     let labelled = 0
+    let words = 0
     let seen = 0
 
     for (let step = 0; step < 20; step += 1) {
@@ -331,6 +334,53 @@ for (const { at, path, open, onward, approve } of TEAM_SCREENS) {
 
       labelled += drawn.lines.length
 
+      /* NO WORD OF WHAT IS SAID OF A TEAM IS BROKEN BY ITS LETTERS, at 200% on a telephone among them („Mes/to”, „Vard/arski”; the
+         review of PR 967, S2). A word with an address or a hyphen in it may break, and one wider than the whole box of the facts,
+         which no layout holds on a line. */
+      const broken = await page.evaluate(() => {
+        const here = '.group-review__item:not(.group-review__item--away) .group-review__facts'
+        const found: string[] = []
+        const pen = document.createElement('canvas').getContext('2d')
+        let asked = 0
+
+        for (const place of document.querySelectorAll(`${here} :is(dt, dd, th, td, .group-review__team)`)) {
+          const walker = document.createTreeWalker(place, NodeFilter.SHOW_TEXT)
+
+          for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+            for (const word of (node.textContent ?? '').matchAll(/\S+/g)) {
+              const facts = place.closest('.group-review__facts')
+              const style = getComputedStyle(node.parentElement ?? place)
+
+              if (pen !== null) {
+                pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+              }
+
+              if (/[./-]/.test(word[0].slice(0, -1)) || (pen?.measureText(word[0]).width ?? 0) > (facts?.clientWidth ?? 0)) {
+                continue
+              }
+
+              const range = document.createRange()
+
+              range.setStart(node, word.index)
+              range.setEnd(node, word.index + word[0].length)
+
+              if (range.getClientRects().length > 0) {
+                asked += 1
+
+                if (range.getClientRects().length > 1) {
+                  found.push(word[0])
+                }
+              }
+            }
+          }
+        }
+
+        return { asked, found }
+      })
+
+      words += broken.asked
+      expect(broken.found, 'a word is broken by its letters').toEqual([])
+
       for (const one of drawn.lines) {
         expect(one.lines, `„${one.words ?? ''}” is broken over lines`).toBe(1)
       }
@@ -364,6 +414,7 @@ for (const { at, path, open, onward, approve } of TEAM_SCREENS) {
 
     expect(seen, 'the groups showed each of the six items once').toBe(6)
     expect(labelled, 'the five fields of the one change, each changed').toBe(10)
+    expect(words, 'no word was asked whether it broke').toBeGreaterThanOrEqual(60)
     expect(warned, 'the member of two proposals and the two of one name are each told').toBe(4)
     await expect(page.getByRole('dialog').getByRole('button', { name: approve })).toContainText('(6)')
   })
@@ -632,3 +683,58 @@ test('the half second runs from the group a press brought, and not from groups l
   expect(Date.now() - styled, 'half a second went by before the click, so nothing is measured').toBeLessThan(500)
   await changes(laidOut)
 })
+
+/**
+ * THE GROUPS IN ONE LINE ON A TELEPHONE (owner, 22.12.2026: „Spisak grupa na telefonu je jedan red”, npr. „Grupa 3 od 31:
+ * Logoi”, in every group review; „na računaru ostaje ceo spisak”): with thirty one groups the button that moves on stands
+ * where it stands with one, and on the screen. Each item is taller than half the room, so each is a group of its own.
+ */
+const THIRTY_ONE_RUNS = Array.from({ length: 31 }, (_, at) => ({ ...RUNS[0], id: String(800 + at), body: LONG_WORDS + LONG_WORDS }))
+const THIRTY_ONE_TEAMS = Array.from({ length: 31 }, (_, at) =>
+  teamItem(800 + at, { date: '2026-07-01', memberNumber: `0008${String(10 + at)}`, subject: `Tim broj ${String(800 + at)}`, body: LONG_WORDS + LONG_WORDS }),
+)
+const ONE_LINE: { screen: string; queue: unknown[]; path: string; row: string; kind: string }[] = [
+  { screen: 'događaji', queue: THIRTY_ONE_RUNS, path: '/sr/administracija/dogadjaji?prikaz=akcija', row: '.event-table__table tbody tr', kind: 'Prijave' },
+  { screen: 'timovi', queue: THIRTY_ONE_TEAMS, path: '/sr/administracija/timovi?prikaz=akcija', row: '.team-table table tbody tr', kind: 'Novi timovi' },
+]
+
+for (const { screen, queue, path, row, kind } of ONE_LINE) {
+  for (const width of [360, 1280]) {
+    test(`the groups of a review of ${screen} at ${String(width)}px: ${width === 360 ? 'one line, and the button where one group leaves it' : 'the whole list'}`, async ({ open: openThe }) => {
+      const read = async (waiting: unknown[]) => {
+        const { page } = await openThe({ width, text: 100, height: 812 }, path, row, { ...SAMPLE, '/api/verification': waiting })
+
+        await page.getByRole('button', { name: 'Odobri sve', exact: true }).click()
+        await page.locator('.group-review__group').waitFor({ state: 'visible' })
+        await page.evaluate(async () => {
+          await document.fonts.ready
+        })
+
+        const next = page.getByRole('dialog').getByRole('button', { name: /^Pregledane \(1\), dalje$/ })
+
+        await expect(next).toBeVisible()
+
+        return {
+          button: (await next.boundingBox()) ?? { y: -1, height: 0 },
+          line: await page.locator('.group-review__where').innerText().catch(() => ''),
+          lineShown: await page.locator('.group-review__where').isVisible(),
+          list: await page.getByRole('list', { name: 'Koraci pregleda' }).getByRole('listitem').count(),
+        }
+      }
+      const many = await read(queue)
+
+      if (width === 360) {
+        const one = await read(queue.slice(0, 1))
+
+        expect(many.lineShown, 'the one line is not on the screen').toBe(true)
+        expect(many.line).toBe(`Grupa 1 od 31: ${kind}`)
+        expect(one.line).toBe(`Grupa 1 od 1: ${kind}`)
+        expect(many.list, 'the list of the groups stands beside the line').toBe(0)
+        expect(Math.abs(many.button.y - one.button.y), `the button stands at ${String(many.button.y)} with 31 groups and at ${String(one.button.y)} with one`).toBeLessThanOrEqual(0.5)
+      } else {
+        expect(many.lineShown, 'the one line stands on a computer').toBe(false)
+        expect(many.list, 'the list is not whole').toBe(32)
+      }
+    })
+  }
+}

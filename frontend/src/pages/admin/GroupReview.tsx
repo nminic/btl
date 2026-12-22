@@ -47,6 +47,10 @@ import './GroupReview.css'
  * confirmation; the sending; and what became of each item. `GroupReviewWindow` is the window of every screen, handed what is
  * the screen's own (`ScreenOfAReview`); `GroupReview` below it is „Događaji”, and `GroupReviewOfTeams.tsx` is „Timovi”.
  *
+ * <p><b>On a telephone the list of the groups is one line</b> (owner, 22.12.2026: „Spisak grupa na telefonu je jedan red”, npr.
+ * „Grupa 3 od 31: Logoi”, in every group review), so the buttons stand where they stand with one group; on a computer the whole
+ * list stays.
+ *
  * <p><b>Nothing here publishes but „Odobri sve pregledane (N)”</b> (the plan, §4: „jedino dugme u celom toku koje
  * objavljuje”). „Preskoči”, „Vrati”, „Nazad”, a scroll, a change of the window's size and the move from group to group
  * write nothing anywhere; „Pregledane (N), dalje” changes only what this window holds. What is made ready lives in this
@@ -416,6 +420,13 @@ export function GroupReviewWindow<T extends Reviewed>({
           </details>
         )}
         <span>{t('groupReview.ready', { count: ready.length })}</span>
+      </p>
+      {/* THE ONE LINE OF A TELEPHONE in place of the list (the sheet decides which of the two stands). Among the groups it is
+          not read aloud, since the status below says the group already; on the other steps nothing else says where one is. */}
+      <p className="group-review__where" aria-hidden={step.at === 'groups' ? true : undefined}>
+        {step.at === 'groups'
+          ? t('groupReview.where', { at: at + 1, of: groups.length, kind: screen.kindName(group.kind) })
+          : t(step.at === 'confirm' ? 'groupReview.confirm' : 'groupReview.outcome')}
       </p>
       <ol className="group-review__steps" aria-label={t('groupReview.steps')}>
         {groups.map((one, place) => (

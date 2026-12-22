@@ -24,7 +24,7 @@ import { EntityEditor, type Saving } from './EntityEditor'
 import { recordsOf, TEAMS, type Overlay } from './entityForms'
 import { GroupReviewOfTeams } from './GroupReviewOfTeams'
 import { nonEmpty, type NonEmpty } from './groupReviewRules'
-import { scopeOfTeams, tasksInView, type ScopeOfTeams, type TeamReviewTask } from './groupReviewTeams'
+import { scopeOfTeams, tasksInView, waitingOutside, type ScopeOfTeams, type TeamReviewTask } from './groupReviewTeams'
 import { NowAndAsked } from './NowAndAsked'
 import { PendingQueue } from './PendingQueue'
 import { usePending, waitingIn } from './pending'
@@ -126,6 +126,7 @@ export function TeamTable() {
   const [group, setGroup] = useState<{
     scope: { fit: NonEmpty<TeamReviewTask>; barred: ScopeOfTeams['barred'] }
     ids: ReadonlySet<string>
+    outside: readonly TeamReviewTask[]
   } | null>(null)
   const inAction = ready === null || operational !== 'action' ? [] : tasksInView(lines, ready[1], term, kinds)
   const scopeNow: ScopeOfTeams = ready === null ? { fit: [], barred: [] } : scopeOfTeams(inAction, ready[0], ready[1])
@@ -314,9 +315,20 @@ export function TeamTable() {
                   <button
                     type="button"
                     className="button button--secondary"
-                    onClick={() =>
-                      setGroup({ scope: { fit: fitNow, barred: scopeNow.barred }, ids: new Set(inAction.map((task) => task.item.id)) })
-                    }
+                    onClick={() => {
+                      const ids = new Set(inAction.map((task) => task.item.id))
+
+                      setGroup({
+                        scope: { fit: fitNow, barred: scopeNow.barred },
+                        ids,
+                        outside: waitingOutside(
+                          lines.flatMap((line) => line.tasks),
+                          ids,
+                          teams,
+                          competitors,
+                        ),
+                      })
+                    }}
                   >
                     {t('groupReview.open')}
                   </button>
@@ -365,6 +377,7 @@ export function TeamTable() {
           scope={group.scope}
           arrived={arrived}
           teams={ready === null ? [] : ready[0]}
+          outside={group.outside}
           onClose={() => {
             setGroup(null)
             theReviewClosed()
