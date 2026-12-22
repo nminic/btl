@@ -42,9 +42,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * <p>The owner's decision (PDL 06.11.2026, „Član sa članarinom samo za sezonu koja je upravo završila ostaje
  * aktivan 1. januara do 16:00"): „na spisku članova, u najavama i komentarima ... U 16:00:00 postaje
  * neaktivan." {@link ResultApi} measured the instant; the six other readers ({@link AttendanceApi},
- * {@link CommentApi}, {@link CompetitorApi}, {@link MembersApi}, {@link PairApi}, {@link TeamApi}) did not,
- * so replacing their moment with the start of the day, or their clock with the machine's, kept every case
- * green (review of PR 678: 12, 23, 42, 14, 20 and 128 cases passing).
+ * {@link CommentApi}, {@link CompetitorApi}, the members list of the old screen Članovi, {@link PairApi},
+ * {@link TeamApi}) did not, so replacing their moment with the start of the day, or their clock with the
+ * machine's, kept every case green (review of PR 678: 12, 23, 42, 14, 20 and 128 cases passing). The members
+ * list went with its screen in phase 5d (PDL P7), and its case with it; the five that stand are measured here.
  *
  * <p><b>Both edges from ONE fixture, and the clock moves between them</b>, the shape
  * {@code TeamWriteApiTest} keeps: the same two members at 15:59:59 and at 16:00:00, one who holds 2027 and
@@ -52,8 +53,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * holds only 2027. The instant is the whole of the case: the day does not tell the two edges apart, and
  * neither does the machine's clock or the database's year.
  *
- * <p><b>Each route says it in its own words</b>: the list of competitors does not carry him, the members
- * list carries him with {@code active} false, the pair is not a pair, the team is administered by the other
+ * <p><b>Each route says it in its own words</b>: the list of competitors does not carry him, the pair is not a pair, the team is administered by the other
  * member, the announcement of arrival is gone and the author of his comment has no number.
  */
 @SpringBootTest
@@ -116,8 +116,6 @@ class TheMomentTheSeasonEndsIsAskedByEveryReaderTest {
 
 	private String boraCookie;
 
-	private String moderatorCookie;
-
 	@BeforeEach
 	void fixture() {
 		long aca = competitor("000971", "Aca", "M", "00000000000b3121");
@@ -154,9 +152,6 @@ class TheMomentTheSeasonEndsIsAskedByEveryReaderTest {
 				.param(aca).update();
 
 		boraCookie = account("b312-bora@primer.rs", "competitor", bora);
-		moderatorCookie = account("b312-mod@primer.rs", "moderator", null);
-		db.sql("insert into account_admin_right (account_id, right_code)"
-				+ " values ((select id from account where email = 'b312-mod@primer.rs'), 'entity:members')").update();
 	}
 
 	@Test
@@ -164,12 +159,6 @@ class TheMomentTheSeasonEndsIsAskedByEveryReaderTest {
 		assertThat(numbersIn("/api/competitors", boraCookie, ONE_SECOND_BEFORE_FOUR, "memberNumber"))
 				.containsExactly("000971", "000972");
 		assertThat(numbersIn("/api/competitors", boraCookie, FOUR, "memberNumber")).containsExactly("000972");
-	}
-
-	@Test
-	void theListOfMembersSaysHeIsActiveUntilFourAndNotFrom() throws Exception {
-		assertThat(activeFlagsIn(ONE_SECOND_BEFORE_FOUR)).containsExactly(true, true);
-		assertThat(activeFlagsIn(FOUR)).containsExactly(false, true);
 	}
 
 	@Test
@@ -200,16 +189,6 @@ class TheMomentTheSeasonEndsIsAskedByEveryReaderTest {
 		assertThat(answer("/api/comments", boraCookie, FOUR)).hasSize(1);
 		assertThat(answer("/api/comments", boraCookie, FOUR).get(0).get("memberNumber").isNull())
 				.as("the comment stays, the link to the profile goes").isTrue();
-	}
-
-	private List<Boolean> activeFlagsIn(Instant at) throws Exception {
-		List<Boolean> flags = new ArrayList<>();
-
-		for (JsonNode member : answer("/api/members", moderatorCookie, at)) {
-			flags.add(member.get("active").asBoolean());
-		}
-
-		return flags;
 	}
 
 	private List<String> numbersIn(String path, String cookie, Instant at, String field) throws Exception {

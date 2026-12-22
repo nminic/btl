@@ -233,7 +233,7 @@ class MemberMembershipApiTest {
 
 	/**
 	 * THE BOX OF THE SEASON ON SALE, as the screen sends it: the season it names is the one
-	 * {@code MembersApi} serves as {@code seasonOnSale} at this case's clock. Every case about another
+	 * {@code RosterApi} serves as {@code seasonOnSale} at this case's clock. Every case about another
 	 * season names it itself ({@link #cancelledFor}), and those are the cases that tell the season of the
 	 * request from the season of the clock, since in these two the two are one.
 	 */
@@ -1076,14 +1076,14 @@ class MemberMembershipApiTest {
 		assertThat(db.sql("select sum(amount) from balance_entry where competitor_id = ? and currency = 'RSD'")
 				.param(dinars).query(BigDecimal.class).single()).isEqualByComparingTo("0.00");
 
-		/* AND THE LISTS THAT READ EVERY BOOK STILL ANSWER, which is what a balance below nothing took away. */
-		MockHttpServletResponse members = http.perform(get("/api/members")
+		/* AND THE LIST THAT READS EVERY BOOK STILL ANSWERS, which is what a balance below nothing took away. */
+		MockHttpServletResponse members = http.perform(get("/api/roster")
 				.cookie(new Cookie(SessionCookie.NAME, cookies.get(OVER_THE_MEMBERS)))).andReturn().getResponse();
 
 		assertThat(members.getStatus()).isEqualTo(200);
 		JsonNode hers = null;
 
-		for (JsonNode one : body(members)) {
+		for (JsonNode one : body(members).path("competitors")) {
 			if ("000014".equals(one.path("memberNumber").asString())) {
 				hers = one;
 			}

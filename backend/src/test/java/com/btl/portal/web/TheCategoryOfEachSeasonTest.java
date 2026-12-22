@@ -320,11 +320,16 @@ class TheCategoryOfEachSeasonTest {
 				.as("/api/me withheld his own category of a season he holds without the right")
 				.isEqualTo("2027 25-39 true");
 
-		JsonNode row = StreamSupport.stream(mapper.readTree(whole("/api/members", THE_ADMINISTRATION)).spliterator(),
-						false)
+		/* THE ADMINISTRATION READS IT ON THE SCREEN TAKMIČARI, one category for every season from the first to the one
+		   on sale (`RosterApi`), and the season he holds without the right is among them. */
+		JsonNode row = StreamSupport.stream(mapper.readTree(whole("/api/roster", THE_ADMINISTRATION))
+						.path("competitors").spliterator(), false)
 				.filter(one -> one.path("memberNumber").asString().equals(WITHOUT_THE_RIGHT)).findFirst().orElseThrow();
+		JsonNode ofHisCard = StreamSupport.stream(row.path("categories").spliterator(), false)
+				.filter(one -> one.path("season").asInt() == mine.path("categorySeason").asInt())
+				.findFirst().orElseThrow();
 
-		assertThat(row.path("ageBand").asString() + " " + row.path("beginner").asBoolean())
+		assertThat(ofHisCard.path("ageBand").asString() + " " + ofHisCard.path("beginner").asBoolean())
 				.as("the administration was not told his category").isEqualTo("25-39 true");
 	}
 

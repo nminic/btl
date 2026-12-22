@@ -51,8 +51,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 /**
- * {@code DELETE /api/members/unnumbered/{competitorId}} AND {@code mayBeDeleted} ON {@code GET /api/payments}:
- * the administration deletes, from the screen Uplate, a registration that never became a member, and
+ * {@code DELETE /api/members/unnumbered/{competitorId}} AND {@code mayBeDeleted} ON {@code GET /api/roster}:
+ * the administration deletes, from the screen Takmičari, a registration that never became a member, and
  * nothing else (the owner, 23.11.2026, „Imam dva Borka Olara, želim jednog da obrišem za stalno", and the set
  * of „Obriši nalog" of 20.11.2026).
  *
@@ -148,7 +148,7 @@ class ARegistrationIsDeletedApiTest {
 
 		account(OVER_THE_MEMBERS, "moderator", null);
 		ticked(OVER_THE_MEMBERS, CompetitorApi.OVER_THE_MEMBERS);
-		/* AND THE PAYMENTS, so he reads the list the button stands on; the deletion asks only the first. */
+		/* AND THE PAYMENTS, so he reads the lines of a statement; the deletion asks only the first. */
 		ticked(OVER_THE_MEMBERS, "queue:payments");
 		account(OVER_THE_PAYMENTS_ONLY, "moderator", null);
 		ticked(OVER_THE_PAYMENTS_ONLY, "queue:payments");
@@ -471,21 +471,24 @@ class ARegistrationIsDeletedApiTest {
 		return sent(delete("/api/members/unnumbered/" + key).with(csrf()), email);
 	}
 
-	/** Who of the list is offered „Obriši", as the screen Uplate reads it, by key. */
+	/** Who of the list is offered „Obriši prijavu", as the screen Takmičari reads it, by key. */
 	private Map<Long, Boolean> offered() throws Exception {
 		return offeredTo(OVER_THE_MEMBERS);
 	}
 
-	/** The same, as the list is served to whoever asks. */
+	/**
+	 * The same, as the list is served to whoever asks. A reader without the right over the members is served no
+	 * {@code mayBeDeleted} at all ({@code RosterApi}), and an absent offer is no offer.
+	 */
 	private Map<Long, Boolean> offeredTo(String email) throws Exception {
-		MockHttpServletResponse answer = sent(get("/api/payments"), email);
+		MockHttpServletResponse answer = sent(get("/api/roster"), email);
 
-		assertThat(answer.getStatus()).as("GET /api/payments").isEqualTo(200);
+		assertThat(answer.getStatus()).as("GET /api/roster").isEqualTo(200);
 
 		Map<Long, Boolean> rows = new LinkedHashMap<>();
 
-		for (JsonNode row : mapper.readTree(answer.getContentAsString(StandardCharsets.UTF_8)).get("accounts")) {
-			rows.put(row.get("competitorId").asLong(), row.get("mayBeDeleted").asBoolean());
+		for (JsonNode row : mapper.readTree(answer.getContentAsString(StandardCharsets.UTF_8)).get("competitors")) {
+			rows.put(row.get("competitorId").asLong(), row.has("mayBeDeleted") && row.get("mayBeDeleted").asBoolean());
 		}
 
 		return rows;
