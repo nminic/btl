@@ -144,7 +144,8 @@ export function useTheLettersOfAQueue() {
       return
     }
 
-    const card = pressed.target instanceof Element ? pressed.target.closest('li[tabindex]') : null
+    /* The card the key is pressed at is the one that holds the focus: a key goes to the focused element. */
+    const card = document.activeElement?.closest('li[tabindex]') ?? null
     const guarded = own.waiting || card === null || card === own.guarded
 
     if (pressed.repeat || (guarded && (own.shut || isTheQuickSecondPress(letter, own.before, own.shownAt)))) {
