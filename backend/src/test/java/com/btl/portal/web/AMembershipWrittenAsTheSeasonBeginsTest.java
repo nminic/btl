@@ -473,7 +473,7 @@ class AMembershipWrittenAsTheSeasonBeginsTest {
 			holdingHisRow.untilBehind(1, List.of(stopped));
 
 			Future<MockHttpServletResponse> another = both.submit(() -> sent(post("/api/payments"),
-					"{\"competitorId\": " + another
+					"{\"competitorId\": " + this.another
 							+ ", \"received\": 38.00, \"useTheBalance\": false, \"method\": \"paypal\"}", cookie));
 
 			assertThat(another.get(30, TimeUnit.SECONDS).getStatus())
