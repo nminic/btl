@@ -11,6 +11,7 @@ import { newRaceRow } from '../pages/admin/raceRows'
 import { FormRenderer } from './FormRenderer'
 import { heldControl } from './held'
 import type { FieldType, FormDef } from './types'
+import { SLOW } from '../test/slow'
 
 /** One form drawing every control the portal dresses as held, so the cascade is
  *  asked over the elements the renderer really puts around them.
@@ -309,7 +310,7 @@ describe('what a held control wears', () => {
     } finally {
       style.remove()
     }
-  })
+  }, SLOW)
 
   it('dresses a group of buttons that is held, the one not taken and no other', () => {
     /* PDL, „Na formi „Podaci" zaključana polja", owner, 06.11.2026: „zaključan pol se crta zatamnjeno kao

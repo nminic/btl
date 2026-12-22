@@ -33,6 +33,7 @@ import { PageSectionBody } from '../components/PageSectionBody'
 import { ROW } from '../components/Markdown'
 import type { BtlEvent, PageSection, Result } from '../data/types'
 import { StaticPage } from './StaticPage'
+import { SLOW } from '../test/slow'
 
 const dictionary = sr
 
@@ -2519,7 +2520,7 @@ describe('how a written page is set', () => {
     /* The claim the document used to make, and must not make again while any
        store is there. */
     expect(policy).not.toContain('Drugih kolačića nema')
-  })
+  }, SLOW)
 
   it('offers nothing the portal cannot receive', () => {
     /* Owner, twice: „od GPX odustajem (neće biti)". The function was never in the

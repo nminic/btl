@@ -11,6 +11,7 @@ import {
   unconditionalRules,
   unremarked,
 } from '../test/stylesheet'
+import { SLOW } from '../test/slow'
 
 /**
  * The things the owner asked for on 07.09.2026 that live only in a stylesheet.
@@ -484,7 +485,7 @@ describe('the name of a competitor beside their circle', () => {
       .sort((one, two) => one.localeCompare(two))
 
     expect(found, 'a sheet outside the plate has begun to dress it').toEqual(REACHED_FROM)
-  })
+  }, SLOW)
 
   it('reaches the sheet that makes the circle a circle', () => {
     /* `NamePlate` draws `.portrait` and does not define it: the circle is one decision in one

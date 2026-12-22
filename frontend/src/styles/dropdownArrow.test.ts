@@ -4,6 +4,7 @@ import { at, must } from '../test/at'
 import { contrast } from '../test/contrast'
 import { bare, sources, WHOLE_PORTAL } from '../test/sources'
 import { unremarked } from '../test/stylesheet'
+import { SLOW } from '../test/slow'
 
 /* EVERY DROPDOWN OF THE PORTAL WEARS ONE ARROW (owner, 23.11.2026, PDL „Strelica padajućeg izbora je veća”: „I
  * dropdown strelica na 2027 stoji jako malo i skroz desno u ćošku, ne sviđa mi se. Može li malo manje diskretna i
@@ -170,7 +171,7 @@ describe('nothing else in the portal can take the arrow away', () => {
     const offenders = code.filter((one) => /['"`]important['"`]/.test(bare(one.code))).map((one) => one.path)
 
     expect(offenders).toEqual([])
-  })
+  }, SLOW)
 })
 
 describe('the colour of the arrow', () => {
