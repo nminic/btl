@@ -150,10 +150,26 @@ function writes(asked: Asked[]): string[] {
   return asked.filter((one) => (one.init?.method ?? 'GET') !== 'GET').map((one) => one.path)
 }
 
+/** The clock of the page, which stands still until a case moves it, so that the half second is measured and not waited for. */
+let clock = 0
+
 beforeEach(() => {
   clearResourceCache()
   forgetTheHand()
+  clock = 10_000
+  vi.spyOn(performance, 'now').mockImplementation(() => clock)
 })
+
+/** Two frames of the page, in which a group a press brought is put on it and its half second begins. */
+async function drawn(): Promise<void> {
+  await act(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+}
+
+/** The group on the screen is drawn and this much of the clock goes by. */
+async function later(ms: number): Promise<void> {
+  await drawn()
+  clock += ms
+}
 
 afterEach(() => {
   for (const stop of servers.splice(0).reverse()) {
@@ -175,17 +191,26 @@ async function theWindow(): Promise<HTMLElement> {
 }
 
 /**
- * A press as a pointer gives it: a pointer put down and then the click. It comes as the first press of a group does, with no
- * press of „Pregledane (N), dalje” standing right before it (a pointer put down elsewhere first), so the window answers however
- * soon after the one before it this comes; the second press of the half second (owner, 22.12.2026, (g)) is what the cases of
- * `(e)` and `(g)` send themselves, with `enter` and with `fireEvent`.
+ * A press as a pointer gives it, by somebody answering: more than the half second of a group after what is on the screen was
+ * drawn, a pointer put down and then the click. The cases of the half second press with `enter` and `clicked` instead.
  */
-function press(within: HTMLElement, name: string | RegExp): void {
+async function press(within: HTMLElement, name: string | RegExp): Promise<void> {
   const button = must(withinAll(within, name)[0], `the button ${String(name)}`)
 
-  fireEvent.pointerDown(must(within.querySelector('.group-review'), 'the review'))
+  await later(600)
   fireEvent.pointerDown(button)
   fireEvent.click(button)
+}
+
+/**
+ * A press of a pointer with no time given to it: its click of `detail` 1, away from where the window was opened from, which
+ * the sheet would otherwise turn away by itself.
+ */
+function clicked(within: HTMLElement, name: string | RegExp): void {
+  const button = must(withinAll(within, name)[0], `the button ${String(name)}`)
+
+  fireEvent.pointerDown(button)
+  fireEvent.click(button, { detail: 1, clientX: 500, clientY: 500 })
 }
 
 /** A press as the keyboard gives it: Enter on the button, a click of `detail` 0 with no pointer put down before it. */
@@ -200,14 +225,24 @@ function withinAll(box: HTMLElement, name: string | RegExp): HTMLElement[] {
 const item = (who: string, subject: string, kind = 'Prijava') => `${kind}: ${who}, ${subject}`
 
 /** Through every group to the confirmation, making ready all but the items named. */
-function toTheConfirmation(window: HTMLElement, skip: string[] = []): void {
+async function toTheConfirmation(window: HTMLElement, skip: string[] = []): Promise<void> {
   for (const name of skip) {
-    press(window, `Preskoči: ${name}`)
+    await press(window, `Preskoči: ${name}`)
   }
 
   for (let step = 0; step < 10 && within(window).queryByRole('button', { name: /^Odobri sve pregledane/ }) === null; step += 1) {
-    press(window, /^(Pregledane \(\d+\), dalje|Dalje)$/)
+    await press(window, /^(Pregledane \(\d+\), dalje|Dalje)$/)
   }
+}
+
+/** Every item a hundred pixels high, and two and a half of them of room. */
+function measuredAt(room: number, height = 100) {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return boxOf(this.dataset.groupItem === undefined ? 0 : height)
+  })
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('group-review__group') ? room : 0
+  })
 }
 
 describe('the button', () => {
@@ -269,17 +304,17 @@ describe('the review', () => {
 
     const window = await theWindow()
 
-    press(window, `Preskoči: ${item('Bojan Drugi', R1.name)}`)
+    await press(window, `Preskoči: ${item('Bojan Drugi', R1.name)}`)
     expect(window).toHaveTextContent('preskočena, ostaje u radnoj listi')
     expect(within(window).getByRole('button', { name: 'Pregledane (1), dalje' })).toBeInTheDocument()
     /* Vrati takes the skip back, and skipping again puts it back. */
-    press(window, `Vrati: ${item('Bojan Drugi', R1.name)}`)
+    await press(window, `Vrati: ${item('Bojan Drugi', R1.name)}`)
     expect(within(window).getByRole('button', { name: 'Pregledane (2), dalje' })).toBeInTheDocument()
-    press(window, `Preskoči: ${item('Bojan Drugi', R1.name)}`)
+    await press(window, `Preskoči: ${item('Bojan Drugi', R1.name)}`)
 
     fireEvent.keyDown(window, { key: 'o' })
     fireEvent.keyDown(window, { key: 'v' })
-    toTheConfirmation(window)
+    await toTheConfirmation(window)
     fireEvent.keyDown(window, { key: 'o' })
 
     expect(window).toHaveTextContent('Spremno: 3')
@@ -321,11 +356,11 @@ describe('the review', () => {
 
     const window = await theWindow()
 
-    press(window, `Preskoči: ${item('Ana Prva', R1.name)}`)
-    press(window, `Preskoči: ${item('Bojan Drugi', R1.name)}`)
-    press(window, 'Dalje')
-    press(window, 'Pregledane (1), dalje')
-    press(window, 'Pregledane (1), dalje')
+    await press(window, `Preskoči: ${item('Ana Prva', R1.name)}`)
+    await press(window, `Preskoči: ${item('Bojan Drugi', R1.name)}`)
+    await press(window, 'Dalje')
+    await press(window, 'Pregledane (1), dalje')
+    await press(window, 'Pregledane (1), dalje')
 
     expect(within(window).getByRole('button', { name: 'Odobri sve pregledane (2)' })).toBeInTheDocument()
     expect(window).toHaveTextContent('Preskočeno: 2')
@@ -349,8 +384,8 @@ describe('the sending', () => {
 
     const window = await theWindow()
 
-    toTheConfirmation(window, [item('Bojan Drugi', R1.name)])
-    press(window, 'Odobri sve pregledane (3)')
+    await toTheConfirmation(window, [item('Bojan Drugi', R1.name)])
+    await press(window, 'Odobri sve pregledane (3)')
 
     await within(window).findByText('Završeno.')
     expect(writes(server.asked)).toEqual([
@@ -391,8 +426,8 @@ describe('the sending', () => {
 
     const window = await theWindow()
 
-    toTheConfirmation(window)
-    press(window, 'Odobri sve pregledane (4)')
+    await toTheConfirmation(window)
+    await press(window, 'Odobri sve pregledane (4)')
 
     await within(window).findByText('Slanje je stalo.')
     expect(writes(server.asked)).toEqual(['/api/verification/501/decision', '/api/verification/502/decision'])
@@ -400,7 +435,7 @@ describe('the sending', () => {
     expect(window).toHaveTextContent('Nije poslato: 3')
 
     broken = false
-    press(window, 'Pokušaj ponovo (3)')
+    await press(window, 'Pokušaj ponovo (3)')
 
     await within(window).findByText('Završeno.')
     expect(writes(server.asked)).toEqual([
@@ -421,10 +456,10 @@ describe('the sending', () => {
 
     const window = await theWindow()
 
-    toTheConfirmation(window)
+    await toTheConfirmation(window)
     const before = reads()
 
-    press(window, 'Odobri sve pregledane (4)')
+    await press(window, 'Odobri sve pregledane (4)')
     await within(window).findByText('Završeno.')
     expect(window).toHaveTextContent('Već odlučeno: 4')
     await waitFor(() => expect(reads()).toBeGreaterThan(before))
@@ -438,11 +473,11 @@ describe('the sending', () => {
 
     const window = await theWindow()
 
-    press(window, `Preskoči: ${item('Ana Prva', R1.name)}`)
-    toTheConfirmation(window)
+    await press(window, `Preskoči: ${item('Ana Prva', R1.name)}`)
+    await toTheConfirmation(window)
     const before = reads()
 
-    press(window, 'Odobri sve pregledane (1)')
+    await press(window, 'Odobri sve pregledane (1)')
     await within(window).findByText('Završeno.')
     await waitFor(() => expect(reads()).toBeGreaterThan(before))
   }, SLOW)
@@ -460,26 +495,16 @@ describe('the sending', () => {
       clearResourceCache('verification')
     })
     await screen.findByRole('button', { name: 'Zahteva akciju 8' })
-    toTheConfirmation(window)
+    await toTheConfirmation(window)
 
     expect(window).toHaveTextContent('Stigla je još 1 stavka dok je pregled bio otvoren; ona nije u ovom pregledu.')
-    press(window, 'Odobri sve pregledane (4)')
+    await press(window, 'Odobri sve pregledane (4)')
     await within(window).findByText('Završeno.')
     expect(writes(server.asked)).not.toContain('/api/verification/511/decision')
   }, SLOW)
 })
 
 describe('whole items in groups', () => {
-  /** Every item a hundred pixels high, and two and a half of them of room. */
-  function measuredAt(room: number, height = 100) {
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      return boxOf(this.dataset.groupItem === undefined ? 0 : height)
-    })
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
-      return this.classList.contains('group-review__group') ? room : 0
-    })
-  }
-
   it('shows as many whole items as the room holds, and makes ready only those it showed', async () => {
     measuredAt(250)
     const server = theServer(() => [A, B, K, C])
@@ -493,12 +518,12 @@ describe('whole items in groups', () => {
     expect(within(window).getByRole('group', { name: item('Bojan Drugi', R1.name) })).toBeInTheDocument()
     expect(within(window).queryByRole('group', { name: item('Kata Treća', R1.name) })).toBeNull()
 
-    press(window, 'Pregledane (2), dalje')
+    await press(window, 'Pregledane (2), dalje')
     expect(within(window).getByRole('group', { name: item('Kata Treća', R1.name) })).toBeInTheDocument()
     expect(window).toHaveTextContent('Spremno: 2')
 
     /* Back shows what was made ready, and changes nothing. */
-    press(window, 'Nazad')
+    await press(window, 'Nazad')
     expect(within(window).getByRole('group', { name: item('Ana Prva', R1.name) })).toHaveTextContent('pripremljena')
     expect(window).toHaveTextContent('Spremno: 2')
     expect(writes(server.asked)).toEqual([])
@@ -531,11 +556,11 @@ describe('the picture of a proof', () => {
     fireEvent.load(picture)
     expect(within(window).getByRole('button', { name: 'Pregledane (2), dalje' })).toBeInTheDocument()
     fireEvent.error(picture)
-    press(window, 'Pregledane (1), dalje')
+    await press(window, 'Pregledane (1), dalje')
 
     expect(window).toHaveTextContent('Ne može u grupu: 1')
     expect(window).toHaveTextContent(`Prijava: Kata Treća, ${R1.name}: slika se ne može učitati, pa se ne može ni odobriti.`)
-    press(window, 'Odobri sve pregledane (1)')
+    await press(window, 'Odobri sve pregledane (1)')
     await within(window).findByText('Završeno.')
     expect(writes(server.asked)).toEqual(['/api/verification/501/decision'])
   }, SLOW)
@@ -548,11 +573,11 @@ describe('the picture of a proof', () => {
     const window = await theWindow()
 
     fireEvent.load(await within(window).findByRole('img', { name: 'Slika dokaza uz rezultat: Kata Treća' }))
-    press(window, 'Pregledane (1), dalje')
+    await press(window, 'Pregledane (1), dalje')
     /* The report's group is behind, its picture still standing unseen; there it fails. */
     fireEvent.error(must(window.querySelector('img[alt="Slika dokaza uz rezultat: Kata Treća"]'), 'the picture, away'))
-    press(window, 'Pregledane (1), dalje')
-    press(window, 'Odobri sve pregledane (2)')
+    await press(window, 'Pregledane (1), dalje')
+    await press(window, 'Odobri sve pregledane (2)')
 
     await within(window).findByText('Završeno.')
     expect(writes(server.asked)).toEqual(['/api/verification/503/decision'])
@@ -560,7 +585,7 @@ describe('the picture of a proof', () => {
     expect(window).toHaveTextContent('Slika se ne može učitati, pa se ne može ni odobriti.')
 
     /* „Pokušaj ponovo” takes it (owner, 22.12.2026), and still sends nothing while the picture does not work. */
-    press(window, 'Pokušaj ponovo (1)')
+    await press(window, 'Pokušaj ponovo (1)')
     await within(window).findByText('Završeno.')
     expect(writes(server.asked)).toEqual(['/api/verification/503/decision'])
     expect(window).toHaveTextContent('Nije poslato: 1')
@@ -587,7 +612,7 @@ describe('what an item shows, whole', () => {
     const unusable = within(window).getByRole('group', { name: item('Bojan Drugi', R1.name) })
 
     expect(unusable).toHaveTextContent('Član je poslao adresu koju portal ne otvara.')
-    press(window, 'Pregledane (2), dalje')
+    await press(window, 'Pregledane (2), dalje')
     expect(within(window).getByRole('group', { name: item('Zora Bez Ocene', E1.name, 'Komentar') })).toHaveTextContent('Bez ocene')
   }, SLOW)
 
@@ -645,12 +670,12 @@ describe('the keys and the presses of the window', () => {
 
     const window = await theWindow()
 
-    press(window, 'Pregledane (1), dalje')
+    await press(window, 'Pregledane (1), dalje')
     expect(window).toHaveTextContent(`Prijava: Kata Treća, ${R1.name}: slika nije stigla do pritiska na "Pregledane".`)
     /* Back to the group, where the picture arrives; a second press makes it ready. */
-    press(window, 'Nazad')
+    await press(window, 'Nazad')
     fireEvent.load(await within(window).findByRole('img', { name: 'Slika dokaza uz rezultat: Kata Treća' }))
-    press(window, 'Pregledane (2), dalje')
+    await press(window, 'Pregledane (2), dalje')
     expect(within(window).getByRole('button', { name: 'Odobri sve pregledane (2)' })).toBeInTheDocument()
     expect(writes(server.asked)).toEqual([])
   }, SLOW)
@@ -662,9 +687,9 @@ describe('the keys and the presses of the window', () => {
 
     const window = await theWindow()
 
-    press(window, `Preskoči: ${item('Ana Prva', R1.name)}`)
-    press(window, 'Dalje')
-    press(window, 'Odobri sve pregledane (0)')
+    await press(window, `Preskoči: ${item('Ana Prva', R1.name)}`)
+    await press(window, 'Dalje')
+    await press(window, 'Odobri sve pregledane (0)')
     expect(writes(server.asked)).toEqual([])
   }, SLOW)
 
@@ -684,11 +709,11 @@ describe('the keys and the presses of the window', () => {
 
     const window = await theWindow()
 
-    press(window, 'Pregledane (2), dalje')
-    press(window, 'Odobri sve pregledane (2)')
+    await press(window, 'Pregledane (2), dalje')
+    await press(window, 'Odobri sve pregledane (2)')
     await within(window).findByText('Šalje se 1 od 2.')
-    press(window, 'Odobri sve pregledane (2)')
-    press(window, 'Nazad')
+    await press(window, 'Odobri sve pregledane (2)')
+    await press(window, 'Nazad')
     expect(within(window).getByRole('button', { name: 'Odobri sve pregledane (2)' })).toBeInTheDocument()
 
     await act(async () => {
@@ -787,7 +812,6 @@ describe('the scope is what „Zahteva akciju” shows', () => {
  * THE CORRECTIONS OF THE REVIEW OF PR 963 (`rec-963.md`): V1, V2 and V3, and the owner's decisions of 22.12.2026, (d), (e)
  * and (f) (PDL „[ODLUKE 22.12.2026, vlasnik, grupni pregled, Događaji]”).
  */
-const later = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms))
 
 describe('V2: only what was made ready is sent', () => {
   const PICTURED = run({ id: '520', date: '2026-07-03', memberNumber: KATA.memberNumber, who: 'Kata Treća', subject: R1.name, raceId: R1.id, raceDate: R1.date, seconds: 3800, photoId: 77 })
@@ -801,9 +825,9 @@ describe('V2: only what was made ready is sent', () => {
 
     /* Its picture is drawn and never loads, and the press comes anyway: the picture is not „failed” but not arrived. */
     await within(window).findByRole('img', { name: 'Slika dokaza uz rezultat: Kata Treća' })
-    press(window, 'Pregledane (1), dalje')
+    await press(window, 'Pregledane (1), dalje')
     expect(window).toHaveTextContent('Spremno: 1')
-    press(window, 'Odobri sve pregledane (1)')
+    await press(window, 'Odobri sve pregledane (1)')
 
     await within(window).findByText('Završeno.')
     expect(writes(server.asked)).toEqual(['/api/verification/501/decision'])
@@ -823,8 +847,8 @@ describe('V3: what was not approved stays in the work list', () => {
 
     const window = await theWindow()
 
-    toTheConfirmation(window)
-    press(window, 'Odobri sve pregledane (2)')
+    await toTheConfirmation(window)
+    await press(window, 'Odobri sve pregledane (2)')
     await within(window).findByText('Završeno.')
     expect(window).toHaveTextContent('Server je odbio: 1')
     expect(window).toHaveTextContent('Odobreno: 1')
@@ -850,8 +874,8 @@ describe('(d) a 5xx is „Nije poslato”', () => {
 
     const window = await theWindow()
 
-    toTheConfirmation(window)
-    press(window, 'Odobri sve pregledane (4)')
+    await toTheConfirmation(window)
+    await press(window, 'Odobri sve pregledane (4)')
 
     await within(window).findByText('Završeno.')
     /* The way was not broken by it: the two after it were sent. */
@@ -867,7 +891,7 @@ describe('(d) a 5xx is „Nije poslato”', () => {
     expect(window).not.toHaveTextContent('Slanje je stalo.')
 
     trouble = false
-    press(window, 'Pokušaj ponovo (1)')
+    await press(window, 'Pokušaj ponovo (1)')
     await waitFor(() => expect(window).toHaveTextContent('Odobreno: 4'))
     expect(writes(server.asked).slice(4)).toEqual(['/api/verification/502/decision'])
     expect(within(window).queryByRole('button', { name: /^Pokušaj ponovo/ })).toBeNull()
@@ -877,138 +901,159 @@ describe('(d) a 5xx is „Nije poslato”', () => {
 describe('(e) the half second of a new group', () => {
   const CORRECTION = item('Cvetko Treći', R2.name, 'Ispravka')
   const COMMENTED = item('Dara Četvrta', E1.name, 'Komentar')
+  const ONWARD = /^(Pregledane \(\d+\), dalje|Dalje)$/
+  const HANDS = [
+    ['the keyboard', (window: HTMLElement, name: string | RegExp) => enter(window, name)],
+    ['a pointer', (window: HTMLElement, name: string | RegExp) => clicked(window, name)],
+  ] as const
 
-  it('does not count a second press of the keyboard in the half second after the new group appeared, and counts it after', async () => {
-    const server = theServer()
+  const stands = (window: HTMLElement, name: string) => expect(within(window).getByRole('group', { name })).toBeInTheDocument()
+  const ana = item('Ana Prva', R1.name)
 
+  async function theReview(): Promise<HTMLElement> {
+    theServer()
     await opened()
 
-    const window = await theWindow()
+    return theWindow()
+  }
 
-    /* The window has stood for more than half a second: the half second of the group is counted from the group, not from it. */
+  /* The press that opened the window brought its first group, so a press of „Pregledane” in it is the second one. */
+  it.each(HANDS)('counts no press of %s in the half second after the window opened, and counts one after', async (_, by) => {
+    const window = await theReview()
+
+    by(window, ONWARD)
+    stands(window, ana)
+    await later(499)
+    by(window, ONWARD)
+    stands(window, ana)
+    await later(1)
+    by(window, ONWARD)
+    stands(window, CORRECTION)
+  }, SLOW)
+
+  it.each(HANDS)('counts no second press of %s in the half second of the group „Pregledane” brought, and counts one after', async (_, by) => {
+    const window = await theReview()
+
     await later(600)
-
-    /* The first press has no hand behind it. */
-    enter(window, 'Pregledane (2), dalje')
-    expect(within(window).getByRole('group', { name: CORRECTION })).toBeInTheDocument()
-    expect(window).toHaveTextContent('Spremno: 2')
-
-    /* The second, at once, is the hand that brought this group; and so is one after the group has been drawn, still inside the half second. */
-    enter(window, 'Pregledane (1), dalje')
-    expect(within(window).getByRole('group', { name: CORRECTION })).toBeInTheDocument()
-    expect(window).toHaveTextContent('Spremno: 2')
+    by(window, ONWARD)
+    stands(window, CORRECTION)
+    by(window, ONWARD)
+    stands(window, CORRECTION)
     await later(200)
-    enter(window, 'Pregledane (1), dalje')
-    expect(within(window).getByRole('group', { name: CORRECTION })).toBeInTheDocument()
+    by(window, ONWARD)
+    stands(window, CORRECTION)
     expect(window).toHaveTextContent('Spremno: 2')
-
-    /* Counted from the group, not from the presses that were turned away: half a second after it, it is somebody answering. */
-    await later(400)
-    enter(window, 'Pregledane (1), dalje')
-    expect(within(window).getByRole('group', { name: COMMENTED })).toBeInTheDocument()
-    expect(window).toHaveTextContent('Spremno: 3')
-    expect(writes(server.asked)).toEqual([])
-  }, SLOW)
-
-  it('turns away a second press of any hand in the half second, a click of a pointer and a touch as the keyboard (owner, 22.12.2026, (g))', async () => {
-    theServer()
-    await opened()
-
-    const window = await theWindow()
-
-    await later(600)
-
-    /* Two separate clicks, each of `detail` 1, with no frame between them: the second is the hand that brought this group. */
-    const button = () => must(withinAll(window, /^Pregledane \(\d+\), dalje$/)[0], 'the button')
-
-    fireEvent.pointerDown(button())
-    fireEvent.click(button(), { detail: 1 })
-    expect(within(window).getByRole('group', { name: CORRECTION })).toBeInTheDocument()
-    fireEvent.pointerDown(button())
-    fireEvent.click(button(), { detail: 1 })
-    expect(within(window).getByRole('group', { name: CORRECTION })).toBeInTheDocument()
-    expect(window).toHaveTextContent('Spremno: 2')
-
-    /* A double click is one press, and a key after a click is the second press of the other hand. */
-    fireEvent.click(button(), { detail: 2 })
-    expect(within(window).getByRole('group', { name: CORRECTION })).toBeInTheDocument()
-    enter(window, /^Pregledane \(\d+\), dalje$/)
-    expect(within(window).getByRole('group', { name: CORRECTION })).toBeInTheDocument()
-
-    /* Counted from the group: half a second after it, a click is somebody answering. */
-    await later(600)
-    press(window, /^Pregledane \(\d+\), dalje$/)
-    expect(within(window).getByRole('group', { name: COMMENTED })).toBeInTheDocument()
+    /* Counted from the group, not from the presses that were turned away. */
+    await later(300)
+    by(window, ONWARD)
+    stands(window, COMMENTED)
     expect(window).toHaveTextContent('Spremno: 3')
   }, SLOW)
 
-  it('leaves no press behind a press of any other button, so the group it comes back to is answered at once', async () => {
-    theServer()
-    await opened()
-
-    const window = await theWindow()
+  it('turns away a key after a click, and a double click, as a second press (owner, 22.12.2026, (g))', async () => {
+    const window = await theReview()
 
     await later(600)
-    enter(window, 'Pregledane (2), dalje')
-    await later(600)
-    press(window, 'Pregledane (1), dalje')
-    expect(within(window).getByRole('group', { name: COMMENTED })).toBeInTheDocument()
-
-    /* Back leaves no press of „Pregledane” behind, and the group it comes back to is answered at once. */
-    press(window, 'Nazad')
-    expect(within(window).getByRole('group', { name: CORRECTION })).toBeInTheDocument()
-    press(window, 'Pregledane (1), dalje')
-    expect(within(window).getByRole('group', { name: COMMENTED })).toBeInTheDocument()
+    clicked(window, ONWARD)
+    fireEvent.click(must(withinAll(window, ONWARD)[0], 'the button'), { detail: 2 })
+    enter(window, ONWARD)
+    stands(window, CORRECTION)
   }, SLOW)
 
-  /*
-   * V1 OF ROUND 3 (`rec-963-k3.md`): the case above presses through `press()`, which puts a pointer down on the whole review before
-   * every press and so clears the hand by itself, whatever „Nazad” does. These two press „Nazad” and the „Pregledane” after it
-   * with nothing that clears: the keyboard (what `onClickCapture` of the review gives) and a pointer put down on the button itself
-   * and its click of `detail` 1 (what the click on „Nazad” gives).
+  /* „Nazad” brings a group, from a group and from the confirmation, so the half second runs from it (owner, 22.12.2026, (i)). */
+  it.each(HANDS)('counts no press of %s in the half second of a group „Nazad” brought, from a group or the confirmation', async (_, by) => {
+    const window = await theReview()
+
+    await press(window, ONWARD)
+    await press(window, ONWARD)
+    stands(window, COMMENTED)
+
+    await later(600)
+    by(window, 'Nazad')
+    stands(window, CORRECTION)
+    by(window, ONWARD)
+    stands(window, CORRECTION)
+    await later(500)
+    by(window, ONWARD)
+    stands(window, COMMENTED)
+
+    await press(window, ONWARD)
+    expect(within(window).getByRole('button', { name: /^Odobri sve pregledane/ })).toBeInTheDocument()
+    await later(600)
+    by(window, 'Nazad')
+    stands(window, COMMENTED)
+    by(window, ONWARD)
+    stands(window, COMMENTED)
+    await later(500)
+    by(window, ONWARD)
+    expect(within(window).getByRole('button', { name: /^Odobri sve pregledane/ })).toBeInTheDocument()
+  }, SLOW)
+
+  /* „Preskoči” brings no group: it neither ends a half second that runs nor starts one. */
+  it.each(HANDS)('leaves the half second as it is over „Preskoči” of %s', async (_, by) => {
+    const window = await theReview()
+
+    by(window, /^Preskoči: Prijava: Ana Prva/)
+    by(window, ONWARD)
+    stands(window, ana)
+    await later(600)
+    by(window, /^Vrati: Prijava: Ana Prva/)
+    by(window, ONWARD)
+    stands(window, CORRECTION)
+  }, SLOW)
+
+  /**
+   * The groups laid out again by themselves (a new measuring, as when an item gets shorter): the group on the screen, the
+   * third report alone, becomes the group of all three.
    */
-  it('counts „Pregledane” at once after „Nazad” of the keyboard, with nothing else clearing the press before it', async () => {
-    theServer()
+  async function onTheSecondGroup() {
+    let height = 100
+
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return boxOf(this.dataset.groupItem === undefined ? 0 : height)
+    })
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('group-review__group') ? 250 : 0
+    })
+    theServer(() => [A, B, K, C])
     await opened()
 
     const window = await theWindow()
 
-    await later(600)
-    enter(window, 'Pregledane (2), dalje')
-    await later(600)
-    enter(window, 'Pregledane (1), dalje')
-    expect(within(window).getByRole('group', { name: COMMENTED })).toBeInTheDocument()
+    await within(window).findByText('Prijave 1 od 2')
+    await press(window, 'Pregledane (2), dalje')
+    stands(window, item('Kata Treća', R1.name))
 
-    enter(window, 'Nazad')
-    expect(within(window).getByRole('group', { name: CORRECTION })).toBeInTheDocument()
-    enter(window, 'Pregledane (1), dalje')
-    expect(within(window).getByRole('group', { name: COMMENTED })).toBeInTheDocument()
-    expect(window).toHaveTextContent('Spremno: 3')
+    return {
+      window,
+      layOutAgain() {
+        height = 50
+        fireEvent(globalThis.window, new Event('resize'))
+        stands(window, ana)
+      },
+    }
+  }
+
+  it.each(HANDS)('counts a press of %s at once where the groups were laid out again with no half second running (owner, 22.12.2026, (i))', async (_, by) => {
+    const { window, layOutAgain } = await onTheSecondGroup()
+
+    await later(600)
+    layOutAgain()
+    by(window, ONWARD)
+    stands(window, item('Cvetko Treći', R2.name, 'Ispravka'))
   }, SLOW)
 
-  it('counts „Pregledane” at once after „Nazad” of a pointer, with the pointer put down only on the buttons themselves', async () => {
-    theServer()
-    await opened()
+  it.each(HANDS)('keeps the half second of the press over groups laid out again, and does not start it anew, for %s', async (_, by) => {
+    const { window, layOutAgain } = await onTheSecondGroup()
 
-    const window = await theWindow()
-    const clicked = (name: string | RegExp) => {
-      const button = must(withinAll(window, name)[0], `the button ${String(name)}`)
-
-      fireEvent.pointerDown(button)
-      fireEvent.click(button, { detail: 1 })
-    }
-
-    await later(600)
-    clicked('Pregledane (2), dalje')
-    await later(600)
-    clicked('Pregledane (1), dalje')
-    expect(within(window).getByRole('group', { name: COMMENTED })).toBeInTheDocument()
-
-    clicked('Nazad')
-    expect(within(window).getByRole('group', { name: CORRECTION })).toBeInTheDocument()
-    clicked('Pregledane (1), dalje')
-    expect(within(window).getByRole('group', { name: COMMENTED })).toBeInTheDocument()
-    expect(window).toHaveTextContent('Spremno: 3')
+    await later(300)
+    layOutAgain()
+    by(window, ONWARD)
+    stands(window, ana)
+    /* 550 ms after the group the press brought, and 250 ms after the groups were laid out again. */
+    await later(250)
+    by(window, ONWARD)
+    stands(window, item('Cvetko Treći', R2.name, 'Ispravka'))
   }, SLOW)
 })
 
@@ -1024,8 +1069,8 @@ describe('(f) the focus when the review closes', () => {
 
     const window = await screen.findByRole('dialog', { name: 'Grupni pregled: Događaji' })
 
-    toTheConfirmation(window, [item('Bojan Drugi', R1.name)])
-    press(window, 'Odobri sve pregledane (1)')
+    await toTheConfirmation(window, [item('Bojan Drugi', R1.name)])
+    await press(window, 'Odobri sve pregledane (1)')
     await within(window).findByText('Završeno.')
     fireEvent.click(within(window).getByRole('button', { name: 'Zatvori' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -1040,8 +1085,8 @@ describe('(f) the focus when the review closes', () => {
 
     const second = await screen.findByRole('dialog', { name: 'Grupni pregled: Događaji' })
 
-    toTheConfirmation(second)
-    press(second, 'Odobri sve pregledane (1)')
+    await toTheConfirmation(second)
+    await press(second, 'Odobri sve pregledane (1)')
     await within(second).findByText('Završeno.')
     expect(screen.queryByRole('button', { name: 'Odobri sve' })).toBeNull()
     fireEvent.click(within(second).getByRole('button', { name: 'Zatvori' }))
@@ -1059,8 +1104,8 @@ describe('(f) the focus when the review closes', () => {
 
     const window = await theWindow()
 
-    toTheConfirmation(window, [item('Bojan Drugi', R1.name)])
-    press(window, 'Odobri sve pregledane (1)')
+    await toTheConfirmation(window, [item('Bojan Drugi', R1.name)])
+    await press(window, 'Odobri sve pregledane (1)')
     await within(window).findByText('Završeno.')
     fireEvent.click(within(window).getByRole('button', { name: 'Zatvori' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -1079,11 +1124,11 @@ describe('V1: a new group stands at its own top', () => {
 
     box.scrollTop = 150
     expect(box.scrollTop).toBe(150)
-    press(window, 'Pregledane (2), dalje')
+    await press(window, 'Pregledane (2), dalje')
     expect(box.scrollTop).toBe(0)
 
     box.scrollTop = 90
-    press(window, 'Nazad')
+    await press(window, 'Nazad')
     expect(box.scrollTop).toBe(0)
   }, SLOW)
 
@@ -1103,13 +1148,13 @@ describe('V1: a new group stands at its own top', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       return this.classList.contains('group-review__who') ? { ...boxOf(20), top: -30, bottom: -10 } : boxOf(0)
     })
-    press(window, 'Pregledane (2), dalje')
+    await press(window, 'Pregledane (2), dalje')
     expect(brought).toEqual(['group-review__group'])
     /* To the confirmation, which draws no group and brings none, and back from it to the last group, which does. */
-    press(window, 'Pregledane (1), dalje')
-    press(window, 'Pregledane (1), dalje')
+    await press(window, 'Pregledane (1), dalje')
+    await press(window, 'Pregledane (1), dalje')
     expect(brought).toHaveLength(2)
-    press(window, 'Nazad')
+    await press(window, 'Nazad')
     expect(brought).toEqual(['group-review__group', 'group-review__group', 'group-review__group'])
     Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
   }, SLOW)
@@ -1122,8 +1167,8 @@ describe('the sentences of the lector (PR 963)', () => {
 
     const window = await theWindow()
 
-    press(window, `Preskoči: ${item('Bojan Drugi', R1.name)}`)
-    press(window, 'Pregledane (1), dalje')
+    await press(window, `Preskoči: ${item('Bojan Drugi', R1.name)}`)
+    await press(window, 'Pregledane (1), dalje')
     fireEvent.click(within(window).getByRole('button', { name: 'Zatvori' }))
     expect(await screen.findByRole('dialog', { name: 'Zatvoriti pregled?' })).toHaveTextContent('Pripremljena je 1 stavka, a još nije odobrena.')
   }, SLOW)

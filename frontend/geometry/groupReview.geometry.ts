@@ -396,3 +396,63 @@ test('a second separate click of a mouse in the half second of a new group moves
     expect(await theGroupOnTheScreen(page), 'a double click moved no group').not.toBe(third)
   }
 })
+
+/**
+ * THE OWNER'S (i) OF 22.12.2026: „Pola sekunde na „Pregledane (N), dalje” kreće samo od grupe koju je doneo pritisak
+ * korisnika; kad se grupe preslože same …, pritisak se računa odmah.” Asked of a real mouse in Chrome: the group „Nazad”
+ * brought turns away a click made at once; the groups laid out again by themselves (the items made shorter by a style, which
+ * the window measures as any change of size) take a click made at once.
+ */
+test('the half second runs from the group a press brought, and not from groups laid out again by themselves, at 1280 x 800', async ({ open: openThe }) => {
+  const { page } = await openThe({ width: 1280, text: 100, height: 800 }, '/sr/administracija/dogadjaji?prikaz=akcija', '.event-table__table tbody tr', SAMPLE)
+
+  await page.getByRole('button', { name: 'Odobri sve', exact: true }).click()
+  await page.locator('.group-review__group').waitFor({ state: 'visible' })
+  await page.evaluate(async () => {
+    await document.fonts.ready
+  })
+
+  const onwardButton = () => page.getByRole('dialog').getByRole('button', { name: /^Pregledane \(\d+\), dalje$/ })
+  /* A click of the mouse in the middle of the button, with no wait of its own. */
+  const atOnce = async (button: ReturnType<typeof onwardButton>) => {
+    const box = await button.boundingBox()
+
+    expect(box, 'the button is not on the page').not.toBeNull()
+    await page.mouse.move(2, 2)
+    await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2)
+  }
+  const changes = async (was: string) => {
+    await expect.poll(() => theGroupOnTheScreen(page)).not.toBe(was)
+
+    return theGroupOnTheScreen(page)
+  }
+  const first = await theGroupOnTheScreen(page)
+
+  await answer(onwardButton())
+
+  const second = await changes(first)
+
+  await answer(page.getByRole('dialog').getByRole('button', { name: 'Nazad' }))
+
+  const back = await changes(second)
+
+  await atOnce(onwardButton())
+  await page.waitForTimeout(100)
+  expect(await theGroupOnTheScreen(page), 'a click at once after „Nazad” moved a group').toBe(back)
+
+  await answer(onwardButton())
+
+  const again = await changes(back)
+
+  await page.waitForTimeout(700)
+
+  const styled = Date.now()
+
+  await page.addStyleTag({ content: '.group-review__card { max-block-size: 2rem; overflow: hidden; }' })
+
+  const laidOut = await changes(again)
+
+  await atOnce(onwardButton())
+  expect(Date.now() - styled, 'half a second went by before the click, so nothing is measured').toBeLessThan(500)
+  await changes(laidOut)
+})

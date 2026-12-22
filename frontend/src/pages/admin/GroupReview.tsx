@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type SyntheticEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { AddressesAsLinks } from '../../components/AddressesAsLinks'
 import { Prompt } from '../../components/Prompt'
 import { Stars } from '../../components/Stars'
@@ -28,7 +28,7 @@ import {
   type Outcome,
   type Scope,
 } from './groupReviewRules'
-import { isTheQuickSecondPress } from './lettersHand'
+import { SECOND_PRESS_WITHIN } from './lettersHand'
 import { dropTheStaleList, dropWhatADecisionMoves, KEY } from './runDecision'
 import { ProofPicture } from './RunPanels'
 import { WhatTheServerSaid } from './WhatTheServerSaid'
@@ -58,25 +58,23 @@ function nameOf(task: EventTask, t: (key: string, params?: Record<string, string
   })
 }
 
-/** What the last press was, when it was one of „Pregledane (N), dalje”: of any hand, a key or a pointer or a finger; or none. */
-const ONWARD = 'onward'
-
 /**
  * THE HALF SECOND OF A NEW GROUP (owner, 22.12.2026, PDL „grupni pregled, Događaji”, (e): „Pravilo pola sekunde važi i za
- * „Pregledane (N), dalje”: drugi pritisak u prvih pola sekunde posle pojave nove grupe se ne računa.”, and (g): „Pola sekunde
- * na „Pregledane (N), dalje” važi za svaki drugi pritisak, tastaturom, mišem ili prstom”), in the form of
- * `useTheLettersOfAQueue` on `main` (PR 957): what shows a new item is the list changing, here the group on the screen, and
- * the half second is counted from the second frame after it was put on the page, never from the press.
+ * „Pregledane (N), dalje”: drugi pritisak u prvih pola sekunde posle pojave nove grupe se ne računa.”, (g): „Pola sekunde
+ * na „Pregledane (N), dalje” važi za svaki drugi pritisak, tastaturom, mišem ili prstom”, and (i): „Pola sekunde na
+ * „Pregledane (N), dalje” kreće samo od grupe koju je doneo pritisak korisnika; kad se grupe preslože same (član povuče
+ * komentar, stavka nestane), pritisak se računa odmah.”).
  *
- * <p>The press that is not counted is the SECOND press, of whatever hand: the one that comes while the last press was the
- * press of „Pregledane (N), dalje” that brought this group. A press of anything else (`elsewhere`) leaves no press behind it,
- * and neither does the first press of a window. Nothing asks the clock about the first of the two frames, which is why the
- * group is shut until the second has drawn. A double click and a held Enter are one press, as they are in the half second.
- *
- * @param group what is on the screen, whose change is a new group
+ * <p>So the half second is started by the press that brings a group (`bring`), and by nothing else: the press that opens
+ * the window, „Pregledane (N), dalje” or „Dalje”, and „Nazad” from a group and from the confirmation. A new measuring that
+ * lays the groups out again, and „Preskoči” or „Vrati”, neither start it nor start it again. It is counted as in
+ * `useTheLettersOfAQueue` (PR 957), from the second frame after the group was put on the page, never from the press, and
+ * the group is shut until then. A double click is refused by the sheet itself.
  */
-function useTheHalfSecondOfAGroup(group: string) {
-  const gate = useRef({ before: '', shut: true, shownAt: 0, first: 0, second: 0 })
+function useTheHalfSecondOfAGroup() {
+  /* How many presses have brought a group since the one that opened the window. */
+  const [brought, setBrought] = useState(0)
+  const gate = useRef({ shut: true, shownAt: 0, first: 0, second: 0 })
 
   useEffect(() => {
     const own = gate.current
@@ -93,23 +91,18 @@ function useTheHalfSecondOfAGroup(group: string) {
       cancelAnimationFrame(own.first)
       cancelAnimationFrame(own.second)
     }
-  }, [group])
+  }, [brought])
 
   return {
-    /** Whether this press of „Pregledane (N), dalje” is the quick second one, which is not counted; and the hand it leaves. */
+    /** Whether this press of „Pregledane (N), dalje” comes inside the half second, and is not counted. */
     quick(): boolean {
       const own = gate.current
-      const turnedAway = own.before === ONWARD && (own.shut || isTheQuickSecondPress(ONWARD, own.before, own.shownAt))
 
-      if (!turnedAway) {
-        own.before = ONWARD
-      }
-
-      return turnedAway
+      return own.shut || performance.now() - own.shownAt < SECOND_PRESS_WITHIN
     },
-    /** A press of anything else leaves no press of „Pregledane (N), dalje” behind it. */
-    elsewhere(): void {
-      gate.current.before = ''
+    /** A press of the user brings a group on the screen. */
+    bring(): void {
+      setBrought((was) => was + 1)
     },
   }
 }
@@ -173,7 +166,7 @@ export function GroupReview({
   /** The items that may be made ready now: their picture, where they have one, has arrived (`mayApprove`). */
   const seenNow = new Set(fit.filter((task) => mayApprove(cardPictureOf(task.item, proofs))).map((task) => task.item.id))
   const seen = (id: string): boolean => seenNow.has(id)
-  const theHalfSecond = useTheHalfSecondOfAGroup(`${step.at}:${group.ids[0]}`)
+  const theHalfSecond = useTheHalfSecondOfAGroup()
   const ready = fit.filter((task) => marks.get(task.item.id) === 'prepared')
   const skipped = fit.filter((task) => marks.get(task.item.id) === 'skipped')
   const unprepared = fit.filter((task) => marks.get(task.item.id) === undefined)
@@ -250,6 +243,7 @@ export function GroupReview({
       return
     }
 
+    theHalfSecond.bring()
     setMarks(prepared(group.ids, marks, seen))
 
     if (after === null) {
@@ -257,6 +251,12 @@ export function GroupReview({
     } else {
       setAnchor(after.ids[0])
     }
+  }
+
+  /** „Nazad” from a group: the one before it. */
+  function stepBack(id: string) {
+    theHalfSecond.bring()
+    setAnchor(id)
   }
 
   function toggle(id: string) {
@@ -469,12 +469,12 @@ export function GroupReview({
         </div>
         <div className="group-review__answers">
           {before !== null && (
-            <button type="button" className="button button--secondary" onClick={() => setAnchor(before.ids[0])}>
+            <button type="button" className="button button--secondary" onClick={() => stepBack(before.ids[0])}>
               {t('groupReview.back')}
             </button>
           )}
           <p className="group-review__hint">{t('groupReview.onlyStep')}</p>
-          <button type="button" className="button button--primary" data-onward onClick={onward}>
+          <button type="button" className="button button--primary" onClick={onward}>
             {allSkipped ? t('groupReview.onward') : t('groupReview.next', { count })}
           </button>
         </div>
@@ -520,6 +520,7 @@ export function GroupReview({
             aria-disabled={sending ? true : undefined}
             onClick={() => {
               if (!outstanding.current) {
+                theHalfSecond.bring()
                 setStep({ at: 'groups' })
               }
             }}
@@ -594,13 +595,6 @@ export function GroupReview({
     )
   }
 
-  /* Any press but the one of „Pregledane (N), dalje” leaves no press of it behind. */
-  function elsewhere(pressed: SyntheticEvent) {
-    if (!(pressed.target instanceof Element && pressed.target.closest('[data-onward]') !== null)) {
-      theHalfSecond.elsewhere()
-    }
-  }
-
   return (
     <Prompt
       title={title}
@@ -609,12 +603,7 @@ export function GroupReview({
       onDecline={close}
       working={sendingAt === null ? undefined : t('groupReview.sending', { at: Math.max(sendingAt, 1), count: sendingOf })}
     >
-      <div
-        className="group-review"
-        onKeyDown={onKey}
-        onPointerDownCapture={elsewhere}
-        onClickCapture={elsewhere}
-      >
+      <div className="group-review" onKeyDown={onKey}>
         {head}
         {body}
       </div>
