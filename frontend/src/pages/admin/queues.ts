@@ -195,22 +195,28 @@ export function standsInTheStrip(queue: Queue): boolean {
 }
 
 /**
- * WHETHER THE ROW OF A QUEUE CARRIES A NUMBER IN THE STRIP, which is every row that stands there but the two whose work the
- * screen „Događaji” already counts: „Rezultati” (the reports, corrections and new races of its work list) and „Komentari”
- * (the comments that wait on its events). The rows stay, to be clicked, and the number is the screen's alone (owner,
- * 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)", (e): „Dok stari ekrani stoje, stara stavka trake čiji
- * posao već broji novi ekran (npr. „Komentari”, čije komentare broji „Događaji”) gubi broj, a ostaje da se klikne;
- * zaglavlje je zbir onoga što traka pokazuje, i svaka stavka se broji jednom.”). Read by the strip (`SectionNav`) and by the
- * number in the header (`app/Shell`), so the header is the sum of the numbers the strip draws and the two cannot part.
+ * WHETHER THE ROW OF A QUEUE CARRIES A NUMBER IN THE STRIP, which is every row that stands there but the three whose work a new
+ * screen already counts: „Rezultati” (the reports, corrections and new races of the work list of „Događaji”), „Komentari” (the
+ * comments that wait on its events) and „Trkački profil” (the biographies and photographs that wait, which are tasks of „Takmičari”).
+ * The rows stay, to be clicked, and the number is the screen's alone (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3
+ * (PR 946)", (e): „Dok stari ekrani stoje, stara stavka trake čiji posao već broji novi ekran (npr. „Komentari”, čije komentare
+ * broji „Događaji”) gubi broj, a ostaje da se klikne; zaglavlje je zbir onoga što traka pokazuje, i svaka stavka se broji jednom.”,
+ * and the derivation under it: „„Trkački profil” takođe gubi broj, jer njegove stavke (biografija i fotografija koje čekaju) broji
+ * i „Takmičari”, pa bi se u zaglavlju brojale dvaput. „Uplate” zadržavaju broj dok se ne izmeri da ih „Takmičari” broje u celini.”).
+ * „Uplate” keep theirs: measured 21.12.2026 that „Takmičari” do not count all of what „Uplate” count (see the report of the
+ * half second, „pola-sekunde.md”). Read by the strip (`SectionNav`) and by the number in the header (`app/Shell`), so the header
+ * is the sum of the numbers the strip draws and the two cannot part.
  *
  * @param eventsScreenCounts whether the reader may open the screen „Događaji”, which is whether it counts anything for him:
  *        a reader who may not (my derivation from the same decision, there is nobody else to count that work) keeps the
  *        numbers on the two rows, as he had them, and the screen adds nothing for him
+ * @param rosterScreenCounts the same for the screen „Takmičari” and the row „Trkački profil”
  */
-export function carriesANumberInTheStrip(queue: Queue, eventsScreenCounts: boolean): boolean {
+export function carriesANumberInTheStrip(queue: Queue, eventsScreenCounts: boolean, rosterScreenCounts: boolean): boolean {
   return (
     standsInTheStrip(queue) &&
-    !(eventsScreenCounts && (queue.id === QUEUE.results.id || queue.id === QUEUE.comments.id))
+    !(eventsScreenCounts && (queue.id === QUEUE.results.id || queue.id === QUEUE.comments.id)) &&
+    !(rosterScreenCounts && queue.id === QUEUE.profiles.id)
   )
 }
 
