@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Prompt } from '../../components/Prompt'
 import type { RosterBrought, RosterRow } from '../../data/types'
@@ -71,20 +71,19 @@ export function RosterReferralsWindow({
   const { read, again } = useReadOnce(referralsAt(row.competitorId), referralsIn)
   const title = t('rosterScreen.referralsTitle', { name: titleName(row, t('rosterScreen.withoutNumber')) })
 
-  if (read.state === 'failed') {
-    return <Unreadable title={title} words={t('rosterScreen.referralsUnreadable')} again={again} onClose={onClose} />
-  }
-
-  /* NO WINDOW UNTIL THE READ HAS ARRIVED. A window drawn at once with nothing in it and grown a moment later carries
-     its way out down the screen with it, so a press made at once on „Zatvori” where the first frame put it lands on
-     nothing (measured 22.12.2026 by `promptSecondPress.geometry.ts` at 768 and 360). Drawn once, with its content, the
-     way out stands where it will stand. */
-  if (read.state === 'reading') {
-    return null
-  }
-
+  /* DRAWN AT ONCE (the draft of phase 5, accepted 21.12.2026: „Prozor se otvara odmah, sa naslovom i sivim redovima visine
+     stavke, da se ne pomera kad podaci stignu”): the body stands in a box of one height whatever it holds
+     (`roster-book__window`), so „Zatvori” stays where the first frame put it. */
   return (
-    <Prompt title={title} choices={[]} decline={t('rosterScreen.close')} onDecline={onClose}>
+    <BookWindow
+      title={title}
+      state={read.state}
+      words={t('rosterScreen.referralsUnreadable')}
+      rows={row.referrals ?? UNKNOWN_LINES}
+      again={again}
+      onClose={onClose}
+    >
+      {read.state === 'read' && (
       <>
         <p>
           {t(`rosterScreen.referralsLead${row.gender}`, {
@@ -131,7 +130,8 @@ export function RosterReferralsWindow({
           )}
         </p>
       </>
-    </Prompt>
+      )}
+    </BookWindow>
   )
 }
 
@@ -171,20 +171,17 @@ export function RosterBalanceHistoryWindow({ row, onClose }: { row: RosterRow; o
   const { read, again } = useReadOnce(bookAt(row.competitorId), bookIn)
   const title = t('rosterScreen.historyTitle', { name: titleName(row, t('rosterScreen.withoutNumber')) })
 
-  if (read.state === 'failed') {
-    return <Unreadable title={title} words={t('rosterScreen.historyUnreadable')} again={again} onClose={onClose} />
-  }
-
-  /* NO WINDOW UNTIL THE READ HAS ARRIVED. A window drawn at once with nothing in it and grown a moment later carries
-     its way out down the screen with it, so a press made at once on „Zatvori” where the first frame put it lands on
-     nothing (measured 22.12.2026 by `promptSecondPress.geometry.ts` at 768 and 360). Drawn once, with its content, the
-     way out stands where it will stand. */
-  if (read.state === 'reading') {
-    return null
-  }
-
+  /* DRAWN AT ONCE, in the same box as „Preporuke”; how many lines the book holds is not known before it is read. */
   return (
-    <Prompt title={title} choices={[]} decline={t('rosterScreen.close')} onDecline={onClose}>
+    <BookWindow
+      title={title}
+      state={read.state}
+      words={t('rosterScreen.historyUnreadable')}
+      rows={UNKNOWN_LINES}
+      again={again}
+      onClose={onClose}
+    >
+      {read.state === 'read' && (
       <>
         <p>{t('rosterScreen.historyLead')}</p>
         <p>
@@ -228,27 +225,65 @@ export function RosterBalanceHistoryWindow({ row, onClose }: { row: RosterRow; o
           </div>
         )}
       </>
-    </Prompt>
+      )}
+    </BookWindow>
   )
 }
 
-/** A read that failed, with „Pokušaj ponovo”. */
-function Unreadable({
+/** The lines drawn grey for a book whose length is not known before it is read. */
+const UNKNOWN_LINES = 4
+
+/** The most grey rows drawn, whatever the row counts: the box holds no more and scrolls inside. */
+const MOST_GREY_ROWS = 8
+
+/**
+ * THE WINDOW IN ALL THREE STATES, ONE `Prompt` THROUGHOUT, so the focus is taken once on opening and the answer fills the
+ * window that is there, and „Pokušaj ponovo” does not close it. While the read is out the body says „Učitava se…” in a
+ * status the reader hears, with a grey row for each line to come; a failed read says so in words and offers „Pokušaj
+ * ponovo” (never an empty list). „Zatvori” and Escape answer in every state.
+ */
+function BookWindow({
   title,
+  state,
   words,
+  rows,
   again,
   onClose,
+  children,
 }: {
   title: string
+  state: 'reading' | 'read' | 'failed'
   words: string
+  rows: number
   again: () => void
   onClose: () => void
+  children: ReactNode
 }) {
   const { t } = useI18n()
 
   return (
-    <Prompt title={title} choices={[{ label: t('data.retry'), onChoose: again }]} decline={t('rosterScreen.close')} onDecline={onClose}>
-      <p>{words}</p>
+    <Prompt
+      title={title}
+      choices={state === 'failed' ? [{ label: t('data.retry'), onChoose: again }] : []}
+      decline={t('rosterScreen.close')}
+      onDecline={onClose}
+    >
+      <div className="roster-book__window">
+        {state === 'reading' && (
+          <>
+            <p role="status" className="roster-book__quiet">
+              {t('rosterScreen.loading')}
+            </p>
+            <div className="roster-book__grey" aria-hidden="true">
+              {Array.from({ length: Math.min(Math.max(rows, 1), MOST_GREY_ROWS) }, (_, at) => (
+                <span key={at} className="roster-book__grey-row" />
+              ))}
+            </div>
+          </>
+        )}
+        {state === 'failed' && <p>{words}</p>}
+        {state === 'read' && children}
+      </div>
     </Prompt>
   )
 }

@@ -239,7 +239,7 @@ describe('„Preporuke”', () => {
     server.stop()
   }, SLOW)
 
-  it('is not drawn until its answer arrives, and then it is drawn once, with its content', async () => {
+  it('is drawn at once, saying it reads, and the answer then fills the same window', async () => {
     let answer: (response: Response) => void = () => undefined
     const late = new Promise<Response>((resolve) => {
       answer = resolve
@@ -250,13 +250,48 @@ describe('„Preporuke”', () => {
     await screen.findByRole('table', { name: 'Takmičari (administracija)' })
 
     await user.click(within(rowOf('Petar Lazić')).getByRole('button', { name: '2 preporuke, Preporuke: Petar Lazić' }))
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    const waiting = await screen.findByRole('dialog', { name: 'Preporuke: Petar Lazić · 000027' })
+
+    expect(within(waiting).getByText('Učitava se…')).toHaveAttribute('role', 'status')
+    expect(within(waiting).queryByText(/Petar je preporučio/)).toBeNull()
+    expect(within(waiting).getByRole('button', { name: 'Zatvori' })).toBeTruthy()
 
     answer(json(HIS_REFERRALS))
-    const sheet = await screen.findByRole('dialog', { name: 'Preporuke: Petar Lazić · 000027' })
+    expect(await screen.findByText(/Petar je preporučio/)).toBeTruthy()
+    expect(screen.queryByText('Učitava se…')).toBeNull()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
 
-    expect(within(sheet).getByText(/Petar je preporučio/)).toBeTruthy()
+    server.stop()
+  }, SLOW)
+
+  it('stays open on „Pokušaj ponovo” while the second read is out, and closes on „Zatvori” while it waits', async () => {
+    let answer: (response: Response) => void = () => undefined
+    const second = new Promise<Response>((resolve) => {
+      answer = resolve
+    })
+    const server = serving(sample(), (path, asked) =>
+      path === '/api/roster/105/referrals' ? (asked === 1 ? json({}, 500) : second) : null,
+    )
+    const user = setupUser()
+    renderAt('/sr/administracija/takmicari?prikaz=svi', 'superadmin', null, undefined, '2026-12-19')
+    await screen.findByRole('table', { name: 'Takmičari (administracija)' })
+
+    await user.click(within(rowOf('Petar Lazić')).getByRole('button', { name: '2 preporuke, Preporuke: Petar Lazić' }))
+    const failed = await screen.findByRole('dialog', { name: 'Preporuke: Petar Lazić · 000027' })
+    await within(failed).findByText('Preporuke se trenutno ne mogu učitati. Pokušaj ponovo za koji trenutak.')
+
+    await user.click(within(failed).getByRole('button', { name: 'Pokušaj ponovo' }))
+    await waitFor(() => expect(server.asked.filter((one) => one.path === '/api/roster/105/referrals')).toHaveLength(2))
+    const again = screen.getByRole('dialog', { name: 'Preporuke: Petar Lazić · 000027' })
+
+    expect(within(again).getByText('Učitava se…')).toHaveAttribute('role', 'status')
+
+    await user.click(within(again).getByRole('button', { name: 'Zatvori' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    answer(json(HIS_REFERRALS))
+    await second
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(screen.queryByRole('dialog')).toBeNull()
 
     server.stop()
   }, SLOW)

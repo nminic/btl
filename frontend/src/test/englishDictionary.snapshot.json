@@ -2739,6 +2739,7 @@
       "reversalGiven": "Undone for {season}: given back to the balance",
       "reversalTaken": "Undone for {season}: the surplus taken off the balance"
     },
+    "loading": "Loading…",
     "referralsUnreadable": "The referrals cannot be loaded right now. Try again in a moment.",
     "historyUnreadable": "The balance history cannot be loaded right now. Try again in a moment.",
     "openReferralsOf": "Referrals: {name}",

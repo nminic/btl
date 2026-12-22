@@ -2739,6 +2739,7 @@
       "reversalGiven": "Poništeno za {season}: vraćeno na balans",
       "reversalTaken": "Poništeno za {season}: višak skinut sa balansa"
     },
+    "loading": "Učitava se…",
     "referralsUnreadable": "Preporuke se trenutno ne mogu učitati. Pokušaj ponovo za koji trenutak.",
     "historyUnreadable": "Istorija balansa se trenutno ne može učitati. Pokušaj ponovo za koji trenutak.",
     "openReferralsOf": "Preporuke: {name}",

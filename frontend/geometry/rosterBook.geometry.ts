@@ -161,3 +161,44 @@ for (const { at, table } of WIDTHS) {
     })
   }
 }
+
+/**
+ * ON A SLOW SERVER THE WINDOW IS THERE AT ONCE AND „ZATVORI” DOES NOT MOVE WHEN THE ANSWER ARRIVES (the draft of phase 5,
+ * accepted 21.12.2026: „Prozor se otvara odmah, sa naslovom i sivim redovima visine stavke, da se ne pomera kad podaci
+ * stignu”; review of PR 958, round 2, VISOK 1). The answer is held for 2 s, the window must stand within 400 ms saying
+ * it reads, and the box of „Zatvori” must be the same one before and after.
+ */
+const SLOW_MS = 2000
+
+for (const at of WIDTHS.filter((one) => !one.table || one.at.width === 1280)) {
+  for (const { opener, count, name } of [
+    { opener: /Preporuke: Petar Lazić$/, count: 3, name: '„Preporuke”' },
+    { opener: /Istorija balansa: Petar Lazić$/, count: 5, name: '„Istorija balansa”' },
+  ]) {
+    test(`${name} is open at once on a slow server and „Zatvori” stays where it was, at ${label(at.at)}`, async ({ open }) => {
+      const { page } = await open(at.at, '/sr/administracija/takmicari?prikaz=svi', 'table.two-lines__table tbody tr, .two-lines__card', SAMPLE)
+      const slow = name === '„Preporuke”' ? '/api/roster/105/referrals' : '/api/roster/105/balance'
+
+      await page.route(`**${slow}`, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, SLOW_MS))
+        await route.fulfill({ status: 200, json: SAMPLE[slow] })
+      })
+      await page.getByRole('button', { name: opener }).filter({ visible: true }).first().click()
+
+      const sheet = page.getByRole('dialog')
+
+      await expect(sheet, `${name} is not open within 400 ms`).toBeVisible({ timeout: 400 })
+      await expect(sheet.getByText('Učitava se…')).toBeVisible()
+
+      const before = await sheet.getByRole('button', { name: 'Zatvori' }).boundingBox()
+
+      await expect(sheet.locator('tbody tr')).toHaveCount(count, { timeout: SLOW_MS + 3000 })
+
+      const after = await sheet.getByRole('button', { name: 'Zatvori' }).boundingBox()
+
+      expect(before, 'no box for „Zatvori” while reading').not.toBeNull()
+      expect(after?.y, '„Zatvori” moved when the answer arrived').toBe(before?.y)
+      expect(after?.x).toBe(before?.x)
+    })
+  }
+}

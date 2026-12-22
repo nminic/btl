@@ -106,3 +106,31 @@
     color: var(--text-muted);
   }
 }
+
+/* THE BODY OF BOTH WINDOWS STANDS IN A BOX OF ONE HEIGHT, whether it holds the grey rows of a read that is out, the words of
+   one that failed or the book itself, so „Zatvori” under it stays where the first frame put it when the answer arrives (the
+   draft of phase 5: „da se ne pomera kad podaci stignu”). `block-size` and `max-block-size` are the same length, and a
+   longer book scrolls inside the box and does not push the button down. */
+.roster-book__window {
+  block-size: min(24rem, 55dvh);
+  max-block-size: min(24rem, 55dvh);
+  overflow-y: auto;
+}
+
+.roster-book__quiet {
+  color: var(--text-muted);
+}
+
+.roster-book__grey {
+  display: grid;
+  gap: var(--space-8);
+  margin-block-start: var(--space-12);
+}
+
+/* A row as tall as a line of the book on a card (two lines of text and the padding round them). */
+.roster-book__grey-row {
+  display: block;
+  block-size: 3rem;
+  border-radius: var(--radius-8);
+  background: var(--border);
+}
