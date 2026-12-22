@@ -727,7 +727,7 @@ vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
        The identity goes back as the TEXT it arrived as rather than as a number, for the
        reason above the pattern: the ids in the generated file are not numeric, so
        `Number()` here would answer `NaN` and call it an identity. Nothing reads this
-       field today - `askTheServer` hands the body on and `approveAll` does not look at
+       field today - `askTheServer` hands the body on and `approve` does not look at
        it - so what matters is that it is not a lie. */
     const said: unknown = JSON.parse(String(init?.body ?? '{}'))
     const yes =

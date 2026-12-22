@@ -273,7 +273,6 @@ describe('a sentence with a value put into it', () => {
          deletion of 31.08.2026. The value it takes is the one number this portal has for
          the length of a password (`pages/account/passwordRule.ts`). */
       '? (NewPassword.tsx)',
-      '? (PendingQueue.tsx)',
       /* What is wrong with one box of the panel that names the race of a run the calendar does
          not hold, in the words of the form the box comes from (`forms/validate.ts`): the same
          call `ReviewQueue.tsx` makes for the panel over a run from the calendar, with the same
@@ -826,7 +825,7 @@ describe('a sentence with a value put into it', () => {
          cannot be written into the words. The number of an answer that is not one of the
          shapes the portal reads is the same kind of value, and its sentence is chosen at
          run time (`pages/account/serverWords.ts`), so it stands under the two files that
-         ask for it, `? (serverWords.ts)` and `? (PendingQueue.tsx)`, and not under a name
+         ask for it, `? (serverWords.ts)` among them, and not under a name
          of its own: `server.wrong` stood here until 02.10.2026, when the last screen that
          wrote its key into a call went through that function instead. */
       'server.refused',
@@ -957,7 +956,6 @@ describe('a sentence with a value put into it', () => {
          plural is a branch, „knows the dictionary by its own names" below). Nothing is put into any
          sentence by either call. */
       'verification',
-      'verification.approveAllDone',
       /* „{whose}, sezona {season}." - the name and the year under the question asking whether
          a season is to be granted free of the fee. Both stand as the thing being NAMED, which
          is the nominative and is what a name arrives as; a year in figures has no case to be

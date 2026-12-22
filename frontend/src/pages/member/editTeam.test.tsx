@@ -624,7 +624,7 @@ describe('a change waiting on the queue of teams', () => {
   }, SLOW)
 
   it('is handed back at the route too, beside a served proposal that is handed back', async () => {
-    /* The other door onto the same boundary: `handBack` is a call of its own and not `approveAll`'s. */
+    /* The other door onto the same boundary: `handBack` is a call of its own and not `approve`'s. */
     const user = setupUser()
     const { router } = renderAt('/sr/tim/dunavski-trkaci/izmena', 'moderator', '000001')
 
