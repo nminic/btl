@@ -21,7 +21,8 @@ import { anApproval, decisionPath, namingTheProof, type Answered } from './verif
  *   (6) „grupa u kojoj je sve preskočeno ima dugme „Dalje””, (7) „u grupi nijedno slovo ne menja status”.
  * - 22.12.2026 (PDL „grupni pregled, Događaji”): an item that is gone is „Nema je više”, „Stavke više nema u radnoj
  *   listi.”; an item whose picture failed between the preparing and the sending is „Nije poslato”, and „Pokušaj ponovo”
- *   takes it too, without ever approving it while the picture does not work.
+ *   takes it too, without ever approving it while the picture does not work; (d) „Privremena greška servera (5xx) pri
+ *   slanju vodi se kao „Nije poslato” i ulazi u „Pokušaj ponovo””.
  *
  * <p><b>No route of its own</b> (the plan, „Tehnički izbor”: „Odluke idu postojećom rutom, jedna po jedna … pa se nijedno
  * pravilo ne piše dvaput”): each approval is the very request the window of one task sends, so the server asks of it
@@ -248,8 +249,9 @@ export type Outcome =
 /**
  * Whether an answer says the way to the server is broken rather than that it said no to this item: nothing came back,
  * the site is locked, or the session ended. Sending stops there (the plan: „Slanje staje”), since the next item would
- * meet the same; everything else is about this item alone and sending goes on (mine: a 5xx is said as „Server je
- * odbio” with the portal's sentence for it, and the next item is still sent).
+ * meet the same; everything else is about this item alone and sending goes on, a 5xx too: it is „Nije poslato” and
+ * „Pokušaj ponovo” takes it (owner, 22.12.2026, (d)), and the next item is still sent, since a proxy that answers 502
+ * for one request may answer the next.
  */
 export function stopsTheSending(answer: Exclude<Answer, { got: 'done' }>): boolean {
   return answer.got === 'nothing' || answer.got === 'locked' || isTheSessionEnded(answer)
@@ -267,6 +269,12 @@ export function outcomeOf(answer: Answer): Outcome {
 
   if (answer.got === 'wrong' && answer.status === 404) {
     return { got: 'gone' }
+  }
+
+  /* A 5xx is the server's trouble and not its word about this item: nothing was saved, so it is not sent, and a second
+     decision about it is refused by the server (`ALREADY_DECIDED`) if the first had landed after all. */
+  if (answer.got === 'wrong' && answer.status >= 500) {
+    return { got: 'notSent', picture: false }
   }
 
   return stopsTheSending(answer) ? { got: 'notSent', picture: false } : { got: 'refused', answer }

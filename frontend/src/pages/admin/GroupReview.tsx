@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { AddressesAsLinks } from '../../components/AddressesAsLinks'
 import { Prompt } from '../../components/Prompt'
 import { Stars } from '../../components/Stars'
@@ -28,6 +28,7 @@ import {
   type Outcome,
   type Scope,
 } from './groupReviewRules'
+import { isTheQuickSecondPress } from './lettersHand'
 import { dropTheStaleList, dropWhatADecisionMoves, KEY } from './runDecision'
 import { ProofPicture } from './RunPanels'
 import { WhatTheServerSaid } from './WhatTheServerSaid'
@@ -55,6 +56,62 @@ function nameOf(task: EventTask, t: (key: string, params?: Record<string, string
     who: task.item.who,
     subject: task.item.subject,
   })
+}
+
+/** What the hand that pressed „Pregledane (N), dalje” last was: the keyboard's, or none (a pointer, or another button). */
+const ONWARD = 'onward'
+
+/**
+ * THE HALF SECOND OF A NEW GROUP (owner, 22.12.2026, PDL „grupni pregled, Događaji”, (e): „Pravilo pola sekunde važi i za
+ * „Pregledane (N), dalje”: drugi pritisak u prvih pola sekunde posle pojave nove grupe se ne računa.”), in the form of
+ * `useTheLettersOfAQueue` on `main` (PR 957): what shows a new item is the list changing, here the group on the screen, and
+ * the half second is counted from the second frame after it was put on the page, never from the press.
+ *
+ * <p>The press that is not counted is the SECOND press of the keyboard: the one that comes while the hand is still the hand
+ * that pressed „Pregledane (N), dalje” and brought this group. A pointer put down is a hand that has left the keys, so a
+ * click is never turned away (a double click is turned away by `Prompt`, and a held Enter too), and neither is the first press
+ * of a window, which has no hand behind it. Nothing asks the clock about the first of the two frames, which is why the group
+ * is shut until the second has drawn.
+ *
+ * @param group what is on the screen, whose change is a new group
+ */
+function useTheHalfSecondOfAGroup(group: string) {
+  const gate = useRef({ before: '', shut: true, shownAt: 0, first: 0, second: 0 })
+
+  useEffect(() => {
+    const own = gate.current
+
+    own.shut = true
+    own.first = requestAnimationFrame(() => {
+      own.second = requestAnimationFrame(() => {
+        own.shut = false
+        own.shownAt = performance.now()
+      })
+    })
+
+    return () => {
+      cancelAnimationFrame(own.first)
+      cancelAnimationFrame(own.second)
+    }
+  }, [group])
+
+  return {
+    /** Whether this press of „Pregledane (N), dalje” is the quick second one, which is not counted; and the hand it leaves. */
+    quick(pressed: MouseEvent<HTMLButtonElement>): boolean {
+      const own = gate.current
+      const turnedAway = pressed.detail === 0 && own.before === ONWARD && (own.shut || isTheQuickSecondPress(ONWARD, own.before, own.shownAt))
+
+      if (!turnedAway) {
+        own.before = pressed.detail === 0 ? ONWARD : ''
+      }
+
+      return turnedAway
+    },
+    /** A press of anything else, or of a pointer anywhere, leaves no hand on the button. */
+    elsewhere(): void {
+      gate.current.before = ''
+    },
+  }
 }
 
 export function GroupReview({
@@ -116,6 +173,7 @@ export function GroupReview({
   /** The items that may be made ready now: their picture, where they have one, has arrived (`mayApprove`). */
   const seenNow = new Set(fit.filter((task) => mayApprove(cardPictureOf(task.item, proofs))).map((task) => task.item.id))
   const seen = (id: string): boolean => seenNow.has(id)
+  const theHalfSecond = useTheHalfSecondOfAGroup(`${step.at}:${group.ids[0]}`)
   const ready = fit.filter((task) => marks.get(task.item.id) === 'prepared')
   const skipped = fit.filter((task) => marks.get(task.item.id) === 'skipped')
   const unprepared = fit.filter((task) => marks.get(task.item.id) === undefined)
@@ -163,8 +221,35 @@ export function GroupReview({
     }
   }, [measure, step.at])
 
+  /* A NEW GROUP STANDS AT ITS OWN TOP, AND ITS TOP IS ON THE SCREEN (PR 963, the review's V1: „skrol prethodne stavke ostaje
+     na sledećoj grupi”). The box of the groups is the same element for every group, so the scroll of a long item read to its
+     end stayed where it was under the next group, whose name, number and race then stood above the box; and the window's own
+     scroll stays where the press left it. Both are put at the start of the group when it changes, the window's only where the
+     words naming the member of its first item are not on the screen, so a group that stands in view is not moved. */
+  const groupStart = group.ids[0]
+
+  useLayoutEffect(() => {
+    const box = scroller.current
+
+    if (step.at !== 'groups' || box === null) {
+      return
+    }
+
+    box.scrollTop = 0
+
+    const head = box.querySelector('.group-review__item:not(.group-review__item--away) .group-review__who')?.getBoundingClientRect()
+
+    if (head !== undefined && (head.top < 0 || head.bottom > window.innerHeight)) {
+      box.scrollIntoView?.({ block: 'start' })
+    }
+  }, [step.at, groupStart])
+
   /** „Pregledane (N), dalje”: the group made ready, and the next group, or the confirmation after the last. */
-  function onward() {
+  function onward(pressed: MouseEvent<HTMLButtonElement>) {
+    if (theHalfSecond.quick(pressed)) {
+      return
+    }
+
     setMarks(prepared(group.ids, marks, seen))
 
     if (after === null) {
@@ -389,7 +474,7 @@ export function GroupReview({
             </button>
           )}
           <p className="group-review__hint">{t('groupReview.onlyStep')}</p>
-          <button type="button" className="button button--primary" onClick={onward}>
+          <button type="button" className="button button--primary" data-onward onClick={onward}>
             {allSkipped ? t('groupReview.onward') : t('groupReview.next', { count })}
           </button>
         </div>
@@ -517,7 +602,17 @@ export function GroupReview({
       onDecline={close}
       working={sendingAt === null ? undefined : t('groupReview.sending', { at: Math.max(sendingAt, 1), count: sendingOf })}
     >
-      <div className="group-review" onKeyDown={onKey}>
+      <div
+        className="group-review"
+        onKeyDown={onKey}
+        onPointerDownCapture={theHalfSecond.elsewhere}
+        onClickCapture={(pressed) => {
+          /* Any press but the one of „Pregledane (N), dalje” leaves no hand on it. */
+          if (!(pressed.target instanceof Element && pressed.target.closest('[data-onward]') !== null)) {
+            theHalfSecond.elsewhere()
+          }
+        }}
+      >
         {head}
         {body}
       </div>

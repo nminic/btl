@@ -3112,9 +3112,9 @@
     "open": "Odobri sve",
     "title": "Grupni pregled: {screen}",
     "scope": {
-      "one": "U pregledu: {count} stavka iz \"Zahteva akciju\", vrste {kinds}",
-      "few": "U pregledu: {count} stavke iz \"Zahteva akciju\", vrste {kinds}",
-      "other": "U pregledu: {count} stavki iz \"Zahteva akciju\", vrste {kinds}"
+      "one": "U pregledu je {count} stavka iz \"Zahteva akciju\" (vrste: {kinds})",
+      "few": "U pregledu su {count} stavke iz \"Zahteva akciju\" (vrste: {kinds})",
+      "other": "U pregledu je {count} stavki iz \"Zahteva akciju\" (vrste: {kinds})"
     },
     "cannot": "Ne može u grupu: {count}",
     "ready": "Spremno: {count}",
@@ -3174,7 +3174,7 @@
     "retry": "Pokušaj ponovo ({count})",
     "closeAsk": "Zatvoriti pregled?",
     "closeAskSaid": {
-      "one": "Pripremljena je {count} stavka, a nijedna nije odobrena. Ako zatvoriš, izbor se gubi i sve ostaje u radnoj listi kao pre pregleda.",
+      "one": "Pripremljena je {count} stavka, a još nije odobrena. Ako zatvoriš, izbor se gubi i sve ostaje u radnoj listi kao pre pregleda.",
       "few": "Pripremljene su {count} stavke, a nijedna nije odobrena. Ako zatvoriš, izbor se gubi i sve ostaje u radnoj listi kao pre pregleda.",
       "other": "Pripremljeno je {count} stavki, a nijedna nije odobrena. Ako zatvoriš, izbor se gubi i sve ostaje u radnoj listi kao pre pregleda."
     },
@@ -3182,7 +3182,7 @@
     "closeAnyway": "Zatvori bez odobravanja",
     "barredLine": "{name}: {why}",
     "barredWhy": {
-      "newRace": "trke nema u kalendaru, ide na \"Upiši trku\".",
+      "newRace": "trke nema u kalendaru, pa ide kroz \"Upiši trku\".",
       "authorLost": "autor više nema odobren rezultat na ovom događaju.",
       "authorUnknown": "rezultati nisu učitani, pa se ne zna da li autor ima odobren rezultat.",
       "countedUnknown": "uračunati rezultat nije učitan.",

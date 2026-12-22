@@ -203,3 +203,99 @@ for (const { at, path, open, onward, approve } of SCREENS) {
     }
   })
 }
+
+/**
+ * V1 OF THE REVIEW OF PR 963 (`rec-963.md`): **a new group stands at its own top, and its top is on the screen.** The box of the
+ * groups is one element for every group, so the scroll of an item read to its end stayed under the next group, whose member,
+ * number and race then stood above the box, and the scroll of the window stayed where the press left it. Measured by the
+ * reviewer at 360 × 640 (100 %), 1280 × 800 (200 %) and 360 × 812 (200 %); asked here of the same three, at each press of
+ * „Pregledane (N), dalje” and „Nazad”, after the box and the window were scrolled to their ends.
+ */
+const THE_SCREENS_OF_V1: { at: At; path: string; open: string; onward: RegExp; back: RegExp }[] = [
+  { at: { width: 360, text: 100, height: 640 }, path: '/sr/administracija/dogadjaji?prikaz=akcija', open: 'Odobri sve', onward: /^(Pregledane \(\d+\), dalje|Dalje)$/, back: /^Nazad$/ },
+  { at: { width: 1280, text: 200, height: 800 }, path: '/sr/administracija/dogadjaji?prikaz=akcija', open: 'Odobri sve', onward: /^(Pregledane \(\d+\), dalje|Dalje)$/, back: /^Nazad$/ },
+  { at: { width: 360, text: 200, height: 812 }, path: '/sr/administracija/dogadjaji?prikaz=akcija', open: 'Odobri sve', onward: /^(Pregledane \(\d+\), dalje|Dalje)$/, back: /^Nazad$/ },
+]
+
+/** Where the group stands: the scroll of its box, and whether the words naming the member of its first item (`.group-review__who`) stand in the box and on the screen. */
+async function readTheStartOfTheGroup(page: Page) {
+  return page.evaluate(() => {
+    const box = document.querySelector('.group-review__group')
+    const head = document.querySelector('.group-review__item:not(.group-review__item--away) .group-review__who')
+    const inside = box?.getBoundingClientRect()
+    const asked = head?.getBoundingClientRect()
+
+    return {
+      scrolled: box?.scrollTop ?? -1,
+      inTheBox: inside !== undefined && asked !== undefined && asked.top >= inside.top - 0.5 && asked.bottom <= inside.bottom + 0.5,
+      onTheScreen: asked !== undefined && asked.top >= -0.5 && asked.bottom <= window.innerHeight + 0.5,
+    }
+  })
+}
+
+/** Scrolls the box of the group and the window to their ends, as a reader does who has read the item to the last line. */
+async function readToTheEnd(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const box = document.querySelector('.group-review__group')
+    const sheet = document.querySelector('.prompt__sheet')
+
+    if (box instanceof HTMLElement) {
+      box.scrollTop = box.scrollHeight
+    }
+
+    if (sheet instanceof HTMLElement) {
+      sheet.scrollTop = sheet.scrollHeight
+    }
+
+    return box instanceof HTMLElement ? box.scrollTop : -1
+  })
+}
+
+for (const { at, path, open, onward, back } of THE_SCREENS_OF_V1) {
+  test(`a new group stands at its own top and on the screen after a long item was read to its end, at ${label(at)}`, async ({ open: openThe }) => {
+    const { page } = await openThe(at, path, '.event-table__table tbody tr', SAMPLE)
+
+    await page.getByRole('button', { name: open, exact: true }).click()
+    await page.locator('.group-review__group').waitFor({ state: 'visible' })
+    await page.evaluate(async () => {
+      await document.fonts.ready
+    })
+
+    let moved = 0
+
+    for (let step = 0; step < 20; step += 1) {
+      const next = page.getByRole('dialog').getByRole('button', { name: onward })
+
+      if ((await next.count()) === 0) {
+        break
+      }
+
+      moved += (await readToTheEnd(page)) > 0 ? 1 : 0
+      await answer(next)
+
+      const read = await readTheStartOfTheGroup(page)
+
+      if ((await page.getByRole('dialog').getByRole('button', { name: onward }).count()) === 0) {
+        break
+      }
+
+      expect(read.scrolled, 'the box of the new group keeps the scroll of the item before it').toBe(0)
+      expect(read.inTheBox, 'the member of the first item is not in the box').toBe(true)
+      expect(read.onTheScreen, 'the member of the first item is not on the screen').toBe(true)
+    }
+
+    expect(moved, 'no group was scrolled at all, so nothing was measured').toBeGreaterThanOrEqual(1)
+
+    /* The same question asked of the way back: from the confirmation to the last group, and from it to the one before. */
+    for (const [from, why] of [['the confirmation', 'the last group'], ['the last group', 'the group before it']] as const) {
+      await readToTheEnd(page)
+      await answer(page.getByRole('dialog').getByRole('button', { name: back }))
+
+      const behind = await readTheStartOfTheGroup(page)
+
+      expect(behind.scrolled, `${why}, stepped back to from ${from}, keeps a scroll`).toBe(0)
+      expect(behind.inTheBox, `${why}, stepped back to from ${from}: the member is not in the box`).toBe(true)
+      expect(behind.onTheScreen, `${why}, stepped back to from ${from}: the member is not on the screen`).toBe(true)
+    }
+  })
+}

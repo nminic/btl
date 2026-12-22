@@ -589,6 +589,32 @@ function TheList({
   const inAction = workOrder(actionLines)
   const scopeNow = scopeOf(inAction, races, results)
   const fitNow = scopeNow.fit
+  /* WHERE THE FOCUS GOES WHEN THE REVIEW CLOSES AND ITS BUTTON IS NO MORE (owner, 22.12.2026, PDL „grupni pregled, Događaji”, (f):
+     „Kad posle zatvaranja prozora dugmeta „Odobri sve” više nema, fokus ide na naslov radne liste „Zahteva akciju”.”): where
+     the sheet gave the focus back to the button that opened it, the focus is there and nothing is done; where that button has
+     left (everything fit was approved, so nothing of the list may go into a group) the focus is on the body, and the title of
+     the work list is the pressed one of the views, which says „Zahteva akciju”. */
+  const [justClosed, setJustClosed] = useState(false)
+  const buttonGone = !nonEmpty(fitNow)
+
+  useEffect(() => {
+    if (!justClosed) {
+      return
+    }
+
+    setJustClosed(false)
+
+    /* Where the button is still drawn, putting the focus back on it is `Prompt`'s, and is left to it. */
+    if (!buttonGone || (document.activeElement !== null && document.activeElement !== document.body)) {
+      return
+    }
+
+    for (const views of document.querySelectorAll('[role="group"]')) {
+      if (views.getAttribute('aria-label') === t('eventTable.work.views')) {
+        views.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus()
+      }
+    }
+  }, [justClosed, buttonGone, t])
   /* What came into the work list while the window stood, of the kinds and the search it was opened with (the plan, §1:
      „Stavka koja stigne dok je prozor otvoren ne ulazi u ovaj pregled”). */
   const arrived = group === null ? 0 : inAction.filter((task) => !group.ids.has(task.item.id)).length
@@ -823,7 +849,10 @@ function TheList({
           arrived={arrived}
           results={results}
           frozen={frozen}
-          onClose={() => setGroup(null)}
+          onClose={() => {
+            setGroup(null)
+            setJustClosed(true)
+          }}
         />
       )}
     </>

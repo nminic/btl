@@ -3112,9 +3112,9 @@
     "open": "Approve all",
     "title": "Group review: {screen}",
     "scope": {
-      "one": "In this review: {count} item from \"Needs action\", kinds {kinds}",
-      "few": "In this review: {count} items from \"Needs action\", kinds {kinds}",
-      "other": "In this review: {count} items from \"Needs action\", kinds {kinds}"
+      "one": "In this review: {count} item from \"Needs action\" (kinds: {kinds})",
+      "few": "In this review: {count} items from \"Needs action\" (kinds: {kinds})",
+      "other": "In this review: {count} items from \"Needs action\" (kinds: {kinds})"
     },
     "cannot": "Cannot go into a group: {count}",
     "ready": "Ready: {count}",
@@ -3174,7 +3174,7 @@
     "retry": "Try again ({count})",
     "closeAsk": "Close the review?",
     "closeAskSaid": {
-      "one": "{count} item is prepared and none is approved. If you close, the choice is lost and everything stays in the work list as before the review.",
+      "one": "{count} item is prepared and not yet approved. If you close, the choice is lost and everything stays in the work list as before the review.",
       "few": "{count} items are prepared and none is approved. If you close, the choice is lost and everything stays in the work list as before the review.",
       "other": "{count} items are prepared and none is approved. If you close, the choice is lost and everything stays in the work list as before the review."
     },
@@ -3182,7 +3182,7 @@
     "closeAnyway": "Close without approving",
     "barredLine": "{name}: {why}",
     "barredWhy": {
-      "newRace": "the race is not in the calendar, it goes to \"Enter the race\".",
+      "newRace": "the race is not in the calendar, so it goes through \"Enter the race\".",
       "authorLost": "the author no longer has an approved result at this event.",
       "authorUnknown": "the results have not loaded, so it is not known whether the author has an approved result.",
       "countedUnknown": "the counted result has not loaded.",

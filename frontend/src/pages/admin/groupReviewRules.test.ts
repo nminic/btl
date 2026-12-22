@@ -259,6 +259,14 @@ describe('what an answer makes of an item', () => {
     expect(outcomeOf({ got: 'wrong', status: 401 })).toEqual({ got: 'notSent', picture: false })
   })
 
+  it('says a 5xx is not sent (owner, 22.12.2026, (d)), from the first of them to the last, and the number under it is a refusal', () => {
+    for (const status of [500, 502, 503, 504, 599]) {
+      expect(outcomeOf({ got: 'wrong', status })).toEqual({ got: 'notSent', picture: false })
+    }
+
+    expect(outcomeOf({ got: 'wrong', status: 499 })).toEqual({ got: 'refused', answer: { got: 'wrong', status: 499 } })
+  })
+
   it('reads the sentence of an item decided elsewhere off the server, word for word', () => {
     const java = readFileSync(join(__dirname, '../../../../backend/src/main/java/com/btl/portal/web/VerificationWriteApi.java'), 'utf8')
     const said = /SOMEBODY_ANSWERED_IT_ALREADY\s*=\s*"([^"]+)"/.exec(java)
@@ -326,6 +334,28 @@ describe('the sending', () => {
       ['k1', { got: 'notSent', picture: false }],
     ])
     expect(sent.broke).toEqual({ got: 'nothing' })
+  })
+
+  it('goes on past a 5xx: that item alone is not sent, the way is not taken for broken, and the rest are sent', async () => {
+    const asked: string[] = []
+    const sent = await sendAll([OLDER, NEWER, CORRECTION], {
+      ask: (path) => {
+        asked.push(path)
+
+        return Promise.resolve<Answer>(path.includes('r2') ? { got: 'wrong', status: 502 } : { got: 'done', body: undefined })
+      },
+      failed: () => false,
+      onProgress: () => undefined,
+      onAnswer: () => undefined,
+    })
+
+    expect(asked).toEqual(['/api/verification/r1/decision', '/api/verification/r2/decision', '/api/verification/k1/decision'])
+    expect([...sent.outcomes]).toEqual([
+      ['r1', { got: 'approved' }],
+      ['r2', { got: 'notSent', picture: false }],
+      ['k1', { got: 'approved' }],
+    ])
+    expect(sent.broke).toBeNull()
   })
 
   it('does not send an item whose picture has failed, says it was the picture, and sends the rest', async () => {
