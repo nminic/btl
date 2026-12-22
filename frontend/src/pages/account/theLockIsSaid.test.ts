@@ -356,6 +356,11 @@ const OPENING: { file: string; how: How; why: string }[] = [
     why: 'MY REASONING, read off the code on 21.12.2026: the form of a league in its window hands every answer that is not done to `EntityEditor` through `ServerSaid`, as the old screen did, and „Obriši ligu?” keeps it in its window and draws it through `ServerSaid`; the mark and the races are `LeagueMarkModeration.tsx` and `LeagueRaceModeration.tsx`, which have their rows. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
   },
   {
+    file: 'pages/admin/groupReviewRules.ts',
+    how: 'hands on',
+    why: 'MY REASONING, read off the code and measured on 22.12.2026: the lock stops the sending (`stopsTheSending`), and the answer goes whole to `GroupReview.tsx`, which draws it through `WhatTheServerSaid` over the outcome; the items not sent are „Nije poslato” and „Pokušaj ponovo” takes them. Held by `groupReview.test.tsx` („says the site is locked when it locks under the sending”).',
+  },
+  {
     file: 'pages/admin/AdminModerators.tsx',
     how: 'says',
     why: 'MY REASONING, read off the code on 25.10.2026: each of the four writes goes through `ServerSaid` (`saying`). No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',

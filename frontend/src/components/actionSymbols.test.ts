@@ -206,6 +206,16 @@ const STAYS_A_WORD = new Map([
   ['eventTable.save', 'the same, „Sačuvaj”'],
   ['eventTable.copy', 'a button of the window „Podaci događaja” (the plan: „Obriši događaj Kopiraj Odustani Sačuvaj”); in the column Akcije it is a symbol already'],
   ['eventTable.deleteEvent', 'the red button of the window „Podaci događaja” (the plan, the same row); in the column Akcije it is a symbol already'],
+  /* THE GROUP REVIEW OF „DOGAĐAJI” (22.12.2026): the words of the approved plan `grupni-pregled-plan-v1.html`, each a
+     button of the bar or of the window that names what it does. */
+  ['groupReview.open', 'the button of the bar of „Zahteva akciju” that opens the group review (the plan: „Odobri sve”)'],
+  ['groupReview.skip', 'the button of an item of a group (the plan: „Preskoči”)'],
+  ['groupReview.unskip', 'the same, on an item skipped (the plan: „Vrati”)'],
+  ['groupReview.next', 'the step to the next group (the plan: „Pregledane (N), dalje”)'],
+  ['groupReview.onward', 'the same step over a group whose every item is skipped (the plan: „Dalje”)'],
+  ['groupReview.back', 'a step back inside the window (owner, 22.12.2026, (c): „Dugme „Nazad” unutar prozora grupnog pregleda je dozvoljeno”)'],
+  ['groupReview.approveAll', 'the one button that publishes (the plan: „Odobri sve pregledane (N)”)'],
+  ['groupReview.retry', 'the button under an outcome with items not sent (the plan: „Pokušaj ponovo”)'],
   /* THE SCREEN „SPONZORI” (21.12.2026): the actions of the column Akcije are symbols already; these are the words of
      the bar and of the lines of a row, as the plan draws them. */
   ['sponsorTable.newSponsor', 'the button at the end of the row of the sentence over the table (the plan of 21.12.2026, „Novi sponzor”), as „Novi sponzor” of the old screen'],
