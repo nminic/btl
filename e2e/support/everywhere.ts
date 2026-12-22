@@ -19,7 +19,7 @@
  * of `drawn` alone (PENDING, PR 904, medium 2).
  *
  * <p><b>One boundary, named:</b> `tim/:slug` is read only where the seed made a team, which is only on a day the window
- * of the transfers is open (`THE_WINDOW_IS_OPEN_ON`); elsewhere it is left out and the case says so in `unread`.
+ * a team may be made (`A_TEAM_MAY_BE_MADE_ON`); elsewhere it is left out and the case says so in `unread`.
  */
 import type { Browser, Response } from '@playwright/test'
 import { THE_VISITOR_OPENS, readTheRouter } from './addresses.ts'
