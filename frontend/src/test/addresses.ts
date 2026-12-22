@@ -205,19 +205,7 @@ export const BEHIND: [string, Role, string | null, string][] = [
   /* Sends on to the first queue with something waiting (owner, 28.11.2026, PDL P21, O1): in the sample the
      results are all decided, and the payments, which stand next, wait on „Takmičari”. */
   ['/sr/administracija', 'superadmin', ADMIN, 'Takmičari'],
-  ['/sr/administracija/entiteti', 'superadmin', ADMIN, 'Takmičari'],
-  /* The address of the section „Verifikacija” and of the rows that stood in it lead on to the screen „Takmičari” since
-     its phase 5d (owner, 21.12.2026). */
-  ['/sr/administracija/verifikacija', 'superadmin', ADMIN, 'Takmičari'],
-  /* The old addresses of the queues „Rezultati” and „Komentari” lead on to the screen „Događaji” since its phase 4. */
-  ['/sr/administracija/verifikacija/rezultati', 'superadmin', ADMIN, 'Događaji'],
-  ['/sr/administracija/verifikacija/uplate', 'superadmin', ADMIN, 'Takmičari'],
-  /* The old address of the row „Novi timovi” sends the superadmin on to the screen Timovi (phase 2, and for everybody since phase 3). */
-  ['/sr/administracija/verifikacija/timovi', 'superadmin', ADMIN, 'Timovi'],
-  ['/sr/administracija/verifikacija/trkacki-profil', 'superadmin', ADMIN, 'Takmičari'],
-  ['/sr/administracija/verifikacija/komentari', 'superadmin', ADMIN, 'Događaji'],
   ['/sr/administracija/cenovnik', 'superadmin', ADMIN, 'Cenovnik'],
-  ['/sr/administracija/clanovi', 'superadmin', ADMIN, 'Takmičari'],
   ['/sr/administracija/dogadjaji', 'superadmin', ADMIN, 'Događaji'],
   ['/sr/administracija/timovi', 'superadmin', ADMIN, 'Timovi'],
   ['/sr/administracija/lige', 'superadmin', ADMIN, 'Lige'],
@@ -226,13 +214,6 @@ export const BEHIND: [string, Role, string | null, string][] = [
   ['/sr/administracija/moderatori', 'superadmin', ADMIN, 'Moderatori'],
   /* The roster of competitors with its work list (phase 1 of „Takmičari”), which the route table asks for. */
   ['/sr/administracija/takmicari', 'superadmin', ADMIN, 'Takmičari'],
-  /* The address the screen „Događaji” stood at in phases 1 to 3, which leads on to it since phase 4. */
-  ['/sr/administracija/dogadjaji-pregled', 'superadmin', ADMIN, 'Događaji'],
-  /* The address the screen „Timovi” stood at in phases 1 and 2, which leads on to it since phase 3. */
-  ['/sr/administracija/timovi-pregled', 'superadmin', ADMIN, 'Timovi'],
-  /* The address of the moderator's own screen „Unos rezultata za događaj” (PDL P9, 19.10.2026), which leads on to the
-     screen „Događaji” since its phase 4. */
-  ['/sr/administracija/unos-rezultata', 'superadmin', ADMIN, 'Događaji'],
   /* The data of somebody with no member number (owner, 10.11.2026), at the key `test/mock/roster.json` serves for
      Milica, who has none. */
   ['/sr/administracija/podaci-clana/108', 'superadmin', ADMIN, 'Podaci'],

@@ -29,5 +29,8 @@ export function Admin() {
     )
   }
 
-  return <Navigate to={`/${locale}/${whereAdministrationOpens(counted, entities)}`} replace />
+  const screen = whereAdministrationOpens(counted, entities)
+
+  /* The front page is `/sr`, the address every closed door answers with (`Guard.tsx`), and not `/sr/`. */
+  return <Navigate to={screen === '' ? `/${locale}` : `/${locale}/${screen}`} replace />
 }

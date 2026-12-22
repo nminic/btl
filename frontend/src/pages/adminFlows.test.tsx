@@ -15,10 +15,10 @@ import { at, first, must } from '../test/at'
 import { expectFrontPage, moderatorWith, renderAt } from '../test/render'
 import { THE_COMMENTS_WAITING, openTheWaitingComments } from '../test/theScreenOfEvents'
 import { setupUser } from '../test/user'
-import { ENTITIES } from './admin/entityList'
+import { ENTITY_FORMS } from './admin/entityForms'
 import type { PendingItem, PendingQueueId } from '../data/types'
 import { NO_RATING } from '../data/types'
-import { canSendBack, QUEUE, QUEUES, returned } from './admin/queues'
+import { canSendBack, QUEUE, returned } from './admin/queues'
 import {
   ipsPayload,
   methodsFor,
@@ -50,15 +50,14 @@ const dictionary = sr
 describe('administration is closed to everyone else', () => {
   it.each([
     ['/sr/administracija'],
-    ['/sr/administracija/verifikacija'],
-    ['/sr/administracija/entiteti'],
-    ['/sr/administracija/clanovi'],
+    ['/sr/administracija/takmicari'],
     ['/sr/administracija/dogadjaji'],
     ['/sr/administracija/cenovnik'],
-    // Every one of the eight queues, so a screen cannot be added to the list
-    // without the door on it. Granular moderator rights (PDL P21) are not
-    // invented here: staff may open all eight, everybody else none.
-    ...QUEUES.map((queue) => [`/sr/${queue.path}`]),
+    ['/sr/administracija/timovi'],
+    ['/sr/administracija/lige'],
+    ['/sr/administracija/sponzori'],
+    ['/sr/administracija/strane'],
+    ['/sr/administracija/moderatori'],
   ])('turns a competitor away from %s', async (path) => {
     renderAt(path, 'competitor')
 
@@ -66,7 +65,7 @@ describe('administration is closed to everyone else', () => {
        30.07.2026). The door is fitted outside the section on purpose
        (routeObjects.tsx): drawn inside it, a competitor at a queue would be
        turned away from the work and handed the column beside it, which names
-       every queue and says how much is waiting in each. */
+       every screen and says how much is waiting on each. */
     await expectFrontPage()
     expect(
       screen.queryByRole('navigation', { name: 'Odeljak Verifikacija' }),
@@ -74,12 +73,12 @@ describe('administration is closed to everyone else', () => {
     expect(screen.queryByRole('navigation', { name: 'Odeljak Podaci' })).not.toBeInTheDocument()
   })
 
-  it('turns a moderator away from a queue he has no right to, section and all', async () => {
+  it('turns a moderator away from the screen that took over a queue, section and all', async () => {
     /* The other half of the same rule, and the one that is not about a stranger:
-       a moderator is staff, so it is only the right that stops him. He is not
+       a moderator is staff, so it is only the door that stops him. He is not
        told which right it was; he is told nothing, which is the whole of the
        30.07.2026 decision. */
-    renderAt(`/sr/${QUEUE.payments.path}`, 'moderator', null, moderatorWith(['queue:results']))
+    renderAt('/sr/administracija/takmicari', 'moderator', null, moderatorWith(['queue:payments']))
 
     await expectFrontPage()
     expect(
@@ -110,10 +109,10 @@ describe('the panel', () => {
   it('lets in a moderator who holds only a record', async () => {
     /* A record whose screen a moderator may open. The queues and the members lead to the screens „Takmičari”, „Događaji” and
        „Timovi”, which are the superadmin's alone until the rights are carried over by page (the plan of 20.12.2026); that a
-       moderator with those rights is turned away is held in `admin/rosterAddressesThatLeadHere.test.tsx`. */
+       moderator with those rights is turned away is held in `admin/administrationAddresses.test.tsx`. */
     renderAt('/sr/administracija', 'moderator', null, moderatorWith(['entity:leagues']))
 
-    expect(await screen.findByRole('button', { name: 'Podaci, sada Lige' })).toBeVisible()
+    expect(await screen.findByRole('link', { name: 'Lige', current: 'page' })).toBeVisible()
   })
 
   it('carries no content of its own, and sends on to the work beside it', async () => {
@@ -133,7 +132,6 @@ describe('the panel', () => {
     }, { timeout: 2000 })
     expect(await screen.findByRole('link', { name: /^Takmičari, \d+ na čekanju$/, current: 'page' })).toBeVisible()
     expect(screen.queryByRole('heading', { level: 1, name: 'Administracija' })).toBeNull()
-    expect(screen.getByRole('button', { name: /^Podaci/ })).toBeVisible()
     expect(screen.getByRole('link', { name: 'Cenovnik' })).toBeVisible()
   })
 
@@ -1196,21 +1194,6 @@ async function openTheFirstCardOfTeams() {
 }
 
 describe('verification', () => {
-  it('draws no sentence about the queue over the cards', async () => {
-    renderAt(`/sr/${THE_WINDOW}`, 'moderator')
-    const window = await screen.findByRole('dialog', { name: 'Moderacija profila' })
-    await within(window).findByRole('list', { name: /Čeka proveru/ })
-
-    /* Everything above the work is gone (owner, 30.07.2026). The sentence that stands over the queue is read
-       from the queue itself rather than written out here: written out, it moved with the test from one queue to
-       another and went on naming a sentence the dictionary no longer held, so putting it back left every case
-       green. */
-    expect(within(window).queryByText(translate(dictionary, 'sr', QUEUE.profiles.sourceKey))).not.toBeInTheDocument()
-  })
-
-  /* „LEADS TO THE QUEUE OF RESULTS” stood here: the queue is no row of the strip since phase 4 of „Događaji”, and its address
-     leads to the view „Zahteva akciju” of that screen (`EventAddressesThatLeadHere.tsx`, `routes.test.ts`). */
-
   /* „COUNTS A RESULT FROM THE MOMENT IT IS SENT IN" stood here: a member sent a result through
      the form and the number beside Rezultati went up, because both read the browser's session.
      Since R1 of the results flows that number is counted off the server's answer, like every
@@ -1257,19 +1240,10 @@ describe('verification', () => {
       expect(nav.getByRole('link', { name: 'Timovi' })).toBeVisible()
       expect(nav.getByRole('link', { name: 'Događaji' })).toBeVisible()
 
-      /* Outside the folded list, not inside it. Below 51.25em the list is `display: none` until it is unfolded, and an alert
-         drawn hidden is never announced: the warning was silent on the screen it matters most on. What folds is what the
-         button opens, and the button says which that is, so this is read off the button rather than off a class name. */
-      const opens = screen.getByRole('button', { name: /^Podaci/ }).getAttribute('aria-controls')
-      const panel = opens === null ? null : document.getElementById(opens)
-
-      expect(panel).not.toBeNull()
-      expect(panel?.contains(alarm)).toBe(false)
-
-      /* And above the list rather than under it: the section scrolls inside itself from 51.25em up, so the last thing in it is
-         the first to fall off the bottom (measured in Chrome at a viewport of 673 CSS pixels, a 1366x768 laptop, when the
-         strip had two sections). Held as document order, because jsdom lays nothing out. */
-      expect(alarm.compareDocumentPosition(must(panel, 'the folded list'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      /* Before the list in the document and not after it: the strip scrolls inside itself from 51.25em up, so the last thing in
+         it is the first to fall off the bottom (measured in Chrome at a viewport of 673 CSS pixels, a 1366x768 laptop, when the
+         strip had two sections). Where it stands on a telephone is asked of Chrome (`geometry/adminStrip.geometry.ts`). */
+      expect(alarm.compareDocumentPosition(nav.getByRole('list'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     } finally {
       putBack()
     }
@@ -2236,10 +2210,8 @@ describe('the section of entities', () => {
    *  (owner, 30.07.2026). */
   const sectionNav = () => within(screen.getByRole('navigation', { name: 'Odeljak Podaci' }))
 
-  /** The section has no screen of its own: its address opens the first entity
-   *  this person may work on, which for the superadmin is „Takmičari”. */
   const openSection = async () => {
-    renderAt('/sr/administracija/entiteti', 'superadmin')
+    renderAt('/sr/administracija/lige', 'superadmin')
     await screen.findByRole('navigation', { name: 'Odeljak Podaci' })
   }
 
@@ -2266,7 +2238,7 @@ describe('the section of entities', () => {
     /* Written out and not counted off the list under test: an entity that fell
        out of it would have satisfied a count taken from itself. */
     expect(names).toHaveLength(8)
-    expect(ENTITIES.map((one) => one.id)).toEqual([
+    expect(ENTITY_FORMS.map((one) => one.id)).toEqual([
       'members',
       'events',
       'teams',
@@ -2315,7 +2287,7 @@ describe('the section of entities', () => {
        nobody gave him. He used to be shown all nine and refused at the door on
        eight of them, which is a list of rooms he is being kept out of. */
     renderAt(
-      '/sr/administracija/entiteti',
+      '/sr/administracija/lige',
       'moderator',
       null,
       moderatorWith(['entity:events', 'entity:leagues']),
@@ -2365,33 +2337,6 @@ describe('the section of entities', () => {
     expect(sectionNav().getByRole('link', { name: 'Lige' }).textContent).toBe('Lige')
   })
 
-  it('folds behind a button, for the telephone where it would push the work off', async () => {
-    const user = setupUser()
-    await openSection()
-
-    /* One button, closed to begin with. Which of the two the screen is wide
-       enough for is a question for the stylesheet; what has to be true here is
-       that the button says whether the list is open, and that following an
-       entry closes it again rather than leaving it over the screen it just
-       opened. */
-    const toggle = screen.getByRole('button', { name: /^Podaci/ })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-
-    await user.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-
-    // Pressing it again puts it away, without going anywhere.
-    await user.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-
-    await user.click(toggle)
-    await user.click(sectionNav().getByRole('link', { name: 'Lige' }))
-    expect(screen.getByRole('button', { name: /^Podaci/ })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    )
-  })
-
   /* „REMOVES A RECORD, ONCE IT HAS BEEN ASKED TWICE” walked the cross of the row of the old screen of teams; the question and its two answers are
      measured on every screen that still has such a row, in `admin/deletionSheet.test.tsx`, and on the screen „Timovi” in
      `admin/teamTableScreen.test.tsx`. */
@@ -2408,44 +2353,5 @@ describe('the section of entities', () => {
 
     expect(table().queryAllByRole('button', { name: /^Obriši:/ })).toHaveLength(before)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  })
-
-  it('sends a moderator with no entity of his own to the front page', async () => {
-    /* Not to an empty section. Somebody who may open nothing here has no
-       business being told the section exists (owner, 30.07.2026). */
-    renderAt('/sr/administracija/entiteti', 'moderator', null, moderatorWith(['queue:results']))
-
-    await expectFrontPage()
-  })
-
-  it('puts the list away when the screen is left by any other road', async () => {
-    /* Following an entry used to be the only thing that closed it, so leaving by
-       the header menu or by the browser's back button left the panel standing
-       over whatever came next. It is open at an address rather than open, so
-       going anywhere at all closes it.
-
-       Read on the sector's own button rather than on the presence of the
-       navigation: both sectors stand beside every administrative screen since
-       06.08.2026, so what changes is whether the list under one of them is
-       unfolded. */
-    const user = setupUser()
-    /* Opened on a screen the way in does not lead to, so leaving through it is leaving. */
-    renderAt('/sr/administracija/lige', 'superadmin')
-    await screen.findByRole('navigation', { name: 'Odeljak Podaci' })
-
-    await user.click(screen.getByRole('button', { name: /^Podaci/ }))
-
-    expect(screen.getByRole('button', { name: /^Podaci/ })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    )
-
-    // Through the header rather than through the panel, which is the road that
-    // used to leave it standing open.
-    await user.click(await screen.findByRole('link', { name: /^Administracija/ }))
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^Podaci/ })).toHaveAttribute('aria-expanded', 'false')
-    })
   })
 })

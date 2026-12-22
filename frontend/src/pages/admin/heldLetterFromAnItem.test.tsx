@@ -114,7 +114,7 @@ const SCREENS: Screen[] = [
             : null,
       )
       stops.push(server.stop)
-      renderAt('/sr/administracija/timovi-pregled', 'superadmin', null, undefined, '2026-12-20')
+      renderAt('/sr/administracija/timovi', 'superadmin', null, undefined, '2026-12-20')
       await screen.findByRole('table', { name: 'Timovi (administracija)' })
       await user.click(screen.getByRole('button', { name: 'Tim 20' }))
       const window = await screen.findByRole('dialog', { name: 'Predlog tima: Tim 20' })

@@ -120,9 +120,7 @@ type Waiting = { runs: WaitingRun[]; comments: PendingItem[] }
  * akciju” sa četiri vrste, prozori Prijava rezultata, Ispravka i Upiši trku sa svim današnjim radnjama i prečicama, …
  * broj uz „Događaji” bez nule, rečenice zamrznute sezone”).
  *
- * <p><b>The old addresses lead here</b> (phase 4, „Faza 4: prelaz”): those of the queues „Rezultati” and „Komentari” to the work
- * list with their own kinds, that of „Unos rezultata za događaj” and the provisional one to the view „Događaji”
- * (`EventAddressesThatLeadHere.tsx`). The comments of an event open in one window (phase 3): from the screen every comment, what waits and what is published, and from the work list
+ * <p>The comments of an event open in one window (phase 3): from the screen every comment, what waits and what is published, and from the work list
  * what waits alone (PDL „Događaji faza 3 (komentari)”, (e)). No lock is taken (PDL „Događaji faza 2”, derived
  * 21.12.2026).
  *

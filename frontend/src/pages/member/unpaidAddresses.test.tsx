@@ -99,9 +99,10 @@ describe('which addresses are shut to somebody who has not paid', () => {
        the sponsors (PDL, „Strana za upravljanje sponzorima").
        Nineteen since 19.12.2026, with the roster of competitors (`administracija/takmicari`).
        Twenty since 20.12.2026, with the table of events (`administracija/dogadjaji-pregled`),
-       and twenty one since 20.12.2026, with the screen „Timovi” (`administracija/timovi-pregled`). */
+       and twenty one since 20.12.2026, with the screen „Timovi” (`administracija/timovi-pregled`).
+       Ten since 23.12.2026, when the eleven old addresses that only sent on went (PDL „osam strana administracije”, (f)). */
     expect(BEHIND.map(([address]) => pathOf(address)).filter((one) => one.includes('/administracija')))
-      .toHaveLength(21)
+      .toHaveLength(10)
   })
 
   it('leave his two pages and the public ones open, and there are public ones', () => {

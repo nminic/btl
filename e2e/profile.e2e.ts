@@ -107,7 +107,7 @@ const theWordsPanel = (page: Page) => page.getByRole('region', { name: words('bi
 
 /**
  * THE WINDOW OF MODERATION OVER THE SCREEN TAKMIČARI, and the card of one member's picture or words in it. Since phase 5d the
- * queue „Trkački profil" is no screen of its own (owner, 22.12.2026, Q1: the old address leads on to the screen Takmičari): „Odobri
+ * queue „Trkački profil" is no screen of its own (owner, 22.12.2026, Q1): „Odobri
  * fotografiju" and „Odobri biografiju" on the row of the member open a window over the table with the cards of that member alone
  * (`RosterModeration`, which draws the very `PendingQueue` the screen was), so the window is opened again each time the case
  * wants the page read afresh.

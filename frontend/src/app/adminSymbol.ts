@@ -10,12 +10,12 @@
  * because both stand on the same screens and mean something else there.
  */
 export const ADMIN_SYMBOL = {
-  /** Članovi: a member's card, a head and two lines. */
-  memberCard: 'memberCard',
-  /** Događaji: a sheet of a calendar with a flag on it. */
-  eventFlag: 'eventFlag',
-  /** Timovi: a running vest. */
-  vest: 'vest',
+  /** Takmičari: two people, everybody in one list. */
+  people: 'people',
+  /** Događaji: a sheet of a calendar with rows written on it, every event with its races and results in one list. */
+  calendarRows: 'calendarRows',
+  /** Timovi: two vests, one behind the other, every team and what waits for it in one list. */
+  vests: 'vests',
   /** Lige: a medal on its ribbon. */
   medal: 'medal',
   /** Sponzori: a cut stone. */
@@ -26,15 +26,6 @@ export const ADMIN_SYMBOL = {
   key: 'key',
   /** Cenovnik: a price tag. */
   priceTag: 'priceTag',
-  /* Two people: the screen „Takmičari” (owner, 19.12.2026), everybody in one list, and a drawing of its own beside
-     „Članovi”'s card (`adminStrip.test.tsx`: every screen of the strip has a drawing nobody else has). */
-  people: 'people',
-  /* A sheet of a calendar with rows written on it: the screen „Događaji” (phase 1, 20.12.2026), every event with its
-     races and results in one list, and a drawing of its own beside the old „Događaji”'s flag. */
-  calendarRows: 'calendarRows',
-  /* Two vests, one behind the other: the screen „Timovi” (phase 1, 20.12.2026), every team and what waits for it in one
-     list, and a drawing of its own beside the old „Timovi”'s one vest. */
-  vests: 'vests',
 } as const
 
 export type AdminSymbol = (typeof ADMIN_SYMBOL)[keyof typeof ADMIN_SYMBOL]
