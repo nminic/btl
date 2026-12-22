@@ -335,10 +335,10 @@ for (const { at, path, open, onward, approve } of TEAM_SCREENS) {
       labelled += drawn.lines.length
 
       /* NO WORD OF WHAT IS SAID OF A TEAM IS BROKEN BY ITS LETTERS, at 200% on a telephone among them („Mes/to”, „Vard/arski”; the
-         review of PR 967, S2). A word with an address or a hyphen in it may break, and one wider than the whole box of the facts,
+         review of PR 967, S2). A word with an address or a hyphen in it may break, and one wider than the whole card,
          which no layout holds on a line. */
       const broken = await page.evaluate(() => {
-        const here = '.group-review__item:not(.group-review__item--away) .group-review__facts'
+        const here = '.group-review__item:not(.group-review__item--away) .group-review__card'
         const found: string[] = []
         const pen = document.createElement('canvas').getContext('2d')
         let asked = 0
@@ -348,14 +348,14 @@ for (const { at, path, open, onward, approve } of TEAM_SCREENS) {
 
           for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
             for (const word of (node.textContent ?? '').matchAll(/\S+/g)) {
-              const facts = place.closest('.group-review__facts')
+              const card = place.closest('.group-review__card')
               const style = getComputedStyle(node.parentElement ?? place)
 
               if (pen !== null) {
                 pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
               }
 
-              if (/[./-]/.test(word[0].slice(0, -1)) || (pen?.measureText(word[0]).width ?? 0) > (facts?.clientWidth ?? 0)) {
+              if (/[./-]/.test(word[0].slice(0, -1)) || (pen?.measureText(word[0]).width ?? 0) > (card?.clientWidth ?? 0)) {
                 continue
               }
 
@@ -716,7 +716,7 @@ for (const { screen, queue, path, row, kind } of ONE_LINE) {
 
         return {
           button: (await next.boundingBox()) ?? { y: -1, height: 0 },
-          line: await page.locator('.group-review__where').innerText().catch(() => ''),
+          line: (await page.locator('.group-review__where').allTextContents()).join(),
           lineShown: await page.locator('.group-review__where').isVisible(),
           list: await page.getByRole('list', { name: 'Koraci pregleda' }).getByRole('listitem').count(),
         }
