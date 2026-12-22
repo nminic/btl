@@ -75,56 +75,62 @@ export function RosterReferralsWindow({
     return <Unreadable title={title} words={t('rosterScreen.referralsUnreadable')} again={again} onClose={onClose} />
   }
 
+  /* NO WINDOW UNTIL THE READ HAS ARRIVED. A window drawn at once with nothing in it and grown a moment later carries
+     its way out down the screen with it, so a press made at once on „Zatvori” where the first frame put it lands on
+     nothing (measured 22.12.2026 by `promptSecondPress.geometry.ts` at 768 and 360). Drawn once, with its content, the
+     way out stands where it will stand. */
+  if (read.state === 'reading') {
+    return null
+  }
+
   return (
     <Prompt title={title} choices={[]} decline={t('rosterScreen.close')} onDecline={onClose}>
-      {read.state === 'read' && (
-        <>
-          <p>
-            {t(`rosterScreen.referralsLead${row.gender}`, {
-              name: row.firstName,
-              count: read.answer.brought.length,
-              season,
-            })}
-          </p>
-          {read.answer.brought.length > 0 && (
-            <div className="roster-book table-scroll">
-              <table className="roster-book__table">
-                <thead>
-                  <tr>
-                    <th scope="col">{t('rosterScreen.referredHead')}</th>
-                    <th scope="col">{t('rosterScreen.standingHead', { season })}</th>
-                    <th scope="col" className="roster-book__money">
-                      {t('rosterScreen.rewardHead')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {read.answer.brought.map((one) => (
-                    <BroughtRow key={one.competitorId} one={one} season={season} locale={locale} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
+      <>
+        <p>
+          {t(`rosterScreen.referralsLead${row.gender}`, {
+            name: row.firstName,
+            count: read.answer.brought.length,
+            season,
+          })}
+        </p>
+        {read.answer.brought.length > 0 && (
+          <div className="roster-book table-scroll">
+            <table className="roster-book__table">
+              <thead>
+                <tr>
+                  <th scope="col">{t('rosterScreen.referredHead')}</th>
+                  <th scope="col">{t('rosterScreen.standingHead', { season })}</th>
+                  <th scope="col" className="roster-book__money">
+                    {t('rosterScreen.rewardHead')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {read.answer.brought.map((one) => (
+                  <BroughtRow key={one.competitorId} one={one} season={season} locale={locale} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {read.answer.rewardsOfTheDeleted > 0 && (
+          <p>{t('rosterScreen.rewardsOfTheDeleted', { count: read.answer.rewardsOfTheDeleted })}</p>
+        )}
+        <p>{t('rosterScreen.onlyMembersCounted')}</p>
+        <p>
+          {t('rosterScreen.balanceToday', {
+            amount: `${money(read.answer.balance.amount, locale)} ${read.answer.balance.currency}`,
+          })}
+          {onHistory !== null && (
+            <>
+              <span aria-hidden="true"> · </span>
+              <button type="button" className="roster__action" onClick={onHistory}>
+                {t('rosterScreen.balanceHistory')}
+              </button>
+            </>
           )}
-          {read.answer.rewardsOfTheDeleted > 0 && (
-            <p>{t('rosterScreen.rewardsOfTheDeleted', { count: read.answer.rewardsOfTheDeleted })}</p>
-          )}
-          <p>{t('rosterScreen.onlyMembersCounted')}</p>
-          <p>
-            {t('rosterScreen.balanceToday', {
-              amount: `${money(read.answer.balance.amount, locale)} ${read.answer.balance.currency}`,
-            })}
-            {onHistory !== null && (
-              <>
-                <span aria-hidden="true"> · </span>
-                <button type="button" className="roster__action" onClick={onHistory}>
-                  {t('rosterScreen.balanceHistory')}
-                </button>
-              </>
-            )}
-          </p>
-        </>
-      )}
+        </p>
+      </>
     </Prompt>
   )
 }
@@ -169,53 +175,59 @@ export function RosterBalanceHistoryWindow({ row, onClose }: { row: RosterRow; o
     return <Unreadable title={title} words={t('rosterScreen.historyUnreadable')} again={again} onClose={onClose} />
   }
 
+  /* NO WINDOW UNTIL THE READ HAS ARRIVED. A window drawn at once with nothing in it and grown a moment later carries
+     its way out down the screen with it, so a press made at once on „Zatvori” where the first frame put it lands on
+     nothing (measured 22.12.2026 by `promptSecondPress.geometry.ts` at 768 and 360). Drawn once, with its content, the
+     way out stands where it will stand. */
+  if (read.state === 'reading') {
+    return null
+  }
+
   return (
     <Prompt title={title} choices={[]} decline={t('rosterScreen.close')} onDecline={onClose}>
-      {read.state === 'read' && (
-        <>
-          <p>{t('rosterScreen.historyLead')}</p>
-          <p>
-            {t('rosterScreen.balanceToday', {
-              amount: `${money(read.answer.balance.amount, locale)} ${read.answer.balance.currency}`,
-            })}
-          </p>
-          {read.answer.lines.length === 0 ? (
-            <p>{t('rosterScreen.historyEmpty')}</p>
-          ) : (
-            <div className="roster-book table-scroll">
-              <table className="roster-book__table">
-                <thead>
-                  <tr>
-                    <th scope="col">{t('rosterScreen.bookHead.on')}</th>
-                    <th scope="col">{t('rosterScreen.bookHead.what')}</th>
-                    <th scope="col" className="roster-book__money">
-                      {t('rosterScreen.bookHead.amount')}
-                    </th>
-                    <th scope="col" className="roster-book__money">
-                      {t('rosterScreen.bookHead.after')}
-                    </th>
-                    <th scope="col">{t('rosterScreen.bookHead.who')}</th>
+      <>
+        <p>{t('rosterScreen.historyLead')}</p>
+        <p>
+          {t('rosterScreen.balanceToday', {
+            amount: `${money(read.answer.balance.amount, locale)} ${read.answer.balance.currency}`,
+          })}
+        </p>
+        {read.answer.lines.length === 0 ? (
+          <p>{t('rosterScreen.historyEmpty')}</p>
+        ) : (
+          <div className="roster-book table-scroll">
+            <table className="roster-book__table">
+              <thead>
+                <tr>
+                  <th scope="col">{t('rosterScreen.bookHead.on')}</th>
+                  <th scope="col">{t('rosterScreen.bookHead.what')}</th>
+                  <th scope="col" className="roster-book__money">
+                    {t('rosterScreen.bookHead.amount')}
+                  </th>
+                  <th scope="col" className="roster-book__money">
+                    {t('rosterScreen.bookHead.after')}
+                  </th>
+                  <th scope="col">{t('rosterScreen.bookHead.who')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {read.answer.lines.map((line, at) => (
+                  <tr key={at} className="roster-book__line">
+                    <td className="roster-book__on">{formatNumericDate(line.on)}</td>
+                    <td className="roster-book__what">{lineSays(line, t)}</td>
+                    <td className="roster-book__money roster-book__amount">{signed(line.amount, line.currency, locale)}</td>
+                    <td className="roster-book__money roster-book__after">
+                      <span className="roster-book__label">{t('rosterScreen.afterShort')} </span>
+                      {`${money(line.after, locale)} ${line.currency}`}
+                    </td>
+                    <td className="roster-book__who">{line.recordedBy}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {read.answer.lines.map((line, at) => (
-                    <tr key={at} className="roster-book__line">
-                      <td className="roster-book__on">{formatNumericDate(line.on)}</td>
-                      <td className="roster-book__what">{lineSays(line, t)}</td>
-                      <td className="roster-book__money roster-book__amount">{signed(line.amount, line.currency, locale)}</td>
-                      <td className="roster-book__money roster-book__after">
-                        <span className="roster-book__label">{t('rosterScreen.afterShort')} </span>
-                        {`${money(line.after, locale)} ${line.currency}`}
-                      </td>
-                      <td className="roster-book__who">{line.recordedBy}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </>
-      )}
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </>
     </Prompt>
   )
 }

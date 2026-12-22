@@ -239,7 +239,7 @@ describe('„Preporuke”', () => {
     server.stop()
   }, SLOW)
 
-  it('closed before its answer arrives, draws nothing when it does', async () => {
+  it('is not drawn until its answer arrives, and then it is drawn once, with its content', async () => {
     let answer: (response: Response) => void = () => undefined
     const late = new Promise<Response>((resolve) => {
       answer = resolve
@@ -250,15 +250,33 @@ describe('„Preporuke”', () => {
     await screen.findByRole('table', { name: 'Takmičari (administracija)' })
 
     await user.click(within(rowOf('Petar Lazić')).getByRole('button', { name: '2 preporuke, Preporuke: Petar Lazić' }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    answer(json(HIS_REFERRALS))
     const sheet = await screen.findByRole('dialog', { name: 'Preporuke: Petar Lazić · 000027' })
 
-    await user.click(within(sheet).getByRole('button', { name: 'Zatvori' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(within(sheet).getByText(/Petar je preporučio/)).toBeTruthy()
+
+    server.stop()
+  }, SLOW)
+
+  it('left before its answer arrives, draws nothing when it does', async () => {
+    let answer: (response: Response) => void = () => undefined
+    const late = new Promise<Response>((resolve) => {
+      answer = resolve
+    })
+    const server = serving(sample(), (path) => (path === '/api/roster/105/referrals' ? late : null))
+    const user = setupUser()
+    const view = renderAt('/sr/administracija/takmicari?prikaz=svi', 'superadmin', null, undefined, '2026-12-19')
+    await screen.findByRole('table', { name: 'Takmičari (administracija)' })
+
+    await user.click(within(rowOf('Petar Lazić')).getByRole('button', { name: '2 preporuke, Preporuke: Petar Lazić' }))
+    view.unmount()
     answer(json(HIS_REFERRALS))
     await late
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.queryByText(/Petar je preporučio/)).toBeNull()
 
     server.stop()
   }, SLOW)
