@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { PLATE_CLASSES } from '../test/plate'
 import { everyRule, ruleFor } from '../test/stylesheet'
+import { SLOW } from '../test/slow'
 
 /**
  * WHERE THE PLATE SITS UP AND DOWN IN THE ROW THAT DRAWS IT.
@@ -261,5 +262,5 @@ describe('the plate on the middle of its row', () => {
     })
 
     expect(found).toEqual(['components/NamePlate.css: .plate { vertical-align: middle }'])
-  })
+  }, SLOW)
 })

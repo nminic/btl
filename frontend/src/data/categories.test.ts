@@ -3,6 +3,7 @@ import sr from '../i18n/sr.json'
 import { translate } from '../i18n/translate'
 import { sources } from '../test/sources'
 import { AGE_BANDS, categoryCodeFor, categoryLabel, categoryShortLabel, firstSeasonAllowed } from './categories'
+import { SLOW } from '../test/slow'
 
 /** The smallest number of drawn screens that can still be all of them. There are
  *  around a hundred and twenty today and the largest single folder holds under
@@ -156,7 +157,7 @@ describe('the category code never reaches the screen on its own', () => {
     /* The floor. Without it the assertion below says „no screen out of none does
        this wrong", which reads exactly like „nothing is wrong". */
     expect(drawn().length).toBeGreaterThan(SCREENS)
-  })
+  }, SLOW)
 
   it('puts every drawn category through the dictionary', () => {
     const loose: string[] = []

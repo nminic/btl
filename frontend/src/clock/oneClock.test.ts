@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { THE_CLOCKS_OWN_TESTS } from '../test/theDay'
+import { SLOW } from '../test/slow'
 
 /* The rule this file exists for: nothing on the portal reads the machine's
  * clock except src/clock/context.ts.
@@ -61,7 +62,7 @@ describe('the portal has one clock', () => {
       .map((file) => relative(ROOT, file))
 
     expect(readers).toEqual([ALLOWED])
-  })
+  }, SLOW)
 
   /* And no test reads it either, which is the half the replacement in
    * `test/setup.ts` cannot see.

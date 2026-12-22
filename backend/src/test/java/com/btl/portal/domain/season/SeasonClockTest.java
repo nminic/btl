@@ -1317,4 +1317,97 @@ class SeasonClockTest {
 			assertThat(SeasonClock.aLeagueIsPublic(2028, day)).as("the league of 2028 on %s", day).isFalse();
 		}
 	}
+
+	// ----- PDL P13, 22.12.2026: from 1 January to 31 March a member with no team may enter a team -----
+
+	/**
+	 * THE STRETCH STARTS WHERE THE WINDOW ENDS AND ENDS ON 31 MARCH, IN BELGRADE.
+	 *
+	 * <p>The last minute of 31 December is the window, the first of 1 January is the stretch, so
+	 * entering never shuts at the New Year. The last evening of 31 March is in, and half past midnight
+	 * on 1 April in Belgrade, which is still 31 March in UTC, is out: read off the machine the answer
+	 * would be the opposite.
+	 */
+	@Test
+	void aTeamMayBeEnteredFromTheWindowToTheThirtyFirstOfMarchInTheLeaguesZone() {
+		ZonedDateTime lastMinuteOfDecember = Instant.parse("2027-12-31T22:59:00Z").atZone(ZoneId.of("UTC"));
+		ZonedDateTime firstMinuteOfJanuary = Instant.parse("2027-12-31T23:00:00Z").atZone(ZoneId.of("UTC"));
+		ZonedDateTime lastEveningOfMarch = Instant.parse("2028-03-31T21:30:00Z").atZone(ZoneId.of("UTC"));
+		ZonedDateTime firstNightOfApril = Instant.parse("2028-03-31T22:30:00Z").atZone(ZoneId.of("UTC"));
+
+		assertThat(SeasonClock.aTeamMayBeEnteredAloneDuringTheSeason(lastMinuteOfDecember)).isFalse();
+		assertThat(SeasonClock.aTeamMayBeEntered(lastMinuteOfDecember)).as("the window").isTrue();
+		assertThat(SeasonClock.aTeamMayBeEnteredAloneDuringTheSeason(firstMinuteOfJanuary)).isTrue();
+		assertThat(SeasonClock.aTeamMayBeEntered(firstMinuteOfJanuary)).isTrue();
+		assertThat(SeasonClock.aTeamMayBeEntered(lastEveningOfMarch)).isTrue();
+		assertThat(SeasonClock.aTeamMayBeEntered(firstNightOfApril)).isFalse();
+		assertThat(SeasonClock.aTeamMayBeEntered(belgrade(2028, 6, 15, 12, 0, 0, 0))).as("June").isFalse();
+		assertThat(SeasonClock.aTeamMayBeEntered(belgrade(2028, 11, 20, 23, 59, 0, 0)))
+				.as("the eve of the window").isFalse();
+	}
+
+	/** The last day of the stretch is the last day an activation ranks, one day and not two. */
+	@Test
+	void theLastDayOfTheStretchIsTheLastDayAnActivationRanks() {
+		LocalDate last = SeasonClock.lastDayAnActivationRanks(2029);
+
+		assertThat(SeasonClock.aTeamMayBeEntered(last.atTime(23, 59).atZone(SeasonClock.ZONE))).isTrue();
+		assertThat(SeasonClock.aTeamMayBeEntered(last.plusDays(1).atStartOfDay(SeasonClock.ZONE))).isFalse();
+	}
+
+	/** January to March of 2026 is no season's stretch: there is no season 2026 (PDL P2). */
+	@Test
+	void theStretchIsNeverOfAYearBeforeTheFirstSeason() {
+		assertThat(SeasonClock.aTeamMayBeEntered(belgrade(2026, 2, 10, 12, 0, 0, 0))).isFalse();
+		assertThat(SeasonClock.aTeamMayBeEntered(belgrade(2027, 2, 10, 12, 0, 0, 0))).isTrue();
+	}
+
+	/**
+	 * THE SEASON ENTERED FOR: the next one in the window, the one being run from 1 January to 31 March
+	 * („Ako uđe, upisuju se bodovi do tada novom timu u toj godini”), and on other days the number the
+	 * portal always named. Half past midnight on 1 January in Belgrade is still 2027 in UTC.
+	 */
+	@Test
+	void theSeasonEnteredForIsTheOneBeingRunOnlyFromJanuaryToMarch() {
+		assertThat(SeasonClock.seasonATeamIsEnteredFor(belgrade(2027, 12, 10, 12, 0, 0, 0))).isEqualTo(2028);
+		assertThat(SeasonClock.seasonATeamIsEnteredFor(Instant.parse("2027-12-31T23:30:00Z").atZone(ZoneId.of("UTC"))))
+				.isEqualTo(2028);
+		assertThat(SeasonClock.seasonATeamIsEnteredFor(belgrade(2028, 2, 10, 12, 0, 0, 0))).isEqualTo(2028);
+		assertThat(SeasonClock.seasonATeamIsEnteredFor(belgrade(2028, 3, 31, 23, 0, 0, 0))).isEqualTo(2028);
+		assertThat(SeasonClock.seasonATeamIsEnteredFor(belgrade(2028, 4, 1, 0, 30, 0, 0))).isEqualTo(2029);
+	}
+
+	/**
+	 * A PROPOSED TEAM IS OF THE SEASON A TEAM WAS ENTERED FOR WHEN IT WAS SENT, whenever it is approved
+	 * (owner, 22.12.2026, PDL P13, (e)), and never of a season whose tables have frozen. Half past eleven at
+	 * night on 31 March in Belgrade and half past midnight on 1 April are the same day in UTC and one season
+	 * apart here.
+	 */
+	@Test
+	void aProposedTeamIsOfTheSeasonItWasSentForAndNeverOfAFrozenOne() {
+		ZonedDateTime inMarch = belgrade(2027, 3, 30, 12, 0, 0, 0);
+		ZonedDateTime inTheWindow = belgrade(2027, 12, 30, 12, 0, 0, 0);
+
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(inMarch, inMarch)).isEqualTo(2027);
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(inMarch, belgrade(2027, 4, 2, 12, 0, 0, 0))).isEqualTo(2027);
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(inMarch, belgrade(2027, 11, 30, 12, 0, 0, 0))).isEqualTo(2027);
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(
+				Instant.parse("2027-03-31T21:30:00Z").atZone(ZoneId.of("UTC")), belgrade(2027, 4, 2, 12, 0, 0, 0)))
+				.isEqualTo(2027);
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(
+				Instant.parse("2027-03-31T22:30:00Z").atZone(ZoneId.of("UTC")), belgrade(2027, 4, 2, 12, 0, 0, 0)))
+				.as("1 April in Belgrade, still 31 March in UTC")
+				.isEqualTo(2028);
+
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(inTheWindow, belgrade(2027, 12, 31, 12, 0, 0, 0))).isEqualTo(2028);
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(inTheWindow, belgrade(2028, 1, 5, 12, 0, 0, 0))).isEqualTo(2028);
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(inTheWindow, belgrade(2028, 4, 2, 12, 0, 0, 0))).isEqualTo(2028);
+
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(inMarch, belgrade(2028, 1, 1, 15, 59, 0, 0)))
+				.as("the tables of 2027 have not frozen yet").isEqualTo(2027);
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(inMarch, belgrade(2028, 1, 1, 16, 0, 0, 0)))
+				.as("and at 16:00 they have").isEqualTo(2028);
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(inMarch, belgrade(2029, 6, 1, 12, 0, 0, 0)))
+				.as("two seasons over").isEqualTo(2029);
+	}
 }

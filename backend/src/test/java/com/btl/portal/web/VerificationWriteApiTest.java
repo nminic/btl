@@ -15,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -1850,30 +1852,32 @@ class VerificationWriteApiTest {
 	}
 
 	/**
-	 * THE SEASON IS THE ONE TRANSFERS TAKE EFFECT IN, AND THE PORTAL HAS ALREADY GOT THIS
-	 * WRONG ONCE.
+	 * THE SEASON IS THE ONE A TEAM IS ENTERED FOR, WHICH IN MARCH IS THE ONE BEING RUN.
 	 *
-	 * <p>{@link SeasonClock#transfersTakeEffect} carries the measurement: „a team proposal
-	 * sent in December and approved on 5 January wrote the RUNNING season, and the team
-	 * counted that member's results from the middle of it" (06.09.2026). The clock stands in
-	 * March precisely so the two answers differ, and both numbers are asserted rather than
-	 * only the right one - otherwise this reads as „some season was written".
+	 * <p>Until 22.12.2026 this case stood on the opposite: approved in March, the team and its founder
+	 * started in the NEXT season ({@link SeasonClock#transfersTakeEffect}), and the measurement behind it
+	 * was that a team counted a member's results from the middle of a season (06.09.2026). The owner then
+	 * let a member with no team found one from 1 January to 31 March, the new team getting its members'
+	 * points of the whole year (PDL P13, the additions to „Od 1. januara do 31. marta član koji nema tim
+	 * sme da uđe u tim”), so a team approved on 15 March 2027 is a team of 2027 and its founder runs for
+	 * it from 2027. The clock still stands where the two answers differ, and both are asserted. Sent and
+	 * approved on one day here; the days apart are {@link #theTeamIsOfTheSeasonItsProposalWasSentFor}.
 	 */
 	@Test
-	void theTeamAndItsFounderBothStartInTheSeasonTransfersTakeEffectIn() throws Exception {
+	void theTeamAndItsFounderBothStartInTheSeasonATeamIsEnteredFor() throws Exception {
 		assertThat(SeasonClock.transfersTakeEffect(IN_MARCH.atZone(SeasonClock.ZONE)))
 				.isEqualTo(STARTS_IN);
-		assertThat(SeasonClock.seasonBeingPaidFor(IN_MARCH.atZone(SeasonClock.ZONE)))
+		assertThat(SeasonClock.seasonATeamIsEnteredFor(IN_MARCH.atZone(SeasonClock.ZONE)))
 				.isEqualTo(STILL_RUNNING);
 
 		assertThat(answer(TEAMS_MODERATOR, bojansTeam, true, null)).isEqualTo(200);
 
 		assertThat(db.sql("select first_season from team where name = ?")
-				.param(THE_TEAM).query(Integer.class).single()).isEqualTo(STARTS_IN);
+				.param(THE_TEAM).query(Integer.class).single()).isEqualTo(STILL_RUNNING);
 
 		assertThat(db.sql("select m.season_from from team_membership m join team t"
 						+ " on t.id = m.team_id where t.name = ?")
-				.param(THE_TEAM).query(Integer.class).single()).isEqualTo(STARTS_IN);
+				.param(THE_TEAM).query(Integer.class).single()).isEqualTo(STILL_RUNNING);
 	}
 
 	@Test
@@ -1938,10 +1942,12 @@ class VerificationWriteApiTest {
 	 * <p>The clock is moved INSIDE the window of 2027 because the rest of this file stands in March,
 	 * where the season on sale is the one being run and whether he holds the season on sale says all there is.
 	 * <b>The same founder in both states:</b> he holds 2027 alone and is refused with the season on
-	 * sale (2028) named; he holds 2028 as well and the same answer approves.
+	 * sale (2028) named; he holds 2028 as well and the same answer approves. The proposal is sent in the
+	 * same window, which is what makes 2028 the season he enters for.
 	 */
 	@Test
 	void aFounderWhoHasNotPaidTheSeasonOnSaleIsRefusedInTheOwnersWordsAndTheItemStays() throws Exception {
+		wasSent(bojansTeam, "2027-11-25T09:00:00Z");
 		clock.moveTo(Instant.parse("2027-11-30T09:00:00Z"));
 
 		db.sql("delete from membership where competitor_id = ? and season = 2028")
@@ -1968,24 +1974,82 @@ class VerificationWriteApiTest {
 	}
 
 	/**
-	 * THE SEASON ASKED IS THE ONE ON SALE AT THE DECISION, NOT THE ONE THE TEAM STARTS IN.
+	 * A TEAM IS OF THE SEASON ITS PROPOSAL WAS SENT FOR, AND SO IS ITS FOUNDER, WHENEVER IT IS APPROVED.
 	 *
-	 * <p>A proposal sent in December and approved on 2 January starts its team in 2029
-	 * ({@code transfersTakeEffect}), a season nobody can have paid for until the sale opens in
-	 * November. Asked of THAT season the moderator could approve nothing outside the window; asked of
-	 * the one on sale, which in January is the one being run, a founder who holds 2028 is approved.
-	 * The fixture's members hold 2027 and 2028 and nothing else, so a version that asks for the
-	 * team's own season is refused here.
+	 * <p>Owner, 22.12.2026 (PDL P13, (e) under „Od 1. januara do 31. marta član koji nema tim sme da uđe u
+	 * tim”): „Predlog novog tima poslat do 31. marta, a odobren posle, važi za tekuću sezonu: računa se dan
+	 * kad je predlog poslat, da član ne trpi zbog čekanja.” In the rows below the day of sending and the day
+	 * of the approval answer differently wherever they can, in both directions: sent in March and approved in
+	 * April or in the next window, sent in the window and approved in April. 23:30 of 31 March in Belgrade is
+	 * the last evening.
+	 *
+	 * <p><b>The last three rows are a proposal that waited until its season was over</b>, and what they hold
+	 * is my reasoning and not a decision: nothing is written into a season whose tables have frozen (16:00 of
+	 * 1 January), so the team is of the first season still open. Until that hour the season it was sent for is.
 	 */
-	@Test
-	void aProposalApprovedInJanuaryAsksTheSeasonBeingRunAndNotTheOneTheTeamStartsIn() throws Exception {
-		clock.moveTo(Instant.parse("2028-01-02T10:00:00Z"));
+	@ParameterizedTest(name = "sent {0}, approved {1}: {2}")
+	@CsvSource({
+			"2027-03-30T10:00:00Z, 2027-03-30T12:00:00Z, 2027",
+			"2027-03-30T10:00:00Z, 2027-04-02T10:00:00Z, 2027",
+			"2027-03-31T21:30:00Z, 2027-04-02T10:00:00Z, 2027",
+			"2027-03-31T21:30:00Z, 2027-11-30T10:00:00Z, 2027",
+			"2027-12-30T10:00:00Z, 2027-12-31T10:00:00Z, 2028",
+			"2027-12-30T10:00:00Z, 2028-01-02T10:00:00Z, 2028",
+			"2027-12-30T10:00:00Z, 2028-04-02T10:00:00Z, 2028",
+			"2027-03-30T10:00:00Z, 2028-01-01T14:59:00Z, 2027",
+			"2027-03-30T10:00:00Z, 2028-01-01T15:00:00Z, 2028",
+			"2027-03-30T10:00:00Z, 2028-04-02T10:00:00Z, 2028" })
+	void theTeamIsOfTheSeasonItsProposalWasSentFor(String sent, String approved, int season) throws Exception {
+		wasSent(bojansTeam, sent);
+		clock.moveTo(Instant.parse(approved));
 
 		assertThat(answer(TEAMS_MODERATOR, bojansTeam, true, null)).isEqualTo(200);
 		assertThat(db.sql("select first_season from team where name = ?")
 				.param(THE_TEAM).query(Integer.class).single())
-				.as("the team still starts the season after the one being run")
-				.isEqualTo(2029);
+				.as("the season the team begins in")
+				.isEqualTo(season);
+		assertThat(db.sql("select m.season_from from team_membership m join team t on t.id = m.team_id"
+						+ " where t.name = ?")
+				.param(THE_TEAM).query(Integer.class).list())
+				.as("and the season its founder runs for it from")
+				.containsExactly(season);
+	}
+
+	/**
+	 * AND THE SEASON THE FOUNDER MUST HOLD IS THAT ONE, not the season on sale on the day of the approval.
+	 *
+	 * <p>Sent in March 2027 and approved inside the window of the same year, when 2028 is what is sold: a
+	 * founder who holds 2027 alone is made one, because his team is of 2027 and 2027 is what he was asked
+	 * for when he sent it. Without 2027, on 2 April, he is refused with 2027 named, though 2028 is there.
+	 */
+	@Test
+	void theFounderIsAskedForTheSeasonHisProposalWasSentFor() throws Exception {
+		wasSent(bojansTeam, "2027-03-30T10:00:00Z");
+		clock.moveTo(Instant.parse("2027-04-02T10:00:00Z"));
+
+		db.sql("update membership set season = 2029 where competitor_id = ? and season = 2027")
+				.param(memberId(BOJAN)).update();
+
+		MockHttpServletResponse refused = decide(TEAMS_MODERATOR, bojansTeam, true, null);
+
+		assertThat(refused.getStatus()).isEqualTo(409);
+		assertThat(reasonIn(refused)).isEqualTo("Osnivač nije platio članarinu za sezonu 2027.");
+		assertThat(stateOf(bojansTeam)).isEqualTo("waiting");
+
+		/* And in the window, when what is sold is 2028, which he holds, it is still 2027 that he is told. */
+		clock.moveTo(Instant.parse("2027-11-30T09:00:00Z"));
+
+		assertThat(reasonIn(decide(TEAMS_MODERATOR, bojansTeam, true, null)))
+				.isEqualTo("Osnivač nije platio članarinu za sezonu 2027.");
+
+		db.sql("delete from membership where competitor_id = ? and season = 2028")
+				.param(memberId(BOJAN)).update();
+		db.sql("update membership set season = 2027 where competitor_id = ? and season = 2029")
+				.param(memberId(BOJAN)).update();
+
+		assertThat(answer(TEAMS_MODERATOR, bojansTeam, true, null)).isEqualTo(200);
+		assertThat(db.sql("select first_season from team where name = ?")
+				.param(THE_TEAM).query(Integer.class).single()).isEqualTo(2027);
 	}
 
 	// ----- comments, and the one refusal that needs no reason (ADL A64) -----------------
@@ -5441,12 +5505,21 @@ class VerificationWriteApiTest {
 				.params(memberNumber, name)
 				.query(Long.class).single();
 
+		/* SENT ON THE FIXTURE'S OWN DAY, and not on the machine's: the day it was sent decides the season of
+		   the team it becomes (PDL P13, 22.12.2026, (e)), and `now()` would make that a season of the year
+		   these cases happen to be run in. */
 		return db.sql("insert into verification (queue, competitor_id, subject, body,"
-						+ " team_proposal_id) values ('teams',"
-						+ " (select id from competitor where member_number = ?), ?, '', ?)"
+						+ " team_proposal_id, raised_at) values ('teams',"
+						+ " (select id from competitor where member_number = ?), ?, '', ?, ?)"
 						+ " returning id")
-				.params(memberNumber, name, proposal)
+				.params(memberNumber, name, proposal, Timestamp.from(clock.instant()))
 				.query(Long.class).single();
+	}
+
+	/** The day a proposal of a team was sent, moved to the one the case is about. */
+	private void wasSent(long card, String when) {
+		db.sql("update verification set raised_at = ? where id = ?")
+				.params(Timestamp.from(Instant.parse(when)), card).update();
 	}
 
 	/** A minimal event, no town chosen by anybody in particular and no races of its own -

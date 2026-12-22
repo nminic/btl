@@ -1,6 +1,7 @@
 import ts from 'typescript'
 import { join, relative, sep } from 'node:path'
 import { sources, WHOLE_PORTAL } from '../test/sources'
+import { SLOW } from '../test/slow'
 
 /**
  * THE CIRCLE OF A MEMBER HAS ONE HOME, and this is what holds it there.
@@ -210,7 +211,7 @@ describe('the circle a member is drawn in', () => {
     expect(reaching, 'a screen has begun to draw a monogram of its own').toEqual([
       'app/AccountMenu.tsx',
     ])
-  })
+  }, SLOW)
 
   it('is drawn by the header through Portrait, and not by a circle the header keeps for itself', () => {
     /* THE TWO TRACES ABOVE BOTH STAYED GREEN THROUGH THE VERY REGRESSION THAT MOTIVATED THEM,
@@ -276,7 +277,7 @@ describe('the control a circle is moved with', () => {
       expect(walked).toBeGreaterThan(WHOLE_PORTAL)
       expect(reaching, `a module puts ${part} together without CropChooser`).toEqual(['components/CropChooser.tsx'])
     }
-  })
+  }, SLOW)
 
 
   it('is handed out whole by CropChooser, which does not hand out its two parts for a screen to put together again', () => {

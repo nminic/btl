@@ -42,7 +42,8 @@ for (const language of ['sr', 'en'] as const) {
         const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect()
         const button = box('.lang__btn')
         const caret = box('.lang__caret')
-        const flag = box('.lang__btnflag')
+        /* THE DRAWN FLAG AND NOT ITS WRAPPER, so room the wrapper takes beside it counts as room (review of PR 939, N1). */
+        const flag = box('.lang__btnflag .lang__flag')
         const code = box('.lang__code')
         const edge = parseFloat(getComputedStyle(document.querySelector('.lang__btn') ?? document.body).borderRightWidth)
 

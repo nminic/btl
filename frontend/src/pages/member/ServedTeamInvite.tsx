@@ -3,7 +3,7 @@ import { useI18n } from '../../i18n/useI18n'
 import { useToday } from '../../clock/useClock'
 import { Resource } from '../../components/Resource'
 import { combinePair, useWhatIsWaiting } from '../../data/useResource'
-import { transfersTakeEffect } from '../../data/season'
+import { seasonATeamIsEnteredFor } from '../../data/season'
 import type { WhatIsWaiting } from '../../data/types'
 import { ServerSaid } from '../account/ServerSaid'
 import type { Answer } from '../account/askTheServer'
@@ -46,9 +46,9 @@ import { ActionButton } from '../../components/ActionButton'
  * <p><b>WHAT THIS SCREEN DOES NOT WORK OUT, AND EACH ABSENCE IS MEASURED.</b>
  *
  * <ul>
- * <li><b>The season.</b> The twin computes it (`transfersTakeEffect`) because it writes the
+ * <li><b>The season.</b> The twin computes it (`seasonATeamIsEnteredFor`) because it writes the
  * membership itself. This one writes nothing: `TeamJoiningWriteApi.takeHimIn` reads that same
- * method ON THE SERVER on the day of the answer, and the class note says at length why the
+ * method (`SeasonClock.seasonATeamIsEnteredFor`) ON THE SERVER on the day of the answer, and the class note says at length why the
  * season standing on the QUESTION is not the source of it. A season computed here would be a
  * second answer, and the two would differ across midnight on 31 December.
  * <li><b>Whether he is still a member, and whether the team still exists.</b> The route asks
@@ -164,7 +164,7 @@ function TheAnswer({
      when the route refused an acceptance the screen was drawn to allow: the fee was cancelled
      between the drawing and the press, and the read that would have named the season is the one
      this refusal outran. */
-  const season = waiting.seasonToPayFor ?? transfersTakeEffect(today)
+  const season = waiting.seasonToPayFor ?? seasonATeamIsEnteredFor(today)
 
   async function answer(team: number, accepted: boolean): Promise<void> {
     if (outstanding.current) {

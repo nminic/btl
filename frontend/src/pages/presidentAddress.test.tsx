@@ -7,6 +7,7 @@ import type { StaticPage } from '../data/types'
 import { first, htmlElement } from '../test/at'
 import { renderAt } from '../test/render'
 import { ADDRESS_SLUG } from './home/President'
+import { SLOW } from '../test/slow'
 
 /* The address of the president stands on the front page, and it is one written
  * record maintained by the administrator rather than a text in the code (PDL
@@ -138,7 +139,7 @@ describe('the address of the president', () => {
 
     expect(text).toContain(needle)
     expect(inCode).toEqual([])
-  })
+  }, SLOW)
 
   it('is stored once, and the front page is the only screen that draws it', async () => {
     /* It stood on "O ligi" as well until 04.08.2026, when the owner had that

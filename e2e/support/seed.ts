@@ -210,20 +210,38 @@ export type Made = {
 export type Somebody = { email: string; name: string }
 
 /**
- * WHETHER THE TRANSFER WINDOW IS OPEN ON EACH DAY OF THE SUITE, the one thing that decides whether a team can
- * exist that day: `POST /api/teams/direct` and `POST /api/teams` both answer 409 `theWindowIsShut` while it is
- * shut (`SeasonClock.transferWindowOpen`: from 15.10.2026 in 2026, from 21.11. in the years after).
+ * WHETHER THE TRANSFER WINDOW IS OPEN ON EACH DAY OF THE SUITE (`SeasonClock.transferWindowOpen`: from 15.10.2026 in
+ * 2026, from 21.11. in the years after, to 31.12.): what leaving a team, taking a member out of one, deleting one
+ * and moving from team to team ask, and nothing else. PDL P13, 22.12.2026: „prelazak iz tima u tim i izlazak ostaju
+ * samo u prelaznom roku do 31. decembra." On 15.03.2027 it is SHUT, and those four are refused with 409
+ * `theWindowIsShut` (a case of `teamEdits.e2e.ts` holds that), although a team may be made and entered that day: see
+ * `A_TEAM_MAY_BE_MADE_ON`, the table that decides that.
  *
  * <p>Written by hand because the list of cases is made BEFORE the stack is up (`playwright test --list` runs
  * ahead of the global setup, in the job), so which cases exist on a day cannot depend on the seed. THE SERVER
- * IS THE SOURCE OF TRUTH and this table is held to it by the case „the teams agree with the window of the
- * day" (`public.e2e.ts`): a day the table says is shut where the seed made a team, or open where the route said
- * `theWindowIsShut`, fails. `window.test.ts` holds that the table names every day of the suite and no other.
+ * IS THE SOURCE OF TRUTH and the tables are held to it by the case „the teams agree with the days" (`public.e2e.ts`).
+ * `addresses.test.ts` holds that each table names every day of the suite and no other.
  */
 export const THE_WINDOW_IS_OPEN_ON: Record<string, boolean> = {
   '2026-09-30': false,
   '2027-11-22': true,
   '2027-03-15': false,
+}
+
+/**
+ * WHETHER A TEAM CAN BE MADE ON EACH DAY OF THE SUITE, which is what decides whether the seed's team exists:
+ * `POST /api/teams/direct` and `POST /api/teams` answer 409 `theWindowIsShut` (the direct one) or 404 (the proposal
+ * of a member who is not let) while it cannot (`SeasonClock.aTeamMayBeEntered`: the transfer window, or from 1 January
+ * to 31 March).
+ *
+ * <p>PDL P13, 22.12.2026, (a): „Član bez tima od 1. januara do 31. marta sme i da osnuje nov tim („Prijavi tim”); nov
+ * tim dobija bodove svojih članova iz cele godine." So it is open on 15.03.2027, where `THE_WINDOW_IS_OPEN_ON` is
+ * shut, and shut on 30.09.2026, before the window of that year opens.
+ */
+export const A_TEAM_MAY_BE_MADE_ON: Record<string, boolean> = {
+  '2026-09-30': false,
+  '2027-11-22': true,
+  '2027-03-15': true,
 }
 
 /** The day ten days after the one of the run, as `YYYY-MM-DD`: an event of the calendar, counted from the day of the SUITE and never from `now()`. */

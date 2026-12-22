@@ -4,9 +4,13 @@
  * javnom posledicom.").
  *
  * <p><b>The day decides what can be measured, as in T1</b> (`teams.e2e.ts`): a team is made only while the transfer window
- * is open (PDL 26.09.2026, „Prozor za osnivanje tima vezuje oba pozivaoca"), which among the days of the suite is
- * 22.11.2027 (`THE_WINDOW_IS_OPEN_ON`). On that day T3 and T4 are measured whole; on a day the window is shut there is no
- * team to change, and T4 measures the shut half: the administration's „Novi tim" is refused, and the screen says why.
+ * is open (PDL 26.09.2026, „Prozor za osnivanje tima vezuje oba pozivaoca") or, since 22.12.2026, from 1 January to 31 March
+ * (P13: „Član bez tima od 1. januara do 31. marta sme i da osnuje nov tim"), which among the days of the suite is 22.11.2027 and
+ * 15.03.2027 (`A_TEAM_MAY_BE_MADE_ON`). On those days T3 and T4 are measured, but „Izbaci" takes a member out of a team and so
+ * needs the transfer window itself (`THE_WINDOW_IS_OPEN_ON`): on 15.03.2027 it is measured REFUSED, with leaving a team and
+ * deleting one (P13: „prelazak iz tima u tim i izlazak ostaju samo u prelaznom roku do 31. decembra"). On a day no team may be
+ * made there is no team to change, and T4 measures the shut half: the administration's „Novi tim" is refused, and the screen
+ * says why.
  *
  * <p><b>The decisions these cases hold</b>, by the words they are found with in PDL and ADL:
  * <ul>
@@ -40,17 +44,18 @@ import { aVisitor, aVisitorWith, open, untilItStopsTalking, type Visit } from '.
 import { Person } from './support/portal.ts'
 import { literally } from './support/reading.ts'
 import { aModeratorWith, digestIn, theDigestOf, theModeratorWithoutTheRight } from './support/profile.ts'
-import { THE_WINDOW_IS_OPEN_ON } from './support/seed.ts'
+import { A_TEAM_MAY_BE_MADE_ON, THE_WINDOW_IS_OPEN_ON } from './support/seed.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
 import { aCountry, aTeamOf, theCardOfTheItem, theTeamNamed, type PublicTeam } from './support/teams.ts'
 import { press, quiet, shown, withVisits } from './support/visits.ts'
 import { words } from './support/words.ts'
 
 const day = theDay()
+const teamMayBeMade = A_TEAM_MAY_BE_MADE_ON[day]
 const windowIsOpen = THE_WINDOW_IS_OPEN_ON[day]
 
-if (windowIsOpen === undefined) {
-  throw notMeasured(`${day} is a day of the suite and THE_WINDOW_IS_OPEN_ON does not say whether teams can be made on it`)
+if (teamMayBeMade === undefined || windowIsOpen === undefined) {
+  throw notMeasured(`${day} is a day of the suite and a table of the days does not say whether teams can be made on it`)
 }
 
 let state: State
@@ -186,8 +191,8 @@ async function theAdministrationSetsALogo(desk: Visit, team: PublicTeam, bytes: 
   return writesTo(desk.page, new RegExp(`^/api/teams/${String(team.id)}/logo$`), 'POST', panel.getByRole('button', { name: words('teamLogo.save'), exact: true }))
 }
 
-if (!windowIsOpen) {
-  test('T4 on a day the window is shut: the administration\'s „Novi tim" is refused, the screen says why, and no team appears', async ({ browser }) => {
+if (!teamMayBeMade) {
+  test('T4 on a day no team may be made: the administration\'s „Novi tim" is refused, the screen says why, and no team appears', async ({ browser }) => {
     const organizer = await aPaidMember(state, 'Organizator')
     const name = aTeamName('Zatvoren direktno')
     const desk = await aVisitor(browser, state, 'superadmin')
@@ -215,7 +220,7 @@ if (!windowIsOpen) {
   })
 }
 
-if (windowIsOpen) {
+if (teamMayBeMade) {
   test('T4, making and changing: „Novi tim" stands at once with its organizer told, and „Izmeni" moves the name, the address and the description at once, the third team untouched', async ({ browser }) => {
     test.setTimeout(300_000)
 
@@ -298,7 +303,7 @@ if (windowIsOpen) {
     })
   })
 
-  test('T4, the members: „Dodaj člana" puts him in at once and tells him alone, and „Izbaci" takes him out at once and tells him alone', async ({ browser }) => {
+  test('T4, the members: „Dodaj člana" puts him in at once and tells him alone, and where the transfer window is open „Izbaci" takes him out at once and tells him alone', async ({ browser }) => {
     test.setTimeout(300_000)
 
     const thirdsOrganizer = await aPaidMember(state, 'TreciVodja')
@@ -352,6 +357,11 @@ if (windowIsOpen) {
       expect(holding(await hisInbox(newcomer.person), name).length, 'the member who was added is not told once').toBe(1)
       expect(holding(await hisInbox(bystander.person), name), 'a member who was not added is told about it').toEqual([])
       expect(holding(await hisInbox(thirdsOrganizer.person), name), 'the organizer of another team is told about it').toEqual([])
+
+      if (!windowIsOpen) {
+        /* THE TRANSFER WINDOW IS SHUT (15.03.2027): a member is let in from 1 January to 31 March, and taking him out is the window's alone (PDL P13, 22.12.2026: „prelazak iz tima u tim i izlazak ostaju samo u prelaznom roku do 31. decembra"). */
+        return
+      }
 
       /* „IZBACI", with the question „Da" answers. */
       const told = (await hisInbox(newcomer.person)).length
@@ -609,4 +619,47 @@ if (windowIsOpen) {
       expect(await thePublicLogoOf(team.id), 'the administration\'s logo does not stand at once').toBe(theDigestOf(theirs))
     })
   })
+
+  if (!windowIsOpen) {
+    test('T4 on a day a team may be made and the transfer window is shut: „Izbaci", leaving a team and deleting one are refused with the reason, and nobody leaves or is told', async () => {
+      test.setTimeout(180_000)
+
+      const organizer = await aPaidMember(state, 'Organizator')
+      const newcomer = await aPaidMember(state, 'Dodat')
+      const bystander = await aPaidMember(state, 'Posmatrac')
+      const name = aTeamName('Zatvoren prelaz')
+      const team = await aTeamOf(state, name, organizer)
+      const admin = theSuperadmin(state)
+      const inTheTeam = async (): Promise<string[]> => {
+        const read: unknown = await (await fetch(`${state.portal}/api/competitors`, { signal: AbortSignal.timeout(30_000) })).json()
+
+        return (Array.isArray(read) ? read : []).flatMap((one: unknown) =>
+          typeof one === 'object' && one !== null && 'teamId' in one && one.teamId === team.id && 'memberNumber' in one ? [String(one.memberNumber)] : [],
+        )
+      }
+
+      /* A MEMBER IS LET IN on this day (the other half of the decision), so there is somebody to take out. */
+      expect((await admin.send('POST', `/api/teams/${String(team.id)}/members`, { memberNumber: newcomer.memberNumber })).status, 'the administration could not add a member with no team to a team from 1 January to 31 March').toBeLessThan(300)
+      expect(await inTheTeam(), 'the member the administration added is not in the team').toContain(newcomer.memberNumber)
+
+      const told = (await hisInbox(newcomer.person)).length
+
+      /* THE THREE ARE ONE DECISION, „izlazak": the administration's taking out, the member's own leaving, and the deleting of the team. */
+      const refusals = [
+        { what: '„Izbaci"', answer: await admin.send('DELETE', `/api/teams/${String(team.id)}/members/${newcomer.memberNumber}`) },
+        { what: 'leaving a team', answer: await newcomer.person.send('DELETE', `/api/teams/${String(team.id)}/membership`) },
+        { what: 'deleting a team', answer: await admin.send('DELETE', `/api/teams/${String(team.id)}`) },
+      ]
+
+      for (const { what, answer } of refusals) {
+        expect(answer.status, `what ${what} answered on a day the transfer window is shut: ${answer.text}`).toBe(409)
+        expect(answer.text, `${what} was refused without the reason`).toContain('theWindowIsShut')
+      }
+
+      expect(await inTheTeam(), 'the member left, or was taken out, on a day the transfer window is shut').toContain(newcomer.memberNumber)
+      expect(await theTeamNamed(state, name), 'the team was deleted on a day the transfer window is shut').toBeDefined()
+      expect((await hisInbox(newcomer.person)).length, 'the member was told about a leaving that was refused').toBe(told)
+      expect(holding(await hisInbox(bystander.person), name), 'a member who is not in the team is told about it').toEqual([])
+    })
+  }
 }

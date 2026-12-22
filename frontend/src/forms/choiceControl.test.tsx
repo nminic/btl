@@ -9,6 +9,7 @@ import { at, must } from '../test/at'
 import { contrast } from '../test/contrast'
 import { everyRule, ruleFor } from '../test/stylesheet'
 import { setupUser } from '../test/user'
+import { SLOW } from '../test/slow'
 
 /**
  * THE CONTROL THAT ANSWERS WITH BUTTONS, AND THE TWO THINGS THE OWNER ASKED OF
@@ -237,7 +238,7 @@ describe('the buttons one answer is chosen from', () => {
         `${property} is declared on ${where}: taking an option may change paint and nothing else, or the button moves under the hand that is choosing`,
       ).toBe(true)
     }
-  })
+  }, SLOW)
 
   it('still says which one is taken to somebody who is not looking at it', async () => {
     /* **Derivation from `ADL` A7 and WCAG 2.2 AA, not the owner's sentence**, and

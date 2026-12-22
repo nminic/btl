@@ -575,4 +575,30 @@ class TeamMembersByTheAdministrationTest {
 
 		sessions.put(email, session);
 	}
+
+	/** February of the season being run in the fixture's next season (2028), with the window shut. */
+	private static final Instant IN_FEBRUARY = Instant.parse("2028-02-10T10:00:00Z");
+
+	/**
+	 * FROM 1 JANUARY TO 31 MARCH THE ADMINISTRATION ADDS A MEMBER WITH NO TEAM, FOR THE SEASON BEING
+	 * RUN, AND TAKES NOBODY OUT. PDL P13, 22.12.2026: „Od 1. januara do 31. marta član koji nema tim sme
+	 * da uđe u tim; prelazak iz tima u tim i izlazak ostaju samo u prelaznom roku do 31. decembra”, and
+	 * the administration's door keeps „ista pravila kao inače” (23.11.2026).
+	 */
+	@Test
+	void inFebruaryAMemberWithNoTeamIsAddedForTheSeasonBeingRunAndNobodyIsTakenOut() throws Exception {
+		clock.moveTo(IN_FEBRUARY);
+
+		/* A session opened in the fixture's November has lapsed by February; opened again on the day. */
+		for (String email : List.copyOf(sessions.keySet())) {
+			openSession(email);
+		}
+
+		assertThat(add(MODERATOR_OVER_TEAMS, theTeamsKey, FREE).getStatus()).isEqualTo(204);
+		assertThat(membershipsOf(FREE)).containsExactly(THE_TEAM + " 2028 null null");
+
+		MockHttpServletResponse out = remove(MODERATOR_OVER_TEAMS, theTeamsKey, BEGUN);
+
+		assertThat(List.of(out.getStatus(), reasonIn(out))).isEqualTo(List.of(409, "theWindowIsShut"));
+	}
 }

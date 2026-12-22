@@ -517,6 +517,29 @@ describe('the screen „Timovi”', () => {
     server.stop()
   }, SLOW)
 
+  /* FROM 1 JANUARY TO 31 MARCH THE ADMINISTRATION MAKES A TEAM OF THE SEASON BEING RUN (owner, 22.12.2026,
+     PDL P13), so on 10 February 2027 the refusal of the founder's fee names 2027, not 2028. */
+  it('names the season being run when the route refuses the founder\'s fee on 10 February', async () => {
+    const server = serving([], (path, init) =>
+      path === '/api/teams/direct' && init?.method === 'POST' ? refused('theSeasonIsNotPaid', 409) : null,
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2027-02-10')
+    await table()
+
+    await user.click(screen.getByRole('button', { name: 'Novi tim' }))
+    const window = await screen.findByRole('dialog', { name: 'Novi tim' })
+    await user.type(within(window).getByLabelText(/^Naziv tima/), 'Zemunski trkači')
+    await user.type(within(window).getByLabelText(/^Mesto/), 'Zemun')
+    await user.selectOptions(within(window).getByLabelText(/^Država/), 'RS')
+    await user.selectOptions(within(window).getByLabelText(/^Organizator tima/), '000002')
+    await user.click(within(window).getByRole('button', { name: 'Sačuvaj' }))
+
+    expect(await within(window).findByText('Osnivač nije platio članarinu za sezonu 2027.')).toBeVisible()
+
+    server.stop()
+  }, SLOW)
+
   it('saves the data of a team through the route of the old screen, and sends the organizer only when it moved', async () => {
     const sent: unknown[] = []
     /* The seat of Dunavski trkači names nobody, and its founder leads it by the rule. */

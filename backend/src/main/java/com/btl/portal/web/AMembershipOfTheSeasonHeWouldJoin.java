@@ -21,10 +21,11 @@ import java.time.ZonedDateTime;
  * <p><b>THE SEASON IS {@link JoiningATeam#seasonHeWouldJoin}, READ ONCE FROM THE MOMENT THE DOOR
  * WAS KNOCKED ON AND NEVER SPELT HERE.</b> That is {@code SeasonClock.seasonBeingPaidFor}: the
  * next season inside the transfer window, which is what the decision means by „sezona za koju se
- * plaća", and the season being run outside it. Outside the window every door but one is shut
- * before this is asked, and the one that is not (a moderator approving a team proposed in the
- * window) is then asking whether the founder holds the season on sale, which every member whose
- * fee stands holds. So the same question serves all six doors without a branch on the window.
+ * plaća", and the season being run outside it. <b>The founding of a team is the one door that names
+ * the season itself</b> ({@link #holds(long, int)}), because a proposal is approved on a day of the
+ * moderator's and is a team of the season it was SENT for (owner, 22.12.2026, PDL P13, (e): „računa
+ * se dan kad je predlog poslat, da član ne trpi zbog čekanja”); on the day it was sent the two are
+ * one number, which is the season he was asked to have paid when he sent it.
  *
  * <p><b>THE QUESTION IS THE KEY AND NOT THE BASIS.</b> {@code membership_one_a_season} is
  * {@code (competitor_id, season)}, so a row of any basis (paid, freed of the fee by the Managing
@@ -52,10 +53,19 @@ class AMembershipOfTheSeasonHeWouldJoin {
 		this.db = db;
 	}
 
-	/** Whether he holds a row of that season, asked at that moment. */
+	/** Whether he holds a row of the season he would join at that moment. */
 	boolean holds(long competitor, ZonedDateTime at) {
+		return holds(competitor, season(at));
+	}
+
+	/**
+	 * Whether he holds a row of a season the caller has worked out: the founding of a team, whose season is
+	 * the one its proposal was sent for and not the one of the moment it is approved
+	 * ({@code SeasonClock.seasonAProposedTeamIsOf}).
+	 */
+	boolean holds(long competitor, int season) {
 		return db.sql("select " + heHoldsIt("?"))
-				.params(competitor, JoiningATeam.seasonHeWouldJoin(at))
+				.params(competitor, season)
 				.query(Boolean.class)
 				.single();
 	}

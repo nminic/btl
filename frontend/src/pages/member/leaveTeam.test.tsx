@@ -1111,6 +1111,32 @@ describe('leaving a team from the membership screen', () => {
   })
 
   /**
+   * FROM 1 JANUARY TO 31 MARCH THE PANEL SPEAKS BY HIS STATE (owner, 22.12.2026, PDL P13, the additions
+   * to „Od 1. januara do 31. marta član koji nema tim sme da uđe u tim”: „Moja članarina” od 1. januara
+   * piše dve rečenice po stanju). A member with no team is told the door is open until 31 March and how
+   * he gets in; a member in a team is told the window is shut and when it opens, and is offered no way
+   * out. On 1 April the member with no team is told the window is shut as well.
+   */
+  it.each([
+    ['2027-02-10', 'in no team', true],
+    ['2027-02-10', 'in a team', false],
+    ['2027-04-01', 'in no team', false],
+  ])('on %s tells a member %s by his state: open to him %s', async (day, who, open) => {
+    ;({ stop } = aServerThatIsLeft(did, who === 'in no team' ? NO_TEAM : ME))
+
+    renderAt('/sr/moja-clanarina', 'competitor', (who === 'in no team' ? NO_TEAM : ME).memberNumber, undefined, day)
+
+    const said = await screen.findByText(open ? sr.membership.transferAlone : sr.membership.transferShut, undefined, {
+      timeout: SLOW,
+    })
+
+    expect(said).toBeInTheDocument()
+    expect(screen.queryByText(open ? sr.membership.transferShut : sr.membership.transferAlone)).not.toBeInTheDocument()
+    expect(screen.queryByText(sr.membership.askToJoin) !== null).toBe(open)
+    expect(screen.queryByRole('button', { name: sr.membership.leaveTeam })).not.toBeInTheDocument()
+  })
+
+  /**
    * AND A MEMBER WHO IS IN NO TEAM IS OFFERED NOTHING, ON A DAY THE WINDOW IS OPEN.
    *
    * <p>The day matters: tested outside the window this case would pass on the window rather

@@ -5,10 +5,14 @@
  * <p><b>The day decides what can be measured, and the server is the source of truth for it.</b> PDL: „Prelazni rok traje
  * od 15. oktobra do 31. decembra i drži sve što menja sastav tima: ulazak u tim, izlazak, osnivanje i brisanje tima."
  * (29.09.2026), „Sve što se otvaralo 11.11. pomera se na 21.11." (10.11.2026, the window of the teams from 21 November),
- * and for 2026 „prelazni rok za timove ostaje otvoren od 15.10.2026". So the window is shut on 30.09.2026 and on
- * 15.03.2027 and open on 22.11.2027, which is `THE_WINDOW_IS_OPEN_ON`, held to the server by `public.e2e.ts`. On a shut
- * day T1 measures the shut half (no „Prijavi tim", the sentence in its place, and the route refusing), and T2 does not
- * exist: no team can be made, by anybody (PDL 26.09.2026, „Prozor za osnivanje tima vezuje oba pozivaoca").
+ * and for 2026 „prelazni rok za timove ostaje otvoren od 15.10.2026". And since 22.12.2026 (P13): „Član bez tima od 1.
+ * januara do 31. marta sme i da osnuje nov tim („Prijavi tim”); nov tim dobija bodove svojih članova iz cele godine." and
+ * „Od 1. januara do 31. marta član koji nema tim sme da uđe u tim; prelazak iz tima u tim i izlazak ostaju samo u
+ * prelaznom roku do 31. decembra." So a team may be made on 15.03.2027 and on 22.11.2027 and not on 30.09.2026, which is
+ * `A_TEAM_MAY_BE_MADE_ON`, held to the server by `public.e2e.ts`. On a day none may be made T1 measures the shut half (no
+ * „Prijavi tim", the sentence in its place, and the route refusing), and T2 does not exist: no team can be made, by
+ * anybody (PDL 26.09.2026, „Prozor za osnivanje tima vezuje oba pozivaoca"). On 15.03.2027 the founder is counted from
+ * the season being run, and on 22.11.2027 from the one after it.
  *
  * <p><b>The decisions these cases hold</b>, by the words they are found with in PDL:
  * <ul>
@@ -36,26 +40,28 @@ import { aMark, aPaidMember, type Member } from './support/league.ts'
 import { aVisitor, aVisitorWith, open, type Visit } from './support/opening.ts'
 import { aModeratorWith, theModeratorWithoutTheRight } from './support/profile.ts'
 import { literally, theCellUnder, theRowWith } from './support/reading.ts'
-import { THE_WINDOW_IS_OPEN_ON } from './support/seed.ts'
+import { A_TEAM_MAY_BE_MADE_ON, THE_WINDOW_IS_OPEN_ON } from './support/seed.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
 import { aCountry, aTeamOf, theCardOfTheItem, theTeamNamed } from './support/teams.ts'
 import { press, quiet, shown, withVisits } from './support/visits.ts'
 import { words } from './support/words.ts'
 
 const day = theDay()
+const teamMayBeMade = A_TEAM_MAY_BE_MADE_ON[day]
 const windowIsOpen = THE_WINDOW_IS_OPEN_ON[day]
 
-if (windowIsOpen === undefined) {
-  throw notMeasured(`${day} is a day of the suite and THE_WINDOW_IS_OPEN_ON does not say whether teams can be made on it`)
+if (teamMayBeMade === undefined || windowIsOpen === undefined) {
+  throw notMeasured(`${day} is a day of the suite and a table of the days does not say whether teams can be made on it`)
 }
 
 /**
- * THE SEASON A CHANGE OF TEAM TAKES EFFECT IN, on the one day it is asked (22.11.2027): the season after the day's
- * („Sezona od koje član trči za tim je prva koja nije počela, dakle naredna godina, kog god dana da je upis.", 06.09.2026).
- * The running season is the day's year.
+ * THE SEASON A CHANGE OF TEAM TAKES EFFECT IN. Inside the transfer window it is the season after the day's („Sezona od koje
+ * član trči za tim je prva koja nije počela, dakle naredna godina, kog god dana da je upis.", 06.09.2026); from 1 January to
+ * 31 March it is the season being run (PDL P13, 22.12.2026: „nov tim dobija bodove svojih članova iz cele godine"), which is
+ * `SeasonClock.seasonATeamIsEnteredFor`. The running season is the day's year.
  */
 const running = Number(day.slice(0, 4))
-const takesEffect = running + 1
+const takesEffect = windowIsOpen ? running + 1 : running
 
 let state: State
 
@@ -117,8 +123,8 @@ async function writesTo(page: Page, path: RegExp, method: string, control: Retur
   return answered
 }
 
-if (!windowIsOpen) {
-  test('T1 on a day the window is shut: no „Prijavi tim", the sentence in its place, and the route refuses the proposal', async ({ browser }) => {
+if (!teamMayBeMade) {
+  test('T1 on a day no team may be made: no „Prijavi tim", the sentence in its place, and the route refuses the proposal', async ({ browser }) => {
     test.setTimeout(180_000)
 
     const member = await aPaidMember(state, 'Predlagac')
@@ -139,8 +145,8 @@ if (!windowIsOpen) {
   })
 }
 
-if (windowIsOpen) {
-  test('T1: a member proposes a team, it is nowhere until a moderator approves it, then it is public with its founder counted from the next season, and he alone is told', async ({ browser }) => {
+if (teamMayBeMade) {
+  test('T1: a member proposes a team, it is nowhere until a moderator approves it, then it is public with its founder counted from the season he enters it for, and he alone is told', async ({ browser }) => {
     test.setTimeout(300_000)
 
     const founder = await aPaidMember(state, 'Osnivac')
@@ -242,7 +248,7 @@ if (windowIsOpen) {
       /* The one decided is a team now, so its row says no proposal waits in it. */
       await expect(moderator.page.getByRole('row').filter({ hasText: name }).getByRole('button', { name: new RegExp(`^${literally(words('teamTable.approveProposal'))}`) }), 'the proposal decided still waits in the table').toHaveCount(0)
 
-      /* PUBLIC, WITH ITS FOUNDER, COUNTED FROM THE SEASON AFTER THE DAY. */
+      /* PUBLIC, WITH ITS FOUNDER, COUNTED FROM THE SEASON HE ENTERS IT FOR (the one after the day inside the window, the running one from 1 January to 31 March). */
       const team = await theTeamNamed(state, name)
 
       if (team === undefined) {
@@ -263,7 +269,8 @@ if (windowIsOpen) {
 
       const now = theRowWith(theTableOfTeams(visitor.page), name)
 
-      expect(await theCellUnder(theTableOfTeams(visitor.page), now, words('teams.columns.members')), `the team counts its founder in the running season ${String(running)}`).toBe('0')
+      /* Counted from the season after the day inside the window (so 0 in the running one), and from the running season where the founder enters it (so 1). */
+      expect(await theCellUnder(theTableOfTeams(visitor.page), now, words('teams.columns.members')), `the team counts its founder in the running season ${String(running)} as the day says it should not or should`).toBe(takesEffect === running ? '1' : '0')
       quiet(visitor, 'a visitor reading the approved team')
 
       /* HE ALONE IS TOLD. */

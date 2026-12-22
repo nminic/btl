@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.ZonedDateTime;
 import java.util.List;
@@ -129,13 +130,13 @@ import java.util.Optional;
  * {@code team}, {@code team_membership} or a {@code message}.
  * <li><b>{@code first_season}, AND THE SCHEMA IS WHY RATHER THAN THIS CLASS.</b> The owner
  * decided on 05.09.2026 that „Obracun bodova tima pocinje 1. januara naredne sezone", and
- * V11 turned that into a column ON THE TEAM with the reason written beside the proposal:
- * a proposal carries „no {@code first_season}, because which season a team starts in is
- * decided by when it is APPROVED and not by when it was asked for." So the number is the
- * approval's to work out, from the window it is approved in, and answering it here would
- * be a SECOND home for it that is free to be wrong: a proposal sent on 31 December and
- * approved on 2 January would carry one number and be written with another. What this
- * route does carry of that decision is the half that is its own - the window, below.
+ * V11 turned that into a column ON THE TEAM, so a proposal carries no {@code first_season}.
+ * The number is still the approval's to write, <b>but since 22.12.2026 it is worked out of the
+ * day the proposal was SENT</b> (PDL P13, (e): „računa se dan kad je predlog poslat, da član ne
+ * trpi zbog čekanja”), which reverses V11's „decided by when it is APPROVED and not by when it
+ * was asked for" - named here because a merged migration is immutable (ADL A2). What this route
+ * owes it is therefore the moment, {@code verification.raised_at}, written off the same clock
+ * reading that opened the door; the season itself has one home, the approval.
  * <li><b>A change to a team that already exists.</b> V11 puts it in this same table, told
  * apart by {@code team_id} being filled („Izmena tima ide u isti red za verifikaciju kao i
  * predlog novog tima, uz oznaku sta je sta", owner, 04.09.2026). This route writes new
@@ -281,9 +282,9 @@ import java.util.Optional;
  * of it here would be the server writing the portal's Serbian.
  *
  * <p><b>Everything else about that row is the schema's and is not written here.</b>
- * {@code state} is {@code waiting} by V9's default, {@code raised_at} is V9's
- * {@code now()}, and {@code right_code} is generated from the queue - so a row cannot
- * stand in a tab nobody has the right to moderate. The queue is {@code teams}, which is
+ * {@code state} is {@code waiting} by V9's default and {@code right_code} is generated from
+ * the queue - so a row cannot stand in a tab nobody has the right to moderate. (The one thing
+ * that is written, since 22.12.2026, is {@code raised_at}: see {@code first_season} above.) The queue is {@code teams}, which is
  * the only value {@code verification_only_the_teams_queue_carries_a_proposal} lets a row
  * with a proposal carry.
  *
@@ -567,7 +568,7 @@ class TeamWriteApi {
 			return no(HttpStatus.BAD_REQUEST, THE_TEXT_IS_TOO_LONG);
 		}
 
-		return inOneTransaction.execute(committing -> write(me, null, typed, address));
+		return inOneTransaction.execute(committing -> write(me, null, typed, address, now));
 	}
 
 	/**
@@ -653,7 +654,7 @@ class TeamWriteApi {
 				return no(HttpStatus.BAD_REQUEST, THE_TEXT_IS_TOO_LONG);
 			}
 
-			return write(me, id.value(), typed, address);
+			return write(me, id.value(), typed, address, now);
 		});
 	}
 
@@ -1102,7 +1103,7 @@ class TeamWriteApi {
 	 * {@code team_slug_unique}, and what it protects against is two APPROVALS, which is a
 	 * different increment's race to lose.
 	 */
-	private ResponseEntity<?> write(long me, Long team, Proposed typed, String address) {
+	private ResponseEntity<?> write(long me, Long team, Proposed typed, String address, ZonedDateTime now) {
 		Optional<Long> country = countryKey(typed.country());
 
 		if (country.isEmpty()) {
@@ -1145,19 +1146,23 @@ class TeamWriteApi {
 				.single();
 
 		/* AND THE TAB IT WAITS IN, which is the only one a row carrying a proposal may
-		   stand in (`verification_only_the_teams_queue_carries_a_proposal`). `state`,
-		   `raised_at` and `right_code` are left to V9 - a state written here would be a
-		   second home for „waiting", and a moment read off this server would be a second
-		   home for what time it is. */
-		db.sql("insert into verification (queue, competitor_id, subject, body, team_proposal_id)"
-						+ " values ('teams', ?, ?, ?, ?)")
+		   stand in (`verification_only_the_teams_queue_carries_a_proposal`). `state` and
+		   `right_code` are left to V9 - a state written here would be a second home for „waiting".
+
+		   `raised_at` IS THE MOMENT THE DOOR WAS ASKED ABOUT, and not V9's own `now()`: since
+		   22.12.2026 the day a proposal was sent decides the season of the team it becomes (PDL P13,
+		   (e), `SeasonClock.seasonAProposedTeamIsOf`), so the moment that let him in and the moment on
+		   the row have to be one. Left to the database, a proposal let in at the last second of
+		   31 March could be written down as sent on 1 April, and its team would be of the next season. */
+		db.sql("insert into verification (queue, competitor_id, subject, body, team_proposal_id, raised_at)"
+						+ " values ('teams', ?, ?, ?, ?, ?)")
 				/* NOTHING IN `body`, since 23.11.2026. It carried the note to the moderator
 				   („Zasto ovaj tim"), and the note went from the form (PDL P13, „[ODLUKE
 				   23.11.2026 ...]", point 2). The description is the team's and stays on the
 				   proposal alone, where an approval copies it from and where the queue reads it
 				   for the card (`VerificationApi`): written here as well it would be one text
 				   with two homes. V9 makes `body` NOT NULL and blankable. */
-				.params(me, name, "", proposal)
+				.params(me, name, "", proposal, Timestamp.from(now.toInstant()))
 				.update();
 
 		return ResponseEntity.status(HttpStatus.CREATED)

@@ -25,9 +25,10 @@ import java.util.Optional;
  *
  * <ol>
  * <li><b>The founder is in the team at once.</b> PDL P13, owner 05.09.2026: „Odmah ulazi u tim, ne
- * moze da pravi nove timove vise dok je u tom timu". The membership begins in the season a change
- * of team takes effect in, which the same entry derives: „{@code teamSince} osnivača je naredna
- * sezona", so the team scores nothing before 1 January.
+ * moze da pravi nove timove vise dok je u tom timu". The membership begins in the team's first
+ * season, which each door works out: the season a team was entered for on the day the proposal was
+ * sent ({@code SeasonClock.seasonAProposedTeamIsOf}), and for the administration, which sends nothing
+ * and waits for nobody, the one of the moment it presses ({@code SeasonClock.seasonATeamIsEnteredFor}).
  * <li><b>He is written as its founder</b> ({@code team.founder_id}, V125), which the rule of who leads reads
  * after the seat (owner, PDL 20.12.2026, R2: „posle njegovog izlaska vodi osnivač ako je član"), and
  * <li><b>He sits in the seat</b> ({@code team.admin_id}): PDL P13, „Administrator tima je onaj ko
@@ -89,14 +90,15 @@ class FoundingATeam {
 	 * <ul>
 	 * <li><b>A membership that ends at or after the season he would join stands in the way</b>, so a
 	 * member somebody wrote ahead for a later season is in a team too.
-	 * <li><b>The season he holds is the one on sale at this moment</b>
-	 * ({@link AMembershipOfTheSeasonHeWouldJoin}), and NOT {@code season}: in January that names a
-	 * season nobody can have paid for yet.
+	 * <li><b>The season he has to hold is the one the team would take him in for</b>
+	 * ({@link AMembershipOfTheSeasonHeWouldJoin}), {@code season} itself. For a proposal that is the
+	 * season he was asked to have paid when he sent it, so a proposal of March approved in November
+	 * does not ask him for a season he is not entering for.
 	 * </ul>
 	 *
-	 * @param season the season the team would take him in for, {@code SeasonClock.transfersTakeEffect}
+	 * @param season the season the team would take him in for, as {@link #found} writes it
 	 */
-	Optional<Obstacle> obstacle(long founder, String name, int season, ZonedDateTime now) {
+	Optional<Obstacle> obstacle(long founder, String name, int season) {
 		if (Boolean.TRUE.equals(db.sql("select exists(select 1 from team where slug = ?)")
 				.param(EventAddress.written(name)).query(Boolean.class).single())) {
 			return Optional.of(Obstacle.THE_NAME_IS_TAKEN);
@@ -108,7 +110,7 @@ class FoundingATeam {
 			return Optional.of(Obstacle.HE_IS_ALREADY_IN_A_TEAM);
 		}
 
-		if (!holdsTheSeason.holds(founder, now)) {
+		if (!holdsTheSeason.holds(founder, season)) {
 			return Optional.of(Obstacle.HE_HAS_NOT_PAID);
 		}
 

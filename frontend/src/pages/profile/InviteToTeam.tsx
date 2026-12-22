@@ -4,7 +4,7 @@ import { SYMBOL } from '../../app/actionSymbol'
 import { ActionButton } from '../../components/ActionButton'
 import { Unreadable } from '../../components/Unreadable'
 import { teamOf } from '../../data/derive'
-import { inYearlyWindow } from '../../data/season'
+import { aTeamMayBeEntered } from '../../data/season'
 import { readerAdministers } from '../../data/teamAdmin'
 import type { Competitor, Team } from '../../data/types'
 import { useI18n } from '../../i18n/useI18n'
@@ -85,7 +85,7 @@ export function InviteToTeam({
     team === undefined ||
     !readerAdministers(team, competitors, reader) ||
     teamOf(competitor) !== null ||
-    !inYearlyWindow(today)
+    !aTeamMayBeEntered(today)
   ) {
     return null
   }

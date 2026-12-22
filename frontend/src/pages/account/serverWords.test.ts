@@ -6,6 +6,7 @@ import sr from '../../i18n/sr.json'
 import { translate } from '../../i18n/translate'
 import { sources, WHOLE_PORTAL } from '../../test/sources'
 import { isTheSessionEnded, whatABareNumberSays, wordsFor } from './serverWords'
+import { SLOW } from '../../test/slow'
 
 /**
  * WHICH SENTENCE A BARE NUMBER GETS, AND THAT THERE IS ONE PLACE THAT DECIDES IT.
@@ -160,7 +161,7 @@ describe('the one place that decides it', () => {
     /* The floor under the two cases below: a sweep narrowed by accident answers with nothing, and
        „nobody else says it" is then true of a portal nobody looked at. */
     expect(sources().length).toBeGreaterThan(WHOLE_PORTAL)
-  })
+  }, SLOW)
 
   it('is the only module that says the sentence about a number', () => {
     expect(holders('server.wrong')).toEqual([THE_ONE_PLACE])

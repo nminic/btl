@@ -418,7 +418,7 @@ class TeamAdministrationWriteApi {
 	private ResponseEntity<?> making(Changed typed) {
 		ZonedDateTime now = ZonedDateTime.now(clock);
 
-		if (!SeasonClock.transferWindowOpen(now)) {
+		if (!SeasonClock.aTeamMayBeEntered(now)) {
 			return no(HttpStatus.CONFLICT, THE_WINDOW_IS_SHUT);
 		}
 
@@ -455,8 +455,11 @@ class TeamAdministrationWriteApi {
 		}
 
 		String name = typed.name().strip();
-		int season = SeasonClock.transfersTakeEffect(now);
-		Optional<FoundingATeam.Obstacle> obstacle = founding.obstacle(organizer.get(), name, season, now);
+		/* THE MOMENT OF THE PRESS, and not of anything sent before it: there is no proposal at this door
+		   and nobody waits at it, so „dan kad je predlog poslat” (owner, 22.12.2026, PDL P13, (e)) and the
+		   day the team is made are one day here. */
+		int season = SeasonClock.seasonATeamIsEnteredFor(now);
+		Optional<FoundingATeam.Obstacle> obstacle = founding.obstacle(organizer.get(), name, season);
 
 		if (obstacle.isPresent()) {
 			return no(HttpStatus.CONFLICT, switch (obstacle.get()) {
@@ -521,7 +524,7 @@ class TeamAdministrationWriteApi {
 
 		ZonedDateTime now = ZonedDateTime.now(clock);
 
-		if (!SeasonClock.transferWindowOpen(now)) {
+		if (!SeasonClock.aTeamMayBeEntered(now)) {
 			return no(HttpStatus.CONFLICT, THE_WINDOW_IS_SHUT);
 		}
 
@@ -550,7 +553,7 @@ class TeamAdministrationWriteApi {
 		String team = nameOf(id);
 
 		tellHim(member, theAddingReads(team),
-				theAddingBodyReads(team, SeasonClock.transfersTakeEffect(now), whoLeadsItBut(id, member, now),
+				theAddingBodyReads(team, SeasonClock.seasonATeamIsEnteredFor(now), whoLeadsItBut(id, member, now),
 						him.get().gender()));
 
 		TeamJoiningWriteApi.theOtherTeamsThatAskedHim(db, member, id, him.get().name(), him.get().gender(),

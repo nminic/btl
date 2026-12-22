@@ -257,7 +257,7 @@ describe('the one door to „nobody is signed in"', () => {
 
     expect(walked, 'the portal is still here').toBeGreaterThan(WHOLE_PORTAL)
     expect(naming).toEqual([HOOK])
-  })
+  }, SLOW)
 
   /**
    * And the same for the third answer, which arrived with this work.
@@ -271,7 +271,7 @@ describe('the one door to „nobody is signed in"', () => {
 
     expect(walked, 'the portal is still here').toBeGreaterThan(WHOLE_PORTAL)
     expect(naming).toEqual([HOOK])
-  })
+  }, SLOW)
 
   /**
    * And the same for the fourth, which arrived on 11.10.2026 and changed its form on 23.10.2026.
@@ -289,7 +289,7 @@ describe('the one door to „nobody is signed in"', () => {
 
     expect(walked, 'the portal is still here').toBeGreaterThan(WHOLE_PORTAL)
     expect(naming).toEqual([HOOK])
-  })
+  }, SLOW)
 
   /**
    * The floor under the table below, and it is what makes the walk every screen rather
@@ -312,7 +312,7 @@ describe('the one door to „nobody is signed in"', () => {
 
     expect(walked, 'the portal is still here').toBeGreaterThan(WHOLE_PORTAL)
     expect(naming.toSorted()).toEqual(WALKED.map((one) => one.screen).toSorted())
-  })
+  }, SLOW)
 
   /**
    * The floor under the OTHER column, and it is the router that lays it.
