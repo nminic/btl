@@ -616,6 +616,22 @@ describe('answering a served invitation into a team', () => {
     SLOW,
   )
 
+  /* FROM 1 JANUARY TO 31 MARCH A MEMBER WITH NO TEAM MAY ENTER ONE (owner, 22.12.2026, PDL P13), so
+     „Prihvati" is offered in February and held back again on 1 April. */
+  it.each([
+    ['2027-02-10', true],
+    ['2027-04-01', false],
+  ])(
+    'on %s offers „Prihvati": %s',
+    async (day, offered) => {
+      aServerWhere(waitingWhere())
+      await openTheQuestion(day)
+
+      expect(anyAcceptButton() !== null).toBe(offered)
+    },
+    SLOW,
+  )
+
   it(
     'holds „Prihvati" back outside the transfer window and keeps „Odbij" beside the sentence',
     async () => {
