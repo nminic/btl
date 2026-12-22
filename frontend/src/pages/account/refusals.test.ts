@@ -33,6 +33,7 @@ import {
   WHEN_CANCELLING,
   WHEN_CHANGING_TO_THE_EXEMPTION,
   WHEN_GRANTING_AN_EXEMPTION,
+  WHEN_PAYING_OVER_THE_EXEMPTION,
 } from '../admin/memberMembership'
 import {
   WHEN_DELETING_A_TEAM,
@@ -491,18 +492,6 @@ const NOT_YET_ON_ANY_SCREEN: Record<string, string[]> = {
      PDL 14.11.2026), so the entry went, as the case at the bottom of this file requires. */
 }
 
-/**
- * A REASON A ROUTE BORROWS FOR AN ACT NO SCREEN SENDS ANY MORE, by the file of the route.
- *
- * <p>`MemberMembershipApi` books a payment over the exemption (`PUT`) in `PaymentApi`'s words. That act was an option of the
- * row on the old screen „Članovi”, which went in phase 5d of „Takmičari” (21.12.2026), and the new screen never offered it;
- * the route still answers it. Two directions keep this honest, below: a name the route does not borrow fails, and so does
- * a name a screen of its line answers, so the entry goes on the day the act has a screen again.
- */
-const BORROWED_FOR_AN_ACT_WITH_NO_SCREEN: Record<string, string[]> = {
-  'MemberMembershipApi.java': ['theMethodIsNotKnown'],
-}
-
 describe('the reasons the server can name', () => {
   const routes: [file: string, screens: Record<string, string>[], howMany: number][] = [
     /* The counts are here so that a regular expression which stopped matching cannot
@@ -731,16 +720,19 @@ describe('the reasons the server can name', () => {
        FOURTEEN SINCE 25.10.2026: a booking may name a line of a bank statement („Potvrdi", owner,
        25.10.2026), and the line can be unknown, settled, of another amount, or dinars for a member billed
        in euro. Answered on the screen „Takmičari”, the only screen that sends a line. */
+    /* AND A PAYMENT WRITTEN OVER AN EXEMPTION in „Sve sezone” of that screen (`MemberMembershipApi`, PUT) is booked by
+       the same booking and refused in these words, so its map is registered here as well. */
     /* FIFTEEN SINCE 19.12.2026: a payment that stands over a season the member left is refused, the way back being
        the reactivation on it (`thePaymentOfTheSeasonStands`). */
     /* SIXTEEN SINCE 20.12.2026: one transfer gives one surplus, and a second one out of the same line is refused
        (`theStatementLineHasGivenItsSurplus`, V126). */
     ['PaymentApi.java',
-      [WHEN_BOOKING_A_PAYMENT], 16],
+      [WHEN_BOOKING_A_PAYMENT, WHEN_PAYING_OVER_THE_EXEMPTION], 16],
     /* ADDED 19.10.2026 WITH THE OPTIONS ON THE MEMBER'S ROW (PDL P8, 18.10.2026): a season cancelled,
        or its basis changed. Four constants and four reasons, and three acts on one address, each with
        the map of what it can meet: `DELETE` cannot name a change, so `thisChangeIsNotOffered` is not on
-       the cancellation's. The third act, a payment over the exemption, has no screen since phase 5d of „Takmičari”.
+       the cancellation's; a payment over the exemption meets the booking's reasons as well, and is on
+       `PaymentApi`'s line above for those.
 
        A FOURTH ACT SINCE 20.10.2026 AND THE SAME FOUR CONSTANTS: the exemption granted on a row that
        holds no season on sale (`POST`), which can meet all four, so its map is registered here and the
@@ -751,7 +743,8 @@ describe('the reasons the server can name', () => {
     /* THIRTEEN SINCE THE FOUR REASONS (owner, 19.12.2026): four refusals only a deactivation meets, and the four
        words of the reasons themselves, which `NOT_A_REASON` names. */
     ['MemberMembershipApi.java',
-      [WHEN_CANCELLING, WHEN_CHANGING_TO_THE_EXEMPTION, WHEN_GRANTING_AN_EXEMPTION], 13],
+      [WHEN_CANCELLING, WHEN_CHANGING_TO_THE_EXEMPTION, WHEN_PAYING_OVER_THE_EXEMPTION,
+        WHEN_GRANTING_AN_EXEMPTION], 13],
     /* ADDED 22.10.2026, AND ANSWERED SINCE 23.10.2026 BY THE CARD „PODACI" (`profile/TheMembersData.tsx`):
        the administration correcting a member's data. Seven constants and seven reasons; the sentences it
        shares with the member's own route are that route's constants (`MeWriteApi`), held by
@@ -969,12 +962,9 @@ describe('the reasons the server can name', () => {
       howMany,
     )
     expect(
-      [
-        ...refusalsIn(file),
-        ...borrowedRefusalsIn(file).filter(
-          (reason) => !(BORROWED_FOR_AN_ACT_WITH_NO_SCREEN[file] ?? []).includes(reason),
-        ),
-      ].filter((reason) => !screens.some((screen) => Object.hasOwn(screen, reason))),
+      [...refusalsIn(file), ...borrowedRefusalsIn(file)].filter(
+        (reason) => !screens.some((screen) => Object.hasOwn(screen, reason)),
+      ),
     ).toEqual([])
   })
 
@@ -1214,21 +1204,4 @@ describe('the reasons the server can name', () => {
     expect(Object.keys(NOT_YET_ON_ANY_SCREEN)).not.toEqual([])
   })
 
-  it('excuses a borrowed reason only while the route borrows it and no screen of its line answers it', () => {
-    for (const [file, waiting] of Object.entries(BORROWED_FOR_AN_ACT_WITH_NO_SCREEN)) {
-      const screens = must(
-        routes.find(([named]) => named === file),
-        `${file} is excused from a gate it is not on`,
-      )[1]
-      const borrowed = borrowedRefusalsIn(file)
-
-      expect(waiting.filter((one) => !borrowed.includes(one)), `${file}: not borrowed`).toEqual([])
-      expect(
-        waiting.filter((one) => screens.some((screen) => Object.hasOwn(screen, one))),
-        `${file}: a screen answers this now`,
-      ).toEqual([])
-    }
-
-    expect(Object.keys(BORROWED_FOR_AN_ACT_WITH_NO_SCREEN)).not.toEqual([])
-  })
 })

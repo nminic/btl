@@ -1386,6 +1386,19 @@
         "theStatementIsTooLarge": "The statement is larger than 2 MB.",
         "theFileIsNotAStatement": "This is not an AIK banka statement.",
         "theStatementIsOfAnotherAccount": "This is a statement of another account. The portal reads only statements of account 105-0000000003284-71."
+      },
+      "reference": "Reference {reference}",
+      "paymentCode": "Payment code {code}",
+      "payerAccount": "Account {account}",
+      "onTheStatement": "Statement number {number} of {dated}",
+      "columns": {
+        "purpose": "Purpose"
+      },
+      "choice": {
+        "byName": "suggested by the payer's name",
+        "byReference": "suggested by the reference number",
+        "severalNotChosen": "{count} suggestions by name, none chosen",
+        "unoffered": "suggested: {whose}"
       }
     },
     "reasonNeeded": "Enter a reason."
@@ -1747,7 +1760,8 @@
       "theNameIsTooLong": "A name may have at most 80 characters.",
       "theLinkIsNotALink": "The link is not a valid web address. It must begin with http:// or https://.",
       "theDescriptionIsTooLong": "A description may have at most 200 characters."
-    }
+    },
+    "recordPayment": "Record the payment"
   },
   "ducats": {
     "title": "Ducats",
@@ -2398,7 +2412,6 @@
     "lineNotAFee": "Not a fee",
     "lineSeason": "Season {season}",
     "lineNobody": "No suggestion",
-    "lineSeveral": "{count} suggestions",
     "withoutNumber": "no number",
     "linesNone": "No payment from a statement is waiting for confirmation.",
     "groupOutcome": "Booked: {booked}. Not booked: {other}.",

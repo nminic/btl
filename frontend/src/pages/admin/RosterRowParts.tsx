@@ -23,6 +23,7 @@ import {
   RosterGrant,
   RosterLetterWindow,
   RosterModeration,
+  RosterPaymentOverTheExemption,
   RosterReactivate,
   RosterSeasons,
   RosterStatement,
@@ -54,6 +55,7 @@ export type Opened =
   | { act: 'deleteHeld'; row: RosterRow; payments: PairedPayment[] }
   | { act: 'cancel'; row: RosterRow & { memberNumber: string }; season: number; basis: MembershipBasis }
   | { act: 'grant' | 'toTheExemption'; row: RosterRow & { memberNumber: string }; season: number }
+  | { act: 'payOverTheExemption'; row: RosterRow & { memberNumber: string }; season: number; due: MembershipDue }
   | { act: 'seasons'; row: RosterRow & { memberNumber: string } }
   | { act: 'reactivate'; row: RosterRow & { memberNumber: string }; season: number; standing: RosterPaid }
   | { act: 'moderate'; row: RosterRow & { memberNumber: string } }
@@ -377,7 +379,8 @@ export function RosterWindow({
   onOpen: (opened: Opened) => void
   onClose: () => void
   onSettled: (words: ReactNode) => void
-  onGone: (gone: Gone) => void
+  /** Who went, or nothing where a deletion found him gone already, which is said by nothing. */
+  onGone: (gone: Gone | null) => void
 }): ReactNode {
   const { t } = useI18n()
   /* Back to the window of a statement after a decision it opened, with the list read again. */
@@ -404,6 +407,7 @@ export function RosterWindow({
       return (
         <RosterStatement
           rows={roster.competitors}
+          seasonOnSale={roster.seasonOnSale}
           onDecide={(line, competitorId) => {
             /* THE WINDOW OF THE DECISION: an exempt man's payment goes whole onto his balance (owner, 20.12.2026), any
                other's is the activation of the season on sale with the line written in. A man who is not on the list
@@ -484,6 +488,16 @@ export function RosterWindow({
           onClose={onClose}
         />
       )
+    case 'payOverTheExemption':
+      return (
+        <RosterPaymentOverTheExemption
+          row={opened.row}
+          due={opened.due}
+          season={opened.season}
+          onDone={() => onSettled(t('admin.basisChanged'))}
+          onClose={onClose}
+        />
+      )
     case 'seasons':
       return (
         <RosterSeasons
@@ -495,7 +509,14 @@ export function RosterWindow({
         />
       )
     case 'delete':
-      return <RosterDeleteRegistration row={opened.row} onDone={() => onGone('registration')} onClose={onClose} />
+      return (
+        <RosterDeleteRegistration
+          row={opened.row}
+          onDone={() => onGone('registration')}
+          onGoneAlready={() => onGone(null)}
+          onClose={onClose}
+        />
+      )
     case 'deleteProfile':
       return <RosterDeleteProfile row={opened.row} onDone={() => onGone('member')} onClose={onClose} />
     case 'referrals':

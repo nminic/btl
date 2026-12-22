@@ -28,6 +28,16 @@ import { methodFor, type PaymentMethod } from '../../data/paymentQr'
  */
 
 /**
+ * WHOM A QUESTION OF AN ACTIVATION IS ABOUT: the name, and the town where he has no member number to tell him from a
+ * namesake (PDL, 25.10.2026, „nude se oba, sa gradom i brojem”).
+ */
+export function whoseOf(one: { firstName: string; lastName: string; memberNumber: string; city: string }): string {
+  const name = `${one.firstName} ${one.lastName}`
+
+  return one.memberNumber === '' && one.city !== '' ? `${name} · ${one.city}` : name
+}
+
+/**
  * WHAT THE MODERATOR TYPED, READ BY VALUE AND NOT BY SPELLING.
  *
  * Three outcomes and not two, and the middle one is the whole reason this is a type rather

@@ -54,6 +54,8 @@ const SAMPLE: Answers = {
 
 const WIDTHS: { at: At; name: string }[] = [
   { at: { width: 1280, text: 100, height: 800 }, name: '1280' },
+  { at: { width: 768, text: 100, height: 1024 }, name: '768' },
+  { at: { width: 360, text: 100, height: 780 }, name: '360' },
   { at: { width: 375, text: 100, height: 812 }, name: '375' },
 ]
 
@@ -113,6 +115,13 @@ for (const { at, name } of WIDTHS) {
       await expect(page.getByRole('dialog').locator('.roster__history li')).toHaveCount(3)
       await standsInside(page, '„Sve sezone”')
       await picture(page, `sve-sezone-${language}-${name}.png`)
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+
+      /* „Sve sezone” of an exempt member, where his exemption is paid over. */
+      await rowOf(page, 'Stevan Ilić').getByRole('button', { name: /^(Sve sezone|All seasons)$/ }).click()
+      await standsInside(page, '„Sve sezone” of an exempt member')
+      await picture(page, `oslobodjen-sve-sezone-${language}-${name}.png`)
       await page.keyboard.press('Escape')
       await expect(page.getByRole('dialog')).toHaveCount(0)
 
@@ -187,6 +196,27 @@ const PHASE_3: Answers = {
     LINE,
     { ...LINE, id: 8, payer: 'POSTA ZA MILEVIC BRANKO STEVANA OPACICA 30 BEOGRAD 11000', waitsBecause: 'twoLines' },
     { ...LINE, id: 9, payer: 'KOMUNALNO PREDUZECE', amount: 1250, candidates: [], waitsBecause: 'nobodyNamed' },
+    /* Two of one name, told apart by the town, and a line with everything a statement can print. */
+    {
+      ...LINE,
+      id: 10,
+      payer: 'MILICA TASIC',
+      waitsBecause: 'noNumber',
+      candidates: [
+        { competitorId: 108, memberNumber: null, firstName: 'Milica', lastName: 'Tasić', city: 'Subotica' },
+        { competitorId: 110, memberNumber: null, firstName: 'Milica', lastName: 'Tasić', city: 'Sremska Mitrovica' },
+      ],
+    },
+    {
+      ...LINE,
+      id: 11,
+      payer: 'RODITELJ PETROVIC',
+      purpose: 'CLANARINA ZA SINA JOVANA PETROVICA ZA SEZONU DVE HILJADE DVADESET SEDMA',
+      reference: '2027000027',
+      payerAccount: '105-0000000001234-56',
+      waitsBecause: 'notTheExpectedAmount',
+      candidates: [{ competitorId: 105, memberNumber: '000027', firstName: 'Petar', lastName: 'Lazić', city: 'Beograd' }],
+    },
   ],
   '/api/roster': {
     seasonOnSale: SERVED.seasonOnSale,
@@ -215,7 +245,7 @@ for (const { at, name } of PHASE_3_WIDTHS) {
       const { page } = await open(at, path, 'table.two-lines__table tbody tr, .two-lines__card', PHASE_3)
 
       await page.getByRole('button', { name: /^(Import izvoda|Import statement)$/ }).click()
-      await expect(page.getByRole('dialog').locator('.roster__line')).toHaveCount(3)
+      await expect(page.getByRole('dialog').locator('.roster__line')).toHaveCount(5)
       await standsInside(page, 'the window of a statement')
       await picture(page, `import-izvoda-${language}-${name}.png`)
       await page.keyboard.press('Escape')

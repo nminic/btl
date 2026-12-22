@@ -159,6 +159,8 @@ const STAYS_A_WORD = new Map([
      member, the same kind of button as „Dodaj u ligu” just above. Derived from that row, not a new decision. */
   ['admin.teamMemberAdd', FORM],
   ['admin.changeToExemption', LISTED],
+  /* The payment over an exemption, in „Sve sezone” beside the change the other way (owner, 22.12.2026). */
+  ['admin.recordPayment', LISTED],
   ['admin.form.back', NOT_AN_ACTION],
   ['admin.form.new.races', LISTED],
   ['bio.send', FORM],

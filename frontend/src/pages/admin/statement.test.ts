@@ -13,6 +13,8 @@ import {
   toTheBalanceAt,
   unbindAt,
   whomItIsAbout,
+  originOf,
+  lineToFocusAfter,
   setAsideAt,
   STATEMENT_LINES,
   statementToSend,
@@ -274,13 +276,45 @@ describe('whom a line that waits is about', () => {
   const ivo = { competitorId: 5, memberNumber: '', firstName: 'Ivo', lastName: 'I', city: '' }
 
   it.each([
-    ['the member of a line already recorded', { state: 'alreadyRecorded', member: ana, candidates: [] }, 4],
-    ['its one candidate', { candidates: [ana] }, 4],
-    ['nobody, for no candidate', { candidates: [] }, null],
-    ['nobody, for two', { candidates: [ana, ivo] }, null],
-  ])('is %s', (_what, overrides, expected) => {
+    ['the member of a line already recorded', { state: 'alreadyRecorded', member: ana, candidates: [] }, [5], 4],
+    ['its one candidate, owing or not', { candidates: [ana] }, [], 4],
+    ['nobody, for no candidate', { candidates: [] }, [4], null],
+    ['nobody, for two who owe', { candidates: [ana, ivo] }, [4, 5], null],
+    ['nobody, for two of whom none owes', { candidates: [ana, ivo] }, [], null],
+    ['the one of two who owes, the second', { candidates: [ana, ivo] }, [5], 5],
+    ['the one of two who owes, the first', { candidates: [ana, ivo] }, [4], 4],
+  ])('is %s', (_what, overrides, owing: number[], expected) => {
     const line = must(linesIn([aLine(overrides)])?.[0], 'a line')
 
-    expect(whomItIsAbout(line)?.competitorId ?? null).toBe(expected)
+    expect(whomItIsAbout(line, (one) => owing.includes(one.competitorId))?.competitorId ?? null).toBe(expected)
+  })
+
+  /* „Predlog po pozivu na broj” only where the reference names the man chosen, by the six digits after the year. */
+  it.each([
+    ['by the reference, which names him', { candidates: [ana], reference: '2027000004' }, [], { said: 'byReference' }],
+    ['by the name, where the reference names another', { candidates: [ana], reference: '2027000005' }, [], { said: 'byName' }],
+    ['by the name, where there is no reference', { candidates: [ana] }, [], { said: 'byName' }],
+    ['by the name, for a man with no number', { candidates: [ivo], reference: '2027' }, [], { said: 'byName' }],
+    ['several and none chosen, for two who owe', { candidates: [ana, ivo] }, [4, 5], { said: 'severalNotChosen', count: 2 }],
+    ['nothing, for two of whom none owes', { candidates: [ana, ivo] }, [], null],
+    ['nothing, for no candidate', { candidates: [] }, [], null],
+    ['nothing, for a line already recorded', { state: 'alreadyRecorded', member: ana, candidates: [ana] }, [], null],
+  ])('says the suggestion came %s', (_what, overrides, owing: number[], expected) => {
+    const line = must(linesIn([aLine(overrides)])?.[0], 'a line')
+    const owes = (one: { competitorId: number }) => owing.includes(one.competitorId)
+
+    expect(originOf(line, whomItIsAbout(line, owes), owes)).toEqual(expected)
+  })
+})
+
+describe('the line the focus goes to when some leave', () => {
+  it.each([
+    ['the next one', [2], 3],
+    ['the one before, for the last', [4], 3],
+    ['the first that stays after a group', [1, 2, 4], 3],
+    ['the one after the first that left', [2, 3], 4],
+    ['none, where all left', [1, 2, 3, 4], null],
+  ])('is %s', (_what, left, expected) => {
+    expect(lineToFocusAfter([1, 2, 3, 4], left)).toBe(expected)
   })
 })

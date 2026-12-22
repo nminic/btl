@@ -83,10 +83,10 @@ function TheRowOnThePage({ on, children }: { on: OnThePage; children: ReactNode 
 
   /** After a deletion: back to the list, which says who went (owner, 21.12.2026, N6). The choice of the list is the one
    *  the reader left it with, since the address names none of it (`Roster.tsx`, „Pamti se”). */
-  function gone(who: Gone) {
+  function gone(who: Gone | null) {
     setOpened(null)
     afterARosterAction()
-    void navigate(`/${locale}/${ROSTER_PATH}`, { state: goneState(who) })
+    void navigate(`/${locale}/${ROSTER_PATH}`, who === null ? undefined : { state: goneState(who) })
   }
 
   return (

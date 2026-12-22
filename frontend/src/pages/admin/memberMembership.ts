@@ -1,4 +1,12 @@
-import { DEACTIVATION_REASONS, type DeactivationReason, type Gender, type MembershipBasis } from '../../data/types'
+import { methodFor, type PaymentMethod } from '../../data/paymentQr'
+import {
+  DEACTIVATION_REASONS,
+  type DeactivationReason,
+  type Gender,
+  type MembershipBasis,
+  type MembershipDue,
+} from '../../data/types'
+import { WHEN_BOOKING_A_PAYMENT, whatToDo, type Typed } from './activation'
 
 /**
  * WHAT A SEASON OF A COMPETITOR OFFERS ON THE SCREEN „TAKMIČARI”, AND WHAT EACH OFFER SENDS (`RosterWindows.tsx`).
@@ -13,9 +21,9 @@ import { DEACTIVATION_REASONS, type DeactivationReason, type Gender, type Member
  * Its own module rather than functions beside the row, for the reason `activation.ts` gives: a test
  * that has to mount React to ask which options a basis leads to measures a render, not a decision.
  *
- * ONE OF THE THREE IS NOT ON THE SCREEN: a payment written over the exemption of the season on sale. It was an option of the
- * row on the old screen „Članovi”, which went in phase 5d of „Takmičari”, and the new screen never offered it (PDL,
- * 19.12.2026, names „promena osnova uplata u oslobođenje” alone). The route still answers it (`MemberMembershipApi`, `PUT`).
+ * A PAYMENT OVER THE EXEMPTION IS IN „Sve sezone”, beside the change the other way (owner, 22.12.2026, PDL „Promena
+ * oslobođenja u uplatu”: „Dugme u prozor Članstvo”): one step through `PUT`, so his team, his racing pair and his right
+ * to rank stay. It was an option of the row on the old screen „Članovi” until phase 5d.
  */
 
 /**
@@ -25,10 +33,12 @@ import { DEACTIVATION_REASONS, type DeactivationReason, type Gender, type Member
 export type Offered = {
   /** „Promeni osnov u oslobođenje”: from a payment only. */
   toTheExemption: boolean
+  /** „Upiši uplatu” over the exemption: from an exemption only. */
+  paymentOverTheExemption: boolean
 }
 
 export function offeredFor(basis: MembershipBasis | undefined): Offered {
-  return { toTheExemption: basis === 'payment' }
+  return { toTheExemption: basis === 'payment', paymentOverTheExemption: basis === 'feeExempt' }
 }
 
 /** The address of every act of this file, built in one place so a test cannot agree with a typo. */
@@ -167,6 +177,55 @@ export function actsOn(seasonOnSale: number, season: number, frozen: readonly nu
 /** `MemberMembershipApi.Changing` from a payment to the exemption. */
 export const TO_THE_EXEMPTION: { from: 'payment'; to: 'feeExempt' } = { from: 'payment', to: 'feeExempt' }
 
+/**
+ * THE REST OFF HIS BALANCE, ALWAYS: „Ostalo se skida sa balansa” (owner, 18.10.2026), and PDL P8, „[IZVEDENO
+ * 18.10.2026] Na redu člana balans se uvek koristi za ostatak; nema kućice kao na ekranu Uplate.” The route books it so
+ * (`MemberMembershipApi`, `includeBalance` true).
+ */
+const THE_BALANCE_ALWAYS_PAYS = true
+
+/** `MemberMembershipApi.Changing`'s money: what arrived and how. */
+export type Booking = { received: number; method: PaymentMethod }
+
+/** `MemberMembershipApi.Changing` from the exemption to a payment, with what arrived and how. */
+export function overTheExemption(booking: Booking): Booking & { from: 'feeExempt'; to: 'payment' } {
+  return { from: 'feeExempt', to: 'payment', ...booking }
+}
+
+export type Press =
+  /** Nothing can be sent: the field is empty, holds a nought, cannot be read, or the money has no way to arrive. */
+  | { press: 'nothing' }
+  /** The money with the balance covers it, or more came. */
+  | { press: 'sends'; body: Booking }
+  /** „Prihvatam umanjen ukupan iznos?” before anything is sent (PDL P8, 18.10.2026). */
+  | { press: 'asksAboutTheShortfall'; short: number; body: Booking }
+
+/**
+ * WHAT ONE PRESS OF „Upiši uplatu” SENDS, AND WHETHER IT ASKS FIRST. The decision is `activation.ts#whatToDo`, asked
+ * with the balance always in, and the way the money arrived follows the money he pays in (`methodFor`).
+ */
+export function recording(
+  one: Pick<MembershipDue, 'currency' | 'expected' | 'price' | 'balance'>,
+  typed: Typed,
+): Press {
+  if (typed.got !== 'amount') {
+    return { press: 'nothing' }
+  }
+
+  const method = methodFor(one.currency)
+
+  if (method === null) {
+    return { press: 'nothing' }
+  }
+
+  const body: Booking = { received: typed.value, method }
+  const what = whatToDo(typed, one.expected, one.price, one.balance, THE_BALANCE_ALWAYS_PAYS)
+
+  return what.does === 'asksAboutTheShortfall'
+    ? { press: 'asksAboutTheShortfall', short: what.short, body }
+    : { press: 'sends', body }
+}
+
 /** Four of the five reasons `MemberMembershipApi` declares, in this screen's words; the fifth is below. */
 const THE_ROWS_OWN: Record<string, string> = {
   theFormIsNotComplete: 'admin.membershipRefused.theFormIsNotComplete',
@@ -178,7 +237,7 @@ const THE_ROWS_OWN: Record<string, string> = {
 /**
  * The fifth reason, which only the two acts that name a season meet: a season the box may not name now
  * (`MemberMembershipApi.THE_SEASON_IS_NOT_OFFERED`), in the owner's words of 24.11.2026: „Ova sezona se
- * sada ne može menjati.” `PUT` names no season, so the change never meets it.
+ * sada ne može menjati.” `PUT` names no season, so the change and the payment over the exemption never meet it.
  */
 const THE_BOXES_OWN: Record<string, string> = {
   theSeasonIsNotOffered: 'admin.membershipRefused.theSeasonIsNotOffered',
@@ -212,6 +271,28 @@ export const WHEN_CHANGING_TO_THE_EXEMPTION: Record<string, string> = THE_ROWS_O
  * with `theBasisHasChanged`; and the season's, because it names a season.
  */
 export const WHEN_GRANTING_AN_EXEMPTION: Record<string, string> = { ...THE_ROWS_OWN, ...THE_BOXES_OWN }
+
+/**
+ * WHAT A PAYMENT OVER THE EXEMPTION CAN BE REFUSED WITH: the four, and what `BookingAPayment` can answer to money that
+ * names no reference and no line of a statement and a man found by his number under a lock, which leaves out the two
+ * about a reference, the one about a competitor who is not there and the five about a line.
+ */
+export const WHEN_PAYING_OVER_THE_EXEMPTION: Record<string, string> = {
+  ...Object.fromEntries(
+    Object.entries(WHEN_BOOKING_A_PAYMENT).filter(
+      ([reason]) =>
+        reason !== 'theReferenceIsNotShaped' &&
+        reason !== 'theReferenceIsTaken' &&
+        reason !== 'theCompetitorDoesNotExist' &&
+        reason !== 'theStatementLineIsNotKnown' &&
+        reason !== 'theStatementLineIsSettled' &&
+        reason !== 'theStatementLineHasGivenItsSurplus' &&
+        reason !== 'theAmountIsNotTheStatementLines' &&
+        reason !== 'theMemberDoesNotPayInDinars',
+    ),
+  ),
+  ...THE_ROWS_OWN,
+}
 
 /**
  * THE WORD OF THE COLUMN „OSNOV" (owner, 22.10.2026, chosen with the recommendation: „Uplata",

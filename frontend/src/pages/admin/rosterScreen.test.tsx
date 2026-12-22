@@ -1740,7 +1740,7 @@ describe('every way through the window of a statement (phase 3)', () => {
 
     let sheet = await theWindow(user)
 
-    expect(lineOf(sheet, 'DVA IMENJAKA').textContent).toContain('2 predloga')
+    expect(lineOf(sheet, 'DVA IMENJAKA').textContent).toContain('Petar Lazić · 000027 · Beograd; Stevan Ilić · 000003 · Niš')
     expect(within(lineOf(sheet, 'DVA IMENJAKA')).getByRole('button', { name: 'Potvrdi' })).toBeDisabled()
 
     await user.click(within(lineOf(sheet, 'ISTORIJA')).getByRole('button', { name: 'Potvrdi' }))
@@ -1752,10 +1752,10 @@ describe('every way through the window of a statement (phase 3)', () => {
 
     await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Ispravi' }))
     await user.type(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'), 'Milica')
-    expect(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Milica Tasić · bez broja' })).toBeVisible()
+    expect(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Milica Tasić · bez broja · Subotica' })).toBeVisible()
     await user.clear(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'))
     await user.type(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'), 'Petar')
-    await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Petar Lazić · 000027' }))
+    await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Petar Lazić · 000027 · Beograd' }))
 
     let decision = await theWindowNamed('Aktiviranje članstva, 2027')
 
@@ -1765,7 +1765,7 @@ describe('every way through the window of a statement (phase 3)', () => {
     sheet = await theWindowNamed('Import izvoda')
     await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Ispravi' }))
     await user.type(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'), 'Petar')
-    await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Petar Lazić · 000027' }))
+    await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Petar Lazić · 000027 · Beograd' }))
     decision = await theWindowNamed('Aktiviranje članstva, 2027')
     await user.click(within(decision).getByRole('button', { name: 'Aktiviraj' }))
     await screen.findByText('Uplata je upisana.')

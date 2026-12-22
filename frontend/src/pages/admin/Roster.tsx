@@ -254,7 +254,7 @@ export function Roster() {
         onOpen={setOpened}
         onClose={() => setOpened(null)}
         onSettled={settled}
-        onGone={(gone) => settled(t(GONE_WORDS[gone]))}
+        onGone={(gone) => settled(gone === null ? null : t(GONE_WORDS[gone]))}
       />
     )
   }

@@ -1,7 +1,7 @@
 import { Prompt } from '../../components/Prompt'
 import type { MembershipDue } from '../../data/types'
 import { useI18n } from '../../i18n/useI18n'
-import type { Question, Sending } from './activation'
+import { whoseOf, type Question, type Sending } from './activation'
 
 /**
  * THE QUESTION ITSELF, in the owner's own words and with his own buttons.
@@ -43,7 +43,7 @@ export function Asking({
 }) {
   const { t } = useI18n()
 
-  const whose = `${one.firstName} ${one.lastName}`
+  const whose = whoseOf(one)
   /* THE PORTAL'S OWN SENTENCE FOR A REQUEST THAT IS OUT, and not a new one: `results.sending` is
      read by the two forms that send a result, and four other keys carry the same words. Handed to
      the sheet as text because the sheet draws none of its own. */

@@ -1386,6 +1386,19 @@
         "theStatementIsTooLarge": "Izvod je veći od 2 MB.",
         "theFileIsNotAStatement": "Ovo nije izvod AIK banke.",
         "theStatementIsOfAnotherAccount": "Ovo je izvod drugog računa. Portal čita samo izvod računa 105-0000000003284-71."
+      },
+      "reference": "Poziv na broj {reference}",
+      "paymentCode": "Šifra plaćanja {code}",
+      "payerAccount": "Račun {account}",
+      "onTheStatement": "Izvod broj {number} od {dated}",
+      "columns": {
+        "purpose": "Svrha"
+      },
+      "choice": {
+        "byName": "predlog po imenu uplatioca",
+        "byReference": "predlog po pozivu na broj",
+        "severalNotChosen": "{count} predloga po imenu, nijedan nije izabran",
+        "unoffered": "predlog: {whose}"
       }
     },
     "reasonNeeded": "Upiši razlog."
@@ -1747,7 +1760,8 @@
       "theNameIsTooLong": "Naziv sme da ima najviše 80 karaktera.",
       "theLinkIsNotALink": "Link nije ispravna veb adresa. Mora da počinje sa http:// ili https://.",
       "theDescriptionIsTooLong": "Opis sme da ima najviše 200 karaktera."
-    }
+    },
+    "recordPayment": "Upiši uplatu"
   },
   "ducats": {
     "title": "Dukati",
@@ -2398,7 +2412,6 @@
     "lineNotAFee": "Nije članarina",
     "lineSeason": "Sezona {season}",
     "lineNobody": "Bez predloga",
-    "lineSeveral": "{count} predloga",
     "withoutNumber": "bez broja",
     "linesNone": "Nijedna uplata sa izvoda ne čeka potvrdu.",
     "groupOutcome": "Proknjiženo: {booked}. Nije proknjiženo: {other}.",

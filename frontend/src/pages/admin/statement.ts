@@ -171,16 +171,61 @@ export type LineGroup = 'reliable' | 'manual' | 'notAFee' | 'already'
 
 /**
  * WHOM A LINE THAT WAITS IS ABOUT, when it is about one man: the member who already holds the season of a line
- * „already recorded”, or the one candidate; null for a line naming nobody or several, which „Ispravi” settles first.
+ * „already recorded”; else the one candidate who owes it („onaj koji duguje je unapred upisan”, owner, 29.11.2026), or
+ * the one candidate there is; null for a line naming nobody or several, which „Ispravi” settles first.
  */
-export function whomItIsAbout(line: StatementLine): Candidate | null {
+export function whomItIsAbout(line: StatementLine, owes: (one: Candidate) => boolean): Candidate | null {
   if (line.state === 'alreadyRecorded') {
     return line.member
   }
 
-  const [one, ...more] = line.candidates
+  const owing = line.candidates.filter(owes)
+  const [one, ...more] = owing.length === 1 ? owing : line.candidates
 
   return one === undefined || more.length > 0 ? null : one
+}
+
+/** Where the suggestion of a line came from, or that several are suggested and none is chosen. */
+export type Origin = { said: 'byName' | 'byReference' } | { said: 'severalNotChosen'; count: number }
+
+/**
+ * THE WORDS OF WHERE A LINE'S SUGGESTION CAME FROM (owner, 28.11.2026, O9, and 29.11.2026, PR 856): „predlog po pozivu
+ * na broj” where the line's reference names the man chosen (`StatementApi.candidatesFor`), „predlog po imenu uplatioca”
+ * otherwise, and how many are suggested where two of them owe and none is chosen. Nothing for a line that suggests
+ * nobody or is already recorded, and nothing where nobody of several owes, since each of them is named on the line.
+ *
+ * @param chosen what `whomItIsAbout` answered
+ */
+export function originOf(
+  line: StatementLine,
+  chosen: Candidate | null,
+  owes: (one: Candidate) => boolean,
+): Origin | null {
+  if (line.state === 'alreadyRecorded' || line.candidates.length === 0) {
+    return null
+  }
+
+  if (chosen !== null) {
+    const byReference =
+      chosen.memberNumber !== '' && line.reference.length === 10 && line.reference.slice(4) === chosen.memberNumber
+
+    return { said: byReference ? 'byReference' : 'byName' }
+  }
+
+  const owing = line.candidates.filter(owes)
+
+  return owing.length > 1 ? { said: 'severalNotChosen', count: owing.length } : null
+}
+
+/**
+ * THE LINE THAT TAKES THE FOCUS WHEN SOME LEAVE: the first that stays after the first that left, else the last that
+ * stays before it, else none (owner, 04.12.2026: the line after, or the one before for the last).
+ */
+export function lineToFocusAfter(shown: readonly number[], left: readonly number[]): number | null {
+  const at = shown.findIndex((id) => left.includes(id))
+  const stays = (id: number) => !left.includes(id)
+
+  return shown.slice(at + 1).find(stays) ?? shown.slice(0, at).reverse().find(stays) ?? null
 }
 
 export function groupOf(line: StatementLine): LineGroup {

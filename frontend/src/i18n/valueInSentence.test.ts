@@ -705,6 +705,14 @@ describe('a sentence with a value put into it', () => {
       'review.proofAlt',
       /* What a statement says once it is read (25.10.2026): the number of the statement and its date in figures, and the
          counts after their colons. None has a case to be wrong in. */
+      /* AND WHAT THE BANK PRINTED beside a line, each after its own label: the purpose is not a sentence, the reference,
+         the code, the account and the number of the statement are figures (25.10.2026). */
+      'review.statement.choice.severalNotChosen',
+      'review.statement.choice.unoffered',
+      'review.statement.onTheStatement <- formatNumericDate',
+      'review.statement.payerAccount',
+      'review.statement.paymentCode',
+      'review.statement.reference',
       'review.statement.taken <- formatNumericDate',
       'rights.box',
       'rights.granted',
@@ -753,7 +761,6 @@ describe('a sentence with a value put into it', () => {
       'rosterScreen.lineInWindow <- formatNumericDate',
       'rosterScreen.lineInWindow <- formatNumericDate, money',
       'rosterScreen.lineSeason',
-      'rosterScreen.lineSeveral',
       'rosterScreen.memberIn',
       'rosterScreen.membershipOf',
       'rosterScreen.moderationTitle',
