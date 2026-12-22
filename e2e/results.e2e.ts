@@ -184,10 +184,12 @@ async function hisRowInTheQueue(moderator: Visit, member: Member, race: string) 
   const named = [
     words('eventTable.work.approveNamed', { who: member.name, race }),
     words('eventTable.work.approveCorrectionNamed', { who: member.name, race }),
-    words('eventTable.work.placeRaceNamed', { name: race, who: member.name }),
-  ]
+  ].map(literally)
+  /* A run on a race the calendar does not hold is named by the EVENT its member typed, or by the race where he typed none
+     (`eventWork.ts`, `nameOfANewRace`), and the member is his own in every case, so any name before his will do. */
+  const placing = literally(words('eventTable.work.placeRaceNamed', { name: 'NAME', who: member.name })).replace('NAME', '.+')
 
-  return moderator.page.getByRole('button', { name: new RegExp(`^(${named.map(literally).join('|')})$`) })
+  return moderator.page.getByRole('button', { name: new RegExp(`^(${[...named, placing].join('|')})$`) })
 }
 
 /** The window of the run, opened from its task (`hisRowInTheQueue`). */
