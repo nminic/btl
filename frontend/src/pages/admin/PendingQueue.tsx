@@ -54,7 +54,6 @@ import { MEMBERS, recordsOf, TEAMS } from './entityForms'
 import {
   addressesAgainst,
   addressesIn,
-  addressOf,
   isChange,
   isTeamLogo,
   logoRefusal,
@@ -70,7 +69,6 @@ import { useOverlay } from './overlay'
 import { QueueMeta } from './QueueMeta'
 import { canSendBack, outcomeFor, returned, type Queue } from './queues'
 import { SendBack } from './SendBack'
-import { Swept } from './Swept'
 import '../member/Member.css'
 import './Verification.css'
 import { SYMBOL } from '../../app/actionSymbol'
@@ -189,7 +187,7 @@ function placeOf(team: Proposed): string {
  * out, so the cases give the box its two heights.
  *
  * <p><b>A card whose end has not been opened is not an unseen card</b> (owner, 28.11.2026, „Dva pitanja": „ne
- * računa se kao neviđena"), so nothing here reports to „Odobri sve".
+ * računa se kao neviđena"), so nothing here holds its „Odobri" back.
  *
  * <p>The button carries `data-more`, so Enter on the card at the width of a computer is this press and no second
  * door (owner, P4, „Kartice verifikacije, pitanja P1 do P5").
@@ -259,8 +257,8 @@ function circleKeyOf(one: PendingItem): string {
  * fact `WaitingPicture` gates the picture on, so the two cannot come apart: a card that draws a
  * picture sends its key with BOTH answers, and one that draws none sends none (the route answers
  * 400 to a key beside a row that holds no picture, and to a picture's decision without one).
- * Asked here once for the three doors that decide - a card's own Odobri, the sweep, and the box
- * that hands a card back - so that none of them can spell it its own way.
+ * Asked here once for the two doors that decide - a card's own Odobri and the box that hands a
+ * card back - so that neither of them can spell it its own way.
  *
  * <p><b>The circle is `one.crop`, exactly as the queue served it</b> (`PendingItem.crop`), because
  * the key alone does not move when the member sends the same picture with the circle moved and a
@@ -357,9 +355,8 @@ function Refused({ why, id }: { why: string | null; id: string }) {
  * A card the route would not settle, and what it said about it.
  *
  * <p>Carried with the item's identity rather than on its own, because the sentence
- * belongs on the card it is about: the sweep asks about forty and the one that was
- * refused is still among them, so a sentence drawn anywhere else would be a reason
- * beside the wrong picture.
+ * belongs on the card it is about: the card is still among the others, so a sentence
+ * drawn anywhere else would be a reason beside the wrong picture.
  */
 type ServerRefusal = { id: string; answer: Exclude<Answer, { got: 'done' }> }
 
@@ -683,9 +680,8 @@ function TeamFields({ item }: { item: PendingItem }) {
  * @param only the member number of the one competitor whose items are shown, for the window of moderation over the
  *             table „Takmičari” (owner, 19.12.2026: the window moves to phase 2, „sa današnjim radnjama moderacije
  *             (ispravka teksta i kruga, zaključavanje, prečice)”): the same cards, the same keys and the same lock, for
- *             his items alone, and without „Odobri sve” („„Odobri sve” na Trkačkom profilu se uklanja; profil se
- *             odobrava po čoveku, u prozoru sa celim sadržajem”). The screen of the queue passes nothing and is as it
- *             was until the old screens go.
+ *             his items alone. There is no „Odobri sve” (owner, 19.12.2026: „„Odobri sve” na Trkačkom profilu se uklanja; profil se
+ *             odobrava po čoveku, u prozoru sa celim sadržajem”).
  */
 export function PendingQueue({
   queue,
@@ -710,7 +706,7 @@ export function PendingQueue({
   warningOf?: (one: PendingItem) => string | null
   /** The text of every card whole, with no „Prikaži ceo tekst”: the window of the comments of an event over the table
    *  „Događaji” (owner, 19.12.2026, PDL „Ekran „Događaji” u administraciji”: „Komentari se vide celi”). The screen of the
-   *  queue passes nothing, and cuts as it did. */
+   *  other windows pass nothing, and the text is cut. */
   wholeText?: boolean
   /**
    * Written on every render with whether a correction of a team is open on a card shown AND differs from what the member
@@ -721,9 +717,6 @@ export function PendingQueue({
    */
   unsent?: { current: boolean }
 }) {
-  /* IN A WINDOW OVER A TABLE, one member's items (`only`, „Takmičari”), one item (`onlyItem`, „Timovi”) or one record's
-     items (`onlyAbout`, „Događaji”): no heading of its own and no „Odobri sve”. */
-  const inAWindow = only !== undefined || onlyItem !== undefined || onlyAbout !== undefined
   const { locale, t } = useI18n()
   const { decisions, edit, edits, notify, settle } = useSession()
   const overlay = useOverlay()
@@ -757,7 +750,7 @@ export function PendingQueue({
    * <p><b>A correction counts only while it is open</b> (`teamOn`). It is put away by „Odustani", by „Ispravi"
    * pressed again and by „Odbij" on the same card (`putTheCorrectionAway`), it leaves with the card on „Odobri sa
    * ispravkom", and it is never open on a screen drawn afresh. So „Odobri" in the head of a card, which is drawn
-   * only while no correction is open on it, and „Odobri sve", which skips every card here, never send a
+   * only while no correction is open on it, never sends a
    * correction (plan of administration, remark of 28.11.2026: „Dva dugmeta za odobravanje iste
    * kartice, od kojih jedno ne šalje ispravku, su zamka"). Derived from that remark and the draft, not said by the
    * owner in these words.
@@ -771,7 +764,7 @@ export function PendingQueue({
    * <p><b>Why the correction and not the edits alone.</b> What is typed is kept by the session (`edits`), which
    * outlives this screen, and which correction is open is this screen's (`correcting`). Read off the edits alone, a
    * correction left open while the moderator went to another screen came back on a card drawn closed: its heading
-   * said the corrected name with no word that it was one, and „Odobri" and „Odobri sve" sent words the card did not
+   * said the corrected name with no word that it was one, and „Odobri" sent words the card did not
    * show. Asked of both, what is not on the screen is not sent.
    */
   const teamOn = (one: PendingItem): Proposed => teamFrom(one, correcting.has(one.id) ? edits : NO_CORRECTION)
@@ -819,17 +812,11 @@ export function PendingQueue({
       correctors.current.set(id, button)
     }
   }
-  /** How many the last sweep settled, and null until there has been one. */
-  const [swept, setSwept] = useState<number | null>(null)
   /**
    * The one card the route last refused, and what it said.
    *
-   * One rather than a list, and that is a boundary written down rather than an
-   * oversight. A sweep of forty can meet forty refusals; what it reports is the
-   * number it settled, which is the contract that line already had for a proposal
-   * whose name was taken. The sentence is shown for the first of them, on the card
-   * it is about, and the other refused cards are still in the queue to be pressed
-   * one at a time - which is how the moderator reads the rest of the reasons.
+   * One rather than a list: a press decides one card, and the sentence is drawn on
+   * the card it is about.
    */
   const [said, setSaid] = useState<ServerRefusal | null>(null)
   /**
@@ -843,26 +830,21 @@ export function PendingQueue({
   const [unfolded, setUnfolded] = useState<{ card: string; by: 'moderator' | 'answer' } | null>(null)
   const shown = unfolded?.card ?? null
   /**
-   * Whether a walk is out with the route, so a second press before the first
+   * Whether a decision is out with the route, so a second press before the first
    * has answered cannot start another one over the same items.
    *
    * A ref rather than the state beside it, exactly the way `ProposeTeam.tsx`
    * guards its own send against a second press before the first has answered:
-   * state set inside the walk is not yet visible to a second click fired
+   * state set inside the decision is not yet visible to a second click fired
    * before the render it would cause, and two clicks fired without waiting
    * are exactly what a double press or an impatient second try both are.
-   * Checked by both doors that can start a walk - the sweep and a single
-   * card's own button - so a press on either while the other is still out is
-   * caught the same way; neither knows or needs to know which one is running.
    */
   const outstanding = useRef(false)
   /**
-   * The same fact as a render can see, so the two buttons that start a walk
-   * can say they are inert while one is out - the way this screen already
-   * says a button cannot act (`aria-disabled`, beside `why` below). No sentence of its own the way `ProposeTeam.tsx`'s
-   * `sending` has one: the dictionaries this screen reads are held by other
-   * branches this round, and this file already has a way to say a control
-   * cannot act without asking either for a new line.
+   * The same fact as a render can see, so the button that decides can say it is
+   * inert while one is out - the way this screen already says a button cannot
+   * act (`aria-disabled`, beside `why` below). No sentence of its own the way
+   * `ProposeTeam.tsx`'s `sending` has one.
    */
   const [deciding, setDeciding] = useState(false)
   /**
@@ -873,13 +855,10 @@ export function PendingQueue({
    * (`SendBack`, `working`); the ref is for the press, because a second press can arrive before the
    * render the state would cause.
    *
-   * <p><b>The cards, and not a flag and not `outstanding`.</b> `deciding` above is true for a whole
-   * sweep, and a box open on another card has nothing of its own out: told off for the sweep's work it
-   * is a box that says it cannot act. The first version of this guard asked `outstanding` while the
-   * display asked the card, and that disagreement is the fault the review of 02.10.2026 measured: a
-   * box opened while „Odobri sve" was out read live and sent NOTHING when pressed, and the sweep then
-   * reached that card and approved what the moderator had just refused. The press and the display ask
-   * this one set; neither asks the walk.
+   * <p><b>The cards, and not a flag and not `outstanding`.</b> `deciding` above is true while any
+   * card's approval is out, and a box open on another card has nothing of its own out: told off for
+   * another card's work it is a box that says it cannot act. The press and the display ask this one
+   * set; neither asks the approval.
    */
   const [handingBack, setHandingBack] = useState<ReadonlySet<string>>(new Set())
   const handingBackNow = useRef<ReadonlySet<string>>(new Set())
@@ -907,43 +886,14 @@ export function PendingQueue({
   const [pictureOutcomes, setPictureOutcomes] = useState<Outcomes>(new Map())
   /**
    * THE SAME MAP, ANSWERED AS OF THE MOMENT OF THE PRESS rather than as of the render the press was
-   * made in, and asked ONCE per walk WHICH CARDS IT MAY TAKE, by the press, and never by the walk's later
-   * turns - which ask it only whether a card of that set has FAILED since (`approveAll`).
+   * made in.
    *
-   * <p><b>Why a render-time read of `pictureOutcomes` is not enough for the press that starts
-   * `approveAll`.</b> A report can arrive in the very tick of the press, before the render it asked
-   * for, and the closure of the render the press was made in then answers with what had come of each
-   * picture before that report. The ref answers as of the press itself, which is the instant the
-   * moderator decided (`buttonsWaitForThePicture.test.tsx`, „takes a card whose picture arrived in the
-   * very tick of the press"). It is the reason `outstanding` above is a ref as well: a press can
-   * arrive before the render the last change asked for.
-   *
-   * <p><b>And why the walk does NOT ask it again, on a later turn, whether a picture has ARRIVED.</b>
-   * (It does ask whether one has failed; that is the opposite direction and has its own reason, in
-   * `approveAll`.) The walk is one server round
-   * trip per item and can be several seconds long. A picture that arrives while it is out is a
-   * picture the moderator had not seen when he pressed, and „Moderator mora da vidi sliku koju
-   * odobrava" (owner, 27.09.2026) is about what he saw when he decided. Asked again after each
-   * `await`, the walk approved it when its turn came, naming the key and the circle of a picture
-   * nobody had looked at, and only for a card standing behind the first one the walk approves: a card
-   * in front of it had its turn in the tick of the press and was left alone. The same screen at the
-   * same press was decided by the order of the cards (measured by the review of PR 524 in four
-   * probes, held by `buttonsWaitForThePicture.test.tsx` and `moderatorSeesThePicture.test.tsx`; PDL,
-   * 11.10.2026: „ne šalje odobravanje za red čija slika nije stigla DO TRENUTKA PRITISKA"). So
-   * `approveAll` takes the set of cards it may approve once, at its start (`sweepable`), from this
-   * ref; a picture that arrives later is for the NEXT press.
-   *
-   * <p><b>And why the single card's own `onClick` reads this too, not the
-   * value its render drew the button from.</b> `approveAll` reports what it
-   * settled through `sayIt` UNCONDITIONALLY, including "nothing" when every
-   * item it was handed was skipped - so a press that starts a walk over one row
-   * this portal already knows cannot be decided (a picture that failed, or one
-   * that has not arrived) would clear whatever OTHER card's refusal `sayIt` last
-   * set, a row that did nothing overwriting a sentence about a row that did.
-   * Refusing to start that walk at all, off the same answer the walk itself
-   * takes at its start, is what keeps `approveAll` and the button that calls it
-   * from ever disagreeing about this row - one fact asked in two places at the
-   * same instant, not two facts that happen to usually agree.
+   * <p>A report can arrive in the very tick of the press, before the render it asked for, and the
+   * closure of the render the press was made in then answers with what had come of each picture
+   * before that report. The ref answers as of the press itself, which is the instant the moderator
+   * decided. So the press of a card's own Odobri asks this ref and not the render (`approveOne`):
+   * „gledanje je uslov odobravanja" names a condition on the ACT of approving (PDL.md „29.", owner
+   * 27.09.2026), and „Dok se slika učitava, oba dugmeta su neaktivna" (PDL, 11.10.2026).
    *
    * <p>Kept in step with `pictureOutcomes` at the single place either of them
    * changes (`settlePicture` below) rather than derived from it on each read,
@@ -951,32 +901,18 @@ export function PendingQueue({
    * over.
    *
    * <p><b>WHAT THIS DOES NOT CLOSE, MEASURED RATHER THAN ASSUMED.</b> A row's
-   * OWN picture failing WHILE that row's OWN single-card `approveAll([one],
-   * teams)` is awaiting the SAME row's `askTheServer` cannot be caught here,
-   * by any reading of any variable: the `onClick` guard and the walk's own
-   * set (`sweepable`) are both taken - and must both have passed, or the walk
-   * would never have reached the `await` at all - before `askTheServer` is
-   * called, so by the time a picture could fail "during" that one call, this
-   * row's decision has already left for the server. Measured directly: a
-   * request held on a controlled `Promise` already appears in a `serverThat`
-   * harness's `asked` the instant a click resolves, before any later line in
-   * the same test can fire the picture's own `error` event. Nothing after the
-   * `await` of a card's own request re-asks this ref either, and it should not: PDL P28f has the server showing an approved picture
-   * "tog trenutka", so a `done` answer already means the server acted on it,
-   * and skipping `settle` here would leave the screen behind what the server
-   * has already recorded rather than ahead of a race it could still have
-   * won. (A failure reported while the walk is out on ANOTHER card's request is a different case and
-   * is caught: the turn of the failed card asks the ref just before it sends, PDL, 16.10.2026.)
-   * Closing this - if it needs closing at all, given how narrow the
-   * window is even in a real browser - is a question for the server that
-   * answers `askTheServer`, not for a client that has already asked it and
-   * cannot unask.
+   * OWN picture failing WHILE that row's OWN approval is awaiting the route cannot
+   * be caught: the guard is taken before `askTheServer` is called, so by the time a
+   * picture could fail "during" that one call, this row's decision has already left
+   * for the server. Nothing after the `await` re-asks this ref either, and it should
+   * not: PDL P28f has the server showing an approved picture "tog trenutka", so a
+   * `done` answer already means the server acted on it.
    */
   const pictureOutcomesRef = useRef<Outcomes>(new Map())
   /**
    * What a picture's element reported, written to both homes of the fact at this one place: the ref
-   * first, because it is what the press of a card's own Odobri and the start of a walk (the sweep's
-   * included) both read, at the moment of the press, and the state second, to ask for the render that
+   * first, because it is what the press of a card's own Odobri reads, at the moment of the press,
+   * and the state second, to ask for the render that
    * draws the sentence and each button's `aria-disabled`. The base of the new map is the REF and
    * never the state: two reports can arrive before the render the first one asked for (a burst of
    * pictures), and a map built from the state its closure holds would lose the first
@@ -985,8 +921,7 @@ export function PendingQueue({
    * the one that says `failed` is replaced by the sentence in the same render, so a guard would be a
    * branch nothing can take (PR 405's own coverage run named this exact shape, for the failure alone).
    * A picture CAN be told about twice, though, by two elements: the list read again draws new ones over
-   * the same picture, and the later word stands. That is why the sweep asks the ref at each turn
-   * whether a card failed (`approveAll`), and why this does not need to.
+   * the same picture, and the later word stands.
    */
   const settlePicture = (key: string, outcome: Outcome): void => {
     const next = new Map(pictureOutcomesRef.current).set(key, outcome)
@@ -1065,286 +1000,130 @@ export function PendingQueue({
   }
 
   /**
-   * Approving, one item or forty, with everything the next one has to know.
+   * APPROVING ONE CARD.
    *
-   * Written as a walk rather than as a call per item, and that is the whole
-   * point of it. What a team may be called and what identity it gets are both
-   * read out of the session, and the session does not change while a loop runs:
-   * called forty times in one click, every team was handed the same identity,
-   * and two proposals renamed to the same thing both went through. Both are
-   * faults this portal has met before, on the member numbers, and the answer is
-   * the same one (memberNumbers.ts): carry what has been given out along with
-   * the walk.
-   *
-   * What it returns is what was actually settled, which is not always what it
-   * was asked to settle: a proposal whose name is taken is left standing, so the
-   * line under the button has to say the smaller number or it says one the queue
-   * disagrees with.
+   * <p>Answers whether the card was settled. A team that cannot be made, and a logo of a member who
+   * no longer runs the team, are left standing and answer false: both `aria-disabled` buttons and the
+   * letter O still reach here, and this is the one place the rule is held (the route does not hold
+   * the second, `TeamLogoApiTest`,
+   * `anApprovedLogoStandsOnTheTeamTheRowNamesWithTheModeratorsCircle`, approves the logo of a member
+   * who has left the team, and the rule is the derived one of 25.11.2026).
    *
    * <p><b>It also leaves the sentence the route refused with on screen, and clears
-   * it when a press succeeds.</b> Written here rather than returned for the two
-   * callers to set, because both would set it identically and the one that forgot
-   * would leave a moderator reading a refusal about a card he has since settled.
-   *
-   * <p><b>The walk is sequential and the `await` inside it is deliberate.</b> Every
-   * reason this is a walk rather than a call per item is a reason the calls cannot
-   * overlap: the identities, the addresses and who is in a team are carried forward
-   * from one turn to the next, so a turn that started before the one before it
-   * finished would be handed a list that is out of date. Fired off together they
-   * would also reach the route together, and two approvals of one member's two
-   * proposals are exactly what the carrying exists to stop.
-   *
-   * <p><b>What it may approve at all is carried like the rest, and taken once.</b> The cards whose
-   * picture had not arrived at the press, or could not be drawn, are left out when the walk begins
-   * (`sweepable`, below) and not on a later turn. Pictures go on arriving while the walk is out; the
-   * set it was started with does not move.
+   * it when a press succeeds.</b> Written here rather than returned for the caller
+   * to set, so that nobody can forget it.
    */
-  const approveAll = async (items: PendingItem[], teams: Team[]): Promise<number> => {
-    /* NEITHER DOOR THAT CALLS THIS MAY OPEN A SECOND ONE WHILE THIS WALK IS OUT.
-       Set before anything below awaits anything, so a second press - the sweep
-       again, or a single card, whichever door it comes through - reads this as
-       true before it can carry a second copy of `identities`, `addresses` and
-       `inATeam` past the point where the first walk's own copies stop being the
-       whole truth. Reset in `finally` rather than after `return`, so a route
-       that rejects outright still lets the next press in. */
+  const approve = async (one: PendingItem, teams: Team[]): Promise<boolean> => {
+    /* NO SECOND APPROVAL MAY OPEN WHILE THIS ONE IS OUT. Set before anything below awaits anything,
+       and reset in `finally`, so a route that rejects outright still lets the next press in. */
     outstanding.current = true
     setDeciding(true)
     /* THE SENTENCE OVER THE CARDS IS EMPTIED WHEN A PRESS STARTS (`putTheLineAway`). */
     putTheLineAway()
 
     try {
-      const addresses = addressesIn(teams)
-      /* Who is in a team already, growing as the walk puts people into the ones it
-         makes. Read once and carried, for the same reason the identities and the
-         addresses are: the session does not change while a loop runs, so two proposals
-         from one member approved in one press would both go through. */
-      const inATeam = organisers(allMembers, teams)
-      /* THE CARDS THIS WALK MAY APPROVE, TAKEN ONCE, HERE, AT THE PRESS - before anything below
-         awaits anything - AND NEVER ASKED AGAIN. The same shape `identities`, `addresses` and
-         `inATeam` have above: read once and carried, because the walk is several seconds of round
-         trips and the screen goes on changing under it.
+      /* A TEAM'S LOGO MAKES NO TEAM (V112): it is a picture, decided as a portrait is, and held only to the rule
+         of who sent it (`logoRefusal`). */
+      const made = queue.id === 'teams' && !isTeamLogo(one) ? teamOn(one) : null
 
-         PDL.md "29. Slika koja ne moze da se ucita" (owner, 27.09.2026): the
-         same rule the single card's own Odobri already carries - „gledanje
-         je uslov odobravanja" names a condition on the ACT of approving, not
-         on one button, so a sweep over many rows is not a second door around
-         it.
-
-         AND THE PICTURE THAT HAS NOT ARRIVED YET IS HELD TO IT AS WELL AS THE ONE
-         THAT FAILED. DERIVED, NOT SAID: the owner's sentence of 11.10.2026 names
-         the card's two buttons („Dok se slika učitava, oba dugmeta su neaktivna"),
-         and the sweep is a third door to the same approval, so an approval the
-         card's own button may not send is not one the sweep sends in its name.
-         Measured before this: a sweep over cards whose pictures had not reported
-         approved every one of them, naming the key and the circle of a picture no
-         eyes had been on.
-
-         AND „HAS NOT ARRIVED" MEANS AT THE PRESS, WHICH IS THE WHOLE OF THE CONDITION.
-         DERIVED, NOT SAID, from the owner's „Moderator mora da vidi sliku koju odobrava"
-         (27.09.2026): he decides on what he is looking at when he presses, and a picture
-         that arrives while the walk is out is one he had not seen. PDL, 11.10.2026: „ne
-         šalje odobravanje za red čija slika nije stigla DO TRENUTKA PRITISKA". The question
-         was asked on every turn of the loop until the review of PR 524 measured what that
-         does: a card in front of the first one the walk approved was left alone, and a card
-         behind it was approved if its picture had arrived by the time its turn came, so the
-         same screen at the same press was decided by the order of the cards.
-
-         Left out exactly like a team's own `refusal` below: no `done`, no `refusals` entry,
-         nothing removed - the row stays in the queue, visible, and its buttons come alive the
-         moment its picture arrives, so the NEXT press takes it; the line under the button counts
-         what was settled and nothing else. A row with no picture at all is not this decision's
-         business (`mayApprove` of `none`), the same distinction `WaitingPicture`'s own doc draws
-         for the single card.
-
-         Read off `pictureOutcomesRef`, NEVER off `pictureOutcomes` the state: a press can come in
-         the tick of a report, before the render that report asked for (`pictureOutcomesRef`'s own
-         doc, above). A picture that had arrived at the press CAN be reported on again - the list
-         read again while the walk is out draws new elements, and one of them can say `failed` for
-         the same picture - so the loop below asks, at each turn, whether the card in front of it
-         has failed since (PDL, 16.10.2026), and asks nothing else of the live ref. */
-      const sweepable = items.filter((one) =>
-        mayApprove(cardPictureOf(one, pictureOutcomesRef.current)),
-      )
-      const refusals: ServerRefusal[] = []
-      let done = 0
-      /* Whether the route refused, in its own words, a decision about a card that drew a picture or
-         the words of a biography (`drewWhatItNames`): asked once for the whole walk, after it
-         (`readTheQueueAgain`). */
-      let staleRefused = false
-
-      for (const one of sweepable) {
-        /* AND ONCE MORE, AT THE MOMENT OF SENDING, WHETHER THE PICTURE HAS FAILED SINCE: that
-           question and no other. PDL, 16.10.2026 (owner, between the outcomes he was offered, with
-           the recommendation): „„Odobri sve" preskače sliku koja je stigla pa usred obilaska javi
-           grešku: u trenutku slanja još jednom se pita da li je slika pala." Rejected there: to
-           measure the instant of the press only, because a card that now says „ne može se
-           odobriti" would be approved by the walk.
-
-           IT CAN HAPPEN, though an earlier version of this file said it could not. An element
-           says what became of its picture once, but the element is not for ever: the list can be
-           read again while the walk is out (a refusal of another card whose picture moved on,
-           `readTheQueueAgain`), the read can fail and be asked again with „Pokušaj ponovo", and
-           the cards that come back are NEW elements, which draw their pixels afresh and say what
-           became of them. One that says `failed` replaces `loaded` for the same picture
-           (`settlePicture`), and the card then tells the moderator that the file cannot be seen.
-
-           THE SET AND THIS QUESTION ARE ASKED OF DIFFERENT THINGS ON PURPOSE. Which cards the walk
-           may take is settled once, at the press (above): a picture that ARRIVES while the walk is
-           out is for the next press. Whether a card in that set has FAILED is asked live, of the
-           ref, at each turn. Left out exactly like a team's own `refusal` below: no `done`, no
-           `refusals` entry, nothing removed, so the row stays and its sentence says why. */
-        if (cardPictureOf(one, pictureOutcomesRef.current) === 'failed') {
-          continue
-        }
-
-        /* A TEAM'S LOGO MAKES NO TEAM (V112): it is a picture, decided as a portrait is, and held only to the rule
-           of who sent it (`logoRefusal`). */
-        const made = queue.id === 'teams' && !isTeamLogo(one) ? teamOn(one) : null
-
-        if (
-          made !== null &&
-          refusal(made, addressesAgainst(one, teams, addresses), one, inATeam, teams, allMembers) !==
-            null
-        ) {
-          continue
-        }
-
-        /* A LOGO OF A MEMBER WHO NO LONGER RUNS THE TEAM IS LEFT OUT, BY CLICK AND BY KEY ALIKE. The state is reachable: the
-           administration changes the organiser while the logo waits (`TeamTable`'s „Podaci tima”), and the button says
-           `aria-disabled` but a press on it, and the letter O, still reach `approveOne`, which asks only this walk. This skip
-           is the one place the rule is held: the route does not hold it (`TeamLogoApiTest`,
-           `anApprovedLogoStandsOnTheTeamTheRowNamesWithTheModeratorsCircle`, approves the logo of a member who has left
-           the team, and the rule is the derived one of 25.11.2026, not a sentence of the owner's), so it stands beside
-           the button, the key and the walk and nowhere else. */
-        if (isTeamLogo(one) && logoRefusal(one, teams, allMembers) !== null) {
-          continue
-        }
-
-        /* THE SERVER DECIDES, AND NOTHING LOCAL HAPPENS BEFORE IT ANSWERS.
-         *
-         * Until 26.09.2026 the walk began at the `settle` below, so a moderator who approved a
-         * photograph watched the card leave the queue while `competitor.photo_id` was never written:
-         * the decision lived in the browser and F5 undid it (PDL P28f). So the order is the order: ask,
-         * and write locally only in the branch that ran because the answer said it did. There is no
-         * card made up in this visit any more (`propose` and the `prop-` cards of the session went on
-         * 23.11.2026, the last that made one being the change of a team, which is a card of the
-         * server's now), so every row on this screen has a route to decide it at. */
-        const answer = await askTheServer(decisionPath(one.id), approvalOf(one, made, circles.get(circleKeyOf(one))))
-
-        if (answer.got !== 'done') {
-          refusals.push({ id: one.id, answer })
-
-          if (answer.got === 'refused' && drewWhatItNames(one)) {
-            staleRefused = true
-          }
-
-          continue
-        }
-
-        settle(one.id, {
-          status: 'approved',
-          /* Nothing to write down. This was what a published biography went out
-             as, back when a moderator adjusted the text and published what they
-             left; since 06.08.2026 a biography is approved as the member wrote it
-             or refused with a reason (PDL P22), so an approval publishes exactly
-             what the card showed and there is nothing an approval could record
-             that the item does not already say. */
-          note: '',
-          basis: '',
-          memberNumber: '',
-        })
-
-        done += 1
-
-        /* What an approval on the queue of comments does - the comment goes onto the
-           event, and the member's older one of that event goes out (PDL, 19.10.2026:
-           „Jedna ocena po članu po događaju; nova zamenjuje staru") - is the server's,
-           and nothing is written down here for it. The event page reads it from there
-           (`useComments`): the cache is dropped after the walk, below. A copy drawn
-           from this card was kept here until 20.10.2026 and the owner met what it
-           costs on QA: the card's own number and day, laid beside the list the page
-           already held, so a moderator saw two ratings by one member where the server
-           held one. */
-
-        /* The queue of dates used to move the event here on approval, in the same
-           overlay the administration writes an edited event into (owner,
-           06.08.2026). PDL P10a, 22.09.2026 removed the queue rather than leaving
-           a second road to the one thing `EventWriteApi` already does from the
-           event's own screen: „Redova je pet, ne šest." */
-
-        /* AN APPROVED LOGO STANDS ON THE TEAM ON THE SERVER, so the list every page of the teams reads is no
-           longer true. */
-        if (isTeamLogo(one)) {
-          clearResourceCache('teams')
-          setTeamsWritten((was) => was + 1)
-        }
-
-        if (made === null) {
-          continue
-        }
-
-        /* A ROW THE SERVER DECIDED MADE OR CHANGED THE TEAM ON THE SERVER, and nothing is written
-           into the session for it since 23.11.2026. The approval writes the team, the founder's
-           membership and his seat, tells him, and tells the teams that had asked him
-           (`VerificationWriteApi`, `FoundingATeam`); a copy of all that written here as well stood
-           beside the server's own team as a second one, under a number counted down from nought,
-           and that was the team the owner saw appear and go (PDL P13, „[ZATEČENO 23.11.2026 ...]").
-           What makes every screen agree is reading the two resources again. */
-        /* What the rest of this walk asks of the next card still learns of this one: its
-           address is taken now, and a founder is in a team now. */
-        addresses.push(addressOf(made.name))
-
-        if (!isChange(one)) {
-          inATeam.push(one.memberNumber)
-        }
-
-        clearResourceCache('teams')
-        clearResourceCache('competitors')
-        setTeamsWritten((was) => was + 1)
+      if (
+        made !== null &&
+        refusal(
+          made,
+          addressesAgainst(one, teams, addressesIn(teams)),
+          one,
+          organisers(allMembers, teams),
+          teams,
+          allMembers,
+        ) !== null
+      ) {
+        return false
       }
+
+      /* The state is reachable: the administration changes the organiser while the logo waits (`TeamTable`'s
+         „Podaci tima”), and the button says `aria-disabled` but a press on it, and the letter O, still come here. */
+      if (isTeamLogo(one) && logoRefusal(one, teams, allMembers) !== null) {
+        return false
+      }
+
+      /* THE SERVER DECIDES, AND NOTHING LOCAL HAPPENS BEFORE IT ANSWERS.
+       *
+       * Until 26.09.2026 the approval began at the `settle` below, so a moderator who approved a
+       * photograph watched the card leave the queue while `competitor.photo_id` was never written:
+       * the decision lived in the browser and F5 undid it (PDL P28f). So the order is the order: ask,
+       * and write locally only in the branch that ran because the answer said it did. There is no
+       * card made up in this visit any more (`propose` and the `prop-` cards of the session went on
+       * 23.11.2026, the last that made one being the change of a team, which is a card of the
+       * server's now), so every row on this screen has a route to decide it at. */
+      const answer = await askTheServer(decisionPath(one.id), approvalOf(one, made, circles.get(circleKeyOf(one))))
+
+      if (answer.got !== 'done') {
+        /* READ AGAIN where the route refused a decision about a picture or a text: the card left
+           standing then draws what the row holds now (`readTheQueueAgain`). */
+        if (answer.got === 'refused' && drewWhatItNames(one)) {
+          readTheQueueAgain()
+        }
+
+        sayIt({ id: one.id, answer })
+
+        return false
+      }
+
+      settle(one.id, {
+        status: 'approved',
+        /* Nothing to write down. This was what a published biography went out
+           as, back when a moderator adjusted the text and published what they
+           left; since 06.08.2026 a biography is approved as the member wrote it
+           or refused with a reason (PDL P22), so an approval publishes exactly
+           what the card showed and there is nothing an approval could record
+           that the item does not already say. */
+        note: '',
+        basis: '',
+        memberNumber: '',
+      })
 
       /* THE NEXT MOUNT READS THE SERVER AND NOT THIS VISIT'S FIRST ANSWER, which is the
          shape `admin/AdminLeagues.tsx` already has and the fault its own review found on
          25.09.2026: a decision recorded on the server and fixed only in the local overlay
          is a decision a remounted screen has never heard of, so the card comes back and a
          moderator decides it a second time. `usePending` reads the `verification` resource
-         (`admin/pending.ts`), so that is the one cleared.
+         (`admin/pending.ts`), so that is the one cleared. */
+      clearResourceCache('verification')
 
-         Asked of what was SETTLED rather than of what was asked: a sweep the route refused
-         outright wrote nothing, and clearing the cache over nothing is a screen throwing
-         away an answer it still has every reason to trust. */
-      if (done > 0) {
-        clearResourceCache('verification')
-
-        /* AND THE COMMENTS, once the walk is on the queue of them, so the event page asks the
-           server for what it holds now: a rating published, the member's older one gone, and
-           the overall mark worked out over that. The shape `RateEvent.tsx` has when its rating
-           is published at once. Only on this queue: the others publish nothing under an event,
-           and a reader handed an answer it still has every reason to trust would only ask again
-           for nothing. */
-        if (queue.id === 'comments') {
-          clearResourceCache('comments')
-        }
+      /* AND THE COMMENTS, on the queue of them, so the event page asks the server for what it
+         holds now: a rating published, the member's older one gone, and the overall mark worked
+         out over that. The shape `RateEvent.tsx` has when its rating is published at once. Only on
+         this queue: the others publish nothing under an event, and a reader handed an answer it
+         still has every reason to trust would only ask again for nothing. */
+      if (queue.id === 'comments') {
+        clearResourceCache('comments')
       }
 
-      /* AND READ AGAIN WHERE THE ROUTE REFUSED A DECISION ABOUT A PICTURE OR A TEXT, once for the
-         whole walk: the cards it left standing then draw what the rows hold now
-         (`readTheQueueAgain`). */
-      if (staleRefused) {
-        readTheQueueAgain()
+      /* AN APPROVED LOGO STANDS ON THE TEAM ON THE SERVER, so the list every page of the teams reads is no
+         longer true. */
+      if (isTeamLogo(one)) {
+        clearResourceCache('teams')
+        setTeamsWritten((was) => was + 1)
       }
 
-      /* The first of them, on the card it is about, or nothing where every press went
-         through - which is also what takes a sentence about the last press off the
-         screen. */
-      sayIt(refusals[0] ?? null)
+      /* A ROW THE SERVER DECIDED MADE OR CHANGED THE TEAM ON THE SERVER, and nothing is written
+         into the session for it since 23.11.2026. The approval writes the team, the founder's
+         membership and his seat, tells him, and tells the teams that had asked him
+         (`VerificationWriteApi`, `FoundingATeam`); a copy of all that written here as well stood
+         beside the server's own team as a second one, under a number counted down from nought,
+         and that was the team the owner saw appear and go (PDL P13, „[ZATEČENO 23.11.2026 ...]").
+         What makes every screen agree is reading the two resources again. */
+      if (made !== null) {
+        clearResourceCache('teams')
+        clearResourceCache('competitors')
+        setTeamsWritten((was) => was + 1)
+      }
 
-      return done
+      /* Takes a sentence about the last press off the screen. */
+      sayIt(null)
+
+      return true
     } finally {
-      /* Read by both doors before they start a walk (above and at the two
-         presses below), so the next press - on the sweep or on a single card -
-         is let through the moment this one has actually finished, whether it
-         returned a number or the route rejected it outright. */
       outstanding.current = false
       setDeciding(false)
     }
@@ -1375,12 +1154,9 @@ export function PendingQueue({
    * <p><b>The opening is not a nicety and it was measured against the stylesheet.</b>
    * Below 51.25em a card is a fold - `Verification.css` gives `.pending__card`
    * `display: none` and only `--open` brings it back - and the sentence is drawn
-   * inside that card. From one card that is harmless, because the buttons are inside
-   * the fold too, so a moderator on a telephone has already opened the card to press
-   * anything. <b>The sweep is the one that breaks it:</b> „Odobri sve" sits in the bar
-   * outside every card, so a refusal met during a sweep would land inside a card still
-   * folded, and the moderator would see the count drop with nothing anywhere saying
-   * why.
+   * inside that card. The buttons are inside the fold too, so a moderator on a telephone
+   * has opened the card to press anything, but the answer may arrive after he has folded it
+   * or opened another.
    *
    * <p>So the card the route refused is the one thing the moderator now has to look at,
    * and it opens.
@@ -1388,7 +1164,7 @@ export function PendingQueue({
    * <p><b>Unless the moderator opened a card himself, which an answer never folds</b> (PENDING 28270,
    * measured at 360). One card is open at a time on a telephone, so opening the refused one closes the
    * card he is reading: an answer for card A that arrives while he reads card B - a press on A still
-   * out, or a sweep that met a refusal - took B away from under him. The card he opened is his and the
+   * out - took B away from under him. The card he opened is his and the
    * answer is not the one to take it. The sentence is then drawn in A, which stays folded, and it is
    * there when he opens A. That is a boundary and it is written down as one: the alternative is a
    * second open card, which is the scrolling the fold was written to end. It is MY reading and not a
@@ -1408,18 +1184,6 @@ export function PendingQueue({
         now === null || now.by === 'answer' ? { card: refusal.id, by: 'answer' } : now,
       )
     }
-  }
-
-  /**
-   * The sweep, which is the same press over everything waiting.
-   *
-   * <p>Its own function only because the count has to be set from a value that has
-   * not come back yet. `onClick` takes `void sweep(...)`, the shape
-   * `admin/AdminLeagues.tsx` and `admin/LeagueRaceModeration.tsx` already use for a
-   * press that speaks to the server.
-   */
-  const sweep = async (items: PendingItem[], teams: Team[]): Promise<void> => {
-    setSwept(await approveAll(items, teams))
   }
 
   /**
@@ -1466,11 +1230,11 @@ export function PendingQueue({
    * `leagueWrites.ts` names for the address of a competition.
    */
   const handBack = async (one: PendingItem, reason: string): Promise<void> => {
-    /* AND HERE, for the same reason as at the start of `approveAll` (`putTheLineAway`). */
+    /* AND HERE, for the same reason as at the start of `approve` (`putTheLineAway`). */
     putTheLineAway()
 
     /* AND THE DECISION IS THE SERVER'S FOR EVERY ROW, since there is no card made up in this visit any
-       more (see `approveAll`). */
+       more (see `approve`). */
     /* The card after this one, read while it is still in the list (`nextAfter`). */
     const after = nextAfter(one)
     const answer = await askTheServer(decisionPath(one.id), refusalOf(one, reason))
@@ -1554,19 +1318,13 @@ export function PendingQueue({
    * is out). Written round `handBack` rather than into it, so the act and the guard stay two things a
    * reader can tell apart.
    *
-   * <p><b>And what the first version of this guard cost, which is why it asks what it asks.</b> It
-   * asked `outstanding`, the whole queue's walk, a fact that is about ONE CARD: a refusal out for THIS
-   * card. A box opened on another card while „Odobri sve" was out read live (its display asked the
-   * card) and sent nothing when pressed (its guard asked the walk), and the sweep then reached that
-   * card and approved what the moderator had just refused. Measured by the review of 02.10.2026; on
-   * `main` the same press sends the refusal. The press and the display now ask the SAME fact, and the
-   * walk's own flags (`outstanding`, `deciding`) are not touched here at all, so a sweep, a card's
-   * „Odobri" and a refusal on another card behave exactly as they did before this branch. Nothing
-   * new is forbidden, so there is nothing new to explain in words the dictionaries do not have.
+   * <p><b>It asks about ONE CARD.</b> A guard on the whole approval (`outstanding`) once made a box
+   * opened on another card read live and send nothing (review of 02.10.2026). The press and the display
+   * ask the SAME fact, and the approval's own flags (`outstanding`, `deciding`) are not touched here at
+   * all, so a card's „Odobri" and a refusal on another card do not wait on each other.
    *
-   * <p><b>What this does not guard, written down rather than left to be found.</b> A sweep's own
-   * request for THIS card: the box opened on the card the walk is asking about can send its refusal
-   * beside the approval already out. The route records the first decision it receives for a card and
+   * <p><b>What this does not guard, written down rather than left to be found.</b> The approval of THIS
+   * card: the box opened on the card whose approval is out can send its refusal beside it. The route records the first decision it receives for a card and
    * answers the second 409 (`VerificationWriteApi.decide`) and the sentence says so, which is the
    * contract this queue had on `main`.
    */
@@ -1649,14 +1407,6 @@ export function PendingQueue({
     <div className="member">
       <QueueMeta queue={queue} />
 
-      {/* The name of the queue is in the navigation beside this, marked as the
-          screen in view, and in the browser tab. On the screen it was a heading
-          and a sentence above the work, pushing the first card down, and the
-          moderator arrived here having just read both (owner, 30.07.2026). It
-          stays in the markup because a page has to have a name for anyone who
-          cannot see which entry is marked. */}
-      {!inAWindow && <h1 className="visually-hidden">{t(queue.labelKey)}</h1>}
-
       <Resource state={state}>
         {([items, listedTeams]) => {
           const teams = recordsOf(TEAMS, listedTeams, overlay)
@@ -1721,11 +1471,10 @@ export function PendingQueue({
           /**
            * ONE PRESS OF A CARD'S OWN „ODOBRI", from the head or from the correction of a team.
            *
-           * <p>Held back while a walk is already out (`outstanding`), the sweep's own or another card's. And asked of
+           * <p>Held back while an approval is already out (`outstanding`). And asked of
            * `pictureOutcomesRef`, the ref and not the render, whether the picture can be seen at the press (PDL.md
-           * „29.", owner 27.09.2026, and 11.10.2026): `approveAll` reports what it settled through `sayIt`
-           * unconditionally, so a walk started here over a card it will skip would clear another card's refusal.
-           * NOT asked here: `why` (a team it cannot decide), which the walk already skips (`refusal`).
+           * „29.", owner 27.09.2026, and 11.10.2026).
+           * NOT asked here: `why` (a team it cannot decide), which `approve` already skips (`refusal`).
            */
           const approveOne = (one: PendingItem): void => {
             if (
@@ -1734,8 +1483,8 @@ export function PendingQueue({
             ) {
               const after = nextAfter(one)
 
-              void approveAll([one], teams).then((done) => {
-                if (done > 0) {
+              void approve(one, teams).then((done) => {
+                if (done) {
                   setFocusCard(after)
                 }
               })
@@ -1819,60 +1568,6 @@ export function PendingQueue({
                   {t('review.waiting')} <span className="profile__count">{waiting.length}</span>
                 </h2>
 
-                {/* One decision for the whole queue (owner, 01.08.2026), and the only one: no choice of cards
-                    beside it (owner, 28.11.2026, O13: „ne treba da postoji opcija Odobri izabrane ... A odobri sve
-                    treba da postoji"). It asks first, because there is nothing to undo.
-
-                    It SKIPS A CARD WHOSE CONTENT HAS NOT BEEN SEEN (O13: „preskače red čiji sadržaj nije viđen"),
-                    and says so in its box (approved draft 07: „Preskače kartice čiji sadržaj nije viđen"): a picture
-                    that has not arrived or failed (the walk, `sweepable`) and a team whose correction is open, whose
-                    only approval is „Odobri sa ispravkom" (approved draft 07c). A biography whose end is not opened
-                    is NOT one of them (owner, 28.11.2026, „Dva pitanja": „ne računa se kao neviđena").
-
-                    On the queue of teams it asks how many are waiting and promises no number, because a proposal
-                    the sweep cannot take is left standing; and so where a card has a picture that has not arrived
-                    or has failed (PDL, 16.10.2026). Asked of the ref, at the press, as the walk is. */}
-                {waiting.length > 0 && !inAWindow && (
-                  <button
-                    type="button"
-                    className="button button--secondary"
-                    title={t('verification.approveAllSkips')}
-                    /* Held back while the members are not known, and while a walk is already out. */
-                    aria-disabled={deciding}
-                    onClick={() => {
-                      if (outstanding.current) {
-                        return
-                      }
-
-                      const ask =
-                        queue.id === 'teams' ||
-                        waiting.some(
-                          (one) => !mayApprove(cardPictureOf(one, pictureOutcomesRef.current)),
-                        )
-                          ? 'verification.approveAllAskTeams'
-                          : 'verification.approveAllAsk'
-
-                      if (!window.confirm(t(ask, { count: waiting.length }))) {
-                        return
-                      }
-
-                      /* What it settled, not what it was asked to settle, and never the team whose correction
-                         is open (above). */
-                      void sweep(
-                        waiting.filter((one) => !correcting.has(one.id)),
-                        teams,
-                      )
-
-                      /* And whatever card had its reason open goes with them: the sweep may settle the very
-                         card that box belongs to. */
-                      setOpen(null)
-                    }}
-                  >
-                    {t('verification.approveAll')}
-                  </button>
-                )}
-
-                <Swept count={swept} />
               </div>
 
               {/* THE REFUSAL ON A CARD THE MODERATOR IS NOT LOOKING AT, named over the cards (owner, 20.10.2026,
@@ -2222,7 +1917,7 @@ export function PendingQueue({
                                 onConfirm={(reason) => void handBackGuarded(one, reason)}
                                 working={handingBack.has(one.id)}
                                 /* AND THE THIRD DOOR TO THE REFUSAL waits for the picture as the two buttons
-                                   do (PDL, 11.10.2026; derived for this one, as for the sweep). */
+                                   do (PDL, 11.10.2026; derived for this one). */
                                 held={!mayRefuse(picture)}
                                 onCancel={() => {
                                   setOpen(null)
