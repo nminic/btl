@@ -41,7 +41,8 @@ export function GroupReviewOfCompetitors({
         kindName: (kind) => t(`rosterScreen.kind.${kind}`),
         subjectOf: ({ item }) => item.memberNumber,
         whose: ({ item }) => item.memberNumber,
-        pictureWhy: { failed: t('groupReview.barredWhy.photoFailed'), late: t('groupReview.barredWhy.photoLate') },
+        pictureWhy: { failed: t('groupReview.barredWhy.photoFailed'), late: t('groupReview.barredWhy.photoLate'), unsent: t('groupReview.photoUnavailable') },
+        noteOf: (kind) => (kind === 'photo' ? t('groupReview.circleNote') : null),
         sentBy: ({ item }) => t('rosterScreen.sentBy', { who: item.who, number: item.memberNumber, day: formatNumericDate(item.date) }),
         facts: (task, picture) => (
           <div className="group-review__facts">
@@ -61,9 +62,10 @@ export function GroupReviewOfCompetitors({
 
 /**
  * THE PHOTOGRAPH WHOLE, with the circle lit and the rest dimmed, as the window of one item draws it and by the same component
- * (`PictureWithItsCircle`), without the hand that moves the circle. It is capped by its height so that the circle and the rest are seen at
- * once, and the place it stands in is of one height before the picture arrives and after, whatever its shape, so the groups are
- * not laid out again under the hand. S and a press open it whole, as a proof on „Događaji”.
+ * (`PictureWithItsCircle`), without the hand that moves the circle. Small, beside the name of its member, so that a group holds
+ * several (owner, 22.12.2026, chosen between the outcomes offered: „Više manjih, visine 120 px”); S and a press open it whole, as
+ * a proof on „Događaji”. The place it stands in is of one height before the picture arrives and after, whatever its shape, so the
+ * groups are not laid out again under the hand. What is true of every circle is said once, over the group (`noteOf`).
  */
 function PhotoFacts({ task, broken, onPicture }: { task: Extract<ProfileReviewTask, { kind: 'photo' }> } & OfItsPicture) {
   const { t } = useI18n()
@@ -88,7 +90,6 @@ function PhotoFacts({ task, broken, onPicture }: { task: Extract<ProfileReviewTa
           </a>
         )}
       </div>
-      {!broken && <p className="group-review__circle">{t('groupReview.circleNote')}</p>}
     </div>
   )
 }

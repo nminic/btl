@@ -93,6 +93,7 @@
 /* The items of the other groups stand at the same width over the top of the stack, unseen and unheard (`inert` and
    `aria-hidden` on each), so each is measured whole; the stack clips them, so they make no scroll of their own. */
 .group-review__stack {
+  container: group-review / inline-size;
   position: relative;
   margin: 0;
   padding: 0;
@@ -236,21 +237,18 @@
   border-radius: 50%;
 }
 
-/* THE PHOTOGRAPH OF A PROFILE, whole, and beside it where its circle is moved; under it where there is no room. Its place is as
-   tall as the picture may be (one number, which `GroupReviewOfCompetitors.tsx` hands to the picture by its name), before the picture arrives and after, so a picture of any
-   shape leaves the height of its item as it was. */
-.group-review__photo {
-  --group-photo-tallest: 20rem;
-
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-8) var(--space-24);
+/*
+ * THE PHOTOGRAPH OF A PROFILE, whole and 120px tall, on the left of its member's name (owner, 22.12.2026, chosen between the
+ * outcomes offered: „Više manjih, visine 120 px”): three of them stand in a group at 1280 x 800, two at 1366 x 650 and at
+ * 360 x 812. Its place is as tall as the picture may be (one number, which `GroupReviewOfCompetitors.tsx` hands to the picture by
+ * its name; the room under it is of the mark on a telephone), before the picture arrives and after, so a picture of any shape leaves the height of its item as it was.
+ */
+.group-review__card {
+  --group-photo-tallest: 7.5rem;
+  --group-mark-room: 3.75rem;
 }
 
 .group-review__photo-place {
-  flex: 0 1 var(--group-photo-tallest);
-  min-inline-size: 0;
   min-block-size: var(--group-photo-tallest);
 }
 
@@ -259,9 +257,71 @@
   border-radius: var(--radius-8);
 }
 
-.group-review .group-review__circle {
-  flex: 1 1 14rem;
-  margin: 0;
+/* Asked of the box the items stand in and in its own letters, as the facts above: where the text is large on a narrow screen the
+   photograph stands under the name, since beside it no word of the name would be whole. */
+@container group-review (width >= 16em) {
+  .group-review__card:has(.group-review__photo) {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    column-gap: var(--space-16);
+    align-items: center;
+  }
+
+  .group-review__card:has(.group-review__photo) > .group-review__card-head {
+    grid-area: 1 / 2;
+    margin: 0;
+  }
+
+  .group-review__card:has(.group-review__photo) > .group-review__facts {
+    grid-area: 1 / 1;
+  }
+}
+
+/* ON A TELEPHONE the button stands under the name and the mark under the photograph, in a room of three lines kept for it
+   before there is one: a mark that made the item taller laid the groups out again, and an item already made ready was shown
+   twice (measured at 360px, 22.12.2026). */
+@container group-review (16em <= width < 34em) {
+  .group-review__card:has(.group-review__photo) {
+    align-items: start;
+    row-gap: var(--space-4);
+  }
+
+  .group-review__card:has(.group-review__photo) > .group-review__card-head {
+    display: contents;
+  }
+
+  .group-review__card:has(.group-review__photo) .group-review__who {
+    grid-area: 1 / 2;
+  }
+
+  .group-review__card:has(.group-review__photo) .group-review__skip {
+    grid-area: 2 / 2;
+    justify-self: start;
+  }
+
+  .group-review__card:has(.group-review__photo) > .group-review__facts {
+    grid-area: 1 / 1 / 3;
+    padding-block-end: var(--group-mark-room);
+  }
+
+  .group-review__card:has(.group-review__photo) .group-review__mark {
+    grid-area: 1 / 1 / 3;
+    margin-block-start: calc(var(--group-photo-tallest) + var(--space-4));
+    font-size: 0.875rem;
+    line-height: 1.25;
+  }
+}
+
+/* A photograph that lies has its whole height here: nine by sixteen of it is 213px wide. */
+@container group-review (width >= 34em) {
+  .group-review__card:has(.group-review__photo) {
+    grid-template-columns: 13.5rem minmax(0, 1fr);
+  }
+}
+
+/* WHAT IS TRUE OF EVERY ITEM OF THE GROUP, once over it. Over `.prompt__body p`, which gives no room below. */
+.group-review .group-review__note {
+  margin: var(--space-12) 0;
   color: var(--text-muted);
 }
 

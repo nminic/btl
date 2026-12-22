@@ -88,6 +88,8 @@ const NB_PETAR = 'Biografija: Petar Lazić, 000027'
 const NP_ANA = 'Fotografija: Ana Kovač, 000030'
 const NP_ANOTHER = 'Fotografija: Ana Kovač, 000044'
 
+const NOT_READ = 'Biografije i fotografije koje čekaju nisu učitane, pa grupni pregled sada ne može da se otvori.'
+
 const servers: (() => void)[] = []
 
 function theServer({
@@ -211,7 +213,6 @@ describe('the button', () => {
     ['what waits is a payment and a registration alone', rowsOf(DRAGAN, MILICA), queueOf(...QUEUE)],
     ['the only photograph has no picture', rowsOf(STEVAN, MILICA), queueOf(P_STEVAN)],
     ['the queue holds none of what the list says waits', rowsOf(MARKO), queueOf(B_JOVANA)],
-    ['the queue could not be read', rowsOf(ANA), () => json({}, 500)],
   ])('is not drawn where %s, and the list stands as it was', async (_, rows, queue) => {
     const server = theServer({ rows, queue })
 
@@ -220,6 +221,33 @@ describe('the button', () => {
     await later(0)
     expect(screen.queryByRole('button', { name: 'Odobri sve' })).toBeNull()
     expect(screen.getByRole('table', { name: 'Takmičari (administracija)' })).toBeInTheDocument()
+    expect(screen.queryByText(NOT_READ)).toBeNull()
+  }, SLOW)
+
+  it('is not drawn where the queue did not come, and the screen says over the list that the queue did not come', async () => {
+    let works = false
+    const server = theServer({ queue: () => (works ? json(QUEUE) : json({}, 500)) })
+
+    await opened()
+
+    const said = await screen.findByText(NOT_READ)
+    const list = screen.getByRole('table', { name: 'Takmičari (administracija)' })
+    const again = screen.getByRole('button', { name: 'Pokušaj ponovo' })
+
+    expect(said).toHaveAttribute('role', 'alert')
+    expect(said.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Odobri sve' })).toBeNull()
+
+    const asked = read(server.asked, '/api/verification')
+
+    works = true
+    again.focus()
+    fireEvent.click(again)
+    expect(await screen.findByRole('button', { name: 'Odobri sve' })).toBeInTheDocument()
+    expect(read(server.asked, '/api/verification')).toBe(asked + 1)
+    expect(screen.queryByText(NOT_READ)).toBeNull()
+    /* The button that asked is gone, and the keyboard stands on the view and not at the top of the page. */
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Zahteva akciju/ })).toHaveFocus())
   }, SLOW)
 
   it.each([
@@ -368,9 +396,8 @@ describe('an item', () => {
     /* The circle of the member and not of another item: half of the picture, in its lower left. */
     expect([frame.style.inlineSize, frame.style.insetInlineStart, frame.style.insetBlockStart]).toEqual(['50%', '12.5%', '37.5%'])
     expect(photo.querySelector<HTMLElement>('.crop__picture')?.style.maxBlockSize).toBe('var(--group-photo-tallest)')
-    /* Nothing moves the circle here, and the item says where it is moved. */
+    /* Nothing moves the circle here. */
     expect(within(photo).queryByRole('slider')).toBeNull()
-    expect(photo).toHaveTextContent('Ako treba da se pomeri, preskoči fotografiju, pa je odobri u prozoru "Moderacija profila".')
 
     const pressed = vi.fn((event: Event) => event.preventDefault())
 
@@ -378,6 +405,21 @@ describe('an item', () => {
     link.focus()
     fireEvent.keyDown(link, { key: 's' })
     expect(pressed).toHaveBeenCalledTimes(1)
+  }, SLOW)
+
+  it('is told once, over the group of photographs and in none of them, where the circle is moved, and never over the biographies', async () => {
+    theServer()
+    await opened()
+
+    const window = await theWindow()
+    const NOTE = 'Krug stoji kako ga je član namestio. Ako treba da se pomeri, preskoči fotografiju, pa je odobri u prozoru "Moderacija profila".'
+
+    expect(window).not.toHaveTextContent('Krug stoji')
+    await press(window, ONWARD)
+    expect(within(window).getAllByText(NOTE)).toHaveLength(1)
+    expect(window.querySelector('.group-review__group')?.previousElementSibling?.textContent).toBe(NOTE)
+    await toTheConfirmation(window)
+    expect(window).not.toHaveTextContent('Krug stoji')
   }, SLOW)
 
   it('is dimmed once when it is skipped, whichever its kind: its facts wear the class the sheet dims', async () => {
@@ -388,13 +430,13 @@ describe('an item', () => {
     const sheet = readFileSync(join(process.cwd(), 'src/pages/admin/GroupReview.css'), 'utf-8')
     const dimmed = /([^{}]+)\{\s*opacity: 0\.55;\s*\}/.exec(sheet.replace(/\/\*[\s\S]*?\*\//g, ''))?.[1]?.split(',').map((one) => one.trim()) ?? []
 
-    for (const [name, words] of [[NB_ANA, 'Kraj priče.'], [NP_ANA, 'Moderacija profila']] as const) {
+    for (const [name, what] of [[NB_ANA, '.pending__body'], [NP_ANA, 'img']] as const) {
       await press(window, `Preskoči: ${name}`)
 
       const facts = dimmed.flatMap((one) => [...(itemOf(window, name).parentElement?.querySelectorAll(one) ?? [])])
 
       expect(facts, name).toHaveLength(1)
-      expect(facts[0]).toHaveTextContent(words)
+      expect(facts[0]?.querySelectorAll(what), name).toHaveLength(1)
       await press(window, 'Dalje')
     }
   }, SLOW)
@@ -414,7 +456,7 @@ describe('a photograph', () => {
     expect(within(window).getByRole('button', { name: 'Pregledane (1), dalje' })).toBeInTheDocument()
     fireEvent.error(pictureOf(window, '711'))
     expect(itemOf(window, NP_ANA)).toHaveTextContent('Fotografija se ne može učitati, pa se ne može ni odobriti.')
-    expect(itemOf(window, NP_ANA)).not.toHaveTextContent(/Krug|Odbijanje/)
+    expect(itemOf(window, NP_ANA)).not.toHaveTextContent('Odbijanje')
     await press(window, 'Pregledane (1), dalje')
     expect(window).toHaveTextContent(`${NP_ANA}: fotografija se ne može učitati, pa se ne može ni odobriti.`)
     await press(window, 'Odobri sve pregledane (4)')
@@ -431,6 +473,30 @@ describe('a photograph', () => {
     await toTheConfirmation(window)
     expect(window).toHaveTextContent(`${NP_ANA}: fotografija nije stigla do pritiska na "Pregledane".`)
     expect(within(window).getByRole('button', { name: 'Odobri sve pregledane (1)' })).toBeInTheDocument()
+  }, SLOW)
+
+  it('that was ready and failed before it was sent is not sent, and says so in the word of this screen', async () => {
+    /* Each photograph a group of its own: the first fails while the second is on the screen. */
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(0, 0, 500, this.dataset.groupItem === undefined ? 0 : 300)
+    })
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
+
+    const server = theServer({ rows: rowsOf(ANA, ANOTHER_ANA), queue: queueOf(P_ANOTHER, P_ANA) })
+
+    await opened()
+
+    const window = await theWindow()
+
+    thePicturesArrive(window)
+    await press(window, 'Pregledane (1), dalje')
+    expect(shown(window)).toEqual([NP_ANA])
+    fireEvent.error(pictureOf(window, '712'))
+    await toTheConfirmation(window)
+    await press(window, /^Odobri sve pregledane/)
+    await waitFor(() => expect(window.querySelectorAll('.group-review__outcomes li')).toHaveLength(2))
+    expect(idsSent(server.asked)).toEqual(['711'])
+    expect(outcomeOf(window, NP_ANOTHER)).toContain('Fotografija se ne može učitati, pa se ne može ni odobriti.')
   }, SLOW)
 })
 

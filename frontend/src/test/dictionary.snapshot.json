@@ -2305,6 +2305,7 @@
     "search": "Ime, prezime ili članski broj",
     "season": "Sezona",
     "importStatement": "Import izvoda",
+    "profilesNotRead": "Biografije i fotografije koje čekaju nisu učitane, pa grupni pregled sada ne može da se otvori.",
     "columns": {
       "who": "Takmičar",
       "registered": "Datum prijave",

@@ -98,7 +98,9 @@ async function readTheWindow(page: Page) {
        width it grew to, which leaves nothing by construction, but by what its words ask for. And it never pokes out of
        its row. */
     const buttons = [...(sheet?.querySelectorAll('button') ?? [])].map((button) => {
-      const row = button.parentElement ?? button
+      const parent = button.parentElement ?? button
+      /* Where the row has no box of its own (beside a photograph on a telephone) the button stands in the column of the name. */
+      const row = getComputedStyle(parent).display === 'contents' ? (parent.firstElementChild ?? parent) : parent
       const style = getComputedStyle(row)
       const box = row.getBoundingClientRect()
       const left = box.left + parseFloat(style.paddingLeft)
@@ -532,6 +534,7 @@ for (const { at, path: address, open, onward, approve } of EVERY_SCREEN) {
             picture: box('img'),
             circle: box('.crop__frame'),
             circles: one.querySelectorAll('.crop__frame').length,
+            who: one.closest('.group-review__card')?.querySelector('.group-review__who')?.getBoundingClientRect().left ?? -1,
           }
         }),
       )
@@ -561,6 +564,12 @@ for (const { at, path: address, open, onward, approve } of EVERY_SCREEN) {
       }
 
       expect(Math.abs(one.circle.width - one.circle.height), 'the circle is not round').toBeLessThanOrEqual(1)
+      expect(one.place.height, `the place of picture ${String(nth)} is not 120px tall`).toBeCloseTo(7.5 * 16 * (at.text / 100), 0)
+
+      /* On the left of the name (the owner's choice), and under it only where the text is twice as large on a telephone. */
+      if (at.text === 100) {
+        expect(one.who - one.place.right, `the name does not stand to the right of picture ${String(nth)}`).toBeGreaterThanOrEqual(8)
+      }
     }
 
     let words = 0
@@ -578,7 +587,7 @@ for (const { at, path: address, open, onward, approve } of EVERY_SCREEN) {
         expect(read.heights.reduce((sum, one) => sum + one, 0), 'a group of several items is taller than its room').toBeLessThanOrEqual(read.room + 0.5)
       }
 
-      const broken = await wordsBrokenByTheirLetters(page, ':is(.group-review__who, .pending__body, .group-review__circle)')
+      const broken = await wordsBrokenByTheirLetters(page, ':is(.group-review__who, .pending__body, .group-review__note)')
 
       words += broken.asked
       expect(broken.found, 'a word is broken by its letters').toEqual([])
@@ -604,6 +613,85 @@ for (const { at, path: address, open, onward, approve } of EVERY_SCREEN) {
     expect(seen, 'the groups showed each of the six items once').toBe(6)
     expect(words, 'no word was asked whether it broke').toBeGreaterThanOrEqual(60)
     await expect(page.getByRole('dialog').getByRole('button', { name: approve })).toContainText('(6)')
+  })
+}
+
+/**
+ * HOW MANY PHOTOGRAPHS A GROUP HOLDS (owner, 22.12.2026, chosen between the outcomes offered: „Više manjih, visine 120 px”: three
+ * at 1280 x 800, two on a smaller laptop and on a telephone), asked again with every letter wider by a tenth, since another
+ * machine draws wider letters. The words over them stand once, with the room of the rest of the window above and below, and a
+ * press and S open the photograph whole and leave the keyboard where it was.
+ */
+const FOUR_PHOTOGRAPHS = {
+  ...PROFILES_SAMPLE,
+  '/api/roster': { ...SERVED_ROSTER, competitors: [1, 2, 3, 4].map((at) => person(at, 'Nikolajević', 'photo')) },
+  '/api/verification': [1, 2, 3, 4].map((at) => profileItem(920 + at, at, 'Nikolajević', { kind: 'photo', photoId: [21, 22, 23, 21][at - 1], crop: { x: 0.5, y: 0.2, size: 0.8 } })),
+}
+const HOW_MANY = [
+  { width: 1280, height: 800, holds: 3 },
+  { width: 1366, height: 650, holds: 2 },
+  { width: 360, height: 812, holds: 2 },
+].flatMap((one) => [
+  { ...one, path: '/sr/administracija/takmicari?prikaz=akcija', open: 'Odobri sve' },
+  { ...one, path: '/en/administracija/takmicari?prikaz=akcija', open: 'Approve all' },
+])
+
+for (const { width, height, holds, path, open } of HOW_MANY) {
+  test(`a group holds ${String(holds)} photographs, ${path.slice(1, 3)}, at ${String(width)} x ${String(height)}, and a press and S open one whole`, async ({ open: openThe }) => {
+    const { page } = await openThe({ width, text: 100, height }, path, 'table.two-lines__table tbody tr', FOUR_PHOTOGRAPHS)
+
+    await page.context().route('**/api/verification/*/photo*', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/svg+xml', body: pictured(PICTURE_OF[new URL(route.request().url()).searchParams.get('photo') ?? ''] ?? [1, 1]) }),
+    )
+    await page.getByRole('button', { name: open, exact: true }).click()
+    await expect(page.locator('.crop__frame')).toHaveCount(4)
+
+    const onScreen = page.locator('.group-review__item:not(.group-review__item--away)')
+
+    await expect(onScreen).toHaveCount(holds)
+
+    const read = await page.evaluate(() => {
+      const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect() ?? new DOMRect()
+      const above = [...document.querySelectorAll('.group-review__head > *')].findLast((one) => one.getBoundingClientRect().height > 1)
+
+      return {
+        above: box('.group-review__note').top - (above?.getBoundingClientRect().bottom ?? Infinity),
+        below: box('.group-review__group').top - box('.group-review__note').bottom,
+        notes: document.querySelectorAll('.group-review__note').length,
+      }
+    })
+
+    expect(read.notes).toBe(1)
+    expect(read.above, 'the words over the group stand on what is above them').toBeGreaterThanOrEqual(11)
+    expect(read.below, 'the words over the group stand on the line under them').toBeGreaterThanOrEqual(11)
+
+    const link = onScreen.first().getByRole('link')
+
+    for (const how of ['press', 'S'] as const) {
+      const [whole] = await Promise.all([page.context().waitForEvent('page'), how === 'press' ? link.click() : page.keyboard.press('s')])
+
+      await whole.waitForLoadState()
+      expect(whole.url()).toMatch(/\/api\/verification\/921\/photo\?photo=21$/)
+      await whole.close()
+      await page.bringToFront()
+      await expect(link, `the keyboard left the group after ${how}`).toBeFocused()
+    }
+
+    /* A mark in an item leaves its height as it was, so the groups are not laid out again. */
+    const tall = async () => (await onScreen.first().boundingBox())?.height
+    const unmarked = await tall()
+
+    await onScreen.first().getByRole('button').click()
+    await expect(onScreen.first().locator('.group-review__mark')).toBeVisible()
+    expect(await tall(), 'a mark made the item taller').toBe(unmarked)
+
+    if (PICTURES !== undefined) {
+      await page.screenshot({ path: join(PICTURES, `fotografije-${path.slice(1, 3)}-${String(width)}x${String(height)}.png`) })
+    }
+
+    await page.addStyleTag({ content: '.group-review { letter-spacing: 0.055em; }' })
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    await expect(onScreen, 'wider letters change what a group holds').toHaveCount(holds)
   })
 }
 

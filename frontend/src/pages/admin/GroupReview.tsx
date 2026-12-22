@@ -82,9 +82,11 @@ export type ScreenOfAReview<T extends Reviewed> = {
   /** Who an item is of, where the head counts the people beside the items („5 stavki, 4 takmičara”), since one of them may have
       more than one; left out where it counts the items alone. */
   whose?: (task: Reviewed) => string
-  /** Why an item whose picture failed, or had not arrived, was not made ready, where the screen calls it by another word than
-      „slika” („fotografija” on „Takmičari”). */
-  pictureWhy?: { failed: string; late: string }
+  /** Why an item whose picture failed, or had not arrived, was not made ready, and what is said of one that was ready and failed
+      before it was sent, where the screen calls it by another word than „slika” („fotografija” on „Takmičari”). */
+  pictureWhy?: { failed: string; late: string; unsent: string }
+  /** What is true of every item of a kind, said once over the group and not in each item. */
+  noteOf?: (kind: string) => string | null
   /** Who sent an item and when. */
   sentBy: (task: T) => string
   /** The facts of an item, whole. */
@@ -390,7 +392,11 @@ export function GroupReviewWindow<T extends Reviewed>({
   const present = new Set(held.map((task) => task.kind))
   const kindsInScope = screen.kinds.filter((kind) => present.has(kind))
   const kindsSaid = kindsInScope.map(screen.kindName).join(', ')
-  const pictureWhy = screen.pictureWhy ?? { failed: t('groupReview.barredWhy.pictureFailed'), late: t('groupReview.barredWhy.pictureLate') }
+  const pictureWhy = screen.pictureWhy ?? {
+    failed: t('groupReview.barredWhy.pictureFailed'),
+    late: t('groupReview.barredWhy.pictureLate'),
+    unsent: t('verification.pictureUnavailable'),
+  }
   /** The lines of „Ne može u grupu”: what was barred at the opening, and what could not be made ready since. */
   const cannot: { key: string; line: string }[] = [
     ...barred.map(({ task, why }) => ({
@@ -457,6 +463,7 @@ export function GroupReviewWindow<T extends Reviewed>({
 
   if (step.at === 'groups') {
     const count = readyIn(group.ids, marks, seen)
+    const note = screen.noteOf?.(group.kind) ?? null
     const allSkipped = group.ids.every((id) => marks.get(id) === 'skipped')
 
     body = (
@@ -469,6 +476,7 @@ export function GroupReviewWindow<T extends Reviewed>({
             count: group.ids.length,
           })}
         </p>
+        {note !== null && <p className="group-review__note">{note}</p>}
         <div className="group-review__group" ref={scroller}>
           <ul className="group-review__stack">
             {fit.map((task) => {
@@ -603,7 +611,7 @@ export function GroupReviewWindow<T extends Reviewed>({
             <li key={task.item.id}>
               <span className="group-review__outcome-name">{nameOf(task)}</span>
               <span className={`group-review__got group-review__got--${outcome.got}`}>{t(`groupReview.got.${outcome.got}`)}</span>
-              <OutcomeWords outcome={outcome} />
+              <OutcomeWords outcome={outcome} unsent={pictureWhy.unsent} />
             </li>
           ))}
         </ul>
@@ -653,7 +661,7 @@ function ListOf({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** The words beside an outcome: the server's own sentence, or the portal's for an item that is gone or was not sent. */
-function OutcomeWords({ outcome }: { outcome: Outcome }) {
+function OutcomeWords({ outcome, unsent }: { outcome: Outcome; unsent: string }) {
   const { t } = useI18n()
 
   if (outcome.got === 'refused') {
@@ -668,7 +676,7 @@ function OutcomeWords({ outcome }: { outcome: Outcome }) {
         : outcome.got === 'gone'
           ? t('groupReview.goneSaid')
           : outcome.got === 'notSent' && outcome.picture
-            ? t('verification.pictureUnavailable')
+            ? unsent
             : null
 
   return words === null ? null : <span className="group-review__said">{words}</span>

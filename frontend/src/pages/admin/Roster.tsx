@@ -8,6 +8,7 @@ import { useTip } from '../../components/ActionButton'
 import { useToday } from '../../clock/useClock'
 import { FilterRow } from '../../components/FilterRow'
 import { Resource } from '../../components/Resource'
+import { Unreadable } from '../../components/Unreadable'
 import { Toast } from '../../components/Toast'
 import { useToast } from '../../components/useToast'
 import { Datum, TwoLinesCell, TwoLinesRow, TwoLinesTable } from '../../components/TwoLines'
@@ -227,7 +228,8 @@ export function Roster() {
 
   /* THE GROUP REVIEW („Odobri sve”, the plan `grupni-pregled-plan-v1.html`): the biographies and the photographs „Zahteva akciju”
      shows at this moment, by the kinds, the search and the panel, frozen when the window opens. The queue is asked only for
-     a reader whose right settles it, and a queue that is not there draws no button and takes nothing else off the screen. */
+     a reader whose right settles it, and a queue that did not come draws no button and says so over the list, which stays, as a
+     part that failed does on „Događaji”. */
   const profiles = usePending(useHowManyTimesDropped('verification'), rights.profiles)
   const [group, setGroup] = useState<{
     scope: { fit: NonEmpty<ProfileReviewTask>; barred: ScopeOfProfiles['barred'] }
@@ -239,6 +241,7 @@ export function Roster() {
       : profilesInView(view.found, waitingIn(dataOr(profiles, []), decisions, 'profiles'), chosenKinds)
   const scopeNow = scopeOfProfiles(inAction)
   const fitNow = scopeNow.fit
+  const theQueueCame = useTheFocusAfterTheReview(true, t('rosterScreen.filters'))
   const theReviewClosed = useTheFocusAfterTheReview(!nonEmpty(fitNow), t('rosterScreen.filters'))
   /* What came into the work list while the window stood, of the choice it was opened with (the plan, §1). */
   const arrivedMeanwhile = group === null ? 0 : inAction.filter((task) => !group.ids.has(task.item.id)).length
@@ -322,6 +325,14 @@ export function Roster() {
 
           return (
             <>
+              {profiles.status === 'error' && (
+                <Unreadable
+                  said={t('rosterScreen.profilesNotRead')}
+                  reading={profiles.reading}
+                  onRetry={profiles.readAgain}
+                  onLeaveWithFocus={theQueueCame}
+                />
+              )}
               <FilterRow
                 label={t('rosterScreen.filters')}
                 operational={[
