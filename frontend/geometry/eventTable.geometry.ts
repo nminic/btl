@@ -256,15 +256,16 @@ for (const at of NARROW) {
    name is what is cut, never the mark; on a card the name wraps and the mark stands whole beside it, inside the card. Nothing scrolls sideways at any of the three widths. */
 /* The words of the mark are read from the dictionary, key `eventTable.unscoredMark`, never written here: the case measures the
    mark the portal draws, whatever the owner's words for it are. */
-const DICTIONARY = Object.fromEntries(
-  (['sr', 'en'] as const).map((code) => [
-    code,
-    JSON.parse(readFileSync(fileURLToPath(new URL(`../src/i18n/${code}.json`, import.meta.url)), 'utf-8')),
-  ]),
-)
-const UNSCORED_MARK = Object.fromEntries(Object.entries(DICTIONARY).map(([code, one]) => [code, one.eventTable.unscoredMark as string]))
+interface TheWordsOfTheMark {
+  eventTable: { unscoredMark: string }
+  event: { kind: { unscored: string } }
+}
+const wordsOf = (code: 'sr' | 'en'): TheWordsOfTheMark =>
+  JSON.parse(readFileSync(fileURLToPath(new URL(`../src/i18n/${code}.json`, import.meta.url)), 'utf-8'))
+const DICTIONARY = { sr: wordsOf('sr'), en: wordsOf('en') }
+const UNSCORED_MARK = { sr: DICTIONARY.sr.eventTable.unscoredMark, en: DICTIONARY.en.eventTable.unscoredMark }
 /* `event.kind.unscored` is the NAME of the kind, which the mark replaced beside the name of an event (PDL, (a)). */
-const UNSCORED_KIND_NAME = Object.fromEntries(Object.entries(DICTIONARY).map(([code, one]) => [code, one.event.kind.unscored as string]))
+const UNSCORED_KIND_NAME = { sr: DICTIONARY.sr.event.kind.unscored, en: DICTIONARY.en.event.kind.unscored }
 
 const ALL_UNSCORED: Answers = {
   ...LONG,
