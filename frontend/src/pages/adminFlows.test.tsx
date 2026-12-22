@@ -125,13 +125,13 @@ describe('the panel', () => {
        itself is held in `admin/adminStrip.test.tsx`. */
     const { router } = renderAt('/sr/administracija', 'superadmin')
 
-    /* The results in the sample are all decided, so the first queue with something waiting is the teams: what is held is
-       the first one WAITING, not the first one. The sample carries three items of the queue of the payments, which stands
-       before the teams and which the server never writes, so a way in that counted them would end on „Takmičari”. */
+    /* The results in the sample are all decided, so the first queue with something waiting is the one of the payments,
+       which is counted off „Takmičari” (a payment, an unconfirmed address and a reminder wait there): what is held is
+       the first one WAITING, not the first one. */
     await waitFor(() => {
-      expect(`${router.state.location.pathname}${router.state.location.search}`).toBe('/sr/administracija/timovi?prikaz=akcija')
+      expect(`${router.state.location.pathname}${router.state.location.search}`).toBe('/sr/administracija/takmicari?prikaz=akcija')
     }, { timeout: 2000 })
-    expect(await screen.findByRole('link', { name: /^Timovi, \d+ na čekanju$/, current: 'page' })).toBeVisible()
+    expect(await screen.findByRole('link', { name: /^Takmičari, \d+ na čekanju$/, current: 'page' })).toBeVisible()
     expect(screen.queryByRole('heading', { level: 1, name: 'Administracija' })).toBeNull()
     expect(screen.getByRole('button', { name: /^Podaci/ })).toBeVisible()
     expect(screen.getByRole('link', { name: 'Cenovnik' })).toBeVisible()
@@ -2429,7 +2429,9 @@ describe('the section of entities', () => {
        06.08.2026, so what changes is whether the list under one of them is
        unfolded. */
     const user = setupUser()
-    await openSection()
+    /* Opened on a screen the way in does not lead to, so leaving through it is leaving. */
+    renderAt('/sr/administracija/lige', 'superadmin')
+    await screen.findByRole('navigation', { name: 'Odeljak Podaci' })
 
     await user.click(screen.getByRole('button', { name: /^Podaci/ }))
 

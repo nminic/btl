@@ -203,8 +203,8 @@ export const BEHIND_DAY = '2026-10-15'
 
 export const BEHIND: [string, Role, string | null, string][] = [
   /* Sends on to the first queue with something waiting (owner, 28.11.2026, PDL P21, O1): in the sample the
-     results are all decided, so it is the teams. */
-  ['/sr/administracija', 'superadmin', ADMIN, 'Timovi'],
+     results are all decided, and the payments, which stand next, wait on „Takmičari”. */
+  ['/sr/administracija', 'superadmin', ADMIN, 'Takmičari'],
   ['/sr/administracija/entiteti', 'superadmin', ADMIN, 'Takmičari'],
   /* The address of the section „Verifikacija” and of the rows that stood in it lead on to the screen „Takmičari” since
      its phase 5d (owner, 21.12.2026). */
