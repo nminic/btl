@@ -76,7 +76,6 @@ function wordOf(key: string): unknown {
  * against the dictionary, so a key written against the wrong word fails here.
  */
 const SYMBOL_OF = new Map<string, { symbol: ActionSymbol; word: string }>([
-  ['admin.cancelMembership', { symbol: SYMBOL.undo, word: 'Storniraj' }],
   /* The pencil in the head of the sheet of a competition, which leads to its form in the administration
      (pages/Leagues.tsx, owner 21.11.2026). */
   ['admin.change', { symbol: SYMBOL.pencil, word: 'Izmeni' }],
@@ -98,18 +97,13 @@ const SYMBOL_OF = new Map<string, { symbol: ActionSymbol; word: string }>([
   /* The row of a race in the form of an event (PDL 20.10.2026, derived from the map). */
   ['admin.form.delete', { symbol: SYMBOL.cross, word: 'Obriši' }],
   ['admin.form.open', { symbol: SYMBOL.pencil, word: 'Otvori' }],
-  ['admin.recordPayment', { symbol: SYMBOL.banknote, word: 'Upiši uplatu' }],
-  /* The envelope on the member's row (owner, 25.10.2026). */
   /* „Pošalji…” beside a letter on the page of a competitor (owner, 21.12.2026, N9), on the envelope of the column Akcije; its box says „Pošalji pismo”. */
   ['rosterScreen.page.send', { symbol: SYMBOL.envelope, word: 'Pošalji…' }],
-  ['admin.sendNewInvitation', { symbol: SYMBOL.envelope, word: 'Pošalji novu pozivnicu' }],
-  /* And what its box says where it cannot act (owner, 25.10.2026), on the same envelope. */
+  /* And what the box of the invitation says where it cannot act (owner, 25.10.2026), on the same envelope. */
   ['admin.invitationNotNeeded', { symbol: SYMBOL.envelope, word: 'Član je već postavio lozinku.' }],
   ['admin.invitationNoAccount', { symbol: SYMBOL.envelope, word: 'Član nema nalog na portalu.' }],
   ['event.copy', { symbol: SYMBOL.copy, word: 'Kopiranje' }],
   ['event.edit', { symbol: SYMBOL.pencil, word: 'Izmena' }],
-  /* The pencil on a member's row (PDL 22.10.2026), which leads to the card „Podaci" of his profile. */
-  ['admin.editMember', { symbol: SYMBOL.pencil, word: 'Izmeni podatke' }],
   /* The pencil on every result of the event page (PDL P9, 18.10.2026), named by whose run it is. */
   ['leagueResults.edit', { symbol: SYMBOL.pencil, word: 'Izmeni' }],
   /* Taking a row out of the entry of results, as a race is taken out of the form of an event. */
@@ -121,17 +115,9 @@ const SYMBOL_OF = new Map<string, { symbol: ActionSymbol; word: string }>([
   ['myResults.sendAgain', { symbol: SYMBOL.again, word: 'Ispravi i pošalji ponovo' }],
   /* An invitation into a racing pair, as one into a team (PDL 20.10.2026, derived). */
   ['pair.accept', { symbol: SYMBOL.check, word: 'Prihvati' }],
-  /* A line of a bank statement on the Payments screen (owner, 25.10.2026, PDL „Učitavanje izvoda: dva
-     odgovora od 25.10.2026"): „Potvrdi" opens the suggested member's row, and since 26.11.2026 another
-     member's as well („isti znak i ista reč", owner), „Nije članarina" closes the line, and „Prikaži sve"
-     lets the opened row go. Since 28.11.2026 one tick for both (O9), whose word says what it does, as the
-     review of the drafts asked of its tip („Potvrdi: otvara članov red sa upisanim iznosom”), and the arrow
-     of a line on a telephone opens and shuts what does not stand in a column there, as a card's does. */
-  ['review.statement.confirmTip', { symbol: SYMBOL.check, word: 'Potvrdi: otvara članov red sa upisanim iznosom' }],
-  ['review.statement.detailsShow', { symbol: SYMBOL.down, word: 'Prikaži podatke uplate' }],
-  ['review.statement.detailsHide', { symbol: SYMBOL.up, word: 'Sakrij podatke uplate' }],
+  /* A line of a bank statement on the row of its payer (owner, 25.10.2026, PDL „Učitavanje izvoda: dva odgovora od
+     25.10.2026"): „Nije članarina” closes the line. */
   ['review.statement.setAside', { symbol: SYMBOL.cross, word: 'Nije članarina' }],
-  ['review.statement.showEverybody', { symbol: SYMBOL.back, word: 'Prikaži sve' }],
   ['pair.refuse', { symbol: SYMBOL.cross, word: 'Odbij' }],
   /* The two invitations at the end of the row of the name on a profile (owner, 22.11.2026, PDL „„Pozovi u trkački
      par” na profilu postaje dugme sa simbolom, kao „Pozovi u tim”): the person with the plus „Pozovi u tim” has

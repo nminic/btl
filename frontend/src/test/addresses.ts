@@ -203,21 +203,21 @@ export const BEHIND_DAY = '2026-10-15'
 
 export const BEHIND: [string, Role, string | null, string][] = [
   /* Sends on to the first queue with something waiting (owner, 28.11.2026, PDL P21, O1): in the sample the
-     results are all decided, so it is the second queue. */
-  ['/sr/administracija', 'superadmin', ADMIN, 'Uplate i aktivacija članova'],
-  ['/sr/administracija/entiteti', 'superadmin', ADMIN, 'Članovi'],
-  /* Sends on to the first queue he may work in, which is „Rezultati”, and that address leads on to the screen „Događaji”
-     since phase 4 of „Događaji”. */
-  ['/sr/administracija/verifikacija', 'superadmin', ADMIN, 'Događaji'],
+     results are all decided, so it is the teams. */
+  ['/sr/administracija', 'superadmin', ADMIN, 'Timovi'],
+  ['/sr/administracija/entiteti', 'superadmin', ADMIN, 'Takmičari'],
+  /* The address of the section „Verifikacija” and of the rows that stood in it lead on to the screen „Takmičari” since
+     its phase 5d (owner, 21.12.2026). */
+  ['/sr/administracija/verifikacija', 'superadmin', ADMIN, 'Takmičari'],
   /* The old addresses of the queues „Rezultati” and „Komentari” lead on to the screen „Događaji” since its phase 4. */
   ['/sr/administracija/verifikacija/rezultati', 'superadmin', ADMIN, 'Događaji'],
-  ['/sr/administracija/verifikacija/uplate', 'superadmin', ADMIN, 'Uplate i aktivacija članova'],
+  ['/sr/administracija/verifikacija/uplate', 'superadmin', ADMIN, 'Takmičari'],
   /* The old address of the row „Novi timovi” sends the superadmin on to the screen Timovi (phase 2, and for everybody since phase 3). */
   ['/sr/administracija/verifikacija/timovi', 'superadmin', ADMIN, 'Timovi'],
-  ['/sr/administracija/verifikacija/trkacki-profil', 'superadmin', ADMIN, 'Trkački profil'],
+  ['/sr/administracija/verifikacija/trkacki-profil', 'superadmin', ADMIN, 'Takmičari'],
   ['/sr/administracija/verifikacija/komentari', 'superadmin', ADMIN, 'Događaji'],
   ['/sr/administracija/cenovnik', 'superadmin', ADMIN, 'Cenovnik'],
-  ['/sr/administracija/clanovi', 'superadmin', ADMIN, 'Članovi'],
+  ['/sr/administracija/clanovi', 'superadmin', ADMIN, 'Takmičari'],
   ['/sr/administracija/dogadjaji', 'superadmin', ADMIN, 'Događaji'],
   ['/sr/administracija/timovi', 'superadmin', ADMIN, 'Timovi'],
   ['/sr/administracija/lige', 'superadmin', ADMIN, 'Lige'],
@@ -233,9 +233,9 @@ export const BEHIND: [string, Role, string | null, string][] = [
   /* The address of the moderator's own screen „Unos rezultata za događaj” (PDL P9, 19.10.2026), which leads on to the
      screen „Događaji” since its phase 4. */
   ['/sr/administracija/unos-rezultata', 'superadmin', ADMIN, 'Događaji'],
-  /* The data of somebody with no member number, from the pencil on Uplate (owner, 10.11.2026), at the
-     key `test/mock/payments.json` serves for Petar Marko, who has none. */
-  ['/sr/administracija/podaci-clana/58', 'superadmin', ADMIN, 'Podaci'],
+  /* The data of somebody with no member number (owner, 10.11.2026), at the key `test/mock/roster.json` serves for
+     Milica, who has none. */
+  ['/sr/administracija/podaci-clana/108', 'superadmin', ADMIN, 'Podaci'],
   /* A member with no team, inside the window, so the form is really drawn. */
   ['/sr/novi-tim', 'competitor', '000002', 'Predlog tima'],
   /* And the one who administers this team, likewise. */

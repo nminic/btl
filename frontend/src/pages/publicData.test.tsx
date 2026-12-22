@@ -274,9 +274,9 @@ const FRONT = `/${DEFAULT_LOCALE}`
 const QUEUE_PATTERN = 'administracija/verifikacija/:queue'
 
 /** And the one administration address with a key in it (owner, 10.11.2026), opened into the key of a
- *  registrant `test/mock/payments.json` serves with no member number. Compared whole, as the queue's is. */
+ *  registrant `test/mock/roster.json` serves with no member number. Compared whole, as the queue's is. */
 const UNNUMBERED_PATTERN = UNNUMBERED_DATA_ADDRESS
-const AN_UNNUMBERED_KEY = '58'
+const AN_UNNUMBERED_KEY = '108'
 
 describe('what administration and the member forms offer', () => {
   it('has a row for every administration address the route table has', () => {
@@ -309,7 +309,7 @@ describe('what administration and the member forms offer', () => {
        that one went missing. Changing this number is a decision, not a formality: nineteen since
        19.10.2026, with the moderator's own screen „Unos rezultata za događaj” (PDL P9), which the route
        table asks for, and twenty since 10.11.2026, with the data of somebody who has no member number
-       (the pencil on Uplate), which it asks for too, and twenty one since 24.11.2026, with the sponsors
+       (the pencil on its row), which it asks for too, and twenty one since 24.11.2026, with the sponsors
        (PDL, „Strana za upravljanje sponzorima"), which it asks for as well, and twenty two since 19.12.2026,
        with the roster of competitors (`administracija/takmicari`), which it asks for as well, and twenty three since
        20.12.2026, with the screen „Događaji” (`administracija/dogadjaji-pregled`), which it asks for as well, and twenty four since 20.12.2026, with the screen „Timovi” (`administracija/timovi-pregled`), which it asks for as well. */

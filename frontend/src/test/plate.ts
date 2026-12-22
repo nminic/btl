@@ -1,4 +1,4 @@
-import type { Competitor, Member } from '../data/types'
+import type { Competitor } from '../data/types'
 
 /**
  * The plate as two test files need it: somebody to draw, and the classes the drawing wears.
@@ -43,45 +43,6 @@ export function person(
     photo: null,
     smallPhoto: null,
     crop: null,
-    ...over,
-  }
-}
-
-/**
- * The same competitor as the moderation of the members is answered him (`MembersApi`): active, and
- * holding exactly the one season his basis names, or none where he holds no basis. A case that cares
- * about another state passes it in `over`.
- */
-export function asMember(competitor: Competitor, over: Partial<Member> = {}): Member {
-  const { membershipBasis, membershipSeason } = competitor
-
-  return {
-    memberNumber: competitor.memberNumber,
-    firstName: competitor.firstName,
-    lastName: competitor.lastName,
-    gender: competitor.gender,
-    city: competitor.city,
-    country: competitor.country,
-    /* The category of his card, which is what the moderation's row is answered (`MembersApi`). */
-    ageBand: competitor.category?.ageBand ?? '40-54',
-    beginner: competitor.category?.beginner ?? false,
-    active: true,
-    membershipBasis,
-    membershipSeason,
-    seasons:
-      membershipBasis === undefined || membershipSeason === undefined
-        ? []
-        : [{ season: membershipSeason, basis: membershipBasis, ranked: true }],
-    /* The figures of the season on sale as a member in Serbia with an empty book is answered them on
-       a day in the renewal window: 2027, 4.800 dinars, no fee. */
-    seasonOnSale: 2027,
-    currency: 'RSD',
-    expected: 4800,
-    price: 4800,
-    balance: 0,
-    /* An account with a password, the state of nearly every member: a case about the envelope passes
-       another. */
-    invitation: 'passwordSet',
     ...over,
   }
 }

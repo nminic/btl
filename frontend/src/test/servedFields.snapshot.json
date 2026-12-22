@@ -258,30 +258,6 @@
     "seconds",
     "state"
   ],
-  "members.json": [
-    "active",
-    "ageBand",
-    "balance",
-    "beginner",
-    "city",
-    "country",
-    "currency",
-    "expected",
-    "firstName",
-    "gender",
-    "invitation",
-    "lastName",
-    "memberNumber",
-    "membershipBasis",
-    "membershipSeason",
-    "price",
-    "seasonOnSale",
-    "seasons",
-    "seasons.basis",
-    "seasons.ranked",
-    "seasons.season",
-    "viberPhone"
-  ],
   "moderators.json": [
     "email",
     "firstName",
@@ -303,20 +279,6 @@
     "memberNumbers",
     "season",
     "since"
-  ],
-  "payments.json": [
-    "accounts",
-    "accounts.balance",
-    "accounts.city",
-    "accounts.competitorId",
-    "accounts.currency",
-    "accounts.expected",
-    "accounts.firstName",
-    "accounts.lastName",
-    "accounts.mayBeDeleted",
-    "accounts.memberNumber",
-    "accounts.price",
-    "season"
   ],
   "pricing.json": [
     "eur",

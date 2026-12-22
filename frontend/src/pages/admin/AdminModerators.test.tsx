@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { clearResourceCache } from '../../data/client'
 import type { Moderator } from '../../data/types'
 import sr from '../../i18n/sr.json'
@@ -778,14 +778,14 @@ describe('the moderators screen', () => {
       })
       const user = setupUser()
 
-      renderAt('/sr/administracija/moderatori', 'superadmin')
+      const { router } = renderAt('/sr/administracija/moderatori', 'superadmin')
 
       const matrix = await openMatrix()
-      const teamsBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, uređivanje timova' })
+      const leaguesBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, uređivanje liga' })
 
-      await user.click(teamsBox)
+      await user.click(leaguesBox)
       expect(await matrix.findByRole('alert')).toHaveTextContent('Portal ne poznaje to pravo.')
-      expect(teamsBox).not.toBeChecked()
+      expect(leaguesBox).not.toBeChecked()
 
       const row = await deleteNamed(user, 'Zoran Vuković')
 
@@ -803,17 +803,16 @@ describe('the moderators screen', () => {
 
       await user.selectOptions(chooser, `moderator:${TWO_RIGHTS}`)
       await expectFrontPage()
-      await user.click(screen.getByRole('link', { name: /^Administracija/ }))
 
-      /* His own right from before this visit is exactly as it was: the payments. (It was read off „Događaji” until phase 4 of
-         that screen, which is the superadmin's alone since then, so `entity:events` opens nothing for him.) */
-      const queuesNav = within(await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' }))
+      /* The rights he came with are still his, so administration is offered him. Neither of the two opens a screen since
+         phase 5d of „Takmičari” (the screens that took their work are the superadmin's alone), so the header is what
+         says it. */
+      expect(screen.getByRole('link', { name: /^Administracija/ })).toBeVisible()
 
-      expect(queuesNav.getByRole('link', { name: /^Uplate i aktivacija članova/ })).toBeVisible()
-      /* The refused tick was `entity:teams`, whose screen is the superadmin's alone since phase 3 of „Timovi”, so the strip
-         cannot show whether it reached the session; that half is no longer measured here (the report of phase 4 of
-         „Događaji”, „Šta nije provereno”). What stands is that he is offered no record at all. */
-      expect(screen.queryByRole('navigation', { name: 'Odeljak Podaci' })).not.toBeInTheDocument()
+      /* And the refused tick never reached the session: the leagues, a screen a right alone opens, are shut to him. */
+      await act(() => router.navigate('/sr/administracija/lige'))
+      await expectFrontPage()
+      expect(screen.queryByRole('heading', { level: 1, name: 'Lige' })).not.toBeInTheDocument()
 
       server.stop()
     }, SLOW)

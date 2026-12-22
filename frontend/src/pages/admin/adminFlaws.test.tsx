@@ -21,10 +21,9 @@ import { everyRule } from '../../test/stylesheet'
  * 1. The names of the moderators are never broken inside a word (PDL, 20.10.2026: „Imena i nazivi trka se
  *    nikad ne lome usred reči"); the address may be.
  * 2. The description of a proposed team is dressed as the boxes beside it.
- * 3. The member number on the screen of payments stands under the name.
- * 4. The screen of the moderator's entry of results keeps its name for a reader and draws none (PDL P21,
+ * 3. The screen of the moderator's entry of results keeps its name for a reader and draws none (PDL P21,
  *    30.07.2026: „Nijedan administrativni ekran nema vidljiv naslov ni objašnjenje iznad posla").
- * 5. The column of the member in the queue of results holds the name and the number (owner, 28.11.2026, O6:
+ * 4. The column of the member in the queue of results holds the name and the number (owner, 28.11.2026, O6:
  *    „kolona Član nosi ime i broj; ime se ne skraćuje").
  *
  * **The axes of every case are not one value:** the moderators are served with a surname that is one word
@@ -136,37 +135,6 @@ describe('the description of a proposed team', () => {
       expect(name.closest('.rankings__field')).not.toBeNull()
 
       await user.click(within(window).getByRole('button', { name: 'Zatvori' }))
-    }
-  }, SLOW)
-})
-
-describe('the member number on the screen of payments', () => {
-  const css = read('pages/admin/Activation.css')
-
-  it('stands in a block of its own, by a rule written for the table of this screen', () => {
-    const rules = everyRule(css, 'Activation.css').filter((rule) => rule.selectorText === '.activate .table__member-number')
-
-    expect(rules.length, 'the rule that puts the number under the name').toBe(1)
-    expect(must(rules[0], 'the rule').style.getPropertyValue('display')).toBe('block')
-  })
-
-  it('is the span the rule names, inside the table the rule names, after the name and never in its place', async () => {
-    clearResourceCache()
-    renderAt('/sr/administracija/verifikacija/uplate', 'superadmin')
-
-    const table = await screen.findByRole('table', { name: sr.verification.payments })
-    const numbered = within(table).getAllByText(/^0000\d\d$/)
-
-    expect(numbered.length).toBeGreaterThan(0)
-
-    for (const number of numbered) {
-      expect(number.className).toContain('table__member-number')
-      expect(number.closest('table')?.classList.contains('activate')).toBe(true)
-
-      const cell = must(number.closest('td'), 'the cell')
-
-      expect(cell.firstChild).not.toBe(number)
-      expect(cell.lastChild).toBe(number)
     }
   }, SLOW)
 })

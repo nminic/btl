@@ -259,7 +259,7 @@ describe('navigation', () => {
 
   it('shows administration to staff, as one link carrying what is waiting', async () => {
     const user = setupUser()
-    renderAt('/sr', 'moderator', '000007')
+    renderAt('/sr', 'superadmin', '000007')
 
     /* The entry carries the sum of everything waiting in its name, not only in
        the counter (PDL P28a), and something is always waiting, so the number is
@@ -269,9 +269,9 @@ describe('navigation', () => {
 
     await user.click(entry)
 
-    // And it opens administration, whose navigation carries the two sectors.
-    expect(await screen.findByRole('button', { name: /^Verifikacija/ })).toBeVisible()
-    expect(screen.getByRole('button', { name: /^Podaci/ })).toBeVisible()
+    // And it opens administration, whose navigation carries the one sector left since phase 5d of „Takmičari”.
+    expect(await screen.findByRole('button', { name: /^Podaci/ })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /^Verifikacija/ })).not.toBeInTheDocument()
   })
 
   it('no longer switches the theme from the header, and sends the cog to settings', async () => {

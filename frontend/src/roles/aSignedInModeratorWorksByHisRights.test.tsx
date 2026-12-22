@@ -68,19 +68,19 @@ function Role() {
 }
 
 describe('a moderator the server names', () => {
-  it('is let through the door his box opens, and the queue stands in the navigation beside him', async () => {
-    /* The racing profile and not the results, which are the screen „Događaji” since its phase 4, the superadmin's alone until
-       the rights are carried over by page. */
-    aServerThatNames(anAccount('moderator', 7, ['queue:profiles']))
-    renderAt('/sr/administracija/verifikacija/trkacki-profil')
+  it('is let through the door his box opens, and the record stands in the navigation beside him', async () => {
+    /* A record and not a queue: no queue has a screen of its own since phase 5d of „Takmičari”, and the three screens that
+       took their work are the superadmin's alone until the rights are carried over by page. */
+    aServerThatNames(anAccount('moderator', 7, ['entity:leagues']))
+    renderAt('/sr/administracija/lige')
 
-    const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' }))
+    const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Podaci' }))
 
-    expect(nav.getByRole('link', { name: /Trkački profil/ })).toBeVisible()
-    /* AND NOTHING HE WAS NOT GIVEN: one box opens one queue, and the boxes of the other queues stay shut. A server
+    expect(nav.getByRole('link', { name: 'Lige' })).toBeVisible()
+    /* AND NOTHING HE WAS NOT GIVEN: one box opens one record, and the boxes of the others stay shut. A server
        answer read as „every right there is" fails here. */
-    expect(nav.queryByRole('link', { name: /Uplate/ })).not.toBeInTheDocument()
-    expect(nav.queryByRole('link', { name: /Komentari/ })).not.toBeInTheDocument()
+    expect(nav.queryByRole('link', { name: t('admin.pricing') })).not.toBeInTheDocument()
+    expect(nav.queryByRole('link', { name: t('admin.sponsors') })).not.toBeInTheDocument()
     expect(await theWayIntoTheAdministration()).toBeVisible()
   }, SLOW)
 
@@ -216,7 +216,7 @@ describe('the boxes a superadmin changed in this tab', () => {
       }
 
       if (path === '/api/sign-in') {
-        who = anAccount('moderator', NENAD, ['queue:profiles'])
+        who = anAccount('moderator', NENAD, ['entity:leagues'])
 
         return new Response(null, { status: 204 })
       }
@@ -253,11 +253,9 @@ describe('the boxes a superadmin changed in this tab', () => {
     expect(screen.queryByRole('heading', { level: 1, name: t('admin.pricing') })).not.toBeInTheDocument()
 
     /* And the box the server does say is his is: the door above was shut by his boxes, not by his having none. */
-    await act(() => router.navigate('/sr/administracija/verifikacija/trkacki-profil'))
+    await act(() => router.navigate('/sr/administracija/lige'))
     expect(
-      within(await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' })).getByRole('link', {
-        name: /Trkački profil/,
-      }),
+      within(await screen.findByRole('navigation', { name: 'Odeljak Podaci' })).getByRole('link', { name: 'Lige' }),
     ).toBeVisible()
   }, SLOW)
 })

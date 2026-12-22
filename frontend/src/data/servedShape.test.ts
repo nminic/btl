@@ -36,10 +36,7 @@ import type {
   BtlEvent,
   EventComment,
   FrontPageSponsors,
-  MembershipDue,
-  Member,
   Moderator,
-  Outstanding,
   Race,
   Result,
   Roster,
@@ -341,58 +338,6 @@ const readAsAttendance: Attending = anAttendance
 const readAsComment: EventComment = aComment
 const readAsModerator: Moderator = aModerator
 
-/**
- * A member as the moderation of the members is answered one (`MembersApi`), in both of the states
- * its optional fields have: the first holds a membership of the season on sale and two seasons, the
- * second is a member whose fee has lapsed and who holds no season at all.
- */
-const aMember = {
-  memberNumber: '000002',
-  firstName: 'Ana',
-  lastName: 'Babić',
-  gender: 'F' as const,
-  city: 'Beograd',
-  country: 'RS',
-  ageBand: '40-54' as const,
-  beginner: false,
-  active: true,
-  membershipBasis: 'balance' as const,
-  membershipSeason: 2028,
-  seasons: [
-    { season: 2027, basis: 'payment' as const, ranked: true },
-    { season: 2028, basis: 'balance' as const, ranked: false },
-  ],
-  seasonOnSale: 2028,
-  currency: 'RSD',
-  expected: 4200,
-  price: 4200,
-  balance: 120,
-  invitation: 'due' as const,
-}
-
-const aLapsedMember = {
-  memberNumber: '000011',
-  firstName: 'Dara',
-  lastName: 'Filić',
-  gender: 'F' as const,
-  city: 'Niš',
-  /* Another country than the first sample's, and billed in euro, so the two are not one value read twice. */
-  country: 'BA',
-  ageBand: '25-39' as const,
-  beginner: true,
-  active: false,
-  seasons: [],
-  seasonOnSale: 2028,
-  currency: 'EUR',
-  expected: 38,
-  price: 35,
-  balance: 0,
-  invitation: 'noAccount' as const,
-}
-
-const readAsMember: Member = aMember
-const readAsLapsedMember: Member = aLapsedMember
-
 /** Somebody a moderator who checks results may pick (`ResultsByTheLeagueApi.runners`). */
 const aRunner = {
   memberNumber: '000002',
@@ -458,51 +403,6 @@ const aSponsorWithNothingYet = {
 
 const readAsSponsorEntered: SponsorEntered = aSponsorEntered
 const readAsSponsorWithNothingYet: SponsorEntered = aSponsorWithNothingYet
-
-/**
- * THE SIXTEENTH RESOURCE, whose answer is a record and not a list.
- *
- * <p>Written here rather than in `test/theAnswer.ts` with the other samples, and the reason is
- * the one that file gives for holding them: the harness that stands in for the server has to
- * read the same thing this holds. Nothing stands in for this one - `test/setup.ts` answers it
- * off the disc like every other resource, and the cases that want a different answer build one
- * themselves - so a second home for it would be a second home for nothing.
- */
-const anOutstandingAnswer = {
-  season: 2027,
-  accounts: [
-    {
-      competitorId: 41,
-      memberNumber: '',
-      firstName: 'Ana',
-      lastName: 'Ilić',
-      city: 'Novi Sad',
-      currency: 'RSD',
-      expected: 4800,
-      price: 4800,
-      balance: 0,
-      mayBeDeleted: true,
-    },
-  ],
-}
-
-/** One of its accounts, for the half the record above cannot say: an empty `accounts` would
- *  satisfy it completely. */
-const anAccountNotYetAMember = {
-  competitorId: 41,
-  memberNumber: '',
-  firstName: 'Ana',
-  lastName: 'Ilić',
-  city: 'Novi Sad',
-  currency: 'RSD',
-  expected: 4800,
-  price: 4800,
-  balance: 0,
-  mayBeDeleted: true,
-}
-
-const readAsOutstanding: Outstanding = anOutstandingAnswer
-const readAsAccountNotYetAMember: MembershipDue = anAccountNotYetAMember
 
 /**
  * THE EIGHTEENTH RESOURCE, whose answer is the second record on this list and the first whose
@@ -880,8 +780,6 @@ describe('the answer the backend gives', () => {
     expect(readAsAttendance.raceId).toBe(273)
     expect(readAsComment.eventId).toBe(273)
     expect(readAsModerator.id).toBe(4)
-    expect(readAsMember.seasons.at(-1)?.season).toBe(2028)
-    expect(readAsLapsedMember.membershipBasis).toBeUndefined()
     expect(readAsRunner.memberNumber).toBe('000002')
     expect(readAsFrozenSeason.season).toBe(2027)
     expect(readAsFrontPageWithASponsor.ofTheDay?.language).toBe('sr')
@@ -999,7 +897,6 @@ describe('the answer the backend gives', () => {
          rulebook publishes. */
       ['pricing', [aPricePeriod, aProcessingFee]],
       ['moderators', [aModerator]],
-      ['members', [aMember, aLapsedMember]],
       ['results/runners', [aRunner]],
       ['frozen-seasons', [aFrozenSeason]],
       /* Both states of the logo and of the English description, so the file may hold „text or nothing"
@@ -1017,42 +914,6 @@ describe('the answer the backend gives', () => {
     for (const [name, answers] of against) {
       expect(shared(answers, servedRows(name)), name).toEqual([])
     }
-  })
-
-  it('reads the one answer that is a record and not a list, through the types the screen reads it by', () => {
-    /* THE SIXTEENTH RESOURCE, AND THE FIRST WHOSE ANSWER IS NOT A LIST. Held the same way as
-       the fifteen: the sample is written as a plain value and handed to a name that carries
-       the type, so a field of the wrong sort or one the type needs and the answer has not got
-       is a build that does not finish.
-
-       WHAT THIS CATCHES THAT NO OTHER CASE WOULD. The screen of payments reads the SEASON off
-       this answer, and it is the only place it can: `data/season.ts` exports `seasonRunning`
-       and `transfersTakeEffect` and neither of the two is the season being paid for. So an
-       answer that stopped carrying `season` would send that screen back to working the year
-       out for itself, and the year it would work out is measurably a different one. */
-    /* The two typed names above are what the compiler checks; read here so that the check is
-       load-bearing rather than a declaration nothing touches, which is the shape the four
-       samples at the top of this file already keep. The season is a YEAR and not a count, which
-       is the one thing about this answer a reader has to know. */
-    expect(readAsOutstanding.season).toBe(2027)
-    expect(readAsAccountNotYetAMember.memberNumber).toBe('')
-
-    expect(missing(anOutstandingAnswer, servedAnswer('payments'))).toEqual([])
-
-    /* AND THE ROW INSIDE IT, because the record above says nothing about what an account
-       carries: a `accounts: []` in the file would satisfy the line above completely. The blank
-       member number is the state most of this list is in and it is a VALUE rather than an
-       absent field - the route answers `coalesce(c.member_number, '')` - so the sort of it is
-       what is held here. */
-    const served: unknown = servedAnswer('payments').accounts
-    const accounts = Array.isArray(served) ? served : []
-    const account = must(accounts[0], 'a first account of payments')
-
-    if (account === null || typeof account !== 'object') {
-      throw new Error('an account of payments.json is not a record')
-    }
-
-    expect(shared([anAccountNotYetAMember], [{ ...account }]), 'payments.accounts').toEqual([])
   })
 
   it('reads the list of the screen „Takmičari”, the record and the rows inside it', () => {
@@ -1145,7 +1006,6 @@ describe('the answer the backend gives', () => {
     expect(missing(anAttendance, servedRow('attendance'))).toEqual([])
     expect(missing(aComment, servedRow('comments'))).toEqual([])
     expect(missing(aModerator, servedRow('moderators'))).toEqual([])
-    expect(missing(aMember, servedRow('members'))).toEqual([])
     expect(missing(aRunner, servedRow('results/runners'))).toEqual([])
     expect(missing(aFrozenSeason, servedRow('frozen-seasons'))).toEqual([])
     expect(missing(aSentRunThatWaits, servedRow('me/result-submissions'))).toEqual([])
@@ -1324,15 +1184,7 @@ describe('the answer the backend gives', () => {
          this list is for: `/api/pricing` had been answered and unread for weeks, so there
          was never a moment when the two ends could have been held against each other. */
       'pricing',
-      /* THE SEVENTEENTH NAME AND THE SIXTEENTH RESOURCE, added 27.09.2026 with the screen that
-         reads it, and the first one on this list whose answer is a RECORD rather than a list of
-         rows. It has its own case above for that reason. Like `pricing`, it was answered before
-         anything asked for it: `/api/payments` has served this since PR 393 and the screen of
-         payments went on drawing rows out of the `verification` fixture, a queue nothing has
-         ever written. */
-      'payments',
-      /* THE INBOX, added 27.09.2026 with the three screens that read it. Like `pricing` and
-         `payments` it was answered long before anything asked for it, and this is the one whose
+      /* THE INBOX, added 27.09.2026 with the three screens that read it. Like `pricing` it was answered long before anything asked for it, and this is the one whose
          absence the owner met himself: a message the server had kept was drawn out of the
          browser's own `useState` instead, so signing out took it away. */
       'inbox',
@@ -1349,9 +1201,6 @@ describe('the answer the backend gives', () => {
          the next reload, and a run sent back never reached it once the moderator's queue had
          moved onto the server. */
       'me/result-submissions',
-      /* THE TWENTIETH NAME, added 18.10.2026 with the moderation of the members, which reads it.
-         Measured on the day it arrives, in both states of its optional fields. */
-      'members',
       /* THE TWENTY-FIRST, added 19.10.2026 with the league's own entry of results on the event page,
          which reads it. Three fields, none optional. */
       'results/runners',

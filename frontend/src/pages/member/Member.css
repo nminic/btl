@@ -232,10 +232,6 @@
   color: var(--down);
 }
 
-.tag--feeExempt {
-  color: var(--gold-text);
-}
-
 /* Membership */
 
 .membership__state {

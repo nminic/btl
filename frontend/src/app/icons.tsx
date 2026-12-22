@@ -58,21 +58,6 @@ const DRAWN: Record<ActionSymbol, React.ReactNode> = {
   check: <path d="M20 6L9 17l-5-5" />,
   /* An arrow pointing back the way a thing came. */
   back: <path d="M19 12H5M12 19l-7-7 7-7" />,
-  /* An arrow that turns back on itself: what was done is taken back. */
-  undo: (
-    <>
-      <path d="M9 14L4 9l5-5" />
-      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
-    </>
-  ),
-  /* A banknote: the sheet, the coin in its middle and a point at each end. */
-  banknote: (
-    <>
-      <rect x="2.5" y="6" width="19" height="12" rx="2" />
-      <circle cx="12" cy="12" r="2.5" />
-      <path d="M6.5 12h.01M17.5 12h.01" />
-    </>
-  ),
   down: <path d="M6 9l6 6 6-6" />,
   up: <path d="M18 15l-6-6-6 6" />,
   /* A circle that is not closed, with the head of an arrow where it opens: sent

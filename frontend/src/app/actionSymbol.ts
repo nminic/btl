@@ -20,13 +20,10 @@
  * - `check`: Odobri, Aktiviraj, Prihvati, Primi u tim.
  * - `back`: Odbij in a queue of things to check, which sends it back to the member
  *   with a reason, and Povuci poziv.
- * - `undo`: Storniraj.
- * - `plus`: Upiši uplatu.
+ * - `plus`: Nova trka, on the table of events.
  * - `down` and `up`: Prikaži and Sakrij a card.
  * - `again`: Ispravi i pošalji ponovo.
- * - `banknote`: Upiši uplatu, since 22.10.2026 in place of the plus (owner: „Može li
- *   simbol za to umesto znaka plus da bude kao novčanice").
- * - `envelope`: Pošalji novu pozivnicu, on the member's row (owner, 25.10.2026, PDL „Nova
+ * - `envelope`: a letter to a competitor, on his row and on his page (owner, 25.10.2026, PDL „Nova
  *   pozivnica od administracije i rečenica o trkama: odgovori od 25.10.2026": „simbol koverte").
  * - `personPlus`: Pozovi u tim, at the end of the row of the name on a profile (owner, 21.11.2026, PDL
  *   „Zaglavlje profila": „Pozovi u tim” postaje ikonica na kraju reda sa imenom"), the person with the
@@ -37,7 +34,9 @@
  *   chosen to be told apart from the person with the plus beside it, at a glance.
  * - The shield with a check that „Odobri oslobođenje" carried from 20.10.2026 is gone
  *   with the button: since 22.10.2026 the exemption is granted by ticking the season
- *   in the member's row (PDL, „Red na ekranu članova ima pet kolona").
+ *   in the member's row (PDL, „Red na ekranu članova ima pet kolona"). The arrow of „Storniraj" and
+ *   the banknote of „Upiši uplatu" went with the row of the old screen „Članovi" (phase 5d of
+ *   „Takmičari", 21.12.2026).
  */
 export const SYMBOL = {
   pencil: 'pencil',
@@ -45,8 +44,6 @@ export const SYMBOL = {
   copy: 'copy',
   check: 'check',
   back: 'back',
-  undo: 'undo',
-  banknote: 'banknote',
   down: 'down',
   up: 'up',
   again: 'again',

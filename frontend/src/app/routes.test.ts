@@ -136,6 +136,7 @@ describe('the shape of the navigation', () => {
     const served = servedPaths()
 
     expect(served).toContain('administracija/entiteti')
+    /* The section „Verifikacija” is gone since phase 5d of „Takmičari” (owner, 21.12.2026); its address leads on. */
     expect(served).toContain('administracija/verifikacija')
     expect(served).toContain('administracija/cenovnik')
     expect(NAV.map((section) => section.path)).not.toContain('administracija/entiteti')
@@ -242,7 +243,7 @@ describe('ROUTES', () => {
   })
 
   it('no longer serves the old address of the review queue', () => {
-    // The queue moved under verification, where the rest of the waiting work is.
+    // The queue moved under verification, whose own address leads on since phase 5d of „Takmičari”.
     expect(ROUTES.map((route) => route.path)).not.toContain('administracija/red-za-proveru')
     expect(ROUTES.map((route) => route.path)).toContain('administracija/verifikacija')
   })

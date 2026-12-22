@@ -14,27 +14,26 @@ import { addressWithChoice, ROSTER_PATH, type Operational } from './rosterList'
  * them win over whatever the reader chose last (`rosterList.ts#choiceOf`). Whatever stood in the query of the old address
  * is left behind: none of the three screens ever read a parameter.
  */
-function To({ operational, kinds }: { operational: Operational; kinds: readonly RosterTaskKind[] }) {
+function useTheScreenWith(operational: Operational, kinds: readonly RosterTaskKind[]): string {
   const { locale } = useI18n()
-  const search = addressWithChoice(new URLSearchParams(), operational, new Set(kinds))
 
-  return <Navigate to={`/${locale}/${ROSTER_PATH}?${search.toString()}`} replace />
+  return `/${locale}/${ROSTER_PATH}?${addressWithChoice(new URLSearchParams(), operational, new Set(kinds)).toString()}`
 }
 
 /** „Članovi” leads to „Svi takmičari”. */
 export function TheOldScreenOfMembers() {
-  return <To operational="all" kinds={ROSTER_TASKS} />
+  return <Navigate to={useTheScreenWith('all', ROSTER_TASKS)} replace />
 }
 
 /** „Uplate” leads to „Zahteva akciju” with the kind of the payments (owner, Q2: „Stara adresa ekrana Uplate vodi kako
  *  nacrt kaže, na „Zahteva akciju, vrsta Uplate”; dužnike administracija nalazi filterom „Članstvo” u panelu Filteri.”). */
 export function TheOldScreenOfPayments() {
-  return <To operational="action" kinds={['payment']} />
+  return <Navigate to={useTheScreenWith('action', ['payment'])} replace />
 }
 
 /** „Trkački profil” leads to „Zahteva akciju” with the two kinds its queue held, the biographies and the photographs. */
 export function TheOldQueueOfProfiles() {
-  return <To operational="action" kinds={['bio', 'photo']} />
+  return <Navigate to={useTheScreenWith('action', ['bio', 'photo'])} replace />
 }
 
 /**

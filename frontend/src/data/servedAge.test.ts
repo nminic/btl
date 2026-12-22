@@ -359,12 +359,15 @@ describe('which fields the portal serves', () => {
 
        **Twenty-seven files since 19.12.2026: `roster.json`, the list of the screen „Takmičari” of the
        administration (`RosterApi`, owner, 19.12.2026).** One row per competitor, each group of fields served
-       only where the reader's rights open it. About his age it carries what `members.json` already carries:
-       the band and the beginner's mark of each season, never a year of birth. Its three seasons (the season on
-       sale, the season of each category, the season of each membership) are named in `MAY_HOLD_A_YEAR`; the
-       registration day is a day the account was created, and the money is money. Added to the snapshot by
-       hand. */
-    expect(Object.keys(served)).toHaveLength(27)
+       only where the reader's rights open it. About his age it carries the band and the beginner's mark of each
+       season, never a year of birth. Its three seasons (the season on sale, the season of each category, the
+       season of each membership) are named in `MAY_HOLD_A_YEAR`; the registration day is a day the account was
+       created, and the money is money. Added to the snapshot by hand.
+
+       **Twenty-five since phase 5d of „Takmičari” (21.12.2026): `members.json` and `payments.json` went with
+       the screens „Članovi” and „Uplate”**, which were all that read them; what they said is on a row of
+       `roster.json`. Taken out of the snapshot by hand. */
+    expect(Object.keys(served)).toHaveLength(25)
     expect(Object.values(served).flat().length).toBeGreaterThan(100)
     expect(Object.values(served).flat().filter((one) => one.includes('.')).length).toBeGreaterThan(
       10,
@@ -478,26 +481,7 @@ describe('what the portal serves about how old somebody is', () => {
     'frozen-seasons.json:season',
     'frozen-tables.json:season',
     'leagues.json:season',
-    /* TWO SEASONS AND NOT A YEAR OF BIRTH, since 18.10.2026, and both are the seasons of a membership
-       (`MembersApi`): `membershipSeason` is the season on sale, the same field as in `competitors.json`
-       above, and `seasons.season` is every season a member holds a row of (PDL P8, „spisak svih sezona
-       člana”), which `membership` cannot hold before 2027. Served to the moderation of the members
-       only. Their value in the file is 2027, the first season of the league. */
-    'members.json:membershipSeason',
-    /* AND THE SEASON ON SALE ITSELF, since 18.10.2026, the same fact as `payments.json:season` below
-       and for the same reason: the year a payment recorded on the row is FOR, read once off the
-       clock (`SeasonClock.seasonBeingPaidFor`). It is not a year of birth and cannot become one; its
-       value in the file is 2027, the first season of the league. */
-    'members.json:seasonOnSale',
-    'members.json:seasons.season',
     'pairs.json:season',
-    /* THE THIRD SEASON ON THIS LIST, and it is a season in exactly the sense the two above
-       it are: the year membership is being paid FOR, which `GET /api/payments` answers once
-       for the whole list because it is a fact about the question rather than about anybody.
-       It is not a year of birth and cannot become one - it stands beside `accounts` and not
-       on any account - which is the thing this list exists to keep out. Its value in the
-       file is 2027, the first season of the league (`data/season.ts`, `FIRST_SEASON`). */
-    'payments.json:season',
     'races.json:ascentM',
     'races.json:descentM',
     'results.json:ascentM',
@@ -512,7 +496,7 @@ describe('what the portal serves about how old somebody is', () => {
     'results.json:id',
     'results.json:seconds',
     /* THREE SEASONS AND NOT A YEAR OF BIRTH, since 19.12.2026 (`RosterApi`): the season on sale, read once off
-       the clock as `members.json:seasonOnSale` is; the season of each category, from the first season of the
+       the clock (`SeasonClock.seasonBeingPaidFor`); the season of each category, from the first season of the
        league to the season on sale; and the season of each membership, which `membership` cannot hold before
        2027. Served to the administration only. Their value in the file is 2027, the first season of the league. */
     'roster.json:competitors.categories.season',

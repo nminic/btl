@@ -769,7 +769,7 @@ describe('the actions of a row, through the routes of today', () => {
 
 describe('who is drawn the screen and its number', () => {
   it('gives the superadmin the item „Takmičari” with the number of people its work list holds', async () => {
-    renderAt('/sr/administracija/clanovi', 'superadmin')
+    renderAt('/sr/administracija/lige', 'superadmin')
 
     /* Found by its shape and then asked its number, so a count that is wrong fails on the number and not by waiting. */
     const item = await screen.findByRole('link', { name: /^Takmičari, \d+ na čekanju$/ })
@@ -780,9 +780,8 @@ describe('who is drawn the screen and its number', () => {
 
   it('gives the item no number while nobody needs anything', async () => {
     const server = serving(sample((rows) => rows.map((one) => ({ ...one, tasks: [] }))))
-    renderAt('/sr/administracija/clanovi', 'superadmin')
+    renderAt('/sr/administracija/lige', 'superadmin')
 
-    await screen.findByRole('table', { name: 'Članovi' })
     /* The item is drawn with nothing beside its name: „broj se pokazuje samo od 1 naviše” (owner, 19.12.2026). The
        public list of competitors in the header is called „Takmičari” as well, so the item is told by its address. */
     await waitFor(() => expect(document.querySelector(`a[href="${ADDRESS}"]`)).not.toBeNull())
@@ -800,13 +799,13 @@ describe('who is drawn the screen and its number', () => {
     clearResourceCache()
     const server = serverThat(() => null)
     renderAt(
-      '/sr/administracija/clanovi',
+      '/sr/administracija/lige',
       'moderator',
       null,
-      moderatorWith(['entity:members', 'queue:payments', 'queue:profiles']),
+      moderatorWith(['entity:leagues', 'entity:members', 'queue:payments', 'queue:profiles']),
     )
 
-    await screen.findByRole('table', { name: 'Članovi' })
+    await screen.findByRole('navigation', { name: 'Odeljak Podaci' })
 
     expect(screen.getAllByRole('link', { name: /^Takmičari/ }).map((one) => one.getAttribute('href'))).not.toContain(
       ADDRESS,

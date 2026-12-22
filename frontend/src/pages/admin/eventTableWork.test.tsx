@@ -1074,7 +1074,7 @@ describe('the number beside the entry', () => {
 
     theServer()
     serving((path) => (path === '/api/events' ? new Promise<Response>((resolve) => (events = resolve)) : null))
-    renderAt('/sr/administracija/clanovi', 'superadmin', null, undefined, TODAY)
+    renderAt('/sr/administracija/lige', 'superadmin', null, undefined, TODAY)
 
     await waitFor(() => expect(entry()).toBeInTheDocument())
     /* What waits is here, the events are not: no number, and never the number of items alone. */

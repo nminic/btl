@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { ROUTES } from '../../app/routes'
 import devWords from '../../dev/words.sr.json'
 import sr from '../../i18n/sr.json'
@@ -120,21 +120,16 @@ describe('a moderator without the right for a screen', () => {
   it('is never offered it in the navigation either, which is the point', async () => {
     /* The door and the navigation ask the same question of the same table
        (needs.ts), so a screen cannot be named in one and refused by the other. */
-    /* The racing profile and not the comments: the comments are the screen „Događaji” since its phase 4, the superadmin's
-       alone until the rights are carried over by page. */
-    renderAt(
-      `/sr/administracija/verifikacija/trkacki-profil`,
-      'moderator',
-      null,
-      moderatorWith(['queue:profiles']),
-    )
+    /* A record and not a queue: no queue is a row of the strip since phase 5d of „Takmičari”, and the three screens that took
+       their work are the superadmin's alone until the rights are carried over by page. */
+    renderAt('/sr/administracija/lige', 'moderator', null, moderatorWith(['entity:leagues']))
 
-    const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' }))
+    const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Podaci' }))
 
-    expect(nav.getByRole('link', { name: /Trkački profil/ })).toBeVisible()
-    expect(nav.queryByRole('link', { name: /Komentari/ })).not.toBeInTheDocument()
-    expect(nav.queryByRole('link', { name: /Profilne slike/ })).not.toBeInTheDocument()
-    expect(nav.queryByRole('link', { name: /Uplate/ })).not.toBeInTheDocument()
+    expect(nav.getByRole('link', { name: 'Lige' })).toBeVisible()
+    expect(nav.queryByRole('link', { name: t('admin.pricing') })).not.toBeInTheDocument()
+    expect(nav.queryByRole('link', { name: /^Takmičari/ })).not.toBeInTheDocument()
+    expect(nav.queryByRole('link', { name: 'Moderatori' })).not.toBeInTheDocument()
   })
 
   it('is turned away from a queue it may not decide, by the same door', async () => {
@@ -149,9 +144,8 @@ describe('a moderator without the right for a screen', () => {
   })
 
   it('goes to the front page rather than an empty section, holding no queue at all', async () => {
-    /* The way into the section opens the first queue he may work in. Somebody
-       who may work in none has no business being told the section is there
-       (owner, 30.07.2026). */
+    /* The old address of the section leads to „Takmičari” since phase 5d of that screen. Somebody who may work in no
+       queue has no business being told the section was there (owner, 30.07.2026). */
     renderAt('/sr/administracija/verifikacija', 'moderator', null, moderatorWith(['entity:teams']))
 
     await expectFrontPage()
@@ -248,7 +242,7 @@ describe('the role switch', () => {
       })
     })
     const user = setupUser()
-    renderAt('/sr/administracija/moderatori', 'superadmin')
+    const { router } = renderAt('/sr/administracija/moderatori', 'superadmin')
 
     /* The whole of B1 in one walk: the superadmin unticks a box, becomes that
        moderator, and finds the screen shut. Before, the box was remembered and
@@ -265,10 +259,12 @@ describe('the role switch', () => {
     await user.selectOptions(screen.getByLabelText(devWords.role.label), 'moderator:1')
 
     /* The screen she was standing on is the one entity no moderator ever opens,
-       so becoming her takes her off it and onto the front page. In through the
-       menu again, the way the owner walks it. */
+       so becoming her takes her off it and onto the front page. In again at a record
+       she may open, and not through the menu: the menu opens the first queue with work,
+       and the screens that took the queues are the superadmin's alone until the rights
+       are carried over by page (phase 5d of „Takmičari”, 21.12.2026). */
     await expectFrontPage()
-    await user.click(screen.getByRole('link', { name: new RegExp(`^${t('nav.admin')}`) }))
+    await act(() => router.navigate('/sr/administracija/lige'))
 
     /* And the price list has left the sector beside her. Before the matrix was
        enforced the box was remembered and read by nothing at all; before this it
@@ -276,7 +272,7 @@ describe('the role switch', () => {
     const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Podaci' }))
 
     expect(nav.queryByRole('link', { name: t('admin.pricing') })).not.toBeInTheDocument()
-    expect(nav.getByRole('link', { name: t('admin.members') })).toBeVisible()
+    expect(nav.getByRole('link', { name: t('admin.leagues') })).toBeVisible()
 
     server.stop()
   })

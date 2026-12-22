@@ -15,7 +15,6 @@ import { setupUser } from '../../test/user'
 import { Entities } from './Entities'
 import { TEAMS } from './entityForms'
 import { RowActions } from './EntityEditor'
-import { Verification } from './Verification'
 import { fakeQueue } from '../../test/fakeQueue'
 
 /* THE SERVER'S TEAMS ARE IN FRONT OF EVERY CASE HERE since 23.11.2026, because the screens of teams
@@ -112,7 +111,7 @@ describe('a deleted written page', () => {
 
 describe('a section with nothing in it', () => {
   /* Behind the door, which asks the same question first (needs.ts), so nobody
-     reaches these through the route table. Here in case the door is ever
+     reaches this through the route table. Here in case the door is ever
      loosened: a section that is empty must go to the front page and not draw
      itself with nothing in it. */
   const nobody = () => (
@@ -121,7 +120,6 @@ describe('a section with nothing in it', () => {
         <RoleProvider initialRole="moderator" initialModerator={moderatorWith([])}>
           <MemoryRouter initialEntries={['/sr/administracija/entiteti']}>
             <Entities />
-            <Verification />
           </MemoryRouter>
         </RoleProvider>
       </SessionProvider>
@@ -129,7 +127,7 @@ describe('a section with nothing in it', () => {
   )
 
   it('sends whoever reached it to the front page', () => {
-    // Both render a redirect and nothing else, so nothing of either is drawn.
+    // It renders a redirect and nothing else, so nothing of it is drawn.
     const { container } = render(nobody())
 
     expect(container).toBeEmptyDOMElement()

@@ -51,6 +51,8 @@ describe('the list of resources', () => {
        list now: whoever holds no membership for the season being paid for, worked out on
        every read. It is also the second name here that was answered before it was ever
        asked for, `/api/payments` having served this since PR 393. */
+    /* AND IT WENT WITH ITS SCREEN in phase 5d of „Takmičari” (21.12.2026), as `members` did: both lists are rows of
+       `roster` now, and no screen asks for either. */
     /* Seventeen since 27.09.2026, when the inbox stopped living in the browser. It is the
        THIRD name here answered long before it was ever asked for, and the only one whose
        absence the owner felt himself: he refused a photograph with a reason, the message
@@ -88,11 +90,9 @@ describe('the list of resources', () => {
          hyphen in it, which `test/setup.ts` had to be told about, and the THIRD a hook drops
          when the caller changes (`theSubmissionsNowBelongTo`). */
       'me/result-submissions',
-      'members',
       'moderators',
       'pages',
       'pairs',
-      'payments',
       'places',
       'pricing',
       'races',

@@ -21,8 +21,9 @@ export type QueueCounts = {
  * the sum of the numbers of the three screens (`app/Shell.tsx`). Counted through `waitingIn` as every other reader of the
  * list counts (`pending.ts`).
  *
- * The queue of the payments counts nought always, because nothing writes it (owner, 27.09.2026: „Reda za verifikaciju
- * uplate NEMA i ne uvodi se"). Until phase 5d it was counted off the list of who owes a fee, which is gone with its screen.
+ * THE QUEUE OF THE PAYMENTS COUNTS NOUGHT, whatever the list says, because there is no such queue (owner, 27.09.2026: „Reda
+ * za verifikaciju uplate NEMA i ne uvodi se") and nothing writes it. Until phase 5d it was counted off the list of who owes a
+ * fee, which is gone with its screen; a payment that waits is a task of a row of „Takmičari”.
  *
  * Read for what it is worth rather than waited for: a list still on its way counts as nought. Whoever has to wait for the
  * real numbers asks `answered`.
@@ -39,7 +40,10 @@ export function useQueueCounts(): QueueCounts {
   const waiting = dataOr(items, [])
 
   return {
-    counted: queues.map((queue) => ({ queue, count: waitingIn(waiting, decisions, queue.id).length })),
+    counted: queues.map((queue) => ({
+      queue,
+      count: queue.id === 'payments' ? 0 : waitingIn(waiting, decisions, queue.id).length,
+    })),
     /* An answer that is not asked for is never going to arrive, and a screen that waited for it (the
        way into administration) would wait for ever. */
     answered: !mayAsk || items.status !== 'loading',

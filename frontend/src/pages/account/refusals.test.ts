@@ -491,6 +491,18 @@ const NOT_YET_ON_ANY_SCREEN: Record<string, string[]> = {
      PDL 14.11.2026), so the entry went, as the case at the bottom of this file requires. */
 }
 
+/**
+ * A REASON A ROUTE BORROWS FOR AN ACT NO SCREEN SENDS ANY MORE, by the file of the route.
+ *
+ * <p>`MemberMembershipApi` books a payment over the exemption (`PUT`) in `PaymentApi`'s words. That act was an option of the
+ * row on the old screen „Članovi”, which went in phase 5d of „Takmičari” (21.12.2026), and the new screen never offered it;
+ * the route still answers it. Two directions keep this honest, below: a name the route does not borrow fails, and so does
+ * a name a screen of its line answers, so the entry goes on the day the act has a screen again.
+ */
+const BORROWED_FOR_AN_ACT_WITH_NO_SCREEN: Record<string, string[]> = {
+  'MemberMembershipApi.java': ['theMethodIsNotKnown'],
+}
+
 describe('the reasons the server can name', () => {
   const routes: [file: string, screens: Record<string, string>[], howMany: number][] = [
     /* The counts are here so that a regular expression which stopped matching cannot
@@ -957,9 +969,12 @@ describe('the reasons the server can name', () => {
       howMany,
     )
     expect(
-      [...refusalsIn(file), ...borrowedRefusalsIn(file)].filter(
-        (reason) => !screens.some((screen) => Object.hasOwn(screen, reason)),
-      ),
+      [
+        ...refusalsIn(file),
+        ...borrowedRefusalsIn(file).filter(
+          (reason) => !(BORROWED_FOR_AN_ACT_WITH_NO_SCREEN[file] ?? []).includes(reason),
+        ),
+      ].filter((reason) => !screens.some((screen) => Object.hasOwn(screen, reason))),
     ).toEqual([])
   })
 
@@ -1197,5 +1212,23 @@ describe('the reasons the server can name', () => {
     }
 
     expect(Object.keys(NOT_YET_ON_ANY_SCREEN)).not.toEqual([])
+  })
+
+  it('excuses a borrowed reason only while the route borrows it and no screen of its line answers it', () => {
+    for (const [file, waiting] of Object.entries(BORROWED_FOR_AN_ACT_WITH_NO_SCREEN)) {
+      const screens = must(
+        routes.find(([named]) => named === file),
+        `${file} is excused from a gate it is not on`,
+      )[1]
+      const borrowed = borrowedRefusalsIn(file)
+
+      expect(waiting.filter((one) => !borrowed.includes(one)), `${file}: not borrowed`).toEqual([])
+      expect(
+        waiting.filter((one) => screens.some((screen) => Object.hasOwn(screen, one))),
+        `${file}: a screen answers this now`,
+      ).toEqual([])
+    }
+
+    expect(Object.keys(BORROWED_FOR_AN_ACT_WITH_NO_SCREEN)).not.toEqual([])
   })
 })
