@@ -2305,7 +2305,7 @@
     "search": "Name, surname or member number",
     "season": "Season",
     "importStatement": "Import statement",
-    "profilesNotRead": "The biographies and photos that wait could not be loaded, so the group review cannot be opened now.",
+    "profilesNotRead": "The bios and photos that wait could not be loaded, so the group review cannot be opened now.",
     "columns": {
       "who": "Competitor",
       "registered": "Registered",
