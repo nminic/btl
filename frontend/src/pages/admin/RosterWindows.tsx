@@ -599,7 +599,7 @@ export function RosterReactivate({
  * window „sa današnjim radnjama moderacije (ispravka teksta i kruga, zaključavanje, prečice)”). It is the queue of the
  * profiles itself (`PendingQueue`, the precedent the brief names), with the cards of this member alone: the
  * correction of the text, the circle of the picture, the reason of a refusal, the lock while another moderator looks
- * and the keys are all that queue's, so the old screen „Trkački profil” and this window are one code.
+ * and the keys are all that queue's.
  */
 export function RosterModeration({
   row,
@@ -609,17 +609,37 @@ export function RosterModeration({
   onClose: () => void
 }) {
   const { t } = useI18n()
+
+  return (
+    <ModerationWindow
+      title={t('rosterScreen.moderationTitle', { name: `${row.firstName} ${row.lastName}` })}
+      only={row.memberNumber}
+      onClose={onClose}
+    />
+  )
+}
+
+/**
+ * The window itself, over the queue of the profiles. Its own component so that the cases of the cards draw the same
+ * window the screen draws, over cards of more than one member (`test/theWindowOfModeration.tsx`): the screen always
+ * names one (`only`), and a case that passes none sees every card that waits.
+ */
+export function ModerationWindow({
+  title,
+  only,
+  onClose,
+}: {
+  title: string
+  only?: string
+  onClose: () => void
+}) {
+  const { t } = useI18n()
   const letters = useTheLettersOfAQueue()
 
   return (
-    <Prompt
-      title={t('rosterScreen.moderationTitle', { name: `${row.firstName} ${row.lastName}` })}
-      choices={[]}
-      decline={t('rosterScreen.close')}
-      onDecline={onClose}
-    >
+    <Prompt title={title} choices={[]} decline={t('rosterScreen.close')} onDecline={onClose}>
       <div {...letters}>
-        <PendingQueue queue={QUEUE.profiles} only={row.memberNumber} />
+        <PendingQueue queue={QUEUE.profiles} only={only} />
       </div>
     </Prompt>
   )
