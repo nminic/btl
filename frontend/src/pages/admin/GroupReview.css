@@ -1,0 +1,176 @@
+/*
+ * THE WINDOW OF THE GROUP REVIEW (the plan `grupni-pregled-plan-v1.html`, „Nacrt na računaru”: the window is 820 px wide;
+ * „Telefon”: on a telephone it takes the screen and the buttons stand one under another). Its own sheet, so the sheet of
+ * every other window keeps its width: asked by what the sheet holds, not by a word `Prompt` would have to carry.
+ *
+ * No new look (owner, 19.12.2026: „Nema nove vizuelne teme”): the colours, the type and the buttons are the portal's.
+ */
+
+.prompt__sheet:has(.group-review) {
+  max-width: 51.25rem;
+}
+
+.group-review__head {
+  margin-block-end: var(--space-12);
+}
+
+.group-review__scope,
+.group-review__lead {
+  margin: 0;
+}
+
+.group-review__counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-16);
+  margin: var(--space-8) 0 0;
+  color: var(--text-muted);
+}
+
+.group-review__cannot summary {
+  cursor: pointer;
+}
+
+.group-review__cannot ul {
+  margin: var(--space-4) 0 0;
+  padding-inline-start: var(--space-16);
+  color: var(--text);
+}
+
+/* THE STEPS, which say where the review stands and are not pressed: only the buttons under the group move it. */
+.group-review__steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-12);
+  margin: var(--space-12) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+}
+
+.group-review__steps [aria-current] {
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/*
+ * THE GROUP: a box of a fixed height, which is the room the items are counted into (the plan, §2), scrolled only where
+ * one item is taller than it on its own. The gutter is kept so a scrollbar that comes and goes does not change the width
+ * the items are measured at.
+ */
+.group-review__group {
+  block-size: clamp(14rem, calc(100dvh - 22rem), 36rem);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  border-block: 1px solid var(--border);
+}
+
+/* The items of the other groups stand at the same width over the top of the stack, unseen and unheard (`inert` and
+   `aria-hidden` on each), so each is measured whole; the stack clips them, so they make no scroll of their own. */
+.group-review__stack {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.group-review__item {
+  padding: var(--space-12) var(--space-4);
+  border-block-end: 1px solid var(--border);
+}
+
+.group-review__item:last-child {
+  border-block-end: 0;
+}
+
+.group-review__item--away {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  visibility: hidden;
+}
+
+.group-review__card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-12);
+  margin-block-end: var(--space-8);
+}
+
+.group-review__who {
+  flex: 1 1 16rem;
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.group-review__mark {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+/* A passed-over item fades, and says so in words as well, so the colour is never the only thing that tells it. */
+.group-review__card--skipped .event-work__facts,
+.group-review__card--skipped .pending__marks,
+.group-review__card--skipped .pending__body,
+.group-review__card--skipped .event-work__season {
+  opacity: 0.55;
+}
+
+.group-review__answers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  margin-block-start: var(--space-12);
+}
+
+.group-review__answers .button {
+  flex: 1 1 auto;
+}
+
+.group-review__hint {
+  flex: 1 1 14rem;
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.group-review__lists {
+  margin-block-start: var(--space-12);
+}
+
+.group-review__arrived {
+  margin: var(--space-8) 0 0;
+}
+
+.group-review__outcomes {
+  margin: var(--space-12) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group-review__outcomes li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-12);
+  padding-block: var(--space-6);
+  border-block-end: 1px solid var(--border);
+}
+
+.group-review__outcome-name {
+  flex: 1 1 14rem;
+  overflow-wrap: anywhere;
+}
+
+.group-review__got {
+  font-weight: 700;
+}
+
+.group-review__said,
+.group-review__outcomes .field__error {
+  flex: 1 1 100%;
+  margin: 0;
+}
