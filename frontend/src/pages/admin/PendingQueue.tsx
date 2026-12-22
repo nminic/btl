@@ -996,6 +996,7 @@ export function PendingQueue({
    */
   const readTheQueueAgain = (): void => {
     clearResourceCache('verification')
+    clearResourceCache('roster')
     setRevision((was) => was + 1)
   }
 
@@ -1089,6 +1090,9 @@ export function PendingQueue({
          moderator decides it a second time. `usePending` reads the `verification` resource
          (`admin/pending.ts`), so that is the one cleared. */
       clearResourceCache('verification')
+      /* AND THE ROSTER, whose tasks the window of moderation of „Takmičari” decides: left in the cache, a way out other
+         than „Zatvori” (a link, the button Back) found the row and the numbers as they stood before the decision. */
+      clearResourceCache('roster')
 
       /* AND THE COMMENTS, on the queue of them, so the event page asks the server for what it
          holds now: a rating published, the member's older one gone, and the overall mark worked
@@ -1260,6 +1264,8 @@ export function PendingQueue({
        with the request above: nothing server-side changed for the cache to be
        wrong about. */
     clearResourceCache('verification')
+    /* For the reason the approval drops it. */
+    clearResourceCache('roster')
 
     sayIt(null)
 

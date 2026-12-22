@@ -1426,6 +1426,46 @@ describe('phase 2: the four reasons, the reactivation, the history and the windo
 
     server.stop()
   }, SLOW)
+
+  /* A decision moves the work list, and the reader may leave the window by another way than „Zatvori” (a link, the button
+     Back), which is where the list was read again until now: so the decision itself drops it. The biography and the picture
+     are each decided, both ways, and a refusal that says the screen is behind reads it again as well. */
+  it.each([
+    ['approves the biography', 'Odobri', /Miloje Stanojlović/, 200],
+    ['hands the biography back', 'Odbij', /Miloje Stanojlović/, 200],
+    ['is told the text has changed', 'Odobri', /Miloje Stanojlović/, 409],
+  ])('reads the list again where the moderator %s, with the window still open', async (_, press, words, status) => {
+    const server = serving(
+      sample((rows) => rows.map((one) => (one.competitorId === 104 ? { ...one, memberNumber: '000010' } : one))),
+      (path) =>
+        path.startsWith('/api/verification/')
+          ? Response.json(status === 200 ? {} : { reason: 'Tekst je promenjen, pogledaj ga ponovo.' }, { status })
+          : null,
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(within(rowOf('Jovana Radić')).getByRole('button', { name: 'Odobri biografiju' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Moderacija profila: Jovana Radić' })
+
+    await within(sheet).findByText(words)
+    const reads = () => server.asked.filter((one) => one.path === '/api/roster').length
+    const before = reads()
+
+    await user.click(within(sheet).getByRole('button', { name: press }))
+
+    if (press === 'Odbij') {
+      await user.type(within(sheet).getByRole('textbox', { name: /Razlog/ }), 'Napiši o trčanju.')
+      await user.click(screen.getByRole('button', { name: 'Odbij uz ovaj razlog' }))
+    }
+
+    await waitFor(() => expect(reads()).toBeGreaterThan(before))
+    expect(screen.getByRole('dialog', { name: 'Moderacija profila: Jovana Radić' })).toBeVisible()
+
+    server.stop()
+  }, SLOW)
 })
 
 /** A line of a statement as `GET /api/statements/lines` answers it, about Milica unless the case says otherwise. */

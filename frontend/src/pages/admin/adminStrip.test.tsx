@@ -72,6 +72,7 @@ function serve(
   items: ServedPendingItem[],
   competitors: Record<string, unknown>[] = SERVED_ROSTER.competitors,
   held: Promise<void> = Promise.resolve(),
+  rosterHeld: Promise<void> = Promise.resolve(),
 ) {
   return serverThat((path, init) => {
     if ((init?.method ?? 'GET') !== 'GET') {
@@ -83,7 +84,7 @@ function serve(
     }
 
     if (path === '/api/roster') {
-      return Response.json({ ...SERVED_ROSTER, competitors })
+      return rosterHeld.then(() => Response.json({ ...SERVED_ROSTER, competitors }))
     }
 
     return null
@@ -336,7 +337,7 @@ describe('the way into administration', () => {
 
   it('opens the first queue with something waiting in it, not the first queue', async () => {
     /* Nothing waits among the results and the teams, which stand before the profiles, and a comment waits after them. */
-    server = serve(waitingOf(0, 2, 1))
+    server = serve(waitingOf(0, 2, 1), peopleWithWork(2))
     const { router } = renderAt('/sr/administracija', 'superadmin')
 
     await waitFor(() => {
@@ -345,7 +346,7 @@ describe('the way into administration', () => {
   })
 
   it('opens „Takmičari”, everybody, where nothing is waiting', async () => {
-    server = serve([])
+    server = serve([], [])
     const { router } = renderAt('/sr/administracija', 'superadmin')
 
     await waitFor(() => {
@@ -353,18 +354,62 @@ describe('the way into administration', () => {
     })
   })
 
-  it('opens „Takmičari”, everybody, where the only thing on the list is of the queue of payments, which there is not', async () => {
-    /* „Reda za verifikaciju uplate NEMA i ne uvodi se" (owner, 27.09.2026): a payment that waits is a task of a row of
-       „Takmičari”, so an item of that name is no work to be led to. */
+  /* „klik na „Administracija” vodi na prvi red koji nešto čeka” (owner, 28.11.2026, PDL P21, O1). A payment, an address
+     nobody confirmed and a reminder are tasks of a row of „Takmičari” and items of no queue, so the verification file is
+     empty here and what leads in is the list of the competitors. */
+  it.each(['payment', 'unconfirmed', 'reminder'])(
+    'opens the work of „Takmičari”, every kind of it, where all that waits is a task of the kind %s',
+    async (kind) => {
+      const one = must(SERVED_ROSTER.competitors[0], 'a competitor of the sample')
+      server = serve([], [{ ...one, tasks: [{ kind, since: '2026-12-16' }] }])
+      const { router } = renderAt('/sr/administracija', 'superadmin')
+
+      await waitFor(() => {
+        expect(endsAt(router)).toBe('/sr/administracija/takmicari?prikaz=akcija')
+      })
+    },
+  )
+
+  /* The place of the payments among the queues: behind the results and before the teams. */
+  it('opens the work of „Takmičari” before the teams where both wait', async () => {
+    server = serve(waitingOf(2, 0, 0))
+    const { router } = renderAt('/sr/administracija', 'superadmin')
+
+    await waitFor(() => {
+      expect(endsAt(router)).toBe('/sr/administracija/takmicari?prikaz=akcija')
+    })
+  })
+
+  it('counts no item of the queue of payments, which there is not', async () => {
     const payments = SAMPLE.filter((one) => one.queue === 'payments')
 
     expect(payments.length, 'the sample holds none, so nothing is measured').toBeGreaterThan(0)
 
-    server = serve(payments)
+    server = serve(payments, [])
     const { router } = renderAt('/sr/administracija', 'superadmin')
 
     await waitFor(() => {
       expect(endsAt(router)).toBe('/sr/administracija/takmicari?prikaz=svi')
+    })
+  })
+
+  it('waits for the list of the competitors before it chooses', async () => {
+    let letGo = () => {}
+    const held = new Promise<void>((resolve) => {
+      letGo = resolve
+    })
+    server = serve([], SERVED_ROSTER.competitors, Promise.resolve(), held)
+    const { router } = renderAt('/sr/administracija', 'superadmin')
+
+    await screen.findByRole('navigation', { name: 'Odeljak Podaci' })
+    await new Promise((resolve) => setTimeout(resolve, 200))
+
+    expect(router.state.location.pathname).toBe('/sr/administracija')
+
+    letGo()
+
+    await waitFor(() => {
+      expect(endsAt(router)).toBe('/sr/administracija/takmicari?prikaz=akcija')
     })
   })
 
