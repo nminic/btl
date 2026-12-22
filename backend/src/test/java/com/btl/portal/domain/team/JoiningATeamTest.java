@@ -133,4 +133,55 @@ class JoiningATeamTest {
 		assertThatThrownBy(() -> JoiningATeam.mayJoin(List.of(), null))
 				.isInstanceOf(NullPointerException.class).hasMessageContaining("at");
 	}
+
+	// ----- PDL P13, 22.12.2026: from 1 January to 31 March a member with no team may enter one -----
+
+	/** February of 2028: the season being run is 2028, and the window is shut. */
+	private static final ZonedDateTime IN_FEBRUARY = ZonedDateTime.of(2028, 2, 10, 12, 0, 0, 0, SeasonClock.ZONE);
+
+	/** The first day of April of the same season, when entering waits for the window again. */
+	private static final ZonedDateTime ON_THE_FIRST_OF_APRIL = ZonedDateTime.of(2028, 4, 1, 0, 30, 0, 0, SeasonClock.ZONE);
+
+	/**
+	 * ENTERING AN EXISTING TEAM IS OPEN IN FEBRUARY AND FOUNDING ONE IS NOT. The owner opened the first
+	 * (22.12.2026) and said nothing of the second, so the founding door's question keeps its window.
+	 */
+	@Test
+	void inFebruaryAMemberWithNoTeamMayEnterOneButNotFoundOne() {
+		assertThat(JoiningATeam.mayEnter(List.of(), IN_FEBRUARY)).isEqualTo(Answer.YES);
+		assertThat(JoiningATeam.mayJoin(List.of(), IN_FEBRUARY)).isEqualTo(Answer.THE_WINDOW_IS_SHUT);
+	}
+
+	@Test
+	void fromTheFirstOfAprilNobodyEnters() {
+		assertThat(JoiningATeam.mayEnter(List.of(), ON_THE_FIRST_OF_APRIL)).isEqualTo(Answer.THE_WINDOW_IS_SHUT);
+	}
+
+	/**
+	 * WHO „HAS NO TEAM” IN FEBRUARY: nothing standing in the way of the season being run. A membership
+	 * with no end and one ended with 2028 stand in the way (the second still counts him in its team for
+	 * 2028); one ended with 2027 does not, which is the member who left in the window.
+	 */
+	@ParameterizedTest(name = "{0} to {1}: {2}")
+	@CsvSource({
+			"2027, , ALREADY_IN_A_TEAM",
+			"2027, 2027, YES",
+			"2027, 2028, ALREADY_IN_A_TEAM",
+	})
+	void inFebruaryAMembershipCountingHimInTheSeasonBeingRunStandsInTheWay(int from, Integer to, Answer expected) {
+		Membership his = to == null
+				? Membership.open(A_TEAM, from)
+				: new Membership(A_TEAM, from, to, "izasao iz tima");
+
+		assertThat(JoiningATeam.mayEnter(List.of(his), IN_FEBRUARY)).isEqualTo(expected);
+	}
+
+	/** And inside the window entering is what joining always was, for the next season. */
+	@Test
+	void insideTheWindowEnteringIsJoining() {
+		assertThat(JoiningATeam.mayEnter(List.of(new Membership(A_TEAM, 2027, 2027, "izasao iz tima")), IN_THE_WINDOW))
+				.isEqualTo(Answer.YES);
+		assertThat(JoiningATeam.mayEnter(List.of(Membership.open(A_TEAM, 2027)), IN_THE_WINDOW))
+				.isEqualTo(Answer.ALREADY_IN_A_TEAM);
+	}
 }

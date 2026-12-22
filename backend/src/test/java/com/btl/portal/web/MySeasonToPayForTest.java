@@ -157,6 +157,19 @@ class MySeasonToPayForTest {
 		assertThat(owedBy(HOLDS_ONLY_THE_ONE_BEING_RUN).isNull()).isTrue();
 	}
 
+	/**
+	 * FROM 1 JANUARY TO 31 MARCH A MEMBER WITH NO TEAM MAY ENTER ONE (PDL P13, 22.12.2026), SO THE
+	 * SENTENCE ABOUT THE FEE IS OWED THEN TOO, and it names the season being run: in February 2028 the
+	 * member who holds only 2027 owes 2028, and the member who holds 2028 owes nothing.
+	 */
+	@Test
+	void fromJanuaryToMarchTheSeasonOwedIsTheOneBeingRun() throws Exception {
+		clock.moveTo(Instant.parse("2028-02-10T09:00:00Z"));
+
+		assertThat(owedBy(HOLDS_ONLY_THE_ONE_BEING_RUN).asInt()).isEqualTo(2028);
+		assertThat(owedBy(HOLDS_ONLY_THE_NEXT).isNull()).isTrue();
+	}
+
 	/** The field is on every answer, null or not: a screen reads it without asking whether it is there. */
 	@Test
 	void theFieldIsAlwaysThereAndNullWhereNothingIsOwed() throws Exception {

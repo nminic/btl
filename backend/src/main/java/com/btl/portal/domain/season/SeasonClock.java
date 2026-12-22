@@ -447,6 +447,67 @@ public final class SeasonClock {
 	}
 
 	/**
+	 * WHETHER A MEMBER WITH NO TEAM MAY STILL ENTER ONE FOR THE SEASON BEING RUN: from 1 January to
+	 * 31 March of that season, both days included, read as days in {@link #ZONE}.
+	 *
+	 * <p><b>Owner, 22.12.2026 (PDL P13, „Od 1. januara do 31. marta član koji nema tim sme da uđe u
+	 * tim”):</b> „Od 1. januara do 31. marta član koji nema tim sme da uđe u tim; prelazak iz tima u tim
+	 * i izlazak ostaju samo u prelaznom roku do 31. decembra.” So this stretch carries ENTERING only;
+	 * leaving, deleting and founding still ask {@link #transferWindowOpen} and nothing else.
+	 *
+	 * <p><b>The last day is {@link #lastDayAnActivationRanks} and is not written here a second time.</b>
+	 * The same entry says why: „Rok 31. mart je isti kao rok za uplatu koja daje plasman (P8).” One day
+	 * with two homes would be free to drift the day either moved.
+	 *
+	 * <p><b>Never in a year before the first season</b>: January 2026 is not a stretch of any season
+	 * (PDL P2), so nothing may be entered for it.
+	 *
+	 * @param at the moment being asked about, in any zone: it is read in the league's
+	 */
+	public static boolean aTeamMayBeEnteredAloneDuringTheSeason(ZonedDateTime at) {
+		LocalDate day = at.withZoneSameInstant(ZONE).toLocalDate();
+
+		return day.getYear() >= FIRST_SEASON && !day.isAfter(lastDayAnActivationRanks(day.getYear()));
+	}
+
+	/**
+	 * WHETHER A MEMBER MAY ENTER A TEAM AT THIS MOMENT AT ALL: inside the transfer window
+	 * ({@link #transferWindowOpen}), or from 1 January to 31 March
+	 * ({@link #aTeamMayBeEnteredAloneDuringTheSeason}). Whether HE may (no team, the season paid) is the
+	 * caller's question; this is only the calendar.
+	 *
+	 * @param at the moment being asked about, in any zone: it is read in the league's
+	 */
+	public static boolean aTeamMayBeEntered(ZonedDateTime at) {
+		return transferWindowOpen(at) || aTeamMayBeEnteredAloneDuringTheSeason(at);
+	}
+
+	/**
+	 * THE SEASON A MEMBER WHO ENTERS A TEAM AT THIS MOMENT RUNS FOR IT FROM, which is what
+	 * {@code team_membership.season_from} is written with.
+	 *
+	 * <p>Inside the transfer window it is {@link #transfersTakeEffect}, the next season, as it always
+	 * was. From 1 January to 31 March it is {@link #seasonBeingRun}, the season itself, and that is the
+	 * owner's sentence about the points, word for word: „Ako uđe, upisuju se bodovi do tada novom timu u
+	 * toj godini” (22.12.2026). A team's sum takes every run of the season of a member whose membership
+	 * covers it ({@code TheTablesOfASeason}, {@code data/derive.ts#inTeamIn}), so the runs before he
+	 * entered go to the new team with the ones after, and no other piece of the portal has to learn it.
+	 *
+	 * <p><b>The season before is not moved.</b> A membership that begins with the season being run
+	 * says nothing about the one before it, so a table that freezes at 16:00 on 1 January after an
+	 * entry made that morning freezes without him in the new team.
+	 *
+	 * <p>On any other day nobody enters a team; the answer is then {@link #transfersTakeEffect}, the
+	 * number the portal has always named, so the screens that print it outside the stretch do not
+	 * change.
+	 *
+	 * @param at the moment being asked about, in any zone: it is read in the league's
+	 */
+	public static int seasonATeamIsEnteredFor(ZonedDateTime at) {
+		return aTeamMayBeEnteredAloneDuringTheSeason(at) ? seasonBeingRun(at) : transfersTakeEffect(at);
+	}
+
+	/**
 	 * WHETHER A SEASON OF THE LEAGUE IS „CURRENT" FOR ENTERING A RESULT AT THIS MOMENT: from 1 January
 	 * of the season until its tables freeze, and never a year before the first season.
 	 *

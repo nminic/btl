@@ -293,6 +293,146 @@ class TeamJoiningWriteApiTest {
 		applicationOf(NOBODY_ELSE, THE_TEAM);
 	}
 
+	// ----- PDL P13, 22.12.2026: FROM 1 JANUARY TO 31 MARCH A MEMBER WITH NO TEAM MAY ENTER ONE -------
+
+	/**
+	 * A DAY BETWEEN 1 JANUARY AND 31 MARCH, of the season the fixture's members hold (2028), and in
+	 * the middle of it so that neither end is what passes the case.
+	 */
+	private static final Instant IN_FEBRUARY = Instant.parse("2028-02-10T09:00:00Z");
+
+	/** Half past eleven at night on 31 March in Belgrade (summer time, UTC+2): the last day, still in. */
+	private static final Instant THE_LAST_EVENING = Instant.parse("2028-03-31T21:30:00Z");
+
+	/**
+	 * Half past midnight on 1 April in Belgrade, which is still 31 March in UTC: shut in the league's
+	 * zone and open for anybody who reads the day off the machine.
+	 */
+	private static final Instant THE_FIRST_NIGHT_OF_APRIL = Instant.parse("2028-03-31T22:30:00Z");
+
+	/**
+	 * Half past midnight on 1 January 2028 in Belgrade, which is still 2027 in UTC, and before the
+	 * tables of 2027 freeze at 16:00.
+	 */
+	private static final Instant THE_FIRST_NIGHT_OF_THE_YEAR = Instant.parse("2027-12-31T23:30:00Z");
+
+	/**
+	 * A MEMBER WITH NO TEAM ENTERS ONE IN FEBRUARY, AND RUNS FOR IT FROM THE SEASON BEING RUN.
+	 *
+	 * <p>Owner, 22.12.2026 (PDL P13): „Od 1. januara do 31. marta član koji nema tim sme da uđe u tim”,
+	 * and of the points: „Ako uđe, upisuju se bodovi do tada novom timu u toj godini”. A membership
+	 * from 2028 is what puts every run of 2028 in the team's sum, the ones before he entered included;
+	 * one from 2029 would give the team nothing of this season. Both the question and the membership
+	 * carry the season, so both are asked.
+	 */
+	@Test
+	void fromJanuaryToMarchAMemberWithNoTeamEntersForTheSeasonBeingRun() throws Exception {
+		clock.moveTo(IN_FEBRUARY);
+
+		MockHttpServletResponse asked = applyTo(THE_TEAM, ME);
+
+		assertThat(asked.getStatus()).as("the application is taken in February").isEqualTo(201);
+
+		long application = theApplicationOf(ME, THE_TEAM);
+
+		assertThat(db.sql("select season from team_application where id = ?").param(application)
+				.query(Integer.class).single())
+				.as("the question names the season being run, not the next one")
+				.isEqualTo(2028);
+
+		assertThat(decide(THE_TEAM, application, answered(true), LEADER).getStatus()).isEqualTo(204);
+		assertThat(membershipsOf(ME)).containsExactly(THE_TEAM + " from 2028");
+	}
+
+	/**
+	 * AN INVITATION THAT HAS WAITED SINCE AN EARLIER SEASON IS ANSWERED FOR THE SEASON OF THE ANSWER.
+	 *
+	 * <p>The invitation carries 2027 and the answer is given in January 2028, so the season on the
+	 * question and the season of the day of the answer are two different numbers here, which is the
+	 * only way to tell which of them is written (PDL 06.09.2026: the season is read on the day of the
+	 * answer). And it is accepted at all, in January, which until 22.12.2026 it was not.
+	 */
+	@Test
+	void anInvitationThatHasWaitedIsAcceptedInJanuaryForTheSeasonBeingRun() throws Exception {
+		clock.moveTo(THE_FIRST_NIGHT_OF_THE_YEAR);
+
+		long invitation = invitationTo(ME, THE_TEAM, 2027);
+
+		messageCarrying(ME, invitation);
+
+		assertThat(answer(THE_TEAM, invitation, answered(true), ME).getStatus()).isEqualTo(204);
+		assertThat(membershipsOf(ME)).containsExactly(THE_TEAM + " from 2028");
+	}
+
+	/**
+	 * A MEMBER WHO HAS A TEAM STILL MOVES ONLY IN THE WINDOW: neither his own application nor the
+	 * invitation of another team gets him across in February.
+	 *
+	 * <p>PDL P13, 22.12.2026: „prelazak iz tima u tim i izlazak ostaju samo u prelaznom roku do 31.
+	 * decembra”. „Has a team” is a membership standing in the way of the season being run: one with no
+	 * end, and one ENDED WITH that season (the case of a membership ended during it, which still counts
+	 * him in the old team for 2028). One ended with 2027 is a member who left in the window and has no
+	 * team in 2028, and he may enter.
+	 */
+	@Test
+	void fromJanuaryToMarchAMemberWhoHasATeamDoesNotEnterAnother() throws Exception {
+		clock.moveTo(IN_FEBRUARY);
+
+		assertThat(applyTo(THE_TEAM, OUTSIDER).getStatus())
+				.as("a member in another team is refused his own application")
+				.isEqualTo(404);
+		assertThat(reasonIn(invite(THE_TEAM, asking(OUTSIDER), LEADER)))
+				.as("and is not asked by another team")
+				.isEqualTo(TeamJoiningWriteApi.HE_IS_ALREADY_IN_A_TEAM);
+
+		wasInATeam(ME, A_THIRD_TEAM, 2027, 2028);
+
+		assertThat(reasonIn(invite(THE_TEAM, asking(ME), LEADER)))
+				.as("a membership that still counts him in 2028 is a team he has")
+				.isEqualTo(TeamJoiningWriteApi.HE_IS_ALREADY_IN_A_TEAM);
+
+		db.sql("update team_membership set season_to = 2027 where competitor_id = " + who())
+				.param(ME)
+				.update();
+
+		assertThat(invite(THE_TEAM, asking(ME), LEADER).getStatus())
+				.as("one that ended with 2027 is a member who has no team in 2028")
+				.isEqualTo(201);
+	}
+
+	/**
+	 * THE LAST DAY IS 31 MARCH IN BELGRADE, and from 1 April entering waits for the window again.
+	 *
+	 * <p>Half past midnight on 1 April in Belgrade is still 31 March in UTC, so a route that read the
+	 * day off the machine would take the application; half past eleven the evening before is in on
+	 * both readings.
+	 */
+	@Test
+	void theLastDayIsTheThirtyFirstOfMarchInTheLeaguesZone() throws Exception {
+		clock.moveTo(THE_FIRST_NIGHT_OF_APRIL);
+
+		MockHttpServletResponse shut = applyTo(THE_TEAM, ME);
+
+		assertThat(shut.getStatus()).as("1 April in Belgrade").isEqualTo(404);
+		assertThat(shut.getContentAsString()).isEmpty();
+
+		long invitation = invitationTo(ME, THE_TEAM, 2028);
+
+		messageCarrying(ME, invitation);
+
+		assertThat(reasonIn(answer(THE_TEAM, invitation, answered(true), ME)))
+				.as("an invitation is not accepted on 1 April either, and it waits")
+				.isEqualTo(TeamJoiningWriteApi.THE_WINDOW_IS_SHUT);
+		assertThat(invitationStands(invitation)).isTrue();
+
+		clock.moveTo(THE_LAST_EVENING);
+
+		assertThat(answer(THE_TEAM, invitation, answered(true), ME).getStatus())
+				.as("31 March in Belgrade, the last evening")
+				.isEqualTo(204);
+		assertThat(membershipsOf(ME)).containsExactly(THE_TEAM + " from 2028");
+	}
+
 	// ----- PDL 30.10.2026: ENTERING A TEAM ASKS FOR THE SEASON ON SALE --------------------------
 
 	/**

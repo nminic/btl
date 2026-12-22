@@ -580,7 +580,7 @@ class TeamJoiningWriteApi {
 		/* AND THE TWO QUESTIONS `JoiningATeam` DOES ANSWER, asked of the one place that holds
 		   them rather than as a month and a query written here. Which of the two refused him
 		   is not told apart, for the reason written on this method. */
-		if (JoiningATeam.mayJoin(alreadyInATeam.everyOneHeHasHad(me), now) != JoiningATeam.Answer.YES) {
+		if (JoiningATeam.mayEnter(alreadyInATeam.everyOneHeHasHad(me), now) != JoiningATeam.Answer.YES) {
 			throw nothingIsHere();
 		}
 
@@ -604,7 +604,7 @@ class TeamJoiningWriteApi {
 
 		long application = db.sql("insert into team_application (competitor_id, team_id, season)"
 						+ " values (?, ?, ?) returning id")
-				.params(me, team, SeasonClock.transfersTakeEffect(now))
+				.params(me, team, SeasonClock.seasonATeamIsEnteredFor(now))
 				.query(Long.class)
 				.single();
 
@@ -702,7 +702,7 @@ class TeamJoiningWriteApi {
 			return ResponseEntity.noContent().build();
 		}
 
-		if (!SeasonClock.transferWindowOpen(now)) {
+		if (!SeasonClock.aTeamMayBeEntered(now)) {
 			return no(HttpStatus.CONFLICT, THE_WINDOW_IS_SHUT);
 		}
 
@@ -826,7 +826,7 @@ class TeamJoiningWriteApi {
 			throw nothingIsHere();
 		}
 
-		if (!SeasonClock.transferWindowOpen(now)) {
+		if (!SeasonClock.aTeamMayBeEntered(now)) {
 			return no(HttpStatus.CONFLICT, THE_WINDOW_IS_SHUT);
 		}
 
@@ -852,7 +852,7 @@ class TeamJoiningWriteApi {
 
 		long invitation = db.sql("insert into team_invitation (team_id, competitor_id, season)"
 						+ " values (?, ?, ?) returning id")
-				.params(team, him.get(), SeasonClock.transfersTakeEffect(now))
+				.params(team, him.get(), SeasonClock.seasonATeamIsEnteredFor(now))
 				.query(Long.class)
 				.single();
 
@@ -933,7 +933,7 @@ class TeamJoiningWriteApi {
 			return ResponseEntity.noContent().build();
 		}
 
-		if (!SeasonClock.transferWindowOpen(now)) {
+		if (!SeasonClock.aTeamMayBeEntered(now)) {
 			return no(HttpStatus.CONFLICT, THE_WINDOW_IS_SHUT);
 		}
 
@@ -1034,11 +1034,14 @@ class TeamJoiningWriteApi {
 	/**
 	 * THE MEMBERSHIP, AND THE SEASON IN IT IS THE ONE THING THIS INCREMENT HAD TO DECIDE.
 	 *
-	 * <p>{@link SeasonClock#transfersTakeEffect} read on the day of the answer, never the
+	 * <p>{@link SeasonClock#seasonATeamIsEnteredFor} read on the day of the answer, never the
 	 * season standing on the question: see the class note for what that column claims, why it
-	 * is false about this portal and where it was measured. It is the same method
-	 * {@link VerificationWriteApi} reads when a moderator approves a team, so the two roads
-	 * into {@code team_membership} write one number.
+	 * is false about this portal and where it was measured. Inside the transfer window it is
+	 * {@link SeasonClock#transfersTakeEffect}, the same number {@link VerificationWriteApi} writes
+	 * when a moderator approves a team; from 1 January to 31 March it is the season being run, so a
+	 * member with no team who enters then brings the team every run of that season, the ones before
+	 * the day he entered included (owner, 22.12.2026, PDL P13: „Ako uđe, upisuju se bodovi do tada
+	 * novom timu u toj godini”).
 	 *
 	 * <p>{@code season_to} and {@code left_reason} are left out rather than sent as nulls,
 	 * which is what an open membership is ({@code Membership.open}), and the exclusion
@@ -1053,7 +1056,7 @@ class TeamJoiningWriteApi {
 	static void takeHimIn(JdbcClient db, long member, long team, ZonedDateTime now) {
 		db.sql("insert into team_membership (competitor_id, team_id, season_from)"
 						+ " values (?, ?, ?)")
-				.params(member, team, SeasonClock.transfersTakeEffect(now))
+				.params(member, team, SeasonClock.seasonATeamIsEnteredFor(now))
 				.update();
 	}
 

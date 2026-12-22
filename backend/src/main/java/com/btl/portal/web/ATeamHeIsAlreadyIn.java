@@ -53,7 +53,13 @@ import java.util.List;
  * is a different increment with a different review.</b> A mutation to the record's method
  * therefore fails every caller of this class at once, which is the point of it.
  *
- * <p><b>THE SEASON IS {@link SeasonClock#transfersTakeEffect} AND THAT IS THE ONE PLACE
+ * <p><b>THE SEASON IS {@link SeasonClock#seasonATeamIsEnteredFor} since 22.12.2026</b>, the season a
+ * member entering a team at this moment would run for it from: the next one inside the transfer
+ * window, and the one being run from 1 January to 31 March (PDL P13, „Od 1. januara do 31. marta član
+ * koji nema tim sme da uđe u tim”). On every other day it is {@link SeasonClock#transfersTakeEffect},
+ * which is what the rest of this paragraph, written before that day, calls it.
+ *
+ * <p><b>THE SEASON WAS {@link SeasonClock#transfersTakeEffect} AND THAT IS THE ONE PLACE
  * THIS CLASS COULD DISAGREE WITH {@code mayJoin}, so it is measured rather than assumed.</b>
  * {@code mayJoin} asks {@code seasonHeWouldJoin}, which is
  * {@link SeasonClock#seasonBeingPaidFor}, and the two methods genuinely differ for nine
@@ -90,7 +96,7 @@ class ATeamHeIsAlreadyIn {
 	 *                   {@link SeasonClock}
 	 */
 	boolean standsInHisWay(long competitor, ZonedDateTime at) {
-		int season = SeasonClock.transfersTakeEffect(at);
+		int season = SeasonClock.seasonATeamIsEnteredFor(at);
 
 		return everyOneHeHasHad(competitor).stream()
 				.anyMatch(one -> one.standsInTheWayOfJoiningIn(season));

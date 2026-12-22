@@ -521,7 +521,7 @@ class TeamAdministrationWriteApi {
 
 		ZonedDateTime now = ZonedDateTime.now(clock);
 
-		if (!SeasonClock.transferWindowOpen(now)) {
+		if (!SeasonClock.aTeamMayBeEntered(now)) {
 			return no(HttpStatus.CONFLICT, THE_WINDOW_IS_SHUT);
 		}
 
@@ -550,7 +550,7 @@ class TeamAdministrationWriteApi {
 		String team = nameOf(id);
 
 		tellHim(member, theAddingReads(team),
-				theAddingBodyReads(team, SeasonClock.transfersTakeEffect(now), whoLeadsItBut(id, member, now),
+				theAddingBodyReads(team, SeasonClock.seasonATeamIsEnteredFor(now), whoLeadsItBut(id, member, now),
 						him.get().gender()));
 
 		TeamJoiningWriteApi.theOtherTeamsThatAskedHim(db, member, id, him.get().name(), him.get().gender(),

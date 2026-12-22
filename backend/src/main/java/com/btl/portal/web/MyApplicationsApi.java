@@ -300,7 +300,7 @@ class MyApplicationsApi {
 	 * nobody enters a team and the sentence would be about a fee nothing is waiting on.
 	 */
 	private Integer seasonToPayFor(long me, ZonedDateTime now) {
-		if (!SeasonClock.transferWindowOpen(now) || holdsTheSeason.holds(me, now)) {
+		if (!SeasonClock.aTeamMayBeEntered(now) || holdsTheSeason.holds(me, now)) {
 			return null;
 		}
 
