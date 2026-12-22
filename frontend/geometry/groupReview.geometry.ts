@@ -299,3 +299,93 @@ for (const { at, path, open, onward, back } of THE_SCREENS_OF_V1) {
     }
   })
 }
+
+/**
+ * P1 OF THE REVIEW OF PR 963, ROUND 2 (`rec-963-k2.md`, point 3), AND THE OWNER'S (g) OF 22.12.2026: „Pola sekunde na
+ * „Pregledane (N), dalje” važi za svaki drugi pritisak, tastaturom, mišem ili prstom”. Two separate clicks of a mouse 150 ms
+ * apart, each of `detail` 1, moved two groups. Asked here of a real mouse in Chrome on the built page: the second press of the
+ * half second moves nothing (and the premise is measured, not assumed: the click came less than half a second after the group
+ * was put on the page, and both clicks were of `detail` 1), a press after the half second moves a group, and a double click
+ * moves a group (that it is one and not two is the jsdom case of `detail` 2).
+ */
+async function theGroupOnTheScreen(page: Page): Promise<string> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('.group-review__item:not(.group-review__item--away) .group-review__who')].map((one) => one.textContent).join('|'),
+  )
+}
+
+test('a second separate click of a mouse in the half second of a new group moves nothing, and one after it moves one group, at 1280 x 800', async ({ open: openThe }) => {
+  const { page } = await openThe({ width: 1280, text: 100, height: 800 }, '/sr/administracija/dogadjaji?prikaz=akcija', '.event-table__table tbody tr', SAMPLE)
+
+  await page.getByRole('button', { name: 'Odobri sve', exact: true }).click()
+  await page.locator('.group-review__group').waitFor({ state: 'visible' })
+  await page.evaluate(async () => {
+    await document.fonts.ready
+
+    const seen = { clicks: [] as { at: number; detail: number }[], changed: 0 }
+    const box = document.querySelector('.group-review__group')
+
+    document.addEventListener('click', (one) => seen.clicks.push({ at: performance.now(), detail: one.detail }), true)
+    new MutationObserver(() => {
+      seen.changed = performance.now()
+    }).observe(box?.parentElement ?? document.body, { subtree: true, childList: true, characterData: true })
+    ;(window as unknown as { theHalfSecond: typeof seen }).theHalfSecond = seen
+  })
+
+  const onwardButton = () => page.getByRole('dialog').getByRole('button', { name: /^Pregledane \(\d+\), dalje$/ })
+
+  /** A click of a mouse in the middle of the button, after the mouse was away from it, so that no click is a second of a double. */
+  const click = async () => {
+    const box = await onwardButton().boundingBox()
+
+    expect(box, 'the button of the group is not on the page').not.toBeNull()
+    await page.mouse.move(2, 2)
+    await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2)
+  }
+
+  const first = await theGroupOnTheScreen(page)
+
+  await page.waitForTimeout(700)
+  await click()
+  await page.waitForFunction((was) => {
+    const now = [...document.querySelectorAll('.group-review__item:not(.group-review__item--away) .group-review__who')].map((one) => one.textContent).join('|')
+
+    return now !== was
+  }, first)
+
+  const second = await theGroupOnTheScreen(page)
+
+  expect(second, 'the first press moved no group').not.toBe(first)
+  await page.waitForTimeout(150)
+  await click()
+  await page.waitForTimeout(100)
+
+  const premise = await page.evaluate(() => (window as unknown as { theHalfSecond: { clicks: { at: number; detail: number }[]; changed: number } }).theHalfSecond)
+  const [, turnedAway] = premise.clicks.slice(-2)
+
+  expect(premise.clicks.slice(-2).map((one) => one.detail), 'the two clicks are not two separate clicks').toEqual([1, 1])
+  expect((turnedAway?.at ?? Infinity) - premise.changed, 'the second group stood for half a second before the second click, so nothing is measured').toBeLessThan(500)
+  expect(await theGroupOnTheScreen(page), 'the second click, inside the half second, moved a group').toBe(second)
+
+  /* After the half second it is somebody answering, and a double click is one press. */
+  await page.waitForTimeout(700)
+  await click()
+  await page.waitForFunction((was) => {
+    const now = [...document.querySelectorAll('.group-review__item:not(.group-review__item--away) .group-review__who')].map((one) => one.textContent).join('|')
+
+    return now !== was
+  }, second)
+
+  const third = await theGroupOnTheScreen(page)
+
+  if ((await onwardButton().count()) > 0) {
+    await page.waitForTimeout(700)
+
+    const box = await onwardButton().boundingBox()
+
+    await page.mouse.move(2, 2)
+    await page.mouse.dblclick((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2)
+    await page.waitForTimeout(300)
+    expect(await theGroupOnTheScreen(page), 'a double click moved no group').not.toBe(third)
+  }
+})
