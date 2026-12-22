@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 
+import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -62,7 +63,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * </ul>
  *
  * <p>Each case counts the WHOLE table of messages, so one extra line to anybody is found, and asks the
- * three people who must not be told by name.
+ * three people who must not be told by name. The payment door also tells the newcomer about his own
+ * payment (owner, 22.12.2026), so what each of the two is told is asked for by subject.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -77,6 +79,9 @@ class TheReferrerIsThankedTest {
 	private static final Instant IN_NOVEMBER_2028 = Instant.parse("2028-11-26T09:00:00Z");
 
 	private static final int THE_NEXT_SEASON = 2029;
+
+	/** {@code paymentRecorded.subject} of {@code notices/membership.properties}. */
+	private static final String THE_PAYMENT_SUBJECT = "Evidentirana je tvoja uplata članarine";
 
 	private static final String THE_SUBJECT = "Hvala na preporuci";
 
@@ -244,10 +249,22 @@ class TheReferrerIsThankedTest {
 				+ ". Hvala ti na preporuci.\n\nBalkanska trkačka liga";
 	}
 
-	/** Nobody but the referrer was told anything, and the table holds exactly the messages counted. */
-	private void onlyTheReferrerIsTold(long before) {
-		assertThat(messages()).as("not exactly one message was written for one activation").isEqualTo(before + 1);
-		assertThat(messagesTo(newcomer)).as("the newcomer was told").isZero();
+	/** The subjects of every message addressed to him, oldest first. */
+	private List<String> toldAbout(long member) {
+		return db.sql("select subject from message where to_id = ? order by id").param(member)
+				.query(String.class).list();
+	}
+
+	/**
+	 * THE REFERRER IS THANKED ONCE, THE NEWCOMER IS TOLD WHAT THE DOOR HE CAME THROUGH TELLS HIM AND NOTHING ELSE (a
+	 * payment says so to him since 22.12.2026, the other doors say nothing), nobody else is told anything, and the
+	 * table holds exactly those messages.
+	 */
+	private void onlyTheReferrerIsThanked(long before, String... whatTheNewcomerIsTold) {
+		assertThat(messages()).as("the thanks and what the newcomer is told are not all that was written")
+				.isEqualTo(before + 1 + whatTheNewcomerIsTold.length);
+		assertThat(toldAbout(referrer)).as("the referrer got other than the one thanks").containsExactly(THE_SUBJECT);
+		assertThat(toldAbout(newcomer)).as("what the newcomer was told").containsExactly(whatTheNewcomerIsTold);
 		assertThat(messagesTo(aThirdMember)).as("a member with no part in it was told").isZero();
 		assertThat(messagesTo(anotherNewcomer)).as("the other member brought in was told").isZero();
 		assertThat(db.sql("select count(*) from message where to_id is null").query(Long.class).single())
@@ -295,7 +312,7 @@ class TheReferrerIsThankedTest {
 		assertThat(confirmForTheNewcomer().getStatus()).isEqualTo(201);
 
 		assertThat(thanksTo(referrer)).isEqualTo(theThanks("876,00 RSD"));
-		onlyTheReferrerIsTold(before);
+		onlyTheReferrerIsThanked(before, THE_PAYMENT_SUBJECT);
 
 		clock.moveTo(IN_NOVEMBER_2028);
 		long afterTheFirst = messages();
@@ -307,7 +324,10 @@ class TheReferrerIsThankedTest {
 						.params(newcomer, THE_NEXT_SEASON).query(Long.class).single())
 				.as("the next season was not booked").isOne();
 
-		assertThat(messages()).as("the same member thanked his referrer twice").isEqualTo(afterTheFirst);
+		/* One more message and it is the newcomer's, about his second payment: none to the referrer. */
+		assertThat(messages()).as("the same member thanked his referrer twice").isEqualTo(afterTheFirst + 1);
+		assertThat(toldAbout(referrer)).containsExactly(THE_SUBJECT);
+		assertThat(toldAbout(newcomer)).containsExactly(THE_PAYMENT_SUBJECT, THE_PAYMENT_SUBJECT);
 		assertThat(thanksTo(referrer)).isEqualTo(theThanks("876,00 RSD"));
 	}
 
@@ -334,7 +354,7 @@ class TheReferrerIsThankedTest {
 		assertThat(freeTheNewcomer().getStatus()).isEqualTo(201);
 
 		assertThat(thanksTo(referrer)).isEqualTo(theThanks("7,30 EUR"));
-		onlyTheReferrerIsTold(before);
+		onlyTheReferrerIsThanked(before);
 
 		clock.moveTo(IN_NOVEMBER_2028);
 		long afterTheFirst = messages();
@@ -383,7 +403,7 @@ class TheReferrerIsThankedTest {
 		assertThat(letHimselfIn().getStatus()).isEqualTo(201);
 
 		assertThat(thanksTo(referrer)).isEqualTo(theThanks("876,00 RSD"));
-		onlyTheReferrerIsTold(before);
+		onlyTheReferrerIsThanked(before);
 
 		clock.moveTo(IN_NOVEMBER_2028);
 		aBalanceOf(newcomer, "100.00", 2028);
