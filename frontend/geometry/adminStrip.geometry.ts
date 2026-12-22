@@ -197,10 +197,11 @@ for (const at of NARROW) {
   })
 }
 
+/* On „Uplate i aktivacija članova”, a row that carries its number: „Trkački profil” has none for the superadmin since 21.12.2026 (PDL „Timovi faza 3”, (e)), and a row with no number has no name to say beyond its own. */
 test('the box with the name opens beside the icon on the pointer, and Escape puts it away, at 1280px', async ({ open }) => {
   const at: At = { width: 1280, text: 100 }
   const { page } = await open(at, SCREEN, '.adminsection__link.active', ANSWERS)
-  const link = page.getByRole('link', { name: /^Trkački profil, \d+ na čekanju$/ })
+  const link = page.getByRole('link', { name: /^Uplate i aktivacija članova, \d+ na čekanju$/ })
   /* THE ICON MEASURED IS ONE THE WINDOW SHOWS (owner, 20.12.2026, PR 941, (j)). With seventeen screens the strip is taller than
      the window of 900px at the top of the page, so this icon stood 14px under its edge, and a box is held inside the window
      (`useTip`, `EDGE`) and so was 14px from the middle of an icon it was never meant to be measured against. The page is
@@ -222,7 +223,7 @@ test('the box with the name opens beside the icon on the pointer, and Escape put
   expect(box).not.toBeNull()
   expect(Math.abs((box?.x ?? 0) - ((field?.x ?? 0) + (field?.width ?? 0)))).toBeLessThanOrEqual(1)
   expect(Math.abs((box?.y ?? 0) + (box?.height ?? 0) / 2 - ((field?.y ?? 0) + (field?.height ?? 0) / 2))).toBeLessThanOrEqual(1)
-  expect(await tip.locator('.action-tip__words').getAttribute('data-word')).toMatch(/^Trkački profil, \d+ na čekanju$/)
+  expect(await tip.locator('.action-tip__words').getAttribute('data-word')).toMatch(/^Uplate i aktivacija članova, \d+ na čekanju$/)
 
   /* The pointer may move onto the box without it going (WCAG 2.2 SC 1.4.13). */
   await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) - 4, (box?.y ?? 0) + (box?.height ?? 0) / 2, { steps: 4 })
