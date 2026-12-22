@@ -2091,7 +2091,7 @@ describe('phase 4: the column Akcije and its letters', () => {
     await user.click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
     await user.click(within(rowOf('Stevan Ilić')).getByRole('button', { name: 'Obriši profil, Stevan Ilić' }))
 
-    const sheet = await screen.findByRole('dialog', { name: 'Obriši člana?' })
+    const sheet = await screen.findByRole('dialog', { name: 'Obriši profil?' })
 
     expect(within(sheet).getByText('Stevan Ilić, 000003')).toBeVisible()
     await user.click(within(sheet).getByRole('button', { name: 'Obriši' }))

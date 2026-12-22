@@ -340,3 +340,44 @@
   color: var(--text-muted);
   font-size: 0.88rem;
 }
+
+/* THE PAGE OF A COMPETITOR (phase 5c, owner, 21.12.2026, N5): „Članstvo i preporuke” and „Pisma i nalog” under the head,
+   each line its name and what it holds, the way the window before a letter lays them out; „Obriši profil” at the foot. */
+.roster-page__membership {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+}
+
+.roster-page__letters {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.roster-page__letter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4) var(--space-12);
+}
+
+.roster-page__last {
+  color: var(--text-muted);
+}
+
+/* RED ONLY FOR A DELETION (owner, 19.12.2026), and dimmed with a dashed line while a paired payment holds it, as the
+   icon of the row is (owner, 20.12.2026, R2). */
+.roster-page__delete .roster-page__delete-button--danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.roster-page__delete .roster-page__delete-button--held {
+  color: var(--quiet-link);
+  border-style: dashed;
+}
