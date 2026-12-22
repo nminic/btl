@@ -318,7 +318,6 @@ const STAYS_A_WORD = new Map([
      the box it stands under, the same kind of button as `picture.send` and `bio.send` on his own card. */
   ['theirBoxes.pictureSave', FORM],
   ['theirBoxes.wordsSave', FORM],
-  ['verification.approveAll', LISTED],
   /* „Prikaži ceo tekst" under the first four lines of a text on a card of verification (owner, 28.11.2026, O4, and the
      approved draft 07, which draws it as words): it opens the rest of the same text, a box and not a decision. */
   ['verification.foldText', NOT_AN_ACTION],
