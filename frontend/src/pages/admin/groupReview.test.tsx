@@ -175,12 +175,15 @@ async function theWindow(): Promise<HTMLElement> {
 }
 
 /**
- * A press as a pointer gives it: a pointer put down and then the click, so no hand is left on the keys and the window answers
- * however soon after the one before it this comes (owner, 22.12.2026, (e): the half second of a new group is the keyboard's).
+ * A press as a pointer gives it: a pointer put down and then the click. It comes as the first press of a group does, with no
+ * press of „Pregledane (N), dalje” standing right before it (a pointer put down elsewhere first), so the window answers however
+ * soon after the one before it this comes; the second press of the half second (owner, 22.12.2026, (g)) is what the cases of
+ * `(e)` and `(g)` send themselves, with `enter` and with `fireEvent`.
  */
 function press(within: HTMLElement, name: string | RegExp): void {
   const button = must(withinAll(within, name)[0], `the button ${String(name)}`)
 
+  fireEvent.pointerDown(must(within.querySelector('.group-review'), 'the review'))
   fireEvent.pointerDown(button)
   fireEvent.click(button)
 }
