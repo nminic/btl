@@ -298,8 +298,7 @@
 }
 
 /* „Tim je obrisan.", drawn while it is true and nothing at all while it is not: the box is on the page all
-   the time so the words, when they arrive, are read (`DeletionSaid.tsx`), and an empty one takes no room.
-   The look is the one `.members__gone` gives the same sentence on the screen of the members. */
+   the time so the words, when they arrive, are read (`DeletionSaid.tsx`), and an empty one takes no room. */
 .entity-gone {
   margin: 0 0 var(--space-8);
 }

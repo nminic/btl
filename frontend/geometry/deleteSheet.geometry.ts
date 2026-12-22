@@ -13,8 +13,7 @@ import type { Answers, At } from './support/harness.ts'
  *
  * Vitest answers what the sheet says, what the buttons are called, where the focus goes and what is sent.
  * It cannot answer where anything stands, what is under a point, or where the second click of a double
- * press lands, and those are what this file asks (`geometry/promptAlignment.geometry.ts` asks the same of
- * the sheets of the members' row; the cell that holds the sheet there is the cell that holds it here).
+ * press lands, and those are what this file asks.
  *
  * <p><b>THE ROW PRESSED IS THE SECOND, never the first</b>: a sheet that named, or a click that reached,
  * the first row would be right on a list of one.

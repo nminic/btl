@@ -42,8 +42,8 @@
  * neither names a person or an instant.
  *
  * <p><b>C6 CANNOT TELL „THE SEASON HE TICKED" FROM „THE SEASON ON SALE", and that is a boundary, not a pass</b> (PENDING,
- * PR 898, low; my reasoning, not the owner's). The row of the members' table draws the exemption for `granting(open.season)`
- * where the screen could have drawn it for another season, and swapping the one for `granting(season)` in `MemberRow.tsx`
+ * PR 898, low; my reasoning, not the owner's). The row of the members' table drew the exemption for `granting(open.season)`
+ * where the screen could have drawn it for another season, and swapping the one for `granting(season)` in its `MemberRow.tsx`
  * is, by the reading of the days and NOT BY A RUN, not told apart on any day of the suite: a frozen season, the only other one the box could name, does not exist on
  * 30.09.2026, 22.11.2027 or 15.03.2027 (2027 freezes on 01.01.2028), so on each of them the two values are the same.
  *

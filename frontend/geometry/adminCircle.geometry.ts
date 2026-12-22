@@ -5,6 +5,7 @@ import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { SLACK, label, notMeasured, settle, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
+import { ROSTER, THE_ROSTER, THE_ROSTER_IS_READY, WHOSE_CARDS, openTheModeration } from './support/moderation.ts'
 
 /**
  * THE CIRCLE ON A PICTURE IS MOVED THE SAME WAY ON EVERY SCREEN THAT MOVES ONE, ASKED OF CHROME (owner,
@@ -144,12 +145,13 @@ const THE_QUEUE: Answers = {
   '/api/me': SUPERADMIN,
   '/api/competitors': [],
   '/api/teams': [],
+  '/api/roster': ROSTER,
   '/api/verification': [
     {
       queue: 'profiles',
       id: CARD,
       date: '2026-09-20',
-      memberNumber: '000011',
+      memberNumber: WHOSE_CARDS,
       who: 'Neda Nedić',
       subject: 'Neda Nedić',
       subjectId: '',
@@ -186,6 +188,14 @@ async function servedAPictureAt(page: Page, pattern: string, ready: string): Pro
   await page.route(pattern, (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: TALL }))
   await page.reload()
   await settle(page, ready)
+}
+
+/** The window of moderation, opened with the tall photograph behind the picture of its card: the picture is asked for once
+ *  the window is open, so nothing is read again. */
+async function servedAPictureInTheWindow(page: Page): Promise<void> {
+  await page.route('**/api/verification/*/photo*', (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: TALL }))
+  await openTheModeration(page)
+  await settle(page, '.pending__item')
 }
 
 type Box = { left: number; right: number; top: number; bottom: number; width: number; height: number }
@@ -343,9 +353,9 @@ for (const at of WIDTHS) {
        Asked of Chrome because jsdom lays nothing out: the button stands where it stood at the mouse-down, and the
        click is delivered to it. A listener of this case stands in the place of the approval, so nothing is sent. */
     const card = `[id="${CARD}-card"]`
-    const { page } = await open(at, '/sr/administracija/verifikacija/trkacki-profil', '.submissions', THE_QUEUE)
+    const { page } = await open(at, THE_ROSTER, THE_ROSTER_IS_READY, THE_QUEUE)
 
-    await servedAPictureAt(page, '**/api/verification/*/photo*', '.submissions')
+    await servedAPictureInTheWindow(page)
 
     const toggle = page.locator(`button[aria-controls="${CARD}-card"]`)
 
@@ -400,9 +410,9 @@ for (const at of WIDTHS) {
   if (at.width < 1000) {
     test(`the first tap of a finger after the arrow keys is not lost, ${label(at)}`, async ({ open }) => {
       const card = `[id="${CARD}-card"]`
-      const { page } = await open({ ...at, touch: true }, '/sr/administracija/verifikacija/trkacki-profil', '.submissions', THE_QUEUE)
+      const { page } = await open({ ...at, touch: true }, THE_ROSTER, THE_ROSTER_IS_READY, THE_QUEUE)
 
-      await servedAPictureAt(page, '**/api/verification/*/photo*', '.submissions')
+      await servedAPictureInTheWindow(page)
 
       const toggle = page.locator(`button[aria-controls="${CARD}-card"]`)
 
@@ -443,9 +453,9 @@ for (const at of WIDTHS) {
 
   test(`the moderator drags the circle of a waiting picture and reaches both buttons past it, ${label(at)}`, async ({ open }) => {
     const card = `[id="${CARD}-card"]`
-    const { page } = await open(at, '/sr/administracija/verifikacija/trkacki-profil', '.submissions', THE_QUEUE)
+    const { page } = await open(at, THE_ROSTER, THE_ROSTER_IS_READY, THE_QUEUE)
 
-    await servedAPictureAt(page, '**/api/verification/*/photo*', '.submissions')
+    await servedAPictureInTheWindow(page)
 
     const toggle = page.locator(`button[aria-controls="${CARD}-card"]`)
 
@@ -562,9 +572,9 @@ for (const at of SIZES) {
 
   test(`the strip of sliders stays inside the card of a waiting picture, ${label(at)}`, async ({ open }) => {
     const card = `[id="${CARD}-card"]`
-    const { page } = await open(at, '/sr/administracija/verifikacija/trkacki-profil', '.submissions', THE_QUEUE)
+    const { page } = await open(at, THE_ROSTER, THE_ROSTER_IS_READY, THE_QUEUE)
 
-    await servedAPictureAt(page, '**/api/verification/*/photo*', '.submissions')
+    await servedAPictureInTheWindow(page)
 
     const toggle = page.locator(`button[aria-controls="${CARD}-card"]`)
 

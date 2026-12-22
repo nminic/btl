@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { configure, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import sr from '../../i18n/sr.json'
 import { inputElement } from '../../test/at'
@@ -241,6 +241,39 @@ describe('the card the administration opens', () => {
     ])
   }, SLOW)
 
+  /* The list of „Takmičari” is kept for the visit, and it carries his name, the money worked out from his country and
+     „Viber <broj>”, so a correction the server kept drops it, and the screen reads it again. */
+  it('lets the list of the competitors be read again after a correction, and not before one', async () => {
+    const user = setupUser()
+    const asked = theAdministrationsServer(SOMEBODY)
+    const readings = () => asked.filter((one) => one.path === '/api/roster').length
+    const { router } = renderAt('/sr/administracija/takmicari?prikaz=svi', 'superadmin')
+
+    await screen.findByText('Marko Petrović')
+
+    const before = readings()
+
+    expect(before, 'the list was read').toBeGreaterThan(0)
+
+    /* THE CONTROL: with nothing corrected, the way to the form and back reads nothing again. */
+    await act(() => router.navigate(`/sr/takmicar/${SOMEBODY}-vladan-durisic/podaci`))
+    await screen.findByRole('textbox', { name: /Ime oca/ })
+    await act(() => router.navigate('/sr/administracija/takmicari?prikaz=svi'))
+    await screen.findByText('Marko Petrović')
+    expect(readings()).toBe(before)
+
+    await act(() => router.navigate(`/sr/takmicar/${SOMEBODY}-vladan-durisic/podaci`))
+
+    const fatherName = await screen.findByRole('textbox', { name: /Ime oca/ })
+
+    await user.clear(fatherName)
+    await user.type(fatherName, 'Jovan')
+    await user.click(screen.getByRole('button', { name: sr.account.save }))
+    expect(await screen.findByText(sr.account.saved)).toBeVisible()
+    await act(() => router.navigate('/sr/administracija/takmicari?prikaz=svi'))
+    await waitFor(() => expect(readings()).toBeGreaterThan(before))
+  }, SLOW)
+
   it('says nothing changed, and sends nothing, when the form is saved as it was opened', async () => {
     const user = setupUser()
     const asked = theAdministrationsServer(SOMEBODY)
@@ -303,7 +336,7 @@ describe('the card the administration opens', () => {
 
   /* „ADMINISTRATOR SME DA ISPRAVI I POTVRĐENU ADRESU AKTIVIRANOG ČLANA, I NOVA ADRESA ODMAH VAŽI KAO POTVRĐENA” (owner,
      19.12.2026): a member with a number was activated, so his confirmed address is a box like any other, and the
-     correction sends it. The confirmed address of somebody with no number is held, `paymentsRowCleanup.test.tsx`. */
+     correction sends it. The confirmed address of somebody with no number is held (`fixed`, `TheMembersData.tsx`). */
   it('lets the confirmed address of a member with a number be corrected', async () => {
     const user = setupUser()
     const asked = theAdministrationsServer(SOMEBODY, { emailConfirmed: true })

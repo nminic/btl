@@ -7,6 +7,7 @@ import { whoDraws } from '../src/test/whoDraws.ts'
 import { whoIAm } from '../src/test/theAnswer.ts'
 import { label, LATER_THAN_THE_SECOND_PRESS, notMeasured, settle, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
+import { ROSTER, THE_ROSTER, THE_ROSTER_IS_READY, WHOSE_CARDS, openTheModeration } from './support/moderation.ts'
 
 /**
  * A SECOND PRESS FROM WHERE A SHEET WAS OPENED, MADE AT ONCE, ANSWERS NO BUTTON OF IT, ON EVERY SHEET OF THE
@@ -159,6 +160,21 @@ type Sheet = {
 
 const SHEETS: Sheet[] = [
   {
+    /* The three questions of an activation, asked in the window of the activation over the table „Takmičari”: Ana Kovač has a
+       balance short of her fee, so „Aktiviraj” with nothing typed asks about the ground. */
+    draws: 'pages/admin/Asking.tsx',
+    reaches: { width: 360, text: 100 },
+    path: '/sr/administracija/takmicari?prikaz=svi',
+    ready: THE_ROSTER_IS_READY,
+    answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [] },
+    asks: /^Aktivacija članstva: Ana Kovač/,
+    before: async (page) => {
+      await page.getByRole('checkbox', { name: 'Članstvo 2027, Ana Kovač' }).filter({ visible: true }).click()
+      await page.getByRole('dialog', { name: 'Aktiviranje članstva, 2027' }).waitFor()
+    },
+    opener: (page) => page.getByRole('button', { name: 'Aktiviraj', exact: true }).filter({ visible: true }),
+  },
+  {
     draws: 'pages/admin/DeleteSheet.tsx',
     reaches: { width: 360, text: 100 },
     path: '/sr/tim/dunavski-trkaci',
@@ -185,64 +201,30 @@ const SHEETS: Sheet[] = [
     opener: (page) => page.getByRole('button', { name: 'Sačuvaj', exact: true }),
   },
   {
-    draws: 'pages/admin/MemberPaymentSheet.tsx',
-    /* Measured again on the members' screen of PR 861 (30.11.2026): the cross of a row stands across from the way out of
-       the sheet at 360px and 200% text, not at 100%, where it reaches only the first button. */
-    reaches: { width: 360, text: 200 },
-    path: '/sr/administracija/clanovi',
-    ready: 'table.members-table tbody tr',
-    answers: { '/api/me': ADMIN, '/api/members': sample('members'), '/api/competitors': sample('competitors') },
-    asks: 'Upiši uplatu',
-    opener: (page) => page.getByRole('button', { name: 'Upiši uplatu' }).filter({ visible: true }).nth(1),
-  },
-  {
-    draws: 'pages/admin/MemberRow.tsx',
-    /* Measured again on the members' screen of PR 861 (30.11.2026): of the four screens, the way out of the sheet is
-       reached from a symbol of a row only at 768px; at 360px, at either text size, the press lands on the first button. */
-    reaches: { width: 768, text: 100 },
-    path: '/sr/administracija/clanovi',
-    ready: 'table.members-table tbody tr',
-    answers: { '/api/me': ADMIN, '/api/members': sample('members'), '/api/competitors': sample('competitors') },
-    asks: /^Storniraj /,
-    opener: (page) => page.getByRole('button', { name: 'Storniraj', exact: true }).filter({ visible: true }).first(),
-  },
-  {
-    draws: 'pages/admin/Payments.tsx',
-    reaches: { width: 360, text: 200 },
-    path: '/sr/administracija/verifikacija/uplate',
-    ready: 'table.activate',
+    /* The list of keys of the cards of verification (owner, 28.11.2026, O11; approved draft 07), opened by the
+       words under the cards in the window of moderation (phase 5d of „Takmičari”), and measured in a short window. */
+    draws: 'pages/admin/PendingQueue.tsx',
+    /* Measured in the window (22.12.2026): the words stand at the end of it, so at the ordinary text the window cannot be
+       scrolled far enough to put them under the way out of the list, and at 200% in a tall window it can. */
+    reaches: { width: 1700, text: 200, height: 900 },
+    path: THE_ROSTER,
+    ready: THE_ROSTER_IS_READY,
     answers: {
       '/api/me': ADMIN,
-      '/api/payments': {
-        season: 2027,
-        accounts: [
-          { competitorId: 41, memberNumber: '', firstName: 'Ana', lastName: 'Ilić', city: 'Novi Sad',
-            currency: 'RSD', expected: 4800, price: 4800, balance: 0, mayBeDeleted: true },
-          { competitorId: 23, memberNumber: '000031', firstName: 'Jovana', lastName: 'Ilić', city: 'Beograd',
-            currency: 'RSD', expected: 4800, price: 4800, balance: 6000, mayBeDeleted: false },
-        ],
-      },
+      '/api/competitors': [],
+      '/api/teams': [],
+      '/api/roster': ROSTER,
+      '/api/verification': sample<Record<string, unknown>[]>('verification')
+        .filter((one) => one.queue === 'profiles')
+        .map((one) => ({ ...one, memberNumber: WHOSE_CARDS })),
     },
-    asks: /./,
-    opener: (page) =>
-      page
-        .getByRole('row')
-        .filter({ has: page.getByRole('button', { name: 'Obriši: Ana Ilić' }) })
-        .getByRole('button', { name: 'Aktiviraj' }),
-  },
-  {
-    /* The list of keys of the cards of verification (owner, 28.11.2026, O11; approved draft 07), opened by the same
-       words under the list as on the queue of results, and measured in the same short window. */
-    draws: 'pages/admin/PendingQueue.tsx',
-    reaches: { width: 1280, text: 100, height: 500 },
-    path: '/sr/administracija/verifikacija/trkacki-profil',
-    ready: '.pending__item',
-    answers: { '/api/me': ADMIN, '/api/competitors': [], '/api/teams': [], '/api/verification': sample('verification') },
+    before: openTheModeration,
     asks: 'Prečice',
     opener: (page) => page.getByRole('button', { name: /sve prečice/ }),
     at: [
       { width: 900, text: 100, height: 500 },
       { width: 1280, text: 100, height: 500 },
+      { width: 1700, text: 200, height: 900 },
     ],
   },
   /* „Prečice” of the queue of results stood here, and went with that queue in phase 4 of „Događaji” (21.12.2026); the keys of
@@ -592,6 +574,26 @@ async function aDoubleClickApart(page: Page, sheet: Sheet): Promise<void> {
 }
 
 
+/** Moves the opener up the window by that much: the page, or for an opener in the body of another sheet the box that sheet scrolls in,
+ *  since the page under a sheet moves nothing of what stands in it. */
+async function scrollUnder(page: Page, sheet: Sheet, opener: Locator, by: number): Promise<void> {
+  if (sheet.before === undefined) {
+    await page.evaluate((down) => window.scrollBy(0, down), by)
+
+    return
+  }
+
+  await opener.evaluate((element, down) => {
+    let box = element.parentElement
+
+    while (box !== null && !(box.scrollHeight > box.clientHeight && ['auto', 'scroll'].includes(getComputedStyle(box).overflowY))) {
+      box = box.parentElement
+    }
+
+    ;(box ?? window).scrollBy(0, down)
+  }, by)
+}
+
 /** Waits for the sheet's arrival to end, so a box read off it is where it stays. */
 const settled = (page: Page) =>
   page.waitForFunction(() => document.getAnimations().length === 0, undefined, { timeout: OPENS_WITHIN })
@@ -650,7 +652,7 @@ for (const sheet of SHEETS) {
           const across = middle(from).x >= target.left + 2 && middle(from).x <= target.right - 2
 
           if (across) {
-            await page.evaluate((by) => window.scrollBy(0, by), middle(from).y - aim.y)
+            await scrollUnder(page, sheet, opener, middle(from).y - aim.y)
           }
 
           await standStill(opener, 'the opener')

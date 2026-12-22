@@ -26,7 +26,7 @@ const MOCK = fileURLToPath(new URL('../src/test/mock/', import.meta.url))
 
 const PICTURES = process.env.BTL_ROSTER_PICTURES
 
-/** Every answer of the sample, under the address it answers (`membersTable.geometry.ts` is the shape). */
+/** Every answer of the sample, under the address it answers. */
 function everyAnswer(dir = MOCK, prefix = ''): Record<string, unknown> {
   return Object.fromEntries(
     readdirSync(dir, { withFileTypes: true }).flatMap((entry): [string, unknown][] => {
