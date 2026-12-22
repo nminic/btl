@@ -2368,14 +2368,21 @@ export type RosterRow = {
   tasks: RosterTask[]
   city?: string
   country?: string
-  memberships?: { season: number; basis: MembershipBasis; ranked: boolean; paid?: number; paidCurrency?: string }[]
+  /**
+   * Every season he holds. `reduced` only on a season held on a payment: whether it was accepted short, „pun iznos” or
+   * „umanjen iznos” (owner, 21.12.2026, N8; `BalanceBook.seasonsAcceptedShort`).
+   */
+  memberships?: { season: number; basis: MembershipBasis; ranked: boolean; paid?: number; paidCurrency?: string; reduced?: boolean }[]
   payments?: RosterPaid[]
   changes?: RosterChange[]
   currency?: 'RSD' | 'EUR'
   expected?: number
   price?: number
   balance?: number
+  /** How many he brought in who ever held a membership (owner, 21.12.2026, P1; `TheMembersHeBroughtIn`). */
   referrals?: number
+  /** Whether his book has any line, so the balance opens its history even at nought. */
+  balanceHistory?: boolean
   phone?: string
   viber?: boolean
   invitation?: 'due' | 'passwordSet' | 'noAccount'
@@ -2399,6 +2406,49 @@ export type RosterLetter = 'reminder' | 'confirmation' | 'invitation'
 
 /** The four letters whose sending is remembered (V128), the reset among them. */
 export type RosterLetterKind = RosterLetter | 'newPassword'
+
+/** One member he brought in (`RosterBookApi.Brought`), with the reward the book holds for him, if it holds one. */
+export type RosterBrought = {
+  competitorId: number
+  memberNumber?: string
+  firstName: string
+  lastName: string
+  seasons: number[]
+  /** Served as `reward` and `rewardCurrency`, and kept here as one, since one is nothing without the other. */
+  reward?: { amount: number; currency: 'RSD' | 'EUR' }
+}
+
+/** The answer of `GET /api/roster/{competitorId}/referrals`. */
+export type RosterReferrals = {
+  brought: RosterBrought[]
+  /** How many rewards of his book name a member who has since been deleted. */
+  rewardsOfTheDeleted: number
+  balance: { amount: number; currency: 'RSD' | 'EUR' }
+}
+
+/** The five reasons of a line of the book (`BookLine.Reason`, `balance_entry_reason_known`). */
+export const BOOK_REASONS = ['referral', 'membership', 'overpayment', 'conversion', 'reversal'] as const
+
+export type BookReason = (typeof BOOK_REASONS)[number]
+
+/** One line of his book (`RosterBookApi.Line`): the amount with its sign, and his balance in that money after it. */
+export type RosterBookLine = {
+  on: string
+  reason: BookReason
+  season?: number
+  amount: number
+  currency: 'RSD' | 'EUR'
+  after: number
+  recordedBy: string
+  /** The member a reward is for; absent on every other reason, and on a reward whose member was deleted. */
+  referred?: { firstName: string; lastName: string; memberNumber?: string }
+}
+
+/** The answer of `GET /api/roster/{competitorId}/balance`: the newest line first. */
+export type RosterBook = {
+  lines: RosterBookLine[]
+  balance: { amount: number; currency: 'RSD' | 'EUR' }
+}
 
 /** The whole answer of `GET /api/roster`: the season on sale once, and every competitor. */
 export type Roster = {

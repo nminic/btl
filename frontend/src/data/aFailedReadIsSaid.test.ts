@@ -303,6 +303,12 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     calls: [{ shape: 'dataOr', call: 'dataOr(frozenRead, [])' }],
   },
   {
+    file: 'pages/admin/RosterOnThePage.tsx',
+    how: 'says',
+    why: 'The page of a competitor draws the row of the screen „Takmičari” through the same parts and windows (phase 5c), so it says a failed read the way `Roster.tsx` does: the list through `Resource`, with the button that asks again, and the frozen seasons by the decision of 24.11.2026 (owner, PDL: „Kad ekran ne uspe da pročita koje su sezone zamrznute, ispod spiska sezona piše rečenica."): where `/api/frozen-seasons` failed, the window „Sve sezone” opened from the page says `admin.pastSeasonsCannotBeChanged` under its list, held by `pages/admin/rosterOnThePage.test.tsx`. The empty list below is only what decides which boxes act while the read is on its way.',
+    calls: [{ shape: 'dataOr', call: 'dataOr(frozenRead, [])' }],
+  },
+  {
     file: 'pages/admin/EventTable.tsx',
     how: 'says',
     why: 'The plan of 20.12.2026, „Stanja ekrana”: „Greška pri učitavanju: Rečenica šta nije uspelo i dugme „Ponovi”; pretraga, izbor i mesto u spisku ostaju”. The events and the races are waited for, and a failure of either says `eventTable.notRead` with `eventTable.again` in place of the table; a failure of the results, the comments or the members says `eventTable.partNotRead` with the same button over the table, which stays, and the count of a row says `eventTable.notCounted` and not nought. The empty list of members and the missing comments below are only what the row draws while that sentence stands, held by `pages/admin/eventTableScreen.test.tsx`.',

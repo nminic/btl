@@ -60,10 +60,18 @@ export const FIXED_VALUES = {
   link: { valid: 'vazi', expired: 'istekao' },
   membership: { active: 'aktivno', inactive: 'neaktivno' },
   basis: { payment: 'uplata', feeExempt: 'oslobodjenje', balance: 'balans' },
-  /* THE STATES OF A PAYMENT THAT ARE NOT HELD, the table „Sva stanja kolone Članstvo” of the plan read as the column reads
-     it. „Pun iznos” and „umanjen iznos” are not here: what the row is served does not tell the two apart (see
-     `paymentStandingIn`), and that is a question put to the owner, not a guess written into a filter of money. */
-  payment: { awaiting: 'ceka', reversed: 'stornirano', withdrew: 'odustao', deactivated: 'deaktiviran', notPaid: 'nije-platio' },
+  /* THE STATES OF A PAYMENT, the table „Sva stanja kolone Članstvo” of the plan read as the column reads it. „Pun iznos”
+     and „umanjen iznos” since phase 5b, from what the server says of a season held on a payment (owner, 21.12.2026,
+     N8: „server uz članstvo šalje da li je prihvaćen manjak”). */
+  payment: {
+    full: 'pun',
+    reduced: 'umanjen',
+    awaiting: 'ceka',
+    reversed: 'stornirano',
+    withdrew: 'odustao',
+    deactivated: 'deaktiviran',
+    notPaid: 'nije-platio',
+  },
   viber: { yes: 'da', no: 'ne' },
   bio: { none: 'nema', waiting: 'ceka', approved: 'odobrena' },
   photo: { none: 'nema', waiting: 'ceka', approved: 'odobrena' },
@@ -266,11 +274,9 @@ export function seasonIn(params: URLSearchParams, offered: readonly number[]): n
  * „Potvrdi uplatu” whatever else is true; then the season held, by its basis; then why a season not held was left; and
  * otherwise not paid.
  *
- * <p>„Pun iznos” and „umanjen iznos” are one answer here, `payment`. The row carries what arrived (`paid`) and not what
- * the price list charged for that season, and a payment short of the list may be one a balance covered (the full fee)
- * or one the administration accepted as short (a reduced one): V42 says in so many words that the difference between
- * the two columns of a payment „is either what a balance discharged or what a moderator accepted as short”. Telling
- * them apart is the server's, and is asked of the owner.
+ * <p>„Pun iznos” and „umanjen iznos” are one answer here, `payment`, and the filter tells them apart by what the server
+ * says of the season (`reduced`): a payment short of the list may be one a balance covered (the full fee) or one the
+ * administration accepted as short, and only the book can say which (owner, 21.12.2026, N8).
  */
 export type Standing = 'payment' | 'feeExempt' | 'balance' | 'notPaid' | 'awaiting' | 'reversed' | 'withdrew' | 'deactivated'
 
@@ -328,7 +334,13 @@ export function valuesOf(key: ValuedFilter, row: RosterRow, season: number): str
     case 'payment': {
       const standing = standingOf(row, season)
 
-      return standing === 'payment' || standing === 'feeExempt' || standing === 'balance' ? [] : [standing]
+      /* A SEASON HELD ON A PAYMENT IS „pun” OR „umanjen” AS THE SERVER SAYS (N8); an exemption and a balance are states of
+         their own, chosen through „Osnov”. */
+      return standing === 'payment'
+        ? [heldIn(row, season)?.reduced === true ? 'reduced' : 'full']
+        : standing === 'feeExempt' || standing === 'balance'
+          ? []
+          : [standing]
     }
     case 'category': {
       const category = categoryIn(row, season)
