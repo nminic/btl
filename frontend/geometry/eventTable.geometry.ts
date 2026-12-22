@@ -234,9 +234,27 @@ for (const at of NARROW) {
           clipped: [...document.querySelectorAll('.event-table__icon, .event-table__link, .event-table__time')]
             .filter((one) => one instanceof HTMLElement && one.scrollWidth > one.clientWidth + 0.5)
             .map((one) => one.textContent),
+          /* How far the drawn symbol of each action stands off the middle of its control, down: across it the words
+             stand beside it (owner, 20.12.2026: measured at 360px as well; review of PR 941, N2). */
+          off: [...document.querySelectorAll('.event-table__icon')].flatMap((button) => {
+            const svg = button.querySelector('svg')
+            const box = button.getBoundingClientRect()
+
+            if (!(svg instanceof SVGGraphicsElement) || box.height === 0) {
+              return []
+            }
+
+            const drawn = svg.getBBox()
+            const matrix = svg.getScreenCTM()
+            const top = (matrix?.d ?? 1) * drawn.y + (matrix?.f ?? 0)
+
+            return [Math.abs(top + ((matrix?.d ?? 1) * drawn.height) / 2 - (box.top + box.height / 2))]
+          }),
         }
       })
 
+      expect(shape.off.length, 'no symbol of an action was measured').toBeGreaterThan(0)
+      expect(Math.max(...shape.off), 'a symbol stands off the middle of its control, down').toBeLessThanOrEqual(0.5)
       expect(shape.content, 'the content is narrower than the table needs').toBeLessThan(1040)
       expect(shape.row, 'a row is a card, not a row of a table').not.toBe('table-row')
       expect(shape.words, 'an action of a card carries its words').toBeGreaterThan(0)
