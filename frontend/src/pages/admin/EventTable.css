@@ -517,11 +517,6 @@
   color: var(--text-muted);
 }
 
-/* The box that hears a held letter in the window of comments draws nothing of its own. */
-.event-work__comments {
-  display: contents;
-}
-
 /* THE WINDOW OF EVERY COMMENT OF AN EVENT (PDL „Događaji faza 3 (komentari)”, (c)): what waits on top, marked orange as
    a line that waits is marked in the table (the plan: „Komentar koji čeka je istaknut narandžasto”), what is published
    under it, each under its own heading. */

@@ -166,11 +166,10 @@ describe('the strip', () => {
     renderAt('/sr/administracija/clanovi', 'superadmin')
 
     /* Payments four (the sample's accounts), teams three, profile two. Results and comments are a row with no tally at all,
-       whatever waits in them: the screen „Događaji” counts that work (`carriesANumberInTheStrip`). */
-    const said = [
-      ['Uplate i aktivacija članova', 4],
-      ['Trkački profil', 2],
-    ] as const
+       whatever waits in them: the screen „Događaji” counts that work (`carriesANumberInTheStrip`). And so is „Trkački profil”
+       for the superadmin, whose screen „Takmičari” counts its biographies and photographs (owner, 21.12.2026, PDL „Timovi faza 3”,
+       (e), derived); „Uplate” keep theirs. */
+    const said = [['Uplate i aktivacija članova', 4]] as const
 
     for (const [name, count] of said) {
       const link = await queues().findByRole('link', { name: `${name}, ${String(count)} na čekanju` })
@@ -181,7 +180,7 @@ describe('the strip', () => {
       expect(tally.classList.contains('adminsection__count--waiting')).toBe(count > 0)
     }
 
-    for (const name of ['Rezultati', 'Komentari']) {
+    for (const name of ['Rezultati', 'Komentari', 'Trkački profil']) {
       expect(
         (await queues().findByRole('link', { name })).querySelector('.adminsection__count'),
       ).toBeNull()
@@ -202,7 +201,8 @@ describe('the strip', () => {
 
   it('says more than 99 as „99+”, and the name says the whole number', async () => {
     server = serve(waitingOf(0, 120, 0))
-    renderAt('/sr/administracija/clanovi', 'superadmin')
+    /* A moderator, who cannot open „Takmičari”, so the row keeps its number. */
+    renderAt('/sr/administracija/verifikacija/trkacki-profil', 'moderator', null, moderatorWith(['queue:profiles']))
 
     const link = await queues().findByRole('link', { name: 'Trkački profil, 120 na čekanju' })
 
@@ -252,7 +252,7 @@ describe('the box with the name beside an icon', () => {
   it('opens under the pointer with the whole name, and Escape puts it away', async () => {
     const user = setupUser()
     server = serve(waitingOf(3, 2, 1))
-    renderAt('/sr/administracija/clanovi', 'superadmin')
+    renderAt('/sr/administracija/verifikacija/trkacki-profil', 'moderator', null, moderatorWith(['queue:profiles']))
 
     const link = await queues().findByRole('link', { name: 'Trkački profil, 2 na čekanju' })
 

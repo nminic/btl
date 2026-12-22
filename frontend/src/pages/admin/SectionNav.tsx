@@ -362,8 +362,8 @@ function useDrawnSections(): Drawn[] {
             path: queue.path,
             label: t(queue.labelKey),
             symbol: queue.symbol,
-            /* No number on the two rows whose work the screen „Događaji” counts (`carriesANumberInTheStrip`); the row stays, to be clicked. */
-            count: carriesANumberInTheStrip(queue, mayOpen(EVENT_TABLE_PATH)) ? count : undefined,
+            /* No number on the three rows whose work the screens „Događaji” and „Takmičari” count (`carriesANumberInTheStrip`); the row stays, to be clicked. */
+            count: carriesANumberInTheStrip(queue, mayOpen(EVENT_TABLE_PATH), mayOpen(ROSTER_PATH)) ? count : undefined,
           })),
         /* AND THE MODERATOR'S OWN SCREEN, „Unos rezultata za događaj” (PDL P9, the
            item approved 19.10.2026), under the queue whose right opens it, with no

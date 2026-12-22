@@ -8,6 +8,7 @@ import { usePendingForTheCount } from '../pages/admin/pending'
 import { carriesANumberInTheStrip, notMembersYetIn, totalWaiting } from '../pages/admin/queues'
 import { useRosterCount } from '../pages/admin/useRosterCount'
 import { EVENT_TABLE_PATH } from '../pages/admin/eventTableList'
+import { ROSTER_PATH } from '../pages/admin/rosterList'
 import { useEventTableCount } from '../pages/admin/useEventTableCount'
 import { useTeamTableCount } from '../pages/admin/useTeamTableCount'
 import { useRole } from '../roles/useRole'
@@ -103,6 +104,8 @@ function useWaiting(): number {
      Timovi faza 3 (PR 946)", (c) and (e); review of PR 946, round 2, V1). Nought for a reader who may not open the screen. */
   const eventTasks = useEventTableCount() ?? 0
   const eventsScreenCounts = useMayOpen()(EVENT_TABLE_PATH)
+  /* „Trkački profil” loses its number as well, for a reader who may open „Takmičari”, which counts its biographies and photographs. */
+  const rosterScreenCounts = useMayOpen()(ROSTER_PATH)
 
   return roster + teamRows + eventTasks + totalWaiting(
     {
@@ -110,7 +113,7 @@ function useWaiting(): number {
       items: dataOr(items, []),
       decisions,
     },
-    queues.filter((queue) => carriesANumberInTheStrip(queue, eventsScreenCounts)),
+    queues.filter((queue) => carriesANumberInTheStrip(queue, eventsScreenCounts, rosterScreenCounts)),
   )
 }
 

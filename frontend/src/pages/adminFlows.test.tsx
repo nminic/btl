@@ -237,12 +237,16 @@ describe('the panel', () => {
        NINETEEN SINCE PHASE 2 (owner, 19.12.2026, „Vrsta „Podsetnici” se ne prikazuje do faze 4 ... Ni broj „Zahteva
        akciju” do tada ne broji podsetnike”): of the five, the one whose only task is a reminder is not counted.
 
-       TWENTY AGAIN SINCE PHASE 4 (owner, 21.12.2026): the reminder is drawn and counted, and the five are five. */
+       TWENTY AGAIN SINCE PHASE 4 (owner, 21.12.2026): the reminder is drawn and counted, and the five are five.
+
+       SIXTEEN SINCE 21.12.2026, for the superadmin: „Trkački profil” loses its number, because „Takmičari” count its
+       biographies and photographs (PDL, „Timovi faza 3”, (e), derived: „„Trkački profil” takođe gubi broj”); the four it
+       carried (the sample's profile items) are no longer added. */
     renderAt('/sr/administracija/verifikacija/rezultati', 'superadmin')
 
     const said = await screen.findByRole('link', { name: /^Administracija, \d+ na čekanju$/ })
 
-    expect(said).toHaveAccessibleName('Administracija, 20 na čekanju')
+    expect(said).toHaveAccessibleName('Administracija, 16 na čekanju')
   })
 })
 
