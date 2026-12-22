@@ -330,6 +330,20 @@ const SHEETS: Sheet[] = [
     opener: (page) => page.getByRole('button', { name: /^Odobri prijavu: / }).filter({ visible: true }).nth(15),
   },
   {
+    /* The group review of „Događaji” (PR 963, 22.12.2026): one window, opened by „Odobri sve” of the bar of „Zahteva akciju”,
+       over two of the reports of the row above: with all thirty the head of the window names thirty steps and every button stands
+       below the screen, so no press would have anything to land on (measured 22.12.2026). No `reaches`: the opener stands at
+       the top of a page that cannot scroll up, above the way out of the window on every screen, so no scroll puts „Zatvori”
+       under it. What is asked is the press at once on „Zatvori” elsewhere (3 below), at 768 and 1280, and the two presses on
+       the spot, which at 360px land on „Preskoči”. */
+    draws: 'pages/admin/GroupReview.tsx',
+    path: '/sr/administracija/dogadjaji?prikaz=akcija',
+    ready: '.event-table__table tbody tr',
+    answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [], '/api/verification': REPORTS.slice(0, 2) },
+    asks: 'Grupni pregled: Događaji',
+    opener: (page) => page.getByRole('button', { name: 'Odobri sve', exact: true }),
+  },
+  {
     /* The screen „Timovi” (phase 1, 20.12.2026): the question „Obriši tim?” of a team, opened from the symbol of its
        column Akcije. The screen is the superadmin's alone; the sample's teams are used, and the first symbol is pressed. */
     draws: 'pages/admin/TeamTable.tsx',

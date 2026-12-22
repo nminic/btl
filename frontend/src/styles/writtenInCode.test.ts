@@ -278,6 +278,11 @@ describe('what a screen says in its own voice', () => {
       'addresses',
       'aria-autocomplete',
       'aria-controls',
+      /* THE GROUP REVIEW OF „DOGAĐAJI”, 22.12.2026, and machinery rather than speech. It carries the word „step” and a
+         reader never meets that word: what he meets is that this is the current step, which the browser tells him in his
+         own language. Same kind of name as `aria-modal` below. `pages/admin/GroupReview.tsx` is the only thing that
+         writes it. */
+      'aria-current',
       'aria-describedby',
       'aria-haspopup',
       'aria-hidden',

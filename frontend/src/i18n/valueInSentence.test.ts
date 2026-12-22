@@ -502,6 +502,29 @@ describe('a sentence with a value put into it', () => {
       'eventTable.work.waiting',
       'form.pasteCut',
       'form.suggested',
+      /* The group review of „Događaji” (22.12.2026). Every value is a count or a place in figures, a name of a member, a
+         race, an event, a kind or a screen after a colon or in a list, or a sentence of its own after a colon. None has a
+         case to be wrong in. */
+      'groupReview.approveAll',
+      'groupReview.arrived',
+      'groupReview.barredLine',
+      'groupReview.cannot',
+      'groupReview.closeAskSaid',
+      'groupReview.gotCount',
+      'groupReview.groupSaid',
+      'groupReview.itemName',
+      'groupReview.listOf',
+      'groupReview.next',
+      'groupReview.ready',
+      'groupReview.retry',
+      'groupReview.reviewed',
+      'groupReview.scope',
+      'groupReview.sending',
+      'groupReview.skipNamed',
+      'groupReview.skipped',
+      'groupReview.stepOf',
+      'groupReview.title',
+      'groupReview.unskipNamed',
       'home.place',
       /* The heading of the counters on the front page: „Sezona {season}.". The year is a
          figure after a noun in the nominative, so it has no case to be wrong in. It was
