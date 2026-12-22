@@ -60,6 +60,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Transactional
 class StatementApiTest {
 
+	/** {@code paymentRecorded.subject} of {@code notices/membership.properties}, as a member reads it. */
+	private static final String THE_PAYMENT_SUBJECT = "Evidentirana je tvoja uplata članarine";
+
 	private static final Instant NOW = Instant.parse("2027-11-26T09:00:00Z");
 
 	private static final int SEASON = 2028;
@@ -163,6 +166,8 @@ class StatementApiTest {
 				.containsExactly(marko + "|2028|payment");
 		assertThat(db.sql("select count(*) from payment where competitor_id = ?").param(janko)
 				.query(Long.class).single()).isZero();
+		assertThat(told()).as("a line confirmed from a statement tells its member, and nobody else")
+				.containsExactly(marko + " " + THE_PAYMENT_SUBJECT);
 
 		/* AND THE LINE NAMES THE PAYMENT IT BOOKED, which is what keeps it booked on every later look. */
 		assertThat(db.sql("select l.payment_id = p.id from bank_statement_line l, payment p"
@@ -756,6 +761,7 @@ class StatementApiTest {
 						+ " from bank_statement_line l join payment p on p.id = l.payment_id")
 				.query(String.class).list())
 				.containsExactly(markos + " " + marko + " 4100.00");
+		assertThat(told()).containsExactly(marko + " " + THE_PAYMENT_SUBJECT);
 		assertThat(payers(waiting())).containsExactly("JANKO JANKOVIĆ");
 		assertThat(db.sql("select payment_id is null from bank_statement_line where id = ?").param(janko)
 				.query(Boolean.class).single()).isTrue();
@@ -895,6 +901,8 @@ class StatementApiTest {
 				.query(Long.class).single())
 				.isEqualTo(db.sql("select id from payment where competitor_id = ?").param(dusko)
 						.query(Long.class).single());
+		assertThat(told()).as("binding a line to the payment that stands writes no payment, so tells nobody again")
+				.containsExactly(dusko + " " + THE_PAYMENT_SUBJECT);
 	}
 
 	/**
@@ -1032,6 +1040,8 @@ class StatementApiTest {
 		assertThat(db.sql("select competitor_id || '|' || season || '|' || coalesce(reference, '-') || '|' || method"
 						+ " || '|' || received from payment order by competitor_id").query(String.class).list())
 				.containsExactly(prvi + "|2028|2028000061|ips|4200.00", treci + "|2028|-|ips|4200.00");
+		assertThat(told()).as("one message a payment written, by hand or from the group, and none for a line left")
+				.containsExactly(prvi + " " + THE_PAYMENT_SUBJECT, treci + " " + THE_PAYMENT_SUBJECT);
 		assertThat(db.sql("select count(*) from payment where competitor_id = ?").param(drugi)
 				.query(Long.class).single()).as("a reliable line the group did not name was booked").isZero();
 		assertThat(db.sql("select payment_id = (select id from payment where competitor_id = ?) from"
@@ -1078,6 +1088,8 @@ class StatementApiTest {
 		assertThat(outcomes.get(1).get("reason").isNull()).isTrue();
 		assertThat(db.sql("select competitor_id from payment order by competitor_id").query(Long.class).list())
 				.containsExactly(janko, other);
+		assertThat(told()).as("the man whose line was refused is told nothing")
+				.containsExactly(janko + " " + THE_PAYMENT_SUBJECT, other + " " + THE_PAYMENT_SUBJECT);
 	}
 
 	/** A GROUP OF NOTHING IS A FORM NOT FILLED IN, and the group takes the tick of the payments. */
@@ -1417,6 +1429,12 @@ class StatementApiTest {
 				.andReturn().getResponse();
 
 		assertThat(answer.getStatus()).as(competitorId + " " + answer.getContentAsString()).isEqualTo(200);
+	}
+
+	/** Every message in an inbox, as „to subject”, by whom it is to; an empty {@code to_id} is the whole league. */
+	private List<String> told() {
+		return db.sql("select coalesce(to_id::text, 'everybody') || ' ' || subject from message order by to_id, id")
+				.query(String.class).list();
 	}
 
 	/** „Potvrdi sve pouzdane (N)" over these lines, and what each came to. */

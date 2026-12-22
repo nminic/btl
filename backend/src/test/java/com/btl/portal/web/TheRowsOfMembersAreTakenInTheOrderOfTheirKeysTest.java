@@ -605,7 +605,7 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 
 	/** Every door that activates a member and may write his referrer's reward. */
 	enum Door {
-		PAYMENTS, MEMBERSHIPS, THE_MEMBERS_PAYMENT, THE_MEMBERS_GRANT, THE_MEMBERS_CHANGE, HIS_OWN_BALANCE,
+		PAYMENTS, MEMBERSHIPS, THE_MEMBERS_GRANT, THE_MEMBERS_CHANGE, HIS_OWN_BALANCE,
 		THE_RELIABLE_LINES
 	}
 
@@ -646,9 +646,6 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 			case MEMBERSHIPS -> sent(post("/api/memberships").with(csrf()).cookie(new Cookie(SessionCookie.NAME, cookie))
 					.contentType(MediaType.APPLICATION_JSON)
 					.content("{\"competitorId\": " + member + ", \"ground\": \"feeExempt\"}"));
-			case THE_MEMBERS_PAYMENT -> sent(post("/api/members/" + number + "/payment").with(csrf())
-					.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
-					.content("{\"received\": 4200, \"method\": \"ips\"}"));
 			case THE_MEMBERS_GRANT -> sent(post("/api/members/" + number + "/membership").with(csrf())
 					.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
 					.content("{\"basis\": \"feeExempt\", \"season\": 2028}"));
@@ -682,7 +679,7 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 
 	/**
 	 * Where a door is stopped: after it holds the member and before it reaches the referrer where it held him until
-	 * 21.12.2026. For six doors that is the season it writes (the case holds the table of memberships). The reliable
+	 * 21.12.2026. For five doors that is the season it writes (the case holds the table of memberships). The reliable
 	 * lines take the line between the member and the booking, and the booking holds the referrer before it writes
 	 * the season; stopped at the season, the door would already hold both, and a door that skipped its own hold of the
 	 * referrer would pass (measured: the mutation that takes it out survived that stop). So it is stopped at the line.

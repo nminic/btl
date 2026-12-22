@@ -151,8 +151,6 @@ class NoTextHoldsAZeroTest {
 			Map.entry("MemberMembershipApi#payment:season (parameter)",
 					"matched whole against four digits before it is parsed as a number, so a zero is the 400 of a"
 							+ " form that is not complete"),
-			Map.entry("MemberPaymentApi#record:memberNumber (path)",
-					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("MemberDataApi#read:memberNumber (path)",
 					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("MemberDataWriteApi#correct:memberNumber (path)",

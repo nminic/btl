@@ -777,7 +777,7 @@ class BalanceBook {
 	 * save names in one statement, {@code order by id for update}; the deletion of a member holds him and every member
 	 * he brought in the same way ({@link CompetitorWriteApi#holdHimAndEveryMemberHisGoingTouches}). An activation that
 	 * writes a line keeps that order too. Every door that activates calls {@link #holdTheOlderReferrerFirst} before it
-	 * holds the new member's row ({@code PaymentApi}, {@code StatementApi#confirmReliable}, {@link MemberPaymentApi},
+	 * holds the new member's row ({@code PaymentApi}, {@code StatementApi#confirmReliable},
 	 * {@link MemberMembershipApi}, {@link MyMembershipWriteApi}, {@link MembershipWriteApi}), so a referrer with the
 	 * smaller key is held before his member; a referrer with the larger key is held here, after the member, which is the
 	 * order of the keys as well. Until 21.12.2026 every activation held the member first and the referrer here, so

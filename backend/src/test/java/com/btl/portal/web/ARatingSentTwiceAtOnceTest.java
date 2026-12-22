@@ -58,7 +58,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * (review of PR 578, round 2, measured).
  *
  * <p><b>NOT {@code @Transactional}, and the order is taken from the scheduler</b>, the shape
- * {@code MemberPaymentTwiceAtOneInstantTest} sets out and {@link BlockedBehindThisHold} counts with:
+ * {@code FreeingTwiceAtOneInstantTest} sets out and {@link BlockedBehindThisHold} counts with:
  * the case holds the member's row {@code FOR UPDATE} before either request is sent, waits until both
  * are stopped inside the database, and only then lets go. A request stops on the held row either at the
  * lock (with it) or at the foreign key of the insert (without it), so the wait is satisfied in both
@@ -359,7 +359,7 @@ class ARatingSentTwiceAtOnceTest {
 				.isEqualTo(expected);
 	}
 
-	/** {@code MemberPaymentTwiceAtOneInstantTest}'s shape, which says why each step is where it is. */
+	/** {@code FreeingTwiceAtOneInstantTest}'s shape, which says why each step is where it is. */
 	private List<MockHttpServletResponse> atOnceBehindTheHeldRow(Callable<MockHttpServletResponse> one,
 			Callable<MockHttpServletResponse> other) throws Exception {
 
