@@ -373,15 +373,6 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'MY REASONING, and held by `pages/frozenScreensMore.test.tsx` („wait for the list of frozen seasons, and say where it cannot be read"): `useEveryFrozenTable` reads the status of the list of frozen seasons only to wait for it, and hands a list that failed on as it is, with its way to ask again, to the page of trophies, whose `Resource` says `data.error`. A snapshot that cannot be read is a failed state of its own (`useHeldRead`), never an empty list.',
   },
   {
-    file: 'pages/admin/RaceForTheRun.tsx',
-    how: 'says',
-    why: 'THE DECISION OF 03.10.2026 FOR THE RACES (PDL: the races yes, the towns no), carried to the second box that offers them, and held by `pages/admin/raceForTheRun.test.tsx`: when either of the two files the list is made from could not be read, the box for the race\'s name says so beside itself, with the button that asks again, and goes on taking the name typed into it (`offering`, the shape `pages/member/NewResult.tsx` has). MY REASONING for the call below: `known` is not drawn as a list. It is read to find the race already CHOSEN from a list that was read, and to ask what that race leaves to the runner, so a read that failed, which offers nothing to choose, leaves nothing chosen to look up. And since 19.10.2026 (PDL P9, the event asked first) the box for the event says the same of the calendar beside itself, with its own button that asks again (`unreadable` on the box for the event), so the empty list it is handed while the calendar failed is never drawn as a calendar with no event in it.',
-    calls: [
-      { shape: 'condition', call: "races.status === 'ready' ? races.data : []" },
-      { shape: 'condition', call: "events.status === 'ready' ? eventsToOffer(events.data, [year], today) : []" },
-    ],
-  },
-  {
     file: 'pages/event/EventComments.tsx',
     how: 'boundary',
     why: 'THE FILE\'S OWN, and held by `pages/event/eventWaiting.test.tsx`: for an event still to be run the part is drawn by nothing at all, and an alert about a part nobody was going to be shown is worse than the silence. An event that has been run goes through `<Resource>` and says it.',
@@ -695,7 +686,10 @@ describe('a read that failed', () => {
  * member's own form (`pages/member/NewResult.tsx`, through the renderer), and since R3b the panel that
  * names the race of a run the calendar does not hold (`pages/admin/RaceForTheRun.tsx`, straight into the
  * box). It is a list made from a read, so it can fail, and what a box does when it does is the decision
- * above; both say it. The floor of the first question catches another one only if the file that hands it
+ * above. The member's form says it beside the box. The panel answers it with the whole screen since phase 4 of
+ * „Događaji”: it stands only in a window over the table of that screen, which is handed the events and the races and
+ * draws nothing until both are here, saying a read that failed with its „Pokušaj ponovo” (`EventTable.tsx`), so the
+ * panel is never drawn over a list that did not come. The floor of the first question catches another one only if the file that hands it
  * down also opens a state; a list that reaches a box through a prop would pass it. So the set is derived
  * here and held in both directions, and a third box with a list to type against is a decision the day it
  * is written: whether its list says it cannot be read, as the races do, or is a boundary, as the towns are
