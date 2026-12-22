@@ -959,11 +959,21 @@ class TeamWriteApiTest {
 			"2027-10-14T21:59:00Z, 404, the last minute of 14 October in Belgrade",
 			"2027-11-20T23:00:00Z, 201, midnight opening 15 October in Belgrade",
 			"2027-12-31T22:59:00Z, 201, the last minute of 31 December in Belgrade",
-			"2027-12-31T23:00:00Z, 404, midnight opening 1 January in Belgrade"})
+			"2027-12-31T23:00:00Z, 201, midnight opening 1 January in Belgrade: a member with no team (22.12.2026)",
+			"2028-03-31T21:59:00Z, 201, the last minute of 31 March in Belgrade (summer time)",
+			"2028-03-31T22:00:00Z, 404, midnight opening 1 April in Belgrade, still 31 March in UTC"})
 	void aTeamIsFoundedOnlyInsideTheTransferWindow(String moment, int expected, String what)
 			throws Exception {
 
+		/* SINCE 22.12.2026 A MEMBER WITH NO TEAM ALSO FOUNDS ONE FROM 1 JANUARY TO 31 MARCH (PDL P13, the
+		   owner's additions to „Od 1. januara do 31. marta član koji nema tim sme da uđe u tim”), so the
+		   door shuts at midnight opening 1 April and no longer at the New Year. A session lasts thirty days,
+		   so every one is opened again on the day the case moves to. */
 		clock.moveTo(Instant.parse(moment));
+
+		for (String email : List.copyOf(sessions.keySet())) {
+			openSession(email);
+		}
 
 		long proposalsBefore = howManyProposals();
 

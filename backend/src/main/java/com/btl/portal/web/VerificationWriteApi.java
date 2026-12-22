@@ -1440,9 +1440,12 @@ class VerificationWriteApi {
 
 		/* THE SEASON, READ ONCE AND USED BY BOTH HALVES. See the head of this class for why
 		   it is this function and not the one beside it, and for the day the portal got it
-		   wrong. Read twice - once to refuse and once to write - it would be the same fact
+		   wrong. Since 22.12.2026 a team approved from 1 January to 31 March is a team of the
+		   season being run, and its founder with it (PDL P13, the owner's additions of that day:
+		   a member with no team may found one then, and the new team gets its members' points of
+		   the whole year); on every other day this is the next season, as it was. Read twice - once to refuse and once to write - it would be the same fact
 		   with two homes, which is the thing this file spends most of its words avoiding. */
-		int season = SeasonClock.transfersTakeEffect(clock.instant().atZone(SeasonClock.ZONE));
+		int season = SeasonClock.seasonATeamIsEnteredFor(clock.instant().atZone(SeasonClock.ZONE));
 
 		if (answer.yes() && proposal != null) {
 			Optional<ResponseEntity<?>> refused = whyTheTeamCannotBeMade(proposal, season,

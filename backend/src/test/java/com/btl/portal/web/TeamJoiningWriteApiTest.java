@@ -203,6 +203,9 @@ class TeamJoiningWriteApiTest {
 	@Autowired
 	private AClockTheCaseMoves clock;
 
+	@Autowired
+	private QuestionsToATeamExpire expiring;
+
 	private final Map<String, SecretToken> sessions = new HashMap<>();
 
 	private int issued;
@@ -345,18 +348,18 @@ class TeamJoiningWriteApiTest {
 	}
 
 	/**
-	 * AN INVITATION THAT HAS WAITED SINCE AN EARLIER SEASON IS ANSWERED FOR THE SEASON OF THE ANSWER.
+	 * AN INVITATION SENT IN THE WINDOW IS ACCEPTED IN JANUARY, FOR THE SEASON BEING RUN.
 	 *
-	 * <p>The invitation carries 2027 and the answer is given in January 2028, so the season on the
-	 * question and the season of the day of the answer are two different numbers here, which is the
-	 * only way to tell which of them is written (PDL 06.09.2026: the season is read on the day of the
-	 * answer). And it is accepted at all, in January, which until 22.12.2026 it was not.
+	 * <p>Sent in December 2027 it names 2028, and on the first night of 2028 (before the tables of 2027
+	 * freeze) it is accepted for 2028: until 22.12.2026 „Prihvati” was refused from 1 January. An
+	 * invitation of an earlier season can no longer be met here: by 1 April it has expired
+	 * ({@link QuestionsToATeamExpire}), which is the owner's addition of the same day.
 	 */
 	@Test
-	void anInvitationThatHasWaitedIsAcceptedInJanuaryForTheSeasonBeingRun() throws Exception {
+	void anInvitationFromTheWindowIsAcceptedInJanuaryForTheSeasonBeingRun() throws Exception {
 		theDayIs(THE_FIRST_NIGHT_OF_THE_YEAR);
 
-		long invitation = invitationTo(ME, THE_TEAM, 2027);
+		long invitation = invitationTo(ME, THE_TEAM, 2028);
 
 		messageCarrying(ME, invitation);
 
@@ -435,6 +438,40 @@ class TeamJoiningWriteApiTest {
 				.as("31 March in Belgrade, the last evening")
 				.isEqualTo(204);
 		assertThat(membershipsOf(ME)).containsExactly(THE_TEAM + " from 2028");
+	}
+
+	/**
+	 * A QUESTION NOBODY DECIDED BY 31 MARCH EXPIRES (owner, 22.12.2026, PDL P13, the additions to „Od 1.
+	 * januara do 31. marta član koji nema tim sme da uđe u tim”: „ističe i ne može se prihvatiti”).
+	 *
+	 * <p>On the last evening of 31 March in Belgrade the pass takes nothing; half past midnight on 1
+	 * April, still 31 March in UTC, it takes every application and invitation of 2028, the fixture's own
+	 * included, and keeps the message that carried the invitation, emptied of its question. A question of
+	 * 2029 stands: it is not of a season earlier than the one a team is now entered for.
+	 */
+	@Test
+	void aQuestionNobodyDecidedByTheThirtyFirstOfMarchExpires() throws Exception {
+		theDayIs(THE_LAST_EVENING);
+
+		long application = applicationOf(ME, THE_OTHER_TEAM);
+		long invitation = invitationTo(ME, THE_TEAM, 2028);
+		long message = messageCarrying(ME, invitation);
+		long later = invitationTo(ME, A_THIRD_TEAM, 2029);
+
+		expiring.expire();
+
+		assertThat(List.of(applicationStands(application), invitationStands(invitation), invitationStands(later)))
+				.as("31 March in Belgrade is still a day the questions stand")
+				.containsExactly(true, true, true);
+
+		theDayIs(THE_FIRST_NIGHT_OF_APRIL);
+		expiring.expire();
+
+		assertThat(howManyApplications()).as("every application of 2028 expired, the fixture's too").isZero();
+		assertThat(invitationStands(invitation)).isFalse();
+		assertThat(invitationStands(later)).as("a question of 2029 is not of an earlier season").isTrue();
+		assertThat(messageStands(message)).as("the message stays in his inbox").isTrue();
+		assertThat(pointerOf(message)).as("and asks nothing any more").isNull();
 	}
 
 	// ----- PDL 30.10.2026: ENTERING A TEAM ASKS FOR THE SEASON ON SALE --------------------------

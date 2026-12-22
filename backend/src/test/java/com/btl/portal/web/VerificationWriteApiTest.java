@@ -1968,24 +1968,29 @@ class VerificationWriteApiTest {
 	}
 
 	/**
-	 * THE SEASON ASKED IS THE ONE ON SALE AT THE DECISION, NOT THE ONE THE TEAM STARTS IN.
+	 * A PROPOSAL APPROVED IN JANUARY MAKES A TEAM OF THE SEASON BEING RUN, AND ASKS THAT SEASON PAID.
 	 *
-	 * <p>A proposal sent in December and approved on 2 January starts its team in 2029
-	 * ({@code transfersTakeEffect}), a season nobody can have paid for until the sale opens in
-	 * November. Asked of THAT season the moderator could approve nothing outside the window; asked of
-	 * the one on sale, which in January is the one being run, a founder who holds 2028 is approved.
-	 * The fixture's members hold 2027 and 2028 and nothing else, so a version that asks for the
-	 * team's own season is refused here.
+	 * <p>Until 22.12.2026 a proposal sent in December and approved on 2 January started its team in
+	 * 2029. The owner then let a member with no team found one from 1 January to 31 March, the new team
+	 * getting its members' points of the whole year (PDL P13, the additions to „Od 1. januara do 31.
+	 * marta član koji nema tim sme da uđe u tim”), so approved on 2 January 2028 the team, and its
+	 * founder, are of 2028, and 2028 is the season he must hold. The fixture's members hold 2027 and
+	 * 2028 and nothing else.
 	 */
 	@Test
-	void aProposalApprovedInJanuaryAsksTheSeasonBeingRunAndNotTheOneTheTeamStartsIn() throws Exception {
+	void aProposalApprovedInJanuaryMakesATeamOfTheSeasonBeingRun() throws Exception {
 		clock.moveTo(Instant.parse("2028-01-02T10:00:00Z"));
 
 		assertThat(answer(TEAMS_MODERATOR, bojansTeam, true, null)).isEqualTo(200);
 		assertThat(db.sql("select first_season from team where name = ?")
 				.param(THE_TEAM).query(Integer.class).single())
-				.as("the team still starts the season after the one being run")
-				.isEqualTo(2029);
+				.as("a team approved in January is of the season being run")
+				.isEqualTo(2028);
+		assertThat(db.sql("select m.season_from from team_membership m join team t on t.id = m.team_id"
+						+ " where t.name = ?")
+				.param(THE_TEAM).query(Integer.class).list())
+				.as("and its founder runs for it from the same season")
+				.containsExactly(2028);
 	}
 
 	// ----- comments, and the one refusal that needs no reason (ADL A64) -----------------

@@ -580,7 +580,7 @@ class TeamJoiningWriteApi {
 		/* AND THE TWO QUESTIONS `JoiningATeam` DOES ANSWER, asked of the one place that holds
 		   them rather than as a month and a query written here. Which of the two refused him
 		   is not told apart, for the reason written on this method. */
-		if (JoiningATeam.mayEnter(alreadyInATeam.everyOneHeHasHad(me), now) != JoiningATeam.Answer.YES) {
+		if (JoiningATeam.mayJoin(alreadyInATeam.everyOneHeHasHad(me), now) != JoiningATeam.Answer.YES) {
 			throw nothingIsHere();
 		}
 

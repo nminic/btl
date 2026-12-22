@@ -143,18 +143,17 @@ class JoiningATeamTest {
 	private static final ZonedDateTime ON_THE_FIRST_OF_APRIL = ZonedDateTime.of(2028, 4, 1, 0, 30, 0, 0, SeasonClock.ZONE);
 
 	/**
-	 * ENTERING AN EXISTING TEAM IS OPEN IN FEBRUARY AND FOUNDING ONE IS NOT. The owner opened the first
-	 * (22.12.2026) and said nothing of the second, so the founding door's question keeps its window.
+	 * IN FEBRUARY A MEMBER WITH NO TEAM MAY JOIN ONE, by entering it or by founding it: both doors ask
+	 * this (owner, 22.12.2026, PDL P13, and its additions of the same day).
 	 */
 	@Test
-	void inFebruaryAMemberWithNoTeamMayEnterOneButNotFoundOne() {
-		assertThat(JoiningATeam.mayEnter(List.of(), IN_FEBRUARY)).isEqualTo(Answer.YES);
-		assertThat(JoiningATeam.mayJoin(List.of(), IN_FEBRUARY)).isEqualTo(Answer.THE_WINDOW_IS_SHUT);
+	void inFebruaryAMemberWithNoTeamMayJoin() {
+		assertThat(JoiningATeam.mayJoin(List.of(), IN_FEBRUARY)).isEqualTo(Answer.YES);
 	}
 
 	@Test
 	void fromTheFirstOfAprilNobodyEnters() {
-		assertThat(JoiningATeam.mayEnter(List.of(), ON_THE_FIRST_OF_APRIL)).isEqualTo(Answer.THE_WINDOW_IS_SHUT);
+		assertThat(JoiningATeam.mayJoin(List.of(), ON_THE_FIRST_OF_APRIL)).isEqualTo(Answer.THE_WINDOW_IS_SHUT);
 	}
 
 	/**
@@ -173,15 +172,15 @@ class JoiningATeamTest {
 				? Membership.open(A_TEAM, from)
 				: new Membership(A_TEAM, from, to, "izasao iz tima");
 
-		assertThat(JoiningATeam.mayEnter(List.of(his), IN_FEBRUARY)).isEqualTo(expected);
+		assertThat(JoiningATeam.mayJoin(List.of(his), IN_FEBRUARY)).isEqualTo(expected);
 	}
 
 	/** And inside the window entering is what joining always was, for the next season. */
 	@Test
-	void insideTheWindowEnteringIsJoining() {
-		assertThat(JoiningATeam.mayEnter(List.of(new Membership(A_TEAM, 2027, 2027, "izasao iz tima")), IN_THE_WINDOW))
+	void insideTheWindowJoiningIsForTheNextSeason() {
+		assertThat(JoiningATeam.mayJoin(List.of(new Membership(A_TEAM, 2027, 2027, "izasao iz tima")), IN_THE_WINDOW))
 				.isEqualTo(Answer.YES);
-		assertThat(JoiningATeam.mayEnter(List.of(Membership.open(A_TEAM, 2027)), IN_THE_WINDOW))
+		assertThat(JoiningATeam.mayJoin(List.of(Membership.open(A_TEAM, 2027)), IN_THE_WINDOW))
 				.isEqualTo(Answer.ALREADY_IN_A_TEAM);
 	}
 }

@@ -418,7 +418,7 @@ class TeamAdministrationWriteApi {
 	private ResponseEntity<?> making(Changed typed) {
 		ZonedDateTime now = ZonedDateTime.now(clock);
 
-		if (!SeasonClock.transferWindowOpen(now)) {
+		if (!SeasonClock.aTeamMayBeEntered(now)) {
 			return no(HttpStatus.CONFLICT, THE_WINDOW_IS_SHUT);
 		}
 
@@ -455,7 +455,7 @@ class TeamAdministrationWriteApi {
 		}
 
 		String name = typed.name().strip();
-		int season = SeasonClock.transfersTakeEffect(now);
+		int season = SeasonClock.seasonATeamIsEnteredFor(now);
 		Optional<FoundingATeam.Obstacle> obstacle = founding.obstacle(organizer.get(), name, season, now);
 
 		if (obstacle.isPresent()) {

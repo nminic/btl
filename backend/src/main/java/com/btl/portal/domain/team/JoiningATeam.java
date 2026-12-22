@@ -67,45 +67,22 @@ public final class JoiningATeam {
 	}
 
 	/**
-	 * Whether he may join, given every membership he has ever had.
+	 * Whether he may join, given every membership he has ever had: by entering a team that exists, or by
+	 * founding one, which are the two doors that ask this.
 	 *
 	 * <p>All of them and not only the open one: a membership he ended LAST season
 	 * does not stand in the way of next, and one somebody wrote ahead for a season
 	 * still to come does. Asked with the whole history, the question is about the
 	 * season rather than about today.
+	 *
+	 * <p><b>The calendar is {@link SeasonClock#aTeamMayBeEntered} and the season is
+	 * {@link SeasonClock#seasonATeamIsEnteredFor} since 22.12.2026.</b> Owner (PDL P13): „Od 1. januara
+	 * do 31. marta član koji nema tim sme da uđe u tim”, and the same day, chosen with the assistant's
+	 * recommendation, that he may also found one then and the new team gets its members' points of the
+	 * whole year. So from 1 January to 31 March a member with no team joins for the season being run;
+	 * a membership with no end, or one ended with that season, still stands in the way.
 	 */
 	public static Answer mayJoin(List<Membership> his, ZonedDateTime at) {
-		Objects.requireNonNull(his, "his");
-		Objects.requireNonNull(at, "at");
-
-		if (!SeasonClock.transferWindowOpen(at)) {
-			return Answer.THE_WINDOW_IS_SHUT;
-		}
-
-		int season = seasonHeWouldJoin(at);
-
-		return his.stream().anyMatch(one -> one.standsInTheWayOfJoiningIn(season))
-				? Answer.ALREADY_IN_A_TEAM
-				: Answer.YES;
-	}
-
-	/**
-	 * Whether he may ENTER a team that already exists, given every membership he has ever had.
-	 *
-	 * <p><b>Not {@link #mayJoin}, and the difference is one decision.</b> Owner, 22.12.2026 (PDL P13,
-	 * „Od 1. januara do 31. marta član koji nema tim sme da uđe u tim”): from 1 January to 31 March a
-	 * member with no team may still enter one, for the season being run. Founding a team is not
-	 * entering one, and nothing the owner said moves it out of the transfer window, so
-	 * {@link #mayJoin} - which the founding door asks - keeps the window alone, and this is what the
-	 * doors into an existing team ask.
-	 *
-	 * <p>„Who has no team” is the same rule as everywhere: a membership that stands in the way of the
-	 * season he would enter for ({@link Membership#standsInTheWayOfJoiningIn}). On 1 January to 31 March
-	 * that season is the one being run, so an open membership, and one ended with the season being run,
-	 * both stand in the way, while one ended with the season before does not: that member left in the
-	 * window and has no team now.
-	 */
-	public static Answer mayEnter(List<Membership> his, ZonedDateTime at) {
 		Objects.requireNonNull(his, "his");
 		Objects.requireNonNull(at, "at");
 
