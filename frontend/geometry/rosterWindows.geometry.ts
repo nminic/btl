@@ -133,6 +133,32 @@ for (const { at, name } of WIDTHS) {
   }
 }
 
+/* THE SENTENCE UNDER THE SEASONS WHERE THE FROZEN SEASONS COULD NOT BE READ (owner, 24.11.2026, PDL: „Kad ekran ne uspe da
+   pročita koje su sezone zamrznute, ispod spiska sezona piše rečenica."), asked of the screen „Članovi” until that screen
+   went (phase 5d). The harness answers what is not listed with 404, which is a failed read. */
+const { '/api/frozen-seasons': _read, ...WITHOUT_THE_FROZEN } = SAMPLE
+
+for (const at of [
+  { width: 360, text: 100 },
+  { width: 768, text: 100 },
+  { width: 1280, text: 100, height: 600 },
+] as const) {
+  test(`the sentence of the frozen seasons that could not be read stands whole under the seasons, at ${label(at)}`, async ({ open }) => {
+    const { page, probe } = await open(at, '/sr/administracija/takmicari?prikaz=svi', '.roster table tbody tr', WITHOUT_THE_FROZEN)
+
+    expect(probe.sideways).toBe(0)
+    await rowOf(page, 'Petar Lazić').getByRole('button', { name: 'Sve sezone' }).click()
+
+    const window = page.getByRole('dialog')
+    const said = window.getByText('Prošle sezone se trenutno ne mogu menjati. Pokušaj ponovo za koji minut.')
+
+    await said.scrollIntoViewIfNeeded()
+    await expect(said).toBeInViewport({ ratio: 1 })
+    await standsInside(page, '„Sve sezone” with its sentence')
+    expect(await said.evaluate((one) => one.scrollWidth - one.clientWidth), 'the sentence is cut').toBe(0)
+  })
+}
+
 /* THE WINDOWS OF PHASE 3 (owner, 19.12.2026 and 20.12.2026): the window of a statement with a line of each group, a
    payer as long as a post office prints one, and the window of a deletion a paired payment holds. At 1280, 768 and
    360, on both languages. */
