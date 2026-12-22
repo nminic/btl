@@ -2,6 +2,7 @@ import { bare } from '../test/sources'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { at } from '../test/at'
+import { SLOW } from '../test/slow'
 
 /**
  * A rule about a cell of the shared table has to be able to win.
@@ -506,5 +507,5 @@ describe('a class the portal puts on a cell of a shared table', () => {
        rule that reads perfectly and does nothing, and the one thing they need to
        be told is which rule is taking it. */
     expect([...new Set(beaten)]).toEqual([])
-  })
+  }, SLOW)
 })

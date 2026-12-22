@@ -101,6 +101,25 @@ class BalanceBookReversesASeasonTest {
 				.update();
 	}
 
+	/** A line of a bank statement, in a statement of its own. */
+	private long aStatementLine(int order) {
+		long statement = db.sql("insert into bank_statement (account, number, dated, loaded_at, loaded_by_name)"
+						+ " values ('160-0000000000000-00', ?, date '2027-11-20', " + AN_INSTANT + ", 'Blagajnik')"
+						+ " returning id")
+				.param(order).query(Long.class).single();
+
+		return db.sql("insert into bank_statement_line (statement_id, position, order_number, payer, amount, purpose,"
+						+ " season) values (?, 1, ?, 'Probni Clan', 6000.00, 'clanarina', ?) returning id")
+				.params(statement, "NALOG-" + order, SEASON).query(Long.class).single();
+	}
+
+	private void surplus(int season, long statementLine) {
+		db.sql("insert into balance_entry (competitor_id, amount, currency, reason, season, occurred_at,"
+						+ " recorded_by_name, statement_line_id) values (?, 3.00, 'EUR', 'overpayment', ?, "
+						+ AN_INSTANT + ", 'Blagajnik Probni', ?)")
+				.params(member, season, statementLine).update();
+	}
+
 	private List<String> linesOf(long competitor) {
 		return db.sql("select reason || ' ' || coalesce(season::text, '-') || ' ' || amount || ' ' || currency"
 						+ " from balance_entry where competitor_id = ? order by id")
@@ -140,6 +159,41 @@ class BalanceBookReversesASeasonTest {
 		assertThat(book.reversed(member, SEASON, Currency.EUR, false, moderator, "Moderator Probni"))
 				.contains(new Reversal(new BigDecimal("-7.00"), Currency.EUR));
 		assertThat(linesOf(member)).last().isEqualTo("reversal 2028 -7.00 EUR");
+	}
+
+	/**
+	 * THE LINE OF THE SURPLUS IS READ AMONG THE LINES OF THE SEASON, not of his whole book (review of PR 936, S2): a
+	 * surplus of another season came from the line of the statement with the greater key, and it is not the one a
+	 * reversal of this season frees.
+	 */
+	@Test
+	void theLineOfTheSurplusIsTheOneOfTheSeasonAskedAndNotOfAnotherSeason() {
+		long first = aStatementLine(1);
+		long second = aStatementLine(2);
+
+		surplus(SEASON, first);
+		surplus(SEASON + 1, second);
+
+		assertThat(second).isGreaterThan(first);
+		assertThat(book.theLineOfTheSurplusHeld(member, SEASON)).isEqualTo(first);
+	}
+
+	/**
+	 * AND AFTER THE KEY THE TRAIL REMEMBERED (V126): a cancellation left the surplus of the first payment, and the
+	 * season paid again by hand, with a surplus of no line, holds no line of the statement.
+	 */
+	@Test
+	void theLineOfASurplusAnEarlierCancellationLeftIsNotHeldByTheSeason() {
+		long first = aStatementLine(1);
+
+		surplus(SEASON, first);
+		db.sql("insert into membership_change (competitor_id, season, action, basis_before, reason, decided_by_name,"
+						+ " decided_at, book_reached) values (?, ?, 'cancelled', 'payment', 'paymentReversed',"
+						+ " 'Moderator Probni', " + AN_INSTANT + ", ?)")
+				.params(member, SEASON, book.lastLineOf(member).orElseThrow()).update();
+		line(member, "3.00", "EUR", "overpayment", null, SEASON);
+
+		assertThat(book.theLineOfTheSurplusHeld(member, SEASON)).isNull();
 	}
 
 	/** An exemption, or a payment that took nothing: the season holds nothing and nothing is written. */

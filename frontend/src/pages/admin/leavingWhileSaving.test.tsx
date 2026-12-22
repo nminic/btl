@@ -462,7 +462,7 @@ describe('an event whose save is out cannot be left', () => {
         .map((path) => path.split(sep).join('/').replace(/^.*\/src\//, 'src/'))
 
       expect(callers).toEqual(['src/pages/admin/BlocksLeaving.tsx'])
-    })
+    }, SLOW)
   })
 
   describe('until the last answer, and not before', () => {

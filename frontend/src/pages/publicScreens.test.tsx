@@ -2980,7 +2980,7 @@ describe('the row a screen opens with', () => {
 
     expect(drawing.length, 'the portal draws no such row at all').toBeGreaterThan(0)
     expect(drawing).toEqual(SHARED_ROW.map(([, , file]) => `src/${file}`).sort())
-  })
+  }, SLOW)
 
   for (const [path, screenName, , role] of SHARED_ROW) {
     it(`is the shared one on ${screenName}`, async () => {

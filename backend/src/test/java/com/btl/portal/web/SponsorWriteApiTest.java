@@ -311,6 +311,11 @@ class SponsorWriteApiTest {
 		db.sql("insert into sponsor_logo_cut (sponsor_id, place, photo_id) values (?, 'box', ?)").params(main, boxCut)
 				.update();
 
+		/* AND ONE SENT BEFORE THE CUTS WERE MADE (V123): a logo and no row of a cut at all, so both of its addresses
+		   are the logo itself. Without it the box of the list is only ever read off a sponsor that has a box cut
+		   (review of PR 933, S1). */
+		db.sql("update sponsor set logo_id = ? where id = ?").params(aPhotoRow(), planinar).update();
+
 		JsonNode list = body(all(OVER_THE_SPONSORS));
 		JsonNode first = list.get(0);
 		String digest = db.sql("select digest from photo where id = (select logo_id from sponsor where id = ?)")
@@ -339,6 +344,15 @@ class SponsorWriteApiTest {
 		assertThat(second.get("stripLogo").isNull()).isTrue();
 		assertThat(second.path("inStrip").asBoolean()).isTrue();
 		assertThat(second.path("inRotation").asBoolean()).isFalse();
+
+		JsonNode third = list.get(2);
+		String uncut = db.sql("select digest from photo where id = (select logo_id from sponsor where id = ?)")
+				.param(planinar).query(String.class).single();
+
+		assertThat(third.path("id").asLong()).isEqualTo(planinar);
+		assertThat(third.path("logo").asString()).isEqualTo("/api/photos/" + uncut);
+		assertThat(third.path("boxLogo").asString()).isEqualTo("/api/photos/" + uncut);
+		assertThat(third.path("stripLogo").asString()).isEqualTo("/api/photos/" + uncut);
 
 		assertThat(Answers.fieldsOf(first)).isEqualTo(Answers.servedFields("sponsors/all.json"));
 	}
