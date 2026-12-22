@@ -93,7 +93,7 @@ describe('the way to propose a team', () => {
      it, and after the cards: nothing of it stands above them. On a day in the window and on one out of it. */
   it.each([
     ['in the window', DAY, /^Prijavi tim$/],
-    ['out of it', '2027-06-01', /^Tim se osniva u prelaznom roku/],
+    ['out of it', '2027-06-01', /^Tim se osniva od 21\. novembra do 31\. marta/],
   ] as const)('stands under the table of the teams, %s', async (_when, day, words) => {
     renderAt('/sr/timovi', 'competitor', '000002', undefined, day)
 
@@ -119,7 +119,7 @@ describe('the way to propose a team', () => {
 
     await screen.findByRole('table')
     expect(screen.queryByText('Prijavi tim')).toBeNull()
-    expect(screen.queryByText(/^Tim se osniva u prelaznom roku/)).toBeNull()
+    expect(screen.queryByText(/^Tim se osniva od 21\. novembra do 31\. marta/)).toBeNull()
   })
 
   it('is not offered to a member who already has one', async () => {
@@ -211,7 +211,8 @@ describe('the way to propose a team', () => {
     await screen.findByRole('table', { name: 'Timovi' })
 
     expect(screen.queryByRole('link', { name: /^Prijavi\s+tim$/ })).toBeNull()
-    expect(screen.getByText(/od 21. novembra do 31. decembra/)).toBeVisible()
+    /* Since 22.12.2026 a member with no team founds one from 21 November to 31 March (owner, PDL P13). */
+    expect(screen.getByText(/od 21\. novembra do 31\. marta/)).toBeVisible()
 
     await router.navigate('/sr/novi-tim')
 
@@ -231,7 +232,7 @@ describe('the way to propose a team', () => {
 
     await screen.findByRole('table', { name: 'Timovi' })
 
-    expect(screen.queryByText(/od 21. novembra do 31. decembra/)).toBeNull()
+    expect(screen.queryByText(/od 21\. novembra do 31\. marta/)).toBeNull()
     expect(screen.queryByRole('link', { name: /^Prijavi\s+tim$/ })).toBeNull()
   })
 

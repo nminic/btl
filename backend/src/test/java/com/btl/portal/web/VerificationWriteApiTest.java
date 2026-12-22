@@ -1850,30 +1850,31 @@ class VerificationWriteApiTest {
 	}
 
 	/**
-	 * THE SEASON IS THE ONE TRANSFERS TAKE EFFECT IN, AND THE PORTAL HAS ALREADY GOT THIS
-	 * WRONG ONCE.
+	 * THE SEASON IS THE ONE A TEAM IS ENTERED FOR AT THE DECISION, WHICH IN MARCH IS THE ONE BEING RUN.
 	 *
-	 * <p>{@link SeasonClock#transfersTakeEffect} carries the measurement: „a team proposal
-	 * sent in December and approved on 5 January wrote the RUNNING season, and the team
-	 * counted that member's results from the middle of it" (06.09.2026). The clock stands in
-	 * March precisely so the two answers differ, and both numbers are asserted rather than
-	 * only the right one - otherwise this reads as „some season was written".
+	 * <p>Until 22.12.2026 this case stood on the opposite: approved in March, the team and its founder
+	 * started in the NEXT season ({@link SeasonClock#transfersTakeEffect}), and the measurement behind it
+	 * was that a team counted a member's results from the middle of a season (06.09.2026). The owner then
+	 * let a member with no team found one from 1 January to 31 March, the new team getting its members'
+	 * points of the whole year (PDL P13, the additions to „Od 1. januara do 31. marta član koji nema tim
+	 * sme da uđe u tim”), so a team approved on 15 March 2027 is a team of 2027 and its founder runs for
+	 * it from 2027. The clock still stands where the two answers differ, and both are asserted.
 	 */
 	@Test
-	void theTeamAndItsFounderBothStartInTheSeasonTransfersTakeEffectIn() throws Exception {
+	void theTeamAndItsFounderBothStartInTheSeasonATeamIsEnteredFor() throws Exception {
 		assertThat(SeasonClock.transfersTakeEffect(IN_MARCH.atZone(SeasonClock.ZONE)))
 				.isEqualTo(STARTS_IN);
-		assertThat(SeasonClock.seasonBeingPaidFor(IN_MARCH.atZone(SeasonClock.ZONE)))
+		assertThat(SeasonClock.seasonATeamIsEnteredFor(IN_MARCH.atZone(SeasonClock.ZONE)))
 				.isEqualTo(STILL_RUNNING);
 
 		assertThat(answer(TEAMS_MODERATOR, bojansTeam, true, null)).isEqualTo(200);
 
 		assertThat(db.sql("select first_season from team where name = ?")
-				.param(THE_TEAM).query(Integer.class).single()).isEqualTo(STARTS_IN);
+				.param(THE_TEAM).query(Integer.class).single()).isEqualTo(STILL_RUNNING);
 
 		assertThat(db.sql("select m.season_from from team_membership m join team t"
 						+ " on t.id = m.team_id where t.name = ?")
-				.param(THE_TEAM).query(Integer.class).single()).isEqualTo(STARTS_IN);
+				.param(THE_TEAM).query(Integer.class).single()).isEqualTo(STILL_RUNNING);
 	}
 
 	@Test

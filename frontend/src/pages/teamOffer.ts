@@ -1,5 +1,5 @@
 import { teamOf } from '../data/derive'
-import { inYearlyWindow } from '../data/season'
+import { aTeamMayBeEntered } from '../data/season'
 
 /**
  * What the teams offer whoever is reading, about founding a team of his own: the button „Prijavi tim”,
@@ -30,5 +30,8 @@ export function whatTheTeamsOffer(
     return 'nothing'
   }
 
-  return inYearlyWindow(today) ? 'button' : 'sentence'
+  /* The window, and since 22.12.2026 also 1 January to 31 March: a member with no team may found one
+     then too (owner, PDL P13, the additions to „Od 1. januara do 31. marta član koji nema tim sme da uđe
+     u tim”). */
+  return aTeamMayBeEntered(today) ? 'button' : 'sentence'
 }
