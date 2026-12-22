@@ -440,8 +440,12 @@ class BackupCopyTest extends DatabaseTest {
 		assertThat(check(work).getExitCode()).as("the floor: the copy as made opens").isZero();
 
 		ok("cp " + work + "/copy.gpg " + work + "/whole.gpg");
-		ok("size=$(stat -c %s " + work + "/copy.gpg); printf 'Z' | dd of=" + work
-				+ "/copy.gpg bs=1 seek=$((size - 40)) conv=notrunc 2>/dev/null");
+		/* The byte is turned into another one, and not written over with a letter it may already be: the copy is
+		   encrypted, so one run in 256 found the letter there, changed nothing, and gpg rightly opened it. */
+		ok("at=$(($(stat -c %s " + work + "/copy.gpg) - 40)); was=$(od -An -tu1 -j $at -N 1 " + work
+				+ "/copy.gpg | tr -d ' '); printf \"\\\\$(printf %03o $((was ^ 1)))\" | dd of=" + work
+				+ "/copy.gpg bs=1 seek=$at conv=notrunc 2>/dev/null; ! cmp -s " + work + "/whole.gpg " + work
+				+ "/copy.gpg");
 		ExecResult changed = check(work);
 		assertThat(changed.getExitCode()).isEqualTo(1);
 		assertThat(changed.getStderr()).contains("gpg refused");
