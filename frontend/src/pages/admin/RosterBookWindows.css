@@ -1,0 +1,136 @@
+@import '../../styles/table.css';
+
+/* THE WINDOWS „PREPORUKE” AND „ISTORIJA BALANSA” (phase 5b): a table where the sheet has room for its columns, and below
+   that every line in two rows, what and how much, then the balance after and who wrote it (the draft of phase 5: „Na
+   telefonu je svaka stavka u dva reda”). Asked of the box the table stands in, as the table of the screen asks it
+   (`TwoLines.css`), so the sheet decides and not the window. */
+.roster-book {
+  container-type: inline-size;
+  margin-block-start: var(--space-12);
+}
+
+.roster-book__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.roster-book__table th {
+  color: var(--text-muted);
+  font-weight: 600;
+  text-align: start;
+  padding: var(--space-4) var(--space-6);
+  border-block-end: 1px solid var(--border);
+}
+
+.roster-book__table td {
+  padding: var(--space-6);
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.roster-book__table .roster-book__money {
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* „posle:” is the head of the column on a card, where the head is not drawn. */
+.roster-book__label {
+  display: none;
+}
+
+@container (width < 30em) {
+  .roster-book__table,
+  .roster-book__table tbody {
+    display: block;
+  }
+
+  .roster-book__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* TWO ROWS: what and how much on the first, the day, the balance after and who on the second. The change takes the
+     whole width but the amount's (at most 7rem, „−12.750,00 EUR”), so the day never fits beside them and starts the
+     second row, and a change of many words wraps in the width of the sheet and not in a column. */
+  .roster-book__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-8);
+    padding-block: var(--space-6);
+    border-block-end: 1px solid var(--border);
+  }
+
+  .roster-book__table td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .roster-book__what {
+    flex: 1 1 calc(100% - 7rem - var(--space-8));
+    min-width: 0;
+  }
+
+  .roster-book__table .roster-book__money {
+    flex: 0 0 auto;
+    text-align: end;
+  }
+
+  .roster-book__on,
+  .roster-book__table .roster-book__after,
+  .roster-book__who {
+    color: var(--text-muted);
+    text-align: start;
+    /* After what and how much, whatever the order of the cells. */
+    order: 1;
+  }
+
+  .roster-book__who {
+    margin-inline-start: auto;
+  }
+
+  .roster-book__label {
+    display: inline;
+  }
+
+  /* A member brought in: the name and the reward on one row, the standing under them. */
+  .roster-book__standing {
+    flex: 1 0 100%;
+    order: 1;
+    color: var(--text-muted);
+  }
+}
+
+/* THE BODY OF BOTH WINDOWS STANDS IN A BOX OF ONE HEIGHT, whether it holds the grey rows of a read that is out, the words of
+   one that failed or the book itself, so „Zatvori” under it stays where the first frame put it when the answer arrives (the
+   draft of phase 5: „da se ne pomera kad podaci stignu”). `block-size` and `max-block-size` are the same length, and a
+   longer book scrolls inside the box and does not push the button down. */
+.roster-book__window {
+  block-size: min(24rem, 55dvh);
+  max-block-size: min(24rem, 55dvh);
+  overflow-y: auto;
+}
+
+.roster-book__quiet {
+  color: var(--text-muted);
+}
+
+.roster-book__grey {
+  display: grid;
+  gap: var(--space-8);
+  margin-block-start: var(--space-12);
+}
+
+/* A row as tall as a line of the book on a card (two lines of text and the padding round them). */
+.roster-book__grey-row {
+  display: block;
+  block-size: 3rem;
+  border-radius: var(--radius-8);
+  background: var(--border);
+}

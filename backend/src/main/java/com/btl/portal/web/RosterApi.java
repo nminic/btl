@@ -90,6 +90,13 @@ class RosterApi {
 	 */
 	static final int DAYS_BETWEEN_TWO_REMINDERS = 14;
 
+	/**
+	 * WHO IS ON THE SCREEN, over {@code competitor c} left joined to his {@code account a}: whoever registered himself or
+	 * was given a number, and never the history of races (see the head of this class). Read by the list and by the
+	 * routes of one row ({@link RosterBookApi}), so a row the list does not hold is not there for them either.
+	 */
+	static final String ON_THE_ROSTER = "(c.member_number is not null or a.id is not null)";
+
 	/** The five kinds of the work list (owner, 19.12.2026: „Uplate, Biografije, Fotografije, Nepotvrđene
 	 *  prijave, Podsetnici”). */
 	static final String PAYMENT = "payment";
@@ -200,10 +207,16 @@ class RosterApi {
 	 *                     payment: what the bank showed where it is kept ({@code payment.received}), and
 	 *                     otherwise what the price list charged with its fee (V42)
 	 * @param paidCurrency the money {@code paid} is in
+	 * @param reduced      only on a season held on a payment: whether the administration accepted it short, „pun iznos”
+	 *                     or „umanjen iznos” of the filter „Stanje uplate” (owner, 21.12.2026, N8: „server uz članstvo
+	 *                     šalje da li je prihvaćen manjak … jer se uplata dopunjena balansom i prihvaćen manjak inače ne
+	 *                     razlikuju”). Answered by {@link BalanceBook#seasonsAcceptedShort}, the home of what a season
+	 *                     holds against the book
 	 */
 	record Held(int season, String basis, boolean ranked,
 			@JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal paid,
-			@JsonInclude(JsonInclude.Include.NON_NULL) String paidCurrency) {
+			@JsonInclude(JsonInclude.Include.NON_NULL) String paidCurrency,
+			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean reduced) {
 	}
 
 	/**
@@ -254,6 +267,8 @@ class RosterApi {
 	 * @param changes      every act on a season of his, in the order they were done
 	 * @param expected     what he sends for the season on sale, the fee included (as {@link PaymentsDueApi})
 	 * @param price        the membership without the fee, which a balance is measured against
+	 * @param referrals    how many he brought in who ever held a membership ({@link TheMembersHeBroughtIn})
+	 * @param balanceHistory whether his book has any line, so the balance opens its history
 	 * @param phone        as he wrote it: the screen tidies the display and never the datum (owner,
 	 *                     19.12.2026: „Telefon: sređuje se samo prikaz”)
 	 * @param invitation   {@code due}, {@code passwordSet} or {@code noAccount}, as {@link MembersApi}
@@ -285,6 +300,7 @@ class RosterApi {
 			@JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal price,
 			@JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal balance,
 			@JsonInclude(JsonInclude.Include.NON_NULL) Integer referrals,
+			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean balanceHistory,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String phone,
 			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean viber,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String invitation,
@@ -336,7 +352,7 @@ class RosterApi {
 		LocalDate today = now.withZoneSameInstant(SeasonClock.ZONE).toLocalDate();
 
 		List<Row> rows = rows(now);
-		Map<Long, List<Held>> held = held();
+		Map<Long, List<Held>> held = held(rights.money() ? book.seasonsAcceptedShort() : Map.of());
 		Map<Long, List<Paid>> paid = rights.money() ? paid() : Map.of();
 		Map<Long, List<Change>> changes = rights.money() ? changes() : Map.of();
 		Map<Long, List<StatementApi.Line>> paired = statements.paired();
@@ -385,6 +401,7 @@ class RosterApi {
 					price == null ? null : price.amount(),
 					rights.money() ? books.get(one.id()).amount() : null,
 					rights.money() ? one.referrals() : null,
+					rights.money() ? one.hasBook() : null,
 					rights.members() ? one.phone() : null,
 					rights.members() ? one.viber() : null,
 					rights.members() ? one.invitation() : null,
@@ -424,7 +441,7 @@ class RosterApi {
 	private record Row(long id, String memberNumber, String firstName, String lastName, String gender,
 			int birthYear, String city, String countryCode, String phone, boolean viber, boolean bioApproved,
 			boolean photoApproved, LocalDate registeredOn, Instant registeredAt, String invitation,
-			boolean emailConfirmed, Instant linkRanOut, int referrals) {
+			boolean emailConfirmed, Instant linkRanOut, int referrals, boolean hasBook) {
 	}
 
 	private List<Row> rows(ZonedDateTime now) {
@@ -446,14 +463,21 @@ class RosterApi {
 						+ "     where t.account_id = a.id and t.expires_at > :now)"
 						+ "  then (select max(t.expires_at) from email_verification_token t where t.account_id = a.id)"
 						+ "  end as link_ran_out,"
-						+ " (select count(*) from competitor r where r.referred_by = c.id) as referrals"
+						/* WHOM HE BROUGHT IN, COUNTED IN THE ONE HOME (`TheMembersHeBroughtIn`): those who ever held a
+						   membership, as the member's own answer counts them (owner, 21.12.2026, P1). Until phase 5b this
+						   counted everybody who came through the link. */
+						+ " " + TheMembersHeBroughtIn.countOf("c.id") + " as referrals,"
+						/* WHETHER HIS BOOK HAS ANY LINE, which decides whether his balance opens its history: „balans je veza
+						   čim knjiga ima bar jednu stavku” (the draft of phase 5, accepted 21.12.2026), so a balance of
+						   nought earned and spent opens it and one that never moved does not. */
+						+ " exists(select 1 from balance_entry line where line.competitor_id = c.id) as has_book"
 						+ " from competitor c"
 						+ " left join account a on a.competitor_id = c.id"
 						+ " left join place town on town.id = c.place_id"
 						+ " left join country town_country on town_country.id = town.country_id"
 						+ " left join country typed_country on typed_country.id = c.country_id"
 						/* WHOEVER REGISTERED HIMSELF OR WAS GIVEN A NUMBER, and never the history of races. */
-						+ " where c.member_number is not null or a.id is not null"
+						+ " where " + ON_THE_ROSTER
 						+ " order by c.member_number nulls last, a.created_at desc nulls last, c.id desc")
 				.param("now", OffsetDateTime.ofInstant(now.toInstant(), ZoneOffset.UTC))
 				.query((row, i) -> {
@@ -469,13 +493,13 @@ class RosterApi {
 							registeredAt == null ? null
 									: LocalDate.ofInstant(registeredAt, SeasonClock.ZONE),
 							registeredAt, row.getString(15), row.getBoolean(16),
-							ranOut == null ? null : ranOut.toInstant(), row.getInt(18));
+							ranOut == null ? null : ranOut.toInstant(), row.getInt(18), row.getBoolean(19));
 				})
 				.list();
 	}
 
 	/** Every season every competitor holds, oldest first, with what arrived for a season held on a payment. */
-	private Map<Long, List<Held>> held() {
+	private Map<Long, List<Held>> held(Map<Long, Set<Integer>> acceptedShort) {
 		Map<Long, List<Held>> held = new HashMap<>();
 
 		db.sql("select m.competitor_id, m.season, m.basis, " + WhenASeasonWasActivated.of("m") + ","
@@ -489,7 +513,10 @@ class RosterApi {
 				.query((row, i) -> held.computeIfAbsent(row.getLong(1), any -> new ArrayList<>())
 						.add(new Held(row.getInt(2), row.getString(3),
 								WhenASeasonWasActivated.ranks(row.getInt(2), row.getTimestamp(4)),
-								row.getBigDecimal(5), row.getString(6))))
+								row.getBigDecimal(5), row.getString(6),
+								"payment".equals(row.getString(3))
+										? acceptedShort.getOrDefault(row.getLong(1), Set.of()).contains(row.getInt(2))
+										: null)))
 				.list();
 
 		return held;

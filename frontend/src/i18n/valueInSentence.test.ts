@@ -287,6 +287,7 @@ describe('a sentence with a value put into it', () => {
          and a group with the chosen season in figures (`rosterScreen.panel.filter.*`, `rosterScreen.panel.group.*`), and
          its chip and the chip of the sort carry the same words. None has a case to be wrong in. */
       '? (Roster.tsx)',
+      '? (RosterBookWindows.tsx)',
       '? (RosterPanel.tsx)',
       '? (RosterWindows.tsx)',
       /* The panel over a run from the calendar, moved unchanged out of `ReviewQueue.tsx` into the module both screens of
@@ -733,6 +734,16 @@ describe('a sentence with a value put into it', () => {
          number of referrals and the days a registration has waited, each a value put into its sentence. */
       'rosterScreen.actionOf',
       'rosterScreen.activateTitle',
+      /* AND OF PHASE 5b: the windows „Preporuke” and „Istorija balansa”, the season, the name, the amount of today and
+         the season and the money a line of the book names. */
+      'rosterScreen.balanceToday <- money',
+      'rosterScreen.bookSays.conversionIn',
+      'rosterScreen.bookSays.conversionOut',
+      'rosterScreen.bookSays.membership',
+      'rosterScreen.bookSays.overpayment',
+      'rosterScreen.bookSays.referral',
+      'rosterScreen.bookSays.reversalGiven',
+      'rosterScreen.bookSays.reversalTaken',
       'rosterScreen.buysSeason',
       'rosterScreen.confirmReliable',
       'rosterScreen.correctPick',
@@ -758,12 +769,14 @@ describe('a sentence with a value put into it', () => {
       'rosterScreen.historyPaidCancelled <- formatNumericDate, money',
       'rosterScreen.historyReactivated',
       /* When a letter last went, in the box over the age of a registration (owner, 19.12.2026, phase 4). */
+      'rosterScreen.historyTitle',
       'rosterScreen.lastSentAt <- formatMoment',
       'rosterScreen.letterSent',
       'rosterScreen.lineInWindow <- formatNumericDate',
       'rosterScreen.lineInWindow <- formatNumericDate, money',
       'rosterScreen.lineSeason',
       'rosterScreen.lineSeveral',
+      'rosterScreen.memberIn',
       'rosterScreen.membershipOf',
       'rosterScreen.moderationTitle',
       /* The day the work list takes a man next, said first and in no case, after the letter that went when his address
@@ -773,6 +786,9 @@ describe('a sentence with a value put into it', () => {
          registration after „od” and „do”, in figures; the name of a filter or of a town after „Ukloni”, which has no case
          to be wrong in where it is a name; and how many the button of a telephone shows, in figures before „takmičara”,
          which is the same word for one, a few and many. */
+      'rosterScreen.notMemberIn',
+      'rosterScreen.openHistoryOf',
+      'rosterScreen.openReferralsOf',
       'rosterScreen.panel.buttonWith <- formatNumber',
       'rosterScreen.panel.from <- formatNumericDate',
       'rosterScreen.panel.removeFilter',
@@ -787,8 +803,11 @@ describe('a sentence with a value put into it', () => {
       'rosterScreen.recordingErrorSays.feeExempt',
       'rosterScreen.recordingErrorSays.payment',
       'rosterScreen.referrals',
+      'rosterScreen.referralsTitle',
       'rosterScreen.registeredLine <- formatNumericDate',
+      'rosterScreen.rewardsOfTheDeleted',
       'rosterScreen.seasonsTitle',
+      'rosterScreen.standingHead',
       'rosterScreen.unconfirmedFor',
       'rosterScreen.viberOf',
       'rosterScreen.viberOff',

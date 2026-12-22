@@ -109,11 +109,28 @@ describe('the standing of a season, as the first line of the column Članstvo sa
     ])
   })
 
-  it('a season held has no standing of a payment, „pun” and „umanjen” waiting for the owner', () => {
-    const held = row({ competitorId: 1, memberships: [{ season, basis: 'feeExempt', ranked: true }] })
+  it('a season held on a payment is „pun” or „umanjen” as the server says, and an exemption or a balance is neither (N8)', () => {
+    const exempt = row({ competitorId: 1, memberships: [{ season, basis: 'feeExempt', ranked: true }] })
+    const onBalance = row({ competitorId: 2, memberships: [{ season, basis: 'balance', ranked: true }] })
+    const full = row({ competitorId: 3, memberships: [{ season, basis: 'payment', ranked: true, paid: 4800, reduced: false }] })
+    const reduced = row({ competitorId: 4, memberships: [{ season, basis: 'payment', ranked: true, paid: 4200, reduced: true }] })
+    /* THE SEASON CHOSEN AND NOT ANOTHER: reduced in the season before, full in this one. */
+    const twoSeasons = row({
+      competitorId: 5,
+      memberships: [
+        { season: season - 1, basis: 'payment', ranked: true, paid: 4200, reduced: true },
+        { season, basis: 'payment', ranked: true, paid: 4800, reduced: false },
+      ],
+    })
 
-    expect(valuesOf('payment', held, season)).toEqual([])
-    expect(standingOf(held, season)).toBe('feeExempt')
+    expect([exempt, onBalance, full, reduced, twoSeasons].map((one) => valuesOf('payment', one, season))).toEqual([
+      [],
+      [],
+      ['full'],
+      ['reduced'],
+      ['full'],
+    ])
+    expect(standingOf(exempt, season)).toBe('feeExempt')
   })
 })
 

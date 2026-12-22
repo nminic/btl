@@ -32,6 +32,7 @@
       "price": 4800,
       "balance": 0,
       "referrals": 1,
+      "balanceHistory": true,
       "phone": "+381 60 123 4000",
       "viber": true,
       "invitation": "passwordSet",
@@ -86,6 +87,7 @@
       "price": 40,
       "balance": 0,
       "referrals": 0,
+      "balanceHistory": false,
       "phone": "+387 65 123 456",
       "viber": false,
       "invitation": "passwordSet",
@@ -128,6 +130,7 @@
       "price": 4800,
       "balance": 600,
       "referrals": 4,
+      "balanceHistory": true,
       "phone": "064-555-1212",
       "viber": true,
       "invitation": "passwordSet",
@@ -167,7 +170,8 @@
           "basis": "payment",
           "ranked": true,
           "paid": 4200,
-          "paidCurrency": "RSD"
+          "paidCurrency": "RSD",
+          "reduced": true
         }
       ],
       "payments": [
@@ -186,6 +190,7 @@
       "price": 4800,
       "balance": 0,
       "referrals": 0,
+      "balanceHistory": false,
       "phone": "063 111 2233",
       "viber": false,
       "invitation": "passwordSet",
@@ -220,7 +225,8 @@
           "basis": "payment",
           "ranked": true,
           "paid": 4800,
-          "paidCurrency": "RSD"
+          "paidCurrency": "RSD",
+          "reduced": false
         }
       ],
       "payments": [
@@ -257,6 +263,7 @@
       "price": 4800,
       "balance": 1200,
       "referrals": 2,
+      "balanceHistory": true,
       "phone": "+381641234567",
       "viber": true,
       "invitation": "passwordSet",
@@ -321,6 +328,7 @@
       "price": 40,
       "balance": 12.75,
       "referrals": 1,
+      "balanceHistory": true,
       "phone": "+385 91 234 5678",
       "viber": true,
       "invitation": "passwordSet",
@@ -355,7 +363,8 @@
           "basis": "payment",
           "ranked": true,
           "paid": 43,
-          "paidCurrency": "EUR"
+          "paidCurrency": "EUR",
+          "reduced": false
         }
       ],
       "payments": [
@@ -374,6 +383,7 @@
       "price": 40,
       "balance": 30,
       "referrals": 3,
+      "balanceHistory": true,
       "phone": "+382 67 123 456",
       "viber": true,
       "invitation": "due",
@@ -423,6 +433,7 @@
       "price": 4800,
       "balance": 0,
       "referrals": 0,
+      "balanceHistory": false,
       "phone": "0621230045",
       "viber": true,
       "invitation": "passwordSet",
@@ -463,6 +474,7 @@
       "price": 4800,
       "balance": 0,
       "referrals": 0,
+      "balanceHistory": false,
       "viber": false,
       "invitation": "passwordSet",
       "emailConfirmed": false,
@@ -508,6 +520,7 @@
       "price": 4800,
       "balance": 0,
       "referrals": 0,
+      "balanceHistory": false,
       "phone": "+381 65 444 1234",
       "viber": false,
       "invitation": "passwordSet",
