@@ -814,6 +814,177 @@ describe('a held letter in the windows of the work list (owner, 21.12.2026, PDL 
 
     expect(within(window).queryAllByRole('textbox')).toEqual([])
   }, SLOW)
+  /* (g) The half second is measured from a new item and from nothing else, and (the S1 of the reviews of PRs 951 and 952) a
+     task decided with the pointer leaves no letter in the hand. Three reports, so the third is the one a hand meets after a
+     keyboard decision and a pointer decision. */
+  const A3 = run({ id: '511', date: '2026-07-06', memberNumber: BOJAN.memberNumber, who: 'Cilka Treća', subject: R1.name, raceId: R1.id, raceDate: R1.date, seconds: 3800 })
+  const sixtyMs = (): Promise<void> => act(() => new Promise<void>((done) => setTimeout(done, 60)))
+  const approveOf = (window: HTMLElement): HTMLElement => must(window.querySelector<HTMLElement>('[data-key="o"]'), 'the approval of the window')
+
+  /** Watches for the next task to stand on the page and asks for one frame, in which a letter is pressed: before the frame that draws it. */
+  function pressInTheFrameAfter(stands: () => boolean, at: () => EventTarget = () => document, frames = 1): () => void {
+    const press = (left: number): void => {
+      requestAnimationFrame(() => {
+        if (left > 1) {
+          press(left - 1)
+        } else {
+          at().dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true }))
+        }
+      })
+    }
+    const watch = new MutationObserver(() => {
+      if (stands()) {
+        watch.disconnect()
+        press(frames)
+      }
+    })
+
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true })
+
+    return () => watch.disconnect()
+  }
+
+  it('counts the first O at a task after a task decided with the pointer as a first press, though an O decided the one before that', async () => {
+    const user = setupUser()
+    const server = theServer([A, B, A3])
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+    await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+    await drawn()
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    await screen.findByText('1 od 2 u radnoj listi', { exact: false })
+    await drawn()
+    await halfASecond()
+    /* The second task is decided with the pointer, a second after the O. */
+    await user.click(approveOf(screen.getByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })))
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(2))
+    await screen.findByText('1 od 1 u radnoj listi', { exact: false })
+    await drawn()
+    await sixtyMs()
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(3))
+  }, SLOW)
+
+  it('counts another letter in the first moments of the next task as a press of its own: V opens the box of the reason', async () => {
+    const { user, server } = await theFirstReportDrawn()
+
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    await screen.findByText('2 od 6 u radnoj listi', { exact: false })
+    await drawn()
+    await sixtyMs()
+    await user.keyboard('v')
+    expect(await screen.findByRole('textbox', { name: /Razlog odbijanja/ })).toBeInTheDocument()
+    expect(writes(server.asked)).toHaveLength(1)
+  }, SLOW)
+
+  it('hears nothing in the frame in which the next task stands, and hears the task after the second frame', async () => {
+    const user = setupUser()
+    const server = theServer([A, B, A3])
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+    await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+    await drawn()
+    const stop = pressInTheFrameAfter(() => screen.queryByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })?.textContent?.includes('Bojan Drugi') === true)
+
+    /* The pointer, so that no quick second press of an O stands in for the frames. */
+    await user.click(approveOf(screen.getByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })))
+    await screen.findByText('1 od 2 u radnoj listi', { exact: false })
+    await drawn()
+    stop()
+    expect(writes(server.asked)).toHaveLength(1)
+
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(2))
+  }, SLOW)
+
+  it('lets a hand that walks over the comments already on the page decide the one it reaches at once: an arrow, then O', async () => {
+    const D1 = { ...D, id: '520', date: '2026-07-03', body: 'Prvi komentar koji čeka.' }
+    const D2 = { ...D, id: '521', date: '2026-07-04', body: 'Drugi komentar koji čeka.' }
+    const user = setupUser()
+    const server = theServer([D1, D2, D])
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Komentari na čekanju: ${E1.name}, 3` }))
+    const window = await screen.findByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })
+
+    must(within(window).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'the first card').focus()
+    await drawn()
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    await waitFor(() => expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })).not.toHaveTextContent(D1.body))
+    await drawn()
+    await halfASecond()
+    /* The next card has stood for more than half a second: the arrow brings the focus to the one after it, on the page all along. */
+    await user.keyboard('{ArrowDown}')
+    expect(must(document.activeElement, 'the focus')).toHaveTextContent(D.body)
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(2))
+    expect(writes(server.asked)[1]?.path).toBe('/api/verification/504/decision')
+  }, SLOW)
+
+  it('measures the half second of the comments from the next comment shown and not from the window put on the page', async () => {
+    const D1 = { ...D, id: '520', date: '2026-07-03', body: 'Prvi komentar koji čeka.' }
+    const D2 = { ...D, id: '521', date: '2026-07-04', body: 'Drugi komentar koji čeka.' }
+    const user = setupUser()
+    const server = theServer([D1, D2, D])
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Komentari na čekanju: ${E1.name}, 3` }))
+    const window = await screen.findByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })
+
+    must(within(window).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'the first card').focus()
+    await drawn()
+    /* The window has stood for more than half a second when the first comment is decided. */
+    await halfASecond()
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    await waitFor(() => expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })).not.toHaveTextContent(D1.body))
+    await drawn()
+    await sixtyMs()
+    await user.keyboard('o')
+    await drawn()
+    expect(writes(server.asked)).toHaveLength(1)
+  }, SLOW)
+
+  it('hears nothing in the frame in which the next comment stands, and counts the first O after a comment decided with the pointer', async () => {
+    const D1 = { ...D, id: '520', date: '2026-07-03', body: 'Prvi komentar koji čeka.' }
+    const D2 = { ...D, id: '521', date: '2026-07-04', body: 'Drugi komentar koji čeka.' }
+    const user = setupUser()
+    const server = theServer([D1, D2, D])
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Komentari na čekanju: ${E1.name}, 3` }))
+    const window = await screen.findByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })
+
+    must(within(window).getAllByRole('button', { name: /^Odobri/ })[0]?.closest<HTMLElement>('[tabindex]'), 'the first card').focus()
+    await drawn()
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    await waitFor(() => expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })).not.toHaveTextContent(D1.body))
+    await drawn()
+    await halfASecond()
+
+    /* The second comment is decided with the pointer, and an O pressed in the frame after the third stands is heard by nothing. */
+    const stop = pressInTheFrameAfter(
+      () => screen.queryByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })?.textContent?.includes(D2.body) === false,
+      () => document.activeElement ?? document.body,
+    )
+
+    await user.click(must(within(screen.getByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })).getAllByRole('button', { name: /^Odobri/ })[0], 'its approval'))
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(2))
+    await waitFor(() => expect(screen.getByRole('dialog', { name: `Komentari na čekanju: ${E1.name}` })).not.toHaveTextContent(D2.body))
+    await drawn()
+    stop()
+    expect(writes(server.asked)).toHaveLength(2)
+
+    /* Shown, and no letter in the hand: the first O decides the last comment even in its first moments. */
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(3))
+  }, SLOW)
 })
 
 describe('a deletion', () => {

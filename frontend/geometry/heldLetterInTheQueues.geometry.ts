@@ -235,8 +235,8 @@ for (const at of SCREENS) {
     await page.waitForTimeout(150)
     expect(sent).toHaveLength(1)
 
-    /* Drawn, but a second press of the letter that decided the card before, in the first moments: not counted. */
-    await page.waitForTimeout(100)
+    /* Drawn, but a second press of the letter that decided the card before, in the first moments: not counted. The half second is
+       counted from the window put on the page, so no pause is added here that a slow machine could stretch past it. */
     await page.keyboard.press('o')
     await page.waitForTimeout(150)
     expect(sent).toHaveLength(1)

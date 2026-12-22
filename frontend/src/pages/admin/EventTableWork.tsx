@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { SYMBOL } from '../../app/actionSymbol'
 import { ActionButton } from '../../components/ActionButton'
 import { AddressesAsLinks } from '../../components/AddressesAsLinks'
@@ -27,7 +27,8 @@ import { KEY, useRunDecisions, writtenFrom, type Fixing } from './runDecision'
 import { AmendPanel, ProofPicture } from './RunPanels'
 import { aRefusal, anApproval, anApprovalWith } from './verificationWrites'
 import { WhatTheServerSaid } from './WhatTheServerSaid'
-import { hand, isTheQuickSecondPress, theLetterThatCameBefore, windowLeft } from './lettersHand'
+import { hand, isTheQuickSecondPress, putTheLetterDown, theLetterThatCameBefore, windowLeft } from './lettersHand'
+import { useTheLettersOfAQueue } from './useTheLettersOfAQueue'
 import '../../styles/outsideLink.css'
 
 /*
@@ -90,7 +91,12 @@ function useTheKeysOfTheWindow() {
   return useCallback((body: HTMLDivElement) => {
     let drawn = false
     let shownAt = 0
-    const before = theLetterThatCameBefore()
+    let before = theLetterThatCameBefore()
+    /* A pointer put down in the window is a hand that has left the keys (S1 of the reviews of PRs 951 and 952). */
+    const putDown = () => {
+      before = ''
+      putTheLetterDown()
+    }
     const hear = (pressed: KeyboardEvent) => {
       if (drawn) {
         pressTheKeyedControl(pressed, body, (letter) => isTheQuickSecondPress(letter, before, shownAt))
@@ -105,78 +111,16 @@ function useTheKeysOfTheWindow() {
     })
 
     body.ownerDocument.addEventListener('keydown', hear)
+    body.addEventListener('pointerdown', putDown)
 
     return () => {
+      body.removeEventListener('pointerdown', putDown)
       windowLeft()
       cancelAnimationFrame(first)
       cancelAnimationFrame(second)
       body.ownerDocument.removeEventListener('keydown', hear)
     }
   }, [])
-}
-
-/** The letters of a card that decide it, as the queue of comments hears them (`PendingQueue`, `KEYED`). */
-const DECIDING = new Set([KEY.approve, KEY.refuse, KEY.amend].map((one) => one.toLowerCase()))
-
-/**
- * The letters of the comments, as the box around the queue lets them through (owner, 21.12.2026, (d)). A repeat of a letter
- * that decides a card stops here, and **so does any letter between the moment the focus reaches a card and the second frame
- * after it** (the same gate as `useTheKeysOfTheWindow`, in the capture phase of this box since `PendingQueue`, which the
- * other queues share, is not touched): the queue gives the focus to the next card from an effect that may run before the
- * frame that shows it, and measured in Chrome (`geometry/heldLetterInTheWindow.geometry.ts`) an O pressed in that moment
- * approved the second comment in 5 of 20 tries. No field stands in the cards of the comments (V opens no box of a reason on
- * one, and a comment is approved or deleted and never corrected), so a letter is never typed here.
- */
-function useTheLettersOfTheComments() {
-  const gate = useRef({ shut: false, first: 0, second: 0, shownAt: 0, before: '' })
-
-  useEffect(() => {
-    const own = gate.current
-    own.before = theLetterThatCameBefore()
-
-    return () => {
-      windowLeft()
-      cancelAnimationFrame(own.first)
-      cancelAnimationFrame(own.second)
-    }
-  }, [])
-
-  const onFocusCapture = useCallback((focused: React.FocusEvent<HTMLElement>) => {
-    if (!focused.target.matches('li[tabindex]')) {
-      return
-    }
-    const own = gate.current
-    cancelAnimationFrame(own.first)
-    cancelAnimationFrame(own.second)
-    own.shut = true
-    own.first = requestAnimationFrame(() => {
-      own.second = requestAnimationFrame(() => {
-        own.shut = false
-        own.shownAt = performance.now()
-      })
-    })
-  }, [])
-
-  const onKeyDownCapture = useCallback((pressed: React.KeyboardEvent<HTMLElement>) => {
-    const own = gate.current
-    const letter = pressed.key.toLowerCase()
-
-    if (!DECIDING.has(letter)) {
-      return
-    }
-
-    if (pressed.repeat || own.shut || isTheQuickSecondPress(letter, own.before, own.shownAt)) {
-      pressed.preventDefault()
-      pressed.stopPropagation()
-
-      return
-    }
-
-    own.before = letter
-    hand.letter = letter
-  }, [])
-
-  return { onFocusCapture, onKeyDownCapture }
 }
 
 /** What a task is called when the window says which comes next. */
@@ -566,7 +510,7 @@ export function CommentsWindow({
   onClose: () => void
 }) {
   const { locale, t } = useI18n()
-  const letters = useTheLettersOfTheComments()
+  const letters = useTheLettersOfAQueue()
   const whole = published !== undefined
   const [asking, setAsking] = useState<CarriedComment | null>(null)
   const [working, setWorking] = useState(false)
@@ -646,7 +590,7 @@ export function CommentsWindow({
               the capture phase of a box that draws nothing of its own, so `PendingQueue`, which the other queues share
               and which is not touched here, never hears the repeat; the arrows are not among the letters, and walk the
               list held. */}
-          <div className={whole ? 'event-work__comments event-comments__waiting' : 'event-work__comments'} {...letters}>
+          <div {...letters} className={whole ? `${letters.className} event-comments__waiting` : letters.className}>
             <PendingQueue
               queue={QUEUE.comments}
               onlyAbout={String(event)}

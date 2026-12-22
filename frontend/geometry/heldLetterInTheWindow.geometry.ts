@@ -227,7 +227,7 @@ test('an O pressed when the focus reaches the next comment, before a frame, deci
   await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 
   /* The first comment leaves the page and the focus reaches a card: an O is pressed from a task of its own at that very moment,
-     as a key that arrives between two tasks does, and the number of frames since the first card went is kept. */
+     in the task that moves the focus, before any frame, and the number of frames since the first card went is kept. */
   await page.evaluate(() => {
     const seen = { removedAt: -1, pressed: false, framesAtPress: -1 }
     let frames = 0
@@ -258,13 +258,14 @@ test('an O pressed when the focus reaches the next comment, before a frame, deci
 
         if (seen.removedAt >= 0 && !seen.pressed && card instanceof HTMLElement && card.matches('li[tabindex]')) {
           seen.pressed = true
-          const channel = new MessageChannel()
 
-          channel.port1.onmessage = () => {
+          /* A microtask of the task that moved the focus, and not a task of its own: it runs after the handlers of this very focus (the
+             box has marked the card by then) and before any frame, whatever the load, where a message to be heard in a later task could
+             arrive two frames on and measure a gate that had already opened. */
+          queueMicrotask(() => {
             seen.framesAtPress = frames - seen.removedAt
             ;(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true }))
-          }
-          channel.port2.postMessage(0)
+          })
         }
       },
       true,

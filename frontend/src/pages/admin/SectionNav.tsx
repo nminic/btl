@@ -9,7 +9,7 @@ import { formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { EVENT_TABLE_PATH } from './eventTableList'
 import { useMayOpen, usePermittedEntities } from './mayOpen'
-import { standsInTheStrip } from './queues'
+import { carriesANumberInTheStrip, standsInTheStrip } from './queues'
 import { useQueueCounts } from './useQueueCounts'
 import { ROSTER_PATH } from './rosterList'
 import { useRosterCount } from './useRosterCount'
@@ -362,7 +362,8 @@ function useDrawnSections(): Drawn[] {
             path: queue.path,
             label: t(queue.labelKey),
             symbol: queue.symbol,
-            count,
+            /* No number on the row whose work the screen „Takmičari” counts (`carriesANumberInTheStrip`); the row stays, to be clicked. */
+            count: carriesANumberInTheStrip(queue, mayOpen(ROSTER_PATH)) ? count : undefined,
           })),
       ],
       /* It answers a file that failed, and only that. While the file is still on

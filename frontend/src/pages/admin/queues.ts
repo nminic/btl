@@ -201,6 +201,21 @@ export function standsInTheStrip(queue: Queue): boolean {
 }
 
 /**
+ * WHETHER THE ROW OF A QUEUE CARRIES A NUMBER IN THE STRIP: every row that stands there but „Trkački profil” where the screen
+ * „Takmičari” counts its work (the biographies and photographs that wait, which are tasks of „Takmičari”, so they would be
+ * counted twice in the header). The row stays, to be clicked, and the number is the screen's alone (owner, 21.12.2026, PDL
+ * „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)", (e): „Trkački profil” takođe gubi broj, jer njegove stavke broji i „Takmičari”).
+ * „Rezultati” and „Komentari” are not rows of the strip at all since phase 4 of „Događaji” (`standsInTheStrip`). Read by the
+ * strip (`SectionNav`) and by the number in the header (`app/Shell`), so the header is the sum of the numbers the strip draws
+ * and the two cannot part.
+ *
+ * @param rosterScreenCounts whether the reader may open the screen „Takmičari”, which is whether it counts anything for him
+ */
+export function carriesANumberInTheStrip(queue: Queue, rosterScreenCounts: boolean): boolean {
+  return standsInTheStrip(queue) && !(rosterScreenCounts && queue.id === QUEUE.profiles.id)
+}
+
+/**
  * Whether this item can be handed back at all.
  *
  * One queue asks for a reason the member is meant to act on, and there the
