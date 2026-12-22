@@ -880,7 +880,8 @@ describe('a held letter in the windows of the work list (owner, 21.12.2026, PDL 
     await drawn()
     fireEvent.pointerDown(screen.getByText('2 od 6 u radnoj listi', { exact: false }))
     await user.keyboard('o')
-    await waitFor(() => expect(writes(server.asked)).toHaveLength(2))
+    /* A short wait of its own: the write goes out with the press, and a swallowed letter fails here in two seconds. */
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(2), { timeout: 2000 })
   }, SLOW)
 
   it('counts another letter in the first moments of the next task as a press of its own: V opens the box of the reason', async () => {
