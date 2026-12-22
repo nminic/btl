@@ -174,6 +174,10 @@ class SponsorLogoApiTest {
 		cut(this1, "box", aPhotoRow());
 		cut(this1, "strip", aPhotoRow());
 
+		/* THE SET-UP SAYS WHAT IT SET UP (PR 947, low N2): "the cuts that stood" equal "the cuts that stand" also when there
+		   were none and none remain, and a refusal that deleted them would then be green. */
+		assertThat(cutsOf(this1)).as("the set-up left this sponsor two cuts").hasSize(2);
+
 		return cutsOf(this1);
 	}
 
@@ -447,6 +451,7 @@ class SponsorLogoApiTest {
 
 		assertThat(reason(logo(theOther, oneMore, OVER_THE_SPONSORS))).isEqualTo(MePhotoApi.THE_PICTURE_IS_TOO_BIG);
 		assertThat(logoOf(theOther)).isEqualTo(theOthersLogo);
+		assertThat(cutsOf(theOther)).as("a refusal for the size of the file leaves the cuts that stood").isEqualTo(theOthersCuts());
 		assertThat(logo(this1, largest, OVER_THE_SPONSORS).getStatus()).isEqualTo(200);
 	}
 

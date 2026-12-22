@@ -435,6 +435,42 @@ class TheLetterAfterTheAddressTest {
 		assertThat(letter.html()).contains("skeniranjem QR koda ispod u aplikaciji");
 	}
 
+	/**
+	 * THE WELCOME OF AN ACTIVATION IS WRITTEN FOR THE READER IT GOES TO (review of PR 955, S1 and S2): a woman is
+	 * welcomed in the feminine and a member whose mail is English in English, in both versions of the letter, and the
+	 * words that say what the picture is are in the language of the letter too (N2). Asked of a woman and of an English
+	 * account apart, because a case that has only a Serbian man cannot tell the reader's own gender and language from
+	 * a constant that happens to be the same.
+	 */
+	@Test
+	void anActivationWelcomesAWomanInTheFeminineAndAnEnglishAccountInEnglishInBothVersions() throws Exception {
+		long woman = aMember("aktiviranje-zena@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
+		long english = aMember("aktiviranje-en@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
+
+		db.sql("update competitor set gender = 'F' where id = ?").param(memberOf(woman)).update();
+		db.sql("update account set mail_language = 'en' where id = ?").param(english).update();
+
+		welcome.sendAfterAnActivation(woman);
+		welcome.sendAfterAnActivation(english);
+
+		Opened feminine = opened(theOnlyLetterTo("aktiviranje-zena@primer.rs"));
+		String welcomedAWoman = "Dobrodošla u Balkansku trkačku ligu, drago nam je što si sa nama.";
+
+		assertThat(feminine.text()).startsWith(welcomedAWoman + "\n\n").doesNotContain("Dobrodošao");
+		assertThat(feminine.html()).startsWith("<!DOCTYPE html><html><body><p>" + welcomedAWoman + "</p>")
+				.doesNotContain("Dobrodošao");
+
+		Opened inEnglish = opened(theOnlyLetterTo("aktiviranje-en@primer.rs"));
+		String welcomedInEnglish = "Welcome to BTL, we are glad to have you with us.";
+		String theAltInEnglish = com.btl.portal.domain.mail.WhatTheWelcomeSays.pictureIs(com.btl.portal.domain.mail.MailLanguage.ENGLISH);
+
+		assertThat(theAltInEnglish).as("the two languages say the picture differently, or this asks nothing")
+				.isNotEqualTo(com.btl.portal.domain.mail.WhatTheWelcomeSays.pictureIs(com.btl.portal.domain.mail.MailLanguage.SERBIAN));
+		assertThat(inEnglish.text()).startsWith(welcomedInEnglish + "\n\n").doesNotContain("Dobrodošao");
+		assertThat(inEnglish.html()).startsWith("<!DOCTYPE html><html><body><p>" + welcomedInEnglish + "</p>")
+				.contains("alt=\"" + theAltInEnglish + "\"").doesNotContain("Dobrodošao");
+	}
+
 	/** THE LETTERS THAT HAVE NO CODE HAVE NO PICTURE AND NO HTML: the one for PayPal, and the five that say what is paid. */
 	@Test
 	void aLetterThatAsksForNoCodeIsOnlyWordsWithNoPictureAndNoHtml() throws Exception {
@@ -808,8 +844,13 @@ class TheLetterAfterTheAddressTest {
 		assertThat(reset(aPasswordLink(account))).isEqualTo(204);
 		assertThat(reset(aPasswordLink(account))).isEqualTo(204);
 
-		assertThat(opened(theOnlyLetterTo("upisan@primer.rs")).subject())
-				.isEqualTo("Uplatnica za članarinu za 2027. godinu");
+		Opened letter = opened(theOnlyLetterTo("upisan@primer.rs"));
+
+		assertThat(letter.subject()).isEqualTo("Uplatnica za članarinu za 2027. godinu");
+		/* HE CONFIRMED HIS ADDRESS BY SETTING HIS PASSWORD, so he is thanked for it and not welcomed as an activation
+		   welcomes (review of PR 955, S3): the third road that sends this letter, and the one the other two cases do not ask. */
+		assertThat(letter.text()).startsWith("Hvala što si potvrdio svoju adresu").doesNotContain("Dobrodošao u Balkansku trkačku ligu, drago");
+		assertThat(letter.html()).contains("Hvala što si potvrdio svoju adresu").doesNotContain("Dobrodošao u Balkansku trkačku ligu, drago");
 	}
 
 	/**

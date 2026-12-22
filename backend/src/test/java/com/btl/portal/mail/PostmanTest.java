@@ -608,6 +608,21 @@ class PostmanTest {
 				.isEqualTo("Hvala što ste potvrdili svoju adresu.\n\nPrimalac: A & B <c>");
 	}
 
+	/**
+	 * THE LINES OF A PARAGRAPH STAY LINES, AND WHAT IS WRITTEN IN AN ATTRIBUTE IS ESCAPED TOO (review of PR 955, S4 and
+	 * N1). The block a member copies when he pays by hand (recipient, account, amount, purpose) is ONE paragraph of
+	 * several lines, and in the HTML every line break inside it is a {@code <br>}; and the {@code alt} of the picture
+	 * would break out of its quotes if a value that held a quote ever got there.
+	 */
+	@Test
+	void theLinesOfAParagraphAreBrokenInTheHtmlAndTheAltOfThePictureIsEscaped() {
+		String html = Postman.htmlOf(new Postman.Slip("Primalac: A\nRačun: B\nIznos: C\n\n"
+				+ com.btl.portal.domain.mail.WhatTheWelcomeSays.THE_PICTURE, CID, "uplatnica-2027.png", "al\"t<x>&", () -> new byte[]{1}));
+
+		assertThat(html).contains("<p>Primalac: A<br>Račun: B<br>Iznos: C</p>")
+				.contains("alt=\"al&quot;t&lt;x&gt;&amp;\"").doesNotContain("alt=\"al\"t");
+	}
+
 	/** THE CONTENT-ID IS THE ONE NAME THE PICTURE AND THE HTML BOTH GO BY: a shape that is not an address is refused. */
 	@Test
 	void aContentIdThatIsNotLowerCaseAsciiInTheShapeOfAnAddressIsRefused() {

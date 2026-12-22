@@ -235,14 +235,36 @@ class NoWriteIsAnswered403Test {
 				.containsExactlyInAnyOrder(HttpMethod.POST, HttpMethod.PUT, HttpMethod.DELETE);
 
 		List<String> answered403 = new ArrayList<>();
+		long competitorKnown = 0;
+		long superadminKnown = 0;
 
 		for (Write write : writes) {
-			for (Cookie caller : new Cookie[] { null, competitor, superadmin }) {
-				if (answered(write, caller) == 403) {
-					answered403.add(write + " asked by " + (caller == null ? "nobody" : caller == competitor ? "a competitor" : "the superadmin"));
+			int asNobody = answered(write, null);
+
+			if (asNobody == 403) {
+				answered403.add(write + " asked by nobody");
+			}
+
+			for (Cookie caller : new Cookie[] { competitor, superadmin }) {
+				int status = answered(write, caller);
+
+				if (status == 403) {
+					answered403.add(write + " asked by " + (caller == competitor ? "a competitor" : "the superadmin"));
+				}
+
+				if (status != asNobody) {
+					competitorKnown += caller == competitor ? 1 : 0;
+					superadminKnown += caller == superadmin ? 1 : 0;
 				}
 			}
 		}
+
+		/* THE SPOT BETWEEN THIS SWEEP AND ITS CALLERS (PR 947, medium S2): the cookie `answered` sends is made there, and a
+		 * session the server does not know turns both callers into nobody, so every write is answered as to nobody and no
+		 * handler is asked on their behalf. The callers are therefore asked of the sweep itself: each of them was answered
+		 * something else than nobody was, on some write (some writes are public, so "not 401" would say nothing). */
+		assertThat(competitorKnown).as("writes the competitor was answered otherwise than nobody, by the sweep itself").isPositive();
+		assertThat(superadminKnown).as("writes the superadmin was answered otherwise than nobody, by the sweep itself").isPositive();
 
 		assertThat(answered403)
 				.as("a write that is answered 403 is sent a second time by the portal when the cookie jar changed under it"

@@ -471,6 +471,57 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		assertThat(stands(gone)).isFalse();
 	}
 
+	/**
+	 * THE MIRROR OF THE CASE ABOVE, A WOMAN GOING (review of PR 953, S1): the administration deletes a woman whose
+	 * partner, a man, has the smaller key, and the save of results over both arrives meanwhile. Every case above that
+	 * has a partner deletes the man, so the half of the query that reads the pair by the woman's column
+	 * ({@code p.woman_id = :gone}) was held by none of them.
+	 */
+	@Test
+	void aSaveOverAWomanAndHerPartnerWithTheSmallerKeyMeetsHerDeletionWithoutADeadlock() throws Exception {
+		long partner = member("Partner", "Manji", "M", true);
+		long gone = member("Odlazeca", "Veca", "F", true);
+		aPair(partner, gone);
+
+		Came came = raced(holdingTheTable("message"), () -> deletedByTheAdministration(gone),
+				() -> aSaveOfResultsOver(partner, gone));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 204", "locked both"));
+		assertThat(stands(gone)).isFalse();
+	}
+
+	/**
+	 * A MEMBER WHO IS BOTH HIS PARTNER AND BROUGHT IN BY HIM IS HELD AT THE STRONGER OF THE TWO (review of PR 953, N2):
+	 * {@code for no key update}, which the deletion's {@code set null} on the member needs, and not the {@code for key
+	 * share} that the pair's message needs. The one row is read twice by the query that finds whom the going touches,
+	 * and only the strongest of the two readings is taken.
+	 */
+	@Test
+	void aPartnerWhoWasAlsoBroughtInIsHeldAtTheStrongerOfTheTwoHolds() throws Exception {
+		long both = member("Partnerka", "Dovedena", "F", true);
+		long gone = member("Odlazeci", "Dovodio", "M", true);
+		aPair(gone, both);
+		broughtIn(both, gone);
+
+		ExecutorService thread = Executors.newSingleThreadExecutor();
+		CountDownLatch held = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+
+		try {
+			Future<?> hold = holding(thread, gone, held, release);
+			assertThat(held.await(30, TimeUnit.SECONDS)).isTrue();
+
+			assertThat(whatIsLeftOf(both)).as("a partner who was also brought in").isEqualTo("key share");
+
+			release.countDown();
+			hold.get(30, TimeUnit.SECONDS);
+		} finally {
+			release.countDown();
+			thread.shutdownNow();
+		}
+	}
+
 	/** Every road that deletes a member, and how a case makes the man it deletes. */
 	enum Road {
 		THE_ADMINISTRATION, HIMSELF, A_REGISTRATION_DELETED, TWELVE_MONTHS_ON

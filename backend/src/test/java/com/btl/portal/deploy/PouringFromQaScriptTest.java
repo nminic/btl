@@ -407,6 +407,10 @@ class PouringFromQaScriptTest {
 		assertThat(helper).as("the one helper that asks which pg_dump a container has").hasSize(1);
 		assertThat(helper.get(0)).as("it asks the container it is given").contains("docker exec \"$1\"");
 		assertThat(helper.get(0)).as("it asks for the version of pg_dump").contains("pg_dump --version");
+		/* A function that carries BOTH an exec on the container it is given and another on a fixed one passes the two
+		   questions above and asks the fixed container twice (PR 947, low N3): one exec, and no container named. */
+		assertThat(helper.get(0)).as("it asks one container, the one it is given").containsOnlyOnce("docker exec")
+				.doesNotContain("$REFERENCE").doesNotContain("$QA_POSTGRES");
 	}
 
 	private static int firstLineWith(List<String> code, String needle) {
