@@ -2036,11 +2036,16 @@ class VerificationWriteApiTest {
 		assertThat(reasonIn(refused)).isEqualTo("Osnivač nije platio članarinu za sezonu 2027.");
 		assertThat(stateOf(bojansTeam)).isEqualTo("waiting");
 
+		/* And in the window, when what is sold is 2028, which he holds, it is still 2027 that he is told. */
+		clock.moveTo(Instant.parse("2027-11-30T09:00:00Z"));
+
+		assertThat(reasonIn(decide(TEAMS_MODERATOR, bojansTeam, true, null)))
+				.isEqualTo("Osnivač nije platio članarinu za sezonu 2027.");
+
 		db.sql("delete from membership where competitor_id = ? and season = 2028")
 				.param(memberId(BOJAN)).update();
 		db.sql("update membership set season = 2027 where competitor_id = ? and season = 2029")
 				.param(memberId(BOJAN)).update();
-		clock.moveTo(Instant.parse("2027-11-30T09:00:00Z"));
 
 		assertThat(answer(TEAMS_MODERATOR, bojansTeam, true, null)).isEqualTo(200);
 		assertThat(db.sql("select first_season from team where name = ?")
