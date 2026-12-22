@@ -45,7 +45,8 @@ import './GroupReview.css'
  * THE WINDOW OF THE GROUP REVIEW (the plan `grupni-pregled-plan-v1.html`, accepted whole on 21.12.2026; the rules it
  * carries are quoted in `groupReviewRules.ts`). One window, whose body changes: the groups of whole items, kind by kind; the
  * confirmation; the sending; and what became of each item. `GroupReviewWindow` is the window of every screen, handed what is
- * the screen's own (`ScreenOfAReview`); `GroupReview` below it is „Događaji”, and `GroupReviewOfTeams.tsx` is „Timovi”.
+ * the screen's own (`ScreenOfAReview`); `GroupReview` below it is „Događaji”, `GroupReviewOfTeams.tsx` is „Timovi” and
+ * `GroupReviewOfCompetitors.tsx` is „Takmičari”.
  *
  * <p><b>On a telephone the list of the groups is one line</b> (owner, 22.12.2026: „Spisak grupa na telefonu je jedan red”, npr.
  * „Grupa 3 od 31: Logoi”, in every group review), so the buttons stand where they stand with one group; on a computer the whole
@@ -78,6 +79,9 @@ export type ScreenOfAReview<T extends Reviewed> = {
   kindName: (kind: string) => string
   /** What an item is about, in its name: the race, the event, the team. */
   subjectOf: (task: Reviewed) => string
+  /** Who an item is of, where the head counts the people beside the items („5 stavki, 4 takmičara”), since one of them may have
+      more than one; left out where it counts the items alone. */
+  whose?: (task: Reviewed) => string
   /** Who sent an item and when. */
   sentBy: (task: T) => string
   /** The facts of an item, whole. */
@@ -379,8 +383,10 @@ export function GroupReviewWindow<T extends Reviewed>({
   }
 
   /* The kinds of the review in the order of the work list's own choices, whichever of them the barred alone bring. */
-  const present = new Set([...fit, ...barred.map((one) => one.task)].map((task) => task.kind))
+  const held = [...fit, ...barred.map((one) => one.task)]
+  const present = new Set(held.map((task) => task.kind))
   const kindsInScope = screen.kinds.filter((kind) => present.has(kind))
+  const kindsSaid = kindsInScope.map(screen.kindName).join(', ')
   /** The lines of „Ne može u grupu”: what was barred at the opening, and what could not be made ready since. */
   const cannot: { key: string; line: string }[] = [
     ...barred.map(({ task, why }) => ({
@@ -403,10 +409,13 @@ export function GroupReviewWindow<T extends Reviewed>({
   const head = (
     <div className="group-review__head">
       <p className="group-review__scope">
-        {t('groupReview.scope', {
-          count: fit.length + barred.length,
-          kinds: kindsInScope.map(screen.kindName).join(', '),
-        })}
+        {screen.whose === undefined
+          ? t('groupReview.scope', { count: held.length, kinds: kindsSaid })
+          : t('groupReview.scopeOfPeople', {
+              items: t('groupReview.items', { count: held.length }),
+              people: t('groupReview.people', { count: new Set(held.map(screen.whose)).size }),
+              kinds: kindsSaid,
+            })}
       </p>
       <p className="group-review__counts">
         {cannot.length > 0 && (

@@ -2291,6 +2291,7 @@
     "title": "Competitors",
     "table": "Competitors (administration)",
     "filters": "Competitors shown",
+    "sentBy": "{who} · {number} · sent {day}",
     "all": "All competitors",
     "action": "Needs action",
     "kinds": "Kinds of the work list",
@@ -3033,6 +3034,17 @@
       "few": "In this review: {count} items from \"Needs action\" (kinds: {kinds})",
       "other": "In this review: {count} items from \"Needs action\" (kinds: {kinds})"
     },
+    "scopeOfPeople": "In this review: {items}, {people}, from \"Needs action\" (kinds: {kinds})",
+    "items": {
+      "one": "{count} item",
+      "few": "{count} items",
+      "other": "{count} items"
+    },
+    "people": {
+      "one": "{count} competitor",
+      "few": "{count} competitors",
+      "other": "{count} competitors"
+    },
     "cannot": "Cannot go into a group: {count}",
     "ready": "Ready: {count}",
     "skipped": "Skipped: {count}",
@@ -3053,8 +3065,11 @@
       "comment": "Comment",
       "proposal": "Team proposal",
       "edit": "Team change",
-      "logo": "Team logo"
+      "logo": "Team logo",
+      "bio": "Bio",
+      "photo": "Photo"
     },
+    "circleNote": "The circle is as the member sent it. If it needs to move, skip the photo and approve it in the \"Profile moderation\" window.",
     "itemName": "{kind}: {who}, {subject}",
     "newLogo": "New logo: {team}",
     "clash": {

@@ -16,10 +16,11 @@ import { countryName } from '../../data/countryName'
 import { FIRST_SEASON } from '../../data/season'
 import {
   ROSTER_TASKS,
+  type Roster as ServedRoster,
   type RosterRow,
   type RosterTaskKind,
 } from '../../data/types'
-import { dataOr, failed, useFrozenSeasons, useRoster } from '../../data/useResource'
+import { dataOr, failed, useFrozenSeasons, useHowManyTimesDropped, useRoster, type ResourceState } from '../../data/useResource'
 import { formatMoment, formatNumericDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import {
@@ -30,10 +31,15 @@ import {
   rememberRosterChoice,
   rememberRosterTerm,
 } from '../../session/theRosterChoiceOfTheReader'
+import { useSession } from '../../session/useSession'
 import { askTheServer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
 import { THE_DATA } from '../profile/whoReadsTheData'
 import { WHEN_CORRECTING_A_MEMBER } from '../profile/memberData'
+import { GroupReviewOfCompetitors } from './GroupReviewOfCompetitors'
+import { profilesInView, scopeOfProfiles, type ProfileReviewTask, type ScopeOfProfiles } from './groupReviewProfiles'
+import { nonEmpty, type NonEmpty } from './groupReviewRules'
+import { usePending, waitingIn } from './pending'
 import { useMay } from './rights'
 import {
   addressWithChoice,
@@ -87,6 +93,7 @@ import {
   type Opened,
 } from './RosterRowParts'
 import { goneIn } from './rosterGone'
+import { useTheFocusAfterTheReview } from './useTheFocusAfterTheReview'
 import '../member/Member.css'
 import './Roster.css'
 
@@ -123,7 +130,8 @@ export function Roster() {
   const may = useMay()
   const today = useToday()
   const [revision, setRevision] = useState(0)
-  const state = useRoster(revision)
+  const { decisions } = useSession()
+  const read = useRoster(revision)
   const frozenRead = useFrozenSeasons()
   const frozen = failed(frozenRead) ? null : dataOr(frozenRead, []).map((one) => one.season)
   /* THE CHOICE OF THE FILTERS STANDS IN THE ADDRESS (`prikaz`, `vrsta`), not in the browser: it survives a refresh
@@ -194,14 +202,57 @@ export function Roster() {
     rememberRosterAddress(screenParamsOf(next).toString())
     setParams(next, { replace: true })
   }
+  const chosenKinds: ReadonlySet<RosterTaskKind> = new Set(ownKinds.filter((kind) => kinds.has(kind)))
+
+  /** The list as the choice of the reader leaves it: what is drawn, and what „Odobri sve” takes. */
+  function viewOf(roster: ServedRoster) {
+    const offeredSeasons = seasonsOffered(FIRST_SEASON, roster.seasonOnSale)
+    const shownSeason = seasonIn(params, offeredSeasons) ?? roster.seasonOnSale
+    const shown = roster.competitors
+    /* THE COUNTS ARE OVER THE WHOLE LIST, never over what the panel leaves: „Broj uz „Svi takmičari”, „Zahteva
+       akciju”, uz vrste, uz stavku trake i u zaglavlju je ukupan i ne menja se sa filterom” (the draft; Master
+       specification 2.3; owner, 30.07.2026, „pa se tri broja ne mogu razići”). */
+    const counts = countsOf(shown)
+    const operational: Operational = chosen ?? (counts.action > 0 ? 'action' : 'all')
+    const inView = operational === 'action' ? inTheOrderOfAction(shown, chosenKinds) : inTheOrderOfAll(shown)
+    const found = inView.filter((row) => matches(row, term) && meetsFilters(row, filters, shownSeason))
+
+    return { roster, offeredSeasons, shownSeason, shown, counts, operational, inView, found }
+  }
+
+  const state: ResourceState<ReturnType<typeof viewOf>> = read.status === 'ready' ? { status: 'ready', data: viewOf(read.data) } : read
+  const view = state.status === 'ready' ? state.data : null
   const onFilters = (next: Filters) => write(addressWithFilters(params, next))
   const onSort = (next: Sort | null) => write(addressWithSort(params, next))
+
+  /* THE GROUP REVIEW („Odobri sve”, the plan `grupni-pregled-plan-v1.html`): the biographies and the photographs „Zahteva akciju”
+     shows at this moment, by the kinds, the search and the panel, frozen when the window opens. The queue is asked only for
+     a reader whose right settles it, and a queue that is not there draws no button and takes nothing else off the screen. */
+  const profiles = usePending(useHowManyTimesDropped('verification'), rights.profiles)
+  const [group, setGroup] = useState<{
+    scope: { fit: NonEmpty<ProfileReviewTask>; barred: ScopeOfProfiles['barred'] }
+    ids: ReadonlySet<string>
+  } | null>(null)
+  const inAction =
+    view === null || view.operational !== 'action'
+      ? []
+      : profilesInView(view.found, waitingIn(dataOr(profiles, []), decisions, 'profiles'), chosenKinds)
+  const scopeNow = scopeOfProfiles(inAction)
+  const fitNow = scopeNow.fit
+  const theReviewClosed = useTheFocusAfterTheReview(!nonEmpty(fitNow), t('rosterScreen.filters'))
+  /* What came into the work list while the window stood, of the choice it was opened with (the plan, §1). */
+  const arrivedMeanwhile = group === null ? 0 : inAction.filter((task) => !group.ids.has(task.item.id)).length
+
+  /** The list, the queue and every number over them, read again. */
+  function readTheListAgain() {
+    afterARosterAction()
+    setRevision((was) => was + 1)
+  }
 
   /** After an action has gone through: the list is read again, and so is everything an active flag moves. */
   function settled(words: ReactNode) {
     setOpened(null)
-    afterARosterAction()
-    setRevision((was) => was + 1)
+    readTheListAgain()
     setSaid(words)
   }
 
@@ -263,20 +314,7 @@ export function Roster() {
     <div className="member roster">
       <h1 className="visually-hidden">{t('rosterScreen.title')}</h1>
       <Resource state={state}>
-        {(roster) => {
-          const offeredSeasons = seasonsOffered(FIRST_SEASON, roster.seasonOnSale)
-          const shownSeason = seasonIn(params, offeredSeasons) ?? roster.seasonOnSale
-          const shown = roster.competitors
-          /* THE COUNTS ARE OVER THE WHOLE LIST, never over what the panel leaves: „Broj uz „Svi takmičari”, „Zahteva
-             akciju”, uz vrste, uz stavku trake i u zaglavlju je ukupan i ne menja se sa filterom” (the draft; Master
-             specification 2.3; owner, 30.07.2026, „pa se tri broja ne mogu razići”). */
-          const counts = countsOf(shown)
-          const operational: Operational = chosen ?? (counts.action > 0 ? 'action' : 'all')
-          const inView =
-            operational === 'action'
-              ? inTheOrderOfAction(shown, new Set(ownKinds.filter((kind) => kinds.has(kind))))
-              : inTheOrderOfAll(shown)
-          const found = inView.filter((row) => matches(row, term) && meetsFilters(row, filters, shownSeason))
+        {({ roster, offeredSeasons, shownSeason, shown, counts, operational, inView, found }) => {
           /* A SORT CHOSEN TAKES THE PLACE OF THE ORDER OF THE VIEW, in the work list as well (the draft: „U „Zahteva akciju”
              izabran redosled zamenjuje redosled po vrsti zadatka”). */
           const rows = sort === null ? found : inTheOrderOf(found, sort, shownSeason, roster.seasonOnSale)
@@ -357,6 +395,20 @@ export function Roster() {
                   onFilters={onFilters}
                   onSort={onSort}
                 />
+                {nonEmpty(fitNow) && (
+                  <button
+                    type="button"
+                    className="button button--secondary"
+                    onClick={() =>
+                      setGroup({
+                        scope: { fit: fitNow, barred: scopeNow.barred },
+                        ids: new Set(inAction.map((task) => task.item.id)),
+                      })
+                    }
+                  >
+                    {t('groupReview.open')}
+                  </button>
+                )}
                 {rights.payments && (
                   <button
                     type="button"
@@ -435,6 +487,19 @@ export function Roster() {
           )
         }}
       </Resource>
+      {/* OUTSIDE OF THE LIST, which is read again after a sending: a list that could not be read then would take the window, and
+          what became of each item in it, off the screen. */}
+      {group !== null && (
+        <GroupReviewOfCompetitors
+          scope={group.scope}
+          arrived={arrivedMeanwhile}
+          onMoved={readTheListAgain}
+          onClose={() => {
+            setGroup(null)
+            theReviewClosed()
+          }}
+        />
+      )}
       <Toast said={said} />
     </div>
   )

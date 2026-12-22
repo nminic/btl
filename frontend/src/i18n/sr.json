@@ -2291,6 +2291,7 @@
     "title": "Takmičari",
     "table": "Takmičari (administracija)",
     "filters": "Prikaz takmičara",
+    "sentBy": "{who} · {number} · poslato {day}",
     "all": "Svi takmičari",
     "action": "Zahteva akciju",
     "kinds": "Vrste radne liste",
@@ -3033,6 +3034,17 @@
       "few": "U pregledu su {count} stavke iz \"Zahteva akciju\" (vrste: {kinds})",
       "other": "U pregledu je {count} stavki iz \"Zahteva akciju\" (vrste: {kinds})"
     },
+    "scopeOfPeople": "U pregledu: {items}, {people}, iz \"Zahteva akciju\" (vrste: {kinds})",
+    "items": {
+      "one": "{count} stavka",
+      "few": "{count} stavke",
+      "other": "{count} stavki"
+    },
+    "people": {
+      "one": "{count} takmičar",
+      "few": "{count} takmičara",
+      "other": "{count} takmičara"
+    },
     "cannot": "Ne može u grupu: {count}",
     "ready": "Spremno: {count}",
     "skipped": "Preskočeno: {count}",
@@ -3053,8 +3065,11 @@
       "comment": "Komentar",
       "proposal": "Predlog tima",
       "edit": "Izmena tima",
-      "logo": "Logo tima"
+      "logo": "Logo tima",
+      "bio": "Biografija",
+      "photo": "Fotografija"
     },
+    "circleNote": "Krug je onakav kakav je poslao član. Ako treba da se pomeri, preskoči fotografiju i odobri je u prozoru \"Moderacija profila\".",
     "itemName": "{kind}: {who}, {subject}",
     "newLogo": "Novi logo: {team}",
     "clash": {
