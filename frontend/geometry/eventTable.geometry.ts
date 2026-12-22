@@ -652,7 +652,9 @@ test('the comment that waits stands whole, with an orange edge no published comm
   await expect(dialog.getByRole('list', { name: /^(Objavljeni|Published)$/ })).toBeVisible()
 
   const seen = await dialog.evaluate((one) => {
-    const body = one.querySelector('.event-comments__waiting p.pending__body')
+    /* Found by its own words and not by the class that marks it, so the mark is what is asked. */
+    const body = [...one.querySelectorAll('p.pending__body')].find((p) => p.textContent?.startsWith('Rečenica 1 ')) ?? null
+    const card = body?.closest('.submissions__item') ?? null
     const probe = one.appendChild(document.createElement('span'))
 
     probe.style.color = 'var(--attention)'
@@ -665,18 +667,16 @@ test('the comment that waits stands whole, with an orange edge no published comm
       orange,
       words: body?.textContent ?? '',
       hidden: body === null ? Number.NaN : body.scrollHeight - body.clientHeight,
-      waiting: [...one.querySelectorAll('.event-comments__waiting .submissions__item')].map(
-        (card) => getComputedStyle(card).borderLeftColor,
-      ),
+      waiting: card === null ? '' : getComputedStyle(card).borderLeftColor,
       published: [...one.querySelectorAll('.submissions__item')]
-        .filter((card) => card.closest('.event-comments__waiting') === null)
-        .map((card) => getComputedStyle(card).borderLeftColor),
+        .filter((other) => other !== card)
+        .map((other) => getComputedStyle(other).borderLeftColor),
     }
   })
 
   expect(seen.words, 'the comment is not drawn whole').toBe(LONG_COMMENT)
   expect(seen.hidden, 'the comment is clipped').toBeLessThanOrEqual(1)
-  expect(seen.waiting, 'the card that waits is not orange').toEqual([seen.orange])
+  expect(seen.waiting, 'the card that waits is not orange').toBe(seen.orange)
   expect(seen.published.length).toBeGreaterThan(0)
   expect(seen.published, 'a published card is orange too').not.toContain(seen.orange)
 })
