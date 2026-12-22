@@ -195,6 +195,28 @@ describe('the strip', () => {
     }
   })
 
+  it('draws „Takmičari” with no number where nobody has work, and the other numbers stand', async () => {
+    /* „Stavka navigacije bez ičega na čekanju se vidi, ali bez broja; broj se pokazuje samo od 1 naviše” (owner, 19.12.2026). */
+    server = serve(waitingOf(3, 0, 0), peopleWithWork(0))
+    renderAt('/sr/administracija/lige', 'superadmin')
+
+    await records().findByRole('link', { name: 'Timovi, 3 na čekanju' })
+
+    expect(records().getByRole('link', { name: 'Takmičari' }).querySelector('.adminsection__count')).toBeNull()
+  })
+
+  it('draws no section and no button for whoever holds no screen of it', async () => {
+    /* He stands in administration only while the way in waits for its numbers, which are held here. */
+    server = serve([], [], new Promise<void>(() => {}))
+    renderAt('/sr/administracija', 'moderator', null, moderatorWith(['queue:comments']))
+
+    await screen.findByRole('heading', { level: 1, name: 'Administracija' })
+
+    expect(document.querySelector('.adminsection')).not.toBeNull()
+    expect(document.querySelectorAll('nav.adminsection__sector')).toHaveLength(0)
+    expect(document.querySelectorAll('.adminsection__toggle')).toHaveLength(0)
+  })
+
   it('says more than 99 as „99+”, and the name says the whole number', async () => {
     server = serve(waitingOf(0, 0, 0), peopleWithWork(120))
     renderAt('/sr/administracija/lige', 'superadmin')
@@ -324,6 +346,21 @@ describe('the way into administration', () => {
 
   it('opens „Takmičari”, everybody, where nothing is waiting', async () => {
     server = serve([])
+    const { router } = renderAt('/sr/administracija', 'superadmin')
+
+    await waitFor(() => {
+      expect(endsAt(router)).toBe('/sr/administracija/takmicari?prikaz=svi')
+    })
+  })
+
+  it('opens „Takmičari”, everybody, where the only thing on the list is of the queue of payments, which there is not', async () => {
+    /* „Reda za verifikaciju uplate NEMA i ne uvodi se" (owner, 27.09.2026): a payment that waits is a task of a row of
+       „Takmičari”, so an item of that name is no work to be led to. */
+    const payments = SAMPLE.filter((one) => one.queue === 'payments')
+
+    expect(payments.length, 'the sample holds none, so nothing is measured').toBeGreaterThan(0)
+
+    server = serve(payments)
     const { router } = renderAt('/sr/administracija', 'superadmin')
 
     await waitFor(() => {

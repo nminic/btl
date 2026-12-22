@@ -69,6 +69,24 @@ function timesAskedForTheQueue(asked: Asked[]): number {
 }
 
 describe('the counter in the header', () => {
+  it('is the sum of the numbers the strip draws, and of nothing that waits in an old queue beside them', async () => {
+    /* „Zaglavlje „Administracija N” je zbir brojeva koji stoje uz stavke trake” (owner, 21.12.2026). The biographies and the
+       photographs wait on the same list as the teams and are counted once, by people, beside „Takmičari”. */
+    for (const queue of ['profiles', 'payments']) {
+      expect(served.filter((one) => one.queue === queue).length, `nothing waits in ${queue}, so nothing is measured`).toBeGreaterThan(0)
+    }
+
+    renderAt('/sr/administracija/lige', 'superadmin', '000002', undefined, DAY)
+
+    const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Podaci' }))
+    const numbered = async (name: string) =>
+      Number(/(\d+) na čekanju$/.exec((await nav.findByRole('link', { name: new RegExp(`^${name}, `) })).getAttribute('aria-label') ?? '')?.[1])
+    const sum = (await numbered('Takmičari')) + (await numbered('Timovi')) + (await numbered('Događaji'))
+
+    expect(sum).toBeGreaterThan(0)
+    expect(await headerCount()).toBe(sum)
+  }, SLOW)
+
   it('counts a team the same member proposed, without a reload', async () => {
     /* A REAL WRITE and not the drop alone: the proposal goes through the form to the stand-in for
        `TeamWriteApi`, which puts a card on the queue, and the header is read before and after. The

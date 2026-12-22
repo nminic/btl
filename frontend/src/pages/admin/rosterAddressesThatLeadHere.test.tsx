@@ -109,12 +109,17 @@ describe('the old addresses of the members, the payments and the racing profile'
     })
   }, SLOW)
 
-  it('leave no trace in the history, so „back” goes past them', async () => {
+  it.each([
+    '/sr/administracija/clanovi',
+    '/sr/administracija/verifikacija/uplate',
+    '/sr/administracija/verifikacija/trkacki-profil',
+    '/sr/administracija/verifikacija',
+  ])('leave no trace of %s in the history, so „back” goes past it', async (from) => {
     const { router } = renderAt('/sr/administracija/lige', 'superadmin')
 
     await screen.findByRole('heading', { level: 1, name: 'Lige' })
     await act(async () => {
-      await router.navigate('/sr/administracija/clanovi')
+      await router.navigate(from)
     })
     await theScreen()
     await act(async () => {
