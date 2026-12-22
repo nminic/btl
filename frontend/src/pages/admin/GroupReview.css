@@ -161,15 +161,17 @@
 }
 
 /*
- * WHERE THE FACTS HAVE NO ROOM FOR TWO COLUMNS, as on a telephone at 200% of the text, the name of a field stands over what is
+ * WHERE THE FACTS HAVE NO ROOM FOR THEIR COLUMNS, as on a telephone at any size of the text, the name of a field stands over what is
  * said: side by side the words broke by their letters, „Timo/čka”, „Vard/arski” (the review of PR 967, S2). Asked of the box the
  * facts stand in and in its own letters, so it turns over with the text as well as with the window.
+ * Twenty two letters and not sixteen: at 360px the three columns of a change stood 91px wide each, and „Makedonija” broke in
+ * the wider letters of another machine (CI of #970, 22.12.2026).
  */
 .group-review__facts {
   container-type: inline-size;
 }
 
-@container (width < 16em) {
+@container (width < 22em) {
   .group-review__proposal {
     grid-template-columns: minmax(0, 1fr);
   }
