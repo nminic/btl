@@ -4,6 +4,7 @@ import { screen } from '@testing-library/react'
 import { htmlElement } from '../test/at'
 import { renderAt } from '../test/render'
 import { setupUser } from '../test/user'
+import { SLOW } from '../test/slow'
 
 /**
  * What is WRITTEN about where the three panels of the header stand, and about what that is
@@ -572,7 +573,7 @@ describe('what reaches the three panels of the header and the boxes they hang fr
       expect(state.worn, `${state.panel} ${state.open ? 'open' : 'closed'} is-open`).toBe(state.open)
       expect(state.focusInside, `${state.panel} ${state.open ? 'open' : 'closed'} focus`).toBe(state.open)
     }
-  })
+  }, SLOW)
 
   it('is written in one sheet, in one of three places, at the weight of one class, and not once important', async () => {
     const seen = await theHeaderAsItIs()

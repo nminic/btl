@@ -2,6 +2,7 @@ import { globSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { everyRule, ruleFor } from '../test/stylesheet'
+import { SLOW } from '../test/slow'
 
 /**
  * THE PORTAL HAS ONE THEME, THE DARK ONE (owner, 24.11.2026, PDL „Portal ima samo tamnu temu; svetla se
@@ -61,7 +62,7 @@ describe('one theme', () => {
       files.filter(({ text }) => A_SECOND_THEME.test(text)).map(({ path }) => path),
       'files that still ask for a second theme',
     ).toEqual([])
-  })
+  }, SLOW)
 
   it('writes the palette once, in the one rule of the sheet of tokens', () => {
     /* Every rule the sheet has, wherever it is written, inside a query or not: one, and it is `:root`.

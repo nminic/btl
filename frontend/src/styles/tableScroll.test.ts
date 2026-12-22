@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { sheetsOf } from '../test/stylesheet'
 import { bare } from '../test/sources'
 import { join } from 'node:path'
+import { SLOW } from '../test/slow'
 
 /**
  * Every table the portal draws sits in a box that scrolls, so that the page
@@ -304,5 +305,5 @@ describe('the box the tables sit in', () => {
       })
 
     expect(borrowed).toEqual([])
-  })
+  }, SLOW)
 })

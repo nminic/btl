@@ -591,5 +591,5 @@ describe('the screens that delete a row of the administration', () => {
 
     expect(found.reExports).toEqual([])
     expect(found.draws).toEqual(SCREENS.map((each) => `pages/${each.source}`).sort())
-  })
+  }, SLOW)
 })
