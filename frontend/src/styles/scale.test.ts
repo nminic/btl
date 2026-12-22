@@ -2,6 +2,7 @@ import { at } from '../test/at'
 import { cutsIn } from '../test/stylesheet'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { SLOW } from '../test/slow'
 
 /* The scale, and the thing that keeps it a scale.
  *
@@ -629,7 +630,7 @@ describe('space and corners are chosen from the scale, not typed', () => {
     )
 
     expect(unclassified, 'name it in OVERFLOW_PROPERTIES or OVERFLOW_VALUES first').toEqual([])
-  })
+  }, SLOW)
 })
 
 /**

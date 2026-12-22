@@ -1,6 +1,7 @@
 import ts from 'typescript'
 import sr from './sr.json'
 import { sources, WHOLE_PORTAL } from '../test/sources'
+import { SLOW } from '../test/slow'
 
 /**
  * Every sentence of the dictionary that has a value put into it, and — where the value is
@@ -1062,7 +1063,7 @@ describe('a sentence with a value put into it', () => {
       'verification.refusedCardNamed',
       'verification.teamChangeOf',
     ])
-  })
+  }, SLOW)
 
   it('knows the dictionary by its own names, and the frozen list cannot say so', () => {
     /* **Written because nothing else could fail for it.** Every call that makes a

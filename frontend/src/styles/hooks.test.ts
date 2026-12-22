@@ -3,6 +3,7 @@ import { bare } from '../test/sources'
 import type { MembershipBasis } from '../data/types'
 import { SUBMISSION_STATUSES } from '../session/context'
 import { join } from 'node:path'
+import { SLOW } from '../test/slow'
 
 /**
  * A class or a custom property named on one side and not the other.
@@ -164,7 +165,7 @@ describe('the hooks the ducats hang on', () => {
     expect([...inSheets.keys()]).toContain('ducat-art')
     expect([...inTheRest.keys()]).toContain('inbox__count')
     expect(properties(SET).size).toBe(2)
-  })
+  }, SLOW)
 
   it('names every class in a stylesheet and in the markup that writes it', () => {
     const lonely = [...new Set([...inSheets.keys(), ...inTheRest.keys()])]

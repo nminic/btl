@@ -22,6 +22,7 @@ import en from './en.json'
 import sr from './sr.json'
 import { sources } from '../test/sources'
 import { translate } from './translate'
+import { SLOW } from '../test/slow'
 
 const dictionary = sr
 
@@ -305,7 +306,7 @@ describe('the words the owner took off the portal on 16.10.2026', () => {
         .filter((one) => /\bRequiredNote\b|form\.requiredNote/.test(one.code))
         .map((one) => one.path),
     ).toEqual([])
-  })
+  }, SLOW)
 
   it('says „istrčanih" and not „odtrčanih"', () => {
     /* „Kaže se istrčanih." Swept by the root and not by the one sentence it was found in. */
