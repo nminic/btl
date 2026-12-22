@@ -293,6 +293,7 @@ describe('the sending', () => {
     const told: string[] = []
     const progress: number[] = []
     const sent = await sendAll([OLDER, NEWER, CORRECTION, COMMENT], {
+      approval: approvalOf,
       ask: (path) => {
         asked.push(path)
 
@@ -317,6 +318,7 @@ describe('the sending', () => {
   it('stops where the way breaks: that item and every one after it are not sent, and the answer is handed back', async () => {
     const asked: string[] = []
     const sent = await sendAll([OLDER, NEWER, CORRECTION], {
+      approval: approvalOf,
       ask: (path) => {
         asked.push(path)
 
@@ -339,6 +341,7 @@ describe('the sending', () => {
   it('goes on past a 5xx: that item alone is not sent, the way is not taken for broken, and the rest are sent', async () => {
     const asked: string[] = []
     const sent = await sendAll([OLDER, NEWER, CORRECTION], {
+      approval: approvalOf,
       ask: (path) => {
         asked.push(path)
 
@@ -362,6 +365,7 @@ describe('the sending', () => {
     const asked: string[] = []
     const items: GroupTask[] = [OLDER, PICTURED, NEWER]
     const sent = await sendAll(items, {
+      approval: approvalOf,
       ask: (path) => {
         asked.push(path)
 

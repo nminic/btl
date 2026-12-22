@@ -113,11 +113,61 @@
 }
 
 /* A passed-over item fades, and says so in words as well, so the colour is never the only thing that tells it. */
-.group-review__card--skipped .event-work__facts,
+.group-review__card--skipped > .event-work__facts,
 .group-review__card--skipped .pending__marks,
 .group-review__card--skipped .pending__body,
-.group-review__card--skipped .event-work__season {
+.group-review__card--skipped .event-work__season,
+.group-review__card--skipped .group-review__facts {
   opacity: 0.55;
+}
+
+/* THE FACTS OF AN ITEM OF „TIMOVI”. Which others it cannot pass together with stands over them, in the colour of attention and in
+   words of its own. */
+.group-review__clash {
+  margin: 0 0 var(--space-8);
+  color: var(--attention);
+}
+
+.group-review__team {
+  margin: 0 0 var(--space-8);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* What the member wrote keeps its lines, as on the page of the team. */
+.group-review__proposal dd {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* The logo now and the one asked for, side by side, each in the portal's one circle of a team (`TeamMark.css`) at a size it can be
+   judged by, the same before the picture arrives and after. */
+.group-review__logos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12) var(--space-24);
+  margin: 0;
+}
+
+.group-review__logos dt {
+  margin-block-end: var(--space-4);
+  color: var(--text-muted);
+}
+
+.group-review__logos dd {
+  margin: 0;
+}
+
+.group-review__logos .team-mark {
+  inline-size: 6rem;
+  block-size: 6rem;
+  margin-inline-end: 0;
+  font-size: 1.75rem;
+}
+
+.group-review__new-logo {
+  display: inline-block;
+  border-radius: 50%;
 }
 
 .group-review__answers {

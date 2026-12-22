@@ -3133,9 +3133,19 @@
       "report": "Prijava",
       "correction": "Ispravka",
       "newRace": "Nova trka",
-      "comment": "Komentar"
+      "comment": "Komentar",
+      "proposal": "Predlog tima",
+      "edit": "Izmena tima",
+      "logo": "Logo tima"
     },
     "itemName": "{kind}: {who}, {subject}",
+    "newLogo": "Novi logo: {team}",
+    "clash": {
+      "member": "Isti član predlaže i ovo: {others}. Može da prođe samo jedna od tih stavki, prva po redu koja nije preskočena.",
+      "name": "Isti naziv traži i: {others}. Može da prođe samo jedna od tih stavki, prva po redu koja nije preskočena.",
+      "thisFirst": "Prva po redu je ova stavka.",
+      "first": "Prva po redu: {name}."
+    },
     "skip": "Preskoči",
     "skipNamed": "Preskoči: {name}",
     "unskip": "Vrati",
@@ -3166,6 +3176,7 @@
     "got": {
       "approved": "Odobreno",
       "decided": "Već odlučeno",
+      "changed": "Promenjeno",
       "gone": "Nema je više",
       "refused": "Server je odbio",
       "notSent": "Nije poslato"

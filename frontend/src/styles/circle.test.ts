@@ -180,9 +180,13 @@ describe('the circle a face and a team mark share', () => {
       ),
     )
 
-    /* Measured and not assumed: the walk found the sheets and found the three. */
+    /* Measured and not assumed: the walk found the sheets and found the three, and the mark of the group review of „Timovi”
+       (22.12.2026), where the logo now and the one asked for stand side by side to be judged: larger, and every team's alike. */
     expect(sheets.length).toBeGreaterThan(30)
-    expect(selectors.sort()).toEqual(['.face-circle', '.team-mark', '.team-mark.team-mark--logo'])
+    expect(selectors.sort()).toEqual(['.face-circle', '.group-review__logos .team-mark', '.team-mark', '.team-mark.team-mark--logo'])
+    expect(
+      declaredIn(bodyOf(readFileSync(join(process.cwd(), 'src/pages/admin/GroupReview.css'), 'utf-8'), '.group-review__logos .team-mark')),
+    ).toEqual(['inline-size', 'block-size', 'margin-inline-end', 'font-size'])
 
     const own = declaredIn(bodyOf(teamMark, '.team-mark'))
 
