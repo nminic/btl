@@ -867,6 +867,22 @@ describe('a held letter in the windows of the work list (owner, 21.12.2026, PDL 
     await waitFor(() => expect(writes(server.asked)).toHaveLength(3))
   }, SLOW)
 
+  /* The window that comes on to a task decided with O holds that O for its half second (e), and a pointer put down in it is
+     a hand that has left the keys, so the O after it is a first press (review of PR 960, S1: the window's own letter was
+     put down by no case). */
+  it('counts an O made at once after a pointer is put down in the window that came on to it', async () => {
+    const { server } = await theFirstReportDrawn()
+    const user = setupUser()
+
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    await screen.findByText('2 od 6 u radnoj listi', { exact: false })
+    await drawn()
+    fireEvent.pointerDown(screen.getByText('2 od 6 u radnoj listi', { exact: false }))
+    await user.keyboard('o')
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(2))
+  }, SLOW)
+
   it('counts another letter in the first moments of the next task as a press of its own: V opens the box of the reason', async () => {
     const { user, server } = await theFirstReportDrawn()
 

@@ -603,6 +603,49 @@ describe('the entry of several members', () => {
     server.stop()
   }, SLOW)
 
+  /* Owner, 04.12.2026, PDL „Ekran „Unos rezultata za događaj” po nacrtu 08”, (4): „posle pritiska na „+ Dodaj člana”
+     (mišem ili Enterom) fokus ide na polje Član novog reda”. The rows of this screen are the ones that stood on the screen
+     the decision names, and their cases went with that screen (review of PR 960, phase 4, S1). */
+  it.each(['a press', 'Enter'] as const)('puts the cursor on the member of the row it adds, after %s on the button', async (how) => {
+    const user = setupUser()
+    const server = serving()
+
+    renderAt(`/sr/kalendar/${EVENT}/rezultati?trka=${String(OF_A_LENGTH)}`, 'superadmin')
+
+    await screen.findByRole('heading', { level: 1, name: /^Unos rezultata: / })
+
+    const add = screen.getByRole('button', { name: /Dodaj člana/ })
+
+    for (const row of [1, 2]) {
+      if (how === 'a press') {
+        await user.click(add)
+      } else {
+        add.focus()
+        await user.keyboard('{Enter}')
+      }
+
+      expect(box('Član', row)).toHaveFocus()
+    }
+
+    server.stop()
+  }, SLOW)
+
+  it('says what the box of a member takes while it is empty, on every row', async () => {
+    const user = setupUser()
+    const server = serving()
+
+    renderAt(`/sr/kalendar/${EVENT}/rezultati?trka=${String(OF_A_LENGTH)}`, 'superadmin')
+
+    await screen.findByRole('heading', { level: 1, name: /^Unos rezultata: / })
+    await user.click(screen.getByRole('button', { name: /Dodaj člana/ }))
+
+    for (const row of [0, 1]) {
+      expect(box('Član', row)).toHaveAttribute('placeholder', 'Ime ili članski broj')
+    }
+
+    server.stop()
+  }, SLOW)
+
   it('takes a row away with its x, and adds one with the button under them', async () => {
     const user = setupUser()
     const server = serving()
