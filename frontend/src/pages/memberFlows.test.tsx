@@ -1591,7 +1591,7 @@ describe('membership', () => {
   it.each([
     /* From 1 January to 31 March a member with no team reads that he may still enter a team (owner,
        22.12.2026, PDL P13: two sentences by state), so on 1 January that sentence is the anchor. */
-    ['2028-01-01', /^Nisi ni u jednom timu, pa do 31\. marta/],
+    ['2028-01-01', /^Do 31\. marta još možeš da uđeš u tim/],
     ['2028-06-15', /Prelazni rok je zatvoren/],
   ])(
     'draws the choice of category on %s, when the renewal window is shut',

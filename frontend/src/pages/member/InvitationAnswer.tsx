@@ -105,6 +105,15 @@ function TheInvitationAnswered({
     .filter((one) => one.memberNumber === memberNumber)
     .map((one) => `${one.firstName} ${one.lastName}`)
     .join('')
+  /* The season he runs for his team from, off the same record his team is read off, and never off the
+     day the message is read on: from 1 January to 31 March a member enters for the season being run and
+     in the transfer window for the next one (`seasonATeamIsEnteredFor`), so a sentence that worked it
+     out again would change its answer as the year goes by. The two travel together (`data/types.ts`,
+     `teamSince`), so it is there wherever `mine` is. */
+  const season = competitors
+    .filter((one) => one.memberNumber === memberNumber)
+    .map((one) => String(one.teamSince))
+    .join('')
   /* `mineIsAWoman`, the word that notice says he did, and the two sentences below follow the
      READER'S sex ("ušao" or "ušla", PDL P18, 18.10.2026), never the sex of the team leader who
      reads the notice. It is handed in from the reader's own record (see the note over
@@ -148,7 +157,7 @@ function TheInvitationAnswered({
                 : mineIsAWoman
                   ? 'teams.inviteOvertakenFemale'
                   : 'teams.inviteOvertaken',
-              { team: mine.name },
+              { team: mine.name, season },
             )}
       </p>
     )
@@ -170,9 +179,8 @@ function TheInvitationAnswered({
      season being run (PDL P13). The season itself is `seasonATeamIsEnteredFor`, the one the
      server writes on the day of the answer.
 
-     The invitation waits rather than lapsing, which is what the window is for: it
-     is open again on 15 October, and until then this says so instead of offering the
-     button.
+     On a day no team may be entered the invitation has expired (owner, 22.12.2026, PDL P13, (b)),
+     and this says so instead of offering the button.
 
      **„Odbij" is not held by the window and stays.** Refusing writes nothing about
      any squad, it only ends a question; held by the same condition, a member asked

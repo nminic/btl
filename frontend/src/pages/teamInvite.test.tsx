@@ -11,6 +11,7 @@ import { SLOW } from '../test/slow'
 import { typeATownTheCodebookKnows } from '../test/town'
 import { setupUser } from '../test/user'
 import { useClock, useToday } from '../clock/useClock'
+import { seasonATeamIsEnteredFor } from '../data/season'
 import sr from '../i18n/sr.json'
 import { recordKey } from '../session/context'
 import { MEMBERS } from './admin/entityForms'
@@ -263,7 +264,9 @@ function Invite({ from, who }: { from: { id: number; name: string }; who: string
           from: sr.app.name,
           to: who,
           subject: sr.teams.inviteSubject.replaceAll('{team}', from.name),
-          body: sr.teams.inviteBody.replaceAll('{team}', from.name),
+          body: sr.teams.inviteBody
+            .replaceAll('{team}', from.name)
+            .replaceAll('{season}', String(seasonATeamIsEnteredFor(today))),
           date: today,
           invitation: id,
         })
@@ -417,6 +420,7 @@ describe('what the invitation does', () => {
         <Invite from={DUNAV} who="000002" />
         <Become who="000002" />
         <Day on="2027-02-10" />
+        <Day on="2027-11-30" />
       </>,
     )
 
@@ -426,7 +430,17 @@ describe('what the invitation does', () => {
     await openTheInvitation(user)
     await user.click(await screen.findByRole('button', { name: 'Prihvati' }))
 
-    expect(await screen.findByText(/Prihvatio si ovaj poziv/)).toBeVisible()
+    expect(
+      await screen.findByText('Prihvatio si ovaj poziv i od sezone 2027 trčiš za tim "Dunavski trkači".'),
+    ).toBeVisible()
+
+    /* **Read again in the next transfer window, it still names 2027**: the season is the one written
+       when he accepted and not the one a team is entered for on the day the message is read. */
+    await user.click(screen.getByRole('button', { name: 'danas je 2027-11-30' }))
+
+    expect(
+      await screen.findByText('Prihvatio si ovaj poziv i od sezone 2027 trčiš za tim "Dunavski trkači".'),
+    ).toBeVisible()
 
     await router.navigate(FREE)
 
@@ -460,7 +474,7 @@ describe('what the invitation does', () => {
     await openTheInvitation(user)
     await user.click(await screen.findByRole('button', { name: 'Prihvati' }))
 
-    expect(await screen.findByText(/Prihvatila si ovaj poziv i od naredne sezone/)).toBeVisible()
+    expect(await screen.findByText(/Prihvatila si ovaj poziv i od sezone 2027 trčiš za tim/)).toBeVisible()
     expect(screen.queryByText(/Prihvatio si/)).toBeNull()
   }, SEVERAL_SCREENS)
 
@@ -775,7 +789,7 @@ describe('what is left when a team goes away', () => {
 })
 
 describe('the transfer window holds the answer as well as the question', () => {
-  it('does not offer „Prihvati" once the window has shut, and says the invitation waits', async () => {
+  it('does not offer „Prihvati" once the window has shut, and says the invitation expired', async () => {
     const user = setupUser()
 
     renderAt(
@@ -804,7 +818,7 @@ describe('the transfer window holds the answer as well as the question', () => {
        `seasonATeamIsEnteredFor`. */
     await user.click(screen.getByRole('button', { name: 'danas je 2027-04-05' }))
 
-    expect(await screen.findByText(/Poziv čeka/)).toBeVisible()
+    expect(await screen.findByText(/Ovaj poziv je istekao 31\. marta/)).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Prihvati' })).toBeNull()
 
     /* **„Odbij" stays.** Refusing writes nothing about any squad; held by the window too, a
@@ -820,11 +834,11 @@ describe('the transfer window holds the answer as well as the question', () => {
 })
 
 describe('the third door writes the season the other two write', () => {
-  it('puts a founder in their club from the season that has not begun, even when approved late', async () => {
-    /* The route names the season off the day it decides on (`transfersTakeEffect`): on 5 January 2027 it
-       is 2028. The fake has no clock and is told. */
+  it('puts a founder in their club from the season the proposal was sent for, even when approved late', async () => {
+    /* The route names the season off the day the proposal was SENT (owner, 22.12.2026, PDL P13, (e)):
+       sent in the window of 2026 it is 2027, approved whenever. The fake has no clock and is told. */
     queue?.stop()
-    queue = fakeQueue([], 2028)
+    queue = fakeQueue([], 2027)
 
     const user = setupUser()
     const { router } = renderAt(
@@ -833,7 +847,7 @@ describe('the third door writes the season the other two write', () => {
       '000002',
       undefined,
       IN_WINDOW,
-      <Day on="2027-01-05" />,
+      <Day on="2027-11-21" />,
     )
 
     await user.type(await screen.findByLabelText(/Naziv tima/), 'Trkači Morave')
@@ -843,16 +857,11 @@ describe('the third door writes the season the other two write', () => {
 
     await screen.findByRole('heading', { name: 'Predlog je poslat' })
 
-    /* **Sent in the window and decided five days into the next season**, which is the moderator's
-       own day and not the member's. Until 06.09.2026 the season written came out of „what is
-       being sold", which outside the window answers with the season that is **running**: the
-       founder went into a squad in the middle of a season and the club counted their results
-       from that moment (PDL 05.09.2026, „Obračun bodova tima počinje 1. januara naredne
-       sezone"; review, same day).
-
-       What it writes now is the first season that has not begun, which is what the other two
-       doors write and what the concept is called (`transfersTakeEffect`). */
-    await user.click(screen.getByRole('button', { name: 'danas je 2027-01-05' }))
+    /* **Sent in one window and decided in the next one**, which is the moderator's own day and not
+       the member's: „računa se dan kad je predlog poslat, da član ne trpi zbog čekanja”. On the day it
+       is decided a team is entered for 2028, so a screen that worked the season out of its own today
+       instead of reading what the route wrote says 2028 here. */
+    await user.click(screen.getByRole('button', { name: 'danas je 2027-11-21' }))
     await asTheSuperadmin(user, router)
 
     const heading = await theHeadingOfTheCard(user, 'Trkači Morave')
@@ -862,7 +871,7 @@ describe('the third door writes the season the other two write', () => {
     await router.navigate(FREE)
 
     expect(await screen.findByRole('heading', { level: 1, name: /Relja Momčilović/ })).toBeVisible()
-    expect(clubLine()).toContain('U timu Trkači Morave od 2028.')
+    expect(clubLine()).toContain('U timu Trkači Morave od 2027.')
 
     /* And the same line on „Priznanja", which reads the teams through the same overlay since „Pozovi u
        tim" stands there too (owner, 06.11.2026): a club founded during this visit is on both parts of
@@ -870,7 +879,7 @@ describe('the third door writes the season the other two write', () => {
     await router.navigate(`${FREE}/priznanja`)
 
     expect(await screen.findByRole('heading', { name: /^BTL pehari/ })).toBeVisible()
-    expect(clubLine()).toContain('U timu Trkači Morave od 2028.')
+    expect(clubLine()).toContain('U timu Trkači Morave od 2027.')
   }, SEVERAL_SCREENS)
 })
 
@@ -895,8 +904,9 @@ describe('which day the answer is read off', () => {
        is read off, so every case until now was satisfied by either: measured 06.09.2026,
        `transfersTakeEffect(invitation.date)` left the whole package green.
 
-       The state is one the portal deliberately allows: „Poziv van roka čeka, ne propada... 1.
-       oktobra se dugme vraća samo od sebe" (PDL, 06.09.2026). Sent in the 2026 window,
+       The state is one the portal allowed until 22.12.2026 („Poziv van roka čeka, ne propada", PDL,
+       06.09.2026); since then such an invitation expires at the end of 31 March and the server takes
+       it away, and this store, which has no server, still keeps it. Sent in the 2026 window,
        answered in the 2027 one, the member runs for the club from 2028. Read off the day it
        was sent it would be 2027, a season already run from end to end, and the club would
        count every result that member has. */

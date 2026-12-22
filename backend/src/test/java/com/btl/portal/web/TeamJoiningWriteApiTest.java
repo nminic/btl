@@ -206,6 +206,12 @@ class TeamJoiningWriteApiTest {
 	@Autowired
 	private QuestionsToATeamExpire expiring;
 
+	@Autowired
+	private ASeasonBegins begins;
+
+	@Autowired
+	private TheTablesOfASeason tables;
+
 	private final Map<String, SecretToken> sessions = new HashMap<>();
 
 	private int issued;
@@ -345,6 +351,9 @@ class TeamJoiningWriteApiTest {
 
 		assertThat(decide(THE_TEAM, application, answered(true), LEADER).getStatus()).isEqualTo(204);
 		assertThat(membershipsOf(ME)).containsExactly(THE_TEAM + " from 2028");
+		assertThat(inboxOf(ME))
+				.as("and he is told the season being run, in February the current one")
+				.containsExactly("Primljen si u tim \"Sava Runners\" | Od sezone 2028 trčiš za tim \"Sava Runners\".");
 	}
 
 	/**
@@ -405,6 +414,94 @@ class TeamJoiningWriteApiTest {
 				.query(Integer.class).single())
 				.as("the invitation names the season being run, not the next one")
 				.isEqualTo(2028);
+		assertThat(inboxOf(ME))
+				.as("and so does the message that carries it")
+				.containsExactly("Poziv u tim \"Sava Runners\" | Tim \"Sava Runners\" te poziva da od sezone 2028"
+						+ " trčiš za njih.");
+	}
+
+	/**
+	 * A MEMBER WHO FELL OUT OF HIS TEAM ON 1 JANUARY BECAUSE HE HAD NOT PAID COMES BACK WHEN HE PAYS, into
+	 * the team he fell out of as into any other, and that team counts everything he ran this season.
+	 *
+	 * <p>Owner, 22.12.2026 (PDL P13, (d) under „Od 1. januara do 31. marta član koji nema tim sme da uđe u
+	 * tim”): „Član koji je ispao iz tima 1. januara jer nije platio, kad plati sme da uđe u tim do 31. marta,
+	 * i u onaj iz kog je ispao.” The turn of the season itself takes him out here
+	 * ({@link ASeasonBegins}), and not a row this case writes. Before he pays, on the same day, he is not an
+	 * active member, so neither his application, nor a new invitation, nor one sent before the turn gets him in.
+	 *
+	 * <p><b>The points are read off the tables of 2028</b> ({@link TheTablesOfASeason}): a run of January, when
+	 * he was in no team, and one of May, and not the one of 2027. The team is told from the other by the
+	 * second team, which must bring nothing.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = { THE_TEAM, A_THIRD_TEAM })
+	void whoFellOutOnTheFirstOfJanuaryAndPaysEntersATeamAgainTheOneHeFellOutOfIncluded(String team)
+			throws Exception {
+		inATeam(ME, THE_TEAM, 2027);
+		holdsOnly(ME, 2027);
+		aRunOf(ME, "2027-10-10", 77);
+		aRunOf(ME, "2028-01-15", 20);
+		aRunOf(ME, "2028-05-20", 30);
+
+		begins.begin(2028);
+
+		assertThat(membershipsOf(ME)).as("the turn took him out").containsExactly(THE_TEAM + " from 2027 to 2027");
+
+		theDayIs(IN_FEBRUARY);
+
+		String leader = team.equals(THE_TEAM) ? LEADER : THIRD;
+
+		assertThat(applyTo(team, ME).getStatus()).as("he has not paid, so he does not apply").isEqualTo(404);
+		assertThat(howManyOf("team_application", ME)).isZero();
+		assertThat(invite(team, asking(ME), leader).getStatus()).as("nor is he asked").isEqualTo(404);
+		assertThat(howManyOf("team_invitation", ME)).isZero();
+
+		long fromDecember = invitationTo(ME, team, 2028);
+
+		messageCarrying(ME, fromDecember);
+
+		assertThat(answer(team, fromDecember, answered(true), ME).getStatus())
+				.as("nor does he accept what he was asked before the turn")
+				.isEqualTo(404);
+		assertThat(membershipsOf(ME)).containsExactly(THE_TEAM + " from 2027 to 2027");
+
+		alsoHolds(ME, 2028);
+
+		assertThat(applyTo(team, ME).getStatus()).as("he has paid").isEqualTo(201);
+		assertThat(decide(team, theApplicationOf(ME, team), answered(true), leader).getStatus()).isEqualTo(204);
+		assertThat(membershipsOf(ME)).containsExactly(THE_TEAM + " from 2027 to 2027", team + " from 2028");
+
+		db.sql("insert into season_frozen (season, frozen_at) values (2028, timestamptz '2029-01-01 15:00:00+00')")
+				.update();
+		tables.write(2028);
+
+		assertThat(db.sql("select t.slug || ' ' || s.points || ' ' || s.races from season_team s"
+						+ " join team t on t.id = s.team_id where s.season = 2028 and s.points > 0")
+				.query(String.class).list())
+				.as("both runs of 2028 are the team's, the one before he entered included")
+				.containsExactly(team + " 50.00 2");
+	}
+
+	/** A run of his, on a race of its own, on that day and worth that many points. */
+	private void aRunOf(String memberNumber, String day, int points) {
+		long event = db.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link)"
+						+ " values (?, ?, cast(? as date), (select id from place where rank = 1), 'race', false, '', '')"
+						+ " returning id")
+				.params("trka-" + day, "Trka " + day, day).query(Long.class).single();
+		long race = db.sql("insert into race (event_id, name, renamed, date, kind, limit_seconds, distance_km,"
+						+ " ascent_m, descent_m) values (?, 'Krug', false, cast(? as date), 'length', 0, 10, 0, 0)"
+						+ " returning id")
+				.params(event, day).query(Long.class).single();
+
+		db.sql("insert into result (competitor_id, race_id, race_date, distance_km, ascent_m, descent_m, seconds,"
+						+ " points) values (" + who() + ", ?, cast(? as date), 10, 0, 0, 3000, ?)")
+				.params(memberNumber, race, day, points).update();
+	}
+
+	private long howManyOf(String table, String memberNumber) {
+		return db.sql("select count(*) from " + table + " where competitor_id = " + who())
+				.param(memberNumber).query(Long.class).single();
 	}
 
 	/**
@@ -428,7 +525,7 @@ class TeamJoiningWriteApiTest {
 		messageCarrying(ME, invitation);
 
 		assertThat(reasonIn(answer(THE_TEAM, invitation, answered(true), ME)))
-				.as("an invitation is not accepted on 1 April either, and it waits")
+				.as("an invitation is not accepted on 1 April either")
 				.isEqualTo(TeamJoiningWriteApi.THE_WINDOW_IS_SHUT);
 		assertThat(invitationStands(invitation)).isTrue();
 
@@ -1190,7 +1287,7 @@ class TeamJoiningWriteApiTest {
 
 		assertThat(inboxOf(ME)).containsExactly(
 				TeamJoiningWriteApi.heIsInTheTeamReads("Sava Runners") + " | "
-						+ TeamJoiningWriteApi.theSeasonHeRunsFromReads("Sava Runners"));
+						+ TeamJoiningWriteApi.theSeasonHeRunsFromReads("Sava Runners", 2028));
 
 		String missed = TeamJoiningWriteApi.THE_INVITATION_WAS_MISSED + " | "
 				+ TeamJoiningWriteApi.theMissedInvitationReads("Probni Probić" + ME, "M",
@@ -1582,7 +1679,7 @@ class TeamJoiningWriteApiTest {
 
 		assertThat(inboxOf(ME)).containsExactly(
 				TeamJoiningWriteApi.theInvitationReads("Sava Runners") + " | "
-						+ TeamJoiningWriteApi.theInvitationBodyReads("Sava Runners"));
+						+ TeamJoiningWriteApi.theInvitationBodyReads("Sava Runners", 2028));
 
 		assertThat(db.sql("select count(*) from message where team_invitation_id = ?")
 				.param(invitation).query(Long.class).single())
@@ -2107,7 +2204,7 @@ class TeamJoiningWriteApiTest {
 	 *
 	 * <ul>
 	 * <li>no team, window open - {@code overtaken} false, and he may accept;
-	 * <li>no team, window shut - still false, because {@code teams.inviteWaits} („Poziv čeka")
+	 * <li>no team, window shut - still false, because {@code teams.inviteWaits} (it has expired)
 	 * is a different sentence from {@code teams.inviteOvertaken}. <b>This is the half a
 	 * condition carrying the window would get wrong for nine months of the year</b>;
 	 * <li>a team, either day - true.
@@ -2188,7 +2285,7 @@ class TeamJoiningWriteApiTest {
 		assertThat(filled(teams, "joinDoneSubject", team, name))
 				.isEqualTo(TeamJoiningWriteApi.heIsInTheTeamReads(team));
 		assertThat(filled(teams, "joinDoneBody", team, name))
-				.isEqualTo(TeamJoiningWriteApi.theSeasonHeRunsFromReads(team));
+				.isEqualTo(TeamJoiningWriteApi.theSeasonHeRunsFromReads(team, 2028));
 		assertThat(filled(teams, "joinNoSubject", team, name))
 				.isEqualTo(TeamJoiningWriteApi.theApplicationWasRefusedReads(team));
 		assertThat(filled(teams, "joinNoBody", team, name))
@@ -2196,7 +2293,7 @@ class TeamJoiningWriteApiTest {
 		assertThat(filled(teams, "inviteSubject", team, name))
 				.isEqualTo(TeamJoiningWriteApi.theInvitationReads(team));
 		assertThat(filled(teams, "inviteBody", team, name))
-				.isEqualTo(TeamJoiningWriteApi.theInvitationBodyReads(team));
+				.isEqualTo(TeamJoiningWriteApi.theInvitationBodyReads(team, 2028));
 		assertThat(filled(teams, "inviteMissedSubject", team, name))
 				.isEqualTo(TeamJoiningWriteApi.THE_INVITATION_WAS_MISSED);
 		assertThat(filled(teams, "inviteMissedBody", team, name))
@@ -2227,22 +2324,23 @@ class TeamJoiningWriteApiTest {
 
 		assertThat(TeamJoiningWriteApi.heIsInTheTeamReads(team))
 				.isEqualTo("Primljen si u tim \"Sava Runners\"");
-		assertThat(TeamJoiningWriteApi.theSeasonHeRunsFromReads(team))
-				.isEqualTo("Od naredne sezone trčiš za tim \"Sava Runners\".");
+		assertThat(TeamJoiningWriteApi.theSeasonHeRunsFromReads(team, 2028))
+				.isEqualTo("Od sezone 2028 trčiš za tim \"Sava Runners\".");
 		assertThat(TeamJoiningWriteApi.theApplicationWasRefusedReads(team))
 				.isEqualTo("Prijava u tim \"Sava Runners\" nije prihvaćena");
 		assertThat(TeamJoiningWriteApi.theRefusalReads(team))
 				.isEqualTo("Tim \"Sava Runners\" nije prihvatio tvoju prijavu.");
 		assertThat(TeamJoiningWriteApi.theInvitationReads(team))
 				.isEqualTo("Poziv u tim \"Sava Runners\"");
-		assertThat(TeamJoiningWriteApi.theInvitationBodyReads(team))
-				.isEqualTo("Tim \"Sava Runners\" te poziva da od naredne sezone trčiš za njih.");
+		assertThat(TeamJoiningWriteApi.theInvitationBodyReads(team, 2028))
+				.isEqualTo("Tim \"Sava Runners\" te poziva da od sezone 2028 trčiš za njih.");
 		assertThat(TeamJoiningWriteApi.theMissedInvitationReads("Petar Petrović", "M", team))
 				.isEqualTo("Petar Petrović je u međuvremenu ušao u tim \"Sava Runners\".");
 	}
 
 	private static String filled(JsonNode teams, String key, String team, String name) {
-		return teams.get(key).stringValue().replace("{team}", team).replace("{name}", name);
+		return teams.get(key).stringValue().replace("{team}", team).replace("{name}", name)
+				.replace("{season}", "2028");
 	}
 
 	/**

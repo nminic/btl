@@ -919,6 +919,23 @@ class TeamWriteApiTest {
 	}
 
 	/**
+	 * THE CARD CARRIES THE MOMENT THE DOOR LET HIM IN, off the route's own clock and not the database's.
+	 *
+	 * <p>Since 22.12.2026 the day a proposal was sent is the season of the team it becomes (PDL P13, (e),
+	 * {@link SeasonClock#seasonAProposedTeamIsOf}), and the season he was asked to have paid came off this
+	 * clock. Left to V9's {@code now()} the two could fall on either side of midnight of 31 March; here they
+	 * are a year apart, because the machine's day is not the fixture's.
+	 */
+	@Test
+	void theProposalIsWrittenDownAsSentAtTheMomentTheDoorLetHimIn() throws Exception {
+		assertThat(proposeAs(ME, naming("Tim sa danom")).getStatus()).isEqualTo(201);
+
+		assertThat(db.sql("select raised_at from verification where queue = 'teams' and subject = 'Tim sa danom'")
+				.query(java.sql.Timestamp.class).single().toInstant())
+				.isEqualTo(INSIDE_THE_WINDOW);
+	}
+
+	/**
 	 * AND SO IS AN ACCOUNT THAT NAMES NO MEMBER AT ALL.
 	 *
 	 * <p>V23 lets {@code account.competitor_id} be null for „a moderator who does not race,

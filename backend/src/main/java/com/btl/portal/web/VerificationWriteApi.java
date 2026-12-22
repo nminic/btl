@@ -190,18 +190,15 @@ import java.util.Set;
  * moderatorima" says the note is not a reason owed to the member the other four
  * queues owe one to.
  *
- * <p><b>THE SEASON A TEAM STARTS IN IS {@link SeasonClock#transfersTakeEffect} AND NOT
- * {@link SeasonClock#seasonBeingPaidFor}, and that sentence is in this file because the
- * portal has already made this exact mistake once.</b> {@code transfersTakeEffect} carries
- * the measurement: „a team proposal sent in December and approved on 5 January wrote the
- * RUNNING season, and the team counted that member's results from the middle of it"
- * (06.09.2026). The two functions differ by a whole season for nine months of the year and
- * agree for three, so a case written inside the transfer window is green whichever is read.
- * V11 says whose number it is - a proposal carries „no {@code first_season}, because which
- * season a team starts in is decided by when it is APPROVED and not by when it was asked
- * for" - and {@link TeamWriteApi} says the same from its own side. <b>It is read ONCE here
- * and used for both the team and the founder's membership</b>, so the team's first season
- * and the season its founder joined cannot come apart.
+ * <p><b>THE SEASON A TEAM STARTS IN IS THE ONE ITS PROPOSAL WAS SENT FOR,
+ * {@link SeasonClock#seasonAProposedTeamIsOf}, AND NOT THE ONE OF THE DAY IT IS APPROVED.</b> Owner,
+ * 22.12.2026 (PDL P13, (e)): „Predlog novog tima poslat do 31. marta, a odobren posle, važi za tekuću
+ * sezonu: računa se dan kad je predlog poslat, da član ne trpi zbog čekanja.” The day it was sent is
+ * {@code verification.raised_at}, which {@link TeamWriteApi} writes with the moment it let him in.
+ * Until that day this read the clock of the approval, on V11's sentence that the season „is decided by
+ * when it is APPROVED and not by when it was asked for", which the decision reverses. <b>It is read
+ * ONCE here and used for the season the founder must hold, the team and the founder's membership</b>,
+ * so the three cannot come apart.
  *
  * <p><b>THE PICTURE IS CLEARED WHATEVER THE ANSWER IS, and the schema is what insists.</b>
  * {@code verification_decided_keeps_no_photo} - „state = 'waiting' or photo_id is null" -
@@ -1438,18 +1435,14 @@ class VerificationWriteApi {
 				? submissionBehind(item)
 				: null;
 
-		/* THE SEASON, READ ONCE AND USED BY BOTH HALVES. See the head of this class for why
-		   it is this function and not the one beside it, and for the day the portal got it
-		   wrong. Since 22.12.2026 a team approved from 1 January to 31 March is a team of the
-		   season being run, and its founder with it (PDL P13, the owner's additions of that day:
-		   a member with no team may found one then, and the new team gets its members' points of
-		   the whole year); on every other day this is the next season, as it was. Read twice - once to refuse and once to write - it would be the same fact
-		   with two homes, which is the thing this file spends most of its words avoiding. */
-		int season = SeasonClock.seasonATeamIsEnteredFor(clock.instant().atZone(SeasonClock.ZONE));
+		/* THE SEASON, READ ONCE AND USED BY BOTH HALVES, off the day the proposal was SENT (see the
+		   head of this class). Read twice - once to refuse and once to write - it would be the same
+		   fact with two homes, which is the thing this file spends most of its words avoiding. */
+		int season = SeasonClock.seasonAProposedTeamIsOf(item.raisedAt().atZone(SeasonClock.ZONE),
+				clock.instant().atZone(SeasonClock.ZONE));
 
 		if (answer.yes() && proposal != null) {
-			Optional<ResponseEntity<?>> refused = whyTheTeamCannotBeMade(proposal, season,
-					clock.instant().atZone(SeasonClock.ZONE));
+			Optional<ResponseEntity<?>> refused = whyTheTeamCannotBeMade(proposal, season);
 
 			if (refused.isPresent()) {
 				return new Carried(refused.get(), null, null);
@@ -1491,8 +1484,8 @@ class VerificationWriteApi {
 		   `decided_at` is the DATABASE's `now()`, which is V9's own default for `raised_at`
 		   and the same sentence: a moment read off this server would be a second home for
 		   what time it is. The Clock bean above decides nothing about when a decision was
-		   made; it decides whether a fifteen minute spell has run out, which season a team
-		   starts in and whether a race has been run yet, which are questions a case has to be
+		   made; it decides whether a fifteen minute spell has run out, which season has frozen
+		   by now and whether a race has been run yet, which are questions a case has to be
 		   able to move. */
 		/* AND THE CONDITION ON THE STATE IS THE WHOLE OF WHAT MAKES THIS ONE DECISION.
 		 *
@@ -2885,8 +2878,7 @@ class VerificationWriteApi {
 	 *
 	 * @return the refusal, or nothing where there is none
 	 */
-	private Optional<ResponseEntity<?>> whyTheTeamCannotBeMade(Proposal proposal, int season,
-			ZonedDateTime now) {
+	private Optional<ResponseEntity<?>> whyTheTeamCannotBeMade(Proposal proposal, int season) {
 		/* A CHANGE TO A TEAM THAT EXISTS (V11: `team_id` filled in) makes no team and puts nobody in
 		   one, so of the three questions below only the name is asked of it, and against every team
 		   but the one it changes: a team is never refused the address it already has. The team
@@ -2905,12 +2897,12 @@ class VerificationWriteApi {
 		   the decision is stopped, and the item stays in the queue and waits for him (PDL 30.10.2026,
 		   „U prelaznom roku svaki ulaz u tim traži plaćenu narednu sezonu", and the owner's wording of
 		   31.10.2026 on `theFounderHasNotPaidReads`). */
-		return founding.obstacle(proposal.competitorId(), proposal.name(), season, now)
+		return founding.obstacle(proposal.competitorId(), proposal.name(), season)
 				.map(obstacle -> switch (obstacle) {
 					case THE_NAME_IS_TAKEN -> no(HttpStatus.CONFLICT, THE_NAME_IS_TAKEN);
 					case HE_IS_ALREADY_IN_A_TEAM -> no(HttpStatus.CONFLICT, HE_IS_ALREADY_IN_A_TEAM);
 					case HE_HAS_NOT_PAID -> no(HttpStatus.CONFLICT,
-							theFounderHasNotPaidReads(AMembershipOfTheSeasonHeWouldJoin.season(now)));
+							theFounderHasNotPaidReads(season));
 				});
 	}
 
@@ -2964,7 +2956,7 @@ class VerificationWriteApi {
 	private Optional<Item> itemHeMayModerate(AKey key, WhoIsAsking.Member asking) {
 		Optional<Item> item = db.sql("select v.id, v.queue, v.right_code, v.state, v.competitor_id,"
 						+ " v.photo_id, v.team_proposal_id, v.comment_submission_id,"
-						+ " v.result_submission_id, v.body, l.held_by, l.held_until, v.team_id"
+						+ " v.result_submission_id, v.body, l.held_by, l.held_until, v.team_id, v.raised_at"
 						+ " from verification v"
 						+ " left join verification_lock l on l.verification_id = v.id"
 						+ " where v.id = ?")
@@ -2976,7 +2968,7 @@ class VerificationWriteApi {
 						row.getObject(11, Long.class) == null ? null
 								: new HoldingAnItem.Hold(row.getLong(11),
 										row.getTimestamp(12).toInstant()),
-						row.getObject(13, Long.class)))
+						row.getObject(13, Long.class), row.getTimestamp(14).toInstant()))
 				.optional();
 
 		/* MAY HE, ASKED OF THE ONE PLACE THAT ANSWERS IT (ADL A8, „Odgovara jedno mesto"),
@@ -3035,7 +3027,7 @@ class VerificationWriteApi {
 	/** One queue row with whatever holds it, as one reading of one moment. */
 	private record Item(long id, String queue, String rightCode, String state, Long competitorId,
 			Long photoId, Long teamProposalId, Long commentSubmissionId, Long resultSubmissionId,
-			String body, HoldingAnItem.Hold hold, Long teamId) {
+			String body, HoldingAnItem.Hold hold, Long teamId, Instant raisedAt) {
 	}
 
 	/** What a member asked for, in the shape an approval copies across. */

@@ -453,7 +453,7 @@ public final class SeasonClock {
 	 * <p><b>Owner, 22.12.2026 (PDL P13, „Od 1. januara do 31. marta član koji nema tim sme da uđe u
 	 * tim”):</b> „Od 1. januara do 31. marta član koji nema tim sme da uđe u tim; prelazak iz tima u tim
 	 * i izlazak ostaju samo u prelaznom roku do 31. decembra.” So this stretch carries ENTERING only;
-	 * leaving, deleting and founding still ask {@link #transferWindowOpen} and nothing else.
+	 * leaving and deleting still ask {@link #transferWindowOpen} and nothing else.
 	 *
 	 * <p><b>The last day is {@link #lastDayAnActivationRanks} and is not written here a second time.</b>
 	 * The same entry says why: „Rok 31. mart je isti kao rok za uplatu koja daje plasman (P8).” One day
@@ -505,6 +505,34 @@ public final class SeasonClock {
 	 */
 	public static int seasonATeamIsEnteredFor(ZonedDateTime at) {
 		return aTeamMayBeEnteredAloneDuringTheSeason(at) ? seasonBeingRun(at) : transfersTakeEffect(at);
+	}
+
+	/**
+	 * THE SEASON A TEAM MADE OUT OF A MEMBER'S PROPOSAL IS OF, AND ITS FOUNDER WITH IT: the one a team was
+	 * entered for on the day the proposal was SENT, whenever it is approved.
+	 *
+	 * <p><b>Owner, 22.12.2026 (PDL P13, „Od 1. januara do 31. marta član koji nema tim sme da uđe u tim”,
+	 * (e)):</b> „Predlog novog tima poslat do 31. marta, a odobren posle, važi za tekuću sezonu: računa se
+	 * dan kad je predlog poslat, da član ne trpi zbog čekanja.” So a proposal of 30 March approved on 2 April
+	 * makes a team of the season being run, and one sent in the transfer window makes a team of the season
+	 * the window is for, approved in December, in January or in April alike.
+	 *
+	 * <p><b>Never a season whose tables have frozen</b> ({@link #isFrozen}): a proposal that waited until the
+	 * season it asked for is over makes a team of the first season that has not frozen by the approval.
+	 * Nothing is written into a frozen season, and the founder is not sent away for a wait that was not his.
+	 * <b>This paragraph is my reasoning and not a decision</b>; the owner's sentence does not reach that far.
+	 *
+	 * @param sent     when the proposal was put forward, in any zone: it is read in the league's
+	 * @param approved when a moderator approves it, in any zone
+	 */
+	public static int seasonAProposedTeamIsOf(ZonedDateTime sent, ZonedDateTime approved) {
+		int season = seasonATeamIsEnteredFor(sent);
+
+		while (isFrozen(season, approved)) {
+			season++;
+		}
+
+		return season;
 	}
 
 	/**

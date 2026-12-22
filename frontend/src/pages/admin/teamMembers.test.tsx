@@ -254,7 +254,7 @@ describe('members of a team moved by the administration', () => {
   it.each([
     ['theSeasonIsNotPaid', 'Taj član nije platio članarinu za sezonu 2027.'],
     ['heIsAlreadyInATeam', 'Taj član je već u nekom timu.'],
-    ['theWindowIsShut', 'Članovi se dodaju i izbacuju samo u prelaznom roku, od 21. novembra do 31. decembra.'],
+    ['theWindowIsShut', 'Član bez tima može da se doda od 21. novembra do 31. marta, a izbacivanje je moguće samo u prelaznom roku, od 21. novembra do 31. decembra.'],
     ['theMemberIsNotKnown', 'Portal ne poznaje tog člana.'],
   ])('says the route\'s %s in the panel\'s own sentence, and keeps what was chosen', async (reason, sentence) => {
     const server = serving(() => refused(reason, 409))

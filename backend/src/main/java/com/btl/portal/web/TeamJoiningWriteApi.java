@@ -706,11 +706,11 @@ class TeamJoiningWriteApi {
 			return no(HttpStatus.CONFLICT, THE_WINDOW_IS_SHUT);
 		}
 
-		takeHimIn(db, his.get().applicant(), team, now);
+		int season = takeHimIn(db, his.get().applicant(), team, now);
 		theApplicationIsOver(application);
 
 		tell(his.get().applicant(), heIsInTheTeamReads(his.get().teamName()),
-				theSeasonHeRunsFromReads(his.get().teamName()));
+				theSeasonHeRunsFromReads(his.get().teamName(), season));
 
 		theOtherTeamsThatAskedHim(db, his.get().applicant(), team, his.get().applicantName(),
 				his.get().applicantGender(), his.get().teamName(), now);
@@ -850,9 +850,11 @@ class TeamJoiningWriteApi {
 			return no(HttpStatus.CONFLICT, HE_HAS_ALREADY_BEEN_ASKED);
 		}
 
+		/* THE SEASON THE INVITATION IS FOR, worked out once for the row and for the sentence that names it. */
+		int season = SeasonClock.seasonATeamIsEnteredFor(now);
 		long invitation = db.sql("insert into team_invitation (team_id, competitor_id, season)"
 						+ " values (?, ?, ?) returning id")
-				.params(team, him.get(), SeasonClock.seasonATeamIsEnteredFor(now))
+				.params(team, him.get(), season)
 				.query(Long.class)
 				.single();
 
@@ -865,7 +867,7 @@ class TeamJoiningWriteApi {
 		db.sql("insert into message (to_id, from_id, from_name, subject, body, team_invitation_id)"
 						+ " values (?, null, ?, ?, ?, ?)")
 				.params(him.get(), THE_LEAGUE, theInvitationReads(named),
-						theInvitationBodyReads(named), invitation)
+						theInvitationBodyReads(named, season), invitation)
 				.update();
 
 		return ResponseEntity.status(HttpStatus.CREATED)
@@ -882,9 +884,11 @@ class TeamJoiningWriteApi {
 	 * depends on who is asking.
 	 *
 	 * <p><b>„Prihvati" needs the window and „Odbij" does not</b>
-	 * (PDL.md ("traži prelazni rok")), and
-	 * an invitation asked outside it is not lost: „**Poziv van roka čeka, ne propada.** Poruka
-	 * ostaje i kaže da poziv čeka; 1. oktobra se dugme vraća samo od sebe."
+	 * (PDL.md ("traži prelazni rok")), where the window is since 22.12.2026 the transfer window or
+	 * 1 January to 31 March ({@link SeasonClock#aTeamMayBeEntered}). <b>An invitation nobody answered by
+	 * the end of 31 March no longer waits, it has expired</b> (owner, 22.12.2026, PDL P13, (b)), which
+	 * reverses „Poziv van roka čeka, ne propada" of 06.09.2026; {@link QuestionsToATeamExpire} takes the
+	 * row away and until it has, this answers {@link #THE_WINDOW_IS_SHUT}.
 	 *
 	 * <p><b>Accepting is refused when he has meanwhile got a team</b>
 	 * (PDL.md ("Poziv se ne pamti kao odgovoren")), and that refusal names it, because his
@@ -1052,12 +1056,16 @@ class TeamJoiningWriteApi {
 	 * row.</b> PDL P13, „Administracija dodaje i izbacuje članove tima direktno”: „Važe ista pravila kao
 	 * inače”, so {@link TeamAdministrationWriteApi#add} writes its membership through this statement and
 	 * not a copy of it, and the season the two doors write cannot drift apart.
+	 *
+	 * @return the season he runs for the team from, as the row holds it: the sentence that tells him so
+	 *         ({@link #theSeasonHeRunsFromReads}) names this number and works out none of its own
 	 */
-	static void takeHimIn(JdbcClient db, long member, long team, ZonedDateTime now) {
-		db.sql("insert into team_membership (competitor_id, team_id, season_from)"
-						+ " values (?, ?, ?)")
+	static int takeHimIn(JdbcClient db, long member, long team, ZonedDateTime now) {
+		return db.sql("insert into team_membership (competitor_id, team_id, season_from)"
+						+ " values (?, ?, ?) returning season_from")
 				.params(member, team, SeasonClock.seasonATeamIsEnteredFor(now))
-				.update();
+				.query(Integer.class)
+				.single();
 	}
 
 	/**
@@ -1161,9 +1169,12 @@ class TeamJoiningWriteApi {
 		return "Primljen si u tim \"" + team + "\"";
 	}
 
-	/** {@code teams.joinDoneBody}. */
-	static String theSeasonHeRunsFromReads(String team) {
-		return "Od naredne sezone trčiš za tim \"" + team + "\".";
+	/**
+	 * {@code teams.joinDoneBody}. The season by its number and not „naredne”, since 22.12.2026: from
+	 * 1 January to 31 March a member enters for the season being run.
+	 */
+	static String theSeasonHeRunsFromReads(String team, int season) {
+		return "Od sezone " + season + " trčiš za tim \"" + team + "\".";
 	}
 
 	/** {@code teams.joinNoSubject}. */
@@ -1181,9 +1192,9 @@ class TeamJoiningWriteApi {
 		return "Poziv u tim \"" + team + "\"";
 	}
 
-	/** {@code teams.inviteBody}. */
-	static String theInvitationBodyReads(String team) {
-		return "Tim \"" + team + "\" te poziva da od naredne sezone trčiš za njih.";
+	/** {@code teams.inviteBody}, with the season the invitation stands for ({@code team_invitation.season}). */
+	static String theInvitationBodyReads(String team, int season) {
+		return "Tim \"" + team + "\" te poziva da od sezone " + season + " trčiš za njih.";
 	}
 
 	/**

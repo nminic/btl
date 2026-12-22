@@ -146,7 +146,7 @@ const OPENED = {
   id: 612,
   from: 'Balkanska trkačka liga',
   subject: 'Poziv u tim "Dunavski trkači"',
-  body: 'Tim "Dunavski trkači" te poziva da od naredne sezone trčiš za njih.',
+  body: 'Tim "Dunavski trkači" te poziva da od sezone 2027 trčiš za njih.',
   date: '2026-10-06',
   read: true,
   teamInvitationId: HIS_INVITE,
@@ -672,8 +672,7 @@ describe('answering a served invitation into a team', () => {
       expect(anyAcceptButton()).toBeNull()
       expect(screen.getByText(sr.teams.inviteOvertakenUnnamed)).toBeVisible()
       /* AND NOT THE OTHER SENTENCE, which is the half the backend's own note insists on: folded
-         together, „Poziv čeka" and „u međuvremenu si ušao/la u tim" „would call every waiting
-         invitation dead for nine months of the year". */
+         together, a member with no team would be told that he has one. */
       expect(screen.queryByText(sr.teams.inviteWaits)).toBeNull()
 
       await user.click(theRefuseButton())

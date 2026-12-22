@@ -37,10 +37,10 @@ import java.util.List;
  * pamti kao odgovoren nego se pravo na odgovor računa u trenutku iscrtavanja. Čim član ima
  * tim, nijedan drugi poziv ne nudi „Prihvati"." {@link MyApplicationsApi} is that reading,
  * and the two states it has to tell apart are exactly the two the dictionary draws two
- * different sentences for: {@code teams.inviteWaits} („Poziv čeka") for a shut window,
- * which is still answerable in October, and {@code teams.inviteOvertaken} („U međuvremenu
- * si ušao/la u tim") for one that never will be. Asked with the window in it, the two
- * would be one answer and the portal would call a waiting invitation dead every January.
+ * different sentences for: {@code teams.inviteWaits} for a shut window, when the invitation has
+ * expired (owner, 22.12.2026), and {@code teams.inviteOvertaken} („Već si u timu") for a member who
+ * has a team. Asked with the window in it, the two would be one answer and a member with no team
+ * would be told that he has one.
  * </ul>
  *
  * <p><b>THE RULE ITSELF IS NOT WRITTEN HERE AND MUST NOT BE.</b> What stands in the way is

@@ -74,8 +74,10 @@ export function theAnswerGoesTo(team: number, invitation: number): string {
  *
  * <ul>
  * <li>`theWindowIsShut` is `teams.inviteWaits`, and that key is not chosen here:
- * `MyApplicationsApi.Waiting#alreadyInATeam` names it for exactly this state, „for a shut
- * window, which is still answerable in October".
+ * `MyApplicationsApi.Waiting#alreadyInATeam` names it for exactly this state. The sentence says
+ * the invitation has EXPIRED (owner, 22.12.2026, PDL P13, (b)), and it may, because a team can be
+ * entered every day from 21 November to 31 March: a question still standing on a day it cannot be
+ * is one asked before that 31 March. The key keeps the name it had while such a question waited.
  * <li>`heIsAlreadyInATeam` is `teams.inviteOvertakenUnnamed`, which is the owner's own
  * `teams.inviteOvertaken` with the team's name taken out and the ending changed because
  * „Odbij" is still live beside it. <b>Derived from his sentence rather than quoted</b>, and
@@ -177,14 +179,11 @@ export type TheInvitationStanding =
  * tell the two apart and must not claim to; both end in „Ovaj poziv više ne stoji."
  *
  * <p><b>The window is asked BEFORE the team he may already have, which is the server's own
- * order</b> (`TeamJoiningWriteApi.answering` asks `transferWindowOpen` and only then
+ * order</b> (`TeamJoiningWriteApi.answering` asks `aTeamMayBeEntered` and only then
  * `standsInHisWay`). Read the other way round, the screen would say „you have joined a team"
  * where the route would have said „the window is shut", and the two doors would answer one
- * question two ways. <b>And it is the truthful order as well, which is my reasoning over the
- * owner's sentences rather than his:</b> „Poziv čeka" stays true for a member who has a team
- * today, because leaving one is in the very same window as joining
- * (PDL, 24.09.2026: „Iz tima se izlazi u istom prozoru u kom se i ulazi"), so by October he
- * may be free to accept.
+ * question two ways. <b>And it is the truthful order as well:</b> an invitation of a season that can
+ * no longer be entered has expired for a member who has a team as much as for one who has none.
  *
  * <p><b>„Odbij" is not a state here at all, because it is never held back.</b> PDL,
  * 06.09.2026: „**„Prihvati" traži prelazni rok, „Odbij" ne.** ... Odbijanje ne upisuje ništa

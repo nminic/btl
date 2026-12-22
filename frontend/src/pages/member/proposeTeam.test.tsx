@@ -1265,8 +1265,8 @@ describe('a team the moment it is approved', () => {
        measures is the founding and not the arithmetic. Both states pass these three assertions, so the
        day has to be pinned or the walk quietly changes what it measures on 15 October
        (review, 05.09.2026). */
-    /* The server names the season the founder is in from, off the day (`transfersTakeEffect`):
-       on a day of the window of 2027 it is 2028. The fake is told it, because it has no clock. */
+    /* The server names the season the founder is in from, off the day the proposal was sent
+       (`SeasonClock.seasonAProposedTeamIsOf`): sent in the window of 2027 it is 2028. The fake is told it, because it has no clock. */
     queue?.stop()
     queue = fakeQueue([], 2028)
 
@@ -1305,7 +1305,7 @@ describe('a team the moment it is approved', () => {
   it('puts the founder on the roster of the first season, when the team is founded before it', async () => {
     /* The other half of the case above, and the one the owner's decision of 17.10.2026 creates: read
        on a day of 2026 the page of a team opens on 2027, which is the season a team founded in this
-       window begins in (`transfersTakeEffect`), so the founder is on its roster, on nought. */
+       window begins in, so the founder is on its roster, on nought. */
     const user = setupUser()
     const { router } = renderAt('/sr/administracija/timovi', 'superadmin', '000004', undefined, DAY)
 

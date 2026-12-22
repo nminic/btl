@@ -1376,4 +1376,38 @@ class SeasonClockTest {
 		assertThat(SeasonClock.seasonATeamIsEnteredFor(belgrade(2028, 3, 31, 23, 0, 0, 0))).isEqualTo(2028);
 		assertThat(SeasonClock.seasonATeamIsEnteredFor(belgrade(2028, 4, 1, 0, 30, 0, 0))).isEqualTo(2029);
 	}
+
+	/**
+	 * A PROPOSED TEAM IS OF THE SEASON A TEAM WAS ENTERED FOR WHEN IT WAS SENT, whenever it is approved
+	 * (owner, 22.12.2026, PDL P13, (e)), and never of a season whose tables have frozen. Half past eleven at
+	 * night on 31 March in Belgrade and half past midnight on 1 April are the same day in UTC and one season
+	 * apart here.
+	 */
+	@Test
+	void aProposedTeamIsOfTheSeasonItWasSentForAndNeverOfAFrozenOne() {
+		ZonedDateTime inMarch = belgrade(2027, 3, 30, 12, 0, 0, 0);
+		ZonedDateTime inTheWindow = belgrade(2027, 12, 30, 12, 0, 0, 0);
+
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(inMarch, inMarch)).isEqualTo(2027);
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(inMarch, belgrade(2027, 4, 2, 12, 0, 0, 0))).isEqualTo(2027);
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(inMarch, belgrade(2027, 11, 30, 12, 0, 0, 0))).isEqualTo(2027);
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(
+				Instant.parse("2027-03-31T21:30:00Z").atZone(ZoneId.of("UTC")), belgrade(2027, 4, 2, 12, 0, 0, 0)))
+				.isEqualTo(2027);
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(
+				Instant.parse("2027-03-31T22:30:00Z").atZone(ZoneId.of("UTC")), belgrade(2027, 4, 2, 12, 0, 0, 0)))
+				.as("1 April in Belgrade, still 31 March in UTC")
+				.isEqualTo(2028);
+
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(inTheWindow, belgrade(2027, 12, 31, 12, 0, 0, 0))).isEqualTo(2028);
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(inTheWindow, belgrade(2028, 1, 5, 12, 0, 0, 0))).isEqualTo(2028);
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(inTheWindow, belgrade(2028, 4, 2, 12, 0, 0, 0))).isEqualTo(2028);
+
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(inMarch, belgrade(2028, 1, 1, 15, 59, 0, 0)))
+				.as("the tables of 2027 have not frozen yet").isEqualTo(2027);
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(inMarch, belgrade(2028, 1, 1, 16, 0, 0, 0)))
+				.as("and at 16:00 they have").isEqualTo(2028);
+		assertThat(SeasonClock.seasonAProposedTeamIsOf(inMarch, belgrade(2029, 6, 1, 12, 0, 0, 0)))
+				.as("two seasons over").isEqualTo(2029);
+	}
 }

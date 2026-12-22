@@ -240,12 +240,11 @@ class MyApplicationsApi {
 	 *                       invitations he cannot answer.
 	 *                       <p><b>It is NOT the window and must not be read as one.</b> The
 	 *                       two are two sentences on the portal's own screen:
-	 *                       {@code teams.inviteWaits} („Poziv čeka: u tim se ulazi samo u
-	 *                       prelaznom roku") for a shut window, which is still answerable in
-	 *                       October, and {@code teams.inviteOvertaken} („U međuvremenu si
-	 *                       ušao/la u tim") for one that never will be. Folded together they
-	 *                       would call every waiting invitation dead for nine months of the
-	 *                       year, which is why {@link ATeamHeIsAlreadyIn} asks the question
+	 *                       {@code teams.inviteWaits} for a shut window, when the invitation has
+	 *                       expired (owner, 22.12.2026, PDL P13, (b)), and
+	 *                       {@code teams.inviteOvertaken} („Već si u timu") for a member who has a
+	 *                       team. Folded together they would tell a member with no team that he
+	 *                       has one, which is why {@link ATeamHeIsAlreadyIn} asks the question
 	 *                       without the window in it.
 	 *                       <p>It stands beside the lists rather than on each invitation
 	 *                       because it cannot differ between two of them; the note on

@@ -455,8 +455,11 @@ class TeamAdministrationWriteApi {
 		}
 
 		String name = typed.name().strip();
+		/* THE MOMENT OF THE PRESS, and not of anything sent before it: there is no proposal at this door
+		   and nobody waits at it, so „dan kad je predlog poslat” (owner, 22.12.2026, PDL P13, (e)) and the
+		   day the team is made are one day here. */
 		int season = SeasonClock.seasonATeamIsEnteredFor(now);
-		Optional<FoundingATeam.Obstacle> obstacle = founding.obstacle(organizer.get(), name, season, now);
+		Optional<FoundingATeam.Obstacle> obstacle = founding.obstacle(organizer.get(), name, season);
 
 		if (obstacle.isPresent()) {
 			return no(HttpStatus.CONFLICT, switch (obstacle.get()) {
