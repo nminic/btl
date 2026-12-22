@@ -126,6 +126,8 @@
 .group-review__clash {
   margin: 0 0 var(--space-8);
   color: var(--attention);
+  /* A name of a team may be one long word at a large text (measured at 360px and 200%). */
+  overflow-wrap: anywhere;
 }
 
 .group-review__team {

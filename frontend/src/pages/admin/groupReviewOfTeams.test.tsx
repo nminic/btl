@@ -56,6 +56,9 @@ const L2 = waiting('622', '2026-12-03', { kind: 'teamLogo', subjectId: '1', memb
 /* A name the league has already: barred. */
 const TAKEN = waiting('609', '2026-12-01', { memberNumber: '000010', who: 'Miloje Stanojlović', subject: 'dunavski trkači' })
 
+/* A logo of a team that is gone: barred, and called by the name it was sent with, since no list has another. */
+const GONE = waiting('629', '2026-12-04', { kind: 'teamLogo', subjectId: '99', ...IVONA, subject: 'Obrisani tim', photoId: 19 })
+
 const named = (kind: 'Predlog tima' | 'Izmena tima' | 'Logo tima', who: string, subject: string) => `${kind}: ${who}, ${subject}`
 const N1 = named('Predlog tima', CASLAV.who, 'Timočka družina')
 const N2 = named('Predlog tima', IVONA.who, 'Zapadni trkači')
@@ -69,7 +72,7 @@ const NL2 = named('Logo tima', 'Vladan Đurišić', DUNAV.name)
 const servers: (() => void)[] = []
 
 function theServer({
-  queue = () => [L1, L2, E1, E2, P1, P2, P3, P4, TAKEN],
+  queue = () => [L1, L2, E1, E2, P1, P2, P3, P4, TAKEN, GONE],
   decision = () => json({ id: 1, state: 'approved' }),
   teams = () => json(servedTeams),
 }: { queue?: () => unknown[]; decision?: (id: string) => Response; teams?: () => Response } = {}) {
@@ -209,6 +212,7 @@ describe('the scope', () => {
 
     expect(window).toHaveTextContent('Novi timovi, Izmene, Logoi')
     expect(window).toHaveTextContent(`Predlog tima: Miloje Stanojlović, dunavski trkači: Tim pod ovim nazivom, ili pod nazivom koji daje istu adresu, već postoji u ligi.`)
+    expect(window).toHaveTextContent('Logo tima: Ivona Stamenkovska, Obrisani tim: Tim je u međuvremenu obrisan.')
     expect(shown(window)).toEqual([N1, N2, N3, N4])
     await press(window, 'Pregledane (4), dalje')
     expect(shown(window)).toEqual([NE2, NE1])
