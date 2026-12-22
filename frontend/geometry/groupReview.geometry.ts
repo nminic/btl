@@ -487,13 +487,15 @@ test('a second separate click of a mouse in the half second of a new group moves
   await page.evaluate(async () => {
     await document.fonts.ready
 
-    const clicks: { at: number; detail: number }[] = []
+    const clicks: { detail: number; afterTheGroup: number }[] = []
     const box = document.querySelector('.group-review__group')
 
     document.addEventListener(
       'click',
       (one) => {
-        clicks.push({ at: performance.now(), detail: one.detail })
+        /* Read as the click arrives and before the window answers it: read afterwards, a click that came late and moved the group
+           would count from the group it brought itself, and would always look early. */
+        clicks.push({ detail: one.detail, afterTheGroup: performance.now() - Number(document.documentElement.dataset.theChange ?? '-Infinity') })
         document.documentElement.dataset.theClicks = JSON.stringify(clicks)
       },
       true,
@@ -514,29 +516,37 @@ test('a second separate click of a mouse in the half second of a new group moves
     await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2)
   }
 
-  const first = await theGroupOnTheScreen(page)
+  /**
+   * One group forward and a second click right after it. A click that a busy machine brought later than the half second measured
+   * nothing (it is somebody answering, and it moves a group: 554 ms, 22.12.2026), so it is asked again of the group it brought.
+   */
+  const askedInTime = async () => {
+    const first = await theGroupOnTheScreen(page)
 
-  await page.waitForTimeout(700)
-  await click()
-  await page.waitForFunction((was) => {
-    const now = [...document.querySelectorAll('.group-review__item:not(.group-review__item--away) .group-review__who')].map((one) => one.textContent).join('|')
+    await page.waitForTimeout(700)
+    await click()
+    await page.waitForFunction((was) => {
+      const now = [...document.querySelectorAll('.group-review__item:not(.group-review__item--away) .group-review__who')].map((one) => one.textContent).join('|')
 
-    return now !== was
-  }, first)
+      return now !== was
+    }, first)
 
-  const second = await theGroupOnTheScreen(page)
+    const brought = await theGroupOnTheScreen(page)
 
-  expect(second, 'the first press moved no group').not.toBe(first)
-  await page.waitForTimeout(150)
-  await click()
-  await page.waitForTimeout(100)
+    await page.waitForTimeout(150)
+    await click()
+    await page.waitForTimeout(100)
 
-  const premise = await page.evaluate(() => ({ clicks: document.documentElement.dataset.theClicks ?? '[]', changed: document.documentElement.dataset.theChange ?? '0' }))
-  const clicks: { at: number; detail: number }[] = JSON.parse(premise.clicks)
-  const turnedAway = clicks.at(-1)
+    const clicks: { detail: number; afterTheGroup: number | null }[] = JSON.parse(await page.evaluate(() => document.documentElement.dataset.theClicks ?? '[]'))
 
-  expect(clicks.slice(-2).map((one) => one.detail), 'the two clicks are not two separate clicks').toEqual([1, 1])
-  expect((turnedAway?.at ?? Infinity) - Number(premise.changed), 'the second group stood for half a second before the second click, so nothing is measured').toBeLessThan(500)
+    expect(clicks.slice(-2).map((one) => one.detail), 'the two clicks are not two separate clicks').toEqual([1, 1])
+
+    return (clicks.at(-1)?.afterTheGroup ?? Infinity) < 500 ? brought : null
+  }
+
+  const second = (await askedInTime()) ?? (await askedInTime()) ?? (await askedInTime())
+
+  expect(second, 'the second click came after the half second three times, so nothing is measured').not.toBeNull()
   expect(await theGroupOnTheScreen(page), 'the second click, inside the half second, moved a group').toBe(second)
 
   /* After the half second it is somebody answering, and a double click is one press. */
@@ -587,7 +597,8 @@ test('the half second runs from the group a press brought, and not from groups l
     await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2)
   }
   const changes = async (was: string) => {
-    await expect.poll(() => theGroupOnTheScreen(page)).not.toBe(was)
+    /* Asked often: the steps the poll takes on its own (100, 250 ms) spend most of the half second before the click is made. */
+    await expect.poll(() => theGroupOnTheScreen(page), { intervals: [20] }).not.toBe(was)
 
     return theGroupOnTheScreen(page)
   }
