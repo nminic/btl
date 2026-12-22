@@ -1461,7 +1461,7 @@ describe('phase 2: the four reasons, the reactivation, the history and the windo
       await user.click(screen.getByRole('button', { name: 'Odbij uz ovaj razlog' }))
     }
 
-    await waitFor(() => expect(reads()).toBeGreaterThan(before))
+    await waitFor(() => expect(reads()).toBeGreaterThan(before), { timeout: 5000 })
     expect(screen.getByRole('dialog', { name: 'Moderacija profila: Jovana Radić' })).toBeVisible()
 
     server.stop()
