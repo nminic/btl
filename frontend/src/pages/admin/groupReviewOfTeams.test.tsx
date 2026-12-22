@@ -387,7 +387,7 @@ describe('a skipped item', () => {
 })
 
 describe('(a) two of which only one can pass', () => {
-  const HIS = `Isti član predlaže i ovo: ${N3}. Može da prođe samo jedna od tih stavki, prva po redu koja nije preskočena. Prva po redu je ova stavka.`
+  const HIS = `Isti član je poslao i: ${N3}. Računajući i ovu stavku, može da prođe samo jedna: prva po redu koja nije preskočena. Prva po redu je ova stavka.`
   const warnings = (window: HTMLElement, name: string) => [...itemOf(window, name).querySelectorAll('.group-review__clash')].map((one) => one.textContent)
 
   it('both stand in the group, each with the warning, and one nobody stands in the way of has none', async () => {
@@ -398,10 +398,10 @@ describe('(a) two of which only one can pass', () => {
 
     expect(warnings(window, N1)).toEqual([
       HIS,
-      `Isti naziv traži i: ${N4}. Može da prođe samo jedna od tih stavki, prva po redu koja nije preskočena. Prva po redu je ova stavka.`,
+      `Isti naziv traži i: ${N4}. Računajući i ovu stavku, može da prođe samo jedna: prva po redu koja nije preskočena. Prva po redu je ova stavka.`,
     ])
     expect(warnings(window, N3)).toEqual([
-      `Isti član predlaže i ovo: ${N1}. Može da prođe samo jedna od tih stavki, prva po redu koja nije preskočena. Prva po redu: ${N1}.`,
+      `Isti član je poslao i: ${N1}. Računajući i ovu stavku, može da prođe samo jedna: prva po redu koja nije preskočena. Prva po redu: ${N1}.`,
     ])
     expect(warnings(window, N2)).toEqual([])
   }, SLOW)

@@ -3141,8 +3141,8 @@
     "itemName": "{kind}: {who}, {subject}",
     "newLogo": "New logo: {team}",
     "clash": {
-      "member": "The same member also proposes: {others}. Only one of these items can pass, the first in order that is not skipped.",
-      "name": "The same name is also asked for by: {others}. Only one of these items can pass, the first in order that is not skipped.",
+      "member": "The same member also sent: {others}. Counting this item too, only one can pass: the first in order that is not skipped.",
+      "name": "The same name is also asked for by: {others}. Counting this item too, only one can pass: the first in order that is not skipped.",
       "thisFirst": "This item is the first in order.",
       "first": "First in order: {name}."
     },

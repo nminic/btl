@@ -152,14 +152,16 @@ describe('(a) two of which only one can pass', () => {
     expect(told('l1')).toEqual([])
   })
 
-  it('takes a member’s change beside his proposal for no clash of his, since only founding is once', () => {
+  it('takes a member’s change and his logo beside his proposal for no clash of his, since only founding is once', () => {
     const both: TeamReviewTask[] = [
       { kind: 'proposal', item: { ...NOT_IN_IT.item, memberNumber: '000005' } },
       { kind: 'edit', item: edit('e9', '2026-12-01', 2, '000005', 'Nišavski klub nov').item, team: must(TEAMS[1], 'team 2') },
+      { kind: 'logo', item: logo('l9', '2026-12-01', 2, '000005', 24).item, team: must(TEAMS[1], 'team 2'), photoId: 24 },
     ]
 
     expect(told('p2', both)).toEqual([])
     expect(told('e9', both)).toEqual([])
+    expect(told('l9', both)).toEqual([])
   })
 
   it('names the first of those that stay in the review and not of the ones barred from it', () => {

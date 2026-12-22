@@ -3141,8 +3141,8 @@
     "itemName": "{kind}: {who}, {subject}",
     "newLogo": "Novi logo: {team}",
     "clash": {
-      "member": "Isti član predlaže i ovo: {others}. Može da prođe samo jedna od tih stavki, prva po redu koja nije preskočena.",
-      "name": "Isti naziv traži i: {others}. Može da prođe samo jedna od tih stavki, prva po redu koja nije preskočena.",
+      "member": "Isti član je poslao i: {others}. Računajući i ovu stavku, može da prođe samo jedna: prva po redu koja nije preskočena.",
+      "name": "Isti naziv traži i: {others}. Računajući i ovu stavku, može da prođe samo jedna: prva po redu koja nije preskočena.",
       "thisFirst": "Prva po redu je ova stavka.",
       "first": "Prva po redu: {name}."
     },
