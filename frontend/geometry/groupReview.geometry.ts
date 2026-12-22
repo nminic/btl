@@ -322,14 +322,20 @@ test('a second separate click of a mouse in the half second of a new group moves
   await page.evaluate(async () => {
     await document.fonts.ready
 
-    const seen = { clicks: [] as { at: number; detail: number }[], changed: 0 }
+    const clicks: { at: number; detail: number }[] = []
     const box = document.querySelector('.group-review__group')
 
-    document.addEventListener('click', (one) => seen.clicks.push({ at: performance.now(), detail: one.detail }), true)
+    document.addEventListener(
+      'click',
+      (one) => {
+        clicks.push({ at: performance.now(), detail: one.detail })
+        document.documentElement.dataset.theClicks = JSON.stringify(clicks)
+      },
+      true,
+    )
     new MutationObserver(() => {
-      seen.changed = performance.now()
+      document.documentElement.dataset.theChange = String(performance.now())
     }).observe(box?.parentElement ?? document.body, { subtree: true, childList: true, characterData: true })
-    ;(window as unknown as { theHalfSecond: typeof seen }).theHalfSecond = seen
   })
 
   const onwardButton = () => page.getByRole('dialog').getByRole('button', { name: /^Pregledane \(\d+\), dalje$/ })
@@ -360,11 +366,12 @@ test('a second separate click of a mouse in the half second of a new group moves
   await click()
   await page.waitForTimeout(100)
 
-  const premise = await page.evaluate(() => (window as unknown as { theHalfSecond: { clicks: { at: number; detail: number }[]; changed: number } }).theHalfSecond)
-  const [, turnedAway] = premise.clicks.slice(-2)
+  const premise = await page.evaluate(() => ({ clicks: document.documentElement.dataset.theClicks ?? '[]', changed: document.documentElement.dataset.theChange ?? '0' }))
+  const clicks: { at: number; detail: number }[] = JSON.parse(premise.clicks)
+  const turnedAway = clicks.at(-1)
 
-  expect(premise.clicks.slice(-2).map((one) => one.detail), 'the two clicks are not two separate clicks').toEqual([1, 1])
-  expect((turnedAway?.at ?? Infinity) - premise.changed, 'the second group stood for half a second before the second click, so nothing is measured').toBeLessThan(500)
+  expect(clicks.slice(-2).map((one) => one.detail), 'the two clicks are not two separate clicks').toEqual([1, 1])
+  expect((turnedAway?.at ?? Infinity) - Number(premise.changed), 'the second group stood for half a second before the second click, so nothing is measured').toBeLessThan(500)
   expect(await theGroupOnTheScreen(page), 'the second click, inside the half second, moved a group').toBe(second)
 
   /* After the half second it is somebody answering, and a double click is one press. */
