@@ -2,6 +2,7 @@ import { act, configure, fireEvent, screen, waitFor, within } from '@testing-lib
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import { formatDuration } from '../../i18n/format'
+import sr from '../../i18n/sr.json'
 import { inputElement, must } from '../../test/at'
 import servedComments from '../../test/mock/comments.json'
 import servedEvents from '../../test/mock/events.json'
@@ -1299,6 +1300,60 @@ describe('the windows of a run, further', () => {
 
     expect(await screen.findByText('O stavci je već odlučeno.')).toBeInTheDocument()
     await waitFor(() => expect(server.asked.filter((one) => one.path === '/api/verification').length).toBeGreaterThan(before))
+  }, SLOW)
+
+  it('says a refusal that is not about the list, and reads nothing again', async () => {
+    /* The other side of `saysTheListIsStale` (`runDecision.ts`): a route that failed says so, and the list stands. */
+    const user = setupUser()
+    const server = theServer()
+
+    serving((path, init) =>
+      path === '/api/verification/502/decision' && init?.method === 'POST' ? new Response('pao', { status: 500 }) : null,
+    )
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
+
+    const before = server.asked.filter((one) => one.path === '/api/verification').length
+
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Odobri (O)' }))
+
+    expect(await screen.findByText(sr.server.wrong.replace('{status}', '500'))).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(server.asked.filter((one) => one.path === '/api/verification').length, 'the list was read again over a failure').toBe(before)
+  }, SLOW)
+
+  it('asks a correction of a race of a length for whole numbers, of a race to a time for a distance, and says a time of nought', async () => {
+    const user = setupUser()
+
+    theServer([{ ...A, raceKind: 'time', distanceKm: 168.42 }, B])
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+
+    let window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+
+    await user.click(within(window).getByRole('button', { name: /^Ispravi/ }))
+
+    const onTime = within(within(window).getByRole('group', { name: 'Ispravka pre odluke' })).getAllByRole('textbox')
+
+    expect(onTime.map((one) => one.getAttribute('inputmode'))).toContain('decimal')
+    await user.click(within(window).getByRole('button', { name: 'Zatvori' }))
+
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
+    window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+    await user.click(within(window).getByRole('button', { name: /^Ispravi/ }))
+
+    const panel = within(within(window).getByRole('group', { name: 'Ispravka pre odluke' }))
+    const boxes = panel.getAllByRole('textbox')
+
+    expect(boxes.every((one) => one.getAttribute('inputmode') === 'numeric'), 'a box of a time asks for a fraction').toBe(true)
+
+    for (const box of boxes) {
+      await user.clear(box)
+      await user.type(box, '0')
+    }
+
+    expect(panel.getByText(sr.newResult.needsTime)).toBeInTheDocument()
   }, SLOW)
 
   it('says the distance run on a race to a time limit, and no length', async () => {
