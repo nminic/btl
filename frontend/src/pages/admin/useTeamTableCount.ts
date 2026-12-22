@@ -15,7 +15,7 @@ import { countsOf, linesOf, TEAM_TABLE_PATH } from './teamTableList'
  *
  * It IS the number the header carries for teams (`app/Shell`, `useWaiting`): the header is the sum of the numbers the strip
  * draws (owner, 21.12.2026, „Timovi faza 3 (PR 946)", (c)), so the rows counted here stand in the header once and the items of
- * the queue of teams, which the strip no longer names, do not (`standsInTheStrip`).
+ * the queue of teams, which the strip no longer names, do not.
  *
  * **Both answers or no number** (the plan of 20.12.2026, „Stanja ekrana”: „brojevi uz prikaze i u navigaciji se ne pišu
  * dok nisu poznati”), the way the screen itself waits for its lists (`combinePair`, as `TeamTable.tsx` reads them). Counted over

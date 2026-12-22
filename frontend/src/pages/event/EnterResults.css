@@ -10,8 +10,7 @@
  *   formama"); a box the block does not draw leaves no hole, because the grid places what is there.
  * - THE MEMBERS AS THE ROWS OF ONE TABLE, in two shapes: from 62.5em (1000px at the browser's own text size) a row
  *   of about 44px, the number, the member, the figures and the cross; below it the member on a line of his own and
- *   the figures and the cross under him (O3: „radnje ostaju vidljive u redu"). In `em`, as the members' screen sets
- *   its table (`pages/admin/AdminMembers.css`): at 200% text a 1280 window takes the shape of a telephone, so
+ *   the figures and the cross under him (O3: „radnje ostaju vidljive u redu"). In `em`: at 200% text a 1280 window takes the shape of a telephone, so
  *   neither the page nor the box of the table scrolls sideways (WCAG 2.2 SC 1.4.10). The boxes of a row are
  *   2.25rem, the measure of a box in the bar over a table (`calc(var(--row-control) + var(--space-4))`, the draft:
  *   „Polja u redu su 2,25 rem; --control-height (3 rem) ostaje za forme").
@@ -163,7 +162,7 @@
 
 /* The description of the empty member box ("Ime ili članski broj"): the browser's own grey is 3.77:1 on this ground, and
    the portal asks 4.5:1 (ADL A7), so it takes the muted text colour at full strength, as the searches of the lists do
-   (`AdminEvents.css`, `AdminMembers.css`). */
+   (`pages/admin/Roster.css`). */
 .league-rows .league-rows__member .field__control::placeholder {
   color: var(--text-muted);
   opacity: 1;

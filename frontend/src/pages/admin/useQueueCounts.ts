@@ -1,30 +1,31 @@
-import { dataOr, failed, usePaymentsDueForTheCount } from '../../data/useResource'
+import { dataOr, failed } from '../../data/useResource'
 import { useSession } from '../../session/useSession'
-import { usePermittedQueues, useWhatTheCountsMayAsk } from './mayOpen'
-import { usePendingForTheCount } from './pending'
-import { countFor, notMembersYetIn, type Queue } from './queues'
+import { useMayAskWhatWaits, usePermittedQueues } from './mayOpen'
+import { usePendingForTheCount, waitingIn } from './pending'
+import type { Queue } from './queues'
 
-/** What is waiting in each queue this person may work in, in the order the strip names them. */
+/** What is waiting in each queue this person may work in, in the order of `QUEUES`. */
 export type QueueCounts = {
   counted: { queue: Queue; count: number }[]
-  /** Whether both files the numbers come from have answered, one way or the other. */
+  /** Whether the list the numbers come from has answered, one way or the other. */
   answered: boolean
-  /** Whether the file of verification failed, so the numbers it feeds are short. */
+  /** Whether that list failed, so whatever is counted off it is short. */
   failed: boolean
 }
 
 /**
- * The numbers beside the queues, for the strip beside administration and for the way into it.
+ * How many items each old queue holds, for the way into administration (`whereAdministrationOpens`), and whether the
+ * list they are counted off could be read, which the strip beside administration says (`SectionNav.tsx`).
  *
- * Counted through `countFor`, one queue at a time (`queues.ts`), off the same two files the
- * counter in the header reads (`app/Shell.tsx`), so the tally, the list on a telephone, the
- * header and the choice of where administration opens are one number and cannot part
- * (owner, 30.07.2026: „Nijedan broj na portalu ne stoji na dva mesta", and the number beside
- * a queue „se broji kroz isto mesto kroz koje broji i brojač u zaglavlju").
+ * NOT DRAWN ANYWHERE since phase 5d of „Takmičari”: no queue is a row of the strip any more, and the number in the header is
+ * the sum of the numbers of the three screens (`app/Shell.tsx`). Counted through `waitingIn` as every other reader of the
+ * list counts (`pending.ts`).
  *
- * Read for what it is worth rather than waited for: a file still on its way counts as nought,
- * which is what keeps the strip from holding up the work beside it. Whoever has to wait for
- * the real numbers asks `answered`.
+ * The queue of the payments counts nought always, because nothing writes it (owner, 27.09.2026: „Reda za verifikaciju
+ * uplate NEMA i ne uvodi se"). Until phase 5d it was counted off the list of who owes a fee, which is gone with its screen.
+ *
+ * Read for what it is worth rather than waited for: a list still on its way counts as nought. Whoever has to wait for the
+ * real numbers asks `answered`.
  *
  * Only the queues this person may open (owner, 30.07.2026): a moderator is not to be aware
  * that there are actions nobody gave him, and a number that counted the rest would send him
@@ -32,24 +33,16 @@ export type QueueCounts = {
  */
 export function useQueueCounts(): QueueCounts {
   const { decisions } = useSession()
-  const mayAsk = useWhatTheCountsMayAsk()
-  const items = usePendingForTheCount(mayAsk.verification)
-  /* The Uplate tab is counted off the derived list and not off the file, because nothing
-     writes that queue any more (`queues.ts`, `notMembersYet`). */
-  const due = usePaymentsDueForTheCount(mayAsk.payments)
+  const mayAsk = useMayAskWhatWaits()
+  const items = usePendingForTheCount(mayAsk)
   const queues = usePermittedQueues()
-  const waiting = {
-    notMembersYet: notMembersYetIn(dataOr(due, null)),
-    items: dataOr(items, []),
-    decisions,
-  }
+  const waiting = dataOr(items, [])
 
   return {
-    counted: queues.map((queue) => ({ queue, count: countFor(waiting, queue) })),
+    counted: queues.map((queue) => ({ queue, count: waitingIn(waiting, decisions, queue.id).length })),
     /* An answer that is not asked for is never going to arrive, and a screen that waited for it (the
        way into administration) would wait for ever. */
-    answered:
-      (!mayAsk.verification || items.status !== 'loading') && (!mayAsk.payments || due.status !== 'loading'),
+    answered: !mayAsk || items.status !== 'loading',
     failed: failed(items),
   }
 }
@@ -58,7 +51,10 @@ export function useQueueCounts(): QueueCounts {
  * Where administration opens: the first queue with something waiting in it (owner, 28.11.2026,
  * PDL P21, O1: „klik na „Administracija” vodi na prvi red koji nešto čeka”).
  *
- * In the order of the strip, and only among the queues this person may open, since a queue he
+ * The address of a queue leads on to the screen its work waits on (`app/screens.tsx`), with that work chosen, and the
+ * address of the members to „Takmičari”, „Svi takmičari”.
+ *
+ * In the order of `QUEUES`, and only among the queues this person may open, since a queue he
  * may not open is one he is not to know about (owner, 30.07.2026).
  *
  * Where nothing waits, the members, as the option the owner chose says („ako ništa ne čeka, na

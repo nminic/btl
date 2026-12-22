@@ -4,7 +4,8 @@
  * <p>The owner, 25.10.2026 (PDL „Nova pozivnica od administracije i rečenica o trkama: odgovori od
  * 25.10.2026"): „Pošalji novu pozivnicu" stands on the member's row as an envelope and sends at once, with
  * no sheet to ask first, and afterwards the screen says „Nova pozivnica je poslata na {adresa}. Prethodni
- * link više ne važi." The route is `MemberInvitationApi`, the shape of `memberPayment.ts` beside it.
+ * link više ne važi." The route is `MemberInvitationApi`. Since phase 4 of „Takmičari” a window asks
+ * first (`RosterWindows.tsx`, `RosterLetterWindow`).
  */
 export function invitationOnTheRow(memberNumber: string): string {
   return `/api/members/${memberNumber}/invitation`

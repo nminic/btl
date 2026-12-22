@@ -1,13 +1,9 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router'
-import { dataOr, usePaymentsDueForTheCount } from '../data/useResource'
 import { DEV_TOOLS_IN_THIS_BUILD } from '../dev/tools'
 import { useI18n } from '../i18n/useI18n'
-import { useMayOpen, usePermittedQueues, useWhatTheCountsMayAsk } from '../pages/admin/mayOpen'
-import { usePendingForTheCount } from '../pages/admin/pending'
-import { carriesANumberInTheStrip, notMembersYetIn, totalWaiting } from '../pages/admin/queues'
+import { useMayOpen } from '../pages/admin/mayOpen'
 import { useRosterCount } from '../pages/admin/useRosterCount'
-import { ROSTER_PATH } from '../pages/admin/rosterList'
 import { useEventTableCount } from '../pages/admin/useEventTableCount'
 import { useTeamTableCount } from '../pages/admin/useTeamTableCount'
 import { useRole } from '../roles/useRole'
@@ -54,65 +50,27 @@ function useRestOfPath(): string {
   return `${rest}${location.search}${location.hash}`
 }
 
-/** The one navigation entry that carries a number beside it (PDL P28a). It was
- *  Verification while the header had groups; the number moved up with the word
- *  that is left, and says the same thing (owner, 04.08.2026). */
+/** The one navigation entry that carries a number beside it (PDL P28a). */
 const ADMIN = 'administracija'
 
 /**
- * How much work is waiting for a moderator: the sum of the queues on the
- * verification screen, counted from the same place that screen counts it, so the
- * two can never disagree.
+ * HOW MUCH WORK IS WAITING BEHIND „ADMINISTRACIJA”: the sum of the three numbers the strip beside administration draws, beside
+ * „Takmičari”, „Događaji” and „Timovi”, and nothing else (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)",
+ * (c): „Zaglavlje „Administracija N" je zbir brojeva koji stoje uz stavke trake"). The very hooks the strip reads
+ * (`SectionNav.tsx`), so the two cannot disagree, and nought for each screen the reader may not open.
  *
- * One file, which is the one the numbers come out of. The file of members was
- * asked for here too, for a field nothing counted from any more, and this counter
- * stands above every screen on the portal: one dead line in a type meant one
- * request for a million bytes of members on the front page, the calendar and
- * every table.
+ * <p>NO QUEUE IS COUNTED HERE since phase 5d of „Takmičari”: „Uplate” and „Trkački profil” were the last two rows of the
+ * verification, and what waits there is a task of a row of „Takmičari”, which is counted by people. A queue added to
+ * the sum would count the same biography twice.
  *
- * It is asked for here as well as on the verification screen, and the data layer
- * keeps a resource for the whole visit, so it costs one request. A header that
- * waited for it would hold up every screen behind it, so until it arrives the
- * number counts nothing out of it.
+ * <p>A list still on its way counts as nought and is not waited for: a header that waited would hold up every screen behind it.
  */
 function useWaiting(): number {
-  const { decisions } = useSession()
-  const mayAsk = useWhatTheCountsMayAsk()
-  const items = usePendingForTheCount(mayAsk.verification)
-  /* TWO reads and not one since 27.09.2026, because one of the five queues is no longer in
-     the file: the Uplate tab is a derived list (`queues.ts`, `notMembersYet`). Left out, this
-     total would be short by however many people owe a fee, and the number over every screen on
-     the portal would disagree with the column that stands beside the work. Both are resources
-     the data layer keeps for the whole visit, so it is still one request each. */
-  const due = usePaymentsDueForTheCount(mayAsk.payments)
-  /* Over the queues this moderator may work in and no others. A total that
-     counted the rest would send him looking for work he cannot reach and is not
-     shown anywhere (owner, 30.07.2026). */
-  const queues = usePermittedQueues()
-  /* AND THE WORK LIST OF THE SCREEN „TAKMIČARI”, for whoever may open it: „zaglavlje „Administracija N” ostaje
-     zbir brojeva svih stavki” (owner's log, 19.12.2026, derived and told). Nought for everybody else. */
   const roster = useRosterCount() ?? 0
-  /* AND THE ROWS OF THE SCREEN „TIMOVI”, the very number the strip draws beside it (`useTeamTableCount`), and not the items of
-     the queue of teams, which the strip no longer names: „Zaglavlje „Administracija N” je zbir brojeva koji stoje uz stavke
-     trake" (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)", (c); review of PR 946, S3). A team with an edit and
-     two logos waiting is three items and one row, and the strip says 1. Nought for a reader who may not open the screen. */
   const teamRows = useTeamTableCount() ?? 0
-  /* AND THE TASKS OF THE SCREEN „DOGAĐAJI”, the number the strip draws beside it (`useEventTableCount`). The rows „Rezultati” and
-     „Komentari” are gone from the strip with their old screens (the plan of 20.12.2026, Događaji phase 4; `standsInTheStrip`),
-     so the header is the sum of what the strip shows and every task is counted once (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 …
-     Timovi faza 3 (PR 946)", (c) and (e)). Nought for a reader who may not open the screen. */
   const eventTasks = useEventTableCount() ?? 0
-  /* „Trkački profil” loses its number, for a reader who may open „Takmičari”, which counts its biographies and photographs. */
-  const rosterScreenCounts = useMayOpen()(ROSTER_PATH)
 
-  return roster + teamRows + eventTasks + totalWaiting(
-    {
-      notMembersYet: notMembersYetIn(dataOr(due, null)),
-      items: dataOr(items, []),
-      decisions,
-    },
-    queues.filter((queue) => carriesANumberInTheStrip(queue, rosterScreenCounts)),
-  )
+  return roster + teamRows + eventTasks
 }
 
 /**

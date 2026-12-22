@@ -6,8 +6,7 @@
 /* THE SEARCH, THE SEASON AND THE IMPORT IN ONE ROW OF ONE HEIGHT, in the style of the fields of the portal (the
    owner, 19.12.2026, on production: „Treba li izgled filtera da bude ovako odvratan? Nisi ga tako crtao”; the draft
    `predlozi/takmicari/feedback.html`: the search, „Sezona 2027 ▾” and „Import izvoda” in one row, one height). The
-   shape and the tokens are the bar of the members' screen (`AdminMembers.css`, `.members-bar__search` and
-   `.members-bar__filter`): 36px, the surface, the border of a control, the radius of 8 and 0.88rem, with the
+   shape and the tokens are the bar the old screen „Članovi” had: 36px, the surface, the border of a control, the radius of 8 and 0.88rem, with the
    magnifier inside the search at its start. `geometry/rosterTools.geometry.ts` holds the one height and the one line. */
 .roster__search {
   position: relative;
@@ -380,4 +379,41 @@
 .roster-page__delete .roster-page__delete-button--held {
   color: var(--quiet-link);
   border-style: dashed;
+}
+
+/* THE SEASONS OF A MEMBER, in the window „Sve sezone” (`RosterWindows.tsx`), one under another: the season and its basis,
+   then what the season offers. Each wraps where the window is narrow. */
+.members-seasons__list {
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.members-seasons__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.members-seasons__list .entity-open {
+  padding-inline: var(--space-4);
+  white-space: normal;
+  text-align: start;
+}
+
+.members-seasons__season {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* The sentence that stands where the frozen seasons could not be read (the owner's decision of 24.11.2026). */
+.members-seasons__unreadable {
+  margin: var(--space-8) 0 0;
+  max-inline-size: 28ch;
+  color: var(--text);
 }

@@ -1,7 +1,4 @@
-import { ADMIN_SYMBOL, type AdminSymbol } from '../../app/adminSymbol'
-import type { Decisions } from '../../session/context'
-import { waitingIn } from './pending'
-import { PENDING_QUEUE_IDS, type ItemKind, type PendingItem, type PendingQueueId } from '../../data/types'
+import { PENDING_QUEUE_IDS, type ItemKind, type PendingQueueId } from '../../data/types'
 
 /* "Red za proveru" was one queue for results. It is now one story, because a
  * moderator approves a great deal more than results, and every one of these
@@ -65,9 +62,6 @@ export type Queue = {
   labelKey: string
   sourceKey: string
   path: string
-  /** Its drawing in the strip beside administration (PDL P21, O10, 28.11.2026), asked of every queue
-   *  so that a sixth cannot arrive in the strip without one. */
-  symbol: AdminSymbol
   /** What happens to an item here that is not approved as it stands. Stated on
    *  every queue rather than defaulted, so a ninth arrives having answered the
    *  question instead of inheriting somebody else's answer. */
@@ -109,7 +103,6 @@ const ADDRESS = 'administracija/verifikacija'
 export const QUEUE: { [K in QueueId]: Queue & { id: K } } = {
   results: {
     id: 'results',
-    symbol: ADMIN_SYMBOL.stopwatch,
     returnedKey: 'verification.resultReturned',
     labelKey: 'verification.results',
     sourceKey: 'verification.fromResults',
@@ -131,7 +124,6 @@ export const QUEUE: { [K in QueueId]: Queue & { id: K } } = {
    */
   payments: {
     id: 'payments',
-    symbol: ADMIN_SYMBOL.wallet,
     labelKey: 'verification.payments',
     sourceKey: 'verification.fromPayments',
     path: `${ADDRESS}/uplate`,
@@ -139,7 +131,6 @@ export const QUEUE: { [K in QueueId]: Queue & { id: K } } = {
   },
   teams: {
     id: 'teams',
-    symbol: ADMIN_SYMBOL.vestSpark,
     returnedKey: 'verification.teamReturned',
     labelKey: 'verification.teams',
     sourceKey: 'verification.fromTeams',
@@ -148,7 +139,6 @@ export const QUEUE: { [K in QueueId]: Queue & { id: K } } = {
   },
   profiles: {
     id: 'profiles',
-    symbol: ADMIN_SYMBOL.picture,
     labelKey: 'verification.profiles',
     sourceKey: 'verification.fromProfiles',
     path: `${ADDRESS}/trkacki-profil`,
@@ -163,7 +153,6 @@ export const QUEUE: { [K in QueueId]: Queue & { id: K } } = {
   },
   comments: {
     id: 'comments',
-    symbol: ADMIN_SYMBOL.speech,
     labelKey: 'verification.comments',
     sourceKey: 'verification.fromComments',
     path: `${ADDRESS}/komentari`,
@@ -182,38 +171,6 @@ export const QUEUE: { [K in QueueId]: Queue & { id: K } } = {
  * one a moderator opens daily.
  */
 export const QUEUES: Queue[] = PENDING_QUEUE_IDS.map((id) => QUEUE[id])
-
-/**
- * WHETHER A QUEUE STANDS AS A ROW OF THE STRIP BESIDE ADMINISTRATION, which is every queue but the three whose old screens are
- * gone: „Novi timovi" (the plan of 20.12.2026, Timovi phase 3: what waited there waits in the view „Zahteva akciju" of the screen
- * „Timovi", whose number is counted in rows, `useTeamTableCount`), and „Rezultati" and „Komentari" (the plan of 20.12.2026,
- * Događaji phase 4: „tek onda nestaju stavke Rezultati, Unos rezultata i Komentari i stari ekrani"; what waited in them waits in
- * the view „Zahteva akciju" of the screen „Događaji", whose number counts it, `useEventTableCount`). The one place the strip
- * (`SectionNav`) and the number in the header (`app/Shell`) both read it, so the header is the sum of the numbers the strip
- * draws and the two cannot part (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)", (c): „Zaglavlje
- * „Administracija N" je zbir brojeva koji stoje uz stavke trake").
- *
- * <p>The three stay queues: `/api/verification` serves their items, the new screens read them from there, and their addresses
- * lead to those screens (`TeamAddressesThatLeadHere.tsx`, `EventAddressesThatLeadHere.tsx`).
- */
-export function standsInTheStrip(queue: Queue): boolean {
-  return queue.id !== QUEUE.teams.id && queue.id !== QUEUE.results.id && queue.id !== QUEUE.comments.id
-}
-
-/**
- * WHETHER THE ROW OF A QUEUE CARRIES A NUMBER IN THE STRIP: every row that stands there but „Trkački profil” where the screen
- * „Takmičari” counts its work (the biographies and photographs that wait, which are tasks of „Takmičari”, so they would be
- * counted twice in the header). The row stays, to be clicked, and the number is the screen's alone (owner, 21.12.2026, PDL
- * „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)", (e): „Trkački profil” takođe gubi broj, jer njegove stavke broji i „Takmičari”).
- * „Rezultati” and „Komentari” are not rows of the strip at all since phase 4 of „Događaji” (`standsInTheStrip`). Read by the
- * strip (`SectionNav`) and by the number in the header (`app/Shell`), so the header is the sum of the numbers the strip draws
- * and the two cannot part.
- *
- * @param rosterScreenCounts whether the reader may open the screen „Takmičari”, which is whether it counts anything for him
- */
-export function carriesANumberInTheStrip(queue: Queue, rosterScreenCounts: boolean): boolean {
-  return standsInTheStrip(queue) && !(rosterScreenCounts && queue.id === QUEUE.profiles.id)
-}
 
 /**
  * Whether this item can be handed back at all.
@@ -336,102 +293,3 @@ export function outcomeFor(queue: Queue, item: { kind: ItemKind }): QueueOutcome
      empty box on that queue asks for (SendBack.tsx, PDL P22). */
   return item.kind === 'bio' ? 'sendBack' : 'instruct'
 }
-
-/**
- * Everything the five numbers are counted from, and nothing else.
- *
- * The list of members used to be in here as well. Memberships waiting to be
- * activated were counted off it, as the members who were not active yet; a member
- * number is now handed out the moment the fee is recorded (PDL P8, 30.07.2026),
- * so somebody who has not paid is not in that list at all and is counted in
- * `items` with the other four. The field outlived its reader by one release, and
- * while it did, the counter in the header asked for the file of members on every
- * screen of the portal in order to hand it in unread.
- */
-export type Waiting = {
-  /**
-   * HOW MANY ACCOUNTS ARE NOT A MEMBER FOR THE SEASON, which is the length of a DERIVED list
-   * and not of anything waiting in a file.
-   *
-   * <p><b>Its own field, and the reason is a measurement rather than symmetry.</b> (A second
-   * field, `pendingResults`, stood beside it for the results a competitor sent in during the
-   * visit, until R1 of the results flows put those in the answer with the rest.) Since
-   * 27.09.2026 the Uplate tab reads
-   * `GET /api/payments` and nothing writes `verification.queue = 'payments'` anywhere in the
-   * backend - five places write that table and not one of them writes that word. So counted
-   * with the other three, this tab would read a permanent NOUGHT while the screen behind it
-   * listed people, and the owner's decision of 29.08.2026 („Neka ostane vidljiva i neka pise
-   * 0") is what makes that reading actively harmful: a nought is the ordinary sight in this
-   * column now, so a moderator has no way to tell „nothing to do" from „nobody counted".
-   */
-  notMembersYet: number
-  items: PendingItem[]
-  decisions: Decisions
-}
-
-/**
- * How many items one queue holds. One function, because the number beside a
- * queue, the number on the verification list and the number beside Verification
- * in the navigation are the same number, and two ways of counting it would
- * eventually be two different numbers.
- *
- * ONE of the five is counted from something other than the answer of waiting items:
- * payments, a DERIVED list since 27.09.2026. Nothing writes that queue, so the answer holds
- * nought for it for ever, and a tab reading nought above a screen listing twenty people is
- * worse than no number at all. The results were the second, counted off the browser's
- * session, until R1 of the results flows put them in the answer.
- *
- * Memberships were counted apart once before, and came back into the file when the
- * member number became something the system hands out (PDL P8, 30.07.2026). They are out of it
- * again for a different reason: not because a number is missing, but because there is no item.
- */
-/**
- * HOW MANY ACCOUNTS THE DERIVED LIST HOLDS, read off the answer itself.
- *
- * <p><b>Read without an assertion (ADL A14), and that is not tidiness: it was a crash.</b>
- * `data/client.ts` puts the caller's type back onto what comes off the wire, so an answer of
- * another shape arrives claiming to be an `Outstanding`. Written as `answer.accounts.length`,
- * the counter threw „Cannot read properties of undefined" and took the WHOLE administration
- * down through `ErrorBoundary` - not the Uplate tab, the navigation, which stands on every
- * administrative screen. Measured, not imagined: a case that answers every resource with an
- * empty list did exactly that.
- *
- * <p>So the shape is narrowed by LOOKING at it, the same rule `admin/leagueCounted.ts` reads a
- * served field by and `pages/account/askTheServer.ts` reads a refusal by.
- *
- * <p><b>Nothing and nought are deliberately one answer.</b> A list still on its way, a list
- * that came back empty, and a route that refused a moderator who may not read it are three real
- * states and all three mean „no number to show here". Told apart, the column would have to say
- * something about two of them, and there is nothing it could usefully say: the owner's decision
- * of 29.08.2026 is that a queue shows its number and stays put.
- */
-export function notMembersYetIn(served: unknown): number {
-  if (served === null || typeof served !== 'object') {
-    return 0
-  }
-
-  const accounts: unknown = Reflect.get(served, 'accounts')
-
-  return Array.isArray(accounts) ? accounts.length : 0
-}
-
-export function countFor({ notMembersYet, items, decisions }: Waiting, queue: Queue): number {
-  if (queue.id === 'payments') {
-    return notMembersYet
-  }
-
-  return waitingIn(items, decisions, queue.id).length
-}
-
-/**
- * Everything waiting for a moderator as one number, which is what stands beside
- * Verification in the navigation (PDL P28a).
- *
- * Over the queues given, which is not always all five: a moderator sees only
- * the queues he may work in (owner, 30.07.2026), and a total counting the other
- * ones would send him looking for work he cannot reach and cannot see.
- */
-export function totalWaiting(waiting: Waiting, queues: Queue[] = QUEUES): number {
-  return queues.reduce((sum, queue) => sum + countFor(waiting, queue), 0)
-}
-

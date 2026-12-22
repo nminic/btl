@@ -4,13 +4,11 @@ import { serverThat } from '../../test/serverAnswers'
 import { MEMBERSHIP_BASES } from '../../data/types'
 import {
   actsOn,
-  askingToCancel,
   asksAboutThePayment,
   cancelling,
   granting,
   membershipOnTheRow,
   offeredFor,
-  overTheExemption,
   paymentOfTheSeasonAt,
   paymentOfTheSeasonIn,
   reactivating,
@@ -20,9 +18,7 @@ import {
   WHEN_CANCELLING,
   WHEN_CHANGING_TO_THE_EXEMPTION,
   WHEN_GRANTING_AN_EXEMPTION,
-  WHEN_PAYING_OVER_THE_EXEMPTION,
 } from './memberMembership'
-import { WHEN_RECORDING_ON_THE_ROW } from './memberPayment'
 
 /**
  * WHAT THE MEMBER'S ROW OFFERS FOR THE SEASON ON SALE, decided without a render.
@@ -31,11 +27,11 @@ import { WHEN_RECORDING_ON_THE_ROW } from './memberPayment'
  * the balance is only cancelled („storno ..., pa nova radnja”), and every basis may be cancelled.
  */
 describe('the options on a member’s row', () => {
-  it('offers the change to the exemption on a payment and the payment on an exemption, and nothing on a balance', () => {
-    expect(offeredFor('payment')).toEqual({ toTheExemption: true, paymentOverTheExemption: false })
-    expect(offeredFor('feeExempt')).toEqual({ toTheExemption: false, paymentOverTheExemption: true })
-    expect(offeredFor('balance')).toEqual({ toTheExemption: false, paymentOverTheExemption: false })
-    expect(offeredFor(undefined)).toEqual({ toTheExemption: false, paymentOverTheExemption: false })
+  it('offers the change to the exemption on a payment, and on nothing else', () => {
+    expect(offeredFor('payment')).toEqual({ toTheExemption: true })
+    expect(offeredFor('feeExempt')).toEqual({ toTheExemption: false })
+    expect(offeredFor('balance')).toEqual({ toTheExemption: false })
+    expect(offeredFor(undefined)).toEqual({ toTheExemption: false })
   })
 
   /* The four reasons, each where the basis takes it (owner, 19.12.2026; the route's `offered`): a balance has
@@ -85,24 +81,10 @@ describe('the options on a member’s row', () => {
           .map((reason) => `${basis} ${reason}`),
       ),
     ).toEqual(['payment other'])
-    expect(overTheExemption({ received: 3200, method: 'ips' })).toEqual({
-      from: 'feeExempt',
-      to: 'payment',
-      received: 3200,
-      method: 'ips',
-    })
   })
 
   it('goes to the address of the member it is about', () => {
     expect(membershipOnTheRow('000005')).toBe('/api/members/000005/membership')
-  })
-
-  it('asks before a cancellation in the words of each basis', () => {
-    expect(MEMBERSHIP_BASES.map(askingToCancel)).toEqual([
-      'admin.askCancel.payment',
-      'admin.askCancel.feeExempt',
-      'admin.askCancel.balance',
-    ])
   })
 
   it('answers what each act can meet, and the cancellation never a change it cannot name', () => {
@@ -134,20 +116,8 @@ describe('the options on a member’s row', () => {
       ['theBasisHasChanged', 'theBasisIsNotKnown', 'theFormIsNotComplete', 'thisChangeIsNotOffered'].sort(),
     )
 
-    /* A payment over the exemption meets every reason of the row's payment, and the row's own sentence
-       for the one name both carry. */
-    for (const [reason, sentence] of Object.entries(WHEN_RECORDING_ON_THE_ROW)) {
-      expect(WHEN_PAYING_OVER_THE_EXEMPTION[reason]).toBe(
-        reason === 'theFormIsNotComplete' ? WHEN_CHANGING_TO_THE_EXEMPTION[reason] : sentence,
-      )
-    }
-
-    expect(WHEN_PAYING_OVER_THE_EXEMPTION.thisChangeIsNotOffered).toBe(
-      'admin.membershipRefused.thisChangeIsNotOffered',
-    )
-    /* `PUT` names no season, so neither act on it meets the season's reason. */
+    /* `PUT` names no season, so the change never meets the season's reason. */
     expect(WHEN_CHANGING_TO_THE_EXEMPTION.theSeasonIsNotOffered).toBeUndefined()
-    expect(WHEN_PAYING_OVER_THE_EXEMPTION.theSeasonIsNotOffered).toBeUndefined()
   })
 })
 

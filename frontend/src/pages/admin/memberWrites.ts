@@ -9,7 +9,7 @@
  * list.
  *
  * <p><b>THIS SCREEN SENDS ONE VERB AND ONE ONLY, AND THAT IS A BOUNDARY RATHER THAN A STAGE
- * OF THE WORK.</b> See the note on `admin/AdminMembers.tsx`, which states it in full.
+ * OF THE WORK.</b>
  * Measured on 26.09.2026 over `backend/src/main/java`, which declares exactly three (verb,
  * address) pairs for a member: `GET /api/competitors` (`CompetitorApi:349`),
  * `POST /api/competitors` (`CompetitorWriteApi:785`) and

@@ -47,7 +47,7 @@ import {
 import { addressIn, invitationOnTheRow, WHEN_SENDING_AN_INVITATION } from './memberInvitation'
 import { DELETE_THE_ACCOUNT, WHEN_DELETING_A_MEMBER } from './memberWrites'
 import { WHAT_THE_NUMBER_SAYS_OF_A_LETTER, WHEN_SENDING_A_LETTER } from './rosterLetter'
-import { Asking } from './Payments'
+import { Asking } from './Asking'
 import { PendingQueue } from './PendingQueue'
 import { QUEUE } from './queues'
 import { shiftDate } from '../../forms/dateField'
@@ -87,7 +87,7 @@ import './Activation.css'
 type Refused = { answer: Exclude<Answer, { got: 'done' }>; refusals: Record<string, string> }
 
 /**
- * ONE REQUEST AT A TIME FROM A WINDOW, and the shape is the rows' own (`MemberRow.send`, `Payments.Row`): a
+ * ONE REQUEST AT A TIME FROM A WINDOW, the guard `Registration.tsx` has: a
  * ref set before the request goes out and read before another is sent, so a second press while the first
  * is in the air sends nothing, and the window is told a request is out so it cannot be put away.
  */
@@ -138,9 +138,9 @@ function Said({ refused }: { refused: Refused | null }) {
 
 /**
  * „AKTIVIRANJE ČLANSTVA” FOR THE SEASON ON SALE: the amount, the balance and the grid of the six cases of
- * the screen Uplate (`activation.ts#sending`), over `POST /api/payments` and `POST /api/memberships`. Opened
+ * the owner (`activation.ts#sending`), over `POST /api/payments` and `POST /api/memberships`. Opened
  * from a line of a bank statement („2027 · Potvrdi uplatu”), the amount that arrived is written in and the
- * booking names the line, as „Potvrdi” on the screen Uplate does (owner, 25.10.2026).
+ * booking names the line („Potvrdi”, owner, 25.10.2026).
  */
 export function RosterActivation({
   due,
@@ -334,20 +334,14 @@ const A_NOTE: FormDef = {
  * there either. A season on a balance offers its two reasons (`reasonsFor`), each saying the balance comes back,
  * in the owner's words of that evening („i oba vraćaju balans”).
  *
- * <p>One window for both screens: the screen „Takmičari” titles it „Deaktiviranje članstva, {season}”, and the old
- * screen „Članovi” keeps its own question as the title, so the old screen gets the same shared logic of the storno
- * and not a copy of it (owner, 19.12.2026, „Tranzicija: ... stari ekrani je odmah koriste”). Its question keeps its
- * answers too, „Da” and „Ne” (the words of 18.10.2026, PDL 23.11.2026 „„Storniraj” ... prvo pita „Sigurno?””),
- * because a question is answered yes or no and the title of the new screen is not a question. No reason is chosen
- * ahead: a press without one asks for one and sends nothing, so a slip of the finger cannot reverse money.
+ * <p>No reason is chosen ahead: a press without one asks for one and sends nothing, so a slip of the finger cannot
+ * reverse money.
  */
 export function RosterDeactivate({
   memberNumber,
   whose,
   season,
   basis,
-  title,
-  sending,
   onDone,
   onClose,
 }: {
@@ -355,16 +349,6 @@ export function RosterDeactivate({
   whose: string
   season: number
   basis: MembershipBasis
-  title?: string
-  /**
-   * The guard of the old screen „Članovi” (`MemberRow.send`), which closes the sheet on the answer and says a
-   * refusal beside the row, as that screen always did; without it the window keeps its own guard and says a
-   * refusal inside itself, as every window of the screen „Takmičari” does.
-   */
-  sending?: {
-    send: (request: () => Promise<Answer>, refusals: Record<string, string>, done: () => void) => void
-    working: string | undefined
-  }
   onDone: () => void
   onClose: () => void
 }) {
@@ -374,10 +358,7 @@ export function RosterDeactivate({
   const [note, setNote] = useState('')
   const [unchosen, setUnchosen] = useState(false)
   const [undoUnchosen, setUndoUnchosen] = useState(false)
-  const own = useOneAtATime()
-  const send = sending?.send ?? own.send
-  const working = sending === undefined ? (own.working ? t('results.sending') : undefined) : sending.working
-  const refused = sending === undefined ? own.refused : null
+  const { working, refused, send } = useOneAtATime()
   const legend = useId()
   const undoLegend = useId()
   const noteId = useId()
@@ -439,10 +420,10 @@ export function RosterDeactivate({
 
   return (
     <Prompt
-      title={title ?? t('rosterScreen.deactivateTitle', { season })}
+      title={t('rosterScreen.deactivateTitle', { season })}
       choices={[
         {
-          label: title === undefined ? t('rosterScreen.deactivate') : t('admin.yes'),
+          label: t('rosterScreen.deactivate'),
           onChoose: () => {
             if (reason === null) {
               setUnchosen(true)
@@ -469,9 +450,9 @@ export function RosterDeactivate({
           },
         },
       ]}
-      decline={title === undefined ? t('admin.form.keep') : t('admin.no')}
+      decline={t('admin.form.keep')}
       onDecline={onClose}
-      working={working}
+      working={working ? t('results.sending') : undefined}
     >
       <p>{t('verification.askExemptionWhose', { whose, season })}</p>
       <fieldset className="roster__reasons" aria-labelledby={legend}>
@@ -599,7 +580,7 @@ export function RosterReactivate({
  * window „sa današnjim radnjama moderacije (ispravka teksta i kruga, zaključavanje, prečice)”). It is the queue of the
  * profiles itself (`PendingQueue`, the precedent the brief names), with the cards of this member alone: the
  * correction of the text, the circle of the picture, the reason of a refusal, the lock while another moderator looks
- * and the keys are all that queue's, so the old screen „Trkački profil” and this window are one code.
+ * and the keys are all that queue's, and this window is the only place it is drawn.
  */
 export function RosterModeration({
   row,
@@ -648,7 +629,7 @@ function changeSaid(change: RosterChange, gender: RosterRow['gender'], t: Return
   }
 }
 
-/** An exemption granted for a season before the one on sale, as the list of seasons of „Članovi” grants it. */
+/** An exemption granted for a season before the one on sale, off the list of seasons („da dodam ili oduzmem neku štikliranu unazad”, owner, 22.10.2026). */
 export function RosterGrant({
   row,
   season,
@@ -798,7 +779,7 @@ export function RosterSeasons({
   )
 }
 
-/** „Obriši prijavu”, with the sheet the screen Uplate asks it in, over the same route. */
+/** „Obriši prijavu”, over `DELETE /api/members/unnumbered/{competitorId}`. */
 export function RosterDeleteRegistration({
   row,
   onDone,
@@ -893,7 +874,7 @@ export function RosterLetterWindow({
   function sending(): Promise<Answer> {
     const lastSent = last === undefined ? null : last.id
 
-    /* THE INVITATION HAS ITS OWN ROUTE, which the screen Članovi sends too, and it is told what this window showed. */
+    /* THE INVITATION HAS ITS OWN ROUTE (`MemberInvitationApi`), and it is told what this window showed. */
     return kind === 'invitation' && row.memberNumber !== undefined
       ? askTheServer(invitationOnTheRow(row.memberNumber), { seen: true, lastSent }, 'POST')
       : askTheServer(`/api/roster/${row.competitorId}/letter`, { kind, lastSent }, 'POST')
@@ -949,8 +930,8 @@ export function RosterLetterWindow({
 }
 
 /**
- * „OBRIŠI PROFIL” OF A MEMBER WITH A NUMBER, from the column Akcije and from the foot of his page: the deletion of the
- * screen Članovi, its route and its refusals (the plan: „po postojećim pravilima brisanja i anonimizacije”), asked under
+ * „OBRIŠI PROFIL” OF A MEMBER WITH A NUMBER, from the column Akcije and from the foot of his page: the route and the
+ * refusals the deletion always had (the plan: „po postojećim pravilima brisanja i anonimizacije”), asked under
  * the icon's own name since phase 5c (owner, 21.12.2026, N7). The account goes with him, the one word the route accepts
  * (`DELETE_THE_ACCOUNT`), and every list the visit keeps that named him is read again.
  */
@@ -977,8 +958,8 @@ export function RosterDeleteProfile({
               () => askTheServer(`/api/competitors/${row.memberNumber}?account=${DELETE_THE_ACCOUNT}`, {}, 'DELETE'),
               WHEN_DELETING_A_MEMBER,
               () => {
-                /* EVERY RESOURCE A DELETED MEMBER STOOD IN, the list `AdminMembers.deleteOne` reads again and why. */
-                for (const resource of ['members', 'competitors', 'teams', 'results', 'pairs', 'attendance', 'comments', 'payments'] as const) {
+                /* EVERY RESOURCE A DELETED MEMBER STOOD IN, beside the list itself, which every act of a row drops. */
+                for (const resource of ['competitors', 'teams', 'results', 'pairs', 'attendance', 'comments'] as const) {
                   clearResourceCache(resource)
                 }
 

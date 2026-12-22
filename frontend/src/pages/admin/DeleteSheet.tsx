@@ -12,7 +12,7 @@ import { useI18n } from '../../i18n/useI18n'
  * isti iskačući prozor kao red člana, sa rečima koje imenuju šta se briše (npr. „Obriši tim?" [Obriši]
  * [Odustani]), umesto potvrde „Sigurno?" u redu").
  *
- * <p><b>The precedent is the member's row (`MemberRow.tsx`, PR 638), copied together with what guards
+ * <p><b>The precedent is the member's row of the old screen „Članovi” (PR 638), copied together with what guards
  * it:</b>
  *
  * <ul>

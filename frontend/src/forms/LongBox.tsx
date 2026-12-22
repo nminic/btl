@@ -183,7 +183,7 @@ export function Room({
         that is added to the page together with its text is one a screen
         reader often misses, because there was nothing there to be watching;
         the portal says so where it does the same thing for a bank statement
-        (src/pages/admin/Payments.tsx).
+        (src/pages/admin/RosterWindows.tsx).
      *
         Everything it says is said once. The two visible lines above carry the
         same words and are hidden from the reader, which costs nothing: the

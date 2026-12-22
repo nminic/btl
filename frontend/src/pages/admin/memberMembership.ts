@@ -1,8 +1,7 @@
-import { DEACTIVATION_REASONS, type DeactivationReason, type Gender, type Member, type MembershipBasis } from '../../data/types'
-import { WHEN_RECORDING_ON_THE_ROW, type RowBooking } from './memberPayment'
+import { DEACTIVATION_REASONS, type DeactivationReason, type Gender, type MembershipBasis } from '../../data/types'
 
 /**
- * WHAT THE MEMBER'S ROW OFFERS FOR THE SEASON ON SALE, AND WHAT EACH OFFER SENDS.
+ * WHAT A SEASON OF A COMPETITOR OFFERS ON THE SCREEN „TAKMIČARI”, AND WHAT EACH OFFER SENDS (`RosterWindows.tsx`).
  *
  * The owner, 18.10.2026 (PDL P8, the section „Osnov članstva ima jedan dom”): „Osnov se menja i uplata
  * stornira opcijama na redu člana u moderaciji članova, ne posebnim ekranom.” And, each chosen with the
@@ -11,38 +10,25 @@ import { WHEN_RECORDING_ON_THE_ROW, type RowBooking } from './memberPayment'
  * balansa se na redu ne prelazi direktno u uplatu ni u oslobođenje: storno (balans se vraća
  * protivstavkom), pa nova radnja.”
  *
- * Its own module rather than functions beside the row, for the reason `memberPayment.ts` gives: a test
+ * Its own module rather than functions beside the row, for the reason `activation.ts` gives: a test
  * that has to mount React to ask which options a basis leads to measures a render, not a decision.
  *
- * **THE BASIS IS THE ONE OF THE SEASON ON SALE, `membershipBasis`, AND NOTHING ELSE.** PDL P8, „Koje
- * sezone: do 14.10. samo tekuća, od 15.10. samo naredna”: `GET /api/members` answers the basis of exactly
- * that season, and `seasons` carries every season he ever held, the last of which need not be it. So
- * an older season on a payment offers nothing of that season here. A member who holds no season on sale
- * is offered the payment (`MemberPaymentSheet.tsx`) and the exemption: „Oslobođenje ostaje izbor na redu
- * člana” (PDL P8, 18.10.2026), with a window the owner chose on 20.10.2026 between the outcomes put to
- * him, with the recommendation: „Odobri oslobođenje od članarine za sezonu [godina]?”. Since 22.10.2026
- * the exemption is granted by ticking the season on sale in the row's list of seasons
- * (`MemberSeasons.tsx`).
+ * ONE OF THE THREE IS NOT ON THE SCREEN: a payment written over the exemption of the season on sale. It was an option of the
+ * row on the old screen „Članovi”, which went in phase 5d of „Takmičari”, and the new screen never offered it (PDL,
+ * 19.12.2026, names „promena osnova uplata u oslobođenje” alone). The route still answers it (`MemberMembershipApi`, `PUT`).
  */
 
 /**
- * What the row offers BESIDE „Storniraj”, worked out from the basis of the season on sale. „Storniraj”
- * itself needs no field: every basis may be cancelled, and a row with no basis has nothing to cancel.
- * Nor does the exemption: it is offered exactly where no basis is held, as the box of the season on sale
- * that is not ticked (`MemberSeasons.tsx`).
+ * What the season on sale offers BESIDE its deactivation, worked out from its basis. The deactivation itself needs no
+ * field: every basis may be cancelled.
  */
 export type Offered = {
   /** „Promeni osnov u oslobođenje”: from a payment only. */
   toTheExemption: boolean
-  /** „Upiši uplatu” over the exemption: from an exemption only. */
-  paymentOverTheExemption: boolean
 }
 
 export function offeredFor(basis: MembershipBasis | undefined): Offered {
-  return {
-    toTheExemption: basis === 'payment',
-    paymentOverTheExemption: basis === 'feeExempt',
-  }
+  return { toTheExemption: basis === 'payment' }
 }
 
 /** The address of every act of this file, built in one place so a test cannot agree with a typo. */
@@ -181,20 +167,6 @@ export function actsOn(seasonOnSale: number, season: number, frozen: readonly nu
 /** `MemberMembershipApi.Changing` from a payment to the exemption. */
 export const TO_THE_EXEMPTION: { from: 'payment'; to: 'feeExempt' } = { from: 'payment', to: 'feeExempt' }
 
-/** `MemberMembershipApi.Changing` from the exemption to a payment, with what arrived and how. */
-export function overTheExemption(booking: RowBooking): RowBooking & { from: 'feeExempt'; to: 'payment' } {
-  return { from: 'feeExempt', to: 'payment', ...booking }
-}
-
-/**
- * THE QUESTION BEFORE A CANCELLATION, in the owner's words by basis (PDL P8, chosen with the
- * recommendation, 18.10.2026): „Storniraj uplatu za sezonu [godina]?”, „Storniraj oslobođenje za sezonu
- * [godina]?”, „Storniraj aktivaciju iz balansa za sezonu [godina]?”.
- */
-export function askingToCancel(basis: MembershipBasis): string {
-  return `admin.askCancel.${basis}`
-}
-
 /** Four of the five reasons `MemberMembershipApi` declares, in this screen's words; the fifth is below. */
 const THE_ROWS_OWN: Record<string, string> = {
   theFormIsNotComplete: 'admin.membershipRefused.theFormIsNotComplete',
@@ -206,8 +178,7 @@ const THE_ROWS_OWN: Record<string, string> = {
 /**
  * The fifth reason, which only the two acts that name a season meet: a season the box may not name now
  * (`MemberMembershipApi.THE_SEASON_IS_NOT_OFFERED`), in the owner's words of 24.11.2026: „Ova sezona se
- * sada ne može menjati.” `PUT` names no season, so the change and the payment over the exemption never
- * meet it.
+ * sada ne može menjati.” `PUT` names no season, so the change never meets it.
  */
 const THE_BOXES_OWN: Record<string, string> = {
   theSeasonIsNotOffered: 'admin.membershipRefused.theSeasonIsNotOffered',
@@ -241,39 +212,6 @@ export const WHEN_CHANGING_TO_THE_EXEMPTION: Record<string, string> = THE_ROWS_O
  * with `theBasisHasChanged`; and the season's, because it names a season.
  */
 export const WHEN_GRANTING_AN_EXEMPTION: Record<string, string> = { ...THE_ROWS_OWN, ...THE_BOXES_OWN }
-
-/**
- * WHAT A PAYMENT OVER THE EXEMPTION CAN BE REFUSED WITH: the four, and every reason the row's own
- * payment can meet, because the route checks the money and books it the way `MemberPaymentApi` does
- * and answers in `PaymentApi`'s words. `theFormIsNotComplete` is in both and means one thing, so the
- * row's own sentence is the one kept.
- */
-export const WHEN_PAYING_OVER_THE_EXEMPTION: Record<string, string> = {
-  ...WHEN_RECORDING_ON_THE_ROW,
-  ...THE_ROWS_OWN,
-}
-
-/** What a box of the list asks the row to put to the moderator, and of which season. */
-export type SeasonAsk =
-  | { act: 'grant'; season: number }
-  | { act: 'cancel'; basis: MembershipBasis; season: number }
-  | { act: 'toTheExemption' }
-
-/**
- * THE BASIS A SEASON OF THE LIST STANDS ON, or nothing where he holds none of it.
- *
- * <p><b>The season on sale is read off `membershipBasis`</b>, the basis the column „Osnov" draws and the
- * one a request names back to the route (PDL P8, [IZVEDENO 18.10.2026] „Zahtev za storno ili promenu
- * nosi osnov koji je ekran pokazao"). <b>Every other season is read off `seasons`</b>, which is the only
- * answer that says anything about it. For the season on sale the two are the same row of `membership`
- * (`MembersApi`), so which of them is read cannot be told apart from outside: that is a boundary, said
- * here, and not a guard.
- */
-export function heldIn(one: Member, season: number): MembershipBasis | undefined {
-  return season === one.seasonOnSale
-    ? one.membershipBasis
-    : one.seasons.find((held) => held.season === season)?.basis
-}
 
 /**
  * THE WORD OF THE COLUMN „OSNOV" (owner, 22.10.2026, chosen with the recommendation: „Uplata",

@@ -66,7 +66,7 @@ export function ServedPairInvite({ invite }: { invite: number }) {
    * it.
    *
    * <p>`Registration.tsx`'s own guard, the shape `ProposeTeam.tsx`, `RateEvent.tsx`,
-   * `ProfilePicture.tsx` and `admin/Payments.tsx` all copied. <b>The state cannot do this
+   * `ProfilePicture.tsx` and `admin/RosterWindows.tsx` all copied. <b>The state cannot do this
    * job</b>: `setSending(true)` is applied on the next render, so two presses dispatched
    * inside one task both read `sending === false` and both send. A ref is written in the same
    * tick it is read.

@@ -3,9 +3,9 @@
  * desktopu (od 820 px): ne širi se; samo ikonice i oblačić sa imenom”), one for every screen it leads to.
  *
  * A closed set, the shape `navSymbol.ts` has for the header and `actionSymbol.ts` for the buttons that act
- * on one thing, drawn in `app/icons.tsx` (`AdminSymbolIcon`). Every entity (`EntityDef.symbol`) and every
- * queue (`Queue.symbol`) names one of these, which the compiler asks of each, so a screen added to either
- * list cannot arrive in the strip without a drawing. The drawings are the approved ones of
+ * on one thing, drawn in `app/icons.tsx` (`AdminSymbolIcon`). Every entity (`ListedEntity.symbol`) names
+ * one of these, which the compiler asks of each, so a screen added to that list cannot arrive in the
+ * strip without a drawing. The drawings are the approved ones of
  * `predlozi/admin/nacrti/ikonice.html`; none of them repeats an action symbol or a symbol of the header,
  * because both stand on the same screens and mean something else there.
  */
@@ -26,18 +26,6 @@ export const ADMIN_SYMBOL = {
   key: 'key',
   /** Cenovnik: a price tag. */
   priceTag: 'priceTag',
-  /** Rezultati: a stopwatch, since a result is a time. */
-  stopwatch: 'stopwatch',
-  /** Uplate i aktivacija članova: a wallet. */
-  wallet: 'wallet',
-  /** Novi timovi: the vest with a spark, the spark saying „new”. */
-  vestSpark: 'vestSpark',
-  /** Trkački profil: a framed picture. */
-  picture: 'picture',
-  /** Komentari: a speech bubble. */
-  speech: 'speech',
-  /** Unos rezultata za događaj: a clipboard, a tool and not a queue. */
-  clipboard: 'clipboard',
   /* Two people: the screen „Takmičari” (owner, 19.12.2026), everybody in one list, and a drawing of its own beside
      „Članovi”'s card (`adminStrip.test.tsx`: every screen of the strip has a drawing nobody else has). */
   people: 'people',

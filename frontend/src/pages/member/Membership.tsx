@@ -271,8 +271,8 @@ export function Membership() {
    * WHETHER A LEAVING IS STILL OUT WITH THE SERVER, so a second press before the first has
    * answered cannot send a second one.
    *
-   * <p><b>A ref and not the state beside it</b>, which is `admin/Payments.tsx`'s own
-   * `outstanding` and the finding that put it there (VISOK 1, review of PR 411): a value set
+   * <p><b>A ref and not the state beside it</b>, the shape of `admin/RosterWindows.tsx`'s
+   * `outstanding`, and the finding that put it there (VISOK 1, review of PR 411): a value set
    * inside this handler is not visible to a second click fired before the render it would
    * cause, and two clicks fired without waiting are exactly what a double press is.
    *
@@ -289,8 +289,7 @@ export function Membership() {
   const [leaving, setLeaving] = useState(false)
   /**
    * WHETHER THE QUESTION WAS LAST CLOSED BY AN ANSWER, so the button that asks it takes the focus the
-   * confirming button had (owner, 02.10.2026, after a refusal: `admin/Payments.tsx` does the same
-   * after a 409). Raised by an answer and lowered by asking again, so „Odustani" - the member's own
+   * confirming button had (owner, 02.10.2026, after a refusal). Raised by an answer and lowered by asking again, so „Odustani" - the member's own
    * act, which moved nothing before this branch either - still moves nothing, and nothing is focused
    * when the page first draws. The effect below depends on the flag, so it runs when the flag CHANGES:
    * lowering it when the question is asked again is what lets the next refusal raise it again and run
@@ -387,7 +386,7 @@ export function Membership() {
       }
     } finally {
       /* In a `finally`, so a route that rejects outright still lets the next press in - the
-         same correction `admin/Payments.tsx` carries for the same reason.
+         same correction `admin/RosterWindows.tsx` carries for the same reason.
 
          THE QUESTION CLOSES HERE, ON ANY ANSWER AND NOT BEFORE: with the request out „Odustani"
          does nothing (below), so this is the one road by which the question goes once „Potvrdi

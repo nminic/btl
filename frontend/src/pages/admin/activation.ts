@@ -1,11 +1,11 @@
 import { methodFor, type PaymentMethod } from '../../data/paymentQr'
 
 /**
- * WHICH OF THE OWNER'S SEVEN CASES ONE ROW OF THE PAYMENTS SCREEN IS IN, AND WHAT ONE PRESS
- * SENDS.
+ * WHICH OF THE OWNER'S SEVEN CASES ONE ACTIVATION IS IN, AND WHAT ONE PRESS SENDS
+ * (the window „Aktiviranje članstva” of „Takmičari”, `RosterWindows.tsx`; until phase 5d a row of the screen „Uplate”).
  *
  * Its own module rather than a function beside the screen, which is the arrangement
- * `admin/priceWrites.ts`, `admin/memberWrites.ts` and `admin/paymentSearch.ts` already have
+ * `admin/priceWrites.ts` and `admin/memberWrites.ts` already have
  * and the reason they give: `react/only-export-components` asks for it, and a test that has
  * to mount React to ask which prompt a number leads to is a test measuring a render rather
  * than a decision.

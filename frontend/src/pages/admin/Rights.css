@@ -11,8 +11,8 @@
  *   the two groups side by side (PDL, 30.07.2026: „Na telefonu matrica ne staje, pa se tamo prikazuje po moderator
  *   jedan blok sa kućicama jednu ispod druge"). The matrix is not drawn there.
  *
- * In pixels at 1000, the width the closed lists of administration already have, for the reason `AdminMembers.css`
- * gives the same width: what it decides is which shape the screen takes, and in em it would fold a 1280 screen at
+ * In pixels at 1000, the width the closed lists of administration already have, for one
+ * reason: what it decides is which shape the screen takes, and in em it would fold a 1280 screen at
  * 200% text into the telephone's shape (`styles/scale.test.ts`). 1000 and not the 900 the matrix used to switch at:
  * with the content as wide as the window (O2), twelve columns of boxes beside a column of names do not fit under
  * 1000 (plan of administration, „Odgovori na pitanja UI agenta", 6). Every rule is under a class of this screen, so

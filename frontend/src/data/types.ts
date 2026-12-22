@@ -259,8 +259,8 @@ export type Competitor = {
    *
    * **The `?` is the whole of that sentence and it is not a convenience.** Typed
    * `MembershipBasis` the portal claimed every member carries it, which was true of
-   * the generated file and is false of the answer; the one screen that draws it
-   * (`pages/admin/AdminMembers.tsx`) is behind the same door the field is.
+   * the generated file and is false of the answer; the administration, the one
+   * reader that drew it, read it behind the same door the field is.
    *
    * **It is the basis of the SEASON ON SALE**, and absent as well for a member who holds no
    * membership of that season (owner, 18.10.2026, PDL P8: „do 14.10. je osnova 2027, od 15.10 je
@@ -478,75 +478,6 @@ export type Runner = {
   memberNumber: string
   firstName: string
   lastName: string
-}
-
-/**
- * A member as `GET /api/members` answers for one: the moderation of the members, and nobody else.
- *
- * **Not a `Competitor`, and the difference is the reason the route exists.** The public list answers
- * only the members whose fee stands, and twenty screens read the PRESENCE of a row on it as „active"
- * (see `Competitor`). This list answers everybody who was ever given a member number (PDL, 21.09.2026,
- * „„Svi" znači aktivni plus neaktivni”), so it says which are active in a field of its own, and it is
- * read by the one screen that filters on it (`pages/admin/AdminMembers.tsx`).
- */
-export type Member = {
-  memberNumber: string
-  firstName: string
-  lastName: string
-  gender: Gender
-  city: string
-  /**
-   * The country he lives in, by its code, through whichever of its two homes his town has (`MembersApi`):
-   * drawn under the town on his row (owner, 22.10.2026, PDL „Red na ekranu članova ima pet kolona”:
-   * „Druga kolona Mesto, a ispod malim fontom ... Država”). The money he is billed in is NOT worked out
-   * from it here: that is `currency`, answered by the server, which is its one home.
-   */
-  country: string
-  ageBand: AgeBand
-  beginner: boolean
-  /** Whether his fee stands, as the seasons he holds say it (`AMemberIsActive`): the fact behind the public list. */
-  active: boolean
-  /** The basis of the season ON SALE, the same field and rule as on `Competitor`. */
-  membershipBasis?: MembershipBasis
-  /** The season `membershipBasis` is the basis of, present exactly when it is. */
-  membershipSeason?: number
-  /**
-   * Every season he holds a membership of, oldest first, each on its own basis; empty for a member
-   * who holds none. The row's list of seasons ticks exactly these (owner, 22.10.2026, „Red na ekranu
-   * članova ima pet kolona"), so that fact has this one home.
-   */
-  seasons: MemberSeason[]
-  /**
-   * The season a payment recorded on this row buys, which is the season on sale that day (PDL P8,
-   * 18.10.2026, „do 14.10. samo tekuća, od 15.10. samo naredna”). The four figures below are about it.
-   */
-  seasonOnSale: number
-  /** The money he is billed in, from his country, as on the payments screen (`MembershipDue`). */
-  currency: string
-  /** What he sends for the season on sale, the processing fee included: „Očekivan iznos”. */
-  expected: number
-  /** The membership without the fee, which is what a balance is measured against. */
-  price: number
-  /**
-   * What his book holds, in his money. Answered to the administration over the members by the owner's
-   * decision of 18.10.2026 (PDL P8, „Moderator sa pravom nad članovima vidi balans i očekivani iznos
-   * svakog člana na redu u moderaciji, isto kao na ekranu Uplate”).
-   */
-  balance: number
-  /**
-   * Whether the envelope on his row, „Pošalji novu pozivnicu", can send him one (owner, 25.10.2026, PDL
-   * „Nova pozivnica od administracije i rečenica o trkama: odgovori od 25.10.2026"), answered by the
-   * server off his account (`MembersApi`): `due` for an account with no password, `passwordSet` for one
-   * that has it, `noAccount` for a member with no account at all.
-   */
-  invitation: 'due' | 'passwordSet' | 'noAccount'
-  /**
-   * His telephone, and ONLY where he asked to join the league's community on Viber (owner, PDL P36,
-   * 20.11.2026: „Ko je štiklirao, vidi se na ekranu Moderacija članova, oznakom Viber uz broj telefona, a
-   * vlasnik ga ručno dodaje u zajednicu"). Absent for everybody else, whose telephone is not served on this
-   * list at all (`MembersApi`). The row draws „Viber: <broj>" under his name.
-   */
-  viberPhone?: string
 }
 
 /* ~~A race has no name of its own (owner, 11.08.2026).~~ **Overturned 23.08.2026
@@ -1714,8 +1645,9 @@ export type WaitingRunFields = {
 export type WaitingRun = PendingItem & WaitingRunFields
 
 /**
- * ONE ACCOUNT WHOSE MEMBERSHIP FOR THE SEASON IS NOT ACTIVE, exactly as
- * `GET /api/payments` answers it and with nothing added.
+ * ONE ACCOUNT WHOSE MEMBERSHIP FOR THE SEASON IS NOT ACTIVE, as the activation reads it (`admin/activation.ts`,
+ * `admin/Asking.tsx`). Built off a row of „Takmičari” (`admin/rosterList.ts#dueOf`) since phase 5d, when the screen „Uplate”
+ * went; the shape and the notes below are of `GET /api/payments`, whose fields it still names one for one.
  *
  * **Nine fields (eight until 10.10.2026, when `price` was added), and the route's own note says
  * each one had to earn its place.** What is NOT here is still the point of the type: no address, no postal address, no telephone, no
@@ -1861,27 +1793,6 @@ export type MembershipDue = {
    * one too.
    */
   mayBeDeleted: boolean
-}
-
-/**
- * THE WHOLE ANSWER, and the season is on it rather than on any row.
- *
- * **Which is a fact about the question and not about anybody**, and reading it from here
- * is the one thing that keeps the portal from having a second answer to it. `data/season.ts`
- * exports `seasonRunning` and `transfersTakeEffect` and has no `seasonBeingPaidFor`, and
- * neither of the two it has would do: one answers 2026 in October 2026, a year the schema
- * refuses to hold a membership in, and the other is a year ahead from January to September.
- * So a screen that worked the year out for itself would name a different season from the
- * one the route is listing, and from the one the write is about.
- *
- * **An empty list is the ordinary state of a working portal and never a fault.** Owner,
- * 27.09.2026: „NIKO SE NE DOVODI U PORTAL DOK SE SAM NE PRIJAVI KAD DODJE VREME." The
- * import of past competitors makes no accounts, so on the first day this answers with
- * nothing and fills as people register themselves.
- */
-export type Outstanding = {
-  season: number
-  accounts: MembershipDue[]
 }
 
 /**
