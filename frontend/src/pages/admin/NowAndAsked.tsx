@@ -37,7 +37,8 @@ export function NowAndAsked({ team, item }: { team: Team; item: PendingItem }) {
             <td data-head={t('teamTable.now')}>{row.now === '' ? t('teamTable.nothing') : row.now}</td>
             <td data-head={t('teamTable.asked')}>
               {row.asked === '' ? t('teamTable.nothing') : row.asked}
-              {row.now !== row.asked && <span className="team-table__changed-word"> {t('teamTable.changed')}</span>}
+              {row.now !== row.asked && ' '}
+              {row.now !== row.asked && <span className="team-table__changed-word">{t('teamTable.changed')}</span>}
             </td>
           </tr>
         ))}

@@ -312,10 +312,10 @@ for (const { at, path, open, onward, approve } of TEAM_SCREENS) {
 
       expect(cut, 'something in an item is wider than its place').toEqual([])
 
-      /* The name of a field stands on one line, never broken by its letters, and a warning keeps its room from what is under it. */
+      /* The name of a field and the word „promenjeno” stand on one line, never broken by its letters, and a warning keeps its room from what is under it. */
       const drawn = await page.evaluate(() => {
         const here = '.group-review__item:not(.group-review__item--away)'
-        const lines = [...document.querySelectorAll(`${here} .team-table__compare tbody th`)].map((one) => {
+        const lines = [...document.querySelectorAll(`${here} .team-table__compare :is(tbody th, .team-table__changed-word)`)].map((one) => {
           const words = document.createRange()
 
           words.selectNodeContents(one)
@@ -363,7 +363,7 @@ for (const { at, path, open, onward, approve } of TEAM_SCREENS) {
     }
 
     expect(seen, 'the groups showed each of the six items once').toBe(6)
-    expect(labelled, 'the five fields of the one change').toBe(5)
+    expect(labelled, 'the five fields of the one change, each changed').toBe(10)
     expect(warned, 'the member of two proposals and the two of one name are each told').toBe(4)
     await expect(page.getByRole('dialog').getByRole('button', { name: approve })).toContainText('(6)')
   })

@@ -179,4 +179,5 @@
 
 .team-table__changed-word {
   font-weight: 600;
+  white-space: nowrap;
 }
