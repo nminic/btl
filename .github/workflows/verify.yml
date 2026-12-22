@@ -5,6 +5,14 @@ on:
   push:
     branches: [main]
 
+# A new commit on a pull request stops the run of the commit before it, which nobody will merge any
+# more (22.12.2026: eight runs at once, four of them of old commits, and the pull request waiting to be
+# merged stood in the queue). A push to `main` has a group of its own, its commit, and is never
+# stopped: every commit that lands is measured to the end.
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   backend:
     name: Backend (build, testovi, 100% coverage)
