@@ -142,7 +142,6 @@ export const DETAILS: { path: string; load: Load }[] = [
      „Zahteva akciju” of the screen „Timovi”, as the provisional address of phases 1 and 2 leads to the screen. */
   { path: QUEUE.teams.path, load: of(() => import('../pages/admin/TeamAddressesThatLeadHere'), (m) => <m.TheOldQueueOfTeams />) },
   { path: TEAM_TABLE_PROVISIONAL_PATH, load: of(() => import('../pages/admin/TeamAddressesThatLeadHere'), (m) => <m.TheProvisionalAddressOfTeams />) },
-  { path: QUEUE.profiles.path, load: of(() => import('../pages/admin/PendingQueue'), (m) => <m.PendingQueue queue={QUEUE.profiles} />) },
 ]
 
 /** The screen with the administration's navigation beside it (owner,
