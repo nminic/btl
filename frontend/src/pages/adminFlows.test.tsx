@@ -1355,17 +1355,6 @@ describe('the five queues read from the file', () => {
     return user
   }
 
-  /** The old screen of the queue, for the cases about the strip beside it, which the change that turns its
-   *  address into a redirect rewrites. */
-  const openTheOldScreen = async () => {
-    const user = setupUser()
-    renderAt(`/sr/${QUEUE.profiles.path}`, 'moderator', null, undefined, null, <Decided />)
-    await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' })
-    await screen.findByRole('list', { name: /Čeka proveru/ })
-
-    return user
-  }
-
   /** The cards waiting on the screen, by the name of the heading over them. The
    *  screen carries the navigation of the whole section beside it now, so a
    *  list asked for without a name is one of two and neither says which. */

@@ -1886,17 +1886,6 @@
     "refusedCardNamed": "Odgovor za \"{name}\" nije prihvaćen. Otvori karticu.",
     "shortCount": "Jedan izvor podataka nije dostupan, pa neki brojevi mogu biti manji od stvarnih. Osveži stranu; ako se ponovi, prijavi grešku.",
     "empty": "Nema nijedne stavke na čekanju.",
-    "approveAll": "Odobri sve",
-    "approveAllAsk": {
-      "one": "Odobriti {count} stavku? Ovo se ne može opozvati.",
-      "few": "Odobriti {count} stavke? Ovo se ne može opozvati.",
-      "other": "Odobriti {count} stavki? Ovo se ne može opozvati."
-    },
-    "approveAllAskTeams": {
-      "one": "U redu čeka {count} stavka. Odobriti sve što se može odobriti? Ovo se ne može opozvati.",
-      "few": "U redu čekaju {count} stavke. Odobriti sve što se može odobriti? Ovo se ne može opozvati.",
-      "other": "U redu čeka {count} stavki. Odobriti sve što se može odobriti? Ovo se ne može opozvati."
-    },
     "subject": "Predmet",
     "teamChange": "Izmena postojećeg tima",
     "teamChangeOf": "Izmena tima \"{name}\"",
@@ -1967,19 +1956,13 @@
     "bioReturned": "Tekst o sebi je vraćen",
     "photoReturned": "Profilna slika je vraćena",
     "noRecipient": "Ova stavka nema člana kome bi stigao odgovor, pa se ne može odbiti. Odobri je ili prijavi grešku.",
-    "approveAllDone": {
-      "one": "Rešena je {count} stavka.",
-      "few": "Rešene su {count} stavke.",
-      "other": "Rešeno je {count} stavki."
-    },
     "teamTaken": "Tim pod ovim nazivom, ili pod nazivom koji daje istu adresu, već postoji u ligi. Ispravi naziv ili odbij predlog.",
     "teamNoAddress": "Od ovog naziva se ne može napraviti adresa strane tima. Ispravi naziv tako da ima bar jedno slovo naše abecede ili ćirilice, ili cifru, ili odbij predlog.",
     "teamIncomplete": "Naziv, mesto i država moraju biti popunjeni da bi tim mogao da nastane.",
     "teamNoMember": "Ovaj predlog nema člana koji ga je poslao.",
     "wholeText": "Prikaži ceo tekst",
     "foldText": "Sakrij ceo tekst",
-    "approveAllSkips": "Preskače kartice čiji sadržaj nije viđen",
-    "correcting": "Ispravka je otvorena: važi samo \"Odobri sa ispravkom\", a \"Odobri sve\" ovaj predlog preskače",
+    "correcting": "Ispravka je otvorena: važi samo \"Odobri sa ispravkom\"",
     "keys": {
       "lineCard": "kartica",
       "linePicture": "slika",
