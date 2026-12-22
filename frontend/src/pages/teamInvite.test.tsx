@@ -916,6 +916,11 @@ describe('which day the answer is read off', () => {
     await openTheInvitation(user)
     await user.click(await screen.findByRole('button', { name: 'Prihvati' }))
 
+    /* And the sentence names the season written, 2028, not the one the invitation was sent for. */
+    expect(
+      await screen.findByText('Prihvatio si ovaj poziv i od sezone 2028 trčiš za tim "Dunavski trkači".'),
+    ).toBeVisible()
+
     await router.navigate(FREE)
 
     expect(await screen.findByRole('heading', { level: 1, name: /Relja Momčilović/ })).toBeVisible()
