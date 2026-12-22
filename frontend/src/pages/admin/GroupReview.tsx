@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type SyntheticEvent } from 'react'
 import { AddressesAsLinks } from '../../components/AddressesAsLinks'
 import { Prompt } from '../../components/Prompt'
 import { Stars } from '../../components/Stars'
@@ -58,20 +58,20 @@ function nameOf(task: EventTask, t: (key: string, params?: Record<string, string
   })
 }
 
-/** What the hand that pressed „Pregledane (N), dalje” last was: the keyboard's, or none (a pointer, or another button). */
+/** What the last press was, when it was one of „Pregledane (N), dalje”: of any hand, a key or a pointer or a finger; or none. */
 const ONWARD = 'onward'
 
 /**
  * THE HALF SECOND OF A NEW GROUP (owner, 22.12.2026, PDL „grupni pregled, Događaji”, (e): „Pravilo pola sekunde važi i za
- * „Pregledane (N), dalje”: drugi pritisak u prvih pola sekunde posle pojave nove grupe se ne računa.”), in the form of
+ * „Pregledane (N), dalje”: drugi pritisak u prvih pola sekunde posle pojave nove grupe se ne računa.”, and (g): „Pola sekunde
+ * na „Pregledane (N), dalje” važi za svaki drugi pritisak, tastaturom, mišem ili prstom”), in the form of
  * `useTheLettersOfAQueue` on `main` (PR 957): what shows a new item is the list changing, here the group on the screen, and
  * the half second is counted from the second frame after it was put on the page, never from the press.
  *
- * <p>The press that is not counted is the SECOND press of the keyboard: the one that comes while the hand is still the hand
- * that pressed „Pregledane (N), dalje” and brought this group. A pointer put down is a hand that has left the keys, so a
- * click is never turned away (a double click is turned away by `Prompt`, and a held Enter too), and neither is the first press
- * of a window, which has no hand behind it. Nothing asks the clock about the first of the two frames, which is why the group
- * is shut until the second has drawn.
+ * <p>The press that is not counted is the SECOND press, of whatever hand: the one that comes while the last press was the
+ * press of „Pregledane (N), dalje” that brought this group. A press of anything else (`elsewhere`) leaves no press behind it,
+ * and neither does the first press of a window. Nothing asks the clock about the first of the two frames, which is why the
+ * group is shut until the second has drawn. A double click and a held Enter are one press, as they are in the half second.
  *
  * @param group what is on the screen, whose change is a new group
  */
@@ -97,17 +97,17 @@ function useTheHalfSecondOfAGroup(group: string) {
 
   return {
     /** Whether this press of „Pregledane (N), dalje” is the quick second one, which is not counted; and the hand it leaves. */
-    quick(pressed: MouseEvent<HTMLButtonElement>): boolean {
+    quick(): boolean {
       const own = gate.current
-      const turnedAway = pressed.detail === 0 && own.before === ONWARD && (own.shut || isTheQuickSecondPress(ONWARD, own.before, own.shownAt))
+      const turnedAway = own.before === ONWARD && (own.shut || isTheQuickSecondPress(ONWARD, own.before, own.shownAt))
 
       if (!turnedAway) {
-        own.before = pressed.detail === 0 ? ONWARD : ''
+        own.before = ONWARD
       }
 
       return turnedAway
     },
-    /** A press of anything else, or of a pointer anywhere, leaves no hand on the button. */
+    /** A press of anything else leaves no press of „Pregledane (N), dalje” behind it. */
     elsewhere(): void {
       gate.current.before = ''
     },
@@ -245,8 +245,8 @@ export function GroupReview({
   }, [step.at, groupStart])
 
   /** „Pregledane (N), dalje”: the group made ready, and the next group, or the confirmation after the last. */
-  function onward(pressed: MouseEvent<HTMLButtonElement>) {
-    if (theHalfSecond.quick(pressed)) {
+  function onward() {
+    if (theHalfSecond.quick()) {
       return
     }
 
@@ -594,6 +594,13 @@ export function GroupReview({
     )
   }
 
+  /* Any press but the one of „Pregledane (N), dalje” leaves no press of it behind. */
+  function elsewhere(pressed: SyntheticEvent) {
+    if (!(pressed.target instanceof Element && pressed.target.closest('[data-onward]') !== null)) {
+      theHalfSecond.elsewhere()
+    }
+  }
+
   return (
     <Prompt
       title={title}
@@ -605,13 +612,8 @@ export function GroupReview({
       <div
         className="group-review"
         onKeyDown={onKey}
-        onPointerDownCapture={theHalfSecond.elsewhere}
-        onClickCapture={(pressed) => {
-          /* Any press but the one of „Pregledane (N), dalje” leaves no hand on it. */
-          if (!(pressed.target instanceof Element && pressed.target.closest('[data-onward]') !== null)) {
-            theHalfSecond.elsewhere()
-          }
-        }}
+        onPointerDownCapture={elsewhere}
+        onClickCapture={elsewhere}
       >
         {head}
         {body}

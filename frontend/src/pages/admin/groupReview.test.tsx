@@ -907,36 +907,55 @@ describe('(e) the half second of a new group', () => {
     expect(writes(server.asked)).toEqual([])
   }, SLOW)
 
-  it('counts a click at once, since a pointer put down is a hand that has left the keys, and so a press of any other button', async () => {
+  it('turns away a second press of any hand in the half second, a click of a pointer and a touch as the keyboard (owner, 22.12.2026, (g))', async () => {
     theServer()
     await opened()
 
     const window = await theWindow()
 
+    await later(600)
+
+    /* Two separate clicks, each of `detail` 1, with no frame between them: the second is the hand that brought this group. */
+    const button = () => must(withinAll(window, /^Pregledane \(\d+\), dalje$/)[0], 'the button')
+
+    fireEvent.pointerDown(button())
+    fireEvent.click(button(), { detail: 1 })
+    expect(within(window).getByRole('group', { name: CORRECTION })).toBeInTheDocument()
+    fireEvent.pointerDown(button())
+    fireEvent.click(button(), { detail: 1 })
+    expect(within(window).getByRole('group', { name: CORRECTION })).toBeInTheDocument()
+    expect(window).toHaveTextContent('Spremno: 2')
+
+    /* A double click is one press, and a key after a click is the second press of the other hand. */
+    fireEvent.click(button(), { detail: 2 })
+    expect(within(window).getByRole('group', { name: CORRECTION })).toBeInTheDocument()
+    enter(window, /^Pregledane \(\d+\), dalje$/)
+    expect(within(window).getByRole('group', { name: CORRECTION })).toBeInTheDocument()
+
+    /* Counted from the group: half a second after it, a click is somebody answering. */
+    await later(600)
+    press(window, /^Pregledane \(\d+\), dalje$/)
+    expect(within(window).getByRole('group', { name: COMMENTED })).toBeInTheDocument()
+    expect(window).toHaveTextContent('Spremno: 3')
+  }, SLOW)
+
+  it('leaves no press behind a press of any other button, so the group it comes back to is answered at once', async () => {
+    theServer()
+    await opened()
+
+    const window = await theWindow()
+
+    await later(600)
     enter(window, 'Pregledane (2), dalje')
+    await later(600)
     press(window, 'Pregledane (1), dalje')
     expect(within(window).getByRole('group', { name: COMMENTED })).toBeInTheDocument()
 
-    /* Back by the keyboard leaves no hand on „Pregledane”, and the group it comes back to is answered at once. */
-    enter(window, 'Nazad')
+    /* Back leaves no press of „Pregledane” behind, and the group it comes back to is answered at once. */
+    press(window, 'Nazad')
     expect(within(window).getByRole('group', { name: CORRECTION })).toBeInTheDocument()
-    enter(window, 'Pregledane (1), dalje')
+    press(window, 'Pregledane (1), dalje')
     expect(within(window).getByRole('group', { name: COMMENTED })).toBeInTheDocument()
-  }, SLOW)
-
-  it('turns away no click of a pointer, put down or not, and a click leaves no hand for the keyboard that follows it', async () => {
-    theServer()
-    await opened()
-
-    const window = await theWindow()
-
-    /* Past the half second `Prompt` keeps from where the sheet was opened, which is not what is asked here. */
-    await later(600)
-    enter(window, 'Pregledane (2), dalje')
-    fireEvent.click(must(withinAll(window, 'Pregledane (1), dalje')[0], 'the button'), { detail: 1 })
-    expect(within(window).getByRole('group', { name: COMMENTED })).toBeInTheDocument()
-    enter(window, 'Pregledane (1), dalje')
-    expect(within(window).getByRole('button', { name: 'Odobri sve pregledane (4)' })).toBeInTheDocument()
   }, SLOW)
 })
 
