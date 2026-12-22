@@ -1,5 +1,6 @@
 import { configure, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { clearResourceCache } from '../data/client'
 import { renderAt } from '../test/render'
 import { serverThat } from '../test/serverAnswers'
 import { SLOW } from '../test/slow'
@@ -21,16 +22,27 @@ async function headerCount(): Promise<number> {
   return Number(/(\d+) na čekanju$/.exec(link.getAttribute('aria-label') ?? '')?.[1])
 }
 
+/** The number once it has stood still, so that no answer on its way is missed. */
+async function settledCount(): Promise<number> {
+  await headerCount()
+  await new Promise((resolve) => setTimeout(resolve, 300))
+
+  return headerCount()
+}
+
+const open = () => renderAt('/sr/administracija/verifikacija/trkacki-profil', 'superadmin', '000002', undefined, DAY)
+
 describe('the tasks of the events in the header', () => {
   it(
-    'are not counted while the races are on their way, and are counted once they arrive',
+    'are not counted while the races are on their way',
     async () => {
-      let release: () => void = () => undefined
-      const held = new Promise<void>((resolve) => {
-        release = resolve
-      })
+      const first = open()
+      const withEverything = await settledCount()
+
+      first.unmount()
+      clearResourceCache()
+
       let asked = false
-      const disc = globalThis.fetch
       const server = serverThat((path) => {
         if (path !== '/api/races') {
           return null
@@ -38,25 +50,15 @@ describe('the tasks of the events in the header', () => {
 
         asked = true
 
-        /* Held, and answered off the disc once the case lets it go. */
-        return held.then(() => disc('/api/races'))
+        /* Never answered: the case is about the time before the races are here. */
+        return new Promise<Response>(() => undefined)
       })
 
       try {
-        renderAt('/sr/administracija/verifikacija/trkacki-profil', 'superadmin', '000002', undefined, DAY)
-
+        open()
         await waitFor(() => expect(asked, 'the races were never asked for, so nothing is measured').toBe(true))
-        const before = await headerCount()
 
-        /* Everything else has arrived by now; a moment more so that a count made without the races would show. */
-        await new Promise((resolve) => setTimeout(resolve, 200))
-        expect(await headerCount()).toBe(before)
-
-        release()
-
-        await waitFor(async () => {
-          expect(await headerCount()).toBeGreaterThan(before)
-        })
+        expect(await settledCount(), 'the tasks of the events were counted without the races').toBeLessThan(withEverything)
       } finally {
         server.stop()
       }
