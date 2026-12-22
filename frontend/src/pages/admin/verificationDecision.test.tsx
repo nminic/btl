@@ -1,18 +1,18 @@
 import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { must } from '../../test/at'
 import { renderAt } from '../../test/render'
 import { THE_COMMENTS_WAITING, openTheWaitingComments } from '../../test/theScreenOfEvents'
 import { setupUser } from '../../test/user'
 import { Decided, Inbox } from '../../test/decided'
 import { answeredWith, refused, serverThat, type Asked } from '../../test/serverAnswers'
-import { QUEUE } from './queues'
 import { useSession } from '../../session/useSession'
 import { useEffect } from 'react'
 import sr from '../../i18n/sr.json'
 import { SLOW } from '../../test/slow'
+import { THE_WINDOW } from '../../test/theWindowOfModeration'
 
 /* Every wait is given half of what a case is given, for the reason `rowMembership.test.tsx` gives: a
    mutation then fails on its assertion and not on the clock of the case. */
@@ -109,11 +109,11 @@ const serverThatRefuses = (answer: () => Response) =>
 const cardsIn = () => screen.findByRole('list', { name: /Čeka/ })
 
 /**
- * FOUR CARDS OF TEXT ON ONE QUEUE WITH A SWEEP, which is what most cases below need and what the queue of comments was until
- * phase 4 of „Događaji” (the plan of 20.12.2026): the comments are decided in a window of the screen „Događaji” since, with no
- * sweep (`PendingQueue.tsx`, `inAWindow`). The same four items, by their own ids and words, are served as the biographies of
- * the racing profile and nothing else is, so the cases still name `ver-kom-1` to `ver-kom-4` and the place each stands in.
- * What changes is the other decision: a biography is sent back with a reason, where a comment was deleted with none.
+ * FOUR CARDS OF TEXT ON ONE QUEUE, which is what most cases below need and what the queue of comments was until
+ * phase 4 of „Događaji” (the plan of 20.12.2026): the comments are decided in a window of the screen „Događaji” since. The same
+ * four items, by their own ids and words, are served as the biographies of the racing profile and nothing else is, so the cases
+ * still name `ver-kom-1` to `ver-kom-4` and the place each stands in. What changes is the other decision: a biography is sent
+ * back with a reason, where a comment was deleted with none.
  */
 const THE_FOUR: unknown[] = (() => {
   const queue: { queue: string }[] = JSON.parse(
@@ -147,7 +147,7 @@ afterEach(() => {
 function renderTheFour(...rest: Parameters<typeof renderAt> extends [unknown, ...infer R] ? R : never) {
   served = THE_FOUR
 
-  return renderAt(`/sr/${QUEUE.profiles.path}`, ...rest)
+  return renderAt(`/sr/${THE_WINDOW}`, ...rest)
 }
 
 /** The reason a biography is sent back with, and the button that sends it. */
@@ -160,7 +160,12 @@ async function openTheBox(user: ReturnType<typeof setupUser>, card: ReturnType<t
   await user.type(await screen.findByLabelText(/^Razlog odbijanja/), REASON)
 }
 
-const decidedIn = () => within(screen.getByRole('list', { name: 'session decisions' }))
+/* `hidden`: the page behind a window is out of reach of the readers of the screen. */
+const decidedIn = () => within(screen.getByRole('list', { name: 'session decisions', hidden: true }))
+
+/** The „Odobri” of one card, found by the place the card stands in the queue. */
+const approveAt = (cards: HTMLElement[], index: number) =>
+  within(cards[index] ?? document.createElement('li')).getByRole('button', { name: 'Odobri' })
 
 /** The sentence that says a request is out, wherever on the page it was drawn. */
 const sending = () =>
@@ -214,7 +219,7 @@ describe('a decision on a queue served by the pending screen', () => {
     const server = serverThatRecords()
 
     try {
-      renderAt(`/sr/${QUEUE.profiles.path}`, 'superadmin', null, undefined, null, <Decided />)
+      renderAt(`/sr/${THE_WINDOW}`, 'superadmin', null, undefined, null, <Decided />)
 
       const waiting = within(await cardsIn())
       const first = within(waiting.getAllByRole('listitem')[0] ?? document.createElement('li'))
@@ -247,7 +252,7 @@ describe('a decision on a queue served by the pending screen', () => {
     const server = serverThatRecords()
 
     try {
-      renderAt(`/sr/${QUEUE.profiles.path}`, 'superadmin', null, undefined, null, <Decided />)
+      renderAt(`/sr/${THE_WINDOW}`, 'superadmin', null, undefined, null, <Decided />)
 
       const waiting = within(await cardsIn())
       const first = within(waiting.getAllByRole('listitem')[0] ?? document.createElement('li'))
@@ -352,7 +357,7 @@ describe('a decision on a queue served by the pending screen', () => {
     const server = serverThatRecords()
 
     try {
-      renderAt(`/sr/${QUEUE.profiles.path}`, 'superadmin', null, undefined, null, <Decided />)
+      renderAt(`/sr/${THE_WINDOW}`, 'superadmin', null, undefined, null, <Decided />)
 
       const waiting = within(await cardsIn())
       const cards = waiting.getAllByRole('listitem')
@@ -412,7 +417,7 @@ describe('a decision on a queue served by the pending screen', () => {
     const server = serverThatRefuses(() => refused('O stavci je već odlučeno.', 409))
 
     try {
-      renderAt(`/sr/${QUEUE.profiles.path}`, 'superadmin', null, undefined, null, <Decided />)
+      renderAt(`/sr/${THE_WINDOW}`, 'superadmin', null, undefined, null, <Decided />)
 
       const waiting = within(await cardsIn())
       const before = waiting.getAllByRole('listitem').length
@@ -423,7 +428,7 @@ describe('a decision on a queue served by the pending screen', () => {
       /* The sentence arrives, which is what says the answer has been read at all. */
       expect(await screen.findByRole('alert')).toHaveTextContent('O stavci je već odlučeno.')
       expect(within(await cardsIn()).getAllByRole('listitem')).toHaveLength(before)
-      expect(decidedIn().queryAllByRole('listitem')).toEqual([])
+      expect(decidedIn().queryAllByRole('listitem', { hidden: true })).toEqual([])
     } finally {
       server.stop()
     }
@@ -443,7 +448,7 @@ describe('a decision on a queue served by the pending screen', () => {
     const server = serverThatRefuses(() => refused('server.nothing', 409))
 
     try {
-      renderAt(`/sr/${QUEUE.profiles.path}`, 'superadmin', null, undefined, null, <Decided />)
+      renderAt(`/sr/${THE_WINDOW}`, 'superadmin', null, undefined, null, <Decided />)
 
       const waiting = within(await cardsIn())
       const first = within(waiting.getAllByRole('listitem')[0] ?? document.createElement('li'))
@@ -481,7 +486,7 @@ describe('a decision on a queue served by the pending screen', () => {
       const server = serverThatRefuses(() => answeredWith(status))
 
       try {
-        renderAt(`/sr/${QUEUE.profiles.path}`, 'superadmin', null, undefined, null, <Decided />)
+        renderAt(`/sr/${THE_WINDOW}`, 'superadmin', null, undefined, null, <Decided />)
 
         const waiting = within(await cardsIn())
         const before = waiting.getAllByRole('listitem').length
@@ -493,7 +498,7 @@ describe('a decision on a queue served by the pending screen', () => {
           `Ništa nije sačuvano (greška ${String(status)}).`,
         )
         expect(within(await cardsIn()).getAllByRole('listitem')).toHaveLength(before)
-        expect(decidedIn().queryAllByRole('listitem')).toEqual([])
+        expect(decidedIn().queryAllByRole('listitem', { hidden: true })).toEqual([])
       } finally {
         server.stop()
       }
@@ -508,7 +513,7 @@ describe('a decision on a queue served by the pending screen', () => {
     const server = serverThatRefuses(() => answeredWith(401))
 
     try {
-      renderAt(`/sr/${QUEUE.profiles.path}`, 'superadmin', null, undefined, null, <Decided />)
+      renderAt(`/sr/${THE_WINDOW}`, 'superadmin', null, undefined, null, <Decided />)
 
       const waiting = within(await cardsIn())
       const before = waiting.getAllByRole('listitem').length
@@ -522,7 +527,7 @@ describe('a decision on a queue served by the pending screen', () => {
         '/sr/prijava',
       )
       expect(within(await cardsIn()).getAllByRole('listitem')).toHaveLength(before)
-      expect(decidedIn().queryAllByRole('listitem')).toEqual([])
+      expect(decidedIn().queryAllByRole('listitem', { hidden: true })).toEqual([])
     } finally {
       server.stop()
     }
@@ -554,7 +559,7 @@ describe('a decision on a queue served by the pending screen', () => {
     const server = serverThatRefuses(answer)
 
     try {
-      renderAt(`/sr/${QUEUE.profiles.path}`, 'superadmin', null, undefined, null, <Decided />)
+      renderAt(`/sr/${THE_WINDOW}`, 'superadmin', null, undefined, null, <Decided />)
 
       const waiting = within(await cardsIn())
       const before = waiting.getAllByRole('listitem').length
@@ -568,7 +573,7 @@ describe('a decision on a queue served by the pending screen', () => {
       expect(alert).not.toHaveTextContent(/za koji minut/)
       expect(alert).not.toHaveTextContent(/400/)
       expect(within(await cardsIn()).getAllByRole('listitem')).toHaveLength(before)
-      expect(decidedIn().queryAllByRole('listitem')).toEqual([])
+      expect(decidedIn().queryAllByRole('listitem', { hidden: true })).toEqual([])
     } finally {
       server.stop()
     }
@@ -583,7 +588,7 @@ describe('a decision on a queue served by the pending screen', () => {
     const server = serverThatRefuses(() => answeredWith(403))
 
     try {
-      renderAt(`/sr/${QUEUE.profiles.path}`, 'superadmin', null, undefined, null, <Decided />)
+      renderAt(`/sr/${THE_WINDOW}`, 'superadmin', null, undefined, null, <Decided />)
 
       const waiting = within(await cardsIn())
       const first = within(waiting.getAllByRole('listitem')[0] ?? document.createElement('li'))
@@ -591,7 +596,7 @@ describe('a decision on a queue served by the pending screen', () => {
       await user.click(first.getByRole('button', { name: 'Odobri' }))
 
       expect(await screen.findByRole('alert')).toHaveTextContent(/Zahtev nije prošao/)
-      expect(decidedIn().queryAllByRole('listitem')).toEqual([])
+      expect(decidedIn().queryAllByRole('listitem', { hidden: true })).toEqual([])
     } finally {
       server.stop()
     }
@@ -606,7 +611,7 @@ describe('a decision on a queue served by the pending screen', () => {
     )
 
     try {
-      renderAt(`/sr/${QUEUE.profiles.path}`, 'superadmin', null, undefined, null, <Decided />)
+      renderAt(`/sr/${THE_WINDOW}`, 'superadmin', null, undefined, null, <Decided />)
 
       const waiting = within(await cardsIn())
       const first = within(waiting.getAllByRole('listitem')[0] ?? document.createElement('li'))
@@ -614,7 +619,7 @@ describe('a decision on a queue served by the pending screen', () => {
       await user.click(first.getByRole('button', { name: 'Odobri' }))
 
       expect(await screen.findByRole('alert')).toHaveTextContent(/nije uspeo da dođe do servera/)
-      expect(decidedIn().queryAllByRole('listitem')).toEqual([])
+      expect(decidedIn().queryAllByRole('listitem', { hidden: true })).toEqual([])
     } finally {
       server.stop()
     }
@@ -631,7 +636,7 @@ describe('a decision on a queue served by the pending screen', () => {
 
     try {
       renderAt(
-        `/sr/${QUEUE.profiles.path}`,
+        `/sr/${THE_WINDOW}`,
         'superadmin',
         '000010',
         undefined,
@@ -656,7 +661,7 @@ describe('a decision on a queue served by the pending screen', () => {
       /* The box has closed with the answer (owner, 02.10.2026), so the sentence is what stands over
          the buttons it left behind, and the words typed into it went with it. */
       expect(screen.queryByLabelText(/^Razlog odbijanja/)).not.toBeInTheDocument()
-      expect(decidedIn().queryAllByRole('listitem')).toEqual([])
+      expect(decidedIn().queryAllByRole('listitem', { hidden: true })).toEqual([])
       /* Signed in as the member `ver-bio-1` itself names (`memberNumber` "000010"
          in `public/mock/verification.json`), so a message that reached them
          would show up here. Matched by the heading a bio refusal is sent under
@@ -680,64 +685,12 @@ describe('a decision on a queue served by the pending screen', () => {
     }
   })
 
-  it('counts only what the route settled when a sweep meets a refusal', async () => {
-    /* The line under the button already said the smaller number for a proposal whose
-       name was taken; a card the route refused is the same shape of thing. Measured
-       with a server that takes the first and refuses everything after it, so the
-       number cannot be „all" or „none" by accident. */
-    const user = setupUser()
-    let answered = 0
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    const server = serverThat((path, init) => {
-      if (init?.method !== 'POST' || !path.includes('/decision')) {
-        return null
-      }
+  it('a second press before the first has answered settles nothing twice', async () => {
+    /* VISOK 1, review of PR 380. The button carried no guard while its request was still out, so two presses before the
+       first answer landed asked the route twice about one row.
 
-      answered += 1
-
-      return answered === 1
-        ? new Response(JSON.stringify({ id: 1, state: 'approved' }), {
-            status: 200,
-            headers: { 'content-type': 'application/json' },
-          })
-        : refused('O stavci je već odlučeno.', 409)
-    })
-
-    try {
-      renderTheFour('superadmin', null, undefined, null, <Decided />)
-
-      await cardsIn()
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-
-      /* One, two and five are three different sentences in Serbian, so the shape is
-         what is matched (`admin/deleting.test.tsx` says the same). */
-      expect(await screen.findByText(/^Rešen.* 1 stavk/)).toBeVisible()
-      expect(decidedIn().getAllByRole('listitem')).toHaveLength(1)
-      /* And every one of the four was asked about, so the walk did not stop at the
-         first refusal. */
-      expect(decisionsIn(server.asked)).toHaveLength(4)
-    } finally {
-      server.stop()
-      confirm.mockRestore()
-    }
-  })
-
-  it('a second press before the first has answered settles nothing twice, on the sweep or on a card', async () => {
-    /* VISOK 1, review of PR 380. Neither button carried a guard while a walk was
-       still out, so two presses before the first answer landed walked the same four
-       waiting items twice - eight requests for four rows - and the line under the
-       button ended up reporting whichever walk's `setSwept` happened to land last,
-       which measured „Rešeno je 0 stavki." while all four had in fact been decided
-       (the sweep's own comment above `approveAll`: "the count has to be the ones
-       that went through or the line under the button would say a number the queue
-       disagrees with").
-     *
-       Fired with `fireEvent` and not through `user`: `user.click` awaits its own
-       click through to completion, so two of those could never be out at the same
-       time, and the fault only shows with more than one walk in flight at once -
-       which is what a real double press, or a card pressed while the sweep is
-       still working through it, both are. */
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+       Fired with `fireEvent` and not through `user`: `user.click` awaits its own click through to completion, so two of
+       those could never be out at the same time, and the fault only shows with two presses in flight at once. */
     const answeredTimes: Record<string, number> = {}
     const server = serverThat((path, init) => {
       if (init?.method !== 'POST' || !path.includes('/decision')) {
@@ -757,46 +710,33 @@ describe('a decision on a queue served by the pending screen', () => {
     try {
       renderTheFour('superadmin', null, undefined, null, <Decided />)
 
-      const waiting = within(await cardsIn())
-      const sweep = screen.getByRole('button', { name: 'Odobri sve' })
-      const firstCard = waiting.getAllByRole('listitem')[0] ?? document.createElement('li')
-      const firstApprove = within(firstCard).getByRole('button', { name: 'Odobri' })
+      const cards = within(await cardsIn()).getAllByRole('listitem')
+      const approve = approveAt(cards, 0)
 
-      /* Three presses before any of them has been let to answer: the sweep twice,
-         the way the review measured it, and a single card's own button once more -
-         the other door this screen guards with the same flag. */
-      fireEvent.click(sweep)
-      fireEvent.click(sweep)
-      fireEvent.click(firstApprove)
+      fireEvent.click(approve)
+      fireEvent.click(approve)
 
-      expect(await screen.findByText(/^Rešen.* 4 stavk/)).toBeVisible()
-      expect(decidedIn().getAllByRole('listitem')).toHaveLength(4)
-      /* Four rows, four requests - not eight from the two sweeps, and not a fifth
-         for the row the card pressed a second time. */
-      expect(decisionsIn(server.asked)).toHaveLength(4)
+      await waitFor(() => {
+        expect(decidedIn().getAllByRole('listitem', { hidden: true })).toHaveLength(1)
+      })
+      expect(decisionsIn(server.asked)).toHaveLength(1)
     } finally {
       server.stop()
-      confirm.mockRestore()
     }
   })
 
   it('opens the card the route refused, because on a telephone it is folded shut', async () => {
     /* THE ONE PLACE THE SENTENCE COULD HAVE BEEN DRAWN AND STILL NOT BEEN READABLE.
      *
-       `Verification.css` gives `.pending__card` `display: none` below 51.25em and
-       only `--open` brings it back, and the sentence is inside that card. From a
-       single card that is harmless: the buttons are inside the fold too, so the
-       moderator has already opened it. „Odobri sve" is NOT - it sits in the bar
-       outside every card - so a refusal met during a sweep would land in a card still
-       folded, and the count would drop with nothing anywhere saying why.
-     *
-       Measured through `aria-expanded` rather than through the class, because that is
-       what a moderator reading the screen is told and jsdom applies no stylesheet
-       anyway. ONE card open and not „at least one": the fix is that the refused card
-       opens, and a screen that opened all four would satisfy a weaker claim while
-       being the scrolling the fold was written to end. */
+       `Verification.css` gives `.pending__card` `display: none` below 51.25em and only `--open` brings it back, and
+       the sentence is inside that card. „Odobri" stands in the head of the card, outside the fold, so a refusal met from it
+       would land in a card still folded, with nothing anywhere saying why.
+
+       Measured through `aria-expanded` rather than through the class, because that is what a moderator reading the screen
+       is told and jsdom applies no stylesheet anyway. ONE card open and not „at least one": the fix is that the refused card
+       opens, and a screen that opened all four would satisfy a weaker claim while being the scrolling the fold was written
+       to end. */
     const user = setupUser()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const server = serverThat((path, init) =>
       init?.method !== 'POST' || !path.includes('/decision')
         ? null
@@ -811,13 +751,13 @@ describe('a decision on a queue served by the pending screen', () => {
     try {
       renderTheFour('superadmin', null, undefined, null, <Decided />)
 
-      await cardsIn()
+      const cards = within(await cardsIn()).getAllByRole('listitem')
 
       /* Nothing is open before the press, which is what makes the assertion below
          about the refusal rather than about how the screen happens to start. */
       expect(screen.queryAllByRole('button', { expanded: true })).toEqual([])
 
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
+      await user.click(approveAt(cards, 1))
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'Stavku trenutno drži drugi moderator.',
@@ -829,18 +769,16 @@ describe('a decision on a queue served by the pending screen', () => {
       expect(open[0]).toHaveAccessibleName(/Srebrno jezero polumaraton/)
     } finally {
       server.stop()
-      confirm.mockRestore()
     }
   })
 
   /**
    * AN ANSWER FOR ONE CARD DOES NOT FOLD THE CARD THE MODERATOR HAS OPEN (PENDING 28270, measured at 360).
    *
-   * <p>One card is open at a time, so opening the refused one closed the one he was reading. The sweep is
-   * the road the answer comes by in a case: it refuses TWO cards, the first of which (`ver-kom-2`) the
-   * sentence is drawn on and the second (`ver-kom-4`) he opened before he pressed it. <b>The card he
-   * opened is the SECOND refused and the later one of the four</b>, so an answer that opened "the
-   * first card" or "the refused card" is told from one that left his alone.
+   * <p>One card is open at a time, so opening the refused one closed the one he was reading. The answer comes by
+   * the „Odobri” in the head of a card: the route refuses `ver-kom-2` and `ver-kom-4`, he opens the later one and
+   * answers the earlier, so an answer that opened "the first card" or "the refused card" is told from one that
+   * left his alone.
    */
   describe('a card the moderator opened, and an answer about another one', () => {
     const toggleOf = (card: string) =>
@@ -850,6 +788,9 @@ describe('a decision on a queue served by the pending screen', () => {
           .find((one) => one.getAttribute('aria-controls') === `${card}-card`),
         `the button that opens ${card}`,
       )
+
+    const approveOfCard = (card: string) =>
+      within(must(toggleOf(card).closest('li'), `the card of ${card}`)).getByRole('button', { name: 'Odobri' })
 
     /** A server that refuses the cards `refusedNow` holds and approves every other. */
     function refusing(refusedNow: { ids: string[] }) {
@@ -867,7 +808,6 @@ describe('a decision on a queue served by the pending screen', () => {
 
     it('leaves the card he opened open, and says the sentence on the card it is about', async () => {
       const user = setupUser()
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
       const server = refusing({ ids: ['ver-kom-2', 'ver-kom-4'] })
 
       try {
@@ -877,7 +817,7 @@ describe('a decision on a queue served by the pending screen', () => {
         await user.click(toggleOf('ver-kom-4'))
         expect(toggleOf('ver-kom-4')).toHaveAttribute('aria-expanded', 'true')
 
-        await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
+        await user.click(approveOfCard('ver-kom-2'))
         await screen.findByRole('alert')
 
         expect(
@@ -892,7 +832,6 @@ describe('a decision on a queue served by the pending screen', () => {
         ).toHaveTextContent('Stavku trenutno drži drugi moderator.')
       } finally {
         server.stop()
-        confirm.mockRestore()
       }
     }, SLOW)
 
@@ -933,7 +872,6 @@ describe('a decision on a queue served by the pending screen', () => {
 
     it('names the card that was refused, announced, while the moderator reads another one', async () => {
       const user = setupUser()
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
       const server = refusing({ ids: ['ver-kom-2', 'ver-kom-4'] })
 
       try {
@@ -941,7 +879,7 @@ describe('a decision on a queue served by the pending screen', () => {
         await cardsIn()
 
         await user.click(toggleOf('ver-kom-4'))
-        await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
+        await user.click(approveOfCard('ver-kom-2'))
         await screen.findByRole('alert')
 
         const refused = headingOfCard('ver-kom-2')
@@ -963,13 +901,11 @@ describe('a decision on a queue served by the pending screen', () => {
         expect(lineOverTheCards().closest('.submissions')).toBeNull()
       } finally {
         server.stop()
-        confirm.mockRestore()
       }
     }, SLOW)
 
     it('goes away when the refused card is opened', async () => {
       const user = setupUser()
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
       const server = refusing({ ids: ['ver-kom-2', 'ver-kom-4'] })
 
       try {
@@ -977,7 +913,7 @@ describe('a decision on a queue served by the pending screen', () => {
         await cardsIn()
 
         await user.click(toggleOf('ver-kom-4'))
-        await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
+        await user.click(approveOfCard('ver-kom-2'))
         await screen.findByRole('alert')
         expect(lineOverTheCards()).not.toBeEmptyDOMElement()
 
@@ -987,13 +923,11 @@ describe('a decision on a queue served by the pending screen', () => {
         expect(lineOverTheCards()).toBeEmptyDOMElement()
       } finally {
         server.stop()
-        confirm.mockRestore()
       }
     }, SLOW)
 
     it('goes away when the refused card is answered again and settled', async () => {
       const user = setupUser()
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
       const refusedNow = { ids: ['ver-kom-2', 'ver-kom-4'] }
       const server = refusing(refusedNow)
 
@@ -1002,19 +936,18 @@ describe('a decision on a queue served by the pending screen', () => {
         await cardsIn()
 
         await user.click(toggleOf('ver-kom-4'))
-        await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
+        await user.click(approveOfCard('ver-kom-2'))
         await screen.findByRole('alert')
         expect(lineOverTheCards()).not.toBeEmptyDOMElement()
 
         refusedNow.ids = []
-        await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
+        await user.click(approveOfCard('ver-kom-2'))
 
         await waitFor(() => {
           expect(lineOverTheCards()).toBeEmptyDOMElement()
         })
       } finally {
         server.stop()
-        confirm.mockRestore()
       }
     }, SLOW)
 
@@ -1022,21 +955,19 @@ describe('a decision on a queue served by the pending screen', () => {
       /* The moderator opened nothing, so the answer opens A and its sentence is in front of him: a line over
          the cards would only say it a second time. */
       const user = setupUser()
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
       const server = refusing({ ids: ['ver-kom-2'] })
 
       try {
         renderTheFour('superadmin', null, undefined, null, <Decided />)
         await cardsIn()
 
-        await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
+        await user.click(approveOfCard('ver-kom-2'))
         await screen.findByRole('alert')
 
         expect(toggleOf('ver-kom-2')).toHaveAttribute('aria-expanded', 'true')
         expect(lineOverTheCards()).toBeEmptyDOMElement()
       } finally {
         server.stop()
-        confirm.mockRestore()
       }
     }, SLOW)
 
@@ -1062,9 +993,8 @@ describe('a decision on a queue served by the pending screen', () => {
       return { seen, stop: () => observer.disconnect() }
     }
 
-    it('announces the line again when the same card is refused again by the sweep', async () => {
+    it('announces the line again when the same card is refused again by its own „Odobri”', async () => {
       const user = setupUser()
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
       const server = refusing({ ids: ['ver-kom-2', 'ver-kom-4'] })
 
       try {
@@ -1072,7 +1002,7 @@ describe('a decision on a queue served by the pending screen', () => {
         await cardsIn()
 
         await user.click(toggleOf('ver-kom-4'))
-        await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
+        await user.click(approveOfCard('ver-kom-2'))
         await screen.findByRole('alert')
 
         const sentence = `Odgovor za "${headingOfCard('ver-kom-2')}" nije prihvaćen. Otvori karticu.`
@@ -1081,7 +1011,7 @@ describe('a decision on a queue served by the pending screen', () => {
 
         const line = watchTheLine()
 
-        await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
+        await user.click(approveOfCard('ver-kom-2'))
         await waitFor(() => {
           expect(line.seen.at(-1)).toBe(sentence)
         })
@@ -1092,7 +1022,6 @@ describe('a decision on a queue served by the pending screen', () => {
         expect(line.seen).toEqual(['', sentence])
       } finally {
         server.stop()
-        confirm.mockRestore()
       }
     }, SLOW)
 
@@ -1140,12 +1069,11 @@ describe('a decision on a queue served by the pending screen', () => {
     }, SLOW)
 
     it('opens the next refused card over one an earlier answer opened, because that sentence is replaced', async () => {
-      /* THE OTHER SIDE OF THE BOUNDARY, so "never fold" does not become "never open": the first sweep
-         refuses two cards and opens the first of them; the second sweep refuses only the later one, and
-         the sentence it says is on that card. A card an answer opened is nobody's choice, so it gives
+      /* THE OTHER SIDE OF THE BOUNDARY, so "never fold" does not become "never open": the first answer
+         refuses one card and opens it; the second refuses the later one, and the sentence it says is on that
+         card. A card an answer opened is nobody's choice, so it gives
          way, or the sentence would be in a folded card beside an open one with nothing in it. */
       const user = setupUser()
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
       const refusedNow = { ids: ['ver-kom-2', 'ver-kom-4'] }
       const server = refusing(refusedNow)
 
@@ -1153,12 +1081,11 @@ describe('a decision on a queue served by the pending screen', () => {
         renderTheFour('superadmin', null, undefined, null, <Decided />)
         await cardsIn()
 
-        await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
+        await user.click(approveOfCard('ver-kom-2'))
         await screen.findByRole('alert')
         expect(toggleOf('ver-kom-2')).toHaveAttribute('aria-expanded', 'true')
 
-        refusedNow.ids = ['ver-kom-4']
-        await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
+        await user.click(approveOfCard('ver-kom-4'))
 
         await waitFor(() => {
           expect(toggleOf('ver-kom-4')).toHaveAttribute('aria-expanded', 'true')
@@ -1166,7 +1093,6 @@ describe('a decision on a queue served by the pending screen', () => {
         expect(screen.getAllByRole('button', { expanded: true })).toHaveLength(1)
       } finally {
         server.stop()
-        confirm.mockRestore()
       }
     }, SLOW)
   })
@@ -1220,7 +1146,7 @@ describe('a decision on a queue served by the pending screen', () => {
 
     try {
       const first = renderAt(
-        `/sr/${QUEUE.profiles.path}`,
+        `/sr/${THE_WINDOW}`,
         'superadmin',
         null,
         undefined,
@@ -1237,7 +1163,7 @@ describe('a decision on a queue served by the pending screen', () => {
 
       first.unmount()
 
-      renderAt(`/sr/${QUEUE.profiles.path}`, 'superadmin', null, undefined, null, <Decided />)
+      renderAt(`/sr/${THE_WINDOW}`, 'superadmin', null, undefined, null, <Decided />)
 
       /* The second answer, which only a screen that asked again can be holding. */
       expect(within(await cardsIn()).getByText('Drugo čitanje')).toBeVisible()
@@ -1268,7 +1194,7 @@ describe('a decision on a queue served by the pending screen', () => {
 describe('a refusal that is out with the route', () => {
   /** The box opened on the first card of the profiles, a reason typed, and the refusal sent. */
   async function sendTheRefusal(user: ReturnType<typeof setupUser>) {
-    renderAt(`/sr/${QUEUE.profiles.path}`, 'superadmin', null, undefined, null, <Decided />)
+    renderAt(`/sr/${THE_WINDOW}`, 'superadmin', null, undefined, null, <Decided />)
 
     const waiting = within(await cardsIn())
     const first = within(waiting.getAllByRole('listitem')[0] ?? document.createElement('li'))
@@ -1346,7 +1272,7 @@ describe('a refusal that is out with the route', () => {
       await waitFor(() => {
         expect(screen.queryByLabelText(/^Razlog odbijanja/)).not.toBeInTheDocument()
       })
-      expect(decidedIn().getAllByRole('listitem')).toHaveLength(1)
+      expect(decidedIn().getAllByRole('listitem', { hidden: true })).toHaveLength(1)
       expect(decisionsIn(server.asked)).toHaveLength(1)
     } finally {
       server.stop()
@@ -1361,7 +1287,7 @@ describe('a refusal that is out with the route', () => {
     const { server, settle } = serverThatHoldsTheDecision()
 
     try {
-      renderAt(`/sr/${QUEUE.profiles.path}`, 'superadmin', null, undefined, null, <Decided />)
+      renderAt(`/sr/${THE_WINDOW}`, 'superadmin', null, undefined, null, <Decided />)
 
       const waiting = within(await cardsIn())
       const first = within(waiting.getAllByRole('listitem')[0] ?? document.createElement('li'))
@@ -1390,12 +1316,10 @@ describe('a refusal that is out with the route', () => {
 
   it('does not tell a box off for a decision that is not its own, and sends what it is pressed for', async () => {
     /* A SOURCE REPLACEMENT, ASKED AS A CASE: „a request is out for THIS box" against „a request is
-       out". `deciding` is true for a whole sweep as well, and a box opened on another card while the
-       sweep is held has nothing of its own out - its buttons must answer, or a moderator who opened
-       it to write a note would be told off by work that is not his. The sweep is held at its first
-       decision, which is the state this case is about. */
+       out". `deciding` is true for another card's approval as well, and a box opened on a card while that
+       approval is held has nothing of its own out - its buttons must answer, or a moderator who opened
+       it to write a note would be told off by work that is not his. */
     const user = setupUser()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const { server, settle } = serverThatHoldsTheDecision()
 
     try {
@@ -1403,9 +1327,9 @@ describe('a refusal that is out with the route', () => {
 
       const cards = within(await cardsIn()).getAllByRole('listitem')
 
-      expect(cards.length, 'a card for the box and others for the sweep').toBeGreaterThan(1)
+      expect(cards.length, 'a card for the box and another for the approval').toBeGreaterThan(1)
 
-      fireEvent.click(screen.getByRole('button', { name: 'Odobri sve' }))
+      fireEvent.click(approveAt(cards, 0))
 
       const last = within(cards[cards.length - 1] ?? document.createElement('li'))
 
@@ -1428,7 +1352,7 @@ describe('a refusal that is out with the route', () => {
       /* AND IT SENDS WHAT IT IS PRESSED FOR, which the attributes above cannot say and which is the
          half of this case that was missing: it read the box as live and never pressed it, so a
          press that was silently dropped beside a button that looked live - the guard asked
-         `outstanding`, the whole sweep's, while the display asked the card's own - read as green.
+         `outstanding`, any request, while the display asked the card's own - read as green.
          The box is opened again and pressed, and the decision for THAT card is on its way. */
       await openTheBox(user, last)
       await user.click(screen.getByRole('button', { name: CONFIRM }))
@@ -1448,10 +1372,11 @@ describe('a refusal that is out with the route', () => {
             headers: { 'content-type': 'application/json' },
           }),
       )
-      await screen.findByText(/^Rešen.* \d+ stavk/)
+      await waitFor(() => {
+        expect(decidedIn().getAllByRole('listitem', { hidden: true })).toHaveLength(2)
+      })
     } finally {
       server.stop()
-      confirm.mockRestore()
     }
   })
 
@@ -1486,7 +1411,7 @@ describe('when the route refuses a refusal', () => {
   const WAYS: Way[] = [
     {
       name: 'the profiles',
-      path: QUEUE.profiles.path,
+      path: THE_WINDOW,
       opener: 'Odbij',
       typed: 'Tekst je prekratak.',
       confirm: 'Odbij uz ovaj razlog',
@@ -1528,7 +1453,7 @@ describe('when the route refuses a refusal', () => {
         expect(sending()).toHaveLength(0)
         expect(first.getByRole('button', { name: way.opener })).toHaveFocus()
         /* And nothing was recorded, which is what a refusal is. */
-        expect(decidedIn().queryAllByRole('listitem')).toEqual([])
+        expect(decidedIn().queryAllByRole('listitem', { hidden: true })).toEqual([])
       } finally {
         server.stop()
       }
@@ -1645,7 +1570,7 @@ describe('when the route refuses a refusal', () => {
       /* The answer has been taken in: the decision is recorded, or the sentence is on the card. */
       await waitFor(() => {
         expect(
-          decidedIn().queryAllByRole('listitem').length + last.queryAllByRole('alert').length,
+          decidedIn().queryAllByRole('listitem', { hidden: true }).length + last.queryAllByRole('alert').length,
         ).toBe(1)
       })
 
@@ -1659,13 +1584,11 @@ describe('when the route refuses a refusal', () => {
 /**
  * EVERY STATE A CONFIRMING PRESS CAN MEET ON THE COMMENTS QUEUE, AND ONE CLAIM ASKED OF ALL OF THEM.
  *
- * <p><b>The fault, measured by the review of this branch (02.10.2026) and not imagined.</b> „Odobri
- * sve" holds a walk (`outstanding`) for as long as it is out, and the hand-back's own guard asked that
- * same flag: a moderator who opened the box on a card the sweep had not reached and pressed „Obriši
- * komentar" pressed a button that read live (`aria-disabled="false"`, because the DISPLAY asked the
- * card's own request) and sent nothing. The sweep then reached that card and approved it. One fact
- * with two homes that disagree - and the case that should have caught it read the box as live and
- * never pressed it.
+ * <p><b>The fault, measured by the review of that branch (02.10.2026) and not imagined.</b> While another request was out
+ * (`outstanding`), the hand-back's own guard asked that same flag: a moderator who opened the box on another card and
+ * pressed its confirming button pressed one that read live (`aria-disabled="false"`, because the DISPLAY asked the card's
+ * own request) and sent nothing. One fact with two homes that disagree - and the case that should have caught it read the
+ * box as live and never pressed it.
  *
  * <p><b>So the claim every state below is asked is the same one: a confirming button that is not
  * told off sends when it is pressed, and one that is told off sends nothing.</b> Read off the button
@@ -1689,9 +1612,8 @@ describe('a confirming press, in every state the queue can be in', () => {
    * <p>First, because that is what the route does (`VerificationWriteApi.decide`, `update ... where
    * state = 'waiting'`: the loser matches nothing and is told 409). It is decided when the request
    * ARRIVES and not when the answer is let go, so a held answer is a slow road back and not a late
-   * decision. A server that answered every decision 200 would let the sweep's later approval overwrite
-   * the moderator's refusal and read as though the refusal had never been sent, which is exactly the
-   * picture the review drew and the one thing this case must be able to tell from the real one.
+   * decision. A server that answered every decision 200 would let a later approval overwrite the
+   * moderator's refusal and read as though the refusal had never been sent.
    *
    * <p><b>Each held card has a gate of its own, and `release` lets one go, or all.</b> One gate for
    * every card was enough while the question was whether a press is sent; it cannot say IN WHAT ORDER
@@ -1763,7 +1685,7 @@ describe('a confirming press, in every state the queue can be in', () => {
       user,
       server,
       release,
-      sweep: () => fireEvent.click(screen.getByRole('button', { name: 'Odobri sve' })),
+      approve: (index: number) => fireEvent.click(approveAt(cards, index)),
       card: (index: number) => within(cards[index] ?? document.createElement('li')),
       open: (card: number) => openTheBox(user, within(cards[card] ?? document.createElement('li'))),
       confirm: () => screen.getByRole('button', { name: CONFIRM }),
@@ -1781,7 +1703,7 @@ describe('a confirming press, in every state the queue can be in', () => {
       answered: (card: { index: number; id: string }) =>
         waitFor(() => {
           const decided = decidedIn()
-            .queryAllByRole('listitem')
+            .queryAllByRole('listitem', { hidden: true })
             .some((one) => (one.textContent ?? '').startsWith(`${card.id} | `))
           const said =
             within(cards[card.index] ?? document.createElement('li')).queryAllByRole('alert').length > 0
@@ -1799,8 +1721,8 @@ describe('a confirming press, in every state the queue can be in', () => {
     held: string[]
     /** The cards whose FIRST decision the route refuses, where a scene needs one that is. */
     refusing?: string[]
-    /** Whether the state starts a sweep, which is what has to be waited out at the end. */
-    sweeping: boolean
+    /** The card whose approval the state starts and holds, which is what has to be waited out at the end. */
+    approving?: { index: number; id: string }
     /** Gets the screen into the state and leaves the box open on the card `target`. */
     arrange: (page: Page) => Promise<void>
     target: string
@@ -1812,7 +1734,6 @@ describe('a confirming press, in every state the queue can be in', () => {
     {
       name: 'nothing is out',
       held: [],
-      sweeping: false,
       arrange: async (page) => {
         await page.open(LAST.index)
       },
@@ -1820,31 +1741,19 @@ describe('a confirming press, in every state the queue can be in', () => {
       toldOff: false,
     },
     {
-      name: 'a sweep is out, and the box is on a card it has not reached',
+      name: 'the approval of another card is out, and the box is on a card nothing was asked about',
       held: [FIRST.id],
-      sweeping: true,
+      approving: FIRST,
       arrange: async (page) => {
-        page.sweep()
+        page.approve(FIRST.index)
         await page.open(LAST.index)
       },
       target: LAST.id,
-      toldOff: false,
-    },
-    {
-      name: 'a sweep is out, and the box is on the card it is asking about',
-      held: [FIRST.id],
-      sweeping: true,
-      arrange: async (page) => {
-        page.sweep()
-        await page.open(FIRST.index)
-      },
-      target: FIRST.id,
       toldOff: false,
     },
     {
       name: 'the refusal of this very card is out',
       held: [LAST.id],
-      sweeping: false,
       arrange: async (page) => {
         await page.open(LAST.index)
         await page.press()
@@ -1856,7 +1765,6 @@ describe('a confirming press, in every state the queue can be in', () => {
     {
       name: 'the refusal of another card is out',
       held: [LAST.id],
-      sweeping: false,
       arrange: async (page) => {
         await page.open(LAST.index)
         await page.press()
@@ -1867,11 +1775,11 @@ describe('a confirming press, in every state the queue can be in', () => {
       toldOff: false,
     },
     {
-      name: 'a sweep is out, and the refusal of this very card is out',
+      name: 'the approval of another card is out, and the refusal of this very card is out',
       held: [FIRST.id, LAST.id],
-      sweeping: true,
+      approving: FIRST,
       arrange: async (page) => {
-        page.sweep()
+        page.approve(FIRST.index)
         await page.open(LAST.index)
         await page.press()
         await page.sentTo(LAST.id, 1)
@@ -1884,7 +1792,6 @@ describe('a confirming press, in every state the queue can be in', () => {
          when any one refusal came back would leave this card's request out and its box live. */
       name: "the refusal of this very card is out, and another card's has come back",
       held: [LAST.id],
-      sweeping: false,
       arrange: async (page) => {
         await page.open(LAST.index)
         await page.press()
@@ -1910,7 +1817,6 @@ describe('a confirming press, in every state the queue can be in', () => {
     {
       name: 'two refusals are out, the earlier one has gone through, and the box of the later one is open',
       held: [LAST.id, THIRD.id],
-      sweeping: false,
       arrange: async (page) => {
         await page.open(LAST.index)
         await page.press()
@@ -1928,7 +1834,6 @@ describe('a confirming press, in every state the queue can be in', () => {
       name: 'two refusals are out, the earlier one has been refused, and the box of the later one is open',
       held: [LAST.id, THIRD.id],
       refusing: [LAST.id],
-      sweeping: false,
       arrange: async (page) => {
         await page.open(LAST.index)
         await page.press()
@@ -1950,7 +1855,6 @@ describe('a confirming press, in every state the queue can be in', () => {
       name: 'two refusals were out, the earlier was refused and the later went through, and the refused card is asked again',
       held: [LAST.id, THIRD.id],
       refusing: [LAST.id],
-      sweeping: false,
       arrange: async (page) => {
         await page.open(LAST.index)
         await page.press()
@@ -1970,7 +1874,6 @@ describe('a confirming press, in every state the queue can be in', () => {
   ]
 
   it.each(SCENES)('$name', async (scene) => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const page = await pageWith(scene.held, scene.refusing)
 
     try {
@@ -1990,8 +1893,7 @@ describe('a confirming press, in every state the queue can be in', () => {
 
       await page.user.click(button)
 
-      /* THE CLAIM, counted BEFORE anything is let go: the sweep's own request for the same card
-         arrives after that, and would be counted as the press's. */
+      /* THE CLAIM, counted BEFORE anything is let go. */
       const sent = () => countFor(page.server.asked, scene.target) - before
 
       if (toldOff) {
@@ -2008,7 +1910,7 @@ describe('a confirming press, in every state the queue can be in', () => {
         })
 
         /* It was this press that sent it, and what it sent is the refusal: the request at the place
-           the count stood at is the first one after the press, whatever the sweep sends later. */
+           the count stood at is the first one after the press. */
         const mine = decisionsIn(page.server.asked).filter(
           (one) => one.path === pathOf(scene.target),
         )[before]
@@ -2020,8 +1922,8 @@ describe('a confirming press, in every state the queue can be in', () => {
       /* Let everything go, so that nothing is left in flight when the case ends. */
       page.release()
 
-      if (scene.sweeping) {
-        await screen.findByText(/^Rešen.* \d+ stavk/)
+      if (scene.approving !== undefined) {
+        await page.answered(scene.approving)
       }
 
       await waitFor(() => {
@@ -2029,46 +1931,13 @@ describe('a confirming press, in every state the queue can be in', () => {
       })
     } finally {
       page.server.stop()
-      confirm.mockRestore()
-    }
-  })
-
-  it('keeps the refusal of a card the sweep had not reached, and lets the sweep settle the rest', async () => {
-    /* THE REVIEW'S OWN PICTURE, as a whole: four waiting, the sweep held on the first, the box opened
-       on the last and pressed. What the moderator decided is what stands - the route records the
-       first decision it receives for a card - and the sweep is told so by the one it was refused. */
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    const page = await pageWith([FIRST.id])
-
-    try {
-      page.sweep()
-      await page.open(LAST.index)
-      await page.press()
-      await page.sentTo(LAST.id, 1)
-
-      page.release()
-      await screen.findByText(/^Rešen.* 3 stavk/)
-
-      const decided = decidedIn()
-        .getAllByRole('listitem')
-        .map((one) => one.textContent ?? '')
-      const line = (id: string) => decided.find((one) => one.startsWith(`${id} | `)) ?? ''
-
-      expect(line(LAST.id)).toMatch(/^ver-kom-4 \| rejected \|/)
-      expect(line(FIRST.id)).toMatch(/^ver-kom-1 \| approved \|/)
-      expect(line('ver-kom-2')).toMatch(/^ver-kom-2 \| approved \|/)
-      expect(line(THIRD.id)).toMatch(/^ver-kom-3 \| approved \|/)
-    } finally {
-      page.server.stop()
-      confirm.mockRestore()
     }
   })
 
   it('does not stop another card from being approved while a refusal is out', async () => {
     /* WHAT THIS GUARD DOES NOT TAKE FROM THE SCREEN, asked as a case. The first version marked the
-       whole walk (`outstanding`) while a refusal was out, so „Odobri" on any other card, and the sweep
-       with it, were told off for work that was not theirs - a prohibition `main` never had, with no
-       sentence to say why. The box is the only thing a refusal out for one card may switch off. */
+       screen (`outstanding`) while a refusal was out, so „Odobri" on any other card was told off for work
+       that was not its own - a prohibition `main` never had, with no sentence to say why. The box is the only thing a refusal out for one card may switch off. */
     const page = await pageWith([LAST.id])
 
     try {

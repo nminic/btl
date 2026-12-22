@@ -12,6 +12,7 @@ import { typeATownTheCodebookKnows } from '../../test/town'
 import { setupUser } from '../../test/user'
 import type { Asked } from '../../test/serverAnswers'
 import { vi } from 'vitest'
+import { THE_WINDOW } from '../../test/theWindowOfModeration'
 
 /* Every case here walks the screen „Timovi” after the one that made or changed the team, which is a whole screen drawn and then a window over it (phase 3 of the screen; `test/theCardOfTeams.ts`), so each is given what a case that draws a screen is given. */
 vi.setConfig({ testTimeout: SLOW })
@@ -352,7 +353,7 @@ describe('a proposal a member sends', () => {
        happened to a comment he posted. */
     const user = setupUser()
     const { router } = renderAt(
-      '/sr/administracija/verifikacija/trkacki-profil',
+      `/sr/${THE_WINDOW}`,
       'moderator',
       '000002',
       undefined,
@@ -394,7 +395,7 @@ describe('a proposal a member sends', () => {
     try {
       const user = setupUser()
       const { router } = renderAt(
-        '/sr/administracija/verifikacija/trkacki-profil',
+        `/sr/${THE_WINDOW}`,
         'moderator',
         '000002',
         undefined,

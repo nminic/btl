@@ -7,7 +7,7 @@ import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
 import { pictureOn, thePictureArrives, thePictureFails } from '../../test/waitingPicture'
 import { decisionPath } from './verificationWrites'
-import { QUEUE } from './queues'
+import { THE_WINDOW } from '../../test/theWindowOfModeration'
 
 /**
  * THE MODERATOR SEES THE CIRCLE THE MEMBER CHOSE, WITH THE REST DIMMED AND STILL THERE.
@@ -101,7 +101,7 @@ const asTheList = (rows: unknown[]): Response =>
 const cardOf = (name: string) =>
   within(must(screen.getByRole('heading', { name }).closest('li'), `the card of ${name}`))
 
-const openQueue = () => renderAt(`/sr/${QUEUE.profiles.path}`, 'superadmin')
+const openQueue = () => renderAt(`/sr/${THE_WINDOW}`, 'superadmin')
 
 /** The sentence the lit circle says out loud, which is the one way a reader finds the frame
  *  without a class: the frame is the element that holds it. */

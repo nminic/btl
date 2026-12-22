@@ -12,6 +12,7 @@ import { SLOW } from '../../test/slow'
 import { typeATownTheCodebookKnows } from '../../test/town'
 import { setupUser } from '../../test/user'
 import { AS_FINE_AS_THE_COLUMN } from './photoWrites'
+import { THE_WINDOW } from '../../test/theWindowOfModeration'
 
 /* Changing the picture on a profile, after joining.
  *
@@ -294,7 +295,7 @@ describe('the picture on a profile, changed later', () => {
     expect(panel.getByLabelText('Veličina isečka')).toBeVisible()
 
     stop()
-    await router.navigate('/sr/administracija/verifikacija/trkacki-profil')
+    await router.navigate(`/sr/${THE_WINDOW}`)
 
     /* The control: a card that was in the file before any of this. */
     expect(await screen.findByRole('heading', { name: 'Damjan Krstić' })).toBeVisible()

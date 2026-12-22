@@ -2,11 +2,10 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { must } from '../../test/at'
 import { renderAt } from '../../test/render'
 import { did, refused, serverThat } from '../../test/serverAnswers'
-import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
 import { thePictureArrives } from '../../test/waitingPicture'
 import { decisionPath } from './verificationWrites'
-import { QUEUE } from './queues'
+import { THE_WINDOW } from '../../test/theWindowOfModeration'
 
 /**
  * THE MODERATOR SEES THE PHOTOGRAPH HE IS DECIDING ABOUT, PAID BACK FROM PENDING.md'S
@@ -94,7 +93,7 @@ function answering(rows: unknown[]) {
 const cardOf = (name: string) =>
   within(must(screen.getByRole('heading', { name }).closest('li'), `the card of ${name}`))
 
-const openQueue = () => renderAt(`/sr/${QUEUE.profiles.path}`, 'superadmin')
+const openQueue = () => renderAt(`/sr/${THE_WINDOW}`, 'superadmin')
 
 describe('the picture on a card the moderator is deciding about', () => {
   it('is drawn from the address the row itself names, not from anything carried on the item', async () => {
@@ -297,157 +296,10 @@ describe('the picture on a card the moderator is deciding about', () => {
     }
   })
 
-  it('lets a sweep skip a row whose picture has not loaded, counts only the rest, and leaves that row waiting', async () => {
-    /* PDL.md "29.": „gledanje je uslov odobravanja" names a condition on the ACT
-       of approving, not on one button, so a sweep over many rows is not a second
-       door around it - the same reasoning `approveAll`'s own doc already applies
-       to a team it cannot decide (`refusal`, `continue`, no `done`).
-
-       BOTH HALVES IN ONE CASE, because either alone is satisfied by a wrong
-       answer: "Rešena je 1 stavka" alone would also be true of a sweep that
-       silently approved the picture too and only the biography's count survived
-       by accident, and "the picture row still waits" alone would also be true of
-       a sweep that stopped there instead of reaching the row after it - which is
-       PDL.md's own rejected outcome, a sweep that "krije posao iz reda" by never
-       reaching what follows a row it cannot decide. */
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    const { asked, stop } = answering([aPhotoRow, aBioRow])
-
-    try {
-      const user = setupUser()
-
-      openQueue()
-      const waiting = await screen.findByRole('list', { name: /Čeka/ })
-
-      fireEvent.error(cardOf('Neda Nedić').getByRole('img', { name: /Slika koju je poslao/ }))
-
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-
-      expect(
-        asked.find((one) => one.path === decisionPath('21')),
-        'the row with the unavailable picture must not be decided by the sweep',
-      ).toBeUndefined()
-
-      const settled = asked.find((one) => one.path === decisionPath('22'))
-
-      expect(settled, 'the row after it must still be decided').toBeDefined()
-      expect(JSON.parse(String(settled?.init?.body))).toEqual({
-        approved: true,
-        reason: '',
-        seenText: 'Trčim od malena, najviše volim brdske staze.',
-      })
-
-      /* The count the sweep actually settled - one, not two and not nought - is
-         the one number that tells "skipped and moved on" apart from either
-         "silently approved both" or "stopped at the first". */
-      expect(screen.getByText(/^Rešen.* 1 stavk/)).toBeVisible()
-
-      /* And the skipped row is still in the list waiting, not swept away with
-         nothing decided about it. */
-      expect(within(waiting).getByRole('heading', { name: 'Neda Nedić' })).toBeVisible()
-    } finally {
-      confirm.mockRestore()
-      stop()
-    }
-  })
-
-  it('does not approve a picture that arrives while a walk is already under way: the moderator had not seen it when he pressed', async () => {
-    /* THE SWEEP TAKES WHAT IT MAY APPROVE AT THE PRESS AND DOES NOT ASK AGAIN (PDL, 11.10.2026: „ne
-       šalje odobravanje za red čija slika nije stigla DO TRENUTKA PRITISKA", DERIVED from the owner's
-       „Moderator mora da vidi sliku koju odobrava" of 27.09.2026). Two rows, biography FIRST and
-       photograph second; the biography's decision held open so the walk is PARKED on it; the
-       photograph's picture ARRIVES during that wait, never before the press and never after the walk
-       finished.
-
-       The moderator pressed over a card whose picture he had not seen, and a walk is several seconds of
-       round trips, so a picture that comes in meanwhile is one he has still not looked at. The sweep
-       sends nothing in the name of that card: the row stays, it is not counted, and the next press takes
-       it (`buttonsWaitForThePicture.test.tsx` holds the next press, and this same press with the cards
-       the other way round).
-
-       THIS CASE HELD THE OPPOSITE until the review of PR 524: the walk asked `pictureOutcomesRef` again
-       on every turn, and approved the photograph when it reached it, naming the key and the circle of a
-       picture nobody had looked at. What a press did then depended on the place of the card in the
-       list: with the photograph FIRST its turn came in the tick of the press and it was left alone.
-
-       THE OTHER DIRECTION, a picture that FAILS during the wait, was this case's measurement before PDL,
-       11.10.2026: a card whose picture had said nothing was approved by the sweep, so a picture that
-       broke while the walk was parked on an earlier row was still approved. A picture nobody has heard
-       from is waited for now, which settles that direction by construction and leaves it nothing to
-       measure here (`buttonsWaitForThePicture.test.tsx` holds that a sweep leaves such a card). */
-    let releaseBio = (): void => {}
-    const bioHeld = new Promise<Response>((resolve) => {
-      releaseBio = () => resolve(did())
-    })
-    const { asked, stop } = serverThat((path) => {
-      if (path === '/api/verification') {
-        return new Response(JSON.stringify([aBioRow, aPhotoRow]), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        })
-      }
-
-      return path === decisionPath('22') ? bioHeld : path === decisionPath('21') ? did() : null
-    })
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-
-    try {
-      const user = setupUser()
-
-      openQueue()
-      await screen.findByRole('list', { name: /Čeka/ })
-
-      /* Starts the walk. It reaches the biography first, asks the route, and
-         parks on `bioHeld` - not yet resolved - before it has looked at the
-         photograph at all. */
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-
-      /* The picture arrives WHILE the walk is parked there. Proven to have been
-         asked for before it arrived: the route has been asked about the biography
-         and about nothing else. */
-      expect(
-        asked.filter((one) => one.path.endsWith('/decision')).map((one) => one.path),
-      ).toEqual([decisionPath('22')])
-      thePictureArrives(cardOf('Neda Nedić'))
-
-      /* Only now does the walk move past the biography. */
-      releaseBio()
-
-      /* Given half of the time the case has (`SLOW`, below), as `saveWhileSaving.test.tsx` does: a wait
-         that never succeeds ends by its own assertion and not by the clock of the case. */
-      await waitFor(
-        () => {
-          expect(screen.getByText(/^Rešen/)).toBeVisible()
-        },
-        { timeout: SLOW / 2 },
-      )
-
-      expect(
-        asked.find((one) => one.path === decisionPath('21')),
-        'the photograph must not be decided: its picture had not arrived when the moderator pressed',
-      ).toBeUndefined()
-
-      /* The one number that tells „left it" apart from „took it": the biography alone. */
-      expect(screen.getByText(/^Rešen.* 1 stavk/)).toBeVisible()
-
-      /* And the row is still in the queue, waiting, not swept away with nothing decided about it. */
-      expect(screen.getByRole('heading', { name: 'Neda Nedić' })).toBeVisible()
-    } finally {
-      confirm.mockRestore()
-      stop()
-    }
-  }, SLOW)
-
   it("does not clear another card's refusal when Odobri is pressed on a row whose picture has failed to load", async () => {
-    /* PDL.md "29." is answered by refusing to START a walk over this row at
-       all (`pictureOutcomesRef` read in the button's own `onClick`), not by
-       starting one `approveAll` would then skip: `approveAll` reports what it
-       settled through `sayIt` UNCONDITIONALLY, so a walk that settles NOTHING
-       because its one row was skipped still calls `sayIt(null)` and clears
-       whatever OTHER card's refusal was on screen. Measured in both
-       directions: with the `onClick` guard simply removed rather than
-       replaced by a read of the live ref, this case fails; with the ref
-       there, it passes. */
+    /* PDL.md "29." is answered by refusing to START a decision on this row at all (`pictureOutcomesRef` read in the
+       button's own `onClick`): a decision that started empties the sentence (`putTheLineAway`), so a press on a row
+       that may not be approved would take another card's refusal off the screen. */
     const { stop } = serverThat((path) => {
       if (path === '/api/verification') {
         return new Response(JSON.stringify([aBioRow, aPhotoRow]), {
@@ -484,26 +336,14 @@ describe('the picture on a card the moderator is deciding about', () => {
   })
 
   it("checks a row's own picture before asking for its own approval, and cannot check it again once that request is already out", async () => {
-    /* THE NARROWER RACE, named apart from "does not approve a picture that arrives while a walk is
-       already under way" above: not a LATER row breaking while an EARLIER row's own request is out,
-       but THIS SAME row's own picture breaking while THIS SAME row's own single-card
-       `approveAll([one], teams)` is awaiting THIS SAME row's own
-       `askTheServer`. Written because the question deserved a measurement,
-       not my own reasoning about whether `onClick` reading `pictureOutcomesRef`
-       instead of the state its render drew would still matter here.
+    /* THE NARROWER RACE: THIS SAME row's picture breaking while THIS SAME row's own `approve` is awaiting its
+       `askTheServer`. Written because the question deserved a measurement, not my own reasoning about whether
+       `onClick` reading `pictureOutcomesRef` instead of the state its render drew would still matter here.
 
-       MEASURED, NOT ASSUMED: the request already stands in `asked` the instant
-       `user.click` resolves, before this test's next line can even fire the
-       picture's own `error` event. `onClick`'s guard and the walk's own set
-       (`sweepable`) are both taken synchronously and must both already have
-       passed - failing either is the only way `askTheServer` is never
-       reached - so by the time
-       a picture could fail "during" that one call, this row's request has
-       already left for the server. The mutation below (`onClick` reading
-       the picture's state as its render drew it instead of the ref) is
-       measured to leave this assertion standing, because the swap only
-       touches a check that has already run by the time there is anything
-       left to race against. */
+       MEASURED, NOT ASSUMED: the request already stands in `asked` the instant `user.click` resolves, before this
+       test's next line can even fire the picture's own `error` event. The guard of `onClick` is read synchronously
+       and must have passed - it is the only way `askTheServer` is never reached - so by the time a picture could
+       fail "during" that one call, this row's request has already left for the server. */
     let releaseOwn = (): void => {}
     const ownHeld = new Promise<Response>((resolve) => {
       releaseOwn = () => resolve(did())

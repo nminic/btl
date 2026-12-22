@@ -1,13 +1,13 @@
 import { SLOW } from '../../test/slow'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { configure, render, screen, within } from '@testing-library/react'
+import { configure, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { livePage } from '../../data/pages'
 import { I18nProvider } from '../../i18n/I18nProvider'
 import { RoleProvider } from '../../roles/RoleProvider'
 import { SessionProvider } from '../../session/SessionProvider'
-import { first, must } from '../../test/at'
+import { must } from '../../test/at'
 import { Decided } from '../../test/decided'
 import { sayYes } from '../../test/deleteSheet'
 import { moderatorWith, expectFrontPage, renderAt } from '../../test/render'
@@ -17,6 +17,7 @@ import { TEAMS } from './entityForms'
 import { RowActions } from './EntityEditor'
 import { Verification } from './Verification'
 import { fakeQueue } from '../../test/fakeQueue'
+import { THE_WINDOW } from '../../test/theWindowOfModeration'
 
 /* THE SERVER'S TEAMS ARE IN FRONT OF EVERY CASE HERE since 23.11.2026, because the screens of teams
  * speak to routes (`POST /api/teams/direct`, `PUT` and `DELETE /api/teams/{id}`) and read the lists
@@ -144,192 +145,50 @@ describe('the front page is where a closed door ends', () => {
   })
 })
 
-describe('one decision for a whole queue', () => {
-  it('settles every waiting item at once, after asking', async () => {
-    /* Owner, 01.08.2026. It asks first because there is nothing to undo:
-       approving is what puts a thing on the portal, and a queue of forty
-       approved by a misplaced click is forty things to find again by hand. */
-    const user = setupUser()
-    const asked: string[] = []
-    const confirm = vi.spyOn(window, 'confirm').mockImplementation((message) => {
-      asked.push(String(message))
-      return true
-    })
-
-    try {
-      renderAt('/sr/administracija/verifikacija/trkacki-profil', 'superadmin', null, undefined, null, <Decided />)
-
-      const waiting = await screen.findByRole('list', { name: /Čeka/ })
-      const before = within(waiting).getAllByRole('listitem').length
-      expect(before).toBeGreaterThan(1)
-
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-
-      expect(asked).toHaveLength(1)
-      expect(first(asked)).toContain(String(before))
-      expect(await screen.findByText('Nema nijedne stavke na čekanju.')).toBeVisible()
-      /* Every one of them decided, read off the session rather than off a table
-         of settled items: a queue shows what is waiting and nothing else since
-         06.08.2026. */
-      expect(
-        within(screen.getByRole('list', { name: 'session decisions' })).getAllByRole('listitem'),
-      ).toHaveLength(before)
-    } finally {
-      confirm.mockRestore()
-    }
-  })
-
-  it('settles every waiting biography, and writes down no text for any of them', async () => {
-    /* One decision for the whole queue has to write what one decision at a time
-       writes, and since 06.08.2026 that is nothing about the text (PDL P22).
+describe('an approval of a biography', () => {
+  it('writes down no text for it', async () => {
+    /* Since 06.08.2026 nothing about the text is written down (PDL P22).
 
        It used to be the opposite. A biography was approved by publishing
        whatever the moderator had left in the box, so the settled row had to
        carry the text: without it, nothing would have said what actually went
        onto the profile. There is no box now, so an approval publishes what the
        card shows and the item is its own record. This is the same test turned
-       around, and it is worth keeping in that shape: what it guards is that a
-       sweep and a single press agree, whichever way the rule runs. */
+       around. */
     const user = setupUser()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
 
-    try {
-      renderAt(
-        '/sr/administracija/verifikacija/trkacki-profil',
-        'superadmin',
-        null,
-        undefined,
-        null,
-        <Decided />,
-      )
+    renderAt(`/sr/${THE_WINDOW}`, 'superadmin', null, undefined, null, <Decided />)
 
-      const waiting = await screen.findByRole('list', { name: /Čeka/ })
-      const cards = within(waiting)
+    const waiting = await screen.findByRole('list', { name: /Čeka/ })
+    const card = must(
+      within(waiting)
         .getAllByRole('listitem')
-        .filter((one) => within(one).queryByText(/^Tekst biografije · /) !== null)
+        .find((one) => within(one).queryByText(/^Tekst biografije · /) !== null),
+      'a card of a biography',
+    )
 
-      expect(cards.length).toBeGreaterThan(0)
+    /* The words of the biography the card draws, as the queue serves them, so the assertion below names
+       words the moderator read and not the member's own name above them. */
+    const queue: { queue: string; kind: string; body: string }[] = JSON.parse(
+      readFileSync(join(process.cwd(), 'src/test/mock/verification.json'), 'utf-8'),
+    )
+    const text = must(
+      queue.find((one) => one.queue === 'profiles' && one.kind === 'bio' && (card.textContent ?? '').includes(one.body)),
+      'the words of that card in the file',
+    ).body
 
-      /* The text itself, read under the words that name it, and not the whole
-         card: the card carries the member's name above it, and a word taken
-         from there is a word the biography never had. */
-      /* The id of each waiting biography, read off the queue before the sweep so
-         the assertion below can name them rather than count them. */
-      const queue = JSON.parse(readFileSync(join(process.cwd(), 'src/test/mock/verification.json'), 'utf-8'))
-      /* Both sorts, and not the biographies alone. Written for biographies only,
-         this lost the cover the old counting assertion had for pictures by
-         accident: a review made the sweep skip every photograph and all 1906
-         tests passed. One decision for a whole queue means the whole queue. */
-      const ids = queue
-        .filter((one: { queue: string }) => one.queue === 'profiles')
-        .map((one: { id: string }) => one.id)
+    await user.click(within(card).getByRole('button', { name: 'Odobri' }))
 
-      /* The words of each waiting biography, as the queue serves them: the card draws them under a line that
-         says what the card is (approved draft 07a), and no longer under a label of their own. Each is asked to
-         be on its card, so they are the words the moderator read. */
-      const texts = queue
-        .filter((one: { queue: string; kind: string }) => one.queue === 'profiles' && one.kind === 'bio')
-        .map((one: { body: string }) => one.body)
+    /* `hidden`: the page behind a window is out of reach of the readers of the screen. */
+    const decided = within(await screen.findByRole('list', { name: 'session decisions', hidden: true }))
 
-      expect(texts.length).toBe(cards.length)
+    await waitFor(() => {
+      expect(decided.getAllByRole('listitem', { hidden: true })).toHaveLength(1)
+    })
+    expect(String(decided.getByRole('listitem', { hidden: true }).textContent)).toContain('| approved')
 
-      for (const text of texts) {
-        expect(cards.some((one) => (one.textContent ?? '').includes(text))).toBe(true)
-      }
+    const word = must(text.match(/[A-ZŠĐČĆŽ][a-zšđčćž]{4,}/), 'a word of the biography')
 
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-
-      const decided = within(screen.getByRole('list', { name: 'session decisions' }))
-      const settled = decided.getAllByRole('listitem').map((one) => String(one.textContent))
-
-      /* Each of them settled, by its own id and not by counting. Written as a
-         count it compared the settled items of the whole queue against the
-         biographies alone, so two pictures satisfied it: a review made the sweep
-         skip every biography and this assertion held (`Decided` writes the id at
-         the head of each line, src/test/decided.tsx). */
-      for (const id of ids) {
-        expect(settled.some((line) => line.startsWith(`${id} | approved`)), id).toBe(true)
-      }
-
-      for (const text of texts) {
-        const word = must(text.match(/[A-ZŠĐČĆŽ][a-zšđčćž]{4,}/), 'a word of the biography')
-
-        expect(decided.queryAllByText(new RegExp(word[0]))).toEqual([])
-      }
-    } finally {
-      confirm.mockRestore()
-    }
-  })
-
-  /* THREE CASES ABOUT THE MONEY QUEUE'S SWEEP STOOD IN THIS DESCRIBE AND ARE GONE
-   * (27.09.2026), because the sweep is gone: „Aktiviraj sve po osnovu uplate" is not on the
-   * screen of payments any more. They held that every activated membership got its OWN number
-   * rather than one number for all of them, that the line afterwards named the number really
-   * settled, and that answering the question with no activated nobody.
-   *
-   * WHY THE CONTROL WENT, and it is a decision rather than a simplification. On a queue a row
-   * meant „somebody says the money arrived", so one press was one decision taken many times.
-   * The screen is a DERIVED list of whoever is not a member yet, so a row now means the
-   * opposite - no money has arrived - and the same press would activate every debtor at once
-   * and spend a member number on each. The sequence only counts up (V16), so a number spent in
-   * error is spent for good, and the text of the question promised exactly that it could not be
-   * undone.
-   *
-   * The ABSENCE is measured, in `pages/admin/adminPayments.test.tsx`: no control on that screen
-   * activates anybody, one at a time or all at once. The sweep itself is still measured here on
-   * the queues that still have one, which is what the remaining cases of this describe are.
-   */
-  it('says what it did and takes the focus, rather than leaving it nowhere', async () => {
-    /* The button is drawn only while something is waiting, so the sweep takes it
-       off the screen in the same render that empties the queue. Without an
-       answer the focus falls to the document: the next Tab starts the page from
-       the skip link, and for anybody being read to nothing happened at all,
-       because the only sign was a table appearing further down. */
-    const user = setupUser()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-
-    try {
-      renderAt('/sr/administracija/verifikacija/trkacki-profil', 'superadmin')
-
-      const waiting = await screen.findByRole('list', { name: /Čeka/ })
-      const before = within(waiting).getAllByRole('listitem').length
-
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-
-      /* One, two and five are three different sentences in Serbian, so what is
-         matched is the shape rather than one of the three.
-       *
-         AWAITED since 26.09.2026, and it is the only assertion in this file that
-         had to be: the sweep now asks the route about each card before it settles
-         any (`admin/PendingQueue.tsx`, `approveAll`), so the number on this line
-         is set a turn later than the press. The other thirteen cases here read
-         things the overlay puts on screen and pass unchanged; this one reads the
-         line the count itself creates, and read straight away it found nothing. */
-      const said = await screen.findByText(new RegExp(`^Rešen.* ${before} stavk`))
-
-      expect(said).toBeVisible()
-      expect(said).toHaveFocus()
-    } finally {
-      confirm.mockRestore()
-    }
-  })
-
-  it('settles nothing when the question is answered no', async () => {
-    const user = setupUser()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
-
-    try {
-      renderAt('/sr/administracija/verifikacija/trkacki-profil', 'superadmin')
-
-      const waiting = await screen.findByRole('list', { name: /Čeka/ })
-      const before = within(waiting).getAllByRole('listitem').length
-
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-
-      expect(within(await screen.findByRole('list', { name: /Čeka/ })).getAllByRole('listitem'))
-        .toHaveLength(before)
-    } finally {
-      confirm.mockRestore()
-    }
-  })
+    expect(decided.queryAllByText(new RegExp(word[0]))).toEqual([])
+  }, SLOW)
 })

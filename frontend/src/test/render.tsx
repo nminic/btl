@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { loadTheDevControlsBeforeDrawing } from '../app/devControls'
-import { routeObjects } from '../app/routeObjects'
+import { routesWithTheWindow } from './theWindowOfModeration'
 import { ClockProvider } from '../clock/ClockProvider'
 import type { Moderator } from '../data/types'
 import { DEFAULT_LOCALE, type Locale } from '../i18n/config'
@@ -88,7 +88,7 @@ export function renderAt(
         : { role, memberNumber },
   )
 
-  const router = createMemoryRouter(routeObjects, { initialEntries: [path] })
+  const router = createMemoryRouter(routesWithTheWindow, { initialEntries: [path] })
 
   return {
     ...render(

@@ -12,6 +12,7 @@ import { SLOW } from '../../test/slow'
 import { typeATownTheCodebookKnows } from '../../test/town'
 import { setupUser } from '../../test/user'
 import { vi } from 'vitest'
+import { THE_WINDOW } from '../../test/theWindowOfModeration'
 
 /* Every case here walks the screen „Timovi” after the one that made or changed the team, which is a whole screen drawn and then a window over it (phase 3 of the screen; `test/theCardOfTeams.ts`), so each is given what a case that draws a screen is given. */
 vi.setConfig({ testTimeout: SLOW })
@@ -318,7 +319,7 @@ describe('the form a team is changed on', () => {
        without the first half the case would pass with or without the drop. The same case as the
        proposal's (`proposeTeam.test.tsx`), for the other write that queues a row of the teams. */
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/verifikacija/trkacki-profil', 'moderator', '000001')
+    const { router } = renderAt(`/sr/${THE_WINDOW}`, 'moderator', '000001')
 
     await screen.findByRole('list', { name: /Čeka/ })
 
