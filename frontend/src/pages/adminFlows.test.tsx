@@ -27,6 +27,7 @@ import {
   RECIPIENT_NAME,
 } from '../data/paymentQr'
 import { fakeQueue } from '../test/fakeQueue'
+import { THE_WINDOW } from '../test/theWindowOfModeration'
 
 /* THE SERVER'S TEAMS ARE IN FRONT OF EVERY CASE HERE since 23.11.2026, because the screens of teams
  * speak to routes (`POST /api/teams/direct`, `PUT` and `DELETE /api/teams/{id}`) and read the lists
@@ -1188,28 +1189,16 @@ async function openTheFirstCardOfTeams() {
 }
 
 describe('verification', () => {
-  it('names the queue for the tab and the screen reader, and nowhere on the screen', async () => {
-    renderAt(`/sr/${QUEUE.profiles.path}`, 'moderator')
+  it('draws no sentence about the queue over the cards', async () => {
+    renderAt(`/sr/${THE_WINDOW}`, 'moderator')
+    const window = await screen.findByRole('dialog', { name: 'Moderacija profila' })
+    await within(window).findByRole('list', { name: /Čeka proveru/ })
 
-    /* Everything above the work is gone (owner, 30.07.2026). The name stays in
-       the markup, because a page with no name is a page a screen reader cannot
-       announce and a browser tab cannot title. */
-    const name = await screen.findByRole('heading', { level: 1, name: 'Trkački profil' })
-
-    expect(name).toHaveClass('visually-hidden')
-
-    /* And the sentence that stands over the queue is read from the queue itself
-       rather than written out here. Written out, this assertion moved with the test
-       from one queue to another on 24.08.2026 and went on naming the sentence of
-       the queue it had left, which the same change had deleted from the dictionary:
-       the words then existed nowhere but in the assertion saying they were absent,
-       so putting the sentence back on the screen left every one of the 2154 tests
+    /* Everything above the work is gone (owner, 30.07.2026). The sentence that stands over the queue is read
+       from the queue itself rather than written out here: written out, it moved with the test from one queue to
+       another and went on naming a sentence the dictionary no longer held, so putting it back left every case
        green. */
-    expect(
-      within(screen.getByRole('main')).queryByText(
-        translate(dictionary, 'sr', QUEUE.profiles.sourceKey),
-      ),
-    ).not.toBeInTheDocument()
+    expect(within(window).queryByText(translate(dictionary, 'sr', QUEUE.profiles.sourceKey))).not.toBeInTheDocument()
   })
 
   /* „LEADS TO THE QUEUE OF RESULTS” stood here: the queue is no row of the strip since phase 4 of „Događaji”, and its address
@@ -1357,9 +1346,22 @@ describe('the five queues read from the file', () => {
     ).filter((one: PendingItem) => one.queue === queue)
 
   const open = async (queue: PendingQueueId, title: string) => {
+    expect([queue, title]).toEqual(['profiles', 'Trkački profil'])
     const user = setupUser()
-    renderAt(`/sr/${QUEUE[queue].path}`, 'moderator', null, undefined, null, <Decided />)
-    await screen.findByRole('heading', { level: 1, name: title })
+    renderAt(`/sr/${THE_WINDOW}`, 'moderator', null, undefined, null, <Decided />)
+    const window = await screen.findByRole('dialog', { name: 'Moderacija profila' })
+    await within(window).findByRole('list', { name: /Čeka proveru/ })
+
+    return user
+  }
+
+  /** The old screen of the queue, for the cases about the strip beside it, which the change that turns its
+   *  address into a redirect rewrites. */
+  const openTheOldScreen = async () => {
+    const user = setupUser()
+    renderAt(`/sr/${QUEUE.profiles.path}`, 'moderator', null, undefined, null, <Decided />)
+    await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' })
+    await screen.findByRole('list', { name: /Čeka proveru/ })
 
     return user
   }
@@ -1745,8 +1747,8 @@ describe('the five queues read from the file', () => {
        as „Profilna slika je vraćena", a message about a thing they did not
        send. Both halves are asserted here, the arrival and the heading. */
     const user = setupUser()
-    renderAt(`/sr/${QUEUE.profiles.path}`, 'moderator', '000011')
-    await screen.findByRole('heading', { level: 1, name: 'Trkački profil' })
+    renderAt(`/sr/${THE_WINDOW}`, 'moderator', '000011')
+    await screen.findByRole('dialog', { name: 'Moderacija profila' })
 
     /* The card of the member at the keyboard, and not simply the first
        biography in the queue: a message carries the number it was written to
@@ -1883,8 +1885,8 @@ describe('the five queues read from the file', () => {
        what was written to everybody. It is the fault canSendBack exists to
        prevent, so it is worth a test that can see it. */
     const user = setupUser()
-    renderAt(`/sr/${QUEUE.profiles.path}`, 'moderator', '000013')
-    await screen.findByRole('heading', { level: 1, name: 'Trkački profil' })
+    renderAt(`/sr/${THE_WINDOW}`, 'moderator', '000013')
+    await screen.findByRole('dialog', { name: 'Moderacija profila' })
 
     const card = within(
       must(
@@ -1933,8 +1935,8 @@ describe('the five queues read from the file', () => {
        one person at the keyboard and the point of the test is where the message
        lands. A message carries the number it was written to (Message.to), so a
        moderator who is somebody else never sees it. */
-    renderAt(`/sr/${QUEUE.profiles.path}`, 'moderator', '000013')
-    await screen.findByRole('heading', { level: 1, name: 'Trkački profil' })
+    renderAt(`/sr/${THE_WINDOW}`, 'moderator', '000013')
+    await screen.findByRole('dialog', { name: 'Moderacija profila' })
 
     const card = within(
       must(
@@ -2041,8 +2043,8 @@ describe('the five queues read from the file', () => {
             )
           : original(input))
 
-      renderAt(`/sr/${QUEUE.profiles.path}`, 'moderator')
-      await screen.findByRole('heading', { level: 1, name: 'Trkački profil' })
+      renderAt(`/sr/${THE_WINDOW}`, 'moderator')
+      await screen.findByRole('dialog', { name: 'Moderacija profila' })
 
       expect(screen.queryByRole('button', { name: 'Odbij' })).not.toBeInTheDocument()
       expect(
@@ -2115,34 +2117,6 @@ describe('the five queues read from the file', () => {
 
     expect(screen.getByLabelText(/Napomena/)).toBeVisible()
     expect(screen.getByLabelText(/Napomena/)).not.toHaveAttribute('aria-required')
-    expect(document.querySelectorAll('.field__required')).toHaveLength(0)
-  })
-
-  it('takes the reason away with the card the sweep settled, and the star with it', async () => {
-    /* On a queue with no fields of its own the only star there is the reason's,
-       so when the sweep takes the card away the box has to go too. The box was
-       left standing open over nothing, which is also a reason half written about
-       a proposal already decided.
-
-       The racing profile and not the new teams, for the reason written out twice
-       above: a team whose name is taken is left standing by the sweep, so the
-       card the box belongs to would still be there and the test would pass for
-       the wrong reason. */
-    const user = await open('profiles', 'Trkački profil')
-
-    const asked = vi.spyOn(window, 'confirm').mockReturnValue(true)
-
-    try {
-      await user.click(first(screen.getAllByRole('button', { name: 'Odbij' })))
-      expect(screen.getByLabelText('Razlog odbijanja')).toBeVisible()
-      expect(screen.getByLabelText('Razlog odbijanja')).toHaveAttribute('aria-required', 'true')
-
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-    } finally {
-      asked.mockRestore()
-    }
-
-    expect(screen.queryByLabelText('Razlog odbijanja')).not.toBeInTheDocument()
     expect(document.querySelectorAll('.field__required')).toHaveLength(0)
   })
 

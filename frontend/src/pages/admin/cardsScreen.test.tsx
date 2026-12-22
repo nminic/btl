@@ -1,5 +1,5 @@
 import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { vi } from 'vitest'
+import { beforeEach, vi } from 'vitest'
 import sr from '../../i18n/sr.json'
 import { must } from '../../test/at'
 import { matchingMedia } from '../../test/media'
@@ -11,7 +11,8 @@ import { THE_COMMENTS_WAITING, openTheWaitingComments } from '../../test/theScre
 import { setupUser } from '../../test/user'
 import { pictureOn, thePictureFails } from '../../test/waitingPicture'
 import { decisionPath } from './verificationWrites'
-import { QUEUE } from './queues'
+import { forgetTheHand } from './lettersHand'
+import { THE_WINDOW, theWindowHearsLetters } from '../../test/theWindowOfModeration'
 
 /**
  * THE CARDS OF VERIFICATION AFTER THE APPROVED DRAFT (owner, 28.11.2026: „Odobravam ekrane"; draft
@@ -21,8 +22,8 @@ import { QUEUE } from './queues'
  * <ul>
  * <li><b>O4:</b> a text shows its first four lines and „Prikaži ceo tekst" where there is more; a proposal of a team
  * is a closed card whose fields open on „Ispravi".
- * <li><b>O13:</b> „Odobri sve" and no choice of cards; it skips what has not been seen (a picture that has not
- * arrived, a correction that is open), and a text whose end was not opened is NOT unseen („Dva pitanja").
+ * <li><b>O13:</b> no choice of cards (and since 19.12.2026 no „Odobri sve" either: each is approved in its window),
+ * and a text whose end was not opened is NOT unseen („Dva pitanja").
  * <li><b>O11:</b> the keys of the list, heard only on a card in focus and never from a field in it.
  * <li><b>P1 to P5</b> („Kartice verifikacije, pitanja P1 do P5", 03.12.2026): the card of a picture never folds on a
  * telephone; S puts the focus on the circle; Enter shows the whole text at the width of a computer and folds the
@@ -204,7 +205,7 @@ function thePictureArrivesWhole(name: string): void {
   fireEvent.load(picture)
 }
 
-const openProfiles = () => renderAt(`/sr/${QUEUE.profiles.path}`, 'moderator')
+const openProfiles = () => renderAt(`/sr/${THE_WINDOW}`, 'moderator')
 
 /**
  * The card of the comment in the window of the comments of its event on the screen „Događaji”, where a comment is decided since
@@ -336,11 +337,10 @@ describe('a card whose sender is nobody in the record', () => {
   }, SLOW)
 })
 
-describe('„Odobri sve" on the cards', () => {
-  it('takes a long text whose end was never opened, and skips a picture that has not been seen', async () => {
+describe('a long text whose end was never opened', () => {
+  it('is approved by its own „Odobri”, without being opened first', async () => {
     const lines = measuringTheLines()
     const server = aQueueOf([MIRA, NEDA, VESNA])
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
 
     try {
       const user = setupUser()
@@ -349,46 +349,14 @@ describe('„Odobri sve" on the cards', () => {
       await screen.findByRole('list', { name: /Čeka/ })
       await cardOf('Vesna Vesić').findByRole('button', { name: sr.verification.wholeText })
 
-      const sweep = screen.getByRole('button', { name: 'Odobri sve' })
-
-      /* It says what it skips (approved draft 07). */
-      expect(sweep).toHaveAttribute('title', sr.verification.approveAllSkips)
-
-      await user.click(sweep)
+      await user.click(cardOf('Vesna Vesić').getByRole('button', { name: 'Odobri' }))
 
       await waitFor(() => {
-        expect(decisionsIn(server.asked).map((one) => one.path)).toEqual([decisionPath('21'), decisionPath('23')])
+        expect(decisionsIn(server.asked).map((one) => one.path)).toEqual([decisionPath('23')])
       })
     } finally {
-      confirm.mockRestore()
       server.stop()
       lines.stop()
-    }
-  }, SLOW)
-
-  it('takes the picture once it has arrived', async () => {
-    const server = aQueueOf([MIRA, NEDA, VESNA])
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-
-    try {
-      const user = setupUser()
-
-      openProfiles()
-      await screen.findByRole('list', { name: /Čeka/ })
-      thePictureArrivesWhole('Neda Nedić')
-
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-
-      await waitFor(() => {
-        expect(decisionsIn(server.asked).map((one) => one.path)).toEqual([
-          decisionPath('21'),
-          decisionPath('22'),
-          decisionPath('23'),
-        ])
-      })
-    } finally {
-      confirm.mockRestore()
-      server.stop()
     }
   }, SLOW)
 })
@@ -444,6 +412,11 @@ describe('the card of a picture', () => {
 })
 
 describe('the keys of the list of cards', () => {
+  /* The window reads the letter the hand used on the one before it, which a case must not inherit from the one before. */
+  beforeEach(() => {
+    forgetTheHand()
+  })
+
   it('O approves the card in focus, and the focus goes to the card after it', async () => {
     const server = aQueueOf([MIRA, NEDA, VESNA])
 
@@ -457,6 +430,7 @@ describe('the keys of the list of cards', () => {
         cardElement('Neda Nedić').focus()
       })
       thePictureArrivesWhole('Neda Nedić')
+      await theWindowHearsLetters()
       await user.keyboard('o')
 
       await waitFor(() => {
@@ -483,6 +457,7 @@ describe('the keys of the list of cards', () => {
         cardElement('Neda Nedić').focus()
       })
       thePictureArrivesWhole('Neda Nedić')
+      await theWindowHearsLetters()
       await user.keyboard('o')
 
       await waitFor(() => {
@@ -518,6 +493,7 @@ describe('the keys of the list of cards', () => {
       act(() => {
         cardElement('Mira Mirić').focus()
       })
+      await theWindowHearsLetters()
       await user.keyboard('o')
       await user.click(cardOf('Vesna Vesić').getByRole('button', { name: 'Odbij' }))
 
@@ -553,6 +529,7 @@ describe('the keys of the list of cards', () => {
       act(() => {
         cardElement('Mira Mirić').focus()
       })
+      await theWindowHearsLetters()
       await user.keyboard('{Control>}o{/Control}{Alt>}o{/Alt}{Meta>}o{/Meta}')
 
       expect(decisionsIn(server.asked)).toEqual([])
@@ -573,16 +550,22 @@ describe('the keys of the list of cards', () => {
       act(() => {
         cardElement('Mira Mirić').focus()
       })
+      await theWindowHearsLetters()
       await user.keyboard('{ArrowUp}')
       expect(cardElement('Mira Mirić')).toHaveFocus()
+      await theWindowHearsLetters()
       await user.keyboard('{ArrowDown}')
       expect(cardElement('Neda Nedić')).toHaveFocus()
+      await theWindowHearsLetters()
       await user.keyboard('j')
       expect(cardElement('Vesna Vesić')).toHaveFocus()
+      await theWindowHearsLetters()
       await user.keyboard('{ArrowDown}')
       expect(cardElement('Vesna Vesić')).toHaveFocus()
+      await theWindowHearsLetters()
       await user.keyboard('k')
       expect(cardElement('Neda Nedić')).toHaveFocus()
+      await theWindowHearsLetters()
       await user.keyboard('{ArrowUp}')
       expect(cardElement('Mira Mirić')).toHaveFocus()
     } finally {
@@ -671,6 +654,7 @@ describe('the keys of the list of cards', () => {
       act(() => {
         cardElement('Vesna Vesić').focus()
       })
+      await theWindowHearsLetters()
       await user.keyboard('v')
 
       expect(within(cardElement('Vesna Vesić')).getByLabelText('Razlog odbijanja')).toBeVisible()
@@ -680,6 +664,7 @@ describe('the keys of the list of cards', () => {
       act(() => {
         cardElement('Mrazaton').focus()
       })
+      await theWindowHearsLetters()
       await user.keyboard('v')
 
       expect(screen.queryByLabelText(/Napomena/)).toBeNull()
@@ -704,17 +689,20 @@ describe('the keys of the list of cards', () => {
       act(() => {
         cardElement('Neda Nedić').focus()
       })
+      await theWindowHearsLetters()
       await user.keyboard('s')
 
       expect(sliders[0]).toHaveFocus()
 
       /* And the arrows then move the circle and not the focus: the slider is a field. */
+      await theWindowHearsLetters()
       await user.keyboard('{ArrowDown}')
       expect(sliders[0]).toHaveFocus()
 
       act(() => {
         cardElement('Vesna Vesić').focus()
       })
+      await theWindowHearsLetters()
       await user.keyboard('s')
 
       expect(cardElement('Vesna Vesić')).toHaveFocus()
@@ -738,6 +726,7 @@ describe('the keys of the list of cards', () => {
       act(() => {
         cardElement('Vesna Vesić').focus()
       })
+      await theWindowHearsLetters()
       await user.keyboard('{Enter}')
 
       expect(cardOf('Vesna Vesić').getByRole('button', { name: sr.verification.foldText })).toHaveAttribute(
@@ -753,6 +742,7 @@ describe('the keys of the list of cards', () => {
       act(() => {
         cardElement('Mira Mirić').focus()
       })
+      await theWindowHearsLetters()
       await user.keyboard('{Enter}')
 
       expect(cardOf('Mira Mirić').getByRole('button', { name: 'Prikaži: Mira Mirić' })).toHaveAttribute(
@@ -787,6 +777,7 @@ describe('the keys of the list of cards', () => {
       act(() => {
         cardOf('Vesna Vesić').getByRole('button', { name: 'Odbij' }).focus()
       })
+      await theWindowHearsLetters()
       await user.keyboard('{Enter}')
 
       expect(within(cardElement('Vesna Vesić')).getByLabelText('Razlog odbijanja')).toBeVisible()
@@ -849,6 +840,7 @@ describe('the keys of the list of cards', () => {
         act(() => {
           button.focus()
         })
+        await theWindowHearsLetters()
         await user.keyboard('{Enter}')
         button.removeEventListener('click', count)
 
@@ -898,6 +890,7 @@ describe('the keys of the list of cards', () => {
       act(() => {
         cardElement('Vesna Vesić').focus()
       })
+      await theWindowHearsLetters()
       await user.keyboard('{Enter}')
 
       expect(cardOf('Vesna Vesić').getByRole('button', { name: 'Sakrij: Vesna Vesić' })).toHaveAttribute(
@@ -909,6 +902,7 @@ describe('the keys of the list of cards', () => {
         'false',
       )
 
+      await theWindowHearsLetters()
       await user.keyboard('{Enter}')
 
       expect(cardOf('Vesna Vesić').getByRole('button', { name: 'Prikaži: Vesna Vesić' })).toHaveAttribute(
@@ -920,6 +914,7 @@ describe('the keys of the list of cards', () => {
       act(() => {
         cardElement('Neda Nedić').focus()
       })
+      await theWindowHearsLetters()
       await user.keyboard('{Enter}')
 
       expect(must(document.getElementById('22-card'), 'the part of the picture')).toHaveClass('pending__card--open')
@@ -946,6 +941,7 @@ describe('the keys of the list of cards', () => {
       act(() => {
         cardElement('Neda Nedić').focus()
       })
+      await theWindowHearsLetters()
       await user.keyboard('?')
 
       const keys = within(await screen.findByRole('dialog', { name: 'Prečice' }))
@@ -1201,8 +1197,8 @@ describe('a correction left open when the screen is left', () => {
     await user.clear(name)
     await user.type(name, 'Moravski orlovi')
 
-    await router.navigate(`/sr/${QUEUE.profiles.path}`)
-    await screen.findByRole('heading', { name: 'Trkački profil', level: 1 })
+    await router.navigate(`/sr/${THE_WINDOW}`)
+    await screen.findByRole('dialog', { name: 'Moderacija profila' })
     await router.navigate('/sr/administracija/timovi')
     await openedOn(user, 'Moravski maratonci')
   }
@@ -1253,8 +1249,8 @@ describe('a correction left open when the screen is left', () => {
 
       expect(card().getByRole('status')).toHaveTextContent(/moraju biti popunjeni/)
 
-      await router.navigate(`/sr/${QUEUE.profiles.path}`)
-      await screen.findByRole('heading', { name: 'Trkački profil', level: 1 })
+      await router.navigate(`/sr/${THE_WINDOW}`)
+      await screen.findByRole('dialog', { name: 'Moderacija profila' })
       await router.navigate('/sr/administracija/timovi')
       await openedOn(user, 'Moravski maratonci')
 
@@ -1329,8 +1325,8 @@ describe('a correction left open when the screen is left', () => {
       await user.type(name, 'Moravski orlovi')
       await user.click(card().getByRole('button', { name: 'Odustani' }))
 
-      await router.navigate(`/sr/${QUEUE.profiles.path}`)
-      await screen.findByRole('heading', { name: 'Trkački profil', level: 1 })
+      await router.navigate(`/sr/${THE_WINDOW}`)
+      await screen.findByRole('dialog', { name: 'Moderacija profila' })
       await router.navigate('/sr/administracija/timovi')
       await openedOn(user, 'Nišavski koraci')
       await user.click(card().getByRole('button', { name: 'Ispravi' }))

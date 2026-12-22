@@ -1,12 +1,11 @@
 import { configure, getConfig, screen, waitFor, within } from '@testing-library/react'
-import { vi } from 'vitest'
 import { must } from '../../test/at'
 import { renderAt } from '../../test/render'
 import { did, refused, serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
 import { decisionPath } from './verificationWrites'
-import { QUEUE } from './queues'
+import { THE_WINDOW } from '../../test/theWindowOfModeration'
 
 /**
  * A DECISION ABOUT A TEXT IS ABOUT THE WORDS THE CARD DREW, AND THE CARD DRAWS WHAT IT NAMES.
@@ -18,8 +17,8 @@ import { QUEUE } from './queues'
  * for the same four things on this side of the wire:
  *
  * <ul>
- * <li><b>What a decision names is the words the card drew</b> (`body`), for all three doors that
- * decide - the card's own Odobri, the box that hands a card back, and the sweep - and THAT card's own:
+ * <li><b>What a decision names is the words the card drew</b> (`body`), for both doors that
+ * decide - the card's own Odobri and the box that hands a card back - and THAT card's own:
  * two cards side by side with two different texts, so a screen that sent the first card's words for the
  * second is a different request.
  * <li><b>Empty words are words</b>: a card whose text is empty names the empty string, never nothing.
@@ -82,7 +81,7 @@ const asTheList = (rows: unknown[]): Response =>
 const cardOf = (name: string) =>
   within(must(screen.getByRole('heading', { name }).closest('li'), `the card of ${name}`))
 
-const openQueue = () => renderAt(`/sr/${QUEUE.profiles.path}`, 'superadmin')
+const openQueue = () => renderAt(`/sr/${THE_WINDOW}`, 'superadmin')
 
 describe('what a decision about a text names', () => {
   it("is the words the card drew, on the card whose Odobri was pressed and on no other", async () => {
@@ -147,39 +146,6 @@ describe('what a decision about a text names', () => {
         },
       ])
     } finally {
-      stop()
-    }
-  }, SLOW)
-
-  it("is each card's own words in a sweep", async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    const { asked, stop } = serverThat((path) =>
-      path === '/api/verification'
-        ? asTheList([neda(), mira()])
-        : [decisionPath('21'), decisionPath('23')].includes(path)
-          ? did()
-          : null,
-    )
-
-    try {
-      const user = setupUser()
-
-      openQueue()
-      await screen.findByRole('list', { name: /Čeka/ })
-
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-
-      await waitFor(() => {
-        expect(screen.getByText(/^Rešen/)).toBeVisible()
-      })
-
-      const bodyOf = (path: string): unknown =>
-        JSON.parse(String(asked.find((one) => one.path === path)?.init?.body))
-
-      expect(bodyOf(decisionPath('21'))).toEqual({ approved: true, reason: '', seenText: NEDA_WORDS })
-      expect(bodyOf(decisionPath('23'))).toEqual({ approved: true, reason: '', seenText: MIRA_WORDS })
-    } finally {
-      confirm.mockRestore()
       stop()
     }
   }, SLOW)
@@ -341,51 +307,6 @@ describe('when the route says the text is not the one the card drew', () => {
         { approved: false, reason: 'Još uvek prekratko.', seenText: NEDA_CORRECTED },
       ])
     } finally {
-      stop()
-    }
-  }, SLOW)
-
-  it('reads the list again once for a whole sweep, however many texts were refused', async () => {
-    /* THREE CARDS, TWO REFUSED: a read per refusal would be a third read. */
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    let reads = 0
-    const { stop } = serverThat((path) => {
-      if (path === '/api/verification') {
-        reads += 1
-
-        return asTheList(
-          reads === 1
-            ? [neda(), mira(), aBiographyOf(25, 'Zora Zorić', '000014', 'Trčim sporo.')]
-            : [
-                neda(NEDA_CORRECTED),
-                mira('Volim kratke staze.'),
-                aBiographyOf(25, 'Zora Zorić', '000014', 'Trčim sporo.'),
-              ],
-        )
-      }
-
-      return path === decisionPath('25')
-        ? did()
-        : path === decisionPath('21') || path === decisionPath('23')
-          ? changed()
-          : null
-    })
-
-    try {
-      const user = setupUser()
-
-      openQueue()
-      await screen.findByRole('list', { name: /Čeka/ })
-
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-
-      await waitFor(() => {
-        expect(cardOf('Neda Nedić').getByText(NEDA_CORRECTED)).toBeVisible()
-      })
-      expect(cardOf('Mira Mirić').getByText('Volim kratke staze.')).toBeVisible()
-      expect(reads).toBe(2)
-    } finally {
-      confirm.mockRestore()
       stop()
     }
   }, SLOW)

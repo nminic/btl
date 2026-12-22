@@ -14,6 +14,7 @@ import { SLOW } from '../../test/slow'
 import { inside, SEP, sources, WHOLE_PORTAL } from '../../test/sources'
 import { setupUser } from '../../test/user'
 import { useSession } from '../../session/useSession'
+import { THE_WINDOW } from '../../test/theWindowOfModeration'
 
 /* Changing what a member wrote about themselves, after joining.
  *
@@ -828,7 +829,7 @@ describe('the words a member wrote about themselves, changed later', () => {
       /* Read by walking to the queue, because dropping a name is only half of it: what the
          name is FOR is that somebody asks again. */
       await user.click(screen.getByRole('button', { name: 'odluči' }))
-      await router.navigate('/sr/administracija/verifikacija/trkacki-profil')
+      await router.navigate(`/sr/${THE_WINDOW}`)
       await screen.findByRole('list', { name: /Čeka/ })
 
       await waitFor(() => {
