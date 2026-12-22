@@ -350,8 +350,12 @@ describe('the sending', () => {
     expect(window).toHaveTextContent('Odobreno: 1')
     expect(window).toHaveTextContent('Već odlučeno: 1')
     expect(window).toHaveTextContent('Nema je više: 1')
-    expect(window).toHaveTextContent('O stavci je već odlučeno.')
-    expect(window).toHaveTextContent('Stavke više nema u radnoj listi.')
+    /* Each item carries its own outcome, not the first one's. */
+    const rowOf = (name: string) => must(within(window).getByText(name).closest('li'), `the outcome of ${name}`)
+
+    expect(rowOf(item('Ana Prva', R1.name))).toHaveTextContent('Odobreno')
+    expect(rowOf(item('Cvetko Treći', R2.name, 'Ispravka'))).toHaveTextContent('Već odlučenoO stavci je već odlučeno.')
+    expect(rowOf(item('Dara Četvrta', E1.name, 'Komentar'))).toHaveTextContent('Nema je višeStavke više nema u radnoj listi.')
     /* Nothing to try again: every item reached the server. */
     expect(within(window).queryByRole('button', { name: /^Pokušaj ponovo/ })).toBeNull()
 
@@ -393,6 +397,40 @@ describe('the sending', () => {
       '/api/verification/504/decision',
     ])
     expect(window).toHaveTextContent('Odobreno: 4')
+  }, SLOW)
+
+  it('reads the work list again where the server said every item was decided elsewhere and none was approved', async () => {
+    const server = theServer(() => WAITING, () => json({ reason: 'O stavci je već odlučeno.' }, 409))
+    const reads = () => server.asked.filter((one) => one.path === '/api/verification' && (one.init?.method ?? 'GET') === 'GET').length
+
+    await opened()
+
+    const window = await theWindow()
+
+    toTheConfirmation(window)
+    const before = reads()
+
+    press(window, 'Odobri sve pregledane (4)')
+    await within(window).findByText('Završeno.')
+    expect(window).toHaveTextContent('Već odlučeno: 4')
+    await waitFor(() => expect(reads()).toBeGreaterThan(before))
+  }, SLOW)
+
+  it('reads the comments again where a comment was published, and not where none was', async () => {
+    const server = theServer(() => [A, D], (id) => (id === '504' ? json({ id: 1, state: 'approved' }) : json({ id: 1, state: 'approved' })))
+    const reads = () => server.asked.filter((one) => one.path === '/api/comments').length
+
+    await opened()
+
+    const window = await theWindow()
+
+    press(window, `Preskoči: ${item('Ana Prva', R1.name)}`)
+    toTheConfirmation(window)
+    const before = reads()
+
+    press(window, 'Odobri sve pregledane (1)')
+    await within(window).findByText('Završeno.')
+    await waitFor(() => expect(reads()).toBeGreaterThan(before))
   }, SLOW)
 
   it('says what arrived while the window stood, and keeps it out of the review', async () => {
