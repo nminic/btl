@@ -754,7 +754,7 @@ describe('the transfer window holds the answer as well as the question', () => {
       <>
         <Invite from={DUNAV} who="000002" />
         <Become who="000002" />
-        <Day on="2027-01-05" />
+        <Day on="2027-04-05" />
       </>,
     )
 
@@ -764,12 +764,12 @@ describe('the transfer window holds the answer as well as the question', () => {
 
     expect(await screen.findByRole('button', { name: 'Prihvati' })).toBeVisible()
 
-    /* **Five days into the new season, and the door is shut.** Everything that changes a squad
-       goes through one window (PDL, 05.09.2026), so the offer is not made outside it; what the
-       season written would be is a separate question and lives in `transfersTakeEffect`. Until
-       06.09.2026 neither held, and pressing here put somebody into a squad in the middle of a
-       season (review, same day). */
-    await user.click(screen.getByRole('button', { name: 'danas je 2027-01-05' }))
+    /* **Five days into April, and the door is shut.** Until 22.12.2026 it shut on 1 January and
+       this case stood on 5 January; the owner then opened 1 January to 31 March to a member with no
+       team (PDL P13, „Od 1. januara do 31. marta član koji nema tim sme da uđe u tim”), so the shut
+       day is now one after 31 March. The season written is a separate question and lives in
+       `seasonATeamIsEnteredFor`. */
+    await user.click(screen.getByRole('button', { name: 'danas je 2027-04-05' }))
 
     expect(await screen.findByText(/Poziv čeka/)).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Prihvati' })).toBeNull()
