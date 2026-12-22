@@ -190,7 +190,9 @@ for (const at of SCREENS) {
  * AN O PRESSED AT THE NEXT CARD OF THE COMMENTS, BEFORE A FRAME HAS SHOWN IT, DECIDES NOTHING (the reviewer of PR 951, 21.12.2026:
  * the queue gives the focus to the next card from an effect that may run before the frame, and an O pressed in that moment
  * approved the second comment in 5 of 20 tries), and one pressed from the first frame asked for once the next report stands
- * is not heard either: the second frame of the window is what the gate waits for, and a gate of one frame lets it through.
+ * is not heard either: the second frame of the window is what the gate waits for, and a gate of one frame lets it through
+ * (in the comments that is held by `halfASecondFromANewItem.geometry.ts`, „an O asked for in the frame after the next comment
+ * stands is not heard”; the first-frame case below, asked of a report, passes under a gate of one frame).
  */
 /** The event of the first race that has a result, as the work list of the reviewer's probe took it. */
 const COMMENT_EVENT = (() => {
@@ -226,8 +228,8 @@ test('an O pressed when the focus reaches the next comment, before a frame, deci
   /* The focus put on the first card is a card reached, so the gate is shut for two frames, as for the first of any. */
   await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 
-  /* The first comment leaves the page and the focus reaches a card: an O is pressed from a task of its own at that very moment,
-     in the task that moves the focus, before any frame, and the number of frames since the first card went is kept. */
+  /* The first comment leaves the page and the focus reaches a card: an O is pressed at that very moment, from a microtask of
+     the task that moves the focus, before any frame, and the number of frames since the first card went is kept. */
   await page.evaluate(() => {
     const seen = { removedAt: -1, pressed: false, framesAtPress: -1 }
     let frames = 0

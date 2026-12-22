@@ -630,3 +630,53 @@ for (const at of [{ width: 1280, text: 100, height: 800 }, ...NARROW] satisfies 
     }
   }
 }
+
+/**
+ * THE COMMENT THAT WAITS IS MARKED ORANGE AND READ WHOLE (the plan of 20.12.2026: „Komentar koji čeka je istaknut
+ * narandžasto”; owner, 19.12.2026, PDL „Ekran „Događaji” u administraciji”: „Komentari se vide celi”). The sample's
+ * waiting comment is shorter than anything that could cut it and no case asked the colour of its edge (review of
+ * PR 954, round 2, N1; review of PR 957, round 2, N4), so this one carries a long comment.
+ */
+const LONG_COMMENT = Array.from({ length: 60 }, (_, at) => `Rečenica ${String(at + 1)} komentara koji čeka.`).join(' ')
+
+test('the comment that waits stands whole, with an orange edge no published comment has, at 360px', async ({ open }) => {
+  const { page } = await open({ width: 360, text: 100 }, ALL_COMMENTS_PATHS[0].path, READY, {
+    ...COMMENTS_SAMPLE,
+    '/api/verification': ITS_WAITING.map((one) => ({ ...one, body: LONG_COMMENT })),
+  })
+
+  await page.locator('td.event-table__comments .event-table__link--attention').first().click()
+
+  const dialog = page.getByRole('dialog')
+
+  await expect(dialog.getByRole('list', { name: /^(Objavljeni|Published)$/ })).toBeVisible()
+
+  const seen = await dialog.evaluate((one) => {
+    const body = one.querySelector('.event-comments__waiting p.pending__body')
+    const probe = one.appendChild(document.createElement('span'))
+
+    probe.style.color = 'var(--attention)'
+
+    const orange = getComputedStyle(probe).color
+
+    probe.remove()
+
+    return {
+      orange,
+      words: body?.textContent ?? '',
+      hidden: body === null ? Number.NaN : body.scrollHeight - body.clientHeight,
+      waiting: [...one.querySelectorAll('.event-comments__waiting .submissions__item')].map(
+        (card) => getComputedStyle(card).borderLeftColor,
+      ),
+      published: [...one.querySelectorAll('.submissions__item')]
+        .filter((card) => card.closest('.event-comments__waiting') === null)
+        .map((card) => getComputedStyle(card).borderLeftColor),
+    }
+  })
+
+  expect(seen.words, 'the comment is not drawn whole').toBe(LONG_COMMENT)
+  expect(seen.hidden, 'the comment is clipped').toBeLessThanOrEqual(1)
+  expect(seen.waiting, 'the card that waits is not orange').toEqual([seen.orange])
+  expect(seen.published.length).toBeGreaterThan(0)
+  expect(seen.published, 'a published card is orange too').not.toContain(seen.orange)
+})
