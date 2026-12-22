@@ -103,7 +103,7 @@ describe('the scope', () => {
     const none = item('5', '2026-12-01', '000003', 'photo')
     const scope = scopeOfProfiles([{ kind: 'photo', item: none }])
 
-    expect(scope).toEqual({ fit: [], barred: [{ task: { kind: 'photo', item: none }, why: 'groupReview.barredWhy.pictureFailed' }] })
+    expect(scope).toEqual({ fit: [], barred: [{ task: { kind: 'photo', item: none }, why: 'groupReview.barredWhy.photoFailed' }] })
   })
 })
 

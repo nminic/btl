@@ -1,4 +1,4 @@
-import { CropWindow } from '../../components/CropWindow'
+import { PictureWithItsCircle } from '../../components/CropChooser'
 import { formatNumericDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { GroupReviewWindow, type OfItsPicture } from './GroupReview'
@@ -41,6 +41,7 @@ export function GroupReviewOfCompetitors({
         kindName: (kind) => t(`rosterScreen.kind.${kind}`),
         subjectOf: ({ item }) => item.memberNumber,
         whose: ({ item }) => item.memberNumber,
+        pictureWhy: { failed: t('groupReview.barredWhy.photoFailed'), late: t('groupReview.barredWhy.photoLate') },
         sentBy: ({ item }) => t('rosterScreen.sentBy', { who: item.who, number: item.memberNumber, day: formatNumericDate(item.date) }),
         facts: (task, picture) => (
           <div className="group-review__facts">
@@ -60,7 +61,7 @@ export function GroupReviewOfCompetitors({
 
 /**
  * THE PHOTOGRAPH WHOLE, with the circle lit and the rest dimmed, as the window of one item draws it and by the same component
- * (`CropWindow`), without the hand that moves the circle. It is capped by its height so that the circle and the rest are seen at
+ * (`PictureWithItsCircle`), without the hand that moves the circle. It is capped by its height so that the circle and the rest are seen at
  * once, and the place it stands in is of one height before the picture arrives and after, whatever its shape, so the groups are
  * not laid out again under the hand. S and a press open it whole, as a proof on „Događaji”.
  */
@@ -73,14 +74,14 @@ function PhotoFacts({ task, broken, onPicture }: { task: Extract<ProfileReviewTa
     <div className="group-review__photo">
       <div className="group-review__photo-place">
         {broken ? (
-          <span className="group-review__no-picture">{t('verification.pictureUnavailable')}</span>
+          <span className="group-review__no-picture">{t('groupReview.photoUnavailable')}</span>
         ) : (
           <a className="group-review__photo-whole" href={address} target="_blank" rel="noopener" data-key={KEY.picture.toLowerCase()}>
-            <CropWindow
+            <PictureWithItsCircle
               picture={address}
               crop={item.crop}
-              alt={t('verification.pictureAlt', { who: item.who })}
-              tallest="20rem"
+              alt={t('groupReview.photoAlt', { who: item.who })}
+              tallest="var(--group-photo-tallest)"
               onLoaded={() => onPicture(item.id, photoId, 'loaded')}
               onFailed={() => onPicture(item.id, photoId, 'failed')}
             />

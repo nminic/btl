@@ -263,7 +263,7 @@ describe('the scope', () => {
 
     /* Six items of five people, of whom two are of one name. Marko's item is not in the queue, Dragan's row says nothing of his. */
     expect(scopeSaid(window)).toBe('U pregledu: 6 stavki, 5 takmičara, iz "Zahteva akciju" (vrste: Biografije, Fotografije)')
-    expect(window).toHaveTextContent('Fotografija: Stevan Ilić, 000003: slika se ne može učitati, pa se ne može ni odobriti.')
+    expect(window).toHaveTextContent('Fotografija: Stevan Ilić, 000003: fotografija se ne može učitati, pa se ne može ni odobriti.')
     expect(shown(window)).toEqual([NB_JOVANA, NB_PETAR, NB_ANA])
     await press(window, 'Pregledane (3), dalje')
     expect(shown(window)).toEqual([NP_ANOTHER, NP_ANA])
@@ -358,7 +358,7 @@ describe('an item', () => {
     await press(window, ONWARD)
 
     const photo = itemOf(window, NP_ANA)
-    const picture = within(photo).getByRole('img', { name: 'Slika koju je poslao Ana Kovač, sa uokvirenim delom koji će se videti' })
+    const picture = within(photo).getByRole('img', { name: 'Fotografija koju je poslao Ana Kovač, sa uokvirenim delom koji će se videti' })
     const link = within(photo).getByRole('link')
     const frame = must(photo.querySelector<HTMLElement>('.crop__frame'), 'the circle')
 
@@ -367,10 +367,10 @@ describe('an item', () => {
     expect(photo.querySelector('.crop__shade')).not.toBeNull()
     /* The circle of the member and not of another item: half of the picture, in its lower left. */
     expect([frame.style.inlineSize, frame.style.insetInlineStart, frame.style.insetBlockStart]).toEqual(['50%', '12.5%', '37.5%'])
-    expect(photo.querySelector<HTMLElement>('.crop__picture')?.style.maxBlockSize).toBe('20rem')
+    expect(photo.querySelector<HTMLElement>('.crop__picture')?.style.maxBlockSize).toBe('var(--group-photo-tallest)')
     /* Nothing moves the circle here, and the item says where it is moved. */
     expect(within(photo).queryByRole('slider')).toBeNull()
-    expect(photo).toHaveTextContent('Ako treba da se pomeri, preskoči fotografiju i odobri je u prozoru "Moderacija profila".')
+    expect(photo).toHaveTextContent('Ako treba da se pomeri, preskoči fotografiju, pa je odobri u prozoru "Moderacija profila".')
 
     const pressed = vi.fn((event: Event) => event.preventDefault())
 
@@ -413,13 +413,24 @@ describe('a photograph', () => {
     fireEvent.load(pictureOf(window, '712'))
     expect(within(window).getByRole('button', { name: 'Pregledane (1), dalje' })).toBeInTheDocument()
     fireEvent.error(pictureOf(window, '711'))
-    expect(itemOf(window, NP_ANA)).toHaveTextContent('Slika se ne može učitati, pa se ne može ni odobriti.')
-    expect(itemOf(window, NP_ANA)).not.toHaveTextContent('Krug')
+    expect(itemOf(window, NP_ANA)).toHaveTextContent('Fotografija se ne može učitati, pa se ne može ni odobriti.')
+    expect(itemOf(window, NP_ANA)).not.toHaveTextContent(/Krug|Odbijanje/)
     await press(window, 'Pregledane (1), dalje')
-    expect(window).toHaveTextContent(`${NP_ANA}: slika se ne može učitati, pa se ne može ni odobriti.`)
+    expect(window).toHaveTextContent(`${NP_ANA}: fotografija se ne može učitati, pa se ne može ni odobriti.`)
     await press(window, 'Odobri sve pregledane (4)')
     await within(window).findByText('Završeno.')
     expect(idsSent(server.asked)).toEqual(['702', '703', '701', '712'])
+  }, SLOW)
+
+  it('that had not arrived by the press is not made ready, and says so in the word of this screen', async () => {
+    theServer({ rows: rowsOf(ANA), queue: queueOf(B_ANA, P_ANA) })
+    await opened()
+
+    const window = await theWindow()
+
+    await toTheConfirmation(window)
+    expect(window).toHaveTextContent(`${NP_ANA}: fotografija nije stigla do pritiska na "Pregledane".`)
+    expect(within(window).getByRole('button', { name: 'Odobri sve pregledane (1)' })).toBeInTheDocument()
   }, SLOW)
 })
 

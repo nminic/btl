@@ -254,6 +254,51 @@ const TEAM_SCREENS = EVERY_SCREEN.map((one) => ({
   path: `${one.path.slice(0, 4)}administracija/timovi?prikaz=akcija`,
 }))
 
+/** Every word of the items on the screen, in the places asked, that stands on more than one line, and how many were asked. A word with an
+ *  address or a hyphen in it may break, and one wider than the whole card, which no layout holds on a line. */
+async function wordsBrokenByTheirLetters(page: Page, places: string) {
+  return page.evaluate((asked) => {
+    const here = '.group-review__item:not(.group-review__item--away) .group-review__card'
+    const found: string[] = []
+    const pen = document.createElement('canvas').getContext('2d')
+    let count = 0
+
+    for (const place of document.querySelectorAll(`${here} ${asked}`)) {
+      const walker = document.createTreeWalker(place, NodeFilter.SHOW_TEXT)
+
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        for (const word of (node.textContent ?? '').matchAll(/\S+/g)) {
+          const card = place.closest('.group-review__card')
+          const style = getComputedStyle(node.parentElement ?? place)
+
+          if (pen !== null) {
+            pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+          }
+
+          if (/[./-]/.test(word[0].slice(0, -1)) || (pen?.measureText(word[0]).width ?? 0) > (card?.clientWidth ?? 0)) {
+            continue
+          }
+
+          const range = document.createRange()
+
+          range.setStart(node, word.index)
+          range.setEnd(node, word.index + word[0].length)
+
+          if (range.getClientRects().length > 0) {
+            count += 1
+
+            if (range.getClientRects().length > 1) {
+              found.push(word[0])
+            }
+          }
+        }
+      }
+    }
+
+    return { asked: count, found }
+  }, places)
+}
+
 for (const { at, path, open, onward, approve } of TEAM_SCREENS) {
   test(`the group review of the teams holds whole items and circles of one size, ${path.slice(1, 3)}, at ${label(at)}`, async ({ open: openThe }) => {
     const { page } = await openThe(at, path, '.team-table table tbody tr', TEAMS_SAMPLE)
@@ -344,46 +389,7 @@ for (const { at, path, open, onward, approve } of TEAM_SCREENS) {
       /* NO WORD OF WHAT IS SAID OF A TEAM IS BROKEN BY ITS LETTERS, at 200% on a telephone among them („Mes/to”, „Vard/arski”; the
          review of PR 967, S2). A word with an address or a hyphen in it may break, and one wider than the whole card,
          which no layout holds on a line. */
-      const broken = await page.evaluate(() => {
-        const here = '.group-review__item:not(.group-review__item--away) .group-review__card'
-        const found: string[] = []
-        const pen = document.createElement('canvas').getContext('2d')
-        let asked = 0
-
-        for (const place of document.querySelectorAll(`${here} :is(dt, dd, th, td, .group-review__team)`)) {
-          const walker = document.createTreeWalker(place, NodeFilter.SHOW_TEXT)
-
-          for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-            for (const word of (node.textContent ?? '').matchAll(/\S+/g)) {
-              const card = place.closest('.group-review__card')
-              const style = getComputedStyle(node.parentElement ?? place)
-
-              if (pen !== null) {
-                pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
-              }
-
-              if (/[./-]/.test(word[0].slice(0, -1)) || (pen?.measureText(word[0]).width ?? 0) > (card?.clientWidth ?? 0)) {
-                continue
-              }
-
-              const range = document.createRange()
-
-              range.setStart(node, word.index)
-              range.setEnd(node, word.index + word[0].length)
-
-              if (range.getClientRects().length > 0) {
-                asked += 1
-
-                if (range.getClientRects().length > 1) {
-                  found.push(word[0])
-                }
-              }
-            }
-          }
-        }
-
-        return { asked, found }
-      })
+      const broken = await wordsBrokenByTheirLetters(page, ':is(dt, dd, th, td, .group-review__team)')
 
       words += broken.asked
       expect(broken.found, 'a word is broken by its letters').toEqual([])
@@ -423,6 +429,180 @@ for (const { at, path, open, onward, approve } of TEAM_SCREENS) {
     expect(labelled, 'the five fields of the one change, each changed').toBe(10)
     expect(words, 'no word was asked whether it broke').toBeGreaterThanOrEqual(60)
     expect(warned, 'the member of two proposals and the two of one name are each told').toBe(4)
+    await expect(page.getByRole('dialog').getByRole('button', { name: approve })).toContainText('(6)')
+  })
+}
+
+/**
+ * THE SAME WINDOW OPENED FROM „TAKMIČARI” (22.12.2026): the words of a biography, and the photograph with the circle the member
+ * drew on it. The owner, 27.09.2026: „Moderator mora da vidi sliku koju odobrava, i to kao isečak sa zatamnjenim ostatkom, a
+ * ostatak se nazire.” So of a picture taller than the screen and of one wider than it, the whole picture and the whole circle
+ * stand inside of the place kept for it, and that place is of one height before and after the picture came (or the groups would
+ * be laid out again under the hand).
+ */
+const PROFILE_ITEM = WAITING.find((one) => one.queue === 'profiles') ?? {}
+const SERVED_ROSTER: { competitors: Record<string, unknown>[] } = JSON.parse(readFileSync(join(MOCK, 'roster.json'), 'utf-8'))
+const person = (at: number, lastName: string, ...kinds: string[]) => ({
+  ...SERVED_ROSTER.competitors[3],
+  competitorId: 700 + at,
+  memberNumber: `0007${String(at).padStart(2, '0')}`,
+  firstName: 'Aleksandra',
+  lastName,
+  bio: kinds.includes('bio') ? 'waiting' : 'none',
+  photo: kinds.includes('photo') ? 'waiting' : 'none',
+  tasks: kinds.map((kind) => ({ kind, since: '2026-12-01' })),
+})
+const profileItem = (id: number, at: number, lastName: string, over: Record<string, unknown>) => ({
+  ...PROFILE_ITEM,
+  id: String(id),
+  date: '2026-07-01',
+  memberNumber: `0007${String(at).padStart(2, '0')}`,
+  who: `Aleksandra ${lastName}`,
+  photoId: null,
+  crop: null,
+  ...over,
+})
+const LONG_SURNAME = 'Karađorđević Šumadijsko-pomoravska'
+const PROFILES_SAMPLE: Answers = {
+  ...SAMPLE,
+  '/api/roster': {
+    ...SERVED_ROSTER,
+    competitors: [person(1, LONG_SURNAME, 'bio', 'photo'), person(2, 'Đurić', 'bio'), person(3, 'Nikolajević', 'bio', 'photo'), person(4, 'Perišić', 'photo'), ...SERVED_ROSTER.competitors],
+  },
+  '/api/verification': [
+    ...WAITING,
+    profileItem(971, 1, LONG_SURNAME, { kind: 'bio', body: 'Rekreativka iz Sremske Kamenice.\n\nVolim blato i duge uspone.' }),
+    profileItem(972, 2, 'Đurić', { kind: 'bio', body: LONG_WORDS }),
+    profileItem(973, 3, 'Nikolajević', { kind: 'bio', body: 'Trčim od 2015.' }),
+    profileItem(981, 1, LONG_SURNAME, { kind: 'photo', photoId: 21, crop: { x: 0.5, y: 0, size: 1 } }),
+    profileItem(982, 3, 'Nikolajević', { kind: 'photo', photoId: 22, crop: { x: 1, y: 1, size: 0.5 } }),
+    profileItem(983, 4, 'Perišić', { kind: 'photo', photoId: 23, crop: { x: 0, y: 0.5, size: 1 } }),
+  ],
+}
+/** Upright, square and lying down, each of the size a telephone or a camera makes. */
+const PICTURE_OF: Record<string, [number, number]> = { 21: [1080, 2400], 22: [2000, 2000], 23: [4000, 1500] }
+const pictured = ([width, height]: [number, number]) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(height)}" viewBox="0 0 ${String(width)} ${String(height)}"><rect width="100%" height="100%" fill="rgb(40,120,200)"/><circle cx="50%" cy="50%" r="20%" fill="rgb(240,200,120)"/></svg>`
+/** Where the pictures of the window are kept, only when the folder is named. */
+const PICTURES = process.env.BTL_GROUP_PICTURES
+
+for (const { at, path: address, open, onward, approve } of EVERY_SCREEN) {
+  const path = `${address.slice(0, 4)}administracija/takmicari?prikaz=akcija`
+
+  test(`the group review of the competitors shows the whole picture with its circle in a place of one height, ${path.slice(1, 3)}, at ${label(at)}`, async ({ open: openThe }) => {
+    const { page } = await openThe(at, path, 'table.two-lines__table tbody tr', PROFILES_SAMPLE)
+    let release = (): void => undefined
+    const held = new Promise<void>((go) => {
+      release = go
+    })
+    const picture = async (name: string) => {
+      if (PICTURES !== undefined) {
+        await page.screenshot({ path: join(PICTURES, `${name}-${path.slice(1, 3)}-${String(at.width)}-${String(at.text)}.png`) })
+      }
+    }
+
+    await page.route('**/api/verification/*/photo*', async (route) => {
+      await held
+      await route.fulfill({
+        status: 200,
+        contentType: 'image/svg+xml',
+        body: pictured(PICTURE_OF[new URL(route.request().url()).searchParams.get('photo') ?? ''] ?? [1, 1]),
+      })
+    })
+    await picture('spisak')
+    await page.getByRole('button', { name: open, exact: true }).click()
+    await page.locator('.group-review__group').waitFor({ state: 'visible' })
+    await page.evaluate(async () => {
+      await document.fonts.ready
+    })
+
+    const photographs = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('.group-review__photo')].map((one) => {
+          const box = (selector: string) => {
+            const { left, top, right, bottom, width, height } = (one.querySelector(selector) ?? one).getBoundingClientRect()
+
+            return { left, top, right, bottom, width, height }
+          }
+          const img = one.querySelector('img')
+
+          return {
+            natural: img === null || img.naturalHeight === 0 ? 0 : img.naturalWidth / img.naturalHeight,
+            place: box('.group-review__photo-place'),
+            picture: box('img'),
+            circle: box('.crop__frame'),
+            circles: one.querySelectorAll('.crop__frame').length,
+          }
+        }),
+      )
+    const itemHeights = () => page.evaluate(() => [...document.querySelectorAll('[data-group-item]')].map((one) => one.getBoundingClientRect().height))
+    const before = await itemHeights()
+
+    expect(before, 'the six items of the four people').toHaveLength(6)
+    release()
+    await expect
+      .poll(async () => (await photographs()).filter((one) => one.natural > 0 && one.circles === 1).length, { message: 'the pictures and their circles never came' })
+      .toBe(3)
+
+    for (const [nth, height] of (await itemHeights()).entries()) {
+      expect(Math.abs(height - (before[nth] ?? 0)), 'an item changed its height as the picture came').toBeLessThanOrEqual(0.5)
+    }
+
+    for (const [nth, one] of (await photographs()).entries()) {
+      expect(Math.abs(one.picture.width / one.picture.height - one.natural), `picture ${String(nth)} is not drawn in its own shape`).toBeLessThanOrEqual(0.02)
+      /* As large as its place lets it be: it reaches the one end of it or the other. */
+      expect(Math.min(one.place.width - one.picture.width, one.place.height - one.picture.height), `picture ${String(nth)} is smaller than its place lets it be`).toBeLessThanOrEqual(1)
+
+      for (const [what, inside, around] of [['picture', one.picture, one.place], ['circle', one.circle, one.picture]] as const) {
+        expect(inside.left, `the ${what} ${String(nth)} leaves its place on the left`).toBeGreaterThanOrEqual(around.left - 1)
+        expect(inside.right, `the ${what} ${String(nth)} leaves its place on the right`).toBeLessThanOrEqual(around.right + 1)
+        expect(inside.top, `the ${what} ${String(nth)} leaves its place above`).toBeGreaterThanOrEqual(around.top - 1)
+        expect(inside.bottom, `the ${what} ${String(nth)} leaves its place below`).toBeLessThanOrEqual(around.bottom + 1)
+      }
+
+      expect(Math.abs(one.circle.width - one.circle.height), 'the circle is not round').toBeLessThanOrEqual(1)
+    }
+
+    let words = 0
+    let seen = 0
+
+    for (let step = 0; step < 20; step += 1) {
+      const read = await readTheWindow(page)
+
+      expect(read.sideways, 'the page scrolls sideways under the window').toBe(0)
+      expect(read.groupSideways, 'the group scrolls sideways').toBeLessThanOrEqual(0)
+      expect(read.left).toBeGreaterThanOrEqual(0)
+      expect(read.right).toBeLessThanOrEqual(read.viewport + 0.5)
+
+      if (read.heights.length > 1) {
+        expect(read.heights.reduce((sum, one) => sum + one, 0), 'a group of several items is taller than its room').toBeLessThanOrEqual(read.room + 0.5)
+      }
+
+      const broken = await wordsBrokenByTheirLetters(page, ':is(.group-review__who, .pending__body, .group-review__circle)')
+
+      words += broken.asked
+      expect(broken.found, 'a word is broken by its letters').toEqual([])
+
+      for (const one of at.text === 100 ? read.buttons : []) {
+        expect(one.cut, `„${one.words}” is cut`).toBe(false)
+        expect(one.spare, `„${one.words}” leaves ${one.spare.toFixed(1)}px in its row`).toBeGreaterThanOrEqual(8)
+        expect(one.out, `„${one.words}” pokes out of its row`).toBeLessThanOrEqual(0.5)
+      }
+
+      seen += read.heights.length
+      await picture(`grupa-${String(step + 1)}`)
+
+      const next = page.getByRole('dialog').getByRole('button', { name: onward })
+
+      if ((await next.count()) === 0) {
+        break
+      }
+
+      await answer(next)
+    }
+
+    expect(seen, 'the groups showed each of the six items once').toBe(6)
+    expect(words, 'no word was asked whether it broke').toBeGreaterThanOrEqual(60)
     await expect(page.getByRole('dialog').getByRole('button', { name: approve })).toContainText('(6)')
   })
 }
@@ -700,16 +880,20 @@ const THIRTY_ONE_RUNS = Array.from({ length: 31 }, (_, at) => ({ ...RUNS[0], id:
 const THIRTY_ONE_TEAMS = Array.from({ length: 31 }, (_, at) =>
   teamItem(800 + at, { date: '2026-07-01', memberNumber: `0008${String(10 + at)}`, subject: `Tim broj ${String(800 + at)}`, body: LONG_WORDS + LONG_WORDS }),
 )
+const THIRTY_ONE_PROFILES = Array.from({ length: 31 }, (_, at) => profileItem(1000 + at, 10 + at, 'Đurić', { kind: 'bio', body: LONG_WORDS + LONG_WORDS }))
+/* Every one of the thirty one stands in the list, also where the queue holds one of them. */
+const THIRTY_ONE_PEOPLE = { ...SERVED_ROSTER, competitors: Array.from({ length: 31 }, (_, at) => person(10 + at, 'Đurić', 'bio')) }
 const ONE_LINE: { screen: string; queue: unknown[]; path: string; row: string; kind: string }[] = [
   { screen: 'događaji', queue: THIRTY_ONE_RUNS, path: '/sr/administracija/dogadjaji?prikaz=akcija', row: '.event-table__table tbody tr', kind: 'Prijave' },
   { screen: 'timovi', queue: THIRTY_ONE_TEAMS, path: '/sr/administracija/timovi?prikaz=akcija', row: '.team-table table tbody tr', kind: 'Novi timovi' },
+  { screen: 'takmičari', queue: THIRTY_ONE_PROFILES, path: '/sr/administracija/takmicari?prikaz=akcija', row: 'table.two-lines__table tbody tr', kind: 'Biografije' },
 ]
 
 for (const { screen, queue, path, row, kind } of ONE_LINE) {
   for (const width of [360, 1280]) {
     test(`the groups of a review of ${screen} at ${String(width)}px: ${width === 360 ? 'one line, and the button where one group leaves it' : 'the whole list'}`, async ({ open: openThe }) => {
       const read = async (waiting: unknown[]) => {
-        const { page } = await openThe({ width, text: 100, height: 812 }, path, row, { ...SAMPLE, '/api/verification': waiting })
+        const { page } = await openThe({ width, text: 100, height: 812 }, path, row, { ...SAMPLE, '/api/roster': THIRTY_ONE_PEOPLE, '/api/verification': waiting })
 
         await page.getByRole('button', { name: 'Odobri sve', exact: true }).click()
         await page.locator('.group-review__group').waitFor({ state: 'visible' })

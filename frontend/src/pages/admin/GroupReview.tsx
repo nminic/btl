@@ -82,6 +82,9 @@ export type ScreenOfAReview<T extends Reviewed> = {
   /** Who an item is of, where the head counts the people beside the items („5 stavki, 4 takmičara”), since one of them may have
       more than one; left out where it counts the items alone. */
   whose?: (task: Reviewed) => string
+  /** Why an item whose picture failed, or had not arrived, was not made ready, where the screen calls it by another word than
+      „slika” („fotografija” on „Takmičari”). */
+  pictureWhy?: { failed: string; late: string }
   /** Who sent an item and when. */
   sentBy: (task: T) => string
   /** The facts of an item, whole. */
@@ -387,6 +390,7 @@ export function GroupReviewWindow<T extends Reviewed>({
   const present = new Set(held.map((task) => task.kind))
   const kindsInScope = screen.kinds.filter((kind) => present.has(kind))
   const kindsSaid = kindsInScope.map(screen.kindName).join(', ')
+  const pictureWhy = screen.pictureWhy ?? { failed: t('groupReview.barredWhy.pictureFailed'), late: t('groupReview.barredWhy.pictureLate') }
   /** The lines of „Ne može u grupu”: what was barred at the opening, and what could not be made ready since. */
   const cannot: { key: string; line: string }[] = [
     ...barred.map(({ task, why }) => ({
@@ -399,9 +403,7 @@ export function GroupReviewWindow<T extends Reviewed>({
           key: task.item.id,
           line: t('groupReview.barredLine', {
             name: nameOf(task),
-            why: t(
-              cardPictureOf(task.item, proofs) === 'failed' ? 'groupReview.barredWhy.pictureFailed' : 'groupReview.barredWhy.pictureLate',
-            ),
+            why: pictureWhy[cardPictureOf(task.item, proofs) === 'failed' ? 'failed' : 'late'],
           }),
         }))),
   ]

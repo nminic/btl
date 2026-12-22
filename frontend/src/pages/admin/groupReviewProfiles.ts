@@ -66,7 +66,7 @@ export function scopeOfProfiles(tasks: readonly ProfileTask[]): ScopeOfProfiles 
     if (kind === 'bio') {
       fit.push({ kind, item })
     } else if (item.photoId === null) {
-      barred.push({ task: { kind, item }, why: 'groupReview.barredWhy.pictureFailed' })
+      barred.push({ task: { kind, item }, why: 'groupReview.barredWhy.photoFailed' })
     } else {
       fit.push({ kind, item, photoId: item.photoId })
     }

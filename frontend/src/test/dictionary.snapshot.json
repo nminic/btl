@@ -3069,7 +3069,9 @@
       "bio": "Biografija",
       "photo": "Fotografija"
     },
-    "circleNote": "Krug je onakav kakav je poslao član. Ako treba da se pomeri, preskoči fotografiju i odobri je u prozoru \"Moderacija profila\".",
+    "photoAlt": "Fotografija koju je poslao {who}, sa uokvirenim delom koji će se videti",
+    "photoUnavailable": "Fotografija se ne može učitati, pa se ne može ni odobriti.",
+    "circleNote": "Krug stoji kako ga je član namestio. Ako treba da se pomeri, preskoči fotografiju, pa je odobri u prozoru \"Moderacija profila\".",
     "itemName": "{kind}: {who}, {subject}",
     "newLogo": "Novi logo: {team}",
     "clash": {
@@ -3137,7 +3139,9 @@
       "authorUnknown": "rezultati nisu učitani, pa se ne zna da li autor ima odobren rezultat.",
       "countedUnknown": "uračunati rezultat nije učitan.",
       "pictureFailed": "slika se ne može učitati, pa se ne može ni odobriti.",
-      "pictureLate": "slika nije stigla do pritiska na \"Pregledane\"."
+      "pictureLate": "slika nije stigla do pritiska na \"Pregledane\".",
+      "photoFailed": "fotografija se ne može učitati, pa se ne može ni odobriti.",
+      "photoLate": "fotografija nije stigla do pritiska na \"Pregledane\"."
     }
   }
 }

@@ -3069,7 +3069,9 @@
       "bio": "Bio",
       "photo": "Photo"
     },
-    "circleNote": "The circle is as the member sent it. If it needs to move, skip the photo and approve it in the \"Profile moderation\" window.",
+    "photoAlt": "The photo sent by {who}, with the part that will be seen framed",
+    "photoUnavailable": "The photo cannot be loaded, so it cannot be approved either.",
+    "circleNote": "The circle is where the member set it. If it needs to move, skip the photo and approve it in the \"Profile moderation\" window.",
     "itemName": "{kind}: {who}, {subject}",
     "newLogo": "New logo: {team}",
     "clash": {
@@ -3137,7 +3139,9 @@
       "authorUnknown": "the results have not loaded, so it is not known whether the author has an approved result.",
       "countedUnknown": "the counted result has not loaded.",
       "pictureFailed": "the picture cannot be loaded, so it cannot be approved either.",
-      "pictureLate": "the picture had not arrived when \"Reviewed\" was pressed."
+      "pictureLate": "the picture had not arrived when \"Reviewed\" was pressed.",
+      "photoFailed": "the photo cannot be loaded, so it cannot be approved either.",
+      "photoLate": "the photo had not arrived when \"Reviewed\" was pressed."
     }
   }
 }

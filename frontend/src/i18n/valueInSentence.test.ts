@@ -514,6 +514,7 @@ describe('a sentence with a value put into it', () => {
       'groupReview.newLogo',
       'groupReview.next',
       'groupReview.people',
+      'groupReview.photoAlt',
       'groupReview.ready',
       'groupReview.retry',
       'groupReview.reviewed',

@@ -237,9 +237,11 @@
 }
 
 /* THE PHOTOGRAPH OF A PROFILE, whole, and beside it where its circle is moved; under it where there is no room. Its place is as
-   tall as the picture may be (20rem, `GroupReviewOfCompetitors.tsx`), before the picture arrives and after, so a picture of any
+   tall as the picture may be (one number, which `GroupReviewOfCompetitors.tsx` hands to the picture by its name), before the picture arrives and after, so a picture of any
    shape leaves the height of its item as it was. */
 .group-review__photo {
+  --group-photo-tallest: 20rem;
+
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -247,9 +249,9 @@
 }
 
 .group-review__photo-place {
-  flex: 0 1 20rem;
+  flex: 0 1 var(--group-photo-tallest);
   min-inline-size: 0;
-  min-block-size: 20rem;
+  min-block-size: var(--group-photo-tallest);
 }
 
 .group-review__photo-whole {
