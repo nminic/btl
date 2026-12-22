@@ -185,10 +185,17 @@ const SHEETS: Sheet[] = [
   },
   {
     draws: 'pages/admin/EntityEditor.tsx',
-    /* NO WIDTH WHERE A PRESS FROM THE OPENER LANDS ON THE QUESTION, since phase 4 of „Događaji”: the form is the window „Podaci
-       događaja”, and the question stands over the window and not over „Sačuvaj” (measured 21.12.2026 at 360 at 100% and 200%,
-       768 and 1280: no press lands). It stood at 360px and 200% text over the old screen. What is still asked is that the
-       question answers nothing to a second press at once and does later, which is the half every row asks. */
+    /* The question stands over the window „Podaci događaja” and not over the page, so where the opener meets a button of it
+       turns on the height of the window: at 360px and 200% text a window 900px high puts „Sačuvaj” under both of its buttons,
+       and the telephone's own 800 under none (measured 22.12.2026; the row had no `reaches` from phase 4 of „Događaji” on,
+       review of PR 960, N2). The screens are those of every row, with that one made taller. */
+    at: [
+      { width: 360, text: 100 },
+      { width: 360, text: 200, height: 900 },
+      { width: 768, text: 100 },
+      { width: 1280, text: 100, height: 600 },
+    ],
+    reaches: { width: 360, text: 200, height: 900 },
     path: '/sr/administracija/dogadjaji?izmena=309',
     ready: '.entity-editor',
     answers: { '/api/me': ADMIN, '/api/events': sample('events'), '/api/races': sample('races'), '/api/results': sample('results') },
