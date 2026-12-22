@@ -548,7 +548,7 @@ describe('the price list', () => {
       )
 
       /* What every row of „Takmičari” owes is worked out from this price. */
-      expect(await screen.findByText('Cena je sačuvana.')).toBeVisible()
+      await screen.findByRole('status', { name: 'Sačuvano' })
       expect(timesDropped('roster'), 'the list of „Takmičari” was not dropped').toBe(dropped + 1)
 
       /* THE ADDRESS CARRIES THE KEY OF THE ROW AND NOT A NUMBER. `GET /api/pricing`
