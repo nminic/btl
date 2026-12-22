@@ -398,6 +398,10 @@ class TeamJoiningWriteApiTest {
 		assertThat(invite(THE_TEAM, asking(ME), LEADER).getStatus())
 				.as("one that ended with 2027 is a member who has no team in 2028")
 				.isEqualTo(201);
+		assertThat(db.sql("select season from team_invitation where competitor_id = " + who()).param(ME)
+				.query(Integer.class).single())
+				.as("the invitation names the season being run, not the next one")
+				.isEqualTo(2028);
 	}
 
 	/**
