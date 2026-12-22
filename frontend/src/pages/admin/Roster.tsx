@@ -398,7 +398,7 @@ export function Roster() {
                 {nonEmpty(fitNow) && (
                   <button
                     type="button"
-                    className="button button--secondary"
+                    className="button button--secondary roster__group-review"
                     onClick={() =>
                       setGroup({
                         scope: { fit: fitNow, barred: scopeNow.barred },
