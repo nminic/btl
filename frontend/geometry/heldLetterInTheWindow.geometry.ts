@@ -191,8 +191,9 @@ for (const at of SCREENS) {
  * the queue gives the focus to the next card from an effect that may run before the frame, and an O pressed in that moment
  * approved the second comment in 5 of 20 tries), and one pressed from the first frame asked for once the next report stands
  * is not heard either: the second frame of the window is what the gate waits for, and a gate of one frame lets it through
- * (in the comments that is held by `halfASecondFromANewItem.geometry.ts`, „an O asked for in the frame after the next comment
- * stands is not heard”; the first-frame case below, asked of a report, passes under a gate of one frame).
+ * (asked of the gate of the work list's window; the comments of an event have a gate of their own, `useTheLettersOfAQueue`,
+ * whose one frame is held by `halfASecondFromANewItem.geometry.ts`, „an O asked for in the frame after the next comment
+ * stands is not heard”).
  */
 /** The event of the first race that has a result, as the work list of the reviewer's probe took it. */
 const COMMENT_EVENT = (() => {
