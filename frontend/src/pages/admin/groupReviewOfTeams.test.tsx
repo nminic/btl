@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fittedTo } from '../../components/fitted'
 import { clearResourceCache } from '../../data/client'
 import { forgetTheTeamTableChoice } from '../../session/theTeamTableChoiceOfTheReader'
 import { must } from '../../test/at'
@@ -52,7 +55,7 @@ const E1 = waiting('611', '2026-12-09', { kind: 'teamEdit', subjectId: '3', memb
 const DUNAV = must(servedTeams.find((one) => one.id === 1), 'team 1')
 const E2 = waiting('612', '2026-12-08', { kind: 'teamEdit', subjectId: '1', memberNumber: '000001', who: 'Vladan Đurišić', subject: DUNAV.name, city: DUNAV.city, country: DUNAV.country, body: 'Samo nove reči.', link: DUNAV.link ?? '' })
 const L1 = waiting('621', '2026-12-02', { kind: 'teamLogo', subjectId: '2', memberNumber: '000005', who: 'Bogoljub Nikolajević', subject: 'Nišavski maraton klub', photoId: 17, crop: CROP })
-const L2 = waiting('622', '2026-12-03', { kind: 'teamLogo', subjectId: '1', memberNumber: '000001', who: 'Vladan Đurišić', subject: DUNAV.name, photoId: 18 })
+const L2 = waiting('622', '2026-12-03', { kind: 'teamLogo', subjectId: '1', memberNumber: '000001', who: 'Vladan Đurišić', subject: DUNAV.name, photoId: 18, crop: CROP })
 /* A name the league has already: barred. */
 const TAKEN = waiting('609', '2026-12-01', { memberNumber: '000010', who: 'Miloje Stanojlović', subject: 'dunavski trkači' })
 
@@ -349,9 +352,37 @@ describe('what an item shows', () => {
     const fresh = within(none).getByRole('img', { name: 'Novi logo: Nišavski maraton klub' })
 
     expect(fresh).toHaveAttribute('src', '/api/verification/621/photo?photo=17')
-    expect(fresh.getAttribute('style')).toMatch(/200%|scale|width/)
+    expect(fresh).toHaveStyle(fittedTo(CROP))
     expect(fresh).not.toHaveAttribute('loading')
+
+    /* Of the team that has one already, the new one is still the new one, in the member's circle and not in the team's. */
+    const other = within(some).getByRole('img', { name: `Novi logo: ${DUNAV.name}` })
+
+    expect(DUNAV.crop).not.toEqual(CROP)
+    expect(other).toHaveAttribute('src', '/api/verification/622/photo?photo=18')
+    expect(other).toHaveStyle(fittedTo(CROP))
     expect(within(none).getByRole('link', { name: 'Novi logo: Nišavski maraton klub' })).toHaveAttribute('href', '/api/verification/621/photo?photo=17')
+  }, SLOW)
+})
+
+describe('a skipped item', () => {
+  it('is dimmed whole, whatever its kind: its facts wear the class the sheet dims', async () => {
+    theServer({ queue: () => [P1, E1, L1] })
+    await opened()
+
+    const window = await theWindow()
+    const sheet = readFileSync(join(process.cwd(), 'src/pages/admin/GroupReview.css'), 'utf-8')
+    const dimmed = /([^{}]+)\{\s*opacity: 0\.55;\s*\}/.exec(sheet.replace(/\/\*[\s\S]*?\*\//g, ''))?.[1]?.split(',').map((one) => one.trim()) ?? []
+
+    for (const [name, words] of [[N1, 'Timočka družina'], [NE1, 'Trčimo i noću.'], [NL1, 'Traži']] as const) {
+      await press(window, `Preskoči: ${name}`)
+
+      const facts = dimmed.flatMap((one) => [...itemOf(window, name).parentElement?.querySelectorAll(one) ?? []])
+
+      expect(facts, name).toHaveLength(1)
+      expect(facts[0]).toHaveTextContent(words)
+      await press(window, 'Dalje')
+    }
   }, SLOW)
 })
 

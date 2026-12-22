@@ -93,15 +93,9 @@ export function scopeOfTeams(tasks: readonly TeamTask[], teams: Team[], members:
   return { fit, barred }
 }
 
-/** The address of a page an item would take once approved, or nothing where it takes none it does not already have. */
+/** The address of the page an item asks for by its name, or nothing for a logo, which asks for none. */
 function addressItAsksFor(task: TeamReviewTask): string | null {
-  if (task.kind === 'logo') {
-    return null
-  }
-
-  const asked = addressOf(task.item.subject)
-
-  return task.kind === 'edit' && asked === addressOf(task.team.name) ? null : asked
+  return task.kind === 'logo' ? null : addressOf(task.item.subject)
 }
 
 /** Two items of which only one can pass: the ground they meet on, the others, and the first of them all in the order they are sent in. */
@@ -110,7 +104,8 @@ export type Clash = { on: 'member' | 'name'; others: readonly TeamReviewTask[]; 
 /**
  * WHICH ITEMS OF THE REVIEW CANNOT PASS TOGETHER WITH THIS ONE (owner, 22.12.2026, (a)): another proposal of the same member, who
  * may found one team, and another item that asks for the same name, a change of a team's name among them. The same name is the
- * same address and not the same letters, as everywhere on the portal (`addressOf`). A change that keeps its name asks for none.
+ * same address and not the same letters, as everywhere on the portal (`addressOf`). A change that keeps its team's name meets nobody:
+ * whoever else asked for that name is barred (`refusal`), and a team has one change waiting (`TeamWriteApi.askForAChange`).
  *
  * <p>Read over everything the review holds and in its order, which is the order of the sending, so two items that stand in two
  * groups are told of each other. What was passed over is deliberately not read here: the sentence says „prva po redu koja nije

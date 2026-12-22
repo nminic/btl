@@ -126,7 +126,6 @@ export function TeamTable() {
   const [group, setGroup] = useState<{
     scope: { fit: NonEmpty<TeamReviewTask>; barred: ScopeOfTeams['barred'] }
     ids: ReadonlySet<string>
-    teams: readonly Team[]
   } | null>(null)
   const inAction = ready === null || operational !== 'action' ? [] : tasksInView(lines, ready[1], term, kinds)
   const scopeNow: ScopeOfTeams = ready === null ? { fit: [], barred: [] } : scopeOfTeams(inAction, ready[0], ready[1])
@@ -316,7 +315,7 @@ export function TeamTable() {
                     type="button"
                     className="button button--secondary"
                     onClick={() =>
-                      setGroup({ scope: { fit: fitNow, barred: scopeNow.barred }, ids: new Set(inAction.map((task) => task.item.id)), teams })
+                      setGroup({ scope: { fit: fitNow, barred: scopeNow.barred }, ids: new Set(inAction.map((task) => task.item.id)) })
                     }
                   >
                     {t('groupReview.open')}
@@ -360,12 +359,12 @@ export function TeamTable() {
         }}
       </Resource>
       {/* OUTSIDE OF THE THREE LISTS, which are read again after a sending: a list that could not be read then would take the window,
-          and what became of each item in it, off the screen. The teams of the opening stand in for a list that is not there. */}
+          and what became of each item in it, off the screen. Each item holds its team as it was at the opening, for a list that is not there. */}
       {group !== null && (
         <GroupReviewOfTeams
           scope={group.scope}
           arrived={arrived}
-          teams={ready === null ? group.teams : ready[0]}
+          teams={ready === null ? [] : ready[0]}
           onClose={() => {
             setGroup(null)
             theReviewClosed()
