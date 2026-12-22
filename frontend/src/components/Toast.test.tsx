@@ -167,6 +167,22 @@ describe('the bubble that says how an action went', () => {
     press('Skloni')
 
     expect(screen.queryByText('Sačuvano.')).not.toBeInTheDocument()
+    /* Not only the words: the box itself goes, or an empty bubble stands over the page (review of PR 935, S1). */
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('runs no clock while there is nothing to count down: before anything is said, after it has gone and after it was taken away', () => {
+    render(<Harness first="Sačuvano." second="Odbijeno." />)
+    expect(vi.getTimerCount()).toBe(0)
+
+    press('Reci prvo')
+    expect(vi.getTimerCount()).toBe(1)
+    wait(TOAST_MILLISECONDS)
+    expect(vi.getTimerCount()).toBe(0)
+
+    press('Reci drugo')
+    press('Skloni')
+    expect(vi.getTimerCount()).toBe(0)
   })
 })
 

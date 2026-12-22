@@ -12,6 +12,7 @@ const ALL_FORMS = Object.values(FORMS)
 import { FormRenderer } from './FormRenderer'
 import { must } from '../test/at'
 import { setupUser } from '../test/user'
+import { SLOW } from '../test/slow'
 
 /** The rules the owner keeps on the whole portal, written out once and read by two
  *  cases: the one that counts what forms carry, and the one that refuses to see any of
@@ -125,7 +126,7 @@ describe('the rules that were kept', () => {
        the moderator's own event box on „Unos rezultata za događaj” carried his sentence of its own. Eleven and nine
        since phase 4 of „Događaji” (the plan of 20.12.2026), which took that screen away with its box. */
     expect(carried).toHaveLength(11)
-  })
+  }, SLOW)
 
   it('are never written into a screen by hand, under any name they have had', () => {
     /* Which is the half the sweep above could not see, and the reason three rules

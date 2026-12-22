@@ -127,12 +127,16 @@ for (const at of SCREENS) {
 
       return route.fulfill({ status: 200, json: {} })
     })
-    const window = await takmicari(page)
+    await takmicari(page)
 
     await page.waitForTimeout(800)
     await page.keyboard.press('o')
     await page.keyboard.press('ArrowDown')
-    await expect.poll(() => window.locator('li[tabindex]').count()).toBe(2)
+    /* The change is waited for inside the page, frame by frame: `expect.poll` asks every 100, 250 and 500 ms, so it saw it
+       some 600 ms late, past the half second, and the case measured nothing (review of PR 957, round 2, S3). */
+    await page.waitForFunction(() => document.querySelectorAll('[role="dialog"] li[tabindex]').length === 2, undefined, {
+      polling: 'raf',
+    })
     await page.waitForTimeout(100)
     await page.keyboard.press('o')
     await expect.poll(() => sent.length).toBe(2)

@@ -78,7 +78,7 @@ class TheLettersSent {
 
 	/**
 	 * A letter the relay has just taken, written after it did. An account deleted in between leaves nothing to
-	 * remember, so the row is written only while the account stands. It does NOT never fail: an account deleted in the
+	 * remember, so the row is written only while the account stands. It can still fail: an account deleted in the
 	 * instant between the select and the check of {@code letter_sent_account_fk} makes this throw a
 	 * {@code DataIntegrityViolationException}, which the callers (they catch {@code MailException} only) do not take,
 	 * so the letter has gone and the route answers 500 (review of PR 949, N1, measured; a deletion in the same

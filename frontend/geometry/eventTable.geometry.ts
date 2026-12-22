@@ -234,9 +234,27 @@ for (const at of NARROW) {
           clipped: [...document.querySelectorAll('.event-table__icon, .event-table__link, .event-table__time')]
             .filter((one) => one instanceof HTMLElement && one.scrollWidth > one.clientWidth + 0.5)
             .map((one) => one.textContent),
+          /* How far the drawn symbol of each action stands off the middle of its control, down: across it the words
+             stand beside it (owner, 20.12.2026: measured at 360px as well; review of PR 941, N2). */
+          off: [...document.querySelectorAll('.event-table__icon')].flatMap((button) => {
+            const svg = button.querySelector('svg')
+            const box = button.getBoundingClientRect()
+
+            if (!(svg instanceof SVGGraphicsElement) || box.height === 0) {
+              return []
+            }
+
+            const drawn = svg.getBBox()
+            const matrix = svg.getScreenCTM()
+            const top = (matrix?.d ?? 1) * drawn.y + (matrix?.f ?? 0)
+
+            return [Math.abs(top + ((matrix?.d ?? 1) * drawn.height) / 2 - (box.top + box.height / 2))]
+          }),
         }
       })
 
+      expect(shape.off.length, 'no symbol of an action was measured').toBeGreaterThan(0)
+      expect(Math.max(...shape.off), 'a symbol stands off the middle of its control, down').toBeLessThanOrEqual(0.5)
       expect(shape.content, 'the content is narrower than the table needs').toBeLessThan(1040)
       expect(shape.row, 'a row is a card, not a row of a table').not.toBe('table-row')
       expect(shape.words, 'an action of a card carries its words').toBeGreaterThan(0)
@@ -630,3 +648,53 @@ for (const at of [{ width: 1280, text: 100, height: 800 }, ...NARROW] satisfies 
     }
   }
 }
+
+/**
+ * THE COMMENT THAT WAITS IS MARKED ORANGE AND READ WHOLE (the plan of 20.12.2026: „Komentar koji čeka je istaknut
+ * narandžasto”; owner, 19.12.2026, PDL „Ekran „Događaji” u administraciji”: „Komentari se vide celi”). The sample's
+ * waiting comment is shorter than anything that could cut it and no case asked the colour of its edge (review of
+ * PR 954, round 2, N1; review of PR 957, round 2, N4), so this one carries a long comment.
+ */
+const LONG_COMMENT = Array.from({ length: 60 }, (_, at) => `Rečenica ${String(at + 1)} komentara koji čeka.`).join(' ')
+
+test('the comment that waits stands whole, with an orange edge no published comment has, at 360px', async ({ open }) => {
+  const { page } = await open({ width: 360, text: 100 }, ALL_COMMENTS_PATHS[0].path, READY, {
+    ...COMMENTS_SAMPLE,
+    '/api/verification': ITS_WAITING.map((one) => ({ ...one, body: LONG_COMMENT })),
+  })
+
+  await page.locator('td.event-table__comments .event-table__link--attention').first().click()
+
+  const dialog = page.getByRole('dialog')
+
+  await expect(dialog.getByRole('list', { name: /^(Objavljeni|Published)$/ })).toBeVisible()
+
+  const seen = await dialog.evaluate((one) => {
+    /* Found by its own words and not by the class that marks it, so the mark is what is asked. */
+    const body = [...one.querySelectorAll('p.pending__body')].find((p) => p.textContent?.startsWith('Rečenica 1 ')) ?? null
+    const card = body?.closest('.submissions__item') ?? null
+    const probe = one.appendChild(document.createElement('span'))
+
+    probe.style.color = 'var(--attention)'
+
+    const orange = getComputedStyle(probe).color
+
+    probe.remove()
+
+    return {
+      orange,
+      words: body?.textContent ?? '',
+      hidden: body === null ? Number.NaN : body.scrollHeight - body.clientHeight,
+      waiting: card === null ? '' : getComputedStyle(card).borderLeftColor,
+      published: [...one.querySelectorAll('.submissions__item')]
+        .filter((other) => other !== card)
+        .map((other) => getComputedStyle(other).borderLeftColor),
+    }
+  })
+
+  expect(seen.words, 'the comment is not drawn whole').toBe(LONG_COMMENT)
+  expect(seen.hidden, 'the comment is clipped').toBeLessThanOrEqual(1)
+  expect(seen.waiting, 'the card that waits is not orange').toBe(seen.orange)
+  expect(seen.published.length).toBeGreaterThan(0)
+  expect(seen.published, 'a published card is orange too').not.toContain(seen.orange)
+})

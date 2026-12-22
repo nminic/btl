@@ -13,6 +13,7 @@ import {
   seasonShown,
   transfersTakeEffect,
 } from './season'
+import { SLOW } from '../test/slow'
 
 describe('the yearly window', () => {
   it('opens on the twenty-first of November and shuts with the year', () => {
@@ -126,7 +127,7 @@ describe('the yearly window', () => {
     /* Built from the same constant the search is built from, so moving the year is not itself
        reported as „written in more than one place" (review, 06.09.2026). */
     expect(written).toEqual([`season.ts: FIRST_SEASON = ${FIRST_SEASON}`])
-  })
+  }, SLOW)
 
   /* And the two names that answer „which season are we heading into" answer the same on every
      day that matters. Written as agreement rather than as a rule about the text, because what

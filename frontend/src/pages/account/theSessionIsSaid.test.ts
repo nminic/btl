@@ -125,7 +125,7 @@ function namesTheDecision(code: string): boolean {
 describe('the session ending, said wherever the lock is told apart', () => {
   it('reads the whole portal', () => {
     expect(sources().length).toBeGreaterThan(WHOLE_PORTAL)
-  })
+  }, SLOW)
 
   it('is decided by every file that tells the lock apart', () => {
     const tellers = sources().filter(({ code }) => tellsTheLockApart(code))

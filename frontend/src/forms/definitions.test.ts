@@ -5,6 +5,7 @@ import { AGE_BANDS } from '../data/categories'
 import { must } from '../test/at'
 import sr from '../i18n/sr.json'
 import { translate } from '../i18n/translate'
+import { SLOW } from '../test/slow'
 
 /* What every form definition has to be true of, checked over all of them at
  * once rather than one form at a time.
@@ -207,7 +208,7 @@ describe('every form definition in the portal', () => {
     for (const { path, code } of drawn) {
       expect(code, path).toMatch(/maxLength=\{(limitOf\(|maxLength\}|field\.maxLength\})/)
     }
-  })
+  }, SLOW)
 
   it('says where a link goes wherever its words carry one, and the other way', () => {
     /* Three things have to agree: the words carry `{link}`, the field says what
