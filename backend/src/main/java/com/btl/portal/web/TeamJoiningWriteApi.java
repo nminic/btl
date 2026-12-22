@@ -118,40 +118,21 @@ import java.util.Optional;
  * 409 carrying a reason falls is decided per route below, by one question each time: what
  * would the answer give away that the portal does not say out loud anyway.
  *
- * <p><b>THE SEASON A MEMBERSHIP BEGINS IN IS {@link SeasonClock#transfersTakeEffect} READ ON
- * THE DAY OF THE ANSWER, AND THE COLUMN ON THE QUESTION IS NOT THE SOURCE OF IT.</b> This is
- * the owner's choice of 27.09.2026 between two named outcomes, and it is the one decision of
- * this increment that had to be taken before a line was written, because {@code season} is
- * {@code not null} on both tables and something has to go in it.
+ * <p><b>THE SEASON A MEMBERSHIP BEGINS IN IS {@link SeasonClock#seasonATeamIsEnteredFor} READ ON
+ * THE DAY OF THE ANSWER, AND THE COLUMN ON THE QUESTION IS NOT THE SOURCE OF IT.</b> That it is the
+ * day of the answer is the owner's choice of 27.09.2026 between two named outcomes; which season a day
+ * names is his of 22.12.2026 (PDL P13, „Od 1. januara do 31. marta član koji nema tim sme da uđe u
+ * tim”): the next one inside the transfer window, and the one being run from 1 January to 31 March.
  *
- * <ul>
- * <li><b>What the schema's own note claims.</b> V12, over both tables: „which season is
- * being asked about is decided when the asking starts and <b>must not drift while it
- * waits</b>."
- * <li><b>Why that is false about this portal, measured on three readers.</b>
- * {@code frontend/src/session/context.ts:263} and {@code :315} give an application and an
- * invitation {@code id}, {@code teamId}, {@code memberNumber} and {@code date} and <b>no
- * season at all</b>; {@code TeamDetail.tsx:389} and {@code member/InvitationAnswer.tsx:142}
- * write {@code transfersTakeEffect(today)} at the moment of the ANSWER; and
- * {@link VerificationWriteApi} at line 519 reads that same method on the day the moderator
- * decides, with its own note at line 106 saying the portal has already made this exact
- * mistake once.
- * <li><b>And the drift is reachable rather than theoretical.</b> PDL.md
- * ("Poziv van roka čeka, ne propada"):
- * „**Poziv van roka čeka, ne propada.** Poruka ostaje i kaže da poziv čeka; 1. oktobra se
- * dugme vraća samo od sebe." An invitation sent in December 2027 carries 2028 and, answered
- * in October 2028, takes effect in 2029 - so the frozen column names a season that is by
- * then already being run, and a membership written from it would put a member in a team
- * mid-season, which PDL P13 forbids in as many words („stupa na snagu tek 1. januara
- * naredne sezone").
- * </ul>
- *
- * <p>So the column is written with the season that was being asked about when the question
- * was asked, it is never read back to decide anything, and its one live job is the unique key
- * that lets a refused member ask again next year. <b>V12's sentence is superseded and is
- * named here rather than edited, because a merged migration is immutable (ADL A2)</b> - the
- * shape {@link TeamWriteApi} and {@link PairWriteApi} both use for a paragraph of their own
- * that measurement reversed.
+ * <p><b>The column {@code season} on the question has one reader, and it is not this class:</b>
+ * {@link QuestionsToATeamExpire} takes away the questions of a season nobody can enter a team for any
+ * more, because the owner decided the same day (PDL P13, (b)) that a question nobody has decided by
+ * midnight at the end of 31 March expires. That is also what keeps the two from naming different
+ * seasons: an invitation sent in December 2027 carries 2028, answered in February 2028 it takes effect
+ * in 2028, and in November 2028 it is no longer there to be answered. Until that day a question waited
+ * for the next window („Poziv van roka čeka, ne propada”, 06.09.2026, reversed), and the column could
+ * name a season already being run when the answer came. The column is also the season in the unique key
+ * that lets a refused member ask again next year.
  *
  * <p><b>THE WINDOW BINDS THREE OF THE FIVE ACTS AND NOT ALL FIVE, and that is the owner's
  * reason rather than symmetry.</b> PDL.md ("traži prelazni rok"):
@@ -160,7 +141,7 @@ import java.util.Optional;
  * koje član trči za njega, dakle menja sastav... Odbijanje ne upisuje ništa o sastavu nego
  * samo završava pitanje. Vezan za rok i on, član pozvan 30. decembra ne bi mogao ni da
  * prihvati ni da se oslobodi pitanja do sledećeg oktobra." So asking, inviting and accepting
- * are inside 21 November to 31 December and refusing is not. <b>Taking a question back is not
+ * are asked for the calendar and refusing is not. <b>Taking a question back is not
  * bound either, and that is read off the same sentence</b>: it writes nothing about a squad
  * and it is the asker's own end to his own question, which PDL.md
  * ("ostaje njegova da je povuče") names for the
@@ -169,10 +150,12 @@ import java.util.Optional;
  * his sentence and is marked as such</b>, because a constraint reasoned out and written in
  * the same tone as one copied from the journal later reads as his.
  *
- * <p><b>The window is never spelt out here.</b> {@link SeasonClock#transferWindowOpen} is
- * where 21 November lives, it reads the moment in {@link SeasonClock#ZONE} before it looks at
- * a month (ADL A36 O2), and {@link TeamWriteApi} and {@link JoiningATeam} read the same
- * method. A month written in this file would be that window with a second home.
+ * <p><b>The window is never spelt out here.</b> For entering a team it is
+ * {@link SeasonClock#aTeamMayBeEntered}: the transfer window, and since 22.12.2026 the days from
+ * 1 January to 31 March for a member with no team. It reads the moment in {@link SeasonClock#ZONE}
+ * before it looks at a month (ADL A36 O2), and {@link JoiningATeam} reads the same method; leaving a
+ * team ({@link TeamWriteApi}) is {@link SeasonClock#transferWindowOpen} alone. A month written in this
+ * file would be that window with a second home.
  *
  * <p><b>A MEMBER WHOSE FEE HAS LAPSED IS NOBODY TO ANY OF THE FIVE, ON EVERY SIDE.</b>
  * Owner, 19.09.2026 (PDL.md ("mesta clan kojem je istekla clanarina moze da pristupa samo
@@ -326,11 +309,12 @@ class TeamJoiningWriteApi {
 	static final String THE_FORM_IS_NOT_COMPLETE = "theFormIsNotComplete";
 
 	/**
-	 * AN ACT THAT CHANGES A SQUAD, ASKED ON A DAY THE TRANSFER WINDOW IS SHUT.
+	 * AN ACT THAT PUTS SOMEBODY INTO A TEAM, ASKED ON A DAY NOBODY MAY ENTER ONE
+	 * ({@link SeasonClock#aTeamMayBeEntered}).
 	 *
 	 * <p>Spelt exactly as {@link TeamWriteApi#THE_WINDOW_IS_SHUT} and
-	 * {@link JoiningATeam.Answer#THE_WINDOW_IS_SHUT}, because it is one window read by three
-	 * files. It carries a reason rather than an empty 404 for the line that class draws: the
+	 * {@link JoiningATeam.Answer#THE_WINDOW_IS_SHUT}, because the screens answer all three with one
+	 * sentence. It carries a reason rather than an empty 404 for the line that class draws: the
 	 * only caller who reaches it is somebody the portal has already agreed belongs here, and
 	 * the one fact it gives away - that the window is shut today - the portal says out loud
 	 * on the membership page to anybody who opens it ({@code membership.transferShut}).
@@ -1039,11 +1023,9 @@ class TeamJoiningWriteApi {
 	 * THE MEMBERSHIP, AND THE SEASON IN IT IS THE ONE THING THIS INCREMENT HAD TO DECIDE.
 	 *
 	 * <p>{@link SeasonClock#seasonATeamIsEnteredFor} read on the day of the answer, never the
-	 * season standing on the question: see the class note for what that column claims, why it
-	 * is false about this portal and where it was measured. Inside the transfer window it is
-	 * {@link SeasonClock#transfersTakeEffect}, the same number {@link VerificationWriteApi} writes
-	 * when a moderator approves a team; from 1 January to 31 March it is the season being run, so a
-	 * member with no team who enters then brings the team every run of that season, the ones before
+	 * season standing on the question: see the class note for who reads that column. Inside the
+	 * transfer window it is {@link SeasonClock#transfersTakeEffect}; from 1 January to 31 March it is
+	 * the season being run, so a member with no team who enters then brings the team every run of that season, the ones before
 	 * the day he entered included (owner, 22.12.2026, PDL P13: „Ako uđe, upisuju se bodovi do tada
 	 * novom timu u toj godini”).
 	 *
