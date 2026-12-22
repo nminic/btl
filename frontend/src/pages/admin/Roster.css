@@ -251,6 +251,8 @@
 
 .roster__line p {
   margin-block: var(--space-4);
+  /* A purpose is whatever the payer typed, and one unbroken word of it would push the window sideways. */
+  overflow-wrap: anywhere;
 }
 
 .roster__line-acts {
@@ -263,6 +265,20 @@
   list-style: none;
   margin: var(--space-4) 0 0;
   padding: 0;
+}
+
+/* The box is no wider than the window it stands in, at any size of text. */
+.roster__correct input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* THE ONE ACTION THAT BREAKS ONTO LINES (`.roster__action` otherwise never does): its words are a man's name, number and
+   town, longer than a telephone, and the town at the end is what tells two of one name apart. */
+.roster__correct .roster__action {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
 }
 
 .roster__action--quiet {

@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, type Page } from '@playwright/test'
-import { label, test } from './support/harness.ts'
+import { LATER_THAN_THE_SECOND_PRESS, label, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 
 /**
@@ -257,6 +257,61 @@ for (const { at, name } of PHASE_3_WIDTHS) {
         .click()
       await standsInside(page, 'the window of a deletion a payment holds')
       await picture(page, `brisanje-nije-dostupno-${language}-${name}.png`)
+    })
+  }
+}
+
+/* THE TWO THINGS OF A STATEMENT THAT CAN BE LONGER THAN A TELEPHONE (the review of PR 966, K2-S1 and K2-N2): a name with
+   its number and town among the results of „Ispravi”, and a purpose typed as one unbroken word. */
+const LONG: Answers = {
+  ...PHASE_3,
+  '/api/statements/lines': [
+    { ...LINE, purpose: 'CLANARINAZASEZONUDVEHILJADEDVADESETSEDMUZAALEKSANDRUIMARKA', candidates: [], waitsBecause: 'nobodyNamed' },
+  ],
+  '/api/roster': {
+    seasonOnSale: SERVED.seasonOnSale,
+    competitors: SERVED.competitors.map((one) =>
+      one.competitorId === 105
+        ? { ...one, firstName: 'Aleksandra', lastName: 'Jovanović Petrović', city: 'Sremska Mitrovica' }
+        : one,
+    ),
+  },
+}
+
+for (const text of [100, 200] as const) {
+  for (const { path, language } of LANGUAGES) {
+    test(`the results of „Ispravi” and a long purpose stand inside a telephone, ${language}, text ${String(text)}%`, async ({ open }) => {
+      const { page } = await open({ width: 360, text, height: 780 }, path, 'table.two-lines__table tbody tr, .two-lines__card', LONG)
+
+      await page.getByRole('button', { name: /^(Import izvoda|Import statement)$/ }).click()
+
+      const window = page.getByRole('dialog')
+
+      await expect(window.locator('.roster__line')).toHaveCount(1)
+      /* A sheet takes no press in its first half second (`components/Prompt.tsx`). */
+      await page.waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
+      await window.getByRole('button', { name: /^(Ispravi|Correct)$/ }).click()
+      await window.getByRole('searchbox').fill('Aleksandra')
+
+      const pick = window.locator('.roster__correct li button')
+
+      await expect(pick).toHaveCount(1)
+      await expect(pick).toContainText('Sremska Mitrovica')
+      await standsInside(page, 'the window of a statement')
+      /* Asked of the lines: the button of the file above them is another matter, whose longest English word is 12px
+         wider than the window at twice the text. */
+      expect(
+        await window.locator('.roster__lines').evaluate((one) =>
+          [one, ...one.querySelectorAll('*')]
+            .filter((part) => part.clientWidth > 1 && part.scrollWidth - part.clientWidth > 1)
+            .map((part) => `${part.tagName} ${part.className} ${String(part.scrollWidth - part.clientWidth)}px`),
+        ),
+        'something in the lines scrolls or is cut sideways',
+      ).toEqual([])
+      expect(
+        await pick.evaluate((one) => one.getBoundingClientRect().right - (one.closest('[role=dialog]')?.getBoundingClientRect().right ?? 0)),
+        'the town runs out of the window',
+      ).toBeLessThanOrEqual(0)
     })
   }
 }

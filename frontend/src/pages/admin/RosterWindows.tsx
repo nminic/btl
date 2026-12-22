@@ -1216,6 +1216,8 @@ export function RosterStatement({
   const status = useRef<HTMLParagraphElement>(null)
   /* Where the focus goes once the list is read again, or nothing: the line after the one that left, or before it. */
   const [handOn, setHandOn] = useState<{ to: number | null } | null>(null)
+  /* The lines as drawn: none until the list arrives. */
+  const shown = lines ?? []
 
   const lineFor = (id: number) => (line: HTMLLIElement | null): void => {
     if (line === null) {
@@ -1246,7 +1248,7 @@ export function RosterStatement({
   }, [handOn])
 
   function settledHere(words: string, left: readonly number[]) {
-    const to = lineToFocusAfter((lines ?? []).map((one) => one.id), left)
+    const to = lineToFocusAfter(shown.map((one) => one.id), left)
 
     changed.current = true
     setSaid(words)
@@ -1272,7 +1274,7 @@ export function RosterStatement({
       return
     }
 
-    const ids = (lines ?? []).map((one) => one.id)
+    const ids = shown.map((one) => one.id)
 
     pressed.preventDefault()
     lineElements.current.get(ids[ids.indexOf(id) + step] ?? -1)?.focus()
@@ -1334,7 +1336,7 @@ export function RosterStatement({
             `${row.firstName} ${row.lastName} ${row.memberNumber ?? ''}`.toLowerCase().includes(term.trim().toLowerCase()),
           )
           .slice(0, 8)
-  const reliable = (lines ?? []).filter((one) => groupOf(one) === 'reliable')
+  const reliable = shown.filter((one) => groupOf(one) === 'reliable')
 
   return (
     <Prompt

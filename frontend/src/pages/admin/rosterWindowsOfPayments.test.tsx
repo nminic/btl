@@ -178,6 +178,49 @@ describe('the payment over an exemption (owner, 22.12.2026)', () => {
     server.stop()
   }, SLOW)
 
+  /* The money is booked on the season on sale whatever the row said, so the button stands beside that season alone. */
+  it('stands beside the season on sale alone, among two exempt seasons', async () => {
+    const server = serving(
+      sample(
+        (rows) =>
+          rows.map((one) =>
+            one.competitorId === 101
+              ? { ...one, memberships: [{ season: 2027, basis: 'feeExempt', ranked: true }, { season: 2028, basis: 'feeExempt', ranked: true }] }
+              : one,
+          ),
+        2028,
+      ),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await user.click(within(await theRosterRow(user, 'Stevan Ilić')).getByRole('button', { name: 'Sve sezone' }))
+
+    const seasons = await screen.findByRole('dialog', { name: 'Sve sezone: Stevan Ilić' })
+    const offered = within(seasons).getAllByRole('button', { name: 'Upiši uplatu' })
+
+    expect(offered).toHaveLength(1)
+    expect(must(offered[0]?.closest('li'), 'its season').textContent).toContain('2028')
+
+    server.stop()
+  }, SLOW)
+
+  it('says an amount that cannot be read, and sends nothing', async () => {
+    const server = serving(stevan(), () => did())
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const sheet = await theSheet(user)
+
+    await user.type(within(sheet).getByRole('textbox', { name: 'Uplaćeno (RSD)' }), '48,5abc')
+
+    expect(within(sheet).getByText('Iznos unesi samo ciframa, bez tačaka i zareza.')).toBeVisible()
+    await user.click(within(sheet).getByRole('button', { name: 'Upiši uplatu' }))
+    expect(written(server.asked)).toEqual([])
+
+    server.stop()
+  }, SLOW)
+
   it('is offered on an exemption of the season on sale and on no payment', async () => {
     const server = serving(sample())
     const user = setupUser()
@@ -275,6 +318,63 @@ describe('a line of a statement (owner, 25.10.2026 and 29.11.2026)', () => {
     )
     expect(lineOf(sheet, 'RODITELJ').textContent).toContain('predlog po pozivu na broj')
     expect(lineOf(sheet, 'DRUGI').textContent).not.toContain('ZA SINA PETRA')
+
+    server.stop()
+  }, SLOW)
+
+  it('prints no label for what the statement did not print', async () => {
+    const server = serving(sample(), () => null, [aLine({ purpose: '', paymentCode: null })])
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const line = lineOf(await theStatement(user), 'MILICA TASIC')
+
+    expect([...line.querySelectorAll('p')].map((one) => one.textContent)).toContain('Izvod broj 3 od 17.12.2026.')
+
+    server.stop()
+  }, SLOW)
+
+  it('names a member with no town by his name and number alone', async () => {
+    const server = serving(
+      sample((rows) => rows.map((one) => (one.competitorId === 105 ? { ...one, city: undefined } : one))),
+      () => null,
+      [aLine({ candidates: [] })],
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const line = lineOf(await theStatement(user), 'MILICA TASIC')
+
+    await user.click(within(line).getByRole('button', { name: 'Ispravi' }))
+    await user.type(within(line).getByRole('searchbox'), 'Petar')
+
+    expect(within(line).getByRole('button', { name: /^Izaberi/ }).textContent).toBe('Izaberi: Petar Lazić · 000027')
+
+    server.stop()
+  }, SLOW)
+
+  /* A refusal is about the act it answered, so the next act that goes through takes its sentence with it. */
+  it('drops the sentence of a refusal once the next act goes through', async () => {
+    let refuses = true
+    const server = serving(
+      sample(),
+      () => (refuses ? new Response(null, { status: 500 }) : did()),
+      [aLine()],
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const sheet = await theStatement(user)
+
+    await user.click(within(sheet).getByRole('button', { name: 'Nije članarina' }))
+    expect(await within(sheet).findByRole('alert')).toBeVisible()
+
+    refuses = false
+    await user.click(within(sheet).getByRole('button', { name: 'Nije članarina' }))
+    await waitFor(() => expect(written(server.asked)).toHaveLength(2))
+    await within(sheet).findByText('Nije članarina', { selector: '[role=status]' })
+
+    expect(within(sheet).queryByRole('alert')).toBeNull()
 
     server.stop()
   }, SLOW)
@@ -446,6 +546,23 @@ describe('the deletion of a registration that is gone (owner, 24.11.2026)', () =
     server.stop()
   }, SLOW)
 
+  it('leads from the page of the competitor back to the list without a sentence', async () => {
+    const server = serving(sample(), () => new Response(null, { status: 404 }))
+    const user = setupUser()
+    const { router } = renderAt('/sr/administracija/podaci-clana/109', 'superadmin')
+
+    await user.click(await screen.findByRole('button', { name: 'Obriši prijavu' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Obriši prijavu?' })).getByRole('button', { name: 'Obriši' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(ADDRESS))
+    expect(await screen.findByRole('table', { name: 'Takmičari (administracija)' })).toBeVisible()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText(/Prijava je obrisana/)).toBeNull()
+    expect(router.state.location.state).toBeNull()
+
+    server.stop()
+  }, SLOW)
+
   it('keeps the window and its sentence on any other refusal', async () => {
     const server = serving(sample(), () => new Response(null, { status: 500 }))
     const user = setupUser()
@@ -609,6 +726,27 @@ describe('a question about a shortfall whose request is out', () => {
     expect(screen.queryByRole('dialog'), 'closed by Escape').toBe(question)
     await user.click(within(question).getByRole('button', { name: 'Ne' }))
     expect(screen.queryByRole('dialog'), 'left by „Ne”').toBe(question)
+
+    server.stop()
+  }, SLOW)
+})
+
+describe('the window of moderation left by „Zatvori” (phase 2)', () => {
+  it('reads the list again, since what it decided moves the work list', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const reads = () => server.asked.filter((one) => one.path === '/api/roster').length
+
+    await user.click(within(await theRosterRow(user, 'Jovana Radić')).getByRole('button', { name: 'Odobri biografiju' }))
+
+    const window = await screen.findByRole('dialog')
+    const before = reads()
+
+    await user.click(within(window).getByRole('button', { name: 'Zatvori' }))
+
+    await waitFor(() => expect(reads()).toBeGreaterThan(before))
 
     server.stop()
   }, SLOW)
