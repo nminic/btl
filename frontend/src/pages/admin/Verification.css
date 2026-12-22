@@ -356,8 +356,8 @@
    (owner, 06.08.2026). Above that width every card is open and the control is
    not drawn at all, which is how the two sectors of the navigation work
    (SectionNav.css): a control that is not there cannot say the wrong thing about
-   what is on screen. The card of a picture is drawn open at every width (owner,
-   P1, „Kartice verifikacije, pitanja P1 do P5"), by `--open` from the screen. */
+   what is on screen. The card of a picture and the card of a comment are drawn
+   open at every width, by `--open` from the screen (`foldsAway`). */
 .pending__card {
   display: none;
 }

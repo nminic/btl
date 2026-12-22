@@ -246,3 +246,28 @@ for (const at of WIDTHS) {
     }
   })
 }
+
+/**
+ * A BIOGRAPHY AND A TEAM STILL START FOLDED ON A TELEPHONE (owner, P1, „Kartice verifikacije, pitanja P1 do P5"; the
+ * card of a comment alone was taken out of it, 22.12.2026, PDL „Komentari nisu redovi tabele”).
+ */
+test('a biography and a team start folded at 360px', async ({ open }) => {
+  const at: At = { width: 360, text: 100, height: 740 }
+  const profile = await open(at, THE_ROSTER, THE_ROSTER_IS_READY, ANSWERS)
+
+  await openTheModeration(profile.page)
+
+  const biographies = profile.page.locator('.pending__item .pending__body')
+
+  await expect(biographies).toHaveCount(PROFILES.filter((one) => one.kind === 'bio').length)
+  await expect(biographies.filter({ visible: true })).toHaveCount(0)
+
+  const team = await open(at, '/sr/administracija/timovi', '.team-table table tbody tr', ANSWERS)
+
+  await team.page.getByRole('button', { name: /^Odobri predlog/ }).first().click()
+
+  const part = team.page.getByRole('dialog', { name: /^Predlog tima:/ }).locator('.pending__card')
+
+  await expect(part).toHaveCount(1)
+  await expect(part).toBeHidden()
+})

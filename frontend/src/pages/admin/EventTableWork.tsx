@@ -590,7 +590,10 @@ export function CommentsWindow({
               the capture phase of a box that draws nothing of its own, so `PendingQueue`, which the other queues share
               and which is not touched here, never hears the repeat; the arrows are not among the letters, and walk the
               list held. */}
-          <div {...letters} className={whole ? `${letters.className} event-comments__waiting` : letters.className}>
+          <div
+            {...letters}
+            className={[letters.className, 'event-comments__cards', ...(whole ? ['event-comments__waiting'] : [])].join(' ')}
+          >
             <PendingQueue
               queue={QUEUE.comments}
               onlyAbout={String(event)}
