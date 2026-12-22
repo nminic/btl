@@ -419,8 +419,8 @@ class CommentWriteApi {
 
 		/* THE TAB IT WAITS IN, which is the only one a row carrying a submission may stand
 		   in (`verification_only_the_comments_queue_carries_a_submission`). `state`,
-		   `raised_at` and `right_code` are left to V9, the same absence TeamWriteApi and
-		   MeWriteApi leave. THE SUBJECT IS THE EVENT'S NAME, READ HERE AND NOT CAPTURED
+		   `raised_at` and `right_code` are left to V9, the same absence MeWriteApi
+		   leaves. THE SUBJECT IS THE EVENT'S NAME, READ HERE AND NOT CAPTURED
 		   EARLIER - see the class-level note on why that is ADL A64 A5's own question asked
 		   of a second value. */
 		db.sql("insert into verification (queue, competitor_id, subject, body,"

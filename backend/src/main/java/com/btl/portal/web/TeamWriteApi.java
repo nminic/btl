@@ -282,9 +282,9 @@ import java.util.Optional;
  * of it here would be the server writing the portal's Serbian.
  *
  * <p><b>Everything else about that row is the schema's and is not written here.</b>
- * {@code state} is {@code waiting} by V9's default, {@code raised_at} is V9's
- * {@code now()}, and {@code right_code} is generated from the queue - so a row cannot
- * stand in a tab nobody has the right to moderate. The queue is {@code teams}, which is
+ * {@code state} is {@code waiting} by V9's default and {@code right_code} is generated from
+ * the queue - so a row cannot stand in a tab nobody has the right to moderate. (The one thing
+ * that is written, since 22.12.2026, is {@code raised_at}: see {@code first_season} above.) The queue is {@code teams}, which is
  * the only value {@code verification_only_the_teams_queue_carries_a_proposal} lets a row
  * with a proposal carry.
  *
