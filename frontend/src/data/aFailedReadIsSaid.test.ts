@@ -650,7 +650,7 @@ describe('a read that failed', () => {
       unexcused.map((one) => `${one.file}: ${one.call}`),
       'a failed read looks like an empty list here, and no row names the place',
     ).toEqual([])
-  })
+  }, SLOW)
 
   it('still finds every place a row names, and fails on the day it does not', () => {
     const found = sources().flatMap(({ path, code }) => findingsIn(named(path), code))

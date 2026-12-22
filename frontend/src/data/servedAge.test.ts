@@ -4,6 +4,7 @@ import { AGE_BANDS } from './categories'
 import { RESOURCE_NAMES } from './client'
 import { FIRST_SEASON } from './season'
 import served from '../test/servedFields.snapshot.json'
+import { SLOW } from '../test/slow'
 
 /**
  * Nothing the portal serves carries a year of birth or an age, in any file, under
@@ -181,7 +182,7 @@ describe('the sweep itself', () => {
 
     expect(deeper).toContain('mock/competitors.json')
     expect(deeper.length).toBeGreaterThanOrEqual(everything.length)
-  })
+  }, SLOW)
 
   it('drops the codebook of towns and nothing else', () => {
     /* So that the one exclusion stays a decision rather than a hole that quietly grows

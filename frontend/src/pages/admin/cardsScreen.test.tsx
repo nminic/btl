@@ -386,6 +386,23 @@ describe('the card of a picture', () => {
     }
   }, SLOW)
 
+  it('is not what a team is: the card of a proposal starts folded on a telephone, as the biography does', async () => {
+    const server = aQueueOf([TIMOK])
+
+    try {
+      const user = setupUser()
+
+      renderAt('/sr/administracija/timovi', 'superadmin')
+
+      const card = within(await openTheCardOf(user, /Timočki vukovi/))
+
+      expect(card.getByRole('button', { name: 'Prikaži: Timočki vukovi' })).toHaveAttribute('aria-expanded', 'false')
+      expect(must(document.getElementById('31-card'), 'the part of the team')).not.toHaveClass('pending__card--open')
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
   it('says in its head, under the row of its name and actions and not inside the part that folds, that its picture cannot be loaded', async () => {
     const server = aQueueOf([MIRA, NEDA, VESNA])
 

@@ -561,18 +561,25 @@
 
 /* A card no wider than the window, whatever its words: at 360px and text at 200 % a mark and its five stars did not
    fit one line, and the card pushed the window sideways (measured in Chrome, `eventTable.geometry.ts`). The stars go
-   under their name where they do not fit beside it, and where five do not fit even there, onto a second line. */
-.event-comments {
+   under their name where they do not fit beside it, and where five do not fit even there, onto a second line. The
+   cards that wait as well as the published: a card of a comment stands open at every width (`PendingQueue.tsx`,
+   `foldsAway`). */
+.event-comments,
+.event-comments__cards .submissions {
   grid-template-columns: minmax(0, 1fr);
 }
 
 .event-comments .pending__marks div,
-.event-comments .stars {
+.event-comments .stars,
+.event-comments__cards .pending__marks div,
+.event-comments__cards .stars {
   flex-wrap: wrap;
 }
 
 .event-comments .pending__marks div,
-.event-comments .pending__marks dd {
+.event-comments .pending__marks dd,
+.event-comments__cards .pending__marks div,
+.event-comments__cards .pending__marks dd {
   min-inline-size: 0;
 }
 

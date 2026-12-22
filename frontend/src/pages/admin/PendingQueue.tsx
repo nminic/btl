@@ -151,13 +151,19 @@ function useWide(): boolean {
 }
 
 /**
- * WHETHER A CARD FOLDS ON A TELEPHONE: every card but one that carries a picture (owner, P1, „Kartice verifikacije,
- * pitanja P1 do P5": on a telephone the card of a picture does not fold and the picture is always seen, as the proof
- * beside a result is). A folded picture still loads, so a folded card of one would let „Odobri" in its head approve
- * a picture nobody looked at, against „Moderator mora da vidi sliku koju odobrava" (owner, 27.09.2026).
+ * WHETHER A CARD FOLDS ON A TELEPHONE: a biography and a team do, a card that carries a picture and the card of a
+ * comment do not.
+ *
+ * <p>The picture (owner, P1, „Kartice verifikacije, pitanja P1 do P5": on a telephone the card of a picture does not
+ * fold and the picture is always seen, as the proof beside a result is). A folded picture still loads, so a folded
+ * card of one would let „Odobri" in its head approve a picture nobody looked at, against „Moderator mora da vidi
+ * sliku koju odobrava" (owner, 27.09.2026).
+ *
+ * <p>The comment (owner, 22.12.2026, PDL „Komentari nisu redovi tabele”: „„Komentari se vide celi” važi i na
+ * telefonu; komentar koji čeka odobrenje je uvek otvoren, sa celim tekstom, i ne sklapa se.”).
  */
-function foldsAway(one: PendingItem): boolean {
-  return one.photoId === null
+function foldsAway(queue: Queue, one: PendingItem): boolean {
+  return queue.id !== 'comments' && one.photoId === null
 }
 
 /** Whether a key was pressed in something that is typed into, where a letter is a letter and an arrow moves what
@@ -1468,7 +1474,9 @@ export function PendingQueue({
            *  proveru: kad server odbije odgovor na kartici A dok moderator čita karticu B"; PENDING 28270):
            *  the card whose sentence is drawn in a card that is not the open one. Nothing where the open card
            *  is the refused one (the sentence is in front of him), where nothing was refused, and where the
-           *  card has left the queue (the stray sentence below says that). */
+           *  card has left the queue (the stray sentence below says that).
+           *  On the comments, where no card folds, it is nothing as long as nothing but an answer marks a card as
+           *  the open one, which is why neither „Obriši” nor Enter does. */
           const refusedElsewhere =
             said === null || shown === said.id
               ? undefined
@@ -1509,8 +1517,8 @@ export function PendingQueue({
            * its own. S puts the focus on the circle over the picture, whose arrows move it (owner, P3, „Kartice
            * verifikacije, pitanja P1 do P5"). Enter on the card itself (owner, P4): at the width of a computer it
            * shows or hides the whole text where the text is cut, by pressing the card's own „Prikaži ceo tekst",
-           * and on a telephone it opens or folds the card. Nothing for deleting a comment, which cannot be undone
-           * (approved draft 07b).
+           * and on a telephone it opens or folds a card that folds (`foldsAway`). Nothing for deleting a comment, which
+           * cannot be undone (approved draft 07b).
            */
           const onCardKey = (pressed: KeyboardEvent<HTMLLIElement>, one: PendingItem): void => {
             if (pressed.altKey || pressed.ctrlKey || pressed.metaKey || typedInto(pressed.target)) {
@@ -1532,7 +1540,7 @@ export function PendingQueue({
 
               if (wide) {
                 pressed.currentTarget.querySelector<HTMLElement>('[data-more]')?.click()
-              } else if (foldsAway(one)) {
+              } else if (foldsAway(queue, one)) {
                 setUnfolded(shown === one.id ? null : { card: one.id, by: 'moderator' })
               }
 
@@ -1604,7 +1612,7 @@ export function PendingQueue({
                       /* One of four (`./cardPicture.ts`): no picture, one on its way, one that arrived, one
                          that did not; read off the state `WaitingPicture` reports into. */
                       const picture = cardPictureOf(one, pictureOutcomes)
-                      const folds = foldsAway(one)
+                      const folds = foldsAway(queue, one)
                       const opened = !folds || shown === one.id
                       const asTeam = queue.id === 'teams' && !isTeamLogo(one) ? teamOn(one) : null
                       const isCorrecting = asTeam !== null && correcting.has(one.id)
@@ -1679,7 +1687,6 @@ export function PendingQueue({
                                       name={t('verification.deleteNamed', { name: one.subject })}
                                       autoFocus={one.id === closed}
                                       onClick={() => {
-                                        setUnfolded({ card: one.id, by: 'moderator' })
                                         setOpen(one.id)
                                       }}
                                     />
@@ -1740,9 +1747,7 @@ export function PendingQueue({
 
                                   {/* THE ARROW OF A TELEPHONE, which opens the card (owner, 06.08.2026: „Na mobilnom
                                       je stavka reda harmonika"); not drawn from 51.25em up, where every card is open.
-                                      NOT ON A CARD OF A PICTURE, which never folds (owner, P1, „Kartice verifikacije,
-                                      pitanja P1 do P5"): the picture is always seen, as the proof beside a result is,
-                                      because „Moderator mora da vidi sliku koju odobrava" (owner, 27.09.2026). */}
+                                      NOT ON A CARD OF A PICTURE OR OF A COMMENT, which never fold (`foldsAway`). */}
                                   {folds && (
                                     <ActionButton
                                       symbol={shown === one.id ? SYMBOL.up : SYMBOL.down}

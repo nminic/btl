@@ -3040,6 +3040,7 @@
     "stepOf": "{kind} {at} of {of}",
     "confirm": "Confirmation",
     "outcome": "Outcome",
+    "where": "Group {at} of {of}: {kind}",
     "groupSaid": {
       "one": "Group {at} of {of}, {kind}, {count} item",
       "few": "Group {at} of {of}, {kind}, {count} items",
@@ -3057,10 +3058,16 @@
     "itemName": "{kind}: {who}, {subject}",
     "newLogo": "New logo: {team}",
     "clash": {
-      "member": "The same member also sent: {others}. Counting this item too, only one can pass: the first in order that is not skipped.",
-      "name": "The same name is also asked for by: {others}. Counting this item too, only one can pass: the first in order that is not skipped.",
+      "member": "The same member also sent: {others}. Counting this item too, only one can pass, and the first in order that is not skipped has priority.",
+      "name": "The same name is also asked for by: {others}. Counting this item too, only one can pass, and the first in order that is not skipped has priority.",
       "thisFirst": "This item is the first in order.",
       "first": "First in order: {name}."
+    },
+    "clashOutside": {
+      "memberOne": "The same member has another proposal that is not in this review: {others}. Only one of the two can pass.",
+      "memberMore": "The same member has other proposals that are not in this review: {others}. Counting this one too, only one can pass.",
+      "nameOne": "Another item that is not in this review asks for the same name: {others}. Only one of the two can pass.",
+      "nameMore": "Other items that are not in this review ask for the same name: {others}. Counting this one too, only one can pass."
     },
     "skip": "Skip",
     "skipNamed": "Skip: {name}",

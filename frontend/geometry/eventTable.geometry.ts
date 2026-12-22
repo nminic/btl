@@ -698,3 +698,95 @@ test('the comment that waits stands whole, with an orange edge no published comm
   expect(seen.published.length).toBeGreaterThan(0)
   expect(seen.published, 'a published card is orange too').not.toContain(seen.orange)
 })
+
+/**
+ * A COMMENT THAT WAITS STANDS OPEN AND WHOLE (owner, 22.12.2026, PDL „Komentari nisu redovi tabele”: „„Komentari se
+ * vide celi” važi i na telefonu; komentar koji čeka odobrenje je uvek otvoren, sa celim tekstom, i ne sklapa se.”), at
+ * 360, 768 and 1280, with a long text of several lines and with one word that has no place to break. The paragraph is
+ * asked to be DRAWN (a folded card measures 0 by 0, and nothing of it is cut off then) and to hold nothing it does not
+ * show, and no card of the window carries a button that folds it.
+ */
+const WHOLE_SENTENCE = 'Organizacija je bila odlična, okrepe na svakom kilometru, a staza dobro obeležena.'
+const WAITING_WHOLE = [
+  { what: 'a long comment', body: Array.from({ length: 8 }, () => WHOLE_SENTENCE).join('\n') },
+  { what: 'one word with no space', body: 'Najneverovatnijeorganizovanatrka'.repeat(8) },
+] as const
+
+for (const at of [
+  { width: 360, text: 100, height: 740 },
+  { width: 768, text: 100, height: 1024 },
+  { width: 1280, text: 100, height: 800 },
+] satisfies At[]) {
+  for (const { what, body } of WAITING_WHOLE) {
+    test(`a comment that waits stands open and whole, ${what}, at ${label(at)}`, async ({ open }) => {
+      const answers: Answers = { ...COMMENTS_SAMPLE, '/api/verification': [{ ...ITS_WAITING[0], body }] }
+      const { page } = await open(at, ALL_COMMENTS_PATHS[0].path, READY, answers)
+
+      await page.locator('td.event-table__comments .event-table__link--attention').first().click()
+
+      const dialog = page.getByRole('dialog')
+
+      await expect(dialog.getByRole('list', { name: 'Objavljeni' })).toBeVisible()
+
+      const waiting = dialog.getByRole('list', { name: /^Čeka/ })
+
+      await expect(waiting).toBeVisible()
+
+      const seen = await waiting.evaluate((one) => ({
+        toggles: [...one.querySelectorAll('.pending__toggle')].filter((inside) => inside.getClientRects().length > 0).length,
+        texts: [...one.querySelectorAll<HTMLElement>('.pending__item .pending__body')].map((text) => {
+          const drawn = text.getBoundingClientRect()
+
+          return {
+            drawn: drawn.width > 0 && drawn.height > 0,
+            cutBelow: text.scrollHeight - text.clientHeight,
+            cutBeside: text.scrollWidth - text.clientWidth,
+            pastItsCard: drawn.bottom - (text.closest('.pending__item')?.getBoundingClientRect().bottom ?? 0),
+            /* The window clips what stands past its side, so a word wider than it is a word not read. */
+            pastTheWindow: drawn.left + text.scrollWidth - (text.closest('[role="dialog"]')?.getBoundingClientRect().right ?? 0),
+          }
+        }),
+      }))
+
+      expect(seen.texts, 'the texts of the comments that wait').toHaveLength(1)
+      expect(seen.texts[0]?.drawn, 'the text is drawn').toBe(true)
+      expect(seen.texts[0]?.cutBelow, 'the text is cut off below').toBeLessThanOrEqual(0)
+      expect(seen.texts[0]?.cutBeside, 'the text is cut off at the side').toBeLessThanOrEqual(0)
+      expect(seen.texts[0]?.pastItsCard, 'the text runs out of its card').toBeLessThanOrEqual(0.5)
+      expect(seen.texts[0]?.pastTheWindow, 'the text runs past the window').toBeLessThanOrEqual(0.5)
+      expect(seen.toggles, 'a button that folds a card of a comment').toBe(0)
+
+      if (PICTURES !== undefined) {
+        mkdirSync(PICTURES, { recursive: true })
+        await page.screenshot({ path: join(PICTURES, `komentar-ceka-${what === 'a long comment' ? 'dug' : 'rec'}-${at.width}.png`) })
+      }
+    })
+  }
+}
+
+/* AND WITH THE TEXT AT 200 % ON A TELEPHONE, from both places the window opens from: an open card is no wider than the
+   window. The work list opens what waits alone, with no published comment under it. */
+for (const [from, path, opening] of [
+  ['the column of the event', ALL_COMMENTS_PATHS[0].path, 'td.event-table__comments .event-table__link--attention'],
+  ['the work list', '/sr/administracija/dogadjaji?prikaz=akcija', 'role=button[name=/^Komentari na čekanju: /]'],
+] as const) {
+  test(`a comment that waits stays inside its window, opened from ${from}, at 360px, text 200%`, async ({ open }) => {
+    const { page } = await open({ width: 360, text: 200, height: 740 }, path, READY, COMMENTS_SAMPLE)
+
+    await page.locator(opening).first().click()
+
+    const waiting = page.getByRole('dialog').getByRole('list', { name: /^Čeka/ })
+
+    await expect(waiting.locator('.pending__body')).toBeVisible()
+
+    const past = await waiting.evaluate((list) => {
+      const right = list.closest('[role="dialog"]')?.getBoundingClientRect().right ?? 0
+
+      return [...list.querySelectorAll('.pending__item, .pending__item *')]
+        .filter((inside) => inside.getBoundingClientRect().right > right + 0.5)
+        .map((inside) => `${inside.tagName.toLowerCase()}.${String(inside.getAttribute('class'))}`)
+    })
+
+    expect(past, 'something of a waiting card reaches past the window').toEqual([])
+  })
+}
