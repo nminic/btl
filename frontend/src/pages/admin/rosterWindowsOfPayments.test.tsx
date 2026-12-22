@@ -570,6 +570,50 @@ describe('a window whose request is out', () => {
   }, SLOW)
 })
 
+/* THE QUESTION BEFORE A SHORTFALL SENDS TOO, from both sheets that ask it, and is not closed under its own request. */
+describe('a question about a shortfall whose request is out', () => {
+  const never = () => new Promise<Response>(() => {})
+
+  async function theSheetOfTheExemption(user: User): Promise<HTMLElement> {
+    await user.click(within(await theRosterRow(user, 'Stevan Ilić')).getByRole('button', { name: 'Sve sezone' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Upiši uplatu' }))
+
+    return screen.findByRole('dialog', { name: 'Upiši uplatu' })
+  }
+
+  async function theSheetOfAnActivation(user: User): Promise<HTMLElement> {
+    await theRosterRow(user, 'Ana Kovač')
+    await user.click(screen.getByRole('checkbox', { name: 'Članstvo 2027, Ana Kovač' }))
+
+    return screen.findByRole('dialog')
+  }
+
+  it.each([
+    ['over an exemption', theSheetOfTheExemption, 'Upiši uplatu', '1000'],
+    ['of an activation', theSheetOfAnActivation, 'Aktiviraj', '10'],
+  ])('stays through Escape and „Ne”: %s', async (_what, theSheet, button, short) => {
+    const server = serving(sample(), never)
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const sheet = await theSheet(user)
+
+    await user.type(within(sheet).getByRole('textbox'), short)
+    await user.click(within(sheet).getByRole('button', { name: button }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Da' }))
+    await waitFor(() => expect(written(server.asked)).toHaveLength(1))
+
+    const question = screen.getByRole('dialog')
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog'), 'closed by Escape').toBe(question)
+    await user.click(within(question).getByRole('button', { name: 'Ne' }))
+    expect(screen.queryByRole('dialog'), 'left by „Ne”').toBe(question)
+
+    server.stop()
+  }, SLOW)
+})
+
 /**
  * AFTER AN ACT OF A ROW, what says whether a man is active and the queue of moderation are dropped
  * (`RosterRowParts.tsx#afterARosterAction`), so no screen opened afterwards draws him as he was.
