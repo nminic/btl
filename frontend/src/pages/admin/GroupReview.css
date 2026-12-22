@@ -123,14 +123,15 @@
 
 /* THE FACTS OF AN ITEM OF „TIMOVI”. Which others it cannot pass together with stands over them, in the colour of attention and in
    words of its own. */
-.group-review__clash {
+/* Over `.prompt__body p`, which gives a paragraph of a window its room above and none under it. */
+.group-review .group-review__clash {
   margin: 0 0 var(--space-8);
   color: var(--attention);
   /* A name of a team may be one long word at a large text (measured at 360px and 200%). */
   overflow-wrap: anywhere;
 }
 
-.group-review__team {
+.group-review .group-review__team {
   margin: 0 0 var(--space-8);
   font-weight: 700;
   overflow-wrap: anywhere;

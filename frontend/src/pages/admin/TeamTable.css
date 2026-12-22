@@ -164,8 +164,13 @@
   padding: var(--space-4) var(--space-8);
   text-align: start;
   vertical-align: top;
-  overflow-wrap: anywhere;
   border-block-end: 1px solid var(--border);
+}
+
+/* What a member wrote breaks anywhere, an address among it, and the names of the fields never do: broken anywhere too, they counted as one
+   letter wide beside a long address and stood as „Nazi/v” (seen on the page, 22.12.2026). */
+.team-table__compare td {
+  overflow-wrap: anywhere;
 }
 
 .team-table__changed td:last-child {

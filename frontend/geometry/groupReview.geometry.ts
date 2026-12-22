@@ -292,6 +292,7 @@ for (const { at, path, open, onward, approve } of TEAM_SCREENS) {
     }
 
     let warned = 0
+    let labelled = 0
     let seen = 0
 
     for (let step = 0; step < 20; step += 1) {
@@ -302,14 +303,41 @@ for (const { at, path, open, onward, approve } of TEAM_SCREENS) {
       expect(read.left).toBeGreaterThanOrEqual(0)
       expect(read.right).toBeLessThanOrEqual(read.viewport + 0.5)
 
-      /* Nothing of an item is cut by the item, nor scrolls inside of it: a change says all five fields without a scroll of its own. */
-      const cut = await page.evaluate(() =>
+      /* Nothing of an item is cut by the item, nor scrolls inside of it: a change says all five fields without a scroll of its own. At 200% of the text
+         on a phone the table may scroll in its own box, as every wide table of the portal does: the other way is columns of one letter. */
+      const cut = await page.evaluate((large) =>
         [...document.querySelectorAll('.group-review__item:not(.group-review__item--away) :is(.table-scroll, .group-review__facts, .group-review__clash, dd, td)')]
-          .filter((one) => one.scrollWidth > one.clientWidth + 1)
-          .map((one) => `${one.className || one.tagName}: ${String(one.scrollWidth)} in ${String(one.clientWidth)}`),
-      )
+          .filter((one) => one.scrollWidth > one.clientWidth + 1 && !(large && one.matches('.table-scroll')))
+          .map((one) => `${one.className || one.tagName}: ${String(one.scrollWidth)} in ${String(one.clientWidth)}`), at.text > 100)
 
       expect(cut, 'something in an item is wider than its place').toEqual([])
+
+      /* The name of a field stands on one line, never broken by its letters, and a warning keeps its room from what is under it. */
+      const drawn = await page.evaluate(() => {
+        const here = '.group-review__item:not(.group-review__item--away)'
+        const lines = [...document.querySelectorAll(`${here} .team-table__compare tbody th`)].map((one) => {
+          const words = document.createRange()
+
+          words.selectNodeContents(one)
+
+          return { words: one.textContent, lines: words.getClientRects().length }
+        })
+        const rooms = [...document.querySelectorAll(`${here} :is(.group-review__clash, .group-review__team)`)].map(
+          (one) => (one.nextElementSibling?.getBoundingClientRect().top ?? Infinity) - one.getBoundingClientRect().bottom,
+        )
+
+        return { lines, rooms }
+      })
+
+      labelled += drawn.lines.length
+
+      for (const one of drawn.lines) {
+        expect(one.lines, `„${one.words ?? ''}” is broken over lines`).toBe(1)
+      }
+
+      for (const room of drawn.rooms) {
+        expect(room, 'a warning or a name leans on what is under it').toBeGreaterThanOrEqual(7.5)
+      }
 
       if (read.heights.length > 1) {
         expect(read.heights.reduce((sum, one) => sum + one, 0), 'a group of several items is taller than its room').toBeLessThanOrEqual(read.room + 0.5)
@@ -335,6 +363,7 @@ for (const { at, path, open, onward, approve } of TEAM_SCREENS) {
     }
 
     expect(seen, 'the groups showed each of the six items once').toBe(6)
+    expect(labelled, 'the five fields of the one change').toBe(5)
     expect(warned, 'the member of two proposals and the two of one name are each told').toBe(4)
     await expect(page.getByRole('dialog').getByRole('button', { name: approve })).toContainText('(6)')
   })
