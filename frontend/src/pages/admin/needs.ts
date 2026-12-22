@@ -1,7 +1,7 @@
 import { UNNUMBERED_DATA_ADDRESS } from '../../app/routes'
 import { isStaff, type Role } from '../../roles/context'
 import { ENTITY_FORMS, MEMBERS, type EntityDef } from './entityForms'
-import { EVENT_TABLE_PATH } from './eventTableList'
+import { EVENT_TABLE_PATH, EVENT_TABLE_PROVISIONAL_PATH } from './eventTableList'
 import { ROSTER_PATH } from './rosterList'
 import { TEAM_TABLE_PATH, TEAM_TABLE_PROVISIONAL_PATH } from './teamTableList'
 import { QUEUE, QUEUES, type Queue } from './queues'
@@ -86,7 +86,9 @@ export const NEEDS: Record<string, Need> = {
   ...HUB_NEEDS,
   ...Object.fromEntries(ENTITY_FORMS.map((entity) => [entity.path, needForEntity(entity)])),
   ...Object.fromEntries(QUEUES.map((queue) => [queue.path, needForQueue(queue)])),
-  /* „Unos rezultata za događaj” asks what the queue of results asks (`ResultsByTheLeagueApi`). */
+  /* The address of the old „Unos rezultata za događaj” asks what it asked, the right of the queue of results; it only leads
+     on to the screen „Događaji”, behind that screen's own door (`EventAddressesThatLeadHere.tsx`), as the address of the
+     queue itself does. */
   'administracija/unos-rezultata': needForQueue(QUEUE.results),
   /* The data of somebody with no member number ask what the data of a member ask: „Podatke člana bez
      članskog broja menjaju isti kao danas: admin i moderator sa pravom nad članovima" (owner, 10.11.2026). */
@@ -96,9 +98,13 @@ export const NEEDS: Record<string, Need> = {
      nisu gotove i proverene”). Its route already serves by the rights (`RosterApi`), so opening it to the
      moderators later is this one line. */
   [ROSTER_PATH]: { of: 'superadmin' },
-  /* AND THE SCREEN „DOGAĐAJI”, THE SAME WAY (the plan of 20.12.2026, „Faza 1”: „Vidi ga samo superadmin; stari ekrani
-     rade dalje”). */
+  /* AND THE SCREEN „DOGAĐAJI”, THE SAME WAY (the plan of 20.12.2026, „Faza 1”: „Vidi ga samo superadmin”; „Jedno pravo
+     po strani”: „Posle spajanja ekrana moderator dobija pristup strani i na njoj sve radnje. Do tada nove ekrane vidi samo
+     superadmin.”). It took over the address of the old „Događaji” in phase 4, so this line overrides the right
+     `entity:events` that `ENTITY_FORMS` gives that address above. */
   [EVENT_TABLE_PATH]: { of: 'superadmin' },
+  /* AND THE ADDRESS IT STOOD AT BEFORE PHASE 4, which leads on to it behind the same door. */
+  [EVENT_TABLE_PROVISIONAL_PATH]: { of: 'superadmin' },
   /* AND THE SCREEN „TIMOVI”, THE SAME WAY (owner, 19.12.2026: „Pušta se kao Takmičari: faze idu na produkciju, novi
      ekran vidi samo superadmin dok sve nije gotovo, stari „Timovi” i „Novi timovi” rade dalje”). */
   [TEAM_TABLE_PATH]: { of: 'superadmin' },

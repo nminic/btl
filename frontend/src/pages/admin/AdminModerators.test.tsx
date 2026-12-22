@@ -805,13 +805,15 @@ describe('the moderators screen', () => {
       await expectFrontPage()
       await user.click(screen.getByRole('link', { name: /^Administracija/ }))
 
-      const dataNav = within(await screen.findByRole('navigation', { name: 'Odeljak Podaci' }))
+      /* His own right from before this visit is exactly as it was: the payments. (It was read off „Događaji” until phase 4 of
+         that screen, which is the superadmin's alone since then, so `entity:events` opens nothing for him.) */
+      const queuesNav = within(await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' }))
 
-      /* Not granted - the tick above was refused, so a click on it alone must not
-         have reached the session. */
-      expect(dataNav.queryByRole('link', { name: 'Timovi' })).not.toBeInTheDocument()
-      /* And his own right from before this visit is exactly as it was. */
-      expect(dataNav.getByRole('link', { name: 'Događaji' })).toBeVisible()
+      expect(queuesNav.getByRole('link', { name: /^Uplate i aktivacija članova/ })).toBeVisible()
+      /* The refused tick was `entity:teams`, whose screen is the superadmin's alone since phase 3 of „Timovi”, so the strip
+         cannot show whether it reached the session; that half is no longer measured here (the report of phase 4 of
+         „Događaji”, „Šta nije provereno”). What stands is that he is offered no record at all. */
+      expect(screen.queryByRole('navigation', { name: 'Odeljak Podaci' })).not.toBeInTheDocument()
 
       server.stop()
     }, SLOW)

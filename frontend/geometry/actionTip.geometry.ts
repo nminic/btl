@@ -51,7 +51,11 @@ const ANSWERS: Answers = {
 const WIDTHS: At[] = [
   { width: 360, text: 100 },
   { width: 768, text: 100 },
-  { width: 1280, text: 100 },
+  /* 600px high, so the page is taller than the window and the desktop draws its scrollbar, which the harness asks for
+     (`support/harness.ts`): since phase 4 of „Događaji” the strip has eleven entries and no longer makes every screen of the
+     administration taller than 900px. Headless Chrome reserves the gutter of `scrollbar-gutter: stable` only for a page that
+     scrolls, measured 21.12.2026. */
+  { width: 1280, text: 100, height: 600 },
 ]
 
 /** Eight pixels, what the component holds the box from every edge of the window. */
@@ -307,46 +311,18 @@ function member(number: string) {
   return { role: 'competitor', account: 1, mailLanguage: 'sr', seasonsOpenForAReport: [2027], member: record }
 }
 
-/** The queue of runs to check has nothing in the sample, so three are put in it, on a race that exists. */
-const RACE = sample<Record<string, unknown>[]>('races')[0] ?? {}
-const WAITING = sample<Record<string, unknown>[]>('verification')[0] ?? {}
-const RUNS = [1, 2, 3].map((one) => ({
-  ...WAITING,
-  id: `ver-run-${String(one)}`,
-  queue: 'results',
-  memberNumber: '000021',
-  who: 'Ksenija Vasiljević',
-  subject: String(RACE.name),
-  raceId: RACE.id,
-  raceDate: RACE.date,
-  raceKind: RACE.kind,
-  distanceKm: RACE.distanceKm,
-  ascentM: RACE.ascentM,
-  descentM: RACE.descentM,
-  seconds: 3600 + one,
-  link: 'https://rezultati.rs/primer',
-  eventId: RACE.eventId,
-  eventName: 'Primer',
-}))
-
 const SCREENS: { path: string; me: unknown; least: number; extra?: Record<string, unknown> }[] = [
   { path: '/sr/administracija/clanovi', me: SUPERADMIN, least: 30 },
-  { path: '/sr/administracija/dogadjaji', me: SUPERADMIN, least: 20 },
+  /* `/sr/administracija/dogadjaji` is the screen „Događaji” since phase 4 (21.12.2026), whose symbols are `.event-table__icon` and
+     not `.action`; their middle is asked of it in `eventTable.geometry.ts`. The queues „Rezultati” and „Komentari” went with it. */
   { path: '/sr/administracija/cenovnik', me: SUPERADMIN, least: 3 },
   /* `/sr/administracija/timovi` is the screen „Timovi” since phase 3 (21.12.2026), whose symbols are `.team-table__icon` and not `.action`; their middle and their line are asked of it in `teamTable.geometry.ts`. */
   /* The window of one competition since 21.12.2026, where its races stand with „Izbaci” (the screen „Lige”, the plan of
      21.12.2026): the table has no `.action` any more, its two symbols are measured in `leagueTable.geometry.ts`. */
   { path: '/sr/administracija/lige?izmena=1', me: SUPERADMIN, least: 4 },
   { path: '/sr/administracija/moderatori', me: SUPERADMIN, least: 4 },
-  {
-    path: '/sr/administracija/verifikacija/rezultati',
-    me: SUPERADMIN,
-    least: 9,
-    extra: { '/api/verification': [...sample<unknown[]>('verification'), ...RUNS] },
-  },
   { path: '/sr/administracija/verifikacija/uplate', me: SUPERADMIN, least: 2 },
   { path: '/sr/administracija/verifikacija/trkacki-profil', me: SUPERADMIN, least: 3 },
-  { path: '/sr/administracija/verifikacija/komentari', me: SUPERADMIN, least: 3 },
   { path: '/sr/kalendar/zimski-nocni-polumaraton-2020', me: SUPERADMIN, least: 20 },
   /* One: the pencil in the head of the sheet, drawn for the one competition that is written out (owner,
      21.11.2026, PDL „Strana „Lige” se radi po predlogu B”). The edit of the terms and the one of the
@@ -513,7 +489,6 @@ for (const at of WIDTHS) {
  */
 const QUEUES = [
   '/sr/administracija/verifikacija/trkacki-profil',
-  '/sr/administracija/verifikacija/komentari',
 ]
 
 for (const path of QUEUES) {

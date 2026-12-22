@@ -1,5 +1,8 @@
 import { act, configure, screen, within } from '@testing-library/react'
+import { loadResource } from '../data/client'
+import type { BtlEvent } from '../data/types'
 import { at, must } from '../test/at'
+import { openTheDataOf } from '../test/theScreenOfEvents'
 import { renderAt } from '../test/render'
 import { THE_SAVE_ASKS, sayNoToTheSave, sayYesToTheSave, theSaveSheet } from '../test/saveSheet'
 import { SLOW } from '../test/slow'
@@ -76,20 +79,12 @@ function stubFetch(results: 'refused' | 'never settles' | 'arrives late' | 'serv
   }
 }
 
-async function openTheEvent(search: string | null) {
+async function openTheEvent(search: string) {
   const user = setupUser()
 
   renderAt('/sr/administracija/dogadjaji', 'superadmin')
-
-  if (search !== null) {
-    await user.type(await screen.findByPlaceholderText('Naziv ili mesto'), search)
-  }
-
-  const rows = within(await screen.findByRole('table', { name: 'Događaji' })).getAllByRole('row')
-
-  await user.click(
-    within(must(at(rows, 1), 'the event searched for')).getByRole('button', { name: /^Otvori/ }),
-  )
+  /* From the table of the screen „Događaji”, which since phase 4 stands at this address (`test/theScreenOfEvents.ts`). */
+  await openTheDataOf(user, search)
   await screen.findByRole('heading', { name: /^Trke na događaju/ })
 
   return user
@@ -102,7 +97,7 @@ describe('an event saved in a way that takes its races away', () => {
     const undo = stubFetch('refused')
 
     try {
-      const user = await openTheEvent('Bešnjaja')
+      const user = await openTheEvent('Bešnjaja trek')
 
       await user.selectOptions(screen.getByLabelText(/^Vrsta događaja/), 'gathering')
       await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
@@ -125,7 +120,7 @@ describe('an event saved in a way that takes its races away', () => {
     const undo = stubFetch('never settles')
 
     try {
-      const user = await openTheEvent('Bešnjaja')
+      const user = await openTheEvent('Bešnjaja trek')
 
       await user.selectOptions(screen.getByLabelText(/^Vrsta događaja/), 'gathering')
       await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
@@ -143,7 +138,7 @@ describe('an event saved in a way that takes its races away', () => {
     const undo = stubFetch('arrives late')
 
     try {
-      const user = await openTheEvent('Bešnjaja')
+      const user = await openTheEvent('Bešnjaja trek')
 
       await user.selectOptions(screen.getByLabelText(/^Vrsta događaja/), 'gathering')
       await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
@@ -165,7 +160,7 @@ describe('an event saved in a way that takes its races away', () => {
     const undo = stubFetch('served')
 
     try {
-      const user = await openTheEvent('Bešnjaja')
+      const user = await openTheEvent('Bešnjaja trek')
 
       await user.selectOptions(screen.getByLabelText(/^Vrsta događaja/), 'gathering')
       await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
@@ -185,7 +180,7 @@ describe('an event saved in a way that takes its races away', () => {
     const undo = stubFetch('served')
 
     try {
-      const user = await openTheEvent('Bešnjaja')
+      const user = await openTheEvent('Bešnjaja trek')
 
       await user.click(
         must(at(screen.queryAllByRole('button', { name: /^Obriši \d+\. trku$/ }), 0), 'the first race of the event'),
@@ -211,7 +206,7 @@ describe('an event saved in a way that takes its races away', () => {
     const undo = stubFetch('served')
 
     try {
-      const user = await openTheEvent('Bešnjaja')
+      const user = await openTheEvent('Bešnjaja trek')
 
       for (const button of screen.queryAllByRole('button', { name: /^Obriši \d/ })) {
         await user.click(button)
@@ -232,7 +227,7 @@ describe('an event saved in a way that takes its races away', () => {
     const undo = stubFetch('served')
 
     try {
-      const user = await openTheEvent('Bešnjaja')
+      const user = await openTheEvent('Bešnjaja trek')
 
       await user.selectOptions(screen.getByLabelText(/^Vrsta događaja/), 'gathering')
       await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
@@ -253,7 +248,7 @@ describe('an event saved in a way that takes its races away', () => {
     const undo = stubFetch('served')
 
     try {
-      const user = await openTheEvent('Bešnjaja')
+      const user = await openTheEvent('Bešnjaja trek')
 
       await user.selectOptions(screen.getByLabelText(/^Vrsta događaja/), 'gathering')
       await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
@@ -277,7 +272,7 @@ describe('an event saved in a way that takes its races away', () => {
     const undo = stubFetch('refused')
 
     try {
-      const user = await openTheEvent('Bešnjaja')
+      const user = await openTheEvent('Bešnjaja trek')
 
       /* Still a race, and every row it was filed with is still on the table. */
       expect(screen.getByLabelText(/^Vrsta događaja/)).toHaveValue('race')
@@ -286,7 +281,7 @@ describe('an event saved in a way that takes its races away', () => {
       await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
 
       expect(await screen.findByRole('status', { name: 'Sačuvano' })).toBeVisible()
-      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.queryByRole('dialog', { name: THE_SAVE_ASKS })).toBeNull()
     } finally {
       undo()
     }
@@ -301,14 +296,14 @@ describe('an event saved in a way that takes its races away', () => {
     try {
       const user = setupUser()
 
-      renderAt('/sr/administracija/dogadjaji', 'superadmin')
-      await user.type(await screen.findByPlaceholderText('Naziv ili mesto'), 'BTL sreda')
-
-      const rows = within(await screen.findByRole('table', { name: 'Događaji' })).getAllByRole('row')
-
-      await user.click(
-        within(must(at(rows, 1), 'a gathering in the list')).getByRole('button', { name: /^Otvori/ }),
+      /* By the address, which is how the calendar opens it: a gathering is not a row of the screen „Događaji” (owner,
+         19.12.2026: „Treninzi i skupovi se ne prikazuju na ovom ekranu”), and the address is the one way into its form. */
+      const gathering = must(
+        (await loadResource<BtlEvent[]>('events')).find((one) => one.kind === 'gathering' && one.name.includes('BTL sreda')),
+        'a gathering of the sample',
       )
+
+      renderAt(`/sr/administracija/dogadjaji?izmena=${String(gathering.id)}`, 'superadmin')
 
       const form = within(await screen.findByRole('form', { name: /^Izmena događaja/ }))
 
@@ -318,7 +313,7 @@ describe('an event saved in a way that takes its races away', () => {
       await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
 
       expect(await screen.findByRole('status', { name: 'Sačuvano' })).toBeVisible()
-      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.queryByRole('dialog', { name: THE_SAVE_ASKS })).toBeNull()
     } finally {
       undo()
     }

@@ -3,14 +3,14 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import sr from '../../i18n/sr.json'
 import { translate } from '../../i18n/translate'
 import type { FieldDef } from '../../forms/types'
-import { at, first, must } from '../../test/at'
+import { must } from '../../test/at'
 import { loadResource } from '../../data/client'
 import { emptyValues } from '../../forms/validate'
 import { ClockProvider } from '../../clock/ClockProvider'
 import { I18nProvider } from '../../i18n/I18nProvider'
 import { SessionProvider } from '../../session/SessionProvider'
 import { expectFrontPage, renderAt } from '../../test/render'
-import { answeredWith, serverThat } from '../../test/serverAnswers'
+import { openTheFirstEvent } from '../../test/theScreenOfEvents'
 import { setupUser } from '../../test/user'
 import { SLOW } from '../../test/slow'
 import { theRowOfTheTeam } from '../../test/theCardOfTeams'
@@ -87,17 +87,6 @@ function open(title: string) {
 
 function control(field: FieldDef, title: string): HTMLElement {
   return open(title).getByLabelText(labelled(t(field.labelKey)))
-}
-
-/** The first field a person can type words into that is not the identity of the
- *  record, which is the one field a change must not touch. */
-function writable(entity: EntityDef): FieldDef {
-  return must(
-    entity.form.fields.find(
-      (one) => (one.type === 'text' || one.type === 'textarea') && one.name !== entity.idField,
-    ),
-    `a text field on the ${entity.id} form that is not its own number`,
-  )
 }
 
 type Screen = {
@@ -190,97 +179,11 @@ describe('every entity has a form for a record that does not exist yet', () => {
   })
 })
 
-describe('every entity can be opened and changed whole', () => {
-  /**
-   * FOUR OF THE FIVE, LESS THE ONE WHOSE EXISTING ROW HAS NOTHING LEFT TO OPEN.
-   *
-   * <p>A moderator's name and address have no route to write to yet - `ModeratorWriteApi`
-   * says so in its own words, quoted in full in `AdminModerators.tsx`'s class comment:
-   * „{@link #add} WRITES a name and an address, once; {@link #change} carries the row of
-   * boxes and nothing else... a request naming them is refused by the shape of {@link
-   * Ticks}, which has no field for either." And his rights are not on this form at all -
-   * they are the matrix below the list, ticked one box at a time. So the existing row has
-   * no „Otvori" to press and this one test of the four below is narrowed to the four that
-   * still have one; the other three `it.each(SCREENS)` blocks in this file are all about
-   * the NEW-record form, which a moderator still has in full (three fields, same as ever).
-   *
-   * <p><b>AND A MEMBER SINCE 26.09.2026, FOR THE SAME REASON WORD FOR WORD.</b> There is no
-   * `PUT /api/competitors/{memberNumber}` - measured over `backend/src/main/java`, which
-   * declares three (verb, address) pairs for a member and no `PUT` among them - so a row
-   * that was opened could only keep a correction for the length of one visit. That is the
-   * fault this increment closes, so „Otvori" is gone from that screen and the town cell with
-   * it. A member is now the one entity on this list with neither half, which is why it is
-   * also out of `SCREENS_WITH_A_NEW_RECORD_FORM` above.
-   */
-  const SCREENS_WITH_AN_EXISTING_ROW_TO_OPEN: Screen[] = SCREENS.filter(
-    /* And not the competitions since 21.12.2026, whose row opens a window by the name of the league and not
-       „Otvori”; a change sent on its own address and read again is asked in `adminLeagues.test.tsx`. */
-    ({ entity }) => entity !== MODERATORS && entity !== MEMBERS && entity !== LEAGUES,
-  )
-
-  /**
-   * A SERVER IN FRONT OF THE ONE ENTITY THAT HAS ROUTES, and in front of nothing else.
-   *
-   * <p>Four of the five left now still keep a change as an overlay on the session, which
-   * happens inside the press. The competitions call `PUT /api/leagues/{id}` since
-   * 25.09.2026 (PDL P28c point 2), so for that one row of this table „it was saved" is an
-   * ANSWER, and the case has to wait for it rather than read the screen in the same tick.
-   *
-   * <p><b>Narrowed to that one address on purpose.</b> A blanket answer to every write
-   * would be this file quietly standing in for `test/setup.ts` for four entities that send
-   * nothing, and the day one of them starts sending, its first request would be answered
-   * „done" by a fixture nobody wrote for it.
-   */
-  let stop = (): void => {}
-
-  beforeEach(() => {
-    ;({ stop } = serverThat((path, init) =>
-      init?.method !== undefined && init.method !== 'GET' && path.startsWith('/api/leagues')
-        ? answeredWith(200)
-        : null,
-    ))
-  })
-
-  afterEach(() => {
-    stop()
-  })
-
-  it.each(SCREENS_WITH_AN_EXISTING_ROW_TO_OPEN)(
-    '$path keeps the change after the way back',
-    async ({ entity, path, list }) => {
-      const user = setupUser()
-      const changed = 'Provera unosa'
-      const title = t(`admin.form.edit.${entity.id}`)
-      renderAt(`/sr/${path}`, 'superadmin')
-
-      const table = await screen.findByRole('table', { name: list })
-      await user.click(first(within(table).getAllByRole('button', { name: /^Otvori:/ })))
-
-      expect(screen.getByRole('heading', { level: 2, name: title })).toBeVisible()
-
-      const field = writable(entity)
-      await user.clear(control(field, title))
-      await user.type(control(field, title), changed)
-      await user.click(open(title).getByRole('button', { name: t('form.submit') }))
-
-      // What was saved is read back, field by field, rather than announced as
-      // "saved" and left to be trusted. Awaited, because for one of the six the
-      // confirmation is the server's answer and not the press (see the server above).
-      const saved = await screen.findByRole('status', { name: t('admin.form.saved') })
-      expect(within(saved).getByText(changed)).toBeVisible()
-
-      await user.click(screen.getByRole('button', { name: t('admin.form.back') }))
-
-      // The list names the record by what it is called now, which is how the
-      // change shows without every screen having a column for every field.
-      await user.click(
-        screen.getByRole('button', { name: labelled(`${t('admin.form.open')}: ${changed}`) }),
-      )
-
-      expect(control(field, title)).toHaveValue(changed)
-    },
-  )
-})
+/* „EVERY ENTITY CAN BE OPENED AND CHANGED WHOLE” STOOD HERE, over the entity screens whose row is opened by „Otvori” and
+   whose list shows the change after the way back. The events were the last of them, and since phase 4 of „Događaji” (the plan
+   of 20.12.2026) their row opens the window „Podaci događaja” of the screen „Događaji”, whose table reads the server again
+   after a save; the change sent from that window is asked in `pages/editing.test.tsx`, and the members, the leagues and the
+   moderators had left this table before for the reasons beside them in `SCREENS_WITH_A_NEW_RECORD_FORM`. */
 
 describe('the confirmation that a record was saved', () => {
   /* The form of a team is the window „Podaci tima” of the screen „Timovi” since phase 3 of it, which is no entity screen of the list above. */
@@ -670,10 +573,8 @@ describe('the identity of a record', () => {
  *  entered since 23.08.2026. */
 async function openFirstEvent(user: ReturnType<typeof setupUser>) {
   renderAt('/sr/administracija/dogadjaji', 'superadmin')
-
-  const events = within(await screen.findByRole('table', { name: 'Događaji' }))
-
-  await user.click(within(at(events.getAllByRole('row'), 1)).getByRole('button', { name: /^Otvori:/ }))
+  /* In the window „Podaci događaja” of the screen „Događaji” since its phase 4 (`test/theScreenOfEvents.ts`). */
+  await openTheFirstEvent(user)
   await screen.findByRole('heading', { name: /^Trke na događaju/ })
 }
 

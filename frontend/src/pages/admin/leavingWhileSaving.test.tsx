@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, sep } from 'node:path'
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { CONTACT_ADDRESS } from '../../app/routes'
 import { loadResource } from '../../data/client'
@@ -154,7 +154,7 @@ describe('an event whose save is out cannot be left', () => {
     )
 
     if (shape === 'after the list') {
-      await screen.findByRole('table', { name: 'Događaji' })
+      await screen.findByRole('treegrid', { name: 'Događaji (administracija)' })
       await act(async () => {
         await router.navigate(THE_COPY)
       })
@@ -166,7 +166,7 @@ describe('an event whose save is out cannot be left', () => {
       await act(async () => {
         await router.navigate(THE_LIST)
       })
-      await screen.findByRole('table', { name: 'Događaji' })
+      await screen.findByRole('treegrid', { name: 'Događaji (administracija)' })
       await act(async () => {
         await router.navigate(-1)
       })
@@ -203,11 +203,10 @@ describe('an event whose save is out cannot be left', () => {
     await screen.findByRole('status', { name: 'Sačuvano' })
   }
 
-  /** The reader is where he was: the address, the form on the screen, and no list drawn. */
+  /** The reader is where he was: the address, and the form in its window over the screen. */
   function expectOnTheForm(router: Router, title = sr.admin.form.copying, address = THE_COPY) {
     expect(where(router)).toBe(address)
-    expect(screen.getByRole('form', { name: title })).toBeVisible()
-    expect(screen.queryByRole('table', { name: 'Događaji' })).toBeNull()
+    expect(within(screen.getByRole('dialog', { name: /^(Novi događaj|Podaci događaja: |Kopija događaja: )/ })).getByRole('form', { name: title })).toBeVisible()
   }
 
   /** Everything the sentence says is true now: the button is told off and refuses, the sign is up,
@@ -218,12 +217,18 @@ describe('an event whose save is out cannot be left', () => {
     title = sr.admin.form.copying,
     address = THE_COPY,
   ): Promise<void> {
-    const back = screen.getByRole('button', { name: 'Nazad na spisak' })
+    const back = screen.getByRole('button', { name: 'Zatvori' })
 
     expect(back).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByText(sr.results.sending)).toHaveAttribute('role', 'status')
+    expect(screen.getByText(sr.results.sending)).toBeVisible()
+
+    /* And the two buttons under the form of an event that stands, which would open another window or a question over it. */
+    expect(screen.queryByRole('button', { name: 'Kopiraj događaj' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Obriši događaj' })).toBeNull()
 
     await user.click(back)
+    /* And Escape, which is the window's other way out. */
+    await user.keyboard('{Escape}')
     await user.click(screen.getByRole('link', { name: 'Kalendar' }))
     expectOnTheForm(router, title, address)
   }
@@ -233,7 +238,7 @@ describe('an event whose save is out cannot be left', () => {
    *  after the press and not waited for, so a refusal that is never let go fails on what it says and
    *  not by running out of time for a list that will not come. */
   async function expectLetGo(user: Pressing, router: Router): Promise<void> {
-    const back = screen.getByRole('button', { name: 'Nazad na spisak' })
+    const back = screen.getByRole('button', { name: 'Zatvori' })
 
     expect(back).not.toHaveAttribute('aria-disabled')
     expect(screen.queryByText(sr.results.sending)).toBeNull()
@@ -243,7 +248,7 @@ describe('an event whose save is out cannot be left', () => {
       await Promise.resolve()
     })
     expect(where(router), 'the button did not leave the form').toBe(THE_LIST)
-    expect(await screen.findByRole('table', { name: 'Događaji' })).toBeVisible()
+    expect(screen.queryByRole('dialog')).toBeNull()
   }
 
   describe('every road out, while the event itself is out', () => {
@@ -252,7 +257,7 @@ describe('an event whose save is out cannot be left', () => {
 
       await press(user)
 
-      const back = screen.getByRole('button', { name: 'Nazad na spisak' })
+      const back = screen.getByRole('button', { name: 'Zatvori' })
 
       expect(back).toHaveAttribute('aria-disabled', 'true')
       await user.click(back)
@@ -287,12 +292,12 @@ describe('an event whose save is out cannot be left', () => {
       const { user, router } = await theCopyOpen('alone')
 
       await press(user)
-      await user.click(screen.getByRole('link', { name: 'Događaji' }))
+      await user.click(screen.getByRole('link', { name: /^Događaji(, |$)/ }))
       expectOnTheForm(router)
       await finishTheCopy()
-      await user.click(screen.getByRole('link', { name: 'Događaji' }))
+      await user.click(screen.getByRole('link', { name: /^Događaji(, |$)/ }))
       expect(where(router)).toBe(THE_LIST)
-      expect(await screen.findByRole('table', { name: 'Događaji' })).toBeVisible()
+      expect(await screen.findByRole('treegrid', { name: 'Događaji (administracija)' })).toBeVisible()
     }, SLOW)
 
     it('refuses the language menu', async () => {
@@ -482,8 +487,8 @@ describe('an event whose save is out cannot be left', () => {
         'POST /api/races',
       ])
 
-      await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
-      expect(await screen.findByRole('table', { name: 'Događaji' })).toBeVisible()
+      await user.click(screen.getByRole('button', { name: 'Zatvori' }))
+      expect(await screen.findByRole('treegrid', { name: 'Događaji (administracija)' })).toBeVisible()
     }, SLOW)
 
     it('is let go when the last race is refused, and the form stays with its sentence', async () => {
@@ -543,13 +548,14 @@ describe('an event whose save is out cannot be left', () => {
       await user.type(screen.getByLabelText(/^Datum/), '10012027')
       await user.type(screen.getByLabelText(/^Mesto/), 'Niš')
       await press(user)
-      await expectHeld(user, router, sr.admin.form.new.events, THE_LIST)
+      /* The window of a new event is opened by the address „?nov=” (`EventTable.tsx`, `openTheWindow`). */
+      await expectHeld(user, router, sr.admin.form.new.events, `${THE_LIST}?nov=`)
       await answer(null, 'the end')
       await screen.findByRole('status', { name: 'Sačuvano' })
 
       expect(whereItWrote(watching.asked)).toEqual(['POST /api/events'])
-      await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
-      expect(await screen.findByRole('table', { name: 'Događaji' })).toBeVisible()
+      await user.click(screen.getByRole('button', { name: 'Zatvori' }))
+      expect(await screen.findByRole('treegrid', { name: 'Događaji (administracija)' })).toBeVisible()
     }, SLOW)
 
     /** A served event of a race with two races or more. */
@@ -576,6 +582,10 @@ describe('an event whose save is out cannot be left', () => {
       const { router } = renderAt(address, 'superadmin', '000001')
 
       await screen.findByRole('heading', { name: /^Trke na događaju/ })
+      /* The two buttons under the form of an event that stands are there before the press, which is what makes their
+         going while it is out (`expectHeld`) mean something. */
+      expect(screen.getByRole('button', { name: 'Kopiraj događaj' })).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Obriši događaj' })).toBeVisible()
       /* Each race is changed, because only the races somebody changed are sent. */
       await touchEveryRace(user)
       await press(user)
@@ -591,6 +601,9 @@ describe('an event whose save is out cannot be left', () => {
       await screen.findByRole('status', { name: 'Sačuvano' })
 
       expect(whereItWrote(watching.asked)).toHaveLength(races.length + 1)
+      /* And they come back with the last answer, as the window's „Zatvori” does. */
+      expect(screen.getByRole('button', { name: 'Kopiraj događaj' })).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Zatvori' })).not.toHaveAttribute('aria-disabled')
     }, SLOW)
 
     it('holds an event saved as a gathering until the last race has been taken away', async () => {

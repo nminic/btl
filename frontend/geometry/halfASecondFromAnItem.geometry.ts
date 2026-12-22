@@ -91,6 +91,11 @@ const SCREENS: At[] = [
   { width: 1280, text: 100 },
 ]
 
+/* „Timovi” is measured 600px high at 1280: since phase 4 of „Događaji” the strip has eleven entries and no longer makes the
+   screen taller than 900px, so a window that high draws no scrollbar and the harness says NOT MEASURED. Headless Chrome reserves
+   the gutter of `scrollbar-gutter: stable` only for a page that scrolls, the same as in `adminStrip.geometry.ts`. */
+const tallEnoughToScroll = (at: At): At => (at.width === 1280 ? { ...at, height: 600 } : at)
+
 const TWO_FRAMES = () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
 
 /** Every decision the page sent; each is answered with 200. */
@@ -186,7 +191,7 @@ for (const at of SCREENS) {
   }
 
   test(`Item C3 Timovi prozor stoji 1,5 s, Tab pa O odmah odlucuje, ${where}`, async ({ open }) => {
-    const { page } = await open(at, '/sr/administracija/timovi?prikaz=akcija', '.team-table table tbody tr', TIMOVI)
+    const { page } = await open(tallEnoughToScroll(at), '/sr/administracija/timovi?prikaz=akcija', '.team-table table tbody tr', TIMOVI)
     const sent = await decisionsOf(page)
     await timoviNext(page, sent)
     await page.waitForTimeout(1500)
@@ -197,7 +202,7 @@ for (const at of SCREENS) {
   })
 
   test(`Item C4 Timovi prozor stoji 1,5 s, klik na karticu pa O odmah odlucuje, ${where}`, async ({ open }) => {
-    const { page } = await open(at, '/sr/administracija/timovi?prikaz=akcija', '.team-table table tbody tr', TIMOVI)
+    const { page } = await open(tallEnoughToScroll(at), '/sr/administracija/timovi?prikaz=akcija', '.team-table table tbody tr', TIMOVI)
     const sent = await decisionsOf(page)
     const next = await timoviNext(page, sent)
     await page.waitForTimeout(1500)
@@ -209,7 +214,7 @@ for (const at of SCREENS) {
   })
 
   test(`Item C5 Timovi prozor tek predat, Tab pa O u prvih 500 ms se ne racuna, posle da, ${where}`, async ({ open }) => {
-    const { page } = await open(at, '/sr/administracija/timovi?prikaz=akcija', '.team-table table tbody tr', TIMOVI)
+    const { page } = await open(tallEnoughToScroll(at), '/sr/administracija/timovi?prikaz=akcija', '.team-table table tbody tr', TIMOVI)
     const sent = await decisionsOf(page)
     await timoviNext(page, sent)
     await tabToCard(page)

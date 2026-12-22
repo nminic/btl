@@ -184,40 +184,35 @@ export const QUEUE: { [K in QueueId]: Queue & { id: K } } = {
 export const QUEUES: Queue[] = PENDING_QUEUE_IDS.map((id) => QUEUE[id])
 
 /**
- * WHETHER A QUEUE STANDS AS A ROW OF THE STRIP BESIDE ADMINISTRATION, which is every queue but „Novi timovi" (the plan of
- * 20.12.2026, phase 3: what waited there waits in the view „Zahteva akciju" of the screen „Timovi", whose number is counted in
- * rows, `useTeamTableCount`). The one place the strip (`SectionNav`) and the number in the header (`app/Shell`) both read it,
- * so the header is the sum of the numbers the strip draws and the two cannot part (owner, 21.12.2026, PDL „ODLUKE
- * 21.12.2026 … Timovi faza 3 (PR 946)", (c): „Zaglavlje „Administracija N" je zbir brojeva koji stoje uz stavke trake").
+ * WHETHER A QUEUE STANDS AS A ROW OF THE STRIP BESIDE ADMINISTRATION, which is every queue but the three whose old screens are
+ * gone: „Novi timovi" (the plan of 20.12.2026, Timovi phase 3: what waited there waits in the view „Zahteva akciju" of the screen
+ * „Timovi", whose number is counted in rows, `useTeamTableCount`), and „Rezultati" and „Komentari" (the plan of 20.12.2026,
+ * Događaji phase 4: „tek onda nestaju stavke Rezultati, Unos rezultata i Komentari i stari ekrani"; what waited in them waits in
+ * the view „Zahteva akciju" of the screen „Događaji", whose number counts it, `useEventTableCount`). The one place the strip
+ * (`SectionNav`) and the number in the header (`app/Shell`) both read it, so the header is the sum of the numbers the strip
+ * draws and the two cannot part (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)", (c): „Zaglavlje
+ * „Administracija N" je zbir brojeva koji stoje uz stavke trake").
+ *
+ * <p>The three stay queues: `/api/verification` serves their items, the new screens read them from there, and their addresses
+ * lead to those screens (`TeamAddressesThatLeadHere.tsx`, `EventAddressesThatLeadHere.tsx`).
  */
 export function standsInTheStrip(queue: Queue): boolean {
-  return queue.id !== QUEUE.teams.id
+  return queue.id !== QUEUE.teams.id && queue.id !== QUEUE.results.id && queue.id !== QUEUE.comments.id
 }
 
 /**
- * WHETHER THE ROW OF A QUEUE CARRIES A NUMBER IN THE STRIP, which is every row that stands there but the three whose work a new
- * screen already counts: „Rezultati” (the reports, corrections and new races of the work list of „Događaji”), „Komentari” (the
- * comments that wait on its events) and „Trkački profil” (the biographies and photographs that wait, which are tasks of „Takmičari”).
- * The rows stay, to be clicked, and the number is the screen's alone (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3
- * (PR 946)", (e): „Dok stari ekrani stoje, stara stavka trake čiji posao već broji novi ekran (npr. „Komentari”, čije komentare
- * broji „Događaji”) gubi broj, a ostaje da se klikne; zaglavlje je zbir onoga što traka pokazuje, i svaka stavka se broji jednom.”,
- * and the derivation under it: „„Trkački profil” takođe gubi broj, jer njegove stavke (biografija i fotografija koje čekaju) broji
- * i „Takmičari”, pa bi se u zaglavlju brojale dvaput. „Uplate” zadržavaju broj dok se ne izmeri da ih „Takmičari” broje u celini.”).
- * „Uplate” keep theirs: measured 21.12.2026 that „Takmičari” do not count all of what „Uplate” count (see the report of the
- * half second, „pola-sekunde.md”). Read by the strip (`SectionNav`) and by the number in the header (`app/Shell`), so the header
- * is the sum of the numbers the strip draws and the two cannot part.
+ * WHETHER THE ROW OF A QUEUE CARRIES A NUMBER IN THE STRIP: every row that stands there but „Trkački profil” where the screen
+ * „Takmičari” counts its work (the biographies and photographs that wait, which are tasks of „Takmičari”, so they would be
+ * counted twice in the header). The row stays, to be clicked, and the number is the screen's alone (owner, 21.12.2026, PDL
+ * „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)", (e): „Trkački profil” takođe gubi broj, jer njegove stavke broji i „Takmičari”).
+ * „Rezultati” and „Komentari” are not rows of the strip at all since phase 4 of „Događaji” (`standsInTheStrip`). Read by the
+ * strip (`SectionNav`) and by the number in the header (`app/Shell`), so the header is the sum of the numbers the strip draws
+ * and the two cannot part.
  *
- * @param eventsScreenCounts whether the reader may open the screen „Događaji”, which is whether it counts anything for him:
- *        a reader who may not (my derivation from the same decision, there is nobody else to count that work) keeps the
- *        numbers on the two rows, as he had them, and the screen adds nothing for him
- * @param rosterScreenCounts the same for the screen „Takmičari” and the row „Trkački profil”
+ * @param rosterScreenCounts whether the reader may open the screen „Takmičari”, which is whether it counts anything for him
  */
-export function carriesANumberInTheStrip(queue: Queue, eventsScreenCounts: boolean, rosterScreenCounts: boolean): boolean {
-  return (
-    standsInTheStrip(queue) &&
-    !(eventsScreenCounts && (queue.id === QUEUE.results.id || queue.id === QUEUE.comments.id)) &&
-    !(rosterScreenCounts && queue.id === QUEUE.profiles.id)
-  )
+export function carriesANumberInTheStrip(queue: Queue, rosterScreenCounts: boolean): boolean {
+  return standsInTheStrip(queue) && !(rosterScreenCounts && queue.id === QUEUE.profiles.id)
 }
 
 /**
@@ -313,33 +308,6 @@ export function returned(queue: Queue, item: { kind: ItemKind }): string | null 
   /* The comments are deleted rather than returned, and nothing is sent
      (PDL P22): a comment is not work to be improved. */
   return queue.returnedKey ?? null
-}
-
-/**
- * Where a refusal on this queue would arrive and under what heading, or nothing
- * where it would arrive nowhere.
- *
- * The two questions asked together, because they are always asked together and
- * the answer to one is worthless without the other: a heading with no recipient
- * sends a member`s refusal to the whole league (an empty `Message.to` is
- * everybody), and a recipient with no heading gives them a key instead of a
- * sentence.
- *
- * Asked by the screens that write the message and by the words drawn over the
- * box a moderator types into, so what is promised and what is done can never
- * disagree. Written out at each of them, the payments queue promised a message
- * while its screen never sent one, and the results queue did the same; a review
- * measured both on 16.08.2026.
- */
-export function refusalTo(
-  queue: Queue,
-  item: { kind: ItemKind; memberNumber: string },
-): { to: string; heading: string } | null {
-  const heading = returned(queue, item)
-
-  return heading === null || !canSendBack(queue, item)
-    ? null
-    : { to: item.memberNumber, heading }
 }
 
 /**

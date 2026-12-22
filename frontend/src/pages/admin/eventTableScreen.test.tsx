@@ -1,4 +1,4 @@
-import { configure, getConfig, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, getConfig, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import type { BtlEvent, Race, Result } from '../../data/types'
@@ -18,7 +18,7 @@ import servedResults from '../../test/mock/results.json'
  * from somewhere else (another event's races, every race) is a count this file sees.
  */
 
-const ADDRESS = '/sr/administracija/dogadjaji-pregled'
+const ADDRESS = '/sr/administracija/dogadjaji'
 
 /* EVERY WAIT OF THIS FILE HAS HALF THE CLOCK OF A CASE (the shape of `saveWhileSaving.test.tsx`, `btl/CLAUDE.md`
    section 25), so a wait that does not come true fails on its own assertion and never on the clock of the case: a series
@@ -481,6 +481,36 @@ describe('a result changed and deleted in its row', () => {
 })
 
 describe('the window „Podaci događaja”', () => {
+  it('opens a copy with the cursor in its date, and gives the focus back to the button that opened it when it is closed', async () => {
+    /* The cursor in the date of a copy is the owner's (03.08.2026), and the window takes the focus to its title for every
+       other form, so it is the field that asked for the cursor which keeps it (`components/Prompt.tsx`). Where the focus
+       goes back to is the button that was pressed, read as the window was first drawn and not after the field took it. */
+    const user = setupUser()
+
+    await opened(`${ADDRESS}?godina=2026`)
+
+    const copy = must(
+      within(rowOf(OF_TODAY.name)).getAllByRole('button', { name: `Kopiraj događaj ${OF_TODAY.name}` })[0],
+      'the copy of the event of today',
+    )
+
+    await user.click(copy)
+
+    const sheet = await screen.findByRole('dialog', { name: `Kopija događaja: ${OF_TODAY.name}` })
+
+    await waitFor(() => {
+      expect(within(sheet).getByRole('textbox', { name: 'Datum' })).toHaveFocus()
+    })
+
+    await user.click(within(sheet).getByRole('button', { name: 'Zatvori' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    expect(
+      within(rowOf(OF_TODAY.name)).getAllByRole('button', { name: `Kopiraj događaj ${OF_TODAY.name}` })[0],
+    ).toHaveFocus()
+  }, SLOW)
+
   it('opens the form of THIS event over the table, and closing it gives the list back its choice', async () => {
     const user = setupUser()
     const { router } = await opened(`${ADDRESS}?godina=2026`)
@@ -490,12 +520,37 @@ describe('the window „Podaci događaja”', () => {
     const sheet = await screen.findByRole('dialog', { name: `Podaci događaja: ${OF_TODAY.name}` })
 
     expect(router.state.location.search).toBe(`?izmena=${String(OF_TODAY.id)}`)
-    expect(await within(sheet).findByRole('heading', { name: 'Izmena događaja' })).toBeInTheDocument()
+    expect(await within(sheet).findByRole('form', { name: 'Izmena događaja' })).toBeInTheDocument()
+    /* And no way back to a list of its own, and no heading of the old screen: the window's title and its „Zatvori” are
+       both (the coordinator's instruction of 21.12.2026, from the pictures taken before the old screens went). */
+    expect(within(sheet).queryByRole('button', { name: 'Nazad na spisak' })).toBeNull()
+    expect(within(sheet).queryByRole('heading', { name: 'Izmena događaja' })).toBeNull()
     expect(within(sheet).getAllByLabelText(/^Naziv događaja/)[0]).toHaveValue(OF_TODAY.name)
     /* The table stands behind it. */
     expect(screen.getByRole('treegrid', { name: 'Događaji (administracija)' })).toBeInTheDocument()
 
-    await user.click(within(sheet).getByRole('button', { name: 'Nazad na spisak' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Zatvori' }))
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    await waitFor(() => {
+      expect(router.state.location.search).toBe('?godina=2026')
+    })
+  }, SLOW)
+
+  it('gives the list its choice back when the window is left by an address that names none', async () => {
+    /* The way out that is not „Zatvori”: the back of the browser, or a link of the page that names the bare screen. The
+       choice the list stood on when the window opened comes back with it (`EventTable.tsx`, `beforeTheWindow`). */
+    const user = setupUser()
+    const { router } = await opened(`${ADDRESS}?godina=2026`)
+
+    await user.click(rowOf(OF_TODAY.name).querySelector('.event-table__open') ?? document.body)
+    await screen.findByRole('dialog', { name: `Podaci događaja: ${OF_TODAY.name}` })
+
+    await act(async () => {
+      await router.navigate(ADDRESS)
+    })
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull()

@@ -2,6 +2,8 @@ import { configure, screen, within } from '@testing-library/react'
 import { at, must } from '../test/at'
 import { SLOW } from '../test/slow'
 import { renderAt } from '../test/render'
+import { serverThat } from '../test/serverAnswers'
+import { theTableOfEvents } from '../test/theScreenOfEvents'
 import { setupUser } from '../test/user'
 import { fakeQueue } from '../test/fakeQueue'
 
@@ -40,7 +42,8 @@ describe('changing data in administration', () => {
        its address. */
     renderAt('/sr/administracija/dogadjaji', 'superadmin')
 
-    const table = await screen.findByRole('table', { name: 'Događaji' })
+    /* The table of the screen „Događaji” since phase 4, whose row is read and not written (the plan of 20.12.2026). */
+    const table = await theTableOfEvents(setupUser())
     const row = at(within(table).getAllByRole('row'), 1)
 
     expect(within(row).queryByRole('button', { name: /^Mesto:/ })).toBeNull()
@@ -55,24 +58,33 @@ describe('changing data in administration', () => {
        form writes the address again on every save is proved where it can be
        seen, on the category of a race (entityForms.test.tsx). */
     const user = setupUser()
-    renderAt('/sr/administracija/dogadjaji', 'superadmin')
+    const server = serverThat(() => null)
 
-    const table = await screen.findByRole('table', { name: 'Događaji' })
-    const row = at(within(table).getAllByRole('row'), 1)
+    try {
+      renderAt('/sr/administracija/dogadjaji', 'superadmin')
 
-    expect(within(row).queryByRole('button', { name: /^Događaj:/ })).toBeNull()
+      const table = await theTableOfEvents(user)
+      const row = at(within(table).getAllByRole('row'), 1)
 
-    await user.click(within(row).getByRole('button', { name: /^Otvori:/ }))
+      expect(within(row).queryByRole('button', { name: /^Događaj:/ })).toBeNull()
 
-    const name = await screen.findByLabelText(/^Naziv događaja/)
-    await user.clear(name)
-    await user.type(name, 'Novi naziv trke')
-    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
-    await user.click(screen.getByRole('button', { name: 'Nazad na spisak' }))
+      await user.click(within(row).getByRole('button', { name: /^Podaci događaja: / }))
 
-    const listed = within(await screen.findByRole('table', { name: 'Događaji' }))
+      const name = await screen.findByLabelText(/^Naziv događaja/)
+      await user.clear(name)
+      await user.type(name, 'Novi naziv trke')
+      await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+      await screen.findByRole('status', { name: 'Sačuvano' })
 
-    expect(listed.getByText('Novi naziv trke')).toBeVisible()
+      /* What the old list drew after the save was what this visit had written; the screen „Događaji” reads the server
+         again, so what is asked is what went to it: the event under its new name, from the form and from nowhere else. */
+      const sent = server.asked.filter((one) => one.init?.method === 'PUT' && /^\/api\/events\/\d+$/.test(one.path))
+
+      expect(sent).toHaveLength(1)
+      expect(JSON.parse(String(sent[0]?.init?.body)).name).toBe('Novi naziv trke')
+    } finally {
+      server.stop()
+    }
   })
 })
 

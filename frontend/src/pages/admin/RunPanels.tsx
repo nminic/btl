@@ -1,16 +1,12 @@
-import { AddressesAsLinks } from '../../components/AddressesAsLinks'
 import { AskedLabel } from '../../forms/AskedLabel'
 import { noTime } from '../../forms/clock'
 import { validateField } from '../../forms/validate'
-import { countryName } from '../../data/countryName'
-import { outsideHost, outsideLink } from '../../data/outsideLink'
 import type { WaitingRun } from '../../data/types'
 import { useI18n } from '../../i18n/useI18n'
 import { amendedFrom, figuresAsked, type Figure } from './amendFields'
 import type { Outcome } from './cardPicture'
-import { KEY, onARaceNotInTheCalendar, type Fixing } from './runDecision'
+import { KEY, type Fixing } from './runDecision'
 import { photoPath, type Amended } from './verificationWrites'
-import '../../styles/outsideLink.css'
 import './Verification.css'
 import './ReviewQueue.css'
 
@@ -214,76 +210,3 @@ export function ProofPicture({
   )
 }
 
-/**
- * THE RACE OF A RUN, ON ONE LINE AT THE WIDTH OF A DESKTOP (owner, 28.11.2026, the approved draft: one row of
- * 40 px at 1280), in two parts: the race's name, which keeps its whole width while it fits, and after it what
- * the run carries besides, which the dots take first, from its end: the town, then the member's words or the
- * address, then the marks (plan of administration, 28.11.2026: „tri tačke prvo dobija mesto trke, pa veza, pa
- * naziv trke"). On a telephone the arrow opens it, a part to a line (`ReviewQueue.css`).
- */
-export function RaceLine({ one }: { one: WaitingRun }) {
-  const { t } = useI18n()
-  const link = outsideLink(one.link)
-
-  return (
-    <span className="review-table__trk">
-      <span className="review-table__name">
-        {/* That the calendar does not hold this race, said before its name (owner, 31.08.2026: „te trke
-            treba da imaju posebnu naznaku NOVO negde u ćošku"). A run with a day and no race is what that
-            is; a row naming no run has neither and is not one. */}
-        {onARaceNotInTheCalendar(one) && (
-          <span className="review__new">
-            {t('review.newRace')}
-            {/* And what it means, for whoever cannot see a corner. */}
-            <span className="visually-hidden">{t('review.newRaceTitle')}</span>
-          </span>
-        )}
-        {/* A link only where the address is one this portal is willing to hand a browser
-            (`data/outsideLink.ts` says why both sides ask), and the name alone otherwise. The race and
-            not the event it was run at (owner, 23.08.2026), as it is named today. `noreferrer` because
-            the host is one the member chose, and without it the address of this administrative screen
-            travels there in the `Referer`; `noopener` is written out rather than left to a browser's
-            default. */}
-        {link === undefined ? (
-          one.subject
-        ) : (
-          <a href={link} rel="noreferrer noopener" target="_blank">
-            {one.subject}
-            <span className="outside-host">{outsideHost(one.link)}</span>
-          </a>
-        )}
-      </span>
-      <span className="review-table__rest">
-        {/* That this corrects a result already counted, and nothing about what changed (owner,
-            27.08.2026: „samo labela, ne šta je ispravljano"). */}
-        {one.kind === 'correction' && <span className="tag tag--corrected">{t('admin.corrected')}</span>}
-        {/* THAT THE MEMBER SENT IT AS A RUN OF AN UNSCORED RACE, as a fact and never as a choice (PDL,
-            15.11.2026, „moderator vrstu ne menja. Vrsta je onakva kakvu je član izabrao; ako je pogrešio,
-            moderator odbija prijavu uz razlog"). A scored race is the ordinary case and carries no word. */}
-        {one.eventKind === 'unscored' && <span className="tag">{t('event.kind.unscored')}</span>}
-        {/* That something was sent which the portal will not open. */}
-        {link === undefined && one.link !== '' && <span className="outside-host">{t('review.unusableLink')}</span>}
-        {/* What the member wrote in his own words: a start number, a watch that stopped. Its own part
-            and never the link under the name, which it once was, and became an address made of his
-            sentence. An address IN the words is a link the moderator may press, and only one that
-            `addressesIn` accepts (owner, 03.10.2026, PDL P9: „prepoznavanje linka kao u opisu lige");
-            every other word stays as it was typed. */}
-        {one.body !== '' && (
-          <span className="review__said">
-            <AddressesAsLinks text={one.body} />
-          </span>
-        )}
-        {/* WHERE THE MEMBER SAID THE RACE WAS RUN, and its country: the owner's answer of 10.10.2026,
-            „moderator u redu vidi mesto koje je član upisao", the town the event his approval makes will
-            stand in. Typed by a member, so it stands in its own direction (`bdi`). A run from the
-            calendar is answered with no town (`VerificationApi`). */}
-        {one.city !== '' && (
-          <span className="review__town">
-            {t('newResult.city')}: <bdi>{one.city}</bdi>
-            {one.country !== '' && ` (${countryName(one.country)})`}
-          </span>
-        )}
-      </span>
-    </span>
-  )
-}

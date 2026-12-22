@@ -4,6 +4,7 @@ import { Guard } from '../pages/admin/Guard'
 import { needFor } from '../pages/admin/needs'
 import { QUEUE } from '../pages/admin/queues'
 import { TEAM_TABLE_PROVISIONAL_PATH } from '../pages/admin/teamTableList'
+import { EVENT_TABLE_PROVISIONAL_PATH } from '../pages/admin/eventTableList'
 import { AdminSections } from '../pages/admin/SectionNav'
 import { Placeholder } from '../pages/Placeholder'
 import { UNNUMBERED_DATA_ADDRESS, type RouteDef } from './routes'
@@ -72,16 +73,14 @@ export const SCREENS: Record<string, Load> = {
   'administracija/entiteti': of(() => import('../pages/admin/Entities'), (m) => <m.Entities />),
   'administracija/verifikacija': of(() => import('../pages/admin/Verification'), (m) => <m.Verification />),
   'administracija/takmicari': of(() => import('../pages/admin/Roster'), (m) => <m.Roster />),
-  'administracija/dogadjaji-pregled': of(() => import('../pages/admin/EventTable'), (m) => <m.EventTable />),
   'administracija/clanovi': of(() => import('../pages/admin/AdminMembers'), (m) => <m.AdminMembers />),
-  'administracija/dogadjaji': of(() => import('../pages/admin/AdminEvents'), (m) => <m.AdminEvents />),
+  'administracija/dogadjaji': of(() => import('../pages/admin/EventTable'), (m) => <m.EventTable />),
   'administracija/cenovnik': of(() => import('../pages/admin/AdminPricing'), (m) => <m.AdminPricing />),
   'administracija/timovi': of(() => import('../pages/admin/TeamTable'), (m) => <m.TeamTable />),
   'administracija/lige': of(() => import('../pages/admin/AdminLeagues'), (m) => <m.AdminLeagues />),
   'administracija/sponzori': of(() => import('../pages/admin/AdminSponsors'), (m) => <m.AdminSponsors />),
   'administracija/strane': of(() => import('../pages/admin/AdminPages'), (m) => <m.AdminPages />),
   'administracija/moderatori': of(() => import('../pages/admin/AdminModerators'), (m) => <m.AdminModerators />),
-  'administracija/unos-rezultata': of(() => import('../pages/event/EnterResults'), (m) => <m.EnterForAnEvent />),
   pravilnik: of(() => import('../pages/Rulebook'), (m) => <m.Rulebook />),
   'politika-privatnosti': of(() => import('../pages/StaticPage'), (m) => <m.StaticPage slug="politika-privatnosti" />),
   'uslovi-koriscenja': of(() => import('../pages/StaticPage'), (m) => <m.StaticPage slug="uslovi-koriscenja" />),
@@ -132,14 +131,18 @@ export const DETAILS: { path: string; load: Load }[] = [
   /* The five verification queues (PDL P28a). The addresses live in QUEUES, which
      is also what the list of queues links with, so a queue cannot end up with a
      row that points nowhere. */
-  { path: QUEUE.results.path, load: of(() => import('../pages/admin/ReviewQueue'), (m) => <m.ReviewQueue />) },
+  /* „Rezultati”, „Komentari” and „Unos rezultata za događaj” are gone with the old screens (the plan of 20.12.2026, phase 4),
+     and their addresses lead to the screen „Događaji”, as the address it stood at before lead to it. */
+  { path: QUEUE.results.path, load: of(() => import('../pages/admin/EventAddressesThatLeadHere'), (m) => <m.TheOldQueueOfResults />) },
+  { path: QUEUE.comments.path, load: of(() => import('../pages/admin/EventAddressesThatLeadHere'), (m) => <m.TheOldQueueOfComments />) },
+  { path: 'administracija/unos-rezultata', load: of(() => import('../pages/admin/EventAddressesThatLeadHere'), (m) => <m.TheOldEntryOfResults />) },
+  { path: EVENT_TABLE_PROVISIONAL_PATH, load: of(() => import('../pages/admin/EventAddressesThatLeadHere'), (m) => <m.TheProvisionalAddressOfEvents />) },
   { path: QUEUE.payments.path, load: of(() => import('../pages/admin/Payments'), (m) => <m.Payments />) },
   /* „Novi timovi” is gone with the old screens (the plan of 20.12.2026, phase 3), and its address leads to the view
      „Zahteva akciju” of the screen „Timovi”, as the provisional address of phases 1 and 2 leads to the screen. */
   { path: QUEUE.teams.path, load: of(() => import('../pages/admin/TeamAddressesThatLeadHere'), (m) => <m.TheOldQueueOfTeams />) },
   { path: TEAM_TABLE_PROVISIONAL_PATH, load: of(() => import('../pages/admin/TeamAddressesThatLeadHere'), (m) => <m.TheProvisionalAddressOfTeams />) },
   { path: QUEUE.profiles.path, load: of(() => import('../pages/admin/PendingQueue'), (m) => <m.PendingQueue queue={QUEUE.profiles} />) },
-  { path: QUEUE.comments.path, load: of(() => import('../pages/admin/PendingQueue'), (m) => <m.PendingQueue queue={QUEUE.comments} />) },
 ]
 
 /** The screen with the administration's navigation beside it (owner,

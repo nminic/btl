@@ -299,7 +299,6 @@ const STAYS_A_WORD = new Map([
   /* „? sve prečice" under the queue of results (O11, 28.11.2026): it opens the box that lists the keys, and acts on
      no run. */
   ['review.keys.lineAll', NOT_AN_ACTION],
-  ['review.placeRace', LISTED],
   ['review.placeSave', FORM],
   ['rulebook.openSections', NOT_AN_ACTION],
   /* The way out of a locked site: a link to the front page in a new tab, and the button is NAMED in the

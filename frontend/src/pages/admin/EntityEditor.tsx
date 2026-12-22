@@ -66,6 +66,8 @@ export function EntityEditor({
   fixed,
   holdsWhileSaving = false,
   asksBeforeSaving,
+  inAWindow = false,
+  onHeld,
 }: {
   entity: EntityDef
   editing: Editing
@@ -234,6 +236,22 @@ export function EntityEditor({
    * prices) write only what the server took, and the teams write into the session. Left out, nothing
    * about them moves, which is the condition `save` and `fixed` were written under as well.
    */
+  /**
+   * WHETHER THE FORM IS DRAWN IN A WINDOW THAT HAS A NAME AND A WAY OUT OF ITS OWN, which is the window „Podaci događaja”
+   * of the screen „Događaji” (the plan of 20.12.2026, „Faza 4: prelaz”, and the coordinator's instruction of 21.12.2026
+   * from the pictures taken before the old screens went: the window draws neither „Nazad na spisak” nor the old screen's
+   * heading). Then the form draws no button of its own back to a list, before the save or after it, and no heading of its
+   * own (it is named by those words instead): the window's title says what the form is and its „Zatvori” is the way out,
+   * as in every other window of that screen.
+   */
+  inAWindow?: boolean
+  /**
+   * TOLD WHETHER THE READER IS HELD ON THE FORM (`holdsWhileSaving`), every time that changes, so the window the form is
+   * drawn in holds its own way out for exactly as long (`components/Prompt.tsx`, `working`, which also says the portal's
+   * sentence for a request that is out): the owner's decision of 04.10.2026 (PDL, P6, „Dok čuvanje događaja traje”) is
+   * that the form cannot be left in any way while its save is out, and in a window „Zatvori” and Escape are ways out.
+   */
+  onHeld?: (held: boolean) => void
   holdsWhileSaving?: boolean
   /**
    * A QUESTION THE SCREEN PUTS TO THE READER BEFORE ITS OWN SAVE IS SENT, for the save that takes something
@@ -280,6 +298,10 @@ export function EntityEditor({
   const [working, setWorking] = useState(false)
   /* Held only where the screen asked for it, and only while a press is out. */
   const holding = holdsWhileSaving && working
+
+  useEffect(() => {
+    onHeld?.(holding)
+  }, [holding, onHeld])
   const done = useRef<HTMLDivElement>(null)
   /* What the screen asked for, or what the entity holds. A copy is drawn without
      the three fields it does not put in question (see `form` above). */
@@ -440,9 +462,11 @@ export function EntityEditor({
           </dl>
         </div>
 
-        <button type="button" className="button button--secondary" onClick={onDone}>
-          {t('admin.form.back')}
-        </button>
+        {!inAWindow && (
+          <button type="button" className="button button--secondary" onClick={onDone}>
+            {t('admin.form.back')}
+          </button>
+        )}
       </div>
     )
   }
@@ -464,29 +488,18 @@ export function EntityEditor({
           router's refusal is gone in the same commit as the form (`holdsWhileSaving`). */}
       {holdsWhileSaving && <BlocksLeaving out={asking} />}
 
-      {/* TOLD OFF AND NOT SWITCHED OFF while a save the screen holds the reader for is out, the way
-          every control that cannot act is on this portal (`DeleteSheet`, `components/Prompt.tsx`): the focus is on the
-          button that was pressed to save, and `disabled` would take this one out of the order of
-          focus along with the sentence saying why. `aria-disabled` stops nothing by itself, so the
-          press is refused in the handler as well, off the ref: a press that comes in the tick the
-          save began in finds the render not drawn yet. */}
-      <button
-        type="button"
-        className="button button--secondary"
-        aria-disabled={holding ? true : undefined}
-        onClick={() => {
-          if (holdsWhileSaving && asking.current) {
-            return
-          }
-
-          onDone()
-        }}
-      >
-        {t('admin.form.back')}
-      </button>
+      {/* NOT DRAWN IN A WINDOW, whose „Zatvori” is the way out. The one screen that holds the reader while its save is
+          out draws its form in a window (the events, `holdsWhileSaving`), and that window's „Zatvori” is held instead
+          (`onHeld`), so this button is never drawn where a save holds the reader. */}
+      {!inAWindow && (
+        <button type="button" className="button button--secondary" onClick={onDone}>
+          {t('admin.form.back')}
+        </button>
+      )}
 
       <FormRenderer
         form={form}
+        titleUnseen={inAWindow}
         title={t(
           titleKey ??
             (editing.mode === 'new'
@@ -539,13 +552,6 @@ export function EntityEditor({
         sendIsOut={holdsWhileSaving ? asking : undefined}
         onSubmit={(values) => void handleSubmit(values)}
       />
-
-      {/* SAID OUT LOUD WHILE THE SAVE IS OUT, in the portal's own sentence for a request that is out
-          (`results.sending`, and four others of the same words, so nothing new was written), under the
-          form like the two forms that send a result (`member/NewResult.tsx`): the reader pressed the
-          button at the foot of it, and a button that looks unpressed is not an answer (WCAG 2.2 AA,
-          4.1.3). It is what the controls that wait are waiting for. */}
-      {holding && <p role="status">{t('results.sending')}</p>}
 
       {/* What the screen's own save said instead of a confirmation, beneath the form
           the reader is still looking at. Its own element rather than the form's own

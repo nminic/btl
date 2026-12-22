@@ -28,7 +28,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { aMark, dayFrom, theModerator, typed } from './support/league.ts'
+import { aMark, dayFrom, theModerator } from './support/league.ts'
 import { whatWasHeard } from './support/listening.ts'
 import { aFreshAddress, linksIn, THE_PORTAL_IN_A_LETTER } from './support/mailbox.ts'
 import { aVisitor, open, untilItStopsTalking, type Visit } from './support/opening.ts'
@@ -60,9 +60,6 @@ const theBox = (page: Page, who: string, right: string) => page.getByRole('check
 
 /** The way into administration in the main navigation. */
 const theWayIn = (page: Page) => page.getByRole('link', { name: words('nav.admin'), exact: true })
-
-/** The name of a cell of the table of races of the administration, „Trka, 1. trka" (E1's own). */
-const raceCell = (field: string, at: number) => `${words(field)}, ${words('admin.form.raceNumber', { which: at })}`
 
 /** What the page said that it should not have, a refusal of one address excepted (profile.e2e.ts, `quietBut`). */
 function quietBut(visit: Visit, what: string, path: string) {
@@ -136,13 +133,6 @@ const anEventNamed = (name: string) => ({
   description: '',
   link: '',
 })
-
-/** Whether the public calendar serves an event of that name. */
-async function theCalendarHolds(name: string): Promise<boolean> {
-  const read: unknown = (await new Person(state.backend).send('GET', '/api/events')).json()
-
-  return (Array.isArray(read) ? read : []).some((one: unknown) => typeof one === 'object' && one !== null && 'name' in one && one.name === name)
-}
 
 /**
  * A LEAGUE AS THE ADMINISTRATION'S ROUTE TAKES IT, for the season the day allows (the seed's way: „the running one or
@@ -299,13 +289,17 @@ test('A2: the superadmin names a moderator, his letter sets his password, he wor
 
     expect(await whatTheServerSays(him), 'what the server says of him once he is given a right').toEqual({ status: 200, role: 'moderator', rights: ['entity:events'] })
 
-    /* WITH IT: the way in, the screen of events, and not the screen of leagues. */
+    /* WITH IT: the way in, the routes of the events, and not the screen of leagues. The way in is still shown to him (CI,
+       22.12.2026), and the screen of the events is not his since phase 4 of „Događaji” (the boundary below). */
     await open(his, `${state.portal}/sr`)
     await expect(theWayIn(his.page).first(), 'a moderator with a right is not shown the way into administration').toBeAttached()
     await open(his, `${state.portal}/sr/administracija/lige`)
     expect(whereItEnded(his), 'a moderator over the events was let into the screen of leagues').toBe('/sr')
+    /* A BOUNDARY SINCE PHASE 4 OF „DOGAĐAJI” (21.12.2026), written down and not decided: the address of the events is the
+       screen „Događaji”, the superadmin's alone until the rights are carried over by page (the plan of 20.12.2026, „Jedno pravo
+       po strani”), so the box opens the routes below and not the screen. There are no moderators (owner, 20.12.2026). */
     await open(his, `${state.portal}/sr/administracija/dogadjaji`)
-    expect(whereItEnded(his), 'a moderator over the events was sent away from the screen of events').toBe('/sr/administracija/dogadjaji')
+    expect(whereItEnded(his), 'a moderator over the events was let into the screen „Događaji”, which is the superadmin\'s alone').toBe('/sr')
 
     /* HE WRITES WHAT HE MAY, AND NOT WHAT HE MAY NOT; THE OTHER TWO THE OTHER WAY ROUND. */
     expect((await him.send('POST', '/api/events', anEventNamed(`E2e Adva njegov ${mark}`))).status, 'the moderator over the events could not make an event').toBe(201)
@@ -314,21 +308,9 @@ test('A2: the superadmin names a moderator, his letter sets his password, he wor
     expect((await aLeagueBy(second.person, `${mark}b`)).status, 'the moderator over the leagues could not make a league').toBe(201)
     expect((await seeds.send('POST', '/api/events', anEventNamed(`E2e Adva treci ${mark}`))).status, 'the moderator over the queue of results made an event').toBe(404)
 
-    /* THE RIGHT IS TAKEN AWAY WHILE HE IS SIGNED IN, with the form of a new event open on his screen. */
-    const eventName = `E2e Adva oduzeto ${mark}`
-
-    await press(his.page.getByRole('button', { name: words('admin.form.new.events'), exact: true }))
-
-    const eventForm = his.page.getByRole('form', { name: words('admin.form.new.events') })
-
-    await eventForm.getByLabel(words('admin.field.eventName'), { exact: true }).fill(eventName)
-    await eventForm.getByLabel(words('admin.field.date'), { exact: true }).fill(typed(dayFrom(day, 25)))
-    await eventForm.getByLabel(words('admin.field.city'), { exact: true }).fill('Beograd')
-    await press(his.page.getByRole('listbox', { name: words('form.places') }).getByRole('option').first())
-    await press(eventForm.getByRole('button', { name: words('admin.form.new.races'), exact: true }))
-    await eventForm.getByLabel(raceCell('admin.field.raceName', 1), { exact: true }).fill(eventName)
-    await eventForm.getByLabel(raceCell('admin.field.distanceKm', 1), { exact: true }).fill('10')
-
+    /* THE RIGHT IS TAKEN AWAY WHILE HE IS SIGNED IN. Until phase 4 of „Događaji” he had the form of a new event open on his
+       screen and saved it after; that screen is the superadmin's since (the boundary above), so what he sends after is
+       sent by his session, and refused the same. */
     const [untick] = await Promise.all([
       adminVisit.page.waitForResponse((one) => new URL(one.url()).pathname === `/api/moderators/${String(id)}` && one.request().method() === 'PUT'),
       press(theBox(adminVisit.page, who, 'rights.action.entity.events')),
@@ -339,21 +321,11 @@ test('A2: the superadmin names a moderator, his letter sets his password, he wor
     await untilItStopsTalking(adminVisit)
     await expect(theRowWith(theList(adminVisit.page), last, words('rights.none')).first(), 'his row still counts a right').toBeAttached()
 
-    /* HE SAVES THE FORM HE OPENED WHILE HE HELD THE RIGHT: refused, and nothing is written. What the screen says over
-       the refusal is not asserted (no decision names its words). */
-    const [saved] = await Promise.all([
-      his.page.waitForResponse((one) => new URL(one.url()).pathname === '/api/events' && one.request().method() === 'POST'),
-      eventForm.getByRole('button', { name: words('form.submit'), exact: true }).click(),
-    ])
-
-    expect([401, 404], `the event he saved after the right was taken away was answered ${String(saved.status())}`).toContain(saved.status())
-    expect(await theCalendarHolds(eventName), 'the event he saved after the right was taken away was written').toBe(false)
-
-    /* HIS NEXT REQUEST, WITH THE SAME SESSION, IS REFUSED AS WELL. */
+    /* HIS NEXT REQUEST, WITH THE SAME SESSION, IS REFUSED. */
     const again = await him.send('POST', '/api/events', anEventNamed(`E2e Adva posle ${mark}`))
 
     expect([401, 404], `an event he asked for after the right was taken away was answered ${String(again.status)}`).toContain(again.status)
-    console.log(`e2e ${day}: A2, the save of the open form after the right was taken away answered ${String(saved.status())}, the next request ${String(again.status)}`)
+    console.log(`e2e ${day}: A2, the request after the right was taken away answered ${String(again.status)}`)
 
     const after = await whatTheServerSays(him)
 

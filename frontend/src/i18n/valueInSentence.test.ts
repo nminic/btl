@@ -369,7 +369,6 @@ describe('a sentence with a value put into it', () => {
       /* „U kalendaru nema nijednog događaja iz sezone {season}.", and the season is a
          number: a year written in figures has no case to be wrong in. */
       'admin.noEventsOfSeason',
-      'admin.ofMany',
       /* „Trka {name} ({date}) nije obrisana", said under the table of races for a race an
          event's press meant to take away and the route kept (owner, 03.10.2026, „Događaj
          ostaje, trke čekaju"). The name is the race's own and stands as the subject, in the
@@ -388,7 +387,6 @@ describe('a sentence with a value put into it', () => {
          PDL P21, O5). Both values are names of the portal's own screens, each after a comma as the thing
          named, in the nominative they are written in, so neither has a case to be wrong in. */
       'admin.sectionNow',
-      'admin.showing',
       /* „Pomeri gore: {name}" and „Pomeri dole: {name}", the arrows on a sponsor's row (PDL 24.11.2026). The name
          stands after a colon as the thing named, a company's own name, which is not declined. */
       'admin.sponsorDownNamed',
@@ -677,10 +675,6 @@ describe('a sentence with a value put into it', () => {
          constant, the call would leave this list, and so would a real sentence written the same
          way, which is the blind spot the note over this file already names. */
       'results',
-      /* „+ {value} m" and „− {value} m" (29.11.2026), the climb and the fall of a run on the second line under
-         the member's name on a telephone, in the queue of results: a figure after a sign, where nothing asks a case
-         of it. */
-      'review.ascentLine <- formatNumber',
       /* „Izabran događaj: {event}" (approved 19.10.2026): the event as the list over the box offered
          it, its name, day and town joined by dashes (`member/eventsToOffer.ts`), or the name the
          member chose it by, after a colon, where nothing asks a case of it. */
@@ -689,7 +683,6 @@ describe('a sentence with a value put into it', () => {
          measure joined by dashes (`member/racesToOffer.ts`), after a colon, where nothing asks a
          case of it. */
       'review.chosenRace',
-      'review.descentLine <- formatNumber',
       /* „{word} ({key})" (29.11.2026), the word in the box of a control of the queue of results and the key that
          presses it (O11): a word and a letter in brackets, where nothing asks a case of either. */
       'review.keyed',
@@ -703,9 +696,6 @@ describe('a sentence with a value put into it', () => {
          {amount}", „{whose} ({number}), {city}", „Izvod broj {number} od {dated}", „Račun {account}",
          „Šifra plaćanja {code}", „Poziv na broj {reference}", the counts after the colons of „Izvod broj …
          je učitan", and the name of the file in „Čitam izvod {name}…". None has a case to be wrong in. */
-      /* „Poslato {day}" (29.11.2026), the day a run was sent, on the second line under the name on a telephone: a
-         day after the word, where nothing asks a case of it. */
-      'review.sentLine <- formatShortDate',
       'review.statement.alreadyLine',
       'review.statement.bookedLine <- money',
       'review.statement.candidate',
@@ -727,7 +717,6 @@ describe('a sentence with a value put into it', () => {
       'review.statement.reference',
       'review.statement.taken <- formatNumericDate',
       'review.statement.taking',
-      'review.sweptLeft',
       'rights.box',
       'rights.granted',
       /* THE SCREEN „TAKMIČARI” (19.12.2026): the season a window or a box is about, the name of the man, the
@@ -959,14 +948,7 @@ describe('a sentence with a value put into it', () => {
          A plural, so the number decides which of the three Serbian forms the sentence takes. */
       'topBoards.sharedRaces',
       'units.btlPoints <- formatPoints',
-      /* „{value} km", the distance of a run on the line under the member's name on a telephone in the queue of
-         results (29.11.2026): a figure before its unit. */
-      'units.kilometers <- formatNumber',
       'units.memberCount <- formatNumber',
-      /* „{count} trka" (29.11.2026), how many races an event has, on the line under its name in the list of events
-         in administration on a telephone: a figure before its noun, where the plural chooses the form and nothing
-         asks a case of it. */
-      'units.raceCount',
       /* NOT A SENTENCE, and written here because the guard reads names and cannot tell: the queue
          of results (R3b, `useWaitingRuns`) and the queue of cards (after a refusal of a decision about
          a picture, OS, `usePending`) are each read again with a revision
@@ -975,7 +957,6 @@ describe('a sentence with a value put into it', () => {
          plural is a branch, „knows the dictionary by its own names" below). Nothing is put into any
          sentence by either call. */
       'verification',
-      'verification.approveAllAsk',
       'verification.approveAllDone',
       /* „{whose}, sezona {season}." - the name and the year under the question asking whether
          a season is to be granted free of the fee. Both stand as the thing being NAMED, which

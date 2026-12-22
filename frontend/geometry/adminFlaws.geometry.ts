@@ -30,7 +30,11 @@ function SAMPLE_OF<T>(name: string): T {
 const WIDTHS: At[] = [
   { width: 360, text: 100 },
   { width: 768, text: 100 },
-  { width: 1280, text: 100 },
+  /* 600px high, so the page is taller than the window and the desktop draws its scrollbar, which the harness asks for
+     (`support/harness.ts`): since phase 4 of „Događaji” the strip has eleven entries and no longer makes every screen of the
+     administration taller than 900px. Headless Chrome reserves the gutter of `scrollbar-gutter: stable` only for a page that
+     scrolls, measured 21.12.2026. */
+  { width: 1280, text: 100, height: 600 },
 ]
 
 const ME: Answers = { '/api/me': { role: 'superadmin', account: 41, membershipBasis: null } }
@@ -45,7 +49,8 @@ const ME: Answers = { '/api/me': { role: 'superadmin', account: 41, membershipBa
 
 test('the description of a proposed team is dressed as the boxes beside it', async ({ open }) => {
   const { page } = await open(
-    { width: 1280, text: 100 },
+    /* 600px high, for the reason beside `WIDTHS`. */
+    { width: 1280, text: 100, height: 600 },
     '/sr/administracija/timovi',
     '.team-table table tbody tr',
     {
@@ -138,100 +143,5 @@ for (const at of WIDTHS) {
   })
 }
 
-/* ---------------------------------------------------------------- 4. the queue of results */
-
-const A_RUN = {
-  queue: 'results',
-  subjectId: '',
-  city: '',
-  country: '',
-  photoId: null,
-  crop: null,
-  rating: { organisation: 0, value: 0, ambience: 0 },
-  kind: '',
-  date: '2027-03-08',
-  raceId: 11,
-  raceDate: '2027-03-06',
-  raceKind: 'length',
-  distanceKm: 10,
-  ascentM: 50,
-  descentM: 40,
-  seconds: 3300,
-  link: '',
-  body: '',
-  eventId: null,
-  eventName: null,
-  eventKind: null,
-}
-
-const REVIEW: Answers = {
-  ...ME,
-  '/api/competitors': [],
-  '/api/races': [],
-  '/api/events': [],
-  '/api/verification': [
-    { ...A_RUN, id: 701, memberNumber: '000010', who: 'Ana Anić', subject: 'Beogradska desetka' },
-    { ...A_RUN, id: 702, memberNumber: '000020', who: 'Konstantin Karađorđević-Obrenović', subject: 'Šestočasovna' },
-  ],
-}
-
-for (const at of WIDTHS) {
-  test(`the column of the member holds the name whole and the number at ${label(at)}`, async ({ open }) => {
-    const { page, probe } = await open(at, '/sr/administracija/verifikacija/rezultati', 'table tbody tr', REVIEW)
-
-    expect(probe.sideways).toBe(0)
-    expect(probe.widened).toBe(0)
-
-    const seen = await page.evaluate(() => {
-      const table = document.querySelector('.table-scroll table')
-      const box = table?.closest('.table-scroll')
-
-      if (table === null || table === undefined || box === null || box === undefined) {
-        throw new Error('the queue of results is not on the page in a box of its own')
-      }
-
-      const column = [...table.querySelectorAll('thead th')].findIndex((one) => (one.textContent ?? '').trim() === 'Član')
-      const cells = [...table.querySelectorAll('tbody tr')].map((row) => row.children[column])
-      const broken: string[] = []
-      const said: string[] = []
-
-      for (const cell of cells) {
-        const walk = document.createTreeWalker(cell ?? document.body, NodeFilter.SHOW_TEXT)
-
-        for (let node = walk.nextNode(); node !== null; node = walk.nextNode()) {
-          for (const word of (node.textContent ?? '').matchAll(/[^\s-]+/g)) {
-            const range = document.createRange()
-
-            range.setStart(node, word.index)
-            range.setEnd(node, word.index + word[0].length)
-
-            said.push(word[0])
-
-            if (new Set([...range.getClientRects()].map((one) => Math.round(one.top / 4))).size > 1) {
-              broken.push(word[0])
-            }
-          }
-        }
-      }
-
-      return {
-        column,
-        said,
-        broken,
-        text: cells.map((one) => (one?.textContent ?? '').trim()),
-        inside: box.scrollWidth,
-        outside: box.clientWidth,
-      }
-    })
-
-    expect(seen.column).toBeGreaterThanOrEqual(0)
-    expect(seen.text.join('|')).toContain('Ana Anić')
-    expect(seen.text.join('|')).toContain('000010')
-    expect(seen.said).toContain('Karađorđević')
-    expect(seen.broken).toEqual([])
-    /* AND THE BOX FITS, since the screen was built after the approved draft (29.11.2026): until then this table was
-       wider than its box at 360 with the number alone in the column (382 against 328, measured 28.11.2026), a fault
-       that was not one of these five. `geometry/resultsQueue.geometry.ts` asks the same of fourteen runs. */
-    expect(seen.inside, JSON.stringify(seen)).toBeLessThanOrEqual(seen.outside)
-  })
-}
+/* THE COLUMN OF THE MEMBER IN THE QUEUE OF RESULTS stood here, and went with that queue in phase 4 of „Događaji”
+   (21.12.2026); the member of a run is a cell of the screen „Događaji”, measured in `eventTable.geometry.ts`. */

@@ -1,5 +1,5 @@
 import { slugify } from '../rulebookToc'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { formatDate } from '../../i18n/format'
 import { prijava } from '../../forms/definitions'
 import { limitOf } from '../../forms/records'
@@ -58,7 +58,7 @@ async function startFromTheQueue(day?: string) {
     day,
   )
 
-  await screen.findByRole('list', { name: /Čeka/ })
+  await theWorkList()
 
   expect(
     arrivedResource('verification'),
@@ -509,13 +509,7 @@ describe('rating an event', () => {
        asking for a fresh page: dropping it is `RateEvent.tsx`'s own job. */
     await router.navigate('/sr/administracija/verifikacija/komentari')
 
-    const waiting = await screen.findByRole('list', { name: /Čeka/ })
-    const mine = must(
-      within(waiting)
-        .getAllByRole('listitem')
-        .find((one) => (one.textContent ?? '').includes('Fruškogorski maraton')),
-      'the rating just sent',
-    )
+    const mine = await cardFor('Sve tri ocene su pet.')
 
     /* Five on each of the three, so the overall is five as well. */
     for (const mark of ['Organizacija', 'Vrednost za novac', 'Ambijent']) {
@@ -751,14 +745,42 @@ async function underEvent(body: string): Promise<boolean> {
  *  tests walk between screens, and a node caught before a navigation is one the
  *  router has since taken down. */
 async function cardFor(body: string): Promise<HTMLElement> {
-  const waiting = await screen.findByRole('list', { name: /Čeka/ })
+  /* THE WINDOW OF THE COMMENTS OF ITS EVENT ON THE SCREEN „DOGAĐAJI”, where a comment is decided since phase 4 of that screen
+     (the plan of 20.12.2026); the old address of the queue leads to its work list. Each window of the work list is opened in
+     turn and the one holding these words is the card, so the case names the words and not the event. */
+  await theWorkList()
 
-  return must(
-    within(waiting)
-      .getAllByRole('listitem')
-      .find((one) => (one.textContent ?? '').includes(body)),
-    'that comment in the queue',
-  )
+  const names = screen
+    .getAllByRole('button', { name: WINDOW_OF_COMMENTS })
+    .map((one) => one.getAttribute('aria-label') ?? one.textContent ?? '')
+
+  for (const name of names) {
+    fireEvent.click(must(screen.getAllByRole('button', { name }).at(0), `the button ${name}`))
+
+    const sheet = await screen.findByRole('dialog', { name: WINDOW_OF_COMMENTS })
+    const card = within(sheet)
+      .queryAllByRole('listitem')
+      .find((one) => (one.textContent ?? '').includes(body))
+
+    if (card !== undefined) {
+      return card
+    }
+
+    fireEvent.click(within(sheet).getByRole('button', { name: /^(Zatvori|Close)$/ }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+  }
+
+  throw new Error(`no window of comments holds ${body}`)
+}
+
+/** The name of a window of the comments of an event, and of the button that opens it, in either language. */
+const WINDOW_OF_COMMENTS = /^(Komentari na čekanju|Comments waiting): /
+
+/** The table of the screen „Događaji”, drawn. */
+async function theWorkList(): Promise<void> {
+  await screen.findByRole('treegrid', { name: /^(Događaji|Events) \((administracija|administration)\)$/ })
 }
 
 describe('a comment a moderator lets out', () => {
@@ -793,16 +815,15 @@ describe('a comment a moderator lets out', () => {
        ocena: Bez ocene" is four lines of nothing on every biography, every
        photograph and every payment. The condition was written and held nowhere:
        drawn unconditionally, all 1384 tests passed. */
-    const { router } = renderAt('/sr/administracija/verifikacija/komentari', 'moderator')
+    /* The superadmin, whose screen „Događaji” holds the comments since its phase 4 (the plan of 20.12.2026); the queue of
+       results, the other queue this asked, went with it. */
+    const { router } = renderAt('/sr/administracija/verifikacija/komentari', 'superadmin')
+    const queue = await loadResource<PendingItem[]>('verification')
+    const card = await cardFor(must(queue.find((one) => one.queue === 'comments'), 'a waiting comment').body)
 
-    await screen.findByRole('list', { name: /Čeka/ })
+    expect(within(card).getAllByText('Vrednost za novac').length).toBeGreaterThan(0)
 
-    expect(screen.getAllByText('Vrednost za novac').length).toBeGreaterThan(0)
-
-    for (const [address, named] of [
-      ['trkacki-profil', 'Trkački profil'],
-      ['rezultati', 'Red za proveru rezultata'],
-    ] as const) {
+    for (const [address, named] of [['trkacki-profil', 'Trkački profil']] as const) {
       await router.navigate(`/sr/administracija/verifikacija/${address}`)
       /* Waited for by the name of the queue that was asked for: the list of
          waiting items is on every one of these screens, so waiting for that
@@ -1243,7 +1264,7 @@ describe('a comment a moderator lets out', () => {
   it('writes the overall mark in the language the page is read in', async () => {
     const { router } = renderAt('/en/administracija/verifikacija/komentari', 'superadmin')
 
-    const waiting = await screen.findByRole('list', { name: /Čeka|Waiting/ })
+    const waiting = await cardFor('Organizacija na nivou')
     expect(within(waiting).getByText('4.7')).toBeInTheDocument()
     expect(within(waiting).queryByText('4,7')).toBeNull()
 

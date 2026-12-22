@@ -122,34 +122,6 @@ const OWED = {
   payer: 'Žarko Čačić',
 }
 
-/** Six runs waiting in the queue of results (`resultsQueue.geometry.ts`), which is what draws the line of keys. */
-const RUNS = Array.from({ length: 6 }, (_, at) => ({
-  queue: 'results',
-  id: 950 + at,
-  subjectId: '',
-  who: `Član ${String(at + 1)}`,
-  memberNumber: String(at + 1).padStart(6, '0'),
-  subject: `Trka ${String(at + 1)}`,
-  kind: '',
-  date: `2027-0${String(at + 1)}-10`,
-  raceId: 100 + at,
-  raceDate: `2027-0${String(at + 1)}-01`,
-  raceKind: 'length',
-  distanceKm: 10,
-  ascentM: 20,
-  descentM: 20,
-  seconds: 3300 + at * 977,
-  link: 'https://primer.rs/rezultati',
-  body: '',
-  city: '',
-  country: '',
-  photoId: null,
-  crop: null,
-  rating: { organisation: 0, value: 0, ambience: 0 },
-  eventId: null,
-  eventName: null,
-  eventKind: null,
-}))
 
 /** The first member of the sample, who holds the team of the sample's first team page. */
 const THE_FIRST_MEMBER = {
@@ -197,7 +169,10 @@ const SHEETS: Sheet[] = [
   },
   {
     draws: 'pages/admin/EntityEditor.tsx',
-    reaches: { width: 360, text: 200 },
+    /* NO WIDTH WHERE A PRESS FROM THE OPENER LANDS ON THE QUESTION, since phase 4 of „Događaji”: the form is the window „Podaci
+       događaja”, and the question stands over the window and not over „Sačuvaj” (measured 21.12.2026 at 360 at 100% and 200%,
+       768 and 1280: no press lands). It stood at 360px and 200% text over the old screen. What is still asked is that the
+       question answers nothing to a second press at once and does later, which is the half every row asks. */
     path: '/sr/administracija/dogadjaji?izmena=309',
     ready: '.entity-editor',
     answers: { '/api/me': ADMIN, '/api/events': sample('events'), '/api/races': sample('races'), '/api/results': sample('results') },
@@ -270,22 +245,8 @@ const SHEETS: Sheet[] = [
       { width: 1280, text: 100, height: 500 },
     ],
   },
-  {
-    draws: 'pages/admin/ReviewQueue.tsx',
-    reaches: { width: 1280, text: 100, height: 500 },
-    path: '/sr/administracija/verifikacija/rezultati',
-    ready: '.review-table tbody tr',
-    answers: { '/api/me': ADMIN, '/api/competitors': [], '/api/teams': [], '/api/races': [], '/api/events': [], '/api/verification': RUNS },
-    asks: 'Prečice',
-    opener: (page) => page.getByRole('button', { name: /sve prečice/ }),
-    /* The line of keys is drawn only where the strip of icons stands beside the page (`ReviewQueue.css`, 51.25em),
-       and under a short list: a window 500px high is what lets the page scroll the line up under „Zatvori"
-       (measured: at 900px high the page scrolls 69px and the line stands 300px below the button). */
-    at: [
-      { width: 900, text: 100, height: 500 },
-      { width: 1280, text: 100, height: 500 },
-    ],
-  },
+  /* „Prečice” of the queue of results stood here, and went with that queue in phase 4 of „Događaji” (21.12.2026); the keys of
+     the work list of „Događaji” are asked in `heldLetterInTheWindow.geometry.ts`. */
   {
     /* The roster of competitors (PR 930, 19.12.2026): the question „Obriši prijavu?” of a registration that never
        confirmed its address, opened from its row. The roster is served whole, so the sample's own answer is used,
@@ -346,7 +307,7 @@ const SHEETS: Sheet[] = [
     draws: 'pages/admin/EventTableWindows.tsx',
     reaches: { width: 360, text: 200 },
     /* „Događaji”, named: since phase 2 the screen opens on „Zahteva akciju” where something waits, as the sample does. */
-    path: '/sr/administracija/dogadjaji-pregled?prikaz=dogadjaji',
+    path: '/sr/administracija/dogadjaji?prikaz=dogadjaji',
     ready: '.event-table__table tbody tr',
     answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [] },
     asks: 'Obriši događaj?',
@@ -359,7 +320,7 @@ const SHEETS: Sheet[] = [
     /* A telephone at the reader's own text: at 200% the window is taller than the screen, and no opener can be scrolled
        under its „Zatvori”, measured. */
     reaches: { width: 360, text: 100 },
-    path: '/sr/administracija/dogadjaji-pregled?prikaz=akcija',
+    path: '/sr/administracija/dogadjaji?prikaz=akcija',
     ready: '.event-table__table tbody tr',
     /* Thirty of them, and one from the middle pressed: the list is short otherwise, its first opener stands above every
        button of the window and its last one has no page left under it to scroll by, so no scroll could put either under
@@ -429,7 +390,11 @@ const SCREENS: At[] = [
   { width: 360, text: 100 },
   { width: 360, text: 200 },
   { width: 768, text: 100 },
-  { width: 1280, text: 100 },
+  /* 600px high, so the page is taller than the window and the desktop draws its scrollbar, which the harness asks for
+     (`support/harness.ts`): since phase 4 of „Događaji” the strip has eleven entries and no longer makes every screen of the
+     administration taller than 900px. Headless Chrome reserves the gutter of `scrollbar-gutter: stable` only for a page that
+     scrolls, measured 21.12.2026. */
+  { width: 1280, text: 100, height: 600 },
 ]
 
 /** More than the half second the sheet gives a second press: one number for every guard (`support/harness.ts`). */

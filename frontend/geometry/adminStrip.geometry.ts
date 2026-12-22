@@ -85,7 +85,11 @@ async function boxes(page: Page) {
 
 const WIDE: At[] = [
   { width: 820, text: 100 },
-  { width: 1280, text: 100 },
+  /* 600px high, so the page is taller than the window and the desktop draws its scrollbar, which the harness asks for
+     (`support/harness.ts`): since phase 4 of „Događaji” the strip has eleven entries and no longer makes every screen of the
+     administration taller than 900px. Headless Chrome reserves the gutter of `scrollbar-gutter: stable` only for a page that
+     scrolls, measured 21.12.2026. */
+  { width: 1280, text: 100, height: 600 },
   /* At 200% text the strip starts at 1640px (51.25em of 32px), and is taller than the window, so it
      scrolls inside itself. */
   { width: 1700, text: 200, height: 900 },
@@ -108,7 +112,10 @@ for (const at of WIDE) {
 
     expect(probe.sideways, 'sideways').toBe(0)
     expect(seen.toggles, 'the two buttons are not drawn beside the strip').toEqual([])
-    expect(seen.links.length, 'fifteen screens for the superadmin: the seventeen of phase 2 less the row „Novi timovi” of the verification and the second row of the teams, which is one (phase 3 of Timovi, 21.12.2026)').toBe(15)
+    expect(
+      seen.links.length,
+      'eleven screens for the superadmin: the fifteen of phase 3 of Timovi less the rows „Rezultati”, „Komentari” and „Unos rezultata za događaj” of the verification and the second row of the events, which is one (phase 4 of Događaji, 21.12.2026)',
+    ).toBe(11)
 
     for (const one of seen.links) {
       expect(one.box?.width).toBeCloseTo(2.5 * rem, 0)
@@ -187,8 +194,10 @@ for (const at of NARROW) {
 
     const opened = await boxes(page)
 
-    /* Five: the queue „Novi timovi” left the verification with phase 3 of the screen „Timovi” (21.12.2026), so six became five. */
-    expect(opened.links.length).toBe(5)
+    /* Two: the queue „Novi timovi” left the verification with phase 3 of the screen „Timovi”, and „Rezultati”, „Komentari” and
+       „Unos rezultata za događaj” with phase 4 of the screen „Događaji” (21.12.2026), so six became two: Uplate and Trkački
+       profil. */
+    expect(opened.links.length).toBe(2)
     /* The list says its words, and draws no drawing. */
     expect(opened.links.every((one) => one.symbol === null)).toBe(true)
     /* Under the row of buttons, not between them. */
@@ -199,7 +208,8 @@ for (const at of NARROW) {
 
 /* On „Uplate i aktivacija članova”, a row that carries its number: „Trkački profil” has none for the superadmin since 21.12.2026 (PDL „Timovi faza 3”, (e)), and a row with no number has no name to say beyond its own. */
 test('the box with the name opens beside the icon on the pointer, and Escape puts it away, at 1280px', async ({ open }) => {
-  const at: At = { width: 1280, text: 100 }
+  /* 600px high, for the reason beside `WIDE`. */
+  const at: At = { width: 1280, text: 100, height: 600 }
   const { page } = await open(at, SCREEN, '.adminsection__link.active', ANSWERS)
   const link = page.getByRole('link', { name: /^Uplate i aktivacija članova, \d+ na čekanju$/ })
   /* THE ICON MEASURED IS ONE THE WINDOW SHOWS (owner, 20.12.2026, PR 941, (j)). With seventeen screens the strip is taller than
@@ -234,19 +244,22 @@ test('the box with the name opens beside the icon on the pointer, and Escape put
 })
 
 test('the box with the name opens on the keyboard reaching an icon, at 1280px', async ({ open }) => {
-  const at: At = { width: 1280, text: 100 }
+  /* 600px high, for the reason beside `WIDE`. */
+  const at: At = { width: 1280, text: 100, height: 600 }
   const { page } = await open(at, SCREEN, '.adminsection__link.active', ANSWERS)
-  /* Exactly the old „Događaji”, beside which „Događaji (novi ekran)” now stands for the superadmin (20.12.2026). */
-  const events = page.getByRole('link', { name: 'Događaji', exact: true })
+  /* „Događaji”, the screen since phase 4 (21.12.2026), with the number of what waits where anything does; it stands after
+     „Takmičari”. */
+  const named = /^Događaji(, \d+ na čekanju)?$/
+  const events = page.getByRole('link', { name: named })
 
-  await page.getByRole('link', { name: 'Članovi' }).focus()
+  await page.getByRole('navigation', { name: 'Odeljak Podaci' }).getByRole('link', { name: /^Takmičari/ }).focus()
   await page.keyboard.press('Tab')
   await expect(events).toBeFocused()
 
   const tip = page.locator('.action-tip--beside')
 
   await expect(tip).toBeVisible()
-  expect(await tip.locator('.action-tip__words').getAttribute('data-word')).toBe('Događaji')
+  expect(await tip.locator('.action-tip__words').getAttribute('data-word')).toMatch(named)
 
   /* A ring the reader sees on the field itself. */
   const ring = await events.evaluate((one) => getComputedStyle(one).outlineStyle)

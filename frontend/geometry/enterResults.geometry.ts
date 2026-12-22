@@ -58,17 +58,6 @@ const SAMPLE = everyAnswer()
 
 const ANSWERS: Answers = { ...SAMPLE, '/api/me': { role: 'superadmin', account: 41, membershipBasis: null } }
 
-/** Every event of the sample, which a case adds one event of its own to. */
-function everyEvent(): unknown[] {
-  const events = SAMPLE['/api/events']
-
-  if (!Array.isArray(events)) {
-    throw notMeasured('the sample carries no events')
-  }
-
-  return events
-}
-
 /** The event of the entry on an event's page (`memberChoice.geometry.ts` measures the same one). */
 const EVENT = 'maraton-maratona-2015'
 
@@ -96,8 +85,10 @@ const WIDTHS: At[] = [
   { width: 768, text: 100 },
   /* Between the two queries: the block in three lines and the rows still in the shape of a telephone. */
   { width: 900, text: 100 },
-  { width: 1000, text: 100 },
-  { width: 1280, text: 100 },
+  /* 600px high, so the event's page is taller than the window and the desktop draws its scrollbar, which the harness asks for
+     (`support/harness.ts`); these cases stood on the moderator's own screen until phase 4 of „Događaji”, which was taller. */
+  { width: 1000, text: 100, height: 600 },
+  { width: 1280, text: 100, height: 600 },
   { width: 360, text: 125 },
   { width: 360, text: 150 },
   { width: 360, text: 200 },
@@ -108,8 +99,6 @@ const WIDTHS: At[] = [
 /** Whether a width draws the shape of a table: from 62.5em, which moves with the text. */
 const wide = (at: At) => at.width / (at.text / 100) >= 1000
 
-/** Whether a width draws the block in three lines: from 51.25em. */
-const lined = (at: At) => at.width / (at.text / 100) >= 820
 
 type Box = { top: number; bottom: number; left: number; right: number }
 
@@ -166,274 +155,10 @@ async function readTheScreen(page: Page) {
   })
 }
 
-/** Opens the moderator's own screen with four rows, and the kind of the new race chosen. */
-async function openTheScreen(open: (at: At, path: string, ready: string, answers: Answers) => Promise<{ page: Page }>, at: At, kind: 'length' | 'free') {
-  const { page } = await open(at, '/sr/administracija/unos-rezultata', 'table.league-rows', ANSWERS)
+/* THE MODERATOR'S OWN SCREEN „UNOS REZULTATA ZA DOGAĐAJ” WAS MEASURED HERE, its block of an event and a race and its rows, and it
+   went with the old screens in phase 4 of „Događaji” (the plan of 20.12.2026). The rows are the same table on the event's page,
+   which the cases below ask. */
 
-  if (kind === 'free') {
-    await page.getByLabel(/^Vrsta trke/).selectOption('free')
-  }
-
-  for (let more = 0; more < 3; more += 1) {
-    await page.getByRole('button', { name: /Dodaj člana/ }).click()
-  }
-
-  await page.locator('tbody tr.league-rows__row').nth(3).waitFor({ state: 'visible' })
-  await page.mouse.move(1, 1)
-
-  return page
-}
-
-const near = (a: number, b: number) => Math.abs(a - b) <= 1
-
-for (const at of WIDTHS) {
-  for (const kind of ['length', 'free'] as const) {
-    test(`the rows of the moderator's screen, a race ${kind === 'length' ? 'of a length' : 'that is free'}, ${label(at)}`, async ({ open }) => {
-      const page = await openTheScreen(open, at, kind)
-      const seen = await readTheScreen(page)
-      const rowControl = 2.25 * seen.rem
-
-      /* 1 */
-      expect(seen.sideways, 'the page scrolls sideways').toBe(0)
-      expect(seen.boxSideways, 'the box of the table scrolls sideways').toBe(0)
-      expect(seen.rows, 'four rows were asked for').toHaveLength(4)
-
-      /* 2 */
-      expect(seen.shape, 'the shape the width draws').toBe(wide(at) ? 'table' : 'block')
-
-      for (const [index, one] of seen.rows.entries()) {
-        const where = `row ${String(index + 1)}`
-        const cross = one.cross[0]
-        const last = one.figures.at(-1)
-
-        if (cross === undefined || last === undefined) {
-          throw notMeasured(`${where} drew no cross or no figure`)
-        }
-
-        expect(one.figures, `${where}: its figures`).toHaveLength(kind === 'length' ? 3 : 6)
-
-        if (wide(at)) {
-          for (const figure of one.figures) {
-            expect(near(figure.top, one.member.top), `${where}: a figure on the member's line`).toBe(true)
-          }
-
-          expect(near(cross.top, one.member.top), `${where}: the cross on the member's line`).toBe(true)
-          /* 3 */
-          expect(one.row.bottom - one.row.top, `${where}: how tall the row is`).toBeLessThanOrEqual(48 * (at.text / 100))
-        } else {
-          expect(one.figures[0]?.top ?? 0, `${where}: the figures under the member`).toBeGreaterThanOrEqual(one.member.bottom)
-          expect(near(cross.top, last.top), `${where}: the cross beside the last line of figures`).toBe(true)
-          for (const figure of one.figures) {
-            expect(figure.right, `${where}: a figure left of the column of the cross`).toBeLessThanOrEqual(cross.left + 1)
-          }
-
-          if (kind === 'length' && at.text === 100) {
-            /* 3 */
-            expect(one.row.bottom - one.row.top, `${where}: how tall the row is`).toBeLessThanOrEqual(96)
-          }
-        }
-
-        /* 4 */
-        for (const box of [one.member, ...one.figures, cross]) {
-          expect(Math.abs(box.bottom - box.top - rowControl), `${where}: a box of the row is 2.25rem`).toBeLessThanOrEqual(1)
-        }
-
-        /* 7 */
-        for (const [step, stop] of one.stops.entries()) {
-          const before = one.stops[step - 1]
-
-          if (before !== undefined) {
-            const nextLine = stop.top >= before.bottom - 1
-            const sameLineAfter = near(stop.top, before.top) && stop.left >= before.right - 1
-
-            expect(nextLine || sameLineAfter, `${where}: stop ${String(step + 1)} is read after stop ${String(step)}`).toBe(true)
-          }
-        }
-      }
-
-      /* 6 */
-      expect(seen.cramped, 'a head wider than the room it is given').toEqual([])
-
-      for (const [index, head] of seen.heads.entries()) {
-        const next = seen.heads[index + 1]
-
-        if (next !== undefined && near(next.top, head.top)) {
-          expect(next.left, `the head of figure ${String(index + 2)} after the one before it`).toBeGreaterThanOrEqual(head.right - 1)
-        }
-      }
-
-      const first = seen.rows[0]
-
-      expect(seen.heads, 'a head for every figure').toHaveLength(first?.figures.length ?? -1)
-
-      for (const [index, head] of seen.heads.entries()) {
-        const figure = first?.figures[index]
-
-        if (figure === undefined) {
-          throw notMeasured('the first row drew fewer figures than there are heads')
-        }
-
-        const middle = (head.left + head.right) / 2
-
-        expect(middle >= figure.left - 1 && middle <= figure.right + 1, `the head of figure ${String(index + 1)} over its box`).toBe(true)
-        expect(head.bottom, `the head of figure ${String(index + 1)} above its box`).toBeLessThanOrEqual(figure.top + 1)
-      }
-
-      /* 4 and 5 */
-      for (const height of seen.blockHeights) {
-        expect(Math.abs(height - 3 * seen.rem), 'a box of the block is the height of every form').toBeLessThanOrEqual(1)
-      }
-
-      if (lined(at) && kind === 'length') {
-        expect(seen.blockLines, 'the block in three lines').toBe(3)
-      }
-    })
-  }
-}
-
-/* THE BLOCK OF A NEW RACE OF A TIME IN FOUR LINES (owner, 04.12.2026, PDL „Blok nove vremenske trke na": the kind and the
-   hours, minutes and seconds in one line, three twelfths each, and the sentence of the limit under them across the
-   block). From 51.25em the four boxes start on one top, the sentence is under their bottoms and as wide as the block, and
-   the block is four lines; below it the block is as it was (the sentence between the kind and the hours). A length keeps
-   its three lines, measured above. */
-for (const at of WIDTHS) {
-  test(`the block of a new race of a time, ${label(at)}`, async ({ open }) => {
-    const { page } = await open(at, '/sr/administracija/unos-rezultata', 'table.league-rows', ANSWERS)
-
-    await page.getByLabel(/^Vrsta trke/).selectOption('time')
-    await page.locator('.league-block__note').waitFor({ state: 'visible' })
-    await page.mouse.move(1, 1)
-
-    const seen = await page.evaluate(() => {
-      const top = (selector: string) => document.querySelector(selector)?.getBoundingClientRect()
-      const boxOf = (id: string) => document.querySelector(`#league-block-${id}`)?.closest('.league-block__box')?.getBoundingClientRect()
-      const note = top('.league-block__note')
-      const block = top('.league-block__boxes')
-      const lines = new Set(
-        [...document.querySelectorAll('.league-block__boxes > .league-block__box, .league-block__boxes > .league-block__note')].map((one) =>
-          Math.round(one.getBoundingClientRect().top),
-        ),
-      )
-
-      return {
-        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        kind: boxOf('raceKind') ?? null,
-        hours: boxOf('hours') ?? null,
-        minutes: boxOf('minutes') ?? null,
-        seconds: boxOf('seconds') ?? null,
-        note: note ?? null,
-        block: block ?? null,
-        lines: lines.size,
-      }
-    })
-
-    expect(seen.sideways, 'the page scrolls sideways').toBe(0)
-
-    if (seen.kind === null || seen.hours === null || seen.minutes === null || seen.seconds === null || seen.note === null || seen.block === null) {
-      throw notMeasured('the block drew no kind, no time box or no sentence')
-    }
-
-    if (lined(at)) {
-      for (const one of [seen.hours, seen.minutes, seen.seconds]) {
-        expect(Math.abs(one.top - seen.kind.top), 'the kind and the time in one line').toBeLessThanOrEqual(1)
-      }
-
-      expect(seen.kind.left, 'the kind, then the hours, the minutes and the seconds').toBeLessThan(seen.hours.left)
-      expect(seen.hours.left).toBeLessThan(seen.minutes.left)
-      expect(seen.minutes.left).toBeLessThan(seen.seconds.left)
-      expect(seen.note.top, 'the sentence under the four boxes').toBeGreaterThanOrEqual(seen.seconds.bottom - 1)
-      expect(Math.abs(seen.note.width - seen.block.width), 'the sentence across the block').toBeLessThanOrEqual(1)
-      expect(seen.lines, 'the block in four lines').toBe(4)
-    } else {
-      expect(seen.note.top, 'on a telephone the sentence stays above the hours').toBeLessThanOrEqual(seen.hours.top - 1)
-      expect(seen.note.top, 'on a telephone the sentence stays under the kind').toBeGreaterThanOrEqual(seen.kind.bottom - 1)
-    }
-  })
-}
-
-/* THE SAME BLOCK ON AN EVENT OF THE CALENDAR THAT IS NOT A NEW EDITION (review of PR 874): the block draws no town and no
-   kind of event, so the name and the kind of the race fill the second line, and the hours, the minutes and the seconds
-   must still stand together in one line, with the sentence of the limit under them. */
-for (const at of WIDTHS.filter(lined)) {
-  test(`the time of a new race on an event of the calendar, ${label(at)}`, async ({ open }) => {
-    const { page } = await open(at, '/sr/administracija/unos-rezultata', 'table.league-rows', ANSWERS)
-
-    await page.getByRole('textbox', { name: /^Događaj/ }).fill('Maraton maratona')
-    await page.getByRole('button', { name: /Maraton maratona – / }).first().click()
-    await page.getByLabel(/^Naziv trke/).fill('Nova staza za merenje')
-    await page.getByLabel(/^Vrsta trke/).selectOption('time')
-    await page.locator('.league-block__note').waitFor({ state: 'visible' })
-    await page.mouse.move(1, 1)
-
-    const seen = await page.evaluate(() => {
-      const of = (id: string) => document.querySelector(`#league-block-${id}`)?.closest('.league-block__box')?.getBoundingClientRect() ?? null
-
-      return {
-        city: document.querySelector('#league-block-city') !== null,
-        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        hours: of('hours'),
-        minutes: of('minutes'),
-        seconds: of('seconds'),
-        note: document.querySelector('.league-block__note')?.getBoundingClientRect() ?? null,
-        grid: document.querySelector('.league-block__boxes')?.getBoundingClientRect() ?? null,
-      }
-    })
-
-    expect(seen.city, 'the block draws no town on an event of the calendar').toBe(false)
-    expect(seen.sideways, 'the page scrolls sideways').toBe(0)
-
-    if (seen.hours === null || seen.minutes === null || seen.seconds === null || seen.note === null || seen.grid === null) {
-      throw notMeasured('the block drew no time box or no sentence')
-    }
-
-    expect(Math.abs(seen.hours.left - seen.grid.left), 'the hours open the line, at the left edge of the block').toBeLessThanOrEqual(1)
-    expect(Math.abs(seen.hours.width - seen.minutes.width), 'the hours are three twelfths, as the minutes are').toBeLessThanOrEqual(1)
-    expect(Math.abs(seen.minutes.top - seen.hours.top), 'the minutes in the line of the hours').toBeLessThanOrEqual(1)
-    expect(Math.abs(seen.seconds.top - seen.hours.top), 'the seconds in the line of the hours').toBeLessThanOrEqual(1)
-    expect(seen.note.top, 'the sentence under the three boxes').toBeGreaterThanOrEqual(seen.seconds.bottom - 1)
-  })
-}
-
-/* THE SAME BLOCK WHEN THE DAY MAKES A NEW EDITION (review of PR 874, round 2): the town and the kind of the event are drawn
-   again, and the kind of the race and the hours must stand in one line, as on a new event. The reader is let to report
-   the season of the day, and the event of one edition is given a day of another year. */
-for (const at of WIDTHS.filter(lined)) {
-  test(`the time of a new race on a new edition, ${label(at)}`, async ({ open }) => {
-    const { page } = await open(at, '/sr/administracija/unos-rezultata', 'table.league-rows', {
-      ...ANSWERS,
-      '/api/me': { role: 'superadmin', account: 41, membershipBasis: null, seasonsOpenForAReport: [2026] },
-      '/api/events': [...everyEvent(), { ...Object(everyEvent()[0]), id: 99001, slug: 'jezero-jednog-izdanja-2026', name: 'Jezero jednog izdanja', date: '2026-03-07' }],
-    })
-
-    await page.getByRole('textbox', { name: /^Događaj/ }).fill('Jezero jednog izdanja')
-    await page.getByRole('button', { name: /Jezero jednog izdanja – / }).first().click()
-    await page.getByLabel(/^Datum trke/).click()
-    await page.keyboard.press('Control+a')
-    await page.keyboard.press('Backspace')
-    await page.keyboard.type('01062025')
-    await page.getByLabel(/^Naziv trke/).fill('Nova staza za merenje')
-    await page.getByLabel(/^Vrsta trke/).selectOption('time')
-    await page.locator('.league-block__note').waitFor({ state: 'visible' })
-    await page.mouse.move(1, 1)
-
-    const seen = await page.evaluate(() => {
-      const of = (id: string) => document.querySelector(`#league-block-${id}`)?.closest('.league-block__box')?.getBoundingClientRect() ?? null
-
-      return { city: document.querySelector('#league-block-city') !== null, kind: of('raceKind'), hours: of('hours') }
-    })
-
-    expect(seen.city, 'the block draws the town on a new edition').toBe(true)
-
-    if (seen.kind === null || seen.hours === null) {
-      throw notMeasured('the block drew no kind of the race or no hours')
-    }
-
-    expect(Math.abs(seen.hours.top - seen.kind.top), 'the kind of the race and the hours in one line').toBeLessThanOrEqual(1)
-  })
-}
-
-/* The entry of an event's page is short, so the desktop is asked for a window shorter than it, where a desktop draws
-   the scrollbar every reader's has (`support/harness.ts`). */
 const OF_AN_EVENT: At[] = [
   { width: 360, text: 100 },
   { width: 1280, text: 100, height: 600 },
@@ -466,7 +191,7 @@ for (const at of OF_AN_EVENT) {
    button and not a submit, and Chrome presses it on Enter as it does on a click; jsdom is told how a browser behaves
    (`user-event`), so it is asked of the browser itself: a row is added, the cursor is on its member, nothing is sent. */
 test('Enter on „+ Dodaj člana" adds a row, puts the cursor on its member and sends nothing, in Chrome', async ({ open }) => {
-  const { page } = await open({ width: 1280, text: 100 }, '/sr/administracija/unos-rezultata', 'table.league-rows', ANSWERS)
+  const { page } = await open({ width: 1280, text: 100, height: 600 }, `/sr/kalendar/${EVENT}/rezultati?trka=${String(theRace())}`, 'table.league-rows', ANSWERS)
   const sent: string[] = []
 
   page.on('request', (request) => {
@@ -518,8 +243,6 @@ function parse(colour: string): { rgb: Colour; alpha: number } {
 }
 
 const PLACEHOLDER_PLACES: { name: string; at: At; path: string }[] = [
-  { name: "the moderator's screen", at: { width: 360, text: 100 }, path: '/sr/administracija/unos-rezultata' },
-  { name: "the moderator's screen", at: { width: 1280, text: 100 }, path: '/sr/administracija/unos-rezultata' },
   { name: "an event's page", at: { width: 360, text: 100 }, path: `/sr/kalendar/${EVENT}/rezultati?trka=RACE` },
   { name: "an event's page", at: { width: 1280, text: 100, height: 600 }, path: `/sr/kalendar/${EVENT}/rezultati?trka=RACE` },
 ]
@@ -564,63 +287,9 @@ for (const place of PLACEHOLDER_PLACES) {
   })
 }
 
-/* THE SHARE EACH BOX OF THE BLOCK TAKES, ASKED OF THE DRAFT AND NOT OF THE SCREEN (review of PR 871, NIZAK 1): the draft
-   gives Događaj 6, Datum 3, Vrsta događaja 3 | Mesto i Država 7, Naziv trke 5 | Vrsta trke 3 and each figure 3, in twelfths
-   of the block. The guard above counts the lines (three), which two boxes that swapped their shares still make; here each
-   box is measured against its twelfths: a box of `s` twelfths is `s` columns and `s - 1` gaps wide. The shares are written
-   out HERE, from the draft, and are not read off `shareOf`, which is what is being asked. */
-const DRAFT_SHARES: [string, number][] = [
-  ['Događaj', 6],
-  ['Datum', 3],
-  ['Vrsta događaja', 3],
-  ['Mesto', 7],
-  ['Naziv trke', 5],
-  ['Vrsta trke', 3],
-]
-
-for (const at of WIDTHS.filter(lined)) {
-  test(`every box of the block takes the share of the draft at ${label(at)}`, async ({ open }) => {
-    const page = await openTheScreen(open, at, 'length')
-    const seen = await page.evaluate(() => {
-      const grid = document.querySelector('.league-block__boxes')
-
-      if (grid === null) {
-        throw new Error('the block of the event and the race is not on the page')
-      }
-
-      return {
-        width: grid.getBoundingClientRect().width,
-        gap: Number.parseFloat(getComputedStyle(grid).columnGap),
-        boxes: [...grid.querySelectorAll(':scope > .league-block__box')].map((one) => ({
-          label: (one.querySelector('label')?.textContent ?? '').trim(),
-          width: one.getBoundingClientRect().width,
-        })),
-      }
-    })
-    const unit = (seen.width - 11 * seen.gap) / 12
-    const named = new Set<string>()
-
-    expect(seen.boxes.length, 'the block draws its boxes').toBeGreaterThanOrEqual(6)
-
-    for (const box of seen.boxes) {
-      const share = DRAFT_SHARES.find(([name]) => box.label.startsWith(name))?.[1] ?? 3
-
-      named.add(box.label)
-      expect(box.width, `the box „${box.label}” is ${String(share)} twelfths`).toBeCloseTo(share * unit + (share - 1) * seen.gap, 0)
-    }
-
-    for (const [name] of DRAFT_SHARES) {
-      expect([...named].some((one) => one.startsWith(name)), `the block draws a box „${name}”`).toBe(true)
-    }
-  })
-}
-
-/* THE SENTENCE OF A ROW STANDS UNDER THE WHOLE OF IT (PDL, 04.12.2026: „rečenica greške stoji ispod reda"; review of
-   PR 871, SREDNJI 4): its cell spans every column, so on a desktop it is as wide as the table. With one column it would
-   be the width of the number, 34px, and the sentence would run down it a word to a line. */
 for (const at of WIDTHS) {
   test(`the sentence of a wrong row is as wide as the table at ${label(at)}`, async ({ open }) => {
-    const { page } = await open(at, '/sr/administracija/unos-rezultata', 'table.league-rows', ANSWERS)
+    const { page } = await open(at, `/sr/kalendar/${EVENT}/rezultati?trka=${String(theRace())}`, 'table.league-rows', ANSWERS)
 
     await page.getByRole('button', { name: 'Sačuvaj' }).click()
     await page.locator('tr.league-rows__said td').first().waitFor({ state: 'visible' })
@@ -649,7 +318,7 @@ for (const at of WIDTHS) {
    the cross leaves, so it is the place that shows it; on a telephone the thirds widen). */
 for (const at of WIDTHS.filter((one) => one.text === 100)) {
   test(`the figures of a row are as wide with no cross as with one at ${label(at)}`, async ({ open }) => {
-    const { page } = await open(at, '/sr/administracija/unos-rezultata', 'table.league-rows', ANSWERS)
+    const { page } = await open(at, `/sr/kalendar/${EVENT}/rezultati?trka=${String(theRace())}`, 'table.league-rows', ANSWERS)
     const figures = () =>
       page.evaluate(() =>
         [...document.querySelectorAll('tbody tr.league-rows__row:first-child .league-rows__figure input')].map((one) => {

@@ -64,7 +64,6 @@ import {
   press,
   quiet,
   shown,
-  theQueueOfResults,
   theRacesOnTheProfile,
   theResultsOfTheEvent,
   theWayToEnter,
@@ -171,12 +170,41 @@ async function theRowOnTheBoard(board: Locator, what: string, column: string, at
   return row
 }
 
-/** The row of a member's run on a race in the queue the moderator has open, after the page was opened again. */
+/**
+ * THE TASK OF A MEMBER'S RUN ON A RACE IN THE WORK LIST OF THE SCREEN „DOGAĐAJI”, after the page was opened again: the button
+ * of its row that opens its window, whichever of the three kinds it is (a report, a correction, a new race). Since phase 4 of
+ * „Događaji” (the plan of 20.12.2026) a run is decided in that window, and the queue „Rezultati” is gone; the screen is the
+ * superadmin's, so the visit that decides is his (the boundary of phase 4: there are no moderators, owner, 20.12.2026).
+ */
 async function hisRowInTheQueue(moderator: Visit, member: Member, race: string) {
-  await open(moderator, `${state.portal}/sr/administracija/verifikacija/rezultati`)
+  await open(moderator, `${state.portal}/sr/administracija/dogadjaji?prikaz=akcija`)
+  /* Searched by his name, as the work list is searched: the list holds every task of the stack, a page at a time. */
+  await moderator.page.getByRole('searchbox', { name: words('eventTable.search'), exact: true }).fill(member.name)
 
-  return theRowWith(theQueueOfResults(moderator.page), member.name, race)
+  const named = [
+    words('eventTable.work.approveNamed', { who: member.name, race }),
+    words('eventTable.work.approveCorrectionNamed', { who: member.name, race }),
+  ].map(literally)
+  /* A run on a race the calendar does not hold is named by the EVENT its member typed, or by the race where he typed none
+     (`eventWork.ts`, `nameOfANewRace`), and the member is his own in every case, so any name before his will do. */
+  const placing = literally(words('eventTable.work.placeRaceNamed', { name: 'NAME', who: member.name })).replace('NAME', '.+')
+
+  return moderator.page.getByRole('button', { name: new RegExp(`^(${[...named, placing].join('|')})$`) })
 }
+
+/** The window of the run, opened from its task (`hisRowInTheQueue`). */
+async function itsWindow(moderator: Visit, task: Locator) {
+  await press(task)
+
+  const window = moderator.page.getByRole('dialog')
+
+  await expect(window, 'the window of his run did not open').toHaveCount(1)
+
+  return window
+}
+
+/** A button of the window by its word and the letter that presses it, as the window names it (`review.keyed`). */
+const keyed = (word: string, key: string) => words('review.keyed', { word: words(word), key })
 
 test('the roads of a result agree with the day: a member reports where the table says, and the league enters where it says', async () => {
   const member = await aPaidMember(state, 'Put')
@@ -228,7 +256,7 @@ if (aMemberReports) {
 
     const member = await aPaidMember(state, 'Prijava')
     const his = await aVisitorWith(browser, state, member.session)
-    const moderator = await aVisitor(browser, state, 'moderator')
+    const moderator = await aVisitor(browser, state, 'superadmin')
     const visitor = await aVisitor(browser, state)
 
     await withVisits([his, moderator, visitor], async () => {
@@ -239,7 +267,9 @@ if (aMemberReports) {
       const row = await hisRowInTheQueue(moderator, member, race.name)
 
       await expect(row, 'his run is not in the queue of results').toHaveCount(1)
-      await press(row.getByRole('button', { name: words('review.approve'), exact: true }))
+      await press((await itsWindow(moderator, row)).getByRole('button', { name: keyed('review.approve', 'O'), exact: true }))
+      /* Opened again and searched again, so a row gone is gone from the list and not from the page shown. */
+      await hisRowInTheQueue(moderator, member, race.name)
       await expect(row, 'his run is still in the queue after it was approved').toHaveCount(0)
       await untilItStopsTalking(moderator)
       quiet(moderator, 'the moderator approved the run')
@@ -351,7 +381,7 @@ if (aMemberReports) {
     const eventName = `E2e Rdva ${mark}`
     const raceName = `Rdva deset ${mark}`
     const his = await aVisitorWith(browser, state, member.session)
-    const moderator = await aVisitor(browser, state, 'moderator')
+    const moderator = await aVisitor(browser, state, 'superadmin')
     const visitor = await aVisitor(browser, state)
 
     await withVisits([his, moderator, visitor], async () => {
@@ -387,7 +417,8 @@ if (aMemberReports) {
 
       await expect(row, 'his run is not in the queue of results').toHaveCount(1)
 
-      const picture = row.getByRole('img', { name: words('review.proofAlt', { who: member.name }) })
+      const window = await itsWindow(moderator, row)
+      const picture = window.getByRole('img', { name: words('review.proofAlt', { who: member.name }) })
 
       await expect(picture, 'the picture he sent is not in the queue').toBeVisible()
       await expect
@@ -397,8 +428,10 @@ if (aMemberReports) {
         .toBe('96x64')
 
       /* AND APPROVES IT ON THE RACE HE DESCRIBED, which is how the event and the race enter the calendar. */
-      await press(row.getByRole('button', { name: words('review.placeRace'), exact: true }))
-      await press(moderator.page.getByRole('group', { name: words('review.placeTitle') }).getByRole('button', { name: words('review.placeSave'), exact: true }))
+      /* The panel that names the race stands open in the window of a new race from the start. */
+      await press(window.getByRole('group', { name: words('review.placeTitle') }).getByRole('button', { name: words('review.placeSave'), exact: true }))
+      /* Opened again and searched again, so a row gone is gone from the list and not from the page shown. */
+      await hisRowInTheQueue(moderator, member, raceName)
       await expect(row, 'his run is still in the queue after it was approved').toHaveCount(0)
       await untilItStopsTalking(moderator)
       quiet(moderator, 'the moderator approved the run on a new race')
@@ -436,7 +469,7 @@ if (aMemberReports) {
 
     const member = await aPaidMember(state, 'Ispravka')
     const his = await aVisitorWith(browser, state, member.session)
-    const moderator = await aVisitor(browser, state, 'moderator')
+    const moderator = await aVisitor(browser, state, 'superadmin')
     const visitor = await aVisitor(browser, state)
     const reason = `Link ne vodi na rezultate ${mark}.`
     const theRightLink = `https://btl-e2e.test/pravi-${mark}`
@@ -447,12 +480,14 @@ if (aMemberReports) {
 
       const toCorrect = await hisRowInTheQueue(moderator, member, corrected.name)
 
-      await press(toCorrect.getByRole('button', { name: words('review.amend'), exact: true }))
+      await press((await itsWindow(moderator, toCorrect)).getByRole('button', { name: keyed('review.amend', 'I'), exact: true }))
 
       const amending = moderator.page.getByRole('group', { name: words('review.amendTitle') })
 
       await theTime(amending, '2', '0', '0')
       await press(amending.getByRole('button', { name: words('review.amendSave'), exact: true }))
+      /* Opened again and searched again, so a row gone is gone from the list and not from the page shown. */
+      await hisRowInTheQueue(moderator, member, corrected.name)
       await expect(toCorrect, 'his run is still in the queue after it was approved with a correction').toHaveCount(0)
       await untilItStopsTalking(moderator)
 
@@ -467,12 +502,13 @@ if (aMemberReports) {
 
       const toRefuse = await hisRowInTheQueue(moderator, member, refused.name)
 
-      await press(toRefuse.getByRole('button', { name: words('review.sendBack'), exact: true }))
+      const refusing = await itsWindow(moderator, toRefuse)
 
-      const refusing = moderator.page.getByRole('group', { name: words('review.sendBack') })
-
-      await refusing.getByLabel(words('review.reason'), { exact: true }).fill(reason)
+      await press(refusing.getByRole('button', { name: keyed('eventTable.work.refuse', 'V'), exact: true }))
+      await refusing.getByLabel(startingWith('review.reason')).fill(reason)
       await press(refusing.getByRole('button', { name: words('review.confirmSendBack'), exact: true }))
+      /* Opened again and searched again, so a row gone is gone from the list and not from the page shown. */
+      await hisRowInTheQueue(moderator, member, refused.name)
       await expect(toRefuse, 'his run is still in the queue after it was refused').toHaveCount(0)
       await untilItStopsTalking(moderator)
 
@@ -495,8 +531,14 @@ if (aMemberReports) {
       const again = await hisRowInTheQueue(moderator, member, refused.name)
 
       await expect(again, 'the run he sent again is not in the queue').toHaveCount(1)
-      await expect(again.getByRole('link', { name: new RegExp(literally(refused.name)) }), 'the queue does not carry the link he sent again').toHaveAttribute('href', theRightLink)
-      await press(again.getByRole('button', { name: words('review.approve'), exact: true }))
+
+      const decided = await itsWindow(moderator, again)
+
+      /* The window names the host of the link, not the race (`EventTableWork.tsx`, the proof). */
+      await expect(decided.getByRole('link', { name: new URL(theRightLink).host }), 'the window does not carry the link he sent again').toHaveAttribute('href', theRightLink)
+      await press(decided.getByRole('button', { name: keyed('review.approve', 'O'), exact: true }))
+      /* Opened again and searched again, so a row gone is gone from the list and not from the page shown. */
+      await hisRowInTheQueue(moderator, member, refused.name)
       await expect(again, 'the run he sent again is still in the queue after it was approved').toHaveCount(0)
       await untilItStopsTalking(moderator)
       quiet(moderator, 'the moderator corrected, refused and approved')
@@ -529,7 +571,7 @@ if (aMemberReports) {
     await aCountedResult(state, member, kept.id, 10, 3000)
 
     const his = await aVisitorWith(browser, state, member.session)
-    const moderator = await aVisitor(browser, state, 'moderator')
+    const moderator = await aVisitor(browser, state, 'superadmin')
     const visitor = await aVisitor(browser, state)
 
     await withVisits([his, moderator, visitor], async () => {
@@ -562,7 +604,7 @@ if (aMemberReports) {
 
       const waiting = await hisRowInTheQueue(moderator, member, changed.name)
 
-      expect(await theCellUnder(theQueueOfResults(moderator.page), waiting, words('profile.columns.time')), 'the queue does not hold the time of the correction').toBe('1:50:00')
+      await expect(await itsWindow(moderator, waiting), 'the window does not hold the time of the correction').toContainText('1:50:00')
 
       /* HE TAKES THE RESULT BACK, from his list, and the question is answered. */
       await open(his, `${state.portal}/sr/moji-rezultati`)
@@ -611,7 +653,7 @@ if (theLeagueEnters) {
 
     await aCountedResult(state, other, farther.races[0]?.id ?? -1, 15, 4800)
 
-    const moderator = await aVisitor(browser, state, 'moderator')
+    const moderator = await aVisitor(browser, state, 'superadmin')
     const visitor = await aVisitor(browser, state)
 
     await withVisits([moderator, visitor], async () => {

@@ -1,7 +1,9 @@
 import { configure, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import sr from '../../i18n/sr.json'
+import { must } from '../../test/at'
 import { renderAt } from '../../test/render'
+import { openTheDataOf, showTheEvent } from '../../test/theScreenOfEvents'
 import { refused, serverThat } from '../../test/serverAnswers'
 import { whatWasSent, whereItWrote } from '../../test/sent'
 import { SLOW } from '../../test/slow'
@@ -19,7 +21,7 @@ import { setupUser, type Pressing } from '../../test/user'
  * <li>(c) „Vrsta događaja koji ima ijedan rezultat ne može da se promeni između Bodovane i Nebodovane trke dok
  * rezultati stoje", on the screen;</li>
  * <li>(d) and the same sentence from the server where the screen did not stop him;</li>
- * <li>(e) the kind is shown in the list.</li>
+ * <li>(e) the kind was shown in the old list; see the note where its case stood.</li>
  * </ul>
  *
  * <p><b>THE EVENTS, taken from the sample and asserted below so a change of the sample says so.</b> „Bešnjaja trek"
@@ -55,10 +57,10 @@ describe('an event of the kind that is not scored', () => {
     watching.stop()
   })
 
-  /** Opens the event of this name from the list, the way an administrator does, and waits for its races. */
+  /** Opens the event of this name from the table of the screen „Događaji”, the way an administrator does, and waits for its
+   *  races (`test/theScreenOfEvents.ts`). */
   async function open(user: Pressing, name: string): Promise<void> {
-    await user.type(await screen.findByPlaceholderText('Naziv ili mesto'), name)
-    await user.click(await screen.findByRole('button', { name: `Otvori: ${name}` }))
+    await openTheDataOf(user, name)
     await screen.findByRole('heading', { name: /^Trke na događaju/ })
   }
 
@@ -251,15 +253,36 @@ describe('an event of the kind that is not scored', () => {
     expect(whereItWrote(watching.asked)).toEqual([])
   }, SLOW)
 
-  it('is shown in the list under its own name (e)', async () => {
+  it('is said beside its own name on the screen „Događaji”, and beside no other (e)', async () => {
+    /* The owner, 21.12.2026, PDL „Događaji faza 4 (prelaz)”, (a): „Tabela Događaja nosi sitnu sivu oznaku „nebodovan” uz
+       naziv događaja čije se trke ne boduju”, in the words of the column „Vrsta” of the old list, which this case read until
+       phase 4 („Nebodovana trka”). Both events asked: a mark drawn on every event, or on none, fails on one of them. */
     const user = setupUser()
 
     renderAt('/sr/administracija/dogadjaji', 'superadmin')
-    await user.type(await screen.findByPlaceholderText('Naziv ili mesto'), THE_TRIATHLON)
 
-    const row = within(await screen.findByRole('table', { name: 'Događaji' })).getAllByRole('row')[1]
+    for (const [name, marked] of [
+      [THE_TRIATHLON, true],
+      [THE_TREK, false],
+    ] as const) {
+      const cell = must((await showTheEvent(user, name)).closest('td'), `the cell of ${name}`)
 
-    expect(within(row ?? document.body).getByText('Nebodovana trka')).toBeVisible()
+      if (marked) {
+        expect(within(cell).getByText('nebodovan', { exact: true })).toBeVisible()
+      } else {
+        expect(within(cell).queryByText('nebodovan', { exact: true })).toBeNull()
+      }
+    }
+  }, SLOW)
+
+  it('says it in English on the English screen', async () => {
+    const user = setupUser()
+
+    renderAt('/en/administracija/dogadjaji', 'superadmin')
+
+    const cell = must((await showTheEvent(user, THE_TRIATHLON)).closest('td'), 'the cell of the triathlon')
+
+    expect(within(cell).getByText('unscored', { exact: true })).toBeVisible()
   }, SLOW)
 
   it('holds an event that has a result to the kind it has, between a scored and an unscored race (c)', async () => {

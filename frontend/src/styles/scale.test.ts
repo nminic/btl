@@ -251,24 +251,6 @@ const IN_PIXELS = new Map([
     'shrinks the circle so the name in the frozen column keeps its letters',
   ],
   [
-    'pages/admin/AdminEvents.css 1000',
-    /* The list of events in administration is one row of 40px from 1000px and a row of two lines below it (owner,
-       28.11.2026, the approved draft `05-dogadjaji`), and below it the day, the town, the races and the kind fold
-       under the name. The width the closed list already has, and in pixels for the reason the queue of results gives
-       below: in em it would fold a 1280 screen at 200% text. */
-    'draws the list of events as a table, which below it folds the day, the town, the races and the kind under the name (29.11.2026)',
-  ],
-  [
-    'pages/admin/ReviewQueue.css 1000',
-    /* The queue of results is one row of 40px from 1000px and the row of a telephone below it (owner,
-       28.11.2026, the approved draft), and below it the climb, the fall, the day it was sent and the race
-       fold under the name and behind the arrow. The width the closed list already has, and in pixels because
-       in em it would fold a 1280 screen at 200% text. (The moderation of the members, which stood here in
-       pixels at the same width until 29.11.2026, is in em since: there the five columns at 200% text did not
-       fit their box at 1280, and the telephone's shape does, `pages/admin/AdminMembers.css`.) */
-    'draws the queue of results as a table, which below it folds the figures and the race under the name (29.11.2026)',
-  ],
-  [
     'pages/admin/Rights.css 1000',
     /* The list of moderators is one row of 40px from 1000px with the matrix of rights under it, and a row that
        folds below it, where the arrow opens a moderator's boxes in his own row (owner, 28.11.2026, the approved

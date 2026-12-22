@@ -8,9 +8,6 @@ import { askTheServer, type Answer } from '../account/askTheServer'
 import { cardPictureOf, mayApprove, pictureKey, type Outcome, type Outcomes } from './cardPicture'
 import { decisionPath, namingTheProof, type Answered } from './verificationWrites'
 import type { Figure } from './amendFields'
-import { countryName } from '../../data/countryName'
-import { outsideHost, outsideLink } from '../../data/outsideLink'
-import type { Translate } from '../../i18n/context'
 
 /*
  * ONE DECISION ABOUT A WAITING RUN, IN ONE HOME FOR BOTH SCREENS THAT TAKE IT: the old queue of results
@@ -231,19 +228,3 @@ export const KEY = {
   list: '?',
 } as const
 
-/** The words of the race's cell, whole, in the order it draws them: what the pointer is shown over a cut line. */
-export function raceInWords(one: WaitingRun, t: Translate): string {
-  const link = outsideLink(one.link)
-
-  return [
-    onARaceNotInTheCalendar(one) ? t('review.newRace') : '',
-    link === undefined ? one.subject : `${one.subject} ${outsideHost(one.link)}`,
-    one.kind === 'correction' ? t('admin.corrected') : '',
-    one.eventKind === 'unscored' ? t('event.kind.unscored') : '',
-    link === undefined && one.link !== '' ? t('review.unusableLink') : '',
-    one.body,
-    one.city === '' ? '' : `${t('newResult.city')}: ${one.city}${one.country === '' ? '' : ` (${countryName(one.country)})`}`,
-  ]
-    .filter((part) => part !== '')
-    .join(' · ')
-}

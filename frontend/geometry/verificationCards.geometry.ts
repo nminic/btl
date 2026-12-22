@@ -79,7 +79,6 @@ const ANSWERS: Answers = {
 
 const SCREENS = [
   { queue: 'profiles', path: '/sr/administracija/verifikacija/trkacki-profil' },
-  { queue: 'comments', path: '/sr/administracija/verifikacija/komentari' },
 ] as const
 
 const WIDTHS: At[] = [

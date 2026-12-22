@@ -97,9 +97,10 @@ const stripLinks = () => [
 const drawingOf = (link: HTMLElement) =>
   [...link.querySelectorAll('svg[data-symbol]')].map((one) => one.getAttribute('data-symbol'))
 
-/** No entry of the strip sends on any more: the row „Novi timovi” went out of it in phase 3 of „Timovi” (the plan of
- *  20.12.2026: „tek onda nestaju stavka „Novi timovi” i stari ekrani”), and its address, like the address the screen stood at
- *  before, sends on without being in the strip (`TeamAddressesThatLeadHere`). The two sections and the way in are
+/** No entry of the strip sends on any more: the row „Novi timovi” went out of it in phase 3 of „Timovi” and the rows
+ *  „Rezultati”, „Komentari” and „Unos rezultata za događaj” in phase 4 of „Događaji” (the plan of 20.12.2026), and their
+ *  addresses, like the addresses the two screens stood at before, send on without being in the strip
+ *  (`TeamAddressesThatLeadHere`, `EventAddressesThatLeadHere`). The two sections and the way in are
  *  the other addresses that send on, and none of them is in the strip either. */
 const ENTRIES_THAT_SEND_ON: string[] = []
 
@@ -161,12 +162,12 @@ describe('the strip', () => {
     SLOW * 6,
   )
 
-  it('puts a tally on every queue, nought included, and none on a record or the tool', async () => {
+  it('puts a tally on every queue, nought included, and none on a record', async () => {
     server = serve(waitingOf(3, 2, 1))
     renderAt('/sr/administracija/clanovi', 'superadmin')
 
-    /* Payments four (the sample's accounts), teams three, profile two. Results and comments are a row with no tally at all,
-       whatever waits in them: the screen „Događaji” counts that work (`carriesANumberInTheStrip`). And so is „Trkački profil”
+    /* Payments four (the sample's accounts), teams three, profile two. Results and comments are no rows of the strip since
+       phase 4 of „Događaji” (`standsInTheStrip`), and „Trkački profil” is a row with no tally
        for the superadmin, whose screen „Takmičari” counts its biographies and photographs (owner, 21.12.2026, PDL „Timovi faza 3”,
        (e), derived); „Uplate” keep theirs. */
     const said = [['Uplate i aktivacija članova', 4]] as const
@@ -180,11 +181,13 @@ describe('the strip', () => {
       expect(tally.classList.contains('adminsection__count--waiting')).toBe(count > 0)
     }
 
-    for (const name of ['Rezultati', 'Komentari', 'Trkački profil']) {
-      expect(
-        (await queues().findByRole('link', { name })).querySelector('.adminsection__count'),
-      ).toBeNull()
+    for (const name of [/^Rezultati/, /^Komentari/, /^Unos rezultata/]) {
+      expect(queues().queryByRole('link', { name })).toBeNull()
     }
+
+    expect(
+      (await queues().findByRole('link', { name: 'Trkački profil' })).querySelector('.adminsection__count'),
+    ).toBeNull()
 
     /* The teams are not a row of the verification any more: their three are the tally of the screen „Timovi”, in the records,
        and the row „Novi timovi” is nowhere in the strip. */
@@ -194,9 +197,6 @@ describe('the strip', () => {
         .textContent,
     ).toBe('3')
     expect(records().getByRole('link', { name: 'Članovi' }).querySelector('.adminsection__count')).toBeNull()
-    expect(
-      queues().getByRole('link', { name: 'Unos rezultata za događaj' }).querySelector('.adminsection__count'),
-    ).toBeNull()
   })
 
   it('says more than 99 as „99+”, and the name says the whole number', async () => {
@@ -218,19 +218,22 @@ describe('the strip', () => {
     expect(stripLinks().filter((one) => one.hasAttribute('aria-current'))).toEqual([here])
   })
 
-  it('shows a moderator only his own screens, and no tool he has not the right for', async () => {
+  it('shows a moderator only his own screens', async () => {
+    /* A league and the racing profile, because the events and the comments are the screen „Događaji” since its phase 4,
+       which is the superadmin's alone until the rights are carried over by page (a boundary written down in the report of
+       that phase; there are no moderators, owner, 20.12.2026). */
     renderAt(
-      '/sr/administracija/dogadjaji',
+      '/sr/administracija/lige',
       'moderator',
       null,
-      moderatorWith(['entity:events', 'queue:comments']),
+      moderatorWith(['entity:leagues', 'queue:profiles']),
     )
 
-    await records().findByRole('link', { name: 'Događaji', current: 'page' })
+    await records().findByRole('link', { name: 'Lige', current: 'page' })
 
     expect(stripLinks().map((one) => one.getAttribute('href'))).toEqual([
-      '/sr/administracija/dogadjaji',
-      '/sr/administracija/verifikacija/komentari',
+      '/sr/administracija/lige',
+      '/sr/administracija/verifikacija/trkacki-profil',
     ])
   })
 
@@ -278,7 +281,7 @@ describe('the two buttons on a telephone', () => {
     /* Not the first of its section, so the first entry cannot pass for the screen in view. */
     ['administracija/timovi', 'Podaci, sada Timovi', 'Timovi', 'Verifikacija', 'Verifikacija'],
     ['administracija/verifikacija/trkacki-profil', 'Verifikacija, sada Trkački profil', 'Trkački profil', 'Podaci', 'Podaci'],
-    ['administracija/unos-rezultata', 'Verifikacija, sada Unos rezultata za događaj', 'Unos rezultata za događaj', 'Podaci', 'Podaci'],
+    ['administracija/dogadjaji', 'Podaci, sada Događaji', 'Događaji', 'Verifikacija', 'Verifikacija'],
   ])('at %s the button of its section says the screen, the other only the section', async (path, name, shows, other, otherShows) => {
     renderAt(`/sr/${path}`, 'superadmin')
 

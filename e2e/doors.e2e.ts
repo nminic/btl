@@ -199,6 +199,31 @@ test('A1: the old addresses of the teams lead the superadmin on to administracij
   }
 })
 
+/* THE FOUR OLD ADDRESSES OF THE EVENTS LEAD THE SUPERADMIN ON TO THE SCREEN „DOGAĐAJI” (phase 4, 21.12.2026): the queues „Rezultati” and
+   „Komentari”, which are no rows of the strip any more, to „Zahteva akciju” with their own kinds, the old „Unos rezultata za događaj” to the
+   view „Događaji”, and the address the screen stood at in phases 1 to 3 with what it carried. Told on its own for the reason the case of the
+   teams above gives. */
+test('A1: the old addresses of the events lead the superadmin on to administracija/dogadjaji', async ({ browser }) => {
+  const visit = await aVisitor(browser, state, 'superadmin')
+
+  try {
+    for (const [old, search] of [
+      ['administracija/verifikacija/rezultati', '?prikaz=akcija&vrsta=prijave%2Cispravke%2Cnove-trke'],
+      ['administracija/verifikacija/komentari', '?prikaz=akcija&vrsta=komentari'],
+      ['administracija/unos-rezultata', '?prikaz=dogadjaji'],
+      ['administracija/dogadjaji-pregled?prikaz=dogadjaji&period=predstojeci', '?prikaz=dogadjaji&period=predstojeci'],
+    ]) {
+      await open(visit, `${state.portal}/sr/${old}`)
+
+      const reached = new URL(visit.page.url())
+
+      expect(`${reached.pathname}${reached.search}`, `/sr/${old} did not lead on to the screen Događaji`).toBe(`/sr/administracija/dogadjaji${search}`)
+    }
+  } finally {
+    await visit.context.close()
+  }
+})
+
 for (const role of ['visitor', 'standing', 'moderator', 'superadmin']) {
   test(`A1: for ${role} the door of every administrative address and the answer of the server agree`, async ({ browser }) => {
     test.setTimeout(900_000)

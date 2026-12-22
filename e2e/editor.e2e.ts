@@ -217,9 +217,8 @@ test('A5, the event: a description written with the editor\'s buttons is kept as
   const visitor = await aVisitor(browser, state)
 
   await withVisits([desk, visitor], async () => {
-    await open(desk, `${state.portal}/sr/administracija/dogadjaji`)
-    await desk.page.getByRole('searchbox').fill(event.name)
-    await press(desk.page.getByRole('button', { name: words('admin.form.openNamed', { name: event.name }), exact: true }))
+    /* The window „Podaci događaja” of the screen „Događaji”, opened by its address (phase 4 of „Događaji”, 21.12.2026). */
+    await open(desk, `${state.portal}/sr/administracija/dogadjaji?izmena=${String(event.id)}`)
 
     const form = desk.page.getByRole('form', { name: words('admin.form.edit.events') })
 

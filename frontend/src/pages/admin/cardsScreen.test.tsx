@@ -7,6 +7,7 @@ import { renderAt } from '../../test/render'
 import { did, serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { openTheCardOf } from '../../test/theCardOfTeams'
+import { THE_COMMENTS_WAITING, openTheWaitingComments } from '../../test/theScreenOfEvents'
 import { setupUser } from '../../test/user'
 import { pictureOn, thePictureFails } from '../../test/waitingPicture'
 import { decisionPath } from './verificationWrites'
@@ -205,6 +206,18 @@ function thePictureArrivesWhole(name: string): void {
 
 const openProfiles = () => renderAt(`/sr/${QUEUE.profiles.path}`, 'moderator')
 
+/**
+ * The card of the comment in the window of the comments of its event on the screen „Događaji”, where a comment is decided since
+ * phase 4 of that screen (the plan of 20.12.2026), which is the superadmin's alone: the role is changed first, as the teams'
+ * half of these cases does.
+ */
+async function theCommentsOfTheEvent(user: ReturnType<typeof setupUser>, router: { navigate: (to: string) => Promise<void> }) {
+  await user.selectOptions(await screen.findByLabelText('Uloga'), 'superadmin')
+  await router.navigate(THE_COMMENTS_WAITING)
+  await openTheWaitingComments(user)
+  await screen.findByRole('heading', { name: 'Mrazaton' })
+}
+
 describe('the text on a card', () => {
   it('offers the whole text where it is cut, shows it on the press and hides it again, and nothing where it fits', async () => {
     const lines = measuringTheLines()
@@ -277,15 +290,15 @@ describe('the text on a card', () => {
       expect(cardOf('Mira Mirić').getByText('Tekst biografije · 000013 · 20. 9. 2026.')).toBeVisible()
       expect(cardOf('Neda Nedić').getByText('Fotografija · 000011 · 20. 9. 2026.')).toBeVisible()
 
-      await router.navigate(`/sr/${QUEUE.comments.path}`)
-      await screen.findByRole('heading', { name: 'Mrazaton' })
+      const user = setupUser()
+
+      await theCommentsOfTheEvent(user, router)
 
       expect(cardOf('Mrazaton').getByText('Andrija Pavlović · 000017 · 20. 9. 2026.')).toBeVisible()
       /* The three marks in one line, each said in words. */
       expect(cardOf('Mrazaton').getByRole('img', { name: 'Ambijent: 5 od 5' })).toBeVisible()
 
       /* The proposals are cards in the windows of the screen „Timovi” since phase 3 of it, which is the superadmin's alone. */
-      const user = setupUser()
 
       await user.selectOptions(await screen.findByLabelText('Uloga'), 'superadmin')
       await router.navigate('/sr/administracija/timovi')
@@ -662,8 +675,7 @@ describe('the keys of the list of cards', () => {
 
       expect(within(cardElement('Vesna Vesić')).getByLabelText('Razlog odbijanja')).toBeVisible()
 
-      await router.navigate(`/sr/${QUEUE.comments.path}`)
-      await screen.findByRole('heading', { name: 'Mrazaton' })
+      await theCommentsOfTheEvent(user, router)
 
       act(() => {
         cardElement('Mrazaton').focus()
@@ -948,8 +960,7 @@ describe('the keys of the list of cards', () => {
 
       expect(line()).toBe('↑↓ kartica · O odobri · V odbij · S slika · Enter otvori · ? sve prečice')
 
-      await router.navigate(`/sr/${QUEUE.comments.path}`)
-      await screen.findByRole('heading', { name: 'Mrazaton' })
+      await theCommentsOfTheEvent(user, router)
 
       expect(line()).toBe('↑↓ kartica · O odobri · Enter otvori · ? sve prečice')
 
@@ -1190,8 +1201,8 @@ describe('a correction left open when the screen is left', () => {
     await user.clear(name)
     await user.type(name, 'Moravski orlovi')
 
-    await router.navigate(`/sr/${QUEUE.results.path}`)
-    await screen.findByRole('heading', { name: 'Red za proveru rezultata', level: 1 })
+    await router.navigate(`/sr/${QUEUE.profiles.path}`)
+    await screen.findByRole('heading', { name: 'Trkački profil', level: 1 })
     await router.navigate('/sr/administracija/timovi')
     await openedOn(user, 'Moravski maratonci')
   }
@@ -1242,8 +1253,8 @@ describe('a correction left open when the screen is left', () => {
 
       expect(card().getByRole('status')).toHaveTextContent(/moraju biti popunjeni/)
 
-      await router.navigate(`/sr/${QUEUE.results.path}`)
-      await screen.findByRole('heading', { name: 'Red za proveru rezultata', level: 1 })
+      await router.navigate(`/sr/${QUEUE.profiles.path}`)
+      await screen.findByRole('heading', { name: 'Trkački profil', level: 1 })
       await router.navigate('/sr/administracija/timovi')
       await openedOn(user, 'Moravski maratonci')
 
@@ -1318,8 +1329,8 @@ describe('a correction left open when the screen is left', () => {
       await user.type(name, 'Moravski orlovi')
       await user.click(card().getByRole('button', { name: 'Odustani' }))
 
-      await router.navigate(`/sr/${QUEUE.results.path}`)
-      await screen.findByRole('heading', { name: 'Red za proveru rezultata', level: 1 })
+      await router.navigate(`/sr/${QUEUE.profiles.path}`)
+      await screen.findByRole('heading', { name: 'Trkački profil', level: 1 })
       await router.navigate('/sr/administracija/timovi')
       await openedOn(user, 'Nišavski koraci')
       await user.click(card().getByRole('button', { name: 'Ispravi' }))

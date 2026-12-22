@@ -55,10 +55,13 @@ const EVENTS: Served[] = JSON.parse(readFileSync(join(MOCK, 'events.json'), 'utf
 const RACES: Served[] = JSON.parse(readFileSync(join(MOCK, 'races.json'), 'utf-8'))
 const RUNNERS: Record<string, unknown>[] = JSON.parse(readFileSync(join(MOCK, 'results/runners.json'), 'utf-8'))
 
+/** The longest names an event and its town can carry, on every event. */
+const LONG_EVENTS = EVENTS.map((one) => ({ ...one, name: `${one.name} Ultra Trail Fruška gora Memorijal`, city: 'Sremski Karlovci' }))
+
 /** The widest data the sample can carry: the longest names of an event, a race, a town and a member, on every row. */
 const LONG: Answers = {
   ...SAMPLE,
-  '/api/events': EVENTS.map((one) => ({ ...one, name: `${one.name} Ultra Trail Fruška gora Memorijal`, city: 'Sremski Karlovci' })),
+  '/api/events': LONG_EVENTS,
   '/api/races': RACES.map((one) => ({ ...one, name: `${one.name} Ultra Trail Fruška gora Memorijal 108K` })),
   '/api/results/runners': RUNNERS.map((one) => ({ ...one, lastName: 'Karađorđević-Obrenović-Hadživukašinović' })),
 }
@@ -71,8 +74,8 @@ const DESKTOPS: { at: At; name: string }[] = [
 /* „Događaji”, named in the address: since phase 2 the screen opens on „Zahteva akciju” where something waits, and the
    sample holds comments waiting (the plan: „Ekran se otvara na „Zahteva akciju” kad nešto čeka”). */
 const LANGUAGES = [
-  { path: '/sr/administracija/dogadjaji-pregled?prikaz=dogadjaji', unfold: /^Raširi/, add: /^\+ Rezultat/, language: 'sr' },
-  { path: '/en/administracija/dogadjaji-pregled?prikaz=dogadjaji', unfold: /^Expand/, add: /^\+ Result/, language: 'en' },
+  { path: '/sr/administracija/dogadjaji?prikaz=dogadjaji', unfold: /^Raširi/, add: /^\+ Rezultat/, language: 'sr' },
+  { path: '/en/administracija/dogadjaji?prikaz=dogadjaji', unfold: /^Expand/, add: /^\+ Result/, language: 'en' },
 ] as const
 
 const READY = '.event-table__table tbody tr'
@@ -247,6 +250,83 @@ for (const at of NARROW) {
   }
 }
 
+/* THE MARK „NEBODOVANA TRKA” BESIDE THE NAME (owner, 21.12.2026, PDL „Događaji faza 4 (prelaz)”, (a): „Tabela Događaja nosi
+   sitnu sivu oznaku „nebodovan” uz naziv događaja čije se trke ne boduju”), asked on every event of a page by serving every
+   event as unscored, with the longest names of the sample: on a desktop the row keeps its one line and its height and the
+   name is what is cut, never the mark; on a card the name wraps and the mark stands whole beside it, inside the card. Nothing scrolls sideways at any of the three widths. */
+/* The words of the mark are read from the dictionary, key `eventTable.unscoredMark`, never written here: the case measures the
+   mark the portal draws, whatever the owner's words for it are. */
+interface TheWordsOfTheMark {
+  eventTable: { unscoredMark: string }
+  event: { kind: { unscored: string } }
+}
+const wordsOf = (code: 'sr' | 'en'): TheWordsOfTheMark =>
+  JSON.parse(readFileSync(fileURLToPath(new URL(`../src/i18n/${code}.json`, import.meta.url)), 'utf-8'))
+const DICTIONARY = { sr: wordsOf('sr'), en: wordsOf('en') }
+const UNSCORED_MARK = { sr: DICTIONARY.sr.eventTable.unscoredMark, en: DICTIONARY.en.eventTable.unscoredMark }
+/* `event.kind.unscored` is the NAME of the kind, which the mark replaced beside the name of an event (PDL, (a)). */
+const UNSCORED_KIND_NAME = { sr: DICTIONARY.sr.event.kind.unscored, en: DICTIONARY.en.event.kind.unscored }
+
+const ALL_UNSCORED: Answers = {
+  ...LONG,
+  '/api/events': LONG_EVENTS.map((one) => ({ ...one, kind: 'unscored' })),
+}
+
+for (const at of [{ width: 1280, text: 100, height: 800 }, ...NARROW] satisfies At[]) {
+  for (const { path, language } of LANGUAGES) {
+    test(`the mark of an unscored event stands whole beside the longest name, ${language}, at ${label(at)}`, async ({ open }) => {
+      const { page, probe } = await open(at, path, READY, ALL_UNSCORED)
+
+      expect(probe.sideways, 'the page scrolls sideways').toBe(0)
+
+      const seen = await page.evaluate(() =>
+        [...document.querySelectorAll('.event-table__row--event')].map((row) => {
+          const mark = row.querySelector('.event-table__unscored')
+          const name = row.querySelector('.event-table__open')
+          const cell = row.querySelector('td.event-table__name')
+
+          if (!(mark instanceof HTMLElement) || !(name instanceof HTMLElement) || !(cell instanceof HTMLElement)) {
+            return null
+          }
+
+          const box = mark.getBoundingClientRect()
+          const room = cell.getBoundingClientRect()
+          const style = getComputedStyle(cell)
+
+          return {
+            words: mark.textContent ?? '',
+            width: box.width,
+            whole: mark.scrollWidth <= mark.clientWidth + 0.5,
+            inside: box.right <= room.right - parseFloat(style.paddingRight) + 0.5 && box.left >= room.left - 0.5,
+            nameCut: name.scrollWidth > name.clientWidth + 0.5,
+            height: row.getBoundingClientRect().height,
+            table: getComputedStyle(row).display === 'table-row',
+          }
+        }),
+      )
+
+      expect(seen.length, 'a page of events').toBeGreaterThan(0)
+
+      for (const one of seen) {
+        expect(one, 'an event served as unscored draws no mark').not.toBeNull()
+        expect(one?.words).toBe(UNSCORED_MARK[language])
+        expect(one?.words, 'the mark is the name of the kind, not the small mark').not.toBe(UNSCORED_KIND_NAME[language])
+        expect(one?.width, 'the mark draws no box').toBeGreaterThan(0)
+        expect(one?.whole, 'the mark is cut').toBe(true)
+        expect(one?.inside, 'the mark stands outside its cell').toBe(true)
+
+        if (one?.table === true) {
+          expect(Math.abs((one?.height ?? 0) - 38), 'a row of an event with the mark is not 38px tall').toBeLessThanOrEqual(0.5)
+        }
+      }
+
+      if (at.width === 1280) {
+        expect(seen.some((one) => one?.nameCut === true), 'no longest name gave way to the mark').toBe(true)
+      }
+    })
+  }
+}
+
 test('a card says the same numbers as the table, sr, at 360px against 1280px', async ({ open }) => {
   const wide = await open({ width: 1280, text: 100, height: 800 }, LANGUAGES[0].path, READY, SAMPLE)
 
@@ -373,8 +453,8 @@ const WORK_LIST = [
 const WORK: Answers = { ...SAMPLE, '/api/verification': WORK_LIST }
 const WORK_LONG: Answers = { ...LONG, '/api/verification': WORK_LIST }
 const WORK_PATHS = [
-  { path: '/sr/administracija/dogadjaji-pregled?prikaz=akcija', language: 'sr', approve: /^Odobri prijavu/ },
-  { path: '/en/administracija/dogadjaji-pregled?prikaz=akcija', language: 'en', approve: /^Approve the report/ },
+  { path: '/sr/administracija/dogadjaji?prikaz=akcija', language: 'sr', approve: /^Odobri prijavu/ },
+  { path: '/en/administracija/dogadjaji?prikaz=akcija', language: 'en', approve: /^Approve the report/ },
 ] as const
 
 for (const { at, name } of DESKTOPS) {
@@ -474,8 +554,8 @@ const COMMENTS: Record<string, unknown>[] = JSON.parse(readFileSync(join(MOCK, '
 /* The first event of the sample, one of three of its year, so it stands on the first page of „Prošli”. */
 const OF_THE_EVENT = EVENTS.find((one) => one.id === 1)
 const ALL_COMMENTS_PATHS = [
-  { path: `/sr/administracija/dogadjaji-pregled?prikaz=dogadjaji&godina=${String(OF_THE_EVENT?.date.slice(0, 4))}`, language: 'sr' },
-  { path: `/en/administracija/dogadjaji-pregled?prikaz=dogadjaji&godina=${String(OF_THE_EVENT?.date.slice(0, 4))}`, language: 'en' },
+  { path: `/sr/administracija/dogadjaji?prikaz=dogadjaji&godina=${String(OF_THE_EVENT?.date.slice(0, 4))}`, language: 'sr' },
+  { path: `/en/administracija/dogadjaji?prikaz=dogadjaji&godina=${String(OF_THE_EVENT?.date.slice(0, 4))}`, language: 'en' },
 ] as const
 /* Every published comment of the sample put on that event, and one comment of it waiting, so the window holds both kinds. */
 const ON_THE_EVENT = COMMENTS.map((one): Record<string, unknown> => ({ ...one, eventId: OF_THE_EVENT?.id }))

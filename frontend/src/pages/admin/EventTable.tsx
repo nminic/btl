@@ -112,13 +112,14 @@ function useFollowing<T>(name: 'events' | 'races' | 'results' | 'unscored-result
 type Waiting = { runs: WaitingRun[]; comments: PendingItem[] }
 
 /**
- * THE SCREEN „DOGAĐAJI” OF THE ADMINISTRATION, PHASES 1 TO 3 OF FOUR (owner, 19.12.2026 and 20.12.2026, PDL „Ekran
+ * THE SCREEN „DOGAĐAJI” OF THE ADMINISTRATION, AT `administracija/dogadjaji` SINCE PHASE 4 (owner, 19.12.2026 and 20.12.2026, PDL „Ekran
  * „Događaji” u administraciji”; the plan of 20.12.2026, „Faza 1: ekran i unos” and „Faza 2: radna lista. „Zahteva
  * akciju” sa četiri vrste, prozori Prijava rezultata, Ispravka i Upiši trku sa svim današnjim radnjama i prečicama, …
  * broj uz „Događaji” bez nule, rečenice zamrznute sezone”).
  *
- * <p><b>What it does not draw</b>, by the same plan: the moving of the old addresses (phase 4). The comments of an event
- * open in one window (phase 3): from the screen every comment, what waits and what is published, and from the work list
+ * <p><b>The old addresses lead here</b> (phase 4, „Faza 4: prelaz”): those of the queues „Rezultati” and „Komentari” to the work
+ * list with their own kinds, that of „Unos rezultata za događaj” and the provisional one to the view „Događaji”
+ * (`EventAddressesThatLeadHere.tsx`). The comments of an event open in one window (phase 3): from the screen every comment, what waits and what is published, and from the work list
  * what waits alone (PDL „Događaji faza 3 (komentari)”, (e)). No lock is taken (PDL „Događaji faza 2”, derived
  * 21.12.2026).
  *
@@ -366,6 +367,8 @@ export function EventTable() {
         count={order.length}
         next={order[at]}
         frozen={frozen}
+        events={everyEvent}
+        races={everyRace}
         onClose={close}
       />
     )
@@ -416,7 +419,11 @@ export function EventTable() {
         onDeleteEvent={askToDelete}
         onSaid={say}
       />
-      {dataAsked !== undefined && (
+      {/* ONLY ON AN EVENT THE SCREEN HAS, where the address names one: a stale link of the calendar or a bookmark that names
+          an event which is not there draws the table and no window, rather than a blank form that would make an event nobody
+          meant to make (the old screen's rule, measured 29.09.2026, `event/eventActions.test.tsx`). */}
+      {dataAsked !== undefined &&
+        (dataAsked.word === 'nov' || everyEvent.some((one) => String(one.id) === dataAsked.value)) && (
         <EventData
           key={`${dataAsked.word}=${dataAsked.value}`}
           asked={dataAsked}
@@ -1169,15 +1176,23 @@ function EventLines({
         </td>
         <td className="event-table__name" data-head={t('eventTable.columns.name')}>
           <Fold open={open} name={event.name} onFlip={setFlipped} />
-          <button
-            type="button"
-            className="event-table__open"
-            title={event.name}
-            aria-label={t('eventTable.dataOf', { name: event.name })}
-            onClick={() => onWindow('izmena', String(event.id))}
-          >
-            {event.name}
-          </button>
+          {/* THE NAME, AND BESIDE IT A SMALL GREY „NEBODOVAN” WHERE THE RACES OF THE EVENT ARE NOT SCORED (owner,
+              21.12.2026, PDL „Događaji faza 4 (prelaz)”, (a): „Tabela Događaja nosi sitnu sivu oznaku „nebodovan” uz naziv
+              događaja čije se trke ne boduju”), in the word of the owner, lower case, and not the kind's name. Text beside the
+              button and not in its name, so a reader of the screen hears it in the cell after the name, and the name is what
+              is cut where the row is narrow, never the mark. */}
+          <span className="event-table__titled">
+            <button
+              type="button"
+              className="event-table__open"
+              title={event.name}
+              aria-label={t('eventTable.dataOf', { name: event.name })}
+              onClick={() => onWindow('izmena', String(event.id))}
+            >
+              {event.name}
+            </button>
+            {event.kind === 'unscored' && <span className="event-table__unscored">{t('eventTable.unscoredMark')}</span>}
+          </span>
         </td>
         <td className="event-table__place" data-head={t('eventTable.columns.place')}>
           <Cut whole={placeOf(event)} />

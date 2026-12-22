@@ -1,8 +1,9 @@
 import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { clearResourceCache } from '../../data/client'
+import { arrivedResource, clearResourceCache, loadResource } from '../../data/client'
 import { formatDuration } from '../../i18n/format'
-import { must } from '../../test/at'
+import sr from '../../i18n/sr.json'
+import { inputElement, must } from '../../test/at'
 import servedComments from '../../test/mock/comments.json'
 import servedEvents from '../../test/mock/events.json'
 import servedRaces from '../../test/mock/races.json'
@@ -11,7 +12,7 @@ import servedRunners from '../../test/mock/results/runners.json'
 import servedVerification from '../../test/mock/verification.json'
 import { renderAt } from '../../test/render'
 import { forgetTheHand } from './lettersHand'
-import { serverThat, type Asked } from '../../test/serverAnswers'
+import { refused, serverThat, type Asked } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
 
@@ -27,7 +28,7 @@ import { setupUser } from '../../test/user'
  * run apart from the day it was sent; an edition whose earlier edition has comments of its own.
  */
 
-const ADDRESS = '/sr/administracija/dogadjaji-pregled'
+const ADDRESS = '/sr/administracija/dogadjaji'
 const TODAY = '2026-07-11'
 
 configure({ asyncUtilTimeout: SLOW / 2 })
@@ -253,7 +254,7 @@ describe('the work list', () => {
     await opened()
 
     expect(screen.getByRole('button', { name: 'Zahteva akciju 7' })).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() => expect(entry()).toHaveAccessibleName('Događaji (novi ekran), 7 na čekanju'))
+    await waitFor(() => expect(entry()).toHaveAccessibleName('Događaji, 7 na čekanju'))
     /* The kinds, each with its own number. */
     const kinds = screen.getByRole('group', { name: 'Vrste radne liste' })
 
@@ -271,7 +272,7 @@ describe('the work list', () => {
 
     expect(screen.getByRole('button', { name: 'Događaji' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('combobox', { name: 'Period' })).toHaveValue('past')
-    await waitFor(() => expect(entry()).toHaveAccessibleName('Događaji (novi ekran)'))
+    await waitFor(() => expect(entry()).toHaveAccessibleName('Događaji'))
   }, SLOW)
 
   it('puts the line of the oldest task first, whatever its kind, and draws an event only on what waits', async () => {
@@ -379,7 +380,7 @@ describe('the window of a report', () => {
     /* The list is six now, and the next stands where the decided one stood; the navigation counts the decision too,
        before the server's answer is read again (which, here, still serves it). */
     await screen.findByText('2 od 6 u radnoj listi', { exact: false })
-    await waitFor(() => expect(entry()).toHaveAccessibleName('Događaji (novi ekran), 6 na čekanju'))
+    await waitFor(() => expect(entry()).toHaveAccessibleName('Događaji, 6 na čekanju'))
     expect(screen.getByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })).toHaveTextContent('Bojan Drugi')
   }, SLOW)
 
@@ -1078,10 +1079,10 @@ describe('the number beside the entry', () => {
     await waitFor(() => expect(entry()).toBeInTheDocument())
     /* What waits is here, the events are not: no number, and never the number of items alone. */
     await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(entry()).toHaveAccessibleName('Događaji (novi ekran)')
+    expect(entry()).toHaveAccessibleName('Događaji')
 
     act(() => events(json(servedEvents)))
-    await waitFor(() => expect(entry()).toHaveAccessibleName('Događaji (novi ekran), 7 na čekanju'))
+    await waitFor(() => expect(entry()).toHaveAccessibleName('Događaji, 7 na čekanju'))
   }, SLOW)
 })
 
@@ -1303,6 +1304,99 @@ describe('the windows of a run, further', () => {
     expect(await within(other).findByText('Slika se ne može učitati, pa se ne može ni odobriti. Odbijanje radi.')).toBeInTheDocument()
   }, SLOW)
 
+  it('sends nothing for „Odobri” pressed before the picture is seen, and names the picture it saw once it is', async () => {
+    /* Told off and not switched off, so the press reaches the decision, which refuses it (`runDecision.ts`, `decide`):
+       the owner's „I odobravanje slike traži viđenu sliku.” And once seen, the approval names the picture by its key
+       (`verificationWrites.ts`, `namingTheProof`), so a picture that moved on is refused by the route. Asked of the
+       window of a report since phase 4 of „Događaji”, where the queue of results that asked it went. */
+    const user = setupUser()
+    const server = theServer([{ ...A, photoId: 77 }, B])
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+
+    const window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+    const approve = within(window).getByRole('button', { name: 'Odobri (O)' })
+
+    fireEvent.click(approve)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(writes(server.asked), 'an approval left over a picture nobody has seen').toEqual([])
+
+    fireEvent.load(within(window).getByRole('img'))
+    await waitFor(() => expect(approve).toHaveAttribute('aria-disabled', 'false'))
+    fireEvent.click(approve)
+
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    expect(JSON.parse(String(must(writes(server.asked)[0], 'the decision').init?.body))).toMatchObject({
+      approved: true,
+      seenPhotoId: 77,
+    })
+  }, SLOW)
+
+  it('sends one decision for two presses of „Odobri” with nothing awaited between them', async () => {
+    /* The second press lands before the first has drawn the button told off, and the decision that is out holds it back
+       (`runDecision.ts`, `whileNothingElseIsOut`). */
+    const user = setupUser()
+    const server = theServer()
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
+
+    const window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+    const approve = within(window).getByRole('button', { name: 'Odobri (O)' })
+
+    fireEvent.click(approve)
+    fireEvent.click(approve)
+
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(writes(server.asked), 'two presses sent two decisions').toHaveLength(1)
+  }, SLOW)
+
+  it('takes a figure typed into the correction, sends nothing while a box is wrong, and holds „Odustani” while it is out', async () => {
+    const user = setupUser()
+    let answer: (value: Response) => void = () => undefined
+
+    theServer()
+
+    const server = serving((path, init) =>
+      path === '/api/verification/502/decision' && init?.method === 'POST'
+        ? new Promise<Response>((resolve) => (answer = resolve))
+        : null,
+    )
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
+
+    const window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+
+    await drawn()
+    await user.keyboard('i')
+
+    const panel = within(within(window).getByRole('group', { name: 'Ispravka pre odluke' }))
+    const box = must(panel.getAllByRole('textbox')[0], 'the first figure')
+    const was = inputElement(box).value
+
+    await user.clear(box)
+    await user.type(box, 'x')
+    expect(box).toHaveValue('x')
+
+    await user.click(panel.getByRole('button', { name: /^Odobri sa ispravkom/ }))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(writes(server.asked), 'a correction with a wrong box was sent').toEqual([])
+
+    await user.clear(box)
+    await user.type(box, was)
+    await user.click(panel.getByRole('button', { name: /^Odobri sa ispravkom/ }))
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+
+    await user.click(panel.getByRole('button', { name: 'Odustani' }))
+    expect(within(window).getByRole('group', { name: 'Ispravka pre odluke' }), 'the panel went while its approval was out').toBeInTheDocument()
+
+    act(() => answer(json({ id: 502, state: 'approved' })))
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Ispravka pre odluke' })).toBeNull())
+  }, SLOW)
+
   it('keeps the box of a refusal while it is out, and lets nothing but the answer close it', async () => {
     const user = setupUser()
     let answer: (value: Response) => void = () => undefined
@@ -1379,6 +1473,60 @@ describe('the windows of a run, further', () => {
     await waitFor(() => expect(server.asked.filter((one) => one.path === '/api/verification').length).toBeGreaterThan(before))
   }, SLOW)
 
+  it('says a refusal that is not about the list, and reads nothing again', async () => {
+    /* The other side of `saysTheListIsStale` (`runDecision.ts`): a route that failed says so, and the list stands. */
+    const user = setupUser()
+    const server = theServer()
+
+    serving((path, init) =>
+      path === '/api/verification/502/decision' && init?.method === 'POST' ? new Response('pao', { status: 500 }) : null,
+    )
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
+
+    const before = server.asked.filter((one) => one.path === '/api/verification').length
+
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Odobri (O)' }))
+
+    expect(await screen.findByText(sr.server.wrong.replace('{status}', '500'))).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(server.asked.filter((one) => one.path === '/api/verification').length, 'the list was read again over a failure').toBe(before)
+  }, SLOW)
+
+  it('asks a correction of a race of a length for whole numbers, of a race to a time for a distance, and says a time of nought', async () => {
+    const user = setupUser()
+
+    theServer([{ ...A, raceKind: 'time', distanceKm: 168.42 }, B])
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+
+    let window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+
+    await user.click(within(window).getByRole('button', { name: /^Ispravi/ }))
+
+    const onTime = within(within(window).getByRole('group', { name: 'Ispravka pre odluke' })).getAllByRole('textbox')
+
+    expect(onTime.map((one) => one.getAttribute('inputmode'))).toContain('decimal')
+    await user.click(within(window).getByRole('button', { name: 'Zatvori' }))
+
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
+    window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+    await user.click(within(window).getByRole('button', { name: /^Ispravi/ }))
+
+    const panel = within(within(window).getByRole('group', { name: 'Ispravka pre odluke' }))
+    const boxes = panel.getAllByRole('textbox')
+
+    expect(boxes.every((one) => one.getAttribute('inputmode') === 'numeric'), 'a box of a time asks for a fraction').toBe(true)
+
+    for (const box of boxes) {
+      await user.clear(box)
+      await user.type(box, '0')
+    }
+
+    expect(panel.getByText(sr.newResult.needsTime)).toBeInTheDocument()
+  }, SLOW)
+
   it('says the distance run on a race to a time limit, and no length', async () => {
     const user = setupUser()
     const timed = { ...A, raceKind: 'time', distanceKm: 168.42 }
@@ -1438,5 +1586,107 @@ describe('the season of a row being entered, and of a result deleted', () => {
     expect(await screen.findByRole('dialog', { name: 'Obriši rezultat?' })).toHaveTextContent(
       'Sezona 2027 je zamrznuta: tabela, plasmani i nagrade ostaju kakvi jesu.',
     )
+  }, SLOW)
+})
+
+describe('what a decision in the window of a run leaves for the screens that read after it', () => {
+  /* The two caches a decision moves (`runDecision.ts`, `dropWhatADecisionMoves` and `dropTheStaleList`), which the queue
+     of results held in two cases until it went (phase 4). `results` is read by this very screen, so a drop is a read
+     again, counted on the server; `attendance` is read by nothing mounted here (the profile reads it), so it is read off
+     the cache, which is held before each step and must be gone after it. Both asked, each in the case that is its own, so
+     dropping the other name instead of it, or dropping neither, fails the case. */
+  const resultsRead = (asked: Asked[]): number =>
+    asked.filter((one) => one.path === '/api/results' && (one.init?.method ?? 'GET') === 'GET').length
+
+  async function heldBefore(): Promise<void> {
+    clearResourceCache('attendance')
+    await loadResource('attendance')
+
+    expect(arrivedResource('attendance'), 'the case holds nothing, so it measures nothing').toBeDefined()
+  }
+
+  /** The server of the list, where a decision gets the answer handed in. */
+  function deciding(answer: () => Response) {
+    return serving((path, init) =>
+      path === '/api/verification'
+        ? json(WAITING)
+        : path === '/api/races'
+          ? json(RACES)
+          : path === '/api/results/runners'
+            ? json([...servedRunners, ANA, BOJAN])
+            : /^\/api\/verification\/\d+\/decision$/.test(path) && init?.method === 'POST'
+              ? answer()
+              : null,
+    )
+  }
+
+  async function windowOnTheSecondReport() {
+    await opened()
+    await screen.findByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` })
+  }
+
+  async function openTheWindow(user: ReturnType<typeof setupUser>) {
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
+
+    return screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+  }
+
+  it('drops the standings, the screen reading them again, and the attendance after an approval the route took', async () => {
+    const user = setupUser()
+    const server = deciding(() => json({ id: 1, state: 'approved' }))
+
+    await windowOnTheSecondReport()
+    await heldBefore()
+
+    const before = resultsRead(server.asked)
+    const window = await openTheWindow(user)
+
+    await user.click(within(window).getByRole('button', { name: 'Odobri (O)' }))
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+
+    expect(arrivedResource('attendance'), 'an approval the route took').toBeUndefined()
+    await waitFor(() => expect(resultsRead(server.asked), 'the standings, read again').toBe(before + 1))
+  }, SLOW)
+
+  it('drops the attendance and leaves the standings alone after a refusal the route took', async () => {
+    const user = setupUser()
+    const server = deciding(() => json({ id: 1, state: 'rejected' }))
+
+    await windowOnTheSecondReport()
+    await heldBefore()
+
+    const window = await openTheWindow(user)
+
+    await drawn()
+    await user.keyboard('v')
+    await user.type(within(window).getByRole('textbox', { name: /Razlog odbijanja/ }), 'Nema dokaza')
+
+    const before = resultsRead(server.asked)
+
+    await user.click(within(window).getByRole('button', { name: 'Odbij uz ovaj razlog' }))
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+
+    expect(arrivedResource('attendance'), 'a refusal the route took').toBeUndefined()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(resultsRead(server.asked), 'a refusal changes no standing').toBe(before)
+  }, SLOW)
+
+  it('drops the attendance, and not the standings, after a refusal that says the list is stale', async () => {
+    const user = setupUser()
+    const server = deciding(() => refused('O stavci je već odlučeno.', 409))
+
+    await windowOnTheSecondReport()
+    await heldBefore()
+
+    const before = resultsRead(server.asked)
+    const window = await openTheWindow(user)
+
+    await user.click(within(window).getByRole('button', { name: 'Odobri (O)' }))
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    await within(window).findByRole('alert')
+
+    expect(arrivedResource('attendance'), 'a refusal that says the list is stale').toBeUndefined()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(resultsRead(server.asked), 'what the route refused changed no standing').toBe(before)
   }, SLOW)
 })

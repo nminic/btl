@@ -4,16 +4,15 @@ import { configure, getConfig, screen, waitFor, within } from '@testing-library/
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { raceMeasure } from '../../data/raceLabel'
 import { NO_RATING, type BtlEvent, type ServedPendingItem } from '../../data/types'
-import { formatDuration, formatNumber, formatNumericDate, formatShortDate } from '../../i18n/format'
+import { formatNumericDate } from '../../i18n/format'
 import sr from '../../i18n/sr.json'
-import { htmlElement, must } from '../../test/at'
+import { must } from '../../test/at'
 import { Decided } from '../../test/decided'
 import { renderAt } from '../../test/render'
-import { refused, serverThat, type Asked } from '../../test/serverAnswers'
+import { serverThat, type Asked } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { rulesInMedia, unconditionalRules } from '../../test/stylesheet'
 import { setupUser } from '../../test/user'
-import { QUEUE } from './queues'
 
 /**
  * A RUN ON A RACE THE CALENDAR DOES NOT HOLD, ON THE QUEUE OF RESULTS (R3b of the results flows).
@@ -48,7 +47,16 @@ import { QUEUE } from './queues'
 vi.setConfig({ testTimeout: SLOW })
 configure({ asyncUtilTimeout: SLOW / 2 })
 
-const PATH = `/sr/${QUEUE.results.path}`
+/* THE WORK LIST OF THE SCREEN „DOGAĐAJI” since its phase 4 (the plan of 20.12.2026): the queue „Rezultati” is gone, and a run on
+   a race the calendar does not hold is the task „Upiši trku”, whose window holds this panel (`EventTableWork.tsx`). */
+const PATH = '/sr/administracija/dogadjaji?prikaz=akcija'
+
+/* THIRTEEN CASES OF THIS FILE WENT WITH THE QUEUE „REZULTATI” in phase 4 of „Događaji”, because what they asked was the queue's
+   own and not the panel's: the lines of a row (the town and its direction, the figures and the day under the name on a
+   telephone, the button that wraps), the three boxes of one row that put one another away, a refusal said on a row or over a
+   table, and the queue and the calendar read again or kept across the runs of one list. The window of a task holds one run,
+   closes or goes on to the next by itself (`EventTableWork.tsx`), and the screen does not draw without its events and races,
+   so a panel over a calendar that could not be read is not reached. What the panel itself does is asked below, in the window. */
 
 /** The day the portal reads as today, after every run here was run and before the race to come. */
 const TODAY = '2026-10-10'
@@ -331,11 +339,6 @@ const bodyOf = (one: Asked | undefined): unknown => JSON.parse(String(one?.init?
 const reads = (asked: Asked[], path: string): number =>
   asked.filter((one) => one.path === path && (one.init?.method ?? 'GET') === 'GET').length
 
-async function rowOf(memberNumber: string) {
-  const table = await screen.findByRole('table', { name: sr.review.waiting })
-
-  return within(must(within(table).getByText(memberNumber).closest('tr'), `the row of ${memberNumber}`))
-}
 
 const decidedIn = () => within(screen.getByRole('list', { name: 'session decisions' }))
 
@@ -356,7 +359,10 @@ function openTheQueue() {
 }
 
 async function openThePanelOver(user: ReturnType<typeof setupUser>, member: string): Promise<void> {
-  await user.click((await rowOf(member)).getByRole('button', { name: sr.review.placeRace }))
+  const run = must(RUNS.find((one) => one.memberNumber === member), `the run of ${member}`)
+
+  await user.click(await screen.findByRole('button', { name: `Upiši trku: ${run.subject}, ${run.who}` }))
+  await screen.findByRole('dialog', { name: `Upiši trku: ${run.subject}` })
 }
 
 /** What a race of the calendar is offered as under the box, built the way the list builds it. */
@@ -415,81 +421,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('what the queue says about a run on a race the calendar does not hold', () => {
-  it('draws the town the member gave, with its country and in its own direction, and none on a run from the calendar', async () => {
-    const turned = `Pirot${String.fromCodePoint(0x202e)}trap`
-    const server = serverWith({ queue: () => [FROM_THE_BOOK, { ...TYPED, city: turned }, FROM_THE_CALENDAR] })
-
-    try {
-      openTheQueue()
-
-      const book = await rowOf('000040')
-
-      expect(book.getByText(/^Mesto: /)).toHaveTextContent('Mesto: Bela Palanka (Srbija)')
-
-      /* A town typed by a member stands in an element of its own direction, so a letter that turns
-         the direction of writing turns nothing outside it. */
-      const typed = (await rowOf('000060')).getByText(/^Mesto: /)
-      const isolated = must(typed.querySelector('bdi'), 'the typed town in an element of its own direction')
-
-      expect(isolated.textContent).toBe(turned)
-      expect(typed).toHaveTextContent(`Mesto: ${turned} (Severna Makedonija)`)
-
-      expect((await rowOf(RUNNER)).queryByText(/^Mesto: /)).toBeNull()
-    } finally {
-      server.stop()
-    }
-  })
-
-  /* THE FIGURES OF A TELEPHONE, WITHOUT A PRESS (the owner's answer of 10.10.2026: „Red za proveru na telefonu
-     pokazuje brojke (dužina, uspon, spust i „Poslato") ispod naziva trke"), in the two lines under the name that the
-     queue draws below the width of its table (`ReviewQueue.css`): the time, the distance, the day it was RUN and the
-     race, in that order (the plan of administration, 28.11.2026: „vreme · km · datum · trka"), and the climb, the
-     fall and the day it was SENT. The two days differ in every run here, so a line fed from the other day is a
-     different line. */
-  it('puts the figures and the day it was sent under the name, in the lines of a telephone', async () => {
-    const server = serverWith()
-
-    try {
-      openTheQueue()
-
-      for (const [member, run] of [
-        ['000040', FROM_THE_BOOK],
-        [RUNNER, FROM_THE_CALENDAR],
-      ] as const) {
-        const row = await rowOf(member)
-        const lines = [...htmlElement(row.getAllByRole('cell')[1]).querySelectorAll('.review-table__line')].map(
-          (one) => one.textContent,
-        )
-
-        expect(run.date).not.toBe(run.raceDate)
-        expect(lines).toEqual([
-          [
-            formatDuration(must(run.seconds, 'a time')),
-            `${formatNumber(must(run.distanceKm, 'a distance'), 'sr', 2)} km`,
-            formatShortDate(must(run.raceDate, 'a day'), 'sr'),
-            run.subject,
-          ].join(' · '),
-          [
-            `+ ${formatNumber(must(run.ascentM, 'a climb'), 'sr')} m`,
-            `− ${formatNumber(must(run.descentM, 'a drop'), 'sr')} m`,
-            `${sr.review.sentOn} ${formatShortDate(run.date, 'sr')}`,
-          ].join(' · '),
-        ])
-      }
-
-      /* A row that names no run has no figures and no day it was run to show, and still its race and the day
-         it was sent. */
-      const none = [
-        ...htmlElement((await rowOf('000050')).getAllByRole('cell')[1]).querySelectorAll('.review-table__line'),
-      ].map((one) => one.textContent)
-
-      expect(none).toEqual([NAMING_NO_RUN.subject, `${sr.review.sentOn} ${formatShortDate(NAMING_NO_RUN.date, 'sr')}`])
-    } finally {
-      server.stop()
-    }
-  })
-})
+/* „WHAT THE QUEUE SAYS ABOUT A RUN ON A RACE THE CALENDAR DOES NOT HOLD” stood here, the figures of a telephone in the row of the
+   queue of results, and went with that queue in phase 4 of „Događaji” (the plan of 20.12.2026). */
 
 describe('the box drawn on a telephone only', () => {
   it('is hidden everywhere and drawn under the same query, in the same unit, that takes the columns away', () => {
@@ -507,19 +440,6 @@ describe('the box drawn on a telephone only', () => {
     expect(named(onAPhone, '.table__hide-phone')).toEqual(['none'])
   })
 
-  it('lets the button that opens the panel wrap, where the buttons beside it keep to one line', () => {
-    /* Held to one line it set the width of the column of decisions, and at 360 the table scrolled
-       inside its box twice as far (measured in Chrome, `Verification.css` has the numbers). The rule
-       and the class it reaches are held together, as the box above is. */
-    const css = readFileSync(join(process.cwd(), 'src', 'pages', 'admin', 'Verification.css'), 'utf-8')
-    const rules = unconditionalRules(css, 'pages/admin/Verification.css').filter(
-      (one) => one.selectorText === '.review__decide .button.review__place',
-    )
-    const markup = readFileSync(join(process.cwd(), 'src', 'pages', 'admin', 'ReviewQueue.tsx'), 'utf-8')
-
-    expect(rules.map((one) => one.style.whiteSpace)).toEqual(['normal'])
-    expect(markup).toContain('className="button button--primary review__place"')
-  })
 })
 
 describe('the panel that names the race', () => {
@@ -622,10 +542,10 @@ describe('the panel that names the race', () => {
           country: 'MK',
         },
       })
-      /* The run leaves with the answer that took it, the panel with it, and the others wait. */
-      expect(screen.queryByText('000060')).toBeNull()
-      expect(screen.queryByRole('group', { name: sr.review.placeTitle })).toBeNull()
-      expect(screen.getByText('000040')).toBeVisible()
+      /* The run leaves the work list with the answer that took it, and the others wait (the window goes on to the next task,
+         `EventTableWork.tsx`). */
+      await waitFor(() => expect(screen.queryByRole('button', { name: `Upiši trku: ${TYPED.subject}, ${TYPED.who}` })).toBeNull())
+      expect(screen.getByRole('button', { name: `Upiši trku: ${FROM_THE_BOOK.subject}, ${FROM_THE_BOOK.who}` })).toBeInTheDocument()
       expect(decidedIn().getAllByRole('listitem').map((one) => one.textContent?.split(' | ')[0])).toEqual(['802'])
     } finally {
       server.stop()
@@ -776,50 +696,7 @@ describe('the panel that names the race', () => {
     }
   })
 
-  it('stands alone: opening it puts the other two boxes away, and each of them puts it away', async () => {
-    const user = setupUser()
-    const server = serverWith()
 
-    try {
-      openTheQueue()
-
-      await user.click((await rowOf(RUNNER)).getByRole('button', { name: sr.review.amend }))
-      await openThePanelOver(user, '000040')
-
-      expect(screen.queryByRole('group', { name: sr.review.amendTitle })).toBeNull()
-
-      await user.click((await rowOf('000040')).getByRole('button', { name: sr.review.sendBack }))
-
-      expect(screen.queryByRole('group', { name: sr.review.placeTitle })).toBeNull()
-
-      await openThePanelOver(user, '000040')
-
-      expect(screen.queryByLabelText(sr.review.reason)).toBeNull()
-
-      await user.click((await rowOf(RUNNER)).getByRole('button', { name: sr.review.amend }))
-
-      expect(screen.queryByRole('group', { name: sr.review.placeTitle })).toBeNull()
-    } finally {
-      server.stop()
-    }
-  })
-
-  it('says under the box that the races could not be read, rather than offering none', async () => {
-    const user = setupUser()
-    const server = serverWith({ races: () => new Response('nema', { status: 500 }) })
-
-    try {
-      openTheQueue()
-
-      await openThePanelOver(user, '000040')
-
-      expect(await panel().findByText('Podaci se ne mogu učitati.')).toBeVisible()
-      /* And the box stays a box: a race the approval makes can still be named in it. */
-      expect(panel().getByLabelText(sr.newResult.raceName)).toBeEnabled()
-    } finally {
-      server.stop()
-    }
-  })
 })
 
 describe('the event the panel names first', () => {
@@ -1002,25 +879,6 @@ describe('the event the panel names first', () => {
 })
 
 describe('what the panel says of a calendar and a place it cannot use', () => {
-  it('says beside the event’s box that the calendar could not be read, and still takes a new event typed into it', async () => {
-    const user = setupUser()
-    const server = serverWith({ events: () => new Response('nema', { status: 500 }) })
-
-    try {
-      openTheQueue()
-
-      await openThePanelOver(user, '000060')
-
-      /* Beside the event's box, and beside the race's too, whose list is made of both files. */
-      expect(await panel().findAllByText('Podaci se ne mogu učitati.')).toHaveLength(2)
-
-      await typeIntoTheEventName(user, 'Strušku noć')
-
-      expect(panel().getByLabelText(sr.newResult.raceName)).toHaveValue('Strušku noć')
-    } finally {
-      server.stop()
-    }
-  })
 
   it('asks a run that names no town at all for the new event’s place and its country, and sends nothing until both are there', async () => {
     /* The state a run is left in when the event it was chosen on is deleted (V67): no town of its
@@ -1057,79 +915,8 @@ describe('what the panel says of a calendar and a place it cannot use', () => {
 })
 
 describe('what the route answers to the panel', () => {
-  it('closes with the route’s refusal, says it on the run’s row, and reads the queue and the races again', async () => {
-    const user = setupUser()
-    const sentence =
-      'Događaj sa tim nazivom u toj godini već postoji. Trku u njemu dodaj kroz Administraciju, pa je izaberi ovde.'
-    const server = serverWith({ decided: () => refused(sentence, 409) })
 
-    try {
-      openTheQueue()
 
-      await openThePanelOver(user, '000040')
-      await waitFor(() => expect(reads(server.asked, '/api/races')).toBe(1))
-      await user.click(panel().getByRole('button', { name: sr.review.placeSave }))
-      await untilItHasAnswered()
-
-      expect(screen.queryByRole('group', { name: sr.review.placeTitle })).toBeNull()
-      expect(screen.getAllByRole('alert')).toHaveLength(1)
-      expect((await rowOf('000040')).getByRole('alert')).toHaveTextContent(sentence)
-      expect(decidedIn().queryAllByRole('listitem')).toHaveLength(0)
-      /* The list read again while the screen stood, which a refusal in the route's words asks. */
-      expect(reads(server.asked, '/api/verification')).toBe(2)
-
-      /* And the races are read afresh the next time the panel is opened, so a race the
-         administration has added since is there to be chosen. */
-      await openThePanelOver(user, '000040')
-      expect(reads(server.asked, '/api/races')).toBe(2)
-    } finally {
-      server.stop()
-    }
-  })
-
-  it('says a refusal about a run the queue no longer holds over the table, where the run stood is gone', async () => {
-    const user = setupUser()
-    const server = serverWith({
-      queue: (read) => (read === 1 ? RUNS : RUNS.filter((one) => one.id !== 801)),
-      decided: () => refused('O stavci je već odlučeno.', 409),
-    })
-
-    try {
-      openTheQueue()
-
-      await openThePanelOver(user, '000040')
-      await user.click(panel().getByRole('button', { name: sr.review.placeSave }))
-
-      /* Read again, the run another moderator decided is gone, and the sentence about it stands
-         over the table and on no row. */
-      await waitFor(() => expect(screen.queryByText('000040')).toBeNull())
-
-      const alert = screen.getByRole('alert')
-
-      expect(alert).toHaveTextContent('O stavci je već odlučeno.')
-      expect(alert.closest('table')).toBeNull()
-    } finally {
-      server.stop()
-    }
-  })
-
-  it('reads nothing again where the route said nothing about the list', async () => {
-    const user = setupUser()
-    const server = serverWith({ decided: () => new Response('kvar', { status: 500 }) })
-
-    try {
-      openTheQueue()
-
-      await openThePanelOver(user, '000040')
-      await user.click(panel().getByRole('button', { name: sr.review.placeSave }))
-      await untilItHasAnswered()
-
-      expect((await rowOf('000040')).getByRole('alert')).toBeVisible()
-      expect(reads(server.asked, '/api/verification')).toBe(1)
-    } finally {
-      server.stop()
-    }
-  })
 
   it('reads the queue again where the route answered an empty 404', async () => {
     const user = setupUser()
@@ -1148,36 +935,6 @@ describe('what the route answers to the panel', () => {
     }
   })
 
-  it('holds nothing of its own while a decision about another run is out', async () => {
-    /* A decision out for ANOTHER run is not this panel's: its „Odustani" goes on answering and it
-       says nothing is being sent (`outFor` in `ReviewQueue.tsx` says why it is the run and not the
-       flag every button of the tab reads). */
-    const user = setupUser()
-    let release: () => void = () => undefined
-    const gate = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    const server = serverWith({ decided: () => gate.then(taken) })
-
-    try {
-      openTheQueue()
-
-      await openThePanelOver(user, '000040')
-      await user.click((await rowOf(RUNNER)).getByRole('button', { name: sr.review.approve }))
-
-      expect((await rowOf(RUNNER)).getByRole('button', { name: sr.review.approve })).toHaveAttribute(
-        'aria-disabled',
-        'true',
-      )
-      expect(panel().getByRole('button', { name: sr.review.cancel })).not.toHaveAttribute('aria-disabled')
-      expect(panel().queryAllByRole('status').filter((one) => one.textContent === sr.results.sending)).toHaveLength(0)
-
-      release()
-      await untilItHasAnswered()
-    } finally {
-      server.stop()
-    }
-  })
 
   it(
     'holds „Odustani" while the approval is out, says it is sending, and closes when the answer comes',
@@ -1280,122 +1037,7 @@ describe('what the panel offers once an approval has made a race', () => {
     }
   })
 
-  it('keeps the calendar it holds until the answer comes, so a panel opened while the approval is out leaves nothing old for the answer to find', async () => {
-    /* The press is made and the request is out. The moderator opens the box that refuses another run, which
-       puts the panel away, and then a panel over that run: it is drawn from what was read for the first one,
-       because nothing is dropped yet. Dropped before the request went, the files would be read here, as they
-       stood, and that read would be what the answer found in the cache: the next panel, opened after the
-       answer, would offer the calendar without the race. */
-    const user = setupUser()
-    let release: () => void = () => undefined
-    const gate = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    let made = false
-    const server = serverWith({
-      decided: () =>
-        gate.then(() => {
-          made = true
 
-          return taken()
-        }),
-      races: () => racesServed(made),
-      events: () => eventsServed(made),
-    })
-
-    try {
-      openTheQueue()
-
-      await makeTheNightRace(user)
-      /* The request is out: the token is read first where the browser holds none (`askTheServer`), so the
-         decision may leave a tick after the press. */
-      await waitFor(() => expect(decisionsIn(server.asked)).toHaveLength(1))
-
-      await user.click((await rowOf('000040')).getByRole('button', { name: sr.review.sendBack }))
-      await openThePanelOver(user, '000040')
-
-      expect(reads(server.asked, '/api/races')).toBe(1)
-      expect(reads(server.asked, '/api/events')).toBe(1)
-
-      release()
-      await untilItHasAnswered()
-
-      expect(screen.queryByText('000060')).toBeNull()
-
-      await user.click(panel().getByRole('button', { name: sr.review.cancel }))
-      await openThePanelOver(user, '000040')
-
-      expect(reads(server.asked, '/api/races')).toBe(2)
-      expect(reads(server.asked, '/api/events')).toBe(2)
-
-      await untilTheListHasCome(user)
-      await chooseTheEvent(user, MADE_EVENT)
-      await typeIntoTheRaceName(user, 'Noćna')
-
-      expect(offeredStartingWith('Noćna')).toEqual([offeredAs(MADE_RACE)])
-    } finally {
-      server.stop()
-    }
-  })
-
-  it('leaves the calendar it read as it is after every decision that wrote nothing into it', async () => {
-    /* Only an approval that names a race to make writes an event and a race, and the files carry nothing that
-       a result changes, so three decisions are asked in turn and none of them makes the next panel read the
-       two files again: a run from the calendar approved as it stands, a refusal, and an approval on a race the
-       calendar already holds, which the panel sends by its key (`raceId`) and which is the one nearest to the
-       approval that makes a race. */
-    const user = setupUser()
-    const server = serverWith()
-
-    try {
-      openTheQueue()
-
-      await openThePanelOver(user, '000040')
-      await waitFor(() => expect(reads(server.asked, '/api/races')).toBe(1))
-      expect(reads(server.asked, '/api/events')).toBe(1)
-      await user.click(panel().getByRole('button', { name: sr.review.cancel }))
-
-      const stillOnce = (after: string): void => {
-        expect(reads(server.asked, '/api/races'), after).toBe(1)
-        expect(reads(server.asked, '/api/events'), after).toBe(1)
-      }
-
-      await user.click((await rowOf(RUNNER)).getByRole('button', { name: sr.review.approve }))
-      await untilItHasAnswered()
-
-      expect(screen.queryByText(RUNNER)).toBeNull()
-
-      await openThePanelOver(user, '000040')
-      stillOnce('an approval of a run from the calendar')
-      await user.click(panel().getByRole('button', { name: sr.review.cancel }))
-
-      await user.click((await rowOf('000050')).getByRole('button', { name: sr.review.sendBack }))
-      await user.type(screen.getByLabelText(sr.review.reason), 'Vreme se ne poklapa.')
-      await user.click(screen.getByRole('button', { name: sr.review.confirmSendBack }))
-      await untilItHasAnswered()
-
-      expect(screen.queryByText('000050')).toBeNull()
-
-      await openThePanelOver(user, '000040')
-      stillOnce('a refusal')
-
-      await chooseTheEvent(user, EVENT_53)
-      await typeIntoTheRaceName(user, 'Jesenji')
-      await user.click(panel().getByRole('button', { name: offeredAs(OF_A_LENGTH) }))
-      await user.click(panel().getByRole('button', { name: sr.review.placeSave }))
-      await untilItHasAnswered()
-
-      const sent = decisionsIn(server.asked)
-
-      expect(bodyOf(sent[sent.length - 1])).toMatchObject({ approved: true, raceId: OF_A_LENGTH.id })
-      expect(screen.queryByText('000040')).toBeNull()
-
-      await openThePanelOver(user, '000060')
-      stillOnce('an approval on a race the calendar already holds')
-    } finally {
-      server.stop()
-    }
-  })
 })
 
 describe('the place of a new event, once its name stops being a town the codebook knows', () => {
@@ -1586,25 +1228,6 @@ describe('the panel opened again over a run, while it stands open', () => {
     }
   })
 
-  it('opens on what the run says again when it is pressed a second time over the same run', async () => {
-    const user = setupUser()
-    const server = serverWith({ queue: () => [IN_AUSTRIA] })
-
-    try {
-      openTheQueue()
-
-      await openThePanelOver(user, '000040')
-      await waitFor(() => expect(reads(server.asked, '/api/events')).toBe(1))
-      await user.clear(town())
-      await pickKranj(user)
-      await openThePanelOver(user, '000040')
-
-      expect(town()).toHaveValue('Xqzrtgrad')
-      expect(country()).toHaveValue('AT')
-    } finally {
-      server.stop()
-    }
-  })
 })
 
 describe('what a case of this file may end in', () => {

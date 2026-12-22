@@ -72,18 +72,8 @@ const ME = { role: 'superadmin', account: 41, membershipBasis: null }
 const NONE_FROZEN = { '/api/frozen-seasons': [] }
 
 const SCREENS: Screen[] = [
-  {
-    name: 'the events',
-    path: '/sr/administracija/dogadjaji',
-    asks: 'Obriši događaj?',
-    gone: 'Događaj je obrisan, sa svojim trkama i rezultatima.',
-    answers: {
-      '/api/me': ME,
-      '/api/events': sample('events'),
-      '/api/races': sample('races'),
-      '/api/results': [],
-    },
-  },
+  /* Not the events since phase 4 of „Događaji” (21.12.2026): the old list is gone, and the screen „Događaji” asks „Obriši
+     događaj?” in a window of its own from the column „Akcije”, whose cross is measured in `eventTable.geometry.ts`. */
   /* Not the competitions since 21.12.2026: the screen „Lige” asks „Obriši ligu?” in a window of its own from the column
      „Akcije” and draws no cross of `RowActions` (the plan of 21.12.2026), as the screen „Timovi” does. */
   {
@@ -276,7 +266,9 @@ async function readTheSheet(page: Page) {
 for (const screen of SCREENS) {
   for (const width of WIDTHS) {
     for (const text of TEXTS) {
-      const at: At = { width, text }
+      /* 600px high at a desktop, so the page is taller than the window and draws its scrollbar, which the harness asks for: the
+         strip has eleven entries since phase 4 of „Događaji” and no longer makes every screen taller than 900px. */
+      const at: At = width >= 1000 ? { width, text, height: 600 } : { width, text }
 
       test(`${screen.name}: the sheet stands inside the window and its text at its start at ${label(at)}`, async ({ open }) => {
         const { page, probe } = await open(at, screen.path, screen.ready ?? READY, screen.answers)
@@ -351,7 +343,9 @@ for (const screen of SCREENS) {
 
   for (const width of screen.gone === undefined ? [] : WIDTHS) {
     for (const text of TEXTS) {
-      const at: At = { width, text }
+      /* 600px high at a desktop, so the page is taller than the window and draws its scrollbar, which the harness asks for: the
+         strip has eleven entries since phase 4 of „Događaji” and no longer makes every screen taller than 900px. */
+      const at: At = width >= 1000 ? { width, text, height: 600 } : { width, text }
 
       test(`${screen.name}: the sentence after a deletion is drawn, whole and not cut off, in the window, before its table, at ${label(at)}`, async ({ open }) => {
         const { page, probe } = await open(at, screen.path, screen.ready ?? READY, screen.answers)

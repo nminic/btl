@@ -286,7 +286,7 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'THE FILE\'S OWN, and held by `pages/admin/leagueRaceModeration.test.tsx`: the cell that counts days says „nepoznato" for a file that failed and nothing for one on its way. A number and not a list.',
   },
   {
-    file: 'pages/admin/AdminEvents.tsx',
+    file: 'pages/admin/EventForm.tsx',
     how: 'says',
     why: 'THE FILE\'S OWN, and held by `pages/adminEventKind.test.tsx`: the sheet that asks before an event is saved in a way that takes its races away says the number of results is not known for a file that failed and for one on its way, the sentence the sheet over a deletion already says (owner, 28.09.2026 and 07.11.2026); it neither waits for the file nor refuses the save, which until 07.11.2026 it did (`admin.waitingForResults`, `admin.resultsFailed`).',
   },
@@ -371,31 +371,12 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
   {
     file: 'data/unscoredResults.ts',
     how: 'hands on',
-    why: 'MY REASONING, and held by `pages/admin/unscoredEvents.test.tsx` and `pages/adminEventKind.test.tsx` (the number a save takes waits for both lists): `useEveryResult` joins the scored and the unscored results only once both are ready, and hands any other state of the pair on as it is (`combinePair`), the failure with its way to ask again, to the screens that read it and say it (`AdminEvents.tsx`, `EventDetail.tsx`, `EnterResults.tsx`, `RateEvent.tsx`). Never an empty list for a list that failed.',
+    why: 'MY REASONING, and held by `pages/admin/unscoredEvents.test.tsx` and `pages/adminEventKind.test.tsx` (the number a save takes waits for both lists): `useEveryResult` joins the scored and the unscored results only once both are ready, and hands any other state of the pair on as it is (`combinePair`), the failure with its way to ask again, to the screens that read it and say it (`EventForm.tsx`, `EventDetail.tsx`, `EnterResults.tsx`, `RateEvent.tsx`). Never an empty list for a list that failed.',
   },
   {
     file: 'data/useFrozenTables.ts',
     how: 'hands on',
     why: 'MY REASONING, and held by `pages/frozenScreensMore.test.tsx` („wait for the list of frozen seasons, and say where it cannot be read"): `useEveryFrozenTable` reads the status of the list of frozen seasons only to wait for it, and hands a list that failed on as it is, with its way to ask again, to the page of trophies, whose `Resource` says `data.error`. A snapshot that cannot be read is a failed state of its own (`useHeldRead`), never an empty list.',
-  },
-  {
-    file: 'pages/admin/RaceForTheRun.tsx',
-    how: 'says',
-    why: 'THE DECISION OF 03.10.2026 FOR THE RACES (PDL: the races yes, the towns no), carried to the second box that offers them, and held by `pages/admin/raceForTheRun.test.tsx`: when either of the two files the list is made from could not be read, the box for the race\'s name says so beside itself, with the button that asks again, and goes on taking the name typed into it (`offering`, the shape `pages/member/NewResult.tsx` has). MY REASONING for the call below: `known` is not drawn as a list. It is read to find the race already CHOSEN from a list that was read, and to ask what that race leaves to the runner, so a read that failed, which offers nothing to choose, leaves nothing chosen to look up. And since 19.10.2026 (PDL P9, the event asked first) the box for the event says the same of the calendar beside itself, with its own button that asks again (`unreadable` on the box for the event), so the empty list it is handed while the calendar failed is never drawn as a calendar with no event in it.',
-    calls: [
-      { shape: 'condition', call: "races.status === 'ready' ? races.data : []" },
-      { shape: 'condition', call: "events.status === 'ready' ? eventsToOffer(events.data, [year], today) : []" },
-    ],
-  },
-  {
-    file: 'pages/event/EnterResults.tsx',
-    how: 'says',
-    why: 'THE DECISION OF 03.10.2026 FOR THE RACES (PDL: the races yes, the towns no), carried to the third screen that offers them, „Unos rezultata za događaj” (PDL P9, 19.10.2026), and held by `pages/event/enterForAnEvent.test.tsx`: when the calendar or the races could not be read, the box for the event and the box for the race each say so beside themselves, with the button that asks again (`unreadable`), and go on taking a name typed into them, which is a new event or a new race. The list the box for the event is handed is made of the calendar alone since 21.10.2026 (every year begun by today, owner: any year up to today), and the failure of the calendar is the one said beside it. MY REASONING for the calls below: the first two are read only to find the event or the race already CHOSEN from a list that was read, so a read that failed, which offered nothing to choose, leaves nothing chosen to look up; the third is the list the box for the event is handed, and a failed calendar is said beside that box (`unreadable`) while the empty list is only what the box types against. The road from the event page waits for all four files through `<Resource>`, which says it.',
-    calls: [
-      { shape: 'condition', call: "events.status === 'ready' ? events.data : []" },
-      { shape: 'condition', call: "races.status === 'ready' ? races.data : []" },
-      { shape: 'condition', call: "events.status === 'ready' ? everyEventToOffer(events.data, today) : []" },
-    ],
   },
   {
     file: 'pages/event/EventComments.tsx',
@@ -711,14 +692,18 @@ describe('a read that failed', () => {
  * member's own form (`pages/member/NewResult.tsx`, through the renderer), and since R3b the panel that
  * names the race of a run the calendar does not hold (`pages/admin/RaceForTheRun.tsx`, straight into the
  * box). It is a list made from a read, so it can fail, and what a box does when it does is the decision
- * above; both say it. The floor of the first question catches another one only if the file that hands it
+ * above. The member's form says it beside the box. The panel answers it with the whole screen since phase 4 of
+ * „Događaji”: it stands only in a window over the table of that screen, which is handed the events and the races and
+ * draws nothing until both are here, saying a read that failed with its „Pokušaj ponovo” (`EventTable.tsx`), so the
+ * panel is never drawn over a list that did not come. The floor of the first question catches another one only if the file that hands it
  * down also opens a state; a list that reaches a box through a prop would pass it. So the set is derived
  * here and held in both directions, and a third box with a list to type against is a decision the day it
  * is written: whether its list says it cannot be read, as the races do, or is a boundary, as the towns are
  * (`UnreadableList`, `forms/types.ts`).
  *
- * <p><b>The third, since 19.10.2026: the league's own entry of results on the event page</b>
- * (`pages/event/EnterResults.tsx`), whose box offers the members. Its answer to the decision is the
+ * <p><b>There was a third from 19.10.2026 to phase 4 of „Događaji”</b>: the moderator's own screen „Unos rezultata za
+ * događaj” in `pages/event/EnterResults.tsx`, gone with the old screens. The league's own entry of results on the event page
+ * in the same file offers the members as well. Its answer to the decision is the
  * whole screen rather than the box: the members are read together with the event, its races and its
  * results, and the screen waits for all four (`components/Resource.tsx`), so a list that cannot be
  * read is said by that sentence, with its „Pokušaj ponovo", before any box is drawn. There is never a
@@ -741,7 +726,7 @@ describe('a form that is handed a list to type against', () => {
     expect(
       handed,
       'a form is handed a list to type against: say what it does when the list cannot be read (UnreadableList), then add it here',
-    ).toEqual(['pages/admin/RaceForTheRun.tsx', 'pages/event/EnterResults.tsx', 'pages/member/NewResult.tsx'])
+    ).toEqual(['pages/admin/RaceForTheRun.tsx', 'pages/member/NewResult.tsx'])
     /* And the home is still where the lists meet the box, so leaving it out above excuses something. */
     expect(everyOne.filter((one) => LIST_HOMES.includes(one))).toEqual(LIST_HOMES)
   }, SLOW)

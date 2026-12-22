@@ -5,13 +5,15 @@ import { kindHasRaces, type BtlEvent, type EventComment, type Race, type Result,
 import type { ResourceState } from '../../data/useResource'
 
 /**
- * THE SCREEN „DOGAĐAJI” OF THE ADMINISTRATION, PHASE 1 (owner, 19.12.2026 and 20.12.2026, PDL „Ekran „Događaji” u
- * administraciji”; the plan `predlozi/finalno/dogadjaji-finalno.html`, „Faza 1: ekran i unos”), at a provisional
- * address while the old „Događaji” holds its own, the way the screen „Timovi” stands at `timovi-pregled` until its
- * phase 3 (owner, 20.12.2026, PDL „Timovi faza 1, PR 938”, (a)). Derived from that decision, and asked again in the
- * report of this phase.
+ * THE SCREEN „DOGAĐAJI” OF THE ADMINISTRATION (owner, 19.12.2026 and 20.12.2026, PDL „Ekran „Događaji” u administraciji”;
+ * the plan `predlozi/finalno/dogadjaji-finalno-v3.html`), at the address it took over from the old „Događaji” in phase 4
+ * („Faza 4: prelaz”), as the screen „Timovi” took over its own in its phase 3.
  */
-export const EVENT_TABLE_PATH = 'administracija/dogadjaji-pregled'
+export const EVENT_TABLE_PATH = 'administracija/dogadjaji'
+
+/** The address it stood at in phases 1 to 3 (owner, 20.12.2026, PDL „Događaji faza 1, PR 941”, (a)), kept so that a
+ *  bookmark made then still leads here. */
+export const EVENT_TABLE_PROVISIONAL_PATH = 'administracija/dogadjaji-pregled'
 
 /** „Prošli” or „Predstojeći”, never both at once (owner, 19.12.2026: „ne mogu da se vide istovremeno i jedni i drugi”). */
 export type Period = 'past' | 'upcoming'

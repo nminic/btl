@@ -160,11 +160,11 @@
     },
     "adminEvents": {
       "title": "Događaji (administracija)",
-      "description": "Unos i ispravka događaja iz kalendara, sa datumom, mestom i organizatorom."
-    },
-    "adminEventTable": {
-      "title": "Događaji (administracija, novi ekran)",
       "description": "Događaji, trke i rezultati na jednom mestu: unos i ispravka rezultata u redu i podaci događaja."
+    },
+    "adminEventsOldAddress": {
+      "title": "Događaji, stara adresa (administracija)",
+      "description": "Stara adresa ekrana Događaji, koja vodi na njega."
     },
     "adminTeams": {
       "title": "Timovi (administracija)",
@@ -256,9 +256,9 @@
       "title": "Unos rezultata",
       "description": "Moderator unosi rezultate članova sa trke Balkanske trkačke lige."
     },
-    "leagueResultsForAnEvent": {
-      "title": "Unos rezultata za događaj",
-      "description": "Moderator unosi događaj, trku i rezultate članova Balkanske trkačke lige."
+    "adminEnterResultsOldAddress": {
+      "title": "Unos rezultata, stara adresa (administracija)",
+      "description": "Stara adresa ekrana Unos rezultata za događaj, koja vodi na ekran Događaji."
     },
     "reportResult": {
       "title": "Prijava rezultata",
