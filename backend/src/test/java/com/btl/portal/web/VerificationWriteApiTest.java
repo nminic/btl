@@ -50,6 +50,7 @@ import java.util.Optional;
 import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -1953,7 +1954,13 @@ class VerificationWriteApiTest {
 				.param(memberId(BOJAN)).query(Boolean.class).single())
 				.as("he has not paid 2028, so the refusal below could be about his fee").isTrue();
 
-		MockHttpServletResponse refused = decide(TEAMS_MODERATOR, bojansTeam, true, null);
+		MockHttpServletResponse[] answered = new MockHttpServletResponse[1];
+
+		assertThatCode(() -> answered[0] = decide(TEAMS_MODERATOR, bojansTeam, true, null))
+				.as("the season before him was not asked about, so the database refused him a second team, not the route")
+				.doesNotThrowAnyException();
+
+		MockHttpServletResponse refused = answered[0];
 
 		assertThat(refused.getStatus()).isEqualTo(409);
 		assertThat(reasonIn(refused)).isEqualTo("Osnivač je već u nekom timu.");

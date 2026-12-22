@@ -1048,6 +1048,36 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 	}
 
 	/**
+	 * AND THE OTHER HALF IS HELD BEFORE THE MEMBER HIMSELF WHERE HER KEY IS THE SMALLER. The case holds HIS row, so the
+	 * cancellation stops while it takes its members, and the deletion of the other half comes meanwhile and takes her
+	 * and then waits for him. A cancellation that takes him first, or that leaves her for the moment she is told, holds
+	 * him and asks for her once the case lets go. The case above cannot see either: its cancellation is stopped after
+	 * it has both of them.
+	 */
+	@Test
+	void aCancellationStoppedWhileItTakesItsMembersAndTheDeletionOfTheOlderHalfBehindIt() throws Exception {
+		long[] two = twoHalves(TheOlder.THE_ONE_WHO_GOES, "F");
+		paired(two[0], two[1]);
+		holds2028(two[0]);
+		holds2028(two[1]);
+		db.sql("insert into season_frozen (season, frozen_at) values (2027, ?)").param(Timestamp.from(NOW)).update();
+
+		try {
+			Came came = raced(holdingTheRowOf(two[1]),
+					() -> sent(delete("/api/members/" + numberOf(two[1]) + "/membership").with(csrf())
+							.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
+							.content("{\"basis\": \"feeExempt\", \"season\": 2028, \"reason\": \"recordingError\"}")),
+					() -> deletedByTheAdministration(two[0]));
+
+			came.assertNoDeadlock();
+			assertThat(came).isEqualTo(new Came("HTTP 200", "HTTP 204"));
+			assertThat(pairsOf(two[1])).isZero();
+		} finally {
+			db.sql("delete from season_frozen where season = 2027").update();
+		}
+	}
+
+	/**
 	 * THE TURN OF THE YEAR takes a member who did not renew out of his pair and tells the other half. The turn is stopped
 	 * at that message and the administration deletes the other half meanwhile. The turn is taken back at the end, so
 	 * nobody else of this database leaves a team by it.
