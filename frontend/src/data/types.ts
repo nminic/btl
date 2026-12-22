@@ -456,13 +456,13 @@ export type Competitor = {
   bioShown?: ShownText
 }
 
-/** One season a member was a member of, on that season's own basis (`MembersApi.Season`). */
+/** One season a member was a member of, on that season's own basis (`RosterApi.Held`). */
 export type MemberSeason = {
   season: number
   basis: MembershipBasis
   /**
    * Whether that season's membership carries the right to rank in it (activated by 31 March of it,
-   * `MembersApi.Season`). The row says „bez prava rangiranja" beside a season that does not, and
+   * `RosterApi.Held`). The row says „bez prava rangiranja" beside a season that does not, and
    * nothing else on the portal does (PDL, 30.10.2026).
    */
   ranked: boolean
@@ -1703,7 +1703,7 @@ export type MembershipDue = {
    * `'RSD'` or `'EUR'`, and NEVER a choice anybody makes.
    *
    * Worked out from where he lives, which is the owner's sentence: „Valuta zavisi od zemlje
-   * clana" (PDL section 19). `PaymentsDueApi` answers dinars for Serbia and euro for
+   * clana" (PDL section 19). `RosterApi` answers dinars for Serbia and euro for
    * everywhere else, and Kosovo needs no rule of its own because the town codebook already
    * carries it as `RS`.
    *
@@ -1771,7 +1771,7 @@ export type MembershipDue = {
    * any and none where there are not.
    *
    * **ONE amount in ONE currency, which is what the SCREEN sees, and the server still decides
-   * by the pair.** `PaymentsDueApi` picks the column his country names, so this is already the
+   * by the pair.** `RosterApi` picks the column his country names, so this is already the
    * shape PDL section 25 asks for („balans je uvek u valuti zavisno od drzave... nije ni bitno
    * koliko je to u drugoj valuti"). `balance_entry` is not: V38 holds `eur` and `rsd` side by
    * side and `balance_entry_a_membership_takes` demands both move, so

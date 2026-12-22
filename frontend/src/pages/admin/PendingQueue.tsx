@@ -145,7 +145,7 @@ function subscribeToTheWidth(changed: () => void): () => void {
   }
 }
 
-/** Whether the cards stand at the width of a computer (`AdminMembers.tsx`, `useWideBar`, is the shape). */
+/** Whether the cards stand at the width of a computer. */
 function useWide(): boolean {
   return useSyncExternalStore(subscribeToTheWidth, () => window.matchMedia(WIDE).matches)
 }

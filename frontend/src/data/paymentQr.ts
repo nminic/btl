@@ -205,7 +205,7 @@ export function methodsFor(country: string): PaymentMethod[] {
  *
  * <p><b>Why it is the same fact and not a second one.</b> Both sides come off one question:
  * {@link paysInDinars} is what makes a member's money dinars AND what makes his way to pay the
- * slip, and `PaymentsDueApi` answers dinars for exactly the country that one returns true for
+ * slip, and `RosterApi` answers dinars for exactly the country that one returns true for
  * (owner, PDL section 19: „Valuta zavisi od zemlje clana"; PDL 20a: „Srbin placa IPS uplatnicom,
  * inostranstvo PayPal-om"). So this is not a new rule; it is {@link methodsFor} entered through
  * the other door, which is why it lives beside it rather than on the screen that needs it.

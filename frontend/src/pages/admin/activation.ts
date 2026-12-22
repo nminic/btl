@@ -146,8 +146,8 @@ export type WhatToDo =
    * question, „Odobri oslobodjenje od clanarine? Da / Ne".
    *
    * **Which is also the one place the screen and the server can disagree, and it is written
-   * down rather than guarded.** The screen sees ONE amount - `GET /api/payments` picks the
-   * column his country decides (`PaymentsDueApi`) - while the server decides by the PAIR:
+   * down rather than guarded.** The screen sees ONE amount - `GET /api/roster` picks the
+   * column his country decides (`RosterApi`) - while the server decides by the PAIR:
    * `Balance.isMoneyInBothCurrencies` requires both halves strictly positive, because
    * `balance_entry_a_membership_takes` (V38) reads `eur < 0 and rsd < 0`. So a member whose
    * book is `0.00 EUR / 600.00 RSD` is served `balance: 600`, is offered the balance by the
@@ -217,7 +217,7 @@ export const ON_THE_BALANCE = 'balance'
  *
  * <p><b>`nothingWouldComeOffTheBalance` is the one this screen CANNOT predict, and it is the
  * whole reason a map is needed rather than a guard.</b> The screen is served ONE balance, the
- * column the member's country names (`PaymentsDueApi`), and the server decides by the PAIR:
+ * column the member's country names (`RosterApi`), and the server decides by the PAIR:
  * `Balance.isMoneyInBothCurrencies` wants both halves strictly positive because
  * `balance_entry_a_membership_takes` (V38) reads `eur < 0 and rsd < 0`. So a man whose book is
  * `0.00 EUR / 600.00 RSD` is shown „600 RSD" in the tick box, is offered his balance, and is
