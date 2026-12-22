@@ -7,7 +7,9 @@ import { taskOfRun, type CommentTask, type RunTask } from './eventWork'
 import {
   ALREADY_DECIDED,
   approvalOf,
+  approvedOf,
   barredOf,
+  CHANGED_MEANWHILE,
   countedWords,
   groupsOf,
   layOut,
@@ -15,11 +17,14 @@ import {
   outcomeOf,
   prepared,
   readyIn,
+  saysItIsStale,
   scopeOf,
   sendAll,
   standing,
+  whatBecameOf,
   type GroupTask,
   type Mark,
+  type Outcome,
 } from './groupReviewRules'
 
 /**
@@ -379,5 +384,47 @@ describe('the sending', () => {
     expect(asked).toEqual(['/api/verification/r1/decision', '/api/verification/r2/decision'])
     expect(sent.outcomes.get('p1')).toEqual({ got: 'notSent', picture: true })
     expect(sent.broke).toBeNull()
+  })
+})
+
+describe('an item that was changed after the review opened', () => {
+  it('is „Promenjeno” with the sentence of the server, for each of the two sentences and for no other', () => {
+    for (const said of CHANGED_MEANWHILE) {
+      expect(outcomeOf({ got: 'refused', reason: said })).toEqual({ got: 'changed', said })
+    }
+
+    expect(outcomeOf({ got: 'refused', reason: 'Tim sa tim nazivom već postoji.' })).toEqual({
+      got: 'refused',
+      answer: { got: 'refused', reason: 'Tim sa tim nazivom već postoji.' },
+    })
+  })
+
+  it('reads the two sentences the server says, held against its constants', () => {
+    const java = readFileSync(join(process.cwd(), '../backend/src/main/java/com/btl/portal/web/VerificationWriteApi.java'), 'utf-8')
+    const said = (name: string) => new RegExp(`${name}\\s*=\\s*"([^"]+)"`).exec(java)?.[1]
+
+    expect(CHANGED_MEANWHILE).toEqual([said('THE_CHANGE_OF_THE_TEAM_WAS_CHANGED'), said('THE_PICTURE_WAS_CHANGED')])
+  })
+})
+
+describe('what a screen reads of a sending', () => {
+  const both = (one: Outcome, other: Outcome) => whatBecameOf([OLDER, NEWER], new Map([['r2', other], ['r1', one]]))
+  const refused: Outcome = { got: 'refused', answer: { got: 'refused', reason: 'Ne.' } }
+
+  it('is every item with its outcome in the order of the review, and none nothing is known of', () => {
+    expect(both({ got: 'gone' }, { got: 'approved' }).map((one) => [one.task.item.id, one.outcome.got])).toEqual([
+      ['r1', 'gone'],
+      ['r2', 'approved'],
+    ])
+    expect(whatBecameOf([OLDER, NEWER], new Map([['r2', { got: 'approved' }]]))).toEqual([{ task: NEWER, outcome: { got: 'approved' } }])
+  })
+
+  it('is approved for what was, and stale for every answer about the item but an approval', () => {
+    expect(approvedOf(both(refused, { got: 'approved' }))).toEqual([NEWER])
+    expect(saysItIsStale(both({ got: 'approved' }, { got: 'notSent', picture: false }))).toBe(false)
+
+    for (const one of [refused, { got: 'gone' }, { got: 'decided' }, { got: 'changed', said: 'S' }] satisfies Outcome[]) {
+      expect(saysItIsStale(both({ got: 'approved' }, one)), one.got).toBe(true)
+    }
   })
 })
