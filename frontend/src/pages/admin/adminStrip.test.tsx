@@ -36,9 +36,20 @@ const SAMPLE: ServedPendingItem[] = JSON.parse(
   readFileSync(join(process.cwd(), 'src/test/mock/verification.json'), 'utf-8'),
 )
 
-const SERVED_PAYMENTS: { season: unknown; accounts: unknown[] } = JSON.parse(
-  readFileSync(join(process.cwd(), 'src/test/mock/payments.json'), 'utf-8'),
+const SERVED_ROSTER: { competitors: Record<string, unknown>[] } = JSON.parse(
+  readFileSync(join(process.cwd(), 'src/test/mock/roster.json'), 'utf-8'),
 )
+
+/** The list of „Takmičari” with work on this many people, two tasks on each, so a number of tasks cannot pass for theirs. */
+function peopleWithWork(people: number): Record<string, unknown>[] {
+  const one = must(SERVED_ROSTER.competitors[0], 'a competitor of the sample')
+  const tasks = [
+    { kind: 'bio', since: '2026-12-16' },
+    { kind: 'photo', since: '2026-12-17' },
+  ]
+
+  return Array.from({ length: people }, (_, at) => ({ ...one, competitorId: 5000 + at, tasks }))
+}
 
 /** The verification file with this many waiting in each queue, taken from the sample's own items. */
 function waitingOf(teams: number, profiles: number, comments: number): ServedPendingItem[] {
@@ -54,12 +65,12 @@ function waitingOf(teams: number, profiles: number, comments: number): ServedPen
 }
 
 /**
- * The two files the numbers come from, answered as given. The payments are the sample's four accounts
- * unless told otherwise. `held` keeps the verification file on its way until it is let go.
+ * The two lists the numbers come from, answered as given. The people of „Takmičari” are the sample's, five of them
+ * with work, unless told otherwise. `held` keeps the verification file on its way until it is let go.
  */
 function serve(
   items: ServedPendingItem[],
-  payments: unknown[] = SERVED_PAYMENTS.accounts,
+  competitors: Record<string, unknown>[] = SERVED_ROSTER.competitors,
   held: Promise<void> = Promise.resolve(),
 ) {
   return serverThat((path, init) => {
@@ -71,8 +82,8 @@ function serve(
       return held.then(() => Response.json(items))
     }
 
-    if (path === '/api/payments') {
-      return Response.json({ ...SERVED_PAYMENTS, accounts: payments })
+    if (path === '/api/roster') {
+      return Response.json({ ...SERVED_ROSTER, competitors })
     }
 
     return null
@@ -87,20 +98,16 @@ afterEach(() => {
 })
 
 const records = () => within(screen.getByRole('navigation', { name: 'Odeljak Podaci' }))
-const queues = () => within(screen.getByRole('navigation', { name: 'Odeljak Verifikacija' }))
-const stripLinks = () => [
-  ...(screen.queryByRole('navigation', { name: 'Odeljak Podaci' }) === null ? [] : records().getAllByRole('link')),
-  ...(screen.queryByRole('navigation', { name: 'Odeljak Verifikacija' }) === null
-    ? []
-    : queues().getAllByRole('link')),
-]
+/** Every link of the strip, whatever section it stands in, so a section that came back would be read as well. */
+const stripLinks = () => [...document.querySelectorAll<HTMLElement>('nav.adminsection__sector a')]
 const drawingOf = (link: HTMLElement) =>
   [...link.querySelectorAll('svg[data-symbol]')].map((one) => one.getAttribute('data-symbol'))
 
 /** No entry of the strip sends on any more: the row „Novi timovi” went out of it in phase 3 of „Timovi” and the rows
- *  „Rezultati”, „Komentari” and „Unos rezultata za događaj” in phase 4 of „Događaji” (the plan of 20.12.2026), and their
- *  addresses, like the addresses the two screens stood at before, send on without being in the strip
- *  (`TeamAddressesThatLeadHere`, `EventAddressesThatLeadHere`). The two sections and the way in are
+ *  „Rezultati”, „Komentari” and „Unos rezultata za događaj” in phase 4 of „Događaji” (the plan of 20.12.2026), „Članovi”,
+ *  „Uplate” and „Trkački profil” in phase 5d of „Takmičari”, and their addresses, like the addresses the two screens stood
+ *  at before, send on without being in the strip
+ *  (`TeamAddressesThatLeadHere`, `EventAddressesThatLeadHere`, `RosterAddressesThatLeadHere`). The two sections and the way in are
  *  the other addresses that send on, and none of them is in the strip either. */
 const ENTRIES_THAT_SEND_ON: string[] = []
 
@@ -142,8 +149,8 @@ describe('the strip', () => {
       }
 
       /* And the drawings: one on every entry, never the same twice. */
-      renderAt('/sr/administracija/clanovi', 'superadmin')
-      await screen.findByRole('link', { name: 'Članovi', current: 'page' })
+      renderAt('/sr/administracija/lige', 'superadmin')
+      await screen.findByRole('link', { name: 'Lige', current: 'page' })
 
       const drawings = stripLinks().map(drawingOf)
 
@@ -162,49 +169,37 @@ describe('the strip', () => {
     SLOW * 6,
   )
 
-  it('puts a tally on every queue, nought included, and none on a record', async () => {
-    server = serve(waitingOf(3, 2, 1))
-    renderAt('/sr/administracija/clanovi', 'superadmin')
+  it('is one section, „Podaci”, with a tally on the three screens that hold work and none on a record', async () => {
+    /* Three teams wait, one comment on an event, and people with work are seven, so no number can pass for another. */
+    server = serve(waitingOf(3, 2, 1), peopleWithWork(7))
+    renderAt('/sr/administracija/lige', 'superadmin')
 
-    /* Payments four (the sample's accounts), teams three, profile two. Results and comments are no rows of the strip since
-       phase 4 of „Događaji” (`standsInTheStrip`), and „Trkački profil” is a row with no tally
-       for the superadmin, whose screen „Takmičari” counts its biographies and photographs (owner, 21.12.2026, PDL „Timovi faza 3”,
-       (e), derived); „Uplate” keep theirs. */
-    const said = [['Uplate i aktivacija članova', 4]] as const
-
-    for (const [name, count] of said) {
-      const link = await queues().findByRole('link', { name: `${name}, ${String(count)} na čekanju` })
+    for (const [name, count] of [['Takmičari', 7], ['Događaji', 1], ['Timovi', 3]] as const) {
+      const link = await records().findByRole('link', { name: `${name}, ${String(count)} na čekanju` })
       const tally = must(link.querySelector('.adminsection__count'), `the tally of ${name}`)
 
       expect(tally.textContent).toBe(String(count))
       expect(tally.getAttribute('aria-hidden')).toBe('true')
-      expect(tally.classList.contains('adminsection__count--waiting')).toBe(count > 0)
     }
 
-    for (const name of [/^Rezultati/, /^Komentari/, /^Unos rezultata/]) {
-      expect(queues().queryByRole('link', { name })).toBeNull()
+    expect(records().getByRole('link', { name: 'Lige' }).querySelector('.adminsection__count')).toBeNull()
+
+    /* „Sekcija „Verifikacija” nestaje iz trake kad u njoj ne ostane nijedna stavka” (owner, 21.12.2026, Q1): neither the
+       section nor its button, and none of the rows that were in it or of the screens that went with them. */
+    expect(document.querySelectorAll('nav.adminsection__sector')).toHaveLength(1)
+    expect(screen.queryByRole('navigation', { name: 'Odeljak Verifikacija' })).toBeNull()
+    expect(document.querySelectorAll('.adminsection__toggle')).toHaveLength(1)
+
+    for (const name of [/^Rezultati/, /^Komentari/, /^Unos rezultata/, /^Novi timovi/, /^Uplate/, /^Trkački profil/, /^Članovi/]) {
+      expect(records().queryByRole('link', { name })).toBeNull()
     }
-
-    expect(
-      (await queues().findByRole('link', { name: 'Trkački profil' })).querySelector('.adminsection__count'),
-    ).toBeNull()
-
-    /* The teams are not a row of the verification any more: their three are the tally of the screen „Timovi”, in the records,
-       and the row „Novi timovi” is nowhere in the strip. */
-    expect(queues().queryByRole('link', { name: /^Novi timovi/ })).toBeNull()
-    expect(
-      must((await records().findByRole('link', { name: 'Timovi, 3 na čekanju' })).querySelector('.adminsection__count'), 'the tally of Timovi')
-        .textContent,
-    ).toBe('3')
-    expect(records().getByRole('link', { name: 'Članovi' }).querySelector('.adminsection__count')).toBeNull()
   })
 
   it('says more than 99 as „99+”, and the name says the whole number', async () => {
-    server = serve(waitingOf(0, 120, 0))
-    /* A moderator, who cannot open „Takmičari”, so the row keeps its number. */
-    renderAt('/sr/administracija/verifikacija/trkacki-profil', 'moderator', null, moderatorWith(['queue:profiles']))
+    server = serve(waitingOf(0, 0, 0), peopleWithWork(120))
+    renderAt('/sr/administracija/lige', 'superadmin')
 
-    const link = await queues().findByRole('link', { name: 'Trkački profil, 120 na čekanju' })
+    const link = await records().findByRole('link', { name: 'Takmičari, 120 na čekanju' })
 
     expect(must(link.querySelector('.adminsection__count'), 'the tally').textContent).toBe('99+')
   })
@@ -219,32 +214,31 @@ describe('the strip', () => {
   })
 
   it('shows a moderator only his own screens', async () => {
-    /* A league and the racing profile, because the events and the comments are the screen „Događaji” since its phase 4,
-       which is the superadmin's alone until the rights are carried over by page (a boundary written down in the report of
-       that phase; there are no moderators, owner, 20.12.2026). */
+    /* The records whose screens a moderator may open. What the queue of the profiles held is the screen „Takmičari” since its
+       phase 5d, which is the superadmin's alone until the rights are carried over by page (a boundary written down in the
+       report of that phase; there are no moderators, owner, 20.12.2026), so his right to it draws nothing here. */
     renderAt(
       '/sr/administracija/lige',
       'moderator',
       null,
-      moderatorWith(['entity:leagues', 'queue:profiles']),
+      moderatorWith(['entity:leagues', 'entity:pricing', 'queue:profiles']),
     )
 
     await records().findByRole('link', { name: 'Lige', current: 'page' })
 
-    expect(stripLinks().map((one) => one.getAttribute('href'))).toEqual([
+    expect(stripLinks().map((one) => one.getAttribute('href')).sort()).toEqual([
+      '/sr/administracija/cenovnik',
       '/sr/administracija/lige',
-      '/sr/administracija/verifikacija/trkacki-profil',
     ])
   })
 
   it('carries no search and no button that widens it', async () => {
     /* Owner, 28.11.2026: O10 „ne širi se”, O12 the search of a member is not made. */
-    renderAt('/sr/administracija/clanovi', 'superadmin')
-    await records().findByRole('link', { name: 'Članovi', current: 'page' })
+    renderAt('/sr/administracija/lige', 'superadmin')
+    await records().findByRole('link', { name: 'Lige', current: 'page' })
 
     expect(records().queryAllByRole('button')).toEqual([])
-    expect(queues().queryAllByRole('button')).toEqual([])
-    expect(queues().queryAllByRole('searchbox')).toEqual([])
+    expect(records().queryAllByRole('searchbox')).toEqual([])
   })
 })
 
@@ -254,16 +248,16 @@ describe('the box with the name beside an icon', () => {
 
   it('opens under the pointer with the whole name, and Escape puts it away', async () => {
     const user = setupUser()
-    server = serve(waitingOf(3, 2, 1))
-    renderAt('/sr/administracija/verifikacija/trkacki-profil', 'moderator', null, moderatorWith(['queue:profiles']))
+    server = serve(waitingOf(3, 2, 1), peopleWithWork(2))
+    renderAt('/sr/administracija/lige', 'superadmin')
 
-    const link = await queues().findByRole('link', { name: 'Trkački profil, 2 na čekanju' })
+    const link = await records().findByRole('link', { name: 'Takmičari, 2 na čekanju' })
 
     expect(box()).toBeNull()
 
     fireEvent.pointerOver(link, { pointerType: 'mouse' })
 
-    expect(words()).toBe('Trkački profil, 2 na čekanju')
+    expect(words()).toBe('Takmičari, 2 na čekanju')
     expect(must(box(), 'the box').parentElement).toBe(document.body)
 
     await user.keyboard('{Escape}')
@@ -276,70 +270,69 @@ describe('the box with the name beside an icon', () => {
      of Tab), and the box follows the focus the browser shows. */
 })
 
-describe('the two buttons on a telephone', () => {
+describe('the button on a telephone', () => {
   it.each([
     /* Not the first of its section, so the first entry cannot pass for the screen in view. */
-    ['administracija/timovi', 'Podaci, sada Timovi', 'Timovi', 'Verifikacija', 'Verifikacija'],
-    ['administracija/verifikacija/trkacki-profil', 'Verifikacija, sada Trkački profil', 'Trkački profil', 'Podaci', 'Podaci'],
-    ['administracija/dogadjaji', 'Podaci, sada Događaji', 'Događaji', 'Verifikacija', 'Verifikacija'],
-  ])('at %s the button of its section says the screen, the other only the section', async (path, name, shows, other, otherShows) => {
+    ['administracija/timovi', 'Podaci, sada Timovi', 'Timovi'],
+    ['administracija/dogadjaji', 'Podaci, sada Događaji', 'Događaji'],
+    ['administracija/takmicari', 'Podaci, sada Takmičari', 'Takmičari'],
+  ])('at %s says the screen in view', async (path, name, shows) => {
     renderAt(`/sr/${path}`, 'superadmin')
 
     const here = await screen.findByRole('button', { name })
-    const there = screen.getByRole('button', { name: other })
 
     expect(here.textContent).toBe(shows)
-    expect(there.textContent).toBe(otherShows)
     /* The words it shows are in its name (WCAG 2.2 SC 2.5.3). */
     expect(name).toContain(shows)
   })
 
-  it('opens each section under the row, each for itself', async () => {
+  it('opens the section under itself and folds it away again', async () => {
     const user = setupUser()
     renderAt('/sr/administracija/timovi', 'superadmin')
 
     const data = await screen.findByRole('button', { name: 'Podaci, sada Timovi' })
-    const checks = screen.getByRole('button', { name: 'Verifikacija' })
+    const panel = must(document.getElementById(must(data.getAttribute('aria-controls'), 'controls')), 'panel')
 
-    expect(data.parentElement).toBe(checks.parentElement)
-
-    await user.click(checks)
-
-    expect(checks).toHaveAttribute('aria-expanded', 'true')
     expect(data).toHaveAttribute('aria-expanded', 'false')
-    expect(must(document.getElementById(must(checks.getAttribute('aria-controls'), 'controls')), 'panel').className).toContain(
-      'adminsection__panel--open',
-    )
+    expect(panel.className).not.toContain('adminsection__panel--open')
 
     await user.click(data)
 
     expect(data).toHaveAttribute('aria-expanded', 'true')
-    expect(checks).toHaveAttribute('aria-expanded', 'true')
+    expect(panel.className).toContain('adminsection__panel--open')
+
+    await user.click(data)
+
+    expect(data).toHaveAttribute('aria-expanded', 'false')
+    expect(panel.className).not.toContain('adminsection__panel--open')
   })
 })
 
 describe('the way into administration', () => {
+  /** The whole address the reader ends on, so a right screen with the wrong choice is said. */
+  const endsAt = (router: ReturnType<typeof renderAt>['router']) => `${router.state.location.pathname}${router.state.location.search}`
+
   it('opens the first queue with something waiting in it, not the first queue', async () => {
-    /* Results nought, payments four: the first waiting is the second queue. */
-    server = serve(waitingOf(3, 2, 1))
+    /* Nothing waits among the results and the teams, which stand before the profiles, and a comment waits after them. */
+    server = serve(waitingOf(0, 2, 1))
     const { router } = renderAt('/sr/administracija', 'superadmin')
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/sr/administracija/verifikacija/uplate')
+      expect(endsAt(router)).toBe('/sr/administracija/takmicari?prikaz=akcija&vrsta=bio%2Cphoto')
     })
   })
 
-  it('opens the members where nothing is waiting', async () => {
-    server = serve([], [])
+  it('opens „Takmičari”, everybody, where nothing is waiting', async () => {
+    server = serve([])
     const { router } = renderAt('/sr/administracija', 'superadmin')
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/sr/administracija/clanovi')
+      expect(endsAt(router)).toBe('/sr/administracija/takmicari?prikaz=svi')
     })
   })
 
   it('counts no queue the moderator may not open, and for one without the members opens his first record', async () => {
-    /* Teams and payments wait, and he has neither; his own two queues are empty. So nothing is waiting
+    /* Teams wait, and he has no right to them; his own two queues are empty. So nothing is waiting
        for HIM, and he may not open the members: his first record is the events. */
     server = serve(waitingOf(3, 0, 0))
     const { router } = renderAt(
