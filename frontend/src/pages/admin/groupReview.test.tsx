@@ -136,6 +136,11 @@ function theServer(queue: () => unknown[] = () => WAITING, decision: (id: string
   return server
 }
 
+/** A box of a height and nothing else, what the window measures an item by. */
+function boxOf(height: number): DOMRect {
+  return { x: 0, y: 0, width: 0, height, top: 0, left: 0, right: 0, bottom: height, toJSON: () => ({}) }
+}
+
 /** One more door answered beside the ones `theServer` answers, stopped after the case as theirs are. */
 function also(answers: Parameters<typeof serverThat>[0]): void {
   servers.push(serverThat(answers).stop)
@@ -416,7 +421,7 @@ describe('whole items in groups', () => {
   /** Every item a hundred pixels high, and two and a half of them of room. */
   function measuredAt(room: number, height = 100) {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      return { height: this.dataset.groupItem === undefined ? 0 : height } as DOMRect
+      return boxOf(this.dataset.groupItem === undefined ? 0 : height)
     })
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
       return this.classList.contains('group-review__group') ? room : 0
@@ -661,7 +666,7 @@ describe('the keys and the presses of the window', () => {
       },
     )
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      return { height: this.dataset.groupItem === undefined ? 0 : height } as DOMRect
+      return boxOf(this.dataset.groupItem === undefined ? 0 : height)
     })
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
       return this.classList.contains('group-review__group') ? 250 : 0
