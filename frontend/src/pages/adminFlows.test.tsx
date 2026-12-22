@@ -548,7 +548,8 @@ describe('the price list', () => {
       )
 
       /* What every row of „Takmičari” owes is worked out from this price. */
-      await waitFor(() => expect(timesDropped('roster'), 'the list of „Takmičari” was not dropped').toBe(dropped + 1))
+      expect(await screen.findByText('Cena je sačuvana.')).toBeVisible()
+      expect(timesDropped('roster'), 'the list of „Takmičari” was not dropped').toBe(dropped + 1)
 
       /* THE ADDRESS CARRIES THE KEY OF THE ROW AND NOT A NUMBER. `GET /api/pricing`
          answers no `id` at all, and `price_row_key_unique` already says the key names one
