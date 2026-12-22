@@ -400,6 +400,8 @@ test.describe('C2: the administration books a payment and the member is a member
     const member = await aFeeMember(state, `${mark}B`, { from: 'abroad', paid: 'lapsed' })
     const due = await hisDueOrNone(admin, member)
     const told = await timesIn(member.person, noticeWords('membership', 'paymentRecorded.subject'))
+    /* Counted before and not taken to be none: both were paid for once by the seed, and that payment told each of them too. */
+    const otherTold = await timesIn(other.person, noticeWords('membership', 'paymentRecorded.subject'))
     const desk = await aVisitorWith(browser, state, state.roles.superadmin)
 
     await withVisits([desk], async () => {
@@ -431,7 +433,7 @@ test.describe('C2: the administration books a payment and the member is a member
 
       /* THE OTHER MEMBER OF THE SAME SEARCH IS UNTOUCHED, and is told nothing. */
       expect((await hisRecord(other.person)).active, 'the other member of the search became active').toBe(false)
-      expect(await timesIn(other.person, noticeWords('membership', 'paymentRecorded.subject')), 'the other member was told of a payment').toBe(0)
+      expect(await timesIn(other.person, noticeWords('membership', 'paymentRecorded.subject')), 'the other member was told of a payment').toBe(otherTold)
 
       quiet(desk, 'the superadmin recorded a payment on a member\'s row')
     })
