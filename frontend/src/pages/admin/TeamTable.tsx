@@ -10,7 +10,7 @@ import { Datum, TwoLinesCell, TwoLinesRow, TwoLinesTable } from '../../component
 import { useToday } from '../../clock/useClock'
 import { clearResourceCache } from '../../data/client'
 import { countryName } from '../../data/countryName'
-import { transfersTakeEffect } from '../../data/season'
+import { seasonATeamIsEnteredFor, transfersTakeEffect } from '../../data/season'
 import type { Competitor, LeadingGround, PendingItem, Team } from '../../data/types'
 import { combineResources, useCompetitors, useHowManyTimesDropped, useTeams } from '../../data/useResource'
 import type { FieldError, FieldOption, FormValues } from '../../forms/types'
@@ -207,7 +207,7 @@ export function TeamTable() {
                 team={team}
                 members={competitors.filter((one) => one.teamId === team.id)}
                 free={competitors.filter((one) => one.teamId === null)}
-                season={transfersTakeEffect(today)}
+                season={seasonATeamIsEnteredFor(today)}
                 onWritten={readAgain}
                 afterHim={(one) => afterHim(team, competitors, one, t)}
               />

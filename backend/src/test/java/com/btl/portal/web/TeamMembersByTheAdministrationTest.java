@@ -589,6 +589,11 @@ class TeamMembersByTheAdministrationTest {
 	void inFebruaryAMemberWithNoTeamIsAddedForTheSeasonBeingRunAndNobodyIsTakenOut() throws Exception {
 		clock.moveTo(IN_FEBRUARY);
 
+		/* A session opened in the fixture's November has lapsed by February; opened again on the day. */
+		for (String email : List.copyOf(sessions.keySet())) {
+			openSession(email);
+		}
+
 		assertThat(add(MODERATOR_OVER_TEAMS, theTeamsKey, FREE).getStatus()).isEqualTo(204);
 		assertThat(membershipsOf(FREE)).containsExactly(THE_TEAM + " 2028 null null");
 

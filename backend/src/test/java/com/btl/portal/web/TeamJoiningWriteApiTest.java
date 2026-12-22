@@ -327,7 +327,7 @@ class TeamJoiningWriteApiTest {
 	 */
 	@Test
 	void fromJanuaryToMarchAMemberWithNoTeamEntersForTheSeasonBeingRun() throws Exception {
-		clock.moveTo(IN_FEBRUARY);
+		theDayIs(IN_FEBRUARY);
 
 		MockHttpServletResponse asked = applyTo(THE_TEAM, ME);
 
@@ -354,7 +354,7 @@ class TeamJoiningWriteApiTest {
 	 */
 	@Test
 	void anInvitationThatHasWaitedIsAcceptedInJanuaryForTheSeasonBeingRun() throws Exception {
-		clock.moveTo(THE_FIRST_NIGHT_OF_THE_YEAR);
+		theDayIs(THE_FIRST_NIGHT_OF_THE_YEAR);
 
 		long invitation = invitationTo(ME, THE_TEAM, 2027);
 
@@ -376,7 +376,7 @@ class TeamJoiningWriteApiTest {
 	 */
 	@Test
 	void fromJanuaryToMarchAMemberWhoHasATeamDoesNotEnterAnother() throws Exception {
-		clock.moveTo(IN_FEBRUARY);
+		theDayIs(IN_FEBRUARY);
 
 		assertThat(applyTo(THE_TEAM, OUTSIDER).getStatus())
 				.as("a member in another team is refused his own application")
@@ -409,7 +409,7 @@ class TeamJoiningWriteApiTest {
 	 */
 	@Test
 	void theLastDayIsTheThirtyFirstOfMarchInTheLeaguesZone() throws Exception {
-		clock.moveTo(THE_FIRST_NIGHT_OF_APRIL);
+		theDayIs(THE_FIRST_NIGHT_OF_APRIL);
 
 		MockHttpServletResponse shut = applyTo(THE_TEAM, ME);
 
@@ -425,7 +425,7 @@ class TeamJoiningWriteApiTest {
 				.isEqualTo(TeamJoiningWriteApi.THE_WINDOW_IS_SHUT);
 		assertThat(invitationStands(invitation)).isTrue();
 
-		clock.moveTo(THE_LAST_EVENING);
+		theDayIs(THE_LAST_EVENING);
 
 		assertThat(answer(THE_TEAM, invitation, answered(true), ME).getStatus())
 				.as("31 March in Belgrade, the last evening")
@@ -782,6 +782,18 @@ class TeamJoiningWriteApiTest {
 		SecretToken session = ASessionOfACase.openFor(db, email, clock.instant());
 
 		sessions.put(email, session);
+	}
+
+	/**
+	 * THE CLOCK MOVED MONTHS AHEAD, AND EVERY SESSION OPENED AGAIN ON THAT DAY: a session opened in the
+	 * fixture's November has lapsed by February, and a 401 would measure the session and not the route.
+	 */
+	private void theDayIs(Instant when) {
+		clock.moveTo(when);
+
+		for (String email : List.copyOf(sessions.keySet())) {
+			openSession(email);
+		}
 	}
 
 	private Cookie cookieOf(String memberNumber) {

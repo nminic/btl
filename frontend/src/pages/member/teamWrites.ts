@@ -1,6 +1,6 @@
 import { clearResourceCache } from '../../data/client'
 import { theInboxHasChanged } from '../../data/useResource'
-import { inYearlyWindow } from '../../data/season'
+import { aTeamMayBeEntered } from '../../data/season'
 import type { WhatIsWaiting } from '../../data/types'
 import { askTheServer, type Answer } from '../account/askTheServer'
 
@@ -220,7 +220,7 @@ export function theInvitationStanding(
  *  readings: the second cannot differ between two of his invitations, which is the very
  *  reason `MyApplicationsApi` answers `alreadyInATeam` beside the lists and not on each. */
 function whetherHeMayAccept(waiting: WhatIsWaiting, today: string): MayHeAccept {
-  if (!inYearlyWindow(today)) {
+  if (!aTeamMayBeEntered(today)) {
     return 'theWindowIsShut'
   }
 
