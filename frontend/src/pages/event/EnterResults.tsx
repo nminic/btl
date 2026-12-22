@@ -247,7 +247,10 @@ function Rows({
 
     added.current = false
     sheet.current?.querySelector<HTMLElement>(`#league-row-${String(rows.length)}-member`)?.focus()
-  })
+    /* Run only after a draw that changed how many rows there are. Run after every draw, one still waiting from the
+       draw before the press would be flushed with the flag already set and the old number of rows, and the cursor
+       would go to the row before the new one (seen once in a loaded run of the tests, 22.12.2026). */
+  }, [rows.length])
 
   /**
    * THE CURSOR GOES TO THE FIRST CONTROL THAT IS WRONG, AFTER A PRESS THIS SCREEN REFUSED ITSELF.
