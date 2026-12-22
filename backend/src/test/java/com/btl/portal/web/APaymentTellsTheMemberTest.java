@@ -38,21 +38,26 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * {@link MemberPaymentApi}: a payment recorded from the member's row in the moderation of the members.
+ * THE MEMBER IS TOLD OF EVERY PAYMENT {@code POST /api/payments} WRITES: „[ODLUKA 22.12.2026, vlasnik, izabrao između
+ * ponuđenih, uz moju preporuku] Svaka uplata koja stvarno upiše članarinu kroz `POST /api/payments` šalje članu poruku
+ * u sanduče, i ručno upisana sa reda i potvrđena sa izvoda.” A line of a statement and „Potvrdi sve pouzdane” are
+ * measured in {@code StatementApiTest}, two presses at one instant in {@code ThePaymentsScreenLocksTheMemberTest}.
+ *
+ * <p>The cases came over from the test of the route that recorded a payment on the member's row, which the two routes
+ * becoming one took away (19.12.2026, „Dve rute koje rade isto knjiženje uplate spajaju se kad se ugase stari
+ * ekrani”), and send what a press on the row sent: what arrived, how, and the balance used.
  *
  * <p><b>THE SETUP SEPARATES EVERY SECOND SOURCE OF ONE VALUE</b>, and each is named here so a case
  * cannot quietly stand on two of them at once:
  * <ul>
- * <li><b>the member</b> is the one the address names, never the one asking: the moderator who records
+ * <li><b>the member</b> is the one the body names, never the one asking: the moderator who records
  * is himself a member ({@link #A_MODERATOR_WHO_IS_A_MEMBER}, 000003) and is not first on the list;</li>
  * <li><b>the recipient</b> is the member, never the moderator, never the whole league (an empty
  * {@code to_id}, V13) and never a third member: 000005 was brought in by 000002, who is the third
  * member a mistaken address would most naturally reach;</li>
  * <li><b>the season</b> is the clock's: the clock is moved across 15 October, the zone's own midnight
- * and into 2026, and a season sent in the body is ignored;</li>
- * <li><b>the money</b> is the member's: 000007 pays in dinars, everybody else in euro, and the
- * moderators' own countries are never read;</li>
- * <li><b>the book</b> is the member's: the moderator who is a member has a book of his own;</li>
+ * and into 2026, and on the day of most cases the season paid for (2028) is not the year being run;</li>
+ * <li><b>the money</b> is the member's: 000007 pays in dinars, everybody else in euro;</li>
  * <li><b>the trail</b> is the account that asked, never the member's own account.</li>
  * </ul>
  */
@@ -60,7 +65,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @Transactional
-class MemberPaymentApiTest {
+class APaymentTellsTheMemberTest {
 
 	/** 2028 on sale, at „15. do 31. oktobra": 35 EUR plus the fee of 3, or 4.200 RSD. */
 	private static final Instant AFTER_THE_FIFTEENTH = Instant.parse("2027-11-26T09:00:00Z");
@@ -186,10 +191,13 @@ class MemberPaymentApiTest {
 		return db.sql("select id from account where email = ?").param(email).query(Long.class).single();
 	}
 
+	/** A number nobody has stands for a key nobody has. */
 	private MockHttpServletResponse paid(String number, String json, String email) throws Exception {
-		var asks = post("/api/members/" + number + "/payment").with(csrf())
+		long member = db.sql("select id from competitor where member_number = ?").param(number)
+				.query(Long.class).optional().orElse(987654321L);
+		var asks = post("/api/payments").with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
-				.content(json);
+				.content("{\"competitorId\": " + member + ", \"useTheBalance\": true, " + json.substring(1));
 
 		return http.perform(email == null ? asks : asks.cookie(new Cookie(SessionCookie.NAME, cookies.get(email))))
 				.andReturn().getResponse();
@@ -234,9 +242,8 @@ class MemberPaymentApiTest {
 	}
 
 	/**
-	 * ADL A8: 404 to anybody who holds neither right. „Članstvo i uplate menja svako ko ima pravo nad Članovima ili
-	 * pravo nad Uplatama” (owner, 19.12.2026), so since that day the moderator of the payments books here as well,
-	 * the payment he booked on the other screen; until then this door was the members' alone.
+	 * ADL A8: 404 to anybody who holds neither right, and either of the two books: „Članstvo i uplate menja svako ko
+	 * ima pravo nad Članovima ili pravo nad Uplatama” (owner, 19.12.2026).
 	 */
 	@Test
 	void anybodyWithoutTheRightOverTheMembersOrThePaymentsIsToldThereIsNothingHere() throws Exception {
@@ -246,33 +253,12 @@ class MemberPaymentApiTest {
 
 		assertThat(paid("000005", "38", "paypal", OVER_THE_PAYMENTS_ONLY).getStatus()).isEqualTo(201);
 		assertThat(count("select count(*) from payment where season = 2028")).isOne();
-	}
-
-	/**
-	 * A ZERO IN THE NUMBER OF THE ADDRESS IS A 400 BEFORE THE HANDLER IS REACHED, for somebody who holds
-	 * the right too. {@code NoTextHoldsAZeroTest} lists {@code memberNumber} among the texts the
-	 * dispatcher binds outside a body with that reason, and this is the measurement for this route:
-	 * the same moderator is told 404 for a number nobody has (the case below) and 400 for a zero, so
-	 * the refusal is not the handler's own, and nothing is written or said.
-	 */
-	@Test
-	void aZeroInTheNumberOfTheAddressIsRefusedBeforeTheHandlerIsReached() throws Exception {
-		MockHttpServletResponse answer = http.perform(post(URI.create("/api/members/%00/payment")).with(csrf())
-				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"received\": 38, \"method\": \"paypal\"}")
-				.cookie(new Cookie(SessionCookie.NAME, cookies.get(THE_SUPERADMIN)))).andReturn().getResponse();
-
-		assertThat(answer.getStatus()).isEqualTo(400);
-		assertThat(count("select count(*) from payment where season = 2028")).isZero();
-		assertThat(messages()).isEmpty();
+		assertThat(messages()).containsExactly(renewing + " " + THE_SUBJECT);
 	}
 
 	@Test
-	void aNumberNobodyHasIsAnAddressThatIsNotThereWhateverTheBodySays() throws Exception {
-		MockHttpServletResponse answer = paid("009999", "{\"received\": 0}", THE_SUPERADMIN);
-
-		assertThat(answer.getStatus()).isEqualTo(404);
-		assertThat(answer.getContentAsString()).isEmpty();
+	void theRightOverTheMembersBooksAloneToo() throws Exception {
+		assertThat(paid("000005", "38", "paypal", OVER_THE_MEMBERS).getStatus()).isEqualTo(201);
 	}
 
 	@Test
@@ -356,6 +342,7 @@ class MemberPaymentApiTest {
 		assertThat(paymentOf(inDinars, 2028)).isEqualTo("4200.00 0.00 RSD 4000.00 ips - recorded");
 		assertThat(bookOf(inDinars)).isEqualTo("800.00 RSD");
 		assertThat(bookOf(theModeratorHimself)).isEqualTo("20.00 EUR");
+		assertThat(messages()).containsExactly(inDinars + " " + THE_SUBJECT);
 	}
 
 	@Test
@@ -368,6 +355,7 @@ class MemberPaymentApiTest {
 		assertThat(paid("000007", "4000", "ips", OVER_THE_MEMBERS).getStatus()).isEqualTo(201);
 
 		assertThat(bookOf(inDinars)).isEqualTo("0.00 RSD");
+		assertThat(messages()).containsExactly(inDinars + " " + THE_SUBJECT);
 		assertThat(db.sql("select recorded_by from payment where competitor_id = ? and season = 2028")
 				.param(inDinars).query(Long.class).single()).isEqualTo(accountOf(OVER_THE_MEMBERS));
 	}
@@ -377,6 +365,40 @@ class MemberPaymentApiTest {
 		assertThat(paid("000005", "50", "paypal", OVER_THE_MEMBERS).getStatus()).isEqualTo(201);
 
 		assertThat(bookOf(renewing)).isEqualTo("12.00 EUR");
+		assertThat(messages()).containsExactly(renewing + " " + THE_SUBJECT);
+	}
+
+	/** The member gets his number by this payment, and the message is his all the same. */
+	@Test
+	void aMemberWhoGetsHisNumberByThisPaymentIsToldAsWell() throws Exception {
+		long unnumbered = db.sql("insert into competitor (" + COMPETITOR_COLUMNS + ") values (null, 'Probni', 'Nov',"
+						+ " 'M', date '1990-05-15', " + A_TOWN_ABROAD + ", null, null, 2027, '0011aabbccddeeb1', null,"
+						+ " '', false, 'none', 'Otac', 'Ulica 1', 'M', timestamptz '2026-09-01 10:00:00+00')"
+						+ " returning id")
+				.query(Long.class).single();
+
+		MockHttpServletResponse answer = http.perform(post("/api/payments").with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, cookies.get(OVER_THE_MEMBERS)))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"competitorId\": " + unnumbered
+								+ ", \"received\": 38, \"useTheBalance\": false, \"method\": \"paypal\"}"))
+				.andReturn().getResponse();
+
+		assertThat(answer.getStatus()).as(answer.getContentAsString()).isEqualTo(201);
+		assertThat(db.sql("select member_number from competitor where id = ?").param(unnumbered)
+				.query(String.class).single()).isNotNull();
+		assertThat(messages()).containsExactly(unnumbered + " " + THE_SUBJECT);
+	}
+
+	/** A message of an earlier payment standing in his inbox does not stand for this one. */
+	@Test
+	void aMessageFromAnEarlierPaymentDoesNotStandForThisOne() throws Exception {
+		db.sql("insert into message (to_id, from_id, from_name, subject, body) values (?, null, 'Liga', ?, 'Ranije.')")
+				.params(renewing, THE_SUBJECT).update();
+
+		assertThat(paid("000005", "38", "paypal", OVER_THE_MEMBERS).getStatus()).isEqualTo(201);
+
+		assertThat(messages()).containsExactly(renewing + " " + THE_SUBJECT, renewing + " " + THE_SUBJECT);
 	}
 
 	@ParameterizedTest
@@ -455,6 +477,15 @@ class MemberPaymentApiTest {
 		assertThat(answer.getStatus()).isEqualTo(400);
 		assertThat(body(answer).path("reason").asString()).isEqualTo(reason);
 		assertThat(count("select count(*) from payment where season = 2028")).isZero();
+		assertThat(messages()).isEmpty();
+	}
+
+	@Test
+	void aPaymentForAMemberNobodyHasIsRefusedAndNobodyIsTold() throws Exception {
+		MockHttpServletResponse answer = paid("009999", "38", "paypal", OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).isEqualTo(400);
+		assertThat(body(answer).path("reason").asString()).isEqualTo(PaymentApi.THE_COMPETITOR_DOES_NOT_EXIST);
 		assertThat(messages()).isEmpty();
 	}
 

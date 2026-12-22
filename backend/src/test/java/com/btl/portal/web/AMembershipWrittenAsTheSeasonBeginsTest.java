@@ -127,7 +127,7 @@ class AMembershipWrittenAsTheSeasonBeginsTest {
 
 	/** Every road that writes a season for a member, each the way its screen sends it. */
 	enum Road {
-		THE_PAYMENTS_SCREEN, A_PAYMENT_ON_HIS_ROW, FREE_OF_THE_FEE, FROM_HIS_BALANCE, HIS_OWN_ACTIVATION,
+		THE_PAYMENTS_SCREEN, FREE_OF_THE_FEE, FROM_HIS_BALANCE, HIS_OWN_ACTIVATION,
 		AN_EXEMPTION_ON_HIS_ROW, A_BANK_STATEMENT
 	}
 
@@ -468,12 +468,13 @@ class AMembershipWrittenAsTheSeasonBeginsTest {
 			holdingHisRow.db().sql("select 1 from competitor where id = ? for update")
 					.param(him).query(Integer.class).single();
 
-			Future<MockHttpServletResponse> stopped = both.submit(prepared(Road.A_PAYMENT_ON_HIS_ROW));
+			Future<MockHttpServletResponse> stopped = both.submit(prepared(Road.THE_PAYMENTS_SCREEN));
 
 			holdingHisRow.untilBehind(1, List.of(stopped));
 
-			Future<MockHttpServletResponse> another = both.submit(() -> sent(post("/api/members/"
-					+ ANOTHERS_NUMBER + "/payment"), "{\"received\": 38.00, \"method\": \"paypal\"}", cookie));
+			Future<MockHttpServletResponse> another = both.submit(() -> sent(post("/api/payments"),
+					"{\"competitorId\": " + another
+							+ ", \"received\": 38.00, \"useTheBalance\": false, \"method\": \"paypal\"}", cookie));
 
 			assertThat(another.get(30, TimeUnit.SECONDS).getStatus())
 					.as("the road for another member was answered while the first stood stopped").isEqualTo(201);
@@ -535,8 +536,6 @@ class AMembershipWrittenAsTheSeasonBeginsTest {
 		return switch (road) {
 			case THE_PAYMENTS_SCREEN -> () -> sent(post("/api/payments"), "{\"competitorId\": " + him
 					+ ", \"received\": 38.00, \"useTheBalance\": false, \"method\": \"paypal\"}", cookie);
-			case A_PAYMENT_ON_HIS_ROW -> () -> sent(post("/api/members/" + HIS_NUMBER + "/payment"),
-					"{\"received\": 38.00, \"method\": \"paypal\"}", cookie);
 			case FREE_OF_THE_FEE -> () -> sent(post("/api/memberships"),
 					"{\"competitorId\": " + him + ", \"ground\": \"feeExempt\"}", cookie);
 			case FROM_HIS_BALANCE -> () -> sent(post("/api/memberships"),

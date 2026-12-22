@@ -47,7 +47,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * <p><b>Real commits, and no transaction around the case</b>, because the letter is sent after the activation's
  * transaction has committed ({@link AnActivationConfirmsTheAddress}): inside a case's own transaction, which is rolled
  * back, it would never be sent and every case here would measure nothing. So the rows are written for real and taken
- * away after each case, the shape of {@code MemberPaymentTwiceAtOneInstantTest}; the numbers and the addresses are
+ * away after each case, the shape of {@code FreeingTwiceAtOneInstantTest}; the numbers and the addresses are
  * nobody else's.
  *
  * <p><b>The axes.</b> A member whose address is unconfirmed is activated on a payment and is sent the letter; the
@@ -182,6 +182,10 @@ class AnActivationSendsTheLetterOfAFirstConfirmationTest {
 				.andReturn().getResponse();
 	}
 
+	private static String aPaymentOf(long member) {
+		return "{\"competitorId\": " + member + ", \"received\": 38, \"useTheBalance\": true, \"method\": \"paypal\"}";
+	}
+
 	/** Every letter the postman was handed, as „to subject”. */
 	private List<String> letters() {
 		ArgumentCaptor<Said> said = ArgumentCaptor.forClass(Said.class);
@@ -211,8 +215,7 @@ class AnActivationSendsTheLetterOfAFirstConfirmationTest {
 	 */
 	@Test
 	void theLetterAnActivationSendsBeginsWithTheWelcomeAndNotWithTheThanksForAConfirmation() throws Exception {
-		assertThat(sent(post("/api/members/" + HIS_NUMBER + "/payment"), "{\"received\": 38, \"method\": \"paypal\"}")
-				.getStatus()).isEqualTo(201);
+		assertThat(sent(post("/api/payments"), aPaymentOf(him)).getStatus()).isEqualTo(201);
 		assertThat(sent(post("/api/memberships"), "{\"competitorId\": " + unnumbered + ", \"ground\": \"feeExempt\"}")
 				.getStatus()).isEqualTo(201);
 
@@ -223,10 +226,8 @@ class AnActivationSendsTheLetterOfAFirstConfirmationTest {
 
 	@Test
 	void theFirstActivationOfAnUnconfirmedAddressSendsTheLetterOnceAndNothingElseSendsItAgain() throws Exception {
-		MockHttpServletResponse paid = sent(post("/api/members/" + HIS_NUMBER + "/payment"),
-				"{\"received\": 38, \"method\": \"paypal\"}");
-		MockHttpServletResponse paidBeside = sent(post("/api/members/" + THE_OTHERS_NUMBER + "/payment"),
-				"{\"received\": 38, \"method\": \"paypal\"}");
+		MockHttpServletResponse paid = sent(post("/api/payments"), aPaymentOf(him));
+		MockHttpServletResponse paidBeside = sent(post("/api/payments"), aPaymentOf(theOther));
 
 		assertThat(paid.getStatus()).as(paid.getContentAsString()).isEqualTo(201);
 		assertThat(paidBeside.getStatus()).as(paidBeside.getContentAsString()).isEqualTo(201);

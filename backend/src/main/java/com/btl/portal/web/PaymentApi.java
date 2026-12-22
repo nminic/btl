@@ -1,6 +1,8 @@
 package com.btl.portal.web;
 
 import com.btl.portal.domain.balance.Balance;
+import com.btl.portal.domain.mail.WhatTheMessageSays.Said;
+import com.btl.portal.domain.membership.WhatAMembershipChangeSays;
 import com.btl.portal.domain.payment.RecordingAPayment;
 import com.btl.portal.domain.payment.RecordingAPayment.Outcome;
 import com.btl.portal.domain.pricing.Currency;
@@ -182,7 +184,7 @@ import java.util.regex.Pattern;
  * instant, both reading no existing row before either writes: the second
  * {@code insert} loses to {@code payment_one_a_season} and answers 500.</s> <b>Guarded
  * since 19.10.2026</b> (security review of PR 568): {@code confirm} takes the member's row
- * {@code for update} before it reads anything, as {@link MemberPaymentApi} does, so the second of
+ * {@code for update} before it reads anything, so the second of
  * two simultaneous presses, on this screen or on the member's row, waits for the first and is
  * {@code ALREADY_RECORDED}'s harmless repeat. {@link #lockTheMember} says what else the lock
  * orders, and {@code ThePaymentsScreenLocksTheMemberTest} measures both.
@@ -456,8 +458,8 @@ class PaymentApi {
 
 	/**
 	 * WHAT HAPPENS ONCE THE FORM IS READ, which since 18.10.2026 is a class of its own, because the
-	 * member's row in the moderation of the members books the same payment by the same rule
-	 * ({@link BookingAPayment}, {@link MemberPaymentApi}).
+	 * member's row books the same payment by the same rule where it writes one over an exemption
+	 * ({@link BookingAPayment}, {@link MemberMembershipApi}).
 	 */
 	private final BookingAPayment booking;
 
@@ -670,7 +672,7 @@ class PaymentApi {
 		ResponseEntity<?> answer;
 
 		try {
-			answer = booking.book(typed, reference, asking, season).answer();
+			answer = booking.book(typed, reference, asking, season);
 		}
 		catch (BalanceBook.ALineGaveItsSurplus refused) {
 			db.sql("rollback to savepoint before_the_booking").update();
@@ -679,6 +681,14 @@ class PaymentApi {
 		}
 
 		db.sql("release savepoint before_the_booking").update();
+
+		/* 201 IS THE ONE ANSWER THAT WROTE ANYTHING, so it is the one he is told about: never the harmless repeat (200)
+		   and never a refusal. Here and not in `BookingAPayment`, because its other caller, `MemberMembershipApi`,
+		   tells him of a change of basis in its own words, and here every door of this body is one: „Aktiviraj” on his
+		   row, a line of a statement, and each line of „Potvrdi sve pouzdane”. */
+		if (answer.getStatusCode() == HttpStatus.CREATED) {
+			tell(typed.competitorId(), WhatAMembershipChangeSays.paymentRecorded(season));
+		}
 
 		category.tellHimIfItMoved(before);
 
@@ -696,7 +706,7 @@ class PaymentApi {
 
 	/**
 	 * THE MEMBER'S ROW IS TAKEN {@code FOR UPDATE} BEFORE ANYTHING ABOUT HIM IS READ, the first statement of
-	 * the transaction, the lock {@link MemberPaymentApi} takes on the same row and {@link MeWriteApi}
+	 * the transaction, the lock {@link MemberMembershipApi} takes on the same row and {@link MeWriteApi}
 	 * takes by writing it (security review of PR 568, 18.10.2026, measured in
 	 * {@code ThePaymentsScreenLocksTheMemberTest}).
 	 *
@@ -710,9 +720,9 @@ class PaymentApi {
 	 * -5 EUR, conversion 600 RSD}, a euro side of minus five that {@code BalanceBook} cannot read back
 	 * and six hundred dinars that nobody paid. Held, the two take turns: whichever comes second reads
 	 * what the first committed, the money included.
-	 * <li><b>A press on his row at the same moment.</b> {@link MemberPaymentApi} locks the row and this
-	 * route did not, so a press there and a press here for one member and one season met in the lock
-	 * manager and the loser was answered 500 (measured: {@code deadlock detected}). Held, the second
+	 * <li><b>A second press at the same moment.</b> A route that locked the row (the one that recorded a payment on the
+	 * member's row until 22.12.2026) and this one, which did not, met in the lock manager for one member and one
+	 * season, and the loser was answered 500 (measured: {@code deadlock detected}). Held, the second
 	 * waits for the first to commit, finds its payment, and is the harmless repeat
 	 * {@link BookingAPayment} already answers a second press with: 200, nothing written.
 	 * </ul>
@@ -776,9 +786,9 @@ class PaymentApi {
 	/**
 	 * WHAT IS WRONG WITH WHAT ARRIVED, as one of the three words for it, or nothing.
 	 *
-	 * <p><b>Asked by both doors that book a payment, in this one place</b>: this route and the member's
-	 * row in the moderation of the members ({@link MemberPaymentApi}), which the owner gave the same rule
-	 * on 18.10.2026 (PDL P8, „Upis uplate na redu člana: kaže se „uplata” i koliko je dinara
+	 * <p><b>Asked by both doors that book a payment, in this one place</b>: this route and a payment written over an
+	 * exemption on the member's row ({@link MemberMembershipApi}), under the rule the owner gave the row on
+	 * 18.10.2026 (PDL P8, „Upis uplate na redu člana: kaže se „uplata” i koliko je dinara
 	 * uplaćeno”). The three questions and their order are the ones this route asked inline until then,
 	 * with their reasons beside them.
 	 *
@@ -836,6 +846,23 @@ class PaymentApi {
 		}
 
 		return null;
+	}
+
+	/**
+	 * THE MEMBER IS TOLD IN HIS INBOX: „[ODLUKA 22.12.2026, vlasnik, izabrao između ponuđenih, uz moju preporuku] Svaka
+	 * uplata koja stvarno upiše članarinu kroz `POST /api/payments` šalje članu poruku u sanduče, i ručno upisana sa
+	 * reda i potvrđena sa izvoda.” With the season and what it stands on now, and no mail (PDL P8, „Upis uplate, promena
+	 * osnova i storno stižu članu kao poruka u portalskom sandučetu, sa sezonom i novim stanjem, bez mejla.”).
+	 *
+	 * <p>Addressed to him and never to nobody, because an empty {@code to_id} is the whole league (V13); from the league
+	 * (PDL P13, „Kad portal sam piše poruku članu, pošiljalac je naziv lige”); in the words of
+	 * {@link WhatAMembershipChangeSays}. Written in the transaction of the booking, so a booking that does not commit
+	 * tells nobody.
+	 */
+	private void tell(long member, Said said) {
+		db.sql("insert into message (to_id, from_id, from_name, subject, body) values (?, null, ?, ?, ?)")
+				.params(member, PairWriteApi.THE_LEAGUE, said.subject(), said.body())
+				.update();
 	}
 
 	private static boolean isNothing(String value) {
