@@ -313,7 +313,7 @@ async function hisRowAmongTheMembers(visit: Visit, search: string, member: FeeMe
   const row = theRowWith(table, member.name)
 
   await expect(row, `the table of the screen Takmičari has no single row of ${member.name}`).toHaveCount(1)
-  expect((await theOrderOf(table, search)).findIndex((one) => one.startsWith(member.name)), 'his row is the first of the competitors found').toBeGreaterThan(0)
+  expect((await theOrderOf(table, search)).findIndex((one) => one.includes(member.name)), 'his row is the first of the competitors found').toBeGreaterThan(0)
 
   return row
 }

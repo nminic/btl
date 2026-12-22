@@ -7,7 +7,7 @@
  * with his memberships and what he owes for the season on sale (`RosterApi.Competitor`).
  *
  * <p><b>„Owes” is read off the row, not served as a list.</b> The old list of payments held an account (a competitor
- * the person registered himself) with no membership of the season on sale (`PaymentsDueApi.whoIsNotActiveIn`). A row of
+ * the person registered himself) with no membership of the season on sale. A row of
  * the roster carries both facts, `registeredOn` for the account and `memberships` for the seasons held, so the same
  * question is asked of it here, and it is asked in one place.
  */

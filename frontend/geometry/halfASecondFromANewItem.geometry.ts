@@ -488,10 +488,10 @@ for (const width of [360, 768, 1280]) {
   }
 }
 
-/* THE HEADER IS THE SUM OF THE NUMBERS THE STRIP DRAWS, AND „TRKAČKI PROFIL” DRAWS NONE (owner, 21.12.2026, PDL „Timovi faza 3”,
-   (e), derived: „„Trkački profil” takođe gubi broj”, jer njegove stavke broji i „Takmičari”). Asked of the built portal for the
+/* THE HEADER IS THE SUM OF THE NUMBERS THE STRIP DRAWS, AND „TRKAČKI PROFIL” IS NOT IN THE STRIP (owner, 21.12.2026: „Sekcija
+   „Verifikacija” nestaje iz trake kad u njoj ne ostane nijedna stavka”), because „Takmičari” counts what waited in it. Asked of the built portal for the
    superadmin, over every sample of the mock at once. */
-test('the header says the sum of what the strip says, and the row „Trkački profil” says nothing', async ({ open }) => {
+test('the header says the sum of what the strip says, and there is no row „Trkački profil”', async ({ open }) => {
   const { page } = await open(
     { width: 1280, text: 100 },
     '/sr/administracija/takmicari',
@@ -503,8 +503,8 @@ test('the header says the sum of what the strip says, and the row „Trkački pr
   const header = await page.getByRole('link', { name: /^Administracija, \d+ na čekanju$/ }).first().getAttribute('aria-label')
   const profile = page.locator('.adminsection__link').filter({ hasText: 'Trkački profil' })
 
-  expect(await profile.count(), 'NOT MEASURED: the row was not in the strip').toBe(1)
-  expect(await profile.getAttribute('aria-label')).toBeNull()
+  expect(await profile.count()).toBe(0)
+  expect(labels.filter((one) => said(one) > 0).length, 'NOT MEASURED: fewer than the three screens carry a number').toBe(3)
   expect(said(header)).toBeGreaterThan(0)
   expect(said(header)).toBe(labels.reduce((sum, one) => sum + said(one), 0))
 })

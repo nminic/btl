@@ -360,7 +360,7 @@ describe('an address with a question on it is still the resource it names', () =
   it('is recognised with a language on it, and a write still is not', () => {
     expect(isResource('/api/pages?lang=en')).toBe(true)
     expect(isResource('/api/pages?lang=sr')).toBe(true)
-    expect(isResource('/api/payments?search=Nikola')).toBe(true)
+    expect(isResource('/api/events?search=Nikola')).toBe(true)
 
     /* And the other direction, so this is not satisfied by a function that says yes to
        everything: what is not a resource stays not one, with or without a question. */

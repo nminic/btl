@@ -108,33 +108,11 @@ async function theSuperadminReadsEveryAddress(browser: Browser): Promise<Entry[]
     const visits: Visit[] = []
     const hiding: string[] = []
 
-    /* THE HUB OF THE VERIFICATION NAMES ITS QUEUES, and they are the addresses `:queue` stands for. Since phase 5d no queue is left
-       in it (owner, 22.12.2026, Q1: the section leaves the strip when nothing is in it, and the old address leads on to the screen
-       Takmičari), so the router has no `:queue` address and there is nothing to make concrete; where the router still has one, the
-       hub is read as before and a hub that names none is `NOT MEASURED`. */
-    const queues: string[] = []
-
-    if (THE_PARAMETERISED.some((one) => one.endsWith(':queue'))) {
-      await open(visit, `${state.portal}/sr/administracija/verifikacija`)
-
-      queues.push(
-        ...new Set(
-          (await visit.page.locator('a[href*="/administracija/verifikacija/"]').evaluateAll((links) => links.map((one) => one.getAttribute('href') ?? '')))
-            .map((href) => new URL(href, 'http://x').pathname)
-            .filter((pathname) => /^\/sr\/administracija\/verifikacija\/[^/]+$/.test(pathname))
-            .map((pathname) => pathname.slice('/sr/'.length)),
-        ),
-      )
-
-      if (queues.length === 0) {
-        throw notMeasured('the hub of the verification drew no link to a queue')
-      }
-    }
-
+    /* `:queue` STANDS FOR THE OLD QUEUES, AND NOT ONE OF THEM IS A SCREEN since phase 5d (owner, 22.12.2026, Q1): each leads on to
+       the screen that took its work, and each is opened by name in the three cases of the old addresses below. */
     const withTheRealMember = await theCompetitorIdOfWhoHasNotPaid()
     const concrete = [
       ...THE_FIXED,
-      ...queues,
       ...THE_PARAMETERISED.filter((one) => !one.endsWith(':queue')).map((one) => one.replace(':competitorId', String(withTheRealMember))),
     ]
 
