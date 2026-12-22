@@ -8,6 +8,7 @@ import {
   WHEN_GRANTING_AN_EXEMPTION,
 } from './memberMembership'
 import {
+  STATEMENTS,
   WHEN_CONFIRMING_THE_GROUP,
   WHEN_CREDITING,
   WHEN_SETTING_A_LINE_ASIDE,
@@ -21,6 +22,12 @@ import {
  *
  * <p>Carried over from the cases of the screens Članovi and Uplate, which go (phase 5d).
  */
+
+describe('the statement of the bank', () => {
+  it('is sent to the address the server takes it at', () => {
+    expect(STATEMENTS).toBe('/api/statements')
+  })
+})
 
 describe('a reason the server names', () => {
   /* EVERY ROW OF EVERY MAP, read off the maps: each sentence stands under the name of the very reason it answers, so
