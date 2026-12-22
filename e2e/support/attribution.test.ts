@@ -15,7 +15,7 @@ const LINES = '/api/statements/lines'
 const VISITS: Visit[] = [
   { address: 'administracija', endedAt: 'administracija/uplate', own: [LINES] },
   { address: 'administracija/uplate', endedAt: 'administracija/uplate', own: [LINES] },
-  { address: 'administracija/clanovi', endedAt: 'administracija/clanovi', own: ['/api/members'] },
+  { address: 'administracija/takmicari', endedAt: 'administracija/takmicari', own: ['/api/roster'] },
 ]
 
 /** A moderator who holds the members only: the hub opens, sends him on to the members, the payments are shut to him. */
@@ -32,7 +32,7 @@ test('a request belongs to the address the page ended on, and the hub that sent 
     { address: 'administracija', own: [] },
   )
   assert.deepEqual(entries.find((one) => one.address === 'administracija/uplate')?.own, [LINES])
-  assert.deepEqual(entries.find((one) => one.address === 'administracija/clanovi')?.own, ['/api/members'])
+  assert.deepEqual(entries.find((one) => one.address === 'administracija/takmicari')?.own, ['/api/roster'])
 })
 
 test('an address a page was sent to that nobody opened gets an entry, and what it asked for is still measured', () => {
@@ -66,7 +66,7 @@ test('a door shut to a role whose server serves what the screen asks for parts',
 
   assert.deepEqual(parted, [
     `/sr/administracija/uplate is shut to moderator, and ${LINES} answers 200 instead of 404`,
-    '/sr/administracija/clanovi is shut to moderator, and /api/members answers 200 instead of 404',
+    '/sr/administracija/takmicari is shut to moderator, and /api/roster answers 200 instead of 404',
   ])
 })
 
@@ -86,24 +86,24 @@ test('an address as the page ended on it is read off the pathname', () => {
    and `needs.ts` whatever the server answers. It was held by no case: the whole `if` could be deleted, or `standing`
    taken out of it, with every other case green (PR 885, review). */
 test('an address of administration open to a visitor parts, even where the server answers as it owes', async () => {
-  const parted = await wherePart('visitor', false, [{ address: 'administracija/clanovi', own: [] }], async () => true, async () => 401)
+  const parted = await wherePart('visitor', false, [{ address: 'administracija/takmicari', own: [] }], async () => true, async () => 401)
 
-  assert.deepEqual(parted, ['/sr/administracija/clanovi is open to visitor, and needs.ts shuts every address of administration to anybody who is not staff'])
+  assert.deepEqual(parted, ['/sr/administracija/takmicari is open to visitor, and needs.ts shuts every address of administration to anybody who is not staff'])
 })
 
 test('an address of administration open to a member whose fee stands parts, and the message names him', async () => {
-  const parted = await wherePart('standing', true, [{ address: 'administracija/clanovi', own: [] }], async () => true, async () => 404)
+  const parted = await wherePart('standing', true, [{ address: 'administracija/takmicari', own: [] }], async () => true, async () => 404)
 
-  assert.deepEqual(parted, ['/sr/administracija/clanovi is open to standing, and needs.ts shuts every address of administration to anybody who is not staff'])
+  assert.deepEqual(parted, ['/sr/administracija/takmicari is open to standing, and needs.ts shuts every address of administration to anybody who is not staff'])
 })
 
 test('a door open to a moderator is not a part by that rule, which is for those who are not staff', async () => {
-  assert.deepEqual(await wherePart('moderator', true, [{ address: 'administracija/clanovi', own: [] }], async () => true, async () => 200), [])
+  assert.deepEqual(await wherePart('moderator', true, [{ address: 'administracija/takmicari', own: [] }], async () => true, async () => 200), [])
 })
 
 test('a door shut to a visitor and to a member whose fee stands is as it should be', async () => {
   for (const [role, signedIn] of [['visitor', false], ['standing', true]] as const) {
-    assert.deepEqual(await wherePart(role, signedIn, [{ address: 'administracija/clanovi', own: [] }], async () => false, async () => 0), [])
+    assert.deepEqual(await wherePart(role, signedIn, [{ address: 'administracija/takmicari', own: [] }], async () => false, async () => 0), [])
   }
 })
 
@@ -160,9 +160,9 @@ test('the allowance is of that route and of its query, and not of a route whose 
 })
 
 test('the allowance is of that screen and not of the route: the same request at another screen answered 200 behind a shut door parts', async () => {
-  const parted = await wherePart('moderator', true, [{ address: 'administracija/clanovi', own: [COMMENTS] }], async () => false, async () => 200, ALLOWED)
+  const parted = await wherePart('moderator', true, [{ address: 'administracija/takmicari', own: [COMMENTS] }], async () => false, async () => 200, ALLOWED)
 
-  assert.deepEqual(parted, [`/sr/administracija/clanovi is shut to moderator, and ${COMMENTS} answers 200 instead of 404`])
+  assert.deepEqual(parted, [`/sr/administracija/takmicari is shut to moderator, and ${COMMENTS} answers 200 instead of 404`])
 })
 
 test('the allowance is for a signed-in person: a visitor answered 200 where 401 is owed at that request still parts, and so does a 500', async () => {

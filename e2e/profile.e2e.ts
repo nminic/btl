@@ -44,7 +44,7 @@
  * two decisions at one instant (`VerificationDecisionConcurrencyTest`); the moderator's decision about a text that
  * changed under him (D2 measures it for the picture only); and the English screens.
  */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { WHAT_THIS_SCREEN_SENDS } from '../frontend/src/pages/member/myAccount.ts'
 import { whatItSaid } from './support/answers.ts'
 import { aMark, aPaidMember, aPictureOfNoise, theSuperadmin, type Member } from './support/league.ts'
@@ -66,7 +66,8 @@ import {
   theSourcesIn,
   theModeratorWithoutTheRight,
 } from './support/profile.ts'
-import { literally } from './support/reading.ts'
+import { literally, theRowWith } from './support/reading.ts'
+import { theRosterScreen, theWindow } from './support/roster.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
 import { press, quiet, shown, withVisits } from './support/visits.ts'
 import { words } from './support/words.ts'
@@ -104,10 +105,27 @@ const theWordsOnTheProfile = (page: Page) => page.getByRole('region', { name: wo
 const thePicturePanel = (page: Page) => page.getByRole('region', { name: words('picture.title'), exact: true })
 const theWordsPanel = (page: Page) => page.getByRole('region', { name: words('bio.title'), exact: true })
 
-/** The queue of racing profiles, and the card of one member's picture or words in it. */
-const THE_QUEUE = () => `${state.portal}/sr/administracija/verifikacija/trkacki-profil`
-const hisCard = (page: Page, member: Member, kind: 'photo' | 'bio') =>
-  page.getByRole('listitem').filter({ hasText: member.name }).filter({ hasText: words(`verification.body.${kind}`) })
+/**
+ * THE WINDOW OF MODERATION OVER THE SCREEN TAKMIČARI, and the card of one member's picture or words in it. Since phase 5d the
+ * queue „Trkački profil" is no screen of its own (owner, 22.12.2026, Q1: the old address leads on to the screen Takmičari): „Odobri
+ * fotografiju" and „Odobri biografiju" on the row of the member open a window over the table with the cards of that member alone
+ * (`RosterModeration`, which draws the very `PendingQueue` the screen was), so the window is opened again each time the case
+ * wants the page read afresh.
+ *
+ * <p>The screen is the superadmin's alone, so the one who decides here is the superadmin; what the moderator who holds only
+ * `queue:profiles` reads and is refused is asked of the routes below, which the screen does not change.
+ */
+async function opensHisCard(visit: Visit, member: Member, kind: 'photo' | 'bio'): Promise<Locator> {
+  const table = await theRosterScreen(visit, state, member.name)
+
+  await press(theRowWith(table, member.name).getByRole('button', { name: words(kind === 'photo' ? 'rosterScreen.approvePhoto' : 'rosterScreen.approveBio'), exact: true }))
+
+  const sheet = theWindow(visit.page, words('rosterScreen.moderationTitle', { name: member.name }))
+
+  await shown(sheet, 'the button of the row opened no window of moderation')
+
+  return sheet.getByRole('listitem').filter({ hasText: member.name }).filter({ hasText: words(`verification.body.${kind}`) })
+}
 
 /** What the page said that it should not have, but for the refusals the case itself provoked at one path. */
 function quietBut(visit: Visit, what: string, path: string) {
@@ -133,7 +151,7 @@ async function sendsThePicture(page: Page) {
 }
 
 /** What a moderator presses „Odobri" on, once the card says it may: a card holding a picture waits for it to load. */
-async function approves(moderator: Visit, card: ReturnType<typeof hisCard>) {
+async function approves(moderator: Visit, card: Locator) {
   const button = card.getByRole('button', { name: words('review.approve'), exact: true })
 
   await expect(button).toBeVisible({ timeout: 15_000 })
@@ -361,7 +379,7 @@ test('D2: a picture waits, three readers see three things, a second send and a m
   const shareBefore = (await thePreviewOf(state, member.memberNumber)).image
   const his = await aVisitorWith(browser, state, member.session)
   const visitor = await aVisitor(browser, state)
-  const checker = await aVisitorWith(browser, state, moderator.session)
+  const checker = await aVisitor(browser, state, 'superadmin')
 
   await withVisits([his, visitor, checker], async () => {
     await hisData(his)
@@ -438,21 +456,20 @@ test('D2: a picture waits, three readers see three things, a second send and a m
 
     /* THE MODERATOR'S DECISION IS ABOUT THE PICTURE HE SAW: he has the second on his screen, the member sends a
        third, and the approval of the second is refused; nothing is public. */
-    await open(checker, THE_QUEUE())
-    await expect(hisCard(checker.page, member, 'photo')).toHaveCount(1)
+    const waitingCard = await opensHisCard(checker, member, 'photo')
+
+    await expect(waitingCard).toHaveCount(1)
     await hisData(his)
     await choosesAPicture(his.page, third)
     expect((await sendsThePicture(his.page)).status()).toBeLessThan(300)
 
-    const stale = await approves(checker, hisCard(checker.page, member, 'photo'))
+    const stale = await approves(checker, waitingCard)
 
     expect(stale.status(), 'the approval of a picture the member has replaced went through').toBe(409)
     expect((await thePublicRecordOf(state, member.memberNumber))?.photo, 'a picture became public that nobody approved').toBeNull()
 
     /* NOW THE APPROVAL OF WHAT HE SEES, ON HIS CARD AND NOT ON THE FIRST ONE. */
-    await open(checker, THE_QUEUE())
-
-    const approved = await approves(checker, hisCard(checker.page, member, 'photo'))
+    const approved = await approves(checker, await opensHisCard(checker, member, 'photo'))
 
     expect(approved.status(), `what the approval answered: ${await whatItSaid(approved)}`).toBeLessThan(300)
 
@@ -533,7 +550,7 @@ test('D3: his words wait in the queue, a correction overwrites them, the profile
 
   const his = await aVisitorWith(browser, state, member.session)
   const visitor = await aVisitor(browser, state)
-  const checker = await aVisitorWith(browser, state, moderator.session)
+  const checker = await aVisitor(browser, state, 'superadmin')
 
   /** Writes his words on „Moji podaci" and presses „Pošalji". */
   async function writes(words_: string) {
@@ -575,9 +592,7 @@ test('D3: his words wait in the queue, a correction overwrites them, the profile
     await shown(theWordsPanel(his.page).getByText(words('bio.waitingNote')))
 
     /* THE APPROVAL, ON HIS CARD: the profile shows them, and the other member's words are still nobody's to read. */
-    await open(checker, THE_QUEUE())
-
-    const approved = await approves(checker, hisCard(checker.page, member, 'bio'))
+    const approved = await approves(checker, await opensHisCard(checker, member, 'bio'))
 
     expect(approved.status(), `what the approval answered: ${await whatItSaid(approved)}`).toBeLessThan(300)
     await hisProfile(visitor, member)
@@ -594,8 +609,7 @@ test('D3: his words wait in the queue, a correction overwrites them, the profile
     await shown(theWordsPanel(his.page).getByText(words('bio.waitingNote')))
 
     /* AN EMPTY TEXT FROM THE OTHER MEMBER, WHOSE WORDS ARE APPROVED NOW: they leave the profile at once, and nothing waits. */
-    await open(checker, THE_QUEUE())
-    expect((await approves(checker, hisCard(checker.page, before, 'bio'))).status()).toBeLessThan(300)
+    expect((await approves(checker, await opensHisCard(checker, before, 'bio'))).status()).toBeLessThan(300)
     expect((await thePublicRecordOf(state, before.memberNumber))?.bio).toBe(hers)
 
     const removed = await before.person.send('PUT', '/api/me', { bio: '' })

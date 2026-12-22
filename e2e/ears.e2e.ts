@@ -125,7 +125,7 @@ test('the visitor\'s own 401 is let through once for a loading, and a second one
 
     const before = visit.ears.heard().console.length
 
-    await visit.page.evaluate(() => fetch('/api/payments'))
+    await visit.page.evaluate(() => fetch('/api/roster'))
     await visit.page.waitForTimeout(300)
 
     expect(visit.ears.heard().console.length, 'a 401 of another address was let through').toBe(before + 1)

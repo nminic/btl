@@ -24,6 +24,7 @@ import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import { aFreshAddress, linksIn, theLetterTo } from './mailbox.ts'
 import { Person } from './portal.ts'
+import { theDueOn, theRoster, type Due } from './roster.ts'
 import { notMeasured, sessionsFolder } from './stack.ts'
 
 /** The superadmin is named by an address in the backend's settings (compose.e2e.yml), never made. */
@@ -170,18 +171,12 @@ async function signedIn(where: Where, email: string): Promise<Person> {
   return person
 }
 
-type Due = { competitorId: number; firstName: string; expected: number; currency: string }
-
+/** What the roster says somebody who has registered and not paid owes for the season on sale (`GET /api/roster`, phase 5d). */
 export async function theDueOf(admin: Person, firstName: string): Promise<Due> {
-  const read: unknown = (await admin.send('GET', '/api/payments')).json()
-  const accounts: unknown = typeof read === 'object' && read !== null && 'accounts' in read ? read.accounts : []
-  const found = (Array.isArray(accounts) ? accounts : []).find(
-    (one: unknown): one is Due =>
-      typeof one === 'object' && one !== null && 'firstName' in one && one.firstName === firstName,
-  )
+  const found = theDueOn(await theRoster(admin), firstName)
 
   if (found === undefined) {
-    throw notMeasured(`GET /api/payments does not list ${firstName}, who has just registered and not paid`)
+    throw notMeasured(`GET /api/roster does not show ${firstName}, who has just registered and not paid, as owing the season on sale`)
   }
 
   return found
