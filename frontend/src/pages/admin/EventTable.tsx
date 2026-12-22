@@ -21,7 +21,7 @@ import { useSession } from '../../session/useSession'
 import { dropWhatAnEventTakesWithIt } from '../whatAnEventTakesWithIt'
 import { CommentsWindow, RunWindow } from './EventTableWork'
 import { GroupReview } from './GroupReview'
-import { scopeOf, type Scope } from './groupReviewRules'
+import { nonEmpty, scopeOf, type GroupTask, type NonEmpty, type Scope } from './groupReviewRules'
 import {
   addressWithView,
   byAge,
@@ -582,9 +582,13 @@ function TheList({
      the kinds chosen and the search, over every page and not only the one drawn (the plan, §1), frozen when the window
      opens. The button is drawn only where something of it may go into a group (question 4: „„Odobri sve” se ne crta kad
      nijedna stavka nije podobna”). */
-  const [group, setGroup] = useState<{ scope: Scope; ids: ReadonlySet<string> } | null>(null)
+  const [group, setGroup] = useState<{
+    scope: { fit: NonEmpty<GroupTask>; barred: Scope['barred'] }
+    ids: ReadonlySet<string>
+  } | null>(null)
   const inAction = workOrder(actionLines)
-  const mayGroup = view === 'action' && work !== null && scopeOf(inAction, races, results).fit.length > 0
+  const scopeNow = scopeOf(inAction, races, results)
+  const fitNow = scopeNow.fit
   /* What came into the work list while the window stood, of the kinds and the search it was opened with (the plan, §1:
      „Stavka koja stigne dok je prozor otvoren ne ulazi u ovaj pregled”). */
   const arrived = group === null ? 0 : inAction.filter((task) => !group.ids.has(task.item.id)).length
@@ -703,12 +707,12 @@ function TheList({
               onChange={(typed) => onTerm(typed.target.value)}
             />
           </label>
-          {mayGroup && (
+          {view === 'action' && nonEmpty(fitNow) && (
             <button
               type="button"
               className="button button--secondary"
               onClick={() =>
-                setGroup({ scope: scopeOf(inAction, races, results), ids: new Set(inAction.map((task) => task.item.id)) })
+                setGroup({ scope: { fit: fitNow, barred: scopeNow.barred }, ids: new Set(inAction.map((task) => task.item.id)) })
               }
             >
               {t('groupReview.open')}

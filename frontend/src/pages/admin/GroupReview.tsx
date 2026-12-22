@@ -12,16 +12,19 @@ import { useSession } from '../../session/useSession'
 import type { Answer } from '../account/askTheServer'
 import { overall, rated } from '../event/overall'
 import { cardPictureOf, mayApprove, pictureKey, type Outcome as PictureOutcome, type Outcomes } from './cardPicture'
-import { countedFor, figureOf, seasonSentenceOf, type EventTask, type EventTaskKind } from './eventWork'
+import { EVENT_TASKS, figureOf, seasonSentenceOf, type EventTask } from './eventWork'
 import {
   ALREADY_DECIDED,
-  groupsOf,
+  countedWords,
+  layOut,
   prepared,
   readyIn,
   sendAll,
+  standing,
   type Barred,
   type GroupTask,
   type Mark,
+  type NonEmpty,
   type Outcome,
   type Scope,
 } from './groupReviewRules'
@@ -41,32 +44,8 @@ import './GroupReview.css'
  * window and nowhere else (the plan, §6: „pripremljen izbor se gubi”).
  */
 
-/** What a review holds of one item it can show: its task, frozen with what the administrator saw (the plan, §1). */
-type Shown = GroupTask
-
-/** One group of whole items: its kind, the items, and its place among the groups of that kind. */
-type Group = { kind: EventTaskKind; ids: string[]; nth: number; of: number }
-
 /** The step the window stands on. */
 type Step = { at: 'groups' } | { at: 'confirm' } | { at: 'outcome' }
-
-/**
- * THE GROUPS, KIND BY KIND, by the measured height of each item and the room the window gives (the plan, §2). An item not
- * measured yet counts as nothing, so the first drawing holds a kind in one group and the measuring that follows splits it.
- */
-function groupsFrom(fit: readonly Shown[], heights: ReadonlyMap<string, number>, room: number): Group[] {
-  const kinds = [...new Set(fit.map((task) => task.kind))]
-
-  return kinds.flatMap((kind) => {
-    const ids = fit.filter((task) => task.kind === kind).map((task) => task.item.id)
-    const split = groupsOf(
-      ids.map((id) => heights.get(id) ?? 0),
-      room,
-    )
-
-    return split.map((places, nth) => ({ kind, ids: places.map((at) => ids[at] ?? ''), nth: nth + 1, of: split.length }))
-  })
-}
 
 /** The words an item is named by, to a screen reader and in the lists of the confirmation and the outcome. */
 function nameOf(task: EventTask, t: (key: string, params?: Record<string, string | number>) => string): string {
@@ -84,8 +63,8 @@ export function GroupReview({
   frozen,
   onClose,
 }: {
-  /** What this review holds, frozen at its opening. */
-  scope: Scope
+  /** What this review holds, frozen at its opening; it is opened only where one item at least may go into a group. */
+  scope: { fit: NonEmpty<GroupTask>; barred: Scope['barred'] }
   /** How many tasks of the same kinds and search came into the work list while the window stood. */
   arrived: number
   /** Every approved result, which a correction is read against; never nothing here, since a correction without it is barred. */
@@ -101,8 +80,8 @@ export function GroupReview({
   const [step, setStep] = useState<Step>({ at: 'groups' })
   /* The first item of the group on the screen, which a new measuring keeps on the screen (the plan, „Promena veličine
      prozora: grupe se slažu iznova, ali pripremljene i preskočene ostaju vezane za stavku”). */
-  const [anchor, setAnchor] = useState<string | null>(fit[0]?.item.id ?? null)
-  const [heights, setHeights] = useState<ReadonlyMap<string, number>>(new Map())
+  const [anchor, setAnchor] = useState<string | null>(null)
+  const [heights, setHeights] = useState<ReadonlyMap<string, number | undefined>>(new Map())
   const [room, setRoom] = useState(0)
   /* What became of every picture of a proof, by the picture, as its own element said (`cardPicture.ts`); a ref beside it
      for the sending, which asks it at each turn. */
@@ -115,6 +94,8 @@ export function GroupReview({
   const [outcomes, setOutcomes] = useState<ReadonlyMap<string, Outcome>>(new Map())
   const [broke, setBroke] = useState<Exclude<Answer, { got: 'done' }> | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
+  /* Every item as it is drawn, by its key, which is what is measured. */
+  const itemsDrawn = useRef(new Map<string, HTMLLIElement | null>())
 
   const reportTheProof = useCallback((id: string, photoId: number, outcome: PictureOutcome) => {
     setProofs((were) => {
@@ -126,19 +107,14 @@ export function GroupReview({
     })
   }, [])
 
-  const groups = groupsFrom(fit, heights, room)
-  const at = Math.max(
-    0,
-    groups.findIndex((group) => anchor !== null && group.ids.includes(anchor)),
-  )
-  const group = groups[at]
-  const byId = new Map(fit.map((task) => [task.item.id, task]))
-  /** Whether an item may be made ready now: its picture, where it has one, has arrived (`mayApprove`). */
-  const seen = (id: string): boolean => {
-    const task = byId.get(id)
-
-    return task !== undefined && mayApprove(cardPictureOf(task.item, proofs))
-  }
+  /* THE GROUPS, kind by kind, by the measured height of each item and the room the window gives (the plan, §2). An item
+     not measured yet counts as nothing, so the first drawing holds a kind in one group and the measuring that follows
+     splits it. */
+  const groups = layOut(fit, (id) => heights.get(id) ?? 0, room)
+  const { at, group, before, after } = standing(groups, anchor)
+  /** The items that may be made ready now: their picture, where they have one, has arrived (`mayApprove`). */
+  const seenNow = new Set(fit.filter((task) => mayApprove(cardPictureOf(task.item, proofs))).map((task) => task.item.id))
+  const seen = (id: string): boolean => seenNow.has(id)
   const ready = fit.filter((task) => marks.get(task.item.id) === 'prepared')
   const skipped = fit.filter((task) => marks.get(task.item.id) === 'skipped')
   const unprepared = fit.filter((task) => marks.get(task.item.id) === undefined)
@@ -154,8 +130,7 @@ export function GroupReview({
     }
 
     const nextRoom = box.clientHeight
-    const items = [...box.querySelectorAll<HTMLElement>('[data-group-item]')]
-    const measured = new Map(items.map((one) => [one.dataset.groupItem ?? '', one.getBoundingClientRect().height]))
+    const measured = new Map([...itemsDrawn.current].map(([id, one]) => [id, one?.getBoundingClientRect().height]))
 
     setRoom((was) => (was === nextRoom ? was : nextRoom))
     setHeights((was) =>
@@ -172,15 +147,10 @@ export function GroupReview({
       return
     }
 
-    const box = scroller.current
     const watching = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
 
-    if (box !== null && watching !== null) {
-      watching.observe(box)
-
-      for (const one of box.querySelectorAll('[data-group-item]')) {
-        watching.observe(one)
-      }
+    for (const one of [scroller.current, ...itemsDrawn.current.values()].filter((box) => box !== null)) {
+      watching?.observe(one)
     }
 
     window.addEventListener('resize', measure)
@@ -194,32 +164,12 @@ export function GroupReview({
 
   /** „Pregledane (N), dalje”: the group made ready, and the next group, or the confirmation after the last. */
   function onward() {
-    if (group === undefined) {
-      return
-    }
-
     setMarks(prepared(group.ids, marks, seen))
 
-    const next = groups[at + 1]
-
-    if (next === undefined) {
+    if (after === null) {
       setStep({ at: 'confirm' })
     } else {
-      setAnchor(next.ids[0] ?? null)
-    }
-  }
-
-  function back() {
-    if (step.at === 'confirm') {
-      setStep({ at: 'groups' })
-
-      return
-    }
-
-    const before = groups[at - 1]
-
-    if (before !== undefined) {
-      setAnchor(before.ids[0] ?? null)
+      setAnchor(after.ids[0])
     }
   }
 
@@ -243,7 +193,7 @@ export function GroupReview({
    * a comment was published, and the list read again where an answer says it is stale.
    */
   async function send(items: readonly GroupTask[]) {
-    if (outstanding.current || items.length === 0) {
+    if (outstanding.current) {
       return
     }
 
@@ -297,18 +247,12 @@ export function GroupReview({
 
   /** S opens the picture of the item the focus stands in (question 7); no other letter does anything here. */
   function onKey(pressed: KeyboardEvent<HTMLDivElement>) {
-    if (pressed.repeat || pressed.altKey || pressed.ctrlKey || pressed.metaKey) {
-      return
-    }
+    const picture = document.activeElement
+      ?.closest('[data-group-item]')
+      ?.querySelector<HTMLElement>(`[data-key="${KEY.picture.toLowerCase()}"]`)
+    const plain = !pressed.repeat && !pressed.altKey && !pressed.ctrlKey && !pressed.metaKey
 
-    if (pressed.key.toLowerCase() !== KEY.picture.toLowerCase()) {
-      return
-    }
-
-    const item = document.activeElement?.closest('[data-group-item]')
-    const picture = item?.querySelector<HTMLElement>(`[data-key="${KEY.picture.toLowerCase()}"]`)
-
-    if (picture !== null && picture !== undefined) {
+    if (plain && pressed.key.toLowerCase() === KEY.picture.toLowerCase() && picture != null) {
       pressed.preventDefault()
       picture.click()
     }
@@ -329,7 +273,9 @@ export function GroupReview({
     )
   }
 
-  const kindsInScope = [...new Set([...fit, ...barred.map((one) => one.task)].map((task) => task.kind))]
+  /* The kinds of the review in the order of the work list's own choices, whichever of them the barred alone bring. */
+  const present = new Set([...fit, ...barred.map((one) => one.task)].map((task) => task.kind))
+  const kindsInScope = EVENT_TASKS.filter((kind) => present.has(kind))
   /** The lines of „Ne može u grupu”: what was barred at the opening, and what could not be made ready since. */
   const cannot: { key: string; line: string }[] = [
     ...barred.map(({ task, why }: { task: EventTask; why: Barred }) => ({
@@ -386,7 +332,7 @@ export function GroupReview({
 
   let body: ReactNode
 
-  if (step.at === 'groups' && group !== undefined) {
+  if (step.at === 'groups') {
     const count = readyIn(group.ids, marks, seen)
     const allSkipped = group.ids.every((id) => marks.get(id) === 'skipped')
 
@@ -408,6 +354,13 @@ export function GroupReview({
               return (
                 <li
                   key={task.item.id}
+                  ref={(drawn) => {
+                    itemsDrawn.current.set(task.item.id, drawn)
+
+                    return () => {
+                      itemsDrawn.current.delete(task.item.id)
+                    }
+                  }}
                   data-group-item={task.item.id}
                   className={here ? 'group-review__item' : 'group-review__item group-review__item--away'}
                   aria-hidden={here ? undefined : true}
@@ -429,8 +382,8 @@ export function GroupReview({
           </ul>
         </div>
         <div className="group-review__answers">
-          {at > 0 && (
-            <button type="button" className="button button--secondary" onClick={back}>
+          {before !== null && (
+            <button type="button" className="button button--secondary" onClick={() => setAnchor(before.ids[0])}>
               {t('groupReview.back')}
             </button>
           )}
@@ -480,8 +433,8 @@ export function GroupReview({
             className="button button--secondary"
             aria-disabled={sending ? true : undefined}
             onClick={() => {
-              if (!sending) {
-                back()
+              if (!outstanding.current) {
+                setStep({ at: 'groups' })
               }
             }}
           >
@@ -493,7 +446,7 @@ export function GroupReview({
             className="button button--primary"
             aria-disabled={sending || ready.length === 0 ? true : undefined}
             onClick={() => {
-              if (!sending && ready.length > 0) {
+              if (ready.length > 0) {
                 void send(ready)
               }
             }}
@@ -504,10 +457,15 @@ export function GroupReview({
       </>
     )
   } else {
-    const sent = fit.filter((task) => outcomes.has(task.item.id))
-    const notSent = sent.filter((task) => outcomes.get(task.item.id)?.got === 'notSent')
+    /* Every item sent, or not sent, with what became of it; a skipped item was never among them. */
+    const sent = fit.flatMap((task) => {
+      const outcome = outcomes.get(task.item.id)
+
+      return outcome === undefined ? [] : [{ task, outcome }]
+    })
+    const notSent = sent.filter((one) => one.outcome.got === 'notSent').map((one) => one.task)
     const kinds = (['approved', 'decided', 'gone', 'refused', 'notSent'] as const).flatMap((got) => {
-      const count = sent.filter((task) => outcomes.get(task.item.id)?.got === got).length
+      const count = sent.filter((one) => one.outcome.got === got).length
 
       return count === 0 ? [] : [{ got, count }]
     })
@@ -523,17 +481,13 @@ export function GroupReview({
           ))}
         </p>
         <ul className="group-review__outcomes">
-          {sent.map((task) => {
-            const outcome = outcomes.get(task.item.id)
-
-            return outcome === undefined ? null : (
-              <li key={task.item.id}>
-                <span className="group-review__outcome-name">{nameOf(task, t)}</span>
-                <span className={`group-review__got group-review__got--${outcome.got}`}>{t(`groupReview.got.${outcome.got}`)}</span>
-                <OutcomeWords outcome={outcome} />
-              </li>
-            )
-          })}
+          {sent.map(({ task, outcome }) => (
+            <li key={task.item.id}>
+              <span className="group-review__outcome-name">{nameOf(task, t)}</span>
+              <span className={`group-review__got group-review__got--${outcome.got}`}>{t(`groupReview.got.${outcome.got}`)}</span>
+              <OutcomeWords outcome={outcome} />
+            </li>
+          ))}
         </ul>
         <p className="group-review__hint">{t('groupReview.staysNote')}</p>
         {notSent.length > 0 && (
@@ -543,9 +497,7 @@ export function GroupReview({
               className="button button--primary"
               aria-disabled={sending ? true : undefined}
               onClick={() => {
-                if (!sending) {
-                  void send(notSent)
-                }
+                void send(notSent)
               }}
             >
               {t('groupReview.retry', { count: notSent.length })}
@@ -681,7 +633,6 @@ function RunFacts({
   const figures = task.counted
   const timed = raceKind(one.raceKind) === 'time'
   const link = outsideLink(one.link)
-  const counted = results === null ? undefined : countedFor(one, results)
   const season = seasonSentenceOf(task.day, frozen)
 
   return (
@@ -700,7 +651,7 @@ function RunFacts({
         {task.kind === 'correction' ? (
           <>
             <dt>{t('eventTable.work.counted')}</dt>
-            <dd>{counted === undefined ? t('eventTable.work.notRead') : figureOf(one.raceKind, counted, locale)}</dd>
+            <dd>{countedWords(one, results, locale, t('eventTable.work.notRead'))}</dd>
             <dt>{t('eventTable.work.asked')}</dt>
             <dd>{figureOf(one.raceKind, figures, locale)}</dd>
           </>

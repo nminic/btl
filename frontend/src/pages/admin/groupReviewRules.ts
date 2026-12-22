@@ -1,7 +1,7 @@
 import type { Race, Result } from '../../data/types'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { isTheSessionEnded } from '../account/serverWords'
-import { authorHasAResult, byAge, countedFor, EVENT_TASKS, type CommentTask, type EventTask, type RunTask } from './eventWork'
+import { authorHasAResult, byAge, countedFor, EVENT_TASKS, figureOf, type CommentTask, type EventTask, type EventTaskKind, type RunTask } from './eventWork'
 import { anApproval, decisionPath, namingTheProof, type Answered } from './verificationWrites'
 
 /*
@@ -83,47 +83,112 @@ export function scopeOf(tasks: readonly EventTask[], races: readonly Race[], res
   for (const task of inReviewOrder(tasks)) {
     const why = barredOf(task, races, results)
 
-    if (why !== null) {
-      barred.push({ task, why })
-    } else if (task.kind !== 'newRace') {
+    if (why === null) {
       fit.push(task)
+    } else {
+      barred.push({ task, why })
     }
   }
 
   return { fit, barred }
 }
 
+/** A list that holds one at least, which is what a review, a kind of it and a group of it always are. */
+export type NonEmpty<T> = [T, ...T[]]
+
+/** Whether a list holds one at least, said to the compiler so what follows needs no question of its own. */
+export function nonEmpty<T>(list: readonly T[]): list is NonEmpty<T> {
+  return list.length > 0
+}
+
+function mapEvery<T, U>(list: readonly [T, ...T[]], make: (one: T) => U): NonEmpty<U> {
+  const [first, ...rest] = list
+
+  return [make(first), ...rest.map(make)]
+}
+
 /**
  * GROUPS OF WHOLE ITEMS, as many as the room holds (the plan, §2: „onoliko celih stavki koliko stane u njegovu visinu …
  * Stavka se nikad ne seče na dve grupe. Stavka koja je sama viša od prozora … stoji sama u svojoj grupi”).
  *
- * @param heights the height of each item of one kind, in the order of the review
- * @param room    the height the window gives a group
- * @return the items of each group, by their place in `heights`
+ * @param heightOf the height of an item as the window measured it
+ * @param room     the height the window gives a group
  */
-export function groupsOf(heights: readonly number[], room: number): number[][] {
-  const groups: number[][] = []
-  let open: number[] = []
-  let taken = 0
+export function groupsOf<T>(items: readonly [T, ...T[]], heightOf: (one: T) => number, room: number): NonEmpty<NonEmpty<T>> {
+  const [first, ...rest] = items
+  let open: NonEmpty<T> = [first]
+  let taken = heightOf(first)
+  const groups: NonEmpty<NonEmpty<T>> = [open]
 
-  heights.forEach((height, at) => {
-    if (open.length > 0 && taken + height > room) {
+  for (const one of rest) {
+    const height = heightOf(one)
+
+    if (taken + height > room) {
+      open = [one]
       groups.push(open)
-      open = []
-      taken = 0
+      taken = height
+    } else {
+      open.push(one)
+      taken += height
     }
-
-    open.push(at)
-    taken += height
-  })
-
-  if (open.length > 0) {
-    groups.push(open)
   }
 
   return groups
 }
 
+/** One group of a review: its kind, its items, and its place among the groups of that kind. */
+export type Group = { kind: EventTaskKind; ids: NonEmpty<string>; nth: number; of: number }
+
+/**
+ * THE GROUPS OF A REVIEW, kind by kind (question 3: „grupa nikad ne meša vrste”), each kind split by the room. The items
+ * come in the order of the review (`scopeOf`), so a kind is one run of them.
+ */
+export function layOut(fit: readonly [GroupTask, ...GroupTask[]], heightOf: (id: string) => number, room: number): NonEmpty<Group> {
+  const [first, ...rest] = fit
+  let kind: NonEmpty<GroupTask> = [first]
+  const kinds: NonEmpty<NonEmpty<GroupTask>> = [kind]
+
+  for (const one of rest) {
+    if (one.kind === kind[0].kind) {
+      kind.push(one)
+    } else {
+      kind = [one]
+      kinds.push(kind)
+    }
+  }
+
+  const [head, ...tail] = mapEvery(kinds, (one) => {
+    const split = groupsOf(one, (task) => heightOf(task.item.id), room)
+
+    return mapEvery(split, (group): Group => ({
+      kind: one[0].kind,
+      ids: mapEvery(group, (task) => task.item.id),
+      nth: split.indexOf(group) + 1,
+      of: split.length,
+    }))
+  })
+
+  return tail.reduce<NonEmpty<Group>>((all, groups) => [...all, ...groups], head)
+}
+
+/**
+ * WHERE THE REVIEW STANDS: the group that holds the item the window keeps on the screen (the plan, „Promena veličine
+ * prozora: grupe se slažu iznova, ali pripremljene i preskočene ostaju vezane za stavku”), the first group where none is
+ * kept yet, and the groups on either side of it.
+ */
+export function standing(groups: NonEmpty<Group>, anchor: string | null): { at: number; group: Group; before: Group | null; after: Group | null } {
+  const group = groups.find((one) => anchor !== null && one.ids.includes(anchor)) ?? groups[0]
+  const at = groups.indexOf(group)
+
+  return { at, group, before: groups[at - 1] ?? null, after: groups[at + 1] ?? null }
+}
+
+/** What a correction says is counted now: the counted result, or that it is not among those read. */
+export function countedWords(run: RunTask['item'], results: readonly Result[] | null, locale: string, notRead: string): string {
+  const counted = results === null ? undefined : countedFor(run, results)
+
+  return counted === undefined ? notRead : figureOf(run.raceKind, counted, locale)
+}
 /** What the administrator has done with an item of a group: passed it over, or let it be made ready. Nothing is neither. */
 export type Mark = 'skipped' | 'prepared'
 
