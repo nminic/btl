@@ -199,6 +199,25 @@ describe('the way to propose a team', () => {
     expect(screen.queryByLabelText(/Naziv tima/)).toBeNull()
   })
 
+  /* FROM 1 JANUARY TO 31 MARCH A MEMBER WITH NO TEAM MAY FOUND ONE (owner, 22.12.2026, PDL P13, the
+     additions to „Od 1. januara do 31. marta član koji nema tim sme da uđe u tim”), so on 10 February
+     2027 the address is the form, and on 1 April it sends him to the front page. */
+  it.each([
+    ['2027-02-10', true],
+    ['2027-04-01', false],
+  ])('on %s the address is the form for a member with no team: %s', async (day, open) => {
+    const { router } = renderAt('/sr/novi-tim', 'competitor', '000002', undefined, day)
+
+    if (open) {
+      expect(await screen.findByLabelText(/Naziv tima/)).toBeVisible()
+    } else {
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe('/sr')
+      })
+      expect(screen.queryByLabelText(/Naziv tima/)).toBeNull()
+    }
+  })
+
   it('is not offered outside the transfer window, and the address is not a page then either', async () => {
     /* A team is founded from 15 October to 31 December (owner, 05.09.2026), the same
        window every other change of team is asked in. Read on a day in September: the
