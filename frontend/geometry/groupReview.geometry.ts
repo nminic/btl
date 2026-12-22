@@ -245,7 +245,14 @@ const EVERY_SCREEN: typeof SCREENS = [
   { at: { width: 360, text: 100, height: 812 }, path: '/en/', open: 'Approve all', onward: /^(Reviewed \(\d+\), next|Next)$/, approve: /^Approve all reviewed \(6\)/ },
   { at: { width: 360, text: 200, height: 812 }, path: '/sr/', open: 'Odobri sve', onward: /^(Pregledane \(\d+\), dalje|Dalje)$/, approve: /^Odobri sve pregledane/ },
 ]
-const TEAM_SCREENS = EVERY_SCREEN.map((one) => ({ ...one, path: `${one.path.slice(0, 4)}administracija/timovi?prikaz=akcija` }))
+/* A desktop as low as 600px, so the page behind the window scrolls and draws the scrollbar a reader has: the harness
+   measures nothing without one, and the list of the teams that wait ends above 800px since the bar of the
+   administration lost its second section (phase 5d of „Takmičari”). */
+const TEAM_SCREENS = EVERY_SCREEN.map((one) => ({
+  ...one,
+  at: one.at.width >= 1000 ? { ...one.at, height: 600 } : one.at,
+  path: `${one.path.slice(0, 4)}administracija/timovi?prikaz=akcija`,
+}))
 
 for (const { at, path, open, onward, approve } of TEAM_SCREENS) {
   test(`the group review of the teams holds whole items and circles of one size, ${path.slice(1, 3)}, at ${label(at)}`, async ({ open: openThe }) => {
