@@ -183,6 +183,9 @@ function TheBio({ me, waitingOpening }: { me: Competitor; waitingOpening: string
        `competitor.bio`, which `/api/competitors` carries on every row. Narrowed to the one resource each
        road really spoils: nothing else about this visit went stale. */
     clearResourceCache(asked === '' ? 'competitors' : 'verification')
+    /* And both spoil the list of „Takmičari”: its row says whether his words wait, stand or are none, and the number in the
+       header counts who waits. */
+    clearResourceCache('roster')
 
     setAnswer(answered)
     setJustDid(asked === '' ? 'removed' : 'sent')

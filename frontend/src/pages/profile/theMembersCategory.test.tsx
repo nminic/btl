@@ -1,5 +1,6 @@
 import { configure, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { timesDropped } from '../../data/client'
 import sr from '../../i18n/sr.json'
 import { moderatorWith, renderAt } from '../../test/render'
 import { answeringCategory, refused, serverThat, type Asked, type CategoryAnswered } from '../../test/serverAnswers'
@@ -116,9 +117,12 @@ describe('the choice of a member’s category on his card', () => {
     expect(beginners).not.toBeChecked()
     expect(within(box).queryByText(/nije dostupna/)).toBeNull()
 
+    const dropped = timesDropped('roster')
+
     await user.click(beginners)
 
     await waitFor(() => expect(beginners).toBeChecked())
+    expect(timesDropped('roster'), 'the list of „Takmičari” was not dropped after the choice').toBe(dropped + 1)
 
     const writes = asked.filter((one) => one.init?.method === 'PUT')
 

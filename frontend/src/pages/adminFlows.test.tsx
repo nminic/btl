@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import sr from '../i18n/sr.json'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { timesDropped } from '../data/client'
 import { JUNIOR, PRICES, PROCESSING_FEE_EUR } from '../data/pricing'
 import servedPrices from '../test/mock/pricing.json'
 import { refused, serverThat } from '../test/serverAnswers'
@@ -537,12 +538,17 @@ describe('the price list', () => {
     )
 
     try {
+      const dropped = timesDropped('roster')
+
       await theEarlyBandIsChangedTo('33', user)
 
       const sent = must(
         asked.find((one) => one.init?.method === 'PUT'),
         'the request that changed the price',
       )
+
+      /* What every row of „Takmičari” owes is worked out from this price. */
+      await waitFor(() => expect(timesDropped('roster'), 'the list of „Takmičari” was not dropped').toBe(dropped + 1))
 
       /* THE ADDRESS CARRIES THE KEY OF THE ROW AND NOT A NUMBER. `GET /api/pricing`
          answers no `id` at all, and `price_row_key_unique` already says the key names one

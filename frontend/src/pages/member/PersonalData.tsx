@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { clearResourceCache } from '../../data/client'
 import { FormRenderer } from '../../forms/FormRenderer'
 import { valuesFor } from '../../forms/records'
 import type { FormValues } from '../../forms/types'
@@ -141,6 +142,8 @@ export function PersonalData({ me }: { me: MyData }) {
        here would claim the server kept a box this request never named. */
     if (answered.got === 'done') {
       setStanding((before) => ({ ...before, ...changed }))
+      /* The row of „Takmičari” carries his city, his phone and his wish for Viber. */
+      clearResourceCache('roster')
     }
 
     setAnswer(answered)

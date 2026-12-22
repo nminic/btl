@@ -354,6 +354,8 @@ function ThePicture({ me, pictures }: { me: Competitor; pictures: MyPictures }) 
        `data/client.ts` fetches a resource once per visit, so a moderator who had already
        opened the queue held the list from before this upload and never saw the row at all. */
     clearResourceCache('verification')
+    /* Nor in the list of „Takmičari”, whose row says his picture waits. */
+    clearResourceCache('roster')
 
     /* AND WHAT STANDS ON THIS SCREEN IS NOW WHAT THE SERVER ACCEPTED: the picture waits, with the
        circle that was sent. The next press measures against that and not against what the screen was

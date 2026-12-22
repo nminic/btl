@@ -136,6 +136,8 @@ export function useTheCategoryAt(
         }
 
         clearResourceCache('competitors')
+        /* And the list of „Takmičari”, whose row names his category of every season. */
+        clearResourceCache('roster')
       }
     }
 

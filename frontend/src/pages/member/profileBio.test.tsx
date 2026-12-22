@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { Competitor } from '../../data/types'
-import { clearResourceCache } from '../../data/client'
+import { clearResourceCache, timesDropped } from '../../data/client'
 import { must } from '../../test/at'
 import { measurePicture } from '../../test/picture'
 import { renderAt } from '../../test/render'
@@ -820,11 +820,13 @@ describe('the words a member wrote about themselves, changed later', () => {
 
       const queueBefore = counted('verification')
       const listBefore = counted('competitors')
+      const rosterBefore = timesDropped('roster')
 
       await user.clear(await box())
       await user.type(await box(), 'Nova rečenica o sebi.')
       await user.click((await panelFor()).getByRole('button', { name: 'Pošalji' }))
       await (await panelFor()).findByText(sr.bio.waitingNote)
+      expect(timesDropped('roster'), 'the list of „Takmičari” was not dropped after a text').toBe(rosterBefore + 1)
 
       /* Read by walking to the queue, because dropping a name is only half of it: what the
          name is FOR is that somebody asks again. */
@@ -842,10 +844,12 @@ describe('the words a member wrote about themselves, changed later', () => {
       await panelFor()
 
       const listBeforeRemoval = counted('competitors')
+      const rosterBeforeRemoval = timesDropped('roster')
 
       await user.clear(await box())
       await user.click((await panelFor()).getByRole('button', { name: 'Pošalji' }))
       await (await panelFor()).findByText(sr.account.saved)
+      expect(timesDropped('roster'), 'the list of „Takmičari” was not dropped after a removal').toBe(rosterBeforeRemoval + 1)
 
       await router.navigate('/sr/takmicari')
       await screen.findByRole('heading', { level: 1, name: 'Takmičari' })

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { configure, screen, waitFor, within } from '@testing-library/react'
+import { timesDropped } from '../../data/client'
 import { describe, expect, it } from 'vitest'
 import { must } from '../../test/at'
 import { measurePicture } from '../../test/picture'
@@ -329,7 +330,10 @@ describe('a picture sent for a decision', () => {
     const server = theServer()
 
     try {
+      const dropped = timesDropped('roster')
       const router = await send(user, THE_QUEUE)
+
+      expect(timesDropped('roster'), 'the list of „Takmičari” was not dropped after the picture').toBe(dropped + 1)
 
       await router.navigate(THE_QUEUE)
       await screen.findByRole('list', { name: /Čeka/ })
