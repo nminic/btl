@@ -274,6 +274,25 @@ describe('members of a team moved by the administration', () => {
     server.stop()
   }, SLOW)
 
+  /* FROM 1 JANUARY TO 31 MARCH A MEMBER WITH NO TEAM IS ADDED FOR THE SEASON BEING RUN (owner, 22.12.2026,
+     PDL P13), so on 10 February 2027 the season he has not paid is 2027 and not 2028. */
+  it('names the season being run when the route refuses the fee on 10 February', async () => {
+    const server = serving(() => refused('theSeasonIsNotPaid', 409))
+    const user = setupUser()
+    renderAt('/sr/administracija/timovi', 'superadmin', null, undefined, '2027-02-10')
+
+    const panel = await openTheTeam(user)
+    const box = within(panel).getByRole('combobox', { name: 'Član koga dodaješ' })
+
+    await user.type(box, 'Časlav')
+    await user.click(screen.getByRole('option', { name: 'Časlav Radenković (000005)' }))
+    await user.click(within(panel).getByRole('button', { name: 'Dodaj člana' }))
+
+    expect(await within(panel).findByRole('alert')).toHaveTextContent('Taj član nije platio članarinu za sezonu 2027.')
+
+    server.stop()
+  }, SLOW)
+
   it('says heIsNotInTheTeam when a member pressed on has already gone', async () => {
     const server = serving(() => refused('heIsNotInTheTeam', 409))
     const user = setupUser()

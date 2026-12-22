@@ -401,6 +401,39 @@ describe('what the invitation does', () => {
     expect(clubLine()).toContain('U timu Dunavski trkači od 2027.')
   }, SEVERAL_SCREENS)
 
+  /* FROM 1 JANUARY TO 31 MARCH A MEMBER WITH NO TEAM MAY ENTER ONE, FOR THE SEASON BEING RUN (owner,
+     22.12.2026, PDL P13: „Od 1. januara do 31. marta član koji nema tim sme da uđe u tim”; „Ako uđe,
+     upisuju se bodovi do tada novom timu u toj godini”). Asked in the window and answered on 10
+     February 2027: „Prihvati” is offered, and he runs for the club from 2027, not from 2028. */
+  it('is accepted on 10 February for the season being run', async () => {
+    const user = setupUser()
+    const { router } = renderAt(
+      FREE,
+      'competitor',
+      '000007',
+      undefined,
+      IN_WINDOW,
+      <>
+        <Invite from={DUNAV} who="000002" />
+        <Become who="000002" />
+        <Day on="2027-02-10" />
+      </>,
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'pozovi 000002 u tim 1' }))
+    await user.click(screen.getByRole('button', { name: 'postani 000002' }))
+    await user.click(screen.getByRole('button', { name: 'danas je 2027-02-10' }))
+    await openTheInvitation(user)
+    await user.click(await screen.findByRole('button', { name: 'Prihvati' }))
+
+    expect(await screen.findByText(/Prihvatio si ovaj poziv/)).toBeVisible()
+
+    await router.navigate(FREE)
+
+    expect(await screen.findByRole('heading', { level: 1, name: /Relja Momčilović/ })).toBeVisible()
+    expect(clubLine()).toContain('U timu Dunavski trkači od 2027.')
+  }, SEVERAL_SCREENS)
+
   /**
    * AND A WOMAN WHO ACCEPTS IS TOLD "Prihvatila si" (PDL P18, 18.10.2026, „I rečenice „Prihvatio/la
    * si…” i „…poslao/la…” biraju reč po polu člana koji čita"). The walk above has a man accept and

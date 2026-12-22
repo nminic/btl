@@ -1023,6 +1023,25 @@ describe('answering a served invitation into a team', () => {
   )
 
   it(
+    'names the season being run in the refusal of the fee on 10 February',
+    async () => {
+      const user = setupUser()
+
+      /* FROM 1 JANUARY TO 31 MARCH A MEMBER WITH NO TEAM ENTERS FOR THE SEASON BEING RUN (owner,
+         22.12.2026, PDL P13), so the season this refusal names on 10 February 2027 is 2027. */
+      aServerWhere(waitingWhere(), () => refused('theSeasonIsNotPaid', 409))
+      await openTheQuestion('2027-02-10')
+
+      await user.click(theAcceptButton())
+
+      expect(
+        await screen.findByText(sr.teams.joinWhenPaid.replace('{season}', '2027')),
+      ).toBeVisible()
+    },
+    SLOW,
+  )
+
+  it(
     'says the window is shut, and not that he has a team, when both are true at once',
     async () => {
       aServerWhere(waitingWhere(true))
