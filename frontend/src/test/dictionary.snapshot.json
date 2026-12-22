@@ -2735,6 +2735,7 @@
     "unfold": "Raširi: {name}",
     "dataOf": "Podaci događaja: {name}",
     "dataOfRace": "Podaci događaja, trka {name}",
+    "unscoredMark": "nebodovan",
     "counting": "učitava se",
     "races": {
       "one": "{count} trka",

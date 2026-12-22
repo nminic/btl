@@ -1,6 +1,6 @@
 import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { clearResourceCache } from '../../data/client'
+import { arrivedResource, clearResourceCache, loadResource } from '../../data/client'
 import { formatDuration } from '../../i18n/format'
 import sr from '../../i18n/sr.json'
 import { inputElement, must } from '../../test/at'
@@ -12,7 +12,7 @@ import servedRunners from '../../test/mock/results/runners.json'
 import servedVerification from '../../test/mock/verification.json'
 import { renderAt } from '../../test/render'
 import { forgetTheHand } from './lettersHand'
-import { serverThat, type Asked } from '../../test/serverAnswers'
+import { refused, serverThat, type Asked } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
 
@@ -1415,5 +1415,107 @@ describe('the season of a row being entered, and of a result deleted', () => {
     expect(await screen.findByRole('dialog', { name: 'Obriši rezultat?' })).toHaveTextContent(
       'Sezona 2027 je zamrznuta: tabela, plasmani i nagrade ostaju kakvi jesu.',
     )
+  }, SLOW)
+})
+
+describe('what a decision in the window of a run leaves for the screens that read after it', () => {
+  /* The two caches a decision moves (`runDecision.ts`, `dropWhatADecisionMoves` and `dropTheStaleList`), which the queue
+     of results held in two cases until it went (phase 4). `results` is read by this very screen, so a drop is a read
+     again, counted on the server; `attendance` is read by nothing mounted here (the profile reads it), so it is read off
+     the cache, which is held before each step and must be gone after it. Both asked, each in the case that is its own, so
+     dropping the other name instead of it, or dropping neither, fails the case. */
+  const resultsRead = (asked: Asked[]): number =>
+    asked.filter((one) => one.path === '/api/results' && (one.init?.method ?? 'GET') === 'GET').length
+
+  async function heldBefore(): Promise<void> {
+    clearResourceCache('attendance')
+    await loadResource('attendance')
+
+    expect(arrivedResource('attendance'), 'the case holds nothing, so it measures nothing').toBeDefined()
+  }
+
+  /** The server of the list, where a decision gets the answer handed in. */
+  function deciding(answer: () => Response) {
+    return serving((path, init) =>
+      path === '/api/verification'
+        ? json(WAITING)
+        : path === '/api/races'
+          ? json(RACES)
+          : path === '/api/results/runners'
+            ? json([...servedRunners, ANA, BOJAN])
+            : /^\/api\/verification\/\d+\/decision$/.test(path) && init?.method === 'POST'
+              ? answer()
+              : null,
+    )
+  }
+
+  async function windowOnTheSecondReport() {
+    await opened()
+    await screen.findByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` })
+  }
+
+  async function openTheWindow(user: ReturnType<typeof setupUser>) {
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Bojan Drugi, ${R1.name}` }))
+
+    return screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+  }
+
+  it('drops the standings, the screen reading them again, and the attendance after an approval the route took', async () => {
+    const user = setupUser()
+    const server = deciding(() => json({ id: 1, state: 'approved' }))
+
+    await windowOnTheSecondReport()
+    await heldBefore()
+
+    const before = resultsRead(server.asked)
+    const window = await openTheWindow(user)
+
+    await user.click(within(window).getByRole('button', { name: 'Odobri (O)' }))
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+
+    expect(arrivedResource('attendance'), 'an approval the route took').toBeUndefined()
+    await waitFor(() => expect(resultsRead(server.asked), 'the standings, read again').toBe(before + 1))
+  }, SLOW)
+
+  it('drops the attendance and leaves the standings alone after a refusal the route took', async () => {
+    const user = setupUser()
+    const server = deciding(() => json({ id: 1, state: 'rejected' }))
+
+    await windowOnTheSecondReport()
+    await heldBefore()
+
+    const window = await openTheWindow(user)
+
+    await drawn()
+    await user.keyboard('v')
+    await user.type(within(window).getByRole('textbox', { name: /Razlog odbijanja/ }), 'Nema dokaza')
+
+    const before = resultsRead(server.asked)
+
+    await user.click(within(window).getByRole('button', { name: 'Odbij uz ovaj razlog' }))
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+
+    expect(arrivedResource('attendance'), 'a refusal the route took').toBeUndefined()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(resultsRead(server.asked), 'a refusal changes no standing').toBe(before)
+  }, SLOW)
+
+  it('drops the attendance, and not the standings, after a refusal that says the list is stale', async () => {
+    const user = setupUser()
+    const server = deciding(() => refused('O stavci je već odlučeno.', 409))
+
+    await windowOnTheSecondReport()
+    await heldBefore()
+
+    const before = resultsRead(server.asked)
+    const window = await openTheWindow(user)
+
+    await user.click(within(window).getByRole('button', { name: 'Odobri (O)' }))
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    await within(window).findByRole('alert')
+
+    expect(arrivedResource('attendance'), 'a refusal that says the list is stale').toBeUndefined()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(resultsRead(server.asked), 'what the route refused changed no standing').toBe(before)
   }, SLOW)
 })

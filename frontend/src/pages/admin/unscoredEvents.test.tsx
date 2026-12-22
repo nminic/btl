@@ -268,9 +268,9 @@ describe('an event of the kind that is not scored', () => {
       const cell = must((await showTheEvent(user, name)).closest('td'), `the cell of ${name}`)
 
       if (marked) {
-        expect(within(cell).getByText('Nebodovana trka')).toBeVisible()
+        expect(within(cell).getByText('nebodovan', { exact: true })).toBeVisible()
       } else {
-        expect(within(cell).queryByText('Nebodovana trka')).toBeNull()
+        expect(within(cell).queryByText('nebodovan', { exact: true })).toBeNull()
       }
     }
   }, SLOW)
@@ -282,7 +282,7 @@ describe('an event of the kind that is not scored', () => {
 
     const cell = must((await showTheEvent(user, THE_TRIATHLON)).closest('td'), 'the cell of the triathlon')
 
-    expect(within(cell).getByText('Unscored race')).toBeVisible()
+    expect(within(cell).getByText('unscored', { exact: true })).toBeVisible()
   }, SLOW)
 
   it('holds an event that has a result to the kind it has, between a scored and an unscored race (c)', async () => {

@@ -2735,6 +2735,7 @@
     "unfold": "Expand: {name}",
     "dataOf": "Event data: {name}",
     "dataOfRace": "Event data, race {name}",
+    "unscoredMark": "unscored",
     "counting": "loading",
     "races": {
       "one": "{count} race",
