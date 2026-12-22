@@ -570,6 +570,11 @@ for (const { at, path: address, open, onward, approve } of EVERY_SCREEN) {
       if (at.text === 100) {
         expect(one.who - one.place.right, `the name does not stand to the right of picture ${String(nth)}`).toBeGreaterThanOrEqual(8)
       }
+
+      /* Where there is room for it, one that lies has the 213px that nine by sixteen asks for at that height. */
+      if (at.width >= 768 && one.natural > 16 / 9) {
+        expect(one.picture.width, `picture ${String(nth)}, which lies, is narrow`).toBeGreaterThanOrEqual(213)
+      }
     }
 
     let words = 0
