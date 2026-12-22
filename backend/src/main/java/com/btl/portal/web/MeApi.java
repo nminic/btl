@@ -615,6 +615,9 @@ class MeApi {
 						   cancelled season leaves no row and is not counted. Until 06.11.2026 this
 						   counted those whose fee was standing.
 
+						   SINCE PHASE 5b OF THE SCREEN „TAKMIČARI” THE CLAUSE IS `TheMembersHeBroughtIn`, read here,
+						   by the column of the administration and by the window that names them.
+
 						   THIS SAID „word for word `CompetitorApi`'s" UNTIL 25.09.2026, and the
 						   twin it named is gone: P26a took both facts off the public list, so
 						   this is the only clause there is. What stops it drifting is no longer
@@ -624,11 +627,7 @@ class MeApi {
 
 						   Cast, because `count(*)` is a bigint and what comes back is read as
 						   a whole number that fits the portal's own type. */
-						+ " cast((select count(*) from competitor brought"
-						+ "  where brought.referred_by = c.id"
-						+ "  and exists(select 1 from membership ever where ever.competitor_id = brought.id))"
-						+ "  as integer)"
-						+ "  as referred_count,"
+						+ " " + TheMembersHeBroughtIn.countOf("c.id") + " as referred_count,"
 						/* THE PROFILE, WHICH IS WHAT HIS OWN PAGE IS DRAWN FROM (class note). The
 						   names and the town are read the way `CompetitorApi` reads them, and
 						   NOTHING here is gated on whether the profile is hidden: it is his own,

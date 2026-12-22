@@ -262,6 +262,28 @@ const SHEETS: Sheet[] = [
     opener: (page) => page.getByRole('button', { name: /^Obriši prijavu, / }).filter({ visible: true }).first(),
   },
   {
+    /* The window „Preporuke” of the roster (phase 5b, owner, 21.12.2026): opened from the number of referrals in a row, it
+       holds only the word that shuts it and the link „Istorija balansa” (N10: a word, a link to another window), so the
+       press at once is measured on those two. The sample answers the two readings the window makes. */
+    draws: 'pages/admin/RosterBookWindows.tsx',
+    path: '/sr/administracija/takmicari?prikaz=svi',
+    ready: 'table.two-lines__table tbody tr, .two-lines__card',
+    answers: {
+      ...everyAnswer(),
+      '/api/me': ADMIN,
+      '/api/frozen-seasons': [],
+      '/api/roster/105/referrals': {
+        brought: [
+          { competitorId: 201, memberNumber: '000045', firstName: 'Luka', lastName: 'Marić', seasons: [2027], reward: 600, rewardCurrency: 'RSD' },
+        ],
+        rewardsOfTheDeleted: 0,
+        balance: { amount: 600, currency: 'RSD' },
+      },
+    },
+    asks: /^Preporuke: /,
+    opener: (page) => page.getByRole('button', { name: /Preporuke: Petar Lazić$/ }).filter({ visible: true }).first(),
+  },
+  {
     draws: 'pages/admin/TeamMembers.tsx',
     path: '/sr/administracija/timovi?prikaz=svi',
     ready: '.team-table table tbody tr',

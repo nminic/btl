@@ -2609,6 +2609,8 @@
           "balance": "balance"
         },
         "payment": {
+          "full": "full amount",
+          "reduced": "reduced amount",
           "awaiting": "awaiting confirmation",
           "reversed": "reversed",
           "withdrew": "withdrew",
@@ -2668,6 +2670,17 @@
       "newPassword": "Password reset"
     },
     "deleteProfile": "Delete profile",
+    "deleteProfileAsk": "Delete profile?",
+    "deleteProfileSays": "The member's profile, account, results and photo are deleted, and this cannot be undone.",
+    "deleteProfileOthers": "If the member has a racing pair, the pair is broken up and the other person in it is told. If the member was the last one in a team, the team goes too, and the payments stay recorded without a name.",
+    "page": {
+      "membershipTitle": "Membership and referrals",
+      "lettersTitle": "Letters and account",
+      "balance": "Balance",
+      "send": "Send…",
+      "sendTip": "Send a letter",
+      "noLetter": "There is no letter to send right now."
+    },
     "whatGoes": "What will be sent",
     "whatGoesOf": {
       "reminder": "The existing letter with the payment details of the {season} membership",
@@ -2690,7 +2703,58 @@
       "aNewerOneWent": "This letter was sent in the meantime. Close the window and open it again.",
       "notThisLetter": "This letter is no longer offered to this competitor.",
       "thePostDidNotTakeIt": "The mail is not accepting messages right now, so the letter was not sent. Try again in a few minutes."
-    }
+    },
+    "referralsTitle": "Referrals: {name}",
+    "referralsLeadM": {
+      "one": "{name} has referred {count} member. Here are all who became members for at least one season through their link, with their standing in {season} and the reward earned for them.",
+      "few": "{name} has referred {count} members. Here are all who became members for at least one season through their link, with their standing in {season} and the reward earned for them.",
+      "other": "{name} has referred {count} members. Here are all who became members for at least one season through their link, with their standing in {season} and the reward earned for them."
+    },
+    "referralsLeadF": {
+      "one": "{name} has referred {count} member. Here are all who became members for at least one season through their link, with their standing in {season} and the reward earned for them.",
+      "few": "{name} has referred {count} members. Here are all who became members for at least one season through their link, with their standing in {season} and the reward earned for them.",
+      "other": "{name} has referred {count} members. Here are all who became members for at least one season through their link, with their standing in {season} and the reward earned for them."
+    },
+    "referredHead": "Referred",
+    "standingHead": "Standing in {season}",
+    "rewardHead": "Reward",
+    "memberIn": "member in {season}",
+    "notMemberIn": "not a member in {season}",
+    "noReward": "no reward",
+    "rewardsOfTheDeleted": {
+      "one": "{count} reward is not listed here because the member it came from has since been deleted. It stays in the balance history.",
+      "few": "{count} rewards are not listed here because the members they came from have since been deleted. They stay in the balance history.",
+      "other": "{count} rewards are not listed here because the members they came from have since been deleted. They stay in the balance history."
+    },
+    "onlyMembersCounted": "Anyone who came through the link but never became a member is neither listed nor counted here.",
+    "balanceToday": "Balance today: {amount}",
+    "balanceHistory": "Balance history",
+    "historyTitle": "Balance history: {name}",
+    "historyLead": "Every change of the balance, newest first. A line is never changed: a correction is always a new line, and the old one stays below it.",
+    "historyEmpty": "The balance has not changed yet.",
+    "bookHead": {
+      "on": "Date",
+      "what": "Change",
+      "amount": "Amount",
+      "after": "Balance after",
+      "who": "Recorded by"
+    },
+    "afterShort": "after:",
+    "bookSays": {
+      "referral": "Referral: {name}",
+      "referralOfTheDeleted": "Referral (the member has been deleted)",
+      "membership": "{season} membership paid from the balance",
+      "overpayment": "Overpayment for {season}",
+      "conversionOut": "Change of country: out of {currency}",
+      "conversionIn": "Change of country: into {currency}, at a rate of {rate}",
+      "reversalGiven": "Undone for {season}: given back to the balance",
+      "reversalTaken": "Undone for {season}: the surplus taken off the balance"
+    },
+    "loading": "Loading…",
+    "referralsUnreadable": "The referrals cannot be loaded right now. Try again in a moment.",
+    "historyUnreadable": "The balance history cannot be loaded right now. Try again in a moment.",
+    "openReferralsOf": "Referrals: {name}",
+    "openHistoryOf": "Balance history: {name}"
   },
   "eventTable": {
     "title": "Events",

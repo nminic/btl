@@ -14,11 +14,14 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * THE ONLY THING THAT READS OR WRITES THE BOOK OF BALANCE, so that the total on a screen and the
@@ -521,6 +524,77 @@ class BalanceBook {
 	 */
 	Optional<ReversingAMembership.Reversal> whatAReversalWouldWrite(long competitorId, int season, Currency today) {
 		return ReversingAMembership.reversal(linesOf(competitorId), season, bookReached(competitorId, season), today);
+	}
+
+	/**
+	 * EVERY SEASON HELD ON A PAYMENT THAT THE ADMINISTRATION ACCEPTED SHORT, by competitor: „umanjen iznos” of the
+	 * filter „Stanje uplate”, and every other season held on a payment is „pun iznos”.
+	 *
+	 * <p><b>The decision.</b> The owner, 21.12.2026 (Takmičari, phase 5, N8), chosen with the assistant's
+	 * recommendation: „Filter „Stanje uplate” dobija „pun iznos” i „umanjen iznos” u 5b: server uz članstvo šalje da li
+	 * je prihvaćen manjak … jer se uplata dopunjena balansom i prihvaćen manjak inače ne razlikuju.” Nothing records the
+	 * acceptance itself: the question „Prihvatam umanjen ukupan iznos?” writes the payment and nothing beside it. So it
+	 * is derived, and the rule is the coordinator's derivation of 21.12.2026, not the owner's words: <b>a season is
+	 * short when what arrived on the payment the membership names, plus what the balance paid for that season NOW, is
+	 * less than what the price list charged with its fee.</b> A payment the balance topped up to the whole fee is full,
+	 * which is exactly the case the decision says could not be told apart.
+	 *
+	 * <p><b>What the balance paid for the season now is the one answer the portal already has</b>:
+	 * {@link ReversingAMembership#reversalOfWhatItTook}, over the lines the season holds after its last reversal and
+	 * after the key its last cancellation remembered ({@link #bookReached}), which is what a cancellation would give back.
+	 * So a season cancelled and activated again on the same payment, whose spending was given back, counts only what
+	 * arrived, and a line written in the money he paid in before a change of country is translated into the money of the
+	 * payment the way a reversal translates it (PDL 26, 1 EUR = 120 RSD).
+	 *
+	 * <p><b>A season held on an exemption or on the balance is neither</b> and is not in the answer: the plan's table
+	 * „Sva stanja kolone Članstvo” names „uplata u punom iznosu” and „prihvaćen umanjen iznos” as states of a payment,
+	 * and the other two bases are states of their own.
+	 *
+	 * <p>Three statements for the whole list rather than three per row: the screen that asks draws every competitor.
+	 */
+	Map<Long, Set<Integer>> seasonsAcceptedShort() {
+		record OnAPayment(long competitor, int season, BigDecimal arrived, BigDecimal charged, Currency currency) {
+		}
+
+		List<OnAPayment> payments = db.sql("select m.competitor_id, m.season, coalesce(p.received, p.amount + p.fee),"
+						+ " p.amount + p.fee, p.currency from membership m join payment p on p.id = m.payment_id"
+						+ " where m.basis = 'payment'")
+				.query((row, i) -> new OnAPayment(row.getLong(1), row.getInt(2), row.getBigDecimal(3),
+						row.getBigDecimal(4), Currency.valueOf(row.getString(5))))
+				.list();
+
+		Map<Long, List<BookLine>> lines = new HashMap<>();
+
+		db.sql("select e.competitor_id, e.id, e.reason, e.season, e.amount, e.currency from balance_entry e"
+						+ " where e.competitor_id in (select competitor_id from membership where basis = 'payment')")
+				.query((row, i) -> lines.computeIfAbsent(row.getLong(1), any -> new ArrayList<>())
+						.add(new BookLine(row.getLong(2), BookLine.Reason.of(row.getString(3)),
+								row.getObject(4, Integer.class), row.getBigDecimal(5),
+								Currency.valueOf(row.getString(6)))))
+				.list();
+
+		Map<String, Long> reached = new HashMap<>();
+
+		db.sql("select competitor_id, season, max(book_reached) from membership_change"
+						+ " where competitor_id is not null and book_reached is not null group by competitor_id, season")
+				.query((row, i) -> reached.put(row.getLong(1) + "/" + row.getInt(2), row.getLong(3)))
+				.list();
+
+		Map<Long, Set<Integer>> acceptedShort = new HashMap<>();
+
+		for (OnAPayment one : payments) {
+			BigDecimal fromTheBalance = ReversingAMembership.reversalOfWhatItTook(
+							lines.getOrDefault(one.competitor(), List.of()), one.season(),
+							reached.getOrDefault(one.competitor() + "/" + one.season(), 0L), one.currency())
+					.map(ReversingAMembership.Reversal::amount)
+					.orElse(BigDecimal.ZERO);
+
+			if (one.arrived().add(fromTheBalance).compareTo(one.charged()) < 0) {
+				acceptedShort.computeIfAbsent(one.competitor(), any -> new HashSet<>()).add(one.season());
+			}
+		}
+
+		return acceptedShort;
 	}
 
 	/**

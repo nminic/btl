@@ -100,6 +100,8 @@ const SYMBOL_OF = new Map<string, { symbol: ActionSymbol; word: string }>([
   ['admin.form.open', { symbol: SYMBOL.pencil, word: 'Otvori' }],
   ['admin.recordPayment', { symbol: SYMBOL.banknote, word: 'Upiši uplatu' }],
   /* The envelope on the member's row (owner, 25.10.2026). */
+  /* „Pošalji…” beside a letter on the page of a competitor (owner, 21.12.2026, N9), on the envelope of the column Akcije; its box says „Pošalji pismo”. */
+  ['rosterScreen.page.send', { symbol: SYMBOL.envelope, word: 'Pošalji…' }],
   ['admin.sendNewInvitation', { symbol: SYMBOL.envelope, word: 'Pošalji novu pozivnicu' }],
   /* And what its box says where it cannot act (owner, 25.10.2026), on the same envelope. */
   ['admin.invitationNotNeeded', { symbol: SYMBOL.envelope, word: 'Član je već postavio lozinku.' }],
@@ -268,6 +270,7 @@ const STAYS_A_WORD = new Map([
   ['rosterScreen.close', 'the word that shuts the panel „Filteri”, as it shuts every window of the screen (the draft: „Zatvori”)'],
   ['rosterScreen.panel.clear', 'clears every filter of the panel at once, in the panel, in the row of the choice and under an empty list (the draft: „Poništi filtere”)'],
   ['rosterScreen.panel.show', 'the button at the foot of the panel on a telephone, which only shuts it (the draft: „Prikaži 6 takmičara”)'],
+  ['rosterScreen.balanceHistory', 'a link in the window „Preporuke” that goes to another window, not an action on one thing: „„Istorija balansa” u prozoru Preporuke ostaje reč, kao veza: to je prelaz na drugi prozor, ne radnja nad stavkom” (owner, 21.12.2026, N10)'],
   ['myProfile.signOut', LISTED],
   ['myResults.add', LISTED],
   ['nav.login', NOT_AN_ACTION],

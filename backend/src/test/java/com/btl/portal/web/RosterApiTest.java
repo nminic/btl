@@ -172,8 +172,9 @@ class RosterApiTest {
 		account("petra@primer.rs", odd, "2027-11-01 09:00:00+00", true, true);
 		ids.put("odd", odd);
 
-		/* A REFERRAL: Sara came by the renewal's link. */
-		db.sql("update competitor set referred_by = ? where id = ?").params(renewal, fresh).update();
+		/* TWO REFERRALS: Sara and Petra came by the renewal's link, and only Petra ever held a membership, so only she
+		   is counted (owner, 21.12.2026, P1; `TheMembersHeBroughtIn`). */
+		db.sql("update competitor set referred_by = ? where id in (?, ?)").params(renewal, fresh, odd).update();
 
 		staff(THE_SUPERADMIN, "superadmin", null);
 		staff(OVER_THE_MEMBERS, "moderator", "entity:members");
@@ -218,7 +219,7 @@ class RosterApiTest {
 		Set<String> always = Set.of("competitorId", "memberNumber", "firstName", "lastName", "gender", "registeredOn",
 				"categories", "tasks");
 		Set<String> money = Set.of("city", "country", "memberships", "payments", "changes", "currency", "expected",
-				"price", "balance", "referrals");
+				"price", "balance", "referrals", "balanceHistory");
 		Set<String> picture = Set.of("bio", "photo");
 		/* AND THE COLUMN AKCIJE (phase 4): the reset and every last sending; the letter itself is absent on this row, a
 		   member with a number to whom no letter is offered (`RosterLetterApiTest` holds which row offers which). */
@@ -391,7 +392,8 @@ class RosterApiTest {
 				.isEqualByComparingTo("31.00");
 		assertThat(exempt.path("basis").asString()).isEqualTo("feeExempt");
 		assertThat(exempt.has("paid")).isFalse();
-		assertThat(row(roster, "Rade Renic").path("referrals").asInt()).isEqualTo(1);
+		assertThat(row(roster, "Rade Renic").path("referrals").asInt())
+				.as("Petra, who held a season, and not Sara, who only came by the link").isEqualTo(1);
 		assertThat(row(roster, "Sara Sveza").path("referrals").asInt()).isZero();
 	}
 

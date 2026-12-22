@@ -14,6 +14,7 @@ import { useServerIsStillBeingAsked } from '../session/useServerIsStillBeingAske
 import { useSession } from '../session/useSession'
 import { MEMBERS, recordsOf } from './admin/entityForms'
 import { useOverlay } from './admin/overlay'
+import { RosterOnThePage } from './admin/RosterOnThePage'
 import { ProfileTop } from './profile/ProfileHead'
 import { addressOfTheData, TheMembersData } from './profile/TheMembersData'
 import { TheMembersCategory } from './profile/TheMembersCategory'
@@ -171,8 +172,12 @@ function TheCard({
                 competitors={competitors}
                 pairs={pairsNow(fromFile, pairsMade, pairsBroken)}
               />
-              {panel}
-              {boxes(competitor)}
+              {/* THE ROW OF THE SCREEN „TAKMIČARI” UNDER THE HEAD, and „Obriši profil” at the foot, under the boxes (owner,
+                  21.12.2026, N5). */}
+              <RosterOnThePage on={{ memberNumber: competitor.memberNumber }}>
+                {panel}
+                {boxes(competitor)}
+              </RosterOnThePage>
             </div>
           )
         }
@@ -188,8 +193,14 @@ function TheCard({
         return (
           <div className="profile">
             <h1>{t('profile.parts.data')}</h1>
-            {panel}
-            {alone}
+            {/* THE BLOCKS STAND HERE TOO, since they are the administration's and not the profile's (the draft of phase 5,
+                accepted 21.12.2026: „novi blokovi stoje i tamo, jer nisu deo profila nego administracije”). */}
+            {/* The number is said as text the way the boxes are given it: a reader got this far only with a number the
+                card could read (`useWhoReadsTheData`). */}
+            <RosterOnThePage on={{ memberNumber: String(memberNumber) }}>
+              {panel}
+              {alone}
+            </RosterOnThePage>
           </div>
         )
       }}
