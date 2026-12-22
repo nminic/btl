@@ -31,6 +31,7 @@ import {
 import { dropTheStaleList, dropWhatADecisionMoves, KEY } from './runDecision'
 import { ProofPicture } from './RunPanels'
 import { WhatTheServerSaid } from './WhatTheServerSaid'
+import '../../styles/outsideLink.css'
 import './GroupReview.css'
 
 /*
