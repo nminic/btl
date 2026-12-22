@@ -178,6 +178,8 @@ async function theRowOnTheBoard(board: Locator, what: string, column: string, at
  */
 async function hisRowInTheQueue(moderator: Visit, member: Member, race: string) {
   await open(moderator, `${state.portal}/sr/administracija/dogadjaji?prikaz=akcija`)
+  /* Searched by his name, as the work list is searched: the list holds every task of the stack, a page at a time. */
+  await moderator.page.getByRole('searchbox', { name: words('eventTable.search'), exact: true }).fill(member.name)
 
   const named = [
     words('eventTable.work.approveNamed', { who: member.name, race }),
@@ -264,7 +266,8 @@ if (aMemberReports) {
 
       await expect(row, 'his run is not in the queue of results').toHaveCount(1)
       await press((await itsWindow(moderator, row)).getByRole('button', { name: keyed('review.approve', 'O'), exact: true }))
-      await open(moderator, `${state.portal}/sr/administracija/dogadjaji?prikaz=akcija`)
+      /* Opened again and searched again, so a row gone is gone from the list and not from the page shown. */
+      await hisRowInTheQueue(moderator, member, race.name)
       await expect(row, 'his run is still in the queue after it was approved').toHaveCount(0)
       await untilItStopsTalking(moderator)
       quiet(moderator, 'the moderator approved the run')
@@ -425,7 +428,8 @@ if (aMemberReports) {
       /* AND APPROVES IT ON THE RACE HE DESCRIBED, which is how the event and the race enter the calendar. */
       /* The panel that names the race stands open in the window of a new race from the start. */
       await press(window.getByRole('group', { name: words('review.placeTitle') }).getByRole('button', { name: words('review.placeSave'), exact: true }))
-      await open(moderator, `${state.portal}/sr/administracija/dogadjaji?prikaz=akcija`)
+      /* Opened again and searched again, so a row gone is gone from the list and not from the page shown. */
+      await hisRowInTheQueue(moderator, member, raceName)
       await expect(row, 'his run is still in the queue after it was approved').toHaveCount(0)
       await untilItStopsTalking(moderator)
       quiet(moderator, 'the moderator approved the run on a new race')
@@ -480,7 +484,8 @@ if (aMemberReports) {
 
       await theTime(amending, '2', '0', '0')
       await press(amending.getByRole('button', { name: words('review.amendSave'), exact: true }))
-      await open(moderator, `${state.portal}/sr/administracija/dogadjaji?prikaz=akcija`)
+      /* Opened again and searched again, so a row gone is gone from the list and not from the page shown. */
+      await hisRowInTheQueue(moderator, member, corrected.name)
       await expect(toCorrect, 'his run is still in the queue after it was approved with a correction').toHaveCount(0)
       await untilItStopsTalking(moderator)
 
@@ -500,7 +505,8 @@ if (aMemberReports) {
       await press(refusing.getByRole('button', { name: keyed('eventTable.work.refuse', 'V'), exact: true }))
       await refusing.getByLabel(startingWith('review.reason')).fill(reason)
       await press(refusing.getByRole('button', { name: words('review.confirmSendBack'), exact: true }))
-      await open(moderator, `${state.portal}/sr/administracija/dogadjaji?prikaz=akcija`)
+      /* Opened again and searched again, so a row gone is gone from the list and not from the page shown. */
+      await hisRowInTheQueue(moderator, member, refused.name)
       await expect(toRefuse, 'his run is still in the queue after it was refused').toHaveCount(0)
       await untilItStopsTalking(moderator)
 
@@ -529,7 +535,8 @@ if (aMemberReports) {
       /* The window names the host of the link, not the race (`EventTableWork.tsx`, the proof). */
       await expect(decided.getByRole('link', { name: new URL(theRightLink).host }), 'the window does not carry the link he sent again').toHaveAttribute('href', theRightLink)
       await press(decided.getByRole('button', { name: keyed('review.approve', 'O'), exact: true }))
-      await open(moderator, `${state.portal}/sr/administracija/dogadjaji?prikaz=akcija`)
+      /* Opened again and searched again, so a row gone is gone from the list and not from the page shown. */
+      await hisRowInTheQueue(moderator, member, refused.name)
       await expect(again, 'the run he sent again is still in the queue after it was approved').toHaveCount(0)
       await untilItStopsTalking(moderator)
       quiet(moderator, 'the moderator corrected, refused and approved')
