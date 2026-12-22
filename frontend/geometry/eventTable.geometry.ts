@@ -254,6 +254,15 @@ for (const at of NARROW) {
    sitnu sivu oznaku „nebodovan” uz naziv događaja čije se trke ne boduju”), asked on every event of a page by serving every
    event as unscored, with the longest names of the sample: on a desktop the row keeps its one line and its height and the
    name is what is cut, never the mark; on a card the name wraps and the mark stands whole beside it, inside the card. Nothing scrolls sideways at any of the three widths. */
+/* The words of the mark are read from the dictionary, key `eventTable.unscoredMark`, never written here: the case measures the
+   mark the portal draws, whatever the owner's words for it are. */
+const UNSCORED_MARK = Object.fromEntries(
+  (['sr', 'en'] as const).map((code) => [
+    code,
+    JSON.parse(readFileSync(fileURLToPath(new URL(`../src/i18n/${code}.json`, import.meta.url)), 'utf-8')).eventTable.unscoredMark as string,
+  ]),
+)
+
 const ALL_UNSCORED: Answers = {
   ...LONG,
   '/api/events': LONG_EVENTS.map((one) => ({ ...one, kind: 'unscored' })),
@@ -296,7 +305,7 @@ for (const at of [{ width: 1280, text: 100, height: 800 }, ...NARROW] satisfies 
 
       for (const one of seen) {
         expect(one, 'an event served as unscored draws no mark').not.toBeNull()
-        expect(one?.words).toBe(language === 'sr' ? 'Nebodovana trka' : 'Unscored race')
+        expect(one?.words).toBe(UNSCORED_MARK[language])
         expect(one?.width, 'the mark draws no box').toBeGreaterThan(0)
         expect(one?.whole, 'the mark is cut').toBe(true)
         expect(one?.inside, 'the mark stands outside its cell').toBe(true)
