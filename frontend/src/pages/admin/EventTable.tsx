@@ -20,6 +20,8 @@ import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
 import { dropWhatAnEventTakesWithIt } from '../whatAnEventTakesWithIt'
 import { CommentsWindow, RunWindow } from './EventTableWork'
+import { GroupReview } from './GroupReview'
+import { scopeOf, type Scope } from './groupReviewRules'
 import {
   addressWithView,
   byAge,
@@ -576,6 +578,16 @@ function TheList({
   const searched: EventWork = { byEvent: theWork.byEvent, loose: theWork.loose.filter((task) => looseMatches(task, runners, term)) }
   const counts = work === null ? null : countsOf(work)
   const actionLines = linesOfAction(kept(events), searched, kinds)
+  /* THE GROUP REVIEW („Odobri sve”, the plan `grupni-pregled-plan-v1.html`): what „Zahteva akciju” shows at this moment,
+     the kinds chosen and the search, over every page and not only the one drawn (the plan, §1), frozen when the window
+     opens. The button is drawn only where something of it may go into a group (question 4: „„Odobri sve” se ne crta kad
+     nijedna stavka nije podobna”). */
+  const [group, setGroup] = useState<{ scope: Scope; ids: ReadonlySet<string> } | null>(null)
+  const inAction = workOrder(actionLines)
+  const mayGroup = view === 'action' && work !== null && scopeOf(inAction, races, results).fit.length > 0
+  /* What came into the work list while the window stood, of the kinds and the search it was opened with (the plan, §1:
+     „Stavka koja stigne dok je prozor otvoren ne ulazi u ovaj pregled”). */
+  const arrived = group === null ? 0 : inAction.filter((task) => !group.ids.has(task.item.id)).length
   /* THE ORDER A WINDOW GOES ON IN IS THE WHOLE WORK LIST, every kind, whatever view the window was opened from. */
   const everyLine = linesOfAction(events, theWork, new Set(EVENT_TASKS))
   const shown =
@@ -691,6 +703,17 @@ function TheList({
               onChange={(typed) => onTerm(typed.target.value)}
             />
           </label>
+          {mayGroup && (
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() =>
+                setGroup({ scope: scopeOf(inAction, races, results), ids: new Set(inAction.map((task) => task.item.id)) })
+              }
+            >
+              {t('groupReview.open')}
+            </button>
+          )}
           <button type="button" className="button event-table__new" onClick={() => onWindow('nov', '')}>
             {t('eventTable.newEvent')}
           </button>
@@ -790,6 +813,15 @@ function TheList({
         </div>
       )}
       <Pager page={page} rows={shown.length} label={t('eventTable.pages')} />
+      {group !== null && (
+        <GroupReview
+          scope={group.scope}
+          arrived={arrived}
+          results={results}
+          frozen={frozen}
+          onClose={() => setGroup(null)}
+        />
+      )}
     </>
   )
 }

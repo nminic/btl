@@ -3107,5 +3107,87 @@
     "startsOff": "Novi sponzor se dodaje isključen, pa ne stoji ni u boksu ni u traci dok ga ne uključiš u njegovom redu. Tako možeš da ga pogledaš pre nego što ga vide posetioci.",
     "saved": "Sponzor {name} je sačuvan.",
     "savedLogoNot": "Sponzor {name} je sačuvan, ali logo nije. Izaberi logo ponovo."
+  },
+  "groupReview": {
+    "open": "Odobri sve",
+    "title": "Grupni pregled: {screen}",
+    "scope": {
+      "one": "U pregledu: {count} stavka iz \"Zahteva akciju\", vrste {kinds}",
+      "few": "U pregledu: {count} stavke iz \"Zahteva akciju\", vrste {kinds}",
+      "other": "U pregledu: {count} stavki iz \"Zahteva akciju\", vrste {kinds}"
+    },
+    "cannot": "Ne može u grupu: {count}",
+    "ready": "Spremno: {count}",
+    "skipped": "Preskočeno: {count}",
+    "steps": "Koraci pregleda",
+    "stepOf": "{kind} {at} od {of}",
+    "confirm": "Potvrda",
+    "outcome": "Ishod",
+    "groupSaid": {
+      "one": "Grupa {at} od {of}, {kind}, {count} stavka",
+      "few": "Grupa {at} od {of}, {kind}, {count} stavke",
+      "other": "Grupa {at} od {of}, {kind}, {count} stavki"
+    },
+    "kindOne": {
+      "report": "Prijava",
+      "correction": "Ispravka",
+      "newRace": "Nova trka",
+      "comment": "Komentar"
+    },
+    "itemName": "{kind}: {who}, {subject}",
+    "skip": "Preskoči",
+    "skipNamed": "Preskoči: {name}",
+    "unskip": "Vrati",
+    "unskipNamed": "Vrati: {name}",
+    "skippedNote": "preskočena, ostaje u radnoj listi",
+    "preparedNote": "pripremljena",
+    "next": "Pregledane ({count}), dalje",
+    "onward": "Dalje",
+    "back": "Nazad",
+    "onlyStep": "Prelaz na sledeću grupu je jedini korak koji menja status. Skrol i \"Nazad\" ne menjaju ništa.",
+    "reviewed": {
+      "one": "Pregledana je {count} stavka.",
+      "few": "Pregledane su {count} stavke.",
+      "other": "Pregledano je {count} stavki."
+    },
+    "listOf": "{kind} ({count})",
+    "staysNote": "Ono što nije odobreno ostaje narandžasto u radnoj listi.",
+    "arrived": {
+      "one": "Stigla je još {count} stavka dok je pregled bio otvoren; ona nije u ovom pregledu.",
+      "few": "Stigle su još {count} stavke dok je pregled bio otvoren; one nisu u ovom pregledu.",
+      "other": "Stiglo je još {count} stavki dok je pregled bio otvoren; one nisu u ovom pregledu."
+    },
+    "approveAll": "Odobri sve pregledane ({count})",
+    "onlyPublishing": "Ovo je jedino dugme koje objavljuje.",
+    "sending": "Šalje se {at} od {count}.",
+    "done": "Završeno.",
+    "stopped": "Slanje je stalo.",
+    "got": {
+      "approved": "Odobreno",
+      "decided": "Već odlučeno",
+      "gone": "Nema je više",
+      "refused": "Server je odbio",
+      "notSent": "Nije poslato"
+    },
+    "gotCount": "{label}: {count}",
+    "goneSaid": "Stavke više nema u radnoj listi.",
+    "retry": "Pokušaj ponovo ({count})",
+    "closeAsk": "Zatvoriti pregled?",
+    "closeAskSaid": {
+      "one": "Pripremljena je {count} stavka, a nijedna nije odobrena. Ako zatvoriš, izbor se gubi i sve ostaje u radnoj listi kao pre pregleda.",
+      "few": "Pripremljene su {count} stavke, a nijedna nije odobrena. Ako zatvoriš, izbor se gubi i sve ostaje u radnoj listi kao pre pregleda.",
+      "other": "Pripremljeno je {count} stavki, a nijedna nije odobrena. Ako zatvoriš, izbor se gubi i sve ostaje u radnoj listi kao pre pregleda."
+    },
+    "keepGoing": "Nastavi pregled",
+    "closeAnyway": "Zatvori bez odobravanja",
+    "barredLine": "{name}: {why}",
+    "barredWhy": {
+      "newRace": "trke nema u kalendaru, ide na \"Upiši trku\".",
+      "authorLost": "autor više nema odobren rezultat na ovom događaju.",
+      "authorUnknown": "rezultati nisu učitani, pa se ne zna da li autor ima odobren rezultat.",
+      "countedUnknown": "uračunati rezultat nije učitan.",
+      "pictureFailed": "slika se ne može učitati, pa se ne može ni odobriti.",
+      "pictureLate": "slika nije stigla do pritiska na \"Pregledane\"."
+    }
   }
 }
