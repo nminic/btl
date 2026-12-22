@@ -16,6 +16,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.ObjectMapper;
@@ -31,12 +33,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -134,6 +139,12 @@ class AReferrerIsHeldWhileHisRewardIsWorkedOutTest {
 
 	@Autowired
 	private DataSource pool;
+
+	@Autowired
+	private BalanceBook book;
+
+	@Autowired
+	private PlatformTransactionManager transactions;
 
 	/** What the requests threw, by message: an exception out of {@code perform} is a 500. */
 	private final List<String> thrown = new CopyOnWriteArrayList<>();
@@ -538,6 +549,55 @@ class AReferrerIsHeldWhileHisRewardIsWorkedOutTest {
 	private BigDecimal[] theReferralPrice() {
 		return db.sql("select eur, rsd from price_row where key = 'referral'")
 				.query((row, i) -> new BigDecimal[] {row.getBigDecimal(1), row.getBigDecimal(2)}).single();
+	}
+
+	/**
+	 * THE OLDER REFERRER IS HELD {@code FOR NO KEY UPDATE} AND NOT HARDER (review of PR 953, N3). A writer that only
+	 * names him, a message to him or a pair with him, takes {@code FOR KEY SHARE} on his row and must pass the hold
+	 * that waits for his member; {@code FOR UPDATE} would stop it, and that is what the lock order was written to avoid.
+	 * Asked of the row itself while the hold is kept: a {@code for key share} is granted at once, a {@code for no key
+	 * update} is refused (which also says the row is held at all).
+	 */
+	@Test
+	void theOlderReferrerIsHeldForNoKeyUpdateAndNotForUpdate() throws Exception {
+		ExecutorService thread = Executors.newSingleThreadExecutor();
+		CountDownLatch held = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+
+		try {
+			Future<?> hold = thread.submit(() -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
+				book.holdTheOlderReferrerFirst(firstNewcomer);
+				held.countDown();
+
+				try {
+					assertThat(release.await(60, TimeUnit.SECONDS)).isTrue();
+				} catch (InterruptedException stopped) {
+					Thread.currentThread().interrupt();
+				}
+
+				status.setRollbackOnly();
+			}));
+
+			assertThat(held.await(30, TimeUnit.SECONDS)).isTrue();
+
+			try (AHeldTransaction probe = new AHeldTransaction(pool)) {
+				assertThatCode(() -> probe.db().sql("select id from competitor where id = ? for key share nowait")
+						.param(referrer).query(Long.class).list())
+						.as("a writer that only names the referrer passes the hold").doesNotThrowAnyException();
+			}
+
+			try (AHeldTransaction probe = new AHeldTransaction(pool)) {
+				assertThatThrownBy(() -> probe.db().sql("select id from competitor where id = ? for no key update nowait")
+						.param(referrer).query(Long.class).list())
+						.as("the referrer is held at all").hasMessageContaining("could not obtain lock");
+			}
+
+			release.countDown();
+			hold.get(30, TimeUnit.SECONDS);
+		} finally {
+			release.countDown();
+			thread.shutdownNow();
+		}
 	}
 
 	/** The exact statement of {@code ResultsByTheLeagueApi#judged}, in a transaction of its own. */

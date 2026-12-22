@@ -896,8 +896,8 @@
 
 /* The language as its flag and its caret (owner, answer 2: „dugme jezika se svodi na zastavicu, a
    oznaka jezika ostaje u imenu dugmeta za čitač ekrana”), on a narrower button. The caret is the arrow of every dropdown,
-   a box of 1,125rem, five pixels wider than the one it had, and those were taken back from the gap beside the flag, so
-   that the name of the league does not break onto two lines at 360px (`geometry/phoneHeader.geometry.ts`, measured
+   a box of 0,75rem (`.lang__caret` above), and the button is padded and spaced narrowly enough that the name of the
+   league does not break onto two lines at 360px (`geometry/phoneHeader.geometry.ts`, measured
    23.11.2026). Since 20.12.2026 (PR 939, owner: „koliko ima između strelice i desne linije, da ima i između strelice i
    zastavice”) the button has a gap of `--space-6` between the flag and the caret box and the caret has no margin of its
    own here; before it the gap was nought and, measured, the drawn chevron stood 2px from the flag, 4px at 200% text. The

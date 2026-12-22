@@ -1190,6 +1190,35 @@ class StatementApiTest {
 	}
 
 	/**
+	 * A LINE THAT NAMES NOBODY IS NOT UNBOUND BECAUSE ANOTHER LINE IS (review of PR 943, round 2, S1): „unbound” is
+	 * said of the line that has a row of its own, and a donor's line beside it waits as one nobody is named for.
+	 */
+	@Test
+	void aLineThatNamesNobodyIsNotSaidToBeUnboundBecauseAnotherLineOfTheStatementIs() throws Exception {
+		long mila = competitor("000081", "Mila", "Milic", A_TOWN_IN_SERBIA);
+
+		JsonNode taken = taken(statement(49)
+				.credit("MILA MILIC", EXPECTED, null, order())
+				.credit("DONATOR", "10.00", null, order()));
+
+		assertThat(postedAs(unbindAt(lineId(taken, 0)), whom(mila), moderatorCookie).getStatus()).isEqualTo(204);
+
+		String unboundOne = null;
+		String donors = null;
+
+		for (JsonNode one : waiting()) {
+			if (one.get("id").asLong() == lineId(taken, 0)) {
+				unboundOne = one.get("waitsBecause").asString();
+			} else if (one.get("id").asLong() == lineId(taken, 1)) {
+				donors = one.get("waitsBecause").asString();
+			}
+		}
+
+		assertThat(unboundOne).isEqualTo("unbound");
+		assertThat(donors).as("a line nobody is named for waits as that, whichever other line was unbound").isEqualTo("nobodyNamed");
+	}
+
+	/**
 	 * A LINE NAMING TWO NAMESAKES IS PAIRED WITH NOBODY, SO NEITHER IS UNBOUND FROM IT; and once one of them is unbound
 	 * through his own line… there is no such line: „Odveži" stands only where the line is paired with that man. The
 	 * refusals: a line paired with somebody else, a line already recorded, a line settled, a line nobody kept, a form
@@ -1279,9 +1308,18 @@ class StatementApiTest {
 		long paid = competitor("000027", "Marko", "Markovic", A_TOWN_IN_SERBIA);
 		long nothing = competitor("000031", "Janko", "Jankovic", A_TOWN_IN_SERBIA);
 		long abroad = competitor("000044", "Iz", "Inostranstva", A_TOWN_ABROAD);
+		long onTheBalance = competitor("000052", "Bilja", "Balansovic", A_TOWN_IN_SERBIA);
 		exempt(stevan);
 		exempt(abroad);
 		bookedByHand(paid);
+		/* HIS SEASON STANDS ON HIS BALANCE (review of PR 943, S2): neither a payment nor an exemption, so no credit. */
+		long spent = db.sql("insert into balance_entry (competitor_id, amount, currency, reason, season, occurred_at,"
+						+ " recorded_by_name) values (?, -600.00, 'RSD', 'membership', ?, timestamptz '2027-11-20 10:00:00+00',"
+						+ " 'Probni Odbor') returning id")
+				.params(onTheBalance, SEASON).query(Long.class).single();
+
+		db.sql("insert into membership (competitor_id, season, basis, balance_entry_id) values (?, ?, 'balance', ?)")
+				.params(onTheBalance, SEASON, spent).update();
 
 		JsonNode taken = taken(statement(48)
 				.credit("STEVAN ILIĆ", "2400.00", null, order())
@@ -1292,6 +1330,8 @@ class StatementApiTest {
 		assertThat(refusalOf(postedAs(toTheBalanceAt(line), whom(paid), moderatorCookie), 409))
 				.isEqualTo("theMemberIsNotExempt");
 		assertThat(refusalOf(postedAs(toTheBalanceAt(line), whom(nothing), moderatorCookie), 409))
+				.isEqualTo("theMemberIsNotExempt");
+		assertThat(refusalOf(postedAs(toTheBalanceAt(line), whom(onTheBalance), moderatorCookie), 409))
 				.isEqualTo("theMemberIsNotExempt");
 		assertThat(refusalOf(postedAs(toTheBalanceAt(line), whom(abroad), moderatorCookie), 400))
 				.isEqualTo("theMemberDoesNotPayInDinars");

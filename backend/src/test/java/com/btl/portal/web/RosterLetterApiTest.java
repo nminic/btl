@@ -318,6 +318,14 @@ class RosterLetterApiTest {
 		assertThat(remembered(ids.get("saraAccount"))).hasSize(1);
 		assertThat(send(THE_SUPERADMIN, "sara", "reminder", first).getStatus()).isEqualTo(200);
 		assertThat(remembered(ids.get("saraAccount"))).hasSize(2);
+		/* THE NEWEST OF TWO, NOT THE OLDEST (review of PR 949, S2): the window that showed the first of the two sendings is
+		   a window that has not seen the second, and is refused as the stale one above was. */
+		MockHttpServletResponse theOlderOfTwo = send(THE_SUPERADMIN, "sara", "reminder", first);
+
+		assertThat(theOlderOfTwo.getStatus()).isEqualTo(409);
+		assertThat(theOlderOfTwo.getContentAsString(StandardCharsets.UTF_8))
+				.isEqualTo("{\"reason\":\"" + RosterLetterApi.A_NEWER_ONE_WENT + "\"}");
+		assertThat(remembered(ids.get("saraAccount"))).hasSize(2);
 		/* Sara's two with the slip, Tara's from abroad with PayPal and no picture. */
 		verify(postman, times(2)).sendWith(any(Said.class), eq("sara-pisma@primer.rs"), any());
 		verify(postman, times(1)).send(any(Said.class), eq("tara-pisma@primer.rs"));
@@ -458,6 +466,10 @@ class RosterLetterApiTest {
 				.isEqualTo("{\"reason\":\"" + RosterLetterApi.NOT_THIS_LETTER + "\"}");
 		assertThat(remembered(anaAccount)).isEmpty();
 
+		/* (m) IS HELD BY TWO REFUSALS TOGETHER, so the route is asked that it never reached for the letter at all (review of
+		   PR 949, round 4, N1): were the route not to pass the balance on, the letter's own refusal would still stand. */
+		verify(afterTheAddress, never()).remind(anyLong());
+
 		afterTheAddress.sendTo(anaAccount);
 		assertThat(remembered(anaAccount)).as("and not written after the address either").isEmpty();
 		verify(postman, times(1)).send(any(Said.class), eq("ana-pisma@primer.rs"));
@@ -526,6 +538,21 @@ class RosterLetterApiTest {
 				.isEqualTo(TODAY.plus(Duration.ofDays(7)));
 		assertThat(remembered(ids.get("urosAccount"))).containsExactly("confirmation " + TODAY);
 		assertThat(tasksOf("Uros Uzalud")).isEmpty();
+	}
+
+	/**
+	 * THE LETTER AFTER THE ADDRESS IS NOT A LETTER THAT SENT A RESET BEFORE IT (review of PR 949, round 3, S1): the
+	 * window of a reset has not seen it, and the newest letter the server asks the window about is of the kinds the
+	 * window shows. A member who got the letter after his address was confirmed is sent a reset by a window that shows
+	 * „nikad”, and is not refused as one that missed a newer sending.
+	 */
+	@Test
+	void aResetIsNotRefusedBecauseTheLetterAfterTheAddressWentBefore() throws Exception {
+		db.sql("insert into letter_sent (account_id, kind, sent_at) values (?, 'afterTheAddress', ?)")
+				.params(ids.get("radeAccount"), Timestamp.from(TODAY.minusSeconds(3_600))).update();
+
+		assertThat(send(THE_SUPERADMIN, "rade", "newPassword", null).getStatus()).isEqualTo(200);
+		assertThat(remembered(ids.get("radeAccount"))).hasSize(2).last().isEqualTo("newPassword " + TODAY);
 	}
 
 	/** THE RESET: the letter a member asking for it gets, an hour's link, remembered as such. */
