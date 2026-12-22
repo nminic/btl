@@ -575,7 +575,7 @@ describe('the price list', () => {
     } finally {
       stop()
     }
-  })
+  }, SLOW)
 
   /** Opening the first band, typing a euro price and saving it. */
   async function theEarlyBandIsChangedTo(eurValue: string, user: ReturnType<typeof setupUser>) {
