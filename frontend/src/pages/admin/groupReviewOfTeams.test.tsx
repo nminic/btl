@@ -387,7 +387,7 @@ describe('a skipped item', () => {
 })
 
 describe('(a) two of which only one can pass', () => {
-  const HIS = `Isti član je poslao i: ${N3}. Računajući i ovu stavku, može da prođe samo jedna: prva po redu koja nije preskočena. Prva po redu je ova stavka.`
+  const HIS = `Isti član je poslao i: ${N3}. Računajući i ovu stavku, samo jedna može da prođe, a prednost ima prva po redu koja nije preskočena. Prva po redu je ova stavka.`
   const warnings = (window: HTMLElement, name: string) => [...itemOf(window, name).querySelectorAll('.group-review__clash')].map((one) => one.textContent)
 
   it('both stand in the group, each with the warning, and one nobody stands in the way of has none', async () => {
@@ -398,10 +398,10 @@ describe('(a) two of which only one can pass', () => {
 
     expect(warnings(window, N1)).toEqual([
       HIS,
-      `Isti naziv traži i: ${N4}. Računajući i ovu stavku, može da prođe samo jedna: prva po redu koja nije preskočena. Prva po redu je ova stavka.`,
+      `Isti naziv traži i: ${N4}. Računajući i ovu stavku, samo jedna može da prođe, a prednost ima prva po redu koja nije preskočena. Prva po redu je ova stavka.`,
     ])
     expect(warnings(window, N3)).toEqual([
-      `Isti član je poslao i: ${N1}. Računajući i ovu stavku, može da prođe samo jedna: prva po redu koja nije preskočena. Prva po redu: ${N1}.`,
+      `Isti član je poslao i: ${N1}. Računajući i ovu stavku, samo jedna može da prođe, a prednost ima prva po redu koja nije preskočena. Prva po redu: ${N1}.`,
     ])
     expect(warnings(window, N2)).toEqual([])
   }, SLOW)
@@ -456,6 +456,131 @@ describe('(a) two of which only one can pass', () => {
     expect(idsSent(server.asked)).toEqual(['601', '602', '603'])
     expect(window).toHaveTextContent('Server je odbio: 1')
     expect(window).toHaveTextContent('Osnivač je već u nekom timu.')
+  }, SLOW)
+})
+
+describe('(d) one of which only one can pass waits outside of the review', () => {
+  /* A change of team 2, by the member who leads it, that asks for the name of P1 and of P4. */
+  const E3 = waiting('613', '2026-12-05', { kind: 'teamEdit', subjectId: '2', memberNumber: '000005', who: 'Bogoljub Nikolajević', subject: 'Timočka Družina' })
+  const NE3 = named('Izmena tima', 'Bogoljub Nikolajević', 'Nišavski maraton klub')
+  const warnings = (window: HTMLElement, name: string) => [...itemOf(window, name).querySelectorAll('.group-review__clash')].map((one) => one.textContent)
+  const search = (words: string) => fireEvent.change(screen.getByRole('searchbox'), { target: { value: words } })
+  const without = async (kind: RegExp) => fireEvent.click(await screen.findByRole('button', { name: kind }))
+
+  it('says so beside the item seen where the search hides the other proposal of the member', async () => {
+    theServer({ queue: () => [P1, P2, P3] })
+    await opened()
+    await screen.findByRole('button', { name: 'Odobri sve' })
+    search('Moravski')
+
+    const window = await theWindow()
+
+    expect(shown(window)).toEqual([N3])
+    expect(warnings(window, N3)).toEqual([
+      `Isti član ima i drugi predlog, koji nije u ovom pregledu: ${N1}. Samo jedan od ta dva može da prođe.`,
+    ])
+  }, SLOW)
+
+  it('says so where the filter hides a change that asks for the same name, and of two hidden in the words of more', async () => {
+    const SECOND = waiting('614', '2026-12-06', { kind: 'teamEdit', subjectId: '3', memberNumber: '000003', who: 'Anđelija Vukotić', subject: 'timočka družina' })
+
+    theServer({ queue: () => [P4, E3] })
+    await opened()
+    await without(/^Izmene/)
+
+    const window = await theWindow()
+
+    expect(warnings(window, N4)).toEqual([
+      `Isti naziv traži i druga stavka, koja nije u ovom pregledu: ${NE3}. Samo jedna od te dve može da prođe.`,
+    ])
+    fireEvent.click(within(window).getByRole('button', { name: 'Zatvori' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    theServer({ queue: () => [P4, E3, SECOND] })
+    act(() => clearResourceCache('verification'))
+    await screen.findByRole('button', { name: /^Izmene 2/ })
+
+    const again = await theWindow()
+
+    expect(warnings(again, N4)).toEqual([
+      `Isti naziv traže i druge stavke, koje nisu u ovom pregledu: ${NE3}; ${named('Izmena tima', 'Anđelija Vukotić', 'Vardarski krug')}. Računajući i ovu, samo jedna može da prođe.`,
+    ])
+  }, SLOW)
+
+  it('says of two hidden proposals of one member in the words of more', async () => {
+    const THIRD = waiting('605', '2026-12-14', { ...CASLAV, subject: 'Južni trkači' })
+
+    theServer({ queue: () => [P1, P3, THIRD] })
+    await opened()
+    await screen.findByRole('button', { name: 'Odobri sve' })
+    search('Moravski')
+
+    const window = await theWindow()
+
+    expect(warnings(window, N3)).toEqual([
+      `Isti član ima i druge predloge, koji nisu u ovom pregledu: ${N1}; ${named('Predlog tima', CASLAV.who, 'Južni trkači')}. Računajući i ovaj, samo jedan može da prođe.`,
+    ])
+  }, SLOW)
+
+  it('stands beside what the review says of those it holds, after it', async () => {
+    theServer({ queue: () => [P1, P4, E3] })
+    await opened()
+    await without(/^Izmene/)
+
+    const window = await theWindow()
+
+    expect(warnings(window, N1)).toEqual([
+      `Isti naziv traži i: ${N4}. Računajući i ovu stavku, samo jedna može da prođe, a prednost ima prva po redu koja nije preskočena. Prva po redu je ova stavka. Isti naziv traži i druga stavka, koja nije u ovom pregledu: ${NE3}. Samo jedna od te dve može da prođe.`,
+    ])
+  }, SLOW)
+
+  it('counts no item already decided, though the server still lists it', async () => {
+    theServer({ queue: () => [P1, P3] })
+    await opened()
+    await screen.findByRole('button', { name: 'Odobri sve' })
+    search('Timočka')
+
+    const first = await theWindow()
+
+    await toTheConfirmation(first)
+    await press(first, 'Odobri sve pregledane (1)')
+    await within(first).findByText('Završeno.')
+    fireEvent.click(within(first).getByRole('button', { name: 'Zatvori' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    search('Moravski')
+
+    const window = await theWindow()
+
+    expect(shown(window)).toEqual([N3])
+    expect(warnings(window, N3)).toEqual([])
+  }, SLOW)
+})
+
+describe('the one line of the groups on a telephone', () => {
+  const line = (window: HTMLElement) => must(window.querySelector('.group-review__where'), 'the line')
+  const said = (window: HTMLElement) => [line(window).textContent, line(window).getAttribute('aria-hidden')]
+
+  it('counts the groups and not the items, names the kind, and is not read aloud beside what says the group already', async () => {
+    measuredAt(200)
+    theServer({ queue: () => [L1, L2, E1, E2, P1, P2, P3, P4] })
+    await opened()
+
+    const window = await theWindow()
+
+    await within(window).findByText('Novi timovi 1 od 2')
+    expect(said(window)).toEqual(['Grupa 1 od 4: Novi timovi', 'true'])
+    expect(window.querySelector('[role="status"].visually-hidden')).toHaveTextContent('Grupa 1 od 4')
+    await press(window, 'Pregledane (2), dalje')
+    expect(said(window)).toEqual(['Grupa 2 od 4: Novi timovi', 'true'])
+    await press(window, 'Pregledane (2), dalje')
+    expect(said(window)).toEqual(['Grupa 3 od 4: Izmene', 'true'])
+    await press(window, 'Pregledane (2), dalje')
+    theLogosArrive(window)
+    expect(said(window)).toEqual(['Grupa 4 od 4: Logoi', 'true'])
+    await press(window, ONWARD)
+    expect(said(window)).toEqual(['Potvrda', null])
+    await press(window, /^Odobri sve pregledane/)
+    await within(window).findByText('Završeno.')
+    expect(said(window)).toEqual(['Ishod', null])
   }, SLOW)
 })
 

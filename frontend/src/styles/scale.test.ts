@@ -495,6 +495,10 @@ describe('space and corners are chosen from the scale, not typed', () => {
         'components/ActionButton.css .action-tip--beside',
         'the box with the name beside an icon of the strip, under the width where the strip is drawn: there the same links are a list that says its words, so the box would only say them twice, and it is aria-hidden either way',
       ],
+      [
+        'pages/admin/GroupReview.css .group-review__steps',
+        'the list of the groups of a review, which one line stands in place of on a telephone, saying which group of how many and of what kind (owner, 22.12.2026: „Spisak grupa na telefonu je jedan red”)',
+      ],
       ['pages/admin/Verification.css .pending__toggle', 'the same, on the queue of things to verify'],
       [
         'pages/admin/Verification.css .pending__about',

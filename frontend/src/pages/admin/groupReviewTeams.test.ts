@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Competitor, PendingItem, Team } from '../../data/types'
 import { must } from '../../test/at'
 import { aCompetitor } from '../../test/theAnswer'
-import { approvalOfATeamTask, clashesOf, scopeOfTeams, tasksInView, type TeamReviewTask } from './groupReviewTeams'
+import { approvalOfATeamTask, clashesOf, scopeOfTeams, tasksInView, waitingOutside, type TeamReviewTask } from './groupReviewTeams'
 import type { TeamLine, TeamTask, TeamTaskKind } from './teamTableList'
 
 /**
@@ -133,7 +133,7 @@ describe('(a) two of which only one can pass', () => {
   const LOGO = logo('l1', '2026-12-01', 1, '000001')
   const fit = fitOf([LOGO, KEEPS_ITS_NAME, CHANGE_TO_IT, SAME_NAME, HIS_SECOND, NOT_IN_IT, HIS_FIRST])
   const told = (id: string, among = fit) =>
-    clashesOf(must(among.find((one) => one.item.id === id), id), among).map(({ on, others, first }) => [on, ids(others), first.item.id])
+    clashesOf(must(among.find((one) => one.item.id === id), id), among, []).map(({ on, others, first }) => [on, ids(others), first.item.id])
 
   it('names the other proposal of the same member, and whoever asks for the same name, a change of a name among them', () => {
     expect(ids(fit)).toEqual(['p1', 'p2', 'p3', 'p4', 'e1', 'e2', 'l1'])
@@ -168,6 +168,59 @@ describe('(a) two of which only one can pass', () => {
     const barredFirst = proposal('p0', '2026-11-01', '000001', 'Timočka družina')
 
     expect(told('p4', fitOf([barredFirst, SAME_NAME, HIS_FIRST]))).toEqual([['name', ['p1'], 'p1']])
+  })
+})
+
+describe('(a) the first of a clash is the first of those in it, not of the review', () => {
+  it('names the older of the two where an item that meets nobody is older than both', () => {
+    const OLDEST = proposal('p0', '2026-11-01', '000008', 'Zapadni trkači')
+    const HIS = proposal('p1', '2026-12-01', '000004', 'Timočka družina')
+    const HIS_NEXT = proposal('p3', '2026-12-03', '000004', 'Moravski maratonci')
+    const fit = fitOf([HIS_NEXT, HIS, OLDEST])
+
+    expect(ids(fit)).toEqual(['p0', 'p1', 'p3'])
+    expect(clashesOf(must(fit[2], 'p3'), fit, []).map(({ first }) => first.item.id)).toEqual(['p1'])
+  })
+})
+
+describe('(d) what waits outside of the review', () => {
+  const SEEN = proposal('p1', '2026-12-05', '000004', 'Timočka družina')
+  const ALSO_SEEN = proposal('p2', '2026-12-06', '000006', 'Zapadni trkači')
+  const HIS_HIDDEN = proposal('p3', '2026-12-01', '000004', 'Moravski maratonci')
+  const NAMED_HIDDEN = proposal('p4', '2026-12-02', '000008', 'timocka DRUŽINA')
+  const CHANGE_HIDDEN = edit('e1', '2026-12-03', 2, '000005', 'Timočka Družina')
+  const ALL = [SEEN, ALSO_SEEN, HIS_HIDDEN, NAMED_HIDDEN, CHANGE_HIDDEN]
+  const toldOf = (inReview: TeamTask[], all: TeamTask[], id = 'p1') => {
+    const fit = fitOf(inReview)
+    const outside = waitingOutside(all, new Set(inReview.map((one) => one.item.id)), TEAMS, MEMBERS)
+
+    return clashesOf(must(fit.find((one) => one.item.id === id), id), fit, outside).map((clash) => [clash.on, ids(clash.others), ids(clash.outside)])
+  }
+
+  it('names the hidden proposal of the same member, and whoever hidden asks for the same name, a change of a name among them', () => {
+    expect(toldOf([SEEN, ALSO_SEEN], ALL)).toEqual([
+      ['member', [], ['p3']],
+      ['name', [], ['p4', 'e1']],
+    ])
+    expect(toldOf([SEEN, ALSO_SEEN], ALL, 'p2')).toEqual([])
+  })
+
+  it('tells of one in the review and one outside of it on one ground, each in its own place', () => {
+    expect(toldOf([SEEN, NAMED_HIDDEN], ALL)).toEqual([
+      ['member', [], ['p3']],
+      ['name', ['p4'], ['e1']],
+    ])
+  })
+
+  it('counts nothing that the review holds as outside of it, barred or not', () => {
+    expect(ids(waitingOutside(ALL, new Set(ALL.map((one) => one.item.id)), TEAMS, MEMBERS))).toEqual([])
+  })
+
+  it('counts no hidden item that could not pass as it stands', () => {
+    const takenName = proposal('p5', '2026-12-01', '000004', 'Dunavski trkači')
+    const notHisChange = edit('e5', '2026-12-01', 2, '000006', 'Timočka družina')
+
+    expect(toldOf([SEEN], [SEEN, takenName, notHisChange])).toEqual([])
   })
 })
 
