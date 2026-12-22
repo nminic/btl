@@ -79,7 +79,7 @@ export function RosterReferralsWindow({
       title={title}
       state={read.state}
       words={t('rosterScreen.referralsUnreadable')}
-      rows={row.referrals ?? UNKNOWN_LINES}
+      rows={row.referrals}
       again={again}
       onClose={onClose}
     >
@@ -254,7 +254,7 @@ function BookWindow({
   title: string
   state: 'reading' | 'read' | 'failed'
   words: string
-  rows: number
+  rows: number | undefined
   again: () => void
   onClose: () => void
   children: ReactNode
@@ -275,7 +275,7 @@ function BookWindow({
               {t('rosterScreen.loading')}
             </p>
             <div className="roster-book__grey" aria-hidden="true">
-              {Array.from({ length: Math.min(Math.max(rows, 1), MOST_GREY_ROWS) }, (_, at) => (
+              {Array.from({ length: Math.min(Number(rows), MOST_GREY_ROWS) }, (_, at) => (
                 <span key={at} className="roster-book__grey-row" />
               ))}
             </div>
