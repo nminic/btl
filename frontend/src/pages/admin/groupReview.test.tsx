@@ -960,6 +960,56 @@ describe('(e) the half second of a new group', () => {
     press(window, 'Pregledane (1), dalje')
     expect(within(window).getByRole('group', { name: COMMENTED })).toBeInTheDocument()
   }, SLOW)
+
+  /*
+   * V1 OF ROUND 3 (`rec-963-k3.md`): the case above presses through `press()`, which puts a pointer down on the whole review before
+   * every press and so clears the hand by itself, whatever „Nazad” does. These two press „Nazad” and the „Pregledane” after it
+   * with nothing that clears: the keyboard (what `onClickCapture` of the review gives) and a pointer put down on the button itself
+   * and its click of `detail` 1 (what the click on „Nazad” gives).
+   */
+  it('counts „Pregledane” at once after „Nazad” of the keyboard, with nothing else clearing the press before it', async () => {
+    theServer()
+    await opened()
+
+    const window = await theWindow()
+
+    await later(600)
+    enter(window, 'Pregledane (2), dalje')
+    await later(600)
+    enter(window, 'Pregledane (1), dalje')
+    expect(within(window).getByRole('group', { name: COMMENTED })).toBeInTheDocument()
+
+    enter(window, 'Nazad')
+    expect(within(window).getByRole('group', { name: CORRECTION })).toBeInTheDocument()
+    enter(window, 'Pregledane (1), dalje')
+    expect(within(window).getByRole('group', { name: COMMENTED })).toBeInTheDocument()
+    expect(window).toHaveTextContent('Spremno: 3')
+  }, SLOW)
+
+  it('counts „Pregledane” at once after „Nazad” of a pointer, with the pointer put down only on the buttons themselves', async () => {
+    theServer()
+    await opened()
+
+    const window = await theWindow()
+    const clicked = (name: string | RegExp) => {
+      const button = must(withinAll(window, name)[0], `the button ${String(name)}`)
+
+      fireEvent.pointerDown(button)
+      fireEvent.click(button, { detail: 1 })
+    }
+
+    await later(600)
+    clicked('Pregledane (2), dalje')
+    await later(600)
+    clicked('Pregledane (1), dalje')
+    expect(within(window).getByRole('group', { name: COMMENTED })).toBeInTheDocument()
+
+    clicked('Nazad')
+    expect(within(window).getByRole('group', { name: CORRECTION })).toBeInTheDocument()
+    clicked('Pregledane (1), dalje')
+    expect(within(window).getByRole('group', { name: COMMENTED })).toBeInTheDocument()
+    expect(window).toHaveTextContent('Spremno: 3')
+  }, SLOW)
 })
 
 describe('(f) the focus when the review closes', () => {
