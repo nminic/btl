@@ -380,7 +380,8 @@ class ThePaymentsScreenLocksTheMemberTest {
 			pool.shutdownNow();
 		}
 
-		assertNoCurrencyOfHisBookIsBelowNought();
+		assertThat(db.sql("select sum(amount) from balance_entry where competitor_id = ?").param(himself)
+				.query(java.math.BigDecimal.class).single()).as("his five euro stand").isEqualByComparingTo("5");
 	}
 
 	/**
