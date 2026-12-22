@@ -7,6 +7,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -58,7 +59,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * deletion of a member (himself, every partner of a pair of his, every member he brought in), and an activation that
  * writes a reward (the member and his referrer). Any two of them that take the same two rows in opposite orders are a
  * cycle. The order all three now keep is the keys' ({@link CompetitorWriteApi#holdHimAndEveryMemberHisGoingTouches},
- * {@link BalanceBook#holdTheOlderReferrerFirst}).
+ * {@link BalanceBook#holdHisAccountAndTheOlderReferrerFirst}).
  *
  * <p><b>How a case puts the requests in one order.</b> Committed rows and requests that really overlap, so not
  * {@code @Transactional}. A connection of the case holds something the first request needs, the first request is
@@ -120,6 +121,9 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 
 	@Autowired
 	private ProfilesPastTheirKeepingAreDeleted pastTheirKeeping;
+
+	@Autowired
+	private ASeasonBegins aSeasonBegins;
 
 	private final List<Long> made = new ArrayList<>();
 
@@ -744,7 +748,7 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 	 * activation waits, and the worth it asks once he is granted is the one that decides the line. The administrator
 	 * holds him and sets the price {@code referral} to nought in the same transaction; the grant reads a reward, stops
 	 * behind the hold, and when the administrator commits asks again and writes nothing. (With the referrer the older
-	 * row the activation waits earlier, at {@link BalanceBook#holdTheOlderReferrerFirst}, and
+	 * row the activation waits earlier, at {@link BalanceBook#holdHisAccountAndTheOlderReferrerFirst}, and
 	 * {@code AReferrerIsHeldWhileHisRewardIsWorkedOutTest} measures that order.)
 	 */
 	@Test
@@ -773,5 +777,412 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 			db.sql("update price_row set eur = ?, rsd = ? where key = 'referral'").params(was.get(0), was.get(1))
 					.update();
 		}
+	}
+
+	/* ------------------------------------------------------------------------------------------------------------ */
+	/* THE ACCOUNT BEFORE ITS MEMBER: AN ACTIVATION AND THE DELETION OF THE SAME MEMBER (finding S2 of PR 953)       */
+	/* ------------------------------------------------------------------------------------------------------------ */
+
+	/** An account whose address nobody confirmed, which is the one an activation confirms and so writes. */
+	private void unconfirmed(String email, long member) {
+		account(email, member, "competitor", Instant.parse("2026-09-01T10:00:00Z"));
+		db.sql("update account set email_confirmed_at = null where email = ?").param(email).update();
+	}
+
+	/**
+	 * Where a door is stopped once it holds the member and before it reaches his account for the first time. His own
+	 * activation reaches it at the line of his book, which names his account, and every other door at the
+	 * confirmation of his address, after the season.
+	 */
+	private Consumer<JdbcClient> stopBeforeTheAccount(Door door) {
+		return door == Door.HIS_OWN_BALANCE ? holdingTheTable("balance_entry") : stopFor(door);
+	}
+
+	/**
+	 * EVERY DOOR THAT ACTIVATES HOLDS HIS ACCOUNT BEFORE HIS ROW, as every deletion does. The activation is sent first
+	 * and stopped after it holds the member; the administration's deletion of the same member is sent second. An
+	 * activation that reached the account only when it wrote about it waited for the deletion, which held the account
+	 * and waited for the member: {@code deadlock detected} at every door here, before the account was held first. Held
+	 * first, the deletion waits at the account holding nothing.
+	 */
+	@ParameterizedTest
+	@EnumSource(Door.class)
+	void anActivationFirstAtEveryDoorAndTheDeletionOfTheSameMemberBehindIt(Door door) throws Exception {
+		long member = member("Aktiviran", "Pa Obrisan", "M", true);
+		String email = "nalog-pa-clan-vrata-" + door.name().toLowerCase().replace('_', '-') + "@primer.rs";
+		before(door, member, email);
+
+		if (door != Door.HIS_OWN_BALANCE) {
+			unconfirmed(email, member);
+		}
+
+		Came came = raced(stopBeforeTheAccount(door), () -> activated(door, member, email),
+				() -> deletedByTheAdministration(member));
+
+		came.assertNoDeadlock();
+		assertThat(came.first()).as("the activation").isIn("HTTP 200", "HTTP 201", "booked");
+		assertThat(came.second()).as("the deletion").isEqualTo("HTTP 204");
+		assertThat(stands(member)).isFalse();
+	}
+
+	/**
+	 * AND EVERY ROAD THAT DELETES MEETS AN ACTIVATION THE SAME WAY. A registration with no number lets himself in from
+	 * his balance, and each road asks for him meanwhile. The administration deletes him all the same; the other three
+	 * delete only one who never became a member, and asked under the holds they find that he did.
+	 */
+	@ParameterizedTest
+	@EnumSource(Road.class)
+	void anActivationFirstAndEveryRoadThatDeletesBehindIt(Road road) throws Exception {
+		long member = member("Aktiviran", "Sam", "M", road == Road.THE_ADMINISTRATION);
+		String email = "nalog-pa-clan-put-" + road.name().toLowerCase().replace('_', '-') + "@primer.rs";
+		before(Door.HIS_OWN_BALANCE, member, email);
+
+		Came came = raced(stopBeforeTheAccount(Door.HIS_OWN_BALANCE),
+				() -> sent(post("/api/me/membership").with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, sessionOf(email)))),
+				() -> deleting(road, member, email));
+
+		came.assertNoDeadlock();
+		assertThat(came.first()).as("the activation").isEqualTo("HTTP 201");
+		assertThat(came.second()).as("the deletion").isEqualTo(switch (road) {
+			case THE_ADMINISTRATION -> "HTTP 204";
+			case HIMSELF, A_REGISTRATION_DELETED -> "HTTP 404";
+			case TWELVE_MONTHS_ON -> "GONE false";
+		});
+		assertThat(stands(member)).isEqualTo(road != Road.THE_ADMINISTRATION);
+	}
+
+	/**
+	 * THE ACCOUNT IS HELD {@code for no key update} AND NOT {@code for update}: a row that only names the account (a
+	 * session, a line of a book) takes {@code FOR KEY SHARE} on it, and an activation does not wait for one. The case
+	 * holds the account so and the payment of a member whose address nobody confirmed is answered while it is held.
+	 */
+	@Test
+	void anActivationDoesNotWaitForARowThatOnlyNamesTheAccount() throws Exception {
+		long member = member("Aktiviran", "Uz Sesiju", "M", true);
+		unconfirmed("nalog-samo-imenovan@primer.rs", member);
+		ExecutorService one = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction naming = new AHeldTransaction(pool)) {
+			naming.db().sql("select id from account where competitor_id = ? for key share").param(member)
+					.query(Long.class).single();
+			Future<String> payment = one.submit(() -> paid(member));
+			Instant deadline = Instant.now().plusSeconds(20);
+
+			while (!payment.isDone() && naming.behind() == 0 && Instant.now().isBefore(deadline)) {
+				Thread.sleep(20);
+			}
+
+			assertThat(naming.behind()).as("the payment waits for a row that only names the account").isZero();
+			assertThat(payment.get(20, TimeUnit.SECONDS)).isEqualTo("HTTP 201");
+		} finally {
+			one.shutdownNow();
+		}
+
+		assertThat(db.sql("select email_confirmed_at is not null from account where competitor_id = ?").param(member)
+				.query(Boolean.class).single()).as("the activation confirmed his address").isTrue();
+	}
+
+	/* ------------------------------------------------------------------------------------------------------------ */
+	/* BOTH HALVES BEFORE THEIR PAIR (finding S3 of PR 953)                                                          */
+	/* ------------------------------------------------------------------------------------------------------------ */
+
+	/** A member of 2028, freed of the fee, so a pair of his holds and he may answer for it. */
+	private void holds2028(long member) {
+		db.sql("insert into membership (competitor_id, season, basis, decided_by, decided_by_name, decided_at)"
+						+ " values (?, 2028, 'feeExempt', (select id from account where email = ?), 'Blagajnik Probni',"
+						+ " timestamptz '2027-11-01 10:00:00+00')")
+				.params(member, CASHIER).update();
+	}
+
+	private List<String> told(long member) {
+		return db.sql("select subject from message where to_id = ? order by id").param(member).query(String.class).list();
+	}
+
+	private long pairsOf(long member) {
+		return db.sql("select count(*) from racing_pair where man_id = ? or woman_id = ?").params(member, member)
+				.query(Long.class).single();
+	}
+
+	/** Which of the two has the smaller key: the half that goes, or the other one. */
+	enum TheOlder {
+		THE_ONE_WHO_GOES, THE_OTHER
+	}
+
+	/** The man and the woman of a case, inserted in the order the case asks for: {@code [the one who goes, the other]}. */
+	private long[] twoHalves(TheOlder older, String goes) {
+		String stays = "M".equals(goes) ? "F" : "M";
+
+		if (older == TheOlder.THE_ONE_WHO_GOES) {
+			long gone = member("Odlazi", "Iz Para", goes, true);
+
+			return new long[] {gone, member("Ostaje", "Bez Para", stays, true)};
+		}
+
+		long other = member("Ostaje", "Bez Para", stays, true);
+
+		return new long[] {member("Odlazi", "Iz Para", goes, true), other};
+	}
+
+	private void paired(long one, long other) {
+		boolean theFirstIsTheMan = "M".equals(db.sql("select gender from competitor where id = ?").param(one)
+				.query(String.class).single());
+		aPair(theFirstIsTheMan ? one : other, theFirstIsTheMan ? other : one);
+	}
+
+	/**
+	 * „RASKINI” AND THE DELETION OF THE OTHER HALF. The one who stays breaks the pair up and is stopped at the message
+	 * to the other half; the administration deletes that other half meanwhile. A break-up that deleted the pair and only
+	 * then named him held the pair while the deletion, holding him, waited to delete it: {@code deadlock detected},
+	 * whichever key is the smaller. With both halves held before the pair, the deletion waits its turn.
+	 */
+	@ParameterizedTest
+	@CsvSource({"THE_ONE_WHO_GOES,M", "THE_ONE_WHO_GOES,F", "THE_OTHER,M", "THE_OTHER,F"})
+	void aBreakUpFirstAndTheDeletionOfTheOtherHalfBehindIt(TheOlder older, String goes) throws Exception {
+		long[] two = twoHalves(older, goes);
+		String email = "raskid-" + older.name().toLowerCase().replace('_', '-') + "-" + goes.toLowerCase()
+				+ "@primer.rs";
+		paired(two[0], two[1]);
+		holds2028(two[0]);
+		holds2028(two[1]);
+		account(email, two[1], "competitor", NOW);
+		long pair = db.sql("select id from racing_pair where man_id in (?, ?)").params(two[0], two[1])
+				.query(Long.class).single();
+
+		Came came = raced(holdingTheTable("message"),
+				() -> sent(delete("/api/pairs/" + pair).with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, sessionOf(email)))),
+				() -> deletedByTheAdministration(two[0]));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 204", "HTTP 204"));
+		assertThat(pairsOf(two[1])).isZero();
+		assertThat(told(two[1])).as("the one who broke it up is not told of it by the deletion").isEmpty();
+	}
+
+	/**
+	 * THE DELETION FIRST, AND „RASKINI” BEHIND IT, finds no pair: the deletion took it, and told the one who stays. The
+	 * answer is that of a pair that is not there, and nobody is told twice.
+	 */
+	@Test
+	void theDeletionOfTheOtherHalfFirstAndABreakUpBehindIt() throws Exception {
+		long[] two = twoHalves(TheOlder.THE_ONE_WHO_GOES, "M");
+		paired(two[0], two[1]);
+		holds2028(two[0]);
+		holds2028(two[1]);
+		account("raskid-posle-brisanja@primer.rs", two[1], "competitor", NOW);
+		long pair = db.sql("select id from racing_pair where man_id = ?").param(two[0]).query(Long.class).single();
+
+		Came came = raced(holdingTheTable("message"), () -> deletedByTheAdministration(two[0]),
+				() -> sent(delete("/api/pairs/" + pair).with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, sessionOf("raskid-posle-brisanja@primer.rs")))));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 204", "HTTP 404"));
+		assertThat(told(two[1])).containsExactly(PairWriteApi.THE_PAIR_IS_BROKEN);
+	}
+
+	/**
+	 * „PRIHVATI” TAKES EACH OF THE TWO OUT OF THE PAIR HE WAS IN, and the half each of them leaves is the other member
+	 * of a pair that goes. The answer is stopped at the message to him, and the administration deletes him meanwhile.
+	 * Both sides of the new pair and both orders of the keys.
+	 */
+	@ParameterizedTest
+	@CsvSource({"THE_ONE_WHO_GOES,M", "THE_ONE_WHO_GOES,F", "THE_OTHER,M", "THE_OTHER,F"})
+	void anAcceptedInvitationFirstAndTheDeletionOfTheHalfItLeavesBehindIt(TheOlder older, String goes)
+			throws Exception {
+		long[] two = twoHalves(older, goes);
+		long asker = member("Poziva", "U Par", goes, true);
+		String email = "prihvata-" + older.name().toLowerCase().replace('_', '-') + "-" + goes.toLowerCase()
+				+ "@primer.rs";
+		paired(two[0], two[1]);
+
+		for (long one : new long[] {two[0], two[1], asker}) {
+			holds2028(one);
+		}
+
+		account(email, two[1], "competitor", NOW);
+		long question = db.sql("insert into pair_invite (from_id, to_id) values (?, ?) returning id")
+				.params(asker, two[1]).query(Long.class).single();
+
+		Came came = raced(holdingTheTable("message"),
+				() -> sent(put("/api/pairs/" + question).with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, sessionOf(email)))
+						.contentType(MediaType.APPLICATION_JSON).content("{\"accepted\": true}")),
+				() -> deletedByTheAdministration(two[0]));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 200", "HTTP 204"));
+		assertThat(pairsOf(asker)).as("the new pair stands").isEqualTo(1);
+		assertThat(pairsOf(two[1])).isEqualTo(1);
+	}
+
+	/**
+	 * A SEASON CANCELLED AFTER IT BEGAN takes its member out of his pair and tells the other half. The cancellation is
+	 * stopped at that message and the administration deletes the other half meanwhile. The cancellation holds its
+	 * member from the start, so where his key is the smaller the deletion stops at him; where the other half's is, she
+	 * has to be held before him.
+	 */
+	@ParameterizedTest
+	@EnumSource(TheOlder.class)
+	void aCancellationFirstAndTheDeletionOfTheOtherHalfBehindIt(TheOlder older) throws Exception {
+		long[] two = twoHalves(older, "F");
+		paired(two[0], two[1]);
+		holds2028(two[0]);
+		holds2028(two[1]);
+		db.sql("insert into season_frozen (season, frozen_at) values (2027, ?)").param(Timestamp.from(NOW)).update();
+
+		try {
+			Came came = raced(holdingTheTable("message"),
+					() -> sent(delete("/api/members/" + numberOf(two[1]) + "/membership").with(csrf())
+							.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
+							.content("{\"basis\": \"feeExempt\", \"season\": 2028, \"reason\": \"recordingError\"}")),
+					() -> deletedByTheAdministration(two[0]));
+
+			came.assertNoDeadlock();
+			assertThat(came).isEqualTo(new Came("HTTP 200", "HTTP 204"));
+			assertThat(pairsOf(two[1])).isZero();
+		} finally {
+			db.sql("delete from season_frozen where season = 2027").update();
+		}
+	}
+
+	/**
+	 * THE TURN OF THE YEAR takes a member who did not renew out of his pair and tells the other half. The turn is stopped
+	 * at that message and the administration deletes the other half meanwhile. The turn is taken back at the end, so
+	 * nobody else of this database leaves a team by it.
+	 */
+	@ParameterizedTest
+	@EnumSource(TheOlder.class)
+	void theTurnOfTheYearFirstAndTheDeletionOfTheOtherHalfBehindIt(TheOlder older) throws Exception {
+		long[] two = twoHalves(older, "F");
+		paired(two[0], two[1]);
+		holds2028(two[0]);
+
+		Came came = raced(holdingTheTable("message"), () -> {
+			try {
+				new TransactionTemplate(transactions).executeWithoutResult(turning -> {
+					aSeasonBegins.begin(2028);
+					turning.setRollbackOnly();
+				});
+
+				return "TURNED";
+			} catch (Exception thrown) {
+				return named(thrown);
+			}
+		}, () -> deletedByTheAdministration(two[0]));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("TURNED", "HTTP 204"));
+	}
+
+	/**
+	 * AN ANSWER THAT WAITED READS AGAIN WHOM IT NAMES. The one who asked is put into a pair with somebody else while
+	 * the answer waits for a member, so she is left behind by a pair the first reading did not see. The answer takes its
+	 * holds again with her among them, breaks that pair and tells her, and her deletion, which comes while the answer
+	 * is stopped at that message, waits for it.
+	 */
+	@Test
+	void aPairMadeWhileAnAcceptedInvitationWaitsIsHeldAsWell() throws Exception {
+		long leftBehind = member("Ostavljena", "U Poslednjem Casu", "F", true);
+		long asker = member("Poziva", "Uz Novi Par", "M", true);
+		long answers = member("Prihvata", "Uz Novi Par", "F", true);
+
+		for (long one : new long[] {leftBehind, asker, answers}) {
+			holds2028(one);
+		}
+
+		account("prihvata-uz-novi-par@primer.rs", answers, "competitor", NOW);
+		long question = db.sql("insert into pair_invite (from_id, to_id) values (?, ?) returning id")
+				.params(asker, answers).query(Long.class).single();
+		ExecutorService two = Executors.newFixedThreadPool(2);
+		List<Future<?>> submitted = new ArrayList<>();
+
+		try (AHeldTransaction beforeHer = new AHeldTransaction(pool); AHeldTransaction atTheMessage =
+				new AHeldTransaction(pool)) {
+			holdingTheRowOf(answers).accept(beforeHer.db());
+			holdingTheTable("message").accept(atTheMessage.db());
+			Future<String> answer = two.submit(() -> sent(put("/api/pairs/" + question).with(csrf())
+					.cookie(new Cookie(SessionCookie.NAME, sessionOf("prihvata-uz-novi-par@primer.rs")))
+					.contentType(MediaType.APPLICATION_JSON).content("{\"accepted\": true}")));
+			submitted.add(answer);
+			beforeHer.untilBehind(1, submitted);
+			beforeHer.db().sql("insert into racing_pair (season, man_id, woman_id) values (2028, ?, ?)")
+					.params(asker, leftBehind).update();
+			beforeHer.commit();
+			atTheMessage.untilBehind(1, submitted);
+
+			Future<String> deletion = two.submit(() -> deletedByTheAdministration(leftBehind));
+			submitted.add(deletion);
+			atTheMessage.untilBehind(2, submitted);
+			atTheMessage.commit();
+
+			Came came = new Came(answer.get(60, TimeUnit.SECONDS), deletion.get(60, TimeUnit.SECONDS));
+			came.assertNoDeadlock();
+			assertThat(came).isEqualTo(new Came("HTTP 200", "HTTP 204"));
+		} finally {
+			two.shutdownNow();
+		}
+
+		assertThat(db.sql("select woman_id from racing_pair where man_id = ?").param(asker).query(Long.class).list())
+				.containsExactly(answers);
+	}
+
+	/* ------------------------------------------------------------------------------------------------------------ */
+	/* A LINE THAT NAMES ANOTHER MAN BY THE TIME ITS MAN IS HELD (finding N4 of PR 953)                              */
+	/* ------------------------------------------------------------------------------------------------------------ */
+
+	/**
+	 * A line with no reference is about the member whose name the payer carries. Its confirmation waits for him, and
+	 * meanwhile the name goes from him to another member, who has the smaller key, so the line is about her. The
+	 * confirmation is then stopped at the line, and the administration deletes her; she and the first one are a pair,
+	 * so the deletion holds her and waits for him. A confirmation that kept him and then reached for her closed the
+	 * cycle. It takes its holds again from the start instead, and her line is booked or waits for a person, by who came
+	 * first.
+	 */
+	@Test
+	void aLineThatNamesAnotherManOnceItsManIsHeldIsHeldAgainFromTheStart() throws Exception {
+		long her = member("Druga", "Sasvim", "F", true);
+		long him = member("Uplatilac", "Bezbrojnik", "M", true);
+		aPair(him, her);
+		byte[] bytes = ASyntheticStatement.number(STATEMENT).dated("16.11.2027")
+				.credit("UPLATILAC BEZBROJNIK, ULICA 1, BEOGRAD", "4200.00", null,
+						"59000000000951200 (19000000000951200-1)")
+				.bytes();
+		assertThat(http.perform(multipart("/api/statements")
+						.file(new MockMultipartFile("statement", "izvod.pdf", "application/pdf", bytes))
+						.with(csrf()).cookie(new Cookie(SessionCookie.NAME, cookie)))
+				.andReturn().getResponse().getStatus()).isEqualTo(200);
+		ExecutorService two = Executors.newFixedThreadPool(2);
+		List<Future<?>> submitted = new ArrayList<>();
+
+		try (AHeldTransaction renaming = new AHeldTransaction(pool); AHeldTransaction atTheLine =
+				new AHeldTransaction(pool)) {
+			holdingTheRowOf(him).accept(renaming.db());
+			stopFor(Door.THE_RELIABLE_LINES).accept(atTheLine.db());
+			Future<String> confirmation = two.submit(this::confirmingTheReliableLine);
+			submitted.add(confirmation);
+			renaming.untilBehind(1, submitted);
+			renaming.db().sql("update competitor set first_name = 'Preimenovan' where id = ?").param(him).update();
+			renaming.db().sql("update competitor set first_name = 'Uplatilac', last_name = 'Bezbrojnik' where id = ?")
+					.param(her).update();
+			renaming.commit();
+			atTheLine.untilBehind(1, submitted);
+
+			Future<String> deletion = two.submit(() -> deletedByTheAdministration(her));
+			submitted.add(deletion);
+			atTheLine.untilBehind(2, submitted);
+			atTheLine.commit();
+
+			Came came = new Came(confirmation.get(60, TimeUnit.SECONDS), deletion.get(60, TimeUnit.SECONDS));
+			came.assertNoDeadlock();
+			assertThat(came.first()).isIn("booked", "notReliable");
+			assertThat(came.second()).isEqualTo("HTTP 204");
+		} finally {
+			two.shutdownNow();
+		}
+
+		assertThat(db.sql("select count(*) from payment where competitor_id = ?").param(him).query(Long.class).single())
+				.as("nothing is booked for the one the line stopped naming").isZero();
 	}
 }

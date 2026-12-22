@@ -397,47 +397,59 @@ class StatementApi {
 		/* THE FREEZE FIRST, as every booking takes it ({@link ASeasonBegins#holdTheFreezeStill}). */
 		ASeasonBegins.holdTheFreezeStill(db);
 
-		Optional<Line> before = openLine(id);
+		Optional<Line> line = openLine(id);
+		Long held = null;
 
-		if (before.isEmpty()) {
+		/* THE MAN AND THE LINE ARE HELD, AND WHOM THE LINE IS ABOUT IS READ AGAIN. A line with no reference is about the
+		   member who carries the payer's name, so a rename while this waited for him can make it another man's. Then
+		   everything is let go and taken again from the start, the shape of `MembersHeldInTheOrderOfTheirKeys`: with
+		   the first man and the line in hand, the booking would reach for the second one's account and row after
+		   them, which against a deletion of the second was `deadlock detected` (finding N4 of the review of
+		   PR 953). */
+		while (reliable(line) && !java.util.Objects.equals(held, whomItNames(line))) {
+			if (held != null) {
+				db.sql("rollback to savepoint before_its_man_was_held").update();
+			}
+
+			db.sql("savepoint before_its_man_was_held").update();
+			held = whomItNames(line);
+
+			/* OPTIONAL: the man this line names may have been deleted while this waited for his row (review of PR 943,
+			   round 2, V1): the deleting holds the row of the member first, and what it leaves behind is a line that names
+			   nobody, which the reading below answers as not reliable. */
+			book.holdHisAccountAndTheOlderReferrerFirst(held);
+			db.sql("select id from competitor where id = ? for update").param(held).query(Long.class).optional();
+			db.sql("select id from bank_statement_line where id = ? for update").param(id).query(Long.class).single();
+
+			line = openLine(id);
+		}
+
+		if (line.isEmpty()) {
 			return new Outcome(id, SETTLED, null);
 		}
 
-		if (!WhyALineWaits.RELIABLE.equals(before.get().waitsBecause())) {
+		if (!reliable(line)) {
 			return new Outcome(id, NOT_RELIABLE, null);
 		}
 
-		long who = before.get().candidates().getFirst().competitorId();
-
-		/* OPTIONAL: the man this line names may have been deleted while this waited for his row (review of PR 943,
-		   round 2, V1): the deleting holds the row of the member first, and what it leaves behind is a line that names
-		   nobody, which the second reading below answers as not reliable. */
-		book.holdTheOlderReferrerFirst(who);
-		db.sql("select id from competitor where id = ? for update").param(who).query(Long.class).optional();
-		db.sql("select id from bank_statement_line where id = ? for update").param(id).query(Long.class).single();
-
-		Optional<Line> now = openLine(id);
-
-		if (now.isEmpty()) {
-			return new Outcome(id, SETTLED, null);
-		}
-
-		if (!WhyALineWaits.RELIABLE.equals(now.get().waitsBecause())) {
-			return new Outcome(id, NOT_RELIABLE, null);
-		}
-
-		/* WHOM IT IS ABOUT IS READ AGAIN AND NOT CARRIED OVER: a reliable line names one man by its own text and the
-		   members' numbers and names, so it is the man held above unless a member was renamed in between, and then
-		   the booking takes the right one's row itself ({@link PaymentApi#booked}). */
 		ResponseEntity<?> answer = payments.booked(new PaymentApi.Confirm(
-				now.get().candidates().getFirst().competitorId(), wholeDinars(now.get().amount()), false, "ips",
-				now.get().reference(), id), now.get().reference(), asking);
+				held, wholeDinars(line.get().amount()), false, "ips",
+				line.get().reference(), id), line.get().reference(), asking);
 
 		if (answer.getStatusCode() == HttpStatus.CREATED) {
 			return new Outcome(id, BOOKED, null);
 		}
 
 		return new Outcome(id, REFUSED, ((PaymentApi.Refused) java.util.Objects.requireNonNull(answer.getBody())).reason());
+	}
+
+	private static boolean reliable(Optional<Line> line) {
+		return line.filter(one -> WhyALineWaits.RELIABLE.equals(one.waitsBecause())).isPresent();
+	}
+
+	/** The one man a reliable line is about. */
+	private static long whomItNames(Optional<Line> line) {
+		return line.orElseThrow().candidates().getFirst().competitorId();
 	}
 
 	/**

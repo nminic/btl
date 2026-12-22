@@ -193,8 +193,9 @@ class MyMembershipWriteApi {
 	 * decides anything.
 	 */
 	private void lockHim(long me) {
-		/* AND HIS REFERRER BEFORE HIM WHEN THE REFERRER'S KEY IS THE SMALLER (`BalanceBook.holdTheOlderReferrerFirst`). */
-		book.holdTheOlderReferrerFirst(me);
+		/* AND BEFORE HIM HIS ACCOUNT, WHICH THE LINES OF HIS BOOK NAME, AND HIS REFERRER WHERE THE REFERRER'S KEY IS THE
+		   SMALLER (`BalanceBook.holdHisAccountAndTheOlderReferrerFirst`). */
+		book.holdHisAccountAndTheOlderReferrerFirst(me);
 
 		db.sql("select id from competitor where id = ? for update")
 				.param(me)

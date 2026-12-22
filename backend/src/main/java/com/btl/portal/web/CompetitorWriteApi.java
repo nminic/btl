@@ -411,15 +411,6 @@ class CompetitorWriteApi {
 	}
 
 	/**
-	 * A member whose row his deletion touches, and how hard: {@code 1} a partner of a pair of his, whom the deletion
-	 * tells and so names in a message ({@code FOR KEY SHARE}); {@code 2} a member he brought in, whose row
-	 * {@code competitor_referred_by_fk ... on delete set null} writes ({@code FOR NO KEY UPDATE}); {@code 3} himself,
-	 * whose row goes ({@code FOR UPDATE}).
-	 */
-	private record Touched(long member, int strength) {
-	}
-
-	/**
 	 * HIS ROW AND THE ROW OF EVERY MEMBER HIS DELETION TOUCHES ARE HELD BEFORE ANYTHING ELSE IT DOES, ALL OF THEM IN THE
 	 * ORDER OF THEIR KEYS (findings S1 and S2 of the narrow round 4 of PR 943, both measured as {@code deadlock
 	 * detected}).
@@ -433,29 +424,28 @@ class CompetitorWriteApi {
 	 * until 21.12.2026. Held him first and the others when it reached them, the deletion met the save as soon as the partner's key was
 	 * the smaller (S1), and the activation as soon as the referrer was the one going (S2). The keys are the one order
 	 * the save already keeps, so the deletion keeps it too, and the activation takes the referrer before the member
-	 * when his key is the smaller ({@link BalanceBook#holdTheOlderReferrerFirst}).
+	 * when his key is the smaller ({@link BalanceBook#holdHisAccountAndTheOlderReferrerFirst}).
 	 *
 	 * <p><b>Each row as hard as the deletion needs it and no harder.</b> A partner is only named, so {@code FOR KEY
 	 * SHARE}, which a writer naming him too (a message, a line of his book) passes; a member he brought in is written,
 	 * so {@code FOR NO KEY UPDATE}; he himself goes, so {@code FOR UPDATE}. Held harder, a partner would also stop every
 	 * writer that only names her, which the deletion has no reason to do.
 	 *
-	 * <p><b>The rows are read, held, and read again, and held again from the start when the reading changed.</b> A pair
-	 * or a member brought in that is written between the reading and the holds names him, and naming him takes his row,
-	 * which the holds stop from the moment his row is held; so once the holds are granted the reading cannot change, and
-	 * a second reading that differs from the first is a row that arrived in between. It is held by going back to the
-	 * savepoint, which lets every hold of this pass go, and taking all of them again in order: holding only the newcomer
-	 * would take one row out of the order. Each pass needs a pair or a referral naming him written in the instant
-	 * before his row was held, so the loop ends.
+	 * <p><b>The rows are read, held, and read again, and held again from the start when the reading changed</b>
+	 * ({@link MembersHeldInTheOrderOfTheirKeys#hold}). A pair or a member brought in that is written between the reading
+	 * and the holds names him, and naming him takes his row, which the holds stop from the moment his row is held; so
+	 * once the holds are granted the reading cannot change.
 	 *
 	 * <p><b>Package visible, and called by every road that deletes a member before it asks whether he goes</b>
 	 * ({@link MeLeavingApi}, {@link ARegistrationIsDeletedApi}, {@link ProfilesPastTheirKeepingAreDeleted}), in place of
 	 * the hold on his row alone that each took before: a road that held him first would take his row out of the order
 	 * however this ordered the rest. Called again here, in the one act, so that no road can forget it; after the
 	 * road's own call every row is already held and this waits for nobody. His account is held before all of it, by
-	 * every road, as it was before this order existed; the member rows are what this order is about, and a writer that
-	 * holds the man going and then his account (an activation that confirms his address,
-	 * {@link AnActivationConfirmsTheAddress}) is a crossing of its own that this does not decide.
+	 * every road, and every door that activates takes the two in that order too, his account and then his row
+	 * ({@link BalanceBook#holdHisAccountAndTheOlderReferrerFirst}, finding S2 of the review of PR 953): an activation
+	 * writes his account when it confirms his address ({@link AnActivationConfirmsTheAddress}) and names it when he
+	 * activates himself, and until 22.12.2026 it reached the account after his row, which against a deletion was
+	 * {@code deadlock detected}.
 	 *
 	 * <p>A deletion that has begun owns its man (review of PR 943, round 2, V1): a booking of a payment for him, a
 	 * confirmation of his line or „Odveži stavku” takes his row first ({@link PaymentApi#booked},
@@ -463,32 +453,11 @@ class CompetitorWriteApi {
 	 * finds a line that names nobody and says that its man went.
 	 */
 	void holdHimAndEveryMemberHisGoingTouches(long gone) {
-		while (true) {
-			db.sql("savepoint before_his_going_was_held").update();
-
-			List<Touched> read = whomHisGoingTouches(gone);
-
-			for (Touched one : read) {
-				db.sql("select id from competitor where id = ? " + switch (one.strength()) {
-							case 1 -> "for key share";
-							case 2 -> "for no key update";
-							default -> "for update";
-						})
-						.param(one.member()).query(Long.class).optional();
-			}
-
-			if (whomHisGoingTouches(gone).equals(read)) {
-				db.sql("release savepoint before_his_going_was_held").update();
-
-				return;
-			}
-
-			db.sql("rollback to savepoint before_his_going_was_held").update();
-		}
+		MembersHeldInTheOrderOfTheirKeys.hold(db, () -> whomHisGoingTouches(gone));
 	}
 
 	/** Him and every member his deletion touches, each once at the strongest hold it needs, in the order of the keys. */
-	private List<Touched> whomHisGoingTouches(long gone) {
+	private List<MembersHeldInTheOrderOfTheirKeys.Touched> whomHisGoingTouches(long gone) {
 		return db.sql("select member, max(strength) from ("
 						+ " select cast(:gone as bigint) as member, 3 as strength"
 						+ " union all select case when p.man_id = :gone then p.woman_id else p.man_id end, 1"
@@ -496,7 +465,7 @@ class CompetitorWriteApi {
 						+ " union all select c.id, 2 from competitor c where c.referred_by = :gone"
 						+ ") touched group by member order by member")
 				.param("gone", gone)
-				.query((row, i) -> new Touched(row.getLong(1), row.getInt(2)))
+				.query((row, i) -> new MembersHeldInTheOrderOfTheirKeys.Touched(row.getLong(1), row.getInt(2)))
 				.list();
 	}
 

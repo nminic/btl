@@ -69,7 +69,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * holds the referrer's row {@code for update}, which is what a payment booked for the referrer himself holds,
  * and sends the two doors that reach {@code aReferralWasActivated} for two of his members at the same time:
  * the administration's grant ({@link GrantingASeason}) and a booked payment ({@link BookingAPayment}). The referrer
- * has the smaller key, so each takes his row before its own member's ({@link BalanceBook#holdTheOlderReferrerFirst},
+ * has the smaller key, so each takes his row before its own member's ({@link BalanceBook#holdHisAccountAndTheOlderReferrerFirst},
  * since 21.12.2026; until then each held its member first and the referrer second), and both must be let through in turn,
  * with a reward line for each and without the database breaking a deadlock.
  *
@@ -566,7 +566,7 @@ class AReferrerIsHeldWhileHisRewardIsWorkedOutTest {
 
 		try {
 			Future<?> hold = thread.submit(() -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
-				book.holdTheOlderReferrerFirst(firstNewcomer);
+				book.holdHisAccountAndTheOlderReferrerFirst(firstNewcomer);
 				held.countDown();
 
 				try {
