@@ -6,7 +6,6 @@ import servedVerification from '../../test/mock/verification.json'
 import { renderAt } from '../../test/render'
 import { serverThat, type Asked } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
-import { theWindowHearsLetters } from '../../test/theWindowOfModeration'
 import { setupUser } from '../../test/user'
 import { forgetTheHand } from './lettersHand'
 
@@ -292,6 +291,21 @@ describe('the window of every comment, while the published are not known', () =>
  */
 describe('the card of a comment that waits', () => {
   const SECOND = { ...WAITING_HERE, id: '603', date: '2027-01-24', body: 'Drugi komentar koji čeka.' }
+
+  /** The window hears no letter before the second frame after a card appears (`useTheLettersOfAQueue`). */
+  async function theWindowHearsLetters() {
+    await act(
+      () =>
+        new Promise<void>((done) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              done()
+            })
+          })
+        }),
+    )
+  }
+
   /** The window opened from the column of the edition, whatever its count of comments says. */
   async function theWindowOfTwo() {
     const user = setupUser()

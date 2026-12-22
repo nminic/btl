@@ -253,10 +253,7 @@ for (const at of WIDTHS) {
  */
 test('a biography and a team start folded at 360px', async ({ open }) => {
   const at: At = { width: 360, text: 100, height: 740 }
-  const profile = await open(at, THE_ROSTER, THE_ROSTER_IS_READY, ANSWERS)
-
-  await openTheModeration(profile.page)
-
+  const profile = await open(at, '/sr/administracija/verifikacija/trkacki-profil', '.pending__item', ANSWERS)
   const biographies = profile.page.locator('.pending__item .pending__body')
 
   await expect(biographies).toHaveCount(PROFILES.filter((one) => one.kind === 'bio').length)
