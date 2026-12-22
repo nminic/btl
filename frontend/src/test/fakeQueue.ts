@@ -40,9 +40,9 @@ import { addressOf } from '../pages/admin/teamProposal'
 export function fakeQueue(
   waiting: ServedPendingItem[] = [],
   /**
-   * The season a team made here begins in, which the server answers off the day
-   * (`transfersTakeEffect`) and a file that has no clock cannot: 2027 for a day of the window of
-   * 2026, 2028 for one of the window of 2027.
+   * The season a team made here begins in, which the server answers off the day the proposal was SENT
+   * (`SeasonClock.seasonAProposedTeamIsOf`) and a file that has no clock cannot: 2027 for one sent in
+   * the window of 2026 or by 31 March 2027, 2028 for one sent in the window of 2027.
    */
   seasonOfFounding = 2027,
 ): { asked: Asked[]; stop: () => void } {

@@ -1588,9 +1588,14 @@ describe('membership', () => {
    * „the first of January is special". The server says the choice is open in both, and that
    * is the only thing the box is allowed to read.
    */
-  it.each(['2028-01-01', '2028-06-15'])(
+  it.each([
+    /* From 1 January to 31 March a member with no team reads that he may still enter a team (owner,
+       22.12.2026, PDL P13: two sentences by state), so on 1 January that sentence is the anchor. */
+    ['2028-01-01', /^Do 31\. marta još možeš da uđeš u tim/],
+    ['2028-06-15', /Prelazni rok je zatvoren/],
+  ])(
     'draws the choice of category on %s, when the renewal window is shut',
-    async (today) => {
+    async (today, transferSentence) => {
       const { stop } = membersAsServed('000032')
       const category = categoryAsServed(OPEN_TO_HIM)
 
@@ -1602,7 +1607,7 @@ describe('membership', () => {
            renewal's sentence until 16.10.2026, but a member whose fee has lapsed (000032) is drawn
            the payment panel on these days now, so the sentence that is true of him and is the
            window's alone is this one. */
-        expect(await screen.findByText(/Prelazni rok je zatvoren/)).toBeVisible()
+        expect(await screen.findByText(transferSentence)).toBeVisible()
 
         expect(
           await screen.findByRole('radio', { name: 'U svojoj starosnoj kategoriji' }),

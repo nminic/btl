@@ -268,6 +268,30 @@ describe('who is offered „Pozovi u tim"', () => {
     }
   }, SLOW)
 
+  /* FROM 1 JANUARY TO 31 MARCH A MEMBER WITH NO TEAM MAY ENTER ONE (owner, 22.12.2026, PDL P13), so
+     the one who leads a team asks him in in February and not on 1 April. */
+  it.each([
+    ['2027-02-10', true],
+    ['2027-04-01', false],
+  ])('on %s is offered to whoever leads the team: %s', async (day, offered) => {
+    const server = aServerForTheTeam()
+
+    try {
+      renderAt(ASKED_AT, 'competitor', LEADS_IT, undefined, day)
+
+      await screen.findByRole('heading', { level: 1, name: ASKED_NAME })
+      await settled()
+
+      if (offered) {
+        expect(await screen.findByRole('button', { name: sr.teams.invite })).toBeVisible()
+      } else {
+        expect(theButton()).toBeNull()
+      }
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
   it.each([
     ['the founder who leads it', LEADS_IT, { foundedByMe: true, administeredByMe: true }, true],
     /* THE TWO STATES THE SEAT AND THE RIGHT DISAGREE IN, which is why the answer carries both fields

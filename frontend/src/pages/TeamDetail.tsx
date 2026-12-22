@@ -43,7 +43,7 @@ import { formatNumber, formatPoints } from '../i18n/format'
 import { useI18n } from '../i18n/useI18n'
 import { podiumClass } from '../components/podium'
 import { teamOf } from '../data/derive'
-import { inYearlyWindow, seasonShown, transfersTakeEffect } from '../data/season'
+import { aTeamMayBeEntered, inYearlyWindow, seasonShown, transfersTakeEffect } from '../data/season'
 import { readerAdministers, teamAdminOf } from '../data/teamAdmin'
 import { useSession } from '../session/useSession'
 import { DeleteSheet } from './admin/DeleteSheet'
@@ -347,7 +347,7 @@ export function TeamDetail() {
                      window, the one door through which a team changes (owner, 05.09.2026); and
                      only where there is somebody to answer, because a team nobody is in has
                      nobody to decide. */
-                  mayApply={teamOf(me) === null && runs !== null && inYearlyWindow(today)}
+                  mayApply={teamOf(me) === null && runs !== null && aTeamMayBeEntered(today)}
                   team={team.id}
                   standing={(id) => listedTeams.some((each) => each.id === id)}
                   here={here}

@@ -367,6 +367,27 @@ describe('the two queues on a team its reader leads', () => {
    * <p><b>The mutation this case exists for is putting that condition back on the section</b>,
    * and it fails on the heading rather than on the button.
    */
+  /* FROM 1 JANUARY TO 31 MARCH A MEMBER WITH NO TEAM MAY ENTER ONE (owner, 22.12.2026, PDL P13), so the
+     team takes him in in February and not on 1 April. */
+  it.each([
+    ['2027-02-10', true],
+    ['2027-04-01', false],
+  ])('on %s offers „Primi u tim": %s', async (day, offered) => {
+    const server = aServerWithAQueue()
+
+    try {
+      renderAt(at(MINE.slug), 'competitor', LEADS_IT, undefined, day)
+
+      await waitingList()
+
+      expect(
+        screen.queryAllByRole('button', { name: new RegExp(`^${sr.teams.joinTaken}:`) }).length > 0,
+      ).toBe(offered)
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
   it('still draws the applications outside the window, with „Odbij" and no „Primi u tim"', async () => {
     const server = aServerWithAQueue()
 

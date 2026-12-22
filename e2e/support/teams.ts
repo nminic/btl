@@ -2,9 +2,11 @@
  * WHAT THE CASES OF THE TEAMS MAKE FOR THEMSELVES AND READ BACK (T1, T2 and the team of P4): a team made by the
  * administration's own route, and the public list of teams as a visitor is served it through nginx.
  *
- * <p><b>A team exists on one day of the suite only</b>, the day the transfer window is open (`THE_WINDOW_IS_OPEN_ON`,
- * held to the server by `public.e2e.ts`): PDL, „Prozor za osnivanje tima vezuje oba pozivaoca: i člana, i administraciju
- * kad tim pravi direktno." (26.09.2026). A case that needs one on another day is not made, never reached for by SQL.
+ * <p><b>A team exists on the days of the suite a team may be made on</b> (`A_TEAM_MAY_BE_MADE_ON`, held to the server
+ * by `public.e2e.ts`): the day the transfer window is open and, since 22.12.2026, from 1 January to 31 March (PDL P13,
+ * „Član bez tima od 1. januara do 31. marta sme i da osnuje nov tim"). PDL, „Prozor za osnivanje tima vezuje oba pozivaoca:
+ * i člana, i administraciju kad tim pravi direktno." (26.09.2026). A case that needs one on another day is not made, never
+ * reached for by SQL.
  */
 import { expect, type Locator } from '@playwright/test'
 import { theSuperadmin, type Member } from './league.ts'

@@ -146,7 +146,7 @@ const OPENED = {
   id: 612,
   from: 'Balkanska trkačka liga',
   subject: 'Poziv u tim "Dunavski trkači"',
-  body: 'Tim "Dunavski trkači" te poziva da od naredne sezone trčiš za njih.',
+  body: 'Tim "Dunavski trkači" te poziva da od sezone 2027 trčiš za njih.',
   date: '2026-10-06',
   read: true,
   teamInvitationId: HIS_INVITE,
@@ -616,6 +616,22 @@ describe('answering a served invitation into a team', () => {
     SLOW,
   )
 
+  /* FROM 1 JANUARY TO 31 MARCH A MEMBER WITH NO TEAM MAY ENTER ONE (owner, 22.12.2026, PDL P13), so
+     „Prihvati" is offered in February and held back again on 1 April. */
+  it.each([
+    ['2027-02-10', true],
+    ['2027-04-01', false],
+  ])(
+    'on %s offers „Prihvati": %s',
+    async (day, offered) => {
+      aServerWhere(waitingWhere())
+      await openTheQuestion(day)
+
+      expect(anyAcceptButton() !== null).toBe(offered)
+    },
+    SLOW,
+  )
+
   it(
     'holds „Prihvati" back outside the transfer window and keeps „Odbij" beside the sentence',
     async () => {
@@ -656,8 +672,7 @@ describe('answering a served invitation into a team', () => {
       expect(anyAcceptButton()).toBeNull()
       expect(screen.getByText(sr.teams.inviteOvertakenUnnamed)).toBeVisible()
       /* AND NOT THE OTHER SENTENCE, which is the half the backend's own note insists on: folded
-         together, „Poziv čeka" and „u međuvremenu si ušao/la u tim" „would call every waiting
-         invitation dead for nine months of the year". */
+         together, a member with no team would be told that he has one. */
       expect(screen.queryByText(sr.teams.inviteWaits)).toBeNull()
 
       await user.click(theRefuseButton())
@@ -996,6 +1011,25 @@ describe('answering a served invitation into a team', () => {
          same number (2027 on this clock). */
       aServerWhere(waitingWhere(), () => refused('theSeasonIsNotPaid', 409))
       await openTheQuestion()
+
+      await user.click(theAcceptButton())
+
+      expect(
+        await screen.findByText(sr.teams.joinWhenPaid.replace('{season}', '2027')),
+      ).toBeVisible()
+    },
+    SLOW,
+  )
+
+  it(
+    'names the season being run in the refusal of the fee on 10 February',
+    async () => {
+      const user = setupUser()
+
+      /* FROM 1 JANUARY TO 31 MARCH A MEMBER WITH NO TEAM ENTERS FOR THE SEASON BEING RUN (owner,
+         22.12.2026, PDL P13), so the season this refusal names on 10 February 2027 is 2027. */
+      aServerWhere(waitingWhere(), () => refused('theSeasonIsNotPaid', 409))
+      await openTheQuestion('2027-02-10')
 
       await user.click(theAcceptButton())
 

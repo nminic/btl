@@ -3,7 +3,7 @@ import { Navigate } from 'react-router'
 import { useToday } from '../../clock/useClock'
 import { clearResourceCache } from '../../data/client'
 import { teamOf } from '../../data/derive'
-import { inYearlyWindow, transfersTakeEffect } from '../../data/season'
+import { aTeamMayBeEntered, seasonATeamIsEnteredFor } from '../../data/season'
 import { useSend, useSent } from '../sent'
 import { Resource } from '../../components/Resource'
 import { combinePair, useCompetitors, useTeams, useWhatIsWaiting } from '../../data/useResource'
@@ -165,10 +165,10 @@ export function ProposeTeam() {
              forbids, and the reading is off the record rather than off the season,
              because a member who joined a team for next season is not in one today
              but would be in two on 1 January. **Outside the transfer window**: a
-             team is founded from 15 October to 31 December (owner, 05.09.2026), the
-             same window in which every other change of team is asked for and the
-             same one the membership screen already speaks of. */
-          if (teamOf(me) !== null || !inYearlyWindow(today)) {
+             team is founded in the window, and since 22.12.2026 also from 1 January to
+             31 March by a member with no team (owner, PDL P13, the additions to „Od 1.
+             januara do 31. marta član koji nema tim sme da uđe u tim”). */
+          if (teamOf(me) !== null || !aTeamMayBeEntered(today)) {
             return <Navigate to={`/${locale}`} replace />
           }
 
@@ -291,7 +291,7 @@ export function ProposeTeam() {
                 <ServerSaid
                   answer={refusal}
                   refusals={WHEN_PROPOSING_A_TEAM}
-                  params={{ season: transfersTakeEffect(today) }}
+                  params={{ season: seasonATeamIsEnteredFor(today) }}
                 />
               )}
             </>

@@ -67,22 +67,30 @@ public final class JoiningATeam {
 	}
 
 	/**
-	 * Whether he may join, given every membership he has ever had.
+	 * Whether he may join, given every membership he has ever had: by entering a team that exists, or by
+	 * founding one, which are the two doors that ask this.
 	 *
 	 * <p>All of them and not only the open one: a membership he ended LAST season
 	 * does not stand in the way of next, and one somebody wrote ahead for a season
 	 * still to come does. Asked with the whole history, the question is about the
 	 * season rather than about today.
+	 *
+	 * <p><b>The calendar is {@link SeasonClock#aTeamMayBeEntered} and the season is
+	 * {@link SeasonClock#seasonATeamIsEnteredFor} since 22.12.2026.</b> Owner (PDL P13): „Od 1. januara
+	 * do 31. marta član koji nema tim sme da uđe u tim”, and the same day, chosen with the assistant's
+	 * recommendation, that he may also found one then and the new team gets its members' points of the
+	 * whole year. So from 1 January to 31 March a member with no team joins for the season being run;
+	 * a membership with no end, or one ended with that season, still stands in the way.
 	 */
 	public static Answer mayJoin(List<Membership> his, ZonedDateTime at) {
 		Objects.requireNonNull(his, "his");
 		Objects.requireNonNull(at, "at");
 
-		if (!SeasonClock.transferWindowOpen(at)) {
+		if (!SeasonClock.aTeamMayBeEntered(at)) {
 			return Answer.THE_WINDOW_IS_SHUT;
 		}
 
-		int season = seasonHeWouldJoin(at);
+		int season = SeasonClock.seasonATeamIsEnteredFor(at);
 
 		return his.stream().anyMatch(one -> one.standsInTheWayOfJoiningIn(season))
 				? Answer.ALREADY_IN_A_TEAM

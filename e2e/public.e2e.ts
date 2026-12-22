@@ -6,22 +6,23 @@
  * <p>The cases are made from the router (`support/addresses.ts`), one for every address a visitor opens, and
  * the floor under that list is `support/addresses.test.ts`. They are made BEFORE the stack is up, because the
  * job lists them before it runs them, so which cases exist on a day cannot depend on the seed: the one
- * address that depends on the day, a team's, is made on the days the window of the transfers is open
- * (`THE_WINDOW_IS_OPEN_ON`), and the case at the end holds that table to what the server did.
+ * address that depends on the day, a team's, is made on the days a team may be made
+ * (`A_TEAM_MAY_BE_MADE_ON`), and the case at the end holds that table, to what the server did; the one of the transfers is held by `teamEdits.e2e.ts`.
  */
 import { expect, test } from '@playwright/test'
 import { THE_VISITOR_OPENS, isBehindADoor, readTheRouter } from './support/addresses.ts'
 import { whatWasHeard } from './support/listening.ts'
 import { aVisitor, open, theAddressOf } from './support/opening.ts'
-import { THE_WINDOW_IS_OPEN_ON } from './support/seed.ts'
+import { A_TEAM_MAY_BE_MADE_ON, THE_WINDOW_IS_OPEN_ON } from './support/seed.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
 import { words } from './support/words.ts'
 
 const day = theDay()
+const teamMayBeMade = A_TEAM_MAY_BE_MADE_ON[day]
 const windowIsOpen = THE_WINDOW_IS_OPEN_ON[day]
 
-if (windowIsOpen === undefined) {
-  throw notMeasured(`${day} is a day of the suite and THE_WINDOW_IS_OPEN_ON does not say whether teams can be made on it`)
+if (teamMayBeMade === undefined || windowIsOpen === undefined) {
+  throw notMeasured(`${day} is a day of the suite and a table of the days does not say whether teams can be made on it`)
 }
 
 let state: State
@@ -45,7 +46,7 @@ const theShapeOf = (path: string) =>
 const withoutHisName =(pathname: string) => pathname.replace(/(\/takmicar\/[0-9]{6})-[^/]*/, '$1')
 
 for (const path of router.all.filter((one) => THE_VISITOR_OPENS.includes(one))) {
-  if (path === 'tim/:slug' && !windowIsOpen) {
+  if (path === 'tim/:slug' && !teamMayBeMade) {
     continue
   }
 
@@ -78,7 +79,7 @@ for (const path of router.all.filter((one) => THE_VISITOR_OPENS.includes(one))) 
  * number: the door is shut before the thing is looked up.
  */
 for (const path of router.all.filter((one) => isBehindADoor(one, router) && one !== 'administracija' && !one.startsWith('administracija/'))) {
-  if (path === 'tim/:slug/izmena' && !windowIsOpen) {
+  if (path === 'tim/:slug/izmena' && !teamMayBeMade) {
     continue
   }
 
@@ -102,22 +103,22 @@ for (const path of router.all.filter((one) => isBehindADoor(one, router) && one 
   })
 }
 
-test('the teams agree with the window of the day: made where it is open, refused for that reason where it is shut', async ({ request }) => {
+test('the teams agree with the day: made where a team may be made, refused for that reason where not', async ({ request }) => {
   const teams: unknown = await (await request.get(`${state.portal}/api/teams`)).json()
   const listed = Array.isArray(teams) ? teams : []
 
-  if (windowIsOpen) {
-    expect(state.refused.team, 'the window is open on this day and the route refused the team').toBeUndefined()
-    expect(state.facts.team?.slug, 'the window is open on this day and the seed made no team').toBeTruthy()
+  if (teamMayBeMade) {
+    expect(state.refused.team, 'a team may be made on this day and the route refused the team').toBeUndefined()
+    expect(state.facts.team?.slug, 'a team may be made on this day and the seed made no team').toBeTruthy()
     expect(JSON.stringify(listed), 'the team the seed made is not in the list of teams').toContain(state.facts.team?.slug ?? '-')
   } else {
-    expect(state.facts.team, 'the window is shut on this day and the seed made a team').toBeUndefined()
+    expect(state.facts.team, 'no team may be made on this day and the seed made a team').toBeUndefined()
     /* THE REASON IS READ OUT OF THE BODY THE SERVER ANSWERED THE SEED'S REQUEST WITH, so it is there only if the request was sent
        and refused for that reason, and the empty list below is the list of a window that was shut and not of a seed that never
        asked (`support/seed.ts`). */
     const said: unknown = JSON.parse(state.refused.team ?? 'null')
 
-    expect(typeof said === 'object' && said !== null && 'reason' in said ? said.reason : undefined, 'the window is shut and the route did not say so').toBe('theWindowIsShut')
-    expect(listed, 'the window is shut and there is a team in the list').toEqual([])
+    expect(typeof said === 'object' && said !== null && 'reason' in said ? said.reason : undefined, 'no team may be made and the route did not say so').toBe('theWindowIsShut')
+    expect(listed, 'no team may be made and there is a team in the list').toEqual([])
   }
 })
