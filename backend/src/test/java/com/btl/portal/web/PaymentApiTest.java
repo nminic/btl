@@ -75,7 +75,7 @@ class PaymentApiTest {
 	 * <p>Asked as a query and not as a rank number for the reason V3 gives about {@code rank}: it is „a
 	 * position in a file and not a fact about a town", so the day the codebook is regenerated a written
 	 * number moves to a different town while this goes on meaning what it says. The same expression
-	 * {@code PaymentsDueApiTest} uses, and for the same reason it was added there: without it every
+	 * the list of who owes measured with until phase 5d, and for the same reason it was added there: without it every
 	 * member of a fixture lives abroad and the whole currency axis has ONE state.
 	 */
 	private static final String A_TOWN_IN_SERBIA =

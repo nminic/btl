@@ -50,7 +50,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * of route. This class sends one request of each kind through the whole chain - the security
  * filters, the dispatcher, the argument resolvers and the handler - and reads the answer.
  *
- * <p><b>Six kinds, and each has a way to be wrong that no other kind has.</b>
+ * <p><b>Five kinds, and each has a way to be wrong that no other kind has.</b>
  *
  * <ul>
  * <li><b>A body bound as an argument, on a route anybody may call</b> (sign-in, the request for a
@@ -65,9 +65,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * that is the mutation, and each of the three is asked.
  * <li><b>A row of a group.</b> The reader has to look inside a list of records, and the route that
  * takes one is a different route from the one that takes a flat form.
- * <li><b>A parameter that reaches a statement</b> ({@code search}), which no reader of a body
- * sees and the route asks itself.
  * </ul>
+ *
+ * <p>A sixth kind, <b>a parameter that reaches a statement</b> ({@code search} on the list of who owes),
+ * stood here until that route went in phase 5d (PDL P7); none is left, and {@code NoTextHoldsAZeroTest}
+ * names every text the dispatcher binds outside a body, so a new one is said out loud there.
  *
  * <p><b>The control is part of every case.</b> A zero refused proves nothing about the zero unless
  * the same request without it was not turned away: for a route that answers with its own sentence
@@ -122,9 +124,6 @@ class ATextWithAZeroIsRefusedOnEveryKindOfRouteTest {
 
 	private static final String MEMBER = "nula-clan@primer.rs";
 
-	/** Reads the list of who owes, holds nothing else, and names no member. */
-	private static final String BOOKS = "nula-uplate@primer.rs";
-
 	/** May make a league, holds nothing else, and names no member. */
 	private static final String LEAGUES = "nula-lige@primer.rs";
 
@@ -167,19 +166,17 @@ class ATextWithAZeroIsRefusedOnEveryKindOfRouteTest {
 	}
 
 	@BeforeEach
-	void sixAccountsThreeMembersAndOneItemWaiting() {
+	void fiveAccountsThreeMembersAndOneItemWaiting() {
 		competitor(THE_MEMBER, "Marija", "Maric", true);
 		competitor(THE_ADDRESSEE, "Jovana", "Jovic", true);
 		competitor(THE_MODERATORS_OWN, "Petar", "Petrovic", true);
 
 		account(MEMBER, "competitor", THE_MEMBER);
-		account(BOOKS, "moderator", null);
 		account(LEAGUES, "moderator", null);
 		account(MEMBERS, "moderator", null);
 		account(PROFILES, "moderator", THE_MODERATORS_OWN);
 		account(NAMING_NO_MEMBER, "moderator", null);
 
-		ticked(BOOKS, "queue:payments");
 		ticked(LEAGUES, "entity:leagues");
 		ticked(MEMBERS, CompetitorApi.OVER_THE_MEMBERS);
 		ticked(PROFILES, "queue:profiles");
@@ -714,39 +711,8 @@ class ATextWithAZeroIsRefusedOnEveryKindOfRouteTest {
 	}
 
 	/* ------------------------------------------------------------------------------------------
-	   A PARAMETER THAT REACHES A STATEMENT, AND A PATH
+	   A PATH
 	   ------------------------------------------------------------------------------------------ */
-
-	/**
-	 * THE LIST OF WHO OWES, NARROWED BY A TERM WITH A ZERO IN IT, IS A 400.
-	 *
-	 * <p>Measured on 09.10.2026 as a 500 for {@code search=%00}, when the term was a request parameter and the
-	 * one text of this portal put into a statement as it was typed. Since 07.11.2026 (ADL, „Pojam pretrage uplata
-	 * ne putuje u adresi zahteva nego u telu") the term is a text of a body, which the reader asks about every
-	 * text of; so the case is asked of the body, and of the old address as well, which is refused for any value
-	 * and so for this one too. The controls are the same list narrowed by ordinary words, and not narrowed at
-	 * all.
-	 */
-	@Test
-	void aSearchTermWithAZeroInItIsA400AndNotAServerFault() throws Exception {
-		assertThat(send(json(post("/api/payments/search"), body("term", ZERO)), BOOKS, null).getStatus())
-				.as("a term that is a zero was put into a statement")
-				.isEqualTo(400);
-		assertThat(send(json(post("/api/payments/search"), body("term", withAZero("Marko"))), BOOKS, null)
-				.getStatus())
-				.as("a term with a zero inside it was put into a statement")
-				.isEqualTo(400);
-		assertThat(send(get("/api/payments").param("search", withAZero("Marko")), BOOKS, null).getStatus())
-				.as("a term with a zero inside it, in the old address, was put into a statement")
-				.isEqualTo(400);
-
-		assertThat(send(json(post("/api/payments/search"), body("term", "Marko")), BOOKS, null).getStatus())
-				.as("the same list narrowed by ordinary words was refused")
-				.isEqualTo(200);
-		assertThat(send(get("/api/payments"), BOOKS, null).getStatus())
-				.as("the list asked for with no term at all was refused")
-				.isEqualTo(200);
-	}
 
 	/**
 	 * A ZERO IN A PATH NEVER REACHES A HANDLER.
@@ -787,10 +753,10 @@ class ATextWithAZeroIsRefusedOnEveryKindOfRouteTest {
 	 * both a fault are not "the same", and the answer to the zero is compared to the answer to ordinary
 	 * words byte for byte.
 	 *
-	 * <p>Seven doors: nobody signed in on a route that needs a right; a member holding nothing on that
-	 * route and on the list of who owes (where the term is a parameter); and an account that names no
-	 * member on the three routes that ask which member it is before they read a word, plus the
-	 * decision, where the right to the item is the door.
+	 * <p>Six doors: nobody signed in on a route that needs a right; a member holding nothing on that
+	 * route; and an account that names no member on the three routes that ask which member it is before
+	 * they read a word, plus the decision, where the right to the item is the door. (Two more stood here
+	 * until phase 5d, on the search of the list of who owes, and went with that route, PDL P7.)
 	 */
 	@Test
 	void aCallerTurnedAwayAtTheDoorIsToldTheSameWhateverTheBodyHolds() throws Exception {
@@ -816,11 +782,7 @@ class ATextWithAZeroIsRefusedOnEveryKindOfRouteTest {
 						NAMING_NO_MEMBER, 404),
 				new AtTheDoor("a moderator with no right to the queue, the decision",
 						text -> json(post(decision), body("approved", false, "reason", text)),
-						NAMING_NO_MEMBER, 404),
-				new AtTheDoor("a member holding nothing, the list of who owes",
-						text -> json(post("/api/payments/search"), body("term", text)), MEMBER, 404),
-				new AtTheDoor("nobody signed in, the list of who owes",
-						text -> json(post("/api/payments/search"), body("term", text)), null, 401));
+						NAMING_NO_MEMBER, 404));
 
 		List<String> wrong = new ArrayList<>();
 

@@ -184,7 +184,7 @@ class BestOfficialSeason {
 	 *
 	 * <p><b>Since 30.10.2026 the lists ask it too</b> ({@link CategoryOfASeason}): the category of
 	 * every season a member stands in is worked out on {@code /api/competitors}, {@code /api/me},
-	 * {@code /api/members} and on every runner of {@code /api/results}, and a second {@code select}
+	 * {@code /api/roster} and on every runner of {@code /api/results}, and a second {@code select}
 	 * there would be a second home for which runs a season holds. So the totals are read here, by
 	 * one text, and „the best season BEFORE the one asked" is {@link #bestBefore}, one Java line.
 	 *

@@ -12,7 +12,7 @@ import static java.util.Map.entry;
  * EVERYTHING OF THE LEAGUE THAT MAKES A REGISTRATION MORE THAN ONE, one row per clause of {@link
  * LeavingBeforeBecomingAMember#NEVER_A_MEMBER} and of the portal's administration, ONE LIST FOR EVERY DOOR
  * THAT ASKS IT: {@code DELETE /api/me} and {@code mayLeave} ({@code MeLeavingApiTest}), and {@code DELETE
- * /api/members/unnumbered/{competitorId}} and {@code mayBeDeleted} on {@code GET /api/payments}
+ * /api/members/unnumbered/{competitorId}} and {@code mayBeDeleted} on {@code GET /api/roster}
  * ({@code ARegistrationIsDeletedApiTest}). Two lists would be two answers the day one of them gained a row,
  * which is the reason the condition itself has one home.
  */

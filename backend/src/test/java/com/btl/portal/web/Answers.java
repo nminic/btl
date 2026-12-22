@@ -96,8 +96,9 @@ final class Answers {
 	/**
 	 * THE NAMES IN ONE RECORD OF A RESOURCE WHOSE ANSWER IS NOT A LIST, which is one resource so far.
 	 *
-	 * <p><b>{@code /api/payments} answers a RECORD</b> - the season once, and the accounts under it,
-	 * because the season is a fact about the question rather than about any row. So
+	 * <p><b>{@code /api/roster} answers a RECORD</b> - the season on sale once, and the competitors under
+	 * it, because the season is a fact about the question rather than about any row. (The list of who owes
+	 * of the old screen Uplate, {@code /api/payments}, was the first such resource and went in phase 5d.) So
 	 * {@link #servedRecords} refuses its served file, and deliberately: that refusal is what stops a
 	 * file which had become a list of numbers from being compared against nothing and agreeing with
 	 * everything.
@@ -194,8 +195,8 @@ final class Answers {
 	/**
 	 * THE SAME TWO FLOORS WHEN THE SERVED NAMES CAME FROM SOMEWHERE OTHER THAN A FLAT FILE.
 	 *
-	 * <p>Added for {@code /api/payments}, whose served file is a record rather than a list
-	 * ({@link #servedFieldsUnder}). Everything below is the rule as it already stood; what moved out
+	 * <p>Added for {@code /api/payments}, the list of who owes until phase 5d, whose served file was a
+	 * record rather than a list ({@link #servedFieldsUnder}). Everything below is the rule as it already stood; what moved out
 	 * is only WHERE the set of served names is read from, so the nineteen callers that pass a file
 	 * are unchanged and one caller may pass the names it read another way.
 	 *

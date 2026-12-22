@@ -298,7 +298,8 @@ class BalanceBecameOneAmountTest extends DatabaseTest {
 	 * AND A PAYMENT THAT NEVER RECORDED WHAT ARRIVED IS FILLED IN WITH WHAT THE ROW ALREADY MEANT.
 	 *
 	 * <p>A row written before V42 was written under the rule that the member sends exactly what he was
-	 * asked for, and {@code PaymentsDueApi} computes that expectation as {@code amount + fee}. So
+	 * asked for, and the portal computes that expectation as {@code amount + fee}
+	 * ({@code MembershipPrice.Price#expected}). So
 	 * {@code amount + fee} is not a guess about such a row, it IS what the row meant - and the fee is
 	 * what makes the two members' answers differ: 4.200 and nought in dinars, 35 and 3 in euro, so a
 	 * backfill that wrote {@code amount} alone would be right for one of them and wrong for the other.

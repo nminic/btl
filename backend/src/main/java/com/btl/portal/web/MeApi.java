@@ -513,7 +513,7 @@ class MeApi {
 	 *                     20.11.2026), which is the box beside his telephone on „Moji podaci". Off his own
 	 *                     row ({@code competitor.viber_community_at}, V106), and private like the telephone
 	 *                     it stands beside: no other answer of the portal carries it to anybody but the
-	 *                     moderation of the members ({@code MembersApi})
+	 *                     administration over the members ({@code RosterApi})
 	 */
 	record MyOwnRecord(@JsonInclude(JsonInclude.Include.NON_NULL) String memberNumber,
 			String country, int firstSeason,

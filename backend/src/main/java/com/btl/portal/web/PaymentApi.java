@@ -520,7 +520,7 @@ class PaymentApi {
 	 *
 	 * <p><b>Why derived is stronger than validated here, and it is measured rather than
 	 * preferred.</b> The screen already draws {@code expected} in the currency of the
-	 * member's country ({@link PaymentsDueApi}, PR 403). Had this kept taking one, the
+	 * member's country ({@link RosterApi}; the list of who owes did so from PR 403). Had this kept taking one, the
 	 * request could name the OTHER money while the label the moderator is reading names his
 	 * - one fact with two homes, and the comparison „is this less than expected" would then
 	 * be crossing currencies by a factor of a hundred and twenty. Refusing a mismatch was

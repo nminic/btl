@@ -985,8 +985,8 @@ class StatementApi {
 	}
 
 	/**
-	 * Every member, with what tells two of one name apart: the number and the town, the shape the list of
-	 * the Payments screen draws ({@link PaymentsDueApi}).
+	 * Every member, with what tells two of one name apart: the number and the town, the two a row of the
+	 * screen Takmičari carries ({@link RosterApi}).
 	 */
 	private List<Candidate> everybody() {
 		return db.sql("select c.id, c.member_number, c.first_name, c.last_name,"

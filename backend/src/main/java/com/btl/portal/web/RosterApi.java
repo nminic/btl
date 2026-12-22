@@ -35,8 +35,8 @@ import java.util.stream.Collectors;
  * <p><b>Who is on it.</b> Everybody who registered himself (an account with a competitor of its own) and
  * everybody ever given a member number, once each: „Svaki takmičar, uključujući osobe sa nepotvrđenom
  * prijavom, pojavljuje se u tačno jednom redu” (the owner's specification). That is the union of the two
- * lists the old screens read, {@link MembersApi} (a number) and {@link PaymentsDueApi} (an account), and
- * nothing else: the imported history of races has competitors with neither, and „NIKO SE NE DOVODI U PORTAL
+ * lists the old screens read until they went in phase 5d (PDL P7), the members (a number) and who owes (an
+ * account), and nothing else: the imported history of races has competitors with neither, and „NIKO SE NE DOVODI U PORTAL
  * DOK SE SAM NE PRIJAVI” (owner, 27.09.2026) keeps them off.
  *
  * <p><b>WHAT IS SERVED IS DECIDED BY THE RIGHTS OF THE READER, COLUMN BY COLUMN, AND ON THE SERVER.</b>
@@ -265,13 +265,14 @@ class RosterApi {
 	 * @param memberships  every season he holds, oldest first
 	 * @param payments     every payment of his, oldest season first, the cancelled ones too
 	 * @param changes      every act on a season of his, in the order they were done
-	 * @param expected     what he sends for the season on sale, the fee included (as {@link PaymentsDueApi})
+	 * @param expected     what he sends for the season on sale, the fee included ({@code MembershipPrice.Price#expected})
 	 * @param price        the membership without the fee, which a balance is measured against
 	 * @param referrals    how many he brought in who ever held a membership ({@link TheMembersHeBroughtIn})
 	 * @param balanceHistory whether his book has any line, so the balance opens its history
 	 * @param phone        as he wrote it: the screen tidies the display and never the datum (owner,
 	 *                     19.12.2026: „Telefon: sređuje se samo prikaz”)
-	 * @param invitation   {@code due}, {@code passwordSet} or {@code noAccount}, as {@link MembersApi}
+	 * @param invitation   {@code due} for an account with no password, {@code passwordSet} for one with a password, and
+	 *                     {@code noAccount} for a member with no account
 	 * @param mayBeDeleted whether „Obriši prijavu” may delete him ({@link LeavingBeforeBecomingAMember}) and no line
 	 *                     of a statement that waits is paired with him
 	 * @param aPaymentHoldsTheDeletion whether „Obriši prijavu” would delete him but for a line of a statement that
@@ -447,7 +448,7 @@ class RosterApi {
 	private List<Row> rows(ZonedDateTime now) {
 		return db.sql("select c.id, c.member_number, c.first_name, c.last_name, c.gender, c.birth_year,"
 						+ " coalesce(town.name, c.city) as city,"
-						/* THE COUNTRY THROUGH BOTH OF ITS HOMES (V7), the shape `MembersApi` reads it in. */
+						/* THE COUNTRY THROUGH BOTH OF ITS HOMES (V7), the shape `CompetitorApi` reads it in. */
 						+ " coalesce(town_country.code, typed_country.code) as country_code,"
 						+ " c.phone, c.viber_community_at is not null,"
 						+ " c.bio <> '', c.photo_id is not null,"

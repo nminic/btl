@@ -77,10 +77,10 @@ import tools.jackson.databind.module.SimpleModule;
  * exception is this one place and the password fields, which
  * {@code ATextWithAZeroIsRefusedOnEveryKindOfRouteTest} names.
  *
- * <p><b>What it deliberately does not cover.</b> A request parameter is not a body: the one
- * parameter that reaches a statement as text, {@code search} on {@code GET /api/payments}, asks
- * {@link #holdsAZero} itself, and {@code NoTextHoldsAZeroTest} lists every text the dispatcher
- * binds outside a body (a path variable, a parameter, a cookie) with what becomes of a zero in
+ * <p><b>What it deliberately does not cover.</b> A request parameter is not a body. The one
+ * parameter that reached a statement as text, {@code search} on {@code GET /api/payments}, asked
+ * {@link #holdsAZero} itself until that route went in phase 5d (PDL P7); none does now, and
+ * {@code NoTextHoldsAZeroTest} lists every text the dispatcher binds outside a body (a path variable, a parameter, a cookie) with what becomes of a zero in
  * it, so a new one cannot join unasked. The name of a property is not a text any route reads: one
  * that holds a zero names nothing, and a property nobody declared is dropped. A path is refused
  * before it gets here: {@code %00} is a
@@ -104,7 +104,8 @@ class NoTextHoldsAZero {
 
 	/**
 	 * Whether a text holds {@code U+0000}, and the one place that says so: the reader below asks
-	 * it of every text of a body, and a route that reads a parameter asks it of that parameter.
+	 * it of every text of a body, and a route that puts a parameter into a statement as text asks
+	 * it of that parameter.
 	 * Nothing here is told apart from „absent", which is no text and so holds nothing.
 	 */
 	static boolean holdsAZero(String text) {

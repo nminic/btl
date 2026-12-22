@@ -33,7 +33,7 @@ import java.util.TreeMap;
  *
  * <p><b>Every reader asks this, so no two of them can name two categories for one member and one
  * season:</b> the list ({@link CompetitorApi}), his own record ({@link MeApi}), the administration's list
- * ({@link MembersApi}), every runner of {@link ResultApi}, and the box of {@code /api/me/category}
+ * ({@link RosterApi}), every runner of {@link ResultApi}, and the box of {@code /api/me/category}
  * ({@link TheChoiceAsItStands}). The reading is one {@link Book}, taken once per answer, because a
  * category per row asked of the database per row would be a query per member per season.
  *

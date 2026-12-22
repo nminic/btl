@@ -22,7 +22,7 @@ import java.util.Optional;
  * nije postala član, isti skup kao kod dugmeta „Obriši nalog” od 20.11.2026 [...] Briše se sve, kao da se
  * nikad nije prijavio.” So who may be deleted is {@link LeavingBeforeBecomingAMember}, the one home of that
  * set, and this asks it and nothing else; the screen draws the button off the same question
- * ({@code mayBeDeleted}, {@link PaymentsDueApi}).
+ * ({@code mayBeDeleted}, {@link RosterApi}).
  *
  * <p><b>THE ADDRESS IS {@link MemberDataApi#UNNUMBERED}'s, WITHOUT ITS LAST SEGMENT, and the key is that
  * route's.</b> A registration has no member number, which is what {@code DELETE /api/competitors/{number}}
