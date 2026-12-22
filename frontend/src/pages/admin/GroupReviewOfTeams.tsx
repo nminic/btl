@@ -28,9 +28,12 @@ export function GroupReviewOfTeams({
   scope,
   arrived,
   teams,
+  outside,
   onClose,
 }: {
   scope: { fit: NonEmpty<TeamReviewTask>; barred: ScopeOfTeams['barred'] }
+  /** What waited at the opening and is not of this review (`waitingOutside`). */
+  outside: readonly TeamReviewTask[]
   arrived: number
   /** The teams as the screen holds them now. */
   teams: readonly Team[]
@@ -55,7 +58,7 @@ export function GroupReviewOfTeams({
         sentBy: ({ item }) => t('teamTable.sentBy', { who: item.who, number: item.memberNumber, day: formatNumericDate(item.date) }),
         facts: (task, picture) => (
           <div className="group-review__facts">
-            <Clashes task={task} fit={scope.fit} nameOf={subjectOf} />
+            <Clashes task={task} fit={scope.fit} outside={outside} nameOf={subjectOf} />
             {task.kind === 'proposal' ? (
               <ProposalFacts item={task.item} />
             ) : task.kind === 'edit' ? (
@@ -87,27 +90,38 @@ function forgetOnTheTeams(sent: Sent<TeamReviewTask>): void {
   }
 }
 
-/** Which other items of the review cannot pass together with this one (owner, 22.12.2026, (a)), a line for each ground. */
+/** Which other items cannot pass together with this one (owner, 22.12.2026, (a) and (d)), a line for each ground: what stands
+    in the review first, then what waits outside of it. */
 function Clashes({
   task,
   fit,
+  outside,
   nameOf,
 }: {
   task: TeamReviewTask
   fit: readonly TeamReviewTask[]
+  outside: readonly TeamReviewTask[]
   nameOf: (task: TeamReviewTask) => string
 }) {
   const { t } = useI18n()
   const named = (one: TeamReviewTask) =>
     t('groupReview.itemName', { kind: t(`groupReview.kindOne.${one.kind}`), who: one.item.who, subject: nameOf(one) })
 
-  return clashesOf(task, fit).map(({ on, others, first }) => {
+  return clashesOf(task, fit, outside).map(({ on, others, first, outside: away }) => {
     const names = others.map(named).join('; ')
+    const awayNames = away.map(named).join('; ')
 
     return (
       <p key={on} className="group-review__clash">
-        {on === 'member' ? t('groupReview.clash.member', { others: names }) : t('groupReview.clash.name', { others: names })}{' '}
-        {first === task ? t('groupReview.clash.thisFirst') : t('groupReview.clash.first', { name: named(first) })}
+        {others.length > 0 &&
+          `${on === 'member' ? t('groupReview.clash.member', { others: names }) : t('groupReview.clash.name', { others: names })} ${
+            first === task ? t('groupReview.clash.thisFirst') : t('groupReview.clash.first', { name: named(first) })
+          }`}
+        {others.length > 0 && away.length > 0 && ' '}
+        {away.length > 0 &&
+          (on === 'member'
+            ? t(away.length === 1 ? 'groupReview.clashOutside.memberOne' : 'groupReview.clashOutside.memberMore', { others: awayNames })
+            : t(away.length === 1 ? 'groupReview.clashOutside.nameOne' : 'groupReview.clashOutside.nameMore', { others: awayNames }))}
       </p>
     )
   })

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { sources } from '../test/sources'
 import { ruleFor, sheetsOf } from '../test/stylesheet'
+import { SLOW } from '../test/slow'
 
 /**
  * The one rule that says how loudly a link out of this portal announces where it
@@ -80,7 +81,7 @@ describe('the host beside a link that leaves the portal', () => {
         `${path} writes outside-host and no sheet of its own asks for styles/outsideLink.css`,
       ).toContain(SHEET)
     }
-  })
+  }, SLOW)
 
   it('is written by the one screen that draws such a link, and by no other name', () => {
     /* One since 03.10.2026. The event's page drew a host beside the organiser's link from

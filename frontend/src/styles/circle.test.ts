@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { must } from '../test/at'
+import { SLOW } from '../test/slow'
 
 /* The circle a face and a team mark are both drawn in.
  *
@@ -137,7 +138,7 @@ describe('the circle a face and a team mark share', () => {
     /* Measured and not assumed: a walk that found nothing would answer „no sheet sets it". */
     expect(sheets.length).toBeGreaterThan(30)
     expect(setting, 'a stylesheet gives circles a hue').toEqual([])
-  })
+  }, SLOW)
 
   it('lets no rule in any stylesheet pick a team mark out, so the initials of a team have no colour of their own', () => {
     /* Owner, 21.10.2026 (PDL: „Inicijali tima postaju jednobojni, kao kartice članova"). The

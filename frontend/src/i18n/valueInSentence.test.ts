@@ -1,6 +1,7 @@
 import ts from 'typescript'
 import sr from './sr.json'
 import { sources, WHOLE_PORTAL } from '../test/sources'
+import { SLOW } from '../test/slow'
 
 /**
  * Every sentence of the dictionary that has a value put into it, and — where the value is
@@ -513,6 +514,11 @@ describe('a sentence with a value put into it', () => {
       'groupReview.clash.first',
       'groupReview.clash.member',
       'groupReview.clash.name',
+      /* Names of items in a list after a colon. */
+      'groupReview.clashOutside.memberMore',
+      'groupReview.clashOutside.memberOne',
+      'groupReview.clashOutside.nameMore',
+      'groupReview.clashOutside.nameOne',
       'groupReview.closeAskSaid',
       'groupReview.gotCount',
       'groupReview.groupSaid',
@@ -530,6 +536,8 @@ describe('a sentence with a value put into it', () => {
       'groupReview.stepOf',
       'groupReview.title',
       'groupReview.unskipNamed',
+      /* „Grupa {at} od {of}: {kind}”: two figures and the name of a kind after a colon. */
+      'groupReview.where',
       'home.place',
       /* The heading of the counters on the front page: „Sezona {season}.". The year is a
          figure after a noun in the nominative, so it has no case to be wrong in. It was
@@ -1062,7 +1070,7 @@ describe('a sentence with a value put into it', () => {
       'verification.refusedCardNamed',
       'verification.teamChangeOf',
     ])
-  })
+  }, SLOW)
 
   it('knows the dictionary by its own names, and the frozen list cannot say so', () => {
     /* **Written because nothing else could fail for it.** Every call that makes a

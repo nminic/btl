@@ -4,7 +4,8 @@ import { byAge, matches, TEAM_TASKS, type TeamLine, type TeamTask, type TeamTask
 import { anApprovalOfThePicture, anApprovalOfTheTeam, type Answered } from './verificationWrites'
 
 /*
- * THE GROUP REVIEW OF „TIMOVI”: what goes into it, what may not, and which two of its items cannot both pass. The window and
+ * THE GROUP REVIEW OF „TIMOVI”: what goes into it, what may not, and which of its items cannot both pass, with each other or with
+ * one that waits outside of it. The window and
  * its rules are one with „Događaji” (`GroupReview.tsx`, `groupReviewRules.ts`, where the owner's decisions are quoted).
  *
  * <p>The decisions that are of „Timovi” alone, word for word:
@@ -12,7 +13,9 @@ import { anApprovalOfThePicture, anApprovalOfTheTeam, type Answered } from './ve
  *   akciju”, vrsta po vrsta, grupa nikad ne meša vrste”.
  * - 22.12.2026 (PDL „grupni pregled, Timovi”): (a) „Dva predloga od kojih može da prođe samo jedan (isti član ili isti naziv) oba
  *   ulaze u grupu, a uz svaki stoji upozorenje da može da prođe samo jedan, prvi po redu”; (b) „Izmena tima u grupi crta uvek
- *   svih pet polja (naziv, mesto, država, opis, link), izmenjeno istaknuto, isto kao u pojedinačnom prozoru.”
+ *   svih pet polja (naziv, mesto, država, opis, link), izmenjeno istaknuto, isto kao u pojedinačnom prozoru.”; (d) „Upozorenje o
+ *   sudaru stoji i kad je druga stavka van pregleda: ako filter ili pretraga sakriju drugi predlog istog člana ili istog naziva,
+ *   uz stavku koja se vidi piše da postoji i drugi predlog, koji nije u ovom pregledu.”
  */
 
 /** An item that may go into a group: a proposal, or a change or a logo with the team it is about as it stood at the opening. */
@@ -25,6 +28,27 @@ export type TeamReviewTask =
 export type ScopeOfTeams = {
   fit: readonly TeamReviewTask[]
   barred: readonly { task: TeamTask; why: string }[]
+}
+
+/**
+ * WHAT WAITS AND IS LEFT OUT of a review by its filter or its search, of that only what could pass as it stands: the rule of the
+ * review itself, so an item that would be barred is told of nowhere (derived, mine, from (d): one that cannot pass is no rival).
+ * What has been decided is not among the tasks handed in, since the list the screen draws no longer holds it.
+ *
+ * @param all      every task that waits, whatever is chosen and searched
+ * @param inReview the items the review holds, barred ones among them
+ */
+export function waitingOutside(
+  all: readonly TeamTask[],
+  inReview: ReadonlySet<string>,
+  teams: Team[],
+  members: Competitor[],
+): readonly TeamReviewTask[] {
+  return scopeOfTeams(
+    all.filter((task) => !inReview.has(task.item.id)),
+    teams,
+    members,
+  ).fit
 }
 
 /**
@@ -98,8 +122,14 @@ function addressItAsksFor(task: TeamReviewTask): string | null {
   return task.kind === 'logo' ? null : addressOf(task.item.subject)
 }
 
-/** Two items of which only one can pass: the ground they meet on, the others, and the first of them all in the order they are sent in. */
-export type Clash = { on: 'member' | 'name'; others: readonly TeamReviewTask[]; first: TeamReviewTask }
+/** Items of which only one can pass: the ground they meet on, the others in the review, the first of those in the order they are
+    sent in, and the others that wait outside of it. */
+export type Clash = {
+  on: 'member' | 'name'
+  others: readonly TeamReviewTask[]
+  first: TeamReviewTask
+  outside: readonly TeamReviewTask[]
+}
 
 /**
  * WHICH ITEMS OF THE REVIEW CANNOT PASS TOGETHER WITH THIS ONE (owner, 22.12.2026, (a)): another proposal of the same member, who
@@ -111,8 +141,11 @@ export type Clash = { on: 'member' | 'name'; others: readonly TeamReviewTask[]; 
  * groups are told of each other. What was passed over is deliberately not read here: the sentence says „prva po redu koja nije
  * preskočena”, which stays true whatever is passed over and given back, and an item whose height does not change with a press
  * does not lay the groups out again under the hand.
+ *
+ * <p>The same two grounds are asked of what waits outside of the review (`waitingOutside`), which has no place in the order of the
+ * sending and so is never „the first”.
  */
-export function clashesOf(task: TeamReviewTask, fit: readonly TeamReviewTask[]): Clash[] {
+export function clashesOf(task: TeamReviewTask, fit: readonly TeamReviewTask[], outside: readonly TeamReviewTask[]): Clash[] {
   const address = addressItAsksFor(task)
   const grounds: { on: Clash['on']; meets: (other: TeamReviewTask) => boolean }[] = [
     {
@@ -126,7 +159,9 @@ export function clashesOf(task: TeamReviewTask, fit: readonly TeamReviewTask[]):
     const others = fit.filter((other) => other !== task && meets(other))
     const first = others.reduce((earliest, one) => (fit.indexOf(one) < fit.indexOf(earliest) ? one : earliest), task)
 
-    return others.length === 0 ? [] : [{ on, others, first }]
+    const away = outside.filter(meets)
+
+    return others.length === 0 && away.length === 0 ? [] : [{ on, others, first, outside: away }]
   })
 }
 

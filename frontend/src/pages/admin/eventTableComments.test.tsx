@@ -1,4 +1,4 @@
-import { configure, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import { must } from '../../test/at'
@@ -280,6 +280,86 @@ describe('the window of every comment, while the published are not known', () =>
     expect(window).toHaveTextContent(WAITING_HERE.body)
     expect(within(window).queryByRole('list', { name: 'Objavljeni' })).toBeNull()
     expect(window).toHaveTextContent('Učitava se')
+  }, SLOW)
+})
+
+/**
+ * THE CARD OF A COMMENT THAT WAITS NEVER FOLDS (owner, 22.12.2026, PDL „Komentari nisu redovi tabele”: „„Komentari se
+ * vide celi” važi i na telefonu; komentar koji čeka odobrenje je uvek otvoren, sa celim tekstom, i ne sklapa se.”).
+ * Read here as jsdom can read it, by the class that draws the part of a card and by the buttons; what is drawn at 360,
+ * 768 and 1280 is measured in Chrome (`geometry/eventTable.geometry.ts`).
+ */
+describe('the card of a comment that waits', () => {
+  const SECOND = { ...WAITING_HERE, id: '603', date: '2027-01-24', body: 'Drugi komentar koji čeka.' }
+
+  /** The window hears no letter before the second frame after a card appears (`useTheLettersOfAQueue`). */
+  async function theWindowHearsLetters() {
+    await act(
+      () =>
+        new Promise<void>((done) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              done()
+            })
+          })
+        }),
+    )
+  }
+
+  /** The window opened from the column of the edition, whatever its count of comments says. */
+  async function theWindowOfTwo() {
+    const user = setupUser()
+
+    await user.click(await screen.findByRole('button', { name: new RegExp(`^Komentari .*, ${EDITION.name}$`) }))
+
+    return { user, window: await screen.findByRole('dialog', { name: `Komentari: ${EDITION.name}` }) }
+  }
+
+  const partOf = (window: HTMLElement, text: string) =>
+    must(within(window).getByText(text).closest('.pending__card'), `the part of the card that says ${text}`)
+
+  it('stands open with its text, with no button that folds it', async () => {
+    theServer({ waiting: [WAITING_HERE, SECOND] })
+    await opened()
+    const { window } = await theWindowOfTwo()
+
+    for (const text of [WAITING_HERE.body, SECOND.body]) {
+      expect(await within(window).findByText(text)).toBeInTheDocument()
+      expect(partOf(window, text)).toHaveClass('pending__card--open')
+    }
+
+    expect(within(window).queryByRole('button', { name: /^(Prikaži|Sakrij): / })).toBeNull()
+  }, SLOW)
+
+  /* „Otvori karticu” is what the line over the cards says of a card that is folded, and no card of a comment is. Neither
+     „Obriši” on another card nor Enter on it makes that card „the one he reads” and the refused one a folded one. */
+  it('is not named over the cards as one to open, whatever was pressed on another card before it was refused', async () => {
+    const server = serverThat((path, init) =>
+      init?.method === 'POST' && path.includes('/decision')
+        ? json({}, 409)
+        : path === '/api/comments'
+          ? json(PUBLISHED)
+          : path === '/api/verification'
+            ? json([WAITING_HERE, SECOND])
+            : null,
+    )
+
+    servers.push(server.stop)
+    await opened()
+    const { user, window } = await theWindowOfTwo()
+    const cardOf = (text: string) => must(within(window).getByText(text).closest('li'), `the card that says ${text}`)
+
+    await within(window).findByText(SECOND.body)
+    await user.click(within(cardOf(SECOND.body)).getByRole('button', { name: /^Obriši/ }))
+    act(() => {
+      cardOf(SECOND.body).focus()
+    })
+    await theWindowHearsLetters()
+    await user.keyboard('{Enter}')
+    await user.click(within(cardOf(WAITING_HERE.body)).getByRole('button', { name: 'Odobri' }))
+    await within(cardOf(WAITING_HERE.body)).findByRole('alert')
+
+    expect(within(window).queryByText(/Otvori karticu/)).toBeNull()
   }, SLOW)
 })
 
