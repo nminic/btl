@@ -368,7 +368,7 @@ function holds(value: string | boolean | undefined): boolean {
  * refuses as an empty value, so the member read „21,1" in the box and „Ovo polje je obavezno."
  * under it. Owner, 02.10.2026: „Polje za broj prima i zarez i tacku, a portal salje tacku."
  * What the box takes is decided by `numberField.ts` instead, and the keyboard by `inputMode`,
- * which is the shape `pages/admin/Payments.tsx` drew its amount in first, for the same reason.
+ * which is the shape the amount of a payment is drawn in as well (`pages/admin/RosterWindows.tsx`).
  *
  * <p><b>And a whole number is offered digits alone</b>, because a field the server keeps whole
  * refuses a separator (`types.ts`, `integer`): a keyboard that offers one is a keyboard that

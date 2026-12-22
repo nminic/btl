@@ -44,7 +44,7 @@ public final class MembershipPrice {
 		/**
 		 * WHAT HE IS EXPECTED TO SEND: the amount with the fee on it. Owner, 27.09.2026 (PDL 19): „„Ocekivan
 		 * iznos" je ono sto clan SALJE, dakle sa uracunatom taksom." The one home of that sum, read by the
-		 * label on the Payments screen ({@code PaymentsDueApi}), by the booking that measures what arrived
+		 * row of the screen Takmičari ({@code RosterApi}), by the booking that measures what arrived
 		 * against it ({@code BookingAPayment}) and by a line of a bank statement that is reliable only when it
 		 * carries exactly this much ({@code StatementApi}, PDL 24.10.2026 and 19.12.2026).
 		 */

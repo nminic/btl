@@ -21,6 +21,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { aMark } from './league.ts'
 import { Person } from './portal.ts'
+import { theRoster } from './roster.ts'
 import { aConfirmedMember, theDueOf, type Where } from './seed.ts'
 import { notMeasured, sessionsFolder, type State } from './stack.ts'
 
@@ -70,16 +71,9 @@ export async function aTownIn(state: State, country: string): Promise<number> {
   return town[0]
 }
 
-/** The season the server sells today, as the administration's list of payments names it. */
+/** The season the server sells today, as the administration's roster names it. */
 export async function theSeasonOnSale(admin: Person): Promise<number> {
-  const read: unknown = (await admin.send('GET', '/api/payments')).json()
-  const season = typeof read === 'object' && read !== null && 'season' in read ? read.season : undefined
-
-  if (typeof season !== 'number') {
-    throw notMeasured(`GET /api/payments names no season: ${JSON.stringify(read).slice(0, 200)}`)
-  }
-
-  return season
+  return (await theRoster(admin)).seasonOnSale
 }
 
 type Me = { memberNumber?: string; active?: boolean; membershipSeason?: number; referralCode?: string; country?: string }
@@ -145,8 +139,8 @@ export async function bookHisFee(admin: Person, firstName: string): Promise<stri
 }
 
 /**
- * A MEMBER OF A CASE, made as `making` says and named `E2e<who><mark>`. Answers his id on the list of payments, which
- * is the key the Payments screen sends, read while he still owes.
+ * A MEMBER OF A CASE, made as `making` says and named `E2e<who><mark>`. Answers his id on the roster, which
+ * is the key the activation sends, read while he still owes.
  */
 export async function aFeeMember(state: State, who: string, making: Making): Promise<FeeMember> {
   const tag = `${who}${aMark()}`

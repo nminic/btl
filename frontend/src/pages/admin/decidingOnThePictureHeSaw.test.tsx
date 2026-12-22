@@ -8,7 +8,7 @@ import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
 import { thePictureArrives } from '../../test/waitingPicture'
 import { decisionPath } from './verificationWrites'
-import { QUEUE } from './queues'
+import { THE_WINDOW } from '../../test/theWindowOfModeration'
 
 /**
  * A DECISION ABOUT A PICTURE IS ABOUT THE PICTURE THE CARD DREW, AND THE CARD DRAWS WHAT IT NAMES.
@@ -25,8 +25,8 @@ import { QUEUE } from './queues'
  *
  * <ul>
  * <li><b>What a decision names is the picture the card drew</b> (`photoId`) <b>and the circle that
- * came with it</b> (`crop`), for all three doors that decide: the card's own Odobri, the box that
- * hands a card back, and the sweep. And it names THAT card's own: two cards side by side, with two
+ * came with it</b> (`crop`), for both doors that decide: the card's own Odobri and the box that
+ * hands a card back. And it names THAT card's own: two cards side by side, with two
  * circles that are neither each other nor the whole picture, so a screen that sent the first card's
  * key or circle for the second, or the `WHOLE` that stands in for a circle nobody served, is a
  * different request.
@@ -131,7 +131,7 @@ const asTheList = (rows: unknown[]): Response =>
 const cardOf = (name: string) =>
   within(must(screen.getByRole('heading', { name }).closest('li'), `the card of ${name}`))
 
-const openQueue = () => renderAt(`/sr/${QUEUE.profiles.path}`, 'superadmin')
+const openQueue = () => renderAt(`/sr/${THE_WINDOW}`, 'superadmin')
 
 const pictureOf = (name: string) =>
   cardOf(name).getByRole('img', { name: /Slika koju je poslao/ }).getAttribute('src')
@@ -203,62 +203,6 @@ describe('what a decision about a picture names', () => {
         seenCrop: MIRA_CROP,
       })
     } finally {
-      stop()
-    }
-  }, SLOW)
-
-  it("is each card's own picture in a sweep, and nothing for the biography between them", async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    const { asked, stop } = serverThat((path) =>
-      path === '/api/verification'
-        ? asTheList([neda(), aBiography, mira()])
-        : [decisionPath('21'), decisionPath('22'), decisionPath('23')].includes(path)
-          ? did()
-          : null,
-    )
-
-    try {
-      const user = setupUser()
-
-      openQueue()
-      await screen.findByRole('list', { name: /Čeka/ })
-      /* BOTH PICTURES HAVE ARRIVED, and that is what lets the sweep reach them: it leaves a card
-         whose picture has not (`buttonsWaitForThePicture.test.tsx`). */
-      thePictureArrives(cardOf('Neda Nedić'))
-      thePictureArrives(cardOf('Mira Mirić'))
-
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-
-      await waitFor(() => {
-        expect(screen.getByText(/^Rešen/)).toBeVisible()
-      })
-
-      const bodyOf =(path: string): unknown =>
-        JSON.parse(String(asked.find((one) => one.path === path)?.init?.body))
-
-      expect(bodyOf(decisionPath('21'))).toEqual({
-        approved: true,
-        reason: '',
-        seenPhotoId: 9,
-        seenCrop: NEDA_CROP,
-      })
-      expect(bodyOf(decisionPath('23'))).toEqual({
-        approved: true,
-        reason: '',
-        seenPhotoId: 12,
-        seenCrop: MIRA_CROP,
-      })
-      /* NO PICTURE NAMED beside the biography, neither a key nor the `WHOLE` that stands in for its
-         circle: the route answers 400 to either where the row holds no picture, so a sweep that
-         named them for every card would settle two of the three. It names its WORDS instead
-         (`decidingOnTheTextHeRead.test.tsx` holds that side), which the route asks of a text. */
-      expect(bodyOf(decisionPath('22'))).toEqual({
-        approved: true,
-        reason: '',
-        seenText: 'Trčim od malena, najviše volim brdske staze.',
-      })
-    } finally {
-      confirm.mockRestore()
       stop()
     }
   }, SLOW)
@@ -522,51 +466,6 @@ describe('when the route says the picture is not the one the card drew', () => {
     }
   }, SLOW)
 
-  it('reads the list again once for a whole sweep, however many pictures were refused', async () => {
-    /* THREE PICTURES, TWO REFUSED: a read per refusal would be a third read, and the sentence
-       says once for the whole walk. */
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    let reads = 0
-    const { stop } = serverThat((path) => {
-      if (path === '/api/verification') {
-        reads += 1
-
-        return asTheList(
-          reads === 1
-            ? [neda(9), mira(12), aPictureOf(25, 'Zora Zorić', '000014', 14, NEDA_CROP)]
-            : [neda(10), mira(13), aPictureOf(25, 'Zora Zorić', '000014', 14, NEDA_CROP)],
-        )
-      }
-
-      return path === decisionPath('25')
-        ? did()
-        : path === decisionPath('21') || path === decisionPath('23')
-          ? changed()
-          : null
-    })
-
-    try {
-      const user = setupUser()
-
-      openQueue()
-      await screen.findByRole('list', { name: /Čeka/ })
-      thePictureArrives(cardOf('Neda Nedić'))
-      thePictureArrives(cardOf('Mira Mirić'))
-      thePictureArrives(cardOf('Zora Zorić'))
-
-      await user.click(screen.getByRole('button', { name: 'Odobri sve' }))
-
-      await waitFor(() => {
-        expect(pictureOf('Neda Nedić')).toBe('/api/verification/21/photo?photo=10')
-      })
-      expect(pictureOf('Mira Mirić')).toBe('/api/verification/23/photo?photo=13')
-      expect(reads).toBe(2)
-    } finally {
-      confirm.mockRestore()
-      stop()
-    }
-  }, SLOW)
-
   it('says it over the list and not on a card when the card went with the list it was read in', async () => {
     /* ANOTHER MODERATOR GOT THERE FIRST: the route says the row was decided, the list read after
        it no longer holds the card, and the sentence that was about it has nowhere to stand. It is
@@ -590,44 +489,6 @@ describe('when the route says the picture is not the one the card drew', () => {
       })
 
       expect(screen.getByRole('alert')).toHaveTextContent(SOMEBODY_ANSWERED_IT_ALREADY)
-    } finally {
-      stop()
-    }
-  }, SLOW)
-
-  it('does not say it over another queue the moderator goes to afterwards', async () => {
-    /* WHAT THE FALLBACK ABOVE RELIES ON, and holds rather than writes: the screen is mounted afresh
-       for each queue, so a sentence about a card the list no longer holds is gone with the screen it
-       was said on and is never, to the next queue, a sentence about a card that is not in ITS list
-       either. Measured on 10.10.2026 by taking the guard `said` once had for this (its queue)
-       away: nothing went red, and the guard was removed as the code nothing could fail. If this
-       case ever goes red, the screen has started to outlive a change of queue, and the fallback
-       has to remember which queue it spoke in. */
-    const { stop } = aServerThatSaysItChanged(
-      [[neda(9)], []],
-      [() => refused(SOMEBODY_ANSWERED_IT_ALREADY, 409)],
-    )
-
-    try {
-      const user = setupUser()
-
-      openQueue()
-      await screen.findByRole('list', { name: /Čeka/ })
-      thePictureArrives(cardOf('Neda Nedić'))
-
-      await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
-
-      await waitFor(() => {
-        expect(screen.getByRole('alert')).toHaveTextContent(SOMEBODY_ANSWERED_IT_ALREADY)
-      })
-
-      /* The payments, since the comments are no queue of the strip after phase 4 of „Događaji”. */
-      await user.click(screen.getByRole('link', { name: /Uplate i aktivacija/ }))
-
-      /* The other queue's own heading, so the assertion below is made on the other queue and not
-         on the one just left. */
-      await screen.findByRole('heading', { level: 1, name: 'Uplate i aktivacija članova' })
-      expect(screen.queryByRole('alert')).toBeNull()
     } finally {
       stop()
     }

@@ -233,7 +233,7 @@ class MemberMembershipApiTest {
 
 	/**
 	 * THE BOX OF THE SEASON ON SALE, as the screen sends it: the season it names is the one
-	 * {@code MembersApi} serves as {@code seasonOnSale} at this case's clock. Every case about another
+	 * {@code RosterApi} serves as {@code seasonOnSale} at this case's clock. Every case about another
 	 * season names it itself ({@link #cancelledFor}), and those are the cases that tell the season of the
 	 * request from the season of the clock, since in these two the two are one.
 	 */
@@ -1076,14 +1076,14 @@ class MemberMembershipApiTest {
 		assertThat(db.sql("select sum(amount) from balance_entry where competitor_id = ? and currency = 'RSD'")
 				.param(dinars).query(BigDecimal.class).single()).isEqualByComparingTo("0.00");
 
-		/* AND THE LISTS THAT READ EVERY BOOK STILL ANSWER, which is what a balance below nothing took away. */
-		MockHttpServletResponse members = http.perform(get("/api/members")
+		/* AND THE LIST THAT READS EVERY BOOK STILL ANSWERS, which is what a balance below nothing took away. */
+		MockHttpServletResponse members = http.perform(get("/api/roster")
 				.cookie(new Cookie(SessionCookie.NAME, cookies.get(OVER_THE_MEMBERS)))).andReturn().getResponse();
 
 		assertThat(members.getStatus()).isEqualTo(200);
 		JsonNode hers = null;
 
-		for (JsonNode one : body(members)) {
+		for (JsonNode one : body(members).path("competitors")) {
 			if ("000014".equals(one.path("memberNumber").asString())) {
 				hers = one;
 			}
@@ -1426,8 +1426,7 @@ class MemberMembershipApiTest {
 				.as("the line of the statement").isEqualTo(undoes ? 0L : payment);
 		assertThat(reasonsOf(member)).containsExactly("2028 cancelled payment " + reason + " " + note);
 
-		assertThat(sent(post("/api/members/000001/payment"), "{\"received\": 33, \"method\": \"ips\"}",
-				OVER_THE_MEMBERS).getStatus()).isEqualTo(201);
+		assertThat(paidByHand("000001", "33").getStatus()).isEqualTo(201);
 		assertThat(messages()).as("the cancellation told him, or the payment told nobody")
 				.containsExactly(somebodyElse + " " + RECORDED);
 	}
@@ -2012,8 +2011,16 @@ class MemberMembershipApiTest {
 	}
 
 	private MockHttpServletResponse paidByHand(String number, String received) throws Exception {
-		return sent(post("/api/members/" + number + "/payment"), "{\"received\": " + received + ", \"method\": \"ips\"}",
-				OVER_THE_MEMBERS);
+		return paidOnHisRow(number, received, OVER_THE_MEMBERS);
+	}
+
+	/** A press on his row, as the screen sends it: what arrived, by ips, with his balance used. */
+	private MockHttpServletResponse paidOnHisRow(String number, String received, String email) throws Exception {
+		long member = db.sql("select id from competitor where member_number = ?").param(number)
+				.query(Long.class).single();
+
+		return sent(post("/api/payments"), "{\"competitorId\": " + member + ", \"received\": " + received
+				+ ", \"useTheBalance\": true, \"method\": \"ips\"}", email);
 	}
 
 	/**
@@ -2222,8 +2229,7 @@ class MemberMembershipApiTest {
 	void aSurplusTypedByHandNamesNoLine() throws Exception {
 		long dinars = aMemberInDinars("000016", "d3");
 
-		assertThat(sent(post("/api/members/000016/payment"), "{\"received\": 6000, \"method\": \"ips\"}",
-				OVER_THE_MEMBERS).getStatus()).isEqualTo(201);
+		assertThat(paidByHand("000016", "6000").getStatus()).isEqualTo(201);
 		assertThat(count("select count(*) from balance_entry where competitor_id = ? and reason = 'overpayment'"
 				+ " and statement_line_id is null", dinars)).isOne();
 	}
@@ -2529,8 +2535,7 @@ class MemberMembershipApiTest {
 		assertThat(deactivated("000005", 2028, "payment", "paymentReversed", null, OVER_THE_MEMBERS).getStatus())
 				.isEqualTo(200);
 
-		MockHttpServletResponse paid = sent(post("/api/members/000005/payment"),
-				"{\"received\": 33, \"method\": \"ips\"}", OVER_THE_MEMBERS);
+		MockHttpServletResponse paid = paidByHand("000005", "33");
 
 		assertThat(paid.getStatus()).isEqualTo(201);
 		assertThat(paymentsOf(member)).containsExactly("2027 recorded -", "2028 cancelled paymentReversed",
@@ -2572,8 +2577,7 @@ class MemberMembershipApiTest {
 		assertThat(deactivated("000005", 2028, "payment", "withdrawal", null, OVER_THE_MEMBERS).getStatus())
 				.isEqualTo(200);
 
-		MockHttpServletResponse paid = sent(post("/api/members/000005/payment"),
-				"{\"received\": 33, \"method\": \"ips\"}", OVER_THE_MEMBERS);
+		MockHttpServletResponse paid = paidByHand("000005", "33");
 
 		assertThat(paid.getStatus()).isEqualTo(409);
 		assertThat(body(paid).path("reason").asString()).isEqualTo("thePaymentOfTheSeasonStands");
@@ -2641,8 +2645,7 @@ class MemberMembershipApiTest {
 		assertThat(before).as("the fixture already confirmed somebody").noneMatch(one -> one.endsWith(" true"));
 
 		MockHttpServletResponse answer = switch (road) {
-			case "payment" -> sent(post("/api/members/000005/payment"), "{\"received\": 33, \"method\": \"ips\"}",
-					OVER_THE_PAYMENTS_ONLY);
+			case "payment" -> paidOnHisRow("000005", "33", OVER_THE_PAYMENTS_ONLY);
 			case "exemption" -> grantedFor("000005", 2028, "feeExempt", OVER_THE_MEMBERS);
 			default -> grantedFor("000005", 2028, "payment", OVER_THE_MEMBERS);
 		};

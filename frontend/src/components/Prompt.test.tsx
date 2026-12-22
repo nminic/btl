@@ -6,8 +6,8 @@ import { Prompt } from './Prompt'
 /**
  * THE SHEET'S OWN CONTRACT, ASKED WITHOUT THE SCREEN THAT DRAWS IT.
  *
- * <p>`pages/admin/paymentsActivation.test.tsx` measures what the payments screen does with this
- * sheet, and it measures it through `Payments`, whose own row also refuses a second press while
+ * <p>`pages/admin/rosterBook.test.tsx` measures what the screen „Takmičari” does with this
+ * sheet, and it measures it through the window of a payment, which also refuses a second press while
  * its request is out (`outstanding`). So a guard deleted from HERE would be caught by the row's
  * and the case would stay green. What follows asks the sheet alone, with handlers that count
  * their own calls, so each of its guards is the only thing standing between a press and its

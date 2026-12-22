@@ -614,10 +614,8 @@ export function EntityBar({
 }
 
 /**
- * THE BUTTON THAT STARTS A RECORD, on its own, for a screen that draws its bar through `components/TableBar`
- * (owner, 28.11.2026, the approved drafts of administration: „Novi događaj" at the end of the row of the
- * search). The same button `EntityBar` draws, with the same identity, so the focus still lands on it when a
- * row is deleted (`RowActions`), and the same name, which carries the thing being created.
+ * THE BUTTON THAT STARTS A RECORD, at the end of the row of the search, with the identity the focus lands on when a row is
+ * deleted (`RowActions`) and the name of the thing being created.
  */
 export function NewRecord({ entity, onNew }: { entity: EntityDef; onNew: () => void }) {
   const { t } = useI18n()

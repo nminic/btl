@@ -49,7 +49,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * season gone, and is the harmless repeat: done, nothing written, nothing said.
  *
  * <p><b>NOT {@code @Transactional}, and the order is taken from the scheduler</b>, the shape of
- * {@code MemberPaymentTwiceAtOneInstantTest} and {@code FreeingTwiceAtOneInstantTest}, which say why: the
+ * {@code FreeingTwiceAtOneInstantTest} and {@code ThePaymentsScreenLocksTheMemberTest}, which say why: the
  * case holds the member's row {@code FOR UPDATE} before either request is sent, waits until both are
  * stopped inside the database, and only then lets go. The rows are real commits and
  * {@link #andNothingOfItIsLeftBehind} takes them back out.

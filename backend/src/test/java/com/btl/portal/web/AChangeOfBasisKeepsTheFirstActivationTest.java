@@ -420,7 +420,7 @@ class AChangeOfBasisKeepsTheFirstActivationTest {
 
 	/**
 	 * THE THREE READERS OF THE RIGHT ASK THE SAME DAY: the administration's list of seasons
-	 * ({@link MembersApi}), the public list's table of the season ({@link CategoryOfASeason}) and the
+	 * ({@link RosterApi}, the column Članstvo of the screen Takmičari), the public list's table of the season ({@link CategoryOfASeason}) and the
 	 * standings of a run ({@link ResultApi}). One member changed after 31 March keeps the right, one
 	 * cancelled and activated again that day does not.
 	 */
@@ -454,12 +454,12 @@ class AChangeOfBasisKeepsTheFirstActivationTest {
 
 		int listed = 0;
 
-		for (JsonNode row : answer("/api/members", true)) {
+		for (JsonNode row : answer("/api/roster", true).path("competitors")) {
 			String number = row.path("memberNumber").asString();
 
 			if (number.equals("000313") || number.equals("000314")) {
 				listed++;
-				assertThat(row.path("seasons").get(0).path("ranked").asBoolean())
+				assertThat(row.path("memberships").get(0).path("ranked").asBoolean())
 						.as("the administration on " + number).isEqualTo(number.equals("000313"));
 			}
 		}

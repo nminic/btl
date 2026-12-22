@@ -22,13 +22,14 @@ import { MY_MEMBERSHIP } from './myMembership'
  *
  * <p><b>`competitors` IS DROPPED WHERE THE SERVER LET HIM IN</b>, the rule `member/teamExit.ts` keeps for
  * its own write: the public list answers `AMemberIsActive`, and this write is what makes him active, so a
- * list held from before would go on leaving him out of it. A refusal leaves everything as it was.
+ * list held from before would go on leaving him out of it. So is `roster`, whose row says he is not a member yet. A refusal leaves everything as it was.
  */
 export async function theServerWasAskedToLetMeIn(): Promise<Answer> {
   const answer = await askTheServer(MY_MEMBERSHIP, {})
 
   if (answer.got === 'done') {
     clearResourceCache('competitors')
+    clearResourceCache('roster')
   }
 
   return answer

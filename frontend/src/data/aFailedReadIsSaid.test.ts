@@ -248,12 +248,6 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     calls: [{ shape: 'dataOr', call: 'dataOr(inbox, [])' }],
   },
   {
-    file: 'app/Shell.tsx',
-    how: 'boundary',
-    why: 'THE FILE\'S OWN: a COUNT in the header, not a list: the number of things waiting for a moderator. A header that waited for the file would hold up every screen behind it, and the section that names each queue says when the file failed (`pages/admin/SectionNav.tsx`, `verification.shortCount`).',
-    calls: [{ shape: 'dataOr', call: 'dataOr(items, [])' }],
-  },
-  {
     file: 'roles/RoleSwitch.tsx',
     how: 'boundary',
     why: 'THE DEVELOPMENT SWITCH of roles, drawn only where the development controls are on (`dev/tools.ts`) and never in production: a list of moderators to be somebody else with, for whoever is building the portal.',
@@ -291,15 +285,9 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'THE FILE\'S OWN, and held by `pages/adminEventKind.test.tsx`: the sheet that asks before an event is saved in a way that takes its races away says the number of results is not known for a file that failed and for one on its way, the sentence the sheet over a deletion already says (owner, 28.09.2026 and 07.11.2026); it neither waits for the file nor refuses the save, which until 07.11.2026 it did (`admin.waitingForResults`, `admin.resultsFailed`).',
   },
   {
-    file: 'pages/admin/MemberSeasons.tsx',
-    how: 'says',
-    why: 'Decision of 24.11.2026 (owner, PDL: „Kad ekran ne uspe da pročita koje su sezone zamrznute, ispod spiska sezona piše rečenica."), held by `pages/admin/frozenSeasonsUnreadable.test.tsx`: where `/api/frozen-seasons` failed, the opened list of seasons says `admin.pastSeasonsCannotBeChanged` under itself, and says nothing while the read is on its way or once it was read after a failure. The boxes of the past seasons stay switched off in all three, which is the side the route refuses on anyway (`MemberMembershipApi.whyNot`, the row of the freeze and never the clock). Every season of the league is still drawn from the member\'s own read, so the empty list below is only what decides which boxes ACT, and the failure is said beside it. MY REASONING for the call: no button that asks again, because the decision names the sentence and nothing else, and the list is read again on every visit to the screen.',
-    calls: [{ shape: 'dataOr', call: 'dataOr(frozenRead, [])' }],
-  },
-  {
     file: 'pages/admin/Roster.tsx',
     how: 'says',
-    why: 'The list of the screen „Takmičari” is read through `Resource`, which says a failed read with the button that asks again. The frozen seasons follow the decision of 24.11.2026 that `MemberSeasons.tsx` keeps (owner, PDL: „Kad ekran ne uspe da pročita koje su sezone zamrznute, ispod spiska sezona piše rečenica."): where `/api/frozen-seasons` failed, the window „Sve sezone” says `admin.pastSeasonsCannotBeChanged` under its list and every box but the season on sale is switched off, and so is the box of a past season in the table, held by `pages/admin/rosterScreen.test.tsx`. The empty list below is only what decides which boxes act while the read is on its way.',
+    why: 'The list of the screen „Takmičari” is read through `Resource`, which says a failed read with the button that asks again. The frozen seasons follow the decision of 24.11.2026 (owner, PDL: „Kad ekran ne uspe da pročita koje su sezone zamrznute, ispod spiska sezona piše rečenica."): where `/api/frozen-seasons` failed, the window „Sve sezone” says `admin.pastSeasonsCannotBeChanged` under its list and every box but the season on sale is switched off, and so is the box of a past season in the table, held by `pages/admin/rosterScreen.test.tsx`. The empty list below is only what decides which boxes act while the read is on its way.',
     calls: [{ shape: 'dataOr', call: 'dataOr(frozenRead, [])' }],
   },
   {

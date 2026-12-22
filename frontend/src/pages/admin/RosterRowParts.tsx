@@ -23,6 +23,7 @@ import {
   RosterGrant,
   RosterLetterWindow,
   RosterModeration,
+  RosterPaymentOverTheExemption,
   RosterReactivate,
   RosterSeasons,
   RosterStatement,
@@ -54,6 +55,7 @@ export type Opened =
   | { act: 'deleteHeld'; row: RosterRow; payments: PairedPayment[] }
   | { act: 'cancel'; row: RosterRow & { memberNumber: string }; season: number; basis: MembershipBasis }
   | { act: 'grant' | 'toTheExemption'; row: RosterRow & { memberNumber: string }; season: number }
+  | { act: 'payOverTheExemption'; row: RosterRow & { memberNumber: string }; season: number; due: MembershipDue }
   | { act: 'seasons'; row: RosterRow & { memberNumber: string } }
   | { act: 'reactivate'; row: RosterRow & { memberNumber: string }; season: number; standing: RosterPaid }
   | { act: 'moderate'; row: RosterRow & { memberNumber: string } }
@@ -73,7 +75,7 @@ export interface RosterRights {
 /** Who went, as the page tells the list after a deletion: a member with a number, or a registration without one. */
 export type Gone = 'member' | 'registration'
 
-/** The sentence of the bubble after a deletion, the one the screens Članovi and Uplate say. */
+/** The sentence of the bubble after a deletion. */
 export const GONE_WORDS: Record<Gone, string> = {
   member: 'admin.memberGone',
   registration: 'admin.registrationGone',
@@ -105,7 +107,7 @@ export function letterOf(row: RosterRow): RosterLetterKind | null {
  * × „OBRIŠI PRIJAVU” FOR WHOEVER NEVER BECAME A MEMBER, confirmed or not (owner, 19.12.2026, „„Obriši prijavu” ostaje
  * za svakoga ko nikad nije postao član”; since 20.12.2026 in the column Akcije), only where the route would let it
  * through (`mayBeDeleted`), and dimmed while a paired payment holds it (owner, 20.12.2026, R2). „OBRIŠI PROFIL” for a
- * member with a number, through the deletion of the screen Članovi (the plan: „Kod člana sa brojem ista ikonica znači
+ * member with a number, through the route the deletion always had (the plan: „Kod člana sa brojem ista ikonica znači
  * „Obriši profil” i otvara svoj prozor, po postojećim pravilima brisanja i anonimizacije”).
  */
 export function deletionOf(row: RosterRow): { opened: Opened; look: 'danger' | 'held'; word: string } | null {
@@ -377,7 +379,8 @@ export function RosterWindow({
   onOpen: (opened: Opened) => void
   onClose: () => void
   onSettled: (words: ReactNode) => void
-  onGone: (gone: Gone) => void
+  /** Who went, or nothing where a deletion found him gone already, which is said by nothing. */
+  onGone: (gone: Gone | null) => void
 }): ReactNode {
   const { t } = useI18n()
   /* Back to the window of a statement after a decision it opened, with the list read again. */
@@ -404,6 +407,7 @@ export function RosterWindow({
       return (
         <RosterStatement
           rows={roster.competitors}
+          seasonOnSale={roster.seasonOnSale}
           onDecide={(line, competitorId) => {
             /* THE WINDOW OF THE DECISION: an exempt man's payment goes whole onto his balance (owner, 20.12.2026), any
                other's is the activation of the season on sale with the line written in. A man who is not on the list
@@ -484,6 +488,16 @@ export function RosterWindow({
           onClose={onClose}
         />
       )
+    case 'payOverTheExemption':
+      return (
+        <RosterPaymentOverTheExemption
+          row={opened.row}
+          due={opened.due}
+          season={opened.season}
+          onDone={() => onSettled(t('admin.basisChanged'))}
+          onClose={onClose}
+        />
+      )
     case 'seasons':
       return (
         <RosterSeasons
@@ -495,7 +509,14 @@ export function RosterWindow({
         />
       )
     case 'delete':
-      return <RosterDeleteRegistration row={opened.row} onDone={() => onGone('registration')} onClose={onClose} />
+      return (
+        <RosterDeleteRegistration
+          row={opened.row}
+          onDone={() => onGone('registration')}
+          onGoneAlready={() => onGone(null)}
+          onClose={onClose}
+        />
+      )
     case 'deleteProfile':
       return <RosterDeleteProfile row={opened.row} onDone={() => onGone('member')} onClose={onClose} />
     case 'referrals':
@@ -520,7 +541,7 @@ export function RosterWindow({
           today={today}
           onDone={(to) =>
             onSettled(
-              /* THE INVITATION SAYS ITS OWN SENTENCE, the one of the screen Članovi (owner, 25.10.2026), and every other
+              /* THE INVITATION SAYS ITS OWN SENTENCE (owner, 25.10.2026), and every other
                  letter where it went. */
               opened.kind === 'invitation'
                 ? to === null

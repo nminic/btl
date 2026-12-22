@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, type Page } from '@playwright/test'
-import { label, test } from './support/harness.ts'
+import { LATER_THAN_THE_SECOND_PRESS, label, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 
 /**
@@ -54,6 +54,8 @@ const SAMPLE: Answers = {
 
 const WIDTHS: { at: At; name: string }[] = [
   { at: { width: 1280, text: 100, height: 800 }, name: '1280' },
+  { at: { width: 768, text: 100, height: 1024 }, name: '768' },
+  { at: { width: 360, text: 100, height: 780 }, name: '360' },
   { at: { width: 375, text: 100, height: 812 }, name: '375' },
 ]
 
@@ -116,6 +118,13 @@ for (const { at, name } of WIDTHS) {
       await page.keyboard.press('Escape')
       await expect(page.getByRole('dialog')).toHaveCount(0)
 
+      /* „Sve sezone” of an exempt member, where his exemption is paid over. */
+      await rowOf(page, 'Stevan Ilić').getByRole('button', { name: /^(Sve sezone|All seasons)$/ }).click()
+      await standsInside(page, '„Sve sezone” of an exempt member')
+      await picture(page, `oslobodjen-sve-sezone-${language}-${name}.png`)
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+
       /* The reactivation on the payment of a season left. */
       await rowOf(page, 'Dragan Pavlović').getByRole('checkbox', { name: /2027, Dragan Pavlović$/ }).click()
       await expect(page.getByRole('dialog')).toContainText('43 EUR')
@@ -131,6 +140,32 @@ for (const { at, name } of WIDTHS) {
       await picture(page, `moderacija-${language}-${name}.png`)
     })
   }
+}
+
+/* THE SENTENCE UNDER THE SEASONS WHERE THE FROZEN SEASONS COULD NOT BE READ (owner, 24.11.2026, PDL: „Kad ekran ne uspe da
+   pročita koje su sezone zamrznute, ispod spiska sezona piše rečenica."), asked of the screen „Članovi” until that screen
+   went (phase 5d). The harness answers what is not listed with 404, which is a failed read. */
+const { '/api/frozen-seasons': _read, ...WITHOUT_THE_FROZEN } = SAMPLE
+
+for (const at of [
+  { width: 360, text: 100 },
+  { width: 768, text: 100 },
+  { width: 1280, text: 100, height: 600 },
+] as const) {
+  test(`the sentence of the frozen seasons that could not be read stands whole under the seasons, at ${label(at)}`, async ({ open }) => {
+    const { page, probe } = await open(at, '/sr/administracija/takmicari?prikaz=svi', '.roster table tbody tr', WITHOUT_THE_FROZEN)
+
+    expect(probe.sideways).toBe(0)
+    await rowOf(page, 'Petar Lazić').getByRole('button', { name: 'Sve sezone' }).click()
+
+    const window = page.getByRole('dialog')
+    const said = window.getByText('Prošle sezone se trenutno ne mogu menjati. Pokušaj ponovo za koji minut.')
+
+    await said.scrollIntoViewIfNeeded()
+    await expect(said).toBeInViewport({ ratio: 1 })
+    await standsInside(page, '„Sve sezone” with its sentence')
+    expect(await said.evaluate((one) => one.scrollWidth - one.clientWidth), 'the sentence is cut').toBe(0)
+  })
 }
 
 /* THE WINDOWS OF PHASE 3 (owner, 19.12.2026 and 20.12.2026): the window of a statement with a line of each group, a
@@ -161,6 +196,27 @@ const PHASE_3: Answers = {
     LINE,
     { ...LINE, id: 8, payer: 'POSTA ZA MILEVIC BRANKO STEVANA OPACICA 30 BEOGRAD 11000', waitsBecause: 'twoLines' },
     { ...LINE, id: 9, payer: 'KOMUNALNO PREDUZECE', amount: 1250, candidates: [], waitsBecause: 'nobodyNamed' },
+    /* Two of one name, told apart by the town, and a line with everything a statement can print. */
+    {
+      ...LINE,
+      id: 10,
+      payer: 'MILICA TASIC',
+      waitsBecause: 'noNumber',
+      candidates: [
+        { competitorId: 108, memberNumber: null, firstName: 'Milica', lastName: 'Tasić', city: 'Subotica' },
+        { competitorId: 110, memberNumber: null, firstName: 'Milica', lastName: 'Tasić', city: 'Sremska Mitrovica' },
+      ],
+    },
+    {
+      ...LINE,
+      id: 11,
+      payer: 'RODITELJ PETROVIC',
+      purpose: 'CLANARINA ZA SINA JOVANA PETROVICA ZA SEZONU DVE HILJADE DVADESET SEDMA',
+      reference: '2027000027',
+      payerAccount: '105-0000000001234-56',
+      waitsBecause: 'notTheExpectedAmount',
+      candidates: [{ competitorId: 105, memberNumber: '000027', firstName: 'Petar', lastName: 'Lazić', city: 'Beograd' }],
+    },
   ],
   '/api/roster': {
     seasonOnSale: SERVED.seasonOnSale,
@@ -189,7 +245,7 @@ for (const { at, name } of PHASE_3_WIDTHS) {
       const { page } = await open(at, path, 'table.two-lines__table tbody tr, .two-lines__card', PHASE_3)
 
       await page.getByRole('button', { name: /^(Import izvoda|Import statement)$/ }).click()
-      await expect(page.getByRole('dialog').locator('.roster__line')).toHaveCount(3)
+      await expect(page.getByRole('dialog').locator('.roster__line')).toHaveCount(5)
       await standsInside(page, 'the window of a statement')
       await picture(page, `import-izvoda-${language}-${name}.png`)
       await page.keyboard.press('Escape')
@@ -201,6 +257,61 @@ for (const { at, name } of PHASE_3_WIDTHS) {
         .click()
       await standsInside(page, 'the window of a deletion a payment holds')
       await picture(page, `brisanje-nije-dostupno-${language}-${name}.png`)
+    })
+  }
+}
+
+/* THE TWO THINGS OF A STATEMENT THAT CAN BE LONGER THAN A TELEPHONE (the review of PR 966, K2-S1 and K2-N2): a name with
+   its number and town among the results of „Ispravi”, and a purpose typed as one unbroken word. */
+const LONG: Answers = {
+  ...PHASE_3,
+  '/api/statements/lines': [
+    { ...LINE, purpose: 'CLANARINAZASEZONUDVEHILJADEDVADESETSEDMUZAALEKSANDRUIMARKA', candidates: [], waitsBecause: 'nobodyNamed' },
+  ],
+  '/api/roster': {
+    seasonOnSale: SERVED.seasonOnSale,
+    competitors: SERVED.competitors.map((one) =>
+      one.competitorId === 105
+        ? { ...one, firstName: 'Aleksandra', lastName: 'Jovanović Petrović', city: 'Sremska Mitrovica' }
+        : one,
+    ),
+  },
+}
+
+for (const text of [100, 200] as const) {
+  for (const { path, language } of LANGUAGES) {
+    test(`the results of „Ispravi” and a long purpose stand inside a telephone, ${language}, text ${String(text)}%`, async ({ open }) => {
+      const { page } = await open({ width: 360, text, height: 780 }, path, 'table.two-lines__table tbody tr, .two-lines__card', LONG)
+
+      await page.getByRole('button', { name: /^(Import izvoda|Import statement)$/ }).click()
+
+      const window = page.getByRole('dialog')
+
+      await expect(window.locator('.roster__line')).toHaveCount(1)
+      /* A sheet takes no press in its first half second (`components/Prompt.tsx`). */
+      await page.waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
+      await window.getByRole('button', { name: /^(Ispravi|Correct)$/ }).click()
+      await window.getByRole('searchbox').fill('Aleksandra')
+
+      const pick = window.locator('.roster__correct li button')
+
+      await expect(pick).toHaveCount(1)
+      await expect(pick).toContainText('Sremska Mitrovica')
+      await standsInside(page, 'the window of a statement')
+      /* Asked of the lines: the button of the file above them is another matter, whose longest English word is 12px
+         wider than the window at twice the text. */
+      expect(
+        await window.locator('.roster__lines').evaluate((one) =>
+          [one, ...one.querySelectorAll('*')]
+            .filter((part) => part.clientWidth > 1 && part.scrollWidth - part.clientWidth > 1)
+            .map((part) => `${part.tagName} ${part.className} ${String(part.scrollWidth - part.clientWidth)}px`),
+        ),
+        'something in the lines scrolls or is cut sideways',
+      ).toEqual([])
+      expect(
+        await pick.evaluate((one) => one.getBoundingClientRect().right - (one.closest('[role=dialog]')?.getBoundingClientRect().right ?? 0)),
+        'the town runs out of the window',
+      ).toBeLessThanOrEqual(0)
     })
   }
 }

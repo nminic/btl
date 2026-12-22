@@ -35,8 +35,8 @@ import java.util.Set;
  * member owes ({@link MembershipInvoice}, for {@link MyMembershipApi}), his activation out of it
  * ({@link MyMembershipWriteApi}), a payment booked ({@link BookingAPayment}, which spends the payer's
  * balance, credits him a surplus and earns the referrer's), a season granted without a fee
- * ({@link GrantingASeason}), the screens that show a balance beside a row ({@link PaymentsDueApi} and
- * {@link MembersApi}, which only READ), the member editing his own record ({@link MeWriteApi}, which
+ * ({@link GrantingASeason}), the screen that shows a balance beside a row ({@link RosterApi}, which only
+ * READS), the member editing his own record ({@link MeWriteApi}, which
  * translates the whole book when he changes country), and since 19.10.2026 the member's row cancelling
  * a season or changing its basis ({@link MemberMembershipApi}, which reverses what the season held).
  * Who they are is the compiler's to say and this list is an aid, not a count. The same reasoning
@@ -118,9 +118,9 @@ class BalanceBook {
 	 * ways and the caller's map says which group is each member's.
 	 *
 	 * <p><b>An empty list is answered without asking the database, and that is a refusal rather than a
-	 * saving:</b> {@code in ()} is not valid SQL, so the statement below cannot be built for it. The
-	 * screen this serves „starts empty and fills" ({@link PaymentsDueApi}), so the empty list is the
-	 * state the portal opens in.
+	 * saving:</b> {@code in ()} is not valid SQL, so the statement below cannot be built for it. A
+	 * portal nobody has registered on yet serves {@link RosterApi} an empty list, so the empty list is
+	 * the state the portal opens in.
 	 *
 	 * <p><b>Every member asked about is in the answer, with an empty book for those who have no
 	 * rows.</b> The statement underneath can only answer about members who HAVE lines, and a caller
@@ -777,7 +777,7 @@ class BalanceBook {
 	 * save names in one statement, {@code order by id for update}; the deletion of a member holds him and every member
 	 * he brought in the same way ({@link CompetitorWriteApi#holdHimAndEveryMemberHisGoingTouches}). An activation that
 	 * writes a line keeps that order too. Every door that activates calls {@link #holdTheOlderReferrerFirst} before it
-	 * holds the new member's row ({@code PaymentApi}, {@code StatementApi#confirmReliable}, {@link MemberPaymentApi},
+	 * holds the new member's row ({@code PaymentApi}, {@code StatementApi#confirmReliable},
 	 * {@link MemberMembershipApi}, {@link MyMembershipWriteApi}, {@link MembershipWriteApi}), so a referrer with the
 	 * smaller key is held before his member; a referrer with the larger key is held here, after the member, which is the
 	 * order of the keys as well. Until 21.12.2026 every activation held the member first and the referrer here, so

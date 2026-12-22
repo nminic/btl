@@ -155,31 +155,9 @@ export const RESOURCE_NAMES = [
      `me/applications`, for the reason written over `inbox`: signing out and back in happen in
      place. That is `theSubmissionsNowBelongTo` in `data/useResource.ts`. */
   'me/result-submissions',
-  /* THE MODERATION'S LIST OF MEMBERS (`MembersApi`, 18.10.2026), and not a second `competitors`:
-     everybody ever given a member number, active or not, with every season of his. Its own name
-     because a row on `competitors` means „active" to twenty screens, and the lapsed members this
-     answers must not reach any of them (PDL P8, „javni spisak ostaje samo aktivni”). */
-  'members',
   'moderators',
   'pages',
   'pairs',
-  /* Whoever is not a member for the season being paid for: a DERIVED list and never a
-     queue (owner, 27.09.2026, PDL section 15). Nothing writes it and nothing triggers
-     it - paying happens entirely outside the portal, the bank shows the owner, and the
-     portal learns of it only when a moderator says so. A row leaves this list by the
-     membership being written rather than by anybody recording a decision, which is why
-     the screen clears this name after a write goes through and reads it again.
-
-     THE SIXTEENTH, AND THE ONE WHOSE ROUTE TAKES A PARAMETER THIS PORTAL NEVER SENDS.
-     `GET /api/payments` took `?search=` until 07.11.2026 and refuses it now (ADL, „Pojam pretrage uplata ne
-     putuje u adresi zahteva nego u telu"): a term, which is often the name of somebody who is not a member yet,
-     travels in the body of `POST /api/payments/search`, so the address of this resource carries no query at
-     all. The screen filters the answer itself instead (`admin/paymentSearch.ts` says which of the two decides
-     and why). A cache
-     keyed by name is the reason it has to: `loadResource` holds one promise per name
-     with no parameter in the key, so a narrowed answer stored under this name would be
-     handed back to the next reader who asked for the whole list. */
-  'payments',
   /* Every town in the region from five hundred people up, and every town in the
      world from fifteen thousand up, with the country each belongs to (owner,
      10.08.2026). The codebook is 1300 KB, which is why it is a resource and not
@@ -198,8 +176,8 @@ export const RESOURCE_NAMES = [
   'races',
   'results',
   /* WHOEVER A MODERATOR WHO CHECKS RESULTS MAY ENTER A RUN FOR (`ResultsByTheLeagueApi`, PDL P9,
-     18.10.2026): every member ever given a number, active or not, three fields each. Not `members`,
-     which answers the same people with their fees and seasons under `entity:members`, a right a
+     18.10.2026): every member ever given a number, active or not, three fields each. Not `roster`,
+     which answers people with their fees and seasons under rights a
      moderator of the results need not hold. Not answered to the reader either: it is the same list
      to everybody who may read it, and 404 to the rest, so it is not among the names a change of
      reader drops (`session/theCachesFollowTheReader.ts`). */
@@ -566,8 +544,8 @@ const GO_WITH: Partial<Record<ResourceName, readonly ResourceName[]>> = {
  * screen and the number over it stay where it was: „Administracija 15" before and after.
  *
  * <p><b>Not every reader of every name is made to read again, and that is still the boundary
- * `HowToRead.revision` states</b> (`data/useResource.ts`): `admin/AdminMembers.tsx` alone drops
- * eight names in one breath. This only COUNTS, and a reader that wants to follow a name asks the
+ * `HowToRead.revision` states</b> (`data/useResource.ts`): one deletion of a member (`admin/RosterWindows.tsx`) drops
+ * nine names in one breath. This only COUNTS, and a reader that wants to follow a name asks the
  * count (`useHowManyTimesDropped`) and puts it into its own `revision`. The only readers that do
  * are those of the queue (`admin/pending.ts`), which the header, the tabs and the cards count
  * through.

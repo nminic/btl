@@ -47,6 +47,7 @@ import { register, signIn } from './support/seed.ts'
 import { holdsTheNumber, whatEveryPublicScreenSays, whereItIsDrawn, whereItStands, type Everywhere, type Filling } from './support/everywhere.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
 import { theRowWith } from './support/reading.ts'
+import { theRosterScreen, theWindow } from './support/roster.ts'
 import { press, quiet, shown, theResultsOfTheEvent, withVisits } from './support/visits.ts'
 import { counted, words } from './support/words.ts'
 
@@ -82,9 +83,9 @@ async function lettersTo(address: string): Promise<number> {
   return typeof read === 'object' && read !== null && 'messages' in read && Array.isArray(read.messages) ? read.messages.length : -1
 }
 
-/** The first names the list of payments of the administration holds, which is where an account that never paid stands. */
-async function onTheListOfPayments(): Promise<string> {
-  return (await theSuperadmin(state).send('GET', '/api/payments')).text
+/** The roster of the administration as text, which is where an account that never paid stands (`GET /api/roster`, phase 5d). */
+async function onTheRoster(): Promise<string> {
+  return (await theSuperadmin(state).send('GET', '/api/roster')).text
 }
 
 test('N12: an account that never became a member deletes itself at the end of „Moja članarina”, is gone from the sign in and the administration, and may register again; a member with a number may not', async ({ browser }) => {
@@ -154,11 +155,11 @@ test('N12: an account that never became a member deletes itself at the end of �
     expect((await whoHeIs(person)).status, `${who} is gone with the deleted account`).toBe(200)
   }
 
-  /* THE ADMINISTRATION: the list of payments no longer holds him, and still holds the third one. */
-  const listed = await onTheListOfPayments()
+  /* THE ADMINISTRATION: the roster no longer holds him, and still holds the third one. */
+  const listed = await onTheRoster()
 
-  expect(listed, 'the list of payments still holds the deleted account').not.toContain(leaver.firstName)
-  expect(listed, 'the list of payments lost the third account').toContain(third.firstName)
+  expect(listed, 'the roster still holds the deleted account').not.toContain(leaver.firstName)
+  expect(listed, 'the roster lost the third account').toContain(third.firstName)
 
   /* THE TWO WITH A NUMBER, ASKED STRAIGHT: the route answers what an address that is not there answers, and both stay. */
   for (const [who, person] of [
@@ -309,14 +310,14 @@ test('D8: the superadmin deletes a member with results, and he is gone from ever
   const desk = await aVisitor(browser, state, 'superadmin')
 
   await withVisits([desk], async () => {
-    await open(desk, `${state.portal}/sr/administracija/clanovi`)
-    await desk.page.getByLabel(words('competitors.search'), { exact: true }).fill(goneName)
+    /* „OBRIŠI PROFIL" STANDS IN THE COLUMN AKCIJE OF HIS ROW on the screen Takmičari, named by its action and by whose it is, and asks
+       „Obriši profil?" before it sends (phase 5c, owner, 21.12.2026, N7), through the route the screen Članovi sent. */
+    const table = await theRosterScreen(desk, state, goneName)
+    const row = theRowWith(table, goneName)
 
-    const row = desk.page.getByRole('row').filter({ hasText: goneName })
+    await press(row.getByRole('button', { name: words('rosterScreen.actionOf', { action: words('rosterScreen.deleteProfile'), name: gone.name }), exact: true }))
 
-    await press(row.getByRole('button', { name: words('admin.form.deleteNamed', { name: gone.name }), exact: true }))
-
-    const sheet = desk.page.getByRole('dialog', { name: words('admin.memberDeleteAsk'), exact: true })
+    const sheet = theWindow(desk.page, words('rosterScreen.deleteProfileAsk'))
     const [deleted] = await Promise.all([
       desk.page.waitForResponse((one) => new URL(one.url()).pathname === `/api/competitors/${gone.memberNumber}` && one.request().method() === 'DELETE'),
       press(sheet.getByRole('button', { name: words('admin.form.delete'), exact: true })),

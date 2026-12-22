@@ -257,8 +257,8 @@ function whetherHeMayAccept(waiting: WhatIsWaiting, today: string): MayHeAccept 
  * team. `app/Shell.tsx` holds every screen under one outlet, so walking from this message to
  * his own profile or to the team's page without a fresh read would show him no team a moment
  * after he joined one. Clearing a second resource after a write is the portal's own shape:
- * `member/pairWrites.ts` drops `pairs`, `admin/Payments.tsx` two and `admin/AdminMembers.tsx`
- * eight.
+ * `member/pairWrites.ts` drops `pairs`, and one deletion of a member (`admin/RosterWindows.tsx`)
+ * nine.
  * <li><b>And the members, for the same reason and only on „Prihvati", since T5 (10.10.2026)</b>,
  * which is where the reason above was half carried out: a member's team reaches the portal as
  * `Competitor.teamId` off `/api/competitors`, which answers the membership that has not ended

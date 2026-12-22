@@ -21,8 +21,8 @@ import java.util.stream.Collectors;
  * {@code mayLeave} ({@link MeApi}), so the screen draws the button only to whom the server would let
  * through, and {@code DELETE /api/me} ({@link MeLeavingApi}) asks it again under its holds before it
  * deletes anything. Since 23.11.2026 two more read it, the same question asked by the administration
- * about somebody else: {@code mayBeDeleted} on every row of {@code GET /api/payments} ({@link
- * PaymentsDueApi}) draws „Obriši" on the screen Uplate, and {@code DELETE
+ * about somebody else: {@code mayBeDeleted} on every row of {@code GET /api/roster} ({@link
+ * RosterApi}) draws „Obriši prijavu" on the screen Takmičari, and {@code DELETE
  * /api/members/unnumbered/{competitorId}} ({@link ARegistrationIsDeletedApi}) asks it again under the same
  * holds (the owner, 23.11.2026: „Dugme je samo za prijavu koja nikad nije postala član, isti skup kao kod
  * dugmeta „Obriši nalog” od 20.11.2026"). Two copies would be two answers the day one of them gained a clause; the shape is
@@ -87,11 +87,11 @@ class LeavingBeforeBecomingAMember {
 	}
 
 	/**
-	 * THE SAME QUESTION OVER A WHOLE LIST AT ONCE, for the screen Uplate, which draws „Obriši" on a row only
+	 * THE SAME QUESTION OVER A WHOLE LIST AT ONCE, for the screen Takmičari, which draws „Obriši prijavu" on a row only
 	 * where the server would let it through. {@link #may} is this over one key, so the condition and the
 	 * clause about the portal's administration are put together here and nowhere else.
 	 *
-	 * <p>One statement over every key rather than one per row, the reason {@code PaymentsDueApi} reads the
+	 * <p>One statement over every key rather than one per row, the reason {@code RosterApi} reads the
 	 * price list and the book once: the clause about the administration is then asked only of the few who
 	 * pass the condition, which on that screen are the registrations with no number.
 	 *

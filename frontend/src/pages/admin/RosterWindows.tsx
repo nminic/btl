@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Prompt } from '../../components/Prompt'
 import { FIRST_SEASON } from '../../data/season'
 import { limitOf } from '../../forms/records'
@@ -22,6 +22,7 @@ import {
   MEMBERSHIPS,
   sending,
   typedIn,
+  whoseOf,
   WHEN_ACTIVATING,
   WHEN_BOOKING_A_PAYMENT,
   type Question,
@@ -35,23 +36,27 @@ import {
   granting,
   membershipOnTheRow,
   offeredFor,
+  overTheExemption,
   reactivating,
   readThePaymentOfTheSeason,
   reasonsFor,
+  recording,
   TO_THE_EXEMPTION,
   WHEN_CANCELLING,
   WHEN_CHANGING_TO_THE_EXEMPTION,
   WHEN_GRANTING_AN_EXEMPTION,
+  WHEN_PAYING_OVER_THE_EXEMPTION,
   type PaymentOfTheSeason,
+  type Press,
 } from './memberMembership'
 import { addressIn, invitationOnTheRow, WHEN_SENDING_AN_INVITATION } from './memberInvitation'
 import { DELETE_THE_ACCOUNT, WHEN_DELETING_A_MEMBER } from './memberWrites'
 import { WHAT_THE_NUMBER_SAYS_OF_A_LETTER, WHEN_SENDING_A_LETTER } from './rosterLetter'
-import { Asking } from './Payments'
+import { Asking } from './Asking'
 import { PendingQueue } from './PendingQueue'
 import { QUEUE } from './queues'
 import { shiftDate } from '../../forms/dateField'
-import { daysBetween, heldIn, seasonsOffered, standingIn, type PairedPayment } from './rosterList'
+import { daysBetween, dueOf, heldIn, seasonsOffered, standingIn, type PairedPayment } from './rosterList'
 import {
   CONFIRM_RELIABLE,
   groupOf,
@@ -63,6 +68,8 @@ import {
   toTheBalanceAt,
   unbindAt,
   whatWaits,
+  lineToFocusAfter,
+  originOf,
   WHEN_CONFIRMING_THE_GROUP,
   WHEN_CREDITING,
   WHEN_SETTING_A_LINE_ASIDE,
@@ -70,6 +77,7 @@ import {
   WHEN_UNBINDING,
   WHY_IT_WAITS,
   whomItIsAbout,
+  type Candidate,
   type LineGroup,
   type StatementLine,
 } from './statement'
@@ -87,20 +95,31 @@ import './Activation.css'
 type Refused = { answer: Exclude<Answer, { got: 'done' }>; refusals: Record<string, string> }
 
 /**
- * ONE REQUEST AT A TIME FROM A WINDOW, and the shape is the rows' own (`MemberRow.send`, `Payments.Row`): a
+ * ONE REQUEST AT A TIME FROM A WINDOW, the guard `Registration.tsx` has: a
  * ref set before the request goes out and read before another is sent, so a second press while the first
  * is in the air sends nothing, and the window is told a request is out so it cannot be put away.
  */
 function useOneAtATime(): {
   working: boolean
   refused: Refused | null
-  send: (request: () => Promise<Answer>, refusals: Record<string, string>, done: (body: unknown) => void) => void
+  send: (
+    request: () => Promise<Answer>,
+    refusals: Record<string, string>,
+    done: (body: unknown) => void,
+    /** What a 404 does where the thing asked about is gone already, and says nothing; a refusal elsewhere. */
+    goneAlready?: () => void,
+  ) => void
 } {
   const outstanding = useRef(false)
   const [working, setWorking] = useState(false)
   const [refused, setRefused] = useState<Refused | null>(null)
 
-  function send(request: () => Promise<Answer>, refusals: Record<string, string>, done: (body: unknown) => void) {
+  function send(
+    request: () => Promise<Answer>,
+    refusals: Record<string, string>,
+    done: (body: unknown) => void,
+    goneAlready?: () => void,
+  ) {
     if (outstanding.current) {
       return
     }
@@ -113,6 +132,12 @@ function useOneAtATime(): {
         if (answer.got === 'done') {
           setRefused(null)
           done(answer.body)
+
+          return
+        }
+
+        if (goneAlready !== undefined && answer.got === 'wrong' && answer.status === 404) {
+          goneAlready()
 
           return
         }
@@ -138,9 +163,9 @@ function Said({ refused }: { refused: Refused | null }) {
 
 /**
  * „AKTIVIRANJE ČLANSTVA” FOR THE SEASON ON SALE: the amount, the balance and the grid of the six cases of
- * the screen Uplate (`activation.ts#sending`), over `POST /api/payments` and `POST /api/memberships`. Opened
+ * the owner (`activation.ts#sending`), over `POST /api/payments` and `POST /api/memberships`. Opened
  * from a line of a bank statement („2027 · Potvrdi uplatu”), the amount that arrived is written in and the
- * booking names the line, as „Potvrdi” on the screen Uplate does (owner, 25.10.2026).
+ * booking names the line („Potvrdi”, owner, 25.10.2026).
  */
 export function RosterActivation({
   due,
@@ -168,7 +193,7 @@ export function RosterActivation({
   const [asking, setAsking] = useState<Question | null>(null)
   const { working, refused, send } = useOneAtATime()
   const fieldId = useId()
-  const whose = `${due.firstName} ${due.lastName}`
+  const whose = whoseOf(due)
   const currency = due.currency
   const inHisCurrency = (amount: number): string => `${money(amount, locale)} ${currency}`
   const read = typedIn(typed)
@@ -334,20 +359,14 @@ const A_NOTE: FormDef = {
  * there either. A season on a balance offers its two reasons (`reasonsFor`), each saying the balance comes back,
  * in the owner's words of that evening („i oba vraćaju balans”).
  *
- * <p>One window for both screens: the screen „Takmičari” titles it „Deaktiviranje članstva, {season}”, and the old
- * screen „Članovi” keeps its own question as the title, so the old screen gets the same shared logic of the storno
- * and not a copy of it (owner, 19.12.2026, „Tranzicija: ... stari ekrani je odmah koriste”). Its question keeps its
- * answers too, „Da” and „Ne” (the words of 18.10.2026, PDL 23.11.2026 „„Storniraj” ... prvo pita „Sigurno?””),
- * because a question is answered yes or no and the title of the new screen is not a question. No reason is chosen
- * ahead: a press without one asks for one and sends nothing, so a slip of the finger cannot reverse money.
+ * <p>No reason is chosen ahead: a press without one asks for one and sends nothing, so a slip of the finger cannot
+ * reverse money.
  */
 export function RosterDeactivate({
   memberNumber,
   whose,
   season,
   basis,
-  title,
-  sending,
   onDone,
   onClose,
 }: {
@@ -355,16 +374,6 @@ export function RosterDeactivate({
   whose: string
   season: number
   basis: MembershipBasis
-  title?: string
-  /**
-   * The guard of the old screen „Članovi” (`MemberRow.send`), which closes the sheet on the answer and says a
-   * refusal beside the row, as that screen always did; without it the window keeps its own guard and says a
-   * refusal inside itself, as every window of the screen „Takmičari” does.
-   */
-  sending?: {
-    send: (request: () => Promise<Answer>, refusals: Record<string, string>, done: () => void) => void
-    working: string | undefined
-  }
   onDone: () => void
   onClose: () => void
 }) {
@@ -374,10 +383,7 @@ export function RosterDeactivate({
   const [note, setNote] = useState('')
   const [unchosen, setUnchosen] = useState(false)
   const [undoUnchosen, setUndoUnchosen] = useState(false)
-  const own = useOneAtATime()
-  const send = sending?.send ?? own.send
-  const working = sending === undefined ? (own.working ? t('results.sending') : undefined) : sending.working
-  const refused = sending === undefined ? own.refused : null
+  const { working, refused, send } = useOneAtATime()
   const legend = useId()
   const undoLegend = useId()
   const noteId = useId()
@@ -439,10 +445,10 @@ export function RosterDeactivate({
 
   return (
     <Prompt
-      title={title ?? t('rosterScreen.deactivateTitle', { season })}
+      title={t('rosterScreen.deactivateTitle', { season })}
       choices={[
         {
-          label: title === undefined ? t('rosterScreen.deactivate') : t('admin.yes'),
+          label: t('rosterScreen.deactivate'),
           onChoose: () => {
             if (reason === null) {
               setUnchosen(true)
@@ -469,9 +475,9 @@ export function RosterDeactivate({
           },
         },
       ]}
-      decline={title === undefined ? t('admin.form.keep') : t('admin.no')}
+      decline={t('admin.form.keep')}
       onDecline={onClose}
-      working={working}
+      working={working ? t('results.sending') : undefined}
     >
       <p>{t('verification.askExemptionWhose', { whose, season })}</p>
       <fieldset className="roster__reasons" aria-labelledby={legend}>
@@ -599,7 +605,7 @@ export function RosterReactivate({
  * window „sa današnjim radnjama moderacije (ispravka teksta i kruga, zaključavanje, prečice)”). It is the queue of the
  * profiles itself (`PendingQueue`, the precedent the brief names), with the cards of this member alone: the
  * correction of the text, the circle of the picture, the reason of a refusal, the lock while another moderator looks
- * and the keys are all that queue's, so the old screen „Trkački profil” and this window are one code.
+ * and the keys are all that queue's.
  */
 export function RosterModeration({
   row,
@@ -609,17 +615,37 @@ export function RosterModeration({
   onClose: () => void
 }) {
   const { t } = useI18n()
+
+  return (
+    <ModerationWindow
+      title={t('rosterScreen.moderationTitle', { name: `${row.firstName} ${row.lastName}` })}
+      only={row.memberNumber}
+      onClose={onClose}
+    />
+  )
+}
+
+/**
+ * The window itself, over the queue of the profiles. Its own component so that the cases of the cards draw the same
+ * window the screen draws, over cards of more than one member (`test/theWindowOfModeration.tsx`): the screen always
+ * names one (`only`), and a case that passes none sees every card that waits.
+ */
+export function ModerationWindow({
+  title,
+  only,
+  onClose,
+}: {
+  title: string
+  only?: string
+  onClose: () => void
+}) {
+  const { t } = useI18n()
   const letters = useTheLettersOfAQueue()
 
   return (
-    <Prompt
-      title={t('rosterScreen.moderationTitle', { name: `${row.firstName} ${row.lastName}` })}
-      choices={[]}
-      decline={t('rosterScreen.close')}
-      onDecline={onClose}
-    >
+    <Prompt title={title} choices={[]} decline={t('rosterScreen.close')} onDecline={onClose}>
       <div {...letters}>
-        <PendingQueue queue={QUEUE.profiles} only={row.memberNumber} />
+        <PendingQueue queue={QUEUE.profiles} only={only} />
       </div>
     </Prompt>
   )
@@ -648,7 +674,7 @@ function changeSaid(change: RosterChange, gender: RosterRow['gender'], t: Return
   }
 }
 
-/** An exemption granted for a season before the one on sale, as the list of seasons of „Članovi” grants it. */
+/** An exemption granted for a season before the one on sale, off the list of seasons („da dodam ili oduzmem neku štikliranu unazad”, owner, 22.10.2026). */
 export function RosterGrant({
   row,
   season,
@@ -724,12 +750,15 @@ export function RosterSeasons({
     ask:
       | { act: 'cancel'; season: number; basis: MembershipBasis }
       | { act: 'grant' | 'toTheExemption'; season: number }
+      | { act: 'payOverTheExemption'; season: number; due: MembershipDue }
       | { act: 'reactivate'; season: number; standing: RosterPaid },
   ) => void
   onClose: () => void
 }) {
   const { locale, t } = useI18n()
   const onSale = heldIn(row, seasonOnSale)
+  /* His money for the season on sale, which the server answers to whoever may book it (`dueOf`). */
+  const due = dueOf(row)
 
   return (
     <Prompt title={t('rosterScreen.seasonsTitle', { name: `${row.firstName} ${row.lastName}` })} choices={[]} decline={t('rosterScreen.close')} onDecline={onClose}>
@@ -767,6 +796,15 @@ export function RosterSeasons({
                   {t('admin.changeToExemption')}
                 </button>
               )}
+              {season === seasonOnSale && offeredFor(onSale?.basis).paymentOverTheExemption && due !== null && (
+                <button
+                  type="button"
+                  className="entity-open"
+                  onClick={() => onAsk({ act: 'payOverTheExemption', season, due })}
+                >
+                  {t('admin.recordPayment')}
+                </button>
+              )}
               <ul className="roster__history">
                 {paid.map((one, at) => (
                   <li key={`p${String(at)}`}>
@@ -798,14 +836,140 @@ export function RosterSeasons({
   )
 }
 
-/** „Obriši prijavu”, with the sheet the screen Uplate asks it in, over the same route. */
+/**
+ * „UPIŠI UPLATU” OVER THE EXEMPTION OF THE SEASON ON SALE, over `PUT /api/members/{number}/membership` (owner,
+ * 22.12.2026, „Dugme u prozor Članstvo”): the sheet the old screen „Članovi” opened, carried over. One field in his own
+ * money, the rest off his balance, and „Prihvatam umanjen ukupan iznos?” before anything is sent when even the balance
+ * cannot cover it; „Ne” there comes back to the field, as in the window of an activation.
+ */
+export function RosterPaymentOverTheExemption({
+  row,
+  due,
+  season,
+  onDone,
+  onClose,
+}: {
+  row: RosterRow & { memberNumber: string }
+  due: MembershipDue
+  season: number
+  onDone: () => void
+  onClose: () => void
+}) {
+  const { locale, t } = useI18n()
+  const [typed, setTyped] = useState('')
+  const [asking, setAsking] = useState<Extract<Press, { press: 'asksAboutTheShortfall' }> | null>(null)
+  /* A press with nothing in the field: an empty field and a nought are one state (PDL 19, point 5), and it is said. */
+  const [pressedEmpty, setPressedEmpty] = useState(false)
+  const { working, refused, send } = useOneAtATime()
+  const fieldId = useId()
+  const wrongId = useId()
+  const whose = `${due.firstName} ${due.lastName}`
+  const inHisCurrency = (amount: number): string => `${money(amount, locale)} ${due.currency}`
+  const read = typedIn(typed)
+  const wrong =
+    read.got === 'refused'
+      ? t('verification.amountNotRead')
+      : read.got === 'nothing' && (typed.trim() !== '' || pressedEmpty)
+        ? t('verification.activationRefused.theAmountIsNotMoney')
+        : null
+  const workingSays = working ? t('results.sending') : undefined
+
+  function pay(body: Parameters<typeof overTheExemption>[0]) {
+    send(
+      () => askTheServer(membershipOnTheRow(row.memberNumber), overTheExemption(body), 'PUT'),
+      WHEN_PAYING_OVER_THE_EXEMPTION,
+      onDone,
+    )
+  }
+
+  if (asking !== null) {
+    return (
+      <Prompt
+        key="shortfall"
+        title={t('verification.askShortfall')}
+        choices={[{ label: t('admin.yes'), onChoose: () => pay(asking.body) }]}
+        decline={t('admin.no')}
+        onDecline={() => setAsking(null)}
+        working={workingSays}
+      >
+        <p>{t('verification.askExemptionWhose', { whose, season })}</p>
+        <p>{t('verification.askGroundExpected', { amount: inHisCurrency(due.expected) })}</p>
+        <p>{t('verification.askShortfallShort', { amount: inHisCurrency(asking.short) })}</p>
+        <Said refused={refused} />
+      </Prompt>
+    )
+  }
+
+  return (
+    <Prompt
+      key="amount"
+      title={t('admin.recordPayment')}
+      choices={[
+        {
+          label: t('admin.recordPayment'),
+          onChoose: () => {
+            const press = recording(due, read)
+
+            if (press.press === 'sends') {
+              pay(press.body)
+            } else if (press.press === 'asksAboutTheShortfall') {
+              setAsking(press)
+            } else {
+              setPressedEmpty(true)
+            }
+          },
+        },
+      ]}
+      decline={t('admin.form.keep')}
+      onDecline={onClose}
+      working={workingSays}
+    >
+      <p>{t('verification.askExemptionWhose', { whose, season })}</p>
+      <p>{t('verification.askGroundExpected', { amount: inHisCurrency(due.expected) })}</p>
+      <p>{t('verification.askGroundBalance', { amount: inHisCurrency(due.balance) })}</p>
+      <div className="rankings__field">
+        <label htmlFor={fieldId}>{t('verification.paidIn', { currency: due.currency })}</label>
+        <span className="activate__amount">
+          <input
+            id={fieldId}
+            className="activate__field"
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            value={typed}
+            aria-describedby={wrong === null ? undefined : wrongId}
+            aria-invalid={wrong === null ? undefined : true}
+            onChange={(event) => {
+              setTyped(event.target.value)
+              setPressedEmpty(false)
+            }}
+          />
+          <span className="activate__mark" aria-hidden="true">
+            {due.currency}
+          </span>
+        </span>
+      </div>
+      {wrong === null ? null : (
+        <p className="activate__wrong" id={wrongId}>
+          {wrong}
+        </p>
+      )}
+      <Said refused={refused} />
+    </Prompt>
+  )
+}
+
+/** „Obriši prijavu”, over `DELETE /api/members/unnumbered/{competitorId}`. */
 export function RosterDeleteRegistration({
   row,
   onDone,
+  onGoneAlready,
   onClose,
 }: {
   row: RosterRow
   onDone: () => void
+  /** Deleted already, or a member by now: „lista se osveži i dugme nestane bez rečenice” (owner, 24.11.2026). */
+  onGoneAlready: () => void
   onClose: () => void
 }) {
   const { t } = useI18n()
@@ -818,7 +982,12 @@ export function RosterDeleteRegistration({
         {
           label: t('admin.form.delete'),
           onChoose: () =>
-            send(() => askTheServer(`/api/members/unnumbered/${row.competitorId}`, {}, 'DELETE'), {}, onDone),
+            send(
+              () => askTheServer(`/api/members/unnumbered/${row.competitorId}`, {}, 'DELETE'),
+              {},
+              onDone,
+              onGoneAlready,
+            ),
         },
       ]}
       decline={t('admin.form.keep')}
@@ -893,7 +1062,7 @@ export function RosterLetterWindow({
   function sending(): Promise<Answer> {
     const lastSent = last === undefined ? null : last.id
 
-    /* THE INVITATION HAS ITS OWN ROUTE, which the screen Članovi sends too, and it is told what this window showed. */
+    /* THE INVITATION HAS ITS OWN ROUTE (`MemberInvitationApi`), and it is told what this window showed. */
     return kind === 'invitation' && row.memberNumber !== undefined
       ? askTheServer(invitationOnTheRow(row.memberNumber), { seen: true, lastSent }, 'POST')
       : askTheServer(`/api/roster/${row.competitorId}/letter`, { kind, lastSent }, 'POST')
@@ -949,8 +1118,8 @@ export function RosterLetterWindow({
 }
 
 /**
- * „OBRIŠI PROFIL” OF A MEMBER WITH A NUMBER, from the column Akcije and from the foot of his page: the deletion of the
- * screen Članovi, its route and its refusals (the plan: „po postojećim pravilima brisanja i anonimizacije”), asked under
+ * „OBRIŠI PROFIL” OF A MEMBER WITH A NUMBER, from the column Akcije and from the foot of his page: the route and the
+ * refusals the deletion always had (the plan: „po postojećim pravilima brisanja i anonimizacije”), asked under
  * the icon's own name since phase 5c (owner, 21.12.2026, N7). The account goes with him, the one word the route accepts
  * (`DELETE_THE_ACCOUNT`), and every list the visit keeps that named him is read again.
  */
@@ -977,8 +1146,8 @@ export function RosterDeleteProfile({
               () => askTheServer(`/api/competitors/${row.memberNumber}?account=${DELETE_THE_ACCOUNT}`, {}, 'DELETE'),
               WHEN_DELETING_A_MEMBER,
               () => {
-                /* EVERY RESOURCE A DELETED MEMBER STOOD IN, the list `AdminMembers.deleteOne` reads again and why. */
-                for (const resource of ['members', 'competitors', 'teams', 'results', 'pairs', 'attendance', 'comments', 'payments'] as const) {
+                /* EVERY RESOURCE A DELETED MEMBER STOOD IN, beside the list itself, which every act of a row drops. */
+                for (const resource of ['competitors', 'teams', 'results', 'pairs', 'attendance', 'comments'] as const) {
                   clearResourceCache(resource)
                 }
 
@@ -1024,10 +1193,12 @@ const GROUPS: readonly LineGroup[] = ['reliable', 'manual', 'notAFee', 'already'
  */
 export function RosterStatement({
   rows,
+  seasonOnSale,
   onDecide,
   onClose,
 }: {
   rows: readonly RosterRow[]
+  seasonOnSale: number
   onDecide: (line: StatementLine, competitorId: number) => void
   onClose: (changed: boolean) => void
 }) {
@@ -1039,17 +1210,74 @@ export function RosterStatement({
   const changed = useRef(false)
   const { working, refused, send } = useOneAtATime()
   const searchId = useId()
+  /* THE LINES DRAWN BY THEIR ID, so the arrows and a line that leaves can give another one the focus. */
+  const lineElements = useRef(new Map<number, HTMLLIElement>())
+  /* The line of the window itself that stays whatever leaves, so the focus can stay inside and Escape works. */
+  const status = useRef<HTMLParagraphElement>(null)
+  /* Where the focus goes once the list is read again, or nothing: the line after the one that left, or before it. */
+  const [handOn, setHandOn] = useState<{ to: number | null } | null>(null)
+  /* The lines as drawn: none until the list arrives. */
+  const shown = lines ?? []
 
-  function read() {
-    void whatWaits().then(setLines)
+  const lineFor = (id: number) => (line: HTMLLIElement | null): void => {
+    if (line === null) {
+      lineElements.current.delete(id)
+    } else {
+      lineElements.current.set(id, line)
+    }
   }
 
-  useEffect(read, [])
+  function read(then?: () => void) {
+    void whatWaits().then((waiting) => {
+      setLines(waiting)
+      then?.()
+    })
+  }
 
-  function settledHere(words: string) {
+  useEffect(() => read(), [])
+
+  useEffect(() => {
+    if (handOn !== null) {
+      /* Only where the focus went with what left, which is the body by then. */
+      if (document.activeElement === document.body) {
+        ;(lineElements.current.get(handOn.to ?? -1) ?? status.current)?.focus()
+      }
+
+      setHandOn(null)
+    }
+  }, [handOn])
+
+  function settledHere(words: string, left: readonly number[]) {
+    const to = lineToFocusAfter(shown.map((one) => one.id), left)
+
     changed.current = true
     setSaid(words)
-    read()
+    read(() => setHandOn({ to }))
+  }
+
+  /**
+   * THE ARROWS BETWEEN THE LINES (owner, 04.12.2026, „Strelice na Uplatama”: only the lines of statements, and „Tab
+   * ostaje kakav je”, so a line is no stop of Tab): heard from a line and its buttons, never from a box that takes
+   * typing, which keeps the arrows. No end wraps, and no letter or Home or End is a key.
+   */
+  function onLineKey(pressed: KeyboardEvent<HTMLLIElement>, id: number) {
+    const step = pressed.key === 'ArrowDown' ? 1 : pressed.key === 'ArrowUp' ? -1 : 0
+
+    if (
+      step === 0 ||
+      pressed.altKey ||
+      pressed.ctrlKey ||
+      pressed.metaKey ||
+      pressed.shiftKey ||
+      pressed.target instanceof HTMLInputElement
+    ) {
+      return
+    }
+
+    const ids = shown.map((one) => one.id)
+
+    pressed.preventDefault()
+    lineElements.current.get(ids[ids.indexOf(id) + step] ?? -1)?.focus()
   }
 
   function take(file: File | undefined) {
@@ -1080,12 +1308,26 @@ export function RosterStatement({
       const outcomes = outcomesIn(body) ?? []
       const booked = outcomes.filter((one) => one.outcome === 'booked').length
 
-      settledHere(t('rosterScreen.groupOutcome', { booked, other: outcomes.length - booked }))
+      settledHere(t('rosterScreen.groupOutcome', { booked, other: outcomes.length - booked }), ids)
     })
   }
 
-  const whose = (one: { firstName: string; lastName: string; memberNumber: string }): string =>
-    `${one.firstName} ${one.lastName} · ${one.memberNumber === '' ? t('rosterScreen.withoutNumber') : one.memberNumber}`
+  /* A man as every place of this window names him: the name, the number or that he has none, and the town, which is what
+     tells two of one name apart (PDL, 25.10.2026, „nude se oba, sa gradom i brojem”). */
+  const whose = (one: Omit<Candidate, 'competitorId'>): string =>
+    [
+      `${one.firstName} ${one.lastName}`,
+      one.memberNumber === '' ? t('rosterScreen.withoutNumber') : one.memberNumber,
+      one.city,
+    ]
+      .filter((part) => part !== '')
+      .join(' · ')
+  /* WHO OWES THE LINE: on the list, paying in its money, and holding no season on sale. */
+  const owes = (currency: string) => (one: Candidate): boolean => {
+    const row = rows.find((listed) => listed.competitorId === one.competitorId)
+
+    return row !== undefined && dueOf(row)?.currency === currency && heldIn(row, seasonOnSale) === undefined
+  }
   const found =
     term.trim() === ''
       ? []
@@ -1094,7 +1336,7 @@ export function RosterStatement({
             `${row.firstName} ${row.lastName} ${row.memberNumber ?? ''}`.toLowerCase().includes(term.trim().toLowerCase()),
           )
           .slice(0, 8)
-  const reliable = (lines ?? []).filter((one) => groupOf(one) === 'reliable')
+  const reliable = shown.filter((one) => groupOf(one) === 'reliable')
 
   return (
     <Prompt
@@ -1122,7 +1364,7 @@ export function RosterStatement({
           onChange={(event) => take(event.target.files?.[0])}
         />
       </label>
-      <p className="member__note" role="status">
+      <p className="member__note" role="status" ref={status} tabIndex={-1}>
         {said}
       </p>
       <Said refused={refused} />
@@ -1140,7 +1382,8 @@ export function RosterStatement({
           <ul className="roster__lines">
             {lines.map((one) => {
               const group = groupOf(one)
-              const him = whomItIsAbout(one)
+              const him = whomItIsAbout(one, owes(one.currency))
+              const origin = originOf(one, him, owes(one.currency))
               const why: string | undefined = WHY_IT_WAITS[one.waitsBecause]
               /* „Potvrdi” on a reliable line is the group of one; on any other it opens the decision; on a line about
                  nobody or several it is greyed until „Ispravi” chose the man. */
@@ -1152,19 +1395,61 @@ export function RosterStatement({
                     : () => onDecide(one, him.competitorId)
 
               return (
-                <li key={one.id} className="roster__line">
+                <li
+                  key={one.id}
+                  className="roster__line"
+                  ref={lineFor(one.id)}
+                  /* No stop of Tab, only where an arrow and a line that left put the focus. */
+                  tabIndex={-1}
+                  onKeyDown={(pressed) => onLineKey(pressed, one.id)}
+                >
                   <p className="roster__line-what">
                     {formatNumericDate(one.dated)} · {one.payer} · {money(one.amount, locale)} {one.currency}
+                  </p>
+                  {/* EVERYTHING ELSE THE STATEMENT PRINTED, which is how a payment from somebody else's account says
+                      whom it is for (Takmičari, point 11, „Podatke o uplatiocu”). */}
+                  <p className="roster__line-printed">
+                    {[
+                      one.purpose === '' ? '' : `${t('review.statement.columns.purpose')}: ${one.purpose}`,
+                      one.reference === '' ? '' : t('review.statement.reference', { reference: one.reference }),
+                      one.paymentCode === '' ? '' : t('review.statement.paymentCode', { code: one.paymentCode }),
+                      one.payerAccount === '' ? '' : t('review.statement.payerAccount', { account: one.payerAccount }),
+                      t('review.statement.onTheStatement', {
+                        number: one.statement,
+                        dated: formatNumericDate(one.dated),
+                      }),
+                    ]
+                      .filter((part) => part !== '')
+                      .join(' · ')}
                   </p>
                   <p>
                     {him === null
                       ? one.candidates.length === 0
                         ? t('rosterScreen.lineNobody')
-                        : t('rosterScreen.lineSeveral', { count: one.candidates.length })
+                        : one.candidates.map(whose).join('; ')
                       : whose(him)}
                     {' · '}
                     {t('rosterScreen.lineSeason', { season: one.season })}
                   </p>
+                  {/* WHERE THE SUGGESTION CAME FROM, and whom the line names beside the man chosen (owner,
+                      29.11.2026, PR 856). */}
+                  {origin === null ? null : (
+                    <p className="roster__line-origin">
+                      {origin.said === 'severalNotChosen'
+                        ? t('review.statement.choice.severalNotChosen', { count: origin.count })
+                        : t(`review.statement.choice.${origin.said}`)}
+                      {him === null
+                        ? null
+                        : one.candidates
+                            .filter((other) => other.competitorId !== him.competitorId)
+                            .map((other) => (
+                              <span key={other.competitorId}>
+                                {' · '}
+                                {t('review.statement.choice.unoffered', { whose: whose(other) })}
+                              </span>
+                            ))}
+                    </p>
+                  )}
                   <p className={group === 'reliable' ? 'roster__settled' : 'roster__attention'}>
                     {t(`rosterScreen.statementGroups.${group}`)}
                     {why === undefined ? null : ` · ${t(why)}`}
@@ -1189,7 +1474,7 @@ export function RosterStatement({
                       className="button button--secondary"
                       onClick={() =>
                         send(() => askTheServer(setAsideAt(one.id), {}), WHEN_SETTING_A_LINE_ASIDE, () =>
-                          settledHere(t('review.statement.setAside')),
+                          settledHere(t('review.statement.setAside'), [one.id]),
                         )
                       }
                     >
@@ -1221,6 +1506,7 @@ export function RosterStatement({
                                   firstName: row.firstName,
                                   lastName: row.lastName,
                                   memberNumber: row.memberNumber ?? '',
+                                  city: row.city ?? '',
                                 }),
                               })}
                             </button>

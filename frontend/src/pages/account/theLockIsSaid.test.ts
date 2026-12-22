@@ -361,11 +361,6 @@ const OPENING: { file: string; how: How; why: string }[] = [
     why: 'MY REASONING, read off the code and measured on 22.12.2026: the lock stops the sending (`stopsTheSending`), and the answer goes whole to `GroupReview.tsx`, which draws it through `WhatTheServerSaid` over the outcome; the items not sent are „Nije poslato” and „Pokušaj ponovo” takes them. Held by `groupReview.test.tsx` („says the site is locked when it locks under the sending”).',
   },
   {
-    file: 'pages/admin/AdminMembers.tsx',
-    how: 'hands on',
-    why: 'MY REASONING, read off the code on 25.10.2026: the deletion of a member hands every answer that is not done back to `MemberRow.tsx`, which draws it beside the row.',
-  },
-  {
     file: 'pages/admin/AdminModerators.tsx',
     how: 'says',
     why: 'MY REASONING, read off the code on 25.10.2026: each of the four writes goes through `ServerSaid` (`saying`). No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
@@ -404,16 +399,6 @@ const OPENING: { file: string; how: How; why: string }[] = [
     file: 'pages/admin/LeagueRaceModeration.tsx',
     how: 'says',
     why: 'Owner, 23.10.2026 (PDL, „važi za svaki ekran koji upisuje”, the races of a league named in it), and held by `admin/leagueRaceModeration.test.tsx` (the cases about the site being locked): the lock is drawn by `TheSiteIsLocked` under the panel, for adding a race and for taking one out, and is not one of the panel\'s own sentences.',
-  },
-  {
-    file: 'pages/admin/MemberRow.tsx',
-    how: 'says',
-    why: 'MY REASONING, read off the code on 25.10.2026: the writes of the row (`send`, the new invitation of `invitationOnTheRow` among them) and the deletion keep the answer beside the row and draw it through `ServerSaid`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
-  },
-  {
-    file: 'pages/admin/Payments.tsx',
-    how: 'says',
-    why: 'MY REASONING, read off the code on 25.10.2026: an activation keeps the answer beside its row and draws it through `ServerSaid`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
   },
   {
     file: 'pages/admin/PendingQueue.tsx',

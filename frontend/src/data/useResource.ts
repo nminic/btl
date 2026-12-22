@@ -22,9 +22,7 @@ import type {
   FrontPageSponsors,
   InboxLine,
   League,
-  Member,
   Moderator,
-  Outstanding,
   Price,
   Race,
   RacingPair,
@@ -160,7 +158,7 @@ export type ResourceState<T> =
  * `undefined` on every render is one dependency that never changes, which is the same
  * nothing they had before this parameter existed. That is deliberate - the alternative
  * considered was making `clearResourceCache` itself notify every mounted reader, and it was
- * refused for its blast radius: `admin/AdminMembers.tsx` alone clears eight names in one
+ * refused for its blast radius: one deletion of a member clears nine names in one
  * breath, and turning each of those into a re-read of a mounted screen is a change to every
  * administrative flow on the portal in a branch about an envelope.
  */
@@ -739,9 +737,8 @@ function theCommentsRevisionNow(): number {
 }
 
 /**
- * @param revision bumped by the moderation of the members once a payment recorded on a row has gone
- *   through (`admin/AdminMembers.tsx`), beside dropping the cache, so the profile links it draws ask
- *   again: the member it was recorded for may have just become active. Every other caller passes none.
+ * @param revision bumped by a screen of the administration that must ask again after its own writes
+ *   (`admin/TeamTable.tsx`, `admin/PendingQueue.tsx`), beside dropping the cache. Every other caller passes none.
  */
 export const useCompetitors = (revision?: number) =>
   useResource<Competitor[]>('competitors', { revision })
@@ -756,14 +753,6 @@ export const useCompetitorsInTheReadersLanguage = () => {
 
   return useResource<Competitor[]>('competitors', { language: locale })
 }
-/**
- * Everybody ever given a member number, for the moderation of the members (`MembersApi`).
- *
- * @param revision bumped by that screen once a payment recorded on a row has gone through, so the row
- *   it was recorded on is read again with its new season: the shape `HowToRead.revision` was written
- *   for, and the one `useAttendance` keeps.
- */
-export const useMembers = (revision?: number) => useResource<Member[]>('members', { revision })
 /**
  * Everybody a moderator who checks results may pick on the event page, for the rows of a save
  * (`ResultsByTheLeagueApi.runners`). Read only on that screen; nothing else draws it.
@@ -889,39 +878,6 @@ export const usePricingInTheReadersLanguage = () => {
   return useResource<Price[]>(THE_PRICING, { language: locale })
 }
 /**
- * WHOSE MEMBERSHIP FOR THE SEASON IS NOT ACTIVE, worked out by the server on every read.
- *
- * **Through no `useLive` and through no session overlay, and the reason is stronger here
- * than it is for the price list.** This answer is DERIVED: a row is on it because no
- * `membership` row exists for that person and that season, so there is nothing about it a
- * visit could hold that would still be true. An overlay would be the portal remembering a
- * decision, and the whole of the owner's decision of 27.09.2026 is that there is no
- * decision to remember - „Reda za verifikaciju uplate NEMA". The screen writes to the
- * route, clears this name, and reads the derived answer again.
- *
- * **It is the whole answer and not the list**, because the season is on the answer rather
- * than on any row (`Outstanding`). A hook that unwrapped it to the array here would throw
- * the season away and force the screen to work the year out for itself, which is the one
- * thing `data/season.ts` cannot do correctly.
- */
-export const usePaymentsDue = () => useResource<Outstanding>('payments')
-
-/**
- * THE SAME ANSWER, FOR THE TWO COUNTS THAT STAY MOUNTED: the number beside „Administracija" in the header
- * (`app/Shell.tsx`) and the one beside „Uplate" in the navigation (`admin/SectionNav.tsx`).
- *
- * <p><b>It reads again whenever anybody drops `payments`</b>, the shape `usePendingForTheCount` gave the
- * queue of verification (`admin/pending.ts`) and for its reason. An activation drops the name
- * (`whatActiveMoves.ts`) and the Payments screen remounts its own list to read it again, but these two
- * stand beside the outlet and are never remounted, so they kept the answer they had read on arriving:
- * the owner saw the number beside „Uplate" go down only after a reload (26.11.2026).
- *
- * <p><b>Only these two.</b> The list itself reads again by its remount (`Payments.tsx`, `readAgain`), so
- * it needs no second way of doing the same.
- */
-export const usePaymentsDueForTheCount = (asked: boolean) =>
-  useResource<Outstanding>('payments', { revision: useHowManyTimesDropped('payments'), asked })
-/**
  * THE SCREEN „TAKMIČARI” OF THE ADMINISTRATION (`RosterApi`, owner, 19.12.2026), the whole list in one
  * answer: „Bez serverske paginacije.” The screen filters, sorts and counts over all of it.
  *
@@ -931,8 +887,9 @@ export const useRoster = (revision?: number) => useResource<Roster>('roster', { 
 
 /**
  * THE SAME ANSWER FOR THE NUMBER BESIDE „TAKMIČARI” IN THE NAVIGATION AND FOR THE HEADER, which stand beside
- * the outlet and are never remounted, so they read again whenever anybody drops `roster`
- * (`usePaymentsDueForTheCount` is the shape).
+ * the outlet and are never remounted, so they read again whenever anybody drops `roster`: without it the number
+ * went down only after a reload (the owner on the old „Uplate”, 26.11.2026), the shape `usePendingForTheCount`
+ * (`admin/pending.ts`) has for the queue of verification.
  */
 export const useRosterForTheCount = (asked: boolean) =>
   useResource<Roster>('roster', { revision: useHowManyTimesDropped('roster'), asked })

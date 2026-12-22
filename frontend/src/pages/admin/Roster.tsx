@@ -114,8 +114,8 @@ const RIGHT_OF: Record<RosterTaskKind, string> = {
  * letter, the reset, the deletion), the window before every letter with its last sending, the reminder in the work list,
  * the age of an unconfirmed registration in the second line of „Datum prijave”, and the sort by Akcije.
  *
- * <p>Only the superadmin reaches it until every phase is done (`needs.ts`), and the old screens Članovi, Uplate
- * and Trkački profil stay as they are. The columns are drawn by the reader's rights and the server serves only
+ * <p>Only the superadmin reaches it until every phase is done (`needs.ts`). The old screens Članovi, Uplate
+ * and Trkački profil went in phase 5d, and their addresses lead here (`RosterAddressesThatLeadHere.tsx`). The columns are drawn by the reader's rights and the server serves only
  * what they open (`RosterApi`), so the screen is already right for a moderator on the day it opens to one.
  */
 export function Roster() {
@@ -254,7 +254,7 @@ export function Roster() {
         onOpen={setOpened}
         onClose={() => setOpened(null)}
         onSettled={settled}
-        onGone={(gone) => settled(t(GONE_WORDS[gone]))}
+        onGone={(gone) => settled(gone === null ? null : t(GONE_WORDS[gone]))}
       />
     )
   }

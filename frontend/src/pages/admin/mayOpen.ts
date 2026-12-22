@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { useRole } from '../../roles/useRole'
 import { ENTITY_FORMS, type ListedEntity } from './entityForms'
 import { mayOpen, needFor } from './needs'
-import { QUEUE, QUEUES, type Queue } from './queues'
+import { QUEUES, type Queue } from './queues'
 import { useMay } from './rights'
 
 /**
@@ -39,26 +39,17 @@ export function useMayOpen(): (path: string) => boolean {
 }
 
 /**
- * WHICH OF THE TWO ANSWERS THE COUNTS ARE MADE OF MAY BE ASKED FOR AT ALL.
+ * WHETHER THE LIST OF WHAT WAITS (`GET /api/verification`) MAY BE ASKED FOR AT ALL.
  *
- * The number beside „Administracija" and the numbers beside the queues are counted off
- * `GET /api/verification` and `GET /api/payments`, and the server answers each of them 404 to a
- * moderator who holds no right to it (ADL A8): `verification` to one who holds no queue at all,
- * `payments` to one who does not hold `queue:payments`. The screen counted only the queues he may
- * open, but asked for both answers whatever he held, so a moderator with one box ticked had a failed
- * read in the console on every screen (e2e, PR 885). Not asked where the server would refuse, by the
- * same questions the door and the strip already ask (`useMayOpen`), so there is no second place that
- * decides what a moderator holds. Owner, PDL 06.12.2026: „Moderator koji se prijavi radi na ekranu po
- * svojim pravima"; the choice not to ask is derived by the coordinator on 07.12.2026 from that and
- * from „Ekran ne traži oznake kartice koja nije javna", not an option the owner chose.
+ * The server answers it 404 to a moderator who holds no queue (ADL A8), so it is not asked where the server would refuse,
+ * by the same question the door already asks (`useMayOpen`), and there is no second place that decides what a
+ * moderator holds (e2e, PR 885: asked whatever he held, it was a failed read in the console on every screen). Owner, PDL
+ * 06.12.2026: „Moderator koji se prijavi radi na ekranu po svojim pravima"; the choice not to ask is derived by the
+ * coordinator on 07.12.2026 from that and from „Ekran ne traži oznake kartice koja nije javna", not an option the owner
+ * chose. The second answer that stood here, the list of who owes a fee, is gone with its screen (Takmičari, phase 5d).
  */
-export function useWhatTheCountsMayAsk(): { verification: boolean; payments: boolean } {
-  const open = useMayOpen()
-
-  return {
-    verification: QUEUES.some((queue) => open(queue.path)),
-    payments: open(QUEUE.payments.path),
-  }
+export function useMayAskWhatWaits(): boolean {
+  return usePermittedQueues().length > 0
 }
 
 /** The queues this person may work in, in the order the section names them. */

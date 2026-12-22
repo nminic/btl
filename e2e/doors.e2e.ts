@@ -10,9 +10,9 @@
  * <p><b>Nothing is copied from `needs.ts` or from the routes, and what is observed is observed twice.</b>
  * <ol>
  *   <li>The ADDRESSES are every `administracija` address of the router (`support/addresses.ts`). The two with a
- *       parameter are made concrete by what the real screens say: the queues are the links the hub of the
- *       verification draws, and the data of somebody with no number are those of the member who has not paid
- *       (the one the payments screen lists).</li>
+ *       parameter are made concrete by what the real screens say: the queues, where the router still has any, are the
+ *       links the hub of the verification draws, and the data of somebody with no number are those of the member who
+ *       has not paid (the one the roster shows as owing the season on sale).</li>
  *   <li>The SCREEN'S OWN REQUESTS are what the superadmin's page asks the server for when it opens the address
  *       and the front page did not already ask: no list of routes is written here. The ones that matter are
  *       those a visitor is refused (401): the others are public, and a public answer says nothing of the door.
@@ -35,6 +35,7 @@ import { expect, test, type Browser } from '@playwright/test'
 import { readTheRouter } from './support/addresses.ts'
 import { ALLOWED, addressOf, attribute, sortTheRequests, wherePart, type Entry, type Visit } from './support/attribution.ts'
 import { whatWasHeard } from './support/listening.ts'
+import { theDueOn, theRoster } from './support/roster.ts'
 import { aVisitor, open } from './support/opening.ts'
 import { Person } from './support/portal.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
@@ -73,18 +74,14 @@ async function theCompetitorIdOfWhoHasNotPaid(): Promise<number> {
     throw notMeasured('the seed made no superadmin')
   }
 
-  const read: unknown = (await Person.fromTheSessionIn(state.backend, file).send('GET', '/api/payments')).json()
-  const accounts: unknown = typeof read === 'object' && read !== null && 'accounts' in read ? read.accounts : []
-  const found = (Array.isArray(accounts) ? accounts : []).find(
-    (one: unknown) => typeof one === 'object' && one !== null && 'firstName' in one && one.firstName === 'E2eNeverPaid' && 'competitorId' in one,
-  )
-  const id: unknown = typeof found === 'object' && found !== null && 'competitorId' in found ? found.competitorId : undefined
+  /* THE MEMBER WHO HAS NOT PAID is the one the roster shows as owing the season on sale (phase 5d: the list of payments is gone). */
+  const found = theDueOn(await theRoster(Person.fromTheSessionIn(state.backend, file)), 'E2eNeverPaid')
 
-  if (typeof id !== 'number') {
-    throw notMeasured('GET /api/payments does not list the member who has not paid')
+  if (found === undefined) {
+    throw notMeasured('GET /api/roster does not show the member who has not paid as owing the season on sale')
   }
 
-  return id
+  return found.competitorId
 }
 
 async function theSuperadminReadsEveryAddress(browser: Browser): Promise<Entry[]> {
@@ -111,26 +108,11 @@ async function theSuperadminReadsEveryAddress(browser: Browser): Promise<Entry[]
     const visits: Visit[] = []
     const hiding: string[] = []
 
-    /* THE HUB OF THE VERIFICATION NAMES ITS QUEUES, and they are the addresses `:queue` stands for. */
-    await open(visit, `${state.portal}/sr/administracija/verifikacija`)
-
-    const queues = [
-      ...new Set(
-        (await visit.page.locator('a[href*="/administracija/verifikacija/"]').evaluateAll((links) => links.map((one) => one.getAttribute('href') ?? '')))
-          .map((href) => new URL(href, 'http://x').pathname)
-          .filter((pathname) => /^\/sr\/administracija\/verifikacija\/[^/]+$/.test(pathname))
-          .map((pathname) => pathname.slice('/sr/'.length)),
-      ),
-    ]
-
-    if (queues.length === 0) {
-      throw notMeasured('the hub of the verification drew no link to a queue')
-    }
-
+    /* `:queue` STANDS FOR THE OLD QUEUES, AND NOT ONE OF THEM IS A SCREEN since phase 5d (owner, 22.12.2026, Q1): each leads on to
+       the screen that took its work, and each is opened by name in the three cases of the old addresses below. */
     const withTheRealMember = await theCompetitorIdOfWhoHasNotPaid()
     const concrete = [
       ...THE_FIXED,
-      ...queues,
       ...THE_PARAMETERISED.filter((one) => !one.endsWith(':queue')).map((one) => one.replace(':competitorId', String(withTheRealMember))),
     ]
 
@@ -218,6 +200,31 @@ test('A1: the old addresses of the events lead the superadmin on to administraci
       const reached = new URL(visit.page.url())
 
       expect(`${reached.pathname}${reached.search}`, `/sr/${old} did not lead on to the screen Događaji`).toBe(`/sr/administracija/dogadjaji${search}`)
+    }
+  } finally {
+    await visit.context.close()
+  }
+})
+
+/* THE FOUR OLD ADDRESSES OF THE SCREENS „ČLANOVI”, „UPLATE” AND „TRKAČKI PROFIL” LEAD THE SUPERADMIN ON TO THE SCREEN „TAKMIČARI” (phase 5d,
+   owner, 22.12.2026, Q1 and Q2): the members to „Svi takmičari”, the payments to „Zahteva akciju” of the kind Uplate, the racing profiles to
+   „Zahteva akciju” of the kinds Biografije and Fotografije, and the hub of the verification to the screen with no choice. Told on its own for
+   the reason the cases above give: the router no longer has these addresses as screens, so the table of addresses opens none of them. */
+test('A1: the old addresses of the members, the payments and the racing profiles lead the superadmin on to administracija/takmicari', async ({ browser }) => {
+  const visit = await aVisitor(browser, state, 'superadmin')
+
+  try {
+    for (const [old, search] of [
+      ['administracija/clanovi', '?prikaz=svi'],
+      ['administracija/verifikacija/uplate', '?prikaz=akcija&vrsta=payment'],
+      ['administracija/verifikacija/trkacki-profil', '?prikaz=akcija&vrsta=bio%2Cphoto'],
+      ['administracija/verifikacija', ''],
+    ]) {
+      await open(visit, `${state.portal}/sr/${old}`)
+
+      const reached = new URL(visit.page.url())
+
+      expect(`${reached.pathname}${reached.search}`, `/sr/${old} did not lead on to the screen Takmičari`).toBe(`/sr/administracija/takmicari${search}`)
     }
   } finally {
     await visit.context.close()

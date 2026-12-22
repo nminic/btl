@@ -87,7 +87,7 @@ import java.util.Set;
  * {@code payment} to {@code feeExempt} and back; anything else is {@link #THIS_CHANGE_IS_NOT_OFFERED},
  * a balance included by his decision above, and a balance is never the basis a change leads to („balans
  * se ne bira ručno kao osnov”). The one basis {@code POST} writes is the exemption, for the same
- * reason and because a payment on a row that holds none is {@link MemberPaymentApi}'s.
+ * reason and because a payment on a row that holds none is {@link PaymentApi}'s.
  *
  * <p><b>THE SEASON OF A GRANT AND OF A CANCELLATION IS THE REQUEST'S; THE SEASON OF A CHANGE IS THE
  * CLOCK'S.</b> The owner, 22.10.2026 (PDL, „Red na ekranu članova ima pet kolona”): the column „Sezone”
@@ -148,7 +148,7 @@ import java.util.Set;
  * redu, uz trag koji ih imenuje”), so nothing compares the account with the member.
  *
  * <p><b>THE MEMBER'S ROW IS LOCKED FIRST</b>, {@code for update}, before anything is read, and that is
- * not only {@link MemberPaymentApi}'s reason. {@link BalanceBook#reversed} reads the book and writes
+ * not only the reason {@link PaymentApi} takes it. {@link BalanceBook#reversed} reads the book and writes
  * from what it read, so two cancellations at one instant would both give the balance back; held here,
  * the second waits, finds the season gone, and is the harmless repeat.
  * {@code MemberMembershipTwiceAtOneInstantTest} measures it.
@@ -470,7 +470,7 @@ class MemberMembershipApi {
 	}
 
 	/**
-	 * <p><b>THE ORDER OF THE REFUSALS</b> is {@link MemberPaymentApi}'s: a number nobody has is answered
+	 * <p><b>THE ORDER OF THE REFUSALS</b>, as {@link CompetitorWriteApi} keeps it: a number nobody has is answered
 	 * first, then what the request says, then what the season holds.
 	 */
 	private ResponseEntity<?> cancelling(String memberNumber, Cancelling typed, WhoIsAsking.Member asking) {
@@ -803,7 +803,7 @@ class MemberMembershipApi {
 
 	/**
 	 * THE EXEMPTION TO „uplata”: „preko njega se može upisati uplata”. The exemption goes, and the
-	 * payment is booked in its place by {@link BookingAPayment}, the one booking both payment doors use,
+	 * payment is booked in its place by {@link BookingAPayment}, the one booking {@link PaymentApi} uses too,
 	 * with the rest off his balance as on the row's own payment („Ostalo se skida sa balansa”). An
 	 * exemption held nothing against the balance, so nothing is reversed.
 	 *
@@ -838,14 +838,14 @@ class MemberMembershipApi {
 
 		gone(member, season, held);
 
-		BookingAPayment.Booked booked = booking.book(
+		ResponseEntity<?> booked = booking.book(
 				new PaymentApi.Confirm(member, typed.received(), true, typed.method(), null), null, asking,
 				season);
 
-		if (booked.answer().getStatusCode() != HttpStatus.CREATED) {
+		if (booked.getStatusCode() != HttpStatus.CREATED) {
 			db.sql("rollback to savepoint before_the_exemption_went").update();
 
-			return booked.answer();
+			return booked;
 		}
 
 		carried(member, season, first);
@@ -1025,7 +1025,7 @@ class MemberMembershipApi {
 	 * balance, no number is drawn, and the season's moment is the payment's own (`WhenASeasonWasActivated`), so
 	 * a reactivation does not take away a right to rank the payment had. With no such payment there is nothing
 	 * to reactivate on, and the refusal is the one this route always gave a payment
-	 * ({@link #THIS_CHANGE_IS_NOT_OFFERED}): a payment on a row that holds none is {@link MemberPaymentApi}'s.
+	 * ({@link #THIS_CHANGE_IS_NOT_OFFERED}): a payment on a row that holds none is {@link PaymentApi}'s.
 	 *
 	 * <p>The trail says it: the act {@code reactivated}, from nothing to the payment (V121). <b>No message</b>: the
 	 * owner, 19.12.2026, „ponovno aktiviranje takođe ne šalje poruku”. <b>Nor is his beginners' category asked
@@ -1054,7 +1054,7 @@ class MemberMembershipApi {
 		return ResponseEntity.status(HttpStatus.CREATED).body(new Changed(season, Basis.PAYMENT.word()));
 	}
 
-	/** One message in his inbox, from the league, the shape {@link MemberPaymentApi} writes. */
+	/** One message in his inbox, from the league, the shape {@link PaymentApi} writes. */
 	private void tell(long member, Said said) {
 		db.sql("insert into message (to_id, from_id, from_name, subject, body) values (?, null, ?, ?, ?)")
 				.params(member, PairWriteApi.THE_LEAGUE, said.subject(), said.body())

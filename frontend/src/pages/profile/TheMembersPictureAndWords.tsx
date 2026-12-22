@@ -190,8 +190,9 @@ function HisPicture({ competitor }: { competitor: WhatStands }) {
     }
 
     /* WHAT STANDS IS NOW WHAT WAS SAVED, and the list every circle of his is drawn from is no longer
-       true: it carries `photo` and `crop` on his row. */
+       true: it carries `photo` and `crop` on his row. Nor is the list of „Takmičari”, whose row says whether his picture stands. */
     clearResourceCache('competitors')
+    clearResourceCache('roster')
     setShown({ photo: what.drawn, crop: what.crop, at: theAddressIn(answered.body) })
     setPicked(null)
     setCircle(null)
@@ -208,6 +209,7 @@ function HisPicture({ competitor }: { competitor: WhatStands }) {
 
     if (answered.got === 'done') {
       clearResourceCache('competitors')
+      clearResourceCache('roster')
       setShown(null)
     }
   }
@@ -325,8 +327,9 @@ function HisWords({ competitor }: { competitor: WhatStands }) {
       return
     }
 
-    /* `competitor.bio` is on every row of the public list, which is therefore no longer true. */
+    /* `competitor.bio` is on every row of the public list, which is therefore no longer true, and the row of „Takmičari” says whether it stands. */
     clearResourceCache('competitors')
+    clearResourceCache('roster')
     setStanding(asked)
     setWritten(asked)
   }

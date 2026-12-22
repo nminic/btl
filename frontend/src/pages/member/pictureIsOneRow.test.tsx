@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { configure, screen, waitFor, within } from '@testing-library/react'
+import { timesDropped } from '../../data/client'
 import { describe, expect, it } from 'vitest'
 import { must } from '../../test/at'
 import { measurePicture } from '../../test/picture'
@@ -10,6 +11,7 @@ import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
 import { thePictureArrives } from '../../test/waitingPicture'
 import { useSession } from '../../session/useSession'
+import { THE_WINDOW } from '../../test/theWindowOfModeration'
 
 /* Every wait of this file is given half of the time a case has, so a wait that never succeeds ends the
    case with the assertion's own words and not with the case's clock (`btl/CLAUDE.md`, section 25). */
@@ -205,7 +207,7 @@ function SignInAs({ memberNumber, asking }: { memberNumber: string; asking: { wh
   )
 }
 
-const THE_QUEUE = '/sr/administracija/verifikacija/trkacki-profil'
+const THE_QUEUE = `/sr/${THE_WINDOW}`
 
 /** Where the picture is sent from since 07.11.2026, „Moji podaci" (it was the bottom of his card Podaci from
  *  06.11.2026). */
@@ -328,7 +330,10 @@ describe('a picture sent for a decision', () => {
     const server = theServer()
 
     try {
+      const dropped = timesDropped('roster')
       const router = await send(user, THE_QUEUE)
+
+      expect(timesDropped('roster'), 'the list of „Takmičari” was not dropped after the picture').toBe(dropped + 1)
 
       await router.navigate(THE_QUEUE)
       await screen.findByRole('list', { name: /Čeka/ })

@@ -137,7 +137,7 @@ function TheAnswer({
    * beside it.
    *
    * <p>`member/ServedPairInvite.tsx`'s own guard, which is `Registration.tsx`'s, which
-   * `ProposeTeam.tsx`, `RateEvent.tsx`, `ProfilePicture.tsx` and `admin/Payments.tsx` all
+   * `ProposeTeam.tsx`, `RateEvent.tsx`, `ProfilePicture.tsx` and `admin/RosterWindows.tsx` all
    * copied. <b>The state cannot do this job</b>: `setSending(true)` is applied on the next
    * render, so two presses dispatched inside one task both read `sending === false` and both
    * send. A ref is written in the same tick it is read.

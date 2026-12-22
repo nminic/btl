@@ -1,11 +1,11 @@
 import { methodFor, type PaymentMethod } from '../../data/paymentQr'
 
 /**
- * WHICH OF THE OWNER'S SEVEN CASES ONE ROW OF THE PAYMENTS SCREEN IS IN, AND WHAT ONE PRESS
- * SENDS.
+ * WHICH OF THE OWNER'S SEVEN CASES ONE ACTIVATION IS IN, AND WHAT ONE PRESS SENDS
+ * (the window „Aktiviranje članstva” of „Takmičari”, `RosterWindows.tsx`; until phase 5d a row of the screen „Uplate”).
  *
  * Its own module rather than a function beside the screen, which is the arrangement
- * `admin/priceWrites.ts`, `admin/memberWrites.ts` and `admin/paymentSearch.ts` already have
+ * `admin/priceWrites.ts` and `admin/memberWrites.ts` already have
  * and the reason they give: `react/only-export-components` asks for it, and a test that has
  * to mount React to ask which prompt a number leads to is a test measuring a render rather
  * than a decision.
@@ -26,6 +26,16 @@ import { methodFor, type PaymentMethod } from '../../data/paymentQr'
  * ({@link sending}) - and the second belongs here for the reason the first does, that both are
  * decisions about his grid and neither needs React mounted to be asked.
  */
+
+/**
+ * WHOM A QUESTION OF AN ACTIVATION IS ABOUT: the name, and the town where he has no member number to tell him from a
+ * namesake (PDL, 25.10.2026, „nude se oba, sa gradom i brojem”).
+ */
+export function whoseOf(one: { firstName: string; lastName: string; memberNumber: string; city: string }): string {
+  const name = `${one.firstName} ${one.lastName}`
+
+  return one.memberNumber === '' && one.city !== '' ? `${name} · ${one.city}` : name
+}
 
 /**
  * WHAT THE MODERATOR TYPED, READ BY VALUE AND NOT BY SPELLING.
@@ -146,8 +156,8 @@ export type WhatToDo =
    * question, „Odobri oslobodjenje od clanarine? Da / Ne".
    *
    * **Which is also the one place the screen and the server can disagree, and it is written
-   * down rather than guarded.** The screen sees ONE amount - `GET /api/payments` picks the
-   * column his country decides (`PaymentsDueApi`) - while the server decides by the PAIR:
+   * down rather than guarded.** The screen sees ONE amount - `GET /api/roster` picks the
+   * column his country decides (`RosterApi`) - while the server decides by the PAIR:
    * `Balance.isMoneyInBothCurrencies` requires both halves strictly positive, because
    * `balance_entry_a_membership_takes` (V38) reads `eur < 0 and rsd < 0`. So a member whose
    * book is `0.00 EUR / 600.00 RSD` is served `balance: 600`, is offered the balance by the
@@ -217,7 +227,7 @@ export const ON_THE_BALANCE = 'balance'
  *
  * <p><b>`nothingWouldComeOffTheBalance` is the one this screen CANNOT predict, and it is the
  * whole reason a map is needed rather than a guard.</b> The screen is served ONE balance, the
- * column the member's country names (`PaymentsDueApi`), and the server decides by the PAIR:
+ * column the member's country names (`RosterApi`), and the server decides by the PAIR:
  * `Balance.isMoneyInBothCurrencies` wants both halves strictly positive because
  * `balance_entry_a_membership_takes` (V38) reads `eur < 0 and rsd < 0`. So a man whose book is
  * `0.00 EUR / 600.00 RSD` is shown „600 RSD" in the tick box, is offered his balance, and is

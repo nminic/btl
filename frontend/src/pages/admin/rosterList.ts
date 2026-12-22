@@ -360,7 +360,7 @@ export function columnsFor(rights: { members: boolean; payments: boolean; profil
 }
 
 /**
- * THE ROW AS THE ACTIVATION OF THE SCREEN UPLATE READS ONE (`MembershipDue`, `activation.ts`), or nothing where the
+ * THE ROW AS THE ACTIVATION READS ONE (`MembershipDue`, `activation.ts`), or nothing where the
  * reader's rights left its money out: the activation is offered only where the server answered what he is
  * expected to send, in which money, and what his balance holds.
  */

@@ -20,8 +20,8 @@ import { countsOf, workOf } from './eventWork'
  * events and the races, a report finds no event to stand under and is not counted, and a number short by it is a
  * number that sends the administrator the wrong way.
  *
- * <p>ADDED TO THE NUMBER IN THE HEADER, and „Rezultati” and „Komentari” lose theirs in the strip (`carriesANumberInTheStrip`): what
- * this counts is what those two counted, so the work is counted once (owner, 21.12.2026, PDL Timovi faza 3, (e)).
+ * <p>ADDED TO THE NUMBER IN THE HEADER (`app/Shell`, `useWaiting`): what this counts is what the old rows „Rezultati” and
+ * „Komentari” counted, and they are rows of the strip no more, so the work is counted once (owner, 21.12.2026, PDL Timovi faza 3, (e)).
  *
  * @returns the number of tasks, or `undefined` for a reader who may not open the screen and while any of the three
  *          answers has not arrived

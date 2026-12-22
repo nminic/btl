@@ -10,8 +10,7 @@ import type { Answers, At } from './support/harness.ts'
  * filtera da bude ovako odvratan? Nisi ga tako crtao”; the draft `predlozi/takmicari/feedback.html`: the search,
  * „Sezona 2027 ▾” and „Import izvoda” in one row, one height, in the style of the fields of the portal).
  *
- * 1. **The search, the season, „Filteri” and the import are one height**, the 36px of the bar of the members' screen
- *    (`AdminMembers.css`), and the ones that share a row stand on one line (one middle).
+ * 1. **The search, the season, „Filteri” and the import are one height**, 36px, and the ones that share a row stand on one line (one middle).
  * 2. **Each is drawn as a field of the portal**: a border of a control and the surface, never the browser's own grey.
  * 3. **The words in them keep 4.5:1** against the ground they stand on, and the season shows its ring of focus.
  * 4. **The page never scrolls sideways**, at 1280, 768 and 360.

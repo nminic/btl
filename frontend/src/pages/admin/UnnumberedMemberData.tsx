@@ -11,7 +11,7 @@ const A_KEY = /^[1-9][0-9]{0,17}$/
 
 /**
  * THE FORM OF A MEMBER'S DATA FOR SOMEBODY WHO REGISTERED AND HAS NO MEMBER NUMBER YET, reached from the
- * pencil on his row of the screen Uplate.
+ * pencil on his row of „Takmičari” (until phase 5d, of the screen „Uplate”).
  *
  * <p>Owner, 10.11.2026 (PDL, „Ekran Uplate: izmena podataka pre knjiženja i čišćenje reda"), asked whether
  * the data of somebody newly registered can be edited before his fee is booked: „Može na uplatama. [...]
@@ -26,7 +26,7 @@ const A_KEY = /^[1-9][0-9]{0,17}$/
  *
  * <p><b>Who may open it is the door of the screen of the members</b> (`needs.ts`), because the owner chose
  * that the same people correct these data as correct a member's: „admin i moderator sa pravom nad
- * članovima". A moderator holding only the payments sees no pencil (`Payments.tsx`) and is turned away at
+ * članovima". A moderator holding only the payments is turned away at
  * this address as from any screen he may not open.
  */
 export function UnnumberedMemberData() {

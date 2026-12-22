@@ -4,7 +4,6 @@ import { serverThat } from '../../test/serverAnswers'
 import { MEMBERSHIP_BASES } from '../../data/types'
 import {
   actsOn,
-  askingToCancel,
   asksAboutThePayment,
   cancelling,
   granting,
@@ -16,13 +15,13 @@ import {
   reactivating,
   readThePaymentOfTheSeason,
   reasonsFor,
+  recording,
   TO_THE_EXEMPTION,
   WHEN_CANCELLING,
   WHEN_CHANGING_TO_THE_EXEMPTION,
   WHEN_GRANTING_AN_EXEMPTION,
   WHEN_PAYING_OVER_THE_EXEMPTION,
 } from './memberMembership'
-import { WHEN_RECORDING_ON_THE_ROW } from './memberPayment'
 
 /**
  * WHAT THE MEMBER'S ROW OFFERS FOR THE SEASON ON SALE, decided without a render.
@@ -36,6 +35,47 @@ describe('the options on a member’s row', () => {
     expect(offeredFor('feeExempt')).toEqual({ toTheExemption: false, paymentOverTheExemption: true })
     expect(offeredFor('balance')).toEqual({ toTheExemption: false, paymentOverTheExemption: false })
     expect(offeredFor(undefined)).toEqual({ toTheExemption: false, paymentOverTheExemption: false })
+  })
+
+  it('names both ends of a payment over the exemption, with what arrived and how', () => {
+    expect(overTheExemption({ received: 3200, method: 'ips' })).toEqual({
+      from: 'feeExempt',
+      to: 'payment',
+      received: 3200,
+      method: 'ips',
+    })
+  })
+
+  /* THE MONEY OF THE SHEET: nothing on an empty field, on a field that cannot be read and on money with no way to
+     arrive; the question only where even the balance, always in, does not reach what is expected. Every number is its
+     own, so none can stand for another. */
+  it.each([
+    ['nothing, for an empty field', { got: 'nothing' } as const, 'RSD', 100, { press: 'nothing' }],
+    ['nothing, for a refused one', { got: 'refused' } as const, 'RSD', 100, { press: 'nothing' }],
+    ['nothing, for money with no way to arrive', { got: 'amount', value: 4800 } as const, 'USD', 0, { press: 'nothing' }],
+    [
+      'sent, where the money and the balance reach what is expected',
+      { got: 'amount', value: 4700 } as const,
+      'RSD',
+      100,
+      { press: 'sends', body: { received: 4700, method: 'ips' } },
+    ],
+    [
+      'asked about, where even the balance does not reach it',
+      { got: 'amount', value: 4000 } as const,
+      'RSD',
+      100,
+      { press: 'asksAboutTheShortfall', short: 700, body: { received: 4000, method: 'ips' } },
+    ],
+  ])('is %s', (_what, typed, currency, balance, press) => {
+    expect(recording({ currency, expected: 4800, price: 4500, balance }, typed)).toEqual(press)
+  })
+
+  it('answers a payment over the exemption in the words of a payment and of the row, and none about a line or a reference', () => {
+    expect(Object.keys(WHEN_PAYING_OVER_THE_EXEMPTION)).toEqual(
+      expect.arrayContaining(['theFormIsNotComplete', 'theBasisHasChanged', 'thisChangeIsNotOffered', 'theMethodIsNotKnown']),
+    )
+    expect(Object.keys(WHEN_PAYING_OVER_THE_EXEMPTION).filter((one) => /Reference|StatementLine|Competitor/.test(one))).toEqual([])
   })
 
   /* The four reasons, each where the basis takes it (owner, 19.12.2026; the route's `offered`): a balance has
@@ -85,24 +125,10 @@ describe('the options on a member’s row', () => {
           .map((reason) => `${basis} ${reason}`),
       ),
     ).toEqual(['payment other'])
-    expect(overTheExemption({ received: 3200, method: 'ips' })).toEqual({
-      from: 'feeExempt',
-      to: 'payment',
-      received: 3200,
-      method: 'ips',
-    })
   })
 
   it('goes to the address of the member it is about', () => {
     expect(membershipOnTheRow('000005')).toBe('/api/members/000005/membership')
-  })
-
-  it('asks before a cancellation in the words of each basis', () => {
-    expect(MEMBERSHIP_BASES.map(askingToCancel)).toEqual([
-      'admin.askCancel.payment',
-      'admin.askCancel.feeExempt',
-      'admin.askCancel.balance',
-    ])
   })
 
   it('answers what each act can meet, and the cancellation never a change it cannot name', () => {
@@ -134,20 +160,8 @@ describe('the options on a member’s row', () => {
       ['theBasisHasChanged', 'theBasisIsNotKnown', 'theFormIsNotComplete', 'thisChangeIsNotOffered'].sort(),
     )
 
-    /* A payment over the exemption meets every reason of the row's payment, and the row's own sentence
-       for the one name both carry. */
-    for (const [reason, sentence] of Object.entries(WHEN_RECORDING_ON_THE_ROW)) {
-      expect(WHEN_PAYING_OVER_THE_EXEMPTION[reason]).toBe(
-        reason === 'theFormIsNotComplete' ? WHEN_CHANGING_TO_THE_EXEMPTION[reason] : sentence,
-      )
-    }
-
-    expect(WHEN_PAYING_OVER_THE_EXEMPTION.thisChangeIsNotOffered).toBe(
-      'admin.membershipRefused.thisChangeIsNotOffered',
-    )
-    /* `PUT` names no season, so neither act on it meets the season's reason. */
+    /* `PUT` names no season, so the change never meets the season's reason. */
     expect(WHEN_CHANGING_TO_THE_EXEMPTION.theSeasonIsNotOffered).toBeUndefined()
-    expect(WHEN_PAYING_OVER_THE_EXEMPTION.theSeasonIsNotOffered).toBeUndefined()
   })
 })
 

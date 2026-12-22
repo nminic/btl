@@ -54,7 +54,8 @@ import {
   thePublicRecordOf,
   theSourcesIn,
 } from './support/profile.ts'
-import { literally } from './support/reading.ts'
+import { literally, theRowWith } from './support/reading.ts'
+import { theRosterScreen, theWindow } from './support/roster.ts'
 import { aConfirmedMember, signIn, theDueOf } from './support/seed.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
 import { press, quiet, shown, withVisits } from './support/visits.ts'
@@ -337,7 +338,7 @@ test('D4: the administration corrects the data of somebody who registered and ha
     const me: unknown = (await person.send('GET', '/api/me')).json()
 
     expect(typeof me === 'object' && me !== null && 'member' in me && typeof me.member === 'object' && me.member !== null && 'firstName' in me.member ? me.member.firstName : undefined).toBe(renamed)
-    expect((await theDueOf(theSuperadmin(state), renamed)).competitorId, 'the screen Uplate lists another registrant under the new name').toBe(due.competitorId)
+    expect((await theDueOf(theSuperadmin(state), renamed)).competitorId, 'the roster serves another registrant under the new name').toBe(due.competitorId)
     expect((await thePublicListAsText(state)).includes(renamed), 'a registrant with no number is on the public list').toBe(false)
 
     quiet(visit, 'the superadmin corrected a registrant')
@@ -429,15 +430,23 @@ test('D5: the superadmin sends a member entered by the administration a new invi
   }
 
   await withVisits([visit, he], async () => {
-    await open(visit, `${state.portal}/sr/administracija/clanovi`)
-    await visit.page.getByLabel(words('competitors.search'), { exact: true }).fill(firstName)
+    /* THE ENVELOPE OF THE COLUMN AKCIJE OF HIS ROW opens the window „Pošalji pozivnicu", and „Pošalji" in it sends the letter
+       through the same route as ever (`invitationOnTheRow`). The icon is named by its action and by whose it is. */
+    const table = await theRosterScreen(visit, state, firstName)
+    const row = theRowWith(table, firstName)
 
-    const row = visit.page.getByRole('row').filter({ hasText: firstName })
+    await expect(row, 'the screen Takmičari has no single row of the member').toHaveCount(1)
+    await press(row.getByRole('button', { name: new RegExp(`^${literally(words('rosterScreen.actionOf', { action: words('rosterScreen.letter.invitation'), name: firstName }))}`) }))
+
+    const letter = theWindow(visit.page, words('rosterScreen.letter.invitation'))
+
+    await shown(letter, 'the envelope opened no window of the invitation')
+
     const sentAgain = await writesTo(
       visit.page,
       `/api/members/${memberNumber}/invitation`,
       'POST',
-      row.getByRole('button', { name: words('admin.sendNewInvitation'), exact: true }),
+      letter.getByRole('button', { name: words('rosterScreen.send'), exact: true }),
     )
 
     expect(sentAgain.status(), `what the envelope was answered: ${await whatItSaid(sentAgain)}`).toBeLessThan(300)

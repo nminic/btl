@@ -259,13 +259,6 @@ describe('a sentence with a value put into it', () => {
       '? (EventTableWindows.tsx)',
       '? (EventTableWork.tsx)',
       '? (FormRenderer.tsx)',
-      /* The question before a cancellation on the member's row, chosen by the basis
-         (`memberMembership.ts#askingToCancel`): „Storniraj uplatu / oslobođenje / aktivaciju iz
-         balansa za sezonu {season}?" (owner, 18.10.2026, PDL P8), and the word of the column „Osnov",
-         chosen by the basis and the gender (`memberMembership.ts#basisWordOf`), which takes no value.
-         The value of the first is a bare year after „za sezonu", which has no case to be wrong in. It
-         stood under `RowMembership.tsx` until 22.10.2026, when the row became one component. */
-      '? (MemberRow.tsx)',
       /* The rule beside the password, whose name is declared as a `hintKey` on the
          screen rather than written into the call: `t(PASSWORD_FIELD.hintKey, { count })`.
          That shape is not an accident and is not avoidable either. `forms/fieldHint.test.tsx`
@@ -274,7 +267,6 @@ describe('a sentence with a value put into it', () => {
          deletion of 31.08.2026. The value it takes is the one number this portal has for
          the length of a password (`pages/account/passwordRule.ts`). */
       '? (NewPassword.tsx)',
-      '? (PendingQueue.tsx)',
       /* What is wrong with one box of the panel that names the race of a run the calendar does
          not hold, in the words of the form the box comes from (`forms/validate.ts`): the same
          call `ReviewQueue.tsx` makes for the panel over a run from the calendar, with the same
@@ -333,9 +325,6 @@ describe('a sentence with a value put into it', () => {
          recommendation): a bare year after „za sezonu", as above. */
       'admin.askGrantExemption',
       'admin.dropRaceNamed',
-      /* „Izmeni podatke: {name}" (23.10.2026), the name of the pencil on a member's row, as the deletion's
-         beside it: the name after a colon, in the nominative. */
-      'admin.editMemberNamed',
       /* „Ovim brišeš i {races} i {results}.", asked before an event is deleted (owner,
          28.09.2026, and the races beside the results since 25.10.2026), and its other state,
          „Ovim brišeš i {races}, a broj rezultata koji odlaze još nije poznat.". Both values
@@ -380,9 +369,6 @@ describe('a sentence with a value put into it', () => {
       'admin.referralOpen',
       'admin.referralRunning',
       'admin.referralSettled',
-      /* The name of the list of seasons on a member's row: „Sezone, {name}: {season}". The year stands
-         after a colon as the thing named, and the name is the member's own as written. */
-      'admin.seasonsOf',
       'admin.sectionNav',
       /* „Verifikacija, sada Rezultati", the name of the button of a section on a telephone (owner, 28.11.2026,
          PDL P21, O5). Both values are names of the portal's own screens, each after a comma as the thing
@@ -429,7 +415,6 @@ describe('a sentence with a value put into it', () => {
          once a payment is recorded on a row (`data/useResource.ts`, `{ revision }`, 18.10.2026), and
          the dictionary has a branch of that very name. */
       'competitors',
-      'competitors.count',
       'crop.share <- formatNumber',
       'crop.tooSmall',
       'data.loadingPart',
@@ -726,33 +711,17 @@ describe('a sentence with a value put into it', () => {
          run in the queue of results: the member's name as the queue serves it, after a colon, where nothing asks a
          case or a gender of it. */
       'review.proofAlt',
-      /* THE BANK STATEMENT ON THE PAYMENTS SCREEN (25.10.2026, PDL „Učitavanje izvoda iz banke"). Every
-         value is a figure, a number of an account, a date in figures or a name standing after a colon or
-         on its own: „Već evidentirano: {whose}, sezona {season}", „Proknjiženo samo od sebe: {whose},
-         {amount}", „{whose} ({number}), {city}", „Izvod broj {number} od {dated}", „Račun {account}",
-         „Šifra plaćanja {code}", „Poziv na broj {reference}", the counts after the colons of „Izvod broj …
-         je učitan", and the name of the file in „Čitam izvod {name}…". None has a case to be wrong in. */
-      'review.statement.alreadyLine',
-      'review.statement.bookedLine <- money',
-      'review.statement.candidate',
-      'review.statement.candidateWithoutNumber',
-      /* Under the box of a member on a line (28.11.2026, O9): „{count} predloga po imenu, nijedan nije
-         izabran", a count of namesakes before „predloga", which is the word for every count from two to twenty
-         (the count after two and after five takes the same form of this noun), and „predlog: {whose}", a member
-         after a colon. */
+      /* What a statement says once it is read (25.10.2026): the number of the statement and its date in figures, and the
+         counts after their colons. None has a case to be wrong in. */
+      /* AND WHAT THE BANK PRINTED beside a line, each after its own label: the purpose is not a sentence, the reference,
+         the code, the account and the number of the statement are figures (25.10.2026). */
       'review.statement.choice.severalNotChosen',
       'review.statement.choice.unoffered',
-      /* „Potvrdi: {whose}", the name of a member after a colon, and „Otvoren je red za uplatu sa izvoda:
-         {payer}, {amount}." (25.10.2026), the payer as printed and an amount in figures, after a colon. */
-      'review.statement.confirmFor',
-      'review.statement.creditedLine <- money',
       'review.statement.onTheStatement <- formatNumericDate',
-      'review.statement.opened <- money',
       'review.statement.payerAccount',
       'review.statement.paymentCode',
       'review.statement.reference',
       'review.statement.taken <- formatNumericDate',
-      'review.statement.taking',
       'rights.box',
       'rights.granted',
       /* THE SCREEN „TAKMIČARI” (19.12.2026): the season a window or a box is about, the name of the man, the
@@ -800,7 +769,6 @@ describe('a sentence with a value put into it', () => {
       'rosterScreen.lineInWindow <- formatNumericDate',
       'rosterScreen.lineInWindow <- formatNumericDate, money',
       'rosterScreen.lineSeason',
-      'rosterScreen.lineSeveral',
       'rosterScreen.memberIn',
       'rosterScreen.membershipOf',
       'rosterScreen.moderationTitle',
@@ -862,7 +830,7 @@ describe('a sentence with a value put into it', () => {
          cannot be written into the words. The number of an answer that is not one of the
          shapes the portal reads is the same kind of value, and its sentence is chosen at
          run time (`pages/account/serverWords.ts`), so it stands under the two files that
-         ask for it, `? (serverWords.ts)` and `? (PendingQueue.tsx)`, and not under a name
+         ask for it, `? (serverWords.ts)` among them, and not under a name
          of its own: `server.wrong` stood here until 02.10.2026, when the last screen that
          wrote its key into a call went through that function instead. */
       'server.refused',
@@ -993,7 +961,6 @@ describe('a sentence with a value put into it', () => {
          plural is a branch, „knows the dictionary by its own names" below). Nothing is put into any
          sentence by either call. */
       'verification',
-      'verification.approveAllDone',
       /* „{whose}, sezona {season}." - the name and the year under the question asking whether
          a season is to be granted free of the fee. Both stand as the thing being NAMED, which
          is the nominative and is what a name arrives as; a year in figures has no case to be
@@ -1048,15 +1015,6 @@ describe('a sentence with a value put into it', () => {
          who cannot see the mark would otherwise be told which amount to type and not in what,
          on a screen where the row above may be in the other currency. */
       'verification.paidIn',
-      /* A YEAR, AND IT IS THE ONE VALUE HERE THAT MUST NOT GO THROUGH A FORMATTER. The
-         season arrives off the answer as a number, and `formatNumber` would write 2.027 in
-         Serbian, which is a thousands separator inside a year. Written straight into the
-         sentence for that reason, and the reason is on this line because it is exactly the
-         question this gate exists to make somebody ask.
-         `verification.activateAllAsk` left this list on the same day: the sweep that asked
-         it is gone from the screen of payments, because on a derived list a row means „no
-         money has arrived" and one press would have activated every debtor at once. */
-      'verification.paymentsSeason',
       /* `verification.pictureAlt` left this list on 27.09.2026 when the only call passing a
          value into it went with the frame it named (`admin/PendingQueue.tsx` said the whole
          of why). It is back: `WaitingPicture` feeds it `{ who: item.who }` for the picture

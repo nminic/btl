@@ -17,6 +17,7 @@ import {
 } from '../test/theAnswer'
 import { readerAdministers, teamAdminOf } from './teamAdmin'
 import type { Competitor, Team } from './types'
+import { THE_WINDOW } from '../test/theWindowOfModeration'
 
 /**
  * THE SCREENS, AGAINST THE ANSWER THE SERVER REALLY GIVES.
@@ -723,7 +724,7 @@ describe('a queue of things waiting, on the answer the server gives', () => {
     const { stop } = answering(queueAsServed(), '/api/verification')
 
     try {
-      renderAt('/sr/administracija/verifikacija/trkacki-profil', 'superadmin')
+      renderAt(`/sr/${THE_WINDOW}`, 'superadmin')
 
       const waiting = await screen.findByRole('list', { name: /Čeka/ })
       const card = cardSaying(waiting, 'profilna-sa-maratona.jpg')

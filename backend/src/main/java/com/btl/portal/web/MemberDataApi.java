@@ -40,9 +40,8 @@ import java.util.regex.Pattern;
  * <p><b>A MEMBER WHOSE FEE HAS LAPSED IS ANSWERED TOO</b>, because the screen of the members shows
  * him under „Neaktivni" and the button stands on his row as on any other. Anybody ever given a
  * number is somebody this route can answer about. A person who registered and was never given one
- * is not on {@link MembersApi} at all, and had no address here until 10.11.2026; since then he has
- * one of his own, {@link #UNNUMBERED}, by the key the screen Uplate lists him under (see
- * {@link #readUnnumbered}).
+ * was on no list of members, and had no address here until 10.11.2026; since then he has one of
+ * his own, {@link #UNNUMBERED}, by the key the screen lists him under (see {@link #readUnnumbered}).
  *
  * <p><b>THE ADDRESS OF POST IS THE ACCOUNT'S</b>, with whether it was confirmed beside it, because
  * the administration may correct it only while it is not (PDL, M7, 10.10.2026: „adresu pošte
@@ -111,7 +110,7 @@ class MemberDataApi {
 	 * member number, which is the whole reason he had no address here. The only other thing that names
 	 * him is his address of post, and that is personal data, which never goes into an address (the
 	 * portal's own rule for queries and paths alike). {@code competitor.id} is the key {@link
-	 * PaymentsDueApi} already serves on every row of that screen, because {@code POST /api/payments}
+	 * RosterApi} serves on every row of the screen Takmičari, because {@code POST /api/payments}
 	 * takes nothing else - so the screen that leads here holds it already, and a reader of this route
 	 * learns no key he did not have.
 	 *

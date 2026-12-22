@@ -11,7 +11,7 @@ import type { At } from './support/harness.ts'
  * measured in Chrome over the built portal.
  *
  * - From 820px (51.25em) the column is a strip 3.5rem wide, every screen a field of 2.5rem with a drawing
- *   of 1.5rem; below it the two buttons stand in one row and the strip draws no drawing.
+ *   of 1.5rem; below it one button stands over the strip and the strip draws no drawing.
  * - The work takes the rest of the window: at 1280 the column beside the strip is the window less the
  *   scrollbar, the two gutters, the strip and the gap between (about 1161px), while a public screen keeps
  *   its column of 1100px.
@@ -20,7 +20,7 @@ import type { At } from './support/harness.ts'
  *   Escape puts it away.
  * - The lane of the dot is not drawn beside administration (MY derivation, `app/RaceInMotion.css`).
  * - Nothing scrolls sideways at 360, 768 and 1280, at 100% and 200% text (1280 at 200% is under 51.25em,
- *   so it has the two buttons, and the strip at 200% is measured at 1700px).
+ *   so it has the button, and the strip at 200% is measured at 1700px).
  */
 
 const MOCK = fileURLToPath(new URL('../src/test/mock/', import.meta.url))
@@ -100,7 +100,7 @@ const NARROW: At[] = [
   { width: 360, text: 200 },
   { width: 768, text: 100 },
   { width: 819, text: 100 },
-  /* Under 51.25em of 32px: the two buttons, as on a telephone. */
+  /* Under 51.25em of 32px: the button, as on a telephone. */
   { width: 1280, text: 200 },
 ]
 
@@ -111,11 +111,11 @@ for (const at of WIDE) {
     const rem = (16 * at.text) / 100
 
     expect(probe.sideways, 'sideways').toBe(0)
-    expect(seen.toggles, 'the two buttons are not drawn beside the strip').toEqual([])
+    expect(seen.toggles, 'the button is not drawn beside the strip').toEqual([])
     expect(
       seen.links.length,
-      'eleven screens for the superadmin: the fifteen of phase 3 of Timovi less the rows „Rezultati”, „Komentari” and „Unos rezultata za događaj” of the verification and the second row of the events, which is one (phase 4 of Događaji, 21.12.2026)',
-    ).toBe(11)
+      'eight screens for the superadmin, all of the section Podaci: the section Verifikacija left the strip with its last two rows (phase 5d of Takmičari, 22.12.2026)',
+    ).toBe(8)
 
     for (const one of seen.links) {
       expect(one.box?.width).toBeCloseTo(2.5 * rem, 0)
@@ -175,43 +175,41 @@ for (const at of WIDE) {
 }
 
 for (const at of NARROW) {
-  test(`below 820px the two sections are two buttons in one row and the strip draws nothing, at ${label(at)}`, async ({ open }) => {
+  test(`below 820px the section is one button over the strip and the strip draws nothing, at ${label(at)}`, async ({ open }) => {
     const { page, probe } = await open(at, SCREEN, '.adminsection__toggle', ANSWERS)
     const seen = await boxes(page)
 
     expect(probe.sideways, 'sideways').toBe(0)
-    expect(seen.toggles).toHaveLength(2)
+    /* One: the section Verifikacija is not drawn since nothing is left in it (owner, 22.12.2026, Q1), and the button of
+       Podaci takes the whole row. */
+    expect(seen.toggles).toHaveLength(1)
 
-    const [data, checks] = seen.toggles
+    const [data] = seen.toggles
 
-    expect(Math.abs((data?.top ?? 0) - (checks?.top ?? 1))).toBeLessThanOrEqual(SLACK)
-    expect(Math.abs((data?.width ?? 0) - (checks?.width ?? 1))).toBeLessThanOrEqual(1)
+    expect(Math.abs((data?.width ?? 0) - (seen.sectors?.width ?? 1))).toBeLessThanOrEqual(1)
     expect(data?.height).toBeGreaterThanOrEqual(40)
-    /* Folded: no entry is drawn until a button is pressed. */
+    /* Folded: no entry is drawn until the button is pressed. */
     expect(seen.links).toEqual([])
 
-    await page.getByRole('button', { name: 'Verifikacija' }).click()
+    await page.locator('.adminsection__toggle').click()
 
     const opened = await boxes(page)
 
-    /* Two: the queue „Novi timovi” left the verification with phase 3 of the screen „Timovi”, and „Rezultati”, „Komentari” and
-       „Unos rezultata za događaj” with phase 4 of the screen „Događaji” (21.12.2026), so six became two: Uplate and Trkački
-       profil. */
-    expect(opened.links.length).toBe(2)
+    expect(opened.links.length).toBe(8)
     /* The list says its words, and draws no drawing. */
     expect(opened.links.every((one) => one.symbol === null)).toBe(true)
-    /* Under the row of buttons, not between them. */
+    /* Under the button. */
     expect(opened.links.every((one) => (one.box?.top ?? 0) >= (data?.bottom ?? 0))).toBe(true)
     expect((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))).toBe(0)
   })
 }
 
-/* On „Uplate i aktivacija članova”, a row that carries its number: „Trkački profil” has none for the superadmin since 21.12.2026 (PDL „Timovi faza 3”, (e)), and a row with no number has no name to say beyond its own. */
+/* On „Timovi”, a row that carries its number, which is a part of the name the box says. */
 test('the box with the name opens beside the icon on the pointer, and Escape puts it away, at 1280px', async ({ open }) => {
   /* 600px high, for the reason beside `WIDE`. */
   const at: At = { width: 1280, text: 100, height: 600 }
   const { page } = await open(at, SCREEN, '.adminsection__link.active', ANSWERS)
-  const link = page.getByRole('link', { name: /^Uplate i aktivacija članova, \d+ na čekanju$/ })
+  const link = page.getByRole('link', { name: /^Timovi, \d+ na čekanju$/ })
   /* THE ICON MEASURED IS ONE THE WINDOW SHOWS (owner, 20.12.2026, PR 941, (j)). With seventeen screens the strip is taller than
      the window of 900px at the top of the page, so this icon stood 14px under its edge, and a box is held inside the window
      (`useTip`, `EDGE`) and so was 14px from the middle of an icon it was never meant to be measured against. The page is
@@ -233,7 +231,7 @@ test('the box with the name opens beside the icon on the pointer, and Escape put
   expect(box).not.toBeNull()
   expect(Math.abs((box?.x ?? 0) - ((field?.x ?? 0) + (field?.width ?? 0)))).toBeLessThanOrEqual(1)
   expect(Math.abs((box?.y ?? 0) + (box?.height ?? 0) / 2 - ((field?.y ?? 0) + (field?.height ?? 0) / 2))).toBeLessThanOrEqual(1)
-  expect(await tip.locator('.action-tip__words').getAttribute('data-word')).toMatch(/^Uplate i aktivacija članova, \d+ na čekanju$/)
+  expect(await tip.locator('.action-tip__words').getAttribute('data-word')).toMatch(/^Timovi, \d+ na čekanju$/)
 
   /* The pointer may move onto the box without it going (WCAG 2.2 SC 1.4.13). */
   await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) - 4, (box?.y ?? 0) + (box?.height ?? 0) / 2, { steps: 4 })

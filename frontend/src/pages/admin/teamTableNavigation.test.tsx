@@ -58,7 +58,7 @@ beforeEach(forgetTheTeamTableChoice)
 describe('the number beside „Timovi”', () => {
   it('counts the rows its view „Zahteva akciju” holds, a team with two things waiting once', async () => {
     const server = serving([PROPOSAL, EDIT, LOGO_OF_ANOTHER, LOGO_OF_THE_SAME])
-    renderAt('/sr/administracija/clanovi', 'superadmin')
+    renderAt('/sr/administracija/lige', 'superadmin')
 
     /* Four items and three rows, so reading the number off the items of the queue „Novi timovi” (four) says four. */
     await waitFor(() => expect(entry()).toHaveAccessibleName('Timovi, 3 na čekanju'))
@@ -69,7 +69,7 @@ describe('the number beside „Timovi”', () => {
 
   it('says one where one thing waits', async () => {
     const server = serving([PROPOSAL])
-    renderAt('/sr/administracija/clanovi', 'superadmin')
+    renderAt('/sr/administracija/lige', 'superadmin')
 
     await waitFor(() => expect(entry()).toHaveAccessibleName('Timovi, 1 na čekanju'))
 
@@ -78,7 +78,7 @@ describe('the number beside „Timovi”', () => {
 
   it('draws no number at all while nothing waits, and not a nought', async () => {
     const server = serving([])
-    renderAt('/sr/administracija/clanovi', 'superadmin')
+    renderAt('/sr/administracija/lige', 'superadmin')
 
     await waitFor(() => expect(entry()).not.toBeNull())
     /* Read once the answers have arrived: the strip asks for them after it is drawn. */
@@ -115,7 +115,7 @@ describe('the number beside „Timovi”', () => {
     return <output data-testid="the-count">{String(useTeamTableCount())}</output>
   }
 
-  const renderWithTheHook = () => renderAt('/sr/administracija/clanovi', 'superadmin', null, undefined, null, <WhatTheHookSays />)
+  const renderWithTheHook = () => renderAt('/sr/administracija/lige', 'superadmin', null, undefined, null, <WhatTheHookSays />)
 
   const drawsNoNumber = () => {
     expect(entry()).toHaveAccessibleName('Timovi')
@@ -185,7 +185,7 @@ describe('the number beside „Timovi”', () => {
 
   it('carries in the header the sum of the numbers the strip draws, and so counts the three rows of the teams and not their four items', async () => {
     const server = serving([PROPOSAL, EDIT, LOGO_OF_ANOTHER, LOGO_OF_THE_SAME])
-    renderAt('/sr/administracija/clanovi', 'superadmin')
+    renderAt('/sr/administracija/lige', 'superadmin')
 
     await waitFor(() => expect(entry()).toHaveAccessibleName('Timovi, 3 na čekanju'))
 
@@ -230,11 +230,11 @@ function aRunWaiting() {
 }
 
 describe('the header with every sort of work waiting at once', () => {
-  it('is the sum of the numbers the strip draws, each piece of work counted once: Rezultati and Komentari are no rows, their work is „Događaji”, and Trkački profil keeps a row and loses its number to „Takmičari”', async () => {
+  it('is the sum of the numbers the strip draws, each piece of work counted once: Rezultati, Komentari, Uplate and Trkački profil are no rows, their work is „Događaji” and „Takmičari”', async () => {
     /* A FULL ROW OF THE VERIFICATION, which is where the header and the strip parted (review of PR 946, round 2, V1): the
        mock holds payments, profiles and comments, a run is added for the results, and four items of the teams stand in
        three rows. The strip drew Događaji, Rezultati and Komentari each with its own number and the header added only
-       the last two. Since phase 4 of „Događaji” the two old rows are not in the strip at all (`standsInTheStrip`). */
+       the last two. Since phase 4 of „Događaji” and phase 5d of „Takmičari” no old row is in the strip at all. */
     const server = serving([
       ...verificationServed.filter((one) => one.queue !== 'teams'),
       aRunWaiting(),
@@ -243,7 +243,7 @@ describe('the header with every sort of work waiting at once', () => {
       LOGO_OF_ANOTHER,
       LOGO_OF_THE_SAME,
     ])
-    renderAt('/sr/administracija/clanovi', 'superadmin')
+    renderAt('/sr/administracija/lige', 'superadmin')
 
     await waitFor(() => expect(entry()).toHaveAccessibleName('Timovi, 3 na čekanju'))
 
@@ -254,18 +254,14 @@ describe('the header with every sort of work waiting at once', () => {
     /* The screen „Događaji” counts the comment of the sample four times and the run once: the work of the two old rows. */
     expect(said(events)).toBe(5)
 
-    /* The two old rows are not in the strip any more. */
-    for (const name of [/^Rezultati/, /^Komentari/]) {
+    /* The old rows are not in the strip any more. */
+    for (const name of [/^Rezultati/, /^Komentari/, /^Uplate/, /^Trkački profil/]) {
       expect(screen.queryByRole('link', { name })).toBeNull()
     }
 
-    /* „Trkački profil” is still in the strip, to be clicked, and says no number at all. */
-    expect(link(/^Trkački profil$/).querySelector('.adminsection__count')).toBeNull()
-    expect(link(/^Trkački profil$/)).not.toHaveAttribute('aria-label')
-
     const strip = [...document.querySelectorAll('.adminsection__link')].map(said)
     const header = await screen.findByRole('link', { name: /^Administracija, \d+ na čekanju$/ })
-    const named = [/^Takmičari, /, /^Događaji, /, /^Timovi, /, /^Uplate i aktivacija članova, /]
+    const named = [/^Takmičari, /, /^Događaji, /, /^Timovi, /]
 
     expect(said(header)).toBe(strip.reduce((one, other) => one + other, 0))
     expect(said(header)).toBe(named.reduce((sum, name) => sum + said(link(name)), 0))
@@ -306,9 +302,9 @@ describe('the old address of the row „Novi timovi”', () => {
 
   it('is not left in the history, so Back does not return to an address that sends on at once', async () => {
     const server = serving([PROPOSAL])
-    const { router } = renderAt('/sr/administracija/clanovi', 'superadmin', '000001')
+    const { router } = renderAt('/sr/administracija/lige', 'superadmin', '000001')
 
-    await screen.findByRole('table', { name: 'Članovi' })
+    await screen.findByRole('heading', { name: 'Lige' })
     await act(async () => {
       await router.navigate(OLD_ADDRESS)
     })
@@ -317,7 +313,7 @@ describe('the old address of the row „Novi timovi”', () => {
       await router.navigate(-1)
     })
 
-    expect(router.state.location.pathname).toBe('/sr/administracija/clanovi')
+    expect(router.state.location.pathname).toBe('/sr/administracija/lige')
 
     server.stop()
   }, SLOW)
@@ -353,9 +349,9 @@ describe('the address the screen stood at in phases 1 and 2', () => {
 
   it('is not left in the history, so Back does not return to an address that sends on at once', async () => {
     const server = serving([PROPOSAL])
-    const { router } = renderAt('/sr/administracija/clanovi', 'superadmin', '000001')
+    const { router } = renderAt('/sr/administracija/lige', 'superadmin', '000001')
 
-    await screen.findByRole('table', { name: 'Članovi' })
+    await screen.findByRole('heading', { name: 'Lige' })
     await act(async () => {
       await router.navigate(PROVISIONAL)
     })
@@ -364,7 +360,7 @@ describe('the address the screen stood at in phases 1 and 2', () => {
       await router.navigate(-1)
     })
 
-    expect(router.state.location.pathname).toBe('/sr/administracija/clanovi')
+    expect(router.state.location.pathname).toBe('/sr/administracija/lige')
 
     server.stop()
   }, SLOW)

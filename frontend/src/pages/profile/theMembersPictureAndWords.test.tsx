@@ -2,6 +2,7 @@ import { act, configure, fireEvent, screen, waitFor, within } from '@testing-lib
 import { afterEach, describe, expect, it } from 'vitest'
 import { cropIn } from '../../components/crop'
 import { fittedTo } from '../../components/fitted'
+import { timesDropped } from '../../data/client'
 import sr from '../../i18n/sr.json'
 import { must } from '../../test/at'
 import { measurePicture, theMeasuringPicture } from '../../test/picture'
@@ -105,9 +106,13 @@ describe('his words, changed by the administration', () => {
 
     await user.clear(box)
     await user.type(box, '  Tekst koji je napisala administracija.  ')
+
+    const dropped = timesDropped('roster')
+
     await user.click(save)
 
     expect(await panel.findByText(sr.theirBoxes.saved)).toHaveAttribute('role', 'status')
+    expect(timesDropped('roster'), 'the list of „Takmičari” was not dropped after the words').toBe(dropped + 1)
     expect(writes(asked).map((one) => [one.path, one.init?.method, JSON.parse(String(one.init?.body))])).toEqual([
       [`/api/members/${HIS}/bio`, 'PUT', { bio: 'Tekst koji je napisala administracija.' }],
     ])
@@ -148,9 +153,13 @@ describe('his picture, changed by the administration', () => {
     )
     await measureTheFileChosen()
     await panel.findByLabelText('Veličina isečka')
+
+    const dropped = timesDropped('roster')
+
     await user.click(save)
 
     expect(await panel.findByText(sr.theirBoxes.saved)).toHaveAttribute('role', 'status')
+    expect(timesDropped('roster'), 'the list of „Takmičari” was not dropped after the picture').toBe(dropped + 1)
 
     const [sent] = writes(asked)
 
@@ -563,10 +572,12 @@ describe('his picture, taken down by the administration', () => {
     await user.click(panel.getByRole('button', { name: sr.theirBoxes.pictureRemove }))
 
     const sheet = await screen.findByRole('dialog', { name: sr.theirBoxes.pictureRemoveAsks })
+    const dropped = timesDropped('roster')
 
     await user.click(within(sheet).getByRole('button', { name: sr.admin.form.delete }))
 
     expect(await panel.findByText(sr.theirBoxes.pictureNone)).toBeVisible()
+    expect(timesDropped('roster'), 'the list of „Takmičari” was not dropped after the removal').toBe(dropped + 1)
     expect(panel.queryByRole('img', { name: sr.theirBoxes.currentAlt })).toBeNull()
     expect(panel.queryByRole('button', { name: sr.theirBoxes.pictureRemove })).toBeNull()
     expect(asked.filter((one) => one.init?.method === 'DELETE').map((one) => one.path)).toEqual([

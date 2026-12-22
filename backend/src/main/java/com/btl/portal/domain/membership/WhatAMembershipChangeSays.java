@@ -75,7 +75,7 @@ public final class WhatAMembershipChangeSays {
 	 */
 	public enum Told {
 
-		/** A payment recorded for a season on the member's row: the season. */
+		/** A payment recorded for a season, on the member's row or from a line of a statement: the season. */
 		A_PAYMENT_WAS_RECORDED("paymentRecorded", 1),
 
 		/** The basis of a season changed: the season, and the basis it stands on now. */

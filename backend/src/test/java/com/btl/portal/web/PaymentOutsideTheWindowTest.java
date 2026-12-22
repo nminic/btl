@@ -41,8 +41,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * „moze da uplati odmah za tekucu godinu bez rangiranja". A new member who registers between 1
  * January and 14 October pays at once, for the RUNNING season, at the row „1. januara do 14. oktobra".
  * The screen did not offer him that (item U1), and the first question was whether the server would
- * take the payment if it did. Every case of {@code PaymentApiTest}, {@code PaymentsDueApiTest} and
- * {@code MyMembershipApiTest} stands inside the window or on October 2026, so nothing measured the
+ * take the payment if it did. Every case of {@code PaymentApiTest}, of the list of the payments screen as it
+ * stood then and of {@code MyMembershipApiTest} stood inside the window or on October 2026, so nothing measured the
  * other nine and a half months of the year at the price and the booking.
  *
  * <p><b>What is measured, with nothing assumed:</b> the season the list is about and the season a
@@ -156,7 +156,7 @@ class PaymentOutsideTheWindowTest {
 				.query(Long.class).single();
 	}
 
-	/** An account that belongs to the member, which is what puts him on the list of who owes. */
+	/** An account that belongs to the member, which puts him on the list of the screen Takmičari as a registration. */
 	private void anAccountOf(long competitorId, String email) {
 		db.sql("insert into account (first_name, last_name, email, role_id, competitor_id)"
 						+ " values ('Probni', 'Clan', ?, (select id from role where code = 'competitor'), ?)")
@@ -178,8 +178,12 @@ class PaymentOutsideTheWindowTest {
 				.andReturn().getResponse();
 	}
 
+	/**
+	 * The list of the screen Takmičari ({@code GET /api/roster}), which serves each row the price of the season on
+	 * sale since the old list of who owes went with its screen (phase 5d, PDL P7).
+	 */
 	private JsonNode theList() throws Exception {
-		String served = http.perform(get("/api/payments")
+		String served = http.perform(get("/api/roster")
 						.cookie(new Cookie(SessionCookie.NAME, moderatorCookie)))
 				.andReturn().getResponse().getContentAsString();
 
@@ -187,7 +191,7 @@ class PaymentOutsideTheWindowTest {
 	}
 
 	private JsonNode rowOf(JsonNode list, long competitorId) {
-		for (JsonNode row : list.get("accounts")) {
+		for (JsonNode row : list.get("competitors")) {
 			if (row.get("competitorId").asLong() == competitorId) {
 				return row;
 			}
@@ -284,8 +288,8 @@ class PaymentOutsideTheWindowTest {
 	}
 
 	/**
-	 * THE LIST OF WHO OWES IS ABOUT THE SEASON THE DAY NAMES AND PRICED AT THE ROW THE DAY FALLS IN, on
-	 * both sides of both edges of the window.
+	 * THE LIST IS ABOUT THE SEASON THE DAY NAMES AND PRICED AT THE ROW THE DAY FALLS IN, on both sides of both
+	 * edges of the window.
 	 *
 	 * <p>14 October and 31 December are the last days outside and inside; 15 October and 1 January are the
 	 * first days inside and outside. The three members answer three axes at once: abroad (the tax is
@@ -315,7 +319,7 @@ class PaymentOutsideTheWindowTest {
 		JsonNode list = theList();
 		BigDecimal tax = priceOf("processing", "eur");
 
-		assertThat(list.get("season").asInt()).isEqualTo(season);
+		assertThat(list.get("seasonOnSale").asInt()).isEqualTo(season);
 		assertThat(rowOf(list, abroad).get("price").decimalValue())
 				.isEqualByComparingTo(priceOf(row, "eur"));
 		assertThat(rowOf(list, abroad).get("expected").decimalValue())

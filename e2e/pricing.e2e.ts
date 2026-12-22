@@ -26,9 +26,10 @@
  * </ul>
  *
  * <p><b>What this case does not reach, written here as a boundary:</b> the amount of a payment booked before the change.
- * No route and no screen serves it (`GET /api/payments` lists only those who owe, and a statement's line is the bank's
- * amount, not the booking's), so „evidentirane uplate se ne diraju" is held by the backend's own suite, and here only
- * as the member who paid before staying a member of his season.
+ * Before phase 5d no route and no screen served it (`GET /api/payments` listed only those who owe, and a statement's line is
+ * the bank's amount, not the booking's). Since then `GET /api/roster` serves the payments of a member with their amounts
+ * (`RosterApi.Paid`), which this case does not read yet, so „evidentirane uplate se ne diraju" is still held by the backend's own
+ * suite, and here only as the member who paid before staying a member of his season.
  */
 import { expect, test } from '@playwright/test'
 import { THE_SLIP_IS_DRAWN_ON } from './support/league.ts'
@@ -43,7 +44,6 @@ import {
   theCodesAmount,
   theExpectedOnTheList,
   thePaymentPanel,
-  thePayments,
   theSlipSays,
   typeInto,
 } from './support/feeScreens.ts'
@@ -52,6 +52,7 @@ import { aVisitorWith, open } from './support/opening.ts'
 import { Person } from './support/portal.ts'
 import { theCodeIn, theFieldsOf } from './support/qr.ts'
 import { theCellUnder, theRowWith } from './support/reading.ts'
+import { theRosterScreen } from './support/roster.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
 import { press, quiet, shown, withVisits } from './support/visits.ts'
 import { words } from './support/words.ts'
@@ -73,7 +74,7 @@ test.beforeEach(async () => {
 /** What the route keeps of a row, the three things its form writes. */
 const written = (row: PriceRow | undefined) => (row === undefined ? undefined : { label: row.label, eur: row.eur, rsd: row.rsd })
 
-test('C5: the superadmin changes the price of the period in force, and the slip of a member of Serbia and the list of payments ask the new one, in each money, while a member who paid before keeps his season', async ({ browser }) => {
+test('C5: the superadmin changes the price of the period in force, and the slip of a member of Serbia and the screen Takmičari ask the new one, in each money, while a member who paid before keeps his season', async ({ browser }) => {
   test.setTimeout(300_000)
 
   const admin = Person.fromTheSessionIn(state.backend, state.roles.superadmin ?? '')
@@ -137,15 +138,15 @@ test('C5: the superadmin changes the price of the period in force, and the slip 
 
       expect(written(now), 'the row in force does not hold the prices typed, each in its own money').toEqual({ label: inForce.label, eur: newEur, rsd: newRsd })
 
-      /* THE LIST OF PAYMENTS asks the new price, of each member in his own money: the dinars of a member of Serbia, the
+      /* THE SCREEN TAKMIČARI asks the new price, of each member in his own money: the dinars of a member of Serbia, the
          euro and the processing fee of a member from abroad. */
       const processing = (await thePriceList(state)).find((row) => row.kind === 'fee')?.eur ?? Number.NaN
 
       expect((await hisDueOrNone(admin, ofSerbia)).expected, 'the server expects of a member of Serbia another amount than the new price').toBe(newRsd)
       expect((await hisDueOrNone(admin, abroad)).expected, 'the server expects of a member from abroad another amount than the new price and the fee').toBe(newEur + processing)
-      await thePayments(desk, state)
-      expect(await theExpectedOnTheList(desk.page, ofSerbia), 'the list of payments shows a member of Serbia another amount than the new price').toEqual({ figure: newRsd, currency: 'RSD' })
-      expect(await theExpectedOnTheList(desk.page, abroad), 'the list of payments shows a member from abroad another amount than the new price and the fee').toEqual({
+      await theRosterScreen(desk, state)
+      expect(await theExpectedOnTheList(desk.page, ofSerbia), 'the screen Takmičari shows a member of Serbia another amount than the new price').toEqual({ figure: newRsd, currency: 'RSD' })
+      expect(await theExpectedOnTheList(desk.page, abroad), 'the screen Takmičari shows a member from abroad another amount than the new price and the fee').toEqual({
         figure: newEur + processing,
         currency: 'EUR',
       })

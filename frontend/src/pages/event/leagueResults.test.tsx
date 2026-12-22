@@ -277,8 +277,8 @@ describe('the entry of several members', () => {
   }, SLOW)
 
   it('offers the members the route for this screen answers, and no other list', async () => {
-    /* Two lists answer the same people in the served files (`members.json` for the moderation of the
-       members, `results/runners.json` for this screen), so a screen that read the wrong one would offer
+    /* Two lists answer the same people in the served files (`roster.json` for the screen
+       „Takmičari”, `results/runners.json` for this screen), so a screen that read the wrong one would offer
        the same names. This list is told apart by a member only it holds. */
     const user = setupUser()
     const server = serving()

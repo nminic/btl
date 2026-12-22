@@ -1,4 +1,5 @@
 import { configure, getConfig, screen, waitFor, within } from '@testing-library/react'
+import { timesDropped } from '../../data/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import { must } from '../../test/at'
 import { aNeverPaidRecord, neverPaidAsServed } from '../../test/neverPaid'
@@ -112,9 +113,13 @@ describe('the page of somebody who has not paid', () => {
 
     await user.clear(phone)
     await user.type(phone, '0641234567')
+
+    const dropped = timesDropped('roster')
+
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
 
     expect(await screen.findByText('Sačuvano.')).toBeVisible()
+    expect(timesDropped('roster'), 'the list of „Takmičari” was not dropped').toBe(dropped + 1)
 
     const sent = must(
       kept.asked.find((one) => one.path === '/api/me' && one.init?.method === 'PUT'),

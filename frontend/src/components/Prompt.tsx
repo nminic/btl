@@ -12,7 +12,7 @@ import './Prompt.css'
  * the next reader to restore it.
  *
  * <p><b>WHY A DIALOG AND NOT A ROW THAT UNFOLDS</b>, which is the shape this portal uses
- * everywhere else. The owner's specification of the payments screen asks three times for a
+ * everywhere else. The owner's specification of the activation (PDL section 19) asks three times for a
  * „prompt" and each one is a question the moderator must answer before anything happens - and
  * one of the three hands out a member number that cannot be taken back, because the sequence
  * only counts up. A control that can be scrolled past is the wrong shape for that: the point
@@ -109,8 +109,8 @@ const SECOND_PRESS_WITHIN = 500
 
 /**
  * THE SLOP OF A FINGER, in pixels, by which the box of what was pressed is grown on every side: two presses
- * „on the same place" are not on the same pixel. The portal's own measure of it (`AdminMembers.css`, the
- * distance between „Storniraj" and „Obriši", PR 632).
+ * „on the same place" are not on the same pixel. The portal's own measure of it (PR 632, the
+ * distance it kept between „Storniraj" and „Obriši").
  */
 const A_FINGERS_SLOP = 16
 
@@ -470,8 +470,8 @@ export function Prompt({
             rather than over them so that its words arriving move nothing: the thumb that has just
             pressed a way of saying yes is still over a button, and a second press is refused where
             it lands. One added to the page together with its text is one a screen reader often
-            misses (WCAG 2.2 AA, 4.1.3), which is the reason `admin/Payments.tsx` keeps its own
-            region the same way. */}
+            misses (WCAG 2.2 AA, 4.1.3), which is the reason `admin/RosterWindows.tsx` keeps its own
+            region the same way (`Said`). */}
         <p className="prompt__working" role="status">
           {working}
         </p>

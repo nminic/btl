@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import { label, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
+import type { Page } from '@playwright/test'
+import { ROSTER, THE_ROSTER, THE_ROSTER_IS_READY, WHOSE_CARDS, openTheModeration } from './support/moderation.ts'
 
 /**
  * THE BOX WITH THE WORD OF A SYMBOL, ASKED OF CHROME (owner, 20.10.2026: the word shows in a small
@@ -16,21 +18,15 @@ import type { Answers, At } from './support/harness.ts'
  * 1. **The word is drawn**, out of the attribute the component writes (`::before`), and it is the
  *    word the button carries as its text.
  * 2. **The box stands inside the window, eight pixels from every edge, and the page does not scroll
- *    sideways**, with the button at the far right of a table: the cross of the last column of the
- *    members' table, its box scrolled to its end (PDL P24). Since 20.10.2026 that box no longer
- *    scrolls at the ordinary text size (`geometry/membersTable.geometry.ts`), so the scroll is a
- *    no-op there and the cross is simply at the right edge of the table.
+ *    sideways**, with the button at the far right of a table: the cross of the last column of a
+ *    member's own results, its box scrolled to its end (PDL P24).
  * 3. **It opens on the keyboard as well as on the pointer, and Escape puts it away.**
  *
- * The members' table because it is the longest row of symbols the portal draws (a payment, a
- * cancellation or an exemption, and the deletion), and the one the owner named to be no worse than
- * before. Measured on 20.10.2026 against `main` (b9c6c411) with the same answers, before the table
- * was fitted to its box later that day: the symbols left it as wide as it was and made its rows lower
- * (5628px for the whole table against 5904px). The table's width and its box are asked of Chrome in
- * `geometry/membersTable.geometry.ts`, so nothing here pins a width.
+ * A member's own results since phase 5d of „Takmičari” (22.12.2026): until then it was the table of the screen
+ * „Članovi”, which that phase took away, and this is the longest table left whose rows end in two `ActionButton`s.
  */
 
-/** The day the moderation of the members is read on. */
+/** The day the screens are read on. */
 test.use({ theDay: '2026-10-20' })
 
 function sample<T>(name: string): T {
@@ -39,13 +35,6 @@ function sample<T>(name: string): T {
   )
 
   return read
-}
-
-/** Somebody who moderates the members: a superadmin, who may do everything (`useMay`). */
-const ANSWERS: Answers = {
-  '/api/me': { role: 'superadmin', account: 41, membershipBasis: null },
-  '/api/members': sample('members'),
-  '/api/competitors': sample('competitors'),
 }
 
 const WIDTHS: At[] = [
@@ -58,6 +47,12 @@ const WIDTHS: At[] = [
   { width: 1280, text: 100, height: 600 },
 ]
 
+/** The member's own results, whose every counted row ends in a pencil and a cross. */
+const HIS_RESULTS = '/sr/moji-rezultati'
+
+/** The whole sample, read by the member whose results those are. */
+const hisAnswers = (): Answers => ({ ...SAMPLE, '/api/me': member('000021') })
+
 /** Eight pixels, what the component holds the box from every edge of the window. */
 const EDGE = 8
 
@@ -65,7 +60,7 @@ for (const at of WIDTHS) {
   test(`the word of a symbol is drawn inside the window, on the pointer and on the keyboard, at ${label(at)}`, async ({
     open,
   }) => {
-    const { page, probe } = await open(at, '/sr/administracija/clanovi', 'tbody tr', ANSWERS)
+    const { page, probe } = await open(at, HIS_RESULTS, 'tbody tr .action', hisAnswers())
     const cross = page.getByRole('button', { name: /^Obriši: / }).first()
 
     await cross.scrollIntoViewIfNeeded()
@@ -73,7 +68,7 @@ for (const at of WIDTHS) {
       const box = document.querySelector('.table-scroll')
 
       if (box === null) {
-        throw new Error('the members are not in a box of their own')
+        throw new Error('the results are not in a box of their own')
       }
 
       box.scrollLeft = box.scrollWidth
@@ -107,14 +102,11 @@ for (const at of WIDTHS) {
 
     expect(word, 'the cross carries its word as text').toBe('Obriši')
 
-    /* THE PORTAL'S TWO REM ON THIS ROW FROM 1000px AND 40px BELOW IT (the approved draft `04-clanovi`, 28.11.2026,
-       and the plan of administration: „Na telefonu 40 px"), whatever the look it wears gives a button of padding
-       or height: the rule that makes it one has to win, and only a browser says whether it does. From 25.10.2026
-       to that day it was 1.75rem, 28px, on this row only. */
+    /* The portal's two rem at every width, whatever the look it wears gives a button of padding or height: the rule that
+       makes it one has to win, and only a browser says whether it does. */
     const square = await cross.boundingBox()
-    const owed = at.width < 1000 ? 40 : 32
 
-    expect(square === null ? null : [Math.round(square.width), Math.round(square.height)]).toEqual([owed, owed])
+    expect(square === null ? null : [Math.round(square.width), Math.round(square.height)]).toEqual([32, 32])
 
     for (const how of ['the pointer', 'the keyboard'] as const) {
       if (how === 'the pointer') {
@@ -174,7 +166,7 @@ for (const at of WIDTHS) {
   test(`the box is never drawn at the corner on its way to its place under reduced motion, at ${label(at)}`, async ({
     open,
   }) => {
-    const { page } = await open(at, '/sr/administracija/clanovi', 'tbody tr', ANSWERS)
+    const { page } = await open(at, HIS_RESULTS, 'tbody tr .action', hisAnswers())
     const cross = page.getByRole('button', { name: /^Obriši: / }).first()
 
     await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -264,12 +256,9 @@ for (const at of WIDTHS) {
  * EVERY SYMBOL STANDS IN THE MIDDLE OF ITS SQUARE, ON EVERY SCREEN THAT DRAWS ONE (review of PR 593).
  *
  * **Two sizes, and which one is read off the page, not off a list**: 40px on the rows that are drawn as the row of
- * a telephone (plan of administration, approved with the drafts on 28.11.2026: „Na telefonu 40 px"), the queue of
- * results and the members below the width of their tables, and 32px, the two rem of `components/ActionButton.css`,
- * for every other. (The row of a member drew 28px from 25.10.2026, when five symbols did not fit its column; the
- * approved draft `04-clanovi` draws them at the portal's two rem from 1000px and 40px below, and they fit,
- * `pages/admin/AdminMembers.css`.) Each size must be drawn somewhere, so neither half can pass by having nothing
- * to ask.
+ * a telephone (plan of administration, approved with the drafts on 28.11.2026: „Na telefonu 40 px"), the moderators below
+ * the width of their table and the head of a card of verification below 51.25em, and 32px, the two rem of
+ * `components/ActionButton.css`, for every other.
  *
  * The square is laid out by `components/ActionButton.css`, but the look it wears is each screen's, and
  * a screen's rule of two classes is as heavy as the square's: `.review__decide .button` and
@@ -304,6 +293,12 @@ function everyAnswer(dir = MOCK, prefix = ''): Record<string, unknown> {
    snapshot this file does not serve (`test/setup.ts` answers the suite the same way, for the same reason). */
 const SAMPLE = { ...everyAnswer(), '/api/frozen-seasons': [] }
 const SUPERADMIN = { role: 'superadmin', account: 41, membershipBasis: null }
+
+/** What waits in the sample's queue of the profiles, all of it sent by the member whose window is opened. */
+const HER_CARDS = sample<Record<string, unknown>[]>('verification')
+  .filter((one) => one.queue === 'profiles')
+  .map((one) => ({ ...one, memberNumber: WHOSE_CARDS }))
+
 /** A member of the sample, answering `/api/me` with his own record. */
 function member(number: string) {
   const record = sample<Record<string, unknown>[]>('competitors').find((one) => one.memberNumber === number)
@@ -311,8 +306,7 @@ function member(number: string) {
   return { role: 'competitor', account: 1, mailLanguage: 'sr', seasonsOpenForAReport: [2027], member: record }
 }
 
-const SCREENS: { path: string; me: unknown; least: number; extra?: Record<string, unknown> }[] = [
-  { path: '/sr/administracija/clanovi', me: SUPERADMIN, least: 30 },
+const SCREENS: { path: string; me: unknown; least: number; extra?: Record<string, unknown>; ready?: string; before?: (page: Page) => Promise<void> }[] = [
   /* `/sr/administracija/dogadjaji` is the screen „Događaji” since phase 4 (21.12.2026), whose symbols are `.event-table__icon` and
      not `.action`; their middle is asked of it in `eventTable.geometry.ts`. The queues „Rezultati” and „Komentari” went with it. */
   { path: '/sr/administracija/cenovnik', me: SUPERADMIN, least: 3 },
@@ -321,8 +315,8 @@ const SCREENS: { path: string; me: unknown; least: number; extra?: Record<string
      21.12.2026): the table has no `.action` any more, its two symbols are measured in `leagueTable.geometry.ts`. */
   { path: '/sr/administracija/lige?izmena=1', me: SUPERADMIN, least: 4 },
   { path: '/sr/administracija/moderatori', me: SUPERADMIN, least: 4 },
-  { path: '/sr/administracija/verifikacija/uplate', me: SUPERADMIN, least: 2 },
-  { path: '/sr/administracija/verifikacija/trkacki-profil', me: SUPERADMIN, least: 3 },
+  /* The cards of a racing profile in the window of moderation, which is where that queue went (phase 5d of „Takmičari”). */
+  { path: THE_ROSTER, me: SUPERADMIN, least: 3, extra: { '/api/roster': ROSTER, '/api/verification': HER_CARDS }, ready: THE_ROSTER_IS_READY, before: openTheModeration },
   { path: '/sr/kalendar/zimski-nocni-polumaraton-2020', me: SUPERADMIN, least: 20 },
   /* One: the pencil in the head of the sheet, drawn for the one competition that is written out (owner,
      21.11.2026, PDL „Strana „Lige” se radi po predlogu B”). The edit of the terms and the one of the
@@ -348,11 +342,13 @@ const SCREENS: { path: string; me: unknown; least: number; extra?: Record<string
 for (const at of WIDTHS) {
   for (const screen of SCREENS) {
     test(`every symbol stands in the middle of its square on ${screen.path}, at ${label(at)}`, async ({ open }) => {
-      const { page, probe } = await open(at, screen.path, '.action:visible', {
+      const { page, probe } = await open(at, screen.path, screen.ready ?? '.action:visible', {
         ...SAMPLE,
         ...screen.extra,
         '/api/me': screen.me,
       })
+
+      await screen.before?.(page)
 
       const seen = await page.evaluate(() =>
         [...document.querySelectorAll('.action')]
@@ -363,17 +359,13 @@ for (const at of WIDTHS) {
 
             return {
               name: one.getAttribute('aria-label') ?? one.textContent,
-              /* 40 on the row of a member below 62.5em, on the row of the queue of results, of the list of events
-                 and of the list of moderators below 1000px, and in the head of a card of verification below
+              /* 40 on the row of the list of moderators below 1000px, and in the head of a card of verification below
                  51.25em, where each is the row of a telephone (plan of administration: „Na telefonu 40 px";
                  approved draft 07); two rem everywhere else. */
               owed:
-                (one.closest('.members-actions') !== null &&
-                  document.documentElement.clientWidth < 62.5 * parseFloat(getComputedStyle(document.documentElement).fontSize)) ||
                 (one.closest('.pending__acts') !== null &&
                   document.documentElement.clientWidth < 51.25 * parseFloat(getComputedStyle(document.documentElement).fontSize)) ||
-                ((one.closest('.review-table, .events-table') !== null || one.closest('.moderators__buttons') !== null) &&
-                  document.documentElement.clientWidth < 1000)
+                (one.closest('.moderators__buttons') !== null && document.documentElement.clientWidth < 1000)
                   ? 40
                   : 32,
               size: [Math.round(square.width), Math.round(square.height)],
@@ -390,11 +382,12 @@ for (const at of WIDTHS) {
 
       expect(seen.length, 'the symbols this screen draws').toBeGreaterThanOrEqual(screen.least)
       expect(seen.filter((one) => one.size[0] !== one.owed || one.size[1] !== one.owed)).toEqual([])
-      /* The screen of the members draws its symbols at forty below the width of its table and at two rem from it
-         (`pages/admin/AdminMembers.css`), so each of the two sizes is drawn somewhere on it across the widths. */
-      const members = screen.path === '/sr/administracija/clanovi'
-
-      expect(!members || seen.some((one) => one.owed === (at.width < 1000 ? 40 : 32)), 'a symbol of the row of a member is drawn').toBe(true)
+      /* The window of moderation draws the symbols of its cards at forty below 51.25em and at two rem from it, so each of the two
+         sizes is drawn somewhere on it across the widths. */
+      expect(
+        screen.before === undefined || seen.some((one) => one.owed === (at.width < 820 ? 40 : 32)),
+        'a symbol of a card is drawn',
+      ).toBe(true)
       expect(seen.filter((one) => one.off > 1)).toEqual([])
       expect(probe.sideways).toBe(0)
     })
@@ -484,29 +477,27 @@ for (const at of WIDTHS) {
  *
  * The queues hide it with `display: none` on one class inside a query of width (`Verification.css`,
  * `.pending__toggle`), and a `display` written by the square at two classes drew it again: four
- * chevrons at 1280px over cards that were all open, each saying `aria-expanded="false"`. Asked on all
- * three queues that draw it: not drawn at 1280, drawn at 360, and present in the document at both.
+ * chevrons at 1280px over cards that were all open, each saying `aria-expanded="false"`. Asked in the
+ * window of moderation: not drawn at 1280, drawn at 360, and present in the document at both.
  */
-const QUEUES = [
-  '/sr/administracija/verifikacija/trkacki-profil',
-]
+const WITH_THE_CARDS: Answers = { ...SAMPLE, '/api/me': SUPERADMIN, '/api/roster': ROSTER, '/api/verification': HER_CARDS }
 
-for (const path of QUEUES) {
-  for (const [width, drawn] of [
-    [360, true],
-    [1280, false],
-  ] as const) {
-    test(`the toggle of a card is ${drawn ? '' : 'not '}drawn on ${path} at ${String(width)}px`, async ({ open }) => {
-      const { page } = await open({ width, text: 100 }, path, '.action:visible', { ...SAMPLE, '/api/me': SUPERADMIN })
+for (const [width, drawn] of [
+  [360, true],
+  [1280, false],
+] as const) {
+  test(`the toggle of a card is ${drawn ? '' : 'not '}drawn in the window of moderation at ${String(width)}px`, async ({ open }) => {
+    const { page } = await open({ width, text: 100 }, THE_ROSTER, THE_ROSTER_IS_READY, WITH_THE_CARDS)
 
-      const toggles = await page.evaluate(() =>
-        [...document.querySelectorAll('.pending__toggle')].map((one) => getComputedStyle(one).display !== 'none'),
-      )
+    await openTheModeration(page)
 
-      expect(toggles.length, 'the toggles in the document').toBeGreaterThan(0)
-      expect(toggles.every((one) => one === drawn)).toBe(true)
-    })
-  }
+    const toggles = await page.evaluate(() =>
+      [...document.querySelectorAll('.pending__toggle')].map((one) => getComputedStyle(one).display !== 'none'),
+    )
+
+    expect(toggles.length, 'the toggles in the document').toBeGreaterThan(0)
+    expect(toggles.every((one) => one === drawn)).toBe(true)
+  })
 }
 
 /**
@@ -516,23 +507,21 @@ for (const path of QUEUES) {
  * The pointer rests on one symbol, its box opens, the pointer goes to the symbol beside it, and that
  * one is pressed. With a box that took presses, the press landed on the words of the first box
  * (`elementFromPoint` answered `SPAN.action-tip__words`) and the neighbour got nothing, three times in
- * six: the members' cross and „Storniraj" above it at 360 and at 1280, and the teams' cross and
- * „Otvori" beside it at 360. Asked here: the neighbour is what stands under the pointer, and it gets
- * the click on the first press.
+ * six, on the screens „Članovi” and „Timovi” of that day. Both are gone (phase 5d of „Takmičari” and phase 3 of „Timovi”),
+ * so it is asked of a member's own results: the cross and the pencil beside it. Asked here: the
+ * neighbour is what stands under the pointer, and it gets the click on the first press.
  */
 const NEIGHBOURS: { path: string; width: number; from: RegExp; to: RegExp; answers: Answers }[] = [
-  { path: '/sr/administracija/clanovi', width: 360, from: /^Obriši: /, to: /^Storniraj$/, answers: ANSWERS },
-  { path: '/sr/administracija/clanovi', width: 1280, from: /^Obriši: /, to: /^Storniraj$/, answers: ANSWERS },
-  /* The teams' cross and „Otvori" beside it were the old table's; the screen „Timovi” has one symbol in its column Akcije, so no neighbour
-     is left to press (phase 3, 21.12.2026). */
+  { path: HIS_RESULTS, width: 360, from: /^Obriši: /, to: /^Izmeni rezultat: /, answers: hisAnswers() },
+  { path: HIS_RESULTS, width: 1280, from: /^Obriši: /, to: /^Izmeni rezultat: /, answers: hisAnswers() },
 ]
 
 for (const one of NEIGHBOURS) {
   test(`the neighbour of a symbol gets the first press, on ${one.path} at ${String(one.width)}px`, async ({ open }) => {
     const { page } = await open({ width: one.width, text: 100 }, one.path, '.action:visible', one.answers)
-    const row = page.locator('tbody tr').filter({ has: page.getByRole('button', { name: one.to }) }).first()
+    const row = page.locator('tbody tr').filter({ has: page.getByRole('link', { name: one.to }) }).first()
     const from = row.getByRole('button', { name: one.from })
-    const to = row.getByRole('button', { name: one.to })
+    const to = row.getByRole('link', { name: one.to })
 
     await from.scrollIntoViewIfNeeded()
     await page.evaluate(() => {
@@ -543,8 +532,7 @@ for (const one of NEIGHBOURS) {
       }
     })
 
-    /* Held as the element itself and not as a query: pressing „Otvori" opens the record in place of
-       the list, and the row the query names is gone by the time it is asked again. */
+    /* Held as the element itself and not as a query, so the clicks are read off the one that was pressed. */
     const pressedOne = await to.elementHandle()
 
     await to.evaluate((button) => {
@@ -669,7 +657,10 @@ function offTheLine(): { name: string | null; words: string | null; off: number 
 for (const at of WIDTHS) {
   for (const screen of SCREENS) {
     test(`every symbol stands on the line of the words around it on ${screen.path}, at ${label(at)}`, async ({ open }) => {
-      const { page } = await open(at, screen.path, '.action:visible', { ...SAMPLE, ...screen.extra, '/api/me': screen.me })
+      const { page } = await open(at, screen.path, screen.ready ?? '.action:visible', { ...SAMPLE, ...screen.extra, '/api/me': screen.me })
+
+      await screen.before?.(page)
+
       const seen = await page.evaluate(offTheLine)
 
       expect(seen.filter((one) => one.off !== null && Math.abs(one.off) > ON_THE_LINE)).toEqual([])
@@ -677,21 +668,21 @@ for (const at of WIDTHS) {
   }
 }
 
-for (const path of QUEUES) {
-  for (const width of [360, 768]) {
-    test(`the toggle of a card stands on the line of its heading on ${path} at ${String(width)}px`, async ({ open }) => {
-      const { page } = await open({ width, text: 100 }, path, '.action:visible', { ...SAMPLE, '/api/me': SUPERADMIN })
-      const seen = (await page.evaluate(offTheLine)).filter((one) => one.name?.startsWith('Prikaži') === true)
+for (const width of [360, 768]) {
+  test(`the toggle of a card stands on the line of its heading in the window of moderation at ${String(width)}px`, async ({ open }) => {
+    const { page } = await open({ width, text: 100 }, THE_ROSTER, THE_ROSTER_IS_READY, WITH_THE_CARDS)
 
-      /* Measured, not assumed: at least one toggle stands beside words, so the case is never passed
-         for having nothing to ask. Not every one does: at 360 a long heading takes the line and the
-         head wraps (`flex-wrap`, Verification.css), and the toggle then stands on a line of its own. (The queue of teams, where NONE did,
-         is no queue any more: its cards are the windows of the screen „Timovi”, 21.12.2026.) */
-      const measured = seen.filter((one) => one.off !== null)
+    await openTheModeration(page)
 
-      expect(seen.length, 'the toggles drawn').toBeGreaterThan(0)
-      expect(measured.length, 'toggles with words on their line').toBeGreaterThan(0)
-      expect(measured.filter((one) => Math.abs(one.off ?? 0) > ON_THE_LINE)).toEqual([])
-    })
-  }
+    const seen = (await page.evaluate(offTheLine)).filter((one) => one.name?.startsWith('Prikaži') === true)
+
+    /* Measured, not assumed: at least one toggle stands beside words, so the case is never passed
+       for having nothing to ask. Not every one does: at 360 a long heading takes the line and the
+       head wraps (`flex-wrap`, Verification.css), and the toggle then stands on a line of its own. */
+    const measured = seen.filter((one) => one.off !== null)
+
+    expect(seen.length, 'the toggles drawn').toBeGreaterThan(0)
+    expect(measured.length, 'toggles with words on their line').toBeGreaterThan(0)
+    expect(measured.filter((one) => Math.abs(one.off ?? 0) > ON_THE_LINE)).toEqual([])
+  })
 }

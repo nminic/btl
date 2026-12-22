@@ -102,8 +102,9 @@ describe('what a button that acts on one thing says', () => {
        25.10.2026, with the envelope of „Pošalji novu pozivnicu" on the member's row. Thirteen since 22.11.2026, with
        the two invitations at the end of the row of the name on a profile. Fourteen since 20.12.2026, with the plus of
        „Nova trka" on the table of events. Fifteen since 21.12.2026, with „Pogledaj na naslovnoj" on the table of the
-       sponsors. */
-    expect(symbols).toHaveLength(15)
+       sponsors. Thirteen since phase 5d of „Takmičari” (21.12.2026): the arrow of „Storniraj” and the banknote went
+       with the row of the old screen „Članovi”. */
+    expect(symbols).toHaveLength(13)
 
     for (const one of symbols) {
       const drawing = must(screen.getByRole('button', { name: one }).querySelector('svg'), one)
@@ -507,7 +508,7 @@ describe('the box with the word', () => {
     render(
       <>
         <ActionButton symbol={SYMBOL.cross} word="Obriši" />
-        <ActionButton symbol={SYMBOL.undo} word="Storniraj" />
+        <ActionButton symbol={SYMBOL.back} word="Storniraj" />
       </>,
     )
     theBoxAt({ left: 80, top: 170, right: 152, bottom: 200 })

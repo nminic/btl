@@ -45,9 +45,9 @@ describe('the press', () => {
   /* `competitors` answers `AMemberIsActive`, and being let in is what makes him active, so a list held
      from before would go on leaving him out of it. A refusal changed nothing, so it drops nothing. */
   it.each([
-    ['drops the list of members where he was let in', () => letIn({ season: 2027, memberNumber: '000032' }), false],
-    ['keeps it where he was refused', () => refused('theBalanceDoesNotCoverTheFee', 409), true],
-    ['keeps it where the server failed', () => answeredWith(500), true],
+    ['drops the two lists of members where he was let in', () => letIn({ season: 2027, memberNumber: '000032' }), false],
+    ['keeps them where he was refused', () => refused('theBalanceDoesNotCoverTheFee', 409), true],
+    ['keeps them where the server failed', () => answeredWith(500), true],
   ])('%s', async (_what, answer, kept) => {
     const server = serverThat((path, init) =>
       path === '/api/me/membership' && init?.method === 'POST' ? answer() : null,
@@ -55,12 +55,15 @@ describe('the press', () => {
 
     stops.push(server.stop)
     await loadResource('competitors')
+    await loadResource('roster')
 
     expect(arrivedResource('competitors')).not.toBeUndefined()
+    expect(arrivedResource('roster')).not.toBeUndefined()
 
     await theServerWasAskedToLetMeIn()
 
     expect(arrivedResource('competitors') !== undefined).toBe(kept)
+    expect(arrivedResource('roster') !== undefined).toBe(kept)
   })
 })
 

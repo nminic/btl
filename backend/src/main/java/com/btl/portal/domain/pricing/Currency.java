@@ -71,10 +71,10 @@ public enum Currency {
 	 * ne raziđu". Not one price is written here; this is the NAME of a row of {@code country}, the same
 	 * kind of thing {@code BalanceBook.REFERRAL} is and for the reason written there. What holds it
 	 * against the codebook rather than against a memory is
-	 * {@code CurrencyTest.dinarsAreTheCountryTheCodebookCallsSerbia}, which asks the {@code country}
-	 * table for the row, and {@code PaymentsDueApiTest}, which reaches this currency through a town of
-	 * the codebook AND through a town somebody typed, because V7 allows the country to arrive by either
-	 * road.
+	 * {@code CurrencyMatchesTheSchemaTest.dinarsAreTheCountryTheCodebookCallsSerbia}, which asks the
+	 * {@code country} table for the row, and {@code RosterApiTest}, which reaches this currency through a
+	 * town of the codebook AND through a town somebody typed, because V7 allows the country to arrive by
+	 * either road.
 	 *
 	 * <p><b>This lived in {@code PaymentsDueApi} until 28.09.2026</b>, where it had one caller and
 	 * belonged. V42 gave it five, so it moved rather than being copied.

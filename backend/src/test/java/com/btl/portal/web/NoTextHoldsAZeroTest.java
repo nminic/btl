@@ -86,8 +86,9 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  * <p><b>And the texts that are not a body.</b> A path variable, a request parameter and a cookie
  * can each carry text, and the reader above does not see them. Each one the dispatcher binds is
  * listed with what becomes of a zero in it, so a new one fails until somebody has said. The one
- * parameter that reaches a statement as it was typed, {@code search}, asks the same
- * {@link NoTextHoldsAZero#holdsAZero} question itself.
+ * parameter that reached a statement as it was typed, {@code search} on the list of who owes, asked the
+ * same {@link NoTextHoldsAZero#holdsAZero} question itself until that route went in phase 5d (PDL P7);
+ * a parameter that does so again is a new entry below, and says so there.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -150,8 +151,6 @@ class NoTextHoldsAZeroTest {
 			Map.entry("MemberMembershipApi#payment:season (parameter)",
 					"matched whole against four digits before it is parsed as a number, so a zero is the 400 of a"
 							+ " form that is not complete"),
-			Map.entry("MemberPaymentApi#record:memberNumber (path)",
-					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("MemberDataApi#read:memberNumber (path)",
 					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("MemberDataWriteApi#correct:memberNumber (path)",
@@ -261,8 +260,6 @@ class NoTextHoldsAZeroTest {
 			Map.entry("DucatApi#ducats:lang (parameter)",
 					"matched against the shape of a language tag (TranslatedText.isMalformed), which has no room for a"
 							+ " zero, as CalendarApi's is"),
-			Map.entry("PaymentsDueApi#due:search (parameter)",
-					"REFUSED: it asks NoTextHoldsAZero.holdsAZero itself and answers 400"),
 			Map.entry("MePasswordApi#change:" + SessionCookie.NAME + " (cookie)",
 					"hashed before it is used"),
 			Map.entry("PasswordResetApi#reset:" + SessionCookie.NAME + " (cookie)",
@@ -779,9 +776,6 @@ class NoTextHoldsAZeroTest {
 				.as("the texts the dispatcher binds outside a body are not the ones this class says"
 						+ " what becomes of a zero in. Say it in THE_OTHER_TEXTS, or take the entry out")
 				.containsExactlyInAnyOrderElementsOf(THE_OTHER_TEXTS.keySet());
-		assertThat(THE_OTHER_TEXTS.get("PaymentsDueApi#due:search (parameter)"))
-				.as("the one parameter that reaches a statement as typed is refused where it is read")
-				.startsWith("REFUSED");
 		assertThat(found.stream().map(one -> one.substring(one.lastIndexOf('(')))
 				.distinct().toList())
 				.as("all four ways a text arrives are among the texts this class accounts for")

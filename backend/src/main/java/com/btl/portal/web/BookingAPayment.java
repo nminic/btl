@@ -28,7 +28,9 @@ import java.util.Optional;
  * sa balansa.” The journal derives in the same entry that it is „isto pravilo kao na redu za
  * aktivaciju na ekranu Uplate (umanjen iznos iz balansa, višak u balans, P8/P21), ne novo”. One rule
  * with two doors is one body of code with two callers, so what {@link PaymentApi} did after its own
- * checks moved here unchanged, and {@link MemberPaymentApi} calls the same method.
+ * checks moved here unchanged. The row's own route called it until 22.12.2026, when the two routes that booked a
+ * payment became one („Dve rute koje rade isto knjiženje uplate spajaju se kad se ugase stari ekrani”,
+ * 19.12.2026); a payment written over an exemption on the row ({@link MemberMembershipApi}) still does.
  *
  * <p><b>Moved, not rewritten.</b> Every statement below is the one {@link PaymentApi} ran until this
  * class existed, in the same order, and {@link PaymentApi}'s own heading still describes what each of
@@ -39,23 +41,13 @@ import java.util.Optional;
  * ({@code frontend/src/pages/account/refusals.test.ts}).
  *
  * <p><b>Opens no transaction of its own</b>: each door opens the one it books in, and each door that
- * books here ({@link MemberPaymentApi}, {@link PaymentApi}, {@link MemberMembershipApi}, and since
+ * books here ({@link PaymentApi}, {@link MemberMembershipApi}, and since
  * 19.12.2026 {@link StatementApi}'s group confirmation, through {@link PaymentApi#booked}) takes the member's row
  * {@code for update} first and holds that lock across all of this. The method does not take it itself,
- * so a fifth caller must.
+ * so a fourth caller must.
  */
 @Component
 class BookingAPayment {
-
-	/**
-	 * What one booking answered, and the season it was about.
-	 *
-	 * @param answer what the door answers with, unchanged
-	 * @param season the season the booking was for, read once off the clock; null only when the
-	 *               competitor was not there, before any season was read
-	 */
-	record Booked(ResponseEntity<?> answer, Integer season) {
-	}
 
 	private final JdbcClient db;
 
@@ -115,13 +107,13 @@ class BookingAPayment {
 	 *
 	 * <p><b>Read by the caller and not here, since 19.10.2026</b>, because every caller asks something
 	 * else about the same season around the booking. {@link MemberMembershipApi} takes an exemption off a
-	 * season and books a payment in its place, and the two must be about one season. The two payment
-	 * doors ({@link PaymentApi}, {@link MemberPaymentApi}) ask whether the beginners' category was open
+	 * season and books a payment in its place, and the two must be about one season. The payment
+	 * route ({@link PaymentApi}) asks whether the beginners' category was open
 	 * before the booking and after it ({@link ABeginnersCategoryAMembershipMoves}). Two readings of the
 	 * clock would part across midnight of 21 November. Until that day this class also had an overload
-	 * that read the clock itself, for the two payment doors; it went when they stopped needing it.
+	 * that read the clock itself, for the two payment doors there then were; it went when they stopped needing it.
 	 */
-	Booked book(PaymentApi.Confirm typed, String reference, WhoIsAsking.Member asking, int season) {
+	ResponseEntity<?> book(PaymentApi.Confirm typed, String reference, WhoIsAsking.Member asking, int season) {
 		Optional<CompetitorRow> competitor = db.sql(
 						"select id, birth_date, member_number from competitor where id = ?")
 				.param(typed.competitorId())
@@ -130,8 +122,7 @@ class BookingAPayment {
 				.optional();
 
 		if (competitor.isEmpty()) {
-			return new Booked(PaymentApi.no(HttpStatus.BAD_REQUEST,
-					PaymentApi.THE_COMPETITOR_DOES_NOT_EXIST), null);
+			return PaymentApi.no(HttpStatus.BAD_REQUEST, PaymentApi.THE_COMPETITOR_DOES_NOT_EXIST);
 		}
 
 		Optional<ExistingPayment> existing = db.sql(
@@ -188,7 +179,7 @@ class BookingAPayment {
 			}
 		};
 
-		return new Booked(answer, season);
+		return answer;
 	}
 
 	/**

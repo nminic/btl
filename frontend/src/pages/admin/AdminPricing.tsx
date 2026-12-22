@@ -165,6 +165,8 @@ export function AdminPricing() {
        have gone on showing the old amount for the rest of the visit even though the write
        had reached the database. */
     clearResourceCache('pricing')
+    /* The row of „Takmičari” says what each competitor owes, worked out by the server from this price. */
+    clearResourceCache('roster')
     setSaid(t('admin.priceSaved'))
     setWritten((was) => ({
       ...was,

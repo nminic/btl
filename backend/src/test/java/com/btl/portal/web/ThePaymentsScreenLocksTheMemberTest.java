@@ -44,7 +44,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
- * THE PAYMENTS SCREEN TAKES THE MEMBER'S ROW BEFORE IT READS HIS MONEY, AS THE MEMBER'S OWN ROW AND
+ * THE PAYMENTS SCREEN TAKES THE MEMBER'S ROW BEFORE IT READS HIS MONEY, AS A CHANGE ON HIS ROW AND
  * {@code PUT /api/me} DO, SO THE THREE OF THEM TAKE TURNS.
  *
  * <p><b>Two facts that lived in two places with nothing between them</b> (security review of PR 568,
@@ -52,9 +52,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * book holds. {@link MeWriteApi} restates the book when he changes country (PDL 26); {@link
  * PaymentApi} reads the money first and the book afterwards and, with no lock on his row, could read
  * the book the restatement had already emptied or spend out of a book the restatement had already
- * read. {@link MemberPaymentApi} takes {@code select ... for update} on the row first; this screen
- * did not, so a press on the row and a press on the screen for one member and one season were not
- * ordered either. The member's own activation on his balance ({@link MyMembershipWriteApi}) reads
+ * read. The route that recorded a payment on the member's row (until 22.12.2026, when the two became one)
+ * took {@code select ... for update} on the row first; this screen did not, so a press there and a press
+ * here for one member and one season were not ordered either. The member's own activation on his balance ({@link MyMembershipWriteApi}) reads
  * the same two facts and took no lock either (review of PR 576), so it is measured here the same way.
  *
  * <p><b>NOT {@code @Transactional}, and the order is taken from the lock manager and not from the
@@ -304,6 +304,10 @@ class ThePaymentsScreenLocksTheMemberTest {
 
 		assertThat(db.sql("select count(*) from payment where competitor_id = ? and season = 2028")
 				.param(himself).query(Long.class).single()).isOne();
+		assertThat(db.sql("select count(*) from message where to_id = ?")
+				.param(himself).query(Long.class).single())
+				.as("the member was told twice about one payment")
+				.isOne();
 	}
 
 	/** TWO ACTIVATIONS ON HIS OWN BALANCE AT ONCE: one lets him in and the other is told he is a member. */
@@ -373,77 +377,18 @@ class ThePaymentsScreenLocksTheMemberTest {
 		}
 	}
 
-	/**
-	 * THE ROW BOOKS FIRST AND THE SCREEN SECOND FOR ONE MEMBER AND ONE SEASON: the screen is the
-	 * harmless repeat and not a 500.
-	 *
-	 * <p>Without the screen's lock the screen read that no payment stood, was stopped by the hold at its
-	 * first {@code insert}, and after the row's booking committed lost to {@code payment_one_a_season}
-	 * with a 500 ({@link PaymentApi}'s heading used to name it). With it the screen waits, reads the
-	 * row's payment, and answers what {@code RecordingAPayment} answers to a repeat: 200 and nothing
-	 * written.
-	 */
 	@Test
-	void aPressOnTheRowAndThenOneOnTheScreenForOneSeasonBookOnePaymentAndTheSecondIsTheRepeat()
-			throws Exception {
-
+	void aSecondPressWithTheBoxClearedIsTheRepeatToo() throws Exception {
 		List<MockHttpServletResponse> both = inThisOrder("for update",
-				this::theRowBooksHim, this::theScreenBooksHimWithHisBalance);
+				this::theScreenBooksHimWithHisBalance, () -> theScreenBooksHim(false));
 
-		assertThat(both.get(0).getStatus()).as("the press on his row").isEqualTo(201);
-		assertThat(both.get(1).getStatus()).as("the press on the screen, a repeat of the first")
-				.isEqualTo(200);
-
-		assertThat(db.sql("select count(*) from payment where competitor_id = ? and season = 2028")
-				.param(himself).query(Long.class).single()).isOne();
-		assertThat(db.sql("select count(*) from message where to_id = ?")
-				.param(himself).query(Long.class).single())
-				.as("the member was told twice about one payment")
-				.isOne();
-	}
-
-	/**
-	 * THE SAME PRESS ON THE SCREEN WITH THE BOX CLEARED, because the lock is about the member's row and
-	 * not about whether his balance pays: a lock taken only for a press that spends the balance would
-	 * leave this one a 500.
-	 */
-	@Test
-	void aPressOnTheRowAndThenOneOnTheScreenWithTheBoxClearedIsTheRepeatToo() throws Exception {
-		List<MockHttpServletResponse> both = inThisOrder("for update",
-				this::theRowBooksHim, () -> theScreenBooksHim(false));
-
-		assertThat(both.get(0).getStatus()).as("the press on his row").isEqualTo(201);
-		assertThat(both.get(1).getStatus()).as("the press on the screen, a repeat of the first")
-				.isEqualTo(200);
+		assertThat(both.get(0).getStatus()).as("the first press").isEqualTo(201);
+		assertThat(both.get(1).getStatus()).as("the second press, a repeat of the first").isEqualTo(200);
 
 		assertThat(db.sql("select count(*) from payment where competitor_id = ? and season = 2028")
 				.param(himself).query(Long.class).single()).isOne();
 	}
 
-	/** The other order: the screen books and the row is the repeat, which is the row door's own lock. */
-	@Test
-	void aPressOnTheScreenAndThenOneOnTheRowForOneSeasonBookOnePaymentAndTheRowIsTheRepeat()
-			throws Exception {
-
-		List<MockHttpServletResponse> both = inThisOrder("for update",
-				this::theScreenBooksHimWithHisBalance, this::theRowBooksHim);
-
-		assertThat(both.get(0).getStatus()).as("the press on the screen").isEqualTo(201);
-		assertThat(both.get(1).getStatus()).as("the press on his row, a repeat of the first")
-				.isEqualTo(200);
-
-		assertThat(db.sql("select count(*) from payment where competitor_id = ? and season = 2028")
-				.param(himself).query(Long.class).single()).isOne();
-		assertThat(db.sql("select count(*) from message where to_id = ?")
-				.param(himself).query(Long.class).single())
-				.as("a repeat on the row told him about a payment it did not write")
-				.isZero();
-	}
-
-	/**
-	 * THE BOOK, ONE LINE PER CURRENCY: a sum across two of them is not a number, and a book with a
-	 * currency below nought is the one {@code BalanceBook} cannot read back.
-	 */
 	private void assertNoCurrencyOfHisBookIsBelowNought() {
 		List<String> lines = db.sql("select reason || ' ' || amount || ' ' || currency"
 						+ " from balance_entry where competitor_id = ? order by id")
@@ -469,7 +414,7 @@ class ThePaymentsScreenLocksTheMemberTest {
 
 	/**
 	 * THE HOLD, THEN THE FIRST REQUEST, THEN THE SECOND, each submitted only when the lock manager shows
-	 * the one before it stopped behind this connection. {@code MemberPaymentTwiceAtOneInstantTest}'s
+	 * the one before it stopped behind this connection. {@code FreeingTwiceAtOneInstantTest}'s
 	 * shape, with the wait for ONE request that file has no need of.
 	 *
 	 * @param lock {@code for update} or {@code for no key update}, and the class heading says which case
@@ -625,18 +570,6 @@ class ThePaymentsScreenLocksTheMemberTest {
 				.cookie(new Cookie(SessionCookie.NAME, memberCookie)));
 	}
 
-	private MockHttpServletResponse theRowBooksHim() throws Exception {
-		return answered(post("/api/members/" + THE_NUMBER + "/payment").with(csrf())
-				.cookie(new Cookie(SessionCookie.NAME, moderatorCookie))
-				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"received\": 1, \"method\": \"paypal\"}"));
-	}
-
-	/**
-	 * WHAT THE REQUEST ANSWERED, A FAULT INCLUDED. MockMvc rethrows what no handler turned into an
-	 * answer, where the server answers 500, so a booking that lost to the database would otherwise end
-	 * the case with an exception instead of with the status the case asserts on.
-	 */
 	private MockHttpServletResponse answered(MockHttpServletRequestBuilder request) throws Exception {
 		try {
 			return http.perform(request).andReturn().getResponse();

@@ -58,21 +58,6 @@ const DRAWN: Record<ActionSymbol, React.ReactNode> = {
   check: <path d="M20 6L9 17l-5-5" />,
   /* An arrow pointing back the way a thing came. */
   back: <path d="M19 12H5M12 19l-7-7 7-7" />,
-  /* An arrow that turns back on itself: what was done is taken back. */
-  undo: (
-    <>
-      <path d="M9 14L4 9l5-5" />
-      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
-    </>
-  ),
-  /* A banknote: the sheet, the coin in its middle and a point at each end. */
-  banknote: (
-    <>
-      <rect x="2.5" y="6" width="19" height="12" rx="2" />
-      <circle cx="12" cy="12" r="2.5" />
-      <path d="M6.5 12h.01M17.5 12h.01" />
-    </>
-  ),
   down: <path d="M6 9l6 6 6-6" />,
   up: <path d="M18 15l-6-6-6 6" />,
   /* A circle that is not closed, with the head of an arrow where it opens: sent
@@ -326,39 +311,6 @@ const ADMIN_DRAWN: Record<AdminSymbol, React.ReactNode> = {
     <>
       <path d="M3.5 12.5v-8a1 1 0 0 1 1-1h8l8 8-9 9z" />
       <circle cx="8" cy="8" r="1.5" />
-    </>
-  ),
-  stopwatch: (
-    <>
-      <circle cx="12" cy="13.5" r="7" />
-      <path d="M12 13.5V10M10 2.5h4M18.5 6l1.5-1.5" />
-    </>
-  ),
-  wallet: (
-    <>
-      <path d="M16.5 7.5V4.5a1 1 0 0 0-1.3-1L5 6.5" />
-      <rect x="3.5" y="7.5" width="17" height="13" rx="2" />
-      <path d="M16.5 14h.01" />
-    </>
-  ),
-  vestSpark: (
-    <>
-      <path d="M8 4.5c.4 1.7 1.4 2.6 2.8 2.6s2.4-.9 2.8-2.6l3.2 1.4v2.8l1.4 1.4v10.4h-14.8v-10.4l1.4-1.4v-2.8z" />
-      <path d="M20 1.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" />
-    </>
-  ),
-  picture: (
-    <>
-      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
-      <circle cx="9" cy="10" r="1.8" />
-      <path d="M20.5 16l-5-5-8.5 8.5" />
-    </>
-  ),
-  speech: <path d="M20.5 15a2 2 0 0 1-2 2H8l-4.5 3.5V6a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z" />,
-  clipboard: (
-    <>
-      <rect x="5" y="4.5" width="14" height="16" rx="2" />
-      <path d="M9 3h6v3H9zM8.5 11h7M8.5 15h4" />
     </>
   ),
   /* The sheet of `eventFlag`, with two rows written under its head where the flag stood. */

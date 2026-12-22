@@ -341,8 +341,8 @@ describe('the words the owner took off the portal on 16.10.2026', () => {
   })
 
   it('heads the distance on „Moji rezultati" „Dist." and keeps „Kat." for the category of a member', () => {
-    /* Owner, 17.10.2026. Its own key, because `rankings.columns.category` is read by the rankings and
-       the list of members, which keep „Kat.". The rankings, the top lists and the moderator's row
+    /* Owner, 17.10.2026. Its own key, because `rankings.columns.category` is read by the rankings,
+       which keep „Kat.". The rankings, the top lists and the moderator's row
        keep „d (km)", „+ (m)" and „− (m)". */
     expect(sr.myResults.distance).toBe('Dist.')
     expect(en.myResults.distance).toBe('Dist.')

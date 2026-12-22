@@ -4,9 +4,7 @@ import { clearResourceCache } from '../data/client'
 import { fakeQueue } from '../test/fakeQueue'
 import served from '../test/mock/verification.json'
 import { renderAt } from '../test/render'
-import sr from '../i18n/sr.json'
-import { translate } from '../i18n/translate'
-import { QUEUE } from '../pages/admin/queues'
+import roster from '../test/mock/roster.json'
 import { serverThat, type Asked } from '../test/serverAnswers'
 import { SLOW } from '../test/slow'
 import { typeATownTheCodebookKnows } from '../test/town'
@@ -71,6 +69,24 @@ function timesAskedForTheQueue(asked: Asked[]): number {
 }
 
 describe('the counter in the header', () => {
+  it('is the sum of the numbers the strip draws, and of nothing that waits in an old queue beside them', async () => {
+    /* „Zaglavlje „Administracija N” je zbir brojeva koji stoje uz stavke trake” (owner, 21.12.2026). The biographies and the
+       photographs wait on the same list as the teams and are counted once, by people, beside „Takmičari”. */
+    for (const queue of ['profiles', 'payments']) {
+      expect(served.filter((one) => one.queue === queue).length, `nothing waits in ${queue}, so nothing is measured`).toBeGreaterThan(0)
+    }
+
+    renderAt('/sr/administracija/lige', 'superadmin', '000002', undefined, DAY)
+
+    const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Podaci' }))
+    const numbered = async (name: string) =>
+      Number(/(\d+) na čekanju$/.exec((await nav.findByRole('link', { name: new RegExp(`^${name}, `) })).getAttribute('aria-label') ?? '')?.[1])
+    const sum = (await numbered('Takmičari')) + (await numbered('Timovi')) + (await numbered('Događaji'))
+
+    expect(sum).toBeGreaterThan(0)
+    expect(await headerCount()).toBe(sum)
+  }, SLOW)
+
   it('counts a team the same member proposed, without a reload', async () => {
     /* A REAL WRITE and not the drop alone: the proposal goes through the form to the stand-in for
        `TeamWriteApi`, which puts a card on the queue, and the header is read before and after. The
@@ -151,7 +167,7 @@ describe('the counter in the header', () => {
 
     stops.push(server.stop)
 
-    renderAt('/sr/administracija/verifikacija/trkacki-profil', 'moderator', '000002', undefined, DAY)
+    renderAt('/sr/administracija/lige', 'superadmin', '000002', undefined, DAY)
     await headerCount()
 
     const held = timesAskedForTheQueue(server.asked)
@@ -186,37 +202,33 @@ describe('the counter in the header', () => {
 })
 
 /**
- * AND THE NUMBER OF WHO OWES A FEE FOLLOWS ITS LIST THE SAME WAY (owner, 26.11.2026: the number beside
- * „Uplate" went down only after a reload).
+ * AND THE NUMBER OF PEOPLE WITH WORK FOLLOWS ITS LIST THE SAME WAY. The decision was made for the number beside „Uplate”
+ * (owner, 26.11.2026: it went down only after a reload), and since phase 5d of „Takmičari” that work is counted on the list
+ * of the screen „Takmičari” (`GET /api/roster`), by people.
  *
- * <p>The payments queue is not in the file of verification but a derived list (`GET /api/payments`), and
- * the header and the navigation count it off their own reading of it (`usePaymentsDueForTheCount`). Both
- * are asked, and each on its own, because each reads it for itself: a fix in one leaves the other holding
- * what it read on arriving. Two people owe on arrival and one after the write, so a counter that only
- * ever grows, or never moves, is told apart.
+ * <p>Both the header and the strip are asked, and each on its own, because each reads the list for itself: a fix in one leaves
+ * the other holding what it read on arriving. Work waits on five people on arrival and on four after the write, so a
+ * counter that only ever grows, or never moves, is told apart.
  */
-describe('the counters of who owes a fee', () => {
-  const OWING = [
-    { competitorId: 23, memberNumber: '000031', firstName: 'Jovana', lastName: 'Ilić', city: 'Beograd',
-      currency: 'RSD', expected: 4500, price: 4500, balance: 0, mayBeDeleted: false },
-    { competitorId: 12, memberNumber: '000004', firstName: 'Marko', lastName: 'Perić', city: 'Beograd',
-      currency: 'RSD', expected: 4200, price: 4200, balance: 0, mayBeDeleted: false },
-  ]
-
-  /** The number beside „Uplate" in the navigation. */
-  async function paymentsTabCount(): Promise<number> {
-    const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Verifikacija' }))
-    const link = nav.getByRole('link', { name: new RegExp(`^${translate(sr, 'sr', QUEUE.payments.labelKey)}, `) })
+describe('the counters of the people with work', () => {
+  /** The number beside „Takmičari” in the navigation. */
+  async function peopleTabCount(): Promise<number> {
+    const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Podaci' }))
+    const link = await nav.findByRole('link', { name: /^Takmičari, / })
 
     return Number((link.textContent ?? '').replace(/\D/g, ''))
   }
 
-  /** Who owes: both people until somebody pays, then only Marko. */
+  /** The served list until somebody pays, then the same without the task of the payment. */
   function serving() {
     let paid = false
     const server = serverThat((path, init) => {
-      if (path === '/api/payments' && (init?.method ?? 'GET') === 'GET') {
-        return new Response(JSON.stringify({ season: 2027, accounts: paid ? OWING.slice(1) : OWING }), {
+      if (path === '/api/roster' && (init?.method ?? 'GET') === 'GET') {
+        const competitors = roster.competitors.map((one) =>
+          paid ? { ...one, tasks: one.tasks.filter((task) => task.kind !== 'payment') } : one,
+        )
+
+        return new Response(JSON.stringify({ ...roster, competitors }), {
           status: 200,
           headers: { 'content-type': 'application/json' },
         })
@@ -228,10 +240,6 @@ describe('the counters of who owes a fee', () => {
         return new Response(JSON.stringify({ paymentId: 1 }), { status: 201 })
       }
 
-      if (path === '/api/statements/lines') {
-        return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } })
-      }
-
       return null
     })
 
@@ -240,38 +248,35 @@ describe('the counters of who owes a fee', () => {
     return { pay: () => (paid = true) }
   }
 
-  it('counts one fewer in the header and beside „Uplate" once a payment is booked, without a reload', async () => {
+  it('count one fewer in the header and beside „Takmičari” once a payment is booked, without a reload', async () => {
     serving()
     const user = setupUser()
 
-    renderAt(`/sr/${QUEUE.payments.path}`, 'moderator', '000002', undefined, DAY)
+    renderAt('/sr/administracija/takmicari', 'superadmin', '000002', undefined, DAY)
+
+    expect(await peopleTabCount(), 'the navigation counts nobody, so nothing is measured').toBe(5)
 
     const before = await headerCount()
 
-    expect(await paymentsTabCount(), 'the navigation counts nobody owing, so nothing is measured').toBe(2)
+    await user.click(await screen.findByRole('button', { name: 'Potvrdi uplatu' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Aktiviranje članstva, 2027' })).getByRole('button', { name: 'Aktiviraj' }))
 
-    const name = await screen.findByText('Jovana Ilić')
-    const row = name.closest('tr') ?? document.body
-
-    await user.type(within(row).getByLabelText('Uplaćeno (RSD)'), '4500')
-    await user.click(within(row).getByRole('button', { name: 'Aktiviraj' }))
-
+    await waitFor(async () => {
+      expect(await peopleTabCount()).toBe(4)
+    })
     await waitFor(async () => {
       expect(await headerCount()).toBe(before - 1)
     })
-    await waitFor(async () => {
-      expect(await paymentsTabCount()).toBe(1)
-    })
   }, SLOW)
 
-  it('follows a drop of the list from another screen, and does not move for a drop of another name', async () => {
+  it('follow a drop of the list from another screen, and do not move for a drop of another name', async () => {
     const { pay } = serving()
 
-    renderAt('/sr/administracija/verifikacija/trkacki-profil', 'moderator', '000002', undefined, DAY)
+    renderAt('/sr/administracija/lige', 'superadmin', '000002', undefined, DAY)
+
+    expect(await peopleTabCount()).toBe(5)
 
     const before = await headerCount()
-
-    expect(await paymentsTabCount()).toBe(2)
 
     pay()
     act(() => {
@@ -282,14 +287,14 @@ describe('the counters of who owes a fee', () => {
     expect(await headerCount(), 'a name the counter does not read made it read the list again').toBe(before)
 
     act(() => {
-      clearResourceCache('payments')
+      clearResourceCache('roster')
     })
 
     await waitFor(async () => {
       expect(await headerCount()).toBe(before - 1)
     })
     await waitFor(async () => {
-      expect(await paymentsTabCount()).toBe(1)
+      expect(await peopleTabCount()).toBe(4)
     })
   }, SLOW)
 })

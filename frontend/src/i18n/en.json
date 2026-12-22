@@ -772,11 +772,6 @@
       "city": "Town",
       "races": "Races",
       "points": "Points"
-    },
-    "count": {
-      "one": "{count} competitor",
-      "few": "{count} competitors",
-      "other": "{count} competitors"
     }
   },
   "profile": {
@@ -1363,37 +1358,13 @@
     "limitNote": "On a race by time, the time is the race's limit.",
     "placeSave": "Approve with this race",
     "statement": {
-      "title": "A bank statement",
       "choose": "Choose a statement PDF",
-      "taking": "Reading the statement {name}…",
       "taken": "Statement number {number} of {dated} has been loaded. Nothing is booked automatically. Payments waiting for your confirmation: {waiting}, of which reliably matched: {reliable}. Payments that had already been recorded: {already}.",
       "notUnderstood": "The statement is received. Refresh the page to see the booked items.",
-      "wrongKind": "A statement must be a PDF.",
-      "bookedLine": "Already booked: {whose}, {amount}",
-      "alreadyLine": "Already recorded: {whose}, season {season}",
-      "candidate": "{whose} ({number}), {city}",
-      "candidateWithoutNumber": "{whose}, {city}",
-      "waitingTitle": "Payments from statements waiting for confirmation",
-      "waitingNone": "No payment from a statement is waiting for confirmation.",
-      "columns": {
-        "payer": "Payer",
-        "amount": "Amount",
-        "purpose": "Purpose",
-        "why": "Why it waits",
-        "suggestion": "Suggestion or another member",
-        "act": "Confirmation"
-      },
-      "payerAccount": "Account {account}",
-      "onTheStatement": "Statement number {number} of {dated}",
-      "paymentCode": "Payment code {code}",
-      "reference": "Reference {reference}",
-      "confirmFor": "Confirm: {whose}",
       "setAside": "Not a membership fee",
       "setAsideRefused": {
         "theStatementLineIsSettled": "This line of the statement is already closed. Refresh the page."
       },
-      "opened": "The row is open for the payment from the statement: {payer}, {amount}. Check the amount and press Activate.",
-      "showEverybody": "Show everybody",
       "why": {
         "noReference": "The payment carries no reference number.",
         "unknownReference": "The reference number names no member.",
@@ -1416,22 +1387,19 @@
         "theFileIsNotAStatement": "This is not an AIK banka statement.",
         "theStatementIsOfAnotherAccount": "This is a statement of another account. The portal reads only statements of account 105-0000000003284-71."
       },
-      "member": "Member for this payment",
-      "confirmTip": "Confirm: opens the member's row with the amount written in",
-      "detailsShow": "Show the details of the payment",
-      "detailsHide": "Hide the details of the payment",
-      "jumpStatement": "Statement",
+      "reference": "Reference {reference}",
+      "paymentCode": "Payment code {code}",
+      "payerAccount": "Account {account}",
+      "onTheStatement": "Statement number {number} of {dated}",
+      "columns": {
+        "purpose": "Purpose"
+      },
       "choice": {
         "byName": "suggested by the payer's name",
         "byReference": "suggested by the reference number",
-        "another": "another member",
-        "none": "no suggestion",
-        "byNameNotChosen": "suggested by the payer's name, not chosen",
-        "byReferenceNotChosen": "suggested by the reference number, not chosen",
         "severalNotChosen": "{count} suggestions by name, none chosen",
         "unoffered": "suggested: {whose}"
-      },
-      "creditedLine": "Credited to the balance: {whose}, {amount}"
+      }
     },
     "reasonNeeded": "Enter a reason."
   },
@@ -1442,11 +1410,6 @@
     "members": "Members",
     "events": "Events",
     "memberColumns": {
-      "name": "Name",
-      "town": "Town",
-      "basis": "Basis",
-      "seasons": "Seasons",
-      "options": "Options",
       "viber": "Viber"
     },
     "basisWord": {
@@ -1454,14 +1417,6 @@
       "balance": "Balance",
       "feeExemptM": "Exempt",
       "feeExemptF": "Exempt"
-    },
-    "basisNone": "No membership of this season",
-    "seasonsOf": "Seasons, {name}: {season}",
-    "memberFilter": "Membership",
-    "memberFilterValue": {
-      "active": "Active",
-      "inactive": "Inactive",
-      "all": "All"
     },
     "pricing": "Price list",
     "ranking": "The right to be ranked",
@@ -1488,7 +1443,6 @@
       "notDeleted": "The race {name} ({date}) was not deleted"
     },
     "searchEvents": "A name or a town",
-    "searchMembersShort": "A name or a number",
     "showing": "Showing: {count}",
     "ofMany": "of {count} in all. Narrow the search to see the others.",
     "change": "Change",
@@ -1758,29 +1712,19 @@
       "theAccountAdministers": "This account is an administrator of the portal and is not deleted from here."
     },
     "memberGone": "The member has been deleted.",
-    "memberDeleteAsk": "Delete the member?",
     "registrationDeleteAsk": "Delete the registration?",
     "registrationDeleteFinal": "This cannot be undone.",
     "registrationGone": "The registration has been deleted.",
-    "recordPayment": "Record the payment",
     "paymentRecorded": "The payment has been recorded.",
-    "sendNewInvitation": "Send a new invitation",
     "invitationSent": "A new invitation has been sent to {email}. The earlier link no longer works.",
     "invitationSentSomewhere": "A new invitation has been sent. The earlier link no longer works.",
     "invitationNotNeeded": "The member has already set a password.",
     "invitationNoAccount": "The member has no account on the portal.",
     "invitationNotSent": "The invitation was not sent. Try again in a few minutes.",
-    "cancelMembership": "Cancel",
     "changeToExemption": "Change the basis to an exemption",
     "withoutTheRightToRank": "without the right to rank",
     "pastSeasonsCannotBeChanged": "Past seasons can't be changed right now. Try again in a minute.",
-    "askCancel": {
-      "payment": "Cancel the payment for the {season} season?",
-      "feeExempt": "Cancel the exemption for the {season} season?",
-      "balance": "Cancel the activation from the balance for the {season} season?"
-    },
     "askChangeToExemption": "Change the basis to an exemption for the {season} season? The record of the payment is deleted.",
-    "membershipCancelled": "The membership has been cancelled.",
     "askGrantExemption": "Grant the exemption from the fee for the {season} season?",
     "exemptionGranted": "The exemption has been recorded.",
     "basisChanged": "The basis of the membership has been changed.",
@@ -1795,8 +1739,6 @@
       "theReasonIsNotExplained": "For another reason, write the explanation.",
       "theNoteIsTooLong": "The note is too long. Shorten it to at most 500 characters."
     },
-    "editMember": "Edit the details",
-    "editMemberNamed": "Edit the details: {name}",
     "sponsors": "Sponsors",
     "sponsorLogo": "Logo",
     "sponsorMain": "Main",
@@ -1818,7 +1760,8 @@
       "theNameIsTooLong": "A name may have at most 80 characters.",
       "theLinkIsNotALink": "The link is not a valid web address. It must begin with http:// or https://.",
       "theDescriptionIsTooLong": "A description may have at most 200 characters."
-    }
+    },
+    "recordPayment": "Record the payment"
   },
   "ducats": {
     "title": "Ducats",
@@ -1956,33 +1899,14 @@
     "foldCard": "Hide",
     "foldCardNamed": "Hide: {name}",
     "refusedCardNamed": "The answer for \"{name}\" was not accepted. Open the card.",
-    "title": "Verification",
     "shortCount": "One source of data is unavailable, so some numbers may be smaller than the real ones. Refresh the page; if it happens again, report the fault.",
     "empty": "There is no item waiting at all.",
-    "approveAll": "Approve all",
-    "approveAllAsk": {
-      "one": "Approve {count} item? This cannot be undone.",
-      "few": "Approve {count} items? This cannot be undone.",
-      "other": "Approve {count} items? This cannot be undone."
-    },
-    "approveAllAskTeams": {
-      "one": "{count} item is waiting in the queue. Approve everything that can be approved? This cannot be undone.",
-      "few": "{count} items are waiting in the queue. Approve everything that can be approved? This cannot be undone.",
-      "other": "{count} items are waiting in the queue. Approve everything that can be approved? This cannot be undone."
-    },
     "subject": "Subject",
     "teamChange": "A change to an existing team",
     "teamChangeOf": "A change to the team \"{name}\"",
     "teamLogo": "Team logo",
     "sentByAnonymous": "Reported by a visitor without an account",
-    "paymentsSeason": "Not members for the {season} season",
-    "paymentsSearch": "Search by member number, given name or surname",
-    "paymentsNobodyDue": "Every account holds a membership for this season.",
-    "paymentsNoSearchHit": "No account matches this search.",
-    "expected": "Expected amount",
-    "paid": "Paid in",
     "paidIn": "Paid in ({currency})",
-    "balanceColumn": "Balance",
     "activate": "Activate",
     "amountNotRead": "Type the amount in figures only, with no dots or commas.",
     "includeBalance": "include the balance ({amount})",
@@ -2047,20 +1971,13 @@
     "bioReturned": "The text about yourself has been sent back",
     "photoReturned": "The profile picture has been sent back",
     "noRecipient": "This item has no member to receive an answer, so it cannot be refused. Approve it or report the fault.",
-    "approveAllDone": {
-      "one": "{count} item has been settled.",
-      "few": "{count} items have been settled.",
-      "other": "{count} items have been settled."
-    },
     "teamTaken": "A team under this name, or under a name that gives the same address, already exists in the League. Correct the name or refuse the proposal.",
     "teamNoAddress": "No page address can be made from this name. Correct the name so that it has at least one letter of our alphabet or of Cyrillic, or a digit, or refuse the proposal.",
     "teamIncomplete": "The name, the town and the country must all be filled in for the team to come into being.",
     "teamNoMember": "This proposal has no member who sent it.",
-    "paymentsJump": "Not members",
     "wholeText": "Show the whole text",
     "foldText": "Hide the whole text",
-    "approveAllSkips": "Skips the cards whose content has not been seen",
-    "correcting": "The correction is open: only \"Approve with the correction\" counts, and \"Approve all\" skips this proposal",
+    "correcting": "The correction is open: only \"Approve with the correction\" counts",
     "keys": {
       "lineCard": "card",
       "linePicture": "picture",
@@ -2495,7 +2412,6 @@
     "lineNotAFee": "Not a fee",
     "lineSeason": "Season {season}",
     "lineNobody": "No suggestion",
-    "lineSeveral": "{count} suggestions",
     "withoutNumber": "no number",
     "linesNone": "No payment from a statement is waiting for confirmation.",
     "groupOutcome": "Booked: {booked}. Not booked: {other}.",

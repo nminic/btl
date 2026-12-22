@@ -2,10 +2,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { screen, within } from '@testing-library/react'
 import { clearResourceCache } from '../data/client'
-import type { Competitor, Member, Result } from '../data/types'
+import type { Competitor, Result } from '../data/types'
 import { must } from '../test/at'
-import { memberRowOf, seasonsOf } from '../test/memberRow'
-import { asMember, person } from '../test/plate'
+import roster from '../test/mock/roster.json'
 import { renderAt } from '../test/render'
 import { serverThat } from '../test/serverAnswers'
 import { SLOW } from '../test/slow'
@@ -214,45 +213,41 @@ describe('a member without the right to rank in the season shown, in the table o
 })
 
 describe('the administration', () => {
-  const ana = person('000009', 'Ana', 'Aktivna', { membershipBasis: 'balance', membershipSeason: 2028 })
-  const MEMBERS: Member[] = [
-    asMember(ana, {
-      seasonOnSale: 2028,
-      seasons: [
-        { season: 2027, basis: 'payment', ranked: false },
-        { season: 2028, basis: 'balance', ranked: true },
-      ],
-    }),
-  ]
-
-  it('is told beside the season, and nowhere else on the row', async () => {
+  it('is told beside the season, in the list of the seasons, and nowhere else on the screen', async () => {
     clearResourceCache()
+    /* The season on sale is 2028; one member of the list holds 2027 without the right and 2028 with it. */
+    const ofTheSeasons = [
+      { season: 2027, basis: 'payment', ranked: false },
+      { season: 2028, basis: 'balance', ranked: true },
+    ]
     const server = serverThat((path, init) =>
-      (init?.method ?? 'GET') !== 'GET'
-        ? null
-        : path === '/api/members'
-          ? Response.json(MEMBERS)
-          : path === '/api/competitors'
-            ? Response.json([ana])
-            : null,
+      (init?.method ?? 'GET') === 'GET' && path === '/api/roster'
+        ? Response.json({
+            ...roster,
+            seasonOnSale: 2028,
+            competitors: roster.competitors.map((one) =>
+              one.memberNumber === '000012' ? { ...one, memberships: ofTheSeasons } : one,
+            ),
+          })
+        : null,
     )
     const user = setupUser()
-    renderAt('/sr/administracija/clanovi', 'superadmin')
+    renderAt('/sr/administracija/takmicari?prikaz=svi', 'superadmin')
 
-    const row = await memberRowOf('000009')
-    const list = await seasonsOf(user, row)
+    const row = must((await screen.findByRole('link', { name: 'Marko Petrović' })).closest('tr'), 'the row of the member')
+
+    expect(screen.queryByText(/bez prava rangiranja/)).toBeNull()
+
+    await user.click(within(row).getByRole('button', { name: 'Sve sezone' }))
+
+    const window = await screen.findByRole('dialog', { name: /Marko Petrović/ })
     const of = (season: number) =>
-      must(within(list).getByRole('checkbox', { name: String(season) }).closest('li'), `the season ${String(season)}`)
+      must(within(window).getByRole('checkbox', { name: String(season) }).closest('li'), `the season ${String(season)}`)
 
     expect(of(2027)).toHaveTextContent('bez prava rangiranja')
     expect(of(2028)).not.toHaveTextContent('bez prava rangiranja')
-    /* The row draws its list of seasons in more than one place (`memberRow.ts` takes the first),
-       and every one of the words is in such a list, beside a season, and in none of the row's
-       other cells. */
-    const said = within(row).getAllByText(/bez prava rangiranja/)
-
-    expect(said.length).toBeGreaterThan(0)
-    expect(said.every((one) => one.closest('.members-seasons__list') !== null)).toBe(true)
+    /* Said once on the whole screen, beside the season. */
+    expect(screen.getAllByText(/bez prava rangiranja/)).toHaveLength(1)
 
     server.stop()
   }, SLOW)

@@ -510,46 +510,6 @@ describe('space and corners are chosen from the scale, not typed', () => {
         'the drawing of the ground made for a telephone, taken off where the wide drawing takes its place; both are pictures that say nothing and are hidden from every reader (`aria-hidden`), so nothing readable goes with it',
       ],
       [
-        'pages/admin/Activation.css .activate__label',
-        'the word over the amount expected on the Payments screen, the same shape as `.event-races__label`: real text in the cell, the only name the figure has where a row is a block, and taken off where the head of the table is drawn over the column and says the same word',
-      ],
-      [
-        'pages/admin/Activation.css .payments__jump',
-        'two links to the two headings of the Payments screen, drawn where the rows are blocks so the search is within reach (review of the drafts, 28.11.2026); the headings they lead to stay on the screen at every width',
-      ],
-      [
-        'pages/admin/AdminMembers.css .members-row__narrow',
-        'the basis, the season and the town in the line under the name of a telephone (the approved draft `04-clanovi`, 28.11.2026), taken off where the columns Osnov, Sezone and Mesto are drawn and say the same words',
-      ],
-      [
-        'pages/admin/AdminMembers.css .members-row__city, .members-row__facts dd',
-        'the town and the country in the column Mesto, which takes what the other columns leave and is cut at its end; both are whole in the title of the cell, and at 200% text the table is the row of a telephone, where nothing is cut but the line under the name',
-      ],
-      [
-        'pages/admin/AdminMembers.css .members-row__facts dt, .members-row__facts > .members-row__viber-fact, .members-row__label',
-        'the words „Država" and „Sezone" before what the arrow of a telephone opens, which the heads of the columns say where the table is drawn, and the second copy of the mark Viber, which the line of the number carries there',
-      ],
-      [
-        'pages/admin/AdminMembers.css .members-row--open .members-seasons__list[hidden], .members-row--open .members-seasons__unreadable[hidden]',
-        'gives `hidden` back to the browser where the table is drawn: a list of seasons shut under its own button, which is on the screen, as it is on every row there',
-      ],
-      [
-        'pages/admin/AdminMembers.css .members-actions .members-row__toggle.action.action',
-        'the arrow of a row of a telephone, taken off where the table draws every part of the row in its column',
-      ],
-      [
-        'pages/admin/Activation.css .statement__more',
-        'the arrow of a line of a statement, which opens what has no column of its own where a line is a block; where the table is drawn every one of those words stands in its column',
-      ],
-      [
-        'pages/admin/Activation.css .statement__clip',
-        'the purpose of a payment and the code and account under it, cut to an ellipsis in the compact table (review of the drafts, 28.11.2026: „Tri tačke dobija svrha”), every word still in the cell for a reader and in its title; the width is in `em`, so a reader who enlarges the text gets the line as a block, with nothing cut, behind its arrow',
-      ],
-      [
-        'pages/admin/Activation.css .statement__onthe',
-        'the number and day of the statement a payment is on, MOVED OUT OF SIGHT and not taken away in the compact table (the declarations `.visually-hidden` carries), so it stays in the accessibility tree, and the title of the cell says it for the eye (review of the drafts: „broj izvoda prelazi u title”)',
-      ],
-      [
         'pages/Profile.css .table--races .event-races__label',
         'the word over a figure of a race, which is the only name the figure has on a telephone and is taken off from the wide layout up, where the head of the table is drawn over the column and says the same word. It is real text in the cell and not generated content, so on a telephone it is read with the figure; and the head is not drawn there (`display: none`, written outside every query), so the two are never both exposed (`pages/event/raceTable.test.tsx`, `pages/eventTableStyle.test.ts`)',
       ],

@@ -388,8 +388,8 @@ describe('FormRenderer', () => {
     /* A number is a text box with a numeric keyboard, and on purpose for the same kind of
        reason the date is: a `type="number"` box in a Serbian browser refuses the comma
        Serbian writes a decimal with, and reports what it refuses as an empty value
-       (owner, 02.10.2026: „Polje za broj prima i zarez i tacku"). `Payments.tsx` drew its
-       amount this way first, for the same measured reason. */
+       (owner, 02.10.2026: „Polje za broj prima i zarez i tacku"). The screen of
+       payments drew its amount this way first, for the same measured reason. */
     expect(screen.getByLabelText(/proba.broj/)).toHaveAttribute('type', 'text')
     expect(screen.getByLabelText(/proba.broj/)).toHaveAttribute('inputmode', 'decimal')
     expect(screen.getByLabelText(/proba.pol/).tagName).toBe('SELECT')

@@ -13,6 +13,7 @@ import type { Asked } from '../../test/serverAnswers'
 import type { BtlEvent, Competitor, EventComment, PendingItem } from '../../data/types'
 
 import { overall, rated } from './overall'
+import { THE_WINDOW } from '../../test/theWindowOfModeration'
 
 /* EVERY CASE HERE HAS A SERVER IN FRONT OF IT FOR `POST /api/comments`, BECAUSE SINCE
  * 22.09.2026 `RateEvent.tsx` SENDS TO ONE.
@@ -823,16 +824,14 @@ describe('a comment a moderator lets out', () => {
 
     expect(within(card).getAllByText('Vrednost za novac').length).toBeGreaterThan(0)
 
-    for (const [address, named] of [['trkacki-profil', 'Trkački profil']] as const) {
-      await router.navigate(`/sr/administracija/verifikacija/${address}`)
-      /* Waited for by the name of the queue that was asked for: the list of
-         waiting items is on every one of these screens, so waiting for that
-         alone is satisfied by the screen already there. */
-      await screen.findByRole('heading', { level: 1, name: named })
+    await router.navigate(`/sr/${THE_WINDOW}`)
+    /* Waited for by the window of the profiles and a card in it, because the list of
+       waiting items is on the screen of the comments too. */
+    const window = await screen.findByRole('dialog', { name: 'Moderacija profila' })
+    await within(window).findByRole('list', { name: /Čeka proveru/ })
 
-      expect(screen.queryAllByText('Vrednost za novac')).toEqual([])
-      expect(screen.queryAllByText('Ukupna ocena')).toEqual([])
-    }
+    expect(within(window).queryAllByText('Vrednost za novac')).toEqual([])
+    expect(within(window).queryAllByText('Ukupna ocena')).toEqual([])
   })
 
   it('says the same words the event page does about a comment with no marks', async () => {

@@ -43,8 +43,8 @@ import java.util.Objects;
  * seven cases: „Odluka NE ni ovde niti u ostatku opisa funkcionalnosti ne brise red iz tabele
  * za aktivaciju, samo odlaze odluku dok se stvari ne rese van portala." A refusal of the prompt
  * is therefore not a request at all - nothing is written, no balance is touched, and the row
- * stays where it was because the row is DERIVED from the absence of a membership
- * ({@code PaymentsDueApi}) rather than from anybody recording a decision. So the shape that
+ * stays as it was because what the row shows is DERIVED from the memberships that stand
+ * ({@code RosterApi}) rather than from anybody recording a decision. So the shape that
  * holds his sentence is that there is no call to make, and the cases that hold it assert three
  * tables are untouched.
  */

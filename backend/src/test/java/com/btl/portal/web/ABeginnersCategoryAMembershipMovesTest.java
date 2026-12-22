@@ -56,8 +56,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  *
  * <p><b>THE ROADS</b> are every route that inserts or deletes a row of {@code membership}, found by
  * asking the code for every such statement and the route above it: the payments screen
- * ({@code POST /api/payments}), a payment on the member's row ({@code POST
- * /api/members/{n}/payment}), an exemption and a balance from the payments screen ({@code POST
+ * ({@code POST /api/payments}, which a payment on the member's row is sent to as well), an exemption and a balance from the payments screen ({@code POST
  * /api/memberships}), the member's own activation ({@code POST /api/me/membership}) and the
  * cancellation on his row ({@code DELETE /api/members/{n}/membership}), and since 25.10.2026 a bank
  * statement, which since 19.12.2026 books its reliable line through „Potvrdi sve pouzdane (N)” ({@code POST
@@ -210,7 +209,7 @@ class ABeginnersCategoryAMembershipMovesTest {
 
 	/** Every road that writes a season for a member, each the way its screen sends it. */
 	enum Road {
-		THE_PAYMENTS_SCREEN, A_PAYMENT_ON_HIS_ROW, FREE_OF_THE_FEE, FROM_HIS_BALANCE, HIS_OWN_ACTIVATION,
+		THE_PAYMENTS_SCREEN, FREE_OF_THE_FEE, FROM_HIS_BALANCE, HIS_OWN_ACTIVATION,
 		/** The exemption granted on his row, where no season on sale stood (20.10.2026). */
 		AN_EXEMPTION_ON_HIS_ROW,
 		/** A bank statement whose reference names him with exactly the expected amount (PDL 24.10.2026). */
@@ -429,7 +428,7 @@ class ABeginnersCategoryAMembershipMovesTest {
 		assertThat(("withdrawal".equals(first)
 				? sent(post("/api/members/" + HELD_ON_A_PAYMENT + "/membership"),
 						"{\"basis\": \"payment\", \"season\": " + onSale() + "}", THE_SUPERADMIN)
-				: written(Road.A_PAYMENT_ON_HIS_ROW, HELD_ON_A_PAYMENT)).getStatus()).isEqualTo(201);
+				: written(Road.THE_PAYMENTS_SCREEN, HELD_ON_A_PAYMENT)).getStatus()).isEqualTo(201);
 		assertThat(seasonsOf(HELD_ON_A_PAYMENT)).containsExactly(2027);
 		assertThat(cancelled(HELD_ON_A_PAYMENT, "payment", last, null).getStatus()).isEqualTo(200);
 
@@ -522,8 +521,6 @@ class ABeginnersCategoryAMembershipMovesTest {
 		return switch (road) {
 			case THE_PAYMENTS_SCREEN -> sent(post("/api/payments"), "{\"competitorId\": " + id
 					+ ", \"received\": 38.00, \"useTheBalance\": false, \"method\": \"paypal\"}", THE_SUPERADMIN);
-			case A_PAYMENT_ON_HIS_ROW -> sent(post("/api/members/" + number + "/payment"),
-					"{\"received\": 38.00, \"method\": \"paypal\"}", THE_SUPERADMIN);
 			case FREE_OF_THE_FEE -> sent(post("/api/memberships"),
 					"{\"competitorId\": " + id + ", \"ground\": \"feeExempt\"}", THE_SUPERADMIN);
 			case FROM_HIS_BALANCE -> sent(post("/api/memberships"),

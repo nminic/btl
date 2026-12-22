@@ -1,6 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { bare } from '../test/sources'
-import type { MembershipBasis } from '../data/types'
 import { SUBMISSION_STATUSES } from '../session/context'
 import { join } from 'node:path'
 import { SLOW } from '../test/slow'
@@ -229,12 +228,12 @@ function properties(pattern: RegExp): Set<string> {
 }
 
 /* The pill whose class name is worked out from a value rather than written:
- * `tag--${one.membershipBasis}` (pages/admin/AdminMembers.tsx), and the same
- * shape for the state of a submission and of an event.
+ * `tag--${drawnAs(one)}` (pages/member/MyResults.tsx), the state of a submission.
  *
  * The ground of membership was renamed once, on 17.08.2026, and the rule that
  * colours it stayed behind under the old name: the pill lost its colour, the
- * rule became unreachable, and nothing said so.
+ * rule became unreachable, and nothing said so. That pill went with the screen
+ * „Članovi” (phase 5d of „Takmičari”, 21.12.2026), and its rule with it.
  *
  * Asked the way round that can fail. Not „every value has a rule", since a
  * value drawn in the plain colour needs none, but „every rule names a value",
@@ -249,10 +248,7 @@ describe('the pill whose name is worked out from a value', () => {
    *  two rules it kept alive were drawn by nobody. A list of exceptions is a way to make
    *  a guard agree with whatever it finds, so both the rules and the exceptions are gone
    *  and the guard is again what its own name says. */
-  const NAMED: string[] = [
-    ...(['payment', 'feeExempt'] satisfies MembershipBasis[]),
-    ...SUBMISSION_STATUSES,
-  ]
+  const NAMED: string[] = [...SUBMISSION_STATUSES]
 
   it('has no rule left behind under a name nothing draws any more', () => {
     const styles = readFileSync(join(SRC, 'pages/member/Member.css'), 'utf8')

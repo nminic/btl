@@ -304,7 +304,6 @@ const UNLISTED_ROUTES: RouteDef[] = [
   /* THE SCREEN „TAKMIČARI” (owner, 19.12.2026), reached from the navigation by the superadmin alone while its
      phases are being built (`needs.ts`). */
   { path: 'administracija/takmicari', labelKey: 'rosterScreen.title', seoKey: 'adminRoster' },
-  { path: 'administracija/clanovi', labelKey: 'admin.members', seoKey: 'adminMembers' },
   /* THE SCREEN „DOGAĐAJI” (owner, 19.12.2026 and 20.12.2026), which took this address over from the old „Događaji” in
      phase 4 and is opened by the superadmin alone until the rights are carried over by page (`needs.ts`). */
   { path: 'administracija/dogadjaji', labelKey: 'eventTable.title', seoKey: 'adminEvents' },
@@ -365,12 +364,13 @@ export const EXTRA_ADDRESSES: Address[] = [
      address too). */
   { path: 'registracija/:code', seoKey: 'register' },
   { path: 'rezultat/novi', seoKey: 'newResult' },
-  /* One entry for every queue under verification, because they are all the same
-   * kind of screen and the queues themselves are defined in QUEUES, next to the
-   * verification screen. An eighth queue added there gets a name from here on the
-   * day it is added, instead of being called "Ove strane nema" until somebody
-   * notices. */
+  /* One entry for every old queue under verification, because they are all the same kind of address:
+   * each leads on to the screen what waited in it waits on now (`app/screens.tsx`), and a tab needs a name for
+   * as long as that takes. */
   { path: 'administracija/verifikacija/:queue', seoKey: 'verificationQueue' },
+  /* The address of the old „Članovi”, which leads on to the screen „Takmičari” (`RosterAddressesThatLeadHere.tsx`), as the
+     addresses of the old verification do. */
+  { path: 'administracija/clanovi', seoKey: 'adminMembers' },
   /* The address the screen „Timovi” stood at in phases 1 and 2, which leads on to it (`TeamAddressesThatLeadHere.tsx`). */
   { path: 'administracija/timovi-pregled', seoKey: 'adminTeamsOldAddress' },
   /* The address the screen „Događaji” stood at in phases 1 to 3, and the address of the old „Unos rezultata za

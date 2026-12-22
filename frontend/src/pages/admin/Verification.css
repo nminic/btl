@@ -111,15 +111,6 @@
   margin-block: var(--space-8);
 }
 
-/* The bank statement, above the queue it is meant to empty. */
-.statement {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-8);
-  margin-block-end: var(--space-20);
-}
-
 /* The control is a hidden file input inside a label that looks like a button, so
    the thing that takes focus and the thing that is seen are two different
    elements. Without this the focus ring was drawn on the hidden input, one pixel
@@ -134,51 +125,7 @@
   outline-offset: 2px;
 }
 
-.statement__refused {
-  color: var(--danger);
-}
-
-/* THE PAYMENTS OF A STATEMENT THAT WAIT (PDL 24.10.2026 and 25.10.2026). The box above lines its
-   children up at the start, which sizes a child to its content: a table wider than the window then made
-   its scrolling box as wide as itself, and the page scrolled sideways at 360 and at 768 (measured,
-   `geometry/statementLines.geometry.ts`). Stretched, the box is as wide as the page and the table scrolls
-   inside it, as every other table of the portal does. */
-.statement > .table-scroll {
-  align-self: stretch;
-}
-
-/* Words and not figures in every column, so every cell starts where its heading does. Written over
-   `.table`'s own rule for the first three columns and the rest (`styles/table.css`), which this outranks
-   by one class and does not depend on the order the sheets are read in. */
-.statement .table.statement__lines th,
-.statement .table.statement__lines td {
-  text-align: start;
-}
-
-/* What the statement printed beside the payer, the amount and the purpose, each on a line of its own
-   under them, smaller and quieter, the way a member number stands under a name. */
-.statement__lines .table__member-number {
-  display: block;
-}
-
-/* The controls of a line one under another, so a narrow column wraps between them and never inside
-   one. A box inside the cell and not the cell itself, which stays a cell for a reader's table commands. */
-.statement__act {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-8);
-}
-
-.statement__opened {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-8);
-}
-
-/* The heading of the waiting list and the one decision that settles all of it,
-   level with each other (owner, 01.08.2026). */
+/* The heading of the waiting list and its count. */
 .pending__bar {
   display: flex;
   align-items: baseline;
@@ -189,16 +136,6 @@
 
 .pending__bar .profile__section {
   margin-block-end: 0;
-}
-
-/* What one decision for a whole queue did. It takes the focus as it arrives and
-   needs no ring of its own: the one rule in index.css gives every focused
-   element one, and it gives it only when the last thing anybody touched was the
-   keyboard, which is exactly when a line being focused needs to be seen to be. */
-.pending__swept {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 0.9rem;
 }
 
 /* The three things a team is made of, on the card that decides about it. In a

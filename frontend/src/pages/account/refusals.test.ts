@@ -22,7 +22,6 @@ import { WHEN_WRITING_A_PRICE } from '../admin/priceWrites'
 import { must } from '../../test/at'
 import { WHEN_WRITING_A_MODERATOR } from '../admin/moderatorWrites'
 import { WHEN_ACTIVATING, WHEN_BOOKING_A_PAYMENT } from '../admin/activation'
-import { WHEN_RECORDING_ON_THE_ROW } from '../admin/memberPayment'
 import {
   WHEN_CONFIRMING_THE_GROUP,
   WHEN_CREDITING,
@@ -247,7 +246,7 @@ function codeOf(java: string): string {
  * EVERY KEY A SCREEN CLAIMS THAT NONE OF ITS OWN ROUTES CAN ANSWER, read per screen and not over the
  * union of all routes (PENDING, PR 908, the author's own medium finding): asked over the union, the key
  * `anUnscoredRaceIsNotInALeague` left behind in `eventWrites.ts` passed, because `LeagueWriteApi` still
- * declares it. A screen is registered on the line of every route it meets (`WHEN_PAYING_OVER_THE_EXEMPTION`
+ * declares it. A screen is registered on the line of every route it meets (`WHEN_SENDING_A_LETTER`
  * on two), so what it may claim is what THOSE routes can answer, and nothing another route declares.
  */
 function claimedBeyondTheirRoutes(
@@ -449,7 +448,7 @@ const NOT_A_REASON_OF_A_CLASS_NOT_ON_THE_TABLE: Record<string, string[]> = {
  * <p><b>Why it exists at all, measured on 26.09.2026.</b> This gate is over the FILE, which
  * is what keeps it honest, and `CompetitorWriteApi` is the first file here with two acts of
  * which only ONE has a screen: `DELETE /api/competitors/{memberNumber}` is sent by
- * `admin/AdminMembers.tsx` and its three reasons are answered, while
+ * `admin/RosterWindows.tsx` and its three reasons are answered, while
  * `POST /api/competitors` is the group entry that sends invitations (PDL P8b, 25.09.2026)
  * and has no screen anywhere in `frontend/src`. The three alternatives were all worse:
  * leaving the file off this list gives the three live reasons no floor at all; writing six
@@ -720,20 +719,15 @@ describe('the reasons the server can name', () => {
 
        FOURTEEN SINCE 25.10.2026: a booking may name a line of a bank statement („Potvrdi", owner,
        25.10.2026), and the line can be unknown, settled, of another amount, or dinars for a member billed
-       in euro. Answered on the payments screen, the only screen that sends a line. */
-    /* TWO SCREENS SINCE 18.10.2026 AND THE SAME NAMES ON BOTH, ten of them since that same day: the member's row in the moderation of
-       the members books through the same class (`MemberPaymentApi`, which declares no reason of its
-       own and answers `PaymentApi`'s), so its map is registered here, for the direction that has
-       teeth: a reason added to it that this file cannot answer fails the second case. */
-    /* THE THIRD SCREEN ON THIS FILE SINCE 19.10.2026: a payment written over an exemption on the
-       member's row (`MemberMembershipApi`, PUT) is booked by the same booking and refused in these
-       words, so its map is registered here as well, for the direction that has teeth. */
+       in euro. Answered on the screen „Takmičari”, the only screen that sends a line. */
+    /* AND A PAYMENT WRITTEN OVER AN EXEMPTION in „Sve sezone” of that screen (`MemberMembershipApi`, PUT) is booked by
+       the same booking and refused in these words, so its map is registered here as well. */
     /* FIFTEEN SINCE 19.12.2026: a payment that stands over a season the member left is refused, the way back being
        the reactivation on it (`thePaymentOfTheSeasonStands`). */
     /* SIXTEEN SINCE 20.12.2026: one transfer gives one surplus, and a second one out of the same line is refused
        (`theStatementLineHasGivenItsSurplus`, V126). */
     ['PaymentApi.java',
-      [WHEN_BOOKING_A_PAYMENT, WHEN_RECORDING_ON_THE_ROW, WHEN_PAYING_OVER_THE_EXEMPTION], 16],
+      [WHEN_BOOKING_A_PAYMENT, WHEN_PAYING_OVER_THE_EXEMPTION], 16],
     /* ADDED 19.10.2026 WITH THE OPTIONS ON THE MEMBER'S ROW (PDL P8, 18.10.2026): a season cancelled,
        or its basis changed. Four constants and four reasons, and three acts on one address, each with
        the map of what it can meet: `DELETE` cannot name a change, so `thisChangeIsNotOffered` is not on
@@ -757,7 +751,7 @@ describe('the reasons the server can name', () => {
        `member/myAccount.test.ts`, and not declared in this file. EIGHT SINCE 20.11.2026: the telephone of a
        member who asked to join the community on Viber is not emptied for him (owner, PDL P36). */
     ['MemberDataWriteApi.java', [WHEN_CORRECTING_A_MEMBER, SHARED_WITH_THE_MEMBERS_OWN], 8],
-    /* ADDED 25.10.2026 WITH THE ENVELOPE ON THE MEMBER'S ROW (`admin/MemberRow.tsx`): three constants, all
+    /* ADDED 25.10.2026 WITH THE ENVELOPE ON THE MEMBER'S ROW (`admin/RosterWindows.tsx` since phase 5d): three constants, all
        three refusals of `POST /api/members/{memberNumber}/invitation`. The third arrives with a 503 and is
        said through the number as well (`admin/memberInvitation.ts`). */
     /* AND THE WINDOW BEFORE A LETTER OF THE COLUMN AKCIJE SINCE 21.12.2026 (phase 4 of „Takmičari”), which sends the
@@ -1209,4 +1203,5 @@ describe('the reasons the server can name', () => {
 
     expect(Object.keys(NOT_YET_ON_ANY_SCREEN)).not.toEqual([])
   })
+
 })

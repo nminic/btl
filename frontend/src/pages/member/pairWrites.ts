@@ -204,8 +204,8 @@ export const WHEN_ANSWERING_A_PAIR_INVITE: Record<string, string> = {
  * does (`profile/RacingPairLine.tsx`), and `app/Shell.tsx` holds every screen under one
  * outlet, so walking from this message to his profile without a fresh read would show him no
  * pair a moment after he made one. Clearing a second resource after a write is the portal's
- * own shape, not an invention here: `admin/Payments.tsx` drops two and `admin/AdminMembers.tsx`
- * drops eight.
+ * own shape, not an invention here: one deletion of a member (`admin/RosterWindows.tsx`)
+ * drops nine.
  *
  * <p><b>AND WHAT HE WAITS ON (`me/applications`) EITHER WAY, since P2 (10.10.2026)</b>, because
  * his own profile draws the questions still standing off it - „Sopstveni profil nosi stanje:

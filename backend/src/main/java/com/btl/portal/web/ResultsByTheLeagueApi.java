@@ -66,9 +66,9 @@ import java.util.stream.Stream;
  *
  * <p><b>WHO IS IN THE LIST.</b> „[izabrao uz moju preporuku] U padajućoj listi su svi članovi sa
  * članskim brojem, aktivni i neaktivni, sa pretragom po imenu, prezimenu i broju." {@link #runners}
- * serves exactly that, under the same right: {@code /api/members} serves the same people but under
- * {@code entity:members}, and a moderator who checks results without moderating the members would
- * be answered 404 there.
+ * serves exactly that, under the same right: {@code /api/roster} serves the same people but under
+ * the rights of the screen Takmičari, and a moderator who checks results without holding one of them
+ * would be answered 404 there.
  *
  * <p><b>WHAT EACH ROW IS MADE OF.</b> The owner: „polja zavisno od vrste trke (ako je dužinska
  * sati minuti sekunde, ako je vremenska kilometraža, uspon, spust, ako je slobodna svih 6
@@ -437,8 +437,9 @@ class ResultsByTheLeagueApi {
 	/**
 	 * EVERYBODY WHO WAS EVER GIVEN A MEMBER NUMBER, active or not, hidden or not, by number.
 	 *
-	 * <p>The same {@code where} as {@link MembersApi}, „EVERYBODY WHO WAS EVER GIVEN A NUMBER, and
-	 * nobody else", and three fields: what the list shows and searches by, and nothing about his fee.
+	 * <p>The {@code where} of the members list of the old screen Članovi, which went with it in phase 5d
+	 * (PDL, 21.09.2026, „svako ko je ikad dobio članski broj”), and three fields: what the list shows and
+	 * searches by, and nothing about his fee.
 	 */
 	@GetMapping("/api/results/runners")
 	@RightIsNeeded(THE_RIGHT)

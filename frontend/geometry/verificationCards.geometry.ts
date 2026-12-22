@@ -2,10 +2,11 @@ import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { label, settle, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
+import { ROSTER, THE_ROSTER, THE_ROSTER_IS_READY, WHOSE_CARDS, openTheModeration } from './support/moderation.ts'
 
 /**
  * THE CARDS OF VERIFICATION AFTER THE APPROVED DRAFT (owner, 28.11.2026; `predlozi/admin/nacrti/07-kartice.html`),
- * measured in Chrome on the three queues one screen draws, at 360, 768 and 1280 and at 360 with the letters doubled.
+ * measured in Chrome in the windows the cards are decided in, at 360, 768 and 1280 and at 360 with the letters doubled.
  *
  * <p>What is held, each from the draft or from a rule of the portal:
  * <ul>
@@ -46,10 +47,10 @@ function row(id: number, extra: Record<string, unknown>) {
 }
 
 const PROFILES = [
-  row(1, { queue: 'profiles', kind: 'bio', body: 'Rekreativac iz Čačka. Trčim zbog druženja i putovanja.' }),
-  row(2, { queue: 'profiles', kind: 'bio', body: LONG }),
-  row(3, { queue: 'profiles', kind: 'photo', photoId: 9, crop: { x: 0.5, y: 0.5, size: 0.6 } }),
-  row(4, { queue: 'profiles', kind: 'bio', body: LONG, subject: 'Konstantin Karađorđević-Obrenović' }),
+  row(1, { queue: 'profiles', memberNumber: WHOSE_CARDS, kind: 'bio', body: 'Rekreativac iz Čačka. Trčim zbog druženja i putovanja.' }),
+  row(2, { queue: 'profiles', memberNumber: WHOSE_CARDS, kind: 'bio', body: LONG }),
+  row(3, { queue: 'profiles', memberNumber: WHOSE_CARDS, kind: 'photo', photoId: 9, crop: { x: 0.5, y: 0.5, size: 0.6 } }),
+  row(4, { queue: 'profiles', memberNumber: WHOSE_CARDS, kind: 'bio', body: LONG, subject: 'Konstantin Karađorđević-Obrenović' }),
 ]
 
 const COMMENTS = [
@@ -74,17 +75,16 @@ const ANSWERS: Answers = {
   '/api/me': { role: 'superadmin', account: 41, membershipBasis: null },
   '/api/competitors': [],
   '/api/teams': [],
+  '/api/roster': ROSTER,
   '/api/verification': [...PROFILES, ...COMMENTS, ...TEAMS],
 }
-
-const SCREENS = [
-  { queue: 'profiles', path: '/sr/administracija/verifikacija/trkacki-profil' },
-] as const
 
 const WIDTHS: At[] = [
   { width: 360, text: 100, height: 740 },
   { width: 768, text: 100, height: 1024 },
-  { width: 1280, text: 100, height: 800 },
+  /* 500px high, so the table „Takmičari” under the window is taller than it and the desktop draws its scrollbar, which the
+     harness asks for (`support/harness.ts`). */
+  { width: 1280, text: 100, height: 500 },
   { width: 360, text: 200, height: 740 },
 ]
 
@@ -153,38 +153,38 @@ const measured = (page: Page) =>
   })
 
 for (const at of WIDTHS) {
-  for (const { queue, path } of SCREENS) {
-    test(`the cards of ${queue} slide nowhere and keep their actions in their heads, at ${label(at)}`, async ({ open }, info) => {
-      const { page, probe } = await open(at, path, '.pending__item', ANSWERS)
+  test(`the cards of a racing profile, in their window, slide nowhere and keep their actions in their heads, at ${label(at)}`, async ({ open }, info) => {
+    const { page, probe } = await open(at, THE_ROSTER, THE_ROSTER_IS_READY, ANSWERS)
 
-      await page.route('**/api/verification/*/photo*', (route) =>
-        route.fulfill({ status: 200, contentType: 'image/svg+xml', body: TALL }),
-      )
-      await page.reload()
-      await settle(page, '.pending__item')
+    await page.route('**/api/verification/*/photo*', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/svg+xml', body: TALL }),
+    )
+    await openTheModeration(page)
+    await settle(page, '.pending__item')
 
-      const seen = await measured(page)
+    const seen = await measured(page)
 
-      info.annotations.push({
-        type: 'measured',
-        description: `${queue}, ${label(at)}: cards ${seen.heights.join(', ')} px; first at ${String(seen.firstTop)}, ${String(seen.firstScreen)} in the first screen; page ${seen.page}`,
-      })
-
-      expect(probe.sideways).toBe(0)
-      expect(probe.widened).toBe(0)
-      expect(seen.broken).toEqual([])
-      expect(seen.out).toEqual([])
-      expect(seen.acts.every(Boolean), JSON.stringify(seen.acts)).toBe(true)
-
-      if (at.text === 100 && at.width === 1280) {
-        /* Four lines and „Prikaži ceo tekst": a whole biography would be hundreds of pixels more (the draft measured
-           the longest card at 206 px, and the plan 822 px before it). The card of a picture is the picture's. */
-        const texts = queue === 'profiles' ? seen.heights.filter((_, at) => at !== 2) : seen.heights
-
-        expect(Math.max(...texts), JSON.stringify(seen.heights)).toBeLessThanOrEqual(220)
-      }
+    info.annotations.push({
+      type: 'measured',
+      description: `profiles, ${label(at)}: cards ${seen.heights.join(', ')} px; first at ${String(seen.firstTop)}, ${String(seen.firstScreen)} in the first screen; page ${seen.page}`,
     })
-  }
+
+    expect(seen.heights, 'the cards in the window').toHaveLength(PROFILES.length)
+    expect(probe.sideways).toBe(0)
+    expect(probe.widened).toBe(0)
+    expect(seen.page.split('/')[0], 'the page scrolls sideways with the window open').toBe(seen.page.split('/')[1])
+    expect(seen.broken).toEqual([])
+    expect(seen.out).toEqual([])
+    expect(seen.acts.every(Boolean), JSON.stringify(seen.acts)).toBe(true)
+
+    if (at.text === 100 && at.width === 1280) {
+      /* Four lines and „Prikaži ceo tekst": a whole biography would be hundreds of pixels more (the draft measured
+         the longest card at 206 px, and the plan 822 px before it). The card of a picture is the picture's. */
+      const texts = seen.heights.filter((_, card) => card !== 2)
+
+      expect(Math.max(...texts), JSON.stringify(seen.heights)).toBeLessThanOrEqual(220)
+    }
+  })
 }
 
 /**
@@ -253,8 +253,11 @@ for (const at of WIDTHS) {
  */
 test('a biography and a team start folded at 360px', async ({ open }) => {
   const at: At = { width: 360, text: 100, height: 740 }
-  const profile = await open(at, '/sr/administracija/verifikacija/trkacki-profil', '.pending__item', ANSWERS)
-  const biographies = profile.page.locator('.pending__item .pending__body')
+  const profile = await open(at, THE_ROSTER, THE_ROSTER_IS_READY, ANSWERS)
+
+  await openTheModeration(profile.page)
+
+  const biographies = profile.page.getByRole('dialog').locator('.pending__item .pending__body')
 
   await expect(biographies).toHaveCount(PROFILES.filter((one) => one.kind === 'bio').length)
   await expect(biographies.filter({ visible: true })).toHaveCount(0)

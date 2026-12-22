@@ -19,15 +19,15 @@ import org.springframework.stereotype.Component;
  * beside a town he typed by hand. A reading that asked {@code competitor.country_id} alone would
  * answer nothing for every member who picked his town out of the codebook - which is most of them and
  * all of the quiet ones - and „nothing" is not Serbia, so every one of them would be billed in euro.
- * {@code coalesce} over both is the reading {@link PaymentsDueApi} already does inline for the screen,
+ * {@code coalesce} over both is the reading {@link RosterApi} does inline for the screen Takmičari,
  * and its own cases reach the currency through a codebook town AND through a typed one for exactly
  * this reason.
  *
- * <p><b>WHO ASKS, and why {@link PaymentsDueApi} is not among them.</b> {@link BalanceBook} needs it
+ * <p><b>WHO ASKS, and why {@link RosterApi} is not among them.</b> {@link BalanceBook} needs it
  * to write a line in the right money and to sum the right rows; {@link MembershipInvoice} needs it to
  * read the right column of the price list; {@link PaymentApi} needs it to know what the moderator's
  * typed amount is in; and {@link MeWriteApi} needs it twice, before and after, to see whether a member
- * editing his own record has changed the money he is billed in. {@code PaymentsDueApi} already selects
+ * editing his own record has changed the money he is billed in. {@code RosterApi} already selects
  * the country for every row of its screen and hands it straight to {@link Currency#of}: asking here as
  * well would be one statement per row of a list, which is the thing {@code BalanceBook}'s own bulk
  * reading exists to avoid.

@@ -1,5 +1,5 @@
 /**
- * READING THE SCREENS OF THE FEE: „Moja članarina" and its slip, the administration's list of payments, and the body of a
+ * READING THE SCREENS OF THE FEE: „Moja članarina" and its slip, the screen Takmičari, and the body of a
  * request a press sent. Shared by `fee.e2e.ts` and `pricing.e2e.ts`, which run in two projects.
  *
  * <p><b>An amount is read as a figure and a money</b>, never compared as text, so a case says which number it expected and
@@ -9,7 +9,8 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import type { FeeMember } from './fee.ts'
 import { open, type Visit } from './opening.ts'
 import type { Person } from './portal.ts'
-import { literally } from './reading.ts'
+import { literally, theRowWith } from './reading.ts'
+import { theDueOn, theExpectedOnTheRoster, theRoster, theRosterTable, type Due } from './roster.ts'
 import { notMeasured, type State } from './stack.ts'
 import { shown } from './visits.ts'
 import { words } from './words.ts'
@@ -91,41 +92,24 @@ export function theCodesAmount(field: string | undefined): number {
   return Number(`${read[1] ?? ''}.${read[2] ?? ''}`)
 }
 
-/** The administration's list of payments (`verifikacija/uplate`), opened in a visit. */
-export async function thePayments(visit: Visit, state: State) {
-  await open(visit, `${state.portal}/sr/administracija/verifikacija/uplate`)
-  await shown(visit.page.getByRole('heading', { level: 2, name: anyYear('verification.paymentsSeason', false) }))
-}
-
-/** The table of those who owe, on the list of payments. */
-export const theOwing = (page: Page) =>
-  page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: words('verification.expected'), exact: true }) })
-
 /** The rows of a table that hold a text, in the order the table draws them. */
 export async function theOrderOf(table: Locator, text: string): Promise<string[]> {
   return (await table.getByRole('row').filter({ hasText: text }).allTextContents()).map((one) => one.replace(/\s+/g, ' ').trim())
 }
 
-export type Due = { competitorId: number; expected: number; currency: string }
-
-/** What the server says somebody owes, off the list of payments, or nothing where he is not on it. */
+/**
+ * What the server says somebody owes, off the roster, or nothing where he owes nothing for the season on sale (an account
+ * with no membership of it, `theDueOn`).
+ */
 export async function hisDue(admin: Person, member: FeeMember): Promise<Due | undefined> {
-  const read: unknown = (await admin.send('GET', '/api/payments')).json()
-  const accounts: unknown = typeof read === 'object' && read !== null && 'accounts' in read ? read.accounts : []
-  const found: unknown = (Array.isArray(accounts) ? accounts : []).find(
-    (one: unknown) => typeof one === 'object' && one !== null && 'firstName' in one && one.firstName === member.firstName,
-  )
-
-  return typeof found === 'object' && found !== null && 'competitorId' in found && 'expected' in found && 'currency' in found
-    ? { competitorId: Number(found.competitorId), expected: Number(found.expected), currency: String(found.currency) }
-    : undefined
+  return theDueOn(await theRoster(admin), member.firstName)
 }
 
 export async function hisDueOrNone(admin: Person, member: FeeMember): Promise<Due> {
   const due = await hisDue(admin, member)
 
   if (due === undefined) {
-    throw notMeasured(`${member.name} is not on the list of payments`)
+    throw notMeasured(`${member.name} does not owe the season on sale on the roster`)
   }
 
   return due
@@ -142,13 +126,9 @@ export function theBodyOf(request: { postDataJSON: () => unknown; postData: () =
   return { ...sent }
 }
 
-/** What a page says, as one list of amounts, where the row of a member on the list of payments says what he is expected to pay. */
+/** What the box of the membership of a member's row on the screen Takmičari says he is expected to pay, as a figure and a money. */
 export async function theExpectedOnTheList(page: Page, member: FeeMember): Promise<{ figure: number; currency: string }> {
-  const row = theOwing(page).getByRole('row').filter({ hasText: member.name })
+  const table = theRosterTable(page)
 
-  await expect(row, `the list of payments has no single row of ${member.name}`).toHaveCount(1)
-
-  const written = await row.locator('.activate__figure').textContent()
-
-  return anAmount((written ?? '').replace(/\s+/g, ' ').trim())
+  return anAmount(await theExpectedOnTheRoster(table, theRowWith(table, member.name)))
 }

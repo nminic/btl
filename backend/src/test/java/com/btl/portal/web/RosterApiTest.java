@@ -414,6 +414,62 @@ class RosterApiTest {
 		assertThat(row(roster, "Uros Uzalud").path("emailConfirmed").asBoolean()).isFalse();
 	}
 
+	/**
+	 * THE MONEY OF EVERY ROW IS HIS OWN: the currency of his country, the price and what he sends for the season on sale,
+	 * and the whole of his book in that currency. Moved here from the two lists of the old screens when they went (phase
+	 * 5d, PDL P7), because the book of a whole list ({@code BalanceBook.forEveryOneOf}), the price list and the currency
+	 * of a country are read for this list too, and those two lists were the only cases that read them for a list.
+	 *
+	 * <p><b>One member per way of being wrong, and each of them alone in his state.</b> Olga lives abroad and her book
+	 * is a net: thirty credited and thirty spent on her season, so a sum of what she earned answers thirty. Sara has no
+	 * line at all, so a book filled in with anything but nought for whoever has no line says so. Lina lives in Serbia and
+	 * her one line is in euro, a money no longer hers (a member who moved keeps his old lines, V38): with one group there
+	 * is no order of {@code group by} for the answer to depend on, so a reading that does not pick her own money answers
+	 * ten. And the price is read for both currencies, because the fee is charged on the euro side alone: a route that
+	 * never added it is caught by Olga, one that always did by Lina.
+	 *
+	 * <p><b>And the country arrives by both of its roads (V7)</b>: Lina typed her town and named Serbia beside it, Nada
+	 * lives in a Serbian town of the codebook. A reading of one road alone bills the other in euro.
+	 */
+	@Test
+	void theMoneyOfEachRowIsInHisOwnCurrencyAndHisBookIsTheWholeOfItInThatCurrency() throws Exception {
+		long lina = competitor("000008", "Lina", "Dinarska", "F", "", null, false);
+		db.sql("update competitor set place_id = null, city = 'Subotica',"
+				+ " country_id = (select id from country where code = 'RS') where id = ?").param(lina).update();
+		db.sql("update competitor set place_id = (select id from place where country_id ="
+				+ " (select id from country where code = 'RS') order by rank limit 1) where id = ?")
+				.param(ids.get("noAccount")).update();
+		db.sql("insert into balance_entry (competitor_id, amount, currency, reason, season, occurred_at,"
+						+ " recorded_by_name) values (?, 10.00, 'EUR', 'overpayment', 2027,"
+						+ " timestamptz '2026-10-19 10:00:00+00', 'Blagajnik Probni')")
+				.param(lina).update();
+
+		JsonNode roster = rosterFor(OVER_THE_PAYMENTS);
+
+		/* 26.11.2027: 2028 is on sale at the row „early” (`PaymentOutsideTheWindowTest` walks the edges of the rows). */
+		java.math.BigDecimal euro = priceOf("early", "eur");
+		java.math.BigDecimal dinars = priceOf("early", "rsd");
+		java.math.BigDecimal fee = priceOf("processing", "eur");
+
+		assertThat(fee.signum()).as("with no fee the euro row cannot tell the price from what he sends").isPositive();
+		assertThat(money(row(roster, "Olga Ostala"))).isEqualTo(List.of("EUR", euro, euro.add(fee), "0.00"));
+		assertThat(money(row(roster, "Sara Sveza"))).isEqualTo(List.of("EUR", euro, euro.add(fee), "0.00"));
+		assertThat(money(row(roster, "Lina Dinarska"))).isEqualTo(List.of("RSD", dinars, dinars, "0.00"));
+		assertThat(money(row(roster, "Nada Nalogic"))).isEqualTo(List.of("RSD", dinars, dinars, "0.00"));
+	}
+
+	/** The currency, the price, what he sends, and his balance, in that order; amounts compared by value. */
+	private static List<Object> money(JsonNode row) {
+		return List.of(row.path("currency").asString(), row.path("price").decimalValue().stripTrailingZeros(),
+				row.path("expected").decimalValue().stripTrailingZeros(),
+				row.path("balance").decimalValue().setScale(2).toPlainString());
+	}
+
+	private java.math.BigDecimal priceOf(String key, String column) {
+		return db.sql("select " + column + " from price_row where key = ?").param(key)
+				.query(java.math.BigDecimal.class).single().stripTrailingZeros();
+	}
+
 	private static Set<String> union(Set<String> one, Set<String> other) {
 		Set<String> both = new java.util.HashSet<>(one);
 		both.addAll(other);

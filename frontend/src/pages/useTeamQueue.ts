@@ -175,7 +175,7 @@ export function useTeamQueue(team: number): TheTeamsQueue {
         }
       } finally {
         /* In a `finally`, so a route that rejects outright still lets the next press in - the
-           same correction `admin/Payments.tsx` and `member/Membership.tsx` both carry. */
+           same correction `admin/RosterWindows.tsx` and `member/Membership.tsx` both carry. */
         outstanding.current = outstanding.current.filter((one) => !theSameRow(one, row))
         setActing((were) => were.filter((one) => !theSameRow(one, row)))
       }

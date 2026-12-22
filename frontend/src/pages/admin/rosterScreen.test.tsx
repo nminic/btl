@@ -769,7 +769,7 @@ describe('the actions of a row, through the routes of today', () => {
 
 describe('who is drawn the screen and its number', () => {
   it('gives the superadmin the item „Takmičari” with the number of people its work list holds', async () => {
-    renderAt('/sr/administracija/clanovi', 'superadmin')
+    renderAt('/sr/administracija/lige', 'superadmin')
 
     /* Found by its shape and then asked its number, so a count that is wrong fails on the number and not by waiting. */
     const item = await screen.findByRole('link', { name: /^Takmičari, \d+ na čekanju$/ })
@@ -780,9 +780,8 @@ describe('who is drawn the screen and its number', () => {
 
   it('gives the item no number while nobody needs anything', async () => {
     const server = serving(sample((rows) => rows.map((one) => ({ ...one, tasks: [] }))))
-    renderAt('/sr/administracija/clanovi', 'superadmin')
+    renderAt('/sr/administracija/lige', 'superadmin')
 
-    await screen.findByRole('table', { name: 'Članovi' })
     /* The item is drawn with nothing beside its name: „broj se pokazuje samo od 1 naviše” (owner, 19.12.2026). The
        public list of competitors in the header is called „Takmičari” as well, so the item is told by its address. */
     await waitFor(() => expect(document.querySelector(`a[href="${ADDRESS}"]`)).not.toBeNull())
@@ -800,13 +799,13 @@ describe('who is drawn the screen and its number', () => {
     clearResourceCache()
     const server = serverThat(() => null)
     renderAt(
-      '/sr/administracija/clanovi',
+      '/sr/administracija/lige',
       'moderator',
       null,
-      moderatorWith(['entity:members', 'queue:payments', 'queue:profiles']),
+      moderatorWith(['entity:leagues', 'entity:members', 'queue:payments', 'queue:profiles']),
     )
 
-    await screen.findByRole('table', { name: 'Članovi' })
+    await screen.findByRole('navigation', { name: 'Odeljak Podaci' })
 
     expect(screen.getAllByRole('link', { name: /^Takmičari/ }).map((one) => one.getAttribute('href'))).not.toContain(
       ADDRESS,
@@ -1427,6 +1426,46 @@ describe('phase 2: the four reasons, the reactivation, the history and the windo
 
     server.stop()
   }, SLOW)
+
+  /* A decision moves the work list, and the reader may leave the window by another way than „Zatvori” (a link, the button
+     Back), which is where the list was read again until now: so the decision itself drops it. The biography and the picture
+     are each decided, both ways, and a refusal that says the screen is behind reads it again as well. */
+  it.each([
+    ['approves the biography', 'Odobri', /Miloje Stanojlović/, 200],
+    ['hands the biography back', 'Odbij', /Miloje Stanojlović/, 200],
+    ['is told the text has changed', 'Odobri', /Miloje Stanojlović/, 409],
+  ])('reads the list again where the moderator %s, with the window still open', async (_, press, words, status) => {
+    const server = serving(
+      sample((rows) => rows.map((one) => (one.competitorId === 104 ? { ...one, memberNumber: '000010' } : one))),
+      (path) =>
+        path.startsWith('/api/verification/')
+          ? Response.json(status === 200 ? {} : { reason: 'Tekst je promenjen, pogledaj ga ponovo.' }, { status })
+          : null,
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await table()
+    await user.click(within(rowOf('Jovana Radić')).getByRole('button', { name: 'Odobri biografiju' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Moderacija profila: Jovana Radić' })
+
+    await within(sheet).findByText(words)
+    const reads = () => server.asked.filter((one) => one.path === '/api/roster').length
+    const before = reads()
+
+    await user.click(within(sheet).getByRole('button', { name: press }))
+
+    if (press === 'Odbij') {
+      await user.type(within(sheet).getByRole('textbox', { name: /Razlog/ }), 'Napiši o trčanju.')
+      await user.click(screen.getByRole('button', { name: 'Odbij uz ovaj razlog' }))
+    }
+
+    await waitFor(() => expect(reads()).toBeGreaterThan(before), { timeout: 5000 })
+    expect(screen.getByRole('dialog', { name: 'Moderacija profila: Jovana Radić' })).toBeVisible()
+
+    server.stop()
+  }, SLOW)
 })
 
 /** A line of a statement as `GET /api/statements/lines` answers it, about Milica unless the case says otherwise. */
@@ -1741,7 +1780,7 @@ describe('every way through the window of a statement (phase 3)', () => {
 
     let sheet = await theWindow(user)
 
-    expect(lineOf(sheet, 'DVA IMENJAKA').textContent).toContain('2 predloga')
+    expect(lineOf(sheet, 'DVA IMENJAKA').textContent).toContain('Petar Lazić · 000027 · Beograd; Stevan Ilić · 000003 · Niš')
     expect(within(lineOf(sheet, 'DVA IMENJAKA')).getByRole('button', { name: 'Potvrdi' })).toBeDisabled()
 
     await user.click(within(lineOf(sheet, 'ISTORIJA')).getByRole('button', { name: 'Potvrdi' }))
@@ -1753,10 +1792,10 @@ describe('every way through the window of a statement (phase 3)', () => {
 
     await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Ispravi' }))
     await user.type(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'), 'Milica')
-    expect(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Milica Tasić · bez broja' })).toBeVisible()
+    expect(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Milica Tasić · bez broja · Subotica' })).toBeVisible()
     await user.clear(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'))
     await user.type(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'), 'Petar')
-    await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Petar Lazić · 000027' }))
+    await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Petar Lazić · 000027 · Beograd' }))
 
     let decision = await theWindowNamed('Aktiviranje članstva, 2027')
 
@@ -1766,7 +1805,7 @@ describe('every way through the window of a statement (phase 3)', () => {
     sheet = await theWindowNamed('Import izvoda')
     await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Ispravi' }))
     await user.type(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'), 'Petar')
-    await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Petar Lazić · 000027' }))
+    await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Petar Lazić · 000027 · Beograd' }))
     decision = await theWindowNamed('Aktiviranje članstva, 2027')
     await user.click(within(decision).getByRole('button', { name: 'Aktiviraj' }))
     await screen.findByText('Uplata je upisana.')

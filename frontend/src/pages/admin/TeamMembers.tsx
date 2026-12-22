@@ -33,11 +33,11 @@ function labelOf(one: Competitor): string {
  *
  * <p><b>„Izbaci” asks „Da” or „Ne” first</b> (PDL P13, „[ODLUKE 23.11.2026 ...] (3) „Izbaci” pita „Da”/„Ne”
  * u istom redu, isto kao brisanje i storno”), and the question is the storno's own, copied with its guards:
- * `MemberRow.tsx`'s `yesOrNo` (`components/Prompt.tsx`, one way of saying yes, „Da”, and „Ne”), and the sheet
+ * the one the member's row had (`components/Prompt.tsx`, one way of saying yes, „Da”, and „Ne”), and the sheet
  * telling off every press while the request is out (`working`). „Ne” puts the question away and nothing is
  * sent; the answer closes it, and a refusal is said beside the panel as for „Dodaj člana”.
  *
- * <p><b>Without `MemberRow`'s second guard, the ref that holds a request to one at a time, and that is
+ * <p><b>Without the second guard of `RosterWindows.tsx` (`useOneAtATime`), the ref that holds a request to one at a time, and that is
  * measured.</b> Here „Da” is the one way to send, and `working` is set in the same press, so the next press
  * meets a sheet that answers nothing; the ref's `return` was never reached (coverage of PR 810), and the case
  * of „Da” pressed twice is held by `working` alone.
@@ -45,7 +45,7 @@ function labelOf(one: Competitor): string {
  * <p><b>„Dodaj člana” has the guard „Izbaci” does not need</b> (review of PR 810, medium 1): its press is not behind a
  * sheet that answers nothing while the request is out, so a second press met the box again and sent a second
  * POST, and the second answer (`heIsAlreadyInATeam`, or a 500) overwrote the sentence of the first, „Član je dodat u
- * tim.”. The ref that holds a request to one at a time and the state beside it are `MemberRow.tsx`'s and
+ * tim.”. The ref that holds a request to one at a time and the state beside it are
  * `DeleteSheet.tsx`'s (`outstanding`, `working`): the ref because two presses of one event see the same render, the
  * state because the reader is told the request is out.
  *

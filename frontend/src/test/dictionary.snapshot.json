@@ -772,11 +772,6 @@
       "city": "Mesto",
       "races": "Trke",
       "points": "Bodovi"
-    },
-    "count": {
-      "one": "{count} takmičar",
-      "few": "{count} takmičara",
-      "other": "{count} takmičara"
     }
   },
   "profile": {
@@ -1363,37 +1358,13 @@
     "limitNote": "Na vremenskoj trci vreme je ograničenje trke.",
     "placeSave": "Odobri sa ovom trkom",
     "statement": {
-      "title": "Izvod iz banke",
       "choose": "Izaberi PDF izvoda",
-      "taking": "Čitam izvod {name}…",
       "taken": "Izvod broj {number} od {dated} je učitan. Ništa se ne knjiži samo od sebe. Uplate koje čekaju tvoju potvrdu: {waiting}, a među njima je pouzdano uparenih: {reliable}. Uplate koje su već bile evidentirane: {already}.",
       "notUnderstood": "Izvod je primljen. Osveži stranu da vidiš proknjižene stavke.",
-      "wrongKind": "Izvod mora biti PDF.",
-      "bookedLine": "Već proknjiženo: {whose}, {amount}",
-      "alreadyLine": "Već evidentirano: {whose}, sezona {season}",
-      "candidate": "{whose} ({number}), {city}",
-      "candidateWithoutNumber": "{whose}, {city}",
-      "waitingTitle": "Uplate sa izvoda koje čekaju potvrdu",
-      "waitingNone": "Nijedna uplata sa izvoda ne čeka potvrdu.",
-      "columns": {
-        "payer": "Uplatilac",
-        "amount": "Iznos",
-        "purpose": "Svrha",
-        "why": "Zašto čeka",
-        "suggestion": "Predlog ili drugi član",
-        "act": "Potvrda"
-      },
-      "payerAccount": "Račun {account}",
-      "onTheStatement": "Izvod broj {number} od {dated}",
-      "paymentCode": "Šifra plaćanja {code}",
-      "reference": "Poziv na broj {reference}",
-      "confirmFor": "Potvrdi: {whose}",
       "setAside": "Nije članarina",
       "setAsideRefused": {
         "theStatementLineIsSettled": "Ova stavka izvoda je već zatvorena. Osveži stranicu."
       },
-      "opened": "Otvoren je red za uplatu sa izvoda: {payer}, {amount}. Proveri iznos i pritisni Aktiviraj.",
-      "showEverybody": "Prikaži sve",
       "why": {
         "noReference": "Uplata nema poziv na broj.",
         "unknownReference": "Poziv na broj ne imenuje nijednog člana.",
@@ -1416,22 +1387,19 @@
         "theFileIsNotAStatement": "Ovo nije izvod AIK banke.",
         "theStatementIsOfAnotherAccount": "Ovo je izvod drugog računa. Portal čita samo izvod računa 105-0000000003284-71."
       },
-      "member": "Član za ovu uplatu",
-      "confirmTip": "Potvrdi: otvara članov red sa upisanim iznosom",
-      "detailsShow": "Prikaži podatke uplate",
-      "detailsHide": "Sakrij podatke uplate",
-      "jumpStatement": "Izvod",
+      "reference": "Poziv na broj {reference}",
+      "paymentCode": "Šifra plaćanja {code}",
+      "payerAccount": "Račun {account}",
+      "onTheStatement": "Izvod broj {number} od {dated}",
+      "columns": {
+        "purpose": "Svrha"
+      },
       "choice": {
         "byName": "predlog po imenu uplatioca",
         "byReference": "predlog po pozivu na broj",
-        "another": "drugi član",
-        "none": "nema predloga",
-        "byNameNotChosen": "predlog po imenu uplatioca nije izabran",
-        "byReferenceNotChosen": "predlog po pozivu na broj nije izabran",
         "severalNotChosen": "{count} predloga po imenu, nijedan nije izabran",
         "unoffered": "predlog: {whose}"
-      },
-      "creditedLine": "Upisano u balans: {whose}, {amount}"
+      }
     },
     "reasonNeeded": "Upiši razlog."
   },
@@ -1442,11 +1410,6 @@
     "members": "Članovi",
     "events": "Događaji",
     "memberColumns": {
-      "name": "Ime i prezime",
-      "town": "Mesto",
-      "basis": "Osnov",
-      "seasons": "Sezone",
-      "options": "Opcije",
       "viber": "Viber"
     },
     "basisWord": {
@@ -1454,14 +1417,6 @@
       "balance": "Balans",
       "feeExemptM": "Oslobođen",
       "feeExemptF": "Oslobođena"
-    },
-    "basisNone": "Bez članstva u ovoj sezoni",
-    "seasonsOf": "Sezone, {name}: {season}",
-    "memberFilter": "Članstvo",
-    "memberFilterValue": {
-      "active": "Aktivni",
-      "inactive": "Neaktivni",
-      "all": "Svi"
     },
     "pricing": "Cenovnik",
     "ranking": "Pravo rangiranja",
@@ -1488,7 +1443,6 @@
       "notDeleted": "Trka {name} ({date}) nije obrisana"
     },
     "searchEvents": "Naziv ili mesto",
-    "searchMembersShort": "Ime ili broj",
     "showing": "Prikazano: {count}",
     "ofMany": "od {count} ukupno. Suzi pretragu da vidiš ostale.",
     "change": "Izmeni",
@@ -1758,29 +1712,19 @@
       "theAccountAdministers": "Ovaj nalog je administrator portala i ne briše se odavde."
     },
     "memberGone": "Član je obrisan.",
-    "memberDeleteAsk": "Obriši člana?",
     "registrationDeleteAsk": "Obriši prijavu?",
     "registrationDeleteFinal": "Ovo ne može da se vrati.",
     "registrationGone": "Prijava je obrisana.",
-    "recordPayment": "Upiši uplatu",
     "paymentRecorded": "Uplata je upisana.",
-    "sendNewInvitation": "Pošalji novu pozivnicu",
     "invitationSent": "Nova pozivnica je poslata na {email}. Prethodni link više ne važi.",
     "invitationSentSomewhere": "Nova pozivnica je poslata. Prethodni link više ne važi.",
     "invitationNotNeeded": "Član je već postavio lozinku.",
     "invitationNoAccount": "Član nema nalog na portalu.",
     "invitationNotSent": "Pozivnica nije poslata. Pokušaj ponovo za koji minut.",
-    "cancelMembership": "Storniraj",
     "changeToExemption": "Promeni osnov u oslobođenje",
     "withoutTheRightToRank": "bez prava rangiranja",
     "pastSeasonsCannotBeChanged": "Prošle sezone se trenutno ne mogu menjati. Pokušaj ponovo za koji minut.",
-    "askCancel": {
-      "payment": "Storniraj uplatu za sezonu {season}?",
-      "feeExempt": "Storniraj oslobođenje za sezonu {season}?",
-      "balance": "Storniraj aktivaciju iz balansa za sezonu {season}?"
-    },
     "askChangeToExemption": "Promeni osnov u oslobođenje za sezonu {season}? Zapis o uplati se briše.",
-    "membershipCancelled": "Članstvo je stornirano.",
     "askGrantExemption": "Odobri oslobođenje od članarine za sezonu {season}?",
     "exemptionGranted": "Oslobođenje je upisano.",
     "basisChanged": "Osnov članstva je promenjen.",
@@ -1795,8 +1739,6 @@
       "theReasonIsNotExplained": "Za drugi razlog upiši obrazloženje.",
       "theNoteIsTooLong": "Napomena je predugačka. Skrati je na najviše 500 znakova."
     },
-    "editMember": "Izmeni podatke",
-    "editMemberNamed": "Izmeni podatke: {name}",
     "sponsors": "Sponzori",
     "sponsorLogo": "Logo",
     "sponsorMain": "Glavni",
@@ -1818,7 +1760,8 @@
       "theNameIsTooLong": "Naziv sme da ima najviše 80 karaktera.",
       "theLinkIsNotALink": "Link nije ispravna veb adresa. Mora da počinje sa http:// ili https://.",
       "theDescriptionIsTooLong": "Opis sme da ima najviše 200 karaktera."
-    }
+    },
+    "recordPayment": "Upiši uplatu"
   },
   "ducats": {
     "title": "Dukati",
@@ -1956,33 +1899,14 @@
     "foldCard": "Sakrij",
     "foldCardNamed": "Sakrij: {name}",
     "refusedCardNamed": "Odgovor za \"{name}\" nije prihvaćen. Otvori karticu.",
-    "title": "Verifikacija",
     "shortCount": "Jedan izvor podataka nije dostupan, pa neki brojevi mogu biti manji od stvarnih. Osveži stranu; ako se ponovi, prijavi grešku.",
     "empty": "Nema nijedne stavke na čekanju.",
-    "approveAll": "Odobri sve",
-    "approveAllAsk": {
-      "one": "Odobriti {count} stavku? Ovo se ne može opozvati.",
-      "few": "Odobriti {count} stavke? Ovo se ne može opozvati.",
-      "other": "Odobriti {count} stavki? Ovo se ne može opozvati."
-    },
-    "approveAllAskTeams": {
-      "one": "U redu čeka {count} stavka. Odobriti sve što se može odobriti? Ovo se ne može opozvati.",
-      "few": "U redu čekaju {count} stavke. Odobriti sve što se može odobriti? Ovo se ne može opozvati.",
-      "other": "U redu čeka {count} stavki. Odobriti sve što se može odobriti? Ovo se ne može opozvati."
-    },
     "subject": "Predmet",
     "teamChange": "Izmena postojećeg tima",
     "teamChangeOf": "Izmena tima \"{name}\"",
     "teamLogo": "Logo tima",
     "sentByAnonymous": "Prijavio posetilac bez naloga",
-    "paymentsSeason": "Nisu članovi za sezonu {season}",
-    "paymentsSearch": "Pretraga po članskom broju, imenu ili prezimenu",
-    "paymentsNobodyDue": "Svi nalozi imaju članstvo za ovu sezonu.",
-    "paymentsNoSearchHit": "Nijedan nalog ne odgovara ovoj pretrazi.",
-    "expected": "Očekivan iznos",
-    "paid": "Uplaćeno",
     "paidIn": "Uplaćeno ({currency})",
-    "balanceColumn": "Balans",
     "activate": "Aktiviraj",
     "amountNotRead": "Iznos unesi samo ciframa, bez tačaka i zareza.",
     "includeBalance": "uključi balans ({amount})",
@@ -2047,20 +1971,13 @@
     "bioReturned": "Tekst o sebi je vraćen",
     "photoReturned": "Profilna slika je vraćena",
     "noRecipient": "Ova stavka nema člana kome bi stigao odgovor, pa se ne može odbiti. Odobri je ili prijavi grešku.",
-    "approveAllDone": {
-      "one": "Rešena je {count} stavka.",
-      "few": "Rešene su {count} stavke.",
-      "other": "Rešeno je {count} stavki."
-    },
     "teamTaken": "Tim pod ovim nazivom, ili pod nazivom koji daje istu adresu, već postoji u ligi. Ispravi naziv ili odbij predlog.",
     "teamNoAddress": "Od ovog naziva se ne može napraviti adresa strane tima. Ispravi naziv tako da ima bar jedno slovo naše abecede ili ćirilice, ili cifru, ili odbij predlog.",
     "teamIncomplete": "Naziv, mesto i država moraju biti popunjeni da bi tim mogao da nastane.",
     "teamNoMember": "Ovaj predlog nema člana koji ga je poslao.",
-    "paymentsJump": "Nisu članovi",
     "wholeText": "Prikaži ceo tekst",
     "foldText": "Sakrij ceo tekst",
-    "approveAllSkips": "Preskače kartice čiji sadržaj nije viđen",
-    "correcting": "Ispravka je otvorena: važi samo \"Odobri sa ispravkom\", a \"Odobri sve\" ovaj predlog preskače",
+    "correcting": "Ispravka je otvorena: važi samo \"Odobri sa ispravkom\"",
     "keys": {
       "lineCard": "kartica",
       "linePicture": "slika",
@@ -2495,7 +2412,6 @@
     "lineNotAFee": "Nije članarina",
     "lineSeason": "Sezona {season}",
     "lineNobody": "Bez predloga",
-    "lineSeveral": "{count} predloga",
     "withoutNumber": "bez broja",
     "linesNone": "Nijedna uplata sa izvoda ne čeka potvrdu.",
     "groupOutcome": "Proknjiženo: {booked}. Nije proknjiženo: {other}.",
