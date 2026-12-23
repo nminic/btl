@@ -1,7 +1,12 @@
 import {
   baseKeymap,
   chainCommands,
+  deleteSelection,
+  joinBackward,
+  joinForward,
   newlineInCode,
+  selectNodeBackward,
+  selectNodeForward,
   setBlockType,
   toggleMark,
 } from 'prosemirror-commands'
@@ -15,7 +20,8 @@ import { fromMarkdown, isBlank, NEITHER, read, toMarkdown, type Can } from './co
 import { canOf, guarded, keeping, withRoomBehind, writtenOf } from './keep'
 import { mailsShown } from './mails'
 import { linkableAddress, schema } from './schema'
-import { besideBlock } from './table'
+import { besideBlock, meetsWhole, towardsTable } from './table'
+import { asCell } from './tableText'
 
 /*
  * WHAT THE BUTTONS AND THE KEYS OF THE EDITOR DO, without a screen, so each of them can be asked
@@ -311,7 +317,7 @@ function withTables(text: string): string {
       }
 
       const [first, ...rest] = run.map(
-        (pieces) => `|${pieces.map((words) => ` ${words.replaceAll('|', '/').trim()} `).join('|')}|`,
+        (pieces) => `|${pieces.map(asCell).join('|')}|`,
       )
 
       return ['', first, `|${'---|'.repeat(head.length)}`, ...rest]
@@ -398,13 +404,51 @@ export const enterBesideBlock: Command = (state, dispatch) => {
   return true
 }
 
-/** The keys of a table and of a drawing that are selected. Asked before the keys below, and none of them
- *  does a thing elsewhere. */
+/** The keys of a table and of a drawing that are selected, or stand beside the cursor. Asked before the keys
+ *  below, and none of them does a thing elsewhere. */
 const BESIDE_BLOCKS = keymap({
   Enter: enterBesideBlock,
   ArrowUp: besideBlock(-1),
   ArrowDown: besideBlock(1),
+  ...pressedAs(baseKeymap.Backspace, towardsTable(-1)),
+  ...pressedAs(baseKeymap.Delete, towardsTable(1)),
 })
+
+/**
+ * What the browser is about to do by itself, done here where it meets a table or a drawing: a deletion, and
+ * words written over what is selected.
+ *
+ * A keyboard of a telephone presses no key: it says what it deletes or writes, and the browser does it. Beside
+ * an element that cannot be written in, or over one, no two browsers do the same thing. One took two tables and
+ * the end of a list for one letter, and put a word before the table that stood above the selected one. Nothing
+ * where only words are met, or where it is something else that is asked.
+ */
+export function insteadOfBrowser(state: EditorState, inputType: string, data: string | null): Command | null {
+  const [, way] = /^delete.*(Backward|Forward)$/.exec(inputType) ?? []
+  const by = way === 'Backward' ? -1 : 1
+
+  if (inputType === 'insertText' && data !== null && !state.selection.empty && meetsWhole(state, by)) {
+    return ({ tr }, dispatch) => {
+      dispatch?.(tr.insertText(data).scrollIntoView())
+
+      return true
+    }
+  }
+
+  if (way === undefined || !meetsWhole(state, by)) {
+    return null
+  }
+
+  return by === -1
+    ? chainCommands(deleteSelection, towardsTable(by), joinBackward, selectNodeBackward)
+    : chainCommands(deleteSelection, towardsTable(by), joinForward, selectNodeForward)
+}
+
+/** The command, by every key and with every key held beside it by which the editor's own is pressed: with
+ *  Ctrl, with Shift, and by the names a Mac has for the two. */
+function pressedAs(own: Command | undefined, command: Command): Record<string, Command> {
+  return Object.fromEntries(Object.entries(baseKeymap).flatMap(([key, one]) => (one === own ? [[key, command]] : [])))
+}
 
 /** The keys, beside the ones every ProseMirror editor has. Tab is not one of them: it leaves the
  *  editor, as it leaves every other field, so nobody is trapped in it (WCAG 2.2 SC 2.1.2). */

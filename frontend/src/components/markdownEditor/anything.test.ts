@@ -7,34 +7,39 @@ import { at, must } from '../../test/at'
 import serbian from '../../test/mock/pages.json'
 import { meaningOfDoc, meaningOfText, oneOf, randomText, seeded } from '../../test/randomText'
 import { SLOW } from '../../test/slow'
-import { bold, copied, drop, enterBesideDrawing, heading, lineBreak, list, paste, splitItem, stateFor } from './commands'
-import { NEITHER, read, type Can } from './convert'
+import { blocksOf } from '../markdownText'
+import { bold, copied, dropped, enterBesideBlock, heading, insteadOfBrowser, lineBreak, list, paste, splitItem, stateFor } from './commands'
+import { isBlank, NEITHER, read, type Can } from './convert'
 import { drawingsOf, guarded, move, writtenOf } from './keep'
 import english from './pagesInEnglish.json'
+import { sourceOf } from './schema'
+import { besideBlock, putTable, roomAfter, selectedTable, takeTable, towardsTable } from './table'
 import {
-  acrossRows,
   addColumn,
   addRow,
-  cellOfCursor,
   deleteColumn,
   deleteRow,
-  edgeOfCell,
-  enterCell,
-  insertTable,
-  isCell,
-  regular,
-  step,
-} from './table'
+  gridIn,
+  isEmpty,
+  isTable,
+  NEW_TABLE,
+  widthOf,
+  withWords,
+  writeGrid,
+  type Grid,
+} from './tableText'
 
 /*
  * ANYTHING DONE OVER ANYTHING SELECTED, and what has to be true after each of them.
  *
  * The cases beside this one name what they do. This one does not know: it takes a text, selects
- * something in it (words, a cell, a row, a table, from a paragraph into a table, over a drawing,
+ * something in it (words, a table, from a paragraph to one behind a table, over a drawing,
  * everything), does something, and asks the same few questions each time. It is the generator of the
  * review of PR 977, which found by it a table cut in two by an arrow and a row left a cell short, and
  * it runs over every section of every written page in both languages, over texts nobody would write
- * and over short ones where every kind of block stands beside every other. It is only ever widened.
+ * and over short ones where every kind of block stands beside every other. It is only ever widened: since
+ * the third round a table is one block, so what was done in its cells is done in its window, and what
+ * a keyboard of a telephone does with no key at all is done to every selection.
  *
  * The numbers come from a seed, so what fails here fails the same way again, and the failure says
  * the text and everything that was done to it.
@@ -72,10 +77,24 @@ function blocks(random: () => number): string {
 
 /** What is done, and what it may do: `reads` changes no character of the text, `shapes` changes
  *  how the words stand and not one of them, `writes` changes what is selected and nothing outside
- *  it, `table` is asked of the table itself, and `free` puts words where the selection is not or
+ *  it, `edges` does so too and with nothing selected joins what stands on both sides of the cursor,
+ *  `table` changes one table and no other block, and `free` puts words where the selection is not or
  *  brings a text back. */
-type Kind = 'reads' | 'shapes' | 'writes' | 'table' | 'free'
+type Kind = 'reads' | 'shapes' | 'writes' | 'edges' | 'table' | 'free'
 type Done = { kind: Kind; act: (state: EditorState, random: () => number) => EditorState; name: string }
+
+/** Where the tables of a document stand. */
+function placesOf(doc: Node): number[] {
+  const found: number[] = []
+
+  doc.forEach((block, place) => {
+    if (block.type.name === 'table') {
+      found.push(place)
+    }
+  })
+
+  return found
+}
 
 /** The state a command leaves, the first of several that does something. */
 const ran = (...commands: Command[]) => (state: EditorState) => {
@@ -91,11 +110,22 @@ const ran = (...commands: Command[]) => (state: EditorState) => {
 }
 
 const key = (name: 'Backspace' | 'Delete' | 'Enter'): Command => must(baseKeymap[name], name)
-const inCell = (made: typeof addRow) => (state: EditorState) => {
-  const place = cellOfCursor(state)
+const pressed = (name: 'Backspace' | 'Delete', by: 1 | -1) => ran(towardsTable(by), key(name))
 
-  return place === null ? state : change(state, made(state, place))
+/** What the window of a table does, to one of the tables of the text. */
+const inWindow = (made: (grid: Grid, random: () => number) => Grid) => (state: EditorState, random: () => number) => {
+  const tables = placesOf(state.doc)
+
+  if (tables.length === 0) {
+    return state
+  }
+
+  const place = oneOf(random, tables)
+  const written = writeGrid(made(gridIn(sourceOf(must(state.doc.nodeAt(place), 'the table'))), random))
+
+  return isEmpty(gridIn(written)) ? state : change(state, putTable(state, place, written))
 }
+const some = (random: () => number, many: number) => Math.floor(random() * many)
 
 const ACTS: readonly Done[] = [
   { name: 'type', kind: 'writes', act: (state, random) => change(state, state.tr.insertText(oneOf(random, ['Q', '|', 'a']))) },
@@ -119,27 +149,92 @@ const ACTS: readonly Done[] = [
     },
   },
   { name: 'paste', kind: 'writes', act: (state, random) => change(state, paste(state, oneOf(random, PASTES), undefined).tr) },
-  { name: 'Backspace', kind: 'writes', act: ran(edgeOfCell('start'), key('Backspace')) },
-  { name: 'Delete', kind: 'writes', act: ran(edgeOfCell('end'), key('Delete')) },
-  { name: 'Enter', kind: 'writes', act: ran(enterCell, enterBesideDrawing, splitItem, key('Enter')) },
-  { name: 'Shift+Enter', kind: 'writes', act: (state) => (cellOfCursor(state) === null ? ran(lineBreak)(state) : state) },
+  { name: 'Backspace', kind: 'edges', act: pressed('Backspace', -1) },
+  { name: 'Delete', kind: 'edges', act: pressed('Delete', 1) },
+  ...(['Backward', 'Forward'] as const).map((way): Done => ({
+    name: `a telephone deletes ${way.toLowerCase()}`,
+    kind: 'edges',
+    act: (state) => ran(insteadOfBrowser(state, `deleteContent${way}`, null) ?? (() => false))(state),
+  })),
+  {
+    name: 'a telephone writes with no key',
+    kind: 'writes',
+    act: (state) => ran(insteadOfBrowser(state, 'insertText', 'w') ?? (() => false))(state),
+  },
+  {
+    name: 'a telephone puts a word together',
+    kind: 'writes',
+    act: (state) => {
+      const room = ran(roomAfter)(state)
+
+      return change(room, room.tr.insertText('w'))
+    },
+  },
+  {
+    name: 'a browser takes a table nobody selected',
+    kind: 'reads',
+    act: (state, random) => {
+      const { from, to } = state.selection
+      const others = placesOf(state.doc).filter((place) => place < from || place >= to)
+      const place = others.length === 0 ? null : oneOf(random, others)
+
+      return place === null ? state : change(state, state.tr.delete(place, place + 1))
+    },
+  },
+  { name: 'Enter', kind: 'writes', act: ran(enterBesideBlock, splitItem, key('Enter')) },
+  { name: 'Shift+Enter', kind: 'writes', act: ran(lineBreak) },
+  {
+    name: 'let go from outside',
+    kind: 'free',
+    act: (state, random) =>
+      change(state, dropped(state, some(random, state.doc.content.size + 1), oneOf(random, PASTES), undefined).tr),
+  },
   {
     name: 'drag',
     kind: 'free',
     act: (state, random) => {
-      const target = Math.floor(random() * (state.doc.content.size + 1))
-      const tr = drop(state, target, state.selection.content(), random() < 0.5)
+      const target = some(random, state.doc.content.size + 1)
+      const taken = state.selection.content()
+      const tr = state.tr.deleteSelection()
 
-      return tr === null ? state : change(state, tr)
+      return change(state, tr.replaceRange(tr.mapping.map(target), tr.mapping.map(target), taken))
     },
   },
   { name: 'undo', kind: 'free', act: ran(undo) },
   { name: 'redo', kind: 'free', act: ran(redo) },
-  { name: 'add a row', kind: 'table', act: inCell(addRow) },
-  { name: 'add a column', kind: 'table', act: inCell(addColumn) },
-  { name: 'delete a row', kind: 'table', act: inCell(deleteRow) },
-  { name: 'delete a column', kind: 'table', act: inCell(deleteColumn) },
-  { name: 'new table', kind: 'shapes', act: ran(insertTable) },
+  { name: 'add a row', kind: 'table', act: inWindow((grid, random) => addRow(grid, some(random, grid.rows.length))) },
+  { name: 'add a column', kind: 'table', act: inWindow((grid, random) => addColumn(grid, some(random, widthOf(grid)))) },
+  {
+    name: 'delete a row',
+    kind: 'table',
+    act: inWindow((grid, random) => (grid.rows.length === 1 ? grid : deleteRow(grid, some(random, grid.rows.length)))),
+  },
+  {
+    name: 'delete a column',
+    kind: 'table',
+    act: inWindow((grid, random) => (widthOf(grid) === 1 ? grid : deleteColumn(grid, some(random, widthOf(grid))))),
+  },
+  {
+    name: 'write a cell',
+    kind: 'table',
+    act: inWindow((grid, random) =>
+      withWords(grid, { row: some(random, grid.rows.length), column: some(random, widthOf(grid)) }, oneOf(random, PASTES)),
+    ),
+  },
+  {
+    name: 'delete the table',
+    kind: 'table',
+    act: (state, random) => {
+      const tables = placesOf(state.doc)
+
+      return tables.length === 0 ? state : change(state, takeTable(state, oneOf(random, tables)))
+    },
+  },
+  {
+    name: 'new table',
+    kind: 'table',
+    act: (state, random) => change(state, putTable(state, null, writeGrid(withWords(gridIn(NEW_TABLE), { row: some(random, 3), column: 1 }, 'novo')))),
+  },
   { name: 'list', kind: 'shapes', act: ran(list) },
   { name: 'heading', kind: 'shapes', act: ran(heading) },
   { name: 'bold', kind: 'shapes', act: ran(bold) },
@@ -153,13 +248,11 @@ const ACTS: readonly Done[] = [
       return moved === null ? state : change(state, moved.tr)
     },
   },
-  { name: 'up', kind: 'reads', act: ran(acrossRows(-1, () => true)) },
-  { name: 'down', kind: 'reads', act: ran(acrossRows(1, () => true)) },
-  { name: 'Tab', kind: 'reads', act: ran(step(1)) },
-  { name: 'Shift+Tab', kind: 'reads', act: ran(step(-1)) },
+  { name: 'up', kind: 'reads', act: ran(besideBlock(-1)) },
+  { name: 'down', kind: 'reads', act: ran(besideBlock(1)) },
 ]
 
-/** Something selected: words from anywhere to anywhere, a block of any kind down to a cell, or all. */
+/** Something selected: words from anywhere to anywhere, a block of any kind or all. */
 function selected(state: EditorState, random: () => number): EditorState {
   const { doc } = state
   const kind = random()
@@ -187,34 +280,27 @@ function selected(state: EditorState, random: () => number): EditorState {
   )
 }
 
-const wordsOf = (doc: Node, from = 0, to = doc.content.size) => doc.textBetween(from, to, '', '')
+/** The words of a document, a table as the lines it is. */
+const wordsOf = (doc: Node, from = 0, to = doc.content.size) =>
+  doc.textBetween(from, to, '', (leaf) => (leaf.type.name === 'table' ? sourceOf(leaf) : ''))
 
-/** The cells of a table: how many there are in a row, and the words of each that what was selected
- *  does not touch. */
-function untouchedCells(table: Node, place: number, from: number, to: number): (string | null)[][] {
-  return table.children.map((_, row) =>
-    table.child(row).children.map((cell, column) => {
-      const above = table.children.slice(0, row).reduce((size, one) => size + one.nodeSize, 0)
-      const left = table.child(row).children.slice(0, column).reduce((size, one) => size + one.nodeSize, 0)
-      const start = place + 3 + above + left
+const blocksBeside = (doc: Node) => doc.children.filter((block) => block.type.name !== 'table' && !isBlank(block))
+const tablesOf = (doc: Node) => doc.children.filter((block) => block.type.name === 'table').map(sourceOf)
 
-      return start <= to && from <= start + cell.content.size ? null : cell.textContent
-    }),
-  )
+/** The tables that are in the first and not in the second, each counted as many times as it stands. */
+function gone(first: readonly string[], second: readonly string[]): string[] {
+  const left = [...second]
+
+  return first.filter((one) => {
+    const found = left.indexOf(one)
+
+    if (found !== -1) {
+      left.splice(found, 1)
+    }
+
+    return found === -1
+  })
 }
-
-/** Whether one of the tables still has every one of those cells where it was. */
-function holds(tables: readonly Node[], cells: readonly (readonly (string | null)[])[]): boolean {
-  return tables.some(
-    (table) =>
-      table.child(0).childCount === at(cells, 0).length &&
-      cells.every((row, line) =>
-        row.every((words, column) => words === null || table.maybeChild(line)?.maybeChild(column)?.textContent === words),
-      ),
-  )
-}
-
-const tablesOf = (doc: Node) => doc.children.filter((block) => block.type.name === 'table')
 
 /** What is not as it has to be after something was done, or nothing. */
 function wrong(before: EditorState, after: EditorState, { kind, name }: Done): string | null {
@@ -225,8 +311,8 @@ function wrong(before: EditorState, after: EditorState, { kind, name }: Done): s
 
   after.doc.check()
 
-  if (!regular(after.doc)) {
-    return 'a row of a table is a cell short'
+  if (!tablesOf(after.doc).every((source) => isTable(source) && blocksOf(source).length === 1)) {
+    return 'a table is no longer one'
   }
 
   if (!back && ((was > 0 && now === 0) || now > Math.max(1, was))) {
@@ -235,16 +321,6 @@ function wrong(before: EditorState, after: EditorState, { kind, name }: Done): s
 
   if (after.doc.lastChild?.type.name === 'table' || after.doc.lastChild?.type.name === 'drawing') {
     return 'there is nowhere to write at the end'
-  }
-
-  let bar = false
-
-  after.doc.descendants((node) => {
-    bar ||= isCell(node) && node.textContent.includes('|')
-  })
-
-  if (bar) {
-    return 'a cell holds a bar'
   }
 
   if (kind === 'reads' && writtenOf(after) !== writtenOf(before)) {
@@ -256,23 +332,30 @@ function wrong(before: EditorState, after: EditorState, { kind, name }: Done): s
     return 'words changed where only their shape was asked to'
   }
 
-  if (kind === 'writes' && !(said.startsWith(wordsOf(before.doc, 0, from)) && said.endsWith(wordsOf(before.doc, to)))) {
+  if ((kind === 'writes' || kind === 'edges') && !(said.startsWith(wordsOf(before.doc, 0, from)) && said.endsWith(wordsOf(before.doc, to)))) {
     return 'words outside what was selected changed'
   }
 
-  if (kind === 'free' || kind === 'table') {
-    return null
+  const lost = gone(tablesOf(before.doc), tablesOf(after.doc))
+  const chosen = selectedTable(before) !== null
+
+  if (kind === 'edges' && before.selection.empty && lost.length > 0) {
+    return 'a table nobody selected was deleted'
   }
 
-  let lost = false
+  if (chosen && name !== 'paste' && (kind === 'writes' && name !== 'delete') && lost.length > 0) {
+    return 'a table went because something was typed'
+  }
 
-  before.doc.forEach((block, place) => {
-    if (block.type.name === 'table' && !(from <= place && place + block.nodeSize <= to)) {
-      lost ||= !holds(tablesOf(after.doc), untouchedCells(block, place, from, to))
+  if (kind === 'table') {
+    const others = blocksBeside(before.doc)
+
+    if (lost.length > 1 || others.length !== blocksBeside(after.doc).length || !others.every((one, index) => at(blocksBeside(after.doc), index).eq(one))) {
+      return 'what was done to one table changed something else'
     }
-  })
+  }
 
-  return lost ? 'a cell nobody selected is not where it was' : null
+  return null
 }
 
 /** Eight things done to a text one after another, and what went wrong with it. */
@@ -327,36 +410,28 @@ describe('anything done over anything selected', { timeout: SLOW }, () => {
   })
 })
 
-describe('an arrow down from the last row of a table, or up from its head', () => {
-  it('changes no character, wherever above or under it the selection began, in every section', { timeout: SLOW }, () => {
+describe('one key at the edge of the words beside a table, and what a telephone does there with none', { timeout: SLOW }, () => {
+  it('changes no character and no table, at both edges of every block of every section', () => {
     let tried = 0
 
-    for (const text of SECTIONS) {
+    for (const text of [...SECTIONS, ...Array.from({ length: 300 }, (_, seed) => blocks(seeded(seed + 7)))]) {
       const state = open(text)
-      const tables: { from: number; to: number }[] = []
-      const words: number[] = []
 
-      state.doc.descendants((node, place, parent) => {
-        if (node.type.name === 'table') {
-          tables.push({ from: place + 4, to: place + node.nodeSize - 3 })
-        } else if (node.isTextblock && parent !== null && !isCell(node)) {
-          words.push(place + 1)
-        }
-      })
+      for (const place of placesOf(state.doc)) {
+        for (const [edge, act] of [[place - 1, pressed('Delete', 1)], [place + 2, pressed('Backspace', -1)]] as const) {
+          const $edge = state.doc.resolve(Math.max(0, Math.min(edge, state.doc.content.size)))
 
-      for (const { from, to } of tables) {
-        for (const anchor of words) {
-          for (const [head, by] of [[from, -1], [to, 1]] as const) {
-            const chosen = state.apply(state.tr.setSelection(TextSelection.create(state.doc, anchor, head)))
-
-            tried += 1
-            expect(writtenOf(ran(acrossRows(by, () => true))(chosen))).toBe(text)
+          if ($edge.depth !== 1) {
+            continue
           }
+
+          tried += 1
+          expect(writtenOf(act(state.apply(state.tr.setSelection(TextSelection.create(state.doc, $edge.pos)))))).toBe(text)
         }
       }
     }
 
-    expect(tried).toBeGreaterThan(400)
+    expect(tried).toBeGreaterThan(200)
   })
 })
 

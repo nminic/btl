@@ -8,7 +8,8 @@ import { stateFor } from './commands'
 import { NEITHER, type Can } from './convert'
 import { guarded, writtenOf } from './keep'
 import english from './pagesInEnglish.json'
-import { isCell } from './table'
+import { putTable } from './table'
+import { gridIn, withWords, writeGrid } from './tableText'
 
 /*
  * A TEXT THAT SOMEBODY DID NOT TOUCH COMES OUT OF THE EDITOR CHARACTER FOR CHARACTER.
@@ -102,16 +103,24 @@ describe('a text changed in one place', () => {
     for (const text of SECTIONS) {
       const state = open(text)
 
-      state.doc.descendants((node, at) => {
-        if (isCell(node)) {
-          const end = at + 1 + node.content.size
-          const written = writtenOf(change(state, state.tr.insertText(MARK, end)))
-
-          expect(written.split(MARK)).toHaveLength(2)
-          /* An empty cell is written as one blank, so a letter in it brings one more. */
-          expect(node.content.size === 0 ? written.replace(` ${MARK}`, '') : written.replace(MARK, '')).toBe(text)
-          cells += 1
+      state.doc.forEach((node, at) => {
+        if (node.type.name !== 'table') {
+          return
         }
+
+        const grid = gridIn(String(node.attrs.source))
+
+        grid.rows.forEach((line, row) => {
+          line.cells.forEach(({ words }, column) => {
+            const source = writeGrid(withWords(grid, { row, column }, words + MARK))
+            const written = writtenOf(change(state, putTable(state, at, source)))
+
+            expect(written.split(MARK)).toHaveLength(2)
+            /* An empty cell is written as one blank, so a letter in it brings one more. */
+            expect(words === '' ? written.replace(` ${MARK}`, '') : written.replace(MARK, '')).toBe(text)
+            cells += 1
+          })
+        })
       })
     }
 
@@ -122,15 +131,9 @@ describe('a text changed in one place', () => {
     const above = '|Ime | Cena  |  \n |:--- |  ---:| \n'
     const under = '  | drugi |  20 |\n|treći||  '
     const state = open(`${above}|prvi  |10|\n${under}`)
-    const at: number[] = []
+    const source = writeGrid(withWords(gridIn(String(state.doc.child(0).attrs.source)), { row: 1, column: 1 }, 'X10'))
 
-    state.doc.descendants((node, place) => {
-      if (node.text === '10') {
-        at.push(place)
-      }
-    })
-
-    expect(writtenOf(change(state, state.tr.insertText('X', Number(at[0]))))).toBe(`${above}|prvi  | X10 |\n${under}`)
+    expect(writtenOf(change(state, putTable(state, 0, source)))).toBe(`${above}|prvi  | X10 |\n${under}`)
   })
 
   it('is what it was when the change is taken back, by an undo and by hand', () => {
@@ -147,7 +150,10 @@ describe('a text changed in one place', () => {
       })
 
       expect(writtenOf(back)).toBe(text)
-      expect(writtenOf(change(changed, changed.tr.delete(at, at + 1)))).toBe(text)
+      /* In front of a table that begins a text the letter brought a paragraph with it. */
+      const added = changed.doc.content.size - state.doc.content.size
+
+      expect(writtenOf(change(changed, changed.tr.delete(at, at + added)))).toBe(text)
     }
   })
 })

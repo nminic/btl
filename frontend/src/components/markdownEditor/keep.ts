@@ -1,10 +1,10 @@
 import { closeHistory, isHistoryTransaction } from 'prosemirror-history'
-import { Fragment, type Node } from 'prosemirror-model'
-import { Plugin, PluginKey, Selection, type EditorState, type Transaction } from 'prosemirror-state'
+import type { Node } from 'prosemirror-model'
+import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state'
 import { isBlank, NEITHER, toMarkdown, type Can } from './convert'
 import type { Origin } from './origin'
 import { schema } from './schema'
-import { isWhole, selectedTable } from './table'
+import { isWhole, selectedTable, TABLE_CHANGED } from './table'
 
 /*
  * WHAT THE EDITOR HOLDS ON TO, whatever is done in it.
@@ -12,7 +12,7 @@ import { isWhole, selectedTable } from './table'
  * Two things. The text it was handed, beside what it holds of it, so a block nobody touched is
  * written the way it was (`origin.ts`). And, where a screen asks for tables or for the place of a
  * drawing, what a change must never break: the drawing of a section is moved and not deleted, and a
- * table does not go because something was typed while it was selected.
+ * table goes only where it was selected or its window says so.
  *
  * The second is asked of every change on its way in (`guarded`) and not of the keys, because there
  * is no list of the roads by which a text is deleted: a key, a cut, words typed or pasted over what
@@ -66,20 +66,20 @@ function needsRoom(doc: Node): boolean {
   return doc.lastChild !== null && isWhole(doc.lastChild)
 }
 
-/** The drawing put back where it stood: between the words before it and the words after it, also
- *  where the change made one block of the two. */
-function putBack(tr: Transaction, at: number): void {
-  const $at = tr.doc.resolve(tr.mapping.map(at))
-  const drawing = schema.nodes.drawing.create()
+/** A block put back where it stood: between the words before it and the words after it, also where the
+ *  change made one block of the two. What was brought in its place stands before it, or after it where
+ *  that is asked. */
+function putBack(tr: Transaction, at: number, block: Node, before = false): void {
+  const $at = tr.doc.resolve(tr.mapping.map(at, before ? -1 : 1))
 
   if ($at.depth === 0) {
-    tr.insert($at.pos, drawing)
+    tr.insert($at.pos, block)
   } else if ($at.pos === $at.start(1)) {
-    tr.insert($at.before(1), drawing)
+    tr.insert($at.before(1), block)
   } else if ($at.depth === 1 && $at.pos < $at.end(1)) {
-    tr.split($at.pos).insert($at.pos + 1, drawing)
+    tr.split($at.pos).insert($at.pos + 1, block)
   } else {
-    tr.insert($at.after(1), drawing)
+    tr.insert($at.after(1), block)
   }
 }
 
@@ -92,12 +92,12 @@ export function guarded(state: EditorState, tr: Transaction): Transaction {
     return tr
   }
 
-  const kept = afterTable(state, tr) ?? tr
+  const kept = tr.getMeta(TABLE_CHANGED) === true ? tr : keepingTables(state, tr)
   const before = drawingsOf(state.doc)
   const after = drawingsOf(kept.doc)
 
   if (before[0] !== undefined && after.length === 0) {
-    putBack(kept, before[0])
+    putBack(kept, before[0], schema.nodes.drawing.create())
 
     if (kept.doc.eq(state.doc)) {
       return state.tr.setMeta(DRAWING_STAYED, true)
@@ -123,41 +123,55 @@ export function guarded(state: EditorState, tr: Transaction): Transaction {
 }
 
 /**
- * What was brought while a table was selected, put after it, or nothing where the change is not one of
- * those.
+ * The change, with every table put back that it took and nobody asked it to.
  *
- * A table is selected when its window closes and when an arrow reaches it, and the first letter typed
- * then would take the whole table away. So words, whatever brings them, stand after it, and it goes only
- * where nothing is brought in its place (Backspace, Delete, a cut) or where a table is. Asked of what the
- * change replaces and not of a key, because the keyboard of a telephone hands over a change and no key.
+ * A table goes with what is selected around it, and alone where it is selected and nothing is brought in its
+ * place (Backspace, Delete, a cut) or a table is. Not when a letter is typed: a table is selected when its
+ * window closes and when an arrow reaches it, and the words, whatever brings them, stand after it. And not when
+ * it was selected by nobody: a browser that deletes by itself, for a keyboard of a telephone, was seen to take
+ * the block beside the one it was asked to.
+ *
+ * A change read off the screen says a block again that is still there, so a table is gone where there is no
+ * other with its lines in the place of it.
  */
-function afterTable(state: EditorState, tr: Transaction): Transaction | null {
-  const at = selectedTable(state)
-  let brought = Fragment.empty
+function keepingTables(state: EditorState, tr: Transaction): Transaction {
+  const { from, to } = state.selection
+  const chosen = selectedTable(state)
+  const taken = tablesOf(state.doc).filter(({ at }) => tr.mapping.mapResult(at).deletedAfter)
+  const stayed = tablesOf(state.doc).filter(({ at }) => !tr.mapping.mapResult(at).deletedAfter)
+  const said = tablesOf(tr.doc).map(({ block }) => block)
 
-  if (at === null) {
-    return null
+  for (const { block, at } of [...stayed, ...taken]) {
+    const again = said.findIndex((one) => one.eq(block))
+    const goes = from <= at && at < to && (at !== chosen || !brought(tr, at))
+
+    if (again !== -1) {
+      said.splice(again, 1)
+    } else if (!goes) {
+      putBack(tr, at, block, at === chosen)
+    }
   }
 
-  tr.steps.forEach((step, index) => {
-    const back = tr.mapping.slice(0, index).invert()
-    const on = tr.mapping.slice(index + 1)
+  return tr
+}
 
-    step.getMap().forEach((from, to, start, end) => {
-      if (back.map(from, -1) <= at && back.map(to, 1) > at) {
-        brought = tr.doc.slice(on.map(start, -1), on.map(end, 1)).content
-      }
-    })
+function tablesOf(doc: Node): { block: Node; at: number }[] {
+  const found: { block: Node; at: number }[] = []
+
+  doc.forEach((block, at) => {
+    if (block.type === schema.nodes.table) {
+      found.push({ block, at })
+    }
   })
 
-  if (brought.size === 0 || brought.content.some((block) => block.type === schema.nodes.table)) {
-    return null
-  }
+  return found
+}
 
-  const blocks = brought.firstChild?.isInline === true ? Fragment.from(schema.nodes.paragraph.create(null, brought)) : brought
-  const instead = state.tr.insert(at + 1, blocks)
+/** Whether something that is no table stands where the block at that place was. */
+function brought(tr: Transaction, at: number): boolean {
+  const [from, to] = [tr.mapping.map(at, -1), tr.mapping.map(at + 1)]
 
-  return instead.setSelection(Selection.near(instead.doc.resolve(at + 1 + blocks.size), -1))
+  return from !== to && !tablesOf(tr.doc).some((table) => from <= table.at && table.at < to)
 }
 
 /** The blocks a drawing would be moved over, going up or down: the nearest one with words in it, and

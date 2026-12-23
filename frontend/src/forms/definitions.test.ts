@@ -192,6 +192,9 @@ describe('every form definition in the portal', () => {
        and 11.08.2026 „odobriti, editovati i odobriti ili odbiti"; the description is on the card
        since „[ODLUKE 23.11.2026 ...]"), limited by `admin-tim.form.json` through `limitOf`. */
     expect(drawn.map(({ path }) => path).sort()).toEqual([
+      /* The fields of the window a table of a text is written in, each limited by what the whole text may hold,
+         which the editor is handed by the field of the form (23.12.2026). */
+      'components/markdownEditor/TableDialog.tsx',
       'forms/FormRenderer.tsx',
       'forms/LongBox.tsx',
       'pages/admin/PendingQueue.tsx',

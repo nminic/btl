@@ -137,10 +137,6 @@ const TABLE = join(SRC, 'styles', 'table.css')
  * both are added here; `Markdown.tsx` still draws the table and still owes the
  * sheet.
  *
- * And `components/markdownEditor/schema.ts` on 23.12.2026: `table` is the name of a node
- * of the text there, beside `paragraph`. What the editor draws for that node is written in
- * `blocks.ts`, whose sheet asks for this one.
- *
  * By path, and a whole file at that, which is blunter than the reason: nothing
  * else in these files is checked either. A list that grows is a list worth
  * reading.
@@ -149,7 +145,6 @@ const NOT_A_CLASS = [
   'app/routes.ts',
   'components/markdownText.ts',
   'components/markdownEditor/convert.ts',
-  'components/markdownEditor/schema.ts',
 ]
 
 /**

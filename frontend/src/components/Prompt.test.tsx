@@ -625,6 +625,49 @@ describe('the question sheet', () => {
   })
 
   /**
+   * THE RING HOLDS EVERY KIND OF FIELD (23.12.2026). It was made of `input` and `button`, so a list or a box of
+   * several lines that stood first in a window was passed by Tab off the last button, and Shift+Tab off it left
+   * the sheet. The windows of the portal that begin with one: the table of a text (`TableDialog.tsx`).
+   */
+  it.each([
+    ['a list', <select key="field" aria-label="Polje"><option>Prvo</option></select>],
+    ['a box of several lines', <textarea key="field" aria-label="Polje" />],
+    ['a field of one line', <input key="field" aria-label="Polje" />],
+  ])('walks round from %s that stands first, both ways, and stops at one in the middle', async (_, field) => {
+    const user = setupUser()
+
+    render(
+      <>
+        <button type="button">Pre lista</button>
+        <Prompt title="Upiši" choices={[{ label: 'Upiši', onChoose: vi.fn() }]} decline="Odustani" onDecline={vi.fn()}>
+          {field}
+          <button type="button">Dugme</button>
+          <textarea aria-label="Srednje" />
+        </Prompt>
+        <button type="button">Iza lista</button>
+      </>,
+    )
+
+    const first = screen.getByLabelText('Polje')
+
+    await user.tab()
+    expect(first).toHaveFocus()
+
+    await user.tab({ shift: true })
+    expect(screen.getByRole('button', { name: 'Odustani' })).toHaveFocus()
+
+    await user.tab()
+    expect(first).toHaveFocus()
+
+    await user.tab()
+    await user.tab()
+    expect(screen.getByLabelText('Srednje')).toHaveFocus()
+
+    await user.tab({ shift: true })
+    expect(screen.getByRole('button', { name: 'Dugme' })).toHaveFocus()
+  })
+
+  /**
    * A PRESS ON THE BACKDROP KEEPS THE FOCUS IN THE SHEET (22.10.2026): measured in Chrome, the second click
    * of a double press lands there, and the body took the focus, so Escape and Tab no longer reached the
    * sheet. A press inside the sheet is the reader's own and is left alone.

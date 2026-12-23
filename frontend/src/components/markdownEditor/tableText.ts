@@ -1,5 +1,6 @@
 import type { DOMOutputSpec } from 'prosemirror-model'
 import { blocksOf, inlineOf, type Inline } from '../markdownText'
+import '../../styles/table.css'
 
 /*
  * A WRITTEN TABLE, AS THE LINES IT IS KEPT IN AND AS THE FIELDS IT IS WRITTEN IN.
@@ -50,16 +51,17 @@ export function oneCell(words: string): string {
   return words.replaceAll('|', '/').replaceAll('\n', ' ')
 }
 
+/** Words written between two bars. */
+export function asCell(words: string): string {
+  const inside = oneCell(words).trim()
+
+  return inside === '' ? ' ' : ` ${inside} `
+}
+
 function written({ before, cells, after }: Line): string {
-  const inside = cells.map((cell) => {
-    const words = oneCell(cell.words).trim()
-
-    if (words === cell.written.trim()) {
-      return cell.written
-    }
-
-    return words === '' ? ' ' : ` ${words} `
-  })
+  const inside = cells.map((cell) =>
+    oneCell(cell.words).trim() === cell.written.trim() ? cell.written : asCell(cell.words),
+  )
 
   return `${before}|${inside.join('|')}|${after}`
 }

@@ -1,5 +1,5 @@
 import { closeHistory } from 'prosemirror-history'
-import type { Node } from 'prosemirror-model'
+import type { Node, ResolvedPos } from 'prosemirror-model'
 import { NodeSelection, Selection, TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state'
 import { isBlank } from './convert'
 import { schema } from './schema'
@@ -14,6 +14,10 @@ import { schema } from './schema'
  * not named. A block with nothing inside has no such edge. Its words are written in the fields of a
  * window (`TableDialog.tsx`).
  */
+
+/** Said of a change that is asked of a table itself, by its window, so it is not taken for one that lost it
+ *  (`keepingTables` in `keep.ts`). */
+export const TABLE_CHANGED = 'tableChanged'
 
 /** Whether a block is one the cursor cannot stand in. */
 export function isWhole(block: Node): boolean {
@@ -38,16 +42,87 @@ export function putTable(state: EditorState, at: number | null, source: string):
   const after = $to.depth === 0 ? $to.pos : $to.after(1)
   const empty = block.type === schema.nodes.paragraph && isBlank(block)
   const [from, to] = at === null ? [empty ? $to.before(1) : after, after] : [at, at + 1]
-  const tr = closeHistory(state.tr).replaceWith(from, to, schema.nodes.table.create({ source }))
+  const tr = closeHistory(state.tr).replaceWith(from, to, schema.nodes.table.create({ source })).setMeta(TABLE_CHANGED, true)
 
   return tr.setSelection(NodeSelection.create(tr.doc, from)).scrollIntoView()
 }
 
 /** The table taken out. */
 export function takeTable(state: EditorState, at: number): Transaction {
-  const tr = closeHistory(state.tr).delete(at, at + 1)
+  const tr = closeHistory(state.tr).delete(at, at + 1).setMeta(TABLE_CHANGED, true)
 
   return tr.setSelection(Selection.near(tr.doc.resolve(at))).scrollIntoView()
+}
+
+/** The table or the drawing that stands right beside the cursor, which is at the edge of the block above it
+ *  or under it (of a list, in its last item or its first), and where it stands. */
+function wholeBeside({ selection: { $from, empty }, doc }: EditorState, by: 1 | -1): { block: Node; at: number } | null {
+  const edge = by === -1 ? 0 : $from.parent.content.size
+  const inside = Array.from({ length: Math.max(0, $from.depth - 1) }, (_, above) => above + 1)
+  const block = doc.maybeChild($from.index(0) + by)
+
+  if (
+    !empty ||
+    $from.depth === 0 ||
+    $from.parentOffset !== edge ||
+    !inside.every((depth) => $from.index(depth) === (by === -1 ? 0 : $from.node(depth).childCount - 1)) ||
+    block === null ||
+    !isWhole(block)
+  ) {
+    return null
+  }
+
+  return { block, at: by === -1 ? $from.before(1) - 1 : $from.after(1) }
+}
+
+/**
+ * Backspace at the start of the words under a table, and Delete at the end of the words above one: the table
+ * is selected, and the next press takes it out. The editor's own answer to the first press is the table gone,
+ * which nobody selected and whose words nobody saw go. A drawing needs no such step, since it stays, and an
+ * empty paragraph is what the key takes first.
+ */
+export function towardsTable(by: 1 | -1): Command {
+  return (state, dispatch) => {
+    const beside = wholeBeside(state, by)
+
+    if (beside === null || beside.block.type !== schema.nodes.table || state.selection.$from.parent.content.size === 0) {
+      return false
+    }
+
+    dispatch?.(state.tr.setSelection(NodeSelection.create(state.doc, beside.at)).scrollIntoView())
+
+    return true
+  }
+}
+
+/** Whether deleting that way, from where the cursor is or what is selected, meets a table or a drawing. */
+export function meetsWhole(state: EditorState, by: 1 | -1): boolean {
+  const { from, to } = state.selection
+  let met = wholeBeside(state, by) !== null
+
+  state.doc.nodesBetween(from, to, (block) => {
+    met ||= isWhole(block)
+
+    return false
+  })
+
+  return met
+}
+
+/**
+ * What is selected where both ends of it are in tables or in drawings, or beside them, and in no words: the one
+ * block, where it is one. A browser can hold a stretch of the words of a table, though nothing here lets a
+ * hand make one (`user-select` in `MarkdownEditor.css`), and read as words it is the cursor in the paragraph
+ * beside the table, whose letters the next key would take.
+ */
+export function wholeBetween($one: ResolvedPos, $other: ResolvedPos): NodeSelection | null {
+  const [$from, $to] = $one.pos <= $other.pos ? [$one, $other] : [$other, $one]
+
+  if ($from.depth > 0 || $to.depth > 0 || $to.pos - $from.pos > 1 || $to.nodeBefore === null || !isWhole($to.nodeBefore)) {
+    return null
+  }
+
+  return NodeSelection.create($to.doc, $to.pos - 1)
 }
 
 /**
@@ -78,4 +153,23 @@ export function besideBlock(by: 1 | -1): Command {
 
     return true
   }
+}
+
+/**
+ * A paragraph after the table or the drawing that is selected, with the cursor in it, made before a keyboard
+ * begins to put a word together: what it puts together is written by the browser and not by the editor, and
+ * over a block that cannot be written in, the browser puts it wherever it likes.
+ *
+ * With a space in it, which the text is written without: in a paragraph made at that moment and empty, Chrome
+ * loses the first letter it wrote and writes it again.
+ */
+export const roomAfter: Command = ({ selection, tr }, dispatch) => {
+  if (!(selection instanceof NodeSelection) || !isWhole(selection.node)) {
+    return false
+  }
+
+  tr.insert(selection.to, schema.nodes.paragraph.create(null, schema.text(' ')))
+  dispatch?.(tr.setSelection(TextSelection.create(tr.doc, selection.to + 2)).scrollIntoView())
+
+  return true
 }

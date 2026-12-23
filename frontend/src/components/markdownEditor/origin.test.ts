@@ -4,6 +4,7 @@ import { stateFor } from './commands'
 import { fromMarkdown } from './convert'
 import { guarded, writtenOf } from './keep'
 import { placed } from './origin'
+import { putTable } from './table'
 
 /* Which of the old pieces a piece stands for. A paragraph for each letter; where a letter says the
    same as another, the two are equal and not the same one. Of two equal ones nobody can tell which
@@ -43,19 +44,14 @@ describe('which of the old pieces a piece stands for', () => {
     expect(writtenOf(state.apply(guarded(state, state.tr.insert(0, paragraph ?? []))))).toBe(`N\n\n${text}`)
   })
 
-  it('keeps the writing of the second of two equal tables, and of the cells nobody touched in the first', () => {
-    /* Written as nobody here writes a table, with a link the editor does not make: the words of it
-       would be all that is left of it if the table were written anew. */
-    const odd = '|Ime  |Cena|\n|---|---|\n|  a|[s](https://www.а.rs/x)|\n| b | 2 |'
-    const plain = '| Ime | Cena |\n|---|---|\n| a | [s](https://www.а.rs/x) |\n| b | 2 |'
+  it('keeps the writing of the table that was not changed, of two that say the same', () => {
+    const odd = '|Ime  |Cena|\n|---|---|\n|  a|2|'
+    const plain = '| Ime | Cena |\n|---|---|\n| a | 2 |'
 
     for (const [first, second] of [[odd, odd], [odd, plain], [plain, odd]] as const) {
       const state = stateFor(`${first}\n\nIzmeđu\n\n${second}`, () => undefined, { tables: true, drawing: true })
-      const next = state.apply(guarded(state, state.tr.insertText('Q', 3)))
 
-      expect(writtenOf(next).endsWith(`\n\nIzmeđu\n\n${second}`)).toBe(true)
-      expect(writtenOf(next).startsWith(first === odd ? '| QIme |Cena|\n' : '| QIme | Cena |\n')).toBe(true)
-      expect(writtenOf(next)).toContain(first.split('\n').slice(1).join('\n'))
+      expect(writtenOf(state.apply(guarded(state, putTable(state, 0, '|Q|'))))).toBe(`|Q|\n\nIzmeđu\n\n${second}`)
     }
   })
 })

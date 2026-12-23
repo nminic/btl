@@ -134,6 +134,12 @@
   cursor: pointer;
 }
 
+/* Selected, alone or with the words around it (`chosenBlocks` in `blocks.ts`): what the next key takes. */
+.md-editor__area :is(.md-editor__table, .md-editor__drawing):is(.ProseMirror-selectednode, .md-editor__chosen) {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
 /* A long word makes its column wider and the box scroll. Broken anywhere, as the words of the text are, it
    would make a column one letter wide. */
 .md-editor__table .table.markdown__table :is(th, td) {

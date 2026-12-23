@@ -6,10 +6,11 @@ import { LinkIcon, ListIcon } from '../../app/icons'
 import { Room } from '../../forms/LongBox'
 import { heldControl } from '../../forms/held'
 import { useI18n } from '../../i18n/useI18n'
-import { blocksShown } from './blocks'
+import { blocksShown, chosenBlocks } from './blocks'
 import {
   bold,
   copied,
+  insteadOfBrowser,
   dropped,
   fits,
   heading,
@@ -32,7 +33,7 @@ import { DRAWING_STAYED, guarded, writtenOf } from './keep'
 import type { Can } from './convert'
 import { LinkDialog } from './LinkDialog'
 import type { EditorProps } from './props'
-import { putTable, selectedTable, takeTable } from './table'
+import { putTable, roomAfter, selectedTable, takeTable, wholeBetween } from './table'
 import { TableDialog } from './TableDialog'
 import { TableIcon } from './TableIcon'
 import { NEW_TABLE, type CellAt } from './tableText'
@@ -346,6 +347,27 @@ export default function MarkdownEditor(props: EditorProps) {
         return true
       },
       /* Enter on a table that is selected is the press on it. */
+      decorations: chosenBlocks,
+      createSelectionBetween: (_, $anchor, $head) => wholeBetween($anchor, $head),
+      handleDOMEvents: {
+        beforeinput: (into, event) => {
+          const command = event.cancelable ? insteadOfBrowser(into.state, event.inputType, event.data) : null
+
+          if (command === null) {
+            return false
+          }
+
+          event.preventDefault()
+          command(into.state, into.dispatch)
+
+          return true
+        },
+        compositionstart: (into) => {
+          roomAfter(into.state, into.dispatch)
+
+          return false
+        },
+      },
       handleKeyDown: (into, event) => {
         const at = event.key === 'Enter' ? selectedTable(into.state) : null
         const table = at === null ? null : into.state.doc.nodeAt(at)
@@ -455,6 +477,7 @@ export default function MarkdownEditor(props: EditorProps) {
         <TableDialog
           id={props.id}
           source={writing.source}
+          maxLength={props.maxLength}
           cell={writing.cell}
           onKeep={(source) => {
             const tr = putTable(view.state, writing.at, source)

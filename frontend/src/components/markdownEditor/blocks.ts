@@ -1,9 +1,11 @@
 import { DOMSerializer, type Node } from 'prosemirror-model'
-import type { NodeViewConstructor } from 'prosemirror-view'
+import type { EditorState } from 'prosemirror-state'
+import { Decoration, DecorationSet, type NodeViewConstructor } from 'prosemirror-view'
 import type { Translate } from '../../i18n/context'
 import '../../styles/table.css'
 import { canMove, drawingsOf, move } from './keep'
 import { sourceOf } from './schema'
+import { isWhole } from './table'
 import { drawnTable, type CellAt } from './tableText'
 
 /*
@@ -205,4 +207,21 @@ export function blocksShown(t: () => Translate, say: (sentence: string) => void,
       }
     },
   }
+}
+
+/** The tables and the drawings among what is selected, marked as the words around them are. The browser
+ *  paints no selection over what cannot be selected letter by letter (`MarkdownEditor.css`), and a writer
+ *  has to see that a table goes with the words on both sides of it. */
+export function chosenBlocks({ doc, selection }: EditorState): DecorationSet {
+  const chosen: Decoration[] = []
+
+  doc.nodesBetween(selection.from, selection.to, (block, at) => {
+    if (isWhole(block)) {
+      chosen.push(Decoration.node(at, at + 1, { class: 'md-editor__chosen' }))
+    }
+
+    return false
+  })
+
+  return DecorationSet.create(doc, chosen)
 }

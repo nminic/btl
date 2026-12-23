@@ -204,9 +204,7 @@ export function meaningOfDoc(doc: Node): string[] {
     }
 
     if (kind === 'table') {
-      return saidOfTable(
-        block.children.map((row) => row.children.map((cell) => said(lettersIn(cell)).replaceAll('|', '%7C'))),
-      )
+      return meaningOfText(String(block.attrs.source))
     }
 
     if (block.isTextblock) {

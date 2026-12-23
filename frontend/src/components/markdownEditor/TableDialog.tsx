@@ -22,6 +22,8 @@ type TableDialogProps = {
   id: string
   /** The lines of the table. */
   source: string
+  /** The limit of the whole text, so of a field too: what one field alone may hold is counted with the rest. */
+  maxLength: number | undefined
   /** The cell whose field the cursor goes to, or nothing where the window is read from its heading. */
   cell: CellAt | null
   /** Puts the table in the text, and says whether there was room for it. */
@@ -51,23 +53,23 @@ type Question = { title: string; says: string; yes: string; no: string; onYes: (
  * What it hands back goes into the text and not to the server, which is why its button does not say that
  * it saves.
  */
-export function TableDialog({ id, source, cell, onKeep, onDelete, onClose }: TableDialogProps) {
+export function TableDialog({ id, source, maxLength, cell, onKeep, onDelete, onClose }: TableDialogProps) {
   const { t } = useI18n()
   const [grid, setGrid] = useState(() => gridIn(source))
   const [asking, setAsking] = useState<Question | null>(null)
   const [fault, setFault] = useState<'editor.tableEmpty' | 'editor.tableTooLong' | null>(null)
   /* Where the cursor was last, and where the focus goes once what was asked for is drawn. */
   const last = useRef(cell)
-  const next = useRef<string | null>(null)
+  const next = useRef(cell === null ? null : fieldOf(id, cell))
   const rows = grid.rows.length
   const columns = widthOf(grid)
-  const field = (row: number, column: number) => `${id}-table-${row}-${column}`
+  const field = (row: number, column: number) => fieldOf(id, { row, column })
   const rowEnd = (row: number) => `${id}-table-row-${row}`
   const columnEnd = (column: number) => `${id}-table-column-${column}`
 
   useEffect(() => {
     if (next.current !== null) {
-      document.getElementById(next.current)?.focus()
+      goTo(next.current)
       next.current = null
     }
   })
@@ -96,7 +98,7 @@ export function TableDialog({ id, source, cell, onKeep, onDelete, onClose }: Tab
   const onFieldKey = ({ row, column }: CellAt) => (pressed: KeyboardEvent) => {
     if (pressed.key === 'Enter' && !pressed.nativeEvent.isComposing) {
       pressed.preventDefault()
-      document.getElementById(field(row + 1, column))?.focus()
+      goTo(field(row + 1, column))
     }
   }
 
@@ -149,7 +151,7 @@ export function TableDialog({ id, source, cell, onKeep, onDelete, onClose }: Tab
                       /* As many lines as its words take in a narrow field, where the browser does not
                          size a field by its words itself (`field-sizing`). */
                       rows={1 + Math.floor(words.length / 24)}
-                      autoFocus={cell?.row === row && cell.column === column}
+                      maxLength={maxLength}
                       value={words}
                       onFocus={() => {
                         last.current = { row, column }
@@ -245,6 +247,21 @@ export function TableDialog({ id, source, cell, onKeep, onDelete, onClose }: Tab
       )}
     </>
   )
+}
+
+function fieldOf(id: string, { row, column }: CellAt): string {
+  return `${id}-table-${row}-${column}`
+}
+
+/** The focus, and in a field the cursor behind its words, where one that is entered would put it before. */
+function goTo(id: string): void {
+  const there = document.getElementById(id)
+
+  there?.focus()
+
+  if (there instanceof HTMLTextAreaElement) {
+    there.setSelectionRange(there.value.length, there.value.length)
+  }
 }
 
 /** The cross at the end of a row and by the head of a column. Held where it is the only one: a table has one
