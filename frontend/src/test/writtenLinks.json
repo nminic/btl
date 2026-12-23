@@ -38,6 +38,8 @@
 ["[a](https://primer.rs\u202e@zlo.example/p)",[]],
 ["[a](https://primer.rs/\u202ep)",[]],
 ["[a](https://primer.rs/\u200bp)",[]],
+["[a](https://primer.rs/\udb40\udc01p)",[]],
+["[a](https://primer.rs/\ud83c\udfc3p)",["https://primer.rs/\ud83c\udfc3p"]],
 ["[a](https://prim\u0435r.rs/)",[]],
 ["[a](https://ni\u0161.rs/)",[]],
 ["[a](https://primer.rs/ni\u0161)",["https://primer.rs/ni\u0161"]],

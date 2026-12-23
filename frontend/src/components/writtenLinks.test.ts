@@ -58,6 +58,8 @@ const WRITTEN = [
   '[a](https://primer.rs\u202e@zlo.example/p)',
   '[a](https://primer.rs/\u202ep)',
   '[a](https://primer.rs/\u200bp)',
+  '[a](https://primer.rs/\u{e0001}p)',
+  '[a](https://primer.rs/\u{1f3c3}p)',
   '[a](https://prim\u0435r.rs/)',
   '[a](https://niš.rs/)',
   '[a](https://primer.rs/niš)',

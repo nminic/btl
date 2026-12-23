@@ -1,6 +1,7 @@
 package com.btl.portal.domain.page;
 
 import com.btl.portal.domain.page.PageDraftChecks.Finding;
+import com.btl.portal.domain.page.PageDraftChecks.Findings;
 import com.btl.portal.domain.page.PageText.Pair;
 import com.btl.portal.domain.page.PageText.Section;
 import com.btl.portal.domain.page.PageText.Words;
@@ -40,23 +41,63 @@ class PageDraftChecksTest {
 		return page(section("s1", null, "Tekst", "Text"), section("s2", null, sr, en));
 	}
 
+	/** What is found where there is so little of it that nothing is left unnamed, which is asked every time. */
+	private static List<Finding> all(Findings found) {
+		assertThat(found.first()).hasSize(found.inAll());
+		return found.first();
+	}
+
+	private static List<Finding> refusals(String slug, PageText text) {
+		return all(PageDraftChecks.refusals(slug, text));
+	}
+
+	private static List<Finding> warnings(String slug, PageText before, PageText text, LocalDate validFrom) {
+		return all(PageDraftChecks.warnings(slug, before, text, validFrom));
+	}
+
+	/** Each kind up to its own number, so that a thousand links do not hide the one drawing that is missing. */
+	@Test
+	void whatIsFoundIsNamedUpToANumberOfEachKindAndTheRestIsCounted() {
+		Findings found = PageDraftChecks.refusals("pravilnik", terms("[a](x) ".repeat(26) + "[b](/nema) ".repeat(25), "<b>"));
+
+		assertThat(found.inAll()).isEqualTo(26 + 25 + 1 + 2);
+		assertThat(found.first()).filteredOn(one -> one.what().equals("theLinkIsNotAllowed")).hasSize(25);
+		assertThat(found.first()).filteredOn(one -> one.what().equals("thePortalHasNoSuchAddress")).hasSize(25);
+		assertThat(found.first()).filteredOn(one -> !one.what().contains("Link") && !one.what().contains("Address")).containsExactly(
+				new Finding("theTextCarriesHtml", "s2", "en", "<b>"), new Finding("theDrawingIsMissing", null, null, "prices"),
+				new Finding("theDrawingIsMissing", null, null, "ducats"));
+
+		PageText text = terms("Po članu 7. ".repeat(40), "b");
+		Findings warned = PageDraftChecks.warnings("pravilnik", text, text, IN_THE_SEASON);
+
+		assertThat(warned.inAll()).isEqualTo(40);
+		assertThat(warned.first()).hasSize(25).containsOnly(new Finding("theArticleReferredToDoesNotExist", "s2", "sr", "članu 7"));
+	}
+
+	@Test
+	void aFindingQuotesTheBeginningOfALongTextAndNeverHalfACharacter() {
+		assertThat(refusals(TERMS, terms("[a](" + "x".repeat(200) + ") [b](" + "y".repeat(201) + ") [c](" + "z".repeat(199)
+				+ "\ud83c\udfc3)", "b"))).extracting(Finding::detail)
+				.containsExactly("x".repeat(200), "y".repeat(200) + "\u2026", "z".repeat(199) + "\u2026");
+	}
+
 	@Test
 	void aPageThatIsAsItShouldBeIsStoppedByNothing() {
-		assertThat(PageDraftChecks.refusals(TERMS, terms("Tekst", "Text"))).isEmpty();
+		assertThat(refusals(TERMS, terms("Tekst", "Text"))).isEmpty();
 	}
 
 	@Test
 	void aTitleASectionAndAPageMayNotBeEmptyInEitherLanguage() {
-		assertThat(PageDraftChecks.refusals(TERMS, new PageText(new Pair("Naslov", " "), terms("a", "b").sections())))
+		assertThat(refusals(TERMS, new PageText(new Pair("Naslov", " "), terms("a", "b").sections())))
 				.containsExactly(new Finding("theTitleIsEmpty", null, "en", null));
-		assertThat(PageDraftChecks.refusals(TERMS, new PageText(new Pair("", "Title"), terms("a", "b").sections())))
+		assertThat(refusals(TERMS, new PageText(new Pair("", "Title"), terms("a", "b").sections())))
 				.containsExactly(new Finding("theTitleIsEmpty", null, "sr", null));
-		assertThat(PageDraftChecks.refusals(TERMS, page())).containsExactly(new Finding("thePageHasNoSections", null, null, null));
-		assertThat(PageDraftChecks.refusals(TERMS, terms(" \n ", "Text")))
+		assertThat(refusals(TERMS, page())).containsExactly(new Finding("thePageHasNoSections", null, null, null));
+		assertThat(refusals(TERMS, terms(" \n ", "Text")))
 				.containsExactly(new Finding("theSectionIsEmpty", "s2", "sr", null));
-		assertThat(PageDraftChecks.refusals(TERMS, terms("Tekst", "")))
+		assertThat(refusals(TERMS, terms("Tekst", "")))
 				.containsExactly(new Finding("theSectionIsEmpty", "s2", "en", null));
-		assertThat(PageDraftChecks.refusals(TERMS, page(section("s1", null, "a", "b"),
+		assertThat(refusals(TERMS, page(section("s1", null, "a", "b"),
 				new Section("s2", null, new Words("Naslov", "a"), new Words(" ", "b"), true, "person"))))
 				.containsExactly(new Finding("theSectionIsEmpty", "s2", "en", null));
 	}
@@ -65,14 +106,14 @@ class PageDraftChecksTest {
 	@ValueSource(strings = {"/pravilnik", "/pravilnik?a=1", "/pravilnik#clan-58", "/", "/tim/neki-tim", "/takmicar/000001",
 			"/BTL%20Statut.pdf", "mailto:info@balkanskatrkackaliga.net", "https://www.geonames.org/", "http://a.rs/x"})
 	void aLinkThePageDrawsAndThePortalHasIsLetThrough(String address) {
-		assertThat(PageDraftChecks.refusals(TERMS, terms("Vidi [ovo](" + address + ").", "Text"))).isEmpty();
+		assertThat(refusals(TERMS, terms("Vidi [ovo](" + address + ").", "Text"))).isEmpty();
 	}
 
 	@ParameterizedTest
 	@ValueSource(strings = {"javascript:alert", "JavaScript:alert", "data:text/html,x", "vbscript:x", "//zlo.rs", "/\\zlo.rs",
 			"pravilnik", "www.primer.rs", "ftp://a.rs", "", "mailto:", "https://", "/pravilnik ", "https://a.rs x", "HTTPS://a.rs"})
 	void aLinkThePageWouldNotDrawIsRefusedInTheLanguageItStandsIn(String address) {
-		assertThat(PageDraftChecks.refusals(TERMS, terms("Tekst", "See [this](" + address + ").")))
+		assertThat(refusals(TERMS, terms("Tekst", "See [this](" + address + ").")))
 				.containsExactly(new Finding("theLinkIsNotAllowed", "s2", "en", address));
 	}
 
@@ -82,13 +123,13 @@ class PageDraftChecksTest {
 	void anAddressThePortalDoesNotHaveIsRefused(String address) {
 		String reason = address.contains(" ") ? "theLinkIsNotAllowed" : "thePortalHasNoSuchAddress";
 
-		assertThat(PageDraftChecks.refusals(TERMS, terms("Vidi [ovo](" + address + ").", "Text")))
+		assertThat(refusals(TERMS, terms("Vidi [ovo](" + address + ").", "Text")))
 				.containsExactly(new Finding(reason, "s2", "sr", address));
 	}
 
 	@Test
 	void everyLinkOfALineIsAskedAndOneWithNoWordsIsNone() {
-		assertThat(PageDraftChecks.refusals(TERMS, terms("[a](/pravilnik) i [b\\]c](x) i [](/pravilnik)", "[x] (y) [z]")))
+		assertThat(refusals(TERMS, terms("[a](/pravilnik) i [b\\]c](x) i [](/pravilnik)", "[x] (y) [z]")))
 				.containsExactly(new Finding("theLinkIsNotAllowed", "s2", "sr", "x"),
 						new Finding("theLinkIsNotAllowed", "s2", "sr", "/pravilnik"));
 	}
@@ -96,15 +137,15 @@ class PageDraftChecksTest {
 	/** A paragraph is all of its lines, and the page draws a link that is broken over two of them. */
 	@Test
 	void aLinkAndATagBrokenOverTwoLinesAreReadAsThePageReadsThem() {
-		assertThat(PageDraftChecks.refusals(TERMS, terms("Vidi [ovaj\ntekst](/nepostoji).", "Text")))
+		assertThat(refusals(TERMS, terms("Vidi [ovaj\ntekst](/nepostoji).", "Text")))
 				.containsExactly(new Finding("thePortalHasNoSuchAddress", "s2", "sr", "/nepostoji"));
-		assertThat(PageDraftChecks.refusals(TERMS, terms("Tekst", "See [this\ntext](//zlo.example).")))
+		assertThat(refusals(TERMS, terms("Tekst", "See [this\ntext](//zlo.example).")))
 				.containsExactly(new Finding("theLinkIsNotAllowed", "s2", "en", "//zlo.example"));
-		assertThat(PageDraftChecks.refusals(TERMS, terms("Vidi [ovaj\n\ntekst](/nepostoji) i `[a](/nepostoji)` i \\[a](/nepostoji).", "Text")))
+		assertThat(refusals(TERMS, terms("Vidi [ovaj\n\ntekst](/nepostoji) i `[a](/nepostoji)` i \\[a](/nepostoji).", "Text")))
 				.isEmpty();
-		assertThat(PageDraftChecks.refusals(TERMS, terms("Tekst <script\n>x", "Text")))
+		assertThat(refusals(TERMS, terms("Tekst <script\n>x", "Text")))
 				.containsExactly(new Finding("theTextCarriesHtml", "s2", "sr", "<script\n>"));
-		assertThat(PageDraftChecks.refusals(TERMS, terms("Tekst x <y\n\ni y> x", "Text"))).isEmpty();
+		assertThat(refusals(TERMS, terms("Tekst x <y\n\ni y> x", "Text"))).isEmpty();
 	}
 
 	/** Vlasnik, 03.10.2026 (PDL P15): „Adresa sa „@” ili sa slovima van latinice u hostu ne postaje veza nego ostaje
@@ -115,7 +156,7 @@ class PageDraftChecksTest {
 			"https://primer.rs:99999/", "https://127.0.0.1/", "https://localhost/", "https://xn--a.rs/", "https:///primer.rs/",
 			"mailto:a@b@primer.rs", "mailto:liga@primer", "mailto:www.liga@primer.rs", "mailto:liga@primer.rs?subject=x"})
 	void anAddressThatOpensAnotherHostThanItSaysIsRefused(String address) {
-		assertThat(PageDraftChecks.refusals(TERMS, terms("Vidi [ovo](" + address + ").", "Text")))
+		assertThat(refusals(TERMS, terms("Vidi [ovo](" + address + ").", "Text")))
 				.contains(new Finding("theLinkIsNotAllowed", "s2", "sr", address));
 	}
 
@@ -123,7 +164,7 @@ class PageDraftChecksTest {
 	@ValueSource(strings = {"https://primer.rs/@ime", "https://primer.rs/Ni\u0161", "https://primer.rs:8443/x?y#z", "https://primer.rs:65535",
 			"mailto:Ime.Prezime+liga@mail.primer.rs"})
 	void anOddityBehindTheHostIsNoneOfItsBusiness(String address) {
-		assertThat(PageDraftChecks.refusals(TERMS, terms("Vidi [ovo](" + address + ").", "Text"))).isEmpty();
+		assertThat(refusals(TERMS, terms("Vidi [ovo](" + address + ").", "Text"))).isEmpty();
 	}
 
 	/** U+202E and the others of its kind are not seen, and make what stands behind them be read in another order. */
@@ -132,35 +173,35 @@ class PageDraftChecksTest {
 		for (char turn : "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069".toCharArray()) {
 			String number = String.format("U+%04X", (int) turn);
 
-			assertThat(PageDraftChecks.refusals(TERMS, terms("Tekst", "Text" + turn + "txet")))
+			assertThat(refusals(TERMS, terms("Tekst", "Text" + turn + "txet")))
 					.containsExactly(new Finding("theDirectionOfTheTextIsTurned", "s2", "en", number));
 			assertThat(PageDraftChecks.turns("beleška" + turn)).isTrue();
 		}
 
-		assertThat(PageDraftChecks.refusals(TERMS, new PageText(new Pair("Naslov", "Ti\u202etle"), terms("a", "b").sections())))
+		assertThat(refusals(TERMS, new PageText(new Pair("Naslov", "Ti\u202etle"), terms("a", "b").sections())))
 				.containsExactly(new Finding("theDirectionOfTheTextIsTurned", null, "en", "U+202E"));
-		assertThat(PageDraftChecks.refusals(TERMS, page(section("s1", null, "a", "b"),
+		assertThat(refusals(TERMS, page(section("s1", null, "a", "b"),
 				new Section("s2", null, new Words("N\u2067", "a"), new Words("H", "b"), true, "person"))))
 				.containsExactly(new Finding("theDirectionOfTheTextIsTurned", "s2", "sr", "U+2067"));
-		assertThat(PageDraftChecks.refusals(TERMS, terms("Čas\u00a0prvi\u200b", "Text"))).isEmpty();
+		assertThat(refusals(TERMS, terms("Čas\u00a0prvi\u200b", "Text"))).isEmpty();
 		assertThat(PageDraftChecks.turns(null) || PageDraftChecks.turns("šta god")).isFalse();
 	}
 
 	@Test
 	void aLongTextAfterAnOpenBracketIsWalkedAndNotRecursedInto() {
-		assertThat(PageDraftChecks.refusals(TERMS, terms("[" + "a\\".repeat(9_999), "Text"))).isEmpty();
+		assertThat(refusals(TERMS, terms("[" + "a\\".repeat(9_999), "Text"))).isEmpty();
 	}
 
 	@Test
 	void htmlIsRefusedWhereverItStandsAndASignOfComparisonIsNotHtml() {
-		assertThat(PageDraftChecks.refusals(TERMS, terms("Tekst <script src=x>", "Text")))
+		assertThat(refusals(TERMS, terms("Tekst <script src=x>", "Text")))
 				.containsExactly(new Finding("theTextCarriesHtml", "s2", "sr", "<script src=x>"));
-		assertThat(PageDraftChecks.refusals(TERMS, terms("Tekst", "Text </b> <!-- x -->")))
+		assertThat(refusals(TERMS, terms("Tekst", "Text </b> <!-- x -->")))
 				.containsExactly(new Finding("theTextCarriesHtml", "s2", "en", "</b>"));
-		assertThat(PageDraftChecks.refusals(TERMS, terms("5 < 6 i 7 > 6, <3", "a <= b"))).isEmpty();
-		assertThat(PageDraftChecks.refusals(TERMS, new PageText(new Pair("<b>N</b>", "Title"), terms("a", "b").sections())))
+		assertThat(refusals(TERMS, terms("5 < 6 i 7 > 6, <3", "a <= b"))).isEmpty();
+		assertThat(refusals(TERMS, new PageText(new Pair("<b>N</b>", "Title"), terms("a", "b").sections())))
 				.containsExactly(new Finding("theTextCarriesHtml", null, "sr", "<b>"));
-		assertThat(PageDraftChecks.refusals(TERMS, page(section("s1", null, "a", "b"),
+		assertThat(refusals(TERMS, page(section("s1", null, "a", "b"),
 				new Section("s2", null, new Words("N", "a"), new Words("<i>H</i>", "b"), true, "person"))))
 				.containsExactly(new Finding("theTextCarriesHtml", "s2", "en", "<i>"));
 	}
@@ -170,51 +211,51 @@ class PageDraftChecksTest {
 
 	@Test
 	void theRulebookCarriesItsTwoDrawingsEachOnce() {
-		assertThat(PageDraftChecks.refusals("pravilnik", page(PRICES, DUCATS))).isEmpty();
-		assertThat(PageDraftChecks.refusals("pravilnik", page(PRICES)))
+		assertThat(refusals("pravilnik", page(PRICES, DUCATS))).isEmpty();
+		assertThat(refusals("pravilnik", page(PRICES)))
 				.containsExactly(new Finding("theDrawingIsMissing", null, null, "ducats"));
-		assertThat(PageDraftChecks.refusals("pravilnik", page(PRICES, DUCATS, section("jos", "ducats", "[[gallery]]", "[[gallery]]"))))
+		assertThat(refusals("pravilnik", page(PRICES, DUCATS, section("jos", "ducats", "[[gallery]]", "[[gallery]]"))))
 				.containsExactly(new Finding("theDrawingIsThereTwice", "jos", null, "ducats"));
 	}
 
 	@Test
 	void theMarkOfADrawingStandsOnceInEachLanguageOnALineOfItsOwn() {
-		assertThat(PageDraftChecks.refusals("pravilnik", page(PRICES, section("dukati", "ducats", "[[gallery]]", "Ovde [[gallery]]"))))
+		assertThat(refusals("pravilnik", page(PRICES, section("dukati", "ducats", "[[gallery]]", "Ovde [[gallery]]"))))
 				.containsExactly(new Finding("theDrawingIsMissing", "dukati", "en", "ducats"));
-		assertThat(PageDraftChecks.refusals("pravilnik", page(PRICES, section("dukati", "ducats", "[[gallery]]\n[[gallery]]", "[[gallery]]"))))
+		assertThat(refusals("pravilnik", page(PRICES, section("dukati", "ducats", "[[gallery]]\n[[gallery]]", "[[gallery]]"))))
 				.containsExactly(new Finding("theDrawingIsThereTwice", "dukati", "sr", "ducats"));
 	}
 
 	@Test
 	void aDrawingOfAnotherPageAndAMarkWithNoDrawingAreRefused() {
-		assertThat(PageDraftChecks.refusals(TERMS, page(section("s1", null, "a", "b"), DUCATS)))
+		assertThat(refusals(TERMS, page(section("s1", null, "a", "b"), DUCATS)))
 				.containsExactly(new Finding("theDrawingIsNotOfThisPage", "dukati", null, "ducats"));
-		assertThat(PageDraftChecks.refusals(TERMS, terms("a", "b\n[[gallery]]")))
+		assertThat(refusals(TERMS, terms("a", "b\n[[gallery]]")))
 				.containsExactly(new Finding("theDrawingIsNotOfThisPage", "s2", "en", "[[gallery]]"));
 	}
 
 	private static List<Finding> warnings(PageText before, PageText text) {
-		return PageDraftChecks.warnings("pravilnik", before, text, IN_THE_SEASON);
+		return warnings("pravilnik", before, text, IN_THE_SEASON);
 	}
 
 	@Test
 	void aDateTypedInTheTextAndAnEnglishNobodyReadAgainAreSaid() {
 		PageText before = terms("a", "b");
 
-		assertThat(PageDraftChecks.warnings(TERMS, before, before, IN_THE_SEASON)).isEmpty();
-		assertThat(PageDraftChecks.warnings(TERMS, before, terms("a\nPoslednja izmena : juče\nb", "b"), IN_THE_SEASON))
+		assertThat(warnings(TERMS, before, before, IN_THE_SEASON)).isEmpty();
+		assertThat(warnings(TERMS, before, terms("a\nPoslednja izmena : juče\nb", "b"), IN_THE_SEASON))
 				.containsExactly(new Finding("theDateIsTypedInTheText", "s2", "sr", "Poslednja izmena : juče"));
-		assertThat(PageDraftChecks.warnings(TERMS, before, terms("a", "b, last amended: today"), IN_THE_SEASON))
+		assertThat(warnings(TERMS, before, terms("a", "b, last amended: today"), IN_THE_SEASON))
 				.containsExactly(new Finding("theDateIsTypedInTheText", "s2", "en", "b, last amended: today"));
 
 		PageText unread = page(section("s1", null, "a", "b"),
 				new Section("s2", null, new Words("N", "a"), new Words("H", "b"), false, "person"));
 
-		assertThat(PageDraftChecks.warnings(TERMS, before, unread, IN_THE_SEASON))
+		assertThat(warnings(TERMS, before, unread, IN_THE_SEASON))
 				.containsExactly(new Finding("theEnglishWasNotReviewed", "s2", "en", null));
-		assertThat(PageDraftChecks.warnings(TERMS, before, new PageText(new Pair("Nov", "Title"), before.sections()), IN_THE_SEASON))
+		assertThat(warnings(TERMS, before, new PageText(new Pair("Nov", "Title"), before.sections()), IN_THE_SEASON))
 				.containsExactly(new Finding("theEnglishWasNotReviewed", null, "en", null));
-		assertThat(PageDraftChecks.warnings(TERMS, before, new PageText(new Pair("Nov", "New"), before.sections()), IN_THE_SEASON))
+		assertThat(warnings(TERMS, before, new PageText(new Pair("Nov", "New"), before.sections()), IN_THE_SEASON))
 				.isEmpty();
 	}
 
@@ -279,7 +320,7 @@ class PageDraftChecksTest {
 
 	@Test
 	void anotherPageIsNotAskedAboutArticles() {
-		assertThat(PageDraftChecks.warnings(TERMS, rulebook(SR, EN), terms("### Član 7. Izjednačenje\n\nPo članu 9.", "b"),
+		assertThat(warnings(TERMS, rulebook(SR, EN), terms("### Član 7. Izjednačenje\n\nPo članu 9.", "b"),
 				IN_THE_SEASON)).isEmpty();
 	}
 
@@ -307,7 +348,7 @@ class PageDraftChecksTest {
 	@ParameterizedTest
 	@CsvSource({"2026-12-31,false", "2027-01-01,false", "2027-01-02,true", "2027-12-31,true", "2028-01-01,false"})
 	void theSeasonIsTheOneOfTheDayTheTextComesIntoForce(LocalDate validFrom, boolean said) {
-		assertThat(PageDraftChecks.warnings("pravilnik", rulebook(SR, EN), rulebook(with(SR, 1, "Savez."), EN), validFrom).size())
+		assertThat(warnings("pravilnik", rulebook(SR, EN), rulebook(with(SR, 1, "Savez."), EN), validFrom).size())
 				.isEqualTo(said ? 1 : 0);
 	}
 }

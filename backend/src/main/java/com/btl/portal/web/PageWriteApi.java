@@ -2,6 +2,7 @@ package com.btl.portal.web;
 
 import com.btl.portal.domain.page.PageDraftChecks;
 import com.btl.portal.domain.page.PageDraftChecks.Finding;
+import com.btl.portal.domain.page.PageDraftChecks.Findings;
 import com.btl.portal.domain.page.PageText;
 import com.btl.portal.domain.page.PageText.Change;
 import com.btl.portal.domain.page.PageText.DateLine;
@@ -147,7 +148,8 @@ class PageWriteApi {
 	 * @param validFrom the day that version comes into force, or null
 	 * @param refusals  what stops the draft from being published, only for {@link #THE_DRAFT_CANNOT_BE_PUBLISHED}
 	 */
-	record Refused(String reason, Long revision, Integer latest, LocalDate validFrom, List<Finding> refusals) {
+	record Refused(String reason, Long revision, Integer latest, LocalDate validFrom, List<Finding> refusals,
+			Integer refusalsInAll) {
 	}
 
 	/** A section as the screen sends it. Whatever is left out is empty. */
@@ -199,10 +201,10 @@ class PageWriteApi {
 	 */
 	record Draft(String slug, long revision, int basedOn, int latest, Instant savedAt, String savedBy, Pair title,
 			List<Section> sections, List<DateLine> datesTakenOut, List<Change> changes, List<Finding> refusals,
-			List<Finding> warnings) {
+			int refusalsInAll, List<Finding> warnings, int warningsInAll) {
 	}
 
-	record PublishedVersion(int number, LocalDate validFrom, List<Finding> warnings) {
+	record PublishedVersion(int number, LocalDate validFrom, List<Finding> warnings, int warningsInAll) {
 	}
 
 	/** @param standing one of {@code inForce}, {@code scheduled}, {@code past}, {@code withdrawn} */
@@ -272,11 +274,13 @@ class PageWriteApi {
 	private static Draft draftOf(String slug, Stands stands, List<DateLine> datesTakenOut, LocalDate validFrom) {
 		PageDrafts.Saved saved = stands.saved();
 		PageText text = saved.text();
+		Findings refusals = PageDraftChecks.refusals(slug, text);
+		Findings warnings = PageDraftChecks.warnings(slug, stands.from(), text, validFrom);
 
 		return new Draft(slug, saved.revision(), saved.basedOn().number(), stands.latest().number(), saved.savedAt(),
 				saved.savedBy(), text.title(), text.sections(),
 				datesTakenOut == null ? stands.from().datesMissingFrom(text) : datesTakenOut, text.changesFrom(stands.from()),
-				PageDraftChecks.refusals(slug, text), PageDraftChecks.warnings(slug, stands.from(), text, validFrom));
+				refusals.first(), refusals.inAll(), warnings.first(), warnings.inAll());
 	}
 
 	/** Keeps the draft, whatever state it is in: unfinished is what a draft is. Only its size and its shape are asked. */
@@ -433,14 +437,14 @@ class PageWriteApi {
 			return movedOn(page, read);
 		}
 
-		List<Finding> refusals = PageDraftChecks.refusals(slug, read.get().text());
+		Findings refusals = PageDraftChecks.refusals(slug, read.get().text());
 
 		return answered(() -> publishedAs(page, slug, typed, asking.account(), refusals));
 	}
 
 	/** @param refusals what the text of the revision the writer names was refused, asked before the row was held */
 	private Supplier<ResponseEntity<?>> publishedAs(long page, String slug, ToPublish typed, long by,
-			List<Finding> refusals) {
+			Findings refusals) {
 		hold(page);
 
 		Optional<PageDrafts.Saved> before = drafts.of(page);
@@ -474,9 +478,10 @@ class PageWriteApi {
 
 		PageText from = versions.textOf(latest.id());
 
-		if (!refusals.isEmpty()) {
+		if (refusals.inAll() > 0) {
 			return told(ResponseEntity.badRequest()
-					.body(new Refused(THE_DRAFT_CANNOT_BE_PUBLISHED, draft.revision(), latest.number(), null, refusals)));
+					.body(new Refused(THE_DRAFT_CANNOT_BE_PUBLISHED, draft.revision(), latest.number(), null,
+							refusals.first(), refusals.inAll())));
 		}
 
 		/* The line of the last change is not a difference: a draft that only lost it is what every draft begins as. */
@@ -489,8 +494,11 @@ class PageWriteApi {
 
 		drafts.delete(page);
 
-		return () -> ResponseEntity.ok(new PublishedVersion(number, validFrom,
-				PageDraftChecks.warnings(slug, from, draft.text(), validFrom)));
+		return () -> {
+			Findings warnings = PageDraftChecks.warnings(slug, from, draft.text(), validFrom);
+
+			return ResponseEntity.ok(new PublishedVersion(number, validFrom, warnings.first(), warnings.inAll()));
+		};
 	}
 
 	private static String noteOf(ToPublish typed) {
@@ -683,11 +691,11 @@ class PageWriteApi {
 	}
 
 	private static ResponseEntity<?> no(String reason) {
-		return ResponseEntity.badRequest().body(new Refused(reason, null, null, null, null));
+		return ResponseEntity.badRequest().body(new Refused(reason, null, null, null, null, null));
 	}
 
 	private static ResponseEntity<?> conflict(String reason, Long revision, PageVersions.Version other) {
 		return ResponseEntity.status(HttpStatus.CONFLICT)
-				.body(new Refused(reason, revision, other.number(), other.validFrom(), null));
+				.body(new Refused(reason, revision, other.number(), other.validFrom(), null, null));
 	}
 }

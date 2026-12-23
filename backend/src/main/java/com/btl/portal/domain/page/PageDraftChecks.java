@@ -6,6 +6,7 @@ import com.btl.portal.domain.season.SeasonClock;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -41,6 +42,54 @@ public final class PageDraftChecks {
 	 * @param detail   what exactly: the address, the drawing, the numbers; null where there is nothing to add
 	 */
 	public record Finding(String what, String section, String language, String detail) {
+	}
+
+	/** How many findings of one kind are named. A kind is never left out for another one, however many there are of that. */
+	public static final int OF_ONE_KIND_AT_MOST = 25;
+
+	/** How much of the text a finding quotes: enough to find the place by. */
+	static final int A_DETAIL_AT_MOST = 200;
+
+	/**
+	 * What was found, and no more of it than a person reads. A text of the largest size can hold tens of thousands of
+	 * things to say, each quoting a piece of it, so the list is stopped and the rest are counted.
+	 *
+	 * @param first the first {@link #OF_ONE_KIND_AT_MOST} of each kind, in the order they stand in
+	 * @param inAll how many there are, those that are not named among them
+	 */
+	public record Findings(List<Finding> first, int inAll) {
+	}
+
+	/** Gathers {@link Findings}, and never holds what it will not name. */
+	private static final class Gathered {
+
+		private final List<Finding> first = new ArrayList<>();
+
+		private final Map<String, Integer> ofAKind = new HashMap<>();
+
+		private int inAll;
+
+		void add(String what, String section, String language, String detail) {
+			inAll++;
+
+			if (ofAKind.merge(what, 1, Integer::sum) <= OF_ONE_KIND_AT_MOST) {
+				first.add(new Finding(what, section, language, quoted(detail)));
+			}
+		}
+
+		Findings all() {
+			return new Findings(first, inAll);
+		}
+
+		/** Half of a character written in two is no character, and could not be answered with. */
+		private static String quoted(String detail) {
+			if (detail == null || detail.length() <= A_DETAIL_AT_MOST) {
+				return detail;
+			}
+
+			return detail.substring(0, A_DETAIL_AT_MOST - (Character.isHighSurrogate(detail.charAt(A_DETAIL_AT_MOST - 1)) ? 1 : 0))
+					+ "\u2026";
+		}
 	}
 
 	/* Refusals. */
@@ -103,14 +152,14 @@ public final class PageDraftChecks {
 	}
 
 	/** Everything that stops this text from being published as this page. */
-	public static List<Finding> refusals(String slug, PageText text) {
-		List<Finding> found = new ArrayList<>();
+	public static Findings refusals(String slug, PageText text) {
+		Gathered found = new Gathered();
 
 		for (String language : PageText.LANGUAGES) {
 			String title = PageText.SERBIAN.equals(language) ? text.title().sr() : text.title().en();
 
 			if (title.isBlank()) {
-				found.add(new Finding(THE_TITLE_IS_EMPTY, null, language, null));
+				found.add(THE_TITLE_IS_EMPTY, null, language, null);
 			}
 
 			addHtml(found, null, language, List.of(title));
@@ -118,7 +167,7 @@ public final class PageDraftChecks {
 		}
 
 		if (text.sections().isEmpty()) {
-			found.add(new Finding(THE_PAGE_HAS_NO_SECTIONS, null, null, null));
+			found.add(THE_PAGE_HAS_NO_SECTIONS, null, null, null);
 		}
 
 		for (Section section : text.sections()) {
@@ -126,7 +175,7 @@ public final class PageDraftChecks {
 				Words words = section.in(language);
 
 				if (words.heading().isBlank() || words.body().isBlank()) {
-					found.add(new Finding(THE_SECTION_IS_EMPTY, section.key(), language, null));
+					found.add(THE_SECTION_IS_EMPTY, section.key(), language, null);
 				}
 
 				addHtml(found, section.key(), language, List.of(words.heading()));
@@ -138,36 +187,36 @@ public final class PageDraftChecks {
 
 		addDrawings(found, slug, text);
 
-		return found;
+		return found.all();
 	}
 
 	/** The first of it, in words that are read together: a tag may be broken over two lines of a paragraph, and two signs
 	 *  of comparison in two paragraphs are not a tag. */
-	private static void addHtml(List<Finding> found, String key, String language, List<String> pieces) {
+	private static void addHtml(Gathered found, String key, String language, List<String> pieces) {
 		pieces.stream().map(HTML::matcher).filter(Matcher::find).findFirst()
-				.ifPresent(html -> found.add(new Finding(THE_TEXT_CARRIES_HTML, key, language, html.group())));
+				.ifPresent(html -> found.add(THE_TEXT_CARRIES_HTML, key, language, html.group()));
 	}
 
-	private static void addLinks(List<Finding> found, String key, String language, String body) {
-		for (WrittenLinks.Found link : WrittenLinks.in(body)) {
+	private static void addLinks(Gathered found, String key, String language, String body) {
+		WrittenLinks.in(body, link -> {
 			String address = link.address();
 
 			if (!link.drawn()) {
-				found.add(new Finding(THE_LINK_IS_NOT_ALLOWED, key, language, address));
+				found.add(THE_LINK_IS_NOT_ALLOWED, key, language, address);
 			}
 			else if (address.startsWith("/") && !PortalAddresses.has(address)) {
-				found.add(new Finding(THE_PORTAL_HAS_NO_SUCH_ADDRESS, key, language, address));
+				found.add(THE_PORTAL_HAS_NO_SUCH_ADDRESS, key, language, address);
 			}
-		}
+		});
 	}
 
 	/** Named by its number in Unicode, because a reader of the message could not see it either. */
-	private static void addTurns(List<Finding> found, String key, String language, String words) {
+	private static void addTurns(Gathered found, String key, String language, String words) {
 		Matcher turn = A_TURN.matcher(words);
 
 		if (turn.find()) {
-			found.add(new Finding(THE_DIRECTION_OF_THE_TEXT_IS_TURNED, key, language,
-					"U+%04X".formatted((int) turn.group().charAt(0))));
+			found.add(THE_DIRECTION_OF_THE_TEXT_IS_TURNED, key, language,
+					"U+%04X".formatted((int) turn.group().charAt(0)));
 		}
 	}
 
@@ -177,7 +226,7 @@ public final class PageDraftChecks {
 	}
 
 	/** A drawing is counted where it is DRAWN: once for a section that names it and carries its mark once. */
-	private static void addDrawings(List<Finding> found, String slug, PageText text) {
+	private static void addDrawings(Gathered found, String slug, PageText text) {
 		List<String> wanted = DRAWINGS.getOrDefault(slug, List.of());
 		Map<String, Integer> named = new LinkedHashMap<>();
 		wanted.forEach(drawing -> named.put(drawing, 0));
@@ -185,10 +234,10 @@ public final class PageDraftChecks {
 		for (Section section : text.sections()) {
 			if (section.gallery() != null) {
 				if (!wanted.contains(section.gallery())) {
-					found.add(new Finding(THE_DRAWING_IS_NOT_OF_THIS_PAGE, section.key(), null, section.gallery()));
+					found.add(THE_DRAWING_IS_NOT_OF_THIS_PAGE, section.key(), null, section.gallery());
 				}
 				else if (named.merge(section.gallery(), 1, Integer::sum) > 1) {
-					found.add(new Finding(THE_DRAWING_IS_THERE_TWICE, section.key(), null, section.gallery()));
+					found.add(THE_DRAWING_IS_THERE_TWICE, section.key(), null, section.gallery());
 				}
 			}
 
@@ -196,20 +245,20 @@ public final class PageDraftChecks {
 				long marks = section.in(language).body().lines().filter(line -> line.strip().equals(MARKER)).count();
 
 				if (section.gallery() == null && marks > 0) {
-					found.add(new Finding(THE_DRAWING_IS_NOT_OF_THIS_PAGE, section.key(), language, MARKER));
+					found.add(THE_DRAWING_IS_NOT_OF_THIS_PAGE, section.key(), language, MARKER);
 				}
 				else if (section.gallery() != null && marks == 0) {
-					found.add(new Finding(THE_DRAWING_IS_MISSING, section.key(), language, section.gallery()));
+					found.add(THE_DRAWING_IS_MISSING, section.key(), language, section.gallery());
 				}
 				else if (marks > 1) {
-					found.add(new Finding(THE_DRAWING_IS_THERE_TWICE, section.key(), language, section.gallery()));
+					found.add(THE_DRAWING_IS_THERE_TWICE, section.key(), language, section.gallery());
 				}
 			}
 		}
 
 		named.forEach((drawing, times) -> {
 			if (times == 0) {
-				found.add(new Finding(THE_DRAWING_IS_MISSING, null, null, drawing));
+				found.add(THE_DRAWING_IS_MISSING, null, null, drawing);
 			}
 		});
 	}
@@ -220,11 +269,11 @@ public final class PageDraftChecks {
 	 * @param before    the version this text would follow
 	 * @param validFrom the day it would come into force
 	 */
-	public static List<Finding> warnings(String slug, PageText before, PageText text, LocalDate validFrom) {
-		List<Finding> found = new ArrayList<>();
+	public static Findings warnings(String slug, PageText before, PageText text, LocalDate validFrom) {
+		Gathered found = new Gathered();
 
 		if (!text.title().sr().equals(before.title().sr()) && text.title().en().equals(before.title().en())) {
-			found.add(new Finding(THE_ENGLISH_WAS_NOT_REVIEWED, null, PageText.ENGLISH, null));
+			found.add(THE_ENGLISH_WAS_NOT_REVIEWED, null, PageText.ENGLISH, null);
 		}
 
 		for (Section section : text.sections()) {
@@ -232,12 +281,12 @@ public final class PageDraftChecks {
 				Matcher typed = A_TYPED_DATE.matcher(section.in(language).body());
 
 				if (typed.find()) {
-					found.add(new Finding(THE_DATE_IS_TYPED_IN_THE_TEXT, section.key(), language, typed.group().strip()));
+					found.add(THE_DATE_IS_TYPED_IN_THE_TEXT, section.key(), language, typed.group().strip());
 				}
 			}
 
 			if (!section.englishReviewed()) {
-				found.add(new Finding(THE_ENGLISH_WAS_NOT_REVIEWED, section.key(), PageText.ENGLISH, null));
+				found.add(THE_ENGLISH_WAS_NOT_REVIEWED, section.key(), PageText.ENGLISH, null);
 			}
 		}
 
@@ -245,7 +294,7 @@ public final class PageDraftChecks {
 			addArticles(found, before, text, validFrom);
 		}
 
-		return found;
+		return found.all();
 	}
 
 	private record Article(String section, int number, String title, String words) {
@@ -278,7 +327,7 @@ public final class PageDraftChecks {
 		return articles;
 	}
 
-	private static void addArticles(List<Finding> found, PageText before, PageText text, LocalDate validFrom) {
+	private static void addArticles(Gathered found, PageText before, PageText text, LocalDate validFrom) {
 		for (String language : PageText.LANGUAGES) {
 			List<Article> articles = articles(text, language);
 			Set<Integer> numbers = new HashSet<>();
@@ -286,8 +335,8 @@ public final class PageDraftChecks {
 
 			for (Article article : articles) {
 				if (article.number() != previous + 1) {
-					found.add(new Finding(THE_ARTICLES_ARE_NOT_NUMBERED_IN_ORDER, article.section(), language,
-							previous + " → " + article.number()));
+					found.add(THE_ARTICLES_ARE_NOT_NUMBERED_IN_ORDER, article.section(), language,
+							previous + " → " + article.number());
 				}
 
 				previous = article.number();
@@ -299,8 +348,8 @@ public final class PageDraftChecks {
 
 				while (reference.find()) {
 					if (!numbers.contains(Integer.valueOf(reference.group(1)))) {
-						found.add(new Finding(THE_ARTICLE_REFERRED_TO_DOES_NOT_EXIST, section.key(), language,
-								reference.group().replaceAll("\\s+", " ")));
+						found.add(THE_ARTICLE_REFERRED_TO_DOES_NOT_EXIST, section.key(), language,
+								reference.group().replaceAll("\\s+", " "));
 					}
 				}
 			}
@@ -320,14 +369,14 @@ public final class PageDraftChecks {
 			}
 		}
 
-		COMPUTED.stream().filter(changed::contains).forEach(title -> found.add(new Finding(THE_PORTAL_COMPUTES_THIS_ARTICLE,
-				now.containsKey(title) ? now.get(title).section() : null, null, title)));
+		COMPUTED.stream().filter(changed::contains).forEach(title -> found.add(THE_PORTAL_COMPUTES_THIS_ARTICLE,
+				now.containsKey(title) ? now.get(title).section() : null, null, title));
 
 		now.keySet().stream().filter(title -> !then.containsKey(title)).forEach(changed::add);
 		changed.remove(MAY_CHANGE_DURING_THE_SEASON);
 
 		if (!changed.isEmpty() && validFrom.getYear() >= SeasonClock.FIRST_SEASON && validFrom.getDayOfYear() != 1) {
-			found.add(new Finding(THE_RULEBOOK_CHANGES_DURING_ITS_SEASON, null, null, String.valueOf(validFrom.getYear())));
+			found.add(THE_RULEBOOK_CHANGES_DURING_ITS_SEASON, null, null, String.valueOf(validFrom.getYear()));
 		}
 	}
 

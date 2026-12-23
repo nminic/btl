@@ -655,6 +655,64 @@ class PageWriteApiTest {
 		assertThat(draftOf(TERMS)).isEqualTo(state);
 	}
 
+	/** Twice the largest text there may be, which the answer carries once, with every letter of it two bytes. */
+	private static final int AN_ANSWER_AT_MOST = 500_000;
+
+	/**
+	 * The largest draft there may be, of the marks that make the most of what is said about it. Its answer was 201 MB, and
+	 * the draft was saved by then, so every reading of it after that was as large.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = {"[](", "[a](https://", "[a](mailto:", "Po članu 999. ", "[a](/nema) "})
+	void theLargestDraftIsAnsweredInUnderASecondAndNotAtMoreThanItsOwnLength(String mark) throws Exception {
+		ObjectNode form = form(draftOf("pravilnik"));
+		String body = mark.repeat(19_990 / mark.length()) + ")";
+		ArrayNode sections = mapper.createArrayNode();
+
+		for (int at = 0; at < 9; at++) {
+			ObjectNode section = sections.addObject().put("key", "s" + at);
+			section.putObject("sr").put("heading", "Naslov").put("body", body);
+			section.putObject("en").put("heading", "Heading").put("body", body.substring(0, 2_000));
+		}
+
+		form.set("sections", sections);
+		saved("pravilnik", form, AN_EDITOR);
+
+		long from = System.nanoTime();
+		MockHttpServletResponse again = send(HttpMethod.GET, "pravilnik/draft", null, AN_EDITOR);
+		Duration took = Duration.ofNanos(System.nanoTime() - from);
+		JsonNode state = mapper.readTree(again.getContentAsString(StandardCharsets.UTF_8));
+
+		assertThat(again.getStatus()).isEqualTo(200);
+		assertThat(took).isLessThan(Duration.ofSeconds(1));
+		assertThat(again.getContentAsByteArray().length).isLessThan(AN_ANSWER_AT_MOST);
+		boolean isOnlyWarnedOf = mark.startsWith("Po");
+		assertThat(state.path("warningsInAll").asInt() > 9 * 1_000).isEqualTo(isOnlyWarnedOf);
+		assertThat(state.path("refusalsInAll").asInt() > 9 * 1_000).isEqualTo(!isOnlyWarnedOf);
+		assertThat(state.path("refusals").size() + state.path("warnings").size()).isLessThan(200);
+
+		MockHttpServletResponse refused = send(HttpMethod.POST, "pravilnik/versions", publication(state, null), AN_EDITOR);
+
+		assertThat(refused.getStatus()).isEqualTo(400);
+		assertThat(refused.getContentAsByteArray().length).isLessThan(AN_ANSWER_AT_MOST);
+		assertThat(mapper.readTree(refused.getContentAsString(StandardCharsets.UTF_8)).path("refusalsInAll"))
+				.isEqualTo(state.path("refusalsInAll"));
+	}
+
+	@Test
+	void whatIsPublishedWithMoreWarningsThanAreNamedSaysHowManyThereAre() throws Exception {
+		ObjectNode form = form(draftOf("pravilnik"));
+		write(form, 0, "sr", form.path("sections").get(0).path("sr").path("body").asString() + "\n\n" + "Po članu 999. ".repeat(40));
+		JsonNode state = saved("pravilnik", form, AN_EDITOR);
+
+		assertThat(state.path("warningsInAll").asInt()).isEqualTo(state.path("warnings").size() + 40 - PageDraftChecks.OF_ONE_KIND_AT_MOST);
+
+		JsonNode version = published("pravilnik", state, null);
+
+		assertThat(version.path("warnings")).isEqualTo(state.path("warnings"));
+		assertThat(version.path("warningsInAll")).isEqualTo(state.path("warningsInAll"));
+	}
+
 	@Test
 	void theSameTextIsNotPublishedAgain() throws Exception {
 		JsonNode untouched = saved(TERMS, form(draftOf(TERMS)), AN_EDITOR);

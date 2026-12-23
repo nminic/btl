@@ -2,6 +2,7 @@ package com.btl.portal.domain.page;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -48,9 +49,7 @@ final class WrittenLinks {
 	/** The characters a backslash makes literal ({@code ESCAPABLE}). */
 	private static final String ESCAPABLE = "*_`[]#-.|";
 
-	private static final Pattern A_SITE = Pattern.compile("https?://([^/?#:]*)(?::0*([0-9]{0,5}))?([/?#].*)?", Pattern.DOTALL);
-
-	private static final Pattern INVISIBLE = Pattern.compile("[\\p{Cc}\\p{Cf}]");
+	private static final Pattern A_SITE = Pattern.compile("https?://([^/?#:]*)(?::0*([0-9]{0,5}))?(?=[/?#]|\\z)");
 
 	private static final Pattern A_LABEL = Pattern.compile("(?!(?i:xn--))[A-Za-z0-9_-]+");
 
@@ -70,6 +69,8 @@ final class WrittenLinks {
 
 	private int blank = -1;
 
+	private int invisible = -1;
+
 	/** The closing bracket whose address was already found to be none, so the brackets inside its words do not ask again. */
 	private int refused = -1;
 
@@ -77,11 +78,13 @@ final class WrittenLinks {
 		this.text = text;
 	}
 
-	/** Every link of a text, and everything written like one, in the order it is read. */
-	static List<Found> in(String text) {
-		List<Found> found = new ArrayList<>();
+	/**
+	 * Every link of a text, and everything written like one, in the order it is read. Handed over one by one and not kept:
+	 * where many brackets have one closing one between them, each carries the rest of the text for its address, and all of
+	 * them together are the square of what was written.
+	 */
+	static void in(String text, Consumer<Found> found) {
 		piecesOf(text).forEach(piece -> new WrittenLinks(piece).read(found));
-		return found;
 	}
 
 	/**
@@ -152,7 +155,7 @@ final class WrittenLinks {
 				&& line.chars().noneMatch(one -> LINE_ENDS.indexOf(one) >= 0);
 	}
 
-	private void read(List<Found> found) {
+	private void read(Consumer<Found> found) {
 		int at = 0;
 
 		while (at < text.length()) {
@@ -172,7 +175,7 @@ final class WrittenLinks {
 	}
 
 	/** Where to read on from an open bracket: behind the link it opens, or behind the bracket itself. */
-	private int behindTheBracket(int at, List<Found> found) {
+	private int behindTheBracket(int at, Consumer<Found> found) {
 		int close = closingFrom(at + 1);
 
 		if (close == refused || !text.startsWith("](", close)) {
@@ -192,9 +195,9 @@ final class WrittenLinks {
 		}
 
 		String address = text.substring(close + 2, round);
-		boolean drawn = close > at + 1 && blank > round && isDrawn(address);
+		boolean drawn = close > at + 1 && blank > round && isDrawn(address, close + 2);
 
-		found.add(new Found(address, drawn));
+		found.accept(new Found(address, drawn));
 
 		if (drawn) {
 			return round + 1;
@@ -228,12 +231,26 @@ final class WrittenLinks {
 	}
 
 	/** The closed list of {@code addressOf}: an address of the portal, a mailbox, or a site named with its scheme. */
-	static boolean isDrawn(String address) {
+	private boolean isDrawn(String address, int from) {
 		if (address.startsWith("/")) {
 			return !address.startsWith("//") && !address.startsWith("/\\");
 		}
 
-		return address.startsWith("mailto:") ? isAMailbox(address.substring("mailto:".length())) : isASite(address);
+		return address.startsWith("mailto:") ? isAMailbox(address.substring("mailto:".length()))
+				: isASite(address) && !isInvisibleFrom(from);
+	}
+
+	/** Whether a character nobody sees stands between here and the round bracket. */
+	private boolean isInvisibleFrom(int from) {
+		while (invisible < from || (invisible < text.length() && !isInvisible(text.codePointAt(invisible)))) {
+			invisible++;
+		}
+
+		return invisible < round;
+	}
+
+	private static boolean isInvisible(int one) {
+		return Character.isISOControl(one) || Character.getType(one) == Character.FORMAT;
 	}
 
 	/** {@code mailOf} of the page, part by part. */
@@ -258,8 +275,8 @@ final class WrittenLinks {
 	private static boolean isASite(String address) {
 		Matcher site = A_SITE.matcher(address);
 
-		return site.matches() && site.group(1).contains(".") && are(site.group(1), A_LABEL, THE_LAST_LABEL)
-				&& isAPort(site.group(2)) && !INVISIBLE.matcher(address).find();
+		return site.lookingAt() && site.group(1).contains(".") && are(site.group(1), A_LABEL, THE_LAST_LABEL)
+				&& isAPort(site.group(2));
 	}
 
 	private static boolean isAPort(String typed) {
@@ -268,9 +285,16 @@ final class WrittenLinks {
 
 	/** Whether what stands between the full stops is each a label, and the last of them this one. */
 	private static boolean are(String typed, Pattern label, Pattern last) {
-		int dot = typed.lastIndexOf('.');
+		int from = 0;
 
-		return last.matcher(typed.substring(dot + 1)).matches()
-				&& (dot < 0 || List.of(typed.substring(0, dot).split("\\.", -1)).stream().allMatch(one -> label.matcher(one).matches()));
+		for (int dot = typed.indexOf('.'); dot >= 0; dot = typed.indexOf('.', from)) {
+			if (!label.matcher(typed.substring(from, dot)).matches()) {
+				return false;
+			}
+
+			from = dot + 1;
+		}
+
+		return last.matcher(typed.substring(from)).matches();
 	}
 }

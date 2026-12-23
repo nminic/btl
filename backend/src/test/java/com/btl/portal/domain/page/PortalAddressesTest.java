@@ -79,7 +79,7 @@ class PortalAddressesTest {
 	 * WHAT THE PAGE DRAWS AS A LINK, as it is written in the frontend, word for word without its comments. The server lets
 	 * through what this function draws ({@link WrittenLinks}), and a test here cannot run it, so its source is held:
 	 * a scheme added to it and a scheme taken out of it both stop here, and whoever changed it changes
-	 * {@link WrittenLinks#isDrawn} with it and then this text. What the two answer is compared in {@link WrittenLinksTest}.
+	 * {@code WrittenLinks.isDrawn} with it and then this text. What the two answer is compared in {@link WrittenLinksTest}.
 	 */
 	@Test
 	void whatMayBeALinkIsWhatThePageDrawsAsOne() throws IOException {

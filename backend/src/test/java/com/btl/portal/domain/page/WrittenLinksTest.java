@@ -1,5 +1,6 @@
 package com.btl.portal.domain.page;
 
+import com.btl.portal.domain.page.PageDraftChecks.Findings;
 import com.btl.portal.domain.page.PageText.Pair;
 import com.btl.portal.domain.page.PageText.Section;
 import com.btl.portal.domain.page.PageText.Words;
@@ -45,6 +46,12 @@ class WrittenLinksTest {
 			"a name in the stand-in of another alphabet", Pattern.compile("(?i)(?:.*\\.)?xn--.*"),
 			"a host with a sign in it", Pattern.compile(".*[^A-Za-z0-9._:-].*"));
 
+	private static List<Found> in(String text) {
+		List<Found> found = new ArrayList<>();
+		WrittenLinks.in(text, found::add);
+		return found;
+	}
+
 	private static List<String> drawn(List<Found> links) {
 		return links.stream().filter(Found::drawn).map(Found::address).toList();
 	}
@@ -68,7 +75,7 @@ class WrittenLinksTest {
 			String text = one.get(0).asString();
 			List<String> page = new ArrayList<>();
 			one.get(1).forEach(address -> page.add(address.asString()));
-			List<Found> server = WrittenLinks.in(text);
+			List<Found> server = in(text);
 
 			if (server.stream().allMatch(Found::drawn)) {
 				assertThat(drawn(server)).as("%s", one).isEqualTo(page);
@@ -96,7 +103,7 @@ class WrittenLinksTest {
 	/** What the page draws as the brackets it is, the server names, so that it is refused and not published as brackets. */
 	@Test
 	void whatIsWrittenLikeALinkAndIsNoneIsFoundOnce() {
-		assertThat(WrittenLinks.in("[a [b](javascript:x) [](/pravilnik) [c](/x y) [d]() [e] (f) [g](h"))
+		assertThat(in("[a [b](javascript:x) [](/pravilnik) [c](/x y) [d]() [e] (f) [g](h"))
 				.containsExactly(new Found("javascript:x", false), new Found("/pravilnik", false), new Found("/x y", false),
 						new Found("", false));
 	}
@@ -104,19 +111,30 @@ class WrittenLinksTest {
 	/**
 	 * The largest draft that may be saved, of the marks that made the check walk every line again for every bracket: 17
 	 * seconds as it was reviewed. A second is a hundred times what it takes and far under what it took.
+	 *
+	 * <p>Each once as it is and once with a round bracket behind the last, which every bracket before it then has for its
+	 * own: that is the text whose findings were 666 million characters.
 	 */
 	@ParameterizedTest
 	@ValueSource(strings = {"[", "[\\", "[](", "[a](", "[a", "[a](x", "[a](https://", "[a](mailto:a@", "](", "`[", "``", "\\", "|", "| [a](",
-			"[a]()", " ", "[ ", "\n[", "<a", "<a\n", "član ", "poslednja izmena", "### Član 1. a\n", "1. [", "* [a](/"})
+			"[a]()", " ", "[ ", "\n[", "<a", "<a\n", "član ", "poslednja izmena", "### Član 1. a\n", "1. [", "* [a](/", "[a](//", "[a](/x", "[a](mailto:", "[a](mailto:a@b.cc", "[a](https://a.rs/",
+			"[a](https://a.rs/\u200b", "[a](x\u2028", "član 999 ", "### Član 9. a\nčlan 8\n", "<b> ", "[[gallery]]\n"})
 	void theLargestDraftIsCheckedInUnderASecond(String mark) {
-		String body = mark.repeat(20_000 / mark.length());
+		for (String end : List.of("", ")", "\u200b)")) {
+			isCheckedInUnderASecond(mark.repeat((20_000 - end.length()) / mark.length()) + end);
+		}
+	}
+
+	private static void isCheckedInUnderASecond(String body) {
 		PageText text = new PageText(new Pair("Uslovi", "Terms"), IntStream.range(0, 10)
 				.mapToObj(at -> new Section("s" + at, null, new Words("Naslov", body), new Words("Heading", "Text"), true,
 						PageText.BY_A_PERSON)).toList());
 
 		org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(Duration.ofSeconds(1), () -> {
-			PageDraftChecks.refusals(PageDraftChecks.THE_RULEBOOK, text);
-			PageDraftChecks.warnings(PageDraftChecks.THE_RULEBOOK, text, text, java.time.LocalDate.of(2027, 5, 4));
+			Findings refused = PageDraftChecks.refusals(PageDraftChecks.THE_RULEBOOK, text);
+			Findings warned = PageDraftChecks.warnings(PageDraftChecks.THE_RULEBOOK, text, text, java.time.LocalDate.of(2027, 5, 4));
+
+			assertThat(refused.first().size() + warned.first().size()).isLessThan(200);
 			text.changesFrom(text);
 		});
 	}
