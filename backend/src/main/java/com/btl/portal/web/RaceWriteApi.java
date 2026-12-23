@@ -181,9 +181,8 @@ class RaceWriteApi {
 	 * PDL P9, owner, 06.11.2026 and 07.11.2026: a race of the year just ended is refused, at any time of
 	 * the year, on an event that is still ahead (today's included), because the event would begin on it and
 	 * be pulled back into the year before ({@link TheDayOfAnEvent#pullsAnEventStillAheadIntoTheYearJustEnded}).
-	 * The whole event moved by {@code EventWriteApi#change} is not this question and stays allowed. The
-	 * same literal {@code ResultsByTheLeagueApi} holds, declared again as {@link #THE_ADDRESS_IS_TAKEN}
-	 * is. 409.
+	 * The whole event moved by {@code EventWriteApi#change} is not this question and stays allowed. {@code VerificationWriteApi} refuses the
+	 * same move. 409.
 	 */
 	static final String AN_EVENT_STILL_AHEAD_WOULD_MOVE_INTO_THE_YEAR_JUST_ENDED =
 			"anEventStillAheadWouldMoveIntoTheYearJustEnded";

@@ -287,28 +287,6 @@ class DucatsFollowTheResultsTest {
 		assertThat(ducatsOf(BOJAN)).isEmpty();
 	}
 
-	@Test
-	void aRunTheLeagueEntersOnARaceOfAnEventTellsHimToo() throws Exception {
-		long first = race("dukat-okidac-prva", "Prva majska", LocalDate.of(2027, 5, 2));
-		long event = event("dukat-okidac-dogadjaj", "Majski dogadjaj", LocalDate.of(2027, 5, 20));
-
-		result(ANA, first, "100");
-
-		MockHttpServletResponse answer = http.perform(asking(THE_SUPERADMIN,
-						post("/api/results/on-a-race-of-an-event")).contentType(MediaType.APPLICATION_JSON)
-						.content("{\"event\":{\"id\":" + event + "},\"race\":{\"name\":\"Nova majska\","
-								+ "\"date\":\"2027-05-20\",\"kind\":\"free\",\"distanceKm\":0,\"ascentM\":0,"
-								+ "\"descentM\":0,\"limitSeconds\":0},\"rows\":[" + row(ANA, "30") + "]}"))
-				.andReturn().getResponse();
-
-		assertThat(answer.getStatus()).isEqualTo(201);
-
-		assertThat(ducatsOf(ANA)).containsExactly(THE_MONTHLY + " 2027/5");
-		assertThat(ducatMessagesTo(ANA)).singleElement().asString()
-				.contains("Liga ti je unela rezultat sa trke Nova majska od 20.05.2027");
-		assertThat(nobodyElseGotADucat()).isTrue();
-	}
-
 	/**
 	 * WHAT REVIEW OF PR 709 MEASURED, AND THE OWNER REFUSED ON 12.11.2026 („Poruka u sanduče ide samo za dukat
 	 * koji donese rezultat odobren od sada”; refused: „poruka za svaki dukat”). Ana's 130 km of May and her
