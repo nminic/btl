@@ -346,7 +346,6 @@ export default function MarkdownEditor(props: EditorProps) {
 
         return true
       },
-      /* Enter on a table that is selected is the press on it. */
       decorations: chosenBlocks,
       createSelectionBetween: (_, $anchor, $head) => wholeBetween($anchor, $head),
       handleDOMEvents: {
@@ -368,6 +367,7 @@ export default function MarkdownEditor(props: EditorProps) {
           return false
         },
       },
+      /* Enter on a table that is selected is the press on it. */
       handleKeyDown: (into, event) => {
         const at = event.key === 'Enter' ? selectedTable(into.state) : null
         const table = at === null ? null : into.state.doc.nodeAt(at)
