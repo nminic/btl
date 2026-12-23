@@ -45,6 +45,10 @@ public record PageText(Pair title, List<Section> sections) {
 			return SERBIAN.equals(language) ? sr : en;
 		}
 
+		Section by(String whom) {
+			return new Section(key, gallery, sr, en, englishReviewed, whom);
+		}
+
 		private Section with(String language, Words words) {
 			return SERBIAN.equals(language)
 					? new Section(key, gallery, words, en, englishReviewed, englishOrigin)
@@ -150,6 +154,11 @@ public record PageText(Pair title, List<Section> sections) {
 				.toList();
 	}
 
+	/** The section with this key, or null where there is none. */
+	public Section sectionOf(String key) {
+		return sections.stream().filter(one -> one.key().equals(key)).findFirst().orElse(null);
+	}
+
 	private Map<String, Section> byKey() {
 		Map<String, Section> byKey = new LinkedHashMap<>();
 		sections.forEach(section -> byKey.put(section.key(), section));
@@ -224,7 +233,7 @@ public record PageText(Pair title, List<Section> sections) {
 
 	private List<Section> withoutOrigins() {
 		return sections.stream()
-				.map(one -> new Section(one.key(), one.gallery(), one.sr(), one.en(), one.englishReviewed(), BY_A_PERSON))
+				.map(one -> one.by(BY_A_PERSON))
 				.toList();
 	}
 

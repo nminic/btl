@@ -21,6 +21,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class PageTranslationRequestConstraintsTest extends DatabaseTest {
 
+	static final List<String> TABLES = List.of("page_translation_request");
+
 	record Violation(String constraint, String evidence, String values) {
 	}
 

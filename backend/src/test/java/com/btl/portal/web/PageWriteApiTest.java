@@ -787,6 +787,30 @@ class PageWriteApiTest {
 		published("pravilnik", savedWithMoreIn("pravilnik", "Izjednačenje"), "2028-01-01");
 	}
 
+	/** Not an article: the words before the first one (review of PR 982, S2). What may change today is offered for today,
+	 *  and this is offered for the next season; the refusal and the day that is offered are of one rule. */
+	@Test
+	void whatStandsInNoArticleIsOfTheRulebookToo() throws Exception {
+		assertThat(draftOf("pravilnik").path("suggestedFrom").asString()).isEqualTo("2027-05-04");
+		assertThat(savedWithMoreIn("pravilnik", "Sponzorske nagrade").path("suggestedFrom").asString()).isEqualTo("2027-05-04");
+		answer(204, HttpMethod.DELETE, "pravilnik/draft/" + draftOf("pravilnik").path("revision").asLong(), null, AN_EDITOR);
+
+		ObjectNode form = form(draftOf("pravilnik"));
+		write(form, 0, "sr", "Nije dozvoljeno.\n\n" + form.path("sections").get(0).path("sr").path("body").asString());
+		JsonNode state = saved("pravilnik", form, AN_EDITOR);
+
+		assertThat(state.path("suggestedFrom").asString()).isEqualTo("2028-01-01");
+		assertThat(draftOf("pravilnik").path("suggestedFrom").asString()).isEqualTo("2028-01-01");
+		assertThat(texts(state.path("warnings"), "what")).contains("theRulebookChangesDuringItsSeason");
+		assertThat(answer(400, HttpMethod.POST, "pravilnik/versions", publication(state, null), AN_EDITOR).path("reason").asString())
+				.isEqualTo("theRulebookNeedsAReason");
+		published("pravilnik", state, state.path("suggestedFrom").asString());
+
+		ObjectNode terms = form(draftOf(TERMS));
+		write(terms, 1, "sr", "Samo srpski");
+		assertThat(saved(TERMS, terms, AN_EDITOR).path("suggestedFrom").asString()).isEqualTo("2027-05-04");
+	}
+
 	/** Bringing an earlier rulebook back is a draft, and what publishes that draft is asked the same. */
 	@Test
 	void anEarlierRulebookBroughtBackDuringItsSeasonNeedsAReasonToo() throws Exception {
@@ -810,14 +834,26 @@ class PageWriteApiTest {
 		((ObjectNode) form.path("sections").get(3)).put("englishOrigin", "somebody");
 		JsonNode state = saved(TERMS, form, AN_EDITOR);
 
-		assertThat(texts(state.path("warnings"), "what")).containsExactly("theEnglishWasNotReviewed", "theEnglishWasNotReviewed");
-		assertThat(texts(state.path("warnings"), "section")).containsExactly("s2", "s3");
+		assertThat(texts(state.path("warnings"), "what")).containsExactly("theEnglishWasNotReviewed");
+		assertThat(texts(state.path("warnings"), "section")).containsExactly("s2");
+		assertThat(texts(state.path("refusals"), "what")).containsExactly("theMachinesEnglishWasNotRead");
+		assertThat(texts(state.path("refusals"), "section")).containsExactly("s3");
+
+		JsonNode refused = answer(400, HttpMethod.POST, TERMS + "/versions", publication(state, null), AN_EDITOR);
+		assertThat(refused.path("reason").asString()).isEqualTo("theDraftCannotBePublished");
+		assertThat(refused.path("refusals")).as("a machine's English that nobody read (S1 of the review)").isEqualTo(state.path("refusals"));
+		assertThat(whatAVisitorReads("en")).doesNotContain("Translated by a machine");
+
+		ObjectNode read = form(state);
+		((ObjectNode) read.path("sections").get(2)).put("englishReviewed", true);
+		state = saved(TERMS, read, AN_EDITOR);
+		assertThat(state.path("refusals")).isEmpty();
 		published(TERMS, state, null);
 
 		assertThat(db.sql("select s.key || ' ' || t.follows_original || ' ' || t.origin from page_version_section_translation t"
 						+ " join page_version_section s on s.id = t.section_id join page_version v on v.id = s.version_id"
 						+ " where v.number = 2 and s.position < 5 order by s.position").query(String.class).list())
-				.containsExactly("s1 true person", "s2 false person", "s3 false machine", "s4 true person");
+				.containsExactly("s1 true person", "s2 false person", "s3 true machine", "s4 true person");
 		assertThat(draftOf(TERMS).path("sections").get(1).path("englishReviewed").asBoolean())
 				.as("and the next draft begins with what the version knows").isFalse();
 	}

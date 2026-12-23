@@ -1,5 +1,8 @@
 package com.btl.portal.domain.page;
 
+import com.btl.portal.domain.page.EnglishBeside.Line;
+import com.btl.portal.domain.page.EnglishBeside.Lines;
+import com.btl.portal.domain.page.EnglishBeside.Pair;
 import com.btl.portal.domain.page.PageText.Section;
 import com.btl.portal.domain.page.PageText.Words;
 
@@ -10,36 +13,60 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 /**
  * WHAT OF A SECTION A TRANSLATOR IS ASKED ABOUT, AND THE ENGLISH THAT COMES OF ITS ANSWER.
  *
  * <p>Owner, 23.12.2026, who accepted the plan of the written pages („Prihvatam sve”), and the plan: „predlog mašinskog
  * prevoda samo izmenjenih pasusa. Ostali engleski pasusi nisu dirani.” A paragraph of a written page is one line of its
- * text, and so is an item, a heading and a row of a table, so it is asked line by line: a line whose Serbian stands in
- * the version the draft begins from keeps the English that stands beside it there, and only the others are sent.
+ * text, and so is an item, a heading and a row of a table, so it is asked line by line. Whose Serbian an English line was
+ * written for is not asked of the texts but of what the draft remembers ({@link EnglishBeside}):
+ *
+ * <ul>
+ * <li>the English that stands beside a Serbian line and was written for it stays;
+ * <li>otherwise what a person once wrote for exactly this line, and then what the version has for it;
+ * <li>only a line that has none of these is sent.
+ * </ul>
+ *
+ * <p>Whatever comes out otherwise than it stands in the draft is named, translated now or not ({@link Changed}), and so is
+ * an English line that goes with its Serbian. An English line that never had a Serbian one stays where it stands: so do
+ * the terms and the privacy policy say at their end, in English alone, that the Serbian is the original.
  *
  * <p><b>The marks are not sent.</b> What makes a line a heading, an item, a row or the place of a drawing stays here, and
  * the words between are what goes out, a cell of a table on its own. So nothing the service does can break a table or
  * move a drawing. What stands inside the words (bold, a link, a value between backticks) does go, and an answer that
  * lost any of it is refused whole: half of a legal text with a broken link in it is not a proposal.
- *
- * <p><b>One line stands in the English alone</b>, at the end of the terms and of the privacy policy: that the Serbian is
- * the original. No Serbian line answers for it, so it is told by its words, left out while the lines are laid side by
- * side, and put back in front of the rule it stands over.
  */
 public final class EnglishOfASection {
 
 	/** The most texts one request to the service may carry (Microsoft Learn, „Service limits”, 1,000 elements). */
 	public static final int TEXTS_AT_MOST = 1000;
 
+	/** Translated now. The other sources of a line are those of {@link EnglishBeside.Line#by}, and {@link #THE_SERBIAN}. */
+	public static final String TRANSLATED = "translated";
+
+	/** The same in both languages: a rule, the place of a drawing, a row of numbers. */
+	public static final String THE_SERBIAN = "serbian";
+
 	/**
-	 * @param headingProposed whether the heading was translated now
-	 * @param proposed        which lines of the English text were, counted from one; the others are the English that stood
+	 * @param line which line of the proposed English, from one; one for the heading
+	 * @param from where it comes from
+	 * @param was  what stands in its place in the draft, or null where nothing does
 	 */
-	public record Proposal(Words en, boolean headingProposed, List<Integer> proposed) {
+	public record Changed(int line, String from, String was) {
+	}
+
+	/**
+	 * @param byAMachine     whether any of it is a machine's and was not read, translated now or taken before
+	 * @param headingChanged how the heading differs from the draft, or null
+	 * @param changed        every line that is not in the draft as it is here
+	 * @param dropped        the lines of the draft that are not here because their Serbian is gone
+	 */
+	public record Proposal(Words en, boolean byAMachine, Changed headingChanged, List<Changed> changed, List<String> dropped) {
 	}
 
 	/** The mark that begins a line, with the blanks around it; what is behind it is words. */
@@ -52,87 +79,193 @@ public final class EnglishOfASection {
 
 	private static final Pattern A_RULE = Pattern.compile("-{3,}");
 
-	/** Looked for in one line at a time: over a whole text, a pattern with room on both sides of the words grew with the
-	 *  third power of its length (security review of PR 982, S1). */
-	private static final Pattern THE_SERBIAN_IS_THE_ORIGINAL = Pattern.compile("\\bin the Serbian language\\b");
-
 	/** @param around what stands before, between and after the texts, one more of it than there are texts */
-	private record Line(List<String> around, List<String> texts) {
+	private record Written(List<String> around, List<String> texts) {
 	}
 
-	private final Line heading;
+	/**
+	 * @param from    null for a blank line, which nobody wrote
+	 * @param serbian which line of the Serbian it says, or null where it stands in English alone
+	 */
+	private record Out(Written written, String from, String was, Integer serbian) {
+	}
 
-	private final List<Line> lines;
+	/** @param stands the English of the draft, where nothing of it would be otherwise */
+	private record Text(List<Out> out, List<String> dropped, List<String> stands, List<String> serbian) {
+	}
 
-	private EnglishOfASection(Line heading, List<Line> lines) {
+	private final Text heading;
+
+	private final Text body;
+
+	private EnglishOfASection(Text heading, Text body) {
 		this.heading = heading;
-		this.lines = lines;
+		this.body = body;
 	}
 
 	/**
 	 * @param section the section of the draft
-	 * @param stood   the same section of the version the draft begins from, or null where there was none. Its English is
-	 *                kept only where it is known to say what its Serbian says, and has the same lines
+	 * @param known   what the draft remembers of it
+	 * @param version the same section of the version the draft begins from, an empty one where there was none
 	 */
-	public static EnglishOfASection of(Section section, Section stood) {
-		boolean known = stood != null && stood.englishReviewed();
-		List<String> now = linesOf(section.sr());
-		List<String> english = linesOf(section.en());
-		List<String> then = known ? linesOf(stood.sr()) : List.of();
-		List<String> englishThen = known ? linesOf(stood.en()) : List.of();
-		Optional<String> alone = Optional.ofNullable(stood).flatMap(EnglishOfASection::standsAloneIn);
+	public static EnglishOfASection of(Section section, EnglishBeside known, Section version) {
+		EnglishBeside published = EnglishBeside.begun(version);
 
-		if (alone.isPresent()) {
-			alone = theOriginalIn(english).or(() -> theOriginalIn(linesOf(stood.en())));
-			english = withoutIt(english);
-			englishThen = withoutIt(englishThen);
+		return new EnglishOfASection(
+				textOf(EnglishBeside.headingOf(section.sr().heading()), EnglishBeside.headingOf(section.en().heading()),
+						known.heading(), published.heading(), EnglishBeside.headingOf(version.sr().heading()),
+						EnglishBeside.headingOf(version.en().heading())),
+				textOf(EnglishBeside.linesOf(section.sr().body()), EnglishBeside.linesOf(section.en().body()), known.body(),
+						published.body(), EnglishBeside.linesOf(version.sr().body()), EnglishBeside.linesOf(version.en().body())));
+	}
+
+	private static Text textOf(List<String> serbian, List<String> english, Lines known, Lines published,
+			List<String> serbianThen, List<String> englishThen) {
+		Map<Integer, Line> beside = new HashMap<>();
+		List<String> dropped = new ArrayList<>();
+
+		for (Line line : known.lines()) {
+			if (line.serbian() != null) {
+				beside.put(line.serbian(), line);
+			}
+			else if (line.writtenFor() != null) {
+				dropped.add(english.get(line.english()).strip());
+			}
 		}
 
-		boolean sideBySide = kindsOf(then).equals(kindsOf(englishThen));
-		boolean asManyAsThen = now.size() == then.size() && english.size() == then.size();
-		Map<String, Deque<String>> standing = new HashMap<>();
+		Map<String, Deque<Pair>> then = EnglishBeside.pairsOf(published, englishThen);
 
-		for (int at = 0; sideBySide && at < then.size(); at++) {
-			standing.computeIfAbsent(then.get(at), any -> new ArrayDeque<>()).add(englishThen.get(at));
+		/* Where a line stands twice, what the one beside it has is the last that the other gets. */
+		beside.forEach((at, line) -> {
+			Deque<Pair> pairs = then.getOrDefault(EnglishBeside.keyOf(serbian.get(at)), new ArrayDeque<>());
+			pairs.stream().filter(one -> one.english().equals(english.get(line.english()).strip())).findFirst().ifPresent(one -> {
+				pairs.removeFirstOccurrence(one);
+				pairs.add(one);
+			});
+		});
+
+		Map<String, Pair> aside = new HashMap<>();
+		known.aside().forEach(one -> aside.putIfAbsent(EnglishBeside.keyOf(one.serbian()), one));
+		List<Out> out = new ArrayList<>();
+
+		for (int at = 0; at < serbian.size(); at++) {
+			Line line = beside.get(at);
+			Out one = outOf(serbian.get(at), line, line == null ? null : english.get(line.english()), aside, then);
+			out.add(new Out(one.written(), one.from(), one.was(), at));
 		}
 
-		List<Line> lines = new ArrayList<>();
+		boolean empty = english.stream().allMatch(String::isBlank);
+		out = withThoseThatStandAlone(out, serbian, empty ? published : known, empty ? serbianThen : null, empty ? englishThen : english, empty);
 
-		for (int at = 0; at < now.size(); at++) {
-			Deque<String> was = standing.get(now.get(at));
+		return new Text(out, dropped, english, serbian);
+	}
 
-			if (was == null || was.isEmpty()) {
-				lines.add(lineOf(now.get(at)));
-				continue;
+	private static Out outOf(String serbian, Line line, String stands, Map<String, Pair> aside, Map<String, Deque<Pair>> then) {
+		String whole = serbian.strip();
+		String was = stands == null ? null : stands.strip();
+
+		if (whole.isEmpty()) {
+			return new Out(standing(serbian), null, null, null);
+		}
+
+		if (isAMarkAlone(whole)) {
+			return new Out(standing(serbian), THE_SERBIAN, was, null);
+		}
+
+		String key = EnglishBeside.keyOf(whole);
+
+		if (line != null && line.writtenFor() != null && EnglishBeside.keyOf(line.writtenFor()).equals(key)) {
+			return kept(serbian, stands, line.by(), was);
+		}
+
+		Optional<Pair> before = Optional.ofNullable(aside.get(key));
+		Deque<Pair> published = then.getOrDefault(key, new ArrayDeque<>());
+		Pair found = before.filter(one -> PageText.BY_A_PERSON.equals(one.by())).orElse(published.peek());
+		Pair kept = found == null ? before.orElse(null) : found;
+
+		if (kept != null) {
+			if (published.remove(kept)) {
+				published.add(kept);
 			}
 
-			String kept = was.remove();
-
-			/* The writer may have rewritten the English of a line whose Serbian he left alone, and that is his. */
-			boolean his = asManyAsThen && now.get(at).equals(then.get(at))
-					&& kindOf(english.get(at)).equals(kindOf(now.get(at)));
-
-			lines.add(standing(his ? english.get(at) : kept));
+			return kept(serbian, kept.english(), kept.by(), was);
 		}
 
-		if (alone.isPresent()) {
-			int rule = now.stream().map(String::strip).toList().indexOf("---");
+		Written sent = lineOf(serbian);
 
-			lines.addAll(rule < 0 ? lines.size() : rule, rule < 0 ? List.of(standing(""), standing(alone.get()))
-					: List.of(standing(alone.get()), standing("")));
-		}
-
-		String title = section.sr().heading();
-		boolean sameHeading = known && title.equals(stood.sr().heading()) && !stood.en().heading().isBlank();
-
-		return new EnglishOfASection(!sameHeading ? wordsOf("", title)
-				: standing(section.en().heading().isBlank() ? stood.en().heading() : section.en().heading()), lines);
+		return new Out(sent, sent.texts().isEmpty() ? THE_SERBIAN : TRANSLATED, was, null);
 	}
+
+	private static Out kept(String serbian, String english, String by, String was) {
+		String line = numberedAs(serbian.strip(), english);
+
+		return new Out(standing(line), line.strip().equals(serbian.strip()) ? THE_SERBIAN : by, was, null);
+	}
+
+	/** An item that others were put before has another number now and the same words. */
+	private static String numberedAs(String serbian, String english) {
+		String whole = english.strip();
+
+		return isNumbered(serbian) && isNumbered(whole)
+				? english.replace(whole, serbian.substring(0, serbian.indexOf('.')) + whole.substring(whole.indexOf('.'))) : english;
+	}
+
+	/** Each before the line it stood before, with an empty one between, and what stood before nothing at the end. */
+	private static List<Out> withThoseThatStandAlone(List<Out> out, List<String> serbian, Lines known, List<String> serbianThen,
+			List<String> english, boolean empty) {
+		List<Line> lines = known.lines();
+		Map<Integer, List<Out>> before = new HashMap<>();
+		Map<String, Integer> places = new HashMap<>();
+		IntStream.range(0, serbian.size()).forEach(at -> places.put(EnglishBeside.keyOf(serbian.get(at)), at));
+		int next = out.size();
+
+		for (int at = lines.size() - 1; at >= 0; at--) {
+			Line line = lines.get(at);
+
+			if (line.serbian() != null) {
+				next = empty ? places.getOrDefault(EnglishBeside.keyOf(serbianThen.get(line.serbian())), next) : line.serbian();
+			}
+			else if (line.writtenFor() == null) {
+				String words = english.get(line.english());
+				before.computeIfAbsent(next, any -> new ArrayList<>()).addFirst(new Out(standing(words), line.by(), empty ? null : words.strip(), null));
+			}
+		}
+
+		List<Out> all = new ArrayList<>();
+
+		for (int at = 0; at < out.size(); at++) {
+			for (Out alone : before.getOrDefault(at, List.of())) {
+				all.add(alone);
+				all.add(BLANK);
+			}
+
+			all.add(out.get(at));
+		}
+
+		boolean nothingElse = all.stream().allMatch(one -> one.from() == null);
+
+		for (Out alone : before.getOrDefault(out.size(), List.of())) {
+			if (nothingElse) {
+				all.clear();
+				nothingElse = false;
+			}
+			else {
+				all.add(BLANK);
+			}
+
+			all.add(alone);
+		}
+
+		return all;
+	}
+
+	private static final Out BLANK = new Out(standing(""), null, null, null);
 
 	/** Everything that is to be sent, in the order it is read, the heading first. */
 	public List<String> texts() {
-		List<String> texts = new ArrayList<>(heading.texts());
-		lines.forEach(line -> texts.addAll(line.texts()));
+		List<String> texts = new ArrayList<>();
+		heading.out().forEach(one -> texts.addAll(one.written().texts()));
+		body.out().forEach(one -> texts.addAll(one.written().texts()));
 
 		return texts;
 	}
@@ -145,29 +278,119 @@ public final class EnglishOfASection {
 	 */
 	public Optional<Proposal> with(List<String> english) {
 		Deque<String> left = new ArrayDeque<>(english);
-		List<String> written = new ArrayList<>();
-		List<Integer> proposed = new ArrayList<>();
-		Optional<String> title = filled(heading, left);
+		Optional<List<String>> title = filled(heading, left);
+		Optional<List<String>> text = filled(body, left);
 
-		for (Line line : lines) {
-			Optional<String> one = filled(line, left);
+		if (title.isEmpty() || text.isEmpty()) {
+			return Optional.empty();
+		}
 
-			if (one.isEmpty()) {
+		String words = String.join("", title.get());
+		List<Changed> inTheHeading = changedIn(heading, title.get());
+		List<String> dropped = new ArrayList<>(heading.dropped().stream().map(one -> one.substring(EnglishBeside.HEADING.length())).toList());
+		dropped.addAll(body.dropped());
+
+		return Optional.of(new Proposal(new Words(withoutTheMark(words), String.join("\n", text.get())),
+				hasAMachines(heading) || hasAMachines(body),
+				inTheHeading.stream().findFirst().map(one -> new Changed(1, one.from(), withoutTheMark(one.was()))).orElse(null),
+				changedIn(body, text.get()), dropped));
+	}
+
+	/**
+	 * What is known of an English heading that is this one with its gaps filled: a proposal that was taken, or what a
+	 * writer put in the same places himself. Nothing has to be told by its words then, for every line stands where this
+	 * put it. A gap where a person left what stood there is not filled, and what stood elsewhere
+	 * fills none: he wrote something else in that save.
+	 *
+	 * @param english the lines that were saved, over the Serbian that this was asked of
+	 * @param by      who filled the gaps
+	 */
+	Optional<List<Line>> headingTaken(List<String> english, String by) {
+		return taken(heading, english, by);
+	}
+
+	/** The same of the text. */
+	Optional<List<Line>> bodyTaken(List<String> english, String by) {
+		return taken(body, english, by);
+	}
+
+	private static Optional<List<Line>> taken(Text text, List<String> english, String by) {
+		List<Out> out = text.out().stream().filter(one -> one.from() != null).toList();
+		List<Integer> at = IntStream.range(0, english.size()).filter(one -> !english.get(one).isBlank()).boxed().toList();
+
+		if (at.size() != out.size()) {
+			return Optional.empty();
+		}
+
+		Set<String> stood = Set.copyOf(wordsOf(text.stands()));
+		List<Line> lines = new ArrayList<>();
+
+		for (int one = 0; one < out.size(); one++) {
+			Out line = out.get(one);
+			String is = english.get(at.get(one)).strip();
+			String says = line.serbian() == null ? null : text.serbian().get(line.serbian()).strip();
+			boolean gap = TRANSLATED.equals(line.from());
+			boolean anothers = is.equals(line.was()) ? PageText.BY_A_PERSON.equals(by) : stood.contains(is);
+
+			if (gap ? anothers || !kindOf(is).equals(kindOf(says)) : !is.equals(line.written().around().getFirst().strip())) {
 				return Optional.empty();
 			}
 
-			written.add(one.get());
+			lines.add(new Line(at.get(one), line.serbian(), says, false,
+					gap ? by : THE_SERBIAN.equals(line.from()) ? PageText.BY_A_PERSON : line.from()));
+		}
 
-			if (!line.texts().isEmpty()) {
-				proposed.add(written.size());
+		return Optional.of(lines);
+	}
+
+	private static String withoutTheMark(String heading) {
+		return heading == null || heading.isEmpty() ? heading : heading.substring(EnglishBeside.HEADING.length());
+	}
+
+	/** Nothing where one of them cannot be used. Where every line says what the draft says, the draft as it is spaced. */
+	private static Optional<List<String>> filled(Text text, Deque<String> english) {
+		List<String> all = new ArrayList<>();
+
+		for (Out one : text.out()) {
+			Optional<String> line = filled(one.written(), english);
+
+			if (line.isEmpty()) {
+				return Optional.empty();
+			}
+
+			all.add(line.get());
+		}
+
+		return Optional.of(wordsOf(all).equals(wordsOf(text.stands())) ? text.stands() : all);
+	}
+
+	private static List<String> wordsOf(List<String> lines) {
+		return lines.stream().map(String::strip).filter(one -> !one.isEmpty()).toList();
+	}
+
+	private static List<Changed> changedIn(Text text, List<String> lines) {
+		if (lines == text.stands()) {
+			return List.of();
+		}
+
+		List<Changed> changed = new ArrayList<>();
+
+		for (int at = 0; at < lines.size(); at++) {
+			Out one = text.out().get(at);
+
+			if (one.from() != null && !lines.get(at).strip().equals(one.was())) {
+				changed.add(new Changed(at + 1, one.from(), one.was()));
 			}
 		}
 
-		return title.map(words -> new Proposal(new Words(words, String.join("\n", written)), !heading.texts().isEmpty(),
-				proposed));
+		return changed;
 	}
 
-	private static Optional<String> filled(Line line, Deque<String> english) {
+	private static boolean hasAMachines(Text text) {
+		return text.out().stream().anyMatch(one -> TRANSLATED.equals(one.from()) || PageText.BY_A_MACHINE.equals(one.from()));
+	}
+
+	private static Optional<String> filled(Written line, Deque<String> english) {
 		StringBuilder was = new StringBuilder(line.around().getFirst());
 		StringBuilder is = new StringBuilder(line.around().getFirst());
 		boolean whole = true;
@@ -226,60 +449,8 @@ public final class EnglishOfASection {
 		return new Marks(bold, slanted, values, links);
 	}
 
-	private static List<String> linesOf(Words words) {
-		return List.of(words.body().split("\n", -1));
-	}
-
-	/** The English line that says the Serbian is the original, where the two are side by side without it. */
-	private static Optional<String> standsAloneIn(Section stood) {
-		List<String> english = linesOf(stood.en());
-
-		return kindsOf(linesOf(stood.sr())).equals(kindsOf(withoutIt(english))) ? theOriginalIn(english) : Optional.empty();
-	}
-
-	private static Optional<String> theOriginalIn(List<String> english) {
-		int at = whereTheOriginalIs(english);
-
-		return at < 0 ? Optional.empty() : Optional.of(english.get(at));
-	}
-
-	/** Without the line and without the empty one that sets it apart: the one behind it, or for the last line the one before. */
-	private static List<String> withoutIt(List<String> english) {
-		int at = whereTheOriginalIs(english);
-
-		if (at < 0) {
-			return english;
-		}
-
-		List<String> without = new ArrayList<>(english);
-		int from = at == english.size() - 1 ? at - 1 : at;
-		without.subList(from, from + 2).clear();
-
-		return without;
-	}
-
-	/** The first line that says it and has an empty one between itself and other words; none is -1. */
-	private static int whereTheOriginalIs(List<String> english) {
-		int last = english.size() - 1;
-
-		for (int at = 0; at <= last; at++) {
-			int apart = at == last ? at - 1 : at + 1;
-
-			if (apart > 0 && apart < last && english.get(apart).isEmpty()
-					&& THE_SERBIAN_IS_THE_ORIGINAL.matcher(english.get(at)).find()) {
-				return at;
-			}
-		}
-
-		return -1;
-	}
-
-	private static List<String> kindsOf(List<String> lines) {
-		return lines.stream().map(EnglishOfASection::kindOf).toList();
-	}
-
 	/** What a line is, without its words: its mark, a row of so many cells, a line that says only what it is, or words. */
-	private static String kindOf(String line) {
+	static String kindOf(String line) {
 		String whole = line.strip();
 
 		if (whole.isEmpty() || isAMarkAlone(whole)) {
@@ -295,6 +466,12 @@ public final class EnglishOfASection {
 		return mark == null ? "words" : mark;
 	}
 
+	static boolean isNumbered(String whole) {
+		String mark = markOf(whole).group(1);
+
+		return mark != null && Character.isDigit(mark.charAt(0));
+	}
+
 	/** Every line has one: at the least, the nothing that stands before its first word. */
 	private static Matcher markOf(String line) {
 		Matcher mark = A_MARK.matcher(line);
@@ -307,18 +484,12 @@ public final class EnglishOfASection {
 		return whole.equals(PageDraftChecks.MARKER) || A_RULE.matcher(whole).matches();
 	}
 
-	private static Line standing(String line) {
-		return new Line(List.of(line), List.of());
+	private static Written standing(String line) {
+		return new Written(List.of(line), List.of());
 	}
 
-	private static Line lineOf(String line) {
-		String whole = line.strip();
-
-		if (isAMarkAlone(whole)) {
-			return standing(line);
-		}
-
-		if (WrittenLinks.isARow(whole)) {
+	private static Written lineOf(String line) {
+		if (WrittenLinks.isARow(line.strip())) {
 			return rowOf(line);
 		}
 
@@ -328,12 +499,12 @@ public final class EnglishOfASection {
 	}
 
 	/** What says nothing in any language, a number or a dash, is not sent. */
-	private static Line wordsOf(String mark, String words) {
+	private static Written wordsOf(String mark, String words) {
 		return words.chars().noneMatch(Character::isLetter) ? standing(mark + words)
-				: new Line(List.of(mark, ""), List.of(words.strip()));
+				: new Written(List.of(mark, ""), List.of(words.strip()));
 	}
 
-	private static Line rowOf(String line) {
+	private static Written rowOf(String line) {
 		List<String> around = new ArrayList<>();
 		List<String> texts = new ArrayList<>();
 		StringBuilder since = new StringBuilder();
@@ -354,6 +525,6 @@ public final class EnglishOfASection {
 
 		around.add(since.toString());
 
-		return new Line(around, texts);
+		return new Written(around, texts);
 	}
 }

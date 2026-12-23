@@ -4,6 +4,7 @@ import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.token.SecretToken;
 import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.page.EnglishOfASection;
+import com.btl.portal.domain.page.PageDraft;
 import com.btl.portal.domain.page.PageText;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.servlet.http.Cookie;
@@ -137,8 +138,8 @@ class PageTranslationApiTest {
 		SERVICE.inFront = "";
 		SERVICE.answeredWithHalf.clear();
 		SERVICE.changing = text -> text;
-		account(AN_EDITOR, "entity:pages");
 		account(OVER_THE_SPONSORS, "entity:sponsors");
+		account(AN_EDITOR, "entity:pages");
 		revision = saved("Naslov druge", "Pišite na info@primer.rs ili vidite [kalendar](/kalendar).");
 	}
 
@@ -197,8 +198,7 @@ class PageTranslationApiTest {
 				"title", Map.of("sr", "Uslovi", "en", "Terms"), "sections", List.of(
 						Map.of("key", "prva", "sr", Map.of("heading", "Naslov prve", "body", "Tekst prve"),
 								"en", Map.of("heading", "The first", "body", "Words of the first")),
-						Map.of("key", "druga", "sr", Map.of("heading", heading, "body", body),
-								"en", Map.of("heading", "The second", "body", "Words of the second"))))).path("revision").asLong();
+						Map.of("key", "druga", "sr", Map.of("heading", heading, "body", body))))).path("revision").asLong();
 	}
 
 	private JsonNode kept(Object draft) throws Exception {
@@ -271,11 +271,150 @@ class PageTranslationApiTest {
 
 		assertThat(after.path("sections").get(2).path("englishReviewed").asBoolean()).isFalse();
 		assertThat(after.path("sections").get(2).path("englishOrigin").asString()).isEqualTo("machine");
-		assertThat(after.path("warnings").toString()).contains("theEnglishWasNotReviewed");
+		assertThat(after.path("refusals").toString()).contains("theMachinesEnglishWasNotRead");
 
 		taken.set("revision", after.path("revision"));
 		((ObjectNode) taken.path("sections").get(2)).put("englishReviewed", true);
 		assertThat(kept(taken).path("sections").get(2).path("englishReviewed").asBoolean()).isTrue();
+	}
+
+	/** The third section of a draft, one line after another as it stands in this language. */
+	private static String[] linesOf(JsonNode draft, String language) {
+		return draft.path("sections").get(2).path(language).path("body").asString().split("\n", -1);
+	}
+
+	private static void write(ObjectNode draft, String language, String... lines) {
+		((ObjectNode) draft.path("sections").get(2).path(language)).put("body", String.join("\n", lines));
+	}
+
+	/** What the screen sends of a draft it was answered: with the proposal in it, where one was taken. */
+	private ObjectNode form(JsonNode state, JsonNode proposal) {
+		ObjectNode form = mapper.createObjectNode();
+		List.of("revision", "basedOn", "title", "sections").forEach(name -> form.set(name, state.path(name).deepCopy()));
+
+		if (proposal != null) {
+			ObjectNode section = (ObjectNode) form.path("sections").get(2);
+			section.set("en", proposal.path("en"));
+			section.set("englishOrigin", proposal.path("englishOrigin"));
+		}
+
+		return form;
+	}
+
+	/** Saves it, and asks for the English of the third section as it then is. */
+	private JsonNode proposedAfter(ObjectNode draft) throws Exception {
+		SERVICE.asked.clear();
+		revision = kept(draft).path("revision").asLong();
+
+		return answer(200, of(draft.path("sections").get(2).path("key").asString()));
+	}
+
+	/**
+	 * A line put right by hand stays put right when another is added (review of PR 982, V1): beside a proposal, after one
+	 * was taken, and where nothing is sent at all.
+	 */
+	@Test
+	void theEnglishPutRightByHandStaysWhenAParagraphIsAdded() throws Exception {
+		ObjectNode draft = aLineAddedToTheTerms("\nNova obaveza.");
+		String[] english = linesOf(draft, "en");
+		String[] serbian = linesOf(draft, "sr");
+		english[0] = "Put right by hand.";
+		write(draft, "en", english);
+
+		JsonNode proposed = proposedAfter(draft);
+		assertThat(SERVICE.textsAsked()).containsExactly("Nova obaveza.");
+		assertThat(proposed.path("en").path("body").asString()).isEqualTo(String.join("\n", english) + "\n\nEN: Nova obaveza.");
+		assertThat(proposed.path("changed")).isEqualTo(mapper.readTree("[{\"line\":" + (english.length + 2) + ",\"from\":\"translated\",\"was\":null}]"));
+
+		JsonNode state = kept(form(draft, null).put("revision", revision));
+		ObjectNode again = form(state, proposed);
+		write(again, "en", (String.join("\n", english) + "\n\nA new duty, put right.").split("\n", -1));
+		write(again, "sr", (String.join("\n", serbian) + "\n\nJoš jedna.").split("\n", -1));
+
+		proposed = proposedAfter(again);
+		assertThat(SERVICE.textsAsked()).containsExactly("Još jedna.");
+		assertThat(proposed.path("en").path("body").asString())
+				.isEqualTo(String.join("\n", english) + "\n\nA new duty, put right.\n\nEN: Još jedna.");
+
+		ObjectNode shorter = form(kept(form(again, null).put("revision", revision)), null);
+		write(shorter, "sr", serbian[0]);
+		write(shorter, "en", english[0]);
+		proposed = proposedAfter(shorter);
+		assertThat(SERVICE.asked).isEmpty();
+		assertThat(proposed.path("en").path("body").asString()).isEqualTo("Put right by hand.");
+		assertThat(proposed.path("changed")).isEmpty();
+		assertThat(proposed.path("englishOrigin").asString()).isEqualTo("person");
+	}
+
+	/** The Serbian of a line and of the heading as they are in force again: their English is what is in force, it is named
+	 *  and it is not sent (review of PR 982, V2). */
+	@Test
+	void theSerbianPutBackHasTheEnglishOfTheVersionAgainAndItIsNamed() throws Exception {
+		ObjectNode draft = aLineAddedToTheTerms("");
+		String[] inForce = linesOf(draft, "en");
+		String[] serbian = linesOf(draft, "sr");
+		String first = serbian[0];
+		JsonNode headings = draft.path("sections").get(2).path("sr").path("heading");
+		serbian[0] = "Članarina se ne vraća.";
+		write(draft, "sr", serbian);
+		((ObjectNode) draft.path("sections").get(2).path("sr")).put("heading", "Drugi naslov");
+
+		JsonNode proposed = proposedAfter(draft);
+		assertThat(SERVICE.textsAsked()).containsExactly("Drugi naslov", "Članarina se ne vraća.");
+		JsonNode state = kept(form(draft, proposed).put("revision", revision));
+		assertThat(state.path("sections").get(2).path("en").path("body").asString()).startsWith("EN: Članarina");
+
+		ObjectNode back = form(state, null);
+		serbian[0] = first;
+		write(back, "sr", serbian);
+		((ObjectNode) back.path("sections").get(2).path("sr")).set("heading", headings);
+		proposed = proposedAfter(back);
+
+		assertThat(SERVICE.asked).isEmpty();
+		assertThat(proposed.path("en").path("body").asString().split("\n", -1)[0]).isEqualTo(inForce[0]);
+		assertThat(proposed.path("proposed")).isEmpty();
+		assertThat(proposed.path("headingProposed").asBoolean()).isFalse();
+		assertThat(proposed.path("changed")).isEqualTo(mapper.readTree("[{\"line\":1,\"from\":\"version\",\"was\":\"EN: Članarina se ne vraća.\"}]"));
+		assertThat(proposed.path("headingChanged")).isEqualTo(mapper.readTree("{\"line\":1,\"from\":\"version\",\"was\":\"EN: Drugi naslov\"}"));
+		assertThat(proposed.path("englishOrigin").asString()).isEqualTo("person");
+	}
+
+	/** Putting one line of a proposal right is not reading the others, and saying that one read them is. */
+	@Test
+	void theSectionStaysAMachinesUntilEveryLineOfItIsSomebodys() throws Exception {
+		JsonNode proposed = proposedAfter(aLineAddedToTheTerms("\nNova obaveza.\n\nI još jedna."));
+		ObjectNode taken = form(mapper.readTree(send(HttpMethod.GET, TERMS + "/draft", "", AN_EDITOR).getContentAsString()), proposed);
+		String body = proposed.path("en").path("body").asString();
+		assertThat(body).endsWith("EN: Nova obaveza.\n\nEN: I još jedna.");
+
+		for (String[] put : List.of(new String[] {"EN: Nova obaveza.", "A new duty.", "machine"}, new String[] {"EN: I još jedna.", "And one more.", "person"})) {
+			taken = form(kept(taken), null);
+			body = body.replace(put[0], put[1]);
+			write(taken, "en", body.split("\n", -1));
+			((ObjectNode) taken.path("sections").get(2)).put("englishOrigin", "person");
+			JsonNode section = kept(taken).path("sections").get(2);
+			taken.set("revision", mapper.readTree(send(HttpMethod.GET, TERMS + "/draft", "", AN_EDITOR).getContentAsString()).path("revision"));
+
+			assertThat(section.path("englishOrigin").asString()).as(put[1]).isEqualTo(put[2]);
+			assertThat(section.path("englishReviewed").asBoolean()).as(put[1]).isEqualTo("person".equals(put[2]));
+		}
+	}
+
+	/** Kept before anything was known of its English, a draft is read as one saved once from its version. */
+	@Test
+	void aDraftKeptBeforeIsReadAsSavedOnceFromItsVersion() throws Exception {
+		ObjectNode draft = aLineAddedToTheTerms("\nNova obaveza.");
+		String[] english = linesOf(draft, "en");
+		english[0] = "Put right by hand.";
+		write(draft, "en", english);
+		revision = kept(draft).path("revision").asLong();
+		assertThat(db.sql("update page_draft set content = content - 'beside' where jsonb_exists(content, 'beside')").update()).isEqualTo(1);
+
+		JsonNode proposed = answer(200, of(draft.path("sections").get(2).path("key").asString()));
+
+		assertThat(SERVICE.textsAsked()).containsExactly("Nova obaveza.");
+		assertThat(proposed.path("en").path("body").asString()).isEqualTo(String.join("\n", english) + "\n\nEN: Nova obaveza.");
+		assertThat(send(HttpMethod.GET, TERMS + "/draft", "", AN_EDITOR).getContentAsString()).doesNotContain("beside", "writtenFor");
 	}
 
 	/**
@@ -340,8 +479,9 @@ class PageTranslationApiTest {
 				.map(versions::textOf).map(text -> text.undated().text()).toList();
 
 		assertThat(pages).hasSize(4);
-		assertThat(pages.stream().flatMap(page -> page.sections().stream())
-				.filter(section -> !EnglishOfASection.of(section, section).texts().isEmpty()).map(PageText.Section::key)).isEmpty();
+		assertThat(pages.stream().flatMap(page -> page.sections().stream()
+				.filter(section -> !PageDraft.begun(page).englishOf(section.key(), page).texts().isEmpty())).map(PageText.Section::key))
+				.isEmpty();
 	}
 
 	/** What a rulebook written anew would take of the two million free characters of a month, which the whole portal shares. */
@@ -349,7 +489,10 @@ class PageTranslationApiTest {
 	void theWholeRulebookIsALittleOverOneInAHundredOfTheMonth() {
 		PageText rulebook = versions.textOf(db.sql("select v.id from page_version v join static_page p on p.id = v.page_id"
 				+ " where p.slug = 'pravilnik'").query(Long.class).single());
-		int characters = rulebook.sections().stream().flatMap(one -> EnglishOfASection.of(one, null).texts().stream())
+		PageText nothing = new PageText(rulebook.title(), List.of());
+		PageDraft written = PageDraft.begun(nothing).saved(new PageText(rulebook.title(), rulebook.sections().stream()
+				.map(one -> new PageText.Section(one.key(), null, one.sr(), new PageText.Words("", ""), false, "person")).toList()), nothing);
+		int characters = rulebook.sections().stream().flatMap(one -> written.englishOf(one.key(), nothing).texts().stream())
 				.mapToInt(String::length).sum();
 
 		assertThat(characters).isBetween(18_000, 22_000);
@@ -441,7 +584,7 @@ class PageTranslationApiTest {
 		assertThat(answer(200, of("druga")).path("en")).isEqualTo(mapper.readTree("{\"heading\":\"\",\"body\":\"EN: Samo tekst\"}"));
 
 		revision = saved("Samo naslov", " ");
-		assertThat(answer(200, of("druga")).path("en")).isEqualTo(mapper.readTree("{\"heading\":\"EN: Samo naslov\",\"body\":\" \"}"));
+		assertThat(answer(200, of("druga")).path("en")).isEqualTo(mapper.readTree("{\"heading\":\"EN: Samo naslov\",\"body\":\"\"}"));
 		assertThat(SERVICE.textsAsked()).containsExactly("Samo tekst", "Samo naslov");
 	}
 

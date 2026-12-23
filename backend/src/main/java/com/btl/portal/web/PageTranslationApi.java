@@ -1,6 +1,7 @@
 package com.btl.portal.web;
 
 import com.btl.portal.domain.page.EnglishOfASection;
+import com.btl.portal.domain.page.EnglishOfASection.Changed;
 import com.btl.portal.domain.page.EnglishOfASection.Proposal;
 import com.btl.portal.domain.page.PageText;
 import com.btl.portal.domain.page.PageText.Section;
@@ -86,10 +87,30 @@ class PageTranslationApi {
 	}
 
 	/**
+	 * Everything in which this differs from the English of the draft is named, whether it was translated now or stood
+	 * somewhere before: he who takes a proposal reads what it changes, and nothing else changes.
+	 *
+	 * @param englishOrigin   whose the section is where the proposal is taken: a machine's where any line of it is one that
+	 *                        nobody has read
 	 * @param headingProposed whether the heading was translated now
-	 * @param proposed        the lines of the English text that were, counted from one; the others stood before
+	 * @param proposed        the lines of the English text that were, counted from one
+	 * @param headingChanged  how the heading differs from the draft, or null; its line is 1
+	 * @param changed         the lines that are not in the draft as they are here, {@code proposed} among them
+	 * @param dropped         the English of the draft that is not here because its Serbian is gone
 	 */
-	record Proposed(String section, Words en, String englishOrigin, boolean headingProposed, List<Integer> proposed) {
+	record Proposed(String section, Words en, String englishOrigin, boolean headingProposed, List<Integer> proposed,
+			Changed headingChanged, List<Changed> changed, List<String> dropped) {
+
+		static Proposed of(String section, Proposal proposal) {
+			return new Proposed(section, proposal.en(), proposal.byAMachine() ? PageText.BY_A_MACHINE : PageText.BY_A_PERSON,
+					proposal.headingChanged() != null && isTranslated(proposal.headingChanged()),
+					proposal.changed().stream().filter(Proposed::isTranslated).map(Changed::line).toList(),
+					proposal.headingChanged(), proposal.changed(), proposal.dropped());
+		}
+
+		private static boolean isTranslated(Changed line) {
+			return EnglishOfASection.TRANSLATED.equals(line.from());
+		}
 	}
 
 	@PostMapping("/api/pages/{slug}/draft/translated")
@@ -115,14 +136,14 @@ class PageTranslationApi {
 			return refused(HttpStatus.CONFLICT, PageWriteApi.THE_DRAFT_HAS_MOVED_ON, revision);
 		}
 
-		Section section = sectionOf(draft.get().text(), asked.section());
+		Section section = draft.get().text().sectionOf(asked.section());
 
 		if (section == null || (section.sr().heading().isBlank() && section.sr().body().isBlank())) {
 			return refused(HttpStatus.BAD_REQUEST, THERE_IS_NOTHING_TO_TRANSLATE, null);
 		}
 
-		EnglishOfASection english = EnglishOfASection.of(section,
-				sectionOf(versions.textOf(draft.get().basedOn().id()).undated().text(), asked.section()));
+		EnglishOfASection english = draft.get().draft().englishOf(asked.section(),
+				versions.textOf(draft.get().basedOn().id()).undated().text());
 		List<String> texts = english.texts();
 
 		if (texts.size() > EnglishOfASection.TEXTS_AT_MOST) {
@@ -156,8 +177,7 @@ class PageTranslationApi {
 			return refused(HttpStatus.SERVICE_UNAVAILABLE, THE_TRANSLATION_CANNOT_BE_USED, null);
 		}
 
-		return ResponseEntity.ok(new Proposed(asked.section(), proposal.get().en(), PageText.BY_A_MACHINE,
-				proposal.get().headingProposed(), proposal.get().proposed()));
+		return ResponseEntity.ok(Proposed.of(asked.section(), proposal.get()));
 	}
 
 	private Translator.InEnglish inEnglish(long account, List<String> texts) {
@@ -178,10 +198,6 @@ class PageTranslationApi {
 		}
 
 		return answered;
-	}
-
-	private static Section sectionOf(PageText text, String key) {
-		return text.sections().stream().filter(one -> one.key().equals(key)).findFirst().orElse(null);
 	}
 
 	private static ResponseEntity<?> refused(HttpStatus status, String reason, Long revision) {

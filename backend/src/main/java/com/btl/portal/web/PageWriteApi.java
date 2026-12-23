@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.page.PageDraft;
 import com.btl.portal.domain.page.PageDraftChecks;
 import com.btl.portal.domain.page.PageDraftChecks.Finding;
 import com.btl.portal.domain.page.PageDraftChecks.Findings;
@@ -203,11 +204,12 @@ class PageWriteApi {
 	 *                     published, by reading what changed and saving it with this number
 	 * @param datesTakenOut the lines „Poslednja izmena: …” that stood at the end of the version and were taken out when
 	 *                      the draft began, because the day of a version is a fact the portal keeps
+	 * @param suggestedFrom the day the screen offers for it to come into force ({@link PageDraftChecks#suggestedFrom})
 	 * @param changes      the title and then section by section, from the version the draft is based on
 	 */
 	record Draft(String slug, long revision, int basedOn, int latest, Instant savedAt, String savedBy, Pair title,
 			List<Section> sections, List<DateLine> datesTakenOut, List<Change> changes, List<Finding> refusals,
-			int refusalsInAll, List<Finding> warnings, int warningsInAll) {
+			int refusalsInAll, List<Finding> warnings, int warningsInAll, LocalDate suggestedFrom) {
 	}
 
 	record PublishedVersion(int number, LocalDate validFrom, List<Finding> warnings, int warningsInAll) {
@@ -262,7 +264,7 @@ class PageWriteApi {
 		Long page = pageAt(slug, "");
 
 		return page == null ? away(response)
-				: ResponseEntity.ok(draftOf(slug, standsAs(page), null, validFrom == null ? versions.today() : validFrom));
+				: ResponseEntity.ok(draftOf(slug, standsAs(page), null, validFrom, versions.today()));
 	}
 
 	/** Where a draft stands, before anything is asked of its text: what is read while the row of the page is held. */
@@ -272,21 +274,22 @@ class PageWriteApi {
 	private Stands standsAs(long page) {
 		PageVersions.Version latest = versions.latest(page);
 		PageDrafts.Saved saved = drafts.of(page).orElseGet(() -> new PageDrafts.Saved(0, latest,
-				versions.textOf(latest.id()).undated().text(), null, null));
+				PageDraft.begun(versions.textOf(latest.id()).undated().text()), null, null));
 
 		return new Stands(latest, saved, versions.textOf(saved.basedOn().id()));
 	}
 
-	private static Draft draftOf(String slug, Stands stands, List<DateLine> datesTakenOut, LocalDate validFrom) {
+	private static Draft draftOf(String slug, Stands stands, List<DateLine> datesTakenOut, LocalDate validFrom, LocalDate today) {
 		PageDrafts.Saved saved = stands.saved();
 		PageText text = saved.text();
-		Findings refusals = PageDraftChecks.refusals(slug, text);
-		Findings warnings = PageDraftChecks.warnings(slug, stands.from(), text, validFrom);
+		Findings refusals = PageDraftChecks.refusals(slug, stands.from(), text);
+		Findings warnings = PageDraftChecks.warnings(slug, stands.from(), text, validFrom == null ? today : validFrom);
 
 		return new Draft(slug, saved.revision(), saved.basedOn().number(), stands.latest().number(), saved.savedAt(),
 				saved.savedBy(), text.title(), text.sections(),
 				datesTakenOut == null ? stands.from().datesMissingFrom(text) : datesTakenOut, text.changesFrom(stands.from()),
-				refusals.first(), refusals.inAll(), warnings.first(), warnings.inAll());
+				refusals.first(), refusals.inAll(), warnings.first(), warnings.inAll(),
+				PageDraftChecks.suggestedFrom(slug, stands.from(), text, today, stands.latest().validFrom()));
 	}
 
 	/** Keeps the draft, whatever state it is in: unfinished is what a draft is. Only its size and its shape are asked. */
@@ -318,17 +321,27 @@ class PageWriteApi {
 		PageText published = versions.textOf(from.get().id()).undated().text();
 
 		return kept(slug, page, typed.revision(), asking.account(), from.get(),
-				before -> textOf(typed).reviewed(before.map(PageDrafts.Saved::text).orElse(published), published), null);
+				before -> before.map(PageDrafts.Saved::draft).orElseGet(() -> PageDraft.begun(published)).saved(textOf(typed), published),
+				null);
 	}
 
 	/**
-	 * Keeps a draft over the one the writer has in front of him, with the row of the page held for no longer than that.
+	 * Keeps a draft over the one the writer has in front of him, with the row of the page held for no longer than that:
+	 * what is kept is worked out before it, from the revision he names, and written only where that one still stands.
 	 *
 	 * @param from          the version it is written from, or null for the last one there is
 	 * @param datesTakenOut the lines of a last change that were taken off now, or null for those the draft is without
 	 */
 	private ResponseEntity<?> kept(String slug, long page, long revision, long by, PageVersions.Version from,
-			Function<Optional<PageDrafts.Saved>, PageText> text, List<DateLine> datesTakenOut) {
+			Function<Optional<PageDrafts.Saved>, PageDraft> draft, List<DateLine> datesTakenOut) {
+		Optional<PageDrafts.Saved> read = drafts.of(page);
+
+		if (isNotAt(revision, read)) {
+			return movedOn(page, read);
+		}
+
+		PageDraft worked = draft.apply(read);
+
 		return answered(() -> {
 			hold(page);
 
@@ -338,11 +351,11 @@ class PageWriteApi {
 				return told(movedOn(page, before));
 			}
 
-			drafts.keep(page, from == null ? versions.latest(page) : from, text.apply(before), by);
+			drafts.keep(page, from == null ? versions.latest(page) : from, worked, by);
 
 			Stands stands = standsAs(page);
 
-			return () -> ResponseEntity.ok(draftOf(slug, stands, datesTakenOut, versions.today()));
+			return () -> ResponseEntity.ok(draftOf(slug, stands, datesTakenOut, null, versions.today()));
 		});
 	}
 
@@ -383,7 +396,7 @@ class PageWriteApi {
 
 		Undated text = versions.textOf(earlier.get().id()).undated();
 
-		return kept(slug, page, typed.revision(), asking.account(), null, before -> text.text(), text.takenOut());
+		return kept(slug, page, typed.revision(), asking.account(), null, before -> PageDraft.begun(text.text()), text.takenOut());
 	}
 
 	@DeleteMapping("/api/pages/{slug}/draft/{revision}")
@@ -443,7 +456,7 @@ class PageWriteApi {
 			return movedOn(page, read);
 		}
 
-		Findings refusals = PageDraftChecks.refusals(slug, read.get().text());
+		Findings refusals = PageDraftChecks.refusals(slug, versions.textOf(read.get().basedOn().id()), read.get().text());
 
 		return answered(() -> publishedAs(page, slug, typed, asking.account(), refusals));
 	}

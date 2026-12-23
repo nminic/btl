@@ -1,5 +1,7 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.page.EnglishBeside;
+import com.btl.portal.domain.page.PageDraft;
 import com.btl.portal.domain.page.PageText;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -8,6 +10,8 @@ import tools.jackson.databind.ObjectMapper;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -38,7 +42,15 @@ class PageDrafts {
 	}
 
 	/** @param basedOn the version it was written from, which may not be the last one any more */
-	record Saved(long revision, PageVersions.Version basedOn, PageText text, Instant savedAt, String savedBy) {
+	record Saved(long revision, PageVersions.Version basedOn, PageDraft draft, Instant savedAt, String savedBy) {
+
+		PageText text() {
+			return draft.text();
+		}
+	}
+
+	/** What is kept of a draft: its words, and beside them what is known of its English, which no answer carries. */
+	private record Content(PageText.Pair title, List<PageText.Section> sections, Map<String, EnglishBeside> beside) {
 	}
 
 	private record Row(long revision, int basedOn, String content, Instant savedAt, String savedBy) {
@@ -52,17 +64,32 @@ class PageDrafts {
 						row.getTimestamp(4).toInstant(), row.getString(5)))
 				.optional()
 				.map(row -> new Saved(row.revision(), versions.numbered(page, row.basedOn()).orElseThrow(),
-						json.readValue(row.content(), PageText.class), row.savedAt(), row.savedBy()));
+						draftOf(row.content(), versions.numbered(page, row.basedOn()).orElseThrow()), row.savedAt(), row.savedBy()));
+	}
+
+	/** A draft that was kept before this was known of it is read as one saved once, from the version it was written from. */
+	private PageDraft draftOf(String content, PageVersions.Version from) {
+		Content kept = json.readValue(content, Content.class);
+		PageText text = new PageText(kept.title(), kept.sections());
+
+		if (kept.beside() == null) {
+			PageText version = versions.textOf(from.id()).undated().text();
+
+			return new PageDraft(text, PageDraft.begun(version).saved(text, version).beside());
+		}
+
+		return new PageDraft(text, kept.beside());
 	}
 
 	/** Writes the draft whole over the one that stands, under a revision no draft ever had. */
-	void keep(long page, PageVersions.Version from, PageText text, long by) {
+	void keep(long page, PageVersions.Version from, PageDraft draft, long by) {
 		db.sql("insert into page_draft (page_id, based_on, content, saved_at, saved_by, saved_by_name)"
 						+ " values (?, ?, ?::jsonb, ?, ?, ?) on conflict (page_id) do update set revision = excluded.revision,"
 						+ " based_on = excluded.based_on, content = excluded.content, saved_at = excluded.saved_at,"
 						+ " saved_by = excluded.saved_by, saved_by_name = excluded.saved_by_name")
-				.params(page, from.id(), json.writeValueAsString(text), Timestamp.from(clock.instant()), by,
-						memberOfAccount.nameOf(by))
+				.params(page, from.id(),
+						json.writeValueAsString(new Content(draft.text().title(), draft.text().sections(), draft.beside())),
+						Timestamp.from(clock.instant()), by, memberOfAccount.nameOf(by))
 				.update();
 	}
 

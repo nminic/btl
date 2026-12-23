@@ -8,6 +8,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
@@ -57,8 +58,42 @@ class EnglishOfASectionTest {
 		return new Section("cene", null, new Words(heading, sr), new Words(english, en), reviewed, "person");
 	}
 
+	/** What is asked of a draft that began from this version, or from one without the section, after these saves of it. */
+	private static EnglishOfASection asked(Section stood, Section... saves) {
+		PageText published = new PageText(NO_TITLE, stood == null ? List.of() : List.of(stood));
+		PageDraft draft = PageDraft.begun(published);
+
+		for (Section save : saves) {
+			draft = draft.saved(new PageText(NO_TITLE, List.of(save)), published);
+		}
+
+		return draft.englishOf("cene", published);
+	}
+
+	private static final PageText.Pair NO_TITLE = new PageText.Pair("", "");
+
+	/** What a proposal says it changes, the heading first and what it leaves out last. */
+	private static List<String> named(Proposal proposal) {
+		List<String> named = new ArrayList<>();
+
+		if (proposal.headingChanged() != null) {
+			named.add("heading " + proposal.headingChanged().from() + " " + proposal.headingChanged().was());
+		}
+
+		proposal.changed().forEach(one -> named.add(one.line() + " " + one.from() + " " + one.was()));
+		proposal.dropped().forEach(one -> named.add("dropped " + one));
+
+		return named;
+	}
+
+	private static void isProposed(Proposal proposal, String heading, String body, boolean byAMachine, String... named) {
+		assertThat(proposal.en()).isEqualTo(new Words(heading, body));
+		assertThat(proposal.byAMachine()).isEqualTo(byAMachine);
+		assertThat(named(proposal)).containsExactly(named);
+	}
+
 	private static EnglishOfASection asked(String sr) {
-		return EnglishOfASection.of(section("Cene", sr, "Prices", EN, false), STOOD);
+		return asked(STOOD, section("Cene", sr, "Prices", EN, false));
 	}
 
 	private static Optional<Proposal> answered(EnglishOfASection asked, UnaryOperator<String> translating) {
@@ -93,8 +128,8 @@ class EnglishOfASectionTest {
 				Section all = section("Naslov", text, "Heading", text, true);
 
 				assertTimeoutPreemptively(Duration.ofSeconds(1), () -> {
-					EnglishOfASection kept = EnglishOfASection.of(all, all);
-					EnglishOfASection sent = EnglishOfASection.of(all, null);
+					EnglishOfASection kept = asked(all, all);
+					EnglishOfASection sent = asked(null, all);
 					kept.with(kept.texts());
 					sent.with(sent.texts());
 					sent.with(sent.texts().stream().map(one -> one + one).toList());
@@ -116,7 +151,7 @@ class EnglishOfASectionTest {
 	/** A row has several, and one that is wrong is not made right by the next. */
 	@Test
 	void oneWrongCellOfARowIsEnough() {
-		EnglishOfASection asked = EnglishOfASection.of(section("", "| Dan | Sat |", "", "", false), null);
+		EnglishOfASection asked = asked(null, section("", "| Dan | Sat |", "", "", false));
 
 		assertThat(asked.texts()).containsExactly("Dan", "Sat");
 		assertThat(asked.with(List.of("Day", "Hour"))).isPresent();
@@ -129,14 +164,14 @@ class EnglishOfASectionTest {
 		EnglishOfASection asked = asked(SR.replace("druga stavka", "nova stavka").replace("Odrasli | 42", "Odrasli | 43"));
 
 		assertThat(asked.texts()).containsExactly("nova stavka", "Odrasli");
-		assertThat(translated(asked)).isEqualTo(new Proposal(new Words("Prices",
-				EN.replace("item two", "EN: nova stavka").replace("Adults | 42", "EN: Odrasli | 43")), false, List.of(4, 8)));
+		isProposed(translated(asked), "Prices", EN.replace("item two", "EN: nova stavka").replace("Adults | 42", "EN: Odrasli | 43"),
+				true, "4 translated - item two", "8 translated | Adults | 42 |");
 	}
 
 	@Test
 	void whereNothingChangedNothingIsSentAndTheEnglishStands() {
 		assertThat(asked(SR).texts()).isEmpty();
-		assertThat(asked(SR).with(List.of())).contains(new Proposal(new Words("Prices", EN), false, List.of()));
+		isProposed(asked(SR).with(List.of()).orElseThrow(), "Prices", EN, false);
 	}
 
 	/** A line added in the middle moves the ones behind it, and each keeps its own English and not the one of its place. */
@@ -148,38 +183,40 @@ class EnglishOfASectionTest {
 		assertThat(translated(asked).en().body()).isEqualTo("EN: Nova reč.\n" + EN.replace("- item one\n", ""));
 	}
 
-	/** Two lines that say the same in Serbian were translated in two ways, each in its place; a third is a new one. */
+	/** Two lines that say the same in Serbian were translated in two ways, each in its place; a third is what is known
+	 *  to say it, and is not sent. */
 	@Test
 	void aLineRepeatedTakesTheEnglishOfEachOfThemInTurn() {
 		Section stood = section("", "Da\nDa\nNe", "", "Yes\nIndeed\nNo", true);
-		EnglishOfASection asked = EnglishOfASection.of(section("", "Da\nDa\nDa\nNe", "", "", false), stood);
+		EnglishOfASection asked = asked(stood, section("", "Da\nDa\nDa\nNe", "", "", false));
 
-		assertThat(asked.texts()).containsExactly("Da");
-		assertThat(translated(asked).en().body()).isEqualTo("Yes\nIndeed\nEN: Da\nNo");
+		isProposed(asked.with(asked.texts()).orElseThrow(), "", "Yes\nIndeed\nYes\nNo", false, "1 version null", "2 version null",
+				"3 version null", "4 version null");
 	}
 
 	@Test
 	void theEnglishTheWriterRewroteBesideALineHeLeftAloneIsHis() {
-		String his = EN.replace("Opening word.", "A word of welcome.").replace("Closing word.", "- an item now");
-		EnglishOfASection asked = EnglishOfASection.of(
-				section("Cene", SR.replace("druga stavka", "nova stavka"), "The fees", his, false), STOOD);
+		String his = EN.replace("Opening word.", "A word of welcome.").replace("Closing word.", "Goodbye then.");
+		EnglishOfASection asked = asked(STOOD, section("Cene", SR.replace("druga stavka", "nova stavka"), "The fees", his, false));
 
-		assertThat(translated(asked)).isEqualTo(new Proposal(new Words("The fees", EN.replace("Opening word.", "A word of welcome.")
-				.replace("item two", "EN: nova stavka")), false, List.of(4)));
+		isProposed(translated(asked), "The fees", EN.replace("Opening word.", "A word of welcome.").replace("item two", "EN: nova stavka")
+				.replace("Closing word.", "Goodbye then."), true, "4 translated - item two");
 	}
 
-	/** Each of the three texts one line longer in turn: what stands at a place is not what stood there. */
+	/** One longer, one more and one fewer than the version has: what a person typed is his however many lines there are
+	 *  (review of PR 982, V1, where all of it was given back to the version). */
 	@ParameterizedTest
 	@CsvSource({"Prva|Druga|Treća, One|Two|Other|More", "Prva|Nova|Druga, One|Mine|Other", "Prva|Druga, One|Mine"})
-	void whatTheWriterWroteIsReadOnlyWhereTheLinesStillStandSideBySide(String sr, String en) {
+	void whatTheWriterWroteIsHisHoweverManyLinesThereAre(String sr, String en) {
 		Section stood = section("", "Prva\nDruga\nTreća", "", "One\nTwo\nThree", true);
-		EnglishOfASection asked = EnglishOfASection.of(
-				section("", sr.replace('|', '\n'), "", en.replace('|', '\n'), false), stood);
+		EnglishOfASection asked = asked(stood, section("", sr.replace('|', '\n'), "", en.replace('|', '\n'), false));
 
-		assertThat(translated(asked).en().body()).isEqualTo(sr.replace('|', '\n').replace("Prva", "One").replace("Druga", "Two")
-				.replace("Treća", "Three").replace("Nova", "EN: Nova"));
+		assertThat(asked.texts()).isEmpty();
+		isProposed(translated(asked), "", en.replace('|', '\n'), false);
 	}
 
+	/** Of a version published so, nothing is known; where the texts do not stand side by side, the lines that do not are
+	 *  not; and what a person typed beside one another in one save he typed for one another. */
 	@Test
 	void anEnglishNobodyKnowsToFollowTheSerbianIsNotKept() {
 		Section unread = new Section("cene", null, STOOD.sr(), STOOD.en(), false, "machine");
@@ -187,10 +224,11 @@ class EnglishOfASectionTest {
 		Section otherwise = section("Cene", SR, "Prices", EN.replace("- item two", "item two"), true);
 		Section now = section("Cene", SR, "Prices", EN, false);
 
-		assertThat(EnglishOfASection.of(now, null).texts()).hasSize(8).startsWith("Cene", "Uvodna reč.");
-		assertThat(EnglishOfASection.of(now, unread).texts()).hasSize(8);
-		assertThat(EnglishOfASection.of(now, shorter).texts()).hasSize(7).doesNotContain("Cene");
-		assertThat(EnglishOfASection.of(now, otherwise).texts()).hasSize(7);
+		assertThat(asked(null, section("Cene", SR, "", "", false)).texts()).hasSize(8).startsWith("Cene", "Uvodna reč.");
+		assertThat(asked(null, now).texts()).isEmpty();
+		assertThat(asked(unread, now).texts()).hasSize(8);
+		isProposed(translated(asked(shorter, shorter)), "Prices", EN.replace("item two", "EN: druga stavka"), true, "4 translated null");
+		assertThat(asked(otherwise, otherwise).texts()).containsExactly("druga stavka");
 	}
 
 	private static final String THE_ORIGINAL = "These terms are published in the Serbian language.";
@@ -204,13 +242,13 @@ class EnglishOfASectionTest {
 		Section stood = section("", lines(was), "", lines(english), true);
 		String his = lines(english).replace("These terms", "The terms");
 
-		assertThat(translated(EnglishOfASection.of(section("", lines(now), "", lines(english), false), stood)).en().body())
+		assertThat(translated(asked(stood, section("", lines(now), "", lines(english), false))).en().body())
 				.isEqualTo(lines(then));
-		assertThat(translated(EnglishOfASection.of(section("", lines(now), "", his, false), stood)).en().body())
+		assertThat(translated(asked(stood, section("", lines(now), "", his, false))).en().body())
 				.as("as the writer has it now").isEqualTo(lines(then).replace("These terms", "The terms"));
-		assertThat(translated(EnglishOfASection.of(section("", lines(now), "", "", false), stood)).en().body())
+		assertThat(translated(asked(stood, section("", lines(now), "", "", false))).en().body())
 				.as("and where he emptied the English").isEqualTo(lines(then));
-		assertThat(translated(EnglishOfASection.of(section("", lines(was), "", lines(english).replace("Two", "Mine"), false), stood))
+		assertThat(translated(asked(stood, section("", lines(was), "", lines(english).replace("Two", "Mine"), false)))
 				.en().body()).as("and the line he rewrote is still his").isEqualTo(lines(english).replace("Two", "Mine"));
 	}
 
@@ -218,15 +256,14 @@ class EnglishOfASectionTest {
 	void theLineThatStandsAloneStaysWhereAllOfTheOthersAreTranslated() {
 		Section unread = section("", lines("Prva||---"), "", lines("One||*||---"), false);
 
-		assertThat(translated(EnglishOfASection.of(unread, unread)).en().body()).isEqualTo(lines("EN: Prva||*||---"));
+		assertThat(translated(asked(unread, unread)).en().body()).isEqualTo(lines("EN: Prva||*||---"));
 	}
 
 	/** Where the Serbian says it too, as the rulebook does, it is a line like the others. */
 	@Test
 	void theLineThatBothSayIsNotAlone() {
 		Section stood = section("", lines("Prva||Srpski je izvornik.||---"), "", lines("One||*||---"), true);
-		EnglishOfASection asked = EnglishOfASection.of(
-				section("", lines("Prva||Izvornik je na srpskom.||---"), "", lines("One||*||---"), false), stood);
+		EnglishOfASection asked = asked(stood, section("", lines("Prva||Izvornik je na srpskom.||---"), "", lines("One||*||---"), false));
 
 		assertThat(translated(asked).en().body()).isEqualTo(lines("One||EN: Izvornik je na srpskom.||---"));
 	}
@@ -237,25 +274,27 @@ class EnglishOfASectionTest {
 
 	@Test
 	void theHeadingIsSentWhereItChangedOrWasNeverTranslated() {
-		EnglishOfASection asked = EnglishOfASection.of(section("Cenovnik", SR, "Prices", EN, false), STOOD);
+		EnglishOfASection asked = asked(STOOD, section("Cenovnik", SR, "Prices", EN, false));
 		assertThat(asked.texts()).containsExactly("Cenovnik");
-		assertThat(translated(asked)).isEqualTo(new Proposal(new Words("EN: Cenovnik", EN), true, List.of()));
+		isProposed(translated(asked), "EN: Cenovnik", EN, true, "heading translated Prices");
 
-		assertThat(EnglishOfASection.of(section("Cene", SR, "", EN, false), section("Cene", SR, " ", EN, true)).texts())
+		assertThat(asked(section("Cene", SR, " ", EN, true), section("Cene", SR, "", EN, false)).texts())
 				.containsExactly("Cene");
-		assertThat(translated(EnglishOfASection.of(section("Cene", SR, "", EN, false), STOOD)).en().heading()).isEqualTo("Prices");
+		assertThat(translated(asked(STOOD, section("Cene", SR, "", EN, false))).en().heading()).isEqualTo("Prices");
 	}
 
 	/** The whole of a section, and every mark of it stays where it stood though the service was sent words alone. */
 	@Test
 	void theMarksAreNotSentAndStandWhereTheyStood() {
 		String all = "## Naslov  \n  1. prva\n* druga\n|Reč| 12 |  Još reči |\n| - | --- |\n---\n[[gallery]]\n42.\n#bez razmaka\n2027. godina";
-		EnglishOfASection asked = EnglishOfASection.of(section("7", all, "", "", false), null);
+		EnglishOfASection asked = asked(null, section("7", all, "", "", false));
 
 		assertThat(asked.texts()).containsExactly("Naslov", "prva", "druga", "Reč", "Još reči", "#bez razmaka", "godina");
-		assertThat(translated(asked)).isEqualTo(new Proposal(new Words("7",
+		isProposed(translated(asked), "7",
 				"## EN: Naslov\n  1. EN: prva\n* EN: druga\n|EN: Reč| 12 |  EN: Još reči |\n| - | --- |\n---\n[[gallery]]\n42.\n"
-						+ "EN: #bez razmaka\n2027. EN: godina"), false, List.of(1, 2, 3, 4, 9, 10)));
+						+ "EN: #bez razmaka\n2027. EN: godina", true, "heading serbian null", "1 translated null", "2 translated null",
+				"3 translated null", "4 translated null", "5 serbian null", "6 serbian null", "7 serbian null", "8 serbian null",
+				"9 translated null", "10 translated null");
 	}
 
 	/** What a translation did to the marks inside the words, one at a time; the first line is the same without the fault. */
@@ -298,6 +337,6 @@ class EnglishOfASectionTest {
 	@Test
 	void aTranslationInTwoLinesIsRefusedInALineAndInAHeading() {
 		assertThat(answered(asked(SR.replace("prva", "nova")), text -> "one\ntwo")).isEmpty();
-		assertThat(answered(EnglishOfASection.of(section("Nov naslov", SR, "", EN, false), STOOD), text -> "one\ntwo")).isEmpty();
+		assertThat(answered(asked(STOOD, section("Nov naslov", SR, "", EN, false)), text -> "one\ntwo")).isEmpty();
 	}
 }
