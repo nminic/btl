@@ -63,6 +63,13 @@ import { SHARED_WITH_THE_MEMBERS_OWN, WHEN_CORRECTING_A_MEMBER } from '../profil
 import { WHEN_SENDING_AN_INVITATION } from '../admin/memberInvitation'
 import { WHEN_SENDING_A_LETTER } from '../admin/rosterLetter'
 import { WHEN_WRITING_A_SPONSOR } from '../admin/sponsorWrites'
+import {
+  WHEN_PROPOSING,
+  WHEN_PUBLISHING,
+  WHEN_REPLACING_A_DRAFT,
+  WHEN_SAVING_A_DRAFT,
+  WHEN_WITHDRAWING,
+} from '../admin/pageWrites'
 
 /**
  * EVERY REASON THESE TWO ROUTES CAN NAME HAS A SENTENCE ON THE SCREEN THAT MEETS IT.
@@ -122,11 +129,12 @@ function reasonsIn(file: string): string[] {
   return [...java.matchAll(/static final String \w+\s*=\s*"([^"]+)";/g)].map((one) => one[1] ?? '')
 }
 
-/** The value `owner` gives `name`, if `owner` is a class beside the routes that declares it as a literal. */
+/** The value `owner` gives `name`, if `owner` is a class beside the routes that declares it as a literal, or one of the
+ *  rules of the written pages, whose words the route of the pages answers with (`PageDraftChecks`, 23.12.2026). */
 function declaredBy(owner: string, name: string): string[] {
-  const path = join(WEB, `${owner}.java`)
+  const path = [WEB, join(WEB, '..', 'domain', 'page')].map((where) => join(where, `${owner}.java`)).find((one) => existsSync(one))
 
-  if (!existsSync(path)) {
+  if (path === undefined) {
     return []
   }
 
@@ -408,6 +416,8 @@ const NOT_A_REASON_OF_A_CLASS_NOT_ON_THE_TABLE: Record<string, string[]> = {
      `queue:results` of `ResultsByTheLeagueApi` above. */
   'TeamApi.java': ['entity:teams'],
   'CompetitorApi.java': ['entity:members'],
+  /* WHOSE the English of a section is, a word of the draft that is saved and no refusal of it. */
+  'PageText.java': ['person', 'machine'],
   /* And `queue:payments`, which the routes of a season and a payment name beside `entity:members` since 19.12.2026
      („Članstvo i uplate menja svako ko ima pravo nad Članovima ili pravo nad Uplatama”). */
   'RosterApi.java': ['queue:payments'],
@@ -491,6 +501,9 @@ const NOT_YET_ON_ANY_SCREEN: Record<string, string[]> = {
      increment until step 3, which maps it on the panel of a competition's races (`admin/leagueWrites.ts`,
      PDL 14.11.2026), so the entry went, as the case at the bottom of this file requires. */
 }
+
+/** A reason a screen answers before its server is in `main`; a case below says when it goes. */
+const SAID_BY_THE_NEXT_SERVER = 'PageWriteApi.java: theRulebookNeedsAReason'
 
 describe('the reasons the server can name', () => {
   const routes: [file: string, screens: Record<string, string>[], howMany: number][] = [
@@ -634,6 +647,10 @@ describe('the reasons the server can name', () => {
        screen answers them in `WHEN_SENDING_A_LOGO`, the same words as `WHEN_SENDING_A_PICTURE` less the
        circle a logo has not got. */
     ['SponsorWriteApi.java', [WHEN_WRITING_A_SPONSOR], 4],
+    /* THE WRITTEN PAGES, added 23.12.2026 with the screen that writes them (`admin/AdminPages.tsx`): fourteen constants,
+       all refusals, over the four acts of the class. The reason of the note of the rulebook and the whole route of the
+       proposed English are on the server's next branch: `SAID_BY_THE_NEXT_SERVER` below. */
+    ['PageWriteApi.java', [WHEN_SAVING_A_DRAFT, WHEN_REPLACING_A_DRAFT, WHEN_PUBLISHING, WHEN_WITHDRAWING], 14],
     /* THE LANGUAGE OF AN ACCOUNT'S MAIL, added 17.10.2026 with the panel that meets it
        (`member/MailLanguageChoice.tsx`). One constant, `theFormIsNotComplete`, and it is a refusal: a
        body with no language, or one the portal does not write in. Counted over the file like every
@@ -1067,7 +1084,16 @@ describe('the reasons the server can name', () => {
     /* The other direction, and it is not decoration: a key left behind by a reason the
        server dropped is a sentence in the dictionary that nothing can ever draw, and
        the next reader has no way to tell it from one that is live. */
-    expect(claimedBeyondTheirRoutes(routes)).toEqual([])
+    expect(claimedBeyondTheirRoutes(routes).filter((one) => one !== SAID_BY_THE_NEXT_SERVER)).toEqual([])
+  })
+
+  it('and what the written pages answer ahead of their server is not on it yet', () => {
+    /* The screen is written against the contract of `b-strane-prevod`, which is not in `main`. The day it is, this case
+       fails: the constant above and this case go, `PageWriteApi.java` is fifteen, and `PageTranslationApi.java` gets its
+       own row with `WHEN_PROPOSING`. */
+    expect(claimedBeyondTheirRoutes(routes)).toContain(SAID_BY_THE_NEXT_SERVER)
+    expect(existsSync(join(WEB, 'PageTranslationApi.java')), 'the route of the proposed English has arrived').toBe(false)
+    expect(Object.keys(WHEN_PROPOSING)).not.toEqual([])
   })
 
   it('and that is asked of each screen against its own routes, not against every route there is', () => {

@@ -51,12 +51,9 @@ afterEach(() => {
 /* The five entities entered whole, each opened whole.
  *
  * The price list is not among them: its rows are given rather than entered, and
- * the screen for it is its own (adminEntities.test). Nor, since 27.09.2026, are
- * the written pages: a written page is never entered or changed through the
- * portal at all (ADL.md, resolved 18.09.2026, "Nijedna pisana strana se ne
- * uredjuje u portalu"), so AdminPages.tsx dropped the form along with every
- * other control that wrote nowhere - what that screen still shows is covered in
- * adminEntities.test, as a plain list.
+ * the screen for it is its own (adminEntities.test). Nor are the written pages:
+ * since 23.12.2026 they are written as a draft with versions, in windows of
+ * their own and not in a form of an entity (pageWork.test, pagePublish.test).
  *
  * Every screen behind Entities used to change one text field in a row and had no
  * way at all to enter a record. These tests walk all five through the same four
@@ -446,10 +443,9 @@ describe('the identity of a record', () => {
 
   /* "is refused for a written page whose address answers already" removed
      27.09.2026: it drove this refusal through the New-page form, which is
-     gone along with every other control that wrote on AdminPages.tsx (ADL.md,
-     resolved 18.09.2026, a written page is never entered or changed through
-     the portal). The refusal itself is not lost - it is `takenAddress`, a pure
-     function of `entityForms.ts` still measured directly, PAGES included, in
+     gone: the portal has four written pages, and nobody makes a fifth
+     (AdminPages.tsx writes the text of the four and never an address). The refusal itself is not lost - it is `takenAddress`, a pure
+     function of `entityForms.ts` still measured directly, in
      "which field of a form carries the address" below. What only the UI test
      could show, that a rejected attempt leaves no row behind, no longer has a
      UI capable of making the attempt. */
@@ -556,7 +552,7 @@ describe('the identity of a record', () => {
    * for a written page whose address answers already" (above, this file) drove the same
    * question through the New-page form and was removed 27.09.2026 for the reason its own
    * comment gives. What survives both removals is the same: `takenAddress` is a pure
-   * function of `entityForms.ts` and is measured directly, PAGES included, in „which field
+   * function of `entityForms.ts` and is measured directly, in „which field
    * of a form carries the address" below - a member number was always the weaker subject for
    * this question anyway, because it is handed out rather than typed, which is why
    * `addressField` returns nothing for it at all (`entityForms.ts:611`).
@@ -992,8 +988,7 @@ describe('a record does not compete with its own address', () => {
    * changed is not competing with itself"). No screen still hands this a `taken`
    * list of more than one address to prove it against: `AdminLeagues.tsx` stopped
    * on 25.09.2026 ("which field of a form carries the address" above explains
-   * why), and `AdminPages.tsx` stopped on 27.09.2026 along with every other
-   * control that wrote. The exclusion itself is not deleted along with
+   * why), and `AdminPages.tsx` writes no address at all. The exclusion itself is not deleted along with
    * either screen, so it is measured here, straight against `EntityEditor`,
    * rather than through a screen that no longer calls it this way - the same
    * move `EditableCell`'s own case above already made.
