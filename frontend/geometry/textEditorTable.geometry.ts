@@ -574,11 +574,7 @@ test('a table or a drawing beside the cursor or selected: no key and no telephon
       await start(text)
       await hold(page, ['Ime', 0], ['20', -1])
       await act(hand)
-      /* Where the text begins with the table there is no place before it a cursor could stand in, and Chrome answers a
-         deletion with no key by doing nothing. A key takes it out, and so does its window. */
-      const nothing = before === '' && name.endsWith('with no key')
-
-      await expects(`${name} over the table of ${JSON.stringify(text)}`, nothing ? text : `${before}${after}`.replace(/\n{4}/, '\n\n').replace(/^\n\n|\n\n$/g, ''))
+      await expects(`${name} over the table of ${JSON.stringify(text)}`, `${before}${after}`.replace(/\n{4}/, '\n\n').replace(/^\n\n|\n\n$/g, ''))
 
       /* The cursor beside it: the first press changes nothing. */
       const beside = back ? after : before
@@ -996,11 +992,11 @@ for (const { phone, how, write } of HANDS) {
     }
   })
 
-  test(`a word written where the editor is entered, in a text that begins with a table or a drawing, is whole, ${hand}`, async ({ open }) => {
+  test(`a word written where the editor is entered, in a text that begins with a table or a drawing, is whole and before it, ${hand}`, async ({ open }) => {
     const { page, first, box, chrome, draw } = await openEditor(open, { width: 768, text: 100 }, TABLE, { phone })
 
     for (const block of [TABLE, '[[gallery]]']) {
-      for (const [rest, expected] of [['pasus', 'novpasus'], ['', 'nov'], ['- jedan\n- dva', '- novjedan\n- dva'], [`${TABLE}\n\npasus`, `${TABLE}\n\nnovpasus`]] as const) {
+      for (const rest of ['pasus', '', '- jedan\n- dva', `${TABLE}\n\npasus`]) {
         const text = `${block}\n\n${rest}`.trim()
 
         await draw(text)
@@ -1010,7 +1006,7 @@ for (const { phone, how, write } of HANDS) {
         await page.waitForTimeout(60)
         await write({ page, chrome })
         await page.waitForTimeout(80)
-        expect(await kept(first), JSON.stringify(text)).toBe(`${block}\n\n${expected}`)
+        expect(await kept(first), JSON.stringify(text)).toBe(`nov\n\n${text}`)
       }
     }
   })
