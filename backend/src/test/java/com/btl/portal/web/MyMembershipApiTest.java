@@ -862,7 +862,8 @@ class MyMembershipApiTest {
 		   where a charged fee is measured. */
 		assertThat(after.path("processingFeeEur").asDouble()).isZero();
 
-		assertThat(http.perform(post(PATH).with(csrf())
+		assertThat(http.perform(post(PATH).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+						.content(TheFeeHeSaw.body("4200", "RSD"))
 						.cookie(new Cookie(SessionCookie.NAME, sessions.get(him).secret())))
 				.andReturn().getResponse().getStatus())
 				.as("his book covers the whole fee and the door that needs no code refused him")

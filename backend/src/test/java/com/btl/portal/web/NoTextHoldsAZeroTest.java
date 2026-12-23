@@ -434,6 +434,9 @@ class NoTextHoldsAZeroTest {
 		if (raw == LocalDate.class) {
 			return mapper.valueToTree("2026-01-01");
 		}
+		if (raw.isEnum()) {
+			return mapper.valueToTree(raw.getEnumConstants()[0]);
+		}
 		if (raw.isPrimitive() || Number.class.isAssignableFrom(raw)) {
 			return mapper.valueToTree(1);
 		}

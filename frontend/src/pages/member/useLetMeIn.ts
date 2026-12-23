@@ -2,7 +2,8 @@ import { useCallback, useRef, useState } from 'react'
 import { whoTheServerSaysIAm } from '../../session/theServer'
 import { useSession } from '../../session/useSession'
 import type { Answer } from '../account/askTheServer'
-import { letInBy, theServerWasAskedToLetMeIn } from './fromTheBalance'
+import { letInBy, THE_FEE_HAS_MOVED, theServerWasAskedToLetMeIn } from './fromTheBalance'
+import type { MyBalance } from './myBalance'
 
 /**
  * What the last press came to.
@@ -13,12 +14,13 @@ import { letInBy, theServerWasAskedToLetMeIn } from './fromTheBalance'
  * panel was drawn for. `unread` is an answer that said it was done and could not be read, which is said
  * by the state the page then draws and by no sentence of its own. `newNumber` is the number he was given,
  * only where he had none before the press (owner, 25.10.2026: „Tvoj članski broj je {broj}." „kad je
- * broj tek dodeljen").
+ * broj tek dodeljen"). `movedFrom` is the amount he pressed on where the server answered that the fee is
+ * another one, and nothing after every other answer.
  */
 export type LettingIn =
   | { got: 'in'; season: number; newNumber: string | null }
   | { got: 'unread' }
-  | { got: 'not'; answer: Exclude<Answer, { got: 'done' }> }
+  | { got: 'not'; answer: Exclude<Answer, { got: 'done' }>; movedFrom: MyBalance | null }
 
 /**
  * THE BUTTON THAT LETS HIM IN ON HIS BALANCE, AND WHAT STANDS AFTER IT.
@@ -31,14 +33,16 @@ export type LettingIn =
  * the session, and nothing the route answered writes them.
  *
  * <p><b>ASKED AGAIN AFTER EVERY ANSWER THE SERVER GAVE ABOUT HIM, a refusal included.</b> Each of the
- * three refusals is a fact that changed under the screen: he holds the season after all, he owes nothing
- * for it, or his balance no longer reaches the fee. So the session is asked who he is, and `readAgain`
- * moves, which the screen uses to read what he owes and his balance once more: after the third refusal
- * that is what puts the slip for the rest under the sentence that says it is there. A request that got
+ * refusals is a fact that changed under the screen: he holds the season after all, he owes nothing for it,
+ * his balance no longer reaches the fee, or the fee is another one. So the session is asked who he is, and `readAgain`
+ * moves, which the screen uses to read what he owes and his balance once more: where the balance is short
+ * that is what puts the slip for the rest under the sentence that says it is there, and where the fee moved
+ * it is what puts the new amount beside the button. NOTHING IS SENT AGAIN BY ITSELF: the button comes back
+ * with the new amount and waits for a press of its own (owner, 23.12.2026: „traži potvrdu”). A request that got
  * no answer at all asks nothing again, because nothing is known to have changed.
  */
 export function useLetMeIn(): {
-  letMeIn: (hadNoNumber: boolean) => Promise<void>
+  letMeIn: (hadNoNumber: boolean, seen: MyBalance) => Promise<void>
   sending: boolean
   outcome: LettingIn | null
   readAgain: number
@@ -50,7 +54,7 @@ export function useLetMeIn(): {
   const [readAgain, setReadAgain] = useState(0)
 
   const letMeIn = useCallback(
-    async (hadNoNumber: boolean) => {
+    async (hadNoNumber: boolean, seen: MyBalance) => {
       if (outstanding.current) {
         return
       }
@@ -65,7 +69,7 @@ export function useLetMeIn(): {
       const handedWhenAsked = handovers()
 
       try {
-        const answer = await theServerWasAskedToLetMeIn()
+        const answer = await theServerWasAskedToLetMeIn(seen)
 
         if (answer.got === 'done' || answer.got === 'refused') {
           const who = await whoTheServerSaysIAm()
@@ -78,7 +82,9 @@ export function useLetMeIn(): {
         }
 
         if (answer.got !== 'done') {
-          setOutcome({ got: 'not', answer })
+          const moved = answer.got === 'refused' && answer.reason === THE_FEE_HAS_MOVED
+
+          setOutcome({ got: 'not', answer, movedFrom: moved ? seen : null })
 
           return
         }

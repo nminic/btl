@@ -82,6 +82,7 @@ export function WhatHeSends({
   purpose,
   reference,
   sending,
+  movedFrom,
   onLetMeIn,
   onCovered,
 }: {
@@ -95,8 +96,10 @@ export function WhatHeSends({
   reference: string
   /** A press of „Aktiviraj članstvo" is out, so the button says it is busy and the sentence says why. */
   sending: boolean
-  /** The press. */
-  onLetMeIn: () => void
+  /** The amount of the press the server answered that the fee is another one, or nothing. */
+  movedFrom: MyBalance | null
+  /** The press, with the amount the sentence beside the button says it takes. */
+  onLetMeIn: (seen: MyBalance) => void
   /** Told whether the button is drawn, for the one sentence about him that stands outside this part:
    *  how somebody who has not paid gets his number (PDL, 25.10.2026). */
   onCovered: (covered: boolean) => void
@@ -176,12 +179,33 @@ export function WhatHeSends({
       {covered.map((one) => (
         <Fragment key="letMeIn">
           <p className="member__note">{t('membership.coveredByTheBalance', { season: one.season })}</p>
+          {/* WHAT THE PRESS TAKES AND WHAT IT LEAVES (owner, 23.12.2026: „Pokaži nov iznos, traži potvrdu”),
+              off `fee` and today's `balance`: the promise of the slip beside it may be smaller. The amount
+              said here is the object handed to the press below, so the two cannot be two numbers. */}
+          <p className="member__note">
+            {t('membership.letInTakes', {
+              fee: written(one.fee, locale),
+              left: written(
+                { ...one.balance, amount: Math.round((one.balance.amount - one.fee.amount) * 100) / 100 },
+                locale,
+              ),
+            })}
+          </p>
+          {/* „NEW" ONLY BESIDE AN AMOUNT THAT IS: drawn off the answer read after the refusal, so it is not on
+              the page while that read is out or where it failed, and not where the fee came back to what he
+              pressed on. */}
+          {movedFrom !== null &&
+            (one.fee.amount !== movedFrom.amount || one.fee.currency !== movedFrom.currency) && (
+              <p className="member__note">{t('membership.letInNewAmount')}</p>
+            )}
           <div className="member__links">
             <button
               type="button"
               className="button button--primary"
               aria-disabled={sending ? true : undefined}
-              onClick={onLetMeIn}
+              onClick={() => {
+                onLetMeIn(one.fee)
+              }}
             >
               {t('membership.letMeIn')}
             </button>

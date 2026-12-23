@@ -333,6 +333,13 @@ class ThePaymentsScreenLocksTheMemberTest {
 		assertThat(both.stream().map(MockHttpServletResponse::getStatus).sorted().toList())
 				.as("the second activation was answered with a fault, or both let him in")
 				.containsExactly(201, 409);
+		assertThat(both.get(1).getContentAsString())
+				.as("the second device was told of anything but the season it holds by then")
+				.contains(MyMembershipWriteApi.ALREADY_A_MEMBER);
+		assertThat(db.sql("select amount from balance_entry where competitor_id = ? and reason = 'membership'")
+						.param(himself).query(BigDecimal.class).list())
+				.as("the fee was taken twice, or not at all").singleElement()
+				.satisfies(taken -> assertThat(taken).isEqualByComparingTo("-35"));
 
 		assertThat(db.sql("select count(*) from membership where competitor_id = ? and season = 2028")
 				.param(himself).query(Long.class).single()).isOne();
@@ -590,7 +597,8 @@ class ThePaymentsScreenLocksTheMemberTest {
 
 	private MockHttpServletResponse heActivatesHimself() throws Exception {
 		return answered(post("/api/me/membership").with(csrf())
-				.cookie(new Cookie(SessionCookie.NAME, memberCookie)));
+				.cookie(new Cookie(SessionCookie.NAME, memberCookie))
+				.contentType(MediaType.APPLICATION_JSON).content(TheFeeHeSaw.body("35", "EUR")));
 	}
 
 	private MockHttpServletResponse answered(MockHttpServletRequestBuilder request) throws Exception {

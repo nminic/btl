@@ -401,6 +401,11 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'MY REASONING, not a recorded decision: a NUMBER under a heading and not a list, so the decision of 02.10.2026 (a list that cannot be read says so) is not its question. A read that gave no balance draws no line, and above all not a nought, which is what the line said over a book of 600 on 22.10.2026; it is the box of `useMyCategory` beside it. It cannot tell a failure from the route\'s own 404 (an account with no member behind it), so a sentence with a button that asks again would be false for the second. What to say for a failure alone is the owner\'s, and is in PENDING.',
   },
   {
+    file: 'pages/member/Membership.tsx',
+    how: 'boundary',
+    why: 'MY REASONING, and held by `pages/member/letMeIn.test.tsx` („keeps the page where the price list cannot be read again"): the SECOND reading of the price list, after a press of „Aktiviraj članstvo" was refused, and only where the first one arrived. The list that arrived stays and nothing says the second failed, because the sentence would take the place of the page, and with it the one that says nothing was taken off his balance; the amount beside the button is read apart from the list. Nothing empty is ever stood in, and a first reading that failed goes on to `Resource`, which says it.',
+  },
+  {
     file: 'pages/member/WhatHeSends.tsx',
     how: 'says',
     why: 'Decision of 25.10.2026 (owner, chosen as offered, PDL): when what he sends for the season on sale could not be read, the panel says „Iznos za uplatu nije stigao. Osveži stranicu i pokušaj ponovo." with the button that asks again, rather than an open renewal with no payment data under it. Held by `pages/member/whatHeSends.test.tsx`. MY REASONING, and a boundary: the route answers 404 both for an account that races for nobody and for a member freed of the season, and neither reaches this, because the panel mounts it only for a member the session says owes the season; a freeing that lands during the visit is the one way to meet the sentence for a 404.',

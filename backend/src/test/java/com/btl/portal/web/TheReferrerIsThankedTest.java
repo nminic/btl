@@ -372,7 +372,8 @@ class TheReferrerIsThankedTest {
 
 	private MockHttpServletResponse letHimselfIn() throws Exception {
 		return http.perform(post("/api/me/membership").with(csrf())
-						.cookie(new Cookie(SessionCookie.NAME, newcomersCookie)))
+						.cookie(new Cookie(SessionCookie.NAME, newcomersCookie))
+						.contentType(MediaType.APPLICATION_JSON).content(TheFeeHeSaw.body("35", "EUR")))
 				.andReturn().getResponse();
 	}
 
