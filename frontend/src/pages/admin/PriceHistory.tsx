@@ -8,6 +8,7 @@ import { useI18n } from '../../i18n/useI18n'
 import { useHeldRead } from '../member/useHeldRead'
 import { isListOfChanges } from './priceAnswers'
 import { theChangesOf } from './priceWrites'
+import './Pricing.css'
 
 /**
  * „ISTORIJA IZMENA” OF ONE ROW (the plan of 23.12.2026): who changed it, when, and from what to what. It is only read; an
@@ -55,61 +56,63 @@ function Changes({ changes, dinars }: { changes: PriceChange[]; dinars: boolean 
 
   return (
     <>
-      <table className="price-history">
-        <thead>
-          <tr>
-            <th scope="col">{heads.when}</th>
-            {dinars && <th scope="col">RSD</th>}
-            <th scope="col">EUR</th>
-            <th scope="col">{heads.who}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {changes.map(({ changedAt, changedBy, before, after }, at) => (
-            <tr key={changes.length - at} className="price-history__row">
-              <th scope="row">
-                {formatMoment(changedAt)}
-                {before.label !== after.label && (
-                  <span className="price-history__name">
-                    {t('priceHistory.name', { before: before.label, after: after.label })}
-                  </span>
+      <div className="table-scroll">
+        <table className="price-history">
+          <thead>
+            <tr>
+              <th scope="col">{heads.when}</th>
+              {dinars && <th scope="col">RSD</th>}
+              <th scope="col">EUR</th>
+              <th scope="col">{heads.who}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {changes.map(({ changedAt, changedBy, before, after }, at) => (
+              <tr key={changes.length - at} className="price-history__row">
+                <th scope="row">
+                  {formatMoment(changedAt)}
+                  {before.label !== after.label && (
+                    <span className="price-history__name">
+                      {t('priceHistory.name', { before: before.label, after: after.label })}
+                    </span>
+                  )}
+                </th>
+                {dinars && (
+                  <td>
+                    <Head>RSD</Head>
+                    {before.rsd !== null && after.rsd !== null && amount(before.rsd, after.rsd)}
+                  </td>
                 )}
-              </th>
+                <td>
+                  <Head>EUR</Head>
+                  {amount(before.eur, after.eur)}
+                </td>
+                <td>
+                  <Head>{heads.who}</Head>
+                  {changedBy}
+                </td>
+              </tr>
+            ))}
+            <tr className="price-history__row price-history__row--before">
+              <th scope="row">{t('priceHistory.until')}</th>
               {dinars && (
                 <td>
                   <Head>RSD</Head>
-                  {before.rsd !== null && after.rsd !== null && amount(before.rsd, after.rsd)}
+                  {first.before.rsd !== null && money(first.before.rsd, locale)}
                 </td>
               )}
               <td>
                 <Head>EUR</Head>
-                {amount(before.eur, after.eur)}
+                {money(first.before.eur, locale)}
               </td>
               <td>
                 <Head>{heads.who}</Head>
-                {changedBy}
+                {t('priceHistory.atTheStart')}
               </td>
             </tr>
-          ))}
-          <tr className="price-history__row price-history__row--before">
-            <th scope="row">{t('priceHistory.until')}</th>
-            {dinars && (
-              <td>
-                <Head>RSD</Head>
-                {first.before.rsd !== null && money(first.before.rsd, locale)}
-              </td>
-            )}
-            <td>
-              <Head>EUR</Head>
-              {money(first.before.eur, locale)}
-            </td>
-            <td>
-              <Head>{heads.who}</Head>
-              {t('priceHistory.atTheStart')}
-            </td>
-          </tr>
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
       <p className="price-window__quiet">{t('priceHistory.note')}</p>
     </>
   )

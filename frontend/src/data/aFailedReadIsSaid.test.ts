@@ -281,6 +281,16 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'A failure of the list of the pages is said in place of the table through `Resource`, with the button that asks again (held by `pages/admin/adminPages.test.tsx`). The first read alone is drawn by the screen itself, as the empty table.',
   },
   {
+    file: 'pages/admin/AdminPricing.tsx',
+    how: 'says',
+    why: 'A failure of the price list is said in place of the two tables through `Resource`, with the button that asks again (held by `pages/admin/adminPricing.test.tsx`). The first read alone is drawn by the screen itself, as the empty table.',
+  },
+  {
+    file: 'pages/admin/PriceWindow.tsx',
+    how: 'says',
+    why: 'A failure to count whom a change touches is said inside the window, with what it means for a save and the button that asks again, and nothing is sent until it is counted (held by `pages/admin/priceWindow.test.tsx`).',
+  },
+  {
     file: 'pages/admin/PagePublish.tsx',
     how: 'boundary',
     why: 'MY REASONING: whether the rulebook would be changed while its season runs is asked before anything is sent, so that the note can be asked for at once. Where that read failed nothing is claimed, and the server asks for the note itself (`theRulebookNeedsAReason`), which the window says in the same words (held by `pages/admin/pagePublish.test.tsx`).',

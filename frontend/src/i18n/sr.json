@@ -3381,7 +3381,7 @@
     "does": "Šta ova izmena menja",
     "doesToday": "Šta ova izmena menja: ovaj red važi danas, {day}",
     "notToday": "Ovaj red danas ne važi",
-    "startsOn": "Sledeći put važi od {day}, za sezonu {season}.",
+    "startsOn": "Sledeći put važi od {day} za sezonu {season}.",
     "owingDinars": {
       "one": "{count} član koji plaća u dinarima, a još nije platio, odmah dobija nov iznos i nov QR kod na strani \"Moja članarina\".",
       "few": "{count} člana koji plaćaju u dinarima, a još nisu platili, odmah dobijaju nov iznos i nov QR kod na strani \"Moja članarina\".",

@@ -1,4 +1,5 @@
 import { clearResourceCache } from '../../data/client'
+import type { ResourceName } from '../../data/client'
 import type { PriceWritten } from '../../data/types'
 import { LOCALES } from '../../i18n/config'
 
@@ -25,13 +26,16 @@ export const theChangesOf = (key: string): string => `${thePriceOf(key)}/changes
  */
 export type TheForm = Omit<PriceWritten, 'key'> & { seen: Omit<PriceWritten, 'key'> }
 
+/** The list everybody reads, by its name among the resources. */
+const THE_LIST: ResourceName = 'pricing'
+
 /** THE PRICES HAVE CHANGED: the list everybody reads in both its languages, the one of the administration, and the balance
  *  each member of the screen „Takmičari” is owed against the row he pays by. */
 export function thePriceListHasChanged(): void {
-  clearResourceCache('pricing')
+  clearResourceCache(THE_LIST)
 
   for (const locale of LOCALES) {
-    clearResourceCache('pricing', locale)
+    clearResourceCache(THE_LIST, locale)
   }
 
   clearResourceCache('pricing/standing')

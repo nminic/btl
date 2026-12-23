@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { Prompt } from '../../components/Prompt'
 import { Resource } from '../../components/Resource'
 import { A_FEE, A_REFERRAL, windowOf } from '../../data/priceList'
+import { clearResourceCache } from '../../data/client'
 import type { PriceStandingRow } from '../../data/types'
 import { cena } from '../../forms/definitions'
 import { heldControl } from '../../forms/held'
@@ -62,6 +63,15 @@ export function PriceWindow({
   const [nothing, setNothing] = useState(false)
   const sheet = useRef<HTMLDivElement>(null)
   const point = (id: string) => sheet.current?.querySelector<HTMLElement>(`[id="${id}"]`)?.focus()
+
+  /* The table under the window is older than what the window has just read. */
+  const leave = () => {
+    if (JSON.stringify(row) !== JSON.stringify(inTheTable)) {
+      clearResourceCache('pricing/standing')
+    }
+
+    onClose()
+  }
 
   const words: Typed = { ...asTyped(row), ...typed }
   const moved = movedIn(words, row)
@@ -193,7 +203,7 @@ export function PriceWindow({
       title={t(isExtra ? 'priceWindow.extraTitle' : 'priceWindow.title', { row: row.label })}
       choices={row.locked ? [] : [{ label: t('form.submit'), onChoose: () => void save() }]}
       decline={t(row.locked ? 'form.close' : 'admin.form.keep')}
-      onDecline={onClose}
+      onDecline={leave}
       working={working ? t('results.sending') : undefined}
     >
       <div className="price-window" ref={sheet}>
