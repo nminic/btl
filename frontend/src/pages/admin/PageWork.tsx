@@ -7,7 +7,7 @@ import type { PageInBrief } from '../../data/types'
 import { useI18n } from '../../i18n/useI18n'
 import { useHeldRead } from '../member/useHeldRead'
 import { isDraft, isWholeVersion, type Draft, type Language } from './pageAnswers'
-import { PageEditing, type Place } from './PageEditing'
+import { PageEditing } from './PageEditing'
 import { PagePublish } from './PagePublish'
 import { PageReview } from './PageReview'
 import { theDraftOf, theVersion } from './pageWrites'
@@ -64,7 +64,7 @@ function Working({ page, first, language: begins, reviewing, onDone, onClose }: 
   const base = useHeldRead(readBase, basedOn, 'The version a draft is based on could not be read')
   const [step, setStep] = useState<'writing' | 'looking' | 'publishing'>(reviewing ? 'looking' : 'writing')
   const [language, setLanguage] = useState(begins)
-  const [place, setPlace] = useState<Place>({ key: first.sections[0]?.key ?? null, inside: false })
+  const [place, setPlace] = useState(first.sections[0]?.key ?? null)
 
   return (
     <>
@@ -91,7 +91,7 @@ function Working({ page, first, language: begins, reviewing, onDone, onClose }: 
           onCompare={() => void work.compareWithTheLatest().then((said) => (said === null ? setStep('writing') : undefined))}
           onOpen={(key, where) => {
             setLanguage(where)
-            setPlace({ key, inside: true })
+            setPlace(key)
             setStep('writing')
           }}
           onNext={() => setStep('publishing')}

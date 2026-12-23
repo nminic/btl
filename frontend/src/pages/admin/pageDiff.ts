@@ -118,6 +118,69 @@ export function differences(before: string, after: string): Piece[] {
   )
 }
 
+/** A line of a compared text: what it says, and the marks of a heading it carries, which are no words of it. */
+export type Line = {
+  pieces: Piece[]
+  /** Whether it reads as a heading: it is one now, or it was one and is gone. */
+  heading: boolean
+  /** The mark, where the line became a heading, stopped being one or changed its rank; its words may be the same. */
+  marks: { what: Piece['what']; level: number }[]
+}
+
+const MARK = /^(#{1,6})(?=\s|$)/
+
+/** Takes the marks of a heading off the front of a line. */
+function withoutMarks(pieces: Piece[]): Line {
+  const marks: Line['marks'] = []
+  let rest = pieces
+
+  for (let first = rest[0]; first !== undefined; first = rest[0]) {
+    const mark = MARK.exec(first.words)?.[1]
+
+    if (mark === undefined) {
+      break
+    }
+
+    marks.push({ what: first.what, level: mark.length })
+
+    const words = first.words.slice(mark.length).trimStart()
+
+    rest = words === '' ? rest.slice(1) : [{ ...first, words }, ...rest.slice(1)]
+  }
+
+  const [start, ...others] = rest
+
+  if (marks.length > 0 && start !== undefined) {
+    rest = [{ ...start, words: start.words.trimStart() }, ...others].filter((one) => one.words !== '')
+  }
+
+  /* A line that is new or gone as a whole says so by its words, and its mark went with them. */
+  const whole = marks.length === 1 && rest.every((one) => one.what === marks[0]?.what)
+
+  return {
+    pieces: rest,
+    heading: marks.some((one) => one.what !== 'removed') || (whole && marks.length > 0),
+    marks: whole ? [] : marks.filter((one) => one.what !== 'same'),
+  }
+}
+
+/** The pieces of a text line by line, each line with its end. */
+export function linesOfPieces(pieces: readonly Piece[]): Line[] {
+  const lines: Piece[][] = [[]]
+
+  for (const piece of pieces) {
+    for (const words of linesOf(piece.words)) {
+      lines.at(-1)?.push({ ...piece, words })
+
+      if (words.endsWith('\n')) {
+        lines.push([])
+      }
+    }
+  }
+
+  return lines.filter((one) => one.length > 0).map(withoutMarks)
+}
+
 const same = (one: Section['sr'], other: Section['sr']): boolean =>
   one.heading === other.heading && withoutItsDay(one.body) === withoutItsDay(other.body)
 

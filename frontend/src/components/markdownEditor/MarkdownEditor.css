@@ -132,6 +132,7 @@
 /* The button that opens its window, and the two arrows that move it, as the place of a drawing has. */
 .md-editor__under {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-6);
 }

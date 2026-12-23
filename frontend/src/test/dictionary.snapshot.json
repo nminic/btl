@@ -3202,7 +3202,10 @@
     "down": "Pomeri dole: {section}",
     "moved": "Sekcija \"{section}\" je sada {place}. po redu.",
     "add": "Dodaj sekciju",
-    "allSections": "Sve sekcije",
+    "open": "Otvorena sekcija",
+    "previous": "Prethodna sekcija",
+    "next": "Sledeća sekcija",
+    "move": "Pomeri",
     "delete": "Obriši sekciju",
     "deleteTitle": "Obriši sekciju?",
     "deleteSays": "Sekcija \"{section}\" se briše iz nacrta, na oba jezika. Važeći tekst se ne menja dok ne objaviš.",
@@ -3229,7 +3232,7 @@
     "propose": "Predloži prevod",
     "proposing": "Predlog prevoda se čeka…",
     "proposed": "Ovo je predlog mašinskog prevoda samo izmenjenih pasusa. Ostali engleski pasusi nisu dirani. Pročitaj ga i ispravi ako treba, pa pritisni \"Pregledano\".",
-    "proposedByPeople": "Ovo je predlog sastavljen od engleskih pasusa koji već postoje, bez mašinskog prevoda. Pročitaj ga i ispravi ako treba, pa pritisni \"Pregledano\".",
+    "proposedOfMore": "Ovo je predlog engleskog za ovu sekciju. U spisku iza svakog reda piše odakle je. Pročitaj ga i ispravi ako treba, pa pritisni \"Pregledano\".",
     "proposedRows": "Šta se menja u engleskom ({count})",
     "from": {
       "translated": "mašinski prevod",
@@ -3256,6 +3259,7 @@
     "otherLanguage": "Reči su izmenjene samo na drugom jeziku.",
     "removedWords": "obrisano:",
     "addedWords": "dodato:",
+    "heading": "naslov {level}.",
     "unchanged": {
       "one": "{count} sekcija je nepromenjena i ne prikazuje se.",
       "few": "{count} sekcije su nepromenjene i ne prikazuju se.",

@@ -243,7 +243,6 @@ const STAYS_A_WORD = new Map([
   ['pageTable.goOn', 'the same where there is one (the plan of 23.12.2026, „Nastavi nacrt”)'],
   ['pageTable.toReview', 'a word in the column Engleski, orange, that opens the writing at the English (the plan of 23.12.2026, „za pregled”)'],
   ['pageEditor.add', 'the button under the list of the sections (the plan of 23.12.2026, „Dodaj sekciju”)'],
-  ['pageEditor.allSections', 'the step from a section to the list of them on a telephone (the plan of 23.12.2026)'],
   ['pageEditor.back', 'a word under the open section (the plan of 23.12.2026, „Vrati sekciju na Verziju N”)'],
   ['pageEditor.delete', 'the red word under the open section (the plan of 23.12.2026, „Obriši sekciju”)'],
   ['pageEditor.discard', 'the red word at the end of the window (the plan of 23.12.2026, „Odbaci nacrt”)'],

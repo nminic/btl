@@ -205,22 +205,37 @@ for (const at of EVERY) {
 
     const sheet = sheetOf(page, /^Uređivanje/)
 
-    await sheet.locator('.page-editor__open').first().waitFor()
+    await sheet.getByRole('textbox', { name: 'Tekst sekcije' }).waitFor()
     await stands(sheet, 'the window of writing')
     expect(await sheet.locator('.page-editor__open').count()).toBe(19)
     await picture(page, `uredjivanje-${named}`)
 
-    const list = sheet.locator('.page-editor__list')
     const section = sheet.locator('.page-editor__section')
 
-    /* ON A TELEPHONE THE LIST FIRST AND THE SECTION OVER IT, side by side where there is room for both. */
-    await expect(list).toBeVisible()
-    await expect(section).toBeVisible({ visible: !narrow })
+    const all = sheet.locator('.page-editor__open')
+    const row = sheet.getByRole('combobox', { name: 'Otvorena sekcija' })
 
-    await answer(sheet.locator('.page-editor__open').filter({ hasText: A_SECTION }).first())
-    await sheet.getByRole('textbox', { name: 'Tekst sekcije' }).waitFor()
+    /* ON A TELEPHONE ONE ROW THAT CHOOSES, side by side with the list where there is room for both; the text is there always. */
     await expect(section).toBeVisible()
-    await expect(list).toBeVisible({ visible: !narrow })
+    await expect(all.first()).toBeVisible({ visible: !narrow })
+    await expect(row).toBeVisible({ visible: narrow })
+
+    if (narrow) {
+      await row.selectOption('s3')
+
+      const one = await sheet.locator('.page-editor__pick').evaluate((line) => {
+        const parts = [...line.children].map((part) => part.getBoundingClientRect())
+
+        return { rows: new Set(parts.map((part) => Math.round(part.top))).size, least: Math.min(...parts.map((part) => Math.min(part.width, part.height))) }
+      })
+
+      expect(one.rows, 'the choice of a section is not one row').toBe(1)
+      expect(one.least, 'a part of it is smaller than a finger').toBeGreaterThanOrEqual(24)
+    } else {
+      await answer(all.filter({ hasText: A_SECTION }).first())
+    }
+
+    await expect(sheet.getByRole('textbox', { name: 'Naslov sekcije' })).toHaveValue(A_SECTION)
     await stands(sheet, 'an open section')
     await picture(page, `uredjivanje-sekcija-${named}`)
 
@@ -242,7 +257,7 @@ for (const at of EVERY) {
       expect(one, 'an arrow is smaller than 24px').toBeGreaterThanOrEqual(24 - SLACK)
     }
 
-    await sheet.getByRole('button', { name: /^Engleski/ }).click()
+    await answer(sheet.getByRole('button', { name: /^Engleski/ }))
     await sheet.getByRole('button', { name: 'Predloži prevod' }).waitFor()
     await stands(sheet, 'the English of a section')
     await picture(page, `uredjivanje-engleski-${named}`)
@@ -253,13 +268,6 @@ for (const at of EVERY) {
     await expect(sheet.locator('.page-findings__list li')).toHaveCount(6)
     await stands(sheet, 'the suggestion of a translation')
     await picture(page, `uredjivanje-predlog-${named}`)
-
-    if (narrow) {
-      await sheet.getByRole('button', { name: /Sve sekcije/ }).click()
-      await expect(list).toBeVisible()
-      await expect(section).toBeHidden()
-      expect(await page.evaluate(() => document.activeElement?.className ?? '')).toContain('page-editor__open')
-    }
   })
 
   test(`the look at a draft, what stops it and what is different, at ${label(at)}`, async ({ open }) => {
@@ -288,7 +296,7 @@ for (const at of EVERY) {
     const sheet = sheetOf(page, /^Objavi Verziju/)
 
     /* The day the server offers stands in the box before anything is chosen. */
-    await expect(sheet.getByRole('textbox', { name: 'Važi od' })).toHaveValue('01/01/2028')
+    await expect(sheet.getByRole('textbox', { name: 'Važi od' })).toHaveValue('01/01/2027')
     await stands(sheet, 'the window of publishing')
     await picture(page, `objava-${named}`)
     await sheet.getByRole('textbox', { name: 'Važi od' }).fill('')
@@ -326,7 +334,7 @@ for (const at of EVERY) {
     await sheet.getByRole('radio', { name: 'Važi odmah' }).check()
     await expect(sheet.getByText(/^Pravilnik se menja dok traje sezona/)).toBeVisible()
     await stands(sheet, 'the window of publishing into the season')
-    await picture(page, `objava-u-sezoni-${named}`)
+    await picture(page, `objava-odmah-u-sezoni-${named}`)
   })
 
   test(`the versions of a page, one of them and two compared, at ${label(at)}`, async ({ open }) => {
@@ -392,7 +400,7 @@ test('a key typed in the nineteen sections of the rulebook is drawn at once on a
   const { page } = await open({ width: 360, text: 100, height: 740 }, '/sr/administracija/strane', READY, THE_PAGES)
 
   await openThe(page, /^Opšti pravilnik/)
-  await answer(page.locator('.page-editor__open').filter({ hasText: A_SECTION }).first())
+  await page.getByRole('combobox', { name: 'Otvorena sekcija' }).selectOption('s3')
 
   const text = page.getByRole('textbox', { name: 'Tekst sekcije' })
 

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { SYMBOL } from '../../app/actionSymbol'
 import { ActionSymbolIcon } from '../../app/icons'
 import { Markdown } from '../../components/Markdown'
@@ -13,7 +13,7 @@ import { ServerSaid } from '../account/ServerSaid'
 import { BlocksLeaving } from './BlocksLeaving'
 import { isProposal, type Language, type Proposal, type Section, type WholeVersion } from './pageAnswers'
 import { differences } from './pageDiff'
-import { Compared, LanguageSwitch } from './PageReading'
+import { ComparedText, LanguageSwitch } from './PageReading'
 import {
   HEADING_AT_MOST,
   SECTION_AT_MOST,
@@ -27,14 +27,10 @@ import {
 } from './pageWrites'
 import type { PageDraft } from './usePageDraft'
 
-/** Which section is open, and on a telephone whether the reader is in it or on the list of them. */
-export type Place = { key: string | null; inside: boolean }
-
 type Refusal = Exclude<Answer, { got: 'done' }>
 
 const HEADING = 'page-heading'
 const SAID = 'page-said'
-const sectionAt = (key: string): string => `page-section-${key}`
 const arrowAt = (way: 'up' | 'down'): string => `page-section-${way}`
 
 /** The sections with one of them changed. */
@@ -49,7 +45,8 @@ const empty = { heading: '', body: '' }
 
 /**
  * „UREĐIVANJE” (the plan of 23.12.2026): the title and the sections of a page in both of its languages, one section open
- * at a time, saved by itself. On a telephone the list of the sections comes first and a section opens over it.
+ * at a time, saved by itself. On a telephone the list of the sections is one row that chooses among them, as the groups of the
+ * group review are one line there.
  */
 export function PageEditing({
   page,
@@ -69,8 +66,9 @@ export function PageEditing({
   base: WholeVersion | null
   language: Language
   onLanguage: (language: Language) => void
-  place: Place
-  onPlace: (place: Place) => void
+  /** The key of the open section, or null where the page has none. */
+  place: string | null
+  onPlace: (place: string | null) => void
   onReview: () => void
   onDone: (words: string) => void
   onClose: () => void
@@ -81,7 +79,7 @@ export function PageEditing({
   const [asking, setAsking] = useState<'delete' | 'back' | 'discard' | 'close' | null>(null)
   const [waiting, setWaiting] = useState(false)
   const [moved, setMoved] = useState('')
-  const at = words.sections.findIndex((one) => one.key === place.key)
+  const at = words.sections.findIndex((one) => one.key === place)
   const section = words.sections[at]
   /* WHERE THE FOCUS GOES ONCE THE WINDOW IS DRAWN AGAIN, when what had it is gone or has moved. */
   /* State and not a ref: it is drawn together with what it points at, and an effect left over from the drawing before
@@ -98,6 +96,21 @@ export function PageEditing({
   const changed = new Set(draft.changes.filter((one) => one.what === 'changed').map((one) => one.section))
   const added = new Set(draft.changes.filter((one) => one.what === 'new').map((one) => one.section))
   const nameOf = (one: Section) => one[language].heading || t('pageEditor.noHeading')
+
+  /** What the list says of a section beside its name. */
+  const marksOf = (one: Section): string[] => [
+    ...(added.has(one.key) ? [t('pageEditor.new')] : changed.has(one.key) ? [t('pageEditor.changed')] : []),
+    ...(one.englishReviewed ? [] : [t('pageEditor.toReview')]),
+  ]
+
+  /** To the section before or after the open one, from the one row a telephone has; at an end the button does nothing. */
+  function step(by: number): void {
+    const next = words.sections[at + by]
+
+    if (next !== undefined) {
+      onPlace(next.key)
+    }
+  }
 
   /** Saves what is left to save and goes on; what stops it is said at the top of the window, where the focus goes. */
   async function saved(): Promise<boolean> {
@@ -154,7 +167,7 @@ export function PageEditing({
       sections: [...was.sections, { key, gallery: null, sr: empty, en: empty, englishReviewed: true, englishOrigin: 'person' }],
     }))
     setAim({ at: HEADING })
-    onPlace({ key, inside: true })
+    onPlace(key)
   }
 
   function remove(gone: Section): void {
@@ -162,8 +175,8 @@ export function PageEditing({
 
     change((was) => ({ ...was, sections: was.sections.filter((one) => one.key !== gone.key) }))
     setAsking(null)
-    setAim({ at: next === undefined ? 'page-add' : sectionAt(next.key) })
-    onPlace({ key: next?.key ?? null, inside: false })
+    setAim({ at: next === undefined ? 'page-add' : HEADING })
+    onPlace(next?.key ?? null)
   }
 
   /* The day at the end of a text from before there were versions is no part of what a draft goes back to: the server takes
@@ -218,33 +231,65 @@ export function PageEditing({
             />
           </div>
 
-          <div className={place.inside ? 'page-editor page-editor--inside' : 'page-editor'}>
+          <div className="page-editor">
+            {section !== undefined && (
+              <div className="page-editor__pick">
+                <button type="button" className="page-editor__step" aria-label={t('pageEditor.previous')} aria-disabled={at === 0} onClick={() => step(-1)}>
+                  <ActionSymbolIcon of={SYMBOL.up} className="page-table__symbol page-editor__side" />
+                </button>
+                <select
+                  className="field__control"
+                  aria-label={t('pageEditor.open')}
+                  lang={language}
+                  value={section.key}
+                  onChange={(chosen) => onPlace(chosen.target.value)}
+                >
+                  {words.sections.map((one) => (
+                    <option key={one.key} value={one.key}>
+                      {[nameOf(one), ...marksOf(one)].join(' · ')}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="page-editor__step"
+                  aria-label={t('pageEditor.next')}
+                  aria-disabled={at === words.sections.length - 1}
+                  onClick={() => step(1)}
+                >
+                  <ActionSymbolIcon of={SYMBOL.down} className="page-table__symbol page-editor__side" />
+                </button>
+              </div>
+            )}
+            {/* The choice above says them too, and is cut on a narrow telephone. */}
+            {section !== undefined && marksOf(section).length > 0 && (
+              <p className="page-editor__mark page-editor__marks" aria-hidden="true">
+                {marksOf(section).join(' · ')}
+              </p>
+            )}
             <section className="page-editor__list" aria-label={t('pageEditor.sections')}>
               <ol className="page-editor__sections">
                 {words.sections.map((one, index) => (
-                  <li key={one.key} className={one.key === place.key ? 'page-editor__one page-editor__one--open' : 'page-editor__one'}>
+                  <li key={one.key} className={one.key === place ? 'page-editor__one page-editor__one--open' : 'page-editor__one'}>
                     <button
                       type="button"
-                      id={sectionAt(one.key)}
                       className="page-editor__open"
-                      aria-current={one.key === place.key}
-                      onClick={(pressed) => {
-                        onPlace({ key: one.key, inside: true })
-
-                        /* On a telephone the list gives its place to the section, and the focus goes with it. */
-                        if (getComputedStyle(pressed.currentTarget).getPropertyValue('--page-editor-narrow') === '1') {
-                          setAim({ at: HEADING })
-                        }
-                      }}
+                      aria-current={one.key === place}
+                      onClick={() => onPlace(one.key)}
                     >
                       <span lang={language}>{nameOf(one)}</span>
-                      {(added.has(one.key) || changed.has(one.key)) && (
-                        <span className="page-editor__mark"> · {t(added.has(one.key) ? 'pageEditor.new' : 'pageEditor.changed')}</span>
-                      )}
-                      {!one.englishReviewed && <span className="page-editor__mark"> · {t('pageEditor.toReview')}</span>}
+                      {marksOf(one).map((mark) => (
+                        <span key={mark} className="page-editor__mark">
+                          {' '}
+                          · {mark}
+                        </span>
+                      ))}
                     </button>
-                    {one.key === place.key && (
+                    {one.key === place && (
                       <span className="page-editor__arrows">
+                        <span className="page-editor__move" aria-hidden="true">
+                          {t('pageEditor.move')}
+                        </span>
                         <Arrow way="up" name={t('pageEditor.up', { section: nameOf(one) })} held={index === 0} onMove={move} />
                         <Arrow
                           way="down"
@@ -267,16 +312,6 @@ export function PageEditing({
 
             {section !== undefined && (
               <div className="page-editor__section">
-                <button
-                  type="button"
-                  className="page-table__action page-editor__back"
-                  onClick={() => {
-                    setAim({ at: sectionAt(section.key) })
-                    onPlace({ ...place, inside: false })
-                  }}
-                >
-                  ‹ {t('pageEditor.allSections')}
-                </button>
                 <SectionFields
                   key={`${section.key} ${language}`}
                   slug={slug}
@@ -431,7 +466,7 @@ function NotTaken({ work }: { work: PageDraft }) {
   )
 }
 
-/** A row of a text as it reads by itself: one of a table is its cells, and the mark of a list or a heading says nothing. */
+/** A row of a text as it reads by itself: one of a table is its cells. */
 const readable = (row: string): string =>
   row.startsWith('|')
     ? row
@@ -440,7 +475,7 @@ const readable = (row: string): string =>
         .filter((cell) => cell !== '')
         .join(' · ')
         .replaceAll('\\|', '|')
-    : row.replace(/^\s*(?:#+|[-*]|\d+\.)\s+/, '')
+    : row
 
 type Row = { was: string; now: string; from: keyof typeof FROM }
 
@@ -493,18 +528,8 @@ function SectionFields({
   const [old, setOld] = useState<Section | null>(null)
   /* What the proposal changes in it, row by row, for the person who has to read it. */
   const [fresh, setFresh] = useState<Row[]>([])
-  /* THE EDITOR READS ITS TEXT WHEN IT ARRIVES, so words put in from outside are words of a new one. */
-  const [turn, setTurn] = useState(0)
-  const written = useRef(section[language].body)
   const words = section[language]
   const english = language === 'en'
-
-  useLayoutEffect(() => {
-    if (written.current !== words.body) {
-      written.current = words.body
-      setTurn((was) => was + 1)
-    }
-  }, [words.body])
 
   const type = (typed: Partial<Section['sr']>) =>
     change(
@@ -550,7 +575,7 @@ function SectionFields({
     setProposing(false)
   }
 
-  const byMachine = fresh.some((row) => row.from === 'translated' || row.from === 'machine')
+  const ofMore = fresh.some((row) => row.from !== 'translated')
   /* A proposal stays to be read until he says so, also where the server counts the section as reviewed already. */
   const asks = english && (old !== null || !section.englishReviewed || section.en.body.trim() === '')
 
@@ -558,7 +583,7 @@ function SectionFields({
     <>
       {asks && (
         <div className="page-window__notice">
-          <p>{old === null ? t('pageEditor.outdated') : t(byMachine ? 'pageEditor.proposed' : 'pageEditor.proposedByPeople')}</p>
+          <p>{old === null ? t('pageEditor.outdated') : t(ofMore ? 'pageEditor.proposedOfMore' : 'pageEditor.proposed')}</p>
           <div className="page-window__bar">
             {old === null ? (
               <button
@@ -605,7 +630,7 @@ function SectionFields({
               <ul className="page-findings__list">
                 {fresh.map((row, at) => (
                   <li key={at}>
-                    <Compared pieces={differences(row.was, row.now)} language={language} /> <span className="page-diff__what">· {t(FROM[row.from])}</span>
+                    <ComparedText pieces={differences(row.was, row.now)} language={language} /> <span className="page-diff__what">· {t(FROM[row.from])}</span>
                   </li>
                 ))}
               </ul>
@@ -647,7 +672,6 @@ function SectionFields({
           {t('pageEditor.text')}
         </span>
         <TextEditor
-          key={turn}
           id="page-text"
           value={words.body}
           maxLength={SECTION_AT_MOST}
@@ -657,10 +681,7 @@ function SectionFields({
           tables
           drawing={section.gallery ?? undefined}
           locked={english && proposing}
-          onChange={(body) => {
-            written.current = body
-            type({ body })
-          }}
+          onChange={(body) => type({ body })}
           onLeave={() => undefined}
         />
       </div>
