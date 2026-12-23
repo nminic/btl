@@ -88,7 +88,7 @@ async function openEditor(
   at: At,
   text = TEXT,
   { drawing = 'prices', phone = false } = {},
-): Promise<{ page: Page; first: Locator; box: Locator; chrome: CDPSession }> {
+): Promise<{ page: Page; first: Locator; box: Locator; chrome: CDPSession; draw: (text: string) => Promise<void> }> {
   /* The page opened first only lends its server, and is long enough to draw a desktop's scrollbar. */
   const { page } = await open(at, '/sr/pravilnik', 'main h2', { '/api/pages': pages })
   const chrome = await page.context().newCDPSession(page)
@@ -113,8 +113,13 @@ async function openEditor(
         })
   })
 
-  await page.goto(new URL(`/the-editor/?drawing=${drawing}&text=${encodeURIComponent(text)}`, page.url()).href)
-  await settle(page, '[data-editor="Engleski"] .ProseMirror')
+  /* The same page with another text, which costs a third of a new one. */
+  const draw = async (words: string) => {
+    await page.goto(new URL(`/the-editor/?drawing=${drawing}&text=${encodeURIComponent(words)}`, page.url()).href)
+    await settle(page, '[data-editor="Engleski"] .ProseMirror')
+  }
+
+  await draw(text)
 
   const first = page.locator('[data-editor="Srpski"]')
 
@@ -122,7 +127,7 @@ async function openEditor(
     throw notMeasured('the page of the editor drew no table and no drawing')
   }
 
-  return { page, first, box: first.locator('.ProseMirror'), chrome }
+  return { page, first, box: first.locator('.ProseMirror'), chrome, draw }
 }
 
 /** What the editor holds, as it is kept. */
@@ -808,8 +813,9 @@ for (const [name, text] of Object.entries(PRESSED)) {
     /* All of the text in sight, so every press is on it. */
     await page.setViewportSize({ width: 1280, height: 2400 })
 
-    /* As the text opens, after the window of its table was open, and with the first table or drawing selected. */
-    for (const before of ['at once', 'after the window', 'with a block selected']) {
+    /* As the text opens, after the window of its table was open, with the first table or drawing selected, and with the
+       whole text. */
+    for (const before of ['at once', 'after the window', 'with a block selected', 'with everything selected']) {
       if (before === 'after the window') {
         await first.getByRole('button', { name: 'Izmeni tabelu' }).first().click()
         await page.waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
@@ -818,10 +824,17 @@ for (const [name, text] of Object.entries(PRESSED)) {
       }
 
       for (const from of ['the left edge', 'between two', 'the right edge', 'the first letter']) {
-        if (before === 'with a block selected') {
+        if (before === 'with everything selected') {
           await box.focus()
           await page.keyboard.press('Control+a')
           await expect(first.locator('.md-editor__chosen').first()).toBeVisible()
+        }
+
+        if (before === 'with a block selected') {
+          await box.locator(':is(.md-editor__table, .md-editor__drawing) + *').first().click({ position: { x: 1, y: 8 } })
+          await page.keyboard.press('Home')
+          await page.keyboard.press('ArrowUp')
+          await expect(first.locator('.ProseMirror-selectednode')).toHaveCount(1)
         }
 
         const edge = await box.boundingBox()
@@ -884,53 +897,50 @@ test('what is selected with a table or a drawing is not dragged, and words alone
   await expect.poll(() => kept(second)).toBe(text.replace('Kraj', 'UvodKraj'))
 })
 
-for (const phone of [false, true]) {
-  const hand = phone ? 'a telephone' : 'a desktop'
+/** Every way of writing, on a desktop and on a telephone. */
+const HANDS = [false, true].flatMap((phone) => Object.entries(WRITES).map(([how, write]) => ({ phone, how, write })))
+
+for (const { phone, how, write } of HANDS) {
+  const hand = `${how}, ${phone ? 'a telephone' : 'a desktop'}`
 
   test(`a word written over what crosses a drawing or a table is one word, and the drawing stands once, ${hand}`, async ({ open }) => {
-    const LIST = '- jedan\n- dva'
+    /* What is selected goes before a word is put together, so from the first letter of a text the drawing is first, and
+       of a list that was whole nothing is left. */
+    const together = how === 'a word put together'
     const OVER = [
       ['Prvi pasus\n\n[[gallery]]\n\nDrugi pasus', ['Prvi pasus', 5], ['Drugi pasus', 5], 'Prvi nov\n\n[[gallery]]\n\npasus'],
-      ['Prvi pasus\n\n[[gallery]]\n\nDrugi pasus', ['Prvi pasus', 0], ['Drugi pasus', 3], 'nov\n\n[[gallery]]\n\ngi pasus', '[[gallery]]\n\nnovgi pasus'],
+      ['Prvi pasus\n\n[[gallery]]\n\nDrugi pasus', ['Prvi pasus', 0], ['Drugi pasus', 3], together ? '[[gallery]]\n\nnovgi pasus' : 'nov\n\n[[gallery]]\n\ngi pasus'],
       [`Prvi pasus\n\n${TABLE}\n\nDrugi pasus`, ['Prvi pasus', 5], ['Drugi pasus', 5], 'Prvi nov pasus'],
-      [`${TABLE}\n\n${LIST}\n\n${TABLE}`, ['jedan', 0], ['dva', -1], `${TABLE}\n\n- nov\n\n${TABLE}`, `${TABLE}\n\nnov\n\n${TABLE}`],
+      [`${TABLE}\n\n- jedan\n- dva\n\n${TABLE}`, ['jedan', 0], ['dva', -1], `${TABLE}\n\n${together ? '' : '- '}nov\n\n${TABLE}`],
     ] as const
+    const { page, first, chrome, draw } = await openEditor(open, { width: 768, text: 100 }, TABLE, { phone })
 
-    for (const [text, from, to, typed, composed = typed] of OVER) {
-      for (const [how, write] of Object.entries(WRITES)) {
-        /* What is selected goes before a word is put together, so from the first letter of a text the drawing is
-           first, and of a list that was whole nothing is left. */
-        const expected = how === 'a word put together' ? composed : typed
-
-        for (const ends of [[from, to], [to, from]] as const) {
-          const { page, first, chrome } = await openEditor(open, { width: 768, text: 100 }, `${text}\n\n${TABLE}`, { phone })
-
-          await hold(page, ends[0], ends[1])
-          await write({ page, chrome })
-          await page.waitForTimeout(80)
-          expect(await kept(first), `${how} over ${JSON.stringify(text)}`).toBe(`${expected}\n\n${TABLE}`)
-          await page.close()
-        }
+    for (const [text, from, to, expected] of OVER) {
+      for (const ends of [[from, to], [to, from]] as const) {
+        await draw(`${text}\n\n${TABLE}`)
+        await hold(page, ends[0], ends[1])
+        await write({ page, chrome })
+        await page.waitForTimeout(80)
+        expect(await kept(first), JSON.stringify(text)).toBe(`${expected}\n\n${TABLE}`)
       }
     }
   })
 
   test(`a word written where the editor is entered, in a text that begins with a table or a drawing, is whole, ${hand}`, async ({ open }) => {
-    for (const block of [TABLE, '[[gallery]]']) {
-      for (const [rest, expected] of [['pasus', 'novpasus'], ['', 'nov'], ['- jedan\n- dva', '- novjedan\n- dva'], [`${TABLE}\n\npasus`, null]] as const) {
-        for (const [how, write] of Object.entries(WRITES)) {
-          const text = `${block}\n\n${rest}`.trim()
-          const { page, first, box, chrome } = await openEditor(open, { width: 768, text: 100 }, text, { phone })
+    const { page, first, box, chrome, draw } = await openEditor(open, { width: 768, text: 100 }, TABLE, { phone })
 
-          await first.locator('.md-editor__tools button').last().focus()
-          await page.keyboard.press('Tab')
-          await expect(box).toBeFocused()
-          await page.waitForTimeout(60)
-          await write({ page, chrome })
-          await page.waitForTimeout(80)
-          expect(await kept(first), `${how} in ${JSON.stringify(text)}`).toBe(expected === null ? `${block}\n\n${TABLE}\n\nnovpasus` : `${block}\n\n${expected}`)
-          await page.close()
-        }
+    for (const block of [TABLE, '[[gallery]]']) {
+      for (const [rest, expected] of [['pasus', 'novpasus'], ['', 'nov'], ['- jedan\n- dva', '- novjedan\n- dva'], [`${TABLE}\n\npasus`, `${TABLE}\n\nnovpasus`]] as const) {
+        const text = `${block}\n\n${rest}`.trim()
+
+        await draw(text)
+        await first.locator('.md-editor__tools button').last().focus()
+        await page.keyboard.press('Tab')
+        await expect(box).toBeFocused()
+        await page.waitForTimeout(60)
+        await write({ page, chrome })
+        await page.waitForTimeout(80)
+        expect(await kept(first), JSON.stringify(text)).toBe(`${block}\n\n${expected}`)
       }
     }
   })
