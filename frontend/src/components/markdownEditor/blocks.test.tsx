@@ -421,6 +421,19 @@ describe('the place of a drawing in the editor', () => {
     expect(button('Pomeri dole')).toHaveFocus()
   })
 
+  it('cannot be moved up from the start of a text nor down from its end, whatever stands at the other end', () => {
+    const { unmount } = draw({ value: 'Prvo\n\nDrugo\n\n[[gallery]]', drawing: 'prices' })
+
+    expect(button('Pomeri dole')).toHaveAttribute('aria-disabled', 'true')
+    expect(button('Pomeri gore')).not.toHaveAttribute('aria-disabled')
+
+    unmount()
+    draw({ value: '[[gallery]]\n\nPrvo\n\nDrugo', drawing: 'prices' })
+
+    expect(button('Pomeri gore')).toHaveAttribute('aria-disabled', 'true')
+    expect(button('Pomeri dole')).not.toHaveAttribute('aria-disabled')
+  })
+
   it('says the start of a long block it stands after, and not the whole of it', async () => {
     const user = setupUser()
 

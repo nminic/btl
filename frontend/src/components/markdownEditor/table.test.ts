@@ -2,7 +2,7 @@ import { history, redo, undo } from 'prosemirror-history'
 import { Slice, type Node } from 'prosemirror-model'
 import { AllSelection, EditorState, NodeSelection, TextSelection, type Command, type Transaction } from 'prosemirror-state'
 import { describe, expect, it } from 'vitest'
-import { bold, copied, drop, heading, linkable, linkIn, list, paste, stateFor } from './commands'
+import { bold, copied, drop, enterBesideDrawing, heading, linkable, linkIn, list, paste, stateFor } from './commands'
 import { fromMarkdown, type Can } from './convert'
 import { canMove, DRAWING_STAYED, drawingsOf, guarded, move, writtenOf } from './keep'
 import { schema } from './schema'
@@ -382,10 +382,127 @@ describe('what is selected over several cells', () => {
     expect(table(act(state, addRow))).toBe('| Ime | Cena |\n|:---|---:|\n| prvi | 10 |\n| | |\n| drugi | 20 |')
   })
 
+  it('keeps the cells where every word of the table is selected, from inside it and from outside', () => {
+    const empty = '| | |\n|:---|---:|\n| | |\n| | |'
+
+    for (const [from, to] of [['Ime', '20'], ['Ime', 'Posle'], ['tabele', '20']] as const) {
+      const state = over(open(`Pre tabele\n\n${TABLE}\n\nPosle`), from, to)
+      const tables = change(state, state.tr.deleteSelection()).doc.children.filter((one) => one.type === schema.nodes.table)
+
+      expect(tables.map((one) => one.children.map((row) => row.childCount)), `${from} to ${to}`).toEqual([[2, 2, 2]])
+      expect(tables.map((one) => one.textContent)).toEqual([''])
+    }
+
+    const typed = over(open(TEXT), 'Ime', '20')
+
+    expect(table(change(typed, typed.tr.insertText('X')))).toBe(empty.replace('| |', '| X |'))
+  })
+
+  it('takes a paste with all its shape: into the words outside, and as words with their marks into a cell', () => {
+    const outside = over(open(TEXT), 'tabele', 'Ime')
+    const text = 'Uvod\n\n## Naslov\n\n- **a**\n- b\n\nPasus'
+
+    expect(writtenOf(change(outside, paste(outside, text, undefined).tr))).toBe(
+      `Pre ${text}\n\n${TABLE.replace('| Ime |', '| |')}\n\nPosle tabele`,
+    )
+
+    const cells = over(open(TEXT), 'prvi', '10')
+
+    expect(table(change(cells, paste(cells, '**a** [v](/pravilnik)', undefined).tr))).toContain(
+      '| **a** [v](/pravilnik) | |\n| drugi | 20 |',
+    )
+  })
+
+  it('is what a telephone writes or deletes from its second letter on, with what stands outside as it was', () => {
+    const state = over(open(TEXT), 'prvi', '10')
+    const { from, to } = state.selection
+
+    expect(table(change(state, state.tr.insertText('w', from + 1, to)))).toContain('| pw | |\n| drugi | 20 |')
+    expect(table(change(state, state.tr.delete(from + 1, to)))).toContain('| p | |\n| drugi | 20 |')
+  })
+
   it('leaves a change elsewhere alone', () => {
     const state = over(open(TEXT), 'Ime', 'prvi')
 
     expect(writtenOf(change(state, state.tr.insertText('X', 1)))).toBe(`X${TEXT}`)
+  })
+})
+
+describe('a cell or a row selected as the block it is', () => {
+  const chosen = (words: string, up: number) => {
+    const state = after(open(TEXT), words)
+
+    return state.apply(state.tr.setSelection(NodeSelection.create(state.doc, state.selection.$from.before(up))))
+  }
+
+  it('loses its words and stays where it is, so the rest of its row keeps its column', () => {
+    const cell = chosen('prvi', 3)
+    const done = change(cell, cell.tr.deleteSelection())
+
+    expect(table(done)).toBe(TABLE.replace('prvi', '').replace('|  |', '| |'))
+    expect(table(change(chosen('Ime', 3), chosen('Ime', 3).tr.deleteSelection()))).toContain('| | Cena |\n')
+    expect(table(change(cell, cell.tr.insertText('X')))).toContain('| X | 10 |')
+    expect(table(change(chosen('10', 2), chosen('10', 2).tr.deleteSelection()))).toBe(
+      '| Ime | Cena |\n|:---|---:|\n| | |\n| drugi | 20 |',
+    )
+    expect(at(must(run(after(done, '10'), step(1))))).toEqual([2, 0])
+  })
+
+  it('is copied as its words, and a row as a table of one row', () => {
+    expect(copied(chosen('prvi', 3).selection.content())).toBe('prvi')
+    expect(copied(chosen('prvi', 2).selection.content())).toBe('| prvi | 10 |')
+    expect(copied(chosen('Ime', 2).selection.content())).toBe('| Ime | Cena |')
+  })
+
+  it('dragged elsewhere is put down as its words and stays, and takes no second cell from Enter', () => {
+    const state = chosen('prvi', 3)
+    const dragged = drop(state, 1, state.selection.content(), true)
+
+    expect(writtenOf(change(state, dragged ?? state.tr))).toBe(`prvi${TEXT}`)
+
+    const between = state.selection.to
+    const extra = state.tr.insert(between, schema.nodes.table_cell.create())
+
+    expect(change(state, extra).doc.eq(state.doc)).toBe(true)
+  })
+
+  it('is not one link, and no table is made in it', () => {
+    expect(linkable(chosen('prvi', 3))).toBe(false)
+    expect(run(chosen('prvi', 3), insertTable)).toBeNull()
+  })
+})
+
+describe('a change that would break a table', () => {
+  it('is refused where nothing that is selected says what was meant', () => {
+    const state = after(open(TEXT), 'prv')
+    const { from } = state.selection
+    const paragraph = schema.nodes.paragraph.create()
+
+    for (const tr of [
+      state.tr.insert(from, paragraph),
+      state.tr.delete(from, placeOf(state.doc, 'drugi') + 2),
+      state.tr.delete(2, from),
+    ]) {
+      expect(tr.docChanged).toBe(true)
+      expect(writtenOf(change(state, tr))).toBe(TEXT)
+    }
+  })
+
+  it('is refused where a table comes in with a row of another length', () => {
+    const state = after(open('Pre'), 'Pre')
+    const { table: whole, table_head, table_row, head_cell, table_cell } = schema.nodes
+    const uneven = whole.create(null, [
+      table_head.create(null, [head_cell.create(), head_cell.create()]),
+      table_row.create(null, [table_cell.create()]),
+    ])
+
+    expect(change(state, state.tr.insert(0, uneven)).doc.eq(state.doc)).toBe(true)
+  })
+
+  it('is let be where a whole table is replaced and the cursor is only in one cell of another', () => {
+    const state = after(open(`${TABLE}\n\nIzmedju\n\n| a |\n|---|\n| b |`), 'b')
+
+    expect(writtenOf(change(state, state.tr.delete(0, state.doc.child(0).nodeSize)))).toBe('Izmedju\n\n| a |\n|---|\n| b |')
   })
 })
 
@@ -429,6 +546,19 @@ describe('the words of a cell', () => {
     expect(open(writtenOf(next)).doc.textContent).toBe('a---')
   })
 
+  it('are read the way the page reads a cell: no mailbox is a link in it, and a link that hides another host is words', () => {
+    const text = '| a_b@primer.rs ili c_d@primer.rs | [x](https://www.runtrace.net@zlo.example) |\n|---|---|\n| ab | cd |'
+    const { doc } = open(text)
+    const read_ = (row: number, column: number) => doc.child(0).child(row).child(column)
+
+    expect(read_(0, 0).children.map((one) => [one.textContent, one.marks.map((mark) => mark.type.name)])).toEqual([
+      ['a', []],
+      ['b@primer.rs ili c', ['em']],
+      ['d@primer.rs', []],
+    ])
+    expect(read_(0, 1).textContent).toBe('[x](https://www.runtrace.net@zlo.example)')
+  })
+
   it('cannot be a heading or an item of a list', () => {
     const state = after(open(TEXT), 'prvi')
 
@@ -457,6 +587,36 @@ describe('a paste', () => {
 
       expect(writtenOf(change(state, paste(state, text, undefined).tr)), text).toBe(text)
     }
+  })
+
+  it.each([
+    ['a numbered list', '1.\tPrvi\n2.\tDrugi\n10.\tDeseti', '1. Prvi\n2. Drugi\n10. Deseti'],
+    ['a list with signs', '•\tPrvo\n·\tDrugo\no\tTreće', null],
+    ['a list with letters', 'a)\tPrvo\nб)\tDrugo\n(c)\tTreće\niv.\tČetvrto', null],
+    ['a list of several levels', '1.1.\tPrvo\n2.1)\tDrugo', null],
+    ['paragraphs that begin further in', '\tPrvi pasus.\n\tDrugi pasus.', 'Prvi pasus.\nDrugi pasus.'],
+  ])('of %s from a word processor is no table', (_, text, written) => {
+    const state = open('')
+    const plain = open('', { tables: false, drawing: false })
+    const next = writtenOf(change(state, paste(state, text, undefined).tr))
+
+    expect(next).toBe(writtenOf(change(plain, paste(plain, text, undefined).tr)))
+    expect(next).toBe(written ?? text)
+  })
+
+  it.each([
+    ['a column of numbers under a head', 'R. br.\tIme\n1.\tPera\n2.\tMika'],
+    ['numbers with two columns beside them', '1.\tPera\t10\n2.\tMika\t20'],
+    ['numbers with nothing behind them', '10\t20\n30\t40'],
+    ['words that only begin like a number of a list', 'da.\tne\nne.\tda'],
+    ['one empty cell among the first', 'a\tb\n\tc'],
+  ])('of %s is a table', (_, text) => {
+    const state = open('')
+    const rows = text.split('\n').map((line) => `|${line.split('\t').map((words) => (words === '' ? ' ' : ` ${words} `)).join('|')}|`)
+
+    expect(writtenOf(change(state, paste(state, text, undefined).tr))).toBe(
+      rows.toSpliced(1, 0, `|${'---|'.repeat(text.split('\n')[0]?.split('\t').length ?? 0)}`).join('\n'),
+    )
   })
 
   it('of a table as it is kept is a table, inside words too', () => {
@@ -534,6 +694,25 @@ describe('words dragged', () => {
     expect(writtenOf(change(state, tr ?? state.tr))).toBe(`prvi 10${TEXT}`)
   })
 
+  it('out of a table of another editor are words, wherever they are put down', () => {
+    const state = open(TEXT)
+    const other = open(`Pre\n\n${TABLE}\n\nPosle`)
+
+    for (const [from, to, said] of [
+      ['Cena', 'prvi', 'Cena prvi'],
+      ['Cena', 'Posle', 'Cena prvi 10 drugi 20 Posle'],
+      ['Pre', 'prvi', 'Pre Ime Cena prvi'],
+    ] as const) {
+      const tr = drop(state, 1, over(other, from, to).selection.content(), false)
+
+      expect(writtenOf(change(state, tr ?? state.tr))).toBe(`${said}${TEXT}`)
+    }
+
+    const whole = other.apply(other.tr.setSelection(NodeSelection.create(other.doc, other.doc.child(0).nodeSize)))
+
+    expect(drop(state, 1, whole.selection.content(), false)).toBeNull()
+  })
+
   it('anywhere else are the editor\'s own to move', () => {
     const state = over(open(TEXT), 'Pre', 'Pre')
 
@@ -595,6 +774,28 @@ describe('the place of a drawing', () => {
     expect(writtenOf(change(state, paste(state, 'a\n\n[[gallery]]\n\nb', undefined).tr))).toBe(
       'Prvoa\n\nb\n\nDrugo\n\n[[gallery]]\n\nTreće',
     )
+  })
+
+  it('stays where it was also when a text with another one is put over the block that stands right before it', () => {
+    const state = open('Prvo\n\n[[gallery]]\n\nTreće')
+    const before = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 0)))
+
+    expect(writtenOf(change(before, paste(before, 'a\n\n[[gallery]]\n\nb', undefined).tr))).toBe(
+      'a\n\nb\n\n[[gallery]]\n\nTreće',
+    )
+  })
+
+  it('leaves a paragraph to write in where Enter is pressed over the whole list beside it', () => {
+    const state = over(open('## Naslov\n\n[[gallery]]\n\n- jedan\n- dva'), 'jedan', 'dva')
+    const next = must(run(state, enterBesideDrawing))
+
+    expect(writtenOf(next)).toBe('## Naslov\n\n[[gallery]]')
+    expect(writtenOf(change(next, next.tr.insertText('X')))).toBe('## Naslov\n\n[[gallery]]\n\nX')
+    expect(run(over(open(WITH), 'Prvo', 'Drugo'), enterBesideDrawing)).toBeNull()
+
+    const chosen = open('[[gallery]]')
+
+    expect(run(chosen.apply(chosen.tr.setSelection(NodeSelection.create(chosen.doc, 0))), enterBesideDrawing)).toBeNull()
   })
 
   it('is there once when a text that has two of them is put over everything', () => {
