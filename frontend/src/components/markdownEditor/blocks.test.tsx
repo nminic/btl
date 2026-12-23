@@ -616,6 +616,11 @@ describe('a table in the editor', () => {
     await user.keyboard('{Delete}')
     expect(chosen()).toBe(1)
     expect(dragged(table)).toBe(false)
+    /* Also where the page holds nothing selected, as before the text is entered: the editor would drag it by itself. */
+    document.getSelection()?.removeAllRanges()
+    expect(dragged(table)).toBe(false)
+    fireEvent.mouseDown(words)
+    expect(chosen()).toBe(0)
 
     put('Pre', 'Kraj')
     expect(chosen()).toBe(2)
