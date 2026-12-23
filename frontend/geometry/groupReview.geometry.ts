@@ -348,6 +348,7 @@ for (const { at, path, open, onward, approve } of TEAM_SCREENS) {
     }
 
     let warned = 0
+    let stacked = 0
     let labelled = 0
     let words = 0
     let seen = 0
@@ -413,6 +414,26 @@ for (const { at, path, open, onward, approve } of TEAM_SCREENS) {
         expect(one.cut, `„${one.words}” is cut`).toBe(false)
         expect(one.spare, `„${one.words}” leaves ${one.spare.toFixed(1)}px in its row`).toBeGreaterThanOrEqual(8)
         expect(one.out, `„${one.words}” pokes out of its row`).toBeLessThanOrEqual(0.5)
+      }
+
+      /* WHERE THE TWO VALUES OF A CHANGE STAND ONE UNDER THE OTHER, EACH SAYS WHICH IT IS („Sada”, „Traži”; review of
+         PR 971, N3), since the heads of the columns are not over them there. */
+      const values = await page.evaluate(() =>
+        [...document.querySelectorAll('.group-review__item:not(.group-review__item--away) .team-table__compare tbody tr')].flatMap((row) => {
+          const cells = [...row.querySelectorAll('td')]
+          const [first, second] = cells.map((one) => one.getBoundingClientRect())
+
+          return first === undefined || second === undefined || second.top < first.bottom - 0.5
+            ? []
+            : cells.map((one) => ({ head: one.getAttribute('data-head') ?? '', said: getComputedStyle(one, '::before').content }))
+        }),
+      )
+
+      stacked += values.length
+
+      for (const one of values) {
+        expect(one.head).not.toBe('')
+        expect(one.said, 'a value of a change does not say which it is').toBe(JSON.stringify(one.head))
       }
 
       seen += read.heights.length
@@ -532,6 +553,7 @@ for (const { at, path: address, open, onward, approve } of EVERY_SCREEN) {
             natural: img === null || img.naturalHeight === 0 ? 0 : img.naturalWidth / img.naturalHeight,
             place: box('.group-review__photo-place'),
             picture: box('img'),
+            link: box('.group-review__photo-whole'),
             circle: box('.crop__frame'),
             circles: one.querySelectorAll('.crop__frame').length,
             who: one.closest('.group-review__card')?.querySelector('.group-review__who')?.getBoundingClientRect().left ?? -1,
@@ -556,7 +578,8 @@ for (const { at, path: address, open, onward, approve } of EVERY_SCREEN) {
       /* As large as its place lets it be: it reaches the one end of it or the other. */
       expect(Math.min(one.place.width - one.picture.width, one.place.height - one.picture.height), `picture ${String(nth)} is smaller than its place lets it be`).toBeLessThanOrEqual(1)
 
-      for (const [what, inside, around] of [['picture', one.picture, one.place], ['circle', one.circle, one.picture]] as const) {
+      /* The link a press and the keyboard reach holds the whole picture, so its ring goes around it (review of PR 973, N6). */
+      for (const [what, inside, around] of [['picture', one.picture, one.place], ['circle', one.circle, one.picture], ['picture in its link', one.picture, one.link]] as const) {
         expect(inside.left, `the ${what} ${String(nth)} leaves its place on the left`).toBeGreaterThanOrEqual(around.left - 1)
         expect(inside.right, `the ${what} ${String(nth)} leaves its place on the right`).toBeLessThanOrEqual(around.right + 1)
         expect(inside.top, `the ${what} ${String(nth)} leaves its place above`).toBeGreaterThanOrEqual(around.top - 1)
@@ -983,7 +1006,8 @@ const ONE_LINE: { screen: string; queue: unknown[]; path: string; row: string; k
 ]
 
 for (const { screen, queue, path, row, kind } of ONE_LINE) {
-  for (const width of [360, 1280]) {
+  /* 768 as well: nothing else holds the width at which the line takes the place of the list (review of PR 971, N2). */
+  for (const width of [360, 768, 1280]) {
     test(`the groups of a review of ${screen} at ${String(width)}px: ${width === 360 ? 'one line, and the button where one group leaves it' : 'the whole list'}`, async ({ open: openThe }) => {
       const read = async (waiting: unknown[]) => {
         const { page } = await openThe({ width, text: 100, height: 812 }, path, row, { ...SAMPLE, '/api/roster': THIRTY_ONE_PEOPLE, '/api/verification': waiting })
@@ -1021,4 +1045,34 @@ for (const { screen, queue, path, row, kind } of ONE_LINE) {
       }
     })
   }
+}
+
+/*
+ * THE TWO WIDTHS OF THE BOX AT WHICH WHAT IS SAID OF AN ITEM CHANGES ITS SHAPE (reviews of PR 973, N6, and of PR 974,
+ * N3). Asked of the box in its own letters, which the width of a screen alone never brings under 16em: a phone at 150% of the
+ * text does, and one at 200% of its own text does not tell 16em from anything narrower that is wider than the box.
+ */
+for (const text of [100, 150] as const) {
+  const beside = text === 100
+
+  test(`the facts of an item stand ${beside ? 'beside their names, and the photograph beside its member' : 'under them'}, at ${label({ width: 360, text })}`, async ({ open: openThe }) => {
+    const columns = async (path: string, row: string, answers: Answers, asked: string) => {
+      const { page } = await openThe({ width: 360, text, height: 812 }, path, row, answers)
+
+      await page.getByRole('button', { name: 'Odobri sve', exact: true }).click()
+      await page.locator('.group-review__group').waitFor({ state: 'visible' })
+      await page.evaluate(async () => {
+        await document.fonts.ready
+      })
+
+      return page.evaluate((selector) => {
+        const found = document.querySelector(`.group-review__item:not(.group-review__item--away) ${selector}`)
+
+        return found === null ? 0 : getComputedStyle(found).display === 'grid' ? getComputedStyle(found).gridTemplateColumns.split(' ').length : 1
+      }, asked)
+    }
+
+    expect(await columns('/sr/administracija/dogadjaji?prikaz=akcija', '.event-table__table tbody tr', SAMPLE, '.event-work__facts'), 'the facts of a report').toBe(beside ? 2 : 1)
+    expect(await columns('/sr/administracija/takmicari?prikaz=akcija', 'table.two-lines__table tbody tr', PROFILES_SAMPLE, '.group-review__card:has(.group-review__photo)'), 'a photograph and its member').toBe(beside ? 2 : 1)
+  })
 }
