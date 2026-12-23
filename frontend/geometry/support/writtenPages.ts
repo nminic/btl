@@ -1,0 +1,170 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import type { Answers } from './harness.ts'
+
+/**
+ * WHAT THE SCREEN „STATIČNE STRANE” IS MEASURED OVER: the four pages of the sample with their real texts (nineteen sections
+ * of the rulebook, whose words are the longest the portal has), one of them with a draft in every state the list can say,
+ * and five versions.
+ */
+const MOCK = fileURLToPath(new URL('../../src/test/mock/', import.meta.url))
+
+function everyAnswer(dir = MOCK, prefix = ''): Record<string, unknown> {
+  return Object.fromEntries(
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry): [string, unknown][] => {
+      const at = join(dir, entry.name)
+
+      if (entry.isDirectory()) {
+        return Object.entries(everyAnswer(at, `${prefix}${entry.name}/`))
+      }
+
+      return entry.name.endsWith('.json')
+        ? [[`/api/${prefix}${entry.name.slice(0, -'.json'.length)}`, JSON.parse(readFileSync(at, 'utf-8'))]]
+        : []
+    }),
+  )
+}
+
+type Page = { slug: string; title: string; sections: { heading: string; body: string; gallery?: string | null }[] }
+
+const PAGES: Page[] = JSON.parse(readFileSync(join(MOCK, 'pages.json'), 'utf-8'))
+
+const rulebook = PAGES.find((one) => one.slug === 'pravilnik')
+
+if (rulebook === undefined) {
+  throw new Error('the sample has no rulebook to measure')
+}
+
+const sections = rulebook.sections.map((one, at) => ({
+  key: `s${String(at)}`,
+  gallery: one.gallery ?? null,
+  sr: { heading: one.heading, body: one.body },
+  en: { heading: one.heading, body: one.body },
+  englishReviewed: at !== 3,
+  englishOrigin: 'person',
+}))
+const title = { sr: rulebook.title, en: 'General rulebook of the Balkan running league' }
+
+/** The section every case about writing opens: long, with a table or lists, and not the first. */
+export const A_SECTION = sections[3]?.sr.heading ?? ''
+
+const changes = [
+  { section: 's3', heading: A_SECTION, what: 'changed', languages: ['sr'] },
+  { section: 's5', heading: sections[5]?.sr.heading ?? '', what: 'changed', languages: ['sr', 'en'] },
+  { section: 's7', heading: sections[7]?.sr.heading ?? '', what: 'moved', languages: [] },
+]
+const LONG_LINK = `https://www.balkanskatrkackaliga.com/${'veoma-duga-adresa-bez-ijednog-razmaka-'.repeat(3)}`
+
+const draft = {
+  revision: 7,
+  basedOn: 4,
+  latest: 4,
+  savedAt: '2027-02-09T18:30:00Z',
+  savedBy: 'Aleksandra Stefanović-Radosavljević',
+  title,
+  sections,
+  changes,
+  refusals: [],
+  refusalsInAll: 0,
+  warnings: [{ what: 'thePortalComputesThisArticle', section: 's3', language: 'sr', detail: 'Član 12' }],
+  warningsInAll: 1,
+}
+
+const found = {
+  ...draft,
+  refusals: [
+    { what: 'theLinkIsNotAllowed', section: 's3', language: 'sr', detail: LONG_LINK },
+    { what: 'theEnglishWasNotReviewed', section: 's5', language: 'en', detail: null },
+    { what: 'theDrawingIsMissing', section: null, language: null, detail: 'prices' },
+  ],
+  refusalsInAll: 12,
+}
+
+const version = (number: number, standing: string, more: object = {}) => ({
+  number,
+  standing,
+  publishedAt: '2027-01-04T10:00:00Z',
+  publishedBy: 'Aleksandra Stefanović-Radosavljević',
+  validFrom: '2027-01-05',
+  note: null,
+  material: false,
+  withdrawnAt: null,
+  withdrawnBy: null,
+  ...more,
+})
+
+const versions = [
+  version(5, 'scheduled', { validFrom: '2028-01-01', note: 'Odluka Skupštine Udruženja broj 17/2027 od 12. novembra 2027. godine, tačke 3, 4 i 9, sa izmenama posle rasprave.' }),
+  version(4, 'inForce'),
+  version(3, 'withdrawn', { withdrawnAt: '2027-01-03T09:15:00Z' }),
+  version(2, 'past', { validFrom: '2026-12-28', note: 'n'.repeat(300) }),
+  version(1, 'past', { publishedBy: null, validFrom: null }),
+]
+
+/** The text a version had: the words of the third section were others, so there is something to lay over. */
+const whole = (number: number) => ({
+  version: versions.find((one) => one.number === number),
+  title,
+  sections: sections.map((one) =>
+    one.key === 's3' ? { ...one, sr: { heading: `${one.sr.heading} (pre izmene)`, body: `${one.sr.body}\n\nRečenica koje više nema.` } } : one,
+  ),
+})
+
+const inForce = { number: 4, publishedAt: '2027-01-04T10:00:00Z', publishedBy: 'Nikola Minić', validFrom: '2027-01-05' }
+const draftInBrief = { revision: 7, savedAt: '2027-02-09T18:30:00Z', savedBy: 'Mila Petrović', basedOn: 4, behind: false, changed: 12, englishToReview: 0 }
+
+const standing = PAGES.map((one, at) => ({
+  slug: one.slug,
+  title: one.title,
+  sections: one.sections.length,
+  articles: one.slug === 'pravilnik' ? 67 : 0,
+  inForce,
+  scheduled: at === 1 ? { ...inForce, number: 5, validFrom: '2027-12-31' } : null,
+  draft: at === 0 ? null : { ...draftInBrief, englishToReview: at === 1 ? 19 : 0, behind: at === 2 },
+}))
+
+export const THE_PAGES: Answers = {
+  ...everyAnswer(),
+  '/api/frozen-seasons': [],
+  '/api/me': { role: 'superadmin', account: 41, membershipBasis: null },
+  '/api/pages/standing': standing,
+  '/api/pages/pravilnik/draft': draft,
+  '/api/pages/pravilnik/versions': versions,
+  ...Object.fromEntries(versions.map((one) => [`/api/pages/pravilnik/versions/${String(one.number)}`, whole(one.number)])),
+}
+
+/** The widest every datum can be: a long title, three-figure numbers, everything asking for attention. */
+export const THE_LONGEST: Answers = {
+  ...THE_PAGES,
+  '/api/pages/standing': standing.map((one) => ({
+    ...one,
+    title: `${one.title} Udruženja građana Balkanska trkačka liga`,
+    sections: 60,
+    articles: one.slug === 'pravilnik' ? 168 : 0,
+    inForce: { ...inForce, number: 128, validFrom: '2027-12-30' },
+    scheduled: { ...inForce, number: 129, validFrom: '2027-12-31' },
+    draft: { ...draftInBrief, changed: 60, englishToReview: 60, behind: one.slug === 'uslovi-koriscenja' },
+  })),
+}
+
+/** The draft with findings that stop it. */
+export const WITH_FINDINGS: Answers = { ...THE_PAGES, '/api/pages/pravilnik/draft': found }
+
+/** A draft another version came after. */
+export const BEHIND: Answers = { ...THE_PAGES, '/api/pages/pravilnik/draft': { ...found, latest: 5 } }
+
+const past = { number: 2, standing: 'past', inForceFrom: '2026-12-28', replacedOn: '2027-01-05' }
+
+/** What a visitor is answered once the rulebook has been changed, and is to change again. */
+export const CHANGED_PAGES: Answers = {
+  ...everyAnswer(),
+  '/api/page-days': PAGES.map((one) => ({ slug: one.slug, lastChangedOn: '2027-01-05', changesOn: '2028-01-01' })),
+  '/api/page-history/pravilnik': [
+    { number: 5, standing: 'announced', inForceFrom: '2028-01-01', replacedOn: null },
+    { number: 4, standing: 'inForce', inForceFrom: '2027-01-05', replacedOn: null },
+    past,
+    { number: 1, standing: 'past', inForceFrom: null, replacedOn: '2026-12-28' },
+  ],
+  '/api/page-versions/pravilnik/2': { ...past, title: rulebook.title, language: 'sr', sections: rulebook.sections.map(({ heading, body, gallery }) => ({ heading, body, gallery: gallery ?? null })) },
+}

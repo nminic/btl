@@ -126,10 +126,17 @@
 
 .page-window {
   container-type: inline-size;
+  overflow-wrap: anywhere;
 }
 
 .page-window > * + * {
   margin-block-start: var(--space-16);
+}
+
+/* A switch at twice the text lets its words break before it runs out of the window (WCAG 1.4.10). */
+.page-window .seg__b,
+.page-window .page-table__action {
+  white-space: normal;
 }
 
 .page-window__bar {
@@ -188,8 +195,10 @@
 /* WHAT IS DIFFERENT. Struck out and red, underlined and green, and said in words to who sees neither. */
 .page-diff {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-16);
-  margin: 0;
+  margin-inline: 0;
+  margin-block-end: 0;
   padding: 0;
   list-style: none;
 }
@@ -240,6 +249,7 @@
 
 .page-findings__list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
   margin: 0;
   padding-inline-start: var(--space-20);
@@ -296,10 +306,6 @@
 
 .page-editor__one--open .page-editor__open {
   font-weight: 600;
-}
-
-.page-editor__number {
-  color: var(--text-muted);
 }
 
 .page-editor__mark {
@@ -388,8 +394,23 @@
   white-space: nowrap;
 }
 
-.page-versions__table td {
+/* The note is what gives way: a day, a name and an action stand whole. */
+.page-versions__note {
   overflow-wrap: anywhere;
+}
+
+@container (width >= 44em) {
+  .page-versions__table :is(th, td):not(.page-versions__note) {
+    overflow-wrap: normal;
+  }
+
+  .page-versions__when {
+    white-space: nowrap;
+  }
+
+  .page-versions__actions {
+    flex-wrap: nowrap;
+  }
 }
 
 .page-versions__who {

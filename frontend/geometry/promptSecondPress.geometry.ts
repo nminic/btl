@@ -5,8 +5,9 @@ import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { whoDraws } from '../src/test/whoDraws.ts'
 import { whoIAm } from '../src/test/theAnswer.ts'
-import { label, LATER_THAN_THE_SECOND_PRESS, notMeasured, settle, test } from './support/harness.ts'
+import { answer, label, LATER_THAN_THE_SECOND_PRESS, notMeasured, settle, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
+import { THE_PAGES } from './support/writtenPages.ts'
 import { ROSTER, THE_ROSTER, THE_ROSTER_IS_READY, WHOSE_CARDS, openTheModeration } from './support/moderation.ts'
 
 /**
@@ -156,6 +157,17 @@ type Sheet = {
    *  of a team, phase 3 of „Timovi”): no scroll of the page moves it, and the press at once somewhere else on the sheet (3 below) is what that
    *  row asks. */
   reaches?: At
+}
+
+const THE_WRITTEN_PAGES = '/sr/administracija/strane'
+const A_WRITTEN_PAGE = 'table.two-lines__table tbody tr .page-table__link'
+
+/** The window of writing over the rulebook, open long enough for its buttons to answer, with its editor in it. */
+async function writeTheRulebook(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /^Opšti pravilnik/ }).filter({ visible: true }).first().click()
+  await page.locator('.page-editor__open').first().waitFor()
+  await expect(page.locator('.md-editor--waiting')).toHaveCount(0)
+  await page.waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
 }
 
 const SHEETS: Sheet[] = [
@@ -358,6 +370,64 @@ const SHEETS: Sheet[] = [
     answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [] },
     asks: 'Obriši ligu?',
     opener: (page) => page.getByRole('button', { name: /^Obriši ligu / }).filter({ visible: true }).first(),
+  },
+  /* THE SCREEN „STATIČNE STRANE” (23.12.2026), five files that draw a sheet, each asked over the rulebook of the sample. The
+     window of writing itself is not the sheet asked of `PageEditing.tsx`: it holds a button for each of nineteen sections,
+     and three openings for each would outlast the case; the question over it is drawn by the same file. */
+  {
+    draws: 'pages/admin/PageEditing.tsx',
+    path: THE_WRITTEN_PAGES,
+    ready: A_WRITTEN_PAGE,
+    answers: THE_PAGES,
+    before: async (page) => writeTheRulebook(page),
+    asks: 'Odbaci nacrt?',
+    opener: (page) => page.getByRole('button', { name: 'Odbaci nacrt', exact: true }).last(),
+  },
+  {
+    draws: 'pages/admin/PageReview.tsx',
+    path: THE_WRITTEN_PAGES,
+    ready: A_WRITTEN_PAGE,
+    answers: THE_PAGES,
+    before: async (page) => writeTheRulebook(page),
+    asks: /^Pregled i razlike/,
+    opener: (page) => page.getByRole('button', { name: 'Pregledaj i objavi', exact: true }),
+  },
+  {
+    draws: 'pages/admin/PagePublish.tsx',
+    path: THE_WRITTEN_PAGES,
+    ready: A_WRITTEN_PAGE,
+    answers: THE_PAGES,
+    before: async (page) => {
+      await writeTheRulebook(page)
+      await answer(page.getByRole('button', { name: 'Pregledaj i objavi', exact: true }))
+      await page.locator('.page-diff__added, .page-diff__removed').first().waitFor()
+      await page.waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
+    },
+    asks: /^Objavi Verziju/,
+    opener: (page) => page.getByRole('button', { name: 'Dalje: objava', exact: true }),
+  },
+  {
+    draws: 'pages/admin/PageVersions.tsx',
+    path: THE_WRITTEN_PAGES,
+    ready: A_WRITTEN_PAGE,
+    answers: THE_PAGES,
+    before: async (page) => {
+      await page.getByRole('button', { name: /^Verzije: Opšti pravilnik/ }).filter({ visible: true }).first().click()
+      await page.getByRole('button', { name: 'Povuci Verziju 5' }).waitFor()
+      await page.waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
+    },
+    asks: 'Povuci Verziju 5?',
+    opener: (page) => page.getByRole('button', { name: 'Povuci Verziju 5', exact: true }),
+  },
+  {
+    /* The sheet a draft that cannot be read is said in: the only one this file draws itself, and it stands no longer than
+       the reading where the draft can be read. */
+    draws: 'pages/admin/PageWork.tsx',
+    path: THE_WRITTEN_PAGES,
+    ready: A_WRITTEN_PAGE,
+    answers: Object.fromEntries(Object.entries(THE_PAGES).filter(([path]) => !path.endsWith('/draft'))),
+    asks: /^Uređivanje/,
+    opener: (page) => page.getByRole('button', { name: /^Opšti pravilnik/ }).filter({ visible: true }).first(),
   },
   {
     draws: 'pages/member/LeaveThePortal.tsx',

@@ -469,6 +469,14 @@ describe('how tall a control in a form is', () => {
          race has one height wherever it stands. What holds it is that the wrapper is a `.field`, which
          is why this screen is on the list and not outside it. */
       'pages/admin/EventRaces.tsx',
+      /* THE TITLE OF A WRITTEN PAGE AND THE HEADING OF A SECTION (23.12.2026), written by hand because the form they stand
+         in is a list of sections and not a definition. Measured in Chrome over the built package at 360, 768, 1280 and
+         1366 and at 360 with twice the text: both boxes are 48,0px tall (96 at 200 %), held by
+         `geometry/writtenPages.geometry.ts`. */
+      'pages/admin/PageEditing.tsx',
+      /* THE DAY, THE NOTE AND THE TICK OF PUBLISHING (23.12.2026). The two radios and the tick are 18px square there and
+         36 at 200 %, never the height of a box: their own class says so, and the same file measures it. */
+      'pages/admin/PagePublish.tsx',
       /* THE GROUP OF TWO RADIOS FOR THE LANGUAGE OF A MEMBER'S MAIL (JM-B, 17.10.2026), written as
          the choice of the theme on the same screen was until 24.11.2026: a `.field--radio` with a
          `.field__confirm` a radio. Measured in Chrome over the built package at 360, 768 and 1280, for a member whose

@@ -288,7 +288,7 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
   {
     file: 'pages/admin/PageVersions.tsx',
     how: 'says',
-    why: 'A failure of the list, of one version or of the two that are compared is said inside its window through `Resource` (held by `pages/admin/pageVersions.test.tsx`).',
+    why: 'A failure of the list, of one version or of the two that are compared is said inside its window through `Resource` (held by `pages/admin/adminPages.test.tsx`).',
   },
   {
     file: 'pages/admin/PageWork.tsx',

@@ -77,7 +77,7 @@ async function write(more: Partial<Pages> = {}, slug = RULEBOOK) {
 
 const list = () => screen.getByRole('region', { name: 'Sekcije' })
 const names = () => within(list()).getAllByRole('listitem').map((one) => must(one.querySelector('.page-editor__open'), 'a section').textContent)
-const open = (heading: string) => within(list()).getByRole('button', { name: new RegExp(`^\\d+\\. ${heading.replace('.', '\\.')}`) })
+const open = (heading: string) => within(list()).getByRole('button', { name: new RegExp(`^${heading.replace('.', '\\.')}`) })
 const heading = () => inputElement(screen.getByRole('textbox', { name: 'Naslov sekcije' }))
 const title = () => inputElement(screen.getByRole('textbox', { name: 'Naslov strane' }))
 const text = () => screen.findByRole('textbox', { name: 'Tekst sekcije' })
@@ -133,7 +133,7 @@ describe('writing a page', () => {
     const { window } = await write()
 
     expect(title()).toHaveValue(TITLE.sr)
-    expect(names()).toEqual(SECTIONS.map((one, index) => `${String(index + 1)}. ${one.sr.heading}`))
+    expect(names()).toEqual(SECTIONS.map((one) => one.sr.heading))
     expect(open('1. Opšte odredbe')).toHaveAttribute('aria-current', 'true')
     expect(heading()).toHaveValue('1. Opšte odredbe')
     expect(await text()).toHaveTextContent('Pravilnik uređuje takmičenje.')
@@ -207,7 +207,7 @@ describe('writing a page', () => {
       },
     })
 
-    expect(names()).toEqual(['1. 1. Opšte odredbe', '2. 2. Kategorije izmenjeno za pregled', '3. 3. Članarina', '4. 4. Nagrade', '5. 5. Završne odredbe nova'])
+    expect(names()).toEqual(['1. Opšte odredbe', '2. Kategorije · izmenjeno · engleski za pregled', '3. Članarina', '4. Nagrade', '5. Završne odredbe · nova'])
     expect(screen.getByRole('button', { name: 'Engleski · 1 za pregled' })).toBeVisible()
   })
 
@@ -248,20 +248,20 @@ describe('the sections of a page', () => {
 
     await user.click(up)
 
-    expect(names()[0]).toBe('1. 2. Kategorije')
+    expect(names()[0]).toBe('2. Kategorije')
     expect(screen.getByText('Sekcija "2. Kategorije" je sada 1. po redu.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Pomeri gore: 2. Kategorije' })).toHaveFocus()
     expect(screen.getByRole('button', { name: 'Pomeri gore: 2. Kategorije' })).toHaveAttribute('aria-disabled', 'true')
 
     /* A press at the end moves nothing. */
     await user.click(screen.getByRole('button', { name: 'Pomeri gore: 2. Kategorije' }))
-    expect(names()[0]).toBe('1. 2. Kategorije')
+    expect(names()[0]).toBe('2. Kategorije')
 
     for (let step = 0; step < 5; step += 1) {
       await user.click(screen.getByRole('button', { name: 'Pomeri dole: 2. Kategorije' }))
     }
 
-    expect(names()).toEqual(['1. 1. Opšte odredbe', '2. 3. Članarina', '3. 4. Nagrade', '4. 5. Završne odredbe', '5. 2. Kategorije'])
+    expect(names()).toEqual(['1. Opšte odredbe', '3. Članarina', '4. Nagrade', '5. Završne odredbe', '2. Kategorije'])
     expect(screen.getByRole('button', { name: 'Pomeri dole: 2. Kategorije' })).toHaveAttribute('aria-disabled', 'true')
 
     await saved()
@@ -273,7 +273,7 @@ describe('the sections of a page', () => {
 
     await user.click(screen.getByRole('button', { name: 'Dodaj sekciju' }))
 
-    expect(names().at(-1)).toBe('6. (bez naslova)')
+    expect(names().at(-1)).toBe('(bez naslova)')
     expect(heading()).toHaveFocus()
     expect(heading()).toHaveValue('')
 
@@ -304,7 +304,7 @@ describe('the sections of a page', () => {
     await user.click(screen.getByRole('button', { name: 'Obriši sekciju' }))
     await user.click(within(await screen.findByRole('dialog', { name: 'Obriši sekciju?' })).getByRole('button', { name: 'Obriši' }))
 
-    expect(names()).toEqual(['1. 1. Opšte odredbe', '2. 3. Članarina', '3. 4. Nagrade', '4. 5. Završne odredbe'])
+    expect(names()).toEqual(['1. Opšte odredbe', '3. Članarina', '4. Nagrade', '5. Završne odredbe'])
     await waitFor(() => expect(open('3. Članarina')).toHaveFocus())
     expect(heading()).toHaveValue('3. Članarina')
   })
@@ -530,7 +530,7 @@ describe('what was typed and is not saved', () => {
     await user.type(heading(), 'X')
     await saved()
 
-    expect(names()[3]).toBe('4. 4. NagradeX za pregled')
+    expect(names()[3]).toBe('4. NagradeX · engleski za pregled')
     expect(screen.getByRole('button', { name: 'Engleski · 1 za pregled' })).toBeVisible()
     expect(heading()).toHaveValue('4. NagradeX')
   })

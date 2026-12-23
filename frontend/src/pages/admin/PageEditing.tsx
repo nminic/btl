@@ -235,12 +235,11 @@ export function PageEditing({
                         }
                       }}
                     >
-                      <span className="page-editor__number">{index + 1}.</span>{' '}
                       <span lang={language}>{nameOf(one)}</span>
                       {(added.has(one.key) || changed.has(one.key)) && (
-                        <span className="page-editor__mark"> {t(added.has(one.key) ? 'pageEditor.new' : 'pageEditor.changed')}</span>
+                        <span className="page-editor__mark"> · {t(added.has(one.key) ? 'pageEditor.new' : 'pageEditor.changed')}</span>
                       )}
-                      {!one.englishReviewed && <span className="page-editor__mark"> {t('pageEditor.toReview')}</span>}
+                      {!one.englishReviewed && <span className="page-editor__mark"> · {t('pageEditor.toReview')}</span>}
                     </button>
                     {one.key === place.key && (
                       <span className="page-editor__arrows">

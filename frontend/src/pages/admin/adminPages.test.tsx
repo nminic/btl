@@ -206,10 +206,10 @@ describe('the versions of a page', () => {
         .slice(0, 3)
         .map((one) => one.textContent)
 
-    expect(said(5)).toEqual(['Objavljena30.01.2027. 11:00Mila Petrović', 'Važiod 1. 3. 2027.', 'Beleška'])
-    expect(said(4)).toEqual(['Objavljena04.01.2027. 11:00Nikola Minić', 'Važipovučena 28.01.2027. 10:15', 'BeleškaPogrešan dan.'])
-    expect(said(3)).toEqual(['Objavljena18.01.2027. 11:00Nikola Minić', 'Važidanas, od 20. 1. 2027.', 'Beleška'])
-    expect(said(2)).toEqual(['Objavljena04.01.2027. 11:00Nikola Minić', 'Važiranije, od 5. 1. 2027.', 'BeleškaOdluka Skupštine 3/2027.'])
+    expect(said(5)).toEqual(['Objavljena30.01.2027. 11:00 Mila Petrović', 'Važiod 1. 3. 2027.', 'Beleška'])
+    expect(said(4)).toEqual(['Objavljena04.01.2027. 11:00 Nikola Minić', 'Važipovučena 28.01.2027. 10:15', 'BeleškaPogrešan dan.'])
+    expect(said(3)).toEqual(['Objavljena18.01.2027. 11:00 Nikola Minić', 'Važidanas, od 20. 1. 2027.', 'Beleška'])
+    expect(said(2)).toEqual(['Objavljena04.01.2027. 11:00 Nikola Minić', 'Važiranije, od 5. 1. 2027.', 'BeleškaOdluka Skupštine 3/2027.'])
     expect(said(1)).toEqual(['Objavljenatekst zatečen pri uvođenju verzija', 'Važiranije', 'Beleška'])
 
     expect(actions(window, 5)).toEqual(['Pogledaj', 'Razlike', 'Povuci'])

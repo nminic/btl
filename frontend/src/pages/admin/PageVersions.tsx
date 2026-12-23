@@ -75,7 +75,7 @@ export function PageVersions({
   return (
     <>
       <Prompt title={t('pageTable.versionsNamed', { page: title })} choices={[]} decline={t('form.close')} onDecline={onClose}>
-        <div className="page-window">
+        <div className="page-window page-window--wide">
           <Resource state={state} inline label={t('pageTable.versions')}>
             {(all) => (
               <>
@@ -178,7 +178,7 @@ function VersionRow({
           t('pageVersions.carried')
         ) : (
           <>
-            {formatMoment(version.publishedAt)}
+            {formatMoment(version.publishedAt)}{' '}
             <span className="page-versions__who">{version.publishedBy}</span>
           </>
         )}
@@ -187,9 +187,9 @@ function VersionRow({
         <span className="page-versions__label" aria-hidden="true">
           {t('pageVersions.applies')}
         </span>
-        <span className={standing === 'inForce' ? 'page-versions__in-force' : undefined}>{applies}</span>
+        <span className={standing === 'inForce' ? 'page-versions__when page-versions__in-force' : 'page-versions__when'}>{applies}</span>
       </td>
-      <td className={version.note === null ? 'page-versions__none' : undefined}>
+      <td className={version.note === null ? 'page-versions__none' : 'page-versions__note'}>
         <span className="page-versions__label" aria-hidden="true">
           {t('pageVersions.note')}
         </span>
