@@ -159,6 +159,11 @@ final class TranslatedText {
 		return found;
 	}
 
+	/** Whether a translation says something and carries every address the original does and no other. */
+	static boolean keepsTheAddresses(String original, String translation) {
+		return !translation.isBlank() && addressesIn(translation).equals(addressesIn(original));
+	}
+
 	/** The address with its scheme and domain, or the whole of a mailbox, in lower case; the rest as it is written. */
 	private static String lowerWhereCaseIsNotTheSites(String address) {
 		if (!A_SITE.matcher(address).find()) {

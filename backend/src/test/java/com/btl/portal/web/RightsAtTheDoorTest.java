@@ -1402,7 +1402,10 @@ class RightsAtTheDoorTest {
 						   answered 404 at the address of a page there is, in the bytes of an address there is not. */
 						"PageWriteApi#save is a write with no required body and no typed variable",
 						"PageWriteApi#restore is a write with no required body and no typed variable",
-						"PageWriteApi#publish is a write with no required body and no typed variable");
+						"PageWriteApi#publish is a write with no required body and no typed variable",
+						/* 23.12.2026: the English of one section of a draft, asked of the translator. Measured by
+						   `PageTranslationApiTest`, where nobody without the right reaches the service. */
+						"PageTranslationApi#translate is a write with no required body and no typed variable");
 	}
 
 	/**
