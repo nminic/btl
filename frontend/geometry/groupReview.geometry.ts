@@ -553,7 +553,7 @@ for (const { at, path: address, open, onward, approve } of EVERY_SCREEN) {
             natural: img === null || img.naturalHeight === 0 ? 0 : img.naturalWidth / img.naturalHeight,
             place: box('.group-review__photo-place'),
             picture: box('img'),
-            link: box('.group-review__photo-whole'),
+            link: box('.group-review__photo-place a'),
             circle: box('.crop__frame'),
             circles: one.querySelectorAll('.crop__frame').length,
             who: one.closest('.group-review__card')?.querySelector('.group-review__who')?.getBoundingClientRect().left ?? -1,
