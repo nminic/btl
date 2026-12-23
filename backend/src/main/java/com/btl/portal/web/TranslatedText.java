@@ -52,9 +52,14 @@ final class TranslatedText {
 	 * as well. A target that does start with a scheme or {@code www.} is taken by the first alternative, which is
 	 * tried first at that position, so it is not counted a second time as a target (PENDING, PR 835 S2,
 	 * 27.11.2026; a lookahead that was to keep it from being counted twice was measured to change nothing).
+	 *
+	 * <p>A mailbox is looked for only from the first of the characters its name may be made of, or from where the last
+	 * address ended. From any later one of them the answer is the same, and asking at each made a run of twenty thousand
+	 * letters cost the square of itself (security review of PR 982, S1).
 	 */
 	private static final Pattern AN_ADDRESS = Pattern.compile(
-			"(?i)(?:https?://|mailto:|www\\.)[^\\s<>()\\[\\]\"']+|[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}"
+			"(?i)(?:https?://|mailto:|www\\.)[^\\s<>()\\[\\]\"']+"
+					+ "|(?:(?<![a-z0-9._%+-])|\\G)[a-z0-9._%+-]++@[a-z0-9.-]+\\.[a-z]{2,}"
 					+ "|(?<=\\]\\()[^\\s<>()\\[\\]\"']+");
 
 	/** An address that starts as a site does: with a scheme or with {@code www.}, but not {@code mailto:}. */
@@ -151,7 +156,14 @@ final class TranslatedText {
 		Matcher at = AN_ADDRESS.matcher(text);
 
 		while (at.find()) {
-			found.add(lowerWhereCaseIsNotTheSites(at.group().replaceAll("[.,;:!?]+$", "")));
+			String address = at.group();
+			int end = address.length();
+
+			while (end > 0 && ".,;:!?".indexOf(address.charAt(end - 1)) >= 0) {
+				end--;
+			}
+
+			found.add(lowerWhereCaseIsNotTheSites(address.substring(0, end)));
 		}
 
 		found.sort(null);

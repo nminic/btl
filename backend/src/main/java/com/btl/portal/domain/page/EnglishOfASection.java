@@ -45,11 +45,16 @@ public final class EnglishOfASection {
 	/** The mark that begins a line, with the blanks around it; what is behind it is words. */
 	private static final Pattern A_MARK = Pattern.compile("(?U)\\s*(?:(#{2,6}|[-*]|\\d{1,9}\\.)\\s+(?=\\S))?");
 
+	/** A translation longer than this many times its original, and a little over for one word, is not one. */
+	private static final int TIMES_LONGER = 4;
+
+	private static final int AND_OVER = 200;
+
 	private static final Pattern A_RULE = Pattern.compile("-{3,}");
 
-	/** With the empty line that sets it apart: the one behind it, or at the end of a text the one before it. */
-	private static final Pattern THE_SERBIAN_IS_THE_ORIGINAL = Pattern.compile(
-			"(.*\\bin the Serbian language\\b.*)\n\n|\n\n(.*\\bin the Serbian language\\b.*)\\z");
+	/** Looked for in one line at a time: over a whole text, a pattern with room on both sides of the words grew with the
+	 *  third power of its length (security review of PR 982, S1). */
+	private static final Pattern THE_SERBIAN_IS_THE_ORIGINAL = Pattern.compile("\\bin the Serbian language\\b");
 
 	/** @param around what stands before, between and after the texts, one more of it than there are texts */
 	private record Line(List<String> around, List<String> texts) {
@@ -78,9 +83,9 @@ public final class EnglishOfASection {
 		Optional<String> alone = Optional.ofNullable(stood).flatMap(EnglishOfASection::standsAloneIn);
 
 		if (alone.isPresent()) {
-			alone = theOriginalIn(section.en()).or(() -> theOriginalIn(stood.en()));
-			english = linesOf(withoutIt(section.en()));
-			englishThen = known ? linesOf(withoutIt(stood.en())) : List.of();
+			alone = theOriginalIn(english).or(() -> theOriginalIn(linesOf(stood.en())));
+			english = withoutIt(english);
+			englishThen = withoutIt(englishThen);
 		}
 
 		boolean sideBySide = kindsOf(then).equals(kindsOf(englishThen));
@@ -133,8 +138,8 @@ public final class EnglishOfASection {
 	}
 
 	/**
-	 * The section in English, with these in the places of {@link #texts}, or nothing where one of them is empty, or lost
-	 * or gained a mark, or would be read as another kind of line than the one it stands in.
+	 * The section in English, with these in the places of {@link #texts}, or nothing where one of them is empty, is many
+	 * times longer than what it translates, lost or gained a mark, or would be read as another kind of line than the one it stands in.
 	 *
 	 * @param english one for each of {@link #texts}, in the same order
 	 */
@@ -171,8 +176,8 @@ public final class EnglishOfASection {
 			String serbian = line.texts().get(at);
 			String translated = english.remove().strip();
 
-			whole &= !translated.isEmpty() && translated.lines().count() == 1
-					&& marksIn(serbian).equals(marksIn(translated));
+			whole = whole && !translated.isEmpty() && translated.length() <= TIMES_LONGER * serbian.length() + AND_OVER
+					&& translated.lines().count() == 1 && marksIn(serbian).equals(marksIn(translated));
 			was.append(serbian).append(line.around().get(at + 1));
 			is.append(translated).append(line.around().get(at + 1));
 		}
@@ -227,18 +232,46 @@ public final class EnglishOfASection {
 
 	/** The English line that says the Serbian is the original, where the two are side by side without it. */
 	private static Optional<String> standsAloneIn(Section stood) {
-		return kindsOf(linesOf(stood.sr())).equals(kindsOf(linesOf(withoutIt(stood.en())))) ? theOriginalIn(stood.en())
-				: Optional.empty();
+		List<String> english = linesOf(stood.en());
+
+		return kindsOf(linesOf(stood.sr())).equals(kindsOf(withoutIt(english))) ? theOriginalIn(english) : Optional.empty();
 	}
 
-	private static Optional<String> theOriginalIn(Words english) {
-		Matcher line = THE_SERBIAN_IS_THE_ORIGINAL.matcher(english.body());
+	private static Optional<String> theOriginalIn(List<String> english) {
+		int at = whereTheOriginalIs(english);
 
-		return line.find() ? Optional.of(line.group(1) == null ? line.group(2) : line.group(1)) : Optional.empty();
+		return at < 0 ? Optional.empty() : Optional.of(english.get(at));
 	}
 
-	private static Words withoutIt(Words english) {
-		return new Words(english.heading(), THE_SERBIAN_IS_THE_ORIGINAL.matcher(english.body()).replaceFirst(""));
+	/** Without the line and without the empty one that sets it apart: the one behind it, or for the last line the one before. */
+	private static List<String> withoutIt(List<String> english) {
+		int at = whereTheOriginalIs(english);
+
+		if (at < 0) {
+			return english;
+		}
+
+		List<String> without = new ArrayList<>(english);
+		int from = at == english.size() - 1 ? at - 1 : at;
+		without.subList(from, from + 2).clear();
+
+		return without;
+	}
+
+	/** The first line that says it and has an empty one between itself and other words; none is -1. */
+	private static int whereTheOriginalIs(List<String> english) {
+		int last = english.size() - 1;
+
+		for (int at = 0; at <= last; at++) {
+			int apart = at == last ? at - 1 : at + 1;
+
+			if (apart > 0 && apart < last && english.get(apart).isEmpty()
+					&& THE_SERBIAN_IS_THE_ORIGINAL.matcher(english.get(at)).find()) {
+				return at;
+			}
+		}
+
+		return -1;
 	}
 
 	private static List<String> kindsOf(List<String> lines) {

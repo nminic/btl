@@ -7,11 +7,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /**
  * Which lines of a section go to a translator, and what is made of its answer.
@@ -65,6 +67,50 @@ class EnglishOfASectionTest {
 
 	private static Proposal translated(EnglishOfASection asked) {
 		return answered(asked, text -> "EN: " + text).orElseThrow();
+	}
+
+	private static final int A_SECTION_AT_MOST = 20_000;
+
+	/** What a pattern, a walk or a comparison begins at, begins again at, or looks far ahead from. */
+	private static final List<String> BEGINNINGS = List.of("a", "in the Serbian language", "in the Serbian language ",
+			"in the Serbian language\n", "in the Serbian language\n\n", " ", "\u00a0", "`", "``a", "\\", "*", "**", "_", "|", "|a",
+			"| ", "[", "]", "[]", "[a](", "[a](/", "[a](https://a.", "[a](mailto:a@a.", "[a](/a)", "](", "](a", "(", ")", "#",
+			"## ", "-", "- ", "1. ", "\n", "\n\n", "a\n", "a\n\n", "---\n", "@", "a@", "a@a.", "www.", "https://", "mailto:", "!",
+			"https://a!", ".", "a.", "1", "č");
+
+	private static final List<String> ENDS = List.of("", "a", "!a", ")", "]", "|", "`", "\n\n", "\n\nin the Serbian language");
+
+	/**
+	 * THE LONGEST SECTION THERE MAY BE IS READ UNDER A SECOND, WHATEVER STANDS IN IT (security review of PR 982, S1, where
+	 * one of twenty thousand letters would have taken minutes): in Serbian and in English, in the draft and in the version
+	 * it began from, sent whole or kept whole, and the answer to it, which is the text come back or twice as much.
+	 */
+	@Test
+	void theLongestSectionIsReadUnderASecondWhateverStandsInIt() {
+		for (String beginning : BEGINNINGS) {
+			for (String end : ENDS) {
+				String text = beginning.repeat((A_SECTION_AT_MOST - end.length()) / beginning.length()) + end;
+				Section all = section("Naslov", text, "Heading", text, true);
+
+				assertTimeoutPreemptively(Duration.ofSeconds(1), () -> {
+					EnglishOfASection kept = EnglishOfASection.of(all, all);
+					EnglishOfASection sent = EnglishOfASection.of(all, null);
+					kept.with(kept.texts());
+					sent.with(sent.texts());
+					sent.with(sent.texts().stream().map(one -> one + one).toList());
+				}, () -> "a section of \"" + beginning.strip() + "\" that ends in \"" + end.strip() + "\"");
+			}
+		}
+	}
+
+	/** Four times and two hundred characters over; a translation is about as long as what it translates. */
+	@Test
+	void aTranslationManyTimesLongerThanItsOriginalIsNotOne() {
+		EnglishOfASection asked = asked(SR.replace("druga stavka", "deset slova"));
+
+		assertThat(asked.texts()).containsExactly("deset slova");
+		assertThat(asked.with(List.of("x".repeat(244)))).isPresent();
+		assertThat(asked.with(List.of("x".repeat(245)))).isEmpty();
 	}
 
 	@Test
