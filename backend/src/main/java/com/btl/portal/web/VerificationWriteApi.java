@@ -249,10 +249,17 @@ import java.util.Set;
  * AMemberSendsAnotherPictureWhileTheDecisionWaitsTest#aCircleMovedWhileTheDecisionWaitsForTheRowIsNotDecided}:
  * with the circle read by a join in the locking statement it answers something other than 409.
  *
- * <p><b>THE ORDER OF THE LOCKS IS THE MEMBER'S OWN.</b> {@code MePhotoApi.send} takes this row
+ * <p><b>THE MEMBER IS HELD BEFORE HIS CARD</b> ({@link #theMemberIsHeldBeforeHisCard}, finding N2 of the review of
+ * PR 975), by every decision, and by every other act that takes the two: his deletion, which holds him and takes his
+ * cards by cascade, his own change of his profile, his taking down of a picture or of a rating, the administration's
+ * change of his picture and words, and the cancellation of his season. Until 23.12.2026 a decision took the card and
+ * then the member, and against a deletion that was {@code deadlock detected} for every kind of card and both answers.
+ *
+ * <p><b>THE ORDER BEHIND THE CARD IS THE MEMBER'S OWN.</b> {@code MePhotoApi.send} takes this row
  * {@code for update} first and writes the picture or the circle after, so a decision that takes
- * this row first waits for a send that is in the middle of its work and is never inside one, and
- * the two cannot each hold what the other wants. A second moderator meets the first at the same
+ * this row before anything it reads waits for a send that is in the middle of its work and is never inside one, and
+ * the two cannot each hold what the other wants (a send only names the member, which the decision's hold on him lets
+ * through). A second moderator meets the first at the same
  * lock and finds the row no longer waiting, which the claim then answers as it always did.
  *
  * <p><b>A DECISION ABOUT A TEXT IS A DECISION ABOUT THE TEXT THE MODERATOR READ, THE SAME WAY</b>
@@ -1378,6 +1385,12 @@ class VerificationWriteApi {
 			return new Carried(teamUnnamed.get(), null, null);
 		}
 
+		/* THE MEMBER, AND THEN HIS CARD. One who is gone has taken his cards with him, so there is nothing left to answer,
+		   and the sentence is the one the claim below gives to a card that is not waiting any more. */
+		if (!theMemberIsHeldBeforeHisCard(item)) {
+			return new Carried(no(HttpStatus.CONFLICT, SOMEBODY_ANSWERED_IT_ALREADY), null, null);
+		}
+
 		/* THE ROW IS TAKEN HERE, FIRST, AND THEN LOOKED AT, for a decision about a picture (every other
 		   decision passes through this line without touching the database). See the head of this class
 		   for why it is two statements and what was measured. For a picture everything below this line
@@ -1580,6 +1593,25 @@ class VerificationWriteApi {
 
 		return new Carried(ResponseEntity.ok(new Decided(item.id(), state)), item.competitorId(),
 				approved);
+	}
+
+	/**
+	 * THE MEMBER A CARD IS ABOUT, HELD BEFORE THE CARD (the class note), and whether he is still there. A card about
+	 * nobody holds nobody, and that is no reason to refuse it.
+	 *
+	 * <p><b>{@code for no key update}</b>, because an approval writes his row (his words, his picture) and every
+	 * decision then names him in a message; the share a message or a send of his takes goes through it, and a rating of
+	 * his, which holds him {@code for update}, takes turns with it.
+	 *
+	 * <p><b>A card of a run is the one kind held only {@code for key share} here</b>, which is all that his deletion has
+	 * to meet. An approval of a run may have to hold an event before it writes his result, and the league's save holds
+	 * the event and then him ({@link ResultsByTheLeagueApi}); held harder here, he would come before the event and the
+	 * two would be a cycle. {@link #countTheResult} takes him at the save's strength once the event is held.
+	 */
+	private boolean theMemberIsHeldBeforeHisCard(Item item) {
+		return item.competitorId() == null || db.sql("select id from competitor where id = ? "
+						+ (RESULTS.equals(item.queue()) ? "for key share" : "for no key update"))
+				.param(item.competitorId()).query(Long.class).optional().isPresent();
 	}
 
 	/**
@@ -2017,16 +2049,9 @@ class VerificationWriteApi {
 	 * so not done: a waiting submission of the same member is not touched.
 	 */
 	private void publishTheComment(Item item) {
-		/* THE MEMBER'S ROW, FIRST, the lock `CommentWriteApi.write` takes: an approval and a rating of
-		   the same member at one instant meet here and not in two published rows. The card was claimed
-		   (its row updated, which locks it) before this is reached, so the order is card, then member, and
-		   `CommentWriteApi` never waits for a card while it holds the member. */
-		db.sql("select id from competitor where id = (select cs.competitor_id from comment_submission cs"
-						+ " where cs.id = ?) for update")
-				.param(item.commentSubmissionId())
-				.query(Long.class)
-				.single();
-
+		/* THE MEMBER'S ROW IS HELD ALREADY, from before the card (`theMemberIsHeldBeforeHisCard`), and a rating of his
+		   holds it `for update` (`CommentWriteApi.write`): an approval and a rating of the same member at one
+		   instant meet there and not in two published rows. */
 		db.sql("delete from event_comment where (competitor_id, event_id) ="
 						+ " (select cs.competitor_id, cs.event_id from comment_submission cs"
 						+ " where cs.id = ?)")
@@ -2475,19 +2500,14 @@ class VerificationWriteApi {
 				PointsOfARun.toTell(PointsOfARun.scored(db, race), points));
 
 		if (sent.amendsResultId() == null) {
-			/* HIS COMPETITOR ROW IS TAKEN FIRST, FOR KEY SHARE, AND THAT ORDER IS WHAT KEEPS THE
-			   INSERT BELOW FROM DEADLOCKING WITH THE LEAGUE'S SAVE ({@link ResultsByTheLeagueApi}).
-			   PostgreSQL checks `result_competitor_fk` as an AFTER ROW trigger, so an insert puts its
-			   row into V65's unique index first and only then asks for key share on his competitor
-			   row. The save holds that row `for update` from the start, so an insert that went in
-			   without this line would write first and wait second: its row stands in the index, the
-			   save's own insert for the same member and race waits on it, and this one waits on the
-			   save. Measured, not argued: a run he DESCRIBED (it names no race, so the save's question
-			   about a submission waiting on the race cannot see it) approved onto an existing race
-			   with the save holding his row answered 500, deadlock detected, until this line stood
-			   before the insert; with it the approval waits here, before it has written anything,
-			   and once the save has committed the insert below meets the save's row and answers 409. */
-			db.sql("select 1 from competitor where id = ? for key share")
+			/* HIS COMPETITOR ROW IS TAKEN FIRST, AS HARD AS THE LEAGUE'S SAVE TAKES IT ({@link
+			   ResultsByTheLeagueApi}), so whichever of the two is second waits here, before it has written anything,
+			   and then meets the other's result: this one answers 409, and the save names the row. The share the insert
+			   takes by itself (`result_competitor_fk`) lets the save through, and the save, having judged that he has no
+			   result on the race, would meet this row in V65's unique index and answer 500. A run he DESCRIBED is the
+			   road to it: it names no race, so the save's question about a submission waiting on the race cannot see
+			   it. After the event and never before it (`theMemberIsHeldBeforeHisCard`). */
+			db.sql("select 1 from competitor where id = ? for no key update")
 					.param(item.competitorId()).query(Integer.class).single();
 
 			/* ONE RESULT OF HIS ON ONE RACE, said by the database (V65) and answered here

@@ -177,9 +177,19 @@ import java.util.stream.Stream;
  * is frozen before 01.01.2028 at 16:00, and the snapshot has to exist before then. Nothing here
  * builds it.
  *
- * <p><b>TWO MODERATORS AT ONCE.</b> Every member the request names is locked ({@code for update} on
+ * <p><b>TWO MODERATORS AT ONCE.</b> Every member the request names is locked ({@code for no key update} on
  * {@code competitor}, in the order of the key) before anything is judged, so of two saves naming one
  * member on one race one writes and the other meets the result it wrote.
+ *
+ * <p><b>{@code FOR NO KEY UPDATE} AND NOT {@code FOR UPDATE}, AND THAT IS WHAT KEEPS THE SAVE OUT OF EVERY CYCLE WITH
+ * SOMEBODY WHO ONLY NAMES ONE OF ITS MEMBERS</b> (findings S2 and N2 of the review of PR 975, measured as {@code
+ * deadlock detected}). A save names up to a whole race of members and holds them all to its end. A message to a
+ * member, a question to a partner, a membership in a team each take his row {@code for key share}, and an act that has
+ * done something to one member and then tells another takes the two in whatever order its story goes. {@code for
+ * update} waits for those shares and makes them wait, so each such act was the other half of a cycle with a save over
+ * the same two members. The save deletes nobody and changes nobody's key, so it has nothing to say to somebody who
+ * only points at him; it still takes turns with another save, with an activation, with a deletion and with an approval
+ * of his run, which all ask for the row at this strength or a harder one.
  *
  * <p><b>THE EVENT IS TAKEN BEFORE THE MEMBERS, ON EVERY ROAD OF THE ROUTE.</b> A save that names an
  * event, or whose new event's address already answers, holds that event ({@code for no key update},
@@ -193,22 +203,19 @@ import java.util.stream.Stream;
  * {@code TwoLeagueSavesOnANewEventTest} holds the order in place.
  *
  * <p><b>AND THE ONLY OTHER WRITER OF HIS RESULT TAKES TURNS WITH THAT LOCK BY ASKING FOR THE SAME
- * ROW FIRST.</b> A row of {@code result} checks {@code result_competitor_fk}, which takes his
- * {@code competitor} row {@code for key share}, and {@code for update} waits for that and makes it
- * wait. That check is an AFTER ROW trigger: an insert puts its row into V65's unique index first and
- * asks for the share second. So an approval of his run ({@link VerificationWriteApi}) that simply
- * inserted would, with this save holding his row, stand in the index while it waited, and this
- * save's own insert would wait on it: a deadlock, which was measured (the approval answered 500).
- * The approval therefore takes {@code for key share} on his row BEFORE its insert
- * ({@code VerificationWriteApi#countTheResult}), and the two meet in one of two orders. If it
+ * ROW FIRST.</b> The approval of his run ({@link VerificationWriteApi}) takes his {@code competitor} row
+ * {@code for no key update} BEFORE its insert ({@code VerificationWriteApi#countTheResult}), at this save's own
+ * strength. The share that {@code result_competitor_fk} takes by itself would not do: it lets this save through, and
+ * the save's insert would then meet the approval's row in V65's unique index and answer 500. The two meet in one of
+ * two orders. If the approval
  * commits before this save takes its lock, the save's own question meets its row. If this save has
  * the lock, the approval waits for it before it writes anything and, once the save has committed,
  * meets V65's key and answers with the owner's sentence. Measured by
- * {@code ResultsByTheLeagueConcurrencyTest} (the approval's row held uncommitted: the save waits at
- * the lock and then names the row) and by {@code VerificationDecisionConcurrencyTest} (the save
+ * {@code ResultsByTheLeagueConcurrencyTest} (the approval first and the save first: whoever is second
+ * waits at the lock and then meets the other's result) and by {@code VerificationDecisionConcurrencyTest} (the save
  * holding the lock, a run he described and a moderator who approves it onto this race: the save
  * is written and the approval is refused, no deadlock). That is why the insert below carries no
- * {@code on conflict}: no writer of his result can get past this lock unseen, so the clause would be
+ * {@code on conflict}: the two writers of a result there are both take this lock first, so the clause would be
  * a branch nothing reaches. The key is the floor under the lock: without the lock, the first of
  * those cases is answered 500 (a duplicate key) rather than with a second row.
  *
@@ -887,7 +894,7 @@ class ResultsByTheLeagueApi {
 		/* LOCKED BEFORE ANYTHING IS JUDGED, in the order of the key so two saves cannot hold
 		   each other's members (see the class note). */
 		if (!members.isEmpty()) {
-			db.sql("select id from competitor where id in (:ids) order by id for update")
+			db.sql("select id from competitor where id in (:ids) order by id for no key update")
 					.param("ids", members.values()).query(Long.class).list();
 		}
 
