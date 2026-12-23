@@ -1336,9 +1336,12 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 
 	/**
 	 * A RUN HE IS SENDING IN THIS INSTANT IS WAITED FOR, AND THE SAVE THEN REFUSES HIS ROW (PDL P9, 18.10.2026): the
-	 * run is stopped before its card is written, and is not there to be read yet. The save asks for his row at
+	 * run is stopped with his row in its hand, before it is written, and is not there to be read yet. The save asks for his row at
 	 * the strength the run holds it at. Let through, it would have read that nothing of his waits and written a result
 	 * beside the run that waits for a moderator.
+	 *
+	 * <p>And the run then names the race the save holds: a save that held it any harder than it needs would wait for him
+	 * while he waits for it.
 	 */
 	@Test
 	void aRunHeIsSendingInFirstAndASaveOfHisResultOnThatRaceBehindIt() throws Exception {
@@ -1348,7 +1351,7 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		holds2028(he);
 		account("salje-rezultat@primer.rs", he, "competitor", NOW);
 
-		Came came = raced(holdingTheTable("verification"),
+		Came came = raced(holdingTheTable("result_submission"),
 				() -> sent(post("/api/results").with(csrf())
 						.cookie(new Cookie(SessionCookie.NAME, sessionOf("salje-rezultat@primer.rs")))
 						.contentType(MediaType.APPLICATION_JSON)
@@ -1424,6 +1427,41 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		came.assertNoDeadlock();
 		assertThat(came).isEqualTo(new Came("HTTP 200", "HTTP 201"));
 		assertThat(told(next)).as("the next leader is told he leads, and of his result").hasSize(2);
+	}
+
+	/**
+	 * AND WHOEVER ONLY STANDS IN THE TEAM IS NAMED BY THE CANCELLATION AND NOT STOPPED BY IT: his result can be saved and
+	 * his card decided while it runs. It is stopped at the message here, with everybody it holds in its hand, and his row
+	 * is asked for with {@code nowait}, at the strength those two ask for it.
+	 */
+	@Test
+	void aCancellationLetsThroughWhoeverWritesAboutSomebodyWhoOnlyStandsInTheTeam() throws Exception {
+		long leader = member("Dosadasnji", "Vodja", "M", true);
+		long next = member("Sledeci", "Vodja", "M", true);
+		long stands = member("Samo", "U Timu", "M", true);
+		aTeam("Red Storno Propusta", leader, next, stands);
+		holds2028(leader);
+		holds2028(next);
+		holds2028(stands);
+		theSeason2027Froze();
+		ExecutorService requests = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction atTheMessage = new AHeldTransaction(pool); AHeldTransaction writes = new AHeldTransaction(pool)) {
+			holdingTheTable("message").accept(atTheMessage.db());
+
+			List<Future<String>> cancelling = List.of(requests.submit(() -> theSeason2028IsCancelledFor(leader)));
+			atTheMessage.untilBehind(1, cancelling);
+
+			assertThatCode(() -> writes.db().sql("select id from competitor where id = ? for no key update nowait")
+					.param(stands).query(Long.class).single())
+					.as("a cancellation stopped somebody who writes about a member of the team").doesNotThrowAnyException();
+			writes.commit();
+			atTheMessage.commit();
+
+			assertThat(cancelling.getFirst().get(30, TimeUnit.SECONDS)).isEqualTo("HTTP 200");
+		} finally {
+			requests.shutdownNow();
+		}
 	}
 
 	/**
@@ -2028,10 +2066,18 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 				.query(Long.class).single();
 	}
 
+	/** An approval of a card that carries its own race, and with a refusal the word it is refused by. */
 	private String approved(long card) {
-		return sent(post("/api/verification/" + card + "/decision").with(csrf())
-				.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
-				.content("{\"approved\": true}"));
+		try {
+			MockHttpServletResponse answer = http.perform(post("/api/verification/" + card + "/decision").with(csrf())
+					.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
+					.content("{\"approved\": true}")).andReturn().getResponse();
+
+			return ("HTTP " + answer.getStatus() + " "
+					+ new ObjectMapper().readTree(answer.getContentAsString()).path("reason").asString("")).strip();
+		} catch (Exception thrown) {
+			return named(thrown);
+		}
 	}
 
 	private List<String> resultsOf(long member) {
@@ -2141,8 +2187,9 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 	 */
 	@ParameterizedTest
 	@CsvSource({"races,THE_SAVE,HTTP 404", "events,THE_SAVE,HTTP 404",
-			"races,AN_APPROVAL_FROM_THE_CALENDAR,HTTP 409", "events,AN_APPROVAL_FROM_THE_CALENDAR,HTTP 409",
-			"races,AN_APPROVAL_OF_A_CORRECTION,HTTP 409", "races,AN_APPROVAL_OF_A_DESCRIBED_RUN,HTTP 400",
+			"races,AN_APPROVAL_FROM_THE_CALENDAR,HTTP 409 O stavci je već odlučeno.",
+			"events,AN_APPROVAL_FROM_THE_CALENDAR,HTTP 409 O stavci je već odlučeno.",
+			"races,AN_APPROVAL_OF_A_CORRECTION,HTTP 409 O stavci je već odlučeno.", "races,AN_APPROVAL_OF_A_DESCRIBED_RUN,HTTP 400",
 			"events,AN_APPROVAL_OF_A_DESCRIBED_RUN,HTTP 400"})
 	void aRaceDeletedWhileARunIsWrittenOnIt(String what, Writes door, String behindTheDeletion) throws Exception {
 		for (boolean theRunFirst : new boolean[] {true, false}) {
@@ -2191,7 +2238,8 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 	 */
 	@ParameterizedTest
 	@CsvSource({"THE_SAVE,THE_SAVE", "THE_SAVE,THE_PENCIL", "THE_PENCIL,THE_SAVE", "THE_PENCIL,THE_PENCIL",
-			"THE_SAVE,AN_APPROVAL_OF_A_CORRECTION", "THE_SAVE,THE_RECOUNT", "THE_RECOUNT,THE_SAVE"})
+			"THE_SAVE,AN_APPROVAL_OF_A_CORRECTION", "THE_SAVE,AN_APPROVAL_OF_A_DESCRIBED_RUN", "THE_SAVE,THE_RECOUNT",
+			"THE_RECOUNT,THE_SAVE"})
 	void twoWritesThatTogetherPassTheThresholdTellHimTheCategoryClosed(String first, String second) throws Exception {
 		long he = member("Prelazi", "Prag", "M", true);
 		holds2027(he);
@@ -2211,6 +2259,11 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 					aResult(race, he, 3400, 7.03);
 
 					yield () -> theRaceBecomes(race, "10.50", 50, 50);
+				}
+				case "AN_APPROVAL_OF_A_DESCRIBED_RUN" -> {
+					long card = waits(Card.A_RUN, he, race);
+
+					yield () -> decided(Card.A_RUN, card, true, race);
 				}
 				default -> {
 					long card = aRunFromTheCalendarWaits(race, he, 3300, aResult(race, he, 9000, 0.4));
@@ -2261,9 +2314,18 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 
 		Came came = overlapped(holding -> holding.sql("insert into result (competitor_id, race_id, race_date, distance_km,"
 						+ " ascent_m, descent_m, seconds, points) values (?, ?, date '2027-05-01', 10, 50, 50, 3000, 5)")
-				.params(he, race).update(), () -> theLeagueSavesResultsOf(race, other, he), () -> "nobody");
+				.params(he, race).update(), () -> {
+					MockHttpServletResponse refused = http.perform(post("/api/races/" + race + "/results").with(csrf())
+							.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
+							.content("{\"rows\": [{\"memberNumber\": \"" + numberOf(other) + "\", \"seconds\": 3600},"
+									+ " {\"memberNumber\": \"" + numberOf(he) + "\", \"seconds\": 3600}]}"))
+							.andReturn().getResponse();
 
-		assertThat(came.first()).isEqualTo("HTTP 400");
+					return refused.getStatus() + " " + new ObjectMapper().readTree(refused.getContentAsString()).path("rows");
+				}, () -> "nobody");
+
+		assertThat(came.first()).as("the second row is the one it names").isEqualTo("400 [{\"row\":1,\"reason\":\""
+				+ ResultsByTheLeagueApi.HE_HAS_A_RESULT_ON_THIS_RACE + "\"}]");
 		assertThat(resultsOf(he)).containsExactly("10 km, +50 -50, 3000 s, 5.00");
 		assertThat(resultsOf(other)).as("half of a refused save was left").isEmpty();
 		assertThat(told(other)).isEmpty();
@@ -2311,7 +2373,8 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		long result = aResult(race, he, 3600, 6.01);
 		long card = aRunFromTheCalendarWaits(race, he, 3400, result);
 
-		Came came = overlapped(holdingWhatHeSentIn(he), () -> approved(card), () -> sent(delete("/api/results/" + result)
+		/* The approval stops with the card in its hand and the result still to be written. */
+		Came came = overlapped(holdingTheTable("verification_lock"), () -> approved(card), () -> sent(delete("/api/results/" + result)
 				.with(csrf()).cookie(new Cookie(SessionCookie.NAME, sessionOf("skida-rezultat@primer.rs")))));
 
 		came.assertNoDeadlock();

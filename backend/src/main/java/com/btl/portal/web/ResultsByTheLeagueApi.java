@@ -193,8 +193,8 @@ import java.util.Optional;
  * {@code for no key update} BEFORE its insert ({@code VerificationWriteApi#countTheResult}), at this save's own
  * strength, and so does a run or a correction he sends in ({@code ResultWriteApi#writeTheSubmission}), which this
  * save asks about before it judges his row. The share that {@code result_competitor_fk} takes by itself would not
- * do: it lets this save through, and the save's insert would then meet the approval's row in V65's unique index and
- * answer 500. The two meet in one of two orders. If the approval
+ * do: it lets this save through, and the save's insert would then meet the approval's row in V65's unique index, and two
+ * writes on two races would not know of each other's points. The two meet in one of two orders. If the approval
  * commits before this save takes its lock, the save's own question meets its row. If this save has
  * the lock, the approval waits for it before it writes anything and, once the save has committed,
  * meets V65's key and answers with the owner's sentence. Measured by
@@ -205,8 +205,8 @@ import java.util.Optional;
  * one writer that takes no lock at all: an import of results written by hand in SQL ({@link
  * HisResultWasWrittenMeanwhile}).
  *
- * <p><b>THE ORDER IS THE RACE, THEN THE MEMBERS BY THEIR KEYS, THEN THE RESULT</b>, at the save, the pencil and the X
- * ({@link #raceHeldAsItIs}). This road holds no event: it holds the race itself, and an edit of a race or of its event
+ * <p><b>THE ORDER IS THE RACE, THEN THE MEMBERS BY THEIR KEYS, THEN THE RESULT</b> ({@link #raceHeldAsItIs}); the
+ * pencil and the X hold the member and then the result. This road holds no event: it holds the race itself, and an edit of a race or of its event
  * holds the event, then the race, then the members it counts again ({@link RaceWriteApi}).
  *
  * <p>The member's own report writes no result, so it does not meet this lock; a report sent while
@@ -832,7 +832,7 @@ class ResultsByTheLeagueApi {
 	}
 
 	/**
-	 * THE RACE, HELD AS IT IS UNTIL THE RESULT IS WRITTEN ({@code for share}), by the save, the pencil and the X alike.
+	 * THE RACE, HELD AS IT IS UNTIL THE RESULTS ARE WRITTEN ({@code for share}).
 	 *
 	 * <p>A result carries what its race fixes and the points worked out from it, and an edit of the race counts again
 	 * the results it finds. Read plainly, the race could change between this reading and the write: the edit did not see
@@ -840,7 +840,8 @@ class ResultsByTheLeagueApi {
 	 * race of 12 (the review of PR 980; measured for the length, the climb, the fall and the kind of the race, and the
 	 * kind of its event). The edit takes the row {@code for no key update} ({@link RaceWriteApi}, {@link EventWriteApi}),
 	 * which {@code for share} stops and is stopped by, so whichever is second reads what the first wrote. The key share
-	 * the insert takes by itself lets the edit through. Two saves on one race share it and do not wait for each other.
+	 * the insert takes by itself lets the edit through, and {@code for update} would stop a member who is sending a run on
+	 * this race in and holds his own row. Two saves on one race share it and do not wait for each other.
 	 *
 	 * <p><b>Before any member</b>, because the edit holds the race and then the members it counts again.
 	 */
@@ -858,15 +859,15 @@ class ResultsByTheLeagueApi {
 	 * THE RESULT, IF IT IS ON THIS RACE, LOCKED. The race is in the {@code where}, so a result on
 	 * another race and a result that is not there are one answer.
 	 *
-	 * <p><b>The race first, then the member, then the result</b>, each in a statement of its own, so that the last one
-	 * reads what the others waited for. The race for the reason {@link #raceHeldAsItIs} gives. The member as the save
-	 * holds him, so that a save on another race and this change take turns: each asks whether the beginners' category is
-	 * open before it writes and after, and two that only together pass the threshold, neither seeing the other, would
-	 * each find it open and tell him nothing (the review of PR 980). And before the result, because his deletion holds
-	 * him and takes his results by cascade.
+	 * <p><b>The member first, then the result</b>, each in a statement of its own, so that the second reads what the
+	 * first waited for. The member as the save holds him, so that a save on another race and this change take turns: each
+	 * asks whether the beginners' category is open before it writes and after, and two that only together pass the
+	 * threshold, neither seeing the other, would each find it open and tell him nothing (the review of PR 980). And
+	 * before the result, because his deletion holds him and takes his results by cascade. The race needs no hold of its
+	 * own here: an edit that moves its figures holds everybody who has a result at it ({@link
+	 * TheRunsOfARace#whoRanIsHeld}), and one that would change its kind or its year is refused while the result stands.
 	 */
 	private Optional<Standing> standing(long result, long race) {
-		raceHeldAsItIs(race);
 		db.sql("select id from competitor where id = (select competitor_id from result where id = ? and race_id = ?)"
 						+ " for no key update")
 				.params(result, race).query(Long.class).optional();

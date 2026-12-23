@@ -1289,10 +1289,10 @@ class VerificationDecisionConcurrencyTest {
 	 *
 	 * <p>PDL P6, 18.10.2026, the owner: an approval is refused with the sentence while he has a result
 	 * on the race, and the run waits. The league's save ({@link ResultsByTheLeagueApi}) holds his {@code
-	 * competitor} row {@code for no key update} from its first step, and the approval asks for it at the same
+	 * competitor} row {@code for no key update} before it judges a row, and the approval asks for it at the same
 	 * strength before it inserts. An approval that simply inserted, or asked only for the share its insert takes
 	 * anyway, would be let through and written, and the save, which has judged by then that he has no result on
-	 * the race, would meet the approval's row in V65's unique index and answer 500.
+	 * the race, would meet the approval's row in V65's unique index and be refused as a whole.
 	 *
 	 * <p><b>Only a run he DESCRIBED can do it</b>, and that is why the setup is one: the save asks
 	 * whether a submission of his waits for the race ({@code hisSubmissionWaits}), and a described run
