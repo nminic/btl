@@ -628,8 +628,19 @@ class RaceWriteApi {
 			}
 
 			/* THE RACE AS IT STANDS BEFORE THIS WRITE, read once: its own day for P10b just
-			   below, and what it fixes for the recount at the end. */
-			AsItStands before = theRaceAsItStands(id);
+			   below, and what it fixes for the recount at the end. HELD FROM HERE, before the three
+			   questions about the runs at it: a run being written at this moment holds the race as it is
+			   (`ResultsByTheLeagueApi.raceHeldAsItIs`, `VerificationWriteApi.theRaceOfTheRunIsHeld`), so it is
+			   waited for and then asked about and counted again with the rest, and one that comes later reads the
+			   race as written here. */
+			AsItStands before = theRaceHeldAsItStands(id);
+
+			/* AND EVERYBODY WHO RAN AT IT, by their keys, where their runs will be counted again: before any run is
+			   written, as his deletion takes him and then his runs, and as hard as a save holds him, so that a save on
+			   another race and this recount take turns over his category (`TheRunsOfARace.whoRanIsHeld`). */
+			if (WhatARaceCarries.whatItFixesMoved(before.fixes(), whatItFixes(checked))) {
+				TheRunsOfARace.whoRanIsHeld(db, id);
+			}
 
 			/* PDL P10b, asked before anything is written for the same reason the league
 			   check above is: a refusal that had already moved the race would answer 409
@@ -986,9 +997,9 @@ class RaceWriteApi {
 	 * of one row would be two moments, and the day and the figures would then belong to two
 	 * different races only in the case nobody would think to measure.
 	 */
-	private AsItStands theRaceAsItStands(long id) {
+	private AsItStands theRaceHeldAsItStands(long id) {
 		return db.sql("select name, date, kind, distance_km, ascent_m, descent_m, limit_seconds"
-						+ " from race where id = ?")
+						+ " from race where id = ? for no key update")
 				.param(id)
 				.query((row, one) -> new AsItStands(row.getString(1), row.getDate(2).toLocalDate(),
 						new WhatARaceCarries.ARace(row.getString(3), row.getBigDecimal(4),

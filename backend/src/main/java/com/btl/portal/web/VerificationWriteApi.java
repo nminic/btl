@@ -1385,6 +1385,11 @@ class VerificationWriteApi {
 			return new Carried(teamUnnamed.get(), null, null);
 		}
 
+		/* THE RACE A RUN IS COUNTED ON BEFORE EVERYBODY, held as it is until the result is written. */
+		if (answer.yes() && RESULTS.equals(item.queue())) {
+			theRaceOfTheRunIsHeld(item, typed);
+		}
+
 		/* THE MEMBER, AND THEN HIS CARD. One who is gone has taken his cards with him, so there is nothing left to answer,
 		   and the sentence is the one the claim below gives to a card that is not waiting any more. */
 		if (!theMemberIsHeldBeforeHisCard(item)) {
@@ -1455,9 +1460,14 @@ class VerificationWriteApi {
 		   read for a REFUSAL too and not only for an approval, because {@link #tell} on a
 		   refused result says nothing about the run - the reason the moderator typed is the
 		   whole of that message - so nothing here depends on the answer. */
-		Submission sent = RESULTS.equals(item.queue()) && item.resultSubmissionId() != null
-				? submissionBehind(item)
-				: null;
+		boolean namesARun = RESULTS.equals(item.queue()) && item.resultSubmissionId() != null;
+		Submission sent = namesARun ? submissionBehind(item).orElse(null) : null;
+
+		/* A RUN THAT WENT WHILE THIS WAITED, with its race, its event or the result it corrects, has taken its card with it:
+		   the sentence is the one the claim below gives to a card that is not waiting any more. */
+		if (namesARun && sent == null) {
+			return new Carried(no(HttpStatus.CONFLICT, SOMEBODY_ANSWERED_IT_ALREADY), null, null);
+		}
 
 		/* THE SEASON, READ ONCE AND USED BY BOTH HALVES, off the day the proposal was SENT (see the
 		   head of this class). Read twice - once to refuse and once to write - it would be the same
@@ -1603,15 +1613,39 @@ class VerificationWriteApi {
 	 * decision then names him in a message; the share a message or a send of his takes goes through it, and a rating of
 	 * his, which holds him {@code for update}, takes turns with it.
 	 *
-	 * <p><b>A card of a run is the one kind held only {@code for key share} here</b>, which is all that his deletion has
-	 * to meet. An approval of a run may have to hold an event before it writes his result, and the league's save holds
-	 * the event and then him ({@link ResultsByTheLeagueApi}); held harder here, he would come before the event and the
-	 * two would be a cycle. {@link #countTheResult} takes him at the save's strength once the event is held.
+	 * <p><b>A card of a run he DESCRIBED is the one kind held only {@code for key share} here</b>, which is all that his
+	 * deletion has to meet. An approval of such a run may have to hold an event after the card ({@link #aRaceOnTheEvent}),
+	 * and an edit of a race holds the event, the race and then every member whose run it counts again
+	 * ({@link RaceWriteApi}); held harder here, he would come before the event and the two would be a cycle.
+	 * {@link #countTheResult} takes him at that strength once the event is held. A run on a race of the calendar holds no
+	 * event, its race is held before him ({@link #theRaceOfTheRunIsHeld}), and he is held here as for every other card.
 	 */
 	private boolean theMemberIsHeldBeforeHisCard(Item item) {
+		boolean describedRun = Boolean.TRUE.equals(db.sql("select exists(select 1 from result_submission where id = ?"
+						+ " and race_id is null)")
+				.param(item.resultSubmissionId()).query(Boolean.class).single());
+
 		return item.competitorId() == null || db.sql("select id from competitor where id = ? "
-						+ (RESULTS.equals(item.queue()) ? "for key share" : "for no key update"))
+						+ (describedRun ? "for key share" : "for no key update"))
 				.param(item.competitorId()).query(Long.class).optional().isPresent();
+	}
+
+	/**
+	 * THE RACE THE RUN WILL BE COUNTED ON, HELD AS IT IS ({@code for share}) UNTIL THE RESULT IS WRITTEN: the run's own, or
+	 * the one the answer names for a run he described. {@link ResultsByTheLeagueApi} holds it the same way at its save and
+	 * says why; read plainly, a race whose length was being changed gave an approved run the points of the old length, and an
+	 * approved correction was written over by a recount that had read the run before it.
+	 *
+	 * <p><b>Before the member and before the card</b>: an edit of the race holds it and then the members it counts again,
+	 * and a deletion of the race holds it and takes the submissions on it, with their cards, by cascade.
+	 *
+	 * <p>A run on a race named by words holds no race here: it goes on an event, the event is held
+	 * ({@link #aRaceOnTheEvent}), and every edit of a race holds its event first.
+	 */
+	private void theRaceOfTheRunIsHeld(Item item, Answered typed) {
+		db.sql("select id from race where id = coalesce((select race_id from result_submission where id = ?),"
+						+ " cast(? as bigint)) for share")
+				.params(item.resultSubmissionId(), typed.raceId()).query(Long.class).optional();
 	}
 
 	/**
@@ -2106,7 +2140,7 @@ class VerificationWriteApi {
 	 * is what the RUNNER sent, and the race is what the race says today. Nothing for a race the
 	 * calendar does not hold, and on that road nothing here is read.
 	 */
-	private Submission submissionBehind(Item item) {
+	private Optional<Submission> submissionBehind(Item item) {
 		return db.sql("select rs.id, rs.race_id, rs.race_date, ra.name, rs.distance_km,"
 						+ " rs.ascent_m, rs.descent_m, rs.seconds, rs.amends_result_id, ra.kind,"
 						+ " ra.distance_km, ra.ascent_m, ra.descent_m, ra.limit_seconds,"
@@ -2140,7 +2174,7 @@ class VerificationWriteApi {
 										row.getInt(12), row.getInt(13), row.getInt(14)),
 						row.getObject(15, Long.class), row.getString(16),
 						row.getObject(17, Long.class), row.getString(18)))
-				.single();
+				.optional();
 	}
 
 	/**
@@ -2434,23 +2468,6 @@ class VerificationWriteApi {
 		CountedOn on = counting.on();
 		Figures counted = counting.counted();
 
-		/* WAS THE BEGINNERS' CATEGORY STILL OPEN TO HIM, ASKED BEFORE THE ROW EXISTS.
-		 *
-		 * THE SEASON IS THE ONE AFTER THE RUN'S, NEVER THE RUN'S OWN, and that distinction is
-		 * the whole of the owner's decision of 26.09.2026, in the journal's wording and not in a
-		 * sentence of his: if the approval takes the member's total for the current season to
-		 * twelve or more, the beginners' category is closed for the NEXT season at once. A season's
-		 * category was decided off the seasons before it, and a season
-		 * is never before itself - `BestOfficialSeason` carries the day the portal got exactly
-		 * this wrong, when a season's own growing total closed it on him from the inside.
-		 *
-		 * Asked twice around the write rather than computed from the points, because the rule
-		 * is „the best SINGLE official season" and not „this result's points": a member three
-		 * points short whose best season is another one entirely is not moved by this run at
-		 * all. Both readings go through the one home that owns the question. */
-		int theSeasonAfterTheRun = on.day().getYear() + 1;
-		boolean wasOpen = beginnersCategoryIsOpenFor(item.competitorId(), theSeasonAfterTheRun);
-
 		/* THE RACE IT GOES ON, MADE FIRST WHERE THE CALENDAR DOES NOT HOLD IT YET. After the claim
 		   and never before it, which is ADL O14, the owner's choice of 21.09.2026 among the
 		   outcomes offered, in the record's wording: „u transakciji su rezultat, rang liste, trka i
@@ -2474,6 +2491,33 @@ class VerificationWriteApi {
 			on = placed.on();
 			counted = placed.counted();
 		}
+
+		/* HIS COMPETITOR ROW IS TAKEN BEFORE THE FIRST QUESTION ABOUT HIS RESULTS, AS HARD AS THE LEAGUE'S SAVE TAKES IT
+		   ({@link ResultsByTheLeagueApi}), so whichever of the two is second waits here, before it has written anything
+		   of his, and then meets the other's result: this one answers 409, and the save names the row; and of two that
+		   only together pass the threshold of the category, the second sees the first. The share the insert takes by
+		   itself (`result_competitor_fk`) lets the save through. A run on a race of the calendar has held him since
+		   before the card; a run he DESCRIBED takes him here, after the event and never before it
+		   (`theMemberIsHeldBeforeHisCard`). */
+		db.sql("select 1 from competitor where id = ? for no key update")
+				.param(item.competitorId()).query(Integer.class).optional();
+
+		/* WAS THE BEGINNERS' CATEGORY STILL OPEN TO HIM, ASKED BEFORE THE ROW EXISTS.
+		 *
+		 * THE SEASON IS THE ONE AFTER THE RUN'S, NEVER THE RUN'S OWN, and that distinction is
+		 * the whole of the owner's decision of 26.09.2026, in the journal's wording and not in a
+		 * sentence of his: if the approval takes the member's total for the current season to
+		 * twelve or more, the beginners' category is closed for the NEXT season at once. A season's
+		 * category was decided off the seasons before it, and a season
+		 * is never before itself - `BestOfficialSeason` carries the day the portal got exactly
+		 * this wrong, when a season's own growing total closed it on him from the inside.
+		 *
+		 * Asked twice around the write rather than computed from the points, because the rule
+		 * is „the best SINGLE official season" and not „this result's points": a member three
+		 * points short whose best season is another one entirely is not moved by this run at
+		 * all. Both readings go through the one home that owns the question. */
+		int theSeasonAfterTheRun = on.day().getYear() + 1;
+		boolean wasOpen = beginnersCategoryIsOpenFor(item.competitorId(), theSeasonAfterTheRun);
 
 		/* AND NOTHING AT AN UNSCORED RACE (PointsOfARun, PDL 14.11.2026), asked of the race the run is
 		   counted on, which is the one made just above where the calendar did not hold it. */
@@ -2500,16 +2544,6 @@ class VerificationWriteApi {
 				PointsOfARun.toTell(PointsOfARun.scored(db, race), points));
 
 		if (sent.amendsResultId() == null) {
-			/* HIS COMPETITOR ROW IS TAKEN FIRST, AS HARD AS THE LEAGUE'S SAVE TAKES IT ({@link
-			   ResultsByTheLeagueApi}), so whichever of the two is second waits here, before it has written anything,
-			   and then meets the other's result: this one answers 409, and the save names the row. The share the insert
-			   takes by itself (`result_competitor_fk`) lets the save through, and the save, having judged that he has no
-			   result on the race, would meet this row in V65's unique index and answer 500. A run he DESCRIBED is the
-			   road to it: it names no race, so the save's question about a submission waiting on the race cannot see
-			   it. After the event and never before it (`theMemberIsHeldBeforeHisCard`). */
-			db.sql("select 1 from competitor where id = ? for no key update")
-					.param(item.competitorId()).query(Integer.class).single();
-
 			/* ONE RESULT OF HIS ON ONE RACE, said by the database (V65) and answered here
 			   ({@link #HE_HAS_A_RESULT_ON_THIS_RACE} says whose decision that is). `do nothing`
 			   and not a fault: a row he already has, or one another request is writing at this

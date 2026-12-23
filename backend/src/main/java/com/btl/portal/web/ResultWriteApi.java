@@ -731,6 +731,11 @@ class ResultWriteApi {
 		Said said = WhatAResultChangeSays.deleted(standing.get().run(), him.language());
 
 		inOneTransaction.executeWithoutResult(committing -> {
+			/* HIS ROW FIRST, as an approval of a correction of this result takes it before the card
+			   (`VerificationWriteApi.theMemberIsHeldBeforeHisCard`): the cascade below takes the correction that waits and
+			   its card with the result, and an approval in the middle of its work holds that card and wants the result. */
+			db.sql("select id from competitor where id = ? for no key update").param(me).query(Long.class).optional();
+
 			/* WHOSE IT IS IS IN THIS STATEMENT TOO, AND IT IS A SECOND LOCK WITH NO CASE OF
 			   ITS OWN. Measured rather than believed: taking `competitor_id` off this line
 			   and running the whole class leaves it green, because `his` above has already

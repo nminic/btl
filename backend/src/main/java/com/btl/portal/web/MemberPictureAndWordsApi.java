@@ -207,6 +207,7 @@ class MemberPictureAndWordsApi {
 
 		/* HIS TURN, the one his own sends take, so this and a send of his are one after the other. */
 		MePhotoApi.oneSendOfAMemberAtATime(db, member);
+		theMemberIsHeldBeforeWhatOfHisWaits(member);
 
 		String digest = WhatAPictureIs.digestOf(bytes);
 		long photo = db.sql("insert into photo (media_type, byte_size, digest, crop_x, crop_y,"
@@ -257,6 +258,7 @@ class MemberPictureAndWordsApi {
 		}
 
 		MePhotoApi.oneSendOfAMemberAtATime(db, member);
+		theMemberIsHeldBeforeWhatOfHisWaits(member);
 
 		int waited = db.sql("delete from verification where id in " + THE_ROW_OF_HIS_THAT_WAITS_UNDER_LOCK)
 				.param("me", member)
@@ -309,6 +311,8 @@ class MemberPictureAndWordsApi {
 			return no(MeWriteApi.THE_TEXT_IS_TOO_LONG);
 		}
 
+		theMemberIsHeldBeforeWhatOfHisWaits(member);
+
 		String standing = db.sql("select coalesce(bio, '') from competitor where id = ?")
 				.param(member)
 				.query(String.class)
@@ -330,6 +334,18 @@ class MemberPictureAndWordsApi {
 		}
 
 		return ResponseEntity.ok(new Words(words));
+	}
+
+	/**
+	 * THE MEMBER BEFORE HIS CARD, AS EVERY DECISION TAKES THEM ({@code VerificationWriteApi#theMemberIsHeldBeforeHisCard}).
+	 * All three doors here take away what of his waits and then write his own row. Taken the other way round, this
+	 * request held the card and waited for him while a moderator's decision about that very card held him and waited for
+	 * the card, and the decision was answered 500 (finding 1 of the review of PR 980, measured as {@code deadlock
+	 * detected} at each of the three doors, for an approval and for a refusal). At the strength his own row is written at,
+	 * so whoever only names him goes through.
+	 */
+	private void theMemberIsHeldBeforeWhatOfHisWaits(long member) {
+		db.sql("select id from competitor where id = ? for no key update").param(member).query(Long.class).optional();
 	}
 
 	/** What the words route answers: the words that now stand on his profile. */

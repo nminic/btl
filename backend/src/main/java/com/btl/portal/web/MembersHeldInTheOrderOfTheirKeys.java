@@ -9,8 +9,8 @@ import java.util.function.Supplier;
  * SEVERAL MEMBERS HELD BY ONE TRANSACTION, IN THE ORDER OF THEIR KEYS, BEFORE IT WRITES ANYTHING ABOUT THEM.
  *
  * <p>Every writer that holds the rows of two or more members takes them in this order, so no two of them can each hold
- * what the other waits for: the save of a league's results ({@link ResultsByTheLeagueApi}, in one statement), an
- * activation that pays a referrer ({@link BalanceBook#holdHisAccountAndTheOlderReferrerFirst}), the deletion of a
+ * what the other waits for: the save of a league's results ({@link ResultsByTheLeagueApi}, in one statement), the
+ * recount of the runs at a race ({@link TheRunsOfARace#whoRanIsHeld}, in one statement), an activation that pays a referrer ({@link BalanceBook#holdHisAccountAndTheOlderReferrerFirst}), the deletion of a
  * member ({@link CompetitorWriteApi#holdHimAndEveryMemberHisGoingTouches}), and every act that ends a racing pair
  * ({@link PairWriteApi}, a cancellation in {@link MemberMembershipApi} and the turn of the year in
  * {@link ASeasonBegins}).
@@ -31,6 +31,9 @@ import java.util.function.Supplier;
  *
  * <p><b>And the member before his card in the queue</b> ({@link VerificationWriteApi}), for the reason a pair comes
  * after its members: his deletion holds him and takes his cards by cascade.
+ *
+ * <p><b>And a race before its members</b>: whoever writes a result holds the race as it is and then the member, and an
+ * edit of a race holds its event, the race and then everybody whose run it counts again ({@link RaceWriteApi}).
  */
 final class MembersHeldInTheOrderOfTheirKeys {
 
