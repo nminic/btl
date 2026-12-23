@@ -240,15 +240,13 @@ describe('the mailboxes of a line', () => {
   })
 
   /* PDL „Odgovori vlasnika 17.10.2026, jezik pošte (PR 545) i uređivač (PR 546)": the check of the
-     host holds for the links of the description of an event as well, and a written page keeps
-     asking nothing. */
-  it('ask the host of the address under the words of a link in the description of an event, as the terms do', () => {
+     host holds for the links of the description of an event as well, and for those of a written page
+     since it is written in the same editor (23.12.2026). */
+  it('ask the host of the address under the words of a link in every text, as the terms do', () => {
     const typed = '[x](https://www.runtrace.net@zlo.example)'
 
     expect(inlineOf(typed, 'mail')).toEqual([text(typed)])
-    expect(inlineOf(typed, false)).toEqual([
-      { kind: 'link', url: 'https://www.runtrace.net@zlo.example', inside: false, children: [text('x')] },
-    ])
+    expect(inlineOf(typed, false)).toEqual([text(typed)])
     expect(inlineOf('[x](https://www.runtrace.net)', 'mail')).toEqual([
       { kind: 'link', url: 'https://www.runtrace.net', inside: false, children: [text('x')] },
     ])
@@ -280,7 +278,7 @@ describe('the addresses a link may lead to', () => {
 
 /* PDL P15, 03.10.2026: „Adresa sa „@" ili sa slovima van latinice u hostu ne postaje veza nego
    ostaje običan tekst." Said of the address under the words of a link as it is of a bare address,
-   by the same question (`opensAsTyped`), asked where the text asks for it (`hostChecked`). */
+   by the same question (`opensAsTyped`), asked unless somebody says not to (`hostChecked`). */
 describe('the host of the address under the words of a link', () => {
   const typedAsLinks = MISLEADING.map((one) => (one.typed.startsWith('www.') ? `https://${one.typed}` : one.typed))
 
@@ -293,7 +291,7 @@ describe('the host of the address under the words of a link', () => {
     }
   })
 
-  it('is left as it was written where nothing asks, because a written page has always carried such a link', () => {
+  it('is left as it was written where nothing asks', () => {
     for (const typed of typedAsLinks) {
       expect(addressOf(typed, false), typed).toEqual({ inside: false, href: typed })
     }
@@ -339,7 +337,6 @@ describe('the host of the address under the words of a link', () => {
       'mailto:',
     ]) {
       expect(addressOf(refused, true), refused).toBeUndefined()
-      /* And a written page, which asks nothing of its links, keeps the link it has always had. */
       expect(addressOf(refused, false), refused).toEqual({ inside: false, href: refused })
     }
   })
@@ -354,10 +351,10 @@ describe('the host of the address under the words of a link', () => {
     const link = `[www.runtrace.net](${typed})`
 
     expect(inlineOf(link, true)).toEqual([text(link)])
-    /* The cells of a table ask the links alone, and draw no bare address. */
-    expect(inlineOf(link, false, true)).toEqual([text(link)])
-    /* And where nothing asks, it is the link it always was. */
-    expect(inlineOf(link, false)).toEqual([
+    /* The cells of a table and a written page draw no bare address and ask their links all the same. */
+    expect(inlineOf(link, false)).toEqual([text(link)])
+    /* And where nothing asks, it is a link. */
+    expect(inlineOf(link, false, false)).toEqual([
       { kind: 'link', url: typed, inside: false, children: [text('www.runtrace.net')] },
     ])
     expect(inlineOf('[ime](https://primer.rs/a@b)', true)).toEqual([

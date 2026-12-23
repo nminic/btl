@@ -53,12 +53,12 @@ import java.util.regex.Pattern;
  * of the element the words are drawn in, so it is named for what a screen reader reads;
  * the column names the thing it holds.
  *
- * <p><b>No revision history, and that is a boundary rather than a gap</b> (ADL A12,
- * „Revizioni trag, da se ne traži tamo gde ga nema").
- * The schema carries exactly three things standing in for a trail nobody keeps: a
- * result's own last-edit stamp, the balance ledger's immutable rows, and mail as the
- * log. A written page is none of the three, so editing one overwrites its text and
- * nothing here remembers what stood there before.
+ * <p><b>SINCE V129 (owner, 23.12.2026) THE WORDS COME FROM THE VERSION THAT IS IN FORCE TODAY</b>, by the day in
+ * Belgrade ({@link PageVersions#IN_FORCE}), and from nowhere else: not from the tables the migrations wrote the pages
+ * in, not from a version whose day has not come, and never from a draft, which stands in a table no question here names.
+ * The answer itself did not move by a byte, so a page already loaded in a browser goes on reading it
+ * ({@code ThePagesAnswerAsTheyDidBeforeVersionsTest}). What is known about a version beside its words (its number, its
+ * days) is not in it for the same reason.
  */
 @RestController
 class PageApi {
@@ -104,8 +104,11 @@ class PageApi {
 
 	private final JdbcClient db;
 
-	PageApi(JdbcClient db) {
+	private final PageVersions versions;
+
+	PageApi(JdbcClient db, PageVersions versions) {
 		this.db = db;
+		this.versions = versions;
 	}
 
 	/**
@@ -130,14 +133,9 @@ class PageApi {
 	 *
 	 * @param slug     the address this page is served under. It is written by hand, in the
 	 *                 migration that inserts the page, and the schema alone holds it unique
-	 *                 ({@code static_page_slug_unique}, V24): no route writes a written page,
-	 *                 and none will, because the owner chose on 18.09.2026, among three
-	 *                 outcomes offered, that no written page is edited in the portal (ADL, the
-	 *                 entry on static pages). So no form asks a person to type an address
-	 *                 and none checks that one is taken. ADL A4d used to name this address as
-	 *                 the one identity a person still types, and the one place such a check
-	 *                 was kept; that sentence was struck out on 27.09.2026 and is not the
-	 *                 rule. NOT translated: PDL P18
+	 *                 ({@code static_page_slug_unique}, V24). The words of a page are edited on
+	 *                 the portal ({@link PageWriteApi}); its address is not, and no form adds a
+	 *                 page, so nobody types one. NOT translated: PDL P18
 	 *                 gives the addresses as {@code /sr/kalendar} and {@code /en/kalendar},
 	 *                 so the language is a prefix and the path itself stays Serbian
 	 * @param language the language the words of THIS page are really in, which is not
@@ -164,14 +162,15 @@ class PageApi {
 	}
 
 	/**
+	 * @param version    the version in force, whose sections are the ones read
 	 * @param translated whether this page is whole in the language that was asked for:
 	 *                   its title AND every one of its blocks. See
 	 *                   {@link #pagesIn(String)} for why it is all or nothing
 	 */
-	private record PageRow(String slug, String title, String translatedTitle, boolean translated) {
+	private record PageRow(long version, String slug, String title, String translatedTitle, boolean translated) {
 	}
 
-	private record SectionLine(String slug, String heading, String body, String gallery,
+	private record SectionLine(long version, String heading, String body, String gallery,
 			String translatedHeading, String translatedBody) {
 	}
 
@@ -226,27 +225,29 @@ class PageApi {
 	 * questions answered.
 	 */
 	private List<Page> pagesIn(String language) {
-		List<PageRow> rows = db.sql("select p.slug, p.title, t.title,"
+		List<PageRow> rows = db.sql("select v.id, p.slug, v.title, t.title,"
 						/* WHOLE OR NOT AT ALL: a title in this language, and not one block
 						   of this page left without one. Written as NOT EXISTS over the
 						   blocks rather than as two counts compared, because it is the
 						   sentence itself - „is there a block that has not been written" -
 						   and it stops at the first one. */
 						+ " (t.id is not null and not exists ("
-						+ "   select 1 from static_page_section s"
-						+ "   left join static_page_section_translation st"
+						+ "   select 1 from page_version_section s"
+						+ "   left join page_version_section_translation st"
 						+ "     on st.section_id = s.id and st.language = :language"
-						+ "   where s.page_id = p.id and st.id is null))"
+						+ "   where s.version_id = v.id and st.id is null))"
 						+ " from static_page p"
-						+ " left join static_page_translation t"
-						+ "   on t.page_id = p.id and t.language = :language"
+						+ " join page_version v on v.id = " + PageVersions.IN_FORCE
+						+ " left join page_version_translation t"
+						+ "   on t.version_id = v.id and t.language = :language"
 						+ " order by p.id")
-				.param("language", language)
-				.query((row, one) -> new PageRow(row.getString(1), row.getString(2),
-						row.getString(3), row.getBoolean(4)))
+				.param("language", language).param("today", versions.today())
+				.query((row, one) -> new PageRow(row.getLong(1), row.getString(2), row.getString(3),
+						row.getString(4), row.getBoolean(5)))
 				.list();
 
-		Map<String, List<SectionLine>> sections = sectionsByPage(language);
+		Map<Long, List<SectionLine>> sections = sectionsByVersion(language,
+				rows.stream().map(PageRow::version).toArray(Long[]::new));
 		Map<String, List<String>> includes = includesByPage();
 
 		List<Page> pages = new ArrayList<>();
@@ -255,7 +256,7 @@ class PageApi {
 			pages.add(new Page(row.slug(),
 					row.translated() ? row.translatedTitle() : row.title(),
 					row.translated() ? language : THE_ORIGINAL,
-					wordsOf(sections.getOrDefault(row.slug(), List.of()), row.translated()),
+					wordsOf(sections.getOrDefault(row.version(), List.of()), row.translated()),
 					includes.getOrDefault(row.slug(), List.of())));
 		}
 
@@ -284,39 +285,37 @@ class PageApi {
 		return sections;
 	}
 
-	/** Every page's own blocks, gathered in one query and grouped by the page they
-	 *  belong to - the shape {@link VerificationApi} already reads a queue of waiting
-	 *  items by. Each line carries both languages, because which of the two is served is
-	 *  a fact about the PAGE and is not known until the page is assembled. */
-	private Map<String, List<SectionLine>> sectionsByPage(String language) {
-		List<SectionLine> lines = db.sql("select p.slug, s.heading, s.body, s.gallery,"
+	/** The blocks of the versions that were found to be in force, gathered in one query and
+	 *  grouped by the version they belong to. Asked of those versions and not of the pages
+	 *  again: a version published between the two questions would otherwise give one page the
+	 *  title of the old text and the sections of the new, and the words of a version never
+	 *  change. Each line carries both languages, because which of the two is served is a fact
+	 *  about the PAGE and is not known until the page is assembled. */
+	private Map<Long, List<SectionLine>> sectionsByVersion(String language, Long[] inForce) {
+		List<SectionLine> lines = db.sql("select s.version_id, s.heading, s.body, s.gallery,"
 						+ " st.heading, st.body"
-						+ " from static_page_section s"
-						+ " join static_page p on p.id = s.page_id"
+						+ " from page_version_section s"
 						/* The drawing is NOT joined in from the translation: it has no
 						   column there, because the name of a drawing is the same name in
 						   every language (V37's header). */
-						+ " left join static_page_section_translation st"
+						+ " left join page_version_section_translation st"
 						+ "   on st.section_id = s.id and st.language = :language"
+						+ " where s.version_id = any (:versions)"
 						/* BY POSITION, AND POSITION IS A COLUMN, NOT THE ORDER ROWS WERE
-						   WRITTEN IN. A PostgreSQL UPDATE writes a new version of a row at
-						   the end of the table, so dropping this clause would still read
-						   today's rows back in the order they were inserted - which is this
-						   same order - and only show itself the day somebody reorders a
-						   page's sections without this line reading the reorder back. */
-						+ " order by s.page_id, s.position")
-				.param("language", language)
-				.query((row, one) -> new SectionLine(row.getString(1), row.getString(2),
+						   WRITTEN IN. */
+						+ " order by s.version_id, s.position")
+				.param("language", language).param("versions", inForce)
+				.query((row, one) -> new SectionLine(row.getLong(1), row.getString(2),
 						row.getString(3), row.getString(4), row.getString(5), row.getString(6)))
 				.list();
 
-		Map<String, List<SectionLine>> byPage = new LinkedHashMap<>();
+		Map<Long, List<SectionLine>> byVersion = new LinkedHashMap<>();
 
 		for (SectionLine line : lines) {
-			byPage.computeIfAbsent(line.slug(), any -> new ArrayList<>()).add(line);
+			byVersion.computeIfAbsent(line.version(), any -> new ArrayList<>()).add(line);
 		}
 
-		return byPage;
+		return byVersion;
 	}
 
 	/** Every page this table says a page takes in, by the address of the page doing the

@@ -39,6 +39,13 @@
 -- again, so it would DELETE whatever was entered on production since the first. The proof of
 -- emptiness is already the thing that prevents that.
 --
+-- AND THE VERSIONS OF THE WRITTEN PAGES ARE COUNTED LIKE EVERYTHING ELSE (V129, 23.12.2026), although
+-- deploy/proveri-qa.sh leaves them out of ITS count. The two ask different things. That one asks
+-- whether QA is well, and a QA where a version was published on the portal is well. This one asks
+-- whether production was ever used, and a version published on production, or a draft begun there, is
+-- the owner's text that a pour would delete. So one row more in any of those five tables must stop
+-- the pour, and an exemption here would take the lock off exactly the words nobody else has a copy of.
+--
 -- `count(*)` is exact and `n_live_tup` would not be: that column is an estimate the statistics
 -- collector maintains, it is zero on a table that has never been analysed, and a check that
 -- reads it would call a full database empty. query_to_xml is how a count is taken over a table

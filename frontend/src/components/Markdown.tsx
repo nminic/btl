@@ -138,15 +138,7 @@ function inline(pieces: Inline[], reading: Reading): ReactNode[] {
   })
 }
 
-function Table({
-  rows,
-  reading,
-  addresses,
-}: {
-  rows: string[][]
-  reading: Reading
-  addresses: Bare
-}) {
+function Table({ rows, reading }: { rows: string[][]; reading: Reading }) {
   const [head, ...body] = rows
 
   // A table that held nothing but the dashed line under the head has no rows
@@ -167,7 +159,7 @@ function Table({
             <tr>
               {head.map((cell, index) => (
                 <th key={index} scope="col">
-                  {inline(inlineOf(cell, false, addresses !== false), reading)}
+                  {inline(inlineOf(cell, false), reading)}
                 </th>
               ))}
             </tr>
@@ -177,7 +169,7 @@ function Table({
           {body.map((row, rowIndex) => (
             <tr key={rowIndex}>
               {row.map((cell, index) => (
-                <td key={index}>{inline(inlineOf(cell, false, addresses !== false), reading)}</td>
+                <td key={index}>{inline(inlineOf(cell, false), reading)}</td>
               ))}
             </tr>
           ))}
@@ -224,7 +216,7 @@ function block(
   }
 
   if (item.kind === 'table') {
-    return <Table key={key} rows={item.rows} reading={reading} addresses={addresses} />
+    return <Table key={key} rows={item.rows} reading={reading} />
   }
 
   /* The place of a drawing, met outside a written page: the words it is. */
