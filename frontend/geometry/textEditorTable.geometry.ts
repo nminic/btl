@@ -203,6 +203,34 @@ for (const at of SCREENS) {
     await wholeIn(ducats.first, 'Ovde portal prikazuje dukate. Možeš da pomeriš ovaj deo, ali ne i da ga obrišeš.')
   })
 
+  test(`every row of buttons of a narrow editor stays inside it, ${label(at)}`, async ({ open }) => {
+    const { page } = await openEditor(open, at)
+
+    /* As narrow as the screen of the static pages leaves it on a telephone, among the boxes it stands in there. */
+    await page.addStyleTag({ content: '[data-editor] { inline-size: 200px }' })
+
+    const seen = await page.evaluate(() => {
+      const editor = document.querySelector('[data-editor="Srpski"]')
+      const box = editor?.getBoundingClientRect() ?? new DOMRect()
+
+      return {
+        width: box.width,
+        buttons: [...(editor?.querySelectorAll('button') ?? [])].map((one) => {
+          const { left, right, width, height } = one.getBoundingClientRect()
+
+          return { name: one.textContent || one.title, out: Math.max(box.left - left, right - box.right), cut: one.scrollWidth - one.clientWidth, least: Math.min(width, height) }
+        }),
+      }
+    })
+
+    expect(seen.width).toBe(200)
+    /* The bar, three for each of the two tables, and two for the drawing. */
+    expect(seen.buttons.length).toBeGreaterThan(8)
+    expect(seen.buttons.filter(({ out }) => out > SLACK), 'a button is out of the editor').toEqual([])
+    expect(seen.buttons.filter(({ cut }) => cut > 0), 'the words of a button are cut').toEqual([])
+    expect(seen.buttons.filter(({ least }) => least < 32), 'a button is too small').toEqual([])
+  })
+
   test(`the window of a table is whole, scrolls only down, and keeps its answers in sight over a keyboard, ${label(at)}`, async ({ open }) => {
     const { page, first } = await openEditor(open, at, `Uvod\n\n${LONG}\n\nKraj`, { phone: at.width === 360 })
     const sheet = page.getByRole('dialog', { name: 'Tabela u tekstu' })
