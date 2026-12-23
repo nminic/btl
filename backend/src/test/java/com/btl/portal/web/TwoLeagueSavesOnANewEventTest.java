@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * A LEAGUE SAVE THAT MEETS THE EVENT ANOTHER SAVE MADE TAKES THAT EVENT BEFORE ITS MEMBERS, as every other
  * road of the route does (review of PR 606, round 1, high).
  *
- * <p>{@link ResultsByTheLeagueApi} locks the members a request names ({@code for update}) before it judges
+ * <p>{@link ResultsByTheLeagueApi} locks the members a request names ({@code for no key update}) before it judges
  * a row, and holds an event of the calendar ({@code for no key update}) before it locks them. A save whose
  * event does not exist yet has nothing to hold, so it locks its members, and if its insert then gives way
  * to an event another save made it used to go on to hold that event with the members in its hand. A second

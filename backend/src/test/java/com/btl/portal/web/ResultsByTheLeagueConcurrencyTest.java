@@ -18,6 +18,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -30,6 +34,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -198,13 +203,12 @@ class ResultsByTheLeagueConcurrencyTest {
 	 * THEN MEETS IT.
 	 *
 	 * <p>The other writer is this connection, standing for the approval of his run
-	 * ({@code VerificationWriteApi}), which does not take the save's lock on {@code competitor}: it
-	 * writes his result and holds it uncommitted. Every row of {@code result} checks
-	 * {@code result_competitor_fk}, which takes his {@code competitor} row {@code for key share}, and the
-	 * save's {@code for update} on that row waits for it. So the save is stopped before it judges a row,
-	 * the lock manager says so, and once this connection commits the save's own question finds the
-	 * result and names the row (PDL P6, 09.09.2026). That is why the save's insert needs no
-	 * {@code on conflict}: no writer of his result can get past this lock unseen.
+	 * ({@code VerificationWriteApi}), with the approval's own two statements: his {@code competitor} row
+	 * {@code for no key update}, and then the result, held uncommitted. The save asks for that row at the same
+	 * strength, so it is stopped before it judges a row, the lock manager says so, and once this connection
+	 * commits the save's own question finds the result and names the row (PDL P6, 09.09.2026). That is why the
+	 * save's insert needs no {@code on conflict}: the two writers of a result both take this lock first
+	 * ({@link #everyWriterOfAResultHoldsItsMemberFirst} holds the count of them).
 	 *
 	 * <p>Without the lock the save does not wait at the lock but at the insert, behind V65's key, and
 	 * answers 500 (a duplicate key) once this connection commits; without the key as well, 201 and two
@@ -217,6 +221,9 @@ class ResultsByTheLeagueConcurrencyTest {
 
 		try {
 			long theOneThatGotThere = holdingTheRow.execute(heldOpen -> {
+				db.sql("select 1 from competitor where id = ? for no key update").param(member)
+						.query(Integer.class).single();
+
 				long written = db.sql("insert into result (competitor_id, race_id, race_date,"
 								+ " distance_km, ascent_m, descent_m, seconds, points) values (?, ?,"
 								+ " date '2026-05-01', 10.00, 50, 50, 3300, 9.99) returning id")
@@ -268,18 +275,18 @@ class ResultsByTheLeagueConcurrencyTest {
 	 *
 	 * <p>The case above stands a bare connection in for the approval. This one sends the approval
 	 * ({@code VerificationWriteApi}, the run he described, counted on the race the moderator names) and
-	 * the save, both stopped behind a hold on his row, the approval queued first and the save second, so
-	 * the order in which the lock manager hands the row on is the order they were sent in. The approval
-	 * asks for his row {@code for key share} before it writes, the save asks {@code for update}: the
-	 * approval is let through first, writes, and the save then meets its result (400) and writes none of
-	 * its own. A round of the order the other way follows.
+	 * the save, both stopped behind this connection, the approval first. It is stopped at the race it counts
+	 * the run on, which it names in the result it has inserted by then and which this connection holds; it has
+	 * taken his row at the save's own strength before that, so the save stops at his row behind it. Let go, the
+	 * approval is written, and the save meets its result (400) and writes none of its own. A round of the order
+	 * the other way follows.
 	 */
 	@Test
 	void theRealApprovalOfAHeldRunAndTheSaveOfTheSameMemberOnTheSameRaceWriteOneResultTheApprovalFirst()
 			throws Exception {
 		long waiting = aDescribedRunWaitingToBeCountedOnTheRace();
 
-		List<MockHttpServletResponse> answers = oneAfterTheOther(
+		List<MockHttpServletResponse> answers = oneAfterTheOther("select 1 from race where id = ? for update", race,
 				() -> approvedOnTheRace(ONE_MODERATOR, waiting),
 				() -> entered(THE_OTHER_MODERATOR, 4000));
 
@@ -305,7 +312,7 @@ class ResultsByTheLeagueConcurrencyTest {
 			throws Exception {
 		long waiting = aDescribedRunWaitingToBeCountedOnTheRace();
 
-		List<MockHttpServletResponse> answers = oneAfterTheOther(
+		List<MockHttpServletResponse> answers = oneAfterTheOther("select 1 from competitor where id = ? for update", member,
 				() -> entered(THE_OTHER_MODERATOR, 4000),
 				() -> approvedOnTheRace(ONE_MODERATOR, waiting));
 
@@ -323,19 +330,18 @@ class ResultsByTheLeagueConcurrencyTest {
 	}
 
 	/**
-	 * TWO REQUESTS SENT ONE AFTER THE OTHER AGAINST A HOLD ON HIS ROW: the first is let to queue behind it
+	 * TWO REQUESTS SENT ONE AFTER THE OTHER AGAINST A HOLD ON ONE ROW: the first is let to queue behind it
 	 * (the lock manager says so) before the second is sent, so the order is the one given and not whichever
 	 * the scheduler picks. Both are queued before the hold is let go, and neither is done while it stands.
 	 */
-	private List<MockHttpServletResponse> oneAfterTheOther(Callable<MockHttpServletResponse> first,
-			Callable<MockHttpServletResponse> second) throws Exception {
+	private List<MockHttpServletResponse> oneAfterTheOther(String theHold, long held,
+			Callable<MockHttpServletResponse> first, Callable<MockHttpServletResponse> second) throws Exception {
 		ExecutorService pool = Executors.newFixedThreadPool(2);
 		List<Future<MockHttpServletResponse>> submitted = new ArrayList<>();
 
 		try {
 			holdingTheRow.execute(heldOpen -> {
-				db.sql("select 1 from competitor where id = ? for update").param(member).query(Integer.class)
-						.single();
+				db.sql(theHold).param(held).query(Integer.class).single();
 
 				assertThat(BlockedBehindThisHold.count(db))
 						.as("the row is held and nothing has been sent yet").isZero();
@@ -345,7 +351,7 @@ class ResultsByTheLeagueConcurrencyTest {
 				Instant deadline = Instant.now().plusSeconds(10);
 
 				while (BlockedBehindThisHold.count(db) < 1) {
-					assertThat(Instant.now()).as("the first request never waited for the member's row")
+					assertThat(Instant.now()).as("the first request never waited for the held row")
 							.isBefore(deadline);
 
 					try {
@@ -363,7 +369,7 @@ class ResultsByTheLeagueConcurrencyTest {
 					throw new RuntimeException(e);
 				}
 
-				assertThat(submitted).as("a request went through without waiting for the member's row")
+				assertThat(submitted).as("a request went through without waiting for the held row")
 						.noneMatch(Future::isDone);
 
 				return null;
@@ -399,6 +405,30 @@ class ResultsByTheLeagueConcurrencyTest {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"approved\":true,\"raceId\":" + race + "}"))
 				.andReturn().getResponse();
+	}
+
+	/**
+	 * HOW MANY PLACES WRITE A RESULT, SO THAT A THIRD ONE IS A DECISION. The two there are, the league's save and
+	 * the approval of a run, hold the member at one strength before they insert, and the cases above measure that.
+	 * The share an insert takes by itself does not stop either, so a new writer that only inserts would answer 500 on
+	 * V65's key or leave the save answering it: whoever adds one holds the member first and adds its file here.
+	 */
+	@Test
+	void everyWriterOfAResultHoldsItsMemberFirst() throws Exception {
+		try (Stream<Path> sources = Files.walk(Path.of("src/main/java"))) {
+			assertThat(sources.filter(one -> one.toString().endsWith(".java"))
+					.filter(one -> readOf(one).contains("insert into result ("))
+					.map(one -> one.getFileName().toString()).sorted().toList())
+					.containsExactly("ResultsByTheLeagueApi.java", "VerificationWriteApi.java");
+		}
+	}
+
+	private static String readOf(Path source) {
+		try {
+			return Files.readString(source);
+		} catch (IOException unreadable) {
+			throw new UncheckedIOException(unreadable);
+		}
 	}
 
 	/**

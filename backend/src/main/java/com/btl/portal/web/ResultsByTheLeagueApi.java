@@ -205,7 +205,8 @@ import java.util.stream.Stream;
  * <p><b>AND THE ONLY OTHER WRITER OF HIS RESULT TAKES TURNS WITH THAT LOCK BY ASKING FOR THE SAME
  * ROW FIRST.</b> The approval of his run ({@link VerificationWriteApi}) takes his {@code competitor} row
  * {@code for no key update} BEFORE its insert ({@code VerificationWriteApi#countTheResult}), at this save's own
- * strength. The share that {@code result_competitor_fk} takes by itself would not do: it lets this save through, and
+ * strength, and so does a run or a correction he sends in ({@code ResultWriteApi#writeTheSubmission}), which this
+ * save asks about before it judges his row. The share that {@code result_competitor_fk} takes by itself would not do: it lets this save through, and
  * the save's insert would then meet the approval's row in V65's unique index and answer 500. The two meet in one of
  * two orders. If the approval
  * commits before this save takes its lock, the save's own question meets its row. If this save has
@@ -1242,8 +1243,8 @@ class ResultsByTheLeagueApi {
 		}
 
 		/* AND THE DUCATS, after the commit and never inside it (ADL 21.09.2026, „dukati i pošta idu posle
-		   nje”): the save holds every member it names `for update`, so a reconciliation from inside would
-		   wait on this very request. */
+		   nje”): a reconciliation from inside would run on a connection of its own and not see what this has not
+		   committed. */
 		ducats.follow(done.members());
 
 		return done.answer();

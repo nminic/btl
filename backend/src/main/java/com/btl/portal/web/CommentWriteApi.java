@@ -176,8 +176,8 @@ import java.util.Optional;
  * recommendation: „brisanje je odmah ... i briše i onu koja čeka"). The id is the one
  * {@code GET /api/comments} answers his published rating with, which is the card the screen puts
  * „Obriši" beside. It deletes every published rating of his of THAT event (an approval used to be able
- * to make a second) and his rating of it that still waits, holding his waiting cards of the event and
- * then his row (see below for why in that order and why without skipping), and answers 204. <b>„Uvek" is read as: no result on the event, no day of the event and no
+ * to make a second) and his rating of it that still waits, holding his row and then his waiting cards of
+ * the event (see below for why in that order and why without skipping), and answers 204. <b>„Uvek" is read as: no result on the event, no day of the event and no
  * season is asked</b> - a member whose result was deleted since, or who rated an event of an earlier
  * season, deletes his rating all the same. <b>What „uvek" is NOT read as, derived and not the owner's
  * words:</b> a member whose fee does not stand is answered 404 like an account naming no member, because
@@ -207,7 +207,7 @@ import java.util.Optional;
  * shape {@code MyMembershipWriteApi} and {@code PaymentApi} keep. Two ratings of one member at one
  * instant would otherwise both delete nothing, both insert, and leave him two published ratings of one
  * event with no rule in the database to refuse the second. Held, the second reads what the first
- * committed and replaces it. The approval takes the same row ({@code publishTheComment}). There is
+ * committed and replaces it. The approval takes the same row before his card ({@link VerificationWriteApi}). There is
  * no unique index (the lock was chosen over one, 19.10.2026), so duplicates already in
  * {@code event_comment} are cleared by the next write of that member, not by a migration.
  *
@@ -523,7 +523,7 @@ class CommentWriteApi {
 	 * <p><b>His row is held FIRST, and his waiting cards of the event second, and WAITED FOR</b>: the order of a
 	 * decision and of his deletion, so no two of the three wait for each other the opposite way round. What a
 	 * moderator is deciding is waited for; once he commits it is no longer waiting and drops out of the lock, and his
-	 * published rating is deleted below. Ordered by id. A member who was deleted while this waited has no rating to
+	 * published rating is deleted all the same. A member who was deleted while this waited has no rating to
 	 * take back, and is answered as an address that maps nothing.
 	 */
 	private boolean takeBack(long me, long comment) {
@@ -543,22 +543,16 @@ class CommentWriteApi {
 			return false;
 		}
 
-		/* HIS WAITING CARDS OF THE EVENT, SECOND, AND NOT SKIPPED (see above). */
-		db.sql("select v.id from verification v join comment_submission cs on cs.id = v.comment_submission_id"
-						+ " where cs.competitor_id = ? and cs.event_id = ? and v.state = ?"
-						+ " order by v.id for update of v")
-				.params(me, event.get(), DecidingOnASubmission.WAITING)
-				.query(Long.class)
-				.list();
-
 		/* EVERY PUBLISHED RATING OF HIS OF THAT EVENT, read now and not when the request came: the named
 		   one, a second one, and one an approval or a new rating put there while this waited. */
 		db.sql("delete from event_comment where competitor_id = ? and event_id = ?")
 				.params(me, event.get())
 				.update();
 
-		/* AND EVERY ONE OF HIS THAT WAITS, without skipping: the ones above are held by this transaction, and a
-		   decided one is not among them (ADL A36 O11). */
+		/* AND EVERY ONE OF HIS THAT WAITS, AND NOT SKIPPED (see above). `for update of v` is what keeps this from
+		   deleting a card that is no longer one: stopped on the card itself, the statement reads it again once
+		   whoever held it commits, finds it decided and leaves it (ADL A36 O11). Without it the statement reads the
+		   card as waiting, is stopped inside the cascade, and takes it when the other commits. */
 		db.sql("delete from comment_submission where id in (select cs.id from comment_submission cs"
 						+ " join verification v on v.comment_submission_id = cs.id"
 						+ " where cs.competitor_id = ? and cs.event_id = ? and v.state = ?"

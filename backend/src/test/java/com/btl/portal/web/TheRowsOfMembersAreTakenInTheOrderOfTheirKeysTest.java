@@ -31,6 +31,7 @@ import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -1294,17 +1295,56 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 
 	/** A race of 2026 in the calendar, which takes a result of anybody who has a number. */
 	private long aRace(String slug) {
+		return aRace(slug, LocalDate.of(2026, 5, 1));
+	}
+
+	private long aRace(String slug, LocalDate day) {
 		events.add(slug);
 
 		long event = db.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link)"
-						+ " values (?, 'Trka reda kljuceva', date '2026-05-01', (select id from place where rank = 1),"
+						+ " values (?, 'Trka reda kljuceva', ?, (select id from place where rank = 1),"
 						+ " 'race', false, '', '') returning id")
-				.param(slug).query(Long.class).single();
+				.params(slug, day).query(Long.class).single();
 
 		return db.sql("insert into race (event_id, name, renamed, date, kind, limit_seconds, distance_km, ascent_m,"
-						+ " descent_m) values (?, 'Desetka reda kljuceva', false, date '2026-05-01', 'length', 0, 10.00,"
+						+ " descent_m) values (?, 'Desetka reda kljuceva', false, ?, 'length', 0, 10.00,"
 						+ " 50, 50) returning id")
-				.param(event).query(Long.class).single();
+				.params(event, day).query(Long.class).single();
+	}
+
+	private void holds2027(long member) {
+		db.sql("insert into membership (competitor_id, season, basis, decided_by, decided_by_name, decided_at)"
+						+ " values (?, 2027, 'feeExempt', (select id from account where email = ?), 'Blagajnik Probni',"
+						+ " timestamptz '2027-01-01 10:00:00+00')")
+				.params(member, CASHIER).update();
+	}
+
+	/**
+	 * A RUN HE IS SENDING IN THIS INSTANT IS WAITED FOR, AND THE SAVE THEN REFUSES HIS ROW (PDL P9, 18.10.2026): the
+	 * run is stopped at its race, which this case holds, and is not there to be read yet. The save asks for his row at
+	 * the strength the run holds it at. Let through, it would have read that nothing of his waits and written a result
+	 * beside the run that waits for a moderator.
+	 */
+	@Test
+	void aRunHeIsSendingInFirstAndASaveOfHisResultOnThatRaceBehindIt() throws Exception {
+		long he = member("Salje", "Rezultat", "M", true);
+		long race = aRace("red-kljuceva-slanje-rezultata", LocalDate.of(2027, 5, 1));
+		holds2027(he);
+		holds2028(he);
+		account("salje-rezultat@primer.rs", he, "competitor", NOW);
+
+		Came came = raced(holding -> holding.sql("select id from race where id = ? for update").param(race)
+						.query(Long.class).single(),
+				() -> sent(post("/api/results").with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, sessionOf("salje-rezultat@primer.rs")))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"raceId\": " + race + ", \"seconds\": 3600, \"link\": \"https://primer.rs/red\"}")),
+				() -> theLeagueSavesResultsOf(race, he));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 201", "HTTP 400"));
+		assertThat(db.sql("select count(*) from result where competitor_id = ?").param(he).query(Long.class).single())
+				.as("a result was written beside the run that waits").isZero();
 	}
 
 	/** The league's save itself, by its own door, over these members. */
@@ -1443,14 +1483,8 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		paired(lapsed, half);
 		holds2028(half);
 		holds2028(next);
-		db.sql("insert into membership (competitor_id, season, basis, decided_by, decided_by_name, decided_at)"
-						+ " values (?, 2027, 'feeExempt', (select id from account where email = ?), 'Blagajnik Probni',"
-						+ " timestamptz '2027-01-01 10:00:00+00')")
-				.params(lapsed, CASHIER).update();
-		db.sql("insert into membership (competitor_id, season, basis, decided_by, decided_by_name, decided_at)"
-						+ " values (?, 2027, 'feeExempt', (select id from account where email = ?), 'Blagajnik Probni',"
-						+ " timestamptz '2027-01-01 10:00:00+00')")
-				.params(next, CASHIER).update();
+		holds2027(lapsed);
+		holds2027(next);
 
 		Came came = raced(holdingTheTable("message"), () -> {
 			try {

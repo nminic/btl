@@ -1288,13 +1288,11 @@ class VerificationDecisionConcurrencyTest {
 	 * DEADLOCK.
 	 *
 	 * <p>PDL P6, 18.10.2026, the owner: an approval is refused with the sentence while he has a result
-	 * on the race, and the run waits. {@code result_competitor_fk} is an AFTER ROW trigger, so an
-	 * insert into {@code result} writes its row into V65's unique index first and only then asks for
-	 * {@code for key share} on his {@code competitor} row. The league's save ({@link
-	 * ResultsByTheLeagueApi}) holds that row {@code for update} from its first step. An approval that
-	 * simply inserted would therefore stand in the index while it waited for the save, and the save's
-	 * own insert for the same member and race would wait on it: PostgreSQL detects the deadlock and
-	 * the approval answers 500.
+	 * on the race, and the run waits. The league's save ({@link ResultsByTheLeagueApi}) holds his {@code
+	 * competitor} row {@code for no key update} from its first step, and the approval asks for it at the same
+	 * strength before it inserts. An approval that simply inserted, or asked only for the share its insert takes
+	 * anyway, would be let through and written, and the save, which has judged by then that he has no result on
+	 * the race, would meet the approval's row in V65's unique index and answer 500.
 	 *
 	 * <p><b>Only a run he DESCRIBED can do it</b>, and that is why the setup is one: the save asks
 	 * whether a submission of his waits for the race ({@code hisSubmissionWaits}), and a described run

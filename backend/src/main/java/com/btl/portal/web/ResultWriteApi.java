@@ -1146,6 +1146,12 @@ class ResultWriteApi {
 	private long writeTheSubmission(long me, Long raceId, LocalDate day, String raceName,
 			String raceKind, Long theTownsKey, String city, Long theCountrysKey, TheEvent event,
 			String eventKind, Run run, String link, String comment, Long amends) {
+		/* HIS ROW FIRST, AS HARD AS THE LEAGUE'S SAVE TAKES IT ({@link ResultsByTheLeagueApi}), because that save asks
+		   whether a submission of his waits on the race and refuses the row when one does (PDL P9, 18.10.2026). One
+		   that is being written is not there to be read yet; held, it is waited for and then read. The share the
+		   insert takes by itself lets the save through. */
+		db.sql("select 1 from competitor where id = ? for no key update").param(me).query(Integer.class).list();
+
 		return db.sql("insert into result_submission (competitor_id, race_id, race_date,"
 						+ " race_name, race_kind, place_id, city, country_id, distance_km,"
 						+ " ascent_m, descent_m, seconds, link, comment, amends_result_id,"
