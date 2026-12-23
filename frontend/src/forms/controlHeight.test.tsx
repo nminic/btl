@@ -469,6 +469,10 @@ describe('how tall a control in a form is', () => {
          race has one height wherever it stands. What holds it is that the wrapper is a `.field`, which
          is why this screen is on the list and not outside it. */
       'pages/admin/EventRaces.tsx',
+      /* THE NAME AND THE TWO AMOUNTS OF A PRICE, AND THE TICK „RAZUMEM” (23.12.2026), written by hand because what stands
+         between them is whom the change touches. Measured in Chrome over the built package by `geometry/priceTable.geometry.ts`
+         at 360, 768, 1280 and 1366 and at 360 with twice the text: the boxes are of the shared height, the tick is square. */
+      'pages/admin/PriceWindow.tsx',
       /* THE GROUP OF TWO RADIOS FOR THE LANGUAGE OF A MEMBER'S MAIL (JM-B, 17.10.2026), written as
          the choice of the theme on the same screen was until 24.11.2026: a `.field--radio` with a
          `.field__confirm` a radio. Measured in Chrome over the built package at 360, 768 and 1280, for a member whose

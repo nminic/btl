@@ -45,6 +45,8 @@ import type {
   ServedMessage,
   ServedTeamInvitation,
   SponsorEntered,
+  PriceStanding,
+  PriceStandingRow,
   StaticPage,
   WhatIsWaiting,
 } from './types'
@@ -223,6 +225,54 @@ const aPage = {
   language: 'sr',
   sections: [{ heading: '1. Ko smo i koji propisi važe', body: 'Vašim podacima…', gallery: null }],
   includes: [],
+}
+
+/** A row of the price list with whom a change of it touches (`PriceEffectApi`, `GET /api/pricing/standing`): a period on sale
+ *  that was changed, and the processing charge, which has no days, no dinars and no ranking. */
+const aPriceOnSale: PriceStandingRow = {
+  key: 'regular',
+  label: '1. do 31. decembra',
+  kind: 'period',
+  from: '12-01',
+  to: '12-31',
+  eur: 40,
+  rsd: 4800,
+  ranking: true,
+  inSaleNow: true,
+  startsOn: null,
+  startsForSeason: null,
+  locked: false,
+  lockMovesOn: null,
+  alsoMovesSeason: null,
+  inDinars: { owing: 7, codePrepared: 5, nothingToTransfer: 1 },
+  inEuro: { owing: 2, codePrepared: 1, nothingToTransfer: 0 },
+  recorded: 14,
+  lastChange: {
+    changedAt: '2026-12-12T10:04:00Z',
+    changedBy: 'Nikola Minić',
+    before: { key: 'regular', label: '1. do 31. decembra', eur: 38, rsd: 4560 },
+    after: { key: 'regular', label: '1. do 31. decembra', eur: 40, rsd: 4800 },
+  },
+}
+const theChargeStanding: PriceStandingRow = {
+  ...aPriceOnSale,
+  key: 'processing',
+  label: 'Taksa za obradu plaćanja',
+  kind: 'fee',
+  from: null,
+  to: null,
+  eur: 3,
+  rsd: null,
+  ranking: null,
+  lastChange: null,
+}
+const aPriceToCome: PriceStandingRow = { ...aPriceOnSale, key: 'late', inSaleNow: false, startsOn: '2027-01-01', startsForSeason: 2027 }
+const theReferralStanding: PriceStandingRow = { ...aPriceToCome, key: 'referral', kind: 'referral', locked: true, lockMovesOn: '2027-01-01', alsoMovesSeason: 2027 }
+const thePriceStanding: PriceStanding = {
+  countedAt: '2026-12-23T11:00:00Z',
+  seasonOnSale: 2027,
+  nextPeriod: { key: 'late', startsOn: '2027-01-01' },
+  rows: [aPriceOnSale, theChargeStanding, aPriceToCome, theReferralStanding],
 }
 
 /** All sixteen since V27, which is why this one is read by its type below. The
@@ -916,6 +966,19 @@ describe('the answer the backend gives', () => {
     }
   })
 
+  it('reads the price list of the administration, the record and the rows inside it', () => {
+    const served = servedAnswer('pricing/standing')
+    const rows = (Array.isArray(served.rows) ? served.rows : []).map((one: unknown) => (one !== null && typeof one === 'object' ? { ...one } : {}))
+
+    expect(missing({ ...thePriceStanding }, served)).toEqual([])
+    expect(rows).toHaveLength(7)
+    expect(shared(thePriceStanding.rows.map((one) => ({ ...one })), rows), 'pricing/standing.rows').toEqual([])
+
+    for (const row of rows) {
+      expect(missing({ ...aPriceOnSale }, row)).toEqual([])
+    }
+  })
+
   it('reads the list of the screen „Takmičari”, the record and the rows inside it', () => {
     expect(aRosterAnswer.competitors[1]?.memberNumber).toBeUndefined()
     expect(missing({ ...aRosterAnswer }, servedAnswer('roster'))).toEqual([])
@@ -1220,6 +1283,9 @@ describe('the answer the backend gives', () => {
       /* THE LIST OF THE SCREEN „TAKMIČARI” (19.12.2026), measured on the day it arrives: the record and its
          rows in both states, whole and with every field the rights may leave out absent. */
       'roster',
+      /* THE PRICE LIST OF THE ADMINISTRATION (23.12.2026), measured on the day it arrives: the record, and a row in both states
+         of everything it leaves empty. */
+      'pricing/standing',
     ]
 
     /* AND NOTHING IS EXCUSED ANY MORE. */

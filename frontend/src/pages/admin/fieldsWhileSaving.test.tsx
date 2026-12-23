@@ -709,23 +709,6 @@ describe('what is not held', () => {
         )
       },
     },
-    {
-      which: 'a price',
-      title: sr.admin.form.edit.pricing,
-      box: /Iznos u evrima/,
-      save: { how: 'PUT', path: '/api/pricing/early' },
-      took: json(200, { key: 'early', eur: 33, rsd: 4200 }),
-      open: async (user) => {
-        renderAt('/sr/administracija/cenovnik', 'superadmin')
-        await screen.findByRole('table', { name: 'Cenovnik' })
-        await user.click(screen.getByRole('button', { name: 'Otvori: 21. do 30. novembra' }))
-
-        const eur = screen.getByLabelText(/Iznos u evrima/)
-
-        await user.clear(eur)
-        await user.type(eur, '33')
-      },
-    },
   ]
 
   it.each(OTHERS)(

@@ -12,13 +12,11 @@ import { setupUser } from '../test/user'
  *
  * `scripts/refused-control-appearance.mjs` measures whether a refused control still
  * looks refused, and it measures it over markup of its own, because it cannot render
- * the portal. That markup is a fact with two homes, and on the other control it drifted
- * twice: a rule keyed on an ancestor the fixture is missing beats the refusal on
- * specificity alone, and the measurement then says the refusal holds when what holds is
- * a fixture nobody draws. `entityStyle.test.ts` has held that chain since; this holds
- * the second one, which arrived on 29.08.2026 with the calendar button.
+ * the portal. That markup is a fact with two homes: a rule keyed on an ancestor the fixture
+ * is missing beats the refusal on specificity alone, and the measurement then says the
+ * refusal holds when what holds is a fixture nobody draws.
  *
- * The control held here is the second of the two that script measures.
+ * The control held here is the one that script measures.
  *
  * **What this does not hold.** Whether the refusal wins, which is the browser's
  * question and is asked there. And every attribute of the box in front of the button:
@@ -139,10 +137,8 @@ describe('the calendar button a browser measures', () => {
     ).toBe(freeBox)
 
     /* Above the shell the two documents cannot agree and should not be asked to: under
-       test the app is mounted in a container of the test library's own. What the fixture
-       puts there is held against `index.html` by `entityStyle.test.ts`, for the other
-       fixture of this same script, so here the two fixtures are held against each other
-       and the mount point has one home for both. */
+       test the app is mounted in a container of the test library's own. So what the
+       fixture puts there is held whole, classes and all, against what `index.html` writes. */
     const above = (one: string) =>
       nameOf(
         must(
@@ -153,15 +149,17 @@ describe('the calendar button a browser measures', () => {
       )
     const mine = above('this fixture')
 
-    holder.innerHTML = markupOf(script, 'PRICE_LIST')
+    holder.innerHTML = must(
+      /<div[^>]*\bid="root"[^>]*>\s*<\/div>/.exec(readFileSync(join(process.cwd(), 'index.html'), 'utf-8')),
+      'the mount point in index.html',
+    )[0]
 
-    expect(mine).toBe(above('the other fixture'))
+    expect(mine).toBe(nameOf(must(holder.firstElementChild, 'the mount point in index.html'), true))
     expect(mine).toContain('#root')
   })
 
   it('is one of the controls that script measures, and the script is there to be run', () => {
-    /* The same shape `entityStyle.test.ts` keeps for the other control under „says out
-       loud what it does not guarantee": a header that sends the reader somewhere is held
+    /* A header that sends the reader somewhere is held
        to the place it sends them.
 
        Here that place is a list and not only a file. The script reads its fixtures by
@@ -172,10 +170,10 @@ describe('the calendar button a browser measures', () => {
     const whole = readFileSync(join(process.cwd(), 'src/forms/pickerFixture.test.ts'), 'utf-8')
     /* The header alone, and not the whole file: read whole, this finds the sentence
        written in its own assertion below and passes over a header rewritten to claim the
-       opposite. `entityStyle.test.ts` was measured doing exactly that. */
+       opposite. The guard of the other control was measured doing exactly that. */
     const header = whole.slice(0, whole.indexOf('const ME'))
 
-    expect(header).toContain('The control held here is the second of the two that script measures')
+    expect(header).toContain('The control held here is the one that script measures')
 
     const asked = [...header.matchAll(/`(scripts\/[\w/-]+\.mjs)`/g)].map((found) => found[1])
 
@@ -189,7 +187,7 @@ describe('the calendar button a browser measures', () => {
     }
 
     /* And the list is exactly the fixtures this suite holds against the portal, in both
-       directions: `PRICE_LIST` is held by `entityStyle.test.ts` and `LOCKED_DATE` by the
+       directions: `LOCKED_DATE` is held by the
        case above, so a control taken out of the list is a fixture guarded for nothing, and
        a control put into it is markup measured in a browser that no render was ever held
        beside. */
@@ -198,6 +196,6 @@ describe('the calendar button a browser measures', () => {
         readFileSync(join(process.cwd(), 'scripts/refused-control-appearance.mjs'), 'utf-8'),
       ),
       'the script measures fixtures this suite does not hold against the portal',
-    ).toEqual(['PRICE_LIST', 'LOCKED_DATE'])
+    ).toEqual(['LOCKED_DATE'])
   })
 })

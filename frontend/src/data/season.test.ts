@@ -8,7 +8,6 @@ import {
   FIRST_SEASON,
   inYearlyWindow,
   nextSeasonOnOffer,
-  referralMayBeSet,
   seasonRunning,
   seasonShown,
   transfersTakeEffect,
@@ -153,31 +152,6 @@ describe('the yearly window', () => {
     expect(transfersTakeEffect('2025-11-15')).toBe(2027)
   })
 
-  it('shuts the referral amount on the day the window opens, and not before', () => {
-    /* Owner, 16.08.2026: „administrator podešava do 1.10. u 00 po CET za
-       predstojeću godinu." The deadline and the opening of the window are one
-       instant read two ways, which is why this is the negation of the window and
-       not a second date to keep right.
-     *
-       Written here because the rule had no test of its own: the screen that
-       obeys it was measured on 30 September and on 1 November, so the boundary,
-       itself, the one day the sentence is about, was never touched. And because
-       the negation is what makes 1 January true again, which is a fact about the
-       running season the screen has to admit to (pages/admin/AdminPricing.tsx). */
-    expect(referralMayBeSet('2026-09-30')).toBe(true)
-    /* The days the period GAINED: this is the complement of the window, so a
-       window that opens later leaves more room, not less. */
-    expect(referralMayBeSet('2026-10-01')).toBe(true)
-    expect(referralMayBeSet('2026-10-14')).toBe(true)
-    expect(referralMayBeSet('2026-10-15')).toBe(false)
-    expect(referralMayBeSet('2026-12-31')).toBe(false)
-    expect(referralMayBeSet('2027-01-01')).toBe(true)
-    expect(referralMayBeSet('2027-10-15')).toBe(true)
-    expect(referralMayBeSet('2027-11-11')).toBe(true)
-    expect(referralMayBeSet('2027-11-20')).toBe(true)
-    expect(referralMayBeSet('2027-11-21')).toBe(false)
-  })
-
   it('has no season running until the first one begins', () => {
     /* The one boundary this function exists for, and it had no test: the screen
        that reads it was measured in 2026 and in 2028, so the day the league's first
@@ -191,7 +165,7 @@ describe('the yearly window', () => {
        the portal has two seasons over one another (PDL P9 and P14: a result goes to
        the season that has closed, the widget already counts the new one), and this
        answers with the new one from midnight. Written down rather than pretended
-       away, as with the hour in `referralMayBeSet` above. */
+       away. */
     expect(seasonRunning('2026-09-30')).toBeNull()
     expect(seasonRunning('2026-12-31')).toBeNull()
     expect(seasonRunning('2027-01-01')).toBe(2027)
