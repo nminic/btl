@@ -73,6 +73,43 @@ class PageTextTest {
 	}
 
 	@Test
+	void theTitleIsAChangeOfItsOwnInTheLanguageItIsIn() {
+		PageText before = page(A, B);
+
+		assertThat(new PageText(new Pair("Nov naslov", "Title"), before.sections()).changesFrom(before))
+				.containsExactly(new Change(null, "Nov naslov", "title", List.of("sr")));
+		assertThat(new PageText(new Pair("Naslov", "New title"), List.of(B, A)).changesFrom(before)).containsExactly(
+				new Change(null, "Naslov", "title", List.of("en")), new Change("b", "Druga", "moved", List.of()),
+				new Change("a", "Prva", "moved", List.of()));
+	}
+
+	@Test
+	void anotherDrawingIsSaidBesideWhateverElseChangedInItsSection() {
+		PageText before = page(drawing(A, "prices"), drawing(B, "ducats"), C);
+
+		assertThat(page(drawing(A, "ducats"), drawing(B, "prices"), C).changesFrom(before)).containsExactly(
+				new Change("a", "Prva", "drawing", List.of()), new Change("b", "Druga", "drawing", List.of()));
+		assertThat(page(drawing(with(A, "novo", "First text", true), null), drawing(B, "ducats"), drawing(C, "prices")).changesFrom(before))
+				.containsExactly(new Change("a", "Prva", "changed", List.of("sr")), new Change("a", "Prva", "drawing", List.of()),
+						new Change("c", "Treća", "drawing", List.of()));
+	}
+
+	private static Section drawing(Section one, String gallery) {
+		return new Section(one.key(), gallery, one.sr(), one.en(), one.englishReviewed(), one.englishOrigin());
+	}
+
+	/** Every draft begins without it, and one that has it back says nothing new either. */
+	@Test
+	void theLineOfTheLastChangeIsNotAChangeOnEitherSide() {
+		PageText dated = page(A, with(B, "Druga tekst\n\nPoslednja izmena: 21.11.2026.", "Second text\n\nLast amended: 21.11.2026.", true));
+
+		assertThat(page(A, B).changesFrom(dated)).isEmpty();
+		assertThat(dated.changesFrom(page(A, B))).isEmpty();
+		assertThat(page(A, with(B, "novo", "Second text", true)).changesFrom(dated))
+				.containsExactly(new Change("b", "Druga", "changed", List.of("sr")));
+	}
+
+	@Test
 	void aTitleAReviewAndADrawingEachMakeAnotherTextAndTheOriginOfTheEnglishDoesNot() {
 		PageText before = page(A, B, C);
 

@@ -77,9 +77,9 @@ class PortalAddressesTest {
 
 	/**
 	 * WHAT THE PAGE DRAWS AS A LINK, as it is written in the frontend, word for word without its comments. The server lets
-	 * through what this function draws ({@link PageDraftChecks}), and a test here cannot run it, so its source is held:
+	 * through what this function draws ({@link WrittenLinks}), and a test here cannot run it, so its source is held:
 	 * a scheme added to it and a scheme taken out of it both stop here, and whoever changed it changes
-	 * {@code PageDraftChecks.isAllowed} with it and then this text.
+	 * {@link WrittenLinks#isDrawn} with it and then this text. What the two answer is compared in {@link WrittenLinksTest}.
 	 */
 	@Test
 	void whatMayBeALinkIsWhatThePageDrawsAsOne() throws IOException {
@@ -101,7 +101,7 @@ class PortalAddressesTest {
 				+ " return !hostChecked || opensAsTyped(url) !== undefined ? { inside: false, href: url } : undefined }"
 				+ " return undefined }");
 
-		assertThat(source).as("the shape a link is written in, which the wider pattern of the server has to take in")
+		assertThat(source).as("the shape a link is written in, which WrittenLinks reads mark by mark")
 				.contains("\\]\\(([^)\\s]+)\\)");
 		assertThat(source).contains("export const MARKER = '" + PageDraftChecks.MARKER + "'");
 	}

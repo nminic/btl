@@ -10,16 +10,14 @@
  * typed is not the portal's to trust. `javascript:` in an `href` is a script
  * running on the portal, with the reader's session around it.
  *
- * **Not every outside link on the portal comes through here, and saying otherwise
- * would be the worse mistake.** A written page is markdown, and a link inside it
- * is drawn by `components/Markdown.tsx` (`addressOf`), which asks a weaker
- * question: a prefix rather than an anchored shape, and nothing about the
- * characters that split a host. Measured by a security round on 27.08.2026, a
- * page whose author writes `[tekst](https://balkanskatrkackaliga.net<U+200B>@zlo.example/p)`
- * gets an anchor to `zlo.example`, with no `rel` and no host shown beside it. That
- * gap is older than this file and is not closed here; it is named here because the
- * sentence this comment used to open with („in one place") would have read as
- * proof that it was.
+ * **A link inside a written text comes through here too, since 23.12.2026 in every
+ * one of them.** A written page is markdown, and `components/Markdown.tsx`
+ * (`addressOf`) asked its links a weaker question until then: a prefix rather than
+ * an anchored shape, and nothing about the characters that split a host. Measured
+ * by a security round on 27.08.2026, a page whose author wrote
+ * `[tekst](https://balkanskatrkackaliga.net<U+200B>@zlo.example/p)` got an anchor
+ * to `zlo.example`. It is asked `opensAsTyped` now (`pages/league/addressesIn.ts`),
+ * which asks this file.
  *
  * Named for what it is rather than for where it started. It was
  * `officialResultsLink` while a result was the only thing that carried an outside

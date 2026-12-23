@@ -60,7 +60,12 @@ class PageVersions {
 
 	/** The day it is for the league, which is the day in Belgrade wherever the server or the reader is. */
 	LocalDate today() {
-		return clock.instant().atZone(SeasonClock.ZONE).toLocalDate();
+		return dayOf(clock.instant());
+	}
+
+	/** The day of a moment that was already read, for whoever writes that moment down as well. */
+	static LocalDate dayOf(Instant now) {
+		return now.atZone(SeasonClock.ZONE).toLocalDate();
 	}
 
 	/** Every page has one: V129 carried the first, and only a version not in force yet can be withdrawn. */
@@ -164,8 +169,8 @@ class PageVersions {
 		return number;
 	}
 
-	void withdraw(long version, long by, String byName) {
+	void withdraw(long version, Instant now, long by, String byName) {
 		db.sql("update page_version set withdrawn_at = ?, withdrawn_by = ?, withdrawn_by_name = ? where id = ?")
-				.params(Timestamp.from(clock.instant()), by, byName, version).update();
+				.params(Timestamp.from(now), by, byName, version).update();
 	}
 }

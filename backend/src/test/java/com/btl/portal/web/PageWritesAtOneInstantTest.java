@@ -25,6 +25,8 @@ import javax.sql.DataSource;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -35,8 +37,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 /**
- * TWO WRITES OF ONE PAGE AT ONE INSTANT, FORCED: of two publications one is published, of two savings one is saved, and
- * the other one is told ({@link PageWriteApi}).
+ * TWO WRITES OF ONE PAGE AT ONE INSTANT, FORCED: of two publications one is published, of two savings one is saved, of
+ * two restorings one is kept, of two withdrawals one withdraws, and the other one is told ({@link PageWriteApi}).
  *
  * <p>Both requests are stopped at the row of the page, which this case holds, and let go together
  * ({@link AHeldTransaction}). What they write is committed, so it is taken away afterwards with the triggers of V129 off
@@ -143,6 +145,27 @@ class PageWritesAtOneInstantTest {
 		assertThat(statuses(answers)).containsExactly(200, 409);
 		assertThat(answers.stream().map(PageWritesAtOneInstantTest::body)).anyMatch(one -> one.contains("theDraftHasMovedOn"));
 		assertThat(db.sql("select count(*) from page_version where number > 1").query(Integer.class).single()).isOne();
+	}
+
+	@Test
+	void ofTwoRestoringsOneIsKeptAndTheOtherIsTold() throws Exception {
+		ObjectNode earlier = mapper.createObjectNode().put("revision", 0).put("number", 1);
+
+		List<MockHttpServletResponse> answers = together(HttpMethod.POST, "/draft/restored", earlier, earlier);
+
+		assertThat(statuses(answers)).containsExactly(200, 409);
+		assertThat(answers.stream().map(PageWritesAtOneInstantTest::body)).anyMatch(one -> one.contains("theDraftHasMovedOn"));
+	}
+
+	/** Only one of the two withdrew it, so the name written down is the name of whoever did. */
+	@Test
+	void ofTwoWithdrawalsOneWithdrawsAndTheOtherFindsNothingToWithdraw() throws Exception {
+		JsonNode state = mapper.readTree(send(HttpMethod.PUT, "/draft", form("Zakazana")).getContentAsString());
+		ObjectNode publication = mapper.createObjectNode().put("validFrom", LocalDate.now(ZoneId.of("Europe/Belgrade")).plusDays(7).toString());
+		publication.set("revision", state.path("revision"));
+		assertThat(send(HttpMethod.POST, "/versions", publication).getStatus()).isEqualTo(200);
+
+		assertThat(statuses(together(HttpMethod.DELETE, "/versions/2", "", ""))).containsExactly(204, 404);
 	}
 
 	private static String body(MockHttpServletResponse answer) {

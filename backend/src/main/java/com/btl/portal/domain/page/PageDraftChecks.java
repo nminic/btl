@@ -26,9 +26,9 @@ import java.util.regex.Pattern;
  *
  * <p><b>What a link may be is one decision with two homes</b>: {@code addressOf} in
  * {@code frontend/src/components/markdownText.ts} decides what the page DRAWS as a link, and leaves the rest standing as
- * the words it is; here the same list decides what may be published, so a text never carries a link the page would not
- * draw. {@code PortalAddressesTest} holds the source of that function to the one this was written from, so widening it and
- * narrowing it both stop there. The descriptions of the events are not asked anything of the kind on the server.
+ * the words it is; here {@link WrittenLinks} reads the text the way the page does, so a text never carries a link the page
+ * would not draw. One list of texts is read by both, and {@code PortalAddressesTest} holds the source of that function to
+ * the one this was written from, so widening it and narrowing it both stop there. The descriptions of the events are not asked anything of the kind on the server.
  */
 public final class PageDraftChecks {
 
@@ -53,6 +53,7 @@ public final class PageDraftChecks {
 	public static final String THE_LINK_IS_NOT_ALLOWED = "theLinkIsNotAllowed";
 	public static final String THE_PORTAL_HAS_NO_SUCH_ADDRESS = "thePortalHasNoSuchAddress";
 	public static final String THE_TEXT_CARRIES_HTML = "theTextCarriesHtml";
+	public static final String THE_DIRECTION_OF_THE_TEXT_IS_TURNED = "theDirectionOfTheTextIsTurned";
 
 	/* Warnings. */
 	public static final String THE_DATE_IS_TYPED_IN_THE_TEXT = "theDateIsTypedInTheText";
@@ -70,12 +71,11 @@ public final class PageDraftChecks {
 	/** The drawings each page has to carry, each exactly once. A page that is not here carries none. */
 	public static final Map<String, List<String>> DRAWINGS = Map.of(THE_RULEBOOK, List.of("prices", "ducats"));
 
-	/** Words in square brackets with an address in round ones behind them, whatever the address is. Wider than what the
-	 *  page draws as a link, on purpose: a link that is written wrongly is drawn as its own source. Possessive, so a long
-	 *  text after an open bracket is walked and not recursed into. */
-	private static final Pattern A_LINK = Pattern.compile("\\[((?:[^\\]\\\\\\n]|\\\\.)*+)\\]\\(([^)\\n]*)\\)");
+	private static final Pattern HTML = Pattern.compile("<[A-Za-z/!?][^<>]*>");
 
-	private static final Pattern HTML = Pattern.compile("<[A-Za-z/!?][^<>\\n]*>");
+	/** What Unicode calls a control of the direction: none of them is seen, and each makes what stands behind it be drawn
+	 *  in another order than it is written. */
+	private static final Pattern A_TURN = Pattern.compile("[\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]");
 
 	private static final Pattern A_TYPED_DATE = Pattern.compile("(?mi)^.*(?:poslednja izmena|last amended)\\s*:.*$");
 
@@ -113,7 +113,8 @@ public final class PageDraftChecks {
 				found.add(new Finding(THE_TITLE_IS_EMPTY, null, language, null));
 			}
 
-			addHtml(found, null, language, title);
+			addHtml(found, null, language, List.of(title));
+			addTurns(found, null, language, title);
 		}
 
 		if (text.sections().isEmpty()) {
@@ -128,8 +129,9 @@ public final class PageDraftChecks {
 					found.add(new Finding(THE_SECTION_IS_EMPTY, section.key(), language, null));
 				}
 
-				addHtml(found, section.key(), language, words.heading());
-				addHtml(found, section.key(), language, words.body());
+				addHtml(found, section.key(), language, List.of(words.heading()));
+				addHtml(found, section.key(), language, WrittenLinks.piecesOf(words.body()));
+				addTurns(found, section.key(), language, words.heading() + words.body());
 				addLinks(found, section.key(), language, words.body());
 			}
 		}
@@ -139,21 +141,18 @@ public final class PageDraftChecks {
 		return found;
 	}
 
-	private static void addHtml(List<Finding> found, String key, String language, String words) {
-		Matcher html = HTML.matcher(words);
-
-		if (html.find()) {
-			found.add(new Finding(THE_TEXT_CARRIES_HTML, key, language, html.group()));
-		}
+	/** The first of it, in words that are read together: a tag may be broken over two lines of a paragraph, and two signs
+	 *  of comparison in two paragraphs are not a tag. */
+	private static void addHtml(List<Finding> found, String key, String language, List<String> pieces) {
+		pieces.stream().map(HTML::matcher).filter(Matcher::find).findFirst()
+				.ifPresent(html -> found.add(new Finding(THE_TEXT_CARRIES_HTML, key, language, html.group())));
 	}
 
 	private static void addLinks(List<Finding> found, String key, String language, String body) {
-		Matcher link = A_LINK.matcher(body);
+		for (WrittenLinks.Found link : WrittenLinks.in(body)) {
+			String address = link.address();
 
-		while (link.find()) {
-			String address = link.group(2);
-
-			if (link.group(1).isEmpty() || !isAllowed(address)) {
+			if (!link.drawn()) {
 				found.add(new Finding(THE_LINK_IS_NOT_ALLOWED, key, language, address));
 			}
 			else if (address.startsWith("/") && !PortalAddresses.has(address)) {
@@ -162,10 +161,19 @@ public final class PageDraftChecks {
 		}
 	}
 
-	/** The closed list of {@code addressOf}: a page of the portal, a mailbox, or a site named with its scheme. */
-	private static boolean isAllowed(String address) {
-		return !address.matches("(?s).*\\s.*") && (address.matches("/(?![/\\\\]).*")
-				|| address.matches("(?:mailto:|https?://).+"));
+	/** Named by its number in Unicode, because a reader of the message could not see it either. */
+	private static void addTurns(List<Finding> found, String key, String language, String words) {
+		Matcher turn = A_TURN.matcher(words);
+
+		if (turn.find()) {
+			found.add(new Finding(THE_DIRECTION_OF_THE_TEXT_IS_TURNED, key, language,
+					"U+%04X".formatted((int) turn.group().charAt(0))));
+		}
+	}
+
+	/** Whether this holds a character that turns the direction of the words, which no text of the portal has a use for. */
+	public static boolean turns(String words) {
+		return words != null && A_TURN.matcher(words).find();
 	}
 
 	/** A drawing is counted where it is DRAWN: once for a section that names it and carries its mark once. */

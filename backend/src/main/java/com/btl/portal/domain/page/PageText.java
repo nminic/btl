@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -20,6 +21,10 @@ public record PageText(Pair title, List<Section> sections) {
 
 	/** The Serbian, which binds (PDL P18: „merodavna … srpska”), and the English beside it. */
 	public record Pair(String sr, String en) {
+
+		String in(String language) {
+			return SERBIAN.equals(language) ? sr : en;
+		}
 	}
 
 	public record Words(String heading, String body) {
@@ -47,7 +52,14 @@ public record PageText(Pair title, List<Section> sections) {
 		}
 	}
 
-	/** One difference of a draft from the version it is compared with. */
+	/**
+	 * One difference of a draft from the version it is compared with.
+	 *
+	 * @param section   the key of the section, or null for the title of the page
+	 * @param heading   its Serbian heading, or the Serbian title of the page
+	 * @param what      {@link #TITLE}, {@link #NEW}, {@link #CHANGED}, {@link #MOVED}, {@link #DRAWING} or {@link #DELETED}
+	 * @param languages the languages whose words changed; none for a section that moved and for a drawing
+	 */
 	public record Change(String section, String heading, String what, List<String> languages) {
 	}
 
@@ -76,6 +88,12 @@ public record PageText(Pair title, List<Section> sections) {
 	public static final String MOVED = "moved";
 
 	public static final String DELETED = "deleted";
+
+	/** The title of the page, which is the one difference that is not of a section. */
+	public static final String TITLE = "title";
+
+	/** The section carries another drawing than it did, or carries one now, or none any more. */
+	public static final String DRAWING = "drawing";
 
 	/**
 	 * The last line of a page that says when it was last changed, in the exact shape the migrations wrote it in. Only
@@ -139,16 +157,29 @@ public record PageText(Pair title, List<Section> sections) {
 	}
 
 	/**
-	 * What this text changes of the other one, section by section, in the order this one is read; what was deleted comes
-	 * after. A section that only stands elsewhere is said to have moved, and one whose words changed too is said to have
-	 * changed, because that is what has to be read.
+	 * What this text changes of the other one: the title, then section by section in the order this one is read; what was
+	 * deleted comes after. A section that only stands elsewhere is said to have moved, and one whose words changed too is
+	 * said to have changed, because that is what has to be read. Another drawing is said beside either, because the words
+	 * say nothing of it.
+	 *
+	 * <p>The line of the last change is in neither, as it is not when the two are asked whether they say the same
+	 * ({@link #undated}): every draft begins without it, and that is not something its writer did.
 	 */
-	public List<Change> changesFrom(PageText before) {
+	public List<Change> changesFrom(PageText other) {
+		return undated().text().differencesFrom(other.undated().text());
+	}
+
+	private List<Change> differencesFrom(PageText before) {
 		Map<String, Section> then = before.byKey();
 		Map<String, Section> now = byKey();
 		List<String> orderThen = then.keySet().stream().filter(now::containsKey).toList();
 		List<String> orderNow = now.keySet().stream().filter(then::containsKey).toList();
 		List<Change> changes = new ArrayList<>();
+		List<String> titles = LANGUAGES.stream().filter(language -> !title.in(language).equals(before.title().in(language))).toList();
+
+		if (!titles.isEmpty()) {
+			changes.add(new Change(null, title.sr(), TITLE, titles));
+		}
 
 		for (Section section : sections) {
 			Section was = then.get(section.key());
@@ -167,6 +198,10 @@ public record PageText(Pair title, List<Section> sections) {
 			}
 			else if (orderNow.indexOf(section.key()) != orderThen.indexOf(section.key())) {
 				changes.add(new Change(section.key(), section.sr().heading(), MOVED, List.of()));
+			}
+
+			if (!Objects.equals(section.gallery(), was.gallery())) {
+				changes.add(new Change(section.key(), section.sr().heading(), DRAWING, List.of()));
 			}
 		}
 

@@ -84,13 +84,23 @@ class PageWriteApiTest {
 
 		private Instant now = NOON;
 
+		private Duration step = Duration.ZERO;
+
 		void moveTo(Instant when) {
 			now = when;
+			step = Duration.ZERO;
+		}
+
+		/** From here on the clock goes on by this much every time it is read. */
+		void runBy(Duration by) {
+			step = by;
 		}
 
 		@Override
 		public Instant instant() {
-			return now;
+			Instant read = now;
+			now = now.plus(step);
+			return read;
 		}
 
 		@Override
@@ -233,6 +243,12 @@ class PageWriteApiTest {
 				.getContentAsString(StandardCharsets.UTF_8);
 	}
 
+	private static List<String> texts(JsonNode array) {
+		List<String> all = new ArrayList<>();
+		array.forEach(one -> all.add(one.asString()));
+		return all;
+	}
+
 	private static List<String> texts(JsonNode array, String field) {
 		List<String> all = new ArrayList<>();
 		array.forEach(one -> all.add(one.path(field).asString()));
@@ -294,7 +310,7 @@ class PageWriteApiTest {
 				.isEqualTo(en.replace("Last amended: 21.11.2026.", "").stripTrailing()).isNotEqualTo(en);
 		assertThat(texts(state.path("datesTakenOut"), "line"))
 				.containsExactly("Poslednja izmena: 21.11.2026.", "Last amended: 21.11.2026.");
-		assertThat(texts(state.path("changes"), "section")).containsExactly("s11");
+		assertThat(state.path("changes")).as("that the line was taken out is said above, and nothing else changed").isEmpty();
 		assertThat(state.path("refusals")).isEmpty();
 		assertThat(state.path("warnings")).isEmpty();
 	}
@@ -343,7 +359,7 @@ class PageWriteApiTest {
 		assertThat(state.path("revision").asLong()).isPositive();
 		assertThat(state.path("sections").get(1).path("sr").path("body").asString()).isEqualTo("Prvi red\ndrugi\ntreći");
 		assertThat(state.path("title").path("sr").asString()).isEqualTo("Uslovi u dva reda");
-		assertThat(texts(state.path("changes"), "section")).containsExactly("s2", "s11");
+		assertThat(texts(state.path("changes"), "what")).containsExactly("title", "changed");
 		assertThat(whatAVisitorReads("sr")).isEqualTo(before);
 		assertThat(whatAVisitorReads("en")).isEqualTo(english);
 
@@ -612,6 +628,8 @@ class PageWriteApiTest {
 
 		assertThat(answer(400, HttpMethod.POST, TERMS + "/versions", publication(state, null).put("note", "š".repeat(301)), AN_EDITOR)
 				.path("reason").asString()).isEqualTo("theNoteIsTooLong");
+		assertThat(answer(400, HttpMethod.POST, TERMS + "/versions", publication(state, null).put("note", "a\u202eb"), AN_EDITOR)
+				.path("reason").asString()).isEqualTo("theDirectionOfTheTextIsTurned");
 		answer(200, HttpMethod.POST, TERMS + "/versions", publication(state, null).put("note", "š".repeat(300)), AN_EDITOR);
 	}
 
@@ -685,6 +703,128 @@ class PageWriteApiTest {
 				.containsExactly("s1 true person", "s2 false person", "s3 true machine", "s4 true person");
 		assertThat(draftOf(TERMS).path("sections").get(1).path("englishReviewed").asBoolean())
 				.as("and the next draft begins with what the version knows").isFalse();
+	}
+
+	/**
+	 * The line of the last change stands under the last section, and is taken off when a draft begins. Compared with the
+	 * section as it was published, line and all, its English would pass for one somebody has just written.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = {PRIVACY, TERMS, "pravilnik"})
+	void theEnglishOfTheLastSectionIsNotReviewedByTheFirstSave(String slug) throws Exception {
+		ObjectNode form = form(draftOf(slug));
+		int last = form.path("sections").size() - 1;
+		String key = form.path("sections").get(last).path("key").asString();
+
+		assertThat(draftOf(slug).path("datesTakenOut")).hasSize(2);
+		write(form, last, "sr", form.path("sections").get(last).path("sr").path("body").asString() + "\n\nNova obaveza.");
+		((ObjectNode) form.path("sections").get(last)).put("englishReviewed", false);
+
+		JsonNode state = saved(slug, form, AN_EDITOR);
+
+		assertThat(state.path("sections").get(last).path("englishReviewed").asBoolean()).isFalse();
+		assertThat(texts(state.path("warnings"), "what")).contains("theEnglishWasNotReviewed");
+		assertThat(texts(state.path("changes"), "section")).containsExactly(key);
+		assertThat(texts(state.path("changes").get(0).path("languages"))).containsExactly("sr");
+	}
+
+	/** What is published knows more about its own words than the save before this one does. */
+	@Test
+	void aSectionPutBackAsItIsPublishedIsReviewedAsItIsPublished() throws Exception {
+		ObjectNode form = form(draftOf(TERMS));
+		ObjectNode asPublished = form.deepCopy();
+		write(form, 1, "sr", "Samo srpski");
+		JsonNode state = saved(TERMS, form, AN_EDITOR);
+		assertThat(state.path("sections").get(1).path("englishReviewed").asBoolean()).isFalse();
+
+		asPublished.set("revision", state.path("revision"));
+		((ObjectNode) asPublished.path("sections").get(1)).put("englishReviewed", false);
+
+		assertThat(saved(TERMS, asPublished, AN_EDITOR).path("sections").get(1).path("englishReviewed").asBoolean()).isTrue();
+	}
+
+	@Test
+	void anotherTitleAndAnotherDrawingAreAmongTheDifferencesAndCounted() throws Exception {
+		ObjectNode form = form(draftOf("pravilnik"));
+		((ObjectNode) form.path("title")).put("en", "Another title");
+
+		for (JsonNode section : form.path("sections")) {
+			String gallery = section.path("gallery").asString();
+
+			if (!section.path("gallery").isNull()) {
+				((ObjectNode) section).put("gallery", gallery.equals("prices") ? "ducats" : "prices");
+			}
+		}
+
+		JsonNode state = saved("pravilnik", form, AN_EDITOR);
+
+		assertThat(texts(state.path("changes"), "what")).containsExactly("title", "drawing", "drawing");
+		assertThat(state.path("changes").get(0).path("section").isNull()).isTrue();
+		assertThat(state.path("changes").get(0).path("heading")).isEqualTo(form.path("title").path("sr"));
+		assertThat(answer(200, HttpMethod.GET, "standing", null, AN_EDITOR).get(3).path("draft").path("changed").asInt()).isEqualTo(3);
+	}
+
+	/** Which section carries which drawing is written with the version, and a reader is given it with the words. */
+	@Test
+	void theDrawingsOfTheRulebookStandWhereTheyStoodAfterItIsPublished() throws Exception {
+		List<String> before = drawingsAVisitorSees();
+		ObjectNode form = form(draftOf("pravilnik"));
+		write(form, 0, "sr", "Nov prvi odeljak");
+		write(form, 0, "en", "A new first section");
+
+		published("pravilnik", saved("pravilnik", form, AN_EDITOR), null);
+
+		assertThat(whatAVisitorReads("sr")).contains("Nov prvi odeljak");
+		assertThat(before).filteredOn(one -> one.endsWith(" prices") || one.endsWith(" ducats")).hasSize(2);
+		assertThat(drawingsAVisitorSees()).isEqualTo(before);
+	}
+
+	private List<String> drawingsAVisitorSees() throws Exception {
+		List<String> all = new ArrayList<>();
+
+		for (JsonNode section : mapper.readTree(whatAVisitorReads("sr")).get(3).path("sections")) {
+			all.add(all.size() + " " + section.path("gallery").asString(""));
+		}
+
+		return all;
+	}
+
+	/**
+	 * A clock that goes on every time it is read, let go so close to midnight in Belgrade that over the days of this case
+	 * midnight falls between every two readings of a request. A day read before it and a moment after it is a version V129
+	 * refuses, in a message that quotes the note.
+	 */
+	@Test
+	void aPublicationAndAWithdrawalAcrossMidnightAreOfTheOneDayOrOfTheOther(CapturedOutput output) throws Exception {
+		Instant midnight = Instant.parse("2027-05-04T22:00:00Z");
+		List<Boolean> publishedBefore = new ArrayList<>();
+		List<Integer> withdrawn = new ArrayList<>();
+
+		for (int readings = 0; readings < 25; readings++) {
+			Instant start = midnight.plus(Duration.ofDays(readings)).minusMillis(readings);
+			clock.moveTo(start);
+			JsonNode state = savedSaying(TERMS, "Izdanje " + readings, "Edition " + readings);
+			clock.runBy(Duration.ofMillis(1));
+			answer(200, HttpMethod.POST, TERMS + "/versions", publication(state, null).put("note", "Tajna beleška"), AN_EDITOR);
+			clock.moveTo(start);
+
+			JsonNode version = answer(200, HttpMethod.GET, TERMS + "/versions", null, AN_EDITOR).get(0);
+			Instant at = Instant.parse(version.path("publishedAt").asString());
+			assertThat(version.path("validFrom").asString()).isEqualTo(at.atZone(ZoneId.of("Europe/Belgrade")).toLocalDate().toString());
+			publishedBefore.add(at.isBefore(start.plusMillis(readings)));
+
+			clock.moveTo(start.minusSeconds(60));
+			String tomorrow = start.plusSeconds(60).atZone(ZoneId.of("Europe/Belgrade")).toLocalDate().toString();
+			int number = published(PRIVACY, savedSaying(PRIVACY, "Izdanje " + readings, "Edition " + readings), tomorrow).path("number").asInt();
+			clock.moveTo(start);
+			clock.runBy(Duration.ofMillis(1));
+			withdrawn.add(send(HttpMethod.DELETE, PRIVACY + "/versions/" + number, null, AN_EDITOR).getStatus());
+			clock.moveTo(start);
+		}
+
+		assertThat(publishedBefore).contains(true, false);
+		assertThat(withdrawn).contains(204, 409).doesNotContain(500);
+		assertThat(output.getAll()).doesNotContain("Tajna beleška");
 	}
 
 	@Test
@@ -769,7 +909,7 @@ class PageWriteApiTest {
 		JsonNode brief = standing.get(0).path("draft");
 		assertThat(brief.path("revision")).isEqualTo(draft.path("revision"));
 		assertThat(brief.path("savedBy").asString()).isEqualTo("Marko Drugi");
-		assertThat(brief.path("changed").asInt()).as("the two that were written and the one that lost its date").isEqualTo(3);
+		assertThat(brief.path("changed").asInt()).as("the two that were written, and not the one that lost its date").isEqualTo(2);
 		assertThat(brief.path("englishToReview").asInt()).isEqualTo(2);
 		assertThat(brief.path("behind").asBoolean()).isFalse();
 

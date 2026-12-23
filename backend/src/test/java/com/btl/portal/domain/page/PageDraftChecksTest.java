@@ -93,6 +93,59 @@ class PageDraftChecksTest {
 						new Finding("theLinkIsNotAllowed", "s2", "sr", "/pravilnik"));
 	}
 
+	/** A paragraph is all of its lines, and the page draws a link that is broken over two of them. */
+	@Test
+	void aLinkAndATagBrokenOverTwoLinesAreReadAsThePageReadsThem() {
+		assertThat(PageDraftChecks.refusals(TERMS, terms("Vidi [ovaj\ntekst](/nepostoji).", "Text")))
+				.containsExactly(new Finding("thePortalHasNoSuchAddress", "s2", "sr", "/nepostoji"));
+		assertThat(PageDraftChecks.refusals(TERMS, terms("Tekst", "See [this\ntext](//zlo.example).")))
+				.containsExactly(new Finding("theLinkIsNotAllowed", "s2", "en", "//zlo.example"));
+		assertThat(PageDraftChecks.refusals(TERMS, terms("Vidi [ovaj\n\ntekst](/nepostoji) i `[a](/nepostoji)` i \\[a](/nepostoji).", "Text")))
+				.isEmpty();
+		assertThat(PageDraftChecks.refusals(TERMS, terms("Tekst <script\n>x", "Text")))
+				.containsExactly(new Finding("theTextCarriesHtml", "s2", "sr", "<script\n>"));
+		assertThat(PageDraftChecks.refusals(TERMS, terms("Tekst x <y\n\ni y> x", "Text"))).isEmpty();
+	}
+
+	/** Vlasnik, 03.10.2026 (PDL P15): „Adresa sa „@” ili sa slovima van latinice u hostu ne postaje veza nego ostaje
+	 *  običan tekst.” The page draws it as the brackets it is, so it is not published. */
+	@ParameterizedTest
+	@ValueSource(strings = {"https://balkan.example@zlo.example/", "http://balkan.example:80@zlo.example", "https://prim\u0435r.rs/",
+			"https://primer.rs\u202e@zlo.example/p", "https://primer.rs/\u200bp", "https://prim%65r.rs/", "https://primer.rs\\@zlo.example",
+			"https://primer.rs:99999/", "https://127.0.0.1/", "https://localhost/", "https://xn--a.rs/", "https:///primer.rs/",
+			"mailto:a@b@primer.rs", "mailto:liga@primer", "mailto:www.liga@primer.rs", "mailto:liga@primer.rs?subject=x"})
+	void anAddressThatOpensAnotherHostThanItSaysIsRefused(String address) {
+		assertThat(PageDraftChecks.refusals(TERMS, terms("Vidi [ovo](" + address + ").", "Text")))
+				.contains(new Finding("theLinkIsNotAllowed", "s2", "sr", address));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"https://primer.rs/@ime", "https://primer.rs/Ni\u0161", "https://primer.rs:8443/x?y#z", "https://primer.rs:65535",
+			"mailto:Ime.Prezime+liga@mail.primer.rs"})
+	void anOddityBehindTheHostIsNoneOfItsBusiness(String address) {
+		assertThat(PageDraftChecks.refusals(TERMS, terms("Vidi [ovo](" + address + ").", "Text"))).isEmpty();
+	}
+
+	/** U+202E and the others of its kind are not seen, and make what stands behind them be read in another order. */
+	@Test
+	void aCharacterThatTurnsTheWordsAroundIsRefusedWhereverItStandsAndNamedByItsNumber() {
+		for (char turn : "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069".toCharArray()) {
+			String number = String.format("U+%04X", (int) turn);
+
+			assertThat(PageDraftChecks.refusals(TERMS, terms("Tekst", "Text" + turn + "txet")))
+					.containsExactly(new Finding("theDirectionOfTheTextIsTurned", "s2", "en", number));
+			assertThat(PageDraftChecks.turns("beleška" + turn)).isTrue();
+		}
+
+		assertThat(PageDraftChecks.refusals(TERMS, new PageText(new Pair("Naslov", "Ti\u202etle"), terms("a", "b").sections())))
+				.containsExactly(new Finding("theDirectionOfTheTextIsTurned", null, "en", "U+202E"));
+		assertThat(PageDraftChecks.refusals(TERMS, page(section("s1", null, "a", "b"),
+				new Section("s2", null, new Words("N\u2067", "a"), new Words("H", "b"), true, "person"))))
+				.containsExactly(new Finding("theDirectionOfTheTextIsTurned", "s2", "sr", "U+2067"));
+		assertThat(PageDraftChecks.refusals(TERMS, terms("Čas\u00a0prvi\u200b", "Text"))).isEmpty();
+		assertThat(PageDraftChecks.turns(null) || PageDraftChecks.turns("šta god")).isFalse();
+	}
+
 	@Test
 	void aLongTextAfterAnOpenBracketIsWalkedAndNotRecursedInto() {
 		assertThat(PageDraftChecks.refusals(TERMS, terms("[" + "a\\".repeat(9_999), "Text"))).isEmpty();

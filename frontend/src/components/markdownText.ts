@@ -110,9 +110,8 @@ export function addressOf(
 
   /* A mailbox has no host a browser opens, but it has one the mail program writes to, and PDL P15
      (03.10.2026, with its addition of 17.10.2026) holds for every link the editor makes: so where the
-     host is checked, what stands behind `mailto:` has to be a mailbox as `mailOf` reads one, the
-     very rule a mailbox typed into a text is read by. Elsewhere (a written page, which asks nothing
-     of its links) it is a link as it always was. */
+     host is checked, which is in every text that is drawn, what stands behind `mailto:` has to be a
+     mailbox as `mailOf` reads one, the very rule a mailbox typed into a text is read by. */
   if (url.startsWith('mailto:')) {
     return !hostChecked || mailOf(url.slice('mailto:'.length)) === url ? { inside: false, href: url } : undefined
   }
@@ -121,9 +120,10 @@ export function addressOf(
     /* PDL P15, 03.10.2026: „Adresa sa „@" ili sa slovima van latinice u hostu ne postaje veza nego
        ostaje običan tekst". Said of an address of another site wherever it is written, so the
        address under the words of a link is asked what a bare address is asked (`opensAsTyped`),
-       by the texts that make bare addresses links (the terms and the prizes of a competition) and
-       by the editor that writes the links of every text. Elsewhere the list above is all that is
-       asked, as it was. */
+       in every text that is drawn and by the editor that writes them. A written page asked nothing
+       until 23.12.2026, when it began to be written in that editor (owner: „Zelim da i staticne
+       strane mogu da se uređuju i online."); the server refuses the same before a page is published
+       (`WrittenLinks.java`). */
     return !hostChecked || opensAsTyped(url) !== undefined ? { inside: false, href: url } : undefined
   }
 
@@ -528,10 +528,9 @@ function marked(units: Unit[]): Inline[] {
  *  the address under the words of a link has to pass what a bare address passes (PDL P15, 03.10.2026,
  *  „ostaje običan tekst"; for the description of an event since the owner's answer of 17.10.2026,
  *  PDL „Odgovori vlasnika 17.10.2026, jezik pošte (PR 545) i uređivač (PR 546)", chosen with my
- *  recommendation). `hostChecked` asks that of the links alone, for a place that draws no bare
- *  address and has links all the same: the cells of a table in those texts. It follows `addresses`
- *  where it is not said; a written page, which asks for none, asks nothing of its links either. */
-export function inlineOf(text: string, addresses: Bare, hostChecked: boolean = addresses !== false): Inline[] {
+ *  recommendation), and in a written page since 23.12.2026, which is written in the same editor. So
+ *  it is asked of every link unless somebody says `hostChecked` is false, which no screen does. */
+export function inlineOf(text: string, addresses: Bare, hostChecked: boolean = true): Inline[] {
   const units = unitsOf(text, hostChecked)
   const read = addresses === false ? units : withAddresses(units, addresses)
 

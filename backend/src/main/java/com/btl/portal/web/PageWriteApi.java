@@ -16,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,6 +35,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
@@ -52,7 +55,13 @@ import java.util.regex.Pattern;
  * <p><b>Two people, or one with two devices.</b> Every save, restoring and publication names the {@code revision} it was
  * made from, a number no other draft ever had (V129), and is refused with 409 when the draft has moved on; the answer
  * says where it is now, nothing is written, and what the writer holds in his hands is still his. The row of the page is
- * locked first in every write, so of two at one instant the second one is asked after the first is done.
+ * locked first in every write, so of two at one instant the second one is asked after the first is done. What a text is
+ * asked takes as long as the text is, so it is asked while the row is free: the text of a revision never changes, and that
+ * the draft still stands at that revision is asked again under the lock.
+ *
+ * <p><b>One instant a request.</b> A publication and a withdrawal read the clock once and take both the day and the
+ * moment that is written down from it. Read twice, the two could stand on the two sides of midnight, and V129 refuses a
+ * version that comes into force on a day before the one it was published on.
  *
  * <p><b>The words of a draft are in no log.</b> Everything PostgreSQL would refuse is refused before it is sent there,
  * because its message quotes the row it refused. The routes are behind the right over the pages: 401 for a visitor and
@@ -118,8 +127,11 @@ class PageWriteApi {
 
 	private final Clock clock;
 
+	private final TransactionTemplate transaction;
+
 	PageWriteApi(JdbcClient db, PageVersions versions, PageDrafts drafts, MemberOfAccount memberOfAccount,
-			Clock clock) {
+			Clock clock, TransactionTemplate transaction) {
+		this.transaction = transaction;
 		this.db = db;
 		this.versions = versions;
 		this.memberOfAccount = memberOfAccount;
@@ -183,7 +195,7 @@ class PageWriteApi {
 	 *                     published, by reading what changed and saving it with this number
 	 * @param datesTakenOut the lines „Poslednja izmena: …” that stood at the end of the version and were taken out when
 	 *                      the draft began, because the day of a version is a fact the portal keeps
-	 * @param changes      section by section, from the version the draft is based on
+	 * @param changes      the title and then section by section, from the version the draft is based on
 	 */
 	record Draft(String slug, long revision, int basedOn, int latest, Instant savedAt, String savedBy, Pair title,
 			List<Section> sections, List<DateLine> datesTakenOut, List<Change> changes, List<Finding> refusals,
@@ -242,28 +254,37 @@ class PageWriteApi {
 		Long page = pageAt(slug, "");
 
 		return page == null ? away(response)
-				: ResponseEntity.ok(draftOf(page, slug, validFrom == null ? versions.today() : validFrom));
+				: ResponseEntity.ok(draftOf(slug, standsAs(page), null, validFrom == null ? versions.today() : validFrom));
 	}
 
-	private Draft draftOf(long page, String slug, LocalDate validFrom) {
-		PageVersions.Version latest = versions.latest(page);
-		PageDrafts.Saved saved = drafts.of(page).orElseGet(() -> new PageDrafts.Saved(0, latest, versions.textOf(latest.id()).undated().text(),
-				null, null));
-		PageText from = versions.textOf(saved.basedOn().id());
+	/** Where a draft stands, before anything is asked of its text: what is read while the row of the page is held. */
+	private record Stands(PageVersions.Version latest, PageDrafts.Saved saved, PageText from) {
+	}
 
-		return new Draft(slug, saved.revision(), saved.basedOn().number(), latest.number(), saved.savedAt(),
-				saved.savedBy(), saved.text().title(), saved.text().sections(), from.datesMissingFrom(saved.text()),
-				saved.text().changesFrom(from), PageDraftChecks.refusals(slug, saved.text()),
-				PageDraftChecks.warnings(slug, from, saved.text(), validFrom));
+	private Stands standsAs(long page) {
+		PageVersions.Version latest = versions.latest(page);
+		PageDrafts.Saved saved = drafts.of(page).orElseGet(() -> new PageDrafts.Saved(0, latest,
+				versions.textOf(latest.id()).undated().text(), null, null));
+
+		return new Stands(latest, saved, versions.textOf(saved.basedOn().id()));
+	}
+
+	private static Draft draftOf(String slug, Stands stands, List<DateLine> datesTakenOut, LocalDate validFrom) {
+		PageDrafts.Saved saved = stands.saved();
+		PageText text = saved.text();
+
+		return new Draft(slug, saved.revision(), saved.basedOn().number(), stands.latest().number(), saved.savedAt(),
+				saved.savedBy(), text.title(), text.sections(),
+				datesTakenOut == null ? stands.from().datesMissingFrom(text) : datesTakenOut, text.changesFrom(stands.from()),
+				PageDraftChecks.refusals(slug, text), PageDraftChecks.warnings(slug, stands.from(), text, validFrom));
 	}
 
 	/** Keeps the draft, whatever state it is in: unfinished is what a draft is. Only its size and its shape are asked. */
 	@PutMapping("/api/pages/{slug}/draft")
 	@RightIsNeeded("entity:pages")
-	@Transactional
 	ResponseEntity<?> save(@AuthenticationPrincipal WhoIsAsking.Member asking, @PathVariable String slug,
 			WhatWasSent<TypedDraft> sent, HttpServletResponse response) throws IOException {
-		Long page = pageAt(slug, " for update");
+		Long page = pageAt(slug, "");
 
 		if (page == null) {
 			return away(response);
@@ -282,18 +303,46 @@ class PageWriteApi {
 			return no(THE_FORM_IS_NOT_COMPLETE);
 		}
 
-		Optional<PageDrafts.Saved> before = drafts.of(page);
+		/* Without the line of its last change, as the draft begins: with it, the last section of the draft would never say
+		   what the published one does, and its English would pass for one that somebody has just written. */
+		PageText published = versions.textOf(from.get().id()).undated().text();
 
-		if (isNotAt(typed.revision(), before)) {
-			return movedOn(page, before);
-		}
+		return kept(slug, page, typed.revision(), asking.account(), from.get(),
+				before -> textOf(typed).reviewed(before.map(PageDrafts.Saved::text).orElse(published), published), null);
+	}
 
-		PageText published = versions.textOf(from.get().id());
-		PageText text = textOf(typed).reviewed(before.map(PageDrafts.Saved::text).orElse(published), published);
+	/**
+	 * Keeps a draft over the one the writer has in front of him, with the row of the page held for no longer than that.
+	 *
+	 * @param from          the version it is written from, or null for the last one there is
+	 * @param datesTakenOut the lines of a last change that were taken off now, or null for those the draft is without
+	 */
+	private ResponseEntity<?> kept(String slug, long page, long revision, long by, PageVersions.Version from,
+			Function<Optional<PageDrafts.Saved>, PageText> text, List<DateLine> datesTakenOut) {
+		return answered(() -> {
+			hold(page);
 
-		drafts.keep(page, from.get(), text, asking.account());
+			Optional<PageDrafts.Saved> before = drafts.of(page);
 
-		return ResponseEntity.ok(draftOf(page, slug, versions.today()));
+			if (isNotAt(revision, before)) {
+				return told(movedOn(page, before));
+			}
+
+			drafts.keep(page, from == null ? versions.latest(page) : from, text.apply(before), by);
+
+			Stands stands = standsAs(page);
+
+			return () -> ResponseEntity.ok(draftOf(slug, stands, datesTakenOut, versions.today()));
+		});
+	}
+
+	/** Runs a write in its transaction and works out what is answered when it is over and the row is free again. */
+	private ResponseEntity<?> answered(Supplier<Supplier<ResponseEntity<?>>> write) {
+		return transaction.execute(one -> write.get()).get();
+	}
+
+	private static Supplier<ResponseEntity<?>> told(ResponseEntity<?> answer) {
+		return () -> answer;
 	}
 
 	/**
@@ -302,10 +351,9 @@ class PageWriteApi {
 	 */
 	@PostMapping("/api/pages/{slug}/draft/restored")
 	@RightIsNeeded("entity:pages")
-	@Transactional
 	ResponseEntity<?> restore(@AuthenticationPrincipal WhoIsAsking.Member asking, @PathVariable String slug,
 			WhatWasSent<Restored> sent, HttpServletResponse response) throws IOException {
-		Long page = pageAt(slug, " for update");
+		Long page = pageAt(slug, "");
 
 		if (page == null) {
 			return away(response);
@@ -323,21 +371,9 @@ class PageWriteApi {
 			return away(response);
 		}
 
-		Optional<PageDrafts.Saved> before = drafts.of(page);
-
-		if (isNotAt(typed.revision(), before)) {
-			return movedOn(page, before);
-		}
-
 		Undated text = versions.textOf(earlier.get().id()).undated();
 
-		drafts.keep(page, versions.latest(page), text.text(), asking.account());
-
-		Draft draft = draftOf(page, slug, versions.today());
-
-		return ResponseEntity.ok(new Draft(draft.slug(), draft.revision(), draft.basedOn(), draft.latest(),
-				draft.savedAt(), draft.savedBy(), draft.title(), draft.sections(), text.takenOut(), draft.changes(),
-				draft.refusals(), draft.warnings()));
+		return kept(slug, page, typed.revision(), asking.account(), null, before -> text.text(), text.takenOut());
 	}
 
 	@DeleteMapping("/api/pages/{slug}/draft/{revision}")
@@ -369,10 +405,9 @@ class PageWriteApi {
 	/** Publishes the draft that was read, as the next version, and the page has no draft after it. */
 	@PostMapping("/api/pages/{slug}/versions")
 	@RightIsNeeded("entity:pages")
-	@Transactional
 	ResponseEntity<?> publish(@AuthenticationPrincipal WhoIsAsking.Member asking, @PathVariable String slug,
 			WhatWasSent<ToPublish> sent, HttpServletResponse response) throws IOException {
-		Long page = pageAt(slug, " for update");
+		Long page = pageAt(slug, "");
 
 		if (page == null) {
 			return away(response);
@@ -388,53 +423,73 @@ class PageWriteApi {
 			return no(THE_NOTE_IS_TOO_LONG);
 		}
 
+		if (PageDraftChecks.turns(typed.note())) {
+			return no(PageDraftChecks.THE_DIRECTION_OF_THE_TEXT_IS_TURNED);
+		}
+
+		Optional<PageDrafts.Saved> read = drafts.of(page);
+
+		if (read.isEmpty() || isNotAt(typed.revision(), read)) {
+			return movedOn(page, read);
+		}
+
+		List<Finding> refusals = PageDraftChecks.refusals(slug, read.get().text());
+
+		return answered(() -> publishedAs(page, slug, typed, asking.account(), refusals));
+	}
+
+	/** @param refusals what the text of the revision the writer names was refused, asked before the row was held */
+	private Supplier<ResponseEntity<?>> publishedAs(long page, String slug, ToPublish typed, long by,
+			List<Finding> refusals) {
+		hold(page);
+
 		Optional<PageDrafts.Saved> before = drafts.of(page);
 
-		if (before.isEmpty() || isNotAt(typed.revision(), before)) {
-			return movedOn(page, before);
+		if (isNotAt(typed.revision(), before)) {
+			return told(movedOn(page, before));
 		}
 
 		PageDrafts.Saved draft = before.get();
 		PageVersions.Version latest = versions.latest(page);
 
 		if (draft.basedOn().number() != latest.number()) {
-			return conflict(THERE_IS_ANOTHER_LATEST_VERSION, draft.revision(), latest);
+			return told(conflict(THERE_IS_ANOTHER_LATEST_VERSION, draft.revision(), latest));
 		}
 
-		LocalDate today = versions.today();
+		Instant now = clock.instant();
+		LocalDate today = PageVersions.dayOf(now);
 		LocalDate validFrom = typed.validFrom() == null ? today : typed.validFrom();
 
 		if (validFrom.isBefore(today)) {
-			return no(THE_DAY_HAS_PASSED);
+			return told(no(THE_DAY_HAS_PASSED));
 		}
 
 		if (validFrom.isAfter(today.plusYears(1))) {
-			return no(THE_DAY_IS_TOO_FAR);
+			return told(no(THE_DAY_IS_TOO_FAR));
 		}
 
 		if (latest.validFrom() != null && validFrom.isBefore(latest.validFrom())) {
-			return conflict(A_LATER_VERSION_IS_SCHEDULED, draft.revision(), latest);
+			return told(conflict(A_LATER_VERSION_IS_SCHEDULED, draft.revision(), latest));
 		}
 
 		PageText from = versions.textOf(latest.id());
-		List<Finding> refusals = PageDraftChecks.refusals(slug, draft.text());
 
 		if (!refusals.isEmpty()) {
-			return ResponseEntity.badRequest()
-					.body(new Refused(THE_DRAFT_CANNOT_BE_PUBLISHED, draft.revision(), latest.number(), null, refusals));
+			return told(ResponseEntity.badRequest()
+					.body(new Refused(THE_DRAFT_CANNOT_BE_PUBLISHED, draft.revision(), latest.number(), null, refusals)));
 		}
 
 		/* The line of the last change is not a difference: a draft that only lost it is what every draft begins as. */
 		if (draft.text().undated().text().saysTheSameAs(from.undated().text())) {
-			return no(NOTHING_IS_DIFFERENT);
+			return told(no(NOTHING_IS_DIFFERENT));
 		}
 
-		int number = versions.write(page, draft.text(), new PageVersions.Published(clock.instant(), asking.account(),
-				memberOfAccount.nameOf(asking.account()), validFrom, noteOf(typed), Boolean.TRUE.equals(typed.material())));
+		int number = versions.write(page, draft.text(), new PageVersions.Published(now, by,
+				memberOfAccount.nameOf(by), validFrom, noteOf(typed), Boolean.TRUE.equals(typed.material())));
 
 		drafts.delete(page);
 
-		return ResponseEntity.ok(new PublishedVersion(number, validFrom,
+		return () -> ResponseEntity.ok(new PublishedVersion(number, validFrom,
 				PageDraftChecks.warnings(slug, from, draft.text(), validFrom)));
 	}
 
@@ -505,7 +560,9 @@ class PageWriteApi {
 			return away(response);
 		}
 
-		if (version.get().isInForceOrWas(versions.today())) {
+		Instant now = clock.instant();
+
+		if (version.get().isInForceOrWas(PageVersions.dayOf(now))) {
 			return conflict(THE_VERSION_IS_IN_FORCE, null, version.get());
 		}
 
@@ -515,7 +572,7 @@ class PageWriteApi {
 			return conflict(A_LATER_VERSION_IS_SCHEDULED, null, latest);
 		}
 
-		versions.withdraw(version.get().id(), asking.account(), memberOfAccount.nameOf(asking.account()));
+		versions.withdraw(version.get().id(), now, asking.account(), memberOfAccount.nameOf(asking.account()));
 
 		return ResponseEntity.noContent().build();
 	}
@@ -524,6 +581,11 @@ class PageWriteApi {
 	private Long pageAt(String slug, String lock) {
 		return db.sql("select id from static_page where slug = ?" + lock).param(slug).query(Long.class).optional()
 				.orElse(null);
+	}
+
+	/** Holds the row of the page until the transaction is over: the first thing every write does in one. */
+	private void hold(long page) {
+		db.sql("select id from static_page where id = ? for update").param(page).query(Long.class).single();
 	}
 
 	private static boolean isNotAt(long revision, Optional<PageDrafts.Saved> draft) {
