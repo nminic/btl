@@ -95,6 +95,7 @@ export function usePageDraft(slug: string, first: Draft): PageDraft {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const held = useRef(false)
   const unsaved = useRef(false)
+  const gone = useRef(false)
 
   const put = useCallback(async (basedOn: number): Promise<Refusal | null> => {
     const sent = now.current
@@ -148,7 +149,10 @@ export function usePageDraft(slug: string, first: Draft): PageDraft {
             setSaving({ at: 'refused', answer: refusal })
           }
 
-          if (!held.current && !isFinal(refusal)) {
+          /* A window that is gone tries once and no more: its later tries would go over a draft that is written elsewhere. */
+          if (!held.current && !gone.current && !isFinal(refusal)) {
+            /* What was typed during this save set its own timer, and only one may be left for the way out to stop. */
+            clearTimeout(timer.current)
             timer.current = setTimeout(() => void flushed.current(false), TRIES_AGAIN_AFTER)
           }
 
@@ -205,16 +209,18 @@ export function usePageDraft(slug: string, first: Draft): PageDraft {
   )
 
   /* THE WINDOW GOES AWAY WITH SOMETHING UNSAVED: it is sent on the way out, where nobody chose to throw it away. */
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    gone.current = false
+
+    return () => {
+      gone.current = true
       clearTimeout(timer.current)
 
       if (unsaved.current && !held.current) {
         void flush(false)
       }
-    },
-    [flush],
-  )
+    }
+  }, [flush])
 
   /* Closing the tab over words that are not saved is asked about by the browser. */
   useEffect(() => {

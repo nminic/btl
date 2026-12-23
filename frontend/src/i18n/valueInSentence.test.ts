@@ -679,6 +679,7 @@ describe('a sentence with a value put into it', () => {
       'pageEditor.englishToReview',
       'pageEditor.moved',
       'pageEditor.movedOn <- formatMoment',
+      'pageEditor.proposedRows',
       'pageEditor.savedAt <- formatMoment',
       'pageEditor.title',
       'pageEditor.up',

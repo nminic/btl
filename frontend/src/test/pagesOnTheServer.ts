@@ -57,6 +57,7 @@ export function aDraft(more: Partial<Draft> = {}): Draft {
     revision: 7,
     basedOn: 2,
     latest: 2,
+    suggestedFrom: THE_DAY,
     savedAt: '2027-02-09T18:30:00Z',
     savedBy: 'Mila Petrović',
     title: TITLE,

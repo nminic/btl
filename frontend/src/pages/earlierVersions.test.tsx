@@ -317,6 +317,11 @@ describe('the text of one version', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Uslovi te verzije' })).toHaveAttribute('lang', 'sr')
     expect(screen.getByRole('heading', { level: 2, name: '1. Prva' })).toHaveAttribute('lang', 'sr')
     expect(screen.getByText('Version 2.').closest('[lang="sr"]')).toBeNull()
+    cleanup()
+
+    /* And one that is whole in English says so over every part of it. */
+    open('past', { language: 'en' }, 'en')
+    expect(await screen.findByRole('heading', { level: 2, name: '1. Prva' })).toHaveAttribute('lang', 'en')
   })
 
   it('says there is no such page for a number nobody can see, and that it cannot be read where the read failed', async () => {

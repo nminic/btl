@@ -106,6 +106,7 @@ export const WHEN_PROPOSING: Record<string, string> = {
   thereIsNothingToTranslate: 'pageRefused.thereIsNothingToTranslate',
   thereIsTooMuchToTranslate: 'pageRefused.thereIsTooMuchToTranslate',
   theTranslatorDidNotAnswer: 'pageRefused.theTranslatorDidNotAnswer',
+  tooManyAttempts: 'pageRefused.tooManyProposals',
   theTranslationQuotaIsSpent: 'pageRefused.theTranslationQuotaIsSpent',
   theTranslationCannotBeUsed: 'pageRefused.theTranslationCannotBeUsed',
 }

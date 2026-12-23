@@ -38,7 +38,7 @@ export function PageReview({
   const [view, setView] = useState<'look' | 'changes'>('changes')
   const { changes, basedOn, latest } = draft
   const behind = basedOn !== latest
-  const touched = new Set(changes.filter((one) => one.what !== 'deleted').map((one) => one.section))
+  const touched = new Set(changes.map((one) => one.section))
   const unchanged = draft.sections.filter((one) => !touched.has(one.key)).length
   const ready = changes.length > 0 && !behind && draft.refusalsInAll === 0
 

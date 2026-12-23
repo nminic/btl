@@ -11,8 +11,9 @@ import { useI18n } from '../../i18n/useI18n'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
 import { BlocksLeaving } from './BlocksLeaving'
-import { isProposal, type Language, type Section, type WholeVersion } from './pageAnswers'
-import { LanguageSwitch } from './PageReading'
+import { isProposal, type Language, type Proposal, type Section, type WholeVersion } from './pageAnswers'
+import { differences } from './pageDiff'
+import { Compared, LanguageSwitch } from './PageReading'
 import {
   HEADING_AT_MOST,
   SECTION_AT_MOST,
@@ -430,6 +431,40 @@ function NotTaken({ work }: { work: PageDraft }) {
   )
 }
 
+/** A row of a text as it reads by itself: one of a table is its cells, and the mark of a list or a heading says nothing. */
+const readable = (row: string): string =>
+  row.startsWith('|')
+    ? row
+        .split(/(?<!\\)\|/)
+        .map((cell) => cell.trim())
+        .filter((cell) => cell !== '')
+        .join(' · ')
+        .replaceAll('\\|', '|')
+    : row.replace(/^\s*(?:#+|[-*]|\d+\.)\s+/, '')
+
+type Row = { was: string; now: string; from: keyof typeof FROM }
+
+/** Where a changed row comes from, which says what there is to check in it. */
+const FROM = {
+  translated: 'pageEditor.from.translated',
+  person: 'pageEditor.from.person',
+  version: 'pageEditor.from.version',
+  machine: 'pageEditor.from.machine',
+  serbian: 'pageEditor.from.serbian',
+  dropped: 'pageEditor.from.dropped',
+}
+
+/** Everything a proposal changes in the English of the draft: the heading, the rows with other words, and the ones that go. */
+function rowsOf({ en, headingChanged, changed, dropped }: Proposal): Row[] {
+  const lines = en.body.split('\n')
+
+  return [
+    ...(headingChanged === null ? [] : [{ was: headingChanged.was ?? '', now: en.heading, from: headingChanged.from }]),
+    ...changed.map(({ line, from, was }) => ({ was: readable(was ?? ''), now: readable(String(lines[line - 1])), from })),
+    ...dropped.map((gone): Row => ({ was: readable(gone), now: '', from: 'dropped' })),
+  ]
+}
+
 /**
  * THE HEADING AND THE TEXT OF THE OPEN SECTION, in the language being written, and over the English what it is behind
  * and the proposal of a translation (owner, 23.12.2026, „Prihvatam sve”: the machine proposes, a person reads it before
@@ -456,6 +491,8 @@ function SectionFields({
   const [nothing, setNothing] = useState(false)
   /* The English that stood before the proposal took its place. */
   const [old, setOld] = useState<Section | null>(null)
+  /* What the proposal changes in it, row by row, for the person who has to read it. */
+  const [fresh, setFresh] = useState<Row[]>([])
   /* THE EDITOR READS ITS TEXT WHEN IT ARRIVES, so words put in from outside are words of a new one. */
   const [turn, setTurn] = useState(0)
   const written = useRef(section[language].body)
@@ -499,26 +536,29 @@ function SectionFields({
         setRefused(answer)
       } else if (!isProposal(answer.body)) {
         setRefused({ got: 'nothing' })
-      } else if (!answer.body.headingProposed && answer.body.proposed.length === 0) {
+      } else if (rowsOf(answer.body).length === 0) {
         setNothing(true)
       } else {
-        const { en } = answer.body
+        const { en, englishOrigin } = answer.body
 
         setOld(section)
-        change(withSection(key, (was) => ({ ...was, en, englishOrigin: 'machine', englishReviewed: false })))
+        setFresh(rowsOf(answer.body))
+        change(withSection(key, (was) => ({ ...was, en, englishOrigin, englishReviewed: false })))
       }
     }
 
     setProposing(false)
   }
 
-  const asks = english && (!section.englishReviewed || section.en.body.trim() === '')
+  const byMachine = fresh.some((row) => row.from === 'translated' || row.from === 'machine')
+  /* A proposal stays to be read until he says so, also where the server counts the section as reviewed already. */
+  const asks = english && (old !== null || !section.englishReviewed || section.en.body.trim() === '')
 
   return (
     <>
       {asks && (
         <div className="page-window__notice">
-          <p>{old === null ? t('pageEditor.outdated') : t('pageEditor.proposed')}</p>
+          <p>{old === null ? t('pageEditor.outdated') : t(byMachine ? 'pageEditor.proposed' : 'pageEditor.proposedByPeople')}</p>
           <div className="page-window__bar">
             {old === null ? (
               <button
@@ -559,7 +599,19 @@ function SectionFields({
             {nothing && <p>{t('pageEditor.nothingProposed')}</p>}
             {refused !== null && <ServerSaid answer={refused} refusals={WHEN_PROPOSING} numbers={WHEN_IT_IS_GONE} announce={false} />}
           </div>
-          <details className="page-editor__serbian">
+          {old !== null && (
+            <details open className="page-editor__beside">
+              <summary>{t('pageEditor.proposedRows', { count: fresh.length })}</summary>
+              <ul className="page-findings__list">
+                {fresh.map((row, at) => (
+                  <li key={at}>
+                    <Compared pieces={differences(row.was, row.now)} language={language} /> <span className="page-diff__what">· {t(FROM[row.from])}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          <details className="page-editor__beside">
             <summary>{t('pageEditor.serbianText')}</summary>
             <p lang="sr">
               <strong>{section.sr.heading}</strong>

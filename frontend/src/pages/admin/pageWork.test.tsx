@@ -195,9 +195,14 @@ describe('writing a page', () => {
 
   it('names no version to come where the draft was begun from the one in force', async () => {
     const scheduled = { number: 3, publishedAt: '2027-02-01T10:00:00Z', publishedBy: 'Nikola Minić', validFrom: '2027-03-01' }
-    const { window } = await write({ pages: [aPage(RULEBOOK, { scheduled })], drafts: { [RULEBOOK]: aDraft({ basedOn: 2, latest: 3 }) } })
+    const { user, window } = await write({ pages: [aPage(RULEBOOK, { scheduled })], drafts: { [RULEBOOK]: aDraft({ basedOn: 2, latest: 3 }) } })
 
     expect(within(window).getByText(/^Nacrt je sačuvan/)).toHaveTextContent('Polazi od Verzije 2. Vidi ga')
+
+    /* And it stays begun from that one while it is written: only the writer says that he has compared it with the latest. */
+    await user.type(title(), '!')
+    await saved()
+    expect(lastSave()).toMatchObject({ basedOn: 2 })
   })
 
   it('marks what the server says was changed, what is new and what waits to be read in English', async () => {
@@ -649,6 +654,22 @@ describe('closing the window', () => {
     expect(pages().asked.filter((one) => one.path === '/api/pages/standing').length).toBeGreaterThan(1)
   })
 
+  it('asks also where only what was typed during a save could not be', async () => {
+    const out = held()
+    const { user } = await write({
+      answering: (_path, init) => (init?.method !== 'PUT' ? null : saves().length > 1 ? answeredWith(502) : out.answer),
+    })
+
+    await user.type(title(), ' A')
+    await waitFor(() => expect(saves()).toHaveLength(1))
+    await user.type(title(), 'B')
+    await out.letGo(saidBy(aDraft({ revision: 1, title: { ...TITLE, sr: 'Pravilnik lige A' } })))
+    await waitFor(() => expect(saves()).toHaveLength(2))
+    await user.click(screen.getByRole('button', { name: 'Zatvori' }))
+    expect(await screen.findByRole('dialog', { name: 'Zatvori bez čuvanja?' })).toBeVisible()
+    expect(title()).toHaveValue('Pravilnik lige AB')
+  })
+
   it('asks before it throws away what could not be saved, and sends nothing after a yes', async () => {
     const { user } = await write({ answering: (_path, init) => (init?.method === 'PUT' ? answeredWith(502) : null) })
 
@@ -687,6 +708,16 @@ describe('closing the window', () => {
     await act(async () => router.navigate('/sr/administracija/timovi'))
     expect(router.state.location.pathname).toBe('/sr/administracija/strane')
     expect(title()).toHaveValue('Pravilnik lige A')
+  })
+
+  it('tries once on the way out where it does not get through, and not for ever after', async () => {
+    const { user, unmount } = await write({ answering: (_path, init) => (init?.method === 'PUT' ? answeredWith(502) : null) })
+
+    await user.type(title(), ' A')
+    unmount()
+    await waitFor(() => expect(saves()).toHaveLength(1))
+    await new Promise((later) => setTimeout(later, TRIES_AGAIN_AFTER + 500))
+    expect(saves()).toHaveLength(1)
   })
 
   it('sends on the way out what the writer did not choose to throw away', async () => {
@@ -751,7 +782,7 @@ describe('throwing the draft away', () => {
 
 describe('the English of a section', () => {
   const STALE = withOne('nagrade', (was) => ({ ...was, sr: { heading: '4. Nagrade', body: 'Nagrade se dodeljuju u februaru.' }, englishReviewed: false }))
-  const PROPOSED = { section: 'nagrade', en: { heading: '4. Awards', body: 'Awards are given in February.' }, englishOrigin: 'machine', headingProposed: false, proposed: [0] }
+  const PROPOSED = { section: 'nagrade', en: { heading: '4. Awards', body: 'Awards are given in February.' }, englishOrigin: 'machine', headingChanged: null, changed: [{ line: 1, from: 'translated', was: 'Awards are given in January.' }], dropped: [] }
 
   async function english(answering: Pages['answering'] = () => null, sections = STALE) {
     const drawn = await write({ drafts: { [RULEBOOK]: aDraft({ sections }) }, answering })
@@ -799,6 +830,90 @@ describe('the English of a section', () => {
     expect(names()[3]).not.toContain('za pregled')
   })
 
+  it('names every row it put in, as it reads by itself, until it is read', async () => {
+    const body = ['Untouched.', '- An item with **weight**', '| Winner | 5 000 \\| 6 000 |', 'Awards are given in February.', 'BTL 2027'].join('\n')
+    const { user } = await english(proposes(() => saidBy({
+      ...PROPOSED,
+      en: { heading: '4. Prizes', body },
+      headingChanged: { from: 'translated', was: '4. Awards' },
+      changed: [
+        { line: 2, from: 'machine', was: null },
+        { line: 3, from: 'version', was: '| Winner | 4 000 |' },
+        { line: 4, from: 'person', was: 'Awards are given in January.' },
+        { line: 5, from: 'serbian', was: '' },
+      ],
+      dropped: ['## Gone'],
+    })))
+    const isNew = () => screen.queryByText(/^Šta se menja u engleskom/)?.closest('details') ?? null
+
+    expect(isNew()).toBeNull()
+    await user.click(press('Predloži prevod'))
+    expect(await screen.findByText('Šta se menja u engleskom (6)')).toBeVisible()
+
+    const rows = within(must(isNew(), 'what is new')).getAllByRole('listitem')
+
+    expect(rows.map((one) => one.textContent)).toEqual([
+      '4. obrisano: Awardsdodato: Prizes · mašinski prevod',
+      'dodato: An item with **weight** · raniji mašinski prevod',
+      'Winner · obrisano: 4dodato: 5 000dodato:  | 6 000 · engleski iz verzije od koje nacrt polazi',
+      'Awards are given in obrisano: January.dodato: February. · engleski iz nacrta',
+      'dodato: BTL 2027 · isto kao u srpskom',
+      'obrisano: Gone · izbačeno, jer srpskog više nema',
+    ])
+    expect(within(at(rows, 1)).getByText('An item with **weight**')).toHaveAttribute('lang', 'en')
+
+    await user.click(press('Pregledano'))
+    expect(isNew()).toBeNull()
+  })
+
+  it('says that no machine wrote it where it is put together of what people wrote, keeps it so, and stays until it is read', async () => {
+    const { user } = await english(
+      proposes(() => saidBy({ ...PROPOSED, englishOrigin: 'person', changed: [{ line: 1, from: 'version', was: 'Awards are given in January.' }] })),
+    )
+
+    /* The server counts English a person wrote as reviewed the moment it is saved. */
+    pages().saysOf = (saved) => ({ ...saved, sections: saved.sections.map((one) => ({ ...one, englishReviewed: true })) })
+    await user.click(press('Predloži prevod'))
+    expect(await screen.findByText(/^Ovo je predlog sastavljen od engleskih pasusa/)).toBeVisible()
+    await saved()
+    expect(sectionSent('nagrade')).toMatchObject({ en: PROPOSED.en, englishOrigin: 'person', englishReviewed: false })
+    expect(press('Pregledano')).toBeVisible()
+    await user.click(press('Pregledano'))
+    expect(screen.queryByText(/^Šta se menja u engleskom/)).toBeNull()
+  })
+
+  it('is said of its own section and of no other', async () => {
+    const { user } = await english(
+      proposes(() => saidBy(PROPOSED)),
+      STALE.map((one) => (one.key === 'kraj' ? { ...one, englishReviewed: false } : one)),
+    )
+
+    await user.click(press('Predloži prevod'))
+    expect(await screen.findByText(/^Šta se menja u engleskom/)).toBeVisible()
+    await user.click(open('5. Final'))
+    expect(screen.queryByText(/^Šta se menja u engleskom/)).toBeNull()
+    expect(press('Predloži prevod')).toBeVisible()
+  })
+
+  it('is a machine’s still where only the Serbian is typed after it', async () => {
+    const { user } = await english(() => null, withOne('nagrade', (was) => ({ ...was, englishOrigin: 'machine', englishReviewed: false })))
+
+    await user.click(press('Srpski'))
+    await user.type(heading(), '!')
+    await saved()
+    expect(sectionSent('nagrade')).toMatchObject({ sr: { heading: '4. Nagrade!' }, englishOrigin: 'machine' })
+  })
+
+  it('is counted as read at once, before the save says so', async () => {
+    const out = held()
+    const { user } = await english((_path, init) => (init?.method === 'PUT' ? out.answer : null))
+    const count = () => screen.getByRole('button', { name: /^Engleski/ }).textContent
+
+    expect(count()).toContain('1')
+    await user.click(press('Pregledano'))
+    expect(count()).toBe('Engleski')
+  })
+
   it('is a person’s once he types in the proposal', async () => {
     const { user } = await english(proposes(() => saidBy(PROPOSED)))
 
@@ -818,7 +933,7 @@ describe('the English of a section', () => {
   })
 
   it('is said to need nothing where the proposal changes nothing', async () => {
-    const { user } = await english(proposes(() => saidBy({ ...PROPOSED, proposed: [] })))
+    const { user } = await english(proposes(() => saidBy({ ...PROPOSED, changed: [] })))
 
     await user.click(press('Predloži prevod'))
     expect(await screen.findByText('Nijedan pasus ne traži nov prevod.')).toBeVisible()
@@ -827,7 +942,7 @@ describe('the English of a section', () => {
   })
 
   it('takes a proposal of the heading alone', async () => {
-    const { user } = await english(proposes(() => saidBy({ ...PROPOSED, en: { heading: '4. Prizes', body: 'Awards are given in January.' }, headingProposed: true, proposed: [] })))
+    const { user } = await english(proposes(() => saidBy({ ...PROPOSED, en: { heading: '4. Prizes', body: 'Awards are given in January.' }, headingChanged: { from: 'translated', was: '4. Awards' }, changed: [] })))
 
     await user.click(press('Predloži prevod'))
     await waitFor(() => expect(heading()).toHaveValue('4. Prizes'))
@@ -852,7 +967,8 @@ describe('the English of a section', () => {
 
   it.each([
     [() => refused('theTranslatorDidNotAnswer', 503), 'Predlog prevoda nije stigao. Pokušaj ponovo ili otkucaj engleski ručno.'],
-    [() => refused('theTranslationQuotaIsSpent', 503), 'Mesečna količina prevoda je potrošena, pa predloga nema do sledećeg meseca. Engleski otkucaj ručno.'],
+    [() => refused('theTranslationQuotaIsSpent', 503), 'Predloga prevoda za sada nema. Engleski otkucaj ručno.'],
+    [() => refused('tooManyAttempts', 429), 'Previše predloga za kratko vreme. Pokušaj ponovo za sat vremena ili otkucaj engleski ručno.'],
     [() => refused('theTranslationCannotBeUsed', 503), 'Predlog prevoda je pokvario oblik teksta (vezu, podebljano ili tabelu), pa nije upisan. Engleski otkucaj ručno.'],
     [() => refused('thereIsNothingToTranslate'), 'Srpski tekst ove sekcije je prazan, pa nema šta da se prevede.'],
     [() => refused('thereIsTooMuchToTranslate'), 'Sekcija je prevelika za predlog prevoda. Engleski otkucaj ručno.'],

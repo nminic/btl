@@ -56,7 +56,7 @@ export function PageAsRead({ words, language, instead }: { words: PageWords; lan
 }
 
 /** One text laid over another, what is gone struck out and what is new marked, each said in words to who cannot see it. */
-function Compared({ pieces, language }: { pieces: Piece[]; language: Language }) {
+export function Compared({ pieces, language }: { pieces: Piece[]; language: Language }) {
   const { t } = useI18n()
 
   return pieces.map((piece, at) =>
