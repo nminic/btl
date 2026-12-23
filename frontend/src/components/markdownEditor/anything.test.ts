@@ -13,7 +13,7 @@ import { isBlank, NEITHER, read, type Can } from './convert'
 import { drawingsOf, guarded, move, writtenOf } from './keep'
 import english from './pagesInEnglish.json'
 import { sourceOf } from './schema'
-import { besideBlock, putTable, roomAfter, selectedTable, takeTable, towardsTable } from './table'
+import { besideBlock, putTable, roomToWrite, selectedTable, takeTable, towardsTable } from './table'
 import {
   addColumn,
   addRow,
@@ -165,7 +165,7 @@ const ACTS: readonly Done[] = [
     name: 'a telephone puts a word together',
     kind: 'writes',
     act: (state) => {
-      const room = ran(roomAfter)(state)
+      const room = ran(roomToWrite)(state)
 
       return change(room, room.tr.insertText('w'))
     },

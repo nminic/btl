@@ -41,6 +41,8 @@ export const isDraft = isRecordOf({
   revision: isNumber,
   basedOn: isNumber,
   latest: isNumber,
+  /* The day the window of publishing offers. */
+  suggestedFrom: isNullOr(isText),
   savedAt: isNullOr(isText),
   savedBy: isNullOr(isText),
   title: isPair,
@@ -68,11 +70,17 @@ export const isWholeVersion = isRecordOf({ version: isVersion, title: isPair, se
 
 export const isPublished = isRecordOf({ number: isNumber, validFrom: isText })
 
+/** Where a changed row of the proposed English comes from, and what stood in its place. */
+const COMES = { from: isOneOf(['translated', 'person', 'version', 'machine', 'serbian']), was: isNullOr(isText) }
+
 export const isProposal = isRecordOf({
   section: isText,
   en: isWords,
-  headingProposed: isFlag,
-  proposed: isListOf(isNumber),
+  englishOrigin: isOneOf(['person', 'machine']),
+  /* What the English of the draft becomes, so that a person reads every row of it that is not what he left there. */
+  headingChanged: isNullOr(isRecordOf(COMES)),
+  changed: isListOf(isRecordOf({ line: isNumber, ...COMES })),
+  dropped: isListOf(isText),
 })
 
 export type Words = Of<typeof isWords>

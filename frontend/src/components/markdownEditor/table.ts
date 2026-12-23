@@ -95,18 +95,27 @@ export function towardsTable(by: 1 | -1): Command {
   }
 }
 
-/** Whether deleting that way, from where the cursor is or what is selected, meets a table or a drawing. */
-export function meetsWhole(state: EditorState, by: 1 | -1): boolean {
-  const { from, to } = state.selection
-  let met = wholeBeside(state, by) !== null
+/** Whether the first thing in a text is a table or a drawing, which no cursor stands in. */
+export function beginsWithWhole({ doc }: EditorState): boolean {
+  return doc.firstChild !== null && isWhole(doc.firstChild)
+}
 
-  state.doc.nodesBetween(from, to, (block) => {
-    met ||= isWhole(block)
+/** Whether a table or a drawing is among what is selected. */
+export function holdsWhole({ doc, selection: { from, to } }: EditorState): boolean {
+  let holds = false
+
+  doc.nodesBetween(from, to, (block) => {
+    holds ||= isWhole(block)
 
     return false
   })
 
-  return met
+  return holds
+}
+
+/** Whether deleting that way, from where the cursor is or what is selected, meets a table or a drawing. */
+export function meetsWhole(state: EditorState, by: 1 | -1): boolean {
+  return holdsWhole(state) || wholeBeside(state, by) !== null
 }
 
 /**
@@ -156,20 +165,40 @@ export function besideBlock(by: 1 | -1): Command {
 }
 
 /**
- * A paragraph after the table or the drawing that is selected, with the cursor in it, made before a keyboard
- * begins to put a word together: what it puts together is written by the browser and not by the editor, and
- * over a block that cannot be written in, the browser puts it wherever it likes.
+ * Somewhere to write, made before a keyboard begins to put a word together: what it puts together is written by the
+ * browser and not by the editor, and over a block that cannot be written in the browser puts it wherever it likes.
  *
- * With a space in it, which the text is written without: in a paragraph made at that moment and empty, Chrome
- * loses the first letter it wrote and writes it again.
+ * After a table or a drawing that is selected, a paragraph. Where a table or a drawing is among what is selected, or
+ * nothing but one is left beside it (a whole list between two tables), what is selected goes first, as the word would
+ * have it go, and the word is begun in a text that stands still: a drawing put back under a word that is half written
+ * leaves its first letter on one side and the rest on the other.
+ *
+ * A new paragraph has a space in it, and so has one that nothing is left in; the text is written without it. In an
+ * empty one Chrome loses the first letter it wrote and writes it again.
  */
-export const roomAfter: Command = ({ selection, tr }, dispatch) => {
-  if (!(selection instanceof NodeSelection) || !isWhole(selection.node)) {
-    return false
+export const roomToWrite: Command = (state, dispatch) => {
+  const { selection } = state
+  const block = selection instanceof NodeSelection && isWhole(selection.node)
+  const tr = block ? state.tr : state.tr.deleteSelection()
+
+  if (!(tr.selection instanceof NodeSelection)) {
+    if (!holdsWhole(state)) {
+      return false
+    }
+
+    if (tr.selection.$from.parent.content.size === 0) {
+      tr.insertText(' ')
+    }
+
+    dispatch?.(tr.scrollIntoView())
+
+    return true
   }
 
-  tr.insert(selection.to, schema.nodes.paragraph.create(null, schema.text(' ')))
-  dispatch?.(tr.setSelection(TextSelection.create(tr.doc, selection.to + 2)).scrollIntoView())
+  const at = tr.mapping.map(block ? selection.to : selection.from)
+
+  tr.insert(at, schema.nodes.paragraph.create(null, schema.text(' ')))
+  dispatch?.(tr.setSelection(TextSelection.create(tr.doc, at + 2)).scrollIntoView())
 
   return true
 }

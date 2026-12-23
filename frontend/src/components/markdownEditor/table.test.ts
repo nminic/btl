@@ -7,7 +7,7 @@ import { copied, dropped, enterBesideBlock, insteadOfBrowser, paste, stateFor } 
 import { fromMarkdown, type Can } from './convert'
 import { canMove, DRAWING_STAYED, drawingsOf, guarded, move, writtenOf } from './keep'
 import { schema } from './schema'
-import { besideBlock, putTable, roomAfter, selectedTable, takeTable, towardsTable, wholeBetween } from './table'
+import { besideBlock, putTable, roomToWrite, selectedTable, takeTable, towardsTable, wholeBetween } from './table'
 
 /* What is done to a table and to a drawing as the blocks they are, asked of a state and answered by a
    state. What is done inside a table is asked of its lines (`tableText.test.ts`). */
@@ -202,7 +202,7 @@ describe('a table that is selected', () => {
     )
   })
 
-  it('goes elsewhere where it is dragged, and is there once', () => {
+  it('goes elsewhere where a change puts it, and is there once', () => {
     const state = chosen(open(TEXT))
     const tr = state.tr.deleteSelection()
 
@@ -360,24 +360,44 @@ describe('what a telephone does with no key pressed', () => {
 describe('a word put together over a table or a drawing that is selected', () => {
   it('has a paragraph after it to be written in, and the block stays', () => {
     for (const [text, expected] of [[TEXT, `Pre tabele\n\n${TABLE}\n\nQ\n\nPosle tabele`], [TABLE, `${TABLE}\n\nQ`]] as const) {
-      const room = must(run(chosen(open(text)), roomAfter))
+      const room = must(run(chosen(open(text)), roomToWrite))
 
       expect(writtenOf(room)).toBe(text)
       expect(writtenOf(change(room, room.tr.insertText('Q')))).toBe(expected)
     }
 
     const drawing = open('[[gallery]]')
-    const room = must(run(drawing.apply(drawing.tr.setSelection(NodeSelection.create(drawing.doc, 0))), roomAfter))
+    const room = must(run(drawing.apply(drawing.tr.setSelection(NodeSelection.create(drawing.doc, 0))), roomToWrite))
 
     expect(writtenOf(change(room, room.tr.insertText('Q')))).toBe('[[gallery]]\n\nQ')
-    expect(roomAfter(chosen(open(TEXT)))).toBe(true)
+    expect(roomToWrite(chosen(open(TEXT)))).toBe(true)
+  })
+
+  it('is begun once what was selected with one of them has gone, where words stand or a space does', () => {
+    const LIST = '- jedan\n- dva'
+
+    for (const [text, first, last, expected] of [
+      ['prvi pasus\n\n[[gallery]]\n\ndrugi pasus', 'pasus', 'drugi', 'prvi Q\n\n[[gallery]]\n\npasus'],
+      ['prvi pasus\n\n[[gallery]]\n\ndrugi pasus', 'prvi pasus', 'drugi pasus', 'Q\n\n[[gallery]]'],
+      [TEXT, 'tabele', 'Posle', 'Pre Q tabele'],
+      [`${TABLE}\n\n${LIST}\n\n${OTHER}`, 'jedan', 'dva', `${TABLE}\n\nQ\n\n${OTHER}`],
+      [`${TABLE}\n\n${LIST}\n\n${OTHER}\n\nKraj`, 'jedan', 'Kraj', `${TABLE}\n\n- Q`],
+    ] as const) {
+      const room = must(run(over(open(text), first, last), roomToWrite))
+
+      expect(room.selection).toBeInstanceOf(TextSelection)
+      expect(room.selection.$from.parent.textContent).not.toBe('')
+      expect(writtenOf(change(room, room.tr.insertText('Q')))).toBe(expected)
+      expect(roomToWrite(over(open(text), first, last))).toBe(true)
+    }
   })
 
   it('has none where words are selected, or another block', () => {
     const line = open('---\n\nPosle')
 
-    expect(roomAfter(after(line, 'Posle'))).toBe(false)
-    expect(roomAfter(line.apply(line.tr.setSelection(NodeSelection.create(line.doc, 0))))).toBe(false)
+    expect(roomToWrite(after(line, 'Posle'))).toBe(false)
+    expect(roomToWrite(over(open(`Prvo drugo\n\nTreće\n\n${TABLE}`), 'drugo', 'Treće'))).toBe(false)
+    expect(roomToWrite(line.apply(line.tr.setSelection(NodeSelection.create(line.doc, 0))))).toBe(false)
   })
 })
 
@@ -569,6 +589,35 @@ describe('words selected on both sides of a table', () => {
 
     expect(writtenOf(change(state, state.tr.deleteSelection()))).toBe('Pre  tabele')
     expect(writtenOf(change(state, state.tr.insertText('Q')))).toBe('Pre Q tabele')
+  })
+})
+
+describe('a word typed letter by letter over what is selected across a table or a drawing', () => {
+  it('is one word where the selection began, and the drawing stands once behind it', () => {
+    for (const [text, first, last, expected] of [
+      ['prvi pasus\n\n[[gallery]]\n\ndrugi pasus', 'pasus', 'drugi', 'prvi abcd\n\n[[gallery]]\n\npasus'],
+      ['prvi pasus\n\n[[gallery]]\n\ndrugi pasus', 'prvi pasus', 'drugi', 'abcd\n\n[[gallery]]\n\npasus'],
+      ['prvi pasus\n\n[[gallery]]\n\ndrugi pasus', 'pasus', 'drugi pasus', 'prvi abcd\n\n[[gallery]]'],
+      ['- prvi\n- drugi\n\n[[gallery]]\n\ntreći pasus', 'drugi', 'treći', '- prvi\n- abcd pasus\n\n[[gallery]]'],
+      [TEXT, 'tabele', 'Posle', 'Pre abcd tabele'],
+    ] as const) {
+      const typed = [...'abcd'].reduce((state, letter) => change(state, state.tr.insertText(letter)), over(open(text), first, last))
+
+      expect(writtenOf(typed)).toBe(expected)
+    }
+  })
+})
+
+describe('a text that begins with a table or with a drawing', () => {
+  it('opens with the cursor in its first words, and with nothing selected', () => {
+    for (const first of [TABLE, '[[gallery]]', `${TABLE}\n\n[[gallery]]`]) {
+      for (const [rest, expected] of [['\n\nPosle', '\n\nXPosle'], ['\n\n- jedan\n- dva', '\n\n- Xjedan\n- dva'], ['', '\n\nX']] as const) {
+        const state = open(`${first}${rest}`)
+
+        expect(state.selection.empty).toBe(true)
+        expect(writtenOf(change(state, state.tr.insertText('X')))).toBe(`${first}${expected}`)
+      }
+    }
   })
 })
 

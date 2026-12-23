@@ -102,6 +102,8 @@ describe('the look at a draft', () => {
     await user.click(screen.getByRole('button', { name: 'Pregledaj i objavi' }))
     expect(await screen.findByText('Nacrt nije sačuvan. Portal pokušava ponovo.')).toBeVisible()
     expect(screen.queryByRole('dialog', { name: /^Pregled i razlike/ })).toBeNull()
+    /* The reader is taken to the reason, which stands at the top of the window he pressed at the foot of. */
+    await waitFor(() => expect(must(screen.getByText('Nacrt nije sačuvan. Portal pokušava ponovo.').closest('[role="alert"]'), 'the reason')).toHaveFocus())
   })
 
   it('lays the words over the version the draft was begun from, each in its language', async () => {
@@ -157,12 +159,12 @@ describe('the look at a draft', () => {
         finding('theDrawingIsMissing', { detail: 'prices' }),
         finding('theDrawingIsThereTwice', { detail: 'ducats' }),
         finding('theDrawingIsNotOfThisPage', { section: 'kraj', detail: '[[gallery]]' }),
-        finding('theEnglishWasNotReviewed', { section: 'uzrast', language: 'en' }),
+        finding('theMachinesEnglishWasNotRead', { section: 'uzrast', language: 'en' }),
         finding('theEnglishWasNotReviewed'),
       ],
       refusalsInAll: 9,
       warnings: [finding('thePortalComputesThisArticle', { section: 'uzrast', language: 'sr', detail: 'Član 12' })],
-      warningsInAll: 1,
+      warningsInAll: 5,
     })
     const said = (title: string) =>
       [...must(within(window).getByRole('heading', { name: title }).closest('section'), title).querySelectorAll('li')].map((one) => one.textContent?.replace(/\s+/g, ' ').trim())
@@ -172,11 +174,12 @@ describe('the look at a draft', () => {
       'Nedostaje mesto za tabelu cena.',
       'Strana sme da ima prikaz dukata samo jednom.',
       '5. Završne odredbe Ova sekcija ne sme da ima mesto za tabelu cena ili dukate. Otvori sekciju',
-      '2. Categories (engleski) Engleski nije pregledan. Otvori sekciju',
+      '2. Categories (engleski) Engleski je mašinski prevod koji još niko nije pregledao. Pročitaj ga, pa pritisni "Pregledano". Otvori sekciju',
       'Srpski naslov strane je izmenjen, a engleski nije.',
     ])
     expect(within(window).getByText('i još 3')).toBeVisible()
     expect(said('Proveri pre objave')).toHaveLength(1)
+    expect(within(window).getByText('i još 4')).toBeVisible()
     expect(within(window).queryByText('Portal nije našao ništa što zaustavlja objavu.')).toBeNull()
     expect(within(window).queryByRole('button', { name: 'Dalje: objava' })).toBeNull()
 
@@ -190,7 +193,7 @@ describe('the look at a draft', () => {
     const all = [
       'theTitleIsEmpty', 'thePageHasNoSections', 'theSectionIsEmpty', 'theDrawingIsMissing', 'theDrawingIsThereTwice', 'theDrawingIsNotOfThisPage',
       'theLinkIsNotAllowed', 'thePortalHasNoSuchAddress', 'theTextCarriesHtml', 'theDirectionOfTheTextIsTurned', 'theDateIsTypedInTheText',
-      'theEnglishWasNotReviewed', 'theArticlesAreNotNumberedInOrder', 'theArticleReferredToDoesNotExist', 'thePortalComputesThisArticle', 'theRulebookChangesDuringItsSeason',
+      'theEnglishWasNotReviewed', 'theMachinesEnglishWasNotRead', 'theArticlesAreNotNumberedInOrder', 'theArticleReferredToDoesNotExist', 'thePortalComputesThisArticle', 'theRulebookChangesDuringItsSeason',
     ]
     const { window } = await look({ ...CHANGED, refusals: all.map((one) => finding(one, { detail: 'X9' })), refusalsInAll: all.length })
 
@@ -323,7 +326,7 @@ describe('publishing', () => {
   })
 
   it('begins a rulebook changed in its season on the first day of the next one, where no reason is asked for', async () => {
-    const { user, asks, say, day, tick, press } = await publish({ answering: inSeason })
+    const { user, asks, say, day, tick, press } = await publish({ drafts: { [RULEBOOK]: { ...CHANGED, suggestedFrom: '2028-01-01' } }, answering: inSeason })
 
     await waitFor(() => expect(say('Važi od datuma')).toBeChecked())
     expect(day()).toHaveValue('01/01/2028')
@@ -335,7 +338,7 @@ describe('publishing', () => {
   })
 
   it('warns, and asks for a reason, where the writer has it begin in the season all the same', async () => {
-    const { user, asks, say, note, tick, press } = await publish({ answering: inSeason })
+    const { user, asks, say, note, tick, press } = await publish({ drafts: { [RULEBOOK]: { ...CHANGED, suggestedFrom: '2028-01-01' } }, answering: inSeason })
 
     await waitFor(() => expect(say('Važi od datuma')).toBeChecked())
     await user.click(say('Važi odmah'))

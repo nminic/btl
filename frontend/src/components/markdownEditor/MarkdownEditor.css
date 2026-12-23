@@ -129,6 +129,13 @@
   min-width: 0;
 }
 
+/* The button that opens its window, and the two arrows that move it, as the place of a drawing has. */
+.md-editor__under {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
 .md-editor__table > .table-scroll {
   max-inline-size: 100%;
   cursor: pointer;
@@ -189,13 +196,12 @@
 
 /* A row: its fields, and the cross that deletes it at its end. The fields stand beside each other where they
    fit and one under another where they do not, which on a telephone is every row, so nothing in the window
-   scrolls sideways. A line between two rows says which fields are one. With large text on a telephone a cross
-   goes under its field too, since beside it the field would hold two letters. */
+   scrolls sideways. A line between two rows says which fields are one. With large text on a telephone the cross
+   goes under its fields, since beside them a field would hold two letters. */
 .md-editor__row {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  align-items: flex-start;
   gap: var(--space-8);
   padding-block: var(--space-8);
   border-block-start: 1px solid var(--border);
@@ -205,6 +211,7 @@
   display: flex;
   flex: 1 1 9rem;
   flex-wrap: wrap;
+  align-items: flex-end;
   gap: var(--space-6);
   min-width: 0;
 }
@@ -212,16 +219,37 @@
 .md-editor__cell {
   display: flex;
   flex: 1 1 10rem;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: flex-end;
+  flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
 }
 
+/* What a cross deletes: a line as wide as the column with the cross in the middle of it, and a bracket as high as the
+   row with the cross beside it. */
+.md-editor__span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.md-editor__span--column::before,
+.md-editor__span--column::after {
+  content: '';
+  flex: 1;
+  block-size: 2px;
+  background: var(--control-border);
+}
+
+.md-editor__span--row::before {
+  content: '';
+  align-self: stretch;
+  inline-size: var(--space-6);
+  border: 2px solid var(--control-border);
+  border-inline-start: 0;
+}
+
 /* As high as its words. */
 .md-editor__field.field__control {
-  flex: 1 1 7rem;
   min-width: 0;
   field-sizing: content;
   resize: vertical;

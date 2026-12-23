@@ -4,7 +4,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { ROW_HEIGHT, TWO_LINES } from '../src/components/twoLinesMeasures.ts'
 import { answer, label, SLACK, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
-import { A_SECTION, BEHIND, CHANGED_PAGES, THE_LONGEST, THE_PAGES, WITH_FINDINGS } from './support/writtenPages.ts'
+import { IN_SEASON, A_SECTION, BEHIND, CHANGED_PAGES, THE_LONGEST, THE_PAGES, WITH_FINDINGS } from './support/writtenPages.ts'
 
 /**
  * THE SCREEN „STATIČNE STRANE”, ITS WINDOWS AND WHAT A VISITOR SEES OF THE VERSIONS, MEASURED WHERE THEY ARE DRAWN (the plan
@@ -247,6 +247,13 @@ for (const at of EVERY) {
     await stands(sheet, 'the English of a section')
     await picture(page, `uredjivanje-engleski-${named}`)
 
+    /* What a suggestion changes, row by row, and the button that says it was read. */
+    await sheet.getByRole('button', { name: 'Predloži prevod' }).click()
+    await sheet.getByText(/^Šta se menja u engleskom/).waitFor()
+    await expect(sheet.locator('.page-findings__list li')).toHaveCount(6)
+    await stands(sheet, 'the suggestion of a translation')
+    await picture(page, `uredjivanje-predlog-${named}`)
+
     if (narrow) {
       await sheet.getByRole('button', { name: /Sve sekcije/ }).click()
       await expect(list).toBeVisible()
@@ -280,13 +287,16 @@ for (const at of EVERY) {
 
     const sheet = sheetOf(page, /^Objavi Verziju/)
 
+    /* The day the server offers stands in the box before anything is chosen. */
+    await expect(sheet.getByRole('textbox', { name: 'Važi od' })).toHaveValue('01/01/2028')
     await stands(sheet, 'the window of publishing')
-    await sheet.getByRole('radio', { name: 'Važi od datuma' }).check()
+    await picture(page, `objava-${named}`)
+    await sheet.getByRole('textbox', { name: 'Važi od' }).fill('')
     await answer(sheet.getByRole('button', { name: 'Objavi' }))
     await expect(sheet.getByText('Izaberi datum.')).toBeVisible()
     await expect(sheet.getByText('Označi da su izmene pročitane.')).toBeVisible()
     await stands(sheet, 'the window of publishing with its mistakes')
-    await picture(page, `objava-${named}`)
+    await picture(page, `objava-greske-${named}`)
 
     const marks = await sheet.evaluate((dialog) =>
       [...dialog.querySelectorAll('input[type=radio], input[type=checkbox]')].map((one) => {
@@ -302,6 +312,21 @@ for (const at of EVERY) {
       expect(Math.abs(Number(width) - Number(height)), 'a mark is not square').toBeLessThanOrEqual(SLACK)
       expect(Number(height), 'a mark is as tall as a box').toBeLessThan(at.text * 0.3)
     }
+  })
+
+  test(`the window of publishing into the season that runs, at ${label(at)}`, async ({ open }) => {
+    const { page } = await begin(open, IN_SEASON)
+
+    await openThe(page, /^Opšti pravilnik/)
+    await answer(page.getByRole('button', { name: 'Pregledaj i objavi' }))
+    await answer(page.getByRole('button', { name: 'Dalje: objava' }))
+
+    const sheet = sheetOf(page, /^Objavi Verziju/)
+
+    await sheet.getByRole('radio', { name: 'Važi odmah' }).check()
+    await expect(sheet.getByText(/^Pravilnik se menja dok traje sezona/)).toBeVisible()
+    await stands(sheet, 'the window of publishing into the season')
+    await picture(page, `objava-u-sezoni-${named}`)
   })
 
   test(`the versions of a page, one of them and two compared, at ${label(at)}`, async ({ open }) => {

@@ -6,7 +6,7 @@ import type { PageDays, PageSection } from '../data/types'
 import { dataOr, usePageDays } from '../data/useResource'
 import { formatDayInSentence, formatNumericDate } from '../i18n/format'
 import { useI18n } from '../i18n/useI18n'
-import { isHistory, theHistoryOf, theVersionAt, theVersionsAt, WITH_EARLIER_VERSIONS } from './earlierVersionsApi'
+import { isHistory, theHistoryOf, theVersionAt, theVersionsAt } from './earlierVersionsApi'
 import { useHeldRead } from './member/useHeldRead'
 import './WhenItChanges.css'
 
@@ -41,7 +41,8 @@ function TheNext({ slug, day }: { slug: string; day: string }) {
 /**
  * THE FOOT OF A WRITTEN PAGE: the day it last changed, where its own text does not end by saying it, and the way to its
  * earlier versions. Both only once somebody has changed the page or announced that it will change: until then the page is
- * the text and nothing else, exactly as it was before there were versions (the plan of 23.12.2026).
+ * the text and nothing else, exactly as it was before there were versions (the plan of 23.12.2026). The word of the
+ * president has no page of its own, so it has no foot either.
  */
 export function LastChanged({ slug, sections }: { slug: string; sections: readonly PageSection[] }) {
   const { locale, t } = useI18n()
@@ -56,11 +57,9 @@ export function LastChanged({ slug, sections }: { slug: string; sections: readon
   return (
     <footer className="page-foot">
       {day !== null && <p>{t('pageText.lastChanged', { day: formatNumericDate(day) })}</p>}
-      {WITH_EARLIER_VERSIONS.includes(slug) && (
-        <p>
-          <Link to={theVersionsAt(locale, slug)}>{t('pageText.earlier')}</Link>
-        </p>
-      )}
+      <p>
+        <Link to={theVersionsAt(locale, slug)}>{t('pageText.earlier')}</Link>
+      </p>
     </footer>
   )
 }

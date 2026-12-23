@@ -69,13 +69,13 @@ export function PagePublish({
   const { locale, t } = useI18n()
   const { slug, title } = page
   const today = useToday()
-  const nextSeason = `${String(Number(today.slice(0, 4)) + 1)}-01-01`
-  const inSeason = useChangesInSeason(slug, today)
-  /* What the writer chose, or nothing while he has not: then a rulebook changed in its season begins at the next one. */
+  /* The day the server offers: a rulebook changed in its season begins at the next one. Today, or none, is „at once”. */
+  const suggested = draft.suggestedFrom !== null && draft.suggestedFrom > today ? draft.suggestedFrom : null
+  /* What the writer chose, or nothing while he has not. */
   const [chosen, setChosen] = useState<'now' | 'later' | null>(null)
   const [typed, setTyped] = useState<string | null>(null)
-  const when = chosen ?? (inSeason ? 'later' : 'now')
-  const field = typed ?? (inSeason ? fieldDate(nextSeason) : '')
+  const when = chosen ?? (suggested === null ? 'now' : 'later')
+  const field = typed ?? (suggested === null ? '' : fieldDate(suggested))
   const day = when === 'now' ? today : isoDate(field)
   const asksForAReason = useChangesInSeason(slug, day)
   const [note, setNote] = useState('')
