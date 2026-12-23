@@ -287,8 +287,11 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
   {
     file: 'pages/admin/Roster.tsx',
     how: 'says',
-    why: 'The list of the screen „Takmičari” is read through `Resource`, which says a failed read with the button that asks again. The frozen seasons follow the decision of 24.11.2026 (owner, PDL: „Kad ekran ne uspe da pročita koje su sezone zamrznute, ispod spiska sezona piše rečenica."): where `/api/frozen-seasons` failed, the window „Sve sezone” says `admin.pastSeasonsCannotBeChanged` under its list and every box but the season on sale is switched off, and so is the box of a past season in the table, held by `pages/admin/rosterScreen.test.tsx`. The empty list below is only what decides which boxes act while the read is on its way.',
-    calls: [{ shape: 'dataOr', call: 'dataOr(frozenRead, [])' }],
+    why: 'The list of the screen „Takmičari” is read through `Resource`, which says a failed read with the button that asks again. The frozen seasons follow the decision of 24.11.2026 (owner, PDL: „Kad ekran ne uspe da pročita koje su sezone zamrznute, ispod spiska sezona piše rečenica."): where `/api/frozen-seasons` failed, the window „Sve sezone” says `admin.pastSeasonsCannotBeChanged` under its list and every box but the season on sale is switched off, and so is the box of a past season in the table, held by `pages/admin/rosterScreen.test.tsx`. The empty list of them below is only what decides which boxes act while the read is on its way. The queue of the profiles is read here only for „Odobri sve” (22.12.2026), and where it failed `rosterScreen.profilesNotRead` stands over the list with the button that asks again (`Unreadable`), and the list and every number stay, as a part that failed does on „Događaji” (`eventTable.partNotRead`); held by `pages/admin/groupReviewOfCompetitors.test.tsx` („says over the list that the queue did not come”).',
+    calls: [
+      { shape: 'dataOr', call: 'dataOr(frozenRead, [])' },
+      { shape: 'dataOr', call: 'dataOr(profiles, [])' },
+    ],
   },
   {
     file: 'pages/admin/RosterOnThePage.tsx',

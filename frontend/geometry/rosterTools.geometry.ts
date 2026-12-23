@@ -10,7 +10,7 @@ import type { Answers, At } from './support/harness.ts'
  * filtera da bude ovako odvratan? Nisi ga tako crtao”; the draft `predlozi/takmicari/feedback.html`: the search,
  * „Sezona 2027 ▾” and „Import izvoda” in one row, one height, in the style of the fields of the portal).
  *
- * 1. **The search, the season, „Filteri” and the import are one height**, 36px, and the ones that share a row stand on one line (one middle).
+ * 1. **The search, the season, „Filteri”, „Odobri sve” and the import are one height**, 36px, and the ones that share a row stand on one line (one middle).
  * 2. **Each is drawn as a field of the portal**: a border of a control and the surface, never the browser's own grey.
  * 3. **The words in them keep 4.5:1** against the ground they stand on, and the season shows its ring of focus.
  * 4. **The page never scrolls sideways**, at 1280, 768 and 360.
@@ -42,6 +42,8 @@ function everyAnswer(dir = MOCK, prefix = ''): Record<string, unknown> {
 const SAMPLE: Answers = {
   ...everyAnswer(),
   '/api/frozen-seasons': [],
+  /* The biography that waits on the row of Jovana Radić, so that there is something to review. */
+  '/api/verification': [{ ...JSON.parse(readFileSync(join(MOCK, 'verification.json'), 'utf-8')).find((one: { queue: string }) => one.queue === 'profiles'), kind: 'bio', memberNumber: '000019' }],
   '/api/me': { role: 'superadmin', account: 41, membershipBasis: null },
 }
 
@@ -85,6 +87,8 @@ async function readTheTools(page: Page) {
       /* The button „Filteri” of phase 5a, between the season and the import (the draft of phase 5: „Dugme „Filteri” stoji
          gde je i danas, između izbora sezone i „Import izvoda””). */
       { name: 'the filters', at: document.querySelector('.roster-panel__button') },
+      /* „Odobri sve” (22.12.2026), beside the filters while something waits that may go into a group. */
+      { name: 'the group review', at: document.querySelector('.roster__group-review') },
       { name: 'the import', at: document.querySelector('.roster__import') },
     ]
 
@@ -172,7 +176,7 @@ for (const at of WIDTHS) {
       }
 
       if (at.width === 1280) {
-        expect(rows.length, 'at 1280 the four tools are not one row').toBe(1)
+        expect(rows.length, 'at 1280 the five tools are not one row').toBe(1)
 
         /* And the operational filters stand on the same middle as the tools beside them. */
         const filters = await page.evaluate(() => {

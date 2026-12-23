@@ -530,6 +530,51 @@
   overflow-wrap: anywhere;
 }
 
+/* A TELEPHONE WITH THE TEXT LARGE (review of PR 971, S2): a name beside its value leaves neither a column a word fits,
+   so „Ultra”, „km” and „1:45:00” broke by their letters (measured in Chrome, 360px at 200 %). Where the window is that
+   narrow the name of a fact stands over its value, as „Timovi” does it in the group review (`GroupReview.css`). Asked of
+   the window that holds the facts, in em, so a large text counts, and under the width a telephone has at the ordinary
+   text (about 19em), where the two still stand side by side; the room left over is for wider letters than these. */
+.event-work,
+.group-review,
+.event-comments__cards > .member {
+  container-type: inline-size;
+}
+
+/* Such a box does not let the room above its first paragraph pass through it, so the two windows stood 8px taller, 16px
+   at 200 %, and the group review no longer fit a screen of 1280 by 800 (review of PR 974, N2). That room is the window's. */
+.event-work > p:first-child,
+.group-review__head > p:first-child {
+  margin-block-start: 0;
+}
+
+@container (width < 16em) {
+  .event-work__facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The box of a deletion in a card of a comment stood past the window there (review of PR 970, N2): „(neobavezno)”
+     does not fit the field the card and the box left it. Their room at the sides is given to the field and the two
+     buttons, with some to spare for wider letters than these (Linux, review of PR 974); a word wider still than all of
+     that breaks by its letters and does not leave the window. */
+  .event-comments__cards .pending__item,
+  .event-comments__cards .review__reason,
+  .event-comments__cards .review__reason .button {
+    padding-inline: var(--space-4);
+  }
+
+  .event-comments__cards .review__reason label {
+    overflow-wrap: anywhere;
+  }
+
+  /* In capitals and at its own size „(NEOBAVEZNO)” is wider than that room still, so here it is written small, in the
+     size of the name it belongs to. */
+  .event-comments__cards .review__reason .field__optional {
+    font-size: inherit;
+    text-transform: none;
+  }
+}
+
 .event-work__season,
 .event-work__next {
   margin: var(--space-12) 0;
@@ -578,8 +623,7 @@
 
 .event-comments .pending__marks div,
 .event-comments .pending__marks dd,
-.event-comments__cards .pending__marks div,
-.event-comments__cards .pending__marks dd {
+.event-comments__cards .pending__marks div {
   min-inline-size: 0;
 }
 

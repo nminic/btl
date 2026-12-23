@@ -177,9 +177,28 @@ for (const at of SCREENS) {
     const window = await takmicari(page)
 
     await page.evaluate(() => {
-      const seen = { pressed: false }
+      const seen = { removedAt: -1, pressed: false, framesAtPress: -1 }
+      let frames = 0
 
       Reflect.set(window, 'atTheNextCard', seen)
+
+      const count = (): void => {
+        frames += 1
+        requestAnimationFrame(count)
+      }
+
+      requestAnimationFrame(count)
+
+      /* The frame in which the decided card left, so the press knows how many have gone since (review of PR 965, N1). */
+      new MutationObserver((changes, watch) => {
+        const left = changes.some((change) => [...change.removedNodes].some((node) => node instanceof HTMLElement && node.matches('li[tabindex]')))
+
+        if (left) {
+          seen.removedAt = frames
+          watch.disconnect()
+        }
+      }).observe(document.body, { childList: true, subtree: true })
+
       document.addEventListener(
         'focusin',
         (focused) => {
@@ -189,6 +208,7 @@ for (const at of SCREENS) {
             /* A microtask of the task that moved the focus: before any frame whatever the load, where a message heard in a later task could
                arrive two frames on and measure a gate that had already opened. */
             queueMicrotask(() => {
+              seen.framesAtPress = frames - seen.removedAt
               ;(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true }))
             })
           }
@@ -201,12 +221,22 @@ for (const at of SCREENS) {
     await window.getByRole('button', { name: /^Odobri/ }).first().click()
     await page.waitForTimeout(600)
 
-    const pressed: boolean = await page.evaluate(() => Reflect.get(Reflect.get(window, 'atTheNextCard'), 'pressed') === true)
+    const seen: { removedAt: number; pressed: boolean; framesAtPress: number } = await page.evaluate(() => {
+      const read = Reflect.get(window, 'atTheNextCard')
 
-    if (!pressed) {
+      return {
+        removedAt: Number(Reflect.get(read, 'removedAt')),
+        pressed: Reflect.get(read, 'pressed') === true,
+        framesAtPress: Number(Reflect.get(read, 'framesAtPress')),
+      }
+    })
+
+    if (!seen.pressed || seen.removedAt < 0) {
       throw notMeasured('the focus never reached a next card, so no letter was sent at it')
     }
 
+    /* The gate is two frames: a focus that came later than that would make this a case about another moment. */
+    expect(seen.framesAtPress).toBeLessThan(2)
     expect(sent).toHaveLength(1)
   })
 

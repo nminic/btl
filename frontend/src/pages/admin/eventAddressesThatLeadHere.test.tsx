@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { moderatorWith, renderAt } from '../../test/render'
 import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
+import { EVENT_TABLE_PATH, EVENT_TABLE_PROVISIONAL_PATH } from './eventTableList'
+import { needFor } from './needs'
 
 /**
  * THE OLD ADDRESSES OF THE EVENTS LEAD TO THE SCREEN „DOGAĐAJI” (the plan of 20.12.2026, „Faza 4: prelaz. Preusmerenje tri
@@ -38,6 +40,13 @@ describe('the old addresses of the events', () => {
     expect(await endsOn(from)).toBe(to)
     expect(await screen.findByRole('heading', { level: 1, name: 'Događaji' })).toBeInTheDocument()
   }, SLOW)
+
+  /* The address of phases 1 to 3 only leads on, so what a reader may open through it is what the screen allows and no walk
+     tells a missing row of `needs.ts` apart; the row is asked of the table itself (review of PR 960, phase 4, N1). */
+  it('asks of the address of phases 1 to 3 what it asks of the screen', () => {
+    expect(needFor(EVENT_TABLE_PROVISIONAL_PATH)).toEqual(needFor(EVENT_TABLE_PATH))
+    expect(needFor(EVENT_TABLE_PROVISIONAL_PATH)).toBeDefined()
+  })
 
   it('lead in the language they were read in', async () => {
     expect(await endsOn('/en/administracija/verifikacija/komentari')).toBe('/en/administracija/dogadjaji?prikaz=akcija&vrsta=komentari')
