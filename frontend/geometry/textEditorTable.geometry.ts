@@ -302,12 +302,9 @@ for (const at of SCREENS) {
 test('a table copied from a page is a table of words, and nothing of its HTML', async ({ open }) => {
   const { page, first, box } = await openEditor(open, { width: 768, text: 100 }, `Uvod\n\n${TABLE}`)
 
-  await box.getByText('Uvod').click()
-  await page.keyboard.press('End')
-
   /* What a browser puts on the clipboard for a table: its HTML, and the words of it, which are read off the
-     selection the way Chrome writes them. */
-  await page.evaluate(() => {
+     selection the way Chrome writes them. Made before the cursor goes into the text, so it moves nothing there. */
+  const copied = await page.evaluate(() => {
     const source = document.createElement('div')
 
     source.innerHTML =
@@ -315,25 +312,34 @@ test('a table copied from a page is a table of words, and nothing of its HTML', 
     document.body.append(source)
 
     const selection = getSelection()
-    const kept = selection?.getRangeAt(0).cloneRange()
 
     selection?.selectAllChildren(source)
 
+    const words = selection?.toString() ?? ''
+    const html = source.innerHTML
+
+    selection?.removeAllRanges()
+    source.remove()
+
+    return { html, words }
+  })
+
+  /* A letter first, and the paste only once the editor holds it: a paste made here has no key before it, and it is
+     the key that tells the editor where the cursor is. Without it the table once went in at the start (CI, 23.12.2026). */
+  await box.getByText('Uvod').click()
+  await page.keyboard.press('End')
+  await page.keyboard.type('X')
+  await expect(first.locator('output')).toContainText('UvodX')
+
+  await page.evaluate(({ html, words }) => {
     const data = new DataTransfer()
 
-    data.setData('text/html', source.innerHTML)
-    data.setData('text/plain', selection?.toString() ?? '')
-    source.remove()
-    selection?.removeAllRanges()
-
-    if (kept !== undefined) {
-      selection?.addRange(kept)
-    }
-
+    data.setData('text/html', html)
+    data.setData('text/plain', words)
     document
       .querySelector('[data-editor="Srpski"] .ProseMirror')
       ?.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
-  })
+  }, copied)
 
-  expect(await kept(first)).toBe(`Uvod\n\n| Klub | Broj |\n|---|---|\n| Prvi | 1/2 |\n\n${TABLE}`)
+  expect(await kept(first)).toBe(`UvodX\n\n| Klub | Broj |\n|---|---|\n| Prvi | 1/2 |\n\n${TABLE}`)
 })
