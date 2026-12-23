@@ -107,9 +107,7 @@ function withoutBars(tr: Transaction): void {
  * (`MarkdownEditor.tsx`), but the ones that take back or repeat a change that already did.
  */
 export function guarded(state: EditorState, tr: Transaction): Transaction {
-  const can = canOf(state)
-
-  if (!tr.docChanged || isHistoryTransaction(tr) || (!can.tables && !can.drawing)) {
+  if (!tr.docChanged || isHistoryTransaction(tr)) {
     return tr
   }
 

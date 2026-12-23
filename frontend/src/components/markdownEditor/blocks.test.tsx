@@ -44,7 +44,7 @@ const box = (name = 'Opis') => screen.getByRole('textbox', { name })
 const button = (name: string) => screen.getByRole('button', { name })
 const last = (spy: { mock: { calls: string[][] } }) => spy.mock.calls.at(-1)?.[0]
 const strips = () => screen.getAllByRole('group', { name: 'Redovi i kolone' })
-const drawing = () => screen.getByRole('group', { name: /^Ovde portal crta/ })
+const drawing = () => screen.getByRole('group', { name: /^Ovde portal prikazuje/ })
 
 /** The cursor put after `words`, and over them where it is asked, the way a browser tells the editor
  *  of it (`MarkdownEditor.test.tsx`). `to` is the words the selection ends after. */
@@ -344,7 +344,9 @@ describe('a table in the editor', () => {
       'Add a rowAdd a columnDelete the rowDelete the column',
     )
     expect(button('Table')).toBeVisible()
-    expect(screen.getByRole('group', { name: /^The portal draws the table of prices here/ })).toBeVisible()
+    expect(button('Move up')).toBeVisible()
+    expect(button('Move down')).toBeVisible()
+    expect(screen.getByRole('group', { name: /^The portal shows the membership price list here/ })).toBeVisible()
   })
 })
 
@@ -355,14 +357,14 @@ describe('the place of a drawing in the editor', () => {
     const { unmount } = draw({ value: TEXT, drawing: 'prices' })
 
     expect(drawing()).toHaveTextContent(
-      'Ovde portal crta tabelu cena. Ovaj deo može da se premesti, ali ne i da se obriše.',
+      'Ovde portal prikazuje cenovnik članarine. Možeš da pomeriš ovaj deo, ali ne i da ga obrišeš.',
     )
 
     unmount()
 
     const second = draw({ value: TEXT, drawing: 'ducats' })
 
-    expect(drawing()).toHaveTextContent('Ovde portal crta zid dukata.')
+    expect(drawing()).toHaveTextContent('Ovde portal prikazuje dukate.')
 
     second.unmount()
     draw({ value: TEXT })
@@ -381,12 +383,12 @@ describe('the place of a drawing in the editor', () => {
 
     expect(last(onChange)).toBe('Prvo\n\n[[gallery]]\n\nDrugo\n\nTreće')
     expect(button('Pomeri gore')).toHaveFocus()
-    expect(said()).toBe('Crtež je sada posle: Prvo')
+    expect(said()).toBe('Pomereno posle: Prvo')
 
     await user.keyboard('{Enter}')
 
     expect(last(onChange)).toBe('[[gallery]]\n\nPrvo\n\nDrugo\n\nTreće')
-    expect(said()).toBe('Crtež je sada na početku teksta.')
+    expect(said()).toBe('Pomereno na početak teksta.')
     expect(button('Pomeri gore')).toHaveAttribute('aria-disabled', 'true')
     expect(button('Pomeri gore')).toHaveFocus()
 
@@ -406,7 +408,7 @@ describe('the place of a drawing in the editor', () => {
     draw({ value: `[[gallery]]\n\n${'reč '.repeat(40)}`, drawing: 'prices' })
     await user.click(button('Pomeri dole'))
 
-    expect(at(screen.getAllByRole('status'), 0).textContent).toBe(`Crtež je sada posle: ${'reč '.repeat(15).trim()}…`)
+    expect(at(screen.getAllByRole('status'), 0).textContent).toBe(`Pomereno posle: ${'reč '.repeat(15).trim()}…`)
   })
 
   it('stays through Backspace over everything, a cut and a key, and says it cannot be deleted', async () => {
@@ -418,7 +420,7 @@ describe('the place of a drawing in the editor', () => {
 
     expect(last(onChange)).toBe('[[gallery]]')
     expect(at(screen.getAllByRole('status'), 0)).toHaveTextContent(
-      'Ovaj deo može da se premesti, ali ne i da se obriše.',
+      'Možeš da pomeriš ovaj deo, ali ne i da ga obrišeš.',
     )
 
     await user.keyboard('{Control>}a{/Control}')

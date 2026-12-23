@@ -118,6 +118,21 @@ describe('a text changed in one place', () => {
     expect(cells).toBeGreaterThan(200)
   })
 
+  it('keeps the other rows and the dashes of a table as they were set, blanks around the lines too', () => {
+    const above = '|Ime | Cena  |  \n |:--- |  ---:| \n'
+    const under = '  | drugi |  20 |\n|treći||  '
+    const state = open(`${above}|prvi  |10|\n${under}`)
+    const at: number[] = []
+
+    state.doc.descendants((node, place) => {
+      if (node.text === '10') {
+        at.push(place)
+      }
+    })
+
+    expect(writtenOf(change(state, state.tr.insertText('X', Number(at[0]))))).toBe(`${above}|prvi  | X10 |\n${under}`)
+  })
+
   it('is what it was when the change is taken back, by an undo and by hand', () => {
     for (const text of SECTIONS) {
       const state = open(text)

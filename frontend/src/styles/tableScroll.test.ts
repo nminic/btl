@@ -140,8 +140,6 @@ const TABLE = join(SRC, 'styles', 'table.css')
  * And `components/markdownEditor/schema.ts` on 23.12.2026: `table` is the name of a node
  * of the text there, beside `paragraph`. What the editor draws for that node is written in
  * `blocks.ts`, whose sheet asks for this one.
- * `components/markdownEditor/blockWords.ts` holds the sentence „The portal draws the table of
- * prices here” until the sentences move into the dictionaries, and leaves this list with them.
  *
  * By path, and a whole file at that, which is blunter than the reason: nothing
  * else in these files is checked either. A list that grows is a list worth
@@ -152,7 +150,6 @@ const NOT_A_CLASS = [
   'components/markdownText.ts',
   'components/markdownEditor/convert.ts',
   'components/markdownEditor/schema.ts',
-  'components/markdownEditor/blockWords.ts',
 ]
 
 /**

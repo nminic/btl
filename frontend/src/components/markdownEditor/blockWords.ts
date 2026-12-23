@@ -26,38 +26,38 @@ export type BlockWords = {
   after: string
 }
 
-const SR: BlockWords = {
+type New = Omit<BlockWords, 'up' | 'down'>
+
+const SR: New = {
   newTable: 'Tabela',
   strip: 'Redovi i kolone',
   addRow: 'Dodaj red',
   addColumn: 'Dodaj kolonu',
   deleteRow: 'Obriši red',
   deleteColumn: 'Obriši kolonu',
-  prices: 'Ovde portal crta tabelu cena.',
-  ducats: 'Ovde portal crta zid dukata.',
-  stays: 'Ovaj deo može da se premesti, ali ne i da se obriše.',
-  up: 'Pomeri gore',
-  down: 'Pomeri dole',
-  first: 'Crtež je sada na početku teksta.',
-  after: 'Crtež je sada posle: {words}',
+  prices: 'Ovde portal prikazuje cenovnik članarine.',
+  ducats: 'Ovde portal prikazuje dukate.',
+  stays: 'Možeš da pomeriš ovaj deo, ali ne i da ga obrišeš.',
+  first: 'Pomereno na početak teksta.',
+  after: 'Pomereno posle: {words}',
 }
 
-const EN: BlockWords = {
+const EN: New = {
   newTable: 'Table',
   strip: 'Rows and columns',
   addRow: 'Add a row',
   addColumn: 'Add a column',
   deleteRow: 'Delete the row',
   deleteColumn: 'Delete the column',
-  prices: 'The portal draws the table of prices here.',
-  ducats: 'The portal draws the wall of ducats here.',
-  stays: 'This part can be moved, but not deleted.',
-  up: 'Move up',
-  down: 'Move down',
-  first: 'The drawing is now at the start of the text.',
-  after: 'The drawing is now after: {words}',
+  prices: 'The portal shows the membership price list here.',
+  ducats: 'The portal shows the ducats here.',
+  stays: 'You can move this part, but you cannot delete it.',
+  first: 'Moved to the start of the text.',
+  after: 'Moved after: {words}',
 }
 
 export function useBlockWords(): BlockWords {
-  return useI18n().locale === 'en' ? EN : SR
+  const { locale, t } = useI18n()
+
+  return { ...(locale === 'en' ? EN : SR), up: t('admin.sponsorUp'), down: t('admin.sponsorDown') }
 }

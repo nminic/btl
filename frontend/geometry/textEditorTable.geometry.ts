@@ -71,7 +71,7 @@ const TEXT = `Uvod\n\n[[gallery]]\n\n${TABLE}\n\nIzmedju\n\n${WIDE}\n\nKraj`
 type Open = Parameters<Parameters<typeof test>[2]>[0]['open']
 
 /** The page of the editor, with `text` in both editors. */
-async function openEditor(open: Open, at: At, text = TEXT): Promise<{ page: Page; first: Locator; box: Locator }> {
+async function openEditor(open: Open, at: At, text = TEXT, drawing = 'prices'): Promise<{ page: Page; first: Locator; box: Locator }> {
   const { page } = await open(at, '/sr/pravilnik', 'main h2', { '/api/pages': PAGES })
 
   await page.route('**/the-editor/**', (route) => {
@@ -88,7 +88,7 @@ async function openEditor(open: Open, at: At, text = TEXT): Promise<{ page: Page
         })
   })
 
-  await page.goto(new URL(`/the-editor/?drawing=prices&text=${encodeURIComponent(text)}`, page.url()).href)
+  await page.goto(new URL(`/the-editor/?drawing=${drawing}&text=${encodeURIComponent(text)}`, page.url()).href)
   await settle(page, '[data-editor="Engleski"] .ProseMirror')
 
   const first = page.locator('[data-editor="Srpski"]')
@@ -114,6 +114,26 @@ const timesLeft = (editor: Locator) => editor.getAttribute('data-left')
 /** Where the focus is: the name of a button, or the class of the text. */
 const focused = (page: Page) =>
   page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '')
+
+/** The words of the drawing's place, each line of them inside its box and inside the window. */
+async function wholeIn(editor: Locator, sentence: string): Promise<void> {
+  const words = editor.locator('.md-editor__drawing-words')
+
+  await expect(words).toHaveText(sentence)
+
+  const out = await words.evaluate((element) => {
+    const range = document.createRange()
+    const box = element.closest('.md-editor__drawing')?.getBoundingClientRect() ?? new DOMRect()
+
+    range.selectNodeContents(element)
+
+    return [...range.getClientRects()].filter(
+      (line) => line.left < box.left || line.right > Math.min(box.right, innerWidth) || line.bottom > box.bottom || line.top < box.top,
+    ).length
+  })
+
+  expect(out, 'a line of the sentence is outside its box').toBe(0)
+}
 
 for (const at of SCREENS) {
   test(`a wide table scrolls in its own box, and every button is whole and can be pressed, ${label(at)}`, async ({ open }) => {
@@ -152,7 +172,9 @@ for (const at of SCREENS) {
       expect(Math.min(one.width, one.height)).toBeGreaterThanOrEqual(32)
     }
 
-    await expect(first.getByText('Ovde portal crta tabelu cena.', { exact: false })).toBeVisible()
+    /* The sentence in the place of the drawing, whole inside its box. The longer of the two is this one, and the other
+       is asked at the end, on a page of its own. */
+    await wholeIn(first, 'Ovde portal prikazuje cenovnik članarine. Možeš da pomeriš ovaj deo, ali ne i da ga obrišeš.')
 
     /* The last cell of the wide table, reached with the key: its box scrolls to it and the page does not. */
     await pressCell(first.locator('td', { hasText: 'vrednost8' }))
@@ -170,6 +192,10 @@ for (const at of SCREENS) {
     expect(last.sideways).toBe(0)
     /* The end of the words is in sight, though the padding of the cell may not be. */
     expect(last.cell - last.box, 'the cell written in is out of sight').toBeLessThanOrEqual(24)
+
+    const ducats = await openEditor(open, at, TEXT, 'ducats')
+
+    await wholeIn(ducats.first, 'Ovde portal prikazuje dukate. Možeš da pomeriš ovaj deo, ali ne i da ga obrišeš.')
   })
 
   test(`the keys of a browser write a table, leave it both ways and never leave the editor on the way, ${label(at)}`, async ({ open }) => {
