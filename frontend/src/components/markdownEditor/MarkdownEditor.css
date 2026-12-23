@@ -141,21 +141,13 @@
   gap: var(--space-6);
 }
 
+/* A tool with a word in place of a symbol: as high as its lines, which at 200% text may be two. */
 .md-editor__act {
+  block-size: auto;
   min-block-size: 2.25rem;
   padding: var(--space-4) var(--space-8);
-  font: inherit;
   font-size: 0.88rem;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-4);
-  cursor: pointer;
-}
-
-.md-editor__act[aria-disabled='true'] {
-  color: var(--text-muted);
-  cursor: not-allowed;
+  line-height: 1.3;
 }
 
 /* The place of a drawing: a box with a broken line around it, so it is not read as words of the text,

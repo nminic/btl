@@ -16,7 +16,17 @@ import { fromCell, fromMarkdown, isBlank, NEITHER, read, toMarkdown, type Can } 
 import { canOf, guarded, keeping, withRoomBehind, writtenOf } from './keep'
 import { mailsShown } from './mails'
 import { linkableAddress, schema } from './schema'
-import { cleared, edgeOfCell, enterCell, isCell, nothingInCell, overCells, step, stepOut } from './table'
+import {
+  acrossRows,
+  cleared,
+  edgeOfCell,
+  enterCell,
+  isCell,
+  nothingInCell,
+  overCells,
+  step,
+  type CellAt,
+} from './table'
 
 /*
  * WHAT THE BUTTONS AND THE KEYS OF THE EDITOR DO, without a screen, so each of them can be asked
@@ -382,13 +392,16 @@ export function paste(
   return { tr: upTo(fitting), dropped: text.length - fitting }
 }
 
-/** The buttons under the table the cursor is in, given the cursor (`blocks.ts`). */
-function toTheStrip(view: EditorView | undefined): boolean {
-  const first = view?.dom.querySelector<HTMLElement>('.md-editor__strip button[tabindex="0"]')
+/** The buttons under a table, given the cursor (`blocks.ts`). The first of them is asked of the table
+ *  itself and not by what is written on it: a key can arrive before the screen has said which table the
+ *  cursor is in. */
+function toTheStrip(view: EditorView | undefined, { at }: CellAt): boolean {
+  const [table] = [view?.nodeDOM(at)].filter((one) => one instanceof Element)
+  const first = table?.querySelector('button')
 
   first?.focus()
 
-  return first !== undefined && first !== null
+  return first instanceof HTMLElement
 }
 
 const beforeCell = edgeOfCell('start')
@@ -397,7 +410,7 @@ const afterCell = edgeOfCell('end')
 /** The keys of a table and of a drawing. Asked before the keys below, and none of them does a thing
  *  outside the two. */
 const IN_BLOCKS = keymap({
-  Tab: (state, dispatch, view) => step(1, () => toTheStrip(view))(state, dispatch),
+  Tab: (state, dispatch, view) => step(1, (place) => toTheStrip(view, place))(state, dispatch),
   'Shift-Tab': step(-1),
   Enter: enterCell,
   'Shift-Enter': nothingInCell,
@@ -407,8 +420,8 @@ const IN_BLOCKS = keymap({
   'Mod-Backspace': beforeCell,
   Delete: afterCell,
   'Mod-Delete': afterCell,
-  ArrowUp: (state, dispatch, view) => stepOut(-1, () => view?.endOfTextblock('up') === true)(state, dispatch),
-  ArrowDown: (state, dispatch, view) => stepOut(1, () => view?.endOfTextblock('down') === true)(state, dispatch),
+  ArrowUp: (state, dispatch, view) => acrossRows(-1, () => view?.endOfTextblock('up') === true)(state, dispatch),
+  ArrowDown: (state, dispatch, view) => acrossRows(1, () => view?.endOfTextblock('down') === true)(state, dispatch),
 })
 
 /** The keys, beside the ones every ProseMirror editor has. Tab is not one of them: outside a table it

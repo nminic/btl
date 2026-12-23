@@ -7,6 +7,7 @@ import { fromMarkdown, type Can } from './convert'
 import { canMove, DRAWING_STAYED, drawingsOf, guarded, move, writtenOf } from './keep'
 import { schema } from './schema'
 import {
+  acrossRows,
   addColumn,
   addRow,
   cellOfCursor,
@@ -17,7 +18,6 @@ import {
   insertTable,
   nothingInCell,
   step,
-  stepOut,
   type CellAt,
 } from './table'
 
@@ -277,30 +277,45 @@ describe('the keys in a table', () => {
   it('make a paragraph before a table that begins a text, behind one that is followed by another, and nowhere else', () => {
     const yes = () => true
     const two = open(`${TABLE}\n\n| treci |\n|---|\n\nPosle`)
-    const above = must(run(after(two, 'Cena'), stepOut(-1, yes)))
+    const above = must(run(after(two, 'Cena'), acrossRows(-1, yes)))
 
     expect(writtenOf(change(above, above.tr.insertText('X')))).toBe(`X\n\n${writtenOf(two)}`)
 
-    const between = must(run(after(two, '20'), stepOut(1, yes)))
+    const between = must(run(after(two, '20'), acrossRows(1, yes)))
 
     expect(writtenOf(change(between, between.tr.insertText('X')))).toBe(
       `${TABLE}\n\nX\n\n| treci |\n|---|\n\nPosle`,
     )
 
-    expect(run(after(two, 'prvi'), stepOut(-1, yes))).toBeNull()
-    expect(run(after(two, 'prvi'), stepOut(1, yes))).toBeNull()
-    expect(run(after(two, 'Cena'), stepOut(-1, () => false))).toBeNull()
-    expect(run(after(two, 'treci'), stepOut(1, yes))).toBeNull()
-    expect(run(after(two, 'Posle'), stepOut(-1, yes))).toBeNull()
-    expect(run(after(open(TEXT), 'Cena'), stepOut(-1, yes))).toBeNull()
-    expect(stepOut(-1, yes)(after(two, 'Cena'))).toBe(true)
+    expect(run(after(two, 'Cena'), acrossRows(-1, () => false))).toBeNull()
+    expect(run(after(two, 'Posle'), acrossRows(-1, yes))).toBeNull()
+    expect(acrossRows(-1, yes)(after(two, 'Cena'))).toBe(true)
+  })
+
+  it('go up and down in the column they are in, and out to the words above and under', () => {
+    const yes = () => true
+    const state = open(TEXT)
+    const typed = (from: string, by: 1 | -1) => {
+      const next = must(run(after(state, from), acrossRows(by, yes)))
+
+      return writtenOf(change(next, next.tr.insertText('X')))
+    }
+
+    expect(typed('10', -1)).toBe(TEXT.replace('Cena', 'CenaX'))
+    expect(typed('10', 1)).toBe(TEXT.replace('20', '20X'))
+    expect(typed('drugi', 1)).toBe(TEXT.replace('Posle', 'XPosle'))
+    expect(typed('Cena', -1)).toBe(TEXT.replace('Pre tabele', 'Pre tabeleX'))
+
+    for (const from of ['10', 'drugi']) {
+      expect(acrossRows(1, yes)(after(state, from)), from).toBe(true)
+    }
   })
 
   it('make one beside a drawing that is selected the same way', () => {
     const state = open(`[[gallery]]\n\n${TABLE}`)
     const selected = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 0)))
-    const above = must(run(selected, stepOut(-1, () => true)))
-    const under = must(run(selected, stepOut(1, () => true)))
+    const above = must(run(selected, acrossRows(-1, () => true)))
+    const under = must(run(selected, acrossRows(1, () => true)))
 
     expect(writtenOf(change(above, above.tr.insertText('X')))).toBe(`X\n\n[[gallery]]\n\n${TABLE}`)
     expect(writtenOf(change(under, under.tr.insertText('X')))).toBe(`[[gallery]]\n\nX\n\n${TABLE}`)

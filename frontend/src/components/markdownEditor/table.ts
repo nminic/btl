@@ -173,7 +173,7 @@ export const insertTable: Command = (state, dispatch) => {
  * adds a row, and from the first one back out of the editor, so the table is not a trap for whoever
  * has no pointer (WCAG 2.2 SC 2.1.2).
  */
-export function step(by: 1 | -1, leave?: () => boolean): Command {
+export function step(by: 1 | -1, leave?: (place: CellAt) => boolean): Command {
   return (state, dispatch) => {
     const place = cellOfCursor(state)
 
@@ -189,7 +189,7 @@ export function step(by: 1 | -1, leave?: () => boolean): Command {
     }
 
     if (next >= width * place.table.childCount) {
-      return leave?.() === true
+      return leave?.(place) === true
     }
 
     dispatch?.(goTo(state.tr, place.table, place.at, Math.floor(next / width), next % width))
@@ -232,31 +232,41 @@ export function edgeOfCell(edge: 'start' | 'end'): Command {
 }
 
 /**
- * The arrow up out of the first row, and the arrow down out of the last, where no words stand there
- * to go to: a paragraph is put there. Without it nothing could be written in front of a table that
- * begins a text, or between two of them. The same for a drawing that is selected.
+ * The arrows up and down, from the edge of the words of a cell (`atEdge`): the cell over it or under
+ * it, and out of the table from the first row and the last. Left to itself Chrome goes along the row
+ * first and reaches the next one by its first cell (measured 23.12.2026).
+ *
+ * Where no words stand outside to go to, a paragraph is put there. Without it nothing could be written
+ * in front of a table that begins a text, or between two of them. The same for a drawing that is
+ * selected.
  */
-export function stepOut(by: 1 | -1, atEdge: () => boolean): Command {
+export function acrossRows(by: 1 | -1, atEdge: () => boolean): Command {
   return (state, dispatch) => {
     const place = cellOfCursor(state)
     const { from, $from } = state.selection
     const drawing = state.selection instanceof NodeSelection && state.selection.node.type === schema.nodes.drawing
-    const index = $from.index(0)
-    const row = place === null ? 0 : by === -1 ? place.row : place.row + 1 - place.table.childCount
-    const own = state.doc.child(index)
-    const beside = state.doc.maybeChild(index + by)
 
-    if (
-      (place === null && !drawing) ||
-      row !== 0 ||
-      (beside !== null && beside.type !== schema.nodes.table && beside.type !== schema.nodes.drawing) ||
-      !atEdge()
-    ) {
+    if ((place === null && !drawing) || !atEdge()) {
       return false
     }
 
+    if (place !== null && place.table.maybeChild(place.row + by) !== null) {
+      dispatch?.(goTo(state.tr, place.table, place.at, place.row + by, place.column))
+
+      return true
+    }
+
+    const index = $from.index(0)
+    const beside = state.doc.maybeChild(index + by)
     const start = place === null ? from : place.at
-    const at = by === -1 ? start : start + own.nodeSize
+    const at = by === -1 ? start : start + state.doc.child(index).nodeSize
+
+    if (beside !== null && beside.type !== schema.nodes.table && beside.type !== schema.nodes.drawing) {
+      dispatch?.(state.tr.setSelection(Selection.near(state.doc.resolve(at), by)).scrollIntoView())
+
+      return true
+    }
+
     const tr = state.tr.insert(at, schema.nodes.paragraph.create())
 
     dispatch?.(tr.setSelection(TextSelection.create(tr.doc, at + 1)).scrollIntoView())

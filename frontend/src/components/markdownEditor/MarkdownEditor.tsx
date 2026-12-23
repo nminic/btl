@@ -33,7 +33,7 @@ import { LinkDialog } from './LinkDialog'
 import type { EditorProps } from './props'
 import { insertTable } from './table'
 import { TableIcon } from './TableIcon'
-import { useBlockWords } from './words'
+import { useBlockWords } from './blockWords'
 import 'prosemirror-view/style/prosemirror.css'
 import './MarkdownEditor.css'
 

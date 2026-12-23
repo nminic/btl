@@ -200,6 +200,8 @@ describe('every form definition in the portal', () => {
       'pages/admin/RosterWindows.tsx',
       /* The note to a member, on his profile since 28.11.2026 (it was `event/GoingToEvent.tsx`). */
       'pages/profile/WriteToMember.tsx',
+      /* The page Chrome measures a table and a drawing on, until a screen asks for them (23.12.2026). */
+      'test/editorPage.tsx',
     ])
     expect(loose).toEqual([])
 

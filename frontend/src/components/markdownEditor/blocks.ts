@@ -4,7 +4,7 @@ import type { NodeViewConstructor } from 'prosemirror-view'
 import '../../styles/table.css'
 import { canMove, drawingsOf, move } from './keep'
 import { addColumn, addRow, cellOfCursor, deleteColumn, deleteRow, type CellAt } from './table'
-import type { BlockWords } from './words'
+import type { BlockWords } from './blockWords'
 
 /*
  * HOW A TABLE AND THE PLACE OF A DRAWING ARE SHOWN IN THE EDITOR, with the buttons that belong to
@@ -107,7 +107,7 @@ export function blocksShown(words: () => BlockWords, say: (sentence: string) => 
     }
     const refused = (deletes: boolean) => !view.editable || (deletes && own() === null)
     const buttons = STRIP.map(({ act, deletes, change }) => {
-      const made = button('md-editor__act', () => {
+      const made = button('md-editor__tool md-editor__act', () => {
         const at = Number(getPos())
 
         if (refused(deletes)) {
@@ -168,6 +168,9 @@ export function blocksShown(words: () => BlockWords, say: (sentence: string) => 
           return
         }
 
+        /* The cursor goes to the text first: the button it is on is about to be taken away with its
+           block, and a browser tells the editor of that as of somebody leaving it for nothing. */
+        view.focus()
         view.dispatch(after.tr)
 
         /* The block is drawn anew where it stands now, and the cursor goes back to the button that
