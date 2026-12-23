@@ -653,11 +653,15 @@ describe('the place of a drawing', () => {
     expect(writtenOf(change(wide, over_?.tr ?? wide.tr))).toBe('Prvo\n\n[[gallery]]\n\nDrugo\n\nTreće')
   })
 
-  it('moves back with an undo, to the letter and without the words typed before it, and again with a redo', () => {
-    const typed = change(open(WITH), open(WITH).tr.insertText('X', 1))
-    const moved = change(typed, move(typed, Number(drawingsOf(typed.doc)[0]), -1)?.tr ?? typed.tr)
+  it('moves back with an undo, to the letter and with the words typed before it kept, and again with a redo', () => {
+    /* Written right beside the place it stands in, a moment before it moved: the one place where the history would
+       take the two for one. */
+    const [at = 0] = drawingsOf(open(WITH).doc)
+    const typed = change(open(WITH), open(WITH).tr.insertText('X', at - 1))
+    const moved = change(typed, move(typed, at + 1, -1)?.tr ?? typed.tr)
 
-    expect(writtenOf(must(run(moved, undo)))).toBe(`X${WITH}`)
+    expect(writtenOf(typed)).not.toBe(WITH)
+    expect(writtenOf(must(run(moved, undo)))).toBe(writtenOf(typed))
 
     const state = open(WITH)
     const done = change(state, move(state, Number(drawingsOf(state.doc)[0]), -1)?.tr ?? state.tr)

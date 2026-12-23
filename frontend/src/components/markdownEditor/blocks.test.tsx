@@ -297,6 +297,11 @@ describe('a table in the editor', () => {
 
     expect(tabbable()).toEqual(['-1', '0', '0'])
 
+    /* And Tab from its last cell, which is its only one, reaches the buttons under it and not the first there are. */
+    await user.tab()
+
+    expect(within(at(strips(), 1)).getByRole('button', { name: 'Dodaj red' })).toHaveFocus()
+
     put('prvi', null, box('Srpski'))
 
     await user.click(within(at(strips(), 0)).getByRole('button', { name: 'Obriši red' }))
