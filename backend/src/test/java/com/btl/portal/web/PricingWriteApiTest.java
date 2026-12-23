@@ -39,6 +39,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -1508,12 +1509,18 @@ class PricingWriteApiTest {
 			-,                    39,    4800,     409
 			-,                    40,    4799,     409
 			Neki raniji naziv,    40,    4800,     409
+			CAPITALS,             40,    4800,     409
 			""")
 	void aSaveIsRefusedWhenTheRowIsNotWhatTheScreenShowed(String label, String eur, String rsd, int status)
 			throws Exception {
 		Map<String, Object> was = rowOf(ACTED);
-		String seen = "{\"label\":\"" + ("-".equals(label) ? nameOf(ACTED) : label) + "\",\"eur\":" + eur
-				+ ",\"rsd\":" + rsd + "}";
+		/* „CAPITALS” is the name of the row in another case and nothing else. */
+		String shown = switch (label) {
+			case "-" -> nameOf(ACTED);
+			case "CAPITALS" -> nameOf(ACTED).toUpperCase(Locale.ROOT);
+			default -> label;
+		};
+		String seen = "{\"label\":\"" + shown + "\",\"eur\":" + eur + ",\"rsd\":" + rsd + "}";
 
 		MockHttpServletResponse answered = send(ACTED, "{\"label\":\"" + NEW_LABEL
 				+ "\",\"eur\":41,\"rsd\":4900,\"seen\":" + seen + "}");
