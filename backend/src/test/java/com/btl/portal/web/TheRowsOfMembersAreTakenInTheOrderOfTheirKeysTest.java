@@ -129,6 +129,10 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 
 	private final List<String> emails = new ArrayList<>();
 
+	private final List<Long> teams = new ArrayList<>();
+
+	private final List<String> events = new ArrayList<>();
+
 	private int issued;
 
 	private String cookie;
@@ -137,9 +141,12 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 	void aCashierOverTheMembers() {
 		made.clear();
 		emails.clear();
+		teams.clear();
+		events.clear();
 		account(CASHIER, null, "moderator", NOW);
 
-		for (String right : List.of(RosterApi.PAYMENTS, CompetitorApi.OVER_THE_MEMBERS)) {
+		for (String right : List.of(RosterApi.PAYMENTS, CompetitorApi.OVER_THE_MEMBERS, "queue:results", "queue:profiles",
+				"queue:comments", "queue:teams")) {
 			db.sql("insert into account_admin_right (account_id, right_code)"
 							+ " values ((select id from account where email = ?), ?)")
 					.params(CASHIER, right).update();
@@ -159,7 +166,17 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 			db.sql("delete from balance_entry where statement_line_id = ?").param(one).update();
 		}
 
+		db.sql("delete from season_frozen where season = 2027").update();
+
+		for (long team : teams) {
+			db.sql("delete from verification where team_id = ?").param(team).update();
+			db.sql("delete from team where id = ?").param(team).update();
+		}
+
 		for (long man : made) {
+			db.sql("delete from team where founder_id = ?").param(man).update();
+			db.sql("delete from result where competitor_id = ?").param(man).update();
+			db.sql("delete from verification where competitor_id = ?").param(man).update();
 			db.sql("delete from message where to_id = ?").param(man).update();
 			db.sql("delete from balance_entry where competitor_id = ? or referred_competitor_id = ?")
 					.params(man, man).update();
@@ -180,6 +197,10 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		}
 
 		db.sql("delete from bank_statement where number = ?").param(STATEMENT).update();
+
+		for (String slug : events) {
+			db.sql("delete from btl_event where slug = ?").param(slug).update();
+		}
 
 		for (String email : emails) {
 			db.sql("delete from account_session where account_id in (select id from account where email = ?)")
@@ -262,8 +283,13 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 				.cookie(new Cookie(SessionCookie.NAME, cookie)));
 	}
 
-	/** The exact statement of {@code ResultsByTheLeagueApi#judged}, in a transaction of its own. */
-	private String aSaveOfResultsOver(long... these) {
+	/**
+	 * A WRITER THAT HOLDS BOTH AS HARD AS A MEMBER CAN BE HELD, in the order of their keys and in one statement, in a
+	 * transaction of its own. The save of a league's results was this writer until 23.12.2026 and holds them {@code for
+	 * no key update} since. It stands here for the rule and not for a route: whoever takes two members takes the
+	 * smaller key first, and a road that does not is caught by the hardest holder there can be.
+	 */
+	private String aWriterThatHoldsForUpdate(long... these) {
 		List<Long> ids = new ArrayList<>();
 
 		for (long one : these) {
@@ -468,7 +494,7 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		aPair(gone, partner);
 
 		Came came = raced(holdingTheTable("message"), () -> deletedByTheAdministration(gone),
-				() -> aSaveOfResultsOver(partner, gone));
+				() -> aWriterThatHoldsForUpdate(partner, gone));
 
 		came.assertNoDeadlock();
 		assertThat(came).isEqualTo(new Came("HTTP 204", "locked both"));
@@ -488,7 +514,7 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		aPair(partner, gone);
 
 		Came came = raced(holdingTheTable("message"), () -> deletedByTheAdministration(gone),
-				() -> aSaveOfResultsOver(partner, gone));
+				() -> aWriterThatHoldsForUpdate(partner, gone));
 
 		came.assertNoDeadlock();
 		assertThat(came).isEqualTo(new Came("HTTP 204", "locked both"));
@@ -558,7 +584,7 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		String email = "redosled-kljuceva-" + road.name().toLowerCase() + "@primer.rs";
 		account(email, gone, "competitor", Instant.parse("2026-09-01T10:00:00Z"));
 
-		Came came = raced(holdingTheRowOf(brought), () -> aSaveOfResultsOver(brought, gone),
+		Came came = raced(holdingTheRowOf(brought), () -> aWriterThatHoldsForUpdate(brought, gone),
 				() -> deleting(road, gone, email));
 
 		came.assertNoDeadlock();
@@ -768,7 +794,7 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 					() -> sent(post("/api/memberships").with(csrf()).cookie(new Cookie(SessionCookie.NAME, cookie))
 							.contentType(MediaType.APPLICATION_JSON)
 							.content("{\"competitorId\": " + brought + ", \"ground\": \"feeExempt\"}")),
-					() -> aSaveOfResultsOver(brought, referrer));
+					() -> aWriterThatHoldsForUpdate(brought, referrer));
 
 			came.assertNoDeadlock();
 			assertThat(came).isEqualTo(new Came("HTTP 201", "locked both"));
@@ -1214,5 +1240,578 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 
 		assertThat(db.sql("select count(*) from payment where competitor_id = ?").param(him).query(Long.class).single())
 				.as("nothing is booked for the one the line stopped naming").isZero();
+	}
+
+	/* ------------------------------------------------------------------------------------------------------------ */
+	/* THE ORDER OF THE TWO HALVES THEMSELVES (finding S1 of the review of PR 975)                                    */
+	/* ------------------------------------------------------------------------------------------------------------ */
+
+	/**
+	 * „RASKINI” TAKES THE TWO HALVES IN THE ORDER OF THEIR KEYS. The case holds the row of the smaller key; a writer
+	 * that holds both {@code for update} in the order of the keys queues for it first, and the break-up second. A
+	 * break-up that took the larger key first would hold it while it waited, and the writer would come for it next.
+	 */
+	@Test
+	void aBreakUpTakesTheTwoHalvesInTheOrderOfTheirKeys() throws Exception {
+		long[] two = twoHalves(TheOlder.THE_ONE_WHO_GOES, "M");
+		paired(two[0], two[1]);
+		holds2028(two[0]);
+		holds2028(two[1]);
+		account("raskid-po-redu@primer.rs", two[1], "competitor", NOW);
+		long pair = db.sql("select id from racing_pair where man_id = ?").param(two[0]).query(Long.class).single();
+
+		Came came = raced(holdingTheRowOf(two[0]), () -> aWriterThatHoldsForUpdate(two[0], two[1]),
+				() -> sent(delete("/api/pairs/" + pair).with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, sessionOf("raskid-po-redu@primer.rs")))));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("locked both", "HTTP 204"));
+	}
+
+	/** „PRIHVATI” THE SAME: the one who asked and the one who answers, in the order of their keys. */
+	@Test
+	void anAcceptedInvitationTakesTheTwoItNamesInTheOrderOfTheirKeys() throws Exception {
+		long asker = member("Poziva", "Po Redu", "M", true);
+		long answers = member("Prihvata", "Po Redu", "F", true);
+		holds2028(asker);
+		holds2028(answers);
+		account("prihvata-po-redu@primer.rs", answers, "competitor", NOW);
+		long question = db.sql("insert into pair_invite (from_id, to_id) values (?, ?) returning id")
+				.params(asker, answers).query(Long.class).single();
+
+		Came came = raced(holdingTheRowOf(asker), () -> aWriterThatHoldsForUpdate(asker, answers),
+				() -> sent(put("/api/pairs/" + question).with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, sessionOf("prihvata-po-redu@primer.rs")))
+						.contentType(MediaType.APPLICATION_JSON).content("{\"accepted\": true}")));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("locked both", "HTTP 200"));
+	}
+
+	/* ------------------------------------------------------------------------------------------------------------ */
+	/* A SAVE OF RESULTS WAITS FOR NOBODY WHO ONLY NAMES ITS MEMBERS (findings S2 and N2 of the review of PR 975)    */
+	/* ------------------------------------------------------------------------------------------------------------ */
+
+	/** A race of 2026 in the calendar, which takes a result of anybody who has a number. */
+	private long aRace(String slug) {
+		events.add(slug);
+
+		long event = db.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link)"
+						+ " values (?, 'Trka reda kljuceva', date '2026-05-01', (select id from place where rank = 1),"
+						+ " 'race', false, '', '') returning id")
+				.param(slug).query(Long.class).single();
+
+		return db.sql("insert into race (event_id, name, renamed, date, kind, limit_seconds, distance_km, ascent_m,"
+						+ " descent_m) values (?, 'Desetka reda kljuceva', false, date '2026-05-01', 'length', 0, 10.00,"
+						+ " 50, 50) returning id")
+				.param(event).query(Long.class).single();
+	}
+
+	/** The league's save itself, by its own door, over these members. */
+	private String theLeagueSavesResultsOf(long race, long... these) {
+		List<String> rows = new ArrayList<>();
+
+		for (long one : these) {
+			rows.add("{\"memberNumber\": \"" + numberOf(one) + "\", \"seconds\": 3600}");
+		}
+
+		return sent(post("/api/races/" + race + "/results").with(csrf()).cookie(new Cookie(SessionCookie.NAME, cookie))
+				.contentType(MediaType.APPLICATION_JSON).content("{\"rows\": [" + String.join(", ", rows) + "]}"));
+	}
+
+	/** A team these stand in, each since 2027, led by the first of them. */
+	private long aTeam(String name, long leader, long... others) {
+		long team = db.sql("insert into team (slug, name, bio, link, place_id, first_season, admin_id) values (?, ?, '',"
+						+ " '', (select id from place where rank = 1), 2027, ?) returning id")
+				.params(name.toLowerCase().replace(' ', '-'), name, leader).query(Long.class).single();
+		teams.add(team);
+		inTheTeam(team, leader);
+
+		for (long one : others) {
+			inTheTeam(team, one);
+		}
+
+		return team;
+	}
+
+	private void inTheTeam(long team, long member) {
+		db.sql("insert into team_membership (competitor_id, team_id, season_from) values (?, ?, 2027)")
+				.params(member, team).update();
+	}
+
+	private void theSeason2027Froze() {
+		db.sql("insert into season_frozen (season, frozen_at) values (2027, ?)").param(Timestamp.from(NOW)).update();
+	}
+
+	private String theSeason2028IsCancelledFor(long member) {
+		return sent(delete("/api/members/" + numberOf(member) + "/membership").with(csrf())
+				.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"basis\": \"feeExempt\", \"season\": 2028, \"reason\": \"recordingError\"}"));
+	}
+
+	/**
+	 * S2, THE FIRST ROAD: the season of a leader is cancelled and the next leader, whose key is the smaller, is told.
+	 * The league saves results of both meanwhile. A save that held them {@code for update} held the next leader and
+	 * waited for the one whose season goes, while the cancellation waited to name the next one in a message.
+	 */
+	@Test
+	void aCancellationThatTellsTheNextLeaderAndASaveOfResultsOverBoth() throws Exception {
+		long next = member("Sledeci", "Vodja", "M", true);
+		long leader = member("Dosadasnji", "Vodja", "M", true);
+		long race = aRace("red-kljuceva-storno-vodje");
+		aTeam("Red Storno Vodje", leader, next);
+		holds2028(next);
+		holds2028(leader);
+		theSeason2027Froze();
+
+		Came came = raced(holdingTheTable("message"), () -> theSeason2028IsCancelledFor(leader),
+				() -> theLeagueSavesResultsOf(race, next, leader));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 200", "HTTP 201"));
+		assertThat(told(next)).as("the next leader is told he leads, and of his result").hasSize(2);
+	}
+
+	/**
+	 * S2, THE SECOND ROAD: a member accepts the invitation of one team while another team's waits, and that team's
+	 * leader, whose key is the smaller, is told. The league saves results of him and of that leader meanwhile.
+	 */
+	@Test
+	void anAcceptedInvitationToATeamThatTellsAnotherLeaderAndASaveOfResultsOverBoth() throws Exception {
+		long otherLeader = member("Drugi", "Vodja", "M", true);
+		long leader = member("Prvi", "Vodja", "M", true);
+		long accepts = member("Prihvata", "Poziv Tima", "M", true);
+		long race = aRace("red-kljuceva-poziv-tima");
+		long joined = aTeam("Red Poziv Prvi", leader);
+		long missed = aTeam("Red Poziv Drugi", otherLeader);
+
+		for (long one : new long[] {otherLeader, leader, accepts}) {
+			holds2028(one);
+		}
+
+		account("prihvata-poziv-tima@primer.rs", accepts, "competitor", NOW);
+		long invitation = db.sql("insert into team_invitation (team_id, competitor_id, season) values (?, ?, 2028)"
+				+ " returning id").params(joined, accepts).query(Long.class).single();
+		db.sql("insert into team_invitation (team_id, competitor_id, season) values (?, ?, 2028)")
+				.params(missed, accepts).update();
+
+		Came came = raced(holdingTheTable("message"),
+				() -> sent(put("/api/teams/" + joined + "/invitations/" + invitation).with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, sessionOf("prihvata-poziv-tima@primer.rs")))
+						.contentType(MediaType.APPLICATION_JSON).content("{\"accepted\": true}")),
+				() -> theLeagueSavesResultsOf(race, otherLeader, accepts));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 204", "HTTP 201"));
+	}
+
+	/**
+	 * N2, THE FIRST PAIR: a question to a partner names the one who asks and then the one asked, whose key is the
+	 * smaller. The league saves results of both, and is first in the queue for the row of the one asked.
+	 */
+	@Test
+	void aQuestionToAPartnerAndASaveOfResultsOverBoth() throws Exception {
+		long asked = member("Pitana", "Za Par", "F", true);
+		long asks = member("Pita", "Za Par", "M", true);
+		long race = aRace("red-kljuceva-pitanje-za-par");
+		holds2028(asked);
+		holds2028(asks);
+		account("pita-za-par@primer.rs", asks, "competitor", NOW);
+
+		Came came = raced(holdingTheRowOf(asked), () -> theLeagueSavesResultsOf(race, asked, asks),
+				() -> sent(post("/api/pairs").with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, sessionOf("pita-za-par@primer.rs")))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"memberNumber\": \"" + numberOf(asked) + "\"}")));
+
+		came.assertNoDeadlock();
+		assertThat(came.first()).isEqualTo("HTTP 201");
+		assertThat(came.second()).startsWith("HTTP 20");
+	}
+
+	/**
+	 * THE TURN OF THE YEAR names the next leader of a team first and the other half of a pair after him, whose key is the
+	 * smaller. The league saves results of the two meanwhile. The turn is taken back at the end.
+	 */
+	@Test
+	void theTurnOfTheYearThatTellsTwoMembersAndASaveOfResultsOverBoth() throws Exception {
+		long half = member("Ostaje", "Bez Para", "F", true);
+		long next = member("Sledeci", "Od Januara", "M", true);
+		long lapsed = member("Istekla", "Clanarina", "M", true);
+		long race = aRace("red-kljuceva-prelaz-godine");
+		aTeam("Red Prelaz Godine", lapsed, next);
+		paired(lapsed, half);
+		holds2028(half);
+		holds2028(next);
+		db.sql("insert into membership (competitor_id, season, basis, decided_by, decided_by_name, decided_at)"
+						+ " values (?, 2027, 'feeExempt', (select id from account where email = ?), 'Blagajnik Probni',"
+						+ " timestamptz '2027-01-01 10:00:00+00')")
+				.params(lapsed, CASHIER).update();
+		db.sql("insert into membership (competitor_id, season, basis, decided_by, decided_by_name, decided_at)"
+						+ " values (?, 2027, 'feeExempt', (select id from account where email = ?), 'Blagajnik Probni',"
+						+ " timestamptz '2027-01-01 10:00:00+00')")
+				.params(next, CASHIER).update();
+
+		Came came = raced(holdingTheTable("message"), () -> {
+			try {
+				new TransactionTemplate(transactions).executeWithoutResult(turning -> {
+					aSeasonBegins.begin(2028);
+					turning.setRollbackOnly();
+				});
+
+				return "TURNED";
+			} catch (Exception thrown) {
+				return named(thrown);
+			}
+		}, () -> theLeagueSavesResultsOf(race, half, next));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("TURNED", "HTTP 201"));
+	}
+
+	/* ------------------------------------------------------------------------------------------------------------ */
+	/* THE MEMBER BEFORE HIS CARD IN THE QUEUE (finding N2 of the review of PR 975)                                   */
+	/* ------------------------------------------------------------------------------------------------------------ */
+
+	/** What waits for a moderator about a member, one of each kind a decision holds the card of. */
+	enum Card {
+		WORDS, A_PICTURE, A_RATING, A_RUN, A_TEAM
+	}
+
+	private long photo() {
+		return db.sql("insert into photo (media_type, byte_size, digest, crop_x, crop_y, crop_diameter) values"
+						+ " ('image/jpeg', 1000, ?, 0.3, 0.7, 0.45) returning id")
+				.param(String.format("%064x", 0xb9755L * 1_000_000 + ++issued)).query(Long.class).single();
+	}
+
+	private long waits(Card card, long member, long race) {
+		String values = " values (?, ?, 'Ceka', 'Novi opis', ";
+
+		return switch (card) {
+			case WORDS -> db.sql("insert into verification (queue, competitor_id, subject, body) values ('profiles', ?,"
+					+ " 'Ceka', 'Novi opis') returning id").param(member).query(Long.class).single();
+			case A_PICTURE -> db.sql("insert into verification (queue, competitor_id, subject, body, photo_id) values"
+					+ " ('profiles', ?, 'Ceka', '', ?) returning id").params(member, photo()).query(Long.class).single();
+			case A_RATING -> db.sql("insert into verification (queue, competitor_id, subject, body,"
+							+ " comment_submission_id)" + values + "?) returning id")
+					.params("comments", member, db.sql("insert into comment_submission (event_id, competitor_id,"
+									+ " rating_organisation, rating_value, rating_ambience, body) values ((select event_id"
+									+ " from race where id = ?), ?, 1, 1, 1, 'Novi opis') returning id")
+							.params(race, member).query(Long.class).single())
+					.query(Long.class).single();
+			case A_RUN -> db.sql("insert into verification (queue, competitor_id, subject, body, result_submission_id)"
+							+ values + "?) returning id")
+					.params("results", member, db.sql("insert into result_submission (competitor_id, race_id, race_date,"
+									+ " race_name, race_kind, event_kind, place_id, distance_km, ascent_m, descent_m, seconds,"
+									+ " link, comment) values (?, null, date '2026-05-01', 'Opisana', 'length', 'race',"
+									+ " (select id from place where rank = 1), 10.00, 50, 50, 3500,"
+									+ " 'https://primer.rs/red', '') returning id")
+							.param(member).query(Long.class).single())
+					.query(Long.class).single();
+			case A_TEAM -> db.sql("insert into verification (queue, competitor_id, subject, body, team_proposal_id,"
+							+ " raised_at)" + values + "?, timestamptz '2027-11-25 10:00:00+00') returning id")
+					.params("teams", member, db.sql("insert into team_proposal (competitor_id, name, bio, link, city,"
+									+ " country_id) values (?, 'Red Novi Tim', 'Opis', '', 'Zemun', (select id from"
+									+ " country where code = 'RS')) returning id")
+							.param(member).query(Long.class).single())
+					.query(Long.class).single();
+		};
+	}
+
+	/** The moderator's answer about the card, naming what the card shows, as the screen sends it. */
+	private String decided(Card kind, long card, boolean approved, long race) {
+		String seen = switch (kind) {
+			case WORDS -> ", \"seenText\": \"Novi opis\"";
+			case A_PICTURE -> ", \"seenPhotoId\": " + db.sql("select photo_id from verification where id = ?").param(card)
+					.query(Long.class).single() + ", \"seenCrop\": {\"x\": 0.3, \"y\": 0.7, \"size\": 0.45}";
+			case A_TEAM -> ", \"seenTeam\": {\"name\": \"Red Novi Tim\", \"city\": \"Zemun\", \"country\": \"RS\","
+					+ " \"bio\": \"Opis\", \"link\": \"\"}";
+			case A_RUN -> approved ? ", \"raceId\": " + race : "";
+			case A_RATING -> "";
+		};
+
+		return sent(post("/api/verification/" + card + "/decision").with(csrf())
+				.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"approved\": " + approved + (approved ? "" : ", \"reason\": \"Nije u redu\"") + seen + "}"));
+	}
+
+	/** The session of the member's account held, which stops his deletion once it holds him and before anything goes. */
+	private static Consumer<JdbcClient> holdingTheSessionOf(long member) {
+		return holding -> holding.sql("select id from account_session where account_id = (select id from account where"
+				+ " competitor_id = ?) for update").param(member).query(Long.class).single();
+	}
+
+	/**
+	 * THE DELETION OF A MEMBER FIRST, AND A DECISION ABOUT WHAT WAITS FOR A MODERATOR ABOUT HIM BEHIND IT. The deletion
+	 * holds him and takes his cards with him; a decision that took the card first held it and waited for him. Behind
+	 * him, the decision finds nothing left to answer and says so, and nothing of the approval is written.
+	 */
+	@ParameterizedTest
+	@CsvSource({"WORDS,true", "WORDS,false", "A_PICTURE,true", "A_PICTURE,false", "A_RATING,true", "A_RATING,false",
+			"A_RUN,true", "A_RUN,false", "A_TEAM,true", "A_TEAM,false"})
+	void theDeletionOfAMemberFirstAndADecisionAboutHisCardBehindIt(Card kind, boolean approved) throws Exception {
+		long gone = member("Ceka", "Odluku", "M", true);
+		String email = "brisanje-pa-odluka-" + kind.name().toLowerCase().replace('_', '-') + "-" + approved
+				+ "@primer.rs";
+		long race = aRace("red-kljuceva-brisanje-pa-odluka");
+		holds2028(gone);
+		account(email, gone, "competitor", NOW);
+		sessionOf(email);
+		long card = waits(kind, gone, race);
+
+		Came came = raced(holdingTheSessionOf(gone), () -> deletedByTheAdministration(gone),
+				() -> decided(kind, card, approved, race));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 204", "HTTP 409"));
+		assertThat(stands(gone)).isFalse();
+		assertThat(db.sql("select count(*) from team where name = 'Red Novi Tim'").query(Long.class).single()).isZero();
+	}
+
+	/**
+	 * AND THE DECISION FIRST, STOPPED AT THE CARD, WITH THE DELETION BEHIND IT: the decision holds the member already, so
+	 * the deletion waits for it and then takes him.
+	 */
+	@ParameterizedTest
+	@CsvSource({"WORDS,true", "WORDS,false", "A_PICTURE,true", "A_PICTURE,false", "A_RATING,true", "A_RATING,false",
+			"A_RUN,true", "A_RUN,false", "A_TEAM,true", "A_TEAM,false"})
+	void aDecisionAboutHisCardFirstAndTheDeletionOfTheMemberBehindIt(Card kind, boolean approved) throws Exception {
+		long gone = member("Ceka", "Odluku", "M", true);
+		String email = "odluka-pa-brisanje-" + kind.name().toLowerCase().replace('_', '-') + "-" + approved
+				+ "@primer.rs";
+		long race = aRace("red-kljuceva-odluka-pa-brisanje");
+		holds2028(gone);
+		account(email, gone, "competitor", NOW);
+		long card = waits(kind, gone, race);
+
+		Came came = raced(holdingTheCard(card), () -> decided(kind, card, approved, race),
+				() -> deletedByTheAdministration(gone));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 200", "HTTP 204"));
+		assertThat(stands(gone)).isFalse();
+	}
+
+	private static Consumer<JdbcClient> holdingTheCard(long card) {
+		return holding -> holding.sql("select id from verification where id = ? for update").param(card)
+				.query(Long.class).single();
+	}
+
+	/**
+	 * THE MEMBER'S OWN CHANGE OF HIS PROFILE writes his row and then the words that wait, so an approval of those words
+	 * that held the card and then came for his row was the other half of a cycle. The approval is stopped at the card
+	 * and the change comes meanwhile.
+	 */
+	@Test
+	void anApprovalOfHisWordsFirstAndHisOwnChangeOfHisProfileBehindIt() throws Exception {
+		long he = member("Menja", "Profil", "M", true);
+		holds2028(he);
+		account("menja-profil@primer.rs", he, "competitor", NOW);
+		long card = waits(Card.WORDS, he, 0);
+
+		Came came = raced(holdingTheCard(card), () -> decided(Card.WORDS, card, true, 0),
+				() -> sent(put("/api/me").with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, sessionOf("menja-profil@primer.rs")))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"bio\": \"Jos noviji opis\", \"address\": \"Nova 2\"}")));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 200", "HTTP 200"));
+		assertThat(db.sql("select bio from competitor where id = ?").param(he).query(String.class).single())
+				.as("the words that were approved are the ones the moderator read").isEqualTo("Novi opis");
+	}
+
+	/**
+	 * THE MEMBER TAKES HIS PICTURES DOWN WHILE THE ONE THAT WAITS IS BEING APPROVED: the removal writes his row and takes
+	 * the card, in the approval's order. It is stopped as the card goes, and the approval comes meanwhile and finds the
+	 * card gone.
+	 */
+	@Test
+	void theRemovalOfHisPicturesFirstAndTheApprovalOfTheOneThatWaitsBehindIt() throws Exception {
+		long he = member("Skida", "Slike", "M", true);
+		holds2028(he);
+		account("skida-slike@primer.rs", he, "competitor", NOW);
+		db.sql("update competitor set photo_id = ? where id = ?").params(photo(), he).update();
+		long card = waits(Card.A_PICTURE, he, 0);
+		db.sql("insert into verification_lock (verification_id, held_by, held_until) values (?, (select id from account"
+				+ " where email = ?), ?)").params(card, CASHIER, Timestamp.from(NOW.plusSeconds(600))).update();
+
+		Came came = raced(holding -> holding.sql("select verification_id from verification_lock where verification_id = ?"
+						+ " for update").param(card).query(Long.class).single(),
+				() -> sent(delete("/api/me/photo").with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, sessionOf("skida-slike@primer.rs")))),
+				() -> decided(Card.A_PICTURE, card, true, 0));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 200", "HTTP 409"));
+		assertThat(db.sql("select count(*) from competitor where id = ? and photo_id is not null").param(he)
+				.query(Long.class).single()).as("a picture stands after he took them down").isZero();
+	}
+
+	private long hisPublishedRating(long member, long race) {
+		return db.sql("insert into event_comment (event_id, competitor_id, who, published_at, rating_organisation,"
+						+ " rating_value, rating_ambience, body) values ((select event_id from race where id = ?), ?, 'On',"
+						+ " now(), 3, 3, 3, '') returning id")
+				.params(race, member).query(Long.class).single();
+	}
+
+	private String takesHisRatingDown(String email, long rating) {
+		return sent(delete("/api/comments/" + rating).with(csrf())
+				.cookie(new Cookie(SessionCookie.NAME, sessionOf(email))));
+	}
+
+	/**
+	 * THE MEMBER TAKES HIS RATING DOWN WHILE HIS NEWER ONE IS BEING APPROVED: he is held and then the card, in the
+	 * approval's order. The approval is stopped at the card, the deletion of the rating comes behind it, and after its
+	 * 204 nothing of his about the event is published.
+	 */
+	@Test
+	void theApprovalOfHisRatingFirstAndHisTakingItDownBehindIt() throws Exception {
+		long he = member("Skida", "Ocenu", "M", true);
+		long race = aRace("red-kljuceva-ocena-odobrenje");
+		holds2028(he);
+		account("skida-ocenu@primer.rs", he, "competitor", NOW);
+		long rating = hisPublishedRating(he, race);
+		long card = waits(Card.A_RATING, he, race);
+
+		Came came = raced(holdingTheCard(card), () -> decided(Card.A_RATING, card, true, race),
+				() -> takesHisRatingDown("skida-ocenu@primer.rs", rating));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 200", "HTTP 204"));
+		assertThat(db.sql("select count(*) from event_comment where competitor_id = ?").param(he).query(Long.class)
+				.single()).isZero();
+	}
+
+	/** AND THE TAKING DOWN FIRST, stopped as the card goes, with the approval behind it: the card is gone. */
+	@Test
+	void hisTakingHisRatingDownFirstAndTheApprovalOfTheOneThatWaitsBehindIt() throws Exception {
+		long he = member("Skida", "Ocenu", "M", true);
+		long race = aRace("red-kljuceva-ocena-skidanje");
+		holds2028(he);
+		account("skida-ocenu-prvi@primer.rs", he, "competitor", NOW);
+		long rating = hisPublishedRating(he, race);
+		long card = waits(Card.A_RATING, he, race);
+
+		Came came = raced(holding -> holding.sql("select id from event_comment where id = ? for update").param(rating)
+						.query(Long.class).single(),
+				() -> takesHisRatingDown("skida-ocenu-prvi@primer.rs", rating),
+				() -> decided(Card.A_RATING, card, true, race));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 204", "HTTP 409"));
+		assertThat(db.sql("select count(*) from event_comment where competitor_id = ?").param(he).query(Long.class)
+				.single()).isZero();
+	}
+
+	/** AND HIS DELETION WHILE HE TAKES HIS RATING DOWN, which takes him and then his cards: he finds nobody. */
+	@Test
+	void theDeletionOfAMemberFirstAndHisTakingHisRatingDownBehindIt() throws Exception {
+		long gone = member("Skida", "Ocenu", "M", true);
+		long race = aRace("red-kljuceva-ocena-brisanje");
+		holds2028(gone);
+		account("skida-ocenu-obrisan@primer.rs", gone, "competitor", NOW);
+		long rating = hisPublishedRating(gone, race);
+		waits(Card.A_RATING, gone, race);
+		String his = sessionOf("skida-ocenu-obrisan@primer.rs");
+		long another = db.sql("insert into message (to_id, from_id, from_name, subject, body) values (?, null, 'Liga',"
+				+ " 'Red', '') returning id").param(gone).query(Long.class).single();
+
+		Came came = raced(holding -> holding.sql("select id from message where id = ? for update").param(another)
+						.query(Long.class).single(),
+				() -> deletedByTheAdministration(gone),
+				() -> sent(delete("/api/comments/" + rating).with(csrf()).cookie(new Cookie(SessionCookie.NAME, his))));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 204", "HTTP 404"));
+	}
+
+	/* ------------------------------------------------------------------------------------------------------------ */
+	/* A LEADER'S SEASON IS CANCELLED WHILE THE NEXT LEADER GOES (finding N3 of the review of PR 975)                 */
+	/* ------------------------------------------------------------------------------------------------------------ */
+
+	/**
+	 * THE CANCELLATION FIRST, AND THE DELETION OF THE NEXT LEADER BEHIND IT: he is held from the cancellation's first
+	 * lines, so he is told and then goes. Told without being held, he was gone by the time the message was checked and
+	 * the cancellation answered 500 ({@code message_to_fk}).
+	 *
+	 * @param broughtHimIn whether the next leader brought the other in, so that his deletion holds the other's row too,
+	 *                     which with a cancellation that held only its own member was a deadlock
+	 */
+	@ParameterizedTest
+	@CsvSource({"true", "false"})
+	void aCancellationThatTellsTheNextLeaderFirstAndHisDeletionBehindIt(boolean broughtHimIn) throws Exception {
+		long next = member("Sledeci", "Vodja", "M", true);
+		long leader = member("Dosadasnji", "Vodja", "M", true);
+		aTeam("Red Storno I Brisanje", leader, next);
+
+		if (broughtHimIn) {
+			broughtIn(leader, next);
+		}
+
+		holds2028(next);
+		holds2028(leader);
+		theSeason2027Froze();
+
+		Came came = raced(holdingTheTable("message"), () -> theSeason2028IsCancelledFor(leader),
+				() -> deletedByTheAdministration(next));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 200", "HTTP 204"));
+	}
+
+	/**
+	 * AND THE DELETION OF THE NEXT LEADER FIRST: the cancellation waits for him, reads the team again and tells the one
+	 * who leads now that he is gone.
+	 */
+	@ParameterizedTest
+	@CsvSource({"true", "false"})
+	void theDeletionOfTheNextLeaderFirstAndACancellationBehindIt(boolean broughtHimIn) throws Exception {
+		long next = member("Sledeci", "Vodja", "M", true);
+		long leader = member("Dosadasnji", "Vodja", "M", true);
+		long third = member("Treci", "Clan", "M", true);
+		String email = "sledeci-vodja-" + broughtHimIn + "@primer.rs";
+		aTeam("Red Brisanje I Storno", leader, next, third);
+
+		if (broughtHimIn) {
+			broughtIn(leader, next);
+		}
+
+		for (long one : new long[] {next, leader, third}) {
+			holds2028(one);
+		}
+
+		account(email, next, "competitor", NOW);
+		sessionOf(email);
+		theSeason2027Froze();
+
+		Came came = raced(holdingTheSessionOf(next), () -> deletedByTheAdministration(next),
+				() -> theSeason2028IsCancelledFor(leader));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 204", "HTTP 200"));
+		assertThat(told(third)).as("the one who leads once the next one is gone").hasSize(1);
+	}
+
+	/**
+	 * THE NEXT LEADER IS HELD BEFORE THE MEMBER HIMSELF WHERE HIS KEY IS THE SMALLER. The case holds the member's row, so
+	 * the cancellation stops while it takes its members, and the deletion of the next leader, who brought him in, takes
+	 * its own two rows in the order of their keys meanwhile.
+	 */
+	@Test
+	void aCancellationStoppedWhileItTakesItsMembersAndTheDeletionOfTheOlderNextLeaderBehindIt() throws Exception {
+		long next = member("Sledeci", "Vodja", "M", true);
+		long leader = member("Dosadasnji", "Vodja", "M", true);
+		aTeam("Red Storno U Pola", leader, next);
+		broughtIn(leader, next);
+		holds2028(next);
+		holds2028(leader);
+		theSeason2027Froze();
+
+		Came came = raced(holdingTheRowOf(leader), () -> theSeason2028IsCancelledFor(leader),
+				() -> deletedByTheAdministration(next));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 200", "HTTP 204"));
 	}
 }
