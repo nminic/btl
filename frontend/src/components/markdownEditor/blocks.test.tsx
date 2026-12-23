@@ -490,8 +490,12 @@ describe('a table in the editor', () => {
     expect(asks('deleteContentForward', false)).toBe(true)
     expect(table()).not.toHaveClass('md-editor__chosen')
 
+    const cells = within(box()).getAllByRole('cell')
+
     expect(asks('deleteContentForward')).toBe(false)
     expect(table()).toHaveClass('md-editor__chosen')
+    /* Marked and not drawn again: a cell that goes away under a press is a press that opens nothing. */
+    expect(cells.every((one) => one.isConnected)).toBe(true)
     expect(onChange).not.toHaveBeenCalled()
 
     expect(asks('deleteContentForward')).toBe(false)

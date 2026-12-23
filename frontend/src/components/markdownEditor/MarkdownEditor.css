@@ -159,6 +159,28 @@
   max-width: 64rem;
 }
 
+/* A long table is many screens of a telephone, and half a screen with its keyboard open, so its two answers stay
+   at the bottom edge of what is seen. A field that takes the focus is scrolled clear of them (WCAG 2.2 SC 2.4.11).
+   Not where the text is so large that they would take half of what is left to write in: there they stand at the end. */
+@media (min-height: 20em) {
+  .prompt:has(.md-editor__grid) {
+    scroll-padding-block-end: 9rem;
+  }
+
+  .prompt__sheet:has(.md-editor__grid) .prompt__answers {
+    position: sticky;
+    /* Past the space the window keeps under its sheet, which would show what is scrolled behind them. */
+    inset-block-end: calc(-1 * var(--space-16));
+    margin-inline: calc(-1 * var(--space-20));
+    margin-block-end: calc(-1 * var(--space-20));
+    padding: var(--space-12) var(--space-20);
+    border-block-start: 1px solid var(--border);
+    border-end-start-radius: var(--radius-8);
+    border-end-end-radius: var(--radius-8);
+    background: var(--surface);
+  }
+}
+
 .md-editor__grid {
   display: flex;
   flex-direction: column;
@@ -167,9 +189,12 @@
 
 /* A row: its fields, and the cross that deletes it at its end. The fields stand beside each other where they
    fit and one under another where they do not, which on a telephone is every row, so nothing in the window
-   scrolls sideways. A line between two rows says which fields are one. */
+   scrolls sideways. A line between two rows says which fields are one. With large text on a telephone a cross
+   goes under its field too, since beside it the field would hold two letters. */
 .md-editor__row {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: flex-start;
   gap: var(--space-8);
   padding-block: var(--space-8);
@@ -178,7 +203,7 @@
 
 .md-editor__cells {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 9rem;
   flex-wrap: wrap;
   gap: var(--space-6);
   min-width: 0;
@@ -187,14 +212,16 @@
 .md-editor__cell {
   display: flex;
   flex: 1 1 10rem;
+  flex-wrap: wrap;
   align-items: flex-start;
+  justify-content: flex-end;
   gap: var(--space-4);
   min-width: 0;
 }
 
 /* As high as its words. */
 .md-editor__field.field__control {
-  flex: 1 1 auto;
+  flex: 1 1 7rem;
   min-width: 0;
   field-sizing: content;
   resize: vertical;

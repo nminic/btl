@@ -131,9 +131,16 @@ export function blocksShown(t: () => Translate, say: (sentence: string) => void,
     return {
       dom,
       update: (node) => {
-        /* Asked only with another table: a block of another kind is drawn anew. */
+        /* Asked with a table only (a block of another kind is drawn anew), and also when the one that stands here
+           is only marked as selected: drawn again then, the cell under a press is gone before the press ends, and
+           no browser calls that a click. */
+        const another = !node.eq(now)
+
         now = node
-        draw()
+
+        if (another) {
+          draw()
+        }
 
         return true
       },

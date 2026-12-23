@@ -3,20 +3,25 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
-import type { Locator, Page } from '@playwright/test'
+import type { CDPSession, Locator, Page } from '@playwright/test'
 import { build } from 'vite'
 import { SLACK, label, notMeasured, settle, test } from './support/harness.ts'
 import type { At } from './support/harness.ts'
+import { oneOf, seeded } from '../src/test/randomText.ts'
 
 /**
  * A TABLE AND THE PLACE OF A DRAWING IN THE EDITOR OF THE WRITTEN TEXTS, ASKED OF CHROME (step S2 of the plan for the
  * static pages, 23.12.2026).
  *
- * <p>What is done to a text is held by Vitest (`components/markdownEditor/table.test.ts`, `blocks.test.tsx`). Four things
+ * <p>What is done to a text is held by Vitest (`components/markdownEditor/table.test.ts`, `blocks.test.tsx`). Six things
  * only Chrome answers: that a table wider than a telephone scrolls in its own box and never the page, at the reader's
- * text and at 200%; that every button of the two is whole, in the window and large enough to press; that the keys of a
- * browser, which moves the cursor itself, go where the cases of Vitest say; and that the cursor going from the text to a
- * button inside it is not taken for somebody leaving the editor.
+ * text and at 200%; that every button of the two is whole, in the window and large enough to press; that the window a
+ * table is written in fits a telephone, also with its keyboard open; that the keys of a browser, which moves the cursor
+ * itself, go where the cases of Vitest say, and the cursor going from the text to a button inside it is not taken for
+ * somebody leaving the editor; that a finger that scrolls opens nothing; and what a browser does by itself beside a block
+ * that cannot be written in, asked by a keyboard of a telephone that presses no key. The last is where the review of PR 977
+ * found words gone that nobody selected, so it is asked of every arrangement of the two and then of anything (its own
+ * generator, which selects through the page and not through the editor).
  *
  * <p><b>No screen draws the editor with either yet</b>, so what is measured is a page of its own, `src/test/editorPage.tsx`,
  * built here with the portal's own sheets. The day a screen asks for tables, its form belongs in these cases and the page
@@ -25,6 +30,8 @@ import type { At } from './support/harness.ts'
 
 const FRONTEND = fileURLToPath(new URL('..', import.meta.url))
 const BUILT = join(tmpdir(), `btl-editor-page-${String(process.pid)}`)
+const ANDROID =
+  'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'
 const TYPES: Readonly<Record<string, string>> = { js: 'text/javascript', css: 'text/css' }
 
 test.beforeAll(async () => {
@@ -66,13 +73,31 @@ const WIDE = [
   `|${'---|'.repeat(9)}`,
   `| ${Array.from({ length: 9 }, (_, at) => `vrednost${String(at + 1)}`).join(' | ')} |`,
 ].join('\n')
+/** As long as the longest table of the written pages, thirty eight rows of four, with its longest cell. */
+const LONG = [
+  '| Mesto | Bodovi | Opis | Dodatno |',
+  '|---|---|---|---|',
+  ...Array.from({ length: 37 }, (_, at) => `| ${String(at + 1)}. mesto | ${String(at)} | ${at === 3 ? 'reč '.repeat(78).trim() : 'opis'} | x |`),
+].join('\n')
 const TEXT = `Uvod\n\n[[gallery]]\n\n${TABLE}\n\nIzmedju\n\n${WIDE}\n\nKraj`
 
 type Open = Parameters<Parameters<typeof test>[2]>[0]['open']
 
 /** The page of the editor, with `text` in both editors. */
-async function openEditor(open: Open, at: At, text = TEXT, drawing = 'prices'): Promise<{ page: Page; first: Locator; box: Locator }> {
+async function openEditor(
+  open: Open,
+  at: At,
+  text = TEXT,
+  { drawing = 'prices', phone = false } = {},
+): Promise<{ page: Page; first: Locator; box: Locator; chrome: CDPSession }> {
   const { page } = await open(at, '/sr/pravilnik', 'main h2', { '/api/pages': PAGES })
+  const chrome = await page.context().newCDPSession(page)
+
+  /* The editor asks the browser whether it is one of a telephone, and goes other ways where it is. */
+  if (phone) {
+    await chrome.send('Network.setUserAgentOverride', { userAgent: ANDROID })
+    await chrome.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+  }
 
   await page.route('**/the-editor/**', (route) => {
     const file = new URL(route.request().url()).pathname.replace(/^\/the-editor\//, '')
@@ -97,19 +122,11 @@ async function openEditor(open: Open, at: At, text = TEXT, drawing = 'prices'): 
     throw notMeasured('the page of the editor drew no table')
   }
 
-  return { page, first, box: first.getByRole('textbox') }
+  return { page, first, box: first.locator('.ProseMirror'), chrome }
 }
 
 /** What the editor holds, as it is kept. */
 const kept = (editor: Locator) => editor.locator('output').textContent()
-/** Presses a cell and waits until the editor knows the cursor is in its table: a browser says where the cursor went
- *  after the press, and a key sent in the same millisecond, as no hand sends it, finds the cursor where it was. */
-async function pressCell(cell: Locator): Promise<void> {
-  await cell.click()
-  await expect(
-    cell.locator('xpath=ancestor::*[contains(@class, "md-editor__table")]').getByRole('button', { name: 'Dodaj red' }),
-  ).toHaveAttribute('tabindex', '0')
-}
 const timesLeft = (editor: Locator) => editor.getAttribute('data-left')
 /** Where the focus is: the name of a button, or the class of the text. */
 const focused = (page: Page) =>
@@ -142,13 +159,12 @@ for (const at of SCREENS) {
     const seen = await page.evaluate(() => {
       const root = document.documentElement
       const boxes = [...document.querySelectorAll('[data-editor="Srpski"] .table-scroll')]
-      const buttons = [...document.querySelectorAll('[data-editor="Srpski"] :is(.md-editor__strip, .md-editor__drawing) button')]
+      const buttons = [...document.querySelectorAll('[data-editor="Srpski"] :is(.md-editor__table, .md-editor__drawing) button')]
 
       return {
         sideways: root.scrollWidth - root.clientWidth,
         inner: innerWidth,
         scrolls: boxes.map((box) => box.scrollWidth - box.clientWidth),
-        cells: [...document.querySelectorAll('[data-editor="Srpski"] td')].map((cell) => cell.getBoundingClientRect().width),
         buttons: buttons.map((one) => {
           const { left, right, width, height } = one.getBoundingClientRect()
 
@@ -161,8 +177,8 @@ for (const at of SCREENS) {
     expect(seen.sideways, 'the page scrolls sideways').toBeLessThanOrEqual(0)
     expect(seen.scrolls).toHaveLength(2)
     expect(seen.scrolls[1] ?? 0, 'the wide table does not scroll in its box').toBeGreaterThan(at.width >= 1280 ? -1 : 0)
-    expect(Math.min(...seen.cells), 'a cell is too narrow to write in').toBeGreaterThanOrEqual(48)
-    expect(seen.buttons).toHaveLength(10)
+    /* One for each table and two for the drawing. */
+    expect(seen.buttons).toHaveLength(4)
 
     for (const one of seen.buttons) {
       expect(one.left).toBeGreaterThanOrEqual(-SLACK)
@@ -176,83 +192,142 @@ for (const at of SCREENS) {
        is asked at the end, on a page of its own. */
     await wholeIn(first, 'Ovde portal prikazuje cenovnik članarine. Možeš da pomeriš ovaj deo, ali ne i da ga obrišeš.')
 
-    /* The last cell of the wide table, reached with the key: its box scrolls to it and the page does not. */
-    await pressCell(first.locator('td', { hasText: 'vrednost8' }))
-    await page.keyboard.press('Tab')
-    await page.keyboard.type('X')
-
-    const last = await page.evaluate(() => {
-      const cell = [...document.querySelectorAll('[data-editor="Srpski"] td')].at(-1)?.getBoundingClientRect()
-      const box = [...document.querySelectorAll('[data-editor="Srpski"] .table-scroll')].at(-1)?.getBoundingClientRect()
-
-      return { cell: cell?.right ?? 0, box: box?.right ?? 0, sideways: scrollX }
-    })
-
-    expect(await kept(first)).toContain('| vrednost9X |')
-    expect(last.sideways).toBe(0)
-    /* The end of the words is in sight, though the padding of the cell may not be. */
-    expect(last.cell - last.box, 'the cell written in is out of sight').toBeLessThanOrEqual(24)
-
-    const ducats = await openEditor(open, at, TEXT, 'ducats')
+    const ducats = await openEditor(open, at, TEXT, { drawing: 'ducats' })
 
     await wholeIn(ducats.first, 'Ovde portal prikazuje dukate. Možeš da pomeriš ovaj deo, ali ne i da ga obrišeš.')
   })
 
-  test(`the keys of a browser write a table, leave it both ways and never leave the editor on the way, ${label(at)}`, async ({ open }) => {
-    const { page, first, box } = await openEditor(open, at, `Uvod\n\n${TABLE}\n\nKraj`)
+  test(`the window of a table is whole, scrolls only down, and keeps its answers in sight over a keyboard, ${label(at)}`, async ({ open }) => {
+    const { page, first } = await openEditor(open, at, `Uvod\n\n${LONG}\n\nKraj`, { phone: at.width === 360 })
+    const sheet = page.getByRole('dialog', { name: 'Tabela u tekstu' })
 
-    await pressCell(first.locator('th', { hasText: 'Cena' }))
+    await first.locator('td').last().click()
+    await expect(sheet.getByRole('textbox', { name: 'Red 38, kolona 4' })).toBeFocused()
+
+    /* What is left of a telephone when its keyboard comes up, which it does once a field has the focus. */
+    if (at.width === 360) {
+      await page.setViewportSize({ width: 360, height: 330 })
+    }
+
+    const seen = () =>
+      page.evaluate(() => {
+        const box = (element: Element | null | undefined) => element?.getBoundingClientRect() ?? new DOMRect()
+        const prompt = document.querySelector('.prompt')
+        const all = [...document.querySelectorAll('.prompt__sheet :is(textarea, button)')]
+
+        return {
+          sideways: Math.max(...[prompt, document.documentElement].map((one) => (one?.scrollWidth ?? 0) - (one?.clientWidth ?? 0))),
+          field: box(document.activeElement),
+          answers: box(document.querySelector('.prompt__answers')),
+          sticks: getComputedStyle(document.querySelector('.prompt__answers') ?? document.body).position === 'sticky',
+          outside: all.filter((one) => box(one).left < 0 || box(one).right > innerWidth).length,
+          cut: all.filter((one) => one.scrollWidth > one.clientWidth).map((one) => `${one.id || (one.textContent ?? '')} ${String(one.scrollWidth)}/${String(one.clientWidth)}`),
+          narrow: all.filter((one) => box(one).width < (one.matches('textarea') ? 112 : 32) || box(one).height < 32).length,
+          fields: document.querySelectorAll('.prompt__sheet textarea').length,
+          inner: innerHeight,
+        }
+      })
+
+    await page.keyboard.type('Z')
+
+    const now = await seen()
+
+    expect(now.fields).toBe(38 * 4)
+    expect(now.sideways, 'the window scrolls sideways').toBeLessThanOrEqual(0)
+    expect(now.outside, 'a field or a button is outside the window').toBe(0)
+    expect(now.cut, 'the words of a field or a button are cut').toEqual([])
+    expect(now.narrow, 'a field is too narrow to write in, or a button to press').toBe(0)
+
+    /* The field that is written in is in sight and not behind the answers, which stay at the bottom edge unless the
+       text is so large that they would take half of what is left. */
+    expect(now.sticks).toBe(!(at.width === 360 && at.text === 200))
+    expect(now.field.top).toBeGreaterThanOrEqual(-SLACK)
+    /* Its middle, where the line that is written stands: a browser brings the cursor into sight, not the edge. */
+    expect((now.field.top + now.field.bottom) / 2).toBeLessThanOrEqual((now.sticks ? now.answers.top : now.inner) + SLACK)
+
+    if (now.sticks) {
+      expect(now.answers.bottom).toBeLessThanOrEqual(now.inner + SLACK)
+    }
+
+    /* From the other end too: the first field, reached by scrolling, with the answers where they were. */
+    await sheet.getByRole('textbox', { name: 'Red 1, kolona 1' }).focus()
+
+    const top = await seen()
+
+    expect(top.field.top).toBeGreaterThanOrEqual(-SLACK)
+    expect((top.field.top + top.field.bottom) / 2).toBeLessThanOrEqual((top.sticks ? top.answers.top : top.inner) + SLACK)
+
+    /* The two questions over it, whole as well. */
+    for (const [press, title] of [['Obriši tabelu', 'Obriši tabelu?'], ['Otkaži', 'Odbaciti izmene u tabeli?']] as const) {
+      await sheet.getByRole('button', { name: press }).click()
+
+      const asked = page.getByRole('dialog', { name: title })
+      const wide = await asked.evaluate((one) => ({ cut: one.scrollWidth - one.clientWidth, right: one.getBoundingClientRect().right }))
+
+      expect(wide.cut).toBeLessThanOrEqual(0)
+      expect(wide.right).toBeLessThanOrEqual(at.width)
+      await page.keyboard.press('Escape')
+      await expect(asked).toHaveCount(0)
+    }
+
+    await sheet.getByRole('button', { name: 'Upiši u tekst' }).click()
+
+    await expect(sheet).toHaveCount(0)
+    expect(await kept(first)).toBe(`Uvod\n\n${LONG.replace(/x \|$/, 'xZ |')}\n\nKraj`)
+  })
+
+  test(`the keys of a browser open the window of a table, write in it and go back to the text, ${label(at)}`, async ({ open }) => {
+    const { page, first, box } = await openEditor(open, at, `Uvod\n\n${TABLE}\n\nKraj`)
+    const sheet = page.getByRole('dialog', { name: 'Tabela u tekstu' })
+
+    /* From the words above, over the table and out to the words under it: nothing is written and nothing is lost. */
+    await box.getByText('Uvod').click()
     await page.keyboard.press('End')
+    await page.keyboard.press('ArrowDown')
+    await expect(first.locator('.md-editor__table')).toHaveClass(/ProseMirror-selectednode/)
+    await page.keyboard.press('ArrowDown')
     await page.keyboard.type('1')
-    await page.keyboard.press('Tab')
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('End')
     await page.keyboard.type('2')
-    await page.keyboard.press('Shift+Tab')
+    expect(await kept(first)).toBe(`Uvod2\n\n${TABLE}\n\n1Kraj`)
+
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(sheet).toBeVisible()
+    await page.keyboard.press('Tab')
+    expect(await focused(page)).toBe('Red 1, kolona 1')
+    await page.keyboard.press('End')
     await page.keyboard.type('3')
     await page.keyboard.press('Enter')
     await page.keyboard.type('4')
-
-    expect(await kept(first)).toBe('Uvod\n\n| Ime | Cena13 |\n|---|---|\n| prvi2 | 104 |\n| drugi | 20 |\n\nKraj')
-
-    /* The arrows of the browser itself, across the rows and out of the table. */
-    await page.keyboard.press('ArrowDown')
-    await page.keyboard.press('End')
-    await page.keyboard.type('5')
-    await page.keyboard.press('ArrowDown')
-    await page.keyboard.press('End')
-    await page.keyboard.type('6')
-
-    expect(await kept(first)).toContain('| prvi2 | 104 |\n| drugi | 205 |\n\nKraj6')
-
-    /* Out of the last cell to the buttons, through them, and out of the editor to the one after. */
-    await pressCell(first.locator('td', { hasText: '205' }))
-    await page.keyboard.press('Tab')
-
-    expect(await focused(page)).toBe('Dodaj red')
-    expect(await timesLeft(first), 'the way to a button inside the text was taken for leaving it').toBe('0')
-
-    for (const name of ['Dodaj kolonu', 'Obriši red', 'Obriši kolonu']) {
-      await page.keyboard.press('Tab')
-      expect(await focused(page)).toBe(name)
-    }
-
-    await page.keyboard.press('Tab')
-    expect(await timesLeft(first)).toBe('1')
-    expect(await focused(page)).toBe('Podebljano')
-
-    /* And back into the text, with the buttons in the other order. */
     await page.keyboard.press('Shift+Tab')
-    expect(await focused(page)).toBe('Obriši kolonu')
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Shift+Tab')
+    expect(await focused(page)).toBe('Obriši kolonu 1')
+
+    /* Round the window backwards: before its first field stand its two answers. */
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Shift+Tab')
+    expect(await focused(page)).toBe('Otkaži')
+    await page.keyboard.press('Shift+Tab')
+    expect(await focused(page)).toBe('Upiši u tekst')
     await page.keyboard.press('Enter')
 
-    expect(await kept(first)).toBe('Uvod\n\n| Ime |\n|---|\n| prvi2 |\n| drugi |\n\nKraj6')
+    await expect(sheet).toHaveCount(0)
+    expect(await kept(first)).toBe(`Uvod2\n\n${TABLE.replace('Ime', 'Ime3').replace('prvi', 'prvi4')}\n\n1Kraj`)
     await expect(box).toBeFocused()
+    expect(await timesLeft(first), 'the way to the window and back was taken for leaving the text').toBe('0')
 
-    /* Backspace at the start of a cell joins nothing, and taking a row back is one key. */
-    await page.keyboard.press('Home')
-    await page.keyboard.press('Backspace')
-    await page.keyboard.press('Control+z')
-
-    expect(await kept(first)).toContain('| drugi | 205 |')
+    /* Out of the text to the button of the table inside it, and out of the editor to the one after. */
+    await page.keyboard.press('Tab')
+    expect(await focused(page)).toBe('Izmeni tabelu')
+    expect(await timesLeft(first)).toBe('0')
+    await page.keyboard.press('Tab')
+    expect(await focused(page)).toBe('Podebljano')
+    expect(await timesLeft(first)).toBe('1')
   })
 
   test(`the place of a drawing moves with the keyboard and stays through every way of deleting, ${label(at)}`, async ({ open }) => {
@@ -299,46 +374,356 @@ for (const at of SCREENS) {
   })
 }
 
-test('what is selected past one cell never cuts a word or a row, whatever key comes after it', async ({ open }) => {
-  const ABOVE = 'Uvodni pasus iznad'
-  const { page, first, box } = await openEditor(open, { width: 768, text: 100 }, `${ABOVE}\n\n${TABLE}\n\nKraj`)
-  const words = () => page.evaluate(() => getSelection()?.toString() ?? '')
-  const cell = (name: string) => box.getByRole('cell', { name, exact: true })
+/** Whatever a keyboard of a telephone does with no key pressed, and the same asked by a key. */
+type Hand = { page: Page; chrome: CDPSession }
+const pressedAs229 = (command: string) => async ({ chrome }: Hand) => {
+  await chrome.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', windowsVirtualKeyCode: 229, key: 'Unidentified', commands: [command] })
+  await chrome.send('Input.dispatchKeyEvent', { type: 'keyUp', windowsVirtualKeyCode: 229, key: 'Unidentified' })
+}
+const DELETES: Record<string, { back: boolean; act: (hand: Hand) => Promise<void> }> = {
+  Backspace: { back: true, act: ({ page }) => page.keyboard.press('Backspace') },
+  Delete: { back: false, act: ({ page }) => page.keyboard.press('Delete') },
+  'Control+Backspace': { back: true, act: ({ page }) => page.keyboard.press('Control+Backspace') },
+  'Control+Delete': { back: false, act: ({ page }) => page.keyboard.press('Control+Delete') },
+  'a letter back with no key': { back: true, act: pressedAs229('deleteBackward') },
+  'a letter on with no key': { back: false, act: pressedAs229('deleteForward') },
+  'a word back with no key': { back: true, act: pressedAs229('deleteWordBackward') },
+}
+const WRITES: Record<string, (hand: Hand) => Promise<void>> = {
+  keys: ({ page }) => page.keyboard.type('nov'),
+  'a finished word': async ({ chrome }) => {
+    await chrome.send('Input.insertText', { text: 'nov' })
+  },
+  'a word put together': async ({ page, chrome }) => {
+    for (const text of ['n', 'no', 'nov']) {
+      await chrome.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length })
+      await page.waitForTimeout(20)
+    }
 
-  /* From the paragraph above into the last row, and an arrow down: out of the table, and not a letter of it moved. */
-  await box.getByText('Uvodni').click()
-  await cell('drugi').click({ modifiers: ['Shift'] })
-  await expect.poll(words).toContain('prvi')
-  await page.keyboard.press('ArrowDown')
-  await expect.poll(words).toBe('')
-  expect(await kept(first)).toBe(`${ABOVE}\n\n${TABLE}\n\nKraj`)
+    await chrome.send('Input.insertText', { text: 'nov' })
+  },
+}
 
-  /* And an arrow up from the head, selected from the words under the table. */
-  await box.getByText('Kraj').click()
-  await box.getByRole('columnheader', { name: 'Ime' }).click({ modifiers: ['Shift'] })
-  await expect.poll(words).toContain('prvi')
-  await page.keyboard.press('ArrowUp')
-  await expect.poll(words).toBe('')
-  expect(await kept(first)).toBe(`${ABOVE}\n\n${TABLE}\n\nKraj`)
+/** What a browser holds as selected, from one place of the words of the text to another, told the way a finger or a mouse
+ *  leaves it: to the page, and not to the editor. The places are counted among the words that are shown. */
+async function hold(page: Page, from: readonly [string, number], to: readonly [string, number] = from): Promise<void> {
+  await page.evaluate(
+    ([one, other]) => {
+      const root = document.querySelector<HTMLElement>('[data-editor="Srpski"] .ProseMirror')
+      const place = ([words, offset]: readonly [string, number]) => {
+        const walker = document.createTreeWalker(root ?? document.body, NodeFilter.SHOW_TEXT)
+        let node = walker.nextNode()
 
-  /* A cell chosen as the block it is, which is what a press with Ctrl held does: its words go and it stays, by every
-     key that deletes, and Tab goes on from it. */
-  const without = TABLE.replace('| prvi |', '| |')
+        while (node !== null && node.textContent !== words) {
+          node = walker.nextNode()
+        }
 
-  for (const press of ['Delete', 'Backspace', 'ControlOrMeta+X']) {
-    /* Elsewhere first: a second press with Ctrl on what is chosen already chooses the row around it. */
-    await box.getByText('Uvodni').click()
-    await cell('prvi').click({ modifiers: ['ControlOrMeta'] })
-    await expect(cell('prvi')).toHaveClass(/ProseMirror-selectednode/)
-    await page.keyboard.press(press)
-    await expect(first.locator('output'), press).toHaveText(`${ABOVE}\n\n${without}\n\nKraj`)
-    await page.keyboard.press('Tab')
-    await page.keyboard.type('X')
-    await expect(first.locator('output'), press).toContainText('| | 10X |')
-    await page.keyboard.press('ControlOrMeta+Z')
-    await page.keyboard.press('ControlOrMeta+Z')
-    await expect(first.locator('output'), press).toContainText('| prvi | 10 |')
+        if (node === null) {
+          throw new Error(`no words ${words}`)
+        }
+
+        return [node, offset < 0 ? words.length : offset] as const
+      }
+
+      root?.focus()
+      getSelection()?.setBaseAndExtent(...place(one), ...place(other))
+    },
+    [from, to] as const,
+  )
+  /* The editor hears of it from the browser, a moment later. No hand is faster. */
+  await page.waitForTimeout(60)
+}
+
+test('a table or a drawing beside the cursor or selected: no key and no telephone changes a word nobody selected', async ({ open }) => {
+  test.setTimeout(240_000)
+
+  const OTHER = '| Klub |\n|---|\n| Drugi |'
+  const { page, first, chrome } = await openEditor(open, { width: 360, text: 100 }, `Uvod\n\n${TABLE}`, { phone: true })
+  const base = page.url().split('?')[0] ?? ''
+  const start = async (text: string) => {
+    await page.goto(`${base}?drawing=prices&text=${encodeURIComponent(text)}`)
+    await settle(page, '[data-editor="Engleski"] .ProseMirror')
+    await first.locator('.ProseMirror').focus()
+    /* The editor takes a cursor at the very start, in its first moments, for one the browser put there itself. */
+    await page.waitForTimeout(220)
   }
+  const hand = { page, chrome }
+  const found: string[] = []
+  const expects = async (what: string, wanted: string) => {
+    await page.waitForTimeout(90)
+
+    const now = await kept(first)
+
+    if (now !== wanted) {
+      found.push(`${what}: ${JSON.stringify(now)} and not ${JSON.stringify(wanted)}`)
+    }
+  }
+
+  for (const around of [
+    [`Iznad teksta\n\n`, `\n\nIspod teksta`],
+    [``, `\n\nIspod teksta`],
+    [`Iznad teksta\n\n`, ``],
+    [`Iznad teksta\n\n${OTHER}\n\n`, `\n\nIspod teksta`],
+    [`- prva\n- Iznad teksta\n\n`, `\n\n1. Ispod teksta\n2. druga`],
+  ] as const) {
+    const [before, after] = around
+    const text = `${before}${TABLE}${after}`
+
+    for (const [name, { back, act }] of Object.entries(DELETES)) {
+      /* The table selected by a browser that holds the whole of its words: it goes, and it alone. */
+      await start(text)
+      await hold(page, ['Ime', 0], ['20', -1])
+      await act(hand)
+      /* Where the text begins with the table there is no place before it a cursor could stand in, and Chrome answers a
+         deletion with no key by doing nothing. A key takes it out, and so does its window. */
+      const nothing = before === '' && name.endsWith('with no key')
+
+      await expects(`${name} over the table of ${JSON.stringify(text)}`, nothing ? text : `${before}${after}`.replace(/\n{4}/, '\n\n').replace(/^\n\n|\n\n$/g, ''))
+
+      /* The cursor beside it: the first press changes nothing. */
+      const beside = back ? after : before
+
+      if (beside !== '' && !(before.includes(OTHER) && !back)) {
+        await start(text)
+        await hold(page, back ? ['Ispod teksta', 0] : ['Iznad teksta', -1])
+        await act(hand)
+        await expects(`${name} beside the table of ${JSON.stringify(text)}`, text)
+      }
+    }
+
+    for (const [name, act] of Object.entries(WRITES)) {
+      await start(text)
+      await hold(page, ['Ime', 0], ['20', -1])
+      await act(hand)
+      await expects(`${name} over the table of ${JSON.stringify(text)}`, `${before}${TABLE}\n\nnov${after}`)
+    }
+  }
+
+  for (const text of ['Iznad teksta\n\n[[gallery]]\n\nIspod teksta', `[[gallery]]\n\nIspod teksta`, `Iznad teksta\n\n[[gallery]]\n\n${TABLE}\n\nIspod teksta`]) {
+    for (const [name, { back, act }] of Object.entries(DELETES)) {
+      for (const [words, offset] of [['Ispod teksta', 0], ['Iznad teksta', -1]] as const) {
+        if (!text.includes(words) || back !== (offset === 0)) {
+          continue
+        }
+
+        await start(text)
+        await hold(page, [words, offset])
+        await act(hand)
+        await expects(`${name} beside ${words} in ${JSON.stringify(text)}`, text)
+      }
+    }
+  }
+
+  /* From the words above to the words under, with the table between: what is selected goes and the rest stays. */
+  for (const [name, { act }] of Object.entries(DELETES)) {
+    await start(`Iznad teksta\n\n${TABLE}\n\nIspod teksta`)
+    await hold(page, ['Iznad teksta', 6], ['Ispod teksta', 6])
+    await act(hand)
+    await expects(`${name} from words to words`, 'Iznad teksta')
+
+    /* And from a cell to the words outside it, which a browser can hold though no hand can select it: the words go, and
+       the table, of which nothing is shown as selected, stays. */
+    await start(`Iznad teksta\n\n${TABLE}\n\nIspod teksta`)
+    await hold(page, ['10', 0], ['Ispod teksta', 6])
+    await act(hand)
+    await expects(`${name} from a cell to words`, `Iznad teksta\n\n${TABLE}\n\nteksta`)
+  }
+
+  expect(found).toEqual([])
+})
+
+test('anything a hand or a telephone does over anything a browser holds changes no word that was not selected', async ({ open }) => {
+  test.setTimeout(240_000)
+
+  const { page, first, chrome } = await openEditor(open, { width: 360, text: 100 }, TEXT, { phone: true })
+  const base = page.url().split('?')[0] ?? ''
+  const found: string[] = []
+  const acts = [...Object.entries(DELETES).map(([name, { act }]) => [name, act] as const), ...Object.entries(WRITES), ['a cut', ({ page: on }: Hand) => on.keyboard.press('Control+x')] as const]
+  let done = 0
+
+  for (let seed = 1; seed <= 30 && found.length === 0; seed += 1) {
+    const random = seeded(seed * 104729)
+    const some = (many: number) => Math.floor(random() * many)
+    /* Every letter of the text once, so where each of them is afterwards is a question with one answer. */
+    let next = 0x4e00
+    const word = () => Array.from({ length: 1 + some(4) }, () => String.fromCharCode((next += 1))).join('')
+    const cells = 1 + some(3)
+    const row = () => `| ${Array.from({ length: cells }, word).join(' | ')} |`
+    const kinds = [
+      () => [row(), `|${'---|'.repeat(cells)}`, row(), row()].join('\n'),
+      () => `${word()} ${word()}`,
+      () => `## ${word()}`,
+      () => `- ${word()}\n- ${word()}`,
+      () => `1. ${word()}\n2. ${word()}`,
+    ]
+    const blocks = Array.from({ length: 2 + some(4) }, () => oneOf(random, kinds)()).toSpliced(some(3), 0, oneOf(random, kinds.slice(0, 1))())
+
+    if (random() < 0.5) {
+      blocks.splice(some(blocks.length), 0, '[[gallery]]')
+    }
+
+    /* Words at the end: over a table with none on either side Chrome puts no word together, and says so nowhere. */
+    blocks.push(word())
+    await page.goto(`${base}?drawing=prices&text=${encodeURIComponent(blocks.join('\n\n'))}`)
+    await settle(page, '[data-editor="Engleski"] .ProseMirror')
+    await first.locator('.ProseMirror').focus()
+    await page.waitForTimeout(220)
+
+    const story = [blocks.join('\n\n')]
+
+    for (let step = 0; step < 5; step += 1) {
+      const before = (await kept(first)) ?? ''
+      const [kind, one, other, place] = [random(), random(), random(), random()]
+      const held = await page.evaluate(
+        ([what, a, b, c]) => {
+          const letters = /[一-龥]/
+          const root = document.querySelector('[data-editor="Srpski"] .ProseMirror') ?? document.body
+          const all: Text[] = []
+          const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+
+          for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+            if (node instanceof Text && letters.test(node.data)) {
+              all.push(node)
+            }
+          }
+
+          const tables = [...root.querySelectorAll('table')]
+          const words = all.filter((node) => node.parentElement?.closest('table') === null)
+          const pick = <T,>(list: T[], where: number) => list[Math.floor(where * list.length)]
+          const table = pick(tables, a)
+          const inside = all.filter((node) => table?.contains(node) === true)
+          const selection = getSelection()
+          const [start, end] = what < 0.35 ? [inside[0], inside.at(-1)] : [pick(words, a), what < 0.6 ? pick(words, a) : pick(words, b)]
+
+          if (start === undefined || end === undefined || selection === null) {
+            return null
+          }
+
+          const edge = c < 0.5 ? 0 : start.data.length
+
+          selection.setBaseAndExtent(start, what < 0.35 ? 0 : edge, end, what < 0.35 ? end.data.length : what < 0.6 ? edge : c < 0.25 ? end.data.length : 0)
+
+          const range = selection.getRangeAt(0)
+
+          return {
+            empty: selection.isCollapsed,
+            letters: all.flatMap((node) =>
+              [...node.data].filter((letter, at) => letters.test(letter) && range.comparePoint(node, at) >= 0 && range.comparePoint(node, at + 1) <= 0 && range.comparePoint(node, at) === 0 && range.comparePoint(node, at + 1) === 0),
+            ),
+          }
+        },
+        [kind, one, other, place] as const,
+      )
+
+      if (held === null) {
+        break
+      }
+
+      await page.waitForTimeout(70)
+
+      const [name, act] = oneOf(random, acts)
+
+      await act({ page, chrome })
+      await page.waitForTimeout(110)
+      done += 1
+
+      const after = (await kept(first)) ?? ''
+      const of = (text: string): string[] => text.match(/[一-龥]/g) ?? []
+      const lost = of(before).filter((letter) => !after.includes(letter) && !held.letters.includes(letter))
+      const deletes = held.empty && name in DELETES
+      const inTables = of(before.split('\n').filter((line) => line.startsWith('|')).join(''))
+      const wrong = [
+        of(after).length !== new Set(of(after)).size && 'a word is there twice',
+        before.includes('[[gallery]]') && !after.includes('[[gallery]]') && 'the drawing is gone',
+        lost.some((letter) => inTables.includes(letter)) && 'a table nobody selected is gone',
+        /* With nothing selected a key that deletes takes the letter or the word beside the cursor, and no more. */
+        lost.length > (deletes ? 4 : 0) && 'words nobody selected are gone',
+        of(after).join('') !== of(before).filter((letter) => after.includes(letter)).join('') && 'words changed places',
+        name in WRITES && !after.includes('nov') && 'what was written is not there',
+      ].filter((one) => one !== false)
+
+      story.push(`${name} over ${held.empty ? 'the cursor' : held.letters.join('')}`)
+
+      if (wrong.length > 0) {
+        found.push(`${wrong.join(', ')} (seed ${String(seed)})\n${story.join('\n')}\n${after}`)
+        break
+      }
+    }
+  }
+
+  expect(found).toEqual([])
+  expect(done, 'nothing was done').toBeGreaterThan(80)
+})
+
+/** A finger put down, drawn to another place where one is asked, and lifted. */
+async function drawFinger(chrome: CDPSession, from: readonly [number, number], to = from): Promise<void> {
+  const at = (part: number) => [{ x: from[0] + (to[0] - from[0]) * part, y: from[1] + (to[1] - from[1]) * part }]
+
+  await chrome.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) })
+
+  for (const part of to === from ? [] : [0.1, 0.2, 0.4, 0.6, 0.8, 1]) {
+    await chrome.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(part) })
+  }
+
+  await chrome.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+}
+
+test('a finger that scrolls over a table opens nothing, and one that taps a cell opens its field', async ({ open }) => {
+  const { page, first, chrome } = await openEditor(open, { width: 360, text: 100 }, `Uvod\n\n${WIDE}\n\n${LONG}`, { phone: true })
+  const cell = first.locator('td', { hasText: '9. mesto' }).first()
+  const dialog = page.getByRole('dialog')
+
+  await cell.scrollIntoViewIfNeeded()
+
+  const box = (await cell.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
+  const [x, y] = [box.x + 20, box.y + box.height / 2]
+  const was = await page.evaluate(() => scrollY)
+
+  await drawFinger(chrome, [x, y], [x, y - 200])
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(was + 50)
+  await page.waitForTimeout(350)
+  await expect(dialog).toHaveCount(0)
+
+  /* Sideways, over the table that scrolls in its own box. */
+  const wide = first.locator('.table-scroll').first()
+
+  await wide.scrollIntoViewIfNeeded()
+
+  const across = (await wide.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
+
+  const [right, middle] = [across.x + across.width - 30, across.y + across.height / 2]
+
+  await drawFinger(chrome, [right, middle], [right - 150, middle])
+  await expect.poll(() => wide.evaluate((one) => one.scrollLeft)).toBeGreaterThan(50)
+  await page.waitForTimeout(350)
+  await expect(dialog).toHaveCount(0)
+
+  await cell.scrollIntoViewIfNeeded()
+
+  const now = (await cell.boundingBox()) ?? box
+
+  await drawFinger(chrome, [now.x + 20, now.y + now.height / 2])
+  await expect(page.getByRole('textbox', { name: 'Red 10, kolona 1' })).toBeFocused()
+})
+
+test('a table dragged to another text is a table there, and one put back over itself is there once', async ({ open }) => {
+  const { page, first } = await openEditor(open, { width: 1280, text: 100 }, `Uvod\n\n${TABLE}\n\nKraj`)
+  const second = page.locator('[data-editor="Engleski"]')
+
+  /* Taken by the words on both sides of it, since a press on the table itself opens its window. */
+  await first.locator('.ProseMirror').focus()
+  await page.waitForTimeout(220)
+  await hold(page, ['Uvod', 0], ['Kraj', -1])
+  await first.locator('.ProseMirror p', { hasText: 'Uvod' }).dragTo(second.locator('.ProseMirror p', { hasText: 'Kraj' }), {
+    sourcePosition: { x: 12, y: 8 },
+    targetPosition: { x: 2, y: 8 } })
+
+  await expect.poll(() => kept(second)).toMatch(/\| drugi \| 20 \|[^]*\| drugi \| 20 \|/)
+
+  const written = (await kept(second)) ?? ''
+
+  expect(written.match(/\| Ime \| Cena \|\n\|---\|---\|\n\| prvi \| 10 \|\n\| drugi \| 20 \|/g)).toHaveLength(2)
+  expect(written.match(/Uvod/g)).toHaveLength(2)
 })
 
 test('a table copied from a page is a table of words, and nothing of its HTML', async ({ open }) => {
