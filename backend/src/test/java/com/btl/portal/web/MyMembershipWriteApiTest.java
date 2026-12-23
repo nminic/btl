@@ -5,6 +5,8 @@ import com.btl.portal.domain.token.SecretToken;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -12,6 +14,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
@@ -33,6 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
  * POST /api/me/membership: A MEMBER LETTING HIMSELF IN ON HIS OWN BALANCE.
@@ -277,8 +281,14 @@ class MyMembershipWriteApiTest {
 		sessions.put(email, session);
 	}
 
+	/** The press of a member who was shown the fee of the early period, 4.200 dinars. */
 	private MockHttpServletResponse activate(String email) throws Exception {
-		MockHttpServletRequestBuilder asks = post(PATH).with(csrf());
+		return activate(email, TheFeeHeSaw.body("4200", "RSD"));
+	}
+
+	private MockHttpServletResponse activate(String email, String body) throws Exception {
+		MockHttpServletRequestBuilder asks = post(PATH).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content(body);
 
 		if (email != null) {
 			asks = asks.cookie(new Cookie(SessionCookie.NAME, sessions.get(email).secret()));
@@ -736,5 +746,194 @@ class MyMembershipWriteApiTest {
 		assertThat(db.sql("select count(*) from balance_entry where reason = 'referral'")
 						.query(Long.class).single())
 				.isEqualTo(entriesBefore);
+	}
+
+	/* ------------------------------------------------------------------------------------
+	   WHAT HE SAW AGAINST WHAT WOULD COME OFF HIS BOOK (owner, 23.12.2026)
+	   ------------------------------------------------------------------------------------ */
+
+	private void theEarlyPeriodCosts(String dinars) {
+		db.sql("update price_row set rsd = ?::numeric where key = 'early'").param(dinars).update();
+	}
+
+	/** Refused with this reason, not a member, and the book as it was. */
+	private JsonNode refusedAndNothingWasTaken(String email, String body, int status, String reason, String book)
+			throws Exception {
+
+		long him = db.sql("select competitor_id from account where email = ?").param(email).query(Long.class)
+				.single();
+		String numberBefore = numberOf(him);
+
+		MockHttpServletResponse refused = activate(email, body);
+
+		assertThat(refused.getStatus()).as(refused.getContentAsString()).isEqualTo(status);
+
+		JsonNode said = bodyOf(refused);
+		assertThat(said.path("reason").asString()).isEqualTo(reason);
+		assertThat(membershipOf(him)).as("he was let in on an amount he did not see").isEqualTo("not a member");
+		assertThat(entriesAgainst(him)).as("a line was written into his book").isZero();
+		assertThat(bookOf(him)).isEqualByComparingTo(book);
+		assertThat(numberOf(him)).as("a number was spent on a refusal").isEqualTo(numberBefore);
+
+		return said;
+	}
+
+	private String numberOf(long competitor) {
+		return db.sql("select coalesce(member_number, 'none') from competitor where id = ?").param(competitor)
+				.query(String.class).single();
+	}
+
+	private static void now(JsonNode said, String amount, String currency) {
+		assertThat(said.path("now").path("amount").decimalValue()).isEqualByComparingTo(amount);
+		assertThat(said.path("now").path("currency").asString()).isEqualTo(currency);
+	}
+
+	/**
+	 * THE FEE WENT UP, OR DOWN, BETWEEN THE LOOK AND THE PRESS: nothing is taken and the answer says what would be
+	 * now; and the same press with that amount lets him in. His 4.800 covers every figure here, so no refusal is the
+	 * balance talking, and none of the figures is his balance.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = {"4700", "3900", "4200.01"})
+	void aFeeThatMovedTakesNothingAndTheNextPressTakesTheNewOne(String moved) throws Exception {
+		theEarlyPeriodCosts(moved);
+
+		now(refusedAndNothingWasTaken(FIRST_TIMER, TheFeeHeSaw.body("4200", "RSD"), 409,
+				MyMembershipWriteApi.THE_FEE_HAS_MOVED, "4800"), moved, "RSD");
+
+		assertThat(activate(FIRST_TIMER, TheFeeHeSaw.body(moved, "RSD")).getStatus()).isEqualTo(201);
+		assertThat(bookOf(theFirstTimer)).isEqualByComparingTo(new BigDecimal("4800").subtract(new BigDecimal(moved)));
+	}
+
+	/** AND WHERE IT MOVES AGAIN BEFORE HE PRESSES AGAIN, he is refused again, with the amount that stands by then. */
+	@Test
+	void aFeeThatMovedTwiceIsRefusedTwice() throws Exception {
+		theEarlyPeriodCosts("4500");
+		now(refusedAndNothingWasTaken(FIRST_TIMER, TheFeeHeSaw.body("4200", "RSD"), 409,
+				MyMembershipWriteApi.THE_FEE_HAS_MOVED, "4800"), "4500", "RSD");
+
+		theEarlyPeriodCosts("4600");
+		now(refusedAndNothingWasTaken(FIRST_TIMER, TheFeeHeSaw.body("4500", "RSD"), 409,
+				MyMembershipWriteApi.THE_FEE_HAS_MOVED, "4800"), "4600", "RSD");
+	}
+
+	/** THE SAME AMOUNT WRITTEN ANOTHER WAY IS THE SAME AMOUNT. */
+	@ParameterizedTest
+	@ValueSource(strings = {"4200", "4200.0", "4200.00", "4.2E3"})
+	void theSameFeeWrittenAnotherWayLetsHimIn(String written) throws Exception {
+		assertThat(activate(FIRST_TIMER, TheFeeHeSaw.body(written, "RSD")).getStatus()).isEqualTo(201);
+		assertThat(bookOf(theFirstTimer)).isEqualByComparingTo("600");
+	}
+
+	/** A REQUEST THAT DOES NOT SAY WHAT HE SAW TAKES NOTHING: a screen loaded before 23.12.2026 sends the first of these. */
+	@ParameterizedTest
+	@ValueSource(strings = {"{}", "{\"seen\": null}", "{\"seen\": {}}", "{\"seen\": {\"amount\": 4200}}",
+			"{\"seen\": {\"currency\": \"RSD\"}}"})
+	void aRequestThatDoesNotSayWhatHeSawTakesNothing(String body) throws Exception {
+		assertThat(refusedAndNothingWasTaken(FIRST_TIMER, body, 400, MyMembershipWriteApi.THE_FORM_IS_NOT_COMPLETE,
+				"4800").has("now")).isFalse();
+	}
+
+	/** And a body that cannot be read, or none, is no agreement either, and it is answered in the same words. */
+	@ParameterizedTest
+	@ValueSource(strings = {"", "null", "{\"seen\": {\"amount\": 4200, \"currency\": \"USD\"}}",
+			"{\"seen\": {\"amount\": \"four\", \"currency\": \"RSD\"}}"})
+	void aBodyThatCannotBeReadTakesNothing(String body) throws Exception {
+		refusedAndNothingWasTaken(FIRST_TIMER, body, 400, MyMembershipWriteApi.THE_FORM_IS_NOT_COMPLETE, "4800");
+	}
+
+	/** THE FIGURE IS RIGHT AND THE MONEY IS NOT: compared by the figure alone, he would be let in. */
+	@Test
+	void theRightFigureInAnotherMoneyIsAnotherAmount() throws Exception {
+		now(refusedAndNothingWasTaken(FIRST_TIMER, TheFeeHeSaw.body("4200", "EUR"), 409,
+				MyMembershipWriteApi.THE_FEE_HAS_MOVED, "4800"), "4200", "RSD");
+	}
+
+	/**
+	 * HE MOVED ABROAD WITH THE PAGE OPEN. His 4.800 dinars become 40 euro and the fee 35, so the press with the
+	 * dinars he saw is refused, and the one with the euro takes 35: the fee and not the 38 a transfer from abroad
+	 * costs, because nothing is transferred.
+	 */
+	@Test
+	void aMemberWhoMovedAbroadIsAskedAboutTheEuro() throws Exception {
+		long abroad = db.sql("select geonames_id from place where rank = 1").query(Long.class).single();
+		assertThat(http.perform(put("/api/me").with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, sessions.get(FIRST_TIMER).secret()))
+						.contentType(MediaType.APPLICATION_JSON).content("{\"placeId\": " + abroad + "}"))
+				.andReturn().getResponse().getStatus()).isEqualTo(200);
+
+		now(refusedAndNothingWasTaken(FIRST_TIMER, TheFeeHeSaw.body("4200", "RSD"), 409,
+				MyMembershipWriteApi.THE_FEE_HAS_MOVED, "0"), "35", "EUR");
+
+		assertThat(activate(FIRST_TIMER, TheFeeHeSaw.body("35", "EUR")).getStatus()).isEqualTo(201);
+		assertThat(db.sql("select sum(amount) from balance_entry where competitor_id = ? and currency = 'EUR'")
+				.param(theFirstTimer).query(BigDecimal.class).single()).isEqualByComparingTo("5");
+	}
+
+	/** A JUNIOR IS ASKED ABOUT THE JUNIOR FEE, 2.400, and the price of the period is not his. */
+	@Test
+	void aJuniorIsAskedAboutTheJuniorFee() throws Exception {
+		db.sql("update competitor set birth_date = date '2014-05-05' where id = ?").param(theFirstTimer).update();
+
+		now(refusedAndNothingWasTaken(FIRST_TIMER, TheFeeHeSaw.body("4200", "RSD"), 409,
+				MyMembershipWriteApi.THE_FEE_HAS_MOVED, "4800"), "2400", "RSD");
+
+		assertThat(activate(FIRST_TIMER, TheFeeHeSaw.body("2400", "RSD")).getStatus()).isEqualTo(201);
+		assertThat(bookOf(theFirstTimer)).isEqualByComparingTo("2400");
+	}
+
+	/**
+	 * WHAT HE IS ASKED ABOUT IS THE FEE AND NOT WHAT HIS SLIP PROMISED. His invoice was first read with 3.600 on the
+	 * book, so the slip of the season takes 3.600; one more member brought in makes it 4.200, and the press takes the
+	 * whole fee.
+	 */
+	@Test
+	void theFeeIsAskedAboutAndNotThePromiseOfTheSlip() throws Exception {
+		String email = EMAIL.get(SHORT_BY_SIX_HUNDRED);
+		assertThat(invoice(email).path("fromTheBalance").path("amount").decimalValue()).isEqualByComparingTo("3600");
+		brought(idOf(SHORT_BY_SIX_HUNDRED), 1);
+
+		JsonNode shown = invoice(email);
+		assertThat(shown.path("fromTheBalance").path("amount").decimalValue()).isEqualByComparingTo("3600");
+		assertThat(shown.path("fee").path("amount").decimalValue()).isEqualByComparingTo("4200");
+
+		now(refusedAndNothingWasTaken(email, TheFeeHeSaw.body("3600", "RSD"), 409,
+				MyMembershipWriteApi.THE_FEE_HAS_MOVED, "4200"), "4200", "RSD");
+		assertThat(activate(email, TheFeeHeSaw.body("4200", "RSD")).getStatus()).isEqualTo(201);
+	}
+
+	/** THE BALANCE MOVED AND STILL COVERS THE SAME FEE: what comes off is what he saw, so he is let in. */
+	@Test
+	void aBalanceThatMovedAndStillCoversTheFeeLetsHimIn() throws Exception {
+		db.sql("delete from balance_entry where id = (select min(id) from balance_entry where competitor_id = ?)")
+				.param(theFirstTimer).update();
+		assertThat(bookOf(theFirstTimer)).isEqualByComparingTo("4200");
+
+		assertThat(activate(FIRST_TIMER).getStatus()).isEqualTo(201);
+	}
+
+	/** AND ONE THAT NO LONGER COVERS IT IS TOLD THAT, whether the book fell or the price rose over it, and never that
+	 *  the fee moved: there is no amount left to agree to. */
+	@Test
+	void aBalanceThatNoLongerCoversTheFeeIsSaidFirst() throws Exception {
+		theEarlyPeriodCosts("5000");
+		assertThat(refusedAndNothingWasTaken(FIRST_TIMER, TheFeeHeSaw.body("4200", "RSD"), 409,
+				MyMembershipWriteApi.NOT_ENOUGH, "4800").has("now")).isFalse();
+
+		theEarlyPeriodCosts("4200");
+		db.sql("delete from balance_entry where competitor_id = ? and id in (select id from balance_entry"
+						+ " where competitor_id = ? order by id limit 2)")
+				.params(theFirstTimer, theFirstTimer).update();
+		refusedAndNothingWasTaken(FIRST_TIMER, TheFeeHeSaw.body("4200", "RSD"), 409,
+				MyMembershipWriteApi.NOT_ENOUGH, "3600");
+	}
+
+	/** AND THE TWO WHO OWE NOTHING ARE TOLD THAT, whatever amount they send. */
+	@Test
+	void whoHoldsTheSeasonOrOwesNothingIsNotAskedAboutAnAmount() throws Exception {
+		assertThat(bodyOf(activate(EMAIL.get(ALREADY_IN_FOR_THIS_SEASON), "{}")).path("reason").asString())
+				.isEqualTo(MyMembershipWriteApi.ALREADY_A_MEMBER);
+		assertThat(bodyOf(activate(EMAIL.get(FREED_OF_THE_FEE), TheFeeHeSaw.body("1", "RSD"))).path("reason")
+				.asString()).isEqualTo(MyMembershipWriteApi.HE_OWES_NOTHING);
 	}
 }

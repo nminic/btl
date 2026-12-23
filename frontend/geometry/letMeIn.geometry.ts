@@ -122,4 +122,51 @@ for (const at of WIDTHS) {
     expect(seen.button.bottom).toBeLessThanOrEqual(seen.slip.top + SLACK)
     expect(seen.button.right).toBeLessThanOrEqual(at.width + SLACK)
   })
+
+  /* THE FEE MOVED BETWEEN THE LOOK AND THE PRESS (owner, 23.12.2026): the alert, the new amount and the sentence that
+     says it is new stand with the button at once, which is the most this panel ever holds. The refusal is answered here,
+     because the shared answers know no write; the amounts are the longest two the portal writes. */
+  test(`the new amount after a refusal, inside its panel and with nothing sideways, at ${label(at)}`, async ({ open }) => {
+    const { page, probe } = await open(at, ADDRESS, READY, answering(covered))
+    let refused = false
+
+    await page.route('**/api/me/membership*', (route) => {
+      if (route.request().method() === 'POST') {
+        refused = true
+
+        return route.fulfill({ status: 409, json: { reason: 'theFeeHasMoved', now: { amount: 12345.67, currency: 'RSD' } } })
+      }
+
+      return refused
+        ? route.fulfill({ status: 200, json: { ...covered, fee: dinars(12345.67), balance: dinars(23456.78) } })
+        : route.fallback()
+    })
+
+    await page.locator(READY).click()
+    await page.getByText('Ovo je nov iznos. Ako ti odgovara, pritisni dugme još jednom.').waitFor()
+
+    const seen = await page.evaluate((ready) => {
+      const panel = document.querySelector(ready)?.closest('.member__panel') ?? null
+
+      if (panel === null) {
+        throw new Error('the button is in no panel')
+      }
+
+      const p = panel.getBoundingClientRect()
+      const past = [...panel.querySelectorAll('*')].filter((one) => {
+        const { left, right } = one.getBoundingClientRect()
+
+        return left < p.left - 1 || right > p.right + 1
+      })
+
+      return {
+        alerts: panel.querySelectorAll('[role="alert"]').length,
+        past: past.map((one) => one.className),
+        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }
+    }, READY)
+
+    expect(probe.sideways).toBe(0)
+    expect(seen).toEqual({ alerts: 1, past: [], sideways: 0 })
+  })
 }

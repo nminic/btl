@@ -681,8 +681,10 @@ describe('the reasons the server can name', () => {
     ['MembershipWriteApi.java', [WHEN_ACTIVATING], 8],
     /* ADDED 25.10.2026 WITH THE BUTTON THAT LETS A MEMBER IN ON HIS OWN BALANCE (owner, 25.10.2026, PDL
        „Dugme „Aktiviraj članstvo" na „Mojoj članarini""): `POST /api/me/membership` had stood since
-       26.09.2026 with no caller. Three constants and three reasons, each answered on „Moja članarina". */
-    ['MyMembershipWriteApi.java', [WHEN_LETTING_MYSELF_IN], 3],
+       26.09.2026 with no caller. Three constants and three reasons, each answered on „Moja članarina".
+       FIVE SINCE 23.12.2026: the request says what he saw, so it can be incomplete, and what he saw can be a
+       fee that has moved. */
+    ['MyMembershipWriteApi.java', [WHEN_LETTING_MYSELF_IN], 5],
     /* THE ELEVENTH, ADDED 28.09.2026, AND IT IS HERE BECAUSE OF WHAT HAPPENED WITHOUT IT.
        `admin/activation.ts` carried two sentences saying `POST /api/payments` takes no amount and
        spends the balance by what a QR code promised. Both were true when written and both were

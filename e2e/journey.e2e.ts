@@ -429,7 +429,8 @@ test('C4 on 20.11.2027, the eve of the window: the season on sale is the running
   expect(eOwes.priceKey, 'E is asked for another row of the price list than the one in force').toBe(inForce.key)
   expect(inForce.ranking, 'the row in force on 20.11 is one with the right to rank').toBe(false)
 
-  const letIn = await a.person.send('POST', '/api/me/membership')
+  /* With the fee his screen shows, so the refusal is about the season he holds and not about an amount nobody named. */
+  const letIn = await a.person.send('POST', '/api/me/membership', { seen: hisBefore.fee })
 
   expect(letIn.status, `A was let into a season from his balance on the eve of the window: ${letIn.text.slice(0, 300)}`).toBe(409)
   expect(letIn.text, 'A was refused for another reason than holding the season on sale').toContain('alreadyAMemberOfThisSeason')
