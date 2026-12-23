@@ -83,14 +83,15 @@ export function PageEditing({
   const at = words.sections.findIndex((one) => one.key === place.key)
   const section = words.sections[at]
   /* WHERE THE FOCUS GOES ONCE THE WINDOW IS DRAWN AGAIN, when what had it is gone or has moved. */
-  const aim = useRef<string | null>(null)
+  /* State and not a ref: it is drawn together with what it points at, and an effect left over from the drawing before
+     could take a ref for its own and look for what is not there yet. */
+  const [aim, setAim] = useState<{ at: string } | null>(null)
 
   useEffect(() => {
-    if (aim.current !== null) {
-      document.getElementById(aim.current)?.focus()
-      aim.current = null
+    if (aim !== null) {
+      document.getElementById(aim.at)?.focus()
     }
-  })
+  }, [aim])
 
   const toReview = words.sections.filter((one) => !one.englishReviewed).length
   const changed = new Set(draft.changes.filter((one) => one.what === 'changed').map((one) => one.section))
@@ -116,7 +117,7 @@ export function PageEditing({
     if (await saved()) {
       onReview()
     } else {
-      aim.current = SAID
+      setAim({ at: SAID })
     }
   }
 
@@ -135,7 +136,7 @@ export function PageEditing({
       return
     }
 
-    aim.current = arrowAt(way)
+    setAim({ at: arrowAt(way) })
     change((was) => {
       const others = was.sections.filter((one) => one.key !== section.key)
 
@@ -151,7 +152,7 @@ export function PageEditing({
       ...was,
       sections: [...was.sections, { key, gallery: null, sr: empty, en: empty, englishReviewed: true, englishOrigin: 'person' }],
     }))
-    aim.current = HEADING
+    setAim({ at: HEADING })
     onPlace({ key, inside: true })
   }
 
@@ -160,7 +161,7 @@ export function PageEditing({
 
     change((was) => ({ ...was, sections: was.sections.filter((one) => one.key !== gone.key) }))
     setAsking(null)
-    aim.current = next === undefined ? 'page-add' : sectionAt(next.key)
+    setAim({ at: next === undefined ? 'page-add' : sectionAt(next.key) })
     onPlace({ key: next?.key ?? null, inside: false })
   }
 
@@ -231,7 +232,7 @@ export function PageEditing({
 
                         /* On a telephone the list gives its place to the section, and the focus goes with it. */
                         if (getComputedStyle(pressed.currentTarget).getPropertyValue('--page-editor-narrow') === '1') {
-                          aim.current = HEADING
+                          setAim({ at: HEADING })
                         }
                       }}
                     >
@@ -269,7 +270,7 @@ export function PageEditing({
                   type="button"
                   className="page-table__action page-editor__back"
                   onClick={() => {
-                    aim.current = sectionAt(section.key)
+                    setAim({ at: sectionAt(section.key) })
                     onPlace({ ...place, inside: false })
                   }}
                 >
@@ -282,7 +283,7 @@ export function PageEditing({
                   language={language}
                   work={work}
                   onRead={() => {
-                    aim.current = HEADING
+                    setAim({ at: HEADING })
                   }}
                 />
                 <div className="page-editor__acts">
@@ -329,7 +330,7 @@ export function PageEditing({
               label: t('pageEditor.backYes'),
               onChoose: () => {
                 change(withSection(section.key, () => before))
-                aim.current = HEADING
+                setAim({ at: HEADING })
                 setAsking(null)
               },
             },

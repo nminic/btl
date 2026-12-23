@@ -328,6 +328,14 @@ describe('the sections of a page', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Dodaj sekciju' })).toHaveFocus())
   })
 
+  it('need not be there at all: a draft saved without any opens, and one can be added', async () => {
+    const { user } = await write({ drafts: { [RULEBOOK]: aDraft({ sections: [] }) } })
+
+    expect(screen.queryByRole('textbox', { name: 'Naslov sekcije' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Dodaj sekciju' }))
+    expect(heading()).toHaveFocus()
+  })
+
   it('go to the one before where the last of the list is deleted', async () => {
     const { user } = await write()
 
