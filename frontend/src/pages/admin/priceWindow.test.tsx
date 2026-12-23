@@ -586,6 +586,17 @@ describe('somebody else was faster', () => {
     expect(sent()).toEqual([])
   })
 
+  it('names the season the last answer sells, and not the one of the table it was opened from', async () => {
+    const { user, window } = await open(REFERRAL, {
+      rows: theRows({ referral: { locked: true, lockMovesOn: '2028-01-01', alsoMovesSeason: null } }),
+    })
+
+    expect(await window.findByText(/^Iznos preporuke za sezonu 2027/)).toBeVisible()
+    theServer().season = 2028
+    await user.click(screen.getByRole('button', { name: 'ponoć', hidden: true }))
+    expect(await window.findByText(/^Iznos preporuke za sezonu 2028/)).toBeVisible()
+  })
+
   it('never lets the answer of the day before stand over the one of today', async () => {
     let of_yesterday: () => void = () => undefined
     const { user, window } = await open(REGULAR, {

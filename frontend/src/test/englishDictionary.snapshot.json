@@ -3346,6 +3346,7 @@
       "when": "When it can change"
     },
     "selling": "Season {season} is on sale today, under this row:",
+    "notCounted": "The prices are below. Whom a change would touch could not be loaded, so a price can be changed only once that is loaded.",
     "next": "The next row applies from {day}.",
     "everyYear": "every year, {window}",
     "wholeSeason": "the whole season, by year of birth",

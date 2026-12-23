@@ -65,7 +65,7 @@ const pale = (where: Locator): Promise<string[]> =>
       rgb
         .map((one) => one / 255)
         .map((one) => (one <= 0.04045 ? one / 12.92 : ((one + 0.055) / 1.055) ** 2.4))
-        .reduce((sum, one, at) => sum + one * [0.2126, 0.7152, 0.0722][at]!, 0)
+        .reduce((sum, one, at) => sum + one * ([0.2126, 0.7152, 0.0722][at] ?? 0), 0)
     const behind = (one: Element | null): string[] => (one === null ? ['#fff'] : [...behind(one.parentElement), getComputedStyle(one).backgroundColor])
     const out: string[] = []
     let read = 0
@@ -356,6 +356,18 @@ for (const at of EVERY) {
       await stands(sheet, name)
       await picture(page, `${name}-${named}`)
     }
+  })
+
+  test(`the prices alone, where whom they touch could not be counted, at ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, '/sr/administracija/cenovnik', READY, THE_PRICES)
+
+    await page.route('**/api/pricing/standing', (route) => route.fulfill({ status: 500, body: '' }))
+    await page.reload()
+    await expect(page.getByText(/^Cene su ispod/)).toBeVisible()
+    await picture(page, `bez-brojeva-${named}`)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'the page scrolls sideways').toBe(0)
+    await expect(page.locator('table.two-lines__table tbody tr')).toHaveCount(7)
+    expect(await pale(page.locator('main')), 'words too pale to read').toEqual([])
   })
 
   test(`the history of a row, and of one nobody changed, at ${label(at)}`, async ({ open }) => {

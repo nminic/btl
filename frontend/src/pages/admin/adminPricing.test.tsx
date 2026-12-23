@@ -1,5 +1,6 @@
 import { configure, getConfig, screen, waitFor, within } from '@testing-library/react'
 import { clearResourceCache } from '../../data/client'
+import { money } from '../../i18n/format'
 import { must } from '../../test/at'
 import { aChange, members, pricesOnTheServer, THE_DAY, theRows, type Prices } from '../../test/pricesOnTheServer'
 import { expectFrontPage, moderatorWith, renderAt } from '../../test/render'
@@ -47,6 +48,19 @@ const cellsOf = async (name: string) =>
         .filter((words) => words !== '')
         .join('|'),
     )
+/** Every row of a table, each cell by the lines in it. */
+const linesOf = (table: HTMLElement) =>
+  within(table)
+    .getAllByRole('row')
+    .map((row) =>
+      [...row.querySelectorAll('td')].map((cell) =>
+        [...cell.querySelectorAll('.two-lines__first, .two-lines__second')]
+          .map((line) => line.textContent)
+          .filter((words) => words !== '')
+          .join('|'),
+      ),
+    )
+    .filter((cells) => cells.length > 0)
 const heads = (table: HTMLElement) => within(table).getAllByRole('columnheader').map((one) => one.textContent)
 
 /** The regular row's dinars moved, the late row's euros, the season row's name; the early row nobody has touched. */
@@ -109,6 +123,8 @@ describe('the tables of the price list', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Preporuka i taksa' })).toBeVisible()
     expect(heads(table)).toEqual(['Stavka', 'Iznos', 'Kome', 'Kad se menja', 'Poslednja izmena', 'Akcije'])
     expect(within(table).getAllByRole('row')).toHaveLength(3)
+    await rowOf('Preporuka novog člana')
+    expect(linesOf(screen.getByRole('table', { name: 'Preporuka i taksa' })).map((one) => one[1]), 'the referral stands over the charge, as the heading says').toEqual(['600 RSD|5 EUR', '3 EUR|nema dinarsku cenu'])
     expect((await cellsOf('Preporuka novog člana')).slice(0, 4)).toEqual(['Preporuka novog člana|upisuje se na balans', '600 RSD|5 EUR', 'preporučiocu', 'zaključano|otvara se 1. 1. 2027.'])
     expect((await cellsOf('Taksa za obradu plaćanja')).slice(0, 4)).toEqual(['Taksa za obradu plaćanja|dodaje se uz članarinu', '3 EUR|nema dinarsku cenu', 'uplata iz inostranstva', 'uvek'])
     /* A locked amount is not an action. */
@@ -186,6 +202,40 @@ describe('reading the price list', () => {
     await user.click(await screen.findByRole('button', { name: 'Pokušaj ponovo' }))
 
     expect(await screen.findByRole('button', { name: '1. do 31. decembra' })).toBeVisible()
+  })
+
+  it('shows the prices where whom they touch could not be counted, lets nothing be changed, and gives it all back once it is', async () => {
+    let failing = true
+    const { user } = open({ answering: (path) => (failing && path === '/api/pricing/standing' ? answeredWith(500) : null) })
+
+    expect(await screen.findByText('Cene su ispod. Nije učitano koga bi izmena dotakla, pa cena može da se menja tek kad se to učita.')).toBeVisible()
+
+    const [prices, extras] = screen.getAllByRole('table')
+
+    expect(heads(must(prices, 'the prices'))).toEqual(['Period', 'Cena', 'Pravo rangiranja'])
+    expect(linesOf(must(prices, 'the prices'))).toEqual(
+      theRows()
+        .filter((one) => one.kind === 'period' || one.kind === 'level')
+        .map((one) => [one.label, `${money(must(one.rsd, one.key), 'sr')} RSD|${money(one.eur, 'sr')} EUR`, one.ranking === null ? 'Prema periodu uplate' : one.ranking ? 'Da' : 'Ne']),
+    )
+    expect(linesOf(must(extras, 'the extras')).map((one) => one[1])).toEqual(['600 RSD|5 EUR', '3 EUR'])
+    expect(screen.getAllByRole('button').filter((one) => one.closest('table') !== null)).toEqual([])
+
+    failing = false
+    await user.click(screen.getByRole('button', { name: 'Pokušaj ponovo' }))
+
+    expect(await screen.findByRole('button', { name: '1. do 31. decembra' })).toBeVisible()
+    expect(screen.queryByText(/^Cene su ispod/)).toBeNull()
+    expect(screen.getAllByRole('table')).toHaveLength(2)
+  })
+
+  it('says it once where the prices could not be read either', async () => {
+    open({ answering: (path) => (path.startsWith('/api/pricing') ? answeredWith(500) : null) })
+
+    expect(await screen.findByRole('button', { name: 'Pokušaj ponovo' })).toBeVisible()
+    await waitFor(() => expect(must(server, 'the server').asked.map((one) => one.path)).toContain('/api/pricing'))
+    expect(screen.queryByText(/^Cene su ispod/)).toBeNull()
+    expect(screen.queryByRole('table')).toBeNull()
   })
 
   it('is of whoever holds the right to it, and of no other moderator', async () => {

@@ -283,7 +283,7 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
   {
     file: 'pages/admin/AdminPricing.tsx',
     how: 'says',
-    why: 'A failure of the price list is said in place of the two tables through `Resource`, with the button that asks again (held by `pages/admin/adminPricing.test.tsx`). The first read alone is drawn by the screen itself, as the empty table.',
+    why: 'A failure of the price list is said in place of the two tables through `Resource`, with the button that asks again; the amounts alone stand under it where their own route answered, and where it did not the one sentence over them says it (held by `pages/admin/adminPricing.test.tsx`). The first read alone is drawn by the screen itself, as the empty table.',
   },
   {
     file: 'pages/admin/PriceWindow.tsx',

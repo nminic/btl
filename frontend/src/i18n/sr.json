@@ -3346,6 +3346,7 @@
       "when": "Kad se menja"
     },
     "selling": "Danas se prodaje sezona {season}, po ovom redu cenovnika:",
+    "notCounted": "Cene su ispod. Nije učitano koga bi izmena dotakla, pa cena može da se menja tek kad se to učita.",
     "next": "Od {day} važi sledeći red.",
     "everyYear": "svake godine, {window}",
     "wholeSeason": "cela sezona, po godištu",

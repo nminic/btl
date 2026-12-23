@@ -7,9 +7,9 @@ import { Resource } from '../../components/Resource'
 import { Toast } from '../../components/Toast'
 import { TwoLinesCell, TwoLinesRow, TwoLinesTable, type TwoLinesColumn } from '../../components/TwoLines'
 import { useToast } from '../../components/useToast'
-import { A_FEE, A_LEVEL, A_PERIOD, A_REFERRAL, windowOf } from '../../data/priceList'
-import type { PriceStanding, PriceStandingRow } from '../../data/types'
-import { usePriceStanding } from '../../data/useResource'
+import { A_FEE, A_LEVEL, A_PERIOD, A_REFERRAL, ofKind, windowOf } from '../../data/priceList'
+import type { Price, PriceStanding, PriceStandingRow } from '../../data/types'
+import { usePriceStanding, usePricing } from '../../data/useResource'
 import { formatShortDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { amountsOf } from './priceChange'
@@ -42,6 +42,9 @@ const EXTRAS = [
 
 /** How many grey rows stand while the list is read: rows are not added and not removed (owner, 30.07.2026). */
 const ROWS = 5
+
+/** The rows of some kinds, in the order the kinds are named: the referral stands over the charge, as its heading says. */
+const ofKinds = <T extends Price>(rows: T[], kinds: string[]): T[] => kinds.flatMap((kind) => ofKind(rows, kind))
 
 function useColumns(columns: readonly { key: string; head: string; width: number }[]): TwoLinesColumn[] {
   const { t } = useI18n()
@@ -80,6 +83,7 @@ export function AdminPricing() {
       ) : (
         <Resource state={state}>{(standing) => <ThePriceList standing={standing} say={say} />}</Resource>
       )}
+      {state.status === 'error' && <ThePricesAlone />}
 
       <Toast said={said} />
     </div>
@@ -102,6 +106,62 @@ function Waiting() {
         ))}
       </TwoLinesTable>
     </div>
+  )
+}
+
+/**
+ * THE PRICES WHERE WHOM A CHANGE TOUCHES COULD NOT BE COUNTED. The amounts are read by another route, so one member the
+ * server cannot count does not hide what everybody pays. Nothing opens from here: a price is changed only by somebody who
+ * has read whom it touches, and the button that asks again stands over the sentence.
+ */
+function ThePricesAlone() {
+  const { t } = useI18n()
+  const prices = usePricing()
+  const columns = useColumns(PRICES.slice(0, 3))
+  const extras = useColumns(EXTRAS.slice(0, 2))
+
+  /* A failure of this list as well is said once, over it. */
+  if (prices.status !== 'ready') {
+    return null
+  }
+
+  return (
+    <>
+      <p className="price-table__selling">{t('priceTable.notCounted')}</p>
+
+      <TwoLinesTable label={t('admin.pricing')} columns={columns}>
+        {ofKinds(prices.data, [A_PERIOD, A_LEVEL]).map((one) => (
+          <PriceAlone key={one.key} row={one} heads={columns} />
+        ))}
+      </TwoLinesTable>
+
+      <h2 className="price-table__heading">{t('priceTable.extras')}</h2>
+
+      <TwoLinesTable label={t('priceTable.extras')} columns={extras}>
+        {ofKinds(prices.data, [A_REFERRAL, A_FEE]).map((one) => (
+          <PriceAlone key={one.key} row={one} heads={extras} />
+        ))}
+      </TwoLinesTable>
+    </>
+  )
+}
+
+function PriceAlone({ row, heads }: { row: Price; heads: TwoLinesColumn[] }) {
+  const { locale, t } = useI18n()
+  const [name = '', amount = '', ranking] = heads.map((one) => one.head)
+  const [first, second = null] = amountsOf(row, t, locale)
+
+  return (
+    <TwoLinesRow attention={false}>
+      <TwoLinesCell head={name} first={<span lang="sr">{row.label}</span>} />
+      <TwoLinesCell head={amount} first={first} second={second} />
+      {ranking !== undefined && (
+        <TwoLinesCell
+          head={ranking}
+          first={row.ranking === null ? t('pricing.rankingByPeriod') : t(row.ranking ? 'pricing.yes' : 'pricing.no')}
+        />
+      )}
+    </TwoLinesRow>
   )
 }
 
@@ -129,8 +189,8 @@ function ThePriceList({ standing, say }: { standing: PriceStanding; say: (words:
   }
   const close = () => setOpened(null)
   const onSale = rows.find((one) => one.kind === A_PERIOD && one.inSaleNow)
-  const prices = rows.filter((one) => one.kind === A_PERIOD || one.kind === A_LEVEL)
-  const extras = rows.filter((one) => one.kind === A_REFERRAL || one.kind === A_FEE)
+  const prices = ofKinds(rows, [A_PERIOD, A_LEVEL])
+  const extras = ofKinds(rows, [A_REFERRAL, A_FEE])
 
   return (
     <>
