@@ -145,6 +145,7 @@ const NOT_A_CLASS = [
   'app/routes.ts',
   'components/markdownText.ts',
   'components/markdownEditor/convert.ts',
+  'components/markdownEditor/schema.ts',
 ]
 
 /**

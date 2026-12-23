@@ -1,6 +1,17 @@
 import { Fragment, type Mark, type Node } from 'prosemirror-model'
-import { blocksOf, breakOf, escapeLineStart, escapeWords, inlineOf, startOf, type Inline } from '../markdownText'
-import { hashesOf, hrefOf, numberOfItem, schema, startOf as startOfList } from './schema'
+import {
+  blocksOf,
+  breakOf,
+  escapeLineStart,
+  escapeWords,
+  inlineOf,
+  MARKER,
+  startOf,
+  type Block,
+  type Inline,
+} from '../markdownText'
+import { placed, sourcesOf, type Origin, type Place, type Written } from './origin'
+import { hashesOf, hrefOf, numberOfItem, ruleOf, schema, startOf as startOfList } from './schema'
 
 /*
  * THE TWO DIRECTIONS BETWEEN A WRITTEN TEXT AND WHAT THE EDITOR HOLDS.
@@ -8,7 +19,15 @@ import { hashesOf, hrefOf, numberOfItem, schema, startOf as startOfList } from '
  * In: read by `markdownText.ts`, the same reading the public page draws from, so a text opened in
  * the editor shows what the page shows. Out: written back in the shape that reading understands,
  * and checked against it (`convert.test.ts` holds that what goes out reads back as what was held).
+ * And a block that still says what it said goes out as it came in, character for character
+ * (`origin.ts`).
  */
+
+/** Which of the two blocks a screen may ask for the editor holds as what they are, and not as the
+ *  lines they are written in (`tables` and `drawing` in `props.ts`). */
+export type Can = { tables: boolean; drawing: boolean }
+
+export const NEITHER: Can = { tables: false, drawing: false }
 
 /** The text nodes of a piece of a line, with the marks it carries. A line break inside a paragraph
  *  is a node of its own, which is the one way ProseMirror has of holding it. */
@@ -61,9 +80,73 @@ function line(text: string): Node[] {
   return nodesOf(inlineOf(text, 'mail', true), [])
 }
 
+/** The words of a cell, read as the page reads a cell: no mailbox in it is a link (`Table` in
+ *  `Markdown.tsx`), and the host of a link is asked as everywhere in the editor. */
+export function fromCell(text: string): Node[] {
+  return nodesOf(inlineOf(text, false, true), [])
+}
+
+/** The cells of one line of a table, as they were written, with the blanks around their words. */
+function writtenCells(row: string): string[] {
+  return row.trim().slice(1, -1).split('|')
+}
+
+/** Whether a line of a table is the dashed one, which the reading of the page says by finding no row
+ *  in it. */
+function dashed(row: string): boolean {
+  return blocksOf(row).some((block) => block.kind === 'table' && block.rows.length === 0)
+}
+
+/**
+ * A table as cells, or nothing where the lines are not a table a writer could keep in one: a row
+ * shorter or longer than the head, or a dashed line anywhere but under it. Such a table stays the
+ * lines it is written in (`kept`), which is the one shape in which it can be put right.
+ */
+function tableOf(source: readonly string[]): Node | null {
+  const under = source.slice(1, 2).filter(dashed)
+  const rows = source.toSpliced(1, under.length)
+  const [rule] = under
+  const widths = new Set(source.map((row) => writtenCells(row).length))
+
+  if (widths.size !== 1 || rows.some(dashed)) {
+    return null
+  }
+
+  return schema.nodes.table.create(
+    { rule: rule === undefined ? null : writtenCells(rule).map((dashes) => dashes.trim()) },
+    rows.map((row, index) =>
+      (index === 0 ? schema.nodes.table_head : schema.nodes.table_row).create(
+        null,
+        writtenCells(row).map((words) =>
+          (index === 0 ? schema.nodes.head_cell : schema.nodes.table_cell).create(null, fromCell(words.trim())),
+        ),
+      ),
+    ),
+  )
+}
+
+/** How many lines of the text a block was written in. */
+function linesOf(block: Block): number {
+  if (block.kind === 'paragraph') {
+    return block.lines.length
+  }
+
+  if (block.kind === 'list') {
+    return block.items.length
+  }
+
+  return block.kind === 'table' ? block.source.length : 1
+}
+
 /** What the editor holds for a text. Never empty: a document holds at least one paragraph. */
-export function fromMarkdown(text: string): Node {
-  const blocks = blocksOf(text).map((block): Node => {
+export function fromMarkdown(text: string, can: Can = NEITHER): Node {
+  return read(text, can).doc
+}
+
+/** The same, with what each of its blocks was written as. */
+export function read(text: string, can: Can): { doc: Node; origin: Origin } {
+  const said = blocksOf(text)
+  const blocks = said.map((block): Node => {
     if (block.kind === 'heading') {
       return schema.nodes.heading.create({ hashes: block.hashes }, line(block.text))
     }
@@ -87,12 +170,24 @@ export function fromMarkdown(text: string): Node {
         : schema.nodes.bullet_list.create(null, items)
     }
 
+    if (block.kind === 'marker' && can.drawing) {
+      return schema.nodes.drawing.create()
+    }
+
+    const table = block.kind === 'table' && can.tables ? tableOf(block.source) : null
     const source = block.kind === 'table' ? block.source.join('\n') : block.source
 
-    return schema.nodes.kept.create(null, schema.text(source))
+    return table ?? schema.nodes.kept.create(null, schema.text(source))
   })
+  const { lead, pieces } = sourcesOf(text, said.map(linesOf))
 
-  return schema.nodes.doc.create(null, blocks.length === 0 ? schema.nodes.paragraph.create() : blocks)
+  return {
+    doc: schema.nodes.doc.create(null, blocks.length === 0 ? schema.nodes.paragraph.create() : blocks),
+    origin: {
+      lead,
+      blocks: blocks.flatMap((node, index) => pieces.slice(index, index + 1).map((piece) => ({ node, ...piece }))),
+    },
+  }
 }
 
 /** The order in which the marks of a piece open, outermost first: the schema's own order. */
@@ -236,7 +331,82 @@ function paragraphOf(block: Node): string {
     .join('\n')
 }
 
-function blockOf(block: Node): string {
+/** The pieces a node holds, as a list. */
+function piecesOf(node: Node): readonly Node[] {
+  return node.content.content
+}
+
+/**
+ * The words of a cell. A bar in them can only stand in the address of a link (`keep.ts` lets none
+ * into the words), where `%7C` is the same address and does not end the cell.
+ */
+function cellOf(node: Node): string {
+  return oneLine(node).replaceAll('|', '%7C')
+}
+
+/** One row of a table, each cell that says what it said written the way it was, blanks and all, and
+ *  a row shorter than the table filled up with empty cells (a piece of a table that was copied). */
+function rowOf(row: Node, width: number, was: { node: Node; source: string } | null): string {
+  const cells = was === null ? [] : writtenCells(was.source)
+  const places = placed(piecesOf(row), was === null ? [] : piecesOf(was.node))
+  const written = Array.from({ length: width }, (_, index) => {
+    const place = places[index]
+    const words = index < row.childCount ? cellOf(row.child(index)) : ''
+
+    return (place?.same === true ? cells[place.at] : undefined) ?? (words === '' ? ' ' : ` ${words} `)
+  })
+  const line = `|${written.join('|')}|`
+
+  /* A row of nothing but dashes would be read as the line under the head and lost, so the first of
+     them is made a word. */
+  return dashed(line) ? line.replace('-', '\\-') : line
+}
+
+/** A table written out: every row that says what it said as it was written, and the dashed line with
+ *  it. A table with no word in it is written as nothing, as every empty block is. */
+function linesOfTable(table: Node, was: Written | null): string {
+  const rows = piecesOf(table)
+  const rule = ruleOf(table)
+  const width = Math.max(...rows.map((row) => row.childCount))
+  const before = was === null ? [] : was.source.split('\n')
+  const ruled = was !== null && ruleOf(was.node) !== null
+  const lines = ruled ? before.toSpliced(1, 1) : before
+  const old = was === null ? [] : piecesOf(was.node)
+  const places = placed(rows, old)
+
+  if (rows.every((row) => piecesOf(row).every(isBlank))) {
+    return ''
+  }
+
+  const written = rows.map((row, index) => {
+    const at = places[index]?.at ?? -1
+    const [node] = old.slice(at === -1 ? old.length : at)
+    const source = lines[at]
+
+    return places[index]?.same === true && source !== undefined
+      ? source
+      : rowOf(row, width, node === undefined || source === undefined ? null : { node, source })
+  })
+
+  if (rule === null) {
+    return written.join('\n')
+  }
+
+  const under = `|${Array.from({ length: width }, (_, index) => rule[index] ?? '---').join('|')}|`
+  const same = ruled && ruleOf(was.node)?.join('|') === rule.join('|') && width === rule.length
+
+  return written.toSpliced(1, 0, (same ? before[1] : undefined) ?? under).join('\n')
+}
+
+function blockOf(block: Node, was: Written | null = null): string {
+  if (block.type === schema.nodes.table) {
+    return linesOfTable(block, was)
+  }
+
+  if (block.type === schema.nodes.drawing) {
+    return MARKER
+  }
+
   if (block.type === schema.nodes.heading) {
     const words = oneLine(block)
 
@@ -269,19 +439,76 @@ function blockOf(block: Node): string {
   return paragraphOf(block)
 }
 
-/** The text of what the editor holds, or of a piece of it (a copy to the clipboard). */
-export function toMarkdown(content: Fragment): string {
-  const blocks: string[] = []
+/** Whether a block is written as nothing: a paragraph, a heading or a table with no word in it. */
+export function saysNothing(block: Node): boolean {
+  return blockOf(block) === ''
+}
 
-  content.forEach((block) => {
-    const written = blockOf(block)
+/** One block as it goes out, and which block of the text that came in it stands for. */
+type Part = { node: Node; place: Place | null; text: string }
 
-    if (written !== '') {
-      blocks.push(written)
+/**
+ * Whether a block may stand right under another, or right above it, with no blank line between them.
+ *
+ * It may where it stood so and says what it said. Changed, it may where nothing it can say now would
+ * be read together with its neighbour: a numbered list is begun under words only by a one, and a
+ * block kept as its lines can be made into anything at all, so those two get their blank line.
+ */
+function standsClose({ node, place }: Part): boolean {
+  return place?.same === true || (node.type !== schema.nodes.ordered_list && node.type !== schema.nodes.kept)
+}
+
+/** What stands between two blocks: what stood between them where they are still neighbours, and a
+ *  blank line where they are not. */
+function between(before: Part, part: Part, origin: Origin): string {
+  const stood = part.place !== null && before.place?.at === part.place.at - 1 ? origin.blocks[before.place.at] : undefined
+
+  return stood !== undefined &&
+    (/\n[^\S\n]*\n/.test(stood.after) || (standsClose(before) && standsClose(part)))
+    ? stood.after
+    : '\n\n'
+}
+
+const NOTHING: Origin = { lead: '', blocks: [] }
+
+/**
+ * The text of what the editor holds, or of a piece of it (a copy to the clipboard).
+ *
+ * `origin` is the text the editor was handed, where it was handed one: every block that still says
+ * what it said goes out as it was written, with what stood around it (`origin.ts`).
+ */
+export function toMarkdown(content: Fragment, origin: Origin = NOTHING): string {
+  const nodes = content.content
+  const places = placed(
+    nodes,
+    origin.blocks.map((block) => block.node),
+  )
+  const parts = nodes
+    .map((node, index): Part => {
+      const place = places[index] ?? null
+      const was = place === null ? undefined : origin.blocks[place.at]
+
+      return { node, place, text: place?.same === true && was !== undefined ? was.source : blockOf(node, was) }
+    })
+    .filter((part) => part.text !== '')
+  const last = parts.at(-1)
+
+  if (last === undefined) {
+    return origin.blocks.length === 0 ? origin.lead : ''
+  }
+
+  const written = parts.map((part, index) => {
+    const before = parts[index - 1]
+
+    if (before !== undefined) {
+      return between(before, part, origin) + part.text
     }
-  })
 
-  return blocks.join('\n\n')
+    return part.place?.at === 0 ? origin.lead + part.text : part.text
+  })
+  const tail = last.place?.at === origin.blocks.length - 1 ? origin.blocks.at(-1)?.after : undefined
+
+  return written.join('') + (tail ?? '')
 }
 
 export { Fragment }

@@ -11,6 +11,12 @@ import { addressOf } from '../markdownText'
  * owner's toolbar writes (PDL, 16.10.2026: podebljano, kurziv, naslov, spisak, veza) and what the
  * written pages already carry and the toolbar has no button for: a numbered list, a value written
  * between backticks, and the three blocks the editor keeps exactly as they were written (`kept`).
+ *
+ * **A table and the place of a drawing are blocks of their own since 23.12.2026, and only where a
+ * screen asks for them** (`tables` and `drawing` in `props.ts`). None of their nodes has a rule for
+ * reading HTML, on purpose: a table that comes from a word processor or a web page comes in as text
+ * and is made a table by the editor (`paste` in `commands.ts`), so no attribute, width or colour of
+ * the page it was copied from has a way in.
  */
 export const schema = new Schema({
   nodes: {
@@ -90,6 +96,33 @@ export const schema = new Schema({
       parseDOM: [{ tag: 'pre', preserveWhitespace: 'full' }],
       toDOM: () => ['pre', { class: 'md-editor__kept' }, 0],
     },
+    /**
+     * A table: a head and rows under it, each of as many cells as the head (`regular` in `table.ts`
+     * holds that after every change). `rule` is what the dashed line under the head was written with,
+     * a piece for each column (`---`, `:---:`), or nothing where the table was written without one:
+     * the page draws no alignment (`Markdown.tsx`), so it is kept and offered nowhere.
+     *
+     * Isolating, with its cells: a deletion or a paste that begins in one cell does not run into the
+     * one beside it.
+     */
+    table: {
+      attrs: { rule: { default: null } },
+      content: 'table_head table_row*',
+      group: 'block',
+      isolating: true,
+      toDOM: () => ['table', 0],
+    },
+    /* A body for every row, which HTML allows and which puts each of them under the rules the page
+       draws a written table by (`.markdown__table tbody td`, `Markdown.css`). */
+    table_head: { content: 'head_cell+', toDOM: () => ['thead', ['tr', 0]] },
+    table_row: { content: 'table_cell+', toDOM: () => ['tbody', ['tr', 0]] },
+    /** One line of words, which is all a cell of a written table can hold: no line break has a place
+     *  in it, so none can be put there. */
+    head_cell: { content: 'text*', isolating: true, toDOM: () => ['th', { scope: 'col' }, 0] },
+    table_cell: { content: 'text*', isolating: true, toDOM: () => ['td', 0] },
+    /** The place of the drawing a section names (`[[gallery]]`): it is moved, and it is not deleted
+     *  (`keep.ts`). Drawn by `blocks.ts`, which knows its words. */
+    drawing: { group: 'block', atom: true, draggable: true, toDOM: () => ['div'] },
     text: { group: 'inline' },
     /** A line break inside a paragraph, which a written text keeps (an address, a signature). */
     hard_break: {
@@ -184,4 +217,10 @@ export function hashesOf(node: Node): number {
 /** Where a link leads, read the same way. */
 export function hrefOf(mark: Mark): string {
   return String(mark.attrs.href)
+}
+
+/** What the dashed line under the head of a table was written with, a piece for each column, or
+ *  nothing where there was none. Read here and nowhere else, as every attribute of ProseMirror is. */
+export function ruleOf(node: Node): string[] | null {
+  return Array.isArray(node.attrs.rule) ? node.attrs.rule.map(String) : null
 }

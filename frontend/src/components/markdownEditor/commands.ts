@@ -7,22 +7,26 @@ import {
 } from 'prosemirror-commands'
 import { history, redo, undo } from 'prosemirror-history'
 import { keymap } from 'prosemirror-keymap'
-import { Slice, type Mark, type MarkType, type Node } from 'prosemirror-model'
+import { Fragment, Slice, type Mark, type MarkType, type Node } from 'prosemirror-model'
 import { liftListItem, splitListItem, wrapInList } from 'prosemirror-schema-list'
-import { EditorState, Plugin, type Command, type Transaction } from 'prosemirror-state'
+import { EditorState, Plugin, Selection, type Command, type Transaction } from 'prosemirror-state'
+import type { EditorView } from 'prosemirror-view'
 import { mailOf } from '../../pages/league/mailsIn'
-import { fromMarkdown, isBlank, toMarkdown } from './convert'
+import { fromCell, fromMarkdown, isBlank, NEITHER, read, toMarkdown, type Can } from './convert'
+import { canOf, guarded, keeping, withRoomBehind, writtenOf } from './keep'
 import { mailsShown } from './mails'
 import { linkableAddress, schema } from './schema'
+import { cleared, edgeOfCell, enterCell, isCell, nothingInCell, overCells, step, stepOut } from './table'
 
 /*
  * WHAT THE BUTTONS AND THE KEYS OF THE EDITOR DO, without a screen, so each of them can be asked
  * of a state and answered by a state.
  */
 
-/** How long a document is, counted as what the server keeps and counts: the Markdown. */
-export function sizeOf(doc: Node): number {
-  return toMarkdown(doc.content).length
+/** How long a document is, counted as what the server keeps and counts: the Markdown, written the way
+ *  this editor would write it. */
+export function sizeOf(state: EditorState, doc: Node = state.doc): number {
+  return writtenOf(state, doc).length
 }
 
 /**
@@ -34,7 +38,7 @@ export function sizeOf(doc: Node): number {
  * stopped by the length they are taking away.
  */
 export function fits(tr: Transaction, state: EditorState, max: number | undefined): boolean {
-  return !tr.docChanged || max === undefined || sizeOf(tr.doc) <= Math.max(max, sizeOf(state.doc))
+  return !tr.docChanged || max === undefined || sizeOf(state, tr.doc) <= Math.max(max, sizeOf(state))
 }
 
 export const bold = toggleMark(schema.marks.strong)
@@ -137,9 +141,10 @@ export function linkIn(state: EditorState): Mark | undefined {
   return found
 }
 
-/** Whether a link can stand where the cursor is: not inside a block kept as written. */
+/** Whether a link can stand where the cursor is: not inside a block kept as written, and not over
+ *  several cells of a table, because the words of a link are one run of words. */
 export function linkable(state: EditorState): boolean {
-  return toggleMark(schema.marks.link, { href: '' })(state)
+  return !overCells(state) && toggleMark(schema.marks.link, { href: '' })(state)
 }
 
 /** The words of the link the cursor stands in, from where they begin to where they end. */
@@ -266,8 +271,76 @@ export function removeLink(state: EditorState, existing: Mark): Transaction {
 
 /** What a paste of plain text is read as: Markdown, the way a text is kept, so a text copied out
  *  of this editor or out of a written page comes back with its shape. */
-function sliceOf(text: string): Slice {
-  return Slice.maxOpen(fromMarkdown(text).content)
+function sliceOf(state: EditorState, text: string): Slice {
+  if (isCell(state.selection.$from.parent)) {
+    return new Slice(Fragment.from(fromCell(text.trim().replace(/\s*[\t\n]\s*/g, ' '))), 0, 0)
+  }
+
+  const can = canOf(state)
+
+  return Slice.maxOpen(fromMarkdown(can.tables ? withTables(text) : text, can).content, false)
+}
+
+/**
+ * The tables of a pasted text, written the way a table is kept.
+ *
+ * A table copied out of a word processor, a spreadsheet or a page of the web comes in the plain text
+ * of the clipboard as lines whose cells stand a tab apart. Two such lines or more, one under the
+ * other and with as many tabs in each, are a table, and the first of them is its head. Read from
+ * the plain text and never from the HTML beside it, so nothing of how the table looked comes in.
+ */
+function withTables(text: string): string {
+  const lines = text.split('\n')
+  const tabs = lines.map((line) => line.split('\t').length - 1)
+
+  return lines
+    .flatMap((line, index) => {
+      const count = line.split('\t').length - 1
+      const above = tabs[index - 1] === count
+
+      if (count === 0 || (!above && tabs[index + 1] !== count)) {
+        return [line]
+      }
+
+      const cells = line.replaceAll('|', '/').split('\t')
+      const row = `|${cells.map((words) => ` ${words.trim()} `).join('|')}|`
+
+      return above ? [row] : ['', row, `|${'---|'.repeat(cells.length)}`]
+    })
+    .join('\n')
+}
+
+/**
+ * Words dragged into a cell, or out of several: put down as words, one line of them, so a cell
+ * stays a cell. Taken from where they were only where that was one place. Nothing where neither is
+ * so, and the editor does what it does with every other drag.
+ */
+export function drop(state: EditorState, at: number, slice: Slice, moved: boolean): Transaction | null {
+  const over = overCells(state)
+
+  if (!over && !isCell(state.doc.resolve(at).parent)) {
+    return null
+  }
+
+  const tr = moved && !over ? state.tr.deleteSelection() : state.tr
+  const place = Selection.near(tr.doc.resolve(tr.mapping.map(at)))
+  const words = slice.content.textBetween(0, slice.content.size, ' ', ' ')
+
+  return tr.insertText(words, place.from)
+}
+
+/** What goes to the clipboard as text: the text with its shape, written the way it is kept, so a
+ *  paste back into this editor or into another one comes back the same. Out of one cell of a table
+ *  it is the words of it, and not a table of one cell. */
+export function copied(slice: Slice): string {
+  const [table] = slice.content.content
+  const [row] = table?.type === schema.nodes.table ? table.children : []
+  const [cell] = row?.children ?? []
+  const alone = [slice.content, table, row].every((one) => one?.childCount === 1)
+
+  return toMarkdown(
+    cell !== undefined && alone ? Fragment.from(schema.nodes.paragraph.create(null, cell.content)) : slice.content,
+  )
 }
 
 /**
@@ -282,11 +355,14 @@ export function paste(
   text: string,
   max: number | undefined,
 ): { tr: Transaction; dropped: number } {
-  const upTo = (length: number) =>
-    state.tr.replaceSelection(sliceOf(text.slice(0, length))).scrollIntoView()
+  const upTo = (length: number) => {
+    const tr = overCells(state) ? cleared(state) : state.tr
+
+    return guarded(state, tr.replaceSelection(sliceOf(state, text.slice(0, length)))).scrollIntoView()
+  }
   const whole = upTo(text.length)
 
-  if (max === undefined || sizeOf(whole.doc) <= max) {
+  if (max === undefined || sizeOf(state, whole.doc) <= max) {
     return { tr: whole, dropped: 0 }
   }
 
@@ -296,7 +372,7 @@ export function paste(
   while (over - fitting > 1) {
     const middle = Math.floor((fitting + over) / 2)
 
-    if (sizeOf(upTo(middle).doc) <= max) {
+    if (sizeOf(state, upTo(middle).doc) <= max) {
       fitting = middle
     } else {
       over = middle
@@ -306,8 +382,38 @@ export function paste(
   return { tr: upTo(fitting), dropped: text.length - fitting }
 }
 
-/** The keys, beside the ones every ProseMirror editor has. Tab is not one of them: it leaves the
- *  editor, as it leaves every other field, so nobody is trapped in it (WCAG 2.2 SC 2.1.2). */
+/** The buttons under the table the cursor is in, given the cursor (`blocks.ts`). */
+function toTheStrip(view: EditorView | undefined): boolean {
+  const first = view?.dom.querySelector<HTMLElement>('.md-editor__strip button[tabindex="0"]')
+
+  first?.focus()
+
+  return first !== undefined && first !== null
+}
+
+const beforeCell = edgeOfCell('start')
+const afterCell = edgeOfCell('end')
+
+/** The keys of a table and of a drawing. Asked before the keys below, and none of them does a thing
+ *  outside the two. */
+const IN_BLOCKS = keymap({
+  Tab: (state, dispatch, view) => step(1, () => toTheStrip(view))(state, dispatch),
+  'Shift-Tab': step(-1, () => false),
+  Enter: enterCell,
+  'Shift-Enter': nothingInCell,
+  'Mod-Enter': nothingInCell,
+  Backspace: beforeCell,
+  'Shift-Backspace': beforeCell,
+  'Mod-Backspace': beforeCell,
+  Delete: afterCell,
+  'Mod-Delete': afterCell,
+  ArrowUp: (state, dispatch, view) => stepOut(-1, () => view?.endOfTextblock('up') ?? true)(state, dispatch),
+  ArrowDown: (state, dispatch, view) => stepOut(1, () => view?.endOfTextblock('down') ?? true)(state, dispatch),
+})
+
+/** The keys, beside the ones every ProseMirror editor has. Tab is not one of them: outside a table it
+ *  leaves the editor, as it leaves every other field, so nobody is trapped in it (WCAG 2.2 SC
+ *  2.1.2). */
 const KEYS = keymap({
   'Mod-b': bold,
   'Mod-i': italic,
@@ -318,13 +424,18 @@ const KEYS = keymap({
   'Shift-Enter': lineBreak,
 })
 
-/** A state for a text, with the limit asked of `max` each time a change is about to happen. */
-export function stateFor(text: string, max: () => number | undefined): EditorState {
+/** A state for a text, with the limit asked of `max` each time a change is about to happen, and with
+ *  the blocks the screen asked for (`Can`). */
+export function stateFor(text: string, max: () => number | undefined, can: Can = NEITHER): EditorState {
+  const { doc, origin } = read(text, can)
+
   return EditorState.create({
-    doc: fromMarkdown(text),
+    doc: withRoomBehind(doc),
     plugins: [
+      keeping({ origin, can }),
       mailsShown,
       history(),
+      IN_BLOCKS,
       KEYS,
       keymap(baseKeymap),
       new Plugin({ filterTransaction: (tr, state) => fits(tr, state, max()) }),

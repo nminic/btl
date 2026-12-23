@@ -111,6 +111,70 @@
   padding-inline-start: var(--space-8);
 }
 
+/* A table while it is written: the page's own (`.markdown__table`), in the page's own box that scrolls
+   when it is wider than the field, with lines around its cells so an empty one can be seen, and with
+   its buttons under it. */
+.md-editor__table {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+/* `.table.markdown__table tbody td` is (0,2,2) and says nothing of these; three classes settle the one
+   border the shared sheet does draw. */
+.md-editor__table .table.markdown__table th,
+.md-editor__table .table.markdown__table td {
+  /* Narrower than this nothing can be typed into, and an empty column would be as wide as its blanks. */
+  min-inline-size: 5rem;
+  border: 1px solid var(--control-border);
+  /* A long word makes its column wider and the box scroll. Broken anywhere, as the words of the text
+     are, it would make a column one letter wide. */
+  overflow-wrap: break-word;
+  /* Kept as typed, for the reason the words of the text are (above). */
+  white-space: pre-wrap;
+}
+
+.md-editor__strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+
+.md-editor__act {
+  min-block-size: 2.25rem;
+  padding: var(--space-4) var(--space-8);
+  font: inherit;
+  font-size: 0.88rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-4);
+  cursor: pointer;
+}
+
+.md-editor__act[aria-disabled='true'] {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+/* The place of a drawing: a box with a broken line around it, so it is not read as words of the text,
+   and its two buttons at its end. */
+.md-editor__drawing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-8);
+  color: var(--text-muted);
+  border: 1px dashed var(--control-border);
+  border-radius: var(--radius-4);
+}
+
+.md-editor__drawing-words {
+  flex: 1 1 12rem;
+}
+
 /* A mailbox the page will draw as a link (`mails.ts`), drawn here the way a link of the text is
    (`.markdown a`), so what is seen while writing is what the page shows. */
 .md-editor__area.markdown .md-editor__mail {

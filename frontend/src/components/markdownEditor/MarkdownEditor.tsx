@@ -6,8 +6,11 @@ import { LinkIcon, ListIcon } from '../../app/icons'
 import { Room } from '../../forms/LongBox'
 import { heldControl } from '../../forms/held'
 import { useI18n } from '../../i18n/useI18n'
+import { blocksShown } from './blocks'
 import {
   bold,
+  copied,
+  drop,
   heading,
   inHeading,
   inList,
@@ -24,9 +27,13 @@ import {
   wordsAt,
 } from './commands'
 import { hrefOf, schema } from './schema'
-import { toMarkdown } from './convert'
+import { DRAWING_STAYED, guarded, writtenOf } from './keep'
+import type { Can } from './convert'
 import { LinkDialog } from './LinkDialog'
 import type { EditorProps } from './props'
+import { insertTable } from './table'
+import { TableIcon } from './TableIcon'
+import { useBlockWords } from './words'
 import 'prosemirror-view/style/prosemirror.css'
 import './MarkdownEditor.css'
 
@@ -101,12 +108,18 @@ function attributesOf(props: EditorProps): Record<string, string> {
   return attributes
 }
 
+/** The blocks a screen asked for. */
+function canOf(props: EditorProps): Can {
+  return { tables: props.tables === true, drawing: props.drawing !== undefined }
+}
+
 /** What the box for a link is opened with: its two fields, and the link the cursor stood in. */
 type Linking = { words: string; address: string; existing: Mark | undefined }
 
 /** The toolbar and the box for a link, over a drawn editor. */
-function Controls({ view, id, locked }: { view: EditorView; id: string; locked: boolean }) {
+function Controls({ view, id, locked, tables }: { view: EditorView; id: string; locked: boolean; tables: boolean }) {
   const { t } = useI18n()
+  const words = useBlockWords()
   const [linking, setLinking] = useState<Linking | null>(null)
   const { state } = view
 
@@ -127,6 +140,7 @@ function Controls({ view, id, locked }: { view: EditorView; id: string; locked: 
   }
 
   const linkRefused = locked || !linkable(state)
+  const tableRefused = locked || !insertTable(state)
 
   /* Taking a link off is offered only where there is one to take off. */
   const removing = (existing: Mark | undefined) =>
@@ -189,6 +203,20 @@ function Controls({ view, id, locked }: { view: EditorView; id: string; locked: 
         >
           <LinkIcon className="md-editor__icon" />
         </button>
+
+        {tables && (
+          <button
+            type="button"
+            className="md-editor__tool"
+            aria-label={words.table}
+            title={words.table}
+            aria-disabled={tableRefused ? true : undefined}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => run(insertTable, tableRefused)}
+          >
+            <TableIcon className="md-editor__icon" />
+          </button>
+        )}
       </div>
 
       {linking !== null && (
@@ -228,6 +256,10 @@ function Controls({ view, id, locked }: { view: EditorView; id: string; locked: 
  * the same word shown where a pointer rests on it (`title`). Until that day they showed their words,
  * which the owner found clumsy. Each of the four that switch says whether it is on (`aria-pressed`),
  * and a press never takes the cursor out of the text.
+ *
+ * Two blocks are there only for a screen that asks (`props.ts`), since 23.12.2026, when the owner
+ * asked to write the pages of the portal on the portal: a table that is written cell by cell, and the
+ * place of a drawing the portal puts in the text, which is moved and never deleted.
  */
 export default function MarkdownEditor(props: EditorProps) {
   const latest = useRef(props)
@@ -238,23 +270,39 @@ export default function MarkdownEditor(props: EditorProps) {
   const [view, setView] = useState<EditorView | null>(null)
   const [, redraw] = useReducer((count: number) => count + 1, 0)
   const [dropped, setDropped] = useState(0)
+  /* What happened to a drawing, said to whoever cannot see it. Numbered, so the same sentence said
+     twice is said twice. */
+  const [said, setSaid] = useState({ words: '', times: 0 })
+  const words = useBlockWords()
+  const latestWords = useRef(words)
+  const blocks = useRef<ReturnType<typeof blocksShown> | null>(null)
 
   useEffect(() => {
     latest.current = props
+    latestWords.current = words
   })
 
   const mount = useCallback((place: HTMLDivElement | null) => {
+    const say = (sentence: string) => setSaid(({ times }) => ({ words: sentence, times: times + 1 }))
+    const shown = blocksShown(() => latestWords.current, say)
     const made: EditorView = new EditorView(place, {
-      state: stateFor(latest.current.value, () => latest.current.maxLength),
+      state: stateFor(latest.current.value, () => latest.current.maxLength, canOf(latest.current)),
+      nodeViews: shown.nodeViews,
       attributes: attributesOf(latest.current),
       editable: () => latest.current.locked !== true,
-      dispatchTransaction: (tr) => {
+      dispatchTransaction: (asked) => {
+        const tr = guarded(made.state, asked)
+
         made.updateState(made.state.apply(tr))
         redraw()
 
+        if (tr.getMeta(DRAWING_STAYED) === true) {
+          say(latestWords.current.stays)
+        }
+
         if (tr.docChanged) {
           setDropped(0)
-          written.current = toMarkdown(made.state.doc.content)
+          written.current = writtenOf(made.state)
           latest.current.onChange(written.current)
         }
       },
@@ -272,12 +320,21 @@ export default function MarkdownEditor(props: EditorProps) {
 
         return true
       },
-      /* What goes to the clipboard is the text with its shape, written the way it is kept, so a
-         paste back into this editor or into another one comes back the same. */
-      clipboardTextSerializer: (slice) => toMarkdown(slice.content),
+      handleDrop: (into, event, slice, moved) => {
+        const at = into.posAtCoords({ left: event.clientX, top: event.clientY })
+        const tr = at === null ? null : drop(into.state, at.pos, slice, moved)
+
+        if (tr !== null) {
+          into.dispatch(tr)
+        }
+
+        return tr !== null
+      },
+      clipboardTextSerializer: copied,
     })
 
     setView(made)
+    blocks.current = shown
 
     if (latest.current.autoFocus === true) {
       made.focus()
@@ -290,6 +347,7 @@ export default function MarkdownEditor(props: EditorProps) {
   useEffect(() => {
     if (view !== null) {
       view.setProps({ attributes: attributesOf(props) })
+      blocks.current?.show({ words, drawing: props.drawing })
     }
   })
 
@@ -301,7 +359,7 @@ export default function MarkdownEditor(props: EditorProps) {
   useEffect(() => {
     if (view !== null && value !== written.current) {
       written.current = value
-      view.updateState(stateFor(value, () => latest.current.maxLength))
+      view.updateState(stateFor(value, () => latest.current.maxLength, canOf(latest.current)))
       redraw()
     }
   }, [view, value])
@@ -318,12 +376,20 @@ export default function MarkdownEditor(props: EditorProps) {
 
   return (
     <div className="md-editor" onBlur={left}>
-      {view !== null && <Controls view={view} id={props.id} locked={props.locked === true} />}
+      {view !== null && (
+        <Controls view={view} id={props.id} locked={props.locked === true} tables={props.tables === true} />
+      )}
 
       <div ref={mount} />
 
+      {props.drawing !== undefined && (
+        <p className="visually-hidden" role="status">
+          <span key={said.times}>{said.words}</span>
+        </p>
+      )}
+
       <Room
-        length={view === null ? props.value.length : sizeOf(view.state.doc)}
+        length={view === null ? props.value.length : sizeOf(view.state)}
         maxLength={props.maxLength}
         leftId={props.leftId}
         dropped={dropped}
