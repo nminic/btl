@@ -1336,7 +1336,7 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 
 	/**
 	 * A RUN HE IS SENDING IN THIS INSTANT IS WAITED FOR, AND THE SAVE THEN REFUSES HIS ROW (PDL P9, 18.10.2026): the
-	 * run is stopped at its race, which this case holds, and is not there to be read yet. The save asks for his row at
+	 * run is stopped before its card is written, and is not there to be read yet. The save asks for his row at
 	 * the strength the run holds it at. Let through, it would have read that nothing of his waits and written a result
 	 * beside the run that waits for a moderator.
 	 */
@@ -1348,8 +1348,7 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		holds2028(he);
 		account("salje-rezultat@primer.rs", he, "competitor", NOW);
 
-		Came came = raced(holding -> holding.sql("select id from race where id = ? for update").param(race)
-						.query(Long.class).single(),
+		Came came = raced(holdingTheTable("verification"),
 				() -> sent(post("/api/results").with(csrf())
 						.cookie(new Cookie(SessionCookie.NAME, sessionOf("salje-rezultat@primer.rs")))
 						.contentType(MediaType.APPLICATION_JSON)

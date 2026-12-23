@@ -191,13 +191,14 @@ class ResultsByTheLeagueConcurrencyTest {
 	 * ({@code VerificationWriteApi}), with the approval's own two statements: his {@code competitor} row
 	 * {@code for no key update}, and then the result, held uncommitted. The save asks for that row at the same
 	 * strength, so it is stopped before it judges a row, the lock manager says so, and once this connection
-	 * commits the save's own question finds the result and names the row (PDL P6, 09.09.2026). That is why the
-	 * save's insert needs no {@code on conflict}: the two writers of a result both take this lock first
-	 * ({@link #everyWriterOfAResultHoldsItsMemberFirst} holds the count of them).
+	 * commits the save's own question finds the result and names the row (PDL P6, 09.09.2026). The two
+	 * writers of a result both take this lock first ({@link #everyWriterOfAResultHoldsItsMemberFirst} holds the count of
+	 * them).
 	 *
-	 * <p>Without the lock the save does not wait at the lock but at the insert, behind V65's key, and
-	 * answers 500 (a duplicate key) once this connection commits; without the key as well, 201 and two
-	 * results. Either fails here.
+	 * <p>Without the lock the save does not wait at the lock but at the insert, behind V65's key, and its {@code on
+	 * conflict} then gives the same sentence. So this case holds the answer and not the lock; what the lock alone holds
+	 * is that two writes know of each other's points
+	 * ({@code TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest#twoWritesThatTogetherPassTheThresholdTellHimTheCategoryClosed}).
 	 */
 	@Test
 	void aResultOfHisBeingWrittenElsewhereMakesTheSaveWaitAndThenRefusesTheRow() throws Exception {
@@ -260,9 +261,9 @@ class ResultsByTheLeagueConcurrencyTest {
 	 *
 	 * <p>The case above stands a bare connection in for the approval. This one sends the approval
 	 * ({@code VerificationWriteApi}, the run he described, counted on the race the moderator names) and
-	 * the save, both stopped behind this connection, the approval first. It is stopped at the race it counts
-	 * the run on, which it names in the result it has inserted by then and which this connection holds; it has
-	 * taken his row at the save's own strength before that, so the save stops at his row behind it. Let go, the
+	 * the save, both stopped behind this connection, the approval first. It is stopped at what he sent
+	 * in, which it writes over after the result is inserted and which this connection holds; it has taken his row at
+	 * the save's own strength before that, so the save stops at his row behind it. Let go, the
 	 * approval is written, and the save meets its result (400) and writes none of its own. A round of the order
 	 * the other way follows.
 	 */
@@ -271,7 +272,7 @@ class ResultsByTheLeagueConcurrencyTest {
 			throws Exception {
 		long waiting = aDescribedRunWaitingToBeCountedOnTheRace();
 
-		List<MockHttpServletResponse> answers = oneAfterTheOther("select 1 from race where id = ? for update", race,
+		List<MockHttpServletResponse> answers = oneAfterTheOther("select 1 from result_submission where competitor_id = ? for update", member,
 				() -> approvedOnTheRace(ONE_MODERATOR, waiting),
 				() -> entered(THE_OTHER_MODERATOR, 4000));
 
