@@ -26,7 +26,7 @@ import './Crop.css'
  * two components drawing the same three numbers is two chances to draw them
  * differently.
  */
-export function CropWindow({ picture, crop, alt, children, onChange, onLoaded, onFailed }: {
+export function CropWindow({ picture, crop, alt, children, onChange, tallest, onLoaded, onFailed }: {
   /** The picture itself. In the prototype this is what the browser read off the
    *  member's own disc; after F5 it is a path, and nothing here changes. */
   picture: string
@@ -65,6 +65,13 @@ export function CropWindow({ picture, crop, alt, children, onChange, onLoaded, o
    */
   onChange?: (crop: Crop) => void
   /**
+   * The height the picture never passes, its width following so the box keeps the picture's shape. Left out it is most of the
+   * screen where a circle is dragged and nothing where it is only looked at (both measured at the box below). The group review of
+   * the profiles hands one (`admin/GroupReviewOfCompetitors.tsx`): several pictures stand there one under another, and what
+   * is approved is the circle and the rest of the picture seen at once.
+   */
+  tallest?: string
+  /**
    * What the picture's own element said, told to whoever needs to know whether
    * the picture is there to be looked at: `onLoaded` when the browser has the
    * file, `onFailed` when it could not (a 404, a redirect nowhere, a file it
@@ -87,6 +94,7 @@ export function CropWindow({ picture, crop, alt, children, onChange, onLoaded, o
   onFailed?: () => void
 }) {
   const { t } = useI18n()
+  const cap = tallest ?? (onChange === undefined ? undefined : '60svh')
   /* What the browser knows about the file, which is nothing until it has
      actually read one. Held here rather than asked of the caller because only
      the browser can answer it, and answered late: a photograph arrives after
@@ -230,12 +238,16 @@ export function CropWindow({ picture, crop, alt, children, onChange, onLoaded, o
              will be thrown away is at 68 per cent of its linear size on the one
              screen where „zatamnjen ali dovoljno vidljiv ostatak" (owner,
              12.08.2026) is the whole point. */
+          ...(cap === undefined
+            ? {}
+            : {
+                maxBlockSize: cap,
+                inlineSize: `min(100%, calc(${cap} * ${shape.width} / ${shape.height}))`,
+                marginInline: 'auto',
+              }),
           ...(onChange === undefined
             ? {}
             : {
-                maxBlockSize: '60svh',
-                inlineSize: `min(100%, calc(60svh * ${shape.width} / ${shape.height}))`,
-                marginInline: 'auto',
                 /* And what the pointer says it may do here, which is the state
                    above rather than a rule in the sheet: it is a different answer
                    over the middle of the circle, over its rim and over each

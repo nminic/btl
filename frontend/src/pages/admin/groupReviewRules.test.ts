@@ -388,7 +388,7 @@ describe('the sending', () => {
 })
 
 describe('an item that was changed after the review opened', () => {
-  it('is „Promenjeno” with the sentence of the server, for each of the two sentences and for no other', () => {
+  it('is „Promenjeno” with the sentence of the server, for each of its sentences and for no other', () => {
     for (const said of CHANGED_MEANWHILE) {
       expect(outcomeOf({ got: 'refused', reason: said })).toEqual({ got: 'changed', said })
     }
@@ -399,11 +399,11 @@ describe('an item that was changed after the review opened', () => {
     })
   })
 
-  it('reads the two sentences the server says, held against its constants', () => {
+  it('reads the sentences the server says, held against its constants', () => {
     const java = readFileSync(join(process.cwd(), '../backend/src/main/java/com/btl/portal/web/VerificationWriteApi.java'), 'utf-8')
     const said = (name: string) => new RegExp(`${name}\\s*=\\s*"([^"]+)"`).exec(java)?.[1]
 
-    expect(CHANGED_MEANWHILE).toEqual([said('THE_CHANGE_OF_THE_TEAM_WAS_CHANGED'), said('THE_PICTURE_WAS_CHANGED')])
+    expect(CHANGED_MEANWHILE).toEqual([said('THE_CHANGE_OF_THE_TEAM_WAS_CHANGED'), said('THE_PICTURE_WAS_CHANGED'), said('THE_TEXT_WAS_CHANGED')])
   })
 })
 

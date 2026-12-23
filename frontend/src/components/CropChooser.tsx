@@ -113,6 +113,22 @@ export type Standing = {
   onFailed: () => void
 }
 
+/**
+ * A PICTURE WITH ITS CIRCLE THAT IS ONLY LOOKED AT: the same window, with no drag and no sliders, no taller than it is told. The group
+ * review of the profiles draws it (`admin/GroupReviewOfCompetitors.tsx`), where what is approved is the circle the member set; it is
+ * moved in the window of one picture and nowhere else. It stands here because no module but this one reaches `CropWindow`.
+ */
+export function PictureWithItsCircle(props: {
+  picture: string
+  crop: Crop
+  alt: string
+  tallest: string
+  onLoaded: () => void
+  onFailed: () => void
+}) {
+  return <CropWindow {...props} />
+}
+
 function MovingTheCircleOfOneThatStands({ id, alt, chosen, onChange, standing }: {
   id: string
   alt: string
