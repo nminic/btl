@@ -131,7 +131,7 @@ class ConventionsTest extends DatabaseTest {
 				"competitor", "competitor_document", "country", "ducat", "ducat_award", "ducat_kind", "email_verification_token", "event_comment", "league", "league_race", "letter_sent", "membership", "membership_change", "message",
 				"message_read", "page_draft", "page_translation_request", "page_version", "page_version_section", "page_version_section_translation",
 				"page_version_translation", "pair_invite", "parental_consent", "password_reset_token", "payment",
-				"photo", "place", "price_row",
+				"photo", "place", "price_change", "price_row",
 				"race", "racing_pair", "result", "result_submission", "role", "season_award", "season_board",
 				"season_competitor", "season_frozen", "season_league_cell", "season_league_column",
 				"season_league_standing", "season_pair", "season_pair_half", "season_points_at_freeze",

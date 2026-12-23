@@ -7,6 +7,8 @@ import com.btl.portal.domain.payment.IpsSlip;
 import com.btl.portal.domain.pricing.Currency;
 import com.btl.portal.domain.pricing.MembershipPrice;
 import com.btl.portal.domain.season.SeasonClock;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -14,6 +16,10 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 /**
  * WHAT ONE MEMBER OWES FOR THE SEASON ON SALE, worked out in ONE place because two routes act on
@@ -52,6 +58,8 @@ class MembershipInvoice {
 	 * rather than comparing one written word against another.
 	 */
 	private static final String FEE_EXEMPT = "feeExempt";
+
+	private static final Logger LOG = LoggerFactory.getLogger(MembershipInvoice.class);
 
 	private final JdbcClient db;
 
@@ -137,11 +145,7 @@ class MembershipInvoice {
 		   nobody asks. */
 		Currency his = currencyOf.of(me);
 
-		MembershipPrice.Price price = MembershipPrice.on(priceRows.all(), today,
-				member.birthDate().getYear(), season, his);
-
-		Balance.Settlement settled = Balance.against(
-				new Balance.Money(price.amount(), his), book.of(me, his));
+		Priced priced = priced(priceRows.all(), today, member.birthDate().getYear(), season, book.of(me, his));
 
 		/* BEING FREED OF THE FEE IS ASKED OF THE SEASON AND NEVER OF THE PERSON, and that is the
 		   owner's decision of 27.09.2026 in his own capital letters: „BESPLATNI CLANOVI NISU
@@ -173,11 +177,76 @@ class MembershipInvoice {
 						"select basis from membership where competitor_id = ? and season = ?")
 				.params(me, season).query(String.class).optional().orElse(null);
 
-		return new Invoice(season, price.key(), settled, price.fee(), basisForTheSeason != null,
+		return new Invoice(season, priced.price().key(), priced.settled(), priced.price().fee(), basisForTheSeason != null,
 				FEE_EXEMPT.equals(basisForTheSeason),
 				member.memberNumber() == null ? null : new MemberNumber(member.memberNumber()),
 				member.payer(),
 				basisForTheSeason == null ? null : Basis.of(basisForTheSeason));
+	}
+
+	/** The row that applies to him and what his balance does to it. */
+	private record Priced(MembershipPrice.Price price, Balance.Settlement settled) {
+	}
+
+	/**
+	 * THE ONE COMPUTATION OF A BILL, for one member and for everybody alike, over facts already read: his year of birth
+	 * and his balance, whose money is the money he is billed in.
+	 */
+	private static Priced priced(List<MembershipPrice.Row> rows, LocalDate today, int birthYear, int season,
+			Balance.Money balance) {
+		MembershipPrice.Price price = MembershipPrice.on(rows, today, birthYear, season, balance.currency());
+
+		return new Priced(price, Balance.against(new Balance.Money(price.amount(), balance.currency()), balance));
+	}
+
+	/**
+	 * One competitor who does not hold the season on sale, and what his own screen would put in front of him.
+	 *
+	 * @param priceKey         the row of the price list his amount is read off
+	 * @param slip             what {@link #asTheSlipPromises} would serve him at this moment
+	 * @param aCodeIsPrepared  a slip for this season has been put in front of him before ({@code balance_promise}). It
+	 *                         says that a code was prepared and not that he saw an amount: the amount of the price is
+	 *                         kept nowhere, and a letter prepares a code as his own screen does. A code in a money he
+	 *                         is no longer billed in is not one ({@link #asThePromiseSays})
+	 */
+	record Unpaid(long competitorId, String priceKey, Balance.Settlement slip, boolean aCodeIsPrepared) {
+	}
+
+	/**
+	 * WHAT EVERYBODY WHO HAS NOT PAID WOULD BE SHOWN NOW, in as many statements for a thousand of them as for one:
+	 * those {@link RosterApi} lists, less those holding a {@code membership} of the season on sale on any basis.
+	 *
+	 * <p><b>It writes nothing</b>, where {@link #asTheSlipPromises} fixes a promise at the first look: a count that did
+	 * the same would fix the discount of somebody who has never looked.
+	 */
+	List<Unpaid> ofEverybodyWhoHasNotPaid(ZonedDateTime now) {
+		LocalDate today = now.withZoneSameInstant(SeasonClock.ZONE).toLocalDate();
+		int season = SeasonClock.seasonBeingPaidFor(now);
+
+		Map<Long, Integer> born = new HashMap<>();
+		Map<Long, Currency> monies = new HashMap<>();
+
+		db.sql("select c.id, c.birth_year, " + CurrencyOfMember.HIS_COUNTRY + CurrencyOfMember.OF_A_COMPETITOR
+						+ " left join account a on a.competitor_id = c.id"
+						+ " where " + RosterApi.ON_THE_ROSTER
+						+ " and not exists (select 1 from membership m where m.competitor_id = c.id and m.season = ?)")
+				.param(season)
+				.query(row -> {
+					born.put(row.getLong(1), row.getInt(2));
+					monies.put(row.getLong(1), Currency.of(row.getString(3)));
+				});
+
+		List<MembershipPrice.Row> rows = priceRows.all();
+		Map<Long, Balance.Money> promised = book.promisedToEverybodyFor(season);
+
+		return book.forEveryOneOf(monies).entrySet().stream().map(one -> {
+			long him = one.getKey();
+			Priced priced = priced(rows, today, born.get(him), season, one.getValue());
+			Optional<Balance.Settlement> standing = asThePromiseSays(him, priced.settled(),
+					Optional.ofNullable(promised.get(him)));
+
+			return new Unpaid(him, priced.price().key(), standing.orElse(priced.settled()), standing.isPresent());
+		}).toList();
 	}
 
 	/**
@@ -197,8 +266,7 @@ class MembershipInvoice {
 	 * covers the whole fee mints no code, so there is nothing to promise about.
 	 */
 	Balance.Settlement asTheSlipPromises(long me, Invoice owed) {
-		return book.promised(me, owed.season())
-				.map(standing -> Balance.asThePromiseStands(owed.settled(), standing))
+		return asThePromiseSays(me, owed.settled(), book.promised(me, owed.season()))
 				.orElseGet(() -> {
 					if (!owed.settled().coveredByTheBalance()) {
 						book.promise(me, owed.season(), owed.settled().fromTheBalance());
@@ -206,6 +274,29 @@ class MembershipInvoice {
 
 					return owed.settled();
 				});
+	}
+
+	/**
+	 * WHAT THE PROMISE THAT STANDS MAKES OF TODAY'S BILL, or nothing where no promise stands, for one member and for
+	 * everybody alike.
+	 *
+	 * <p><b>A promise in a money he is not billed in does not stand</b>: its slip cannot be paid ({@link
+	 * BalanceBook#forgetEveryPromise}). A change of country takes promises away, but one minted by a look that read his
+	 * money just before the change can be written just after it, and it is said in the log rather than passed over. His
+	 * next slip replaces it ({@link BalanceBook#promise}).
+	 */
+	private static Optional<Balance.Settlement> asThePromiseSays(long him, Balance.Settlement today,
+			Optional<Balance.Money> promised) {
+		return promised.flatMap(promise -> {
+			if (promise.currency() != today.fee().currency()) {
+				LOG.warn("competitor {} holds a promise in {} and is billed in {}; it is not counted", him,
+						promise.currency(), today.fee().currency());
+
+				return Optional.empty();
+			}
+
+			return Optional.of(Balance.asThePromiseStands(today, promise));
+		});
 	}
 
 	/**

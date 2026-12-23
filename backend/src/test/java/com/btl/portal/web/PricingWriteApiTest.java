@@ -7,6 +7,7 @@ import com.btl.portal.domain.token.SecretToken;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
@@ -38,6 +39,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -1496,6 +1498,152 @@ class PricingWriteApiTest {
 				.isEqualTo(401);
 	}
 
+	/**
+	 * A SAVE THAT BEGAN ON THE PRICE THAT STILL STANDS IS WRITTEN, however the number is spelled, and one that began on
+	 * a row that has moved since is refused with the row as it stands. Each stale one differs in one field alone.
+	 */
+	@ParameterizedTest
+	@CsvSource(textBlock = """
+			-,                    40,    4800,     200
+			-,                    40.00, 4.8E3,    200
+			-,                    39,    4800,     409
+			-,                    40,    4799,     409
+			Neki raniji naziv,    40,    4800,     409
+			CAPITALS,             40,    4800,     409
+			""")
+	void aSaveIsRefusedWhenTheRowIsNotWhatTheScreenShowed(String label, String eur, String rsd, int status)
+			throws Exception {
+		Map<String, Object> was = rowOf(ACTED);
+		/* „CAPITALS” is the name of the row in another case and nothing else. */
+		String shown = switch (label) {
+			case "-" -> nameOf(ACTED);
+			case "CAPITALS" -> nameOf(ACTED).toUpperCase(Locale.ROOT);
+			default -> label;
+		};
+		String seen = "{\"label\":\"" + shown + "\",\"eur\":" + eur + ",\"rsd\":" + rsd + "}";
+
+		MockHttpServletResponse answered = send(ACTED, "{\"label\":\"" + NEW_LABEL
+				+ "\",\"eur\":41,\"rsd\":4900,\"seen\":" + seen + "}");
+
+		assertThat(answered.getStatus()).isEqualTo(status);
+
+		if (status == 200) {
+			assertThat(whatDiffers(was, rowOf(ACTED))).containsExactly("eur", "label", "rsd");
+			return;
+		}
+
+		JsonNode said = read(answered);
+
+		assertThat(said.path("reason").asString()).isEqualTo("thePriceListHasMoved");
+		assertThat(said.path("now").path("key").asString()).isEqualTo(ACTED);
+		assertThat(said.path("now").path("label").asString()).isEqualTo(was.get("label"));
+		assertThat(said.path("now").path("eur").decimalValue()).isEqualByComparingTo("40");
+		assertThat(said.path("now").path("rsd").decimalValue()).isEqualByComparingTo("4800");
+		assertThat(rowOf(ACTED)).as("a refused save wrote something").isEqualTo(was);
+	}
+
+	/** The fee has no dinar price, on the screen and in what the screen sends back. */
+	@Test
+	void theFeeIsComparedByTheOnePriceItHas() throws Exception {
+		String fee = keysOfKind("fee").getFirst();
+		String seen = "{\"label\":\"" + nameOf(fee) + "\",\"eur\":%s,\"rsd\":null}";
+
+		MockHttpServletResponse stale = send(fee, "{\"label\":\"" + NEW_LABEL + "\",\"eur\":4,\"seen\":"
+				+ seen.formatted("2") + "}");
+
+		assertThat(stale.getStatus()).isEqualTo(409);
+		assertThat(read(stale).path("now").path("eur").decimalValue()).isEqualByComparingTo("3");
+		assertThat(read(stale).path("now").path("rsd").isNull()).isTrue();
+		assertThat(send(fee, "{\"label\":\"" + NEW_LABEL + "\",\"eur\":4,\"seen\":" + seen.formatted("3") + "}")
+				.getStatus()).isEqualTo(200);
+		assertThat(euroOf(fee)).isEqualByComparingTo("4");
+	}
+
+	/** A SCREEN LOADED BEFORE THE FIELD EXISTED SENDS THREE FIELDS AND WRITES AS IT DID, over whatever stands there. */
+	@Test
+	void aScreenThatDoesNotSayWhatItShowedWritesAsItAlwaysDid() throws Exception {
+		assertThat(change(ACTED, new BigDecimal("77"), new BigDecimal("7700"), mayCookie).getStatus()).isEqualTo(200);
+
+		assertThat(send(ACTED, "{\"label\":\"" + NEW_LABEL + "\",\"eur\":41,\"rsd\":4900}").getStatus())
+				.isEqualTo(200);
+		assertThat(amountsOf(ACTED)).containsExactly(NEW_EUR, NEW_RSD);
+	}
+
+	/**
+	 * A {@code seen} THAT NO ROW COULD BE IS A FORM THAT IS NOT COMPLETE, and never a form that said nothing: read as
+	 * absent, a screen with a slip in it would write over other people's prices without a word.
+	 */
+	@ParameterizedTest
+	@CsvSource(quoteCharacter = '`', delimiter = '|', textBlock = """
+			regular    | {}
+			regular    | {"eur":40,"rsd":4800}
+			regular    | {"label":"  ","eur":40,"rsd":4800}
+			regular    | {"label":"LABEL","rsd":4800}
+			regular    | {"label":"LABEL","eur":40}
+			regular    | {"label":"LABEL","eur":40.001,"rsd":4800}
+			regular    | {"label":"LABEL","eur":40,"rsd":4800.001}
+			regular    | {"label":"LABEL","eur":-40,"rsd":4800}
+			regular    | {"label":"LABEL","eur":40,"rsd":-4800}
+			regular    | {"label":"LABEL","eur":1E-99999999,"rsd":4800}
+			processing | {"label":"LABEL","eur":3,"rsd":360}
+			""")
+	void whatTheScreenShowedIsWholeOrTheFormIsNotComplete(String key, String seen) throws Exception {
+		Map<String, Object> was = rowOf(key);
+
+		MockHttpServletResponse answered = send(key, "{\"label\":\"" + NEW_LABEL + "\",\"eur\":41,\"rsd\":"
+				+ ("processing".equals(key) ? "null" : "4900") + ",\"seen\":" + seen.replace("LABEL", nameOf(key)) + "}");
+
+		assertThat(answered.getStatus()).isEqualTo(400);
+		assertThat(answered.getContentAsString()).isEqualTo("{\"reason\":\"theFormIsNotComplete\"}");
+		assertThat(rowOf(key)).isEqualTo(was);
+	}
+
+	/** What is wrong with what he typed is said first, and every refusal but the one is the reason alone. */
+	@Test
+	void whatHeTypedIsAnsweredBeforeWhatHasMoved() throws Exception {
+		MockHttpServletResponse answered = send(ACTED, "{\"label\":\"" + NEW_LABEL
+				+ "\",\"eur\":41.5,\"rsd\":4900,\"seen\":{\"label\":\"x\",\"eur\":1,\"rsd\":1}}");
+
+		assertThat(answered.getStatus()).isEqualTo(400);
+		assertThat(answered.getContentAsString()).isEqualTo("{\"reason\":\"theAmountIsNotWhole\"}");
+	}
+
+	/**
+	 * A NUMBER WITH AN EXPONENT OF A HUNDRED MILLION COSTS WHAT ANY OTHER COSTS. Nought is the one of them that is a
+	 * price, so it is written, as nought; handed to the database as it arrived it was a 500.
+	 */
+	@ParameterizedTest
+	@CsvSource({
+			"0E-99999999, 0E-99999999, 200, ",
+			"0E99999999,  0E99999999,  200, ",
+			"1E-99999999, 4900,        400, theAmountIsNotWhole",
+			"41,          1E-99999999, 400, theAmountIsNotWhole",
+			"1E99999999,  4900,        400, theAmountIsNotKeptExactly",
+			"41,          1E99999999,  400, theAmountIsNotKeptExactly"
+	})
+	@Timeout(20)
+	void aNumberWithAGiantExponentIsAnsweredLikeAnyOther(String eur, String rsd, int status, String reason)
+			throws Exception {
+		MockHttpServletResponse answered = send(ACTED, "{\"label\":\"" + NEW_LABEL + "\",\"eur\":" + eur
+				+ ",\"rsd\":" + rsd + "}");
+
+		assertThat(answered.getStatus()).isEqualTo(status);
+
+		if (reason == null) {
+			assertThat(amountsOf(ACTED)).containsExactly(new BigDecimal("0.00"), new BigDecimal("0.00"));
+		} else {
+			assertThat(read(answered).path("reason").asString()).isEqualTo(reason);
+		}
+	}
+
+	/** Exactly these bytes, for what a form of three fields cannot say. */
+	private MockHttpServletResponse send(String key, String body) throws Exception {
+		return http.perform(put("/api/pricing/" + key).with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, mayCookie))
+						.contentType(MediaType.APPLICATION_JSON).content(body))
+				.andReturn().getResponse();
+	}
+
 	private static BigDecimal asAmount(String written) {
 		return written == null ? null : new BigDecimal(written);
 	}
@@ -1538,7 +1686,7 @@ class PricingWriteApiTest {
 		MockHttpServletRequestBuilder asking = put("/api/pricing/" + key).with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(new ObjectMapper()
-						.writeValueAsString(new PricingWriteApi.TheForm(label, eur, rsd)));
+						.writeValueAsString(new PricingWriteApi.TheForm(label, eur, rsd, null)));
 
 		return http.perform(cookie == null ? asking
 						: asking.cookie(new Cookie(SessionCookie.NAME, cookie)))

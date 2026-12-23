@@ -89,7 +89,7 @@ class EveryTextColumnIsClassifiedTest {
 				"competitor.last_name", "country.name", "event_comment.who", "league.name",
 				"membership.decided_by_name", "membership_change.decided_by_name", "parental_consent.guardian_name",
 				"page_draft.saved_by_name", "page_version.published_by_name", "page_version.withdrawn_by_name",
-				"payment.recorded_by_name", "place.english_name", "place.name", "race.name", "result_submission.city",
+				"payment.recorded_by_name", "price_change.changed_by_name", "place.english_name", "place.name", "race.name", "result_submission.city",
 				"result_submission.event_name", "result_submission.race_name", "season_award.team_name",
 				"season_award.who", "season_board.race_name", "season_board.who", "season_competitor.who",
 				"season_league_column.name", "season_league_standing.league_name", "season_league_standing.who",
@@ -132,6 +132,8 @@ class EveryTextColumnIsClassifiedTest {
 				"competitor.address", "competitor.phone", "competitor_document.document_number", "message.body",
 				"membership_change.note", "message.from_name", "message.subject", "page_version.note", "result_submission.comment",
 				"team_membership.left_reason",
+				/* V130: what a row of the price list was called, read by the administration alone. */
+				"price_change.label_before", "price_change.label_after",
 				"team_proposal.bio", "team_proposal.city", "team_proposal.link", "team_proposal.name",
 				"verification.body", "verification.reason", "verification.subject");
 

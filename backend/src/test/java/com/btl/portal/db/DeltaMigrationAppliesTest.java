@@ -1033,6 +1033,7 @@ class DeltaMigrationAppliesTest extends DatabaseTest {
 			   is asked of every key that stands on OR points at a codebook, and silence about a
 			   key is what this floor exists to refuse. */
 			Verdict.outOfReach("payment_price_row_fk", "a delta does not touch the price list at all"),
+			Verdict.outOfReach("price_change_price_row_fk", "a delta does not touch the price list at all"),
 			/* V115: the translation of a price's name, and the stamp of when it was sent, point at it (RESTRICT, as the
 			   payment's does). */
 			Verdict.outOfReach("text_translation_price_row_fk", "a delta does not touch the price list at all"),

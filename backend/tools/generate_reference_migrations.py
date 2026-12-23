@@ -753,11 +753,13 @@ DELTA_HEAD = """
    `btl_event_country_fk`, `result_submission_place_fk`,
    `result_submission_country_fk`, `team_place_fk`, `team_country_fk`,
    `team_proposal_place_fk`, `team_proposal_country_fk`, `payment_price_row_fk`,
+   `price_change_price_row_fk`,
    `text_translation_price_row_fk` and `text_translation_asked_price_row_fk`
    are ON DELETE RESTRICT, so a member, an event, a team,
    a run still waiting to be judged or a team somebody has only proposed holds
    the town and the country it names, a payment holds the price it was asked at,
-   a translation of the name of a price holds the price it translates,
+   a translation of the name of a price holds the price it translates, a change
+   of the price list holds the row that was changed,
    and RESTRICT is checked where it is written, which is the half of the pair no
    deferral reaches at all.
 

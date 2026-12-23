@@ -472,6 +472,8 @@ class KeysAndIndexesTest extends DatabaseTest {
 					"a line is unbound from one man once (V127), and „Odveži” asks the line and the man together"),
 			new Key("letter_sent_pk", false,
 					"the key of one sending (V128), which a window sends back so that a newer sending is refused"),
+			new Key("price_change_pk", false,
+					"the number of one change of the price list (V130), which is also the order they were made in"),
 			new Key("page_translation_request_pk", false,
 					"the key of what one request took (V131), by which it is given back where nothing was counted"));
 
@@ -720,6 +722,10 @@ class KeysAndIndexesTest extends DatabaseTest {
 					"the other end of bank_statement_line_unbound_by_fk, which a deleted account empties"),
 			new Index("letter_sent_account_idx",
 					"the newest sending of one kind to one account (V128), and the other end of letter_sent_account_fk"),
+			new Index("price_change_price_row_idx",
+					"the history of one row of the price list (V130), the other end of price_change_price_row_fk"),
+			new Index("price_change_changed_by_idx",
+					"the other end of price_change_changed_by_fk, which a deleted account empties"),
 			new Index("page_translation_request_account_idx",
 					"the other end of page_translation_request_account_fk, which a deleted account empties"));
 
