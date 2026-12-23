@@ -174,29 +174,40 @@ import java.util.Optional;
  * is frozen before 01.01.2028 at 16:00, and the snapshot has to exist before then. Nothing here
  * builds it.
  *
- * <p><b>TWO MODERATORS AT ONCE.</b> Every member the request names is locked ({@code for update} on
+ * <p><b>TWO MODERATORS AT ONCE.</b> Every member the request names is locked ({@code for no key update} on
  * {@code competitor}, in the order of the key) before anything is judged, so of two saves naming one
  * member on one race one writes and the other meets the result it wrote.
  *
+ * <p><b>{@code FOR NO KEY UPDATE} AND NOT {@code FOR UPDATE}, AND THAT IS WHAT KEEPS THE SAVE OUT OF EVERY CYCLE WITH
+ * SOMEBODY WHO ONLY NAMES ONE OF ITS MEMBERS</b> (findings S2 and N2 of the review of PR 975, measured as {@code
+ * deadlock detected}). A save names up to a whole race of members and holds them all to its end. A message to a
+ * member, a question to a partner, a membership in a team each take his row {@code for key share}, and an act that has
+ * done something to one member and then tells another takes the two in whatever order its story goes. {@code for
+ * update} waits for those shares and makes them wait, so each such act was the other half of a cycle with a save over
+ * the same two members. The save deletes nobody and changes nobody's key, so it has nothing to say to somebody who
+ * only points at him; it still takes turns with another save, with an activation, with a deletion and with an approval
+ * of his run, which all ask for the row at this strength or a harder one.
+ *
  * <p><b>AND THE ONLY OTHER WRITER OF HIS RESULT TAKES TURNS WITH THAT LOCK BY ASKING FOR THE SAME
- * ROW FIRST.</b> A row of {@code result} checks {@code result_competitor_fk}, which takes his
- * {@code competitor} row {@code for key share}, and {@code for update} waits for that and makes it
- * wait. That check is an AFTER ROW trigger: an insert puts its row into V65's unique index first and
- * asks for the share second. So an approval of his run ({@link VerificationWriteApi}) that simply
- * inserted would, with this save holding his row, stand in the index while it waited, and this
- * save's own insert would wait on it: a deadlock, which was measured (the approval answered 500).
- * The approval therefore takes {@code for key share} on his row BEFORE its insert
- * ({@code VerificationWriteApi#countTheResult}), and the two meet in one of two orders. If it
+ * ROW FIRST.</b> The approval of his run ({@link VerificationWriteApi}) takes his {@code competitor} row
+ * {@code for no key update} BEFORE its insert ({@code VerificationWriteApi#countTheResult}), at this save's own
+ * strength, and so does a run or a correction he sends in ({@code ResultWriteApi#writeTheSubmission}), which this
+ * save asks about before it judges his row. The share that {@code result_competitor_fk} takes by itself would not
+ * do: it lets this save through, and the save's insert would then meet the approval's row in V65's unique index, and two
+ * writes on two races would not know of each other's points. The two meet in one of two orders. If the approval
  * commits before this save takes its lock, the save's own question meets its row. If this save has
  * the lock, the approval waits for it before it writes anything and, once the save has committed,
  * meets V65's key and answers with the owner's sentence. Measured by
- * {@code ResultsByTheLeagueConcurrencyTest} (the approval's row held uncommitted: the save waits at
- * the lock and then names the row) and by {@code VerificationDecisionConcurrencyTest} (the save
+ * {@code ResultsByTheLeagueConcurrencyTest} (the approval first and the save first: whoever is second
+ * waits at the lock and then meets the other's result) and by {@code VerificationDecisionConcurrencyTest} (the save
  * holding the lock, a run he described and a moderator who approves it onto this race: the save
- * is written and the approval is refused, no deadlock). That is why the insert below carries no
- * {@code on conflict}: no writer of his result can get past this lock unseen, so the clause would be
- * a branch nothing reaches. The key is the floor under the lock: without the lock, the first of
- * those cases is answered 500 (a duplicate key) rather than with a second row.
+ * is written and the approval is refused, no deadlock). The insert below still carries {@code on conflict}, for the
+ * one writer that takes no lock at all: an import of results written by hand in SQL ({@link
+ * HisResultWasWrittenMeanwhile}).
+ *
+ * <p><b>THE ORDER IS THE RACE, THEN THE MEMBERS BY THEIR KEYS, THEN THE RESULT</b> ({@link #raceHeldAsItIs}); the
+ * pencil and the X hold the member and then the result. This road holds no event: it holds the race itself, and an edit of a race or of its event
+ * holds the event, then the race, then the members it counts again ({@link RaceWriteApi}).
  *
  * <p>The member's own report writes no result, so it does not meet this lock; a report sent while
  * the league enters the same run is refused later, at its approval.
@@ -337,23 +348,36 @@ class ResultsByTheLeagueApi {
 			return group;
 		}
 
-		Done done = inOneTransaction.execute(committing -> {
-			Optional<TheRace> found = raceOf(id);
+		Done done;
 
-			if (found.isEmpty()) {
-				return Done.only(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
-			}
-
-			TheRace race = found.get();
-
-			if (race.day().isAfter(today())) {
-				return Done.only(no(HttpStatus.BAD_REQUEST, ResultWriteApi.THE_RACE_HAS_NOT_BEEN_RUN));
-			}
-
-			return theRows(race, rows);
-		});
+		try {
+			done = inOneTransaction.execute(committing -> save(id, rows));
+		}
+		catch (HisResultWasWrittenMeanwhile met) {
+			/* THROWN OUT OF THE TRANSACTION, so nothing of the save is left: „ako ijedan red nije ispravan, ništa se ne
+			   čuva”, and the answer is the one the same row gets when it is judged. */
+			return ResponseEntity.badRequest().body(new NotEntered(A_ROW_IS_WRONG,
+					List.of(new Wrong(met.row, HE_HAS_A_RESULT_ON_THIS_RACE))));
+		}
 
 		return postAfterwards(done);
+	}
+
+	/** The save itself, inside its transaction: the race first, held as it is, and then the rows. */
+	private Done save(long id, List<Row> rows) {
+		Optional<TheRace> found = raceHeldAsItIs(id);
+
+		if (found.isEmpty()) {
+			return Done.only(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+		}
+
+		TheRace race = found.get();
+
+		if (race.day().isAfter(today())) {
+			return Done.only(no(HttpStatus.BAD_REQUEST, ResultWriteApi.THE_RACE_HAS_NOT_BEEN_RUN));
+		}
+
+		return theRows(race, rows);
 	}
 
 	/** The save's own two refusals of the group as a whole, before any row is judged. */
@@ -391,7 +415,7 @@ class ResultsByTheLeagueApi {
 		/* LOCKED BEFORE ANYTHING IS JUDGED, in the order of the key so two saves cannot hold
 		   each other's members (see the class note). */
 		if (!members.isEmpty()) {
-			db.sql("select id from competitor where id in (:ids) order by id for update")
+			db.sql("select id from competitor where id in (:ids) order by id for no key update")
 					.param("ids", members.values()).query(Long.class).list();
 		}
 
@@ -448,7 +472,7 @@ class ResultsByTheLeagueApi {
 		List<Letter> letters = new ArrayList<>();
 
 		for (int at = 0; at < judged.whose().size(); at++) {
-			written.add(enterOne(judged.whose().get(at), race, judged.counted().get(at), letters));
+			written.add(enterOne(at, judged.whose().get(at), race, judged.counted().get(at), letters));
 		}
 
 		/* WHOSE RESULTS MOVED, carried to the step after the commit. That the league entered them, and when,
@@ -569,7 +593,7 @@ class ResultsByTheLeagueApi {
 
 	/** ONE ROW OF A SAVE THAT HAS PASSED, WRITTEN: the result, the line in his inbox, the
 	 *  category, and the letter kept for after the commit. */
-	private long enterOne(long member, TheRace race, Figures figures, List<Letter> letters) {
+	private long enterOne(int at, long member, TheRace race, Figures figures, List<Letter> letters) {
 		int season = race.day().getYear() + 1;
 		boolean asks = asksTheCategory(race);
 		boolean wasOpen = asks && beginnersCategoryIsOpenFor(member, season);
@@ -580,11 +604,12 @@ class ResultsByTheLeagueApi {
 		   message about a ducat this result carries him over to reads, now or at night (PDL, 12.11.2026). */
 		long written = db.sql("insert into result (competitor_id, race_id, race_date, distance_km,"
 						+ " ascent_m, descent_m, seconds, points, brought_at, brought_by)"
-						+ " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id")
+						+ " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+						+ " on conflict (competitor_id, race_id) do nothing returning id")
 				.params(member, race.id(), race.day(), run.distanceKm(), run.ascentM(),
 						run.descentM(), run.seconds(), points, Timestamp.from(clock.instant()),
 						AwardingDucats.Brought.LEAGUE.word())
-				.query(Long.class).single();
+				.query(Long.class).optional().orElseThrow(() -> new HisResultWasWrittenMeanwhile(at));
 
 		Reader reader = readerOf(member);
 
@@ -739,8 +764,8 @@ class ResultsByTheLeagueApi {
 		}
 
 		/* AND THE DUCATS, after the commit and never inside it (ADL 21.09.2026, „dukati i pošta idu posle
-		   nje”): the save holds every member it names `for update`, so a reconciliation from inside would
-		   wait on this very request. */
+		   nje”): a reconciliation from inside would run on a connection of its own and not see what this has not
+		   committed. */
 		ducats.follow(done.members());
 
 		return done.answer();
@@ -806,9 +831,23 @@ class ResultsByTheLeagueApi {
 		return LocalDate.now(clock.withZone(SeasonClock.ZONE));
 	}
 
-	private Optional<TheRace> raceOf(long id) {
+	/**
+	 * THE RACE, HELD AS IT IS UNTIL THE RESULTS ARE WRITTEN ({@code for share}).
+	 *
+	 * <p>A result carries what its race fixes and the points worked out from it, and an edit of the race counts again
+	 * the results it finds. Read plainly, the race could change between this reading and the write: the edit did not see
+	 * the result that was being written, the write did not see the edit, and a run stayed at 10 km and 7,03 points on a
+	 * race of 12 (the review of PR 980; measured for the length, the climb, the fall and the kind of the race, and the
+	 * kind of its event). The edit takes the row {@code for no key update} ({@link RaceWriteApi}, {@link EventWriteApi}),
+	 * which {@code for share} stops and is stopped by, so whichever is second reads what the first wrote. The key share
+	 * the insert takes by itself lets the edit through, and {@code for update} would stop a member who is sending a run on
+	 * this race in and holds his own row. Two saves on one race share it and do not wait for each other.
+	 *
+	 * <p><b>Before any member</b>, because the edit holds the race and then the members it counts again.
+	 */
+	private Optional<TheRace> raceHeldAsItIs(long id) {
 		return db.sql("select id, name, date, kind, limit_seconds, distance_km, ascent_m, descent_m"
-						+ " from race where id = ?")
+						+ " from race where id = ? for share")
 				.param(id)
 				.query((row, one) -> new TheRace(row.getLong(1), row.getString(2),
 						row.getDate(3).toLocalDate(), row.getString(4), row.getInt(5),
@@ -819,8 +858,20 @@ class ResultsByTheLeagueApi {
 	/**
 	 * THE RESULT, IF IT IS ON THIS RACE, LOCKED. The race is in the {@code where}, so a result on
 	 * another race and a result that is not there are one answer.
+	 *
+	 * <p><b>The member first, then the result</b>, each in a statement of its own, so that the second reads what the
+	 * first waited for. The member as the save holds him, so that a save on another race and this change take turns: each
+	 * asks whether the beginners' category is open before it writes and after, and two that only together pass the
+	 * threshold, neither seeing the other, would each find it open and tell him nothing (the review of PR 980). And
+	 * before the result, because his deletion holds him and takes his results by cascade. The race needs no hold of its
+	 * own here: an edit that moves its figures holds everybody who has a result at it ({@link
+	 * TheRunsOfARace#whoRanIsHeld}), and one that would change its kind or its year is refused while the result stands.
 	 */
 	private Optional<Standing> standing(long result, long race) {
+		db.sql("select id from competitor where id = (select competitor_id from result where id = ? and race_id = ?)"
+						+ " for no key update")
+				.params(result, race).query(Long.class).optional();
+
 		return db.sql("select r.id, r.competitor_id, r.distance_km, r.ascent_m, r.descent_m,"
 						+ " r.seconds, r.points, ra.id, ra.name, ra.date, ra.kind, ra.limit_seconds,"
 						+ " ra.distance_km, ra.ascent_m, ra.descent_m,"
@@ -839,6 +890,24 @@ class ResultsByTheLeagueApi {
 
 	private static ResponseEntity<?> no(HttpStatus status, String reason) {
 		return ResponseEntity.status(status).body(new Refused(reason));
+	}
+
+	/**
+	 * A RESULT OF HIS ON THIS RACE THAT THE JUDGING DID NOT SEE AND THE DATABASE DID (V65, {@code on conflict do
+	 * nothing}). No road of the portal gets here: both writers of a result hold the member first. An import written by
+	 * hand in SQL holds nobody, and the row it writes at this very moment is met here as the sentence it would have been a
+	 * moment later, not as a 500. No stack: it is a refusal, not a fault.
+	 */
+	private static final class HisResultWasWrittenMeanwhile extends RuntimeException {
+
+		private static final long serialVersionUID = 1L;
+
+		private final int row;
+
+		HisResultWasWrittenMeanwhile(int row) {
+			super(HE_HAS_A_RESULT_ON_THIS_RACE, null, false, false);
+			this.row = row;
+		}
 	}
 
 	/** A race as the calendar holds it. */

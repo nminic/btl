@@ -244,22 +244,36 @@ class ASeasonBegins implements WhatFollowsTheFreeze {
 	}
 
 	/**
-	 * HIM, AND THE OTHER HALF OF HIS PAIR OF THE SEASON, HELD BEFORE A CANCELLATION WRITES ANYTHING, in the order of
-	 * their keys ({@link MembersHeldInTheOrderOfTheirKeys}, finding S3 of the review of PR 953). A cancellation decides
-	 * about him, so his row is held {@code for update}; the other half is only told, so {@code for key share}. Held only
-	 * where she is told, she would come after him and after the pair, and a deletion of her at that instant holds her
-	 * and waits for one of the two.
+	 * HIM, THE OTHER HALF OF HIS PAIR OF THE SEASON, AND EVERYBODY WHO STANDS IN HIS TEAM, HELD BEFORE A CANCELLATION
+	 * WRITES ANYTHING, in the order of their keys ({@link MembersHeldInTheOrderOfTheirKeys}, finding S3 of the review of
+	 * PR 953 and finding N3 of the review of PR 975). A cancellation decides about him, so his row is held {@code for
+	 * update}; the others are only told, so {@code for key share}. Held only where she is told, the other half would
+	 * come after him and after the pair, and a deletion of her at that instant holds her and waits for one of the two.
+	 *
+	 * <p><b>His team, because one of them may lead it once he is out, and is told so</b> ({@link #out}). Named in that
+	 * message without being held, a next leader who was being deleted was gone when the message was checked, and the
+	 * cancellation answered 500 ({@code message_to_fk}); one who had also brought him in was a deadlock. All of them and
+	 * not only the next: who is next is worked out after he goes, and whoever leaves the team between this and then must
+	 * not leave the seat to somebody nobody held. The share stops only a deletion, or an act that decides about that
+	 * member. Only where the cancellation takes him out of his team at all ({@link #aCancellationTakesHimOut}).
 	 *
 	 * @param number the number the request names him by; one nobody has holds nobody
 	 * @param season the season the request names, null where it names none, and then only he is held
 	 */
-	void holdHimAndTheOtherHalfOfHisPair(String number, Integer season) {
+	void holdHimAndEverybodyWhoMayBeTold(String number, Integer season) {
+		boolean outOfHisTeam = season != null && aCancellationTakesHimOut(season);
+
 		MembersHeldInTheOrderOfTheirKeys.hold(db, () -> db.sql("select c.id, case when c.member_number = :number then 3"
 						+ " else 1 end from competitor c where c.member_number = :number or exists(select 1"
 						+ " from racing_pair p join competitor he on he.id in (p.man_id, p.woman_id)"
 						+ " where he.member_number = :number and p.season = cast(:season as integer)"
-						+ " and c.id in (p.man_id, p.woman_id)) order by c.id")
+						+ " and c.id in (p.man_id, p.woman_id))"
+						+ " or (:outOfHisTeam and exists(select 1 from team_membership his join competitor he on he.id ="
+						+ " his.competitor_id join team_membership beside on beside.team_id = his.team_id"
+						+ " where he.member_number = :number and his.season_to is null and beside.season_to is null"
+						+ " and beside.competitor_id = c.id)) order by c.id")
 				.param("number", number)
+				.param("outOfHisTeam", outOfHisTeam)
 				.param("season", season)
 				.query((row, i) -> new MembersHeldInTheOrderOfTheirKeys.Touched(row.getLong(1), row.getInt(2)))
 				.list());
@@ -427,7 +441,7 @@ class ASeasonBegins implements WhatFollowsTheFreeze {
 	 * EVERY OTHER HALF WHO IS ABOUT TO BE TOLD IS HELD BEFORE THE FIRST PAIR GOES, in the order of their keys
 	 * ({@link MembersHeldInTheOrderOfTheirKeys}, „the members before their pair”). One statement and no second reading:
 	 * the job of 1 January reads one snapshot from beginning to end ({@link ASeasonFreezes}), and a cancellation holds
-	 * its member and his partner from its first lines ({@link #holdHimAndTheOtherHalfOfHisPair}), so for it this waits
+	 * its member and his partner from its first lines ({@link #holdHimAndEverybodyWhoMayBeTold}), so for it this waits
 	 * for nobody.
 	 */
 	private void holdEveryOtherHalf(Collection<Long> dropped, int season) {

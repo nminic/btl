@@ -50,6 +50,20 @@ final class TheRunsOfARace {
 				.list();
 	}
 
+	/**
+	 * EVERYBODY WITH A RUN AT THIS RACE HELD UNTIL THE COMMIT, in the order of their keys, for a writer about to count
+	 * their runs again and tell them. The race is held already, so nobody joins them after this.
+	 *
+	 * <p>{@code for no key update}, the strength a save of a league's results holds its members at: the recount asks
+	 * whether each one's beginners' category is open before it writes and after, and so does the save, and two that only
+	 * together pass the threshold would otherwise tell him nothing (the review of PR 980).
+	 */
+	static void whoRanIsHeld(JdbcClient db, long race) {
+		db.sql("select id from competitor where id in (select competitor_id from result where race_id = ?)"
+						+ " order by id for no key update")
+				.param(race).query(Long.class).list();
+	}
+
 	private static Counted counted(long id, long member, BigDecimal km, int ascent, int descent,
 			int seconds, BigDecimal points) {
 		return new Counted(id, member, new Figures(km, ascent, descent, seconds), points);

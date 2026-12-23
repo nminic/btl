@@ -150,9 +150,8 @@ import java.util.Optional;
  * same event that still waits for a moderator, and the cascade of {@code comment_submission} removes
  * its queue row. Only a WAITING one: a decided submission stays, because ADL A36 O11 forbids deleting
  * a decided row. It is taken {@code for update of v skip locked}: a card a moderator is deciding
- * at this very instant is not waited for (he decided first, and waiting for it while holding the
- * member's row would be a lock order opposite to the approval's, which takes the card first and the
- * member second).
+ * at this very instant is not waited for (he decided first). Since 23.12.2026 a decision holds the member before
+ * his card ({@link VerificationWriteApi}), so this meets it at his row already.
  *
  * <p><b>AND SINCE 20.10.2026 A RATING WITH WORDS WITHDRAWS HIS OLDER WAITING ONE TOO</b>, which is
  * derived and not the owner's words: from the same „nova zamenjuje staru" and from the shape the owner
@@ -177,8 +176,8 @@ import java.util.Optional;
  * recommendation: „brisanje je odmah ... i briše i onu koja čeka"). The id is the one
  * {@code GET /api/comments} answers his published rating with, which is the card the screen puts
  * „Obriši" beside. It deletes every published rating of his of THAT event (an approval used to be able
- * to make a second) and his rating of it that still waits, holding his waiting cards of the event and
- * then his row (see below for why in that order and why without skipping), and answers 204. <b>„Uvek" is read as: no result on the event, no day of the event and no
+ * to make a second) and his rating of it that still waits, holding his row and then his waiting cards of
+ * the event (see below for why in that order and why without skipping), and answers 204. <b>„Uvek" is read as: no result on the event, no day of the event and no
  * season is asked</b> - a member whose result was deleted since, or who rated an event of an earlier
  * season, deletes his rating all the same. <b>What „uvek" is NOT read as, derived and not the owner's
  * words:</b> a member whose fee does not stand is answered 404 like an account naming no member, because
@@ -195,23 +194,20 @@ import java.util.Optional;
  * above, does NOT skip a card somebody holds: it WAITS for it. If the approval commits first, its rating
  * is published and the deletion then takes it with the rest; if the deletion commits first, the card is
  * gone and the approval finds nothing to claim. Either way the member who was told 204 has no rating of
- * that event. <b>The lock order is the approval's</b>, cards first and the member second, so the two
- * never wait for each other the opposite way round; the two other roads keep the member first and skip
- * a held card, so they never wait for a card at all. <b>What is left, named rather than discovered:</b> a
- * rating with words whose card is sent, committed and claimed by a moderator in the instant between the
- * deletion taking his cards and taking his row is a card the deletion never locked; the deletion then
- * waits for it while holding the row the approval wants, the database breaks the deadlock, and one of
- * the two is answered 500. Neither publishes what the other's answer denies. <b>A REFUSAL in that instant
- * is not that case</b> (a refusal publishes nothing and does not take his row, so nothing waits for the
- * deletion): the deletion waits for the moderator, and what it then finds is a card that is no longer
- * waiting, which stays (the last statement of {@link #takeBack} takes the lock for this). Measured on the
+ * that event. <b>The lock order is the one every act about a member and his cards keeps</b>, the member first and
+ * his cards second ({@link VerificationWriteApi}, finding N2 of the review of PR 975), so this, a decision and his
+ * own deletion never wait for each other the opposite way round. ~~Cards first and the member second~~ was the order
+ * until 23.12.2026, and it left a rating sent, committed and claimed between the two holds as a deadlock; with his
+ * row held first no card of his can appear or be decided after it. <b>A REFUSAL that came first</b> is waited for,
+ * and what this then finds is a card that is no longer waiting, which stays (the last statement of {@link #takeBack}
+ * takes the lock for this). Measured on the
  * review of PR 584, round 2: before the lock the deletion answered 204 and the refused card was gone.
  *
  * <p><b>THE MEMBER'S ROW IS LOCKED FIRST</b>, {@code for update}, at the top of the transaction, the
  * shape {@code MyMembershipWriteApi} and {@code PaymentApi} keep. Two ratings of one member at one
  * instant would otherwise both delete nothing, both insert, and leave him two published ratings of one
  * event with no rule in the database to refuse the second. Held, the second reads what the first
- * committed and replaces it. The approval takes the same row ({@code publishTheComment}). There is
+ * committed and replaces it. The approval takes the same row before his card ({@link VerificationWriteApi}). There is
  * no unique index (the lock was chosen over one, 19.10.2026), so duplicates already in
  * {@code event_comment} are cleared by the next write of that member, not by a migration.
  *
@@ -524,11 +520,11 @@ class CommentWriteApi {
 	 * while this waited has replaced the named row, and what it put there is his rating of that event all
 	 * the same, so it goes too (class note: after a 204 nothing of his about the event is published).
 	 *
-	 * <p><b>His waiting cards of the event are locked FIRST, and WAITED FOR, and his row second</b>: the
-	 * approval's order (it claims the card, then takes the member), so the two never wait for each other
-	 * the opposite way round. A card a moderator is deciding is waited for; once he commits it is no
-	 * longer waiting and drops out of the lock, and his published rating is deleted below. Ordered by id,
-	 * so two deletions of one member take his cards in one order.
+	 * <p><b>His row is held FIRST, and his waiting cards of the event second, and WAITED FOR</b>: the order of a
+	 * decision and of his deletion, so no two of the three wait for each other the opposite way round. What a
+	 * moderator is deciding is waited for; once he commits it is no longer waiting and drops out of the lock, and his
+	 * published rating is deleted all the same. A member who was deleted while this waited has no rating to
+	 * take back, and is answered as an address that maps nothing.
 	 */
 	private boolean takeBack(long me, long comment) {
 		/* WHOSE IT IS STANDS IN THIS `where`: another member's rating, a deleted member's (no
@@ -542,19 +538,10 @@ class CommentWriteApi {
 			return false;
 		}
 
-		/* HIS WAITING CARDS OF THE EVENT, FIRST, AND NOT SKIPPED (see above). */
-		db.sql("select v.id from verification v join comment_submission cs on cs.id = v.comment_submission_id"
-						+ " where cs.competitor_id = ? and cs.event_id = ? and v.state = ?"
-						+ " order by v.id for update of v")
-				.params(me, event.get(), DecidingOnASubmission.WAITING)
-				.query(Long.class)
-				.list();
-
-		/* HIS ROW, SECOND: a rating of his that was being written commits before this goes on. */
-		db.sql("select id from competitor where id = ? for update")
-				.param(me)
-				.query(Long.class)
-				.single();
+		/* HIS ROW, FIRST: a rating of his that was being written, and a decision about one, commit before this goes on. */
+		if (db.sql("select id from competitor where id = ? for update").param(me).query(Long.class).list().isEmpty()) {
+			return false;
+		}
 
 		/* EVERY PUBLISHED RATING OF HIS OF THAT EVENT, read now and not when the request came: the named
 		   one, a second one, and one an approval or a new rating put there while this waited. */
@@ -562,13 +549,10 @@ class CommentWriteApi {
 				.params(me, event.get())
 				.update();
 
-		/* AND EVERY ONE OF HIS THAT WAITS, without skipping: the ones above are held by this transaction.
-		   `for update of v` is what keeps this from deleting a card that is no longer one: a rating with
-		   words sent while this waited for his row is a card the first lock never saw, and a moderator may
-		   be refusing it this instant. Without the lock the statement reads it as waiting (its snapshot
-		   predates his commit), is stopped on it inside the cascade, and takes it when he commits; with
-		   it the statement waits for him and then reads the card again, finds it decided and leaves it
-		   (ADL A36 O11). */
+		/* AND EVERY ONE OF HIS THAT WAITS, AND NOT SKIPPED (see above). `for update of v` is what keeps this from
+		   deleting a card that is no longer one: stopped on the card itself, the statement reads it again once
+		   whoever held it commits, finds it decided and leaves it (ADL A36 O11). Without it the statement reads the
+		   card as waiting, is stopped inside the cascade, and takes it when the other commits. */
 		db.sql("delete from comment_submission where id in (select cs.id from comment_submission cs"
 						+ " join verification v on v.comment_submission_id = cs.id"
 						+ " where cs.competitor_id = ? and cs.event_id = ? and v.state = ?"
