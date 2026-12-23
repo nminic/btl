@@ -15,7 +15,7 @@ import java.util.List;
  * <p><b>Why this exists beside {@link com.btl.portal.domain.team.JoiningATeam#mayJoin},
  * which already answers something very like it.</b> That method answers the COMPOSITE
  * question - the window and the team together - and answers the window FIRST, so on any
- * day outside 21 November to 31 December it says {@code THE_WINDOW_IS_SHUT} and never looks
+ * day no team may be entered it says {@code THE_WINDOW_IS_SHUT} and never looks
  * at a membership at all. That is exactly right where it is asked: a member pressing
  * „Prijavi se u tim" or „Predloži tim" is refused by either half and told neither
  * ({@link TeamWriteApi}).
@@ -56,21 +56,11 @@ import java.util.List;
  * <p><b>THE SEASON IS {@link SeasonClock#seasonATeamIsEnteredFor} since 22.12.2026</b>, the season a
  * member entering a team at this moment would run for it from: the next one inside the transfer
  * window, and the one being run from 1 January to 31 March (PDL P13, „Od 1. januara do 31. marta član
- * koji nema tim sme da uđe u tim”). On every other day it is {@link SeasonClock#transfersTakeEffect},
- * which is what the rest of this paragraph, written before that day, calls it.
+ * koji nema tim sme da uđe u tim”). On every other day it is {@link SeasonClock#transfersTakeEffect}.
  *
- * <p><b>THE SEASON WAS {@link SeasonClock#transfersTakeEffect} AND THAT IS THE ONE PLACE
- * THIS CLASS COULD DISAGREE WITH {@code mayJoin}, so it is measured rather than assumed.</b>
- * {@code mayJoin} asks {@code seasonHeWouldJoin}, which is
- * {@link SeasonClock#seasonBeingPaidFor}, and the two methods genuinely differ for nine
- * months of the year. They cannot differ where {@code mayJoin} reads a membership at all:
- * inside the window {@code seasonBeingPaidFor} is the calendar year plus one and so is
- * {@code transfersTakeEffect}, both clamped to {@link SeasonClock#FIRST_SEASON} by the same
- * expression - and outside the window {@code mayJoin} has already returned. So on every
- * reachable path the two ask about one season. {@code transfersTakeEffect} is the one
- * written here because it is the number an acceptance really writes into
- * {@code team_membership.season_from} ({@link TeamJoiningWriteApi}), and the question this
- * class asks is „would that row be refused".
+ * <p>{@code mayJoin} asks the same method, so the two cannot disagree. It is the one written here
+ * because it is the number an acceptance really writes into {@code team_membership.season_from}
+ * ({@link TeamJoiningWriteApi}), and the question this class asks is „would that row be refused".
  *
  * <p><b>It asks nothing about the fee.</b> Whether a member is still a member is
  * {@link AMemberIsActive}, one table away and one question along; every caller asks it

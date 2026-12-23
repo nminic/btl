@@ -168,6 +168,9 @@ class StatementApiTest {
 				.query(Long.class).single()).isZero();
 		assertThat(told()).as("a line confirmed from a statement tells its member, and nobody else")
 				.containsExactly(marko + " " + THE_PAYMENT_SUBJECT);
+		assertThat(db.sql("select body from message where to_id = ?").param(marko).query(String.class).single())
+				.as("the message names another season than the one the line paid for")
+				.startsWith("Za sezonu 2028 evidentirana je tvoja uplata članarine.");
 
 		/* AND THE LINE NAMES THE PAYMENT IT BOOKED, which is what keeps it booked on every later look. */
 		assertThat(db.sql("select l.payment_id = p.id from bank_statement_line l, payment p"
@@ -779,6 +782,9 @@ class StatementApiTest {
 		long third = lineId(taken, 1);
 
 		assertThat(refusalOf(booked(marko, "4200.00", markos), 400)).isEqualTo("theAmountIsNotTheStatementLines");
+		assertThat(refusalOf(booked(marko, "4000.00", markos), 400))
+				.as("less than the line says is as much another amount as more is")
+				.isEqualTo("theAmountIsNotTheStatementLines");
 		assertThat(refusalOf(booked(marko, "4100.00", 999999L), 400)).isEqualTo("theStatementLineIsNotKnown");
 		assertThat(paymentCount()).isZero();
 

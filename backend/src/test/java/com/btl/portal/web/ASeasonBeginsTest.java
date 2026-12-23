@@ -344,8 +344,10 @@ class ASeasonBeginsTest {
 
 		assertThat(memberships()).filteredOn(one -> one.endsWith(Membership.THE_FEE_LAPSED))
 				.containsExactly("Aca Prvi tim 2027 2027 " + Membership.THE_FEE_LAPSED);
-		assertThat(seatOf("prvi-tim")).as("the job did not name the next one in the seat")
-				.isEqualTo(adminOf("prvi-tim")).isNotEqualTo(aca).isNotZero();
+		/* EVA BY NAME, and not „whoever `adminOf` answers”: that reads the seat itself once it is filled, so
+		   anybody written into it would agree with himself. She, Ceca and Boban all stayed and entered in the
+		   same season, and hers is the first of the three keys. */
+		assertThat(seatOf("prvi-tim")).as("the job did not name the next one in the seat").isEqualTo(eva);
 		assertThat(namedByTheTurn()).containsExactly("prvi-tim");
 	}
 

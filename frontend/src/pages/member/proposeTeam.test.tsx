@@ -1330,19 +1330,6 @@ describe('a team the moment it is approved', () => {
   }, SLOW)
 })
 
-describe('who the queue of new teams says decides', () => {
-  it('names both, because both may (PDL P13, P21)', () => {
-    /* This is the text the queue's own page carries into its description, and it
-       said "Svaki nov tim odobrava superadministrator" for as long as P13 did.
-       Changing P13 and leaving it was how the decision and the screen went on
-       disagreeing one file further along, and nothing was measuring it. */
-    const said = sr.verification.fromTeams
-
-    expect(said).toMatch(/[Ss]uperadmin/)
-    expect(said).toMatch(/moderator/)
-  })
-})
-
 describe('what the screen promises a member', () => {
   it('promises no answer, because none arrives', async () => {
     /* It used to say the answer comes to your messages. Nothing writes it there:

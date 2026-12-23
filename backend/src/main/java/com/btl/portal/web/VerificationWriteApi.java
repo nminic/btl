@@ -574,7 +574,7 @@ class VerificationWriteApi {
 	 * <p>PDL P9, owner, 06.11.2026: „U prozoru 1. januara od 00:00 do 10:00 server odbija trku iz stare
 	 * godine na događaju koji još predstoji", widened on 07.11.2026 to every time of the year, which
 	 * narrows his decision of 20.10.2026 to the events that are not ahead ({@link TheDayOfAnEvent#pullsAnEventStillAheadIntoTheYearJustEnded}). {@code RaceWriteApi}
-	 * and {@code ResultsByTheLeagueApi} refuse the same move; the sentence names the way out. 409.
+	 * refuses the same move; the sentence names the way out. 409.
 	 */
 	private static final String AN_EVENT_STILL_AHEAD_WOULD_MOVE_INTO_THE_YEAR_JUST_ENDED =
 			"Događaj tek predstoji, a trka je iz prošle godine, pa bi se događaj pomerio u prošlu godinu"
@@ -1338,6 +1338,17 @@ class VerificationWriteApi {
 	 */
 	private Carried write(Item item, DecidingOnASubmission.Answer answer,
 			WhoIsAsking.Member asking, Answered typed) {
+
+		/* THE FREEZE IS HELD STILL FIRST, before any row and before the clock, when an approval makes a team:
+		   the season of a team made out of a proposal is „Never a season whose tables have frozen”
+		   (`SeasonClock.seasonAProposedTeamIsOf`), and that is read off the clock below. Without this an
+		   approval that read 15:59:59 could commit after the job of 1 January took its snapshot, and write a
+		   team and its founder into the season the job had just closed. The same first statement every road
+		   that writes a membership has (`ASeasonBegins.holdTheFreezeStill`). A refusal writes no season, and
+		   the change of a team that exists keeps the one it has. */
+		if (answer.yes() && isATeam(item)) {
+			ASeasonBegins.holdTheFreezeStill(db);
+		}
 
 		/* WHAT THE DECISION IS ABOUT IS SETTLED BEFORE ANYTHING IS READ FOR IT, from the request and
 		   the row alone and writing nothing: a decision about a picture names the picture the

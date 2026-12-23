@@ -66,7 +66,6 @@ import {
 } from './teamProposal'
 import { AskedLabel } from '../../forms/AskedLabel'
 import { useOverlay } from './overlay'
-import { QueueMeta } from './QueueMeta'
 import { canSendBack, outcomeFor, returned, type Queue } from './queues'
 import { SendBack } from './SendBack'
 import '../member/Member.css'
@@ -1417,8 +1416,6 @@ export function PendingQueue({
 
   return (
     <div className="member">
-      <QueueMeta queue={queue} />
-
       <Resource state={state}>
         {([items, listedTeams]) => {
           const teams = recordsOf(TEAMS, listedTeams, overlay)

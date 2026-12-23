@@ -52,7 +52,7 @@ afterEach(() => {
  */
 async function startFromTheQueue(day?: string) {
   const shown = renderAt(
-    '/sr/administracija/verifikacija/komentari',
+    '/sr/administracija/dogadjaji?prikaz=akcija&vrsta=komentari',
     'superadmin',
     ME,
     undefined,
@@ -508,7 +508,7 @@ describe('rating an event', () => {
 
     /* The queue the shell loaded before the form was opened, read again with nothing
        asking for a fresh page: dropping it is `RateEvent.tsx`'s own job. */
-    await router.navigate('/sr/administracija/verifikacija/komentari')
+    await router.navigate('/sr/administracija/dogadjaji?prikaz=akcija&vrsta=komentari')
 
     const mine = await cardFor('Sve tri ocene su pet.')
 
@@ -747,7 +747,7 @@ async function underEvent(body: string): Promise<boolean> {
  *  router has since taken down. */
 async function cardFor(body: string): Promise<HTMLElement> {
   /* THE WINDOW OF THE COMMENTS OF ITS EVENT ON THE SCREEN „DOGAĐAJI”, where a comment is decided since phase 4 of that screen
-     (the plan of 20.12.2026); the old address of the queue leads to its work list. Each window of the work list is opened in
+     (the plan of 20.12.2026). Each window of the work list is opened in
      turn and the one holding these words is the card, so the case names the words and not the event. */
   await theWorkList()
 
@@ -786,7 +786,7 @@ async function theWorkList(): Promise<void> {
 
 describe('a comment a moderator lets out', () => {
   it('shows the moderator the marks it carries, before they decide', async () => {
-    renderAt('/sr/administracija/verifikacija/komentari', 'superadmin')
+    renderAt('/sr/administracija/dogadjaji?prikaz=akcija&vrsta=komentari', 'superadmin')
 
     /* Chosen by what it carries, not by where it sits: taken as the first item
        of the queue this said nothing the day a comment with no marks was put in
@@ -818,7 +818,7 @@ describe('a comment a moderator lets out', () => {
        drawn unconditionally, all 1384 tests passed. */
     /* The superadmin, whose screen „Događaji” holds the comments since its phase 4 (the plan of 20.12.2026); the queue of
        results, the other queue this asked, went with it. */
-    const { router } = renderAt('/sr/administracija/verifikacija/komentari', 'superadmin')
+    const { router } = renderAt('/sr/administracija/dogadjaji?prikaz=akcija&vrsta=komentari', 'superadmin')
     const queue = await loadResource<PendingItem[]>('verification')
     const card = await cardFor(must(queue.find((one) => one.queue === 'comments'), 'a waiting comment').body)
 
@@ -839,7 +839,7 @@ describe('a comment a moderator lets out', () => {
        ratings existed, still waiting. The queue read it as 0,0 while the event
        page called it "Bez ocene", which is two answers to one question about one
        record. */
-    renderAt('/sr/administracija/verifikacija/komentari', 'superadmin')
+    renderAt('/sr/administracija/dogadjaji?prikaz=akcija&vrsta=komentari', 'superadmin')
 
     const queue = await loadResource<PendingItem[]>('verification')
     const bare = must(
@@ -1117,7 +1117,7 @@ describe('a comment a moderator lets out', () => {
        no mark at all rather than a mark of nought, which would be a claim
        nobody made (owner, 11.08.2026). */
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/verifikacija/komentari', 'superadmin')
+    const { router } = renderAt('/sr/administracija/dogadjaji?prikaz=akcija&vrsta=komentari', 'superadmin')
 
     const queue = await loadResource<PendingItem[]>('verification')
     const bare = must(
@@ -1146,7 +1146,7 @@ describe('a comment a moderator lets out', () => {
     /* Read off the record, and off a comment whose three marks differ: given the
        same mark three times, a queue drawing the organisation under all three
        names is indistinguishable from one drawing them right. */
-    renderAt('/sr/administracija/verifikacija/komentari', 'superadmin')
+    renderAt('/sr/administracija/dogadjaji?prikaz=akcija&vrsta=komentari', 'superadmin')
 
     const queue = await loadResource<PendingItem[]>('verification')
     const mixed = must(
@@ -1190,7 +1190,7 @@ describe('a comment a moderator lets out', () => {
 
     /* The moderator half of this same superadmin, with the queue held from before the
        rating - see `startFromTheQueue`. */
-    await router.navigate('/sr/administracija/verifikacija/komentari')
+    await router.navigate('/sr/administracija/dogadjaji?prikaz=akcija&vrsta=komentari')
 
     const mineHere = await cardFor('Prva trka u sezoni i dobro postavljena.')
     const me = must(
@@ -1261,7 +1261,7 @@ describe('a comment a moderator lets out', () => {
      was built in. Held on the queue and on the event both, because each formats
      its own and a hardcoded 'sr' in either reads 4,7 to somebody on /en. */
   it('writes the overall mark in the language the page is read in', async () => {
-    const { router } = renderAt('/en/administracija/verifikacija/komentari', 'superadmin')
+    const { router } = renderAt('/en/administracija/dogadjaji?prikaz=akcija&vrsta=komentari', 'superadmin')
 
     const waiting = await cardFor('Organizacija na nivou')
     expect(within(waiting).getByText('4.7')).toBeInTheDocument()
@@ -1365,7 +1365,7 @@ describe('a comment a moderator lets out', () => {
 
   it('stays off the portal when it is deleted rather than approved', async () => {
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/verifikacija/komentari', 'superadmin')
+    const { router } = renderAt('/sr/administracija/dogadjaji?prikaz=akcija&vrsta=komentari', 'superadmin')
 
     const queue = await loadResource<PendingItem[]>('verification')
     const sent = must(
@@ -1388,7 +1388,7 @@ describe('a comment a moderator lets out', () => {
 
   it('appears under its event once it is approved, and not before', async () => {
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/verifikacija/komentari', 'superadmin')
+    const { router } = renderAt('/sr/administracija/dogadjaji?prikaz=akcija&vrsta=komentari', 'superadmin')
 
     /* Read out of the record, so what is looked for under the event is the very
        comment that was approved rather than any comment at all. */
@@ -1411,7 +1411,7 @@ describe('a comment a moderator lets out', () => {
     /* Back to the queue, and the card found again: the one caught before the
        detour is a node two navigations have since taken down, and clicking it
        does nothing at all while looking exactly like a click. */
-    await router.navigate('/sr/administracija/verifikacija/komentari')
+    await router.navigate('/sr/administracija/dogadjaji?prikaz=akcija&vrsta=komentari')
     await user.click(within(await cardFor(sent.body)).getByRole('button', { name: 'Odobri' }))
 
     /* Approving is what publishes it. Until this it wrote a decision into the
@@ -1482,7 +1482,7 @@ describe('an approved rating on an event', () => {
     queue = fakeQueue([card])
 
     const user = setupUser()
-    const { router } = renderAt('/sr/administracija/verifikacija/komentari', 'superadmin')
+    const { router } = renderAt('/sr/administracija/dogadjaji?prikaz=akcija&vrsta=komentari', 'superadmin')
     const held = (await loadResource<EventComment[]>('comments')).filter(
       (one) => one.eventId === Number(card.subjectId),
     )
@@ -1492,7 +1492,7 @@ describe('an approved rating on an event', () => {
     const seenBefore = await ratingsUnder()
     const markBefore = theMark()
 
-    await router.navigate('/sr/administracija/verifikacija/komentari')
+    await router.navigate('/sr/administracija/dogadjaji?prikaz=akcija&vrsta=komentari')
 
     const waiting = await cardFor(card.body)
 
@@ -1599,7 +1599,7 @@ describe('an approved rating on an event', () => {
 
     const user = setupUser()
 
-    renderAt('/sr/administracija/verifikacija/komentari', 'superadmin')
+    renderAt('/sr/administracija/dogadjaji?prikaz=akcija&vrsta=komentari', 'superadmin')
 
     await loadResource<EventComment[]>('comments')
 

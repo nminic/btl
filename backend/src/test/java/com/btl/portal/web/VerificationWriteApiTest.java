@@ -50,6 +50,7 @@ import java.util.Optional;
 import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -1928,6 +1929,46 @@ class VerificationWriteApiTest {
 		assertThat(stateOf(bojansTeam)).isEqualTo("waiting");
 		assertThat(db.sql("select count(*) from team where name = ?")
 				.param(THE_TEAM).query(Integer.class).single()).isZero();
+	}
+
+	/**
+	 * AND THE SEASON HIS MEMBERSHIP IS MEASURED AGAINST IS THE ONE THE TEAM IS OF, on its two sides: one that
+	 * ends with that season stands in the way, one that ended the season before does not. Sent in the window
+	 * of 2027, so the team is of 2028 and the two sides are 2028 and 2027.
+	 */
+	@Test
+	void aMembershipThatEndsWithTheSeasonOfTheTeamStandsInTheWayAndOneThatEndedBeforeItDoesNot() throws Exception {
+		wasSent(bojansTeam, "2027-11-25T09:00:00Z");
+		clock.moveTo(Instant.parse("2027-11-30T09:00:00Z"));
+
+		long other = db.sql("insert into team (slug, name, bio, link, place_id, first_season)"
+						+ " values ('neki-drugi-tim', 'Neki drugi tim', '', '',"
+						+ " (select id from place where rank = 1), 2027) returning id")
+				.query(Long.class).single();
+
+		db.sql("insert into team_membership (competitor_id, team_id, season_from, season_to, left_reason)"
+						+ " values (?, ?, 2027, 2028, 'left')")
+				.params(memberId(BOJAN), other).update();
+
+		assertThat(db.sql("select exists(select 1 from membership where competitor_id = ? and season = 2028)")
+				.param(memberId(BOJAN)).query(Boolean.class).single())
+				.as("he has not paid 2028, so the refusal below could be about his fee").isTrue();
+
+		MockHttpServletResponse[] answered = new MockHttpServletResponse[1];
+
+		assertThatCode(() -> answered[0] = decide(TEAMS_MODERATOR, bojansTeam, true, null))
+				.as("the season before him was not asked about, so the database refused him a second team, not the route")
+				.doesNotThrowAnyException();
+
+		MockHttpServletResponse refused = answered[0];
+
+		assertThat(refused.getStatus()).isEqualTo(409);
+		assertThat(reasonIn(refused)).isEqualTo("Osnivač je već u nekom timu.");
+		assertThat(stateOf(bojansTeam)).isEqualTo("waiting");
+
+		db.sql("update team_membership set season_to = 2027 where competitor_id = ?").param(memberId(BOJAN)).update();
+
+		assertThat(answer(TEAMS_MODERATOR, bojansTeam, true, null)).isEqualTo(200);
 	}
 
 	/**

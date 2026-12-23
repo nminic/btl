@@ -24,7 +24,8 @@ import java.util.Objects;
  * would have allowed costs a member one season in a team, and the other way
  * round costs the league a table nobody can explain.
  *
- * <p><b>Joining happens in the transfer window and is for the NEXT season.</b>
+ * <p><b>Joining in the transfer window is for the NEXT season, and from 1 January to 31 March, for a
+ * member with no team, for the one being run</b> (PDL P13, 22.12.2026).
  * A team founded during a season stands in the table of new teams below the
  * standings, "tek toliko da neko može da se prijavi u njega za narednu godinu u
  * prelaznom roku" (owner). Which season that is is not decided here: it is
@@ -51,7 +52,7 @@ public final class JoiningATeam {
 		/** He may, for the season {@link JoiningATeam#seasonHeWouldJoin} names. */
 		YES,
 
-		/** Outside the transfer window nobody moves, which is what a window is. */
+		/** A day on which nobody may enter a team ({@link SeasonClock#aTeamMayBeEntered}). */
 		THE_WINDOW_IS_SHUT,
 
 		/** He is already in a team for that season, and one team at a time is the rule. */

@@ -11,17 +11,14 @@ import java.util.Optional;
  * THE RACE OF AN EVENT THAT A NEW RACE TYPED HERE WOULD BE A SECOND OF, or nothing: the race of the
  * same name, on the same day and of the same measure.
  *
- * <p><b>One home for the key, asked by the two writers that make a race out of a typed name.</b> The
- * save of results ({@link ResultsByTheLeagueApi}, PDL, owner, 23.10.2026, „Unos rezultata ne sme da
- * napravi duplu trku") and the approval of a run on a race the calendar does not hold
- * ({@link VerificationWriteApi}, PDL, owner, 23.10.2026, „„Bez duple trke” važi i kod ODOBRAVANJA
- * prijavljenog rezultata ... isti ključ kao PR 637"). The owner named the key as the same for both, so
- * it is written once: a second copy would be a second home of one rule (ADL A31), and a mutation of
- * the name, the day or the measure is then measured on both roads by the cases of both.
+ * <p>Asked by the approval of a run on a race the calendar does not hold ({@link VerificationWriteApi},
+ * PDL, owner, 23.10.2026, „„Bez duple trke” važi i kod ODOBRAVANJA prijavljenog rezultata ... isti ključ kao
+ * PR 637"). The other writer that asked it, the save of results that named an event and a race of its own,
+ * went on 23.12.2026 with the last screen that called it.
  *
  * <p>The owner's sentence names the NAME and no more (PDL, 23.10.2026: „traži trku istog imena u
  * izdanju koje je našao”). The rest is mine, derived from two entries and measured by the cases of
- * {@code ResultsByTheLeagueApiTest} and {@code VerificationWriteApiTest}, and each part of it is there
+ * {@code VerificationWriteApiTest}, and each part of it is there
  * because the name alone would put a run on a race it was not run on:
  * <ul>
  * <li><b>The name, in any case and with the spaces at its ends taken off</b>: the comparison the

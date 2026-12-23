@@ -58,14 +58,10 @@ let observed: Entry[] | undefined
 
 const slash = (pathname: string) => pathname.replace(/\/$/, '')
 
-/** Whether a page ended on the address or inside it: a hub of the administration may send on to its first queue. */
+/** Whether a page ended on the address or inside it: the way into administration sends on to the first screen with work. */
 const endedOn = (pathname: string, address: string) =>
   slash(pathname) === `/sr/${address}` ||
-  slash(pathname).startsWith(`/sr/${address}/`) ||
-  /* A HUB OF A SECTION SENDS ON TO THE FIRST THING IN IT, and that may be a neighbour address (`entiteti` to
-     `clanovi`). A door that is shut sends the reader to the front page or to the page he pays on, never to
-     another page of administration, so ending anywhere in it is a door that was open. */
-  (slash(pathname).startsWith('/sr/administracija/') && !address.includes('/', 'administracija/'.length))
+  slash(pathname).startsWith(`/sr/${address}/`)
 
 async function theCompetitorIdOfWhoHasNotPaid(): Promise<number> {
   const file = state.roles.superadmin
@@ -108,12 +104,10 @@ async function theSuperadminReadsEveryAddress(browser: Browser): Promise<Entry[]
     const visits: Visit[] = []
     const hiding: string[] = []
 
-    /* `:queue` STANDS FOR THE OLD QUEUES, AND NOT ONE OF THEM IS A SCREEN since phase 5d (owner, 22.12.2026, Q1): each leads on to
-       the screen that took its work, and each is opened by name in the three cases of the old addresses below. */
     const withTheRealMember = await theCompetitorIdOfWhoHasNotPaid()
     const concrete = [
       ...THE_FIXED,
-      ...THE_PARAMETERISED.filter((one) => !one.endsWith(':queue')).map((one) => one.replace(':competitorId', String(withTheRealMember))),
+      ...THE_PARAMETERISED.map((one) => one.replace(':competitorId', String(withTheRealMember))),
     ]
 
     for (const address of new Set(concrete)) {
@@ -164,67 +158,18 @@ test('A1: every administrative address is open to the superadmin, and the reques
   }
 })
 
-/* THE TWO OLD ADDRESSES OF THE TEAMS LEAD THE SUPERADMIN ON TO THE SCREEN „TIMOVI” (phase 3, 21.12.2026): the queue „Novi timovi”, which is no queue any
-   more, and the address the table stood at in phases 1 and 2. Told on its own because the table of addresses above reads the router, and
-   the queue is no entry of it (it is the `:queue` of the verification), so no other case here opens it. */
-test('A1: the old addresses of the teams lead the superadmin on to administracija/timovi', async ({ browser }) => {
+/* THE OLD ADDRESSES OF ADMINISTRATION ARE GONE (owner, 23.12.2026: „obrisi sve zastarele strane Admin sekcije”), and answer the superadmin
+   as any address the portal does not have, which is the front page (owner, 30.07.2026). They are no entries of the router, so the table of
+   addresses above opens none of them; one of each sort is opened here by name, and all of them in
+   `frontend/src/pages/admin/administrationAddresses.test.tsx`. */
+test('A1: the old addresses of administration answer the superadmin as an address the portal does not have', async ({ browser }) => {
   const visit = await aVisitor(browser, state, 'superadmin')
 
   try {
-    for (const old of ['administracija/verifikacija/timovi', 'administracija/timovi-pregled']) {
+    for (const old of ['administracija/ovoga-nema', 'administracija/verifikacija/uplate', 'administracija/clanovi', 'administracija/dogadjaji-pregled']) {
       await open(visit, `${state.portal}/sr/${old}`)
 
-      expect(new URL(visit.page.url()).pathname, `/sr/${old} did not lead on to the screen Timovi`).toBe('/sr/administracija/timovi')
-    }
-  } finally {
-    await visit.context.close()
-  }
-})
-
-/* THE FOUR OLD ADDRESSES OF THE EVENTS LEAD THE SUPERADMIN ON TO THE SCREEN „DOGAĐAJI” (phase 4, 21.12.2026): the queues „Rezultati” and
-   „Komentari”, which are no rows of the strip any more, to „Zahteva akciju” with their own kinds, the old „Unos rezultata za događaj” to the
-   view „Događaji”, and the address the screen stood at in phases 1 to 3 with what it carried. Told on its own for the reason the case of the
-   teams above gives. */
-test('A1: the old addresses of the events lead the superadmin on to administracija/dogadjaji', async ({ browser }) => {
-  const visit = await aVisitor(browser, state, 'superadmin')
-
-  try {
-    for (const [old, search] of [
-      ['administracija/verifikacija/rezultati', '?prikaz=akcija&vrsta=prijave%2Cispravke%2Cnove-trke'],
-      ['administracija/verifikacija/komentari', '?prikaz=akcija&vrsta=komentari'],
-      ['administracija/unos-rezultata', '?prikaz=dogadjaji'],
-      ['administracija/dogadjaji-pregled?prikaz=dogadjaji&period=predstojeci', '?prikaz=dogadjaji&period=predstojeci'],
-    ]) {
-      await open(visit, `${state.portal}/sr/${old}`)
-
-      const reached = new URL(visit.page.url())
-
-      expect(`${reached.pathname}${reached.search}`, `/sr/${old} did not lead on to the screen Događaji`).toBe(`/sr/administracija/dogadjaji${search}`)
-    }
-  } finally {
-    await visit.context.close()
-  }
-})
-
-/* THE FOUR OLD ADDRESSES OF THE SCREENS „ČLANOVI”, „UPLATE” AND „TRKAČKI PROFIL” LEAD THE SUPERADMIN ON TO THE SCREEN „TAKMIČARI” (phase 5d,
-   owner, 22.12.2026, Q1 and Q2): the members to „Svi takmičari”, the payments to „Zahteva akciju” of the kind Uplate, the racing profiles to
-   „Zahteva akciju” of the kinds Biografije and Fotografije, and the hub of the verification to the screen with no choice. Told on its own for
-   the reason the cases above give: the router no longer has these addresses as screens, so the table of addresses opens none of them. */
-test('A1: the old addresses of the members, the payments and the racing profiles lead the superadmin on to administracija/takmicari', async ({ browser }) => {
-  const visit = await aVisitor(browser, state, 'superadmin')
-
-  try {
-    for (const [old, search] of [
-      ['administracija/clanovi', '?prikaz=svi'],
-      ['administracija/verifikacija/uplate', '?prikaz=akcija&vrsta=payment'],
-      ['administracija/verifikacija/trkacki-profil', '?prikaz=akcija&vrsta=bio%2Cphoto'],
-      ['administracija/verifikacija', ''],
-    ]) {
-      await open(visit, `${state.portal}/sr/${old}`)
-
-      const reached = new URL(visit.page.url())
-
-      expect(`${reached.pathname}${reached.search}`, `/sr/${old} did not lead on to the screen Takmičari`).toBe(`/sr/administracija/takmicari${search}`)
+      expect(slash(new URL(visit.page.url()).pathname), `/sr/${old} leads somewhere`).toBe('/sr')
     }
   } finally {
     await visit.context.close()

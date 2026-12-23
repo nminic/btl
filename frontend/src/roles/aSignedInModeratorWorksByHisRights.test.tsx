@@ -112,7 +112,7 @@ describe('a moderator the server names', () => {
 
   it('holds nothing when the answer names nothing he can be given, and the administration is not drawn', async () => {
     aServerThatNames(anAccount('moderator', 7, []))
-    renderAt('/sr/administracija/verifikacija/rezultati')
+    renderAt('/sr/administracija/lige')
 
     await expectFrontPage()
     expect(screen.getByRole('button', { name: 'Otvori nalog' })).toBeVisible()

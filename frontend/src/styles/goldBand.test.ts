@@ -627,15 +627,6 @@ describe('what the owner asked for on 04.08.2026', () => {
       why: 'and it does not keep the ground of a button that does act',
     },
     {
-      of: 'src/pages/admin/SectionNav.css',
-      rule: '.adminsection__sectors',
-      /* The two sectors are one column since 06.08.2026, and the space between
-         them is written here: it used to fall out of a grid that had one child,
-         and with two they stood flush against each other. */
-      holds: /gap:\s*var\(--space-16\)/,
-      why: 'the two sectors are not flush against each other',
-    },
-    {
       of: 'src/pages/admin/Entity.css',
       rule: '.entity-races',
       holds: /margin-block-start:\s*var\(--space-32\)/,
@@ -657,13 +648,10 @@ describe('what the owner asked for on 04.08.2026', () => {
     {
       of: 'src/pages/admin/SectionNav.css',
       rule: '.adminsection__sectors',
-      /* On the column of both sectors and not on either nav. Written on the nav
-         it was one rule for one navigation, and there are two of them since
-         06.08.2026: stuck separately they share a containing block and the
-         second paints over the first. Inside the wide query, which is the only
-         place it applies. */
+      /* On the column and not on the nav inside it. Inside the wide query, which is the only
+         place it applies: on a telephone the row of icons goes up with the page. */
       holds: /position:\s*sticky/,
-      why: 'the two sectors are held as one column, not one over the other',
+      why: 'the strip of icons goes up with the page beside a long screen',
       within: '@media (min-width: 51.25em)',
     },
     {
