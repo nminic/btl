@@ -2291,6 +2291,7 @@
     "title": "Takmičari",
     "table": "Takmičari (administracija)",
     "filters": "Prikaz takmičara",
+    "sentBy": "{who} · {number} · poslato {day}",
     "all": "Svi takmičari",
     "action": "Zahteva akciju",
     "kinds": "Vrste radne liste",
@@ -2304,6 +2305,7 @@
     "search": "Ime, prezime ili članski broj",
     "season": "Sezona",
     "importStatement": "Import izvoda",
+    "profilesNotRead": "Biografije i fotografije koje čekaju nisu učitane, pa grupni pregled sada ne može da se otvori.",
     "columns": {
       "who": "Takmičar",
       "registered": "Datum prijave",
@@ -3033,6 +3035,17 @@
       "few": "U pregledu su {count} stavke iz \"Zahteva akciju\" (vrste: {kinds})",
       "other": "U pregledu je {count} stavki iz \"Zahteva akciju\" (vrste: {kinds})"
     },
+    "scopeOfPeople": "U pregledu: {items}, {people}, iz \"Zahteva akciju\" (vrste: {kinds})",
+    "items": {
+      "one": "{count} stavka",
+      "few": "{count} stavke",
+      "other": "{count} stavki"
+    },
+    "people": {
+      "one": "{count} takmičar",
+      "few": "{count} takmičara",
+      "other": "{count} takmičara"
+    },
     "cannot": "Ne može u grupu: {count}",
     "ready": "Spremno: {count}",
     "skipped": "Preskočeno: {count}",
@@ -3053,8 +3066,13 @@
       "comment": "Komentar",
       "proposal": "Predlog tima",
       "edit": "Izmena tima",
-      "logo": "Logo tima"
+      "logo": "Logo tima",
+      "bio": "Biografija",
+      "photo": "Fotografija"
     },
+    "photoAlt": "Fotografija koju je poslao {who}, sa uokvirenim delom koji će se videti",
+    "photoUnavailable": "Fotografija se ne može učitati, pa se ne može ni odobriti.",
+    "circleNote": "Krug stoji kako ga je član namestio. Ako treba da se pomeri, preskoči fotografiju, pa je odobri u prozoru \"Moderacija profila\".",
     "itemName": "{kind}: {who}, {subject}",
     "newLogo": "Novi logo: {team}",
     "clash": {
@@ -3122,7 +3140,9 @@
       "authorUnknown": "rezultati nisu učitani, pa se ne zna da li autor ima odobren rezultat.",
       "countedUnknown": "uračunati rezultat nije učitan.",
       "pictureFailed": "slika se ne može učitati, pa se ne može ni odobriti.",
-      "pictureLate": "slika nije stigla do pritiska na \"Pregledane\"."
+      "pictureLate": "slika nije stigla do pritiska na \"Pregledane\".",
+      "photoFailed": "fotografija se ne može učitati, pa se ne može ni odobriti.",
+      "photoLate": "fotografija nije stigla do pritiska na \"Pregledane\"."
     }
   }
 }

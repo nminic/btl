@@ -375,6 +375,9 @@ describe('what a screen says in its own voice', () => {
       'strokeLinecap',
       'strokeLinejoin',
       'strokeWidth',
+      /* HOW TALL A PICTURE WITH ITS CIRCLE MAY BE DRAWN, 22.12.2026: a length of the sheet handed to `CropWindow` by the
+         group review of the profiles, machinery that nobody hears. */
+      'tallest',
       'target',
       'textAnchor',
       /* THE KEY OF THE TITLE OF A FORM, 21.12.2026, and it is machinery rather than speech: it names a sentence of the
