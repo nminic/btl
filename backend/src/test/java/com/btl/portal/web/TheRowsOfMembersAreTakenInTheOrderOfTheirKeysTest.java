@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -20,14 +21,21 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
+import javax.imageio.ImageIO;
 import javax.sql.DataSource;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -90,6 +98,12 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 	private static final String A_TOWN_IN_SERBIA = "(select id from place where country_id = (select id from country"
 			+ " where code = 'RS') order by rank limit 1)";
 
+	@DynamicPropertySource
+	static void picturesOfThisFile(DynamicPropertyRegistry registry) throws IOException {
+		String folder = Files.createTempDirectory("red-kljuceva-").toString();
+		registry.add("btl.photos.folder", () -> folder);
+	}
+
 	@TestConfiguration(proxyBeanMethods = false)
 	static class TheClockThisFileUses {
 
@@ -148,7 +162,7 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		account(CASHIER, null, "moderator", NOW);
 
 		for (String right : List.of(RosterApi.PAYMENTS, CompetitorApi.OVER_THE_MEMBERS, "queue:results", "queue:profiles",
-				"queue:comments", "queue:teams")) {
+				"queue:comments", "queue:teams", "entity:events")) {
 			db.sql("insert into account_admin_right (account_id, right_code)"
 							+ " values ((select id from account where email = ?), ?)")
 					.params(CASHIER, right).update();
@@ -1881,5 +1895,468 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 
 		came.assertNoDeadlock();
 		assertThat(came).isEqualTo(new Came("HTTP 200", "HTTP 204"));
+	}
+
+	/**
+	 * THE ADMINISTRATION TAKES AWAY WHAT OF HIS WAITS, AND A MODERATOR ANSWERS THE SAME CARD BEHIND IT (finding 1 of the
+	 * review of PR 980): his picture set, his picture taken down, his words written. Each door took the card and then his
+	 * row, the decision his row and then the card. The administration is stopped as the card goes, and the decision comes
+	 * meanwhile, waits for him, and finds the card gone.
+	 */
+	@ParameterizedTest
+	@CsvSource({"SETS_A_PICTURE,true", "SETS_A_PICTURE,false", "TAKES_THE_PICTURE_DOWN,true",
+			"TAKES_THE_PICTURE_DOWN,false", "WRITES_HIS_WORDS,true", "WRITES_HIS_WORDS,false"})
+	void theAdministrationFirstAndADecisionAboutWhatItTakesAwayBehindIt(String door, boolean approved) throws Exception {
+		long he = member("Administracija", "Prva", "M", true);
+		holds2028(he);
+		db.sql("update competitor set photo_id = ? where id = ?").params(photo(), he).update();
+		Card kind = "WRITES_HIS_WORDS".equals(door) ? Card.WORDS : Card.A_PICTURE;
+		long card = waits(kind, he, 0);
+		db.sql("insert into verification_lock (verification_id, held_by, held_until) values (?, (select id from account"
+				+ " where email = ?), ?)").params(card, CASHIER, Timestamp.from(NOW.plusSeconds(600))).update();
+		String his = "/api/members/" + numberOf(he);
+
+		Came came = overlapped(holding -> holding.sql("select verification_id from verification_lock where verification_id"
+						+ " = ? for update").param(card).query(Long.class).single(), () -> switch (door) {
+					case "SETS_A_PICTURE" -> sent(multipart(his + "/photo")
+							.file(new MockMultipartFile("picture", "nova.jpg", "image/jpeg", aPicture()))
+							.param("cropX", "0.25").param("cropY", "0.75").param("cropSize", "0.5").with(csrf())
+							.cookie(new Cookie(SessionCookie.NAME, cookie)));
+					case "TAKES_THE_PICTURE_DOWN" -> sent(delete(his + "/photo").with(csrf())
+							.cookie(new Cookie(SessionCookie.NAME, cookie)));
+					default -> sent(put(his + "/bio").with(csrf()).cookie(new Cookie(SessionCookie.NAME, cookie))
+							.contentType(MediaType.APPLICATION_JSON).content("{\"bio\": \"Tekst administracije\"}"));
+				}, () -> decided(kind, card, approved, 0));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 200", "HTTP 409"));
+		assertThat(told(he)).as("he is told of the administration's change and of no decision").hasSize(1);
+	}
+
+	private static byte[] aPicture() throws IOException {
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		ImageIO.write(new BufferedImage(200, 200, BufferedImage.TYPE_INT_RGB), "jpg", bytes);
+
+		return bytes.toByteArray();
+	}
+
+	/* ------------------------------------------------------------------------------------------------------------ */
+	/* THE RACE BEFORE THE MEMBER, BY WHOEVER WRITES A RESULT (the review of PR 980)                                   */
+	/* ------------------------------------------------------------------------------------------------------------ */
+
+	/**
+	 * {@link #raced} for two requests of which the second may also be let through: it is waited for until it is stopped or
+	 * answered. What a case then asserts is what the two left behind, so a hold that is missing falls on that and not on a
+	 * clock.
+	 */
+	private Came overlapped(Consumer<JdbcClient> stop, Callable<String> first, Callable<String> second) throws Exception {
+		ExecutorService two = Executors.newFixedThreadPool(2);
+
+		try {
+			Future<String> one;
+			Future<String> other;
+
+			try (AHeldTransaction holding = new AHeldTransaction(pool)) {
+				stop.accept(holding.db());
+				one = two.submit(first);
+				stoppedOrAnswered(holding, 1, one);
+				other = two.submit(second);
+				stoppedOrAnswered(holding, 2, other);
+				holding.commit();
+			}
+
+			return new Came(one.get(60, TimeUnit.SECONDS), other.get(60, TimeUnit.SECONDS));
+		} finally {
+			two.shutdownNow();
+		}
+	}
+
+	private static void stoppedOrAnswered(AHeldTransaction holding, int behind, Future<String> request) throws Exception {
+		Instant deadline = Instant.now().plusSeconds(10);
+
+		while (holding.behind() < behind && !request.isDone()) {
+			assertThat(Instant.now()).as("a request was neither stopped nor answered").isBefore(deadline);
+			Thread.sleep(20);
+		}
+	}
+
+	private long aRaceOf2027(String slug) {
+		return aRace(slug, LocalDate.of(2027, 5, 1));
+	}
+
+	private String saved(long race, long member, int seconds) {
+		return sent(post("/api/races/" + race + "/results").with(csrf()).cookie(new Cookie(SessionCookie.NAME, cookie))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"rows\": [{\"memberNumber\": \"" + numberOf(member) + "\", \"seconds\": " + seconds + "}]}"));
+	}
+
+	private String corrected(long race, long result, int seconds) {
+		return sent(put("/api/races/" + race + "/results/" + result).with(csrf())
+				.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"seconds\": " + seconds + "}"));
+	}
+
+	private String takenAway(long race, long result) {
+		return sent(delete("/api/races/" + race + "/results/" + result).with(csrf())
+				.cookie(new Cookie(SessionCookie.NAME, cookie)));
+	}
+
+	private String theRaceBecomes(long race, String kind, String figures) {
+		return sent(put("/api/races/" + race).with(csrf()).cookie(new Cookie(SessionCookie.NAME, cookie))
+				.contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Desetka reda kljuceva\", \"renamed\": false,"
+						+ " \"date\": \"2027-05-01\", \"kind\": \"" + kind + "\", " + figures + "}"));
+	}
+
+	private String theRaceBecomes(long race, String km, int ascent, int descent) {
+		return theRaceBecomes(race, "length",
+				"\"distanceKm\": " + km + ", \"ascentM\": " + ascent + ", \"descentM\": " + descent);
+	}
+
+	private long aResult(long race, long member, int seconds, double points) {
+		return db.sql("insert into result (competitor_id, race_id, race_date, distance_km, ascent_m, descent_m, seconds,"
+						+ " points) values (?, ?, date '2027-05-01', 10.00, 50, 50, ?, ?) returning id")
+				.params(member, race, seconds, points).query(Long.class).single();
+	}
+
+	/** A run of his from the calendar that waits, or a correction of a result of his. */
+	private long aRunFromTheCalendarWaits(long race, long member, int seconds, Long corrects) {
+		return db.sql("insert into verification (queue, competitor_id, subject, body, result_submission_id) values"
+						+ " ('results', ?, 'Ceka', '', ?) returning id")
+				.params(member, db.sql("insert into result_submission (competitor_id, race_id, race_date, distance_km,"
+								+ " ascent_m, descent_m, seconds, link, comment, amends_result_id) values (?, ?,"
+								+ " date '2027-05-01', 10.00, 50, 50, ?, 'https://primer.rs/red', '', ?) returning id")
+						.params(member, race, seconds, corrects).query(Long.class).single())
+				.query(Long.class).single();
+	}
+
+	private String approved(long card) {
+		return sent(post("/api/verification/" + card + "/decision").with(csrf())
+				.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"approved\": true}"));
+	}
+
+	private List<String> resultsOf(long member) {
+		return db.sql("select distance_km::float8 || ' km, +' || ascent_m || ' -' || descent_m || ', ' || seconds || ' s, '"
+						+ " || coalesce(points::text, 'none') from result where competitor_id = ? order by race_id")
+				.param(member).query(String.class).list();
+	}
+
+	private long toldOf(long member, String subject) {
+		return told(member).stream().filter(subject::equals).count();
+	}
+
+	private static Consumer<JdbcClient> holdingWhatHeSentIn(long member) {
+		return holding -> holding.sql("select id from result_submission where competitor_id = ? for update").param(member)
+				.query(Long.class).list();
+	}
+
+	/** Who writes a run of his on the race, each by its own door. */
+	enum Writes {
+		THE_SAVE, THE_PENCIL, AN_APPROVAL_OF_A_DESCRIBED_RUN, AN_APPROVAL_FROM_THE_CALENDAR, AN_APPROVAL_OF_A_CORRECTION
+	}
+
+	/**
+	 * A RACE CORRECTED WHILE A RUN OF HIS IS BEING WRITTEN ON IT: IN BOTH ORDERS THE RUN ENDS AT THE RACE AS CORRECTED, AT
+	 * THE TIME THE WRITER GAVE AND AT THE POINTS OF THE TWO TOGETHER. Read plainly, the run stayed at 10 km and 7,03 points
+	 * on a race of 12, or the recount wrote the old time back over a new one. Every door that writes a run, and each of the
+	 * three figures a race of a length fixes.
+	 */
+	@ParameterizedTest
+	@CsvSource(delimiter = ';', value = {
+			"THE_SAVE; 12.00; 50; 50; 12 km, +50 -50, 3400 s, 12.57",
+			"THE_SAVE; 10.00; 400; 50; 10 km, +400 -50, 3400 s, 11.75",
+			"THE_SAVE; 10.00; 50; 400; 10 km, +50 -400, 3400 s, 8.71",
+			"THE_PENCIL; 12.00; 50; 50; 12 km, +50 -50, 3400 s, 12.57",
+			"AN_APPROVAL_OF_A_DESCRIBED_RUN; 12.00; 50; 50; 12 km, +50 -50, 3500 s, 11.61",
+			"AN_APPROVAL_FROM_THE_CALENDAR; 12.00; 50; 50; 12 km, +50 -50, 3400 s, 12.57",
+			"AN_APPROVAL_OF_A_CORRECTION; 12.00; 50; 50; 12 km, +50 -50, 3400 s, 12.57"})
+	void aRunWrittenWhileItsRaceIsCorrectedIsCountedAtTheRaceAsCorrected(Writes door, String km, int ascent, int descent,
+			String ends) throws Exception {
+		for (boolean theRunFirst : new boolean[] {true, false}) {
+			long he = member("Mera", "Trke", "M", true);
+			holds2027(he);
+			long race = aRaceOf2027("red-kljuceva-mera-" + theRunFirst);
+			aResult(race, member("Vec", "Trcao", "M", true), 3000, 5);
+			long result = door == Writes.THE_PENCIL || door == Writes.AN_APPROVAL_OF_A_CORRECTION
+					? aResult(race, he, 3600, 6.01) : 0;
+			long card = switch (door) {
+				case AN_APPROVAL_OF_A_DESCRIBED_RUN -> waits(Card.A_RUN, he, race);
+				case AN_APPROVAL_FROM_THE_CALENDAR -> aRunFromTheCalendarWaits(race, he, 3400, null);
+				case AN_APPROVAL_OF_A_CORRECTION -> aRunFromTheCalendarWaits(race, he, 3400, result);
+				default -> 0;
+			};
+			Callable<String> writes = () -> switch (door) {
+				case THE_SAVE -> saved(race, he, 3400);
+				case THE_PENCIL -> corrected(race, result, 3400);
+				case AN_APPROVAL_OF_A_DESCRIBED_RUN -> decided(Card.A_RUN, card, true, race);
+				default -> approved(card);
+			};
+			Callable<String> corrects = () -> theRaceBecomes(race, km, ascent, descent);
+
+			/* An approval writes no message before it commits, so one that is first is stopped at what he sent in. */
+			Came came = overlapped(theRunFirst && card != 0 ? holdingWhatHeSentIn(he) : holdingTheTable("message"),
+					theRunFirst ? writes : corrects, theRunFirst ? corrects : writes);
+
+			came.assertNoDeadlock();
+			assertThat(List.of(came.first(), came.second())).as("the run first: " + theRunFirst)
+					.allMatch(one -> one.startsWith("HTTP 20"));
+			assertThat(resultsOf(he)).as("the run first: " + theRunFirst).containsExactly(ends);
+		}
+	}
+
+	/**
+	 * AND WHAT AN EDIT REFUSES ONCE A RUN IS COUNTED IT REFUSES WHEN THE RUN IS BEING COUNTED AT THIS INSTANT: another kind
+	 * of the race, its event made one that is not scored, and its event moved into another year. Asked before the race was
+	 * held, each of the three found no run, went through, and left a run with the points of a race that was no longer that.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = {"THE_KIND_OF_THE_RACE", "THE_KIND_OF_THE_EVENT", "THE_YEAR_OF_THE_EVENT"})
+	void anEditThatWouldStrandARunIsRefusedWhileTheRunIsBeingWritten(String what) throws Exception {
+		long he = member("Vrsta", "Trke", "M", true);
+		holds2027(he);
+		long race = aRaceOf2027("red-kljuceva-vrsta");
+		String event = "/api/events/" + db.sql("select event_id from race where id = ?").param(race).query(Long.class).single();
+		long town = db.sql("select geonames_id from place where rank = 1").query(Long.class).single();
+
+		Came came = overlapped(holdingTheTable("message"), () -> saved(race, he, 3400), () -> switch (what) {
+			case "THE_KIND_OF_THE_RACE" -> theRaceBecomes(race, "time", "\"limitSeconds\": 3600, \"ascentM\": 50,"
+					+ " \"descentM\": 50");
+			default -> sent(put(event).with(csrf()).cookie(new Cookie(SessionCookie.NAME, cookie))
+					.contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Trka reda kljuceva\", \"date\": \""
+							+ ("THE_YEAR_OF_THE_EVENT".equals(what) ? "2028-01-05" : "2027-05-01") + "\", \"kind\": \""
+							+ ("THE_KIND_OF_THE_EVENT".equals(what) ? "unscored" : "race") + "\", \"placeId\": " + town
+							+ "}"));
+		});
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 201", "HTTP 409"));
+		assertThat(db.sql("select r.kind || ' ' || r.date || ' ' || e.kind from race r join btl_event e on e.id = r.event_id"
+				+ " where r.id = ?").param(race).query(String.class).single()).isEqualTo("length 2027-05-01 race");
+		assertThat(resultsOf(he)).containsExactly("10 km, +50 -50, 3400 s, 7.03");
+	}
+
+	/**
+	 * A RACE THAT GOES, BY ITSELF OR WITH ITS EVENT, WHILE A RUN IS BEING WRITTEN ON IT: whoever is second is answered what
+	 * he would be a moment later and never 500. A run from the calendar and a correction go with the race, card and all; a
+	 * described run stays and is answered that the race it was put on is not there.
+	 */
+	@ParameterizedTest
+	@CsvSource({"races,THE_SAVE,HTTP 404", "events,THE_SAVE,HTTP 404",
+			"races,AN_APPROVAL_FROM_THE_CALENDAR,HTTP 409", "events,AN_APPROVAL_FROM_THE_CALENDAR,HTTP 409",
+			"races,AN_APPROVAL_OF_A_CORRECTION,HTTP 409", "races,AN_APPROVAL_OF_A_DESCRIBED_RUN,HTTP 400",
+			"events,AN_APPROVAL_OF_A_DESCRIBED_RUN,HTTP 400"})
+	void aRaceDeletedWhileARunIsWrittenOnIt(String what, Writes door, String behindTheDeletion) throws Exception {
+		for (boolean theRunFirst : new boolean[] {true, false}) {
+			long he = member("Trka", "Odlazi", "M", true);
+			holds2027(he);
+			long race = aRaceOf2027("red-kljuceva-trka-odlazi-" + theRunFirst);
+			long event = db.sql("select event_id from race where id = ?").param(race).query(Long.class).single();
+			db.sql("insert into race (event_id, name, renamed, date, kind, limit_seconds, distance_km, ascent_m, descent_m)"
+					+ " values (?, 'Petica', false, date '2027-05-01', 'length', 0, 5.00, 0, 0)").param(event).update();
+			long before = aResult(race, member("Vec", "Trcao", "M", true), 3000, 5);
+			long card = switch (door) {
+				case AN_APPROVAL_OF_A_DESCRIBED_RUN -> waits(Card.A_RUN, he, race);
+				case AN_APPROVAL_FROM_THE_CALENDAR -> aRunFromTheCalendarWaits(race, he, 3400, null);
+				case AN_APPROVAL_OF_A_CORRECTION ->
+						aRunFromTheCalendarWaits(race, he, 3400, aResult(race, he, 3600, 6.01));
+				default -> 0;
+			};
+			Callable<String> writes = () -> switch (door) {
+				case THE_SAVE -> saved(race, he, 3400);
+				case AN_APPROVAL_OF_A_DESCRIBED_RUN -> decided(Card.A_RUN, card, true, race);
+				default -> approved(card);
+			};
+			Callable<String> goes = () -> sent(delete("/api/" + what + "/" + ("races".equals(what) ? race : event))
+					.with(csrf()).cookie(new Cookie(SessionCookie.NAME, cookie)));
+			Consumer<JdbcClient> stop = !theRunFirst
+					? holding -> holding.sql("select id from result where id = ? for update").param(before).query(Long.class)
+							.single()
+					: card != 0 ? holdingWhatHeSentIn(he) : holdingTheTable("message");
+
+			Came came = overlapped(stop, theRunFirst ? writes : goes, theRunFirst ? goes : writes);
+
+			came.assertNoDeadlock();
+			assertThat(came).as("the run first: " + theRunFirst).isEqualTo(theRunFirst
+					? new Came(door == Writes.THE_SAVE ? "HTTP 201" : "HTTP 200", "HTTP 204")
+					: new Came("HTTP 204", behindTheDeletion));
+			assertThat(resultsOf(he)).as("a result stands on a race that is gone").isEmpty();
+		}
+	}
+
+	private static final String THE_CATEGORY_CLOSED = "Početnička kategorija ti je zatvorena";
+
+	/**
+	 * TWO WRITES THAT ONLY TOGETHER CARRY HIM OVER THE THRESHOLD, ON TWO RACES AT ONE INSTANT, TELL HIM ONCE THAT THE
+	 * BEGINNERS' CATEGORY IS CLOSED (finding 2 of the review of PR 980). Each asks whether it is open before it writes and
+	 * after; neither seeing the other, each found it open and nobody told him.
+	 */
+	@ParameterizedTest
+	@CsvSource({"THE_SAVE,THE_SAVE", "THE_SAVE,THE_PENCIL", "THE_PENCIL,THE_SAVE", "THE_PENCIL,THE_PENCIL",
+			"THE_SAVE,AN_APPROVAL_OF_A_CORRECTION", "THE_SAVE,THE_RECOUNT", "THE_RECOUNT,THE_SAVE"})
+	void twoWritesThatTogetherPassTheThresholdTellHimTheCategoryClosed(String first, String second) throws Exception {
+		long he = member("Prelazi", "Prag", "M", true);
+		holds2027(he);
+		List<Callable<String>> both = new ArrayList<>();
+
+		for (String one : List.of(first, second)) {
+			long race = aRaceOf2027("red-kljuceva-prag-" + both.size());
+
+			both.add(switch (one) {
+				case "THE_SAVE" -> () -> saved(race, he, 3300);
+				case "THE_PENCIL" -> {
+					long result = aResult(race, he, 9000, 0.4);
+
+					yield () -> corrected(race, result, 3300);
+				}
+				case "THE_RECOUNT" -> {
+					aResult(race, he, 3400, 7.03);
+
+					yield () -> theRaceBecomes(race, "10.50", 50, 50);
+				}
+				default -> {
+					long card = aRunFromTheCalendarWaits(race, he, 3300, aResult(race, he, 9000, 0.4));
+
+					yield () -> approved(card);
+				}
+			});
+		}
+
+		Came came = overlapped(holdingTheTable("message"), both.getFirst(), both.getLast());
+
+		came.assertNoDeadlock();
+		assertThat(List.of(came.first(), came.second())).allMatch(one -> one.startsWith("HTTP 20"));
+		assertThat(db.sql("select sum(points) from result where competitor_id = ?").param(he).query(Double.class).single())
+				.as("the two do not pass the threshold together, so this measures nothing").isGreaterThan(12);
+		assertThat(toldOf(he, THE_CATEGORY_CLOSED)).as("times he was told his category is closed").isEqualTo(1);
+	}
+
+	/** AND TWO RESULTS TAKEN AWAY AT ONE INSTANT TELL HIM ONCE THAT IT IS OPEN AGAIN, not once each. */
+	@Test
+	void twoResultsTakenAwayAtOneInstantTellHimOnceThatTheCategoryIsOpenAgain() throws Exception {
+		long he = member("Vraca", "Prag", "M", true);
+		holds2027(he);
+		long one = aRaceOf2027("red-kljuceva-prag-nazad-1");
+		long other = aRaceOf2027("red-kljuceva-prag-nazad-2");
+		long first = aResult(one, he, 3000, 9);
+		long second = aResult(other, he, 3000, 9);
+
+		Came came = overlapped(holdingTheTable("message"), () -> takenAway(one, first), () -> takenAway(other, second));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 204", "HTTP 204"));
+		assertThat(toldOf(he, "Početnička kategorija ti je ponovo otvorena")).isEqualTo(1);
+	}
+
+	/**
+	 * AN IMPORT WRITTEN BY HAND IN SQL HOLDS NOBODY, so its row can appear between the judging of a save and its writing
+	 * (finding 3 of the review of PR 980). The save answers what the row would have been told a moment later, and nothing of
+	 * it is left, not even the member it had written already.
+	 */
+	@Test
+	void aSaveThatMeetsAResultWrittenByHandAtThisInstantIsRefusedAsAWhole() throws Exception {
+		long other = member("Upisan", "Prvi", "M", true);
+		long he = member("Rucni", "Uvoz", "M", true);
+		holds2027(other);
+		holds2027(he);
+		long race = aRaceOf2027("red-kljuceva-rucni-uvoz");
+
+		Came came = overlapped(holding -> holding.sql("insert into result (competitor_id, race_id, race_date, distance_km,"
+						+ " ascent_m, descent_m, seconds, points) values (?, ?, date '2027-05-01', 10, 50, 50, 3000, 5)")
+				.params(he, race).update(), () -> theLeagueSavesResultsOf(race, other, he), () -> "nobody");
+
+		assertThat(came.first()).isEqualTo("HTTP 400");
+		assertThat(resultsOf(he)).containsExactly("10 km, +50 -50, 3000 s, 5.00");
+		assertThat(resultsOf(other)).as("half of a refused save was left").isEmpty();
+		assertThat(told(other)).isEmpty();
+	}
+
+	/**
+	 * HIS DELETION AND WHOEVER WRITES OVER A RESULT OF HIS THAT STANDS: the pencil, and a correction of the race that counts
+	 * it again. Both took the result and then named him in a message, and his deletion holds him and takes his results.
+	 */
+	@ParameterizedTest
+	@CsvSource({"true,HTTP 404", "false,HTTP 200"})
+	void theDeletionOfAMemberAndAWriteOverAResultOfHis(boolean thePencil, String behindTheDeletion) throws Exception {
+		for (boolean theDeletionFirst : new boolean[] {true, false}) {
+			long gone = member("Odlazi", "Sa Rezultatom", "M", true);
+			String email = "odlazi-sa-rezultatom-" + thePencil + "-" + theDeletionFirst + "@primer.rs";
+			holds2027(gone);
+			account(email, gone, "competitor", NOW);
+			sessionOf(email);
+			long race = aRaceOf2027("red-kljuceva-odlazi-sa-rezultatom-" + theDeletionFirst);
+			long result = aResult(race, gone, 3600, 6.01);
+			Callable<String> writes = () -> thePencil ? corrected(race, result, 3400) : theRaceBecomes(race, "12.00", 50, 50);
+			Callable<String> deletes = () -> deletedByTheAdministration(gone);
+
+			Came came = overlapped(theDeletionFirst ? holdingTheSessionOf(gone) : holdingTheTable("message"),
+					theDeletionFirst ? deletes : writes, theDeletionFirst ? writes : deletes);
+
+			came.assertNoDeadlock();
+			assertThat(came).as("the deletion first: " + theDeletionFirst).isEqualTo(theDeletionFirst
+					? new Came("HTTP 204", behindTheDeletion)
+					: new Came(thePencil ? "HTTP 204" : "HTTP 200", "HTTP 204"));
+			assertThat(stands(gone)).isFalse();
+		}
+	}
+
+	/**
+	 * HE TAKES HIS OWN RESULT AWAY WHILE A CORRECTION OF IT IS BEING APPROVED: the removal takes the correction and its card
+	 * with the result, and the approval holds the card and writes the result. He is held first by both.
+	 */
+	@Test
+	void anApprovalOfHisCorrectionFirstAndHisTakingTheResultAwayBehindIt() throws Exception {
+		long he = member("Skida", "Rezultat", "M", true);
+		holds2027(he);
+		account("skida-rezultat@primer.rs", he, "competitor", NOW);
+		long race = aRaceOf2027("red-kljuceva-skida-rezultat");
+		long result = aResult(race, he, 3600, 6.01);
+		long card = aRunFromTheCalendarWaits(race, he, 3400, result);
+
+		Came came = overlapped(holdingWhatHeSentIn(he), () -> approved(card), () -> sent(delete("/api/results/" + result)
+				.with(csrf()).cookie(new Cookie(SessionCookie.NAME, sessionOf("skida-rezultat@primer.rs")))));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 200", "HTTP 204"));
+		assertThat(resultsOf(he)).isEmpty();
+	}
+
+	/**
+	 * THE SAVE AND THE RECOUNT OF A RACE TAKE THEIR MEMBERS BY THEIR KEYS. Each is stopped at the member with the smaller
+	 * key, which this case holds, and the one with the larger is then asked for with {@code nowait}: free, because he comes
+	 * after. Taken the other way round he would be held already, and that is an error at once and not a wait.
+	 */
+	@ParameterizedTest
+	@ValueSource(booleans = {true, false})
+	void aSaveAndARecountTakeTheirMembersInTheOrderOfTheirKeys(boolean theSave) throws Exception {
+		long smaller = member("Manji", "Kljuc", "M", true);
+		long larger = member("Veci", "Kljuc", "M", true);
+		long race = aRaceOf2027("red-kljuceva-po-kljucevima");
+		holds2027(smaller);
+		holds2027(larger);
+
+		if (!theSave) {
+			aResult(race, larger, 3600, 6.01);
+			aResult(race, smaller, 3600, 6.01);
+		}
+
+		ExecutorService requests = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction atTheSmaller = new AHeldTransaction(pool); AHeldTransaction asks = new AHeldTransaction(pool)) {
+			holdingTheRowOf(smaller).accept(atTheSmaller.db());
+
+			Future<String> request = requests.submit(() -> theSave ? theLeagueSavesResultsOf(race, larger, smaller)
+					: theRaceBecomes(race, "12.00", 50, 50));
+			stoppedOrAnswered(atTheSmaller, 1, request);
+
+			assertThatCode(() -> asks.db().sql("select id from competitor where id = ? for update nowait").param(larger)
+					.query(Long.class).single()).as("the member with the larger key was taken first")
+					.doesNotThrowAnyException();
+			asks.commit();
+			atTheSmaller.commit();
+
+			assertThat(request.get(30, TimeUnit.SECONDS)).isEqualTo(theSave ? "HTTP 201" : "HTTP 200");
+		} finally {
+			requests.shutdownNow();
+		}
 	}
 }
