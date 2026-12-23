@@ -131,11 +131,29 @@ class NoTextHoldsAZeroTest {
 	 */
 	private static final Map<Class<?>, String> THE_TYPES_THAT_CANNOT_HOLD_A_ZERO = Map.of(
 			long.class, "a number: a text that is not digits is a 400 before any handler is reached",
+			int.class, "a number, as above",
+			LocalDate.class, "a day: a text that is not one is a 400 before any handler is reached",
 			AKey.class, "read from digits only; anything else, a zero included, is the key no row has",
 			MultipartFile.class, "a file, whose bytes are not text and whose name the reader of the"
 					+ " upload takes apart on its own");
 
 	private static final Map<String, String> THE_OTHER_TEXTS = Map.ofEntries(
+			Map.entry("PageWriteApi#draft:slug (path)",
+					"a zero in a path is a 400 before any handler is reached"),
+			Map.entry("PageWriteApi#save:slug (path)",
+					"a zero in a path is a 400 before any handler is reached"),
+			Map.entry("PageWriteApi#restore:slug (path)",
+					"a zero in a path is a 400 before any handler is reached"),
+			Map.entry("PageWriteApi#throwAway:slug (path)",
+					"a zero in a path is a 400 before any handler is reached"),
+			Map.entry("PageWriteApi#publish:slug (path)",
+					"a zero in a path is a 400 before any handler is reached"),
+			Map.entry("PageWriteApi#versionsOf:slug (path)",
+					"a zero in a path is a 400 before any handler is reached"),
+			Map.entry("PageWriteApi#version:slug (path)",
+					"a zero in a path is a 400 before any handler is reached"),
+			Map.entry("PageWriteApi#withdraw:slug (path)",
+					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("CompetitorWriteApi#remove:memberNumber (path)",
 					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("TeamAdministrationWriteApi#remove:memberNumber (path)",

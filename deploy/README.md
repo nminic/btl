@@ -65,7 +65,9 @@ docker compose -f compose.prod.yml up -d --build frontend
 
 **The database starts empty, and the migrations then fill more of it than the
 word "empty" suggests.** Flyway builds the schema at backend startup, and the
-seed migrations put rows into **eleven tables**, counted over every migration on
+seed migrations put rows into **eleven tables** (fifteen since V129, which carries
+the written pages into version 1 of each, in `page_version`, `page_version_section`
+and the two tables of their translations), counted over every migration on
 29.09.2026: `country` 246, `place` 47016, `price_row` 7, `role` 4,
 `admin_right`, `ducat_kind` 11, `ducat` 15, `static_page` 4,
 `static_page_section` 39, and both translation tables. So a freshly migrated

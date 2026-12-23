@@ -400,6 +400,7 @@ class ConstraintsTest extends DatabaseTest {
 						MembershipChangeConstraintsTest.TABLES,
 						FrozenSeasonConstraintsTest.TABLES, FrozenTablesConstraintsTest.TABLES,
 						AuthenticationConstraintsTest.TABLES, StaticPageConstraintsTest.TABLES,
+						PageVersionConstraintsTest.TABLES,
 						BalanceConstraintsTest.TABLES, BankStatementConstraintsTest.TABLES,
 						CategoryWishConstraintsTest.TABLES, PointsAtTheFreezeConstraintsTest.TABLES,
 						SharedCardConstraintsTest.TABLES, SponsorConstraintsTest.TABLES,

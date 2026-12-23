@@ -73,8 +73,10 @@
 # WHAT IT STILL DOES NOT SEE, measured rather than assumed:
 #
 #   - ROWS. Whether every table the migrations seed still holds as many rows as they leave is
-#     section 5, by COUNT in every table but `text_translation`, which is held row by row and not by
-#     count (it grows on QA by itself, so a seeded row must be there and the rest may be anything);
+#     section 5, by COUNT in every table but five: `text_translation`, which is held row by row and not
+#     by count (it grows on QA by itself, so a seeded row must be there and the rest may be anything),
+#     and the four tables of the versions of the written pages (V129), of which version 1 is held row
+#     by row and the versions published on the portal after it are not looked at;
 #     whether a migration says what it should say is the gate's question, answered against a schema
 #     built from nothing.
 #   - WHO OWNS an object, and the privileges on a column, a sequence or the schema. The dumps are
@@ -600,8 +602,12 @@ docker exec "$REFERENCE" psql -v ON_ERROR_STOP=1 -U postgres -d ref -tAc "$count
 seeded=0
 while read -r table want_rows; do
   [ "$want_rows" != 0 ] || continue
-  # NOT BY COUNT, BUT BY ROW, further down: it grows on QA as the portal translates.
-  [ "$table" != text_translation ] || continue
+  # NOT BY COUNT, BUT BY ROW, further down: the first grows on QA as the portal translates, and the
+  # four as the owner publishes versions of the written pages.
+  case "$table" in
+    text_translation | page_version | page_version_translation | page_version_section | page_version_section_translation)
+      continue ;;
+  esac
   have_rows=$(psql "select count(*) from public.\"$table\"")
   [ "$have_rows" = "$want_rows" ] || fail "$table nosi $have_rows redova, a migracije ga seju sa $want_rows"
   seeded=$((seeded + 1))
@@ -654,6 +660,45 @@ if [ "$missing" != 0 ]; then
   fail "text_translation: $missing zasejanih redova nema na QA ili im je tekst izmenjen"
 fi
 say "text_translation: svih $(wc -l < "$expected") zasejanih redova je na QA, a ukupno ih je $(wc -l < "$live"), od cega ih migracije ne seju $(( $(wc -l < "$live") - $(wc -l < "$expected") ))"
+
+# THE WRITTEN PAGES, VERSION 1 HELD ROW BY ROW AND THE LATER ONES NOT LOOKED AT. V129 carries the text
+# that stood into version 1 of each page, and every version after it is published on the portal (owner,
+# 23.12.2026), so these four tables grow on QA with use exactly as `text_translation` does and a count
+# would fail on a QA that is perfectly well. What must not happen is that version 1 is gone or says
+# something else: no later migration writes a page (NoLaterMigrationWritesAPageTest) and the database
+# refuses to change what was published, so on QA it is what this checkout's migrations carry, word for
+# word. BOTH WAYS here, unlike above: nobody adds a row to version 1 either.
+#
+# WHAT THIS DOES NOT SEE, written down: anything in version 2 and after, which is the owner's text and
+# has no golden side; `published_at`, which is the moment the migration ran; and the draft
+# (`page_draft`), which no migration seeds and which is therefore in no count.
+rows="select p.slug || ' ' || coalesce(s.position::text || ' ' || s.key, 'title') || ' ' || coalesce(w.language, '-')
+         || ' ' || md5(jsonb_build_array(v.title, s.heading, s.body, s.gallery, w.heading, w.body)::text)
+    from public.page_version v
+    join public.static_page p on p.id = v.page_id
+    left join public.page_version_section s on s.version_id = v.id
+    left join public.page_version_section_translation w on w.section_id = s.id
+   where v.number = 1
+   union all
+  select p.slug || ' title ' || t.language || ' ' || md5(t.title)
+    from public.page_version_translation t
+    join public.page_version v on v.id = t.version_id
+    join public.static_page p on p.id = v.page_id
+   where v.number = 1"
+
+docker exec "$REFERENCE" psql -v ON_ERROR_STOP=1 -U postgres -d ref -tAc "$rows" > "$expected_raw" \
+  || fail 'prva verzija pisanih strana se ne cita iz referentne baze'
+psql "$rows" > "$live_raw" || fail 'prva verzija pisanih strana se ne cita sa QA'
+[ -s "$expected_raw" ] || fail 'referentna baza ne sadrzi prvu verziju nijedne pisane strane, dakle provera ispod ne tvrdi nista'
+
+LC_ALL=C sort "$expected_raw" > "$expected"
+LC_ALL=C sort "$live_raw" > "$live"
+if ! cmp -s "$expected" "$live"; then
+  say 'prva verzija pisanih strana na QA nije ona koju prenosi V129 (strana, sekcija, jezik, pa md5 teksta):'
+  LC_ALL=C comm -3 "$expected" "$live" | head -5
+  fail 'page_version: prva verzija bar jedne strane nije ona koju migracije prenose'
+fi
+say "page_version: prva verzija svih strana je ona iz migracija ($(wc -l < "$expected") redova), a ukupno verzija na QA: $(psql 'select count(*) from public.page_version')"
 
 say ''
 say 'SVE PROVERE PROSLE'
