@@ -562,11 +562,12 @@ describe('a table in the editor', () => {
       const left = fireEvent(box(), new InputEvent('beforeinput', { inputType, data, bubbles: true, cancelable: true }))
       const opened = screen.queryByRole('dialog') !== null
       const shapes = [...box().children].map((one) => one.nodeName)
+      const breaks = box().querySelectorAll('br:not(.ProseMirror-trailingBreak)').length
       const text = last(onChange) ?? TEXTS[which]
 
       unmount()
 
-      return { left, opened, text, shapes }
+      return { left, opened, text, shapes, breaks }
     }
     const texts = (inputType: string, data: string | null = null) =>
       (['table', 'drawing', 'words'] as const).map((which) => {
@@ -598,6 +599,7 @@ describe('a table in the editor', () => {
     expect(texts('insertParagraph')).toEqual([TEXTS.table, TEXTS.drawing, ''])
     expect(asked('drawing', 'insertParagraph').shapes).toEqual(['OL', 'DIV', 'P', 'P'])
     expect(texts('insertLineBreak')).toEqual([TEXTS.table, TEXTS.drawing, ''])
+    expect(['insertParagraph', 'insertLineBreak'].map((one) => asked('words', one).breaks)).toEqual([0, 1])
   })
 
   it('is marked with the words around it when they are selected, and a drawing too, and a line across the page is not', () => {

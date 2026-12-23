@@ -14,7 +14,7 @@ import { history, redo, undo } from 'prosemirror-history'
 import { keymap } from 'prosemirror-keymap'
 import { Slice, type Mark, type MarkType, type Node } from 'prosemirror-model'
 import { liftListItem, splitListItem, wrapInList } from 'prosemirror-schema-list'
-import { EditorState, NodeSelection, Plugin, Selection, TextSelection, type Command, type Transaction } from 'prosemirror-state'
+import { EditorState, NodeSelection, Plugin, Selection, type Command, type Transaction } from 'prosemirror-state'
 import { mailOf } from '../../pages/league/mailsIn'
 import { fromMarkdown, isBlank, NEITHER, read, toMarkdown, type Can } from './convert'
 import { canOf, guarded, keeping, withRoom, writtenOf } from './keep'
@@ -483,13 +483,9 @@ const KEYS = keymap({
  *  the blocks the screen asked for (`Can`). */
 export function stateFor(text: string, max: () => number | undefined, can: Can = NEITHER): EditorState {
   const { doc: written, origin } = read(text, can)
-  const doc = withRoom(written)
-  const start = doc.resolve(0)
 
   return EditorState.create({
-    doc,
-    /* The first place for a cursor, and never a table or a drawing the text begins with, which nobody selected. */
-    selection: TextSelection.between(start, start),
+    doc: withRoom(written),
     plugins: [
       keeping({ origin, can }),
       mailsShown,
