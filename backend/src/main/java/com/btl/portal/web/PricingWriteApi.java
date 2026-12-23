@@ -2,9 +2,11 @@ package com.btl.portal.web;
 
 import com.btl.portal.domain.pricing.MembershipPrice;
 import com.btl.portal.domain.season.SeasonClock;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -117,10 +119,8 @@ import java.util.Optional;
  * reading of the precedent and not a decision anybody recorded:</b> {@link LeagueWriteApi}
  * and {@link EventWriteApi} both say in as many words that they notify nobody, and no entry
  * of PDL or ADL asks for a price change to be announced.
- * <li><b>Settling who wins when two administrators save at once.</b> The later statement
- * wins, which is what one {@code update} of one row does. <b>My reasoning, marked as such:</b>
- * nothing in the journals speaks to it, and a price list edited by two people in the same
- * second is not a state this portal has to arbitrate.
+ * <li><b>Asking whether a price may move while the season is being sold.</b> It may, as it always could; whom the
+ * change reaches is {@link PriceEffectApi}'s answer, and whether it has to be confirmed is a question put to the owner.
  * </ul>
  */
 @RestController
@@ -204,6 +204,12 @@ class PricingWriteApi {
 			"theReferralIsSettledForTheComingSeason";
 
 	/**
+	 * The row no longer says what the screen showed when the administrator began to type ({@link TheForm#seen}). It comes
+	 * with the row as it stands now ({@link Refused#now}), because that is what he has to look at next.
+	 */
+	static final String THE_PRICE_LIST_HAS_MOVED = "thePriceListHasMoved";
+
+	/**
 	 * THE TWO KINDS OF ROW THIS ROUTE TREATS DIFFERENTLY, AND THEY ARE KINDS AND NEVER KEYS.
 	 *
 	 * <p>V4's {@code price_row_kind_known} is the list of the four there are, and the kind is
@@ -269,9 +275,12 @@ class PricingWriteApi {
 	 */
 	private final Clock clock;
 
-	PricingWriteApi(JdbcClient db, Clock clock) {
+	private final TransactionTemplate inOneTransaction;
+
+	PricingWriteApi(JdbcClient db, Clock clock, TransactionTemplate inOneTransaction) {
 		this.db = db;
 		this.clock = clock;
+		this.inOneTransaction = inOneTransaction;
 	}
 
 	/**
@@ -301,12 +310,25 @@ class PricingWriteApi {
 	 * cenovnik je fiksiran za sezonu, po kursu 1 EUR = 120 RSD. <b>Ne preracunava se po kursu
 	 * na dan.</b>" So the dinar price is entered, not worked out, and nothing here multiplies
 	 * anything by anything.
+	 *
+	 * @param seen the row as the screen showed it when he began, so that a change made on a price that is gone is refused
+	 *             ({@link #THE_PRICE_LIST_HAS_MOVED}). <b>Absent is allowed and is how a screen loaded before this field
+	 *             existed writes: the later save wins, as it did.</b> The day the screen that sends it is the only one
+	 *             in use, absence becomes a form that is not complete
 	 */
-	record TheForm(String label, BigDecimal eur, BigDecimal rsd) {
+	record TheForm(String label, BigDecimal eur, BigDecimal rsd, Seen seen) {
 	}
 
-	/** Why something could not be written. */
-	record Refused(String reason) {
+	/** One row as a screen showed it: whole, or it says nothing ({@link #couldBeTheRow}). */
+	record Seen(String label, BigDecimal eur, BigDecimal rsd) {
+	}
+
+	/**
+	 * Why something could not be written.
+	 *
+	 * @param now the row as it stands, with {@link #THE_PRICE_LIST_HAS_MOVED} and with no other reason
+	 */
+	record Refused(String reason, @JsonInclude(JsonInclude.Include.NON_NULL) Written now) {
 	}
 
 	/**
@@ -435,28 +457,36 @@ class PricingWriteApi {
 	 * cannot be renamed either, until the window opens again. If that is ever wrong it is one
 	 * condition on one line, and the case that holds it is written in both directions.
 	 *
-	 * <p><b>Two statements and no transaction, which is a decision.</b> The kind is read, then
-	 * the row is written. Nothing on this portal ever writes {@code price_row.kind} - this
-	 * route is the only thing that writes the table at all, and it cannot reach that column -
-	 * so there is no second answer for the two statements to disagree about. Two administrators
-	 * saving at once is the case at the head of this class: the later statement wins, and a
-	 * transaction would not change that.
+	 * <p><b>THE ROW IS HELD FROM THE FIRST STATEMENT TO THE LAST</b>, so what is compared with {@link TheForm#seen} is
+	 * what is written over: of two administrators who began on one price and save in one instant, the second waits, reads
+	 * what the first wrote and is told so. {@code for no key update} and not {@code for update}: a payment being booked
+	 * takes {@code for key share} on this row through {@code payment_price_row_fk}, and would wait behind the stronger one.
 	 */
 	@PutMapping("/api/pricing/{key}")
 	@RightIsNeeded("entity:pricing")
 	ResponseEntity<?> change(@PathVariable String key, @RequestBody TheForm typed) {
-		Optional<String> kind = db.sql("select kind from price_row where key = ?")
-				.param(key).query(String.class).optional();
+		return inOneTransaction.execute(writing -> changed(key, typed));
+	}
+
+	private record Standing(String kind, Written row) {
+	}
+
+	private ResponseEntity<?> changed(String key, TheForm typed) {
+		Optional<Standing> standing = db.sql("select kind, label, eur, rsd from price_row where key = ? for no key update")
+				.param(key)
+				.query((row, one) -> new Standing(row.getString(1), new Written(key, row.getString(2),
+						row.getBigDecimal(3), row.getBigDecimal(4))))
+				.optional();
 
 		/* THE SAME ANSWER SOMEBODY WITHOUT THE TICK GETS, which is ADL A8 applied to a row
 		   rather than to a route, and the shape `LeagueWriteApi.change` carries. */
-		if (kind.isEmpty()) {
+		if (standing.isEmpty()) {
 			return no(HttpStatus.NOT_FOUND, null);
 		}
 
-		boolean theFee = A_FEE.equals(kind.get());
+		boolean theFee = A_FEE.equals(standing.get().kind());
 
-		if (A_REFERRAL.equals(kind.get())
+		if (A_REFERRAL.equals(standing.get().kind())
 				&& !SeasonClock.referralMayBeSet(clock.instant().atZone(SeasonClock.ZONE))) {
 			return no(HttpStatus.CONFLICT, THE_REFERRAL_IS_SETTLED_FOR_THE_COMING_SEASON);
 		}
@@ -591,25 +621,54 @@ class PricingWriteApi {
 			return no(HttpStatus.BAD_REQUEST, THE_ROW_IS_FREE_IN_ONE_CURRENCY_ONLY);
 		}
 
-		/* `single()` AND NOT `optional()`, WHICH IS A STATEMENT ABOUT WHAT CAN HAPPEN HERE.
-		   The row was found one statement ago and nothing on this portal deletes from this
-		   table - there is no route that does, and V16's `payment_price_row_fk` is
-		   `on delete restrict` besides. The only way to reach no row is a DELETE run by hand
-		   against the database, and a 500 is the right answer to that rather than a sentence
-		   pretending it was the caller's form. `PaymentApi` asks this table the same way.
+		/* AND WHAT THE SCREEN SHOWED HIM, LAST: what is wrong with what he typed is wrong whatever the row says. A `seen`
+		   that no row of the list could be is a screen that sent it wrong and is not read as one that sent none. */
+		if (typed.seen() != null) {
+			if (!couldBeTheRow(typed.seen(), theFee)) {
+				return no(HttpStatus.BAD_REQUEST, THE_FORM_IS_NOT_COMPLETE);
+			}
 
-		   THE DINAR PRICE IS WRITTEN AS IT ARRIVED, INCLUDING WHEN IT IS ABSENT. On the fee
+			if (!isStill(standing.get().row(), typed.seen())) {
+				return ResponseEntity.status(HttpStatus.CONFLICT)
+						.body(new Refused(THE_PRICE_LIST_HAS_MOVED, standing.get().row()));
+			}
+		}
+
+		/* `single()` AND NOT `optional()`, WHICH IS A STATEMENT ABOUT WHAT CAN HAPPEN HERE.
+		   The row is held by the statement at the top, so nothing can have taken it away.
+
+		   EACH AMOUNT IN THE COLUMN'S OWN WRITING (`asTheColumnKeepsIt`): 0E-99999999 is nought and passes every
+		   question above, and the driver would write its hundred million digits out.
+
+		   THE DINAR PRICE IS WRITTEN AS IT ARRIVED, INCLUDING WHEN IT IS ABSENT, and absence is
+		   read off the form. On the fee
 		   that is a null, which is what `price_row_only_fee_has_no_rsd` requires of that row
-		   and forbids on every other; a branch here would be a second answer to a question the
+		   and forbids on every other; a branch on the kind here would be a second answer to a question the
 		   two refusals above have already settled, and the day the two disagreed the schema
 		   would win silently. The cast is what tells PostgreSQL which kind of null it is being
 		   handed, since a parameter carries no type of its own. */
 		return db.sql("update price_row set label = ?, eur = ?, rsd = cast(? as numeric)"
 						+ " where key = ? returning label, eur, rsd")
-				.params(typed.label().strip(), typed.eur(), typed.rsd(), key)
+				.params(typed.label().strip(), MembershipPrice.asTheColumnKeepsIt(typed.eur()),
+						typed.rsd() == null ? null : MembershipPrice.asTheColumnKeepsIt(typed.rsd()), key)
 				.query((row, one) -> ResponseEntity.ok(new Written(key, row.getString(1),
 						row.getBigDecimal(2), row.getBigDecimal(3))))
 				.single();
+	}
+
+	/**
+	 * Whether a row of the list could look like this: a name, a euro price, a dinar price exactly where the row has one,
+	 * and both of them amounts the column holds.
+	 */
+	private static boolean couldBeTheRow(Seen seen, boolean theFee) {
+		return !isNothing(seen.label()) && seen.eur() != null && MembershipPrice.amountIsKeptExactly(seen.eur())
+				&& (seen.rsd() == null ? theFee : !theFee && MembershipPrice.amountIsKeptExactly(seen.rsd()));
+	}
+
+	/** By value, so 40 and 40.00 are one price. The dinar side is there on both or on neither ({@link #couldBeTheRow}). */
+	private static boolean isStill(Written row, Seen seen) {
+		return row.label().equals(seen.label()) && row.eur().compareTo(seen.eur()) == 0
+				&& (row.rsd() == null || row.rsd().compareTo(seen.rsd()) == 0);
 	}
 
 	/**
@@ -635,6 +694,6 @@ class PricingWriteApi {
 	 */
 	private static ResponseEntity<?> no(HttpStatus status, String reason) {
 		return reason == null ? ResponseEntity.status(status).build()
-				: ResponseEntity.status(status).body(new Refused(reason));
+				: ResponseEntity.status(status).body(new Refused(reason, null));
 	}
 }
