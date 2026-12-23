@@ -14,13 +14,13 @@ import { history, redo, undo } from 'prosemirror-history'
 import { keymap } from 'prosemirror-keymap'
 import { Slice, type Mark, type MarkType, type Node } from 'prosemirror-model'
 import { liftListItem, splitListItem, wrapInList } from 'prosemirror-schema-list'
-import { EditorState, NodeSelection, Plugin, Selection, TextSelection, type Command, type Transaction } from 'prosemirror-state'
+import { EditorState, NodeSelection, Plugin, Selection, type Command, type Transaction } from 'prosemirror-state'
 import { mailOf } from '../../pages/league/mailsIn'
 import { fromMarkdown, isBlank, NEITHER, read, toMarkdown, type Can } from './convert'
-import { canOf, guarded, keeping, withRoomBehind, writtenOf } from './keep'
+import { canOf, guarded, keeping, withRoom, writtenOf } from './keep'
 import { mailsShown } from './mails'
 import { linkableAddress, schema } from './schema'
-import { besideBlock, meetsWhole, towardsTable } from './table'
+import { holdsWhole, meetsWhole, towardsTable } from './table'
 import { asCell } from './tableText'
 
 /*
@@ -387,8 +387,8 @@ export function paste(
 
 /**
  * Enter over words after which nothing but a table or a drawing is left for the cursor to be in: a
- * whole list that stands beside one. The words go and a paragraph stands where they were. Every other
- * Enter over a selection deletes it and splits the block it is in, and here there is no block.
+ * whole list that stands beside one. The words go, and the cursor is in the empty paragraph that stands there then
+ * (`keep.ts`). Every other Enter over a selection deletes it and splits the block it is in, and here there is no block.
  */
 export const enterBesideBlock: Command = (state, dispatch) => {
   const tr = state.tr.deleteSelection()
@@ -397,9 +397,7 @@ export const enterBesideBlock: Command = (state, dispatch) => {
     return false
   }
 
-  const at = tr.mapping.map(state.selection.from)
-
-  dispatch?.(tr.insert(at, schema.nodes.paragraph.create()).setSelection(TextSelection.create(tr.doc, at + 1)).scrollIntoView())
+  dispatch?.(tr.scrollIntoView())
 
   return true
 }
@@ -408,26 +406,42 @@ export const enterBesideBlock: Command = (state, dispatch) => {
  *  below, and none of them does a thing elsewhere. */
 const BESIDE_BLOCKS = keymap({
   Enter: enterBesideBlock,
-  ArrowUp: besideBlock(-1),
-  ArrowDown: besideBlock(1),
   ...pressedAs(baseKeymap.Backspace, towardsTable(-1)),
   ...pressedAs(baseKeymap.Delete, towardsTable(1)),
 })
 
+/** A key that is pressed, for a browser that says what one asks without saying the key. */
+function press(key: string, shiftKey: boolean): Command {
+  return (_, __, view) =>
+    view?.someProp('handleKeyDown', (handle) => handle(view, new KeyboardEvent('keydown', { key, shiftKey }))) === true
+}
+
+/** What is done where a table or a drawing is among what is selected, by what the browser says it is about to do. */
+const OVER_BLOCKS: Partial<Record<string, Command>> = {
+  insertParagraph: press('Enter', false),
+  insertLineBreak: press('Enter', true),
+  historyUndo: undo,
+  historyRedo: redo,
+  formatBold: bold,
+  formatItalic: italic,
+}
+
 /**
- * What the browser is about to do by itself, done here where it meets a table or a drawing: a deletion, and
- * words written over what is selected.
+ * What the browser is about to do by itself, done here where it meets a table or a drawing.
  *
  * A keyboard of a telephone presses no key: it says what it deletes or writes, and the browser does it. Beside
  * an element that cannot be written in, or over one, no two browsers do the same thing. One took two tables and
- * the end of a list for one letter, and put a word before the table that stood above the selected one. Nothing
- * where only words are met, or where it is something else that is asked.
+ * the end of a list for one letter, put a word before the table that stood above the selected one, and for Enter
+ * put the paragraph under a table into the list above it.
+ *
+ * So where a table or a drawing is among what is selected, the browser does nothing at all: words are written and
+ * deletions done as by a key, and what has no meaning here (a colour, a list of the browser's own) is not done.
+ * With the cursor beside one, a deletion towards it. Nothing where only words are met.
  */
 export function insteadOfBrowser(state: EditorState, inputType: string, data: string | null): Command | null {
-  const [, way] = /^delete.*(Backward|Forward)$/.exec(inputType) ?? []
-  const by = way === 'Backward' ? -1 : 1
+  const over = holdsWhole(state)
 
-  if (inputType === 'insertText' && data !== null && !state.selection.empty && meetsWhole(state, by)) {
+  if (over && data !== null && /^insert(Text|ReplacementText|FromYank)$/.test(inputType)) {
     return ({ tr }, dispatch) => {
       dispatch?.(tr.insertText(data).scrollIntoView())
 
@@ -435,8 +449,11 @@ export function insteadOfBrowser(state: EditorState, inputType: string, data: st
     }
   }
 
-  if (way === undefined || !meetsWhole(state, by)) {
-    return null
+  const [deletes, way] = /^delete.*?(Backward|Forward)?$/.exec(inputType) ?? []
+  const by = way === 'Backward' ? -1 : 1
+
+  if (deletes === undefined || !(over || (way !== undefined && meetsWhole(state, by)))) {
+    return over ? (OVER_BLOCKS[inputType] ?? (() => true)) : null
   }
 
   return by === -1
@@ -466,13 +483,9 @@ const KEYS = keymap({
  *  the blocks the screen asked for (`Can`). */
 export function stateFor(text: string, max: () => number | undefined, can: Can = NEITHER): EditorState {
   const { doc: written, origin } = read(text, can)
-  const doc = withRoomBehind(written)
-  const start = doc.resolve(0)
 
   return EditorState.create({
-    doc,
-    /* The first place for a cursor, and never a table or a drawing the text begins with, which nobody selected. */
-    selection: TextSelection.between(start, start),
+    doc: withRoom(written),
     plugins: [
       keeping({ origin, can }),
       mailsShown,

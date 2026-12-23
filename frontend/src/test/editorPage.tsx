@@ -15,17 +15,19 @@ import { SECTION_AT_MOST } from '../pages/admin/pageWrites'
  * The screen that asks for both is the one of the written pages, where a section is written in a window and
  * one at a time. This is what is measured of the editor itself, with the portal's own sheets around it: two editors one under the
  * other, as a section stands in Serbian and in English, and a button before them and after. The text and
- * the drawing are read off the address (`?text=...&drawing=prices`). What the first one holds, and how
+ * the drawing are read off the address (`?text=...&drawing=prices`), and the text of the second where it is another one
+ * (`&english=...`). What the first one holds, and how
  * many times each was left, is written on the page for the case to read.
  */
 
 const asked = new URLSearchParams(window.location.search)
 const text = asked.get('text') ?? ''
+const english = asked.get('english') ?? text
 const drawing = asked.get('drawing')
 const which = drawing === 'prices' || drawing === 'ducats' ? drawing : undefined
 
-function OneEditor({ name }: { name: string }) {
-  const [value, setValue] = useState(text)
+function OneEditor({ name, begins }: { name: string; begins: string }) {
+  const [value, setValue] = useState(begins)
   const [left, setLeft] = useState(0)
 
   return (
@@ -59,8 +61,8 @@ void loadDictionary('sr').then(() => {
         <I18nProvider locale="sr">
           <main className="shell__main">
             <button type="button">Pre</button>
-            <OneEditor name="Srpski" />
-            <OneEditor name="Engleski" />
+            <OneEditor name="Srpski" begins={text} />
+            <OneEditor name="Engleski" begins={english} />
             <button type="button">Posle</button>
             <div style={{ blockSize: '60rem' }} />
           </main>

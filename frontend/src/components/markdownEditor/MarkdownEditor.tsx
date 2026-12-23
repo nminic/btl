@@ -6,7 +6,7 @@ import { LinkIcon, ListIcon } from '../../app/icons'
 import { Room } from '../../forms/LongBox'
 import { heldControl } from '../../forms/held'
 import { useI18n } from '../../i18n/useI18n'
-import { blocksShown, chosenBlocks, onWhole, setCursorAgain, wholeSelected } from './blocks'
+import { blocksShown, chosenBlocks, onWhole, wholeSelected } from './blocks'
 import {
   bold,
   copied,
@@ -33,7 +33,7 @@ import { DRAWING_STAYED, guarded, writtenOf } from './keep'
 import type { Can } from './convert'
 import { LinkDialog } from './LinkDialog'
 import type { EditorProps } from './props'
-import { beginsWithWhole, putTable, roomToWrite, selectedTable, takeTable, wholeBetween } from './table'
+import { putTable, roomToWrite, selectedTable, takeTable, wholeBetween } from './table'
 import { TableDialog } from './TableDialog'
 import { TableIcon } from './TableIcon'
 import { NEW_TABLE, type CellAt } from './tableText'
@@ -357,22 +357,12 @@ export default function MarkdownEditor(props: EditorProps) {
           }
 
           event.preventDefault()
-          command(into.state, into.dispatch)
+          command(into.state, into.dispatch, into)
 
           return true
         },
         compositionstart: (into) => {
           roomToWrite(into.state, into.dispatch)
-
-          return false
-        },
-        /* Where a text begins with a table or a drawing, Chrome puts the cursor of an editor that is just entered into
-           the words after it, and then loses the word a keyboard puts together there after its first letter. The same
-           place, set once more, keeps it. */
-        focus: (into) => {
-          if (beginsWithWhole(into.state)) {
-            setCursorAgain()
-          }
 
           return false
         },

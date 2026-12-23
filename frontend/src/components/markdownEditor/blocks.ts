@@ -102,14 +102,6 @@ function selectedInPage(): Range[] {
   return selected === null || selected.rangeCount === 0 ? [] : [selected.getRangeAt(0)]
 }
 
-/** Sets the cursor again where it is. */
-export function setCursorAgain(): void {
-  for (const cursor of selectedInPage().filter(({ collapsed }) => collapsed)) {
-    document.getSelection()?.removeAllRanges()
-    document.getSelection()?.addRange(cursor)
-  }
-}
-
 /** The two ways a table or a drawing moves, what shows each, and what each is called: the words of the arrows of
  *  the sponsors, which move a thing the same two ways. */
 const WAYS = [

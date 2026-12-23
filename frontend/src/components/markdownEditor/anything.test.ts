@@ -1,7 +1,7 @@
 import { baseKeymap } from 'prosemirror-commands'
 import { redo, undo } from 'prosemirror-history'
 import type { Node } from 'prosemirror-model'
-import { AllSelection, NodeSelection, TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state'
+import { AllSelection, NodeSelection, Selection, TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state'
 import { describe, expect, it } from 'vitest'
 import { at, must } from '../../test/at'
 import serbian from '../../test/mock/pages.json'
@@ -13,7 +13,7 @@ import { isBlank, NEITHER, read, type Can } from './convert'
 import { drawingsOf, guarded, move, writtenOf } from './keep'
 import english from './pagesInEnglish.json'
 import { sourceOf } from './schema'
-import { besideBlock, putTable, roomToWrite, selectedTable, takeTable, towardsTable } from './table'
+import { emptyParagraph, isWhole, putTable, roomToWrite, selectedTable, takeTable, towardsTable } from './table'
 import {
   addColumn,
   addRow,
@@ -126,6 +126,13 @@ const inWindow = (made: (grid: Grid, random: () => number) => Grid) => (state: E
   return isEmpty(gridIn(written)) ? state : change(state, putTable(state, place, written))
 }
 const some = (random: () => number, many: number) => Math.floor(random() * many)
+
+/** An arrow up or down from what is selected, as the editor's own finds the next place for a cursor. */
+const beside = (by: 1 | -1) => (state: EditorState) => {
+  const next = Selection.findFrom(by === -1 ? state.selection.$from : state.selection.$to, by)
+
+  return next === null ? state : state.apply(state.tr.setSelection(next))
+}
 
 const ACTS: readonly Done[] = [
   { name: 'type', kind: 'writes', act: (state, random) => change(state, state.tr.insertText(oneOf(random, ['Q', '|', 'a']))) },
@@ -248,8 +255,8 @@ const ACTS: readonly Done[] = [
       return moved === null ? state : change(state, moved.tr)
     },
   },
-  { name: 'up', kind: 'reads', act: ran(besideBlock(-1)) },
-  { name: 'down', kind: 'reads', act: ran(besideBlock(1)) },
+  { name: 'up', kind: 'reads', act: beside(-1) },
+  { name: 'down', kind: 'reads', act: beside(1) },
 ]
 
 /** Something selected: words from anywhere to anywhere, a block of any kind or all. */
@@ -302,6 +309,13 @@ function gone(first: readonly string[], second: readonly string[]): string[] {
   })
 }
 
+/** Whether a table or a drawing begins the text, ends it or stands right beside another. */
+function withoutRoom({ children }: Node): boolean {
+  const whole = [true, ...children.map(isWhole), true]
+
+  return whole.some((one, index) => one && whole[index + 1] === true && children.length > 0)
+}
+
 /** What is not as it has to be after something was done, or nothing. */
 function wrong(before: EditorState, after: EditorState, { kind, name }: Done): string | null {
   const { from, to } = before.selection
@@ -319,8 +333,8 @@ function wrong(before: EditorState, after: EditorState, { kind, name }: Done): s
     return `${was} drawings became ${now}`
   }
 
-  if (after.doc.lastChild?.type.name === 'table' || after.doc.lastChild?.type.name === 'drawing') {
-    return 'there is nowhere to write at the end'
+  if (withoutRoom(after.doc)) {
+    return 'there is nowhere to write beside a table or a drawing'
   }
 
   if (kind === 'reads' && writtenOf(after) !== writtenOf(before)) {
@@ -468,7 +482,9 @@ describe('a text nobody would write', { timeout: SLOW }, () => {
       }
 
       const place = oneOf(random, places)
-      const block = state.doc.resolve(place).index(0)
+      /* The empty paragraphs beside a table are the editor's, and no block of the text. */
+      const above = state.doc.children.slice(0, state.doc.resolve(place).index(0))
+      const block = above.filter((one) => !emptyParagraph(one)).length
       const after = change(state, state.tr.insertText('Q', place))
       const written = writtenOf(after)
       const { origin } = read(text, can)

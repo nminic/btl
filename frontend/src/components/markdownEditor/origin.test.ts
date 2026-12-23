@@ -51,7 +51,7 @@ describe('which of the old pieces a piece stands for', () => {
     for (const [first, second] of [[odd, odd], [odd, plain], [plain, odd]] as const) {
       const state = stateFor(`${first}\n\nIzmeđu\n\n${second}`, () => undefined, { tables: true, drawing: true })
 
-      expect(writtenOf(state.apply(guarded(state, putTable(state, 0, '|Q|'))))).toBe(`|Q|\n\nIzmeđu\n\n${second}`)
+      expect(writtenOf(state.apply(guarded(state, putTable(state, 2, '|Q|'))))).toBe(`|Q|\n\nIzmeđu\n\n${second}`)
     }
   })
 })

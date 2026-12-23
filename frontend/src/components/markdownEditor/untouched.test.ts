@@ -131,9 +131,9 @@ describe('a text changed in one place', () => {
     const above = '|Ime | Cena  |  \n |:--- |  ---:| \n'
     const under = '  | drugi |  20 |\n|treći||  '
     const state = open(`${above}|prvi  |10|\n${under}`)
-    const source = writeGrid(withWords(gridIn(String(state.doc.child(0).attrs.source)), { row: 1, column: 1 }, 'X10'))
+    const source = writeGrid(withWords(gridIn(String(state.doc.child(1).attrs.source)), { row: 1, column: 1 }, 'X10'))
 
-    expect(writtenOf(change(state, putTable(state, 0, source)))).toBe(`${above}|prvi  | X10 |\n${under}`)
+    expect(writtenOf(change(state, putTable(state, 2, source)))).toBe(`${above}|prvi  | X10 |\n${under}`)
   })
 
   it('is what it was when the change is taken back, by an undo and by hand', () => {

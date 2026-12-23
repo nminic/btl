@@ -1,10 +1,11 @@
 import { closeHistory, isHistoryTransaction } from 'prosemirror-history'
-import type { Node } from 'prosemirror-model'
-import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from 'prosemirror-state'
+import { Fragment, type Node } from 'prosemirror-model'
+import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from 'prosemirror-state'
+import { Mapping } from 'prosemirror-transform'
 import { isBlank, NEITHER, toMarkdown, type Can } from './convert'
 import type { Origin } from './origin'
 import { schema } from './schema'
-import { isWhole, selectedTable, TABLE_CHANGED } from './table'
+import { emptyParagraph, isWhole, selectedTable, TABLE_CHANGED } from './table'
 
 /*
  * WHAT THE EDITOR HOLDS ON TO, whatever is done in it.
@@ -43,12 +44,12 @@ export function writtenOf(state: EditorState, doc: Node = state.doc): string {
 /** Said of a change that would have taken the drawing out, so the screen can say why it stayed. */
 export const DRAWING_STAYED = 'drawingStayed'
 
-/** The places of the drawings of a document. */
-export function drawingsOf(doc: Node): number[] {
+/** Where the blocks of a document stand that are of the kind asked for. */
+function placesOf(doc: Node, asked: (block: Node, index: number) => boolean): number[] {
   const found: number[] = []
 
-  doc.forEach((block, at) => {
-    if (block.type === schema.nodes.drawing) {
+  doc.forEach((block, at, index) => {
+    if (asked(block, index)) {
       found.push(at)
     }
   })
@@ -56,14 +57,79 @@ export function drawingsOf(doc: Node): number[] {
   return found
 }
 
-/** Words behind the last block where it holds none of its own, so there is somewhere to write after
- *  a table and after a drawing. Written as nothing while they are empty. */
-export function withRoomBehind(doc: Node): Node {
-  return needsRoom(doc) ? doc.copy(doc.content.addToEnd(schema.nodes.paragraph.create())) : doc
+/** The places of the drawings of a document. */
+export function drawingsOf(doc: Node): number[] {
+  return placesOf(doc, (block) => block.type === schema.nodes.drawing)
 }
 
-function needsRoom(doc: Node): boolean {
-  return doc.lastChild !== null && isWhole(doc.lastChild)
+/** Whether a table or a drawing stands at that place of the text, or the text ends there. */
+function noWordsAt(doc: Node, index: number): boolean {
+  const block = doc.maybeChild(index)
+
+  return block === null || isWhole(block)
+}
+
+/** The places where no cursor could stand: before a table or a drawing the text begins with, between two of them, and
+ *  after one it ends with. From the last to the first. */
+function placesWithoutRoom(doc: Node): number[] {
+  const before = placesOf(doc, (block, index) => isWhole(block) && noWordsAt(doc, index - 1))
+
+  return (noWordsAt(doc, doc.childCount - 1) ? [...before, doc.content.size] : before).reverse()
+}
+
+/** The empty paragraphs that stand in such places. */
+function roomsOf(doc: Node): number[] {
+  return placesOf(
+    doc,
+    (block, index) => emptyParagraph(block) && noWordsAt(doc, index - 1) && noWordsAt(doc, index + 1) && doc.childCount > 1,
+  )
+}
+
+/**
+ * The text with an empty paragraph wherever a cursor could otherwise not stand: a browser that is pressed beside a
+ * table with no words on that side of it puts its cursor out of the editor or into words further on, and what is
+ * typed then is written nowhere, or loses its letters. It is no part of the text: written as nothing, and drawn low
+ * (`MarkdownEditor.css`).
+ */
+export function withRoom(doc: Node): Node {
+  return placesWithoutRoom(doc).reduce(
+    (now, at) => now.copy(now.content.cut(0, at).append(Fragment.from(schema.nodes.paragraph.create())).append(now.content.cut(at))),
+    doc,
+  )
+}
+
+/** The same of a change: such a paragraph wherever one is missing, and none left behind where a table or a drawing
+ *  was deleted or moved away from it, but the one the cursor is in. */
+function keepingRoom(state: EditorState, tr: Transaction): Transaction {
+  if (placesOf(state.doc, isWhole).some((at) => tr.mapping.mapResult(at).deletedAfter)) {
+    const left = roomsOf(state.doc).map((at) => tr.mapping.mapResult(at)).filter(({ deleted }) => !deleted)
+
+    for (const { pos } of left.reverse()) {
+      if (emptyParagraph(tr.doc.nodeAt(pos)) && !roomsOf(tr.doc).includes(pos) && tr.selection.from !== pos + 1) {
+        tr.delete(pos, pos + 2)
+      }
+    }
+  }
+
+  const missing = placesWithoutRoom(tr.doc)
+  const { from, to, empty } = state.selection
+  const place = tr.mapping.map(from, -1)
+  const deleted = !empty && state.selection instanceof TextSelection && place === tr.mapping.map(to)
+
+  for (const at of missing) {
+    tr.insert(at, schema.nodes.paragraph.create())
+  }
+
+  /* Where all the words between two of them were deleted the cursor is where the words were, and not a table selected
+     that the next press would take. */
+  if (deleted && missing.includes(place) && tr.selection instanceof NodeSelection) {
+    tr.setSelection(TextSelection.create(tr.doc, place + 1 + 2 * missing.filter((at) => at < place).length))
+  }
+
+  /* An empty paragraph taken away and there again is no change of the text, only of what is selected. */
+  return missing.length > 0 && tr.doc.eq(state.doc)
+    ? state.tr.setSelection(tr.selection.map(state.doc, new Mapping())).setMeta(DRAWING_STAYED, tr.getMeta(DRAWING_STAYED))
+    : tr
 }
 
 /** A block put back where it stood: between the words before it and the words after it, also where the
@@ -116,11 +182,7 @@ export function guarded(state: EditorState, tr: Transaction): Transaction {
     }
   }
 
-  if (needsRoom(kept.doc)) {
-    kept.insert(kept.doc.content.size, schema.nodes.paragraph.create())
-  }
-
-  return kept
+  return keepingRoom(state, kept)
 }
 
 /**
@@ -205,6 +267,7 @@ export function move(state: EditorState, at: number, by: 1 | -1): { tr: Transact
   const start = state.doc.children.slice(0, over).reduce((size, block) => size + block.nodeSize, 0)
   const target = by === -1 ? start : start + state.doc.child(over).nodeSize - 1
   const tr = closeHistory(state.tr).delete(at, at + 1).insert(target, state.doc.slice(at, at + 1).content)
+  const moved = tr.steps.length
 
-  return { tr, at: target }
+  return { tr: guarded(state, tr), at: tr.mapping.slice(moved).map(target) }
 }

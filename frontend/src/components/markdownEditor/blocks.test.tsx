@@ -7,7 +7,11 @@ import { dogadjaj, liga } from '../../forms/definitions'
 import { at } from '../../test/at'
 import { renderWithI18n } from '../../test/render'
 import { setupUser } from '../../test/user'
+import serbianPages from '../../test/mock/pages.json'
+import { SLOW } from '../../test/slow'
+import { TextEditor } from '../TextEditor'
 import MarkdownEditor from './MarkdownEditor'
+import englishPages from './pagesInEnglish.json'
 import type { EditorProps } from './props'
 
 /* A table and the place of a drawing on a screen: what a writer meets, presses and types. What is
@@ -490,7 +494,9 @@ describe('a table in the editor', () => {
       document.dispatchEvent(new Event('selectionchange'))
     })
     /* To the table, over it to a paragraph of its own before it, and back over it. */
-    await user.keyboard('{Backspace}{ArrowUp}Uvod')
+    await user.keyboard('{Backspace}')
+    fireEvent.keyDown(box(), { key: 'ArrowUp', keyCode: 38 })
+    await user.keyboard('Uvod')
 
     expect(last(onChange)).toBe(`Uvod\n\n${TABLE}\n\nPosle`)
 
@@ -523,6 +529,78 @@ describe('a table in the editor', () => {
     expect(asks('deleteContentForward')).toBe(false)
     expect(table()).toBeUndefined()
     expect(last(onChange)).toBe('Pre\n\nPosle')
+  })
+
+  it('that is selected, alone, as a drawing or among words, is met by everything a browser can ask to change, and no word beside it is touched', { timeout: SLOW }, () => {
+    /* Every way of changing a text the specification of these events names (Input Events Level 2), and the three more of
+       Safari's: what is left to the browser would be done by it to the paragraph beside the block. */
+    const names = (stem: string, ends: string) => ends.split(' ').map((end) => `${stem}${end}`)
+    const WRITTEN = names('insert', 'Text ReplacementText FromYank')
+    const DELETED = names('delete', 'WordBackward WordForward SoftLineBackward SoftLineForward EntireSoftLine HardLineBackward HardLineForward ByDrag ByCut Content ContentBackward ContentForward ByComposition CompositionText')
+    const NOTHING = [
+      ...names('insert', 'OrderedList UnorderedList HorizontalRule FromDrop FromPaste FromPasteAsQuotation Transpose Link FromComposition'),
+      ...names('history', 'Undo Redo'),
+      ...names('format', 'Underline StrikeThrough Superscript Subscript JustifyFull JustifyCenter JustifyRight JustifyLeft Indent Outdent Remove SetBlockTextDirection SetInlineTextDirection BackColor FontColor FontName'),
+    ]
+    const LIST = '1. jedan\n2. dva'
+    const TEXTS = {
+      table: `${LIST}\n\n${TABLE}\n\nprvi drugi`,
+      drawing: `${LIST}\n\n[[gallery]]\n\nprvi drugi`,
+      words: `Uvod ovde\n\n${TABLE}\n\nprvi drugi`,
+    }
+
+    const asked = (which: keyof typeof TEXTS, inputType: string, data: string | null = null) => {
+      const { unmount, onChange } = draw({ value: TEXTS[which], drawing: 'prices' })
+
+      if (which === 'words') {
+        put('Uvod ovde', 'prvi drugi')
+      } else {
+        put('dva')
+        fireEvent.keyDown(box(), { key: 'ArrowDown', keyCode: 40 })
+        expect(box().querySelectorAll('.ProseMirror-selectednode')).toHaveLength(1)
+      }
+
+      const left = fireEvent(box(), new InputEvent('beforeinput', { inputType, data, bubbles: true, cancelable: true }))
+      const opened = screen.queryByRole('dialog') !== null
+      const shapes = [...box().children].map((one) => one.nodeName)
+      const breaks = box().querySelectorAll('br:not(.ProseMirror-trailingBreak)').length
+      const text = last(onChange) ?? TEXTS[which]
+
+      unmount()
+
+      return { left, opened, text, shapes, breaks }
+    }
+    const texts = (inputType: string, data: string | null = null) =>
+      (['table', 'drawing', 'words'] as const).map((which) => {
+        const { left, opened, text } = asked(which, inputType, data)
+
+        expect(left, `${inputType} over ${which}`).toBe(false)
+        expect(opened, `${inputType} over ${which}`).toBe(which === 'table' && /^insert(Paragraph|LineBreak)$/.test(inputType))
+
+        return text
+      })
+    const same = Object.values(TEXTS)
+
+    for (const inputType of NOTHING) {
+      expect(texts(inputType, inputType === 'insertLink' ? 'https://runtrace.net' : null), inputType).toEqual(same)
+    }
+
+    for (const inputType of WRITTEN) {
+      expect(texts(inputType, 'Q'), inputType).toEqual([TEXTS.table.replace('prvi drugi', 'Q\n\nprvi drugi'), TEXTS.drawing.replace('prvi', 'Q\n\nprvi'), 'Q'])
+      expect(texts(inputType), inputType).toEqual(same)
+    }
+
+    for (const inputType of DELETED) {
+      expect(texts(inputType), inputType).toEqual([`${LIST}\n\nprvi drugi`, TEXTS.drawing, ''])
+    }
+
+    expect(texts('formatBold')).toEqual([TEXTS.table, TEXTS.drawing, `**Uvod ovde**\n\n${TABLE}\n\n**prvi drugi**`])
+    expect(texts('formatItalic')).toEqual([TEXTS.table, TEXTS.drawing, `_Uvod ovde_\n\n${TABLE}\n\n_prvi drugi_`])
+    /* As the key is: the window of the table, an empty line under the drawing, and the words gone. */
+    expect(texts('insertParagraph')).toEqual([TEXTS.table, TEXTS.drawing, ''])
+    expect(asked('drawing', 'insertParagraph').shapes).toEqual(['OL', 'DIV', 'P', 'P'])
+    expect(texts('insertLineBreak')).toEqual([TEXTS.table, TEXTS.drawing, ''])
+    expect(['insertParagraph', 'insertLineBreak'].map((one) => asked('words', one).breaks)).toEqual([0, 1])
   })
 
   it('is marked with the words around it when they are selected, and a drawing too, and a line across the page is not', () => {
@@ -654,32 +732,6 @@ describe('a table in the editor', () => {
     expect(document.getSelection()?.rangeCount).toBe(0)
   })
 
-  it('that begins a text has the cursor set again as the text is entered, and no other text and no words selected do', () => {
-    const { unmount } = draw({ value: `${TABLE}\n\nPosle` })
-    const cleared = vi.spyOn(Selection.prototype, 'removeAllRanges')
-    const enter = (start: number) => {
-      const words = within(box()).getByText('Posle').firstChild ?? box()
-
-      document.getSelection()?.setBaseAndExtent(words, start, words, 2)
-      cleared.mockClear()
-      fireEvent.focus(box())
-
-      expect([document.getSelection()?.anchorNode, document.getSelection()?.anchorOffset, document.getSelection()?.focusOffset]).toEqual([words, start, 2])
-
-      return cleared.mock.calls.length
-    }
-
-    expect(enter(2)).toBe(1)
-    expect(enter(0)).toBe(0)
-
-    document.getSelection()?.removeAllRanges()
-    unmount()
-    draw({ value: `Pre\n\n${TABLE}\n\nPosle` })
-
-    expect(enter(2)).toBe(0)
-    cleared.mockRestore()
-  })
-
   it('stays where a keyboard puts a word together over it, and the word has its own paragraph', () => {
     const { onChange } = draw({ value: `Pre\n\n${TABLE}\n\nPosle` })
 
@@ -770,6 +822,59 @@ describe('a table in the editor', () => {
 
     expect(last(english)).toBe(TABLE.replace('prvi', 'first!'))
     expect(serbian).toHaveBeenCalledTimes(1)
+  })
+
+  it('is gone through and left as it was, in either of two editors of one section, and is written in only where the reader is', async () => {
+    const user = setupUser()
+    const bodyOf = (all: { slug: string; sections: { body: string }[] }[]) =>
+      at(all.find((page) => page.slug === 'politika-privatnosti')?.sections.map((section) => section.body) ?? [], 4)
+    const texts = { Srpski: bodyOf(serbianPages), Engleski: bodyOf(englishPages) }
+    const told = { Srpski: vi.fn<(text: string) => void>(), Engleski: vi.fn<(text: string) => void>() }
+    const both = { maxLength: 9000, tables: true, onLeave: () => undefined }
+
+    renderWithI18n(
+      (['Srpski', 'Engleski'] as const).map((name) => (
+        <TextEditor
+          {...both}
+          key={name}
+          id={name}
+          leftId={`${name}-left`}
+          describedBy={`${name}-left`}
+          label={name}
+          value={texts[name]}
+          onChange={told[name]}
+        />
+      )),
+    )
+    await screen.findByRole('textbox', { name: 'Engleski' })
+
+    /* Both begin with a table, so both begin with the empty line before it, which is counted nowhere. */
+    for (const [name, text] of Object.entries(texts)) {
+      expect(text).toMatch(/^\|/)
+      expect(box(name).firstElementChild?.textContent).toBe('')
+      expect(box(name)).toHaveAccessibleDescription(`Još ${String(9000 - text.length)} znakova`)
+    }
+
+    for (const name of ['Engleski', 'Srpski', 'Engleski', 'Srpski']) {
+      await user.click(box(name))
+      await user.keyboard('{Control>}z{/Control}{Control>}y{/Control}')
+      expect(box(name)).toHaveFocus()
+    }
+
+    expect(told.Srpski).not.toHaveBeenCalled()
+    expect(told.Engleski).not.toHaveBeenCalled()
+
+    put('Kome prosleđujemo', null, box('Srpski'))
+    fireEvent.keyDown(box('Srpski'), { key: 'Enter', keyCode: 13 })
+
+    expect(told.Srpski).toHaveBeenCalledTimes(1)
+    expect(told.Engleski).not.toHaveBeenCalled()
+
+    await user.click(box('Engleski'))
+    await user.keyboard('{Control>}z{/Control}')
+
+    expect(told.Srpski).toHaveBeenCalledTimes(1)
+    expect(told.Engleski).not.toHaveBeenCalled()
   })
 
   it('closes its window where the text is replaced from outside, since that table is no longer in it', async () => {
