@@ -1417,8 +1417,6 @@
       "feeExemptF": "Oslobođena"
     },
     "pricing": "Cenovnik",
-    "ranking": "Pravo rangiranja",
-    "rankingByPeriod": "Prema periodu uplate",
     "yes": "Da",
     "no": "Ne",
     "eventTaken": "Događaj sa tim nazivom već postoji te godine. Promenite naziv ili godinu: adresa se pravi od naziva i godine.",
@@ -1470,7 +1468,6 @@
         "races": "Izmena trke",
         "teams": "Izmena tima",
         "leagues": "Izmena lige",
-        "pricing": "Izmena reda cenovnika",
         "moderators": "Izmena moderatora",
         "sponsors": "Izmena sponzora"
       },
@@ -1508,7 +1505,6 @@
       "teamBio": "Opis tima",
       "teamLink": "Link",
       "leagueName": "Naziv lige",
-      "priceLabel": "Naziv perioda",
       "eur": "Iznos u evrima",
       "rsd": "Iznos u dinarima",
       "pageTitle": "Naslov strane",
@@ -1538,16 +1534,8 @@
       "ageBand4054": "40 do 54",
       "ageBand55": "55 i stariji"
     },
-    "pricingFixed": "Periodi se ponavljaju svake godine. Ovde se menjaju cene i nazivi perioda.",
-    "period": "Period u godini",
-    "everyPayment": "Svaka uplata",
-    "processingFeeHeading": "Taksa za obradu",
-    "processingFee": "Uplata u evrima na izvodu je veća za taksu za obradu plaćanja.",
     "referral": "Preporuka",
-    "referralNote": "Iznos koji se upisuje na balans preporučiocu kad se novom članu aktivira članarina. Podešava se do 21. novembra, za sezonu koja tada ide u prodaju.",
     "referralSettled": "Iznos preporuke za sezonu {season} se više ne menja. Obnova te sezone je otvorena od 21. novembra, a iznos se podešava do tog dana.",
-    "referralOpen": "Iznos koji sada upišeš važi za sezonu {season}. Podešava se do 21. novembra.",
-    "referralRunning": "Sezona {season} je već u toku, a ovaj upis menja i njen iznos.",
     "leagueRaces": "Trke u ligi",
     "wholeEvent": "Ceo događaj",
     "addRace": "Dodaj u ligu",
@@ -3345,5 +3333,120 @@
     "theTranslationQuotaIsSpent": "Mesečna količina prevoda je potrošena, pa predloga nema do sledećeg meseca. Engleski otkucaj ručno.",
     "theTranslationCannotBeUsed": "Predlog prevoda je pokvario oblik teksta (vezu, podebljano ili tabelu), pa nije upisan. Engleski otkucaj ručno.",
     "away": "Portal ovo više ne nalazi: ili je već urađeno sa drugog mesta, ili više nemaš pravo na pisane strane. Osveži stranu."
+  },
+  "priceTable": {
+    "columns": {
+      "period": "Period",
+      "price": "Cena",
+      "today": "Danas",
+      "lastChange": "Poslednja izmena",
+      "item": "Stavka",
+      "amount": "Iznos",
+      "whom": "Kome",
+      "when": "Kad se menja"
+    },
+    "selling": "Danas se prodaje sezona {season}, po ovom redu cenovnika:",
+    "next": "Od {day} važi sledeći red.",
+    "everyYear": "svake godine, {window}",
+    "wholeSeason": "cela sezona, po godištu",
+    "owing": {
+      "one": "duguje {count} član",
+      "few": "duguju {count} člana",
+      "other": "duguje {count} članova"
+    },
+    "notRecorded": "nije zabeležena",
+    "was": "bilo {amount}",
+    "renamed": "promenjen naziv",
+    "free": "besplatno",
+    "extras": "Preporuka i taksa",
+    "toBalance": "upisuje se na balans",
+    "withTheFee": "dodaje se uz članarinu",
+    "noDinars": "nema dinarsku cenu",
+    "whoReferred": "preporučiocu",
+    "fromAbroad": "uplata iz inostranstva",
+    "locked": "zaključano",
+    "opensOn": "otvara se {day}",
+    "open": "otvoreno",
+    "locksOn": "zaključava se {day}",
+    "always": "uvek",
+    "history": "Istorija izmena",
+    "historyNamed": "Istorija izmena: {row}"
+  },
+  "priceWindow": {
+    "title": "Izmena cene: {row}",
+    "extraTitle": "Izmena iznosa: {row}",
+    "fixed": "Dani ovog reda ({days}) i pravo rangiranja se ovde ne menjaju.",
+    "rate": "{eur} EUR × 120 = {rsd} RSD",
+    "nameSaysOtherDays": "U nazivu piše dan ili mesec koji nije među danima ovog reda ({days}). Naziv ne menja dane, pa proveri da li je to namerno.",
+    "does": "Šta ova izmena menja",
+    "doesToday": "Šta ova izmena menja: ovaj red važi danas, {day}",
+    "notToday": "Ovaj red danas ne važi",
+    "startsOn": "Sledeći put važi od {day}, za sezonu {season}.",
+    "owingDinars": {
+      "one": "{count} član koji plaća u dinarima, a još nije platio, odmah dobija nov iznos i nov QR kod na strani \"Moja članarina\".",
+      "few": "{count} člana koji plaćaju u dinarima, a još nisu platili, odmah dobijaju nov iznos i nov QR kod na strani \"Moja članarina\".",
+      "other": "{count} članova koji plaćaju u dinarima, a još nisu platili, odmah dobija nov iznos i nov QR kod na strani \"Moja članarina\"."
+    },
+    "prepared": "Članova kojima je kod za plaćanje već pripremljen: {count}. Ko plati po ranije sačuvanom kodu, šalje dosadašnji iznos, i ta uplata čeka odluku.",
+    "owingEuro": {
+      "one": "{count} član koji plaća u evrima, a još nije platio, odmah dobija nov iznos na strani \"Moja članarina\".",
+      "few": "{count} člana koji plaćaju u evrima, a još nisu platili, odmah dobijaju nov iznos na strani \"Moja članarina\".",
+      "other": "{count} članova koji plaćaju u evrima, a još nisu platili, odmah dobija nov iznos na strani \"Moja članarina\"."
+    },
+    "owingFee": {
+      "one": "{count} član iz inostranstva koji još nije platio odmah dobija nov zbir članarine i takse na strani \"Moja članarina\".",
+      "few": "{count} člana iz inostranstva koji još nisu platili odmah dobijaju nov zbir članarine i takse na strani \"Moja članarina\".",
+      "other": "{count} članova iz inostranstva koji još nisu platili odmah dobija nov zbir članarine i takse na strani \"Moja članarina\"."
+    },
+    "covered": {
+      "one": "{count} član danas nema šta da uplati, jer mu balans pokriva sve ili je red besplatan.",
+      "few": "{count} člana danas nemaju šta da uplate, jer im balans pokriva sve ili je red besplatan.",
+      "other": "{count} članova danas nema šta da uplati, jer im balans pokriva sve ili je red besplatan."
+    },
+    "coveredRises": "Ako podigneš iznos, to može da se promeni.",
+    "nobodyOwes": "Danas niko ne duguje po ovom redu.",
+    "nobodyToday": "Ova izmena danas nikome ne menja iznos.",
+    "table": "Tabela cena na portalu i u Pravilniku menja se odmah.",
+    "dinarsAreFixed": "Pravilnik kaže da je dinarska cena fiksirana za celu sezonu.",
+    "onlyTheName": "Menja se samo naziv ovog reda. Svi iznosi ostaju isti.",
+    "feeInTheRulebook": "Iznos takse piše i u tekstu Pravilnika, gde se ne menja sam.",
+    "toThePages": "Otvori Statične strane u novoj kartici",
+    "keptPayments": {
+      "one": "Ostaje kako jeste: {count} upisana uplata po ovom redu, balans koji je članovima već obećan i zamrznute sezone.",
+      "few": "Ostaje kako jeste: {count} upisane uplate po ovom redu, balans koji je članovima već obećan i zamrznute sezone.",
+      "other": "Ostaje kako jeste: {count} upisanih uplata po ovom redu, balans koji je članovima već obećan i zamrznute sezone."
+    },
+    "keptFees": {
+      "one": "Ostaje kako jeste: {count} upisana uplata sa taksom.",
+      "few": "Ostaje kako jeste: {count} upisane uplate sa taksom.",
+      "other": "Ostaje kako jeste: {count} upisanih uplata sa taksom."
+    },
+    "keptRewards": {
+      "one": "Ostaje kako jeste: {count} ranije upisana nagrada.",
+      "few": "Ostaje kako jeste: {count} ranije upisane nagrade.",
+      "other": "Ostaje kako jeste: {count} ranije upisanih nagrada."
+    },
+    "referralNow": "Izmena važi za svakog novog člana kome se članarina aktivira posle nje, i to već u sezoni {season}, koja je sada u prodaji, a ne samo u narednoj.",
+    "referralLocks": "Od {day} iznos se više ne menja.",
+    "referralOpens": "Od {day} iznos ponovo može da se menja. Izmena tada važi za svakog novog člana kome se članarina aktivira posle nje, i u sezoni koja tada traje. Ranije upisane nagrade ostaju.",
+    "understood": "Razumem da menjam cenu dok prodaja traje",
+    "understoodNeeded": "Označi da razumeš, pa sačuvaj ponovo.",
+    "noLetter": "Portal nikom ne šalje poruku o novoj ceni.",
+    "whom": "koga izmena pogađa",
+    "notCounted": "Portal trenutno ne može da proveri koga izmena pogađa, pa ne može ni da je sačuva.",
+    "moved": "Ovaj red je u međuvremenu promenjen, pa ništa nije sačuvano.",
+    "movedNow": "Sada je: {amounts}. Tvoj unos je ostao. Proveri ga i sačuvaj ponovo.",
+    "away": "Portal ovaj red više ne nalazi, ili više nemaš pravo na cenovnik. Izmena nije sačuvana, a tvoj unos je ostao u prozoru.",
+    "nameSaved": "Naziv je sačuvan."
+  },
+  "priceHistory": {
+    "when": "Kada",
+    "who": "Ko",
+    "until": "do tada",
+    "atTheStart": "nije zabeleženo",
+    "became": "postalo",
+    "name": "Naziv: \"{before}\" → \"{after}\"",
+    "none": "Za ovaj red još nema zabeleženih izmena. Istorija se beleži od svog uvođenja, pa ranijih izmena u njoj nema.",
+    "note": "Upisuje se i promena naziva. Istorija se samo čita; stara cena se vraća novom izmenom."
   }
 }

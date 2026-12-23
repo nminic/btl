@@ -785,28 +785,9 @@ export function RowActions({
 export function OpenRecord({
   name,
   onOpen,
-  /**
-   * Whether the record is settled and may no longer be opened.
-   *
-   * Told off rather than switched off, as everywhere else on the portal:
-   * `disabled` takes the button out of the tab order and takes with it the
-   * sentence saying why it will not open. Only the price list passes it, for the
-   * amount a referral brings once the renewal window has opened (owner,
-   * 16.08.2026).
-   */
-  settled = false,
-  /**
-   * The element that says what this button will and will not do, where a screen
-   * writes one. Passed in rather than named here: the sentence belongs to the
-   * screen, and a shared button that knows one screen's element by its id says
-   * nothing for the other screens and goes stale the moment that one is renamed.
-   */
-  describedBy,
 }: {
   name: string
   onOpen: () => void
-  settled?: boolean
-  describedBy?: string
 }) {
   const { t } = useI18n()
 
@@ -819,18 +800,7 @@ export function OpenRecord({
       word={t('admin.form.open')}
       className="entity-open"
       name={t('admin.form.openNamed', { name })}
-      aria-disabled={settled}
-      aria-describedby={describedBy}
-      onClick={() => {
-        /* Reachable means pressable, so the refusal lives here as well as in the
-           attribute: without it the record opened and the amount could be
-           changed after the day it was settled on. */
-        if (settled) {
-          return
-        }
-
-        onOpen()
-      }}
+      onClick={onOpen}
     />
   )
 }

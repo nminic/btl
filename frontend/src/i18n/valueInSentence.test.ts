@@ -369,8 +369,6 @@ describe('a sentence with a value put into it', () => {
          written in figures, inside the brackets, with no word for the month. */
       'admin.race.notDeleted <- formatShortDate',
       'admin.racesOf',
-      'admin.referralOpen',
-      'admin.referralRunning',
       'admin.referralSettled',
       'admin.sectionNav',
       /* „Pomeri gore: {name}" and „Pomeri dole: {name}", the arrows on a sponsor's row (PDL 24.11.2026). The name

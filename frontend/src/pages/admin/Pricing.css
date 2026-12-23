@@ -1,0 +1,254 @@
+@import '../../styles/table.css';
+
+/* THE SCREEN „CENOVNIK” OF THE ADMINISTRATION (`AdminPricing.tsx`, the plan of 23.12.2026). The table and its two lines are
+   `components/TwoLines.css`; what is here is how a datum and an action look in it and how its windows are laid out, in the
+   words of the screens „Statične strane” and „Timovi”, copied rather than shared. Orange only for what asks for the
+   administrator; every colour clears 4,5:1 (ADL A7). */
+.price-table__selling {
+  margin: 0;
+}
+
+.price-table__heading {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.price-table__link,
+.price-table__action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* An action in a line never shrinks and is never cut (`TwoLines.css`). */
+.price-table__action {
+  white-space: nowrap;
+}
+
+.price-table__muted {
+  color: var(--text-muted);
+}
+
+.price-table__in-force {
+  color: var(--up);
+  font-weight: 600;
+}
+
+/* The period on sale carries the line at its start that a row of attention does, in the colour of „važi danas”: on a
+   telephone the cards stand in the order of the season and this is what the eye finds first. */
+.two-lines__row:has(.price-table__on-sale) > .two-lines__cell:first-child {
+  box-shadow: inset 3px 0 0 var(--up);
+}
+
+.price-table__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  min-inline-size: 20px;
+  min-block-size: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.price-table__symbol {
+  display: block;
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.price-table__icon-word {
+  display: none;
+}
+
+/* THE TABLE BEFORE THE LIST IS HERE: a grey bar the height of the two lines of a row. */
+.price-table__waiting {
+  block-size: calc(var(--two-lines-first) + var(--two-lines-gap) + var(--two-lines-second));
+}
+
+.price-table__bar-of-a-row {
+  display: block;
+  block-size: 100%;
+  border-radius: var(--radius-6);
+  background: var(--surface);
+}
+
+/* A card: an action carries its words beside its symbol (owner, 20.12.2026). */
+@container (width < 65em) {
+  .two-lines__row:has(.price-table__on-sale) {
+    box-shadow: inset 3px 0 0 var(--up);
+  }
+
+  .two-lines__row:has(.price-table__on-sale) > .two-lines__cell:first-child {
+    box-shadow: none;
+  }
+
+  .price-table__icon-word {
+    display: inline;
+    white-space: nowrap;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
+
+/* THE WINDOWS. What is laid out in them asks the width of the window and not of the screen. */
+.prompt__sheet:has(.price-window) {
+  max-width: 42rem;
+}
+
+.price-window {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+
+.price-window > * + *:not(:empty) {
+  margin-block-start: var(--space-16);
+}
+
+.prompt__body .price-window__quiet {
+  margin-block-end: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.price-window__amounts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+}
+
+@container (width >= 30em) {
+  .price-window__amounts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.prompt__body .price-window__amount > p {
+  margin-block: 0;
+}
+
+/* WHAT ASKS SOMETHING OF THE WRITER has the line of attention a row of a table has, and the account of a row nobody pays by
+   today the same box without it: the words say which it is, so the colour is never all there is. */
+.price-window__notice,
+.price-window__account {
+  padding: var(--space-10) var(--space-12);
+  border-inline-start: 3px solid var(--attention);
+  border-radius: var(--radius-6);
+  background: var(--surface-hover);
+}
+
+.price-window__account {
+  border-inline-start-color: var(--border);
+}
+
+.price-window__said > * + * {
+  margin-block-start: var(--space-8);
+}
+
+.price-window__title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.prompt__body .price-window__notice > p:first-child {
+  margin-block-start: 0;
+}
+
+.price-window__choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+  inline-size: fit-content;
+  cursor: pointer;
+}
+
+.price-window__choice input {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin-block: var(--space-2);
+  accent-color: var(--accent);
+}
+
+/* THE HISTORY: a table where the window has room for its columns, and a card for each change where it has not. */
+.price-history {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.price-history th,
+.price-history td {
+  padding: var(--space-8);
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.price-history thead th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.price-history__row > th {
+  font-weight: 600;
+}
+
+.price-history__name {
+  display: block;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.price-history__row--before {
+  color: var(--text-muted);
+}
+
+.price-history__label {
+  display: none;
+}
+
+@container (width < 30em) {
+  .price-history,
+  .price-history tbody {
+    display: block;
+  }
+
+  .price-history thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .price-history__row {
+    display: grid;
+    gap: var(--space-4);
+    padding-block: var(--space-12);
+    border-block-end: 1px solid var(--border);
+  }
+
+  .price-history th,
+  .price-history td {
+    padding: 0;
+    border: 0;
+  }
+
+  .price-history__label {
+    display: inline;
+    margin-inline-end: var(--space-6);
+    color: var(--text-muted);
+  }
+}

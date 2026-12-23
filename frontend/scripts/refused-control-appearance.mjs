@@ -1,5 +1,5 @@
 /**
- * Do the refused controls still look refused, measured in a real browser.
+ * Does the refused control still look refused, measured in a real browser.
  *
  * jsdom cannot answer this. Nine rounds of review on
  * `src/pages/admin/entityStyle.test.ts` proved it: every version tried to compute the
@@ -17,17 +17,12 @@
  * 9333 by default, and the browser this script talks to is the one it started, checked
  * by the address of the page rather than assumed.
  *
- * **Two controls, one set of questions.** The portal refuses two buttons and refuses
- * them differently: the button that opens a record goes muted and grey and carries
- * `not-allowed` (`pages/admin/Entity.css`), while the button that opens a calendar
- * keeps its colours and changes its background and its cursor
- * (`forms/DatePicker.css`). One of them was measured here and the other was not, and a
- * review of PR 154 measured what that cost: the guard over the calendar button reads
- * the declarations of one rule out of one file and never asks the cascade, so a
- * heavier rule added later in the same sheet (`.datepicker .datepicker__open:hover`)
- * puts the accent back on a refused button while the whole suite stays green. So the
- * markup and the difference belong to the control rather than to this file, and every
- * question below is asked of each of them in turn (`CONTROLS`).
+ * **One control since 23.12.2026, and a list all the same.** The portal refused two buttons and refused them
+ * differently; the other one, the button that opened a record of the price list, went with that screen. What is left is
+ * the button that opens a calendar, which keeps its colours and changes its background and its cursor
+ * (`forms/DatePicker.css`). A review of PR 154 measured what an unmeasured one costs: a heavier rule added later in the
+ * same sheet puts the accent back on a refused button while the whole suite stays green. So the markup and the
+ * difference belong to the control rather than to this file (`CONTROLS`).
  *
  * **Nothing here enumerates what could paint a control, and that is the whole design.**
  * Four rounds of review were lost to such a list: the cursor, then the background, then
@@ -121,61 +116,12 @@ const SHOW = process.env.BTL_APPEARANCE_DIFFS === '1'
 
 /** A colour the theme names, resolved in the page rather than copied here: a value
  *  written out as `rgb(163, 176, 196)` is right in one theme and a lie in the other. */
-const MUTED = 'var(--text-muted)'
-const BORDER = 'var(--border)'
 const HOVER = 'var(--surface-hover)'
 
-/** The properties Chrome draws letters with, and the properties it draws edges with.
- *
- *  Membership alone is not enough, and a review measured why: `-webkit-text-fill-color`
- *  is what Chrome actually draws letters with, so a rule setting it to the accent left
- *  the set of eighteen untouched, left `color` muted, and put a live-coloured word on a
- *  refused control. Every member of every refusal below holds a named value, so a member
- *  changing is the same event as a member appearing. */
-const TEXT = [
-  '-webkit-text-fill-color',
-  '-webkit-text-stroke-color',
-  'caret-color',
-  'color',
-  'column-rule-color',
-  'outline-color',
-  'row-rule-color',
-  'text-decoration-color',
-  'text-emphasis-color',
-]
-
-const EDGE = [
-  'border-block-end-color',
-  'border-block-start-color',
-  'border-bottom-color',
-  'border-inline-end-color',
-  'border-inline-start-color',
-  'border-left-color',
-  'border-right-color',
-  'border-top-color',
-]
-
-/** The refusal of the button that opens a record, said twice over: as the exact set of
- *  properties in which it differs from the live control standing beside it, and as the
- *  value each of them must have (`Entity.css`, `.entity-open[aria-disabled='true']`). */
-const OPEN_REFUSAL = {
-  ...Object.fromEntries(TEXT.map((name) => [name, MUTED])),
-  ...Object.fromEntries(EDGE.map((name) => [name, BORDER])),
-  cursor: 'not-allowed',
-}
-
-/** The same eighteen on a pseudo-element, and the borders among them are muted rather
- *  than the border colour: a pseudo-element takes `currentColor` for every one of them,
- *  and on this control that is the muted colour. It does not inherit the control's own
- *  border colour, which was measured after this comparison was first written the other
- *  way round. */
-const OPEN_PSEUDO = {
-  ...Object.fromEntries([...TEXT, ...EDGE].map((name) => [name, MUTED])),
-  cursor: 'not-allowed',
-}
-
-/** The refusal of the button that opens a calendar, which is not those eighteen but two
- *  declarations: a background and a cursor (`DatePicker.css`,
+/** The refusal of the button that opens a calendar, said twice over: as the exact set of properties in which
+ *  it differs from the live control standing beside it, and as the value each of them must have, because a review
+ *  measured a member changing its value while the set stayed the same. It is two declarations: a background and a
+ *  cursor (`DatePicker.css`,
  *  `.datepicker__open[aria-disabled='true']`). Its colours are the ones it already had,
  *  because the sheet holds them against the plain hover rather than changing them.
  *
@@ -231,45 +177,6 @@ const QUIET = {
   translate: 'none',
   visibility: 'visible',
 }
-
-/** The markup the price list gives its open button, from EntityEditor and AdminPricing:
- *  a refused open button in a table cell inside the member shell, beside a live one.
- *
- *  **The whole chain.** `#root` comes from `index.html`, `.shell` and
- *  `main#content.shell__main` from `Shell.tsx`, `.adminsection` and `.adminsection__body`
- *  from `SectionNav.tsx`, which the route table wraps around every `administracija/*`
- *  screen. Left out, a rule keyed on any of them beats the refusal on specificity alone
- *  and is measured as though it were not there: that happened twice, and now
- *  `entityStyle.test.ts` holds this against the chain the portal renders.
- *
- *  The sentinel button standing first is where Tab starts from, and it is outside the
- *  chain on purpose so it changes nothing about what is measured.
- *
- *  Every attribute the portal writes is written here too, on **both** controls:
- *  `aria-describedby` and `aria-labelledby` on the refused one, and `aria-disabled=false`
- *  on the live one, which React always writes and this fixture once left out. A rule
- *  keyed on `[aria-disabled='false']` turned every live button in the price list into a
- *  copy of the refusal, so there was no difference left to find, and nothing said a word. An attribute selector weighs the same as a class, so a
- *  rule keyed on one the fixture has not got is a rule this never sees: measured, and
- *  `entityStyle.test.ts` now holds the attribute names of the whole chain as well. */
-const PRICE_LIST = `
-  <button type="button" id="before">start</button>
-  <div id="root"><div class="shell"><main id="content" class="shell__main" tabindex="-1">
-    <div class="adminsection"><div class="adminsection__body">
-      <div class="member">
-        <section class="member__panel" aria-labelledby="panel-name">
-          <h2 id="panel-name">Cenovnik</h2>
-          <div class="table-scroll">
-            <table class="table"><tbody><tr>
-              <td><button type="button" class="entity-open action" aria-disabled="true" aria-label="Otvori" aria-describedby="note" id="refused"><svg class="action__symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-symbol="pencil"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg><span class="visually-hidden">Otvori</span></button><span id="note" hidden>zatvoreno</span></td>
-              <td><button type="button" class="entity-open action" aria-disabled="false" aria-label="Otvori" id="live"><svg class="action__symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-symbol="pencil"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg><span class="visually-hidden">Otvori</span></button></td>
-            </tr></tbody></table>
-          </div>
-        </section>
-      </div>
-    </div></div>
-  </main></div></div>
-`
 
 /** The markup the form of a new result gives the calendar button, from `DatePicker.tsx`
  *  and the field `FormRenderer.tsx` draws around it, on the one screen that refuses one:
@@ -330,18 +237,11 @@ const LOCKED_DATE = `
   </main></div></div>
 `
 
-/** Both refused controls of this portal, each with the page it stands on and the
+/** The refused controls of this portal, each with the page it stands on and the
  *  difference it is allowed. Everything below runs once for each of them, on a page of
  *  its own: two controls in one document would have to be told apart by two pairs of
  *  ids, and the sentinel Tab starts from can stand before only one of them. */
 const CONTROLS = [
-  {
-    name: 'the button that opens a record',
-    markup: PRICE_LIST,
-    refusal: OPEN_REFUSAL,
-    pseudo: OPEN_PSEUDO,
-    quiet: QUIET,
-  },
   {
     name: 'the button that opens a calendar',
     markup: LOCKED_DATE,

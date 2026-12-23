@@ -25,6 +25,7 @@ import type {
   Moderator,
   PageDays,
   PageInBrief,
+  PriceStanding,
   Price,
   Race,
   RacingPair,
@@ -864,6 +865,10 @@ export const useEnteredSponsors = (revision?: number) =>
 /** The four written pages as the administration reads them, asked again after every write (`admin/pageWrites.ts`). */
 export const usePagesInBrief = () =>
   useResource<PageInBrief[]>('pages/standing', { revision: useHowManyTimesDropped('pages/standing') })
+
+/** The price list as the administration reads it, asked again after every write (`admin/priceWrites.ts`). */
+export const usePriceStanding = () =>
+  useResource<PriceStanding>('pricing/standing', { revision: useHowManyTimesDropped('pricing/standing') })
 
 /** The day each written page last changed and the day it changes next. */
 export const usePageDays = () => useResource<PageDays[]>('page-days')

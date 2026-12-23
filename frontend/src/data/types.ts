@@ -1096,6 +1096,61 @@ export type Price = {
   labelShown?: ShownText
 }
 
+/** The members a row of the price list is the bill of today, in one currency (`PriceEffectApi.Members`). */
+export type PriceMembers = {
+  /** Asked for a payment by that row at this moment. */
+  owing: number
+  /** Of those, how many have a payment code prepared for the season on sale. **It never says that anybody saw an amount.** */
+  codePrepared: number
+  /** The same members where nothing is left to pay: the balance covers all of it, or the row is free. */
+  nothingToTransfer: number
+}
+
+/** A row of the price list as it was written at one moment (`PriceChanges`). */
+export type PriceWritten = {
+  key: string
+  label: string
+  eur: number
+  rsd: number | null
+}
+
+/** One change of a row: when, by whom, and the whole row on both sides of it. */
+export type PriceChange = {
+  changedAt: string
+  changedBy: string
+  before: PriceWritten
+  after: PriceWritten
+}
+
+/** ONE ROW OF THE PRICE LIST AS THE ADMINISTRATION READS IT (`PriceEffectApi.PriceRow`): what everybody reads, always under
+ *  its Serbian name, and what a change of it would touch today. */
+export type PriceStandingRow = Omit<Price, 'labelShown'> & {
+  /** Whether somebody may pay by it today. Never worked out by a screen. */
+  inSaleNow: boolean
+  /** The next first day of a period that is not on sale today, and the season it will be sold for. */
+  startsOn: string | null
+  startsForSeason: number | null
+  /** Whether the route would refuse the row today, which it does for the referral alone, and the day that turns. */
+  locked: boolean
+  lockMovesOn: string | null
+  /** The season on sale, which a change of the referral moves too while it may be changed. */
+  alsoMovesSeason: number | null
+  inDinars: PriceMembers
+  inEuro: PriceMembers
+  /** What has been recorded by the row already and stays as it is. */
+  recorded: number
+  /** Nothing where the history holds no change of the row, which is not that there never was one. */
+  lastChange: PriceChange | null
+}
+
+/** The price list and what it touches, counted at one moment (`GET /api/pricing/standing`). */
+export type PriceStanding = {
+  countedAt: string
+  seasonOnSale: number
+  nextPeriod: { key: string; startsOn: string }
+  rows: PriceStandingRow[]
+}
+
 /**
  * Somebody the superadmin has made a moderator (PDL P21, P28a).
  *
