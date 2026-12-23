@@ -480,10 +480,6 @@ const NOT_YET_ON_ANY_SCREEN: Record<string, string[]> = {
     'theAddressIsNotShaped',
     'theAddressIsTaken',
   ],
-  /* THE ANSWER TO A SAVE THAT SAYS WHAT PRICE IT BEGAN ON (`TheForm.seen`), since 23.12.2026. No screen sends that
-     field yet, so no screen can meet this answer; the one that does (the new price list of the administration) names it
-     in `WHEN_WRITING_A_PRICE`, and this entry goes with it. */
-  'PricingWriteApi.java': ['thePriceListHasMoved'],
   /* `MemberDataWriteApi` stood here from 22.10.2026 with all seven of its names, while no screen sent
      `PUT /api/members/{memberNumber}/data`. Since 23.10.2026 the card „Podaci" sends it
      (`profile/TheMembersData.tsx`), so the seven have a dictionary on the line for that file below and
