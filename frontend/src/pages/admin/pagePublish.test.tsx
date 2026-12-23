@@ -1,5 +1,5 @@
 import { act, configure, getConfig, screen, waitFor, within } from '@testing-library/react'
-import { clearResourceCache } from '../../data/client'
+import { clearResourceCache, timesDropped } from '../../data/client'
 import { at, inputElement, must } from '../../test/at'
 import {
   aDraft,
@@ -281,12 +281,18 @@ describe('publishing', () => {
     await user.click(tick())
     expect(within(asks).queryByText('Označi da su izmene pročitane.')).toBeNull()
     await user.type(note(), ' Odluka 3/2027. ')
+
+    const visitors = [timesDropped('pages'), timesDropped('page-days')]
+
     await press()
 
     expect(await screen.findByText(`${TITLE.sr}: Verzija 3 je objavljena.`)).toBeVisible()
     expect(sent()).toEqual([{ revision: 7, validFrom: null, note: 'Odluka 3/2027.', material: false }])
     expect(at(writesOf(pages().asked, 'POST'), 0).path).toBe('/api/pages/pravilnik/versions')
     expect(screen.queryByRole('dialog')).toBeNull()
+    /* What a visitor reads, and the days under it, are asked for again. */
+    expect(timesDropped('pages')).toBeGreaterThan(at(visitors, 0))
+    expect(timesDropped('page-days')).toBeGreaterThan(at(visitors, 1))
   })
 
   it('begins on the day the writer types, which is asked for, and says what a visitor sees until then', async () => {
@@ -300,6 +306,12 @@ describe('publishing', () => {
     expect(day()).toHaveFocus()
     expect(asks).not.toHaveTextContent('Poslednja izmena')
 
+    /* Today is no day to wait for. */
+    await user.type(day(), '10022027')
+    expect(asks).toHaveTextContent('Na strani će pisati "Poslednja izmena: 10.02.2027.".')
+    expect(asks).not.toHaveTextContent('Do tada posetioci')
+
+    await user.clear(day())
     await user.type(day(), '01032027')
     expect(within(asks).queryByText('Izaberi datum.')).toBeNull()
     expect(asks).toHaveTextContent('Na strani će pisati "Poslednja izmena: 01.03.2027.".')
@@ -466,7 +478,7 @@ describe('publishing', () => {
   it('counts the version still to come into the number of the next', async () => {
     server = pagesOnTheServer({
       pages: [aPage(RULEBOOK, { scheduled: { number: 6, publishedAt: '2027-02-01T10:00:00Z', publishedBy: null, validFrom: '2027-03-01' } })],
-      drafts: { [RULEBOOK]: CHANGED },
+      drafts: { [RULEBOOK]: { ...CHANGED, basedOn: 6, latest: 6 } },
     })
 
     const user = setupUser()
@@ -475,7 +487,7 @@ describe('publishing', () => {
     await user.click(await screen.findByRole('button', { name: TITLE.sr }))
     await user.click(await screen.findByRole('button', { name: 'Pregledaj i objavi' }))
     await user.click(await screen.findByRole('button', { name: 'Dalje: objava' }))
-    expect(await screen.findByRole('dialog', { name: `Objavi Verziju 7: ${TITLE.sr}` })).toBeVisible()
+    expect(await screen.findByRole('dialog', { name: `Objavi Verziju 7: ${TITLE.sr}` })).toHaveTextContent('Verzija 6 ostaje sačuvana')
   })
 
   it('says it is published where the answer to it could not be read, and is not pressed twice while it goes', async () => {
@@ -500,6 +512,16 @@ describe('publishing', () => {
     await user.click(tick())
     await press()
     expect(await screen.findByText(`${TITLE.sr}: od 2. 4. 2027. važi Verzija 9.`)).toBeVisible()
+  })
+
+  it('takes the number from the server for one that is in force at once', async () => {
+    const { user, tick, press } = await publish({
+      answering: (_path, init) => (init?.method === 'POST' ? saidBy({ number: 9, validFrom: THE_DAY, warnings: [], warningsInAll: 0 }) : null),
+    })
+
+    await user.click(tick())
+    await press()
+    expect(await screen.findByText(`${TITLE.sr}: Verzija 9 je objavljena.`)).toBeVisible()
   })
 
   it('is over the text of a page that had no draft before he opened it', async () => {

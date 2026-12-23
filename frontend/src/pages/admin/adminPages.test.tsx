@@ -1,6 +1,6 @@
 import { configure, getConfig, screen, waitFor, within } from '@testing-library/react'
-import { clearResourceCache } from '../../data/client'
-import { must } from '../../test/at'
+import { clearResourceCache, timesDropped } from '../../data/client'
+import { at, must } from '../../test/at'
 import { aDraft, aPage, aVersion, pagesOnTheServer, PRESIDENT, POLICY, RULEBOOK, SECTIONS, TERMS, THE_DAY, VERSION_1, VERSION_2, writesOf, type Pages } from '../../test/pagesOnTheServer'
 import { expectFrontPage, moderatorWith, renderAt } from '../../test/render'
 import { answeredWith, refused } from '../../test/serverAnswers'
@@ -268,6 +268,17 @@ describe('the versions of a page', () => {
     }
   })
 
+  it('draws none of today in one that was withdrawn, which never applied', async () => {
+    const { user, window } = await versions()
+
+    await user.click(lineOf(window, 4).getByRole('button', { name: 'Pogledaj Verziju 4' }))
+
+    const over = await screen.findByRole('dialog', { name: 'Verzija 4: Pravilnik lige' })
+
+    expect(await within(over).findByText(/^Prikaz koji je stajao/)).toBeVisible()
+    expect(within(over).queryByRole('table')).toBeNull()
+  })
+
   it('opens an old version in the language of the administration', async () => {
     const { user } = open({ versions: { [RULEBOOK]: FIVE } }, 'en')
 
@@ -352,6 +363,7 @@ describe('the versions of a page', () => {
     expect(writesOf(asked(), 'DELETE')).toEqual([])
 
     const read = asked().filter((one) => one.path === '/api/pages/standing').length
+    const visitors = [timesDropped('pages'), timesDropped('page-days')]
 
     await user.click(within(asks).getByRole('button', { name: 'Povuci' }))
 
@@ -361,6 +373,9 @@ describe('the versions of a page', () => {
     /* The button that was pressed is gone, and the focus stands on the row it was in. */
     await waitFor(() => expect(lineOf(window, 5).getByRole('button', { name: 'Pogledaj Verziju 5' })).toHaveFocus())
     expect(asked().filter((one) => one.path === '/api/pages/standing').length).toBeGreaterThan(read)
+    /* What a visitor reads is out of date too: the announcement of it stood over the page. */
+    expect(timesDropped('pages')).toBeGreaterThan(at(visitors, 0))
+    expect(timesDropped('page-days')).toBeGreaterThan(at(visitors, 1))
   })
 
   it.each([
