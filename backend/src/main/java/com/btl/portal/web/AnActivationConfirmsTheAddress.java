@@ -83,8 +83,12 @@ class AnActivationConfirmsTheAddress {
 	 */
 	void of(long competitor) {
 		/* The column is read first, under the hold, and written only when the address is not a named one: the
-		   settings are not in the database, so the question cannot be put to the statement. */
-		db.sql("select id, email from account where competitor_id = ? and email_confirmed_at is null for update")
+		   settings are not in the database, so the question cannot be put to the statement. The account is held
+		   already, before the member's row, by every door that activates
+		   (`BalanceBook.holdHisAccountAndTheOlderReferrerFirst`), and as hard as this asks and no harder: a stronger
+		   hold here would be taken after the member's row, which is the order a deletion does not keep. */
+		db.sql("select id, email from account where competitor_id = ? and email_confirmed_at is null"
+						+ " for no key update")
 				.param(competitor).query((row, i) -> new Unconfirmed(row.getLong(1), row.getString(2))).optional()
 				.filter(account -> !superadmin.names(account.email()))
 				.ifPresent(account -> {

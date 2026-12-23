@@ -1339,6 +1339,17 @@ class VerificationWriteApi {
 	private Carried write(Item item, DecidingOnASubmission.Answer answer,
 			WhoIsAsking.Member asking, Answered typed) {
 
+		/* THE FREEZE IS HELD STILL FIRST, before any row and before the clock, when an approval makes a team:
+		   the season of a team made out of a proposal is „Never a season whose tables have frozen”
+		   (`SeasonClock.seasonAProposedTeamIsOf`), and that is read off the clock below. Without this an
+		   approval that read 15:59:59 could commit after the job of 1 January took its snapshot, and write a
+		   team and its founder into the season the job had just closed. The same first statement every road
+		   that writes a membership has (`ASeasonBegins.holdTheFreezeStill`). A refusal writes no season, and
+		   the change of a team that exists keeps the one it has. */
+		if (answer.yes() && isATeam(item)) {
+			ASeasonBegins.holdTheFreezeStill(db);
+		}
+
 		/* WHAT THE DECISION IS ABOUT IS SETTLED BEFORE ANYTHING IS READ FOR IT, from the request and
 		   the row alone and writing nothing: a decision about a picture names the picture the
 		   moderator saw and the circle over it, and a decision about anything else names neither.

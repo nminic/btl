@@ -178,9 +178,10 @@ class TeamAdministrationWriteApi {
 	static final String THE_TEXT_IS_TOO_LONG = "theTextIsTooLong";
 
 	/**
-	 * A TEAM MADE OUTSIDE THE TRANSFER WINDOW. PDL P13, owner 26.09.2026, choosing against my
+	 * A TEAM MADE, OR A MEMBER ADDED, ON A DAY NOBODY MAY ENTER A TEAM
+	 * ({@link SeasonClock#aTeamMayBeEntered}), OR ONE TAKEN OUT OUTSIDE THE TRANSFER WINDOW. PDL P13, owner 26.09.2026, choosing against my
 	 * recommendation: „Prozor za osnivanje tima vezuje oba pozivaoca: i člana, i administraciju kad
-	 * tim pravi direktno." Only {@link #make} asks it; a change of name, town or seat is not who is in
+	 * tim pravi direktno." {@link #make}, {@link #add} and {@link #remove} ask it; a change of name, town or seat is not who is in
 	 * the team.
 	 */
 	static final String THE_WINDOW_IS_SHUT = "theWindowIsShut";
@@ -499,8 +500,8 @@ class TeamAdministrationWriteApi {
 	 * the class). <b>„Ista pravila kao inače” are the three an accepted invitation asks, in its order</b>
 	 * ({@link TeamJoiningWriteApi}, „Prihvati”): the window, then one team at a time - which also answers a
 	 * member already in THIS team - then the season he would join paid for. The membership is written by
-	 * {@link TeamJoiningWriteApi#takeHimIn}, so it begins in {@link SeasonClock#transfersTakeEffect} as on
-	 * every other door, and the teams that had invited him are told as on every other door
+	 * {@link TeamJoiningWriteApi#takeHimIn}, so it begins in {@link SeasonClock#seasonATeamIsEnteredFor} as
+	 * when an invitation or an application is accepted, and the teams that had invited him are told as on every other door
 	 * ({@link TeamJoiningWriteApi#theOtherTeamsThatAskedHim}).
 	 *
 	 * <p><b>A team that is not there is 404 with nothing in it</b>, the answer {@link #changing} gives, and

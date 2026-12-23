@@ -244,6 +244,28 @@ class ASeasonBegins implements WhatFollowsTheFreeze {
 	}
 
 	/**
+	 * HIM, AND THE OTHER HALF OF HIS PAIR OF THE SEASON, HELD BEFORE A CANCELLATION WRITES ANYTHING, in the order of
+	 * their keys ({@link MembersHeldInTheOrderOfTheirKeys}, finding S3 of the review of PR 953). A cancellation decides
+	 * about him, so his row is held {@code for update}; the other half is only told, so {@code for key share}. Held only
+	 * where she is told, she would come after him and after the pair, and a deletion of her at that instant holds her
+	 * and waits for one of the two.
+	 *
+	 * @param number the number the request names him by; one nobody has holds nobody
+	 * @param season the season the request names, null where it names none, and then only he is held
+	 */
+	void holdHimAndTheOtherHalfOfHisPair(String number, Integer season) {
+		MembersHeldInTheOrderOfTheirKeys.hold(db, () -> db.sql("select c.id, case when c.member_number = :number then 3"
+						+ " else 1 end from competitor c where c.member_number = :number or exists(select 1"
+						+ " from racing_pair p join competitor he on he.id in (p.man_id, p.woman_id)"
+						+ " where he.member_number = :number and p.season = cast(:season as integer)"
+						+ " and c.id in (p.man_id, p.woman_id)) order by c.id")
+				.param("number", number)
+				.param("season", season)
+				.query((row, i) -> new MembersHeldInTheOrderOfTheirKeys.Touched(row.getLong(1), row.getInt(2)))
+				.list());
+	}
+
+	/**
 	 * THE ONE STATEMENT, for the routes that have no {@link ASeasonBegins} of their own: every road that
 	 * writes a membership holds it as the FIRST statement of its transaction (PENDING, review of PR 699,
 	 * 07.11.2026), because the moment the membership is activated is read from the clock before the
@@ -364,6 +386,8 @@ class ASeasonBegins implements WhatFollowsTheFreeze {
 			}
 		}
 
+		holdEveryOtherHalf(members, season);
+
 		for (Long member : members) {
 			outOfHisPair(member, members, season);
 		}
@@ -397,6 +421,27 @@ class ASeasonBegins implements WhatFollowsTheFreeze {
 		}
 
 		db.sql("update team set admin_id = null where admin_id = ?").param(member).update();
+	}
+
+	/**
+	 * EVERY OTHER HALF WHO IS ABOUT TO BE TOLD IS HELD BEFORE THE FIRST PAIR GOES, in the order of their keys
+	 * ({@link MembersHeldInTheOrderOfTheirKeys}, „the members before their pair”). One statement and no second reading:
+	 * the job of 1 January reads one snapshot from beginning to end ({@link ASeasonFreezes}), and a cancellation holds
+	 * its member and his partner from its first lines ({@link #holdHimAndTheOtherHalfOfHisPair}), so for it this waits
+	 * for nobody.
+	 */
+	private void holdEveryOtherHalf(Collection<Long> dropped, int season) {
+		if (dropped.isEmpty()) {
+			return;
+		}
+
+		db.sql("select c.id from competitor c where c.id not in (:dropped) and exists(select 1 from racing_pair p"
+						+ " where p.season = :season and ((p.man_id = c.id and p.woman_id in (:dropped))"
+						+ " or (p.woman_id = c.id and p.man_id in (:dropped)))) order by c.id for key share")
+				.param("dropped", dropped)
+				.param("season", season)
+				.query(Long.class)
+				.list();
 	}
 
 	/**

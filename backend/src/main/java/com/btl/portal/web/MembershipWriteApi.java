@@ -334,9 +334,10 @@ class MembershipWriteApi {
 		   is the mechanism `VerificationDecisionConcurrencyTest` measured on 22.09.2026 for
 		   `verification_lock` and its parent; here it is read off the same rule rather than measured
 		   again, and nothing in this route depends on it. */
-		/* AND HIS REFERRER BEFORE HIM WHEN THE REFERRER'S KEY IS THE SMALLER, so a grant that writes a reward takes the
-		   two rows in the order of the keys (`BalanceBook.holdTheOlderReferrerFirst`). */
-		book.holdTheOlderReferrerFirst(typed.competitorId());
+		/* AND BEFORE HIM HIS ACCOUNT, as a deletion takes the two, and his referrer where the referrer's key is the
+		   smaller, so a grant that writes a reward takes the rows in the order of the keys
+		   (`BalanceBook.holdHisAccountAndTheOlderReferrerFirst`). */
+		book.holdHisAccountAndTheOlderReferrerFirst(typed.competitorId());
 
 		Optional<CompetitorRow> competitor = db.sql(
 						"select id, member_number from competitor where id = ? for update")
