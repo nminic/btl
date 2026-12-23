@@ -137,6 +137,14 @@
   gap: var(--space-6);
 }
 
+/* The empty line where a table or a drawing has no words on that side of it (`withRoom` in `keep.ts`): a place for the
+   cursor, and no gap in the text. As high as the others from the first letter written in it. */
+.md-editor__area.markdown > p:has(> .ProseMirror-trailingBreak:only-child):has(+ :is(.md-editor__table, .md-editor__drawing)) {
+  margin-block-end: calc(-1 * var(--section-rhythm));
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
 .md-editor__table > .table-scroll {
   max-inline-size: 100%;
   cursor: pointer;

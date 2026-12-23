@@ -24,6 +24,11 @@ export function isWhole(block: Node): boolean {
   return block.type === schema.nodes.table || block.type === schema.nodes.drawing
 }
 
+/** Whether there is a paragraph and nothing in it, not even a blank. */
+export function emptyParagraph(block: Node | null): boolean {
+  return block?.type === schema.nodes.paragraph && block.content.size === 0
+}
+
 /** Where the table that is selected stands, or nothing where none is. */
 export function selectedTable({ selection }: EditorState): number | null {
   return selection instanceof NodeSelection && selection.node.type === schema.nodes.table ? selection.from : null
@@ -95,11 +100,6 @@ export function towardsTable(by: 1 | -1): Command {
   }
 }
 
-/** Whether the first thing in a text is a table or a drawing, which no cursor stands in. */
-export function beginsWithWhole({ doc }: EditorState): boolean {
-  return doc.firstChild !== null && isWhole(doc.firstChild)
-}
-
 /** Whether a table or a drawing is among what is selected. */
 export function holdsWhole({ doc, selection: { from, to } }: EditorState): boolean {
   let holds = false
@@ -135,46 +135,16 @@ export function wholeBetween($one: ResolvedPos, $other: ResolvedPos): NodeSelect
 }
 
 /**
- * The arrows up and down from a table or a drawing that is selected: to the words beside it, and to a
- * new paragraph where no words stand there. Without it nothing could be written in front of one that
- * begins a text, or between two of them.
- */
-export function besideBlock(by: 1 | -1): Command {
-  return (state, dispatch) => {
-    const { from, to } = state.selection
-
-    if (!(state.selection instanceof NodeSelection) || !isWhole(state.selection.node)) {
-      return false
-    }
-
-    const beside = state.doc.maybeChild(state.doc.resolve(from).index(0) + by)
-    const at = by === -1 ? from : to
-
-    if (beside !== null && !isWhole(beside)) {
-      dispatch?.(state.tr.setSelection(Selection.near(state.doc.resolve(at), by)).scrollIntoView())
-
-      return true
-    }
-
-    const tr = state.tr.insert(at, schema.nodes.paragraph.create())
-
-    dispatch?.(tr.setSelection(TextSelection.create(tr.doc, at + 1)).scrollIntoView())
-
-    return true
-  }
-}
-
-/**
  * Somewhere to write, made before a keyboard begins to put a word together: what it puts together is written by the
  * browser and not by the editor, and over a block that cannot be written in the browser puts it wherever it likes.
  *
- * After a table or a drawing that is selected, a paragraph. Where a table or a drawing is among what is selected, or
+ * After a table or a drawing that is selected, a paragraph: the empty one that is there, or a new one. Where a table or a drawing is among what is selected, or
  * nothing but one is left beside it (a whole list between two tables), what is selected goes first, as the word would
  * have it go, and the word is begun in a text that stands still: a drawing put back under a word that is half written
  * leaves its first letter on one side and the rest on the other.
  *
- * A new paragraph has a space in it, and so has one that nothing is left in; the text is written without it. In an
- * empty one Chrome loses the first letter it wrote and writes it again.
+ * It has a space in it, and so has one that nothing is left in; the text is written without it. In an empty one
+ * Chrome loses the first letter it wrote and writes it again.
  */
 export const roomToWrite: Command = (state, dispatch) => {
   const { selection } = state
@@ -197,7 +167,12 @@ export const roomToWrite: Command = (state, dispatch) => {
 
   const at = tr.mapping.map(block ? selection.to : selection.from)
 
-  tr.insert(at, schema.nodes.paragraph.create(null, schema.text(' ')))
+  if (emptyParagraph(tr.doc.nodeAt(at))) {
+    tr.insertText(' ', at + 1)
+  } else {
+    tr.insert(at, schema.nodes.paragraph.create(null, schema.text(' ')))
+  }
+
   dispatch?.(tr.setSelection(TextSelection.create(tr.doc, at + 2)).scrollIntoView())
 
   return true

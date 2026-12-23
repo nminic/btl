@@ -7,7 +7,7 @@ import { copied, dropped, enterBesideBlock, insteadOfBrowser, paste, stateFor } 
 import { fromMarkdown, type Can } from './convert'
 import { canMove, DRAWING_STAYED, drawingsOf, guarded, move, writtenOf } from './keep'
 import { schema } from './schema'
-import { besideBlock, putTable, roomToWrite, selectedTable, takeTable, towardsTable, wholeBetween } from './table'
+import { putTable, roomToWrite, selectedTable, takeTable, towardsTable, wholeBetween } from './table'
 
 /* What is done to a table and to a drawing as the blocks they are, asked of a state and answered by a
    state. What is done inside a table is asked of its lines (`tableText.test.ts`). */
@@ -95,6 +95,14 @@ function chosen(state: EditorState, which = 0): EditorState {
   return state.apply(state.tr.setSelection(NodeSelection.create(state.doc, Number(tablesOf(state.doc)[which]))))
 }
 
+/** A state with its drawing selected. */
+function drawingIn(state: EditorState): EditorState {
+  return state.apply(state.tr.setSelection(NodeSelection.create(state.doc, Number(drawingsOf(state.doc)[0]))))
+}
+
+/** The blocks of a document, by name: an empty paragraph is a dot. */
+const shapeOf = (doc: Node) => doc.children.map((block) => (block.type === schema.nodes.paragraph && block.content.size === 0 ? '.' : block.type.name)).join(' ')
+
 describe('a table put in the text', () => {
   it('takes the place of an empty paragraph, stands after a block with words, and is selected', () => {
     const words = change(after(open('Pre\n\nPosle'), 'Pre'), putTable(after(open('Pre\n\nPosle'), 'Pre'), null, OTHER))
@@ -105,8 +113,8 @@ describe('a table put in the text', () => {
     const empty = change(open(''), putTable(open(''), null, OTHER))
 
     expect(writtenOf(empty)).toBe(OTHER)
-    /* The paragraph is gone and the one behind the table is the editor's. */
-    expect(empty.doc.childCount).toBe(2)
+    /* The paragraph is gone, and the ones before the table and behind it are the editor's. */
+    expect(shapeOf(empty.doc)).toBe('. table .')
   })
 
   it('goes after the whole list the cursor is in, and after a table or a drawing that is selected', () => {
@@ -114,8 +122,7 @@ describe('a table put in the text', () => {
 
     expect(writtenOf(change(inList, putTable(inList, null, OTHER)))).toBe(`- jedan\n- dva\n\n${OTHER}\n\nPosle`)
 
-    const drawing = open('[[gallery]]\n\nPosle')
-    const selected = drawing.apply(drawing.tr.setSelection(NodeSelection.create(drawing.doc, 0)))
+    const selected = drawingIn(open('[[gallery]]\n\nPosle'))
 
     expect(writtenOf(change(selected, putTable(selected, null, OTHER)))).toBe(`[[gallery]]\n\n${OTHER}\n\nPosle`)
 
@@ -352,8 +359,9 @@ describe('what a telephone does with no key pressed', () => {
 
     expect(insteadOfBrowser(after(state, 'Pre'), 'deleteContentBackward', null)).toBeNull()
     expect(insteadOfBrowser(after(state, 'Pre'), 'deleteContentForward', null)).toBeNull()
-    expect(insteadOfBrowser(chosen(state), 'insertText', null)).toBeNull()
-    expect(insteadOfBrowser(chosen(state), 'deleteByCut', null)).toBeNull()
+    expect(insteadOfBrowser(after(state, 'Pre'), 'deleteByCut', null)).toBeNull()
+    expect(insteadOfBrowser(after(state, 'Pre'), 'insertParagraph', null)).toBeNull()
+    expect(insteadOfBrowser(after(state, 'Pre'), 'formatBold', null)).toBeNull()
   })
 })
 
@@ -366,10 +374,11 @@ describe('a word put together over a table or a drawing that is selected', () =>
       expect(writtenOf(change(room, room.tr.insertText('Q')))).toBe(expected)
     }
 
-    const drawing = open('[[gallery]]')
-    const room = must(run(drawing.apply(drawing.tr.setSelection(NodeSelection.create(drawing.doc, 0))), roomToWrite))
+    const room = must(run(drawingIn(open('[[gallery]]')), roomToWrite))
 
     expect(writtenOf(change(room, room.tr.insertText('Q')))).toBe('[[gallery]]\n\nQ')
+    /* In the empty paragraph that is there, and in no other beside it. */
+    expect(shapeOf(room.doc)).toBe('. drawing paragraph')
     expect(roomToWrite(chosen(open(TEXT)))).toBe(true)
   })
 
@@ -426,48 +435,88 @@ describe('what is selected between two places a browser names', () => {
   })
 })
 
-describe('the arrows from a table or a drawing that is selected', () => {
-  it('go to the words beside it, above and under', () => {
-    const state = chosen(open(TEXT))
+describe('somewhere for the cursor beside a table or a drawing', () => {
+  const EMPTY = schema.nodes.paragraph.create()
 
-    for (const [by, words] of [[-1, 'Pre tabele'], [1, 'Posle tabele']] as const) {
-      const next = must(run(state, besideBlock(by)))
-
-      expect(writtenOf(next)).toBe(TEXT)
-      expect(next.selection.$from.parent.textContent).toBe(words)
-      expect(writtenOf(change(next, next.tr.insertText('X')))).toBe(
-        by === -1 ? TEXT.replace('Pre tabele', 'Pre tabeleX') : TEXT.replace('Posle', 'XPosle'),
-      )
-    }
-
-    /* Asked without being pressed, it changes nothing and says it can. */
-    expect(besideBlock(1)(state)).toBe(true)
-  })
-
-  it('make a paragraph where there are none: before the first, after the last, between two', () => {
-    for (const [text, which, by, expected] of [
-      [TABLE, 0, -1, `X\n\n${TABLE}`],
-      [`${TABLE}\n\n${OTHER}`, 0, 1, `${TABLE}\n\nX\n\n${OTHER}`],
-      [`${TABLE}\n\n${OTHER}`, 1, -1, `${TABLE}\n\nX\n\n${OTHER}`],
-      [`[[gallery]]\n\n${TABLE}`, 0, -1, `[[gallery]]\n\nX\n\n${TABLE}`],
+  it('is an empty paragraph before the first, after the last and between two, and nowhere else, and is no part of the text', () => {
+    for (const [text, shape] of [
+      [TABLE, '. table .'],
+      [`${TABLE}\n\nPosle`, '. table paragraph'],
+      [`Pre\n\n${TABLE}`, 'paragraph table .'],
+      [TEXT, 'paragraph table paragraph'],
+      [`${TABLE}\n\n[[gallery]]\n\n${OTHER}\n\n- jedan`, '. table . drawing . table bullet_list'],
+      ['Pre\n\nPosle', 'paragraph paragraph'],
+      ['', '.'],
     ] as const) {
-      const next = must(run(chosen(open(text), which), besideBlock(by)))
+      const state = open(text)
 
-      expect(writtenOf(next)).toBe(text)
-      expect(writtenOf(change(next, next.tr.insertText('X')))).toBe(expected)
+      expect(shapeOf(state.doc)).toBe(shape)
+      expect(writtenOf(state)).toBe(text)
     }
 
-    const drawing = open('[[gallery]]\n\nPosle')
-    const first = must(run(drawing.apply(drawing.tr.setSelection(NodeSelection.create(drawing.doc, 0))), besideBlock(-1)))
-
-    expect(writtenOf(change(first, first.tr.insertText('X')))).toBe('X\n\n[[gallery]]\n\nPosle')
+    /* None where the screen asked for neither: a table is lines of words there. */
+    expect(open(TABLE, { tables: false, drawing: false }).doc.childCount).toBe(1)
   })
 
-  it('are the editor\'s own from words, and from a block that is not one of the two', () => {
-    const state = open('---\n\nPosle')
+  it('takes what is written in it, wherever it is', () => {
+    const state = open(`${TABLE}\n\n${OTHER}`)
+    const rooms = [1, Number(tablesOf(state.doc)[1]) - 1, state.doc.content.size - 1]
 
-    expect(besideBlock(1)(after(open(TEXT), 'Pre'))).toBe(false)
-    expect(besideBlock(-1)(state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 0))))).toBe(false)
+    expect(rooms.map((at) => writtenOf(change(state, state.tr.insertText('X', at))))).toEqual([
+      `X\n\n${TABLE}\n\n${OTHER}`,
+      `${TABLE}\n\nX\n\n${OTHER}`,
+      `${TABLE}\n\n${OTHER}\n\nX`,
+    ])
+  })
+
+  it('is there again when it is deleted, which changes nothing and leaves nothing to undo', () => {
+    const state = open(`${TABLE}\n\n${OTHER}`)
+    const second = Number(tablesOf(state.doc)[1])
+
+    for (const [at, key, table] of [
+      [1, 'Delete', 0],
+      [second - 1, 'Backspace', 0],
+      [second - 1, 'Delete', 1],
+      [state.doc.content.size - 1, 'Backspace', 1],
+    ] as const) {
+      const pressed = must(run(state.apply(state.tr.setSelection(TextSelection.create(state.doc, at))), done(baseKeymap[key] ?? null)))
+
+      expect(pressed.doc.eq(state.doc)).toBe(true)
+      expect(selectedTable(pressed)).toBe(tablesOf(state.doc)[table])
+      expect(undo(pressed)).toBe(false)
+    }
+  })
+
+  it('is made with the change that needs it, by one undo with it, and goes with the table that needed it', () => {
+    const state = open(`Pre\n\n${TABLE}\n\nIzmeđu\n\n${OTHER}\n\nPosle`)
+    const [first, second] = tablesOf(state.doc).map(Number)
+    const beside = change(state, state.tr.delete(Number(first) + 1, Number(second)))
+
+    expect(shapeOf(beside.doc)).toBe('paragraph table . table paragraph')
+    expect(must(run(beside, undo)).doc.eq(state.doc)).toBe(true)
+    expect(shapeOf(change(beside, takeTable(beside, Number(first))).doc)).toBe('paragraph . table paragraph')
+
+    /* The one the cursor is not in: none is left behind however many times a table is moved. */
+    let moving = after(beside, 'Posle')
+    const drawn = () => tablesOf(moving.doc).map(Number)
+
+    for (const [which, by] of [[1, -1], [1, -1], [0, 1], [0, 1], [1, 1], [0, -1]] as const) {
+      const moved = move(moving, Number(drawn()[which]), by)
+
+      moving = moved === null ? moving : change(moving, moved.tr)
+      expect(moved === null ? null : moving.doc.nodeAt(moved.at)?.type.name).toBe('table')
+      expect(shapeOf(moving.doc)).not.toMatch(/\. \.|paragraph \.(?! table| drawing)|^\. paragraph|paragraph \. (table|drawing)/)
+    }
+  })
+
+  it('has the cursor when all the words between two tables are deleted, and the next press takes no table', () => {
+    const state = over(open(`${TABLE}\n\n- jedan\n- dva\n\n${OTHER}`), 'jedan', 'dva')
+    const bare = must(run(state, done(baseKeymap.Backspace ?? null)))
+
+    expect(shapeOf(bare.doc)).toBe('. table . table .')
+    expect(bare.selection.eq(TextSelection.create(bare.doc, Number(tablesOf(bare.doc)[1]) - 1))).toBe(true)
+    expect(writtenOf(change(bare, bare.tr.insertText('X')))).toBe(`${TABLE}\n\nX\n\n${OTHER}`)
+    expect(writtenOf(change(bare, bare.tr.replaceSelectionWith(EMPTY)))).toBe(`${TABLE}\n\n${OTHER}`)
   })
 })
 
@@ -609,13 +658,13 @@ describe('a word typed letter by letter over what is selected across a table or 
 })
 
 describe('a text that begins with a table or with a drawing', () => {
-  it('opens with the cursor in its first words, and with nothing selected', () => {
+  it('opens with the cursor before it, and with nothing selected', () => {
     for (const first of [TABLE, '[[gallery]]', `${TABLE}\n\n[[gallery]]`]) {
-      for (const [rest, expected] of [['\n\nPosle', '\n\nXPosle'], ['\n\n- jedan\n- dva', '\n\n- Xjedan\n- dva'], ['', '\n\nX']] as const) {
+      for (const rest of ['\n\nPosle', '\n\n- jedan\n- dva', '']) {
         const state = open(`${first}${rest}`)
 
         expect(state.selection.empty).toBe(true)
-        expect(writtenOf(change(state, state.tr.insertText('X')))).toBe(`${first}${expected}`)
+        expect(writtenOf(change(state, state.tr.insertText('X')))).toBe(`X\n\n${first}${rest}`)
       }
     }
   })

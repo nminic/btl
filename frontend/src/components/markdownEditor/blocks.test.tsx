@@ -490,7 +490,9 @@ describe('a table in the editor', () => {
       document.dispatchEvent(new Event('selectionchange'))
     })
     /* To the table, over it to a paragraph of its own before it, and back over it. */
-    await user.keyboard('{Backspace}{ArrowUp}Uvod')
+    await user.keyboard('{Backspace}')
+    fireEvent.keyDown(box(), { key: 'ArrowUp', keyCode: 38 })
+    await user.keyboard('Uvod')
 
     expect(last(onChange)).toBe(`Uvod\n\n${TABLE}\n\nPosle`)
 
@@ -652,32 +654,6 @@ describe('a table in the editor', () => {
 
     fireEvent.mouseDown(words)
     expect(document.getSelection()?.rangeCount).toBe(0)
-  })
-
-  it('that begins a text has the cursor set again as the text is entered, and no other text and no words selected do', () => {
-    const { unmount } = draw({ value: `${TABLE}\n\nPosle` })
-    const cleared = vi.spyOn(Selection.prototype, 'removeAllRanges')
-    const enter = (start: number) => {
-      const words = within(box()).getByText('Posle').firstChild ?? box()
-
-      document.getSelection()?.setBaseAndExtent(words, start, words, 2)
-      cleared.mockClear()
-      fireEvent.focus(box())
-
-      expect([document.getSelection()?.anchorNode, document.getSelection()?.anchorOffset, document.getSelection()?.focusOffset]).toEqual([words, start, 2])
-
-      return cleared.mock.calls.length
-    }
-
-    expect(enter(2)).toBe(1)
-    expect(enter(0)).toBe(0)
-
-    document.getSelection()?.removeAllRanges()
-    unmount()
-    draw({ value: `Pre\n\n${TABLE}\n\nPosle` })
-
-    expect(enter(2)).toBe(0)
-    cleared.mockRestore()
   })
 
   it('stays where a keyboard puts a word together over it, and the word has its own paragraph', () => {
