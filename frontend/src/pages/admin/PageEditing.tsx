@@ -11,7 +11,7 @@ import { formatMoment, formatShortDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { ServerSaid } from '../account/ServerSaid'
 import { BlocksLeaving } from './BlocksLeaving'
-import { isDraft, type Language, type Section, type WholeVersion, type Words } from './pageAnswers'
+import { isDraft, type Draft, type Language, type Section, type WholeVersion, type Words } from './pageAnswers'
 import { differences } from './pageDiff'
 import type { Row } from './pageDraftState'
 import { ComparedText, LanguageSwitch } from './PageReading'
@@ -217,7 +217,7 @@ export function PageEditing({
               run.overwrite()
               setAim({ at: TITLE })
             }}
-            onLoad={() => void run.load().then((loaded) => setAim({ at: loaded ? TITLE : SAID }))}
+            onLoad={(by) => void run.load(by).then((loaded) => setAim({ at: loaded ? TITLE : SAID }))}
           />
 
           <div className="field">
@@ -440,7 +440,7 @@ function Standing({ page, work }: { page: PageInBrief; work: PageDraft }) {
 }
 
 /** WHAT WAS TYPED IS NOT SAVED, and why, and what the writer can do about it. His words stay in the window throughout. */
-function NotTaken({ work, onOverwrite, onLoad }: { work: PageDraft; onOverwrite: () => void; onLoad: () => void }) {
+function NotTaken({ work, onOverwrite, onLoad }: { work: PageDraft; onOverwrite: () => void; onLoad: (by: Draft | null | undefined) => void }) {
   const { t } = useI18n()
   const { saving } = work
 
@@ -464,7 +464,7 @@ function NotTaken({ work, onOverwrite, onLoad }: { work: PageDraft; onOverwrite:
             <button type="button" className="button" onClick={onOverwrite}>
               {t('pageEditor.overwrite')}
             </button>
-            <button type="button" className="button button--secondary" onClick={onLoad}>
+            <button type="button" className="button button--secondary" onClick={() => onLoad(saving.by)}>
               {t('pageEditor.load')}
             </button>
           </div>
@@ -546,7 +546,7 @@ function SectionFields({
                   proposing
                     ? undefined
                     : () => {
-                        run.does({ what: 'keptTheOld', key })
+                        run.does({ what: 'keptTheOld', key, old: taken.old })
                         onRead()
                       }
                 }

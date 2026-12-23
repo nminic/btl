@@ -40,6 +40,7 @@ const IN_THE_LIST = { savedAt: '2027-02-09T18:30:00Z', savedBy: 'Mila Petrović'
 const NOT_DONE = 'Odgovor servera nije stigao. Portal je proverio: ništa nije urađeno. Pokušaj ponovo.'
 const NOT_KNOWN = 'Odgovor servera nije stigao i ne zna se da li je ovo urađeno. Pre nego što pokušaš ponovo, pritisni "Proveri".'
 const THE_LIST = '/api/pages/standing'
+const saidBy = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)))
 const lost = () => Promise.reject<Response>(new TypeError('Failed to fetch'))
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 
@@ -367,9 +368,10 @@ describe('an answer that was lost', () => {
   })
 
   it.each([
-    ['made', 'the restored one', true],
-    ['not made', 'the one from before', false],
-  ])('of a restoring is told by the draft: %s, because it is %s', async (_named, _why, done) => {
+    ['made', 'the restored one', true, lost],
+    ['made though nobody can read the answer', 'the restored one', true, () => saidBy({ revision: 'eight' })],
+    ['not made', 'the one from before', false, lost],
+  ])('of a restoring is told by the draft: %s, because it is %s', async (_named, _why, done, heard) => {
     const user = open({
       pages: [aPage(RULEBOOK, { draft: { revision: 7, ...IN_THE_LIST } })],
       texts: { 1: withOne('kraj', (was) => ({ ...was, sr: { ...was.sr, body: 'Iz prve verzije.' } })) },
@@ -382,7 +384,7 @@ describe('an answer that was lost', () => {
           pages().drafts[RULEBOOK] = { ...CHANGED, revision: 8, sections: must(pages().texts[1], 'the first text') }
         }
 
-        return lost()
+        return heard()
       },
     })
     const window = await toTheVersions(user)
@@ -461,6 +463,39 @@ describe('an answer that was lost', () => {
     expect(await screen.findByText(done ? `${TITLE.sr}: nacrt je odbačen.` : NOT_DONE)).toBeVisible()
     expect(screen.queryByText(done ? NOT_DONE : /nacrt je odbačen/)).toBeNull()
   })
+
+  it('of throwing the draft away is not known where the draft cannot be read, and the press only asks again', async () => {
+    let letGo: (answer: Response) => void = () => undefined
+    const out = new Promise<Response>((done) => (letGo = done))
+    let off = false
+    const user = open({
+      pages: [aPage(RULEBOOK, { draft: { revision: 7, ...IN_THE_LIST } })],
+      answering: (path, init) => {
+        if (init?.method === 'DELETE') {
+          off = true
+
+          return out
+        }
+
+        return off && path.includes('/draft') ? answeredWith(502) : null
+      },
+    })
+
+    await user.click(await screen.findByRole('button', { name: TITLE.sr }))
+    await user.click(await screen.findByRole('button', { name: 'Odbaci nacrt' }))
+
+    const asks = await screen.findByRole('dialog', { name: /^Odbaci/ })
+
+    await user.click(within(asks).getByRole('button', { name: /^Odbaci/ }))
+    expect(await within(asks).findByText('Šalje se')).toBeVisible()
+    letGo(new Response(null, { status: 502 }))
+    expect(await within(asks).findByText(NOT_KNOWN)).toBeVisible()
+
+    off = false
+    await user.click(within(asks).getByRole('button', { name: 'Proveri' }))
+    expect(await within(asks).findByText(NOT_DONE)).toBeVisible()
+    expect(writesOf(pages().asked, 'DELETE')).toHaveLength(1)
+  })
 })
 
 describe('what a refusal advises', () => {
@@ -520,6 +555,24 @@ describe('what a refusal advises', () => {
     expect(pages().asked.filter((one) => one.path === THE_LIST).length).toBeGreaterThan(read)
     await user.click(within(asks).getByRole('button', { name: 'Odustani' }))
     await waitFor(() => expect(within(window).getByRole('button', { name: 'Pogledaj Verziju 3' })).toHaveFocus())
+  })
+
+  it('leaves the focus in the window where the versions cannot be read again after one was withdrawn', async () => {
+    let off = false
+    const user = open({
+      versions: COMING,
+      answering: (path, init) => {
+        off ||= init?.method === 'DELETE'
+
+        return off && init?.method === undefined && path.includes('/versions') ? answeredWith(502) : null
+      },
+    })
+    const window = await toTheVersions(user)
+
+    await user.click(await within(window).findByRole('button', { name: 'Povuci Verziju 3' }))
+    await user.click(await screen.findByRole('button', { name: 'Povuci' }))
+    await waitFor(() => expect(within(window).queryByRole('table')).toBeNull())
+    await waitFor(() => expect(window.contains(document.activeElement)).toBe(true))
   })
 
   it('reads the list again after a refused publication, which is where the reason stands', async () => {

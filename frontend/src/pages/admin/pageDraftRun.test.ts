@@ -68,7 +68,11 @@ function overTheRun(begins: Draft): Promise<Hand> {
     },
     ask: (key) => does(writes() && sectionOf(key) !== undefined && !asking(key), () => void run.propose(key)),
     read: (key) => does(writes() && sectionOf(key) !== undefined && !asking(key), () => run.does({ what: 'reviewed', key })),
-    keepOld: (key) => does(writes() && run.now().proposing[key]?.taken != null && !asking(key), () => run.does({ what: 'keptTheOld', key })),
+    keepOld: (key) => {
+      const taken = run.now().proposing[key]?.taken
+
+      return writes() && taken != null && !asking(key) && does(true, () => run.does({ what: 'keptTheOld', key, old: taken.old }))
+    },
     look: () =>
       does(writes(), () => {
         busy = true
@@ -91,7 +95,11 @@ function overTheRun(begins: Draft): Promise<Hand> {
         })
       }),
     overwrite: () => does(writes(), () => run.overwrite()),
-    load: () => does(writes(), () => void run.load()),
+    load: () => {
+      const { saving } = run.now()
+
+      return writes() && saving.at === 'moved' && does(true, () => void run.load(saving.by))
+    },
     close: async () => {
       if (!writes()) {
         return false

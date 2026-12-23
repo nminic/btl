@@ -73,7 +73,7 @@ export type DraftEvent =
   | { what: 'titled'; language: Language; title: string }
   | { what: 'typed'; key: string; language: Language; words: Partial<Words> }
   | { what: 'reviewed'; key: string }
-  | { what: 'keptTheOld'; key: string }
+  | { what: 'keptTheOld'; key: string; old: Section }
   | { what: 'takenBack'; key: string; section: Section }
   | { what: 'added'; key: string }
   | { what: 'movedTo'; key: string; place: number }
@@ -301,13 +301,7 @@ export function after(was: DraftState, event: DraftEvent): DraftState {
       }
 
     case 'keptTheOld': {
-      const taken = was.proposing[event.key]?.taken
-
-      if (taken == null) {
-        return was
-      }
-
-      const { en, englishOrigin } = taken.old
+      const { en, englishOrigin } = event.old
 
       return {
         ...withSection(was, event.key, (one) => ({ ...one, en, englishOrigin, englishReviewed: true })),
@@ -370,8 +364,15 @@ export function after(was: DraftState, event: DraftEvent): DraftState {
     }
 
     case 'overwritten':
-      return was.saving.at === 'moved'
-        ? {
+    case 'loaded':
+      /* CHOSEN ONCE: a second press of „Učitaj sačuvano” comes back after the first, over what he typed since. */
+      if (was.saving.at !== 'moved') {
+        return was
+      }
+
+      return event.what === 'loaded'
+        ? { ...begun(event.by), proposing: letGo(was.proposing) }
+        : {
             ...was,
             draft: was.saving.by ?? was.draft,
             /* What the server holds now, and never the very same words: his go over them also where they are alike. */
@@ -380,12 +381,6 @@ export function after(was: DraftState, event: DraftEvent): DraftState {
             saving: { at: 'saving' },
             lost: [],
           }
-        : was
-
-    case 'loaded':
-      return was.saving.at === 'moved'
-        ? { ...begun(event.by), proposing: letGo(was.proposing) }
-        : was
 
     case 'said':
       return maySend(was) && event.said.revision === was.draft.revision ? { ...was, draft: event.said } : was

@@ -1217,11 +1217,11 @@ describe('what the writer said and wrote, whatever comes in between', () => {
   const later = (ms: number) => act(() => new Promise<void>((come) => setTimeout(come, ms)))
 
   /** The English of a section that waits to be read, with an answer to a proposal that comes when the case lets it. */
-  async function waiting(more: Partial<Draft> = {}, answering: Pages['answering'] = () => null) {
+  async function waiting(more: Partial<Draft> = {}, answering: Pages['answering'] = () => null, goesOn: () => boolean = () => false) {
     const out = held()
     const drawn = await write({
       drafts: { [RULEBOOK]: aDraft({ sections: STALE, changes: CHANGES, ...more }) },
-      answering: (path, init) => (path.endsWith('/translated') ? out.answer : answering(path, init)),
+      answering: (path, init) => (path.endsWith('/translated') && !goesOn() ? out.answer : answering(path, init)),
     })
 
     await drawn.user.click(open('4. Nagrade'))
@@ -1368,6 +1368,30 @@ describe('what the writer said and wrote, whatever comes in between', () => {
     await user.click(press('Srpski'))
     await user.click(press(/^Engleski/))
     expect(screen.getByText('Šta se menja u engleskom (1)')).toBeVisible()
+    await user.click(press('Ostavi stari engleski'))
+    await waitFor(async () => expect(await text()).toHaveTextContent(BY_HAND))
+  })
+
+  it('keeps „Ostavi stari engleski” waiting too, while a second proposal is on its way over the first', async () => {
+    const second = held()
+    let times = 0
+    const { user, letGo } = await waiting({}, (path) => (path.endsWith('/translated') ? second.answer : null), () => (times += 1) > 1)
+
+    await user.click(press('Predloži prevod'))
+    await waitFor(() => expect(asked()).toHaveLength(1))
+    await letGo()
+    await user.click(await screen.findByRole('button', { name: 'Srpski' }))
+    await user.type(await text(), 'X')
+    await user.click(press(/^Engleski/))
+    await user.click(press('Predloži prevod'))
+    await waitFor(() => expect(asked()).toHaveLength(2))
+    expect(press('Ostavi stari engleski')).toHaveAttribute('aria-disabled', 'true')
+    await user.click(press('Ostavi stari engleski'))
+    expect(await text()).toHaveTextContent('Awards are given in February.')
+    expect(press('Ostavi stari engleski')).toBeVisible()
+
+    await second.letGo(saidBy({ ...PROPOSED, en: { ...PROPOSED.en, body: 'Awards are given in February, X.' } }))
+    await waitFor(async () => expect(await text()).toHaveTextContent('Awards are given in February, X.'))
     await user.click(press('Ostavi stari engleski'))
     await waitFor(async () => expect(await text()).toHaveTextContent(BY_HAND))
   })

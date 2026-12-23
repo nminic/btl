@@ -174,10 +174,10 @@ export function runTheDraft(slug: string, first: Draft) {
       tell({ what: 'overwritten' })
       void flush()
     },
-    /** The draft somebody else saved over his words; false where it cannot be read, and then his words stay. */
-    load: async (): Promise<boolean> => {
-      const { saving } = state
-      const by = saving.at === 'moved' ? (saving.by ?? (await readAs(theDraftOf(slug), isDraft))) : null
+    /** The draft somebody else saved over his words, read once more where nobody could read it; false where nobody can now
+     *  either, and then his words stay. */
+    load: async (said: Draft | null | undefined): Promise<boolean> => {
+      const by = said ?? (await readAs(theDraftOf(slug), isDraft))
 
       if (by !== null) {
         tell({ what: 'loaded', by })
