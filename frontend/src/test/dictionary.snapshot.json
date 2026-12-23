@@ -3244,7 +3244,7 @@
     "propose": "Predloži prevod",
     "proposing": "Predlog prevoda se čeka…",
     "proposed": "Ovo je predlog mašinskog prevoda samo izmenjenih pasusa. Ostali engleski pasusi nisu dirani. Pročitaj ga i ispravi ako treba, pa pritisni \"Pregledano\".",
-    "proposedOfMore": "Ovo je predlog engleskog za ovu sekciju. U spisku iza svakog reda piše odakle je. Pročitaj ga i ispravi ako treba, pa pritisni \"Pregledano\".",
+    "proposedOfMore": "Ovo je predlog engleskog za ovu sekciju. U spisku uz svaki red piše odakle je. Pročitaj ga i ispravi ako treba, pa pritisni \"Pregledano\".",
     "proposedRows": "Šta se menja u engleskom ({count})",
     "from": {
       "translated": "mašinski prevod",
@@ -3272,7 +3272,7 @@
     "removedWords": "obrisano:",
     "addedWords": "dodato:",
     "heading": "Naslov:",
-    "headingOfRank": "Naslov {level}. ranga:",
+    "headingOfRank": "Naslov {level}. nivoa:",
     "unchanged": {
       "one": "{count} sekcija je nepromenjena i ne prikazuje se.",
       "few": "{count} sekcije su nepromenjene i ne prikazuju se.",

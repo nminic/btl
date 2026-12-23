@@ -136,7 +136,7 @@ describe('the look at a draft', () => {
       'H Isti',
       'H dodato: Naslov: Postao',
       'obrisano: Naslov: Prestao',
-      'H obrisano: Naslov 3. ranga: dodato: Naslov 2. ranga: Drugi',
+      'H obrisano: Naslov 3. nivoa: dodato: Naslov 2. nivoa: Drugi',
       'H dodato: Nov red',
     ])
   })
