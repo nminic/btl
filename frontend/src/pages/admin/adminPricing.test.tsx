@@ -234,6 +234,8 @@ describe('the turn of the day', () => {
     expect(inForce()).toEqual(['1. do 31. decembra'])
     let_go()
     await waitFor(() => expect(inForce()).toEqual(['1. januara do 31. marta']))
+    /* Half a minute after midnight in Belgrade is still the day before in Greenwich, and is not read as another day. */
+    await act(() => new Promise((done) => setTimeout(done, 100)))
     expect(reads()).toBe(2)
   })
 

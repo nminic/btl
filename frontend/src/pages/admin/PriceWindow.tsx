@@ -85,7 +85,7 @@ export function PriceWindow({
   const onlyTheName = moved.label && !amounts
   const asksForIt = row.inSaleNow && !onlyTheName
   const canSay = counted.status === 'ready'
-  const understood = canSay && given !== null && given.stands && given.asked === asked
+  const understood = given !== null && given.stands && given.asked === asked
   /* Why the box takes no tick yet, or why the one it had is gone. */
   const aboutTheBox = !canSay ? 'priceWindow.understoodLater' : given !== null && !understood ? 'priceWindow.understoodAgain' : null
   const unsaidShown = missing.understood === true && !understood && aboutTheBox === null

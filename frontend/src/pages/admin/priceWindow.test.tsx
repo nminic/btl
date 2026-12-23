@@ -598,6 +598,17 @@ describe('somebody else was faster', () => {
     expect(await window.findByText(/^Iznos preporuke za sezonu 2028/)).toBeVisible()
   })
 
+  it('names the season the table was sold for until its own answer is there', async () => {
+    const { window } = await open(REFERRAL, {
+      season: 2029,
+      rows: theRows({ referral: { locked: true, lockMovesOn: '2028-01-01', alsoMovesSeason: null } }),
+      answering: (path) =>
+        path === '/api/pricing/standing' && theServer().asked.filter((one) => one.path === path).length === 2 ? new Promise<Response>(() => undefined) : null,
+    })
+
+    expect(window.getByText(/^Iznos preporuke za sezonu 2029/)).toBeVisible()
+  })
+
   it('never lets the answer of the day before stand over the one of today', async () => {
     let of_yesterday: () => void = () => undefined
     const { user, window } = await open(REGULAR, {

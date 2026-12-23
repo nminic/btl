@@ -85,12 +85,11 @@ export function AdminPricing() {
   const close = () => setOpened(null)
   const today = useToday()
   const countedOn = state.status === 'ready' ? belgradeDay(new Date(state.data.countedAt)) : today
-  /* Once for a day: a server whose own day has not turned yet is not asked without end. */
-  const askedFor = useRef('')
 
+  /* Once for each pair of days: a server whose own day has not turned yet answers the same day again, and is not asked
+     without end. */
   useEffect(() => {
-    if (countedOn !== today && askedFor.current !== today) {
-      askedFor.current = today
+    if (countedOn !== today) {
       clearResourceCache('pricing/standing')
     }
   }, [countedOn, today])
