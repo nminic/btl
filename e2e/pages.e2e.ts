@@ -155,7 +155,7 @@ test('A6, the terms of use: a section added in both languages is seen by nobody 
     const look = windowOf(page, 'pageReview.title', title)
 
     await shown(look, 'the look at the restored draft did not open')
-    await shown(look.getByText(words('pageReview.deleted'), { exact: true }).first(), 'the look does not say that the section goes')
+    await shown(look.getByRole('heading', { name: `${sr.heading} · ${words('pageReview.deleted')}`, exact: true }), 'the look does not say that the section goes')
     await press(look.getByRole('button', { name: words('pageReview.toEditing'), exact: true }))
     await publishes(page, title, found + 2)
 

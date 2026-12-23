@@ -626,7 +626,12 @@ vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const page = (Array.isArray(pages) ? pages : []).find((one) => field(one, 'slug') === ofAVersion[2])
     const first = { number: 1, standing: 'inForce', inForceFrom: null, replacedOn: null }
 
-    return page === undefined ? new Response(null, { status: 404 }) : wrote(ofAVersion[1] === 'history' ? [first] : { ...page, ...first }, 200)
+    /* A section without a drawing says so here (`PageHistoryApi`), where the page itself leaves the name out. */
+    const sections = page?.sections.map((one: object) => ({ gallery: null, ...one }))
+
+    return page === undefined
+      ? new Response(null, { status: 404 })
+      : wrote(ofAVersion[1] === 'history' ? [first] : { ...page, ...first, sections }, 200)
   }
 
   /* THE DUCATS ONE MEMBER HOLDS (`DucatAwardApi`), answered off `mock/ducat-awards.json` for the member

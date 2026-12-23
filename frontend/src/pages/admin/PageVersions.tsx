@@ -22,6 +22,7 @@ import {
   WHEN_REPLACING_A_DRAFT,
   WHEN_WITHDRAWING,
 } from './pageWrites'
+import './Pages.css'
 
 /** What stands over the list of the versions. */
 type Over =
@@ -266,7 +267,7 @@ function useStanding(version: Version): string {
     case 'inForce':
       return day === null ? t('pageVersions.today') : t('pageVersions.todaySince', { day })
     case 'scheduled':
-      return t('rosterScreen.panel.from', { day: String(day) })
+      return t('rosterScreen.panel.from', { day: formatShortDate(String(version.validFrom), locale) })
     case 'past':
       return day === null ? t('pageVersions.earlier') : t('pageVersions.earlierFrom', { day })
     case 'withdrawn':

@@ -866,6 +866,7 @@ describe('a sentence with a value put into it', () => {
       'rosterScreen.openReferralsOf',
       'rosterScreen.panel.buttonWith <- formatNumber',
       'rosterScreen.panel.from <- formatNumericDate',
+      'rosterScreen.panel.from <- formatShortDate',
       'rosterScreen.panel.removeFilter',
       'rosterScreen.panel.removePlace',
       'rosterScreen.panel.show',

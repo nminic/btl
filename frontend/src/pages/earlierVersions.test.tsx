@@ -283,7 +283,8 @@ describe('the text of one version', () => {
     expect(instead.compareDocumentPosition(screen.getByText('Posle cene.')) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
     expect(screen.queryByRole('table')).toBeNull()
     await waitFor(() => expect(document.title).toContain('Verzija 2: Uslovi te verzije'))
-    expect(screen.getByRole('link', { name: 'Ranije verzije' })).toHaveAttribute('href', '/sr/ranije-verzije/uslovi-koriscenja')
+    /* And no way back to the list of its own (owner, 05.09.2026: „Obriši sve Nazad linkove koje si pomenuo"): the browser has it. */
+    expect(screen.queryByRole('link', { name: 'Ranije verzije' })).toBeNull()
   })
 
   it('says nothing about a drawing where an earlier version had none', async () => {

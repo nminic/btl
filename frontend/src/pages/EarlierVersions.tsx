@@ -15,7 +15,6 @@ import {
   theHistoryOf,
   theTextOf,
   theVersionAt,
-  theVersionsAt,
   type EarlierText,
   WITH_EARLIER_VERSIONS,
   type InHistory,
@@ -148,9 +147,6 @@ function TheText({ slug, version }: { slug: string; version: EarlierText }) {
           />
         </section>
       ))}
-      <p>
-        <Link to={theVersionsAt(locale, slug)}>{t('pageText.earlier')}</Link>
-      </p>
     </article>
   )
 }

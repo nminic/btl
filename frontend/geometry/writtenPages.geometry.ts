@@ -379,6 +379,9 @@ test('a key typed in the nineteen sections of the rulebook is drawn at once on a
   await page.evaluate(() => {
     const seen: number[] = []
 
+    /* The threshold is newer than the types of this package know, so the options are named before they are handed over. */
+    const looking = { type: 'event', durationThreshold: 16, buffered: false }
+
     Object.assign(window, { seen })
     new PerformanceObserver((list) => {
       for (const one of list.getEntries()) {
@@ -386,7 +389,7 @@ test('a key typed in the nineteen sections of the rulebook is drawn at once on a
           seen.push(one.duration)
         }
       }
-    }).observe({ type: 'event', durationThreshold: 16, buffered: false } as PerformanceObserverInit)
+    }).observe(looking)
   })
 
   for (const box of [text, page.getByRole('textbox', { name: 'Naslov sekcije' })]) {
