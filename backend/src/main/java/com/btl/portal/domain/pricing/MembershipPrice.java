@@ -241,9 +241,9 @@ public final class MembershipPrice {
 	 * of an amount {@link #amountIsKeptExactly} has let through, for which it changes the writing and never the value.
 	 *
 	 * <p><b>The writing is worth normalising because of one number:</b> nought. {@code 0E-99999999} is nought, so it is
-	 * whole and kept exactly, and the questions above are right to let it through; but handed to the driver as it
-	 * arrived it is written out as a nought and a hundred million digits. {@code stripTrailingZeros} answers a plain
-	 * nought for it at once, and every other number with a scale like that has been refused as a fraction.
+	 * whole and kept exactly, and the questions above are right to let it through; but handed over as it arrived it
+	 * is refused by the database, „invalid scale in external "numeric" value”, which reached the screen as a 500
+	 * (measured 23.12.2026). {@code stripTrailingZeros} answers a plain nought for it at once, and every other number with a scale like that has been refused as a fraction.
 	 */
 	public static java.math.BigDecimal asTheColumnKeepsIt(java.math.BigDecimal amount) {
 		return amount.stripTrailingZeros().setScale(DIGITS_KEPT_AFTER_THE_POINT);

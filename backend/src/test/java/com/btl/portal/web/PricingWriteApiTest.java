@@ -1602,8 +1602,8 @@ class PricingWriteApiTest {
 	}
 
 	/**
-	 * A NUMBER WITH A HUNDRED MILLION DIGITS IN ITS EXPONENT COSTS WHAT ANY OTHER COSTS. Nought is the one of them that is
-	 * a price, so it is written, as nought; the clock on the case is what a driver writing the digits out would meet.
+	 * A NUMBER WITH AN EXPONENT OF A HUNDRED MILLION COSTS WHAT ANY OTHER COSTS. Nought is the one of them that is a
+	 * price, so it is written, as nought; handed to the database as it arrived it was a 500.
 	 */
 	@ParameterizedTest
 	@CsvSource({

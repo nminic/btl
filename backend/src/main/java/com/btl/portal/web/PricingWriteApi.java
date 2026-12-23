@@ -651,7 +651,7 @@ class PricingWriteApi {
 		   The row is held by the statement at the top, so nothing can have taken it away.
 
 		   EACH AMOUNT IN THE COLUMN'S OWN WRITING (`asTheColumnKeepsIt`): 0E-99999999 is nought and passes every
-		   question above, and the driver would write its hundred million digits out.
+		   question above, and the database refuses its scale, which was a 500.
 
 		   THE DINAR PRICE IS WRITTEN AS IT ARRIVED, INCLUDING WHEN IT IS ABSENT, and absence is
 		   read off the form. On the fee
