@@ -485,12 +485,19 @@ class PageDraftTest {
 		assertThat(proposed(saved(draft, SR, of(A_EN, C_EN))).en().body()).isEqualTo(EN);
 	}
 
-	/** Written anew as its Serbian went, and the Serbian came back: it may say something else altogether. */
+	/** Written over as its Serbian went, or after it: it may say something else by the time that one comes back. */
 	@Test
-	void anEnglishWrittenAnewAsItsSerbianWentIsNotKnownToBeOfTheOneThatComesBack() {
-		PageDraft draft = saved(PageDraft.begun(VERSION), of(A, C), of(A_EN, D_EN, C_EN));
+	void anEnglishWrittenOverWithoutItsSerbianIsNotKnownToBeOfTheOneThatComesBack() {
+		String over = B_EN.replace("Second", "Another");
+		PageDraft asItWent = saved(PageDraft.begun(VERSION), of(A, C), of(A_EN, over, C_EN));
+		PageDraft afterIt = saved(saved(PageDraft.begun(VERSION), of(A, C), EN), of(A, C), of(A_EN, over, C_EN));
 
-		assertThat(isReviewed(saved(draft, SR, of(A_EN.replace("races", "all races"), D_EN, C_EN)))).isFalse();
+		for (PageDraft draft : List.of(asItWent, afterIt)) {
+			assertThat(isReviewed(saved(draft, SR, of(A_EN.replace("races", "all races"), over, C_EN)))).isFalse();
+		}
+
+		assertThat(isReviewed(saved(saved(PageDraft.begun(VERSION), of(A, C), EN), SR, of(A_EN.replace("races", "all races"), B_EN, C_EN))))
+				.as("and left as it was it is").isTrue();
 	}
 
 	/** He read it with a line too many, so which of the two was of the new Serbian is known no better. */
