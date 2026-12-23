@@ -1,6 +1,6 @@
 import { UNNUMBERED_DATA_ADDRESS } from '../../app/routes'
 import { isStaff, type Role } from '../../roles/context'
-import { ENTITY_FORMS, MEMBERS, type EntityDef } from './entityForms'
+import { ENTITY_FORMS, MEMBERS, type ListedEntity } from './entityForms'
 import { EVENT_TABLE_PATH } from './eventTableList'
 import { ROSTER_PATH } from './rosterList'
 import { TEAM_TABLE_PATH } from './teamTableList'
@@ -55,7 +55,7 @@ const WAY_IN: Record<string, Need> = {
  * differently produced a door that asked for nothing at all, which is a door
  * standing open.
  */
-function needForEntity(entity: EntityDef): Need {
+function needForEntity(entity: Pick<ListedEntity, 'id' | 'superadminOnly'>): Need {
   return entity.superadminOnly === true
     ? { of: 'superadmin' }
     : { of: 'right', right: entityRight(entity) }

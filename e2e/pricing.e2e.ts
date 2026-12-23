@@ -71,6 +71,12 @@ test.beforeEach(async () => {
   await stackIsUp(state)
 })
 
+/** An amount as the portal writes it in Serbian: a dot before each three figures. */
+const inDinars = (amount: number) => String(amount).replace(/\B(?=(\d{3})+$)/g, '.')
+
+/** The sentence of the window that counts who pays in dinars, whatever its number: the words after it are the same in all three. */
+const ofSerbiaOwe = /plaća(ju)? u dinarima, a još ni/
+
 /** What the route keeps of a row, the three things its form writes. */
 const written = (row: PriceRow | undefined) => (row === undefined ? undefined : { label: row.label, eur: row.eur, rsd: row.rsd })
 
@@ -104,32 +110,56 @@ test('C5: the superadmin changes the price of the period in force, and the slip 
 
       const table = desk.page.getByRole('table', { name: words('admin.pricing'), exact: true })
 
-      await press(theRowWith(table, inForce.label).getByRole('button', { name: words('admin.form.openNamed', { name: inForce.label }), exact: true }))
-      await typeInto(desk.page.getByLabel(startingWith(words('admin.field.eur'))), String(newEur))
-      await typeInto(desk.page.getByLabel(startingWith(words('admin.field.rsd'))), String(newRsd))
+      await press(table.getByRole('button', { name: inForce.label, exact: true }))
+
+      const window = desk.page.getByRole('dialog', { name: words('priceWindow.title', { row: inForce.label }), exact: true })
+
+      /* WHOM IT TOUCHES IS SAID BEFORE ANYTHING IS TYPED, by the server's own count and never by a name: the two members of
+         this case owe, and so may others of the run, so what is asked is that the count is there and nobody is named. */
+      const account = window.getByRole('group')
+
+      await expect(account.getByRole('paragraph').filter({ hasText: ofSerbiaOwe }), 'the window does not say how many pay in dinars').toHaveCount(1)
+      await expect(account, 'the window names a member').not.toContainText(ofSerbia.firstName)
+      await typeInto(window.getByLabel(words('admin.field.eur'), { exact: true }), String(newEur))
+      await typeInto(window.getByLabel(words('admin.field.rsd'), { exact: true }), String(newRsd))
+      await window.getByRole('checkbox', { name: words('priceWindow.understood'), exact: true }).check()
 
       const [answered] = await Promise.all([
         desk.page.waitForResponse((one) => /^\/api\/pricing\/[^/]+$/.test(new URL(one.url()).pathname) && one.request().method() === 'PUT'),
-        press(desk.page.getByRole('button', { name: words('form.submit'), exact: true })),
+        press(window.getByRole('button', { name: words('form.submit'), exact: true })),
       ])
 
       expect(answered.status(), `what PUT /api/pricing answered: ${await whatItSaid(answered)}`).toBeLessThan(300)
       expect(new URL(answered.url()).origin, 'the price did not go through nginx').toBe(new URL(state.portal).origin)
       expect(new URL(answered.url()).pathname, 'the screen wrote another row than the one opened').toBe(`/api/pricing/${inForce.key}`)
-      /* THE TABLE OF THE PRICE LIST DRAWS THE NEW PRICES, each under its own money, once the editor is left. */
-      await press(desk.page.getByRole('button', { name: words('admin.form.back'), exact: true }))
-      await shown(table)
 
-      const figure = (written: string) => Number(written.replace(/\./g, '').replace(',', '.'))
-      const hisRow = theRowWith(table, inForce.label)
+      /* THE TABLE OF THE PRICE LIST DRAWS THE NEW PRICES, each before its own money, once the window has closed itself. */
+      await expect(window).toHaveCount(0)
+      await shown(table.getByRole('button', { name: startingWith(`${inDinars(newRsd)} RSD`) }), 'the price list does not draw the new price in dinars')
 
-      expect(figure(await theCellUnder(table, hisRow, 'EUR')), 'the price list does not draw the new price in euro').toBe(newEur)
-      expect(figure(await theCellUnder(table, hisRow, 'RSD')), 'the price list does not draw the new price in dinars').toBe(newRsd)
+      const cell = await theCellUnder(table, theRowWith(table, inForce.label), words('priceTable.columns.price'))
+      const figure = (money: string) => Number((new RegExp(`(\\d[\\d.]*)\\s*${money}`).exec(cell)?.[1] ?? '').replace(/\./g, ''))
 
-      /* EVERY KEY THE SCREEN SENT IS ONE THE ROUTE KEPT, read back from the served list, key by key. */
-      const sent = theBodyOf(answered.request(), `PUT /api/pricing/${inForce.key}`)
+      expect(figure('EUR'), `the price list does not draw the new price in euro: ${cell}`).toBe(newEur)
+      expect(figure('RSD'), `the price list does not draw the new price in dinars: ${cell}`).toBe(newRsd)
+
+      /* AND ITS HISTORY SAYS WHO CHANGED IT, FROM WHAT TO WHAT (plan of 23.12.2026, step C2). */
+      await press(table.getByRole('button', { name: words('priceTable.historyNamed', { row: inForce.label }), exact: true }))
+
+      const history = desk.page.getByRole('dialog', { name: words('priceTable.historyNamed', { row: inForce.label }), exact: true })
+      const last = history.getByRole('row').nth(1)
+
+      await expect(last).toContainText(inDinars(before.rsd ?? Number.NaN))
+      await expect(last).toContainText(inDinars(newRsd))
+      await expect(last).toContainText(String(newEur))
+      await press(history.getByRole('button', { name: words('form.close'), exact: true }))
+
+      /* EVERY KEY THE SCREEN SENT IS ONE THE ROUTE KEPT, read back from the served list, key by key. `seen` is the row the
+         window was showing, which the route compares and does not keep, so it is asked to be that row. */
+      const { seen, ...sent } = theBodyOf(answered.request(), `PUT /api/pricing/${inForce.key}`)
       const now = (await thePriceList(state)).find((row) => row.key === inForce.key)
 
+      expect(seen, 'the window did not send the row it was showing').toEqual(before)
       expect(Object.keys(sent).length, 'the price carried no key').toBeGreaterThan(0)
 
       for (const [key, value] of Object.entries(sent)) {

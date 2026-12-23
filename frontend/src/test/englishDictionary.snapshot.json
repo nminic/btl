@@ -1390,8 +1390,6 @@
       "feeExemptF": "Exempt"
     },
     "pricing": "Price list",
-    "ranking": "The right to be ranked",
-    "rankingByPeriod": "By the period of payment",
     "yes": "Yes",
     "no": "No",
     "eventTaken": "An event with that name already exists in that year. Change the name or the year: the address is made from the name and the year.",
@@ -1448,7 +1446,6 @@
         "races": "Changing a race",
         "teams": "Changing a team",
         "leagues": "Changing a competition",
-        "pricing": "Changing a price list row",
         "pages": "Changing a page",
         "moderators": "Changing a moderator",
         "sponsors": "Changing a sponsor"
@@ -1487,7 +1484,6 @@
       "teamBio": "Team description",
       "teamLink": "Link",
       "leagueName": "Competition name",
-      "priceLabel": "Period name",
       "eur": "The amount in euros",
       "rsd": "The amount in dinars",
       "pageTitle": "Page title",
@@ -1519,16 +1515,8 @@
       "ageBand4054": "40 to 54",
       "ageBand55": "55 and over"
     },
-    "pricingFixed": "The periods repeat every year. Here the prices and the names of the periods are changed.",
-    "period": "Period in the year",
-    "everyPayment": "Every payment",
-    "processingFeeHeading": "Payment processing charge",
-    "processingFee": "A payment in euros is larger on the statement by the payment processing charge.",
     "referral": "Referral",
-    "referralNote": "The amount put onto the referrer's balance once a new member's fee is activated. It is set up to 21 November, for the season that then goes on sale.",
     "referralSettled": "The referral amount for season {season} does not change any more. The renewal of that season has been open since 21 November, and the amount is set up to that day.",
-    "referralOpen": "The amount you enter now holds for season {season}. It is set up to 21 November.",
-    "referralRunning": "Season {season} is already under way, and this entry changes its amount too.",
     "leagueRaces": "Competition races",
     "wholeEvent": "The whole event",
     "addRace": "Add to competition",
@@ -3075,5 +3063,125 @@
       "photoLate": "the photo had not arrived when \"Reviewed\" was pressed.",
       "returned": "skipped and then restored, but not reviewed yet."
     }
+  },
+  "priceTable": {
+    "columns": {
+      "period": "Period",
+      "price": "Price",
+      "today": "Today",
+      "lastChange": "Last change",
+      "item": "Item",
+      "amount": "Amount",
+      "whom": "For whom",
+      "when": "When it can change",
+      "actions": "Actions"
+    },
+    "inForce": "applies today",
+    "selling": "Season {season} is on sale today, under this row:",
+    "notCounted": "The prices are below, but who a change would affect could not be loaded, so a price can be changed only after it has loaded.",
+    "next": "The next row applies from {day}.",
+    "everyYear": "every year, {window}",
+    "wholeSeason": "the whole season, by year of birth",
+    "owing": {
+      "one": "{count} member owes",
+      "few": "{count} members owe",
+      "other": "{count} members owe"
+    },
+    "notRecorded": "not recorded",
+    "was": "was {amount}",
+    "renamed": "name changed",
+    "free": "free",
+    "extras": "Referral and processing charge",
+    "toBalance": "put onto the balance",
+    "withTheFee": "added to the fee",
+    "noDinars": "no price in dinars",
+    "whoReferred": "the referrer",
+    "fromAbroad": "a payment from abroad",
+    "locked": "locked",
+    "opensOn": "opens on {day}",
+    "open": "open",
+    "locksOn": "locks on {day}",
+    "always": "always",
+    "history": "Change history",
+    "historyNamed": "Change history: {row}"
+  },
+  "priceWindow": {
+    "title": "Price change: {row}",
+    "extraTitle": "Amount change: {row}",
+    "fixed": "The days of this row ({days}) and the right to be ranked are not changed here.",
+    "rate": "{eur} EUR × 120 = {rsd} RSD",
+    "nameSaysOtherDays": "The name says a day or a month that is not among the days of this row ({days}). The name does not change the days, so check that this is intended.",
+    "does": "What this change does",
+    "doesToday": "What this change does: this row applies today, {day}",
+    "notToday": "This row does not apply today",
+    "startsOn": "It next applies from {day}, for season {season}.",
+    "owingDinars": {
+      "one": "{count} member who pays in dinars and has not paid yet gets a new amount and a new QR code on the page \"My fee\" at once.",
+      "few": "{count} members who pay in dinars and have not paid yet get a new amount and a new QR code on the page \"My fee\" at once.",
+      "other": "{count} members who pay in dinars and have not paid yet get a new amount and a new QR code on the page \"My fee\" at once."
+    },
+    "prepared": "Members with a payment code already prepared: {count}. Whoever pays by a code saved earlier sends the old amount, and that payment waits for a decision.",
+    "owingEuro": {
+      "one": "{count} member who pays in euros and has not paid yet gets a new amount on the page \"My fee\" at once.",
+      "few": "{count} members who pay in euros and have not paid yet get a new amount on the page \"My fee\" at once.",
+      "other": "{count} members who pay in euros and have not paid yet get a new amount on the page \"My fee\" at once."
+    },
+    "owingFee": {
+      "one": "{count} member from abroad who has not paid yet gets a new total of the fee and the charge on the page \"My fee\" at once.",
+      "few": "{count} members from abroad who have not paid yet get a new total of the fee and the charge on the page \"My fee\" at once.",
+      "other": "{count} members from abroad who have not paid yet get a new total of the fee and the charge on the page \"My fee\" at once."
+    },
+    "covered": {
+      "one": "{count} member has nothing to pay today, because the balance covers everything or the row is free.",
+      "few": "{count} members have nothing to pay today, because the balance covers everything or the row is free.",
+      "other": "{count} members have nothing to pay today, because the balance covers everything or the row is free."
+    },
+    "coveredRises": "If you raise the amount, that can change.",
+    "nobodyOwes": "Nobody owes under this row today.",
+    "nobodyToday": "This change does not alter any member's amount today.",
+    "table": "The price table on the portal and in the Rulebook changes at once.",
+    "dinarsAreFixed": "The Rulebook says that the price in dinars is fixed for the whole season.",
+    "onlyTheName": "Only the name of this row changes. Every amount stays the same.",
+    "feeInTheRulebook": "The amount of the charge is also written in the text of the Rulebook, where it does not change by itself.",
+    "toThePages": "Open Written pages in a new tab",
+    "keptPayments": {
+      "one": "Stays as it is: {count} recorded payment under this row, the balance already promised to members and the frozen seasons.",
+      "few": "Stays as it is: {count} recorded payments under this row, the balance already promised to members and the frozen seasons.",
+      "other": "Stays as it is: {count} recorded payments under this row, the balance already promised to members and the frozen seasons."
+    },
+    "keptFees": {
+      "one": "Stays as it is: {count} recorded payment with the charge.",
+      "few": "Stays as it is: {count} recorded payments with the charge.",
+      "other": "Stays as it is: {count} recorded payments with the charge."
+    },
+    "keptRewards": {
+      "one": "Stays as it is: {count} reward recorded earlier.",
+      "few": "Stays as it is: {count} rewards recorded earlier.",
+      "other": "Stays as it is: {count} rewards recorded earlier."
+    },
+    "referralNow": "The change holds for every new member whose fee is activated after it, already in season {season}, which is on sale now, and not only in the next one.",
+    "referralLocks": "From {day} the amount no longer changes.",
+    "referralOpens": "From {day} the amount can be changed again. A change then holds for every new member whose fee is activated after it, in the season running at that time too. Rewards recorded earlier stay.",
+    "understood": "I understand that I am changing a price while the season is on sale",
+    "understoodNeeded": "Tick that you understand, then save again.",
+    "understoodLater": "It can be ticked only after it has loaded who the change affects.",
+    "understoodAgain": "The confirmation no longer holds, because an amount was changed or the members were counted again. Check and tick it again.",
+    "noLetter": "The portal sends nobody a message about the new price.",
+    "whom": "whom the change affects",
+    "notCounted": "The portal cannot check right now whom the change affects, so it cannot save it either.",
+    "moved": "This row has been changed in the meantime, so nothing was saved.",
+    "movedNow": "It is now: {amounts}. What you typed is still here. Check it and save again.",
+    "away": "The portal no longer finds this row, or you no longer have the right to the price list. The change was not saved, and what you typed is still in the window.",
+    "nameSaved": "The name has been saved."
+  },
+  "priceHistory": {
+    "when": "When",
+    "who": "Who",
+    "until": "until then",
+    "atTheStart": "not recorded",
+    "became": "became",
+    "name": "Name: \"{before}\" → \"{after}\"",
+    "none": "There are no recorded changes of this row yet. The history is kept from the day it was introduced, so earlier changes are not in it.",
+    "note": "A name change is recorded too. The history is read-only; to bring back an old price, make a new change."
   }
 }

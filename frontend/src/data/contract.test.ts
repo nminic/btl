@@ -95,6 +95,9 @@ describe('the list of resources', () => {
       'pairs',
       'places',
       'pricing',
+      /* Twenty-nine since 23.12.2026, with the screen „Cenovnik” of the administration: the price list together with whom a
+         change of it would touch, in numbers (`PriceEffectApi`). */
+      'pricing/standing',
       'races',
       'results',
       /* Twenty-one since 19.10.2026, with the league's own entry of results on the event page: the

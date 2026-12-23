@@ -70,32 +70,6 @@ export const FIRST_SALE = '2026-10-15'
 export const WINDOW_CLOSES = '12-31'
 
 /**
- * Whether the amount one referral brings may still be set for the coming season.
- *
- * Owner, 16.08.2026: „administrator podešava do 1.10. u 00 po CET za predstojeću
- * godinu." That instant is the one the renewal window opens on, so this is not a
- * second date to keep right but the same one read the other way round: the amount
- * is settled before anybody can start earning it, and once renewals are open it
- * stands for that season.
- *
- * **What is deliberately not enforced, and cannot be here.** „It stands for that
- * season" is a promise about the past, and nothing in this portal remembers what
- * an amount was: the price list is a record of the current visit. So this refuses
- * the change and says until when it was possible, which is the half a screen can
- * do; keeping what each season was worth is a table, and that arrives with the
- * database (PENDING).
- *
- * **And the hour.** The decision names 00:00 CET. The portal reads whole days off
- * one clock with no notion of an hour (src/clock), so „the day the window opens has begun"
- * is what it can answer. Since 20.10.2026 that day is Belgrade's, the same one the
- * server counts, so it turns over at Belgrade midnight and not an hour or two later.
- * Written down rather than pretended away.
- */
-export function referralMayBeSet(today: string): boolean {
-  return !inYearlyWindow(today)
-}
-
-/**
  * The season that is running on a given day, or nothing before the first one.
  *
  * A season is the calendar year, so this is that year, once the league has one.
