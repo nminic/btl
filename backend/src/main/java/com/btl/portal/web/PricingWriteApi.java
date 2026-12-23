@@ -6,6 +6,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -119,8 +120,9 @@ import java.util.Optional;
  * reading of the precedent and not a decision anybody recorded:</b> {@link LeagueWriteApi}
  * and {@link EventWriteApi} both say in as many words that they notify nobody, and no entry
  * of PDL or ADL asks for a price change to be announced.
- * <li><b>Asking whether a price may move while the season is being sold.</b> It may, as it always could; whom the
- * change reaches is {@link PriceEffectApi}'s answer, and whether it has to be confirmed is a question put to the owner.
+ * <li><b>Asking for a confirmation while the season is being sold.</b> A price may move then too (the plan of the price
+ * list, accepted by the owner on 23.12.2026: allowed, with the number of members it reaches and a box „Razumem”). The box
+ * is the screen's; what it needs to know is {@link PriceEffectApi}'s answer.
  * </ul>
  */
 @RestController
@@ -277,10 +279,17 @@ class PricingWriteApi {
 
 	private final TransactionTemplate inOneTransaction;
 
-	PricingWriteApi(JdbcClient db, Clock clock, TransactionTemplate inOneTransaction) {
+	private final PriceChanges changes;
+
+	private final MemberOfAccount memberOfAccount;
+
+	PricingWriteApi(JdbcClient db, Clock clock, TransactionTemplate inOneTransaction, PriceChanges changes,
+			MemberOfAccount memberOfAccount) {
 		this.db = db;
 		this.clock = clock;
 		this.inOneTransaction = inOneTransaction;
+		this.changes = changes;
+		this.memberOfAccount = memberOfAccount;
 	}
 
 	/**
@@ -461,17 +470,21 @@ class PricingWriteApi {
 	 * what is written over: of two administrators who began on one price and save in one instant, the second waits, reads
 	 * what the first wrote and is told so. {@code for no key update} and not {@code for update}: a payment being booked
 	 * takes {@code for key share} on this row through {@code payment_price_row_fk}, and would wait behind the stronger one.
+	 *
+	 * <p><b>AND EVERY CHANGE IS REMEMBERED IN THE SAME TRANSACTION</b> ({@link PriceChanges}, owner 23.12.2026): there is
+	 * no price without its line and no line without its price. A save that says what the row already said writes no line.
 	 */
 	@PutMapping("/api/pricing/{key}")
 	@RightIsNeeded("entity:pricing")
-	ResponseEntity<?> change(@PathVariable String key, @RequestBody TheForm typed) {
-		return inOneTransaction.execute(writing -> changed(key, typed));
+	ResponseEntity<?> change(@AuthenticationPrincipal WhoIsAsking.Member asking, @PathVariable String key,
+			@RequestBody TheForm typed) {
+		return inOneTransaction.execute(writing -> changed(asking.account(), key, typed));
 	}
 
 	private record Standing(String kind, Written row) {
 	}
 
-	private ResponseEntity<?> changed(String key, TheForm typed) {
+	private ResponseEntity<?> changed(long account, String key, TheForm typed) {
 		Optional<Standing> standing = db.sql("select kind, label, eur, rsd from price_row where key = ? for no key update")
 				.param(key)
 				.query((row, one) -> new Standing(row.getString(1), new Written(key, row.getString(2),
@@ -647,13 +660,19 @@ class PricingWriteApi {
 		   two refusals above have already settled, and the day the two disagreed the schema
 		   would win silently. The cast is what tells PostgreSQL which kind of null it is being
 		   handed, since a parameter carries no type of its own. */
-		return db.sql("update price_row set label = ?, eur = ?, rsd = cast(? as numeric)"
+		Written written = db.sql("update price_row set label = ?, eur = ?, rsd = cast(? as numeric)"
 						+ " where key = ? returning label, eur, rsd")
 				.params(typed.label().strip(), MembershipPrice.asTheColumnKeepsIt(typed.eur()),
 						typed.rsd() == null ? null : MembershipPrice.asTheColumnKeepsIt(typed.rsd()), key)
-				.query((row, one) -> ResponseEntity.ok(new Written(key, row.getString(1),
-						row.getBigDecimal(2), row.getBigDecimal(3))))
+				.query((row, one) -> new Written(key, row.getString(1), row.getBigDecimal(2), row.getBigDecimal(3)))
 				.single();
+
+		/* Both sides are read out of the same columns, so `equals` compares them in one writing. */
+		if (!written.equals(standing.get().row())) {
+			changes.remember(standing.get().row(), written, account, memberOfAccount.nameOf(account), clock.instant());
+		}
+
+		return ResponseEntity.ok(written);
 	}
 
 	/**

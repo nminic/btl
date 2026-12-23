@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -26,13 +27,17 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
- * THE PRICE LIST AND MORE THAN ONE TRANSACTION: two administrators in one instant, a payment being booked beside a price
+ * THE PRICE LIST AND MORE THAN ONE TRANSACTION: two administrators in one instant and what the history says of them, a payment being booked beside a price
  * being changed, and one snapshot for a whole count. Real commits, so it takes its rows away itself.
  */
 @SpringBootTest
@@ -56,6 +61,9 @@ class APriceSavedTwiceAtOneInstantTest {
 	@MockitoSpyBean
 	private PriceRows priceRows;
 
+	@MockitoSpyBean
+	private PriceChanges changes;
+
 	private String cookie;
 
 	private PricingWriteApi.Written was;
@@ -72,6 +80,7 @@ class APriceSavedTwiceAtOneInstantTest {
 
 	@AfterEach
 	void thePriceListIsAsItWas() {
+		db.sql("delete from price_change").update();
 		db.sql("update price_row set label = ?, eur = ?, rsd = ? where key = ?")
 				.params(was.label(), was.eur(), was.rsd(), ACTED).update();
 		db.sql("delete from account_admin_right where account_id = (select id from account where email = ?)").param(MAY)
@@ -107,6 +116,8 @@ class APriceSavedTwiceAtOneInstantTest {
 		assertThat(refused.path("reason").asString()).isEqualTo("thePriceListHasMoved");
 		assertThat(refused.path("now")).isEqualTo(written);
 		assertThat(stands().eur()).isEqualByComparingTo(written.path("eur").decimalValue());
+		assertThat(history()).as("the refused one is not a change").containsExactly(
+				was.eur() + "/" + was.rsd() + " -> " + stands().eur() + "/" + stands().rsd());
 	}
 
 	/** Booking a payment holds the row's KEY and nothing more, and a price is changed beside it without waiting. */
@@ -138,14 +149,82 @@ class APriceSavedTwiceAtOneInstantTest {
 		assertThat(under).isNotEmpty().containsOnly("repeatable read, read only on");
 	}
 
+	/**
+	 * TWO SAVES WITHOUT A WORD ABOUT WHAT THEY SAW, so both are written, and the history says so in two lines: the second
+	 * wrote over what the first left and not over the price both of them began on.
+	 */
+	@Test
+	void twoSavesAtOnceAreTwoLinesAndTheSecondStartsWhereTheFirstEnded() throws Exception {
+		together(blindly("41", "4900"), blindly("42", "5000"));
+
+		List<String> lines = history();
+
+		assertThat(lines).hasSize(2);
+		assertThat(lines.get(0)).startsWith(was.eur() + "/" + was.rsd() + " -> ");
+		assertThat(lines.get(1)).isEqualTo(lines.get(0).split(" -> ")[1] + " -> " + stands().eur() + "/" + stands().rsd());
+	}
+
+	/** The same price saved twice at once is one change. */
+	@Test
+	void theSamePriceSavedTwiceAtOnceIsOneLine() throws Exception {
+		together(blindly("41", "4900"), blindly("41", "4900"));
+
+		assertThat(history()).containsExactly(was.eur() + "/" + was.rsd() + " -> 41.00/4900.00");
+	}
+
+	/** NO PRICE WITHOUT ITS LINE: where the line cannot be written, the price stays as it was. */
+	@Test
+	void aPriceWhoseChangeCannotBeRememberedIsNotChanged() {
+		doThrow(new IllegalStateException("no line")).when(changes).remember(any(), any(), anyLong(), any(), any());
+
+		assertThatThrownBy(() -> http.perform(asking("41", "4900", false))).rootCause().hasMessage("no line");
+
+		assertThat(stands()).isEqualTo(was);
+	}
+
+	private void together(MockHttpServletRequestBuilder one, MockHttpServletRequestBuilder other) throws Exception {
+		List<CompletableFuture<MockHttpServletResponse>> both;
+
+		try (AHeldTransaction held = new AHeldTransaction(pool)) {
+			held.db().sql("select id from price_row where key = ? for update").param(ACTED).query(Long.class).single();
+
+			both = List.of(sent(one), sent(other));
+			held.untilBehind(2, both);
+			held.commit();
+		}
+
+		for (CompletableFuture<MockHttpServletResponse> answered : both) {
+			assertThat(answered.get(30, TimeUnit.SECONDS).getStatus()).isEqualTo(200);
+		}
+	}
+
+	/** Every change of the row this file writes, the oldest first. */
+	private List<String> history() {
+		return db.sql("select eur_before || '/' || rsd_before || ' -> ' || eur_after || '/' || rsd_after from price_change"
+				+ " where price_row_id = (select id from price_row where key = ?) order by id").param(ACTED)
+				.query(String.class).list();
+	}
+
+	private MockHttpServletRequestBuilder blindly(String eur, String rsd) {
+		return asking(eur, rsd, false);
+	}
+
+	private MockHttpServletRequestBuilder asking(String eur, String rsd, boolean sayingWhatHeSaw) {
+		return put("/api/pricing/" + ACTED).with(csrf()).cookie(new Cookie(SessionCookie.NAME, cookie))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"label\":\"" + was.label() + "\",\"eur\":" + eur + ",\"rsd\":" + rsd + (sayingWhatHeSaw
+						? ",\"seen\":{\"label\":\"" + was.label() + "\",\"eur\":" + was.eur() + ",\"rsd\":" + was.rsd() + "}" : "")
+						+ "}");
+	}
+
 	private CompletableFuture<MockHttpServletResponse> saving(String eur, String rsd) {
+		return sent(asking(eur, rsd, true));
+	}
+
+	private CompletableFuture<MockHttpServletResponse> sent(MockHttpServletRequestBuilder asking) {
 		return CompletableFuture.supplyAsync(() -> {
 			try {
-				return http.perform(put("/api/pricing/" + ACTED).with(csrf())
-						.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
-						.content("{\"label\":\"" + was.label() + "\",\"eur\":" + eur + ",\"rsd\":" + rsd
-								+ ",\"seen\":{\"label\":\"" + was.label() + "\",\"eur\":" + was.eur() + ",\"rsd\":"
-								+ was.rsd() + "}}")).andReturn().getResponse();
+				return http.perform(asking).andReturn().getResponse();
 			} catch (Exception broken) {
 				throw new IllegalStateException(broken);
 			}

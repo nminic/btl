@@ -69,6 +69,9 @@ class PriceEffectApiTest {
 
 	private static final String MAY = "sme-cenovnik@primer.rs";
 
+	/** Holds the same right and has another name. */
+	private static final String ANOTHER = "druga-osoba-cenovnik@primer.rs";
+
 	/** Every right that reads money or members, and not this one. */
 	private static final String HOLDS_THE_OTHERS = "sme-ostalo@primer.rs";
 
@@ -138,6 +141,9 @@ class PriceEffectApiTest {
 		account(MAY, "moderator", null);
 		account(HOLDS_THE_OTHERS, "moderator", null);
 		ticked(MAY, "entity:pricing");
+		account(ANOTHER, "moderator", null);
+		db.sql("update account set first_name = 'Druga', last_name = 'Osoba' where email = ?").param(ANOTHER).update();
+		ticked(ANOTHER, "entity:pricing");
 		for (String other : List.of("entity:members", "queue:payments", "entity:pages")) {
 			ticked(HOLDS_THE_OTHERS, other);
 		}
@@ -323,7 +329,7 @@ class PriceEffectApiTest {
 			"2028-03-31T21:59:59Z, 2028, late,    season,  2028-04-01, 2028, false, 2028-11-21",
 			"2028-03-31T22:00:00Z, 2028, season,  early,   2028-11-21, 2029, false, 2028-11-21"
 	})
-	void theRowInForceTheNextOneAndTheLockFollowTheDayInBelgrade(Instant at, int season, String inForce, String next,
+	void theRowInForceTheNextOneAndTheLockFollowTheDayInBelgrade(Instant at, int season, String inSale, String next,
 			String startsOn, int forSeason, boolean locked, String lockMovesOn) throws Exception {
 		clock.moveTo(at);
 		JsonNode standing = standing();
@@ -338,24 +344,23 @@ class PriceEffectApiTest {
 			boolean aPeriod = "period".equals(row.path("kind").asString());
 			boolean theReferral = "referral".equals(key);
 
-			if (aPeriod || "junior".equals(key)) {
-				assertThat(row.path("inForce").asBoolean()).as("%s in force at %s", key, at)
-						.isEqualTo(key.equals(inForce) || !aPeriod);
-			} else {
-				assertThat(row.path("inForce").isNull()).as("%s is not asked whether it is in force", key).isTrue();
-			}
+			assertThat(row.path("inSaleNow").asBoolean()).as("%s in sale at %s", key, at)
+					.isEqualTo(aPeriod ? key.equals(inSale) : !theReferral);
 
-			/* AND THE BILLS ARE READ ON THE SAME DAY AS THE LIST: nobody stands on a period that is not in force. */
+			/* AND THE BILLS ARE READ ON THE SAME DAY AS THE LIST: nobody stands on a period that is not in sale. */
 			if (aPeriod) {
 				assertThat(row.path("inDinars").path("owing").asInt() > 0).as("%s bills somebody at %s", key, at)
-						.isEqualTo(key.equals(inForce));
+						.isEqualTo(key.equals(inSale));
 			}
 
 			assertThat(row.path("startsOn").isNull()).as("%s says when it starts", key)
-					.isEqualTo(!aPeriod || key.equals(inForce));
+					.isEqualTo(!aPeriod || key.equals(inSale));
 			assertThat(row.path("startsForSeason").isNull()).isEqualTo(row.path("startsOn").isNull());
 			assertThat(row.path("locked").asBoolean()).as("%s locked at %s", key, at).isEqualTo(theReferral && locked);
 			assertThat(row.path("lockMovesOn").isNull()).isEqualTo(!theReferral);
+			/* ONE AMOUNT FOR EVERY SEASON: while it may be set, it moves the season on sale with the next one. */
+			assertThat(row.path("alsoMovesSeason").toString()).as("the season %s also moves at %s", key, at)
+					.isEqualTo(theReferral && !locked ? String.valueOf(season) : "null");
 		}
 
 		assertThat(row(standing, "referral").path("lockMovesOn").asString()).isEqualTo(lockMovesOn);
@@ -449,8 +454,134 @@ class PriceEffectApiTest {
 		assertThat(answered.getStatus()).isEqualTo(200);
 		assertThat(answered.getContentAsString(StandardCharsets.UTF_8)).doesNotContain("Dugujić", "009999", "primer.rs");
 		assertThat(standing().path("rows").path(0).propertyNames()).containsExactlyInAnyOrder("key", "label", "kind",
-				"from", "to", "eur", "rsd", "ranking", "inForce", "startsOn", "startsForSeason", "locked", "lockMovesOn",
-				"inDinars", "inEuro", "recorded");
+				"from", "to", "eur", "rsd", "ranking", "inSaleNow", "startsOn", "startsForSeason", "locked", "lockMovesOn",
+				"alsoMovesSeason", "inDinars", "inEuro", "recorded", "lastChange");
+	}
+
+	/**
+	 * THE HISTORY, one change after another: both amounts, the euro alone, the dinars alone, the name alone (by one
+	 * capital letter), and back to the first price. Each line says who, when and the whole row on both sides, and a change
+	 * of another row by somebody else stands between them.
+	 */
+	@Test
+	void everyChangeIsRememberedWithWhoWhenAndTheRowOnBothSides() throws Exception {
+		Instant first = IN_DECEMBER;
+
+		assertThat(changesOf("regular")).isEmpty();
+		assertThat(row(standing(), "regular").path("lastChange").isNull()).isTrue();
+
+		change(MAY, "regular", "Decembar", "41", "4900");
+		clock.moveTo(first.plusSeconds(1));
+		change(ANOTHER, "processing", "Taksa", "4", null);
+		change(ANOTHER, "regular", "Decembar", "42", "4900");
+		clock.moveTo(first.plusSeconds(2));
+		change(MAY, "regular", "Decembar", "42", "5000");
+		/* THE CLOCK GOES BACK, and the order of the changes does not. */
+		clock.moveTo(first.minusSeconds(60));
+		change(MAY, "regular", "decembar", "42", "5000");
+		clock.moveTo(first.plusSeconds(4));
+		change(MAY, "regular", "Decembar", "40", "4800");
+
+		assertThat(changesOf("regular")).containsExactly(
+				"2027-12-05T10:00:04Z Probni Probic: decembar 42.0/5000.0 -> Decembar 40.0/4800.0",
+				"2027-12-05T09:59:00Z Probni Probic: Decembar 42.0/5000.0 -> decembar 42.0/5000.0",
+				"2027-12-05T10:00:02Z Probni Probic: Decembar 42.0/4900.0 -> Decembar 42.0/5000.0",
+				"2027-12-05T10:00:01Z Druga Osoba: Decembar 41.0/4900.0 -> Decembar 42.0/4900.0",
+				"2027-12-05T10:00:00Z Probni Probic: 1. do 31. decembra 40.0/4800.0 -> Decembar 41.0/4900.0");
+		assertThat(changesOf("processing"))
+				.containsExactly("2027-12-05T10:00:01Z Druga Osoba: Taksa za obradu plaćanja 3.0/null -> Taksa 4.0/null");
+
+		assertThat(db.sql("select a.email from price_change c join account a on a.id = c.changed_by order by c.id")
+				.query(String.class).list()).as("whose account made each of them")
+				.containsExactly(MAY, ANOTHER, ANOTHER, MAY, MAY, MAY);
+
+		JsonNode standing = standing();
+
+		assertThat(said(row(standing, "regular").path("lastChange"))).isEqualTo(changesOf("regular").getFirst());
+		assertThat(said(row(standing, "processing").path("lastChange"))).isEqualTo(changesOf("processing").getFirst());
+		assertThat(row(standing, "early").path("lastChange").isNull()).as("a row nobody changed has no last change").isTrue();
+		assertThat(changesOf("early")).isEmpty();
+	}
+
+	/** THE LAST CHANGE IS THE LAST ONE MADE, and here the clock says otherwise. */
+	@Test
+	void theLastChangeIsTheOneMadeLastAndNotTheOneWithTheLatestClock() throws Exception {
+		change(MAY, "regular", "Decembar", "41", "4900");
+		clock.moveTo(IN_DECEMBER.minusSeconds(60));
+		change(MAY, "regular", "Decembar", "42", "4900");
+
+		assertThat(said(row(standing(), "regular").path("lastChange")))
+				.isEqualTo("2027-12-05T09:59:00Z Probni Probic: Decembar 41.0/4900.0 -> Decembar 42.0/4900.0");
+	}
+
+	/** A save that says what the row says is answered as before and is no change, however the numbers are written. */
+	@ParameterizedTest
+	@CsvSource({"40, 4800", "40.00, 4800.0", "4E1, 48E2"})
+	void aSaveThatChangesNothingIsNotRemembered(String eur, String rsd) throws Exception {
+		change(MAY, "regular", " 1. do 31. decembra ", eur, rsd);
+
+		assertThat(changesOf("regular")).isEmpty();
+	}
+
+	/** A save that was refused changed nothing and is not remembered. */
+	@Test
+	void aRefusedSaveIsNotRemembered() throws Exception {
+		assertThat(change("regular", "41.5", "4900")).isEqualTo(400);
+
+		assertThat(changesOf("regular")).isEmpty();
+	}
+
+	/** THE ACCOUNT GOES AND THE CHANGE STAYS, under the name he had when he made it. */
+	@Test
+	void theChangeOutlivesTheAccountThatMadeIt() throws Exception {
+		change(ANOTHER, "regular", "Decembar", "41", "4900");
+
+		db.sql("update account set last_name = 'Preudata' where email = ?").param(ANOTHER).update();
+		db.sql("delete from account_session where account_id = (select id from account where email = ?)").param(ANOTHER)
+				.update();
+		db.sql("delete from account_admin_right where account_id = (select id from account where email = ?)").param(ANOTHER)
+				.update();
+		assertThat(db.sql("delete from account where email = ?").param(ANOTHER).update()).isOne();
+
+		assertThat(changesOf("regular")).singleElement().asString().contains(" Druga Osoba: ");
+		assertThat(said(row(standing(), "regular").path("lastChange"))).contains(" Druga Osoba: ");
+	}
+
+	/** The history is read with the right over the price list and no other, and of a row there is. */
+	@Test
+	void onlyTheRightOverThePriceListReadsTheHistory() throws Exception {
+		String where = "/api/pricing/regular/changes";
+
+		assertThat(http.perform(get(where)).andReturn().getResponse().getStatus()).isEqualTo(401);
+		assertThat(as(HOLDS_THE_OTHERS, get(where)).getStatus()).isEqualTo(404);
+		assertThat(as("owes", get(where)).getStatus()).isEqualTo(404);
+		assertThat(as(MAY, get(where)).getStatus()).isEqualTo(200);
+		assertThat(as(MAY, get("/api/pricing/nema-ga/changes")).getStatus()).isEqualTo(404);
+	}
+
+	private void change(String who, String key, String label, String eur, String rsd) throws Exception {
+		assertThat(as(who, put("/api/pricing/" + key).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"label\":\"" + label + "\",\"eur\":" + eur + ",\"rsd\":" + rsd + "}")).getStatus()).isEqualTo(200);
+	}
+
+	private List<String> changesOf(String key) throws Exception {
+		MockHttpServletResponse answered = as(MAY, get("/api/pricing/" + key + "/changes"));
+
+		assertThat(answered.getStatus()).isEqualTo(200);
+
+		return StreamSupport.stream(read(answered).spliterator(), false).map(PriceEffectApiTest::said).toList();
+	}
+
+	private static String said(JsonNode change) {
+		assertThat(change.path("before").path("key")).isEqualTo(change.path("after").path("key"));
+
+		return change.path("changedAt").asString() + " " + change.path("changedBy").asString() + ": "
+				+ said(change, "before") + " -> " + said(change, "after");
+	}
+
+	private static String said(JsonNode change, String side) {
+		return change.path(side).path("label").asString() + " " + change.path(side).path("eur") + "/"
+				+ change.path(side).path("rsd");
 	}
 
 	private JsonNode standing() throws Exception {

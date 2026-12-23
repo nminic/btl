@@ -714,6 +714,10 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				"payment.payment_price_row_fk restrict",
 				"payment.payment_recorded_by_fk set null",
 				"place.place_country_fk no action",
+				/* V130. A change of the price list stays when the account that made it goes, under the name written beside
+				   the key; the row it is about is a row of a codebook and is never deleted. */
+				"price_change.price_change_changed_by_fk set null",
+				"price_change.price_change_price_row_fk restrict",
 				"race.race_event_fk cascade",
 				// PDL P21: deleting a member takes his results with him
 				/* V12, i to su dva kljuca koja nose vise od brisanja: idu na (id, gender), pa
