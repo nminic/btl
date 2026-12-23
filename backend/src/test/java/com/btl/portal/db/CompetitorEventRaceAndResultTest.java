@@ -686,6 +686,19 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				"message.message_to_fk cascade",
 				"message_read.message_read_competitor_fk cascade",
 				"message_read.message_read_message_fk cascade",
+				/* V129. A version of a written page is kept for good and an account is not (owner, 23.12.2026: every
+				   published version is kept), so the key goes to null and the name written beside it stays; the draft
+				   belongs to the page and not to whoever saved it last. Nothing else here is ever deleted under what
+				   stands on it. */
+				"page_draft.page_draft_based_on_fk restrict",
+				"page_draft.page_draft_page_fk restrict",
+				"page_draft.page_draft_saved_by_fk set null",
+				"page_version.page_version_page_fk restrict",
+				"page_version.page_version_published_by_fk set null",
+				"page_version.page_version_withdrawn_by_fk set null",
+				"page_version_section.page_version_section_version_fk restrict",
+				"page_version_section_translation.page_version_section_translation_section_fk restrict",
+				"page_version_translation.page_version_translation_version_fk restrict",
 				/* V12. Pitanje ide sa onim ko pita i sa onim koga pita. */
 				"pair_invite.pair_invite_from_fk cascade",
 				"pair_invite.pair_invite_to_fk cascade",

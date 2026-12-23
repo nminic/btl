@@ -1395,7 +1395,14 @@ class RightsAtTheDoorTest {
 						/* 25.11.2026, V112: a team's logo set by the administration is sent as multipart, as a league's mark
 						   is. Its door is measured by `TeamLogoApiTest`, where a moderator over the teams' queue, a moderator
 						   over the leagues and the team's own editor are answered 404. */
-						"TeamLogoApi#setTheLogo is not the handler the dispatcher gives the request the sweeps send");
+						"TeamLogoApi#setTheLogo is not the handler the dispatcher gives the request the sweeps send",
+						/* 23.12.2026, V129: the three writes of a written page's draft take the address of the page, which
+						   is a text and matches no page in the sweeps, and read their body after the page is found. Their
+						   door is measured by `PageWriteApiTest`, where a moderator over the sponsors and a member are
+						   answered 404 at the address of a page there is, in the bytes of an address there is not. */
+						"PageWriteApi#save is a write with no required body and no typed variable",
+						"PageWriteApi#restore is a write with no required body and no typed variable",
+						"PageWriteApi#publish is a write with no required body and no typed variable");
 	}
 
 	/**

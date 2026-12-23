@@ -1,0 +1,331 @@
+package com.btl.portal.domain.page;
+
+import com.btl.portal.domain.page.PageText.Section;
+import com.btl.portal.domain.page.PageText.Words;
+import com.btl.portal.domain.season.SeasonClock;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * WHAT A DRAFT OF A WRITTEN PAGE IS ASKED BEFORE IT IS PUBLISHED.
+ *
+ * <p>Two lists. A <b>refusal</b> is something no reader could make sense of, or something a text may not carry: a drawing
+ * that is missing, an empty section, a link that leads nowhere, HTML. A <b>warning</b> is a fact the writer should have in
+ * front of him, and whether it is one he meant is his to say: a gap in the numbers of the articles, an article whose rule
+ * the portal computes and will go on computing the old way. Nobody else reads the text before it is published (owner,
+ * 23.12.2026), so these are the whole of the check.
+ *
+ * <p><b>What a link may be is one decision with two homes</b>: {@code addressOf} in
+ * {@code frontend/src/components/markdownText.ts} decides what the page DRAWS as a link, and leaves the rest standing as
+ * the words it is; here the same list decides what may be published, so a text never carries a link the page would not
+ * draw. {@code PortalAddressesTest} holds the source of that function to the one this was written from, so widening it and
+ * narrowing it both stop there. The descriptions of the events are not asked anything of the kind on the server.
+ */
+public final class PageDraftChecks {
+
+	/**
+	 * One thing found in a text.
+	 *
+	 * @param what     which, one of the names below
+	 * @param section  the key of the section it stands in, or null where it is about the page
+	 * @param language the language it stands in, or null where it is about both
+	 * @param detail   what exactly: the address, the drawing, the numbers; null where there is nothing to add
+	 */
+	public record Finding(String what, String section, String language, String detail) {
+	}
+
+	/* Refusals. */
+	public static final String THE_TITLE_IS_EMPTY = "theTitleIsEmpty";
+	public static final String THE_PAGE_HAS_NO_SECTIONS = "thePageHasNoSections";
+	public static final String THE_SECTION_IS_EMPTY = "theSectionIsEmpty";
+	public static final String THE_DRAWING_IS_MISSING = "theDrawingIsMissing";
+	public static final String THE_DRAWING_IS_THERE_TWICE = "theDrawingIsThereTwice";
+	public static final String THE_DRAWING_IS_NOT_OF_THIS_PAGE = "theDrawingIsNotOfThisPage";
+	public static final String THE_LINK_IS_NOT_ALLOWED = "theLinkIsNotAllowed";
+	public static final String THE_PORTAL_HAS_NO_SUCH_ADDRESS = "thePortalHasNoSuchAddress";
+	public static final String THE_TEXT_CARRIES_HTML = "theTextCarriesHtml";
+
+	/* Warnings. */
+	public static final String THE_DATE_IS_TYPED_IN_THE_TEXT = "theDateIsTypedInTheText";
+	public static final String THE_ENGLISH_WAS_NOT_REVIEWED = "theEnglishWasNotReviewed";
+	public static final String THE_ARTICLES_ARE_NOT_NUMBERED_IN_ORDER = "theArticlesAreNotNumberedInOrder";
+	public static final String THE_ARTICLE_REFERRED_TO_DOES_NOT_EXIST = "theArticleReferredToDoesNotExist";
+	public static final String THE_PORTAL_COMPUTES_THIS_ARTICLE = "thePortalComputesThisArticle";
+	public static final String THE_RULEBOOK_CHANGES_DURING_ITS_SEASON = "theRulebookChangesDuringItsSeason";
+
+	public static final String THE_RULEBOOK = "pravilnik";
+
+	/** Where in a section its drawing stands: a line that holds nothing else (ADL A7, 21.08.2026). */
+	static final String MARKER = "[[gallery]]";
+
+	/** The drawings each page has to carry, each exactly once. A page that is not here carries none. */
+	static final Map<String, List<String>> DRAWINGS = Map.of(THE_RULEBOOK, List.of("prices", "ducats"));
+
+	/** Words in square brackets with an address in round ones behind them, whatever the address is. Wider than what the
+	 *  page draws as a link, on purpose: a link that is written wrongly is drawn as its own source. Possessive, so a long
+	 *  text after an open bracket is walked and not recursed into. */
+	private static final Pattern A_LINK = Pattern.compile("\\[((?:[^\\]\\\\\\n]|\\\\.)*+)\\]\\(([^)\\n]*)\\)");
+
+	private static final Pattern HTML = Pattern.compile("<[A-Za-z/!?][^<>\\n]*>");
+
+	private static final Pattern A_TYPED_DATE = Pattern.compile("(?mi)^.*(?:poslednja izmena|last amended)\\s*:.*$");
+
+	private static final Pattern AN_ARTICLE = Pattern.compile("(?m)^### (?:Član|Article) (\\d{1,4})\\. (.+)$");
+
+	private static final Pattern A_REFERENCE = Pattern.compile(
+			"(?iu)\\b(?:član(?:a|u|om|ovi|ova|ove|ovima)?|articles?)\\s+(\\d{1,4})", Pattern.UNICODE_CHARACTER_CLASS);
+
+	/**
+	 * The articles whose rule the portal computes, named by what they are about because the numbers move every season.
+	 * Changing their words changes nothing the portal does, which is what the writer is told. Which articles these are
+	 * was read out of the rulebook by the author of this class and not decided by the owner; each has to be an article of
+	 * the text the portal starts from ({@code PageDraftChecksTest}).
+	 */
+	static final List<String> COMPUTED = List.of("Trajanje sezone", "Zatvaranje sezone", "Posle zamrzavanja",
+			"Pravo rangiranja", "Cena i rokovi", "Šta se ne boduje", "Bodovanje", "Prikaz i zaokruživanje", "Vreme",
+			"Uspon i spust", "Granice bodovanja", "Pet kategorija", "Bez tolerancije", "Podela po polu", "Uzrasne kategorije",
+			"Prelazak u stariju kategoriju", "Početnička kategorija", "Rok", "Kako se računa generalni plasman",
+			"Izjednačenje", "Deljenog mesta nema", "Poredak timova", "Promene tima i trkačkog para", "Šta se osvaja");
+
+	/** The one article the rulebook lets change during its season: „U toku sezone se ne menja, osim člana 58”. */
+	static final String MAY_CHANGE_DURING_THE_SEASON = "Sponzorske nagrade";
+
+	private PageDraftChecks() {
+	}
+
+	/** Everything that stops this text from being published as this page. */
+	public static List<Finding> refusals(String slug, PageText text) {
+		List<Finding> found = new ArrayList<>();
+
+		for (String language : PageText.LANGUAGES) {
+			String title = PageText.SERBIAN.equals(language) ? text.title().sr() : text.title().en();
+
+			if (title.isBlank()) {
+				found.add(new Finding(THE_TITLE_IS_EMPTY, null, language, null));
+			}
+
+			addHtml(found, null, language, title);
+		}
+
+		if (text.sections().isEmpty()) {
+			found.add(new Finding(THE_PAGE_HAS_NO_SECTIONS, null, null, null));
+		}
+
+		for (Section section : text.sections()) {
+			for (String language : PageText.LANGUAGES) {
+				Words words = section.in(language);
+
+				if (words.heading().isBlank() || words.body().isBlank()) {
+					found.add(new Finding(THE_SECTION_IS_EMPTY, section.key(), language, null));
+				}
+
+				addHtml(found, section.key(), language, words.heading());
+				addHtml(found, section.key(), language, words.body());
+				addLinks(found, section.key(), language, words.body());
+			}
+		}
+
+		addDrawings(found, slug, text);
+
+		return found;
+	}
+
+	private static void addHtml(List<Finding> found, String key, String language, String words) {
+		Matcher html = HTML.matcher(words);
+
+		if (html.find()) {
+			found.add(new Finding(THE_TEXT_CARRIES_HTML, key, language, html.group()));
+		}
+	}
+
+	private static void addLinks(List<Finding> found, String key, String language, String body) {
+		Matcher link = A_LINK.matcher(body);
+
+		while (link.find()) {
+			String address = link.group(2);
+
+			if (link.group(1).isEmpty() || !isAllowed(address)) {
+				found.add(new Finding(THE_LINK_IS_NOT_ALLOWED, key, language, address));
+			}
+			else if (address.startsWith("/") && !PortalAddresses.has(address)) {
+				found.add(new Finding(THE_PORTAL_HAS_NO_SUCH_ADDRESS, key, language, address));
+			}
+		}
+	}
+
+	/** The closed list of {@code addressOf}: a page of the portal, a mailbox, or a site named with its scheme. */
+	private static boolean isAllowed(String address) {
+		return !address.matches("(?s).*\\s.*") && (address.matches("/(?![/\\\\]).*")
+				|| address.matches("(?:mailto:|https?://).+"));
+	}
+
+	/** A drawing is counted where it is DRAWN: once for a section that names it and carries its mark once. */
+	private static void addDrawings(List<Finding> found, String slug, PageText text) {
+		List<String> wanted = DRAWINGS.getOrDefault(slug, List.of());
+		Map<String, Integer> named = new LinkedHashMap<>();
+		wanted.forEach(drawing -> named.put(drawing, 0));
+
+		for (Section section : text.sections()) {
+			if (section.gallery() != null) {
+				if (!wanted.contains(section.gallery())) {
+					found.add(new Finding(THE_DRAWING_IS_NOT_OF_THIS_PAGE, section.key(), null, section.gallery()));
+				}
+				else if (named.merge(section.gallery(), 1, Integer::sum) > 1) {
+					found.add(new Finding(THE_DRAWING_IS_THERE_TWICE, section.key(), null, section.gallery()));
+				}
+			}
+
+			for (String language : PageText.LANGUAGES) {
+				long marks = section.in(language).body().lines().filter(line -> line.strip().equals(MARKER)).count();
+
+				if (section.gallery() == null && marks > 0) {
+					found.add(new Finding(THE_DRAWING_IS_NOT_OF_THIS_PAGE, section.key(), language, MARKER));
+				}
+				else if (section.gallery() != null && marks == 0) {
+					found.add(new Finding(THE_DRAWING_IS_MISSING, section.key(), language, section.gallery()));
+				}
+				else if (marks > 1) {
+					found.add(new Finding(THE_DRAWING_IS_THERE_TWICE, section.key(), language, section.gallery()));
+				}
+			}
+		}
+
+		named.forEach((drawing, times) -> {
+			if (times == 0) {
+				found.add(new Finding(THE_DRAWING_IS_MISSING, null, null, drawing));
+			}
+		});
+	}
+
+	/**
+	 * What the writer should know before he publishes, none of which stops him.
+	 *
+	 * @param before    the version this text would follow
+	 * @param validFrom the day it would come into force
+	 */
+	public static List<Finding> warnings(String slug, PageText before, PageText text, LocalDate validFrom) {
+		List<Finding> found = new ArrayList<>();
+
+		if (!text.title().sr().equals(before.title().sr()) && text.title().en().equals(before.title().en())) {
+			found.add(new Finding(THE_ENGLISH_WAS_NOT_REVIEWED, null, PageText.ENGLISH, null));
+		}
+
+		for (Section section : text.sections()) {
+			for (String language : PageText.LANGUAGES) {
+				Matcher typed = A_TYPED_DATE.matcher(section.in(language).body());
+
+				if (typed.find()) {
+					found.add(new Finding(THE_DATE_IS_TYPED_IN_THE_TEXT, section.key(), language, typed.group().strip()));
+				}
+			}
+
+			if (!section.englishReviewed()) {
+				found.add(new Finding(THE_ENGLISH_WAS_NOT_REVIEWED, section.key(), PageText.ENGLISH, null));
+			}
+		}
+
+		if (THE_RULEBOOK.equals(slug)) {
+			addArticles(found, before, text, validFrom);
+		}
+
+		return found;
+	}
+
+	private record Article(String section, int number, String title, String words) {
+	}
+
+	/** How many articles this page has. */
+	public static int articlesIn(PageText text) {
+		return articles(text, PageText.SERBIAN).size();
+	}
+
+	private static List<Article> articles(PageText text, String language) {
+		List<Article> articles = new ArrayList<>();
+
+		for (Section section : text.sections()) {
+			String body = section.in(language).body();
+			Matcher heading = AN_ARTICLE.matcher(body);
+			boolean more = heading.find();
+
+			while (more) {
+				int number = Integer.parseInt(heading.group(1));
+				String title = heading.group(2).strip();
+				int from = heading.end();
+
+				more = heading.find();
+				articles.add(new Article(section.key(), number, title,
+						body.substring(from, more ? heading.start() : body.length()).strip()));
+			}
+		}
+
+		return articles;
+	}
+
+	private static void addArticles(List<Finding> found, PageText before, PageText text, LocalDate validFrom) {
+		for (String language : PageText.LANGUAGES) {
+			List<Article> articles = articles(text, language);
+			Set<Integer> numbers = new HashSet<>();
+			int previous = 0;
+
+			for (Article article : articles) {
+				if (article.number() != previous + 1) {
+					found.add(new Finding(THE_ARTICLES_ARE_NOT_NUMBERED_IN_ORDER, article.section(), language,
+							previous + " → " + article.number()));
+				}
+
+				previous = article.number();
+				numbers.add(article.number());
+			}
+
+			for (Section section : text.sections()) {
+				Matcher reference = A_REFERENCE.matcher(section.in(language).body());
+
+				while (reference.find()) {
+					if (!numbers.contains(Integer.valueOf(reference.group(1)))) {
+						found.add(new Finding(THE_ARTICLE_REFERRED_TO_DOES_NOT_EXIST, section.key(), language,
+								reference.group().replaceAll("\\s+", " ")));
+					}
+				}
+			}
+		}
+
+		/* Without the line of the last change in either: that it was taken out is not a change of the article it stood
+		   under. */
+		Map<String, Article> then = byTitle(before.undated().text());
+		Map<String, Article> now = byTitle(text.undated().text());
+		Set<String> changed = new HashSet<>();
+
+		for (Map.Entry<String, Article> article : then.entrySet()) {
+			Article after = now.get(article.getKey());
+
+			if (after == null || !Objects.equals(after.words(), article.getValue().words())) {
+				changed.add(article.getKey());
+			}
+		}
+
+		COMPUTED.stream().filter(changed::contains).forEach(title -> found.add(new Finding(THE_PORTAL_COMPUTES_THIS_ARTICLE,
+				now.containsKey(title) ? now.get(title).section() : null, null, title)));
+
+		now.keySet().stream().filter(title -> !then.containsKey(title)).forEach(changed::add);
+		changed.remove(MAY_CHANGE_DURING_THE_SEASON);
+
+		if (!changed.isEmpty() && validFrom.getYear() >= SeasonClock.FIRST_SEASON && validFrom.getDayOfYear() != 1) {
+			found.add(new Finding(THE_RULEBOOK_CHANGES_DURING_ITS_SEASON, null, null, String.valueOf(validFrom.getYear())));
+		}
+	}
+
+	private static Map<String, Article> byTitle(PageText text) {
+		Map<String, Article> byTitle = new LinkedHashMap<>();
+		articles(text, PageText.SERBIAN).forEach(article -> byTitle.put(article.title(), article));
+		return byTitle;
+	}
+}

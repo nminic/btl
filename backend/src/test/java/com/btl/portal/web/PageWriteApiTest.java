@@ -1,0 +1,789 @@
+package com.btl.portal.web;
+
+import com.btl.portal.TestcontainersConfiguration;
+import com.btl.portal.domain.account.SessionLife;
+import com.btl.portal.domain.token.SecretToken;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+
+/**
+ * THE WRITTEN PAGES AS THEY ARE EDITED ({@link PageWriteApi}): who may, what a draft is, and which version a reader has.
+ *
+ * <p>The postavka keeps apart what could give the same answer from two places. Two editors with different names have the
+ * right, so „who” is never the only one there is; a third moderator has the right over the SPONSORS; the page written
+ * about is the terms of use, never the first and never the only one with a draft; the clock stands on 4 May 2027 at noon
+ * in Belgrade and moves, so the day a thing was done is not the day it is read; and the Serbian and the English of every
+ * text written here are different words.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+@Transactional
+@ExtendWith(OutputCaptureExtension.class)
+class PageWriteApiTest {
+
+	private static final Instant NOON = Instant.parse("2027-05-04T10:00:00Z");
+
+	private static final String TERMS = "uslovi-koriscenja";
+
+	private static final String PRIVACY = "politika-privatnosti";
+
+	private static final String AN_EDITOR = "urednica-strane@primer.rs";
+
+	private static final String ANOTHER_EDITOR = "urednik-strane@primer.rs";
+
+	private static final String OVER_THE_SPONSORS = "sponzori-strane@primer.rs";
+
+	private static final String A_MEMBER = "clan-strane@primer.rs";
+
+	static final class AClockTheCaseMoves extends Clock {
+
+		private Instant now = NOON;
+
+		void moveTo(Instant when) {
+			now = when;
+		}
+
+		@Override
+		public Instant instant() {
+			return now;
+		}
+
+		@Override
+		public ZoneId getZone() {
+			return ZoneOffset.UTC;
+		}
+
+		@Override
+		public Clock withZone(ZoneId zone) {
+			return Clock.fixed(now, zone);
+		}
+	}
+
+	@TestConfiguration(proxyBeanMethods = false)
+	static class TheClockTheseCasesUse {
+
+		@Bean
+		@Primary
+		AClockTheCaseMoves aClockTheCaseMoves() {
+			return new AClockTheCaseMoves();
+		}
+	}
+
+	@Autowired
+	private MockMvc http;
+
+	@Autowired
+	private JdbcClient db;
+
+	@Autowired
+	private ObjectMapper mapper;
+
+	@Autowired
+	private AClockTheCaseMoves clock;
+
+	private final Map<String, String> cookies = new HashMap<>();
+
+	@BeforeEach
+	void theDayAndThePeople() {
+		clock.moveTo(NOON);
+		account(AN_EDITOR, "Jelena", "Urednica", "moderator", "entity:pages");
+		account(ANOTHER_EDITOR, "Marko", "Drugi", "moderator", "entity:pages");
+		account(OVER_THE_SPONSORS, "Ana", "Sponzor", "moderator", "entity:sponsors");
+		account(A_MEMBER, "Petar", "Clan", "competitor", null);
+	}
+
+	private void account(String email, String first, String last, String role, String right) {
+		db.sql("insert into account (first_name, last_name, email, role_id, email_confirmed_at) values (?, ?, ?,"
+						+ " (select id from role where code = ?), timestamptz '2026-09-02 10:00:00+00')")
+				.params(first, last, email, role).update();
+
+		if (right != null) {
+			db.sql("insert into account_admin_right (account_id, right_code) values ((select id from account where email = ?), ?)")
+					.params(email, right).update();
+		}
+
+		SecretToken session = SecretToken.fresh();
+
+		db.sql("insert into account_session (account_id, token_hash, created_at, last_used_at, expires_at)"
+						+ " values ((select id from account where email = ?), ?, ?, ?, ?)")
+				.params(email, session.hash(), Timestamp.from(NOON.minus(Duration.ofDays(1))), Timestamp.from(NOON),
+						Timestamp.from(NOON.plus(SessionLife.LASTS)))
+				.update();
+
+		cookies.put(email, session.secret());
+	}
+
+	private MockHttpServletResponse send(HttpMethod method, String address, Object body, String email) throws Exception {
+		MockHttpServletRequestBuilder asks = request(method, "/api/pages/" + address).with(csrf());
+
+		if (body != null) {
+			asks.contentType(MediaType.APPLICATION_JSON).content(body instanceof String text ? text : escaped(mapper.writeValueAsString(body)));
+		}
+
+		if (email != null) {
+			asks.cookie(new Cookie(SessionCookie.NAME, cookies.get(email)));
+		}
+
+		MockHttpServletResponse answered = http.perform(asks).andReturn().getResponse();
+		answered.setCharacterEncoding("UTF-8");
+
+		return answered;
+	}
+
+	/** As a browser sends half of a pair of surrogates: written out, because UTF-8 has no bytes for it. */
+	private static String escaped(String json) {
+		StringBuilder all = new StringBuilder();
+		json.chars().forEach(one -> all.append(one < 128 ? String.valueOf((char) one) : String.format("\\u%04x", one)));
+		return all.toString();
+	}
+
+	private JsonNode answer(int status, HttpMethod method, String address, Object body, String email) throws Exception {
+		MockHttpServletResponse answered = send(method, address, body, email);
+
+		assertThat(answered.getStatus()).as("%s %s answered %s", method, address, answered.getContentAsString()).isEqualTo(status);
+
+		return answered.getContentAsString().isEmpty() ? mapper.nullNode() : mapper.readTree(answered.getContentAsString());
+	}
+
+	private ObjectNode draftOf(String slug) throws Exception {
+		return (ObjectNode) answer(200, HttpMethod.GET, slug + "/draft", null, AN_EDITOR);
+	}
+
+	/** The state as the screen would send it back: the same fields, and nothing it was only told. */
+	private ObjectNode form(JsonNode state) {
+		ObjectNode form = mapper.createObjectNode();
+		form.set("revision", state.path("revision"));
+		form.set("basedOn", state.path("basedOn"));
+		form.set("title", state.path("title").deepCopy());
+		form.set("sections", state.path("sections").deepCopy());
+		return form;
+	}
+
+	private static void write(ObjectNode form, int section, String language, String body) {
+		((ObjectNode) form.path("sections").get(section).path(language)).put("body", body);
+	}
+
+	private JsonNode saved(String slug, ObjectNode form, String email) throws Exception {
+		return answer(200, HttpMethod.PUT, slug + "/draft", form, email);
+	}
+
+	/** Saves a draft whose second section says this in Serbian and in English. */
+	private JsonNode savedSaying(String slug, String sr, String en) throws Exception {
+		ObjectNode form = form(draftOf(slug));
+		write(form, 1, "sr", sr);
+		write(form, 1, "en", en);
+		return saved(slug, form, AN_EDITOR);
+	}
+
+	private ObjectNode publication(JsonNode state, String validFrom) {
+		return mapper.createObjectNode().put("revision", state.path("revision").asLong()).put("validFrom", validFrom);
+	}
+
+	private JsonNode published(String slug, JsonNode state, String validFrom) throws Exception {
+		return answer(200, HttpMethod.POST, slug + "/versions", publication(state, validFrom), AN_EDITOR);
+	}
+
+	private String whatAVisitorReads(String language) throws Exception {
+		return http.perform(request(HttpMethod.GET, "/api/pages").param("lang", language)).andReturn().getResponse()
+				.getContentAsString(StandardCharsets.UTF_8);
+	}
+
+	private static List<String> texts(JsonNode array, String field) {
+		List<String> all = new ArrayList<>();
+		array.forEach(one -> all.add(one.path(field).asString()));
+		return all;
+	}
+
+	@ParameterizedTest
+	@CsvSource({"GET,standing", "GET,uslovi-koriscenja/draft", "PUT,uslovi-koriscenja/draft",
+			"DELETE,uslovi-koriscenja/draft/{revision}", "POST,uslovi-koriscenja/draft/restored",
+			"GET,uslovi-koriscenja/versions", "GET,uslovi-koriscenja/versions/1", "POST,uslovi-koriscenja/versions",
+			"DELETE,uslovi-koriscenja/versions/1"})
+	void onlySomebodyWithTheRightOverThePagesIsAnswered(String method, String address) throws Exception {
+		JsonNode state = savedSaying(TERMS, "Tajna rečenica nacrta", "The secret sentence of the draft");
+		String asked = address.replace("{revision}", state.path("revision").asString());
+		HttpMethod verb = HttpMethod.valueOf(method);
+		Object body = verb == HttpMethod.PUT || verb == HttpMethod.POST ? "{" : null;
+
+		assertThat(send(verb, asked, body, null).getStatus()).isEqualTo(401);
+
+		MockHttpServletResponse nowhere = send(verb, "nema-takve-strane/" + asked, body, AN_EDITOR);
+		assertThat(nowhere.getStatus()).isEqualTo(404);
+
+		for (String without : List.of(A_MEMBER, OVER_THE_SPONSORS)) {
+			MockHttpServletResponse refused = send(verb, asked, body, without);
+
+			assertThat(refused.getStatus()).as(without).isEqualTo(404);
+			assertThat(refused.getContentAsString()).as("the refusal tells an address that is there from one that is not")
+					.isEqualTo(nowhere.getContentAsString());
+		}
+
+		assertThat(send(verb, asked, body, AN_EDITOR).getStatus()).isNotIn(401, 404);
+	}
+
+	@ParameterizedTest
+	@CsvSource({"GET,/draft", "PUT,/draft", "DELETE,/draft/1", "POST,/draft/restored", "GET,/versions", "GET,/versions/1",
+			"POST,/versions", "DELETE,/versions/1"})
+	void aPageThatIsNotThereIsNotFound(String method, String address) throws Exception {
+		HttpMethod verb = HttpMethod.valueOf(method);
+
+		answer(404, verb, "nema-takve-strane" + address, verb == HttpMethod.PUT || verb == HttpMethod.POST ? "{" : null, AN_EDITOR);
+	}
+
+	@Test
+	void aDraftBeginsWhereTheVersionInForceStandsWithoutTheLineOfItsLastChange() throws Exception {
+		JsonNode state = draftOf(TERMS);
+		JsonNode version = answer(200, HttpMethod.GET, TERMS + "/versions/1", null, AN_EDITOR);
+		String sr = version.path("sections").get(10).path("sr").path("body").asString();
+		String en = version.path("sections").get(10).path("en").path("body").asString();
+
+		assertThat(state.path("revision").asLong()).isZero();
+		assertThat(state.path("basedOn").asInt()).isEqualTo(1);
+		assertThat(state.path("latest").asInt()).isEqualTo(1);
+		assertThat(state.path("savedAt").isNull() && state.path("savedBy").isNull()).isTrue();
+		assertThat(state.path("title")).isEqualTo(version.path("title"));
+		assertThat(sr).endsWith("Poslednja izmena: 21.11.2026.");
+		assertThat(state.path("sections").get(10).path("sr").path("body").asString())
+				.isEqualTo(sr.replace("Poslednja izmena: 21.11.2026.", "").stripTrailing());
+		assertThat(state.path("sections").get(10).path("en").path("body").asString())
+				.isEqualTo(en.replace("Last amended: 21.11.2026.", "").stripTrailing()).isNotEqualTo(en);
+		assertThat(texts(state.path("datesTakenOut"), "line"))
+				.containsExactly("Poslednja izmena: 21.11.2026.", "Last amended: 21.11.2026.");
+		assertThat(texts(state.path("changes"), "section")).containsExactly("s11");
+		assertThat(state.path("refusals")).isEmpty();
+		assertThat(state.path("warnings")).isEmpty();
+	}
+
+	/** Every page as the migrations left it can be drafted and published again as it stands. */
+	@ParameterizedTest
+	@ValueSource(strings = {"politika-privatnosti", "uslovi-koriscenja", "rec-predsednika", "pravilnik"})
+	void nothingInThePagesOfTodayStopsThemFromBeingPublished(String slug) throws Exception {
+		JsonNode state = draftOf(slug);
+
+		assertThat(state.path("refusals")).isEmpty();
+		assertThat(state.path("warnings")).isEmpty();
+	}
+
+	@Test
+	void aDraftIsSavedUnderTheNameOfWhoeverSavedItAndNoVisitorReadsAWordOfIt() throws Exception {
+		String before = whatAVisitorReads("sr");
+		String english = whatAVisitorReads("en");
+		savedSaying(PRIVACY, "Nešto na drugoj strani", "Something on the other page");
+		ObjectNode form = form(draftOf(TERMS));
+		write(form, 1, "sr", "Prvi red\r\ndrugi\rtreći");
+		write(form, 1, "en", "Tajno");
+		((ObjectNode) form.path("title")).put("sr", "Uslovi\nu dva reda");
+		clock.moveTo(NOON.plusSeconds(90));
+
+		JsonNode state = saved(TERMS, form, ANOTHER_EDITOR);
+
+		assertThat(state).isEqualTo(draftOf(TERMS));
+		assertThat(state.path("savedBy").asString()).isEqualTo("Marko Drugi");
+		assertThat(state.path("savedAt").asString()).isEqualTo("2027-05-04T10:01:30Z");
+		assertThat(state.path("revision").asLong()).isPositive();
+		assertThat(state.path("sections").get(1).path("sr").path("body").asString()).isEqualTo("Prvi red\ndrugi\ntreći");
+		assertThat(state.path("title").path("sr").asString()).isEqualTo("Uslovi u dva reda");
+		assertThat(texts(state.path("changes"), "section")).containsExactly("s2", "s11");
+		assertThat(whatAVisitorReads("sr")).isEqualTo(before);
+		assertThat(whatAVisitorReads("en")).isEqualTo(english);
+	}
+
+	/** One editor with the page open on two devices, and two editors: the second to save is told, and nothing is lost. */
+	@ParameterizedTest
+	@ValueSource(strings = {AN_EDITOR, ANOTHER_EDITOR})
+	void aSaveFromADraftThatHasMovedOnIsRefusedAndSaysWhereItIs(String second) throws Exception {
+		ObjectNode onOneDevice = form(draftOf(TERMS));
+		ObjectNode onTheOther = onOneDevice.deepCopy();
+		write(onOneDevice, 1, "sr", "Sa prvog uređaja");
+		write(onTheOther, 1, "sr", "Sa drugog uređaja");
+
+		JsonNode first = saved(TERMS, onOneDevice, AN_EDITOR);
+		JsonNode refused = answer(409, HttpMethod.PUT, TERMS + "/draft", onTheOther, second);
+
+		assertThat(refused.path("reason").asString()).isEqualTo("theDraftHasMovedOn");
+		assertThat(refused.path("revision")).isEqualTo(first.path("revision"));
+		assertThat(refused.path("latest").asInt()).isEqualTo(1);
+		assertThat(draftOf(TERMS)).isEqualTo(first);
+
+		onTheOther.set("revision", refused.path("revision"));
+		JsonNode again = saved(TERMS, onTheOther, second);
+
+		assertThat(again.path("sections").get(1).path("sr").path("body").asString()).isEqualTo("Sa drugog uređaja");
+		assertThat(again.path("revision").asLong()).isGreaterThan(first.path("revision").asLong());
+	}
+
+	@Test
+	void aRevisionOfADraftThatWasPublishedIsNeverTheRevisionOfTheNextOne() throws Exception {
+		JsonNode first = savedSaying(TERMS, "Prvi", "First");
+		published(TERMS, first, null);
+		JsonNode second = savedSaying(TERMS, "Drugi", "Second");
+
+		assertThat(second.path("revision").asLong()).isGreaterThan(first.path("revision").asLong());
+		assertThat(answer(409, HttpMethod.PUT, TERMS + "/draft", form(first), AN_EDITOR).path("latest").asInt()).isEqualTo(2);
+		assertThat(answer(409, HttpMethod.POST, TERMS + "/versions", publication(first, null), AN_EDITOR).path("reason").asString())
+				.isEqualTo("theDraftHasMovedOn");
+		assertThat(answer(409, HttpMethod.DELETE, TERMS + "/draft/" + first.path("revision"), null, AN_EDITOR)
+				.path("revision")).isEqualTo(second.path("revision"));
+	}
+
+	@Test
+	void whatIsPublishedIsReadAtOnceInBothLanguagesAndTheVersionBeforeItStaysAsItWas() throws Exception {
+		JsonNode one = answer(200, HttpMethod.GET, TERMS + "/versions/1", null, AN_EDITOR);
+		savedSaying(PRIVACY, "Nacrt druge strane", "The draft of the other page");
+		JsonNode state = savedSaying(TERMS, "Nova rečenica", "A new sentence");
+		clock.moveTo(NOON.plusSeconds(3600));
+		ObjectNode publication = publication(state, null).put("note", "  Ispravka u tački 2 ").put("material", true);
+
+		JsonNode answered = answer(200, HttpMethod.POST, TERMS + "/versions", publication, ANOTHER_EDITOR);
+
+		assertThat(answered.path("number").asInt()).isEqualTo(2);
+		assertThat(answered.path("validFrom").asString()).isEqualTo("2027-05-04");
+		assertThat(whatAVisitorReads("sr")).contains("Nova rečenica").doesNotContain("Poslednja izmena: 21.11.2026.")
+				.doesNotContain("Nacrt druge strane").doesNotContain("Ispravka u");
+		assertThat(whatAVisitorReads("en")).contains("A new sentence").doesNotContain("Nova rečenica");
+
+		JsonNode all = answer(200, HttpMethod.GET, TERMS + "/versions", null, AN_EDITOR);
+		assertThat(texts(all, "number")).containsExactly("2", "1");
+		assertThat(texts(all, "standing")).containsExactly("inForce", "past");
+		assertThat(all.get(0).path("publishedBy").asString()).isEqualTo("Marko Drugi");
+		assertThat(all.get(0).path("publishedAt").asString()).isEqualTo("2027-05-04T11:00:00Z");
+		assertThat(all.get(0).path("note").asString()).isEqualTo("Ispravka u tački 2");
+		assertThat(all.get(0).path("material").asBoolean()).isTrue();
+		assertThat(all.get(1).path("validFrom").isNull() && all.get(1).path("publishedBy").isNull()).isTrue();
+
+		JsonNode oneAfter = answer(200, HttpMethod.GET, TERMS + "/versions/1", null, AN_EDITOR);
+		assertThat(oneAfter.path("sections")).isEqualTo(one.path("sections"));
+		assertThat(oneAfter.path("title")).isEqualTo(one.path("title"));
+		assertThat(answer(200, HttpMethod.GET, TERMS + "/versions/2", null, AN_EDITOR).path("sections"))
+				.isEqualTo(state.path("sections"));
+
+		JsonNode next = draftOf(TERMS);
+		assertThat(next.path("revision").asLong()).as("the page has no draft after it was published").isZero();
+		assertThat(next.path("basedOn").asInt()).isEqualTo(2);
+		assertThat(next.path("changes")).isEmpty();
+		assertThat(next.path("datesTakenOut")).isEmpty();
+		assertThat(draftOf(PRIVACY).path("revision").asLong()).as("and the draft of the other page stands").isPositive();
+	}
+
+	@Test
+	void aScheduledVersionComesIntoForceAtMidnightInBelgrade() throws Exception {
+		published(TERMS, savedSaying(TERMS, "Od prvog juna", "From the first of June"), "2027-06-01");
+
+		assertThat(whatAVisitorReads("sr")).doesNotContain("Od prvog juna");
+		assertThat(draftOf(TERMS).path("sections").get(1).path("sr").path("body").asString())
+				.as("a draft begins from the last version, and not from the one in force").isEqualTo("Od prvog juna");
+		assertThat(texts(answer(200, HttpMethod.GET, TERMS + "/versions", null, AN_EDITOR), "standing"))
+				.containsExactly("scheduled", "inForce");
+
+		clock.moveTo(Instant.parse("2027-05-31T21:59:59Z"));
+		assertThat(whatAVisitorReads("sr")).doesNotContain("Od prvog juna");
+
+		clock.moveTo(Instant.parse("2027-05-31T22:00:00Z"));
+		assertThat(whatAVisitorReads("sr")).contains("Od prvog juna");
+		assertThat(texts(answer(200, HttpMethod.GET, TERMS + "/versions", null, AN_EDITOR), "standing"))
+				.containsExactly("inForce", "past");
+	}
+
+	@Test
+	void aVersionDoesNotComeBeforeOneThatIsScheduledAndMayComeWithItOrAfter() throws Exception {
+		published(TERMS, savedSaying(TERMS, "Od prvog juna", "From the first of June"), "2027-06-01");
+		JsonNode state = savedSaying(TERMS, "Hitno", "Urgent");
+
+		JsonNode refused = answer(409, HttpMethod.POST, TERMS + "/versions", publication(state, "2027-05-31"), AN_EDITOR);
+		assertThat(refused.path("reason").asString()).isEqualTo("aLaterVersionIsScheduled");
+		assertThat(refused.path("latest").asInt()).isEqualTo(2);
+		assertThat(refused.path("validFrom").asString()).isEqualTo("2027-06-01");
+		assertThat(draftOf(TERMS)).as("a refusal leaves the draft as it was").isEqualTo(state);
+
+		published(TERMS, state, "2027-06-01");
+		clock.moveTo(Instant.parse("2027-06-01T10:00:00Z"));
+		assertThat(whatAVisitorReads("sr")).contains("Hitno").doesNotContain("Od prvog juna");
+	}
+
+	@Test
+	void aScheduledVersionIsWithdrawnItsNumberIsNotUsedAgainAndTheTextInForceStands() throws Exception {
+		String before = whatAVisitorReads("sr");
+		published(TERMS, savedSaying(TERMS, "Od prvog juna", "From the first of June"), "2027-06-01");
+		JsonNode behind = savedSaying(TERMS, "Posle nje", "After it");
+		clock.moveTo(NOON.plusSeconds(60));
+
+		answer(204, HttpMethod.DELETE, TERMS + "/versions/2", null, ANOTHER_EDITOR);
+
+		JsonNode all = answer(200, HttpMethod.GET, TERMS + "/versions", null, AN_EDITOR);
+		assertThat(texts(all, "standing")).containsExactly("withdrawn", "inForce");
+		assertThat(all.get(0).path("withdrawnBy").asString()).isEqualTo("Marko Drugi");
+		assertThat(all.get(0).path("withdrawnAt").asString()).isEqualTo("2027-05-04T10:01:00Z");
+		assertThat(all.get(0).path("publishedBy").asString()).isEqualTo("Jelena Urednica");
+		answer(404, HttpMethod.DELETE, TERMS + "/versions/2", null, AN_EDITOR);
+		answer(404, HttpMethod.DELETE, TERMS + "/versions/9", null, AN_EDITOR);
+
+		JsonNode refused = answer(409, HttpMethod.POST, TERMS + "/versions", publication(behind, null), AN_EDITOR);
+		assertThat(refused.path("reason").asString()).isEqualTo("thereIsAnotherLatestVersion");
+		assertThat(refused.path("latest").asInt()).isEqualTo(1);
+		assertThat(refused.path("revision")).isEqualTo(behind.path("revision"));
+
+		clock.moveTo(Instant.parse("2027-06-01T10:00:00Z"));
+		assertThat(whatAVisitorReads("sr")).as("its day came and it did not come into force").isEqualTo(before);
+
+		ObjectNode broughtUp = form(behind);
+		broughtUp.put("basedOn", 1);
+		assertThat(published(TERMS, saved(TERMS, broughtUp, AN_EDITOR), null).path("number").asInt()).isEqualTo(3);
+	}
+
+	@Test
+	void aVersionInForceAPastOneAndOneThatALaterOneWasWrittenFromAreNotWithdrawn() throws Exception {
+		published(TERMS, savedSaying(TERMS, "Drugi", "Second"), null);
+		published(TERMS, savedSaying(TERMS, "Treći", "Third"), "2027-06-01");
+		published(TERMS, savedSaying(TERMS, "Četvrti", "Fourth"), "2027-07-01");
+
+		for (int number : List.of(1, 2)) {
+			JsonNode refused = answer(409, HttpMethod.DELETE, TERMS + "/versions/" + number, null, AN_EDITOR);
+			assertThat(refused.path("reason").asString()).isEqualTo("theVersionIsInForce");
+			assertThat(refused.path("latest").asInt()).isEqualTo(number);
+		}
+
+		JsonNode refused = answer(409, HttpMethod.DELETE, TERMS + "/versions/3", null, AN_EDITOR);
+		assertThat(refused.path("reason").asString()).isEqualTo("aLaterVersionIsScheduled");
+		assertThat(refused.path("latest").asInt()).isEqualTo(4);
+
+		answer(204, HttpMethod.DELETE, TERMS + "/versions/4", null, AN_EDITOR);
+		answer(204, HttpMethod.DELETE, TERMS + "/versions/3", null, AN_EDITOR);
+	}
+
+	@Test
+	void aDraftWrittenFromAVersionThatIsNoLongerTheLastIsKeptAndNotPublished() throws Exception {
+		ObjectNode early = form(draftOf(TERMS));
+		published(TERMS, savedSaying(TERMS, "Objavljeno u međuvremenu", "Published meanwhile"), null);
+		write(early, 1, "sr", "Pisano ranije");
+
+		JsonNode kept = saved(TERMS, early, ANOTHER_EDITOR);
+
+		assertThat(kept.path("basedOn").asInt()).isEqualTo(1);
+		assertThat(kept.path("latest").asInt()).isEqualTo(2);
+		JsonNode refused = answer(409, HttpMethod.POST, TERMS + "/versions", publication(kept, null), AN_EDITOR);
+		assertThat(refused.path("reason").asString()).isEqualTo("thereIsAnotherLatestVersion");
+		assertThat(refused.path("latest").asInt()).isEqualTo(2);
+		assertThat(whatAVisitorReads("sr")).contains("Objavljeno u međuvremenu");
+	}
+
+	@ParameterizedTest
+	@CsvSource(nullValues = "-", value = {"2027-05-03,theDayHasPassed", "2028-05-05,theDayIsTooFar", "2028-05-04,-", "2027-05-04,-"})
+	void theDayIsTodayOrOneWithinAYear(String day, String reason) throws Exception {
+		JsonNode state = savedSaying(TERMS, "Tekst", "Text");
+		JsonNode answered = answer(reason == null ? 200 : 400, HttpMethod.POST, TERMS + "/versions", publication(state, day), AN_EDITOR);
+
+		assertThat(answered.path("reason").asString("-")).isEqualTo(reason == null ? "-" : reason);
+	}
+
+	@Test
+	void theDayIsTheOneInBelgradeAndNotTheOneOfTheServer() throws Exception {
+		JsonNode state = savedSaying(TERMS, "Tekst", "Text");
+		clock.moveTo(Instant.parse("2027-05-04T22:30:00Z"));
+
+		assertThat(answer(400, HttpMethod.POST, TERMS + "/versions", publication(state, "2027-05-04"), AN_EDITOR)
+				.path("reason").asString()).isEqualTo("theDayHasPassed");
+		assertThat(published(TERMS, state, null).path("validFrom").asString()).isEqualTo("2027-05-05");
+	}
+
+	@Test
+	void aPublicationIsNotTakenWithoutARevisionADraftAReadableBodyOrAShortNote() throws Exception {
+		assertThat(answer(409, HttpMethod.POST, TERMS + "/versions", "{\"revision\":0}", AN_EDITOR).path("reason").asString())
+				.as("there is no draft to publish").isEqualTo("theDraftHasMovedOn");
+
+		JsonNode state = savedSaying(TERMS, "Tekst", "Text");
+
+		for (Object body : List.of("{", "{}", publication(state, "sutra"), publication(state, null).put("note", "\ud83d"))) {
+			assertThat(answer(400, HttpMethod.POST, TERMS + "/versions", body, AN_EDITOR).path("reason").asString())
+					.isEqualTo("theFormIsNotComplete");
+		}
+
+		assertThat(answer(400, HttpMethod.POST, TERMS + "/versions", publication(state, null).put("note", "š".repeat(301)), AN_EDITOR)
+				.path("reason").asString()).isEqualTo("theNoteIsTooLong");
+		answer(200, HttpMethod.POST, TERMS + "/versions", publication(state, null).put("note", "š".repeat(300)), AN_EDITOR);
+	}
+
+	@Test
+	void aBlankNoteIsNoNote() throws Exception {
+		answer(200, HttpMethod.POST, TERMS + "/versions", publication(savedSaying(TERMS, "Tekst", "Text"), null).put("note", " "), AN_EDITOR);
+
+		JsonNode version = answer(200, HttpMethod.GET, TERMS + "/versions", null, AN_EDITOR).get(0);
+		assertThat(version.path("note").isNull()).isTrue();
+		assertThat(version.path("material").asBoolean()).isFalse();
+	}
+
+	@Test
+	void aTextThatCannotStandOnThePageIsKeptAsADraftAndRefusedWhenItIsPublished() throws Exception {
+		JsonNode state = savedSaying(TERMS, "Vidi [ovo](javascript:alert)", "Text <img src=x>");
+
+		assertThat(texts(state.path("refusals"), "what")).containsExactly("theLinkIsNotAllowed", "theTextCarriesHtml");
+
+		JsonNode refused = answer(400, HttpMethod.POST, TERMS + "/versions", publication(state, null), AN_EDITOR);
+		assertThat(refused.path("reason").asString()).isEqualTo("theDraftCannotBePublished");
+		assertThat(refused.path("refusals")).isEqualTo(state.path("refusals"));
+		assertThat(refused.path("refusals").get(0).path("section").asString()).isEqualTo("s2");
+		assertThat(draftOf(TERMS)).isEqualTo(state);
+	}
+
+	@Test
+	void theSameTextIsNotPublishedAgain() throws Exception {
+		JsonNode untouched = saved(TERMS, form(draftOf(TERMS)), AN_EDITOR);
+		assertThat(answer(400, HttpMethod.POST, TERMS + "/versions", publication(untouched, null), AN_EDITOR).path("reason").asString())
+				.as("a draft that only lost the line of its last change").isEqualTo("nothingIsDifferent");
+
+		published(TERMS, savedSaying(TERMS, "Tekst", "Text"), null);
+
+		JsonNode state = saved(TERMS, form(draftOf(TERMS)), AN_EDITOR);
+
+		assertThat(answer(400, HttpMethod.POST, TERMS + "/versions", publication(state, null), AN_EDITOR).path("reason").asString())
+				.isEqualTo("nothingIsDifferent");
+	}
+
+	@Test
+	void theRulebookWarnsForTheDayItIsPublishedForAndForTheDayItIsAskedAbout() throws Exception {
+		ObjectNode form = form(draftOf("pravilnik"));
+		write(form, 0, "sr", form.path("sections").get(0).path("sr").path("body").asString() + "\n\nJoš jedna rečenica.");
+		write(form, 0, "en", form.path("sections").get(0).path("en").path("body").asString() + "\n\nOne more sentence.");
+		JsonNode state = saved("pravilnik", form, AN_EDITOR);
+
+		assertThat(texts(state.path("warnings"), "what")).contains("theRulebookChangesDuringItsSeason");
+		assertThat(texts(answer(200, HttpMethod.GET, "pravilnik/draft?validFrom=2028-01-01", null, AN_EDITOR).path("warnings"), "what"))
+				.doesNotContain("theRulebookChangesDuringItsSeason");
+		assertThat(texts(published("pravilnik", state, "2028-01-01").path("warnings"), "what"))
+				.doesNotContain("theRulebookChangesDuringItsSeason");
+	}
+
+	@Test
+	void theEnglishNobodyReadAgainIsWrittenIntoTheVersionAndSoIsWhoTranslatedIt() throws Exception {
+		ObjectNode form = form(draftOf(TERMS));
+		write(form, 1, "sr", "Samo srpski");
+		write(form, 2, "sr", "Prevedeno mašinski");
+		write(form, 2, "en", "Translated by a machine");
+		((ObjectNode) form.path("sections").get(2)).put("englishOrigin", "machine");
+		((ObjectNode) form.path("sections").get(3)).put("englishOrigin", "somebody");
+		JsonNode state = saved(TERMS, form, AN_EDITOR);
+
+		assertThat(texts(state.path("warnings"), "what")).containsExactly("theEnglishWasNotReviewed");
+		assertThat(state.path("warnings").get(0).path("section").asString()).isEqualTo("s2");
+		published(TERMS, state, null);
+
+		assertThat(db.sql("select s.key || ' ' || t.follows_original || ' ' || t.origin from page_version_section_translation t"
+						+ " join page_version_section s on s.id = t.section_id join page_version v on v.id = s.version_id"
+						+ " where v.number = 2 and s.position < 5 order by s.position").query(String.class).list())
+				.containsExactly("s1 true person", "s2 false person", "s3 true machine", "s4 true person");
+		assertThat(draftOf(TERMS).path("sections").get(1).path("englishReviewed").asBoolean())
+				.as("and the next draft begins with what the version knows").isFalse();
+	}
+
+	@Test
+	void anEarlierVersionIsRestoredIntoTheDraftWithoutItsDateAndNothingIsPublished() throws Exception {
+		JsonNode first = answer(200, HttpMethod.GET, TERMS + "/versions/1", null, AN_EDITOR);
+		published(TERMS, savedSaying(TERMS, "Drugi", "Second"), null);
+		String before = whatAVisitorReads("sr");
+		ObjectNode asked = mapper.createObjectNode().put("number", 1).put("revision", 0);
+
+		JsonNode restored = answer(200, HttpMethod.POST, TERMS + "/draft/restored", asked, ANOTHER_EDITOR);
+
+		assertThat(restored.path("basedOn").asInt()).as("compared with the last version, which it would follow").isEqualTo(2);
+		assertThat(restored.path("sections").get(1)).isEqualTo(first.path("sections").get(1));
+		assertThat(texts(restored.path("datesTakenOut"), "line"))
+				.containsExactly("Poslednja izmena: 21.11.2026.", "Last amended: 21.11.2026.");
+		assertThat(texts(restored.path("changes"), "section")).containsExactly("s2");
+		assertThat(restored.path("savedBy").asString()).isEqualTo("Marko Drugi");
+		assertThat(whatAVisitorReads("sr")).isEqualTo(before);
+
+		JsonNode refused = answer(409, HttpMethod.POST, TERMS + "/draft/restored", asked, AN_EDITOR);
+		assertThat(refused.path("reason").asString()).as("the draft that stands is not thrown away unseen").isEqualTo("theDraftHasMovedOn");
+		answer(404, HttpMethod.POST, TERMS + "/draft/restored", "{\"number\":7,\"revision\":0}", AN_EDITOR);
+
+		for (String body : List.of("{", "{\"number\":1}", "{\"revision\":0}")) {
+			assertThat(answer(400, HttpMethod.POST, TERMS + "/draft/restored", body, AN_EDITOR).path("reason").asString())
+					.isEqualTo("theFormIsNotComplete");
+		}
+
+		assertThat(published(TERMS, restored, null).path("number").asInt()).isEqualTo(3);
+	}
+
+	@Test
+	void aDraftIsThrownAwayAndTheOtherPagesDraftIsNot() throws Exception {
+		JsonNode other = savedSaying(PRIVACY, "Drugi nacrt", "The other draft");
+		JsonNode state = savedSaying(TERMS, "Nacrt", "Draft");
+
+		answer(204, HttpMethod.DELETE, TERMS + "/draft/" + state.path("revision"), null, AN_EDITOR);
+
+		assertThat(draftOf(TERMS).path("revision").asLong()).isZero();
+		assertThat(draftOf(PRIVACY)).isEqualTo(other);
+		answer(404, HttpMethod.DELETE, TERMS + "/draft/" + state.path("revision"), null, AN_EDITOR);
+	}
+
+	@Test
+	void theDraftOfSomebodyWhoLostTheRightOrTheAccountIsFinishedByAnother() throws Exception {
+		JsonNode state = savedSaying(TERMS, "Započela Jelena", "Begun by Jelena");
+		db.sql("delete from account_admin_right where account_id = (select id from account where email = ?)").param(AN_EDITOR).update();
+
+		answer(404, HttpMethod.GET, TERMS + "/draft", null, AN_EDITOR);
+		assertThat(answer(200, HttpMethod.GET, TERMS + "/draft", null, ANOTHER_EDITOR)).isEqualTo(state);
+
+		db.sql("delete from account_session where account_id = (select id from account where email = ?)").param(AN_EDITOR).update();
+		db.sql("delete from account where email = ?").param(AN_EDITOR).update();
+
+		assertThat(answer(200, HttpMethod.GET, TERMS + "/draft", null, ANOTHER_EDITOR)).isEqualTo(state);
+		answer(200, HttpMethod.POST, TERMS + "/versions", publication(state, null), ANOTHER_EDITOR);
+		assertThat(whatAVisitorReads("sr")).contains("Započela Jelena");
+		assertThat(answer(200, HttpMethod.GET, TERMS + "/versions", null, ANOTHER_EDITOR).get(0).path("publishedBy").asString())
+				.isEqualTo("Marko Drugi");
+	}
+
+	@Test
+	void theFourPagesSayHowEachOfThemStands() throws Exception {
+		published(TERMS, savedSaying(TERMS, "Od juna", "From June"), "2027-06-01");
+		ObjectNode form = form(draftOf(PRIVACY));
+		write(form, 0, "sr", "Samo srpski");
+		write(form, 1, "sr", "I ovde");
+		JsonNode draft = saved(PRIVACY, form, ANOTHER_EDITOR);
+
+		JsonNode standing = answer(200, HttpMethod.GET, "standing", null, AN_EDITOR);
+
+		assertThat(texts(standing, "slug")).containsExactly(PRIVACY, TERMS, "rec-predsednika", "pravilnik");
+		assertThat(standing.get(3).path("articles").asInt()).isEqualTo(68);
+		assertThat(standing.get(3).path("sections").asInt()).isEqualTo(19);
+		assertThat(standing.get(3).path("title").asString()).isEqualTo("Opšti pravilnik Balkanske trkačke lige za sezonu 2027");
+		assertThat(standing.get(3).path("draft").isNull() && standing.get(3).path("scheduled").isNull()).isTrue();
+		assertThat(standing.get(1).path("inForce").path("number").asInt()).isEqualTo(1);
+		assertThat(standing.get(1).path("scheduled").path("number").asInt()).isEqualTo(2);
+		assertThat(standing.get(1).path("scheduled").path("validFrom").asString()).isEqualTo("2027-06-01");
+		assertThat(standing.get(1).path("draft").isNull()).isTrue();
+
+		JsonNode brief = standing.get(0).path("draft");
+		assertThat(brief.path("revision")).isEqualTo(draft.path("revision"));
+		assertThat(brief.path("savedBy").asString()).isEqualTo("Marko Drugi");
+		assertThat(brief.path("changed").asInt()).as("the two that were written and the one that lost its date").isEqualTo(3);
+		assertThat(brief.path("englishToReview").asInt()).isEqualTo(2);
+		assertThat(brief.path("behind").asBoolean()).isFalse();
+
+		published(TERMS, savedSaying(TERMS, "Od jula", "From July"), "2027-07-01");
+		ObjectNode old = form(draftOf(TERMS));
+		old.put("basedOn", 1);
+		saved(TERMS, old, AN_EDITOR);
+		assertThat(answer(200, HttpMethod.GET, "standing", null, AN_EDITOR).get(1).path("draft").path("behind").asBoolean()).isTrue();
+	}
+
+	private void refused(String reason, Consumer<ObjectNode> broken) throws Exception {
+		ObjectNode form = form(draftOf(TERMS));
+		broken.accept(form);
+
+		assertThat(answer(400, HttpMethod.PUT, TERMS + "/draft", form, AN_EDITOR).path("reason").asString()).isEqualTo(reason);
+		assertThat(draftOf(TERMS).path("revision").asLong()).as("nothing was saved").isZero();
+	}
+
+	private static ObjectNode second(ObjectNode form) {
+		return (ObjectNode) form.path("sections").get(1);
+	}
+
+	@Test
+	void aBodyThatIsNotADraftIsRefused(CapturedOutput output) throws Exception {
+		String incomplete = "theFormIsNotComplete";
+
+		assertThat(answer(400, HttpMethod.PUT, TERMS + "/draft", "{", AN_EDITOR).path("reason").asString()).isEqualTo(incomplete);
+		refused(incomplete, form -> form.remove("revision"));
+		refused(incomplete, form -> form.remove("basedOn"));
+		refused(incomplete, form -> form.put("basedOn", 9));
+		refused(incomplete, form -> form.remove("title"));
+		refused(incomplete, form -> form.remove("sections"));
+		refused(incomplete, form -> ((ArrayNode) form.path("sections")).insertNull(1));
+		refused(incomplete, form -> second(form).remove("key"));
+		refused(incomplete, form -> second(form).put("key", "S 2"));
+		refused(incomplete, form -> second(form).put("key", "s1"));
+		refused(incomplete, form -> second(form).put("gallery", "statute"));
+		refused(incomplete, form -> ((ObjectNode) second(form).path("sr")).put("body", "TAJNA \ud83d"));
+		refused(incomplete, form -> ((ObjectNode) second(form).path("en")).put("heading", "TAJNA \ude00"));
+
+		assertThat(output.getAll()).doesNotContain("TAJNA");
+	}
+
+	@Test
+	void theCeilingsAreInCharactersAndTheLastOneThatFitsIsTaken() throws Exception {
+		refused("theHeadingIsTooLong", form -> ((ObjectNode) second(form).path("en")).put("heading", "š".repeat(151)));
+		refused("theHeadingIsTooLong", form -> ((ObjectNode) form.path("title")).put("sr", "š".repeat(151)));
+		refused("theSectionIsTooLong", form -> ((ObjectNode) second(form).path("en")).put("body", "š".repeat(20_001)));
+		refused("thereAreTooManySections", form -> many(form, 61, 0));
+		refused("thePageIsTooLong", form -> many(form, 11, 20_000));
+
+		ObjectNode full = form(draftOf(TERMS));
+		many(full, 10, 20_000);
+		((ObjectNode) full.path("sections").get(0).path("sr")).put("heading", "😀".repeat(150));
+		assertThat(saved(TERMS, full, AN_EDITOR).path("sections")).hasSize(10);
+	}
+
+	private void many(ObjectNode form, int sections, int characters) {
+		ArrayNode all = form.putArray("sections");
+
+		for (int one = 0; one < sections; one++) {
+			all.addObject().put("key", "n" + one).putObject("sr").put("heading", "N").put("body", "a".repeat(characters));
+		}
+	}
+
+	@Test
+	void whatIsLeftOutOfADraftIsEmptyAndUnfinishedIsWhatADraftMayBe() throws Exception {
+		JsonNode state = answer(200, HttpMethod.PUT, TERMS + "/draft",
+				"{\"revision\":0,\"basedOn\":1,\"title\":{},\"sections\":[{\"key\":\"nova-1\",\"sr\":{\"heading\":\"Samo naslov\"}}]}", AN_EDITOR);
+
+		assertThat(state.path("title").path("en").asString("-")).isEmpty();
+		assertThat(state.path("sections").get(0).path("en").path("body").asString("-")).isEmpty();
+		assertThat(state.path("sections").get(0).path("englishOrigin").asString()).isEqualTo("person");
+		assertThat(texts(state.path("refusals"), "what")).contains("theTitleIsEmpty", "theSectionIsEmpty");
+	}
+
+	@Test
+	void noWordOfADraftIsWrittenInTheLog(CapturedOutput output) throws Exception {
+		JsonNode state = savedSaying(TERMS, "KVASAC na srpskom [x](nigde)", "KVASAC in English");
+		answer(409, HttpMethod.PUT, TERMS + "/draft", form(draftOf(TERMS)).put("revision", 0), AN_EDITOR);
+		answer(400, HttpMethod.POST, TERMS + "/versions", publication(state, null), AN_EDITOR);
+		answer(400, HttpMethod.PUT, TERMS + "/draft", "{\"title\":\"KVASAC\", ", AN_EDITOR);
+		answer(404, HttpMethod.PUT, TERMS + "/draft", form(state), A_MEMBER);
+
+		assertThat(output.getAll()).doesNotContain("KVASAC");
+	}
+}

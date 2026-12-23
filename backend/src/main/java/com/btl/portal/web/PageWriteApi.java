@@ -1,0 +1,632 @@
+package com.btl.portal.web;
+
+import com.btl.portal.domain.page.PageDraftChecks;
+import com.btl.portal.domain.page.PageDraftChecks.Finding;
+import com.btl.portal.domain.page.PageText;
+import com.btl.portal.domain.page.PageText.Change;
+import com.btl.portal.domain.page.PageText.DateLine;
+import com.btl.portal.domain.page.PageText.Pair;
+import com.btl.portal.domain.page.PageText.Section;
+import com.btl.portal.domain.page.PageText.Undated;
+import com.btl.portal.domain.page.PageText.Words;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/**
+ * THE WRITTEN PAGES AS THEY ARE EDITED: ONE DRAFT A PAGE, AND EVERY PUBLISHED VERSION KEPT.
+ *
+ * <p><b>Whose decision.</b> Owner, 23.12.2026: „Zelim da i staticne strane mogu da se uređuju i online.” For all of the
+ * pages, the rulebook and the two legal texts among them, he chose between the outcomes offered that he edits them
+ * himself, with a draft nobody else sees, the differences from the text in force read before publishing, and every
+ * published version kept with its day and possible to bring back. Nobody checks a text before it is published, and he
+ * accepted that; {@link PageDraftChecks} is what stands in that place.
+ *
+ * <p><b>What this server says and what it leaves to the screen.</b> It answers with facts (what changed, whether the
+ * English was read again, whether a day is typed in the text, that the rulebook would change during its season) and
+ * refuses only what cannot be published. What is said to a reader about any of them is the screen's.
+ *
+ * <p><b>Two people, or one with two devices.</b> Every save, restoring and publication names the {@code revision} it was
+ * made from, a number no other draft ever had (V129), and is refused with 409 when the draft has moved on; the answer
+ * says where it is now, nothing is written, and what the writer holds in his hands is still his. The row of the page is
+ * locked first in every write, so of two at one instant the second one is asked after the first is done.
+ *
+ * <p><b>The words of a draft are in no log.</b> Everything PostgreSQL would refuse is refused before it is sent there,
+ * because its message quotes the row it refused. The routes are behind the right over the pages: 401 for a visitor and
+ * 404 for a member without it (ADL A8).
+ */
+@RestController
+class PageWriteApi {
+
+	static final String THE_FORM_IS_NOT_COMPLETE = "theFormIsNotComplete";
+
+	static final String THE_HEADING_IS_TOO_LONG = "theHeadingIsTooLong";
+
+	static final String THE_SECTION_IS_TOO_LONG = "theSectionIsTooLong";
+
+	static final String THERE_ARE_TOO_MANY_SECTIONS = "thereAreTooManySections";
+
+	static final String THE_PAGE_IS_TOO_LONG = "thePageIsTooLong";
+
+	static final String THE_NOTE_IS_TOO_LONG = "theNoteIsTooLong";
+
+	/** The draft is not the one the writer has in front of him: saved from elsewhere, published, or thrown away. */
+	static final String THE_DRAFT_HAS_MOVED_ON = "theDraftHasMovedOn";
+
+	/** A version was published, or withdrawn, after the one the draft was written from. */
+	static final String THERE_IS_ANOTHER_LATEST_VERSION = "thereIsAnotherLatestVersion";
+
+	static final String THE_DRAFT_CANNOT_BE_PUBLISHED = "theDraftCannotBePublished";
+
+	static final String NOTHING_IS_DIFFERENT = "nothingIsDifferent";
+
+	static final String THE_DAY_HAS_PASSED = "theDayHasPassed";
+
+	static final String THE_DAY_IS_TOO_FAR = "theDayIsTooFar";
+
+	/** A version is scheduled for a later day; it is withdrawn first, or this one comes into force with it or after. */
+	static final String A_LATER_VERSION_IS_SCHEDULED = "aLaterVersionIsScheduled";
+
+	static final String THE_VERSION_IS_IN_FORCE = "theVersionIsInForce";
+
+	/* The ceilings. The longest page today is the rulebook: 19 sections, the longest heading 49 characters, the longest
+	   section 4445, the page 44 000 in both languages together. Each of these is several times that. */
+	static final int A_HEADING_AT_MOST = 150;
+
+	static final int A_SECTION_AT_MOST = 20_000;
+
+	static final int SECTIONS_AT_MOST = 60;
+
+	/** Of both languages together, so that a whole page fits under {@link NoBodyIsLargerThan} in any letters. */
+	static final int A_PAGE_AT_MOST = 200_000;
+
+	static final int A_NOTE_AT_MOST = 300;
+
+	/** The shape V129 holds the key of a section to. The screen makes one for a section it adds. */
+	private static final Pattern A_KEY = Pattern.compile("[a-z0-9-]{1,40}");
+
+	private static final Set<String> DRAWINGS = Set.of("ducats", "prices");
+
+	private final JdbcClient db;
+
+	private final PageVersions versions;
+
+	private final MemberOfAccount memberOfAccount;
+
+	private final PageDrafts drafts;
+
+	private final Clock clock;
+
+	PageWriteApi(JdbcClient db, PageVersions versions, PageDrafts drafts, MemberOfAccount memberOfAccount,
+			Clock clock) {
+		this.db = db;
+		this.versions = versions;
+		this.memberOfAccount = memberOfAccount;
+		this.drafts = drafts;
+		this.clock = clock;
+	}
+
+	/**
+	 * A refusal, with what the writer has to know to go on.
+	 *
+	 * @param revision  where the draft stands now, 0 where there is none; null where the refusal is not about it
+	 * @param latest    the number of the last version, or of the one that is in the way
+	 * @param validFrom the day that version comes into force, or null
+	 * @param refusals  what stops the draft from being published, only for {@link #THE_DRAFT_CANNOT_BE_PUBLISHED}
+	 */
+	record Refused(String reason, Long revision, Integer latest, LocalDate validFrom, List<Finding> refusals) {
+	}
+
+	/** A section as the screen sends it. Whatever is left out is empty. */
+	record TypedSection(String key, String gallery, Words sr, Words en, Boolean englishReviewed, String englishOrigin) {
+	}
+
+	/**
+	 * @param revision the draft this was written from, 0 where there was none
+	 * @param basedOn  the number of the version it was written from. Any version of the page may be named: a text written
+	 *                 from an older one is kept, and only publishing it asks for the last
+	 */
+	record TypedDraft(Long revision, Integer basedOn, Pair title, List<TypedSection> sections) {
+	}
+
+	record Restored(Long revision, Integer number) {
+	}
+
+	/** @param validFrom the day it comes into force, today where nothing is sent */
+	record ToPublish(Long revision, LocalDate validFrom, String note, Boolean material) {
+	}
+
+	record Brief(int number, Instant publishedAt, String publishedBy, LocalDate validFrom) {
+	}
+
+	record DraftInBrief(long revision, Instant savedAt, String savedBy, int basedOn, boolean behind, int changed,
+			int englishToReview) {
+	}
+
+	/**
+	 * One page in the list of the screen „Strane”.
+	 *
+	 * @param scheduled the last version where it has not come into force yet, or null
+	 * @param draft     null where there is none
+	 */
+	record PageInBrief(String slug, String title, int sections, int articles, Brief inForce, Brief scheduled,
+			DraftInBrief draft) {
+	}
+
+	/**
+	 * The draft as it stands, or as it would begin.
+	 *
+	 * @param revision     0 where nothing has been saved and this is only where a draft would begin
+	 * @param basedOn      the version it was written from
+	 * @param latest       the last version; a draft written from any other has to be brought up to it before it is
+	 *                     published, by reading what changed and saving it with this number
+	 * @param datesTakenOut the lines „Poslednja izmena: …” that stood at the end of the version and were taken out when
+	 *                      the draft began, because the day of a version is a fact the portal keeps
+	 * @param changes      section by section, from the version the draft is based on
+	 */
+	record Draft(String slug, long revision, int basedOn, int latest, Instant savedAt, String savedBy, Pair title,
+			List<Section> sections, List<DateLine> datesTakenOut, List<Change> changes, List<Finding> refusals,
+			List<Finding> warnings) {
+	}
+
+	record PublishedVersion(int number, LocalDate validFrom, List<Finding> warnings) {
+	}
+
+	/** @param standing one of {@code inForce}, {@code scheduled}, {@code past}, {@code withdrawn} */
+	record VersionInBrief(int number, String standing, Instant publishedAt, String publishedBy, LocalDate validFrom,
+			String note, boolean material, Instant withdrawnAt, String withdrawnBy) {
+	}
+
+	record WholeVersion(VersionInBrief version, Pair title, List<Section> sections) {
+	}
+
+	/** The four pages and how each of them stands. */
+	@GetMapping("/api/pages/standing")
+	@RightIsNeeded("entity:pages")
+	List<PageInBrief> standing() {
+		return db.sql("select id, slug from static_page order by id")
+				.query((row, at) -> standingOf(row.getLong(1), row.getString(2))).list();
+	}
+
+	private PageInBrief standingOf(long page, String slug) {
+		PageVersions.Version latest = versions.latest(page);
+		PageVersions.Version inForce = versions.inForce(page);
+		PageText text = versions.textOf(inForce.id());
+		DraftInBrief draft = drafts.of(page).map(one -> {
+			PageText from = versions.textOf(one.basedOn().id());
+
+			return new DraftInBrief(one.revision(), one.savedAt(), one.savedBy(), one.basedOn().number(),
+					one.basedOn().number() != latest.number(), one.text().changesFrom(from).size(),
+					(int) one.text().sections().stream().filter(section -> !section.englishReviewed()).count());
+		}).orElse(null);
+
+		return new PageInBrief(slug, text.title().sr(), text.sections().size(), PageDraftChecks.articlesIn(text),
+				brief(inForce), latest.number() == inForce.number() ? null : brief(latest), draft);
+	}
+
+	private static Brief brief(PageVersions.Version version) {
+		return new Brief(version.number(), version.publishedAt(), version.publishedBy(), version.validFrom());
+	}
+
+	/**
+	 * The draft of a page, or, where there is none, what one would begin with.
+	 *
+	 * @param validFrom the day the writer is thinking of, which one of the warnings depends on; today where none is asked
+	 */
+	@GetMapping("/api/pages/{slug}/draft")
+	@RightIsNeeded("entity:pages")
+	ResponseEntity<?> draft(@PathVariable String slug,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate validFrom,
+			HttpServletResponse response) throws IOException {
+		Long page = pageAt(slug, "");
+
+		return page == null ? away(response)
+				: ResponseEntity.ok(draftOf(page, slug, validFrom == null ? versions.today() : validFrom));
+	}
+
+	private Draft draftOf(long page, String slug, LocalDate validFrom) {
+		PageVersions.Version latest = versions.latest(page);
+		PageDrafts.Saved saved = drafts.of(page).orElseGet(() -> new PageDrafts.Saved(0, latest, versions.textOf(latest.id()).undated().text(),
+				null, null));
+		PageText from = versions.textOf(saved.basedOn().id());
+
+		return new Draft(slug, saved.revision(), saved.basedOn().number(), latest.number(), saved.savedAt(),
+				saved.savedBy(), saved.text().title(), saved.text().sections(), from.datesMissingFrom(saved.text()),
+				saved.text().changesFrom(from), PageDraftChecks.refusals(slug, saved.text()),
+				PageDraftChecks.warnings(slug, from, saved.text(), validFrom));
+	}
+
+	/** Keeps the draft, whatever state it is in: unfinished is what a draft is. Only its size and its shape are asked. */
+	@PutMapping("/api/pages/{slug}/draft")
+	@RightIsNeeded("entity:pages")
+	@Transactional
+	ResponseEntity<?> save(@AuthenticationPrincipal WhoIsAsking.Member asking, @PathVariable String slug,
+			WhatWasSent<TypedDraft> sent, HttpServletResponse response) throws IOException {
+		Long page = pageAt(slug, " for update");
+
+		if (page == null) {
+			return away(response);
+		}
+
+		TypedDraft typed = sent.read();
+		String wrong = whatIsWrongWith(typed);
+
+		if (wrong != null) {
+			return no(wrong);
+		}
+
+		Optional<PageVersions.Version> from = versions.numbered(page, typed.basedOn());
+
+		if (from.isEmpty()) {
+			return no(THE_FORM_IS_NOT_COMPLETE);
+		}
+
+		Optional<PageDrafts.Saved> before = drafts.of(page);
+
+		if (isNotAt(typed.revision(), before)) {
+			return movedOn(page, before);
+		}
+
+		PageText published = versions.textOf(from.get().id());
+		PageText text = textOf(typed).reviewed(before.map(PageDrafts.Saved::text).orElse(published), published);
+
+		drafts.keep(page, from.get(), text, asking.account());
+
+		return ResponseEntity.ok(draftOf(page, slug, versions.today()));
+	}
+
+	/**
+	 * Begins the draft again from an earlier version, in both languages, without the line of its last change. The version
+	 * itself is not touched and nothing is published: what comes of it is read, compared and published like any draft.
+	 */
+	@PostMapping("/api/pages/{slug}/draft/restored")
+	@RightIsNeeded("entity:pages")
+	@Transactional
+	ResponseEntity<?> restore(@AuthenticationPrincipal WhoIsAsking.Member asking, @PathVariable String slug,
+			WhatWasSent<Restored> sent, HttpServletResponse response) throws IOException {
+		Long page = pageAt(slug, " for update");
+
+		if (page == null) {
+			return away(response);
+		}
+
+		Restored typed = sent.read();
+
+		if (typed == null || typed.revision() == null || typed.number() == null) {
+			return no(THE_FORM_IS_NOT_COMPLETE);
+		}
+
+		Optional<PageVersions.Version> earlier = versions.numbered(page, typed.number());
+
+		if (earlier.isEmpty()) {
+			return away(response);
+		}
+
+		Optional<PageDrafts.Saved> before = drafts.of(page);
+
+		if (isNotAt(typed.revision(), before)) {
+			return movedOn(page, before);
+		}
+
+		Undated text = versions.textOf(earlier.get().id()).undated();
+
+		drafts.keep(page, versions.latest(page), text.text(), asking.account());
+
+		Draft draft = draftOf(page, slug, versions.today());
+
+		return ResponseEntity.ok(new Draft(draft.slug(), draft.revision(), draft.basedOn(), draft.latest(),
+				draft.savedAt(), draft.savedBy(), draft.title(), draft.sections(), text.takenOut(), draft.changes(),
+				draft.refusals(), draft.warnings()));
+	}
+
+	@DeleteMapping("/api/pages/{slug}/draft/{revision}")
+	@RightIsNeeded("entity:pages")
+	@Transactional
+	ResponseEntity<?> throwAway(@PathVariable String slug, @PathVariable long revision, HttpServletResponse response)
+			throws IOException {
+		Long page = pageAt(slug, " for update");
+
+		if (page == null) {
+			return away(response);
+		}
+
+		Optional<PageDrafts.Saved> before = drafts.of(page);
+
+		if (before.isEmpty()) {
+			return away(response);
+		}
+
+		if (isNotAt(revision, before)) {
+			return movedOn(page, before);
+		}
+
+		drafts.delete(page);
+
+		return ResponseEntity.noContent().build();
+	}
+
+	/** Publishes the draft that was read, as the next version, and the page has no draft after it. */
+	@PostMapping("/api/pages/{slug}/versions")
+	@RightIsNeeded("entity:pages")
+	@Transactional
+	ResponseEntity<?> publish(@AuthenticationPrincipal WhoIsAsking.Member asking, @PathVariable String slug,
+			WhatWasSent<ToPublish> sent, HttpServletResponse response) throws IOException {
+		Long page = pageAt(slug, " for update");
+
+		if (page == null) {
+			return away(response);
+		}
+
+		ToPublish typed = sent.read();
+
+		if (typed == null || typed.revision() == null || !isWellFormed(typed.note())) {
+			return no(THE_FORM_IS_NOT_COMPLETE);
+		}
+
+		if (typed.note() != null && length(typed.note().strip()) > A_NOTE_AT_MOST) {
+			return no(THE_NOTE_IS_TOO_LONG);
+		}
+
+		Optional<PageDrafts.Saved> before = drafts.of(page);
+
+		if (before.isEmpty() || isNotAt(typed.revision(), before)) {
+			return movedOn(page, before);
+		}
+
+		PageDrafts.Saved draft = before.get();
+		PageVersions.Version latest = versions.latest(page);
+
+		if (draft.basedOn().number() != latest.number()) {
+			return conflict(THERE_IS_ANOTHER_LATEST_VERSION, draft.revision(), latest);
+		}
+
+		LocalDate today = versions.today();
+		LocalDate validFrom = typed.validFrom() == null ? today : typed.validFrom();
+
+		if (validFrom.isBefore(today)) {
+			return no(THE_DAY_HAS_PASSED);
+		}
+
+		if (validFrom.isAfter(today.plusYears(1))) {
+			return no(THE_DAY_IS_TOO_FAR);
+		}
+
+		if (latest.validFrom() != null && validFrom.isBefore(latest.validFrom())) {
+			return conflict(A_LATER_VERSION_IS_SCHEDULED, draft.revision(), latest);
+		}
+
+		PageText from = versions.textOf(latest.id());
+		List<Finding> refusals = PageDraftChecks.refusals(slug, draft.text());
+
+		if (!refusals.isEmpty()) {
+			return ResponseEntity.badRequest()
+					.body(new Refused(THE_DRAFT_CANNOT_BE_PUBLISHED, draft.revision(), latest.number(), null, refusals));
+		}
+
+		/* The line of the last change is not a difference: a draft that only lost it is what every draft begins as. */
+		if (draft.text().undated().text().saysTheSameAs(from.undated().text())) {
+			return no(NOTHING_IS_DIFFERENT);
+		}
+
+		int number = versions.write(page, draft.text(), new PageVersions.Published(clock.instant(), asking.account(),
+				memberOfAccount.nameOf(asking.account()), validFrom, noteOf(typed), Boolean.TRUE.equals(typed.material())));
+
+		drafts.delete(page);
+
+		return ResponseEntity.ok(new PublishedVersion(number, validFrom,
+				PageDraftChecks.warnings(slug, from, draft.text(), validFrom)));
+	}
+
+	private static String noteOf(ToPublish typed) {
+		return typed.note() == null || typed.note().isBlank() ? null : typed.note().strip();
+	}
+
+	/** Every version of a page, the last one first, the withdrawn ones among them. */
+	@GetMapping("/api/pages/{slug}/versions")
+	@RightIsNeeded("entity:pages")
+	ResponseEntity<?> versionsOf(@PathVariable String slug, HttpServletResponse response) throws IOException {
+		Long page = pageAt(slug, "");
+
+		if (page == null) {
+			return away(response);
+		}
+
+		return ResponseEntity.ok(versions.all(page).stream().map(version -> brief(page, version)).toList());
+	}
+
+	/** One version, whole, in both languages: what a draft is compared with and what is read before it is restored. */
+	@GetMapping("/api/pages/{slug}/versions/{number}")
+	@RightIsNeeded("entity:pages")
+	ResponseEntity<?> version(@PathVariable String slug, @PathVariable int number, HttpServletResponse response)
+			throws IOException {
+		Long page = pageAt(slug, "");
+		Optional<PageVersions.Version> version = page == null ? Optional.empty() : versions.numbered(page, number);
+
+		if (version.isEmpty()) {
+			return away(response);
+		}
+
+		PageText text = versions.textOf(version.get().id());
+
+		return ResponseEntity.ok(new WholeVersion(brief(page, version.get()), text.title(), text.sections()));
+	}
+
+	private VersionInBrief brief(long page, PageVersions.Version version) {
+		String standing;
+
+		if (version.withdrawnAt() != null) {
+			standing = "withdrawn";
+		}
+		else if (!version.isInForceOrWas(versions.today())) {
+			standing = "scheduled";
+		}
+		else {
+			standing = versions.inForce(page).number() == version.number() ? "inForce" : "past";
+		}
+
+		return new VersionInBrief(version.number(), standing, version.publishedAt(), version.publishedBy(),
+				version.validFrom(), version.note(), version.material(), version.withdrawnAt(), version.withdrawnBy());
+	}
+
+	/**
+	 * Withdraws a version whose day has not come. It stays written down as withdrawn and its number is not used again.
+	 * Only the last one: a version published after it was written from it and carries its words.
+	 */
+	@DeleteMapping("/api/pages/{slug}/versions/{number}")
+	@RightIsNeeded("entity:pages")
+	@Transactional
+	ResponseEntity<?> withdraw(@AuthenticationPrincipal WhoIsAsking.Member asking, @PathVariable String slug,
+			@PathVariable int number, HttpServletResponse response) throws IOException {
+		Long page = pageAt(slug, " for update");
+		Optional<PageVersions.Version> version = page == null ? Optional.empty() : versions.numbered(page, number);
+
+		if (version.isEmpty() || version.get().withdrawnAt() != null) {
+			return away(response);
+		}
+
+		if (version.get().isInForceOrWas(versions.today())) {
+			return conflict(THE_VERSION_IS_IN_FORCE, null, version.get());
+		}
+
+		PageVersions.Version latest = versions.latest(page);
+
+		if (latest.number() != number) {
+			return conflict(A_LATER_VERSION_IS_SCHEDULED, null, latest);
+		}
+
+		versions.withdraw(version.get().id(), asking.account(), memberOfAccount.nameOf(asking.account()));
+
+		return ResponseEntity.noContent().build();
+	}
+
+	/** The page at this address, or null; with {@code for update} behind it in every write, before anything is read. */
+	private Long pageAt(String slug, String lock) {
+		return db.sql("select id from static_page where slug = ?" + lock).param(slug).query(Long.class).optional()
+				.orElse(null);
+	}
+
+	private static boolean isNotAt(long revision, Optional<PageDrafts.Saved> draft) {
+		return draft.map(PageDrafts.Saved::revision).orElse(0L) != revision;
+	}
+
+	private ResponseEntity<?> movedOn(long page, Optional<PageDrafts.Saved> draft) {
+		return conflict(THE_DRAFT_HAS_MOVED_ON, draft.map(PageDrafts.Saved::revision).orElse(0L), versions.latest(page));
+	}
+
+	/** What is wrong with the shape or the size of what was sent, or null where nothing is. */
+	static String whatIsWrongWith(TypedDraft typed) {
+		if (typed == null || typed.revision() == null || typed.basedOn() == null || typed.title() == null
+				|| typed.sections() == null) {
+			return THE_FORM_IS_NOT_COMPLETE;
+		}
+
+		if (typed.sections().size() > SECTIONS_AT_MOST) {
+			return THERE_ARE_TOO_MANY_SECTIONS;
+		}
+
+		Set<String> keys = new HashSet<>();
+		List<String> headings = new ArrayList<>(List.of(orEmpty(typed.title().sr()), orEmpty(typed.title().en())));
+		List<String> bodies = new ArrayList<>();
+
+		for (TypedSection section : typed.sections()) {
+			if (section == null || section.key() == null || !A_KEY.matcher(section.key()).matches()
+					|| !keys.add(section.key())
+					|| (section.gallery() != null && !DRAWINGS.contains(section.gallery()))) {
+				return THE_FORM_IS_NOT_COMPLETE;
+			}
+
+			for (Words words : List.of(orEmpty(section.sr()), orEmpty(section.en()))) {
+				headings.add(words.heading());
+				bodies.add(words.body());
+			}
+		}
+
+		if (!headings.stream().allMatch(PageWriteApi::isWellFormed) || !bodies.stream().allMatch(PageWriteApi::isWellFormed)) {
+			return THE_FORM_IS_NOT_COMPLETE;
+		}
+
+		if (headings.stream().anyMatch(heading -> length(heading) > A_HEADING_AT_MOST)) {
+			return THE_HEADING_IS_TOO_LONG;
+		}
+
+		if (bodies.stream().anyMatch(body -> length(body) > A_SECTION_AT_MOST)) {
+			return THE_SECTION_IS_TOO_LONG;
+		}
+
+		return bodies.stream().mapToInt(PageWriteApi::length).sum() > A_PAGE_AT_MOST ? THE_PAGE_IS_TOO_LONG : null;
+	}
+
+	/** What was sent as the text it is: what was left out is empty, a heading is one line, and a line ends as it does in
+	 *  every text the portal holds. */
+	private static PageText textOf(TypedDraft typed) {
+		return new PageText(new Pair(oneLine(orEmpty(typed.title().sr())), oneLine(orEmpty(typed.title().en()))),
+				typed.sections().stream().map(section -> new Section(section.key(), section.gallery(),
+						asWritten(section.sr()), asWritten(section.en()), Boolean.TRUE.equals(section.englishReviewed()),
+						PageText.BY_A_MACHINE.equals(section.englishOrigin()) ? PageText.BY_A_MACHINE : PageText.BY_A_PERSON))
+						.toList());
+	}
+
+	private static Words asWritten(Words sent) {
+		Words words = orEmpty(sent);
+
+		return new Words(oneLine(words.heading()), words.body().replace("\r\n", "\n").replace('\r', '\n'));
+	}
+
+	private static Words orEmpty(Words sent) {
+		return sent == null ? new Words("", "") : new Words(orEmpty(sent.heading()), orEmpty(sent.body()));
+	}
+
+	private static String orEmpty(String sent) {
+		return sent == null ? "" : sent;
+	}
+
+	private static String oneLine(String heading) {
+		return heading.replaceAll("[\\r\\n]+", " ");
+	}
+
+	/** Half of a pair of surrogates is not a character, and PostgreSQL would refuse it in a message that quotes the text. */
+	private static boolean isWellFormed(String text) {
+		return text == null || StandardCharsets.UTF_8.newEncoder().canEncode(text);
+	}
+
+	private static int length(String text) {
+		return text.codePointCount(0, text.length());
+	}
+
+	static ResponseEntity<?> away(HttpServletResponse response) throws IOException {
+		response.sendError(HttpStatus.NOT_FOUND.value());
+		return null;
+	}
+
+	private static ResponseEntity<?> no(String reason) {
+		return ResponseEntity.badRequest().body(new Refused(reason, null, null, null, null));
+	}
+
+	private static ResponseEntity<?> conflict(String reason, Long revision, PageVersions.Version other) {
+		return ResponseEntity.status(HttpStatus.CONFLICT)
+				.body(new Refused(reason, revision, other.number(), other.validFrom(), null));
+	}
+}

@@ -76,7 +76,11 @@ class EveryTextColumnIsClassifiedTest {
 
 		put(kinds, Kind.BY_HAND_OR_AS_WRITTEN, "sponsor.description_sr", "sponsor.description_en", "static_page.title",
 				"static_page_section.heading", "static_page_section.body", "static_page_translation.title",
-				"static_page_section_translation.heading", "static_page_section_translation.body");
+				"static_page_section_translation.heading", "static_page_section_translation.body",
+				/* V129: the same words, in the versions a page is read from. */
+				"page_version.title", "page_version_translation.title", "page_version_section.heading",
+				"page_version_section.body", "page_version_section_translation.heading",
+				"page_version_section_translation.body");
 
 		put(kinds, Kind.A_NAME, "account.first_name", "account.last_name", "balance_entry.recorded_by_name",
 				"bank_statement.loaded_by_name", "bank_statement_line.set_aside_by_name",
@@ -84,6 +88,7 @@ class EveryTextColumnIsClassifiedTest {
 				"btl_event.name", "competitor.city", "competitor.father_name", "competitor.first_name",
 				"competitor.last_name", "country.name", "event_comment.who", "league.name",
 				"membership.decided_by_name", "membership_change.decided_by_name", "parental_consent.guardian_name",
+				"page_draft.saved_by_name", "page_version.published_by_name", "page_version.withdrawn_by_name",
 				"payment.recorded_by_name", "place.english_name", "place.name", "race.name", "result_submission.city",
 				"result_submission.event_name", "result_submission.race_name", "season_award.team_name",
 				"season_award.who", "season_board.race_name", "season_board.who", "season_competitor.who",
@@ -104,6 +109,8 @@ class EveryTextColumnIsClassifiedTest {
 				"ducat_kind.code", "email_verification_token.token_hash", "league.slug", "membership.basis",
 				"membership_change.action", "membership_change.basis_after", "membership_change.basis_before",
 				"membership_change.reason",
+				"page_version_section.gallery", "page_version_section.key", "page_version_section_translation.language",
+				"page_version_section_translation.origin", "page_version_translation.language",
 				"parental_consent.relation", "password_reset_token.token_hash", "payment.currency", "payment.method",
 				"payment.reference", "payment.state", "photo.digest", "photo.media_type", "price_row.day_from",
 				"price_row.day_to", "price_row.key", "price_row.kind", "race.category", "race.kind",
@@ -123,7 +130,7 @@ class EveryTextColumnIsClassifiedTest {
 		put(kinds, Kind.NOT_FOR_A_VISITOR, "account.email", "balance_entry.reason", "bank_statement_line.payer",
 				"bank_statement_line.purpose", "comment_submission.body",
 				"competitor.address", "competitor.phone", "competitor_document.document_number", "message.body",
-				"membership_change.note", "message.from_name", "message.subject", "result_submission.comment",
+				"membership_change.note", "message.from_name", "message.subject", "page_version.note", "result_submission.comment",
 				"team_membership.left_reason",
 				"team_proposal.bio", "team_proposal.city", "team_proposal.link", "team_proposal.name",
 				"verification.body", "verification.reason", "verification.subject");

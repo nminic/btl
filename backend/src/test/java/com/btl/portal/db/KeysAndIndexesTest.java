@@ -388,6 +388,30 @@ class KeysAndIndexesTest extends DatabaseTest {
 			   table holds an order at all: a translation is identified by what it translates
 			   and the language it is in, and the order a page's blocks are read in stays on
 			   the block (V37's header: position is the document's and not the language's). */
+			/* V129. Nothing here is deferrable, the order of the sections among it: a version is written once, with its
+			   sections in the order they stand, and never moved after. */
+			new Key("page_version_pk", false, "a surrogate key nothing outside the portal sees, so nothing moves it"),
+			new Key("page_version_number_unique", false,
+					"a version is looked up by its number, which is how the administration names it"),
+			new Key("page_version_of_its_page_unique", false,
+					"what a draft names its version by, together with whose version it is"),
+			new Key("page_version_translation_pk", false,
+					"a surrogate key nothing outside the portal sees, so nothing moves it"),
+			new Key("page_version_translation_once_per_language", false,
+					"one title of one version in one language, which is how the answer is joined"),
+			new Key("page_version_section_pk", false,
+					"a surrogate key nothing outside the portal sees, so nothing moves it"),
+			new Key("page_version_section_position_unique", false,
+					"the order a version is read in, which is written once with it and does not move"),
+			new Key("page_version_section_key_unique", false,
+					"which section this is through every version of the page, which is how two of them are compared"),
+			new Key("page_version_section_translation_pk", false,
+					"a surrogate key nothing outside the portal sees, so nothing moves it"),
+			new Key("page_version_section_translation_once_per_language", false,
+					"the words of one section in one language, which is how the answer is joined"),
+			new Key("page_draft_pk", false, "one draft a page, and the draft is looked up by its page"),
+			new Key("page_draft_revision_unique", false,
+					"the number a save is made from, which no draft of any page ever had before"),
 			new Key("static_page_translation_pk", false,
 					"a surrogate key nothing outside the portal sees, so nothing moves it"),
 			new Key("static_page_translation_once_per_language", false,
@@ -643,6 +667,11 @@ class KeysAndIndexesTest extends DatabaseTest {
 			/* V24, the other end of static_page_include_included_fk: which pages take one
 			   page in, the same shape league_race_race_idx serves for league_race. */
 			new Index("static_page_include_included_idx", "every page that takes one page in"),
+			/* V129, the other ends of the keys that go to null when an account is deleted, and of the draft's own. */
+			new Index("page_version_published_by_idx", "every version one account has published"),
+			new Index("page_version_withdrawn_by_idx", "every version one account has withdrawn"),
+			new Index("page_draft_based_on_idx", "the draft written from one version"),
+			new Index("page_draft_saved_by_idx", "every draft one account was the last to save"),
 			/* V30. The first two are the other ends of the keys that point out of a waiting
 			   comment, and the last is the end of the one pointer `verification` gained, the
 			   same shape `result_submission_id`'s and `team_proposal_id`'s own ends already
