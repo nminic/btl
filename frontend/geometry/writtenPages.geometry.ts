@@ -257,7 +257,7 @@ for (const at of EVERY) {
       expect(one, 'an arrow is smaller than 24px').toBeGreaterThanOrEqual(24 - SLACK)
     }
 
-    await sheet.getByRole('button', { name: /^Engleski/ }).click()
+    await answer(sheet.getByRole('button', { name: /^Engleski/ }))
     await sheet.getByRole('button', { name: 'Predloži prevod' }).waitFor()
     await stands(sheet, 'the English of a section')
     await picture(page, `uredjivanje-engleski-${named}`)
