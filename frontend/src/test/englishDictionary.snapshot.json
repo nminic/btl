@@ -1446,11 +1446,7 @@
     "pages": "Written pages",
     "noEvents": "No events",
     "moderators": "Moderators",
-    "pageTitle": "Title",
     "address": "Address",
-    "noAddress": "Stands inside other pages",
-    "sections": "Section",
-    "pagesNotEditable": "The content of these pages is not edited through the portal.",
     "form": {
       "record": "Record",
       "open": "Open",
@@ -1464,7 +1460,6 @@
         "races": "A new race",
         "teams": "A new team",
         "leagues": "A new competition",
-        "pages": "A new page",
         "moderators": "A new moderator",
         "sponsors": "A new sponsor"
       },
@@ -1476,7 +1471,6 @@
         "teams": "Changing a team",
         "leagues": "Changing a competition",
         "pricing": "Changing a price list row",
-        "pages": "Changing a page",
         "moderators": "Changing a moderator",
         "sponsors": "Changing a sponsor"
       },
@@ -1518,8 +1512,6 @@
       "eur": "The amount in euros",
       "rsd": "The amount in dinars",
       "pageTitle": "Page title",
-      "sectionHeading": "First section heading",
-      "sectionBody": "First section text",
       "email": "Email address",
       "eventSlug": "Event address",
       "teamSlug": "Team address",

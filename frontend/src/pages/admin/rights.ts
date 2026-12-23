@@ -3,7 +3,7 @@ import type { Moderator } from '../../data/types'
 import { useRole } from '../../roles/useRole'
 import type { Rights } from '../../session/context'
 import { useSession } from '../../session/useSession'
-import { ENTITY_FORMS, type EntityDef } from './entityForms'
+import { ENTITY_FORMS, type ListedEntity } from './entityForms'
 import { QUEUES, type Queue } from './queues'
 
 /* What a moderator may do, one box at a time (PDL P21, P28a, ADL A8).
@@ -83,7 +83,7 @@ export type RightGroup = {
  * were written the same way twice (needs.ts). Built here, the key is spelt once
  * and the right cannot be missing, because there is nothing to look up.
  */
-export function entityRight(entity: EntityDef): Right {
+export function entityRight(entity: Pick<ListedEntity, 'id'>): Right {
   return {
     key: `entity:${entity.id}`,
     group: 'entities',

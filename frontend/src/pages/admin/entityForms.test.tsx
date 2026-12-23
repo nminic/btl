@@ -22,7 +22,6 @@ import {
   LEAGUES,
   MEMBERS,
   MODERATORS,
-  PAGES,
   RACES,
   TEAMS,
   addressField,
@@ -631,7 +630,12 @@ describe('the words the seven forms need', () => {
   it('are all in the dictionary', () => {
     const missing: string[] = []
 
-    for (const entity of ENTITY_FORMS) {
+    for (const entity of ENTITY_FORMS.map((one) => ({ ...one, form: one.form ?? null }))) {
+      /* The written pages have a screen and no form. */
+      if (entity.form === null) {
+        continue
+      }
+
       /* An entity whose rows are fixed is never created, so it has no words for
          creating one: the price list is the year itself, four windows that
          repeat (owner, 30.07.2026). */
@@ -820,15 +824,15 @@ describe('the identity a new record is handed', () => {
    * numbers are taken. Below nought it does not have to: a sequence starts at one
    * and never goes under it (`admin/raceIds.ts`, `nextIdentity`). */
   it('follows the ones already made', () => {
-    expect(idFor(TEAMS, {}, [], [])).toBe('-1')
-    expect(idFor(TEAMS, {}, ['-1'], [])).toBe('-2')
-    expect(idFor(TEAMS, {}, ['-1', '-2'], [])).toBe('-3')
+    expect(idFor(TEAMS, [], [])).toBe('-1')
+    expect(idFor(TEAMS, ['-1'], [])).toBe('-2')
+    expect(idFor(TEAMS, ['-1', '-2'], [])).toBe('-3')
   })
 
   it('does not go back when one of them is deleted', () => {
     /* Two made, the first deleted, so the list holds one. Counted by length that
        is „-2" again, which is the identity the survivor answers to. */
-    expect(idFor(TEAMS, {}, ['-2'], [])).toBe('-3')
+    expect(idFor(TEAMS, ['-2'], [])).toBe('-3')
   })
 
   /**
@@ -852,16 +856,16 @@ describe('the identity a new record is handed', () => {
    * spoken for, so what this visit happens to have entered is not a separate list to count.
    */
   it('counts up from the highest spoken for, for the one entity that hands its own out', () => {
-    expect(idFor(MEMBERS, {}, [], ['000001', '000002'])).toBe('000003')
+    expect(idFor(MEMBERS, [], ['000001', '000002'])).toBe('000003')
     /* A GAP IS STEPPED OVER RATHER THAN FILLED, and that is the decision rather than an
        implementation detail: a number only ever counts up (PDL P8, 31.07.2026), because
        deleting a member unties the number from the person while the number itself stays
        spent - it stands in old results, old tables and a printed card. Reading this the
        other way round handed the highest number straight back to the next member to join,
        which is the one thing the rule exists to prevent. */
-    expect(idFor(MEMBERS, {}, [], ['000001', '000003'])).toBe('000004')
+    expect(idFor(MEMBERS, [], ['000001', '000003'])).toBe('000004')
     /* And what this visit made is not what decides it: only what is taken. */
-    expect(idFor(MEMBERS, {}, ['000009'], ['000001'])).toBe('000002')
+    expect(idFor(MEMBERS, ['000009'], ['000001'])).toBe('000002')
   })
 
   it('steps over anything not of that shape', () => {
@@ -870,34 +874,16 @@ describe('the identity a new record is handed', () => {
        through here now, and anything else in the list is ignored rather than
        counted: `Number('tim-ver-tim-1')` is not a number, and `Number('')` is
        nought, which is neither a record of the file nor one made here. */
-    expect(idFor(TEAMS, {}, ['tim-ver-tim-1', '-4'], [])).toBe('-5')
-    expect(idFor(TEAMS, {}, ['tim-ver-tim-1'], [])).toBe('-1')
-    expect(idFor(TEAMS, {}, [''], [])).toBe('-1')
+    expect(idFor(TEAMS, ['tim-ver-tim-1', '-4'], [])).toBe('-5')
+    expect(idFor(TEAMS, ['tim-ver-tim-1'], [])).toBe('-1')
+    expect(idFor(TEAMS, [''], [])).toBe('-1')
   })
 
   /* And the file's own numbers are stepped over as well, which is what makes the
      screen that has not read it safe: `ReviewQueue` hands in what this visit made
      and nothing else. */
   it('is below nought whatever the file holds', () => {
-    expect(idFor(TEAMS, {}, ['1', '2', '1167'], [])).toBe('-1')
-  })
-
-  /* THE THIRD WAY, WHICH NO SCREEN REACHES ANY MORE (27.09.2026). `idFor` answers
-   * three ways an entity comes by an identity: handed out (members), counted up
-   * from what is free (the case above), or typed where the form asks for it -
-   * `namesItself`, true of exactly one entity, a written page, because its `slug`
-   * is both its address and its idField. Written pages stopped being entered
-   * through the portal that day (ADL.md, resolved 18.09.2026), so no `it.each(SCREENS)`
-   * walk exercises this branch through a screen any longer.
-   *
-   * `namesItself` and this branch of `idFor` are not deleted along with the
-   * screen: they are `entityForms.ts`'s own claim about what a form asks for, not
-   * about which screen calls it, and deleting an assertion is not something this
-   * change was asked to do. So the claim is measured directly against the one
-   * entity it is still true of, `PAGES`, exactly as `addressField`/`takenAddress`
-   * already are below ("which field of a form carries the address"). */
-  it('is read straight off the form for the one entity that types its own', () => {
-    expect(idFor(PAGES, { slug: 'nova-strana' }, [], [])).toBe('nova-strana')
+    expect(idFor(TEAMS, ['1', '2', '1167'], [])).toBe('-1')
   })
 })
 
@@ -974,35 +960,26 @@ describe('two teams under one name', () => {
 })
 
 describe('which field of a form carries the address', () => {
-  /* Two shapes, because a record answers at an address in two ways. A written
-     page is filed under it: the address is the identity and the form asks for
-     it. A league is filed under an id nobody sees and answers at an address
+  /* A league is filed under an id nobody sees and answers at an address
      somebody chose (`runtrace-2027` is not what the rule would make of "RunTrace
      liga 2027"), so the address is a field of its own. An event's is
      neither: it is worked out from the name and the year and never typed. */
   it('is the field where there is one, and nothing where the address is not typed', () => {
-    expect(addressField(PAGES)).toBe('slug')
     expect(addressField(LEAGUES)).toBe('slug')
     expect(addressField(EVENTS)).toBe('')
     expect(addressField(MEMBERS)).toBe('')
   })
 
   it('is what two records are refused for sharing', () => {
-    /* ASKED OF A WRITTEN PAGE AND NO LONGER OF A COMPETITION (25.09.2026). The two were
-       this function's only two entities until the screen of competitions began calling
-       `LeagueWriteApi` (PDL P28c point 2). `AdminLeagues.tsx` stopped handing in a list of
-       addresses that day, because such a list can only ever be INCOMPLETE - what this
-       browser was served plus what this visit made, against a table every administrator
-       writes into - so it refused some collisions and let others through to a route that
-       refuses all of them by name. A case asserting the league branch would be measuring
-       a combination the portal no longer makes, which is a guard that cannot fail.
-
-       `addressField(LEAGUES)` above is still live and is still asked on every save: the
-       editor reads it to keep a record from competing with its own address. */
-    expect(takenAddress(PAGES, { slug: 'pravilnik' }, ['pravilnik'])).toEqual({
+    /* ASKED OF A COMPETITION, the one entity whose form asks for an address since the form of
+       the written pages went (23.12.2026). `AdminLeagues.tsx` hands in no list of addresses
+       (25.09.2026): such a list can only ever be INCOMPLETE - what this browser was served plus
+       what this visit made, against a table every administrator writes into - so the route
+       refuses a collision by name. What is measured is the rule the editor still asks on every save. */
+    expect(takenAddress(LEAGUES, { slug: 'pravilnik' }, ['pravilnik'])).toEqual({
       slug: { key: 'form.errors.taken' },
     })
-    expect(takenAddress(PAGES, { slug: 'statut' }, ['pravilnik'])).toEqual({})
+    expect(takenAddress(LEAGUES, { slug: 'statut' }, ['pravilnik'])).toEqual({})
     /* And an event is refused by its own rule, on the date, not by this one
        (entityForms.ts, `eventClash`). */
     expect(takenAddress(EVENTS, { name: 'Trka', date: '01/06/2027' }, ['trka-2027'])).toEqual({})
@@ -1016,17 +993,15 @@ describe('a record does not compete with its own address', () => {
    * list of more than one address to prove it against: `AdminLeagues.tsx` stopped
    * on 25.09.2026 ("which field of a form carries the address" above explains
    * why), and `AdminPages.tsx` stopped on 27.09.2026 along with every other
-   * control that wrote (this PR). The exclusion itself is not deleted along with
+   * control that wrote. The exclusion itself is not deleted along with
    * either screen, so it is measured here, straight against `EntityEditor`,
    * rather than through a screen that no longer calls it this way - the same
    * move `EditableCell`'s own case above already made.
    *
-   * Written with `PAGES` because its form still has the one field
-   * (`addressField(PAGES) === 'slug'`) this needs, not because the portal edits
-   * pages again: nothing here calls `usePages` or mounts `AdminPages`. */
+   * Written with the competitions, the one entity whose form asks for an address. */
   it('lets a save keep the address it already had, and still refuses a different one already taken', async () => {
     const user = setupUser()
-    const record = { slug: 'pravilnik', title: 'Pravilnik', heading: 'Uvod', body: 'Tekst.' }
+    const record = { id: 1, slug: 'zimska-liga', name: 'Zimska liga', season: '2027', rules: '', prizes: '', highlightsEvents: false }
 
     function Editing() {
       /* `EntityEditor` never resets its own „saved" state; the screens that use it
@@ -1039,10 +1014,11 @@ describe('a record does not compete with its own address', () => {
       return (
         <EntityEditor
           key={remount}
-          entity={PAGES}
+          entity={LEAGUES}
+          options={{ season: [{ value: '2027', labelKey: '2027' }] }}
           editing={{ mode: 'one', record }}
-          taken={['pravilnik', 'uslovi-koriscenja']}
-          save={async () => ({ written: 'pravilnik' })}
+          taken={['zimska-liga', 'letnja-liga']}
+          save={async () => ({ written: '1' })}
           onDone={() => setRemount((n) => n + 1)}
         />
       )
@@ -1058,7 +1034,7 @@ describe('a record does not compete with its own address', () => {
       </I18nProvider>,
     )
 
-    const title = t('admin.form.edit.pages')
+    const title = t('admin.form.edit.leagues')
 
     // Saved with the address unchanged: `others` excluded it from `taken`, or this
     // reads as the record arguing with itself over its own address.
@@ -1071,7 +1047,7 @@ describe('a record does not compete with its own address', () => {
     // about excluding this record's own address widens what else is free.
     const address = open(title).getByLabelText(labelled(t('admin.address')))
     await user.clear(address)
-    await user.type(address, 'uslovi-koriscenja')
+    await user.type(address, 'letnja-liga')
     await user.click(open(title).getByRole('button', { name: t('form.submit') }))
 
     expect(document.getElementById('field-slug-error')).toHaveTextContent(t('form.errors.taken'))

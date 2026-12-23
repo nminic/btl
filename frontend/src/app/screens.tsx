@@ -116,6 +116,8 @@ export const DETAILS: { path: string; load: Load }[] = [
      back leads there (owner, 04.09.2026). */
   { path: 'tim/:slug/izmena', load: of(() => import('../pages/member/EditTeam'), (m) => <m.EditTeam />) },
   { path: 'liga/:slug', load: of(() => import('../pages/LeagueDetail'), (m) => <m.LeagueDetail />) },
+  { path: 'ranije-verzije/:slug', load: of(() => import('../pages/EarlierVersions'), (m) => <m.EarlierVersions />) },
+  { path: 'ranije-verzije/:slug/:number', load: of(() => import('../pages/EarlierVersions'), (m) => <m.EarlierVersion />) },
   { path: 'rezultat/novi', load: of(() => import('../pages/member/NewResult'), (m) => <m.NewResult />) },
   { path: 'poruke/:id', load: of(() => import('../pages/member/MessageDetail'), (m) => <m.MessageDetail />) },
   /* The registration page with the code of whoever brought the reader in it (owner, 22.10.2026:

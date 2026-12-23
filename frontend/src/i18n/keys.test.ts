@@ -150,6 +150,7 @@ describe('the seo entry of every address', () => {
  * (SEO_KEYS above).
  */
 describe('the names the portal composes out of a list', () => {
+  const WITH_A_FORM = ENTITY_FORMS.filter((one) => one.form !== undefined)
   const FAMILIES: { of: string; each: readonly string[] }[] = [
     { of: 'ducats.kind', each: DUCAT_KINDS },
     /* The five values a ducat can be worth. Written out rather than read off a
@@ -164,12 +165,14 @@ describe('the names the portal composes out of a list', () => {
        exactly how the heading over it came to be uncovered.
 
        A fixed entity has no "new" heading and must not have one: its rows are the
-       year itself, nothing is added and nothing is removed (owner, 30.07.2026). */
+       year itself, nothing is added and nothing is removed (owner, 30.07.2026).
+
+       And the written pages have neither: they are written in a window of their own and not in a form. */
     {
       of: 'admin.form.new',
-      each: [...ENTITY_FORMS, RACES].filter((one) => one.fixed !== true).map((one) => one.id),
+      each: [...WITH_A_FORM, RACES].filter((one) => one.fixed !== true).map((one) => one.id),
     },
-    { of: 'admin.form.edit', each: [...ENTITY_FORMS, RACES].map((one) => one.id) },
+    { of: 'admin.form.edit', each: [...WITH_A_FORM, RACES].map((one) => one.id) },
     /* What a card of the racing profile is, said first in the line under its name (approved draft 07a,
        28.11.2026: „Tekst biografije · 000010 · 26. 7. 2026."), asked for by PendingQueue by the sort of thing
        the card holds. Only the racing profile: a comment and a team say who sent them there instead, and the

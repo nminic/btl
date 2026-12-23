@@ -36,6 +36,25 @@ export function isRecordOf<F extends Record<string, Is<unknown>>>(fields: F): Is
     Object.entries(fields).every(([name, is]) => is(Reflect.get(said, name)))
 }
 
+/** One read of an address that may name nothing: what stands there, `found: null` where the server says that nothing does,
+ *  and null for a read that did not come through. Told apart because the one is a page that does not exist and the other a
+ *  page to be asked for again. */
+export async function lookedUp<T>(address: string, is: Is<T>): Promise<{ found: T | null } | null> {
+  try {
+    const answer = await fetch(address)
+
+    if (answer.status === 404) {
+      return { found: null }
+    }
+
+    const said: unknown = answer.ok ? await answer.json() : null
+
+    return is(said) ? { found: said } : null
+  } catch {
+    return null
+  }
+}
+
 /** One read of an address, or null for everything that is not an answer of that shape: no connection, a refusal, a body
  *  that is not JSON or is another record. */
 export async function readAs<T>(address: string, is: Is<T>): Promise<T | null> {

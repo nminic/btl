@@ -5,7 +5,6 @@ import writtenDogadjaj from './admin-dogadjaj.form.json'
 import writtenLiga from './admin-liga.form.json'
 import writtenModerator from './admin-moderator.form.json'
 import writtenSponzor from './admin-sponzor.form.json'
-import writtenStrana from './admin-strana.form.json'
 import writtenTim from './admin-tim.form.json'
 import writtenTrka from './admin-trka.form.json'
 import writtenPredlogTima from './predlog-tima.form.json'
@@ -100,7 +99,6 @@ export const dogadjaj = formDef(writtenDogadjaj)
 export const liga = formDef(writtenLiga)
 export const moderator = formDef(writtenModerator)
 export const sponzor = formDef(writtenSponzor)
-export const strana = formDef(writtenStrana)
 export const tim = formDef(writtenTim)
 export const trka = formDef(writtenTrka)
 export const predlogTima = formDef(writtenPredlogTima)
@@ -132,7 +130,6 @@ export const FORMS: Record<string, FormDef> = {
   'admin-liga.form.json': liga,
   'admin-moderator.form.json': moderator,
   'admin-sponzor.form.json': sponzor,
-  'admin-strana.form.json': strana,
   'admin-tim.form.json': tim,
   'admin-trka.form.json': trka,
   'predlog-tima.form.json': predlogTima,

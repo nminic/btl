@@ -4,6 +4,7 @@ import { livePage, sectionsOf } from '../data/pages'
 import { usePages } from '../data/useResource'
 import { useI18n } from '../i18n/useI18n'
 import { useSession } from '../session/useSession'
+import { Announced, LastChanged } from './WhenItChanges'
 import './StaticPage.css'
 
 /* Written pages: the terms, the privacy policy, the page about the league, the
@@ -51,6 +52,7 @@ export function StaticPage({ slug }: { slug: string }) {
              on nothing that holds a drawing. */
           <article className="page">
             <h1 lang={page.language}>{page.title}</h1>
+            <Announced slug={page.slug} />
 
             {sectionsOf(pages, page).map((section) => (
               <section key={section.heading}>
@@ -58,6 +60,7 @@ export function StaticPage({ slug }: { slug: string }) {
                 <PageSectionBody section={section} language={page.language} />
               </section>
             ))}
+            <LastChanged slug={page.slug} sections={page.sections} />
           </article>
         )
       }}
