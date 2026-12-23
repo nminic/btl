@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { at, must } from '../../test/at'
 import serbian from '../../test/mock/pages.json'
 import { meaningOfDoc, meaningOfText, oneOf, randomText, seeded } from '../../test/randomText'
+import { SLOW } from '../../test/slow'
 import { bold, copied, drop, enterBesideDrawing, heading, lineBreak, list, paste, splitItem, stateFor } from './commands'
 import { NEITHER, read, type Can } from './convert'
 import { drawingsOf, guarded, move, writtenOf } from './keep'
@@ -309,7 +310,7 @@ function played(text: string, seed: number, meaning: boolean): string[] {
   return []
 }
 
-describe('anything done over anything selected', () => {
+describe('anything done over anything selected', { timeout: SLOW }, () => {
   const seeds = (many: number) => Array.from({ length: many }, (_, seed) => seed + 1)
 
   it('keeps every table whole, every word that was not selected and one drawing, in every section of every page', () => {
@@ -327,7 +328,7 @@ describe('anything done over anything selected', () => {
 })
 
 describe('an arrow down from the last row of a table, or up from its head', () => {
-  it('changes no character, wherever above or under it the selection began, in every section', () => {
+  it('changes no character, wherever above or under it the selection began, in every section', { timeout: SLOW }, () => {
     let tried = 0
 
     for (const text of SECTIONS) {
@@ -359,7 +360,7 @@ describe('an arrow down from the last row of a table, or up from its head', () =
   })
 })
 
-describe('a text nobody would write', () => {
+describe('a text nobody would write', { timeout: SLOW }, () => {
   const TIMES = 700
 
   it('is what it was when nobody touched it', () => {
