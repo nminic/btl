@@ -146,25 +146,9 @@
       "title": "Administracija",
       "description": "Ulaz u administrativni deo portala, sa redovima čekanja i svim entitetima lige."
     },
-    "adminEntities": {
-      "title": "Podaci (administracija)",
-      "description": "Članovi, događaji, timovi, lige, statične strane i cenovnik na jednom mestu, za unos i ispravku."
-    },
-    "adminVerification": {
-      "title": "Verifikacija (administracija)",
-      "description": "Redovi čekanja: prijavljeni rezultati, novi članovi i sve što traži odluku moderatora."
-    },
-    "adminMembers": {
-      "title": "Članovi (administracija)",
-      "description": "Članski nalozi: podaci, stanje članstva i osnov po kojem je nalog aktiviran."
-    },
     "adminEvents": {
       "title": "Događaji (administracija)",
       "description": "Događaji, trke i rezultati na jednom mestu: unos i ispravka rezultata u redu i podaci događaja."
-    },
-    "adminEventsOldAddress": {
-      "title": "Događaji, stara adresa (administracija)",
-      "description": "Stara adresa ekrana Događaji, koja vodi na njega."
     },
     "adminTeams": {
       "title": "Timovi (administracija)",
@@ -181,10 +165,6 @@
     "adminRoster": {
       "title": "Takmičari (administracija)",
       "description": "Svi takmičari na jednom mestu: članstvo, uplate, profil i komunikacija."
-    },
-    "adminTeamsOldAddress": {
-      "title": "Timovi, stara adresa (administracija)",
-      "description": "Stara adresa ekrana Timovi, koja vodi na njega."
     },
     "adminPricing": {
       "title": "Cenovnik (administracija)",
@@ -205,12 +185,6 @@
     "newResult": {
       "title": "Novi rezultat sa trke",
       "description": "Vreme, dužina, uspon i dokaz sa trke."
-    },
-    "verificationQueue": {
-      "title": "Red čekanja (administracija)",
-      "description": "Jedan red čekanja u verifikaciji, sa svim podacima koji su potrebni za odluku moderatora.",
-      "queueTitle": "{name} (administracija)",
-      "queueDescription": "{name}: {source}. Jedan red čekanja u verifikaciji."
     },
     "competitor": {
       "title": "Profil takmičara",
@@ -255,10 +229,6 @@
     "leagueResults": {
       "title": "Unos rezultata",
       "description": "Moderator unosi rezultate članova sa trke Balkanske trkačke lige."
-    },
-    "adminEnterResultsOldAddress": {
-      "title": "Unos rezultata, stara adresa (administracija)",
-      "description": "Stara adresa ekrana Unos rezultata za događaj, koja vodi na ekran Događaji."
     },
     "reportResult": {
       "title": "Prijava rezultata",
