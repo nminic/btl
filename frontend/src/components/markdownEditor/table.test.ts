@@ -741,6 +741,15 @@ describe('words dragged', () => {
     expect(drop(state, 1, whole.selection.content(), false) === null).toBe(true)
   })
 
+  it('between two cells are words of one of them, and no cell more', () => {
+    const state = over(open(TEXT), 'Pre', 'Pre')
+    const between = placeOf(state.doc, 'prvi') + 'prvi'.length + 1
+    const tr = drop(state, between, state.selection.content(), false)
+
+    expect(tr === null).toBe(false)
+    expect(table(change(state, tr ?? state.tr))).toMatch(/\n\| (prvi \| Pre10|prviPre \| 10) \|\n/)
+  })
+
   it('anywhere else are the editor\'s own to move', () => {
     const state = over(open(TEXT), 'Pre', 'Pre')
 
