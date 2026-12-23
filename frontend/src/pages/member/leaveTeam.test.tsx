@@ -1126,15 +1126,19 @@ describe('leaving a team from the membership screen', () => {
 
     renderAt('/sr/moja-clanarina', 'competitor', (who === 'in no team' ? NO_TEAM : ME).memberNumber, undefined, day)
 
-    const said = await screen.findByText(open ? sr.membership.transferAlone : sr.membership.transferShut, undefined, {
-      timeout: SLOW,
-    })
+    /* WAITED FOR WHICHEVER OF THE TWO SENTENCES THE PANEL SAYS, so a panel that says the wrong one fails on the assertion
+       under this and not on the clock of the case (review of PR 964, S4; CLAUDE.md, section 25). */
+    const said = await screen.findByText(
+      (words) => words === sr.membership.transferAlone || words === sr.membership.transferShut,
+      undefined,
+      { timeout: SLOW / 2 },
+    )
 
-    expect(said).toBeInTheDocument()
+    expect(said).toHaveTextContent(open ? sr.membership.transferAlone : sr.membership.transferShut)
     expect(screen.queryByText(open ? sr.membership.transferShut : sr.membership.transferAlone)).not.toBeInTheDocument()
     expect(screen.queryByText(sr.membership.askToJoin) !== null).toBe(open)
     expect(screen.queryByRole('button', { name: sr.membership.leaveTeam })).not.toBeInTheDocument()
-  })
+  }, SLOW)
 
   /**
    * AND A MEMBER WHO IS IN NO TEAM IS OFFERED NOTHING, ON A DAY THE WINDOW IS OPEN.
