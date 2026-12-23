@@ -46,7 +46,7 @@ class AnUnconfirmedRegistrationStaysTest {
 	 * is not confirmed: the freeze of a season, the ducats at night, Facebook's reading of a card, the old pictures,
 	 * the pictures folder, the translations and the expiry of questions to a team on 1 April
 	 * ({@link QuestionsToATeamExpire}, which deletes applications and invitations and never an account) touch no
-	 * account, and {@link ProfilesPastTheirKeepingAreDeleted} asks only of a confirmed one (measured below).
+	 * account, {@link PageTranslationAllowance} deletes what it counted thirty days ago and no account, and {@link ProfilesPastTheirKeepingAreDeleted} asks only of a confirmed one (measured below).
 	 */
 	@Test
 	void everyJobTheServerRunsByItselfIsNamedAndNoneIsASweepOfUnconfirmedRegistrations() {
@@ -58,7 +58,7 @@ class AnUnconfirmedRegistrationStaysTest {
 				.collect(Collectors.toSet());
 
 		assertThat(jobs).containsExactlyInAnyOrder("ASeasonFreezes", "DucatsAreReconciledAtNight",
-				"FacebookIsAskedToReadAChangedCard", "OldPicturesAreCleaned", "ProfilesPastTheirKeepingAreDeleted",
+				"FacebookIsAskedToReadAChangedCard", "OldPicturesAreCleaned", "PageTranslationAllowance", "ProfilesPastTheirKeepingAreDeleted",
 				"QuestionsToATeamExpire", "TextsAreTranslated", "ThePicturesFolderIsSwept");
 	}
 
