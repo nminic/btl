@@ -43,8 +43,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * MUST NOT WAIT FOR EACH OTHER THE OPPOSITE WAY ROUND (PENDING: review of PR 597, round 1).
  *
  * <p><b>The two orders.</b> {@code RaceWriteApi.change} holds the event row from its first statement to its
- * commit, and its recount then writes a {@code message} to every member whose run moved, which takes
- * {@code FOR KEY SHARE} on that member's {@code competitor} row ({@code message_to_fk}).
+ * commit, and then takes the {@code competitor} row of every member whose run it counts again
+ * ({@code TheRunsOfARace.whoRanIsHeld}), before it writes his run and a {@code message} to him.
  * {@code CommentWriteApi.write} goes the other way: it takes the member's {@code competitor} row
  * {@code FOR UPDATE} first and then inserts the card, whose foreign key to {@code btl_event} takes
  * {@code FOR KEY SHARE} on the event row. If the event is held {@code FOR UPDATE} the card stops there, the
@@ -59,9 +59,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  *
  * <p><b>The rating is a transaction of the case's own</b>, taking what {@code CommentWriteApi.write} takes in
  * the order it takes it (the member's row {@code FOR UPDATE}, then the card's insert), so the order is the
- * case's and not the scheduler's. The change is stopped at its recount by the run's row, held by the case;
- * the rating then takes the member and begins its insert; the run is let go, and the change goes on to
- * write the message the member's row is wanted for. Whichever of the two the database sacrifices, the
+ * case's and not the scheduler's. The change is stopped with the event in its hand by the race's row, held by
+ * the case; the rating then takes the member and begins its insert; the race is let go, and the change goes on
+ * to the member's row. Whichever of the two the database sacrifices, the
  * answer is a failure here and the case says what the database said.
  *
  * <p><b>NOT {@code @Transactional}</b>: the writers are different connections and their rows are real
@@ -113,8 +113,6 @@ class ARaceRecountAndARatingOfOneMemberAtOnceTest {
 
 	private long marathon;
 
-	private long run;
-
 	private String cookie;
 
 	@BeforeEach
@@ -143,11 +141,11 @@ class ARaceRecountAndARatingOfOneMemberAtOnceTest {
 						+ " returning id")
 				.param(THE_NUMBER).query(Long.class).single();
 
-		run = db.sql("insert into result (competitor_id, race_id, race_date, distance_km, ascent_m,"
+		db.sql("insert into result (competitor_id, race_id, race_date, distance_km, ascent_m,"
 						+ " descent_m, seconds, points) select ?, id, date, cast('42.2' as numeric), 300, 280,"
-						+ " 12600, ? from race where id = ? returning id")
+						+ " 12600, ? from race where id = ?")
 				.params(runner, BtlScoreCalculator.calculate(42.2, 300, 280, 12600), marathon)
-				.query(Long.class).single();
+				.update();
 
 		db.sql("insert into account (first_name, last_name, email, role_id) values ('Mod', 'Eratorka', ?,"
 						+ " (select id from role where code = 'moderator'))")
@@ -179,9 +177,9 @@ class ARaceRecountAndARatingOfOneMemberAtOnceTest {
 
 	/**
 	 * A CHANGE OF THE MARATHON THAT MOVES THE MEMBER'S RUN, AND THE MEMBER'S RATING OF THE EVENT, AT ONE INSTANT.
-	 * The run's row is held, so the change (42.2 to 42.195) stands at its recount with the event already
-	 * its own. The member's transaction takes his row and begins the card, which wants the event. The run
-	 * is let go; the recount writes him a message, which wants his row. Both must go through: the card is
+	 * The race's row is held, so the change (42.2 to 42.195) stands before its questions with the event already
+	 * its own. The member's transaction takes his row and begins the card, which wants the event. The race
+	 * is let go; the change takes his row before it counts his run again. Both must go through: the card is
 	 * written, the change answers 200, and the database breaks no deadlock.
 	 */
 	@Test
@@ -191,14 +189,14 @@ class ARaceRecountAndARatingOfOneMemberAtOnceTest {
 		String cardOutcome = "not finished";
 		int answer;
 
-		try (AHeldTransaction theRun = new AHeldTransaction(pool);
+		try (AHeldTransaction theRace = new AHeldTransaction(pool);
 				AHeldTransaction theRating = new AHeldTransaction(pool)) {
-			theRun.db().sql("select 1 from result where id = ? for update").param(run)
+			theRace.db().sql("select 1 from race where id = ? for update").param(marathon)
 					.query(Integer.class).single();
 
 			Future<Integer> change = requests.submit(() -> change(marathon, "42.195"));
 			submitted.add(change);
-			theRun.untilBehind(1, submitted);
+			theRace.untilBehind(1, submitted);
 
 			/* What `CommentWriteApi.write` takes, in the order it takes it: his row, then the card. */
 			theRating.db().sql("select id from competitor where id = ? for update").param(runner)
@@ -219,7 +217,7 @@ class ARaceRecountAndARatingOfOneMemberAtOnceTest {
 				Thread.sleep(20);
 			}
 
-			theRun.commit();
+			theRace.commit();
 
 			/* The rating commits as soon as the change is stopped on HIS row, which is the one thing the
 			   change can be waiting for once the card is written; a change that is not stopped on it ends

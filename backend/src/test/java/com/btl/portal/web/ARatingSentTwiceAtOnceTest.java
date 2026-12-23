@@ -200,12 +200,10 @@ class ARatingSentTwiceAtOnceTest {
 	}
 
 	/**
-	 * A CARD A MODERATOR IS DECIDING THIS INSTANT IS NOT WAITED FOR. His rating with words waits in the
-	 * queue and the card's row is held {@code FOR UPDATE} from another connection, as a decision holds
-	 * it; his rating with no words must still be taken (201) and replace the published one, and the
-	 * card it could not withdraw stays. Waiting for it would hold the member's row while waiting for
-	 * the card, the order opposite to an approval's (card first, member second), and two such requests
-	 * are a deadlock.
+	 * A CARD SOMEBODY HOLDS THIS INSTANT IS NOT WAITED FOR. His rating with words waits in the
+	 * queue and the card's row is held {@code FOR UPDATE} from another connection; his rating with no
+	 * words must still be taken (201) and replace the published one, and the card it could not withdraw
+	 * stays. A decision holds his row before the card since 23.12.2026, so it is met at his row already.
 	 */
 	@Test
 	void aCardBeingDecidedIsNotWaitedForAndStaysInTheQueue() throws Exception {
@@ -450,9 +448,9 @@ class ARatingSentTwiceAtOnceTest {
 	/**
 	 * A DELETION AND AN APPROVAL OF HIS WAITING RATING AT ONE INSTANT, THE DELETION FIRST: nothing of his is
 	 * published after the 204 (the review of PR 584 measured the opposite, probe A). His row is held; the
-	 * deletion takes his waiting card and stops on his row; the approval stops on the card the deletion
-	 * holds. Let go, the deletion takes the card with it, and the approval finds nothing waiting to claim:
-	 * the answer a moderator who lost a race always gets. No deadlock: both take the card before the member.
+	 * deletion stops on it and the approval behind it. Let go, the deletion takes the card with it, and the
+	 * approval finds nothing waiting to claim: the answer a moderator who lost a race always gets. No
+	 * deadlock: both take the member before the card.
 	 */
 	@Test
 	void aDeletionThenAnApprovalAtOnceLeaveNothingOfHisPublished() throws Exception {
@@ -474,8 +472,8 @@ class ARatingSentTwiceAtOnceTest {
 	}
 
 	/**
-	 * THE SAME TWO THE OTHER WAY ROUND, THE APPROVAL FIRST: it claims the card and stops on his row; the
-	 * deletion stops on the card the approval holds, and is NOT let past it. Let go, the approval publishes
+	 * THE SAME TWO THE OTHER WAY ROUND, THE APPROVAL FIRST: it stops on his row and the deletion behind
+	 * it. Let go, the approval publishes
 	 * his rating with words and the deletion, reading by the event, deletes it: 200 and 204, and nothing of
 	 * his is published. No deadlock in this order either.
 	 */
@@ -538,16 +536,15 @@ class ARatingSentTwiceAtOnceTest {
 	}
 
 	/**
-	 * AN APPROVAL THAT HAS CLAIMED HIS CARD BUT NOT YET TAKEN HIS ROW, AND A DELETION IN BETWEEN: the deletion
-	 * must wait for the CARD, and not slip past it to his row. The moderator holds the card (his hold row, as
-	 * the hold route writes it) and that hold row is locked here, so the approval claims the card and stops
-	 * where it lets the hold go - after the claim and before the member. The deletion is sent then. Waiting
-	 * for the card, it lets the approval finish: 200, then 204, and nothing of his published. Had it skipped
-	 * the card, it would take his row first and then wait for the card while the approval waits for the row:
-	 * the order opposite to the approval's, which the database ends as a deadlock.
+	 * AN APPROVAL THAT HAS CLAIMED HIS CARD AND A DELETION IN BETWEEN: the deletion must wait for it. The
+	 * moderator holds the card (his hold row, as the hold route writes it) and that hold row is locked here, so
+	 * the approval claims the card and stops where it lets the hold go. The deletion is sent then. The approval
+	 * holds his row already, so the deletion waits and lets it finish: 200, then 204, and nothing of his
+	 * published. An approval that came for his row only now would find the deletion holding it and waiting for
+	 * the card, which the database ends as a deadlock.
 	 */
 	@Test
-	void aDeletionMeetingAnApprovalBetweenItsClaimAndHisRowWaitsForTheCard() throws Exception {
+	void aDeletionMeetingAnApprovalThatHasClaimedHisCardWaitsForIt() throws Exception {
 		long shown = theRatingHeIsShown();
 		long card = waitingCardWithWords("Sa rečima, obrisano.");
 
@@ -585,65 +582,32 @@ class ARatingSentTwiceAtOnceTest {
 	}
 
 	/**
-	 * A REFUSAL THAT LANDS WHILE A DELETION IS BETWEEN ITS LOCKS DOES NOT TAKE THE DECIDED CARD WITH IT
-	 * (PENDING, review of PR 584, round 2; the owner's rule is ADL A36 O11, a decided row is never
-	 * deleted). The deletion first locks his waiting cards of the event, then his row, and only then deletes
-	 * the cards that still wait. A rating with words sent in between is a card the first step never saw, so
-	 * the last statement meets it, and if a moderator is deciding it at that instant the statement used to
-	 * read it as waiting (its snapshot predates his commit), wait for him inside the cascade, and then
-	 * delete it all the same: 204 for the member, a 200 for the moderator, and the row he decided gone.
+	 * A CARD THAT IS BEING REFUSED WHILE HE DELETES HIS RATING STAYS, DECIDED (PENDING, review of PR 584,
+	 * round 2; the owner's rule is ADL A36 O11, a decided row is never deleted). The refusal is written and
+	 * not committed; the deletion's last statement meets a card that was waiting when the statement began and
+	 * is being refused now. It must stop on the refusal and, once it is committed, find the card no longer
+	 * waiting and leave it. Without the lock in the sub-select it is stopped by the card's row anyway, inside
+	 * the cascade, and takes it as soon as the refusal commits: 204 for the member, a 200 for the moderator,
+	 * and the row he decided gone.
 	 *
-	 * <p>Forced, in the order the hazard needs, with a transaction of its own for each lock (see
-	 * {@link AHeldTransaction}): his published rating is held, so the deletion is stopped AFTER it has taken
-	 * his row; his row is held first, so the deletion is stopped BEFORE it, having looked for his cards and
-	 * found none. While it waits for his row the rating with words is made and committed, which frees the
-	 * row and lets the deletion on to the published rating, where it stops again. Then the moderator's
-	 * refusal is written and not committed, the published rating is let go, and the deletion's last
-	 * statement meets a card that was waiting when it began and is being refused now.
-	 *
-	 * <p>The statement must stop on the refusal (the third count below) and, once it is committed, find the
-	 * card no longer waiting and leave it. It fails on the card and not on a timeout: without the lock in
-	 * the sub-select the deletion is stopped by the card's row anyway, inside the cascade, and takes it as
-	 * soon as the refusal commits.
+	 * <p>The refusal is a transaction of the case's own ({@link AHeldTransaction}) and holds only the card. The
+	 * portal's refusal holds his row before it, so the deletion meets that one earlier and reads the card
+	 * decided from the start; this is the harder of the two for the statement under test.
 	 */
 	@Test
-	void aRefusalThatLandsWhileADeletionIsBetweenItsLocksDoesNotTakeTheDecidedCardWithIt() throws Exception {
+	void aRefusalThatLandsWhileHeDeletesHisRatingLeavesTheDecidedCard() throws Exception {
 		long shown = theRatingHeIsShown();
+		long card = waitingCardWithWords("Sa rečima, odbija se dok briše.");
 		ExecutorService requests = Executors.newFixedThreadPool(1);
 		List<Future<MockHttpServletResponse>> submitted = new ArrayList<>();
-		long card;
 
-		try (AHeldTransaction thePublishedRating = new AHeldTransaction(pool);
-				AHeldTransaction hisRow = new AHeldTransaction(pool);
-				AHeldTransaction theModerator = new AHeldTransaction(pool)) {
-			thePublishedRating.db().sql("select 1 from event_comment where id = ? for update")
-					.param(shown).query(Integer.class).single();
-			hisRow.db().sql("select 1 from competitor where id = ? for update")
-					.param(him).query(Integer.class).single();
-
-			assertThat(List.of(thePublishedRating.behind(), hisRow.behind(), theModerator.behind()))
-					.as("two rows are locked, the moderator holds nothing yet, and nothing has been submitted")
-					.containsOnly(0);
-
-			submitted.add(requests.submit(() -> deleted(shown)));
-			hisRow.untilBehind(1, submitted);
-
-			/* HE SENDS A RATING WITH WORDS WHILE THE DELETION WAITS FOR HIS ROW: the card is made under his
-			   row and committed, which hands the row to the deletion. */
-			card = waitingCardWithWords(hisRow.db(), "Sa rečima, stiglo dok je brisanje čekalo.");
-			hisRow.commit();
-
-			/* THE DELETION HAS HIS ROW NOW, AND IS STOPPED ON THE PUBLISHED RATING: this is the instant
-			   between its locks. The count was 0 behind this hold until his row was let go. */
-			thePublishedRating.untilBehind(1, submitted);
+		try (AHeldTransaction theModerator = new AHeldTransaction(pool)) {
+			assertThat(theModerator.behind()).as("nothing has been submitted").isZero();
 
 			theModerator.db().sql("update verification set state = 'rejected', decided_at = now(),"
 							+ " decided_by_name = 'Mod Eratorka', reason = 'Ne.' where id = ?")
 					.param(card).update();
-			thePublishedRating.commit();
-
-			/* THE LAST STATEMENT STOPS ON THE CARD THE MODERATOR IS REFUSING. Not a timeout: a statement
-			   that does not wait for it has finished before the refusal and the count never rises. */
+			submitted.add(requests.submit(() -> deleted(shown)));
 			theModerator.untilBehind(1, submitted);
 			theModerator.commit();
 

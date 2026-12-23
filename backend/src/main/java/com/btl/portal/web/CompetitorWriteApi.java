@@ -419,7 +419,7 @@ class CompetitorWriteApi {
 	 * deletes; the row of every partner of a pair of his, whom it tells, so that the message's key takes
 	 * {@code FOR KEY SHARE} on it; and the row of every member he brought in, which {@code ON DELETE SET NULL} writes.
 	 * Two writers take the same rows in an order of their own. The save of a league's results holds every member it
-	 * names in one statement, {@code order by id for update} ({@link ResultsByTheLeagueApi}), and an activation that
+	 * names in one statement, {@code order by id for no key update} ({@link ResultsByTheLeagueApi}), and an activation that
 	 * writes a referrer's reward held the member and then the referrer ({@link BalanceBook#aReferralWasActivated})
 	 * until 21.12.2026. Held him first and the others when it reached them, the deletion met the save as soon as the partner's key was
 	 * the smaller (S1), and the activation as soon as the referrer was the one going (S2). The keys are the one order
