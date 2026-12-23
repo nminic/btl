@@ -247,6 +247,13 @@ for (const at of EVERY) {
     await stands(sheet, 'the English of a section')
     await picture(page, `uredjivanje-engleski-${named}`)
 
+    /* What a suggestion changes, row by row, and the button that says it was read. */
+    await sheet.getByRole('button', { name: 'Predloži prevod' }).click()
+    await sheet.getByText(/^Šta se menja u engleskom/).waitFor()
+    await expect(sheet.locator('.page-findings__list li')).toHaveCount(6)
+    await stands(sheet, 'the suggestion of a translation')
+    await picture(page, `uredjivanje-predlog-${named}`)
+
     if (narrow) {
       await sheet.getByRole('button', { name: /Sve sekcije/ }).click()
       await expect(list).toBeVisible()

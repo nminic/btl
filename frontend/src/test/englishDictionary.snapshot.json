@@ -3245,11 +3245,11 @@
     "proposedRows": "What changes in the English ({count})",
     "from": {
       "translated": "machine translation",
-      "person": "the English of the draft",
-      "version": "the English of the version the draft is based on",
+      "person": "English from the draft",
+      "version": "English from the version the draft started from",
       "machine": "an earlier machine translation",
-      "serbian": "the same as in Serbian",
-      "dropped": "removed, because the Serbian is gone"
+      "serbian": "the same as the Serbian",
+      "dropped": "removed, because the Serbian was deleted"
     },
     "nothingProposed": "No paragraph needs a new translation.",
     "keepOld": "Keep the old English",

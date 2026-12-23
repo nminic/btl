@@ -125,12 +125,36 @@ const standing = PAGES.map((one, at) => ({
   draft: at === 0 ? null : { ...draftInBrief, englishToReview: at === 1 ? 19 : 0, behind: at === 2 },
 }))
 
+/** The suggestion for the section every case opens: one row of every sort, a row of a table and a word that cannot break. */
+const suggestion = {
+  section: 's3',
+  en: {
+    heading: '4. League season',
+    body: [
+      'The season of the league runs from the first of January to the thirty first of December of one calendar year.',
+      '| Half marathon | 21.1 km | 12 500 |',
+      `The results are read at ${LONG_LINK}.`,
+      'BTL 2027',
+    ].join('\n'),
+  },
+  englishOrigin: 'machine',
+  headingChanged: { from: 'translated', was: '4. Season' },
+  changed: [
+    { line: 1, from: 'translated', was: 'The season runs from the first of March to the thirtieth of November of one calendar year.' },
+    { line: 2, from: 'person', was: '| Half marathon | 21.1 km | 10 000 |' },
+    { line: 3, from: 'version', was: 'The results are read on the portal.' },
+    { line: 4, from: 'serbian', was: null },
+  ],
+  dropped: ['The board may move the first race of the season where the weather asks for it.'],
+}
+
 export const THE_PAGES: Answers = {
   ...everyAnswer(),
   '/api/frozen-seasons': [],
   '/api/me': { role: 'superadmin', account: 41, membershipBasis: null },
   '/api/pages/standing': standing,
   '/api/pages/pravilnik/draft': draft,
+  '/api/pages/pravilnik/draft/translated': suggestion,
   '/api/pages/pravilnik/versions': versions,
   ...Object.fromEntries(versions.map((one) => [`/api/pages/pravilnik/versions/${String(one.number)}`, whole(one.number)])),
 }
