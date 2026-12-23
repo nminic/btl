@@ -1092,7 +1092,11 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   uređuju i online”). The text that stands on each database becomes version 1, measured over texts no migration
 			   wrote (TheWrittenPagesBecomeVersionOneCarriedOverTest), and no later migration writes a page
 			   (NoLaterMigrationWritesAPageTest). Pinned LAST, when the file was final (CLAUDE.md, section 9). */
-			new Applied("129", "V129__the_written_pages_get_versions.sql", 510636641));
+			new Applied("129", "V129__the_written_pages_get_versions.sql", 510636641),
+			/* V130. Every change of the price list is remembered (owner, 23.12.2026, „Prihvatam sve” over the plan of the
+			   price list). A new table and nothing read back: a price that stands has no history, and none is invented
+			   (PriceChangeCarriedOverTest). Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			new Applied("130", "V130__every_change_of_the_price_list_is_remembered.sql", 901153119));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {
