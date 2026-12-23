@@ -100,7 +100,7 @@ const linesOf = (text: string): string[] => text.split(/(?<=\n)/)
 
 /** Its words, and what stands between them, for the same reason. The mark of a heading is one with the first word after it:
  *  by itself it is found again in any other line, and the line that lost it would then read as one that did not change. */
-const wordsOf = (text: string): string[] => text.match(/^#{1,6}[^\S\n]+\S+|\s+|\S+/gm) ?? []
+const wordsOf = (text: string): string[] => Array.from(text.matchAll(/^#{1,6}[^\S\n]+\S+|\s+|\S+/gm), ([word]) => word)
 
 export function differences(before: string, after: string): Piece[] {
   const lines = joined(laidOver(linesOf(before), linesOf(after)))
