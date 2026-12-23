@@ -70,6 +70,8 @@ export type PageDraft = {
   abandon: () => void
   /** Whether something typed is not saved, for whoever asks outside of a drawing. */
   unsaved: RefObject<boolean>
+  /** The proposals of English that were taken and that no save has carried yet, by the section. */
+  taken: RefObject<Map<string, unknown>>
 }
 
 /**
@@ -95,10 +97,12 @@ export function usePageDraft(slug: string, first: Draft): PageDraft {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const held = useRef(false)
   const unsaved = useRef(false)
+  const taken = useRef(new Map<string, unknown>())
   const gone = useRef(false)
 
   const put = useCallback(async (basedOn: number): Promise<Refusal | null> => {
     const sent = now.current
+    const carried = [...taken.current]
     const { title, sections } = sent
     const answer = await askTheServer(theDraftOf(slug), { revision: server.current.revision, basedOn, title, sections }, 'PUT')
 
@@ -111,6 +115,13 @@ export function usePageDraft(slug: string, first: Draft): PageDraft {
     }
 
     const stood = now.current === sent
+
+    /* One taken while this save was out is not in it, and waits for the next. */
+    for (const [key, proposal] of carried) {
+      if (taken.current.get(key) === proposal) {
+        taken.current.delete(key)
+      }
+    }
 
     server.current = answer.body
     now.current = withTheMarks(now.current, sent, answer.body)
@@ -246,6 +257,7 @@ export function usePageDraft(slug: string, first: Draft): PageDraft {
     saving,
     change,
     unsaved,
+    taken,
     flush: useCallback(() => flush(false), [flush]),
     compareWithTheLatest: useCallback(() => flush(true), [flush]),
     readAgain: useCallback(async () => {
@@ -271,6 +283,7 @@ export function usePageDraft(slug: string, first: Draft): PageDraft {
         now.current = saving.by
         kept.current = saving.by
         unsaved.current = false
+        taken.current.clear()
         take(saving.by)
         setWords(saving.by)
         setSaving({ at: 'saved' })

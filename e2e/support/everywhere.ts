@@ -22,7 +22,7 @@
  * a team may be made (`A_TEAM_MAY_BE_MADE_ON`); elsewhere it is left out and the case says so in `unread`.
  */
 import type { Browser, Response } from '@playwright/test'
-import { THE_VISITOR_OPENS, readTheRouter } from './addresses.ts'
+import { A_VERSION, THE_VISITOR_OPENS, readTheRouter } from './addresses.ts'
 import { aVisitorWith, open, type Visit } from './opening.ts'
 import { notMeasured, type State } from './stack.ts'
 
@@ -59,6 +59,10 @@ function valueOf(part: string, first: string, filling: Filling): string | undefi
 
   if (part === ':slug' && first === 'tim') {
     return filling.team
+  }
+
+  if (first === 'ranije-verzije') {
+    return A_VERSION[part]
   }
 
   throw notMeasured(`the public address with ${part} after /${first} is one this reader does not know which record of a case to open with`)

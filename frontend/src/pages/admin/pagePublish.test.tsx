@@ -22,7 +22,7 @@ import { renderAt } from '../../test/render'
 import { answeredWith, refused } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
-import type { Draft, Finding } from './pageAnswers'
+import type { Draft, Finding, Section } from './pageAnswers'
 
 /**
  * WHAT IS READ BEFORE A PAGE IS PUBLISHED, AND PUBLISHING IT (owner, 23.12.2026: „Prihvatam sve” over the plan: the rulebook
@@ -116,6 +116,29 @@ describe('the look at a draft', () => {
 
     await user.click(within(window).getByRole('button', { name: 'Engleski' }))
     expect(within(row).getByText('Reči su izmenjene samo na drugom jeziku.')).toBeVisible()
+  })
+
+  it('draws a heading as one, and says in words where a paragraph became one, stopped being one or changed its rank', async () => {
+    const saying = (body: string) => (was: Section): Section => ({ ...was, sr: { ...was.sr, body } })
+    const { window } = await look(
+      aDraft({
+        sections: withOne('nagrade', saying('### Isti\n### Postao\nPrestao\n## Drugi\n### Nov red')),
+        changes: [{ section: 'nagrade', heading: '4. Nagrade', what: 'changed', languages: ['sr'] }],
+      }),
+      { texts: { 2: withOne('nagrade', saying('### Isti\nPostao\n### Prestao\n### Drugi')) } },
+    )
+    const row = must((await within(window).findByRole('heading', { name: '4. Nagrade' })).closest('li'), 'the row of the section')
+
+    await waitFor(() => expect(row.querySelector('del')).not.toBeNull())
+    expect(
+      [...must(row.querySelector('.page-diff__line-heading')?.parentElement, 'the text').children].slice(1).map((one) => `${one.matches('.page-diff__line-heading') ? 'H ' : ''}${one.textContent.trim()}`),
+    ).toEqual([
+      'H Isti',
+      'H dodato: Naslov: Postao',
+      'obrisano: Naslov: Prestao',
+      'H obrisano: Naslov 3. nivoa: dodato: Naslov 2. nivoa: Drugi',
+      'H dodato: Nov red',
+    ])
   })
 
   it('shows the page as it will be read, with the prices drawn where they stand, in either language', async () => {

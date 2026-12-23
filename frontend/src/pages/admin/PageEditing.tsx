@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { SYMBOL } from '../../app/actionSymbol'
 import { ActionSymbolIcon } from '../../app/icons'
 import { Markdown } from '../../components/Markdown'
+import { blocksOf } from '../../components/markdownText'
 import { Prompt } from '../../components/Prompt'
 import { TextEditor } from '../../components/TextEditor'
 import { withoutItsDay } from '../../data/lastChange'
@@ -466,16 +467,17 @@ function NotTaken({ work }: { work: PageDraft }) {
   )
 }
 
-/** A row of a text as it reads by itself: one of a table is its cells. */
-const readable = (row: string): string =>
-  row.startsWith('|')
-    ? row
-        .split(/(?<!\\)\|/)
-        .map((cell) => cell.trim())
+/** A row of a text as it reads by itself: one of a table is its cells, as the page reads them. */
+function readable(row: string): string {
+  const [block] = blocksOf(row)
+
+  return block !== undefined && 'rows' in block
+    ? block.rows
+        .flat()
         .filter((cell) => cell !== '')
         .join(' · ')
-        .replaceAll('\\|', '|')
     : row
+}
 
 type Row = { was: string; now: string; from: keyof typeof FROM }
 
@@ -520,7 +522,9 @@ function SectionFields({
 }) {
   const { t } = useI18n()
   const { key } = section
-  const { change } = work
+  const { change, taken } = work
+  /* What the server said last of the English of it: read, or there is nothing to say yet. */
+  const wasRead = work.draft.sections.find((one) => one.key === key)?.englishReviewed ?? true
   const [proposing, setProposing] = useState(false)
   const [refused, setRefused] = useState<Refusal | null>(null)
   const [nothing, setNothing] = useState(false)
@@ -531,12 +535,17 @@ function SectionFields({
   const words = section[language]
   const english = language === 'en'
 
+  /* WHAT A SAVE SAYS OF THE ENGLISH IT CARRIES (the contract with the server, 23.12.2026). The save that takes a proposal there
+     says whose the proposal is, also where the writer corrected it before it went; every later word of his is a person's,
+     and the server knows which lines nobody has read. And who said that he read the English and then went on with the
+     Serbian has not read it against what the Serbian says now. */
   const type = (typed: Partial<Section['sr']>) =>
     change(
       withSection(key, (was) => ({
         ...was,
         [language]: { ...was[language], ...typed },
-        englishOrigin: english ? 'person' : was.englishOrigin,
+        englishOrigin: english && !taken.current.has(key) ? 'person' : was.englishOrigin,
+        englishReviewed: was.englishReviewed && (english || wasRead),
       })),
     )
 
@@ -568,6 +577,7 @@ function SectionFields({
 
         setOld(section)
         setFresh(rowsOf(answer.body))
+        taken.current.set(key, answer.body)
         change(withSection(key, (was) => ({ ...was, en, englishOrigin, englishReviewed: false })))
       }
     }
@@ -603,6 +613,7 @@ function SectionFields({
                 type="button"
                 className="button button--secondary"
                 onClick={() => {
+                  taken.current.delete(key)
                   change(
                     withSection(key, (was) => ({ ...was, en: old.en, englishOrigin: old.englishOrigin, englishReviewed: true })),
                   )

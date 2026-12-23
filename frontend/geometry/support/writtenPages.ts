@@ -103,12 +103,12 @@ const versions = [
   version(1, 'past', { publishedBy: null, validFrom: null }),
 ]
 
-/** The text a version had: the words of the third section were others, so there is something to lay over. */
+/** The text a version had: the words of the third section were others, and its first article stood as a paragraph, so there is something to lay over. */
 const whole = (number: number) => ({
   version: versions.find((one) => one.number === number),
   title,
   sections: sections.map((one) =>
-    one.key === 's3' ? { ...one, sr: { heading: `${one.sr.heading} (pre izmene)`, body: `${one.sr.body}\n\nRečenica koje više nema.` } } : one,
+    one.key === 's3' ? { ...one, sr: { heading: `${one.sr.heading} (pre izmene)`, body: `${one.sr.body.replace('### ', '')}\n\nRečenica koje više nema.` } } : one,
   ),
 })
 
@@ -176,13 +176,16 @@ export const THE_LONGEST: Answers = {
 /** The draft with findings that stop it. */
 export const WITH_FINDINGS: Answers = { ...THE_PAGES, '/api/pages/pravilnik/draft': found }
 
-/** A draft another version came after. */
+/** The draft with the day the server offers for it, which depends on the day it is asked. */
+export const offering = (day: string): Answers => ({ ...THE_PAGES, '/api/pages/pravilnik/draft': { ...draft, suggestedFrom: day } })
+
 /** The rulebook published into the season that runs: the server asks for a reason. */
 export const IN_SEASON: Answers = {
   ...THE_PAGES,
   '/api/pages/pravilnik/draft': { ...draft, warnings: [{ what: 'theRulebookChangesDuringItsSeason', section: null, language: null, detail: '2027' }] },
 }
 
+/** A draft another version came after. */
 export const BEHIND: Answers = { ...THE_PAGES, '/api/pages/pravilnik/draft': { ...found, latest: 5 } }
 
 const past = { number: 2, standing: 'past', inForceFrom: '2026-12-28', replacedOn: '2027-01-05' }

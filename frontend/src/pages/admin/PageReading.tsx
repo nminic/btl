@@ -86,7 +86,8 @@ export function ComparedText({ pieces, language }: { pieces: Piece[]; language: 
   return linesOfPieces(pieces).map((line, at) => (
     <span key={at} className={line.heading ? 'page-diff__line-heading' : undefined}>
       {line.marks.map((mark) => {
-        const words = `${t('pageReview.heading', { level: mark.level })} `
+        /* Its rank only where the rank is what changed: the editor writes headings of one rank. */
+        const words = `${line.marks.length === 1 ? t('pageReview.heading') : t('pageReview.headingOfRank', { level: mark.level })} `
         const key = `${mark.what} ${String(mark.level)}`
 
         return mark.what === 'removed' ? (

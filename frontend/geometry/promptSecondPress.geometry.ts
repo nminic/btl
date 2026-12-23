@@ -148,6 +148,8 @@ type Sheet = {
   opener: (page: Page) => Locator
   /** What is done on the screen before the opener can be pressed. */
   before?: (page: Page) => Promise<void>
+  /** An address whose answer never comes, for a sheet that stands only while something is read. */
+  neverAnswered?: string
   /** The screens it is asked on, where it is not on every one of them. */
   at?: At[]
   /** The name of the box of the editor of a written text the screen draws (`components/TextEditor.tsx`), whose code
@@ -166,7 +168,8 @@ const A_WRITTEN_PAGE = 'table.two-lines__table tbody tr .page-table__link'
 /** The window of writing over the rulebook, open long enough for its buttons to answer, with its editor in it. */
 async function writeTheRulebook(page: Page): Promise<void> {
   await page.getByRole('button', { name: /^Opšti pravilnik/ }).filter({ visible: true }).first().click()
-  await page.locator('.page-editor__open').first().waitFor()
+  /* The list of the sections stands beside the text where there is room for both, and one row to choose from where there is not. */
+  await page.locator('.page-editor__open, .page-editor__pick').filter({ visible: true }).first().waitFor()
   await expect(page.locator('.md-editor--waiting')).toHaveCount(0)
   await page.waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
 }
@@ -421,12 +424,13 @@ const SHEETS: Sheet[] = [
     opener: (page) => page.getByRole('button', { name: 'Povuci Verziju 5', exact: true }),
   },
   {
-    /* The sheet a draft that cannot be read is said in: the only one this file draws itself, and it stands no longer than
-       the reading where the draft can be read. */
+    /* The sheet that stands while the draft is read, the only one this file draws itself. The reading never ends here: the
+       sheet of a draft that could not be read is a taller one, and its way out would move under the hand of the case. */
     draws: 'pages/admin/PageWork.tsx',
     path: THE_WRITTEN_PAGES,
     ready: A_WRITTEN_PAGE,
-    answers: Object.fromEntries(Object.entries(THE_PAGES).filter(([path]) => !path.endsWith('/draft'))),
+    answers: THE_PAGES,
+    neverAnswered: '**/api/pages/pravilnik/draft',
     asks: /^Uređivanje/,
     opener: (page) => page.getByRole('button', { name: /^Opšti pravilnik/ }).filter({ visible: true }).first(),
   },
@@ -721,6 +725,10 @@ for (const sheet of SHEETS) {
         const { page } = await open(at, sheet.path, sheet.ready, sheet.answers)
         const writes = await writesOf(page)
         const dialog = page.getByRole('dialog', { name: sheet.asks })
+
+        if (sheet.neverAnswered !== undefined) {
+          await page.route(sheet.neverAnswered, () => new Promise<void>(() => {}))
+        }
 
         await theEditorArrived(page, sheet)
         await sheet.before?.(page)

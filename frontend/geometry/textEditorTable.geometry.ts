@@ -863,6 +863,8 @@ for (const [name, text] of Object.entries(PRESSED)) {
         if (before === 'with a block selected') {
           await box.locator(':is(.md-editor__table, .md-editor__drawing) + *').first().click({ position: { x: 1, y: 8 } })
           await page.keyboard.press('Home')
+          /* The browser tells the editor where the cursor went a moment after it went there, and no hand is as quick. */
+          await page.waitForTimeout(60)
           await page.keyboard.press('ArrowUp')
           await expect(first.locator('.ProseMirror-selectednode')).toHaveCount(1)
         }

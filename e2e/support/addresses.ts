@@ -101,6 +101,9 @@ export function readTheRouter(): TheRouter {
   }
 }
 
+/** The record of `ranije-verzije/:slug` and of `ranije-verzije/:slug/:number`: the terms, whose Version 1 every portal has. */
+export const A_VERSION: Readonly<Record<string, string>> = { ':slug': 'uslovi-koriscenja', ':number': '1' }
+
 /**
  * THE ADDRESSES A VISITOR OPENS, and draws a screen for, with nobody signed in. By hand, and held by the
  * floor above in both directions: every one of them is an address of the router, and every address of the
