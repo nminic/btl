@@ -450,6 +450,8 @@ class PageDraftTest {
 				.as("read, and another one put right in both languages").isTrue();
 		assertThat(isReviewed(saved(reads(draft), of(A.replace("trkama", "svim trkama"), D, E), of(A_EN.replace("races", "all races"), "The one.", "The other."))))
 				.as("read while a line had none, so the lines are told apart no better").isFalse();
+		assertThat(proposed(saved(draft, of(A, D, E), of(A_EN))).en().body()).as("taken out, it is not brought back as the English of that line")
+				.isEqualTo(of(A_EN, "EN: " + D, "EN: " + E));
 	}
 
 	/** Another sentence in both languages is one he wrote anew, or one that went and one that came. */
@@ -483,6 +485,32 @@ class PageDraftTest {
 		assertThat(proposed(saved(draft, SR, of(A_EN, C_EN))).en().body()).isEqualTo(EN);
 	}
 
+	/** Written anew as its Serbian went, and the Serbian came back: it may say something else altogether. */
+	@Test
+	void anEnglishWrittenAnewAsItsSerbianWentIsNotKnownToBeOfTheOneThatComesBack() {
+		PageDraft draft = saved(PageDraft.begun(VERSION), of(A, C), of(A_EN, D_EN, C_EN));
+
+		assertThat(isReviewed(saved(draft, SR, of(A_EN.replace("races", "all races"), D_EN, C_EN)))).isFalse();
+	}
+
+	/** He read it with a line too many, so which of the two was of the new Serbian is known no better. */
+	@Test
+	void whatWasReadWithALineTooManyDoesNotSayWhichOneWasOfWhich() {
+		PageDraft read = reads(saved(PageDraft.begun(VERSION), of(A, D, C), of(A_EN, D_EN, B_EN, C_EN)));
+
+		assertThat(isReviewed(read)).isTrue();
+		assertThat(isReviewed(saved(read, of(A.replace("trkama", "svim trkama"), D, C), of(A_EN.replace("races", "all races"), D_EN, C_EN)))).isFalse();
+	}
+
+	/** The word of somebody who read it stands while he corrects what he read, whatever is known of the lines. */
+	@Test
+	void aCorrectionOfWhatSomebodyReadLeavesItRead() {
+		PageDraft read = reads(saved(PageDraft.begun(VERSION), of(A, D, E), of(A_EN)));
+
+		assertThat(isReviewed(read)).isTrue();
+		assertThat(isReviewed(saved(read, of(A, D, E), of(A_EN.replace("races", "all races"))))).isTrue();
+	}
+
 	/** The English stands in an order of its own, and two lines are added to it in that order. */
 	@Test
 	void linesAddedWhileTheOrderIsAnotherAreNotKnownToBeOfOneAnother() {
@@ -513,7 +541,10 @@ class PageDraftTest {
 	void aLineThatWasTheSameInBothLanguagesIsOfTheOneThatWent() {
 		PageDraft named = saved(PageDraft.begun(VERSION), of(A, B, C, "**Nikola Minić**"), EN);
 
-		assertThat(isReviewed(saved(named, of(A, B, C, D), of(A_EN, B_EN, C_EN, "**Nikola Minić**")))).isFalse();
+		PageDraft another = saved(named, of(A, B, C, D), of(A_EN, B_EN, C_EN, "**Nikola Minić**"));
+
+		assertThat(isReviewed(another)).isFalse();
+		assertThat(proposed(another).changed()).as("the name was not written for it").isNotEmpty();
 	}
 
 	/** Its Serbian went and came back, with the English standing there all the while. */
@@ -523,6 +554,14 @@ class PageDraftTest {
 
 		assertThat(linesOf(draft)).extracting(Line::serbian).containsExactly(0, 2, 4);
 		assertThat(proposed(draft).changed()).isEmpty();
+	}
+
+	/** Another Serbian stood over it for a while; its own comes back in another place, and it is of that one again. */
+	@Test
+	void anEnglishIsBesideItsSerbianWhereverThatComesBack() {
+		PageDraft draft = saved(saved(PageDraft.begun(VERSION), of(D, B, C), EN), of(B, A, C), EN);
+
+		assertThat(linesOf(draft)).extracting(Line::serbian).containsExactly(2, 0, 4);
 	}
 
 	/** The proposal was for two lines and he took one of the two; taken out and typed again it is no more his than it was. */
