@@ -106,4 +106,6 @@ import '../pages/admin/LeagueTable.css'
 /* The window of the group review of „Događaji” (22.12.2026): every selector its own (`group-review`) but the width of the
    sheet it stands in, which it asks of `.prompt__sheet` by what the sheet holds. */
 import '../pages/admin/GroupReview.css'
+/* The screen „Cenovnik” of the administration (23.12.2026): every selector its own (`price-table`, `price-window`). */
+import '../pages/admin/Pricing.css'
 import '../components/Toast.css'

@@ -304,11 +304,10 @@ describe('a record that is entered rather than changed', () => {
        leaves this green: measured on the event's `description` and `link`, which the blank
        carries for the other road, creation by copying an event. That road is not walked here.
 
-       **Two of the eight entities are outside this, measured and said rather than left out
+       **Three of the entities are outside this, measured and said rather than left out
        quietly.** `RACES` carries a form no screen has rendered since 23.08.2026, since a race
-       is entered inside its event, so nothing makes a race this way. And `pages` is not served
-       as a list of records at all, so there is nothing to compare against. `PRICING` has no
-       served resource of its own. */
+       is entered inside its event, so nothing makes a race this way. And `pages` and
+       `pricing` have no form, so there is no empty one to compare. */
     const served = await loadResource<Record<string, unknown>[]>(name)
     /* A checkbox as the word the overlay holds, everything else as it comes, which is exactly
        what the portal writes: `textFrom` puts every form value through `String` on the way to a
@@ -631,12 +630,14 @@ describe('the words the seven forms need', () => {
   it('are all in the dictionary', () => {
     const missing: string[] = []
 
-    for (const entity of ENTITY_FORMS) {
-      /* An entity whose rows are fixed is never created, so it has no words for
-         creating one: the price list is the year itself, four windows that
-         repeat (owner, 30.07.2026). */
+    for (const entity of ENTITY_FORMS.map((one) => ({ ...one, form: one.form ?? null }))) {
+      /* The price list has a screen and no form. */
+      if (entity.form === null) {
+        continue
+      }
+
       const keys = [
-        ...(entity.fixed === true ? [] : [`admin.form.new.${entity.id}`]),
+        `admin.form.new.${entity.id}`,
         `admin.form.edit.${entity.id}`,
         entity.form.titleKey,
         entity.form.submitKey,

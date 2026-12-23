@@ -309,7 +309,8 @@ function member(number: string) {
 const SCREENS: { path: string; me: unknown; least: number; extra?: Record<string, unknown>; ready?: string; before?: (page: Page) => Promise<void> }[] = [
   /* `/sr/administracija/dogadjaji` is the screen „Događaji” since phase 4 (21.12.2026), whose symbols are `.event-table__icon` and
      not `.action`; their middle is asked of it in `eventTable.geometry.ts`. The queues „Rezultati” and „Komentari” went with it. */
-  { path: '/sr/administracija/cenovnik', me: SUPERADMIN, least: 3 },
+  /* `/sr/administracija/cenovnik` is the screen „Cenovnik” since 23.12.2026, whose symbols are `.price-table__icon` and not `.action`;
+     their middle and their line are asked of it in `priceTable.geometry.ts`. */
   /* `/sr/administracija/timovi` is the screen „Timovi” since phase 3 (21.12.2026), whose symbols are `.team-table__icon` and not `.action`; their middle and their line are asked of it in `teamTable.geometry.ts`. */
   /* The window of one competition since 21.12.2026, where its races stand with „Izbaci” (the screen „Lige”, the plan of
      21.12.2026): the table has no `.action` any more, its two symbols are measured in `leagueTable.geometry.ts`. */

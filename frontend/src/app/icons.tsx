@@ -106,6 +106,13 @@ const DRAWN: Record<ActionSymbol, React.ReactNode> = {
       <path d="M3.5 15h17M12 4v11" />
     </>
   ),
+  /* The face of a clock with its two hands: what a price was before this one. */
+  versions: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3.5 2" />
+    </>
+  ),
 }
 
 /** One of the action symbols, drawn. */
