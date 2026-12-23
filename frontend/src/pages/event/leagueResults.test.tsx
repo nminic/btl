@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { configure, getConfig, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, getConfig, screen, waitFor, within } from '@testing-library/react'
 import type { Race, Result } from '../../data/types'
 import { must } from '../../test/at'
 import { sayYes } from '../../test/deleteSheet'
@@ -600,6 +600,96 @@ describe('the entry of several members', () => {
 
     expect(await screen.findByText('Izaberi člana sa spiska.')).toBeVisible()
     expect(writes(server.asked)).toEqual([])
+    server.stop()
+  }, SLOW)
+
+  /* Owner, 04.12.2026, PDL „Ekran „Unos rezultata za događaj” po nacrtu 08”, (4): „posle pritiska na „+ Dodaj člana”
+     (mišem ili Enterom) fokus ide na polje Član novog reda”. The rows of this screen are the ones that stood on the screen
+     the decision names, and their cases went with that screen (review of PR 960, phase 4, S1). */
+  it.each(['a press', 'Enter'] as const)('puts the cursor on the member of the row it adds, after %s on the button', async (how) => {
+    const user = setupUser()
+    const server = serving()
+
+    renderAt(`/sr/kalendar/${EVENT}/rezultati?trka=${String(OF_A_LENGTH)}`, 'superadmin')
+
+    await screen.findByRole('heading', { level: 1, name: /^Unos rezultata: / })
+
+    const add = screen.getByRole('button', { name: /Dodaj člana/ })
+
+    for (const row of [1, 2]) {
+      if (how === 'a press') {
+        await user.click(add)
+      } else {
+        add.focus()
+        await user.keyboard('{Enter}')
+      }
+
+      expect(box('Član', row)).toHaveFocus()
+    }
+
+    server.stop()
+  }, SLOW)
+
+  /* A press that lands between a draw of the screen and that draw's effect: a `MutationObserver` is told of the button
+     before React runs the effect of the draw that put it there (review of PR 974, S1). */
+  it('puts the cursor on the new row when the press lands before the effect of the draw that brought the button', async () => {
+    const server = serving()
+    let pressed = false
+    const atFirstSight = new MutationObserver(() => {
+      const button = [...document.querySelectorAll('button')].find((one) => /Dodaj člana/.test(one.textContent))
+
+      if (button !== undefined && !pressed) {
+        pressed = true
+        button.click()
+      }
+    })
+
+    atFirstSight.observe(document.body, { childList: true, subtree: true })
+    renderAt(`/sr/kalendar/${EVENT}/rezultati?trka=${String(OF_A_LENGTH)}`, 'superadmin')
+
+    await waitFor(() => expect(box('Član', 1)).toHaveFocus(), { timeout: 3000 })
+    atFirstSight.disconnect()
+    server.stop()
+  }, SLOW)
+
+  /* Two presses answered by one draw: the debt of the first is paid by that draw and none stays behind, so taking a row
+     away later moves no cursor (review of PR 974, N1). */
+  it('leaves no cursor owed after two presses answered by one draw', async () => {
+    const user = setupUser()
+    const server = serving()
+
+    renderAt(`/sr/kalendar/${EVENT}/rezultati?trka=${String(OF_A_LENGTH)}`, 'superadmin')
+
+    await screen.findByRole('heading', { level: 1, name: /^Unos rezultata: / })
+
+    const add = screen.getByRole('button', { name: /Dodaj člana/ })
+
+    act(() => {
+      add.click()
+      add.click()
+    })
+
+    expect(box('Član', 2)).toHaveFocus()
+
+    await user.click(must(screen.getAllByRole('button', { name: /^Ukloni/ })[0], 'the button that takes the first row away'))
+
+    expect(box('Član', 1)).not.toHaveFocus()
+    server.stop()
+  }, SLOW)
+
+  it('says what the box of a member takes while it is empty, on every row', async () => {
+    const user = setupUser()
+    const server = serving()
+
+    renderAt(`/sr/kalendar/${EVENT}/rezultati?trka=${String(OF_A_LENGTH)}`, 'superadmin')
+
+    await screen.findByRole('heading', { level: 1, name: /^Unos rezultata: / })
+    await user.click(screen.getByRole('button', { name: /Dodaj člana/ }))
+
+    for (const row of [0, 1]) {
+      expect(box('Član', row)).toHaveAttribute('placeholder', 'Ime ili članski broj')
+    }
+
     server.stop()
   }, SLOW)
 
