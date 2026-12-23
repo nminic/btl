@@ -24,7 +24,7 @@ import { MY_MEMBERSHIP } from './myMembership'
  *
  * <p><b>`competitors` IS DROPPED WHERE THE SERVER LET HIM IN</b>, the rule `member/teamExit.ts` keeps for
  * its own write: the public list answers `AMemberIsActive`, and this write is what makes him active, so a
- * list held from before would go on leaving him out of it. So is `roster`, whose row says he is not a member yet. 
+ * list held from before would go on leaving him out of it. So is `roster`, whose row says he is not a member yet.
  *
  * <p><b>AND `pricing` WHERE THE SERVER REFUSED</b>: a refusal is a fact that changed under the screen, the
  * price among them, and the panel writes the price of the list above the amount it takes. A list held from

@@ -212,8 +212,8 @@ class TheFeeHeSawIsTheFeeHePaysTest {
 
 	/**
 	 * THE PRICE IS SAVED BETWEEN THE COMPARISON AND THE LINE OF THE BOOK. The press has compared and stops at its own
-	 * insert; the price is 8.000 by the time it goes on; and what leaves his book is the 4.200 he saw. An amount read
-	 * again at the moment it is taken would be 8.000.
+	 * insert; the price is 8.000 by the time it goes on; and what leaves his book is the 4.200 he saw, because the figure
+	 * compared is the figure handed to the insert.
 	 */
 	@Test
 	void aPriceSavedBetweenTheComparisonAndTheLineChangesNothingThatIsTaken() throws Exception {
