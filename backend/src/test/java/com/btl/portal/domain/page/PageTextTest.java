@@ -169,6 +169,14 @@ class PageTextTest {
 		assertThat(known(page(A, with(B, "Druga tekst", "Second text", true), C), saved, stale)).isTrue();
 	}
 
+	/** The Serbian changes a second time under an English that was already behind, and nobody says that it holds. */
+	@Test
+	void anEnglishThatWasBehindStaysBehindWhenTheSerbianChangesAgain() {
+		PageText saved = page(A, with(B, "novo", B.en().body(), false), C);
+
+		assertThat(known(page(A, with(B, "još novije", B.en().body(), false), C), saved, page(A, B, C))).isFalse();
+	}
+
 	/** What is known about the published English is known about THOSE words, not about others beside the same Serbian. */
 	@Test
 	void anotherEnglishBesideThePublishedSerbianIsNotWhatWasReviewed() {
