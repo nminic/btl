@@ -30,8 +30,8 @@ import java.util.TreeSet;
  * rang liste su unutar transakcije; dukati i pošta idu posle nje.” Every caller hands its members over
  * once its own transaction has returned, the place its post already goes ({@code postAfterwards}). Called
  * from inside, the reconciliation would not see what that transaction has not committed, and where the
- * transaction holds the member's row {@code for update} (the league's save, the cancellation of a
- * season) it would wait on the very request that is waiting on it, without end: measured in review of
+ * transaction holds the member's row {@code for update} (the cancellation of a season, and until 23.12.2026
+ * the league's save) it would wait on the very request that is waiting on it, without end: measured in review of
  * PR 705. {@code DucatsFollowTheResultsTest} holds each door to this.
  *
  * <p><b>ITS OWN FAILURE IS ITS OWN, AND ONE MEMBER'S IS NOT THE NEXT ONE'S.</b> The result is written and

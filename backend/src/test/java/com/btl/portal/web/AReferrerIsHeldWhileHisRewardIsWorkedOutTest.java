@@ -79,7 +79,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * is worth nothing, because the price row {@code referral} may be nought ({@code PUT /api/pricing} has no lower
  * bound) and then no line is ever written, on his first activation or on his hundredth. That is all the two
  * other writers that take the referrer before his member rely on: the save of results over both
- * ({@code ResultsByTheLeagueApi}, {@code select ... where id in (...) order by id for update}, the older row
+ * ({@code ResultsByTheLeagueApi}, {@code select ... where id in (...) order by id for no key update}, the older row
  * first) and the deletion of the referrer ({@code CompetitorWriteApi}, whose {@code ON DELETE SET NULL} then
  * updates the member). A hold taken on every activation put the grant between those two orders and the database
  * broke a deadlock, measured as a 500 on the grant, first on a renewal that had its line and then, in round 2, on
@@ -604,7 +604,7 @@ class AReferrerIsHeldWhileHisRewardIsWorkedOutTest {
 	private String aResultsSaveOver(long member) throws Exception {
 		try (AHeldTransaction save = new AHeldTransaction(pool)) {
 			try {
-				save.db().sql("select id from competitor where id in (:ids) order by id for update")
+				save.db().sql("select id from competitor where id in (:ids) order by id for no key update")
 						.param("ids", List.of(referrer, member)).query(Long.class).list();
 				save.commit();
 

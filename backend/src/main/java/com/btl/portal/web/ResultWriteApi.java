@@ -731,6 +731,11 @@ class ResultWriteApi {
 		Said said = WhatAResultChangeSays.deleted(standing.get().run(), him.language());
 
 		inOneTransaction.executeWithoutResult(committing -> {
+			/* HIS ROW FIRST, as an approval of a correction of this result takes it before the card
+			   (`VerificationWriteApi.theMemberIsHeldBeforeHisCard`): the cascade below takes the correction that waits and
+			   its card with the result, and an approval in the middle of its work holds that card and wants the result. */
+			db.sql("select id from competitor where id = ? for no key update").param(me).query(Long.class).optional();
+
 			/* WHOSE IT IS IS IN THIS STATEMENT TOO, AND IT IS A SECOND LOCK WITH NO CASE OF
 			   ITS OWN. Measured rather than believed: taking `competitor_id` off this line
 			   and running the whole class leaves it green, because `his` above has already
@@ -1146,6 +1151,12 @@ class ResultWriteApi {
 	private long writeTheSubmission(long me, Long raceId, LocalDate day, String raceName,
 			String raceKind, Long theTownsKey, String city, Long theCountrysKey, TheEvent event,
 			String eventKind, Run run, String link, String comment, Long amends) {
+		/* HIS ROW FIRST, AS HARD AS THE LEAGUE'S SAVE TAKES IT ({@link ResultsByTheLeagueApi}), because that save asks
+		   whether a submission of his waits on the race and refuses the row when one does (PDL P9, 18.10.2026). One
+		   that is being written is not there to be read yet; held, it is waited for and then read. The share the
+		   insert takes by itself lets the save through. */
+		db.sql("select 1 from competitor where id = ? for no key update").param(me).query(Integer.class).list();
+
 		return db.sql("insert into result_submission (competitor_id, race_id, race_date,"
 						+ " race_name, race_kind, place_id, city, country_id, distance_km,"
 						+ " ascent_m, descent_m, seconds, link, comment, amends_result_id,"
