@@ -671,7 +671,7 @@ describe('the entry of several members', () => {
 
     expect(box('Član', 2)).toHaveFocus()
 
-    await user.click(must(screen.getAllByRole('button', { name: /^Ukloni/ })[0]))
+    await user.click(must(screen.getAllByRole('button', { name: /^Ukloni/ })[0], 'the button that takes the first row away'))
 
     expect(box('Član', 1)).not.toHaveFocus()
     server.stop()
