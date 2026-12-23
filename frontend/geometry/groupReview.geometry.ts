@@ -1073,6 +1073,9 @@ for (const text of [100, 150] as const) {
     }
 
     expect(await columns('/sr/administracija/dogadjaji?prikaz=akcija', '.event-table__table tbody tr', SAMPLE, '.event-work__facts'), 'the facts of a report').toBe(beside ? 2 : 1)
-    expect(await columns('/sr/administracija/takmicari?prikaz=akcija', 'table.two-lines__table tbody tr', PROFILES_SAMPLE, '.group-review__card:has(.group-review__photo)'), 'a photograph and its member').toBe(beside ? 2 : 1)
+    /* A photograph alone, so that it is on the first group. */
+    const photograph = { ...PROFILES_SAMPLE, '/api/verification': [profileItem(3001, 4, 'Perišić', { kind: 'photo', photoId: 40, crop: { x: 0.25, y: 0.25, size: 0.5 } })] }
+
+    expect(await columns('/sr/administracija/takmicari?prikaz=akcija', 'table.two-lines__table tbody tr', photograph, '.group-review__card:has(.group-review__photo)'), 'a photograph and its member').toBe(beside ? 2 : 1)
   })
 }
