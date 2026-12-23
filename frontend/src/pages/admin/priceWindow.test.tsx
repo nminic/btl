@@ -8,6 +8,7 @@ import { members, pricesOnTheServer, THE_DAY, theRows, type Prices } from '../..
 import { moderatorWith, renderAt } from '../../test/render'
 import { answeredWith, refused } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
+import { WHEN_WRITING_A_PRICE } from './priceWrites'
 import { setupUser, type Pressing } from '../../test/user'
 
 /**
@@ -310,7 +311,7 @@ describe('what stops a save', () => {
     expect(window.getByLabelText(box)).not.toBeInvalid()
   })
 
-  it('is nothing changed, spaces around a name and noughts before a number included', async () => {
+  it.each([[EUR, '040'], [RSD, '04800']])('is nothing changed, spaces around a name and noughts before „%s” included', async (box, padded) => {
     const { user, window } = await open(REGULAR)
 
     await says(window)
@@ -318,7 +319,7 @@ describe('what stops a save', () => {
     expect(window.getByText('Nijedan podatak nije izmenjen.')).toBeVisible()
     await user.type(window.getByLabelText(NAME), '  ')
     expect(window.queryByText('Nijedan podatak nije izmenjen.')).toBeNull()
-    await type(user, window, EUR, '040')
+    await type(user, window, box, padded)
     await save(user, window)
     expect(window.getByText('Nijedan podatak nije izmenjen.')).toBeVisible()
     expect(sent()).toEqual([])
@@ -660,7 +661,243 @@ describe('a save that is refused', () => {
   })
 })
 
+describe('every reason the server refuses a price by', () => {
+  /** What the window says of each, in the words of the dictionary and not in its keys: a reason under another's sentence is
+   *  seen here and nowhere else. */
+  const SAYS: Record<string, string> = {
+    theFormIsNotComplete: 'Nedostaje naziv, cena u evrima ili cena u dinarima.',
+    theNameIsLongerThanTheFormAllows: 'Naziv sme da ima najviše 80 karaktera.',
+    theAmountIsNotWhole: 'Cena mora da bude ceo broj, bez tačaka i zareza.',
+    theAmountIsNotKeptExactly: 'Cena ne sme da bude negativna niti veća od najvećeg iznosa koji portal može da zapiše.',
+    theAmountIsMoreThanARowMayCost: 'Cena je veća od najveće dozvoljene: 1.000 EUR i 200.000 RSD.',
+    theFeeHasNoDinarPrice: 'Taksa za obradu plaćanja nema dinarsku cenu, jer se u dinarima ne plaća posredniku.',
+    theRowIsFreeInOneCurrencyOnly: 'Red cenovnika je ili besplatan u obe valute, ili ima iznos u obe. Nula samo u jednoj se ne prihvata.',
+    theReferralIsSettledForTheComingSeason: 'Iznos za preporuku je od 21. novembra utvrđen za sezonu koja se obnavlja i menja se samo za narednu.',
+    thePriceListHasMoved: 'Ovaj red je u međuvremenu promenjen, pa ništa nije sačuvano.',
+  }
+
+  it('has its sentence here, and no reason is here that the window does not know', () => {
+    expect(Object.keys(SAYS).sort()).toEqual(Object.keys(WHEN_WRITING_A_PRICE).sort())
+  })
+
+  it.each(Object.entries(SAYS))('%s', async (reason, words) => {
+    const { user, window } = await open(LATE, { answering: (_path, init) => (init?.method === 'PUT' ? refused(reason) : null) })
+
+    await says(window)
+    await type(user, window, EUR, '55')
+    await save(user, window)
+    expect(await window.findByText(words)).toBeVisible()
+    expect(window.getByLabelText(EUR)).toHaveValue('55')
+  })
+})
+
+describe('„Razumem”', () => {
+  const AGAIN = 'Potvrda više ne važi, jer je iznos promenjen ili su članovi ponovo prebrojani. Proveri i označi ponovo.'
+  const LATER = 'Može da se označi tek kad se učita koga izmena pogađa.'
+  /** It is not ticked, it says why, and a press sends nothing and leads to it. */
+  const isAskedAgain = async (user: Pressing, window: Inside) => {
+    const before = sent().length
+
+    expect(understand(window)).not.toBeChecked()
+    expect(understand(window)).toHaveAccessibleDescription(AGAIN)
+    expect(window.getByText(AGAIN)).toHaveAttribute('role', 'status')
+    await save(user, window)
+    expect(understand(window)).toHaveFocus()
+    expect(understand(window)).toBeInvalid()
+    expect(sent()).toHaveLength(before)
+    await user.click(understand(window))
+    expect(understand(window)).not.toBeInvalid()
+    expect(understand(window)).not.toHaveAccessibleDescription()
+    await save(user, window)
+    await screen.findByText('Cena je sačuvana.')
+    expect(sent()).toHaveLength(before + 1)
+  }
+  /** Holds back the readings of the window from the second on, or from the moment it is told to. */
+  const holding = (from: () => boolean) => {
+    const held: (() => void)[] = []
+
+    return {
+      let_go: async () => {
+        await act(async () => {
+          held.forEach((one) => one())
+          await Promise.resolve()
+        })
+      },
+      answering: (path: string) =>
+        path === '/api/pricing/standing' && from()
+          ? new Promise<Response>((done) => {
+              held.push(() => done(new Response(JSON.stringify(theServer().standing()))))
+            })
+          : null,
+    }
+  }
+  const reads = () => theServer().asked.filter((one) => one.path === '/api/pricing/standing').length
+
+  it('is of the amount it was said over, and not of the next one', async () => {
+    const { user, window } = await open(REGULAR)
+
+    await says(window)
+    await type(user, window, RSD, '5000')
+    await user.click(understand(window))
+    await type(user, window, RSD, '48000')
+    await isAskedAgain(user, window)
+    expect(sent()[0]?.body).toMatchObject({ rsd: 48000 })
+  })
+
+  it('is asked again of an amount typed back to what it was said over', async () => {
+    const { user, window } = await open(REGULAR)
+
+    await says(window)
+    await type(user, window, RSD, '5000')
+    await user.click(understand(window))
+    await type(user, window, RSD, '48000')
+    await type(user, window, RSD, '5000')
+    await isAskedAgain(user, window)
+    expect(sent()[0]?.body).toMatchObject({ rsd: 5000 })
+  })
+
+  it('is asked again where it was said before anything was typed', async () => {
+    const { user, window } = await open(REGULAR)
+
+    await says(window)
+    await user.click(understand(window))
+    expect(understand(window)).toBeChecked()
+    await type(user, window, RSD, '48000')
+    await isAskedAgain(user, window)
+  })
+
+  it('is asked again where it was said over the euros and the dinars were changed after it', async () => {
+    const { user, window } = await open(REGULAR)
+
+    await says(window)
+    await type(user, window, EUR, '45')
+    expect((await says(window))[0]).toMatch(/^2 člana koji plaćaju u evrima/)
+    await user.click(understand(window))
+    await type(user, window, RSD, '48000')
+    expect((await says(window))[0]).toMatch(/^7 članova koji plaćaju u dinarima/)
+    await isAskedAgain(user, window)
+  })
+
+  it('is asked again where it was said over the dinars and the euros were changed after it', async () => {
+    const { user, window } = await open(REGULAR)
+
+    await says(window)
+    await type(user, window, RSD, '5000')
+    await user.click(understand(window))
+    await type(user, window, EUR, '45')
+    await isAskedAgain(user, window)
+  })
+
+  it('takes no tick before the numbers are there, says why, and takes it over them', async () => {
+    const held = holding(() => reads() === 2)
+    const { user, window } = await open(REGULAR, { answering: held.answering })
+
+    elsewhere('regular', { rsd: 7000, inDinars: members(33, 5, 3) })
+    await type(user, window, RSD, '5000')
+    expect(understand(window)).toHaveAttribute('aria-disabled', 'true')
+    expect(understand(window)).toHaveAccessibleDescription(LATER)
+    await user.click(understand(window))
+    expect(understand(window)).not.toBeChecked()
+    act(() => understand(window).focus())
+    await user.keyboard(' ')
+    expect(understand(window)).not.toBeChecked()
+    await held.let_go()
+    expect((await says(window))[0]).toMatch(/^33 člana koji plaćaju u dinarima/)
+    expect(understand(window)).not.toBeChecked()
+    expect(understand(window)).not.toHaveAttribute('aria-disabled')
+    expect(understand(window)).not.toHaveAccessibleDescription()
+    await save(user, window)
+    expect(sent()).toEqual([])
+    await user.click(understand(window))
+    await save(user, window)
+    await screen.findByText('Cena je sačuvana.')
+    expect(sent()[0]?.body).toMatchObject({ rsd: 5000, seen: { rsd: 7000 } })
+  })
+
+  it('takes no tick after somebody else was faster until the new numbers are there, and then a new one', async () => {
+    let holds = false
+    const held = holding(() => holds)
+    const { user, window } = await open(REGULAR, { answering: held.answering })
+
+    await says(window)
+    await type(user, window, RSD, '5000')
+    await user.click(understand(window))
+    elsewhere('regular', { rsd: 7000, inDinars: members(33, 5, 3) })
+    holds = true
+    await save(user, window)
+    await window.findByText('Ovaj red je u međuvremenu promenjen, pa ništa nije sačuvano.')
+    expect(understand(window)).toHaveAccessibleDescription(LATER)
+    await user.click(understand(window))
+    expect(understand(window)).not.toBeChecked()
+    holds = false
+    await held.let_go()
+    expect((await says(window))[0]).toMatch(/^33 člana/)
+    expect(window.getByLabelText(RSD)).toHaveValue('5000')
+    await isAskedAgain(user, window)
+    expect(sent()[1]?.body).toMatchObject({ rsd: 5000, seen: { rsd: 7000 } })
+  })
+
+  it('is neither asked for the name nor taken back by it', async () => {
+    const { user, window } = await open(REGULAR)
+
+    await says(window)
+    await type(user, window, RSD, '5000')
+    await user.click(understand(window))
+    await type(user, window, NAME, 'Decembar')
+    expect(understand(window)).toBeChecked()
+    await save(user, window)
+    await screen.findByText('Cena je sačuvana.')
+    expect(sent()[0]?.body).toMatchObject({ label: 'Decembar', rsd: 5000 })
+  })
+
+  it('says nothing of an earlier tick to who took it back himself', async () => {
+    const { user, window } = await open(REGULAR)
+
+    await says(window)
+    await user.click(understand(window))
+    await user.click(understand(window))
+    await type(user, window, RSD, '5000')
+    expect(understand(window)).not.toHaveAccessibleDescription()
+  })
+})
+
 describe('leaving the window', () => {
+  it.each([
+    ['the answer is lost', () => Promise.reject(new TypeError('Failed to fetch')), 1],
+    ['the server fails after it wrote', () => answeredWith(500), 1],
+    ['the server says no by name', () => refused('theAmountIsNotWhole'), 0],
+  ])('reads the table, the public list and the members again where a save may have been kept (%s)', async (_what, answer, again) => {
+    const { user, window } = await open(LATE, {
+      answering: (_path, init) => {
+        if (init?.method !== 'PUT') {
+          return null
+        }
+
+        if (again === 1) {
+          elsewhere('late', { rsd: 6500 })
+        }
+
+        return answer()
+      },
+    })
+    const dropped = () => (['pricing', 'pricing/standing', 'roster'] as const).map((one) => timesDropped(one))
+
+    await says(window)
+    await type(user, window, RSD, '6500')
+
+    const before = dropped()
+
+    await save(user, window)
+    await waitFor(() => expect(window.getByRole('button', { name: 'Odustani' })).toBeEnabled())
+    await window.findByText(again === 1 ? /^Portal nije uspeo|^Ništa nije/ : /^Cena mora/)
+    await says(window)
+    expect(dropped()).toEqual(before)
+    await user.click(window.getByRole('button', { name: 'Odustani' }))
+    expect(dropped().map((now, at) => now - must(before[at], 'a count'))).toEqual([3 * again, again, again])
+    await (again === 1 ? screen.findByText('6.500 RSD') : screen.findByText('6.000 RSD'))
+  })
+
+
   const reads = () => theServer().asked.filter((one) => one.path === '/api/pricing/standing').length
 
   it('writes nothing, and the table is not read again where nothing moved', async () => {

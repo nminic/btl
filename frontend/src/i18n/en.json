@@ -3363,7 +3363,7 @@
       "when": "When it can change"
     },
     "selling": "Season {season} is on sale today, under this row:",
-    "notCounted": "The prices are below. Whom a change would touch could not be loaded, so a price can be changed only once that is loaded.",
+    "notCounted": "The prices are below, but how many members a change would affect could not be loaded, so a price can be changed only after it has loaded.",
     "next": "The next row applies from {day}.",
     "everyYear": "every year, {window}",
     "wholeSeason": "the whole season, by year of birth",
@@ -3449,6 +3449,8 @@
     "referralOpens": "From {day} the amount can be changed again. A change then holds for every new member whose fee is activated after it, in the season running at that time too. Rewards recorded earlier stay.",
     "understood": "I understand that I am changing a price while the season is on sale",
     "understoodNeeded": "Tick that you understand, then save again.",
+    "understoodLater": "It can be ticked only after it has loaded whom the change affects.",
+    "understoodAgain": "The confirmation no longer holds, because an amount was changed or the members were counted again. Check, then tick it again.",
     "noLetter": "The portal sends nobody a message about the new price.",
     "whom": "whom the change affects",
     "notCounted": "The portal cannot check right now whom the change affects, so it cannot save it either.",

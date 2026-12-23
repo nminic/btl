@@ -452,7 +452,9 @@ const SHEETS: Sheet[] = [
     ready: '.price-table__link',
     answers: THE_PRICES,
     asks: /^Istorija izmena/,
-    opener: (page) => page.locator('#price-regular-history'),
+    /* A row nobody has changed: its history is one sentence, so its one button stands within the screen. Under three
+       changes at 360px it stands below it, and no press had anything to land on (review of PR 984, S1). */
+    opener: (page) => page.locator('#price-early-history'),
   },
   {
     draws: 'pages/member/LeaveThePortal.tsx',

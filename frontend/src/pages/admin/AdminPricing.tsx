@@ -2,11 +2,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { SYMBOL } from '../../app/actionSymbol'
 import { ActionSymbolIcon } from '../../app/icons'
 import { belgradeDay } from '../../clock/context'
+import { useToday } from '../../clock/useClock'
 import { useTip } from '../../components/ActionButton'
 import { Resource } from '../../components/Resource'
 import { Toast } from '../../components/Toast'
 import { TwoLinesCell, TwoLinesRow, TwoLinesTable, type TwoLinesColumn } from '../../components/TwoLines'
 import { useToast } from '../../components/useToast'
+import { clearResourceCache } from '../../data/client'
 import { A_FEE, A_LEVEL, A_PERIOD, A_REFERRAL, ofKind, windowOf } from '../../data/priceList'
 import type { Price, PriceStanding, PriceStandingRow } from '../../data/types'
 import { usePriceStanding, usePricing } from '../../data/useResource'
@@ -15,10 +17,12 @@ import { useI18n } from '../../i18n/useI18n'
 import { amountsOf } from './priceChange'
 import { PriceHistory } from './PriceHistory'
 import { PriceWindow } from './PriceWindow'
+import { useDrawnAsCards } from './useDrawnAsCards'
 import './Pricing.css'
 
-/** The window a row has open. */
-type Opened = { act: 'change' | 'history'; key: string }
+/** The window a row has open, and the row as it was drawn when it was opened. */
+type Asked = { act: 'change' | 'history'; row: PriceStandingRow }
+type Opened = Asked & { season: number }
 
 /** The columns of the prices a season is sold by, and what each takes of the table (the plan of 23.12.2026). */
 const PRICES = [
@@ -46,6 +50,14 @@ const ROWS = 5
 /** The rows of some kinds, in the order the kinds are named: the referral stands over the charge, as its heading says. */
 const ofKinds = <T extends Price>(rows: T[], kinds: string[]): T[] => kinds.flatMap((kind) => ofKind(rows, kind))
 
+/** The order the cards stand in (the plan of 23.12.2026, „Telefon (360 px)”: „Red koji važi danas je prva kartica, ostali idu
+ *  redom kroz godinu.”): the year from the period in sale on, and the price of a junior after the periods. */
+function fromTheOneOnSale(periods: PriceStandingRow[]): PriceStandingRow[] {
+  const at = Math.max(0, periods.findIndex((one) => one.inSaleNow))
+
+  return [...periods.slice(at), ...periods.slice(0, at)]
+}
+
 function useColumns(columns: readonly { key: string; head: string; width: number }[]): TwoLinesColumn[] {
   const { t } = useI18n()
 
@@ -61,12 +73,28 @@ function useColumns(columns: readonly { key: string; head: string; width: number
  * adds one: „Periodi su stalni: redovi se ne dodaju i ne brišu, menjaju se samo cene i nazivi perioda.” (30.07.2026).
  *
  * <p><b>WHAT IS IN FORCE TODAY IS THE SERVER'S WORD</b> (`inSaleNow`, `locked`, the days), read here and never worked out
- * from a date: it is the same clock that decides what a member is billed and what a save is refused for.
+ * from a date: it is the same clock that decides what a member is billed and what a save is refused for. So the turn of
+ * the day only asks him again: the table stays drawn while he answers, and the window stands beside the table and not in
+ * it, so neither a new reading nor a failed one takes away what is typed.
  */
 export function AdminPricing() {
   const { t } = useI18n()
   const state = usePriceStanding()
   const [said, say] = useToast()
+  const [opened, setOpened] = useState<Opened | null>(null)
+  const close = () => setOpened(null)
+  const today = useToday()
+  const countedOn = state.status === 'ready' ? belgradeDay(new Date(state.data.countedAt)) : today
+  /* Once for a day: a server whose own day has not turned yet is not asked without end. */
+  const askedFor = useRef('')
+
+  useEffect(() => {
+    if (countedOn !== today && askedFor.current !== today) {
+      askedFor.current = today
+      clearResourceCache('pricing/standing')
+    }
+  }, [countedOn, today])
+
   /* The first read is drawn as the empty table, as on the other screens. */
   const first = useRef(true)
 
@@ -81,9 +109,22 @@ export function AdminPricing() {
       {state.status === 'loading' && first.current ? (
         <Waiting />
       ) : (
-        <Resource state={state}>{(standing) => <ThePriceList standing={standing} say={say} />}</Resource>
+        <Resource state={state}>{(standing) => <ThePriceList standing={standing} onOpen={setOpened} />}</Resource>
       )}
       {state.status === 'error' && <ThePricesAlone />}
+
+      {opened?.act === 'change' && (
+        <PriceWindow
+          inTheTable={opened.row}
+          season={opened.season}
+          onDone={(words) => {
+            close()
+            say(words)
+          }}
+          onClose={close}
+        />
+      )}
+      {opened?.act === 'history' && <PriceHistory row={opened.row} onClose={close} />}
 
       <Toast said={said} />
     </div>
@@ -165,31 +206,16 @@ function PriceAlone({ row, heads }: { row: Price; heads: TwoLinesColumn[] }) {
   )
 }
 
-function ThePriceList({ standing, say }: { standing: PriceStanding; say: (words: ReactNode) => void }) {
+function ThePriceList({ standing, onOpen }: { standing: PriceStanding; onOpen: (opened: Opened) => void }) {
   const { locale, t } = useI18n()
   const { rows, seasonOnSale, nextPeriod } = standing
-  const [opened, setOpened] = useState<Opened | null>(null)
-  const row = rows.find((one) => one.key === opened?.key)
-  /* Where the reader was when the window opened, put back when it closes: the row is drawn again after a save, and the
-     button the window remembers may be one of the drawing before it. */
-  const from = useRef('')
-  const wasOpen = useRef(false)
-
-  useEffect(() => {
-    if (opened === null && wasOpen.current) {
-      document.getElementById(from.current)?.focus()
-    }
-
-    wasOpen.current = opened !== null
-  }, [opened])
-
-  const open = (what: Opened, at: string) => {
-    from.current = at
-    setOpened(what)
-  }
-  const close = () => setOpened(null)
-  const onSale = rows.find((one) => one.kind === A_PERIOD && one.inSaleNow)
-  const prices = ofKinds(rows, [A_PERIOD, A_LEVEL])
+  const open = (what: Asked) => onOpen({ ...what, season: seasonOnSale })
+  const table = useRef<HTMLDivElement>(null)
+  const cards = useDrawnAsCards(table)
+  const periods = ofKind(rows, A_PERIOD)
+  const onSale = periods.find((one) => one.inSaleNow)
+  /* Written in the order it is seen in, for the keyboard and a reader as for the eye; no sheet moves a card. */
+  const prices = [...(cards ? fromTheOneOnSale(periods) : periods), ...ofKind(rows, A_LEVEL)]
   const extras = ofKinds(rows, [A_REFERRAL, A_FEE])
 
   return (
@@ -203,11 +229,13 @@ function ThePriceList({ standing, say }: { standing: PriceStanding; say: (words:
         {t('priceTable.next', { day: formatShortDate(nextPeriod.startsOn, locale) })}
       </p>
 
-      <TwoLinesTable label={t('admin.pricing')} columns={useColumns(PRICES)}>
-        {prices.map((one) => (
-          <PriceRow key={one.key} row={one} onOpen={open} />
-        ))}
-      </TwoLinesTable>
+      <div ref={table}>
+        <TwoLinesTable label={t('admin.pricing')} columns={useColumns(PRICES)}>
+          {prices.map((one) => (
+            <PriceRow key={one.key} row={one} onOpen={open} />
+          ))}
+        </TwoLinesTable>
+      </div>
 
       <h2 className="price-table__heading">{t('priceTable.extras')}</h2>
 
@@ -216,25 +244,11 @@ function ThePriceList({ standing, say }: { standing: PriceStanding; say: (words:
           <ExtraRow key={one.key} row={one} onOpen={open} />
         ))}
       </TwoLinesTable>
-
-      {row !== undefined && opened?.act === 'change' && (
-        <PriceWindow
-          inTheTable={row}
-          season={seasonOnSale}
-          onDone={(words) => {
-            close()
-            say(words)
-          }}
-          onClose={close}
-        />
-      )}
-
-      {row !== undefined && opened?.act === 'history' && <PriceHistory row={row} onClose={close} />}
     </>
   )
 }
 
-type RowProps = { row: PriceStandingRow; onOpen: (opened: Opened, from: string) => void }
+type RowProps = { row: PriceStandingRow; onOpen: (asked: Asked) => void }
 
 /** A period or the price of a junior: a row of two lines on a computer, a card under about 1040 px of content. */
 function PriceRow({ row, onOpen }: RowProps) {
@@ -308,7 +322,7 @@ function Name({ row, onOpen }: RowProps) {
       className="price-table__link two-lines__datum"
       lang="sr"
       title={row.label}
-      onClick={() => onOpen({ act: 'change', key: row.key }, id)}
+      onClick={() => onOpen({ act: 'change', row })}
     >
       {row.label}
     </button>
@@ -330,7 +344,7 @@ function useAmounts(row: PriceStandingRow, onOpen: RowProps['onOpen']): { first:
         id={id}
         className="price-table__action"
         aria-label={`${first}. ${t('priceWindow.title', { row: row.label })}`}
-        onClick={() => onOpen({ act: 'change', key: row.key }, id)}
+        onClick={() => onOpen({ act: 'change', row })}
       >
         {first}
       </button>
@@ -363,7 +377,7 @@ function LastChange({ head, row, onOpen }: RowProps & { head: string }) {
           id={id}
           className="price-table__action"
           aria-label={`${day} ${t('priceTable.historyNamed', { row: row.label })}`}
-          onClick={() => onOpen({ act: 'history', key: row.key }, id)}
+          onClick={() => onOpen({ act: 'history', row })}
         >
           {day}
         </button>
@@ -392,7 +406,7 @@ function History({ head, row, onOpen }: RowProps & { head: string }) {
             id={id}
             className="price-table__icon"
             aria-label={t('priceTable.historyNamed', { row: row.label })}
-            onClick={() => onOpen({ act: 'history', key: row.key }, id)}
+            onClick={() => onOpen({ act: 'history', row })}
             {...held}
           >
             <ActionSymbolIcon of={SYMBOL.versions} className="price-table__symbol" />

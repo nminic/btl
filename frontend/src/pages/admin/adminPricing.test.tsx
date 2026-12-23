@@ -1,4 +1,5 @@
-import { configure, getConfig, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, getConfig, screen, waitFor, within } from '@testing-library/react'
+import { useClock } from '../../clock/useClock'
 import { clearResourceCache } from '../../data/client'
 import { money } from '../../i18n/format'
 import { must } from '../../test/at'
@@ -179,6 +180,188 @@ describe('the tables of the price list', () => {
   })
 })
 
+/** Turns the day, as the clock of the portal does at midnight in Belgrade. */
+function Midnight() {
+  const { simulate } = useClock()
+
+  return (
+    <button type="button" onClick={() => simulate('2027-01-01')}>
+      ponoć
+    </button>
+  )
+}
+
+describe('the turn of the day', () => {
+  const STANDING = '/api/pricing/standing'
+  const inForce = () => [...document.querySelectorAll('.price-table__on-sale')].map((one) => one.closest('tr')?.querySelector('button')?.textContent)
+  const reads = () => must(server, 'a server').asked.filter((one) => one.path === STANDING).length
+  const show = (more: Partial<Prices> = {}) => {
+    server = pricesOnTheServer(more)
+
+    return { user: setupUser(), ...renderAt('/sr/administracija/cenovnik', 'superadmin', null, moderatorWith([]), THE_DAY, <Midnight />) }
+  }
+  /** From midnight on the server sells the season by the next row. */
+  const theServerTurns = () => {
+    const kept = must(server, 'a server')
+
+    kept.countedAt = '2026-12-31T23:00:30Z'
+    kept.rows = kept.rows.map((one) => (one.kind === 'period' ? { ...one, inSaleNow: one.key === 'late' } : one))
+  }
+
+  it('asks the server again what is in force, with the table drawn all the while', async () => {
+    let let_go: () => void = () => undefined
+    let held = false
+    const { user } = show({
+      answering: (path) => {
+        if (path !== STANDING || !held) {
+          return null
+        }
+
+        held = false
+
+        return new Promise<Response>((done) => (let_go = () => done(new Response(JSON.stringify(must(server, 'a server').standing())))))
+      },
+    })
+
+    await screen.findByRole('button', { name: '1. do 31. decembra' })
+    expect(inForce()).toEqual(['1. do 31. decembra'])
+    expect(reads()).toBe(1)
+    held = true
+    theServerTurns()
+    await user.click(screen.getByRole('button', { name: 'ponoć' }))
+    await waitFor(() => expect(reads()).toBe(2))
+    /* The server alone says what is in force, so until he has answered nothing moves. */
+    expect(inForce()).toEqual(['1. do 31. decembra'])
+    let_go()
+    await waitFor(() => expect(inForce()).toEqual(['1. januara do 31. marta']))
+    expect(reads()).toBe(2)
+  })
+
+  it('asks once and not without end where the day of the server has not turned yet', async () => {
+    const { user } = show()
+
+    await screen.findByRole('button', { name: '1. do 31. decembra' })
+    await user.click(screen.getByRole('button', { name: 'ponoć' }))
+    await waitFor(() => expect(reads()).toBe(2))
+    await act(() => new Promise((done) => setTimeout(done, 100)))
+    expect(reads()).toBe(2)
+  })
+
+  it('asks again where the list was read the day before and the screen is opened today', async () => {
+    /* What was read before midnight is what the visit still holds; no day turns on this screen. */
+    server = pricesOnTheServer({
+      answering: (path) => {
+        if (path !== STANDING || reads() !== 2) {
+          return null
+        }
+
+        theServerTurns()
+
+        return null
+      },
+    })
+    renderAt('/sr/administracija/cenovnik', 'superadmin', null, moderatorWith([]), '2027-01-01')
+    await waitFor(() => expect(inForce()).toEqual(['1. januara do 31. marta']))
+    expect(reads()).toBe(2)
+  })
+
+  it.each(['answers', 'fails'])('leaves an open window and what is typed in it where the server %s', async (how) => {
+    let failing = false
+    const { user } = show({ answering: (path) => (failing && path === STANDING ? answeredWith(500) : null) })
+
+    await user.click(await screen.findByRole('button', { name: '1. do 31. decembra' }))
+
+    const box = await screen.findByLabelText('Iznos u dinarima')
+
+    await user.clear(box)
+    await user.type(box, '5000')
+    failing = how === 'fails'
+    theServerTurns()
+    await user.click(screen.getByRole('button', { name: 'ponoć', hidden: true }))
+    await waitFor(() => (failing ? expect(screen.getByText(/^Cene su ispod/)).toBeInTheDocument() : expect(inForce()).toEqual(['1. januara do 31. marta'])))
+    expect(screen.getByLabelText('Iznos u dinarima')).toBe(box)
+    expect(box).toHaveValue('5000')
+  })
+})
+
+describe('the cards of a narrow screen', () => {
+  let sizes: (() => void)[] = []
+  let sheet: HTMLStyleElement | null = null
+  const names = () => [...document.querySelectorAll('.price-table__link')].map((one) => one.textContent)
+  const THE_YEAR = ['21. do 30. novembra', '1. do 31. decembra', '1. januara do 31. marta', '1. aprila do 20. novembra']
+  const THE_REST = ['Uzrast do 14 godina', 'Preporuka novog člana', 'Taksa za obradu plaćanja']
+  const FROM_DECEMBER = ['1. do 31. decembra', '1. januara do 31. marta', '1. aprila do 20. novembra', '21. do 30. novembra', ...THE_REST]
+  /** What `TwoLines.css` does under its width; jsdom knows no `@container`. */
+  const asCards = () => {
+    sheet = document.createElement('style')
+    sheet.textContent = '.two-lines__table tbody { display: block }'
+    document.head.append(sheet)
+  }
+
+  beforeEach(() => {
+    sizes = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private readonly told: () => void
+
+        constructor(told: () => void) {
+          this.told = told
+        }
+
+        observe() {
+          sizes.push(this.told)
+        }
+
+        disconnect() {
+          sizes = sizes.filter((one) => one !== this.told)
+        }
+      },
+    )
+  })
+
+  afterEach(() => {
+    sheet?.remove()
+    sheet = null
+    vi.unstubAllGlobals()
+  })
+
+  it('begin with the period in force today and go on through the year, the junior after them although it is in force too', async () => {
+    asCards()
+    open()
+    await screen.findByRole('button', { name: '1. do 31. decembra' })
+    expect(names()).toEqual(FROM_DECEMBER)
+  })
+
+  it('stand in the order of the season where no period is in force', async () => {
+    asCards()
+    open({ rows: theRows({ regular: { inSaleNow: false } }) })
+    await screen.findByRole('button', { name: '1. do 31. decembra' })
+    expect(names()).toEqual([...THE_YEAR, ...THE_REST])
+  })
+
+  it('are the rows of the season on a wide screen, and change over as the screen is turned, the focus staying where it was', async () => {
+    const { user, unmount } = open()
+
+    await screen.findByRole('button', { name: '1. do 31. decembra' })
+    expect(names()).toEqual([...THE_YEAR, ...THE_REST])
+
+    const amount = screen.getByRole('button', { name: /Izmena cene: 21\. do 30\. novembra$/ })
+
+    await user.tab()
+    act(() => amount.focus())
+    asCards()
+    act(() => sizes.forEach((one) => one()))
+    expect(names()).toEqual(FROM_DECEMBER)
+    expect(amount).toHaveFocus()
+    sheet?.remove()
+    act(() => sizes.forEach((one) => one()))
+    expect(names()).toEqual([...THE_YEAR, ...THE_REST])
+    unmount()
+    expect(sizes).toEqual([])
+  })
+})
+
 describe('reading the price list', () => {
   it('draws the empty table while it is read, then says that it could not be, and asks again', async () => {
     let read = 0
@@ -208,7 +391,7 @@ describe('reading the price list', () => {
     let failing = true
     const { user } = open({ answering: (path) => (failing && path === '/api/pricing/standing' ? answeredWith(500) : null) })
 
-    expect(await screen.findByText('Cene su ispod. Nije učitano koga bi izmena dotakla, pa cena može da se menja tek kad se to učita.')).toBeVisible()
+    expect(await screen.findByText('Cene su ispod, ali se nije učitalo koga bi izmena dotakla, pa cena može da se menja tek kad se i to učita.')).toBeVisible()
 
     const [prices, extras] = screen.getAllByRole('table')
 

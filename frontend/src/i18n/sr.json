@@ -3363,7 +3363,7 @@
       "when": "Kad se menja"
     },
     "selling": "Danas se prodaje sezona {season}, po ovom redu cenovnika:",
-    "notCounted": "Cene su ispod. Nije učitano koga bi izmena dotakla, pa cena može da se menja tek kad se to učita.",
+    "notCounted": "Cene su ispod, ali se nije učitalo koga bi izmena dotakla, pa cena može da se menja tek kad se i to učita.",
     "next": "Od {day} važi sledeći red.",
     "everyYear": "svake godine, {window}",
     "wholeSeason": "cela sezona, po godištu",
@@ -3449,6 +3449,8 @@
     "referralOpens": "Od {day} iznos ponovo može da se menja. Izmena tada važi za svakog novog člana kome se članarina aktivira posle nje, i u sezoni koja tada traje. Ranije upisane nagrade ostaju.",
     "understood": "Razumem da menjam cenu dok prodaja traje",
     "understoodNeeded": "Označi da razumeš, pa sačuvaj ponovo.",
+    "understoodLater": "Može da se označi tek kad se učita koga izmena pogađa.",
+    "understoodAgain": "Potvrda više ne važi, jer je iznos promenjen ili su članovi ponovo prebrojani. Proveri i označi ponovo.",
     "noLetter": "Portal nikom ne šalje poruku o novoj ceni.",
     "whom": "koga izmena pogađa",
     "notCounted": "Portal trenutno ne može da proveri koga izmena pogađa, pa ne može ni da je sačuva.",

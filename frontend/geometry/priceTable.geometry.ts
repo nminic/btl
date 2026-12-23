@@ -112,6 +112,7 @@ for (const width of [1280, 1366]) {
             const boxes = (what: string) => [...row.querySelectorAll(what)].map((one) => one.getBoundingClientRect())
 
             return {
+              key: row.querySelector('.price-table__link')?.id.split('-')[1] ?? '',
               height: row.getBoundingClientRect().height,
               firsts: boxes('.two-lines__first').map((one) => [one.top, one.height]),
               seconds: boxes('.two-lines__second').map((one) => [one.top, one.height]),
@@ -137,6 +138,9 @@ for (const width of [1280, 1366]) {
         )
 
         expect(rows).toHaveLength(7)
+        expect(rows.map((one) => one.key), 'the rows of a table go through the season').toEqual([
+          'early', 'regular', 'late', 'season', 'junior', 'referral', 'processing',
+        ])
 
         const spread = (tops: number[]) => Math.max(...tops) - Math.min(...tops)
 
@@ -237,7 +241,7 @@ for (const at of EVERY) {
   if (at.width < 1000) {
     for (const { path, language } of LANGUAGES) {
       for (const [what, answers] of SAMPLES) {
-        test(`the prices are cards, the one in force told apart where it stands, ${language}, ${what}, at ${label(at)}`, async ({ open }) => {
+        test(`the prices are cards, the one in force first and told apart, ${language}, ${what}, at ${label(at)}`, async ({ open }) => {
           const { page, probe } = await open(at, path, READY, answers)
 
           expect(probe.sideways, 'the page scrolls sideways').toBe(0)
@@ -246,6 +250,7 @@ for (const at of EVERY) {
             [...document.querySelectorAll('table.two-lines__table tbody tr')].map((row) => ({
               display: getComputedStyle(row).display,
               top: row.getBoundingClientRect().top,
+              key: row.querySelector('.price-table__link')?.id.split('-')[1] ?? '',
               line: getComputedStyle(row).boxShadow !== 'none',
               onSale: row.querySelector('.price-table__on-sale') !== null,
               word: row.querySelector('.price-table__icon-word')?.getBoundingClientRect().width ?? 0,
@@ -257,6 +262,12 @@ for (const at of EVERY) {
 
           expect(cards).toHaveLength(7)
           expect(cards.map((one) => one.top), 'the cards stand in the order they are read in').toEqual(cards.map((one) => one.top).sort((a, b) => a - b))
+          /* In the widest answer every period is in force, so the first of the season is the first of the cards. */
+          expect(cards.map((one) => one.key), 'the period in force is the first card, and the year goes on from it').toEqual(
+            what === 'the sample'
+              ? ['regular', 'late', 'season', 'early', 'junior', 'referral', 'processing']
+              : ['early', 'regular', 'late', 'season', 'junior', 'referral', 'processing'],
+          )
           expect(cards.filter((one) => one.onSale).length).toBeGreaterThan(0)
 
           for (const card of cards) {
@@ -329,6 +340,7 @@ for (const at of EVERY) {
     await sheet.getByRole('checkbox').check()
     await answer(sheet.getByRole('button', { name: 'Sačuvaj' }))
     await expect(sheet.getByText(/^Ovaj red je u međuvremenu promenjen/)).toBeInViewport()
+    await expect(sheet.getByText(/^Potvrda više ne važi/)).toBeVisible()
     await stands(sheet, 'the window over a price that moved')
     await picture(page, `izmena-promenjena-${named}`)
   })

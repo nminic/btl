@@ -40,8 +40,7 @@
   font-weight: 600;
 }
 
-/* The period on sale carries the line at its start that a row of attention does, in the colour of „važi danas”: on a
-   telephone the cards stand in the order of the season and this is what the eye finds first. */
+/* The period on sale carries the line at its start that a row of attention does, in the colour of „važi danas”. */
 .two-lines__row:has(.price-table__on-sale) > .two-lines__cell:first-child {
   box-shadow: inset 3px 0 0 var(--up);
 }
@@ -171,6 +170,11 @@
   gap: var(--space-8);
   inline-size: fit-content;
   cursor: pointer;
+}
+
+.price-window__choice--later {
+  color: var(--text-muted);
+  cursor: default;
 }
 
 .price-window__choice input {

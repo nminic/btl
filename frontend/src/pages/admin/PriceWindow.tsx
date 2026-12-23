@@ -56,18 +56,23 @@ export function PriceWindow({
   const [typed, setTyped] = useState<Partial<Typed>>({})
   /* The row he began to type over, or pressed over last: another one under his words is said, and pressed again. */
   const [over, setOver] = useState(inTheTable)
-  /* For which asking he said that he understands. The day turns or the price moves, and it is asked again. */
-  const [understoodIn, setUnderstoodIn] = useState('')
+  /* „Razumem”: over which asking he said it, and whether every amount is still the one it was said over. It is taken back
+     and never compared, so an amount changed and typed back is another change to be confirmed. */
+  const [given, setGiven] = useState<{ asked: string; stands: boolean } | null>(null)
   const [missing, setMissing] = useState<Missing>({})
   const [working, setWorking] = useState(false)
   const [refused, setRefused] = useState<Exclude<Answer, { got: 'done' }> | null>(null)
   const [nothing, setNothing] = useState(false)
+  /* A save that ended with no answer that decides it: the server may have kept it. */
+  const [mayBeKept, setMayBeKept] = useState(false)
   const sheet = useRef<HTMLDivElement>(null)
   const point = (id: string) => sheet.current?.querySelector<HTMLElement>(`[id="${id}"]`)?.focus()
 
-  /* The table under the window is older than what the window has just read. */
   const leave = () => {
-    if (JSON.stringify(row) !== JSON.stringify(inTheTable)) {
+    if (mayBeKept) {
+      thePriceListHasChanged()
+    } else if (JSON.stringify(row) !== JSON.stringify(inTheTable)) {
+      /* The table under the window is older than what the window has just read. */
       clearResourceCache('pricing/standing')
     }
 
@@ -79,7 +84,11 @@ export function PriceWindow({
   const amounts = moved.eur || moved.rsd
   const onlyTheName = moved.label && !amounts
   const asksForIt = row.inSaleNow && !onlyTheName
-  const understood = understoodIn === asked
+  const canSay = counted.status === 'ready'
+  const understood = canSay && given !== null && given.stands && given.asked === asked
+  /* Why the box takes no tick yet, or why the one it had is gone. */
+  const aboutTheBox = !canSay ? 'priceWindow.understoodLater' : given !== null && !understood ? 'priceWindow.understoodAgain' : null
+  const unsaidShown = missing.understood === true && !understood && aboutTheBox === null
   const isExtra = row.kind === A_FEE || row.kind === A_REFERRAL
   const elsewhere = !isTheSame(over, row) && Object.keys(typed).length > 0
   const wasRefused = refused?.got === 'refused' && refused.reason === 'thePriceListHasMoved'
@@ -92,6 +101,10 @@ export function PriceWindow({
     setTyped((were) => ({ ...were, [box]: said }))
     setMissing((were) => ({ ...were, [box]: false }))
     setNothing(false)
+
+    if (box !== 'label') {
+      setGiven((was) => was && { ...was, stands: false })
+    }
   }
 
   async function save(): Promise<void> {
@@ -150,6 +163,7 @@ export function PriceWindow({
     }
 
     setRefused(answer)
+    setMayBeKept((were) => were || answer.got === 'nothing' || answer.got === 'wrong')
 
     /* Refused by name, the row may be another one than the window shows: moved, or locked since. */
     if (answer.got === 'refused') {
@@ -292,18 +306,27 @@ export function PriceWindow({
 
         {!row.locked && asksForIt && (
           <div className="field">
-            <label className="price-window__choice">
+            <label className={canSay ? 'price-window__choice' : 'price-window__choice price-window__choice--later'}>
               <input
                 id={UNDERSTOOD}
                 type="checkbox"
                 checked={understood}
+                /* It stays where it is and says why it takes no tick, rather than leaving the order of the keyboard. */
+                aria-disabled={canSay ? undefined : true}
                 aria-invalid={missing.understood === true && !understood}
-                aria-describedby={missing.understood === true && !understood ? 'price-understood-error' : undefined}
-                onChange={(ticked) => setUnderstoodIn(ticked.target.checked ? asked : '')}
+                aria-describedby={aboutTheBox !== null ? 'price-understood-why' : unsaidShown ? 'price-understood-error' : undefined}
+                onChange={(ticked) => {
+                  if (canSay) {
+                    setGiven(ticked.target.checked ? { asked, stands: true } : null)
+                  }
+                }}
               />
               {t('priceWindow.understood')}
             </label>
-            {missing.understood === true && !understood && (
+            <p id="price-understood-why" role="status" className="price-window__quiet">
+              {aboutTheBox !== null && t(aboutTheBox)}
+            </p>
+            {unsaidShown && (
               <p id="price-understood-error" className="field__error">
                 {t('priceWindow.understoodNeeded')}
               </p>

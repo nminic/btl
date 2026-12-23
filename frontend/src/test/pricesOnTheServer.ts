@@ -1,5 +1,5 @@
 import type { PriceChange, PriceMembers, PriceStanding, PriceStandingRow, PriceWritten } from '../data/types'
-import standing from './mock/pricing/standing.json'
+import sample from './mock/pricing/standing.json'
 import { must } from './at'
 import { refused, serverThat, type Asked } from './serverAnswers'
 import { sentIn } from './pagesOnTheServer'
@@ -23,7 +23,7 @@ export const members = (owing: number, codePrepared = 0, nothingToTransfer = 0):
 
 /** The seven rows, one or more of them another way. */
 export const theRows = (how: Record<string, Partial<PriceStandingRow>> = {}): PriceStandingRow[] =>
-  standing.rows.map((row) => ({ ...row, ...how[row.key] }))
+  sample.rows.map((row) => ({ ...row, ...how[row.key] }))
 
 export const theRow = (key: string, how: Partial<PriceStandingRow> = {}): PriceStandingRow =>
   must(theRows({ [key]: how }).find((one) => one.key === key), key)
@@ -41,6 +41,10 @@ export function aChange(key: string, before: Partial<PriceWritten>, after: Parti
 }
 
 export type Prices = {
+  /** The moment the server counted at, by its own clock. */
+  countedAt: string
+  /** The whole answer about the list, as it stands. */
+  standing: () => PriceStanding
   rows: PriceStandingRow[]
   season: number
   changes: Record<string, PriceChange[]>
@@ -54,18 +58,17 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 export function pricesOnTheServer(more: Partial<Prices> = {}): Prices {
-  const kept: Prices = { rows: theRows(), season: 2027, changes: {}, answering: () => null, asked: [], stop: () => undefined, ...more }
+  const standing = (): PriceStanding => ({
+    countedAt: kept.countedAt,
+    seasonOnSale: kept.season,
+    nextPeriod: { key: 'late', startsOn: '2027-01-01' },
+    rows: kept.rows,
+  })
+  const kept: Prices = { countedAt: '2026-12-23T11:00:00Z', standing, rows: theRows(), season: 2027, changes: {}, answering: () => null, asked: [], stop: () => undefined, ...more }
 
   const answer = (path: string, init: RequestInit | undefined): Response | null => {
     if (path === '/api/pricing/standing') {
-      const whole: PriceStanding = {
-        countedAt: '2026-12-23T11:00:00Z',
-        seasonOnSale: kept.season,
-        nextPeriod: { key: 'late', startsOn: '2027-01-01' },
-        rows: kept.rows,
-      }
-
-      return json(whole)
+      return json(kept.standing())
     }
 
     const found = /^\/api\/pricing\/([a-z]+)(\/changes)?$/.exec(path)
