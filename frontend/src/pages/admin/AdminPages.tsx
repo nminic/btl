@@ -101,13 +101,17 @@ function Pages({ pages, say }: { pages: PageInBrief[]; say: (words: ReactNode) =
   const page = pages.find((one) => one.slug === opened?.slug)
   /* WHERE THE READER WAS WHEN THE FIRST WINDOW OPENED. A window puts the focus back on what opened it, and one opened out
      of another was opened by a button that is gone; the button of the English goes with the work it asks for. */
-  const from = useRef<string | null>(null)
+  const from = useRef('')
+  /* Whether one was open, because the first pass of the effect below can come after the press that opens the first of
+     them: read off `from` alone it took that press for a window that has closed, and the real closing found nothing. */
+  const wasOpen = useRef(false)
 
   useEffect(() => {
-    if (opened === null && from.current !== null) {
+    if (opened === null && wasOpen.current) {
       document.getElementById(from.current)?.focus()
-      from.current = null
     }
+
+    wasOpen.current = opened !== null
   }, [opened])
 
   const open = (what: Opened, at: string) => {

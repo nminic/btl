@@ -866,6 +866,27 @@ describe('the English of a section', () => {
     expect(writesOf(pages().asked, 'POST')).toEqual([])
   })
 
+  it('is not asked for while another person’s draft waits for his answer, and nothing is sent over it', async () => {
+    let moved = true
+    const { user } = await english((_path, init) => {
+      if (init?.method !== 'PUT' || !moved) {
+        return null
+      }
+
+      moved = false
+
+      return refused('theDraftHasMovedOn', 409)
+    })
+
+    await user.type(title(), '!')
+    expect(await screen.findByText(/^Nacrt je u međuvremenu sačuvan/)).toBeVisible()
+    await user.click(press('Predloži prevod'))
+    await waitFor(() => expect(press('Predloži prevod')).toHaveAttribute('aria-disabled', 'false'))
+    expect(writesOf(pages().asked, 'POST')).toEqual([])
+    expect(saves()).toHaveLength(1)
+    expect(title()).toHaveValue('The rulebook!')
+  })
+
   it('is offered for a section that has none at all, which nobody can say he has read', async () => {
     await english(() => null, withOne('nagrade', (was) => ({ ...was, en: { heading: '4. Awards', body: ' ' } })))
 

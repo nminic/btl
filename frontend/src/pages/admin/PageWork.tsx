@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
+import { Loader } from '../../components/Loader'
 import { Prompt } from '../../components/Prompt'
-import { Resource } from '../../components/Resource'
+import { Unreadable } from '../../components/Unreadable'
 import { readAs } from '../../data/shape'
 import type { PageInBrief } from '../../data/types'
 import { useI18n } from '../../i18n/useI18n'
@@ -39,9 +40,16 @@ export function PageWork(props: WorkProps) {
   ) : (
     <Prompt title={t('pageEditor.title', { page: title })} choices={[]} decline={t('form.close')} onDecline={props.onClose}>
       <div className="page-window page-window--wide">
-        <Resource state={state} inline label={t('pageTable.columns.draft')}>
-          {() => null}
-        </Resource>
+        {state.status === 'loading' ? (
+          <Loader inline label={t('pageTable.columns.draft')} />
+        ) : (
+          <Unreadable
+            said={t('data.error')}
+            named={t('pageTable.columns.draft')}
+            reading={state.reading}
+            onRetry={state.readAgain}
+          />
+        )}
       </div>
     </Prompt>
   )

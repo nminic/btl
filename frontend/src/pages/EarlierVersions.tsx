@@ -61,7 +61,8 @@ function History({ slug }: { slug: string }) {
       return t('pageText.today')
     }
 
-    const to = replacedOn === null ? '' : formatDayInSentence(replacedOn, locale)
+    /* One that is past was replaced by the next one, on the day the server says. */
+    const to = formatDayInSentence(String(replacedOn), locale)
 
     return from === '' ? t('pageText.replaced', { to }) : t('pageText.replacedSince', { from, to })
   }
