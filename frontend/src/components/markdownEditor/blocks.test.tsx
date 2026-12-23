@@ -7,7 +7,10 @@ import { dogadjaj, liga } from '../../forms/definitions'
 import { at } from '../../test/at'
 import { renderWithI18n } from '../../test/render'
 import { setupUser } from '../../test/user'
+import serbianPages from '../../test/mock/pages.json'
+import { TextEditor } from '../TextEditor'
 import MarkdownEditor from './MarkdownEditor'
+import englishPages from './pagesInEnglish.json'
 import type { EditorProps } from './props'
 
 /* A table and the place of a drawing on a screen: what a writer meets, presses and types. What is
@@ -816,6 +819,59 @@ describe('a table in the editor', () => {
 
     expect(last(english)).toBe(TABLE.replace('prvi', 'first!'))
     expect(serbian).toHaveBeenCalledTimes(1)
+  })
+
+  it('is gone through and left as it was, in either of two editors of one section, and is written in only where the reader is', async () => {
+    const user = setupUser()
+    const bodyOf = (all: { slug: string; sections: { body: string }[] }[]) =>
+      at(all.find((page) => page.slug === 'politika-privatnosti')?.sections.map((section) => section.body) ?? [], 4)
+    const texts = { Srpski: bodyOf(serbianPages), Engleski: bodyOf(englishPages) }
+    const told = { Srpski: vi.fn<(text: string) => void>(), Engleski: vi.fn<(text: string) => void>() }
+    const both = { maxLength: 9000, tables: true, onLeave: () => undefined }
+
+    renderWithI18n(
+      (['Srpski', 'Engleski'] as const).map((name) => (
+        <TextEditor
+          {...both}
+          key={name}
+          id={name}
+          leftId={`${name}-left`}
+          describedBy={`${name}-left`}
+          label={name}
+          value={texts[name]}
+          onChange={told[name]}
+        />
+      )),
+    )
+    await screen.findByRole('textbox', { name: 'Engleski' })
+
+    /* Both begin with a table, so both begin with the empty line before it, which is counted nowhere. */
+    for (const [name, text] of Object.entries(texts)) {
+      expect(text).toMatch(/^\|/)
+      expect(box(name).firstElementChild?.textContent).toBe('')
+      expect(box(name)).toHaveAccessibleDescription(`Još ${String(9000 - text.length)} znakova`)
+    }
+
+    for (const name of ['Engleski', 'Srpski', 'Engleski', 'Srpski']) {
+      await user.click(box(name))
+      await user.keyboard('{Control>}z{/Control}{Control>}y{/Control}')
+      expect(box(name)).toHaveFocus()
+    }
+
+    expect(told.Srpski).not.toHaveBeenCalled()
+    expect(told.Engleski).not.toHaveBeenCalled()
+
+    put('Kome prosleđujemo', null, box('Srpski'))
+    fireEvent.keyDown(box('Srpski'), { key: 'Enter', keyCode: 13 })
+
+    expect(told.Srpski).toHaveBeenCalledTimes(1)
+    expect(told.Engleski).not.toHaveBeenCalled()
+
+    await user.click(box('Engleski'))
+    await user.keyboard('{Control>}z{/Control}')
+
+    expect(told.Srpski).toHaveBeenCalledTimes(1)
+    expect(told.Engleski).not.toHaveBeenCalled()
   })
 
   it('closes its window where the text is replaced from outside, since that table is no longer in it', async () => {
