@@ -44,6 +44,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -1629,6 +1630,39 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 	private static Consumer<JdbcClient> holdingTheCard(long card) {
 		return holding -> holding.sql("select id from verification where id = ? for update").param(card)
 				.query(Long.class).single();
+	}
+
+	/**
+	 * A DECISION THAT HOLDS THE MEMBER LETS THROUGH WHOEVER ONLY NAMES HIM: a message to him, a line of a table. It is
+	 * stopped at the card here, with his row in its hand, and the share is asked for with {@code nowait}, so a hold
+	 * that stops it is an error at once and not a wait.
+	 */
+	@ParameterizedTest
+	@EnumSource(Card.class)
+	void aDecisionThatHoldsTheMemberLetsThroughWhoeverOnlyNamesHim(Card kind) throws Exception {
+		long he = member("Ceka", "Odluku", "M", true);
+		long race = aRace("red-kljuceva-odluka-propusta");
+		holds2028(he);
+		long card = waits(kind, he, race);
+		ExecutorService requests = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction atTheCard = new AHeldTransaction(pool); AHeldTransaction names = new AHeldTransaction(pool)) {
+			holdingTheCard(card).accept(atTheCard.db());
+
+			List<Future<String>> deciding = new ArrayList<>();
+			deciding.add(requests.submit(() -> decided(kind, card, true, race)));
+			atTheCard.untilBehind(1, deciding);
+
+			assertThatCode(() -> names.db().sql("select id from competitor where id = ? for key share nowait").param(he)
+					.query(Long.class).single()).as("a decision stopped somebody who only names the member")
+					.doesNotThrowAnyException();
+			names.commit();
+			atTheCard.commit();
+
+			assertThat(deciding.getFirst().get(30, TimeUnit.SECONDS)).isEqualTo("HTTP 200");
+		} finally {
+			requests.shutdownNow();
+		}
 	}
 
 	/**

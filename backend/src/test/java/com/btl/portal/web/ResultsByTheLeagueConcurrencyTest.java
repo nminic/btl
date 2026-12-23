@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -375,7 +376,7 @@ class ResultsByTheLeagueConcurrencyTest {
 				return null;
 			});
 
-			return List.of(submitted.get(0).get(30, TimeUnit.SECONDS), submitted.get(1).get(30, TimeUnit.SECONDS));
+			return List.of(answered(submitted.get(0)), answered(submitted.get(1)));
 		} finally {
 			pool.shutdownNow();
 		}
@@ -405,6 +406,15 @@ class ResultsByTheLeagueConcurrencyTest {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"approved\":true,\"raceId\":" + race + "}"))
 				.andReturn().getResponse();
+	}
+
+	/** A request that ended as an exception fails the case on a sentence of its own: the portal would answer it 500. */
+	private static MockHttpServletResponse answered(Future<MockHttpServletResponse> request) throws Exception {
+		try {
+			return request.get(30, TimeUnit.SECONDS);
+		} catch (ExecutionException thrown) {
+			throw new AssertionError("a request ended as an exception and not as an answer", thrown);
+		}
 	}
 
 	/**
