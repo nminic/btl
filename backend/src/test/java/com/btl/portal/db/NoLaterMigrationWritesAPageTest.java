@@ -94,7 +94,7 @@ class NoLaterMigrationWritesAPageTest extends DatabaseTest {
 	void everyMigrationAfterV129RunsWithoutWritingAPage() {
 		migrateTo(MigrationVersion.LATEST);
 
-		assertThat(there.sql("select max(version::int) from flyway_schema_history where success").query(Integer.class).single())
+		assertThat(there.sql("select max(version::int) from " + flywayTable() + " where success").query(Integer.class).single())
 				.isEqualTo(db.sql("select max(version::int) from " + flywayTable() + " where success").query(Integer.class).single());
 		assertThat(there.sql("select count(*) from pg_trigger where tgname = 'nobody_writes_a_page' and tgenabled = 'O'")
 				.query(Integer.class).single()).as("a migration took one of the triggers away").isEqualTo(THE_WORDS.size());
