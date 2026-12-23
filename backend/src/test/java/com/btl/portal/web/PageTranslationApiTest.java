@@ -28,6 +28,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -259,6 +260,45 @@ class PageTranslationApiTest {
 		assertThat(kept(taken).path("sections").get(2).path("englishReviewed").asBoolean()).isTrue();
 	}
 
+	/**
+	 * The last section ends with the line of the last change in the version and not in the draft, and the English has a
+	 * sentence more. Neither moves what stands beside what: the line the writer rewrote in English is his.
+	 */
+	@Test
+	void theLastSectionIsLaidBesideTheVersionWithoutTheLineOfItsLastChange() throws Exception {
+		ObjectNode draft = aLineAddedToTheTerms("x");
+		ObjectNode last = (ObjectNode) draft.path("sections").get(draft.path("sections").size() - 1);
+		String[] serbian = last.path("sr").path("body").asString().split("\n", -1);
+		String[] english = last.path("en").path("body").asString().split("\n", -1);
+		serbian[2] = "Drugi pasus je nov.";
+		english[4] = "The writer said it otherwise.";
+		((ObjectNode) last.path("sr")).put("body", String.join("\n", serbian));
+		((ObjectNode) last.path("en")).put("body", String.join("\n", english));
+		revision = kept(draft).path("revision").asLong();
+
+		JsonNode proposed = answer(200, of(last.path("key").asString()));
+
+		english[2] = "EN: Drugi pasus je nov.";
+		assertThat(SERVICE.textsAsked()).containsExactly("Drugi pasus je nov.");
+		assertThat(proposed.path("en").path("body").asString()).isEqualTo(String.join("\n", english))
+				.contains("in the Serbian language");
+	}
+
+	/** Somebody published another version since: what changed is told from the one this draft was written from. In a
+	 *  transaction, because a version that is written cannot be taken away again. */
+	@Test
+	@Transactional
+	void whatChangedIsToldFromTheVersionTheDraftBeganFrom() throws Exception {
+		JsonNode draft = kept(aLineAddedToTheTerms("Nova obaveza."));
+		revision = draft.path("revision").asLong();
+		db.sql("insert into page_version (page_id, number, title, published_at, published_by_name, valid_from)"
+				+ " select page_id, 2, 'Drugi uslovi', '2026-12-01 10:00+00', 'Neko Drugi', '2026-12-01' from page_draft").update();
+
+		answer(200, of(draft.path("sections").get(2).path("key").asString()));
+
+		assertThat(SERVICE.textsAsked()).containsExactly("Nova obaveza.");
+	}
+
 	@Test
 	void whereNothingChangedNothingIsSentAndTheEnglishThatStandsIsAnswered() throws Exception {
 		ObjectNode draft = aLineAddedToTheTerms("Nova obaveza.");
@@ -352,15 +392,15 @@ class PageTranslationApiTest {
 
 	/** What stands in the words of a line comes back or nothing does; the table and the drawing are never sent at all. */
 	@ParameterizedTest
-	@CsvSource(delimiter = '#', value = {"**kalendar** # kalendar", "[kalendar](/kalendar) # [kalendar] (/kalendar)",
+	@CsvSource(delimiter = '#', value = {"**kalendar** # kalendar", "https://primer.rs/a # https://primer.rs/b", "[kalendar](/kalendar) # [kalendar] (/kalendar)",
 			"[kalendar](/kalendar) # [kalendar](/calendar)", "Subota # Sat | Sun", "Subota # ''"})
 	void aTranslationThatBrokeTheTextIsNotProposed(String was, String is) throws Exception {
-		String body = "Vidi **kalendar**, ovde: [kalendar](/kalendar)\n\n| Dan | Sat |\n|---|---|\n| Subota | 9 |\n\n[[gallery]]";
+		String body = "Vidi **kalendar**, https://primer.rs/a, ovde: [kalendar](/kalendar)\n\n| Dan | Sat |\n|---|---|\n| Subota | 9 |\n\n[[gallery]]";
 		revision = saved("Naslov druge", body);
 
-		assertThat(answer(200, of("druga")).path("en").path("body").asString()).isEqualTo("EN: Vidi **kalendar**, ovde:"
+		assertThat(answer(200, of("druga")).path("en").path("body").asString()).isEqualTo("EN: Vidi **kalendar**, https://primer.rs/a, ovde:"
 				+ " [kalendar](/kalendar)\n\n| EN: Dan | EN: Sat |\n|---|---|\n| EN: Subota | 9 |\n\n[[gallery]]");
-		assertThat(SERVICE.textsAsked()).containsExactly("Naslov druge", "Vidi **kalendar**, ovde: [kalendar](/kalendar)", "Dan", "Sat", "Subota");
+		assertThat(SERVICE.textsAsked()).containsExactly("Naslov druge", "Vidi **kalendar**, https://primer.rs/a, ovde: [kalendar](/kalendar)", "Dan", "Sat", "Subota");
 
 		SERVICE.changing = text -> is.isEmpty() && text.contains(was) ? "" : text.replace(was, is);
 		assertThat(answer(503, of("druga")).path("reason").asString()).isEqualTo("theTranslationCannotBeUsed");
