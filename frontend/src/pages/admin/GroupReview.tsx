@@ -192,7 +192,6 @@ export function GroupReviewWindow<T extends Reviewed>({
   const [outcomes, setOutcomes] = useState<ReadonlyMap<string, Outcome>>(new Map())
   const [broke, setBroke] = useState<Exclude<Answer, { got: 'done' }> | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
-  const drawnWindow = useRef<HTMLDivElement>(null)
   /* Every item as it is drawn, by its key, which is what is measured. */
   const itemsDrawn = useRef(new Map<string, HTMLLIElement | null>())
 
@@ -288,15 +287,11 @@ export function GroupReviewWindow<T extends Reviewed>({
   /* THE FOCUS STAYS IN THE WINDOW (review of PR 963, S1; WCAG 2.2 AA, 2.4.3). The button that was pressed leaves with
      its step („Pregledane” over the last group, „Odobri sve pregledane”, „Nazad” onto the first group, „Pokušaj ponovo”
      with nothing left), the focus fell on the body, and there Escape and Tab reach nothing of the sheet. It goes where
-     the sheet puts it when it opens, on the title. */
+     the sheet puts it when it opens, on the title: this window is the one sheet open while its steps move. */
   useLayoutEffect(() => {
     if (document.activeElement === document.body) {
-      for (const sheet of document.querySelectorAll('[role="dialog"]')) {
-        if (sheet.contains(drawnWindow.current)) {
-          for (const title of sheet.querySelectorAll<HTMLElement>('[data-prompt-first]')) {
-            title.focus({ preventScroll: true })
-          }
-        }
+      for (const title of document.querySelectorAll<HTMLElement>('[role="dialog"] [data-prompt-first]')) {
+        title.focus({ preventScroll: true })
       }
     }
   }, [step.at, groupStart, outcomes])
@@ -689,7 +684,7 @@ export function GroupReviewWindow<T extends Reviewed>({
       onDecline={close}
       working={sendingAt === null ? undefined : t('groupReview.sending', { at: Math.max(sendingAt, 1), count: sendingOf })}
     >
-      <div className="group-review" ref={drawnWindow} onKeyDown={onKey}>
+      <div className="group-review" onKeyDown={onKey}>
         {head}
         {body}
       </div>
