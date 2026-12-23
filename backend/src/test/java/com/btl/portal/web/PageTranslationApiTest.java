@@ -34,13 +34,18 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
+import java.io.Reader;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -68,6 +73,9 @@ class PageTranslationApiTest {
 
 	private static final String TERMS = "uslovi-koriscenja";
 
+	/** Raised out of reach for every other test, and measured here as the portal ships it. */
+	private static final String PROPOSALS_AN_HOUR = "btl.attempts.page-proposals-per-hour";
+
 	/** Shorter than the portal's, so that a case about a slow service is not twenty seconds long. */
 	private static final long THE_TERM = 2000;
 
@@ -82,7 +90,14 @@ class PageTranslationApiTest {
 	}
 
 	@DynamicPropertySource
-	static void aTranslatorThatIsOn(DynamicPropertyRegistry settings) {
+	static void aTranslatorThatIsOn(DynamicPropertyRegistry settings) throws IOException {
+		Properties shipped = new Properties();
+
+		try (Reader reading = Files.newBufferedReader(Path.of("src", "main", "resources", "application.properties"))) {
+			shipped.load(reading);
+		}
+
+		settings.add(PROPOSALS_AN_HOUR, () -> shipped.getProperty(PROPOSALS_AN_HOUR));
 		settings.add("btl.translator.key", () -> ATranslatorOfItsOwn.KEY);
 		settings.add("btl.translator.region", () -> ATranslatorOfItsOwn.REGION);
 		settings.add("btl.translator.address", SERVICE::address);
@@ -118,6 +133,8 @@ class PageTranslationApiTest {
 		SERVICE.asked.clear();
 		SERVICE.status = 200;
 		SERVICE.waitMillis = 0;
+		SERVICE.endless = false;
+		SERVICE.inFront = "";
 		SERVICE.answeredWithHalf.clear();
 		SERVICE.changing = text -> text;
 		account(AN_EDITOR, "entity:pages");
@@ -128,6 +145,7 @@ class PageTranslationApiTest {
 	@AfterEach
 	void nothingOfItStays() {
 		db.sql("delete from page_draft").update();
+		db.sql("delete from page_translation_request").update();
 
 		for (String email : List.of(AN_EDITOR, OVER_THE_SPONSORS)) {
 			db.sql("delete from account_session where account_id = (select id from account where email = ?)").param(email).update();
@@ -468,6 +486,110 @@ class PageTranslationApiTest {
 		assertThat(answer(503, of("druga")).path("reason").asString()).isEqualTo("theTranslationCannotBeUsed");
 
 		assertThat(log.getAll().substring(before)).isNotEmpty().doesNotContain("Naslov druge", "info@primer.rs");
+	}
+
+	/* ---------------------------------------------------------------------------------------------------------- */
+	/* What a proposal may take (security review of PR 982, S2 and S3)                                             */
+	/* ---------------------------------------------------------------------------------------------------------- */
+
+	private static final String WHO_AND_HOW_MUCH = "select a.email || ' ' || r.characters from page_translation_request r"
+			+ " join account a on a.id = r.account_id where r.asked_at between now() - interval '1 minute' and now() order by r.id";
+
+	private List<String> counted() {
+		return db.sql(WHO_AND_HOW_MUCH).query(String.class).list();
+	}
+
+	/** Who asked and how many characters went, and it stood already while the service was being asked. */
+	@Test
+	void aProposalLeavesWhoAskedAndHowMuchWentAndItIsWrittenBeforeItGoes() throws Exception {
+		List<String> during = new ArrayList<>();
+		SERVICE.whileAsked = () -> during.addAll(counted());
+
+		answer(200, of("druga"));
+
+		int sent = SERVICE.textsAsked().stream().mapToInt(String::length).sum();
+		assertThat(sent).isGreaterThan(20);
+		assertThat(during).containsExactly(AN_EDITOR + " " + sent);
+		assertThat(counted()).isEqualTo(during);
+	}
+
+	/** The share of the month is the whole portal's: here somebody who is no longer there has taken the rest of it. */
+	@Test
+	void aProposalOverTheShareOfTheMonthIsNotSentAndIsRefusedAsTheSpentQuota() throws Exception {
+		answer(200, of("druga"));
+		int sent = SERVICE.textsAsked().stream().mapToInt(String::length).sum();
+		db.sql("insert into page_translation_request (asked_at, characters) values (now() - interval '29 days', ?)")
+				.param(PageTranslationAllowance.AT_MOST - 2 * sent + 1).update();
+		SERVICE.asked.clear();
+
+		assertThat(answer(503, of("druga")).path("reason").asString()).isEqualTo("theTranslationQuotaIsSpent");
+		assertThat(SERVICE.asked).isEmpty();
+		assertThat(counted()).hasSize(1);
+
+		db.sql("update page_translation_request set characters = characters - 1 where account_id is null").update();
+		answer(200, of("druga"));
+		assertThat(counted()).hasSize(2);
+	}
+
+	/** A refusal of the service gives the characters back; an answer that cannot be used, and one that never came, do not. */
+	@Test
+	void theCharactersAreGivenBackOnlyWhereTheServiceDidNotCountThem() throws Exception {
+		for (int refusal : List.of(401, 403, 429, 500)) {
+			SERVICE.status = refusal;
+			answer(503, of("druga"));
+			assertThat(counted()).as("refused with %d", refusal).isEmpty();
+		}
+
+		SERVICE.status = 200;
+		SERVICE.changing = text -> "";
+		answer(503, of("druga"));
+		assertThat(counted()).hasSize(1);
+
+		SERVICE.endless = true;
+		answer(503, of("druga"));
+		assertThat(counted()).hasSize(2);
+	}
+
+	/** A section with nothing changed asks for nothing, so it takes nothing, of the month or of the hour. */
+	@Test
+	void whatIsNotSentTakesNothing() throws Exception {
+		revision = kept(aLineAddedToTheTerms("")).path("revision").asLong();
+		String same = db.sql("select content -> 'sections' -> 0 ->> 'key' from page_draft").query(String.class).single();
+
+		for (int one = 0; one <= 60; one++) {
+			assertThat(answer(200, of(same)).path("proposed")).isEmpty();
+		}
+
+		assertThat(counted()).isEmpty();
+		assertThat(SERVICE.asked).isEmpty();
+	}
+
+	@Test
+	void oneAccountAsksSixtyTimesInAnHourAndAnotherIsNotStoppedByIt() throws Exception {
+		for (int one = 0; one < 60; one++) {
+			answer(200, of("druga"));
+		}
+
+		MockHttpServletResponse refused = send(HttpMethod.POST, TERMS + "/draft/translated", of("druga"), AN_EDITOR);
+		assertThat(refused.getStatus()).isEqualTo(429);
+		assertThat(mapper.readTree(refused.getContentAsString()).path("reason").asString()).isEqualTo("tooManyAttempts");
+		assertThat(Integer.parseInt(refused.getHeader("Retry-After"))).isBetween(3000, 3600);
+		assertThat(SERVICE.asked).hasSize(60);
+		assertThat(counted()).hasSize(60);
+
+		db.sql("insert into account_admin_right (account_id, right_code) values ((select id from account where email = ?), 'entity:pages')")
+				.param(OVER_THE_SPONSORS).update();
+		assertThat(send(HttpMethod.POST, TERMS + "/draft/translated", of("druga"), OVER_THE_SPONSORS).getStatus()).isEqualTo(200);
+	}
+
+	/** What stops the longest section is its length and nothing in it: this one took minutes before (S1). */
+	@Test
+	void aSectionOfTwentyThousandLettersIsAnsweredInAFewSeconds() throws Exception {
+		revision = saved("Naslov druge", "a".repeat(PageWriteApi.A_SECTION_AT_MOST));
+		long from = System.nanoTime();
+
+		answer(200, of("druga"));
+		assertThat(Duration.ofNanos(System.nanoTime() - from)).isLessThan(Duration.ofMillis(THE_TERM));
 	}
 
 	/** The longest section that can be saved goes in one request. */

@@ -25,8 +25,10 @@ import java.util.Set;
  * verzija ne stupi, posetilac vidi važeću, a iznad nje rečenicu „Od 1. 2. 2027. važi nova verzija" sa vezom."
  *
  * <p><b>What is not in the answer:</b> the note beside a version, who published it and at what moment, whether it was
- * called material, that there is a draft, and that a version was withdrawn. A version nobody ever could have read as the
- * one in force is not listed either ({@link PageVersions#readable}).
+ * called material, and that there is a draft. A version nobody ever could have read as the one in force is not listed
+ * either ({@link PageVersions#readable}), so nothing says what stood in it, for what day it was meant or who wrote it. That
+ * there was one can be told once a later one is published: a number is never used twice, and a number is missing. Which of
+ * the two it was, withdrawn or replaced before its day, is not said.
  *
  * <p>It stands beside {@code /api/pages} and not under it, because what is under it asks for a right ({@link PageWriteApi})
  * and because that answer is held to the bytes it always had.

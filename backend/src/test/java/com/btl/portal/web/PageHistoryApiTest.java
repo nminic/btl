@@ -155,9 +155,12 @@ class PageHistoryApiTest {
 		assertThat(read("/api/page-versions/" + TERMS + "/3").path("standing").asString()).isEqualTo("inForce");
 	}
 
-	/** Neither its number, nor that there was one, nor its words; and what stands before it is replaced by what came. */
+	/**
+	 * Neither listed nor read, and what stands before it is replaced by what came. Its number stays its own, so once a
+	 * later one is published the list has a gap where it was.
+	 */
 	@Test
-	void aWithdrawnVersionIsAsOneThatNeverWas() throws Exception {
+	void aWithdrawnVersionIsNeitherListedNorReadAndItsNumberIsMissing() throws Exception {
 		published(TERMS, 2, "2027-05-01T10:00:00Z", "2027-06-01");
 		withdrawn(TERMS, 2, "2027-05-02T10:00:00Z");
 		assertThat(read("/api/page-history/" + TERMS)).isEqualTo(list(row(1, "inForce", null, null)));

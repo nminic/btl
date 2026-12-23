@@ -693,6 +693,8 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				"page_draft.page_draft_based_on_fk restrict",
 				"page_draft.page_draft_page_fk restrict",
 				"page_draft.page_draft_saved_by_fk set null",
+				/* V131. The characters stay spent when whoever asked for them is gone. */
+				"page_translation_request.page_translation_request_account_fk set null",
 				"page_version.page_version_page_fk restrict",
 				"page_version.page_version_published_by_fk set null",
 				"page_version.page_version_withdrawn_by_fk set null",

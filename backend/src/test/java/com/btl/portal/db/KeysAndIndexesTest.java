@@ -471,7 +471,9 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Key("bank_statement_line_unbound_one_man_once", false,
 					"a line is unbound from one man once (V127), and „Odveži” asks the line and the man together"),
 			new Key("letter_sent_pk", false,
-					"the key of one sending (V128), which a window sends back so that a newer sending is refused"));
+					"the key of one sending (V128), which a window sends back so that a newer sending is refused"),
+			new Key("page_translation_request_pk", false,
+					"the key of what one request took (V131), by which it is given back where nothing was counted"));
 
 	/** One index of the schema that no key owns, and what it is for. */
 	record Index(String name, String forWhat) {
@@ -717,7 +719,9 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Index("bank_statement_line_unbound_by_idx",
 					"the other end of bank_statement_line_unbound_by_fk, which a deleted account empties"),
 			new Index("letter_sent_account_idx",
-					"the newest sending of one kind to one account (V128), and the other end of letter_sent_account_fk"));
+					"the newest sending of one kind to one account (V128), and the other end of letter_sent_account_fk"),
+			new Index("page_translation_request_account_idx",
+					"the other end of page_translation_request_account_fk, which a deleted account empties"));
 
 	/**
 	 * Every primary key and unique key in the schema, with what the catalogue says

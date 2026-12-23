@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -29,9 +30,15 @@ import java.util.Optional;
  * and not taken from the request, so nothing but a page can be sent from here. A translation that broke what stands in
  * the text, or changed an address, is thrown away, as everywhere ({@link TranslatedText#keepsTheAddresses}).
  *
- * <p><b>Nothing is written.</b> The proposal is put before the person, who takes it, changes it or leaves it, and it is
- * the saving of the draft that says whose English it is. And <b>nothing is held</b> while the service is waited on: this
- * route opens no transaction, so a service that takes the whole of its term keeps no row and no connection.
+ * <p><b>Nothing of the text is written.</b> The proposal is put before the person, who takes it, changes it or leaves it,
+ * and it is the saving of the draft that says whose English it is. What is written is who asked and how many characters
+ * went ({@link PageTranslationAllowance}), and it is written before they go. And <b>nothing is held</b> while the service
+ * is waited on: this route opens no transaction, so a service that takes the whole of its term keeps no row and no
+ * connection.
+ *
+ * <p><b>Two limits</b> (security review of PR 982, S3): so many characters for the whole portal in thirty days, answered as
+ * the spent quota it is a share of, and so many requests for one account in an hour ({@link AttemptsAtTheDoor#aProposal}),
+ * answered 429. Only what would go to the service is counted by either.
  */
 @RestController
 class PageTranslationApi {
@@ -45,7 +52,8 @@ class PageTranslationApi {
 	/** The translator is switched off on this installation, was not reached, or refused. */
 	static final String THE_TRANSLATOR_DID_NOT_ANSWER = "theTranslatorDidNotAnswer";
 
-	/** The free characters of this month are spent, by the texts of the whole portal together. */
+	/** The free characters of this month are spent, by the texts of the whole portal together, or the share of them the
+	 *  proposals may take is; for the person who asks it is one thing, and it is not mended by asking again. */
 	static final String THE_TRANSLATION_QUOTA_IS_SPENT = "theTranslationQuotaIsSpent";
 
 	/** What it answered cannot be used: a link, bold or a cell of the original did not come back, or it is empty. */
@@ -59,7 +67,14 @@ class PageTranslationApi {
 
 	private final Translator translator;
 
-	PageTranslationApi(JdbcClient db, PageDrafts drafts, PageVersions versions, Translator translator) {
+	private final PageTranslationAllowance allowance;
+
+	private final AttemptsAtTheDoor door;
+
+	PageTranslationApi(JdbcClient db, PageDrafts drafts, PageVersions versions, Translator translator,
+			PageTranslationAllowance allowance, AttemptsAtTheDoor door) {
+		this.allowance = allowance;
+		this.door = door;
 		this.db = db;
 		this.versions = versions;
 		this.drafts = drafts;
@@ -79,8 +94,8 @@ class PageTranslationApi {
 
 	@PostMapping("/api/pages/{slug}/draft/translated")
 	@RightIsNeeded("entity:pages")
-	ResponseEntity<?> translate(@PathVariable String slug, WhatWasSent<ToTranslate> sent, HttpServletResponse response)
-			throws IOException {
+	ResponseEntity<?> translate(@AuthenticationPrincipal WhoIsAsking.Member asking, @PathVariable String slug,
+			WhatWasSent<ToTranslate> sent, HttpServletResponse response) throws IOException {
 		Optional<Long> page = db.sql("select id from static_page where slug = ?").param(slug).query(Long.class).optional();
 
 		if (page.isEmpty()) {
@@ -114,7 +129,15 @@ class PageTranslationApi {
 			return refused(HttpStatus.BAD_REQUEST, THERE_IS_TOO_MUCH_TO_TRANSLATE, null);
 		}
 
-		Translator.InEnglish answered = translator.intoEnglish(texts).join();
+		Optional<ResponseEntity<PageWriteApi.Refused>> tooMany = texts.isEmpty() ? Optional.empty()
+				: door.aProposal(asking.account(), new PageWriteApi.Refused(EmailConfirmationApi.TOO_MANY_ATTEMPTS, null, null,
+						null, null, null));
+
+		if (tooMany.isPresent()) {
+			return tooMany.get();
+		}
+
+		Translator.InEnglish answered = inEnglish(asking.account(), texts);
 
 		if (answered.texts().size() != texts.size()) {
 			return refused(HttpStatus.SERVICE_UNAVAILABLE,
@@ -135,6 +158,26 @@ class PageTranslationApi {
 
 		return ResponseEntity.ok(new Proposed(asked.section(), proposal.get().en(), PageText.BY_A_MACHINE,
 				proposal.get().headingProposed(), proposal.get().proposed()));
+	}
+
+	private Translator.InEnglish inEnglish(long account, List<String> texts) {
+		if (texts.isEmpty()) {
+			return new Translator.InEnglish(List.of(), false, false);
+		}
+
+		Optional<Long> taken = allowance.taken(account, texts.stream().mapToInt(String::length).sum());
+
+		if (taken.isEmpty()) {
+			return new Translator.InEnglish(List.of(), true, false);
+		}
+
+		Translator.InEnglish answered = translator.intoEnglish(texts).join();
+
+		if (!answered.mayBeCounted()) {
+			allowance.givenBack(taken.get());
+		}
+
+		return answered;
 	}
 
 	private static Section sectionOf(PageText text, String key) {

@@ -1092,7 +1092,12 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   uređuju i online”). The text that stands on each database becomes version 1, measured over texts no migration
 			   wrote (TheWrittenPagesBecomeVersionOneCarriedOverTest), and no later migration writes a page
 			   (NoLaterMigrationWritesAPageTest). Pinned LAST, when the file was final (CLAUDE.md, section 9). */
-			new Applied("129", "V129__the_written_pages_get_versions.sql", 510636641));
+			new Applied("129", "V129__the_written_pages_get_versions.sql", 510636641),
+			/* V131. What every request for the English of a written page sent to the translator is counted (security review
+			   of PR 982, S3). A table of its own and nothing read of what stands; run over accounts that stood before it
+			   (PageTranslationRequestConstraintsTest). It goes to main only behind V130 (PR 981). Pinned LAST, when the file
+			   was final (CLAUDE.md, section 9). */
+			new Applied("131", "V131__what_a_proposal_of_english_sends_is_counted.sql", -2118752));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {
