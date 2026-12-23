@@ -436,7 +436,7 @@ class RightsAtTheDoorTest {
 					   member does, and spending one member's balance on another's membership is not a
 					   privilege the superadmin withholds but a thing PDL forbids outright („Balans se
 					   ne može preneti drugom članu"). Both routes name no member at all - no id in
-					   the path, none in a parameter, no body - so „his own" is the only thing they
+					   the path, none in a parameter, none in a body - so „his own" is the only thing they
 					   can express rather than a check that could be forgotten. A visitor is refused
 					   401 by the chain, because neither is on `READ_BY_ANYBODY`, and an account with
 					   no member behind it is refused 404 by the controllers themselves, the identical

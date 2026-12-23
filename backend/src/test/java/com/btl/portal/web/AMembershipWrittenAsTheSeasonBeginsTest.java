@@ -540,7 +540,8 @@ class AMembershipWrittenAsTheSeasonBeginsTest {
 					"{\"competitorId\": " + him + ", \"ground\": \"feeExempt\"}", cookie);
 			case FROM_HIS_BALANCE -> () -> sent(post("/api/memberships"),
 					"{\"competitorId\": " + him + ", \"ground\": \"balance\"}", cookie);
-			case HIS_OWN_ACTIVATION -> () -> sent(post("/api/me/membership"), "{}", hisCookie);
+			/* Fifty on both sides of the cut: from 1 January to 31 March one price is in force. */
+			case HIS_OWN_ACTIVATION -> () -> sent(post("/api/me/membership"), TheFeeHeSaw.body("50", "EUR"), hisCookie);
 			case AN_EXEMPTION_ON_HIS_ROW -> () -> sent(post("/api/members/" + HIS_NUMBER + "/membership"),
 					"{\"basis\": \"feeExempt\", \"season\": "
 							+ SeasonClock.seasonBeingPaidFor(clock.instant().atZone(SeasonClock.ZONE)) + "}", cookie);

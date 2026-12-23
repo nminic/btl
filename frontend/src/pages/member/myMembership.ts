@@ -14,9 +14,10 @@ export const MY_MEMBERSHIP = '/api/me/membership'
  * the first look of a season fixes (owner, 27.09.2026) are all in it, and none of them is worked out
  * a second time here.
  *
- * <p><b>Only the fields the screen reads.</b> The route answers more (`fee`, `balance`, `priceKey`); a
+ * <p><b>Only the fields the screen reads.</b> The route answers more (`priceKey`); a
  * field nothing reads is a field nothing holds, so it is not narrowed. `coveredByTheBalance` joined
- * the read on 25.10.2026 with the button that lets him in on his balance (`member/WhatHeSends.tsx`).
+ * the read on 25.10.2026 with the button that lets him in on his balance (`member/WhatHeSends.tsx`),
+ * and `fee` and `balance` on 23.12.2026 with the sentence that says what the button takes.
  * `data/contract.test.ts` holds every name below to a component of the Java record, so a rename on
  * either side fails there and not on a screen that quietly draws nothing.
  */
@@ -25,6 +26,14 @@ export type MyMembership = {
   season: number
   /** A `membership` row already stands for him and this season, on any basis. */
   alreadyAMember: boolean
+  /**
+   * The whole fee, which is exactly what `POST /api/me/membership` takes off his book where the balance
+   * covers it. NOT `fromTheBalance` below, which is what the slip promised: the two part for the member
+   * whose balance grew after his slip was minted.
+   */
+  fee: MyBalance
+  /** What his book holds today. */
+  balance: MyBalance
   /** How much of his balance this slip uses, as the promise of the season stands. */
   fromTheBalance: MyBalance
   /** What is left for him to send, and what the code is minted on. */
@@ -100,6 +109,8 @@ export function owedIn(body: unknown): MyMembership | null {
   const processingFeeEur: unknown = Reflect.get(body, 'processingFeeEur')
   const coveredByTheBalance: unknown = Reflect.get(body, 'coveredByTheBalance')
   const payer: unknown = Reflect.get(body, 'payer')
+  const fee = balanceIn(Reflect.get(body, 'fee'))
+  const balance = balanceIn(Reflect.get(body, 'balance'))
   const fromTheBalance = balanceIn(Reflect.get(body, 'fromTheBalance'))
   const toTransfer = balanceIn(Reflect.get(body, 'toTransfer'))
 
@@ -123,9 +134,19 @@ export function owedIn(body: unknown): MyMembership | null {
     return null
   }
 
-  if (fromTheBalance === null || toTransfer === null) {
+  if (fee === null || balance === null || fromTheBalance === null || toTransfer === null) {
     return null
   }
 
-  return { season, alreadyAMember, fromTheBalance, toTransfer, processingFeeEur, coveredByTheBalance, payer }
+  return {
+    season,
+    alreadyAMember,
+    fee,
+    balance,
+    fromTheBalance,
+    toTransfer,
+    processingFeeEur,
+    coveredByTheBalance,
+    payer,
+  }
 }

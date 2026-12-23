@@ -3,6 +3,8 @@ package com.btl.portal.web;
 import com.btl.portal.domain.balance.ActivatingFromBalance;
 import com.btl.portal.domain.balance.ActivatingFromBalance.Outcome;
 import com.btl.portal.domain.balance.Balance;
+import com.btl.portal.domain.pricing.Currency;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -10,6 +12,10 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.io.IOException;
+import java.math.BigDecimal;
 
 /**
  * A MEMBER LETTING HIMSELF IN ON HIS OWN BALANCE, which is the third way onto this portal and the
@@ -36,15 +42,18 @@ import org.springframework.web.bind.annotation.RestController;
  * because „has no code path to reach today"; this class is a code path, so the guard is owed here.
  * <li><b>Does his balance cover the fee.</b> {@link Outcome#THE_BALANCE_IS_NOT_ENOUGH}, 409. A short
  * balance is what the payment code is for, and that road goes through the other door.
+ * <li><b>Is what would come off his book what he was shown.</b> {@link #THE_FEE_HAS_MOVED}, 409, and nothing is
+ * taken. Owner, 23.12.2026, chosen among the outcomes put to him: „Pokaži nov iznos, traži potvrdu”. Asked here and
+ * not on the payments route, because there an administrator presses and the member is shown nothing.
  * <li><b>Does he already carry a member number.</b> Decided by the rule
  * {@link com.btl.portal.domain.payment.RecordingAPayment} states, drawn from the one place
  * {@link MemberNumbers} now is.
  * </ul>
  *
  * <p><b>IT NAMES NO MEMBER, AND THAT IS ITS AUTHORISATION RATHER THAN A CHECK IT PERFORMS.</b>
- * There is no id in the path, no body and no parameter, so „somebody else's membership" is not
- * something this route can be asked for - the construction {@link MeWriteApi} chose and for the
- * same reason. It is absent from {@link ApiSecurity#READ_BY_ANYBODY}, so a visitor is answered 401
+ * There is no id in the path and no parameter, and the body says only what he saw ({@link TheForm}), so „somebody
+ * else's membership" is not something this route can be asked for - the construction {@link MeWriteApi} chose and
+ * for the same reason. It is absent from {@link ApiSecurity#READ_BY_ANYBODY}, so a visitor is answered 401
  * by the chain before this class runs, and it carries no {@link RightIsNeeded} because there is no
  * box anybody could tick that would let one member spend another's balance - the right does not
  * exist, and inventing one would be inventing the very thing PDL forbids („Balans se ne može
@@ -95,6 +104,12 @@ class MyMembershipWriteApi {
 
 	static final String NOT_ENOUGH = "theBalanceDoesNotCoverTheFee";
 
+	/** The body does not say what he was shown, which is how a screen loaded before 23.12.2026 asks. */
+	static final String THE_FORM_IS_NOT_COMPLETE = "theFormIsNotComplete";
+
+	/** What would come off his book is not what he was shown. It comes with {@link Refused#now}. */
+	static final String THE_FEE_HAS_MOVED = "theFeeHasMoved";
+
 	private final JdbcClient db;
 
 	private final MemberOfAccount memberOfAccount;
@@ -121,8 +136,22 @@ class MyMembershipWriteApi {
 		this.category = category;
 	}
 
-	/** Why an activation was refused. */
-	record Refused(String reason) {
+	/**
+	 * @param seen what the screen said would come off his balance. Required: this is money, so a request that does not
+	 *             say what he agreed to is refused and not read as agreement to anything
+	 */
+	record TheForm(Seen seen) {
+	}
+
+	record Seen(BigDecimal amount, Currency currency) {
+	}
+
+	/**
+	 * Why an activation was refused.
+	 *
+	 * @param now what would come off his book as it stands, with {@link #THE_FEE_HAS_MOVED} and with no other reason
+	 */
+	record Refused(String reason, @JsonInclude(JsonInclude.Include.NON_NULL) Balance.Money now) {
 	}
 
 	/**
@@ -134,17 +163,25 @@ class MyMembershipWriteApi {
 	}
 
 	@PostMapping("/api/me/membership")
-	ResponseEntity<?> activate(@AuthenticationPrincipal WhoIsAsking.Member asking) {
+	ResponseEntity<?> activate(@AuthenticationPrincipal WhoIsAsking.Member asking, WhatWasSent<TheForm> sent)
+			throws IOException {
+
 		Long me = memberOfAccount.competitorId(asking.account());
 
 		if (me == null) {
-			return ResponseEntity.notFound().build();
+			/* Thrown and not built, so the answer is the one an address that maps nothing gives, body and all (ADL A8). */
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 		}
 
-		return inOneTransaction.execute(committing -> write(me, asking));
+		/* AFTER THE QUESTION ABOVE AND NOT AS AN ARGUMENT ({@link WhatWasSent}). A body that cannot be read says nothing
+		   about what he saw, which is the same as one that leaves it out. */
+		TheForm typed = sent.read();
+		Seen seen = typed == null ? null : typed.seen();
+
+		return inOneTransaction.execute(committing -> write(me, asking, seen));
 	}
 
-	private ResponseEntity<?> write(long me, WhoIsAsking.Member asking) {
+	private ResponseEntity<?> write(long me, WhoIsAsking.Member asking, Seen seen) {
 		/* THE FREEZE IS HELD STILL FIRST, before his row and before the clock ({@link ASeasonBegins#holdTheFreezeStill}). */
 		ASeasonBegins.holdTheFreezeStill(db);
 
@@ -165,7 +202,7 @@ class MyMembershipWriteApi {
 			case HE_OWES_NOTHING -> no(HE_OWES_NOTHING);
 			case THE_BALANCE_IS_NOT_ENOUGH -> no(NOT_ENOUGH);
 			case ACTIVATE, ACTIVATE_AND_NUMBER_HIM ->
-					letHimIn(me, asking, owed, outcome == Outcome.ACTIVATE_AND_NUMBER_HIM);
+					letHimIn(me, asking, owed, seen, outcome == Outcome.ACTIVATE_AND_NUMBER_HIM);
 		};
 
 		category.tellHimIfItMoved(before);
@@ -204,15 +241,26 @@ class MyMembershipWriteApi {
 	}
 
 	private ResponseEntity<?> letHimIn(long me, WhoIsAsking.Member asking, MembershipInvoice.Invoice owed,
-			boolean numbering) {
-
-		String myName = memberOfAccount.nameOf(asking.account());
+			Seen seen, boolean numbering) {
 
 		/* EXACTLY THE FEE AND NOT THE WHOLE BALANCE: he is here because the balance covers it, so
 		   `fromTheBalance` is the fee and the rest is his „visak ostaje za sledecu godinu". Read off
 		   the settlement rather than recomputed, so the number spent is the number the invoice
 		   served. */
 		Balance.Money spent = owed.settled().fromTheBalance();
+
+		/* THE VERY AMOUNT THE NEXT STATEMENT TAKES, and the invoice is read once: a price saved after that read changes
+		   neither side of this comparison, so what leaves the book is what he saw. After the refusals above, because a
+		   member who is in already, owes nothing or is no longer covered has no amount to agree to. */
+		if (seen == null || seen.amount() == null || seen.currency() == null) {
+			return ResponseEntity.badRequest().body(new Refused(THE_FORM_IS_NOT_COMPLETE, null));
+		}
+
+		if (seen.currency() != spent.currency() || seen.amount().compareTo(spent.amount()) != 0) {
+			return ResponseEntity.status(HttpStatus.CONFLICT).body(new Refused(THE_FEE_HAS_MOVED, spent));
+		}
+
+		String myName = memberOfAccount.nameOf(asking.account());
 
 		long entry = book.spentOnAMembership(me, owed.season(), spent, asking.account(), myName);
 
@@ -239,6 +287,6 @@ class MyMembershipWriteApi {
 	}
 
 	private static ResponseEntity<?> no(String reason) {
-		return ResponseEntity.status(HttpStatus.CONFLICT).body(new Refused(reason));
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(new Refused(reason, null));
 	}
 }

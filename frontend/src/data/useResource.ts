@@ -869,8 +869,10 @@ export const useEnteredSponsors = (revision?: number) =>
  * it and cleared out of the cache in the same breath (`admin/AdminPricing.tsx`,
  * `clearResourceCache('pricing')`), rather than laid over this as an overlay; the overlay
  * was how the price list worked until 26.09.2026, and it never reached the server at all.
+ *
+ * @param revision bumped by a screen that has to read the list again while it stands (`member/Membership.tsx`)
  */
-export const usePricing = () => useResource<Price[]>('pricing')
+export const usePricing = (revision?: number) => useResource<Price[]>(THE_PRICING, { revision })
 /** THE PRICE LIST IN THE READER'S LANGUAGE (`Price.labelShown`), read by the table that publishes it and nothing else. */
 export const usePricingInTheReadersLanguage = () => {
   const { locale } = useI18n()

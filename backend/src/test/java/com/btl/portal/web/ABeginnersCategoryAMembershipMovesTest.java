@@ -525,7 +525,9 @@ class ABeginnersCategoryAMembershipMovesTest {
 					"{\"competitorId\": " + id + ", \"ground\": \"feeExempt\"}", THE_SUPERADMIN);
 			case FROM_HIS_BALANCE -> sent(post("/api/memberships"),
 					"{\"competitorId\": " + id + ", \"ground\": \"balance\"}", THE_SUPERADMIN);
-			case HIS_OWN_ACTIVATION -> sent(post("/api/me/membership"), "{}", number + "@primer.rs");
+			case HIS_OWN_ACTIVATION -> sent(post("/api/me/membership"),
+					TheFeeHeSaw.body(clock.instant().equals(AFTER_THE_FIFTEENTH) ? "35" : "40", "EUR"),
+					number + "@primer.rs");
 			case AN_EXEMPTION_ON_HIS_ROW -> sent(post("/api/members/" + number + "/membership"),
 					"{\"basis\": \"feeExempt\", \"season\": " + onSale() + "}", THE_SUPERADMIN);
 			case A_BANK_STATEMENT -> aStatementPaying(number);

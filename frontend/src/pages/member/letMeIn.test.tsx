@@ -2,6 +2,7 @@ import { act, configure, fireEvent, screen, waitFor, within } from '@testing-lib
 import { afterEach, describe, expect, it } from 'vitest'
 import { must } from '../../test/at'
 import { aLapsedMembersPage } from '../../test/hisPage'
+import PRICES from '../../test/mock/pricing.json'
 import { aNeverPaidRecord } from '../../test/neverPaid'
 import { renderAt } from '../../test/render'
 import {
@@ -40,7 +41,10 @@ import { setupUser } from '../../test/user'
  * asked; and so does the balance, whose two figures are different.
  * <li><b>The number the route gave him, against the number the session then carries</b>, kept different
  * on purpose in the one case that is about the number: the sentence says the route's.
- * <li><b>Each refusal against the other two</b>, each with its own sentence.
+ * <li><b>What the press takes, against what the slip promised, what the book holds and what is left.</b> Four
+ * figures of one answer, all different where a case is about the amount.
+ * <li><b>The amount he pressed on, against the amount that stands after a refusal.</b>
+ * <li><b>Each refusal against the others</b>, each with its own sentence.
  * </ul>
  */
 
@@ -189,6 +193,12 @@ const theButton = (): Promise<HTMLElement> => screen.findByRole('button', { name
 const presses = (asked: Asked[]): number =>
   asked.filter((one) => one.path === '/api/me/membership' && one.init?.method === 'POST').length
 
+/** What each press said he saw, in the order they went out. */
+const saw = (asked: Asked[]): unknown[] =>
+  asked
+    .filter((one) => one.path === '/api/me/membership' && one.init?.method === 'POST')
+    .map((one) => JSON.parse(String(one.init?.body)))
+
 const asksAboutMe = (asked: Asked[]): number => asked.filter((one) => one.path === '/api/me').length
 
 /** The panel is drawn and what he owes has been answered, so an absence after it is not a read still out. */
@@ -231,17 +241,56 @@ describe('the button, where the balance covers the fee', () => {
     openHisPage(aServer({ record: { ...aLapsedMembersPage, country: 'HR' }, invoices: [COVERED_ABROAD] }))
 
     expect(await theButton()).toBeVisible()
+    /* The fee and not the 43 a transfer would cost: nothing is transferred, so no processing fee is taken. */
+    expect(screen.getByText('Aktivacijom se sa balansa skida 40 EUR, a ostaje 2,50 EUR.')).toBeVisible()
+  }, SLOW)
+
+  /* BEFORE ANY PRESS HE IS TOLD EXACTLY WHAT IT TAKES AND WHAT IT LEAVES (owner, 23.12.2026), and nothing calls
+     that amount new. */
+  it('says exactly what the press takes and what it leaves', async () => {
+    const user = setupUser()
+    const asked = openHisPage()
+
+    expect(await screen.findByText('Aktivacijom se sa balansa skida 4.800 RSD, a ostaje 300 RSD.')).toBeVisible()
+    expect(screen.queryByText(/^Ovo je nov iznos/)).not.toBeInTheDocument()
+
+    await user.click(await theButton())
+    await waitFor(() => {
+      expect(saw(asked)).toEqual([{ seen: { amount: 4800, currency: 'RSD' } }])
+    })
+  }, SLOW)
+
+  /* A FRACTION LEFT IS WRITTEN IN TWO DECIMALS and not as the machine subtracts it (42.6 less 40 is
+     2.6000000000000014). */
+  it('says what is left to the cent', async () => {
+    openHisPage(
+      aServer({
+        record: { ...aLapsedMembersPage, country: 'HR' },
+        invoices: [anInvoice(2027, 'EUR', { toTransfer: 0, fromTheBalance: 39.4, balance: 42.4 })],
+      }),
+    )
+
+    expect(await screen.findByText('Aktivacijom se sa balansa skida 39,40 EUR, a ostaje 3 EUR.')).toBeVisible()
   }, SLOW)
 
   /* THE MEMBER THE OWNER DECIDED ABOUT (25.10.2026): his slip promised 600 off the book, the book has
      since grown to 4.800, and he „vidi i dugme i uplatnicu, pa bira". Covered today, 4.200 still on the
      slip, so a screen that read „covered" off a transfer of nought draws no button here. */
   it('stands beside the slip for a member whose balance grew after the slip was minted', async () => {
-    openHisPage(aServer({ invoices: [anInvoice(2027, 'RSD', { toTransfer: 4200, fromTheBalance: 600, balance: 4800 })] }))
+    const user = setupUser()
+    const asked = openHisPage(
+      aServer({ invoices: [anInvoice(2027, 'RSD', { toTransfer: 4200, fromTheBalance: 600, balance: 5000 })] }),
+    )
 
     expect(await theButton()).toBeVisible()
     expect(await screen.findByRole('heading', { name: 'Uplatnica' })).toBeVisible()
     expect(screen.getByText('Balans pokriva 600 RSD, a za uplatu ostaje 4.200 RSD.')).toBeVisible()
+    /* THE BUTTON TAKES THE WHOLE FEE and not the 600 the slip beside it promised, and that is what is sent. */
+    expect(screen.getByText('Aktivacijom se sa balansa skida 4.800 RSD, a ostaje 200 RSD.')).toBeVisible()
+    await user.click(await theButton())
+    await waitFor(() => {
+      expect(saw(asked)).toEqual([{ seen: { amount: 4800, currency: 'RSD' } }])
+    })
   }, SLOW)
 })
 
@@ -544,6 +593,178 @@ describe('when the server refuses', () => {
     expect(within(slip).getByText('3.700 RSD')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Aktiviraj članstvo' })).not.toBeInTheDocument()
     expect(asked.filter((one) => one.path === '/api/me/membership' && one.init?.method === undefined)).toHaveLength(2)
+  }, SLOW)
+
+  /* THE FEE MOVED BETWEEN THE LOOK AND THE PRESS (owner, 23.12.2026: „Pokaži nov iznos, traži potvrdu”). It moves
+     TWICE here, so the second press is refused as well: nothing goes out by itself, each press carries the amount
+     that was drawn when it was made, and only the third, on the amount that stands, lets him in. */
+  it('shows the new amount and waits for a new press, every time the fee moves', async () => {
+    const user = setupUser()
+    const costing = (fee: number) => anInvoice(2027, 'RSD', { toTransfer: 0, fromTheBalance: fee, balance: 9000 })
+    let answers = 0
+    const asked = openHisPage(
+      aServer({
+        invoices: [costing(4800), costing(8000), costing(8500)],
+        pressed: () => {
+          answers += 1
+
+          return answers < 3 ? refused('theFeeHasMoved', 409) : letIn(2027, LAPSED)
+        },
+      }),
+    )
+
+    expect(await screen.findByText('Aktivacijom se sa balansa skida 4.800 RSD, a ostaje 4.200 RSD.')).toBeVisible()
+    await user.click(await theButton())
+
+    const alert = await screen.findByRole('alert')
+
+    expect(alert).toHaveTextContent(
+      /^Cena članarine se u međuvremenu promenila, pa sa balansa nije skinuto ništa\.$/,
+    )
+    expect(await screen.findByText('Aktivacijom se sa balansa skida 8.000 RSD, a ostaje 1.000 RSD.')).toBeVisible()
+    expect(screen.getByText('Ovo je nov iznos. Ako ti odgovara, pritisni dugme još jednom.')).toBeVisible()
+    expect(screen.queryByText(/skida 4\.800 RSD/)).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(must(document.activeElement, 'the focus').contains(alert)).toBe(true)
+    })
+    expect(presses(asked), 'the press was repeated by the portal').toBe(1)
+
+    await user.click(await theButton())
+    expect(await screen.findByText('Aktivacijom se sa balansa skida 8.500 RSD, a ostaje 500 RSD.')).toBeVisible()
+    expect(screen.getByText('Ovo je nov iznos. Ako ti odgovara, pritisni dugme još jednom.')).toBeVisible()
+    expect(presses(asked)).toBe(2)
+
+    await user.click(await theButton())
+    expect(await screen.findByText('Članstvo za sezonu 2027 je aktivirano.')).toBeVisible()
+    expect(saw(asked)).toEqual([4800, 8000, 8500].map((amount) => ({ seen: { amount, currency: 'RSD' } })))
+  }, SLOW)
+
+  /* THE READ AFTER THE REFUSAL IS LATE, AND THEN FAILS: while there is no new amount there is no button that could
+     send the old one, and no sentence that calls anything on the page new. Asked again and answered, both come. */
+  it('offers no button and calls no amount new until the new one has been read', async () => {
+    const user = setupUser()
+    let late: (answer: Response) => void = () => {}
+    const waiting = new Promise<Response>((resolve) => {
+      late = resolve
+    })
+    const inner = aServer({
+      invoices: [COVERED, anInvoice(2027, 'RSD', { toTransfer: 0, fromTheBalance: 5000, balance: 5100 })],
+      pressed: () => refused('theFeeHasMoved', 409),
+    })
+    let refusedAlready = false
+    let held = false
+    const outer = serverThat((path, init) => {
+      if (path === '/api/me/membership' && init?.method === 'POST') {
+        refusedAlready = true
+      } else if (path === '/api/me/membership' && refusedAlready && !held) {
+        held = true
+
+        return waiting
+      }
+
+      return null
+    })
+
+    stops.push(outer.stop)
+    openHisPage(inner)
+    await user.click(await theButton())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/nije skinuto ništa\.$/)
+    const nothingToPress = () => {
+      expect(screen.queryByRole('button', { name: 'Aktiviraj članstvo' })).not.toBeInTheDocument()
+      expect(screen.queryByText(/^Ovo je nov iznos/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/^Aktivacijom se sa balansa/)).not.toBeInTheDocument()
+    }
+
+    expect(held, 'what he owes was not asked again').toBe(true)
+    nothingToPress()
+
+    await act(async () => {
+      late(new Response(null, { status: 500 }))
+      await waiting
+    })
+    const again = await screen.findByRole('button', { name: 'Pokušaj ponovo' })
+    nothingToPress()
+
+    await user.click(again)
+    expect(await screen.findByText('Aktivacijom se sa balansa skida 5.000 RSD, a ostaje 100 RSD.')).toBeVisible()
+    expect(screen.getByText(/^Ovo je nov iznos/)).toBeVisible()
+    expect(presses(inner.asked)).toBe(1)
+  }, SLOW)
+
+  /* THE FEE CAME BACK TO WHAT HE PRESSED ON before it was read again: the button stands, and nothing is called new. */
+  it('calls no amount new where it is the one he pressed on', async () => {
+    const user = setupUser()
+
+    openHisPage(aServer({ pressed: () => refused('theFeeHasMoved', 409) }))
+    await user.click(await theButton())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/nije skinuto ništa\.$/)
+    expect(await screen.findByText('Aktivacijom se sa balansa skida 4.800 RSD, a ostaje 300 RSD.')).toBeVisible()
+    expect(screen.queryByText(/^Ovo je nov iznos/)).not.toBeInTheDocument()
+  }, SLOW)
+
+  /* THE SAME FIGURE IN ANOTHER MONEY IS ANOTHER AMOUNT. */
+  it('calls the same figure in another money new', async () => {
+    const user = setupUser()
+    const forty = { toTransfer: 0, fromTheBalance: 40, balance: 50 }
+
+    openHisPage(
+      aServer({
+        invoices: [anInvoice(2027, 'RSD', forty), anInvoice(2027, 'EUR', forty)],
+        pressed: () => refused('theFeeHasMoved', 409),
+      }),
+    )
+    await user.click(await theButton())
+
+    expect(await screen.findByText('Aktivacijom se sa balansa skida 40 EUR, a ostaje 10 EUR.')).toBeVisible()
+    expect(screen.getByText(/^Ovo je nov iznos/)).toBeVisible()
+  }, SLOW)
+
+  /* ANOTHER REFUSAL WITH THE BUTTON STILL STANDING: „new" belongs to the refusal about the fee and to no other. The
+     fifth reason is the route's for a request that does not say what he saw, which this screen never sends. */
+  it('says to refresh where the server was not told what he saw, and calls nothing new', async () => {
+    const user = setupUser()
+
+    openHisPage(
+      aServer({
+        invoices: [COVERED, anInvoice(2027, 'RSD', { toTransfer: 0, fromTheBalance: 5000, balance: 5100 })],
+        pressed: () => refused('theFormIsNotComplete', 400),
+      }),
+    )
+    await user.click(await theButton())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Članstvo nije aktivirano. Osveži stranicu i pokušaj ponovo.',
+    )
+    expect(await screen.findByText('Aktivacijom se sa balansa skida 5.000 RSD, a ostaje 100 RSD.')).toBeVisible()
+    expect(screen.queryByText(/^Ovo je nov iznos/)).not.toBeInTheDocument()
+  }, SLOW)
+
+  /* THE PRICE OVER THE AMOUNT IS THE LIST'S, AND IT IS READ AGAIN TOO, so the page cannot quote 4.800 above a button
+     that takes 8.000. */
+  it('reads the price above the button again as well', async () => {
+    const user = setupUser()
+    const inner = aServer({ pressed: () => refused('theFeeHasMoved', 409) })
+    let refusedAlready = false
+    const outer = serverThat((path, init) => {
+      if (path === '/api/me/membership' && init?.method === 'POST') {
+        refusedAlready = true
+      }
+
+      return path === '/api/pricing' && refusedAlready
+        ? json(PRICES.map((row) => (row.kind === 'period' ? { ...row, rsd: 7777 } : row)))
+        : null
+    })
+
+    stops.push(outer.stop)
+    openHisPage(inner)
+    await theButton()
+    expect(screen.queryByText(/7\.777 RSD/)).not.toBeInTheDocument()
+
+    await user.click(await theButton())
+
+    expect((await screen.findAllByText(/7\.777 RSD/)).length).toBeGreaterThan(0)
   }, SLOW)
 
   it('says the server could not be reached, keeps the button, and asks nothing again', async () => {
