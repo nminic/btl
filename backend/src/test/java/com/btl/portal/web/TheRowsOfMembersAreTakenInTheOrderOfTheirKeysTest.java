@@ -2282,6 +2282,34 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		assertThat(toldOf(he, THE_CATEGORY_CLOSED)).as("times he was told his category is closed").isEqualTo(1);
 	}
 
+	/**
+	 * AND A RUN HE DESCRIBED HOLDS HIM AS HARD AS THE OTHERS ONCE IT IS BEING COUNTED, though only for his key before that:
+	 * asked of the lock itself, at the message the approval ends on, because which of two writers asks about the category
+	 * last is luck once both are let go.
+	 */
+	@Test
+	void anApprovalOfADescribedRunHoldsHimAsASaveDoesWhileItCountsTheRun() throws Exception {
+		long he = member("Opisan", "Drzi", "M", true);
+		holds2027(he);
+		long race = aRaceOf2027("red-kljuceva-opisan-drzi");
+		long card = waits(Card.A_RUN, he, race);
+		ExecutorService requests = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction atTheMessage = new AHeldTransaction(pool)) {
+			holdingTheTable("message").accept(atTheMessage.db());
+
+			List<Future<String>> deciding = List.of(requests.submit(() -> decided(Card.A_RUN, card, true, race)));
+			atTheMessage.untilBehind(1, deciding);
+
+			assertThat(whatIsLeftOf(he)).isEqualTo("key share");
+			atTheMessage.commit();
+
+			assertThat(deciding.getFirst().get(30, TimeUnit.SECONDS)).isEqualTo("HTTP 200");
+		} finally {
+			requests.shutdownNow();
+		}
+	}
+
 	/** AND TWO RESULTS TAKEN AWAY AT ONE INSTANT TELL HIM ONCE THAT IT IS OPEN AGAIN, not once each. */
 	@Test
 	void twoResultsTakenAwayAtOneInstantTellHimOnceThatTheCategoryIsOpenAgain() throws Exception {
@@ -2315,13 +2343,19 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		Came came = overlapped(holding -> holding.sql("insert into result (competitor_id, race_id, race_date, distance_km,"
 						+ " ascent_m, descent_m, seconds, points) values (?, ?, date '2027-05-01', 10, 50, 50, 3000, 5)")
 				.params(he, race).update(), () -> {
-					MockHttpServletResponse refused = http.perform(post("/api/races/" + race + "/results").with(csrf())
-							.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
-							.content("{\"rows\": [{\"memberNumber\": \"" + numberOf(other) + "\", \"seconds\": 3600},"
-									+ " {\"memberNumber\": \"" + numberOf(he) + "\", \"seconds\": 3600}]}"))
-							.andReturn().getResponse();
+					try {
+						MockHttpServletResponse refused = http.perform(post("/api/races/" + race + "/results").with(csrf())
+								.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
+								.content("{\"rows\": [{\"memberNumber\": \"" + numberOf(other)
+										+ "\", \"seconds\": 3600}, {\"memberNumber\": \"" + numberOf(he)
+										+ "\", \"seconds\": 3600}]}"))
+								.andReturn().getResponse();
 
-					return refused.getStatus() + " " + new ObjectMapper().readTree(refused.getContentAsString()).path("rows");
+						return refused.getStatus() + " "
+								+ new ObjectMapper().readTree(refused.getContentAsString()).path("rows");
+					} catch (Exception thrown) {
+						return named(thrown);
+					}
 				}, () -> "nobody");
 
 		assertThat(came.first()).as("the second row is the one it names").isEqualTo("400 [{\"row\":1,\"reason\":\""
