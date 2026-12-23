@@ -881,8 +881,8 @@ export const usePageDays = () => useResource<PageDays[]>('page-days')
  * „Periodi su stalni: redovi se ne dodaju i ne brisu" (owner, 30.07.2026, PDL:827), and
  * `PricingWriteApi` has no `POST` and no `DELETE` to answer with - so there is no
  * deletion to read past. What an administrator CHANGES is held by the screen that changed
- * it and cleared out of the cache in the same breath (`admin/AdminPricing.tsx`,
- * `clearResourceCache('pricing')`), rather than laid over this as an overlay; the overlay
+ * it and cleared out of the cache in the same breath (`admin/priceWrites.ts`,
+ * `thePriceListHasChanged`), rather than laid over this as an overlay; the overlay
  * was how the price list worked until 26.09.2026, and it never reached the server at all.
  */
 export const usePricing = () => useResource<Price[]>('pricing')

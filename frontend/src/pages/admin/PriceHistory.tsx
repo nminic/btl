@@ -78,12 +78,12 @@ function Changes({ changes, dinars }: { changes: PriceChange[]; dinars: boolean 
                   )}
                 </th>
                 {dinars && (
-                  <td>
+                  <td className="price-history__amount">
                     <Head>RSD</Head>
                     {before.rsd !== null && after.rsd !== null && amount(before.rsd, after.rsd)}
                   </td>
                 )}
-                <td>
+                <td className="price-history__amount">
                   <Head>EUR</Head>
                   {amount(before.eur, after.eur)}
                 </td>
@@ -96,12 +96,12 @@ function Changes({ changes, dinars }: { changes: PriceChange[]; dinars: boolean 
             <tr className="price-history__row price-history__row--before">
               <th scope="row">{t('priceHistory.until')}</th>
               {dinars && (
-                <td>
+                <td className="price-history__amount">
                   <Head>RSD</Head>
                   {first.before.rsd !== null && money(first.before.rsd, locale)}
                 </td>
               )}
-              <td>
+              <td className="price-history__amount">
                 <Head>EUR</Head>
                 {money(first.before.eur, locale)}
               </td>

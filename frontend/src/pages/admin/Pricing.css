@@ -205,6 +205,13 @@
   font-weight: 600;
 }
 
+/* An amount and what it became stay on one line of the table; a card breaks where it has to. */
+@container (width >= 30em) {
+  .price-history__amount {
+    white-space: nowrap;
+  }
+}
+
 .price-history__name {
   display: block;
   color: var(--text-muted);
