@@ -206,6 +206,38 @@ for (const at of SCREENS) {
     await wholeIn(ducats.first, 'Ovde portal prikazuje dukate. Možeš da pomeriš ovaj deo, ali ne i da ga obrišeš.')
   })
 
+  test(`the empty line beside a table or a drawing is no hole in the text, and a line like any other once it is written in, ${label(at)}`, async ({
+    open,
+  }) => {
+    const { page, box } = await openEditor(open, at, `${TABLE}\n\n[[gallery]]\n\n${TABLE}\n\nKraj`)
+    const lines = () =>
+      box.evaluate((root) =>
+        [...root.querySelectorAll(':scope > p')].map((line) => {
+          const { top, bottom, height } = line.getBoundingClientRect()
+
+          return {
+            height: height / parseFloat(getComputedStyle(document.documentElement).fontSize),
+            under: (line.nextElementSibling?.getBoundingClientRect().top ?? bottom) - bottom,
+            over: top - (line.previousElementSibling ?? root).getBoundingClientRect()[line.previousElementSibling === null ? 'top' : 'bottom'],
+          }
+        }),
+      )
+    const [before, between, second, words, ...more] = await lines()
+
+    expect(more).toEqual([])
+
+    /* Three quarters of a letter high, and nothing between it and the block under it. */
+    for (const line of [before, between, second]) {
+      expect(line?.height).toBeCloseTo(0.75, 1)
+      expect(Math.abs(line?.under ?? NaN)).toBeLessThanOrEqual(SLACK)
+      expect(line?.over ?? NaN).toBeLessThanOrEqual(at.text === 200 ? 26 : 13)
+    }
+
+    await box.locator(':scope > p').nth(1).click()
+    await page.keyboard.type('nov')
+    expect((await lines())[1]?.height).toBeCloseTo(words?.height ?? NaN, 1)
+  })
+
   test(`every row of buttons of a narrow editor stays inside it, ${label(at)}`, async ({ open }) => {
     const { page } = await openEditor(open, at)
 
