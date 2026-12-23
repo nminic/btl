@@ -65,7 +65,6 @@ const SCREENS: At[] = [
   { width: 1280, text: 100 },
 ]
 
-
 const TABLE = '| Ime | Cena |\n|---|---|\n| prvi | 10 |\n| drugi | 20 |'
 const WIDE = [
   `| ${Array.from({ length: 9 }, (_, at) => `Kolona broj ${String(at + 1)}`).join(' | ')} |`,
@@ -327,6 +326,9 @@ for (const at of SCREENS) {
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
     await expect(sheet).toBeVisible()
+    /* In the order the window is seen: the cross over the first column, then its field. */
+    await page.keyboard.press('Tab')
+    expect(await focused(page)).toBe('Obriši kolonu 1')
     await page.keyboard.press('Tab')
     expect(await focused(page)).toBe('Red 1, kolona 1')
     await page.keyboard.press('End')
