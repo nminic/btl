@@ -314,7 +314,7 @@ export function PageEditing({
             {section !== undefined && (
               <div className="page-editor__section">
                 <SectionFields
-                  key={`${section.key} ${language}`}
+                  key={`${section.key} ${language} ${String(work.loads)}`}
                   slug={slug}
                   section={section}
                   language={language}
@@ -577,7 +577,7 @@ function SectionFields({
 
         setOld(section)
         setFresh(rowsOf(answer.body))
-        taken.current.set(key, answer.body)
+        taken.current.add(key)
         change(withSection(key, (was) => ({ ...was, en, englishOrigin, englishReviewed: false })))
       }
     }

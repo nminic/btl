@@ -1038,6 +1038,45 @@ describe('the English of a section', () => {
     await waitFor(() => expect(sectionSent('nagrade')).toMatchObject({ en: { heading: '4. Awards', body: 'Awards are given in January.' }, englishOrigin: 'person', englishReviewed: true }))
   })
 
+  /* The English that stood was a machine's too, so whose it is cannot be read off it: only who types now can say. */
+  const A_MACHINES = STALE.map((one) => (one.key === 'nagrade' ? { ...one, englishOrigin: 'machine' as const } : one))
+
+  it('is a person’s where he types in the old one he kept', async () => {
+    const { user } = await english(proposes(() => saidBy(PROPOSED)), A_MACHINES)
+
+    await user.click(press('Predloži prevod'))
+    await user.click(await screen.findByRole('button', { name: 'Ostavi stari engleski' }))
+    await waitFor(async () => expect(await text()).toHaveTextContent('Awards are given in January.'))
+    await typeText(user, ' Yes.')
+    await waitFor(() => expect(saves()).toHaveLength(1))
+    expect(sectionSent('nagrade')).toMatchObject({ en: { body: 'Awards are given in January. Yes.' }, englishOrigin: 'person' })
+  })
+
+  it('is a person’s where he types in the draft of another that he took over the proposal, and the proposal is gone', async () => {
+    let refuses = true
+    const { user } = await english((path, init) => {
+      if (path.endsWith('/translated')) {
+        return saidBy(PROPOSED)
+      }
+
+      if (init?.method !== 'PUT' || !refuses) {
+        return null
+      }
+
+      refuses = false
+
+      return refused('theDraftHasMovedOn', 409)
+    }, A_MACHINES)
+
+    await user.click(press('Predloži prevod'))
+    await user.click(await screen.findByRole('button', { name: 'Učitaj sačuvano' }))
+    await waitFor(async () => expect(await text()).toHaveTextContent('Awards are given in January.'))
+    expect(screen.queryByText(/^Ovo je predlog/)).toBeNull()
+    await typeText(user, ' Yes.')
+    await waitFor(() => expect(saves()).toHaveLength(2))
+    expect(sectionSent('nagrade')).toMatchObject({ en: { body: 'Awards are given in January. Yes.' }, englishOrigin: 'person' })
+  })
+
   it('is said to need nothing where the proposal changes nothing', async () => {
     const { user } = await english(proposes(() => saidBy({ ...PROPOSED, changed: [] })))
 
