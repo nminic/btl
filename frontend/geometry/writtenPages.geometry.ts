@@ -210,6 +210,16 @@ for (const at of EVERY) {
     expect(await sheet.locator('.page-editor__open').count()).toBe(19)
     await picture(page, `uredjivanje-${named}`)
 
+    /* The corner of the box of the two languages goes round the button in it and not across it, one row or two. */
+    const corner = await sheet.getByRole('group', { name: 'Jezik teksta' }).evaluate((box) => {
+      const button = [...box.querySelectorAll('button')].at(0)?.getBoundingClientRect()
+      const round = Math.min(parseFloat(getComputedStyle(box).borderTopLeftRadius), box.getBoundingClientRect().height / 2)
+
+      return button === undefined ? Infinity : round - button.height / 2 - (button.top - box.getBoundingClientRect().top)
+    })
+
+    expect(corner, 'the corner of the languages cuts across the first of them').toBeLessThanOrEqual(4)
+
     const section = sheet.locator('.page-editor__section')
 
     const all = sheet.locator('.page-editor__open')
@@ -267,6 +277,27 @@ for (const at of EVERY) {
     await sheet.getByText(/^Šta se menja u engleskom/).waitFor()
     await expect(sheet.locator('.page-findings__list li')).toHaveCount(6)
     await stands(sheet, 'the suggestion of a translation')
+
+    /* The name of the button he is told to press stands in the sentence whole. */
+    const lines = await sheet.locator('#page-proposal').evaluate((said) => {
+      const words = document.createTreeWalker(said, NodeFilter.SHOW_TEXT)
+      const range = document.createRange()
+
+      for (let one = words.nextNode(); one !== null; one = words.nextNode()) {
+        const from = one.textContent?.indexOf('Pregledano') ?? -1
+
+        if (from >= 0) {
+          range.setStart(one, from)
+          range.setEnd(one, from + 'Pregledano'.length)
+
+          return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size
+        }
+      }
+
+      return 0
+    })
+
+    expect(lines, 'the name of the button is broken over two lines').toBe(1)
     await picture(page, `uredjivanje-predlog-${named}`)
   })
 

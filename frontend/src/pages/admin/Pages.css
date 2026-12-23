@@ -152,10 +152,18 @@
   font-size: 0.88rem;
 }
 
+/* The two languages stand one over the other where the text is enlarged, and ends as round as the whole box then cut across
+   the button in them: the corner is that of ONE row, half of its height and the room around it. */
+.page-window__bar .seg {
+  border-radius: calc(1rem + var(--space-4));
+}
+
 /* WHAT ASKS SOMETHING OF THE WRITER: the line of attention a row of the table has, and the words in the portal's own
    colour, so the colour is never all there is. */
 .page-window__notice {
-  padding: var(--space-10) var(--space-12);
+  /* No more of the width than a telephone can give: at twice the text the longest word of a notice is as wide as the
+     sheet, and a room that grew with the text broke it in two („Pregledan/o"). */
+  padding: var(--space-10) min(var(--space-12), 2.5vw);
   border-inline-start: 3px solid var(--attention);
   border-radius: var(--radius-6);
   background: var(--surface-hover);

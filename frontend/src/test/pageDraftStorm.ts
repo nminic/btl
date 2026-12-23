@@ -96,13 +96,14 @@ type Asking = { key: string; sr: Section['sr']; en: Section['en']; gives: Sectio
  *  on the way there or on the way back. */
 function serverOfAStorm({ chance, roll }: ReturnType<typeof dice>, said: (what: string) => void, basedOn: number) {
   const begins: Draft = chance(70) ? aDraft({ basedOn }) : noDraft({ basedOn })
+  const asking: Asking[] = []
   const state = {
     draft: begins,
     /** Every draft another person saved and the writer has not chosen over or loaded. */
     others: new Set<number>(),
     /** The last draft the window was given. */
     given: begins,
-    asking: [] as Asking[],
+    asking,
     calm: false,
     puts: 0,
     onSending: (_sent: Draft): void => undefined,

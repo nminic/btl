@@ -60,9 +60,11 @@ function overTheRun(begins: Draft): Promise<Hand> {
     takeBack: (key) => {
       const section = PUBLISHED.find((one) => one.key === key)
 
-      return does(writes() && section !== undefined && sectionOf(key) !== undefined, () =>
-        run.does({ what: 'takenBack', key, section: section ?? PUBLISHED[0]! }),
-      )
+      if (section === undefined) {
+        return false
+      }
+
+      return does(writes() && sectionOf(key) !== undefined, () => run.does({ what: 'takenBack', key, section }))
     },
     ask: (key) => does(writes() && sectionOf(key) !== undefined && !asking(key), () => void run.propose(key)),
     read: (key) => does(writes() && sectionOf(key) !== undefined && !asking(key), () => run.does({ what: 'reviewed', key })),

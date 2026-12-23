@@ -4,6 +4,7 @@ import { at, inputElement, must } from '../../test/at'
 import {
   aDraft,
   aPage,
+  aVersion,
   noDraft,
   pagesOnTheServer,
   POLICY,
@@ -14,6 +15,8 @@ import {
   TERMS,
   THE_DAY,
   TITLE,
+  VERSION_1,
+  VERSION_2,
   withOne,
   writesOf,
   type Pages,
@@ -150,6 +153,9 @@ describe('the look at a draft', () => {
     expect(await within(window).findByRole('table')).toBeVisible()
     await user.click(within(window).getByRole('button', { name: 'Engleski' }))
     expect(within(window).getByText('Awards are given in January.').closest('[lang]')).toHaveAttribute('lang', 'en')
+    /* And its title with it. */
+    expect(within(window).getByText(TITLE.en)).toHaveAttribute('lang', 'en')
+    expect(within(window).queryByText(TITLE.sr)).toBeNull()
   })
 
   it('names a section that is new, moved, drawn otherwise or gone, and one with no heading', async () => {
@@ -360,6 +366,22 @@ describe('publishing', () => {
     expect(sent()).toEqual([{ revision: 7, validFrom: '2028-01-01', note: null, material: false }])
   })
 
+  it('asks for no reason for another warning than that of the season', async () => {
+    const { asks, user, note, tick, press } = await publish({
+      answering: (path) =>
+        path.includes('?validFrom=')
+          ? saidBy({ ...CHANGED, warnings: [finding('thePortalComputesThisArticle', { section: 'nagrade', language: 'sr', detail: 'Član 12' })], warningsInAll: 1 })
+          : null,
+    })
+
+    await waitFor(() => expect(pages().asked.some((one) => one.path.includes('?validFrom='))).toBe(true))
+    await user.click(tick())
+    expect(note()).toHaveAttribute('aria-required', 'false')
+    expect(within(asks).queryByText(/^Pravilnik se menja dok traje/)).toBeNull()
+    await press()
+    expect(await screen.findByText(`${TITLE.sr}: Verzija 3 je objavljena.`)).toBeVisible()
+  })
+
   it('warns, and asks for a reason, where the writer has it begin in the season all the same', async () => {
     const { user, asks, say, note, tick, press } = await publish({ drafts: { [RULEBOOK]: { ...CHANGED, suggestedFrom: '2028-01-01' } }, answering: inSeason })
 
@@ -505,6 +527,7 @@ describe('publishing', () => {
     server = pagesOnTheServer({
       pages: [aPage(RULEBOOK, { scheduled: { number: 6, publishedAt: '2027-02-01T10:00:00Z', publishedBy: null, validFrom: '2027-03-01' } })],
       drafts: { [RULEBOOK]: { ...CHANGED, basedOn: 6, latest: 6 } },
+      versions: { [RULEBOOK]: [aVersion(6, { standing: 'scheduled', validFrom: '2027-03-01' }), VERSION_2, VERSION_1] },
     })
 
     const user = setupUser()
@@ -526,6 +549,9 @@ describe('publishing', () => {
     await press()
     expect(sent()).toHaveLength(1)
 
+    /* It was done, and what came back is no answer of the server's. */
+    pages().versions[RULEBOOK] = [aVersion(3, { standing: 'inForce', validFrom: THE_DAY }), { ...VERSION_2, standing: 'past' }, VERSION_1]
+    pages().texts[3] = CHANGED.sections
     await act(async () => letGo(saidBy({})))
     expect(await screen.findByText(`${TITLE.sr}: Verzija 3 je objavljena.`)).toBeVisible()
   })

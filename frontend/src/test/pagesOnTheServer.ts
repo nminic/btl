@@ -183,12 +183,12 @@ function sectionsIn(sent: unknown): Section[] {
 
 export function pagesOnTheServer(more: Partial<Kept> = {}): Pages {
   const kept: Pages = {
-    pages: [aPage(RULEBOOK)],
-    drafts: {},
-    versions: {},
-    texts: {},
-    titles: {},
-    ...more,
+    pages: more.pages ?? [aPage(RULEBOOK)],
+    /* Of its own: what one case does to the server is not there for the next. */
+    drafts: { ...more.drafts },
+    versions: { ...more.versions },
+    texts: { ...more.texts },
+    titles: { ...more.titles },
     asked: [],
     answering: () => null,
     saysOf: (saved) => saved,

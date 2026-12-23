@@ -369,7 +369,7 @@ describe('the sections of a page', () => {
       2: withOne('nagrade', (was) => ({
         ...was,
         sr: { ...was.sr, body: `${was.sr.body}\n\nPoslednja izmena: 5.11.2026.` },
-        en: { ...was.en, body: `${was.en.body}\n\nLast changed on 5.11.2026.` },
+        en: { ...was.en, body: `${was.en.body}\n\nLast amended: 5.11.2026.` },
       })),
     }
     const { user } = await write({

@@ -82,15 +82,15 @@ export function AdminPages() {
   }
 
   useEffect(() => {
-    if (opened === null && wasOpen.current) {
-      /* The row is gone where the list could not be read again. */
+    /* The row is gone where the list could not be read again, and it may go after the focus came back to it. */
+    if (opened === null && (wasOpen.current || (from.current !== '' && document.activeElement === document.body))) {
       const at = document.getElementById(from.current) ?? document.querySelector<HTMLElement>('main')
 
       at?.focus({ preventScroll: true })
     }
 
     wasOpen.current = opened !== null
-  }, [opened])
+  }, [opened, state.status])
 
   const open = (what: Opened, at: string) => {
     from.current = at

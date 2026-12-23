@@ -195,6 +195,39 @@ describe('the versions of a page', () => {
     expect(screen.getByRole('link', { name: 'Pogledaj današnju stranu' })).toHaveAttribute('href', '/sr/pravilnik')
   })
 
+  it('counts the days of one that is past up to the day before the next, and says one day as one', async () => {
+    answering(changed('pravilnik', '2027-01-20'), (path) =>
+      path.startsWith('/api/page-history/')
+        ? json([
+            { number: 5, standing: 'inForce', inForceFrom: '2027-01-20', replacedOn: null },
+            { number: 4, standing: 'past', inForceFrom: '2027-01-20', replacedOn: '2027-01-20' },
+            { number: 3, standing: 'past', inForceFrom: '2027-01-19', replacedOn: '2027-01-20' },
+            { number: 2, standing: 'past', inForceFrom: '2026-12-30', replacedOn: '2027-01-19' },
+          ])
+        : null,
+    )
+    at('/sr/ranije-verzije/pravilnik')
+
+    const list = await screen.findByRole('list')
+
+    expect(within(list).getAllByRole('listitem').map((one) => one.textContent)).toEqual([
+      'Verzija 5 · važi danas',
+      'Verzija 4 · zamenjena istog dana kad je stupila na snagu, 20. januara 2027.',
+      'Verzija 3 · važila samo 19. januara 2027.',
+      'Verzija 2 · važila od 30. decembra 2026. do 18. januara 2027.',
+    ])
+  })
+
+  it('says the title of the page in the language it is written in, and its own words in that of the address', async () => {
+    answering(changed('pravilnik', '2027-01-20'))
+    at('/en/ranije-verzije/pravilnik')
+
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Earlier versions: Pravilnik lige' })
+
+    expect(within(heading).getByText('Pravilnik lige')).toHaveAttribute('lang', 'sr')
+    expect(heading.closest('[lang="sr"]')).toBeNull()
+  })
+
   it('says that the list cannot be read, and asks for it again', async () => {
     let read = 0
 
@@ -317,6 +350,7 @@ describe('the text of one version', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Uslovi te verzije' })).toHaveAttribute('lang', 'sr')
     expect(screen.getByRole('heading', { level: 2, name: '1. Prva' })).toHaveAttribute('lang', 'sr')
     expect(screen.getByText('Version 2.').closest('[lang="sr"]')).toBeNull()
+    expect(must(screen.getByText('Reči te verzije.').closest('[lang]'), 'the language of the text')).toHaveAttribute('lang', 'sr')
     cleanup()
 
     /* And one that is whole in English says so over every part of it. */
