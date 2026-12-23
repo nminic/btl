@@ -99,6 +99,19 @@ describe('the table of the written pages', () => {
     expect(screen.queryByRole('button', { name: /Nova|Obriši/ })).toBeNull()
   })
 
+  it('stands in the order of the plan, whatever order the server answers in, and one it does not know stands last', async () => {
+    open({ pages: [aPage('nova', { title: 'Nova' }), ...[...FOUR].reverse()] })
+    await screen.findByRole('button', { name: 'Nova' })
+
+    expect(screen.getAllByRole('row').slice(1).map((one) => at(within(one).getAllByRole('button'), 0).textContent)).toEqual([
+      'Pravilnik lige',
+      'Uslovi',
+      'Politika',
+      'Reč predsednika',
+      'Nova',
+    ])
+  })
+
   it('asks for attention where English waits or the draft is behind, and nowhere else', async () => {
     open()
 

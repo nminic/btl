@@ -1,6 +1,6 @@
 import { act, cleanup, configure, getConfig, screen, waitFor, within } from '@testing-library/react'
 import { clearResourceCache } from '../../data/client'
-import { at, inputElement, must } from '../../test/at'
+import { at, inputElement, must, selectElement } from '../../test/at'
 import {
   aDraft,
   aPage,
@@ -317,8 +317,8 @@ describe('the sections of a page', () => {
     await user.click(within(await screen.findByRole('dialog', { name: 'Obriši sekciju?' })).getByRole('button', { name: 'Obriši' }))
 
     expect(names()).toEqual(['1. Opšte odredbe', '3. Članarina', '4. Nagrade', '5. Završne odredbe'])
-    await waitFor(() => expect(open('3. Članarina')).toHaveFocus())
     expect(heading()).toHaveValue('3. Članarina')
+    await waitFor(() => expect(heading()).toHaveFocus())
   })
 
   it('say what goes with the one that holds the prices, and the last of them leaves the button that adds one', async () => {
@@ -355,7 +355,8 @@ describe('the sections of a page', () => {
     await user.click(screen.getByRole('button', { name: 'Obriši sekciju' }))
     await user.click(within(await screen.findByRole('dialog', { name: 'Obriši sekciju?' })).getByRole('button', { name: 'Obriši' }))
 
-    await waitFor(() => expect(open('4. Nagrade')).toHaveFocus())
+    expect(heading()).toHaveValue('4. Nagrade')
+    await waitFor(() => expect(heading()).toHaveFocus())
   })
 
   it('are taken back to the version they were changed from, in both languages, after a yes', async () => {
@@ -386,27 +387,36 @@ describe('the sections of a page', () => {
     expect(sectionSent('nagrade')).toEqual(at(SECTIONS, 3))
   })
 
-  it('open over the list on a telephone and lead back to it, with the focus each time', async () => {
-    const real = globalThis.getComputedStyle
-
-    /* What the sheet says of a narrow window; jsdom lays nothing out (`geometry/writtenPages.geometry.ts` measures it). */
-    vi.spyOn(globalThis, 'getComputedStyle').mockImplementation((element, pseudo) => {
-      const style = real(element, pseudo)
-
-      return new Proxy(style, {
-        get: (target, name) => (name === 'getPropertyValue' ? (asked: string) => (asked === '--page-editor-narrow' ? '1' : target.getPropertyValue(asked)) : Reflect.get(target, name)),
-      })
+  it('are chosen on a telephone in one row: any of them, or the one before and after, with what waits in each', async () => {
+    const { user } = await write({
+      drafts: {
+        [RULEBOOK]: aDraft({
+          sections: withOne('nagrade', (was) => ({ ...was, englishReviewed: false })),
+          changes: [{ section: 'nagrade', heading: '4. Nagrade', what: 'changed', languages: ['sr'] }],
+        }),
+      },
     })
+    const row = () => selectElement(screen.getByRole('combobox', { name: 'Otvorena sekcija' }))
+    const step = (name: string) => screen.getByRole('button', { name })
 
-    const { user } = await write()
+    expect([...row().options].map((one) => one.text)).toEqual(['1. Opšte odredbe', '2. Kategorije', '3. Članarina', '4. Nagrade · izmenjeno · engleski za pregled', '5. Završne odredbe'])
+    expect(step('Prethodna sekcija')).toHaveAttribute('aria-disabled', 'true')
+    await user.click(step('Prethodna sekcija'))
+    expect(heading()).toHaveValue('1. Opšte odredbe')
 
-    await user.click(open('4. Nagrade'))
-    expect(must(list().closest('.page-editor'), 'the editor')).toHaveClass('page-editor--inside')
-    expect(heading()).toHaveFocus()
+    await user.selectOptions(row(), 'kraj')
+    expect(heading()).toHaveValue('5. Završne odredbe')
+    expect(row()).toHaveFocus()
+    expect(step('Sledeća sekcija')).toHaveAttribute('aria-disabled', 'true')
+    await user.click(step('Sledeća sekcija'))
+    expect(heading()).toHaveValue('5. Završne odredbe')
 
-    await user.click(screen.getByRole('button', { name: '‹ Sve sekcije' }))
-    expect(must(list().closest('.page-editor'), 'the editor')).not.toHaveClass('page-editor--inside')
-    expect(open('4. Nagrade')).toHaveFocus()
+    await user.click(step('Prethodna sekcija'))
+    expect(heading()).toHaveValue('4. Nagrade')
+    expect(row()).toHaveValue('nagrade')
+    expect(step('Prethodna sekcija')).toHaveFocus()
+    await user.click(step('Sledeća sekcija'))
+    expect(heading()).toHaveValue('5. Završne odredbe')
   })
 
   it('say in the rulebook that a heading is also a link, and in no other page', async () => {
@@ -854,13 +864,13 @@ describe('the English of a section', () => {
 
     expect(rows.map((one) => one.textContent)).toEqual([
       '4. obrisano: Awardsdodato: Prizes · mašinski prevod',
-      'dodato: An item with **weight** · raniji mašinski prevod',
+      'dodato: - An item with **weight** · raniji mašinski prevod',
       'Winner · obrisano: 4dodato: 5 000dodato:  | 6 000 · engleski iz verzije od koje nacrt polazi',
       'Awards are given in obrisano: January.dodato: February. · engleski iz nacrta',
       'dodato: BTL 2027 · isto kao u srpskom',
       'obrisano: Gone · izbačeno, jer srpskog više nema',
     ])
-    expect(within(at(rows, 1)).getByText('An item with **weight**')).toHaveAttribute('lang', 'en')
+    expect(within(at(rows, 1)).getByText('- An item with **weight**')).toHaveAttribute('lang', 'en')
 
     await user.click(press('Pregledano'))
     expect(isNew()).toBeNull()
@@ -874,12 +884,34 @@ describe('the English of a section', () => {
     /* The server counts English a person wrote as reviewed the moment it is saved. */
     pages().saysOf = (saved) => ({ ...saved, sections: saved.sections.map((one) => ({ ...one, englishReviewed: true })) })
     await user.click(press('Predloži prevod'))
-    expect(await screen.findByText(/^Ovo je predlog sastavljen od engleskih pasusa/)).toBeVisible()
+    expect(await screen.findByText(/^Ovo je predlog engleskog za ovu sekciju/)).toBeVisible()
     await saved()
     expect(sectionSent('nagrade')).toMatchObject({ en: PROPOSED.en, englishOrigin: 'person', englishReviewed: false })
     expect(press('Pregledano')).toBeVisible()
     await user.click(press('Pregledano'))
     expect(screen.queryByText(/^Šta se menja u engleskom/)).toBeNull()
+  })
+
+  it('says that only the changed paragraphs were translated where that is all it did, and no more than that where it is not', async () => {
+    const only = /^Ovo je predlog mašinskog prevoda samo izmenjenih pasusa/
+    const more = /^Ovo je predlog engleskog za ovu sekciju/
+    const translated = { line: 1, from: 'translated', was: 'Awards are given in January.' }
+
+    for (const [changes, says, saysNot] of [
+      [{ changed: [translated] }, only, more],
+      [{ changed: [translated, { line: 1, from: 'version', was: null }] }, more, only],
+      [{ changed: [translated], dropped: ['Gone'] }, more, only],
+      [{ changed: [translated], headingChanged: { from: 'serbian', was: null } }, more, only],
+    ] as const) {
+      const { user } = await english(proposes(() => saidBy({ ...PROPOSED, ...changes })))
+
+      await user.click(press('Predloži prevod'))
+      expect(await screen.findByText(says)).toBeVisible()
+      expect(screen.queryByText(saysNot)).toBeNull()
+      cleanup()
+      pages().stop()
+      clearResourceCache()
+    }
   })
 
   it('is said of its own section and of no other', async () => {

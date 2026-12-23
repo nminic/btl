@@ -3214,7 +3214,10 @@
     "down": "Move down: {section}",
     "moved": "The section \"{section}\" is now number {place}.",
     "add": "Add a section",
-    "allSections": "All sections",
+    "open": "Open section",
+    "previous": "Previous section",
+    "next": "Next section",
+    "move": "Move",
     "delete": "Delete the section",
     "deleteTitle": "Delete the section?",
     "deleteSays": "The section \"{section}\" is deleted from the draft, in both languages. The text in force does not change until you publish.",
@@ -3241,7 +3244,7 @@
     "propose": "Suggest a translation",
     "proposing": "Waiting for the suggested translation…",
     "proposed": "This is a suggested machine translation of the changed paragraphs only. The other English paragraphs were not touched. Read it, correct it if needed, then press \"Reviewed\".",
-    "proposedByPeople": "This suggestion is put together from English paragraphs that already exist, with no machine translation. Read it, correct it if needed, then press \"Reviewed\".",
+    "proposedOfMore": "This is a suggested English text for this section. The list says after every row where it comes from. Read it, correct it if needed, then press \"Reviewed\".",
     "proposedRows": "What changes in the English ({count})",
     "from": {
       "translated": "machine translation",
@@ -3268,6 +3271,7 @@
     "otherLanguage": "The words changed only in the other language.",
     "removedWords": "removed:",
     "addedWords": "added:",
+    "heading": "heading {level}",
     "unchanged": {
       "one": "{count} section is unchanged and is not shown.",
       "few": "{count} sections are unchanged and are not shown.",

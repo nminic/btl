@@ -11,6 +11,7 @@ import type { PageInBrief } from '../../data/types'
 import { usePagesInBrief } from '../../data/useResource'
 import { formatShortDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
+import { WITH_EARLIER_VERSIONS } from '../earlierVersionsApi'
 import type { Language } from './pageAnswers'
 import { PageVersions } from './PageVersions'
 import { PageWork } from './PageWork'
@@ -32,6 +33,11 @@ const COLUMNS = [
   { key: 'content', width: 12 },
   { key: 'actions', width: 11 },
 ] as const
+
+/** The order of the rows (the plan of 23.12.2026): the three pages of rules and then the word of the president. The server
+ *  answers in the order the pages were written down. One that is none of these stands last. */
+const ORDER: readonly string[] = [...WITH_EARLIER_VERSIONS, PRESIDENT_PAGE]
+const placeOf = (page: PageInBrief): number => (ORDER.includes(page.slug) ? ORDER.indexOf(page.slug) : ORDER.length)
 
 /** How many rows there are, which is how many grey ones stand while they are read: the pages are not added or removed. */
 const PAGES = 4
@@ -127,7 +133,7 @@ function Pages({ pages, say }: { pages: PageInBrief[]; say: (words: ReactNode) =
   return (
     <>
       <TwoLinesTable label={t('admin.pages')} columns={useColumns()}>
-        {pages.map((one) => (
+        {pages.toSorted((one, other) => placeOf(one) - placeOf(other)).map((one) => (
           <PageRow key={one.slug} page={one} onOpen={open} />
         ))}
       </TwoLinesTable>

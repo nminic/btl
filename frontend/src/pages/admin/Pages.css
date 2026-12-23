@@ -228,6 +228,12 @@
   font-weight: 700;
 }
 
+.page-diff__line-heading {
+  color: var(--heading);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
 .page-diff__removed {
   color: var(--danger);
 }
@@ -336,38 +342,103 @@
   gap: var(--space-8) var(--space-16);
 }
 
-.page-editor__back {
-  display: none;
-}
-
 .page-editor__beside summary {
   cursor: pointer;
 }
 
-/* ON A TELEPHONE THE LIST FIRST AND THE SECTION OVER IT, never one under the other: nineteen sections would put the text
-   a screen and a half below its own name. The button reads the property to know that the list is about to go. */
+/* ON A TELEPHONE THE LIST IS ONE ROW that chooses among the sections (the group review does the same with its groups, owner,
+   22.12.2026), so the text of a section stands right under it whichever is open. Of the list only what moves the open
+   section and what adds one stay, under the text. */
+.page-editor__pick,
+.page-editor__marks,
+.page-editor__move {
+  display: none;
+}
+
 @container (width < 44em) {
   .page-editor {
-    display: block;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-12) var(--space-16);
   }
 
+  .page-editor__pick {
+    display: flex;
+    flex: 1 1 100%;
+    align-items: stretch;
+    gap: var(--space-8);
+    min-inline-size: 0;
+  }
+
+  .page-editor__pick .field__control {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    text-overflow: ellipsis;
+  }
+
+  .page-editor__section {
+    flex: 1 1 100%;
+    min-inline-size: 0;
+  }
+
+  .page-editor__list,
+  .page-editor__sections,
+  .page-editor__one--open {
+    display: contents;
+  }
+
+  .page-editor__one:not(.page-editor__one--open),
   .page-editor__open {
-    --page-editor-narrow: 1;
-    padding-block: var(--space-10);
-  }
-
-  .page-editor__section,
-  .page-editor--inside .page-editor__list {
     display: none;
   }
 
-  .page-editor--inside .page-editor__section {
-    display: block;
+  .page-editor__arrows,
+  .page-editor__list > .page-table__action {
+    order: 1;
   }
 
-  .page-editor__back {
-    display: block;
+  .page-editor__arrows {
+    align-items: center;
+    gap: var(--space-8);
   }
+
+  .page-editor__move {
+    display: inline;
+  }
+}
+
+/* Where the choice cuts its words, what waits in the open section is said under it. */
+@container (width < 30em) {
+  .prompt__body .page-editor__marks {
+    display: block;
+    flex: 1 1 100%;
+    margin: calc(-1 * var(--space-6)) 0 0;
+  }
+}
+
+.page-editor__step {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 44px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+/* The arrows of the order, laid on their side: before and after. */
+.page-editor__side {
+  transform: rotate(-90deg);
+}
+
+.page-editor__step[aria-disabled='true'] {
+  color: var(--text-muted);
+  cursor: not-allowed;
 }
 
 /* THE VERSIONS: a table where the window has room for its columns, and a card for each where it has not. */

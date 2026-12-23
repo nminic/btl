@@ -4,7 +4,7 @@ import { Segmented } from '../../components/Segmented'
 import { withoutItsDay } from '../../data/lastChange'
 import { useI18n } from '../../i18n/useI18n'
 import type { Change, Language, PageWords, Section } from './pageAnswers'
-import { differences, type Piece } from './pageDiff'
+import { differences, linesOfPieces, type Piece } from './pageDiff'
 
 /** The two languages of a page, one of them being looked at. The words of the two may be the caller's own. */
 export function LanguageSwitch({
@@ -78,6 +78,34 @@ export function Compared({ pieces, language }: { pieces: Piece[]; language: Lang
   )
 }
 
+/** The same, line by line, for a text with headings in it: a heading is drawn as one and its marks are not shown, except
+ *  where the mark itself is what changed, and then it is said in words. */
+export function ComparedText({ pieces, language }: { pieces: Piece[]; language: Language }) {
+  const { t } = useI18n()
+
+  return linesOfPieces(pieces).map((line, at) => (
+    <span key={at} className={line.heading ? 'page-diff__line-heading' : undefined}>
+      {line.marks.map((mark) => {
+        const words = `${t('pageReview.heading', { level: mark.level })} `
+        const key = `${mark.what} ${String(mark.level)}`
+
+        return mark.what === 'removed' ? (
+          <del key={key} className="page-diff__removed">
+            <span className="visually-hidden">{t('pageReview.removedWords')} </span>
+            {words}
+          </del>
+        ) : (
+          <ins key={key} className="page-diff__added">
+            <span className="visually-hidden">{t('pageReview.addedWords')} </span>
+            {words}
+          </ins>
+        )
+      })}
+      <Compared pieces={line.pieces} language={language} />
+    </span>
+  ))
+}
+
 /** What a row says of a section beside its heading; a section whose words changed says it by showing them. */
 const SAYS: Partial<Record<Change['what'], string>> = {
   new: 'pageReview.new',
@@ -129,7 +157,7 @@ export function PageDifferences({
                   <p className="page-diff__title">
                     <Compared pieces={differences(was.heading, now.heading)} language={language} />
                   </p>
-                  <Compared pieces={differences(withoutItsDay(was.body), withoutItsDay(now.body))} language={language} />
+                  <ComparedText pieces={differences(withoutItsDay(was.body), withoutItsDay(now.body))} language={language} />
                 </div>
               ) : (
                 <p className="page-window__quiet">{t('pageReview.otherLanguage')}</p>

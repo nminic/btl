@@ -60,7 +60,7 @@ const draft = {
   revision: 7,
   basedOn: 4,
   latest: 4,
-  suggestedFrom: '2028-01-01',
+  suggestedFrom: '2027-01-01',
   savedAt: '2027-02-09T18:30:00Z',
   savedBy: 'Aleksandra Stefanović-Radosavljević',
   title,
@@ -68,7 +68,7 @@ const draft = {
   changes,
   refusals: [],
   refusalsInAll: 0,
-  warnings: [{ what: 'thePortalComputesThisArticle', section: 's3', language: 'sr', detail: 'Član 12' }],
+  warnings: [{ what: 'thePortalComputesThisArticle', section: 's3', language: 'sr', detail: 'Cena i rokovi' }],
   warningsInAll: 1,
 }
 

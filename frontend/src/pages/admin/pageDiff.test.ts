@@ -1,5 +1,5 @@
 import { aSection } from '../../test/pagesOnTheServer'
-import { changesBetween, differences, type Piece } from './pageDiff'
+import { changesBetween, differences, linesOfPieces, type Piece } from './pageDiff'
 
 const said = (pieces: Piece[]) => pieces.map(({ what, words }) => `${{ same: '', added: '+', removed: '-' }[what]}${words}`)
 const before = (pieces: Piece[]) => pieces.filter((one) => one.what !== 'added').map((one) => one.words).join('')
@@ -44,6 +44,35 @@ describe('two texts laid over each other', () => {
     const other = Array.from({ length: 2_100 }, (_, at) => `b${String(at)}`).join(' ')
 
     expect(said(differences(one, other))).toEqual([`-${one}`, `+${other}`])
+  })
+})
+
+describe('the lines of a compared text', () => {
+  const lines = (was: string, now: string) => linesOfPieces(differences(was, now)).map(({ pieces, heading, marks }) => ({ says: said(pieces), heading, marks }))
+
+  it('show a heading as one and not its marks, where the mark is the same and where the whole line is new or gone', () => {
+    expect(lines('### Član 1. Cena\nReči.', '### Član 1. Rok\nReči.')).toEqual([
+      { says: ['Član 1. ', '-Cena', '+Rok', '\n'], heading: true, marks: [] },
+      { says: ['Reči.'], heading: false, marks: [] },
+    ])
+    expect(lines('A\n', 'A\n## Nov\n')).toEqual([
+      { says: ['A\n'], heading: false, marks: [] },
+      { says: ['+Nov\n'], heading: true, marks: [] },
+    ])
+    expect(lines('A\n## Star\n', 'A\n')[1]).toEqual({ says: ['-Star\n'], heading: true, marks: [] })
+  })
+
+  it('name the mark where it is what changed: a paragraph made a heading, a heading made a paragraph, another rank', () => {
+    expect(lines('Član 1.', '### Član 1.')).toEqual([{ says: ['Član 1.'], heading: true, marks: [{ what: 'added', level: 3 }] }])
+    expect(lines('### Član 1.', 'Član 1.')).toEqual([{ says: ['Član 1.'], heading: false, marks: [{ what: 'removed', level: 3 }] }])
+    expect(lines('### Član 1.', '## Član 1.')).toEqual([
+      { says: ['Član 1.'], heading: true, marks: [{ what: 'removed', level: 3 }, { what: 'added', level: 2 }] },
+    ])
+  })
+
+  it('leave alone what only looks like a mark', () => {
+    expect(lines('#oznaka i # znak', '#oznaka i # znak')).toEqual([{ says: ['#oznaka i # znak'], heading: false, marks: [] }])
+    expect(lines('##', '##')).toEqual([{ says: [], heading: true, marks: [] }])
   })
 })
 
