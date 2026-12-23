@@ -6,7 +6,7 @@ import { LinkIcon, ListIcon } from '../../app/icons'
 import { Room } from '../../forms/LongBox'
 import { heldControl } from '../../forms/held'
 import { useI18n } from '../../i18n/useI18n'
-import { blocksShown, chosenBlocks, onWhole } from './blocks'
+import { blocksShown, chosenBlocks, onWhole, setCursorAgain, wholeSelected } from './blocks'
 import {
   bold,
   copied,
@@ -33,7 +33,7 @@ import { DRAWING_STAYED, guarded, writtenOf } from './keep'
 import type { Can } from './convert'
 import { LinkDialog } from './LinkDialog'
 import type { EditorProps } from './props'
-import { beginsWithWhole, holdsWhole, putTable, roomToWrite, selectedTable, takeTable, wholeBetween } from './table'
+import { beginsWithWhole, putTable, roomToWrite, selectedTable, takeTable, wholeBetween } from './table'
 import { TableDialog } from './TableDialog'
 import { TableIcon } from './TableIcon'
 import { NEW_TABLE, type CellAt } from './tableText'
@@ -370,13 +370,8 @@ export default function MarkdownEditor(props: EditorProps) {
            the words after it, and then loses the word a keyboard puts together there after its first letter. The same
            place, set once more, keeps it. */
         focus: (into) => {
-          const chosen = into.dom.ownerDocument.getSelection()
-
-          if (beginsWithWhole(into.state) && chosen !== null && chosen.rangeCount > 0) {
-            const { anchorNode, anchorOffset, focusNode, focusOffset } = chosen
-
-            chosen.removeAllRanges()
-            chosen.setBaseAndExtent(anchorNode ?? into.dom, anchorOffset, focusNode ?? into.dom, focusOffset)
+          if (beginsWithWhole(into.state)) {
+            setCursorAgain()
           }
 
           return false
@@ -386,16 +381,17 @@ export default function MarkdownEditor(props: EditorProps) {
            any press beside it for the start of dragging the block; so where a block is among what is selected, a press
            anywhere but on a block lets the selection go first, and what the mouse then does is select. */
         mousedown: (into, event) => {
-          if (event.button === 0 && !event.shiftKey && holdsWhole(into.state) && !onWhole(event)) {
+          if (event.button === 0 && !event.shiftKey && wholeSelected(into) && !onWhole(event)) {
             const { $from } = into.state.selection
 
             into.dispatch(into.state.tr.setSelection(TextSelection.between($from, $from)))
+            document.getSelection()?.removeAllRanges()
           }
 
           return false
         },
         dragstart: (into, event) => {
-          if (holdsWhole(into.state)) {
+          if (wholeSelected(into)) {
             event.preventDefault()
           }
 

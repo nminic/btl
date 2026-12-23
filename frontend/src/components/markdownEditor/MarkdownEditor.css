@@ -196,9 +196,12 @@
 
 /* A row: its fields, and the cross that deletes it at its end. The fields stand beside each other where they
    fit and one under another where they do not, which on a telephone is every row, so nothing in the window
-   scrolls sideways. A line between two rows says which fields are one. */
+   scrolls sideways. A line between two rows says which fields are one. With large text on a telephone the cross
+   goes under its fields, since beside them a field would hold two letters. */
 .md-editor__row {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-8);
   padding-block: var(--space-8);
   border-block-start: 1px solid var(--border);
@@ -206,7 +209,7 @@
 
 .md-editor__cells {
   display: flex;
-  flex: 1;
+  flex: 1 1 9rem;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--space-6);
@@ -221,32 +224,28 @@
   min-width: 0;
 }
 
-/* The line a cross stands in the middle of, as long as the column or the row it deletes. */
+/* What a cross deletes: a line as wide as the column with the cross in the middle of it, and a bracket as high as the
+   row with the cross beside it. */
 .md-editor__span {
   display: flex;
   align-items: center;
   gap: var(--space-4);
 }
 
-.md-editor__span--row {
-  flex-direction: column;
-}
-
-.md-editor__span::before,
-.md-editor__span::after {
+.md-editor__span--column::before,
+.md-editor__span--column::after {
   content: '';
   flex: 1;
+  block-size: 2px;
   background: var(--control-border);
 }
 
-.md-editor__span--column::before,
-.md-editor__span--column::after {
-  block-size: 2px;
-}
-
-.md-editor__span--row::before,
-.md-editor__span--row::after {
-  inline-size: 2px;
+.md-editor__span--row::before {
+  content: '';
+  align-self: stretch;
+  inline-size: var(--space-6);
+  border: 2px solid var(--control-border);
+  border-inline-start: 0;
 }
 
 /* As high as its words. */

@@ -269,8 +269,8 @@ function goTo(id: string): void {
 }
 
 /** The cross that deletes a column, over its first field, or a row, at its end. Two crosses alike would stand beside each
- *  other at the end of the head, so each is drawn in the middle of a line as long as what it deletes: across over a
- *  column, down beside a row. Held where it is the only one: a table has one row and one column always, and the whole of
+ *  other at the end of the head, so each is drawn with what it deletes: a line across over a column, a bracket down
+ *  beside a row. Held where it is the only one: a table has one row and one column always, and the whole of
  *  it is deleted by its own button. */
 function Remove({ of, id, name, refused, onPress }: { of: 'row' | 'column'; id: string; name: string; refused: boolean; onPress: () => void }) {
   return (

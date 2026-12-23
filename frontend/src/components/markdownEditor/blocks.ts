@@ -5,7 +5,7 @@ import type { Translate } from '../../i18n/context'
 import '../../styles/table.css'
 import { canMove, move } from './keep'
 import { sourceOf } from './schema'
-import { isWhole } from './table'
+import { holdsWhole, isWhole } from './table'
 import { drawnTable, type CellAt } from './tableText'
 
 /*
@@ -82,9 +82,32 @@ function onButton({ target }: Event): boolean {
   return target instanceof Element && target.closest('button') !== null
 }
 
+const WHOLE = '.md-editor__table, .md-editor__drawing'
+
 /** Whether something was pressed on a table or on the place of a drawing, and not beside it. */
 export function onWhole(pressed: Event): boolean {
-  return pressed.composedPath().some((one) => one instanceof Element && one.matches('.md-editor__table, .md-editor__drawing'))
+  return pressed.composedPath().some((one) => one instanceof Element && one.matches(WHOLE))
+}
+
+/** Whether a table or a drawing is among what is selected, in the editor or in the page: a selection that began outside
+ *  the text is one the editor knows nothing of, and a browser would drag it all the same. */
+export function wholeSelected({ dom, state }: EditorView): boolean {
+  return holdsWhole(state) || [...dom.querySelectorAll(WHOLE)].some((one) => selectedInPage().some((range) => range.intersectsNode(one)))
+}
+
+/** What the page holds as selected: one range, or none. */
+function selectedInPage(): Range[] {
+  const selected = document.getSelection()
+
+  return selected === null || selected.rangeCount === 0 ? [] : [selected.getRangeAt(0)]
+}
+
+/** Sets the cursor again where it is. */
+export function setCursorAgain(): void {
+  for (const cursor of selectedInPage().filter(({ collapsed }) => collapsed)) {
+    document.getSelection()?.removeAllRanges()
+    document.getSelection()?.addRange(cursor)
+  }
 }
 
 /** The two ways a table or a drawing moves, what shows each, and what each is called: the words of the arrows of

@@ -631,6 +631,48 @@ describe('a table in the editor', () => {
 
     fireEvent.mouseDown(words)
     expect(chosen()).toBe(0)
+    expect(document.getSelection()?.rangeCount).toBe(0)
+  })
+
+  it('is not dragged where the page selected it from outside the text, which the editor does not hear of', () => {
+    draw({ value: `Pre\n\n${TABLE}\n\nKraj` })
+    put('Kraj')
+
+    const words = within(box()).getByText('Kraj')
+    const dragged = () => fireEvent.dragStart(words, { dataTransfer: { clearData: () => undefined, setData: () => undefined, files: [] } })
+
+    act(() => document.getSelection()?.setBaseAndExtent(document.body, 0, words, 1))
+    expect(box().querySelector('.md-editor__chosen, .ProseMirror-selectednode')).toBeNull()
+    expect(dragged()).toBe(false)
+
+    fireEvent.mouseDown(words)
+    expect(document.getSelection()?.rangeCount).toBe(0)
+  })
+
+  it('that begins a text has the cursor set again as the text is entered, and no other text and no words selected do', () => {
+    const { unmount } = draw({ value: `${TABLE}\n\nPosle` })
+    const cleared = vi.spyOn(Selection.prototype, 'removeAllRanges')
+    const enter = (start: number) => {
+      const words = within(box()).getByText('Posle').firstChild ?? box()
+
+      document.getSelection()?.setBaseAndExtent(words, start, words, 2)
+      cleared.mockClear()
+      fireEvent.focus(box())
+
+      expect([document.getSelection()?.anchorNode, document.getSelection()?.anchorOffset, document.getSelection()?.focusOffset]).toEqual([words, start, 2])
+
+      return cleared.mock.calls.length
+    }
+
+    expect(enter(2)).toBe(1)
+    expect(enter(0)).toBe(0)
+
+    document.getSelection()?.removeAllRanges()
+    unmount()
+    draw({ value: `Pre\n\n${TABLE}\n\nPosle` })
+
+    expect(enter(2)).toBe(0)
+    cleared.mockRestore()
   })
 
   it('stays where a keyboard puts a word together over it, and the word has its own paragraph', () => {
