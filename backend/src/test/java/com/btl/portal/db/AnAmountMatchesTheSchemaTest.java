@@ -31,10 +31,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p><b>AND THE COLUMNS ARE ASKED FOR RATHER THAN NAMED, which is what keeps this from
  * being a list.</b> {@code eur} and {@code rsd} are not written anywhere below; what is
- * asked is every column the catalogue calls {@code numeric} on each of the two tables. A third
+ * asked is every column the catalogue calls {@code numeric} on each of the tables below. A third
  * amount added to the price list tomorrow is measured on the day it is added rather than on
  * the day somebody remembers this file, and an amount given a shape of its own fails here
  * instead of quietly having two rules.
+ *
+ * <p><b>AND {@code price_change} SINCE V130</b>: it keeps what {@code price_row} said before and after, so a price list
+ * widened alone would leave a change that cannot be remembered, and with it a price that cannot be changed.
  *
  * <p><b>TWO TABLES SINCE 28.09.2026, AND UNTIL THEN ONE, WHICH LEFT THE HALF THAT HURTS
  * UNMEASURED.</b> {@code price_row} alone was here, and {@code PaymentApi} nevertheless says of
@@ -79,7 +82,7 @@ class AnAmountMatchesTheSchemaTest extends DatabaseTest {
 	 * here with no numeric column of its own - a name misspelt is the ordinary way - leaves the
 	 * total short and says so, rather than measuring one table and reporting two.
 	 */
-	private static final List<String> AMOUNTS_LIVE_IN = List.of("price_row", "payment");
+	private static final List<String> AMOUNTS_LIVE_IN = List.of("price_row", "payment", "price_change");
 
 	private static final String MONEY_NOBODY_TYPES = "money, but no route asks"
 			+ " MembershipPrice.amountIsKeptExactly of it: it is written out of figures that have"
