@@ -788,7 +788,7 @@ class BalanceBook {
 	 *
 	 * <p><b>The order of locks: the order of the keys (findings S1 and S2 of the narrow round 4 of PR 943).</b> Two
 	 * other writers hold the member and his referrer together. {@code ResultsByTheLeagueApi#judged} locks every member a
-	 * save names in one statement, {@code order by id for update}; the deletion of a member holds him and every member
+	 * save names in one statement, {@code order by id for no key update}; the deletion of a member holds him and every member
 	 * he brought in the same way ({@link CompetitorWriteApi#holdHimAndEveryMemberHisGoingTouches}). An activation that
 	 * writes a line keeps that order too. Every door that activates calls {@link #holdHisAccountAndTheOlderReferrerFirst} before it
 	 * holds the new member's row ({@code PaymentApi}, {@code StatementApi#confirmReliable},

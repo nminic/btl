@@ -478,9 +478,9 @@ class MemberMembershipApi {
 		   comes before the row of the member, in the order the job takes them in. */
 		teamsAndPairs.holdingTheFreezeStill();
 
-		/* AND THE OTHER HALF OF HIS PAIR OF THAT SEASON, with him and in the order of the keys, because a season that has
-		   begun takes him out of the pair and tells the other half (`ASeasonBegins.cancelled`, below). */
-		teamsAndPairs.holdHimAndTheOtherHalfOfHisPair(memberNumber, typed.season());
+		/* AND THE OTHER HALF OF HIS PAIR AND HIS TEAM, with him and in the order of the keys, because a season that has
+		   begun takes him out of both and tells the other half and the next leader (`ASeasonBegins.cancelled`, below). */
+		teamsAndPairs.holdHimAndEverybodyWhoMayBeTold(memberNumber, typed.season());
 
 		Optional<Long> member = locked(memberNumber);
 
@@ -869,7 +869,7 @@ class MemberMembershipApi {
 	 * him, and his referrer where the referrer's key is the smaller
 	 * ({@link BalanceBook#holdHisAccountAndTheOlderReferrerFirst}): a grant of an exemption and a change of basis both
 	 * write a season, and a season confirms his address and may write a reward. A cancellation does neither, and what
-	 * it holds beside him is the other half of his pair ({@link ASeasonBegins#holdHimAndTheOtherHalfOfHisPair}).
+	 * it holds beside him is whom it may have to tell ({@link ASeasonBegins#holdHimAndEverybodyWhoMayBeTold}).
 	 */
 	private Optional<Long> lockedForAnActivation(String memberNumber) {
 		db.sql("select id from competitor where member_number = ?").param(memberNumber).query(Long.class).optional()

@@ -516,9 +516,10 @@ class ThePaymentsScreenLocksTheMemberTest {
 
 	/**
 	 * A REQUEST THAT DID NOT ANSWER IN THIRTY SECONDS FAILS ON A SENTENCE OF ITS OWN, and not on the clock
-	 * of the case. A lock that is too weak ({@code for share}, or {@code for no key update}, where
-	 * {@code for update} is needed) lets two requests take the same row between them and wait on each
-	 * other, and the only thing that ever said so was the case running out its own time, which reads as a
+	 * of the case. A lock that is too weak ({@code for share}) lets two requests take the same
+	 * row between them and wait on each other. {@code for no key update} is not too weak: every writer of his
+	 * seasons, his payments and his book holds his row at least that hard, and what it lets through only names
+	 * him (finding N1 of the review of PR 975). The only thing that ever said so was the case running out its own time, which reads as a
 	 * slow machine. Every wait for an answer in this class goes through here, and says which request it was
 	 * waiting for.
 	 */

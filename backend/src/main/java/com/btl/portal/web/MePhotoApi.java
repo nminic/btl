@@ -1068,12 +1068,16 @@ class MePhotoApi {
 		   `APictureTakenBackWhileItIsBeingDecidedOrSentTest`. */
 		oneSendOfAMemberAtATime(db, me);
 
-		Optional<Waits> waits = theOneThatWaits(me);
-
-		Optional<Long> standing = db.sql("select photo_id from competitor where id = ?")
+		/* AND HIS OWN ROW BEFORE THE CARD, because this writes it: the order of a decision about the picture and of his
+		   deletion ({@link VerificationWriteApi}, finding N2 of the review of PR 975). Taken after the card, as it was
+		   until 23.12.2026, he was the other half of a cycle with either. Read under the hold, so the picture taken
+		   down is the one that stands once an approval that came first has committed. */
+		Optional<Long> standing = db.sql("select photo_id from competitor where id = ? for no key update")
 				.param(me)
 				.query(Long.class)
 				.optional();
+
+		Optional<Waits> waits = theOneThatWaits(me);
 
 		/* THE PICTURES WHOSE FILES HAVE TO LEAVE THE DISK, in the order the rows go. A file is not
 		   part of a transaction, so none of them is touched until every statement has run. */
@@ -1147,8 +1151,8 @@ class MePhotoApi {
 	 * removal began to withdraw the row this was a parameter and the removal passed false, on the
 	 * reasoning that it only REPORTED what waited and a lock would have it take the queue row and
 	 * the member's row in the opposite order from {@code send}; neither half holds any more. It
-	 * writes to the row, and it takes the queue row FIRST, as {@code send} does, so the two orders
-	 * are one.
+	 * writes to the row, and {@code send} never writes the member's row, it only names it, which the
+	 * removal's hold on him ({@code for no key update}) lets through; the two take turns before either.
 	 */
 	private Optional<Waits> theOneThatWaits(long me) {
 		return db

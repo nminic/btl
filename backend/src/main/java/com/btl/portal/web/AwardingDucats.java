@@ -61,7 +61,7 @@ import java.util.TreeMap;
  * run at once, and each decides from what it read: one that read his results before the other's
  * deletion would write back what the other has just taken away. The turn is
  * {@code pg_advisory_xact_lock} keyed by the member, the shape {@link MePhotoApi#oneSendOfAMemberAtATime}
- * set, and not {@code for update} on his row, which the approvals and the league already take
+ * set, and not a hold on his row, which the approvals and the league already take
  * ({@link VerificationWriteApi}). It is the first statement, so a reconciliation waits for it while
  * holding nothing.
  *
@@ -69,8 +69,7 @@ import java.util.TreeMap;
  * {@code ducat_award_competitor_fk} after it has put its row in the index, and a deletion of the member
  * cascades into {@code ducat_award} rows this may have updated, so the two could each wait on the other.
  * Taken first, the share makes a deletion wait for the reconciliation to finish, or the reconciliation
- * wait for the deletion and then find nobody, which answers nothing written. The shape is
- * {@link VerificationWriteApi}'s, for the same reason.
+ * wait for the deletion and then find nobody, which answers nothing written.
  *
  * <p><b>A row written past the turn is met by {@code on conflict do nothing}</b>, and is not reported:
  * what this answers and announces is only what it wrote, and a ducat somebody else wrote is that writer's
