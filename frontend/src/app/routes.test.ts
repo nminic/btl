@@ -2,7 +2,6 @@ import { addressOfThePage } from './head'
 import POSTED_ADDRESSES from './postedAddresses.json'
 import { routeObjects } from './routeObjects'
 import { DETAILS } from './screens'
-import { QUEUES } from '../pages/admin/queues'
 import {
   ACCOUNT_ROUTES,
   accountMenuFor,
@@ -129,17 +128,23 @@ describe('the shape of the navigation', () => {
     expect(served).not.toContain('znacke')
   })
 
-  it('keeps the two administrative sections as addresses, off the navigation', () => {
-    /* They are reached from the panel and from the navigation beside each
-       screen. Off the header, but still served: a moderator opening the entities
-       from the panel must not meet a redirect. */
-    const served = servedPaths()
-
-    expect(served).toContain('administracija/entiteti')
-    /* The section „Verifikacija” is gone since phase 5d of „Takmičari” (owner, 21.12.2026); its address leads on. */
-    expect(served).toContain('administracija/verifikacija')
-    expect(served).toContain('administracija/cenovnik')
-    expect(NAV.map((section) => section.path)).not.toContain('administracija/entiteti')
+  it('serves the eight screens of administration, the way into them and the form of somebody with no number, and nothing else under it', () => {
+    /* „obrisi sve zastarele strane Admin sekcije I ostavi novih 8 strana” (owner, 23.12.2026), and the old addresses, which only sent
+       on, went with them (PDL „osam strana administracije”, (f)). Written out and not counted: an address that came back
+       would satisfy a count taken off the table itself. */
+    expect(servedPaths().filter((path) => path.startsWith('administracija')).sort()).toEqual([
+      'administracija',
+      'administracija/cenovnik',
+      'administracija/dogadjaji',
+      'administracija/lige',
+      'administracija/moderatori',
+      'administracija/podaci-clana/:competitorId',
+      'administracija/sponzori',
+      'administracija/strane',
+      'administracija/takmicari',
+      'administracija/timovi',
+    ])
+    expect(NAV.map((section) => section.path).filter((path) => path.startsWith('administracija/'))).toEqual([])
   })
 })
 
@@ -241,12 +246,6 @@ describe('ROUTES', () => {
     ])
     expect(CONTACT_ADDRESS).toMatch(/^[^@\s]+@[^@\s]+\.[^@\s]+$/)
   })
-
-  it('no longer serves the old address of the review queue', () => {
-    // The queue moved under verification, whose own address leads on since phase 5d of „Takmičari”.
-    expect(ROUTES.map((route) => route.path)).not.toContain('administracija/red-za-proveru')
-    expect(ROUTES.map((route) => route.path)).toContain('administracija/verifikacija')
-  })
 })
 
 describe('seoKeyFor', () => {
@@ -269,7 +268,7 @@ describe('seoKeyFor', () => {
     expect(seoKeyFor('takmicar/000001')).toBe('competitor')
     expect(seoKeyFor('kalendar/beogradski-maraton-2027-04-17')).toBe('event')
     expect(seoKeyFor('poruke/41')).toBe('message')
-    expect(seoKeyFor('administracija/verifikacija/rezultati')).toBe('verificationQueue')
+    expect(seoKeyFor('administracija/podaci-clana/108')).toBe('unnumberedMemberData')
   })
 
   it('never lets an address with a value answer for the screen above it', () => {
@@ -280,6 +279,9 @@ describe('seoKeyFor', () => {
   it('answers with nothing for an address the portal does not have', () => {
     expect(seoKeyFor('ovoga-nema')).toBeUndefined()
     expect(seoKeyFor('takmicar/000001/rezultati')).toBeUndefined()
+    /* An old address of administration is one of them (PDL „osam strana administracije”, (f)). */
+    expect(seoKeyFor('administracija/verifikacija/rezultati')).toBeUndefined()
+    expect(seoKeyFor('administracija/clanovi')).toBeUndefined()
   })
 
   it('gives every address its own seo entry, so that no two pages share a name', () => {
@@ -299,14 +301,12 @@ describe('seoKeyFor', () => {
   /* THE TABLE THE E2E SUITE READS IS THE ONE THE ROUTER IS BUILT FROM, which is not the whole of it: the router is made of
      `ROUTES` and of `DETAILS` (`app/screens.tsx`), and `e2e/support/addresses.ts` reads `ROUTES` and `EXTRA_ADDRESSES`.
      `seoKeyFor` answers by pattern, so a screen added to `DETAILS` alone, at `kalendar/arhiva`, drew a page, was named, and was
-     on no list the suite classifies by (PR 884, review). The five queues of verification are listed once, by
-     `administracija/verifikacija/:queue`. */
+     on no list the suite classifies by (PR 884, review). */
   it('lists every address a detail screen is drawn at, so the list the e2e suite classifies is the router\'s', () => {
     const listed = new Set([...ROUTES, ...EXTRA_ADDRESSES].map((address) => address.path))
-    const queues = new Set(QUEUES.map((queue) => queue.path))
 
-    expect(listed.has('administracija/verifikacija/:queue')).toBe(true)
-    expect(DETAILS.map((one) => one.path).filter((path) => !listed.has(path) && !queues.has(path))).toEqual([])
+    expect(DETAILS.length).toBeGreaterThan(5)
+    expect(DETAILS.map((one) => one.path).filter((path) => !listed.has(path))).toEqual([])
   })
 
   it('names the registration page with a referral code in it as the registration page', () => {

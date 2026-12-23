@@ -123,8 +123,8 @@ const RIGHT_OF: Record<RosterTaskKind, string> = {
  * the age of an unconfirmed registration in the second line of „Datum prijave”, and the sort by Akcije.
  *
  * <p>Only the superadmin reaches it until every phase is done (`needs.ts`). The old screens Članovi, Uplate
- * and Trkački profil went in phase 5d, and their addresses lead here (`RosterAddressesThatLeadHere.tsx`). The columns are drawn by the reader's rights and the server serves only
- * what they open (`RosterApi`), so the screen is already right for a moderator on the day it opens to one.
+ * and Trkački profil went in phase 5d and their addresses on 23.12.2026. The columns are drawn by the reader's rights and
+ * the server serves only what they open (`RosterApi`), so the screen is already right for a moderator on the day it opens to one.
  */
 export function Roster() {
   const { t } = useI18n()

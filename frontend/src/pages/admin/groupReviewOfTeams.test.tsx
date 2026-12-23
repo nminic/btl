@@ -25,7 +25,7 @@ import { forgetTheHand } from './lettersHand'
  * last sent. The order of the review (proposals, changes, logos) is not the order of age, whose oldest is a logo.
  */
 
-const ADDRESS = '/sr/administracija/timovi-pregled'
+const ADDRESS = '/sr/administracija/timovi'
 const TODAY = '2026-12-20'
 
 configure({ asyncUtilTimeout: SLOW / 2 })

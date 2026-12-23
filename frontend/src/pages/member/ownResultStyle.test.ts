@@ -88,16 +88,13 @@ describe('the cell holding what a member may do with a counted result', () => {
     expect(cell.gap).toBe('var(--space-6)')
   })
 
-  it('draws its controls the size the moderator’s queue draws them', () => {
-    /* The same treatment as `.review__decide`, which is the portal's other pair
-       of controls in a table cell, and it is what lets these two fit a phone at
-       all: at full size this column alone added 106 pixels to a table already
+  it('draws its controls small enough for a telephone', () => {
+    /* What lets these two fit a phone at all: at full size this column alone added 106 pixels to a table already
        wider than the screen. */
     const button = ruleFor(MEMBER, `.${OWN} .button`, 'Member.css')
-    const queue = ruleFor(MEMBER, '.review__decide .button', 'Member.css')
 
-    expect(button.padding).toBe(queue.padding)
-    expect(button.fontSize).toBe(queue.fontSize)
+    expect(button.padding).toBe('var(--space-6) var(--space-12)')
+    expect(button.fontSize).toBe('0.82rem')
     expect(button.whiteSpace).toBe('nowrap')
   })
 

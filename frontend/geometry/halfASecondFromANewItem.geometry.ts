@@ -124,7 +124,7 @@ const EVERY = Object.fromEntries(['events', 'races', 'results', 'competitors', '
 const answersWith = (verification: unknown[]): Answers => ({ ...EVERY, '/api/me': ADMIN, '/api/frozen-seasons': [], '/api/verification': verification })
 const COMMENTS: Answers = answersWith([0, 1, 2, 3].map(comment))
 const REPORTS: Answers = answersWith([0, 1, 2, 3].map(report))
-const DOGADJAJI = '/sr/administracija/dogadjaji-pregled?prikaz=akcija'
+const DOGADJAJI = '/sr/administracija/dogadjaji?prikaz=akcija'
 const DOGADJAJI_READY = '.event-table__table tbody tr'
 
 const SCREENS: At[] = [

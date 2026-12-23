@@ -126,8 +126,12 @@ const ALLOWED = new Map([
     'the measured clearance that keeps the pause control off the tenth face, and kept only on the one chart that has a control',
   ],
   [
-    'pages/admin/SectionNav.css | padding | 0.05rem var(--space-6)',
-    'under the smallest step the grid has, on the tallest thing in its row',
+    'pages/admin/SectionNav.css | padding | 0 0.4em',
+    'in em on purpose: the padding of the tally in the row of a telephone grows with its own letters, which stop growing where „99+” would reach the cell beside it (`min(0.68rem, 3.2vw)`), and a step in rem would go on',
+  ],
+  [
+    'pages/admin/SectionNav.css | margin | -1px',
+    'the same as the calendar\'s and the header\'s: one of the declarations `.visually-hidden` carries (index.css), repeated on the names of the icons (pages/admin/sectionNavStyle.test.ts holds them to that rule)',
   ],
   [
     'forms/FieldHint.css | inset-block-start | calc(1.5rem + var(--space-4))',
@@ -484,16 +488,12 @@ describe('space and corners are chosen from the scale, not typed', () => {
     /* Read as `sheet selector`, each with why it costs the reader nothing. */
     const ALLOWED_TO_HIDE = new Map([
       [
-        'pages/admin/SectionNav.css .adminsection__toggles',
-        'the two buttons that open the panels of administration on a telephone, taken off where the strip of icons stands with both panels always open (owner, 28.11.2026, PDL P21, O5 and O10), so what they opened is on the screen',
-      ],
-      [
-        'pages/admin/SectionNav.css .adminsection__name, .adminsection__alarmwords',
-        'the name of a screen in the strip of icons, and the warning that the numbers are short, MOVED OUT OF SIGHT and not taken away: the declarations `.visually-hidden` itself carries (index.css), so both stay in the accessibility tree at every width, and the box beside the icon says the same words on the pointer and on the keyboard (`useTip`, owner, 28.11.2026, O10: „samo ikonice i oblačić sa imenom”)',
+        'pages/admin/SectionNav.css .adminsection__alarmwords',
+        'the sentence that the numbers are short, in the strip of icons, MOVED OUT OF SIGHT and not taken away: the declarations `.visually-hidden` itself carries (index.css), so it stays in the accessibility tree and is announced, and the box beside the ring says the same words on the pointer and on the keyboard (`useTip`, owner, 28.11.2026, O10: „samo ikonice i oblačić sa imenom”)',
       ],
       [
         'components/ActionButton.css .action-tip--beside',
-        'the box with the name beside an icon of the strip, under the width where the strip is drawn: there the same links are a list that says its words, so the box would only say them twice, and it is aria-hidden either way',
+        'the box with the name beside an icon of the strip, under the width where the strip is drawn: there the same icons are a row across the screen like the row of the header, which has no box either (owner, 23.12.2026: „na isti fazon”), and it is aria-hidden either way, the name being the link\'s own',
       ],
       [
         'pages/admin/GroupReview.css .group-review__steps',

@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { ROUTES } from '../../app/routes'
+import { DETAILS } from '../../app/screens'
 import devWords from '../../dev/words.sr.json'
 import sr from '../../i18n/sr.json'
 import { translate } from '../../i18n/translate'
@@ -7,7 +8,6 @@ import { expectFrontPage, moderatorWith, renderAt } from '../../test/render'
 import { serverThat } from '../../test/serverAnswers'
 import { setupUser } from '../../test/user'
 import { needFor, NEEDS } from './needs'
-import { QUEUES } from './queues'
 import { RIGHTS } from './rights'
 
 /* What a moderator may actually do, as opposed to what the matrix says he may.
@@ -24,12 +24,10 @@ function t(key: string, params?: Record<string, string | number>): string {
   return translate(dictionary, 'sr', key, params)
 }
 
-/** Every address the router serves under administration, screens and queues
- *  alike. */
-const ADMIN_PATHS = [
-  ...ROUTES.map((route) => route.path),
-  ...QUEUES.map((queue) => queue.path),
-].filter((path) => path.startsWith('administracija'))
+/** Every address the router serves under administration, off both tables it is built from. */
+const ADMIN_PATHS = [...ROUTES.map((route) => route.path), ...DETAILS.map((one) => one.path)].filter((path) =>
+  path.startsWith('administracija'),
+)
 
 describe('every administrative address', () => {
   it('says what it asks of whoever opens it', () => {
@@ -40,7 +38,8 @@ describe('every administrative address', () => {
     const unguarded = ADMIN_PATHS.filter((path) => needFor(path) === undefined)
 
     expect(unguarded).toEqual([])
-    expect(ADMIN_PATHS.length).toBeGreaterThan(13)
+    /* The way in, the eight screens and the form of somebody with no number. */
+    expect(ADMIN_PATHS).toHaveLength(10)
   })
 
   it('asks for nothing outside administration, so nothing else is wrapped', () => {
@@ -51,16 +50,27 @@ describe('every administrative address', () => {
   /* THE ONE BOX NO SCREEN ASKS FOR, BY DECISION AND UNTIL A JOB OF ITS OWN. The screen „Timovi” took over the address of the old
      „Timovi” in phase 3 (the plan of 20.12.2026), and it is the superadmin's alone while the screens are built (owner, 19.12.2026:
      „Pušta se kao Takmičari: faze idu na produkciju, novi ekran vidi samo superadmin dok sve nije gotovo”). The box
-     `entity:teams` is therefore ticked and means nothing, as `queue:teams` is asked only by the address that leads on to
-     the screen; the owner's decision of 19.12.2026 („posle spajanja svaki moderator dobija pristup strani i na njoj sve
+     `entity:teams` is therefore ticked and means nothing on a screen; the owner's decision of 19.12.2026 („posle spajanja svaki moderator dobija pristup strani i na njoj sve
      radnje, zasebnim poslom koji prevodi postojeća prava”) is the job that gives both boxes their meaning again. There is
      no moderator holding either today.
 
      AND `entity:events`, FOR THE SAME REASON SINCE PHASE 4 OF „DOGAĐAJI” (the plan of 20.12.2026, „Faza 4: prelaz”): the
      screen „Događaji” took over the address of the old „Događaji” and is the superadmin's alone (the plan, „Jedno pravo po
-     strani”: „Do tada nove ekrane vidi samo superadmin.”), and `queue:results` and `queue:comments` are asked only by the
-     addresses that lead on to it. */
-  const ASKED_BY_NOBODY_FOR_NOW = new Set(['entity:teams', 'entity:events'])
+     strani”: „Do tada nove ekrane vidi samo superadmin.”).
+
+     AND THE FIVE QUEUES, SINCE THEIR ADDRESSES WENT (owner, 23.12.2026, PDL „osam strana administracije”, (f)): until then each
+     was asked by the old address that led on to one of the three screens, and by nothing else. What a box of a queue still
+     opens is the list of what waits (`useMayAskWhatWaits`) and the way into administration, both below. `entity:members`
+     is asked by the data of somebody with no member number. */
+  const ASKED_BY_NOBODY_FOR_NOW = new Set([
+    'entity:teams',
+    'entity:events',
+    'queue:results',
+    'queue:payments',
+    'queue:teams',
+    'queue:profiles',
+    'queue:comments',
+  ])
 
   it('leaves no box in the matrix that no screen ever asks for', () => {
     /* Turned round. It used to check that every need names a right the matrix
@@ -78,9 +88,10 @@ describe('every administrative address', () => {
         .filter((need) => need.of === 'right')
         .map((need) => need.right.key),
     )
-    const orphans = RIGHTS.map((right) => right.key).filter((key) => !asked.has(key) && !ASKED_BY_NOBODY_FOR_NOW.has(key))
+    const orphans = RIGHTS.map((right) => right.key).filter((key) => !asked.has(key))
 
-    expect(orphans).toEqual([])
+    /* Both ways, so a box a screen begins to ask for leaves the list above on that day. */
+    expect(orphans.sort()).toEqual([...ASKED_BY_NOBODY_FOR_NOW].sort())
   })
 
   it('names a right that exists, wherever it names one', () => {
@@ -130,25 +141,6 @@ describe('a moderator without the right for a screen', () => {
     expect(nav.queryByRole('link', { name: t('admin.pricing') })).not.toBeInTheDocument()
     expect(nav.queryByRole('link', { name: /^Takmičari/ })).not.toBeInTheDocument()
     expect(nav.queryByRole('link', { name: 'Moderatori' })).not.toBeInTheDocument()
-  })
-
-  it('is turned away from a queue it may not decide, by the same door', async () => {
-    renderAt(
-      '/sr/administracija/verifikacija/slike',
-      'moderator',
-      null,
-      moderatorWith(['queue:comments']),
-    )
-
-    await expectFrontPage()
-  })
-
-  it('goes to the front page rather than an empty section, holding no queue at all', async () => {
-    /* The old address of the section leads to „Takmičari” since phase 5d of that screen. Somebody who may work in no
-       queue has no business being told the section was there (owner, 30.07.2026). */
-    renderAt('/sr/administracija/verifikacija', 'moderator', null, moderatorWith(['entity:teams']))
-
-    await expectFrontPage()
   })
 
   it('gets in where the right is his', async () => {
