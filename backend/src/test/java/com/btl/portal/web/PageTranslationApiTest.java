@@ -400,19 +400,21 @@ class PageTranslationApiTest {
 		}
 	}
 
-	/** Kept before anything was known of its English, a draft is read as one saved once from its version. */
+	/** Kept before anything was known of its English, a draft is read as one saved once from its version: the heading
+	 *  whose Serbian he changed waits for its English, though the section counts as read since he changed a line of it. */
 	@Test
 	void aDraftKeptBeforeIsReadAsSavedOnceFromItsVersion() throws Exception {
 		ObjectNode draft = aLineAddedToTheTerms("\nNova obaveza.");
 		String[] english = linesOf(draft, "en");
 		english[0] = "Put right by hand.";
 		write(draft, "en", english);
+		((ObjectNode) draft.path("sections").get(2).path("sr")).put("heading", "Drugi naslov");
 		revision = kept(draft).path("revision").asLong();
 		assertThat(db.sql("update page_draft set content = content - 'beside' where jsonb_exists(content, 'beside')").update()).isEqualTo(1);
 
 		JsonNode proposed = answer(200, of(draft.path("sections").get(2).path("key").asString()));
 
-		assertThat(SERVICE.textsAsked()).containsExactly("Nova obaveza.");
+		assertThat(SERVICE.textsAsked()).containsExactly("Drugi naslov", "Nova obaveza.");
 		assertThat(proposed.path("en").path("body").asString()).isEqualTo(String.join("\n", english) + "\n\nEN: Nova obaveza.");
 		assertThat(send(HttpMethod.GET, TERMS + "/draft", "", AN_EDITOR).getContentAsString()).doesNotContain("beside", "writtenFor");
 	}

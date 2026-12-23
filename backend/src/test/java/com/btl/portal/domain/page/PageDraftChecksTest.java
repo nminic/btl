@@ -384,6 +384,16 @@ class PageDraftChecksTest {
 		assertThat(warnings(before, sponsors)).isEmpty();
 	}
 
+	/** What may change ends where the next article begins, and what stands under that one is not the sponsors'. */
+	@Test
+	void theArticleBehindTheSponsorsOneIsNotTheirs() {
+		PageText rules = rulebook(SR, EN);
+		String second = rules.sections().get(1).sr().body();
+
+		assertThat(PageDraftChecks.changesDuringItsSeason("pravilnik", serbianOf(rules, 1, "Naslov s2", second + "\n\n### Član 4. Nov\n\nStaro."),
+				serbianOf(rules, 1, "Naslov s2", second + "\n\n### Član 4. Nov\n\nNovo."), IN_THE_SEASON)).isTrue();
+	}
+
 	/** The Serbian binds, so a better English of any of it is no change of the rulebook; and the line of the last change,
 	 *  which every draft begins without, is none either. */
 	@Test

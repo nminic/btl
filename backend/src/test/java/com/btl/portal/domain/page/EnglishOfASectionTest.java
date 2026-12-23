@@ -7,14 +7,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /**
  * Which lines of a section go to a translator, and what is made of its answer.
@@ -127,7 +125,7 @@ class EnglishOfASectionTest {
 				String text = beginning.repeat((A_SECTION_AT_MOST - end.length()) / beginning.length()) + end;
 				Section all = section("Naslov", text, "Heading", text, true);
 
-				assertTimeoutPreemptively(Duration.ofSeconds(1), () -> {
+				UnderASecond.is(() -> {
 					EnglishOfASection kept = asked(all, all);
 					EnglishOfASection sent = asked(null, all);
 					kept.with(kept.texts());

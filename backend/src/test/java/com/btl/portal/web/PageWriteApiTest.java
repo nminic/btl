@@ -808,7 +808,10 @@ class PageWriteApiTest {
 
 		ObjectNode terms = form(draftOf(TERMS));
 		write(terms, 1, "sr", "Samo srpski");
-		assertThat(saved(TERMS, terms, AN_EDITOR).path("suggestedFrom").asString()).isEqualTo("2027-05-04");
+		JsonNode other = saved(TERMS, terms, AN_EDITOR);
+		assertThat(other.path("suggestedFrom").asString()).isEqualTo("2027-05-04");
+		published(TERMS, other, "2027-06-01");
+		assertThat(draftOf(TERMS).path("suggestedFrom").asString()).as("not before the one that is scheduled").isEqualTo("2027-06-01");
 	}
 
 	/** Bringing an earlier rulebook back is a draft, and what publishes that draft is asked the same. */
@@ -856,6 +859,13 @@ class PageWriteApiTest {
 				.containsExactly("s1 true person", "s2 false person", "s3 true machine", "s4 true person");
 		assertThat(draftOf(TERMS).path("sections").get(1).path("englishReviewed").asBoolean())
 				.as("and the next draft begins with what the version knows").isFalse();
+
+		ObjectNode corrected = form(draftOf(TERMS));
+		write(corrected, 2, "sr", "Prevedeno mašinski, i ispravljeno");
+		state = saved(TERMS, corrected, AN_EDITOR);
+		assertThat(state.path("refusals")).as("read once, in the version, and left as it was").isEmpty();
+		assertThat(texts(state.path("warnings"), "section")).containsExactly("s2", "s3");
+		published(TERMS, state, null);
 	}
 
 	/**

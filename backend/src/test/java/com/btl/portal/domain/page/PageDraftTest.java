@@ -182,6 +182,34 @@ class PageDraftTest {
 		assertThat(draft.englishOf("s1", version).texts()).containsExactly("Nov.");
 	}
 
+	/** What stood in the draft already is not the English of a gap because it stands at its place: here all he did is an empty line. */
+	@Test
+	void aLineWhoseSerbianWentIsNotTheEnglishOfTheNextOne() {
+		String cut = SR.replace("\n\nTreći pasus o timu.", "");
+		PageDraft gap = saved(saved(PageDraft.begun(VERSION), cut, EN), cut + "\n\nZakrpa.", EN);
+
+		assertThat(saved(gap, cut + "\n\nZakrpa.", EN + "\n").englishOf("s1", VERSION).texts()).containsExactly("Zakrpa.");
+	}
+
+	/** An item that another was put before keeps its words and gets the number its Serbian has now. */
+	@Test
+	void anItemPutBehindAnotherGetsItsNumber() {
+		PageText version = page(section("N", "1. Prvo.", "H", "1. First.", true, "person"));
+		PageDraft draft = PageDraft.begun(version).saved(page(section("N", "1. Novo.\n2. Prvo.", "H", "1. First.", false, "person")), version);
+		EnglishOfASection asked = draft.englishOf("s1", version);
+
+		assertThat(asked.texts()).containsExactly("Novo.");
+		assertThat(asked.with(List.of("New.")).orElseThrow().en().body()).isEqualTo("1. New.\n2. First.");
+	}
+
+	/** An item is not the English of a paragraph. */
+	@Test
+	void aLineOfAnotherKindFillsNoGap() {
+		PageDraft gap = saved(PageDraft.begun(VERSION), SR + "\n\nZakrpa.", EN);
+
+		assertThat(saved(gap, SR + "\n\nZakrpa.", EN + "\n\n- An item.").englishOf("s1", VERSION).texts()).containsExactly("Zakrpa.");
+	}
+
 	/** The last paragraph was carried to the top in Serbian alone: what is written between the other two is still between them. */
 	@Test
 	void anEnglishBetweenItsNeighboursIsOfTheGapBetweenThem() {
@@ -251,6 +279,20 @@ class PageDraftTest {
 		assertThat(asked.texts()).isEmpty();
 		assertThat(asked.with(List.of()).orElseThrow().en().body()).isEqualTo("Same.\n\nEnd.");
 		assertThat(asked.with(List.of()).orElseThrow().dropped()).containsExactly("The same.");
+	}
+
+	/** And where both went from both texts, what comes back is the one that a person wrote. */
+	@Test
+	void ofTwoLinesThatAreTheSameTheOneAPersonWroteIsKept() {
+		PageText version = page(section("N", "Isto.\n\nIsto.\n\nKraj.", "H", "Same.\n\nThe same.\n\nEnd.", true, "person"));
+		PageDraft draft = PageDraft.begun(version);
+
+		for (List<String> save : List.of(List.of("Isto.\n\nIsto.\n\nKraj.", "Same.\n\nWhat he wrote.\n\nEnd."), List.of("Kraj.", "End."),
+				List.of("Isto.\n\nKraj.", "End."))) {
+			draft = draft.saved(page(section("N", save.get(0), "H", save.get(1), false, "person")), version);
+		}
+
+		assertThat(draft.englishOf("s1", version).with(List.of()).orElseThrow().en().body()).isEqualTo("What he wrote.\n\nEnd.");
 	}
 
 	/** Of a version whose English nobody read again nobody knows what each line says, but beside what it stands is known. */
@@ -348,7 +390,7 @@ class PageDraftTest {
 				PageDraft before = draft[0];
 				PageText sent = page(section("N", save.heading(), "H", save.body(), "machine".equals(origin), origin));
 
-				org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(1), () -> {
+				UnderASecond.is(() -> {
 					draft[0] = before.saved(sent, version);
 					EnglishOfASection asked = draft[0].englishOf("s1", version);
 					asked.with(asked.texts());
