@@ -4,7 +4,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { ROW_HEIGHT, TWO_LINES } from '../src/components/twoLinesMeasures.ts'
 import { answer, label, SLACK, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
-import { IN_SEASON, A_SECTION, BEHIND, CHANGED_PAGES, THE_LONGEST, THE_PAGES, WITH_FINDINGS } from './support/writtenPages.ts'
+import { A_SECTION, BEHIND, CHANGED_PAGES, IN_SEASON, offering, THE_LONGEST, THE_PAGES, WITH_FINDINGS } from './support/writtenPages.ts'
 
 /**
  * THE SCREEN „STATIČNE STRANE”, ITS WINDOWS AND WHAT A VISITOR SEES OF THE VERSIONS, MEASURED WHERE THEY ARE DRAWN (the plan
@@ -286,8 +286,9 @@ for (const at of EVERY) {
     await picture(page, `pregled-strana-${named}`)
   })
 
-  test(`the window of publishing, with everything that is missing said, at ${label(at)}`, async ({ open }) => {
-    const { page } = await begin(open, THE_PAGES)
+  test(`the window of publishing, with everything that is missing said, at ${label(at)}`, async ({ open, theDay }) => {
+    const next = Number(theDay.slice(0, 4)) + 1
+    const { page } = await begin(open, offering(`${String(next)}-01-01`))
 
     await openThe(page, /^Opšti pravilnik/)
     await answer(page.getByRole('button', { name: 'Pregledaj i objavi' }))
@@ -296,7 +297,7 @@ for (const at of EVERY) {
     const sheet = sheetOf(page, /^Objavi Verziju/)
 
     /* The day the server offers stands in the box before anything is chosen. */
-    await expect(sheet.getByRole('textbox', { name: 'Važi od' })).toHaveValue('01/01/2027')
+    await expect(sheet.getByRole('textbox', { name: 'Važi od' })).toHaveValue(`01/01/${String(next)}`)
     await stands(sheet, 'the window of publishing')
     await picture(page, `objava-${named}`)
     await sheet.getByRole('textbox', { name: 'Važi od' }).fill('')

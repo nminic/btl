@@ -70,6 +70,10 @@ describe('the lines of a compared text', () => {
     ])
   })
 
+  it('say a mark that changed on what was the last line, though a line came after it', () => {
+    expect(lines('### Kraj', '## Kraj\nDodato')[0]).toEqual({ says: ['Kraj\n'], heading: true, marks: [{ what: 'removed', level: 3 }, { what: 'added', level: 2 }] })
+  })
+
   it('keep the mark of each line its own, also where the lines around it changed', () => {
     expect(lines('Prvi\n### Drugi\nKraj', '### Prvi\nDrugi\nKraj')).toEqual([
       { says: ['Prvi\n'], heading: true, marks: [{ what: 'added', level: 3 }] },
