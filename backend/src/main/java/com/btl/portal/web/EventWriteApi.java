@@ -330,6 +330,14 @@ class EventWriteApi {
 				return wrong;
 			}
 
+			/* ITS RACES ARE HELD BEFORE ANY QUESTION ABOUT THE RESULTS AT THEM, by their keys. Whether a run is
+			   scored is the kind of this event, and its day is its race's, so a run being written holds its race as it is
+			   (`ResultsByTheLeagueApi.raceHeldAsItIs`): it is waited for here and then seen by the questions below, and
+			   one that comes later reads what this writes. Asked first and held by the update further down, the
+			   questions did not see it, and a run kept its points on an event that had become an unscored race. */
+			db.sql("select id from race where event_id = ? order by id for no key update")
+					.param(id).query(Long.class).list();
+
 			/* INTO A SCORED OR AN UNSCORED RACE FROM ANY OTHER KIND, ONLY WHILE NO RESULT STANDS (see
 			   {@link #A_KIND_WITH_RESULTS_DOES_NOT_CHANGE} and `WhatAnEventCarries.entersAKindThatHoldsRaces`,
 			   which says why the way in is asked and not only the step between the two). A move into a
