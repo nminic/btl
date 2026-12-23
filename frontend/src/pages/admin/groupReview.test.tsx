@@ -147,6 +147,26 @@ function also(answers: Parameters<typeof serverThat>[0]): void {
   servers.push(serverThat(answers).stop)
 }
 
+/** The pictures asked for apart from the ones drawn (`new Image()`), which jsdom never loads: each answers as `answers` says. */
+function picturesAskedApart(answers: () => 'load' | 'error'): string[] {
+  const asked: string[] = []
+
+  vi.spyOn(globalThis, 'Image').mockImplementation(function () {
+    const apart = document.createElement('img')
+
+    Object.defineProperty(apart, 'src', {
+      set(address: string) {
+        asked.push(address)
+        queueMicrotask(() => apart.dispatchEvent(new Event(answers())))
+      },
+    })
+
+    return apart
+  })
+
+  return asked
+}
+
 function writes(asked: Asked[]): string[] {
   return asked.filter((one) => (one.init?.method ?? 'GET') !== 'GET').map((one) => one.path)
 }
@@ -289,6 +309,8 @@ describe('the review', () => {
 
     expect(window).toHaveTextContent('U pregledu je 7 stavki iz "Zahteva akciju" (vrste: Prijave, Ispravke, Nove trke, Komentari)')
     expect(window).toHaveTextContent('Ne može u grupu: 3')
+    /* The list of them stands in no paragraph (review of PR 967, N6). */
+    expect(window.querySelector('p details, p ul')).toBeNull()
     expect(window).toHaveTextContent(`Komentar: Đorđe Peti, ${COPY.name}: autor više nema odobren rezultat na ovom događaju.`)
     expect(window).toHaveTextContent('Nova trka: Filip Šesti, Zimska trka Zemunski kej: trke nema u kalendaru, pa ide kroz "Upiši trku".')
     /* The first group is the reports; the correction, the oldest, is not on the screen yet. */
@@ -620,10 +642,39 @@ describe('the picture of a proof', () => {
     expect(window).toHaveTextContent('Slika se ne može učitati, pa se ne može ni odobriti.')
 
     /* „Pokušaj ponovo” takes it (owner, 22.12.2026), and still sends nothing while the picture does not work. */
+    picturesAskedApart(() => 'error')
     await press(window, 'Pokušaj ponovo (1)')
     await within(window).findByText('Završeno.')
     expect(writes(server.asked)).toEqual(['/api/verification/503/decision'])
     expect(window).toHaveTextContent('Nije poslato: 1')
+  }, SLOW)
+
+  it('is asked once more by „Pokušaj ponovo”, and sent once it loads (review of PR 967, N2)', async () => {
+    let works = false
+    const asked = picturesAskedApart(() => (works ? 'load' : 'error'))
+
+    const server = theServer(() => [P, C])
+
+    await opened()
+
+    const window = await theWindow()
+    const picture = await within(window).findByRole('img', { name: 'Slika dokaza uz rezultat: Kata Treća' })
+    const address = must(picture.getAttribute('src'), 'the address of the picture')
+
+    fireEvent.load(picture)
+    await press(window, 'Pregledane (1), dalje')
+    fireEvent.error(must(window.querySelector('img[alt="Slika dokaza uz rezultat: Kata Treća"]'), 'the picture, away'))
+    await press(window, 'Pregledane (1), dalje')
+    await press(window, 'Odobri sve pregledane (2)')
+    await within(window).findByText('Završeno.')
+    /* The first sending asks nothing of a picture that failed. */
+    expect(asked).toEqual([])
+
+    works = true
+    await press(window, 'Pokušaj ponovo (1)')
+    await waitFor(() => expect(window).toHaveTextContent('Odobreno: 2'))
+    expect(asked).toEqual([address])
+    expect(writes(server.asked)).toEqual(['/api/verification/503/decision', '/api/verification/520/decision'])
   }, SLOW)
 })
 
@@ -933,6 +984,35 @@ describe('(d) a 5xx is „Nije poslato”', () => {
   }, SLOW)
 })
 
+describe('the retry of an item whose decision had landed after all (review of PR 963, round 2, N4)', () => {
+  it('says it has been decided', async () => {
+    let first = true
+
+    theServer(
+      () => [A],
+      () => {
+        if (first) {
+          first = false
+
+          return new Response(null, { status: 502 })
+        }
+
+        return json({ reason: 'O stavci je već odlučeno.' }, 409)
+      },
+    )
+    await opened()
+
+    const window = await theWindow()
+
+    await toTheConfirmation(window)
+    await press(window, 'Odobri sve pregledane (1)')
+    await within(window).findByText('Završeno.')
+    await press(window, 'Pokušaj ponovo (1)')
+    await waitFor(() => expect(window).toHaveTextContent('Već odlučeno'))
+    expect(window).not.toHaveTextContent('Server je odbio')
+  }, SLOW)
+})
+
 describe('(e) the half second of a new group', () => {
   const CORRECTION = item('Cvetko Treći', R2.name, 'Ispravka')
   const COMMENTED = item('Dara Četvrta', E1.name, 'Komentar')
@@ -1089,6 +1169,101 @@ describe('(e) the half second of a new group', () => {
     await later(250)
     by(window, ONWARD)
     stands(window, item('Cvetko Treći', R2.name, 'Ispravka'))
+  }, SLOW)
+})
+
+describe('the focus stays in the window while the review goes on (review of PR 963, S1)', () => {
+  const title = (window: HTMLElement) => within(window).getByRole('heading', { name: 'Grupni pregled: Događaji' })
+
+  /** A press of a reader who stands on the button, as a keyboard does and a pointer does in most browsers. */
+  async function pressedWithTheFocus(window: HTMLElement, name: string | RegExp): Promise<void> {
+    must(withinAll(window, name)[0], `the button ${String(name)}`).focus()
+    await press(window, name)
+  }
+
+  it('goes to the title whenever the button pressed leaves with its step, and stays where a button stays', async () => {
+    let trouble = true
+
+    theServer(
+      () => [A, C],
+      (id) => (id === '501' && trouble ? new Response(null, { status: 502 }) : json({ id: 1, state: 'approved' })),
+    )
+    await opened()
+
+    const window = await theWindow()
+
+    expect(title(window)).toHaveFocus()
+    await pressedWithTheFocus(window, 'Pregledane (1), dalje')
+    /* The same button, over the next group. */
+    expect(withinAll(window, 'Pregledane (1), dalje')[0]).toHaveFocus()
+    /* „Nazad” onto the first group, which has none. */
+    await pressedWithTheFocus(window, 'Nazad')
+    expect(title(window)).toHaveFocus()
+    await pressedWithTheFocus(window, 'Pregledane (1), dalje')
+    await pressedWithTheFocus(window, 'Pregledane (1), dalje')
+    expect(title(window)).toHaveFocus()
+    await pressedWithTheFocus(window, 'Nazad')
+    expect(title(window)).toHaveFocus()
+    await pressedWithTheFocus(window, 'Pregledane (1), dalje')
+    await pressedWithTheFocus(window, 'Odobri sve pregledane (2)')
+    await within(window).findByText('Završeno.')
+    expect(title(window)).toHaveFocus()
+    trouble = false
+    await pressedWithTheFocus(window, 'Pokušaj ponovo (1)')
+    await waitFor(() => expect(within(window).queryByRole('button', { name: /^Pokušaj ponovo/ })).toBeNull())
+    await waitFor(() => expect(title(window)).toHaveFocus())
+  }, SLOW)
+})
+
+describe('the half second, by the frame and by a press inside it', () => {
+  const ONWARD = 'Pregledane (1), dalje'
+
+  /* The clock starts at the second frame after the group is on the page (review of PR 963, round 4, N2). */
+  it('does not run from the first frame', async () => {
+    let frames: FrameRequestCallback[] = []
+    const frame = () =>
+      act(async () => {
+        const now = frames
+
+        frames = []
+        now.forEach((run) => run(0))
+      })
+
+    vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((run) => frames.push(run))
+    theServer(() => [A, C])
+    await opened()
+
+    const window = await theWindow()
+
+    await frame()
+    clock += 600
+    enter(window, ONWARD)
+    expect(within(window).getByRole('group', { name: item('Ana Prva', R1.name) })).toBeInTheDocument()
+    await frame()
+    clock += 600
+    enter(window, ONWARD)
+    expect(within(window).getByRole('group', { name: item('Cvetko Treći', R2.name, 'Ispravka') })).toBeInTheDocument()
+  }, SLOW)
+
+  /* „Nazad” brings a group even where it is pressed while the half second runs (review of PR 963, round 4, N1). */
+  it('starts anew with a „Nazad” pressed while it runs', async () => {
+    theServer(() => [A, C])
+    await opened()
+
+    const window = await theWindow()
+    const first = () => expect(within(window).getByRole('group', { name: item('Ana Prva', R1.name) })).toBeInTheDocument()
+
+    await later(600)
+    enter(window, ONWARD)
+    await later(300)
+    enter(window, 'Nazad')
+    first()
+    await later(300)
+    enter(window, ONWARD)
+    first()
+    await later(200)
+    enter(window, ONWARD)
+    expect(within(window).getByRole('group', { name: item('Cvetko Treći', R2.name, 'Ispravka') })).toBeInTheDocument()
   }, SLOW)
 })
 

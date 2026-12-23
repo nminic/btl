@@ -12,7 +12,7 @@ import { approvalOfATeamTask, clashesOf, type ScopeOfTeams, type TeamReviewTask 
 import { NowAndAsked } from './NowAndAsked'
 import { KEY } from './runDecision'
 import { proposed } from './teamProposal'
-import { TEAM_TASKS } from './teamTableList'
+import { TEAM_TASKS, type TeamTask } from './teamTableList'
 import { photoPath } from './verificationWrites'
 
 /**
@@ -33,7 +33,7 @@ export function GroupReviewOfTeams({
 }: {
   scope: { fit: NonEmpty<TeamReviewTask>; barred: ScopeOfTeams['barred'] }
   /** What waited at the opening and is not of this review (`waitingOutside`). */
-  outside: readonly TeamReviewTask[]
+  outside: readonly TeamTask[]
   arrived: number
   /** The teams as the screen holds them now. */
   teams: readonly Team[]
@@ -100,11 +100,11 @@ function Clashes({
 }: {
   task: TeamReviewTask
   fit: readonly TeamReviewTask[]
-  outside: readonly TeamReviewTask[]
-  nameOf: (task: TeamReviewTask) => string
+  outside: readonly TeamTask[]
+  nameOf: (task: TeamTask) => string
 }) {
   const { t } = useI18n()
-  const named = (one: TeamReviewTask) =>
+  const named = (one: TeamTask) =>
     t('groupReview.itemName', { kind: t(`groupReview.kindOne.${one.kind}`), who: one.item.who, subject: nameOf(one) })
 
   return clashesOf(task, fit, outside).map(({ on, others, first, outside: away }) => {

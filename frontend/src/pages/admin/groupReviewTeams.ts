@@ -31,24 +31,16 @@ export type ScopeOfTeams = {
 }
 
 /**
- * WHAT WAITS AND IS LEFT OUT of a review by its filter or its search, of that only what could pass as it stands: the rule of the
- * review itself, so an item that would be barred is told of nowhere (derived, mine, from (d): one that cannot pass is no rival).
- * What has been decided is not among the tasks handed in, since the list the screen draws no longer holds it.
+ * WHAT WAITS AND IS LEFT OUT of a review by its filter or its search, all of it (owner, 22.12.2026, (d): „ako filter ili
+ * pretraga sakriju drugi predlog istog člana ili istog naziva, uz stavku koja se vidi piše da postoji i drugi predlog”).
+ * One that would be barred as it stands is a rival as well, since it can pass once it is corrected (review of PR 971,
+ * S1). What has been decided is not among the tasks handed in, since the list the screen draws no longer holds it.
  *
  * @param all      every task that waits, whatever is chosen and searched
  * @param inReview the items the review holds, barred ones among them
  */
-export function waitingOutside(
-  all: readonly TeamTask[],
-  inReview: ReadonlySet<string>,
-  teams: Team[],
-  members: Competitor[],
-): readonly TeamReviewTask[] {
-  return scopeOfTeams(
-    all.filter((task) => !inReview.has(task.item.id)),
-    teams,
-    members,
-  ).fit
+export function waitingOutside(all: readonly TeamTask[], inReview: ReadonlySet<string>): readonly TeamTask[] {
+  return all.filter((task) => !inReview.has(task.item.id))
 }
 
 /**
@@ -118,7 +110,7 @@ export function scopeOfTeams(tasks: readonly TeamTask[], teams: Team[], members:
 }
 
 /** The address of the page an item asks for by its name, or nothing for a logo, which asks for none. */
-function addressItAsksFor(task: TeamReviewTask): string | null {
+function addressItAsksFor(task: TeamTask): string | null {
   return task.kind === 'logo' ? null : addressOf(task.item.subject)
 }
 
@@ -128,7 +120,7 @@ export type Clash = {
   on: 'member' | 'name'
   others: readonly TeamReviewTask[]
   first: TeamReviewTask
-  outside: readonly TeamReviewTask[]
+  outside: readonly TeamTask[]
 }
 
 /**
@@ -145,9 +137,9 @@ export type Clash = {
  * <p>The same two grounds are asked of what waits outside of the review (`waitingOutside`), which has no place in the order of the
  * sending and so is never „the first”.
  */
-export function clashesOf(task: TeamReviewTask, fit: readonly TeamReviewTask[], outside: readonly TeamReviewTask[]): Clash[] {
+export function clashesOf(task: TeamReviewTask, fit: readonly TeamReviewTask[], outside: readonly TeamTask[]): Clash[] {
   const address = addressItAsksFor(task)
-  const grounds: { on: Clash['on']; meets: (other: TeamReviewTask) => boolean }[] = [
+  const grounds: { on: Clash['on']; meets: (other: TeamTask) => boolean }[] = [
     {
       on: 'member',
       meets: (other) => task.kind === 'proposal' && other.kind === 'proposal' && other.item.memberNumber === task.item.memberNumber,
