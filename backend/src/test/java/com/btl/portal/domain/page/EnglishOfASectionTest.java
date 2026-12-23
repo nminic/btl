@@ -113,6 +113,17 @@ class EnglishOfASectionTest {
 		assertThat(asked.with(List.of("x".repeat(245)))).isEmpty();
 	}
 
+	/** A row has several, and one that is wrong is not made right by the next. */
+	@Test
+	void oneWrongCellOfARowIsEnough() {
+		EnglishOfASection asked = EnglishOfASection.of(section("", "| Dan | Sat |", "", "", false), null);
+
+		assertThat(asked.texts()).containsExactly("Dan", "Sat");
+		assertThat(asked.with(List.of("Day", "Hour"))).isPresent();
+		assertThat(asked.with(List.of("", "Hour"))).isEmpty();
+		assertThat(asked.with(List.of("Day", ""))).isEmpty();
+	}
+
 	@Test
 	void onlyTheLinesThatChangedAreSentAndTheOthersKeepTheirEnglish() {
 		EnglishOfASection asked = asked(SR.replace("druga stavka", "nova stavka").replace("Odrasli | 42", "Odrasli | 43"));
